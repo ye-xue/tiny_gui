@@ -221,24 +221,27 @@ class Button(Component):
         
         # 根据状态确定背景色
         if self.pressed:
-            # 按下状态：使用深色版本（这里简化处理，实际应该有更细致的颜色系统）
-            bg_color_hex = get_color(color_key)
+            # 按下状态：使用深色版本（通过降低亮度模拟）
+            base_rgb = DesignTokens.colors.to_rgb(get_color(color_key))
+            # 降低亮度20%
+            darker_rgb = tuple(int(c * 0.8) for c in base_rgb)
+            bg_color = darker_rgb
         elif self.hovered:
-            # 悬停状态：使用浅色版本
-            bg_color_hex = get_color(color_key)
+            # 悬停状态：使用浅色版本（通过提高亮度模拟）
+            base_rgb = DesignTokens.colors.to_rgb(get_color(color_key))
+            # 提高亮度10%，但不超过255
+            lighter_rgb = tuple(min(int(c * 1.1), 255) for c in base_rgb)
+            bg_color = lighter_rgb
         else:
             # 正常状态
-            bg_color_hex = get_color(color_key)
+            bg_color = DesignTokens.colors.to_rgb(get_color(color_key))
         
         # 文本颜色（白色或深色）- 使用主题颜色
         text_color_hex = get_color('bg_white') if self.button_type != 'default' else get_color('text_regular')
+        text_color = DesignTokens.colors.to_rgb(text_color_hex)
         
         # 边框颜色
         border_color_hex = get_color(color_key) if self.button_type != 'default' else get_color('border_base')
-        
-        # 十六进制转 RGB
-        bg_color = DesignTokens.colors.to_rgb(bg_color_hex)
-        text_color = DesignTokens.colors.to_rgb(text_color_hex)
         border_color = DesignTokens.colors.to_rgb(border_color_hex)
         
         # 创建矩形和颜色对象

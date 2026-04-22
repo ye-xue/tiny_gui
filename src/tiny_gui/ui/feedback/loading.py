@@ -32,7 +32,6 @@ class Loading(Component):
         self.children_list = children or []
         self.animation_frame = 0  # 动画帧计数
         self._timer_id = None  # 定时器ID
-        self._hwnd = None  # 窗口句柄
         self._animation_active = False  # 动画是否激活
         
         # ✅ 使用传入参数或主题默认值（逻辑像素）
@@ -43,35 +42,35 @@ class Loading(Component):
         if isinstance(loading, ReactiveValue):
             self.subscribe_reactive(loading, lambda v: setattr(self, 'loading', v))
     
-    def start_animation(self, hwnd):
+    def start_animation(self, hwnd=None):
         """启动动画定时器"""
-        if self._timer_id is None and hwnd:
-            wm = self.get_window_manager()
-            if wm and hasattr(wm, 'set_timer'):
-                # 设置定时器，每17毫秒触发一次（约60fps）
-                # ✅ 使用对象ID的低16位作为定时器ID（避免溢出）
-                timer_id = id(self) & 0xFFFF
-                self._timer_id = wm.set_timer(hwnd, timer_id, 17)
-                self._hwnd = hwnd
-                self._animation_active = True
+        if self._timer_id is None:
+            from ...core import timer_manager
+            
+            # ✅ 使用跨平台定时器管理器，每17毫秒触发一次（约60fps）
+            def on_tick():
+                self.update_animation()
+                self._trigger_repaint()
+                # 如果动画仍然活跃，设置下一个定时器
+                if self._animation_active:
+                    self.start_animation()
+            
+            self._timer_id = timer_manager.set_timer(on_tick, 17)
+            self._animation_active = True
     
     def _ensure_animation_started(self):
         """确保动画已启动（自动获取窗口句柄）"""
         if not self._animation_active:
-            # 尝试从父组件链获取窗口句柄
-            hwnd = self._get_parent_window_hwnd()
-            if hwnd:
-                self.start_animation(hwnd)
+            self.start_animation()
     
     def stop_animation(self):
         """停止动画定时器"""
-        if self._timer_id and self._hwnd:
-            wm = self.get_window_manager()
-            if wm and hasattr(wm, 'kill_timer'):
-                wm.kill_timer(self._hwnd, self._timer_id)
-                self._timer_id = None
-                self._hwnd = None
-                self._animation_active = False
+        if self._timer_id:
+            from ...core import timer_manager
+            
+            timer_manager.kill_timer(self._timer_id)
+            self._timer_id = None
+            self._animation_active = False
     
     def _get_parent_window_hwnd(self):
         """从父组件链获取窗口句柄"""
@@ -92,14 +91,6 @@ class Loading(Component):
     def update_animation(self):
         """更新动画帧"""
         self.animation_frame = (self.animation_frame + 1) % 360  # 0-359度
-    
-    def on_timer(self, timer_id: int):
-        """✅ 组件自己的定时器回调（由Window转发）"""
-        if timer_id == self._timer_id:
-            # 更新动画帧
-            self.update_animation()
-            # ✅ 触发窗口重绘（不重新计算布局）
-            self._trigger_repaint()
     
     def get_preferred_size(self) -> Tuple[int, int]:
         """加载组件首选大小"""

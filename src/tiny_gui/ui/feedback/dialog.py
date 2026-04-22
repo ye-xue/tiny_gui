@@ -210,7 +210,7 @@ class Dialog(Component):
         # 绘制边框
         border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.BORDER_BASE)
         border_color = Color.from_rgb(*border_rgb)
-        context.draw_rectangle(dialog_rect, stroke_color=border_color, stroke_width=1)
+        context.draw_rectangle(dialog_rect, border_color=border_color, border_width=1)
         
         # 渲染内容
         self._content_component.render(context)

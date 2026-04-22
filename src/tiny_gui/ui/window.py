@@ -16,6 +16,7 @@ from ..platform.rendering import IGraphicsContext, Rect, Color, Font
 from ..platform.events import Event, EventType
 from ..core.reactive import ReactiveValue
 from ..theme import DesignTokens, get_color
+from ..core import ZIndexManager
 
 
 class Window(Component):
@@ -65,6 +66,9 @@ class Window(Component):
         
         # ✅ 注册主题变更监听器，自动更新背景色
         self._setup_theme_listener()
+        
+        # ✅ 初始化Z轴管理器
+        self.zindex_manager = ZIndexManager()
         
         # 添加子组件并设置 parent 关系（支持单组件和多组件）
         if child is not None:
@@ -192,6 +196,88 @@ class Window(Component):
             return (0, 0)
         
         return self.wm.get_window_position(self.hwnd)
+    
+    def add_child(self, child: Component):
+        """
+        添加子组件并自动注册到Z轴管理器
+        
+        Args:
+            child: 要添加的子组件
+        """
+        # 调用父类的add_child方法
+        super().add_child(child)
+        
+        # ✅ 如果子组件有zindex_manager属性，将其注册到窗口的Z轴管理器
+        if hasattr(child, 'zindex_manager') and hasattr(child, 'get_window_manager'):
+            # 对于Message等自带Z轴管理的组件，将它们自己注册到窗口
+            self.zindex_manager.register_component(child)
+    
+    def remove_child(self, child: Component):
+        """
+        移除子组件并从Z轴管理器中注销
+        
+        Args:
+            child: 要移除的子组件
+        """
+        # 从Z轴管理器中注销
+        self.zindex_manager.unregister_component(child)
+        
+        # 调用父类的remove_child方法
+        super().remove_child(child)
+    
+    def find_component_at(self, x: int, y: int) -> Optional['Component']:
+        """
+        查找包含指定坐标的子组件（按Z轴顺序，顶层优先）
+        
+        Args:
+            x: X坐标（相对于窗口）
+            y: Y坐标（相对于窗口）
+            
+        Returns:
+            找到的组件，如果没有则返回None
+        """
+        if not self.visible or not self.contains_point(x, y):
+            return None
+        
+        # 如果是容器，确保布局已更新
+        if self.children and hasattr(self, 'layout'):
+            if self._layout_dirty:
+                if self.width == 0 and self.height == 0:
+                    constraints = BoxConstraints.expand()
+                else:
+                    constraints = BoxConstraints.loose(self.width, self.height)
+                
+                width, height = self.layout(constraints)
+                self.width = width
+                self.height = height
+                self._layout_dirty = False
+        
+        # ✅ 获取按Z轴排序的组件列表
+        sorted_children = self.zindex_manager.get_sorted_components()
+        
+        # 找出未注册到Z轴的可见组件
+        unregistered_children = [
+            child for child in self.all_children 
+            if child.visible and child not in self.zindex_manager._component_layers
+        ]
+        
+        # 合并：未注册的组件（基础层级）+ 已注册的组件（按Z-Index排序）
+        render_list = unregistered_children + sorted_children
+        
+        # 从后往前遍历（顶层优先）
+        for child in reversed(render_list):
+            if not child.visible:
+                continue
+            
+            # 转换坐标到子组件的局部坐标系
+            child_x = x - child.x
+            child_y = y - child.y
+            result = child.find_component_at(child_x, child_y)
+            if result:
+                return result
+        
+        # 如果没有子组件匹配，返回自己
+        return self
     
     def _register_all_events(self, window_manager):
         """
@@ -536,8 +622,21 @@ class Window(Component):
                     # Window 设置根组件的位置为 (0, 0)
                     child.set_bounds_internal(0, 0, child.width, child.height)
             
-            # ✅ 渲染所有子组件（Loading会自动管理自己的动画）
-            for child in self.children:
+            # ✅ 渲染所有子组件（按Z轴排序，Loading会自动管理自己的动画）
+            # 获取按Z-Index排序的组件列表
+            sorted_children = self.zindex_manager.get_sorted_components()
+            
+            # 找出未注册到Z轴的可见组件
+            unregistered_children = [
+                child for child in self.children 
+                if child.visible and child not in self.zindex_manager._component_layers
+            ]
+            
+            # 合并：未注册的组件（基础层级）+ 已注册的组件（按Z-Index排序）
+            # 未注册的组件先渲染（在最底层），已注册的组件后渲染（在上层）
+            render_list = unregistered_children + sorted_children
+            
+            for child in render_list:
                 if child.visible:
                     child.render(context)
         finally:

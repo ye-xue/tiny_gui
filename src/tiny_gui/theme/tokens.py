@@ -243,6 +243,7 @@ class BorderRadiusTokens:
     RADIUS_CARD = RADIUS_MD
     RADIUS_BADGE = RADIUS_FULL
     RADIUS_AVATAR = RADIUS_FULL
+    RADIUS_MESSAGE = RADIUS_MD  # 消息提示圆角
 
 
 # ==================== 阴影系统 (Shadow System) ====================

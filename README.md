@@ -21,6 +21,7 @@
 - 🎭 **主题切换** - 浅色/深色/自定义主题动态切换
 - 🔌 **零耦合架构** - Window不依赖具体组件，易于扩展
 - 🖱️ **统一坐标系统** - WindowManager自动转换鼠标坐标，组件直接使用
+- 📊 **Z轴分层管理** - 统一的组件堆叠层级，渲染与事件一致
 
 ---
 
@@ -122,7 +123,45 @@ class Loading(Component):
 
 ---
 
-### 5. 鼠标事件坐标系统 ⭐⭐⭐
+### 5. Z轴分层渲染原则 ⭐⭐⭐
+
+**核心规则：渲染顺序和事件查找顺序必须一致，都按照Z-Index层级排序**
+
+```python
+# ✅ Window的render()和find_component_at()使用相同逻辑
+sorted_children = self.zindex_manager.get_sorted_components()
+unregistered_children = [
+    child for child in self.all_children 
+    if child.visible and child not in self.zindex_manager._component_layers
+]
+render_list = unregistered_children + sorted_children
+
+# 渲染时从前往后（底层先渲染）
+for child in render_list:
+    child.render(context)
+
+# 事件查找时从后往前（顶层优先）
+for child in reversed(render_list):
+    result = child.find_component_at(child_x, child_y)
+    if result:
+        return result
+```
+
+**关键点：**
+- 未注册组件在基础层级（z=0）
+- 已注册组件按Z-Index排序
+- 渲染和事件使用相同的组件列表和排序
+- 确保视觉层级和交互层级一致
+
+**优势：**
+- ✅ Message等反馈组件始终在最顶层
+- ✅ 消息区域阻挡下方按钮点击（符合直觉）
+- ✅ 多消息自动排队和重排
+- ✅ 支持10个预定义层级
+
+---
+
+### 6. 鼠标事件坐标系统 ⭐⭐⭐
 
 **核心规则：组件接收到的鼠标坐标已经是相对于自身的逻辑像素，禁止再次转换**
 
@@ -187,7 +226,7 @@ rel_x = event.mouse.x  ✅ 正确
 
 ---
 
-### 6. 设计令牌优先
+### 7. 设计令牌优先
 
 **所有样式使用DesignTokens，避免硬编码**
 
@@ -534,7 +573,224 @@ color = get_color('text_primary') # 主要文本颜色
 color = get_color('bg_white')     # 白色背景
 ```
 
-### 1.5 组件中使用主题
+### 1.5 Z轴管理器（Z-Index Manager）
+
+Z轴管理器提供统一的组件堆叠层级管理，确保视觉层级和事件处理的一致性。
+
+#### 1.5.1 Z-Index层级结构
+
+框架预定义了10个标准层级（从低到高）：
+
+```python
+from tiny_gui.theme import DesignTokens
+
+# Z-Index令牌
+DesignTokens.z_index.Z_INDEX_BASE         # 2000 - 基础层级
+DesignTokens.z_index.Z_INDEX_DROPDOWN     # 2100 - 下拉菜单
+DesignTokens.z_index.Z_INDEX_STICKY       # 2200 - 吸顶元素
+DesignTokens.z_index.Z_INDEX_FIXED        # 2300 - 固定定位
+DesignTokens.z_index.Z_INDEX_MODAL        # 2400 - 模态框
+DesignTokens.z_index.Z_INDEX_POPOVER      # 2500 - 气泡卡片
+DesignTokens.z_index.Z_INDEX_TOOLTIP      # 2600 - 文字提示
+DesignTokens.z_index.Z_INDEX_NOTIFICATION # 2700 - 通知
+DesignTokens.z_index.Z_INDEX_LOADING      # 2800 - 加载遮罩
+DesignTokens.z_index.Z_INDEX_MESSAGE      # 2900 - 消息提示
+```
+
+#### 1.5.2 工作原理
+
+**渲染流程：**
+1. Window收集所有子组件
+2. 区分未注册组件（基础UI）和已注册组件（反馈组件）
+3. 按Z-Index排序已注册组件
+4. 合并渲染列表：`unregistered + sorted_registered`
+5. 按顺序渲染（底层先渲染，顶层后渲染）
+
+**事件查找流程：**
+1. 使用相同的组件列表和排序逻辑
+2. 从后往前遍历（顶层优先）
+3. 找到第一个包含坐标的组件
+4. 确保事件处理和视觉层级一致
+
+```python
+# Window.render() 和 Window.find_component_at() 使用相同逻辑
+sorted_children = self.zindex_manager.get_sorted_components()
+unregistered_children = [
+    child for child in self.all_children 
+    if child.visible and child not in self.zindex_manager._component_layers
+]
+render_list = unregistered_children + sorted_children
+```
+
+#### 1.5.3 使用方法
+
+**方法一：自动注册（推荐）**
+
+带有`zindex_manager`属性的组件添加到Window时会自动注册：
+
+```python
+from tiny_gui.ui.feedback import Message, Notification, Dialog
+
+window = Window(title="示例", width=800, height=600)
+
+# 创建反馈组件（自带Z轴管理）
+message = Message(duration=3000)  # 自动注册到 Z_INDEX_MESSAGE (2900)
+notification = Notification()     # 自动注册到 Z_INDEX_NOTIFICATION (2700)
+dialog = Dialog()                 # 自动注册到 Z_INDEX_MODAL (2400)
+
+# 添加到窗口（自动注册到Z轴管理器）
+window.add_child(message)
+window.add_child(notification)
+window.add_child(dialog)
+```
+
+**方法二：手动注册**
+
+对于自定义组件，可以手动指定Z-Index：
+
+```python
+from tiny_gui.core import ZIndexManager
+from tiny_gui.theme import DesignTokens
+
+# 创建Z轴管理器
+zindex_manager = ZIndexManager()
+
+# 注册组件到指定层级
+my_component = MyCustomComponent()
+zindex_manager.register_component(
+    my_component, 
+    z_index=DesignTokens.z_index.Z_INDEX_POPOVER  # 2500
+)
+
+# 或者使用层级名称
+zindex_manager.register_component(
+    my_component,
+    layer_name='popover'
+)
+```
+
+**方法三：动态调整**
+
+运行时可以调整组件的Z-Index：
+
+```python
+# 将组件移到最前面（同层级内）
+zindex_manager.move_to_front(component)
+
+# 将组件移到最后面（同层级内）
+zindex_manager.move_to_back(component)
+
+# 注销组件
+zindex_manager.unregister_component(component)
+```
+
+#### 1.5.4 Message多消息示例
+
+Message组件支持同时显示多条消息，新消息排列在旧消息下方：
+
+```python
+from tiny_gui.ui.feedback import Message
+
+# 创建消息组件（最多同时显示5条）
+message = Message(max_count=5, duration=3000)
+
+# 显示多条消息
+message.success("操作成功！")           # y=20
+message.warning("请注意！")             # y=104
+message.error("发生错误！")             # y=188
+message.info("提示信息")                # y=272
+message.info("第五条消息")              # y=356
+
+# 第六条消息会进入等待队列
+message.info("排队中...")               # 等待前面的消息关闭
+
+# 当第一条消息自动关闭后，第六条消息会自动显示
+```
+
+**布局效果：**
+```
+┌─────────────────────────┐
+│   ✅ 操作成功！          │  ← y=20  (Z=2900)
+│   ⚠️ 请注意！            │  ← y=104 (Z=2900)
+│   ❌ 发生错误！          │  ← y=188 (Z=2900)
+│                         │
+│   [按钮1] [按钮2]       │  ← 被遮挡，无法点击
+│                         │
+│   Message区域外         │  ← 可以点击
+│   [按钮3] ✓            │
+└─────────────────────────┘
+```
+
+#### 1.5.5 交互规则
+
+**"不可视即不可操作"原则：**
+
+- ✅ 消息区域阻挡鼠标事件
+- ✅ 只有消息区域外的地方才能点击
+- ✅ 符合用户直觉：看到消息时应该先处理消息
+
+```python
+def hit_test(self, x: float, y: float):
+    """
+    消息组件的命中测试
+    
+    消息区域会阻挡鼠标事件，符合"不可视即不可操作"的直觉。
+    只有消息区域外的地方才能点击下层组件。
+    """
+    if self.x <= x < self.x + self.width and self.y <= y < self.y + self.height:
+        # 在消息区域内，检查是否点击了某个子组件
+        for child in self.children:
+            if child.visible:
+                rel_x = x - child.x
+                rel_y = y - child.y
+                result = child.hit_test(rel_x, rel_y)
+                if result:
+                    return result
+        # 如果没点到子组件，返回自己（阻挡事件）
+        return self
+    
+    # 不在消息区域内，不处理
+    return None
+```
+
+#### 1.5.6 最佳实践
+
+1. **使用预定义层级**
+   ```python
+   # ✅ 推荐：使用主题令牌
+   zindex_manager.register_component(comp, layer_name='modal')
+   
+   # ❌ 避免：硬编码数字
+   zindex_manager.register_component(comp, z_index=2400)
+   ```
+
+2. **让反馈组件自动管理**
+   ```python
+   # ✅ Message、Notification等自带Z轴管理
+   message = Message()  # 自动注册到Z_INDEX_MESSAGE
+   
+   # ❌ 不需要手动注册
+   # zindex_manager.register_component(message, ...)
+   ```
+
+3. **保持渲染和事件一致**
+   ```python
+   # ✅ Window已经处理好一致性
+   # render() 和 find_component_at() 使用相同逻辑
+   
+   # ❌ 不要在其他容器中重复实现
+   ```
+
+4. **合理设置max_count**
+   ```python
+   # ✅ 根据场景设置合理的最大数量
+   message = Message(max_count=5)   # 消息提示：5条
+   notification = Notification(max_count=3)  # 通知：3条
+   ```
+
+---
+
+### 1.6 组件中使用主题
 
 **核心原则：所有显示属性（颜色、字体、间距、圆角、尺寸）都使用设计令牌，参数默认为None，自动使用主题配置。**
 
@@ -627,7 +883,7 @@ btn3 = Button(
 )
 ```
 
-### 1.6 添加新设计令牌
+### 1.7 添加新设计令牌
 
 #### 添加新颜色
 

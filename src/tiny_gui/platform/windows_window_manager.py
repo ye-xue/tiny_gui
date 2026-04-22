@@ -7,6 +7,7 @@ Windows平台窗口管理器实现
 
 import ctypes
 import os
+import queue
 from ctypes import wintypes, windll, byref, Structure, c_int, c_uint, c_void_p, CFUNCTYPE, cast
 from typing import Any, Callable, Optional
 
@@ -105,6 +106,13 @@ class WindowsWindowManager(IWindowManager):
         self._fullscreen_state = {}  # {hwnd: {"style": int, "ex_style": int, "rect": RECT}} 保存全屏前的状态
         self._close_handlers = {}  # {hwnd: handler} 窗口关闭处理器
         self._size_constraints = {}  # {hwnd: {"min_width": int, "min_height": int, "max_width": int, "max_height": int}}
+        
+        # ✅ 主线程回调队列 - 用于将后台线程的UI操作调度到主线程
+        self._ui_callback_queue = queue.Queue()
+        
+        # ✅ 设置定时器管理器的调度器
+        from ..core import timer_manager
+        timer_manager.set_scheduler(self._schedule_ui_callback)
     
     def _setup_dpi_awareness(self):
         """
@@ -1052,10 +1060,38 @@ class WindowsWindowManager(IWindowManager):
         
         return result != 0
     
+    def _schedule_ui_callback(self, callback: Callable):
+        """
+        将回调函数调度到主线程执行
+        
+        Args:
+            callback: 要在主线程执行的回调函数
+        """
+        self._ui_callback_queue.put(callback)
+    
+    def _process_ui_callbacks(self):
+        """
+        处理UI回调队列中的所有回调
+        应该在主线程的消息循环中定期调用
+        """
+        while not self._ui_callback_queue.empty():
+            try:
+                callback = self._ui_callback_queue.get_nowait()
+                callback()
+            except queue.Empty:
+                break
+            except Exception as e:
+                print(f"[UI CALLBACK] Error executing callback: {e}")
+                import traceback
+                traceback.print_exc()
+    
     def message_loop(self):
         """运行消息循环"""
         msg = wintypes.MSG()
         while user32.GetMessageW(byref(msg), None, 0, 0) > 0:
+            # ✅ 在处理消息前，先处理UI回调队列
+            self._process_ui_callbacks()
+            
             user32.TranslateMessage(byref(msg))
             user32.DispatchMessageW(byref(msg))
         return msg.wParam
@@ -1539,9 +1575,10 @@ class WindowsWindowManager(IWindowManager):
         elif msg == 0x0113:
             timer_id = wparam
             
-            # 查找对应的 TextField 并切换光标可见性
+            # ✅ 查找根组件并调用其子组件的on_timer方法
             root = self._root_components.get(hwnd)
             if root:
+                # 先检查是否是Input的光标闪烁定时器
                 text_field = self._find_focused_textfield(root)
                 if text_field and hasattr(text_field, '_cursor_blink_timer'):
                     if text_field._cursor_blink_timer == timer_id:
@@ -1549,6 +1586,9 @@ class WindowsWindowManager(IWindowManager):
                         text_field.cursor_visible = not text_field.cursor_visible
                         text_field._trigger_repaint()
                         return 0  # 已处理
+                
+                # ✅ 递归查找所有组件并调用on_timer
+                self._dispatch_timer_to_components(root, timer_id)
             
             return 0  # 定时器事件已处理
         
@@ -1774,6 +1814,29 @@ class WindowsWindowManager(IWindowManager):
                 return result
         
         return None
+    
+    def _dispatch_timer_to_components(self, component, timer_id: int):
+        """
+        递归分发定时器事件到所有组件
+        
+        Args:
+            component: 当前组件
+            timer_id: 定时器ID
+        """
+        # 如果组件有on_timer方法，调用它
+        if hasattr(component, 'on_timer') and callable(getattr(component, 'on_timer')):
+            try:
+                component.on_timer(timer_id)
+            except Exception as e:
+                print(f"Timer callback error in {type(component).__name__}: {e}")
+        
+        # 递归处理子组件
+        for child in getattr(component, 'children', []):
+            self._dispatch_timer_to_components(child, timer_id)
+        
+        # 处理 children_list（用于 ListView 等）
+        for child in getattr(component, 'children_list', []):
+            self._dispatch_timer_to_components(child, timer_id)
     
     def _handle_mouse_tracking(self, hwnd, event):
         """

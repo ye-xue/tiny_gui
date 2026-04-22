@@ -215,7 +215,7 @@ class Notification(Component):
         # 绘制边框
         border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.BORDER_LIGHT)
         border_color = Color.from_rgb(*border_rgb)
-        context.draw_rectangle(bg_rect, stroke_color=border_color, stroke_width=1)
+        context.draw_rectangle(bg_rect, border_color=border_color, border_width=1)
         
         # 渲染内容
         child.render(context)
