@@ -1,0 +1,583 @@
+"""
+UI组件系统（已重构）
+
+注意：此文件已被重构为模块化结构
+- 表单组件已移至 form_components.py
+- 展示组件已移至 display_components.py
+
+为了保持向后兼容性，本文件现在从新模块中重新导出所有组件
+"""
+
+# Window 组件保留在此文件中，因为它与窗口管理紧密相关
+from typing import List, Optional, Tuple, Callable, Any
+from .core import Component, BoxConstraints
+from ..platform import PlatformRenderer, PlatformWindowManager
+from ..platform.rendering import IGraphicsContext, Rect, Color, Font
+from ..platform.events import Event, EventType
+from ..core.reactive import ReactiveValue
+from ..theme import DesignTokens, get_color
+
+
+class Window(Component):
+    """窗口组件"""
+    
+    def __init__(
+        self, 
+        title: str = "Window", 
+        width: int = 800, 
+        height: int = 600, 
+        child: Component = None,
+        children: list = None, 
+        icon_path: Optional[str] = None,
+        background_color=None,  # ✅ 背景颜色（默认为主题配置）
+        # 基类参数
+        renderer=None,
+        padding: int = 10,
+        spacing: int = 10
+    ):
+        super().__init__(renderer=renderer, padding=padding, spacing=spacing)
+        self.window_title = title
+        self.window_width = width
+        self.window_height = height
+        self.icon_path = icon_path  # 保存图标路径
+        self.hwnd = None
+        self.children = []
+        self.class_name = f"CustomGUI_Window_{id(self)}"
+        
+        # ✅ 设置窗口大小为自身大小
+        self.width = width
+        self.height = height
+        
+        # ✅ 设置背景颜色（默认使用主题背景色）
+        if background_color is not None:
+            self.background_color = background_color
+            self._custom_background = True  # 标记为用户自定义
+        else:
+            from ..theme import get_color, get_theme_manager
+            # 🔧 添加详细调试信息
+            tm = get_theme_manager()
+            print(f"[WINDOW INIT] ThemeManager current_theme: {tm.current_theme.name if tm.current_theme else 'None'}", flush=True)
+            print(f"[WINDOW INIT] ThemeManager is_dark: {tm.is_dark_mode()}", flush=True)
+            
+            self.background_color = get_color('bg_white')
+            print(f"[WINDOW INIT] background_color from get_color('bg_white') = {self.background_color}", flush=True)
+            self._custom_background = False  # 标记为使用主题默认值
+        
+        # ✅ 注册主题变更监听器，自动更新背景色
+        self._setup_theme_listener()
+        
+        # 添加子组件并设置 parent 关系（支持单组件和多组件）
+        if child is not None:
+            self.add_child(child)
+        elif children:
+            for c in children:
+                self.add_child(c)
+    
+    def run(self):
+        """运行窗口应用"""
+        # 创建窗口管理器
+        self.wm = PlatformWindowManager()
+        
+        # 获取 DPI 缩放比例（在创建窗口之前）
+        dpi_scale = self.wm.get_dpi_scale()
+        
+        # 应用 DPI 缩放到窗口大小
+        scaled_width = int(self.window_width * dpi_scale)
+        scaled_height = int(self.window_height * dpi_scale)
+        
+        # 创建窗口（使用缩放后的物理像素大小）
+        self.hwnd = self.wm.create_window(
+            self.window_title,
+            scaled_width,
+            scaled_height,
+            icon_path=self.icon_path  # 传递图标路径
+        )
+        
+        # 【关键】立即更新窗口尺寸为物理尺寸，确保事件命中检测正确
+        self.width = scaled_width
+        self.height = scaled_height
+        
+        # 注册根组件
+        self.wm.register_root_component(self.hwnd, self)
+        
+        # ✅ 注册所有子组件事件处理器
+        self._register_all_events(self.wm)
+        
+        # 显示窗口
+        self.wm.show_window(self.hwnd)
+        
+        # 消息循环
+        self.wm.message_loop()
+        
+        # 清理
+        self.cleanup()
+    
+    def resize(self, width: int, height: int):
+        """
+        调整窗口大小（自动应用 DPI 缩放）
+        
+        Args:
+            width: 逻辑宽度（像素）
+            height: 逻辑高度（像素）
+        """
+        if not self.hwnd or not hasattr(self, 'wm'):
+            return
+        
+        # 获取 DPI 缩放比例
+        dpi_scale = self.wm.get_dpi_scale(self.hwnd)
+        
+        # 应用 DPI 缩放
+        scaled_width = int(width * dpi_scale)
+        scaled_height = int(height * dpi_scale)
+        
+        # 设置窗口大小
+        self.wm.set_window_size(self.hwnd, scaled_width, scaled_height)
+        
+        # 更新内部尺寸
+        self.window_width = width
+        self.window_height = height
+        self.width = scaled_width
+        self.height = scaled_height
+    
+    def move_to(self, x: int, y: int):
+        """
+        移动窗口到指定位置（屏幕坐标）
+        
+        Args:
+            x: 新的 x 坐标（屏幕坐标）
+            y: 新的 y 坐标（屏幕坐标）
+        """
+        if not self.hwnd or not hasattr(self, 'wm'):
+            return
+        
+        self.wm.set_window_position(self.hwnd, x, y)
+    
+    def set_bounds(self, x: int, y: int, width: int, height: int):
+        """
+        同时设置窗口位置和大小
+        
+        Args:
+            x: 新的 x 坐标（屏幕坐标）
+            y: 新的 y 坐标（屏幕坐标）
+            width: 新的宽度（像素）
+            height: 新的高度（像素）
+        """
+        if not self.hwnd or not hasattr(self, 'wm'):
+            return
+        
+        # 获取 DPI 缩放比例
+        dpi_scale = self.wm.get_dpi_scale(self.hwnd)
+        
+        # 应用 DPI 缩放到大小
+        scaled_width = int(width * dpi_scale)
+        scaled_height = int(height * dpi_scale)
+        
+        # 设置窗口位置和大小
+        self.wm.set_window_bounds(self.hwnd, x, y, scaled_width, scaled_height)
+        
+        # 更新内部尺寸
+        self.window_width = width
+        self.window_height = height
+        self.width = scaled_width
+        self.height = scaled_height
+    
+    def get_position(self) -> tuple:
+        """
+        获取窗口位置
+        
+        Returns:
+            (x, y) 元组，表示窗口的左上角坐标
+        """
+        if not self.hwnd or not hasattr(self, 'wm'):
+            return (0, 0)
+        
+        return self.wm.get_window_position(self.hwnd)
+    
+    def _register_all_events(self, window_manager):
+        """
+        递归注册所有子组件事件处理器
+        
+        Args:
+            window_manager: 窗口管理器实例
+        """
+        # 如果当前组件有register_events方法，调用它
+        if hasattr(self, 'register_events') and callable(getattr(self, 'register_events')):
+            self.register_events(window_manager)
+        
+        # ✅ 使用all_children统一处理实际子组件和虚拟子组件
+        for child in self.all_children:
+            if hasattr(child, '_register_all_events') and callable(getattr(child, '_register_all_events')):
+                child._register_all_events(window_manager)
+            elif hasattr(child, 'register_events') and callable(getattr(child, 'register_events')):
+                child.register_events(window_manager)
+    
+    def get_size(self) -> tuple:
+        """
+        获取窗口大小
+        
+        Returns:
+            (width, height) 元组，表示窗口的宽度和高度
+        """
+        if not self.hwnd or not hasattr(self, 'wm'):
+            return (0, 0)
+        
+        physical_width, physical_height = self.wm.get_window_size(self.hwnd)
+        
+        # 转换为逻辑尺寸（考虑 DPI 缩放）
+        dpi_scale = self.wm.get_dpi_scale(self.hwnd)
+        logical_width = int(physical_width / dpi_scale)
+        logical_height = int(physical_height / dpi_scale)
+        
+        return (logical_width, logical_height)
+    
+    def set_icon(self, icon_path: str) -> bool:
+        """
+        设置窗口图标
+        
+        Args:
+            icon_path: 图标文件路径（.ico 文件）
+            
+        Returns:
+            是否成功
+        """
+        if not self.hwnd or not hasattr(self, 'wm'):
+            print("[WINDOW] Cannot set icon: window not created")
+            return False
+        
+        result = self.wm.set_window_icon(self.hwnd, icon_path)
+        if result:
+            self.icon_path = icon_path  # 保存图标路径
+        return result
+    
+    def set_opacity(self, opacity: float) -> bool:
+        """
+        设置窗口透明度
+        
+        Args:
+            opacity: 透明度 (0.0-1.0)，1.0 为完全不透明
+            
+        Returns:
+            是否成功
+        """
+        if not self.hwnd or not hasattr(self, 'wm'):
+            return False
+        return self.wm.set_window_opacity(self.hwnd, opacity)
+    
+    def get_opacity(self) -> float:
+        """获取窗口透明度"""
+        if not self.hwnd or not hasattr(self, 'wm'):
+            return 1.0
+        return self.wm.get_window_opacity(self.hwnd)
+    
+    def set_topmost(self, topmost: bool = True):
+        """设置窗口置顶"""
+        if self.hwnd and hasattr(self, 'wm'):
+            self.wm.set_window_topmost(self.hwnd, topmost)
+    
+    def is_topmost(self) -> bool:
+        """检查窗口是否置顶"""
+        if not self.hwnd or not hasattr(self, 'wm'):
+            return False
+        return self.wm.is_window_topmost(self.hwnd)
+    
+    def on_close(self, handler: Callable[[], bool]):
+        """
+        设置窗口关闭处理器
+        
+        Args:
+            handler: 关闭处理函数，返回 True 允许关闭，False 阻止关闭
+        """
+        if self.hwnd and hasattr(self, 'wm'):
+            self.wm.set_close_handler(self.hwnd, handler)
+    
+    def set_size_constraints(self, min_width: int = 0, min_height: int = 0,
+                            max_width: int = 0, max_height: int = 0):
+        """
+        设置窗口大小约束
+        
+        Args:
+            min_width: 最小宽度
+            min_height: 最小高度
+            max_width: 最大宽度
+            max_height: 最大高度
+        """
+        if self.hwnd and hasattr(self, 'wm'):
+            self.wm.set_window_size_constraints(
+                self.hwnd, min_width, min_height, max_width, max_height
+            )
+    
+    def clear_size_constraints(self):
+        """清除窗口大小约束"""
+        if self.hwnd and hasattr(self, 'wm'):
+            self.wm.clear_window_size_constraints(self.hwnd)
+    
+    def focus(self):
+        """将焦点设置到窗口"""
+        if self.hwnd and hasattr(self, 'wm'):
+            self.wm.focus_window(self.hwnd)
+    
+    def has_focus(self) -> bool:
+        """检查窗口是否有焦点"""
+        if not self.hwnd or not hasattr(self, 'wm'):
+            return False
+        return self.wm.has_focus(self.hwnd)
+    
+    def minimize(self):
+        """
+        最小化窗口
+        """
+        if self.hwnd and hasattr(self, 'wm'):
+            self.wm.minimize_window(self.hwnd)
+    
+    def maximize(self):
+        """
+        最大化窗口
+        """
+        if self.hwnd and hasattr(self, 'wm'):
+            self.wm.maximize_window(self.hwnd)
+    
+    def restore(self):
+        """
+        恢复窗口（从最小化/最大化状态恢复）
+        """
+        if self.hwnd and hasattr(self, 'wm'):
+            self.wm.restore_window(self.hwnd)
+    
+    def is_visible(self) -> bool:
+        """
+        检查窗口是否可见
+        
+        Returns:
+            如果窗口可见返回 True，否则返回 False
+        """
+        if self.hwnd and hasattr(self, 'wm'):
+            return self.wm.is_window_visible(self.hwnd)
+        return False
+    
+    def is_minimized(self) -> bool:
+        """
+        检查窗口是否最小化
+        
+        Returns:
+            如果窗口最小化返回 True，否则返回 False
+        """
+        if self.hwnd and hasattr(self, 'wm'):
+            return self.wm.is_window_minimized(self.hwnd)
+        return False
+    
+    def is_maximized(self) -> bool:
+        """
+        检查窗口是否最大化
+        
+        Returns:
+            如果窗口最大化返回 True，否则返回 False
+        """
+        if self.hwnd and hasattr(self, 'wm'):
+            return self.wm.is_window_maximized(self.hwnd)
+        return False
+    
+    def enter_fullscreen(self):
+        """
+        进入全屏模式
+        """
+        if self.hwnd and hasattr(self, 'wm'):
+            self.wm.enter_fullscreen(self.hwnd)
+    
+    def exit_fullscreen(self):
+        """
+        退出全屏模式
+        """
+        if self.hwnd and hasattr(self, 'wm'):
+            self.wm.exit_fullscreen(self.hwnd)
+    
+    def toggle_fullscreen(self):
+        """
+        切换全屏模式（如果全屏则退出，否则进入）
+        """
+        if self.hwnd and hasattr(self, 'wm'):
+            if self.is_fullscreen():
+                self.exit_fullscreen()
+            else:
+                self.enter_fullscreen()
+    
+    def is_fullscreen(self) -> bool:
+        """
+        检查窗口是否处于全屏模式
+        
+        Returns:
+            如果窗口全屏返回 True，否则返回 False
+        """
+        if self.hwnd and hasattr(self, 'wm'):
+            return self.wm.is_fullscreen(self.hwnd)
+        return False
+    
+    def set_background_color(self, color):
+        """
+        设置窗口背景颜色
+        
+        Args:
+            color: 颜色值（十六进制字符串或 RGB 元组）
+        """
+        self.background_color = color
+        self._custom_background = True  # 标记为用户自定义
+        # 触发重绘
+        if self.hwnd and hasattr(self, 'wm'):
+            self.wm.invalidate_rect(self.hwnd)
+    
+    def _setup_theme_listener(self):
+        """
+        设置主题变更监听器，自动更新背景色
+        """
+        from ..theme import get_theme_manager, get_color
+        
+        def on_theme_changed(theme_name: str):
+            """主题变更回调 - 更新背景色"""
+            # 如果用户没有自定义背景色，则使用主题默认值
+            if not getattr(self, '_custom_background', False):
+                # ✅ 使用 bg_white 作为窗口背景色
+                self.background_color = get_color('bg_white')
+                # 触发重绘
+                if self.hwnd and hasattr(self, 'wm'):
+                    self.wm.invalidate_rect(self.hwnd)
+        
+        # 注册监听器
+        theme_manager = get_theme_manager()
+        theme_manager.add_theme_change_listener(on_theme_changed)
+    
+    def _on_paint(self, hwnd):
+        """绘制事件（Flutter 风格布局 + 帧批量更新）"""
+        # 【性能优化】在渲染前批量处理所有脏组件的布局
+        # 这样可以避免在同一帧内多次重复计算布局
+        from .core import Component
+        
+        # 获取客户区矩形
+        client_rect = self.renderer.get_client_rect(hwnd)
+        
+        # 设置窗口大小（如果变化了，标记布局为脏）
+        if self.width != client_rect.width or self.height != client_rect.height:
+            self.width = client_rect.width
+            self.height = client_rect.height
+            # 标记所有子组件为脏
+            for child in self.children:
+                child.mark_layout_dirty()
+        
+        # 使用平台渲染器开始绘制
+        context = self.renderer.begin_paint(hwnd)
+        
+        try:
+            # ✅ 清空背景（使用主题背景色）
+            from ..theme.tokens import DesignTokens
+            bg_color_rgb = DesignTokens.colors.to_rgb(self.background_color)
+            context.clear(Color.from_rgb(*bg_color_rgb))
+            
+            # 【关键】先测量文本，再计算布局
+            # ✅ 组件自己决定是否需要测量（通过 measure_with_context 钩子）
+            if not hasattr(self, '_text_measured'):
+                def measure_components(comp):
+                    # 调用组件的测量方法（如果有的话）
+                    if hasattr(comp, 'measure_with_context'):
+                        comp.measure_with_context(context)
+                    
+                    # 递归测量子组件
+                    for c in getattr(comp, 'children', []):
+                        measure_components(c)
+                    for c in getattr(comp, 'children_list', []):
+                        measure_components(c)
+                
+                for child in self.children:
+                    measure_components(child)
+                
+                self._text_measured = True
+            
+            # 首次渲染时，确保所有组件都进行布局计算
+            if not hasattr(self, '_layout_initialized'):
+                for child in self.children:
+                    child.mark_layout_dirty()
+                self._layout_initialized = True
+            
+            # 【关键】保存 Window 的正确尺寸，防止被布局系统覆盖
+            window_width = self.width
+            window_height = self.height
+            
+            # 批量更新所有脏组件的布局（在文本测量之后）
+            Component.flush_layout_updates()
+            
+            # 【关键】恢复 Window 的正确尺寸
+            self.width = window_width
+            self.height = window_height
+            
+            # Flutter 风格布局流程：
+            # 【注意】布局已经在 flush_layout_updates() 中批量处理
+            # 这里只需要确保根组件的位置正确
+            for child in self.children:
+                if child.visible:
+                    # ✅ Window 应该给child传递逻辑像素约束
+                    # 获取DPI缩放比例
+                    dpi_scale = self.wm.get_dpi_scale(self.hwnd) if hasattr(self, 'wm') and self.hwnd else 1.0
+                    
+                    # 将物理像素转换为逻辑像素
+                    logical_width = int(self.width / dpi_scale)
+                    logical_height = int(self.height / dpi_scale)
+                    
+                    # 创建约束：宽度=窗口逻辑宽度，高度=窗口逻辑高度
+                    constraints = BoxConstraints(
+                        min_width=logical_width,
+                        max_width=logical_width,
+                        min_height=logical_height,
+                        max_height=logical_height
+                    )
+                    
+                    # 如果child有layout方法，调用它来计算布局和滚动
+                    if hasattr(child, 'layout'):
+                        width, height = child.layout(constraints)
+                        child.width = width
+                        child.height = height
+                    
+                    # Window 设置根组件的位置为 (0, 0)
+                    child.set_bounds_internal(0, 0, child.width, child.height)
+            
+            # ✅ 渲染所有子组件（Loading会自动管理自己的动画）
+            for child in self.children:
+                if child.visible:
+                    child.render(context)
+        finally:
+            # 结束绘制
+            self.renderer.end_paint(hwnd, context)
+    
+    def _on_timer(self, timer_id: int):
+        """✅ 定时器事件处理 - 转发给组件自己处理"""
+        # 递归查找并通知有定时器的组件
+        def notify_components(comp):
+            # 调用组件的 on_timer 方法
+            if hasattr(comp, 'on_timer'):
+                comp.on_timer(timer_id)
+            
+            # 递归处理子组件
+            for c in getattr(comp, 'children', []):
+                notify_components(c)
+            for c in getattr(comp, 'children_list', []):
+                notify_components(c)
+        
+        for child in self.children:
+            if child.visible:
+                notify_components(child)
+    
+    def _on_destroy(self):
+        """销毁事件"""
+        # 清理双缓冲资源
+        if hasattr(self, 'renderer') and self.hwnd:
+            self.renderer.cleanup(self.hwnd)
+        
+        # ✅ 通知所有组件清理资源（Loading会自动停止动画）
+        def cleanup_components(comp):
+            if hasattr(comp, 'stop_animation'):
+                comp.stop_animation()
+            for c in getattr(comp, 'children', []):
+                cleanup_components(c)
+            for c in getattr(comp, 'children_list', []):
+                cleanup_components(c)
+        
+        for child in self.children:
+            cleanup_components(child)
+        
+        self.wm.post_quit_message(0)

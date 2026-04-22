@@ -1,0 +1,156 @@
+"""
+路由视图组件 - 用于在窗口中显示当前路由的页面
+"""
+
+from typing import Any, Optional
+from ..core import Router, RouteRecord
+from .core import Component
+from .layouts import Column
+
+
+class RouterView(Component):
+    """
+    路由视图组件
+    
+    根据当前路由动态渲染对应的页面组件。
+    需要配合Router使用。
+    
+    使用示例：
+        router = Router()
+        router.add_route('/home', HomePage)
+        router.add_route('/user/:id', UserProfilePage)
+        
+        # 创建路由视图
+        router_view = RouterView(router)
+        
+        # 注册路由回调，更新视图
+        def on_navigate(route_record):
+            router_view.update_route(route_record)
+        
+        router.on_navigate(on_navigate)
+    """
+    
+    def __init__(self, router: Router, renderer=None):
+        super().__init__(renderer=renderer)
+        self.router = router
+        self.current_component = None
+        self.current_route = None
+    
+    @property
+    def virtual_children(self) -> list:
+        """
+        虚拟子组件：当前路由的组件
+        
+        Returns:
+            包含current_component的列表（如果存在）
+        """
+        if self.current_component and isinstance(self.current_component, Component):
+            return [self.current_component]
+        return []
+    
+    def update_route(self, route_record: RouteRecord):
+        """
+        更新当前路由
+        
+        Args:
+            route_record: 新的路由记录
+        """
+        self.current_route = route_record
+        
+        # 获取组件（可能是类、函数或实例）
+        component_class = route_record.config.component if route_record.config else None
+        
+        if component_class:
+            # 检查是否是函数
+            if callable(component_class) and not isinstance(component_class, type):
+                # 是函数，直接调用
+                try:
+                    # 将params和query合并
+                    import inspect
+                    sig = inspect.signature(component_class)
+                    params_dict = {**route_record.params, **route_record.query}
+                    
+                    # 添加router参数
+                    if 'router' in sig.parameters:
+                        params_dict['router'] = self.router
+                    
+                    self.current_component = component_class(**params_dict)
+                except TypeError:
+                    try:
+                        self.current_component = component_class(router=self.router)
+                    except TypeError:
+                        self.current_component = component_class()
+            elif isinstance(component_class, type):
+                # 是类，创建实例
+                try:
+                    self.current_component = component_class(
+                        router=self.router,
+                        **route_record.params
+                    )
+                except TypeError:
+                    try:
+                        self.current_component = component_class(router=self.router)
+                    except TypeError:
+                        self.current_component = component_class()
+            else:
+                # 已经是实例
+                self.current_component = component_class
+        else:
+            self.current_component = None
+        
+        # ✅ 重新注册新组件的事件（all_children已包含virtual_children）
+        wm = self.get_window_manager()
+        if wm and self.current_component:
+            self._register_component_events(self.current_component, wm)
+        
+        # 标记需要重新布局 and 重新渲染
+        self.mark_layout_dirty()
+        self._trigger_repaint()
+    
+    def _register_component_events(self, component, window_manager):
+        """递归注册组件事件"""
+        if hasattr(component, 'register_events') and callable(getattr(component, 'register_events')):
+            component.register_events(window_manager)
+        
+        # 递归处理子组件
+        if hasattr(component, 'children'):
+            for child in component.children:
+                self._register_component_events(child, window_manager)
+    
+    def render(self, context):
+        """渲染当前路由的组件"""
+        # ✅ 首次渲染时注册事件（如果之前没有注册）
+        if not hasattr(self, '_events_registered') or not self._events_registered:
+            wm = self.get_window_manager()
+            if wm and self.current_component:
+                self._register_component_events(self.current_component, wm)
+                self._events_registered = True
+        
+        if self.current_component:
+            # 如果当前组件是Component类型，直接渲染
+            if isinstance(self.current_component, Component):
+                # 设置边界
+                self.current_component.set_bounds(
+                    self.x, self.y,
+                    self.width, self.height
+                )
+                self.current_component.render(context)
+            else:
+                # 如果是其他类型（比如有render方法的类），调用其render方法
+                if hasattr(self.current_component, 'render'):
+                    rendered = self.current_component.render()
+                    if isinstance(rendered, Component):
+                        rendered.set_bounds(
+                            self.x, self.y,
+                            self.width, self.height
+                        )
+                        rendered.render(context)
+        else:
+            # 没有组件时显示空白
+            pass
+    
+    def get_preferred_size(self):
+        """获取首选大小"""
+        if self.current_component and isinstance(self.current_component, Component):
+            return self.current_component.get_preferred_size()
+        return (800, 600)

@@ -1,0 +1,503 @@
+"""
+窗口管理抽象接口
+定义平台无关的窗口管理API
+"""
+
+from abc import ABC, abstractmethod
+from typing import Any, Optional, Callable
+from .rendering import Rect
+
+
+class IWindowManager(ABC):
+    """窗口管理抽象接口"""
+    
+    @abstractmethod
+    def create_window(self, title: str, width: int, height: int, 
+                     x: int = 100, y: int = 100) -> Any:
+        """
+        创建窗口
+        
+        Args:
+            title: 窗口标题
+            width: 窗口宽度
+            height: 窗口高度
+            x: 窗口X坐标
+            y: 窗口Y坐标
+            
+        Returns:
+            窗口句柄（平台特定类型）
+        """
+        pass
+    
+    @abstractmethod
+    def destroy_window(self, window_handle: Any):
+        """
+        销毁窗口
+        
+        Args:
+            window_handle: 窗口句柄
+        """
+        pass
+    
+    @abstractmethod
+    def show_window(self, window_handle: Any):
+        """
+        显示窗口
+        
+        Args:
+            window_handle: 窗口句柄
+        """
+        pass
+    
+    @abstractmethod
+    def hide_window(self, window_handle: Any):
+        """
+        隐藏窗口
+        
+        Args:
+            window_handle: 窗口句柄
+        """
+        pass
+    
+    @abstractmethod
+    def set_window_title(self, window_handle: Any, title: str):
+        """
+        设置窗口标题
+        
+        Args:
+            window_handle: 窗口句柄
+            title: 新标题
+        """
+        pass
+    
+    @abstractmethod
+    def get_window_title(self, window_handle: Any) -> str:
+        """
+        获取窗口标题
+        
+        Args:
+            window_handle: 窗口句柄
+            
+        Returns:
+            窗口标题
+        """
+        pass
+    
+    @abstractmethod
+    def set_window_position(self, window_handle: Any, x: int, y: int):
+        """
+        设置窗口位置
+        
+        Args:
+            window_handle: 窗口句柄
+            x: X坐标
+            y: Y坐标
+        """
+        pass
+    
+    @abstractmethod
+    def set_window_size(self, window_handle: Any, width: int, height: int):
+        """
+        设置窗口大小
+        
+        Args:
+            window_handle: 窗口句柄
+            width: 宽度
+            height: 高度
+        """
+        pass
+    
+    @abstractmethod
+    def get_client_rect(self, window_handle: Any) -> Rect:
+        """
+        获取客户区矩形
+        
+        Args:
+            window_handle: 窗口句柄
+            
+        Returns:
+            客户区矩形
+        """
+        pass
+    
+    @abstractmethod
+    def invalidate_rect(self, window_handle: Any, rect: Optional[Rect] = None):
+        """
+        使区域无效，触发重绘
+        
+        Args:
+            window_handle: 窗口句柄
+            rect: 需要重绘的区域，None表示整个窗口
+        """
+        pass
+    
+    @abstractmethod
+    def register_window_class(self, class_name: str, 
+                             window_proc: Callable) -> bool:
+        """
+        注册窗口类
+        
+        Args:
+            class_name: 窗口类名
+            window_proc: 窗口过程函数
+            
+        Returns:
+            是否注册成功
+        """
+        pass
+    
+    @abstractmethod
+    def message_loop(self):
+        """运行消息循环"""
+        pass
+    
+    @abstractmethod
+    def post_quit_message(self, code: int = 0):
+        """
+        发送退出消息
+        
+        Args:
+            code: 退出代码
+        """
+        pass
+    
+    @abstractmethod
+    def set_timer(self, window_handle: Any, timer_id: int, interval_ms: int) -> int:
+        """
+        设置定时器
+        
+        Args:
+            window_handle: 窗口句柄
+            timer_id: 定时器ID
+            interval_ms: 间隔时间（毫秒）
+        
+        Returns:
+            定时器ID，失败返回0
+        """
+        pass
+    
+    @abstractmethod
+    def kill_timer(self, window_handle: Any, timer_id: int):
+        """
+        销毁定时器
+        
+        Args:
+            window_handle: 窗口句柄
+            timer_id: 定时器ID
+        """
+        pass
+    
+    @abstractmethod
+    def default_window_proc(self, window_handle: Any, msg: int, 
+                           wparam: int, lparam: int) -> int:
+        """
+        调用默认窗口过程
+        
+        Args:
+            window_handle: 窗口句柄
+            msg: 消息ID
+            wparam: 消息参数
+            lparam: 消息参数
+            
+        Returns:
+            处理结果
+        """
+        pass
+    
+    @abstractmethod
+    def set_ime_window_position(self, hwnd, x: float, y: float):
+        """
+        设置 IME 组合窗口的位置
+        
+        Args:
+            hwnd: 窗口句柄
+            x: 光标的 x 坐标（客户区坐标，逻辑像素，浮点数）
+            y: 光标的 y 坐标（客户区坐标，逻辑像素，浮点数)
+        """
+        pass
+    
+    @abstractmethod
+    def minimize_window(self, window_handle: Any):
+        """
+        最小化窗口
+        
+        Args:
+            window_handle: 窗口句柄
+        """
+        pass
+    
+    @abstractmethod
+    def maximize_window(self, window_handle: Any):
+        """
+        最大化窗口
+        
+        Args:
+            window_handle: 窗口句柄
+        """
+        pass
+    
+    @abstractmethod
+    def restore_window(self, window_handle: Any):
+        """
+        恢复窗口（从最小化/最大化状态恢复）
+        
+        Args:
+            window_handle: 窗口句柄
+        """
+        pass
+    
+    @abstractmethod
+    def is_window_visible(self, window_handle: Any) -> bool:
+        """
+        检查窗口是否可见
+        
+        Args:
+            window_handle: 窗口句柄
+            
+        Returns:
+            如果窗口可见返回 True，否则返回 False
+        """
+        pass
+    
+    @abstractmethod
+    def is_window_minimized(self, window_handle: Any) -> bool:
+        """
+        检查窗口是否最小化
+        
+        Args:
+            window_handle: 窗口句柄
+            
+        Returns:
+            如果窗口最小化返回 True，否则返回 False
+        """
+        pass
+    
+    @abstractmethod
+    def is_window_maximized(self, window_handle: Any) -> bool:
+        """
+        检查窗口是否最大化
+        
+        Args:
+            window_handle: 窗口句柄
+            
+        Returns:
+            如果窗口最大化返回 True，否则返回 False
+        """
+        pass
+    
+    @abstractmethod
+    def enter_fullscreen(self, window_handle: Any):
+        """
+        进入全屏模式
+        
+        Args:
+            window_handle: 窗口句柄
+        """
+        pass
+    
+    @abstractmethod
+    def exit_fullscreen(self, window_handle: Any):
+        """
+        退出全屏模式
+        
+        Args:
+            window_handle: 窗口句柄
+        """
+        pass
+    
+    @abstractmethod
+    def is_fullscreen(self, window_handle: Any) -> bool:
+        """
+        检查窗口是否处于全屏模式
+        
+        Args:
+            window_handle: 窗口句柄
+            
+        Returns:
+            如果窗口全屏返回 True，否则返回 False
+        """
+        pass
+    
+    # === 窗口透明度控制 ===
+    @abstractmethod
+    def set_window_opacity(self, window_handle: Any, opacity: float) -> bool:
+        """
+        设置窗口透明度
+        
+        Args:
+            window_handle: 窗口句柄
+            opacity: 透明度值 (0.0-1.0)，0.0完全透明，1.0完全不透明
+            
+        Returns:
+            设置成功返回 True，失败返回 False
+        """
+        pass
+    
+    @abstractmethod
+    def get_window_opacity(self, window_handle: Any) -> float:
+        """
+        获取窗口透明度
+        
+        Args:
+            window_handle: 窗口句柄
+            
+        Returns:
+            透明度值 (0.0-1.0)
+        """
+        pass
+    
+    # === 窗口置顶控制 ===
+    @abstractmethod
+    def set_window_topmost(self, window_handle: Any, topmost: bool = True):
+        """
+        设置窗口置顶
+        
+        Args:
+            window_handle: 窗口句柄
+            topmost: True 置顶，False 取消置顶
+        """
+        pass
+    
+    @abstractmethod
+    def is_window_topmost(self, window_handle: Any) -> bool:
+        """
+        检查窗口是否置顶
+        
+        Args:
+            window_handle: 窗口句柄
+            
+        Returns:
+            如果窗口置顶返回 True，否则返回 False
+        """
+        pass
+    
+    # === 窗口关闭处理 ===
+    @abstractmethod
+    def set_close_handler(self, window_handle: Any, handler: Callable[[], bool]):
+        """
+        设置窗口关闭处理器
+        
+        Args:
+            window_handle: 窗口句柄
+            handler: 关闭处理函数，返回 True 允许关闭，False 阻止关闭
+        """
+        pass
+    
+    @abstractmethod
+    def remove_close_handler(self, window_handle: Any):
+        """
+        移除窗口关闭处理器
+        
+        Args:
+            window_handle: 窗口句柄
+        """
+        pass
+    
+    # === 窗口大小约束 ===
+    @abstractmethod
+    def set_window_size_constraints(self, window_handle: Any,
+                                   min_width: int = 0, min_height: int = 0,
+                                   max_width: int = 0, max_height: int = 0):
+        """
+        设置窗口大小约束
+        
+        Args:
+            window_handle: 窗口句柄
+            min_width: 最小宽度（0表示无限制）
+            min_height: 最小高度（0表示无限制）
+            max_width: 最大宽度（0表示无限制）
+            max_height: 最大高度（0表示无限制）
+        """
+        pass
+    
+    @abstractmethod
+    def clear_window_size_constraints(self, window_handle: Any):
+        """
+        清除窗口大小约束
+        
+        Args:
+            window_handle: 窗口句柄
+        """
+        pass
+    
+    # === 窗口焦点管理 ===
+    @abstractmethod
+    def focus_window(self, window_handle: Any):
+        """
+        将焦点设置到窗口
+        
+        Args:
+            window_handle: 窗口句柄
+        """
+        pass
+    
+    @abstractmethod
+    def has_focus(self, window_handle: Any) -> bool:
+        """
+        检查窗口是否有焦点
+        
+        Args:
+            window_handle: 窗口句柄
+            
+        Returns:
+            如果窗口有焦点返回 True，否则返回 False
+        """
+        pass
+    
+    # === 窗口图标设置 ===
+    @abstractmethod
+    def set_window_icon(self, window_handle: Any, icon_path: str) -> bool:
+        """
+        设置窗口图标（从文件）
+        
+        Args:
+            window_handle: 窗口句柄
+            icon_path: 图标文件路径（.ico格式）
+            
+        Returns:
+            设置成功返回 True，失败返回 False
+        """
+        pass
+    
+    # === 窗口位置和大小查询 ===
+    @abstractmethod
+    def get_window_position(self, window_handle: Any) -> tuple:
+        """
+        获取窗口位置
+        
+        Args:
+            window_handle: 窗口句柄
+            
+        Returns:
+            (x, y) 元组，表示窗口左上角坐标
+        """
+        pass
+    
+    @abstractmethod
+    def get_window_size(self, window_handle: Any) -> tuple:
+        """
+        获取窗口大小
+        
+        Args:
+            window_handle: 窗口句柄
+            
+        Returns:
+            (width, height) 元组，表示窗口宽度和高度
+        """
+        pass
+    
+    # === 窗口边界批量设置 ===
+    @abstractmethod
+    def set_window_bounds(self, window_handle: Any, x: int, y: int,
+                         width: int, height: int):
+        """
+        同时设置窗口位置和大小
+        
+        Args:
+            window_handle: 窗口句柄
+            x: X坐标
+            y: Y坐标
+            width: 宽度
+            height: 高度
+        """
+        pass
