@@ -1352,14 +1352,10 @@ class WindowsWindowManager(IWindowManager):
             event = wm._convert_message_to_event(hwnd, msg, wparam, lparam)
             
             if event:
-                # ✅ 对于鼠标按下事件，如果点击的不是 Input，清除焦点
+                # ✅ 对于鼠标按下事件，清除所有焦点
                 if event.type == EventType.MOUSE_DOWN:
-                    target = wm._find_target_component(hwnd, event)
-                    if target:
-                        from ..ui.form import Input
-                        # 如果点击的不是 Input，清除所有 Input 的焦点
-                        if not isinstance(target, Input):
-                            Input._clear_all_focus()
+                    from ..core.focus_manager import focus_manager
+                    focus_manager.clear_focus()
                 
                 # 对于鼠标移动事件，先处理鼠标追踪（移入/移出）
                 if event.type == EventType.MOUSE_MOVE:

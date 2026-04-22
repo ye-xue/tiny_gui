@@ -198,9 +198,9 @@ class WindowsGraphicsContext(IGraphicsContext):
         )
         gdi32.SetBkMode(ctypes.c_void_p(self.hdc), 1)  # TRANSPARENT
         
-        # 绘制文本 - 使用 DT_WORDBREAK 允许换行，DT_END_ELLIPSIS 显示省略号
+        # 绘制文本 - 使用 DT_LEFT 左对齐，DT_WORDBREAK 允许换行，DT_END_ELLIPSIS 显示省略号
         # 不再处理对齐，由组件计算的rect位置决定
-        flags = 0x00000040 | 0x00000080  # DT_WORDBREAK | DT_END_ELLIPSIS
+        flags = 0x00000000 | 0x00000040 | 0x00000080  # DT_LEFT | DT_WORDBREAK | DT_END_ELLIPSIS
         
         user32.DrawTextW(ctypes.c_void_p(self.hdc), text, len(text), win_rect, flags)
         

@@ -8,6 +8,7 @@ from ...platform import PlatformRenderer, PlatformWindowManager
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...theme import DesignTokens, get_color
+from ...core.focus_manager import focus_manager
 from ...core.reactive import ReactiveValue
 
 
@@ -97,9 +98,8 @@ class Button(Component):
             rel_y = event.mouse.y
             
             if self.contains_point(rel_x, rel_y) and self.enabled and self.pressed:
-                # ✅ 点击按钮时清除 Input 的焦点
-                from ..form import Input
-                Input._clear_all_focus()
+                # ✅ 点击按钮时清除焦点
+                focus_manager.clear_focus()
                 
                 # 执行回调
                 if hasattr(self, '_click_callback'):

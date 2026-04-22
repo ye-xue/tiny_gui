@@ -9,13 +9,12 @@ from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...core.reactive import ReactiveValue
 from ...theme import DesignTokens, get_color
+from ...core.focus_manager import focus_manager
 
 
 class Input(Component):
     """输入框组件 - 支持多种类型(text/password/textarea)，支持中文输入法，支持主题参数自定义"""
     
-    # 类变量：跟踪当前有焦点的 Input
-    _focused_input = None
     # ✅ 类变量：跟踪当前正在拖拽的 Input
     _dragging_input = None
     
@@ -83,6 +82,9 @@ class Input(Component):
         # 焦点状态
         self.focused = False
         
+        # 注册到焦点管理器
+        focus_manager.register(self)
+        
         # 注册事件
         self.on(EventType.MOUSE_DOWN, lambda e: self._handle_mouse_down(e))
         self.on(EventType.MOUSE_MOVE, lambda e: self._handle_mouse_move(e))
@@ -103,27 +105,21 @@ class Input(Component):
                 self._trigger_repaint()
             self.subscribe_reactive(text, on_text_change)
     
-    @staticmethod
-    def _clear_all_focus():
-        """清除所有 Input 的焦点"""
-        if Input._focused_input:
-            Input._focused_input.focused = False
-            Input._focused_input._stop_cursor_blink()
-            Input._focused_input._trigger_repaint()
-            Input._focused_input = None
-    
-    def _set_focus(self):
-        """设置当前 Input 为焦点"""
-        # 先清除其他 Input 的焦点
-        Input._clear_all_focus()
-        
-        # 设置自己的焦点
+    def on_focus(self):
+        """获得焦点时的回调"""
         self.focused = True
-        Input._focused_input = self
-        
         self._trigger_repaint()
         self._set_ime_window_position()
         self._start_cursor_blink()
+    
+    def on_blur(self):
+        """失去焦点时的回调"""
+        self.focused = False
+        self._stop_cursor_blink()
+        # 清除选择状态
+        self.selection_start = -1
+        self.selection_end = -1
+        self._trigger_repaint()
     
     def _get_text(self) -> str:
         """获取实际文本字符串"""
@@ -194,14 +190,14 @@ class Input(Component):
                     # 右键点击: 移动光标，但不开始拖拽，不清除选择
                     if not self.has_selection():
                         self.cursor_pos = new_pos
-                    self._set_focus()
+                    focus_manager.request_focus(self)
                 elif shift and self.focused:
                     # Shift+Click: 扩展选择
                     if not self.has_selection():
                         self.selection_start = self.cursor_pos
                     self.selection_end = new_pos
                     self.cursor_pos = new_pos
-                    self._set_focus()
+                    focus_manager.request_focus(self)
                 else:
                     # 左键点击: 开始拖拽选择
                     import time
@@ -219,12 +215,12 @@ class Input(Component):
                     if self._click_count >= 3:
                         # 三击：全选
                         self._select_all()
-                        self._set_focus()
+                        focus_manager.request_focus(self)
                         self._click_count = 0  # 重置计数
                     elif self._click_count == 2:
                         # 双击：选中单词
                         self._select_word_at(new_pos)
-                        self._set_focus()
+                        focus_manager.request_focus(self)
                     else:
                         # 单击：开始拖拽选择（只读模式下不允许编辑，但可以选中文本）
                         self._is_dragging = not self.readonly  # ✅ 只读模式不允许拖拽
@@ -234,8 +230,8 @@ class Input(Component):
                         self.cursor_pos = new_pos
                         self.selection_start = -1
                         self.selection_end = -1
-                        # 设置焦点（会自动清除其他 TextField 的焦点）
-                        self._set_focus()
+                        # 请求焦点
+                        focus_manager.request_focus(self)
                     
                     # 更新双击检测状态
                     self._last_click_time = current_time
@@ -253,7 +249,6 @@ class Input(Component):
                 # 点击其他地方，失去焦点
                 if self.focused:
                     self.focused = False
-                    Input._focused_input = None
                     self._stop_cursor_blink()
                     self._trigger_repaint()
     

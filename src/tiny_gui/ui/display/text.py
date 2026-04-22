@@ -9,6 +9,7 @@ from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...theme import DesignTokens, get_color
 from ...core.reactive import ReactiveValue
+from ...core.focus_manager import focus_manager
 
 
 class Text(Component):
@@ -52,6 +53,9 @@ class Text(Component):
             self.on(EventType.MOUSE_DOWN, lambda e: self._handle_mouse_down(e))
             self.on(EventType.MOUSE_MOVE, lambda e: self._handle_mouse_move(e))
             self.on(EventType.MOUSE_UP, lambda e: self._handle_mouse_up(e))
+        
+        # 注册到焦点管理器
+        focus_manager.register(self)
         
         # 如果是响应式文本，订阅变化
         if isinstance(text, ReactiveValue):
@@ -198,6 +202,12 @@ class Text(Component):
                 self.selection_start = new_pos
                 self.selection_end = new_pos
                 self._trigger_repaint()
+                
+                # ✅ 请求焦点，自动清除其他组件的焦点
+                focus_manager.request_focus(self)
+                
+                # ✅ 停止事件传播，防止触发父容器的滚动
+                event.stop_propagation()
     
     def _handle_mouse_move(self, event):
         """处理鼠标移动 - 拖拽选择"""
@@ -221,10 +231,31 @@ class Text(Component):
                 self.selection_end = -1
             
             self._trigger_repaint()
+            
+            # ✅ 停止事件传播，防止触发父容器的滚动
+            event.stop_propagation()
     
     def _handle_mouse_up(self, event):
         """处理鼠标释放 - 结束选择"""
+        was_dragging = self._is_dragging
         self._is_dragging = False
+        
+        # ✅ 如果之前在拖拽，停止事件传播
+        if was_dragging:
+            event.stop_propagation()
+    
+    def on_focus(self):
+        """获得焦点时的回调"""
+        # Text 获得焦点时不需要特殊处理，保持选择状态
+        pass
+    
+    def on_blur(self):
+        """失去焦点时的回调 - 清除选择状态"""
+        # 当失去焦点时，清除文本选择
+        if self.has_selection():
+            self.selection_start = -1
+            self.selection_end = -1
+            self._trigger_repaint()
     
     def _copy_to_clipboard(self):
         """复制选中文本到剪贴板"""
@@ -253,7 +284,18 @@ class Text(Component):
     def render(self, context: IGraphicsContext):
         """渲染文本（支持选择高亮）- 绘制参数由渲染层自动缩放"""
         text_str = str(self.text.value) if isinstance(self.text, ReactiveValue) else str(self.text)
-        color_hex = get_color('text_primary')
+        
+        # ✅ 根据 type 参数获取对应的颜色
+        color_map = {
+            'default': 'text_regular',
+            'primary': 'primary',
+            'success': 'success',
+            'warning': 'warning',
+            'danger': 'danger',
+            'info': 'info',
+        }
+        color_key = color_map.get(self.text_type, 'text_regular')
+        color_hex = get_color(color_key)
         
         rect = Rect(self.x, self.y, self.width, self.height)
         # ✅ 直接使用逻辑像素，渲染层自动缩放
@@ -279,13 +321,13 @@ class Text(Component):
                 sel_start_width = start * char_width
                 sel_width = (end - start) * char_width
             
-            # ✅ 绘制选中背景（padding由渲染层自动缩放）
-            # 注意：这里传递逻辑像素，渲染层会自动转换
+            # ✅ 绘制选中背景 - 不使用固定padding，直接使用测量的文本宽度
+            # text从self.x开始绘制（DrawText会自动左对齐）
             sel_rect = Rect(
-                self.x + 10 + sel_start_width,  # 10px 左内边距（逻辑像素）
-                self.y + 4,                      # 4px 上内边距（逻辑像素）
-                sel_width,
-                self.height - 8                  # 减去上下内边距（逻辑像素）
+                self.x + sel_start_width,   # 从测量到的文本位置开始
+                self.y,                      # 垂直方向与text相同
+                sel_width,                   # 使用测量的文本宽度
+                self.height                  # 高度与组件相同
             )
             # 使用主题选区颜色（浅蓝色）
             sel_color = Color.from_tuple(DesignTokens.colors.to_rgb(get_color('primary')))
