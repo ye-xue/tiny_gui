@@ -2,7 +2,7 @@
 Loading 加载组件测试程序
 """
 
-from gui.ui import Window, Column, Loading, Text, SizedBox, Button
+from tiny_gui.ui import Window, Column, Loading, Text, SizedBox, Button
 
 def create_test_window():
     """创建测试窗口"""
@@ -10,13 +10,13 @@ def create_test_window():
     # 基础Loading组件
     loading1 = Loading(
         loading=True,
-        text="加载中..."
+        text="加载�?.."
     )
     
     # 自定义尺寸的Loading
     loading2 = Loading(
         loading=True,
-        text="大尺寸加载",
+        text="大尺寸加�?,
         spinner_size=50,
         font_size=18
     )
@@ -24,7 +24,7 @@ def create_test_window():
     # 小尺寸Loading
     loading3 = Loading(
         loading=True,
-        text="小尺寸",
+        text="小尺�?,
         spinner_size=20,
         font_size=12
     )
@@ -60,10 +60,10 @@ if __name__ == '__main__':
     print("=" * 60)
     print("Loading 加载组件测试")
     print("=" * 60)
-    print("\n测试内容：")
-    print("1. ✅ 基础加载动画")
-    print("2. ✅ 自定义旋转圆圈大小")
-    print("3. ✅ 自定义字体大小")
+    print("\n测试内容�?)
+    print("1. �?基础加载动画")
+    print("2. �?自定义旋转圆圈大�?)
+    print("3. �?自定义字体大�?)
     print("\n" + "=" * 60)
     
     root = create_test_window()

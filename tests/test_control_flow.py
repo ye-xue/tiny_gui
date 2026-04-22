@@ -1,13 +1,13 @@
 """
-控制流组件测试程序
-演示 ForEach、Conditional 和 SwitchCase 的使用
+控制流组件测试程�?
+演示 ForEach、Conditional �?SwitchCase 的使�?
 """
 
 import sys
 import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from gui.ui import (
+from tiny_gui.ui import (
     Window, Column, Row, Text, Button, Tag, Badge, Divider, 
     Container, SizedBox, ForEach, Conditional, SwitchCase
 )
@@ -18,7 +18,7 @@ def test_for_each():
     
     title = Text(text="1. ForEach - 循环渲染", type="primary", bold=True, font_size=18)
     
-    # 简单列表
+    # 简单列�?
     fruits = ["苹果", "香蕉", "橙子", "葡萄", "西瓜"]
     
     fruit_list = ForEach(
@@ -33,9 +33,9 @@ def test_for_each():
         spacing=8
     )
     
-    # 带key的用法（模拟用户列表）
+    # 带key的用法（模拟用户列表�?
     users = [
-        {"name": "张三", "role": "管理员"},
+        {"name": "张三", "role": "管理�?},
         {"name": "李四", "role": "用户"},
         {"name": "王五", "role": "访客"}
     ]
@@ -48,7 +48,7 @@ def test_for_each():
                 children=[
                     Text(text=f"{user['name']}", font_size=14),
                     SizedBox(width=10),
-                    Tag(text=user["role"], type="primary" if user["role"] == "管理员" else "default")
+                    Tag(text=user["role"], type="primary" if user["role"] == "管理�? else "default")
                 ]
             ),
             padding=10,
@@ -79,14 +79,14 @@ def test_conditional():
     
     title = Text(text="2. Conditional - 条件渲染", type="primary", bold=True, font_size=18)
     
-    # 状态变量
+    # 状态变�?
     state = {"is_logged_in": False, "show_details": False}
     
-    # 登录状态切换
+    # 登录状态切�?
     def toggle_login():
         state["is_logged_in"] = not state["is_logged_in"]
         login_conditional.update_condition(state["is_logged_in"])
-        print(f"[TEST] 登录状态: {'已登录' if state['is_logged_in'] else '未登录'}")
+        print(f"[TEST] 登录状�? {'已登�? if state['is_logged_in'] else '未登�?}")
     
     # 详情显示切换
     def toggle_details():
@@ -95,7 +95,7 @@ def test_conditional():
         print(f"[TEST] 详情显示: {'显示' if state['show_details'] else '隐藏'}")
     
     login_btn = Button(
-        text="切换登录状态",
+        text="切换登录状�?,
         type="primary",
         on_click=toggle_login
     )
@@ -106,7 +106,7 @@ def test_conditional():
         on_click=toggle_details
     )
     
-    # 条件渲染：登录状态
+    # 条件渲染：登录状�?
     login_conditional = Conditional(
         condition=state["is_logged_in"],
         child=Container(
@@ -124,9 +124,9 @@ def test_conditional():
         else_child=Container(
             child=Column(
                 children=[
-                    Text(text="您尚未登录", type="danger", font_size=16),
+                    Text(text="您尚未登�?, type="danger", font_size=16),
                     SizedBox(height=5),
-                    Text(text="请点击按钮登录", font_size=12)
+                    Text(text="请点击按钮登�?, font_size=12)
                 ]
             ),
             padding=15,
@@ -135,7 +135,7 @@ def test_conditional():
         )
     )
     
-    # 条件渲染：详情显示
+    # 条件渲染：详情显�?
     details_conditional = Conditional(
         condition=state["show_details"],
         child=Container(
@@ -143,7 +143,7 @@ def test_conditional():
                 children=[
                     Text(text="详细信息", bold=True, font_size=14),
                     SizedBox(height=8),
-                    Text(text="- 用户名: test_user"),
+                    Text(text="- 用户�? test_user"),
                     Text(text="- 邮箱: test@example.com"),
                     Text(text="- 注册时间: 2024-01-01")
                 ],
@@ -172,11 +172,11 @@ def test_conditional():
 
 
 def test_switch_case():
-    """测试 SwitchCase 多分支条件"""
+    """测试 SwitchCase 多分支条�?""
     
-    title = Text(text="3. SwitchCase - 多分支条件", type="primary", bold=True, font_size=18)
+    title = Text(text="3. SwitchCase - 多分支条�?, type="primary", bold=True, font_size=18)
     
-    # 状态变量
+    # 状态变�?
     state = {"status": "active"}
     
     def set_status(status):
@@ -184,12 +184,12 @@ def test_switch_case():
         status_switch.update_value(status)
         print(f"[TEST] 状态切换为: {status}")
     
-    # 状态按钮
+    # 状态按�?
     status_buttons = Row(
         children=[
             Button(text="正常", type="success", height=32, on_click=lambda: set_status("active")),
-            Button(text="未激活", type="warning", height=32, on_click=lambda: set_status("inactive")),
-            Button(text="已禁用", type="danger", height=32, on_click=lambda: set_status("banned")),
+            Button(text="未激�?, type="warning", height=32, on_click=lambda: set_status("inactive")),
+            Button(text="已禁�?, type="danger", height=32, on_click=lambda: set_status("banned")),
             Button(text="未知", height=32, on_click=lambda: set_status("unknown"))
         ],
         spacing=8
@@ -202,9 +202,9 @@ def test_switch_case():
             "active": Container(
                 child=Column(
                     children=[
-                        Text(text="账户状态正常", type="success", font_size=16, bold=True),
+                        Text(text="账户状态正�?, type="success", font_size=16, bold=True),
                         SizedBox(height=8),
-                        Text(text="您的账户可以正常使用所有功能", font_size=13)
+                        Text(text="您的账户可以正常使用所有功�?, font_size=13)
                     ]
                 ),
                 padding=20,
@@ -216,9 +216,9 @@ def test_switch_case():
             "inactive": Container(
                 child=Column(
                     children=[
-                        Text(text="账户未激活", type="warning", font_size=16, bold=True),
+                        Text(text="账户未激�?, type="warning", font_size=16, bold=True),
                         SizedBox(height=8),
-                        Text(text="请前往邮箱完成激活验证", font_size=13)
+                        Text(text="请前往邮箱完成激活验�?, font_size=13)
                     ]
                 ),
                 padding=20,
@@ -232,7 +232,7 @@ def test_switch_case():
                     children=[
                         Text(text="账户已被禁用", type="danger", font_size=16, bold=True),
                         SizedBox(height=8),
-                        Text(text="如有疑问请联系客服", font_size=13)
+                        Text(text="如有疑问请联系客�?, font_size=13)
                     ]
                 ),
                 padding=20,
@@ -245,9 +245,9 @@ def test_switch_case():
         default=Container(
             child=Column(
                 children=[
-                    Text(text="未知状态", font_size=16, bold=True),
+                    Text(text="未知状�?, font_size=16, bold=True),
                     SizedBox(height=8),
-                    Text(text="系统无法识别当前账户状态", font_size=13)
+                    Text(text="系统无法识别当前账户状�?, font_size=13)
                 ]
             ),
             padding=20,
@@ -279,14 +279,14 @@ def test_combined():
         {"id": 1, "title": "完成项目文档", "status": "completed"},
         {"id": 2, "title": "修复Bug #123", "status": "in_progress"},
         {"id": 3, "title": "代码审查", "status": "pending"},
-        {"id": 4, "title": "部署到生产环境", "status": "pending"}
+        {"id": 4, "title": "部署到生产环�?, "status": "pending"}
     ]
     
-    # 状态映射
+    # 状态映�?
     status_config = {
-        "completed": {"text": "已完成", "type": "success"},
-        "in_progress": {"text": "进行中", "type": "warning"},
-        "pending": {"text": "待处理", "type": "info"}
+        "completed": {"text": "已完�?, "type": "success"},
+        "in_progress": {"text": "进行�?, "type": "warning"},
+        "pending": {"text": "待处�?, "type": "info"}
     }
     
     # 使用 ForEach + SwitchCase 组合
@@ -331,15 +331,15 @@ def test_combined():
 
 
 def main():
-    """主函数"""
+    """主函�?""
     print("=" * 60)
-    print("控制流组件测试程序")
+    print("控制流组件测试程�?)
     print("=" * 60)
     print()
-    print("测试内容包括：")
+    print("测试内容包括�?)
     print("  1. ForEach - 循环渲染组件列表")
-    print("  2. Conditional - 条件渲染（if-else）")
-    print("  3. SwitchCase - 多分支条件（switch-case）")
+    print("  2. Conditional - 条件渲染（if-else�?)
+    print("  3. SwitchCase - 多分支条件（switch-case�?)
     print("  4. 组合使用示例")
     print()
     print("=" * 60)
@@ -369,24 +369,24 @@ def main():
     
     # 创建窗口
     window = Window(
-        title="控制流组件测试",
+        title="控制流组件测�?,
         width=800,
         height=900,
         child=content
     )
     
     print("启动窗口...")
-    print("\n提示：")
-    print("  - 点击'切换登录状态'按钮测试 Conditional")
+    print("\n提示�?)
+    print("  - 点击'切换登录状�?按钮测试 Conditional")
     print("  - 点击'切换详情显示'按钮测试 Conditional")
-    print("  - 点击不同状态按钮测试 SwitchCase")
+    print("  - 点击不同状态按钮测�?SwitchCase")
     print("  - 观察 ForEach 动态生成的列表")
     print()
     
     window.run()
     
     print()
-    print("测试程序已退出")
+    print("测试程序已退�?)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 """
-滚动条功能测试程序
+滚动条功能测试程�?
 用于验证4个核心功能：
 1. 拖动滑块滚动
 2. 点击轨道跳转
@@ -7,7 +7,7 @@
 4. 窗口Resize适应
 """
 
-from gui.ui import Window, ListView, Button, Text, SizedBox
+from tiny_gui.ui import Window, ListView, Button, Text, SizedBox
 
 def create_test_window():
     """创建测试窗口"""
@@ -31,15 +31,15 @@ def create_test_window():
 
 if __name__ == '__main__':
     print("=" * 60)
-    print("滚动条功能测试")
+    print("滚动条功能测�?)
     print("=" * 60)
     print("\n请测试以下功能：")
-    print("1. ✅ 拖动滚动条滑块 - 内容应该跟随滚动")
-    print("2. ✅ 点击滚动条轨道 - 内容应该快速跳转")
-    print("3. ✅ 鼠标滚轮滚动 - 内容应该平滑滚动")
-    print("4. ✅ 调整窗口大小 - 滚动条应该自动适应")
+    print("1. �?拖动滚动条滑�?- 内容应该跟随滚动")
+    print("2. �?点击滚动条轨�?- 内容应该快速跳�?)
+    print("3. �?鼠标滚轮滚动 - 内容应该平滑滚动")
+    print("4. �?调整窗口大小 - 滚动条应该自动适应")
     print("\n" + "=" * 60)
     
     root = create_test_window()
-    window = Window(title="滚动条测试", width=600, height=500, child=root)
+    window = Window(title="滚动条测�?, width=600, height=500, child=root)
     window.run()

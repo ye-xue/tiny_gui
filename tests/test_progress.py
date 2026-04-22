@@ -1,13 +1,13 @@
 """
-Progress 进度条组件测试程序
+Progress 进度条组件测试程�?
 """
 
-from gui.ui import Window, Column, Progress, Text, SizedBox, Row
+from tiny_gui.ui import Window, Column, Progress, Text, SizedBox, Row
 
 def create_test_window():
     """创建测试窗口"""
     
-    # 创建多个不同状态的进度条
+    # 创建多个不同状态的进度�?
     progress1 = Progress(
         percentage=30,
         type="primary",
@@ -35,7 +35,7 @@ def create_test_window():
     # 使用Column布局
     column = Column(
         children=[
-            Text("Progress 进度条测试", font_size=18),
+            Text("Progress 进度条测�?, font_size=18),
             SizedBox(height=20),
             
             Text("Primary - 30%", font_size=14),
@@ -71,13 +71,13 @@ def create_test_window():
 
 if __name__ == '__main__':
     print("=" * 60)
-    print("Progress 进度条组件测试")
+    print("Progress 进度条组件测�?)
     print("=" * 60)
-    print("\n测试内容：")
-    print("1. ✅ 不同百分比显示")
-    print("2. ✅ 不同颜色主题（primary/success/warning/danger）")
-    print("3. ✅ 自定义高度")
-    print("4. ✅ 自定义圆角")
+    print("\n测试内容�?)
+    print("1. �?不同百分比显�?)
+    print("2. �?不同颜色主题（primary/success/warning/danger�?)
+    print("3. �?自定义高�?)
+    print("4. �?自定义圆�?)
     print("\n" + "=" * 60)
     
     root = create_test_window()

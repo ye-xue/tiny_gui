@@ -29,12 +29,12 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/yourusername/pygui-framework"
-Repository = "https://github.com/yourusername/pygui-framework"
-Documentation = "https://github.com/yourusername/pygui-framework#readme"
-"Bug Tracker" = "https://github.com/yourusername/pygui-framework/issues"
+Homepage = "https://github.com/ye-xue/tiny_gui"
+Repository = "https://github.com/ye-xue/tiny_gui"
+Documentation = "https://github.com/ye-xue/tiny_gui#readme"
+"Bug Tracker" = "https://github.com/ye-xue/tiny_gui/issues"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["tiny_gui*"]
-exclude = ["tests*", "docs*"]
+include = ["*"]
+exclude = ["tests*", "docs*", "examples*"]

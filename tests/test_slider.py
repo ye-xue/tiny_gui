@@ -2,12 +2,12 @@
 Slider 滑块组件测试程序
 """
 
-from gui.ui import Window, Column, Slider, Text, SizedBox
+from tiny_gui.ui import Window, Column, Slider, Text, SizedBox
 
 def create_test_window():
     """创建测试窗口"""
     
-    # 创建多个不同配置的滑块
+    # 创建多个不同配置的滑�?
     slider1 = Slider(
         value=30,
         min_value=0,
@@ -51,22 +51,22 @@ def create_test_window():
             slider1,
             SizedBox(height=20),
             
-            Text("自定义尺寸 (track_height=8, thumb_size=20, step=10)", font_size=14),
+            Text("自定义尺�?(track_height=8, thumb_size=20, step=10)", font_size=14),
             SizedBox(height=10),
             slider2,
             SizedBox(height=20),
             
-            Text("大尺寸滑块 (track_height=10, thumb_size=24, step=5)", font_size=14),
+            Text("大尺寸滑�?(track_height=10, thumb_size=24, step=5)", font_size=14),
             SizedBox(height=10),
             slider3,
             SizedBox(height=20),
             
-            Text("负数范围 (-50到50, step=2, value=60)", font_size=14),
+            Text("负数范围 (-50�?0, step=2, value=60)", font_size=14),
             SizedBox(height=10),
             slider4,
             SizedBox(height=20),
             
-            Text("提示：拖动滑块可以改变值", font_size=12),
+            Text("提示：拖动滑块可以改变�?, font_size=12),
         ],
         padding=20,
         spacing=10
@@ -79,12 +79,12 @@ if __name__ == '__main__':
     print("=" * 60)
     print("Slider 滑块组件测试")
     print("=" * 60)
-    print("\n测试内容：")
-    print("1. ✅ 基础滑块功能")
-    print("2. ✅ 自定义轨道高度和滑块大小")
-    print("3. ✅ 不同步长设置")
-    print("4. ✅ 负数范围支持")
-    print("5. ✅ 鼠标拖动交互")
+    print("\n测试内容�?)
+    print("1. �?基础滑块功能")
+    print("2. �?自定义轨道高度和滑块大小")
+    print("3. �?不同步长设置")
+    print("4. �?负数范围支持")
+    print("5. �?鼠标拖动交互")
     print("\n" + "=" * 60)
     
     root = create_test_window()

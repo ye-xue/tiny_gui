@@ -7,9 +7,9 @@ import sys
 import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from gui.ui import Window, Column, Row, Text, Button, SizedBox
-from gui.ui.feedback import Loading
-from gui.core.reactive import ReactiveValue
+from tiny_gui.ui import Window, Column, Row, Text, Button, SizedBox
+from tiny_gui.ui.feedback import Loading
+from tiny_gui.core.reactive import ReactiveValue
 
 
 def test_loading_autonomous():
@@ -18,11 +18,11 @@ def test_loading_autonomous():
     title = Text(text="Loading组件自治测试", type="primary", bold=True, font_size=18)
     
     description = Text(
-        text="Loading现在自己管理动画，Window不再耦合\n点击按钮切换加载状态",
+        text="Loading现在自己管理动画，Window不再耦合\n点击按钮切换加载状�?,
         font_size=13
     )
     
-    # 创建响应式加载状态
+    # 创建响应式加载状�?
     is_loading = ReactiveValue(False)
     
     # 创建Loading组件（带子内容）
@@ -30,7 +30,7 @@ def test_loading_autonomous():
     
     loading = Loading(
         loading=is_loading,
-        text="数据加载中...",
+        text="数据加载�?..",
         children=[content_text],
         spinner_size=40,
         font_size=14
@@ -39,12 +39,12 @@ def test_loading_autonomous():
     # 控制按钮
     def toggle_loading():
         is_loading.value = not is_loading.value
-        print(f"[TEST] 加载状态: {is_loading.value}")
+        print(f"[TEST] 加载状�? {is_loading.value}")
     
     buttons = Row(
         children=[
             Button(
-                text="开始加载",
+                text="开始加�?,
                 type="primary",
                 height=36,
                 on_click=lambda: setattr(is_loading, 'value', True)
@@ -55,7 +55,7 @@ def test_loading_autonomous():
                 on_click=lambda: setattr(is_loading, 'value', False)
             ),
             Button(
-                text="切换状态",
+                text="切换状�?,
                 height=36,
                 on_click=toggle_loading
             )
@@ -68,9 +68,9 @@ def test_loading_autonomous():
         font_size=12
     )
     
-    # 监听状态变化更新文本
+    # 监听状态变化更新文�?
     def update_status(value):
-        status_text.text = f"当前状态: {'加载中...' if value else '空闲'}"
+        status_text.text = f"当前状�? {'加载�?..' if value else '空闲'}"
         status_text.mark_layout_dirty()
     
     is_loading.subscribe(update_status)
@@ -94,15 +94,15 @@ def test_loading_autonomous():
 
 
 def main():
-    """主函数"""
+    """主函�?""
     print("=" * 60)
     print("Loading组件自治测试")
     print("=" * 60)
     print()
-    print("测试内容：")
-    print("  - Loading组件自己管理动画定时器")
+    print("测试内容�?)
+    print("  - Loading组件自己管理动画定时�?)
     print("  - Window不再包含Loading特定逻辑")
-    print("  - 响应式数据控制加载状态")
+    print("  - 响应式数据控制加载状�?)
     print()
     print("=" * 60)
     print()
@@ -119,16 +119,16 @@ def main():
     )
     
     print("启动窗口...")
-    print("\n提示：")
+    print("\n提示�?)
     print("  - 点击按钮测试Loading动画")
-    print("  - Loading会自动启动/停止动画")
+    print("  - Loading会自动启�?停止动画")
     print("  - Window._on_paint()已简化，不再查找Loading")
     print()
     
     window.run()
     
     print()
-    print("测试程序已退出")
+    print("测试程序已退�?)
 
 
 if __name__ == "__main__":

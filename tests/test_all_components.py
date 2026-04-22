@@ -9,18 +9,18 @@ import os
 # 添加项目根目录到路径
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from gui.ui import Window, Column, Row, Text, Button, Tag, Badge, Divider, Input, Container, Padding, SizedBox, Center, Align, Expanded, Loading, ListView
-from gui.theme.styles import ThemeColors
-from gui.theme import toggle_dark_mode, get_current_theme
+from tiny_gui.ui import Window, Column, Row, Text, Button, Tag, Badge, Divider, Input, Container, Padding, SizedBox, Center, Align, Expanded, Loading, ListView
+from tiny_gui.theme.styles import ThemeColors
+from tiny_gui.theme import toggle_dark_mode, get_current_theme
 
 
 def create_test_ui():
-    """创建包含所有UI组件的测试界面"""
+    """创建包含所有UI组件的测试界�?""
     
-    # ===== 主题切换按钮（固定在顶部）=====
+    # ===== 主题切换按钮（固定在顶部�?====
     def on_theme_toggle():
         toggle_dark_mode()
-        print(f"✅ 已切换到{'深色' if get_current_theme() == 'dark' else '浅色'}主题")
+        print(f"�?已切换到{'深色' if get_current_theme() == 'dark' else '浅色'}主题")
     
     theme_button = Button(
         text="🌓 切换主题",
@@ -33,7 +33,7 @@ def create_test_ui():
     section1_title = Text(text="1. 基础显示组件", type="primary", bold=True, font_size=18)
     
     # Text组件
-    text_normal = Text(text="普通文本")
+    text_normal = Text(text="普通文�?)
     text_primary = Text(text="主要文本", type="primary")
     text_success = Text(text="成功文本", type="success")
     text_warning = Text(text="警告文本", type="warning")
@@ -72,22 +72,22 @@ def create_test_ui():
     badges_row.spacing = 15
     
     # Divider组件
-    divider1 = Divider(text="分隔线")
+    divider1 = Divider(text="分隔�?)
     divider2 = Divider()
     
-    # ===== 第二部分：表单组件 =====
+    # ===== 第二部分：表单组�?=====
     section2_title = Text(text="2. 表单组件", type="primary", bold=True, font_size=18)
     
     # Input组件
-    input_basic = Input(placeholder="基本输入框")
+    input_basic = Input(placeholder="基本输入�?)
     input_custom = Input(
-        placeholder="自定义样式",
+        placeholder="自定义样�?,
         height=50,
         padding_x=20,
         font_size=16
     )
     
-    # ===== 第三部分：按钮组件 =====
+    # ===== 第三部分：按钮组�?=====
     section3_title = Text(text="3. 按钮组件", type="primary", bold=True, font_size=18)
     
     # Button组件 - 不同类型
@@ -104,9 +104,9 @@ def create_test_ui():
     buttons_types_row.spacing = 10
     
     # Button组件 - 不同尺寸
-    btn_small = Button(text="小按钮", height=28, font_size=12, padding_x=15)
-    btn_medium = Button(text="中按钮")  # 默认尺寸
-    btn_large = Button(text="大按钮", height=48, font_size=16, padding_x=30)
+    btn_small = Button(text="小按�?, height=28, font_size=12, padding_x=15)
+    btn_medium = Button(text="中按�?)  # 默认尺寸
+    btn_large = Button(text="大按�?, height=48, font_size=16, padding_x=30)
     
     buttons_sizes_row = Row(
         children=[btn_small, btn_medium, btn_large]
@@ -121,7 +121,7 @@ def create_test_ui():
         children=[
             Text(text="Column布局示例"),
             Text(text="垂直排列"),
-            Text(text="子元素")
+            Text(text="子元�?)
         ]
     )
     column_demo.spacing = 8
@@ -136,7 +136,7 @@ def create_test_ui():
     container_demo = Container(
         child=Text(text="Container容器"),
         padding=20,
-        # ✅ 使用主题颜色，而不是硬编码
+        # �?使用主题颜色，而不是硬编码
     )
     
     # Padding组件
@@ -189,14 +189,14 @@ def create_test_ui():
     )
     layouts_column.spacing = 5
     
-    # ===== 第五部分：高级组件 =====
+    # ===== 第五部分：高级组�?=====
     section5_title = Text(text="5. 高级组件（演示）", type="primary", bold=True, font_size=18)
     
     # Loading组件
-    loading_demo = Loading(loading=True, text="加载中...")
+    loading_demo = Loading(loading=True, text="加载�?..")
     
     # Expanded和Flexible（需要在Row/Column中使用）
-    # ✅ 使用主题颜色
+    # �?使用主题颜色
     expanded_demo = Row(
         Expanded(child=Container(child=Text(text="Expanded 1"))),
         Expanded(child=Container(child=Text(text="Expanded 2"))),
@@ -220,7 +220,7 @@ def create_test_ui():
     # TODO: 修复ListView的事件传递问题后，可以改回ListView
     list_view = ListView(
         children=[
-            # 主题切换按钮（固定在顶部）
+            # 主题切换按钮（固定在顶部�?
             theme_button,
             SizedBox(height=10),
             Divider(),
@@ -279,22 +279,22 @@ def create_test_ui():
             SizedBox(height=20)  # 底部间距
         ],
         spacing=0,
-        padding=20  # ✅ ListView 的 padding
+        padding=20  # �?ListView �?padding
     )
     
     return list_view
 
 
 def main():
-    """主函数"""
+    """主函�?""
     print("=" * 60)
     print("UI组件完整测试程序")
     print("=" * 60)
     print()
-    print("测试内容包括：")
+    print("测试内容包括�?)
     print("  1. 基础显示组件 (Text, Tag, Badge, Divider)")
     print("  2. 表单组件 (Input)")
-    print("  3. 按钮组件 (Button - 多种类型和尺寸)")
+    print("  3. 按钮组件 (Button - 多种类型和尺�?")
     print("  4. 布局组件 (Column, Row, Container, Padding, SizedBox, Center, Align)")
     print("  5. 高级组件 (Loading, Expanded, Flexible)")
     print()
@@ -317,7 +317,7 @@ def main():
     window.run()
     
     print()
-    print("测试程序已退出")
+    print("测试程序已退�?)
 
 
 if __name__ == "__main__":

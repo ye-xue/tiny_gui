@@ -6,7 +6,7 @@ import sys
 import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from gui.ui import (
+from tiny_gui.ui import (
     Window, Column, Row, Text, Button, Divider, SizedBox,
     Tooltip
 )
@@ -18,7 +18,7 @@ def test_tooltip():
     title = Text(text="Tooltip - 文字提示", type="primary", bold=True, font_size=18)
     
     description = Text(
-        text="将鼠标悬停在按钮上查看提示",
+        text="将鼠标悬停在按钮上查看提�?,
         font_size=13
     )
     
@@ -26,28 +26,28 @@ def test_tooltip():
     btn_top = Button(text="上方提示", height=36)
     tooltip_top = Tooltip(
         target=btn_top,
-        content="这是上方的提示",
+        content="这是上方的提�?,
         position="top"
     )
     
     btn_bottom = Button(text="下方提示", height=36)
     tooltip_bottom = Tooltip(
         target=btn_bottom,
-        content="这是下方的提示",
+        content="这是下方的提�?,
         position="bottom"
     )
     
     btn_left = Button(text="左侧提示", height=36)
     tooltip_left = Tooltip(
         target=btn_left,
-        content="这是左侧的提示",
+        content="这是左侧的提�?,
         position="left"
     )
     
     btn_right = Button(text="右侧提示", height=36)
     tooltip_right = Tooltip(
         target=btn_right,
-        content="这是右侧的提示",
+        content="这是右侧的提�?,
         position="right"
     )
     
@@ -76,13 +76,13 @@ def test_tooltip():
 
 
 def main():
-    """主函数"""
+    """主函�?""
     print("=" * 60)
     print("Tooltip组件测试程序")
     print("=" * 60)
     print()
-    print("测试内容：")
-    print("  - 不同位置的Tooltip（上、下、左、右）")
+    print("测试内容�?)
+    print("  - 不同位置的Tooltip（上、下、左、右�?)
     print("  - 鼠标悬停显示，移开隐藏")
     print()
     print("=" * 60)
@@ -107,16 +107,16 @@ def main():
     )
     
     print("启动窗口...")
-    print("\n提示：")
+    print("\n提示�?)
     print("  - 将鼠标悬停在按钮上查看Tooltip")
-    print("  - Tooltip会在300ms后显示")
-    print("  - 鼠标移开后200ms隐藏")
+    print("  - Tooltip会在300ms后显�?)
+    print("  - 鼠标移开�?00ms隐藏")
     print()
     
     window.run()
     
     print()
-    print("测试程序已退出")
+    print("测试程序已退�?)
 
 
 if __name__ == "__main__":

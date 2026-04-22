@@ -1,13 +1,13 @@
 """
-Radio 单选按钮组件测试程序
+Radio 单选按钮组件测试程�?
 """
 
-from gui.ui import Window, Column, Radio, Text, SizedBox
+from tiny_gui.ui import Window, Column, Radio, Text, SizedBox
 
 def create_test_window():
     """创建测试窗口"""
     
-    # 第一组单选按钮
+    # 第一组单选按�?
     radio1 = Radio(
         label="选项A",
         group="group1",
@@ -28,7 +28,7 @@ def create_test_window():
     
     # 第二组单选按钮（自定义尺寸）
     radio4 = Radio(
-        label="大尺寸1",
+        label="大尺�?",
         group="group2",
         radio_value="large1",
         outer_size=24,
@@ -36,7 +36,7 @@ def create_test_window():
     )
     
     radio5 = Radio(
-        label="大尺寸2",
+        label="大尺�?",
         group="group2",
         radio_value="large2",
         outer_size=24,
@@ -46,10 +46,10 @@ def create_test_window():
     # 使用Column布局
     column = Column(
         children=[
-            Text("Radio 单选按钮组件测试", font_size=18),
+            Text("Radio 单选按钮组件测�?, font_size=18),
             SizedBox(height=20),
             
-            Text("第一组（基础尺寸）", font_size=14),
+            Text("第一组（基础尺寸�?, font_size=14),
             SizedBox(height=10),
             radio1,
             SizedBox(height=10),
@@ -76,13 +76,13 @@ def create_test_window():
 
 if __name__ == '__main__':
     print("=" * 60)
-    print("Radio 单选按钮组件测试")
+    print("Radio 单选按钮组件测�?)
     print("=" * 60)
-    print("\n测试内容：")
-    print("1. ✅ 基础单选功能")
-    print("2. ✅ 单选组管理")
-    print("3. ✅ 自定义尺寸")
-    print("4. ✅ 多组独立选择")
+    print("\n测试内容�?)
+    print("1. �?基础单选功�?)
+    print("2. �?单选组管理")
+    print("3. �?自定义尺�?)
+    print("4. �?多组独立选择")
     print("\n" + "=" * 60)
     
     root = create_test_window()

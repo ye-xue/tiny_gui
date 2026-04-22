@@ -2,7 +2,7 @@
 Checkbox 复选框组件测试程序
 """
 
-from gui.ui import Window, Column, Checkbox, Text, SizedBox
+from tiny_gui.ui import Window, Column, Checkbox, Text, SizedBox
 
 def create_test_window():
     """创建测试窗口"""
@@ -20,20 +20,20 @@ def create_test_window():
     
     checkbox3 = Checkbox(
         value=False,
-        label="半选中状态",
+        label="半选中状�?,
         indeterminate=True
     )
     
     checkbox4 = Checkbox(
         value=True,
-        label="自定义尺寸",
+        label="自定义尺�?,
         box_size=24,
         border_width=2
     )
     
     checkbox5 = Checkbox(
         value=False,
-        label=""  # 无标签
+        label=""  # 无标�?
     )
     
     # 使用Column布局
@@ -57,7 +57,7 @@ def create_test_window():
             checkbox5,
             SizedBox(height=20),
             
-            Text("提示：点击复选框可以切换状态", font_size=12),
+            Text("提示：点击复选框可以切换状�?, font_size=12),
         ],
         padding=20,
         spacing=10
@@ -70,12 +70,12 @@ if __name__ == '__main__':
     print("=" * 60)
     print("Checkbox 复选框组件测试")
     print("=" * 60)
-    print("\n测试内容：")
-    print("1. ✅ 基础复选框功能")
-    print("2. ✅ 选中/未选中状态")
-    print("3. ✅ 半选中状态")
-    print("4. ✅ 自定义尺寸")
-    print("5. ✅ 带标签/无标签")
+    print("\n测试内容�?)
+    print("1. �?基础复选框功能")
+    print("2. �?选中/未选中状�?)
+    print("3. �?半选中状�?)
+    print("4. �?自定义尺�?)
+    print("5. �?带标�?无标�?)
     print("\n" + "=" * 60)
     
     root = create_test_window()

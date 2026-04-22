@@ -6,8 +6,8 @@ import sys
 import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from gui.ui import Window, Column, Text, Button, Row
-from gui.theme import get_theme_manager
+from tiny_gui.ui import Window, Column, Text, Button, Row
+from tiny_gui.theme import get_theme_manager
 
 
 def main():
@@ -20,7 +20,7 @@ def main():
     subtitle = Text(text="点击按钮切换深色/浅色主题，观察窗口背景色变化")
     
     # 创建一个显示当前主题的文本组件
-    from gui.theme import get_color
+    from tiny_gui.theme import get_color
     current_theme_text = Text(
         text=f"当前: {'深色' if get_theme_manager().is_dark_mode() else '浅色'}",
         type="info"
@@ -28,17 +28,17 @@ def main():
     
     def on_toggle_theme():
         """切换主题"""
-        print("\n[DEBUG] on_toggle_theme 被调用")
+        print("\n[DEBUG] on_toggle_theme 被调�?)
         manager = get_theme_manager()
-        print(f"[DEBUG] 当前主题管理器: {manager}")
+        print(f"[DEBUG] 当前主题管理�? {manager}")
         manager.toggle_dark_mode()
         current = "深色" if manager.is_dark_mode() else "浅色"
         print(f"\n[TEST] 已切换到 {current} 主题")
         print(f"[DEBUG] is_dark_mode: {manager.is_dark_mode()}")
-        print('[DEBUG] 当前背景色:', manager.get_color('bg_page'))
+        print('[DEBUG] 当前背景�?', manager.get_color('bg_page'))
 
         
-        # 更新显示的文本
+        # 更新显示的文�?
         current_theme_text.text = f"当前: {current}"
         # 触发重绘
         if hasattr(current_theme_text, '_trigger_repaint'):
@@ -59,14 +59,14 @@ def main():
     
     # 创建窗口（不设置background_color，使用主题默认值）
     window = Window(
-        title="主题背景色测试",
+        title="主题背景色测�?,
         width=600,
         height=400,
         child=content
     )
     
-    print("\n提示：")
-    print("  - 初始为浅色主题，背景应为纯白色 (#FFFFFF)")
+    print("\n提示�?)
+    print("  - 初始为浅色主题，背景应为纯白�?(#FFFFFF)")
     print("  - 点击'切换主题'按钮后，背景应变为深黑色 (#141414)")
     print("  - 再次点击可切换回浅色主题")
     print("\n启动窗口...\n")
