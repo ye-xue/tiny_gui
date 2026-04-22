@@ -6,8 +6,9 @@ UI组件完整测试程序
 import sys
 import os
 
-# 添加项目根目录到路径
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# 添加src目录到路径（开发时使用）
+# 如果已安装包，这行可以注释掉
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src'))
 
 from tiny_gui.ui import Window, Column, Row, Text, Button, Tag, Badge, Divider, Input, Container, Padding, SizedBox, Center, Align, Expanded, Loading, ListView
 from tiny_gui.theme.styles import ThemeColors
