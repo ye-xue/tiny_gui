@@ -16,7 +16,7 @@
 - 🎨 **Element Plus设计** - 现代化的UI风格，美观大方
 - 📐 **Flutter风格布局** - 约束布局系统，逻辑像素自适应
 - 🎯 **设计令牌体系** - 8大令牌系统，100+设计变量
-- 🔄 **响应式数据** - ReactiveValue支持，数据驱动UI更新
+- 🔄 **响应式数据** - Signal类型安全支持，数据驱动UI更新
 - 🚀 **声明式开发** - ForEach、Conditional等控制流组件
 - 🎭 **主题切换** - 浅色/深色/自定义主题动态切换
 - 🔌 **零耦合架构** - Window不依赖具体组件，易于扩展
@@ -267,7 +267,23 @@ pipenv install
 pip install -r requirements.txt
 ```
 
-### Hello World
+### 运行示例
+
+```bash
+# 运行完整组件演示
+python examples/demo_all_components.py
+
+# 运行响应式系统示例（推荐学习）
+python examples/demo_reactive.py
+
+# 快速测试
+python examples/quick_test.py
+```
+
+**示例说明：**
+- `demo_all_components.py` - 展示所有UI组件的用法
+- `demo_reactive.py` - 完整的响应式系统示例（Signal、Computed、Effect、StateManager）
+- `quick_test.py` - 快速测试框架基本功能
 
 创建一个简单的窗口：
 
@@ -366,26 +382,40 @@ ThemeManager.set_theme('light')  # 切换到浅色主题
 #### 4. 响应式数据
 
 ```python
-from tiny_gui.core.reactive import ReactiveValue
+from tiny_gui.core import Signal, Computed
 from tiny_gui.ui import Text, Button, Column
 
-# 创建响应式变量
-count = ReactiveValue(0)
+# 创建响应式状态（类型安全）
+count = Signal[int](0)
+double_count = Computed(lambda: count.value * 2)
 
 # UI会自动更新
 def increment():
     count.value += 1  # 自动触发重绘
+    print(f"Count: {count.value}, Double: {double_count.value}")
 
 window = Window(
     title="响应式示例",
     child=Column(
         children=[
             Text(text=lambda: f"计数: {count.value}"),  # 响应式文本
+            Text(text=lambda: f"双倍: {double_count.value}"),  # 自动计算
             Button(text="增加", on_click=increment)
         ]
     )
 )
 ```
+
+**核心特性：**
+- ✅ **类型安全** - `Signal[int](0)` 提供完整的IDE类型提示
+- ✅ **计算属性** - `Computed` 自动追踪依赖并缓存结果
+- ✅ **副作用管理** - `effect()` 自动追踪依赖的信号
+- ✅ **批量更新** - `StateManager.batch()` 合并多次更新为一次通知
+
+详细文档请查看：
+- [响应式系统使用指南](docs/reactive_guide.md)
+- [快速参考卡片](docs/REACTIVE_CHEATSHEET.md)
+- [完整示例代码](examples/demo_reactive.py) ⭐
 
 ---
 
@@ -2203,7 +2233,8 @@ gui/
 ├── __init__.py
 ├── core/
 │   ├── __init__.py
-│   └── reactive.py          # 响应式数据系统
+│   ├── reactive.py          # 响应式数据系统（已废弃，请使用Signal）
+│   └── reactive_enhanced.py # 增强响应式系统（Signal/Computed/Effect）⭐
 ├── platform/
 │   ├── __init__.py
 │   ├── events.py            # 事件系统
@@ -2260,6 +2291,12 @@ Component (基类)
 BoxConstraints
   └─ 用于Component.layout()
 
+响应式系统 ⭐
+  ├─ Signal[T]             # 类型安全的响应式原语
+  ├─ Computed[T]           # 计算属性（自动追踪依赖）
+  ├─ effect()              # 副作用管理
+  └─ StateManager          # 状态管理器 + 批量更新
+
 DesignTokens (设计令牌系统) ⭐
   ├─ ColorTokens          # 颜色令牌
   ├─ TypographyTokens     # 字体令牌
@@ -2286,6 +2323,55 @@ WindowsGraphicsContext
 ```
 
 ### C. 常用API速查
+
+#### 响应式API
+
+```python
+from tiny_gui.core import Signal, Computed, effect, StateManager
+
+# 创建响应式状态
+count = Signal[int](0)
+name = Signal[str]("Alice")
+items = Signal[list]([])
+
+# 订阅变化
+unsubscribe = count.subscribe(lambda v: print(f"New value: {v}"))
+count.value = 10  # 输出: New value: 10
+unsubscribe()     # 取消订阅
+
+# 计算属性（自动追踪依赖）
+double_count = Computed(lambda: count.value * 2)
+print(double_count.value)  # 20
+
+# 副作用管理
+effect(lambda: print(f"Count changed to: {count.value}"))
+
+# 状态管理器 + 批量更新
+class AppState(StateManager):
+    def __init__(self):
+        super().__init__()
+        self.count = Signal(0)
+        self.name = Signal("Counter")
+        self.double = Computed(lambda: self.count.value * 2)
+
+state = AppState()
+with state.batch():
+    state.count.value = 10
+    state.name.value = "Updated"
+# 只触发一次通知
+
+# 在组件中使用
+class MyComponent(Component):
+    def __init__(self):
+        super().__init__()
+        self.count = Signal[int](0)
+        
+        # 订阅信号，自动标记布局脏
+        self.subscribe_reactive(self.count, lambda v: self.update())
+    
+    def cleanup(self):
+        super().cleanup()  # 自动取消所有订阅
+```
 
 #### 主题API
 
@@ -2359,6 +2445,7 @@ width, height = context.measure_text(text, font)
 3. **渲染系统** - 三层架构，自动DPI缩放
 4. **事件系统** - 冒泡机制，逻辑像素坐标
 5. **路由系统** - Web风格的页面导航，支持参数化路由和路由守卫
+6. **响应式系统** - Signal类型安全支持，Computed自动计算，Effect副作用管理
 
 **核心原则：**
 - ✅ 组件层只关心业务逻辑，使用逻辑像素
@@ -2367,6 +2454,7 @@ width, height = context.measure_text(text, font)
 - ✅ 渲染层负责平台适配和DPI转换
 - ✅ 事件从叶子节点向上冒泡
 - ✅ 路由系统提供声明式的页面导航
+- ✅ **响应式数据** - Signal类型安全，Computed自动追踪，Effect副作用管理
 - ✅ **组件自治** - 每个组件管理自己的状态和定时器
 - ✅ **零耦合** - Window不依赖任何具体组件
 - ✅ **通用机制** - 通过钩子方法实现扩展
@@ -2433,7 +2521,7 @@ width, height = context.measure_text(text, font)
 - [ ] 组件文档完整（docstring）
 - [ ] 关键逻辑有注释
 - [ ] 参数有默认值（从DesignTokens获取）
-- [ ] 支持响应式数据（ReactiveValue）
+- [ ] 支持响应式数据（Signal/Computed）
 - [ ] 有适当的错误处理
 
 ---

@@ -8,7 +8,7 @@ from typing import List, Optional, Tuple, Callable, Any
 from ..platform import PlatformRenderer, PlatformWindowManager
 from ..platform.rendering import IGraphicsContext, Rect, Color, Font
 from ..platform.events import Event, EventType
-from ..core.reactive import ReactiveValue
+from ..core.reactive_enhanced import Signal, Computed
 
 
 class BoxConstraints:
@@ -427,18 +427,37 @@ class Component:
             self.children.remove(child)
             child.parent = None
     
-    def subscribe_reactive(self, reactive_value: ReactiveValue, callback: Callable):
-        """订阅响应式数据"""
+    def subscribe_reactive(self, signal, callback: Callable):
+        """
+        订阅响应式数据（支持Signal和Computed）
+        
+        Args:
+            signal: Signal或Computed实例
+            callback: 回调函数，接收新值
+        
+        Returns:
+            取消订阅函数
+        
+        使用示例：
+            count = Signal[int](0)
+            self.subscribe_reactive(count, lambda v: print(f"Count: {v}"))
+        """
         # 包装回调，在数据变化时标记布局为脏
         def wrapped_callback(value):
             callback(value)
             self.mark_layout_dirty()
         
-        reactive_value.subscribe(wrapped_callback)
-        self._reactive_subscriptions.append((reactive_value, wrapped_callback))
+        # Signal和Computed都支持subscribe方法
+        if hasattr(signal, 'subscribe'):
+            unsubscribe = signal.subscribe(wrapped_callback)
+            self._reactive_subscriptions.append(unsubscribe)
+            return unsubscribe
+        else:
+            raise TypeError(f"不支持的响应式类型: {type(signal)}。请使用Signal或Computed。")
     
     def cleanup(self):
-        """清理资源"""
-        for reactive_value, callback in self._reactive_subscriptions:
-            reactive_value.unsubscribe(callback)
+        """清理资源，取消所有响应式订阅"""
+        for subscription in self._reactive_subscriptions:
+            if callable(subscription):
+                subscription()
         self._reactive_subscriptions.clear()

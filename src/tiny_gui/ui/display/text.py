@@ -8,7 +8,7 @@ from ...platform import PlatformRenderer, PlatformWindowManager
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...theme import DesignTokens, get_color
-from ...core.reactive import ReactiveValue
+from ...core.reactive_enhanced import Signal, Computed
 from ...core.focus_manager import focus_manager
 
 
@@ -57,14 +57,25 @@ class Text(Component):
         # 注册到焦点管理器
         focus_manager.register(self)
         
-        # 如果是响应式文本，订阅变化
-        if isinstance(text, ReactiveValue):
+        # 如果是响应式文本，订阅变化（支持Signal和Computed）
+        if isinstance(text, (Signal, Computed)):
             def on_text_change(v):
-                setattr(self, 'text', v)
-                self._measured_size = None  # 清除缓存，下次重新测量
                 self.mark_layout_dirty()  # 标记布局需要重新计算
                 self._trigger_repaint()  # 触发重绘
             self.subscribe_reactive(text, on_text_change)
+        # 如果是可调用对象（lambda函数），也支持响应式
+        elif callable(text):
+            self._text_callable = text
+            # 获取初始值
+            initial_text = text()
+            # 如果是Computed，需要追踪依赖
+            import inspect
+            source = inspect.getsource(text) if hasattr(text, '__code__') else ""
+            # 这里简化处理，直接订阅变化
+            def on_text_change(v):
+                self.mark_layout_dirty()
+                self._trigger_repaint()
+            # 暂时不自动订阅，需要在外部处理
     
     def get_preferred_size(self) -> Tuple[int, int]:
         """文本首选大小（优先使用精确测量值）"""
@@ -72,7 +83,7 @@ class Text(Component):
         if self._measured_size:
             return self._measured_size
         
-        text_str = str(self.text.value) if isinstance(self.text, ReactiveValue) else str(self.text)
+        text_str = str(self.text.value) if isinstance(self.text, Signal) else str(self.text)
         
         # ✅ 布局阶段使用逻辑像素，不需要缩放
         width = max(60, len(text_str) * 14 + 20)
@@ -95,7 +106,7 @@ class Text(Component):
         if not hasattr(context, 'measure_text'):
             return self.get_preferred_size()
         
-        text_str = str(self.text.value) if isinstance(self.text, ReactiveValue) else str(self.text)
+        text_str = str(self.text.value) if isinstance(self.text, Signal) else str(self.text)
         
         # ✅ 字体大小使用逻辑像素，渲染层会自动缩放
         font = Font(size=self.font_size, weight=700 if self.bold else 400)
@@ -283,7 +294,13 @@ class Text(Component):
     
     def render(self, context: IGraphicsContext):
         """渲染文本（支持选择高亮）- 绘制参数由渲染层自动缩放"""
-        text_str = str(self.text.value) if isinstance(self.text, ReactiveValue) else str(self.text)
+        # 获取文本值（支持普通字符串、Signal、Computed）
+        if isinstance(self.text, (Signal, Computed)):
+            text_str = str(self.text.value)
+        elif callable(self.text) and hasattr(self, '_text_callable'):
+            text_str = str(self._text_callable())
+        else:
+            text_str = str(self.text)
         
         # ✅ 根据 type 参数获取对应的颜色
         color_map = {

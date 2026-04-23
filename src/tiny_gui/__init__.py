@@ -20,7 +20,7 @@
 """
 
 # ==================== 核心模块 ====================
-from .core.reactive import ReactiveValue
+from .core import Signal, Computed, effect, StateManager
 
 # ==================== UI组件 ====================
 from .ui import (

@@ -7,7 +7,7 @@ from typing import Callable, Any, Optional, Tuple
 from ..core import Component
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
-from ...core.reactive import ReactiveValue
+from ...core.reactive_enhanced import Signal
 from ...theme import DesignTokens, get_color
 from ...core.focus_manager import focus_manager
 
