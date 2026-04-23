@@ -86,6 +86,9 @@ class Component:
         # 响应式数据订阅
         self._reactive_subscriptions = []
         
+        # 生命周期状态
+        self._is_mounted = False  # 是否已挂载
+        
         # 事件回调字典 {event_type: callback}
         self._event_callbacks = {}
     
@@ -269,6 +272,97 @@ class Component:
     def render(self, context: IGraphicsContext):
         """渲染组件 - 子类实现"""
         pass
+    
+    # ==================== 生命周期方法 ====================
+    
+    def before_mount(self):
+        """
+        组件挂载前调用（可选重写）
+        
+        在组件添加到组件树但尚未显示时调用。
+        适合用于：
+        - 数据预加载/初始化
+        - 参数验证
+        - 资源预分配
+        - 设置初始状态
+        
+        注意：此方法只会被调用一次，在 on_mount() 之前
+        """
+        pass
+    
+    def on_mount(self):
+        """
+        组件挂载时调用（可选重写）
+        
+        在组件首次添加到组件树并显示后调用。
+        适合用于：
+        - 启动定时器/动画
+        - 建立外部连接（WebSocket、API等）
+        - 注册全局事件监听
+        - 初始化副作用
+        
+        注意：此方法只会被调用一次
+        """
+        pass
+    
+    def on_unmount(self):
+        """
+        组件卸载前调用（可选重写）
+        
+        在组件从组件树移除前调用。
+        适合用于：
+        - 停止定时器/动画
+        - 断开外部连接
+        - 取消全局事件监听
+        - 清理副作用
+        
+        注意：cleanup()会自动调用此方法
+        """
+        pass
+    
+    def mount(self):
+        """
+        手动触发挂载生命周期
+        
+        通常在组件添加到窗口时由框架自动调用。
+        如果需要手动控制，可以调用此方法。
+        
+        生命周期顺序：
+        1. before_mount() - 挂载前（数据预加载、验证等）
+        2. on_mount() - 挂载后（启动定时器、建立连接等）
+        3. 递归挂载子组件
+        """
+        if not self._is_mounted:
+            # 1. 调用挂载前钩子
+            self.before_mount()
+            
+            # 2. 标记为已挂载
+            self._is_mounted = True
+            
+            # 3. 调用挂载后钩子
+            self.on_mount()
+            
+            # 4. 递归挂载子组件
+            for child in self.all_children:
+                if hasattr(child, 'mount'):
+                    child.mount()
+    
+    def unmount(self):
+        """
+        手动触发卸载生命周期
+        
+        通常在组件从窗口移除时由框架自动调用。
+        如果需要手动控制，可以调用此方法。
+        """
+        if self._is_mounted:
+            # 先递归卸载子组件
+            for child in self.all_children:
+                if hasattr(child, 'unmount'):
+                    child.unmount()
+            
+            # 再调用自身的卸载逻辑
+            self.on_unmount()
+            self._is_mounted = False
     
     def update_layout(self):
         """
@@ -456,8 +550,29 @@ class Component:
             raise TypeError(f"不支持的响应式类型: {type(signal)}。请使用Signal或Computed。")
     
     def cleanup(self):
-        """清理资源，取消所有响应式订阅"""
+        """
+        清理组件资源
+        
+        自动执行以下清理操作：
+        1. 调用 on_unmount() 生命周期钩子
+        2. 取消所有响应式订阅
+        3. 停止动画/定时器（如果有）
+        
+        通常在窗口关闭或组件销毁时调用。
+        """
+        # 1. 如果已挂载，先调用卸载生命周期
+        if self._is_mounted:
+            self.unmount()
+        
+        # 2. 取消所有响应式订阅
         for subscription in self._reactive_subscriptions:
             if callable(subscription):
                 subscription()
         self._reactive_subscriptions.clear()
+        
+        # 3. 停止动画/定时器（如果组件有这个方法）
+        if hasattr(self, 'stop_animation'):
+            try:
+                self.stop_animation()
+            except Exception:
+                pass  # 忽略停止动画时的错误

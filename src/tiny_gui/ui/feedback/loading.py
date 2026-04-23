@@ -42,6 +42,16 @@ class Loading(Component):
         if isinstance(loading, ReactiveValue):
             self.subscribe_reactive(loading, lambda v: self._trigger_repaint())
     
+    def on_mount(self):
+        """组件挂载时，如果需要加载则自动启动动画"""
+        is_loading = self.loading.value if isinstance(self.loading, ReactiveValue) else self.loading
+        if is_loading:
+            self.start_animation()
+    
+    def on_unmount(self):
+        """组件卸载时，自动停止动画"""
+        self.stop_animation()
+    
     def start_animation(self, hwnd=None):
         """启动动画定时器"""
         if self._timer_id is None:
@@ -107,14 +117,6 @@ class Loading(Component):
     def render(self, context: IGraphicsContext):
         """渲染加载组件"""
         is_loading = self.loading.value if isinstance(self.loading, ReactiveValue) else self.loading
-        
-        # ✅ 如果需要加载且动画未启动，自动启动
-        if is_loading and not self._animation_active:
-            self._ensure_animation_started()
-        
-        # 如果不需要加载但动画在运行，停止它
-        if not is_loading and self._animation_active:
-            self.stop_animation()
         
         # 渲染子组件
         if self.children_list:

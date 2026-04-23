@@ -106,6 +106,9 @@ class Window(Component):
         # ✅ 注册所有子组件事件处理器
         self._register_all_events(self.wm)
         
+        # ✅ 触发组件挂载生命周期
+        self.mount()
+        
         # 显示窗口
         self.wm.show_window(self.hwnd)
         
@@ -666,16 +669,9 @@ class Window(Component):
         if hasattr(self, 'renderer') and self.hwnd:
             self.renderer.cleanup(self.hwnd)
         
-        # ✅ 通知所有组件清理资源（Loading会自动停止动画）
-        def cleanup_components(comp):
-            if hasattr(comp, 'stop_animation'):
-                comp.stop_animation()
-            for c in getattr(comp, 'children', []):
-                cleanup_components(c)
-            for c in getattr(comp, 'children_list', []):
-                cleanup_components(c)
-        
+        # ✅ 调用组件的cleanup方法（会自动触发生命周期和清理资源）
         for child in self.children:
-            cleanup_components(child)
+            if hasattr(child, 'cleanup'):
+                child.cleanup()
         
         self.wm.post_quit_message(0)
