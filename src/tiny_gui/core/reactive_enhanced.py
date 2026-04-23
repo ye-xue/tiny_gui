@@ -7,9 +7,15 @@
 3. Effect - 副作用管理
 4. StateManager - 集中管理状态 + 批量更新
 5. 依赖追踪 - 优化性能
+
+设计原则：
+- Signal和Computed保持独立（职责不同）
+- 通过抽象基类ReactiveValue统一类型检查
+- 类型标注使用Union[str, ReactiveValue]
 """
 
-from typing import Any, Callable, List, Optional, Generic, TypeVar, Set
+from abc import ABC, abstractmethod
+from typing import Any, Callable, List, Optional, Generic, TypeVar, Set, Union
 from contextlib import contextmanager
 
 T = TypeVar('T')
@@ -19,7 +25,35 @@ T = TypeVar('T')
 _current_computed: Optional['Computed'] = None
 
 
-class Signal(Generic[T]):
+class ReactiveValue(ABC, Generic[T]):
+    """
+    响应式值抽象基类
+    
+    所有响应式类型都应该实现这个接口。
+    用于统一的类型检查和isinstance判断。
+    
+    注意：这是一个抽象基类，不应该直接实例化。
+    请使用Signal或Computed。
+    """
+    
+    @property
+    @abstractmethod
+    def value(self) -> T:
+        """获取当前值"""
+        pass
+    
+    @abstractmethod
+    def subscribe(self, callback: Callable[[T], None]) -> Callable[[], None]:
+        """
+        订阅值变化
+        
+        Returns:
+            取消订阅函数
+        """
+        pass
+
+
+class Signal(ReactiveValue[T]):
     """
     信号 - 类型安全的响应式原语
     
@@ -97,7 +131,7 @@ class Signal(Generic[T]):
         return f"Signal({self._value})"
 
 
-class Computed(Generic[T]):
+class Computed(ReactiveValue[T]):
     """
     计算属性 - 基于其他信号自动计算的值
     
@@ -316,4 +350,7 @@ class StateManager:
                 self._old_values[signal] = old_value
 
 
-__all__ = ['Signal', 'Computed', 'effect', 'StateManager']
+# 为了方便使用，定义类型别名（在所有类定义之后）
+ReactiveType = Union[Signal, Computed]
+
+__all__ = ['Signal', 'Computed', 'effect', 'StateManager', 'ReactiveValue', 'ReactiveType']

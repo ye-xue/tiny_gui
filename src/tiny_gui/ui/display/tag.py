@@ -2,13 +2,13 @@
 Tag 组件
 """
 
-from typing import List, Optional, Tuple, Callable, Any
+from typing import List, Optional, Tuple, Callable, Any, Union
 from ..core import Component, BoxConstraints
 from ...platform import PlatformRenderer, PlatformWindowManager
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...theme import DesignTokens, get_color
-from ...core.reactive import ReactiveValue
+from ...core.reactive_enhanced import Signal, ReactiveValue
 
 
 class Tag(Component):
@@ -16,7 +16,7 @@ class Tag(Component):
     
     def __init__(
         self, 
-        text: str = "", 
+        text: Union[str, ReactiveValue] = "", 
         type: str = "default",
         closable: bool = False, 
         on_close: Callable = None,
@@ -49,9 +49,9 @@ class Tag(Component):
         # 如果是响应式文本，订阅变化
         if isinstance(text, ReactiveValue):
             def on_text_change(v):
-                setattr(self, 'text', v)
                 self._measured_size = None  # 清除缓存
                 self.mark_layout_dirty()
+                self._trigger_repaint()
             self.subscribe_reactive(text, on_text_change)
     
     def get_preferred_size(self) -> Tuple[int, int]:

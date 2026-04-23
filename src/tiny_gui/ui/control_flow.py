@@ -1,12 +1,12 @@
 """
 控制流组件 - 支持循环和条件渲染
 提供声明式的UI控制流，类似Flutter的ListView.builder和条件渲染
-支持响应式数据（ReactiveValue）
+支持响应式数据（Signal）
 """
 
 from typing import Callable, List, Optional, Any, Union
 from .core import Component, BoxConstraints
-from ..core.reactive import ReactiveValue
+from ..core.reactive_enhanced import Signal, ReactiveValue
 
 
 class ForEach(Component):
@@ -14,7 +14,7 @@ class ForEach(Component):
     循环渲染组件
     
     根据数据列表动态生成子组件，类似于 Flutter 的 ListView.builder。
-    支持响应式数据（ReactiveValue），当数据变化时自动重建UI。
+    支持响应式数据（Signal），当数据变化时自动重建UI。
     
     使用示例：
         # 普通列表
@@ -25,7 +25,7 @@ class ForEach(Component):
         )
         
         # 响应式列表（推荐）
-        items = ReactiveValue(["苹果", "香蕉"])
+        items = Signal[list](["苹果", "香蕉"])
         ForEach(
             data=items,
             builder=lambda item, index: Text(text=item)
@@ -224,7 +224,7 @@ class Conditional(Component):
     条件渲染组件
     
     根据条件决定是否渲染子组件，类似于React的条件渲染。
-    支持响应式数据（ReactiveValue），当条件变化时自动更新UI。
+    支持响应式数据（Signal），当条件变化时自动更新UI。
     
     使用示例：
         # 普通条件
@@ -234,7 +234,7 @@ class Conditional(Component):
         )
         
         # 响应式条件（推荐）
-        is_logged_in = ReactiveValue(False)
+        is_logged_in = Signal[bool](False)
         login_view = Conditional(
             condition=is_logged_in,
             child=Text(text="欢迎回来！"),
@@ -393,7 +393,7 @@ class SwitchCase(Component):
     多分支条件渲染组件
     
     类似于switch-case语句，根据值匹配不同的组件。
-    支持响应式数据（ReactiveValue），当值变化时自动更新UI。
+    支持响应式数据（Signal），当值变化时自动更新UI。
     
     使用示例：
         # 普通值
@@ -407,7 +407,7 @@ class SwitchCase(Component):
         )
         
         # 响应式值（推荐）
-        user_status = ReactiveValue('active')
+        user_status = Signal[str]('active')
         status_view = SwitchCase(
             value=user_status,
             cases={

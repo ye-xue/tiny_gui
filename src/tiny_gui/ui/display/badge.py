@@ -2,13 +2,13 @@
 Badge 组件
 """
 
-from typing import List, Optional, Tuple, Callable, Any
+from typing import List, Optional, Tuple, Callable, Any, Union
 from ..core import Component, BoxConstraints
 from ...platform import PlatformRenderer, PlatformWindowManager
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...theme import DesignTokens, get_color
-from ...core.reactive import ReactiveValue
+from ...core.reactive_enhanced import Signal, ReactiveValue
 
 
 class Badge(Component):
@@ -16,7 +16,7 @@ class Badge(Component):
     
     def __init__(
         self, 
-        value: Any = 0, 
+        value: Union[Any, ReactiveValue] = 0, 
         type: str = "danger",
         is_dot: bool = False, 
         max_value: int = 99,
@@ -42,7 +42,7 @@ class Badge(Component):
         
         # 订阅响应式数据
         if isinstance(value, ReactiveValue):
-            self.subscribe_reactive(value, lambda v: setattr(self, 'value', v))
+            self.subscribe_reactive(value, lambda v: self._trigger_repaint())
     
     def get_preferred_size(self) -> Tuple[int, int]:
         """徽章首选大小（逻辑像素）"""

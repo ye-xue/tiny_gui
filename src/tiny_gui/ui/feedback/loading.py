@@ -3,11 +3,11 @@ Loading - 加载组件
 Element Plus风格的加载动画
 """
 
-from typing import List, Optional, Tuple, Any
+from typing import List, Optional, Tuple, Any, Union
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...theme import DesignTokens, get_color
-from ...core.reactive import ReactiveValue
+from ...core.reactive_enhanced import Signal, ReactiveValue
 
 
 class Loading(Component):
@@ -15,7 +15,7 @@ class Loading(Component):
     
     def __init__(
         self, 
-        loading: Any = False, 
+        loading: Union[Any, ReactiveValue] = False, 
         text: str = "加载中...", 
         children: list = None,
         # ✅ 所有主题参数都可以自定义
@@ -40,7 +40,7 @@ class Loading(Component):
         
         # 订阅响应式数据
         if isinstance(loading, ReactiveValue):
-            self.subscribe_reactive(loading, lambda v: setattr(self, 'loading', v))
+            self.subscribe_reactive(loading, lambda v: self._trigger_repaint())
     
     def start_animation(self, hwnd=None):
         """启动动画定时器"""

@@ -3,11 +3,11 @@ Input 输入框组件
 支持多种类型(text/password/textarea)，支持中文输入法，支持主题参数自定义
 """
 
-from typing import Callable, Any, Optional, Tuple
+from typing import Callable, Any, Optional, Tuple, Union
 from ..core import Component
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
-from ...core.reactive_enhanced import Signal
+from ...core.reactive_enhanced import Signal, ReactiveValue
 from ...theme import DesignTokens, get_color
 from ...core.focus_manager import focus_manager
 
@@ -20,7 +20,7 @@ class Input(Component):
     
     def __init__(
         self, 
-        text: str = "", 
+        text: Union[str, ReactiveValue] = "", 
         placeholder: str = "",
         font_size: int = None,
         max_length: int = 0,
@@ -99,8 +99,6 @@ class Input(Component):
         # 如果是响应式文本，订阅变化
         if isinstance(text, ReactiveValue):
             def on_text_change(v):
-                setattr(self, 'text', v)
-                self.cursor_pos = len(str(v))
                 self.mark_layout_dirty()
                 self._trigger_repaint()
             self.subscribe_reactive(text, on_text_change)

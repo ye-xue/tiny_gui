@@ -3,9 +3,9 @@ Tooltip - 文字提示组件
 鼠标悬停时显示的提示信息
 """
 
-from typing import List
+from typing import List, Union
 from ..core import Component, BoxConstraints
-from ...core.reactive import ReactiveValue
+from ...core.reactive_enhanced import Signal
 
 
 class Tooltip(Component):
@@ -45,7 +45,7 @@ class Tooltip(Component):
         self.hide_delay = hide_delay
         
         # 响应式可见性
-        self.visible = ReactiveValue(False)
+        self.visible = Signal[bool](False)
         
         # 定时器
         self._show_timer = None

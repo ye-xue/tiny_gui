@@ -2,13 +2,13 @@
 Progress 组件
 """
 
-from typing import List, Optional, Tuple, Callable, Any
+from typing import List, Optional, Tuple, Callable, Any, Union
 from ..core import Component, BoxConstraints
 from ...platform import PlatformRenderer, PlatformWindowManager
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...theme import DesignTokens, get_color
-from ...core.reactive import ReactiveValue
+from ...core.reactive_enhanced import Signal, ReactiveValue
 
 
 class Progress(Component):
@@ -16,7 +16,7 @@ class Progress(Component):
     
     def __init__(
         self, 
-        percentage: Any = 0,
+        percentage: Union[Any, ReactiveValue] = 0,
         type: str = "primary",
         striped: bool = False,
         striped_flow: bool = False,
@@ -40,7 +40,7 @@ class Progress(Component):
         
         # 订阅响应式数据
         if isinstance(percentage, ReactiveValue):
-            self.subscribe_reactive(percentage, lambda v: setattr(self, 'percentage', v))
+            self.subscribe_reactive(percentage, lambda v: self._trigger_repaint())
     
     def get_preferred_size(self) -> Tuple[int, int]:
         """进度条首选大小（逻辑像素）"""

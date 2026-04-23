@@ -3,9 +3,9 @@ Dialog - 对话框组件
 模态对话框，用于重要信息的确认或展示
 """
 
-from typing import Optional, Callable, List
+from typing import Optional, Callable, List, Union
 from ..core import Component, BoxConstraints
-from ...core.reactive import ReactiveValue
+from ...core.reactive_enhanced import Signal
 
 
 class Dialog(Component):
@@ -59,7 +59,7 @@ class Dialog(Component):
         self.dialog_width = width
         
         # 响应式可见性
-        self.visible = ReactiveValue(False)
+        self.visible = Signal[bool](False)
         
         # 构建对话框内容
         self._build_content()

@@ -3,13 +3,13 @@ Slider 滑块组件
 Element Plus风格，支持主题参数自定义
 """
 
-from typing import List, Optional, Tuple, Callable, Any
+from typing import List, Optional, Tuple, Callable, Any, Union
 from ..core import Component, BoxConstraints
 from ...platform import PlatformRenderer, PlatformWindowManager
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...theme import DesignTokens, get_color
-from ...core.reactive import ReactiveValue
+from ...core.reactive_enhanced import Signal, ReactiveValue
 
 
 class Slider(Component):
@@ -17,7 +17,7 @@ class Slider(Component):
     
     def __init__(
         self,
-        value: Any = 0,
+        value: Union[Any, ReactiveValue] = 0,
         min_value: int = 0,
         max_value: int = 100,
         step: int = 1,
@@ -46,7 +46,7 @@ class Slider(Component):
         
         # 订阅响应式数据
         if isinstance(value, ReactiveValue):
-            self.subscribe_reactive(value, lambda v: setattr(self, 'value', v))
+            self.subscribe_reactive(value, lambda v: self._trigger_repaint())
     
     def get_preferred_size(self) -> Tuple[int, int]:
         """滑块首选大小（逻辑像素）"""

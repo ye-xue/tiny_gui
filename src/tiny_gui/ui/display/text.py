@@ -2,13 +2,13 @@
 Text 组件
 """
 
-from typing import List, Optional, Tuple, Callable, Any
+from typing import List, Optional, Tuple, Callable, Any, Union
 from ..core import Component, BoxConstraints
 from ...platform import PlatformRenderer, PlatformWindowManager
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...theme import DesignTokens, get_color
-from ...core.reactive_enhanced import Signal, Computed
+from ...core.reactive_enhanced import Signal, Computed, ReactiveValue
 from ...core.focus_manager import focus_manager
 
 
@@ -17,7 +17,7 @@ class Text(Component):
     
     def __init__(
         self, 
-        text: str = "", 
+        text: Union[str, ReactiveValue] = "", 
         type: str = "default", 
         font_size: int = None,  # ✅ 默认为None，使用主题配置
         bold: bool = False, 
@@ -58,24 +58,11 @@ class Text(Component):
         focus_manager.register(self)
         
         # 如果是响应式文本，订阅变化（支持Signal和Computed）
-        if isinstance(text, (Signal, Computed)):
+        if isinstance(text, ReactiveValue):
             def on_text_change(v):
                 self.mark_layout_dirty()  # 标记布局需要重新计算
                 self._trigger_repaint()  # 触发重绘
             self.subscribe_reactive(text, on_text_change)
-        # 如果是可调用对象（lambda函数），也支持响应式
-        elif callable(text):
-            self._text_callable = text
-            # 获取初始值
-            initial_text = text()
-            # 如果是Computed，需要追踪依赖
-            import inspect
-            source = inspect.getsource(text) if hasattr(text, '__code__') else ""
-            # 这里简化处理，直接订阅变化
-            def on_text_change(v):
-                self.mark_layout_dirty()
-                self._trigger_repaint()
-            # 暂时不自动订阅，需要在外部处理
     
     def get_preferred_size(self) -> Tuple[int, int]:
         """文本首选大小（优先使用精确测量值）"""
@@ -295,10 +282,8 @@ class Text(Component):
     def render(self, context: IGraphicsContext):
         """渲染文本（支持选择高亮）- 绘制参数由渲染层自动缩放"""
         # 获取文本值（支持普通字符串、Signal、Computed）
-        if isinstance(self.text, (Signal, Computed)):
+        if isinstance(self.text, ReactiveValue):
             text_str = str(self.text.value)
-        elif callable(self.text) and hasattr(self, '_text_callable'):
-            text_str = str(self._text_callable())
         else:
             text_str = str(self.text)
         

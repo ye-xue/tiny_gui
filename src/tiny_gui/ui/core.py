@@ -8,7 +8,7 @@ from typing import List, Optional, Tuple, Callable, Any
 from ..platform import PlatformRenderer, PlatformWindowManager
 from ..platform.rendering import IGraphicsContext, Rect, Color, Font
 from ..platform.events import Event, EventType
-from ..core.reactive_enhanced import Signal, Computed
+from ..core.reactive_enhanced import Signal, Computed, ReactiveValue
 
 
 class BoxConstraints:
@@ -427,12 +427,12 @@ class Component:
             self.children.remove(child)
             child.parent = None
     
-    def subscribe_reactive(self, signal, callback: Callable):
+    def subscribe_reactive(self, signal: ReactiveValue, callback: Callable):
         """
         订阅响应式数据（支持Signal和Computed）
         
         Args:
-            signal: Signal或Computed实例
+            signal: ReactiveValue实例（Signal或Computed）
             callback: 回调函数，接收新值
         
         Returns:
@@ -447,8 +447,8 @@ class Component:
             callback(value)
             self.mark_layout_dirty()
         
-        # Signal和Computed都支持subscribe方法
-        if hasattr(signal, 'subscribe'):
+        # 检查是否是ReactiveValue类型
+        if isinstance(signal, ReactiveValue):
             unsubscribe = signal.subscribe(wrapped_callback)
             self._reactive_subscriptions.append(unsubscribe)
             return unsubscribe

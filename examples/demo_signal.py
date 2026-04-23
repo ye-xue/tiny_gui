@@ -48,7 +48,7 @@ def main():
                     SizedBox(height=40),
                     
                     # 显示计数（直接使用 Signal/Computed，自动更新）
-                    Text(text=lambda: f"Count: {count.value}", font_size=24, bold=True),
+                    Text(text=count, font_size=24, bold=True),
                     SizedBox(height=10),
                     Text(text=double_count, font_size=18, type="info"),
                     SizedBox(height=10),

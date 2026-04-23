@@ -53,7 +53,7 @@ from .platform import (
 # ==================== 公共API ====================
 __all__ = [
     # 核心
-    'ReactiveValue',
+    'Signal', 'Computed', 'effect', 'StateManager', 'ReactiveValue',
     
     # UI基础
     'Component', 'BoxConstraints',

@@ -3,13 +3,13 @@ Radio 单选按钮组件
 Element Plus风格，支持主题参数自定义
 """
 
-from typing import List, Optional, Tuple, Callable, Any
+from typing import List, Optional, Tuple, Callable, Any, Union
 from ..core import Component, BoxConstraints
 from ...platform import PlatformRenderer, PlatformWindowManager
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...theme import DesignTokens, get_color
-from ...core.reactive import ReactiveValue
+from ...core.reactive_enhanced import Signal, ReactiveValue
 
 
 class Radio(Component):
@@ -20,7 +20,7 @@ class Radio(Component):
     
     def __init__(
         self,
-        value: Any = False,
+        value: Union[Any, ReactiveValue] = False,
         label: str = "",
         group: str = "default",
         radio_value: Any = None,
@@ -48,7 +48,7 @@ class Radio(Component):
         
         # 订阅响应式数据
         if isinstance(value, ReactiveValue):
-            self.subscribe_reactive(value, lambda v: setattr(self, 'value', v))
+            self.subscribe_reactive(value, lambda v: self._trigger_repaint())
     
     @classmethod
     def get_group_value(cls, group: str) -> Any:

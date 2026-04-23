@@ -2,14 +2,14 @@
 Button 组件 - 基于设计令牌系统
 """
 
-from typing import List, Optional, Tuple, Callable, Any
+from typing import List, Optional, Tuple, Callable, Any, Union
 from ..core import Component, BoxConstraints
 from ...platform import PlatformRenderer, PlatformWindowManager
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...theme import DesignTokens, get_color
 from ...core.focus_manager import focus_manager
-from ...core.reactive import ReactiveValue
+from ...core.reactive_enhanced import Signal, ReactiveValue
 
 
 class Button(Component):
@@ -17,7 +17,7 @@ class Button(Component):
     
     def __init__(
         self, 
-        text: str = "Button", 
+        text: Union[str, ReactiveValue] = "Button", 
         type: str = "default",
         on_click: Callable = None,
         # ✅ 所有主题参数都可以自定义
@@ -64,7 +64,7 @@ class Button(Component):
         
         # 如果是响应式文本，订阅变化
         if isinstance(text, ReactiveValue):
-            self.subscribe_reactive(text, lambda v: setattr(self, 'text', v))
+            self.subscribe_reactive(text, lambda v: self._trigger_repaint())
     
     def _handle_mouse_enter(self, event):
         """处理鼠标移入事件"""
