@@ -3,6 +3,7 @@ Windows平台渲染器实现
 实现平台无关的渲染抽象接口
 直接调用Windows API，不依赖WindowsBackend
 """
+import os
 import ctypes
 from typing import Optional, Tuple
 from ctypes import wintypes, windll, byref, Structure
@@ -58,16 +59,34 @@ class WindowsGraphicsContext(IGraphicsContext):
             
         Returns:
             物理像素值（整数）
+        
+        Note:
+            使用 round() 而不是 int()，避免直接截断导致的精度损失。
+            例如：int(375.999) = 375 (错误)，round(375.999) = 376 (正确)
         """
-        return int(value * self.dpi_scale)
+        return round(value * self.dpi_scale)
     
     def _to_win_rect(self, rect) -> wintypes.RECT:
-        """将逻辑像素的Rect转换为物理像素的RECT"""
+        """将逻辑像素的Rect转换为物理像素的RECT
+        
+        注意：为了避免浮点数精度损失，应该先计算宽高再缩放，
+        而不是分别缩放 left/right/top/bottom 后相减。
+        """
+        # ✅ 先缩放 left 和 top
+        scaled_left = self._scale(rect.left)
+        scaled_top = self._scale(rect.top)
+        
+        # ✅ 先计算宽高再缩放，避免精度损失
+        scaled_width = self._scale(rect.width)
+        scaled_height = self._scale(rect.height)
+        
+        print(f"[SCALE_RECT] logical=({rect.left:.1f}, {rect.top:.1f}, {rect.width:.2f}, {rect.height:.2f}) -> physical=({scaled_left}, {scaled_top}, {scaled_width}, {scaled_height})")
+        
         return wintypes.RECT(
-            self._scale(rect.left),
-            self._scale(rect.top),
-            self._scale(rect.right),
-            self._scale(rect.bottom)
+            scaled_left,
+            scaled_top,
+            scaled_left + scaled_width,
+            scaled_top + scaled_height
         )
     
     def clear(self, color: Color):
@@ -198,11 +217,37 @@ class WindowsGraphicsContext(IGraphicsContext):
         )
         gdi32.SetBkMode(ctypes.c_void_p(self.hdc), 1)  # TRANSPARENT
         
-        # 绘制文本 - 使用 DT_LEFT 左对齐，DT_WORDBREAK 允许换行，DT_END_ELLIPSIS 显示省略号
+        # 绘制文本 - 使用 DT_LEFT 左对齐，DT_WORDBREAK 允许换行
         # 不再处理对齐，由组件计算的rect位置决定
-        flags = 0x00000000 | 0x00000040 | 0x00000080  # DT_LEFT | DT_WORDBREAK | DT_END_ELLIPSIS
+        # ⚠️ 不使用 DT_END_ELLIPSIS，避免文本被截断
+        flags = 0x00000000 | 0x00000040  # DT_LEFT | DT_WORDBREAK
         
-        user32.DrawTextW(ctypes.c_void_p(self.hdc), text, len(text), win_rect, flags)
+        # ✅ 关键修复：DrawTextW 需要 UTF-16 代码单元的数量，而不是 Python 字符数
+        # Python 的 len() 返回 Unicode 字符数，但 emoji 在 UTF-16 中占用 2 个代码单元
+        # 例如：len("💡") = 1，但 UTF-16 实际是 2 个代码单元
+        utf16_length = len(text.encode('utf-16-le')) // 2
+        
+        user32.DrawTextW(ctypes.c_void_p(self.hdc), text, utf16_length, win_rect, flags)
+        
+        # ✅ 调试：绘制文本区域的边框（红色）
+        if os.environ.get('DEBUG_TEXT_BORDERS', '0') == '1':
+            old_pen = gdi32.SelectObject(
+                ctypes.c_void_p(self.hdc),
+                gdi32.CreatePen(0, 1, 0x0000FF)  # PS_SOLID, 1px, 红色 (BGR)
+            )
+            old_brush = gdi32.SelectObject(
+                ctypes.c_void_p(self.hdc),
+                gdi32.GetStockObject(5)  # NULL_BRUSH
+            )
+            gdi32.Rectangle(
+                ctypes.c_void_p(self.hdc),
+                win_rect.left,
+                win_rect.top,
+                win_rect.right,
+                win_rect.bottom
+            )
+            gdi32.SelectObject(ctypes.c_void_p(self.hdc), old_pen)
+            gdi32.SelectObject(ctypes.c_void_p(self.hdc), old_brush)
         
         # 清理
         gdi32.SelectObject(ctypes.c_void_p(self.hdc), old_font)
@@ -247,11 +292,14 @@ class WindowsGraphicsContext(IGraphicsContext):
         
         size = SIZE()
         
+        # ✅ 关键修复：GetTextExtentPoint32W 也需要 UTF-16 代码单元的数量
+        utf16_length = len(text.encode('utf-16-le')) // 2
+        
         # 获取文本尺寸（物理像素）
         gdi32.GetTextExtentPoint32W(
             ctypes.c_void_p(self.hdc),
             text,
-            len(text),
+            utf16_length,
             ctypes.byref(size)
         )
         
@@ -262,6 +310,7 @@ class WindowsGraphicsContext(IGraphicsContext):
         # ✅ 将物理像素转换为浮点数逻辑像素返回
         logical_width = size.cx / self.dpi_scale
         logical_height = size.cy / self.dpi_scale
+        
         return (logical_width, logical_height)
     
     def measure_text_cumulative(self, text: str, font: Font) -> list:

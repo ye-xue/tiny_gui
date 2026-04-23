@@ -41,6 +41,7 @@ def main():
         height=350,
         children=[
             Column(
+                cross_axis_align='start',  # ✅ 不拉伸子组件，使用首选宽度
                 children=[
                     # 标题
                     Text(text="🎯 Signal 响应式计数器", font_size=22, bold=True),
@@ -64,7 +65,7 @@ def main():
                             Button(text="+1", on_click=lambda: count.set(count.value + 1), type="success"),
                             SizedBox(width=15),
                             Button(text="重置", on_click=lambda: count.set(0)),
-                        ]
+                        ],
                     ),
                     
                     SizedBox(height=40),

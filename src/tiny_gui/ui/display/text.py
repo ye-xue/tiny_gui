@@ -64,16 +64,50 @@ class Text(Component):
                 self._trigger_repaint()  # 触发重绘
             self.subscribe_reactive(text, on_text_change)
     
+    def layout(self, constraints: BoxConstraints) -> Tuple[int, int]:
+        """重写布局方法，使用精确测量而不是估算"""
+        # 获取文本值（支持普通字符串、Signal、Computed）
+        if isinstance(self.text, ReactiveValue):
+            text_str = str(self.text.value)
+        else:
+            text_str = str(self.text)
+        
+        # ✅ 使用精确测量（缓存结果）
+        measured_width, measured_height = self.measure_with_context(text_str)
+        
+        # 根据约束调整尺寸（优先使用测量值）
+        # 如果约束限制了宽度，使用约束的宽度；否则使用测量值
+        final_width = min(measured_width, constraints.max_width) if constraints.max_width != float('inf') else measured_width
+        final_height = measured_height  # 高度始终使用测量值
+        
+        # ✅ 确保不超过约束
+        if constraints.min_width != float('inf'):
+            final_width = max(final_width, constraints.min_width)
+        if constraints.max_width != float('inf'):
+            final_width = min(final_width, constraints.max_width)
+        
+        self.width = final_width
+        self.height = final_height
+        
+        # 如果已经精确测量过，标记布局完成
+        self._layout_done = True
+        return self.width, self.height
+    
     def get_preferred_size(self) -> Tuple[int, int]:
         """文本首选大小（优先使用精确测量值）"""
         # 如果已经测量过，始终返回缓存值（保证稳定性）
         if self._measured_size:
             return self._measured_size
         
-        text_str = str(self.text.value) if isinstance(self.text, Signal) else str(self.text)
+        text_str = str(self.text.value) if isinstance(self.text, ReactiveValue) else str(self.text)
         
-        # ✅ 布局阶段使用逻辑像素，不需要缩放
-        width = max(60, len(text_str) * 14 + 20)
+        # ✅ 改进的宽度估算：区分中英文字符，确保不会截断
+        # 中文字符宽度约为英文字符的1.5-2倍
+        chinese_chars = sum(1 for c in text_str if '\u4e00' <= c <= '\u9fff')
+        other_chars = len(text_str) - chinese_chars
+        # 使用更保守的估算：中文20px，英文10px，加上充足的padding
+        estimated_width = chinese_chars * 20 + other_chars * 10 + 30
+        width = max(60, estimated_width)
         height = self.font_size + 16
         return (width, height)
     
@@ -93,7 +127,7 @@ class Text(Component):
         if not hasattr(context, 'measure_text'):
             return self.get_preferred_size()
         
-        text_str = str(self.text.value) if isinstance(self.text, Signal) else str(self.text)
+        text_str = str(self.text.value) if isinstance(self.text, ReactiveValue) else str(self.text)
         
         # ✅ 字体大小使用逻辑像素，渲染层会自动缩放
         font = Font(size=self.font_size, weight=700 if self.bold else 400)
@@ -106,6 +140,8 @@ class Text(Component):
         padding_y = 4
         new_width = measured_width + padding_x * 2
         new_height = measured_height + padding_y * 2
+        
+        print(f"[MEASURE] text='{text_str[:30]}...', text_only=({measured_width:.2f}, {measured_height:.2f}), with_padding=({new_width:.2f}, {new_height:.2f})")
         
         self._measured_size = (new_width, new_height)
         return self._measured_size
@@ -300,6 +336,9 @@ class Text(Component):
         color_hex = color_map.get(self.text_type, DesignTokens.colors.text_regular)
         
         rect = Rect(self.x, self.y, self.width, self.height)
+        
+        print(f"[RENDER] text='{text_str[:30]}...', rect=({rect.x:.1f}, {rect.y:.1f}, {rect.width:.2f}, {rect.height:.2f})")
+        
         # ✅ 直接使用逻辑像素，渲染层自动缩放
         font = Font(size=self.font_size, weight=700 if self.bold else 400)
         color_rgb = DesignTokens.colors.to_rgb(color_hex)
