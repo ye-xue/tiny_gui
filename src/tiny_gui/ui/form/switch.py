@@ -8,7 +8,7 @@ from ..core import Component, BoxConstraints
 from ...platform import PlatformRenderer, PlatformWindowManager
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
-from ...theme import DesignTokens, get_color
+from ...theme import DesignTokens
 from ...core.reactive_enhanced import Signal, ReactiveValue
 
 
@@ -66,7 +66,6 @@ class Switch(Component):
     
     def render(self, context: IGraphicsContext):
         """渲染开关 - 全部使用逻辑像素，渲染层自动转换"""
-        from ..theme import DesignTokens, get_color
         
         # 计算轨道的圆角半径（高度的一半）
         track_radius = self.height // 2
@@ -74,7 +73,7 @@ class Switch(Component):
         # 根据状态选择颜色
         if self.value:
             # 开启状态 - 主题色
-            track_color = Color.from_tuple(DesignTokens.colors.to_rgb(get_color('primary')))
+            track_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.primary))
         else:
             # 关闭状态 - 灰色
             track_color = Color.from_tuple(DesignTokens.colors.to_rgb("#DCDFE6"))

@@ -7,7 +7,7 @@ from ..core import Component, BoxConstraints
 from ...platform import PlatformRenderer, PlatformWindowManager
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
-from ...theme import DesignTokens, get_color
+from ...theme import DesignTokens
 from ...core.reactive_enhanced import Signal, ReactiveValue
 
 
@@ -68,17 +68,17 @@ class Badge(Component):
     def render(self, context: IGraphicsContext):
         """渲染徽章 - 全部使用逻辑像素，渲染层自动转换"""
         # ✅ 根据徽章类型获取颜色
+        # 使用映射字典，将徽章类型映射到对应的颜色属性
         color_map = {
-            'default': 'info',
-            'primary': 'primary',
-            'success': 'success',
-            'warning': 'warning',
-            'danger': 'danger',
-            'info': 'info',
+            'default': DesignTokens.colors.info,
+            'primary': DesignTokens.colors.primary,
+            'success': DesignTokens.colors.success,
+            'warning': DesignTokens.colors.warning,
+            'danger': DesignTokens.colors.danger,
+            'info': DesignTokens.colors.info,
         }
         
-        color_key = color_map.get(self.badge_type, 'danger')
-        badge_color_hex = get_color(color_key)
+        badge_color_hex = color_map.get(self.badge_type, DesignTokens.colors.danger)
         badge_color_rgb = DesignTokens.colors.to_rgb(badge_color_hex)
         color_obj = Color.from_tuple(badge_color_rgb)
         
@@ -119,7 +119,7 @@ class Badge(Component):
             
             # ✅ 绘制文本 - 直接使用逻辑像素
             # 使用主题白色
-            white_color = Color.from_tuple(DesignTokens.colors.to_rgb(get_color('white')))
+            white_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.white))
             font = Font(size=self.font_size, weight=400)  # ✅ 使用实例属性
             
             # ✅ 测量文本高度，计算垂直居中位置

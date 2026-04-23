@@ -7,7 +7,7 @@ from ..core import Component, BoxConstraints
 from ...platform import PlatformRenderer, PlatformWindowManager
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
-from ...theme import DesignTokens, get_color
+from ...theme import DesignTokens
 
 
 class Avatar(Component):
@@ -43,23 +43,23 @@ class Avatar(Component):
         
         # 颜色处理
         self.bg_color = bg_color  # 如果为None，将根据text自动生成
-        self.text_color = text_color if text_color is not None else get_color('bg_white')
+        self.text_color = text_color if text_color is not None else DesignTokens.colors.white
         self.border_color = border_color
         
         # 如果没有指定背景色，根据文本生成
         if not self.bg_color and self.text:
             self.bg_color = self._generate_bg_color(self.text)
         elif not self.bg_color:
-            self.bg_color = get_color('info')
+            self.bg_color = DesignTokens.colors.info
     
     def _generate_bg_color(self, text: str) -> str:
         """根据文本生成背景色"""
         colors = [
-            get_color('primary'),
-            get_color('success'),
-            get_color('warning'),
-            get_color('danger'),
-            get_color('info'),
+            DesignTokens.colors.primary,
+            DesignTokens.colors.success,
+            DesignTokens.colors.warning,
+            DesignTokens.colors.danger,
+            DesignTokens.colors.info,
         ]
         # 根据文本的第一个字符选择颜色
         index = ord(text[0].upper()) % len(colors)

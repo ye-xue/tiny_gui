@@ -7,7 +7,7 @@ from ..core import Component, BoxConstraints
 from ...platform import PlatformRenderer, PlatformWindowManager
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
-from ...theme import DesignTokens, get_color
+from ...theme import DesignTokens
 
 
 class Divider(Component):
@@ -58,7 +58,7 @@ class Divider(Component):
         if self.custom_line_color:
             line_color_rgb = DesignTokens.colors.to_rgb(self.custom_line_color)
         else:
-            line_color_rgb = DesignTokens.colors.to_rgb(get_color('border_base'))
+            line_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_base)
         line_color = Color.from_tuple(line_color_rgb)
         
         if self.direction == "horizontal":
@@ -119,7 +119,7 @@ class Divider(Component):
                     context.draw_rectangle(rect, fill_color=line_color)
             
             # ✅ 绘制文字 - 精确居中
-            text_color_rgb = DesignTokens.colors.to_rgb(get_color('text_regular'))
+            text_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_regular)
             text_color = Color.from_tuple(text_color_rgb)
             
             # 计算文字居中位置

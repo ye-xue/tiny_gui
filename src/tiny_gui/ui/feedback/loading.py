@@ -6,7 +6,7 @@ Element Plus风格的加载动画
 from typing import List, Optional, Tuple, Any, Union
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
-from ...theme import DesignTokens, get_color
+from ...theme import DesignTokens
 from ...core.reactive_enhanced import Signal, ReactiveValue
 
 
@@ -130,8 +130,8 @@ class Loading(Component):
         if is_loading:
             # ✅ Loading 遮罩始终使用白色（不随主题变化）
             overlay_color = '#FFFFFF'  # 固定白色遮罩
-            spinner_color = get_color('primary')    # 加载图标颜色（随主题）
-            text_color_hex = get_color('primary')   # 加载文本颜色（随主题）
+            spinner_color = DesignTokens.colors.primary    # 加载图标颜色（随主题）
+            text_color_hex = DesignTokens.colors.primary   # 加载文本颜色（随主题）
             
             # 绘制遮罩（使用不透明白色，因为GDI不支持透明度）
             rect = Rect(self.x, self.y, self.width, self.height)

@@ -7,7 +7,7 @@ from ..core import Component, BoxConstraints
 from ...platform import PlatformRenderer, PlatformWindowManager
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
-from ...theme import DesignTokens, get_color
+from ...theme import DesignTokens
 from ...core.reactive_enhanced import Signal, Computed, ReactiveValue
 from ...core.focus_manager import focus_manager
 
@@ -288,16 +288,16 @@ class Text(Component):
             text_str = str(self.text)
         
         # ✅ 根据 type 参数获取对应的颜色
+        # 使用映射字典，将文本类型映射到对应的颜色属性
         color_map = {
-            'default': 'text_regular',
-            'primary': 'primary',
-            'success': 'success',
-            'warning': 'warning',
-            'danger': 'danger',
-            'info': 'info',
+            'default': DesignTokens.colors.text_regular,
+            'primary': DesignTokens.colors.primary,
+            'success': DesignTokens.colors.success,
+            'warning': DesignTokens.colors.warning,
+            'danger': DesignTokens.colors.danger,
+            'info': DesignTokens.colors.info,
         }
-        color_key = color_map.get(self.text_type, 'text_regular')
-        color_hex = get_color(color_key)
+        color_hex = color_map.get(self.text_type, DesignTokens.colors.text_regular)
         
         rect = Rect(self.x, self.y, self.width, self.height)
         # ✅ 直接使用逻辑像素，渲染层自动缩放
@@ -332,7 +332,7 @@ class Text(Component):
                 self.height                  # 高度与组件相同
             )
             # 使用主题选区颜色（浅蓝色）
-            sel_color = Color.from_tuple(DesignTokens.colors.to_rgb(get_color('primary')))
+            sel_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.primary))
             # 降低透明度：创建半透明版本
             sel_color = Color(sel_color.r, sel_color.g, sel_color.b, 80)  # RGBA with alpha=80
             context.draw_rectangle(sel_rect, fill_color=sel_color)

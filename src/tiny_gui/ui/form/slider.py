@@ -8,7 +8,7 @@ from ..core import Component, BoxConstraints
 from ...platform import PlatformRenderer, PlatformWindowManager
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
-from ...theme import DesignTokens, get_color
+from ...theme import DesignTokens
 from ...core.reactive_enhanced import Signal, ReactiveValue
 
 
@@ -130,7 +130,6 @@ class Slider(Component):
     
     def render(self, context: IGraphicsContext):
         """渲染滑块 - 全部使用逻辑像素，渲染层自动转换"""
-        from ..theme import DesignTokens, get_color
         
         # 计算轨道的y坐标（垂直居中）
         track_y = self.y + (self.height - self.track_height) // 2
@@ -164,7 +163,7 @@ class Slider(Component):
                 progress_width,
                 self.track_height
             )
-            primary_color = Color.from_tuple(DesignTokens.colors.to_rgb(get_color('primary')))
+            primary_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.primary))
             context.draw_rectangle(
                 progress_rect,
                 fill_color=primary_color,
@@ -205,7 +204,7 @@ class Slider(Component):
                 inner_size,
                 inner_size
             )
-            inner_color = Color.from_tuple(DesignTokens.colors.to_rgb(get_color('primary')))
+            inner_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.primary))
             # 使用半透明的主题色作为内圈
             inner_color_with_alpha = Color(
                 r=inner_color.r,

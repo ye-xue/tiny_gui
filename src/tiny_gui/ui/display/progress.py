@@ -7,7 +7,7 @@ from ..core import Component, BoxConstraints
 from ...platform import PlatformRenderer, PlatformWindowManager
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
-from ...theme import DesignTokens, get_color
+from ...theme import DesignTokens
 from ...core.reactive_enhanced import Signal, ReactiveValue
 
 
@@ -48,7 +48,6 @@ class Progress(Component):
     
     def render(self, context: IGraphicsContext):
         """渲染进度条 - 全部使用逻辑像素，渲染层自动转换"""
-        from ..theme import DesignTokens, get_color
         
         # 获取百分比值
         pct = self.percentage.value if isinstance(self.percentage, ReactiveValue) else self.percentage

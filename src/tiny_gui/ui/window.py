@@ -14,7 +14,7 @@ from .core import Component, BoxConstraints
 from ..platform import PlatformRenderer, PlatformWindowManager
 from ..platform.rendering import IGraphicsContext, Rect, Color, Font
 from ..platform.events import Event, EventType
-from ..theme import DesignTokens, get_color
+from ..theme import DesignTokens
 from ..core import ZIndexManager
 
 
@@ -53,14 +53,14 @@ class Window(Component):
             self.background_color = background_color
             self._custom_background = True  # 标记为用户自定义
         else:
-            from ..theme import get_color, get_theme_manager
+            from ..theme import get_theme_manager
             # 🔧 添加详细调试信息
             tm = get_theme_manager()
             print(f"[WINDOW INIT] ThemeManager current_theme: {tm.current_theme.name if tm.current_theme else 'None'}", flush=True)
             print(f"[WINDOW INIT] ThemeManager is_dark: {tm.is_dark_mode()}", flush=True)
             
-            self.background_color = get_color('bg_white')
-            print(f"[WINDOW INIT] background_color from get_color('bg_white') = {self.background_color}", flush=True)
+            self.background_color = DesignTokens.colors.bg_white
+            print(f"[WINDOW INIT] background_color from DesignTokens.colors.bg_white = {self.background_color}", flush=True)
             self._custom_background = False  # 标记为使用主题默认值
         
         # ✅ 注册主题变更监听器，自动更新背景色
@@ -516,14 +516,14 @@ class Window(Component):
         """
         设置主题变更监听器，自动更新背景色
         """
-        from ..theme import get_theme_manager, get_color
+        from ..theme import get_theme_manager
         
         def on_theme_changed(theme_name: str):
             """主题变更回调 - 更新背景色"""
             # 如果用户没有自定义背景色，则使用主题默认值
             if not getattr(self, '_custom_background', False):
                 # ✅ 使用 bg_white 作为窗口背景色
-                self.background_color = get_color('bg_white')
+                self.background_color = DesignTokens.colors.bg_white
                 # 触发重绘
                 if self.hwnd and hasattr(self, 'wm'):
                     self.wm.invalidate_rect(self.hwnd)

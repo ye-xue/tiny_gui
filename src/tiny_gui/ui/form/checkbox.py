@@ -8,7 +8,7 @@ from ..core import Component, BoxConstraints
 from ...platform import PlatformRenderer, PlatformWindowManager
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
-from ...theme import DesignTokens, get_color
+from ...theme import DesignTokens
 from ...core.reactive_enhanced import Signal, ReactiveValue
 
 
@@ -73,7 +73,6 @@ class Checkbox(Component):
     
     def render(self, context: IGraphicsContext):
         """渲染复选框 - 全部使用逻辑像素，渲染层自动转换"""
-        from ..theme import DesignTokens, get_color
         
         # 绘制复选框背景
         box_rect = Rect(
@@ -86,7 +85,7 @@ class Checkbox(Component):
         # 根据状态选择颜色
         if self.value or self.indeterminate:
             # 选中或半选中 - 主题色背景
-            bg_color = Color.from_tuple(DesignTokens.colors.to_rgb(get_color('primary')))
+            bg_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.primary))
             context.draw_rectangle(
                 box_rect,
                 fill_color=bg_color,

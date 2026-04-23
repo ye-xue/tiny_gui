@@ -35,7 +35,7 @@ from .ui import (
 )
 
 # ==================== 主题系统 ====================
-from .theme import theme, ThemeColors, ThemeSizes, ThemeConfig, toggle_dark_mode, get_current_theme
+from .theme import DesignTokens, toggle_dark_mode, get_current_theme
 
 # ==================== 平台抽象层 ====================
 from .platform import (
@@ -65,7 +65,7 @@ __all__ = [
     'Window', 'Button', 'Text', 'Tag', 'Badge', 'Loading', 'Divider', 'Avatar', 'Progress', 'Slider', 'Switch', 'Checkbox', 'Radio', 'TextField',
     
     # 主题
-    'theme', 'ThemeColors', 'ThemeSizes', 'ThemeConfig', 'toggle_dark_mode', 'get_current_theme',
+    'DesignTokens', 'toggle_dark_mode', 'get_current_theme',
     
     # 平台抽象（两大核心能力）
     'PlatformWindowManager',

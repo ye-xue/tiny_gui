@@ -7,7 +7,7 @@ from ..core import Component, BoxConstraints
 from ...platform import PlatformRenderer, PlatformWindowManager
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
-from ...theme import DesignTokens, get_color
+from ...theme import DesignTokens
 from ...core.reactive_enhanced import Signal, ReactiveValue
 
 
@@ -114,9 +114,27 @@ class Tag(Component):
             'info': ('GRAY_50', 'info'),
         }
         
+        # 使用映射字典，将标签类型映射到对应的颜色属性
+        text_color_map = {
+            'default': DesignTokens.colors.text_secondary,
+            'primary': DesignTokens.colors.primary,
+            'success': DesignTokens.colors.success,
+            'warning': DesignTokens.colors.warning,
+            'danger': DesignTokens.colors.danger,
+            'info': DesignTokens.colors.info,
+        }
+        
         bg_key, text_key = color_map.get(self.tag_type, ('BLUE_50', 'primary'))
-        bg_color_hex = DesignTokens.get_color(bg_key) or '#ECF5FF'
-        text_color_hex = get_color(text_key)
+        # 使用状态背景色
+        bg_color_map = {
+            'BLUE_50': DesignTokens.colors.success_bg,
+            'GREEN_50': DesignTokens.colors.success_bg,
+            'ORANGE_50': DesignTokens.colors.warning_bg,
+            'RED_50': DesignTokens.colors.danger_bg,
+            'GRAY_50': DesignTokens.colors.info_bg,
+        }
+        bg_color_hex = bg_color_map.get(bg_key, DesignTokens.colors.success_bg)
+        text_color_hex = text_color_map.get(text_key, DesignTokens.colors.primary)
         
         bg_color_rgb = DesignTokens.colors.to_rgb(bg_color_hex)
         text_color_rgb = DesignTokens.colors.to_rgb(text_color_hex)

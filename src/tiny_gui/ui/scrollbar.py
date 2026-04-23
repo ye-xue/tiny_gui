@@ -6,7 +6,7 @@
 from typing import Optional, Callable
 from ..ui.core import Component, BoxConstraints
 from ..platform.rendering import IGraphicsContext, Rect, Color, Font
-from ..theme import DesignTokens, get_color
+from ..theme import DesignTokens
 
 
 class Scrollbar(Component):
@@ -131,9 +131,9 @@ class Scrollbar(Component):
         # ✅ 在render时动态获取主题颜色
         # 现代设计：滚动条轨道透明，只在悬停时显示
         track_color = None  # 轨道透明
-        thumb_color = get_color('border_base')  # 滑块颜色
-        thumb_hover_color = get_color('border_lighter')  # 滑块悬停颜色（更深）
-        thumb_active_color = get_color('primary')  # 滑块激活颜色（主题色）
+        thumb_color = DesignTokens.colors.border_base  # 滑块颜色
+        thumb_hover_color = DesignTokens.colors.border_lighter  # 滑块悬停颜色（更深）
+        thumb_active_color = DesignTokens.colors.primary  # 滑块激活颜色（主题色）
         
         # ✅ 现代设计：只在悬停或拖拽时绘制轨道背景
         if self.hovered or self.is_dragging:

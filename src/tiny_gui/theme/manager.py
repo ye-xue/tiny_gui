@@ -279,10 +279,6 @@ def get_current_theme() -> Theme:
     """获取当前主题"""
     return theme_manager.get_current_theme()
 
-def get_color(color_name: str) -> str:
-    """获取当前主题的颜色值"""
-    return theme_manager.get_color(color_name)
-
 def set_theme(theme_name: str):
     """切换主题"""
     theme_manager.set_theme(theme_name)

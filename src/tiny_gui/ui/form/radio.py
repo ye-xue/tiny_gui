@@ -8,7 +8,7 @@ from ..core import Component, BoxConstraints
 from ...platform import PlatformRenderer, PlatformWindowManager
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
-from ...theme import DesignTokens, get_color
+from ...theme import DesignTokens
 from ...core.reactive_enhanced import Signal, ReactiveValue
 
 
@@ -94,7 +94,6 @@ class Radio(Component):
     
     def render(self, context: IGraphicsContext):
         """渲染单选按钮 - 全部使用逻辑像素，渲染层自动转换"""
-        from ..theme import DesignTokens, get_color
         
         # 检查是否是当前组的选中项
         is_selected = Radio.get_group_value(self.group) == self.radio_value
@@ -109,7 +108,7 @@ class Radio(Component):
         
         if is_selected:
             # 选中状态 - 主题色外圈
-            outer_color = Color.from_tuple(DesignTokens.colors.to_rgb(get_color('primary')))
+            outer_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.primary))
             context.draw_ellipse(outer_rect, fill_color=Color.from_tuple((255, 255, 255, 255)), border_color=outer_color)
             
             # 绘制内圈
@@ -120,17 +119,17 @@ class Radio(Component):
                 self.inner_size,
                 self.inner_size
             )
-            inner_color = Color.from_tuple(DesignTokens.colors.to_rgb(get_color('primary')))
+            inner_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.primary))
             context.draw_ellipse(inner_rect, fill_color=inner_color)
         else:
             # 未选中状态 - 使用主题边框色
-            outer_color = Color.from_tuple(DesignTokens.colors.to_rgb(get_color('border_base')))
+            outer_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.border_base))
             context.draw_ellipse(outer_rect, fill_color=Color.from_tuple((255, 255, 255, 255)), border_color=outer_color)
         
         # 绘制标签文本
         if self.label:
             # 使用主题文本颜色
-            text_color = Color.from_tuple(DesignTokens.colors.to_rgb(get_color('text_regular')))
+            text_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.text_regular))
             font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=400)
             text_x = self.x + self.outer_size + 10
             text_y = self.y + (self.height - 20) // 2

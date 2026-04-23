@@ -13,7 +13,6 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 
 from tiny_gui.ui import Window, Column, Row, Text, Button, Padding, SizedBox, Container, Center
 from tiny_gui.ui.feedback import Dialog, Message, Notification, Tooltip, Loading
-from tiny_gui.theme.styles import ThemeColors
 from tiny_gui.core.reactive import ReactiveValue
 
 

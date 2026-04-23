@@ -11,8 +11,7 @@ import os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src'))
 
 from tiny_gui.ui import Window, Column, Row, Text, Button, Tag, Badge, Divider, Input, Container, Padding, SizedBox, Center, Align, Expanded, Loading, ListView
-from tiny_gui.theme.styles import ThemeColors
-from tiny_gui.theme import toggle_dark_mode, get_current_theme
+from tiny_gui.theme import DesignTokens, toggle_dark_mode, get_current_theme
 
 
 def create_test_ui():

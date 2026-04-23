@@ -7,7 +7,7 @@ from ..core import Component, BoxConstraints
 from ...platform import PlatformRenderer, PlatformWindowManager
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
-from ...theme import DesignTokens, get_color
+from ...theme import DesignTokens
 from ...core.focus_manager import focus_manager
 from ...core.reactive_enhanced import Signal, ReactiveValue
 
@@ -208,40 +208,41 @@ class Button(Component):
     def render(self, context: IGraphicsContext):
         """渲染按钮 - 全部使用逻辑像素，渲染层自动转换"""
         # ✅ 根据按钮类型获取颜色
+        # 使用映射字典，将按钮类型映射到对应的颜色属性
         color_map = {
-            'default': 'bg_white',
-            'primary': 'primary',
-            'success': 'success',
-            'warning': 'warning',
-            'danger': 'danger',
-            'info': 'info',
+            'default': DesignTokens.colors.bg_white,
+            'primary': DesignTokens.colors.primary,
+            'success': DesignTokens.colors.success,
+            'warning': DesignTokens.colors.warning,
+            'danger': DesignTokens.colors.danger,
+            'info': DesignTokens.colors.info,
         }
         
-        color_key = color_map.get(self.button_type, 'primary')
+        color_hex = color_map.get(self.button_type, DesignTokens.colors.primary)
         
         # 根据状态确定背景色
         if self.pressed:
             # 按下状态：使用深色版本（通过降低亮度模拟）
-            base_rgb = DesignTokens.colors.to_rgb(get_color(color_key))
+            base_rgb = DesignTokens.colors.to_rgb(color_hex)
             # 降低亮度20%
             darker_rgb = tuple(int(c * 0.8) for c in base_rgb)
             bg_color = darker_rgb
         elif self.hovered:
             # 悬停状态：使用浅色版本（通过提高亮度模拟）
-            base_rgb = DesignTokens.colors.to_rgb(get_color(color_key))
+            base_rgb = DesignTokens.colors.to_rgb(color_hex)
             # 提高亮度10%，但不超过255
             lighter_rgb = tuple(min(int(c * 1.1), 255) for c in base_rgb)
             bg_color = lighter_rgb
         else:
             # 正常状态
-            bg_color = DesignTokens.colors.to_rgb(get_color(color_key))
+            bg_color = DesignTokens.colors.to_rgb(color_hex)
         
         # 文本颜色（白色或深色）- 使用主题颜色
-        text_color_hex = get_color('bg_white') if self.button_type != 'default' else get_color('text_regular')
+        text_color_hex = DesignTokens.colors.white if self.button_type != 'default' else DesignTokens.colors.text_regular
         text_color = DesignTokens.colors.to_rgb(text_color_hex)
         
         # 边框颜色
-        border_color_hex = get_color(color_key) if self.button_type != 'default' else get_color('border_base')
+        border_color_hex = color_hex if self.button_type != 'default' else DesignTokens.colors.border_base
         border_color = DesignTokens.colors.to_rgb(border_color_hex)
         
         # 创建矩形和颜色对象

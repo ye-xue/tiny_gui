@@ -401,60 +401,458 @@ class SizeTokens:
     AVATAR_BORDER_WIDTH = 1
 
 
+# ==================== 动态颜色访问器 ====================
+
+
+class ColorAccessor:
+    """
+    颜色访问器 - 显式声明所有颜色属性
+    
+    根据当前主题自动返回对应的颜色值，支持浅色/深色主题切换。
+    所有属性都显式声明，IDE和AI可以完整识别。
+    
+    使用示例：
+        primary = DesignTokens.colors.primary
+        text_color = DesignTokens.colors.text_primary
+        rgb = DesignTokens.colors.to_rgb('#409EFF')
+    """
+    
+    def _get_color(self, name: str) -> str:
+        """内部方法：从主题管理器获取颜色"""
+        from .manager import theme_manager
+        return theme_manager.get_color(name)
+    
+    # ==================== 品牌色 ====================
+    @property
+    def primary(self) -> str:
+        """主色"""
+        return self._get_color('primary')
+    
+    @property
+    def success(self) -> str:
+        """成功色"""
+        return self._get_color('success')
+    
+    @property
+    def warning(self) -> str:
+        """警告色"""
+        return self._get_color('warning')
+    
+    @property
+    def danger(self) -> str:
+        """危险色"""
+        return self._get_color('danger')
+    
+    @property
+    def info(self) -> str:
+        """信息色"""
+        return self._get_color('info')
+    
+    # ==================== 文本色 ====================
+    @property
+    def text_primary(self) -> str:
+        """主要文本颜色"""
+        return self._get_color('text_primary')
+    
+    @property
+    def text_regular(self) -> str:
+        """常规文本颜色"""
+        return self._get_color('text_regular')
+    
+    @property
+    def text_secondary(self) -> str:
+        """次要文本颜色"""
+        return self._get_color('text_secondary')
+    
+    @property
+    def text_placeholder(self) -> str:
+        """占位符文本颜色"""
+        return self._get_color('text_placeholder')
+    
+    # ==================== 背景色 ====================
+    @property
+    def bg_white(self) -> str:
+        """白色背景"""
+        return self._get_color('bg_white')
+    
+    @property
+    def bg_page(self) -> str:
+        """页面背景"""
+        return self._get_color('bg_page')
+    
+    @property
+    def bg_overlay(self) -> str:
+        """遮罩背景"""
+        return self._get_color('bg_overlay')
+    
+    # ==================== 边框色 ====================
+    @property
+    def border_base(self) -> str:
+        """基础边框颜色"""
+        return self._get_color('border_base')
+    
+    @property
+    def border_light(self) -> str:
+        """浅色边框"""
+        return self._get_color('border_light')
+    
+    @property
+    def border_lighter(self) -> str:
+        """更浅的边框"""
+        return self._get_color('border_lighter')
+    
+    # ==================== 状态背景色 ====================
+    @property
+    def success_bg(self) -> str:
+        """成功状态背景"""
+        return ColorTokens.SUCCESS_BG
+    
+    @property
+    def warning_bg(self) -> str:
+        """警告状态背景"""
+        return ColorTokens.WARNING_BG
+    
+    @property
+    def danger_bg(self) -> str:
+        """危险状态背景"""
+        return ColorTokens.DANGER_BG
+    
+    @property
+    def info_bg(self) -> str:
+        """信息状态背景"""
+        return ColorTokens.INFO_BG
+    
+    # ==================== 其他 ====================
+    @property
+    def white(self) -> str:
+        """纯白色（固定值）"""
+        return ColorTokens.BG_WHITE
+    
+    # ==================== 工具方法 ====================
+    def to_rgb(self, color) -> tuple:
+        """
+        颜色值转 RGB 元组
+        
+        Args:
+            color: 十六进制字符串（如 '#409EFF'）或 RGB 元组
+        
+        Returns:
+            RGB 元组 (r, g, b)
+        """
+        return ColorTokens.to_rgb(color)
+
+
 # ==================== 设计令牌导出 ====================
+
+# 为每个令牌系统创建显式访问器类（AI友好）
+
+class TypographyAccessor:
+    """字体系统访问器 - 显式声明所有属性"""
+    pass
+    
+    # 字体大小
+    @property
+    def FONT_SIZE_XS(self) -> int: return TypographyTokens.FONT_SIZE_XS
+    @property
+    def FONT_SIZE_SM(self) -> int: return TypographyTokens.FONT_SIZE_SM
+    @property
+    def FONT_SIZE_BASE(self) -> int: return TypographyTokens.FONT_SIZE_BASE
+    @property
+    def FONT_SIZE_MD(self) -> int: return TypographyTokens.FONT_SIZE_MD
+    @property
+    def FONT_SIZE_LG(self) -> int: return TypographyTokens.FONT_SIZE_LG
+    @property
+    def FONT_SIZE_XL(self) -> int: return TypographyTokens.FONT_SIZE_XL
+    @property
+    def FONT_SIZE_2XL(self) -> int: return TypographyTokens.FONT_SIZE_2XL
+    @property
+    def FONT_SIZE_3XL(self) -> int: return TypographyTokens.FONT_SIZE_3XL
+    @property
+    def FONT_SIZE_4XL(self) -> int: return TypographyTokens.FONT_SIZE_4XL
+    
+    # 字重
+    @property
+    def FONT_WEIGHT_LIGHT(self) -> int: return TypographyTokens.FONT_WEIGHT_LIGHT
+    @property
+    def FONT_WEIGHT_NORMAL(self) -> int: return TypographyTokens.FONT_WEIGHT_NORMAL
+    @property
+    def FONT_WEIGHT_MEDIUM(self) -> int: return TypographyTokens.FONT_WEIGHT_MEDIUM
+    @property
+    def FONT_WEIGHT_SEMIBOLD(self) -> int: return TypographyTokens.FONT_WEIGHT_SEMIBOLD
+    @property
+    def FONT_WEIGHT_BOLD(self) -> int: return TypographyTokens.FONT_WEIGHT_BOLD
+    
+    # 行高
+    @property
+    def LINE_HEIGHT_TIGHT(self) -> float: return TypographyTokens.LINE_HEIGHT_TIGHT
+    @property
+    def LINE_HEIGHT_BASE(self) -> float: return TypographyTokens.LINE_HEIGHT_BASE
+    @property
+    def LINE_HEIGHT_RELAXED(self) -> float: return TypographyTokens.LINE_HEIGHT_RELAXED
+
+
+class SpacingAccessor:
+    """间距系统访问器 - 显式声明所有属性"""
+    pass
+    
+    # 基础间距
+    @property
+    def SPACING_0(self) -> int: return SpacingTokens.SPACING_0
+    @property
+    def SPACING_1(self) -> int: return SpacingTokens.SPACING_1
+    @property
+    def SPACING_2(self) -> int: return SpacingTokens.SPACING_2
+    @property
+    def SPACING_3(self) -> int: return SpacingTokens.SPACING_3
+    @property
+    def SPACING_4(self) -> int: return SpacingTokens.SPACING_4
+    @property
+    def SPACING_5(self) -> int: return SpacingTokens.SPACING_5
+    @property
+    def SPACING_6(self) -> int: return SpacingTokens.SPACING_6
+    @property
+    def SPACING_8(self) -> int: return SpacingTokens.SPACING_8
+    @property
+    def SPACING_10(self) -> int: return SpacingTokens.SPACING_10
+    @property
+    def SPACING_12(self) -> int: return SpacingTokens.SPACING_12
+    @property
+    def SPACING_16(self) -> int: return SpacingTokens.SPACING_16
+    
+    # 语义化间距
+    @property
+    def SPACING_XS(self) -> int: return SpacingTokens.SPACING_XS
+    @property
+    def SPACING_SM(self) -> int: return SpacingTokens.SPACING_SM
+    @property
+    def SPACING_MD(self) -> int: return SpacingTokens.SPACING_MD
+    @property
+    def SPACING_LG(self) -> int: return SpacingTokens.SPACING_LG
+    @property
+    def SPACING_XL(self) -> int: return SpacingTokens.SPACING_XL
+    @property
+    def SPACING_2XL(self) -> int: return SpacingTokens.SPACING_2XL
+    @property
+    def SPACING_3XL(self) -> int: return SpacingTokens.SPACING_3XL
+
+
+class BorderRadiusAccessor:
+    """圆角系统访问器 - 显式声明所有属性"""
+    pass
+    
+    @property
+    def RADIUS_NONE(self) -> int: return BorderRadiusTokens.RADIUS_NONE
+    @property
+    def RADIUS_XS(self) -> int: return BorderRadiusTokens.RADIUS_XS
+    @property
+    def RADIUS_SM(self) -> int: return BorderRadiusTokens.RADIUS_SM
+    @property
+    def RADIUS_MD(self) -> int: return BorderRadiusTokens.RADIUS_MD
+    @property
+    def RADIUS_LG(self) -> int: return BorderRadiusTokens.RADIUS_LG
+    @property
+    def RADIUS_XL(self) -> int: return BorderRadiusTokens.RADIUS_XL
+    @property
+    def RADIUS_FULL(self) -> int: return BorderRadiusTokens.RADIUS_FULL
+    
+    # 语义化圆角
+    @property
+    def RADIUS_BUTTON(self) -> int: return BorderRadiusTokens.RADIUS_BUTTON
+    @property
+    def RADIUS_INPUT(self) -> int: return BorderRadiusTokens.RADIUS_INPUT
+    @property
+    def RADIUS_CARD(self) -> int: return BorderRadiusTokens.RADIUS_CARD
+    @property
+    def RADIUS_BADGE(self) -> int: return BorderRadiusTokens.RADIUS_BADGE
+    @property
+    def RADIUS_AVATAR(self) -> int: return BorderRadiusTokens.RADIUS_AVATAR
+    @property
+    def RADIUS_MESSAGE(self) -> int: return BorderRadiusTokens.RADIUS_MESSAGE
+
+
+class SizeAccessor:
+    """尺寸系统访问器 - 显式声明所有属性"""
+    pass
+    
+    # 组件高度
+    @property
+    def HEIGHT_SMALL(self) -> int: return SizeTokens.HEIGHT_SMALL
+    @property
+    def HEIGHT_DEFAULT(self) -> int: return SizeTokens.HEIGHT_DEFAULT
+    @property
+    def HEIGHT_LARGE(self) -> int: return SizeTokens.HEIGHT_LARGE
+    
+    # 头像尺寸
+    @property
+    def AVATAR_SIZE_SMALL(self) -> int: return SizeTokens.AVATAR_SIZE_SMALL
+    @property
+    def AVATAR_SIZE_NORMAL(self) -> int: return SizeTokens.AVATAR_SIZE_NORMAL
+    @property
+    def AVATAR_SIZE_LARGE(self) -> int: return SizeTokens.AVATAR_SIZE_LARGE
+    @property
+    def AVATAR_FONT_SIZE_RATIO(self) -> float: return SizeTokens.AVATAR_FONT_SIZE_RATIO
+    @property
+    def AVATAR_BORDER_WIDTH(self) -> int: return SizeTokens.AVATAR_BORDER_WIDTH
+    
+    # 图标尺寸
+    @property
+    def ICON_SIZE_SMALL(self) -> int: return SizeTokens.ICON_SIZE_SMALL
+    @property
+    def ICON_SIZE_DEFAULT(self) -> int: return SizeTokens.ICON_SIZE_DEFAULT
+    @property
+    def ICON_SIZE_LARGE(self) -> int: return SizeTokens.ICON_SIZE_LARGE
+    
+    # Badge徽章尺寸
+    @property
+    def BADGE_DOT_SIZE(self) -> int: return SizeTokens.BADGE_DOT_SIZE
+
+
+class ZIndexAccessor:
+    """Z轴层级访问器 - 显式声明所有属性"""
+    pass
+    
+    @property
+    def Z_INDEX_BASE(self) -> int: return ZIndexTokens.Z_INDEX_BASE
+    @property
+    def Z_INDEX_DROPDOWN(self) -> int: return ZIndexTokens.Z_INDEX_DROPDOWN
+    @property
+    def Z_INDEX_STICKY(self) -> int: return ZIndexTokens.Z_INDEX_STICKY
+    @property
+    def Z_INDEX_FIXED(self) -> int: return ZIndexTokens.Z_INDEX_FIXED
+    @property
+    def Z_INDEX_MODAL(self) -> int: return ZIndexTokens.Z_INDEX_MODAL
+    @property
+    def Z_INDEX_POPOVER(self) -> int: return ZIndexTokens.Z_INDEX_POPOVER
+    @property
+    def Z_INDEX_TOOLTIP(self) -> int: return ZIndexTokens.Z_INDEX_TOOLTIP
+    @property
+    def Z_INDEX_NOTIFICATION(self) -> int: return ZIndexTokens.Z_INDEX_NOTIFICATION
+    @property
+    def Z_INDEX_LOADING(self) -> int: return ZIndexTokens.Z_INDEX_LOADING
+    @property
+    def Z_INDEX_MESSAGE(self) -> int: return ZIndexTokens.Z_INDEX_MESSAGE
+
+
+class ShadowAccessor:
+    """阴影系统访问器 - 显式声明所有属性"""
+    pass
+    
+    # 阴影配置（字典）
+    @property
+    def SHADOW_LIGHT(self) -> dict: return ShadowTokens.SHADOW_LIGHT
+    @property
+    def SHADOW_MEDIUM(self) -> dict: return ShadowTokens.SHADOW_MEDIUM
+    @property
+    def SHADOW_HEAVY(self) -> dict: return ShadowTokens.SHADOW_HEAVY
+    
+    # CSS格式字符串
+    @property
+    def SHADOW_LIGHT_CSS(self) -> str: return ShadowTokens.SHADOW_LIGHT_CSS
+    @property
+    def SHADOW_MEDIUM_CSS(self) -> str: return ShadowTokens.SHADOW_MEDIUM_CSS
+    @property
+    def SHADOW_HEAVY_CSS(self) -> str: return ShadowTokens.SHADOW_HEAVY_CSS
+
+
+class AnimationAccessor:
+    """动画系统访问器 - 显式声明所有属性"""
+    pass
+    
+    # 动画时长（毫秒）
+    @property
+    def DURATION_FAST(self) -> int: return AnimationTokens.DURATION_FAST
+    @property
+    def DURATION_BASE(self) -> int: return AnimationTokens.DURATION_BASE
+    @property
+    def DURATION_SLOW(self) -> int: return AnimationTokens.DURATION_SLOW
+    @property
+    def DURATION_SLOWER(self) -> int: return AnimationTokens.DURATION_SLOWER
+    
+    # 语义化时长
+    @property
+    def DURATION_HOVER(self) -> int: return AnimationTokens.DURATION_HOVER
+    @property
+    def DURATION_CLICK(self) -> int: return AnimationTokens.DURATION_CLICK
+    @property
+    def DURATION_EXPAND(self) -> int: return AnimationTokens.DURATION_EXPAND
+    @property
+    def DURATION_FADE(self) -> int: return AnimationTokens.DURATION_FADE
+    
+    # 缓动函数
+    @property
+    def EASING_LINEAR(self) -> str: return AnimationTokens.EASING_LINEAR
+    @property
+    def EASING_EASE(self) -> str: return AnimationTokens.EASING_EASE
+    @property
+    def EASING_EASE_IN(self) -> str: return AnimationTokens.EASING_EASE_IN
+    @property
+    def EASING_EASE_OUT(self) -> str: return AnimationTokens.EASING_EASE_OUT
+    @property
+    def EASING_EASE_IN_OUT(self) -> str: return AnimationTokens.EASING_EASE_IN_OUT
+    
+    # Element Plus推荐缓动
+    @property
+    def EASING_DEFAULT(self) -> str: return AnimationTokens.EASING_DEFAULT
+    @property
+    def EASING_ENTER(self) -> str: return AnimationTokens.EASING_ENTER
+    @property
+    def EASING_LEAVE(self) -> str: return AnimationTokens.EASING_LEAVE
+
+
+class BreakpointAccessor:
+    """断点系统访问器 - 显式声明所有属性"""
+    pass
+    
+    # 标准断点
+    @property
+    def BREAKPOINT_XS(self) -> int: return BreakpointTokens.BREAKPOINT_XS
+    @property
+    def BREAKPOINT_SM(self) -> int: return BreakpointTokens.BREAKPOINT_SM
+    @property
+    def BREAKPOINT_MD(self) -> int: return BreakpointTokens.BREAKPOINT_MD
+    @property
+    def BREAKPOINT_LG(self) -> int: return BreakpointTokens.BREAKPOINT_LG
+    @property
+    def BREAKPOINT_XL(self) -> int: return BreakpointTokens.BREAKPOINT_XL
+    
+    # 语义化断点
+    @property
+    def BREAKPOINT_MOBILE(self) -> int: return BreakpointTokens.BREAKPOINT_MOBILE
+    @property
+    def BREAKPOINT_TABLET_PORTRAIT(self) -> int: return BreakpointTokens.BREAKPOINT_TABLET_PORTRAIT
+    @property
+    def BREAKPOINT_TABLET_LANDSCAPE(self) -> int: return BreakpointTokens.BREAKPOINT_TABLET_LANDSCAPE
+    @property
+    def BREAKPOINT_DESKTOP(self) -> int: return BreakpointTokens.BREAKPOINT_DESKTOP
+    @property
+    def BREAKPOINT_LARGE_DESKTOP(self) -> int: return BreakpointTokens.BREAKPOINT_LARGE_DESKTOP
+
 
 class DesignTokens:
     """
     设计令牌总集合
     
     提供统一的访问接口，方便在组件中使用设计令牌。
+    所有属性都显式声明，支持IDE智能提示和AI静态分析。
+    
+    使用示例：
+        # 动态令牌（支持主题切换）
+        color = DesignTokens.colors.primary
+        
+        # 静态令牌（固定值）
+        font_size = DesignTokens.typography.FONT_SIZE_BASE
+        spacing = DesignTokens.spacing.SPACING_2
     """
     
-    colors = ColorTokens()
-    typography = TypographyTokens()
-    spacing = SpacingTokens()
-    border_radius = BorderRadiusTokens()
-    shadow = ShadowTokens()
-    animation = AnimationTokens()
-    breakpoint = BreakpointTokens()
-    z_index = ZIndexTokens()
-    size = SizeTokens()
+    # 动态令牌 - 支持主题切换
+    colors = ColorAccessor()  # 颜色访问器
     
-    @staticmethod
-    def get_color(color_name: str) -> str:
-        """
-        获取颜色令牌
-        
-        Args:
-            color_name: 颜色名称，如 'BLUE_500', 'TEXT_PRIMARY'
-        
-        Returns:
-            颜色值（十六进制字符串）
-        """
-        return getattr(ColorTokens, color_name, None)
-    
-    @staticmethod
-    def get_spacing(spacing_name: str) -> int:
-        """
-        获取间距令牌
-        
-        Args:
-            spacing_name: 间距名称，如 'SPACING_MD', 'PADDING_LG'
-        
-        Returns:
-            间距值（像素）
-        """
-        return getattr(SpacingTokens, spacing_name, None)
-    
-    @staticmethod
-    def get_font_size(size_name: str) -> int:
-        """
-        获取字体大小令牌
-        
-        Args:
-            size_name: 字体大小名称，如 'FONT_SIZE_BASE', 'FONT_SIZE_LG'
-        
-        Returns:
-            字体大小（像素）
-        """
-        return getattr(TypographyTokens, size_name, None)
+    # 静态令牌 - 固定值（显式访问器）
+    typography = TypographyAccessor()  # 字体系统
+    spacing = SpacingAccessor()  # 间距系统
+    border_radius = BorderRadiusAccessor()  # 圆角系统
+    size = SizeAccessor()  # 尺寸系统
+    z_index = ZIndexAccessor()  # Z轴层级
+    shadow = ShadowAccessor()  # 阴影系统
+    animation = AnimationAccessor()  # 动画系统
+    breakpoint = BreakpointAccessor()  # 断点系统

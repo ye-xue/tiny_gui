@@ -16,7 +16,7 @@
 
 - 🎨 **Element Plus设计** - 现代化的UI风格，美观大方
 - 📐 **Flutter风格布局** - 约束布局系统，逻辑像素自适应
-- 🎯 **设计令牌体系** - 8大令牌系统，100+设计变量
+- 🎯 **设计令牌体系** - 8大令牌系统，100+设计变量，支持IDE智能提示
 - 🔄 **响应式数据** - Signal类型安全支持，数据驱动UI更新
 - 🌱 **生命周期管理** - before_mount/on_mount/on_unmount，资源自动清理
 - 🚀 **声明式开发** - ForEach、Conditional等控制流组件
@@ -230,25 +230,56 @@ rel_x = event.mouse.x  ✅ 正确
 
 ### 7. 设计令牌优先
 
-**所有样式使用DesignTokens，避免硬编码**
+**所有样式使用DesignTokens统一属性访问接口，避免硬编码和字符串查找**
 
 ```python
 # ❌ 错误：硬编码颜色
 bg_color = Color.from_rgb(64, 158, 255)
 
-# ✅ 正确：使用DesignTokens
+# ❌ 错误：字符串查找（已废弃）
+from tiny_gui.theme import get_color
+bg_color_hex = get_color('primary')
+
+# ✅ 正确：使用DesignTokens统一属性访问（有IDE提示）
 from tiny_gui.theme import DesignTokens
-bg_color_hex = DesignTokens.get_color('primary')
+bg_color_hex = DesignTokens.colors.primary  # 动态令牌，支持主题切换
+font_size = DesignTokens.typography.FONT_SIZE_BASE  # 静态令牌，固定值
+spacing = DesignTokens.spacing.SPACING_2  # 静态令牌，固定值
 bg_color_rgb = DesignTokens.colors.to_rgb(bg_color_hex)
 bg_color = Color.from_tuple(bg_color_rgb)
 ```
 
+**统一接口特性：**
+- 🎯 **一致的访问方式** - 所有令牌都使用 `DesignTokens.xxx.yyy` 属性访问
+- 🔄 **动态令牌** - `DesignTokens.colors` 支持主题切换，自动返回当前主题的颜色
+- 📦 **静态令牌** - `DesignTokens.typography`, `spacing`, `border_radius` 等为固定值
+- 💡 **IDE智能提示** - 输入 `DesignTokens.colors.` 后IDE会列出所有可用属性
+- 🔒 **类型安全** - 拼写错误会在编码时发现，而不是运行时
+
 **可用的令牌：**
-- `DesignTokens.colors` - 颜色系统
+- `DesignTokens.colors` - 颜色系统（属性访问，有IDE提示）
+  - `DesignTokens.colors.primary` - 主色
+  - `DesignTokens.colors.success` - 成功色
+  - `DesignTokens.colors.warning` - 警告色
+  - `DesignTokens.colors.danger` - 危险色
+  - `DesignTokens.colors.info` - 信息色
+  - `DesignTokens.colors.text_primary` - 主要文本颜色
+  - `DesignTokens.colors.text_regular` - 常规文本颜色
+  - `DesignTokens.colors.bg_white` - 白色背景
+  - `DesignTokens.colors.bg_page` - 页面背景
+  - `DesignTokens.colors.border_base` - 基础边框颜色
+  - `DesignTokens.colors.white` - 纯白色
 - `DesignTokens.typography` - 字体系统
+  - `DesignTokens.typography.FONT_SIZE_BASE` - 基础字体大小 (14px)
+  - `DesignTokens.typography.FONT_SIZE_LG` - 大字体 (18px)
 - `DesignTokens.spacing` - 间距系统
+  - `DesignTokens.spacing.SPACING_2` - 小间距 (8px)
+  - `DesignTokens.spacing.SPACING_4` - 大间距 (16px)
 - `DesignTokens.border_radius` - 圆角系统
+  - `DesignTokens.border_radius.RADIUS_SM` - 小圆角 (4px)
+  - `DesignTokens.border_radius.RADIUS_MD` - 中圆角 (8px)
 - `DesignTokens.size` - 尺寸系统
+  - `DesignTokens.size.HEIGHT_LARGE` - 大高度 (40px)
 
 ---
 
@@ -369,13 +400,13 @@ container = Container(
 #### 3. 使用主题系统
 
 ```python
-from tiny_gui.theme import DesignTokens, get_color, ThemeManager
+from tiny_gui.theme import DesignTokens, ThemeManager
 
-# 获取颜色
-primary_color = get_color('primary')  # '#409EFF'
-text_color = get_color('text_primary')
+# 获取颜色（新方式 - 推荐，有IDE提示）
+primary_color = DesignTokens.colors.primary  # '#409EFF'
+text_color = DesignTokens.colors.text_primary
 
-# 使用设计令牌
+# 获取字体大小
 font_size = DesignTokens.typography.FONT_SIZE_BASE  # 14
 spacing = DesignTokens.spacing.SPACING_2  # 8
 
@@ -668,12 +699,12 @@ gui/theme/
 #### 核心令牌示例
 
 ```python
-from tiny_gui.theme import DesignTokens, get_color
+from tiny_gui.theme import DesignTokens
 
-# 颜色 - 使用语义化名称
-get_color('primary')            # 主色 '#409EFF'
-get_color('text_primary')       # 主要文本
-get_color('bg_white')           # 白色背景
+# 颜色 - 使用属性访问（有IDE提示）
+DesignTokens.colors.primary            # 主色
+DesignTokens.colors.text_primary       # 主要文本
+DesignTokens.colors.bg_white           # 白色背景
 
 # 字体大小
 DesignTokens.typography.FONT_SIZE_BASE  # 14px (基础)
@@ -737,9 +768,9 @@ color_hex = theme_manager.get_color('primary')  # 根据当前主题返回颜色
 from tiny_gui.theme import get_color
 
 # 直接从当前主题获取颜色
-color = get_color('primary')      # 主色
-color = get_color('text_primary') # 主要文本颜色
-color = get_color('bg_white')     # 白色背景
+color = DesignTokens.colors.primary      # 主色
+color = DesignTokens.colors.text_primary # 主要文本颜色
+color = DesignTokens.colors.bg_white     # 白色背景
 ```
 
 ### 1.5 Z轴管理器（Z-Index Manager）
@@ -964,7 +995,7 @@ def hit_test(self, x: float, y: float):
 **核心原则：所有显示属性（颜色、字体、间距、圆角、尺寸）都使用设计令牌，参数默认为None，自动使用主题配置。**
 
 ```python
-from tiny_gui.theme import DesignTokens, get_color
+from tiny_gui.theme import DesignTokens
 
 class Button(Component):
     """按钮组件 - Element Plus风格（普通按钮）"""
@@ -2055,7 +2086,7 @@ DesignTokens.border_radius.RADIUS_SM    # 圆角
 **核心原则：所有显示属性（颜色、字体、间距、圆角、尺寸）都使用设计令牌，参数默认为None。**
 
 ```python
-from tiny_gui.theme import DesignTokens, get_color
+from tiny_gui.theme import DesignTokens
 
 class MyComponent(Component):
     """我的组件 - 支持主题参数自定义"""
@@ -2107,7 +2138,7 @@ class MyComponent(Component):
         # 1. 获取样式（优先使用实例属性）
         bg_color = self.bg_color
         if self.hovered:
-            bg_color = get_color('bg_page')  # 悬停时使用主题色
+            bg_color = DesignTokens.colors.bg_page  # 悬停时使用主题色
         
         text_color_rgb = DesignTokens.colors.to_rgb(self.text_color)
         
@@ -2218,8 +2249,8 @@ padding = DesignTokens.spacing.SPACING_2  # ✅ 8px (逻辑像素)
 font_size = DesignTokens.typography.FONT_SIZE_BASE  # ✅ 14px (逻辑像素)
 
 # 2. 从主题获取颜色
-bg_color = get_color('primary')  # ✅ 从当前主题获取主色
-text_color = get_color('text_primary')  # ✅ 从当前主题获取文本颜色
+bg_color = DesignTokens.colors.primary  # ✅ 从当前主题获取主色
+text_color = DesignTokens.colors.text_primary  # ✅ 从当前主题获取文本颜色
 
 # 3. 使用设计令牌常量
 height = DesignTokens.size.HEIGHT_LARGE  # ✅ 40px
@@ -2540,12 +2571,12 @@ class MyComponent(Component):
 #### 主题API
 
 ```python
-from tiny_gui.theme import DesignTokens, get_color, theme_manager, toggle_dark_mode
+from tiny_gui.theme import DesignTokens, theme_manager, toggle_dark_mode
 
 # 获取颜色（从当前主题）
-color = get_color('primary')           # 主色
-color = get_color('text_primary')      # 主要文本颜色
-color = get_color('bg_white')          # 白色背景
+color = DesignTokens.colors.primary           # 主色
+color = DesignTokens.colors.text_primary      # 主要文本颜色
+color = DesignTokens.colors.bg_white          # 白色背景
 
 # 使用设计令牌
 height = DesignTokens.size.HEIGHT_LARGE              # 40px
@@ -2666,7 +2697,8 @@ width, height = context.measure_text(text, font)
 
 ### 设计令牌检查
 
-- [ ] 颜色使用 `DesignTokens.get_color()` 或 `DesignTokens.colors`
+- [ ] 颜色使用 `DesignTokens.colors.xxx` 属性访问（如 `DesignTokens.colors.primary`）
+- [ ] 避免使用 `get_color('xxx')` 字符串查找（已废弃）
 - [ ] 字体大小使用 `DesignTokens.typography.FONT_SIZE_*`
 - [ ] 间距使用 `DesignTokens.spacing.SPACING_*`
 - [ ] 圆角使用 `DesignTokens.border_radius.RADIUS_*`

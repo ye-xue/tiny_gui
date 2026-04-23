@@ -8,7 +8,7 @@ from ..core import Component
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...core.reactive_enhanced import Signal, ReactiveValue
-from ...theme import DesignTokens, get_color
+from ...theme import DesignTokens
 from ...core.focus_manager import focus_manager
 
 
@@ -885,13 +885,13 @@ class Input(Component):
         # ✅ 绘制背景 - 使用DesignTokens
         # ✅ 只读模式使用不同的背景色和边框色
         if self.readonly:
-            bg_color_rgb = DesignTokens.colors.to_rgb(get_color('bg_page'))  # 更浅的背景
-            border_color_rgb = DesignTokens.colors.to_rgb(get_color('border_lighter'))  # 更淡的边框
+            bg_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)  # 更浅的背景
+            border_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)  # 更淡的边框
             text_color_name = 'text_secondary'  # 次要文本颜色
         else:
-            bg_color_rgb = DesignTokens.colors.to_rgb(get_color('bg_white'))
+            bg_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
             border_color_rgb = DesignTokens.colors.to_rgb(
-                get_color('primary') if self.focused else get_color('border_base')
+                DesignTokens.colors.primary if self.focused else DesignTokens.colors.border_base
             )
             text_color_name = 'text_primary'
         
@@ -922,7 +922,7 @@ class Input(Component):
         # 如果没有文本且没有输入，显示占位符
         if not text_str and not self._ime_composition_text:
             if self.placeholder:
-                placeholder_color_rgb = DesignTokens.colors.to_rgb(get_color('text_secondary'))
+                placeholder_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
                 placeholder_color = Color.from_rgb(*placeholder_color_rgb)
                 
                 text_rect = Rect(
@@ -977,13 +977,18 @@ class Input(Component):
                         visible_sel_width,
                         text_height
                     )
-                    sel_color_rgb = DesignTokens.colors.to_rgb(get_color('primary_light'))
+                    sel_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
                     sel_color = Color.from_rgb(*sel_color_rgb)
                     context.draw_rectangle(sel_rect, fill_color=sel_color)
             
             # 绘制文本 - 逻辑像素
             # ✅ 使用根据只读状态选择的文本颜色
-            text_color_rgb = DesignTokens.colors.to_rgb(get_color(text_color_name))
+            text_color_map = {
+                'text_primary': DesignTokens.colors.text_primary,
+                'text_regular': DesignTokens.colors.text_regular,
+                'text_secondary': DesignTokens.colors.text_secondary,
+            }
+            text_color_rgb = DesignTokens.colors.to_rgb(text_color_map.get(text_color_name, DesignTokens.colors.text_primary))
             text_color = Color.from_rgb(*text_color_rgb)
             
             # ✅ 考虑 scroll_offset_x，文本向左偏移
@@ -1026,7 +1031,7 @@ class Input(Component):
                     text_height
                 )
                 
-                cursor_color_rgb = DesignTokens.colors.to_rgb(get_color('primary'))
+                cursor_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
                 cursor_color = Color.from_rgb(*cursor_color_rgb)
                 context.draw_rectangle(cursor_rect, fill_color=cursor_color)
             except Exception as e:
