@@ -25,6 +25,8 @@ class Button(Component):
         padding_x: int = None,
         font_size: int = None,
         border_radius: int = None,
+        # 启用/禁用状态（支持响应式）
+        enabled: Union[bool, ReactiveValue] = True,
         # 基类参数
         renderer=None,
         padding: int = 10,
@@ -35,6 +37,17 @@ class Button(Component):
         self.button_type = type
         self.hovered = False
         self.pressed = False
+        
+        # ✅ 处理 enabled 的响应式支持
+        if isinstance(enabled, ReactiveValue):
+            # 如果是响应式值，订阅变化
+            self._enabled_signal = enabled
+            self.enabled = enabled.value  # 初始值
+            self.subscribe_reactive(enabled, lambda v: self._on_enabled_changed(v))
+        else:
+            # 普通布尔值
+            self._enabled_signal = None
+            self.enabled = enabled
         
         # ✅ 使用设计令牌或自定义参数（逻辑像素）
         self.height = height if height is not None else DesignTokens.size.HEIGHT_LARGE
@@ -65,6 +78,22 @@ class Button(Component):
         # 如果是响应式文本，订阅变化
         if isinstance(text, ReactiveValue):
             self.subscribe_reactive(text, lambda v: self._trigger_repaint())
+    
+    def _on_enabled_changed(self, new_value: bool):
+        """处理 enabled 状态变化（响应式）"""
+        old_value = self.enabled
+        self.enabled = new_value
+        
+        # 如果从启用变为禁用，清除 hover 和 pressed 状态
+        if not new_value:
+            self.hovered = False
+            self.pressed = False
+        
+        # 触发重绘
+        self._trigger_repaint()
+        
+        # 可选：打印日志
+        # print(f"[Button] enabled changed: {old_value} -> {new_value}")
     
     def _handle_mouse_enter(self, event):
         """处理鼠标移入事件"""
@@ -221,28 +250,37 @@ class Button(Component):
         color_hex = color_map.get(self.button_type, DesignTokens.colors.primary)
         
         # 根据状态确定背景色
-        if self.pressed:
+        if not self.enabled:
+            # 禁用状态：使用浅灰背景 + 深灰文字，确保对比度
+            bg_color = (240, 240, 240)  # 浅灰色背景
+            text_color_hex = DesignTokens.colors.text_secondary  # 深灰色文字
+            border_color_hex = DesignTokens.colors.border_lighter
+        elif self.pressed:
             # 按下状态：使用深色版本（通过降低亮度模拟）
             base_rgb = DesignTokens.colors.to_rgb(color_hex)
             # 降低亮度20%
             darker_rgb = tuple(int(c * 0.8) for c in base_rgb)
             bg_color = darker_rgb
+            text_color_hex = DesignTokens.colors.white if self.button_type != 'default' else DesignTokens.colors.text_regular
+            border_color_hex = color_hex if self.button_type != 'default' else DesignTokens.colors.border_base
         elif self.hovered:
             # 悬停状态：使用浅色版本（通过提高亮度模拟）
             base_rgb = DesignTokens.colors.to_rgb(color_hex)
             # 提高亮度10%，但不超过255
             lighter_rgb = tuple(min(int(c * 1.1), 255) for c in base_rgb)
             bg_color = lighter_rgb
+            text_color_hex = DesignTokens.colors.white if self.button_type != 'default' else DesignTokens.colors.text_regular
+            border_color_hex = color_hex if self.button_type != 'default' else DesignTokens.colors.border_base
         else:
             # 正常状态
             bg_color = DesignTokens.colors.to_rgb(color_hex)
+            text_color_hex = DesignTokens.colors.white if self.button_type != 'default' else DesignTokens.colors.text_regular
+            border_color_hex = color_hex if self.button_type != 'default' else DesignTokens.colors.border_base
         
-        # 文本颜色（白色或深色）- 使用主题颜色
-        text_color_hex = DesignTokens.colors.white if self.button_type != 'default' else DesignTokens.colors.text_regular
+        # 文本颜色 - 使用主题颜色
         text_color = DesignTokens.colors.to_rgb(text_color_hex)
         
         # 边框颜色
-        border_color_hex = color_hex if self.button_type != 'default' else DesignTokens.colors.border_base
         border_color = DesignTokens.colors.to_rgb(border_color_hex)
         
         # 创建矩形和颜色对象

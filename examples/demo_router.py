@@ -348,13 +348,15 @@ class SearchPage(Column):
                         text="上一页",
                         type="default" if int(page) <= 1 else "primary",
                         height=40,
+                        enabled=int(page) > 1,
                         on_click=lambda: self.change_page(int(page) - 1) if int(page) > 1 else None
                     ),
                     SizedBox(width=10),
                     Button(
                         text=f"第 {page} 页",
                         type="default",
-                        height=40
+                        height=40,
+                        enabled=False
                     ),
                     SizedBox(width=10),
                     Button(
