@@ -2,12 +2,13 @@
 
 > 基于Element Plus风格的现代化Python GUI框架
 
-> **版本：** 0.1.0  
-> **更新日期：** 2026-04-20  
+> **版本：** 0.2.0  
+> **更新日期：** 2026-04-22  
 > **设计风格：** Element Plus风格  
 > **DPI架构：** Flutter风格（逻辑像素）
 > **主题系统：** 完整的设计令牌体系（Design Tokens）
 > **架构特性：** 组件自治、零耦合、模块化
+> **新增功能：** 响应式系统(Signal/Computed)、生命周期管理(before_mount/on_mount/on_unmount)
 
 ---
 
@@ -17,6 +18,7 @@
 - 📐 **Flutter风格布局** - 约束布局系统，逻辑像素自适应
 - 🎯 **设计令牌体系** - 8大令牌系统，100+设计变量
 - 🔄 **响应式数据** - Signal类型安全支持，数据驱动UI更新
+- 🌱 **生命周期管理** - before_mount/on_mount/on_unmount，资源自动清理
 - 🚀 **声明式开发** - ForEach、Conditional等控制流组件
 - 🎭 **主题切换** - 浅色/深色/自定义主题动态切换
 - 🔌 **零耦合架构** - Window不依赖具体组件，易于扩展
@@ -276,6 +278,9 @@ python examples/demo_all_components.py
 # 运行响应式系统示例（推荐学习）
 python examples/demo_reactive.py
 
+# 运行组件生命周期示例（推荐学习）
+python examples/demo_lifecycle.py
+
 # 快速测试
 python examples/quick_test.py
 ```
@@ -398,8 +403,8 @@ window = Window(
     title="响应式示例",
     child=Column(
         children=[
-            Text(text=lambda: f"计数: {count.value}"),  # 响应式文本
-            Text(text=lambda: f"双倍: {double_count.value}"),  # 自动计算
+            Text(text=Computed(lambda: f"计数: {count.value}")),  # 响应式文本
+            Text(text=double_count),  # 自动计算
             Button(text="增加", on_click=increment)
         ]
     )
@@ -411,11 +416,145 @@ window = Window(
 - ✅ **计算属性** - `Computed` 自动追踪依赖并缓存结果
 - ✅ **副作用管理** - `effect()` 自动追踪依赖的信号
 - ✅ **批量更新** - `StateManager.batch()` 合并多次更新为一次通知
+- ✅ **统一接口** - `ReactiveValue` 抽象基类，Signal和Computed都继承它
+- ✅ **简化类型标注** - 组件参数使用 `Union[str, ReactiveValue]`
+
+**响应式架构：**
+```python
+# ReactiveValue 抽象基类（统一接口）
+class ReactiveValue(ABC, Generic[T]):
+    @property
+    @abstractmethod
+    def value(self) -> T: ...
+    
+    @abstractmethod
+    def subscribe(self, callback) -> Callable[[], None]: ...
+
+# Signal - 可写的响应式状态
+class Signal(ReactiveValue[T]):
+    count = Signal[int](0)
+    count.value = 10  # 可写
+
+# Computed - 只读的计算属性
+class Computed(ReactiveValue[T]):
+    double = Computed(lambda: count.value * 2)
+    # double.value = 20  # 只读，不能赋值
+```
+
+**组件中的使用：**
+```python
+from typing import Union
+from tiny_gui.core import ReactiveValue
+
+class Text(Component):
+    def __init__(
+        self,
+        text: Union[str, ReactiveValue] = "",  # 统一类型标注
+        ...
+    ):
+        # 统一的类型检查
+        if isinstance(text, ReactiveValue):
+            self.subscribe_reactive(text, lambda v: self._trigger_repaint())
+```
 
 详细文档请查看：
 - [响应式系统使用指南](docs/reactive_guide.md)
 - [快速参考卡片](docs/REACTIVE_CHEATSHEET.md)
 - [完整示例代码](examples/demo_reactive.py) ⭐
+- [Signal示例](examples/demo_signal.py) - 类型安全演示
+
+**⚠️ 重要提示：**
+```python
+# ❌ 错误：直接使用lambda（不支持）
+Text(text=lambda: f"Count: {count.value}")
+
+# ✅ 正确：使用Computed包装
+Text(text=Computed(lambda: f"Count: {count.value}"))
+
+# ✅ 或者：直接使用Signal
+Text(text=count)
+```
+
+#### 5. 组件生命周期
+
+tiny_gui提供三阶段生命周期管理，帮助你更好地管理组件资源和副作用：
+
+```python
+from tiny_gui.ui import Window, Column, Text
+from tiny_gui.core import Signal, timer_manager
+
+class TimerComponent(Text):
+    """定时器组件示例"""
+    
+    def __init__(self, **kwargs):
+        super().__init__(text="Timer: 0", **kwargs)
+        self.counter = 0
+        self._timer_id = None
+    
+    def before_mount(self):
+        """挂载前：数据预加载、验证"""
+        print("准备启动定时器...")
+    
+    def on_mount(self):
+        """挂载后：启动定时器/建立连接"""
+        def on_tick():
+            self.counter += 1
+            self.text = f"Timer: {self.counter}"
+            self._trigger_repaint()
+            
+            if self._is_mounted:
+                self._timer_id = timer_manager.set_timer(on_tick, 1000)
+        
+        self._timer_id = timer_manager.set_timer(on_tick, 1000)
+    
+    def on_unmount(self):
+        """卸载前：清理资源"""
+        if self._timer_id:
+            timer_manager.kill_timer(self._timer_id)
+            self._timer_id = None
+
+window = Window(
+    title="生命周期示例",
+    children=[TimerComponent()]
+)
+window.run()  # 自动调用 mount/cleanup
+```
+
+**生命周期顺序：**
+```
+mount() 被调用
+   ↓
+before_mount() - 数据预加载、验证、初始化
+   ↓
+_is_mounted = True
+   ↓
+on_mount() - 启动定时器、建立连接等副作用
+   ↓
+递归挂载子组件
+   ↓
+组件运行中...
+   ↓
+cleanup() 被调用
+   ↓
+递归卸载子组件
+   ↓
+on_unmount() - 清理副作用
+   ↓
+响应式订阅取消
+   ↓
+动画/定时器停止
+```
+
+**优势：**
+- ✅ 自动资源清理，防止内存泄漏
+- ✅ 清晰的职责分离（准备/启动/清理）
+- ✅ 支持异步初始化（before_mount中启动异步任务）
+- ✅ 递归处理组件树，无需手动管理
+
+详细文档请查看：
+- [生命周期管理指南](docs/lifecycle.md)
+- [完整示例代码](examples/demo_lifecycle.py) ⭐
+- [单元测试](tests/test_before_mount.py)
 
 ---
 
@@ -2292,10 +2431,19 @@ BoxConstraints
   └─ 用于Component.layout()
 
 响应式系统 ⭐
-  ├─ Signal[T]             # 类型安全的响应式原语
-  ├─ Computed[T]           # 计算属性（自动追踪依赖）
-  ├─ effect()              # 副作用管理
-  └─ StateManager          # 状态管理器 + 批量更新
+  ├─ ReactiveValue[T]    # 抽象基类（统一接口）
+  ├─ Signal[T]           # 类型安全的响应式原语
+  ├─ Computed[T]         # 计算属性（自动追踪依赖）
+  ├─ effect()            # 副作用管理
+  └─ StateManager        # 状态管理器 + 批量更新
+
+生命周期管理 ⭐
+  ├─ before_mount()      # 挂载前（数据预加载、验证）
+  ├─ on_mount()          # 挂载后（启动定时器、建立连接）
+  ├─ on_unmount()        # 卸载前（清理资源）
+  ├─ mount()             # 触发挂载生命周期
+  ├─ unmount()           # 触发卸载生命周期
+  └─ cleanup()           # 自动清理（调用unmount + 取消订阅 + 停止动画）
 
 DesignTokens (设计令牌系统) ⭐
   ├─ ColorTokens          # 颜色令牌
@@ -2327,9 +2475,13 @@ WindowsGraphicsContext
 #### 响应式API
 
 ```python
-from tiny_gui.core import Signal, Computed, effect, StateManager
+from tiny_gui.core import Signal, Computed, effect, StateManager, ReactiveValue
+
+# ReactiveValue - 抽象基类（统一接口）
+# Signal和Computed都继承ReactiveValue，提供统一的类型检查
 
 # 创建响应式状态
+
 count = Signal[int](0)
 name = Signal[str]("Alice")
 items = Signal[list]([])
@@ -2359,6 +2511,18 @@ with state.batch():
     state.count.value = 10
     state.name.value = "Updated"
 # 只触发一次通知
+```
+
+**响应式架构层次：**
+```
+ReactiveValue (抽象基类)
+  ├─ Signal[T]          # 可写的响应式状态
+  └─ Computed[T]        # 只读的计算属性
+  
+组件中的使用：
+  ├─ text: Union[str, ReactiveValue]  # 统一类型标注
+  └─ isinstance(text, ReactiveValue)   # 简化类型检查
+```
 
 # 在组件中使用
 class MyComponent(Component):
