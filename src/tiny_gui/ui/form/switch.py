@@ -76,7 +76,8 @@ class Switch(Component):
             track_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.primary))
         else:
             # 关闭状态 - 灰色
-            track_color = Color.from_tuple(DesignTokens.colors.to_rgb("#DCDFE6"))
+            track_color_hex = DesignTokens.colors.BORDER_BASE
+            track_color = Color.from_tuple(DesignTokens.colors.to_rgb(track_color_hex))
         
         # 绘制轨道背景
         track_rect = Rect(

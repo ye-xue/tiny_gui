@@ -96,7 +96,8 @@ class Checkbox(Component):
         else:
             # 未选中 - 白色背景，灰色边框
             bg_color = Color.from_tuple((255, 255, 255, 255))
-            border_color = Color.from_tuple(DesignTokens.colors.to_rgb("#DCDFE6"))
+            border_color_hex = DesignTokens.colors.BORDER_BASE
+            border_color = Color.from_tuple(DesignTokens.colors.to_rgb(border_color_hex))
             context.draw_rectangle(
                 box_rect,
                 fill_color=bg_color,
@@ -142,7 +143,8 @@ class Checkbox(Component):
         
         # 绘制标签文本
         if self.label:
-            text_color = Color.from_tuple(DesignTokens.colors.to_rgb("#606266"))
+            text_color_hex = DesignTokens.colors.TEXT_REGULAR
+            text_color = Color.from_tuple(DesignTokens.colors.to_rgb(text_color_hex))
             font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=400)
             text_x = self.x + self.box_size + 10
             text_y = self.y + (self.height - 20) // 2

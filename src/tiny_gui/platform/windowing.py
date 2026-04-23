@@ -501,3 +501,25 @@ class IWindowManager(ABC):
             height: 高度
         """
         pass
+    
+    # === 鼠标捕获控制 ===
+    @abstractmethod
+    def capture_mouse(self, window_handle: Any):
+        """
+        捕获鼠标输入
+        
+        当组件需要跟踪鼠标拖拽等操作时，即使鼠标移出组件范围也能接收事件。
+        
+        Args:
+            window_handle: 窗口句柄
+        """
+        pass
+    
+    @abstractmethod
+    def release_mouse_capture(self):
+        """
+        释放鼠标捕获
+        
+        恢复正常的鼠标事件分发。
+        """
+        pass

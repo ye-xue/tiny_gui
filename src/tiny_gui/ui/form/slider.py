@@ -141,7 +141,8 @@ class Slider(Component):
             self.width,
             self.track_height
         )
-        track_bg_color = Color.from_tuple(DesignTokens.colors.to_rgb("#DCDFE6"))
+        track_bg_color_hex = DesignTokens.colors.BORDER_BASE
+        track_bg_color = Color.from_tuple(DesignTokens.colors.to_rgb(track_bg_color_hex))
         context.draw_rectangle(
             track_rect,
             fill_color=track_bg_color,

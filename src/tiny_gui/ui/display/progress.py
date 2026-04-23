@@ -68,7 +68,8 @@ class Progress(Component):
             self.width,
             self.height
         )
-        track_color = Color.from_tuple(DesignTokens.colors.to_rgb("#EBEEF5"))
+        track_color_hex = DesignTokens.colors.BORDER_LIGHTER
+        track_color = Color.from_tuple(DesignTokens.colors.to_rgb(track_color_hex))
         context.draw_rectangle(
             track_rect,
             fill_color=track_color,

@@ -129,7 +129,7 @@ class Loading(Component):
         
         if is_loading:
             # ✅ Loading 遮罩始终使用白色（不随主题变化）
-            overlay_color = '#FFFFFF'  # 固定白色遮罩
+            overlay_color = DesignTokens.colors.BG_WHITE  # 固定白色遮罩
             spinner_color = DesignTokens.colors.primary    # 加载图标颜色（随主题）
             text_color_hex = DesignTokens.colors.primary   # 加载文本颜色（随主题）
             

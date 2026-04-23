@@ -237,12 +237,10 @@ class Input(Component):
                     
                     # ✅ 捕获鼠标，确保即使鼠标移出组件也能接收事件
                     parent = self.parent
-                    while parent and not hasattr(parent, 'hwnd'):
+                    while parent and not hasattr(parent, 'window_manager'):
                         parent = parent.parent
-                    if parent and hasattr(parent, 'hwnd'):
-                        import ctypes.wintypes
-                        user32 = ctypes.windll.user32
-                        user32.SetCapture(parent.hwnd)
+                    if parent and hasattr(parent, 'window_manager') and hasattr(parent, 'hwnd'):
+                        parent.window_manager.capture_mouse(parent.hwnd)
             else:
                 # 点击其他地方，失去焦点
                 if self.focused:
@@ -305,10 +303,12 @@ class Input(Component):
         self._is_dragging = False
         Input._dragging_input = None  # ✅ 清除拖拽状态
         
-        # ✅ 释放鼠标捕获
-        import ctypes.wintypes
-        user32 = ctypes.windll.user32
-        user32.ReleaseCapture()
+        # ✅ 释放鼠标捕获（使用 WindowManager 抽象接口）
+        parent = self.parent
+        while parent and not hasattr(parent, 'window_manager'):
+            parent = parent.parent
+        if parent and hasattr(parent, 'window_manager'):
+            parent.window_manager.release_mouse_capture()
     
     def _handle_key_down(self, event):
         """处理键盘输入"""
