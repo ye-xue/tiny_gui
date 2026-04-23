@@ -15,6 +15,7 @@
 - 🔌 **零耦合架构** - Window 不依赖具体组件，易于扩展
 - 🖱️ **统一坐标系统** - WindowManager 自动转换鼠标坐标
 - 📊 **Z 轴分层管理** - 统一的组件堆叠层级，渲染与事件一致
+- 🧭 **路由系统** - 页面导航、参数传递、路由守卫、历史记录
 
 ---
 
@@ -26,6 +27,7 @@
 - [🎨 主题系统](#-主题系统)
 - [⚡ 响应式系统](#-响应式系统)
 - [🌱 生命周期](#-生命周期)
+- [🧭 路由系统](#-路由系统)
 - [📚 API 参考](#-api-参考)
 - [✅ 开发规范](#-开发规范)
 
@@ -52,6 +54,9 @@ python examples/demo_reactive.py
 
 # 生命周期示例（推荐）
 python examples/demo_lifecycle.py
+
+# 路由系统示例（推荐）⭐
+python examples/demo_router.py
 
 # 快速测试
 python examples/quick_test.py
@@ -499,6 +504,150 @@ on_unmount() - 清理资源
 
 ---
 
+## 🧭 路由系统
+
+Tiny GUI 提供完整的路由系统，支持多页面应用的导航管理。
+
+### 基础用法
+
+```python
+from tiny_gui.core import Router
+from tiny_gui.ui import RouterView, Window, Column, Text, Button
+
+# 1. 创建路由器
+router = Router()
+
+# 2. 定义页面组件
+class HomePage(Column):
+    def __init__(self, router=None, **kwargs):
+        super().__init__(
+            children=[
+                Text(text="首页", font_size=24),
+                Button(text="去关于页", on_click=lambda: router.push('/about'))
+            ],
+            spacing=20,
+            padding=40
+        )
+
+class AboutPage(Column):
+    def __init__(self, router=None, **kwargs):
+        super().__init__(
+            children=[
+                Text(text="关于页面", font_size=24),
+                Button(text="返回首页", on_click=lambda: router.back())
+            ],
+            spacing=20,
+            padding=40
+        )
+
+# 3. 注册路由
+router.add_route('/', HomePage)
+router.add_route('/about', AboutPage)
+
+# 4. 创建路由视图
+router_view = RouterView(router)
+
+# 5. 设置导航回调
+def on_navigate(route_record):
+    router_view.update_route(route_record)
+
+router.on_navigate(on_navigate)
+
+# 6. 导航到初始页面
+router.push('/')
+
+# 7. 创建窗口并运行
+window = Window(
+    title="路由示例",
+    width=800,
+    height=600,
+    child=router_view
+)
+
+window.run()
+```
+
+### 参数化路由
+
+```python
+# 注册带参数的路由
+router.add_route('/user/:id', UserProfilePage)
+
+# 导航时传递参数
+router.push('/user/123')
+
+# 在组件中获取参数
+class UserProfilePage(Column):
+    def __init__(self, id=None, router=None, **kwargs):
+        self.user_id = id  # 从路由参数获取
+        # ...
+```
+
+### 查询参数
+
+```python
+# 带查询参数导航
+router.push('/search?q=python&page=2')
+
+# 在组件中获取查询参数
+current_route = router.get_current_route()
+search_query = current_route.query.get('q', '')
+page = current_route.query.get('page', '1')
+```
+
+### 路由守卫
+
+```python
+# 定义守卫函数
+def auth_guard(route_record, from_route):
+    """检查用户是否已登录"""
+    if not is_user_logged_in():
+        router.push('/login')
+        return False  # 阻止导航
+    return True  # 允许导航
+
+# 注册带守卫的路由
+router.add_route(
+    '/dashboard',
+    DashboardPage,
+    before_enter=auth_guard  # 进入前守卫
+)
+```
+
+### 命名路由
+
+```python
+# 注册命名路由
+router.add_route('/user/:id', UserProfilePage, name='user_profile')
+
+# 通过名称导航（推荐）
+router.push_by_name('user_profile', params={'id': '123'})
+```
+
+### 导航方法
+
+```python
+# push - 推入新路由（添加到历史记录）
+router.push('/home')
+
+# replace - 替换当前路由（不添加到历史记录）
+router.replace('/login')
+
+# back - 返回上一页
+router.back()
+
+# 检查是否可以返回
+if router.can_go_back():
+    router.back()
+```
+
+**详细文档：**
+- [路由系统完整指南](docs/GUIDE_router.md)
+- [路由系统速查表](docs/CHEATSHEET_router.md)
+- [完整示例代码](examples/demo_router.py) ⭐
+
+---
+
 ## 📚 API 参考
 
 ### 核心类
@@ -685,8 +834,12 @@ tiny_gui/
 │       ├── display/       # 展示组件
 │       ├── form/          # 表单组件
 │       ├── layouts/       # 布局组件
-│       └── feedback/      # 反馈组件
+│       ├── feedback/      # 反馈组件
+│       └── router_view.py # 路由视图组件
 ├── examples/              # 示例代码
+│   ├── demo_router.py    # 路由系统完整示例 ⭐
+│   ├── demo_reactive.py  # 响应式系统示例
+│   └── demo_lifecycle.py # 生命周期示例
 ├── docs/                  # 文档
 │   ├── GUIDE_*.md        # 完整指南（详细教程）
 │   └── CHEATSHEET_*.md   # 速查表（快速参考）
@@ -720,6 +873,8 @@ docs/
 ├── GUIDE_reactive.md          # 响应式系统完整指南
 ├── CHEATSHEET_reactive.md     # 响应式系统速查表
 ├── GUIDE_lifecycle.md         # 生命周期管理完整指南
+├── GUIDE_router.md            # 路由系统完整指南 ⭐
+├── CHEATSHEET_router.md       # 路由系统速查表 ⭐
 └── GUIDE_zindex.md            # Z 轴管理完整指南
 ```
 
@@ -741,6 +896,7 @@ Tiny GUI 采用现代化的架构设计：
 4. **事件系统** - 冒泡机制，逻辑像素坐标
 5. **响应式系统** - Signal 类型安全，Computed 自动追踪
 6. **生命周期** - 三阶段管理，资源自动清理
+7. **路由系统** - 页面导航、参数传递、路由守卫、历史记录
 
 **核心优势：**
 - ✅ **模块化** - 清晰的目录结构，职责分离

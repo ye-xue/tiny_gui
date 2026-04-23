@@ -82,16 +82,35 @@ class RouterView(Component):
                         self.current_component = component_class()
             elif isinstance(component_class, type):
                 # 是类，创建实例
+                import inspect
+                
                 try:
-                    self.current_component = component_class(
-                        router=self.router,
-                        **route_record.params
-                    )
-                except TypeError:
+                    # 检查构造函数签名
+                    sig = inspect.signature(component_class.__init__)
+                    params_dict = {}
+                    
+                    # 添加 router 参数
+                    if 'router' in sig.parameters:
+                        params_dict['router'] = self.router
+                    
+                    # 添加路由参数（如 id 等）
+                    for param_name, param_value in route_record.params.items():
+                        if param_name in sig.parameters:
+                            params_dict[param_name] = param_value
+                    
+                    # 尝试使用所有参数创建实例
+                    self.current_component = component_class(**params_dict)
+                except Exception:
+                    # 如果失败，尝试只传递 router
                     try:
                         self.current_component = component_class(router=self.router)
-                    except TypeError:
-                        self.current_component = component_class()
+                    except Exception:
+                        # 最后尝试无参构造
+                        try:
+                            self.current_component = component_class()
+                        except Exception:
+                            print(f"[RouterView] Warning: Failed to create component {component_class}")
+                            self.current_component = None
             else:
                 # 已经是实例
                 self.current_component = component_class

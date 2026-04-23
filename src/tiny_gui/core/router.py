@@ -234,6 +234,49 @@ class Router:
         """清空历史记录"""
         self._history.clear()
     
+    def push_by_name(self, name: str, params: Dict[str, str] = None, query: Dict[str, str] = None):
+        """
+        通过路由名称导航
+        
+        Args:
+            name: 路由名称
+            params: 路由参数字典
+            query: 查询参数字典
+        """
+        if name not in self._named_routes:
+            print(f"[Router] Warning: No route named '{name}'")
+            return False
+        
+        config = self._named_routes[name]
+        path = config.path
+        
+        # 替换参数化路由中的参数
+        if params:
+            for param_name, param_value in params.items():
+                placeholder = f':{param_name}'
+                if placeholder in path:
+                    path = path.replace(placeholder, str(param_value))
+        
+        # 构建完整路径
+        if query:
+            query_string = '&'.join([f'{k}={v}' for k, v in query.items()])
+            path = f"{path}?{query_string}"
+        
+        return self.push(path)
+    
+    def can_go_back(self) -> bool:
+        """检查是否可以返回"""
+        return len(self._history) > 0
+    
+    def set_fallback(self, fallback_component: Any):
+        """
+        设置默认回退组件（404页面）
+        
+        Args:
+            fallback_component: 当路由未匹配时显示的组件
+        """
+        self._fallback_component = fallback_component
+    
     def _match_route(self, path: str, query: Dict[str, str]) -> Optional[RouteRecord]:
         """
         匹配路由
@@ -322,4 +365,5 @@ class Router:
         return params
     
     def __repr__(self):
-        return f"Router(routes={len(self._routes)}, current={self._current_route.path if self._current_route else None})"
+        current_path = self._current_route.path if self._current_route else None
+        return f"Router(routes={len(self._routes)}, current={current_path})"
