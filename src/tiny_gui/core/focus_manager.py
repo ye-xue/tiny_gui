@@ -17,7 +17,8 @@ class FocusManager:
     """
     
     _instance = None
-    _focused_component = None  # 当前获得焦点的组件
+    _focused_component = None  # 当前获得焦点的组件（用于键盘事件）
+    _mouse_capture_component = None  # ✅ 当前捕获鼠标的组件（用于拖拽）
     _focusable_components = set()  # 所有可聚焦组件的引用（弱引用）
     
     def __new__(cls):
@@ -88,6 +89,35 @@ class FocusManager:
         """检查组件是否有焦点"""
         return self._focused_component is component
     
+    # ✅ 鼠标捕获相关方法
+    
+    def request_mouse_capture(self, component):
+        """
+        请求鼠标捕获 - 用于拖拽等需要持续接收鼠标事件的场景
+        
+        Args:
+            component: 请求捕获鼠标的组件
+        """
+        self._mouse_capture_component = component
+    
+    def release_mouse_capture(self, component=None):
+        """
+        释放鼠标捕获
+        
+        Args:
+            component: 可选，如果指定则只在该组件是当前捕获者时释放
+        """
+        if component is None or self._mouse_capture_component is component:
+            self._mouse_capture_component = None
+    
+    def get_mouse_capture(self):
+        """获取当前捕获鼠标的组件"""
+        return self._mouse_capture_component
+    
+    def has_mouse_capture(self, component):
+        """检查组件是否捕获了鼠标"""
+        return self._mouse_capture_component is component
+    
     def dispatch_keyboard_event(self, event):
         """
         将键盘事件分发给当前焦点组件
@@ -108,6 +138,7 @@ class FocusManager:
         """清理所有注册（用于测试或重置）"""
         self._focusable_components.clear()
         self._focused_component = None
+        self._mouse_capture_component = None  # ✅ 清理鼠标捕获
 
 
 # 全局焦点管理器实例

@@ -467,6 +467,9 @@ class Text(Component):
                     
                     # ✅ 请求焦点，自动清除其他组件的焦点
                     focus_manager.request_focus(self)
+                    
+                    # ✅ 请求鼠标捕获，确保即使鼠标移出Text也能继续选择
+                    focus_manager.request_mouse_capture(self)
                 
                 # 更新双击检测状态
                 self._last_click_time = current_time
@@ -506,6 +509,10 @@ class Text(Component):
         """处理鼠标释放 - 结束选择"""
         was_dragging = self._is_dragging
         self._is_dragging = False
+        
+        # ✅ 释放鼠标捕获
+        if was_dragging:
+            focus_manager.release_mouse_capture(self)
         
         # ✅ 如果之前在拖拽，停止事件传播
         if was_dragging:

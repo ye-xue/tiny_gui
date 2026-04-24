@@ -1457,17 +1457,22 @@ class WindowsWindowManager(IWindowManager):
                 if event.type == EventType.MOUSE_MOVE:
                     wm._handle_mouse_tracking(hwnd, event)
                 
-                # ✅ 如果有正在拖拽的 Input，直接将它作为目标（忽略坐标查找）
-                from ..ui.form import Input
-                if hasattr(event, 'mouse') and Input._dragging_input:
-                    target = Input._dragging_input
+                # ✅ 如果有组件捕获了鼠标，直接将它作为目标（忽略坐标查找）
+                from ..core.focus_manager import focus_manager
+                mouse_capture = focus_manager.get_mouse_capture()
+                if hasattr(event, 'mouse') and mouse_capture:
+                    target = mouse_capture
                 else:
                     # 找到事件的目标组件
                     target = wm._find_target_component(hwnd, event)
                 
                 if target:
                     # ✅ 对于鼠标事件，将坐标转换为相对于目标组件的坐标
-                    if hasattr(event, 'mouse') and event.mouse:
+                    # ✅ 但如果目标是捕获鼠标的组件，保持窗口坐标不变（用于拖拽）
+                    from ..core.focus_manager import focus_manager
+                    is_mouse_captured = (focus_manager.get_mouse_capture() == target)
+                    
+                    if hasattr(event, 'mouse') and event.mouse and not is_mouse_captured:
                         # 获取目标组件的绝对位置
                         if hasattr(target, 'get_absolute_position'):
                             abs_x, abs_y = target.get_absolute_position()

@@ -16,9 +16,6 @@ from ...core.focus_manager import focus_manager
 class Input(Component):
     """输入框组件 - 支持多种类型(text/password/textarea)，支持中文输入法，支持主题参数自定义"""
     
-    # ✅ 类变量：跟踪当前正在拖拽的 Input
-    _dragging_input = None
-    
     def __init__(
         self, 
         text: Union[str, ReactiveValue] = "", 
@@ -226,7 +223,8 @@ class Input(Component):
                         # 单击：开始拖拽选择（只读模式下不允许编辑，但可以选中文本）
                         self._is_dragging = not self.readonly  # ✅ 只读模式不允许拖拽
                         if not self.readonly:
-                            Input._dragging_input = self
+                            # ✅ 请求鼠标捕获，确保即使鼠标移出组件也能继续选择
+                            focus_manager.request_mouse_capture(self)
                         self._drag_start_pos = new_pos
                         self.cursor_pos = new_pos
                         self.selection_start = -1
@@ -237,13 +235,6 @@ class Input(Component):
                     # 更新双击检测状态
                     self._last_click_time = current_time
                     self._last_click_pos = new_pos
-                    
-                    # ✅ 捕获鼠标，确保即使鼠标移出组件也能接收事件
-                    parent = self.parent
-                    while parent and not hasattr(parent, 'window_manager'):
-                        parent = parent.parent
-                    if parent and hasattr(parent, 'window_manager') and hasattr(parent, 'hwnd'):
-                        parent.window_manager.capture_mouse(parent.hwnd)
             else:
                 # 点击其他地方，失去焦点
                 if self.focused:
@@ -304,14 +295,9 @@ class Input(Component):
     def _handle_mouse_up(self, event):
         """处理鼠标释放 - 结束拖拽选择"""
         self._is_dragging = False
-        Input._dragging_input = None  # ✅ 清除拖拽状态
         
-        # ✅ 释放鼠标捕获（使用 WindowManager 抽象接口）
-        parent = self.parent
-        while parent and not hasattr(parent, 'window_manager'):
-            parent = parent.parent
-        if parent and hasattr(parent, 'window_manager'):
-            parent.window_manager.release_mouse_capture()
+        # ✅ 释放鼠标捕获（通过FocusManager）
+        focus_manager.release_mouse_capture(self)
     
     def _handle_mouse_enter(self, event):
         """处理鼠标移入事件"""
