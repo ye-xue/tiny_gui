@@ -820,20 +820,21 @@ class Input(Component):
         Returns:
             光标的 x 坐标（相对于输入框，逻辑像素）
         """
-        text_str = self._get_text()
+        # ✅ 获取显示文本（密码模式下是圆点）
+        display_text = self._get_display_text()
             
         # ✅ 如果光标在开头，直接返回 padding（逻辑像素）
         if self.cursor_pos == 0:
             return self.padding_x
             
-        # 测量光标前的文本宽度
-        text_before_cursor = text_str[:self.cursor_pos]
+        # ✅ 测量光标前的显示文本宽度（密码模式下是圆点）
+        display_text_before_cursor = display_text[:self.cursor_pos]
             
         # 如果有 context，使用精确测量
         if context and hasattr(context, 'measure_text'):
             # ✅ 字体大小使用逻辑像素
             font = Font(size=self.font_size, weight=400)
-            text_width, _ = context.measure_text(text_before_cursor, font)
+            text_width, _ = context.measure_text(display_text_before_cursor, font)
             return self.padding_x + text_width
             
         # 获取父窗口和渲染器
@@ -842,7 +843,7 @@ class Input(Component):
             parent = parent.parent
         
         if not parent or not hasattr(parent, 'renderer'):
-            return self.padding_x + len(text_before_cursor) * 10
+            return self.padding_x + len(display_text_before_cursor) * 10
         
         renderer = parent.renderer
         hwnd = parent.hwnd
@@ -851,7 +852,7 @@ class Input(Component):
         measure_context = renderer.create_measure_context(hwnd)
         try:
             font = Font(size=self.font_size, weight=400)
-            text_width, _ = measure_context.measure_text(text_before_cursor, font)
+            text_width, _ = measure_context.measure_text(display_text_before_cursor, font)
             return self.padding_x + text_width
         finally:
             renderer.release_measure_context(hwnd, measure_context)
@@ -863,15 +864,16 @@ class Input(Component):
         Args:
             context: 图形上下文
         """
-        # ✅ 计算光标相对于文本起始位置的宽度（不包含 padding）
-        text_str = self._get_text()
-        text_before_cursor = text_str[:self.cursor_pos]
+        # ✅ 计算光标相对于显示文本起始位置的宽度（不包含 padding）
+        # 在密码模式下，使用显示的圆点文本
+        display_text = self._get_display_text()
+        display_text_before_cursor = display_text[:self.cursor_pos]
         
         font = Font(size=self.font_size, weight=400)
         if hasattr(context, 'measure_text'):
-            cursor_text_width, _ = context.measure_text(text_before_cursor, font)
+            cursor_text_width, _ = context.measure_text(display_text_before_cursor, font)
         else:
-            cursor_text_width = len(text_before_cursor) * 10
+            cursor_text_width = len(display_text_before_cursor) * 10
         
         # ✅ 可视区域宽度（不包含 padding）
         visible_width = self.width - self.padding_x * 2
@@ -889,9 +891,9 @@ class Input(Component):
             self.scroll_offset_x = cursor_text_width - visible_width + self.padding_x
         
         # ✅ 限制 scroll_offset_x 范围
-        # 最大滚动 = 总文字宽度 - 可视宽度
-        total_text_width, _ = context.measure_text(text_str, font)
-        max_scroll = max(0, total_text_width - visible_width)
+        # 最大滚动 = 总显示文字宽度 - 可视宽度
+        total_display_width, _ = context.measure_text(display_text, font)
+        max_scroll = max(0, total_display_width - visible_width)
         self.scroll_offset_x = max(0, min(self.scroll_offset_x, max_scroll))
     
     def _set_ime_window_position(self):
