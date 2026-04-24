@@ -484,9 +484,19 @@ class Text(Component):
             return
         
         if hasattr(event, 'mouse') and event.mouse:
-            # ✅ event.mouse.x/y 已经是相对于 Text 的坐标（由 WindowManager 转换）
-            rel_x = event.mouse.x
-            rel_y = event.mouse.y
+            # ✅ 检查是否有鼠标捕获，如果有则需要手动转换坐标
+            from ...core.focus_manager import focus_manager
+            is_mouse_captured = focus_manager.has_mouse_capture(self)
+            
+            if is_mouse_captured:
+                # 当捕获鼠标时，event.mouse.x/y 是窗口坐标，需要转换为相对于组件的坐标
+                abs_x, abs_y = self.get_absolute_position()
+                rel_x = event.mouse.x - abs_x
+                rel_y = event.mouse.y - abs_y
+            else:
+                # 正常情况下，WindowManager 已经转换好了坐标
+                rel_x = event.mouse.x
+                rel_y = event.mouse.y
             
             # 计算当前光标位置（支持多行）
             current_pos = self._get_cursor_pos_from_xy(rel_x, rel_y)
