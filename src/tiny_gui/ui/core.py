@@ -15,14 +15,14 @@ from ..core.reactive_enhanced import Signal, Computed, ReactiveValue
 class BoxConstraints:
     """盒模型约束（Flutter 风格）"""
     
-    def __init__(self, min_width: int = 0, max_width: int = float('inf'),
-                 min_height: int = 0, max_height: int = float('inf')):
+    def __init__(self, min_width: float = 0, max_width: float = float('inf'),
+                 min_height: float = 0, max_height: float = float('inf')):
         self.min_width = min_width
         self.max_width = max_width
         self.min_height = min_height
         self.max_height = max_height
     
-    def constrain(self, width: int, height: int) -> Tuple[int, int]:
+    def constrain(self, width: float, height: float) -> Tuple[float, float]:
         """根据约束限制尺寸"""
         constrained_width = max(self.min_width, min(width, self.max_width))
         constrained_height = max(self.min_height, min(height, self.max_height))
@@ -34,7 +34,7 @@ class BoxConstraints:
                 self.min_height == self.max_height)
     
     @staticmethod
-    def tight(width: int, height: int) -> 'BoxConstraints':
+    def tight(width: float, height: float) -> 'BoxConstraints':
         """创建严格约束"""
         return BoxConstraints(
             min_width=width, max_width=width,
@@ -42,7 +42,7 @@ class BoxConstraints:
         )
     
     @staticmethod
-    def loose(width: int, height: int) -> 'BoxConstraints':
+    def loose(width: float, height: float) -> 'BoxConstraints':
         """创建宽松约束"""
         return BoxConstraints(
             min_width=0, max_width=width,
@@ -66,10 +66,10 @@ class Component:
     _layout_update_scheduled = False
     
     def __init__(self, renderer=None, **kwargs):
-        self.x = 0
-        self.y = 0
-        self.width = 0
-        self.height = 0
+        self.x: float = 0
+        self.y: float = 0
+        self.width: float = 0
+        self.height: float = 0
         self.visible = True
         self.enabled = True
         self.parent = None
@@ -160,38 +160,13 @@ class Component:
         if ancestor and hasattr(ancestor, 'hwnd'):
             wm.set_cursor(ancestor.hwnd, cursor_type)
     
-    def get_dpi_scale(self) -> float:
-        """
-        获取 DPI 缩放比例
-        
-        Returns:
-            DPI 缩放比例（1.0 = 96 DPI, 1.25 = 120 DPI, 等）
-        """
-        # ✅ 使用全局静态方法，无需遍历parent链
-        from ..platform import PlatformRenderer
-        return PlatformRenderer.get_global_dpi_scale()
+
     
-    def scaled(self, value: int) -> int:
-        """
-        快捷方法：根据当前DPI缩放值
-        
-        Args:
-            value: 逻辑像素值
-            
-        Returns:
-            缩放后的物理像素值
-            
-        Example:
-            padding = self.scaled(10)  # @1.75x => 17
-        """
-        from ..theme import DesignTokens
-        return ThemeSizes.scale(value, self.get_dpi_scale())
-    
-    def get_preferred_size(self) -> Tuple[int, int]:
+    def get_preferred_size(self) -> Tuple[float, float]:
         """获取首选大小 (width, height)"""
-        return (100, 30)
+        return (100.0, 30.0)
     
-    def layout(self, constraints: BoxConstraints) -> Tuple[int, int]:
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         """
         Flutter 风格的布局方法
         
@@ -199,14 +174,14 @@ class Component:
             constraints: 父级传递的约束
         
         Returns:
-            (width, height) - 组件的实际尺寸
+            (width, height) - 组件的实际尺寸（浮点数）
         """
         # 默认实现：使用首选大小，但受约束限制
         pref_width, pref_height = self.get_preferred_size()
         return constraints.constrain(pref_width, pref_height)
     
-    def set_bounds(self, x: int, y: int, width: int, height: int):
-        """设置位置和大小"""
+    def set_bounds(self, x: float, y: float, width: float, height: float):
+        """设置位置和大小（使用浮点数坐标）"""
         self.x = x
         self.y = y
         self.width = width
@@ -214,8 +189,8 @@ class Component:
         # 标记布局需要重新计算
         self.mark_layout_dirty()
     
-    def set_bounds_internal(self, x: int, y: int, width: int, height: int):
-        """内部设置位置和大小（不触发脏标记，用于布局引擎）"""
+    def set_bounds_internal(self, x: float, y: float, width: float, height: float):
+        """内部设置位置和大小（不触发脏标记，用于布局引擎，使用浮点数坐标）"""
         self.x = x
         self.y = y
         self.width = width
@@ -461,13 +436,13 @@ class Component:
         if event_type in self._event_callbacks:
             del self._event_callbacks[event_type]
     
-    def find_component_at(self, x: int, y: int) -> Optional['Component']:
+    def find_component_at(self, x: float, y: float) -> Optional['Component']:
         """
         查找包含指定坐标的子组件（从后往前，顶层优先）
         
         Args:
-            x: X坐标（相对于本组件）
-            y: Y坐标（相对于本组件）
+            x: X坐标（相对于本组件，浮点数）
+            y: Y坐标（相对于本组件，浮点数）
             
         Returns:
             找到的组件，如果没有则返回None
@@ -505,20 +480,20 @@ class Component:
         # 如果没有子组件匹配，返回自己
         return self
     
-    def contains_point(self, x: int, y: int) -> bool:
-        """检查点是否在组件内（使用局部坐标系）"""
+    def contains_point(self, x: float, y: float) -> bool:
+        """检查点是否在组件内（使用局部坐标系，支持浮点数坐标）"""
         return (0 <= x <= self.width and 
                 0 <= y <= self.height)
     
-    def get_absolute_position(self) -> Tuple[int, int]:
+    def get_absolute_position(self) -> Tuple[float, float]:
         """
         获取组件的绝对位置（相对于窗口客户区）
         
         Returns:
-            (x, y) 绝对坐标
+            (x, y) 绝对坐标（浮点数）
         """
-        abs_x = self.x
-        abs_y = self.y
+        abs_x: float = self.x
+        abs_y: float = self.y
         parent = self.parent
         while parent:
             abs_x += parent.x
