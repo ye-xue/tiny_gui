@@ -20,10 +20,10 @@ class Button(Component):
     def __init__(
         self, 
         text: Union[str, ReactiveValue] = "Button", 
-        type: ComponentType = ComponentType.DEFAULT,
+        type: Union[ComponentType, str] = ComponentType.DEFAULT,
         on_click: Callable = None,
         # ✅ 按钮尺寸（使用设计令牌）
-        size: ComponentSize = ComponentSize.DEFAULT,  # small, default, large
+        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,  # small, default, large
         # ✅ 所有主题参数都可以自定义（优先级高于size）
         height: int = None,
         padding_x: int = None,
@@ -44,8 +44,25 @@ class Button(Component):
     ):
         super().__init__(renderer=renderer, padding=padding, spacing=spacing)
         self.text = text
-        # ✅ 直接使用 Enum，不需要转换
-        self.button_type = type
+        
+        # ✅ 将字符串转换为 Enum，保持向后兼容
+        if isinstance(type, str):
+            try:
+                self.button_type = ComponentType(type.lower())
+            except ValueError:
+                print(f"⚠️  Warning: Invalid button type '{type}', using 'default' instead")
+                self.button_type = ComponentType.DEFAULT
+        else:
+            self.button_type = type
+        
+        # ✅ 将字符串转换为 Enum，保持向后兼容
+        if isinstance(size, str):
+            try:
+                size = ComponentSize(size.lower())
+            except ValueError:
+                print(f"⚠️  Warning: Invalid size '{size}', using 'default' instead")
+                size = ComponentSize.DEFAULT
+        
         self.size = size  # 按钮尺寸
         self.hovered = False
         self.pressed = False
@@ -297,7 +314,7 @@ class Button(Component):
         # ✅ 根据按钮类型获取颜色
         # 使用 Enum 作为键，直接映射到对应的颜色属性
         color_map = {
-            ComponentType.DEFAULT: DesignTokens.colors.text_regular,
+            ComponentType.DEFAULT: DesignTokens.colors.bg_white,
             ComponentType.PRIMARY: DesignTokens.colors.primary,
             ComponentType.SUCCESS: DesignTokens.colors.success,
             ComponentType.WARNING: DesignTokens.colors.warning,
@@ -353,7 +370,7 @@ class Button(Component):
                 lighter_rgb = tuple(int(c * 0.4 + 255 * 0.6) for c in base_rgb)
                 bg_color = lighter_rgb
                 text_color_hex = DesignTokens.colors.text_regular if self.button_type == ComponentType.DEFAULT else color_hex
-                border_color_hex = color_hex
+                border_color_hex = color_hex if self.button_type != ComponentType.DEFAULT else DesignTokens.colors.border_base
         else:
             # 普通按钮模式：有背景和边框
             if not self.enabled:
