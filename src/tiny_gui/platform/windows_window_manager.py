@@ -1595,11 +1595,44 @@ class WindowsWindowManager(IWindowManager):
             # 检测 Shift 和 Ctrl 键状态
             shift_pressed = (windll.user32.GetKeyState(0x10) & 0x8000) != 0  # VK_SHIFT
             ctrl_pressed = (windll.user32.GetKeyState(0x11) & 0x8000) != 0   # VK_CONTROL
+            alt_pressed = (windll.user32.GetKeyState(0x12) & 0x8000) != 0    # VK_MENU (Alt)
             
-            # ✅ 创建键盘事件
+            # ✅ 使用 ToUnicode 获取按键对应的字符
+            char = None
+            try:
+                # 准备缓冲区
+                buf = ctypes.create_unicode_buffer(5)
+                
+                # 获取当前键盘状态
+                keyboard_state = ctypes.create_string_buffer(256)
+                windll.user32.GetKeyboardState(keyboard_state)
+                
+                # 调用 ToUnicode 将虚拟键码转换为字符
+                result = windll.user32.ToUnicode(
+                    ctypes.c_uint(wparam),  # 虚拟键码
+                    ctypes.c_uint(lparam >> 16 & 0xFF),  # 扫描码
+                    keyboard_state,  # 键盘状态
+                    buf,  # 输出缓冲区
+                    ctypes.c_int(5),  # 缓冲区大小
+                    ctypes.c_uint(0)  # 标志
+                )
+                
+                if result > 0:
+                    char = buf.value
+            except Exception as e:
+                # 如果转换失败，char 保持为 None
+                pass
+            
+            # ✅ 创建键盘事件，包含字符信息
             event = KeyEventType(
                 EventType.KEY_DOWN,
-                KeyEvent(key_code=wparam, shift=shift_pressed, ctrl=ctrl_pressed),
+                KeyEvent(
+                    key_code=wparam,
+                    char=char,
+                    shift=shift_pressed,
+                    ctrl=ctrl_pressed,
+                    alt=alt_pressed
+                ),
                 source=hwnd
             )
             

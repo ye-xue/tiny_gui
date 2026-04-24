@@ -80,6 +80,81 @@ class KeyEvent:
     @property
     def is_shift_pressed(self) -> bool:
         return self.shift
+    
+    @property
+    def key_name(self) -> str:
+        """获取按键名称（如 'A', 'Enter', 'Backspace' 等）"""
+        # 常见虚拟键码映射
+        key_names = {
+            8: 'Backspace',
+            9: 'Tab',
+            13: 'Enter',
+            16: 'Shift',
+            17: 'Ctrl',
+            18: 'Alt',
+            20: 'CapsLock',
+            27: 'Escape',
+            32: 'Space',
+            33: 'PageUp',
+            34: 'PageDown',
+            35: 'End',
+            36: 'Home',
+            37: 'ArrowLeft',
+            38: 'ArrowUp',
+            39: 'ArrowRight',
+            40: 'ArrowDown',
+            45: 'Insert',
+            46: 'Delete',
+            91: 'Meta',  # Windows键
+            112: 'F1',
+            113: 'F2',
+            114: 'F3',
+            115: 'F4',
+            116: 'F5',
+            117: 'F6',
+            118: 'F7',
+            119: 'F8',
+            120: 'F9',
+            121: 'F10',
+            122: 'F11',
+            123: 'F12',
+        }
+        
+        if self.key_code in key_names:
+            return key_names[self.key_code]
+        
+        # 对于字母和数字键，直接返回对应字符
+        if 65 <= self.key_code <= 90:  # A-Z
+            return chr(self.key_code)
+        elif 48 <= self.key_code <= 57:  # 0-9
+            return chr(self.key_code)
+        
+        # 其他情况返回未知
+        return f'Key_{self.key_code}'
+    
+    @property
+    def character(self) -> Optional[str]:
+        """获取实际输入的字符（考虑修饰键）"""
+        if self.char:
+            return self.char
+        
+        # 只有标准的可打印ASCII字符才返回character
+        # 排除功能键、方向键等特殊键
+        # 字母 A-Z (65-90), 数字 0-9 (48-57), 常见符号 (32-47, 58-64, 91-96, 123-126)
+        # 但要排除方向键(37-40)、Insert(45)、Delete(46)等
+        if (65 <= self.key_code <= 90 or  # A-Z
+            48 <= self.key_code <= 57 or  # 0-9
+            (32 <= self.key_code <= 47 and self.key_code not in [37, 38, 39, 40]) or  # 空格和符号，排除方向键
+            58 <= self.key_code <= 64 or  # 符号
+            91 <= self.key_code <= 96 or  # 符号
+            123 <= self.key_code <= 126): # 符号
+            char = chr(self.key_code)
+            # 如果按下Shift，转换为大写（针对字母）
+            if self.shift and 97 <= self.key_code <= 122:  # a-z
+                return char.upper()
+            return char
+        
+        return None
 
 
 @dataclass

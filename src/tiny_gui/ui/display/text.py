@@ -96,6 +96,11 @@ class Text(Component):
         self._is_dragging = False
         self._drag_start_pos = 0
         
+        # ✅ 双击/三击检测
+        self._last_click_time = 0
+        self._last_click_pos = -1
+        self._click_count = 0
+        
         # 注册鼠标事件
         if self.selectable:
             self.on(EventType.MOUSE_DOWN, lambda e: self._handle_mouse_down(e))
@@ -410,7 +415,7 @@ class Text(Component):
             renderer.release_measure_context(hwnd, context)
     
     def _handle_mouse_down(self, event):
-        """处理鼠标按下 - 开始选择"""
+        """处理鼠标按下 - 开始选择（支持单击、双击、三击）"""
         if not self.selectable or not hasattr(event, 'mouse') or not event.mouse:
             return
         
@@ -427,16 +432,45 @@ class Text(Component):
                 if self.has_selection():
                     self._copy_to_clipboard()
             else:
-                # 左键点击：开始拖拽选择（支持多行）
-                new_pos = self._get_cursor_pos_from_xy(rel_x, rel_y)
-                self._is_dragging = True
-                self._drag_start_pos = new_pos
-                self.selection_start = new_pos
-                self.selection_end = new_pos
-                self._trigger_repaint()
+                # 左键点击：检测单击/双击/三击
+                import time
+                current_time = time.time()
                 
-                # ✅ 请求焦点，自动清除其他组件的焦点
-                focus_manager.request_focus(self)
+                # 计算点击位置的字符索引（支持多行）
+                new_pos = self._get_cursor_pos_from_xy(rel_x, rel_y)
+                
+                # ✅ 检测双击/三击（500ms内点击同一位置）
+                is_double_click = (current_time - self._last_click_time < 0.5 and 
+                                  new_pos == self._last_click_pos)
+                
+                if is_double_click:
+                    self._click_count += 1
+                else:
+                    self._click_count = 1
+                
+                if self._click_count >= 3:
+                    # 三击：全选
+                    self._select_all()
+                    focus_manager.request_focus(self)
+                    self._click_count = 0  # 重置计数
+                elif self._click_count == 2:
+                    # 双击：选中单词或行
+                    self._select_word_at(new_pos)
+                    focus_manager.request_focus(self)
+                else:
+                    # 单击：开始拖拽选择（支持多行）
+                    self._is_dragging = True
+                    self._drag_start_pos = new_pos
+                    self.selection_start = new_pos
+                    self.selection_end = new_pos
+                    self._trigger_repaint()
+                    
+                    # ✅ 请求焦点，自动清除其他组件的焦点
+                    focus_manager.request_focus(self)
+                
+                # 更新双击检测状态
+                self._last_click_time = current_time
+                self._last_click_pos = new_pos
                 
                 # ✅ 停止事件传播，防止触发父容器的滚动
                 event.stop_propagation()
@@ -479,12 +513,12 @@ class Text(Component):
     
     def _handle_key_down(self, event):
         """
-        处理键盘按下事件 - 支持 Ctrl+C 复制
+        处理键盘按下事件 - 支持 Ctrl+C 复制和 Ctrl+A 全选
         
         Args:
             event: 键盘事件 (KeyEventType)
         """
-        if not self.has_selection() or not self.selectable:
+        if not self.selectable:
             return
         
         # ✅ 键盘事件数据在 event.key 中（不是 event.keyboard）
@@ -493,14 +527,23 @@ class Text(Component):
         
         key_data = event.key
         
-        # ✅ 检查是否是 Ctrl+C (Windows/Linux) 或 Cmd+C (Mac)
+        # ✅ 检查快捷键
         ctrl_pressed = getattr(key_data, 'ctrl', False)
-        key_code = getattr(key_data, 'key_code', 0)
         
-        # C 键的虚拟键码是 67
-        if ctrl_pressed and key_code == 67:
-            # 执行复制
-            self._copy_to_clipboard()
+        # 使用按键名称而不是键码，更直观易读
+        key_name = getattr(key_data, 'key_name', '')
+        
+        # Ctrl+A 全选
+        if ctrl_pressed and key_name == 'A':
+            self._select_all()
+            event.stop_propagation()
+            return
+        
+        # Ctrl+C 复制（需要有选择）
+        if ctrl_pressed and key_name == 'C':
+            if self.has_selection():
+                # 执行复制
+                self._copy_to_clipboard()
             # ✅ 停止事件传播，防止其他组件处理
             event.stop_propagation()
     
@@ -540,6 +583,77 @@ class Text(Component):
                     print(f"[TEXT] Copied '{selected_text}' to clipboard")
                 else:
                     print(f"[TEXT] Failed to copy to clipboard")
+    
+    def _select_all(self):
+        """全选文本"""
+        text_str = self._get_text()
+        text_len = len(text_str)
+        if text_len > 0:
+            self.selection_start = 0
+            self.selection_end = text_len
+            self._trigger_repaint()
+    
+    def _select_word_at(self, pos: int):
+        """
+        选中光标位置的单词或行
+        
+        Args:
+            pos: 字符位置索引
+        """
+        text_str = self._get_text()
+        if not text_str or pos < 0 or pos > len(text_str):
+            return
+        
+        # ✅ 如果 _lines 还未初始化，先按换行符分割
+        if not self._lines:
+            self._lines = text_str.split('\n')
+        
+        # ✅ 多行文本：先确定点击的是哪一行
+        # 计算 pos 所在的行
+        char_index = 0
+        clicked_line_idx = 0
+        clicked_line_start = 0
+        clicked_line_end = 0
+        
+        for line_idx, line in enumerate(self._lines):
+            line_len = len(line) + 1  # +1 是因为有换行符
+            if char_index <= pos < char_index + line_len:
+                clicked_line_idx = line_idx
+                clicked_line_start = char_index
+                clicked_line_end = char_index + len(line)
+                break
+            char_index += line_len
+        else:
+            # 如果没有找到，说明pos在最后一行之后
+            clicked_line_idx = len(self._lines) - 1
+            clicked_line_start = char_index - len(self._lines[-1]) - 1
+            clicked_line_end = char_index - 1
+        
+        # 在该行内查找单词边界
+        line_text = self._lines[clicked_line_idx]
+        pos_in_line = pos - clicked_line_start
+        
+        # 如果点击位置超出该行长度，选中整行
+        if pos_in_line >= len(line_text):
+            self.selection_start = clicked_line_start
+            self.selection_end = clicked_line_end
+            self._trigger_repaint()
+            return
+        
+        # 向左查找单词边界（以空格、标点为分隔）
+        start = pos_in_line
+        while start > 0 and not line_text[start - 1].isspace() and line_text[start - 1] not in '.,;:!?()[]{}':
+            start -= 1
+        
+        # 向右查找单词边界
+        end = pos_in_line
+        while end < len(line_text) and not line_text[end].isspace() and line_text[end] not in '.,;:!?()[]{}':
+            end += 1
+        
+        # 设置选择范围（转换为全局索引）
+        self.selection_start = clicked_line_start + start
+        self.selection_end = clicked_line_start + end
+        self._trigger_repaint()
     
     def render(self, context: IGraphicsContext):
         """渲染文本（支持选择高亮和多行）- 绘制参数由渲染层自动缩放"""

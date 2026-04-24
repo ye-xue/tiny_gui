@@ -326,36 +326,37 @@ class Input(Component):
         if not self.focused or not hasattr(event, 'key'):
             return
         
-        key_code = event.key.key_code if hasattr(event.key, 'key_code') else 0
-        shift = event.key.shift if hasattr(event.key, 'shift') else False
-        ctrl = event.key.ctrl if hasattr(event.key, 'ctrl') else False
+        key_data = event.key
+        key_name = getattr(key_data, 'key_name', '')
+        shift = getattr(key_data, 'shift', False)
+        ctrl = getattr(key_data, 'ctrl', False)
+        character = getattr(key_data, 'character', None)
         
         # 处理特殊键
-        if key_code == 8:  # Backspace
+        if key_name == 'Backspace':
             self._handle_backspace()
-        elif key_code == 46:  # Delete
+        elif key_name == 'Delete':
             self._handle_delete()
-        elif key_code == 37:  # Left Arrow
+        elif key_name == 'ArrowLeft':
             self._move_cursor_left(shift)
-        elif key_code == 39:  # Right Arrow
+        elif key_name == 'ArrowRight':
             self._move_cursor_right(shift)
-        elif key_code == 36:  # Home
+        elif key_name == 'Home':
             self._move_cursor_home(shift)
-        elif key_code == 35:  # End
+        elif key_name == 'End':
             self._move_cursor_end(shift)
-        elif key_code == 65 and ctrl:  # Ctrl+A 全选
+        elif key_name == 'A' and ctrl:  # Ctrl+A 全选
             self._select_all()
-        elif key_code == 67 and ctrl:  # Ctrl+C 复制
+        elif key_name == 'C' and ctrl:  # Ctrl+C 复制
             self._copy_to_clipboard()
-        elif key_code == 86 and ctrl:  # Ctrl+V 粘贴
+        elif key_name == 'V' and ctrl:  # Ctrl+V 粘贴
             self._paste_from_clipboard()
-        elif key_code == 88 and ctrl:  # Ctrl+X 剪切
+        elif key_name == 'X' and ctrl:  # Ctrl+X 剪切
             self._cut_to_clipboard()
-        elif key_code == 13:  # Enter
+        elif key_name == 'Enter':
             pass  # 可以触发提交事件
-        elif 32 <= key_code <= 126:  # 可打印字符
-            char = chr(key_code)
-            self._insert_char(char)
+        elif character:  # 可打印字符
+            self._insert_char(character)
         
         # 更新 IME 窗口位置
         self._set_ime_window_position()
