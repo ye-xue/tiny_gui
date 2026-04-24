@@ -3,11 +3,12 @@ Text 组件
 """
 
 from typing import List, Optional, Tuple, Callable, Any, Union
+from enum import Enum
 from ..core import Component, BoxConstraints
 from ...platform import PlatformRenderer, PlatformWindowManager
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
-from ...theme import DesignTokens
+from ...theme import DesignTokens, ComponentSize, ComponentType
 from ...core.reactive_enhanced import Signal, Computed, ReactiveValue
 from ...core.focus_manager import focus_manager
 
@@ -18,29 +19,76 @@ class Text(Component):
     def __init__(
         self, 
         text: Union[str, ReactiveValue] = "", 
-        type: str = "default", 
-        font_size: int = None,  # ✅ 默认为None，使用主题配置
+        # ✅ 文本类型（使用设计令牌）
+        type: Union[ComponentType, str] = ComponentType.DEFAULT,  # default, primary, success, warning, danger, info
+        # ✅ 文本尺寸（使用设计令牌）
+        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,  # small, default, large
+        # ✅ 所有主题参数都可以自定义（优先级高于size）
+        font_size: int = None,
         bold: bool = False, 
-        max_width: Optional[int] = None, 
+        max_width: Optional[int] = None,  # 最大宽度，用于控制换行
+        wrap: bool = True,  # ✅ 是否启用自动换行
         selectable: bool = True,
         # 基类参数
         renderer=None,
         padding: int = None,     # ✅ 默认为None，使用主题配置
         spacing: int = None      # ✅ 默认为None，使用主题配置
     ):
-        # ✅ 使用设计令牌或自定义参数
-        actual_font_size = font_size if font_size is not None else DesignTokens.typography.FONT_SIZE_BASE
+        # ✅ 将 type 字符串转换为 Enum，保持向后兼容
+        if isinstance(type, str):
+            try:
+                self.text_type = ComponentType(type.lower())
+            except ValueError:
+                print(f"⚠️  Warning: Invalid text type '{type}', using 'default' instead")
+                self.text_type = ComponentType.DEFAULT
+        else:
+            self.text_type = type
+        
+        # ✅ 将 size 字符串转换为 Enum，保持向后兼容
+        if isinstance(size, str):
+            try:
+                size = ComponentSize(size.lower())
+            except ValueError:
+                print(f"⚠️  Warning: Invalid size '{size}', using 'default' instead")
+                size = ComponentSize.DEFAULT
+        
+        self.size = size  # 文本尺寸
+        
+        # ✅ 根据size参数设置默认值（可被自定义参数覆盖）
+        size_config = {
+            ComponentSize.SMALL: {
+                'font_size': DesignTokens.typography.FONT_SIZE_SM,
+            },
+            ComponentSize.DEFAULT: {
+                'font_size': DesignTokens.typography.FONT_SIZE_BASE,
+            },
+            ComponentSize.LARGE: {
+                'font_size': DesignTokens.typography.FONT_SIZE_MD,
+            }
+        }
+        
+        # ✅ 验证 size 参数
+        if size not in size_config:
+            print(f"⚠️  Warning: Invalid size '{size}', using 'default' instead")
+            size = ComponentSize.DEFAULT
+        
+        # 获取对应尺寸的配置
+        config = size_config[size]
+        
+        # ✅ 使用设计令牌或自定义参数，自定义参数优先级更高
+        actual_font_size = font_size if font_size is not None else config['font_size']
         actual_padding = padding if padding is not None else DesignTokens.spacing.SPACING_2
         actual_spacing = spacing if spacing is not None else DesignTokens.spacing.SPACING_2
         
         super().__init__(renderer=renderer, padding=actual_padding, spacing=actual_spacing)
         self.text = text
-        self.text_type = type
         self.font_size = actual_font_size
         self.bold = bold
         self.max_width = max_width
+        self.wrap = wrap  # ✅ 是否启用自动换行
         self.selectable = selectable  # 是否可选择
         self._measured_size = None  # 缓存测量的文本大小
+        self._lines = []  # ✅ 缓存分行后的文本行
         
         # 选择相关
         self.selection_start = -1
@@ -53,6 +101,8 @@ class Text(Component):
             self.on(EventType.MOUSE_DOWN, lambda e: self._handle_mouse_down(e))
             self.on(EventType.MOUSE_MOVE, lambda e: self._handle_mouse_move(e))
             self.on(EventType.MOUSE_UP, lambda e: self._handle_mouse_up(e))
+            # ✅ 注册键盘事件，支持 Ctrl+C 复制
+            self.on(EventType.KEY_DOWN, lambda e: self._handle_key_down(e))
         
         # 注册到焦点管理器
         focus_manager.register(self)
@@ -60,11 +110,13 @@ class Text(Component):
         # 如果是响应式文本，订阅变化（支持Signal和Computed）
         if isinstance(text, ReactiveValue):
             def on_text_change(v):
+                self._measured_size = None  # ✅ 清除测量缓存
+                self._lines = []  # ✅ 清除分行缓存
                 self.mark_layout_dirty()  # 标记布局需要重新计算
                 self._trigger_repaint()  # 触发重绘
             self.subscribe_reactive(text, on_text_change)
     
-    def layout(self, constraints: BoxConstraints) -> Tuple[int, int]:
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         """重写布局方法，使用精确测量而不是估算"""
         # 获取文本值（支持普通字符串、Signal、Computed）
         if isinstance(self.text, ReactiveValue):
@@ -91,9 +143,9 @@ class Text(Component):
         
         # 如果已经精确测量过，标记布局完成
         self._layout_done = True
-        return self.width, self.height
+        return (self.width, self.height)
     
-    def get_preferred_size(self) -> Tuple[int, int]:
+    def get_preferred_size(self) -> Tuple[float, float]:
         """文本首选大小（优先使用精确测量值）"""
         # 如果已经测量过，始终返回缓存值（保证稳定性）
         if self._measured_size:
@@ -109,17 +161,92 @@ class Text(Component):
         estimated_width = chinese_chars * 20 + other_chars * 10 + 30
         width = max(60, estimated_width)
         height = self.font_size + 16
-        return (width, height)
+        return (float(width), float(height))
     
-    def measure_with_context(self, context: 'IGraphicsContext') -> Tuple[int, int]:
+    def _wrap_text(self, text_str: str, context: 'IGraphicsContext', max_width: float) -> list:
         """
-        使用图形上下文精确测量文本大小
+        将文本按最大宽度分行（支持手动换行符）
+        
+        Args:
+            text_str: 原始文本
+            context: 图形上下文
+            max_width: 最大宽度（逻辑像素）
+        
+        Returns:
+            分行后的文本列表
+        """
+        if not self.wrap or not hasattr(context, 'measure_text'):
+            return [text_str]
+        
+        font = Font(size=self.font_size, weight=700 if self.bold else 400)
+        all_lines = []
+        
+        # ✅ 首先按换行符分割成段落
+        paragraphs = text_str.split('\n')
+        
+        for paragraph in paragraphs:
+            # 对每个段落进行自动换行处理
+            if not paragraph:
+                # 空行（连续的\n）
+                all_lines.append("")
+                continue
+            
+            lines = []
+            current_line = ""
+            
+            # 按空格、标点符号等自然断点分割
+            # 首先尝试按空格分割（英文），如果没有空格则按字符分割（中文）
+            words = paragraph.split(' ') if ' ' in paragraph else list(paragraph)
+            
+            for word in words:
+                # 测试当前行加上这个词的宽度
+                test_line = current_line + (' ' if current_line and ' ' in paragraph else '') + word
+                test_width, _ = context.measure_text(test_line, font)
+                
+                if test_width <= max_width:
+                    # 可以放入当前行
+                    current_line = test_line
+                else:
+                    # 需要换行
+                    if current_line:
+                        lines.append(current_line)
+                    
+                    # 如果单个词就超过最大宽度，强制截断
+                    word_width, _ = context.measure_text(word, font)
+                    if word_width > max_width and len(word) > 1:
+                        # 逐字符分割长词
+                        char_line = ""
+                        for char in word:
+                            test_char_line = char_line + char
+                            char_width, _ = context.measure_text(test_char_line, font)
+                            if char_width <= max_width:
+                                char_line = test_char_line
+                            else:
+                                if char_line:
+                                    lines.append(char_line)
+                                char_line = char
+                        current_line = char_line
+                    else:
+                        current_line = word
+            
+            # 添加段落的最后一行
+            if current_line:
+                lines.append(current_line)
+            
+            # 将当前段落的所有行添加到总列表中
+            all_lines.extend(lines)
+        
+        return all_lines if all_lines else [text_str]
+    
+    def measure_with_context(self, context: 'IGraphicsContext') -> Tuple[float, float]:
+        """
+        使用图形上下文精确测量文本大小（支持多行）
         
         Args:
             context: 图形上下文
         
         Returns:
-            (宽度, 高度) 包含内边距
+            (宽度, 高度) 包含内边距（浮点数）
         """
         if self._measured_size:
             return self._measured_size
@@ -132,18 +259,49 @@ class Text(Component):
         # ✅ 字体大小使用逻辑像素，渲染层会自动缩放
         font = Font(size=self.font_size, weight=700 if self.bold else 400)
         
-        # 精确测量（渲染层会返回逻辑像素）
-        measured_width, measured_height = context.measure_text(text_str, font)
-        
-        # ✅ 添加内边距（逻辑像素）
+        # ✅ 计算最大可用宽度
         padding_x = 10
         padding_y = 4
-        new_width = measured_width + padding_x * 2
-        new_height = measured_height + padding_y * 2
         
-        print(f"[MEASURE] text='{text_str[:30]}...', text_only=({measured_width:.2f}, {measured_height:.2f}), with_padding=({new_width:.2f}, {new_height:.2f})")
+        if self.max_width is not None:
+            max_content_width = self.max_width - padding_x * 2
+        elif self.width > 0:
+            max_content_width = self.width - padding_x * 2
+        else:
+            max_content_width = float('inf')
         
-        self._measured_size = (new_width, new_height)
+        # ✅ 如果需要换行且有宽度限制，进行分行处理
+        if self.wrap and max_content_width != float('inf'):
+            self._lines = self._wrap_text(text_str, context, max_content_width)
+            
+            # 测量每一行的宽度，取最大值
+            max_line_width = 0
+            line_height = 0
+            for line in self._lines:
+                if line:  # 非空行
+                    line_width, h = context.measure_text(line, font)
+                    max_line_width = max(max_line_width, line_width)
+                    line_height = h
+                else:  # 空行，使用默认行高
+                    line_height = self.font_size + 8
+            
+            # 总高度 = 所有行高度之和 + 上下padding
+            total_width = max_line_width + padding_x * 2
+            total_height = sum(
+                (context.measure_text(line, font)[1] if line else self.font_size + 8)
+                for line in self._lines
+            ) + padding_y * 2
+            
+            print(f"[MEASURE WRAP] lines={len(self._lines)}, max_width={max_line_width:.2f}, total=({total_width:.2f}, {total_height:.2f})")
+        else:
+            # 不换行或无宽度限制，单行显示
+            self._lines = [text_str]
+            measured_width, measured_height = context.measure_text(text_str, font)
+            total_width = measured_width + padding_x * 2
+            total_height = measured_height + padding_y * 2
+            print(f"[MEASURE] text='{text_str[:30]}...', text_only=({measured_width:.2f}, {measured_height:.2f}), with_padding=({total_width:.2f}, {total_height:.2f})")
+        
+        self._measured_size = (total_width, total_height)
         return self._measured_size
     
     def _get_text(self) -> str:
@@ -154,62 +312,102 @@ class Text(Component):
         """是否有选中文本"""
         return self.selection_start != -1 and self.selection_end != -1
     
-    def _get_cursor_pos_from_x(self, x: int) -> int:
-        """根据 x 坐标计算光标位置"""
-        dpi_scale = self.get_dpi_scale()
+    def _get_cursor_pos_from_xy(self, x: float, y: float) -> int:
+        """
+        根据 x, y 坐标计算光标位置（支持多行）
+        
+        Args:
+            x: X坐标（相对于组件）
+            y: Y坐标（相对于组件）
+        
+        Returns:
+            光标位置（字符索引）
+        """
         text_str = self._get_text()
         
         # 如果没有文本，返回 0
-        if not text_str:
+        if not text_str or not self._lines:
             return 0
         
-        # ✅ x 已经是逻辑像素，不需要缩放
-        padding_left = 10
-        click_offset = x - padding_left
+        padding_x = 10
+        padding_y = 4
         
-        # 如果点击位置在文本开始之前
-        if click_offset <= 0:
-            return 0
-        
-        # 获取父窗口和渲染器
+        # ✅ 获取父窗口和渲染器
         parent = self.parent
         while parent and not hasattr(parent, 'hwnd'):
             parent = parent.parent
         
-        if parent and hasattr(parent, 'hwnd') and hasattr(parent, 'renderer'):
-            renderer = parent.renderer
-            hwnd = parent.hwnd
+        if not (parent and hasattr(parent, 'hwnd') and hasattr(parent, 'renderer')):
+            # 降级方案：使用固定宽度估算
+            char_width = 10
+            line_height = self.font_size + 8
+            line_idx = max(0, min(len(self._lines) - 1, int((y - padding_y) / line_height)))
+            click_offset = x - padding_x
+            pos_in_line = max(0, min(len(self._lines[line_idx]), click_offset // char_width))
             
-            # 创建测量 context
-            context = renderer.create_measure_context(hwnd)
-            try:
-                font = Font(size=self.font_size, weight=700 if self.bold else 400)
-                widths = context.measure_text_cumulative(text_str, font)
-                
-                # 遍历每个字符位置，找到点击位置落在哪个字符内部
-                for i in range(len(text_str)):
-                    char_start = widths[i]
-                    char_end = widths[i + 1]
-                    char_mid = (char_start + char_end) / 2
-                    
-                    if click_offset < char_start:
-                        return i
-                    
-                    if click_offset <= char_end:
-                        if click_offset < char_mid:
-                            return i
-                        else:
-                            return i + 1
-                
-                # 点击位置在所有字符之后
-                return len(text_str)
-            finally:
-                renderer.release_measure_context(hwnd, context)
+            # 计算全局字符索引
+            global_pos = sum(len(line) for line in self._lines[:line_idx]) + pos_in_line
+            return global_pos
         
-        # ✅ 降级方案：使用固定宽度估算（逻辑像素）
-        char_width = 10
-        pos = max(0, min(len(text_str), click_offset // char_width))
-        return pos
+        renderer = parent.renderer
+        hwnd = parent.hwnd
+        
+        # 创建测量 context
+        context = renderer.create_measure_context(hwnd)
+        try:
+            font = Font(size=self.font_size, weight=700 if self.bold else 400)
+            
+            # 确定点击的是哪一行
+            line_height = 0
+            current_y = padding_y
+            clicked_line_idx = 0
+            
+            for i, line in enumerate(self._lines):
+                if line:  # 非空行
+                    _, h = context.measure_text(line, font)
+                    line_height = h
+                else:  # 空行，使用默认行高
+                    line_height = self.font_size + 8
+                
+                if current_y <= y < current_y + line_height:
+                    clicked_line_idx = i
+                    break
+                current_y += line_height
+            else:
+                # 如果 y 超出所有行，使用最后一行
+                clicked_line_idx = len(self._lines) - 1
+            
+            # 在选中的行中确定字符位置
+            clicked_line = self._lines[clicked_line_idx]
+            click_offset = x - padding_x
+            
+            # 如果点击位置在文本开始之前
+            if click_offset <= 0:
+                # 返回该行的第一个字符的全局索引
+                return sum(len(line) for line in self._lines[:clicked_line_idx])
+            
+            widths = context.measure_text_cumulative(clicked_line, font)
+            
+            # 遍历每个字符位置，找到点击位置落在哪个字符内部
+            for i in range(len(clicked_line)):
+                char_start = widths[i]
+                char_end = widths[i + 1]
+                char_mid = (char_start + char_end) / 2
+                
+                if click_offset < char_start:
+                    # 返回该字符的全局索引
+                    return sum(len(line) for line in self._lines[:clicked_line_idx]) + i
+                
+                if click_offset <= char_end:
+                    if click_offset < char_mid:
+                        return sum(len(line) for line in self._lines[:clicked_line_idx]) + i
+                    else:
+                        return sum(len(line) for line in self._lines[:clicked_line_idx]) + i + 1
+            
+            # 点击位置在该行所有字符之后
+            return sum(len(line) for line in self._lines[:clicked_line_idx + 1])
+        finally:
+            renderer.release_measure_context(hwnd, context)
     
     def _handle_mouse_down(self, event):
         """处理鼠标按下 - 开始选择"""
@@ -229,8 +427,8 @@ class Text(Component):
                 if self.has_selection():
                     self._copy_to_clipboard()
             else:
-                # 左键点击：开始拖拽选择
-                new_pos = self._get_cursor_pos_from_x(rel_x)
+                # 左键点击：开始拖拽选择（支持多行）
+                new_pos = self._get_cursor_pos_from_xy(rel_x, rel_y)
                 self._is_dragging = True
                 self._drag_start_pos = new_pos
                 self.selection_start = new_pos
@@ -244,16 +442,17 @@ class Text(Component):
                 event.stop_propagation()
     
     def _handle_mouse_move(self, event):
-        """处理鼠标移动 - 拖拽选择"""
+        """处理鼠标移动 - 拖拽选择（支持多行）"""
         if not self._is_dragging or not self.selectable:
             return
         
         if hasattr(event, 'mouse') and event.mouse:
             # ✅ event.mouse.x/y 已经是相对于 Text 的坐标（由 WindowManager 转换）
             rel_x = event.mouse.x
+            rel_y = event.mouse.y
             
-            # 计算当前光标位置
-            current_pos = self._get_cursor_pos_from_x(rel_x)
+            # 计算当前光标位置（支持多行）
+            current_pos = self._get_cursor_pos_from_xy(rel_x, rel_y)
             
             # 更新选择范围
             if current_pos != self._drag_start_pos:
@@ -276,6 +475,33 @@ class Text(Component):
         
         # ✅ 如果之前在拖拽，停止事件传播
         if was_dragging:
+            event.stop_propagation()
+    
+    def _handle_key_down(self, event):
+        """
+        处理键盘按下事件 - 支持 Ctrl+C 复制
+        
+        Args:
+            event: 键盘事件 (KeyEventType)
+        """
+        if not self.has_selection() or not self.selectable:
+            return
+        
+        # ✅ 键盘事件数据在 event.key 中（不是 event.keyboard）
+        if not hasattr(event, 'key') or not event.key:
+            return
+        
+        key_data = event.key
+        
+        # ✅ 检查是否是 Ctrl+C (Windows/Linux) 或 Cmd+C (Mac)
+        ctrl_pressed = getattr(key_data, 'ctrl', False)
+        key_code = getattr(key_data, 'key_code', 0)
+        
+        # C 键的虚拟键码是 67
+        if ctrl_pressed and key_code == 67:
+            # 执行复制
+            self._copy_to_clipboard()
+            # ✅ 停止事件传播，防止其他组件处理
             event.stop_propagation()
     
     def on_focus(self):
@@ -316,71 +542,100 @@ class Text(Component):
                     print(f"[TEXT] Failed to copy to clipboard")
     
     def render(self, context: IGraphicsContext):
-        """渲染文本（支持选择高亮）- 绘制参数由渲染层自动缩放"""
+        """渲染文本（支持选择高亮和多行）- 绘制参数由渲染层自动缩放"""
         # 获取文本值（支持普通字符串、Signal、Computed）
         if isinstance(self.text, ReactiveValue):
             text_str = str(self.text.value)
         else:
             text_str = str(self.text)
         
-        # ✅ 根据 type 参数获取对应的颜色
-        # 使用映射字典，将文本类型映射到对应的颜色属性
+        # ✅ 根据 text_type 参数获取对应的颜色
+        # 使用 Enum 作为键，直接映射到对应的颜色属性
         color_map = {
-            'default': DesignTokens.colors.text_regular,
-            'primary': DesignTokens.colors.primary,
-            'success': DesignTokens.colors.success,
-            'warning': DesignTokens.colors.warning,
-            'danger': DesignTokens.colors.danger,
-            'info': DesignTokens.colors.info,
+            ComponentType.DEFAULT: DesignTokens.colors.text_regular,
+            ComponentType.PRIMARY: DesignTokens.colors.primary,
+            ComponentType.SUCCESS: DesignTokens.colors.success,
+            ComponentType.WARNING: DesignTokens.colors.warning,
+            ComponentType.DANGER: DesignTokens.colors.danger,
+            ComponentType.INFO: DesignTokens.colors.info,
         }
         color_hex = color_map.get(self.text_type, DesignTokens.colors.text_regular)
         
-        rect = Rect(self.x, self.y, self.width, self.height)
-        
-        print(f"[RENDER] text='{text_str[:30]}...', rect=({rect.x:.1f}, {rect.y:.1f}, {rect.width:.2f}, {rect.height:.2f})")
+        print(f"[RENDER] text='{text_str[:30]}...', rect=({self.x:.1f}, {self.y:.1f}, {self.width:.2f}, {self.height:.2f})")
         
         # ✅ 直接使用逻辑像素，渲染层自动缩放
         font = Font(size=self.font_size, weight=700 if self.bold else 400)
         color_rgb = DesignTokens.colors.to_rgb(color_hex)
         color_obj = Color.from_tuple(color_rgb)
         
-        # 如果有选择，先绘制选中区域的背景
+        padding_x = 10
+        padding_y = 4
+        
+        # ✅ 如果有选择，先绘制选中区域的背景
         if self.has_selection() and self.selectable:
             start = min(self.selection_start, self.selection_end)
             end = max(self.selection_start, self.selection_end)
             
-            # 计算选中区域的矩形
-            sel_start_text = text_str[:start]
-            sel_text = text_str[start:end]
+            # ✅ 多行选择支持：计算每个字符的位置
+            char_positions = []  # 存储每个字符的 (x, y, width) 位置
+            current_y = self.y + padding_y
+            char_index = 0
             
-            if hasattr(context, 'measure_text'):
-                sel_start_width, _ = context.measure_text(sel_start_text, font)
-                sel_width, _ = context.measure_text(sel_text, font)
-            else:
-                # 降级：使用固定宽度
-                char_width = 10
-                sel_start_width = start * char_width
-                sel_width = (end - start) * char_width
+            for line_idx, line in enumerate(self._lines):
+                if line:  # 非空行
+                    line_width, line_height = context.measure_text(line, font)
+                    
+                    # 测量当前行中每个字符的位置
+                    for i, char in enumerate(line):
+                        char_before = line[:i]
+                        char_width, _ = context.measure_text(char, font)
+                        char_start_x, _ = context.measure_text(char_before, font)
+                        
+                        char_positions.append({
+                            'index': char_index,
+                            'x': self.x + padding_x + char_start_x,
+                            'y': current_y,
+                            'width': char_width,
+                            'height': line_height
+                        })
+                        char_index += 1
+                else:  # 空行
+                    line_height = self.font_size + 8
+                
+                current_y += line_height
             
-            # ✅ 绘制选中背景 - 不使用固定padding，直接使用测量的文本宽度
-            # text从self.x开始绘制（DrawText会自动左对齐）
-            sel_rect = Rect(
-                self.x + sel_start_width,   # 从测量到的文本位置开始
-                self.y,                      # 垂直方向与text相同
-                sel_width,                   # 使用测量的文本宽度
-                self.height                  # 高度与组件相同
-            )
-            # 使用主题选区颜色（浅蓝色）
-            sel_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.primary))
-            # 降低透明度：创建半透明版本
-            sel_color = Color(sel_color.r, sel_color.g, sel_color.b, 80)  # RGBA with alpha=80
-            context.draw_rectangle(sel_rect, fill_color=sel_color)
+            # 找到选中的字符并绘制背景
+            for pos in char_positions:
+                if start <= pos['index'] < end:
+                    sel_rect = Rect(
+                        pos['x'],
+                        pos['y'],
+                        pos['width'],
+                        pos['height']
+                    )
+                    # 使用主题选区颜色（浅蓝色）
+                    sel_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.primary))
+                    # 降低透明度：创建半透明版本
+                    sel_color = Color(sel_color.r, sel_color.g, sel_color.b, 80)
+                    context.draw_rectangle(sel_rect, fill_color=sel_color)
         
-        # 绘制文本
-        context.draw_text(
-            text_str,
-            rect,
-            font,
-            color_obj
-        )
+        # ✅ 渲染多行文本
+        current_y = self.y + padding_y
+        for line in self._lines:
+            if line:  # 非空行才绘制文本
+                line_rect = Rect(self.x + padding_x, current_y, self.width - padding_x * 2, self.height)
+                
+                context.draw_text(
+                    line,
+                    line_rect,
+                    font,
+                    color_obj
+                )
+                
+                # 移动到下一行
+                _, line_height = context.measure_text(line, font)
+            else:  # 空行，使用默认行高
+                line_height = self.font_size + 8
+            
+            current_y += line_height
 

@@ -2,6 +2,7 @@
 FocusManager - 统一的焦点管理器
 
 负责管理所有可聚焦组件的焦点状态，确保同一时间只有一个组件获得焦点。
+支持键盘事件分发到焦点组件。
 """
 
 from typing import Optional, Set
@@ -86,6 +87,22 @@ class FocusManager:
     def has_focus(self, component):
         """检查组件是否有焦点"""
         return self._focused_component is component
+    
+    def dispatch_keyboard_event(self, event):
+        """
+        将键盘事件分发给当前焦点组件
+        
+        Args:
+            event: 键盘事件对象
+            
+        Returns:
+            bool: 如果事件被处理返回 True，否则返回 False
+        """
+        if self._focused_component and hasattr(self._focused_component, 'handle_event'):
+            self._focused_component.handle_event(event)
+            # 检查事件是否被停止传播
+            return getattr(event, '_propagation_stopped', False)
+        return False
     
     def cleanup(self):
         """清理所有注册（用于测试或重置）"""

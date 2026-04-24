@@ -16,6 +16,12 @@ from .rendering import Rect
 from .events import Event, MouseEventType, KeyEventType, WindowEventType, PaintEvent, MouseEvent, KeyEvent, WindowEvent, EventType
 from .cursor import CursorType
 
+# ✅ 导入焦点管理器
+import sys
+import os
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..'))
+from tiny_gui.core.focus_manager import focus_manager
+
 
 # ==================== Windows API常量定义 ====================
 
@@ -1590,32 +1596,20 @@ class WindowsWindowManager(IWindowManager):
             shift_pressed = (windll.user32.GetKeyState(0x10) & 0x8000) != 0  # VK_SHIFT
             ctrl_pressed = (windll.user32.GetKeyState(0x11) & 0x8000) != 0   # VK_CONTROL
             
-            # 如果是 TextField 相关的按键，直接发送到焦点 TextField
-            # Backspace(8), Delete(46), Left(37), Right(39), Home(36), End(35)
-            # 以及 Ctrl+A(65), Ctrl+C(67), Ctrl+V(86), Ctrl+X(88)
-            textfield_keys = [8, 46, 37, 39, 36, 35, 65, 67, 86, 88]
-            
-            if key_code in textfield_keys or (ctrl_pressed and key_code in [65, 67, 86, 88]):
-                root = self._root_components.get(hwnd)
-                if root:
-                    text_field = self._find_focused_textfield(root)
-                    if text_field:
-                        # 创建 KEY_DOWN 事件（包含修饰键状态）
-                        event = KeyEventType(
-                            EventType.KEY_DOWN,
-                            KeyEvent(key_code=key_code, shift=shift_pressed, ctrl=ctrl_pressed),
-                            source=hwnd
-                        )
-                        event.target = text_field
-                        text_field.handle_event(event)
-                        return 0  # 已处理
-            
-            # 其他按键正常传递
-            return KeyEventType(
+            # ✅ 创建键盘事件
+            event = KeyEventType(
                 EventType.KEY_DOWN,
                 KeyEvent(key_code=wparam, shift=shift_pressed, ctrl=ctrl_pressed),
                 source=hwnd
             )
+            
+            # ✅ 通过 FocusManager 将键盘事件分发给焦点组件
+            # 平台代码不关心具体是什么组件，只负责分发
+            if focus_manager.dispatch_keyboard_event(event):
+                return 0  # 事件已被处理
+            
+            # 如果焦点组件没有处理，返回事件让其他机制处理
+            return event
         
         # WM_KEYUP = 0x0101
         elif msg == 0x0101:
