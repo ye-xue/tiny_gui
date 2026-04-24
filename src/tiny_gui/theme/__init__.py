@@ -14,7 +14,7 @@
   - 支持浅色/深色/自定义主题
 """
 
-from .tokens import DesignTokens
+from .tokens import DesignTokens, ComponentType, ComponentSize
 
 from .manager import (
     Theme,
@@ -29,6 +29,12 @@ from .manager import (
 __all__ = [
     # 设计令牌（统一访问接口）
     'DesignTokens',
+    
+    # 组件类型枚举
+    'ComponentType',
+    
+    # 组件尺寸枚举
+    'ComponentSize',
     
     # 主题管理
     'Theme',

@@ -2,6 +2,7 @@
 Message - 消息提示组件
 轻量级的全局反馈，自动消失
 支持多消息同时显示，新消息排列在旧消息下面
+每个消息可独立设置销毁时间和关闭按钮
 """
 
 from typing import Optional, List
@@ -23,14 +24,18 @@ class Message(Component):
         # 创建无限消息模式（所有消息直接上屏，不排队）
         message = Message(max_count=0)
         
-        # 显示成功消息
+        # 显示成功消息（使用默认配置）
         message.success("操作成功！")
         
-        # 显示错误消息
-        message.error("操作失败！")
+        # 显示错误消息（自定义销毁时间）
+        message.error("操作失败！", duration=5000)
         
-        # 自定义消息
-        message.show("提示信息", type="warning", duration=3000)
+        # 自定义消息（带关闭按钮）
+        message.show("提示信息", type="warning", duration=3000, closable=True)
+        
+        # 手动关闭指定消息
+        msg_id = message.show("重要通知", closable=True)
+        message.close(msg_id)  # 手动关闭
     """
     
     def __init__(
@@ -39,6 +44,7 @@ class Message(Component):
         position: str = "top",  # top, bottom
         max_count: int = 5,  # 最大同时显示的消息数量，0表示无限制
         spacing: int = 10,  # 消息之间的间距
+        closable: bool = False,  # 是否显示关闭按钮（默认配置）
         # 基类参数
         renderer=None,
         padding: int = 10
@@ -49,6 +55,7 @@ class Message(Component):
         self.position = position
         self.max_count = max_count
         self.message_spacing = spacing  # 消息之间的垂直间距
+        self.default_closable = closable  # 默认是否显示关闭按钮
         
         # 当前显示的消息列表（按显示顺序）
         self.active_messages: List[dict] = []
@@ -62,13 +69,16 @@ class Message(Component):
         # ✅ 定时器ID计数器（确保每个定时器ID唯一）
         self._timer_id_counter = 0
         
+        # ✅ 消息ID计数器（用于唯一标识每条消息）
+        self._message_id_counter = 0
+        
         # Z轴管理器
         self.zindex_manager = ZIndexManager()
         
         # 注册到Z轴管理器
         self.zindex_manager.register_component(self, layer_name='message')
     
-    def show(self, content: str, type: str = "info", duration: int = None):
+    def show(self, content: str, type: str = "info", duration: int = None, closable: bool = None) -> int:
         """
         显示消息
         
@@ -76,11 +86,21 @@ class Message(Component):
             content: 消息内容
             type: 消息类型 (success, warning, error, info)
             duration: 显示时长（毫秒），默认使用构造函数的duration
+            closable: 是否显示关闭按钮，默认使用构造函数的closable配置
+            
+        Returns:
+            消息ID，可用于手动关闭消息
         """
+        # 生成唯一消息ID
+        self._message_id_counter += 1
+        message_id = self._message_id_counter
+        
         msg = {
+            "id": message_id,
             "content": content,
             "type": type,
-            "duration": duration or self.duration,
+            "duration": duration if duration is not None else self.duration,
+            "closable": closable if closable is not None else self.default_closable,
             "timer_id": None,
             "hwnd": None
         }
@@ -95,22 +115,83 @@ class Message(Component):
         else:
             # 否则加入等待队列
             self.pending_messages.append(msg)
+        
+        return message_id
     
-    def success(self, content: str, duration: int = None):
-        """显示成功消息"""
-        self.show(content, type="success", duration=duration)
+    def close(self, message_id: int):
+        """
+        手动关闭指定消息
+        
+        Args:
+            message_id: 消息ID（由show方法返回）
+        """
+        # 查找并关闭指定消息
+        for msg in self.active_messages:
+            if msg["id"] == message_id:
+                self._close_message(msg)
+                return
+        
+        # 如果不在活跃消息中，检查等待队列
+        for msg in self.pending_messages:
+            if msg["id"] == message_id:
+                self.pending_messages.remove(msg)
+                return
     
-    def warning(self, content: str, duration: int = None):
-        """显示警告消息"""
-        self.show(content, type="warning", duration=duration)
+    def success(self, content: str, duration: int = None, closable: bool = None) -> int:
+        """
+        显示成功消息
+        
+        Args:
+            content: 消息内容
+            duration: 显示时长（毫秒）
+            closable: 是否显示关闭按钮
+            
+        Returns:
+            消息ID
+        """
+        return self.show(content, type="success", duration=duration, closable=closable)
     
-    def error(self, content: str, duration: int = None):
-        """显示错误消息"""
-        self.show(content, type="error", duration=duration)
+    def warning(self, content: str, duration: int = None, closable: bool = None) -> int:
+        """
+        显示警告消息
+        
+        Args:
+            content: 消息内容
+            duration: 显示时长（毫秒）
+            closable: 是否显示关闭按钮
+            
+        Returns:
+            消息ID
+        """
+        return self.show(content, type="warning", duration=duration, closable=closable)
     
-    def info(self, content: str, duration: int = None):
-        """显示信息消息"""
-        self.show(content, type="info", duration=duration)
+    def error(self, content: str, duration: int = None, closable: bool = None) -> int:
+        """
+        显示错误消息
+        
+        Args:
+            content: 消息内容
+            duration: 显示时长（毫秒）
+            closable: 是否显示关闭按钮
+            
+        Returns:
+            消息ID
+        """
+        return self.show(content, type="error", duration=duration, closable=closable)
+    
+    def info(self, content: str, duration: int = None, closable: bool = None) -> int:
+        """
+        显示信息消息
+        
+        Args:
+            content: 消息内容
+            duration: 显示时长（毫秒）
+            closable: 是否显示关闭按钮
+            
+        Returns:
+            消息ID
+        """
+        return self.show(content, type="info", duration=duration, closable=closable)
     
     def _show_next(self):
         """显示下一条消息"""
@@ -178,10 +259,14 @@ class Message(Component):
             parent = getattr(parent, 'parent', None)
         return None
     
+    def _handle_close_click(self, msg: dict):
+        """处理关闭按钮点击事件"""
+        self._close_message(msg)
+    
     def _create_message_components(self):
         """创建所有消息组件"""
         from ..layouts import Row, SizedBox
-        from ..display import Text
+        from ..display import Text, Button
         
         self._cached_message_components = []
         
@@ -211,12 +296,25 @@ class Message(Component):
             content_font_size = DesignTokens.typography.FONT_SIZE_BASE  # 14px
             icon_spacing = DesignTokens.spacing.SPACING_1  # 8px
             
+            # 构建消息内容行
+            children = [
+                Text(text=icon, font_size=icon_font_size, type=text_type),
+                SizedBox(width=icon_spacing),
+                Text(text=msg["content"], font_size=content_font_size, type=text_type)
+            ]
+            
+            # 如果消息可关闭，添加关闭按钮
+            if msg.get("closable", False):
+                children.extend([
+                    SizedBox(width=DesignTokens.spacing.SPACING_2),  # 16px间距
+                    Button(
+                        text="×",
+                        on_click=lambda m=msg: self._handle_close_click(m)
+                    )
+                ])
+            
             message_component = Row(
-                children=[
-                    Text(text=icon, font_size=icon_font_size, type=text_type),
-                    SizedBox(width=icon_spacing),
-                    Text(text=msg["content"], font_size=content_font_size, type=text_type)
-                ],
+                children=children,
                 spacing=0
             )
             
@@ -322,10 +420,10 @@ class Message(Component):
             
             # ✅ 从主题令牌获取消息类型对应的颜色
             color_map = {
-                "success": (DesignTokens.colors.SUCCESS_BG, DesignTokens.colors.SUCCESS_BORDER),
-                "warning": (DesignTokens.colors.WARNING_BG, DesignTokens.colors.WARNING_BORDER),
-                "error":   (DesignTokens.colors.DANGER_BG, DesignTokens.colors.DANGER_BORDER),
-                "info":    (DesignTokens.colors.INFO_BG, DesignTokens.colors.INFO_BORDER),
+                "success": (DesignTokens.colors.success_bg, DesignTokens.colors.success),
+                "warning": (DesignTokens.colors.warning_bg, DesignTokens.colors.warning),
+                "error":   (DesignTokens.colors.danger_bg, DesignTokens.colors.danger),
+                "info":    (DesignTokens.colors.info_bg, DesignTokens.colors.info),
             }
             
             bg_color_hex, border_color_hex = color_map.get(msg_type, color_map["info"])

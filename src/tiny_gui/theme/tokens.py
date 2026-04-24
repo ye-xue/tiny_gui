@@ -6,6 +6,68 @@
 参考：https://element-plus.org/zh-CN/guide/design.html
 """
 
+from typing import Tuple
+from enum import Enum
+
+
+# ==================== 组件类型枚举 (Component Type Enum) ====================
+
+class ComponentType(Enum):
+    """
+    组件类型枚举 - 用于按钮、标签等组件的类型定义
+    
+    用于限制类型名称，避免拼写错误，并提供更好的类型提示。
+    
+    使用示例：
+        from tiny_gui.theme.tokens import ComponentType
+        from tiny_gui.ui import Button
+        
+        # ✅ 推荐方式：直接使用 Enum（函数签名直接接收 ComponentType）
+        Button(text="确认", type=ComponentType.PRIMARY)
+        Button(text="取消", type=ComponentType.DEFAULT)
+        
+        # 类型比较（直接使用 Enum，不需要 .value）
+        if button_type == ComponentType.DANGER:
+            print("这是危险操作按钮")
+        
+        # 内部存储的也是 Enum，方便比较和判断
+        btn = Button(text="测试", type=ComponentType.SUCCESS)
+        if btn.button_type == ComponentType.SUCCESS:
+            print("匹配成功")
+    """
+    DEFAULT = 'default'   # 默认类型
+    PRIMARY = 'primary'   # 主要类型
+    SUCCESS = 'success'   # 成功类型
+    WARNING = 'warning'   # 警告类型
+    DANGER = 'danger'     # 危险类型
+    INFO = 'info'         # 信息类型
+
+
+# ==================== 组件尺寸枚举 (Component Size Enum) ====================
+
+class ComponentSize(Enum):
+    """
+    组件尺寸枚举 - 用于按钮、输入框等组件的尺寸定义
+    
+    用于限制尺寸名称，避免拼写错误，并提供更好的类型提示。
+    
+    使用示例：
+        from tiny_gui.theme.tokens import ComponentSize
+        from tiny_gui.ui import Button
+        
+        # ✅ 推荐方式：直接使用 Enum
+        Button(text="小按钮", size=ComponentSize.SMALL)
+        Button(text="默认按钮", size=ComponentSize.DEFAULT)
+        Button(text="大按钮", size=ComponentSize.LARGE)
+        
+        # 尺寸比较
+        if button_size == ComponentSize.LARGE:
+            print("这是大尺寸按钮")
+    """
+    SMALL = 'small'     # 小尺寸
+    DEFAULT = 'default' # 默认尺寸
+    LARGE = 'large'     # 大尺寸
+
 
 # ==================== 颜色系统 (Color System) ====================
 
@@ -415,7 +477,14 @@ class ColorAccessor:
         primary = DesignTokens.colors.primary
         text_color = DesignTokens.colors.text_primary
         rgb = DesignTokens.colors.to_rgb('#409EFF')
+        lighter = DesignTokens.colors.get_lighter_color(primary)  # 获取变亮版本
+        darker = DesignTokens.colors.get_darker_color(primary)    # 获取变暗版本
     """
+    
+    # ==================== 颜色变化因子 (Color Variation Factors) ====================
+    # 用于生成颜色的变亮/变暗版本，确保全局一致性
+    HOVER_LIGHTEN_FACTOR = 1.1          # 悬停状态 - 变亮 10%
+    PRESSED_DARKEN_FACTOR = 0.8         # 按下状态 - 变暗 20%
     
     def _get_color(self, name: str) -> str:
         """内部方法：从主题管理器获取颜色"""
@@ -540,7 +609,40 @@ class ColorAccessor:
             RGB 元组 (r, g, b)
         """
         return ColorTokens.to_rgb(color)
-
+    
+    def get_lighter_color(self, color_hex: str, factor: float = None) -> str:
+        """
+        获取颜色的变亮版本（用于悬停状态等）
+        
+        Args:
+            color_hex: 十六进制颜色值
+            factor: 变亮因子（>1），默认使用 HOVER_LIGHTEN_FACTOR
+        
+        Returns:
+            浅色版本的十六进制颜色值
+        """
+        if factor is None:
+            factor = self.HOVER_LIGHTEN_FACTOR
+        base_rgb = self.to_rgb(color_hex)
+        lighter_rgb = tuple(min(int(c * factor), 255) for c in base_rgb)
+        return f'#{lighter_rgb[0]:02x}{lighter_rgb[1]:02x}{lighter_rgb[2]:02x}'
+    
+    def get_darker_color(self, color_hex: str, factor: float = None) -> str:
+        """
+        获取颜色的变暗版本（用于按下状态等）
+        
+        Args:
+            color_hex: 十六进制颜色值
+            factor: 变暗因子（0-1），默认使用 PRESSED_DARKEN_FACTOR
+        
+        Returns:
+            深色版本的十六进制颜色值
+        """
+        if factor is None:
+            factor = self.PRESSED_DARKEN_FACTOR
+        base_rgb = self.to_rgb(color_hex)
+        darker_rgb = tuple(int(c * factor) for c in base_rgb)
+        return f'#{darker_rgb[0]:02x}{darker_rgb[1]:02x}{darker_rgb[2]:02x}'
 
 # ==================== 设计令牌导出 ====================
 

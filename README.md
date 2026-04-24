@@ -25,6 +25,11 @@
 - [🏛️ 架构原则](#️-架构原则)
 - [📦 组件库](#-组件库)
 - [🎨 主题系统](#-主题系统)
+  - [设计令牌系统](#设计令牌系统)
+  - [主题切换](#主题切换)
+  - [Z 轴管理器](#z-轴管理器)
+  - [组件类型枚举 (ComponentType)](#组件类型枚举-componenttype-)
+  - [组件尺寸枚举 (ComponentSize)](#组件尺寸枚举-componentsize-)
 - [⚡ 响应式系统](#-响应式系统)
 - [🌱 生命周期](#-生命周期)
 - [🧭 路由系统](#-路由系统)
@@ -66,6 +71,7 @@ python examples/quick_test.py
 
 ```python
 from tiny_gui.ui import Window, Text, Button, Column
+from tiny_gui.theme import ComponentType
 
 def on_click():
     print("按钮被点击！")
@@ -77,7 +83,7 @@ window = Window(
     child=Column(
         children=[
             Text(text="欢迎使用 Tiny GUI！", font_size=18),
-            Button(text="点击我", on_click=on_click, type="primary")
+            Button(text="点击我", on_click=on_click, type=ComponentType.PRIMARY)
         ],
         spacing=20,
         padding=40
@@ -345,6 +351,141 @@ message = Message(max_count=5, duration=3000)
 message.success("操作成功！")     # y=20
 message.warning("请注意！")       # y=104
 message.error("发生错误！")       # y=188
+```
+
+### 组件类型枚举 (ComponentType) ⭐
+
+使用 `ComponentType` 枚举来定义组件的类型，避免字符串拼写错误，提供更好的 IDE 支持。
+
+```python
+from tiny_gui.theme import ComponentType
+from tiny_gui.ui import Button
+
+# ✅ 推荐方式：直接使用 Enum
+Button(text="确认", type=ComponentType.PRIMARY)
+Button(text="取消", type=ComponentType.DEFAULT)
+Button(text="删除", type=ComponentType.DANGER)
+
+# ❌ 避免：使用字符串（容易拼写错误）
+Button(text="确认", type="primay")  # 拼写错误！
+```
+
+**可用的组件类型：**
+
+| 枚举值 | 说明 | 用途 |
+|--------|------|------|
+| `ComponentType.DEFAULT` | 默认类型 | 普通按钮、中性操作 |
+| `ComponentType.PRIMARY` | 主要类型 | 主要操作、强调按钮 |
+| `ComponentType.SUCCESS` | 成功类型 | 成功状态、确认操作 |
+| `ComponentType.WARNING` | 警告类型 | 警告提示、谨慎操作 |
+| `ComponentType.DANGER` | 危险类型 | 危险操作、删除按钮 |
+| `ComponentType.INFO` | 信息类型 | 信息提示、辅助操作 |
+
+**类型比较示例：**
+
+```python
+btn = Button(text="测试", type=ComponentType.DANGER)
+
+# ✅ 直接使用 Enum 进行比较
+if btn.button_type == ComponentType.DANGER:
+    print("这是危险操作按钮，需要二次确认")
+```
+
+### 组件尺寸枚举 (ComponentSize) ⭐
+
+使用 `ComponentSize` 枚举来定义组件的尺寸，确保尺寸一致性，避免硬编码。
+
+```python
+from tiny_gui.theme import ComponentSize
+from tiny_gui.ui import Button
+
+# ✅ 推荐方式：直接使用 Enum
+Button(text="小按钮", size=ComponentSize.SMALL)
+Button(text="默认按钮", size=ComponentSize.DEFAULT)
+Button(text="大按钮", size=ComponentSize.LARGE)
+
+# ❌ 避免：使用字符串（容易拼写错误）
+Button(text="小按钮", size="smal")  # 拼写错误！
+```
+
+**可用的组件尺寸：**
+
+| 枚举值 | 高度 | 字体大小 | 内边距 | 说明 |
+|--------|------|----------|--------|------|
+| `ComponentSize.SMALL` | 24px | 13px | 8px | 小尺寸，紧凑布局 |
+| `ComponentSize.DEFAULT` | 32px | 14px | 12px | 默认尺寸，标准布局 |
+| `ComponentSize.LARGE` | 40px | 16px | 16px | 大尺寸，突出显示 |
+
+**尺寸配置基于设计令牌：**
+
+```python
+# 内部自动使用 DesignTokens 配置
+size_config = {
+    ComponentSize.SMALL: {
+        'height': DesignTokens.size.HEIGHT_SMALL,    # 24px
+        'font_size': DesignTokens.typography.FONT_SIZE_SM,  # 13px
+        'padding_x': DesignTokens.spacing.SPACING_2   # 8px
+    },
+    ComponentSize.DEFAULT: {
+        'height': DesignTokens.size.HEIGHT_DEFAULT,   # 32px
+        'font_size': DesignTokens.typography.FONT_SIZE_BASE,  # 14px
+        'padding_x': DesignTokens.spacing.SPACING_3   # 12px
+    },
+    ComponentSize.LARGE: {
+        'height': DesignTokens.size.HEIGHT_LARGE,     # 40px
+        'font_size': DesignTokens.typography.FONT_SIZE_MD,  # 16px
+        'padding_x': DesignTokens.spacing.SPACING_4   # 16px
+    }
+}
+```
+
+**尺寸比较示例：**
+
+```python
+btn = Button(text="测试", size=ComponentSize.LARGE)
+
+# ✅ 直接使用 Enum 进行比较
+if btn.size == ComponentSize.LARGE:
+    print("这是大尺寸按钮")
+```
+
+### Enum 使用优势
+
+1. **类型安全**：编译时检查，避免运行时错误
+2. **IDE 自动补全**：输入 `ComponentType.` 后自动提示所有可用选项
+3. **防止拼写错误**：不需要记忆字符串，减少人为错误
+4. **重构友好**：修改枚举名称会同步更新所有引用
+5. **代码可读性**：`ComponentType.DANGER` 比 `'danger'` 更有语义
+6. **内部存储一致**：组件内部也存储 Enum，方便比较和判断
+
+### 最佳实践
+
+```python
+from tiny_gui.theme import ComponentType, ComponentSize
+from tiny_gui.ui import Button
+
+# ✅ 推荐：同时使用类型和尺寸 Enum
+Button(
+    text="确认删除",
+    type=ComponentType.DANGER,
+    size=ComponentSize.LARGE
+)
+
+# ✅ 推荐：在条件判断中使用 Enum
+def get_button_style(btn):
+    if btn.button_type == ComponentType.DANGER:
+        return "danger-style"
+    elif btn.button_type == ComponentType.PRIMARY:
+        return "primary-style"
+    else:
+        return "default-style"
+
+# ✅ 推荐：遍历所有类型创建按钮
+for comp_type in ComponentType:
+    Button(text=comp_type.name, type=comp_type)
+
+# ❌ 避免：混合使用字符串和 Enum
+Button(text="按钮", type="primary")  # 虽然兼容，但不推荐
 ```
 
 ---
