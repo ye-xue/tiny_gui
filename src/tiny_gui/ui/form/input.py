@@ -10,6 +10,7 @@ from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
 from ...core.reactive_enhanced import Signal, ReactiveValue
 from ...theme import DesignTokens
+from ...theme.tokens import ComponentSize
 from ...core.focus_manager import focus_manager
 
 
@@ -25,7 +26,9 @@ class Input(Component):
         on_change: Callable = None,
         # ✅ 输入类型: 'text' | 'password' | 'textarea'
         input_type: str = 'text',
-        # ✅ 所有主题参数都可以自定义
+        # ✅ 组件尺寸（基于ComponentSize枚举）
+        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
+        # ✅ 所有主题参数都可以自定义（优先级高于size）
         height: int = None,
         padding_x: int = None,
         padding_y: int = None,
@@ -48,11 +51,15 @@ class Input(Component):
         self.readonly = False  # 可以通过属性设置
         self.multiline = (input_type == 'textarea')  # 多行模式
         
+        # ✅ 根据 ComponentSize 设置默认值
+        size_config = self._get_size_config(size)
+        
         # ✅ 使用传入参数或主题默认值（逻辑像素）
-        self.height = height if height is not None else DesignTokens.size.HEIGHT_LARGE
-        self.padding_x = padding_x if padding_x is not None else DesignTokens.spacing.SPACING_4
-        self.padding_y = padding_y if padding_y is not None else DesignTokens.spacing.SPACING_2
-        self.font_size = font_size if font_size is not None else DesignTokens.typography.FONT_SIZE_BASE
+        # 优先级：显式参数 > size配置 > 主题默认值
+        self.height = height if height is not None else size_config['height']
+        self.padding_x = padding_x if padding_x is not None else size_config['padding_x']
+        self.padding_y = padding_y if padding_y is not None else size_config['padding_y']
+        self.font_size = font_size if font_size is not None else size_config['font_size']
         self.border_radius = border_radius if border_radius is not None else DesignTokens.border_radius.RADIUS_SM
         
         # 光标位置
@@ -119,9 +126,103 @@ class Input(Component):
         self.selection_end = -1
         self._trigger_repaint()
     
+    def _get_visible_text_segment(self, context, text: str, scroll_offset: float, visible_width: float, return_start_index: bool = False):
+        """
+        计算在可视区域内应该显示的文本片段
+        
+        Args:
+            context: 图形上下文
+            text: 完整文本
+            scroll_offset: 滚动偏移量（逻辑像素）
+            visible_width: 可视区域宽度（逻辑像素）
+            return_start_index: 是否返回截取起始索引
+            
+        Returns:
+            如果 return_start_index=False: 返回可见的文本片段
+            如果 return_start_index=True: 返回 (visible_text, start_index)
+        """
+        if not text or scroll_offset <= 0:
+            if return_start_index:
+                return text, 0
+            return text
+        
+        # 测量文本，获取每个位置的累积宽度
+        if hasattr(context, 'measure_text_cumulative'):
+            font = Font(size=self.font_size, weight=400)
+            cumulative_widths = context.measure_text_cumulative(text, font)
+        else:
+            # 降级：使用固定宽度
+            char_width = 10
+            cumulative_widths = [i * char_width for i in range(len(text) + 1)]
+        
+        # 找到 scroll_offset 对应的字符索引
+        start_index = 0
+        for i, width in enumerate(cumulative_widths):
+            if width >= scroll_offset:
+                start_index = i
+                break
+        
+        # 找到可视区域右边界对应的字符索引
+        end_index = len(text)
+        target_width = scroll_offset + visible_width
+        for i in range(start_index, len(cumulative_widths)):
+            if cumulative_widths[i] > target_width:
+                end_index = i
+                break
+        
+        # 返回可见的文本片段
+        visible_text = text[start_index:end_index]
+        
+        if return_start_index:
+            return visible_text, start_index
+        return visible_text
+    
     def _get_text(self) -> str:
         """获取实际文本字符串"""
         return str(self.text.value) if isinstance(self.text, ReactiveValue) else str(self.text)
+    
+    def _get_size_config(self, size: Union[ComponentSize, str]) -> dict:
+        """
+        根据 ComponentSize 获取尺寸配置
+        
+        Args:
+            size: 组件尺寸枚举或字符串
+            
+        Returns:
+            包含 height, padding_x, padding_y, font_size 的字典
+        """
+        # 处理字符串类型
+        if isinstance(size, str):
+            size_map = {
+                'small': ComponentSize.SMALL,
+                'default': ComponentSize.DEFAULT,
+                'large': ComponentSize.LARGE,
+            }
+            size = size_map.get(size.lower(), ComponentSize.DEFAULT)
+        
+        # 定义不同尺寸的配置
+        size_configs = {
+            ComponentSize.SMALL: {
+                'height': DesignTokens.size.HEIGHT_SMALL,      # 24
+                'padding_x': DesignTokens.spacing.SPACING_2,   # 8
+                'padding_y': DesignTokens.spacing.SPACING_1,   # 4
+                'font_size': DesignTokens.typography.FONT_SIZE_SM,  # 13
+            },
+            ComponentSize.DEFAULT: {
+                'height': DesignTokens.size.HEIGHT_DEFAULT,    # 32
+                'padding_x': DesignTokens.spacing.SPACING_3,   # 12
+                'padding_y': DesignTokens.spacing.SPACING_2,   # 8
+                'font_size': DesignTokens.typography.FONT_SIZE_BASE,  # 14
+            },
+            ComponentSize.LARGE: {
+                'height': DesignTokens.size.HEIGHT_LARGE,      # 40
+                'padding_x': DesignTokens.spacing.SPACING_4,   # 16
+                'padding_y': DesignTokens.spacing.SPACING_2,   # 8
+                'font_size': DesignTokens.typography.FONT_SIZE_MD,  # 16
+            },
+        }
+        
+        return size_configs.get(size, size_configs[ComponentSize.DEFAULT])
         
     def _get_display_text(self) -> str:
         """获取显示文本（密码模式下返回掩码）"""
@@ -762,26 +863,35 @@ class Input(Component):
         Args:
             context: 图形上下文
         """
-        # 计算光标位置
-        cursor_x = self._get_cursor_x_position(context)
-        
-        # 可视区域的左右边界
-        visible_left = self.scroll_offset_x
-        visible_right = self.scroll_offset_x + self.width - self.padding_x
-        
-        # 如果光标在左边不可见区域
-        if cursor_x < visible_left:
-            self.scroll_offset_x = max(0, cursor_x - self.padding_x)
-        # 如果光标在右边不可见区域
-        elif cursor_x > visible_right:
-            self.scroll_offset_x = cursor_x - (self.width - self.padding_x * 2)
-        
-        # 限制 scroll_offset_x 范围
-        # 最大滚动 = 总文字宽度 - 可视宽度
+        # ✅ 计算光标相对于文本起始位置的宽度（不包含 padding）
         text_str = self._get_text()
+        text_before_cursor = text_str[:self.cursor_pos]
+        
         font = Font(size=self.font_size, weight=400)
+        if hasattr(context, 'measure_text'):
+            cursor_text_width, _ = context.measure_text(text_before_cursor, font)
+        else:
+            cursor_text_width = len(text_before_cursor) * 10
+        
+        # ✅ 可视区域宽度（不包含 padding）
+        visible_width = self.width - self.padding_x * 2
+        
+        # ✅ 计算光标在可见文本中的位置（相对于 scroll_offset_x）
+        cursor_in_scroll = cursor_text_width - self.scroll_offset_x
+        
+        # ✅ 如果光标在左边不可见（在 scroll_offset_x 左侧）
+        if cursor_in_scroll < 0:
+            # 需要向左滚动，让光标可见
+            self.scroll_offset_x = max(0, cursor_text_width - self.padding_x)
+        # ✅ 如果光标在右边不可见（超出 visible_width）
+        elif cursor_in_scroll > visible_width:
+            # 需要向右滚动，让光标可见
+            self.scroll_offset_x = cursor_text_width - visible_width + self.padding_x
+        
+        # ✅ 限制 scroll_offset_x 范围
+        # 最大滚动 = 总文字宽度 - 可视宽度
         total_text_width, _ = context.measure_text(text_str, font)
-        max_scroll = max(0, total_text_width + self.padding_x - (self.width - self.padding_x))
+        max_scroll = max(0, total_text_width - visible_width)
         self.scroll_offset_x = max(0, min(self.scroll_offset_x, max_scroll))
     
     def _set_ime_window_position(self):
@@ -914,6 +1024,10 @@ class Input(Component):
             text_height = self.font_size
         vertical_offset = max(0, (self.height - text_height) // 2)
         
+        # ✅ 提前初始化变量，供光标绘制使用
+        visible_text = ""
+        visible_start_index = 0
+        
         # ✅ 绘制文本 - 直接使用逻辑像素
         text_str = self._get_text()
         
@@ -936,27 +1050,80 @@ class Input(Component):
                     placeholder_color
                 )
         else:
+            # ✅ 关键方案：计算可见的文本片段，不依赖平台裁剪
+            # 1. 测量完整文本的宽度
+            # 2. 根据 scroll_offset_x 计算可见的起始位置
+            # 3. 截取可见部分的文本
+            # 4. 绘制截取后的文本到固定位置
+            
+            # 获取完整文本
+            full_text = self._get_text()
+            
+            # 如果有 IME 组合文本，构造完整显示文本
+            if self._ime_composing and self._ime_composition_text:
+                display_before = '•' * len(full_text[:self.cursor_pos]) if self.password else full_text[:self.cursor_pos]
+                display_after = '•' * len(full_text[self.cursor_pos:]) if self.password else full_text[self.cursor_pos:]
+                full_text = display_before + self._ime_composition_text + display_after
+            else:
+                # 应用密码掩码
+                full_text = self._get_display_text()
+            
+            # 测量完整文本宽度
+            if hasattr(context, 'measure_text'):
+                font = Font(size=self.font_size, weight=400)
+                full_text_width, _ = context.measure_text(full_text, font)
+            else:
+                # 降级：使用固定宽度
+                full_text_width = len(full_text) * 10
+            
+            # 计算可视区域宽度
+            visible_width = self.width - self.padding_x * 2
+            
+            # 确保 scroll_offset_x 在合理范围内
+            max_scroll = max(0, full_text_width - visible_width)
+            actual_scroll = min(self.scroll_offset_x, max_scroll)
+            
+            # ✅ 计算可见的文本片段
+            visible_start_index = 0  # 截取起始字符索引
+            if actual_scroll > 0 and full_text_width > visible_width:
+                # 需要截取文本
+                visible_text, visible_start_index = self._get_visible_text_segment(
+                    context, full_text, actual_scroll, visible_width,
+                    return_start_index=True
+                )
+            else:
+                # 文本完全可见
+                visible_text = full_text
+                visible_start_index = 0
+            
             # 绘制选中文本背景
             if self.has_selection() and self.focused:
                 start = min(self.selection_start, self.selection_end)
                 end = max(self.selection_start, self.selection_end)
                 
-                # 计算选中区域的矩形（使用精确测量）- 逻辑像素
-                sel_start_text = text_str[:start]
-                sel_text = text_str[start:end]
+                # ✅ 关键修复：考虑文本截取，计算选区在可见文本中的位置
+                # 1. 计算选区相对于截取起始位置的偏移
+                sel_start_in_visible = max(0, start - visible_start_index)
+                sel_end_in_visible = max(0, end - visible_start_index)
+                
+                # 2. 截取选区对应的可见文本片段
+                visible_sel_text = visible_text[sel_start_in_visible:sel_end_in_visible]
+                
+                # 3. 测量选区起始位置在可见文本中的宽度
+                visible_text_before_sel = visible_text[:sel_start_in_visible]
                 
                 font = Font(size=self.font_size, weight=400)
                 if hasattr(context, 'measure_text'):
-                    sel_start_width, _ = context.measure_text(sel_start_text, font)
-                    sel_width, _ = context.measure_text(sel_text, font)
+                    sel_start_offset_x, _ = context.measure_text(visible_text_before_sel, font)
+                    sel_width, _ = context.measure_text(visible_sel_text, font)
                 else:
-                    # 降级：使用固定宽度（逻辑像素）
+                    # 降级：使用固定宽度
                     char_width = 10
-                    sel_start_width = start * char_width
-                    sel_width = (end - start) * char_width
+                    sel_start_offset_x = sel_start_in_visible * char_width
+                    sel_width = len(visible_sel_text) * char_width
                 
-                # ✅ 计算选中区域的实际位置（考虑滚动偏移）
-                sel_x = self.x + self.padding_x + sel_start_width - self.scroll_offset_x
+                # 4. 计算选区的绝对位置（输入框左边 + padding + 选区在可见文本中的偏移）
+                sel_x = self.x + self.padding_x + sel_start_offset_x
                 sel_y = self.y + vertical_offset
                 
                 # ✅ 计算输入框的可视区域（用于裁剪）
@@ -989,37 +1156,46 @@ class Input(Component):
             text_color_rgb = DesignTokens.colors.to_rgb(text_color_map.get(text_color_name, DesignTokens.colors.text_primary))
             text_color = Color.from_rgb(*text_color_rgb)
             
-            # ✅ 考虑 scroll_offset_x，文本向左偏移
+            # ✅ 绘制文本到固定位置（不随 scroll_offset_x 移动）
             text_rect = Rect(
-                self.x + self.padding_x - self.scroll_offset_x,
+                self.x + self.padding_x,  # 固定左边界
                 self.y + vertical_offset,
-                self.width - self.padding_x * 2 + self.scroll_offset_x,  # 扩大宽度以允许滚动
+                visible_width,  # 固定宽度
                 text_height
             )
             
-            # 如果有 IME 组合文本，显示它
-            display_text = self._get_display_text()  # ✅ 使用显示文本（支持密码模式）
-            if self._ime_composing and self._ime_composition_text:
-                # IME组合时，在光标位置插入组合文本
-                actual_text = self._get_text()
-                display_before = '•' * len(actual_text[:self.cursor_pos]) if self.password else actual_text[:self.cursor_pos]
-                display_after = '•' * len(actual_text[self.cursor_pos:]) if self.password else actual_text[self.cursor_pos:]
-                display_text = display_before + self._ime_composition_text + display_after
-                        
             context.draw_text(
-                display_text,
+                visible_text,
                 text_rect,
                 font,
                 text_color
             )
         
-        # ✅ 绘制光标 - 逻辑像素（在所有情况下都绘制，但只读模式不显示）
-        if self.focused and self.cursor_visible and not self.readonly:
+        # ✅ 绘制光标 - 逻辑像素（在所有情况下都绘制，但只读模式和有选区时不显示）
+        if self.focused and self.cursor_visible and not self.readonly and not self.has_selection():
             try:
-                # 使用精确的光标位置计算，并考虑 scroll_offset_x
-                cursor_relative_x = self._get_cursor_x_position(context)
-                cursor_x = self.x + cursor_relative_x - self.scroll_offset_x
+                # ✅ 计算光标在可见文本中的位置
+                # 1. 计算光标相对于截取起始位置的偏移
+                cursor_in_visible_text = max(0, self.cursor_pos - visible_start_index)
+                
+                # 2. 测量可见文本中光标前部分的宽度
+                visible_text_before_cursor = visible_text[:cursor_in_visible_text]
+                
+                font = Font(size=self.font_size, weight=400)
+                if hasattr(context, 'measure_text'):
+                    cursor_offset_x, _ = context.measure_text(visible_text_before_cursor, font)
+                else:
+                    # 降级：使用固定宽度
+                    cursor_offset_x = len(visible_text_before_cursor) * 10
+                
+                # 3. 计算光标的绝对位置（输入框左边 + padding + 光标在可见文本中的偏移）
+                cursor_x = self.x + self.padding_x + cursor_offset_x
                 cursor_y = self.y + vertical_offset
+                
+                # ✅ 确保光标在可视区域内
+                clip_left = self.x + self.padding_x
+                clip_right = self.x + self.width - self.padding_x
+                cursor_x = max(clip_left, min(cursor_x, clip_right - 3))
                 
                 cursor_width = 3  # ✅ 增加到3像素，更容易看到
                 cursor_rect = Rect(

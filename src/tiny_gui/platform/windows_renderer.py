@@ -185,6 +185,7 @@ class WindowsGraphicsContext(IGraphicsContext):
         Note:
             组件负责计算文本的精确位置（包括水平和垂直对齐）
             渲染器只负责将文本绘制到指定的rect位置
+            ✅ 文本应已经在组件层面被裁剪，这里直接绘制
         """
         # 统一转换：字体大小和Rect都从逻辑像素转为物理像素
         scaled_size = self._scale(font.size)
@@ -217,39 +218,16 @@ class WindowsGraphicsContext(IGraphicsContext):
         )
         gdi32.SetBkMode(ctypes.c_void_p(self.hdc), 1)  # TRANSPARENT
         
-        # 绘制文本 - 使用 DT_LEFT 左对齐，DT_WORDBREAK 允许换行
-        # 不再处理对齐，由组件计算的rect位置决定
-        # ⚠️ 不使用 DT_END_ELLIPSIS，避免文本被截断
-        flags = 0x00000000 | 0x00000040  # DT_LEFT | DT_WORDBREAK
+        # ✅ 绘制文本 - 使用 DT_LEFT 左对齐，DT_SINGLELINE 单行显示
+        # ⚠️ 不使用 DT_WORDBREAK，避免单行输入框换行
+        flags = 0x00000000 | 0x00000020  # DT_LEFT | DT_SINGLELINE
         
         # ✅ 关键修复：DrawTextW 需要 UTF-16 代码单元的数量，而不是 Python 字符数
-        # Python 的 len() 返回 Unicode 字符数，但 emoji 在 UTF-16 中占用 2 个代码单元
-        # 例如：len("💡") = 1，但 UTF-16 实际是 2 个代码单元
         utf16_length = len(text.encode('utf-16-le')) // 2
         
         user32.DrawTextW(ctypes.c_void_p(self.hdc), text, utf16_length, win_rect, flags)
         
-        # ✅ 调试：绘制文本区域的边框（红色）
-        if os.environ.get('DEBUG_TEXT_BORDERS', '0') == '1':
-            old_pen = gdi32.SelectObject(
-                ctypes.c_void_p(self.hdc),
-                gdi32.CreatePen(0, 1, 0x0000FF)  # PS_SOLID, 1px, 红色 (BGR)
-            )
-            old_brush = gdi32.SelectObject(
-                ctypes.c_void_p(self.hdc),
-                gdi32.GetStockObject(5)  # NULL_BRUSH
-            )
-            gdi32.Rectangle(
-                ctypes.c_void_p(self.hdc),
-                win_rect.left,
-                win_rect.top,
-                win_rect.right,
-                win_rect.bottom
-            )
-            gdi32.SelectObject(ctypes.c_void_p(self.hdc), old_pen)
-            gdi32.SelectObject(ctypes.c_void_p(self.hdc), old_brush)
-        
-        # 清理
+        # 清理字体
         gdi32.SelectObject(ctypes.c_void_p(self.hdc), old_font)
         gdi32.DeleteObject(hfont)
     
