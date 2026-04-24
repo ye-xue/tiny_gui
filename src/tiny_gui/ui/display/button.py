@@ -7,6 +7,7 @@ from ..core import Component, BoxConstraints
 from ...platform import PlatformRenderer, PlatformWindowManager
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
+from ...platform.cursor import CursorType
 from ...theme import DesignTokens
 from ...core.focus_manager import focus_manager
 from ...core.reactive_enhanced import Signal, ReactiveValue
@@ -99,14 +100,18 @@ class Button(Component):
         """处理鼠标移入事件"""
         if self.enabled:
             self.hovered = True
+            self.set_cursor(CursorType.HAND)  # 启用按钮显示手型光标
             self._trigger_repaint()
+        else:
+            self.set_cursor(CursorType.NO)  # 禁用按钮显示禁止光标
     
     def _handle_mouse_leave(self, event):
         """处理鼠标移出事件"""
         if self.enabled:
             self.hovered = False
             self.pressed = False
-            self._trigger_repaint()
+        self.set_cursor(CursorType.ARROW)  # 恢复默认箭头光标
+        self._trigger_repaint()
     
     def _handle_mouse_down(self, event):
         """处理鼠标按下事件"""

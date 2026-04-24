@@ -14,6 +14,7 @@ from typing import Any, Callable, Optional
 from .windowing import IWindowManager
 from .rendering import Rect
 from .events import Event, MouseEventType, KeyEventType, WindowEventType, PaintEvent, MouseEvent, KeyEvent, WindowEvent, EventType
+from .cursor import CursorType
 
 
 # ==================== Windows API常量定义 ====================
@@ -106,6 +107,7 @@ class WindowsWindowManager(IWindowManager):
         self._fullscreen_state = {}  # {hwnd: {"style": int, "ex_style": int, "rect": RECT}} 保存全屏前的状态
         self._close_handlers = {}  # {hwnd: handler} 窗口关闭处理器
         self._size_constraints = {}  # {hwnd: {"min_width": int, "min_height": int, "max_width": int, "max_height": int}}
+        self._cursor_overrides = {}  # {hwnd: cursor_type} 窗口的光标覆盖设置
         
         # ✅ 主线程回调队列 - 用于将后台线程的UI操作调度到主线程
         self._ui_callback_queue = queue.Queue()
@@ -1384,6 +1386,58 @@ class WindowsWindowManager(IWindowManager):
                     root._on_timer(wparam)  # wparam 是定时器ID
                     return 0
             
+            # ✅ WM_SETCURSOR = 0x0020 - 设置光标消息
+            elif msg == 0x0020:
+                # wparam 包含触发光标的窗口句柄
+                # lparam 的低16位是 Hit Test 代码
+                hit_test = lparam & 0xFFFF
+                
+                # Hit Test 代码：如果在窗口边缘/角落，让 Windows 处理
+                # HTLEFT=10, HTRIGHT=11, HTTOP=12, HTTOPLEFT=13, HTTOPRIGHT=14,
+                # HTBOTTOM=15, HTBOTTOMLEFT=16, HTBOTTOMRIGHT=17
+                resize_areas = [10, 11, 12, 13, 14, 15, 16, 17]
+                
+                if hit_test in resize_areas:
+                    # 在调整大小区域，使用默认处理（显示调整大小光标）
+                    return user32.DefWindowProcW(
+                        ctypes.c_void_p(hwnd),
+                        ctypes.c_uint(msg),
+                        ctypes.c_void_p(wparam),
+                        ctypes.c_void_p(lparam)
+                    )
+                
+                # 检查是否有光标覆盖设置
+                if hwnd in wm._cursor_overrides:
+                    cursor_type = wm._cursor_overrides[hwnd]
+                    cursor_map = {
+                        CursorType.ARROW: 32512,      # IDC_ARROW
+                        CursorType.IBEAM: 32513,      # IDC_IBEAM
+                        CursorType.HAND: 32649,       # IDC_HAND
+                        CursorType.WAIT: 32514,       # IDC_WAIT
+                        CursorType.CROSS: 32515,      # IDC_CROSS
+                        CursorType.SIZE_NS: 32645,    # IDC_SIZENS
+                        CursorType.SIZE_WE: 32644,    # IDC_SIZEWE
+                        CursorType.SIZE_NWSE: 32642,  # IDC_SIZENWSE
+                        CursorType.SIZE_NESW: 32643,  # IDC_SIZENESW
+                        CursorType.NO: 32648,         # IDC_NO
+                        CursorType.MOVE: 32646,       # IDC_SIZEALL
+                    }
+                    
+                    cursor_id = cursor_map.get(cursor_type, 32512)
+                    h_cursor = user32.LoadCursorW(None, cursor_id)
+                    
+                    if h_cursor:
+                        user32.SetCursor(h_cursor)
+                        return 1  # 返回非零值表示已处理
+                
+                # 如果没有覆盖设置，使用默认处理
+                return user32.DefWindowProcW(
+                    ctypes.c_void_p(hwnd),
+                    ctypes.c_uint(msg),
+                    ctypes.c_void_p(wparam),
+                    ctypes.c_void_p(lparam)
+                )
+            
             # 其他消息转换为事件并进行冒泡
             event = wm._convert_message_to_event(hwnd, msg, wparam, lparam)
             
@@ -1956,3 +2010,32 @@ class WindowsWindowManager(IWindowManager):
         恢复正常的鼠标事件分发。
         """
         user32.ReleaseCapture()
+    
+    def set_cursor(self, window_handle: Any, cursor_type: CursorType):
+        """
+        设置鼠标光标形状
+        
+        Args:
+            window_handle: 窗口句柄
+            cursor_type: 光标类型（CursorType 枚举）
+        """
+        # ✅ 保存光标设置，在 WM_SETCURSOR 消息中应用
+        self._cursor_overrides[window_handle] = cursor_type
+        
+        # ✅ 立即触发一次 WM_SETCURSOR 消息来更新光标
+        user32.SetCursor(user32.LoadCursorW(None, 32512))  # 先设置为箭头
+        
+        # 强制发送 WM_SETCURSOR 消息
+        rect = wintypes.RECT()
+        user32.GetClientRect(window_handle, byref(rect))
+        
+        # 获取当前鼠标位置
+        point = wintypes.POINT()
+        user32.GetCursorPos(byref(point))
+        user32.ScreenToClient(window_handle, byref(point))
+        
+        # 构造 lParam (x, y)
+        lparam = (point.y << 16) | (point.x & 0xFFFF)
+        
+        # 发送 WM_SETCURSOR 消息 (0x0020)
+        user32.PostMessageW(window_handle, 0x0020, window_handle, lparam)

@@ -8,6 +8,7 @@ from typing import List, Optional, Tuple, Callable, Any
 from ..platform import PlatformRenderer, PlatformWindowManager
 from ..platform.rendering import IGraphicsContext, Rect, Color, Font
 from ..platform.events import Event, EventType
+from ..platform.cursor import CursorType
 from ..core.reactive_enhanced import Signal, Computed, ReactiveValue
 
 
@@ -128,6 +129,36 @@ class Component:
                 return parent.wm
             parent = parent.parent
         return None
+    
+    def set_cursor(self, cursor_type: CursorType):
+        """
+        设置鼠标光标形状
+        
+        Args:
+            cursor_type: 光标类型（CursorType 枚举）
+                - CursorType.ARROW: 箭头（默认）
+                - CursorType.IBEAM: 文本输入（I型光标）
+                - CursorType.HAND: 手型（链接/按钮）
+                - CursorType.WAIT: 等待（沙漏/转圈）
+                - CursorType.CROSS: 十字光标
+                - CursorType.SIZE_NS: 南北调整大小
+                - CursorType.SIZE_WE: 东西调整大小
+                - CursorType.SIZE_NWSE: 西北-东南调整大小
+                - CursorType.SIZE_NESW: 东北-西南调整大小
+                - CursorType.NO: 禁止（圆圈斜杠）
+                - CursorType.MOVE: 移动（四向箭头）
+        """
+        wm = self.get_window_manager()
+        if not wm:
+            return
+        
+        # ✅ 向上遍历找到有 hwnd 的祖先组件
+        ancestor = self.parent
+        while ancestor and not hasattr(ancestor, 'hwnd'):
+            ancestor = ancestor.parent
+        
+        if ancestor and hasattr(ancestor, 'hwnd'):
+            wm.set_cursor(ancestor.hwnd, cursor_type)
     
     def get_dpi_scale(self) -> float:
         """

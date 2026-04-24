@@ -523,3 +523,14 @@ class IWindowManager(ABC):
         恢复正常的鼠标事件分发。
         """
         pass
+    
+    @abstractmethod
+    def set_cursor(self, window_handle: Any, cursor_type: 'CursorType'):
+        """
+        设置鼠标光标形状
+        
+        Args:
+            window_handle: 窗口句柄
+            cursor_type: 光标类型（CursorType 枚举）
+        """
+        pass

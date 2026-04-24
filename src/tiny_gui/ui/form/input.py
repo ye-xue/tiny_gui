@@ -7,6 +7,7 @@ from typing import Callable, Any, Optional, Tuple, Union
 from ..core import Component
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
+from ...platform.cursor import CursorType
 from ...core.reactive_enhanced import Signal, ReactiveValue
 from ...theme import DesignTokens
 from ...core.focus_manager import focus_manager
@@ -90,6 +91,8 @@ class Input(Component):
         self.on(EventType.MOUSE_MOVE, lambda e: self._handle_mouse_move(e))
         self.on(EventType.MOUSE_UP, lambda e: self._handle_mouse_up(e))
         self.on(EventType.KEY_DOWN, lambda e: self._handle_key_down(e))
+        self.on(EventType.MOUSE_ENTER, lambda e: self._handle_mouse_enter(e))
+        self.on(EventType.MOUSE_LEAVE, lambda e: self._handle_mouse_leave(e))
         
         # ✅ 双击事件（用于选词）
         self._last_click_time = 0
@@ -309,6 +312,14 @@ class Input(Component):
             parent = parent.parent
         if parent and hasattr(parent, 'window_manager'):
             parent.window_manager.release_mouse_capture()
+    
+    def _handle_mouse_enter(self, event):
+        """处理鼠标移入事件"""
+        self.set_cursor(CursorType.IBEAM)  # 文本输入显示 I型光标
+    
+    def _handle_mouse_leave(self, event):
+        """处理鼠标移出事件"""
+        self.set_cursor(CursorType.ARROW)  # 恢复默认箭头光标
     
     def _handle_key_down(self, event):
         """处理键盘输入"""
