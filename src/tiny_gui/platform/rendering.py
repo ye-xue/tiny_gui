@@ -216,6 +216,26 @@ class IGraphicsContext(ABC):
         应与 save() 成对使用
         """
         pass
+    
+    @abstractmethod
+    def save_clip(self):
+        """保存当前裁剪区域"""
+        pass
+    
+    @abstractmethod
+    def clip_rect(self, x: float, y: float, width: float, height: float):
+        """设置裁剪矩形区域
+        
+        Args:
+            x, y: 左上角坐标（逻辑像素，浮点数）
+            width, height: 宽高（逻辑像素，浮点数）
+        """
+        pass
+    
+    @abstractmethod
+    def restore_clip(self):
+        """恢复之前保存的裁剪区域"""
+        pass
 
 
 class IRenderer(ABC):

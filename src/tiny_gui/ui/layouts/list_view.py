@@ -184,13 +184,18 @@ class ListView(Component):
             # 水平列表布局（类似 Row）
             current_x = self.padding
             max_child_height = 0
+            
+            # ✅ 如果有滚动条，预留滚动条的空间
+            scrollbar_reserve_height = 0
+            if self.show_scrollbar and self.scrollbar:
+                scrollbar_reserve_height = self.scrollbar.fixed_size
 
             for child in self.children:
                 child_constraints = BoxConstraints(
                     min_width=0,
                     max_width=float('inf'),  # 不限制宽度
                     min_height=0,
-                    max_height=constraints.max_height - 2 * self.padding
+                    max_height=constraints.max_height - 2 * self.padding - scrollbar_reserve_height
                 )
 
                 child_width, child_height = child.layout(child_constraints)
@@ -316,13 +321,14 @@ class ListView(Component):
         """渲染所有子组件（带裁剪）"""
         self.update_layout()
 
-        # 保存裁剪区域
-        from ...platform.rendering import Rect
-        clip_rect = Rect(self.x, self.y, self.width, self.height)
-
-        # 设置裁剪区域（如果上下文支持）
-        if hasattr(context, 'push_clip'):
-            context.push_clip(clip_rect)
+        # ✅ 设置裁剪区域（使用绝对坐标）
+        context.save_clip()
+        context.clip_rect(
+            self._absolute_x,
+            self._absolute_y,
+            self.width,
+            self.height
+        )
 
         for child in self.children:
             if child.visible and child != self.scrollbar:  # 跳过滚动条，稍后单独渲染
@@ -349,9 +355,8 @@ class ListView(Component):
                 child.render(context)
                 child.x, child.y = orig_x, orig_y
 
-        # 恢复裁剪区域
-        if hasattr(context, 'pop_clip'):
-            context.pop_clip()
+        # ✅ 恢复裁剪区域
+        context.restore_clip()
 
         # 渲染滚动条（在裁剪区域外）
         if self.show_scrollbar and self.scrollbar and self.scrollbar.visible:

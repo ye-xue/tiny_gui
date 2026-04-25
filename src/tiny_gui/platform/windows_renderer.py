@@ -46,6 +46,7 @@ class WindowsGraphicsContext(IGraphicsContext):
     def __init__(self, hdc, dpi_scale: float = 1.0, window_handle=None, width=0, height=0):
         self.hdc = hdc  # HDC 句柄（可能是 int 或 c_void_p）
         self._saved_objects = []
+        self._saved_dc_states = []  # ✅ 保存 SaveDC 返回的状态 ID
         self.dpi_scale = dpi_scale  # DPI 缩放比例
         self.window_handle = window_handle  # ✅ 保存窗口句柄
         self.width = width  # ✅ 保存客户区宽度
@@ -478,6 +479,46 @@ class WindowsGraphicsContext(IGraphicsContext):
             self._saved_objects.pop()
         # 注意：GDI的状态恢复比较复杂，这里只是简单的标记
         # 实际使用时应避免嵌套太深
+    
+    def save_clip(self):
+        """保存当前裁剪区域"""
+        # 使用 SaveDC 保存设备上下文状态
+        state_id = gdi32.SaveDC(ctypes.c_void_p(self.hdc))
+        self._saved_dc_states.append(state_id)
+    
+    def clip_rect(self, x: float, y: float, width: float, height: float):
+        """设置裁剪矩形区域
+        
+        Args:
+            x, y: 左上角坐标（逻辑像素，浮点数）
+            width, height: 宽高（逻辑像素，浮点数）
+        """
+        # 转换为物理像素（使用 round 而不是 int）
+        physical_x = self._scale(x)
+        physical_y = self._scale(y)
+        physical_width = self._scale(width)
+        physical_height = self._scale(height)
+        
+        # 创建矩形裁剪区域
+        region = gdi32.CreateRectRgn(physical_x, physical_y, 
+                                     physical_x + physical_width, 
+                                     physical_y + physical_height)
+        
+        if region == 0 or region is None:
+            return
+        
+        # 设置为裁剪区域（替换当前裁剪区域）
+        gdi32.SelectClipRgn(ctypes.c_void_p(self.hdc), ctypes.c_void_p(region))
+        
+        # 删除区域对象（GDI已经复制了区域数据）
+        gdi32.DeleteObject(ctypes.c_void_p(region))
+    
+    def restore_clip(self):
+        """恢复之前保存的裁剪区域"""
+        if self._saved_dc_states:
+            state_id = self._saved_dc_states.pop()
+            # 使用 RestoreDC 恢复到之前的状态
+            gdi32.RestoreDC(ctypes.c_void_p(self.hdc), state_id)
 
 
 class WindowsRenderer(IRenderer):
