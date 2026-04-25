@@ -255,7 +255,7 @@ def create_demo_window():
     """创建完整的滚动条演示窗口"""
     
     # 构建UI
-    content = Column(
+    content = ListView(
         children=[
             # ========== 标题 ==========
             Text(text="📜 Scrollbar 滚动条组件完整演示", font_size=24, bold=True),
@@ -285,7 +285,7 @@ def create_demo_window():
         width=900,
         height=1400,
         children=[
-            ListView(padding=20, child=content),
+            Padding(padding=20, child=content),
         ]
     )
     

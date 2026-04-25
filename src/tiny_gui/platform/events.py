@@ -55,7 +55,8 @@ class MouseEvent:
     y: int
     button: str = "left"  # left, right, middle
     click_count: int = 1
-    wheel_delta: int = 0
+    wheel_delta: int = 0  # 垂直滚轮增量
+    wheel_delta_horizontal: int = 0  # ✅ 水平滚轮增量
     shift: bool = False  # Shift 键状态
     ctrl: bool = False   # Ctrl 键状态
     

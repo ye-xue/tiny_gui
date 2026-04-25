@@ -9,6 +9,108 @@ from ..platform.rendering import IGraphicsContext, Rect, Color, Font
 from ..theme import DesignTokens
 
 
+class ScrollThumb(Component):
+    """滚动条滑块组件
+    
+    作为 Scrollbar 的子组件，负责处理滑块的点击和拖拽事件
+    """
+    
+    def __init__(self, scrollbar: 'Scrollbar'):
+        super().__init__()
+        self.scrollbar = scrollbar
+    
+    def layout(self, constraints):
+        """布局滑块"""
+        # 滑块的尺寸由 Scrollbar 设置
+        return super().layout(constraints)
+    
+    def handle_event(self, event) -> bool:
+        """处理滑块事件"""
+        from ..platform.events import EventType, MouseEventType
+        
+        if not isinstance(event, MouseEventType):
+            return False
+        
+        mouse_data = event.get_data()
+        if not mouse_data:
+            return False
+        
+        if event.type == EventType.MOUSE_DOWN:
+            # 检查是否点击在滑块上
+            if self.hit_test(mouse_data.x, mouse_data.y):
+                self.scrollbar.is_dragging = True
+                
+                # 请求鼠标捕获
+                window = self.get_root_window()
+                if window:
+                    window.focus_manager.request_mouse_capture(self.scrollbar)
+                
+                # 计算相对于滑块的本地坐标
+                local_x = mouse_data.x - self._absolute_x
+                local_y = mouse_data.y - self._absolute_y
+                
+                self.scrollbar.drag_start_offset = self.scrollbar.scroll_offset
+                
+                if self.scrollbar.orientation == 'vertical':
+                    self.scrollbar.drag_start_pos = local_y
+                    self.scrollbar.drag_thumb_start_pos = 0
+                else:
+                    self.scrollbar.drag_start_pos = local_x
+                    self.scrollbar.drag_thumb_start_pos = 0
+                
+                return True
+        
+        elif event.type == EventType.MOUSE_UP:
+            if self.scrollbar.is_dragging:
+                self.scrollbar.is_dragging = False
+                
+                window = self.get_root_window()
+                if window:
+                    window.focus_manager.release_mouse_capture(self.scrollbar)
+                
+                return True
+        
+        elif event.type == EventType.MOUSE_MOVE:
+            if self.scrollbar.is_dragging:
+                local_x = mouse_data.x - self.scrollbar._absolute_x
+                local_y = mouse_data.y - self.scrollbar._absolute_y
+                
+                if self.scrollbar.orientation == 'vertical':
+                    track_height = self.scrollbar.height
+                    thumb_height = self.height
+                    available_track = track_height - thumb_height
+                    
+                    if available_track > 0 and self.scrollbar.max_scroll > 0:
+                        adjusted_y = local_y - thumb_height / 2
+                        scroll_ratio = max(0, min(1, adjusted_y / available_track))
+                        new_offset = int(scroll_ratio * self.scrollbar.max_scroll)
+                        new_offset = max(0, min(new_offset, self.scrollbar.max_scroll))
+                        
+                        if self.scrollbar.on_scroll:
+                            self.scrollbar.on_scroll(new_offset)
+                else:
+                    track_width = self.scrollbar.saved_viewport_size if self.scrollbar.saved_viewport_size > 0 else self.scrollbar.width
+                    thumb_width = self.width
+                    available_track = track_width - thumb_width
+                    
+                    if available_track > 0 and self.scrollbar.max_scroll > 0:
+                        adjusted_x = local_x - thumb_width / 2
+                        scroll_ratio = max(0, min(1, adjusted_x / available_track))
+                        new_offset = int(scroll_ratio * self.scrollbar.max_scroll)
+                        new_offset = max(0, min(new_offset, self.scrollbar.max_scroll))
+                        
+                        if self.scrollbar.on_scroll:
+                            self.scrollbar.on_scroll(new_offset)
+                
+                return True
+        
+        return False
+    
+    def render(self, context: IGraphicsContext):
+        """渲染滑块（由 Scrollbar 统一渲染，这里不需要）"""
+        pass
+
+
 class Scrollbar(Component):
     """滚动条组件
     
@@ -39,8 +141,12 @@ class Scrollbar(Component):
         self.content_size = content_size
         self.on_scroll = on_scroll
         
+        # ✅ 创建滑块子组件
+        self.thumb_component = ScrollThumb(self)
+        self.add_child(self.thumb_component)
+        
         # 滚动条状态
-        self.thumb_rect = Rect(0, 0, 0, 0)  # 滑块矩形
+        self.thumb_rect = Rect(0, 0, 0, 0)  # 滑块矩形（用于渲染）
         self.is_dragging = False
         self.drag_start_offset = 0
         self.drag_start_pos = 0
@@ -78,6 +184,12 @@ class Scrollbar(Component):
         # 计算滑块位置和大小
         self._update_thumb_rect()
         
+        # ✅ 更新滑块子组件的位置和大小
+        self.thumb_component.x = self.thumb_rect.x
+        self.thumb_component.y = self.thumb_rect.y
+        self.thumb_component.width = self.thumb_rect.width
+        self.thumb_component.height = self.thumb_rect.height
+        
         return (self.width, self.height)
     
     def _update_thumb_rect(self):
@@ -85,6 +197,9 @@ class Scrollbar(Component):
         if self.content_size <= 0 or self.max_scroll <= 0:
             # 不需要滚动，隐藏滑块
             self.thumb_rect = Rect(0, 0, 0, 0)
+            # ✅ 也更新子组件
+            self.thumb_component.width = 0
+            self.thumb_component.height = 0
             return
         
         if self.orientation == 'vertical':
@@ -127,6 +242,12 @@ class Scrollbar(Component):
             
             thumb_y = 0
             self.thumb_rect = Rect(thumb_x, thumb_y, thumb_width, self.fixed_size)
+        
+        # ✅ 更新滑块子组件的位置和大小
+        self.thumb_component.x = self.thumb_rect.x
+        self.thumb_component.y = self.thumb_rect.y
+        self.thumb_component.width = self.thumb_rect.width
+        self.thumb_component.height = self.thumb_rect.height
     
     def render(self, context: IGraphicsContext):
         """渲染滚动条"""
@@ -178,91 +299,73 @@ class Scrollbar(Component):
     
     def handle_event(self, event) -> bool:
         """处理事件
-        
-        ✅ 使用 hit_test 简化命中检测逻辑
+            
+        ✅ 现在滑块事件由 ScrollThumb 子组件处理
+        ✅ Scrollbar 只处理轨道点击事件
         """
         from ..platform.events import EventType, MouseEventType
-        
+            
         # ✅ 检查是否是鼠标事件
         if not isinstance(event, MouseEventType):
             return False
-        
+            
         # ✅ 获取鼠标数据（窗口坐标）
         mouse_data = event.get_data()
         if not mouse_data:
             return False
-        
+            
         # ✅ 如果正在拖拽，无论鼠标在哪里都要处理事件（鼠标捕获）
         if not self.is_dragging:
             # 使用 hit_test 进行命中检测
             if not self.hit_test(mouse_data.x, mouse_data.y):
                 return False
-        
-        # ✅ 调试输出：只在MOUSE_DOWN和MOUSE_MOVE(拖拽时)输出
-        if event.type.name in ['MOUSE_DOWN', 'MOUSE_UP'] or (event.type.name == 'MOUSE_MOVE' and self.is_dragging):
-            target_type = type(event.target).__name__ if hasattr(event, 'target') and event.target else 'None'
-            print(f"[SCROLLBAR] {event.type.name}: window_mouse=({mouse_data.x},{mouse_data.y}), absolute_pos=({self._absolute_x},{self._absolute_y}), size=({self.width}x{self.height}), is_dragging={self.is_dragging}, target={target_type}")
-        
+            
         if event.type == EventType.MOUSE_DOWN:
             # 计算相对于Scrollbar的本地坐标
             local_x = mouse_data.x - self._absolute_x
             local_y = mouse_data.y - self._absolute_y
-            
-            # 检查是否点击在滑块上
+                
+            # 检查是否点击在滑块上（如果是，让 ScrollThumb 处理）
             in_thumb = (self.thumb_rect.x <= local_x < self.thumb_rect.x + self.thumb_rect.width and
                        self.thumb_rect.y <= local_y < self.thumb_rect.y + self.thumb_rect.height)
-            
+                
             if in_thumb:
-                self.is_dragging = True
-                
-                # ✅ 请求鼠标捕获（通过FocusManager）
-                window = self.get_root_window()
-                if window:
-                    window.focus_manager.request_mouse_capture(self)
-                
-                self.drag_start_offset = self.scroll_offset
-                
-                if self.orientation == 'vertical':
-                    self.drag_start_pos = local_y
-                    self.drag_thumb_start_pos = self.thumb_rect.y
-                else:
-                    self.drag_start_pos = local_x
-                    self.drag_thumb_start_pos = self.thumb_rect.x
-                return True
+                # ✅ 不处理，让 ScrollThumb 子组件处理
+                return False
             else:
                 # 点击轨道，跳转到该位置
                 self._scroll_to_position(local_x, local_y)
                 return True
-        
+            
         elif event.type == EventType.MOUSE_UP:
             if self.is_dragging:
                 self.is_dragging = False
-                
+                    
                 # ✅ 释放鼠标捕获（通过FocusManager）
                 window = self.get_root_window()
                 if window:
                     window.focus_manager.release_mouse_capture(self)
-                
+                    
                 return True
-        
+            
         elif event.type == EventType.MOUSE_MOVE:
             if self.is_dragging:
                 # ✅ 拖拽滚动 - 使用相对于Scrollbar的坐标
                 local_x = mouse_data.x - self._absolute_x
                 local_y = mouse_data.y - self._absolute_y
-                
+                    
                 if self.orientation == 'vertical':
                     track_height = self.height
                     thumb_height = self.thumb_rect.height
                     available_track = track_height - thumb_height
-                    
+                        
                     if available_track > 0 and self.max_scroll > 0:
                         # 计算新的滚动位置比例
                         adjusted_y = local_y - thumb_height / 2
                         scroll_ratio = max(0, min(1, adjusted_y / available_track))
                         new_offset = int(scroll_ratio * self.max_scroll)
                         new_offset = max(0, min(new_offset, self.max_scroll))
-                        
+                            
                         if self.on_scroll:
                             self.on_scroll(new_offset)
                     
@@ -271,14 +374,14 @@ class Scrollbar(Component):
                     track_width = self.saved_viewport_size if self.saved_viewport_size > 0 else self.width
                     thumb_width = self.thumb_rect.width
                     available_track = track_width - thumb_width
-                    
+                        
                     if available_track > 0 and self.max_scroll > 0:
                         # 计算新的滚动位置比例
                         adjusted_x = local_x - thumb_width / 2
                         scroll_ratio = max(0, min(1, adjusted_x / available_track))
                         new_offset = int(scroll_ratio * self.max_scroll)
                         new_offset = max(0, min(new_offset, self.max_scroll))
-                        
+                            
                         if self.on_scroll:
                             self.on_scroll(new_offset)
                     
@@ -290,13 +393,13 @@ class Scrollbar(Component):
                 if was_hovered != self.hovered and hasattr(self, 'mark_render_dirty'):
                     self.mark_render_dirty()
                 return self.hovered
-        
+            
         elif event.type == EventType.MOUSE_LEAVE:
             if self.hovered and hasattr(self, 'mark_render_dirty'):
                 self.hovered = False
                 self.mark_render_dirty()
             return True
-        
+            
         return False
     
     def _scroll_to_position(self, x: int, y: int):

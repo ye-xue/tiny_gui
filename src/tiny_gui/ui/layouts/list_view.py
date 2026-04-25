@@ -235,6 +235,9 @@ class ListView(Component):
                 scrollbar_y = int(max_child_height + 2 * self.padding)
                 self.scrollbar.set_bounds_internal(
                     0, scrollbar_y, viewport_width, scrollbar_height)
+                
+                # ✅ 将滚动条高度计入总高度
+                total_height += scrollbar_height
 
             result = constraints.constrain(viewport_width, total_height)
             return (int(result[0]), int(result[1]))
@@ -242,12 +245,15 @@ class ListView(Component):
     def _handle_mouse_wheel(self, event):
         """处理鼠标滚轮事件"""
         if hasattr(event, 'mouse') and event.mouse:
-            # 获取滚轮增量（delta > 0 向上滚动，delta < 0 向下滚动）
-            # ✅ 获取滚轮增量
-            # Windows WM_MOUSEWHEEL的delta是120的倍数（一个刻度）
-            # 我们需要将其转换为合理的滚动距离
-            delta = event.mouse.wheel_delta if hasattr(
-                event.mouse, 'wheel_delta') else 0
+            # ✅ 根据 ListView 的滚动方向，只响应相应的滚轮事件
+            if self.scroll_direction == 'vertical':
+                # 垂直滚动条：只响应垂直滚轮
+                delta = event.mouse.wheel_delta if hasattr(
+                    event.mouse, 'wheel_delta') else 0
+            else:
+                # ✅ 水平滚动条：只响应水平滚轮
+                delta = event.mouse.wheel_delta_horizontal if hasattr(
+                    event.mouse, 'wheel_delta_horizontal') else 0
 
             if delta != 0:
                 # ✅ 将Windows的wheel_delta转换为滚动距离
@@ -257,9 +263,12 @@ class ListView(Component):
                 scroll_distance = int(delta / 120 * 40)
 
                 # ✅ 根据滚动方向调整偏移量
-                # 统一逻辑：向上/向右滚动（delta > 0）应该减小offset，显示更多内容
-                # 向下/向左滚动（delta < 0）应该增加offset，显示更少的内容
-                self.scroll_offset -= scroll_distance
+                if self.scroll_direction == 'vertical':
+                    # 垂直滚动：向上滚动（delta > 0）减小offset，内容向下移动
+                    self.scroll_offset -= scroll_distance
+                else:
+                    # ✅ 水平滚动：向右滚动（delta > 0）增加offset，内容向左移动
+                    self.scroll_offset += scroll_distance
 
                 # 限制滚动范围
                 if self.physics == 'clamping':
@@ -269,7 +278,6 @@ class ListView(Component):
                 # 更新滚动条状态
                 if self.show_scrollbar and self.scrollbar:
                     viewport_size = self.height if self.scroll_direction == 'vertical' else self.width
-                    print(f"[LISTVIEW WHEEL] viewport_size={viewport_size}, content_size={self._content_size}")
                     self.scrollbar.update_scroll_state(
                         self.scroll_offset,
                         self.max_scroll,
@@ -378,17 +386,35 @@ class ListView(Component):
         # ✅ 其他事件（点击、移动等）先尝试让滚动条处理
         # 如果滚动条存在且正在拖拽，或者鼠标在滚动条上，则优先处理滚动条事件
         if self.show_scrollbar and self.scrollbar:
+            # ✅ 关键修复：在事件处理前，确保滚动条的绝对坐标是正确的
+            # 因为 render 时设置的绝对坐标在渲染后被恢复了
+            orig_abs_x = self.scrollbar._absolute_x
+            orig_abs_y = self.scrollbar._absolute_y
+            self.scrollbar._absolute_x = self._absolute_x + self.scrollbar.x
+            self.scrollbar._absolute_y = self._absolute_y + self.scrollbar.y
+            self.scrollbar._absolute_dirty = False
+            
             # 如果滚动条正在拖拽，无论鼠标在哪里都要处理
             if self.scrollbar.is_dragging:
                 result = self.scrollbar.handle_event(event)
+                # 恢复原始值
+                self.scrollbar._absolute_x = orig_abs_x
+                self.scrollbar._absolute_y = orig_abs_y
                 if result:
                     return True
             
             # 否则检查鼠标是否在滚动条上
             if self.scrollbar.hit_test(mouse_data.x, mouse_data.y):
                 result = self.scrollbar.handle_event(event)
+                # 恢复原始值
+                self.scrollbar._absolute_x = orig_abs_x
+                self.scrollbar._absolute_y = orig_abs_y
                 if result:
                     return True
+            
+            # 恢复原始值
+            self.scrollbar._absolute_x = orig_abs_x
+            self.scrollbar._absolute_y = orig_abs_y
 
         # ✅ 其他事件（点击、移动等）由 Window 自动分发给子组件
         # Window.find_component_at 已经找到了最深层的子组件

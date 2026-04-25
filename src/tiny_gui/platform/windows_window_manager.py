@@ -1620,6 +1620,37 @@ class WindowsWindowManager(IWindowManager):
                 MouseEvent(x=logical_x, y=logical_y, wheel_delta=delta),
                 source=hwnd
             )
+        
+        # ✅ WM_MOUSEHWHEEL = 0x020E - 水平鼠标滚轮
+        elif msg == 0x020E:
+            # wparam 的高位字是 delta 值（120 的倍数）
+            # wparam 的低位字是按键状态
+            # lparam 包含鼠标坐标（屏幕坐标）
+            delta = (wparam >> 16) & 0xFFFF
+            # 转换为有符号数
+            if delta > 32767:
+                delta -= 65536
+
+            # 获取鼠标位置（屏幕坐标）
+            screen_x = lparam & 0xFFFF
+            screen_y = (lparam >> 16) & 0xFFFF
+
+            # 转换为窗口客户区坐标
+            from ctypes.wintypes import POINT
+            pt = POINT(screen_x, screen_y)
+            windll.user32.ScreenToClient(hwnd, byref(pt))
+
+            # ✅ 将物理像素转换为逻辑像素
+            dpi_scale = self.get_dpi_scale(
+                hwnd) if hwnd in self._root_components else 1.0
+            logical_x = int(pt.x / dpi_scale)
+            logical_y = int(pt.y / dpi_scale)
+
+            return MouseEventType(
+                EventType.MOUSE_WHEEL,
+                MouseEvent(x=logical_x, y=logical_y, wheel_delta_horizontal=delta),
+                source=hwnd
+            )
 
         # IME 消息 - 支持中文输入法
         # WM_IME_COMPOSITION = 0x010F - IME 组合事件
