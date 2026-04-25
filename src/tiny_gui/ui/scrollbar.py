@@ -50,25 +50,27 @@ class Scrollbar(Component):
         self.saved_viewport_size = 0
         
         # ✅ 颜色在render时动态获取，不在初始化时获取
-        self.width = 12 if orientation == 'vertical' else 12  # 滚动条宽度
+        # 垂直滚动条：宽度固定，高度由布局决定
+        # 水平滚动条：高度固定，宽度由布局决定
+        self.fixed_size = 12  # 滚动条的固定尺寸（垂直时为宽度，水平时为高度）
         self.min_thumb_size = 20  # 最小滑块大小
         self.hovered = False
     
     def get_preferred_size(self) -> tuple:
         """获取首选大小"""
         if self.orientation == 'vertical':
-            return (self.width, 100)
+            return (self.fixed_size, 100)
         else:
-            return (100, self.width)
+            return (100, self.fixed_size)
     
     def layout(self, constraints: BoxConstraints) -> tuple:
         """布局滚动条"""
         if self.orientation == 'vertical':
-            width = min(self.width, constraints.max_width)
+            width = min(self.fixed_size, constraints.max_width)
             height = constraints.max_height if constraints.max_height != float('inf') else 100
         else:
             width = constraints.max_width if constraints.max_width != float('inf') else 100
-            height = min(self.width, constraints.max_height)
+            height = min(self.fixed_size, constraints.max_height)
         
         self.width = int(width)
         self.height = int(height)
@@ -104,10 +106,11 @@ class Scrollbar(Component):
                 thumb_y = 0
             
             thumb_x = 0
-            self.thumb_rect = Rect(thumb_x, thumb_y, self.width, thumb_height)
+            self.thumb_rect = Rect(thumb_x, thumb_y, self.fixed_size, thumb_height)
         else:
             # 水平滚动条
-            track_width = self.width
+            # ✅ 使用保存的视口大小，而不是self.width（可能被layout覆盖）
+            track_width = self.saved_viewport_size if self.saved_viewport_size > 0 else self.width
             thumb_width_ratio = self.viewport_size / self.content_size
             thumb_width = max(self.min_thumb_size, int(track_width * thumb_width_ratio))
             
@@ -123,7 +126,7 @@ class Scrollbar(Component):
                 thumb_x = 0
             
             thumb_y = 0
-            self.thumb_rect = Rect(thumb_x, thumb_y, thumb_width, self.height)
+            self.thumb_rect = Rect(thumb_x, thumb_y, thumb_width, self.fixed_size)
     
     def render(self, context: IGraphicsContext):
         """渲染滚动条"""
@@ -264,7 +267,8 @@ class Scrollbar(Component):
                             self.on_scroll(new_offset)
                     
                 else:
-                    track_width = self.width
+                    # ✅ 使用保存的视口大小，而不是self.width
+                    track_width = self.saved_viewport_size if self.saved_viewport_size > 0 else self.width
                     thumb_width = self.thumb_rect.width
                     available_track = track_width - thumb_width
                     
@@ -306,7 +310,8 @@ class Scrollbar(Component):
                 if self.on_scroll:
                     self.on_scroll(new_offset)
         else:
-            track_width = self.width - self.thumb_rect.width
+            # ✅ 使用保存的视口大小，而不是self.width
+            track_width = (self.saved_viewport_size if self.saved_viewport_size > 0 else self.width) - self.thumb_rect.width
             if track_width > 0:
                 scroll_ratio = x / track_width
                 new_offset = int(scroll_ratio * self.max_scroll)

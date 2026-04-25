@@ -116,7 +116,8 @@ class ListView(Component):
             # constraints.max_width 已经是逻辑像素
             scrollbar_width = 0
             if self.show_scrollbar and self.scrollbar:
-                scrollbar_width = self.scrollbar.width
+                # ✅ 使用 fixed_size 而不是 width，因为此时滚动条还未layout
+                scrollbar_width = self.scrollbar.fixed_size
 
             # 可用宽度 = 总宽度 - 左右padding - 滚动条宽度
             available_width = max(
@@ -221,6 +222,20 @@ class ListView(Component):
                 self.scroll_offset = max(
                     0, min(self.scroll_offset, self.max_scroll))
 
+            # ✅ 更新滚动条状态（水平方向）
+            if self.show_scrollbar and self.scrollbar:
+                self.scrollbar.update_scroll_state(
+                    self.scroll_offset,
+                    self.max_scroll,
+                    viewport_width,
+                    total_width
+                )
+                # ✅ 布局滚动条（放在底部，从左侧开始）
+                scrollbar_height = self.scrollbar.height
+                scrollbar_y = int(max_child_height + 2 * self.padding)
+                self.scrollbar.set_bounds_internal(
+                    0, scrollbar_y, viewport_width, scrollbar_height)
+
             result = constraints.constrain(viewport_width, total_height)
             return (int(result[0]), int(result[1]))
 
@@ -234,8 +249,6 @@ class ListView(Component):
             delta = event.mouse.wheel_delta if hasattr(
                 event.mouse, 'wheel_delta') else 0
 
-            print(f"[LISTVIEW WHEEL] delta={delta}, before offset={self.scroll_offset}, max_scroll={self.max_scroll}")
-
             if delta != 0:
                 # ✅ 将Windows的wheel_delta转换为滚动距离
                 # wheel_delta: 120 = 一个刻度
@@ -243,18 +256,15 @@ class ListView(Component):
                 # 120 -> 40, 240 -> 80, etc.
                 scroll_distance = int(delta / 120 * 40)
 
-                # 根据滚动方向调整偏移量
-                if self.scroll_direction == 'vertical':
-                    self.scroll_offset -= scroll_distance
-                else:
-                    self.scroll_offset += scroll_distance
+                # ✅ 根据滚动方向调整偏移量
+                # 统一逻辑：向上/向右滚动（delta > 0）应该减小offset，显示更多内容
+                # 向下/向左滚动（delta < 0）应该增加offset，显示更少的内容
+                self.scroll_offset -= scroll_distance
 
                 # 限制滚动范围
                 if self.physics == 'clamping':
                     self.scroll_offset = max(
                         0, min(self.scroll_offset, self.max_scroll))
-
-                print(f"[LISTVIEW WHEEL] after offset={self.scroll_offset}, scroll_distance={scroll_distance}")
 
                 # 更新滚动条状态
                 if self.show_scrollbar and self.scrollbar:
@@ -364,6 +374,21 @@ class ListView(Component):
             if self.hit_test(mouse_data.x, mouse_data.y):
                 return self._handle_mouse_wheel(event)
             return False
+
+        # ✅ 其他事件（点击、移动等）先尝试让滚动条处理
+        # 如果滚动条存在且正在拖拽，或者鼠标在滚动条上，则优先处理滚动条事件
+        if self.show_scrollbar and self.scrollbar:
+            # 如果滚动条正在拖拽，无论鼠标在哪里都要处理
+            if self.scrollbar.is_dragging:
+                result = self.scrollbar.handle_event(event)
+                if result:
+                    return True
+            
+            # 否则检查鼠标是否在滚动条上
+            if self.scrollbar.hit_test(mouse_data.x, mouse_data.y):
+                result = self.scrollbar.handle_event(event)
+                if result:
+                    return True
 
         # ✅ 其他事件（点击、移动等）由 Window 自动分发给子组件
         # Window.find_component_at 已经找到了最深层的子组件
