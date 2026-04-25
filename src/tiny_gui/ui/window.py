@@ -535,6 +535,90 @@ class Window(Component):
         theme_manager = get_theme_manager()
         theme_manager.add_theme_change_listener(on_theme_changed)
     
+    def handle_event(self, event):
+        """
+        重写事件处理方法，处理窗口级别的特殊事件
+        
+        Args:
+            event: 事件对象
+        """
+        from ..platform.events import EventType
+        
+        # 处理窗口级别的事件
+        if event.type == EventType.WINDOW_CLOSE:
+            # 检查是否有自定义关闭处理器
+            if hasattr(self, 'wm') and self.hwnd in self.wm._close_handlers:
+                handler = self.wm._close_handlers[self.hwnd]
+                try:
+                    if handler():
+                        self.wm.destroy_window(self.hwnd)
+                except Exception as e:
+                    print(f"[WINDOW CLOSE] Handler error: {e}")
+                    self.wm.destroy_window(self.hwnd)
+            else:
+                # 没有自定义处理器，使用默认行为
+                self.wm.destroy_window(self.hwnd)
+            event.stop_propagation()
+            return
+        
+        elif event.type == EventType.WINDOW_DESTROY:
+            # 调用销毁回调
+            if hasattr(self, '_on_destroy'):
+                self._on_destroy()
+            event.stop_propagation()
+            return
+        
+        elif event.type == EventType.PAINT:
+            # 处理绘制事件
+            if self.hwnd and hasattr(self, '_on_paint'):
+                self._on_paint(self.hwnd)
+            event.stop_propagation()
+            return
+        
+        elif event.type == EventType.KEY_DOWN:
+            # 键盘事件交给焦点管理器处理
+            if self.focus_manager.dispatch_keyboard_event(event):
+                event.stop_propagation()
+                return
+        
+        elif event.type == EventType.CHAR_INPUT:
+            # 字符输入交给有焦点的组件
+            focused_component = self.focus_manager.get_focused_component()
+            if focused_component and hasattr(focused_component, 'handle_char_input'):
+                if focused_component.handle_char_input(ord(event.key.char)):
+                    event.stop_propagation()
+                    return
+        
+        elif event.type == EventType.IME_COMPOSITION_START:
+            # IME 开始组合
+            focused_component = self.focus_manager.get_focused_component()
+            if focused_component and hasattr(focused_component, '_handle_ime_composition'):
+                focused_component._handle_ime_composition("")
+                event.stop_propagation()
+                return
+        
+        elif event.type == EventType.IME_COMPOSITION_END:
+            # IME 组合结束
+            focused_component = self.focus_manager.get_focused_component()
+            if focused_component:
+                if event.key.char:  # 有文本内容
+                    if hasattr(focused_component, '_handle_ime_composition_end'):
+                        focused_component._handle_ime_composition_end(event.key.char)
+                else:
+                    if hasattr(focused_component, '_handle_ime_end_composition'):
+                        focused_component._handle_ime_end_composition()
+                event.stop_propagation()
+                return
+        
+        elif event.type == EventType.MOUSE_MOVE:
+            # 鼠标移动事件，处理鼠标追踪
+            target = event.target
+            if target and hasattr(self, 'handle_mouse_tracking'):
+                self.handle_mouse_tracking(event, target)
+        
+        # 对于其他事件，调用父类的处理方法（支持事件冒泡）
+        super().handle_event(event)
+    
     def handle_keyboard_event(self, event):
         """
         处理键盘事件（由平台层调用）

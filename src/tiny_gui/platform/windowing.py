@@ -162,32 +162,6 @@ class IWindowManager(ABC):
         pass
     
     @abstractmethod
-    def set_timer(self, window_handle: Any, timer_id: int, interval_ms: int) -> int:
-        """
-        设置定时器
-        
-        Args:
-            window_handle: 窗口句柄
-            timer_id: 定时器ID
-            interval_ms: 间隔时间（毫秒）
-        
-        Returns:
-            定时器ID，失败返回0
-        """
-        pass
-    
-    @abstractmethod
-    def kill_timer(self, window_handle: Any, timer_id: int):
-        """
-        销毁定时器
-        
-        Args:
-            window_handle: 窗口句柄
-            timer_id: 定时器ID
-        """
-        pass
-    
-    @abstractmethod
     def default_window_proc(self, window_handle: Any, msg: int, 
                            wparam: int, lparam: int) -> int:
         """

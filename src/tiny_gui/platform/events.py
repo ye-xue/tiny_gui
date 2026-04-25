@@ -29,9 +29,13 @@ class EventType(Enum):
     KEY_DOWN = auto()
     KEY_UP = auto()
     KEY_PRESS = auto()
+    CHAR_INPUT = auto()  # 字符输入
+    IME_COMPOSITION_START = auto()  # IME 开始组合
+    IME_COMPOSITION_END = auto()  # IME 组合结束
     
     # 窗口事件
     WINDOW_CLOSE = auto()
+    WINDOW_DESTROY = auto()  # 窗口销毁
     WINDOW_RESIZE = auto()
     WINDOW_MOVE = auto()
     WINDOW_FOCUS = auto()
