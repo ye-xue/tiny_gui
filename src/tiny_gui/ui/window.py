@@ -535,14 +535,104 @@ class Window(Component):
         theme_manager = get_theme_manager()
         theme_manager.add_theme_change_listener(on_theme_changed)
     
+    def _dispatch_capturing(self, event, target):
+        """
+        捕获阶段：从 Window 向下传播到目标父组件
+        
+        Args:
+            event: 事件对象
+            target: 目标组件
+        """
+        # 构建从 Window 到目标的路径
+        path = []
+        current = target
+        while current and current != self:
+            path.append(current)
+            current = current.parent
+        
+        # 反转路径，从 Window 开始
+        path.reverse()
+        
+        # 依次调用每个祖先组件的捕获阶段处理器
+        for component in path:
+            if event.is_stopped:
+                break
+            
+            # 设置当前目标
+            event.current_target = component
+            
+            # 调用捕获阶段的事件处理器（如果有的话）
+            # 注意：这里可以扩展支持 capture 类型的事件监听器
+            # 目前先简单处理，后续可以添加 event.add_listener(type, callback, capture=True)
+    
+    def _dispatch_bubbling(self, event, target):
+        """
+        冒泡阶段：从目标父组件向上传播回 Window
+        
+        Args:
+            event: 事件对象
+            target: 目标组件
+        """
+        # 从目标的父组件开始向上冒泡
+        current = target.parent
+        while current and current != self:
+            if event.is_stopped:
+                break
+            
+            # 设置当前目标
+            event.current_target = current
+            
+            # 调用组件的事件处理器
+            if hasattr(current, '_event_callbacks') and event.type in current._event_callbacks:
+                try:
+                    current._event_callbacks[event.type](event)
+                except Exception as e:
+                    print(f"Error in bubbling event handler for {type(current).__name__}: {e}")
+            
+            current = current.parent
+    
     def handle_event(self, event):
         """
-        重写事件处理方法，处理窗口级别的特殊事件
+        重写事件处理方法，实现 Web 标准的三阶段事件流
+        
+        事件流三个阶段：
+        1. 捕获阶段（Capturing）：从 Window 向下传播到目标父组件
+        2. 目标阶段（Target）：触发目标组件的事件
+        3. 冒泡阶段（Bubbling）：从目标向上传播回 Window
         
         Args:
             event: 事件对象
         """
-        from ..platform.events import EventType
+        from ..platform.events import EventType, MouseEventType
+        
+        # ✅ 对于鼠标事件，先查找目标组件
+        if isinstance(event, MouseEventType):
+            mouse_data = event.get_data()
+            if mouse_data:
+                # ✅ 检查是否有组件捕获了鼠标
+                mouse_capture = self.focus_manager.get_mouse_capture()
+                
+                if mouse_capture:
+                    target = mouse_capture
+                else:
+                    # 查找鼠标位置下的组件
+                    target = self.find_component_at(mouse_data.x, mouse_data.y)
+                
+                if target and target != self:
+                    event.target = target
+                    
+                    # ✅ 第1阶段：捕获阶段 - 从 Window 到目标父组件
+                    self._dispatch_capturing(event, target)
+                    
+                    if not event.is_stopped:
+                        # ✅ 第2阶段：目标阶段 - 触发目标组件
+                        target.handle_event(event)
+                    
+                    if not event.is_stopped:
+                        # ✅ 第3阶段：冒泡阶段 - 从目标父组件到 Window
+                        self._dispatch_bubbling(event, target)
+                    
+                    return
         
         # 处理窗口级别的事件
         if event.type == EventType.WINDOW_CLOSE:

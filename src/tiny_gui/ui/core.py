@@ -419,7 +419,9 @@ class Component:
     
     def handle_event(self, event: Event):
         """
-        处理事件（事件冒泡的核心方法）
+        处理事件（目标阶段）
+        
+        Web 标准：组件只处理自己的目标阶段事件，冒泡由 Window 控制
         
         Args:
             event: 事件对象
@@ -434,9 +436,7 @@ class Component:
             except Exception as e:
                 print(f"Error in event handler for {event.type}: {e}")
         
-        # 如果事件没有被停止，继续向父组件冒泡
-        if not event.is_stopped and self.parent:
-            self.parent.handle_event(event)
+        # ✅ 注意：不再自动向上冒泡，冒泡由 Window._dispatch_bubbling 控制
     
     def on(self, event_type: EventType, callback: Callable[[Event], None]):
         """

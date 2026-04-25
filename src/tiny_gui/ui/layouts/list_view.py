@@ -262,6 +262,10 @@ class ListView(Component):
                 # 触发重绘
                 # print(f"[LISTVIEW WHEEL] Calling _trigger_repaint()")
                 self._trigger_repaint()
+                
+                return True  # ✅ 返回True表示已处理事件
+        
+        return False  # ✅ 如果没有处理，返回False
     
     def _on_scrollbar_scroll(self, offset: int):
         """滚动条滚动回调"""

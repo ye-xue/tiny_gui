@@ -191,22 +191,19 @@ class Scrollbar(Component):
             return False
         
         # ✅ 判断是否需要转换坐标
-        # 根据event.target判断是否已经转换过坐标
-        if hasattr(event, 'target') and event.target == self:
-            # WindowManager已经转换过坐标，直接使用
-            mouse_x = mouse_data.x
-            mouse_y = mouse_data.y
-            scrollbar_x, scrollbar_y = self.x, self.y  # 仅用于调试输出
-        else:
-            # 父组件转发的，需要转换为相对于Scrollbar的坐标
-            # ✅ 如果正在拖拽，使用拖拽开始时的Scrollbar位置（防止layout改变位置）
-            if self.is_dragging:
-                scrollbar_x, scrollbar_y = self.drag_scrollbar_pos
-            else:
-                scrollbar_x, scrollbar_y = self.x, self.y
-            
-            mouse_x = mouse_data.x - scrollbar_x
-            mouse_y = mouse_data.y - scrollbar_y
+        # mouse_data.x/y 是窗口坐标（相对于窗口客户区）
+        # 需要转换为相对于Scrollbar的本地坐标
+        
+        # ✅ 获取Scrollbar的绝对窗口位置
+        abs_x, abs_y = self.get_absolute_position()
+        
+        # ✅ 如果正在拖拽，使用拖拽开始时的Scrollbar绝对位置（防止layout改变位置）
+        if self.is_dragging:
+            abs_x, abs_y = self.drag_scrollbar_pos
+        
+        # 计算相对于Scrollbar的本地坐标
+        mouse_x = mouse_data.x - abs_x
+        mouse_y = mouse_data.y - abs_y
         
         # ✅ 检查是否在滚动条范围内（使用逻辑坐标）
         in_track = (0 <= mouse_x < self.width and
@@ -215,8 +212,9 @@ class Scrollbar(Component):
         # ✅ 调试输出：只在MOUSE_DOWN和MOUSE_MOVE(拖拽时)输出
         if event.type.name in ['MOUSE_DOWN', 'MOUSE_UP'] or (event.type.name == 'MOUSE_MOVE' and self.is_dragging):
             target_type = type(event.target).__name__ if hasattr(event, 'target') and event.target else 'None'
-            print(f"[SCROLLBAR] {event.type.name}: mouse_data=({mouse_data.x},{mouse_data.y}), scrollbar_pos=({scrollbar_x},{scrollbar_y}), relative=({mouse_x},{mouse_y}), size=({self.width}x{self.height}), in_track={in_track}, is_dragging={self.is_dragging}, target={target_type}")
+            print(f"[SCROLLBAR] {event.type.name}: mouse_data=({mouse_data.x},{mouse_data.y}), scrollbar_abs_pos=({abs_x},{abs_y}), relative=({mouse_x},{mouse_y}), size=({self.width}x{self.height}), in_track={in_track}, is_dragging={self.is_dragging}, target={target_type}")
         
+        # ✅ 如果正在拖拽，无论鼠标在哪里都要处理事件（鼠标捕获）
         if not in_track and not self.is_dragging:
             return False
         
@@ -272,48 +270,44 @@ class Scrollbar(Component):
         
         elif event.type == EventType.MOUSE_MOVE:
             if self.is_dragging:
-                # ✅ 拖拽滚动 - 增量式计算（mouse_data现在是窗口坐标，不会跳变）
+                # ✅ 拖拽滚动 - 使用绝对位置计算（mouse_data是窗口坐标）
                 if self.orientation == 'vertical':
-                    if not hasattr(self, '_prev_mouse_y'):
-                        self._prev_mouse_y = mouse_y
-                        return True
-                    
-                    mouse_delta = mouse_y - self._prev_mouse_y
-                    self._prev_mouse_y = mouse_y
-                    
-                    if mouse_delta == 0:
-                        return True
+                    # 计算相对于滚动条起始位置的偏移
+                    scrollbar_y = self.drag_scrollbar_pos[1]  # 使用拖拽开始时的Scrollbar位置
+                    relative_y = mouse_y - scrollbar_y  # 相对于Scrollbar的Y坐标
                     
                     track_height = self.height
                     thumb_height = self.thumb_rect.height
                     available_track = track_height - thumb_height
                     
                     if available_track > 0 and self.max_scroll > 0:
-                        scroll_delta = int(mouse_delta * self.max_scroll / available_track)
-                        new_offset = self.scroll_offset + scroll_delta
+                        # 计算新的滚动位置比例
+                        scroll_ratio = relative_y / track_height
+                        new_offset = int(scroll_ratio * self.max_scroll)
                         new_offset = max(0, min(new_offset, self.max_scroll))
+                        
+                        print(f"[SCROLLBAR DRAG] relative_y={relative_y}, track_height={track_height}, ratio={scroll_ratio:.2f}, new_offset={new_offset}")
+                        
                         if self.on_scroll:
                             self.on_scroll(new_offset)
                     
                 else:
-                    if not hasattr(self, '_prev_mouse_x'):
-                        self._prev_mouse_x = mouse_x
-                        return True
-                    
-                    mouse_delta = mouse_x - self._prev_mouse_x
-                    self._prev_mouse_x = mouse_x
-                    
-                    if mouse_delta == 0:
-                        return True
+                    # 计算相对于滚动条起始位置的偏移
+                    scrollbar_x = self.drag_scrollbar_pos[0]  # 使用拖拽开始时的Scrollbar位置
+                    relative_x = mouse_x - scrollbar_x  # 相对于Scrollbar的X坐标
                     
                     track_width = self.width
                     thumb_width = self.thumb_rect.width
                     available_track = track_width - thumb_width
                     
                     if available_track > 0 and self.max_scroll > 0:
-                        scroll_delta = int(mouse_delta * self.max_scroll / available_track)
-                        new_offset = self.scroll_offset + scroll_delta
+                        # 计算新的滚动位置比例
+                        scroll_ratio = relative_x / track_width
+                        new_offset = int(scroll_ratio * self.max_scroll)
                         new_offset = max(0, min(new_offset, self.max_scroll))
+                        
+                        print(f"[SCROLLBAR DRAG] relative_x={relative_x}, track_width={track_width}, ratio={scroll_ratio:.2f}, new_offset={new_offset}")
+                        
                         if self.on_scroll:
                             self.on_scroll(new_offset)
                     

@@ -144,6 +144,38 @@ Tiny GUI 遵循严格的设计原则，确保代码的可维护性、扩展性�
 *   **抽象接口**：平台功能（如窗口管理、渲染）必须通过 `IWindowManager`, `IGraphicsContext` 等接口定义。
 *   **逻辑下沉**：复杂的 UI 交互逻辑（如输入法处理、拖拽选择）应尽量在组件层或窗口层实现，而非绑定在特定平台的消息处理中。
 
+### 7. Web 标准事件处理 (Web-Standard Event Handling) ⭐
+
+Tiny GUI 的事件系统遵循 **Web DOM 事件标准**：
+
+#### 核心原则
+
+1. **三阶段事件流**
+   - **捕获阶段**：Window → 父组件 → ... → 目标父组件
+   - **目标阶段**：触发目标组件的事件处理器
+   - **冒泡阶段**：目标父组件 → ... → Window
+
+2. **统一坐标系**
+   - 所有鼠标事件的坐标（`event.mouse.x/y`）都是**相对于窗口客户区的逻辑像素**
+   - 组件使用 `get_absolute_position()` 获取绝对位置，然后计算相对坐标
+   
+   ```python
+   # ✅ 正确方式
+   abs_x, abs_y = self.get_absolute_position()
+   local_x = event.mouse.x - abs_x
+   local_y = event.mouse.y - abs_y
+   ```
+
+3. **事件对象属性**
+   - `event.target`：最初触发事件的组件（固定不变）
+   - `event.current_target`：当前正在处理事件的组件（随冒泡变化）
+   - `event.stop_propagation()`：停止事件传播
+
+4. **最佳实践**
+   - 不要在组件中手动计算绝对坐标，使用 `get_absolute_position()`
+   - 如果修改了 `mouse_data`，必须立即恢复原始值
+   - 合理使用 `stop_propagation()`，只在确实需要时停止冒泡
+
 ---
 
 ## 📦 组件库
@@ -847,19 +879,22 @@ with StateManager.batch():
 - [ ] Window 不依赖组件的具体实现
 
 #### 鼠标坐标
-- [ ] 直接使用 `event.mouse.x/y`，不重复转换
-- [ ] 不使用 `get_absolute_position()` 减去坐标
+- [ ] 使用 `get_absolute_position()` 获取组件绝对位置
+- [ ] 将窗口坐标转换为本地坐标：`local_x = event.mouse.x - abs_x`
+- [ ] 不在组件中手动遍历父组件链计算绝对坐标
+- [ ] 如果修改了 `mouse_data`，必须立即恢复原始值
 
 ### 常见错误
 
-#### ❌ 错误 1：重复转换坐标
+#### ❌ 错误 1：坐标系不匹配
 
 ```python
-# 错误
-rel_x = event.mouse.x - self.x
+# 错误：self.x/y 是相对于父组件的坐标，event.mouse.x/y 是窗口坐标
+rel_x = event.mouse.x - self.x  # 坐标系不匹配！
 
-# 正确
-rel_x = event.mouse.x  # 已经是相对坐标
+# 正确：使用 get_absolute_position() 获取绝对位置
+abs_x, abs_y = self.get_absolute_position()
+rel_x = event.mouse.x - abs_x  # 都是窗口坐标，可以相减
 ```
 
 #### ❌ 错误 2：硬编码颜色
