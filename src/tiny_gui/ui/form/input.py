@@ -11,7 +11,6 @@ from ...platform.cursor import CursorType
 from ...core.reactive_enhanced import Signal, ReactiveValue
 from ...theme import DesignTokens
 from ...theme.tokens import ComponentSize
-from ...core.focus_manager import focus_manager
 
 
 class Input(Component):
@@ -88,7 +87,9 @@ class Input(Component):
         self.focused = False
         
         # 注册到焦点管理器
-        focus_manager.register(self)
+        window = self.get_root_window()
+        if window:
+            window.focus_manager.register(self)
         
         # 注册事件
         self.on(EventType.MOUSE_DOWN, lambda e: self._handle_mouse_down(e))
@@ -287,19 +288,25 @@ class Input(Component):
                 
                 if button == "right":
                     # 右键点击: 移动光标，但不开始拖拽，不清除选择
+                    window = self.get_root_window()
                     if not self.has_selection():
                         self.cursor_pos = new_pos
-                    focus_manager.request_focus(self)
+                    focus_manager = window.focus_manager if window else None
+                    if focus_manager:
+                        focus_manager.request_focus(self)
                 elif shift and self.focused:
                     # Shift+Click: 扩展选择
                     if not self.has_selection():
                         self.selection_start = self.cursor_pos
                     self.selection_end = new_pos
                     self.cursor_pos = new_pos
-                    focus_manager.request_focus(self)
+                    focus_manager = window.focus_manager if window else None
+                    if focus_manager:
+                        focus_manager.request_focus(self)
                 else:
                     # 左键点击: 开始拖拽选择
                     import time
+                    window = self.get_root_window()
                     current_time = time.time()
                     
                     # ✅ 检测双击/三击（500ms内点击同一位置）
@@ -314,24 +321,32 @@ class Input(Component):
                     if self._click_count >= 3:
                         # 三击：全选
                         self._select_all()
-                        focus_manager.request_focus(self)
+                        focus_manager = window.focus_manager if window else None
+                        if focus_manager:
+                            focus_manager.request_focus(self)
                         self._click_count = 0  # 重置计数
                     elif self._click_count == 2:
                         # 双击：选中单词
                         self._select_word_at(new_pos)
-                        focus_manager.request_focus(self)
+                        focus_manager = window.focus_manager if window else None
+                        if focus_manager:
+                            focus_manager.request_focus(self)
                     else:
                         # 单击：开始拖拽选择（只读模式下不允许编辑，但可以选中文本）
                         self._is_dragging = not self.readonly  # ✅ 只读模式不允许拖拽
                         if not self.readonly:
                             # ✅ 请求鼠标捕获，确保即使鼠标移出组件也能继续选择
-                            focus_manager.request_mouse_capture(self)
+                            focus_manager = window.focus_manager if window else None
+                            if focus_manager:
+                                focus_manager.request_mouse_capture(self)
                         self._drag_start_pos = new_pos
                         self.cursor_pos = new_pos
                         self.selection_start = -1
                         self.selection_end = -1
                         # 请求焦点
-                        focus_manager.request_focus(self)
+                        focus_manager = window.focus_manager if window else None
+                        if focus_manager:
+                            focus_manager.request_focus(self)
                     
                     # 更新双击检测状态
                     self._last_click_time = current_time
@@ -398,7 +413,9 @@ class Input(Component):
         self._is_dragging = False
         
         # ✅ 释放鼠标捕获（通过FocusManager）
-        focus_manager.release_mouse_capture(self)
+        window = self.get_root_window()
+        if window:
+            window.focus_manager.release_mouse_capture(self)
     
     def _handle_mouse_enter(self, event):
         """处理鼠标移入事件"""
@@ -517,6 +534,48 @@ class Input(Component):
     def _insert_char(self, char: str):
         """插入单个字符（委托给_insert_text）"""
         self._insert_text(char)
+    
+    def handle_char_input(self, char_code: int) -> bool:
+        """
+        处理字符输入（由 Window 调用）
+        
+        Args:
+            char_code: 字符代码
+            
+        Returns:
+            bool: 如果事件被处理返回 True，否则返回 False
+        """
+        # 如果没有焦点，不处理
+        if not self.focused:
+            return False
+        
+        # 如果正在 IME 组合，忽略 WM_CHAR 消息（由 IME 完成事件处理）
+        if hasattr(self, '_ime_composing') and self._ime_composing:
+            return True  # 已处理，但不执行任何操作
+        
+        # 如果 IME 刚结束（100ms 内），忽略 WM_CHAR 避免重复
+        if hasattr(self, '_ime_end_time') and self._ime_end_time > 0:
+            import time
+            elapsed = (time.time() - self._ime_end_time) * 1000  # 转换为毫秒
+            if elapsed < 100:  # 100ms 内的 WM_CHAR 都忽略
+                return True
+            # 超过 100ms，重置时间戳
+            self._ime_end_time = 0
+        
+        # 直接插入字符
+        try:
+            char = chr(char_code)
+            self._insert_char(char)
+            
+            # 设置 IME 窗口位置
+            window = self.get_root_window()
+            if window and hasattr(window, 'hwnd'):
+                self._set_ime_window_position()
+            
+            self._trigger_repaint()
+            return True
+        except:
+            return False
     
     def _notify_change_and_repaint(self, new_text: str):
         """通知文本变化并触发重绘（统一方法）"""

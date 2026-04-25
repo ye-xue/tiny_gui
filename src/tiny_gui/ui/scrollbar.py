@@ -232,8 +232,9 @@ class Scrollbar(Component):
                 self.is_dragging = True
                 
                 # ✅ 请求鼠标捕获（通过FocusManager）
-                from ..core.focus_manager import focus_manager
-                focus_manager.request_mouse_capture(self)
+                window = self.get_root_window()
+                if window:
+                    window.focus_manager.request_mouse_capture(self)
                 
                 self.drag_start_offset = self.scroll_offset
                 # ✅ 记录拖拽开始时Scrollbar的位置，后续使用这个固定位置计算坐标
@@ -258,8 +259,9 @@ class Scrollbar(Component):
                 self.is_dragging = False
                 
                 # ✅ 释放鼠标捕获（通过FocusManager）
-                from ..core.focus_manager import focus_manager
-                focus_manager.release_mouse_capture(self)
+                window = self.get_root_window()
+                if window:
+                    window.focus_manager.release_mouse_capture(self)
                 
                 # ✅ 清理增量计算变量
                 if hasattr(self, '_prev_mouse_y'):

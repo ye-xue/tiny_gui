@@ -5,7 +5,7 @@ GUI框架核心模块
 
 from .reactive_enhanced import Signal, Computed, effect, StateManager
 from .router import Router, RouteConfig, RouteRecord
-from .focus_manager import FocusManager, focus_manager
+from .focus_manager import FocusManager
 from .zindex import ZIndexManager
 from .timer_manager import TimerManager, timer_manager
 
@@ -23,7 +23,6 @@ __all__ = [
     
     # 焦点管理
     'FocusManager',
-    'focus_manager',
     
     # Z轴管理
     'ZIndexManager',

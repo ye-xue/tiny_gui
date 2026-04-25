@@ -16,12 +16,6 @@ from .rendering import Rect
 from .events import Event, MouseEventType, KeyEventType, WindowEventType, PaintEvent, MouseEvent, KeyEvent, WindowEvent, EventType
 from .cursor import CursorType
 
-# ✅ 导入焦点管理器
-import sys
-import os
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..'))
-from tiny_gui.core.focus_manager import focus_manager
-
 
 # ==================== Windows API常量定义 ====================
 
@@ -1448,30 +1442,23 @@ class WindowsWindowManager(IWindowManager):
             event = wm._convert_message_to_event(hwnd, msg, wparam, lparam)
             
             if event:
-                # ✅ 对于鼠标按下事件，清除所有焦点
-                if event.type == EventType.MOUSE_DOWN:
-                    from ..core.focus_manager import focus_manager
-                    focus_manager.clear_focus()
-                
-                # 对于鼠标移动事件，先处理鼠标追踪（移入/移出）
-                if event.type == EventType.MOUSE_MOVE:
-                    wm._handle_mouse_tracking(hwnd, event)
-                
-                # ✅ 如果有组件捕获了鼠标，直接将它作为目标（忽略坐标查找）
-                from ..core.focus_manager import focus_manager
-                mouse_capture = focus_manager.get_mouse_capture()
-                if hasattr(event, 'mouse') and mouse_capture:
-                    target = mouse_capture
-                else:
-                    # 找到事件的目标组件
-                    target = wm._find_target_component(hwnd, event)
+                # ✅ 找到事件的目标组件
+                target = wm._find_target_component(hwnd, event)
                 
                 if target:
-                    # ✅ 对于鼠标事件，将坐标转换为相对于目标组件的坐标
-                    # ✅ 但如果目标是捕获鼠标的组件，保持窗口坐标不变（用于拖拽）
-                    from ..core.focus_manager import focus_manager
-                    is_mouse_captured = (focus_manager.get_mouse_capture() == target)
+                    # ✅ 对于鼠标移动事件，先处理鼠标追踪（移入/移出）
+                    if event.type == EventType.MOUSE_MOVE:
+                        root = wm._root_components.get(hwnd)
+                        if root and hasattr(root, 'handle_mouse_tracking'):
+                            root.handle_mouse_tracking(event, target)
                     
+                    # ✅ 将鼠标事件交给 Window 预处理（处理焦点、鼠标捕获等）
+                    root = wm._root_components.get(hwnd)
+                    is_mouse_captured = False
+                    if root and hasattr(root, 'preprocess_mouse_event'):
+                        target, is_mouse_captured = root.preprocess_mouse_event(event, target)
+                    
+                    # ✅ 对于鼠标事件，将坐标转换为相对于目标组件的坐标
                     if hasattr(event, 'mouse') and event.mouse and not is_mouse_captured:
                         # 获取目标组件的绝对位置
                         if hasattr(target, 'get_absolute_position'):
@@ -1641,13 +1628,14 @@ class WindowsWindowManager(IWindowManager):
                 source=hwnd
             )
             
-            # ✅ 通过 FocusManager 将键盘事件分发给焦点组件
-            # 平台代码不关心具体是什么组件，只负责分发
-            if focus_manager.dispatch_keyboard_event(event):
-                return 0  # 事件已被处理
+            # ✅ 将键盘事件交给 Window 处理
+            root = wm._root_components.get(hwnd)
+            if root and hasattr(root, 'handle_keyboard_event'):
+                if root.handle_keyboard_event(event):
+                    return 0  # 事件已被处理
             
-            # 如果焦点组件没有处理，返回事件让其他机制处理
-            return event
+            # 如果 Window 没有处理，返回 None 让默认过程处理
+            return None
         
         # WM_KEYUP = 0x0101
         elif msg == 0x0101:
@@ -1661,20 +1649,10 @@ class WindowsWindowManager(IWindowManager):
         elif msg == 0x0113:
             timer_id = wparam
             
-            # ✅ 查找根组件并调用其子组件的on_timer方法
+            # ✅ 将定时器事件交给 Window 处理
             root = self._root_components.get(hwnd)
-            if root:
-                # 先检查是否是Input的光标闪烁定时器
-                text_field = self._find_focused_textfield(root)
-                if text_field and hasattr(text_field, '_cursor_blink_timer'):
-                    if text_field._cursor_blink_timer == timer_id:
-                        # 切换光标可见性
-                        text_field.cursor_visible = not text_field.cursor_visible
-                        text_field._trigger_repaint()
-                        return 0  # 已处理
-                
-                # ✅ 递归查找所有组件并调用on_timer
-                self._dispatch_timer_to_components(root, timer_id)
+            if root and hasattr(root, 'handle_timer_event'):
+                root.handle_timer_event(timer_id)
             
             return 0  # 定时器事件已处理
         
@@ -1701,35 +1679,12 @@ class WindowsWindowManager(IWindowManager):
             if is_cjk:
                 return None
             
-            # 找到当前焦点的 TextField
+            # ✅ 将字符输入交给 Window 处理
             root = self._root_components.get(hwnd)
-            if root:
-                text_field = self._find_focused_textfield(root)
-                if text_field and hasattr(text_field, '_insert_char'):
-                    # 如果正在 IME 组合，忽略 WM_CHAR 消息（由 IME 完成事件处理）
-                    if hasattr(text_field, '_ime_composing') and text_field._ime_composing:
-                        return None  # IME 组合期间，不处理 WM_CHAR
-                    
-                    # 如果 IME 刚结束（100ms 内），忽略 WM_CHAR 避免重复
-                    if hasattr(text_field, '_ime_end_time') and text_field._ime_end_time > 0:
-                        import time
-                        elapsed = (time.time() - text_field._ime_end_time) * 1000  # 转换为毫秒
-                        if elapsed < 100:  # 100ms 内的 WM_CHAR 都忽略
-                            return None
-                        # 超过 100ms，重置时间戳
-                        text_field._ime_end_time = 0
-                    
-                    # 直接插入字符
-                    try:
-                        char = chr(char_code)
-                        text_field._insert_char(char)
-                        text_field._set_ime_window_position()
-                        text_field._trigger_repaint()
-                    except:
-                        pass
-                    return None  # 已处理，不继续传递
+            if root and hasattr(root, 'handle_char_input'):
+                root.handle_char_input(char_code)
             
-            return None  # 如果没有 TextField，也不传递给默认处理
+            return None  # 已处理，不继续传递
         
         # WM_SIZE = 0x0005
         elif msg == 0x0005:
@@ -1808,12 +1763,10 @@ class WindowsWindowManager(IWindowManager):
                         # 创建 IME 事件
                         ime_text = buffer.value
                         if ime_text:
-                            # 找到当前焦点的 TextField
+                            # ✅ 将 IME 组合结束事件交给 Window 处理
                             root = self._root_components.get(hwnd)
-                            if root:
-                                text_field = self._find_focused_textfield(root)
-                                if text_field and hasattr(text_field, '_handle_ime_composition_end'):
-                                    text_field._handle_ime_composition_end(ime_text)
+                            if root and hasattr(root, 'handle_ime_composition_end'):
+                                root.handle_ime_composition_end(ime_text)
                     else:
                         # 释放 IMC（str_len <= 0 的情况）
                         windll.imm32.ImmReleaseContext(hwnd, himc)
@@ -1822,26 +1775,18 @@ class WindowsWindowManager(IWindowManager):
         
         # WM_IME_STARTCOMPOSITION = 0x010D - IME 开始组合
         elif msg == 0x010D:
+            # ✅ 将 IME 开始组合事件交给 Window 处理
             root = self._root_components.get(hwnd)
-            if root:
-                text_field = self._find_focused_textfield(root)
-                if text_field and hasattr(text_field, '_handle_ime_composition'):
-                    text_field._handle_ime_composition("")
+            if root and hasattr(root, 'handle_ime_composition'):
+                root.handle_ime_composition("")
             return None  # 不传递给 DefWindowProc，避免重复处理
         
         # WM_IME_ENDCOMPOSITION = 0x010E - IME 结束组合
         elif msg == 0x010E:
+            # ✅ 将 IME 结束组合事件交给 Window 处理
             root = self._root_components.get(hwnd)
-            if root:
-                text_field = self._find_focused_textfield(root)
-                if text_field and hasattr(text_field, '_ime_composition_text'):
-                    text_field._ime_composition_text = ""
-                    text_field._ime_composing = False
-                    # 记录 IME 结束时间，用于阻止后续 WM_CHAR
-                    if hasattr(text_field, '_ime_end_time'):
-                        import time
-                        text_field._ime_end_time = time.time()
-                    text_field._trigger_repaint()
+            if root and hasattr(root, 'handle_ime_end_composition'):
+                root.handle_ime_end_composition()
             return None  # 不传递给 DefWindowProc，避免重复处理
         
         return None
@@ -1871,120 +1816,7 @@ class WindowsWindowManager(IWindowManager):
         # 对于其他事件，返回根组件
         return root
     
-    def _find_focused_textfield(self, component) -> Optional[Any]:
-        """
-        递归查找当前有焦点的 TextField 组件
-        
-        Args:
-            component: 要搜索的组件
-            
-        Returns:
-            找到的 Input 组件，如果没有则返回None
-        """
-        # 检查当前组件是否是 Input 且有焦点
-        if hasattr(component, 'focused') and component.focused:
-            from ..ui.form import Input
-            if isinstance(component, Input):
-                return component
-        
-        # 递归搜索子组件
-        for child in getattr(component, 'children', []):
-            result = self._find_focused_textfield(child)
-            if result:
-                return result
-        
-        # 搜索 children_list（用于 ListView 等）
-        for child in getattr(component, 'children_list', []):
-            result = self._find_focused_textfield(child)
-            if result:
-                return result
-        
-        return None
-    
-    def _dispatch_timer_to_components(self, component, timer_id: int):
-        """
-        递归分发定时器事件到所有组件
-        
-        Args:
-            component: 当前组件
-            timer_id: 定时器ID
-        """
-        # 如果组件有on_timer方法，调用它
-        if hasattr(component, 'on_timer') and callable(getattr(component, 'on_timer')):
-            try:
-                component.on_timer(timer_id)
-            except Exception as e:
-                print(f"Timer callback error in {type(component).__name__}: {e}")
-        
-        # 递归处理子组件
-        for child in getattr(component, 'children', []):
-            self._dispatch_timer_to_components(child, timer_id)
-        
-        # 处理 children_list（用于 ListView 等）
-        for child in getattr(component, 'children_list', []):
-            self._dispatch_timer_to_components(child, timer_id)
-    
-    def _handle_mouse_tracking(self, hwnd, event):
-        """
-        处理鼠标移入/移出追踪
-        
-        Args:
-            hwnd: 窗口句柄
-            event: 鼠标事件
-        """
-        if not hasattr(event, 'mouse'):
-            return
-        
-        # 初始化追踪信息
-        if hwnd not in self._mouse_tracking:
-            self._mouse_tracking[hwnd] = {"last_component": None, "hovered_component": None, "initialized": False}
-        
-        tracking = self._mouse_tracking[hwnd]
-        root = self._root_components.get(hwnd)
-        
-        if not root:
-            return
-        
-        # 找到当前鼠标下的组件
-        current_component = root.find_component_at(event.mouse.x, event.mouse.y)
-        last_component = tracking["last_component"]
-        hovered_component = tracking["hovered_component"]
-        is_initialized = tracking.get("initialized", False)
-        
-        # 第一次初始化时，设置 last_component 但不触发事件
-        if not is_initialized:
-            tracking["last_component"] = current_component
-            tracking["hovered_component"] = None
-            tracking["initialized"] = True
-            return
-        
-        # 检测鼠标移入新组件
-        if current_component != last_component:
-            # 如果之前有组件，触发 MOUSE_LEAVE
-            if last_component and hasattr(last_component, 'handle_event'):
-                leave_event = MouseEventType(
-                    EventType.MOUSE_LEAVE,
-                    MouseEvent(x=event.mouse.x, y=event.mouse.y),
-                    source=hwnd
-                )
-                leave_event.target = last_component
-                last_component.handle_event(leave_event)
-            
-            # 如果现在有组件，触发 MOUSE_ENTER
-            if current_component and hasattr(current_component, 'handle_event'):
-                enter_event = MouseEventType(
-                    EventType.MOUSE_ENTER,
-                    MouseEvent(x=event.mouse.x, y=event.mouse.y),
-                    source=hwnd
-                )
-                enter_event.target = current_component
-                current_component.handle_event(enter_event)
-                tracking["hovered_component"] = current_component
-            
-            # 更新追踪信息
-            tracking["last_component"] = current_component
-    
-    def _find_target_component(self, hwnd, event):
+    def _find_target_component(self, hwnd, event) -> Optional[Any]:
         """
         找到事件的目标组件
         

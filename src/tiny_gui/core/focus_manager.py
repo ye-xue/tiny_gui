@@ -6,25 +6,20 @@ FocusManager - 统一的焦点管理器
 """
 
 from typing import Optional, Set
-from dataclasses import dataclass
 
 
 class FocusManager:
     """
-    焦点管理器 - 单例模式
+    焦点管理器 - 每个 Window 实例拥有一个独立的焦点管理器
     
     管理所有可聚焦组件，当新组件获得焦点时自动清除其他组件的焦点。
+    支持键盘事件分发到焦点组件。
     """
     
-    _instance = None
-    _focused_component = None  # 当前获得焦点的组件（用于键盘事件）
-    _mouse_capture_component = None  # ✅ 当前捕获鼠标的组件（用于拖拽）
-    _focusable_components = set()  # 所有可聚焦组件的引用（弱引用）
-    
-    def __new__(cls):
-        if cls._instance is None:
-            cls._instance = super().__new__(cls)
-        return cls._instance
+    def __init__(self):
+        self._focused_component = None  # 当前获得焦点的组件（用于键盘事件）
+        self._mouse_capture_component = None  # ✅ 当前捕获鼠标的组件（用于拖拽）
+        self._focusable_components = set()  # 所有可聚焦组件的引用
     
     def register(self, component):
         """
@@ -140,6 +135,3 @@ class FocusManager:
         self._focused_component = None
         self._mouse_capture_component = None  # ✅ 清理鼠标捕获
 
-
-# 全局焦点管理器实例
-focus_manager = FocusManager()

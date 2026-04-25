@@ -97,120 +97,52 @@ window.run()
 
 ## 🏛️ 架构原则
 
-### 1. 平台无关性 ⭐⭐⭐
+Tiny GUI 遵循严格的设计原则，确保代码的可维护性、扩展性和跨平台潜力。详细的设计文档请参考 [ARCHITECTURE.md](docs/ARCHITECTURE.md)。
 
-**组件中不应包含任何平台相关代码**
+### 1. 分层架构与职责分离 (Layered Architecture)
 
-```python
-# ❌ 错误：直接调用平台 API
-class MyComponent(Component):
-    def update(self):
-        import ctypes
-        user32.InvalidateRect(hwnd, None, False)
+系统严格划分为三层，各层之间通过明确的接口交互：
 
-# ✅ 正确：使用抽象接口
-class MyComponent(Component):
-    def update(self):
-        self._trigger_repaint()  # 通过 renderer 抽象接口
-```
+| 层级 | 职责 | 示例模块 |
+| :--- | :--- | :--- |
+| **平台层 (Platform)** | **翻译与转发**。负责调用操作系统 API，将底层消息转换为框架统一的 `Event` 对象，并分发给对应的 `Window`。**严禁包含任何 UI 业务逻辑。** | `windows_window_manager.py`, `rendering.py` |
+| **窗口层 (Window)** | **调度与管理**。作为根组件，管理其内部的生命周期、渲染循环、焦点状态 (`FocusManager`) 和 Z轴顺序 (`ZIndexManager`)。它是 UI 逻辑的入口。 | `window.py` |
+| **组件层 (Component)** | **自治与表现**。每个组件负责自身的布局计算、事件响应和视觉渲染。组件应尽可能保持无状态或状态内聚。 | `input.py`, `button.py`, `core.py` |
 
-### 2. 职责分离
+**关键规则：**
+*   **平台层不感知焦点**：`PlatformWindowManager` 不知道谁是焦点，它只负责把键盘事件扔给 `Window`。
+*   **窗口层统一管理**：`Window` 拥有独立的 `FocusManager` 实例，负责决定谁该接收键盘输入。
 
-**组件负责布局，渲染器负责绘制**
+### 2. 逻辑像素与 DPI 缩放 (Logical Pixels & DPI Scaling)
 
-```python
-# ✅ 组件计算文本位置
-text_width, text_height = context.measure_text(text, font)
-text_x = self.x + (self.width - text_width) / 2
-text_y = self.y + (self.height - text_height) / 2
+为了保证在不同分辨率屏幕下的显示一致性，框架全面采用**逻辑像素**体系：
 
-# ✅ 渲染器只负责绘制
-context.draw_text(text, Rect(text_x, text_y, text_width, text_height), font, color)
-```
+*   **组件坐标**：所有组件的 `x, y, width, height` 均使用逻辑像素（浮点数）。
+*   **自动转换**：渲染层在调用底层绘图 API 时，自动根据当前窗口的 DPI 缩放比例将逻辑像素转换为物理像素。
+*   **禁止硬编码**：组件开发中严禁直接使用物理像素值进行布局计算。
 
-### 3. 逻辑像素架构
+### 3. 组件自治与生命周期 (Component Autonomy)
 
-**所有坐标和尺寸使用逻辑像素，渲染层自动转换**
+*   **自包含渲染**：组件的 `render` 方法应独立完成绘制，不依赖外部上下文的状态。
+*   **生命周期钩子**：提供 `before_mount`, `on_mount`, `on_unmount` 等标准钩子，用于资源初始化与清理。
+*   **事件冒泡**：事件从目标组件开始，沿 `parent` 链向上传播。组件可以通过 `event.stop_propagation()` 拦截事件。
 
-```python
-# ✅ 组件使用逻辑像素（浮点数）
-rect = Rect(10.5, 20.3, 100.7, 30.2)
-font = Font(size=14)
+### 4. 响应式数据驱动 (Reactive Data Flow)
 
-# ✅ 渲染层转换为物理像素
-def _scale(self, value: float) -> int:
-    return int(value * self.dpi_scale)
-```
+*   **Signal & Computed**：推荐使用 `Signal` 和 `Computed` 管理组件状态。
+*   **自动订阅**：组件通过 `subscribe_reactive` 订阅数据变化，当数据更新时自动触发 `mark_layout_dirty()` 和重绘。
+*   **避免手动刷新**：尽量减少直接调用 `_trigger_repaint()`，优先通过响应式系统驱动 UI 更新。
 
-### 4. 组件自治 ⭐⭐⭐
+### 5. 主题与设计令牌 (Theming & Design Tokens)
 
-**Window 不管理组件的生命周期，组件自我管理**
+*   **统一调色板**：所有颜色、间距、圆角必须通过 `DesignTokens` 获取，禁止在组件中硬编码十六进制颜色值。
+*   **动态切换**：框架支持运行时切换主题（Light/Dark），组件应通过监听主题变更或引用 Token 自动适配。
 
-```python
-class Loading(Component):
-    def on_mount(self):
-        """挂载后启动动画"""
-        from ...core import timer_manager
-        self._timer_id = timer_manager.set_timer(self.update_animation, 17)
-    
-    def on_unmount(self):
-        """卸载前清理资源"""
-        if self._timer_id:
-            timer_manager.kill_timer(self._timer_id)
-```
+### 6. 平台无关性目标 (Platform Agnostic Goal)
 
-### 5. Z 轴分层渲染 ⭐⭐⭐
-
-**渲染顺序和事件查找顺序必须一致**
-
-```python
-# Window 的 render() 和 find_component_at() 使用相同逻辑
-sorted_children = self.zindex_manager.get_sorted_components()
-render_list = unregistered_children + sorted_children
-
-# 渲染时从前往后（底层先渲染）
-for child in render_list:
-    child.render(context)
-
-# 事件查找时从后往前（顶层优先）
-for child in reversed(render_list):
-    if child.contains_point(x, y):
-        return child
-```
-
-### 6. 鼠标事件坐标系统 ⭐⭐⭐
-
-**组件接收到的鼠标坐标已经是相对于自身的逻辑像素**
-
-```python
-# ❌ 错误：重复转换坐标
-def _handle_mouse_down(self, event):
-    abs_x, abs_y = self.get_absolute_position()
-    rel_x = event.mouse.x - abs_x  # ❌ 重复转换！
-
-# ✅ 正确：直接使用相对坐标
-def _handle_mouse_down(self, event):
-    rel_x = event.mouse.x  # ✅ 已经是相对坐标
-    rel_y = event.mouse.y
-    
-    if self.contains_point(rel_x, rel_y):
-        # 处理点击...
-```
-
-### 7. 设计令牌优先
-
-**所有样式使用 DesignTokens，避免硬编码**
-
-```python
-# ❌ 错误：硬编码颜色
-bg_color = Color.from_rgb(64, 158, 255)
-
-# ✅ 正确：使用 DesignTokens（有 IDE 提示）
-from tiny_gui.theme import DesignTokens
-bg_color_hex = DesignTokens.colors.primary
-font_size = DesignTokens.typography.FONT_SIZE_BASE
-spacing = DesignTokens.spacing.SPACING_2
-```
+虽然目前主要实现为 Windows 平台，但架构设计需为跨平台预留空间：
+*   **抽象接口**：平台功能（如窗口管理、渲染）必须通过 `IWindowManager`, `IGraphicsContext` 等接口定义。
+*   **逻辑下沉**：复杂的 UI 交互逻辑（如输入法处理、拖拽选择）应尽量在组件层或窗口层实现，而非绑定在特定平台的消息处理中。
 
 ---
 

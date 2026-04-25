@@ -130,6 +130,28 @@ class Component:
             parent = parent.parent
         return None
     
+    def get_root_window(self):
+        """
+        向上遍历找到所属的 Window 实例
+        
+        Returns:
+            Window 实例，如果找不到则返回 None
+        """
+        parent = self.parent
+        while parent:
+            if hasattr(parent, 'focus_manager'):
+                return parent
+            parent = parent.parent
+        return None
+    
+    def request_focus(self):
+        """
+        便捷方法：直接向所属窗口请求焦点
+        """
+        window = self.get_root_window()
+        if window and hasattr(window, 'focus_manager'):
+            window.focus_manager.request_focus(self)
+    
     def set_cursor(self, cursor_type: CursorType):
         """
         设置鼠标光标形状

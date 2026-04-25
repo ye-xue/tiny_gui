@@ -15,7 +15,7 @@ from ..platform import PlatformRenderer, PlatformWindowManager
 from ..platform.rendering import IGraphicsContext, Rect, Color, Font
 from ..platform.events import Event, EventType
 from ..theme import DesignTokens
-from ..core import ZIndexManager
+from ..core import ZIndexManager, FocusManager
 
 
 class Window(Component):
@@ -68,6 +68,9 @@ class Window(Component):
         
         # ✅ 初始化Z轴管理器
         self.zindex_manager = ZIndexManager()
+        
+        # ✅ 初始化焦点管理器
+        self.focus_manager = FocusManager()
         
         # 添加子组件并设置 parent 关系（支持单组件和多组件）
         if child is not None:
@@ -532,6 +535,205 @@ class Window(Component):
         theme_manager = get_theme_manager()
         theme_manager.add_theme_change_listener(on_theme_changed)
     
+    def handle_keyboard_event(self, event):
+        """
+        处理键盘事件（由平台层调用）
+        
+        Args:
+            event: 键盘事件对象
+            
+        Returns:
+            bool: 如果事件被处理返回 True，否则返回 False
+        """
+        # ✅ 交给内部的焦点管理器处理
+        if self.focus_manager.dispatch_keyboard_event(event):
+            return True
+        
+        # 未来可以在这里增加窗口级快捷键处理
+        # if event.key.key_name == 'F11':
+        #     self.toggle_fullscreen()
+        #     return True
+        
+        return False
+
+    def handle_char_input(self, char_code: int) -> bool:
+        """
+        处理字符输入（由平台层调用）
+        
+        Args:
+            char_code: 字符代码
+            
+        Returns:
+            bool: 如果事件被处理返回 True，否则返回 False
+        """
+        # ✅ 查找当前有焦点的 Input 组件
+        focused_component = self.focus_manager.get_focused_component()
+        
+        if focused_component and hasattr(focused_component, 'handle_char_input'):
+            return focused_component.handle_char_input(char_code)
+        
+        return False
+
+    def handle_ime_composition(self, composition_text: str):
+        """
+        处理 IME 组合事件（由平台层调用）
+        
+        Args:
+            composition_text: 组合文本
+        """
+        focused_component = self.focus_manager.get_focused_component()
+        
+        if focused_component and hasattr(focused_component, '_handle_ime_composition'):
+            focused_component._handle_ime_composition(composition_text)
+
+    def handle_ime_composition_end(self, final_text: str):
+        """
+        处理 IME 组合结束事件（由平台层调用）
+        
+        Args:
+            final_text: 最终文本
+        """
+        focused_component = self.focus_manager.get_focused_component()
+        
+        if focused_component and hasattr(focused_component, '_handle_ime_composition_end'):
+            focused_component._handle_ime_composition_end(final_text)
+
+    def handle_ime_end_composition(self):
+        """
+        处理 IME 结束组合事件（由平台层调用）
+        """
+        focused_component = self.focus_manager.get_focused_component()
+        
+        if focused_component:
+            # 重置 IME 状态
+            if hasattr(focused_component, '_ime_composition_text'):
+                focused_component._ime_composition_text = ""
+            if hasattr(focused_component, '_ime_composing'):
+                focused_component._ime_composing = False
+            # 记录 IME 结束时间，用于阻止后续 WM_CHAR
+            if hasattr(focused_component, '_ime_end_time'):
+                import time
+                focused_component._ime_end_time = time.time()
+            # 触发重绘
+            if hasattr(focused_component, '_trigger_repaint'):
+                focused_component._trigger_repaint()
+
+    def preprocess_mouse_event(self, event, target_component):
+        """
+        预处理鼠标事件（由平台层调用）
+        
+        Args:
+            event: 鼠标事件对象
+            target_component: 通过坐标查找到的目标组件
+            
+        Returns:
+            tuple: (最终的目标组件, 是否应该跳过坐标转换)
+        """
+        # ✅ 检查是否有组件捕获了鼠标
+        mouse_capture = self.focus_manager.get_mouse_capture()
+        if mouse_capture:
+            target_component = mouse_capture
+            is_captured = True
+        else:
+            is_captured = False
+        
+        # ✅ 对于鼠标按下事件，清除所有焦点
+        if event.type == EventType.MOUSE_DOWN:
+            self.focus_manager.clear_focus()
+        
+        return target_component, is_captured
+
+    def handle_timer_event(self, timer_id: int):
+        """
+        处理定时器事件（由平台层调用）
+        
+        Args:
+            timer_id: 定时器 ID
+            
+        Returns:
+            bool: 如果事件被处理返回 True，否则返回 False
+        """
+        # ✅ 递归分发定时器事件到所有子组件
+        def dispatch_to_component(component):
+            # 如果组件有 on_timer 方法，调用它
+            if hasattr(component, 'on_timer') and callable(getattr(component, 'on_timer')):
+                try:
+                    component.on_timer(timer_id)
+                except Exception as e:
+                    print(f"Timer callback error in {type(component).__name__}: {e}")
+            
+            # 递归处理子组件
+            for child in getattr(component, 'children', []):
+                dispatch_to_component(child)
+            
+            # 处理 children_list（用于 ListView 等）
+            for child in getattr(component, 'children_list', []):
+                dispatch_to_component(child)
+        
+        dispatch_to_component(self)
+        return True
+
+    def handle_mouse_tracking(self, event, current_component):
+        """
+        处理鼠标移入/移出追踪（由平台层调用）
+        
+        Args:
+            event: 鼠标事件对象
+            current_component: 当前鼠标下的组件
+            
+        Returns:
+            bool: 如果事件被处理返回 True，否则返回 False
+        """
+        from ..platform.events import EventType, MouseEventType, MouseEvent
+        
+        # 初始化追踪信息
+        if not hasattr(self, '_mouse_tracking'):
+            self._mouse_tracking = {
+                "last_component": None,
+                "hovered_component": None,
+                "initialized": False
+            }
+        
+        tracking = self._mouse_tracking
+        last_component = tracking["last_component"]
+        hovered_component = tracking["hovered_component"]
+        is_initialized = tracking.get("initialized", False)
+        
+        # 第一次初始化时，设置 last_component 但不触发事件
+        if not is_initialized:
+            tracking["last_component"] = current_component
+            tracking["hovered_component"] = None
+            tracking["initialized"] = True
+            return False
+        
+        # 检测鼠标移入新组件
+        if current_component != last_component:
+            # 如果之前有组件，触发 MOUSE_LEAVE
+            if last_component and hasattr(last_component, 'handle_event'):
+                leave_event = MouseEventType(
+                    EventType.MOUSE_LEAVE,
+                    MouseEvent(x=event.mouse.x, y=event.mouse.y),
+                    source=None
+                )
+                leave_event.target = last_component
+                last_component.handle_event(leave_event)
+            
+            # 如果现在有组件，触发 MOUSE_ENTER
+            if current_component and hasattr(current_component, 'handle_event'):
+                enter_event = MouseEventType(
+                    EventType.MOUSE_ENTER,
+                    MouseEvent(x=event.mouse.x, y=event.mouse.y),
+                    source=None
+                )
+                enter_event.target = current_component
+                current_component.handle_event(enter_event)
+                tracking["hovered_component"] = current_component
+            
+            # 更新追踪信息
+            tracking["last_component"] = current_component
+        
+        return True
+
     def _on_paint(self, hwnd):
         """绘制事件（Flutter 风格布局 + 帧批量更新）"""
         # 【性能优化】在渲染前批量处理所有脏组件的布局
@@ -665,6 +867,9 @@ class Window(Component):
     
     def _on_destroy(self):
         """销毁事件"""
+        # ✅ 清理焦点管理器
+        self.focus_manager.cleanup()
+        
         # 清理双缓冲资源
         if hasattr(self, 'renderer') and self.hwnd:
             self.renderer.cleanup(self.hwnd)

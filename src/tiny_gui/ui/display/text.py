@@ -10,7 +10,6 @@ from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...theme import DesignTokens, ComponentSize, ComponentType
 from ...core.reactive_enhanced import Signal, Computed, ReactiveValue
-from ...core.focus_manager import focus_manager
 
 
 class Text(Component):
@@ -110,7 +109,9 @@ class Text(Component):
             self.on(EventType.KEY_DOWN, lambda e: self._handle_key_down(e))
         
         # 注册到焦点管理器
-        focus_manager.register(self)
+        window = self.get_root_window()
+        if window:
+            window.focus_manager.register(self)
         
         # 如果是响应式文本，订阅变化（支持Signal和Computed）
         if isinstance(text, ReactiveValue):
@@ -466,10 +467,13 @@ class Text(Component):
                     self._trigger_repaint()
                     
                     # ✅ 请求焦点，自动清除其他组件的焦点
-                    focus_manager.request_focus(self)
+                    window = self.get_root_window()
+                    if window:
+                        window.focus_manager.request_focus(self)
                     
                     # ✅ 请求鼠标捕获，确保即使鼠标移出Text也能继续选择
-                    focus_manager.request_mouse_capture(self)
+                    if window:
+                        window.focus_manager.request_mouse_capture(self)
                 
                 # 更新双击检测状态
                 self._last_click_time = current_time
@@ -485,8 +489,10 @@ class Text(Component):
         
         if hasattr(event, 'mouse') and event.mouse:
             # ✅ 检查是否有鼠标捕获，如果有则需要手动转换坐标
-            from ...core.focus_manager import focus_manager
-            is_mouse_captured = focus_manager.has_mouse_capture(self)
+            window = self.get_root_window()
+            is_mouse_captured = False
+            if window:
+                is_mouse_captured = window.focus_manager.has_mouse_capture(self)
             
             if is_mouse_captured:
                 # 当捕获鼠标时，event.mouse.x/y 是窗口坐标，需要转换为相对于组件的坐标
@@ -522,7 +528,9 @@ class Text(Component):
         
         # ✅ 释放鼠标捕获
         if was_dragging:
-            focus_manager.release_mouse_capture(self)
+            window = self.get_root_window()
+            if window:
+                window.focus_manager.release_mouse_capture(self)
         
         # ✅ 如果之前在拖拽，停止事件传播
         if was_dragging:

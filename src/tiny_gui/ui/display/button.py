@@ -10,7 +10,6 @@ from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
 from ...theme import DesignTokens, ComponentType, ComponentSize
-from ...core.focus_manager import focus_manager
 from ...core.reactive_enhanced import Signal, ReactiveValue
 
 
@@ -198,7 +197,9 @@ class Button(Component):
             
             if self.contains_point(rel_x, rel_y) and self.enabled and self.pressed:
                 # ✅ 点击按钮时清除焦点
-                focus_manager.clear_focus()
+                window = self.get_root_window()
+                if window:
+                    window.focus_manager.clear_focus()
                 
                 # 执行回调
                 if hasattr(self, '_click_callback'):
