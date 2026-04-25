@@ -81,6 +81,11 @@ class Component:
         self.padding = kwargs.get('padding', 10)
         self.spacing = kwargs.get('spacing', 10)
         
+        # ✅ 缓存的绝对坐标（相对于窗口客户区），布局后自动更新
+        self._absolute_x: float = 0
+        self._absolute_y: float = 0
+        self._absolute_dirty: bool = True  # 标记绝对坐标是否需要重新计算
+        
         # 布局脏标记 - 需要重新计算布局时为 True
         self._layout_dirty = False
         
@@ -217,6 +222,8 @@ class Component:
         self.y = y
         self.width = width
         self.height = height
+        # ✅ 标记绝对坐标需要重新计算
+        self._absolute_dirty = True
     
     def mark_layout_dirty(self):
         """标记布局为脏（需要重新计算）- 延迟到下一帧批量处理"""
@@ -511,9 +518,16 @@ class Component:
         """
         获取组件的绝对位置（相对于窗口客户区）
         
+        ✅ 使用缓存机制，避免每次都遍历父节点链
+        
         Returns:
             (x, y) 绝对坐标（浮点数）
         """
+        # 如果缓存有效，直接返回
+        if not self._absolute_dirty:
+            return (self._absolute_x, self._absolute_y)
+        
+        # 计算绝对坐标
         abs_x: float = self.x
         abs_y: float = self.y
         parent = self.parent
@@ -521,7 +535,55 @@ class Component:
             abs_x += parent.x
             abs_y += parent.y
             parent = parent.parent
+        
+        # 缓存结果
+        self._absolute_x = abs_x
+        self._absolute_y = abs_y
+        self._absolute_dirty = False
+        
         return (abs_x, abs_y)
+    
+    def update_absolute_position(self):
+        """
+        ✅ 强制更新绝对坐标缓存
+        
+        在布局完成后调用，确保所有组件的绝对坐标都是最新的。
+        通常由Window或根容器在布局阶段结束后调用。
+        """
+        # 重新计算自己的绝对坐标
+        abs_x: float = self.x
+        abs_y: float = self.y
+        parent = self.parent
+        while parent:
+            abs_x += parent.x
+            abs_y += parent.y
+            parent = parent.parent
+        
+        self._absolute_x = abs_x
+        self._absolute_y = abs_y
+        self._absolute_dirty = False
+        
+        # 递归更新所有子组件
+        for child in self.children:
+            child.update_absolute_position()
+    
+    def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
+        """
+        ✅ 命中测试：检查鼠标是否在该组件范围内
+        
+        Args:
+            window_mouse_x: 鼠标X坐标（相对于窗口客户区）
+            window_mouse_y: 鼠标Y坐标（相对于窗口客户区）
+        
+        Returns:
+            True 如果鼠标在组件范围内，否则 False
+        """
+        # 确保绝对坐标是最新的
+        if self._absolute_dirty:
+            self.get_absolute_position()
+        
+        return (self._absolute_x <= window_mouse_x < self._absolute_x + self.width and
+                self._absolute_y <= window_mouse_y < self._absolute_y + self.height)
     
     def _trigger_repaint(self):
         """触发窗口重绘 - 使用渲染器抽象接口"""

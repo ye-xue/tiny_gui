@@ -970,6 +970,9 @@ class Window(Component):
             self.width = window_width
             self.height = window_height
             
+            # ✅ 更新所有组件的绝对坐标缓存（在布局完成后）
+            self.update_absolute_position()
+            
             # Flutter 风格布局流程：
             # 【注意】布局已经在 flush_layout_updates() 中批量处理
             # 这里只需要确保根组件的位置正确
