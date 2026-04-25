@@ -626,6 +626,7 @@ class Window(Component):
                     
                     if not event.is_stopped:
                         # ✅ 第2阶段：目标阶段 - 触发目标组件
+                        # 组件可以通过 event.stop_propagation() 来阻止事件传播
                         target.handle_event(event)
                     
                     if not event.is_stopped:

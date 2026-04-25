@@ -587,18 +587,10 @@ class Component:
     
     def _trigger_repaint(self):
         """触发窗口重绘 - 使用渲染器抽象接口"""
-        # ✅ 从父组件链获取窗口句柄
-        parent = self.parent
-        hwnd = None
-        while parent:
-            if hasattr(parent, 'hwnd') and parent.hwnd:
-                hwnd = parent.hwnd
-                break
-            parent = parent.parent
-        
-        # ✅ 使用渲染器的抽象接口触发重绘
-        if hwnd and self.renderer:
-            self.renderer.invalidate(hwnd, None)
+        # ✅ 使用 get_root_window() 简化代码
+        window = self.get_root_window()
+        if window and hasattr(window, 'wm') and window.hwnd:
+            window.wm.invalidate_rect(window.hwnd)
     
     def add_child(self, child: 'Component'):
         """添加子组件"""

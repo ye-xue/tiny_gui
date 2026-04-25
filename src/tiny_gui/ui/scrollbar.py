@@ -282,9 +282,7 @@ class Scrollbar(Component):
             else:
                 # 更新悬停状态
                 was_hovered = self.hovered
-                local_x = mouse_data.x - self._absolute_x
-                local_y = mouse_data.y - self._absolute_y
-                self.hovered = (0 <= local_x < self.width and 0 <= local_y < self.height)
+                self.hovered = self.hit_test(mouse_data.x, mouse_data.y)
                 if was_hovered != self.hovered and hasattr(self, 'mark_render_dirty'):
                     self.mark_render_dirty()
                 return self.hovered

@@ -180,22 +180,16 @@ class Button(Component):
     def _handle_mouse_down(self, event):
         """处理鼠标按下事件"""
         if hasattr(event, 'mouse') and event.mouse:
-            # ✅ event.mouse.x/y 已经是相对于 Button 的坐标（由 WindowManager 转换）
-            rel_x = event.mouse.x
-            rel_y = event.mouse.y
-            
-            if self.contains_point(rel_x, rel_y) and self.enabled:
+            # ✅ 使用 hit_test 进行命中测试（使用窗口坐标）
+            if self.hit_test(event.mouse.x, event.mouse.y) and self.enabled:
                 self.pressed = True
                 self._trigger_repaint()
     
     def _handle_mouse_up(self, event):
         """处理鼠标释放事件"""
         if hasattr(event, 'mouse') and event.mouse:
-            # ✅ event.mouse.x/y 已经是相对于 Button 的坐标（由 WindowManager 转换）
-            rel_x = event.mouse.x
-            rel_y = event.mouse.y
-            
-            if self.contains_point(rel_x, rel_y) and self.enabled and self.pressed:
+            # ✅ 使用 hit_test 进行命中测试（使用窗口坐标）
+            if self.hit_test(event.mouse.x, event.mouse.y) and self.enabled and self.pressed:
                 # ✅ 点击按钮时清除焦点
                 window = self.get_root_window()
                 if window:

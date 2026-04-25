@@ -89,12 +89,11 @@ class Slider(Component):
     def _handle_mouse_down(self, event):
         """处理鼠标按下事件"""
         if hasattr(event, 'mouse') and event.mouse:
-            # ✅ event.mouse.x/y 已经是相对于 Slider 的坐标（由 WindowManager 转换）
-            rel_x = event.mouse.x
-            rel_y = event.mouse.y
-            
-            if self.contains_point(rel_x, rel_y):
+            # ✅ 使用 hit_test 进行命中测试（使用窗口坐标）
+            if self.hit_test(event.mouse.x, event.mouse.y):
                 self._is_dragging = True
+                # 计算相对于 Slider 的坐标（用于后续的值计算）
+                rel_x = event.mouse.x - self._absolute_x
                 # 更新值
                 new_value = self._get_value_from_x(rel_x)
                 if isinstance(self.value, ReactiveValue):

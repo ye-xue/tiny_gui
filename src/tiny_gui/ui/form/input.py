@@ -272,11 +272,11 @@ class Input(Component):
     def _handle_mouse_down(self, event):
         """处理鼠标点击 - 设置焦点和光标位置"""
         if hasattr(event, 'mouse') and event.mouse:
-            # ✅ event.mouse.x/y 已经是相对于 TextField 的坐标（由父容器转换）
-            rel_x = event.mouse.x
-            rel_y = event.mouse.y
-            
-            if self.contains_point(rel_x, rel_y):
+            # ✅ 使用 hit_test 进行命中测试（使用窗口坐标）
+            if self.hit_test(event.mouse.x, event.mouse.y):
+                # 计算相对于 Input 的坐标（用于后续的光标位置计算）
+                rel_x = event.mouse.x - self._absolute_x
+                
                 # 计算点击位置对应的光标位置
                 new_pos = self._get_cursor_pos_from_x(rel_x)
                 

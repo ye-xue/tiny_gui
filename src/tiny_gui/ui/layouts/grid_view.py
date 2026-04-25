@@ -156,9 +156,24 @@ class GridView(Component):
                 child.render(context)
     
     def handle_event(self, event):
-        """处理事件"""
-        # 处理滚轮事件
-        if hasattr(event, 'mouse') and event.mouse and hasattr(event.mouse, 'wheel_delta'):
+        """处理事件 - 主要处理滚轮事件，其他事件由 Window 自动分发给子组件"""
+        from ...platform.events import EventType, MouseEventType
+        
+        # ✅ 检查是否是鼠标事件
+        if not isinstance(event, MouseEventType):
+            return False
+        
+        # ✅ 获取鼠标数据
+        mouse_data = event.get_data()
+        if not mouse_data:
+            return False
+        
+        # ✅ 使用 hit_test 检查是否在 GridView 范围内
+        if not self.hit_test(mouse_data.x, mouse_data.y):
+            return False
+        
+        # ✅ 处理滚轮事件（GridView 特有的功能）
+        if event.type == EventType.MOUSE_WHEEL:
             delta = event.mouse.wheel_delta
             
             if delta != 0:
@@ -175,12 +190,10 @@ class GridView(Component):
                 
                 # 触发重绘
                 self.mark_layout_dirty()
+                
+                # ✅ 阻止事件冒泡
+                event.stop_propagation()
                 return True
         
-        # 传递给子组件
-        for child in self.children:
-            if hasattr(child, 'handle_event'):
-                if child.handle_event(event):
-                    return True
-        
+        # ✅ 其他事件由 Window 自动分发给子组件
         return False

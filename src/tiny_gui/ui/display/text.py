@@ -420,11 +420,11 @@ class Text(Component):
         if not self.selectable or not hasattr(event, 'mouse') or not event.mouse:
             return
         
-        # ✅ event.mouse.x/y 已经是相对于 Text 的坐标（由 WindowManager 转换）
-        rel_x = event.mouse.x
-        rel_y = event.mouse.y
-        
-        if self.contains_point(rel_x, rel_y):
+        # ✅ 使用 hit_test 进行命中测试（使用窗口坐标）
+        if self.hit_test(event.mouse.x, event.mouse.y):
+            # 计算相对于 Text 的坐标（用于后续的文本选择）
+            rel_x = event.mouse.x - self._absolute_x
+            rel_y = event.mouse.y - self._absolute_y
             # 检查按钮类型
             button = event.mouse.button if hasattr(event.mouse, 'button') else "left"
             
