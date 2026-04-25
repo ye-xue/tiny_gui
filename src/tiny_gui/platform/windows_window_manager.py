@@ -1356,18 +1356,15 @@ class WindowsWindowManager(IWindowManager):
             event = wm._convert_message_to_event(hwnd, msg, wparam, lparam)
             
             if event:
-                # 第3步：找到目标组件
+                # 第3步：找到根组件
                 root = wm._root_components.get(hwnd)
                 if root:
-                    target = wm._find_target_component(hwnd, event)
-                    if target:
-                        # 第4步：设置事件目标并分发
-                        event.target = target
-                        target.handle_event(event)
-                        
-                        # 如果事件被处理，返回0
-                        if event.is_handled:
-                            return 0
+                    # 第4步：让 Window 组件自己处理事件分发和组件查找
+                    root.handle_event(event)
+                    
+                    # 如果事件被停止传播，返回0（表示已处理）
+                    if event.is_stopped:
+                        return 0
             
             # 第5步：未处理的消息交给默认窗口过程
             return user32.DefWindowProcW(
@@ -1682,43 +1679,6 @@ class WindowsWindowManager(IWindowManager):
 
         return None
 
-    def _find_target_component(self, hwnd, event) -> Optional[Any]:
-        """
-        找到事件的目标组件
-
-        Args:
-            hwnd: 窗口句柄
-            event: 事件对象
-
-        Returns:
-            目标组件，如果找不到则返回根组件
-        """
-        root = self._root_components.get(hwnd)
-        if not root:
-            return None
-
-        # 对于鼠标事件，使用坐标查找组件
-        if hasattr(event, 'mouse') and event.mouse:
-            mouse_x = event.mouse.x
-            mouse_y = event.mouse.y
-            target = root.find_component_at(mouse_x, mouse_y)
-
-            # ✅ 对于滚轮事件，如果目标是不可滚动的组件，向上查找可滚动的父组件
-            from ..platform.events import EventType
-            if event.type == EventType.MOUSE_WHEEL and target:
-                # 检查目标是否支持滚轮（有_handle_mouse_wheel方法或show_scrollbar属性）
-                current = target
-                while current:
-                    if (hasattr(current, '_handle_mouse_wheel') or
-                            (hasattr(current, 'show_scrollbar') and current.show_scrollbar)):
-                        return current
-                    current = current.parent
-                # 如果没找到可滚动的父组件，返回原始目标
-
-            return target if target else root
-
-        # 非鼠标事件，返回根组件
-        return root
 
     # === 鼠标捕获控制实现 ===
 
