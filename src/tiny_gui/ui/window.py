@@ -582,7 +582,16 @@ class Window(Component):
             # 设置当前目标
             event.current_target = current
             
-            # 调用组件的事件处理器
+            # ✅ 调用组件的 handle_event 方法（通用事件处理）
+            try:
+                handled = current.handle_event(event)
+                if handled or event.is_stopped:
+                    # 如果组件处理了事件或停止了传播，停止冒泡
+                    break
+            except Exception as e:
+                print(f"Error in handle_event for {type(current).__name__}: {e}")
+            
+            # 调用组件的事件回调（如果有的话）
             if hasattr(current, '_event_callbacks') and event.type in current._event_callbacks:
                 try:
                     current._event_callbacks[event.type](event)

@@ -234,6 +234,8 @@ class ListView(Component):
             delta = event.mouse.wheel_delta if hasattr(
                 event.mouse, 'wheel_delta') else 0
 
+            print(f"[LISTVIEW WHEEL] delta={delta}, before offset={self.scroll_offset}, max_scroll={self.max_scroll}")
+
             if delta != 0:
                 # ✅ 将Windows的wheel_delta转换为滚动距离
                 # wheel_delta: 120 = 一个刻度
@@ -252,9 +254,12 @@ class ListView(Component):
                     self.scroll_offset = max(
                         0, min(self.scroll_offset, self.max_scroll))
 
+                print(f"[LISTVIEW WHEEL] after offset={self.scroll_offset}, scroll_distance={scroll_distance}")
+
                 # 更新滚动条状态
                 if self.show_scrollbar and self.scrollbar:
                     viewport_size = self.height if self.scroll_direction == 'vertical' else self.width
+                    print(f"[LISTVIEW WHEEL] viewport_size={viewport_size}, content_size={self._content_size}")
                     self.scrollbar.update_scroll_state(
                         self.scroll_offset,
                         self.max_scroll,
@@ -351,13 +356,14 @@ class ListView(Component):
         if not mouse_data:
             return False
 
-        # ✅ 使用 hit_test 检查是否在 ListView 范围内
-        if not self.hit_test(mouse_data.x, mouse_data.y):
-            return False
-
         # ✅ 处理滚轮事件（ListView 特有的功能）
+        # 滚轮事件需要在捕获阶段或目标阶段处理，确保 ListView 能响应滚轮
         if event.type == EventType.MOUSE_WHEEL:
-            return self._handle_mouse_wheel(event)
+            # ✅ 使用 hit_test 检查是否在 ListView 范围内
+            # 这样即使鼠标在子组件上，只要子组件在 ListView 内，就能处理
+            if self.hit_test(mouse_data.x, mouse_data.y):
+                return self._handle_mouse_wheel(event)
+            return False
 
         # ✅ 其他事件（点击、移动等）由 Window 自动分发给子组件
         # Window.find_component_at 已经找到了最深层的子组件
