@@ -3,11 +3,10 @@ Loading - 加载组件
 Element Plus风格的加载动画
 """
 
-from typing import List, Optional, Tuple, Any, Union
+from typing import List, Optional, Tuple, Any
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...theme import DesignTokens
-from ...core.reactive_enhanced import Signal, ReactiveValue
 
 
 class Loading(Component):
@@ -15,7 +14,7 @@ class Loading(Component):
     
     def __init__(
         self, 
-        loading: Union[Any, ReactiveValue] = False, 
+        loading: Any = False, 
         text: str = "加载中...", 
         children: list = None,
         # ✅ 所有主题参数都可以自定义
@@ -37,15 +36,10 @@ class Loading(Component):
         # ✅ 使用传入参数或主题默认值（逻辑像素）
         self.spinner_size = spinner_size if spinner_size is not None else 30
         self.font_size = font_size if font_size is not None else DesignTokens.typography.FONT_SIZE_BASE
-        
-        # 订阅响应式数据
-        if isinstance(loading, ReactiveValue):
-            self.subscribe_reactive(loading, lambda v: self._trigger_repaint())
     
     def on_mount(self):
         """组件挂载时，如果需要加载则自动启动动画"""
-        is_loading = self.loading.value if isinstance(self.loading, ReactiveValue) else self.loading
-        if is_loading:
+        if self.loading:
             self.start_animation()
     
     def on_unmount(self):
@@ -116,7 +110,7 @@ class Loading(Component):
     
     def render(self, context: IGraphicsContext):
         """渲染加载组件"""
-        is_loading = self.loading.value if isinstance(self.loading, ReactiveValue) else self.loading
+        is_loading = self.loading
         
         # 渲染子组件
         if self.children_list:

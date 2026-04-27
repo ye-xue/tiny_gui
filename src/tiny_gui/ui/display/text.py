@@ -9,7 +9,6 @@ from ...platform import PlatformRenderer, PlatformWindowManager
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...theme import DesignTokens, ComponentSize, ComponentType
-from ...core.reactive_enhanced import Signal, Computed, ReactiveValue
 
 
 class Text(Component):
@@ -17,7 +16,7 @@ class Text(Component):
     
     def __init__(
         self, 
-        text: Union[str, ReactiveValue] = "", 
+        text: str = "", 
         # ✅ 文本类型（使用设计令牌）
         type: Union[ComponentType, str] = ComponentType.DEFAULT,  # default, primary, success, warning, danger, info
         # ✅ 文本尺寸（使用设计令牌）
@@ -112,23 +111,11 @@ class Text(Component):
         window = self.get_root_window()
         if window:
             window.focus_manager.register(self)
-        
-        # 如果是响应式文本，订阅变化（支持Signal和Computed）
-        if isinstance(text, ReactiveValue):
-            def on_text_change(v):
-                self._measured_size = None  # ✅ 清除测量缓存
-                self._lines = []  # ✅ 清除分行缓存
-                self.mark_layout_dirty()  # 标记布局需要重新计算
-                self._trigger_repaint()  # 触发重绘
-            self.subscribe_reactive(text, on_text_change)
     
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         """重写布局方法，使用精确测量而不是估算"""
-        # 获取文本值（支持普通字符串、Signal、Computed）
-        if isinstance(self.text, ReactiveValue):
-            text_str = str(self.text.value)
-        else:
-            text_str = str(self.text)
+        # 获取文本值
+        text_str = str(self.text)
         
         # ✅ 使用精确测量（缓存结果）
         measured_width, measured_height = self.measure_with_context(text_str)
@@ -157,7 +144,7 @@ class Text(Component):
         if self._measured_size:
             return self._measured_size
         
-        text_str = str(self.text.value) if isinstance(self.text, ReactiveValue) else str(self.text)
+        text_str = str(self.text)
         
         # ✅ 改进的宽度估算：区分中英文字符，确保不会截断
         # 中文字符宽度约为英文字符的1.5-2倍
@@ -260,7 +247,7 @@ class Text(Component):
         if not hasattr(context, 'measure_text'):
             return self.get_preferred_size()
         
-        text_str = str(self.text.value) if isinstance(self.text, ReactiveValue) else str(self.text)
+        text_str = str(self.text)
         
         # ✅ 字体大小使用逻辑像素，渲染层会自动缩放
         font = Font(size=self.font_size, weight=700 if self.bold else 400)
@@ -312,7 +299,7 @@ class Text(Component):
     
     def _get_text(self) -> str:
         """获取实际文本字符串"""
-        return str(self.text.value) if isinstance(self.text, ReactiveValue) else str(self.text)
+        return str(self.text)
     
     def has_selection(self) -> bool:
         """是否有选中文本"""
@@ -682,11 +669,8 @@ class Text(Component):
     
     def render(self, context: IGraphicsContext):
         """渲染文本（支持选择高亮和多行）- 绘制参数由渲染层自动缩放"""
-        # 获取文本值（支持普通字符串、Signal、Computed）
-        if isinstance(self.text, ReactiveValue):
-            text_str = str(self.text.value)
-        else:
-            text_str = str(self.text)
+        # 获取文本值
+        text_str = str(self.text)
         
         # ✅ 根据 text_type 参数获取对应的颜色
         # 使用 Enum 作为键，直接映射到对应的颜色属性

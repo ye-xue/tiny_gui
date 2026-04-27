@@ -12,8 +12,9 @@ import os
 sys.path.insert(0, os.path.join(os.path.dirname(
     os.path.dirname(os.path.abspath(__file__))), 'src'))
 
+from tiny_gui.ui import Window, Column, Row, Text, Button, SizedBox, Divider, ListView
 from tiny_gui.theme.tokens import ComponentType, ComponentSize
-from tiny_gui.ui import Window, Column, Row, Text, Button, Padding, SizedBox, Divider, ListView
+
 
 
 def create_demo_window():
@@ -191,7 +192,7 @@ def create_demo_window():
             Text(text="测试长文本的自动换行和显示效果", type=ComponentType.INFO,
                  size=ComponentSize.SMALL),
             SizedBox(height=15),
-            
+
             # 启用自动换行的长文本
             Text(
                 text="这是一段较长的文本内容，用于测试Text组件在处理长文本时的表现。Text组件支持自动测量文本尺寸，并根据父容器的约束进行布局。您可以选择这段文本来测试复制功能（右键点击选中文本）。",
@@ -201,9 +202,10 @@ def create_demo_window():
                 selectable=True
             ),
             SizedBox(height=20),
-            
+
             # 不换行的长文本（对比）
-            Text(text="以下是不换行的效果（wrap=False）：", type=ComponentType.INFO, size=ComponentSize.SMALL, bold=True),
+            Text(text="以下是不换行的效果（wrap=False）：", type=ComponentType.INFO,
+                 size=ComponentSize.SMALL, bold=True),
             SizedBox(height=10),
             Text(
                 text="这是一段较长的文本内容，用于测试Text组件在不换行模式下的表现。Text组件会保持单行显示。",
@@ -213,16 +215,17 @@ def create_demo_window():
                 selectable=True
             ),
             SizedBox(height=30),
-            
+
             # ========== 第七部分：手动换行符支持 ==========
             Text(text="7️⃣  手动换行符（\\n）支持", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="使用 \\n 在文本中插入换行符，支持空行", type=ComponentType.INFO,
                  size=ComponentSize.SMALL),
             SizedBox(height=15),
-            
+
             # 基本换行
-            Text(text="基本换行示例：", type=ComponentType.DEFAULT, bold=True, size=ComponentSize.SMALL),
+            Text(text="基本换行示例：", type=ComponentType.DEFAULT,
+                 bold=True, size=ComponentSize.SMALL),
             SizedBox(height=8),
             Text(
                 text="第一行文本\n第二行文本\n第三行文本",
@@ -232,9 +235,10 @@ def create_demo_window():
                 selectable=True
             ),
             SizedBox(height=15),
-            
+
             # 空行示例
-            Text(text="空行示例（连续\\n）：", type=ComponentType.DEFAULT, bold=True, size=ComponentSize.SMALL),
+            Text(text="空行示例（连续\\n）：", type=ComponentType.DEFAULT,
+                 bold=True, size=ComponentSize.SMALL),
             SizedBox(height=8),
             Text(
                 text="第一段\n\n第二段（上面有一个空行）\n\n\n第三段（上面有两个空行）",
@@ -244,9 +248,10 @@ def create_demo_window():
                 selectable=True
             ),
             SizedBox(height=15),
-            
+
             # 诗歌格式
-            Text(text="诗歌格式示例：", type=ComponentType.DEFAULT, bold=True, size=ComponentSize.SMALL),
+            Text(text="诗歌格式示例：", type=ComponentType.DEFAULT,
+                 bold=True, size=ComponentSize.SMALL),
             SizedBox(height=8),
             Text(
                 text="床前明月光，\n疑是地上霜。\n举头望明月，\n低头思故乡。",
@@ -257,7 +262,7 @@ def create_demo_window():
                 selectable=True
             ),
             SizedBox(height=30),
-            
+
             # ========== 第八部分：自定义字体大小 ==========
             Text(text="8️⃣  自定义字体大小", font_size=18, bold=True),
             SizedBox(height=10),
@@ -274,12 +279,13 @@ def create_demo_window():
                     SizedBox(height=5),
                     Text(text="24px 大字体", font_size=24, bold=True),
                     SizedBox(height=5),
-                    Text(text="32px 超大字体", font_size=32, bold=True, type=ComponentType.PRIMARY),
+                    Text(text="32px 超大字体", font_size=32,
+                         bold=True, type=ComponentType.PRIMARY),
                 ],
                 spacing=5,
             ),
             SizedBox(height=30),
-            
+
             # ========== 第九部分：禁用选择 ==========
             Text(text="9️⃣  禁用文本选择", font_size=18, bold=True),
             SizedBox(height=10),
@@ -288,9 +294,11 @@ def create_demo_window():
             SizedBox(height=15),
             Row(
                 children=[
-                    Text(text="可选择文本", selectable=True, type=ComponentType.SUCCESS),
+                    Text(text="可选择文本", selectable=True,
+                         type=ComponentType.SUCCESS),
                     SizedBox(width=30),
-                    Text(text="不可选择文本", selectable=False, type=ComponentType.DANGER),
+                    Text(text="不可选择文本", selectable=False,
+                         type=ComponentType.DANGER),
                 ]
             ),
             SizedBox(height=30),
@@ -301,7 +309,7 @@ def create_demo_window():
             Text(text="💡 完整功能说明:", type=ComponentType.INFO,
                  bold=True, size=ComponentSize.SMALL),
             SizedBox(height=8),
-            Text(text="• 类型：6种预设颜色（default/primary/success/warning/danger/info）", 
+            Text(text="• 类型：6种预设颜色（default/primary/success/warning/danger/info）",
                  type=ComponentType.DEFAULT, size=ComponentSize.SMALL),
             Text(text="• 尺寸：3种标准尺寸（small/default/large）+ 自定义font_size",
                  type=ComponentType.DEFAULT, size=ComponentSize.SMALL),
@@ -327,12 +335,9 @@ def create_demo_window():
         title="Text 组件完整功能演示",
         width=950,
         height=900,
-        child=Padding(
-            padding=30,
-            child=ListView(
-                child=content,
-                show_scrollbar=True
-            )
+        child=ListView(
+            child=content,
+            show_scrollbar=True
         )
     )
 

@@ -10,7 +10,6 @@ from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
 from ...theme import DesignTokens, ComponentType, ComponentSize
-from ...core.reactive_enhanced import Signal, ReactiveValue
 
 
 class Button(Component):
@@ -18,7 +17,7 @@ class Button(Component):
     
     def __init__(
         self, 
-        text: Union[str, ReactiveValue] = "Button", 
+        text: str = "Button", 
         type: Union[ComponentType, str] = ComponentType.DEFAULT,
         on_click: Callable = None,
         # ✅ 按钮尺寸（使用设计令牌）
@@ -28,8 +27,8 @@ class Button(Component):
         padding_x: int = None,
         font_size: int = None,
         border_radius: int = None,
-        # 启用/禁用状态（支持响应式）
-        enabled: Union[bool, ReactiveValue] = True,
+        # 启用/禁用状态
+        enabled: bool = True,
         # 纯文本按钮（无边框、无背景，仅悬停时文字变色）
         only_text: bool = False,
         # 圆形按钮（两边为半圆）
@@ -68,17 +67,7 @@ class Button(Component):
         self.only_text = only_text  # 纯文本按钮模式
         self.round = round  # 圆形按钮模式
         self.plain = plain  # 朴素按钮模式
-        
-        # ✅ 处理 enabled 的响应式支持
-        if isinstance(enabled, ReactiveValue):
-            # 如果是响应式值，订阅变化
-            self._enabled_signal = enabled
-            self.enabled = enabled.value  # 初始值
-            self.subscribe_reactive(enabled, lambda v: self._on_enabled_changed(v))
-        else:
-            # 普通布尔值
-            self._enabled_signal = None
-            self.enabled = enabled
+        self.enabled = enabled
         
         # ✅ 根据size参数设置默认值（可被自定义参数覆盖）
         size_config = {
@@ -139,26 +128,6 @@ class Button(Component):
             self._click_callback = on_click
             self.on(EventType.MOUSE_DOWN, lambda e: self._handle_mouse_down(e))
             self.on(EventType.MOUSE_UP, lambda e: self._handle_mouse_up(e))
-        
-        # 如果是响应式文本，订阅变化
-        if isinstance(text, ReactiveValue):
-            self.subscribe_reactive(text, lambda v: self._trigger_repaint())
-    
-    def _on_enabled_changed(self, new_value: bool):
-        """处理 enabled 状态变化（响应式）"""
-        old_value = self.enabled
-        self.enabled = new_value
-        
-        # 如果从启用变为禁用，清除 hover 和 pressed 状态
-        if not new_value:
-            self.hovered = False
-            self.pressed = False
-        
-        # 触发重绘
-        self._trigger_repaint()
-        
-        # 可选：打印日志
-        # print(f"[Button] enabled changed: {old_value} -> {new_value}")
     
     def _handle_mouse_enter(self, event):
         """处理鼠标移入事件"""

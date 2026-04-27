@@ -9,7 +9,6 @@ from ..platform import PlatformRenderer, PlatformWindowManager
 from ..platform.rendering import IGraphicsContext, Rect, Color, Font
 from ..platform.events import Event, EventType
 from ..platform.cursor import CursorType
-from ..core.reactive_enhanced import Signal, Computed, ReactiveValue
 
 
 class BoxConstraints:
@@ -88,9 +87,6 @@ class Component:
         
         # 布局脏标记 - 需要重新计算布局时为 True
         self._layout_dirty = False
-        
-        # 响应式数据订阅
-        self._reactive_subscriptions = []
         
         # 生命周期状态
         self._is_mounted = False  # 是否已挂载
@@ -602,59 +598,3 @@ class Component:
         if child in self.children:
             self.children.remove(child)
             child.parent = None
-    
-    def subscribe_reactive(self, signal: ReactiveValue, callback: Callable):
-        """
-        订阅响应式数据（支持Signal和Computed）
-        
-        Args:
-            signal: ReactiveValue实例（Signal或Computed）
-            callback: 回调函数，接收新值
-        
-        Returns:
-            取消订阅函数
-        
-        使用示例：
-            count = Signal[int](0)
-            self.subscribe_reactive(count, lambda v: print(f"Count: {v}"))
-        """
-        # 包装回调，在数据变化时标记布局为脏
-        def wrapped_callback(value):
-            callback(value)
-            self.mark_layout_dirty()
-        
-        # 检查是否是ReactiveValue类型
-        if isinstance(signal, ReactiveValue):
-            unsubscribe = signal.subscribe(wrapped_callback)
-            self._reactive_subscriptions.append(unsubscribe)
-            return unsubscribe
-        else:
-            raise TypeError(f"不支持的响应式类型: {type(signal)}。请使用Signal或Computed。")
-    
-    def cleanup(self):
-        """
-        清理组件资源
-        
-        自动执行以下清理操作：
-        1. 调用 on_unmount() 生命周期钩子
-        2. 取消所有响应式订阅
-        3. 停止动画/定时器（如果有）
-        
-        通常在窗口关闭或组件销毁时调用。
-        """
-        # 1. 如果已挂载，先调用卸载生命周期
-        if self._is_mounted:
-            self.unmount()
-        
-        # 2. 取消所有响应式订阅
-        for subscription in self._reactive_subscriptions:
-            if callable(subscription):
-                subscription()
-        self._reactive_subscriptions.clear()
-        
-        # 3. 停止动画/定时器（如果组件有这个方法）
-        if hasattr(self, 'stop_animation'):
-            try:
-                self.stop_animation()
-            except Exception:
-                pass  # 忽略停止动画时的错误

@@ -10,16 +10,10 @@
 - Loading: 加载动画
 """
 
-from .dialog import Dialog
 from .message import Message
-from .notification import Notification
-from .tooltip import Tooltip
 from .loading import Loading
 
 __all__ = [
-    'Dialog',
     'Message',
-    'Notification',
-    'Tooltip',
     'Loading'
 ]

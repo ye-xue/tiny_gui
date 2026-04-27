@@ -8,7 +8,6 @@ from ..core import Component
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
-from ...core.reactive_enhanced import Signal, ReactiveValue
 from ...theme import DesignTokens
 from ...theme.tokens import ComponentSize
 
@@ -18,7 +17,7 @@ class Input(Component):
     
     def __init__(
         self, 
-        text: Union[str, ReactiveValue] = "", 
+        text: str = "", 
         placeholder: str = "",
         font_size: int = None,
         max_length: int = 0,
@@ -62,8 +61,7 @@ class Input(Component):
         self.border_radius = border_radius if border_radius is not None else DesignTokens.border_radius.RADIUS_SM
         
         # 光标位置
-        initial_text = text.value if isinstance(text, ReactiveValue) else text
-        self.cursor_pos = len(str(initial_text))
+        self.cursor_pos = len(str(self.text))
         self.cursor_visible = True
         self._cursor_blink_timer = None
         
@@ -103,13 +101,6 @@ class Input(Component):
         self._last_click_time = 0
         self._last_click_pos = -1
         self._click_count = 0  # ✅ 点击计数（用于三击检测）
-        
-        # 如果是响应式文本，订阅变化
-        if isinstance(text, ReactiveValue):
-            def on_text_change(v):
-                self.mark_layout_dirty()
-                self._trigger_repaint()
-            self.subscribe_reactive(text, on_text_change)
     
     def on_focus(self):
         """获得焦点时的回调"""
@@ -180,7 +171,7 @@ class Input(Component):
     
     def _get_text(self) -> str:
         """获取实际文本字符串"""
-        return str(self.text.value) if isinstance(self.text, ReactiveValue) else str(self.text)
+        return str(self.text)
     
     def _get_size_config(self, size: Union[ComponentSize, str]) -> dict:
         """
@@ -236,11 +227,8 @@ class Input(Component):
         return actual_text
     
     def _set_text(self, new_text: str):
-        """设置文本（支持响应式）"""
-        if isinstance(self.text, ReactiveValue):
-            self.text.value = new_text
-        else:
-            self.text = new_text
+        """设置文本"""
+        self.text = new_text
     
     def get_preferred_size(self) -> Tuple[int, int]:
         """输入框首选大小（逻辑像素）- 宽度固定，不受内容影响"""
