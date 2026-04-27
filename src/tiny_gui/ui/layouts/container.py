@@ -121,7 +121,7 @@ class Container(Component):
             width = self.fixed_width or 0
             height = self.fixed_height or 0
             result = constraints.constrain(width, height)
-            return (int(result[0]), int(result[1]))
+            return result
         
         child = self.children[0]
         
@@ -189,7 +189,7 @@ class Container(Component):
             container_height = self.fixed_height + self.margin_top + self.margin_bottom
         
         result = constraints.constrain(container_width, container_height)
-        return (int(result[0]), int(result[1]))
+        return result
     
     
     def render(self, context: IGraphicsContext):

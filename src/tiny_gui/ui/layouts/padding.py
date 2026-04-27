@@ -36,7 +36,7 @@ class Padding(Component):
         """Padding布局：为子组件添加内边距 - 使用逻辑像素"""
         if not self.children:
             result = constraints.constrain(0, 0)
-            return (int(result[0]), int(result[1]))
+            return result
         
         child = self.children[0]
         
@@ -59,7 +59,7 @@ class Padding(Component):
         total_height = child_height + self.padding * 2
         
         result = constraints.constrain(total_width, total_height)
-        return (int(result[0]), int(result[1]))
+        return result
     
     
     def render(self, context: IGraphicsContext):

@@ -105,7 +105,7 @@ class ListView(Component):
         """ListView 布局"""
         if not self.children:
             result = constraints.constrain(0, 0)
-            return (int(result[0]), int(result[1]))
+            return result
 
         if self.scroll_direction == 'vertical':
             # 垂直列表布局（类似 Column）
@@ -179,7 +179,7 @@ class ListView(Component):
                     scrollbar_x, 0, scrollbar_width, viewport_height)
 
             result = constraints.constrain(total_width, viewport_height)
-            return (int(result[0]), int(result[1]))
+            return result
         else:
             # 水平列表布局（类似 Row）
             current_x = self.padding
@@ -245,7 +245,7 @@ class ListView(Component):
                 total_height += scrollbar_height
 
             result = constraints.constrain(viewport_width, total_height)
-            return (int(result[0]), int(result[1]))
+            return result
 
     def _handle_mouse_wheel(self, event):
         """处理鼠标滚轮事件"""

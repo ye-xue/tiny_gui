@@ -64,7 +64,7 @@ class Wrap(Component):
         """Wrap布局：自动换行"""
         if not self.children:
             result = constraints.constrain(0, 0)
-            return (int(result[0]), int(result[1]))
+            return result
         
         # ✅ 使用逻辑像素
         scaled_spacing = self.spacing
@@ -116,7 +116,7 @@ class Wrap(Component):
         total_width = max_total_width + padding
         
         result = constraints.constrain(total_width, total_height)
-        return (int(result[0]), int(result[1]))
+        return result
     
     def _layout_vertical(self, constraints: BoxConstraints,
                          spacing: int, run_spacing: int, padding: int) -> Tuple[int, int]:
@@ -154,7 +154,7 @@ class Wrap(Component):
         total_height = max_total_height + padding
         
         result = constraints.constrain(total_width, total_height)
-        return (int(result[0]), int(result[1]))
+        return result
     
     
     def render(self, context: IGraphicsContext):

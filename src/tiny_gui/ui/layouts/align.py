@@ -75,7 +75,7 @@ class Align(Component):
         """Align 布局：按对齐方式放置子组件"""
         if not self.children:
             result = constraints.constrain(0, 0)
-            return (int(result[0]), int(result[1]))
+            return result
         
         child = self.children[0]
         
@@ -107,7 +107,7 @@ class Align(Component):
         
         # 返回子组件的实际尺寸
         result = constraints.constrain(child_width, child_height)
-        return (int(result[0]), int(result[1]))
+        return result
     
     
     def render(self, context: IGraphicsContext):

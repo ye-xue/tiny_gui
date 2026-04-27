@@ -211,10 +211,18 @@ class Computed(ReactiveValue[T]):
         """订阅Computed值变化（当依赖变化时触发）"""
         subscriptions = []
         
+        # 确保Computed已经计算过初始值
+        if self._dirty:
+            self._recompute()
+        
         # 订阅所有依赖的Signal
         for dep in self._dependencies:
             if hasattr(dep, 'subscribe'):
-                unsub = dep.subscribe(lambda _: callback(self.value))
+                # 当依赖的信号变化时，先标记Computed为dirty，然后调用callback
+                unsub = dep.subscribe(lambda _: (
+                    self.mark_dirty(),  # 标记为dirty，下次访问时会重新计算
+                    callback(self.value)  # 调用回调函数，传入新值
+                ))
                 subscriptions.append(unsub)
         
         # 返回取消订阅函数

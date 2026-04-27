@@ -54,7 +54,7 @@ class Expanded(Component):
         # Expanded 本身不进行布局，由父容器根据 flex 系数分配空间
         if not self.children:
             result = constraints.constrain(0, 0)
-            return (int(result[0]), int(result[1]))
+            return result
         
         child = self.children[0]
         
@@ -65,7 +65,7 @@ class Expanded(Component):
         child.set_bounds_internal(0, 0, child_width, child_height)
         
         result = constraints.constrain(child_width, child_height)
-        return (int(result[0]), int(result[1]))
+        return result
     
     
     def render(self, context: IGraphicsContext):

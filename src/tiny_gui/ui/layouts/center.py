@@ -32,7 +32,7 @@ class Center(Component):
         """Center布局：子组件居中"""
         if not self.children:
             result = constraints.constrain(0, 0)
-            return (int(result[0]), int(result[1]))
+            return result
         
         child = self.children[0]
         
@@ -50,7 +50,7 @@ class Center(Component):
         child.set_bounds_internal(x, y, child_width, child_height)
         
         result = constraints.constrain(child_width, child_height)
-        return (int(result[0]), int(result[1]))
+        return result
     
     
     def render(self, context: IGraphicsContext):

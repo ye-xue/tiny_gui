@@ -52,7 +52,7 @@ class Stack(Component):
         """Stack布局：所有子组件都获得相同的约束，可以重叠"""
         if not self.children:
             result = constraints.constrain(0, 0)
-            return (int(result[0]), int(result[1]))
+            return result
         
         # 所有子组件都使用相同的约束
         max_width = 0
@@ -72,7 +72,7 @@ class Stack(Component):
             child.set_bounds_internal(x, y, child_width, child_height)
         
         result = constraints.constrain(max_width, max_height)
-        return (int(result[0]), int(result[1]))
+        return result
     
     def _get_alignment_position(self, child_w: int, child_h: int, 
                                  parent_w: int, parent_h: int) -> Tuple[int, int]:

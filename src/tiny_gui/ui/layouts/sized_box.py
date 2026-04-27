@@ -62,7 +62,7 @@ class SizedBox(Component):
             width = self.fixed_width if self.fixed_width is not None else 0
             height = self.fixed_height if self.fixed_height is not None else 0
             result = constraints.constrain(width, height)
-            return (int(result[0]), int(result[1]))
+            return result
         
         child = self.children[0]
         
@@ -86,7 +86,7 @@ class SizedBox(Component):
         final_height = self.fixed_height if self.fixed_height is not None else child_height
         
         result = constraints.constrain(final_width, final_height)
-        return (int(result[0]), int(result[1]))
+        return result
     
     
     def render(self, context: IGraphicsContext):

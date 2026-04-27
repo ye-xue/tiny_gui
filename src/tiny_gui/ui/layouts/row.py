@@ -78,7 +78,7 @@ class Row(Component):
         """
         if not self.children:
             result = constraints.constrain(0, 0)
-            return (int(result[0]), int(result[1]))
+            return result
         
         # ✅ 直接使用逻辑像素，不再缩放
         # 第一步：测量所有子组件
@@ -171,8 +171,7 @@ class Row(Component):
         # 向上传递尺寸
         final_height = max_child_height + 2 * self.padding
         result = constraints.constrain(final_width, final_height)
-        # 确保返回整数
-        return (int(result[0]), int(result[1]))
+        return result
     
     def render(self, context: IGraphicsContext):
         """渲染容器及子组件"""

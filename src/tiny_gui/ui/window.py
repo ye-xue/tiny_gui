@@ -946,7 +946,24 @@ class Window(Component):
             
             # 【关键】先测量文本，再计算布局
             # ✅ 组件自己决定是否需要测量（通过 measure_with_context 钩子）
-            if not hasattr(self, '_text_measured'):
+            # ✅ 检查是否有脏组件需要重新测量（递归检查所有组件）
+            def has_dirty_components(comp):
+                if hasattr(comp, '_layout_dirty') and comp._layout_dirty:
+                    return True
+                # 递归检查子组件
+                for child in getattr(comp, 'children', []):
+                    if has_dirty_components(child):
+                        return True
+                for child in getattr(comp, 'children_list', []):
+                    if has_dirty_components(child):
+                        return True
+                return False
+            
+            needs_remeasure = not hasattr(self, '_text_measured') or any(
+                has_dirty_components(child) for child in self.children
+            )
+            
+            if needs_remeasure:
                 def measure_components(comp):
                     # 调用组件的测量方法（如果有的话）
                     if hasattr(comp, 'measure_with_context'):
