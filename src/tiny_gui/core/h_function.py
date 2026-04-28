@@ -119,28 +119,8 @@ def _update_component_prop(
     # 获取新值
     new_value = getter()
     
-    # 获取旧值
-    old_value = getattr(instance, prop_name, None)
-    
-    # 如果值没有变化，不更新
-    if new_value == old_value:
-        return
-    
-    # 更新属性
+    # ✅ 直接设置属性（会触发 @property.setter 或 on_property_update）
     setattr(instance, prop_name, new_value)
-    
-    # ✅ 特殊处理：如果是 Text 组件的 text 属性，清除测量缓存
-    if prop_name == 'text' and hasattr(instance, '_measured_size'):
-        instance._measured_size = None
-        instance._lines = []
-    
-    # 标记布局为脏（如果需要重新测量）
-    if hasattr(instance, 'mark_layout_dirty'):
-        instance.mark_layout_dirty()
-    
-    # 触发重绘
-    if hasattr(instance, '_trigger_repaint'):
-        instance._trigger_repaint()
 
 
 def h(component_class: type, **kwargs) -> 'Component':

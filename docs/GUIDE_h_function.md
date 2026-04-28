@@ -10,6 +10,74 @@
 2. **支持普通组件对象**：children 可以直接传入普通组件实例
 3. **细粒度更新**：只更新变化的组件
 4. **灵活的使用方式**：可以全部用 h，也可以只在需要的地方用 h
+5. **组件自治原则**：h 函数不依赖具体组件的实现细节，通过统一的 `on_property_update` 钩子处理属性更新
+
+---
+
+## 🏗️ 架构设计
+
+### 组件基类提供统一接口
+
+Tiny GUI 采用**组件自治**的设计原则：
+
+```python
+# Component 基类提供 on_property_update 方法
+class Component:
+    def on_property_update(self, prop_name: str, old_value: Any, new_value: Any):
+        """
+        属性更新时调用（可选重写）
+        
+        默认实现：标记布局为脏并触发重绘
+        """
+        if hasattr(self, 'mark_layout_dirty'):
+            self.mark_layout_dirty()
+        
+        if hasattr(self, '_trigger_repaint'):
+            self._trigger_repaint()
+```
+
+### Text 组件的特殊处理
+
+Text 组件重写了 `on_property_update` 来处理缓存清理：
+
+```python
+class Text(Component):
+    def on_property_update(self, prop_name: str, old_value: Any, new_value: Any):
+        # 如果是 text 属性变化，清除测量缓存
+        if prop_name == 'text':
+            self._measured_size = None
+            self._lines = []
+        
+        # 调用父类的默认实现
+        super().on_property_update(prop_name, old_value, new_value)
+```
+
+### h 函数的职责
+
+h 函数只需要调用统一的接口，不需要知道具体组件的实现：
+
+```python
+def _update_component_prop(instance, prop_name, getter):
+    new_value = getter()
+    old_value = getattr(instance, prop_name, None)
+    
+    if new_value == old_value:
+        return
+    
+    # 更新属性
+    setattr(instance, prop_name, new_value)
+    
+    # ✅ 调用组件的属性更新钩子（由组件自己决定如何处理）
+    if hasattr(instance, 'on_property_update'):
+        instance.on_property_update(prop_name, old_value, new_value)
+```
+
+### 架构优势
+
+1. **✅ 解耦**：h 函数不依赖具体组件的实现细节
+2. **✅ 可扩展**：新组件只需重写 `on_property_update` 即可支持响应式
+3. **✅ 单一职责**：每个组件自己管理自己的更新逻辑
+4. **✅ 开闭原则**：对扩展开放，对修改关闭
 
 ---
 

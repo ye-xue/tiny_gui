@@ -15,6 +15,14 @@ from ...theme import DesignTokens, ComponentType, ComponentSize
 class Button(Component):
     """按钮组件 - Element Plus风格（普通按钮）"""
     
+    # ✅ 显式声明响应式属性
+    _reactive_props = {
+        'text',
+        'enabled',
+        'hovered',
+        'pressed',
+    }
+    
     def __init__(
         self, 
         text: str = "Button", 
@@ -41,33 +49,10 @@ class Button(Component):
         spacing: int = 10
     ):
         super().__init__(renderer=renderer, padding=padding, spacing=spacing)
-        self.text = text
         
-        # ✅ 将字符串转换为 Enum，保持向后兼容
-        if isinstance(type, str):
-            try:
-                self.button_type = ComponentType(type.lower())
-            except ValueError:
-                print(f"⚠️  Warning: Invalid button type '{type}', using 'default' instead")
-                self.button_type = ComponentType.DEFAULT
-        else:
-            self.button_type = type
-        
-        # ✅ 将字符串转换为 Enum，保持向后兼容
-        if isinstance(size, str):
-            try:
-                size = ComponentSize(size.lower())
-            except ValueError:
-                print(f"⚠️  Warning: Invalid size '{size}', using 'default' instead")
-                size = ComponentSize.DEFAULT
-        
-        self.size = size  # 按钮尺寸
-        self.hovered = False
-        self.pressed = False
-        self.only_text = only_text  # 纯文本按钮模式
-        self.round = round  # 圆形按钮模式
-        self.plain = plain  # 朴素按钮模式
-        self.enabled = enabled
+        # ✅ 使用通用工具方法转换 Enum
+        self.button_type = self.convert_enum(type, ComponentType, ComponentType.DEFAULT)
+        self.size = self.convert_enum(size, ComponentSize, ComponentSize.DEFAULT)
         
         # ✅ 根据size参数设置默认值（可被自定义参数覆盖）
         size_config = {
@@ -88,18 +73,23 @@ class Button(Component):
             }
         }
         
-        # ✅ 验证 size 参数
-        if size not in size_config:
-            print(f"⚠️  Warning: Invalid size '{size}', using 'default' instead")
-            size = ComponentSize.DEFAULT
+        # ✅ 使用通用工具方法获取配置
+        config = self.get_size_config(self.size, size_config)
         
-        # 获取对应尺寸的配置
-        config = size_config[size]
+        # ✅ 直接赋值
+        self.text = text
+        self.hovered = False
+        self.pressed = False
+        self.only_text = only_text
+        self.round = round
+        self.plain = plain
+        self.enabled = enabled
         
         # ✅ 使用设计令牌或自定义参数（逻辑像素），自定义参数优先级更高
         self._base_height = height if height is not None else config['height']  # 保存基础高度
         self.padding_x = padding_x if padding_x is not None else config['padding_x']
         self.font_size = font_size if font_size is not None else config['font_size']
+        
         # ✅ 如果是圆形按钮，圆角半径为高度的一半
         if round:
             self.border_radius = self._base_height // 2

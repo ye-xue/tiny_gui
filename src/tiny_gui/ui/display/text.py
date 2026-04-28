@@ -14,6 +14,17 @@ from ...theme import DesignTokens, ComponentSize, ComponentType
 class Text(Component):
     """文本组件 - 支持选择复制"""
     
+    # ✅ 显式声明响应式属性（Explicit is better than implicit）
+    _reactive_props = {
+        'text',
+        'type', 
+        'size',
+        'font_size',
+        'bold',
+        'max_width',
+        'wrap',
+    }
+    
     def __init__(
         self, 
         text: str = "", 
@@ -32,25 +43,9 @@ class Text(Component):
         padding: int = None,     # ✅ 默认为None，使用主题配置
         spacing: int = None      # ✅ 默认为None，使用主题配置
     ):
-        # ✅ 将 type 字符串转换为 Enum，保持向后兼容
-        if isinstance(type, str):
-            try:
-                self.text_type = ComponentType(type.lower())
-            except ValueError:
-                print(f"⚠️  Warning: Invalid text type '{type}', using 'default' instead")
-                self.text_type = ComponentType.DEFAULT
-        else:
-            self.text_type = type
-        
-        # ✅ 将 size 字符串转换为 Enum，保持向后兼容
-        if isinstance(size, str):
-            try:
-                size = ComponentSize(size.lower())
-            except ValueError:
-                print(f"⚠️  Warning: Invalid size '{size}', using 'default' instead")
-                size = ComponentSize.DEFAULT
-        
-        self.size = size  # 文本尺寸
+        # ✅ 使用通用工具方法转换 Enum
+        self.type = self.convert_enum(type, ComponentType, ComponentType.DEFAULT)
+        self.size = self.convert_enum(size, ComponentSize, ComponentSize.DEFAULT)
         
         # ✅ 根据size参数设置默认值（可被自定义参数覆盖）
         size_config = {
@@ -65,13 +60,8 @@ class Text(Component):
             }
         }
         
-        # ✅ 验证 size 参数
-        if size not in size_config:
-            print(f"⚠️  Warning: Invalid size '{size}', using 'default' instead")
-            size = ComponentSize.DEFAULT
-        
-        # 获取对应尺寸的配置
-        config = size_config[size]
+        # ✅ 使用通用工具方法获取配置
+        config = self.get_size_config(self.size, size_config)
         
         # ✅ 使用设计令牌或自定义参数，自定义参数优先级更高
         actual_font_size = font_size if font_size is not None else config['font_size']
@@ -79,12 +69,24 @@ class Text(Component):
         actual_spacing = spacing if spacing is not None else DesignTokens.spacing.SPACING_2
         
         super().__init__(renderer=renderer, padding=actual_padding, spacing=actual_spacing)
+        
+        # ✅ 直接赋值
         self.text = text
         self.font_size = actual_font_size
         self.bold = bold
         self.max_width = max_width
-        self.wrap = wrap  # ✅ 是否启用自动换行
-        self.selectable = selectable  # 是否可选择
+        self.wrap = wrap
+        self.selectable = selectable
+        
+        # ✅ 计算属性（根据 type/size 计算得出，不直接响应式更新）
+        self._computed_font_size = actual_font_size
+        self._computed_padding = actual_padding
+        self._computed_spacing = actual_spacing
+        
+        # ✅ 标记是否有自定义 font_size
+        self._custom_font_size = font_size
+        
+        # 缓存（初始化时直接设置，不需要通过 set_prop）
         self._measured_size = None  # 缓存测量的文本大小
         self._lines = []  # ✅ 缓存分行后的文本行
         
@@ -296,6 +298,60 @@ class Text(Component):
         
         self._measured_size = (total_width, total_height)
         return self._measured_size
+    
+    def on_property_update(self, prop_name: str, old_value: Any, new_value: Any):
+        """
+        Text 组件属性更新时的特殊处理
+        
+        当 text、type、size 等属性更新时，需要重新计算相关属性。
+        """
+        # ✅ 处理 type 变化
+        if prop_name == 'type':
+            # type 变化主要影响颜色，在渲染时动态获取，不需要重新计算
+            pass
+        
+        # ✅ 处理 size 变化
+        elif prop_name == 'size':
+            # 根据新的 size 重新计算 font_size、padding、spacing
+            size_config = {
+                ComponentSize.SMALL: {
+                    'font_size': DesignTokens.typography.FONT_SIZE_SM,
+                    'padding': DesignTokens.spacing.SPACING_2,
+                    'spacing': DesignTokens.spacing.SPACING_2,
+                },
+                ComponentSize.DEFAULT: {
+                    'font_size': DesignTokens.typography.FONT_SIZE_BASE,
+                    'padding': DesignTokens.spacing.SPACING_2,
+                    'spacing': DesignTokens.spacing.SPACING_2,
+                },
+                ComponentSize.LARGE: {
+                    'font_size': DesignTokens.typography.FONT_SIZE_MD,
+                    'padding': DesignTokens.spacing.SPACING_2,
+                    'spacing': DesignTokens.spacing.SPACING_2,
+                }
+            }
+            
+            config = self.get_size_config(new_value, size_config)
+            
+            # 更新计算属性
+            self._computed_font_size = config['font_size']
+            self._computed_padding = config['padding']
+            self._computed_spacing = config['spacing']
+            
+            # 如果没有显式设置 font_size，使用计算值
+            if not hasattr(self, '_custom_font_size') or self._custom_font_size is None:
+                self.font_size = self._computed_font_size
+            
+            # 更新 padding 和 spacing
+            self.padding = self._computed_padding
+            self.spacing = self._computed_spacing
+        
+        # ✅ 处理 font_size 变化（标记为自定义）
+        elif prop_name == 'font_size':
+            self._custom_font_size = new_value
+        
+        # 调用父类的默认实现（清除缓存、标记布局脏、触发重绘）
+        super().on_property_update(prop_name, old_value, new_value)
     
     def _get_text(self) -> str:
         """获取实际文本字符串"""
@@ -682,7 +738,7 @@ class Text(Component):
             ComponentType.DANGER: DesignTokens.colors.danger,
             ComponentType.INFO: DesignTokens.colors.info,
         }
-        color_hex = color_map.get(self.text_type, DesignTokens.colors.text_regular)
+        color_hex = color_map.get(self.type, DesignTokens.colors.text_regular)
         
         print(f"[RENDER] text='{text_str[:30]}...', rect=({self.x:.1f}, {self.y:.1f}, {self.width:.2f}, {self.height:.2f})")
         

@@ -64,6 +64,10 @@ class Component:
     _dirty_components = set()
     _layout_update_scheduled = False
     
+    # ✅ 响应式属性白名单（子类手动维护）
+    # 显式声明哪些属性可以通过响应式系统更新
+    _reactive_props = set()
+    
     def __init__(self, renderer=None, **kwargs):
         self.x: float = 0
         self.y: float = 0
@@ -350,6 +354,110 @@ class Component:
         注意：cleanup()会自动调用此方法
         """
         pass
+    
+    def on_property_update(self, prop_name: str, old_value: Any, new_value: Any):
+        """
+        属性更新时调用（可选重写）
+        
+        当组件的某个属性被更新时，框架会调用此方法。
+        子类可以重写此方法来处理特定的属性更新逻辑，例如：
+        - 清除缓存（如 Text 组件的测量缓存）
+        - 触发布局重新计算
+        - 触发重绘
+        
+        Args:
+            prop_name: 更新的属性名
+            old_value: 旧值
+            new_value: 新值
+        
+        默认实现：
+        1. 自动清除常见的缓存属性（_measured_size, _lines, _cache 等）
+        2. 标记布局为脏
+        3. 触发重绘
+        """
+        # ✅ 智能清除常见缓存
+        # 如果属性名影响测量结果，清除相关缓存
+        if prop_name in ('text', 'font_size', 'bold', 'width', 'height', 'padding', 'spacing'):
+            # 清除测量缓存
+            if hasattr(self, '_measured_size'):
+                self._measured_size = None
+            if hasattr(self, '_lines'):
+                self._lines = []
+            if hasattr(self, '_cache'):
+                self._cache = {}
+        
+        # 标记布局为脏（如果需要重新测量）
+        if hasattr(self, 'mark_layout_dirty'):
+            self.mark_layout_dirty()
+        
+        # 触发重绘
+        if hasattr(self, '_trigger_repaint'):
+            self._trigger_repaint()
+    
+    @staticmethod
+    def convert_enum(value, enum_class, default):
+        """
+        通用的 Enum 转换方法
+        
+        将字符串或 Enum 值转换为指定的 Enum 类型。
+        如果转换失败，返回默认值并打印警告。
+        
+        Args:
+            value: 要转换的值（可以是字符串或 Enum）
+            enum_class: Enum 类
+            default: 默认值（Enum 实例）
+        
+        Returns:
+            转换后的 Enum 值
+        
+        Example:
+            from tiny_gui.theme import ComponentType, ComponentSize
+            
+            # 字符串转 Enum
+            text_type = Component.convert_enum("primary", ComponentType, ComponentType.DEFAULT)
+            
+            # Enum 直接返回
+            size = Component.convert_enum(ComponentSize.LARGE, ComponentSize, ComponentSize.DEFAULT)
+        """
+        if isinstance(value, str):
+            try:
+                return enum_class(value.lower())
+            except (ValueError, AttributeError):
+                print(f"⚠️  Warning: Invalid {enum_class.__name__} '{value}', using '{default.value}' instead")
+                return default
+        return value
+    
+    @staticmethod
+    def get_size_config(size, size_configs):
+        """
+        通用的尺寸配置获取方法
+        
+        根据尺寸枚举获取对应的配置字典。
+        如果尺寸无效，返回默认配置并打印警告。
+        
+        Args:
+            size: 尺寸枚举
+            size_configs: 尺寸配置字典 {ComponentSize: dict}
+        
+        Returns:
+            对应的配置字典
+        
+        Example:
+            from tiny_gui.theme import ComponentSize
+            
+            size_configs = {
+                ComponentSize.SMALL: {'height': 32, 'font_size': 14},
+                ComponentSize.DEFAULT: {'height': 40, 'font_size': 16},
+                ComponentSize.LARGE: {'height': 48, 'font_size': 18}
+            }
+            
+            config = Component.get_size_config(ComponentSize.DEFAULT, size_configs)
+        """
+        if size not in size_configs:
+            from ..theme.tokens import ComponentSize
+            print(f"⚠️  Warning: Invalid size '{size}', using 'default' instead")
+            size = ComponentSize.DEFAULT
+        return size_configs[size]
     
     def mount(self):
         """

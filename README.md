@@ -633,10 +633,30 @@ window.run()
    - 为每个响应式属性创建独立的 effect
    - 数据变化时只更新对应的组件属性
 
-3. **触发重绘**：
-   - 清除测量缓存（Text 组件）
-   - 标记布局为脏
-   - 触发组件重绘
+3. **调用组件的属性更新钩子**：
+   - h 函数调用组件的 `on_property_update(prop_name, old_value, new_value)` 方法
+   - 组件自己决定如何处理属性更新（清除缓存、标记布局脏、触发重绘等）
+   - **h 函数不依赖具体组件的实现细节**，符合组件自治原则
+
+4. **组件自治设计**：
+   ```python
+   # Component 基类提供统一接口
+   class Component:
+       def on_property_update(self, prop_name, old_value, new_value):
+           # 默认实现：标记布局脏并触发重绘
+           if hasattr(self, 'mark_layout_dirty'):
+               self.mark_layout_dirty()
+           if hasattr(self, '_trigger_repaint'):
+               self._trigger_repaint()
+   
+   # Text 组件重写以处理缓存
+   class Text(Component):
+       def on_property_update(self, prop_name, old_value, new_value):
+           if prop_name == 'text':
+               self._measured_size = None  # 清除测量缓存
+               self._lines = []
+           super().on_property_update(prop_name, old_value, new_value)
+   ```
 
 #### 最佳实践
 
