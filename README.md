@@ -1,14 +1,15 @@
 # Tiny GUI
 
 > 基于 Element Plus 风格的现代化 Python GUI 框架  
-> **版本：** 0.2.0 | **更新日期：** 2026-04-22
+> **版本：** 0.3.0 | **更新日期：** 2026-04-28
 
 ## ✨ 核心特性
 
 - 🎨 **Element Plus 设计** - 现代化 UI 风格，美观大方
 - 📐 **Flutter 风格布局** - 约束布局系统，逻辑像素自适应
 - 🎯 **设计令牌体系** - 8 大令牌系统，100+ 设计变量，IDE 智能提示
-- 🔄 **响应式数据** - Signal 类型安全支持，数据驱动 UI 更新
+- ⚡ **SolidJS 风格响应式** - 函数式 API，细粒度更新，自动依赖追踪
+- 🔧 **h 函数声明式 UI** - 自动识别响应式属性，混合使用普通组件
 - 🌱 **生命周期管理** - before_mount/on_mount/on_unmount，资源自动清理
 - 🚀 **声明式开发** - ForEach、Conditional 等控制流组件
 - 🎭 **主题切换** - 浅色/深色/自定义主题动态切换
@@ -31,6 +32,8 @@
   - [组件类型枚举 (ComponentType)](#组件类型枚举-componenttype-)
   - [组件尺寸枚举 (ComponentSize)](#组件尺寸枚举-componentsize-)
 - [⚡ 响应式系统](#-响应式系统)
+  - [SolidJS 风格 API](#solidjs-风格-api)
+  - [h 函数声明式 UI](#h-函数声明式-ui)
 - [🌱 生命周期](#-生命周期)
 - [🧭 路由系统](#-路由系统)
 - [📚 API 参考](#-api-参考)
@@ -54,8 +57,12 @@ pip install -e .
 # 完整组件演示
 python examples/demo_all_components.py
 
-# 响应式系统示例（推荐）
-python examples/demo_reactive.py
+# SolidJS 风格响应式示例（推荐）⭐
+python examples/demo_solidjs_style.py
+
+# h 函数示例（推荐）⭐
+python examples/demo_h_simple.py
+python examples/demo_h_mixed.py
 
 # 生命周期示例（推荐）
 python examples/demo_lifecycle.py
@@ -456,90 +463,215 @@ Button(text="按钮", type="primary")  # 虽然兼容，但不推荐
 
 ## ⚡ 响应式系统
 
-### Signal - 响应式状态
+Tiny GUI 采用 **SolidJS 风格的响应式系统**，提供函数式 API、细粒度更新和自动依赖追踪。
+
+### SolidJS 风格 API
+
+#### create_signal - 创建响应式信号
 
 ```python
-from tiny_gui.core import Signal, Computed
+from tiny_gui import create_signal
 
-# 创建响应式状态（类型安全）
-count = Signal[int](0)
-name = Signal[str]("Alice")
+# 创建信号（返回 getter, setter）
+count, set_count = create_signal(0)
+name, set_name = create_signal("Alice")
 
-# 订阅变化
-unsubscribe = count.subscribe(lambda v: print(f"New value: {v}"))
-count.value = 10  # 输出: New value: 10
-unsubscribe()     # 取消订阅
+# 读取值（调用 getter）
+print(count())  # 0
+print(name())   # "Alice"
+
+# 设置值（调用 setter）
+set_count(10)
+set_name("Bob")
+
+# 使用 updater 函数
+set_count(lambda c: c + 5)  # count() => 15
 ```
 
-### Computed - 计算属性
+#### create_computed - 计算属性
 
 ```python
-# 计算属性（自动追踪依赖）
-double_count = Computed(lambda: count.value * 2)
-print(double_count.value)  # 20
+from tiny_gui import create_signal, create_computed
 
-# 在组件中使用
-Text(text=Computed(lambda: f"计数: {count.value}"))
+count, set_count = create_signal(5)
+
+# ✅ 自动追踪依赖
+double = create_computed(lambda: count() * 2)
+message = create_computed(lambda: f"Count is {count()}")
+
+print(double())    # 10
+print(message())   # "Count is 5"
+
+# 修改源信号，computed 自动更新
+set_count(7)
+print(double())    # 14
+print(message())   # "Count is 7"
 ```
 
-### Effect - 副作用管理
+#### create_effect - 副作用管理
 
 ```python
-from tiny_gui.core import effect
+from tiny_gui import create_signal, create_effect
 
-# 副作用（自动追踪依赖的信号）
-effect(lambda: print(f"Count changed to: {count.value}"))
+count, set_count = create_signal(0)
+
+# ✅ 自动追踪依赖的信号
+# effect 会立即执行一次，并在依赖变化时重新执行
+cleanup = create_effect(lambda: print(f"Count changed to: {count()}"))
+# 输出: Count changed to: 0
+
+set_count(1)  # 输出: Count changed to: 1
+set_count(2)  # 输出: Count changed to: 2
+
+# 清理 effect（停止监听）
+cleanup()
+set_count(3)  # 不会输出
 ```
 
-### StateManager - 批量更新
+#### 链式计算属性
 
 ```python
-from tiny_gui.core import StateManager
+from tiny_gui import create_signal, create_computed
 
-class AppState(StateManager):
-    def __init__(self):
-        super().__init__()
-        self.count = Signal(0)
-        self.name = Signal("Counter")
+count, set_count = create_signal(2)
 
-state = AppState()
+# ✅ 链式 computed，自动追踪多层依赖
+double = create_computed(lambda: count() * 2)
+quadruple = create_computed(lambda: double() * 2)
 
-# 批量更新（只触发一次通知）
-with state.batch():
-    state.count.value = 10
-    state.name.value = "Updated"
+print(quadruple())  # 8
+
+set_count(3)
+print(quadruple())  # 12 (3 * 2 * 2)
 ```
 
-### 完整示例
+### h 函数声明式 UI
+
+`h` 函数是 Tiny GUI 提供的声明式 UI 构建工具，能够**自动识别响应式属性**并建立细粒度订阅。
+
+#### 基础用法
 
 ```python
-from tiny_gui.core import Signal, Computed
-from tiny_gui.ui import Text, Button, Column, Window
+from tiny_gui import h, create_signal
+from tiny_gui.ui import Window, Column, Text, Button
 
-# 响应式状态
-count = Signal[int](0)
-double_count = Computed(lambda: count.value * 2)
+count, set_count = create_signal(0)
 
-def increment():
-    count.value += 1  # 自动触发重绘
-
-window = Window(
-    title="响应式示例",
-    child=Column(
-        children=[
-            Text(text=Computed(lambda: f"计数: {count.value}")),
-            Text(text=double_count),
-            Button(text="增加", on_click=increment)
-        ]
-    )
+window = h(Window,
+    title="Counter",
+    width=400,
+    height=300,
+    children=[
+        h(Column,
+            padding=20,
+            children=[
+                # ✅ 响应式属性 - 自动订阅 count
+                h(Text, text=count, font_size=24),
+                
+                # ✅ 普通属性 - 直接设置
+                h(Button,
+                    text="+1",
+                    on_click=lambda: set_count(count() + 1)
+                )
+            ]
+        )
+    ]
 )
+
 window.run()
 ```
 
+#### 混合使用（推荐）⭐
+
+h 函数支持**混合使用普通组件对象**，不需要每个子组件都用 h() 包裹：
+
+```python
+from tiny_gui import h, create_signal
+from tiny_gui.ui import Window, Column, Text, Button, SizedBox
+
+count, set_count = create_signal(0)
+
+window = h(Window,
+    title="Mixed Usage",
+    width=400,
+    height=300,
+    children=[
+        # ✅ 直接使用普通 Column 组件
+        Column(
+            padding=20,
+            children=[
+                # ✅ 普通文本不需要 h
+                Text(text="计数器", font_size=18),
+                
+                SizedBox(height=10),
+                
+                # ✅ 只有需要响应式的才用 h
+                h(Text, text=count, font_size=32, bold=True),
+                
+                SizedBox(height=10),
+                
+                # ✅ 普通按钮不需要 h
+                Button(
+                    text="+1",
+                    on_click=lambda: set_count(count() + 1)
+                )
+            ]
+        )
+    ]
+)
+
+window.run()
+```
+
+#### 工作原理
+
+1. **自动识别响应式属性**：
+   - h 函数检测哪些属性是 callable（getter 函数）
+   - 排除事件处理器（`on_*` 开头的属性）
+
+2. **创建细粒度订阅**：
+   - 为每个响应式属性创建独立的 effect
+   - 数据变化时只更新对应的组件属性
+
+3. **触发重绘**：
+   - 清除测量缓存（Text 组件）
+   - 标记布局为脏
+   - 触发组件重绘
+
+#### 最佳实践
+
+✅ **需要用 h 的情况**：
+- 组件有响应式属性（getter 函数）
+- 需要自动订阅数据变化
+
+❌ **不需要用 h 的情况**：
+- 组件所有属性都是静态值
+- 组件没有响应式数据
+
+```python
+# ❌ 不推荐：不必要的 h 调用
+h(Column,
+    children=[
+        h(Text, text="Hello"),  # 静态文本，不需要 h
+        h(SizedBox, height=10),  # 静态尺寸，不需要 h
+    ]
+)
+
+# ✅ 推荐：只在需要的地方用 h
+Column(
+    children=[
+        Text(text="Hello"),      # 静态文本
+        SizedBox(height=10),     # 静态尺寸
+        h(Text, text=count),     # ✅ 响应式文本，需要 h
+    ]
+)
+```
+
 **详细文档：**
-- [响应式系统完整指南](docs/GUIDE_reactive.md)
-- [响应式系统速查表](docs/CHEATSHEET_reactive.md)
-- [完整示例代码](examples/demo_reactive.py) ⭐
+- [SolidJS 风格响应式示例](examples/demo_solidjs_style.py) ⭐
+- [h 函数简单示例](examples/demo_h_simple.py) ⭐
+- [h 函数混合使用示例](examples/demo_h_mixed.py) ⭐
+- [h 函数完整指南](docs/GUIDE_h_function.md)
 
 ---
 
@@ -828,20 +960,31 @@ toggle_dark_mode()
 ### 响应式 API
 
 ```python
-from tiny_gui.core import Signal, Computed, effect, StateManager
+from tiny_gui import create_signal, create_computed, create_effect, h
 
-# 创建信号
-count = Signal[int](0)
+# 创建信号（返回 getter, setter）
+count, set_count = create_signal(0)
 
-# 计算属性
-double = Computed(lambda: count.value * 2)
+# 读取值
+current = count()
 
-# 副作用
-effect(lambda: print(count.value))
+# 设置值
+set_count(10)
+set_count(lambda c: c + 5)  # updater 函数
 
-# 批量更新
-with StateManager.batch():
-    count.value = 10
+# 计算属性（自动追踪依赖）
+double = create_computed(lambda: count() * 2)
+
+# 副作用（自动追踪依赖）
+cleanup = create_effect(lambda: print(count()))
+
+# h 函数 - 声明式 UI
+window = h(Window,
+    title="App",
+    children=[
+        h(Text, text=count)  # 自动订阅响应式属性
+    ]
+)
 ```
 
 ---
@@ -928,7 +1071,8 @@ self._trigger_repaint()
 tiny_gui/
 ├── src/tiny_gui/
 │   ├── core/              # 核心模块
-│   │   ├── reactive_enhanced.py  # 响应式系统
+│   │   ├── reactive.py           # SolidJS 风格响应式系统 ⭐
+│   │   ├── h_function.py         # h 函数声明式 UI ⭐
 │   │   ├── router.py             # 路由系统
 │   │   ├── timer_manager.py      # 定时器管理
 │   │   └── zindex.py             # Z 轴管理
@@ -945,12 +1089,15 @@ tiny_gui/
 │       ├── feedback/      # 反馈组件
 │       └── router_view.py # 路由视图组件
 ├── examples/              # 示例代码
-│   ├── demo_router.py    # 路由系统完整示例 ⭐
-│   ├── demo_reactive.py  # 响应式系统示例
-│   └── demo_lifecycle.py # 生命周期示例
+│   ├── demo_solidjs_style.py  # SolidJS 响应式示例 ⭐
+│   ├── demo_h_simple.py       # h 函数简单示例 ⭐
+│   ├── demo_h_mixed.py        # h 函数混合使用示例 ⭐
+│   ├── demo_router.py         # 路由系统完整示例 ⭐
+│   ├── demo_lifecycle.py      # 生命周期示例
+│   └── demo_reactive.py       # 旧版响应式示例（兼容）
 ├── docs/                  # 文档
-│   ├── GUIDE_*.md        # 完整指南（详细教程）
-│   └── CHEATSHEET_*.md   # 速查表（快速参考）
+│   ├── GUIDE_*.md         # 完整指南（详细教程）
+│   └── CHEATSHEET_*.md    # 速查表（快速参考）
 └── tests/                 # 单元测试
 ```
 
@@ -1002,16 +1149,18 @@ Tiny GUI 采用现代化的架构设计：
 2. **布局系统** - Flutter 风格约束布局，逻辑像素
 3. **渲染系统** - 三层架构，自动 DPI 缩放
 4. **事件系统** - 冒泡机制，逻辑像素坐标
-5. **响应式系统** - Signal 类型安全，Computed 自动追踪
-6. **生命周期** - 三阶段管理，资源自动清理
-7. **路由系统** - 页面导航、参数传递、路由守卫、历史记录
+5. **响应式系统** - SolidJS 风格函数式 API，细粒度更新 ⭐
+6. **h 函数** - 声明式 UI 构建，自动识别响应式属性 ⭐
+7. **生命周期** - 三阶段管理，资源自动清理
+8. **路由系统** - 页面导航、参数传递、路由守卫、历史记录
 
 **核心优势：**
 - ✅ **模块化** - 清晰的目录结构，职责分离
 - ✅ **可扩展** - 添加新组件无需修改 Window
 - ✅ **易维护** - 零耦合架构，组件自治
 - ✅ **高性能** - 批量布局更新，双缓冲渲染
-- ✅ **类型安全** - Signal 泛型支持，IDE 智能提示
+- ✅ **类型安全** - 完整的类型提示，IDE 智能提示
+- ✅ **现代 API** - SolidJS 风格响应式，h 函数声明式 UI
 
 ---
 
