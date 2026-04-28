@@ -8,7 +8,7 @@ import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 from tiny_gui.ui import Button, Window, Column, Text, Input, Row
-from tiny_gui.core.reactive_enhanced import Signal
+from tiny_gui.core.reactive import create_signal
 from tiny_gui.platform.cursor import CursorType
 
 

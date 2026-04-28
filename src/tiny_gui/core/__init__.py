@@ -3,18 +3,22 @@ GUI框架核心模块
 包含响应式系统、路由系统、焦点管理、Z轴管理和定时器管理
 """
 
-from .reactive_enhanced import Signal, Computed, effect, StateManager
+from .reactive import create_signal, create_computed, create_effect, signal, computed, effect
 from .router import Router, RouteConfig, RouteRecord
 from .focus_manager import FocusManager
 from .zindex import ZIndexManager
 from .timer_manager import TimerManager, timer_manager
 
 __all__ = [
-    # 响应式系统
-    'Signal',         # 类型安全的响应式原语
-    'Computed',       # 计算属性
-    'effect',         # 副作用
-    'StateManager',   # 状态管理器
+    # SolidJS 风格响应式系统
+    'create_signal',    # 创建信号，返回 (getter, setter)
+    'create_computed',  # 创建计算属性，返回 getter
+    'create_effect',    # 创建副作用，返回 cleanup 函数
+    
+    # 别名（更短的写法）
+    'signal',
+    'computed',
+    'effect',
     
     # 路由系统
     'Router',

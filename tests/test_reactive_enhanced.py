@@ -9,7 +9,7 @@ import os
 src_path = os.path.join(os.path.dirname(__file__), '..', 'src')
 sys.path.insert(0, os.path.abspath(src_path))
 
-from tiny_gui.core.reactive_enhanced import Signal, Computed, effect, StateManager
+from tiny_gui.core.reactive import create_signal, create_computed, create_effect
 
 
 def test_signal_basic():

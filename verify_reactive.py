@@ -6,7 +6,7 @@ import os
 import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'src'))
 
-from tiny_gui.core.reactive_enhanced import Signal, Computed
+from tiny_gui.core.reactive import create_signal, create_computed
 
 print("=" * 50)
 print("测试响应式系统")

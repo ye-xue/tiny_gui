@@ -2,7 +2,7 @@ import os
 import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'src'))
 
-from tiny_gui.core.reactive_enhanced import Signal, Computed
+from tiny_gui.core.reactive import create_signal, create_computed
 
 # 测试基本的响应式功能
 print("测试1: 基本Signal功能")

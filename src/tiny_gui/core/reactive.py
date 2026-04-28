@@ -1,0 +1,376 @@
+"""
+SolidJS 风格的响应式数据系统
+
+核心特性：
+1. createSignal - 返回 (getter, setter) 元组
+2. createComputed - 自动追踪依赖的计算属性
+3. createEffect - 副作用管理
+4. 细粒度更新 - 每个订阅独立，无需虚拟 DOM
+5. 依赖追踪 - 读取时自动建立依赖关系
+
+设计原则：
+- 通过函数调用访问值（而非 .value 属性）
+- 读取时自动追踪依赖
+- 变化时只通知相关订阅者
+
+使用示例：
+    # 创建信号
+    count, set_count = create_signal(0)
+    
+    # 读取值（在 Computed/Effect 中会自动追踪）
+    print(count())  # 0
+    
+    # 设置值
+    set_count(10)
+    print(count())  # 10
+    
+    # 计算属性（自动追踪 count）
+    double = create_computed(lambda: count() * 2)
+    print(double())  # 20
+    
+    # 副作用（自动追踪依赖）
+    cleanup = create_effect(lambda: print(f"Count: {count()}"))
+"""
+
+from typing import Any, Callable, List, Optional, Generic, TypeVar, Set, Tuple, Union
+from contextlib import contextmanager
+
+T = TypeVar('T')
+
+
+# 全局依赖追踪上下文
+_current_owner: Optional['Owner'] = None
+
+
+class Owner:
+    """
+    所有者上下文 - 用于追踪依赖关系
+    
+    SolidJS 风格：每个 Computed/Effect 都是一个 Owner
+    当读取 Signal 时，会自动将当前 Owner 添加到 Signal 的订阅者列表
+    """
+    
+    def __init__(self):
+        self._sources: Set['SignalNode'] = set()  # 我依赖的 signals
+        self._owned: Set['Owner'] = set()  # 依赖我的 owners
+    
+    def add_source(self, signal: 'SignalNode'):
+        """添加依赖源"""
+        self._sources.add(signal)
+        signal._add_owned(self)
+    
+    def remove_source(self, signal: 'SignalNode'):
+        """移除依赖源"""
+        self._sources.discard(signal)
+        signal._remove_owned(self)
+    
+    def clear_sources(self):
+        """清除所有依赖源"""
+        for signal in self._sources:
+            signal._remove_owned(self)
+        self._sources.clear()
+
+
+class SignalNode:
+    """
+    信号节点 - SolidJS 风格的信号内部实现
+    
+    不直接暴露给用户，用户通过 getter/setter 访问
+    """
+    
+    def __init__(self, initial_value: T):
+        self._value = initial_value
+        self._owned: Set[Owner] = set()  # 订阅此信号的 owners
+    
+    def get_value(self) -> T:
+        """获取值（在 Owner 上下文中调用时会建立依赖）"""
+        if _current_owner is not None:
+            _current_owner.add_source(self)
+        return self._value
+    
+    def set_value(self, new_value: T):
+        """设置值并通知所有订阅者"""
+        if self._value != new_value:
+            self._value = new_value
+            self._notify()
+    
+    def _add_owned(self, owner: Owner):
+        """添加订阅者"""
+        self._owned.add(owner)
+    
+    def _remove_owned(self, owner: Owner):
+        """移除订阅者"""
+        self._owned.discard(owner)
+    
+    def _notify(self):
+        """通知所有订阅者"""
+        # 通知所有依赖此信号的 owners
+        for owner in list(self._owned):
+            if isinstance(owner, ComputedNode):
+                owner.mark_dirty()
+            elif isinstance(owner, EffectNode):
+                owner.execute()
+
+
+def create_signal(initial_value: T) -> Tuple[Callable[[], T], Callable[[Union[T, Callable[[T], T]]], None]]:
+    """
+    创建信号 - SolidJS 风格
+    
+    返回 (getter, setter) 元组：
+    - getter: 无参函数，返回值。在 Computed/Effect 中调用时自动追踪依赖
+    - setter: 单参函数，设置新值并触发更新。可以传入值或 updater 函数
+    
+    使用示例：
+        count, set_count = create_signal(0)
+        
+        # 读取
+        print(count())  # 0
+        
+        # 设置
+        set_count(10)
+        print(count())  # 10
+        
+        # 使用 updater 函数
+        set_count(lambda c: c + 1)
+        print(count())  # 11
+        
+        # 在 Computed 中使用（自动追踪）
+        double = create_computed(lambda: count() * 2)
+    
+    Args:
+        initial_value: 初始值
+        
+    Returns:
+        (getter, setter) 元组
+    """
+    node = SignalNode(initial_value)
+    
+    def getter() -> T:
+        return node.get_value()
+    
+    def setter(new_value: Union[T, Callable[[T], T]]):
+        if callable(new_value):
+            # 如果是函数，调用它获取新值
+            current = node.get_value()
+            node.set_value(new_value(current))
+        else:
+            node.set_value(new_value)
+    
+    return getter, setter
+
+class ComputedNode(Owner, Generic[T]):
+    """
+    计算属性节点 - SolidJS 风格
+    
+    特性：
+    1. 懒加载 - 只在首次访问或依赖变化时计算
+    2. 自动依赖追踪 - 读取信号时自动建立依赖
+    3. 缓存结果 - 避免重复计算
+    4. 细粒度更新 - 只通知依赖此 computed 的 effects
+    
+    使用示例：
+        count, _ = create_signal(0)
+        double = create_computed(lambda: count() * 2)
+        
+        count_setter(5)
+        print(double())  # 10，自动重新计算
+    """
+    
+    def __init__(self, compute_fn: Callable[[], T]):
+        super().__init__()
+        self._compute_fn = compute_fn
+        self._value: Optional[T] = None
+        self._dirty = True
+        self._owners: Set[Owner] = set()  # 依赖此 computed 的 owners
+    
+    def get_value(self) -> T:
+        """获取值（在 Owner 上下文中调用时会建立依赖）"""
+        if _current_owner is not None:
+            _current_owner.add_source(self)
+        
+        if self._dirty:
+            self._recompute()
+        return self._value
+    
+    def _add_owned(self, owner: Owner):
+        """添加订阅者"""
+        self._owners.add(owner)
+    
+    def _remove_owned(self, owner: Owner):
+        """移除订阅者"""
+        self._owners.discard(owner)
+    
+    def _recompute(self):
+        """重新计算值，并建立依赖关系"""
+        global _current_owner
+        
+        # 清除旧的依赖
+        old_sources = self._sources.copy()
+        self.clear_sources()
+        
+        # 设置当前 owner，让 signal 可以追踪
+        _current_owner = self
+        try:
+            self._value = self._compute_fn()
+        finally:
+            _current_owner = None
+        
+        self._dirty = False
+        
+        # 从旧依赖中移除此 computed
+        for source in old_sources - self._sources:
+            source._remove_owned(self)
+        
+        # 向新依赖注册此 computed
+        for source in self._sources:
+            source._add_owned(self)
+    
+    def mark_dirty(self):
+        """标记为脏，下次访问时重新计算"""
+        if not self._dirty:
+            self._dirty = True
+            # 递归标记依赖此 computed 的其他 owners
+            for owner in self._owners:
+                if isinstance(owner, ComputedNode):
+                    owner.mark_dirty()
+                elif isinstance(owner, EffectNode):
+                    owner.execute()
+
+
+def create_computed(compute_fn: Callable[[], T]) -> Callable[[], T]:
+    """
+    创建计算属性 - SolidJS 风格
+    
+    返回一个 getter 函数，调用时自动追踪依赖并缓存结果。
+    
+    使用示例：
+        count, set_count = create_signal(0)
+        double = create_computed(lambda: count() * 2)
+        
+        print(double())  # 0
+        set_count(5)
+        print(double())  # 10，自动重新计算
+    
+    Args:
+        compute_fn: 计算函数，无参数，返回值
+        
+    Returns:
+        getter 函数，无参数，返回计算结果
+    """
+    node = ComputedNode(compute_fn)
+    
+    def getter() -> T:
+        return node.get_value()
+    
+    return getter
+
+class EffectNode(Owner):
+    """
+    副作用节点 - SolidJS 风格
+    
+    特性：
+    1. 自动追踪依赖的信号
+    2. 依赖变化时重新执行
+    3. 返回清理函数
+    
+    使用示例：
+        count, set_count = create_signal(0)
+        
+        cleanup = create_effect(lambda: print(f"Count changed to: {count()}"))
+        
+        set_count(1)  # 自动打印 "Count changed to: 1"
+        cleanup()  # 停止监听
+    """
+    
+    def __init__(self, fn: Callable[[], None]):
+        super().__init__()
+        self._fn = fn
+        self._cleanup_fn: Optional[Callable[[], None]] = None
+        # 立即执行一次
+        self.execute()
+    
+    def execute(self):
+        """执行副作用函数"""
+        global _current_owner
+        
+        # 清除旧的依赖
+        old_sources = self._sources.copy()
+        self.clear_sources()
+        
+        # 执行清理函数（如果有）
+        if self._cleanup_fn:
+            try:
+                self._cleanup_fn()
+            except Exception as e:
+                print(f"Error in effect cleanup: {e}")
+            self._cleanup_fn = None
+        
+        # 设置当前 owner，让 signal 可以追踪
+        _current_owner = self
+        try:
+            result = self._fn()
+            # 如果返回了清理函数，保存它
+            if callable(result):
+                self._cleanup_fn = result
+        finally:
+            _current_owner = None
+        
+        # 从旧依赖中移除此 effect
+        for source in old_sources - self._sources:
+            source._remove_owned(self)
+        
+        # 向新依赖注册此 effect
+        for source in self._sources:
+            source._add_owned(self)
+
+
+def create_effect(fn: Callable[[], None]) -> Callable[[], None]:
+    """
+    创建副作用 - SolidJS 风格
+    
+    立即执行一次，并在依赖变化时重新执行。
+    
+    使用示例：
+        count, set_count = create_signal(0)
+        
+        cleanup = create_effect(lambda: print(f"Count: {count()}"))
+        
+        set_count(1)  # 自动打印 "Count: 1"
+        cleanup()  # 停止监听
+    
+    Args:
+        fn: 副作用函数，无参数。可以返回一个清理函数。
+        
+    Returns:
+        清理函数，调用后停止监听
+    """
+    node = EffectNode(fn)
+    
+    def cleanup():
+        # 清除所有依赖
+        node.clear_sources()
+        # 执行清理函数
+        if node._cleanup_fn:
+            try:
+                node._cleanup_fn()
+            except Exception as e:
+                print(f"Error in effect cleanup: {e}")
+            node._cleanup_fn = None
+    
+    return cleanup
+
+
+# 为了方便使用，提供别名（保持向后兼容）
+signal = create_signal
+computed = create_computed
+effect = create_effect
+
+__all__ = [
+    'create_signal',
+    'create_computed', 
+    'create_effect',
+    # 别名
+    'signal',
+    'computed',
+    'effect',
+]

@@ -12,7 +12,7 @@ import os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src'))
 
 from tiny_gui.ui import Window, Column, Row, Text, Input, Padding, SizedBox, Divider, ListView, Button
-from tiny_gui.core.reactive_enhanced import Signal
+from tiny_gui.core.reactive import create_signal
 
 
 def create_demo_window():
