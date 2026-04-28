@@ -12,6 +12,31 @@ from ...theme import DesignTokens
 class Loading(Component):
     """加载组件 - Element Plus风格（带动画）"""
     
+    # ✅ 响应式属性：loading
+    @property
+    def loading(self):
+        return self._loading
+    
+    @loading.setter
+    def loading(self, value):
+        self._loading = value
+        # 根据 loading 状态启动/停止动画
+        if value:
+            self.start_animation()
+        else:
+            self.stop_animation()
+        self._trigger_repaint()
+    
+    # ✅ 响应式属性：loading_text
+    @property
+    def loading_text(self):
+        return self._loading_text
+    
+    @loading_text.setter
+    def loading_text(self, value):
+        self._loading_text = value
+        self._trigger_repaint()
+    
     def __init__(
         self, 
         loading: Any = False, 
@@ -26,20 +51,29 @@ class Loading(Component):
         spacing: int = 10
     ):
         super().__init__(renderer=renderer, padding=padding, spacing=spacing)
-        self.loading = loading
-        self.loading_text = text
+        
+        # ✅ 直接设置私有属性
+        self._loading = loading
+        self._loading_text = text
         self.children_list = children or []
         self.animation_frame = 0  # 动画帧计数
         self._timer_id = None  # 定时器ID
         self._animation_active = False  # 动画是否激活
+        self._refresh_rate = 60  # 默认刷新率（Hz）
+        self._frame_interval = 17  # 默认帧间隔（ms），约60fps
         
         # ✅ 使用传入参数或主题默认值（逻辑像素）
         self.spinner_size = spinner_size if spinner_size is not None else 30
         self.font_size = font_size if font_size is not None else DesignTokens.typography.FONT_SIZE_BASE
+        
+        # ✅ 延迟启动动画：在 on_mount 时检查并启动
+        # 这样可以确保组件已经完全初始化并挂载到窗口树中
     
     def on_mount(self):
         """组件挂载时，如果需要加载则自动启动动画"""
-        if self.loading:
+        # ✅ 处理 loading 可能是 Signal getter 的情况
+        loading_value = self._loading() if callable(self._loading) else self._loading
+        if loading_value:
             self.start_animation()
     
     def on_unmount(self):
@@ -47,11 +81,33 @@ class Loading(Component):
         self.stop_animation()
     
     def start_animation(self, hwnd=None):
-        """启动动画定时器"""
+        """启动动画定时器（根据屏幕刷新率自动调整）"""
         if self._timer_id is None:
             from ...core import timer_manager
             
-            # ✅ 使用跨平台定时器管理器，每17毫秒触发一次（约60fps）
+            # ✅ 获取窗口句柄
+            if hwnd is None:
+                hwnd = self._get_parent_window_hwnd()
+            
+            # ✅ 根据屏幕刷新率计算帧间隔
+            if hwnd:
+                try:
+                    # 从父组件链获取窗口管理器
+                    parent = self.parent
+                    while parent and not hasattr(parent, 'wm'):
+                        parent = getattr(parent, 'parent', None)
+                    
+                    if parent and hasattr(parent, 'wm'):
+                        # 获取当前窗口的刷新率
+                        self._refresh_rate = parent.wm.get_refresh_rate(hwnd)
+                        # 计算帧间隔（毫秒）：1000ms / 刷新率
+                        self._frame_interval = max(8, int(1000 / self._refresh_rate))
+                except Exception as e:
+                    print(f"[Loading] 获取刷新率失败，使用默认值: {e}")
+                    self._refresh_rate = 60
+                    self._frame_interval = 17
+            
+            # ✅ 使用跨平台定时器管理器，根据刷新率动态调整
             def on_tick():
                 self.update_animation()
                 self._trigger_repaint()
@@ -59,7 +115,7 @@ class Loading(Component):
                 if self._animation_active:
                     self.start_animation()
             
-            self._timer_id = timer_manager.set_timer(on_tick, 17)
+            self._timer_id = timer_manager.set_timer(on_tick, self._frame_interval)
             self._animation_active = True
     
     def _ensure_animation_started(self):
@@ -105,15 +161,35 @@ class Loading(Component):
                 w, h = child.get_preferred_size()
                 max_width = max(max_width, w)
                 total_height += h
-            return (max_width + 20, total_height + 60)
-        return (200, 100)
+            return (max_width + 20, total_height + 100)
+        return (300, 150)
+    
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        """布局 Loading 组件"""
+        # 获取首选大小
+        pref_width, pref_height = self.get_preferred_size()
+        
+        # 根据约束调整尺寸
+        final_width = max(constraints.min_width, min(pref_width, constraints.max_width))
+        final_height = max(constraints.min_height, min(pref_height, constraints.max_height))
+        
+        # 设置自身边界
+        self.set_bounds(
+            self.x if hasattr(self, 'x') else 0,
+            self.y if hasattr(self, 'y') else 0,
+            final_width,
+            final_height
+        )
+        
+        return (final_width, final_height)
     
     def render(self, context: IGraphicsContext):
         """渲染加载组件"""
-        is_loading = self.loading
+        # ✅ 处理 loading 可能是 Signal getter 的情况
+        is_loading = self._loading() if callable(self._loading) else self._loading
         
-        # 渲染子组件
-        if self.children_list:
+        # 渲染子组件（当不在加载状态时）
+        if not is_loading and self.children_list:
             current_y = self.y + 10
             for child in self.children_list:
                 child.set_bounds(self.x + 10, current_y, 
@@ -123,7 +199,7 @@ class Loading(Component):
         
         if is_loading:
             # ✅ Loading 遮罩始终使用白色（不随主题变化）
-            overlay_color = DesignTokens.colors.BG_WHITE  # 固定白色遮罩
+            overlay_color = '#FFFFFF'  # 强制白色遮罩
             spinner_color = DesignTokens.colors.primary    # 加载图标颜色（随主题）
             text_color_hex = DesignTokens.colors.primary   # 加载文本颜色（随主题）
             

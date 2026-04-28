@@ -702,6 +702,92 @@ def _trigger_repaint(self):
 2. 渲染使用这些信息进行绘制
 3. 如果顺序颠倒，会使用旧的布局信息
 
+### Q5: 如何获取屏幕刷新率用于动画优化？
+
+**解决：** 使用 `get_refresh_rate()` 方法
+
+```python
+from tiny_gui.platform import PlatformWindowManager
+
+# 创建窗口管理器
+wm = PlatformWindowManager()
+
+# 获取主显示器刷新率
+refresh_rate = wm.get_refresh_rate()
+print(f"刷新率: {refresh_rate} Hz")  # 例如: 60 Hz
+
+# 或者获取特定窗口所在显示器的刷新率
+hwnd = wm.create_window("Test", 800, 600)
+refresh_rate = wm.get_refresh_rate(hwnd)
+
+# 根据刷新率计算动画帧间隔
+frame_interval_ms = 1000 / refresh_rate  # 例如: 16.67 ms (60Hz)
+fps = refresh_rate  # 例如: 60 FPS
+```
+
+**应用场景：**
+- **动画系统**：根据刷新率调整动画更新频率
+- **性能优化**：高刷新率显示器可以使用更高的帧率
+- **多显示器支持**：不同显示器可能有不同的刷新率
+- **节能模式**：低刷新率时降低动画复杂度
+
+### Q6: Loading 组件如何实现刷新率自适应？
+
+Loading 组件已经内置了刷新率自适应功能，会自动根据显示器刷新率调整动画更新频率。
+
+**工作原理：**
+
+1. **自动检测刷新率**：
+   ```python
+   def start_animation(self, hwnd=None):
+       # 获取窗口句柄
+       if hwnd is None:
+           hwnd = self._get_parent_window_hwnd()
+       
+       # 从父组件链获取窗口管理器
+       parent = self.parent
+       while parent and not hasattr(parent, 'wm'):
+           parent = getattr(parent, 'parent', None)
+       
+       if parent and hasattr(parent, 'wm'):
+           # 获取当前窗口的刷新率
+           self._refresh_rate = parent.wm.get_refresh_rate(hwnd)
+           # 计算帧间隔（毫秒）：1000ms / 刷新率
+           self._frame_interval = max(8, int(1000 / self._refresh_rate))
+   ```
+
+2. **动态调整定时器**：
+   ```python
+   # 使用计算出的帧间隔设置定时器
+   self._timer_id = timer_manager.set_timer(on_tick, self._frame_interval)
+   ```
+
+3. **不同刷新率的帧间隔**：
+   - 60 Hz → 16 ms (约 60 FPS)
+   - 120 Hz → 8 ms (约 120 FPS)
+   - 144 Hz → 6 ms (约 144 FPS)
+   - 最低限制：8 ms（防止过高频率）
+
+**优势：**
+- ✅ **流畅性**：在高刷新率显示器上提供更流畅的动画
+- ✅ **性能**：在低刷新率显示器上避免不必要的计算
+- ✅ **自动化**：无需手动配置，自动适配
+- ✅ **跨平台**：基于抽象接口，易于扩展到其他平台
+
+**使用示例：**
+```python
+from tiny_gui import Loading
+
+# Loading 组件会自动检测刷新率并调整动画
+loading = Loading(
+    loading=True,
+    text="加载中...",
+    spinner_size=40
+)
+
+# 无需额外配置，动画会自动根据显示器刷新率优化
+```
+
 ---
 
 ## 调试技巧
@@ -758,6 +844,12 @@ def render(self, context: IGraphicsContext):
 ### 4. 动画系统
 - 基于帧的动画插值
 - 60fps 流畅动画
+
+### 5. 刷新率自适应
+- ✅ 已实现 `get_refresh_rate()` 方法
+- 根据显示器刷新率调整动画帧率
+- 支持多显示器不同刷新率
+- ✅ Loading 组件已集成刷新率自适应功能
 
 ---
 

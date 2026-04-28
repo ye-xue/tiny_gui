@@ -508,3 +508,26 @@ class IWindowManager(ABC):
             cursor_type: 光标类型（CursorType 枚举）
         """
         pass
+    
+    # === 显示器信息查询 ===
+    @abstractmethod
+    def get_refresh_rate(self, window_handle: Any = None) -> int:
+        """
+        获取屏幕刷新率
+        
+        Args:
+            window_handle: 窗口句柄（可选），用于获取该窗口所在显示器的刷新率
+                          如果为 None，则返回主显示器的刷新率
+        
+        Returns:
+            刷新率（Hz），例如 60、120、144 等。失败时返回默认值 60
+        
+        Example:
+            >>> wm = PlatformWindowManager()
+            >>> refresh_rate = wm.get_refresh_rate()  # 获取主显示器刷新率
+            >>> print(f"刷新率: {refresh_rate} Hz")
+            
+            >>> hwnd = wm.create_window("Test", 800, 600)
+            >>> refresh_rate = wm.get_refresh_rate(hwnd)  # 获取窗口所在显示器刷新率
+        """
+        pass

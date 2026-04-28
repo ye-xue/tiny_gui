@@ -194,6 +194,114 @@ class WindowsWindowManager(IWindowManager):
             return scale
         except:
             return self._dpi_scale
+    
+    def get_refresh_rate(self, window_handle: Any = None) -> int:
+        """
+        获取屏幕刷新率
+        
+        Args:
+            window_handle: 窗口句柄（可选），用于获取该窗口所在显示器的刷新率
+                          如果为 None，则返回主显示器的刷新率
+        
+        Returns:
+            刷新率（Hz），例如 60、120、144 等。失败时返回默认值 60
+        
+        Example:
+            >>> wm = WindowsWindowManager()
+            >>> refresh_rate = wm.get_refresh_rate()  # 获取主显示器刷新率
+            >>> print(f"刷新率: {refresh_rate} Hz")
+            
+            >>> hwnd = wm.create_window("Test", 800, 600)
+            >>> refresh_rate = wm.get_refresh_rate(hwnd)  # 获取窗口所在显示器刷新率
+        """
+        try:
+            # 定义 DEVMODE 结构体
+            class DEVMODE(Structure):
+                _fields_ = [
+                    ('dmDeviceName', ctypes.c_wchar * 32),
+                    ('dmSpecVersion', wintypes.WORD),
+                    ('dmDriverVersion', wintypes.WORD),
+                    ('dmSize', wintypes.WORD),
+                    ('dmDriverExtra', wintypes.WORD),
+                    ('dmFields', wintypes.DWORD),
+                    ('dmPosition', ctypes.c_long * 2),
+                    ('dmDisplayOrientation', wintypes.DWORD),
+                    ('dmDisplayFixedOutput', wintypes.DWORD),
+                    ('dmColor', ctypes.c_short),
+                    ('dmDuplex', ctypes.c_short),
+                    ('dmYResolution', ctypes.c_short),
+                    ('dmTTOption', ctypes.c_short),
+                    ('dmCollate', ctypes.c_short),
+                    ('dmFormName', ctypes.c_wchar * 32),
+                    ('dmLogPixels', wintypes.WORD),
+                    ('dmBitsPerPel', wintypes.DWORD),
+                    ('dmPelsWidth', wintypes.DWORD),
+                    ('dmPelsHeight', wintypes.DWORD),
+                    ('dmDisplayFlags', wintypes.DWORD),
+                    ('dmDisplayFrequency', wintypes.DWORD),  # ← 刷新率字段
+                    ('dmICMMethod', wintypes.DWORD),
+                    ('dmICMIntent', wintypes.DWORD),
+                    ('dmMediaType', wintypes.DWORD),
+                    ('dmDitherType', wintypes.DWORD),
+                    ('dmReserved1', wintypes.DWORD),
+                    ('dmReserved2', wintypes.DWORD),
+                    ('dmPanningWidth', wintypes.DWORD),
+                    ('dmPanningHeight', wintypes.DWORD),
+                ]
+            
+            dev_mode = DEVMODE()
+            dev_mode.dmSize = ctypes.sizeof(DEVMODE)
+            
+            if window_handle:
+                # 获取窗口所在的显示器
+                monitor = user32.MonitorFromWindow(
+                    window_handle,
+                    MONITOR_DEFAULTTONEAREST  # 返回最近的显示器
+                )
+                
+                if monitor:
+                    # 获取显示器信息
+                    class MONITORINFOEX(Structure):
+                        _fields_ = [
+                            ('cbSize', wintypes.DWORD),
+                            ('rcMonitor', wintypes.RECT),
+                            ('rcWork', wintypes.RECT),
+                            ('dwFlags', wintypes.DWORD),
+                            ('szDevice', ctypes.c_wchar * 32),
+                        ]
+                    
+                    monitor_info = MONITORINFOEX()
+                    monitor_info.cbSize = ctypes.sizeof(MONITORINFOEX)
+                    
+                    if user32.GetMonitorInfoW(monitor, byref(monitor_info)):
+                        device_name = monitor_info.szDevice
+                        
+                        # 使用 EnumDisplaySettings 获取显示设置
+                        result = windll.user32.EnumDisplaySettingsW(
+                            device_name,
+                            -1,  # ENUM_CURRENT_SETTINGS - 当前设置
+                            byref(dev_mode)
+                        )
+                        
+                        if result and dev_mode.dmDisplayFrequency > 0:
+                            return int(dev_mode.dmDisplayFrequency)
+            
+            # 如果没有窗口句柄或获取失败，尝试获取主显示器
+            result = windll.user32.EnumDisplaySettingsW(
+                None,  # NULL - 主显示器
+                -1,    # ENUM_CURRENT_SETTINGS
+                byref(dev_mode)
+            )
+            
+            if result and dev_mode.dmDisplayFrequency > 0:
+                return int(dev_mode.dmDisplayFrequency)
+            
+            # 默认返回 60 Hz
+            return 60
+            
+        except Exception as e:
+            print(f"[REFRESH_RATE] 获取刷新率失败: {e}")
+            return 60  # 失败时返回默认值
 
     def set_ime_window_position(self, hwnd, x: float, y: float):
         """
