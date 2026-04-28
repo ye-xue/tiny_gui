@@ -119,7 +119,7 @@ def _update_component_prop(
     # 获取新值
     new_value = getter()
     
-    # ✅ 直接设置属性（会触发 @property.setter 或 on_property_update）
+    # ✅ 直接设置属性（会触发 @property.setter）
     setattr(instance, prop_name, new_value)
 
 

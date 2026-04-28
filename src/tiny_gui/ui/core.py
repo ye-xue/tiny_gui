@@ -13,25 +13,25 @@ from ..platform.cursor import CursorType
 
 class BoxConstraints:
     """盒模型约束（Flutter 风格）"""
-    
+
     def __init__(self, min_width: float = 0, max_width: float = float('inf'),
                  min_height: float = 0, max_height: float = float('inf')):
         self.min_width = min_width
         self.max_width = max_width
         self.min_height = min_height
         self.max_height = max_height
-    
+
     def constrain(self, width: float, height: float) -> Tuple[float, float]:
         """根据约束限制尺寸"""
         constrained_width = max(self.min_width, min(width, self.max_width))
         constrained_height = max(self.min_height, min(height, self.max_height))
         return (constrained_width, constrained_height)
-    
+
     def is_tight(self) -> bool:
         """是否是严格约束（min == max）"""
-        return (self.min_width == self.max_width and 
+        return (self.min_width == self.max_width and
                 self.min_height == self.max_height)
-    
+
     @staticmethod
     def tight(width: float, height: float) -> 'BoxConstraints':
         """创建严格约束"""
@@ -39,7 +39,7 @@ class BoxConstraints:
             min_width=width, max_width=width,
             min_height=height, max_height=height
         )
-    
+
     @staticmethod
     def loose(width: float, height: float) -> 'BoxConstraints':
         """创建宽松约束"""
@@ -47,7 +47,7 @@ class BoxConstraints:
             min_width=0, max_width=width,
             min_height=0, max_height=height
         )
-    
+
     @staticmethod
     def expand() -> 'BoxConstraints':
         """创建无限扩展约束"""
@@ -59,15 +59,44 @@ class BoxConstraints:
 
 class Component:
     """组件基类"""
-    
+
     # 全局脏组件集合（用于批量更新）
     _dirty_components = set()
     _layout_update_scheduled = False
-    
-    # ✅ 响应式属性白名单（子类手动维护）
-    # 显式声明哪些属性可以通过响应式系统更新
+
+    # ✅ 响应式属性白名单（自动检测 + 手动扩展）
+    # 框架会自动扫描子类中带有 @property.setter 的属性
+    # 子类可以通过重写此集合来添加额外的响应式属性
     _reactive_props = set()
-    
+
+    def __init_subclass__(cls, **kwargs):
+        """
+        当子类被创建时自动调用，扫描并注册带有 setter 的 property
+        
+        这个方法会在每个 Component 子类定义时自动执行，无需手动调用。
+        """
+        super().__init_subclass__(**kwargs)
+        
+        # 自动检测所有带有 setter 的 property
+        reactive_props = set()
+        
+        for name in dir(cls):
+            # 跳过私有属性和特殊方法
+            if name.startswith('_'):
+                continue
+            
+            attr = getattr(cls, name, None)
+            if isinstance(attr, property) and attr.fset is not None:
+                # 这是一个有 setter 的 property，标记为响应式
+                reactive_props.add(name)
+        
+        # 合并子类手动声明的 _reactive_props
+        if hasattr(cls, '_reactive_props') and cls._reactive_props:
+            reactive_props.update(cls._reactive_props)
+        
+        # 设置最终的响应式属性集合
+        cls._reactive_props = reactive_props
+
     def __init__(self, renderer=None, **kwargs):
         self.x: float = 0
         self.y: float = 0
@@ -79,52 +108,52 @@ class Component:
         self.children = []
         # 使用平台渲染器（依赖注入）
         self.renderer = renderer or PlatformRenderer()
-        
+
         # 布局相关
         self.padding = kwargs.get('padding', 10)
         self.spacing = kwargs.get('spacing', 10)
-        
+
         # ✅ 缓存的绝对坐标（相对于窗口客户区），布局后自动更新
         self._absolute_x: float = 0
         self._absolute_y: float = 0
         self._absolute_dirty: bool = True  # 标记绝对坐标是否需要重新计算
-        
+
         # 布局脏标记 - 需要重新计算布局时为 True
         self._layout_dirty = False
-        
+
         # 生命周期状态
         self._is_mounted = False  # 是否已挂载
-        
+
         # 事件回调字典 {event_type: callback}
         self._event_callbacks = {}
-    
+
     @property
     def virtual_children(self) -> list:
         """
         获取虚拟子组件列表（可被子类重写）
-        
+
         虚拟子组件是不在children列表中，但需要参与布局和事件处理的组件。
         例如：RouterView的current_component、TabView的当前激活tab等。
-        
+
         Returns:
             虚拟子组件列表，默认为空
         """
         return []
-    
+
     @property
     def all_children(self) -> list:
         """
         获取所有子组件（包括实际子组件和虚拟子组件）
-        
+
         Returns:
             完整的子组件列表
         """
         return self.children + self.virtual_children
-    
+
     def get_window_manager(self):
         """
         获取窗口管理器（通过父组件链查找）
-        
+
         Returns:
             窗口管理器实例，如果找不到则返回 None
         """
@@ -134,11 +163,11 @@ class Component:
                 return parent.wm
             parent = parent.parent
         return None
-    
+
     def get_root_window(self):
         """
         向上遍历找到所属的 Window 实例
-        
+
         Returns:
             Window 实例，如果找不到则返回 None
         """
@@ -148,7 +177,7 @@ class Component:
                 return parent
             parent = parent.parent
         return None
-    
+
     def request_focus(self):
         """
         便捷方法：直接向所属窗口请求焦点
@@ -156,11 +185,11 @@ class Component:
         window = self.get_root_window()
         if window and hasattr(window, 'focus_manager'):
             window.focus_manager.request_focus(self)
-    
+
     def set_cursor(self, cursor_type: CursorType):
         """
         设置鼠标光标形状
-        
+
         Args:
             cursor_type: 光标类型（CursorType 枚举）
                 - CursorType.ARROW: 箭头（默认）
@@ -178,35 +207,33 @@ class Component:
         wm = self.get_window_manager()
         if not wm:
             return
-        
+
         # ✅ 向上遍历找到有 hwnd 的祖先组件
         ancestor = self.parent
         while ancestor and not hasattr(ancestor, 'hwnd'):
             ancestor = ancestor.parent
-        
+
         if ancestor and hasattr(ancestor, 'hwnd'):
             wm.set_cursor(ancestor.hwnd, cursor_type)
-    
 
-    
     def get_preferred_size(self) -> Tuple[float, float]:
         """获取首选大小 (width, height)"""
         return (100.0, 30.0)
-    
+
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         """
         Flutter 风格的布局方法
-        
+
         Args:
             constraints: 父级传递的约束
-        
+
         Returns:
             (width, height) - 组件的实际尺寸（浮点数）
         """
         # 默认实现：使用首选大小，但受约束限制
         pref_width, pref_height = self.get_preferred_size()
         return constraints.constrain(pref_width, pref_height)
-    
+
     def set_bounds(self, x: float, y: float, width: float, height: float):
         """设置位置和大小（使用浮点数坐标）"""
         self.x = x
@@ -215,7 +242,7 @@ class Component:
         self.height = height
         # 标记布局需要重新计算
         self.mark_layout_dirty()
-    
+
     def set_bounds_internal(self, x: float, y: float, width: float, height: float):
         """内部设置位置和大小（不触发脏标记，用于布局引擎，使用浮点数坐标）"""
         self.x = x
@@ -224,61 +251,62 @@ class Component:
         self.height = height
         # ✅ 标记绝对坐标需要重新计算
         self._absolute_dirty = True
-    
+
     def mark_layout_dirty(self):
         """标记布局为脏（需要重新计算）- 延迟到下一帧批量处理"""
         if not self._layout_dirty:
             self._layout_dirty = True
             # 添加到全局脏组件集合
             Component._dirty_components.add(self)
-            
+
             # 递归标记所有父组件
             if self.parent:
                 self.parent.mark_layout_dirty()
-    
+
     def on_timer(self, timer_id: int):
         """
         ✅ 定时器事件回调（默认空实现，子类可重写）
-        
+
         当组件有自己的定时器时，Window会调用此方法。
         子类应该重写此方法来处理自己的定时器事件。
-        
+
         Args:
             timer_id: 定时器ID
         """
         pass
-    
+
     def measure_with_context(self, context):
         """
         ✅ 文本测量回调（默认空实现，子类可重写）
-        
+
         在渲染前，Window会调用此方法让组件测量文本尺寸。
         需要文本测量的组件（Text、Button、Tag等）应该重写此方法。
-        
+
         Args:
             context: 绘图上下文
         """
         pass
-    
+
     @classmethod
     def flush_layout_updates(cls):
         """
         批量更新所有脏组件的布局（在渲染前调用）
-        
+
         这个方法应该在每个绘制帧开始时调用，一次性处理所有布局变化。
         这样可以避免在同一帧内多次重复计算布局。
         """
         if not cls._dirty_components:
             return
-        
+
         # 复制并清空脏组件集合
         dirty = cls._dirty_components.copy()
         cls._dirty_components.clear()
-        
+
         # 按层级排序（先更新父组件，再更新子组件）
         # 这样可以确保父组件的尺寸确定后，子组件才能正确布局
-        sorted_components = sorted(dirty, key=lambda c: cls._get_component_depth(c))
-        
+        sorted_components = sorted(
+            dirty, key=lambda c: cls._get_component_depth(c))
+
         # 批量更新布局
         for component in sorted_components:
             if component._layout_dirty and hasattr(component, 'layout'):
@@ -286,14 +314,15 @@ class Component:
                 if component.width == 0 and component.height == 0:
                     constraints = BoxConstraints.expand()
                 else:
-                    constraints = BoxConstraints.loose(component.width, component.height)
-                
+                    constraints = BoxConstraints.loose(
+                        component.width, component.height)
+
                 width, height = component.layout(constraints)
                 # 【关键】设置组件自身的尺寸
                 component.width = width
                 component.height = height
                 component._layout_dirty = False
-    
+
     @staticmethod
     def _get_component_depth(component: 'Component') -> int:
         """计算组件的层级深度（根组件为0）"""
@@ -303,119 +332,80 @@ class Component:
             depth += 1
             parent = parent.parent
         return depth
-    
+
     def render(self, context: IGraphicsContext):
         """渲染组件 - 子类实现"""
         pass
-    
+
     # ==================== 生命周期方法 ====================
-    
+
     def before_mount(self):
         """
         组件挂载前调用（可选重写）
-        
+
         在组件添加到组件树但尚未显示时调用。
         适合用于：
         - 数据预加载/初始化
         - 参数验证
         - 资源预分配
         - 设置初始状态
-        
+
         注意：此方法只会被调用一次，在 on_mount() 之前
         """
         pass
-    
+
     def on_mount(self):
         """
         组件挂载时调用（可选重写）
-        
+
         在组件首次添加到组件树并显示后调用。
         适合用于：
         - 启动定时器/动画
         - 建立外部连接（WebSocket、API等）
         - 注册全局事件监听
         - 初始化副作用
-        
+
         注意：此方法只会被调用一次
         """
         pass
-    
+
     def on_unmount(self):
         """
         组件卸载前调用（可选重写）
-        
+
         在组件从组件树移除前调用。
         适合用于：
         - 停止定时器/动画
         - 断开外部连接
         - 取消全局事件监听
         - 清理副作用
-        
+
         注意：cleanup()会自动调用此方法
         """
         pass
-    
-    def on_property_update(self, prop_name: str, old_value: Any, new_value: Any):
-        """
-        属性更新时调用（可选重写）
-        
-        当组件的某个属性被更新时，框架会调用此方法。
-        子类可以重写此方法来处理特定的属性更新逻辑，例如：
-        - 清除缓存（如 Text 组件的测量缓存）
-        - 触发布局重新计算
-        - 触发重绘
-        
-        Args:
-            prop_name: 更新的属性名
-            old_value: 旧值
-            new_value: 新值
-        
-        默认实现：
-        1. 自动清除常见的缓存属性（_measured_size, _lines, _cache 等）
-        2. 标记布局为脏
-        3. 触发重绘
-        """
-        # ✅ 智能清除常见缓存
-        # 如果属性名影响测量结果，清除相关缓存
-        if prop_name in ('text', 'font_size', 'bold', 'width', 'height', 'padding', 'spacing'):
-            # 清除测量缓存
-            if hasattr(self, '_measured_size'):
-                self._measured_size = None
-            if hasattr(self, '_lines'):
-                self._lines = []
-            if hasattr(self, '_cache'):
-                self._cache = {}
-        
-        # 标记布局为脏（如果需要重新测量）
-        if hasattr(self, 'mark_layout_dirty'):
-            self.mark_layout_dirty()
-        
-        # 触发重绘
-        if hasattr(self, '_trigger_repaint'):
-            self._trigger_repaint()
-    
+
     @staticmethod
     def convert_enum(value, enum_class, default):
         """
         通用的 Enum 转换方法
-        
+
         将字符串或 Enum 值转换为指定的 Enum 类型。
         如果转换失败，返回默认值并打印警告。
-        
+
         Args:
             value: 要转换的值（可以是字符串或 Enum）
             enum_class: Enum 类
             default: 默认值（Enum 实例）
-        
+
         Returns:
             转换后的 Enum 值
-        
+
         Example:
             from tiny_gui.theme import ComponentType, ComponentSize
-            
+
             # 字符串转 Enum
             text_type = Component.convert_enum("primary", ComponentType, ComponentType.DEFAULT)
-            
+
             # Enum 直接返回
             size = Component.convert_enum(ComponentSize.LARGE, ComponentSize, ComponentSize.DEFAULT)
         """
@@ -423,49 +413,18 @@ class Component:
             try:
                 return enum_class(value.lower())
             except (ValueError, AttributeError):
-                print(f"⚠️  Warning: Invalid {enum_class.__name__} '{value}', using '{default.value}' instead")
+                print(
+                    f"⚠️  Warning: Invalid {enum_class.__name__} '{value}', using '{default.value}' instead")
                 return default
         return value
-    
-    @staticmethod
-    def get_size_config(size, size_configs):
-        """
-        通用的尺寸配置获取方法
-        
-        根据尺寸枚举获取对应的配置字典。
-        如果尺寸无效，返回默认配置并打印警告。
-        
-        Args:
-            size: 尺寸枚举
-            size_configs: 尺寸配置字典 {ComponentSize: dict}
-        
-        Returns:
-            对应的配置字典
-        
-        Example:
-            from tiny_gui.theme import ComponentSize
-            
-            size_configs = {
-                ComponentSize.SMALL: {'height': 32, 'font_size': 14},
-                ComponentSize.DEFAULT: {'height': 40, 'font_size': 16},
-                ComponentSize.LARGE: {'height': 48, 'font_size': 18}
-            }
-            
-            config = Component.get_size_config(ComponentSize.DEFAULT, size_configs)
-        """
-        if size not in size_configs:
-            from ..theme.tokens import ComponentSize
-            print(f"⚠️  Warning: Invalid size '{size}', using 'default' instead")
-            size = ComponentSize.DEFAULT
-        return size_configs[size]
-    
+
     def mount(self):
         """
         手动触发挂载生命周期
-        
+
         通常在组件添加到窗口时由框架自动调用。
         如果需要手动控制，可以调用此方法。
-        
+
         生命周期顺序：
         1. before_mount() - 挂载前（数据预加载、验证等）
         2. on_mount() - 挂载后（启动定时器、建立连接等）
@@ -474,22 +433,22 @@ class Component:
         if not self._is_mounted:
             # 1. 调用挂载前钩子
             self.before_mount()
-            
+
             # 2. 标记为已挂载
             self._is_mounted = True
-            
+
             # 3. 调用挂载后钩子
             self.on_mount()
-            
+
             # 4. 递归挂载子组件
             for child in self.all_children:
                 if hasattr(child, 'mount'):
                     child.mount()
-    
+
     def unmount(self):
         """
         手动触发卸载生命周期
-        
+
         通常在组件从窗口移除时由框架自动调用。
         如果需要手动控制，可以调用此方法。
         """
@@ -498,15 +457,15 @@ class Component:
             for child in self.all_children:
                 if hasattr(child, 'unmount'):
                     child.unmount()
-            
+
             # 再调用自身的卸载逻辑
             self.on_unmount()
             self._is_mounted = False
-    
+
     def update_layout(self):
         """
         更新布局（如果需要）
-        
+
         注意：在帧渲染模式下，这个方法通常不需要手动调用。
         flush_layout_updates() 会在每帧开始时自动处理所有脏组件。
         但为了兼容性，保留此方法用于立即更新场景。
@@ -517,72 +476,72 @@ class Component:
                 constraints = BoxConstraints.expand()
             else:
                 constraints = BoxConstraints.loose(self.width, self.height)
-            
+
             width, height = self.layout(constraints)
             # 设置组件自身的尺寸
             self.width = width
             self.height = height
             self._layout_dirty = False
-    
+
     def calculate_layout(self):
         """计算布局 - 子类实现"""
         pass
-    
+
     def handle_event(self, event: Event):
         """
         处理事件（目标阶段）
-        
+
         Web 标准：组件只处理自己的目标阶段事件，冒泡由 Window 控制
-        
+
         Args:
             event: 事件对象
         """
         # 设置当前目标
         event.current_target = self
-        
+
         # 调用组件自己的事件处理器
         if event.type in self._event_callbacks:
             try:
                 self._event_callbacks[event.type](event)
             except Exception as e:
                 print(f"Error in event handler for {event.type}: {e}")
-        
+
         # ✅ 注意：不再自动向上冒泡，冒泡由 Window._dispatch_bubbling 控制
-    
+
     def on(self, event_type: EventType, callback: Callable[[Event], None]):
         """
         注册事件监听器
-        
+
         Args:
             event_type: 事件类型
             callback: 回调函数，接收Event对象
         """
         self._event_callbacks[event_type] = callback
-    
+
     def off(self, event_type: EventType):
         """
         移除事件监听器
-        
+
         Args:
             event_type: 事件类型
         """
         if event_type in self._event_callbacks:
             del self._event_callbacks[event_type]
-    
+
     def find_component_at(self, x: float, y: float) -> Optional['Component']:
         """
         查找包含指定坐标的子组件（从后往前，顶层优先）
-        
+
         Args:
             x: X坐标（相对于本组件，浮点数）
             y: Y坐标（相对于本组件，浮点数）
-            
+
         Returns:
             找到的组件，如果没有则返回None
         """
         if not self.visible or not self.contains_point(x, y):
             return None
-        
+
         # 如果是容器，确保布局已更新
         if self.children and hasattr(self, 'layout'):
             # 如果布局是脏的，立即更新（事件处理需要准确的布局信息）
@@ -592,12 +551,12 @@ class Component:
                     constraints = BoxConstraints.expand()
                 else:
                     constraints = BoxConstraints.loose(self.width, self.height)
-                
+
                 width, height = self.layout(constraints)
                 self.width = width
                 self.height = height
                 self._layout_dirty = False
-        
+
         # 先检查子组件（从后往前，顶层优先）
         for child in reversed(self.all_children):
             # 转换坐标到子组件的局部坐标系
@@ -609,28 +568,28 @@ class Component:
             result = child.find_component_at(child_x, child_y)
             if result:
                 return result
-        
+
         # 如果没有子组件匹配，返回自己
         return self
-    
+
     def contains_point(self, x: float, y: float) -> bool:
         """检查点是否在组件内（使用局部坐标系，支持浮点数坐标）"""
-        return (0 <= x <= self.width and 
+        return (0 <= x <= self.width and
                 0 <= y <= self.height)
-    
+
     def get_absolute_position(self) -> Tuple[float, float]:
         """
         获取组件的绝对位置（相对于窗口客户区）
-        
+
         ✅ 使用缓存机制，避免每次都遍历父节点链
-        
+
         Returns:
             (x, y) 绝对坐标（浮点数）
         """
         # 如果缓存有效，直接返回
         if not self._absolute_dirty:
             return (self._absolute_x, self._absolute_y)
-        
+
         # 计算绝对坐标
         abs_x: float = self.x
         abs_y: float = self.y
@@ -639,18 +598,18 @@ class Component:
             abs_x += parent.x
             abs_y += parent.y
             parent = parent.parent
-        
+
         # 缓存结果
         self._absolute_x = abs_x
         self._absolute_y = abs_y
         self._absolute_dirty = False
-        
+
         return (abs_x, abs_y)
-    
+
     def update_absolute_position(self):
         """
         ✅ 强制更新绝对坐标缓存
-        
+
         在布局完成后调用，确保所有组件的绝对坐标都是最新的。
         通常由Window或根容器在布局阶段结束后调用。
         """
@@ -662,45 +621,45 @@ class Component:
             abs_x += parent.x
             abs_y += parent.y
             parent = parent.parent
-        
+
         self._absolute_x = abs_x
         self._absolute_y = abs_y
         self._absolute_dirty = False
-        
+
         # 递归更新所有子组件
         for child in self.children:
             child.update_absolute_position()
-    
+
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         """
         ✅ 命中测试：检查鼠标是否在该组件范围内
-        
+
         Args:
             window_mouse_x: 鼠标X坐标（相对于窗口客户区）
             window_mouse_y: 鼠标Y坐标（相对于窗口客户区）
-        
+
         Returns:
             True 如果鼠标在组件范围内，否则 False
         """
         # 确保绝对坐标是最新的
         if self._absolute_dirty:
             self.get_absolute_position()
-        
+
         return (self._absolute_x <= window_mouse_x < self._absolute_x + self.width and
                 self._absolute_y <= window_mouse_y < self._absolute_y + self.height)
-    
+
     def _trigger_repaint(self):
         """触发窗口重绘 - 使用渲染器抽象接口"""
         # ✅ 使用 get_root_window() 简化代码
         window = self.get_root_window()
         if window and hasattr(window, 'wm') and window.hwnd:
             window.wm.invalidate_rect(window.hwnd)
-    
+
     def add_child(self, child: 'Component'):
         """添加子组件"""
         child.parent = self
         self.children.append(child)
-    
+
     def remove_child(self, child: 'Component'):
         """移除子组件"""
         if child in self.children:
