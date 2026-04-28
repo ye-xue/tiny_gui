@@ -33,6 +33,8 @@ class Text(Component):
     @text.setter
     def text(self, value):
         self._text = value
+        self.mark_layout_dirty()
+        self._trigger_repaint()
 
     @property
     def size(self):
@@ -42,6 +44,8 @@ class Text(Component):
     def size(self, value):
         self._size = self.convert_enum(
             value, ComponentSize, ComponentSize.DEFAULT)
+        self.mark_layout_dirty()
+        self._trigger_repaint()
 
     @property
     def type(self):
@@ -51,6 +55,7 @@ class Text(Component):
     def type(self, value):
         self._type = self.convert_enum(
             value, ComponentType, ComponentType.DEFAULT)
+        self._trigger_repaint()
 
     @property
     def font_size(self):
@@ -61,8 +66,8 @@ class Text(Component):
     @font_size.setter
     def font_size(self, value):
         self._font_size = value
-        # ✅ 标记为自定义字体大小
-        self._custom_font_size = value
+        self.mark_layout_dirty()
+        self._trigger_repaint()
 
     @property
     def bold(self):
@@ -71,6 +76,7 @@ class Text(Component):
     @bold.setter
     def bold(self, value):
         self._bold = value
+        self._trigger_repaint()
 
     @property
     def max_width(self):
@@ -79,6 +85,8 @@ class Text(Component):
     @max_width.setter
     def max_width(self, value):
         self._max_width = value
+        self.mark_layout_dirty()
+        self._trigger_repaint()
 
     @property
     def wrap(self):
@@ -87,6 +95,9 @@ class Text(Component):
     @wrap.setter
     def wrap(self, value):
         self._wrap = value
+        self.mark_layout_dirty()
+        self._trigger_repaint()
+
 
     def __init__(
         self,
