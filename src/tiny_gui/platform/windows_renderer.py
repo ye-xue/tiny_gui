@@ -664,7 +664,6 @@ class WindowsRenderer(IRenderer):
                     ctypes.c_int(0),                              # 源Y
                     0x00CC0020                                    # SRCCOPY
                 )
-                # print(f"[DEBUG RENDERER] BitBlt result: {result}", flush=True)
             
             user32.EndPaint(window_handle, byref(ps))
     

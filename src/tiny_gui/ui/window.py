@@ -1050,6 +1050,13 @@ class Window(Component):
         finally:
             # 结束绘制
             self.renderer.end_paint(hwnd, context)
+            
+            # ✅ 清除重绘调度标记（允许下次重绘）
+            from .core import Component
+            if hwnd in Component._repaint_scheduled:
+                Component._repaint_scheduled.discard(hwnd)
+            # 重置布局调度标记
+            Component._layout_update_scheduled = False
     
     def _on_timer(self, timer_id: int):
         """✅ 定时器事件处理 - 转发给组件自己处理"""

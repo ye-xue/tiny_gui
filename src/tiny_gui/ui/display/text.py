@@ -33,6 +33,9 @@ class Text(Component):
     @text.setter
     def text(self, value):
         self._text = value
+        # ✅ 清除测量缓存和分行缓存，确保下次重新测量
+        self._measured_size = None
+        self._lines = []
         self.mark_layout_dirty()
         self._trigger_repaint()
 
@@ -158,11 +161,12 @@ class Text(Component):
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         """重写布局方法，使用精确测量而不是估算"""
-        # 获取文本值
-        text_str = str(self.text)
-
-        # ✅ 使用精确测量（缓存结果）
-        measured_width, measured_height = self.measure_with_context(text_str)
+        # ✅ 如果已经测量过，直接使用缓存值
+        if self._measured_size:
+            measured_width, measured_height = self._measured_size
+        else:
+            # 如果没有测量过，使用估算值（Window 会在渲染前调用 measure_with_context）
+            measured_width, measured_height = self.get_preferred_size()
 
         # 根据约束调整尺寸（优先使用测量值）
         # 如果约束限制了宽度，使用约束的宽度；否则使用测量值
@@ -333,9 +337,6 @@ class Text(Component):
                  1] if line else self.font_size + 8)
                 for line in self._lines
             ) + padding_y * 2
-
-            print(
-                f"[MEASURE WRAP] lines={len(self._lines)}, max_width={max_line_width:.2f}, total=({total_width:.2f}, {total_height:.2f})")
         else:
             # 不换行或无宽度限制，单行显示
             self._lines = [text_str]
@@ -343,8 +344,6 @@ class Text(Component):
                 text_str, font)
             total_width = measured_width + padding_x * 2
             total_height = measured_height + padding_y * 2
-            print(
-                f"[MEASURE] text='{text_str[:30]}...', text_only=({measured_width:.2f}, {measured_height:.2f}), with_padding=({total_width:.2f}, {total_height:.2f})")
 
         self._measured_size = (total_width, total_height)
         return self._measured_size
@@ -741,9 +740,6 @@ class Text(Component):
             ComponentType.INFO: DesignTokens.colors.info,
         }
         color_hex = color_map.get(self.type, DesignTokens.colors.text_regular)
-
-        print(
-            f"[RENDER] text='{text_str[:30]}...', rect=({self.x:.1f}, {self.y:.1f}, {self.width:.2f}, {self.height:.2f})")
 
         # ✅ 直接使用逻辑像素，渲染层自动缩放
         font = Font(size=self.font_size, weight=700 if self.bold else 400)

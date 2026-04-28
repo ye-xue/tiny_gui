@@ -63,6 +63,12 @@ class Component:
     # 全局脏组件集合（用于批量更新）
     _dirty_components = set()
     _layout_update_scheduled = False
+    
+    # ✅ 全局需要重绘的窗口集合（用于批量重绘）
+    _dirty_windows = set()
+    
+    # ✅ 重绘调度标记（防止重复调度）
+    _repaint_scheduled = set()  # 存储已经调度重绘的窗口 hwnd
 
     # ✅ 响应式属性白名单（自动检测 + 手动扩展）
     # 框架会自动扫描子类中带有 @property.setter 的属性
@@ -649,11 +655,31 @@ class Component:
                 self._absolute_y <= window_mouse_y < self._absolute_y + self.height)
 
     def _trigger_repaint(self):
-        """触发窗口重绘 - 使用渲染器抽象接口"""
+        """触发窗口重绘 - 使用渲染器抽象接口
+        
+        ✅ 优化：不立即重绘，而是标记窗口为脏，在下一帧统一处理
+        这样可以避免一帧内多次重绘，提高性能
+        """
         # ✅ 使用 get_root_window() 简化代码
         window = self.get_root_window()
         if window and hasattr(window, 'wm') and window.hwnd:
-            window.wm.invalidate_rect(window.hwnd)
+            hwnd = window.hwnd
+            
+            # ✅ 如果这个窗口已经调度了重绘，直接返回（避免重复调用）
+            if hwnd in Component._repaint_scheduled:
+                return
+            
+            # 将窗口添加到脏窗口集合
+            Component._dirty_windows.add(window)
+            Component._repaint_scheduled.add(hwnd)
+            
+            # ✅ 调度布局更新（如果还没有调度）
+            if not Component._layout_update_scheduled:
+                Component._layout_update_scheduled = True
+            
+            # 请求 Windows 发送 WM_PAINT 消息
+            # Windows 会自动合并多个 invalidate_rect 调用，在消息队列空闲时处理
+            window.wm.invalidate_rect(hwnd)
 
     def add_child(self, child: 'Component'):
         """添加子组件"""
