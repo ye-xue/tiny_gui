@@ -11,7 +11,7 @@ import os
 # 添加src目录到路径
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src'))
 
-from tiny_gui.ui import Window, Column, Row, Text, Button, Padding, SizedBox, Divider, ListView
+from tiny_gui.ui import Window, Column, Row, Text, Button, SizedBox, Divider, ListView
 
 
 def create_demo_window():

@@ -173,8 +173,15 @@ class ListView(Component):
                     viewport_height,
                     total_height
                 )
-                # ✅ 布局滚动条（放在右侧，从顶部开始）
-                scrollbar_x = int(max_child_width + 2 * self.padding)
+                # ✅ 布局滚动条（放在视口右侧，而不是内容右侧）
+                # 视口宽度 = constraints.max_width（如果有限制），否则使用内容宽度
+                if constraints.max_width != float('inf'):
+                    viewport_width = int(constraints.max_width)
+                else:
+                    viewport_width = int(max_child_width + 2 * self.padding)
+                
+                # 滚动条应该在视口的右边缘
+                scrollbar_x = viewport_width - scrollbar_width
                 self.scrollbar.set_bounds_internal(
                     scrollbar_x, 0, scrollbar_width, viewport_height)
 
@@ -235,9 +242,16 @@ class ListView(Component):
                     viewport_width,
                     total_width
                 )
-                # ✅ 布局滚动条（放在底部，从左侧开始）
+                # ✅ 布局滚动条（放在视口底部，而不是内容底部）
+                # 视口高度 = constraints.max_height（如果有限制），否则使用内容高度
+                if constraints.max_height != float('inf'):
+                    viewport_height = int(constraints.max_height)
+                else:
+                    viewport_height = int(max_child_height + 2 * self.padding)
+                
                 scrollbar_height = self.scrollbar.height
-                scrollbar_y = int(max_child_height + 2 * self.padding)
+                # 滚动条应该在视口的底边缘
+                scrollbar_y = viewport_height - scrollbar_height
                 self.scrollbar.set_bounds_internal(
                     0, scrollbar_y, viewport_width, scrollbar_height)
                 

@@ -11,7 +11,7 @@ import os
 # 添加src目录到路径
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src'))
 
-from tiny_gui.ui import Window, Column, Row, Text, Button, Padding, SizedBox, Divider, ListView, Container
+from tiny_gui.ui import Window, Column, Row, Text, Button, SizedBox, Divider, ListView, Container
 from tiny_gui.ui.scrollbar import Scrollbar
 
 
@@ -284,9 +284,7 @@ def create_demo_window():
         title="Scrollbar 滚动条组件演示",
         width=900,
         height=1400,
-        children=[
-            Padding(padding=20, child=content),
-        ]
+        child=content,
     )
     
     return window

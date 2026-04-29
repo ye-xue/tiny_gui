@@ -903,13 +903,18 @@ class Window(Component):
         # 这样可以避免在同一帧内多次重复计算布局
         from .core import Component
         
-        # 获取客户区矩形
+        # 获取客户区矩形（物理像素）
         client_rect = self.renderer.get_client_rect(hwnd)
         
+        # ✅ 将物理像素转换为逻辑像素（平台层负责 DPI 转换）
+        dpi_scale = self.wm.get_dpi_scale(hwnd) if self.wm else 1.0
+        logical_width = int(client_rect.width / dpi_scale)
+        logical_height = int(client_rect.height / dpi_scale)
+        
         # 设置窗口大小（如果变化了，标记布局为脏）
-        if self.width != client_rect.width or self.height != client_rect.height:
-            self.width = client_rect.width
-            self.height = client_rect.height
+        if self.width != logical_width or self.height != logical_height:
+            self.width = logical_width
+            self.height = logical_height
             # 标记所有子组件为脏
             for child in self.children:
                 child.mark_layout_dirty()
