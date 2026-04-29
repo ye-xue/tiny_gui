@@ -155,6 +155,45 @@ class TimerManager:
         """获取活动定时器数量"""
         with self._lock:
             return len(self._timers)
+    
+    def set_interval(self, callback: Callable, interval_ms: int) -> int:
+        """
+        ✅ 设置重复定时器（每隔一段时间执行一次）
+        
+        Args:
+            callback: 定时器触发时的回调函数
+            interval_ms: 间隔时间（毫秒）
+            
+        Returns:
+            定时器ID
+            
+        Example:
+            # 每秒执行一次
+            timer_id = timer_manager.set_interval(lambda: print("tick"), 1000)
+            
+            # 停止定时器
+            timer_manager.kill_timer(timer_id)
+        """
+        timer_id_holder = [None]
+        
+        def wrapper():
+            try:
+                callback()
+            except Exception as e:
+                print(f"Interval callback error: {e}")
+                import traceback
+                traceback.print_exc()
+            
+            # 重新设置定时器（实现重复执行）
+            if timer_id_holder[0] is not None:
+                new_timer_id = self.set_timer(wrapper, interval_ms)
+                timer_id_holder[0] = new_timer_id
+        
+        # 创建第一个定时器
+        timer_id = self.set_timer(wrapper, interval_ms)
+        timer_id_holder[0] = timer_id
+        
+        return timer_id
 
 
 # 全局单例

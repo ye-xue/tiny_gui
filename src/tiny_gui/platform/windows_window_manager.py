@@ -837,8 +837,8 @@ class WindowsWindowManager(IWindowManager):
 
         Args:
             title: 窗口标题
-            width: 窗口宽度
-            height: 窗口高度
+            width: 窗口宽度（逻辑像素）
+            height: 窗口高度（逻辑像素）
             x: 窗口 x 坐标（默认 100）
             y: 窗口 y 坐标（默认 100）
             icon_path: 图标文件路径（可选），支持 .ico 文件
@@ -858,6 +858,11 @@ class WindowsWindowManager(IWindowManager):
 
         # ✅ 恢复：不使用 WS_EX_COMPOSITED
         ex_style = 0
+        
+        # ✅ 将逻辑像素转换为物理像素（平台层负责 DPI 转换）
+        dpi_scale = self.get_dpi_scale()
+        physical_width = int(width * dpi_scale)
+        physical_height = int(height * dpi_scale)
 
         hwnd = user32.CreateWindowExW(
             ex_style,                   # dwExStyle
@@ -866,8 +871,8 @@ class WindowsWindowManager(IWindowManager):
             style,                      # dwStyle
             x if x is not None else CW_USEDEFAULT,
             y if y is not None else CW_USEDEFAULT,
-            width,                      # nWidth
-            height,                     # nHeight
+            physical_width,             # nWidth (物理像素)
+            physical_height,            # nHeight (物理像素)
             None,                       # hWndParent
             None,                       # hMenu
             kernel32.GetModuleHandleW(None),  # hInstance
@@ -1008,11 +1013,16 @@ class WindowsWindowManager(IWindowManager):
 
         Args:
             window_handle: 窗口句柄
-            width: 新的宽度（像素）
-            height: 新的高度（像素）
+            width: 新的宽度（逻辑像素）
+            height: 新的高度（逻辑像素）
             keep_position: 是否保持当前位置（默认True）
             keep_zorder: 是否保持 Z 顺序（默认True）
         """
+        # ✅ 将逻辑像素转换为物理像素
+        dpi_scale = self.get_dpi_scale(window_handle)
+        physical_width = int(width * dpi_scale)
+        physical_height = int(height * dpi_scale)
+        
         flags = 0x0010  # SWP_NOACTIVATE - 不激活窗口
 
         if keep_position:
@@ -1022,12 +1032,12 @@ class WindowsWindowManager(IWindowManager):
             flags |= 0x0004  # SWP_NOZORDER - 不改变 Z 顺序
 
         result = user32.SetWindowPos(
-            window_handle, None, 0, 0, width, height, flags)
+            window_handle, None, 0, 0, physical_width, physical_height, flags)
 
         if not result:
-            print(f"[WINDOW] Failed to set window size to {width}x{height}")
+            print(f"[WINDOW] Failed to set window size to {width}x{height} (logical)")
         else:
-            print(f"[WINDOW] Window size set to {width}x{height}")
+            print(f"[WINDOW] Window size set to {width}x{height} (logical) / {physical_width}x{physical_height} (physical)")
 
     def set_window_bounds(self, window_handle: Any, x: int, y: int,
                           width: int, height: int, keep_zorder: bool = True):
@@ -1038,24 +1048,29 @@ class WindowsWindowManager(IWindowManager):
             window_handle: 窗口句柄
             x: 新的 x 坐标（屏幕坐标）
             y: 新的 y 坐标（屏幕坐标）
-            width: 新的宽度（像素）
-            height: 新的高度（像素）
+            width: 新的宽度（逻辑像素）
+            height: 新的高度（逻辑像素）
             keep_zorder: 是否保持 Z 顺序（默认True）
         """
+        # ✅ 将逻辑像素转换为物理像素
+        dpi_scale = self.get_dpi_scale(window_handle)
+        physical_width = int(width * dpi_scale)
+        physical_height = int(height * dpi_scale)
+        
         flags = 0x0010  # SWP_NOACTIVATE - 不激活窗口
 
         if keep_zorder:
             flags |= 0x0004  # SWP_NOZORDER - 不改变 Z 顺序
 
         result = user32.SetWindowPos(
-            window_handle, None, x, y, width, height, flags)
+            window_handle, None, x, y, physical_width, physical_height, flags)
 
         if not result:
             print(
-                f"[WINDOW] Failed to set window bounds to ({x}, {y}, {width}x{height})")
+                f"[WINDOW] Failed to set window bounds to ({x}, {y}, {width}x{height}) (logical)")
         else:
             print(
-                f"[WINDOW] Window bounds set to ({x}, {y}, {width}x{height})")
+                f"[WINDOW] Window bounds set to ({x}, {y}, {width}x{height}) (logical) / ({x}, {y}, {physical_width}x{physical_height}) (physical)")
 
     def get_window_position(self, window_handle: Any) -> tuple:
         """

@@ -132,6 +132,9 @@ class Component:
 
         # 事件回调字典 {event_type: callback}
         self._event_callbacks = {}
+        
+        # ✅ 响应式订阅清理函数列表（自动管理）
+        self._reactive_subscriptions = []
 
     @property
     def virtual_children(self) -> list:
@@ -468,13 +471,38 @@ class Component:
             self.on_unmount()
             self._is_mounted = False
 
+    def create_effect(self, fn) -> callable:
+        """
+        ✅ 在组件内创建副作用，自动绑定到组件生命周期
+        
+        当组件销毁时，会自动清理由此方法创建的所有 effect。
+        无需手动管理订阅列表，避免内存泄漏。
+        
+        Args:
+            fn: 副作用函数，可以返回清理函数
+            
+        Returns:
+            清理函数（也可以不保存，组件销毁时会自动清理）
+            
+        Example:
+            class MyComponent(Component):
+                def on_mount(self):
+                    # 自动绑定到组件生命周期
+                    self.create_effect(lambda: print(f"Count: {count()}"))
+        """
+        from ..core import create_effect
+        
+        cleanup = create_effect(fn)
+        self._reactive_subscriptions.append(cleanup)
+        return cleanup
+    
     def cleanup(self):
         """
         清理组件资源（统一清理入口）
         
         这个方法会：
         1. 调用 unmount() 触发生命周期钩子
-        2. 清理响应式订阅（如果存在）
+        2. 清理响应式订阅（自动管理）
         3. 停止动画/定时器（如果存在 stop_animation 方法）
         
         注意：这是组件销毁时的统一清理入口
@@ -483,15 +511,14 @@ class Component:
         if self._is_mounted:
             self.unmount()
         
-        # 2. 清理响应式订阅
-        if hasattr(self, '_reactive_subscriptions'):
-            for subscription in self._reactive_subscriptions:
-                try:
-                    subscription()  # 调用清理函数
-                except Exception as e:
-                    print(f"Warning: Error cleaning up reactive subscription: {e}")
-            # 清空订阅列表
-            self._reactive_subscriptions.clear()
+        # 2. 清理响应式订阅（自动管理）
+        for subscription in self._reactive_subscriptions:
+            try:
+                subscription()  # 调用清理函数
+            except Exception as e:
+                print(f"Warning: Error cleaning up reactive subscription: {e}")
+        # 清空订阅列表
+        self._reactive_subscriptions.clear()
         
         # 3. 停止动画/定时器（如果组件支持）
         if hasattr(self, 'stop_animation'):

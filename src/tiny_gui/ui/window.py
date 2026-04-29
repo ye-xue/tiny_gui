@@ -84,24 +84,17 @@ class Window(Component):
         # 创建窗口管理器
         self.wm = PlatformWindowManager()
         
-        # 获取 DPI 缩放比例（在创建窗口之前）
-        dpi_scale = self.wm.get_dpi_scale()
-        
-        # 应用 DPI 缩放到窗口大小
-        scaled_width = int(self.window_width * dpi_scale)
-        scaled_height = int(self.window_height * dpi_scale)
-        
-        # 创建窗口（使用缩放后的物理像素大小）
+        # ✅ 创建窗口（使用逻辑像素大小，平台层负责 DPI 转换）
         self.hwnd = self.wm.create_window(
             self.window_title,
-            scaled_width,
-            scaled_height,
+            int(self.window_width),   # 逻辑像素
+            int(self.window_height),  # 逻辑像素
             icon_path=self.icon_path  # 传递图标路径
         )
         
-        # 【关键】立即更新窗口尺寸为物理尺寸，确保事件命中检测正确
-        self.width = scaled_width
-        self.height = scaled_height
+        # 【关键】保持窗口尺寸为逻辑像素（符合架构原则）
+        self.width = self.window_width
+        self.height = self.window_height
         
         # 注册根组件
         self.wm.register_root_component(self.hwnd, self)
@@ -132,21 +125,14 @@ class Window(Component):
         if not self.hwnd or not hasattr(self, 'wm'):
             return
         
-        # 获取 DPI 缩放比例
-        dpi_scale = self.wm.get_dpi_scale(self.hwnd)
+        # ✅ 传递逻辑像素给平台层，平台层负责 DPI 转换
+        self.wm.set_window_size(self.hwnd, int(width), int(height))
         
-        # 应用 DPI 缩放
-        scaled_width = int(width * dpi_scale)
-        scaled_height = int(height * dpi_scale)
-        
-        # 设置窗口大小
-        self.wm.set_window_size(self.hwnd, scaled_width, scaled_height)
-        
-        # 更新内部尺寸
+        # 更新内部尺寸（保持逻辑像素）
         self.window_width = width
         self.window_height = height
-        self.width = scaled_width
-        self.height = scaled_height
+        self.width = width
+        self.height = height
     
     def move_to(self, x: int, y: int):
         """
@@ -174,21 +160,14 @@ class Window(Component):
         if not self.hwnd or not hasattr(self, 'wm'):
             return
         
-        # 获取 DPI 缩放比例
-        dpi_scale = self.wm.get_dpi_scale(self.hwnd)
+        # ✅ 传递逻辑像素给平台层，平台层负责 DPI 转换
+        self.wm.set_window_bounds(self.hwnd, x, y, int(width), int(height))
         
-        # 应用 DPI 缩放到大小
-        scaled_width = int(width * dpi_scale)
-        scaled_height = int(height * dpi_scale)
-        
-        # 设置窗口位置和大小
-        self.wm.set_window_bounds(self.hwnd, x, y, scaled_width, scaled_height)
-        
-        # 更新内部尺寸
+        # 更新内部尺寸（保持逻辑像素）
         self.window_width = width
         self.window_height = height
-        self.width = scaled_width
-        self.height = scaled_height
+        self.width = width
+        self.height = height
     
     def get_position(self) -> tuple:
         """
@@ -1005,20 +984,12 @@ class Window(Component):
             # 这里只需要确保根组件的位置正确
             for child in self.children:
                 if child.visible:
-                    # ✅ Window 应该给child传递逻辑像素约束
-                    # 获取DPI缩放比例
-                    dpi_scale = self.wm.get_dpi_scale(self.hwnd) if hasattr(self, 'wm') and self.hwnd else 1.0
-                    
-                    # 将物理像素转换为逻辑像素
-                    logical_width = int(self.width / dpi_scale)
-                    logical_height = int(self.height / dpi_scale)
-                    
-                    # 创建约束：宽度=窗口逻辑宽度，高度=窗口逻辑高度
+                    # ✅ Window 给 child 传递逻辑像素约束（self.width/height 已是逻辑像素）
                     constraints = BoxConstraints(
-                        min_width=logical_width,
-                        max_width=logical_width,
-                        min_height=logical_height,
-                        max_height=logical_height
+                        min_width=self.width,
+                        max_width=self.width,
+                        min_height=self.height,
+                        max_height=self.height
                     )
                     
                     # 如果child有layout方法，调用它来计算布局和滚动

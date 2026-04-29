@@ -177,12 +177,23 @@ class Column(Component):
         """渲染容器及子组件"""
         self.update_layout()
         
-        # 渲染子组件前，将相对坐标转换为绝对坐标
+        # ✅ 使用绝对坐标渲染，避免临时修改子组件坐标
         for child in self.children:
             if child.visible:
+                # 保存原始相对坐标
                 orig_x, orig_y = child.x, child.y
-                child.x = self.x + orig_x
-                child.y = self.y + orig_y
+                
+                # 设置绝对坐标（相对于窗口客户区）
+                child._absolute_x = self._absolute_x + orig_x
+                child._absolute_y = self._absolute_y + orig_y
+                
+                # 临时更新 x, y 为绝对坐标用于渲染
+                child.x = child._absolute_x
+                child.y = child._absolute_y
+                
                 child.render(context)
-                child.x, child.y = orig_x, orig_y
+                
+                # 恢复相对坐标
+                child.x = orig_x
+                child.y = orig_y
 
