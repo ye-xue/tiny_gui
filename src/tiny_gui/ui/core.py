@@ -468,6 +468,38 @@ class Component:
             self.on_unmount()
             self._is_mounted = False
 
+    def cleanup(self):
+        """
+        清理组件资源（统一清理入口）
+        
+        这个方法会：
+        1. 调用 unmount() 触发生命周期钩子
+        2. 清理响应式订阅（如果存在）
+        3. 停止动画/定时器（如果存在 stop_animation 方法）
+        
+        注意：这是组件销毁时的统一清理入口
+        """
+        # 1. 触发卸载生命周期
+        if self._is_mounted:
+            self.unmount()
+        
+        # 2. 清理响应式订阅
+        if hasattr(self, '_reactive_subscriptions'):
+            for subscription in self._reactive_subscriptions:
+                try:
+                    subscription()  # 调用清理函数
+                except Exception as e:
+                    print(f"Warning: Error cleaning up reactive subscription: {e}")
+            # 清空订阅列表
+            self._reactive_subscriptions.clear()
+        
+        # 3. 停止动画/定时器（如果组件支持）
+        if hasattr(self, 'stop_animation'):
+            try:
+                self.stop_animation()
+            except Exception as e:
+                print(f"Warning: Error stopping animation: {e}")
+
     def update_layout(self):
         """
         更新布局（如果需要）

@@ -7,7 +7,7 @@ import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 from tiny_gui.ui import Window, Column, Text
-from tiny_gui.core import Signal
+from tiny_gui.core import create_signal
 
 
 class TestComponent(Text):
