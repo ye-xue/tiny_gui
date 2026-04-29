@@ -382,19 +382,29 @@ class Button(Component):
             # 普通按钮模式：有背景和边框
             if not self.enabled:
                 # 禁用状态：使用浅灰背景 + 深灰文字，确保对比度
-                bg_color = (240, 240, 240)  # 浅灰色背景
+                bg_color = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)
                 text_color_hex = DesignTokens.colors.text_secondary  # 深灰色文字
                 border_color_hex = DesignTokens.colors.border_lighter
             elif self._pressed:
                 # 按下状态：使用深色版本（通过降低亮度模拟）
-                bg_color = DesignTokens.colors.to_rgb(DesignTokens.colors.get_darker_color(
-                    color_hex))  # 使用设计令牌中的 PRESSED_DARKEN_FACTOR
+                # ✅ 对于 DEFAULT 类型（白色背景），使用变暗的白色
+                if self.type == ComponentType.DEFAULT:
+                    bg_color = DesignTokens.colors.to_rgb(DesignTokens.colors.get_darker_color(
+                        color_hex, 0.92))  # 稍微变暗
+                else:
+                    bg_color = DesignTokens.colors.to_rgb(DesignTokens.colors.get_darker_color(
+                        color_hex))  # 使用设计令牌中的 PRESSED_DARKEN_FACTOR
                 text_color_hex = DesignTokens.colors.white if self.type != ComponentType.DEFAULT else DesignTokens.colors.text_regular
                 border_color_hex = color_hex if self.type != ComponentType.DEFAULT else DesignTokens.colors.border_base
             elif self._hovered:
                 # 悬停状态：使用浅色版本（通过提高亮度模拟）
-                bg_color = DesignTokens.colors.to_rgb(DesignTokens.colors.get_lighter_color(
-                    color_hex))  # 使用设计令牌中的 HOVER_LIGHTEN_FACTOR
+                # ✅ 对于 DEFAULT 类型（白色背景），使用变暗的白色（因为白色无法更亮）
+                if self.type == ComponentType.DEFAULT:
+                    bg_color = DesignTokens.colors.to_rgb(DesignTokens.colors.get_darker_color(
+                        color_hex, 0.96))  # 轻微变暗，产生浅灰色效果
+                else:
+                    bg_color = DesignTokens.colors.to_rgb(DesignTokens.colors.get_lighter_color(
+                        color_hex))  # 使用设计令牌中的 HOVER_LIGHTEN_FACTOR
                 text_color_hex = DesignTokens.colors.white if self.type != ComponentType.DEFAULT else DesignTokens.colors.text_regular
                 border_color_hex = color_hex if self.type != ComponentType.DEFAULT else DesignTokens.colors.border_base
             else:

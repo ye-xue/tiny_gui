@@ -1424,6 +1424,32 @@ class WindowsWindowManager(IWindowManager):
         if msg == 0x0014:
             return 1
         
+        # ✅ WM_SETCURSOR = 0x0020 - 设置光标消息
+        elif msg == 0x0020:
+            # 检查是否有光标覆盖设置
+            if hwnd in self._cursor_overrides:
+                cursor_type = self._cursor_overrides[hwnd]
+                
+                # ✅ 根据CursorType枚举加载对应的Windows光标
+                cursor_map = {
+                    'arrow': 32512,     # IDC_ARROW
+                    'ibeam': 32513,     # IDC_IBEAM
+                    'hand': 32649,      # IDC_HAND
+                    'wait': 32514,      # IDC_WAIT
+                    'cross': 32515,     # IDC_CROSS
+                    'size_ns': 32645,   # IDC_SIZENS
+                    'size_we': 32644,   # IDC_SIZEWE
+                    'size_nwse': 32642, # IDC_SIZENWSE
+                    'size_nesw': 32643, # IDC_SIZENESW
+                    'no': 32648,        # IDC_NO
+                    'move': 32646,      # IDC_SIZEALL
+                }
+                
+                cursor_id = cursor_map.get(cursor_type.value, 32512)
+                h_cursor = user32.LoadCursorW(None, cursor_id)
+                user32.SetCursor(h_cursor)
+                return 1  # 消息已处理
+        
         # WM_GETMINMAXINFO = 0x0024 - 获取最小/最大尺寸信息
         elif msg == 0x0024:
             constraints = self._size_constraints.get(hwnd)
