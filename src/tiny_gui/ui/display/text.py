@@ -115,7 +115,7 @@ class Text(Component):
         font_size: int = None,
         bold: bool = False,
         max_width: Optional[int] = None,  # 最大宽度，用于控制换行
-        wrap: bool = True,  # ✅ 是否启用自动换行
+        wrap: bool = False,  # ✅ 是否启用自动换行（默认false，对齐Flutter的softWrap行为）
         selectable: bool = True,
     ):
         # ✅ 先调用父类初始化，确保所有基础属性已设置
@@ -236,10 +236,21 @@ class Text(Component):
             lines = []
             current_line = ""
 
-            # 按空格、标点符号等自然断点分割
-            # 首先尝试按空格分割（英文），如果没有空格则按字符分割（中文）
-            words = paragraph.split(
-                ' ') if ' ' in paragraph else list(paragraph)
+            # ✅ 修复数字/字母被拆分的问题：按自然断点分割，而不是按单个字符
+            # 策略：
+            # 1. 如果有空格，按空格分割（英文单词）
+            # 2. 如果没有空格，但包含中文，按字符分割（中文每个字符独立）
+            # 3. 如果没有空格且不含中文，保持为完整字符串（数字、字母等）
+            
+            if ' ' in paragraph:
+                # 有空格，按空格分割
+                words = paragraph.split(' ')
+            elif any('\u4e00' <= c <= '\u9fff' for c in paragraph):
+                # 包含中文，按字符分割
+                words = list(paragraph)
+            else:
+                # 纯英文/数字，保持完整不换行
+                words = [paragraph]
 
             for word in words:
                 # 测试当前行加上这个词的宽度
@@ -749,56 +760,89 @@ class Text(Component):
         padding_x = 10
         padding_y = 4
 
-        # ✅ 如果有选择，先绘制选中区域的背景
+        # ✅ 修复选择背景空隙：合并连续的选中字符为连续矩形
         if self.has_selection() and self.selectable:
             start = min(self.selection_start, self.selection_end)
             end = max(self.selection_start, self.selection_end)
 
-            # ✅ 多行选择支持：计算每个字符的位置
-            char_positions = []  # 存储每个字符的 (x, y, width) 位置
+            # ✅ 收集所有选中字符的位置信息，按行分组
+            line_selections = {}  # {line_idx: [(char_x, char_width, char_height), ...]}
             current_y = self.y + padding_y
             char_index = 0
 
             for line_idx, line in enumerate(self._lines):
                 if line:  # 非空行
                     line_width, line_height = context.measure_text(line, font)
+                    
+                    if line_idx not in line_selections:
+                        line_selections[line_idx] = []
 
                     # 测量当前行中每个字符的位置
                     for i, char in enumerate(line):
                         char_before = line[:i]
                         char_width, _ = context.measure_text(char, font)
-                        char_start_x, _ = context.measure_text(
-                            char_before, font)
+                        char_start_x, _ = context.measure_text(char_before, font)
 
-                        char_positions.append({
-                            'index': char_index,
-                            'x': self.x + padding_x + char_start_x,
-                            'y': current_y,
-                            'width': char_width,
-                            'height': line_height
-                        })
+                        if start <= char_index < end:
+                            line_selections[line_idx].append({
+                                'x': self.x + padding_x + char_start_x,
+                                'y': current_y,
+                                'width': char_width,
+                                'height': line_height,
+                                'start_x': self.x + padding_x + char_start_x
+                            })
                         char_index += 1
                 else:  # 空行
                     line_height = self.font_size + 8
 
                 current_y += line_height
 
-            # 找到选中的字符并绘制背景
-            for pos in char_positions:
-                if start <= pos['index'] < end:
-                    sel_rect = Rect(
-                        pos['x'],
-                        pos['y'],
-                        pos['width'],
-                        pos['height']
-                    )
-                    # 使用主题选区颜色（浅蓝色）
-                    sel_color = Color.from_tuple(
-                        DesignTokens.colors.to_rgb(DesignTokens.colors.primary))
-                    # 降低透明度：创建半透明版本
-                    sel_color = Color(
-                        sel_color.r, sel_color.g, sel_color.b, 80)
-                    context.draw_rectangle(sel_rect, fill_color=sel_color)
+            # ✅ 对每行的选中字符，合并为连续矩形
+            sel_color = Color.from_tuple(
+                DesignTokens.colors.to_rgb(DesignTokens.colors.primary))
+            sel_color = Color(sel_color.r, sel_color.g, sel_color.b, 80)
+
+            for line_idx, chars in line_selections.items():
+                if not chars:
+                    continue
+
+                # 按 x 坐标排序
+                chars.sort(key=lambda c: c['x'])
+                
+                # 合并连续的字符
+                current_rect_start = chars[0]['x']
+                current_rect_width = chars[0]['width']
+                current_rect_y = chars[0]['y']
+                current_rect_height = chars[0]['height']
+
+                for i in range(1, len(chars)):
+                    char = chars[i]
+                    # 如果字符连续（x坐标接近），扩展矩形宽度
+                    if abs(char['x'] - (current_rect_start + current_rect_width)) < 2:
+                        current_rect_width = char['x'] + char['width'] - current_rect_start
+                    else:
+                        # 绘制当前矩形并开始新矩形
+                        sel_rect = Rect(
+                            current_rect_start,
+                            current_rect_y,
+                            current_rect_width,
+                            current_rect_height
+                        )
+                        context.draw_rectangle(sel_rect, fill_color=sel_color)
+                        
+                        current_rect_start = char['x']
+                        current_rect_width = char['width']
+                        current_rect_y = char['y']
+                        current_rect_height = char['height']
+
+                # 绘制最后一个矩形
+                sel_rect = Rect(
+                    current_rect_start,
+                    current_rect_y,
+                    current_rect_width,
+                    current_rect_height
+                )
+                context.draw_rectangle(sel_rect, fill_color=sel_color)
 
         # ✅ 渲染多行文本
         current_y = self.y + padding_y
