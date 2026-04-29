@@ -84,7 +84,7 @@ class TimerComponent(Text):
 `Component.cleanup()` 方法会自动执行以下操作：
 
 1. **调用 `on_unmount()`** - 触发生命周期钩子
-2. **取消响应式订阅** - 清理所有Signal/Computed订阅
+2. **取消响应式订阅** - 清理所有 create_effect 订阅
 3. **停止动画/定时器** - 如果组件有`stop_animation()`方法
 
 **使用示例：**

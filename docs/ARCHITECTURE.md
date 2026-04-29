@@ -44,8 +44,8 @@
 
 ## 4. 响应式数据驱动 (Reactive Data Flow)
 
-*   **Signal & Computed**：推荐使用 `Signal` 和 `Computed` 管理组件状态。
-*   **自动订阅**：组件通过 `subscribe_reactive` 订阅数据变化，当数据更新时自动触发 `mark_layout_dirty()` 和重绘。
+*   **create_signal & create_computed**：推荐使用 `create_signal` 和 `create_computed` 管理组件状态。
+*   **自动订阅**：组件通过 `create_effect` 订阅数据变化，当数据更新时自动触发 `mark_layout_dirty()` 和重绘。
 *   **避免手动刷新**：尽量减少直接调用 `_trigger_repaint()`，优先通过响应式系统驱动 UI 更新。
 
 ## 5. 主题与设计令牌 (Theming & Design Tokens)

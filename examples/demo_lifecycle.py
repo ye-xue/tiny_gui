@@ -9,7 +9,7 @@ import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 from tiny_gui.ui import Window, Column, Row, SizedBox, Text, Button
-from tiny_gui.core import Signal, Computed
+from tiny_gui.core import create_signal, create_computed
 
 
 class TimerComponent(Text):

@@ -12,16 +12,16 @@ import os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src'))
 
 from tiny_gui.ui import Window, Column, Row, Text, Input, Padding, SizedBox, Divider, ListView, Button
-from tiny_gui.core.reactive import create_signal
+from tiny_gui.core import create_signal
 
 
 def create_demo_window():
     """创建完整的输入框演示窗口"""
     
     # 创建响应式变量用于演示
-    reactive_text = Signal("")
-    password_text = Signal("")
-    textarea_text = Signal("")
+    reactive_text, set_reactive_text = create_signal("")
+    password_text, set_password_text = create_signal("")
+    textarea_text, set_textarea_text = create_signal("")
     
     # 构建UI
     content = Column(
@@ -43,7 +43,7 @@ def create_demo_window():
                 on_change=lambda text: print(f"文本变化: {text}")
             ),
             SizedBox(height=10),
-            Text(text=f"当前值: {reactive_text.value}", type="success", font_size=12),
+            Text(text=lambda: f"当前值: {reactive_text()}", type="success", font_size=12),
             SizedBox(height=30),
             
             # ========== 第二部分：密码输入 ==========
@@ -58,7 +58,7 @@ def create_demo_window():
                 on_change=lambda text: print(f"密码变化: {'*' * len(text)}")
             ),
             SizedBox(height=10),
-            Text(text=f"密码长度: {len(password_text.value)}", type="warning", font_size=12),
+            Text(text=lambda: f"密码长度: {len(password_text())}", type="warning", font_size=12),
             SizedBox(height=30),
             
             # ========== 第三部分：多行文本输入 ==========
@@ -74,7 +74,7 @@ def create_demo_window():
                 on_change=lambda text: print(f"多行文本变化: {text[:50]}...")
             ),
             SizedBox(height=10),
-            Text(text=f"字符数: {len(textarea_text.value)}", type="info", font_size=12),
+            Text(text=lambda: f"字符数: {len(textarea_text())}", type="info", font_size=12),
             SizedBox(height=30),
             
             # ========== 第四部分：带长度限制的输入 ==========

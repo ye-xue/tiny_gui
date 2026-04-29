@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 
 from tiny_gui.ui import Window, Column, Row, Text, Button, Padding, SizedBox, Container, Center
 from tiny_gui.ui.feedback import Dialog, Message, Notification, Tooltip, Loading
-from tiny_gui.core.reactive import ReactiveValue
+from tiny_gui.core import create_signal
 
 
 def create_test_window():
@@ -38,11 +38,10 @@ def create_test_window():
     
     def toggle_loading():
         """切换Loading显示状态"""
-        if isinstance(loading.loading, ReactiveValue):
-            loading.loading.value = not loading.loading.value
-        else:
-            loading.loading = not loading.loading
-        print(f"Loading: {loading.loading}")
+        # loading 现在是一个 getter 函数
+        current_value = loading.loading() if callable(loading.loading) else loading.loading
+        loading.set_loading(not current_value)
+        print(f"Loading: {loading.loading()}")
     
     def test_message():
         """测试消息提示"""

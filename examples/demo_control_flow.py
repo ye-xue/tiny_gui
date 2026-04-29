@@ -11,7 +11,7 @@ import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 from tiny_gui.ui.control_flow import Show, Switch, ForEach
 from tiny_gui.ui import Window, Column, Row, Text, Button, SizedBox
-from tiny_gui import create_signal, h
+from tiny_gui.core import create_signal, h
 
 
 

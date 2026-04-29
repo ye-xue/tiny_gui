@@ -86,7 +86,8 @@ def _update_component_prop(instance, prop_name, getter):
 ### 方式 1: 全部使用 h 函数
 
 ```python
-from tiny_gui import h, create_signal
+from tiny_gui import h
+from tiny_gui.core import create_signal
 from tiny_gui.ui import Window, Column, Text, Button
 
 count, set_count = create_signal(0)
@@ -115,7 +116,8 @@ window.run()
 ### 方式 2: 混合使用（推荐）⭐
 
 ```python
-from tiny_gui import h, create_signal
+from tiny_gui import h
+from tiny_gui.core import create_signal
 from tiny_gui.ui import Window, Column, Text, Button
 
 count, set_count = create_signal(0)
@@ -151,7 +153,8 @@ window.run()
 ### 方式 3: 最小化 h 使用
 
 ```python
-from tiny_gui import h, create_signal
+from tiny_gui import h
+from tiny_gui.core import create_signal
 from tiny_gui.ui import Window, Column, Text, Button
 
 count, set_count = create_signal(0)

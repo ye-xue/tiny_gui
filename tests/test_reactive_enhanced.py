@@ -1,6 +1,6 @@
 """
 测试增强的响应式系统
-验证Signal、Computed、Effect、StateManager等功能
+验证 create_signal, create_computed, create_effect 等功能
 """
 import sys
 import os
@@ -9,69 +9,69 @@ import os
 src_path = os.path.join(os.path.dirname(__file__), '..', 'src')
 sys.path.insert(0, os.path.abspath(src_path))
 
-from tiny_gui.core.reactive import create_signal, create_computed, create_effect
+from tiny_gui.core import create_signal, create_computed, create_effect
 
 
 def test_signal_basic():
-    """测试Signal基本功能"""
+    """测试 create_signal 基本功能"""
     print("=" * 60)
-    print("测试1: Signal基本功能")
+    print("测试1: create_signal 基本功能")
     
-    count = Signal[int](0)
+    count, set_count = create_signal(0)
     values = []
     
-    # 订阅变化
-    unsubscribe = count.subscribe(lambda v: values.append(v))
+    # 使用 create_effect 订阅变化
+    cleanup = create_effect(lambda: values.append(count()))
     
-    count.value = 1
-    count.value = 2
-    count.value = 3
+    set_count(1)
+    set_count(2)
+    set_count(3)
     
-    assert values == [1, 2, 3], f"Expected [1, 2, 3], got {values}"
-    print("✅ Signal基本功能测试通过")
+    assert values == [0, 1, 2, 3], f"Expected [0, 1, 2, 3], got {values}"
+    print("✅ create_signal 基本功能测试通过")
     
     # 测试取消订阅
-    unsubscribe()
-    count.value = 4
-    assert len(values) == 3, "取消订阅后不应再收到通知"
+    cleanup()
+    set_count(4)
+    assert len(values) == 4, "取消订阅后不应再收到通知"
     print("✅ 取消订阅测试通过")
 
 
 def test_signal_type_safety():
-    """测试Signal类型安全"""
+    """测试 create_signal 类型安全"""
     print("\n" + "=" * 60)
-    print("测试2: Signal类型安全")
+    print("测试2: create_signal 类型安全")
     
     # IDE应该能推断出这是int类型
-    count = Signal[int](0)
-    name = Signal[str]("test")
-    items = Signal[list]([])
+    count, set_count = create_signal(0)
+    name, set_name = create_signal("test")
+    items, set_items = create_signal([])
     
     # 这些应该有正确的类型提示
-    c: int = count.value
-    n: str = name.value
-    i: list = items.value
+    c: int = count()
+    n: str = name()
+    i: list = items()
     
     print(f"✅ 类型安全测试通过: count={c}, name={n}, items={i}")
 
 
 def test_computed_basic():
-    """测试Computed基本功能"""
+    """测试 create_computed 基本功能"""
     print("\n" + "=" * 60)
-    print("测试3: Computed基本功能")
+    print("测试3: create_computed 基本功能")
     
-    count = Signal[int](0)
-    double_count = Computed(lambda: count.value * 2)
+    count, set_count = create_signal(0)
+    double_count = create_computed(lambda: count() * 2)
     
-    assert double_count.value == 0, f"Expected 0, got {double_count.value}"
+    assert double_count() == 0, f"Expected 0, got {double_count()}"
     
-    count.value = 5
-    assert double_count.value == 10, f"Expected 10, got {double_count.value}"
+    set_count(5)
+    assert double_count() == 10, f"Expected 10, got {double_count()}"
     
-    count.value = 7
-    assert double_count.value == 14, f"Expected 14, got {double_count.value}"
+    set_count(7)
+    assert double_count() == 14, f"Expected 14, got {double_count()}"
     
-    print("✅ Computed基本功能测试通过")
+    print("✅ create_computed 基本功能测试通过")
 
 
 def test_computed_multiple_dependencies():

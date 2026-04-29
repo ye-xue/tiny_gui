@@ -30,11 +30,11 @@ Tiny GUI 采用**批量化 + 帧同步**的渲染架构，确保高效的 UI 更
 ### 阶段一：数据变化触发（用户交互）
 
 ```
-用户点击按钮 / Signal 值变化
+用户点击按钮 / create_signal 值变化
     ↓
 响应式系统检测到变化
     ↓
-Effect 回调执行
+create_effect 回调执行
     ↓
 调用 setattr(instance, prop_name, new_value)
     ↓
@@ -42,7 +42,7 @@ Effect 回调执行
 ```
 
 **关键代码位置：**
-- `src/tiny_gui/core/reactive.py` - Signal.set_value() 和 EffectNode.execute()
+- `src/tiny_gui/core/reactive.py` - SignalNode.set_value() 和 EffectNode.execute()
 - `src/tiny_gui/core/h_function.py` - _update_component_prop()
 
 ---
@@ -649,7 +649,7 @@ _layout_update_scheduled = False  # 重置标记
 
 | 特性 | Flutter | React | Tiny GUI |
 |------|---------|-------|----------|
-| **更新触发** | setState | useState/setProps | Signal.set_value |
+| **更新触发** | setState | useState/setProps | create_signal setter |
 | **批量化** | ✅ Microtask 合并 | ✅ Concurrent Mode | ✅ _repaint_scheduled |
 | **脏检查** | ✅ MarkNeedsPaint | ✅ Fiber Tree | ✅ _dirty_components |
 | **布局系统** | ✅ Constraint-based | ✅ CSS/Flexbox | ✅ BoxConstraints |
@@ -857,7 +857,7 @@ def render(self, context: IGraphicsContext):
 
 Tiny GUI 的渲染流程遵循现代 UI 框架的最佳实践：
 
-1. **响应式驱动**：Signal → Effect → 属性更新
+1. **响应式驱动**：create_signal → create_effect → 属性更新
 2. **批量化处理**：脏标记集合 + 防重复调度
 3. **帧同步**：WM_PAINT 作为帧边界
 4. **测量-布局-渲染**：严格的三阶段流程

@@ -39,7 +39,7 @@ h(Show, _when=lambda: show_details(), children=[...])
 
 ```python
 from tiny_gui.ui import Show, Switch, ForEach
-from tiny_gui import create_signal, h
+from tiny_gui.core import create_signal
 ```
 
 ### 基本用法
@@ -89,7 +89,7 @@ Show(
 
 ```python
 from tiny_gui.ui import Show, Text, Button
-from tiny_gui import create_signal
+from tiny_gui.core import create_signal
 
 is_logged_in, set_login = create_signal(False)
 
@@ -138,7 +138,7 @@ Switch(
 
 ```python
 from tiny_gui.ui import Switch, Text
-from tiny_gui import create_signal
+from tiny_gui.core import create_signal
 
 status, set_status = create_signal("loading")
 
@@ -180,7 +180,7 @@ ForEach(
 
 ```python
 from tiny_gui.ui import ForEach, Text, Button
-from tiny_gui import create_signal
+from tiny_gui.core import create_signal
 
 todos, set_todos = create_signal([
     {"id": 1, "text": "学习", "done": False},
@@ -237,10 +237,10 @@ Show(
 )
 ```
 
-### 3. 配合 Computed 使用
+### 3. 配合 create_computed 使用
 
 ```python
-from tiny_gui import create_computed
+from tiny_gui.core import create_computed
 
 # 计算过滤后的列表
 filtered_items = create_computed(lambda: [

@@ -11,7 +11,8 @@ import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
-from tiny_gui import h, create_signal
+from tiny_gui import h
+from tiny_gui.core import create_signal
 from tiny_gui.ui import Window, Column, Row, SizedBox, Text, Button
 
 

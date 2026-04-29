@@ -8,7 +8,7 @@ import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 from tiny_gui.ui import Button, Window, Column, Text, Input, Row
-from tiny_gui.core.reactive import create_signal
+from tiny_gui.core import create_signal
 from tiny_gui.platform.cursor import CursorType
 
 
@@ -25,12 +25,12 @@ def main():
     print("  5. 点击按钮 → 按钮状态切换\n")
     
     # 创建响应式信号
-    button_enabled = Signal(True)
+    button_enabled, set_button_enabled = create_signal(True)
     
     def toggle_button():
         """切换按钮启用状态"""
-        button_enabled.value = not button_enabled.value
-        state = "启用" if button_enabled.value else "禁用"
+        set_button_enabled(not button_enabled())
+        state = "启用" if button_enabled() else "禁用"
         print(f"按钮状态切换为: {state}")
     
     # 创建按钮

@@ -3,11 +3,9 @@
 ## 📚 目录
 
 - [快速开始](#快速开始)
-- [Signal - 类型安全的响应式原语](#signal---类型安全的响应式原语)
-- [Computed - 自动计算派生状态](#computed---自动计算派生状态)
-- [Effect - 副作用管理](#effect---副作用管理)
-- [StateManager - 集中管理状态](#statemanager---集中管理状态)
-- [批量更新](#批量更新)
+- [create_signal - SolidJS 风格的响应式原语](#create_signal---solidjs-风格的响应式原语)
+- [create_computed - 自动计算派生状态](#create_computed---自动计算派生状态)
+- [create_effect - 副作用管理](#create_effect---副作用管理)
 - [最佳实践](#最佳实践)
 - [迁移指南](#迁移指南)
 
@@ -20,378 +18,272 @@
 新的响应式系统已经集成到框架中，直接使用即可：
 
 ```python
-from tiny_gui.core import Signal, Computed, effect, StateManager
+from tiny_gui.core import create_signal, create_computed, create_effect
 ```
 
 ### 基础示例
 
 ```python
-from tiny_gui.core import Signal, Computed
+from tiny_gui.core import create_signal, create_computed
 
 # 创建响应式状态
-count = Signal[int](0)
-double_count = Computed(lambda: count.value * 2)
-
-# 订阅变化
-count.subscribe(lambda v: print(f"Count changed to: {v}"))
+count, set_count = create_signal(0)
+double_count = create_computed(lambda: count() * 2)
 
 # 修改值，自动通知
-count.value = 10  # 输出: Count changed to: 10
-print(double_count.value)  # 输出: 20
+set_count(10)
+print(count())  # 输出: 10
+print(double_count())  # 输出: 20
 ```
 
 ---
 
-## Signal - 类型安全的响应式原语
+## create_signal - SolidJS 风格的响应式原语
 
 ### 基本用法
 
 ```python
-from tiny_gui.core import Signal
+from tiny_gui.core import create_signal
 
-# ✅ 明确的类型提示
-count = Signal[int](0)
-name = Signal[str]("Alice")
-items = Signal[list]([])
+# ✅ 创建信号，返回 (getter, setter) 元组
+count, set_count = create_signal(0)
+name, set_name = create_signal("Alice")
+items, set_items = create_signal([])
 
-# 访问值
-print(count.value)  # IDE知道这是int类型
+# 访问值（通过函数调用）
+print(count())  # IDE 知道这是 int 类型
 
 # 修改值
-count.value = 10
-```
+set_count(10)
 
-### 订阅和取消订阅
-
-```python
-# 订阅变化
-unsubscribe = count.subscribe(lambda v: print(f"New value: {v}"))
-
-# 修改值会触发回调
-count.value = 5  # 输出: New value: 5
-
-# 随时取消订阅
-unsubscribe()
-count.value = 10  # 不会再触发回调
+# 使用 updater 函数
+set_count(lambda c: c + 1)
 ```
 
 ### 在组件中使用
 
 ```python
 from tiny_gui.ui import Component
+from tiny_gui.core import create_signal, create_effect
 
 class CounterComponent(Component):
     def __init__(self):
         super().__init__()
-        self.count = Signal[int](0)
+        self.count, self.set_count = create_signal(0)
         
         # 订阅信号变化，自动标记布局为脏
-        self.subscribe_reactive(self.count, lambda v: self.update_display())
+        self._effect_cleanup = create_effect(lambda: self.update_display())
     
     def update_display(self):
-        print(f"Count updated: {self.count.value}")
+        print(f"Count updated: {self.count()}")
         self.mark_layout_dirty()
         self._trigger_repaint()
+    
+    def cleanup(self):
+        # 清理由 create_effect 创建的副作用
+        if hasattr(self, '_effect_cleanup'):
+            self._effect_cleanup()
+        super().cleanup()
 ```
 
 ---
 
-## Computed - 自动计算派生状态
+## create_computed - 自动计算派生状态
 
 ### 基本用法
 
 ```python
-from tiny_gui.core import Signal, Computed
+from tiny_gui.core import create_signal, create_computed
 
 # 基础信号
-first_name = Signal[str]("John")
-last_name = Signal[str]("Doe")
+first_name, set_first_name = create_signal("John")
+last_name, set_last_name = create_signal("Doe")
 
 # 计算属性 - 自动追踪依赖
-full_name = Computed(lambda: f"{first_name.value} {last_name.value}")
+full_name = create_computed(lambda: f"{first_name()} {last_name()}")
 
-print(full_name.value)  # "John Doe"
+print(full_name())  # "John Doe"
 
 # 修改依赖，自动重新计算
-first_name.value = "Jane"
-print(full_name.value)  # "Jane Doe"（自动更新）
+set_first_name("Jane")
+print(full_name())  # "Jane Doe"（自动更新）
 ```
 
 ### 链式依赖
 
 ```python
-count = Signal[int](1)
-double = Computed(lambda: count.value * 2)
-quadruple = Computed(lambda: double.value * 2)
+count, set_count = create_signal(1)
+double = create_computed(lambda: count() * 2)
+quadruple = create_computed(lambda: double() * 2)
 
-print(quadruple.value)  # 4
+print(quadruple())  # 4
 
-count.value = 3
-print(double.value)     # 6（自动更新）
-print(quadruple.value)  # 12（自动更新）
+set_count(3)
+print(double())     # 6（自动更新）
+print(quadruple())  # 12（自动更新）
 ```
 
 ### 性能优化
 
-Computed具有**懒加载**和**缓存**特性：
+create_computed 具有**懒加载**和**缓存**特性：
 
 ```python
-expensive_computation = Computed(lambda: heavy_calculation())
+expensive_computation = create_computed(lambda: heavy_calculation())
 
 # 只在首次访问或依赖变化时计算
-print(expensive_computation.value)  # 执行计算
-print(expensive_computation.value)  # 使用缓存，不重复计算
+print(expensive_computation())  # 执行计算
+print(expensive_computation())  # 使用缓存，不重复计算
 ```
 
 ---
 
-## Effect - 副作用管理
+## create_effect - 副作用管理
 
 ### 基本用法
 
 ```python
-from tiny_gui.core import Signal, effect
+from tiny_gui.core import create_signal, create_effect
 
-count = Signal[int](0)
+count, set_count = create_signal(0)
 
-# 当count变化时自动执行
-cleanup = effect(lambda: print(f"Count is now: {count.value}"))
+# 当 count 变化时自动执行
+cleanup = create_effect(lambda: print(f"Count is now: {count()}"))
 # 立即执行一次，输出: Count is now: 0
 
-count.value = 1  # 输出: Count is now: 1
-count.value = 2  # 输出: Count is now: 2
+set_count(1)  # 输出: Count is now: 1
+set_count(2)  # 输出: Count is now: 2
 
 # 停止监听
 cleanup()
-count.value = 3  # 不再输出
+set_count(3)  # 不再输出
 ```
 
 ### 实际应用场景
 
 ```python
 # 场景1: 日志记录
-user_name = Signal[str]("Guest")
-effect(lambda: log_to_file(f"User changed to: {user_name.value}"))
+user_name, set_user_name = create_signal("Guest")
+create_effect(lambda: log_to_file(f"User changed to: {user_name()}"))
 
 # 场景2: 同步到本地存储
-settings = Signal[dict]({})
-effect(lambda: save_to_localstorage(settings.value))
+settings, set_settings = create_signal({})
+create_effect(lambda: save_to_localstorage(settings()))
 
 # 场景3: API调用
-search_query = Signal[str]("")
-effect(lambda: fetch_results(search_query.value) if search_query.value else None)
-```
-
----
-
-## StateManager - 集中管理状态
-
-### 定义状态管理器
-
-```python
-from tiny_gui.core import Signal, Computed, StateManager
-
-class CounterState(StateManager):
-    def __init__(self):
-        super().__init__()
-        self.count = Signal[int](0)
-        self.name = Signal[str]("Counter")
-        
-        # 计算属性
-        self.double_count = Computed(lambda: self.count.value * 2)
-        self.is_even = Computed(lambda: self.count.value % 2 == 0)
-```
-
-### 使用状态管理器
-
-```python
-# 创建实例
-state = CounterState()
-
-# 访问状态
-print(state.count.value)        # 0
-print(state.double_count.value) # 0
-print(state.is_even.value)      # True
-
-# 修改状态
-state.count.value = 5
-print(state.double_count.value) # 10（自动更新）
-print(state.is_even.value)      # False（自动更新）
-```
-
-### 多个状态管理器
-
-```python
-class UserState(StateManager):
-    def __init__(self):
-        super().__init__()
-        self.name = Signal[str]("")
-        self.email = Signal[str]("")
-        self.is_logged_in = Signal[bool](False)
-
-class AppState(StateManager):
-    def __init__(self):
-        super().__init__()
-        self.user = UserState()
-        self.theme = Signal[str]("light")
-        self.language = Signal[str]("zh-CN")
-
-app = AppState()
-app.user.name.value = "Alice"
-app.theme.value = "dark"
-```
-
----
-
-## 批量更新
-
-### 问题场景
-
-```python
-# ❌ 糟糕：每次修改都触发重绘
-state.count.value = 10   # 触发重绘
-state.name.value = "A"   # 又触发重绘
-state.color.value = "red" # 再触发重绘
-# 结果：同一帧内触发3次重绘！
-```
-
-### 解决方案
-
-```python
-# ✅ 优秀：批量更新，只触发一次重绘
-with state.batch():
-    state.count.value = 10
-    state.name.value = "A"
-    state.color.value = "red"
-# 退出上下文时统一通知，只触发一次重绘
-```
-
-### 实际应用
-
-```python
-class FormState(StateManager):
-    def __init__(self):
-        super().__init__()
-        self.username = Signal[str]("")
-        self.email = Signal[str]("")
-        self.password = Signal[str]("")
-
-form = FormState()
-
-# 重置表单
-def reset_form():
-    with form.batch():
-        form.username.value = ""
-        form.email.value = ""
-        form.password.value = ""
-    # 只触发一次UI更新
+search_query, set_search_query = create_signal("")
+create_effect(lambda: fetch_results(search_query()) if search_query() else None)
 ```
 
 ---
 
 ## 最佳实践
 
-### 1. 何时使用Signal？
+### 1. 何时使用 create_signal？
 
-✅ **应该使用Signal：**
+✅ **应该使用 create_signal：**
 - 需要响应式更新的独立状态
 - 需要在多个组件间共享的状态
 - 需要追踪变化的状态
 
-❌ **不应该使用Signal：**
+❌ **不应该使用 create_signal：**
 - 不会变化的常量
 - 只在局部使用的临时变量
 - 不需要响应式的配置项
 
-### 2. 何时使用Computed？
+### 2. 何时使用 create_computed？
 
-✅ **应该使用Computed：**
+✅ **应该使用 create_computed：**
 - 基于其他信号计算的派生状态
 - 计算成本较高的值（有缓存）
 - 需要自动同步的关联数据
 
-❌ **不应该使用Computed：**
-- 简单的属性访问（直接用Signal）
-- 有副作用的操作（用effect）
+❌ **不应该使用 create_computed：**
+- 简单的属性访问（直接用 signal）
+- 有副作用的操作（用 create_effect）
 
-### 3. 何时使用Effect？
+### 3. 何时使用 create_effect？
 
-✅ **应该使用Effect：**
+✅ **应该使用 create_effect：**
 - 需要同步到外部系统（API、localStorage）
 - 需要记录日志或埋点
 - 需要触发非UI的副作用
 
-❌ **不应该使用Effect：**
-- 只是更新UI（用Computed + 订阅）
-- 纯计算逻辑（用Computed）
+❌ **不应该使用 create_effect：**
+- 只是更新UI（用 computed + 订阅）
+- 纯计算逻辑（用 computed）
 
 ### 4. 命名规范
 
 ```python
 # ✅ 好的命名
-user_name = Signal[str]("")
-is_loading = Signal[bool](False)
-user_list = Signal[list]([])
+user_name, set_user_name = create_signal("")
+is_loading, set_loading = create_signal(False)
+user_list, set_user_list = create_signal([])
 
-full_name = Computed(lambda: f"{first_name.value} {last_name.value}")
-is_valid = Computed(lambda: len(user_name.value) > 0)
+full_name = create_computed(lambda: f"{first_name()} {last_name()}")
+is_valid = create_computed(lambda: len(user_name()) > 0)
 
 # ❌ 不好的命名
-data = Signal("")  # 不明确
-flag = Signal(False)  # 不明确
-result = Computed(...)  # 不明确
+data, set_data = create_signal("")  # 不明确
+flag, set_flag = create_signal(False)  # 不明确
+result = create_computed(...)  # 不明确
 ```
 
 ### 5. 避免常见陷阱
 
 ```python
-# ❌ 陷阱1: 在Computed中产生副作用
-bad_computed = Computed(lambda: api_call())  # 不要这样做！
+# ❌ 陷阱1: 在 computed 中产生副作用
+bad_computed = create_computed(lambda: api_call())  # 不要这样做！
 
-# ✅ 正确: 用Effect处理副作用
-good_signal = Signal[str]("")
-effect(lambda: api_call(good_signal.value))
+# ✅ 正确: 用 effect 处理副作用
+good_signal, set_good_signal = create_signal("")
+create_effect(lambda: api_call(good_signal()))
 
-# ❌ 陷阱2: 忘记取消订阅导致内存泄漏
-component.subscribe_reactive(signal, callback)
+# ❌ 陷阱2: 忘记清理 effect 导致内存泄漏
+create_effect(lambda: do_something())
 # 需要在组件销毁时清理
 
-# ✅ 正确: 让Component.cleanup()自动处理
+# ✅ 正确: 保存清理函数并在 cleanup 中调用
+self._effect_cleanup = create_effect(lambda: do_something())
+
 def cleanup(self):
-    super().cleanup()  # 自动取消所有订阅
+    if hasattr(self, '_effect_cleanup'):
+        self._effect_cleanup()
+    super().cleanup()
 ```
 
 ---
 
 ## 迁移指南
 
-### 从ReactiveValue迁移到Signal
+### 从旧 Signal 类迁移到 create_signal
 
 #### 旧代码
 
 ```python
-from tiny_gui.core.reactive import ReactiveValue
+from tiny_gui.core import Signal
 
-count = ReactiveValue(0)  # Any类型
+count = Signal[int](0)  # Any类型
 
 def on_change(v):
     print(v)
 
-count.subscribe(on_change)
+unsubscribe = count.subscribe(on_change)
 # 需要手动取消订阅
-count.unsubscribe(on_change)
+unsubscribe()
 ```
 
 #### 新代码
 
 ```python
-from tiny_gui.core import Signal
+from tiny_gui.core import create_signal
 
-count = Signal[int](0)  # ✅ 明确的类型
+count, set_count = create_signal(0)  # ✅ 函数式 API
 
-unsubscribe = count.subscribe(lambda v: print(v))
-# ✅ 返回取消订阅函数
-unsubscribe()
+# 使用 create_effect 替代 subscribe
+cleanup = create_effect(lambda: print(count()))
+# ✅ 返回清理函数
+cleanup()
 ```
 
 ### 迁移步骤
@@ -399,37 +291,41 @@ unsubscribe()
 1. **替换导入**
    ```python
    # 旧
-   from tiny_gui.core.reactive import ReactiveValue
+   from tiny_gui.core import Signal
    
    # 新
-   from tiny_gui.core import Signal
+   from tiny_gui.core import create_signal, create_computed, create_effect
    ```
 
-2. **添加类型注解**
+2. **改用函数式 API**
    ```python
    # 旧
-   count = ReactiveValue(0)
+   count = Signal[int](0)
+   count.value = 10
+   print(count.value)
    
    # 新
-   count = Signal[int](0)
+   count, set_count = create_signal(0)
+   set_count(10)
+   print(count())
    ```
 
 3. **利用返回值**
    ```python
    # 旧
-   count.subscribe(callback)
-   count.unsubscribe(callback)  # 需要保存callback引用
+   unsubscribe = count.subscribe(callback)
+   unsubscribe()
    
    # 新
-   unsubscribe = count.subscribe(callback)
-   unsubscribe()  # 更简洁
+   cleanup = create_effect(lambda: callback(count()))
+   cleanup()
    ```
 
-4. **引入Computed**
+4. **引入 create_computed**
    ```python
    # 旧
-   count = ReactiveValue(0)
-   double = ReactiveValue(0)
+   count = Signal[int](0)
+   double = Signal[int](0)
    
    def sync_double(v):
        double.value = v * 2
@@ -437,23 +333,13 @@ unsubscribe()
    count.subscribe(sync_double)
    
    # 新
-   count = Signal[int](0)
-   double = Computed(lambda: count.value * 2)  # 自动同步
+   count, set_count = create_signal(0)
+   double = create_computed(lambda: count() * 2)  # 自动同步
    ```
 
 ### 向后兼容
 
-旧的`ReactiveValue`仍然可用，它是`Signal`的别名：
-
-```python
-from tiny_gui.core import ReactiveValue, Signal
-
-# 两者完全等价
-old_style = ReactiveValue(0)
-new_style = Signal[int](0)
-
-# 可以混合使用
-```
+旧的 `Signal` 类已不再推荐使用，请使用新的 `create_signal` API。
 
 ---
 
@@ -462,77 +348,69 @@ new_style = Signal[int](0)
 ### 待办事项应用
 
 ```python
-from tiny_gui.core import Signal, Computed, StateManager, effect
+from tiny_gui.core import create_signal, create_computed, create_effect
 from tiny_gui.ui import Window, Column, Row, Button, Text
 
 class TodoItem:
     def __init__(self, text: str):
         self.text = text
-        self.completed = Signal[bool](False)
-
-class TodoState(StateManager):
-    def __init__(self):
-        super().__init__()
-        self.todos = Signal[list]([])
-        self.filter = Signal[str]("all")  # all, active, completed
-        
-        # 计算属性
-        self.active_count = Computed(
-            lambda: sum(1 for t in self.todos.value if not t.completed.value)
-        )
-        
-        self.filtered_todos = Computed(lambda: self._get_filtered())
-    
-    def _get_filtered(self):
-        if self.filter.value == "active":
-            return [t for t in self.todos.value if not t.completed.value]
-        elif self.filter.value == "completed":
-            return [t for t in self.todos.value if t.completed.value]
-        return self.todos.value
-    
-    def add_todo(self, text: str):
-        new_todo = TodoItem(text)
-        with self.batch():
-            self.todos.value = self.todos.value + [new_todo]
-    
-    def toggle_todo(self, todo: TodoItem):
-        todo.completed.value = not todo.completed.value
+        self.completed, self.set_completed = create_signal(False)
 
 # 创建状态
-todo_state = TodoState()
+todos, set_todos = create_signal([])
+filter_type, set_filter_type = create_signal("all")  # all, active, completed
+
+# 计算属性
+active_count = create_computed(
+    lambda: sum(1 for t in todos() if not t.completed())
+)
+
+filtered_todos = create_computed(lambda: _get_filtered())
+
+def _get_filtered():
+    if filter_type() == "active":
+        return [t for t in todos() if not t.completed()]
+    elif filter_type() == "completed":
+        return [t for t in todos() if t.completed()]
+    return todos()
+
+def add_todo(text: str):
+    new_todo = TodoItem(text)
+    set_todos(todos() + [new_todo])
+
+def toggle_todo(todo: TodoItem):
+    todo.set_completed(not todo.completed())
 
 # 添加一些待办
-todo_state.add_todo("学习响应式系统")
-todo_state.add_todo("编写文档")
-todo_state.add_todo("测试功能")
+add_todo("学习响应式系统")
+add_todo("编写文档")
+add_todo("测试功能")
 
 # 监听变化
-effect(lambda: print(f"Active todos: {todo_state.active_count.value}"))
+create_effect(lambda: print(f"Active todos: {active_count()}"))
 
-print(f"Total: {len(todo_state.todos.value)}")
-print(f"Active: {todo_state.active_count.value}")
-print(f"Filtered: {len(todo_state.filtered_todos.value)}")
+print(f"Total: {len(todos())}")
+print(f"Active: {active_count()}")
+print(f"Filtered: {len(filtered_todos())}")
 ```
 
 ---
 
 ## 常见问题
 
-### Q: Signal和ReactiveValue有什么区别？
+### Q: create_signal 和旧的 Signal 类有什么区别？
 
-A: `Signal`是`ReactiveValue`的增强版，主要改进：
-- 更好的类型提示（泛型支持）
-- 返回取消订阅函数
-- 与Computed/Effect集成更好
-- 支持依赖追踪
+A: `create_signal` 是 SolidJS 风格的函数式 API，主要改进：
+- 返回 (getter, setter) 元组，更符合函数式编程风格
+- 通过函数调用访问值，自动追踪依赖
+- 与 create_computed/create_effect 集成更好
+- 更清晰的依赖关系
 
-但两者完全兼容，`ReactiveValue = Signal`。
+### Q: create_computed 什么时候重新计算？
 
-### Q: Computed什么时候重新计算？
-
-A: Computed采用**懒加载**策略：
+A: create_computed 采用**懒加载**策略：
 1. 首次访问时计算
-2. 依赖的信号/Computed变化时标记为脏
+2. 依赖的信号/computed 变化时标记为脏
 3. 下次访问时如果为脏则重新计算
 
 这样可以避免不必要的计算。
@@ -542,30 +420,26 @@ A: Computed采用**懒加载**策略：
 A: 可以使用以下方法：
 
 ```python
-# 1. 打印Signal的值
-count = Signal[int](0)
-count.subscribe(lambda v: print(f"[DEBUG] count = {v}"))
+# 1. 打印 signal 的值
+count, set_count = create_signal(0)
+create_effect(lambda: print(f"[DEBUG] count = {count()}"))
 
-# 2. 检查Computed是否被标记为脏
-computed = Computed(lambda: count.value * 2)
-print(computed._dirty)  # True/False
-
-# 3. 查看依赖关系
-print(computed._dependencies)  # 依赖哪些Signal
-print(computed._dependents)    # 哪些Computed依赖它
+# 2. 检查 computed 是否被标记为脏
+computed_node = create_computed(lambda: count() * 2)
+# 注意：computed 节点内部状态不直接暴露
 ```
 
 ### Q: 性能如何？
 
 A: 新的响应式系统经过优化：
-- Computed有缓存，避免重复计算
+- create_computed 有缓存，避免重复计算
 - 依赖追踪精确，只更新必要的部分
-- 批量更新减少重绘次数
+- 细粒度更新，减少不必要的重绘
 
 对于大多数应用，性能完全足够。如果遇到性能问题，可以考虑：
-1. 使用批量更新
-2. 避免在Computed中执行昂贵操作
-3. 合理拆分状态管理器
+1. 合理拆分状态
+2. 避免在 computed 中执行昂贵操作
+3. 使用 create_effect 时注意清理
 
 ---
 
@@ -573,11 +447,10 @@ A: 新的响应式系统经过优化：
 
 新的响应式系统提供了：
 
-✅ **类型安全** - Signal泛型支持  
-✅ **自动计算** - Computed派生状态  
-✅ **副作用管理** - Effect自动追踪  
-✅ **集中管理** - StateManager组织状态  
-✅ **性能优化** - 批量更新 + 依赖追踪  
-✅ **向后兼容** - 无缝迁移  
+✅ **SolidJS 风格** - 函数式 API  
+✅ **自动计算** - create_computed 派生状态  
+✅ **副作用管理** - create_effect 自动追踪  
+✅ **性能优化** - 懒加载 + 依赖追踪  
+✅ **清晰语义** - getter/setter 分离  
 
 开始使用吧！🚀

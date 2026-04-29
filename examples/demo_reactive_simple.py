@@ -7,8 +7,7 @@ import sys
 sys.path.insert(0, 'src')
 
 from tiny_gui.ui import Window, Column, Text
-from tiny_gui.core import h
-from tiny_gui.core.reactive import create_signal
+from tiny_gui.core import h, create_signal
 
 
 def main():
