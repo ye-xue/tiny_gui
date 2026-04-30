@@ -71,7 +71,7 @@ def test_complete_lifecycle():
     
     # 测试清理
     print("\n🔄 清理组件...")
-    comp.cleanup()
+    comp.unmount()
     print(f"   生命周期调用: {comp.lifecycle_calls}")
     print(f"   _is_mounted: {comp._is_mounted}")
     
@@ -120,7 +120,7 @@ def test_nested_components():
     
     # 测试递归清理
     print("\n🔄 递归清理组件树...")
-    parent.cleanup()
+    parent.unmount()
     
     print(f"   父组件生命周期: {parent.lifecycle_calls}")
     print(f"   子组件1生命周期: {child1.lifecycle_calls}")

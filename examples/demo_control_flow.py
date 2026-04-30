@@ -11,7 +11,7 @@ import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 from tiny_gui.ui.control_flow import Show, Switch, ForEach
 from tiny_gui.ui import Window, Column, Row, Text, Button, SizedBox
-from tiny_gui.core import create_signal
+from tiny_gui.core import create_signal, create_computed
 
 
 
@@ -38,7 +38,7 @@ def example_1_show():
 
                     # ✅ 直接使用 Show 组件
                     Show(
-                        when=lambda: show_details(),
+                        when=show_details,  # 直接传入 Signal getter
                         child=Column(
                             children=[
                                 Text(text="这是详细信息",
@@ -82,6 +82,11 @@ def example_2_switch():
     print("=" * 60)
 
     status, set_status = create_signal("loading")
+    
+    # 使用 Computed 包装条件表达式
+    is_loading = create_computed(lambda: status() == "loading")
+    is_success = create_computed(lambda: status() == "success")
+    is_error = create_computed(lambda: status() == "error")
 
     def simulate_loading():
         set_status("loading")
@@ -110,15 +115,15 @@ def example_2_switch():
                          # ✅ 直接使用 Switch 组件
                          Switch(
                              cases=[
-                                 (lambda: status() == "loading", [
+                                 (is_loading, [  # 直接传入 Computed getter
                                      Text(text="⏳ 加载中...",
                                        type="info", font_size=18),
                                  ]),
-                                 (lambda: status() == "success", [
+                                 (is_success, [  # 直接传入 Computed getter
                                      Text(text="✅ 加载成功！",
                                        type="success", font_size=18),
                                  ]),
-                                 (lambda: status() == "error", [
+                                 (is_error, [  # 直接传入 Computed getter
                                      Text(text="❌ 加载失败",
                                        type="danger", font_size=18),
                                  ]),
@@ -193,7 +198,7 @@ def example_3_foreach():
 
                          # ✅ 直接使用 ForEach 组件
                          ForEach(
-                             each=lambda: todos(),
+                             each=todos,  # 直接传入 Signal getter
                              key=lambda item: item['id'],
                              render=lambda item: Row(
                                  children=[
@@ -244,13 +249,13 @@ def example_4_nested_control_flow():
         {"id": 4, "text": "Item 4", "done": True},
     ])
 
-    # 计算过滤后的列表
-    filtered_items = lambda: [
+    # 使用 Computed 包装过滤逻辑
+    filtered_items = create_computed(lambda: [
         item for item in items()
         if filter_type() == "all" or
         (filter_type() == "active" and not item['done']) or
         (filter_type() == "completed" and item['done'])
-    ]
+    ])
 
     window = Window(
                title="嵌套控制流示例",
@@ -265,7 +270,7 @@ def example_4_nested_control_flow():
 
                          # 外层：条件显示列表
                          Show(
-                             when=lambda: show_list(),
+                             when=show_list,  # 直接传入 Signal getter
                              children=[
                                  # 内层：过滤和渲染列表
                                  ForEach(

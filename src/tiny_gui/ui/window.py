@@ -112,7 +112,7 @@ class Window(Component):
         self.wm.message_loop()
         
         # 清理
-        self.cleanup()
+        self.unmount()
     
     def resize(self, width: int, height: int):
         """
@@ -1072,9 +1072,9 @@ class Window(Component):
         if hasattr(self, 'renderer') and self.hwnd:
             self.renderer.cleanup(self.hwnd)
         
-        # ✅ 调用组件的cleanup方法（会自动触发生命周期和清理资源）
+        # ✅ 调用组件的unmount方法（会自动触发生命周期和清理资源）
         for child in self.children:
-            if hasattr(child, 'cleanup'):
-                child.cleanup()
+            if hasattr(child, 'unmount'):
+                child.unmount()
         
         self.wm.post_quit_message(0)

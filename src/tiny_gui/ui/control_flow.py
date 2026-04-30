@@ -7,9 +7,9 @@
 注意：控制流组件直接实例化使用。
 """
 
-from typing import Callable, List, Any, Optional
+from typing import Callable, List, Any, Optional, Union
 from ..ui.core import Component, BoxConstraints
-from ..core.reactive import create_effect
+from ..core.reactive import create_effect, is_reactive
 import copy
 
 
@@ -19,19 +19,28 @@ class Show(Component):
 
     根据条件动态显示/隐藏子组件。
     当条件变化时，会自动添加/移除子组件。
+    
+    支持两种用法：
+    1. 普通布尔值：Show(when=True, child=Text(...))
+    2. 响应式信号：Show(when=count_signal, child=Text(...))  # Signal getter
+    
+    注意：不支持普通 lambda，只支持真正的响应式值（Signal/Computed getter）
 
     使用示例：
+        # 普通值
+        Show(when=True, child=Text(text="始终显示"))
+        
+        # 响应式值
         show_details, set_show = create_signal(False)
-
         Show(
-            when=lambda: show_details(),
+            when=show_details,  # 直接传入 Signal getter
             children=[
                 Text(text="详细信息")
             ]
         )
     """
 
-    def __init__(self, when: Callable[[], bool] = None, child: Component = None, children: List[Component] = None):
+    def __init__(self, when: Union[bool, Callable[[], bool]] = None, child: Component = None, children: List[Component] = None):
         super().__init__()
         self.when = when
         self.children_template = []
@@ -41,24 +50,41 @@ class Show(Component):
             self.children_template.extend(children)
         self._current_children = []
         self._cleanup_fn = None
+        self._is_reactive = False
 
         # 不在 __init__ 中设置订阅，等到 mount 时再设置
         # 这样可以确保 parent 链已经建立
 
     def _setup_subscription(self):
-        """设置响应式订阅"""
-        def update_visibility():
-            should_show = self.when()
+        """设置响应式订阅（只响应真正的响应式值）"""
+        # 检查 when 是否是响应式值（Signal/Computed getter）
+        if callable(self.when) and is_reactive(self.when):
+            self._is_reactive = True
+            
+            def update_visibility():
+                should_show = self.when()
 
-            if should_show and not self._current_children:
-                # 条件变为 true，创建子组件
+                if should_show and not self._current_children:
+                    # 条件变为 true，创建子组件
+                    self._create_children()
+                elif not should_show and self._current_children:
+                    # 条件变为 false，销毁子组件
+                    self._destroy_children()
+
+            # 创建 effect 订阅
+            self._cleanup_fn = create_effect(update_visibility)
+        else:
+            # 普通布尔值或非响应式 callable，直接判断
+            self._is_reactive = False
+            
+            # 如果是 callable 但不是响应式的，调用它获取值
+            if callable(self.when):
+                should_show = bool(self.when())
+            else:
+                should_show = bool(self.when)
+            
+            if should_show:
                 self._create_children()
-            elif not should_show and self._current_children:
-                # 条件变为 false，销毁子组件
-                self._destroy_children()
-
-        # 创建 effect 订阅
-        self._cleanup_fn = create_effect(update_visibility)
 
     def _create_children(self):
         """创建子组件"""
@@ -88,8 +114,8 @@ class Show(Component):
     def _destroy_children(self):
         """销毁子组件"""
         for child in self._current_children:
-            if hasattr(child, 'cleanup'):
-                child.cleanup()
+            if hasattr(child, 'unmount'):
+                child.unmount()
             if child in self.children:
                 self.children.remove(child)
 
@@ -104,19 +130,16 @@ class Show(Component):
         # 先调用父类的 mount
         super().mount()
 
-        # 然后设置响应式订阅
-        if self.when and not self._cleanup_fn:
+        # 然后设置响应式订阅（无论 when 是什么值都要调用）
+        if not self._cleanup_fn:
             self._setup_subscription()
-        elif not self.when and not self._current_children:
-            # 如果没有 when 条件，直接创建子组件
-            self._create_children()
 
-    def cleanup(self):
+    def unmount(self):
         """清理资源"""
         if self._cleanup_fn:
             self._cleanup_fn()
         self._destroy_children()
-        super().cleanup()
+        super().unmount()
 
     @property
     def virtual_children(self):
@@ -192,12 +215,27 @@ class Switch(Component):
     多分支条件渲染组件 - 类似 Vue 的 v-if/v-elif/v-else
 
     根据多个条件选择一个分支显示。
+    
+    支持两种用法：
+    1. 普通布尔值：(True, [Text(...)])
+    2. 响应式信号：(status_signal, [Text(...)])  # Signal getter
+    
+    注意：不支持普通 lambda，只支持真正的响应式值（Signal/Computed getter）
 
     使用示例：
+        # 普通值
         Switch(
             cases=[
-                (lambda: status() == 'loading', [Text(text="加载中...")]),
-                (lambda: status() == 'error', [Text(text="出错了")]),
+                (True, [Text(text="始终显示")]),
+            ]
+        )
+        
+        # 响应式值
+        status, set_status = create_signal('loading')
+        Switch(
+            cases=[
+                (lambda: status() == 'loading', [Text(text="加载中...")]),  # ❌ 不推荐
+                (status, [Text(text="加载中...")]),  # ✅ 推荐：直接传入 Signal
                 (None, [Text(text="正常内容")]),  # else 分支
             ]
         )
@@ -206,35 +244,82 @@ class Switch(Component):
     def __init__(self, cases: List[tuple] = None):
         """
         Args:
-            cases: 列表，每个元素是 (condition_callable, children_list) 元组
-                   condition_callable 为 None 表示 else 分支
+            cases: 列表，每个元素是 (condition, children_list) 元组
+                   condition 可以是：
+                   - bool: 普通布尔值
+                   - callable: Signal/Computed getter（响应式）
+                   - None: else 分支
         """
         super().__init__()
         self.cases = cases or []
         self._current_children = []
         self._cleanup_fn = None
+        self._is_reactive = False
 
         # 订阅所有条件的变化
         self._setup_subscription()
 
     def _setup_subscription(self):
-        """设置响应式订阅"""
-        def update_branch():
+        """设置响应式订阅（只响应真正的响应式值）"""
+        # 检查是否有任何条件是响应式的
+        has_reactive = False
+        for condition, _ in self.cases:
+            if callable(condition) and is_reactive(condition):
+                has_reactive = True
+                break
+        
+        if has_reactive:
+            self._is_reactive = True
+            
+            def update_branch():
+                # 找到第一个满足条件的分支
+                matched_children = None
+                for condition, children in self.cases:
+                    # 处理不同类型的条件
+                    if condition is None:
+                        # else 分支
+                        matched_children = children
+                        break
+                    elif callable(condition):
+                        # callable: 调用获取值
+                        if condition():
+                            matched_children = children
+                            break
+                    else:
+                        # 普通布尔值
+                        if condition:
+                            matched_children = children
+                            break
+
+                # 如果分支变化，更新子组件
+                if matched_children != self._current_children:
+                    self._destroy_children()
+                    if matched_children:
+                        self._create_children(matched_children)
+
+            self._cleanup_fn = create_effect(update_branch)
+            update_branch()
+        else:
+            # 没有响应式条件，直接判断一次
+            self._is_reactive = False
+            
             # 找到第一个满足条件的分支
             matched_children = None
             for condition, children in self.cases:
-                if condition is None or condition():
+                if condition is None:
                     matched_children = children
                     break
-
-            # 如果分支变化，更新子组件
-            if matched_children != self._current_children:
-                self._destroy_children()
-                if matched_children:
-                    self._create_children(matched_children)
-
-        self._cleanup_fn = create_effect(update_branch)
-        update_branch()
+                elif callable(condition):
+                    if condition():
+                        matched_children = children
+                        break
+                else:
+                    if condition:
+                        matched_children = children
+                        break
+            
+            if matched_children:
+                self._create_children(matched_children)
 
     def _create_children(self, children):
         """创建子组件"""
@@ -252,8 +337,8 @@ class Switch(Component):
     def _destroy_children(self):
         """销毁子组件"""
         for child in self._current_children:
-            if hasattr(child, 'cleanup'):
-                child.cleanup()
+            if hasattr(child, 'unmount'):
+                child.unmount()
             if child in self.children:
                 self.children.remove(child)
 
@@ -261,12 +346,12 @@ class Switch(Component):
         self.mark_layout_dirty()
         self._trigger_repaint()
 
-    def cleanup(self):
+    def unmount(self):
         """清理资源"""
         if self._cleanup_fn:
             self._cleanup_fn()
         self._destroy_children()
-        super().cleanup()
+        super().unmount()
 
     @property
     def virtual_children(self):
@@ -333,19 +418,31 @@ class ForEach(Component):
 
     根据响应式列表动态渲染子组件。
     支持 key 函数用于优化（未来可以实现 diff 算法）。
+    
+    支持两种用法：
+    1. 普通列表：ForEach(each=["A", "B"], render=lambda item: Text(text=item))
+    2. 响应式信号：ForEach(each=items_signal, render=lambda item: Text(text=item))
+    
+    注意：each 参数只支持真正的响应式值（Signal/Computed getter），不支持普通 lambda
 
     使用示例：
-        items, set_items = create_signal(["Apple", "Banana"])
-
+        # 普通列表
         ForEach(
-            each=lambda: items(),
+            each=["Apple", "Banana"],
+            render=lambda item: Text(text=item)
+        )
+        
+        # 响应式列表
+        items, set_items = create_signal(["Apple", "Banana"])
+        ForEach(
+            each=items,  # 直接传入 Signal getter
             render=lambda item: Text(text=item),
             key=lambda item: item  # 可选，用于优化
         )
     """
 
     def __init__(self,
-                 each: Callable[[], List[Any]] = None,
+                 each: Union[List[Any], Callable[[], List[Any]]] = None,
                  render: Callable[[Any], Component] = None,
                  key: Callable[[Any], Any] = None,
                  ):
@@ -355,71 +452,105 @@ class ForEach(Component):
         self.key = key
         self._item_map = {}  # key -> component
         self._cleanup_fn = None
+        self._is_reactive = False
 
         # 不在 __init__ 中设置订阅，等到 mount 时再设置
         # 这样可以确保 parent 链已经建立
 
     def _setup_subscription(self):
-        """设置响应式订阅"""
-        def update_list():
-            items = self.each()
+        """设置响应式订阅（只响应真正的响应式值）"""
+        # 检查 each 是否是响应式值
+        if callable(self.each) and is_reactive(self.each):
+            self._is_reactive = True
+            
+            def update_list():
+                items = self.each()
 
-            # 创建新的 key 到组件的映射
-            new_item_map = {}
-            new_children = []
+                # 创建新的 key 到组件的映射
+                new_item_map = {}
+                new_children = []
 
-            for item in items:
-                # 生成 key
-                item_key = self.key(item) if self.key else id(item)
+                for item in items:
+                    # 生成 key
+                    item_key = self.key(item) if self.key else id(item)
 
-                # 检查是否已存在
-                if item_key in self._item_map:
-                    # 复用现有组件
-                    child = self._item_map[item_key]
-                else:
+                    # 检查是否已存在
+                    if item_key in self._item_map:
+                        # 复用现有组件
+                        child = self._item_map[item_key]
+                    else:
+                        # 创建新组件
+                        child = self._render_fn(item)
+                        if hasattr(child, 'mount'):
+                            child.mount()
+
+                    new_item_map[item_key] = child
+                    new_children.append(child)
+
+                # 清理不再需要的组件
+                old_keys = set(self._item_map.keys())
+                new_keys = set(new_item_map.keys())
+                removed_keys = old_keys - new_keys
+
+                for key in removed_keys:
+                    child = self._item_map[key]
+                    if hasattr(child, 'unmount'):
+                        child.unmount()
+                    if child in self.children:
+                        self.children.remove(child)
+
+                # 更新状态
+                self._item_map = new_item_map
+                self.children = new_children
+
+                self.mark_layout_dirty()
+                self._trigger_repaint()
+
+            self._cleanup_fn = create_effect(update_list)
+            update_list()
+        else:
+            # 普通列表，直接渲染一次
+            self._is_reactive = False
+            
+            if self.each and self._render_fn:
+                items = self.each() if callable(self.each) else self.each
+                
+                # 创建新的 key 到组件的映射
+                new_item_map = {}
+                new_children = []
+
+                for item in items:
+                    # 生成 key
+                    item_key = self.key(item) if self.key else id(item)
+
                     # 创建新组件
                     child = self._render_fn(item)
                     if hasattr(child, 'mount'):
                         child.mount()
 
-                new_item_map[item_key] = child
-                new_children.append(child)
+                    new_item_map[item_key] = child
+                    new_children.append(child)
 
-            # 清理不再需要的组件
-            old_keys = set(self._item_map.keys())
-            new_keys = set(new_item_map.keys())
-            removed_keys = old_keys - new_keys
+                # 更新状态
+                self._item_map = new_item_map
+                self.children = new_children
 
-            for key in removed_keys:
-                child = self._item_map[key]
-                if hasattr(child, 'cleanup'):
-                    child.cleanup()
-                if child in self.children:
-                    self.children.remove(child)
+                self.mark_layout_dirty()
+                self._trigger_repaint()
 
-            # 更新状态
-            self._item_map = new_item_map
-            self.children = new_children
-
-            self.mark_layout_dirty()
-            self._trigger_repaint()
-
-        self._cleanup_fn = create_effect(update_list)
-        update_list()
-
-    def cleanup(self):
+    def unmount(self):
         """清理资源"""
         if self._cleanup_fn:
             self._cleanup_fn()
 
         # 清理所有子组件
         for child in self._item_map.values():
-            if hasattr(child, 'cleanup'):
-                child.cleanup()
+            if hasattr(child, 'unmount'):
+                child.unmount()
 
         self._item_map.clear()
         self.children.clear()
-        super().cleanup()
+        super().unmount()
     
     def mount(self):
         """挂载组件时设置响应式订阅"""
@@ -491,5 +622,177 @@ class ForEach(Component):
                 child.x, child.y = orig_x, orig_y
 
 
+class Visible(Component):
+    """
+    可见性控制组件 - 类似 Vue 的 v-show
+    
+    根据条件动态显示/隐藏子组件，但不会销毁/重建组件。
+    组件始终保持挂载状态，只是改变 visible 属性。
+    
+    与 Show (v-if) 的区别：
+    - Show: 条件为 false 时销毁组件，true 时重新创建（完整生命周期）
+    - Visible: 组件始终存在，只切换 visible 属性（无生命周期变化）
+    
+    支持两种用法：
+    1. 普通布尔值：Visible(when=True, child=Text(...))
+    2. 响应式信号：Visible(when=count_signal, child=Text(...))  # Signal getter
+    
+    注意：不支持普通 lambda，只支持真正的响应式值（Signal/Computed getter）
+    
+    使用示例：
+        # 普通值
+        Visible(when=True, child=Text(text="始终显示"))
+        
+        # 响应式值
+        show_details, set_show = create_signal(False)
+        Visible(
+            when=show_details,  # 直接传入 Signal getter
+            children=[
+                Text(text="详细信息")  # 这个组件只会创建一次
+            ]
+        )
+    """
+    
+    def __init__(self, when: Union[bool, Callable[[], bool]] = None, child: Component = None, children: List[Component] = None):
+        super().__init__()
+        self.when = when
+        self._is_reactive = False
+        
+        # 设置子组件
+        if child:
+            self.children.append(child)
+        if children:
+            self.children.extend(children)
+        
+        # 初始化所有子组件的 visible 状态
+        for child in self.children:
+            child.visible = False
+        
+        self._cleanup_fn = None
+    
+    def _setup_subscription(self):
+        """设置响应式订阅（只响应真正的响应式值）"""
+        # 检查 when 是否是响应式值（Signal/Computed getter）
+        if callable(self.when) and is_reactive(self.when):
+            self._is_reactive = True
+            
+            def update_visibility():
+                should_show = self.when()
+                
+                # 只修改 visible 属性，不销毁/重建组件
+                for child in self.children:
+                    child.visible = should_show
+                
+                # 标记布局为脏，触发重绘
+                self.mark_layout_dirty()
+                self._trigger_repaint()
+            
+            # 创建 effect 订阅
+            self._cleanup_fn = create_effect(update_visibility)
+        else:
+            # 普通布尔值或非响应式 callable，直接设置
+            self._is_reactive = False
+            
+            # 如果是 callable 但不是响应式的，调用它获取值
+            if callable(self.when):
+                should_show = bool(self.when())
+            else:
+                should_show = bool(self.when)
+            
+            # 设置所有子组件的 visible 属性
+            for child in self.children:
+                child.visible = should_show
+    
+    def mount(self):
+        """挂载组件时设置响应式订阅"""
+        # 先挂载所有子组件
+        for child in self.children:
+            child.parent = self
+            if hasattr(child, 'mount'):
+                child.mount()
+        
+        # 然后设置响应式订阅（无论 when 是什么值都要调用）
+        if not self._cleanup_fn:
+            self._setup_subscription()
+    
+    def unmount(self):
+        """清理资源"""
+        if self._cleanup_fn:
+            self._cleanup_fn()
+        
+        # 卸载所有子组件
+        for child in self.children:
+            if hasattr(child, 'unmount'):
+                child.unmount()
+        
+        super().unmount()
+    
+    @property
+    def virtual_children(self):
+        """返回所有子组件（无论是否可见）"""
+        return self.children
+    
+    def layout(self, constraints):
+        """布局子组件（只布局可见的子组件）"""
+        visible_children = [child for child in self.children if child.visible]
+        
+        if not visible_children:
+            return constraints.constrain(0, 0)
+        
+        # 第一步：测量所有可见子组件
+        child_sizes = []
+        total_children_height = 0
+        max_child_width = 0
+        
+        for child in visible_children:
+            child_constraints = BoxConstraints(
+                min_width=0,
+                max_width=constraints.max_width - 2 * self.padding,
+                min_height=0,
+                max_height=float('inf')
+            )
+            child_width, child_height = child.layout(child_constraints)
+            
+            if child_width == float('inf'):
+                child_width = int(constraints.max_width - 2 * self.padding) if constraints.max_width != float('inf') else 100
+            if child_height == float('inf'):
+                child_height = 100
+            
+            child_sizes.append((child_width, child_height))
+            total_children_height += child_height
+            max_child_width = max(max_child_width, child_width)
+        
+        # 计算总高度（包括间距）
+        total_height = total_children_height + self.spacing * (len(visible_children) - 1) + 2 * self.padding
+        
+        # 第二步：放置子组件
+        current_y = self.padding
+        for i, child in enumerate(visible_children):
+            child_width, child_height = child_sizes[i]
+            child_x = self.padding
+            
+            child.set_bounds_internal(child_x, current_y, child_width, child_height)
+            current_y += child_height + self.spacing
+        
+        return constraints.constrain(max_child_width + 2 * self.padding, total_height)
+    
+    def render(self, context):
+        """渲染子组件（只渲染可见的子组件）"""
+        self.update_layout()
+        
+        # 只渲染可见的子组件
+        for child in self.children:
+            if child.visible:
+                # 保存原始位置
+                orig_x, orig_y = child.x, child.y
+                # 设置相对于 Visible 组件的位置
+                child.x = self.x + self.padding + orig_x
+                child.y = self.y + self.padding + orig_y
+                # 渲染子组件
+                child.render(context)
+                # 恢复原始位置
+                child.x, child.y = orig_x, orig_y
+
+
 # 导出
-__all__ = ['Show', 'Switch', 'ForEach']
+__all__ = ['Show', 'Switch', 'ForEach', 'Visible']

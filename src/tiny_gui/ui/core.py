@@ -135,6 +135,9 @@ class Component:
         
         # ✅ 响应式订阅清理函数列表（自动管理）
         self._reactive_subscriptions = []
+        
+        # ✅ 自动设置响应式属性订阅
+        self._setup_reactive_subscriptions(kwargs)
 
     @property
     def virtual_children(self) -> list:
@@ -456,20 +459,41 @@ class Component:
 
     def unmount(self):
         """
-        手动触发卸载生命周期
-
-        通常在组件从窗口移除时由框架自动调用。
-        如果需要手动控制，可以调用此方法。
+        组件卸载时的统一清理入口
+        
+        这个方法会：
+        1. 递归卸载子组件（如果已挂载）
+        2. 调用 on_unmount() 钩子（如果已挂载）
+        3. 清理响应式订阅（始终执行）
+        4. 停止动画/定时器（始终执行）
+        
+        注意：这是组件销毁时的统一清理入口
         """
+        # 1. 如果已挂载，递归卸载子组件并调用钩子
         if self._is_mounted:
-            # 先递归卸载子组件
             for child in self.all_children:
                 if hasattr(child, 'unmount'):
                     child.unmount()
 
-            # 再调用自身的卸载逻辑
+            # 调用自身的卸载钩子
             self.on_unmount()
             self._is_mounted = False
+        
+        # 2. 清理响应式订阅（始终执行，无论是否挂载）
+        for subscription in self._reactive_subscriptions:
+            try:
+                subscription()  # 调用清理函数
+            except Exception as e:
+                print(f"Warning: Error cleaning up reactive subscription: {e}")
+        # 清空订阅列表
+        self._reactive_subscriptions.clear()
+        
+        # 3. 停止动画/定时器（始终执行）
+        if hasattr(self, 'stop_animation'):
+            try:
+                self.stop_animation()
+            except Exception as e:
+                print(f"Warning: Error stopping animation: {e}")
 
     def create_effect(self, fn) -> callable:
         """
@@ -496,36 +520,68 @@ class Component:
         self._reactive_subscriptions.append(cleanup)
         return cleanup
     
-    def cleanup(self):
+    def _setup_reactive_subscriptions(self, kwargs):
         """
-        清理组件资源（统一清理入口）
+        ✅ 只在初始化时检查并订阅响应式属性
         
-        这个方法会：
-        1. 调用 unmount() 触发生命周期钩子
-        2. 清理响应式订阅（自动管理）
-        3. 停止动画/定时器（如果存在 stop_animation 方法）
+        这个方法会在 __init__ 中被调用，扫描所有传入的参数：
+        - 如果是响应式值（Signal/Computed getter），自动创建 effect 订阅
+        - 如果不是响应式值，直接通过 setter 赋值
         
-        注意：这是组件销毁时的统一清理入口
+        注意：
+        - 只支持初始化时的响应式订阅
+        - 不支持运行时动态切换（如需切换，应重新创建组件）
+        - 事件处理器（on_ 开头）不会被当作普通属性处理
+        
+        Args:
+            kwargs: 构造函数传入的关键字参数
         """
-        # 1. 触发卸载生命周期
-        if self._is_mounted:
-            self.unmount()
+        from ..core.reactive import is_reactive
         
-        # 2. 清理响应式订阅（自动管理）
-        for subscription in self._reactive_subscriptions:
-            try:
-                subscription()  # 调用清理函数
-            except Exception as e:
-                print(f"Warning: Error cleaning up reactive subscription: {e}")
-        # 清空订阅列表
-        self._reactive_subscriptions.clear()
+        for prop_name, value in kwargs.items():
+            # 跳过事件处理器（以 on_ 开头的参数）
+            if prop_name.startswith('on_'):
+                setattr(self, prop_name, value)
+                continue
+            
+            # 获取类属性
+            attr = getattr(self.__class__, prop_name, None)
+            
+            # 如果不是带 setter 的 property，直接设置
+            if not (isinstance(attr, property) and attr.fset is not None):
+                setattr(self, prop_name, value)
+                continue
+            
+            # 是 property，检查是否是响应式
+            if is_reactive(value):
+                # 响应式值：创建订阅
+                self._subscribe_prop(prop_name, value)
+            else:
+                # 非响应式值：直接赋值
+                setattr(self, prop_name, value)
+    
+    def _subscribe_prop(self, prop_name: str, getter):
+        """
+        ✅ 为属性创建响应式订阅
         
-        # 3. 停止动画/定时器（如果组件支持）
-        if hasattr(self, 'stop_animation'):
-            try:
-                self.stop_animation()
-            except Exception as e:
-                print(f"Warning: Error stopping animation: {e}")
+        创建一个 effect，当响应式数据变化时自动调用 setter 更新属性值。
+        
+        Args:
+            prop_name: 属性名称
+            getter: 响应式 getter 函数（Signal 或 Computed）
+        """
+        from ..core.reactive import create_effect
+        
+        # 设置初始值
+        setattr(self, prop_name, getter())
+        
+        # 创建 effect，数据变化时自动调用 setter
+        def update():
+            setattr(self, prop_name, getter())
+        
+        cleanup = create_effect(update)
+        self._reactive_subscriptions.append(cleanup)
+    
 
     def update_layout(self):
         """

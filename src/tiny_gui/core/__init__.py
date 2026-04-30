@@ -3,7 +3,7 @@ GUI框架核心模块
 包含响应式系统、路由系统、焦点管理、Z轴管理和定时器管理
 """
 
-from .reactive import create_signal, create_computed, create_effect, signal, computed, effect
+from .reactive import create_signal, create_computed, create_effect, signal, computed, effect, is_reactive, get_reactive_type
 from .router import Router, RouteConfig, RouteRecord
 from .focus_manager import FocusManager
 from .zindex import ZIndexManager
@@ -19,6 +19,10 @@ __all__ = [
     'signal',
     'computed',
     'effect',
+    
+    # ✅ 响应式判断工具
+    'is_reactive',      # 判断是否是响应式 getter
+    'get_reactive_type', # 获取响应式类型 ('signal' 或 'computed')
     
     # 路由系统
     'Router',

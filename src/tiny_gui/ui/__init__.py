@@ -18,7 +18,7 @@ from .scrollbar import Scrollbar
 from .window import Window
 from .router_view import RouterView
 from .feedback import Message, Loading
-from .control_flow import Show, Switch, ForEach  # 控制流组件
+from .control_flow import Show, Switch, ForEach, Visible  # 控制流组件
 
 __all__ = [
     # 核心
@@ -43,7 +43,7 @@ __all__ = [
     'RouterView',
     
     # 控制流组件
-    'Show', 'Switch', 'ForEach',
+    'Show', 'Switch', 'ForEach', 'Visible',
     
     # 窗口组件
     'Window'

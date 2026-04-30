@@ -45,8 +45,8 @@ def test_reactive_cleanup():
         print(f"   组件已挂载, _is_mounted: {text_comp._is_mounted}")
     
     print("\n🔄 模拟组件清理...")
-    if hasattr(text_comp, 'cleanup'):
-        text_comp.cleanup()
+    if hasattr(text_comp, 'unmount'):
+        text_comp.unmount()
         print(f"   组件已清理, _is_mounted: {text_comp._is_mounted}")
         print(f"   清理后订阅数量: {len(text_comp._reactive_subscriptions) if hasattr(text_comp, '_reactive_subscriptions') else 0}")
     

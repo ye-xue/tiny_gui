@@ -1,5 +1,5 @@
 """
-简单测试 Component.cleanup() 方法
+简单测试 Component.unmount() 方法
 """
 
 import sys
@@ -10,33 +10,32 @@ from tiny_gui import create_signal
 from tiny_gui.ui.core import Component
 
 
-def test_cleanup_method_exists():
-    """测试 cleanup 方法是否存在"""
+def test_unmount_method_exists():
+    """测试 unmount 方法是否存在"""
     
     print("=" * 60)
-    print("测试 Component.cleanup() 方法")
+    print("测试 Component.unmount() 方法")
     print("=" * 60)
     
     # 创建普通组件
     comp = Component()
     
     print(f"✅ 创建了普通组件")
-    print(f"   是否有 cleanup 方法: {hasattr(comp, 'cleanup')}")
     print(f"   是否有 unmount 方法: {hasattr(comp, 'unmount')}")
     print(f"   是否有 mount 方法: {hasattr(comp, 'mount')}")
     
-    if hasattr(comp, 'cleanup'):
-        print(f"   ✅ cleanup 方法存在")
+    if hasattr(comp, 'unmount'):
+        print(f"   ✅ unmount 方法存在")
         
-        # 测试调用 cleanup
-        print("\n🔄 调用 cleanup 方法...")
+        # 测试调用 unmount
+        print("\n🔄 调用 unmount 方法...")
         try:
-            comp.cleanup()
-            print(f"   ✅ cleanup 方法调用成功")
+            comp.unmount()
+            print(f"   ✅ unmount 方法调用成功")
         except Exception as e:
-            print(f"   ❌ cleanup 方法调用失败: {e}")
+            print(f"   ❌ unmount 方法调用失败: {e}")
     else:
-        print(f"   ❌ cleanup 方法不存在")
+        print(f"   ❌ unmount 方法不存在")
     
     print("\n" + "=" * 60)
 
@@ -68,9 +67,9 @@ def test_reactive_subscription_cleanup():
         set_count(1)
         print(f"   更新后文本: {text_comp.text}")
         
-        # 调用 cleanup
-        print("\n🔄 调用 cleanup 方法...")
-        text_comp.cleanup()
+        # 调用 unmount
+        print("\n🔄 调用 unmount 方法...")
+        text_comp.unmount()
         
         final_count = len(text_comp._reactive_subscriptions)
         print(f"   清理后订阅数量: {final_count}")
@@ -93,5 +92,5 @@ def test_reactive_subscription_cleanup():
 
 
 if __name__ == "__main__":
-    test_cleanup_method_exists()
+    test_unmount_method_exists()
     test_reactive_subscription_cleanup()

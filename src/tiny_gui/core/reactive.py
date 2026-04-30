@@ -148,6 +148,10 @@ def create_signal(initial_value: T) -> Tuple[Callable[[], T], Callable[[Union[T,
     def getter() -> T:
         return node.get_value()
     
+    # ✅ 添加标识，方便识别这是 Signal getter
+    getter._is_reactive_getter = True  # type: ignore
+    getter._reactive_type = 'signal'  # type: ignore
+    
     def setter(new_value: Union[T, Callable[[T], T]]):
         if callable(new_value):
             # 如果是函数，调用它获取新值
@@ -262,6 +266,10 @@ def create_computed(compute_fn: Callable[[], T]) -> Callable[[], T]:
     def getter() -> T:
         return node.get_value()
     
+    # ✅ 添加标识，方便识别这是 Computed getter
+    getter._is_reactive_getter = True  # type: ignore
+    getter._reactive_type = 'computed'  # type: ignore
+    
     return getter
 
 class EffectNode(Owner):
@@ -365,10 +373,64 @@ signal = create_signal
 computed = create_computed
 effect = create_effect
 
+
+def is_reactive(value: Any) -> bool:
+    """
+    判断一个值是否是响应式的（Signal 或 Computed getter）
+    
+    Args:
+        value: 要检查的值
+        
+    Returns:
+        如果是响应式 getter 返回 True，否则返回 False
+        
+    使用示例：
+        count, _ = create_signal(0)
+        double = create_computed(lambda: count() * 2)
+        
+        is_reactive(count)   # True
+        is_reactive(double)  # True
+        is_reactive("hello") # False
+        is_reactive(123)     # False
+        is_reactive(lambda: 1) # False (普通 lambda 不是响应式)
+    """
+    if not callable(value):
+        return False
+    
+    # ✅ 检查是否有响应式标识
+    return getattr(value, '_is_reactive_getter', False)
+
+
+def get_reactive_type(value: Any) -> Optional[str]:
+    """
+    获取响应式值的类型
+    
+    Args:
+        value: 要检查的值
+        
+    Returns:
+        'signal' 或 'computed'，如果不是响应式则返回 None
+        
+    使用示例：
+        count, _ = create_signal(0)
+        double = create_computed(lambda: count() * 2)
+        
+        get_reactive_type(count)   # 'signal'
+        get_reactive_type(double)  # 'computed'
+        get_reactive_type("hello") # None
+    """
+    if not is_reactive(value):
+        return None
+    
+    return getattr(value, '_reactive_type', None)
+
+
 __all__ = [
     'create_signal',
     'create_computed', 
     'create_effect',
+    'is_reactive',      # ✅ 新增：判断是否是响应式
+    'get_reactive_type', # ✅ 新增：获取响应式类型
     # 别名
     'signal',
     'computed',

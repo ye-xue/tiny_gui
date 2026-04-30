@@ -25,7 +25,6 @@ class Text(Component):
         }
     }
 
-
     @property
     def text(self):
         return self._text
@@ -101,7 +100,6 @@ class Text(Component):
         self.mark_layout_dirty()
         self._trigger_repaint()
 
-
     def __init__(
         self,
         text: str = "",
@@ -118,19 +116,16 @@ class Text(Component):
         wrap: bool = False,  # ✅ 是否启用自动换行（默认false，对齐Flutter的softWrap行为）
         selectable: bool = True,
     ):
-        # ✅ 先调用父类初始化，确保所有基础属性已设置
-        super().__init__()
-        
-        # ✅ 直接设置私有属性，避免触发 setter 中的副作用（此时父类还未完全初始化）
-        self.text = text
-        self.type = type
-        self.size = size
-        self.font_size = font_size
-        self.bold = bold
-        self.max_width = max_width
-        self.wrap = wrap
+        # ✅ 调用父类初始化，基类会自动处理响应式属性订阅
+        super().__init__(text=text,
+                         type=type,
+                         size=size,
+                         font_size=font_size,
+                         bold=bold,
+                         max_width=max_width,
+                         wrap=wrap)
         self.selectable = selectable
-        
+
         # 缓存（初始化时直接设置，不需要通过 set_prop）
         self._measured_size = None  # 缓存测量的文本大小
         self._lines = []  # ✅ 缓存分行后的文本行
@@ -241,7 +236,7 @@ class Text(Component):
             # 1. 如果有空格，按空格分割（英文单词）
             # 2. 如果没有空格，但包含中文，按字符分割（中文每个字符独立）
             # 3. 如果没有空格且不含中文，保持为完整字符串（数字、字母等）
-            
+
             if ' ' in paragraph:
                 # 有空格，按空格分割
                 words = paragraph.split(' ')
@@ -358,7 +353,6 @@ class Text(Component):
 
         self._measured_size = (total_width, total_height)
         return self._measured_size
-
 
     def _get_text(self) -> str:
         """获取实际文本字符串"""
@@ -766,14 +760,15 @@ class Text(Component):
             end = max(self.selection_start, self.selection_end)
 
             # ✅ 收集所有选中字符的位置信息，按行分组
-            line_selections = {}  # {line_idx: [(char_x, char_width, char_height), ...]}
+            # {line_idx: [(char_x, char_width, char_height), ...]}
+            line_selections = {}
             current_y = self.y + padding_y
             char_index = 0
 
             for line_idx, line in enumerate(self._lines):
                 if line:  # 非空行
                     line_width, line_height = context.measure_text(line, font)
-                    
+
                     if line_idx not in line_selections:
                         line_selections[line_idx] = []
 
@@ -781,7 +776,8 @@ class Text(Component):
                     for i, char in enumerate(line):
                         char_before = line[:i]
                         char_width, _ = context.measure_text(char, font)
-                        char_start_x, _ = context.measure_text(char_before, font)
+                        char_start_x, _ = context.measure_text(
+                            char_before, font)
 
                         if start <= char_index < end:
                             line_selections[line_idx].append({
@@ -808,7 +804,7 @@ class Text(Component):
 
                 # 按 x 坐标排序
                 chars.sort(key=lambda c: c['x'])
-                
+
                 # 合并连续的字符
                 current_rect_start = chars[0]['x']
                 current_rect_width = chars[0]['width']
@@ -819,7 +815,8 @@ class Text(Component):
                     char = chars[i]
                     # 如果字符连续（x坐标接近），扩展矩形宽度
                     if abs(char['x'] - (current_rect_start + current_rect_width)) < 2:
-                        current_rect_width = char['x'] + char['width'] - current_rect_start
+                        current_rect_width = char['x'] + \
+                            char['width'] - current_rect_start
                     else:
                         # 绘制当前矩形并开始新矩形
                         sel_rect = Rect(
@@ -829,7 +826,7 @@ class Text(Component):
                             current_rect_height
                         )
                         context.draw_rectangle(sel_rect, fill_color=sel_color)
-                        
+
                         current_rect_start = char['x']
                         current_rect_width = char['width']
                         current_rect_y = char['y']
