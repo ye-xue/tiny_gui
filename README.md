@@ -9,9 +9,9 @@
 - 📐 **Flutter 风格布局** - 约束布局系统，逻辑像素自适应
 - 🎯 **设计令牌体系** - 8 大令牌系统，100+ 设计变量，IDE 智能提示
 - ⚡ **SolidJS 风格响应式** - 函数式 API，细粒度更新，自动依赖追踪
-- 🔧 **h 函数声明式 UI** - 自动识别响应式属性，混合使用普通组件
+- 🔧 **响应式组件** - 直接传入 Signal getter，自动订阅和更新
 - 🌱 **生命周期管理** - before_mount/on_mount/on_unmount，资源自动清理
-- 🚀 **声明式开发** - ForEach、Conditional 等控制流组件
+- 🚀 **声明式开发** - ForEach、Show、Switch 等控制流组件
 - 🎭 **主题切换** - 浅色/深色/自定义主题动态切换
 - 🔌 **零耦合架构** - Window 不依赖具体组件，易于扩展
 - 🖱️ **统一坐标系统** - WindowManager 自动转换鼠标坐标
@@ -33,7 +33,7 @@
   - [组件尺寸枚举 (ComponentSize)](#组件尺寸枚举-componentsize-)
 - [⚡ 响应式系统](#-响应式系统)
   - [SolidJS 风格 API](#solidjs-风格-api)
-  - [h 函数声明式 UI](#h-函数声明式-ui)
+  - [响应式组件](#响应式组件)
 - [🌱 生命周期](#-生命周期)
 - [🧭 路由系统](#-路由系统)
 - [📚 API 参考](#-api-参考)
@@ -59,10 +59,6 @@ python examples/demo_all_components.py
 
 # SolidJS 风格响应式示例（推荐）⭐
 python examples/demo_solidjs_style.py
-
-# h 函数示例（推荐）⭐
-python examples/demo_h_simple.py
-python examples/demo_h_mixed.py
 
 # 生命周期示例（推荐）
 python examples/demo_lifecycle.py
@@ -545,72 +541,28 @@ set_count(3)
 print(quadruple())  # 12 (3 * 2 * 2)
 ```
 
-### h 函数声明式 UI
+### 响应式 UI
 
-`h` 函数是 Tiny GUI 提供的声明式 UI 构建工具，能够**自动识别响应式属性**并建立细粒度订阅。
-
-#### 基础用法
+Tiny GUI 的组件**直接支持响应式属性**，只需将 Signal getter 传给组件即可：
 
 ```python
-from tiny_gui import h, create_signal
+from tiny_gui import create_signal
 from tiny_gui.ui import Window, Column, Text, Button
 
 count, set_count = create_signal(0)
 
-window = h(Window,
+window = Window(
     title="Counter",
     width=400,
     height=300,
     children=[
-        h(Column,
-            padding=20,
-            children=[
-                # ✅ 响应式属性 - 自动订阅 count
-                h(Text, text=count, font_size=24),
-                
-                # ✅ 普通属性 - 直接设置
-                h(Button,
-                    text="+1",
-                    on_click=lambda: set_count(count() + 1)
-                )
-            ]
-        )
-    ]
-)
-
-window.run()
-```
-
-#### 混合使用（推荐）⭐
-
-h 函数支持**混合使用普通组件对象**，不需要每个子组件都用 h() 包裹：
-
-```python
-from tiny_gui import h, create_signal
-from tiny_gui.ui import Window, Column, Text, Button, SizedBox
-
-count, set_count = create_signal(0)
-
-window = h(Window,
-    title="Mixed Usage",
-    width=400,
-    height=300,
-    children=[
-        # ✅ 直接使用普通 Column 组件
         Column(
             padding=20,
             children=[
-                # ✅ 普通文本不需要 h
-                Text(text="计数器", font_size=18),
+                # ✅ 响应式文本 - 直接传入 Signal getter
+                Text(text=count, font_size=24),
                 
-                SizedBox(height=10),
-                
-                # ✅ 只有需要响应式的才用 h
-                h(Text, text=count, font_size=32, bold=True),
-                
-                SizedBox(height=10),
-                
-                # ✅ 普通按钮不需要 h
+                # ✅ 普通按钮
                 Button(
                     text="+1",
                     on_click=lambda: set_count(count() + 1)
@@ -626,28 +578,16 @@ window.run()
 #### 工作原理
 
 1. **自动识别响应式属性**：
-   - h 函数检测哪些属性是 callable（getter 函数）
+   - 组件在初始化时检测哪些属性传入了 callable（Signal/Computed getter）
    - 排除事件处理器（`on_*` 开头的属性）
 
 2. **创建细粒度订阅**：
    - 为每个响应式属性创建独立的 effect
    - 数据变化时只更新对应的组件属性
 
-3. **调用组件的属性更新钩子**：
-   - h 函数调用组件的 `on_property_update(prop_name, old_value, new_value)` 方法
-   - 组件自己决定如何处理属性更新（清除缓存、标记布局脏、触发重绘等）
-   - **h 函数不依赖具体组件的实现细节**，符合组件自治原则
-
-4. **组件自治设计**：
-   ```python
-   # Component 基类提供统一接口
-   class Component:
-       def on_property_update(self, prop_name, old_value, new_value):
-           # 默认实现：标记布局脏并触发重绘
-           if hasattr(self, 'mark_layout_dirty'):
-               self.mark_layout_dirty()
-           if hasattr(self, '_trigger_repaint'):
-               self._trigger_repaint()
+3. **自动触发重绘**：
+   - 属性更新时自动调用 `_trigger_repaint()`
+   - 布局相关属性更新时自动调用 `mark_layout_dirty()`
    
    # Text 组件重写以处理缓存
    class Text(Component):
@@ -660,38 +600,24 @@ window.run()
 
 #### 最佳实践
 
-✅ **需要用 h 的情况**：
-- 组件有响应式属性（getter 函数）
+✅ **推荐使用响应式组件的情况**：
+- 组件有响应式属性（Signal/Computed getter）
 - 需要自动订阅数据变化
 
-❌ **不需要用 h 的情况**：
-- 组件所有属性都是静态值
-- 组件没有响应式数据
-
 ```python
-# ❌ 不推荐：不必要的 h 调用
-h(Column,
-    children=[
-        h(Text, text="Hello"),  # 静态文本，不需要 h
-        h(SizedBox, height=10),  # 静态尺寸，不需要 h
-    ]
-)
-
-# ✅ 推荐：只在需要的地方用 h
+# ✅ 推荐：直接传入 Signal getter，自动订阅
 Column(
     children=[
         Text(text="Hello"),      # 静态文本
         SizedBox(height=10),     # 静态尺寸
-        h(Text, text=count),     # ✅ 响应式文本，需要 h
+        Text(text=count),        # ✅ 响应式文本，自动订阅
     ]
 )
 ```
 
 **详细文档：**
 - [SolidJS 风格响应式示例](examples/demo_solidjs_style.py) ⭐
-- [h 函数简单示例](examples/demo_h_simple.py) ⭐
-- [h 函数混合使用示例](examples/demo_h_mixed.py) ⭐
-- [h 函数完整指南](docs/GUIDE_h_function.md)
+- [简单响应式示例](examples/demo_reactive_simple.py)
 
 ---
 
@@ -980,7 +906,7 @@ toggle_dark_mode()
 ### 响应式 API
 
 ```python
-from tiny_gui import create_signal, create_computed, create_effect, h
+from tiny_gui import create_signal, create_computed, create_effect
 
 # 创建信号（返回 getter, setter）
 count, set_count = create_signal(0)
@@ -998,11 +924,11 @@ double = create_computed(lambda: count() * 2)
 # 副作用（自动追踪依赖）
 cleanup = create_effect(lambda: print(count()))
 
-# h 函数 - 声明式 UI
-window = h(Window,
+# 响应式 UI - 直接传入 Signal getter
+window = Window(
     title="App",
     children=[
-        h(Text, text=count)  # 自动订阅响应式属性
+        Text(text=count)  # 自动订阅响应式属性
     ]
 )
 ```
@@ -1092,7 +1018,6 @@ tiny_gui/
 ├── src/tiny_gui/
 │   ├── core/              # 核心模块
 │   │   ├── reactive.py           # SolidJS 风格响应式系统 ⭐
-│   │   ├── h_function.py         # h 函数声明式 UI ⭐
 │   │   ├── router.py             # 路由系统
 │   │   ├── timer_manager.py      # 定时器管理
 │   │   └── zindex.py             # Z 轴管理
@@ -1110,8 +1035,7 @@ tiny_gui/
 │       └── router_view.py # 路由视图组件
 ├── examples/              # 示例代码
 │   ├── demo_solidjs_style.py  # SolidJS 响应式示例 ⭐
-│   ├── demo_h_simple.py       # h 函数简单示例 ⭐
-│   ├── demo_h_mixed.py        # h 函数混合使用示例 ⭐
+│   ├── demo_reactive_simple.py # 简单响应式示例
 │   ├── demo_router.py         # 路由系统完整示例 ⭐
 │   ├── demo_lifecycle.py      # 生命周期示例
 │   └── demo_reactive.py       # 旧版响应式示例（兼容）
@@ -1170,7 +1094,7 @@ Tiny GUI 采用现代化的架构设计：
 3. **渲染系统** - 三层架构，自动 DPI 缩放
 4. **事件系统** - 冒泡机制，逻辑像素坐标
 5. **响应式系统** - SolidJS 风格函数式 API，细粒度更新 ⭐
-6. **h 函数** - 声明式 UI 构建，自动识别响应式属性 ⭐
+6. **响应式组件** - 直接传入 Signal getter，自动订阅和更新 ⭐
 7. **生命周期** - 三阶段管理，资源自动清理
 8. **路由系统** - 页面导航、参数传递、路由守卫、历史记录
 
@@ -1180,7 +1104,7 @@ Tiny GUI 采用现代化的架构设计：
 - ✅ **易维护** - 零耦合架构，组件自治
 - ✅ **高性能** - 批量布局更新，双缓冲渲染
 - ✅ **类型安全** - 完整的类型提示，IDE 智能提示
-- ✅ **现代 API** - SolidJS 风格响应式，h 函数声明式 UI
+- ✅ **现代 API** - SolidJS 风格响应式，简洁直观的组件用法
 
 ---
 

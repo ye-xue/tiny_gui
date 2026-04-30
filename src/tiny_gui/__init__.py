@@ -20,7 +20,7 @@
 """
 
 # ==================== 核心模块 ====================
-from .core import create_signal, create_computed, create_effect, signal, computed, effect, h
+from .core import create_signal, create_computed, create_effect, signal, computed, effect
 
 # ==================== UI组件 ====================
 from .ui import (
@@ -55,9 +55,6 @@ __all__ = [
     # SolidJS 风格响应式系统
     'create_signal', 'create_computed', 'create_effect',
     'signal', 'computed', 'effect',  # 别名
-    
-    # h 函数
-    'h',
     
     # UI基础
     'Component', 'BoxConstraints',

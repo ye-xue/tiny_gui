@@ -7,7 +7,7 @@
 import sys
 sys.path.insert(0, 'src')
 
-from tiny_gui import create_signal, h
+from tiny_gui import create_signal
 from tiny_gui.ui.display.text import Text
 from tiny_gui.ui.layouts.column import Column
 
@@ -22,8 +22,8 @@ def test_on_property_update_hook():
     # 创建响应式信号
     count, set_count = create_signal(0)
     
-    # 使用 h 函数创建组件
-    text_comp = h(Text, text=count, font_size=24)
+    # 创建组件（直接传入 Signal getter）
+    text_comp = Text(text=count, font_size=24)
     
     print(f"✅ 初始值: {text_comp.text}")
     assert text_comp.text == 0
@@ -39,7 +39,7 @@ def test_on_property_update_hook():
     assert text_comp._lines == [], "Text 组件的行缓存应该被清除"
     
     print("\n✅ 所有测试通过！")
-    print("- h 函数正确调用了组件的 on_property_update 方法")
+    print("- 响应式组件正确调用了组件的 on_property_update 方法")
     print("- Text 组件正确清除了测量缓存")
     print("- 组件基类提供了统一的属性更新接口")
 
@@ -70,8 +70,8 @@ def test_custom_component_override():
     # 创建响应式信号
     value, set_value = create_signal("initial")
     
-    # 使用 h 函数创建自定义组件
-    custom = h(CustomText, text=value)
+    # 创建自定义组件（直接传入 Signal getter）
+    custom = CustomText(text=value)
     
     print(f"✅ 初始值: {custom.text}")
     assert custom.text == "initial"
@@ -101,7 +101,7 @@ if __name__ == "__main__":
     print("🎉 所有测试完成！")
     print("=" * 60)
     print("\n架构优势：")
-    print("1. ✅ h 函数不依赖具体组件的实现细节")
+    print("1. ✅ 响应式系统不依赖具体组件的实现细节")
     print("2. ✅ 组件基类提供统一的属性更新接口")
     print("3. ✅ 子类可以自定义属性更新逻辑")
     print("4. ✅ 符合开闭原则和单一职责原则")

@@ -13,23 +13,20 @@
 
 ## 🎯 设计理念
 
-Tiny GUI 的控制流组件采用**直接实例化**的设计，而不是通过 `h()` 函数创建。
+Tiny GUI 的控制流组件采用**直接实例化**的设计。
 
-### 为什么不需要 h()？
+### 使用方式
 
 ```python
-# ✅ 推荐：直接使用（不需要 h）
-Show(_when=lambda: show_details(), children=[...])
-
-# ⚠️ 也可以用 h，但不必要
-h(Show, _when=lambda: show_details(), children=[...])
+# ✅ 推荐：直接实例化
+Show(when=lambda: show_details(), children=[...])
 ```
 
 **原因：**
 
 1. **内部管理响应式**：控制流组件通过 `create_effect` 自己订阅响应式状态
-2. **参数不是响应式属性**：`_when`、`_each` 等是普通 callable，不会被 h 函数处理
-3. **动态子组件管理**：组件自己负责添加/移除子组件，不依赖 h 的更新机制
+2. **参数是普通 callable**：`when`、`each` 等是普通函数，不是 Signal getter
+3. **动态子组件管理**：组件自己负责添加/移除子组件，不依赖外部更新机制
 
 ---
 
@@ -212,14 +209,12 @@ set_todos([t for t in todos() if t['id'] != 2])
 
 ## 💡 最佳实践
 
-### 1. 直接使用，不用 h()
+### 1. 直接实例化控制流组件
 
 ```python
 # ✅ 推荐
 Show(when=lambda: condition(), children=[...])
-
-# ⚠️ 不必要
-h(Show, when=lambda: condition(), children=[...])
+ForEach(each=lambda: items(), render=lambda item: Text(text=item))
 ```
 
 ### 2. 嵌套控制流
@@ -329,23 +324,9 @@ ForEach(each=lambda: items(), render=lambda item: Text(text=item))
 
 ## ⚠️ 常见问题
 
-### Q: 为什么参数不用 `_` 前缀？
+### Q: 为什么参数名不用 `_` 前缀？
 
-A: 因为控制流组件直接实例化使用，不需要 `h()` 包裹，所以不存在 "h 函数误判为响应式属性" 的问题。使用正常的参数名更优雅、更符合 Python 风格。
-
-### Q: 可以混合使用 h() 和直接实例化吗？
-
-A: 可以，但不推荐。建议统一使用直接实例化的方式。
-
-```python
-# 可以但不推荐
-Column(
-    children=[
-        h(Text, text="标题"),
-        Show(_when=lambda: cond(), children=[Text(text="详情")])
-    ]
-)
-```
+A: 控制流组件直接实例化使用，使用正常的参数名更优雅、更符合 Python 风格。
 
 ### Q: 性能如何？
 

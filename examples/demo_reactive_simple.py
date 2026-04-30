@@ -1,13 +1,13 @@
 """
 简单的响应式示例 - 只有 Window 和 Text
 
-演示如何使用 h 函数创建响应式文本组件
+演示如何创建响应式文本组件
 """
 import sys
 sys.path.insert(0, 'src')
 
 from tiny_gui.ui import Window, Column, Text
-from tiny_gui.core import h, create_signal
+from tiny_gui.core import create_signal
 
 
 def main():
@@ -18,8 +18,8 @@ def main():
     counter, set_counter = create_signal(0)
     message, set_message = create_signal("Hello, Reactive World!")
     
-    # ✅ 使用 h 函数创建响应式组件
-    # text 属性会自动订阅 signal，当值变化时自动更新 UI
+    # ✅ 创建响应式组件
+    # text 属性支持传入 Signal getter，当值变化时自动更新 UI
     content = Column(
         spacing=15,
         children=[
@@ -27,13 +27,13 @@ def main():
             Text(text="📊 响应式计数器", bold=True),
             
             # 显示当前计数（响应式）
-            h(Text, text=lambda: f"当前计数: {counter()}"),
+            Text(text=lambda: f"当前计数: {counter()}"),
             
             # 显示双倍计数（计算属性）
-            h(Text, text=lambda: f"双倍计数: {counter() * 2}"),
+            Text(text=lambda: f"双倍计数: {counter() * 2}"),
             
             # 显示消息（响应式）
-            h(Text, text=message),
+            Text(text=message),
             
             # 说明文字
             Text(text="\n💡 提示：在控制台输入以下命令测试："),

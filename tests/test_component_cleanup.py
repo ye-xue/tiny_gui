@@ -6,7 +6,7 @@ import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
-from tiny_gui import create_signal, h
+from tiny_gui import create_signal
 from tiny_gui.ui.core import Component
 
 
@@ -53,8 +53,8 @@ def test_reactive_subscription_cleanup():
     # 创建响应式信号
     count, set_count = create_signal(0)
     
-    # 使用 h 函数创建响应式组件
-    text_comp = h(Text, text=count)
+    # 创建响应式文本组件（直接传入 Signal getter）
+    text_comp = Text(text=count)
     
     print(f"✅ 创建了响应式文本组件")
     print(f"   初始文本: {text_comp.text}")

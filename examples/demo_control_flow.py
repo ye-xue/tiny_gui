@@ -4,14 +4,14 @@
 展示如何使用 Show、Switch、ForEach 组件实现动态渲染。
 这些组件会订阅响应式状态，当数据变化时自动更新 UI。
 
-注意：控制流组件可以直接使用，不需要 h() 包裹！
+注意：控制流组件直接实例化使用！
 """
 import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 from tiny_gui.ui.control_flow import Show, Switch, ForEach
 from tiny_gui.ui import Window, Column, Row, Text, Button, SizedBox
-from tiny_gui.core import create_signal, h
+from tiny_gui.core import create_signal
 
 
 
@@ -30,37 +30,37 @@ def example_1_show():
         width=500,
         height=400,
         children=[
-            h(Column,
+            Column(
                 padding=30,
                 children=[
-                    h(Text, text="🎭 Show 组件 - 条件渲染", font_size=20, bold=True),
-                    h(SizedBox, height=20),
+                    Text(text="🎭 Show 组件 - 条件渲染", font_size=20, bold=True),
+                    SizedBox(height=20),
 
-                    # ✅ 直接使用 Show 组件（不需要 h()）
+                    # ✅ 直接使用 Show 组件
                     Show(
                         when=lambda: show_details(),
                         child=Column(
                             children=[
-                                h(Text, text="这是详细信息",
+                                Text(text="这是详细信息",
                                   type="info", font_size=16),
-                                h(SizedBox, height=10),
-                                h(Text,
-                                  text=f"当前计数: {count()}", font_size=18),
+                                SizedBox(height=10),
+                                Text(
+                                  text=lambda: f"当前计数: {count()}", font_size=18),
                             ]
                         )
                     ),
 
-                    h(SizedBox, height=20),
+                    SizedBox(height=20),
 
-                    h(Row,
+                    Row(
                         children=[
-                            h(Button,
+                            Button(
                                 text=lambda: "隐藏详情" if show_details() else "显示详情",
                                 on_click=lambda: set_show_details(
                                     not show_details())
                               ),
-                            h(SizedBox, width=10),
-                            h(Button,
+                            SizedBox(width=10),
+                            Button(
                                 text="+1",
                                 on_click=lambda: set_count(count() + 1)
                               ),
@@ -95,46 +95,46 @@ def example_2_switch():
             set_status("success" if random.random() > 0.3 else "error")
         threading.Thread(target=load, daemon=True).start()
 
-    window = h(Window,
+    window = Window(
                title="Switch 组件示例",
                width=500,
                height=400,
                children=[
-                   h(Column,
+                   Column(
                      padding=30,
                      children=[
-                         h(Text, text="🔄 Switch 组件 - 多分支",
+                         Text(text="🔄 Switch 组件 - 多分支",
                            font_size=20, bold=True),
-                         h(SizedBox, height=20),
+                         SizedBox(height=20),
 
-                         # ✅ 直接使用 Switch 组件（不需要 h()）
+                         # ✅ 直接使用 Switch 组件
                          Switch(
                              cases=[
                                  (lambda: status() == "loading", [
-                                     h(Text, text="⏳ 加载中...",
+                                     Text(text="⏳ 加载中...",
                                        type="info", font_size=18),
                                  ]),
                                  (lambda: status() == "success", [
-                                     h(Text, text="✅ 加载成功！",
+                                     Text(text="✅ 加载成功！",
                                        type="success", font_size=18),
                                  ]),
                                  (lambda: status() == "error", [
-                                     h(Text, text="❌ 加载失败",
+                                     Text(text="❌ 加载失败",
                                        type="danger", font_size=18),
                                  ]),
                                  (None, [  # else 分支
-                                     h(Text, text="未知状态",
+                                     Text(text="未知状态",
                                        type="warning", font_size=18),
                                  ]),
                              ]
                          ),
 
-                         h(SizedBox, height=20),
+                         SizedBox(height=20),
 
-                         h(Text, text=f"当前状态: {status()}", font_size=14),
-                         h(SizedBox, height=10),
+                         Text(text=lambda: f"当前状态: {status()}", font_size=14),
+                         SizedBox(height=10),
 
-                         h(Button,
+                         Button(
                            text="重新加载",
                            on_click=simulate_loading
                            ),
@@ -179,43 +179,43 @@ def example_3_foreach():
     def remove_completed():
         set_todos([t for t in todos() if not t['done']])
 
-    window = h(Window,
+    window = Window(
                title="ForEach 组件示例",
                width=500,
                height=500,
                children=[
-                   h(Column,
+                   Column(
                      padding=30,
                      children=[
-                         h(Text, text="📋 ForEach 组件 - 列表渲染",
+                         Text(text="📋 ForEach 组件 - 列表渲染",
                            font_size=20, bold=True),
-                         h(SizedBox, height=20),
+                         SizedBox(height=20),
 
-                         # ✅ 直接使用 ForEach 组件（不需要 h()）
+                         # ✅ 直接使用 ForEach 组件
                          ForEach(
                              each=lambda: todos(),
                              key=lambda item: item['id'],
                              render=lambda item: Row(
                                  children=[
-                                     h(Text,
-                                       text=f"{'✓' if item['done'] else '○'} {item['text']}",
+                                     Text(
+                                       text=lambda: f"{'✓' if item['done'] else '○'} {item['text']}",
                                        font_size=16
                                        ),
                                  ]
                              )
                          ),
 
-                         h(SizedBox, height=20),
+                         SizedBox(height=20),
 
-                         h(Text, text=f"共 {len(todos())} 个任务",
+                         Text(text=lambda: f"共 {len(todos())} 个任务",
                            font_size=14, type="info"),
-                         h(SizedBox, height=10),
+                         SizedBox(height=10),
 
-                         h(Row,
+                         Row(
                            children=[
-                               h(Button, text="添加任务", on_click=add_todo),
-                               h(SizedBox, width=10),
-                               h(Button, text="删除已完成", on_click=remove_completed),
+                               Button(text="添加任务", on_click=add_todo),
+                               SizedBox(width=10),
+                               Button(text="删除已完成", on_click=remove_completed),
                            ]
                            ),
                      ]
@@ -252,16 +252,16 @@ def example_4_nested_control_flow():
         (filter_type() == "completed" and item['done'])
     ]
 
-    window = h(Window,
+    window = Window(
                title="嵌套控制流示例",
                width=500,
                height=500,
                children=[
-                   h(Column,
+                   Column(
                      padding=30,
                      children=[
-                         h(Text, text="🎯 嵌套控制流", font_size=20, bold=True),
-                         h(SizedBox, height=20),
+                         Text(text="🎯 嵌套控制流", font_size=20, bold=True),
+                         SizedBox(height=20),
 
                          # 外层：条件显示列表
                          Show(
@@ -272,33 +272,33 @@ def example_4_nested_control_flow():
                                      each=filtered_items,
                                      key=lambda item: item['id'],
                                      render=lambda item: Text(
-                                         text=f"{'✓' if item['done'] else '○'} {item['text']}"
+                                         text=lambda: f"{'✓' if item['done'] else '○'} {item['text']}"
                                      )
                                  ),
                              ]
                          ),
 
-                         h(SizedBox, height=20),
+                         SizedBox(height=20),
 
-                         h(Row,
+                         Row(
                            children=[
-                               h(Button,
+                               Button(
                                  text=lambda: "隐藏列表" if show_list() else "显示列表",
                                  on_click=lambda: set_show_list(
                                      not show_list())
                                  ),
-                               h(SizedBox, width=10),
-                               h(Button, text="全部",
+                               SizedBox(width=10),
+                               Button(text="全部",
                                    on_click=lambda: set_filter_type("all")),
-                               h(Button, text="未完成",
+                               Button(text="未完成",
                                    on_click=lambda: set_filter_type("active")),
-                               h(Button, text="已完成",
+                               Button(text="已完成",
                                    on_click=lambda: set_filter_type("completed")),
                            ]
                            ),
 
-                         h(SizedBox, height=10),
-                         h(Text,
+                         SizedBox(height=10),
+                         Text(
                            text=lambda: f"显示 {len(filtered_items())} / {len(items())} 项",
                            font_size=14,
                            type="info"

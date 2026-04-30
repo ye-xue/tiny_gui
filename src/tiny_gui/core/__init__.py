@@ -4,7 +4,6 @@ GUI框架核心模块
 """
 
 from .reactive import create_signal, create_computed, create_effect, signal, computed, effect
-from .h_function import h
 from .router import Router, RouteConfig, RouteRecord
 from .focus_manager import FocusManager
 from .zindex import ZIndexManager
@@ -20,9 +19,6 @@ __all__ = [
     'signal',
     'computed',
     'effect',
-    
-    # h 函数 - 声明式 UI 构建
-    'h',                # 类似 Vue/React 的 h 函数
     
     # 路由系统
     'Router',

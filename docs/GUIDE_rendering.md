@@ -43,7 +43,7 @@ create_effect 回调执行
 
 **关键代码位置：**
 - `src/tiny_gui/core/reactive.py` - SignalNode.set_value() 和 EffectNode.execute()
-- `src/tiny_gui/core/h_function.py` - _update_component_prop()
+- `src/tiny_gui/ui/core.py` - Component._auto_subscribe_reactive_props()
 
 ---
 

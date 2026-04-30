@@ -6,7 +6,7 @@ import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
-from tiny_gui import create_signal, h
+from tiny_gui import create_signal
 from tiny_gui.ui import Window, Column, Text, Button
 
 
@@ -20,8 +20,8 @@ def test_reactive_cleanup():
     # 创建响应式信号
     count, set_count = create_signal(0)
     
-    # 使用 h 函数创建响应式组件
-    text_comp = h(Text, text=count)
+    # 创建响应式文本组件（直接传入 Signal getter）
+    text_comp = Text(text=count)
     
     print(f"✅ 创建了响应式文本组件")
     print(f"   初始文本: {text_comp.text}")
@@ -53,8 +53,8 @@ def test_reactive_cleanup():
     print("\n" + "=" * 60)
 
 
-def test_h_function_with_window():
-    """测试 Window 中使用 h 函数创建的组件"""
+def test_window_with_reactive_components():
+    """测试 Window 中使用响应式组件"""
     
     print("\n" + "=" * 60)
     print("测试 Window 中的响应式组件")
@@ -63,16 +63,16 @@ def test_h_function_with_window():
     count, set_count = create_signal(0)
     
     # 创建包含响应式组件的窗口
-    window = h(Window,
+    window = Window(
         title="响应式测试",
         width=400,
         height=300,
         children=[
-            h(Column,
+            Column(
                 padding=20,
                 children=[
-                    h(Text, text=count),
-                    h(Button, 
+                    Text(text=count),
+                    Button( 
                         text="+1",
                         on_click=lambda: set_count(count() + 1)
                     )
@@ -102,4 +102,4 @@ def test_h_function_with_window():
 
 if __name__ == "__main__":
     test_reactive_cleanup()
-    test_h_function_with_window()
+    test_window_with_reactive_components()

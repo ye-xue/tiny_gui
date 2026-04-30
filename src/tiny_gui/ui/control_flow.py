@@ -4,7 +4,7 @@
 提供类似 Vue v-if/v-for 的功能，但基于 Tiny GUI 的响应式系统。
 这些组件会订阅响应式状态，当条件或数据变化时自动更新渲染结果。
 
-注意：控制流组件直接实例化使用，不需要 h() 包裹。
+注意：控制流组件直接实例化使用。
 """
 
 from typing import Callable, List, Any, Optional

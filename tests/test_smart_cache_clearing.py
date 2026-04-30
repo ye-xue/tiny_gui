@@ -7,7 +7,7 @@
 import sys
 sys.path.insert(0, 'src')
 
-from tiny_gui import create_signal, h
+from tiny_gui import create_signal
 from tiny_gui.ui.core import Component
 
 
@@ -33,8 +33,8 @@ def test_base_class_auto_cache_clearing():
     # 创建响应式信号
     text_value, set_text = create_signal("initial")
     
-    # 使用 h 函数创建组件
-    comp = h(CachedComponent, text=text_value)
+    # 创建组件（直接传入 Signal getter）
+    comp = CachedComponent(text=text_value)
     
     # 手动设置缓存
     comp.setup_cache()
@@ -87,8 +87,8 @@ def test_font_size_cache_clearing():
     # 创建响应式信号
     size_value, set_size = create_signal(14)
     
-    # 使用 h 函数创建组件
-    comp = h(CachedComponent, font_size=size_value)
+    # 创建组件（直接传入 Signal getter）
+    comp = CachedComponent(font_size=size_value)
     
     # 手动设置缓存
     comp.setup_cache()
@@ -130,8 +130,8 @@ def test_width_height_cache_clearing():
     # 创建响应式信号
     width_value, set_width = create_signal(100)
     
-    # 使用 h 函数创建组件
-    comp = h(CachedComponent, width=width_value)
+    # 创建组件（直接传入 Signal getter）
+    comp = CachedComponent(width=width_value)
     
     # 手动设置缓存
     comp.setup_cache()
@@ -173,8 +173,8 @@ def test_non_cached_props_no_clearing():
     # 创建响应式信号
     custom_value, set_custom = create_signal("value")
     
-    # 使用 h 函数创建组件
-    comp = h(CachedComponent, custom_prop=custom_value)
+    # 创建组件（直接传入 Signal getter）
+    comp = CachedComponent(custom_prop=custom_value)
     
     # 手动设置缓存
     comp.setup_cache()

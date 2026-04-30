@@ -6,16 +6,15 @@ import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
-from tiny_gui import create_signal, h
+from tiny_gui import create_signal
 from tiny_gui.ui import Window, Column, Text, Button
 
 
 class TestComponent(Text):
     """测试组件 - 跟踪生命周期调用"""
     
-    def __init__(self, name: str, **kwargs):
-        # 移除 text 参数，让 h 函数处理
-        super().__init__(**kwargs)
+    def __init__(self, name: str, text="", **kwargs):
+        super().__init__(text=text, **kwargs)
         self.name = name
         self.lifecycle_calls = []
     
@@ -42,10 +41,8 @@ def test_complete_lifecycle():
     # 创建响应式信号
     count, set_count = create_signal(0)
     
-    # 创建测试组件
-    comp = h(TestComponent, 
-             name="TestComp",
-             text=count)
+    # 创建测试组件（直接传入 Signal getter）
+    comp = TestComponent(name="TestComp", text=count)
     
     print(f"✅ 创建了测试组件")
     print(f"   初始文本: {comp.text}")
@@ -100,10 +97,10 @@ def test_nested_components():
     
     count, set_count = create_signal(0)
     
-    # 创建嵌套组件结构
-    parent = h(TestComponent, name="Parent", text=count)
-    child1 = h(TestComponent, name="Child1", text=lambda: f"Child1: {count()}")
-    child2 = h(TestComponent, name="Child2", text=lambda: f"Child2: {count()}")
+    # 创建嵌套组件结构（直接传入 Signal getter）
+    parent = TestComponent(name="Parent", text=count)
+    child1 = TestComponent(name="Child1", text=lambda: f"Child1: {count()}")
+    child2 = TestComponent(name="Child2", text=lambda: f"Child2: {count()}")
     
     # 构建组件树
     parent.add_child(child1)

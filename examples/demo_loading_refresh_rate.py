@@ -20,10 +20,7 @@ def main():
     # ✅ 创建响应式状态
     is_loading, set_loading = create_signal(True)
     
-    # ✅ 使用 h 函数构建 UI
-    from tiny_gui.core.h_function import h
-    
-    window = h(Window,
+    window = Window(
         title="Loading 刷新率自适应",
         width=500,
         height=400,
@@ -35,7 +32,7 @@ def main():
                 padding=40,
                 children=[
                     # 标题
-                    h(Text,
+                    Text(
                         text="Loading 组件演示",
                         font_size=24,
                         bold=True,
@@ -49,7 +46,7 @@ def main():
                         spinner_size=40,
                         font_size=14,
                         children=[
-                            h(Text,
+                            Text(
                                 text="Loading 组件会根据屏幕刷新率自动调整动画频率",
                                 font_size=12,
                                 type="info"
@@ -75,7 +72,7 @@ def main():
                     ),
                     
                     # 说明文本
-                    h(Text,
+                    Text(
                         text="💡 Loading 组件会自动检测显示器刷新率并优化动画性能",
                         font_size=11,
                         type="info"
