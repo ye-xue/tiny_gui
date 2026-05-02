@@ -1231,13 +1231,24 @@ class WindowsWindowManager(IWindowManager):
     def message_loop(self):
         """运行消息循环"""
         msg = wintypes.MSG()
-        while user32.GetMessageW(byref(msg), None, 0, 0) > 0:
-            # ✅ 在处理消息前，先处理UI回调队列
+        
+        # ✅ 使用 PeekMessage 实现非阻塞消息循环，确保定时器回调能被及时处理
+        while True:
+            # 先处理UI回调队列
             self._process_ui_callbacks()
-
-            user32.TranslateMessage(byref(msg))
-            user32.DispatchMessageW(byref(msg))
-        return msg.wParam
+            
+            # 尝试获取消息（非阻塞）
+            if user32.PeekMessageW(byref(msg), None, 0, 0, 1):  # PM_REMOVE = 1
+                # 有消息，处理它
+                if msg.message == 0x0012:  # WM_QUIT
+                    return msg.wParam
+                
+                user32.TranslateMessage(byref(msg))
+                user32.DispatchMessageW(byref(msg))
+            else:
+                # 没有消息，短暂等待后继续循环（让出CPU时间片）
+                import time
+                time.sleep(0.001)  # 1ms
 
     def post_quit_message(self, code: int = 0):
         """发送退出消息"""

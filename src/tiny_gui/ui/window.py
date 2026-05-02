@@ -84,6 +84,10 @@ class Window(Component):
         # 创建窗口管理器
         self.wm = PlatformWindowManager()
         
+        # ✅ 设置定时器调度器，将定时器回调放入UI队列
+        from ..core import timer_manager
+        timer_manager.set_scheduler(lambda callback: self.wm._ui_callback_queue.put(callback))
+        
         # ✅ 创建窗口（使用逻辑像素大小，平台层负责 DPI 转换）
         self.hwnd = self.wm.create_window(
             self.window_title,

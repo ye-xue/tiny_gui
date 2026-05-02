@@ -108,6 +108,22 @@ class Button(Component):
     def enabled(self, value: bool):
         self._enabled = value
 
+    @property
+    def loading(self) -> bool:
+        return self._loading
+
+    @loading.setter
+    def loading(self, value: bool):
+        self._loading = value
+        # ✅ 确保动画相关属性已初始化后再启动/停止动画
+        if hasattr(self, '_timer_id'):
+            # 根据 loading 状态启动/停止动画
+            if value:
+                self.start_animation()
+            else:
+                self.stop_animation()
+        self._trigger_repaint()
+
     def __init__(
         self,
         text: str = "Button",
@@ -129,23 +145,31 @@ class Button(Component):
         padding_x: int = None,
         font_size: int = None,
         border_radius: int = DesignTokens.border_radius.RADIUS_BUTTON,
+        # 加载状态
+        loading: bool = False,
     ):
-        super().__init__()
+        super().__init__(
+            text=text,
+            type=type,
+            size=size,
+            enabled=enabled,
+            height=height,
+            padding_x=padding_x,
+            font_size=font_size,
+            border_radius=border_radius,
+            loading=loading,
+        )
 
-        self.text = text
-        self.type = type
-        self.size = size
         self.only_text = only_text
         self.round = round
         self.plain = plain
-        self.enabled = enabled
-        self.height = height
-        self.padding_x = padding_x
-        self.font_size = font_size
-        self.border_radius = border_radius
-
         self._pressed = False # 按下状态
         self._hovered = False # 悬停状态
+        self.animation_frame = 0  # 动画帧计数
+        self._timer_id = None  # 定时器ID
+        self._animation_active = False  # 动画是否激活
+        self._refresh_rate = 60  # 默认刷新率（Hz）
+        self._frame_interval = 17  # 默认帧间隔（ms），约60fps
 
         # 创建内部 Text 组件来渲染文字
         from .text import Text
@@ -167,6 +191,15 @@ class Button(Component):
             self.on(EventType.MOUSE_DOWN, lambda e: self._handle_mouse_down(e))
             self.on(EventType.MOUSE_UP, lambda e: self._handle_mouse_up(e))
 
+    def on_mount(self):
+        """组件挂载时，如果需要加载则自动启动动画"""
+        if self.loading:
+            self.start_animation()
+
+    def on_unmount(self):
+        """组件卸载时，自动停止动画"""
+        self.stop_animation()
+
     def _handle_mouse_enter(self, event):
         """处理鼠标移入事件"""
         if self.enabled:
@@ -184,11 +217,79 @@ class Button(Component):
         self.set_cursor(CursorType.ARROW)  # 恢复默认箭头光标
         self._trigger_repaint()
 
+    def start_animation(self):
+        """启动动画定时器（根据屏幕刷新率自动调整）"""
+        if self._timer_id is None:
+            from ...core import timer_manager
+
+            # ✅ 获取窗口句柄
+            hwnd = self._get_parent_window_hwnd()
+
+            # ✅ 根据屏幕刷新率计算帧间隔
+            if hwnd:
+                try:
+                    # 从父组件链获取窗口管理器
+                    parent = self.parent
+                    while parent and not hasattr(parent, 'wm'):
+                        parent = getattr(parent, 'parent', None)
+
+                    if parent and hasattr(parent, 'wm'):
+                        # 获取当前窗口的刷新率
+                        self._refresh_rate = parent.wm.get_refresh_rate(hwnd)
+                        # 计算帧间隔（毫秒）：1000ms / 刷新率
+                        self._frame_interval = max(
+                            8, int(1000 / self._refresh_rate))
+                except Exception as e:
+                    print(f"[Button] 获取刷新率失败，使用默认值: {e}")
+                    self._refresh_rate = 60
+                    self._frame_interval = 17
+
+            # ✅ 使用跨平台定时器管理器，根据刷新率动态调整
+            def on_tick():
+                self.update_animation()
+                self._trigger_repaint()
+                # 重新设置下一次定时器（因为timer_manager使用的是单次定时器）
+                if self._animation_active:
+                    # 先清除timer_id，允许重新设置
+                    old_timer_id = self._timer_id
+                    self._timer_id = None
+                    self.start_animation()
+                    # 清理旧定时器
+                    if old_timer_id:
+                        from ...core import timer_manager
+                        timer_manager.kill_timer(old_timer_id)
+
+            self._timer_id = timer_manager.set_timer(
+                on_tick, self._frame_interval)
+            self._animation_active = True
+
+    def stop_animation(self):
+        """停止动画定时器"""
+        if self._timer_id:
+            from ...core import timer_manager
+
+            timer_manager.kill_timer(self._timer_id)
+            self._timer_id = None
+            self._animation_active = False
+
+    def update_animation(self):
+        """更新动画帧"""
+        self.animation_frame = (self.animation_frame + 1) % 360  # 0-359度
+
+    def _get_parent_window_hwnd(self):
+        """从父组件链获取窗口句柄"""
+        parent = self.parent
+        while parent:
+            if hasattr(parent, 'hwnd') and parent.hwnd:
+                return parent.hwnd
+            parent = getattr(parent, 'parent', None)
+        return None
+
     def _handle_mouse_down(self, event):
         """处理鼠标按下事件"""
         if hasattr(event, 'mouse') and event.mouse:
             # ✅ 使用 hit_test 进行命中测试（使用窗口坐标）
-            if self.hit_test(event.mouse.x, event.mouse.y) and self.enabled:
+            if self.hit_test(event.mouse.x, event.mouse.y) and self.enabled and not self.loading:
                 self._pressed = True
                 self._trigger_repaint()
 
@@ -196,7 +297,7 @@ class Button(Component):
         """处理鼠标释放事件"""
         if hasattr(event, 'mouse') and event.mouse:
             # ✅ 使用 hit_test 进行命中测试（使用窗口坐标）
-            if self.hit_test(event.mouse.x, event.mouse.y) and self.enabled and self._pressed:
+            if self.hit_test(event.mouse.x, event.mouse.y) and self.enabled and not self.loading and self._pressed:
                 # ✅ 点击按钮时清除焦点
                 window = self.get_root_window()
                 if window:
@@ -457,15 +558,59 @@ class Button(Component):
         text_width, text_height = context.measure_text(text_str, font) if hasattr(
             context, 'measure_text') else (self.font_size * len(text_str), self.font_size)
 
-        # 计算居中位置
-        text_x = self.x + (self.width - text_width) // 2
-        text_y = self.y + (self.height - text_height) // 2
-
-        text_rect = Rect(text_x, text_y, text_width, text_height)
-
-        context.draw_text(
-            text_str,
-            text_rect,
-            font,
-            text_color_obj
-        )
+        # ✅ 计算spinner大小（根据按钮高度调整）
+        spinner_size = min(self.height - 8, 20)
+        spinner_width = spinner_size + 8  # spinner占用的宽度（包括间距）
+        
+        # ✅ 如果处于loading状态，在文字前面显示加载动画
+        if self.loading:
+            # 计算文本和spinner的总宽度
+            total_width = spinner_width + text_width
+            
+            # 计算居中起始位置
+            start_x = self.x + (self.width - total_width) // 2
+            center_y = self.y + (self.height - text_height) // 2
+            
+            # 绘制旋转的加载圆圈（在文字左侧）
+            spinner_x = start_x
+            spinner_y = self.y + (self.height - spinner_size) // 2
+            circle_rect = Rect(
+                spinner_x,
+                spinner_y,
+                spinner_size,
+                spinner_size
+            )
+            
+            # ✅ 使用文字颜色作为spinner颜色
+            spinner_color_obj = text_color_obj
+            
+            # 根据动画帧计算旋转角度
+            rotation_angle = self.animation_frame
+            context.draw_arc(
+                circle_rect,
+                start_angle=rotation_angle,
+                sweep_angle=270,
+                color=spinner_color_obj,
+                width=2
+            )
+            
+            # 绘制文本（在spinner右侧）
+            text_x = start_x + spinner_width
+            text_rect = Rect(text_x, center_y, text_width, text_height)
+            context.draw_text(
+                text_str,
+                text_rect,
+                font,
+                text_color_obj
+            )
+        else:
+            # 正常状态下绘制文本（居中）
+            text_x = self.x + (self.width - text_width) // 2
+            text_y = self.y + (self.height - text_height) // 2
+            text_rect = Rect(text_x, text_y, text_width, text_height)
+            context.draw_text(
+                text_str,
+                text_rect,
+                font,
+                text_color_obj
+            )
