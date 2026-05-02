@@ -25,8 +25,8 @@ class Column(Component):
     
     def __init__(self,
                  main_axis_align: str = 'start',
-                 cross_axis_align: str = 'stretch',
-                 main_axis_size: str = 'max',
+                 cross_axis_align: str = 'start',  # ✅ 修改默认值为 'start'，避免拉伸问题
+                 main_axis_size: str = 'min',  # ✅ 修改默认值为 'min'，使用内容大小
                  spacing: int = None,  # ✅ 使用主题配置
                  padding: int = None,  # ✅ 使用主题配置
                  child: Component = None,
@@ -86,10 +86,10 @@ class Column(Component):
         total_children_height = 0
         max_child_width = 0
         
-        for child in self.children:
+        for i, child in enumerate(self.children):
             child_constraints = BoxConstraints(
                 min_width=0,
-                max_width=constraints.max_width - 2 * self.padding,
+                max_width=constraints.max_width - 2 * self.padding if constraints.max_width != float('inf') else float('inf'),
                 min_height=0,
                 max_height=float('inf')
             )
@@ -156,7 +156,9 @@ class Column(Component):
                 child_x = self.padding + (max_child_width - child_width)
             elif self.cross_axis_align == 'stretch':
                 child_x = self.padding
-                child_width = max_child_width  # 拉伸宽度
+                # ✅ 只有当约束宽度有限时才拉伸
+                if constraints.max_width != float('inf'):
+                    child_width = constraints.max_width - 2 * self.padding
             else:  # start
                 child_x = self.padding
             

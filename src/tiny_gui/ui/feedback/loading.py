@@ -143,8 +143,9 @@ class Spinner(Component):
             self._animation_active = False
 
     def update_animation(self):
-        """更新动画帧"""
-        self._animation_frame = (self._animation_frame + 1) % 360
+        """更新动画帧 - 顺时针旋转"""
+        # Windows GDI 角度系统：逆时针为正，所以要顺时针旋转需要递减
+        self._animation_frame = (self._animation_frame - 1) % 360
 
     def get_preferred_size(self) -> Tuple[int, int]:
         """返回spinner的首选大小"""

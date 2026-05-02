@@ -1352,12 +1352,6 @@ class WindowsWindowManager(IWindowManager):
             user32.TranslateMessage(byref(msg))
             user32.DispatchMessageW(byref(msg))
             
-            # ✅ 重要：处理完当前消息后，检查并处理所有待处理的 WM_PAINT 消息
-            # 这样可以确保定时器触发的重绘能够及时执行
-            while user32.PeekMessageW(byref(msg), None, 0x000F, 0x000F, 1):  # PM_REMOVE = 1, 只获取WM_PAINT
-                user32.TranslateMessage(byref(msg))
-                user32.DispatchMessageW(byref(msg))
-            
             return True
         
         return message_pump, wake_func
@@ -1542,6 +1536,20 @@ class WindowsWindowManager(IWindowManager):
         Returns:
             如果消息已处理，返回结果值；否则返回 None（继续正常流程）
         """
+        # ✅ WM_PAINT = 0x000F - 必须在 window_proc 中立即处理
+        # 因为 WM_PAINT 必须调用 EndPaint 来验证区域，否则 Windows 会不断生成新的 WM_PAINT
+        if msg == 0x000F:
+            # 找到根组件并调用其 _on_paint 方法
+            root = self._root_components.get(hwnd)
+            if root and hasattr(root, '_on_paint'):
+                root._on_paint(hwnd)
+            else:
+                # 如果没有找到根组件，使用默认处理（调用 DefWindowProc）
+                # 这会调用 EndPaint 来验证区域
+                return None
+            
+            return 0  # 消息已处理
+        
         # WM_ERASEBKGND = 0x0014 - 背景擦除消息
         # 告诉 Windows 我们自己处理背景，避免闪烁
         if msg == 0x0014:
@@ -1657,11 +1665,10 @@ class WindowsWindowManager(IWindowManager):
         # ✅ 获取DPI缩放比例
         dpi_scale = self.get_dpi_scale(hwnd)
 
-        # WM_PAINT = 0x000F - 绘制消息
+        #  WM_PAINT = 0x000F - 不再转换为 Event，由 window_proc 直接处理
+        # 因为 WM_PAINT 必须立即处理并调用 EndPaint，否则 Windows 会不断生成新的 WM_PAINT
         if msg == 0x000F:
-            # 创建 PaintEvent
-            paint_event = PaintEvent(source=hwnd)
-            return paint_event
+            return None  # 不转换为 Event
 
         # WM_LBUTTONDOWN = 0x0201
         if msg == 0x0201:

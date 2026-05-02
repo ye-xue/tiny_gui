@@ -211,16 +211,25 @@ class Button(Component):
             self._click_callback = on_click
             self.on(EventType.MOUSE_DOWN, lambda e: self._handle_mouse_down(e))
             self.on(EventType.MOUSE_UP, lambda e: self._handle_mouse_up(e))
+    
+    def on_mount(self):
+        """组件挂载时检查并启动 Spinner 动画"""
+        # ✅ 如果 Spinner 标记为需要启动但之前窗口未准备好，现在重新启动
+        if hasattr(self, '_spinner') and self._loading and self._spinner._animation_active and self._spinner._timer_id is None:
+            self._spinner.start_animation()
 
     def _handle_mouse_enter(self, event):
         """处理鼠标移入事件"""
-        if self.enabled and not self.loading:
+        if self.loading:
+            # ✅ loading状态：显示等待光标
+            self.set_cursor(CursorType.WAIT)
+        elif self.enabled:
             # ✅ 启用且非loading状态：显示手型光标
             self._hovered = True
             self.set_cursor(CursorType.HAND)
             self._trigger_repaint()
         else:
-            # ✅ 禁用或loading状态：显示禁止光标
+            # ✅ 禁用状态：显示禁止光标
             self.set_cursor(CursorType.NO)
 
     def _handle_mouse_leave(self, event):
@@ -247,7 +256,7 @@ class Button(Component):
             if self.hit_test(event.mouse.x, event.mouse.y) and self.enabled and not self.loading and self._pressed:
                 # ✅ 点击按钮时清除焦点
                 window = self.get_root_window()
-                if window:
+                if window and hasattr(window, 'focus_manager'):
                     window.focus_manager.clear_focus()
 
                 # 执行回调

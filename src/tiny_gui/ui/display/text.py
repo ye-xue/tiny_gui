@@ -500,12 +500,16 @@ class Text(Component):
                 if self._click_count >= 3:
                     # 三击：全选
                     self._select_all()
-                    focus_manager.request_focus(self)
+                    window = self.get_root_window()
+                    if window and hasattr(window, "focus_manager"):
+                        window.focus_manager.request_focus(self)
                     self._click_count = 0  # 重置计数
                 elif self._click_count == 2:
                     # 双击：选中单词或行
                     self._select_word_at(new_pos)
-                    focus_manager.request_focus(self)
+                    window = self.get_root_window()
+                    if window and hasattr(window, "focus_manager"):
+                        window.focus_manager.request_focus(self)
                 else:
                     # 单击：开始拖拽选择（支持多行）
                     self._is_dragging = True

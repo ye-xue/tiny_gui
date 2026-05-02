@@ -1010,11 +1010,12 @@ class Window(Component):
             # 这里只需要确保根组件的位置正确
             for child in self.children:
                 if child.visible:
-                    # ✅ Window 给 child 传递逻辑像素约束（self.width/height 已是逻辑像素）
+                    # ✅ Window 给 child 传递逻辑像素约束
+                    # 使用宽松约束，让子组件根据自身内容决定大小
                     constraints = BoxConstraints(
-                        min_width=self.width,
+                        min_width=0,
                         max_width=self.width,
-                        min_height=self.height,
+                        min_height=0,
                         max_height=self.height
                     )
                     
