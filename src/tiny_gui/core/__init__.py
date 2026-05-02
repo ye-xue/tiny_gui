@@ -1,6 +1,6 @@
 """
 GUI框架核心模块
-包含响应式系统、路由系统、焦点管理、Z轴管理和定时器管理
+包含响应式系统、路由系统、焦点管理、Z轴管理、定时器管理和事件循环
 """
 
 from .reactive import create_signal, create_computed, create_effect, signal, computed, effect, is_reactive, get_reactive_type
@@ -8,6 +8,7 @@ from .router import Router, RouteConfig, RouteRecord
 from .focus_manager import FocusManager
 from .zindex import ZIndexManager
 from .timer_manager import TimerManager, timer_manager
+from .event_loop import EventLoop, event_loop
 
 __all__ = [
     # SolidJS 风格响应式系统
@@ -38,4 +39,8 @@ __all__ = [
     # 定时器管理
     'TimerManager',
     'timer_manager',
+    
+    # ✅ 事件循环（统一消息处理）
+    'EventLoop',
+    'event_loop',
 ]

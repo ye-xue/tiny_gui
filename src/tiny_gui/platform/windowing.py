@@ -147,8 +147,29 @@ class IWindowManager(ABC):
         pass
     
     @abstractmethod
-    def message_loop(self):
-        """运行消息循环"""
+    def create_message_pump(self) -> tuple:
+        """
+        创建平台消息泵函数和唤醒函数
+        
+        ✅ 新架构：平台层提供消息泵和唤醒函数，主循环在核心层
+        
+        Returns:
+            tuple: (message_pump, wake_func)
+                   - message_pump: Callable[[], bool] - 消息泵函数
+                     返回 True 表示继续运行，False 表示退出
+                   - wake_func: Callable[[], None] - 唤醒函数
+                     当有新事件提交时被调用，用于唤醒阻塞的消息泵
+        
+        职责：
+        - message_pump: 等待并分发平台消息
+        - wake_func: 唤醒阻塞的消息泵（可选，如果消息泵不阻塞则可为None）
+        
+        Example:
+            >>> wm = PlatformWindowManager()
+            >>> message_pump, wake_func = wm.create_message_pump()
+            >>> event_loop.set_platform_message_pump(message_pump, wake_func)
+            >>> event_loop.run()
+        """
         pass
     
     @abstractmethod

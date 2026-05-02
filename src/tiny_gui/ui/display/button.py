@@ -114,6 +114,8 @@ class Button(Component):
 
     @loading.setter
     def loading(self, value: bool):
+        # ✅ 检查是否已初始化，避免在__init__中访问未定义的属性
+        old_loading = getattr(self, '_loading', False)
         self._loading = value
         # ✅ 确保动画相关属性已初始化后再启动/停止动画
         if hasattr(self, '_timer_id'):
@@ -122,6 +124,11 @@ class Button(Component):
                 self.start_animation()
             else:
                 self.stop_animation()
+        
+        # ✅ loading状态变化时，触发重新布局（因为宽度可能改变）
+        if old_loading != value:
+            self.mark_layout_dirty()
+        
         self._trigger_repaint()
 
     def __init__(
@@ -202,16 +209,19 @@ class Button(Component):
 
     def _handle_mouse_enter(self, event):
         """处理鼠标移入事件"""
-        if self.enabled:
+        if self.enabled and not self.loading:
+            # ✅ 启用且非loading状态：显示手型光标
             self._hovered = True
-            self.set_cursor(CursorType.HAND)  # 启用按钮显示手型光标
+            self.set_cursor(CursorType.HAND)
             self._trigger_repaint()
         else:
-            self.set_cursor(CursorType.NO)  # 禁用按钮显示禁止光标
+            # ✅ 禁用或loading状态：显示禁止光标
+            self.set_cursor(CursorType.NO)
 
     def _handle_mouse_leave(self, event):
         """处理鼠标移出事件"""
-        if self.enabled:
+        # ✅ loading状态下不改变hovered状态
+        if not self.loading:
             self._hovered = False
             self._pressed = False
         self.set_cursor(CursorType.ARROW)  # 恢复默认箭头光标
@@ -324,8 +334,16 @@ class Button(Component):
         # 使用内部 Text 组件测量文本大小
         text_width, text_height = self._text_component.get_preferred_size()
 
+        # ✅ 如果处于loading状态，需要额外的空间显示spinner
+        if self.loading:
+            # spinner宽度等于文字高度 + 小间距
+            spinner_width = text_height + 4
+            total_text_width = text_width + spinner_width
+        else:
+            total_text_width = text_width
+
         # ✅ 添加左右边距（逻辑像素）
-        button_width = text_width + self.padding_x * 2
+        button_width = total_text_width + self.padding_x * 2
 
         # ✅ 最小宽度：至少为高度的1.5倍，确保按钮不会太窄
         min_width = int(self.height * 1.5)
@@ -352,8 +370,16 @@ class Button(Component):
         # 获取精确的文本尺寸（逻辑像素）
         text_width, text_height = self._text_component.get_preferred_size()
 
+        # ✅ 如果处于loading状态，需要额外的空间显示spinner
+        if self.loading:
+            # spinner宽度等于文字高度 + 小间距
+            spinner_width = text_height + 4
+            total_text_width = text_width + spinner_width
+        else:
+            total_text_width = text_width
+
         # ✅ 添加边距（逻辑像素）
-        button_width = text_width + self.padding_x * 2
+        button_width = total_text_width + self.padding_x * 2
 
         # ✅ 最小宽度：至少为高度的1.5倍，确保按钮不会太窄
         min_width = int(self.height * 1.5)
@@ -558,9 +584,9 @@ class Button(Component):
         text_width, text_height = context.measure_text(text_str, font) if hasattr(
             context, 'measure_text') else (self.font_size * len(text_str), self.font_size)
 
-        # ✅ 计算spinner大小（根据按钮高度调整）
-        spinner_size = min(self.height - 8, 20)
-        spinner_width = spinner_size + 8  # spinner占用的宽度（包括间距）
+        # ✅ 计算spinner大小（与文字高度一致）
+        spinner_size = text_height  # ✅ spinner大小等于文字高度
+        spinner_width = spinner_size + 4  # spinner占用的宽度（包括小间距）
         
         # ✅ 如果处于loading状态，在文字前面显示加载动画
         if self.loading:

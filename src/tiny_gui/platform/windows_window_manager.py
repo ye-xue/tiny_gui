@@ -8,7 +8,7 @@ Windows平台窗口管理器实现
 import ctypes
 import os
 import queue
-from ctypes import wintypes, windll, byref, Structure, c_int, c_uint, c_void_p, CFUNCTYPE, cast
+from ctypes import wintypes, windll, byref, Structure, c_int, c_uint, c_void_p, CFUNCTYPE, cast, c_wchar_p, POINTER
 from typing import Any, Callable, Optional
 
 from .windowing import IWindowManager
@@ -73,6 +73,24 @@ class WNDCLASS(Structure):
     ]
 
 
+class WNDCLASSEXW(Structure):
+    """扩展窗口类结构（Unicode版本）"""
+    _fields_ = [
+        ('cbSize', c_uint),
+        ('style', c_uint),
+        ('lpfnWndProc', c_void_p),
+        ('cbClsExtra', c_int),
+        ('cbWndExtra', c_int),
+        ('hInstance', wintypes.HINSTANCE),
+        ('hIcon', c_void_p),
+        ('hCursor', c_void_p),
+        ('hbrBackground', c_void_p),
+        ('lpszMenuName', c_wchar_p),
+        ('lpszClassName', c_wchar_p),
+        ('hIconSm', c_void_p),
+    ]
+
+
 # ==================== Windows DLL加载 ====================
 
 user32 = windll.user32
@@ -111,12 +129,9 @@ class WindowsWindowManager(IWindowManager):
         self._size_constraints = {}
         self._cursor_overrides = {}  # {hwnd: cursor_type} 窗口的光标覆盖设置
 
-        # ✅ 主线程回调队列 - 用于将后台线程的UI操作调度到主线程
-        self._ui_callback_queue = queue.Queue()
-
-        # ✅ 设置定时器管理器的调度器
-        from ..core import timer_manager
-        timer_manager.set_scheduler(self._schedule_ui_callback)
+        # ✅ 设置定时器管理器的调度器，使用核心事件循环
+        from ..core import timer_manager, event_loop
+        timer_manager.set_scheduler(event_loop.post_event)
 
     def _setup_dpi_awareness(self):
         """
@@ -1203,52 +1218,128 @@ class WindowsWindowManager(IWindowManager):
 
         return result != 0
 
-    def _schedule_ui_callback(self, callback: Callable):
-        """
-        将回调函数调度到主线程执行
-
-        Args:
-            callback: 要在主线程执行的回调函数
-        """
-        self._ui_callback_queue.put(callback)
-
     def _process_ui_callbacks(self):
         """
         处理UI回调队列中的所有回调
+        
+        ✅ 统一消息处理架构：
+        - 使用核心层的事件循环 (event_loop)
+        - 平台事件（鼠标、键盘等）在 window_proc 中被包装成回调并提交到事件循环
+        - 组件触发的事件（定时器、响应式更新等）通过 timer_manager 的 scheduler 提交到事件循环
+        - 所有回调都在主线程按顺序执行，保证线程安全和时序一致性
+        
         应该在主线程的消息循环中定期调用
         """
-        while not self._ui_callback_queue.empty():
-            try:
-                callback = self._ui_callback_queue.get_nowait()
-                callback()
-            except queue.Empty:
-                break
-            except Exception as e:
-                print(f"[UI CALLBACK] Error executing callback: {e}")
-                import traceback
-                traceback.print_exc()
+        # ✅ 委托给核心事件循环处理
+        from ..core import event_loop
+        return event_loop.process_events()
 
-    def message_loop(self):
-        """运行消息循环"""
-        msg = wintypes.MSG()
+    def create_message_pump(self):
+        """
+        创建平台消息泵函数和唤醒函数
         
-        # ✅ 使用 PeekMessage 实现非阻塞消息循环，确保定时器回调能被及时处理
-        while True:
-            # 先处理UI回调队列
-            self._process_ui_callbacks()
+        ✅ 新架构：平台层提供消息泵和唤醒函数，主循环在核心层
+        
+        Returns:
+            tuple: (message_pump, wake_func)
+                   - message_pump: 消息泵函数，返回 bool 表示是否继续运行
+                   - wake_func: 唤醒函数，用于唤醒阻塞的 GetMessageW
+        """
+        wm = self  # 捕获self引用
+        
+        # ✅ 创建一个隐藏的窗口用于接收唤醒消息
+        # 当需要唤醒时，向这个窗口发送一个自定义消息
+        wake_hwnd = None
+        WM_WAKEUP = 0x0400 + 100  # 自定义唤醒消息
+        
+        def create_wake_window():
+            """创建一个隐藏的窗口用于接收唤醒消息"""
+            nonlocal wake_hwnd
             
-            # 尝试获取消息（非阻塞）
-            if user32.PeekMessageW(byref(msg), None, 0, 0, 1):  # PM_REMOVE = 1
-                # 有消息，处理它
-                if msg.message == 0x0012:  # WM_QUIT
-                    return msg.wParam
-                
-                user32.TranslateMessage(byref(msg))
-                user32.DispatchMessageW(byref(msg))
-            else:
-                # 没有消息，短暂等待后继续循环（让出CPU时间片）
-                import time
-                time.sleep(0.001)  # 1ms
+            # 注册窗口类
+            wc = WNDCLASSEXW()
+            wc.cbSize = ctypes.sizeof(WNDCLASSEXW)
+            wc.style = 0
+            wc.lpfnWndProc = cast(user32.DefWindowProcW, c_void_p).value
+            wc.cbClsExtra = 0
+            wc.cbWndExtra = 0
+            wc.hInstance = windll.kernel32.GetModuleHandleW(None)
+            wc.hIcon = None
+            wc.hCursor = None
+            wc.hbrBackground = None
+            wc.lpszMenuName = None
+            wc.lpszClassName = "TinyGUIWakeWindow"
+            wc.hIconSm = None
+            
+            atom = user32.RegisterClassExW(ctypes.byref(wc))
+            if not atom:
+                return None
+            
+            # 创建隐藏窗口
+            wake_hwnd = user32.CreateWindowExW(
+                0,
+                "TinyGUIWakeWindow",
+                None,
+                0,
+                0, 0, 0, 0,
+                None,
+                None,
+                wc.hInstance,
+                None
+            )
+            
+            return wake_hwnd
+        
+        def wake_func():
+            """
+            唤醒函数 - 被核心层调用
+            
+            通过向隐藏窗口发送消息来唤醒阻塞的 GetMessageW
+            """
+            if wake_hwnd:
+                # 发送唤醒消息（PostMessage 是异步的，不会阻塞）
+                user32.PostMessageW(wake_hwnd, WM_WAKEUP, 0, 0)
+        
+        def message_pump() -> bool:
+            """
+            平台消息泵函数
+            
+            职责：
+            1. 等待平台消息（使用阻塞的 GetMessageW）
+            2. 分发消息到 window_proc
+            3. 返回是否继续运行
+            
+            ✅ 平台层薄原则：只负责消息等待和分发
+            ✅ 支持唤醒：通过 PostMessage 发送 WM_WAKEUP 消息来唤醒
+            """
+            # 首次调用时创建唤醒窗口
+            if wake_hwnd is None:
+                create_wake_window()
+            
+            msg = wintypes.MSG()
+            
+            # ✅ 使用阻塞的 GetMessageW 等待下一条消息
+            # 当有唤醒消息时，GetMessageW 会立即返回
+            result = user32.GetMessageW(byref(msg), None, 0, 0)
+            
+            if result == 0:  # WM_QUIT
+                return False
+            
+            if result == -1:  # Error
+                return False
+            
+            # 忽略唤醒消息（不需要处理）
+            if msg.message == WM_WAKEUP:
+                return True
+            
+            # 分发消息（触发 window_proc）
+            # window_proc 会将事件提交到核心事件循环队列
+            user32.TranslateMessage(byref(msg))
+            user32.DispatchMessageW(byref(msg))
+            
+            return True
+        
+        return message_pump, wake_func
 
     def post_quit_message(self, code: int = 0):
         """发送退出消息"""
@@ -1507,26 +1598,29 @@ class WindowsWindowManager(IWindowManager):
         
         @WNDPROC
         def window_proc(hwnd, msg, wparam, lparam):
-            # 第1步：尝试处理特殊消息
+            # 第1步：尝试处理特殊消息（WM_PAINT、WM_DESTROY等需要立即响应的消息）
             special_result = wm._handle_special_message(hwnd, msg, wparam, lparam)
             if special_result is not None:
                 return special_result
             
-            # 第2步：将消息转换为 Event
+            # 第2步：将平台消息转换为Event并入队
             event = wm._convert_message_to_event(hwnd, msg, wparam, lparam)
             
             if event:
                 # 第3步：找到根组件
                 root = wm._root_components.get(hwnd)
                 if root:
-                    # 第4步：让 Window 组件自己处理事件分发和组件查找
-                    root.handle_event(event)
+                    # ✅ 统一消息处理：将事件处理包装成回调，提交到核心事件循环
+                    # 这样所有事件（平台+组件）都通过同一个队列在主线程按顺序处理
+                    from ..core import event_loop
+                    event_loop.post_event(
+                        lambda e=event, r=root: r.handle_event(e)
+                    )
                     
-                    # 如果事件被停止传播，返回0（表示已处理）
-                    if event.is_stopped:
-                        return 0
+                    # 返回0表示已接收（实际处理在下一轮循环）
+                    return 0
             
-            # 第5步：未处理的消息交给默认窗口过程
+            # 第4步：未处理的消息交给默认窗口过程
             return user32.DefWindowProcW(
                 ctypes.c_void_p(hwnd),
                 ctypes.c_uint(msg),
