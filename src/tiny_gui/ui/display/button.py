@@ -182,7 +182,8 @@ class Button(Component):
             text=text,
             type="default",
             font_size=self.font_size,
-            bold=False
+            bold=False,
+            selectable=False,
         )
         
         # ✅ 创建 Spinner 组件（用于loading状态）

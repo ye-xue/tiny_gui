@@ -236,14 +236,38 @@ class Window(Component):
         # 如果是容器，确保布局已更新
         if self.children and hasattr(self, 'layout'):
             if self._layout_dirty:
-                if self.width == 0 and self.height == 0:
-                    constraints = BoxConstraints.expand()
-                else:
-                    constraints = BoxConstraints.loose(self.width, self.height)
+                # ✅ Window的size不应该被layout修改，只更新子组件的布局
+                # 使用当前窗口大小作为约束
+                constraints = BoxConstraints.tight(self.width, self.height)
                 
-                width, height = self.layout(constraints)
-                self.width = width
-                self.height = height
+                # ✅ 递归更新所有子组件的布局
+                def update_child_layout(component, parent_constraints):
+                    if not hasattr(component, 'layout'):
+                        return
+                    
+                    # 如果组件布局是脏的，更新它
+                    if hasattr(component, '_layout_dirty') and component._layout_dirty:
+                        child_size = component.layout(parent_constraints)
+                        if hasattr(component, 'set_bounds_internal'):
+                            # 设置组件的位置和大小（相对于父组件）
+                            component.set_bounds_internal(
+                                component.x, component.y,
+                                child_size[0], child_size[1]
+                            )
+                    
+                    # 递归处理子组件
+                    for child in getattr(component, 'all_children', []):
+                        # 子组件的约束应该基于父组件的实际大小
+                        child_constraints = BoxConstraints.loose(
+                            component.width, component.height
+                        )
+                        update_child_layout(child, child_constraints)
+                
+                # 更新所有直接子组件
+                for child in self.all_children:
+                    child_constraints = BoxConstraints.loose(self.width, self.height)
+                    update_child_layout(child, child_constraints)
+                
                 self._layout_dirty = False
         
         # ✅ 获取按Z轴排序的组件列表

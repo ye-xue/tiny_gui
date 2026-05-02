@@ -1557,6 +1557,7 @@ class WindowsWindowManager(IWindowManager):
         
         # ✅ WM_SETCURSOR = 0x0020 - 设置光标消息
         elif msg == 0x0020:
+            # ✅ 始终处理 WM_SETCURSOR，防止 Windows 使用默认光标
             # 检查是否有光标覆盖设置
             if hwnd in self._cursor_overrides:
                 cursor_type = self._cursor_overrides[hwnd]
@@ -1579,7 +1580,12 @@ class WindowsWindowManager(IWindowManager):
                 cursor_id = cursor_map.get(cursor_type.value, 32512)
                 h_cursor = user32.LoadCursorW(None, cursor_id)
                 user32.SetCursor(h_cursor)
-                return 1  # 消息已处理
+            else:
+                # ✅ 如果没有设置，使用默认箭头光标
+                h_cursor = user32.LoadCursorW(None, 32512)  # IDC_ARROW
+                user32.SetCursor(h_cursor)
+            
+            return 1  # 消息已处理
         
         # WM_GETMINMAXINFO = 0x0024 - 获取最小/最大尺寸信息
         elif msg == 0x0024:
@@ -2023,23 +2029,10 @@ class WindowsWindowManager(IWindowManager):
             window_handle: 窗口句柄
             cursor_type: 光标类型（CursorType 枚举）
         """
-        # ✅ 保存光标设置，在 WM_SETCURSOR 消息中应用
+        # ✅ 检查是否与当前设置相同，避免重复设置
+        if self._cursor_overrides.get(window_handle) == cursor_type:
+            return
+        
+        # ✅ 只保存光标设置，由 WM_SETCURSOR 消息统一处理
+        # 不立即调用 SetCursor，避免与 WM_SETCURSOR 冲突导致闪烁
         self._cursor_overrides[window_handle] = cursor_type
-
-        # ✅ 立即触发一次 WM_SETCURSOR 消息来更新光标
-        user32.SetCursor(user32.LoadCursorW(None, 32512))  # 先设置为箭头
-
-        # 强制发送 WM_SETCURSOR 消息
-        rect = wintypes.RECT()
-        user32.GetClientRect(window_handle, byref(rect))
-
-        # 获取当前鼠标位置
-        point = wintypes.POINT()
-        user32.GetCursorPos(byref(point))
-        user32.ScreenToClient(window_handle, byref(point))
-
-        # 构造 lParam (x, y)
-        lparam = (point.y << 16) | (point.x & 0xFFFF)
-
-        # 发送 WM_SETCURSOR 消息 (0x0020)
-        user32.PostMessageW(window_handle, 0x0020, window_handle, lparam)
