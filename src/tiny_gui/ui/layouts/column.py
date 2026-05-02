@@ -24,13 +24,13 @@ class Column(Component):
     """
     
     def __init__(self,
+                 children: List[Component] = None,
                  main_axis_align: str = 'start',
                  cross_axis_align: str = 'start',  # ✅ 修改默认值为 'start'，避免拉伸问题
                  main_axis_size: str = 'min',  # ✅ 修改默认值为 'min'，使用内容大小
                  spacing: int = None,  # ✅ 使用主题配置
                  padding: int = None,  # ✅ 使用主题配置
-                 child: Component = None,
-                 children: List[Component] = None):
+                 child: Component = None):
         # ✅ 使用设计令牌或自定义参数
         actual_spacing = spacing if spacing is not None else DesignTokens.spacing.SPACING_2
         actual_padding = padding if padding is not None else DesignTokens.spacing.SPACING_2

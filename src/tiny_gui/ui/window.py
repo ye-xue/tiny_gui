@@ -1034,21 +1034,6 @@ class Window(Component):
             # 这里只需要确保根组件的位置正确
             for child in self.children:
                 if child.visible:
-                    # ✅ Window 给 child 传递逻辑像素约束
-                    # 使用宽松约束，让子组件根据自身内容决定大小
-                    constraints = BoxConstraints(
-                        min_width=0,
-                        max_width=self.width,
-                        min_height=0,
-                        max_height=self.height
-                    )
-                    
-                    # 如果child有layout方法，调用它来计算布局和滚动
-                    if hasattr(child, 'layout'):
-                        width, height = child.layout(constraints)
-                        child.width = width
-                        child.height = height
-                    
                     # Window 设置根组件的位置为 (0, 0)
                     child.set_bounds_internal(0, 0, child.width, child.height)
             
@@ -1111,5 +1096,9 @@ class Window(Component):
         for child in self.children:
             if hasattr(child, 'unmount'):
                 child.unmount()
+        
+        # ✅ 关闭渲染器，释放全局资源（通过统一接口）
+        if hasattr(self, 'renderer'):
+            self.renderer.shutdown()
         
         self.wm.post_quit_message(0)

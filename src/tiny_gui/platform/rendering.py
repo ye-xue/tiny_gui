@@ -310,3 +310,14 @@ class IRenderer(ABC):
             客户区矩形（逻辑像素）
         """
         pass
+    
+    @abstractmethod
+    def shutdown(self):
+        """关闭渲染器，释放全局资源
+        
+        Note:
+            - GDI+ 渲染器需要调用 GdiplusShutdown
+            - GDI 渲染器无需特殊处理
+            - 应在应用退出时调用
+        """
+        pass

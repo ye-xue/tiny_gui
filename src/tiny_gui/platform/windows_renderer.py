@@ -748,3 +748,8 @@ class WindowsRenderer(IRenderer):
         """
         if context and hasattr(context, 'hdc'):
             user32.ReleaseDC(window_handle, context.hdc)
+
+    def shutdown(self):
+        """关闭渲染器，释放全局资源（GDI无需特殊处理）"""
+        print("[GDI] Shutting down GDI renderer (no cleanup needed)")
+        pass
