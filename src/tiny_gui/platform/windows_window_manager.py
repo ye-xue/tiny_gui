@@ -128,10 +128,9 @@ class WindowsWindowManager(IWindowManager):
         # {hwnd: {"min_width": int, "min_height": int, "max_width": int, "max_height": int}}
         self._size_constraints = {}
         self._cursor_overrides = {}  # {hwnd: cursor_type} 窗口的光标覆盖设置
-
-        # ✅ 设置定时器管理器的调度器，使用核心事件循环
-        from ..core import timer_manager, event_loop
-        timer_manager.set_scheduler(event_loop.post_event)
+        
+        # ✅ 注意：不再在 __init__ 中设置全局定时器调度器
+        # 每个窗口应该在 Window.run() 中设置自己的定时器管理器
 
     def _setup_dpi_awareness(self):
         """
@@ -1155,6 +1154,10 @@ class WindowsWindowManager(IWindowManager):
             user32.InvalidateRect(window_handle, byref(win_rect), False)
         else:
             user32.InvalidateRect(window_handle, None, False)
+        
+        # ✅ 强制发送 WM_PAINT 消息，确保重绘立即执行
+        # 这对于动画等需要持续重绘的场景很重要
+        user32.UpdateWindow(window_handle)
 
     def register_window_class(self, class_name: str,
                               window_proc: Callable = None,
@@ -1302,15 +1305,15 @@ class WindowsWindowManager(IWindowManager):
         
         def message_pump() -> bool:
             """
-            平台消息泵函数
+            平台消息泵函数（恢复 GetMessageW + 唤醒机制）
             
             职责：
             1. 等待平台消息（使用阻塞的 GetMessageW）
             2. 分发消息到 window_proc
             3. 返回是否继续运行
             
-            ✅ 平台层薄原则：只负责消息等待和分发
-            ✅ 支持唤醒：通过 PostMessage 发送 WM_WAKEUP 消息来唤醒
+            ✅ 阻塞设计：低CPU占用，只在有消息时唤醒
+            ✅ 依赖唤醒机制：通过 wake_func 唤醒阻塞的 GetMessageW
             """
             # 首次调用时创建唤醒窗口
             if wake_hwnd is None:
@@ -1319,7 +1322,7 @@ class WindowsWindowManager(IWindowManager):
             msg = wintypes.MSG()
             
             # ✅ 使用阻塞的 GetMessageW 等待下一条消息
-            # 当有唤醒消息时，GetMessageW 会立即返回
+            # 依赖 wake_func 来唤醒（当定时器回调提交时）
             result = user32.GetMessageW(byref(msg), None, 0, 0)
             
             if result == 0:  # WM_QUIT
@@ -1330,12 +1333,30 @@ class WindowsWindowManager(IWindowManager):
             
             # 忽略唤醒消息（不需要处理）
             if msg.message == WM_WAKEUP:
+                # ✅ 重要：唤醒后立即处理所有待处理的消息，包括可能生成的WM_PAINT
+                # 使用 PeekMessage 非阻塞地获取所有消息
+                while user32.PeekMessageW(byref(msg), None, 0, 0, 1):
+                    if msg.message == WM_WAKEUP:
+                        # 移除并忽略后续的唤醒消息
+                        user32.TranslateMessage(byref(msg))
+                        user32.DispatchMessageW(byref(msg))
+                        continue
+                    
+                    # 处理其他消息
+                    user32.TranslateMessage(byref(msg))
+                    user32.DispatchMessageW(byref(msg))
+                
                 return True
             
             # 分发消息（触发 window_proc）
-            # window_proc 会将事件提交到核心事件循环队列
             user32.TranslateMessage(byref(msg))
             user32.DispatchMessageW(byref(msg))
+            
+            # ✅ 重要：处理完当前消息后，检查并处理所有待处理的 WM_PAINT 消息
+            # 这样可以确保定时器触发的重绘能够及时执行
+            while user32.PeekMessageW(byref(msg), None, 0x000F, 0x000F, 1):  # PM_REMOVE = 1, 只获取WM_PAINT
+                user32.TranslateMessage(byref(msg))
+                user32.DispatchMessageW(byref(msg))
             
             return True
         
@@ -1610,12 +1631,13 @@ class WindowsWindowManager(IWindowManager):
                 # 第3步：找到根组件
                 root = wm._root_components.get(hwnd)
                 if root:
-                    # ✅ 统一消息处理：将事件处理包装成回调，提交到核心事件循环
+                    # ✅ 统一消息处理：将事件处理包装成回调，提交到窗口级别的事件循环
                     # 这样所有事件（平台+组件）都通过同一个队列在主线程按顺序处理
-                    from ..core import event_loop
-                    event_loop.post_event(
-                        lambda e=event, r=root: r.handle_event(e)
-                    )
+                    # ✅ 使用窗口自己的 event_loop，而不是全局的
+                    if hasattr(root, 'event_loop'):
+                        root.event_loop.post_event(
+                            lambda e=event, r=root: r.handle_event(e)
+                        )
                     
                     # 返回0表示已接收（实际处理在下一轮循环）
                     return 0

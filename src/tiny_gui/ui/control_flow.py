@@ -256,8 +256,7 @@ class Switch(Component):
         self._cleanup_fn = None
         self._is_reactive = False
 
-        # 订阅所有条件的变化
-        self._setup_subscription()
+        # ✅ 不在 __init__ 中设置订阅，等到 mount 时再设置
 
     def _setup_subscription(self):
         """设置响应式订阅（只响应真正的响应式值）"""
@@ -326,8 +325,13 @@ class Switch(Component):
         if isinstance(children, Component):
             children = [children]
         for child in children:
-            if hasattr(child, 'mount'):
+            # ✅ 设置 parent
+            child.parent = self
+            
+            # 如果已经挂载，则挂载新创建的子组件
+            if self._is_mounted and hasattr(child, 'mount'):
                 child.mount()
+            
             self._current_children.append(child)
             self.children.append(child)
 
@@ -345,6 +349,15 @@ class Switch(Component):
         self._current_children.clear()
         self.mark_layout_dirty()
         self._trigger_repaint()
+
+    def mount(self):
+        """挂载组件时设置响应式订阅"""
+        # 先调用父类的 mount
+        super().mount()
+        
+        # 然后设置响应式订阅（无论 cases 是什么值都要调用）
+        if not self._cleanup_fn:
+            self._setup_subscription()
 
     def unmount(self):
         """清理资源"""
@@ -481,6 +494,8 @@ class ForEach(Component):
                     else:
                         # 创建新组件
                         child = self._render_fn(item)
+                        # ✅ 设置 parent
+                        child.parent = self
                         if hasattr(child, 'mount'):
                             child.mount()
 
@@ -525,6 +540,8 @@ class ForEach(Component):
 
                     # 创建新组件
                     child = self._render_fn(item)
+                    # ✅ 设置 parent
+                    child.parent = self
                     if hasattr(child, 'mount'):
                         child.mount()
 
@@ -557,7 +574,7 @@ class ForEach(Component):
         # 先调用父类的 mount
         super().mount()
         
-        # 然后设置响应式订阅
+        # 然后设置响应式订阅（无论 each 是什么值都要调用）
         if self.each and self._render_fn and not self._cleanup_fn:
             self._setup_subscription()
 

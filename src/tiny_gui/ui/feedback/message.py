@@ -213,9 +213,15 @@ class Message(Component):
     
     def _start_auto_close_timer(self, msg: dict):
         """为指定消息启动自动关闭定时器"""
-        from ...core import timer_manager
+        # ✅ 从根窗口获取定时器管理器
+        window = self.get_root_window()
+        if not window or not hasattr(window, 'timer_manager'):
+            print("[Message] Warning: No timer manager found in root window")
+            return
         
-        # ✅ 使用跨平台定时器管理器
+        timer_manager = window.timer_manager
+        
+        # ✅ 使用窗口级别的定时器管理器
         def on_timeout():
             self._close_message(msg)
         
@@ -224,10 +230,10 @@ class Message(Component):
     
     def _stop_auto_close_timer(self, msg: dict):
         """停止指定消息的自动关闭定时器"""
-        from ...core import timer_manager
-        
-        if msg["timer_id"]:
-            timer_manager.kill_timer(msg["timer_id"])
+        # ✅ 从根窗口获取定时器管理器
+        window = self.get_root_window()
+        if window and hasattr(window, 'timer_manager') and msg["timer_id"]:
+            window.timer_manager.kill_timer(msg["timer_id"])
             msg["timer_id"] = None
     
     def _close_message(self, msg: dict):

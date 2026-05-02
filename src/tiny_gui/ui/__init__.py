@@ -17,7 +17,7 @@ from .display import Button, Text, Divider
 from .scrollbar import Scrollbar
 from .window import Window
 from .router_view import RouterView
-from .feedback import Message, Loading
+from .feedback import Message, Spinner  # ✅ 使用Spinner替代Loading
 from .control_flow import Show, Switch, ForEach, Visible  # 控制流组件
 
 __all__ = [
@@ -34,7 +34,7 @@ __all__ = [
     'Button', 'Text', 'Divider',
     
     # 反馈组件
-    'Message', 'Loading',
+    'Message', 'Spinner',
     
     # 滚动条组件
     'Scrollbar',

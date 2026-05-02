@@ -174,7 +174,7 @@ class EventLoop:
                     break
                 
                 # 第2步：处理所有待处理的UI回调（定时器、响应式等）
-                self.process_events()
+                count = self.process_events()
         finally:
             with self._lock:
                 self._running = False

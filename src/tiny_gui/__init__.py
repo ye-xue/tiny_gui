@@ -31,7 +31,7 @@ from .ui import (
     Column, Row, SizedBox, Container, ListView,
     
     # UI控件
-    Window, Button, Text, Divider, Message, Loading
+    Window, Button, Text, Divider, Message, Spinner  # ✅ 使用Spinner替代Loading
 )
 
 # ==================== 主题系统 ====================
@@ -66,7 +66,7 @@ __all__ = [
     'Column', 'Row', 'SizedBox', 'Container', 'ListView',
     
     # UI控件
-    'Window', 'Button', 'Text', 'Divider', 'Message', 'Loading',
+    'Window', 'Button', 'Text', 'Divider', 'Message', 'Spinner',
     
     # 主题
     'DesignTokens', 'toggle_dark_mode', 'get_current_theme',

@@ -3,17 +3,15 @@
 提供用户交互反馈机制
 
 包含：
-- Dialog: 模态对话框
 - Message: 消息提示（自动消失）
-- Notification: 通知提醒（可手动关闭）
+- Spinner: 旋转加载指示器（可复用）
 - Tooltip: 文字提示（鼠标悬停）
-- Loading: 加载动画
 """
 
 from .message import Message
-from .loading import Loading
+from .loading import Spinner
 
 __all__ = [
     'Message',
-    'Loading'
+    'Spinner'
 ]

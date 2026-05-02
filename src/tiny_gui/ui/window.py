@@ -84,9 +84,13 @@ class Window(Component):
         # 创建窗口管理器
         self.wm = PlatformWindowManager()
         
-        # ✅ 设置定时器调度器，使用核心事件循环
-        from ..core import timer_manager, event_loop
-        timer_manager.set_scheduler(event_loop.post_event)
+        # ✅ 每个窗口有自己独立的事件循环和定时器管理器
+        from ..core import EventLoop, TimerManager
+        self.event_loop = EventLoop()
+        self.timer_manager = TimerManager()
+        
+        # ✅ 设置定时器调度器，使用本窗口的事件循环
+        self.timer_manager.set_scheduler(self.event_loop.post_event)
         
         # ✅ 创建窗口（使用逻辑像素大小，平台层负责 DPI 转换）
         self.hwnd = self.wm.create_window(
@@ -112,11 +116,10 @@ class Window(Component):
         # 显示窗口
         self.wm.show_window(self.hwnd)
         
-        # ✅ 新架构：设置平台消息泵和唤醒函数，启动核心事件循环
-        from ..core import event_loop
+        # ✅ 新架构：设置平台消息泵和唤醒函数，启动本窗口的事件循环
         message_pump, wake_func = self.wm.create_message_pump()
-        event_loop.set_platform_message_pump(message_pump, wake_func)
-        event_loop.run()
+        self.event_loop.set_platform_message_pump(message_pump, wake_func)
+        self.event_loop.run()
         
         # 清理
         self.unmount()

@@ -136,6 +136,9 @@ class Component:
         # ✅ 响应式订阅清理函数列表（自动管理）
         self._reactive_subscriptions = []
         
+        # ✅ 根窗口缓存（避免每次递归查找）
+        self._root_window = None
+        
         # ✅ 自动设置响应式属性订阅
         self._setup_reactive_subscriptions(kwargs)
 
@@ -178,16 +181,31 @@ class Component:
 
     def get_root_window(self):
         """
-        向上遍历找到所属的 Window 实例
+        获取所属的 Window 实例
+        
+        ✅ 优化：使用缓存，避免每次递归查找
+        - 第一次调用时递归查找并缓存
+        - 后续调用直接返回缓存值
+        - 当parent变化时自动更新缓存
 
         Returns:
             Window 实例，如果找不到则返回 None
         """
+        # ✅ 如果有缓存，直接返回
+        if self._root_window is not None:
+            return self._root_window
+        
+        # 递归查找并缓存
         parent = self.parent
         while parent:
             if hasattr(parent, 'focus_manager'):
+                # 找到窗口，缓存结果
+                self._root_window = parent
                 return parent
             parent = parent.parent
+        
+        # 没找到，缓存None
+        self._root_window = None
         return None
 
     def request_focus(self):
@@ -799,6 +817,8 @@ class Component:
     def add_child(self, child: 'Component'):
         """添加子组件"""
         child.parent = self
+        # ✅ 清除子组件的根窗口缓存（因为parent变了）
+        child._root_window = None
         self.children.append(child)
 
     def remove_child(self, child: 'Component'):
@@ -806,3 +826,15 @@ class Component:
         if child in self.children:
             self.children.remove(child)
             child.parent = None
+            # ✅ 清除根窗口缓存
+            child._root_window = None
+    
+    def _clear_root_window_cache(self):
+        """
+        递归清除当前组件及所有子组件的根窗口缓存
+        
+        当组件树结构发生重大变化时调用（如窗口关闭、组件重新挂载等）
+        """
+        self._root_window = None
+        for child in self.children:
+            child._clear_root_window_cache()

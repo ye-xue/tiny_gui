@@ -10,6 +10,8 @@ from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
 from ...theme import DesignTokens, ComponentType, ComponentSize
+from .text import Text
+from ..feedback.loading import Spinner  # ✅ 导入Spinner组件
 
 
 class Button(Component):
@@ -117,13 +119,15 @@ class Button(Component):
         # ✅ 检查是否已初始化，避免在__init__中访问未定义的属性
         old_loading = getattr(self, '_loading', False)
         self._loading = value
-        # ✅ 确保动画相关属性已初始化后再启动/停止动画
-        if hasattr(self, '_timer_id'):
-            # 根据 loading 状态启动/停止动画
+        
+        # ✅ 控制 Spinner 组件的可见性和动画
+        if hasattr(self, '_spinner'):
+            self._spinner.visible = value
+            # ✅ 手动启动/停止 Spinner 动画
             if value:
-                self.start_animation()
+                self._spinner.start_animation()
             else:
-                self.stop_animation()
+                self._spinner.stop_animation()
         
         # ✅ loading状态变化时，触发重新布局（因为宽度可能改变）
         if old_loading != value:
@@ -172,20 +176,30 @@ class Button(Component):
         self.plain = plain
         self._pressed = False # 按下状态
         self._hovered = False # 悬停状态
-        self.animation_frame = 0  # 动画帧计数
-        self._timer_id = None  # 定时器ID
-        self._animation_active = False  # 动画是否激活
-        self._refresh_rate = 60  # 默认刷新率（Hz）
-        self._frame_interval = 17  # 默认帧间隔（ms），约60fps
 
-        # 创建内部 Text 组件来渲染文字
-        from .text import Text
+        # ✅ 创建内部 Text 组件来渲染文字
         self._text_component = Text(
             text=text,
             type="default",
             font_size=self.font_size,
             bold=False
         )
+        
+        # ✅ 创建 Spinner 组件（用于loading状态）
+        self._spinner = Spinner(
+            size=self.font_size,  # spinner大小与文字高度一致
+            color=None,  # 颜色将在render时动态设置
+            line_width=2
+        )
+        # ✅ 设置 Spinner 的 parent 为 Button，这样 get_root_window() 才能找到窗口
+        self._spinner.parent = self
+        
+        # ✅ 如果初始为loading状态，启动动画
+        if loading:
+            self._spinner.visible = True
+            self._spinner.start_animation()
+        else:
+            self._spinner.visible = False
 
         # 注册鼠标移入事件
         self.on(EventType.MOUSE_ENTER, lambda e: self._handle_mouse_enter(e))
@@ -197,15 +211,6 @@ class Button(Component):
             self._click_callback = on_click
             self.on(EventType.MOUSE_DOWN, lambda e: self._handle_mouse_down(e))
             self.on(EventType.MOUSE_UP, lambda e: self._handle_mouse_up(e))
-
-    def on_mount(self):
-        """组件挂载时，如果需要加载则自动启动动画"""
-        if self.loading:
-            self.start_animation()
-
-    def on_unmount(self):
-        """组件卸载时，自动停止动画"""
-        self.stop_animation()
 
     def _handle_mouse_enter(self, event):
         """处理鼠标移入事件"""
@@ -226,74 +231,6 @@ class Button(Component):
             self._pressed = False
         self.set_cursor(CursorType.ARROW)  # 恢复默认箭头光标
         self._trigger_repaint()
-
-    def start_animation(self):
-        """启动动画定时器（根据屏幕刷新率自动调整）"""
-        if self._timer_id is None:
-            from ...core import timer_manager
-
-            # ✅ 获取窗口句柄
-            hwnd = self._get_parent_window_hwnd()
-
-            # ✅ 根据屏幕刷新率计算帧间隔
-            if hwnd:
-                try:
-                    # 从父组件链获取窗口管理器
-                    parent = self.parent
-                    while parent and not hasattr(parent, 'wm'):
-                        parent = getattr(parent, 'parent', None)
-
-                    if parent and hasattr(parent, 'wm'):
-                        # 获取当前窗口的刷新率
-                        self._refresh_rate = parent.wm.get_refresh_rate(hwnd)
-                        # 计算帧间隔（毫秒）：1000ms / 刷新率
-                        self._frame_interval = max(
-                            8, int(1000 / self._refresh_rate))
-                except Exception as e:
-                    print(f"[Button] 获取刷新率失败，使用默认值: {e}")
-                    self._refresh_rate = 60
-                    self._frame_interval = 17
-
-            # ✅ 使用跨平台定时器管理器，根据刷新率动态调整
-            def on_tick():
-                self.update_animation()
-                self._trigger_repaint()
-                # 重新设置下一次定时器（因为timer_manager使用的是单次定时器）
-                if self._animation_active:
-                    # 先清除timer_id，允许重新设置
-                    old_timer_id = self._timer_id
-                    self._timer_id = None
-                    self.start_animation()
-                    # 清理旧定时器
-                    if old_timer_id:
-                        from ...core import timer_manager
-                        timer_manager.kill_timer(old_timer_id)
-
-            self._timer_id = timer_manager.set_timer(
-                on_tick, self._frame_interval)
-            self._animation_active = True
-
-    def stop_animation(self):
-        """停止动画定时器"""
-        if self._timer_id:
-            from ...core import timer_manager
-
-            timer_manager.kill_timer(self._timer_id)
-            self._timer_id = None
-            self._animation_active = False
-
-    def update_animation(self):
-        """更新动画帧"""
-        self.animation_frame = (self.animation_frame + 1) % 360  # 0-359度
-
-    def _get_parent_window_hwnd(self):
-        """从父组件链获取窗口句柄"""
-        parent = self.parent
-        while parent:
-            if hasattr(parent, 'hwnd') and parent.hwnd:
-                return parent.hwnd
-            parent = getattr(parent, 'parent', None)
-        return None
 
     def _handle_mouse_down(self, event):
         """处理鼠标按下事件"""
@@ -584,9 +521,8 @@ class Button(Component):
         text_width, text_height = context.measure_text(text_str, font) if hasattr(
             context, 'measure_text') else (self.font_size * len(text_str), self.font_size)
 
-        # ✅ 计算spinner大小（与文字高度一致）
-        spinner_size = text_height  # ✅ spinner大小等于文字高度
-        spinner_width = spinner_size + 4  # spinner占用的宽度（包括小间距）
+        # ✅ 计算spinner宽度（与文字高度一致 + 小间距）
+        spinner_width = text_height + 4
         
         # ✅ 如果处于loading状态，在文字前面显示加载动画
         if self.loading:
@@ -597,28 +533,18 @@ class Button(Component):
             start_x = self.x + (self.width - total_width) // 2
             center_y = self.y + (self.height - text_height) // 2
             
-            # 绘制旋转的加载圆圈（在文字左侧）
-            spinner_x = start_x
-            spinner_y = self.y + (self.height - spinner_size) // 2
-            circle_rect = Rect(
-                spinner_x,
-                spinner_y,
-                spinner_size,
-                spinner_size
+            # ✅ 设置 Spinner 的位置和颜色
+            self._spinner.set_bounds(
+                start_x,
+                self.y + (self.height - text_height) // 2,
+                text_height,  # spinner大小等于文字高度
+                text_height
             )
-            
             # ✅ 使用文字颜色作为spinner颜色
-            spinner_color_obj = text_color_obj
+            self._spinner.color = text_color_hex
             
-            # 根据动画帧计算旋转角度
-            rotation_angle = self.animation_frame
-            context.draw_arc(
-                circle_rect,
-                start_angle=rotation_angle,
-                sweep_angle=270,
-                color=spinner_color_obj,
-                width=2
-            )
+            # ✅ 渲染 Spinner 组件
+            self._spinner.render(context)
             
             # 绘制文本（在spinner右侧）
             text_x = start_x + spinner_width
