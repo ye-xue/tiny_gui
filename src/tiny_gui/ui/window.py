@@ -944,12 +944,20 @@ class Window(Component):
 
     def _on_paint(self, hwnd):
         """绘制事件（Flutter 风格布局 + 帧批量更新）"""
+        import time
+        
+        # ✅ 性能统计：记录各阶段耗时
+        frame_start = time.perf_counter()
+        timings = {}
+        
         # 【性能优化】在渲染前批量处理所有脏组件的布局
         # 这样可以避免在同一帧内多次重复计算布局
         from .core import Component
         
         # 获取客户区矩形（物理像素）
+        t0 = time.perf_counter()
         client_rect = self.renderer.get_client_rect(hwnd)
+        timings['get_client_rect'] = (time.perf_counter() - t0) * 1000
         
         # ✅ 将物理像素转换为逻辑像素（平台层负责 DPI 转换）
         dpi_scale = self.wm.get_dpi_scale(hwnd) if self.wm else 1.0
@@ -965,17 +973,22 @@ class Window(Component):
                 child.mark_layout_dirty()
         
         # 使用平台渲染器开始绘制
+        t0 = time.perf_counter()
         context = self.renderer.begin_paint(hwnd)
+        timings['begin_paint'] = (time.perf_counter() - t0) * 1000
         
         try:
             # ✅ 清空背景（使用主题背景色）
+            t0 = time.perf_counter()
             from ..theme.tokens import DesignTokens
             bg_color_rgb = DesignTokens.colors.to_rgb(self.background_color)
             context.clear(Color.from_rgb(*bg_color_rgb))
+            timings['clear_background'] = (time.perf_counter() - t0) * 1000
             
             # 【关键】先测量文本，再计算布局
             # ✅ 组件自己决定是否需要测量（通过 measure_with_context 钩子）
             # ✅ 检查是否有脏组件需要重新测量（递归检查所有组件）
+            t0 = time.perf_counter()
             def has_dirty_components(comp):
                 if hasattr(comp, '_layout_dirty') and comp._layout_dirty:
                     return True
@@ -991,8 +1004,10 @@ class Window(Component):
             needs_remeasure = not hasattr(self, '_text_measured') or any(
                 has_dirty_components(child) for child in self.children
             )
+            timings['check_dirty'] = (time.perf_counter() - t0) * 1000
             
             if needs_remeasure:
+                t0 = time.perf_counter()
                 def measure_components(comp):
                     # 调用组件的测量方法（如果有的话）
                     if hasattr(comp, 'measure_with_context'):
@@ -1008,6 +1023,9 @@ class Window(Component):
                     measure_components(child)
                 
                 self._text_measured = True
+                timings['measure_text'] = (time.perf_counter() - t0) * 1000
+            else:
+                timings['measure_text'] = 0
             
             # 首次渲染时，确保所有组件都进行布局计算
             if not hasattr(self, '_layout_initialized'):
@@ -1020,25 +1038,32 @@ class Window(Component):
             window_height = self.height
             
             # 批量更新所有脏组件的布局（在文本测量之后）
+            t0 = time.perf_counter()
             Component.flush_layout_updates()
+            timings['flush_layout'] = (time.perf_counter() - t0) * 1000
             
             # 【关键】恢复 Window 的正确尺寸
             self.width = window_width
             self.height = window_height
             
             # ✅ 更新所有组件的绝对坐标缓存（在布局完成后）
+            t0 = time.perf_counter()
             self.update_absolute_position()
+            timings['update_absolute_pos'] = (time.perf_counter() - t0) * 1000
             
             # Flutter 风格布局流程：
             # 【注意】布局已经在 flush_layout_updates() 中批量处理
             # 这里只需要确保根组件的位置正确
+            t0 = time.perf_counter()
             for child in self.children:
                 if child.visible:
                     # Window 设置根组件的位置为 (0, 0)
                     child.set_bounds_internal(0, 0, child.width, child.height)
+            timings['set_bounds'] = (time.perf_counter() - t0) * 1000
             
             # ✅ 渲染所有子组件（按Z轴排序，Loading会自动管理自己的动画）
             # 获取按Z-Index排序的组件列表
+            t0 = time.perf_counter()
             sorted_children = self.zindex_manager.get_sorted_components()
             
             # 找出未注册到Z轴的可见组件
@@ -1050,13 +1075,22 @@ class Window(Component):
             # 合并：未注册的组件（基础层级）+ 已注册的组件（按Z-Index排序）
             # 未注册的组件先渲染（在最底层），已注册的组件后渲染（在上层）
             render_list = unregistered_children + sorted_children
+            timings['prepare_render_list'] = (time.perf_counter() - t0) * 1000
             
+            # 渲染组件
+            t0 = time.perf_counter()
+            render_count = 0
             for child in render_list:
                 if child.visible:
                     child.render(context)
+                    render_count += 1
+            timings['render_components'] = (time.perf_counter() - t0) * 1000
+            timings['render_count'] = render_count
         finally:
             # 结束绘制
+            t0 = time.perf_counter()
             self.renderer.end_paint(hwnd, context)
+            timings['end_paint'] = (time.perf_counter() - t0) * 1000
             
             # ✅ 清除重绘调度标记（允许下次重绘）
             from .core import Component
@@ -1064,6 +1098,38 @@ class Window(Component):
                 Component._repaint_scheduled.discard(hwnd)
             # 重置布局调度标记
             Component._layout_update_scheduled = False
+        
+        # 计算总耗时
+        frame_total = (time.perf_counter() - frame_start) * 1000
+        timings['total'] = frame_total
+        
+        # ✅ 输出性能统计（每10帧输出一次，避免刷屏）
+        if not hasattr(self, '_frame_count'):
+            self._frame_count = 0
+        self._frame_count += 1
+        
+        if self._frame_count % 20 == 0:
+            print(f"\n{'='*60}")
+            print(f"[PERF] Frame Performance Report (Frame #{self._frame_count})")
+            print(f"{'='*60}")
+            print(f"Total Frame Time: {timings['total']:.2f} ms ({1000/timings['total']:.1f} FPS)")
+            print(f"{'-'*60}")
+            
+            # 按耗时排序
+            sorted_timings = sorted(
+                [(k, v) for k, v in timings.items() if isinstance(v, (int, float)) and k != 'total' and k != 'render_count'],
+                key=lambda x: x[1],
+                reverse=True
+            )
+            
+            for name, duration in sorted_timings:
+                percentage = (duration / timings['total']) * 100 if timings['total'] > 0 else 0
+                bar = '█' * int(percentage / 2)
+                print(f"  {name:25s}: {duration:7.2f} ms ({percentage:5.1f}%) {bar}")
+            
+            print(f"{'-'*60}")
+            print(f"  Components Rendered: {timings.get('render_count', 0)}")
+            print(f"{'='*60}\n")
     
     def _on_timer(self, timer_id: int):
         """✅ 定时器事件处理 - 转发给组件自己处理"""

@@ -1287,7 +1287,7 @@ class WindowsWindowManager(IWindowManager):
                 0, 0, 0, 0,
                 None,
                 None,
-                wc.hInstance,
+                ctypes.c_void_p(wc.hInstance),
                 None
             )
             

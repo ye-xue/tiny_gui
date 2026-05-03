@@ -24,13 +24,13 @@ class Row(Component):
     """
     
     def __init__(self,
+                 children: List[Component] = None,  # ✅ 移到第一个参数
                  main_axis_align: str = 'start',
                  cross_axis_align: str = 'center',
                  main_axis_size: str = 'max',
                  spacing: int = None,  # ✅ 使用主题配置
                  padding: int = None,  # ✅ 使用主题配置
-                 child: Component = None,
-                 children: List[Component] = None):
+                 child: Component = None):  # ✅ 移到后面
         # ✅ 使用设计令牌或自定义参数
         actual_spacing = spacing if spacing is not None else DesignTokens.spacing.SPACING_2
         actual_padding = padding if padding is not None else DesignTokens.spacing.SPACING_2
