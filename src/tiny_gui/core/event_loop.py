@@ -8,8 +8,56 @@
 """
 
 import queue
+import heapq
 from typing import Callable, Optional
 from threading import Lock
+from enum import IntEnum
+
+
+class TaskPriority(IntEnum):
+    """
+    任务优先级枚举（参考 Flutter SchedulerBinding 的优先级设计）
+    
+    优先级从高到低：
+    - IMMEDIATE: 立即执行，最高优先级，用于紧急任务
+    - HIGH: 高优先级，用于用户交互事件（如触摸、点击）
+    - NORMAL: 普通优先级，默认优先级，用于一般UI更新
+    - LOW: 低优先级，用于后台任务、数据预加载等
+    - IDLE: 空闲优先级，最低优先级，仅在系统空闲时执行
+    
+    数值越小，优先级越高
+    """
+    IMMEDIATE = 0    # 立即执行
+    HIGH = 1         # 高优先级（对应用户交互/touch）
+    NORMAL = 2       # 普通优先级（对应动画/animation）
+    LOW = 3          # 低优先级
+    IDLE = 4         # 空闲优先级
+
+
+class PriorityTask:
+    """
+    带优先级的任务封装
+    
+    Attributes:
+        priority: 任务优先级
+        callback: 要执行的回调函数
+        sequence: 序列号，用于同优先级任务的FIFO排序
+    """
+    
+    def __init__(self, priority: TaskPriority, callback: Callable, sequence: int):
+        self.priority = priority
+        self.callback = callback
+        self.sequence = sequence
+    
+    def __lt__(self, other: 'PriorityTask') -> bool:
+        """比较运算符，用于优先级队列排序"""
+        if self.priority != other.priority:
+            return self.priority < other.priority
+        return self.sequence < other.sequence
+    
+    def __eq__(self, other: 'PriorityTask') -> bool:
+        """相等运算符"""
+        return self.priority == other.priority and self.sequence == other.sequence
 
 
 class EventLoop:
@@ -23,8 +71,9 @@ class EventLoop:
     """
     
     def __init__(self):
-        # UI回调队列
-        self._callback_queue = queue.Queue()
+        # ✅ 优先级任务队列（使用 heapq 实现最小堆）
+        self._task_queue: list = []
+        self._sequence_counter = 0  # 用于保证同优先级任务的FIFO顺序
         
         # 事件循环状态
         self._running = False
@@ -56,16 +105,27 @@ class EventLoop:
         with self._lock:
             return self._running
     
-    def post_event(self, callback: Callable):
+    def post_event(self, callback: Callable, priority: TaskPriority = TaskPriority.NORMAL):
         """
         提交一个事件到事件循环
         
         Args:
             callback: 要在主线程执行的回调函数
+            priority: 任务优先级，默认为 NORMAL
         
         这是唯一的事件入口点，所有事件都应该通过这个方法提交
+        
+        优先级说明：
+        - IMMEDIATE: 紧急任务，立即执行
+        - HIGH: 用户交互事件（触摸、点击等）
+        - NORMAL: 一般UI更新（默认）
+        - LOW: 后台任务、数据预加载
+        - IDLE: 空闲时执行的任务
         """
-        self._callback_queue.put(callback)
+        with self._lock:
+            task = PriorityTask(priority, callback, self._sequence_counter)
+            self._sequence_counter += 1
+            heapq.heappush(self._task_queue, task)
         
         # ✅ 如果有平台唤醒函数，调用它来唤醒阻塞的消息泵
         if self._platform_wake_func:
@@ -76,21 +136,30 @@ class EventLoop:
     
     def process_events(self):
         """
-        处理事件队列中的所有事件
+        处理事件队列中的所有事件（按优先级顺序）
         
         应该在主线程的消息循环中定期调用
+        高优先级的任务会先于低优先级的任务执行
+        同优先级的任务按照FIFO顺序执行
         
         Returns:
             处理的事件数量
         """
         count = 0
-        while not self._callback_queue.empty():
+        while True:
             try:
-                callback = self._callback_queue.get_nowait()
-                callback()
+                with self._lock:
+                    if not self._task_queue:
+                        break
+                    # 从最小堆中弹出优先级最高的任务
+                    task = heapq.heappop(self._task_queue)
+                
+                # 执行任务回调
+                task.callback()
                 count += 1
                 self._processed_count += 1
-            except queue.Empty:
+            except IndexError:
+                # 队列为空
                 break
             except Exception as e:
                 print(f"[EVENT LOOP] Error processing event: {e}")
@@ -101,19 +170,25 @@ class EventLoop:
     
     def get_stats(self) -> dict:
         """获取事件循环统计信息"""
-        return {
-            'queue_size': self._callback_queue.qsize(),
-            'processed_count': self._processed_count,
-            'is_running': self._running
-        }
+        with self._lock:
+            queue_size = len(self._task_queue)
+            # 统计各优先级的任务数量
+            priority_counts = {}
+            for task in self._task_queue:
+                priority_name = TaskPriority(task.priority).name
+                priority_counts[priority_name] = priority_counts.get(priority_name, 0) + 1
+            
+            return {
+                'queue_size': queue_size,
+                'processed_count': self._processed_count,
+                'is_running': self._running,
+                'priority_distribution': priority_counts
+            }
     
     def clear(self):
         """清空事件队列"""
-        while not self._callback_queue.empty():
-            try:
-                self._callback_queue.get_nowait()
-            except queue.Empty:
-                break
+        with self._lock:
+            self._task_queue.clear()
     
     def set_platform_message_pump(self, pump_func: Callable, wake_func: Optional[Callable] = None):
         """

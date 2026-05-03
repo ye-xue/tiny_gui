@@ -21,6 +21,7 @@
 
 # ==================== 核心模块 ====================
 from .core import create_signal, create_computed, create_effect, signal, computed, effect, is_reactive, get_reactive_type
+from .core import TaskPriority, PriorityTask, EventLoop, event_loop
 
 # ==================== UI组件 ====================
 from .ui import (
@@ -58,6 +59,10 @@ __all__ = [
     
     # ✅ 响应式判断工具
     'is_reactive', 'get_reactive_type',
+    
+    # ✅ 事件循环和优先级
+    'EventLoop', 'event_loop',
+    'TaskPriority', 'PriorityTask',
     
     # UI基础
     'Component', 'BoxConstraints',

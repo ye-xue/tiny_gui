@@ -8,7 +8,7 @@ from .router import Router, RouteConfig, RouteRecord
 from .focus_manager import FocusManager
 from .zindex import ZIndexManager
 from .timer_manager import TimerManager, timer_manager
-from .event_loop import EventLoop, event_loop
+from .event_loop import EventLoop, event_loop, TaskPriority, PriorityTask
 
 __all__ = [
     # SolidJS 风格响应式系统
@@ -43,4 +43,8 @@ __all__ = [
     # ✅ 事件循环（统一消息处理）
     'EventLoop',
     'event_loop',
+    
+    # ✅ 任务优先级
+    'TaskPriority',     # 任务优先级枚举
+    'PriorityTask',     # 带优先级的任务封装
 ]
