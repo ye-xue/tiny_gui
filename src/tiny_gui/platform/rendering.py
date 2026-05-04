@@ -644,3 +644,32 @@ class IRenderer(ABC):
             - 应在应用退出时调用
         """
         pass
+    
+    @abstractmethod
+    def get_performance_stats(self) -> dict:
+        """获取渲染性能统计信息
+        
+        Returns:
+            包含性能指标的字典，例如：
+            {
+                'fps': float,          # 当前帧率
+                'frame_time_ms': float, # 上一帧耗时（毫秒）
+                'draw_calls': int      # 绘制调用次数
+            }
+        """
+        pass
+    
+    @abstractmethod
+    def set_window_scale_factor(self, window_handle, scale: float):
+        """
+        设置指定窗口的自定义缩放因子
+        
+        Args:
+            window_handle: 窗口句柄
+            scale: 缩放比例，1.0 为原始大小，>1.0 放大，<1.0 缩小
+            
+        Note:
+            - 此方法由 Window 调用，用于通知渲染层缩放比例变化
+            - 渲染层应使用此缩放比例进行 逻辑像素→物理像素 的转换
+        """
+        pass

@@ -279,8 +279,23 @@ class Component:
         self.y = y
         self.width = width
         self.height = height
-        # ✅ 标记绝对坐标需要重新计算
-        self._absolute_dirty = True
+        
+        # ✅ 关键优化：在设置边界的同时，立即更新绝对坐标缓存
+        # 这样命中测试可以直接使用最新数据，无需额外遍历
+        if self.parent:
+            # 如果父组件的绝对坐标已缓存，则直接累加
+            if not self.parent._absolute_dirty:
+                self._absolute_x = self.parent._absolute_x + x
+                self._absolute_y = self.parent._absolute_y + y
+                self._absolute_dirty = False
+            else:
+                # 如果父组件也没缓存，标记自己为脏，等待后续统一更新
+                self._absolute_dirty = True
+        else:
+            # 根组件的绝对坐标就是 (0, 0)
+            self._absolute_x = x
+            self._absolute_y = y
+            self._absolute_dirty = False
 
     def mark_layout_dirty(self):
         """标记布局为脏（需要重新计算）- 延迟到下一帧批量处理"""
@@ -443,8 +458,6 @@ class Component:
             try:
                 return enum_class(value.lower())
             except (ValueError, AttributeError):
-                print(
-                    f"⚠️  Warning: Invalid {enum_class.__name__} '{value}', using '{default.value}' instead")
                 return default
         return value
 

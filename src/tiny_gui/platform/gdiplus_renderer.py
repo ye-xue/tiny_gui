@@ -10,6 +10,7 @@ GDI+ 优势：
 - 图像变换（旋转、缩放等）
 """
 import ctypes
+import time
 from typing import Optional, Tuple
 from ctypes import wintypes, windll, byref, Structure, c_float, c_int, c_void_p
 
@@ -378,6 +379,9 @@ class GDIPlusGraphicsContext(IGraphicsContext):
         
         # 裁剪区域栈
         self._clip_stack = []
+        
+        # ✅ 绘图状态栈（用于 save/restore）
+        self._state_stack = []
 
     def _scale(self, value: float) -> float:
         """将逻辑像素转换为物理像素（GDI+ 使用浮点数）"""
@@ -475,7 +479,11 @@ class GDIPlusGraphicsContext(IGraphicsContext):
     def draw_rectangle(self, rect: Rect, fill_color: Optional[Color] = None,
                       border_color: Optional[Color] = None, border_width: float = 1.0,
                       radius: float = 0.0):
-        """绘制矩形（支持圆角）"""
+        """绘制矩形（支持圆角）
+        
+        Args:
+            rect: 矩形区域（**逻辑像素**，渲染层会自动转换为物理像素）
+        """
         gdi_rect = self._to_gdiplus_rect(rect)
         
         if radius > 0:
@@ -569,7 +577,11 @@ class GDIPlusGraphicsContext(IGraphicsContext):
                                          c_float(gdi_rect.Width), c_float(gdi_rect.Height))
 
     def draw_text(self, text: str, rect: Rect, font: Font, color: Color):
-        """绘制文本"""
+        """绘制文本
+        
+        Args:
+            rect: 文本区域（**逻辑像素**，组件负责计算对齐后的精确位置）
+        """
         gdi_rect = self._to_gdiplus_rect(rect)
         gdi_font = self._get_cached_font(font)
         brush = self._get_cached_brush(color)
@@ -691,13 +703,16 @@ class GDIPlusGraphicsContext(IGraphicsContext):
         )
 
     def save(self):
-        """保存当前绘图状态"""
-        # GDI+ 没有直接的 Save/Restore，通过保存变换矩阵实现
-        pass
+        """保存当前绘图状态（包括变换矩阵、裁剪区域等）"""
+        # 使用 GDI+ 原生 API 保存 Graphics 状态
+        gdiplus.GdipSaveGraphics(self.graphics, byref(self._state_stack))
+        self._state_stack.append(c_void_p())
 
     def restore(self):
         """恢复之前保存的绘图状态"""
-        pass
+        if self._state_stack:
+            state = self._state_stack.pop()
+            gdiplus.GdipRestoreGraphics(self.graphics, state)
 
     def save_clip(self):
         """保存当前裁剪区域"""
@@ -1479,6 +1494,25 @@ class GDIPlusRenderer(IRenderer):
         self._memory_bitmap = {}
         self._last_size = {}
         self._paint_structs = {}  # 保存每个窗口的PAINTSTRUCT
+        
+        # ✅ 性能统计相关
+        self._frame_start_time = 0
+        self._last_frame_time = 0
+        self._draw_calls = 0
+        self._fps = 0.0
+        
+        # ✅ 窗口自定义缩放因子映射 {hwnd: scale_factor}
+        self._window_scales = {}
+    
+    def set_window_scale_factor(self, window_handle, scale: float):
+        """
+        设置指定窗口的自定义缩放因子
+        
+        Args:
+            window_handle: 窗口句柄
+            scale: 缩放比例
+        """
+        self._window_scales[window_handle] = scale
 
     def create_context(self) -> IGraphicsContext:
         """创建图形上下文（不推荐使用）"""
@@ -1486,6 +1520,10 @@ class GDIPlusRenderer(IRenderer):
 
     def begin_paint(self, window_handle) -> IGraphicsContext:
         """开始绘制（双缓冲）"""
+        # ✅ 记录帧开始时间
+        self._frame_start_time = time.perf_counter()
+        self._draw_calls = 0
+        
         ps = PAINTSTRUCT()
         hdc = user32.BeginPaint(window_handle, byref(ps))
         
@@ -1522,14 +1560,20 @@ class GDIPlusRenderer(IRenderer):
         # 获取 DPI 缩放比例
         try:
             dpi = user32.GetDpiForWindow(window_handle)
-            dpi_scale = dpi / 96.0
+            system_dpi_scale = dpi / 96.0
         except:
-            dpi_scale = 1.0
+            system_dpi_scale = 1.0
+        
+        # ✅ 获取窗口自定义缩放因子
+        custom_scale = self._window_scales.get(window_handle, 1.0)
+        
+        # 最终缩放比例 = 系统 DPI 缩放 * 自定义缩放
+        final_scale = system_dpi_scale * custom_scale
         
         # 返回 GDI+ 图形上下文
         return GDIPlusGraphicsContext(
             self._memory_dc[window_handle],
-            dpi_scale,
+            final_scale,
             window_handle,
             width,
             height
@@ -1537,6 +1581,14 @@ class GDIPlusRenderer(IRenderer):
 
     def end_paint(self, window_handle, context: IGraphicsContext):
         """结束绘制（双缓冲）"""
+        # ✅ 计算帧耗时和 FPS
+        current_time = time.perf_counter()
+        if self._frame_start_time > 0:
+            self._last_frame_time = current_time - self._frame_start_time
+            # 简单的平滑处理：如果上一帧耗时不为0，则估算 FPS
+            if self._last_frame_time > 0:
+                self._fps = 1.0 / self._last_frame_time
+        
         # 释放 GDI+ 资源
         if isinstance(context, GDIPlusGraphicsContext):
             context.dispose()
@@ -1620,6 +1672,14 @@ class GDIPlusRenderer(IRenderer):
             context.dispose()
         if context and hasattr(context, 'hdc'):
             user32.ReleaseDC(window_handle, context.hdc)
+
+    def get_performance_stats(self) -> dict:
+        """获取渲染性能统计信息"""
+        return {
+            'fps': self._fps,
+            'frame_time_ms': self._last_frame_time * 1000,
+            'draw_calls': self._draw_calls
+        }
 
     def shutdown(self):
         """关闭 GDI+，释放全局资源"""

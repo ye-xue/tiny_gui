@@ -54,13 +54,8 @@ class Window(Component):
             self._custom_background = True  # 标记为用户自定义
         else:
             from ..theme import get_theme_manager
-            # 🔧 添加详细调试信息
-            tm = get_theme_manager()
-            print(f"[WINDOW INIT] ThemeManager current_theme: {tm.current_theme.name if tm.current_theme else 'None'}", flush=True)
-            print(f"[WINDOW INIT] ThemeManager is_dark: {tm.is_dark_mode()}", flush=True)
             
             self.background_color = DesignTokens.colors.bg_white
-            print(f"[WINDOW INIT] background_color from DesignTokens.colors.bg_white = {self.background_color}", flush=True)
             self._custom_background = False  # 标记为使用主题默认值
         
         # ✅ 注册主题变更监听器，自动更新背景色
@@ -72,6 +67,12 @@ class Window(Component):
         # ✅ 初始化焦点管理器
         self.focus_manager = FocusManager()
         
+        # ✅ 自定义缩放因子（1.0 为默认大小）
+        self._scale_factor = 1.0
+        
+        # ✅ 强制重测标记（用于缩放后强制重新测量文本）
+        self._force_remeasure = False
+        
         # 添加子组件并设置 parent 关系（支持单组件和多组件）
         if child is not None:
             self.add_child(child)
@@ -79,6 +80,73 @@ class Window(Component):
             for c in children:
                 self.add_child(c)
     
+    @property
+    def scale_factor(self) -> float:
+        """获取当前窗口的缩放因子"""
+        return self._scale_factor
+    
+    @scale_factor.setter
+    def scale_factor(self, value: float):
+        """设置窗口缩放因子并触发重绘
+        
+        Args:
+            value: 缩放比例，1.0 为原始大小，>1.0 放大，<1.0 缩小
+        """
+        if value <= 0:
+            raise ValueError("scale_factor must be positive")
+        
+        old_scale = self._scale_factor
+        self._scale_factor = value
+        
+        # 如果缩放因子发生变化，执行以下操作：
+        if old_scale != value and self.hwnd:
+            # ✅ 架构重构：通过标准接口通知各层
+            # 1. 通知渲染层
+            if hasattr(self, 'renderer'):
+                self.renderer.set_window_scale_factor(self.hwnd, value)
+            
+            # 2. 通知平台层
+            if hasattr(self, 'wm'):
+                self.wm.set_scale_factor(self.hwnd, value)
+            
+            # 3. 递归清除所有子组件的测量缓存
+            def clear_cache(comp):
+                if hasattr(comp, '_measured_size'):
+                    comp._measured_size = None
+                if hasattr(comp, '_lines'):
+                    comp._lines = []
+                for child in getattr(comp, 'children', []):
+                    clear_cache(child)
+                for child in getattr(comp, 'children_list', []):
+                    clear_cache(child)
+            
+            clear_cache(self)
+            
+            # 4. 【核心修复】立即更新窗口的逻辑尺寸
+            # 获取当前的物理尺寸
+            if hasattr(self, 'wm'):
+                physical_w, physical_h = self.wm.get_window_size(self.hwnd)
+                dpi_scale = self.wm.get_dpi_scale(self.hwnd)
+                total_scale = dpi_scale * value
+                
+                # 计算新的逻辑尺寸
+                new_logical_w = int(physical_w / total_scale)
+                new_logical_h = int(physical_h / total_scale)
+                
+                # 只有当逻辑尺寸真正变化时才更新，避免无限循环
+                if self.width != new_logical_w or self.height != new_logical_h:
+                    self.width = new_logical_w
+                    self.height = new_logical_h
+                    # 标记所有子组件为脏，触发重新布局
+                    for child in self.children:
+                        child.mark_layout_dirty()
+            
+            # 5. 设置强制重测标记
+            self._force_remeasure = True
+            
+            # 6. 触发重绘
+            self._trigger_repaint()
+
     def run(self):
         """运行窗口应用"""
         # 创建窗口管理器
@@ -962,8 +1030,14 @@ class Window(Component):
         
         # ✅ 将物理像素转换为逻辑像素（平台层负责 DPI 转换）
         dpi_scale = self.wm.get_dpi_scale(hwnd) if self.wm else 1.0
-        logical_width = int(client_rect.width / dpi_scale)
-        logical_height = int(client_rect.height / dpi_scale)
+        
+        # ✅ 关键架构调整：逻辑尺寸应反映缩放后的可用空间
+        # 这样布局系统才能正确地进行响应式重排
+        current_scale = getattr(self, '_scale_factor', 1.0)
+        total_scale = dpi_scale * current_scale
+        
+        logical_width = int(client_rect.width / total_scale)
+        logical_height = int(client_rect.height / total_scale)
         
         # 设置窗口大小（如果变化了，标记布局为脏）
         if self.width != logical_width or self.height != logical_height:
@@ -1002,9 +1076,13 @@ class Window(Component):
                         return True
                 return False
             
-            needs_remeasure = not hasattr(self, '_text_measured') or any(
+            needs_remeasure = self._force_remeasure or not hasattr(self, '_text_measured') or any(
                 has_dirty_components(child) for child in self.children
             )
+            
+            # 重置强制重测标记
+            if self._force_remeasure:
+                self._force_remeasure = False
             timings['check_dirty'] = (time.perf_counter() - t0) * 1000
             
             if needs_remeasure:
@@ -1047,10 +1125,9 @@ class Window(Component):
             self.width = window_width
             self.height = window_height
             
-            # ✅ 更新所有组件的绝对坐标缓存（在布局完成后）
-            t0 = time.perf_counter()
+            # ✅ 关键修复：无论布局是否脏，只要缩放因子变了或布局刚更新过，都必须刷新绝对坐标缓存
+            # 这样命中测试才能拿到最新的逻辑坐标
             self.update_absolute_position()
-            timings['update_absolute_pos'] = (time.perf_counter() - t0) * 1000
             
             # Flutter 风格布局流程：
             # 【注意】布局已经在 flush_layout_updates() 中批量处理
@@ -1104,33 +1181,14 @@ class Window(Component):
         frame_total = (time.perf_counter() - frame_start) * 1000
         timings['total'] = frame_total
         
-        # ✅ 输出性能统计（每10帧输出一次，避免刷屏）
-        if not hasattr(self, '_frame_count'):
-            self._frame_count = 0
-        self._frame_count += 1
-        
-        if self._frame_count % 20 == 0:
-            print(f"\n{'='*60}")
-            print(f"[PERF] Frame Performance Report (Frame #{self._frame_count})")
-            print(f"{'='*60}")
-            print(f"Total Frame Time: {timings['total']:.2f} ms ({1000/timings['total']:.1f} FPS)")
-            print(f"{'-'*60}")
-            
-            # 按耗时排序
-            sorted_timings = sorted(
-                [(k, v) for k, v in timings.items() if isinstance(v, (int, float)) and k != 'total' and k != 'render_count'],
-                key=lambda x: x[1],
-                reverse=True
-            )
-            
-            for name, duration in sorted_timings:
-                percentage = (duration / timings['total']) * 100 if timings['total'] > 0 else 0
-                bar = '█' * int(percentage / 2)
-                print(f"  {name:25s}: {duration:7.2f} ms ({percentage:5.1f}%) {bar}")
-            
-            print(f"{'-'*60}")
-            print(f"  Components Rendered: {timings.get('render_count', 0)}")
-            print(f"{'='*60}\n")
+        # ✅ 输出性能统计（已禁用，如需调试请取消注释）
+        # if not hasattr(self, '_frame_count'):
+        #     self._frame_count = 0
+        # self._frame_count += 1
+        # 
+        # if self._frame_count % 20 == 0:
+        #     print(f"\n{'='*60}")
+        #     ...
     
     def _on_timer(self, timer_id: int):
         """✅ 定时器事件处理 - 转发给组件自己处理"""

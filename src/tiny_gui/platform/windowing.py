@@ -552,3 +552,32 @@ class IWindowManager(ABC):
             >>> refresh_rate = wm.get_refresh_rate(hwnd)  # 获取窗口所在显示器刷新率
         """
         pass
+    
+    # === 缩放管理 ===
+    @abstractmethod
+    def set_scale_factor(self, window_handle: Any, scale: float):
+        """
+        设置自定义缩放因子
+        
+        Args:
+            window_handle: 窗口句柄
+            scale: 缩放比例，1.0 为原始大小，>1.0 放大，<1.0 缩小
+            
+        Note:
+            - 此方法由 Window 调用，用于通知平台层缩放比例变化
+            - 平台层应使用此缩放比例进行 物理像素→逻辑像素 的转换
+        """
+        pass
+    
+    @abstractmethod
+    def get_scale_factor(self, window_handle: Any) -> float:
+        """
+        获取自定义缩放因子
+        
+        Args:
+            window_handle: 窗口句柄
+            
+        Returns:
+            缩放比例，默认 1.0
+        """
+        pass

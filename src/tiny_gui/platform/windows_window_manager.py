@@ -129,6 +129,9 @@ class WindowsWindowManager(IWindowManager):
         self._size_constraints = {}
         self._cursor_overrides = {}  # {hwnd: cursor_type} 窗口的光标覆盖设置
         
+        # ✅ 窗口自定义缩放因子映射 {hwnd: scale_factor}
+        self._window_scales = {}
+        
         # ✅ 注意：不再在 __init__ 中设置全局定时器调度器
         # 每个窗口应该在 Window.run() 中设置自己的定时器管理器
 
@@ -184,7 +187,7 @@ class WindowsWindowManager(IWindowManager):
 
     def get_dpi_scale(self, window_handle: Any = None) -> float:
         """
-        获取 DPI 缩放比例
+        获取 DPI 缩放比例（仅包含系统 DPI，不包含自定义缩放）
 
         Args:
             window_handle: 窗口句柄（可选），用于 Per-Monitor DPI
@@ -208,6 +211,47 @@ class WindowsWindowManager(IWindowManager):
             return scale
         except:
             return self._dpi_scale
+    
+    def get_total_scale(self, window_handle: Any = None) -> float:
+        """
+        获取总缩放比例（系统 DPI * 自定义缩放）
+        
+        Args:
+            window_handle: 窗口句柄
+            
+        Returns:
+            总缩放比例
+        """
+        system_scale = self.get_dpi_scale(window_handle)
+        
+        # 获取自定义缩放因子
+        custom_scale = 1.0
+        if window_handle and window_handle in self._window_scales:
+            custom_scale = self._window_scales[window_handle]
+        
+        return system_scale * custom_scale
+    
+    def set_scale_factor(self, window_handle: Any, scale: float):
+        """
+        设置指定窗口的自定义缩放因子
+        
+        Args:
+            window_handle: 窗口句柄
+            scale: 缩放比例
+        """
+        self._window_scales[window_handle] = scale
+    
+    def get_scale_factor(self, window_handle: Any) -> float:
+        """
+        获取指定窗口的自定义缩放因子
+        
+        Args:
+            window_handle: 窗口句柄
+            
+        Returns:
+            缩放比例，默认 1.0
+        """
+        return self._window_scales.get(window_handle, 1.0)
     
     def get_refresh_rate(self, window_handle: Any = None) -> int:
         """
@@ -1017,8 +1061,6 @@ class WindowsWindowManager(IWindowManager):
 
         if not result:
             print(f"[WINDOW] Failed to set window position to ({x}, {y})")
-        else:
-            print(f"[WINDOW] Window position set to ({x}, {y})")
 
     def set_window_size(self, window_handle: Any, width: int, height: int,
                         keep_position: bool = True, keep_zorder: bool = True):
@@ -1050,8 +1092,6 @@ class WindowsWindowManager(IWindowManager):
 
         if not result:
             print(f"[WINDOW] Failed to set window size to {width}x{height} (logical)")
-        else:
-            print(f"[WINDOW] Window size set to {width}x{height} (logical) / {physical_width}x{physical_height} (physical)")
 
     def set_window_bounds(self, window_handle: Any, x: int, y: int,
                           width: int, height: int, keep_zorder: bool = True):
@@ -1668,8 +1708,8 @@ class WindowsWindowManager(IWindowManager):
 
     def _convert_message_to_event(self, hwnd, msg: int, wparam: int, lparam: int) -> Optional[Event]:
         """将Windows消息转换为Event对象（不包括WM_PAINT和WM_DESTROY）- 鼠标坐标转为逻辑像素"""
-        # ✅ 获取DPI缩放比例
-        dpi_scale = self.get_dpi_scale(hwnd)
+        # ✅ 获取总缩放比例（系统 DPI * 自定义缩放）
+        total_scale = self.get_total_scale(hwnd)
 
         #  WM_PAINT = 0x000F - 不再转换为 Event，由 window_proc 直接处理
         # 因为 WM_PAINT 必须立即处理并调用 EndPaint，否则 Windows 会不断生成新的 WM_PAINT
@@ -1680,9 +1720,9 @@ class WindowsWindowManager(IWindowManager):
         if msg == 0x0201:
             x_physical = lparam & 0xFFFF
             y_physical = (lparam >> 16) & 0xFFFF
-            # ✅ 将物理像素转换为逻辑像素
-            x = int(x_physical / dpi_scale)
-            y = int(y_physical / dpi_scale)
+            # ✅ 将物理像素转换为逻辑像素（使用总缩放比例）
+            x = int(x_physical / total_scale)
+            y = int(y_physical / total_scale)
             # 检测 Shift 和 Ctrl 键状态
             shift_pressed = (windll.user32.GetKeyState(0x10)
                              & 0x8000) != 0  # VK_SHIFT
@@ -1699,9 +1739,9 @@ class WindowsWindowManager(IWindowManager):
         elif msg == 0x0202:
             x_physical = lparam & 0xFFFF
             y_physical = (lparam >> 16) & 0xFFFF
-            # ✅ 将物理像素转换为逻辑像素
-            x = int(x_physical / dpi_scale)
-            y = int(y_physical / dpi_scale)
+            # ✅ 将物理像素转换为逻辑像素（使用总缩放比例）
+            x = int(x_physical / total_scale)
+            y = int(y_physical / total_scale)
             shift_pressed = (windll.user32.GetKeyState(0x10) & 0x8000) != 0
             ctrl_pressed = (windll.user32.GetKeyState(0x11) & 0x8000) != 0
             return MouseEventType(
@@ -1715,9 +1755,9 @@ class WindowsWindowManager(IWindowManager):
         elif msg == 0x0203:
             x_physical = lparam & 0xFFFF
             y_physical = (lparam >> 16) & 0xFFFF
-            # ✅ 将物理像素转换为逻辑像素
-            x = int(x_physical / dpi_scale)
-            y = int(y_physical / dpi_scale)
+            # ✅ 将物理像素转换为逻辑像素（使用总缩放比例）
+            x = int(x_physical / total_scale)
+            y = int(y_physical / total_scale)
             return MouseEventType(
                 EventType.MOUSE_DOUBLE_CLICK,
                 MouseEvent(x=x, y=y, button="left", click_count=2),
@@ -1728,9 +1768,9 @@ class WindowsWindowManager(IWindowManager):
         elif msg == 0x0204:
             x_physical = lparam & 0xFFFF
             y_physical = (lparam >> 16) & 0xFFFF
-            # ✅ 将物理像素转换为逻辑像素
-            x = int(x_physical / dpi_scale)
-            y = int(y_physical / dpi_scale)
+            # ✅ 将物理像素转换为逻辑像素（使用总缩放比例）
+            x = int(x_physical / total_scale)
+            y = int(y_physical / total_scale)
             shift_pressed = (windll.user32.GetKeyState(0x10) & 0x8000) != 0
             ctrl_pressed = (windll.user32.GetKeyState(0x11) & 0x8000) != 0
             return MouseEventType(
@@ -1744,9 +1784,9 @@ class WindowsWindowManager(IWindowManager):
         elif msg == 0x0205:
             x_physical = lparam & 0xFFFF
             y_physical = (lparam >> 16) & 0xFFFF
-            # ✅ 将物理像素转换为逻辑像素
-            x = int(x_physical / dpi_scale)
-            y = int(y_physical / dpi_scale)
+            # ✅ 将物理像素转换为逻辑像素（使用总缩放比例）
+            x = int(x_physical / total_scale)
+            y = int(y_physical / total_scale)
             shift_pressed = (windll.user32.GetKeyState(0x10) & 0x8000) != 0
             ctrl_pressed = (windll.user32.GetKeyState(0x11) & 0x8000) != 0
             return MouseEventType(
@@ -1760,9 +1800,9 @@ class WindowsWindowManager(IWindowManager):
         elif msg == 0x0200:
             x_physical = lparam & 0xFFFF
             y_physical = (lparam >> 16) & 0xFFFF
-            # ✅ 将物理像素转换为逻辑像素
-            x = int(x_physical / dpi_scale)
-            y = int(y_physical / dpi_scale)
+            # ✅ 将物理像素转换为逻辑像素（使用总缩放比例）
+            x = int(x_physical / total_scale)
+            y = int(y_physical / total_scale)
             return MouseEventType(
                 EventType.MOUSE_MOVE,
                 MouseEvent(x=x, y=y),
@@ -1898,11 +1938,10 @@ class WindowsWindowManager(IWindowManager):
             pt = POINT(screen_x, screen_y)
             windll.user32.ScreenToClient(hwnd, byref(pt))
 
-            # ✅ 将物理像素转换为逻辑像素
-            dpi_scale = self.get_dpi_scale(
-                hwnd) if hwnd in self._root_components else 1.0
-            logical_x = int(pt.x / dpi_scale)
-            logical_y = int(pt.y / dpi_scale)
+            # ✅ 将物理像素转换为逻辑像素（使用总缩放比例）
+            total_scale = self.get_total_scale(hwnd)
+            logical_x = int(pt.x / total_scale)
+            logical_y = int(pt.y / total_scale)
 
             return MouseEventType(
                 EventType.MOUSE_WHEEL,
@@ -1929,11 +1968,10 @@ class WindowsWindowManager(IWindowManager):
             pt = POINT(screen_x, screen_y)
             windll.user32.ScreenToClient(hwnd, byref(pt))
 
-            # ✅ 将物理像素转换为逻辑像素
-            dpi_scale = self.get_dpi_scale(
-                hwnd) if hwnd in self._root_components else 1.0
-            logical_x = int(pt.x / dpi_scale)
-            logical_y = int(pt.y / dpi_scale)
+            # ✅ 将物理像素转换为逻辑像素（使用总缩放比例）
+            total_scale = self.get_total_scale(hwnd)
+            logical_x = int(pt.x / total_scale)
+            logical_y = int(pt.y / total_scale)
 
             return MouseEventType(
                 EventType.MOUSE_WHEEL,
