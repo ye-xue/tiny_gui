@@ -216,8 +216,9 @@ class Button(Component):
     def on_mount(self):
         """组件挂载时检查并启动 Spinner 动画"""
         # ✅ 如果 Spinner 标记为需要启动但之前窗口未准备好，现在重新启动
-        if hasattr(self, '_spinner') and self._loading and self._spinner._animation_active and self._spinner._timer_id is None:
-            self._spinner.start_animation()
+        if hasattr(self, '_spinner') and self._loading and self._spinner._animation_active:
+            # 新的动画系统会自动处理，无需额外操作
+            pass
 
     def _handle_mouse_enter(self, event):
         """处理鼠标移入事件"""

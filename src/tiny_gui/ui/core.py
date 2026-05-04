@@ -343,6 +343,10 @@ class Component:
         if not cls._dirty_components:
             return
 
+        # ✅ 性能统计：记录布局开始时间
+        import time
+        layout_start = time.perf_counter()
+        
         # 复制并清空脏组件集合
         dirty = cls._dirty_components.copy()
         cls._dirty_components.clear()
@@ -353,6 +357,7 @@ class Component:
             dirty, key=lambda c: cls._get_component_depth(c))
 
         # 批量更新布局
+        layouted_count = 0
         for component in sorted_components:
             if component._layout_dirty and hasattr(component, 'layout'):
                 # 【关键】使用宽松约束，但如果组件尺寸为0，使用无限扩展约束
@@ -367,6 +372,17 @@ class Component:
                 component.width = width
                 component.height = height
                 component._layout_dirty = False
+                layouted_count += 1
+        
+        # ✅ 性能统计：记录布局耗时
+        layout_time = (time.perf_counter() - layout_start) * 1000
+        
+        # 尝试获取窗口的性能统计实例
+        for component in sorted_components:
+            window = component.get_root_window()
+            if window and hasattr(window, 'perf_stats'):
+                window.perf_stats.record_layout(layout_time, layouted_count)
+                break
 
     @staticmethod
     def _get_component_depth(component: 'Component') -> int:

@@ -1,6 +1,6 @@
 """
 GUI框架核心模块
-包含响应式系统、路由系统、焦点管理、Z轴管理、定时器管理和事件循环
+包含响应式系统、路由系统、焦点管理、Z轴管理、定时器管理、事件循环和动画管理
 """
 
 from .reactive import create_signal, create_computed, create_effect, signal, computed, effect, is_reactive, get_reactive_type
@@ -9,6 +9,8 @@ from .focus_manager import FocusManager
 from .zindex import ZIndexManager
 from .timer_manager import TimerManager, timer_manager
 from .event_loop import EventLoop, event_loop, TaskPriority, PriorityTask
+from .animation import AnimationManager, Animatable, AnimationFrame
+from .perf_stats import PerfStats, get_perf_stats
 
 __all__ = [
     # SolidJS 风格响应式系统
@@ -47,4 +49,13 @@ __all__ = [
     # ✅ 任务优先级
     'TaskPriority',     # 任务优先级枚举
     'PriorityTask',     # 带优先级的任务封装
+    
+    # ✅ 动画管理
+    'AnimationManager', # 动画管理器（窗口级别）
+    'Animatable',       # 可动画对象接口
+    'AnimationFrame',   # 动画帧数据
+    
+    # ✅ 性能统计
+    'PerfStats',        # 性能统计数据收集器
+    'get_perf_stats',   # 获取全局性能统计实例
 ]

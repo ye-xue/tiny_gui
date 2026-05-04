@@ -67,6 +67,14 @@ class Window(Component):
         # ✅ 初始化焦点管理器
         self.focus_manager = FocusManager()
         
+        # ✅ 初始化动画管理器（窗口级别）
+        from ..core.animation import AnimationManager
+        self.animation_manager = AnimationManager(window=self)
+        
+        # ✅ 初始化性能统计
+        from ..core.perf_stats import PerfStats
+        self.perf_stats = PerfStats()
+        
         # ✅ 自定义缩放因子（1.0 为默认大小）
         self._scale_factor = 1.0
         
@@ -147,8 +155,13 @@ class Window(Component):
             # 6. 触发重绘
             self._trigger_repaint()
 
-    def run(self):
-        """运行窗口应用"""
+    def run(self, enable_perf_stats: bool = False):
+        """
+        运行窗口应用
+        
+        Args:
+            enable_perf_stats: 是否启用性能统计输出（默认False）
+        """
         # 创建窗口管理器
         self.wm = PlatformWindowManager()
         
@@ -159,6 +172,9 @@ class Window(Component):
         
         # ✅ 设置定时器调度器，使用本窗口的事件循环
         self.timer_manager.set_scheduler(self.event_loop.post_event)
+        
+        # ✅ 保存性能统计开关
+        self._enable_perf_stats = enable_perf_stats
         
         # ✅ 创建窗口（使用逻辑像素大小，平台层负责 DPI 转换）
         self.hwnd = self.wm.create_window(
@@ -694,6 +710,10 @@ class Window(Component):
         Args:
             event: 事件对象
         """
+        # ✅ 性能统计：记录事件处理开始时间
+        import time
+        event_start = time.perf_counter()
+        
         from ..platform.events import EventType, MouseEventType
         
         # ✅ 对于鼠标事件，先查找目标组件
@@ -811,6 +831,11 @@ class Window(Component):
         
         # 对于其他事件，调用父类的处理方法（支持事件冒泡）
         super().handle_event(event)
+        
+        # ✅ 性能统计：记录事件处理耗时
+        event_time = (time.perf_counter() - event_start) * 1000
+        if hasattr(self, 'perf_stats'):
+            self.perf_stats.record_event(str(event.type), event_time)
     
     def handle_keyboard_event(self, event):
         """
@@ -1158,12 +1183,34 @@ class Window(Component):
             # 渲染组件
             t0 = time.perf_counter()
             render_count = 0
+            render_times = {}  # 记录每种组件类型的渲染时间
+            
             for child in render_list:
                 if child.visible:
+                    # ✅ 统计每种组件类型的渲染时间
+                    comp_type = type(child).__name__
+                    comp_start = time.perf_counter()
                     child.render(context)
+                    comp_time = (time.perf_counter() - comp_start) * 1000
+                    
+                    if comp_type not in render_times:
+                        render_times[comp_type] = {'count': 0, 'total': 0.0}
+                    render_times[comp_type]['count'] += 1
+                    render_times[comp_type]['total'] += comp_time
+                    
                     render_count += 1
-            timings['render_components'] = (time.perf_counter() - t0) * 1000
+            
+            total_render_time = (time.perf_counter() - t0) * 1000
+            timings['render_components'] = total_render_time
             timings['render_count'] = render_count
+            
+            # ✅ 输出组件渲染详情（仅在启用性能统计时）
+            if getattr(self, '_enable_perf_stats', False) and render_times:
+                print(f"\n  📦 组件渲染详情 ({render_count}个组件):")
+                for comp_type, stats in sorted(render_times.items(), key=lambda x: x[1]['total'], reverse=True):
+                    avg = stats['total'] / stats['count'] if stats['count'] > 0 else 0
+                    print(f"    {comp_type:20s}: count={stats['count']:3d}, "
+                          f"total={stats['total']:7.2f}ms, avg={avg:6.2f}ms")
         finally:
             # 结束绘制
             t0 = time.perf_counter()
@@ -1181,14 +1228,34 @@ class Window(Component):
         frame_total = (time.perf_counter() - frame_start) * 1000
         timings['total'] = frame_total
         
-        # ✅ 输出性能统计（已禁用，如需调试请取消注释）
-        # if not hasattr(self, '_frame_count'):
-        #     self._frame_count = 0
-        # self._frame_count += 1
-        # 
-        # if self._frame_count % 20 == 0:
-        #     print(f"\n{'='*60}")
-        #     ...
+        # ✅ 记录性能统计
+        if hasattr(self, 'perf_stats'):
+            self.perf_stats.record_render_frame(frame_total, timings)
+        
+        # ✅ 输出性能统计（每20帧输出一次，仅在启用时）
+        if getattr(self, '_enable_perf_stats', False):
+            if not hasattr(self, '_frame_count'):
+                self._frame_count = 0
+            self._frame_count += 1
+            
+            if self._frame_count % 20 == 0:
+                print(f"\n{'='*60}")
+                print(f"📊 渲染性能分析 (Frame #{self._frame_count})")
+                print(f"{'='*60}")
+                print(f"  获取客户区矩形:     {timings.get('get_client_rect', 0):7.2f}ms")
+                print(f"  开始绘制:           {timings.get('begin_paint', 0):7.2f}ms")
+                print(f"  清空背景:           {timings.get('clear_background', 0):7.2f}ms")
+                print(f"  检查脏组件:         {timings.get('check_dirty', 0):7.2f}ms")
+                print(f"  测量文本:           {timings.get('measure_text', 0):7.2f}ms")
+                print(f"  批量布局更新:       {timings.get('flush_layout', 0):7.2f}ms")
+                print(f"  设置边界:           {timings.get('set_bounds', 0):7.2f}ms")
+                print(f"  准备渲染列表:       {timings.get('prepare_render_list', 0):7.2f}ms")
+                print(f"  渲染组件({timings.get('render_count', 0):3d}个):    {timings.get('render_components', 0):7.2f}ms")
+                print(f"  结束绘制:           {timings.get('end_paint', 0):7.2f}ms")
+                print(f"  {'─'*50}")
+                print(f"  总耗时:             {timings.get('total', 0):7.2f}ms")
+                print(f"  理论FPS:            {1000/max(timings.get('total', 1), 0.01):7.1f}")
+                print(f"{'='*60}\n")
     
     def _on_timer(self, timer_id: int):
         """✅ 定时器事件处理 - 转发给组件自己处理"""
@@ -1210,6 +1277,14 @@ class Window(Component):
     
     def _on_destroy(self):
         """销毁事件"""
+        # ✅ 打印性能报告（如果启用了性能统计）
+        if getattr(self, '_enable_perf_stats', False) and hasattr(self, 'perf_stats'):
+            self.perf_stats.print_full_report()
+        
+        # ✅ 清理动画管理器
+        if hasattr(self, 'animation_manager'):
+            self.animation_manager.cleanup()
+        
         # ✅ 清理焦点管理器
         self.focus_manager.cleanup()
         
