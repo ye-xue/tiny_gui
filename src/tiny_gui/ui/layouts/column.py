@@ -177,7 +177,7 @@ class Column(Component):
     
     def render(self, context: IGraphicsContext):
         """渲染容器及子组件"""
-        self.update_layout()
+        # ✅ 布局由flush_layout_updates()统一管理，在渲染前自动处理
         
         # ✅ 使用绝对坐标渲染，避免临时修改子组件坐标
         for child in self.children:

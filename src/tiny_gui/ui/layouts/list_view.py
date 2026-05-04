@@ -333,8 +333,8 @@ class ListView(Component):
 
     def render(self, context: IGraphicsContext):
         """渲染所有子组件（带裁剪）"""
-        self.update_layout()
-
+        # ✅ 布局由flush_layout_updates()统一管理，在渲染前自动处理
+        
         # ✅ 设置裁剪区域（使用绝对坐标）
         context.save_clip()
         context.clip_rect(

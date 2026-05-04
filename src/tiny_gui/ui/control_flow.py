@@ -193,8 +193,7 @@ class Show(Component):
 
     def render(self, context):
         """渲染子组件"""
-        # 先进行布局
-        self.update_layout()
+        # ✅ 布局由flush_layout_updates()统一管理，在渲染前自动处理
 
         # 渲染所有可见的子组件
         for child in self._current_children:
@@ -414,7 +413,7 @@ class Switch(Component):
 
     def render(self, context):
         """渲染子组件"""
-        self.update_layout()
+        # ✅ 布局由flush_layout_updates()统一管理，在渲染前自动处理
 
         for child in self._current_children:
             if child.visible:
@@ -627,7 +626,7 @@ class ForEach(Component):
 
     def render(self, context):
         """渲染子组件"""
-        self.update_layout()
+        # ✅ 布局由flush_layout_updates()统一管理，在渲染前自动处理
 
         children = list(self._item_map.values())
         for child in children:
@@ -795,7 +794,7 @@ class Visible(Component):
     
     def render(self, context):
         """渲染子组件（只渲染可见的子组件）"""
-        self.update_layout()
+        # ✅ 布局由flush_layout_updates()统一管理，在渲染前自动处理
         
         # 只渲染可见的子组件
         for child in self.children:

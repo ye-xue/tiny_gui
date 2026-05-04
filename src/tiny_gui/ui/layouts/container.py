@@ -194,7 +194,7 @@ class Container(Component):
     
     def render(self, context: IGraphicsContext):
         """渲染 Container（背景、边框、子组件）- 绘制参数由渲染层自动缩放"""
-        self.update_layout()
+        # ✅ 布局由flush_layout_updates()统一管理，在渲染前自动处理
         
         # ✅ margin是布局参数，已经是逻辑像素，需要转为物理像素用于计算位置
         # 但这里self.x/y/width/height已经是物理像素（由窗口管理器设置）

@@ -91,7 +91,7 @@ class SizedBox(Component):
     
     def render(self, context: IGraphicsContext):
         """渲染子组件"""
-        self.update_layout()
+        # ✅ 布局由flush_layout_updates()统一管理，在渲染前自动处理
         
         for child in self.children:
             if child.visible:

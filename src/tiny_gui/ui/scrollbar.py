@@ -251,7 +251,7 @@ class Scrollbar(Component):
     
     def render(self, context: IGraphicsContext):
         """渲染滚动条"""
-        self.update_layout()
+        # ✅ 布局由flush_layout_updates()统一管理，在渲染前自动处理
         
         # ✅ 在render时动态获取主题颜色
         # 现代设计：滚动条轨道透明，只在悬停时显示
@@ -435,6 +435,9 @@ class Scrollbar(Component):
         
         self._update_thumb_rect()
         
-        # ✅ 只在组件已添加到树中时才标记脏
-        if hasattr(self, '_render_dirty') and hasattr(self, 'mark_render_dirty'):
+        # ✅ 优化：同时标记布局和渲染为脏
+        # 因为滑块位置变化需要重新布局子组件
+        if hasattr(self, 'mark_layout_dirty'):
+            self.mark_layout_dirty()
+        if hasattr(self, 'mark_render_dirty'):
             self.mark_render_dirty()

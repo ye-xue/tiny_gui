@@ -630,27 +630,6 @@ class Component:
         self._reactive_subscriptions.append(cleanup)
     
 
-    def update_layout(self):
-        """
-        更新布局（如果需要）
-
-        注意：在帧渲染模式下，这个方法通常不需要手动调用。
-        flush_layout_updates() 会在每帧开始时自动处理所有脏组件。
-        但为了兼容性，保留此方法用于立即更新场景。
-        """
-        if self._layout_dirty:
-            # 【关键】如果尺寸为0，使用扩展约束
-            if self.width == 0 and self.height == 0:
-                constraints = BoxConstraints.expand()
-            else:
-                constraints = BoxConstraints.loose(self.width, self.height)
-
-            width, height = self.layout(constraints)
-            # 设置组件自身的尺寸
-            self.width = width
-            self.height = height
-            self._layout_dirty = False
-
     def calculate_layout(self):
         """计算布局 - 子类实现"""
         pass
