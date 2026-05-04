@@ -237,8 +237,8 @@ class Window(Component):
         if self.children and hasattr(self, 'layout'):
             if self._layout_dirty:
                 # ✅ Window的size不应该被layout修改，只更新子组件的布局
-                # 使用当前窗口大小作为约束
-                constraints = BoxConstraints.tight(self.width, self.height)
+                # 【修复】使用宽松约束而不是严格约束，避免与子组件的布局策略冲突
+                # constraints = BoxConstraints.tight(self.width, self.height)
                 
                 # ✅ 递归更新所有子组件的布局
                 def update_child_layout(component, parent_constraints):
@@ -265,6 +265,7 @@ class Window(Component):
                 
                 # 更新所有直接子组件
                 for child in self.all_children:
+                    # 【修复】使用宽松约束，允许子组件根据内容自适应大小
                     child_constraints = BoxConstraints.loose(self.width, self.height)
                     update_child_layout(child, child_constraints)
                 

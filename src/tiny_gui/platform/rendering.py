@@ -236,6 +236,329 @@ class IGraphicsContext(ABC):
     def restore_clip(self):
         """恢复之前保存的裁剪区域"""
         pass
+    
+    @abstractmethod
+    def draw_polygon(self, points: list, fill_color: Optional[Color] = None,
+                    border_color: Optional[Color] = None, border_width: float = 1.0):
+        """绘制多边形
+        
+        Args:
+            points: 顶点列表，每个元素为 (x, y) 元组（浮点数，逻辑像素）
+            fill_color: 填充颜色（可选）
+            border_color: 边框颜色（可选）
+            border_width: 边框宽度（浮点数，逻辑像素，默认1.0）
+            
+        Note:
+            实现层负责将浮点数转换为平台所需的整数类型
+        """
+        pass
+    
+    @abstractmethod
+    def draw_bezier(self, start: Tuple[float, float], 
+                   control1: Tuple[float, float],
+                   control2: Tuple[float, float],
+                   end: Tuple[float, float],
+                   color: Color, width: float = 1.0):
+        """绘制三次贝塞尔曲线
+        
+        Args:
+            start: 起点坐标 (x, y)（浮点数，逻辑像素）
+            control1: 第一个控制点 (x, y)（浮点数，逻辑像素）
+            control2: 第二个控制点 (x, y)（浮点数，逻辑像素）
+            end: 终点坐标 (x, y)（浮点数，逻辑像素）
+            color: 曲线颜色
+            width: 线宽（浮点数，逻辑像素，默认1.0）
+            
+        Note:
+            实现层负责将浮点数转换为平台所需的整数类型
+        """
+        pass
+    
+    @abstractmethod
+    def draw_image(self, image_data, rect: Rect, opacity: float = 1.0):
+        """绘制图像
+        
+        Args:
+            image_data: 图像数据（平台特定格式，如文件路径、字节流等）
+            rect: 绘制区域（浮点数，逻辑像素）
+            opacity: 透明度（0.0-1.0，默认1.0完全不透明）
+            
+        Note:
+            实现层负责处理图像缩放和透明度
+        """
+        pass
+    
+    @abstractmethod
+    def draw_gradient_rect(self, rect: Rect, 
+                          start_color: Color, end_color: Color,
+                          horizontal: bool = True,
+                          radius: float = 0.0):
+        """绘制渐变矩形
+        
+        Args:
+            rect: 矩形区域（浮点数，逻辑像素）
+            start_color: 起始颜色
+            end_color: 结束颜色
+            horizontal: True=水平渐变，False=垂直渐变（默认True）
+            radius: 圆角半径（浮点数，逻辑像素，默认0.0表示直角）
+            
+        Note:
+            实现层负责创建渐变画刷
+        """
+        pass
+    
+    @abstractmethod
+    def draw_radial_gradient(self, rect: Rect,
+                            center_color: Color, outer_color: Color,
+                            center_x_ratio: float = 0.5,
+                            center_y_ratio: float = 0.5):
+        """绘制径向渐变（椭圆渐变）
+        
+        Args:
+            rect: 矩形区域（浮点数，逻辑像素）
+            center_color: 中心颜色
+            outer_color: 外围颜色
+            center_x_ratio: 中心点X比例 (0.0-1.0, 默认0.5居中)
+            center_y_ratio: 中心点Y比例 (0.0-1.0, 默认0.5居中)
+            
+        Note:
+            实现层负责创建路径渐变画刷
+        """
+        pass
+    
+    @abstractmethod
+    def set_opacity(self, opacity: float):
+        """设置全局透明度
+        
+        Args:
+            opacity: 透明度（0.0-1.0），1.0为完全不透明
+            
+        Note:
+            影响后续所有绘制操作，应与 save/restore 配合使用
+        """
+        pass
+    
+    @abstractmethod
+    def rotate(self, angle: float, center_x: float = 0.0, center_y: float = 0.0):
+        """旋转坐标系
+        
+        Args:
+            angle: 旋转角度（度，顺时针为正）
+            center_x: 旋转中心X坐标（浮点数，逻辑像素，默认为原点）
+            center_y: 旋转中心Y坐标（浮点数，逻辑像素，默认为原点）
+            
+        Note:
+            应与 save/restore 配合使用，避免影响其他绘制
+        """
+        pass
+    
+    @abstractmethod
+    def translate(self, dx: float, dy: float):
+        """平移坐标系
+        
+        Args:
+            dx: X方向偏移量（浮点数，逻辑像素）
+            dy: Y方向偏移量（浮点数，逻辑像素）
+            
+        Note:
+            应与 save/restore 配合使用
+        """
+        pass
+    
+    @abstractmethod
+    def scale(self, sx: float, sy: float):
+        """缩放坐标系
+        
+        Args:
+            sx: X方向缩放比例（1.0为原始大小）
+            sy: Y方向缩放比例（1.0为原始大小）
+            
+        Note:
+            应与 save/restore 配合使用
+        """
+        pass
+    
+    @abstractmethod
+    def draw_blurred_rect(self, rect: Rect, blur_radius: float, color: Color):
+        """绘制模糊矩形（高斯模糊效果）
+        
+        Args:
+            rect: 矩形区域（浮点数，逻辑像素）
+            blur_radius: 模糊半径（逻辑像素，值越大越模糊）
+            color: 模糊颜色
+            
+        Note:
+            - 用于实现阴影、毛玻璃等效果
+            - 模糊半径建议范围：2.0-20.0
+            - 较大的模糊半径可能影响性能
+        """
+        pass
+    
+    @abstractmethod
+    def draw_glow_effect(self, center_x: float, center_y: float, 
+                        radius: float, glow_color: Color,
+                        intensity: float = 1.0):
+        """绘制发光效果
+        
+        Args:
+            center_x: 发光中心X坐标（浮点数，逻辑像素）
+            center_y: 发光中心Y坐标（浮点数，逻辑像素）
+            radius: 发光半径（浮点数，逻辑像素）
+            glow_color: 发光颜色
+            intensity: 发光强度（0.0-1.0，默认1.0）
+            
+        Note:
+            - 用于实现按钮悬停光晕、焦点指示器等
+            - 内部使用径向渐变实现
+            - 应与 save/restore 配合使用
+        """
+        pass
+    
+    @abstractmethod
+    def draw_shadow(self, rect: Rect, shadow_color: Color,
+                   offset_x: float = 2.0, offset_y: float = 2.0,
+                   blur_radius: float = 4.0):
+        """绘制阴影效果
+        
+        Args:
+            rect: 目标矩形区域（浮点数，逻辑像素）
+            shadow_color: 阴影颜色（建议使用半透明黑色）
+            offset_x: 阴影X偏移量（浮点数，逻辑像素，默认2.0）
+            offset_y: 阴影Y偏移量（浮点数，逻辑像素，默认2.0）
+            blur_radius: 阴影模糊半径（浮点数，逻辑像素，默认4.0）
+            
+        Note:
+            - 应在绘制实际内容之前调用
+            - 阴影会自动应用模糊效果
+            - 推荐使用 Color(r=0, g=0, b=0, a=60) 作为阴影颜色
+        """
+        pass
+    
+    @abstractmethod
+    def create_path(self) -> 'Path':
+        """创建路径对象
+        
+        Returns:
+            Path 对象，可用于构建复杂形状
+            
+        Note:
+            - 路径可以包含直线、曲线、弧线等
+            - 路径可以用于绘制、填充、裁剪
+            - 使用后需要调用 path.dispose() 释放资源
+        """
+        pass
+    
+    @abstractmethod
+    def draw_path(self, path: 'Path', fill_color: Optional[Color] = None,
+                 border_color: Optional[Color] = None, border_width: float = 1.0):
+        """绘制路径
+        
+        Args:
+            path: Path 对象
+            fill_color: 填充颜色（可选）
+            border_color: 边框颜色（可选）
+            border_width: 边框宽度（浮点数，逻辑像素，默认1.0）
+        """
+        pass
+    
+    @abstractmethod
+    def clip_path(self, path: 'Path'):
+        """使用路径进行裁剪
+        
+        Args:
+            path: Path 对象，定义裁剪区域
+            
+        Note:
+            - 应与 save_clip() / restore_clip() 配合使用
+            - 支持任意形状的裁剪
+        """
+        pass
+
+
+class Path:
+    """路径对象抽象类
+    
+    用于构建复杂的矢量图形路径，支持：
+    - 直线、曲线、弧线
+    - 矩形、椭圆、多边形
+    - 贝塞尔曲线
+    - 路径组合（添加、减去、交集等）
+    """
+    
+    def __init__(self):
+        """初始化路径"""
+        pass
+    
+    def move_to(self, x: float, y: float):
+        """移动当前点到指定位置（不绘制）
+        
+        Args:
+            x, y: 目标坐标（逻辑像素）
+        """
+        pass
+    
+    def line_to(self, x: float, y: float):
+        """从当前点绘制直线到指定位置
+        
+        Args:
+            x, y: 终点坐标（逻辑像素）
+        """
+        pass
+    
+    def arc_to(self, rect: Rect, start_angle: float, sweep_angle: float):
+        """绘制弧线
+        
+        Args:
+            rect: 弧线所在椭圆的外接矩形
+            start_angle: 起始角度（度）
+            sweep_angle: 扫过角度（度）
+        """
+        pass
+    
+    def bezier_to(self, control1_x: float, control1_y: float,
+                 control2_x: float, control2_y: float,
+                 end_x: float, end_y: float):
+        """绘制三次贝塞尔曲线
+        
+        Args:
+            control1_x, control1_y: 第一个控制点
+            control2_x, control2_y: 第二个控制点
+            end_x, end_y: 终点坐标
+        """
+        pass
+    
+    def add_rect(self, rect: Rect, radius: float = 0.0):
+        """添加矩形到路径
+        
+        Args:
+            rect: 矩形区域
+            radius: 圆角半径（默认0.0表示直角）
+        """
+        pass
+    
+    def add_ellipse(self, rect: Rect):
+        """添加椭圆到路径
+        
+        Args:
+            rect: 椭圆的外接矩形
+        """
+        pass
+    
+    def add_polygon(self, points: list):
+        """添加多边形到路径
+        
+        Args:
+            points: 顶点列表，每个元素为 (x, y) 元组
+        """
+        pass
+    
+    def close(self):
+        """闭合路径（连接当前点到起点）"""
+        pass
+    
+    def dispose(self):
+        """释放路径资源"""
+        pass
 
 
 class IRenderer(ABC):
