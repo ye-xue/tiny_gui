@@ -24,26 +24,12 @@ from .events import (
 # 根据操作系统导入相应的后端实现
 if sys.platform == 'win32':
     from .windows_window_manager import WindowsWindowManager
-    from .windows_renderer import WindowsRenderer
-    
-    # 尝试导入 GDI+ 渲染器
-    try:
-        from .gdiplus_renderer import GDIPlusRenderer, initialize_gdiplus, shutdown_gdiplus
-        GDIPLUS_SUPPORTED = True
-    except Exception as e:
-        print(f"[INFO] GDI+ not available: {e}, using GDI backend")
-        GDIPLUS_SUPPORTED = False
+    from .gdiplus_renderer import GDIPlusRenderer, initialize_gdiplus, shutdown_gdiplus
     
     # 设置当前平台的实现（两大核心能力）
     PlatformWindowManager = WindowsWindowManager
-    
-    # 默认使用 GDI+（如果可用），否则回退到 GDI
-    if GDIPLUS_SUPPORTED:
-        PlatformRenderer = GDIPlusRenderer
-        print("[INFO] Using GDI+ renderer (hardware acceleration enabled)")
-    else:
-        PlatformRenderer = WindowsRenderer
-        print("[INFO] Using GDI renderer")
+    PlatformRenderer = GDIPlusRenderer
+    print("[INFO] Using GDI+ renderer (hardware acceleration enabled)")
 else:
     raise NotImplementedError(f"Platform {sys.platform} is not supported yet")
 

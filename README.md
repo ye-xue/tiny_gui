@@ -1022,7 +1022,7 @@ tiny_gui/
 │   │   ├── timer_manager.py      # 定时器管理
 │   │   └── zindex.py             # Z 轴管理
 │   ├── platform/          # 平台适配层
-│   │   ├── windows_renderer.py
+│   │   ├── gdiplus_renderer.py  # GDI+ 渲染器 ⭐
 │   │   └── windows_window_manager.py
 │   ├── theme/             # 主题系统
 │   │   ├── tokens.py      # 设计令牌

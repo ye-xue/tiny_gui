@@ -1,10 +1,15 @@
-# Windows GDI Emoji 文本渲染问题指南
+# Windows GDI/GDI+ Emoji 文本渲染问题指南
 
-> **问题类型：** 平台特定 Bug | **影响范围：** Windows 平台 | **状态：** ✅ 已修复
+> **问题类型：** 平台特定 Bug | **影响范围：** Windows 平台 (GDI 和 GDI+) | **状态：** ✅ 已修复
 
 ## 问题描述
 
-在 Windows 平台上使用 GDI API 渲染包含 Emoji 的文本时，文本的最后一个字符会被截断，即使渲染区域有足够的空间。
+在 Windows 平台上使用 **GDI 或 GDI+ API** 渲染包含 Emoji 的文本时，文本的最后一个字符会被截断，即使渲染区域有足够的空间。
+
+### 受影响的 API
+
+- **GDI**: `DrawTextW`, `GetTextExtentPoint32W`
+- **GDI+**: `GdipDrawString`, `GdipMeasureString`
 
 ### 问题表现
 
@@ -59,9 +64,54 @@ user32.DrawTextW(hdc, text, utf16_length, rect, flags)
 
 ### 代码实现
 
-在 [`windows_renderer.py`](file://d:\GitHub\tiny_gui\src\tiny_gui\platform\windows_renderer.py) 中修改两个关键方法：
+#### GDI+ 渲染器 (`gdiplus_renderer.py`)
 
-#### 1. `draw_text` 方法
+在 [`gdiplus_renderer.py`](file://d:\GitHub\tiny_gui\src\tiny_gui\platform\gdiplus_renderer.py) 中修改两个关键方法：
+
+##### 1. `draw_text` 方法
+
+```python
+def draw_text(self, text: str, rect: Rect, font: Font, color: Color):
+    # ... 字体和颜色设置 ...
+    
+    # ✅ 关键修复：GdipDrawString 需要 UTF-16 代码单元的数量
+    # Python 的 len() 返回 Unicode 字符数，但 emoji 在 UTF-16 中占用 2 个代码单元
+    utf16_length = len(text.encode('utf-16-le')) // 2
+    
+    gdiplus.GdipDrawString(
+        self.graphics,
+        text, utf16_length,  # ✅ 使用 UTF-16 长度
+        gdi_font,
+        byref(gdi_rect),
+        string_format,
+        brush
+    )
+```
+
+##### 2. `measure_text` 方法
+
+```python
+def measure_text(self, text: str, font: Font) -> Tuple[float, float]:
+    # ... 字体创建 ...
+    
+    # ✅ 关键修复：GdipMeasureString 也需要 UTF-16 代码单元的数量
+    utf16_length = len(text.encode('utf-16-le')) // 2
+    
+    gdiplus.GdipMeasureString(
+        self.graphics,
+        text, utf16_length,  # ✅ 使用 UTF-16 长度
+        gdi_font,
+        byref(layout_rect),
+        string_format,
+        byref(bounding_box),
+        None, None
+    )
+```
+
+#### GDI 渲染器 (已移除)
+
+> **注意**: GDI 渲染器 (`windows_renderer.py`) 已在项目迁移到纯 GDI+ 架构时移除。
+> 以下是历史修复记录，供参考：
 
 ```python
 def draw_text(self, text: str, rect, font: Font, color: Color):
@@ -239,4 +289,4 @@ python examples/test_text_rendering.py
 
 **相关文档：**
 - [架构原则 - 平台无关性](../README.md#1-平台无关性-)
-- [Windows 平台渲染器](../src/tiny_gui/platform/windows_renderer.py)
+- [GDI+ 平台渲染器](../src/tiny_gui/platform/gdiplus_renderer.py)

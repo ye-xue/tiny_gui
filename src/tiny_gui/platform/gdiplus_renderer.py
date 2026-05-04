@@ -19,6 +19,20 @@ from .rendering import (
 )
 
 
+# ==================== Windows结构体定义 ====================
+
+class PAINTSTRUCT(Structure):
+    """绘制结构"""
+    _fields_ = [
+        ('hdc', wintypes.HDC),
+        ('fErase', wintypes.BOOL),
+        ('rcPaint', wintypes.RECT),
+        ('fRestore', wintypes.BOOL),
+        ('fIncUpdate', wintypes.BOOL),
+        ('rgbReserved', wintypes.BYTE * 32),
+    ]
+
+
 # ==================== Windows DLL加载 ====================
 
 user32 = windll.user32
@@ -488,10 +502,14 @@ class GDIPlusGraphicsContext(IGraphicsContext):
         gdiplus.GdipSetStringFormatAlign(string_format, StringAlignment.Near)
         gdiplus.GdipSetStringFormatLineAlign(string_format, StringAlignment.Near)
         
+        # ✅ 关键修复：GdipDrawString 需要 UTF-16 代码单元的数量
+        # Python 的 len() 返回 Unicode 字符数，但 emoji 在 UTF-16 中占用 2 个代码单元
+        utf16_length = len(text.encode('utf-16-le')) // 2
+        
         # 绘制文本
         gdiplus.GdipDrawString(
             self.graphics,
-            text, len(text),
+            text, utf16_length,
             gdi_font,
             byref(gdi_rect),
             string_format,
@@ -510,13 +528,16 @@ class GDIPlusGraphicsContext(IGraphicsContext):
         gdiplus.GdipCreateStringFormat(0, 0, byref(string_format))
         gdiplus.GdipSetStringFormatAlign(string_format, StringAlignment.Near)
         
+        # ✅ 关键修复：GdipMeasureString 也需要 UTF-16 代码单元的数量
+        utf16_length = len(text.encode('utf-16-le')) // 2
+        
         # 测量文本
         layout_rect = RectF(0.0, 0.0, 10000.0, 10000.0)
         bounding_box = RectF()
         
         gdiplus.GdipMeasureString(
             self.graphics,
-            text, len(text),
+            text, utf16_length,
             gdi_font,
             byref(layout_rect),
             string_format,
@@ -680,8 +701,6 @@ class GDIPlusRenderer(IRenderer):
 
     def begin_paint(self, window_handle) -> IGraphicsContext:
         """开始绘制（双缓冲）"""
-        from .windows_renderer import PAINTSTRUCT
-        
         ps = PAINTSTRUCT()
         hdc = user32.BeginPaint(window_handle, byref(ps))
         
