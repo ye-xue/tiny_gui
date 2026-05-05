@@ -377,6 +377,9 @@ class GDIPlusGraphicsContext(IGraphicsContext):
         self._cached_brushes = {}
         self._cached_pens = {}
         
+        # ✅ 全局透明度（0.0-1.0）
+        self._global_opacity = 1.0
+        
         # 裁剪区域栈
         self._clip_stack = []
         
@@ -397,9 +400,12 @@ class GDIPlusGraphicsContext(IGraphicsContext):
         )
 
     def _color_to_argb(self, color: Color) -> ARGB:
-        """将Color转换为GDI+ ARGB格式"""
+        """将Color转换为GDI+ ARGB格式，应用全局透明度"""
+        # ✅ 应用全局透明度
+        effective_alpha = int(color.a * self._global_opacity)
+        
         # GDI+ ARGB: AARRGGBB
-        return ARGB((color.a << 24) | (color.r << 16) | (color.g << 8) | color.b)
+        return ARGB((effective_alpha << 24) | (color.r << 16) | (color.g << 8) | color.b)
 
     def _get_cached_brush(self, color: Color) -> GpSolidFill:
         """获取或创建缓存的画刷"""
@@ -1082,22 +1088,8 @@ class GDIPlusGraphicsContext(IGraphicsContext):
         Args:
             opacity: 透明度（0.0-1.0），1.0为完全不透明
         """
-        # ✅ 使用 GDI+ CompositingMode 实现全局透明度效果
-        # 注意：这会影响后续所有绘制操作
-        if opacity < 1.0:
-            # 设置为 Alpha 混合模式
-            gdiplus.GdipSetCompositingMode(
-                self.graphics,
-                CompositingMode.SourceOver
-            )
-            # 注意：GDI+ 没有直接的全局透明度设置
-            # 实际应用中应该在颜色中设置 alpha 值
-            # 这里仅作为标记，提醒开发者注意透明度
-        else:
-            gdiplus.GdipSetCompositingMode(
-                self.graphics,
-                CompositingMode.SourceOver
-            )
+        # ✅ 保存全局透明度，在 _color_to_argb 中应用
+        self._global_opacity = max(0.0, min(1.0, opacity))
 
     def rotate(self, angle: float, center_x: float = 0.0, center_y: float = 0.0):
         """旋转坐标系"""

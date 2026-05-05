@@ -4,6 +4,7 @@ Button 组件 - 基于设计令牌系统
 
 from typing import List, Optional, Tuple, Callable, Any, Union
 from enum import Enum
+import math
 from ..core import Component, BoxConstraints
 from ...platform import PlatformRenderer, PlatformWindowManager
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
@@ -11,7 +12,6 @@ from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
 from ...theme import DesignTokens, ComponentType, ComponentSize
 from .text import Text
-from ..feedback.loading import Spinner  # ✅ 导入Spinner组件
 
 
 class Button(Component):
@@ -110,27 +110,6 @@ class Button(Component):
     def enabled(self, value: bool):
         self._enabled = value
 
-    @property
-    def loading(self) -> bool:
-        return self._loading
-
-    @loading.setter
-    def loading(self, value: bool):
-        # ✅ 检查是否已初始化，避免在__init__中访问未定义的属性
-        old_loading = getattr(self, '_loading', False)
-        self._loading = value
-        
-        # ✅ 控制 Spinner 组件的可见性
-        if hasattr(self, '_spinner'):
-            self._spinner.visible = value
-            # ✅ 动画由Spinner的mount/on_mount自动管理，无需手动控制
-        
-        # ✅ loading状态变化时，触发重新布局（因为宽度可能改变）
-        if old_loading != value:
-            self.mark_layout_dirty()
-        
-        self._trigger_repaint()
-
     def __init__(
         self,
         text: str = "Button",
@@ -152,9 +131,15 @@ class Button(Component):
         padding_x: int = None,
         font_size: int = None,
         border_radius: int = DesignTokens.border_radius.RADIUS_BUTTON,
-        # 加载状态
-        loading: bool = False,
+        # ✅ 支持 Component 基类的所有属性
+        **kwargs
     ):
+        self.only_text = only_text
+        self.round = round
+        self.plain = plain
+        self._pressed = False # 按下状态
+        self._hovered = False # 悬停状态
+
         super().__init__(
             text=text,
             type=type,
@@ -164,14 +149,9 @@ class Button(Component):
             padding_x=padding_x,
             font_size=font_size,
             border_radius=border_radius,
-            loading=loading,
+            on_click=on_click,  # ✅ 传递 on_click 给父类
+            **kwargs  # ✅ 传递其他属性给父类
         )
-
-        self.only_text = only_text
-        self.round = round
-        self.plain = plain
-        self._pressed = False # 按下状态
-        self._hovered = False # 悬停状态
 
         # ✅ 创建内部 Text 组件来渲染文字
         self._text_component = Text(
@@ -181,44 +161,22 @@ class Button(Component):
             bold=False,
             selectable=False,
         )
-        
-        # ✅ 创建 Spinner 组件（用于loading状态）
-        self._spinner = Spinner(
-            size=self.font_size,  # spinner大小与文字高度一致
-            color=None,  # 颜色将在render时动态设置
-            line_width=2
-        )
-        # ✅ 设置 Spinner 的 parent 为 Button，这样 get_root_window() 才能找到窗口
-        self._spinner.parent = self
-        
-        # ✅ 设置初始可见性（动画由Spinner的on_mount自动管理）
-        self._spinner.visible = loading
 
         # 注册鼠标移入事件
         self.on(EventType.MOUSE_ENTER, lambda e: self._handle_mouse_enter(e))
         # 注册鼠标移出事件
         self.on(EventType.MOUSE_LEAVE, lambda e: self._handle_mouse_leave(e))
 
-        # 注册点击事件 - MOUSE_DOWN 设置 pressed，MOUSE_UP 清除并执行回调
-        if on_click:
-            self._click_callback = on_click
+        # ✅ 注册点击事件 - 支持基类的 on_click 属性
+        if self.on_click:
+            self._click_callback = self.on_click
             self.on(EventType.MOUSE_DOWN, lambda e: self._handle_mouse_down(e))
             self.on(EventType.MOUSE_UP, lambda e: self._handle_mouse_up(e))
-    
-    def on_mount(self):
-        """组件挂载时检查并启动 Spinner 动画"""
-        # ✅ 如果 Spinner 标记为需要启动但之前窗口未准备好，现在重新启动
-        if hasattr(self, '_spinner') and self._loading and self._spinner._animation_active:
-            # 新的动画系统会自动处理，无需额外操作
-            pass
 
     def _handle_mouse_enter(self, event):
         """处理鼠标移入事件"""
-        if self.loading:
-            # ✅ loading状态：显示等待光标
-            self.set_cursor(CursorType.WAIT)
-        elif self.enabled:
-            # ✅ 启用且非loading状态：显示手型光标
+        if self.enabled:
+            # ✅ 启用状态：显示手型光标
             self._hovered = True
             self.set_cursor(CursorType.HAND)
             self._trigger_repaint()
@@ -274,16 +232,8 @@ class Button(Component):
         # 使用内部 Text 组件测量文本大小
         text_width, text_height = self._text_component.get_preferred_size()
 
-        # ✅ 如果处于loading状态，需要额外的空间显示spinner
-        if self.loading:
-            # spinner宽度等于文字高度 + 小间距
-            spinner_width = text_height + 4
-            total_text_width = text_width + spinner_width
-        else:
-            total_text_width = text_width
-
         # ✅ 添加左右边距（逻辑像素）
-        button_width = total_text_width + self.padding_x * 2
+        button_width = text_width + self.padding_x * 2
 
         # ✅ 最小宽度：至少为高度的1.5倍，确保按钮不会太窄
         min_width = int(self.height * 1.5)
@@ -310,16 +260,8 @@ class Button(Component):
         # 获取精确的文本尺寸（逻辑像素）
         text_width, text_height = self._text_component.get_preferred_size()
 
-        # ✅ 如果处于loading状态，需要额外的空间显示spinner
-        if self.loading:
-            # spinner宽度等于文字高度 + 小间距
-            spinner_width = text_height + 4
-            total_text_width = text_width + spinner_width
-        else:
-            total_text_width = text_width
-
         # ✅ 添加边距（逻辑像素）
-        button_width = total_text_width + self.padding_x * 2
+        button_width = text_width + self.padding_x * 2
 
         # ✅ 最小宽度：至少为高度的1.5倍，确保按钮不会太窄
         min_width = int(self.height * 1.5)
@@ -524,48 +466,13 @@ class Button(Component):
         text_width, text_height = context.measure_text(text_str, font) if hasattr(
             context, 'measure_text') else (self.font_size * len(text_str), self.font_size)
 
-        # ✅ 计算spinner宽度（与文字高度一致 + 小间距）
-        spinner_width = text_height + 4
-        
-        # ✅ 如果处于loading状态，在文字前面显示加载动画
-        if self.loading:
-            # 计算文本和spinner的总宽度
-            total_width = spinner_width + text_width
-            
-            # 计算居中起始位置
-            start_x = self.x + (self.width - total_width) // 2
-            center_y = self.y + (self.height - text_height) // 2
-            
-            # ✅ 设置 Spinner 的位置和颜色
-            self._spinner.set_bounds(
-                start_x,
-                self.y + (self.height - text_height) // 2,
-                text_height,  # spinner大小等于文字高度
-                text_height
-            )
-            # ✅ 使用文字颜色作为spinner颜色
-            self._spinner.color = text_color_hex
-            
-            # ✅ 渲染 Spinner 组件
-            self._spinner.render(context)
-            
-            # 绘制文本（在spinner右侧）
-            text_x = start_x + spinner_width
-            text_rect = Rect(text_x, center_y, text_width, text_height)
-            context.draw_text(
-                text_str,
-                text_rect,
-                font,
-                text_color_obj
-            )
-        else:
-            # 正常状态下绘制文本（居中）
-            text_x = self.x + (self.width - text_width) // 2
-            text_y = self.y + (self.height - text_height) // 2
-            text_rect = Rect(text_x, text_y, text_width, text_height)
-            context.draw_text(
-                text_str,
-                text_rect,
-                font,
-                text_color_obj
-            )
+        # ✅ 绘制文本（居中）
+        text_x = self.x + (self.width - text_width) // 2
+        text_y = self.y + (self.height - text_height) // 2
+        text_rect = Rect(text_x, text_y, text_width, text_height)
+        context.draw_text(
+            text_str,
+            text_rect,
+            font,
+            text_color_obj
+        )

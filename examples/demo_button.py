@@ -17,40 +17,6 @@ from tiny_gui.ui import Window, Column, Row, Text, Button, SizedBox, Divider, Li
 def create_demo_window():
     """创建完整的按钮演示窗口"""
     
-    # ✅ 创建用于动态交互的按钮实例
-    def on_submit_click():
-        """点击提交按钮，切换loading状态"""
-        submit_btn.loading = not submit_btn.loading
-        if submit_btn.loading:
-            submit_btn.text = "提交中..."
-            submit_btn.enabled = False
-        else:
-            submit_btn.text = "提交"
-            submit_btn.enabled = True
-        print(f"提交按钮状态: {'Loading' if submit_btn.loading else 'Normal'}")
-    
-    def on_save_click():
-        """点击保存按钮，切换loading状态"""
-        save_btn.loading = not save_btn.loading
-        if save_btn.loading:
-            save_btn.text = "保存中..."
-        else:
-            save_btn.text = "保存"
-        print(f"保存按钮状态: {'Loading' if save_btn.loading else 'Normal'}")
-    
-    def on_reset_click():
-        """点击重置按钮，重置所有按钮状态"""
-        submit_btn.loading = False
-        submit_btn.text = "提交"
-        submit_btn.enabled = True
-        save_btn.loading = False
-        save_btn.text = "保存"
-        print("所有按钮已重置")
-    
-    submit_btn = Button(text="提交", type="primary", on_click=on_submit_click)
-    save_btn = Button(text="保存", type="success", on_click=on_save_click)
-    reset_btn = Button(text="重置", type="default", plain=True, on_click=on_reset_click)
-    
     # 构建UI
     content = Column(
         children=[
@@ -301,42 +267,6 @@ def create_demo_window():
             ),
             
             SizedBox(height=30),
-            
-            # ========== 第九部分：Loading状态 ==========
-            Text(text="9️⃣  Loading状态", font_size=18, bold=True),
-            SizedBox(height=10),
-            Text(text="按钮的加载状态，自动显示旋转动画并调整宽度", type="info", font_size=12),
-            SizedBox(height=15),
-            
-            # 基础loading按钮（只保留一个）
-            Text(text="基础Loading按钮：", font_size=14, bold=True),
-            SizedBox(height=8),
-            Row(
-                children=[
-                    Button(text="加载中...", type="primary", loading=True),
-                    SizedBox(width=10),
-                    Button(text="普通按钮", type="default"),
-                ]
-            ),
-            SizedBox(height=15),
-            
-            # 动态切换loading
-            Text(text="动态切换Loading（点击按钮体验）：", font_size=14, bold=True),
-            SizedBox(height=8),
-            Row(
-                children=[
-                    submit_btn,
-                    SizedBox(width=10),
-                    save_btn,
-                    SizedBox(width=10),
-                    reset_btn,
-                ]
-            ),
-            
-            SizedBox(height=30),
-            Divider(),
-            SizedBox(height=10),
-            Text(text="💡 提示：将鼠标悬停在按钮上查看悬停效果，点击体验按下效果", type="info", font_size=12),
         ],
         spacing=10
     )
@@ -359,7 +289,7 @@ if __name__ == "__main__":
     print("🎨 Button 组件完整演示")
     print("=" * 70)
     print()
-    print("📋 演示内容：")
+    print(" 演示内容：")
     print("  1. 基础按钮类型 - 6种预设类型")
     print("  2. 按钮尺寸（size）- 三种标准尺寸，基于设计令牌")
     print("  3. 朴素按钮（plain） - 浅色背景，适合次要操作")
@@ -368,14 +298,11 @@ if __name__ == "__main__":
     print("  6. 禁用状态 - 不可用时的视觉反馈")
     print("  7. 组合使用 - 多参数组合创造丰富效果")
     print("  8. 实际应用场景 - 对话框、工具栏、表单等")
-    print("  9. Loading状态 - 旋转动画 + 自动宽度调整")
     print()
     print("🎯 交互说明：")
     print("  • 鼠标悬停：查看悬停效果")
     print("  • 鼠标按下：查看按下效果")
     print("  • 观察对比：不同样式的视觉差异")
-    print("  • 点击【提交】/【保存】按钮：体验动态切换loading状态")
-    print("  • 点击【重置】按钮：重置所有按钮状态")
     print()
     print("=" * 70)
     print()

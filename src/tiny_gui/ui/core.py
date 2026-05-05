@@ -3,7 +3,7 @@ UI组件核心
 包含Component基类和BoxConstraints约束系统
 """
 
-from typing import List, Optional, Tuple, Callable, Any
+from typing import List, Optional, Tuple, Callable, Any, Dict
 
 from ..platform import PlatformRenderer, PlatformWindowManager
 from ..platform.rendering import IGraphicsContext, Rect, Color, Font
@@ -138,6 +138,42 @@ class Component:
         
         # ✅ 根窗口缓存（避免每次递归查找）
         self._root_window = None
+        
+        # ===== 新增：标识与元数据 =====
+        self.id: Optional[str] = kwargs.get('id', None)  # 唯一标识符
+        self.name: Optional[str] = kwargs.get('name', None)  # 组件名称（用于调试）
+        
+        # ===== 新增：样式相关 =====
+        self.opacity: float = kwargs.get('opacity', 1.0)  # 透明度 (0.0-1.0)
+        self.rotation: float = kwargs.get('rotation', 0.0)  # 旋转角度（弧度）
+        self.scale_x: float = kwargs.get('scale_x', 1.0)  # X轴缩放
+        self.scale_y: float = kwargs.get('scale_y', 1.0)  # Y轴缩放
+        
+        # ===== 新增：辅助功能 =====
+        self.tooltip: Optional[str] = kwargs.get('tooltip', None)  # 提示文本
+        self.tab_index: Optional[int] = kwargs.get('tab_index', None)  # Tab键顺序
+        self.accessible_label: Optional[str] = kwargs.get('accessible_label', None)  # 无障碍标签
+        
+        # ===== 新增：布局增强 =====
+        self.min_width: Optional[float] = kwargs.get('min_width', None)
+        self.max_width: Optional[float] = kwargs.get('max_width', None)
+        self.min_height: Optional[float] = kwargs.get('min_height', None)
+        self.max_height: Optional[float] = kwargs.get('max_height', None)
+        
+        # ===== 新增：Z轴层级 =====
+        self.z_index: int = kwargs.get('z_index', 0)
+        
+        # ===== 新增：自定义数据（类似 data-*）=====
+        self.data: Dict[str, Any] = kwargs.get('data', {})
+        
+        # ===== 新增：常用事件回调 =====
+        self.on_click: Optional[Callable] = kwargs.get('on_click', None)
+        self.on_hover_enter: Optional[Callable] = kwargs.get('on_hover_enter', None)
+        self.on_hover_leave: Optional[Callable] = kwargs.get('on_hover_leave', None)
+        self.on_focus: Optional[Callable] = kwargs.get('on_focus', None)
+        self.on_blur: Optional[Callable] = kwargs.get('on_blur', None)
+        self.on_key_down: Optional[Callable] = kwargs.get('on_key_down', None)
+        self.on_key_up: Optional[Callable] = kwargs.get('on_key_up', None)
         
         # ✅ 自动设置响应式属性订阅
         self._setup_reactive_subscriptions(kwargs)

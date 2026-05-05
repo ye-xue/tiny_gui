@@ -65,10 +65,13 @@ class AnimationManager:
             animatable: 实现了Animatable接口的对象
         """
         if animatable not in self._animatables:
+            print(f"[AnimationManager] Registering {type(animatable).__name__}")
             self._animatables.append(animatable)
             # ✅ 如果窗口已准备好，立即启动；否则等待窗口准备好
             if self._window and hasattr(self._window, 'timer_manager'):
                 self._ensure_running()
+        else:
+            print(f"[AnimationManager] {type(animatable).__name__} already registered")
     
     def register_pending(self, animatable: Animatable):
         """
@@ -106,6 +109,7 @@ class AnimationManager:
     def start(self):
         """启动动画循环"""
         if self._is_running:
+            print(f"[AnimationManager] Already running, skipping start")
             return
         
         if not self._window or not hasattr(self._window, 'timer_manager'):
