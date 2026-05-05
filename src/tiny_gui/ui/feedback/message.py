@@ -341,27 +341,27 @@ class Message(Component):
         if not self.active_messages:
             return (0, 0)
         
-        if not self.children:
+        if not self._children:
             return (0, 0)
         
         # 找到最宽的消息
         max_width = 0
         total_height = 0
         
-        for child in self.children:
+        for child in self._children:
             pref_w, pref_h = child.get_preferred_size()
             max_width = max(max_width, pref_w)
             total_height += pref_h
         
         # 加上消息之间的间距
-        if len(self.children) > 1:
-            total_height += self.message_spacing * (len(self.children) - 1)
+        if len(self._children) > 1:
+            total_height += self.message_spacing * (len(self._children) - 1)
         
         return (max_width, total_height)
     
     def layout(self, constraints: BoxConstraints) -> tuple:
         """布局所有子组件"""
-        if not self.children:
+        if not self._children:
             return (0, 0)
         
         # ✅ 使用主题令牌定义消息位置和内边距
@@ -372,7 +372,7 @@ class Message(Component):
         max_width = 0
         total_height = 0
         
-        for i, child in enumerate(self.children):
+        for i, child in enumerate(self._children):
             # ✅ 先获取子组件的首选尺寸（不传约束，避免被撑大）
             pref_width, pref_height = child.get_preferred_size()
             
@@ -400,7 +400,7 @@ class Message(Component):
             current_y += pref_height + message_padding * 2 + self.message_spacing
         
         # 减去最后一条消息多余的间距
-        if len(self.children) > 0:
+        if len(self._children) > 0:
             current_y -= self.message_spacing
         
         # ✅ 消息组件只占自身内容大小，不占满整个窗口
@@ -411,7 +411,7 @@ class Message(Component):
     
     def render(self, context):
         """渲染所有消息"""
-        if not self.children:
+        if not self._children:
             return
         
         from ...platform.rendering import Rect, Color
@@ -420,7 +420,7 @@ class Message(Component):
         padding = DesignTokens.spacing.SPACING_3  # 12px
         border_radius = DesignTokens.border_radius.RADIUS_MESSAGE  # 8px
         
-        for i, child in enumerate(self.children):
+        for i, child in enumerate(self._children):
             msg = self.active_messages[i]
             msg_type = msg["type"]
             
@@ -471,7 +471,7 @@ class Message(Component):
             return None
         
         # 确保布局已更新
-        if self.children and hasattr(self, 'layout'):
+        if self._children and hasattr(self, 'layout'):
             if self._layout_dirty:
                 if self.width == 0 and self.height == 0:
                     constraints = BoxConstraints.expand()

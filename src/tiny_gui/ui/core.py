@@ -111,7 +111,7 @@ class Component:
         self.visible = True
         self.enabled = True
         self.parent = None
-        self.children = []
+        self._children = []  # ✅ 私有属性，防止外部直接修改
         # 使用平台渲染器（依赖注入）
         self.renderer = renderer or PlatformRenderer()
 
@@ -143,6 +143,19 @@ class Component:
         self._setup_reactive_subscriptions(kwargs)
 
     @property
+    def children(self) -> list:
+        """
+        获取子组件列表（只读）
+        
+        ✅ 返回副本，防止外部直接修改
+        如需添加/移除子组件，请使用 add_child() 和 remove_child()
+        
+        Returns:
+            子组件列表的副本
+        """
+        return self._children.copy()
+    
+    @property
     def virtual_children(self) -> list:
         """
         获取虚拟子组件列表（可被子类重写）
@@ -163,7 +176,7 @@ class Component:
         Returns:
             完整的子组件列表
         """
-        return self.children + self.virtual_children
+        return self._children + self.virtual_children
 
     def get_window_manager(self):
         """
@@ -827,15 +840,33 @@ class Component:
         child.parent = self
         # ✅ 清除子组件的根窗口缓存（因为parent变了）
         child._root_window = None
-        self.children.append(child)
+        self._children.append(child)
 
     def remove_child(self, child: 'Component'):
         """移除子组件"""
-        if child in self.children:
-            self.children.remove(child)
+        if child in self._children:
+            # ✅ 如果子组件已挂载，先调用unmount生命周期
+            if hasattr(child, 'unmount') and getattr(child, '_is_mounted', False):
+                child.unmount()
+            self._children.remove(child)
             child.parent = None
             # ✅ 清除根窗口缓存
             child._root_window = None
+    
+    def clear_children(self):
+        """
+        清空所有子组件
+        
+        ✅ 会正确清理每个子组件的生命周期、parent引用和缓存
+        """
+        for child in self._children:
+            # ✅ 如果子组件已挂载，先调用unmount生命周期
+            if hasattr(child, 'unmount') and getattr(child, '_is_mounted', False):
+                child.unmount()
+            # 清理parent引用和缓存
+            child.parent = None
+            child._root_window = None
+        self._children.clear()
     
     def _clear_root_window_cache(self):
         """
@@ -844,5 +875,5 @@ class Component:
         当组件树结构发生重大变化时调用（如窗口关闭、组件重新挂载等）
         """
         self._root_window = None
-        for child in self.children:
+        for child in self._children:
             child._clear_root_window_cache()

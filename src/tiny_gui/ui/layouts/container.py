@@ -89,14 +89,14 @@ class Container(Component):
     
     def get_preferred_size(self) -> Tuple[int, int]:
         """计算首选大小（包含内边距和外边距）- 使用逻辑像素"""
-        if not self.children:
+        if not self._children:
             # 没有子组件，使用固定尺寸或默认值
             width = self.fixed_width or 0
             height = self.fixed_height or 0
             return (width + self.padding_left + self.padding_right + self.margin_left + self.margin_right,
                     height + self.padding_top + self.padding_bottom + self.margin_top + self.margin_bottom)
         
-        child_w, child_h = self.children[0].get_preferred_size()
+        child_w, child_h = self._children[0].get_preferred_size()
         
         # 计算总尺寸
         total_width = child_w + self.padding_left + self.padding_right
@@ -116,14 +116,14 @@ class Container(Component):
     
     def layout(self, constraints: BoxConstraints) -> Tuple[int, int]:
         """Container 布局：应用约束、内边距和对齐 - 使用逻辑像素"""
-        if not self.children:
+        if not self._children:
             # 没有子组件，返回固定尺寸或0
             width = self.fixed_width or 0
             height = self.fixed_height or 0
             result = constraints.constrain(width, height)
             return result
         
-        child = self.children[0]
+        child = self._children[0]
         
         # 减去外边距的可用空间
         available_width = constraints.max_width - self.margin_left - self.margin_right
@@ -240,7 +240,7 @@ class Container(Component):
             )
         
         # 渲染子组件
-        for child in self.children:
+        for child in self._children:
             if child.visible:
                 orig_x, orig_y = child.x, child.y
                 child.x = render_x + orig_x

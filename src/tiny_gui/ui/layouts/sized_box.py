@@ -46,8 +46,8 @@ class SizedBox(Component):
     
     def get_preferred_size(self) -> Tuple[int, int]:
         """返回固定尺寸或子组件尺寸"""
-        if self.children:
-            child_w, child_h = self.children[0].get_preferred_size()
+        if self._children:
+            child_w, child_h = self._children[0].get_preferred_size()
             width = self.fixed_width if self.fixed_width is not None else child_w
             height = self.fixed_height if self.fixed_height is not None else child_h
             return (width, height)
@@ -57,14 +57,14 @@ class SizedBox(Component):
     
     def layout(self, constraints: BoxConstraints) -> Tuple[int, int]:
         """SizedBox 布局：应用固定尺寸约束"""
-        if not self.children:
+        if not self._children:
             # 没有子组件，直接返回固定尺寸
             width = self.fixed_width if self.fixed_width is not None else 0
             height = self.fixed_height if self.fixed_height is not None else 0
             result = constraints.constrain(width, height)
             return result
         
-        child = self.children[0]
+        child = self._children[0]
         
         # 创建严格约束（tight constraints）
         # 如果指定了固定尺寸，则使用该尺寸；否则使用父级约束
@@ -93,7 +93,7 @@ class SizedBox(Component):
         """渲染子组件"""
         # ✅ 布局由flush_layout_updates()统一管理，在渲染前自动处理
         
-        for child in self.children:
+        for child in self._children:
             if child.visible:
                 orig_x, orig_y = child.x, child.y
                 child.x = self.x + orig_x

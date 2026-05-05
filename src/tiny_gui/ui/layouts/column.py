@@ -52,14 +52,14 @@ class Column(Component):
     
     def get_preferred_size(self) -> Tuple[int, int]:
         """容器首选大小 - 使用逻辑像素"""
-        if not self.children:
+        if not self._children:
             return (100, 50)
         
         # ✅ 直接使用逻辑像素，不再缩放
         max_width = 0
         total_height = 0
         
-        for child in self.children:
+        for child in self._children:
             w, h = child.get_preferred_size()
             max_width = max(max_width, w)
             total_height += h + self.spacing
@@ -76,7 +76,7 @@ class Column(Component):
         2. Sizes go up（子级向上传递尺寸）
         3. Parent sets position（父级决定子级位置）
         """
-        if not self.children:
+        if not self._children:
             result = constraints.constrain(0, 0)
             return result
         
@@ -86,7 +86,7 @@ class Column(Component):
         total_children_height = 0
         max_child_width = 0
         
-        for i, child in enumerate(self.children):
+        for i, child in enumerate(self._children):
             child_constraints = BoxConstraints(
                 min_width=0,
                 max_width=constraints.max_width - 2 * self.padding if constraints.max_width != float('inf') else float('inf'),
@@ -106,7 +106,7 @@ class Column(Component):
             max_child_width = max(max_child_width, child_width)
         
         # 计算总高度（包括间距）
-        total_height_with_spacing = total_children_height + self.spacing * (len(self.children) - 1)
+        total_height_with_spacing = total_children_height + self.spacing * (len(self._children) - 1)
         total_height = total_height_with_spacing + 2 * self.padding
         
         # 根据 main_axis_size 确定最终高度
@@ -133,20 +133,20 @@ class Column(Component):
             available_space = final_height - 2 * self.padding - total_children_height
             if available_space > 0:
                 if self.main_axis_align == 'spaceBetween':
-                    gap = available_space / (len(self.children) - 1) if len(self.children) > 1 else 0
+                    gap = available_space / (len(self._children) - 1) if len(self._children) > 1 else 0
                     current_y = self.padding
                 elif self.main_axis_align == 'spaceAround':
-                    gap = available_space / len(self.children)
+                    gap = available_space / len(self._children)
                     current_y = self.padding + gap / 2
                 else:  # spaceEvenly
-                    gap = available_space / (len(self.children) + 1)
+                    gap = available_space / (len(self._children) + 1)
                     current_y = self.padding + gap
             else:
                 gap = self.spacing
         else:  # start
             pass
         
-        for i, child in enumerate(self.children):
+        for i, child in enumerate(self._children):
             child_width, child_height = child_sizes[i]
             
             # 交叉轴对齐
@@ -180,7 +180,7 @@ class Column(Component):
         # ✅ 布局由flush_layout_updates()统一管理，在渲染前自动处理
         
         # ✅ 使用绝对坐标渲染，避免临时修改子组件坐标
-        for child in self.children:
+        for child in self._children:
             if child.visible:
                 # 保存原始相对坐标
                 orig_x, orig_y = child.x, child.y

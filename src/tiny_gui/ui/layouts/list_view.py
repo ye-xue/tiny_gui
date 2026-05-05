@@ -77,14 +77,14 @@ class ListView(Component):
 
     def get_preferred_size(self) -> Tuple[int, int]:
         """计算列表的首选大小"""
-        if not self.children:
+        if not self._children:
             return (100, 50)
 
         if self.scroll_direction == 'vertical':
             # 垂直列表：宽度取最大，高度累加
             max_width = 0
             total_height = 0
-            for child in self.children:
+            for child in self._children:
                 w, h = child.get_preferred_size()
                 max_width = max(max_width, w)
                 total_height += h + self.spacing
@@ -94,7 +94,7 @@ class ListView(Component):
             # 水平列表：高度取最大，宽度累加
             max_height = 0
             total_width = 0
-            for child in self.children:
+            for child in self._children:
                 w, h = child.get_preferred_size()
                 total_width += w + self.spacing
                 max_height = max(max_height, h)
@@ -103,7 +103,7 @@ class ListView(Component):
 
     def layout(self, constraints: BoxConstraints) -> Tuple[int, int]:
         """ListView 布局"""
-        if not self.children:
+        if not self._children:
             result = constraints.constrain(0, 0)
             return result
 
@@ -123,7 +123,7 @@ class ListView(Component):
             available_width = max(
                 0, constraints.max_width - 2 * self.padding - scrollbar_width)
 
-            for child in self.children:
+            for child in self._children:
                 # 子组件不受高度限制，可以超出可视区域
                 child_constraints = BoxConstraints(
                     min_width=0,
@@ -197,7 +197,7 @@ class ListView(Component):
             if self.show_scrollbar and self.scrollbar:
                 scrollbar_reserve_height = self.scrollbar.fixed_size
 
-            for child in self.children:
+            for child in self._children:
                 child_constraints = BoxConstraints(
                     min_width=0,
                     max_width=float('inf'),  # 不限制宽度
@@ -344,7 +344,7 @@ class ListView(Component):
             self.height
         )
 
-        for child in self.children:
+        for child in self._children:
             if child.visible and child != self.scrollbar:  # 跳过滚动条，稍后单独渲染
                 # ✅ child.y 已经是考虑了 scroll_offset 的相对位置
                 # 直接加上 ListView 的绝对位置即可

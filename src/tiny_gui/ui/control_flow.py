@@ -105,7 +105,7 @@ class Show(Component):
                 child.mount()
 
             self._current_children.append(child)
-            self.children.append(child)
+            self._children.append(child)
 
         # 标记布局为脏
         self.mark_layout_dirty()
@@ -116,8 +116,8 @@ class Show(Component):
         for child in self._current_children:
             if hasattr(child, 'unmount'):
                 child.unmount()
-            if child in self.children:
-                self.children.remove(child)
+            if child in self._children:
+                self._children.remove(child)
 
         self._current_children.clear()
 
@@ -332,7 +332,7 @@ class Switch(Component):
                 child.mount()
             
             self._current_children.append(child)
-            self.children.append(child)
+            self._children.append(child)
 
         self.mark_layout_dirty()
         self._trigger_repaint()
@@ -342,8 +342,8 @@ class Switch(Component):
         for child in self._current_children:
             if hasattr(child, 'unmount'):
                 child.unmount()
-            if child in self.children:
-                self.children.remove(child)
+            if child in self._children:
+                self._children.remove(child)
 
         self._current_children.clear()
         self.mark_layout_dirty()
@@ -510,12 +510,12 @@ class ForEach(Component):
                     child = self._item_map[key]
                     if hasattr(child, 'unmount'):
                         child.unmount()
-                    if child in self.children:
-                        self.children.remove(child)
+                    if child in self._children:
+                        self._children.remove(child)
 
                 # 更新状态
                 self._item_map = new_item_map
-                self.children = new_children
+                self._children = new_children
 
                 self.mark_layout_dirty()
                 self._trigger_repaint()
@@ -549,7 +549,7 @@ class ForEach(Component):
 
                 # 更新状态
                 self._item_map = new_item_map
-                self.children = new_children
+                self._children = new_children
 
                 self.mark_layout_dirty()
                 self._trigger_repaint()
@@ -565,7 +565,7 @@ class ForEach(Component):
                 child.unmount()
 
         self._item_map.clear()
-        self.children.clear()
+        self._children.clear()
         super().unmount()
     
     def mount(self):
@@ -676,12 +676,12 @@ class Visible(Component):
         
         # 设置子组件
         if child:
-            self.children.append(child)
+            self._children.append(child)
         if children:
-            self.children.extend(children)
+            self._children.extend(children)
         
         # 初始化所有子组件的 visible 状态
-        for child in self.children:
+        for child in self._children:
             child.visible = False
         
         self._cleanup_fn = None
@@ -696,7 +696,7 @@ class Visible(Component):
                 should_show = self.when()
                 
                 # 只修改 visible 属性，不销毁/重建组件
-                for child in self.children:
+                for child in self._children:
                     child.visible = should_show
                 
                 # 标记布局为脏，触发重绘
@@ -716,13 +716,13 @@ class Visible(Component):
                 should_show = bool(self.when)
             
             # 设置所有子组件的 visible 属性
-            for child in self.children:
+            for child in self._children:
                 child.visible = should_show
     
     def mount(self):
         """挂载组件时设置响应式订阅"""
         # 先挂载所有子组件
-        for child in self.children:
+        for child in self._children:
             child.parent = self
             if hasattr(child, 'mount'):
                 child.mount()
@@ -737,7 +737,7 @@ class Visible(Component):
             self._cleanup_fn()
         
         # 卸载所有子组件
-        for child in self.children:
+        for child in self._children:
             if hasattr(child, 'unmount'):
                 child.unmount()
         
@@ -746,11 +746,11 @@ class Visible(Component):
     @property
     def virtual_children(self):
         """返回所有子组件（无论是否可见）"""
-        return self.children
+        return self._children
     
     def layout(self, constraints):
         """布局子组件（只布局可见的子组件）"""
-        visible_children = [child for child in self.children if child.visible]
+        visible_children = [child for child in self._children if child.visible]
         
         if not visible_children:
             return constraints.constrain(0, 0)
@@ -797,7 +797,7 @@ class Visible(Component):
         # ✅ 布局由flush_layout_updates()统一管理，在渲染前自动处理
         
         # 只渲染可见的子组件
-        for child in self.children:
+        for child in self._children:
             if child.visible:
                 # 保存原始位置
                 orig_x, orig_y = child.x, child.y

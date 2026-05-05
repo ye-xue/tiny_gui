@@ -41,7 +41,7 @@ class Window(Component):
         self.window_height = height
         self.icon_path = icon_path  # 保存图标路径
         self.hwnd = None
-        self.children = []
+        self._children = []  # ✅ 私有属性，防止外部直接修改
         self.class_name = f"CustomGUI_Window_{id(self)}"
         
         # ✅ 设置窗口大小为自身大小
@@ -146,7 +146,7 @@ class Window(Component):
                     self.width = new_logical_w
                     self.height = new_logical_h
                     # 标记所有子组件为脏，触发重新布局
-                    for child in self.children:
+                    for child in self._children:
                         child.mark_layout_dirty()
             
             # 5. 设置强制重测标记
@@ -321,7 +321,7 @@ class Window(Component):
             return None
         
         # 如果是容器，确保布局已更新
-        if self.children and hasattr(self, 'layout'):
+        if self._children and hasattr(self, 'layout'):
             if self._layout_dirty:
                 # ✅ Window的size不应该被layout修改，只更新子组件的布局
                 # 【修复】使用宽松约束而不是严格约束，避免与子组件的布局策略冲突
@@ -1072,7 +1072,7 @@ class Window(Component):
             self.width = logical_width
             self.height = logical_height
             # 标记所有子组件为脏
-            for child in self.children:
+            for child in self._children:
                 child.mark_layout_dirty()
         
         # 使用平台渲染器开始绘制
@@ -1105,7 +1105,7 @@ class Window(Component):
                 return False
             
             needs_remeasure = self._force_remeasure or not hasattr(self, '_text_measured') or any(
-                has_dirty_components(child) for child in self.children
+                has_dirty_components(child) for child in self._children
             )
             
             # 重置强制重测标记
@@ -1126,7 +1126,7 @@ class Window(Component):
                     for c in getattr(comp, 'children_list', []):
                         measure_components(c)
                 
-                for child in self.children:
+                for child in self._children:
                     measure_components(child)
                 
                 self._text_measured = True
@@ -1136,7 +1136,7 @@ class Window(Component):
             
             # 首次渲染时，确保所有组件都进行布局计算
             if not hasattr(self, '_layout_initialized'):
-                for child in self.children:
+                for child in self._children:
                     child.mark_layout_dirty()
                 self._layout_initialized = True
             
@@ -1161,7 +1161,7 @@ class Window(Component):
             # 【注意】布局已经在 flush_layout_updates() 中批量处理
             # 这里只需要确保根组件的位置正确
             t0 = time.perf_counter()
-            for child in self.children:
+            for child in self._children:
                 if child.visible:
                     # Window 设置根组件的位置为 (0, 0)
                     child.set_bounds_internal(0, 0, child.width, child.height)
@@ -1174,7 +1174,7 @@ class Window(Component):
             
             # 找出未注册到Z轴的可见组件
             unregistered_children = [
-                child for child in self.children 
+                child for child in self._children 
                 if child.visible and child not in self.zindex_manager._component_layers
             ]
             
@@ -1277,7 +1277,7 @@ class Window(Component):
             for c in getattr(comp, 'children_list', []):
                 notify_components(c)
         
-        for child in self.children:
+        for child in self._children:
             if child.visible:
                 notify_components(child)
     
@@ -1299,7 +1299,7 @@ class Window(Component):
             self.renderer.cleanup(self.hwnd)
         
         # ✅ 调用组件的unmount方法（会自动触发生命周期和清理资源）
-        for child in self.children:
+        for child in self._children:
             if hasattr(child, 'unmount'):
                 child.unmount()
         
