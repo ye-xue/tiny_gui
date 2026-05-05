@@ -1597,7 +1597,15 @@ class WindowsWindowManager(IWindowManager):
         
         # ✅ WM_SETCURSOR = 0x0020 - 设置光标消息
         elif msg == 0x0020:
-            # ✅ 始终处理 WM_SETCURSOR，防止 Windows 使用默认光标
+            # ✅ 首先调用 DefWindowProc 获取正确的 hit test 结果
+            # Windows 会自动判断鼠标是否在非客户区（边框、标题栏等）
+            result = user32.DefWindowProcW(hwnd, msg, wparam, lparam)
+            
+            # 如果 DefWindowProc 返回非零，说明它已经设置了光标
+            if result != 0:
+                return result
+            
+            # ✅ DefWindowProc 没有处理，说明鼠标在客户区
             # 检查是否有光标覆盖设置
             if hwnd in self._cursor_overrides:
                 cursor_type = self._cursor_overrides[hwnd]
