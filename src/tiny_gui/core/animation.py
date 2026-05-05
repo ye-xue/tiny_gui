@@ -66,7 +66,23 @@ class AnimationManager:
         """
         if animatable not in self._animatables:
             self._animatables.append(animatable)
-            self._ensure_running()
+            # ✅ 如果窗口已准备好，立即启动；否则等待窗口准备好
+            if self._window and hasattr(self._window, 'timer_manager'):
+                self._ensure_running()
+    
+    def register_pending(self, animatable: Animatable):
+        """
+        预注册一个可动画对象（窗口还未准备好时调用）
+        当窗口准备好后，会自动启动动画
+        
+        Args:
+            animatable: 实现了Animatable接口的对象
+        """
+        if animatable not in self._animatables:
+            self._animatables.append(animatable)
+            # ✅ 如果窗口已准备好且动画未运行，立即启动
+            if self._window and hasattr(self._window, 'timer_manager') and not self._is_running:
+                self._ensure_running()
     
     def unregister(self, animatable: Animatable):
         """
@@ -94,8 +110,10 @@ class AnimationManager:
         
         if not self._window or not hasattr(self._window, 'timer_manager'):
             # 窗口还未准备好，延迟启动
+            print(f"[AnimationManager] Window not ready, delaying start")
             return
         
+        print(f"[AnimationManager] Starting with {len(self._animatables)} animatables")
         self._is_running = True
         self._last_frame_time = time.perf_counter()
         
@@ -144,6 +162,19 @@ class AnimationManager:
         current_time = time.perf_counter()
         delta_time = current_time - self._last_frame_time
         self._last_frame_time = current_time
+        
+        # ✅ 智能跳帧：如果上一帧渲染时间过长，跳过本帧动画更新
+        if self._window and hasattr(self._window, '_last_frame_render_time'):
+            last_render_time = self._window._last_frame_render_time
+            # 如果上一帧渲染超过16ms（60fps），跳过动画更新
+            if last_render_time > 16:
+                # 仍然更新时间，但不触发动画更新和重绘
+                frame = AnimationFrame(
+                    timestamp=current_time,
+                    delta_time=delta_time
+                )
+                # 只更新时间，不触发on_animation_frame
+                return
         
         # 创建帧数据
         frame = AnimationFrame(

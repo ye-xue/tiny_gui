@@ -120,14 +120,10 @@ class Button(Component):
         old_loading = getattr(self, '_loading', False)
         self._loading = value
         
-        # ✅ 控制 Spinner 组件的可见性和动画
+        # ✅ 控制 Spinner 组件的可见性
         if hasattr(self, '_spinner'):
             self._spinner.visible = value
-            # ✅ 手动启动/停止 Spinner 动画
-            if value:
-                self._spinner.start_animation()
-            else:
-                self._spinner.stop_animation()
+            # ✅ 动画由Spinner的mount/on_mount自动管理，无需手动控制
         
         # ✅ loading状态变化时，触发重新布局（因为宽度可能改变）
         if old_loading != value:
@@ -195,12 +191,8 @@ class Button(Component):
         # ✅ 设置 Spinner 的 parent 为 Button，这样 get_root_window() 才能找到窗口
         self._spinner.parent = self
         
-        # ✅ 如果初始为loading状态，启动动画
-        if loading:
-            self._spinner.visible = True
-            self._spinner.start_animation()
-        else:
-            self._spinner.visible = False
+        # ✅ 设置初始可见性（动画由Spinner的on_mount自动管理）
+        self._spinner.visible = loading
 
         # 注册鼠标移入事件
         self.on(EventType.MOUSE_ENTER, lambda e: self._handle_mouse_enter(e))

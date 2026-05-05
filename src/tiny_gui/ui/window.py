@@ -197,6 +197,9 @@ class Window(Component):
         # ✅ 触发组件挂载生命周期
         self.mount()
         
+        # ✅ 注意：不需要在这里调用_ensure_running()
+        # register_pending会在窗口准备好后自动启动动画
+        
         # 显示窗口
         self.wm.show_window(self.hwnd)
         
@@ -1227,6 +1230,9 @@ class Window(Component):
         # 计算总耗时
         frame_total = (time.perf_counter() - frame_start) * 1000
         timings['total'] = frame_total
+        
+        # ✅ 记录上一帧渲染时间（供动画管理器智能跳帧使用）
+        self._last_frame_render_time = frame_total
         
         # ✅ 记录性能统计
         if hasattr(self, 'perf_stats'):

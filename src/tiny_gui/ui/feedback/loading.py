@@ -74,26 +74,16 @@ class Spinner(Component, Animatable):
 
     def on_mount(self):
         """组件挂载时自动启动动画"""
-        if self._animation_active:
-            # 注册到窗口的动画管理器
+        # ✅ 在mount时自动注册到动画管理器
+        if not self._animation_active:
+            self._animation_active = True
             window = self.get_root_window()
             if window and hasattr(window, 'animation_manager'):
-                window.animation_manager.register(self)
+                window.animation_manager.register_pending(self)
 
     def on_unmount(self):
         """组件卸载时自动停止动画"""
         self.stop_animation()
-
-    def start_animation(self):
-        """启动动画（注册到窗口动画管理器）"""
-        if self._animation_active:
-            return  # 已经在运行
-        
-        self._animation_active = True
-        # ✅ 注册到窗口的动画管理器
-        window = self.get_root_window()
-        if window and hasattr(window, 'animation_manager'):
-            window.animation_manager.register(self)
 
     def stop_animation(self):
         """停止动画（从窗口动画管理器注销）"""
