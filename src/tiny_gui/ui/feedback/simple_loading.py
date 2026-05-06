@@ -61,7 +61,7 @@ class SimpleLoading(Component):
         self._opacity = 0.3 + 0.7 * (0.5 + 0.5 * math.sin(self._animation_phase * math.pi * 2))
         
         # 触发重绘
-        self._trigger_repaint()
+        self.request_repaint()
     
     def is_animation_active(self) -> bool:
         """检查动画是否活跃"""
@@ -155,7 +155,7 @@ class DotLoading(Component):
             self._phases[i] += frame.delta_time * self._animation_speed
         
         # 触发重绘
-        self._trigger_repaint()
+        self.request_repaint()
     
     def is_animation_active(self) -> bool:
         """检查动画是否活跃"""

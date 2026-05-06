@@ -35,8 +35,7 @@ class Text(Component):
         # ✅ 清除测量缓存和分行缓存，确保下次重新测量
         self._measured_size = None
         self._lines = []
-        self.mark_layout_dirty()
-        self._trigger_repaint()
+        self.request_layout()  # ← 已包含 _trigger_repaint()
 
     @property
     def size(self):
@@ -46,8 +45,7 @@ class Text(Component):
     def size(self, value):
         self._size = self.convert_enum(
             value, ComponentSize, ComponentSize.DEFAULT)
-        self.mark_layout_dirty()
-        self._trigger_repaint()
+        self.request_layout()  # ← 已包含 _trigger_repaint()
 
     @property
     def type(self):
@@ -57,7 +55,7 @@ class Text(Component):
     def type(self, value):
         self._type = self.convert_enum(
             value, ComponentType, ComponentType.DEFAULT)
-        self._trigger_repaint()
+        self.request_repaint()
 
     @property
     def font_size(self):
@@ -68,8 +66,7 @@ class Text(Component):
     @font_size.setter
     def font_size(self, value):
         self._font_size = value
-        self.mark_layout_dirty()
-        self._trigger_repaint()
+        self.request_layout()  # ← 已包含 _trigger_repaint()
 
     @property
     def bold(self):
@@ -78,7 +75,7 @@ class Text(Component):
     @bold.setter
     def bold(self, value):
         self._bold = value
-        self._trigger_repaint()
+        self.request_repaint()  # ← 只重绘，不需要重新布局
 
     @property
     def max_width(self):
@@ -87,8 +84,7 @@ class Text(Component):
     @max_width.setter
     def max_width(self, value):
         self._max_width = value
-        self.mark_layout_dirty()
-        self._trigger_repaint()
+        self.request_layout()  # ← 已包含 _trigger_repaint()
 
     @property
     def wrap(self):
@@ -97,8 +93,7 @@ class Text(Component):
     @wrap.setter
     def wrap(self, value):
         self._wrap = value
-        self.mark_layout_dirty()
-        self._trigger_repaint()
+        self.request_layout()  # ← 已包含 _trigger_repaint()
 
     def __init__(
         self,
@@ -516,7 +511,7 @@ class Text(Component):
                     self._drag_start_pos = new_pos
                     self.selection_start = new_pos
                     self.selection_end = new_pos
-                    self._trigger_repaint()
+                    self.request_repaint()
 
                     # ✅ 请求焦点，自动清除其他组件的焦点
                     window = self.get_root_window()
@@ -569,7 +564,7 @@ class Text(Component):
                 self.selection_start = -1
                 self.selection_end = -1
 
-            self._trigger_repaint()
+            self.request_repaint()
 
             # ✅ 停止事件传播，防止触发父容器的滚动
             event.stop_propagation()
@@ -636,7 +631,7 @@ class Text(Component):
         if self.has_selection():
             self.selection_start = -1
             self.selection_end = -1
-            self._trigger_repaint()
+            self.request_repaint()
 
     def _copy_to_clipboard(self):
         """复制选中文本到剪贴板"""
@@ -669,7 +664,7 @@ class Text(Component):
         if text_len > 0:
             self.selection_start = 0
             self.selection_end = text_len
-            self._trigger_repaint()
+            self.request_repaint()
 
     def _select_word_at(self, pos: int):
         """
@@ -715,7 +710,7 @@ class Text(Component):
         if pos_in_line >= len(line_text):
             self.selection_start = clicked_line_start
             self.selection_end = clicked_line_end
-            self._trigger_repaint()
+            self.request_repaint()
             return
 
         # 向左查找单词边界（以空格、标点为分隔）
@@ -731,7 +726,7 @@ class Text(Component):
         # 设置选择范围（转换为全局索引）
         self.selection_start = clicked_line_start + start
         self.selection_end = clicked_line_start + end
-        self._trigger_repaint()
+        self.request_repaint()
 
     def render(self, context: IGraphicsContext):
         """渲染文本（支持选择高亮和多行）- 绘制参数由渲染层自动缩放"""

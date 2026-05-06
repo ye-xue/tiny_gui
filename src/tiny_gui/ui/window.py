@@ -145,15 +145,13 @@ class Window(Component):
                 if self.width != new_logical_w or self.height != new_logical_h:
                     self.width = new_logical_w
                     self.height = new_logical_h
-                    # 标记所有子组件为脏，触发重新布局
-                    for child in self._children:
-                        child.mark_layout_dirty()
+                    # ✅ Flutter风格：不需要标记dirty，下一帧会自动重新布局
             
             # 5. 设置强制重测标记
             self._force_remeasure = True
             
             # 6. 触发重绘
-            self._trigger_repaint()
+            self.request_repaint()
 
     def run(self, enable_perf_stats: bool = False):
         """
@@ -320,43 +318,7 @@ class Window(Component):
         if not self.visible or not self.contains_point(x, y):
             return None
         
-        # 如果是容器，确保布局已更新
-        if self._children and hasattr(self, 'layout'):
-            if self._layout_dirty:
-                # ✅ Window的size不应该被layout修改，只更新子组件的布局
-                # 【修复】使用宽松约束而不是严格约束，避免与子组件的布局策略冲突
-                # constraints = BoxConstraints.tight(self.width, self.height)
-                
-                # ✅ 递归更新所有子组件的布局
-                def update_child_layout(component, parent_constraints):
-                    if not hasattr(component, 'layout'):
-                        return
-                    
-                    # 如果组件布局是脏的，更新它
-                    if hasattr(component, '_layout_dirty') and component._layout_dirty:
-                        child_size = component.layout(parent_constraints)
-                        if hasattr(component, 'set_bounds_internal'):
-                            # 设置组件的位置和大小（相对于父组件）
-                            component.set_bounds_internal(
-                                component.x, component.y,
-                                child_size[0], child_size[1]
-                            )
-                    
-                    # 递归处理子组件
-                    for child in getattr(component, 'all_children', []):
-                        # 子组件的约束应该基于父组件的实际大小
-                        child_constraints = BoxConstraints.loose(
-                            component.width, component.height
-                        )
-                        update_child_layout(child, child_constraints)
-                
-                # 更新所有直接子组件
-                for child in self.all_children:
-                    # 【修复】使用宽松约束，允许子组件根据内容自适应大小
-                    child_constraints = BoxConstraints.loose(self.width, self.height)
-                    update_child_layout(child, child_constraints)
-                
-                self._layout_dirty = False
+        # ✅ Flutter风格：布局已在 _on_paint 中完成，无需在此更新
         
         # ✅ 获取按Z轴排序的组件列表
         sorted_children = self.zindex_manager.get_sorted_components()
@@ -1061,9 +1023,7 @@ class Window(Component):
         if self.width != logical_width or self.height != logical_height:
             self.width = logical_width
             self.height = logical_height
-            # 标记所有子组件为脏
-            for child in self._children:
-                child.mark_layout_dirty()
+            # ✅ Flutter风格：不需要标记dirty，下一帧会自动重新布局
         
         # 使用平台渲染器开始绘制
         t0 = time.perf_counter()
@@ -1124,36 +1084,27 @@ class Window(Component):
             else:
                 timings['measure_text'] = 0
             
-            # 首次渲染时，确保所有组件都进行布局计算
-            if not hasattr(self, '_layout_initialized'):
-                for child in self._children:
-                    child.mark_layout_dirty()
-                self._layout_initialized = True
-            
-            # 【关键】保存 Window 的正确尺寸，防止被布局系统覆盖
-            window_width = self.width
-            window_height = self.height
-            
-            # ✅ 关键修复：在布局前，给Window的直接子组件传递Window的约束
-            # 这样ListView等子组件才能正确计算视口大小
-            for child in self._children:
-                if child.visible and child._layout_dirty:
-                    # 给子组件设置基于Window尺寸的约束
-                    child._pending_constraints = BoxConstraints(
-                        min_width=0,
-                        max_width=window_width,
-                        min_height=0,
-                        max_height=window_height
-                    )
-            
-            # 批量更新所有脏组件的布局（在文本测量之后）
+            # ✅ Flutter 风格布局流程：从根开始单次遍历
             t0 = time.perf_counter()
-            Component.flush_layout_updates()
-            timings['flush_layout'] = (time.perf_counter() - t0) * 1000
             
-            # 【关键】恢复 Window 的正确尺寸
-            self.width = window_width
-            self.height = window_height
+            # 1. 为根组件创建约束（使用 Window 尺寸）
+            from .core import BoxConstraints
+            root_constraints = BoxConstraints(
+                min_width=0,
+                max_width=self.width,
+                min_height=0,
+                max_height=self.height
+            )
+            
+            # 2. 对每个直接子组件进行布局
+            for child in self._children:
+                if child.visible:
+                    # 递归布局：constraints go down, sizes go up
+                    layout_width, layout_height = child.layout(root_constraints)
+                    # 设置组件位置为 (0, 0)，尺寸为布局结果
+                    child.set_bounds_internal(0, 0, layout_width, layout_height)
+            
+            timings['layout'] = (time.perf_counter() - t0) * 1000
             
             # ✅ 关键修复：无论布局是否脏，只要缩放因子变了或布局刚更新过，都必须刷新绝对坐标缓存
             # 这样命中测试才能拿到最新的逻辑坐标
@@ -1221,13 +1172,6 @@ class Window(Component):
             t0 = time.perf_counter()
             self.renderer.end_paint(hwnd, context)
             timings['end_paint'] = (time.perf_counter() - t0) * 1000
-            
-            # ✅ 清除重绘调度标记（允许下次重绘）
-            from .core import Component
-            if hwnd in Component._repaint_scheduled:
-                Component._repaint_scheduled.discard(hwnd)
-            # 重置布局调度标记
-            Component._layout_update_scheduled = False
         
         # 计算总耗时
         frame_total = (time.perf_counter() - frame_start) * 1000

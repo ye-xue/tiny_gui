@@ -85,7 +85,7 @@ class Spinner(Component, Animatable):
     @size.setter
     def size(self, value: int):
         self._size = value
-        self._trigger_repaint()
+        self.request_repaint()
     
     @property
     def color(self) -> str:
@@ -94,7 +94,7 @@ class Spinner(Component, Animatable):
     @color.setter
     def color(self, value: str):
         self._color = value
-        self._trigger_repaint()
+        self.request_repaint()
     
     @property
     def animation_frame(self) -> int:
@@ -114,7 +114,7 @@ class Spinner(Component, Animatable):
                 self._start_animation()
             elif not value:
                 self._stop_animation()
-            self._trigger_repaint()
+            self.request_repaint()
     
     @property
     def child(self) -> Optional[Component]:
@@ -190,7 +190,7 @@ class Spinner(Component, Animatable):
         self._animation_frame = (self._animation_frame - delta_degrees) % 360
         
         # ✅ 触发重绘（全局调度会合并多次请求）
-        self._trigger_repaint()
+        self.request_repaint()
 
     def get_preferred_size(self) -> Tuple[int, int]:
         """返回spinner的首选大小"""

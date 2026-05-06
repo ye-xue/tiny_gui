@@ -306,11 +306,11 @@ class ListView(Component):
 
                 # 标记布局需要重新计算
                 # print(f"[LISTVIEW WHEEL] After update: offset={self.scroll_offset}, max_scroll={self.max_scroll}")
-                self.mark_layout_dirty()
+                self.request_layout()
 
                 # 触发重绘
                 # print(f"[LISTVIEW WHEEL] Calling _trigger_repaint()")
-                self._trigger_repaint()
+                self.request_repaint()
 
                 # ✅ 阻止事件冒泡，防止父级ListView也响应滚轮事件
                 event.stop_propagation()
@@ -322,8 +322,7 @@ class ListView(Component):
         """滚动条滚动回调"""
         # print(f"[LISTVIEW SCROLLBAR] Callback called, new_offset={offset}")
         self.scroll_offset = offset
-        self.mark_layout_dirty()
-        self._trigger_repaint()
+        self.request_layout()  # ← 已包含 _trigger_repaint()
 
     def _trigger_repaint(self):
         """触发窗口重绘"""

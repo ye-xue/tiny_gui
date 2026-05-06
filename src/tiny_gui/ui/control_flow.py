@@ -108,8 +108,7 @@ class Show(Component):
             self._children.append(child)
 
         # 标记布局为脏
-        self.mark_layout_dirty()
-        self._trigger_repaint()
+        self.request_layout()  # ← 已包含 _trigger_repaint()
 
     def _destroy_children(self):
         """销毁子组件"""
@@ -122,8 +121,7 @@ class Show(Component):
         self._current_children.clear()
 
         # 标记布局为脏
-        self.mark_layout_dirty()
-        self._trigger_repaint()
+        self.request_layout()  # ← 已包含 _trigger_repaint()
 
     def mount(self):
         """挂载组件时设置响应式订阅"""
@@ -334,8 +332,7 @@ class Switch(Component):
             self._current_children.append(child)
             self._children.append(child)
 
-        self.mark_layout_dirty()
-        self._trigger_repaint()
+        self.request_layout()  # ← 已包含 _trigger_repaint()
 
     def _destroy_children(self):
         """销毁子组件"""
@@ -346,8 +343,7 @@ class Switch(Component):
                 self._children.remove(child)
 
         self._current_children.clear()
-        self.mark_layout_dirty()
-        self._trigger_repaint()
+        self.request_layout()  # ← 已包含 _trigger_repaint()
 
     def mount(self):
         """挂载组件时设置响应式订阅"""
@@ -517,8 +513,7 @@ class ForEach(Component):
                 self._item_map = new_item_map
                 self._children = new_children
 
-                self.mark_layout_dirty()
-                self._trigger_repaint()
+                self.request_layout()  # ← 已包含 _trigger_repaint()
 
             self._cleanup_fn = create_effect(update_list)
             update_list()
@@ -551,8 +546,7 @@ class ForEach(Component):
                 self._item_map = new_item_map
                 self._children = new_children
 
-                self.mark_layout_dirty()
-                self._trigger_repaint()
+                self.request_layout()  # ← 已包含 _trigger_repaint()
 
     def unmount(self):
         """清理资源"""
@@ -700,8 +694,7 @@ class Visible(Component):
                     child.visible = should_show
                 
                 # 标记布局为脏，触发重绘
-                self.mark_layout_dirty()
-                self._trigger_repaint()
+                self.request_layout()  # ← 已包含 _trigger_repaint()
             
             # 创建 effect 订阅
             self._cleanup_fn = create_effect(update_visibility)

@@ -105,7 +105,7 @@ class Input(Component):
     def on_focus(self):
         """获得焦点时的回调"""
         self.focused = True
-        self._trigger_repaint()
+        self.request_repaint()
         self._set_ime_window_position()
         self._start_cursor_blink()
     
@@ -116,7 +116,7 @@ class Input(Component):
         # 清除选择状态
         self.selection_start = -1
         self.selection_end = -1
-        self._trigger_repaint()
+        self.request_repaint()
     
     def _get_visible_text_segment(self, context, text: str, scroll_offset: float, visible_width: float, return_start_index: bool = False):
         """
@@ -344,7 +344,7 @@ class Input(Component):
                 if self.focused:
                     self.focused = False
                     self._stop_cursor_blink()
-                    self._trigger_repaint()
+                    self.request_repaint()
     
     def _handle_mouse_move(self, event):
         """处理鼠标移动 - 拖拽选择（支持自动滚动）"""
@@ -394,7 +394,7 @@ class Input(Component):
             
             # 如果发生了自动滚动或选择变化，触发重绘
             if auto_scrolled or current_pos != self._drag_start_pos:
-                self._trigger_repaint()
+                self.request_repaint()
     
     def _handle_mouse_up(self, event):
         """处理鼠标释放 - 结束拖拽选择"""
@@ -453,7 +453,7 @@ class Input(Component):
         # 更新 IME 窗口位置
         self._set_ime_window_position()
         
-        self._trigger_repaint()
+        self.request_repaint()
     
     def _handle_ime_composition(self, composition_text: str):
         """处理 IME 组合文本（中文输入法）"""
@@ -463,7 +463,7 @@ class Input(Component):
         # ✅ 更新 IME 窗口位置
         self._set_ime_window_position()
         
-        self._trigger_repaint()
+        self.request_repaint()
     
     def _handle_ime_composition_end(self, final_text: str):
         """处理 IME 组合完成"""
@@ -477,7 +477,7 @@ class Input(Component):
         # ✅ 更新 IME 窗口位置
         self._set_ime_window_position()
         
-        self._trigger_repaint()
+        self.request_repaint()
     
     def _insert_text(self, text: str):
         """插入文本（统一方法，用于单个字符和IME）"""
@@ -514,10 +514,10 @@ class Input(Component):
                 pass  # 静默处理回调错误
         
         # 标记布局为脏（因为文本长度改变）
-        self.mark_layout_dirty()
+        self.request_layout()
         
         # 触发重绘
-        self._trigger_repaint()
+        self.request_repaint()
     
     def _insert_char(self, char: str):
         """插入单个字符（委托给_insert_text）"""
@@ -560,7 +560,7 @@ class Input(Component):
             if window and hasattr(window, 'hwnd'):
                 self._set_ime_window_position()
             
-            self._trigger_repaint()
+            self.request_repaint()
             return True
         except:
             return False
@@ -575,10 +575,10 @@ class Input(Component):
                 pass  # 静默处理回调错误
         
         # 标记布局为脏（因为文本长度改变）
-        self.mark_layout_dirty()
+        self.request_layout()
         
         # 触发重绘
-        self._trigger_repaint()
+        self.request_repaint()
     
     def _select_word_at(self, pos: int):
         """选中光标位置的单词"""
@@ -601,7 +601,7 @@ class Input(Component):
         self.selection_end = end
         self.cursor_pos = end
         
-        self._trigger_repaint()
+        self.request_repaint()
     
     def _handle_backspace(self):
         """处理退格键"""
@@ -670,7 +670,7 @@ class Input(Component):
                     self.selection_end = -1
                 else:
                     self.cursor_pos -= 1
-            self._trigger_repaint()
+            self.request_repaint()
     
     def _move_cursor_right(self, shift: bool = False):
         """光标右移，shift=True时扩展选择"""
@@ -690,7 +690,7 @@ class Input(Component):
                     self.selection_end = -1
                 else:
                     self.cursor_pos += 1
-            self._trigger_repaint()
+            self.request_repaint()
     
     def _move_cursor_home(self, shift: bool = False):
         """移动光标到开头，shift=True时扩展选择"""
@@ -702,7 +702,7 @@ class Input(Component):
             self.selection_start = -1
             self.selection_end = -1
         self.cursor_pos = 0
-        self._trigger_repaint()
+        self.request_repaint()
     
     def _move_cursor_end(self, shift: bool = False):
         """移动光标到末尾，shift=True时扩展选择"""
@@ -715,7 +715,7 @@ class Input(Component):
             self.selection_start = -1
             self.selection_end = -1
         self.cursor_pos = text_len
-        self._trigger_repaint()
+        self.request_repaint()
     
     def _select_all(self):
         """全选"""
@@ -724,7 +724,7 @@ class Input(Component):
             self.selection_start = 0
             self.selection_end = text_len
             self.cursor_pos = text_len
-            self._trigger_repaint()
+            self.request_repaint()
     
     def _copy_to_clipboard(self):
         """复制选中文本到剪贴板"""
@@ -1030,7 +1030,7 @@ class Input(Component):
             # 切换光标可见性
             self.cursor_visible = not self.cursor_visible
             # 触发重绘
-            self._trigger_repaint()
+            self.request_repaint()
     
     def render(self, context: IGraphicsContext):
         """渲染输入框 - 全部使用逻辑像素，渲染层自动转换"""

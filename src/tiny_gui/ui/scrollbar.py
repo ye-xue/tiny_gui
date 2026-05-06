@@ -450,6 +450,6 @@ class Scrollbar(Component):
         # ✅ 优化：同时标记布局和渲染为脏
         # 因为滑块位置变化需要重新布局子组件
         if hasattr(self, 'mark_layout_dirty'):
-            self.mark_layout_dirty()
+            self.request_layout()
         if hasattr(self, 'mark_render_dirty'):
             self.mark_render_dirty()

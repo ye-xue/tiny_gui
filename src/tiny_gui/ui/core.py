@@ -58,17 +58,7 @@ class BoxConstraints:
 
 
 class Component:
-    """组件基类"""
-
-    # 全局脏组件集合（用于批量更新）
-    _dirty_components = set()
-    _layout_update_scheduled = False
-    
-    # ✅ 全局需要重绘的窗口集合（用于批量重绘）
-    _dirty_windows = set()
-    
-    # ✅ 重绘调度标记（防止重复调度）
-    _repaint_scheduled = set()  # 存储已经调度重绘的窗口 hwnd
+    """组件基类 - Flutter 风格布局系统"""
 
     # ✅ 响应式属性白名单（自动检测 + 手动扩展）
     # 框架会自动扫描子类中带有 @property.setter 的属性
@@ -123,9 +113,6 @@ class Component:
         self._absolute_x: float = 0
         self._absolute_y: float = 0
         self._absolute_dirty: bool = True  # 标记绝对坐标是否需要重新计算
-
-        # 布局脏标记 - 需要重新计算布局时为 True
-        self._layout_dirty = False
 
         # 生命周期状态
         self._is_mounted = False  # 是否已挂载
@@ -314,13 +301,11 @@ class Component:
         return constraints.constrain(pref_width, pref_height)
 
     def set_bounds(self, x: float, y: float, width: float, height: float):
-        """设置位置和大小（使用浮点数坐标）"""
+        """设置位置和大小（使用浮点数坐标）- Flutter风格：直接设置，不触发脏标记"""
         self.x = x
         self.y = y
         self.width = width
         self.height = height
-        # 标记布局需要重新计算
-        self.mark_layout_dirty()
 
     def set_bounds_internal(self, x: float, y: float, width: float, height: float):
         """内部设置位置和大小（不触发脏标记，用于布局引擎，使用浮点数坐标）"""
@@ -346,16 +331,33 @@ class Component:
             self._absolute_y = y
             self._absolute_dirty = False
 
-    def mark_layout_dirty(self):
-        """标记布局为脏（需要重新计算）- 延迟到下一帧批量处理"""
-        if not self._layout_dirty:
-            self._layout_dirty = True
-            # 添加到全局脏组件集合
-            Component._dirty_components.add(self)
+    def request_layout(self):
+        """
+        ✅ Flutter风格：请求重新布局
+        
+        当组件的状态发生变化需要重新布局时调用此方法。
+        在Flutter中，这通过markNeedsLayout()实现。
+        
+        当前实现：触发窗口重绘，下一帧会自动从根开始重新布局
+        """
+        window = self.get_root_window()
+        if window and hasattr(window, 'request_repaint'):
+            window.request_repaint()
 
-            # 递归标记所有父组件
-            if self.parent:
-                self.parent.mark_layout_dirty()
+    def request_repaint(self):
+        """
+        ✅ Flutter风格：请求重绘
+        
+        当组件的视觉状态发生变化但布局不变时调用此方法。
+        在Flutter中，这通过markNeedsPaint()实现。
+        
+        Windows 会自动合并多次调用，在消息队列空闲时处理。
+        """
+        window = self.get_root_window()
+        if window and hasattr(window, 'wm') and window.hwnd:
+            # 请求 Windows 发送 WM_PAINT 消息
+            # Windows 会自动合并多个 invalidate_rect 调用，在消息队列空闲时处理
+            window.wm.invalidate_rect(window.hwnd)
 
     def on_timer(self, timer_id: int):
         """
@@ -380,72 +382,6 @@ class Component:
             context: 绘图上下文
         """
         pass
-
-    @classmethod
-    def flush_layout_updates(cls):
-        """
-        批量更新所有脏组件的布局（在渲染前调用）
-
-        这个方法应该在每个绘制帧开始时调用，一次性处理所有布局变化。
-        这样可以避免在同一帧内多次重复计算布局。
-        """
-        if not cls._dirty_components:
-            return
-
-        # ✅ 性能统计：记录布局开始时间
-        import time
-        layout_start = time.perf_counter()
-        
-        # 复制并清空脏组件集合
-        dirty = cls._dirty_components.copy()
-        cls._dirty_components.clear()
-
-        # 按层级排序（先更新父组件，再更新子组件）
-        # 这样可以确保父组件的尺寸确定后，子组件才能正确布局
-        sorted_components = sorted(
-            dirty, key=lambda c: cls._get_component_depth(c))
-
-        # 批量更新布局
-        layouted_count = 0
-        for component in sorted_components:
-            if component._layout_dirty and hasattr(component, 'layout'):
-                # ✅ 优先使用pending_constraints（由父组件设置）
-                if hasattr(component, '_pending_constraints') and component._pending_constraints:
-                    constraints = component._pending_constraints
-                    component._pending_constraints = None  # 清除pending约束
-                # 【关键】使用宽松约束，但如果组件尺寸为0，使用无限扩展约束
-                elif component.width == 0 and component.height == 0:
-                    constraints = BoxConstraints.expand()
-                else:
-                    constraints = BoxConstraints.loose(
-                        component.width, component.height)
-
-                width, height = component.layout(constraints)
-                # 【关键】设置组件自身的尺寸
-                component.width = width
-                component.height = height
-                component._layout_dirty = False
-                layouted_count += 1
-        
-        # ✅ 性能统计：记录布局耗时
-        layout_time = (time.perf_counter() - layout_start) * 1000
-        
-        # 尝试获取窗口的性能统计实例
-        for component in sorted_components:
-            window = component.get_root_window()
-            if window and hasattr(window, 'perf_stats'):
-                window.perf_stats.record_layout(layout_time, layouted_count)
-                break
-
-    @staticmethod
-    def _get_component_depth(component: 'Component') -> int:
-        """计算组件的层级深度（根组件为0）"""
-        depth = 0
-        parent = component.parent
-        while parent:
-            depth += 1
-            parent = parent.parent
-        return depth
 
     def render(self, context: IGraphicsContext):
         """渲染组件 - 子类实现"""
@@ -742,20 +678,7 @@ class Component:
         if not self.visible or not self.contains_point(x, y):
             return None
 
-        # 如果是容器，确保布局已更新
-        if self.children and hasattr(self, 'layout'):
-            # 如果布局是脏的，立即更新（事件处理需要准确的布局信息）
-            if self._layout_dirty:
-                # 【关键】如果尺寸为0，使用扩展约束
-                if self.width == 0 and self.height == 0:
-                    constraints = BoxConstraints.expand()
-                else:
-                    constraints = BoxConstraints.loose(self.width, self.height)
-
-                width, height = self.layout(constraints)
-                self.width = width
-                self.height = height
-                self._layout_dirty = False
+        # ✅ Flutter风格：布局已在 _on_paint 中完成，无需在此更新
 
         # 先检查子组件（从后往前，顶层优先）
         for child in reversed(self.all_children):
@@ -847,33 +770,6 @@ class Component:
 
         return (self._absolute_x <= window_mouse_x < self._absolute_x + self.width and
                 self._absolute_y <= window_mouse_y < self._absolute_y + self.height)
-
-    def _trigger_repaint(self):
-        """触发窗口重绘 - 使用渲染器抽象接口
-        
-        ✅ 优化：不立即重绘，而是标记窗口为脏，在下一帧统一处理
-        这样可以避免一帧内多次重绘，提高性能
-        """
-        # ✅ 使用 get_root_window() 简化代码
-        window = self.get_root_window()
-        if window and hasattr(window, 'wm') and window.hwnd:
-            hwnd = window.hwnd
-            
-            # ✅ 如果这个窗口已经调度了重绘，直接返回（避免重复调用）
-            if hwnd in Component._repaint_scheduled:
-                return
-            
-            # 将窗口添加到脏窗口集合
-            Component._dirty_windows.add(window)
-            Component._repaint_scheduled.add(hwnd)
-            
-            # ✅ 调度布局更新（如果还没有调度）
-            if not Component._layout_update_scheduled:
-                Component._layout_update_scheduled = True
-            
-            # 请求 Windows 发送 WM_PAINT 消息
-            # Windows 会自动合并多个 invalidate_rect 调用，在消息队列空闲时处理
-            window.wm.invalidate_rect(hwnd)
 
     def add_child(self, child: 'Component'):
         """添加子组件"""

@@ -123,8 +123,7 @@ class RouterView(Component):
             self._register_component_events(self.current_component, wm)
         
         # 标记需要重新布局 and 重新渲染
-        self.mark_layout_dirty()
-        self._trigger_repaint()
+        self.request_layout()  # ← 已包含 _trigger_repaint()
     
     def _register_component_events(self, component, window_manager):
         """递归注册组件事件"""

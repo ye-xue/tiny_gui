@@ -110,7 +110,7 @@ class Message(Component):
         if self.max_count == 0 or len(self.active_messages) < self.max_count:
             self.active_messages.append(msg)
             self._create_message_components()
-            self.mark_layout_dirty()
+            self.request_layout()
             self._start_auto_close_timer(msg)
         else:
             # 否则加入等待队列
@@ -199,14 +199,14 @@ class Message(Component):
             self.current_message = None
             self._cached_message_component = None
             self._stop_auto_close_timer()
-            self.mark_layout_dirty()
+            self.request_layout()
             return
         
         self.current_message = self.messages.pop(0)
         
         # 创建消息组件并缓存
         self._create_message_component()
-        self.mark_layout_dirty()
+        self.request_layout()
         
         # 启动自动关闭定时器
         self._start_auto_close_timer()
@@ -243,8 +243,7 @@ class Message(Component):
         if msg in self.active_messages:
             self.active_messages.remove(msg)
             self._create_message_components()
-            self.mark_layout_dirty()
-            self._trigger_repaint()  # ✅ 触发重绘
+            self.request_layout()  # ← 已包含 _trigger_repaint()  # ✅ 触发重绘
                 
             # 如果有等待的消息，显示下一条
             # max_count=0 时无限制，不需要检查
@@ -252,8 +251,7 @@ class Message(Component):
                 next_msg = self.pending_messages.pop(0)
                 self.active_messages.append(next_msg)
                 self._create_message_components()
-                self.mark_layout_dirty()
-                self._trigger_repaint()  # ✅ 触发重绘
+                self.request_layout()  # ← 已包含 _trigger_repaint()  # ✅ 触发重绘
                 self._start_auto_close_timer(next_msg)
     
     def _get_parent_window_hwnd(self):

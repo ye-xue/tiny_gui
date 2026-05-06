@@ -179,7 +179,7 @@ class Button(Component):
             # ✅ 启用状态：显示手型光标
             self._hovered = True
             self.set_cursor(CursorType.HAND)
-            self._trigger_repaint()
+            self.request_repaint()
         else:
             # ✅ 禁用状态：显示禁止光标
             self.set_cursor(CursorType.NO)
@@ -189,7 +189,7 @@ class Button(Component):
         self._hovered = False
         self._pressed = False
         self.set_cursor(CursorType.ARROW)  # 恢复默认箭头光标
-        self._trigger_repaint()
+        self.request_repaint()
 
     def _handle_mouse_down(self, event):
         """处理鼠标按下事件"""
@@ -197,7 +197,7 @@ class Button(Component):
             # ✅ 使用 hit_test 进行命中测试（使用窗口坐标）
             if self.hit_test(event.mouse.x, event.mouse.y) and self.enabled:
                 self._pressed = True
-                self._trigger_repaint()
+                self.request_repaint()
 
     def _handle_mouse_up(self, event):
         """处理鼠标释放事件"""
@@ -219,11 +219,11 @@ class Button(Component):
                         traceback.print_exc()
                 # 清除 pressed 状态
                 self._pressed = False
-                self._trigger_repaint()
+                self.request_repaint()
             elif self._pressed:
                 # 鼠标在按钮外释放，也清除 pressed
                 self._pressed = False
-                self._trigger_repaint()
+                self.request_repaint()
 
     def get_preferred_size(self) -> Tuple[int, int]:
         """按钮首选大小（逻辑像素）"""
