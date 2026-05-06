@@ -409,8 +409,12 @@ class Component:
         layouted_count = 0
         for component in sorted_components:
             if component._layout_dirty and hasattr(component, 'layout'):
+                # ✅ 优先使用pending_constraints（由父组件设置）
+                if hasattr(component, '_pending_constraints') and component._pending_constraints:
+                    constraints = component._pending_constraints
+                    component._pending_constraints = None  # 清除pending约束
                 # 【关键】使用宽松约束，但如果组件尺寸为0，使用无限扩展约束
-                if component.width == 0 and component.height == 0:
+                elif component.width == 0 and component.height == 0:
                     constraints = BoxConstraints.expand()
                 else:
                     constraints = BoxConstraints.loose(

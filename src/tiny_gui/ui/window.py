@@ -1134,6 +1134,18 @@ class Window(Component):
             window_width = self.width
             window_height = self.height
             
+            # ✅ 关键修复：在布局前，给Window的直接子组件传递Window的约束
+            # 这样ListView等子组件才能正确计算视口大小
+            for child in self._children:
+                if child.visible and child._layout_dirty:
+                    # 给子组件设置基于Window尺寸的约束
+                    child._pending_constraints = BoxConstraints(
+                        min_width=0,
+                        max_width=window_width,
+                        min_height=0,
+                        max_height=window_height
+                    )
+            
             # 批量更新所有脏组件的布局（在文本测量之后）
             t0 = time.perf_counter()
             Component.flush_layout_updates()

@@ -81,8 +81,13 @@ class ScrollThumb(Component):
                     available_track = track_height - thumb_height
                     
                     if available_track > 0 and self.scrollbar.max_scroll > 0:
-                        adjusted_y = local_y - thumb_height / 2
-                        scroll_ratio = max(0, min(1, adjusted_y / available_track))
+                        # 计算滑块应该移动到的位置
+                        # 让滑块的中心点对齐鼠标位置
+                        thumb_center_y = local_y
+                        # 计算滑块顶部应该在的位置
+                        thumb_top = max(0, min(available_track, thumb_center_y - thumb_height / 2))
+                        # 计算滚动比例
+                        scroll_ratio = thumb_top / available_track
                         new_offset = int(scroll_ratio * self.scrollbar.max_scroll)
                         new_offset = max(0, min(new_offset, self.scrollbar.max_scroll))
                         
@@ -94,8 +99,10 @@ class ScrollThumb(Component):
                     available_track = track_width - thumb_width
                     
                     if available_track > 0 and self.scrollbar.max_scroll > 0:
-                        adjusted_x = local_x - thumb_width / 2
-                        scroll_ratio = max(0, min(1, adjusted_x / available_track))
+                        # 计算滑块应该移动到的位置
+                        thumb_center_x = local_x
+                        thumb_left = max(0, min(available_track, thumb_center_x - thumb_width / 2))
+                        scroll_ratio = thumb_left / available_track
                         new_offset = int(scroll_ratio * self.scrollbar.max_scroll)
                         new_offset = max(0, min(new_offset, self.scrollbar.max_scroll))
                         
@@ -353,38 +360,43 @@ class Scrollbar(Component):
                 # ✅ 拖拽滚动 - 使用相对于Scrollbar的坐标
                 local_x = mouse_data.x - self._absolute_x
                 local_y = mouse_data.y - self._absolute_y
-                    
+                            
                 if self.orientation == 'vertical':
                     track_height = self.height
                     thumb_height = self.thumb_rect.height
                     available_track = track_height - thumb_height
-                        
+                                
                     if available_track > 0 and self.max_scroll > 0:
-                        # 计算新的滚动位置比例
-                        adjusted_y = local_y - thumb_height / 2
-                        scroll_ratio = max(0, min(1, adjusted_y / available_track))
+                        # 计算滑块应该移动到的位置
+                        # 让滑块的中心点对齐鼠标位置
+                        thumb_center_y = local_y
+                        # 计算滑块顶部应该在的位置
+                        thumb_top = max(0, min(available_track, thumb_center_y - thumb_height / 2))
+                        # 计算滚动比例
+                        scroll_ratio = thumb_top / available_track
                         new_offset = int(scroll_ratio * self.max_scroll)
                         new_offset = max(0, min(new_offset, self.max_scroll))
-                            
+                                    
                         if self.on_scroll:
                             self.on_scroll(new_offset)
-                    
+                        
                 else:
                     # ✅ 使用保存的视口大小，而不是self.width
                     track_width = self.saved_viewport_size if self.saved_viewport_size > 0 else self.width
                     thumb_width = self.thumb_rect.width
                     available_track = track_width - thumb_width
-                        
+                                
                     if available_track > 0 and self.max_scroll > 0:
-                        # 计算新的滚动位置比例
-                        adjusted_x = local_x - thumb_width / 2
-                        scroll_ratio = max(0, min(1, adjusted_x / available_track))
+                        # 计算滑块应该移动到的位置
+                        thumb_center_x = local_x
+                        thumb_left = max(0, min(available_track, thumb_center_x - thumb_width / 2))
+                        scroll_ratio = thumb_left / available_track
                         new_offset = int(scroll_ratio * self.max_scroll)
                         new_offset = max(0, min(new_offset, self.max_scroll))
-                            
+                                    
                         if self.on_scroll:
                             self.on_scroll(new_offset)
-                    
+                        
                 return True
             else:
                 # 更新悬停状态

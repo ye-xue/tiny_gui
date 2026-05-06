@@ -157,6 +157,12 @@ class ListView(Component):
                 viewport_height = int(constraints.max_height)
             else:
                 viewport_height = total_height
+            
+            # ✅ 计算视口宽度（无论是否有滚动条）
+            if constraints.max_width != float('inf'):
+                viewport_width = int(constraints.max_width)
+            else:
+                viewport_width = int(max_child_width + 2 * self.padding)
 
             self.max_scroll = max(0, total_height - viewport_height)
 
@@ -174,18 +180,12 @@ class ListView(Component):
                     total_height
                 )
                 # ✅ 布局滚动条（放在视口右侧，而不是内容右侧）
-                # 视口宽度 = constraints.max_width（如果有限制），否则使用内容宽度
-                if constraints.max_width != float('inf'):
-                    viewport_width = int(constraints.max_width)
-                else:
-                    viewport_width = int(max_child_width + 2 * self.padding)
-                
                 # 滚动条应该在视口的右边缘
                 scrollbar_x = viewport_width - scrollbar_width
                 self.scrollbar.set_bounds_internal(
                     scrollbar_x, 0, scrollbar_width, viewport_height)
 
-            result = constraints.constrain(total_width, viewport_height)
+            result = constraints.constrain(viewport_width, viewport_height)
             return result
         else:
             # 水平列表布局（类似 Row）
@@ -358,11 +358,13 @@ class ListView(Component):
 
                 # 简单的可见性检查
                 if self.scroll_direction == 'vertical':
-                    if child_abs_y + child.height < self.y or child_abs_y > self.y + self.height:
+                    # ✅ 使用_absolute_y而不是.y，因为child_abs_y是绝对坐标
+                    if child_abs_y + child.height < self._absolute_y or child_abs_y > self._absolute_y + self.height:
                         child.x, child.y = orig_x, orig_y
                         continue  # 跳过不可见的子组件
                 else:
-                    if child_abs_x + child.width < self.x or child_abs_x > self.x + self.width:
+                    # ✅ 使用_absolute_x而不是.x，因为child_abs_x是绝对坐标
+                    if child_abs_x + child.width < self._absolute_x or child_abs_x > self._absolute_x + self.width:
                         child.x, child.y = orig_x, orig_y
                         continue
 
