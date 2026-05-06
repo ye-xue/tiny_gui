@@ -1,7 +1,7 @@
 # Tiny GUI
 
 > 基于 Element Plus 风格的现代化 Python GUI 框架  
-> **版本：** 0.3.0 | **更新日期：** 2026-04-28
+> **版本：** 0.4.0 | **更新日期：** 2026-05-06
 
 ## ✨ 核心特性
 
@@ -54,9 +54,6 @@ pip install -e .
 ### 运行示例
 
 ```bash
-# 完整组件演示
-python examples/demo_all_components.py
-
 # SolidJS 风格响应式示例（推荐）⭐
 python examples/demo_solidjs_style.py
 
@@ -65,6 +62,18 @@ python examples/demo_lifecycle.py
 
 # 路由系统示例（推荐）⭐
 python examples/demo_router.py
+
+# 按钮组件演示（包含滚动条测试）
+python examples/demo_button.py
+
+# 文本组件演示（支持多行、对齐、省略）
+python examples/demo_text.py
+
+# 输入框组件演示（支持验证、错误提示）
+python examples/demo_input.py
+
+# 控制流组件演示（If/Show/For/Switch）
+python examples/demo_control_flow.py
 
 # 快速测试
 python examples/quick_test.py
@@ -133,8 +142,8 @@ Tiny GUI 遵循严格的设计原则，确保代码的可维护性、扩展性�
 ### 4. 响应式数据驱动 (Reactive Data Flow)
 
 *   **Signal & Computed**：推荐使用 `Signal` 和 `Computed` 管理组件状态。
-*   **自动订阅**：组件通过 `subscribe_reactive` 订阅数据变化，当数据更新时自动触发 `mark_layout_dirty()` 和重绘。
-*   **避免手动刷新**：尽量减少直接调用 `_trigger_repaint()`，优先通过响应式系统驱动 UI 更新。
+*   **自动订阅**：组件通过 `subscribe_reactive` 订阅数据变化，当数据更新时自动触发 `request_layout()` 或 `request_repaint()`。
+*   **Flutter 风格布局**：每帧从根组件开始单次遍历布局，无需脏标记系统。
 
 ### 5. 主题与设计令牌 (Theming & Design Tokens)
 
@@ -586,8 +595,8 @@ window.run()
    - 数据变化时只更新对应的组件属性
 
 3. **自动触发重绘**：
-   - 属性更新时自动调用 `_trigger_repaint()`
-   - 布局相关属性更新时自动调用 `mark_layout_dirty()`
+   - 属性更新时自动调用 `request_repaint()`
+   - 布局相关属性更新时自动调用 `request_layout()`
    
    # Text 组件重写以处理缓存
    class Text(Component):
@@ -644,7 +653,7 @@ class TimerComponent(Text):
         def on_tick():
             self.counter += 1
             self.text = f"Timer: {self.counter}"
-            self._trigger_repaint()
+            self.request_repaint()
         
         self._timer_id = timer_manager.set_timer(on_tick, 1000)
     
@@ -855,9 +864,9 @@ class Component:
     def on_mount(self): ...
     def on_unmount(self): ...
     
-    # 脏标记
-    def mark_layout_dirty(self): ...
-    def mark_render_dirty(self): ...
+    # 请求更新
+    def request_layout(self): ...      # 重新布局 + 重绘
+    def request_repaint(self): ...     # 仅重绘
 ```
 
 #### Window（窗口）
@@ -955,7 +964,7 @@ window = Window(
 
 #### 平台无关性
 - [ ] 组件中没有 `import ctypes` 等平台特定导入
-- [ ] 使用 `self._trigger_repaint()` 而非直接调用平台 API
+- [ ] 使用 `self.request_repaint()` 而非直接调用平台 API
 - [ ] 通过 renderer 或 window_manager 的抽象接口访问平台功能
 
 #### 职责分离
@@ -1018,7 +1027,7 @@ import ctypes
 user32.InvalidateRect(hwnd, None, False)
 
 # 正确
-self._trigger_repaint()
+self.request_repaint()
 ```
 
 ---
@@ -1114,7 +1123,7 @@ Tiny GUI 采用现代化的架构设计：
 - ✅ **模块化** - 清晰的目录结构，职责分离
 - ✅ **可扩展** - 添加新组件无需修改 Window
 - ✅ **易维护** - 零耦合架构，组件自治
-- ✅ **高性能** - 批量布局更新，双缓冲渲染
+- ✅ **高性能** - Flutter 风格单次遍历布局，双缓冲渲染
 - ✅ **类型安全** - 完整的类型提示，IDE 智能提示
 - ✅ **现代 API** - SolidJS 风格响应式，简洁直观的组件用法
 
