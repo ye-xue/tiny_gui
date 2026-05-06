@@ -1723,6 +1723,11 @@ class WindowsWindowManager(IWindowManager):
         # 因为 WM_PAINT 必须立即处理并调用 EndPaint，否则 Windows 会不断生成新的 WM_PAINT
         if msg == 0x000F:
             return None  # 不转换为 Event
+        
+        # ✅ WM_CLOSE = 0x0010 - 窗口关闭消息（用户点击标题栏X按钮）
+        # 转换为 WINDOW_CLOSE 事件，让 Window 层决定如何处理
+        elif msg == 0x0010:
+            return WindowEventType(EventType.WINDOW_CLOSE, WindowEvent(), source=hwnd)
 
         # WM_LBUTTONDOWN = 0x0201
         if msg == 0x0201:

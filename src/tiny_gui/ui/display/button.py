@@ -186,10 +186,8 @@ class Button(Component):
 
     def _handle_mouse_leave(self, event):
         """处理鼠标移出事件"""
-        # ✅ loading状态下不改变hovered状态
-        if not self.loading:
-            self._hovered = False
-            self._pressed = False
+        self._hovered = False
+        self._pressed = False
         self.set_cursor(CursorType.ARROW)  # 恢复默认箭头光标
         self._trigger_repaint()
 
@@ -197,7 +195,7 @@ class Button(Component):
         """处理鼠标按下事件"""
         if hasattr(event, 'mouse') and event.mouse:
             # ✅ 使用 hit_test 进行命中测试（使用窗口坐标）
-            if self.hit_test(event.mouse.x, event.mouse.y) and self.enabled and not self.loading:
+            if self.hit_test(event.mouse.x, event.mouse.y) and self.enabled:
                 self._pressed = True
                 self._trigger_repaint()
 
@@ -205,7 +203,7 @@ class Button(Component):
         """处理鼠标释放事件"""
         if hasattr(event, 'mouse') and event.mouse:
             # ✅ 使用 hit_test 进行命中测试（使用窗口坐标）
-            if self.hit_test(event.mouse.x, event.mouse.y) and self.enabled and not self.loading and self._pressed:
+            if self.hit_test(event.mouse.x, event.mouse.y) and self.enabled and self._pressed:
                 # ✅ 点击按钮时清除焦点
                 window = self.get_root_window()
                 if window and hasattr(window, 'focus_manager'):

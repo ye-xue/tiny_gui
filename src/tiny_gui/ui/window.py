@@ -762,18 +762,8 @@ class Window(Component):
         
         # 处理窗口级别的事件
         if event.type == EventType.WINDOW_CLOSE:
-            # 检查是否有自定义关闭处理器
-            if hasattr(self, 'wm') and self.hwnd in self.wm._close_handlers:
-                handler = self.wm._close_handlers[self.hwnd]
-                try:
-                    if handler():
-                        self.wm.destroy_window(self.hwnd)
-                except Exception as e:
-                    print(f"[WINDOW CLOSE] Handler error: {e}")
-                    self.wm.destroy_window(self.hwnd)
-            else:
-                # 没有自定义处理器，使用默认行为
-                self.wm.destroy_window(self.hwnd)
+            # ✅ 统一使用 close() 方法来关闭窗口
+            self.close()
             event.stop_propagation()
             return
         
@@ -1280,6 +1270,74 @@ class Window(Component):
         for child in self._children:
             if child.visible:
                 notify_components(child)
+    
+    def close(self):
+        """
+        关闭窗口并清理所有相关资源
+        
+        此方法会执行以下操作：
+        1. 触发组件卸载生命周期
+        2. 清理动画、焦点等管理器
+        3. 销毁窗口句柄
+        4. 退出事件循环
+        """
+        if not self.hwnd or not hasattr(self, 'wm'):
+            return
+        
+        # ✅ 触发组件卸载生命周期
+        self.unmount()
+        
+        # ✅ 清理动画管理器
+        if hasattr(self, 'animation_manager'):
+            self.animation_manager.cleanup()
+        
+        # ✅ 清理焦点管理器
+        if hasattr(self, 'focus_manager'):
+            self.focus_manager.cleanup()
+        
+        # ✅ 清理定时器管理器
+        if hasattr(self, 'timer_manager'):
+            self.timer_manager.clear_all_timers()
+        
+        # ✅ 清理性能统计
+        if hasattr(self, 'perf_stats'):
+            self.perf_stats.reset()
+        
+        # ✅ 清理Z轴管理器
+        if hasattr(self, 'zindex_manager'):
+            self.zindex_manager.clear()
+        
+        # ✅ 清理双缓冲资源
+        if hasattr(self, 'renderer') and self.hwnd:
+            self.renderer.cleanup(self.hwnd)
+        
+        # ✅ 调用子组件的unmount方法
+        for child in self._children:
+            if hasattr(child, 'unmount'):
+                child.unmount()
+        
+        # ✅ 关闭渲染器，释放全局资源
+        if hasattr(self, 'renderer'):
+            self.renderer.shutdown()
+        
+        # ✅ 销毁窗口
+        try:
+            self.wm.destroy_window(self.hwnd)
+        except Exception as e:
+            print(f"[WINDOW CLOSE] Error destroying window: {e}")
+        
+        # ✅ 发送退出消息（必须在销毁窗口后，确保消息泵能收到）
+        try:
+            self.wm.post_quit_message(0)
+        except Exception as e:
+            print(f"[WINDOW CLOSE] Error posting quit message: {e}")
+        
+        # ✅ 停止事件循环（在发送WM_QUIT之后）
+        if hasattr(self, 'event_loop'):
+            self.event_loop.stop()
+        
+        # ✅ 重置窗口状态
+        self.hwnd = None
     
     def _on_destroy(self):
         """销毁事件"""
