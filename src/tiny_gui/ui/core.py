@@ -157,8 +157,11 @@ class Component:
         self.on_click: Optional[Callable] = kwargs.get('on_click', None)
         self.on_hover_enter: Optional[Callable] = kwargs.get('on_hover_enter', None)
         self.on_hover_leave: Optional[Callable] = kwargs.get('on_hover_leave', None)
-        self.on_focus: Optional[Callable] = kwargs.get('on_focus', None)
-        self.on_blur: Optional[Callable] = kwargs.get('on_blur', None)
+        # ✅ 只在 kwargs 中明确提供了这些回调时才设置，避免覆盖子类的方法定义
+        if 'on_focus' in kwargs:
+            self.on_focus: Optional[Callable] = kwargs.get('on_focus')
+        if 'on_blur' in kwargs:
+            self.on_blur: Optional[Callable] = kwargs.get('on_blur')
         self.on_key_down: Optional[Callable] = kwargs.get('on_key_down', None)
         self.on_key_up: Optional[Callable] = kwargs.get('on_key_up', None)
         

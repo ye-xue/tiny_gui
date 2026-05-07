@@ -132,6 +132,10 @@ class ColorTokens:
     FILL_LIGHTER = '#FAFAFA'
     FILL_DARK = '#DCDFE6'
     
+    # 选择背景色
+    SELECTION_BG = '#409EFF'  # 选择背景色（蓝色）
+    SELECTION_BG_ALPHA = 80   # 选择背景透明度
+    
     # ==================== 状态色 (State Colors) ====================
     # 成功状态
     SUCCESS_COLOR = '#67C23A'
@@ -590,6 +594,17 @@ class ColorAccessor:
     def info_bg(self) -> str:
         """信息状态背景"""
         return ColorTokens.INFO_BG
+    
+    # ==================== 选择色 ====================
+    @property
+    def selection_bg(self) -> str:
+        """文本选择背景色"""
+        return ColorTokens.SELECTION_BG
+    
+    @property
+    def selection_bg_alpha(self) -> int:
+        """文本选择背景透明度"""
+        return ColorTokens.SELECTION_BG_ALPHA
     
     # ==================== 其他 ====================
     @property

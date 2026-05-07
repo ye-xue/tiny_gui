@@ -176,6 +176,7 @@ class StringFormatFlags(c_int):
     NoWrap = 0x00001000
     LineLimit = 0x00002000
     NoClip = 0x00004000
+    NoClip = 0x00004000
 
 
 # GDI+ 字符串对齐方式
@@ -437,6 +438,56 @@ class GDIPlusGraphicsContext(IGraphicsContext):
             self._cached_pens[key] = pen
         return self._cached_pens[key]
 
+    def _create_gdi_font(self, font: Font):
+        """创建 GDI 字体 (HFONT)
+        
+        用于 GDI API 如 GetTextExtentPoint32
+        """
+        import ctypes.wintypes
+        
+        # 计算字体样式
+        weight = font.weight
+        italic = 1 if font.italic else 0
+        underline = 1 if font.underline else 0
+        strikeout = 1 if font.strikeout else 0
+        
+        # 缩放字体大小
+        scaled_size = self._scale(font.size)
+        
+        # 使用 CreateFontW 创建 GDI 字体
+        hfont = gdi32.CreateFontW(
+            int(-scaled_size),  # 高度(负值表示字符高度)
+            0,                  # 宽度(0表示自动)
+            0,                  # 旋转角度
+            0,                  # 基线角度
+            weight,             # 粗细
+            italic,             # 斜体
+            underline,          # 下划线
+            strikeout,          # 删除线
+            0,                  # 字符集(0=ANSI)
+            0,                  # 输出精度
+            0,                  # 裁剪精度
+            0,                  # 输出质量
+            0,                  # 间距和字体族
+            font.family         # 字体名称
+        )
+        
+        if not hfont:
+            raise RuntimeError(f"Failed to create GDI font: {font.family}")
+        
+        return hfont
+    
+    def _create_typographic_string_format(self):
+        """
+        创建 GenericTypographic StringFormat
+        
+        关键：这个格式不添加额外内边距，确保测量和绘制完全一致
+        """
+        # GdipStringFormatGetGenericTypographic 通过参数返回指向静态对象的指针
+        string_format = ctypes.POINTER(ctypes.c_void_p)()
+        gdiplus.GdipStringFormatGetGenericTypographic(ctypes.byref(string_format))
+        return string_format
+    
     def _get_cached_font(self, font: Font) -> GpFont:
         """获取或创建缓存的字体"""
         key = (font.family, font.size, font.weight, font.italic)
@@ -584,26 +635,22 @@ class GDIPlusGraphicsContext(IGraphicsContext):
 
     def draw_text(self, text: str, rect: Rect, font: Font, color: Color):
         """绘制文本
-        
+            
         Args:
-            rect: 文本区域（**逻辑像素**，组件负责计算对齐后的精确位置）
+            rect: 文本区域(**逻辑像素**,组件负责计算对齐后的精确位置)
         """
         gdi_rect = self._to_gdiplus_rect(rect)
         gdi_font = self._get_cached_font(font)
         brush = self._get_cached_brush(color)
-        
-        # 创建 StringFormat
+                
+        # 创建临时 StringFormat
         string_format = GpStringFormat()
         gdiplus.GdipCreateStringFormat(0, 0, byref(string_format))
-        
-        # 设置对齐方式（左对齐）
         gdiplus.GdipSetStringFormatAlign(string_format, StringAlignment.Near)
-        gdiplus.GdipSetStringFormatLineAlign(string_format, StringAlignment.Near)
-        
+                
         # ✅ 关键修复：GdipDrawString 需要 UTF-16 代码单元的数量
-        # Python 的 len() 返回 Unicode 字符数，但 emoji 在 UTF-16 中占用 2 个代码单元
         utf16_length = len(text.encode('utf-16-le')) // 2
-        
+                
         # 绘制文本
         gdiplus.GdipDrawString(
             self.graphics,
@@ -613,26 +660,26 @@ class GDIPlusGraphicsContext(IGraphicsContext):
             string_format,
             brush
         )
-        
+                
         # 清理 StringFormat
         gdiplus.GdipDeleteStringFormat(string_format)
 
     def measure_text(self, text: str, font: Font) -> Tuple[float, float]:
         """测量文本尺寸"""
         gdi_font = self._get_cached_font(font)
-        
+                
         # 创建临时 StringFormat
         string_format = GpStringFormat()
         gdiplus.GdipCreateStringFormat(0, 0, byref(string_format))
         gdiplus.GdipSetStringFormatAlign(string_format, StringAlignment.Near)
-        
+                
         # ✅ 关键修复：GdipMeasureString 也需要 UTF-16 代码单元的数量
         utf16_length = len(text.encode('utf-16-le')) // 2
-        
+                
         # 测量文本
         layout_rect = RectF(0.0, 0.0, 10000.0, 10000.0)
         bounding_box = RectF()
-        
+                
         gdiplus.GdipMeasureString(
             self.graphics,
             text, utf16_length,
@@ -642,25 +689,35 @@ class GDIPlusGraphicsContext(IGraphicsContext):
             byref(bounding_box),
             None, None
         )
-        
+                
         # 清理
         gdiplus.GdipDeleteStringFormat(string_format)
-        
+                
         # 转换回逻辑像素
         logical_width = bounding_box.Width / self.dpi_scale
         logical_height = bounding_box.Height / self.dpi_scale
-        
+                
         return (logical_width, logical_height)
 
     def measure_text_cumulative(self, text: str, font: Font) -> list:
-        """测量文本每个位置的累积宽度"""
+        """
+        测量文本每个位置的累积宽度
+        
+        ✅ 修复：使用逐个字符累加的方式，而不是测量前缀
+        这样可以避免 GdipMeasureString 返回的边界框包含字体度量信息的问题
+        """
         if not text:
             return [0]
         
         widths = [0]
-        for i in range(1, len(text) + 1):
-            width, _ = self.measure_text(text[:i], font)
-            widths.append(width)
+        current_width = 0.0
+        
+        # 逐个字符测量并累加
+        for i in range(len(text)):
+            char = text[i]
+            char_width, _ = self.measure_text(char, font)
+            current_width += char_width
+            widths.append(current_width)
         
         return widths
 

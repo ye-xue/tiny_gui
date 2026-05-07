@@ -157,8 +157,8 @@ class Text(Component):
         使用精确测量（通过渲染器的离屏 Graphics）。
         """
         text_str = str(self.text)
-        padding_x = 10
-        padding_y = 4
+        padding_x = 0
+        padding_y = 0
         
         # 尝试获取根窗口的渲染器进行精确测量
         window = self.get_root_window()
@@ -201,6 +201,8 @@ class Text(Component):
             except Exception as e:
                 # 如果测量失败，使用估算值作为回退
                 print(f"[Text] Layout measurement failed: {e}")
+                import traceback
+                traceback.print_exc()
                 measured_width, measured_height = self._get_estimated_size()
                 self._lines = [text_str] if not self.wrap else text_str.split('\n')
         else:
@@ -460,8 +462,8 @@ class Text(Component):
         font = Font(size=self.font_size, weight=700 if self.bold else 400)
 
         # ✅ 计算最大可用宽度
-        padding_x = 10
-        padding_y = 4
+        padding_x = 0
+        padding_y = 0
 
         if self.max_width is not None:
             max_content_width = self.max_width - padding_x * 2
@@ -528,8 +530,8 @@ class Text(Component):
         if not text_str or not self._lines:
             return 0
 
-        padding_x = 10
-        padding_y = 4
+        padding_x = 0
+        padding_y = 0
 
         # ✅ 获取父窗口和渲染器
         parent = self.parent
@@ -602,12 +604,16 @@ class Text(Component):
 
                 if click_offset <= char_end:
                     if click_offset < char_mid:
+                        print(f"  -> 点击位置 < char_mid({char_mid:.2f})，返回索引 {i}")
                         return sum(len(line) for line in self._lines[:clicked_line_idx]) + i
                     else:
+                        print(f"  -> 点击位置 >= char_mid({char_mid:.2f})，返回索引 {i+1}")
                         return sum(len(line) for line in self._lines[:clicked_line_idx]) + i + 1
 
             # 点击位置在该行所有字符之后
-            return sum(len(line) for line in self._lines[:clicked_line_idx + 1])
+            final_idx = sum(len(line) for line in self._lines[:clicked_line_idx + 1])
+            print(f"  -> 点击位置在所有字符之后，返回索引 {final_idx}")
+            return final_idx
         finally:
             renderer.release_measure_context(hwnd, context)
 
@@ -618,70 +624,71 @@ class Text(Component):
 
         # ✅ 使用 hit_test 进行命中测试（使用窗口坐标）
         if self.hit_test(event.mouse.x, event.mouse.y):
-            # 计算相对于 Text 的坐标（用于后续的文本选择）
-            rel_x = event.mouse.x - self._absolute_x
-            rel_y = event.mouse.y - self._absolute_y
-            # 检查按钮类型
-            button = event.mouse.button if hasattr(
-                event.mouse, 'button') else "left"
+            try:
+                # ✅ 始终将窗口坐标转换为相对于组件的坐标
+                abs_x, abs_y = self.get_absolute_position()
+                rel_x = event.mouse.x - abs_x
+                rel_y = event.mouse.y - abs_y
+                # 检查按钮类型
+                button = event.mouse.button if hasattr(
+                    event.mouse, 'button') else "left"
 
-            if button == "right":
-                # 右键点击：如果有选择，复制到剪贴板
-                if self.has_selection():
-                    self._copy_to_clipboard()
-            else:
-                # 左键点击：检测单击/双击/三击
-                import time
-                current_time = time.time()
-
-                # 计算点击位置的字符索引（支持多行）
-                new_pos = self._get_cursor_pos_from_xy(rel_x, rel_y)
-
-                # ✅ 检测双击/三击（500ms内点击同一位置）
-                is_double_click = (current_time - self._last_click_time < 0.5 and
-                                   new_pos == self._last_click_pos)
-
-                if is_double_click:
-                    self._click_count += 1
+                if button == "right":
+                    # 右键点击：如果有选择，复制到剪贴板
+                    if self.has_selection():
+                        self._copy_to_clipboard()
                 else:
-                    self._click_count = 1
+                    # 左键点击：检测单击/双击/三击
+                    import time
+                    current_time = time.time()
 
-                if self._click_count >= 3:
-                    # 三击：全选
-                    self._select_all()
-                    window = self.get_root_window()
-                    if window and hasattr(window, "focus_manager"):
-                        window.focus_manager.request_focus(self)
-                    self._click_count = 0  # 重置计数
-                elif self._click_count == 2:
-                    # 双击：选中单词或行
-                    self._select_word_at(new_pos)
-                    window = self.get_root_window()
-                    if window and hasattr(window, "focus_manager"):
-                        window.focus_manager.request_focus(self)
-                else:
-                    # 单击：开始拖拽选择（支持多行）
-                    self._is_dragging = True
-                    self._drag_start_pos = new_pos
-                    self.selection_start = new_pos
-                    self.selection_end = new_pos
-                    self.request_repaint()
+                    # 计算点击位置的字符索引（支持多行）
+                    new_pos = self._get_cursor_pos_from_xy(rel_x, rel_y)
 
-                    # ✅ 请求焦点，自动清除其他组件的焦点
-                    window = self.get_root_window()
-                    if window:
-                        window.focus_manager.request_focus(self)
+                    # ✅ 检测双击/三击（500ms内点击同一位置）
+                    is_double_click = (current_time - self._last_click_time < 0.5 and
+                                       new_pos == self._last_click_pos)
 
-                    # ✅ 请求鼠标捕获，确保即使鼠标移出Text也能继续选择
-                    if window:
-                        window.focus_manager.request_mouse_capture(self)
+                    if is_double_click:
+                        self._click_count += 1
+                    else:
+                        self._click_count = 1
 
-                # 更新双击检测状态
-                self._last_click_time = current_time
-                self._last_click_pos = new_pos
+                    if self._click_count >= 3:
+                        # 三击：全选
+                        self._select_all()
+                        self.request_focus()
+                        self._click_count = 0  # 重置计数
+                    elif self._click_count == 2:
+                        # 双击：选中单词或行
+                        self._select_word_at(new_pos)
+                        self.request_focus()
+                    else:
+                        # 单击：开始拖拽选择（支持多行）
+                        self._is_dragging = True
+                        self._drag_start_pos = new_pos
+                        self.selection_start = new_pos
+                        self.selection_end = new_pos
+                        self.request_repaint()
 
-                # ✅ 停止事件传播，防止触发父容器的滚动
-                event.stop_propagation()
+                        # ✅ 请求焦点，自动清除其他组件的焦点
+                        self.request_focus()
+
+                        # ✅ 请求鼠标捕获，确保即使鼠标移出Text也能继续选择
+                        window = self.get_root_window()
+                        if window:
+                            window.focus_manager.request_mouse_capture(self)
+
+                    # 更新双击检测状态
+                    self._last_click_time = current_time
+                    self._last_click_pos = new_pos
+
+                    # ✅ 停止事件传播，防止触发父容器的滚动
+                    event.stop_propagation()
+            except Exception as e:
+                import traceback
+                print(f"Error in Text._handle_mouse_down: {e}")
+                traceback.print_exc()
 
     def _handle_mouse_move(self, event):
         """处理鼠标移动 - 拖拽选择（支持多行）"""
@@ -689,22 +696,10 @@ class Text(Component):
             return
 
         if hasattr(event, 'mouse') and event.mouse:
-            # ✅ 检查是否有鼠标捕获，如果有则需要手动转换坐标
-            window = self.get_root_window()
-            is_mouse_captured = False
-            if window:
-                is_mouse_captured = window.focus_manager.has_mouse_capture(
-                    self)
-
-            if is_mouse_captured:
-                # 当捕获鼠标时，event.mouse.x/y 是窗口坐标，需要转换为相对于组件的坐标
-                abs_x, abs_y = self.get_absolute_position()
-                rel_x = event.mouse.x - abs_x
-                rel_y = event.mouse.y - abs_y
-            else:
-                # 正常情况下，WindowManager 已经转换好了坐标
-                rel_x = event.mouse.x
-                rel_y = event.mouse.y
+            # ✅ 始终将窗口坐标转换为相对于组件的坐标
+            abs_x, abs_y = self.get_absolute_position()
+            rel_x = event.mouse.x - abs_x
+            rel_y = event.mouse.y - abs_y
 
             # 计算当前光标位置（支持多行）
             current_pos = self._get_cursor_pos_from_xy(rel_x, rel_y)
@@ -904,103 +899,72 @@ class Text(Component):
         color_rgb = DesignTokens.colors.to_rgb(color_hex)
         color_obj = Color.from_tuple(color_rgb)
 
-        padding_x = 10
-        padding_y = 4
+        # ✅ 仿照 Flutter：文本渲染不添加硬编码的 padding
+        # padding 应该由外部容器（如 Container、SizedBox）控制
+        padding_x = 0
+        padding_y = 0
 
-        # ✅ 修复选择背景空隙：合并连续的选中字符为连续矩形
+        # ✅ 绘制选择背景：按行合并为统一的矩形，避免重叠
         if self.has_selection() and self.selectable:
             start = min(self.selection_start, self.selection_end)
             end = max(self.selection_start, self.selection_end)
 
-            # ✅ 收集所有选中字符的位置信息，按行分组
-            # {line_idx: [(char_x, char_width, char_height), ...]}
-            line_selections = {}
-            current_y = self.y + padding_y
+            # ✅ 使用主题配置的选择背景色
+            sel_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.selection_bg)
+            sel_color = Color(sel_color_rgb[0], sel_color_rgb[1], sel_color_rgb[2], DesignTokens.colors.selection_bg_alpha)
+
+            # ✅ 按行计算选择区域，每行绘制一个统一矩形
+            current_y = padding_y
             char_index = 0
 
             for line_idx, line in enumerate(self._lines):
+                line_height = 0
                 if line:  # 非空行
-                    line_width, line_height = context.measure_text(line, font)
-
-                    if line_idx not in line_selections:
-                        line_selections[line_idx] = []
-
-                    # 测量当前行中每个字符的位置
-                    for i, char in enumerate(line):
-                        char_before = line[:i]
-                        char_width, _ = context.measure_text(char, font)
-                        char_start_x, _ = context.measure_text(
-                            char_before, font)
-
-                        if start <= char_index < end:
-                            line_selections[line_idx].append({
-                                'x': self.x + padding_x + char_start_x,
-                                'y': current_y,
-                                'width': char_width,
-                                'height': line_height,
-                                'start_x': self.x + padding_x + char_start_x
-                            })
-                        char_index += 1
+                    _, line_height = context.measure_text(line, font)
                 else:  # 空行
                     line_height = self.font_size + 8
 
+                # 计算当前行的字符范围
+                line_start_idx = char_index
+                line_end_idx = char_index + len(line)
+
+                # 检查当前行是否有选中的字符
+                if start < line_end_idx and end > line_start_idx:
+                    # 计算选中部分在当前行的起始和结束位置
+                    sel_start_in_line = max(0, start - line_start_idx)
+                    sel_end_in_line = min(len(line), end - line_start_idx)
+
+                    # ✅ 使用 measure_text_cumulative 获取精确的字符位置
+                    # 这比单独测量前缀文本更准确,因为考虑了字体的所有度量信息
+                    char_positions = context.measure_text_cumulative(line, font)
+                    
+                    # 获取选中区域的起始和结束位置
+                    sel_start_x = char_positions[sel_start_in_line] if sel_start_in_line < len(char_positions) else 0
+                    sel_end_x = char_positions[sel_end_in_line] if sel_end_in_line < len(char_positions) else char_positions[-1]
+                    sel_width = sel_end_x - sel_start_x
+
+                    # 绘制统一的选择背景矩形
+                    # ✅ 使用绝对坐标 _absolute_x 和 _absolute_y
+                    sel_rect = Rect(
+                        self._absolute_x + padding_x + sel_start_x,
+                        self._absolute_y + current_y,
+                        sel_width,
+                        line_height
+                    )
+                    
+                    context.draw_rectangle(sel_rect, fill_color=sel_color)
+
+                char_index += len(line)
                 current_y += line_height
 
-            # ✅ 对每行的选中字符，合并为连续矩形
-            sel_color = Color.from_tuple(
-                DesignTokens.colors.to_rgb(DesignTokens.colors.primary))
-            sel_color = Color(sel_color.r, sel_color.g, sel_color.b, 80)
-
-            for line_idx, chars in line_selections.items():
-                if not chars:
-                    continue
-
-                # 按 x 坐标排序
-                chars.sort(key=lambda c: c['x'])
-
-                # 合并连续的字符
-                current_rect_start = chars[0]['x']
-                current_rect_width = chars[0]['width']
-                current_rect_y = chars[0]['y']
-                current_rect_height = chars[0]['height']
-
-                for i in range(1, len(chars)):
-                    char = chars[i]
-                    # 如果字符连续（x坐标接近），扩展矩形宽度
-                    if abs(char['x'] - (current_rect_start + current_rect_width)) < 2:
-                        current_rect_width = char['x'] + \
-                            char['width'] - current_rect_start
-                    else:
-                        # 绘制当前矩形并开始新矩形
-                        sel_rect = Rect(
-                            current_rect_start,
-                            current_rect_y,
-                            current_rect_width,
-                            current_rect_height
-                        )
-                        context.draw_rectangle(sel_rect, fill_color=sel_color)
-
-                        current_rect_start = char['x']
-                        current_rect_width = char['width']
-                        current_rect_y = char['y']
-                        current_rect_height = char['height']
-
-                # 绘制最后一个矩形
-                sel_rect = Rect(
-                    current_rect_start,
-                    current_rect_y,
-                    current_rect_width,
-                    current_rect_height
-                )
-                context.draw_rectangle(sel_rect, fill_color=sel_color)
-
-        # ✅ 渲染多行文本
-        current_y = self.y + padding_y
-        for line in self._lines:
+        # ✅ 渲染多行文本 - 使用整行绘制保证字距调整
+        current_y = self._absolute_y + padding_y
+        for line_idx, line in enumerate(self._lines):
             if line:  # 非空行才绘制文本
-                line_rect = Rect(self.x + padding_x, current_y,
+                # ✅ 使用绝对坐标 _absolute_x
+                line_rect = Rect(self._absolute_x + padding_x, current_y,
                                  self.width - padding_x * 2, self.height)
-
+                
                 context.draw_text(
                     line,
                     line_rect,
@@ -1008,7 +972,7 @@ class Text(Component):
                     color_obj
                 )
 
-                # 移动到下一行
+                # 移动到下一行 - 使用整行测量获取行高
                 _, line_height = context.measure_text(line, font)
             else:  # 空行，使用默认行高
                 line_height = self.font_size + 8

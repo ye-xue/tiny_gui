@@ -59,13 +59,13 @@ class FocusManager:
             old_component = self._focused_component
             self._focused_component = None
             # 通知旧组件失去焦点
-            if hasattr(old_component, 'on_blur'):
+            if hasattr(old_component, 'on_blur') and callable(getattr(old_component, 'on_blur')):
                 old_component.on_blur()
         
         # 设置新焦点组件
         self._focused_component = component
         # 通知新组件获得焦点
-        if hasattr(component, 'on_focus'):
+        if hasattr(component, 'on_focus') and callable(getattr(component, 'on_focus')):
             component.on_focus()
     
     def clear_focus(self):
@@ -73,7 +73,7 @@ class FocusManager:
         if self._focused_component is not None:
             old_component = self._focused_component
             self._focused_component = None
-            if hasattr(old_component, 'on_blur'):
+            if hasattr(old_component, 'on_blur') and callable(getattr(old_component, 'on_blur')):
                 old_component.on_blur()
     
     def get_focused(self):
