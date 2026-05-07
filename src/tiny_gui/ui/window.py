@@ -1138,6 +1138,17 @@ class Window(Component):
                     avg = stats['total'] / stats['count'] if stats['count'] > 0 else 0
                     print(f"    {comp_type:20s}: count={stats['count']:3d}, "
                           f"total={stats['total']:7.2f}ms, avg={avg:6.2f}ms")
+        except Exception as e:
+            # ✅ 添加异常处理，防止渲染异常导致白屏
+            import traceback
+            print(f"\n❌ 渲染异常: {e}")
+            traceback.print_exc()
+            # 即使有异常，也要清空背景（避免内容残留）
+            try:
+                bg_color_rgb = DesignTokens.colors.to_rgb(self.background_color)
+                context.clear(Color.from_rgb(*bg_color_rgb))
+            except:
+                pass
         finally:
             # ========== 第7步：结束绘制 ==========
             t0 = time.perf_counter()

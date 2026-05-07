@@ -374,7 +374,8 @@ class GDIPlusGraphicsContext(IGraphicsContext):
         gdiplus.GdipSetTextRenderingHint(self.graphics, TextRenderingHint.AntiAliasGridFit)
         
         # 缓存对象
-        self._cached_fonts = {}
+        self._cached_fonts = {}       # GDI+ 字体缓存
+        self._cached_hfonts = {}      # GDI HFONT 缓存（用于精确测量）
         self._cached_brushes = {}
         self._cached_pens = {}
         
@@ -407,6 +408,11 @@ class GDIPlusGraphicsContext(IGraphicsContext):
         
         # GDI+ ARGB: AARRGGBB
         return ARGB((effective_alpha << 24) | (color.r << 16) | (color.g << 8) | color.b)
+    
+    def _color_to_rgb(self, color: Color) -> int:
+        """将Color转换为GDI RGB格式（0x00BBGGRR）"""
+        # GDI RGB: 0x00BBGGRR
+        return (color.b << 16) | (color.g << 8) | color.r
 
     def _get_cached_brush(self, color: Color) -> GpSolidFill:
         """获取或创建缓存的画刷"""
@@ -438,56 +444,6 @@ class GDIPlusGraphicsContext(IGraphicsContext):
             self._cached_pens[key] = pen
         return self._cached_pens[key]
 
-    def _create_gdi_font(self, font: Font):
-        """创建 GDI 字体 (HFONT)
-        
-        用于 GDI API 如 GetTextExtentPoint32
-        """
-        import ctypes.wintypes
-        
-        # 计算字体样式
-        weight = font.weight
-        italic = 1 if font.italic else 0
-        underline = 1 if font.underline else 0
-        strikeout = 1 if font.strikeout else 0
-        
-        # 缩放字体大小
-        scaled_size = self._scale(font.size)
-        
-        # 使用 CreateFontW 创建 GDI 字体
-        hfont = gdi32.CreateFontW(
-            int(-scaled_size),  # 高度(负值表示字符高度)
-            0,                  # 宽度(0表示自动)
-            0,                  # 旋转角度
-            0,                  # 基线角度
-            weight,             # 粗细
-            italic,             # 斜体
-            underline,          # 下划线
-            strikeout,          # 删除线
-            0,                  # 字符集(0=ANSI)
-            0,                  # 输出精度
-            0,                  # 裁剪精度
-            0,                  # 输出质量
-            0,                  # 间距和字体族
-            font.family         # 字体名称
-        )
-        
-        if not hfont:
-            raise RuntimeError(f"Failed to create GDI font: {font.family}")
-        
-        return hfont
-    
-    def _create_typographic_string_format(self):
-        """
-        创建 GenericTypographic StringFormat
-        
-        关键：这个格式不添加额外内边距，确保测量和绘制完全一致
-        """
-        # GdipStringFormatGetGenericTypographic 通过参数返回指向静态对象的指针
-        string_format = ctypes.POINTER(ctypes.c_void_p)()
-        gdiplus.GdipStringFormatGetGenericTypographic(ctypes.byref(string_format))
-        return string_format
-    
     def _get_cached_font(self, font: Font) -> GpFont:
         """获取或创建缓存的字体"""
         key = (font.family, font.size, font.weight, font.italic)
@@ -527,6 +483,48 @@ class GDIPlusGraphicsContext(IGraphicsContext):
             self._cached_fonts[key] = (gdi_font, font_family)
         
         return self._cached_fonts[key][0]
+    
+    def _get_cached_hfont(self, font: Font) -> wintypes.HFONT:
+        """获取或创建缓存的 GDI HFONT（用于精确文本测量）"""
+        key = (font.family, font.size, font.weight, font.italic)
+        if key not in self._cached_hfonts:
+            # 计算字体样式
+            weight = font.weight if font.weight >= 100 else 400
+            italic = 1 if font.italic else 0
+            
+            # 创建 GDI 字体
+            hfont = gdi32.CreateFontW(
+                int(self._scale(font.size)),  # 高度
+                0,                           # 宽度
+                0,                           # 角度
+                0,                           # 方向
+                weight,                      # 粗细
+                italic,                      # 斜体
+                0,                           # 下划线
+                0,                           # 删除线
+                134,                         # GB2312_CHARSET（支持中文）
+                0,                           # 输出精度
+                0,                           # 剪切精度
+                0,                           # 质量
+                0,                           # 间距
+                font.family                  # 字体名称
+            )
+            
+            if not hfont:
+                # 尝试使用 DEFAULT_CHARSET
+                hfont = gdi32.CreateFontW(
+                    int(self._scale(font.size)),
+                    0, 0, 0, weight, italic, 0, 0,
+                    0, 0, 0, 0, 0,
+                    font.family
+                )
+            
+            if not hfont:
+                raise RuntimeError(f"Failed to create GDI font: {font.family}")
+            
+            self._cached_hfonts[key] = hfont
+        
+        return self._cached_hfonts[key]
 
     def clear(self, color: Color):
         """清空画布"""
@@ -634,70 +632,80 @@ class GDIPlusGraphicsContext(IGraphicsContext):
                                          c_float(gdi_rect.Width), c_float(gdi_rect.Height))
 
     def draw_text(self, text: str, rect: Rect, font: Font, color: Color):
-        """绘制文本
+        """绘制文本（使用 GDI TextOutW 确保与测量完全一致）
             
         Args:
             rect: 文本区域(**逻辑像素**,组件负责计算对齐后的精确位置)
         """
-        gdi_rect = self._to_gdiplus_rect(rect)
-        gdi_font = self._get_cached_font(font)
-        brush = self._get_cached_brush(color)
-                
-        # 创建临时 StringFormat
-        string_format = GpStringFormat()
-        gdiplus.GdipCreateStringFormat(0, 0, byref(string_format))
-        gdiplus.GdipSetStringFormatAlign(string_format, StringAlignment.Near)
-                
-        # ✅ 关键修复：GdipDrawString 需要 UTF-16 代码单元的数量
-        utf16_length = len(text.encode('utf-16-le')) // 2
-                
-        # 绘制文本
-        gdiplus.GdipDrawString(
-            self.graphics,
-            text, utf16_length,
-            gdi_font,
-            byref(gdi_rect),
-            string_format,
-            brush
-        )
-                
-        # 清理 StringFormat
-        gdiplus.GdipDeleteStringFormat(string_format)
+        if not text:
+            return
+        
+        # ✅ 使用 GDI 进行渲染，确保与测量完全一致
+        hfont = self._get_cached_hfont(font)
+        
+        # 将逻辑像素转换为物理像素
+        x = int(self._scale(rect.left))
+        y = int(self._scale(rect.top))
+        
+        # 保存当前 DC 状态
+        gdi32.SaveDC(c_void_p(self.hdc))
+        
+        try:
+            # 选择字体
+            gdi32.SelectObject(c_void_p(self.hdc), c_void_p(hfont))
+            
+            # 设置文本颜色
+            rgb = self._color_to_rgb(color)
+            gdi32.SetTextColor(c_void_p(self.hdc), rgb)
+            
+            # 设置背景模式为透明（不填充背景）
+            gdi32.SetBkMode(c_void_p(self.hdc), 1)  # TRANSPARENT
+            
+            # 使用 GDI TextOutW 绘制文本
+            gdi32.TextOutW(
+                c_void_p(self.hdc),
+                x,
+                y,
+                text,
+                len(text)
+            )
+        finally:
+            # 恢复 DC 状态
+            gdi32.RestoreDC(c_void_p(self.hdc), -1)
 
     def measure_text(self, text: str, font: Font) -> Tuple[float, float]:
-        """测量文本尺寸"""
-        gdi_font = self._get_cached_font(font)
-                
-        # 创建临时 StringFormat
-        string_format = GpStringFormat()
-        gdiplus.GdipCreateStringFormat(0, 0, byref(string_format))
-        gdiplus.GdipSetStringFormatAlign(string_format, StringAlignment.Near)
-                
-        # ✅ 关键修复：GdipMeasureString 也需要 UTF-16 代码单元的数量
-        utf16_length = len(text.encode('utf-16-le')) // 2
-                
-        # 测量文本
-        layout_rect = RectF(0.0, 0.0, 10000.0, 10000.0)
-        bounding_box = RectF()
-                
-        gdiplus.GdipMeasureString(
-            self.graphics,
-            text, utf16_length,
-            gdi_font,
-            byref(layout_rect),
-            string_format,
-            byref(bounding_box),
-            None, None
-        )
-                
-        # 清理
-        gdiplus.GdipDeleteStringFormat(string_format)
-                
-        # 转换回逻辑像素
-        logical_width = bounding_box.Width / self.dpi_scale
-        logical_height = bounding_box.Height / self.dpi_scale
-                
-        return (logical_width, logical_height)
+        """测量文本尺寸（使用 GDI GetTextExtentPoint32W 确保精确测量）"""
+        if not text:
+            return (0, 0)
+        
+        # ✅ 使用 GDI 进行精确测量
+        hfont = self._get_cached_hfont(font)
+        
+        # 使用当前上下文的 DC 进行测量
+        # 保存当前 DC 状态
+        gdi32.SaveDC(c_void_p(self.hdc))
+        
+        try:
+            # 选择字体
+            gdi32.SelectObject(c_void_p(self.hdc), c_void_p(hfont))
+            
+            # 使用 GDI GetTextExtentPoint32W 进行精确测量
+            size = wintypes.SIZE()
+            gdi32.GetTextExtentPoint32W(
+                c_void_p(self.hdc),
+                text,
+                len(text),
+                byref(size)
+            )
+            
+            # 转换回逻辑像素
+            logical_width = size.cx / self.dpi_scale
+            logical_height = size.cy / self.dpi_scale
+            
+            return (logical_width, logical_height)
+        finally:
+            # 恢复 DC 状态
+            gdi32.RestoreDC(c_void_p(self.hdc), -1)
 
     def measure_text_cumulative(self, text: str, font: Font) -> list:
         """
@@ -808,6 +816,17 @@ class GDIPlusGraphicsContext(IGraphicsContext):
 
     def dispose(self):
         """释放图形上下文资源"""
+        # 清理缓存的 GDI+ 字体
+        for gdi_font, font_family in self._cached_fonts.values():
+            gdiplus.GdipDeleteFont(gdi_font)
+            gdiplus.GdipDeleteFontFamily(font_family)
+        self._cached_fonts.clear()
+        
+        # 清理缓存的 GDI HFONT
+        for hfont in self._cached_hfonts.values():
+            gdi32.DeleteObject(c_void_p(hfont))
+        self._cached_hfonts.clear()
+        
         # 清理缓存的画刷
         for brush in self._cached_brushes.values():
             gdiplus.GdipDeleteBrush(brush)
@@ -1713,11 +1732,16 @@ class GDIPlusRenderer(IRenderer):
         
         try:
             dpi = user32.GetDpiForWindow(window_handle)
-            dpi_scale = dpi / 96.0
+            system_dpi_scale = dpi / 96.0
         except:
-            dpi_scale = 1.0
+            system_dpi_scale = 1.0
         
-        return GDIPlusGraphicsContext(hdc, dpi_scale)
+        # ✅ 使用与渲染上下文相同的缩放因子
+        # 确保测量和渲染使用完全一致的缩放比例
+        custom_scale = self._window_scales.get(window_handle, 1.0)
+        final_scale = system_dpi_scale * custom_scale
+        
+        return GDIPlusGraphicsContext(hdc, final_scale)
 
     def release_measure_context(self, window_handle, context: IGraphicsContext):
         """释放测量用的图形上下文"""
@@ -1782,11 +1806,13 @@ class GDIPlusRenderer(IRenderer):
             self._offscreen_graphics = graphics
         
         # 创建临时上下文用于测量
+        # ✅ 使用固定缩放 1.0，因为离屏 DC 不需要 DPI 缩放
+        # 测量结果会返回逻辑像素，由调用方处理缩放
         context = GDIPlusGraphicsContext(self._offscreen_hdc, 1.0)
         
         try:
             # 使用现有的测量逻辑
             return context.measure_text(text, font)
         finally:
-            # 不需要 dispose，因为 Graphics 是共享的
-            pass
+            # ✅ 必须释放上下文，否则会导致字体缓存泄漏
+            context.dispose()

@@ -511,7 +511,12 @@ class Text(Component):
 
     def has_selection(self) -> bool:
         """是否有选中文本"""
-        return self.selection_start != -1 and self.selection_end != -1
+        if self.selection_start == -1 or self.selection_end == -1:
+            return False
+        # 确保选择范围有效
+        text_len = len(self._get_text())
+        return self.selection_start >= 0 and self.selection_end >= 0 and \
+               self.selection_start <= text_len and self.selection_end <= text_len
 
     def _get_cursor_pos_from_xy(self, x: float, y: float) -> int:
         """
@@ -554,68 +559,66 @@ class Text(Component):
             return global_pos
 
         renderer = parent.renderer
-        hwnd = parent.hwnd
 
-        # 创建测量 context
-        context = renderer.create_measure_context(hwnd)
-        try:
-            font = Font(size=self.font_size, weight=700 if self.bold else 400)
+        # ✅ 使用渲染器的离屏测量方法，避免频繁创建和销毁上下文
+        font = Font(size=self.font_size, weight=700 if self.bold else 400)
 
-            # 确定点击的是哪一行
-            line_height = 0
-            current_y = padding_y
-            clicked_line_idx = 0
+        # 确定点击的是哪一行
+        line_height = 0
+        current_y = padding_y
+        clicked_line_idx = 0
 
-            for i, line in enumerate(self._lines):
-                if line:  # 非空行
-                    _, h = context.measure_text(line, font)
-                    line_height = h
-                else:  # 空行，使用默认行高
-                    line_height = self.font_size + 8
+        for i, line in enumerate(self._lines):
+            if line:  # 非空行
+                _, h = renderer.measure_text(line, font)
+                line_height = h
+            else:  # 空行，使用默认行高
+                line_height = self.font_size + 8
 
-                if current_y <= y < current_y + line_height:
-                    clicked_line_idx = i
-                    break
-                current_y += line_height
+            if current_y <= y < current_y + line_height:
+                clicked_line_idx = i
+                break
+            current_y += line_height
+        else:
+            # 如果 y 超出所有行，使用最后一行
+            clicked_line_idx = len(self._lines) - 1
+
+        # 在选中的行中确定字符位置
+        clicked_line = self._lines[clicked_line_idx]
+        click_offset = x - padding_x
+
+        # 如果点击位置在文本开始之前
+        if click_offset <= 0:
+            # 返回该行的第一个字符的全局索引
+            return sum(len(line) for line in self._lines[:clicked_line_idx])
+
+        # ✅ 使用前缀文本测量，确保与渲染一致
+        # 遍历每个字符位置，找到点击位置落在哪个字符内部
+        for i in range(len(clicked_line) + 1):
+            prefix = clicked_line[:i]
+            width = renderer.measure_text(prefix, font)[0]
+            
+            if i < len(clicked_line):
+                next_prefix = clicked_line[:i + 1]
+                next_width = renderer.measure_text(next_prefix, font)[0]
             else:
-                # 如果 y 超出所有行，使用最后一行
-                clicked_line_idx = len(self._lines) - 1
-
-            # 在选中的行中确定字符位置
-            clicked_line = self._lines[clicked_line_idx]
-            click_offset = x - padding_x
-
-            # 如果点击位置在文本开始之前
-            if click_offset <= 0:
-                # 返回该行的第一个字符的全局索引
-                return sum(len(line) for line in self._lines[:clicked_line_idx])
-
-            widths = context.measure_text_cumulative(clicked_line, font)
-
-            # 遍历每个字符位置，找到点击位置落在哪个字符内部
-            for i in range(len(clicked_line)):
-                char_start = widths[i]
-                char_end = widths[i + 1]
-                char_mid = (char_start + char_end) / 2
-
-                if click_offset < char_start:
-                    # 返回该字符的全局索引
+                next_width = width + 10  # 超出最后一个字符
+            
+            char_mid = (width + next_width) / 2
+            
+            if click_offset < width:
+                # 返回该字符的全局索引
+                return sum(len(line) for line in self._lines[:clicked_line_idx]) + i
+            
+            if click_offset <= next_width:
+                if click_offset < char_mid:
                     return sum(len(line) for line in self._lines[:clicked_line_idx]) + i
+                else:
+                    return sum(len(line) for line in self._lines[:clicked_line_idx]) + i + 1
 
-                if click_offset <= char_end:
-                    if click_offset < char_mid:
-                        print(f"  -> 点击位置 < char_mid({char_mid:.2f})，返回索引 {i}")
-                        return sum(len(line) for line in self._lines[:clicked_line_idx]) + i
-                    else:
-                        print(f"  -> 点击位置 >= char_mid({char_mid:.2f})，返回索引 {i+1}")
-                        return sum(len(line) for line in self._lines[:clicked_line_idx]) + i + 1
-
-            # 点击位置在该行所有字符之后
-            final_idx = sum(len(line) for line in self._lines[:clicked_line_idx + 1])
-            print(f"  -> 点击位置在所有字符之后，返回索引 {final_idx}")
-            return final_idx
-        finally:
-            renderer.release_measure_context(hwnd, context)
+        # 点击位置在该行所有字符之后
+        final_idx = sum(len(line) for line in self._lines[:clicked_line_idx + 1])
+        return final_idx
 
     def _handle_mouse_down(self, event):
         """处理鼠标按下 - 开始选择（支持单击、双击、三击）"""
@@ -914,7 +917,7 @@ class Text(Component):
             sel_color = Color(sel_color_rgb[0], sel_color_rgb[1], sel_color_rgb[2], DesignTokens.colors.selection_bg_alpha)
 
             # ✅ 按行计算选择区域，每行绘制一个统一矩形
-            current_y = padding_y
+            current_y = self._absolute_y + padding_y
             char_index = 0
 
             for line_idx, line in enumerate(self._lines):
@@ -934,20 +937,20 @@ class Text(Component):
                     sel_start_in_line = max(0, start - line_start_idx)
                     sel_end_in_line = min(len(line), end - line_start_idx)
 
-                    # ✅ 使用 measure_text_cumulative 获取精确的字符位置
-                    # 这比单独测量前缀文本更准确,因为考虑了字体的所有度量信息
-                    char_positions = context.measure_text_cumulative(line, font)
+                    # ✅ 使用前缀文本测量确保与渲染对齐
+                    # 直接测量前缀文本，确保与 draw_text 使用相同的测量方法
+                    prefix_start = line[:sel_start_in_line]
+                    prefix_end = line[:sel_end_in_line]
                     
-                    # 获取选中区域的起始和结束位置
-                    sel_start_x = char_positions[sel_start_in_line] if sel_start_in_line < len(char_positions) else 0
-                    sel_end_x = char_positions[sel_end_in_line] if sel_end_in_line < len(char_positions) else char_positions[-1]
+                    sel_start_x = context.measure_text(prefix_start, font)[0] if prefix_start else 0
+                    sel_end_x = context.measure_text(prefix_end, font)[0] if prefix_end else 0
                     sel_width = sel_end_x - sel_start_x
 
                     # 绘制统一的选择背景矩形
-                    # ✅ 使用绝对坐标 _absolute_x 和 _absolute_y
+                    # ✅ 使用绝对坐标 _absolute_x 和 current_y（已包含 _absolute_y）
                     sel_rect = Rect(
                         self._absolute_x + padding_x + sel_start_x,
-                        self._absolute_y + current_y,
+                        current_y,
                         sel_width,
                         line_height
                     )
