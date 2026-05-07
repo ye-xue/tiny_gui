@@ -153,21 +153,65 @@ class Text(Component):
         """
         Text 布局方法
         
-        优先使用精确测量值（_measured_size），如果没有则使用估算值。
-        Window 会在渲染前调用 measure_with_context() 进行精确测量。
+        Flutter 风格：根据约束和文本内容计算尺寸。
+        使用精确测量（通过渲染器的离屏 Graphics）。
         """
-        # ✅ 如果已经测量过，直接使用缓存值
-        if self._measured_size:
-            measured_width, measured_height = self._measured_size
+        text_str = str(self.text)
+        padding_x = 10
+        padding_y = 4
+        
+        # 尝试获取根窗口的渲染器进行精确测量
+        window = self.get_root_window()
+        if window and hasattr(window, 'renderer') and window.hwnd:
+            try:
+                # 计算最大可用宽度（考虑 padding）
+                max_content_width = constraints.max_width - padding_x * 2 if constraints.max_width != float('inf') else float('inf')
+                
+                # 如果需要换行且有宽度限制，进行分行处理
+                if self.wrap and max_content_width != float('inf'):
+                    # 使用渲染器的 measure_text 进行分行
+                    self._lines = self._wrap_text_with_renderer(
+                        window.renderer, text_str, max_content_width
+                    )
+                    
+                    # 测量每一行的宽度，取最大值
+                    max_line_width = 0
+                    for line in self._lines:
+                        if line:
+                            line_width, line_height = window.renderer.measure_text(
+                                line, self._get_font()
+                            )
+                            max_line_width = max(max_line_width, line_width)
+                    
+                    measured_width = max_line_width + padding_x * 2
+                    # 计算总高度：所有行的高度之和
+                    measured_height = sum(
+                        window.renderer.measure_text(line, self._get_font())[1] if line else self.font_size + 8
+                        for line in self._lines
+                    ) + padding_y * 2
+                else:
+                    # 不换行或无宽度限制，单行显示
+                    self._lines = [text_str]
+                    measured_width, measured_height = window.renderer.measure_text(
+                        text_str, self._get_font()
+                    )
+                    measured_width += padding_x * 2
+                    measured_height += padding_y * 2
+                    
+            except Exception as e:
+                # 如果测量失败，使用估算值作为回退
+                print(f"[Text] Layout measurement failed: {e}")
+                measured_width, measured_height = self._get_estimated_size()
+                self._lines = [text_str] if not self.wrap else text_str.split('\n')
         else:
-            # 如果没有测量过，使用估算值作为回退
-            # 注意：这是一个快速估算，不是精确测量
-            measured_width, measured_height = self.get_preferred_size()
-
-        # 根据约束调整尺寸（优先使用测量值）
+            # 没有窗口或渲染器，使用估算值
+            measured_width, measured_height = self._get_estimated_size()
+            self._lines = [text_str] if not self.wrap else text_str.split('\n')
+        
+        # 根据约束调整尺寸
         final_width = min(measured_width, constraints.max_width) if constraints.max_width != float(
             'inf') else measured_width
-        final_height = measured_height  # 高度始终使用测量值
+        final_height = measured_height
 
         # 确保不超过约束
         if constraints.min_width != float('inf'):
@@ -178,9 +222,103 @@ class Text(Component):
         self.width = final_width
         self.height = final_height
 
-        # 标记布局完成
-        self._layout_done = True
         return (self.width, self.height)
+    
+    def _get_estimated_size(self) -> Tuple[float, float]:
+        """
+        获取估算尺寸（当无法进行精确测量时使用）
+        
+        Returns:
+            (width, height) 估算的尺寸
+        """
+        text_str = str(self.text)
+        
+        # 改进的宽度估算：区分中英文字符
+        chinese_chars = sum(1 for c in text_str if '\u4e00' <= c <= '\u9fff')
+        other_chars = len(text_str) - chinese_chars
+        # 使用更保守的估算：中文20px，英文10px，加上充足的padding
+        estimated_width = chinese_chars * 20 + other_chars * 10 + 30
+        width = max(60, estimated_width)
+        height = self.font_size + 16
+        
+        return (float(width), float(height))
+    
+    def _get_font(self) -> Font:
+        """获取 Font 对象"""
+        return Font(size=self.font_size, weight=700 if self.bold else 400)
+    
+    def _wrap_text_with_renderer(self, renderer, text_str: str, max_width: float) -> list:
+        """
+        使用渲染器的 measure_text 进行文本分行
+        
+        Args:
+            renderer: 渲染器对象（需要有 measure_text 方法）
+            text_str: 原始文本
+            max_width: 最大宽度（逻辑像素）
+            
+        Returns:
+            分行后的文本列表
+        """
+        if not self.wrap:
+            return [text_str]
+        
+        font = self._get_font()
+        all_lines = []
+        
+        # 首先按换行符分割成段落
+        paragraphs = text_str.split('\n')
+        
+        for paragraph in paragraphs:
+            # 对每个段落进行自动换行处理
+            if not paragraph:
+                # 空行（连续的\n）
+                all_lines.append("")
+                continue
+            
+            lines = []
+            current_line = ""
+            
+            # 修复数字/字母被拆分的问题：按自然断点分割
+            if ' ' in paragraph:
+                # 有空格，按空格分割
+                words = paragraph.split(' ')
+            elif any('\u4e00' <= c <= '\u9fff' for c in paragraph):
+                # 包含中文，按字符分割
+                words = list(paragraph)
+            else:
+                # 纯英文/数字，保持完整不换行
+                words = [paragraph]
+            
+            for word in words:
+                # 测试当前行加上这个词的宽度
+                test_line = current_line + \
+                    (' ' if current_line and ' ' in paragraph else '') + word
+                test_width, _ = renderer.measure_text(test_line, font)
+                
+                if test_width <= max_width:
+                    # 可以放入当前行
+                    current_line = test_line
+                else:
+                    # 需要换行
+                    if current_line:
+                        lines.append(current_line)
+                    
+                    # 如果单个词就超过最大宽度，强制截断
+                    word_width, _ = renderer.measure_text(word, font)
+                    if word_width > max_width:
+                        # 强制截断
+                        lines.append(word)
+                        current_line = ""
+                    else:
+                        current_line = word
+            
+            # 添加最后一行
+            if current_line:
+                lines.append(current_line)
+            
+            all_lines.extend(lines)
+        
+        return all_lines if all_lines else [text_str]
 
     def get_preferred_size(self) -> Tuple[float, float]:
         """

@@ -1495,6 +1495,10 @@ class GDIPlusRenderer(IRenderer):
         
         # ✅ 窗口自定义缩放因子映射 {hwnd: scale_factor}
         self._window_scales = {}
+        
+        # ✅ 离屏测量用的 Graphics 对象（单例，线程安全）
+        self._offscreen_hdc = None
+        self._offscreen_graphics = None
     
     def set_window_scale_factor(self, window_handle, scale: float):
         """
@@ -1675,6 +1679,57 @@ class GDIPlusRenderer(IRenderer):
 
     def shutdown(self):
         """关闭 GDI+，释放全局资源"""
+        # 清理离屏测量资源
+        if self._offscreen_graphics:
+            gdiplus.GdipDeleteGraphics(self._offscreen_graphics)
+            self._offscreen_graphics = None
+        if self._offscreen_hdc:
+            gdi32.DeleteDC(c_void_p(self._offscreen_hdc))
+            self._offscreen_hdc = None
+        
         print("[GDI+] Shutting down GDI+ renderer...")
         shutdown_gdiplus()
         print("[GDI+] GDI+ renderer shutdown complete")
+    
+    def measure_text(self, text: str, font: Font) -> Tuple[float, float]:
+        """
+        测量文本尺寸（精确测量）
+        
+        使用离屏 Graphics 对象进行测量，不会干扰正常的绘制流程。
+        组件可以在布局阶段安全调用此方法。
+        
+        Args:
+            text: 文本内容
+            font: 字体样式
+            
+        Returns:
+            (width, height) 文本宽度和高度（逻辑像素）
+        """
+        # 初始化离屏 HDC 和 Graphics（懒加载）
+        if self._offscreen_hdc is None:
+            # 创建一个兼容的内存 DC
+            screen_dc = user32.GetDC(0)  # 获取屏幕 DC
+            self._offscreen_hdc = gdi32.CreateCompatibleDC(c_void_p(screen_dc))
+            user32.ReleaseDC(0, screen_dc)
+            
+            # 创建一个小位图并选入 DC
+            bitmap = gdi32.CreateCompatibleBitmap(c_void_p(self._offscreen_hdc), 1, 1)
+            gdi32.SelectObject(c_void_p(self._offscreen_hdc), c_void_p(bitmap))
+            gdi32.DeleteObject(c_void_p(bitmap))
+            
+            # 创建 GDI+ Graphics 对象
+            graphics = GpGraphics()
+            status = gdiplus.GdipCreateFromHDC(c_void_p(self._offscreen_hdc), byref(graphics))
+            if status != 0:
+                raise RuntimeError(f"Failed to create offscreen Graphics: {status}")
+            self._offscreen_graphics = graphics
+        
+        # 创建临时上下文用于测量
+        context = GDIPlusGraphicsContext(self._offscreen_hdc, 1.0)
+        
+        try:
+            # 使用现有的测量逻辑
+            return context.measure_text(text, font)
+        finally:
+            # 不需要 dispose，因为 Graphics 是共享的
+            pass

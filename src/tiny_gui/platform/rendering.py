@@ -673,3 +673,23 @@ class IRenderer(ABC):
             - 渲染层应使用此缩放比例进行 逻辑像素→物理像素 的转换
         """
         pass
+    
+    @abstractmethod
+    def measure_text(self, text: str, font: Font) -> Tuple[float, float]:
+        """
+        测量文本尺寸（精确测量）
+        
+        Args:
+            text: 文本内容
+            font: 字体样式
+            
+        Returns:
+            (width, height) 文本宽度和高度（逻辑像素）
+            
+        Note:
+            - 这是一个独立于绘制上下文的测量方法
+            - 可以在布局阶段安全调用，不会干扰正常的绘制流程
+            - 实现层可以使用离屏 Graphics、缓存或其他优化策略
+            - 组件不需要关心具体实现细节
+        """
+        pass

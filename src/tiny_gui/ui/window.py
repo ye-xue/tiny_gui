@@ -991,138 +991,113 @@ class Window(Component):
         
         return True
 
-    def _on_paint(self, hwnd):
-        """绘制事件（Flutter 风格布局 + 帧批量更新）"""
-        import time
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        """
+        Window 布局方法
         
-        # ✅ 性能统计：记录各阶段耗时
-        frame_start = time.perf_counter()
-        timings = {}
+        Window 作为根组件，其尺寸由操作系统决定（窗口大小）。
+        这个方法主要用于：
+        1. 确保 Window 的尺寸符合约束
+        2. 为子组件创建约束并布局它们
+        3. 返回 Window 的实际尺寸
         
-        # 【性能优化】在渲染前批量处理所有脏组件的布局
-        # 这样可以避免在同一帧内多次重复计算布局
-        from .core import Component
+        注意：
+        - Window 的 width/height 通常由窗口管理器设置
+        - 在实际渲染时，_on_paint() 会直接调用子组件的 layout()
+        - 这个方法提供了一个标准的布局入口，符合 Flutter 风格
+        """
+        # Window 的尺寸通常已经由窗口管理器设置
+        # 这里只需要确保它符合约束
+        self.width = min(self.width, constraints.max_width)
+        self.height = min(self.height, constraints.max_height)
         
-        # 获取客户区矩形（物理像素）
-        t0 = time.perf_counter()
-        client_rect = self.renderer.get_client_rect(hwnd)
-        timings['get_client_rect'] = (time.perf_counter() - t0) * 1000
-        
-        # ✅ 将物理像素转换为逻辑像素（平台层负责 DPI 转换）
-        dpi_scale = self.wm.get_dpi_scale(hwnd) if self.wm else 1.0
-        
-        # ✅ 关键架构调整：逻辑尺寸应反映缩放后的可用空间
-        # 这样布局系统才能正确地进行响应式重排
-        current_scale = getattr(self, '_scale_factor', 1.0)
-        total_scale = dpi_scale * current_scale
-        
-        logical_width = int(client_rect.width / total_scale)
-        logical_height = int(client_rect.height / total_scale)
-        
-        # 设置窗口大小（如果变化了，标记布局为脏）
-        if self.width != logical_width or self.height != logical_height:
-            self.width = logical_width
-            self.height = logical_height
-            # ✅ Flutter风格：不需要标记dirty，下一帧会自动重新布局
-        
-        # 使用平台渲染器开始绘制
-        t0 = time.perf_counter()
-        context = self.renderer.begin_paint(hwnd)
-        timings['begin_paint'] = (time.perf_counter() - t0) * 1000
-        
-        try:
-            # ✅ 清空背景（使用主题背景色）
-            t0 = time.perf_counter()
-            from ..theme.tokens import DesignTokens
-            bg_color_rgb = DesignTokens.colors.to_rgb(self.background_color)
-            context.clear(Color.from_rgb(*bg_color_rgb))
-            timings['clear_background'] = (time.perf_counter() - t0) * 1000
-            
-            # 【关键】先测量文本，再计算布局
-            # ✅ 组件自己决定是否需要测量（通过 measure_with_context 钩子）
-            # ✅ 检查是否有脏组件需要重新测量（递归检查所有组件）
-            t0 = time.perf_counter()
-            def has_dirty_components(comp):
-                if hasattr(comp, '_layout_dirty') and comp._layout_dirty:
-                    return True
-                # 递归检查子组件
-                for child in getattr(comp, 'children', []):
-                    if has_dirty_components(child):
-                        return True
-                for child in getattr(comp, 'children_list', []):
-                    if has_dirty_components(child):
-                        return True
-                return False
-            
-            needs_remeasure = self._force_remeasure or not hasattr(self, '_text_measured') or any(
-                has_dirty_components(child) for child in self._children
-            )
-            
-            # 重置强制重测标记
-            if self._force_remeasure:
-                self._force_remeasure = False
-            timings['check_dirty'] = (time.perf_counter() - t0) * 1000
-            
-            if needs_remeasure:
-                t0 = time.perf_counter()
-                def measure_components(comp):
-                    # 调用组件的测量方法（如果有的话）
-                    if hasattr(comp, 'measure_with_context'):
-                        comp.measure_with_context(context)
-                    
-                    # 递归测量子组件
-                    for c in getattr(comp, 'children', []):
-                        measure_components(c)
-                    for c in getattr(comp, 'children_list', []):
-                        measure_components(c)
-                
-                for child in self._children:
-                    measure_components(child)
-                
-                self._text_measured = True
-                timings['measure_text'] = (time.perf_counter() - t0) * 1000
-            else:
-                timings['measure_text'] = 0
-            
-            # ✅ Flutter 风格布局流程：从根开始单次遍历
-            t0 = time.perf_counter()
-            
-            # 1. 为根组件创建约束（使用 Window 尺寸）
-            from .core import BoxConstraints
-            root_constraints = BoxConstraints(
+        # 如果有子组件，为它们创建约束并布局
+        if self._children:
+            # 为子组件创建约束（使用 Window 的完整尺寸）
+            child_constraints = BoxConstraints(
                 min_width=0,
                 max_width=self.width,
                 min_height=0,
                 max_height=self.height
             )
             
-            # 2. 对每个直接子组件进行布局
+            # 布局所有直接子组件
             for child in self._children:
                 if child.visible:
                     # 递归布局：constraints go down, sizes go up
-                    layout_width, layout_height = child.layout(root_constraints)
-                    # 设置组件位置为 (0, 0)，尺寸为布局结果
-                    child.set_bounds_internal(0, 0, layout_width, layout_height)
+                    child_w, child_h = child.layout(child_constraints)
+                    # 设置子组件位置为 (0, 0)
+                    child.set_bounds_internal(0, 0, child_w, child_h)
+        
+        return (self.width, self.height)
+    
+    def _on_paint(self, hwnd):
+        """
+        绘制事件 - Flutter 风格布局系统
+        
+        流程：
+        1. 获取窗口尺寸（考虑 DPI 缩放）
+        2. 开始绘制
+        3. 清空背景
+        4. 布局所有组件（从根开始）
+        5. 更新绝对坐标缓存
+        6. 渲染所有组件
+        7. 结束绘制
+        """
+        import time
+        
+        # ✅ 性能统计
+        frame_start = time.perf_counter()
+        timings = {}
+        
+        # ========== 第1步：获取窗口尺寸 ==========
+        t0 = time.perf_counter()
+        client_rect = self.renderer.get_client_rect(hwnd)
+        dpi_scale = self.wm.get_dpi_scale(hwnd) if self.wm else 1.0
+        current_scale = getattr(self, '_scale_factor', 1.0)
+        total_scale = dpi_scale * current_scale
+        
+        logical_width = int(client_rect.width / total_scale)
+        logical_height = int(client_rect.height / total_scale)
+        
+        # 更新 Window 尺寸
+        if self.width != logical_width or self.height != logical_height:
+            self.width = logical_width
+            self.height = logical_height
+        
+        timings['get_window_size'] = (time.perf_counter() - t0) * 1000
+        
+        # ========== 第2步：开始绘制 ==========
+        t0 = time.perf_counter()
+        context = self.renderer.begin_paint(hwnd)
+        timings['begin_paint'] = (time.perf_counter() - t0) * 1000
+        
+        try:
+            # ========== 第3步：清空背景 ==========
+            t0 = time.perf_counter()
+            from ..theme.tokens import DesignTokens
+            bg_color_rgb = DesignTokens.colors.to_rgb(self.background_color)
+            context.clear(Color.from_rgb(*bg_color_rgb))
+            timings['clear_background'] = (time.perf_counter() - t0) * 1000
             
+            # ========== 第4步：布局所有组件 ==========
+            t0 = time.perf_counter()
+            from .core import BoxConstraints
+            
+            # 为 Window 创建约束（严格约束，尺寸固定）
+            window_constraints = BoxConstraints.tight(self.width, self.height)
+            
+            # 调用 Window 的 layout 方法，递归布局所有子组件
+            self.layout(window_constraints)
             timings['layout'] = (time.perf_counter() - t0) * 1000
             
-            # ✅ 关键修复：无论布局是否脏，只要缩放因子变了或布局刚更新过，都必须刷新绝对坐标缓存
-            # 这样命中测试才能拿到最新的逻辑坐标
+            # ========== 第5步：更新绝对坐标缓存 ==========
             self.update_absolute_position()
             
-            # Flutter 风格布局流程：
-            # 【注意】布局已经在 flush_layout_updates() 中批量处理
-            # 这里只需要确保根组件的位置正确
+            # ========== 第6步：渲染所有组件 ==========
             t0 = time.perf_counter()
-            for child in self._children:
-                if child.visible:
-                    # Window 设置根组件的位置为 (0, 0)
-                    child.set_bounds_internal(0, 0, child.width, child.height)
-            timings['set_bounds'] = (time.perf_counter() - t0) * 1000
             
-            # ✅ 渲染所有子组件（按Z轴排序，Loading会自动管理自己的动画）
             # 获取按Z-Index排序的组件列表
-            t0 = time.perf_counter()
             sorted_children = self.zindex_manager.get_sorted_components()
             
             # 找出未注册到Z轴的可见组件
@@ -1131,19 +1106,15 @@ class Window(Component):
                 if child.visible and child not in self.zindex_manager._component_layers
             ]
             
-            # 合并：未注册的组件（基础层级）+ 已注册的组件（按Z-Index排序）
-            # 未注册的组件先渲染（在最底层），已注册的组件后渲染（在上层）
+            # 合并渲染列表：未注册的组件（底层）+ 已注册的组件（按Z-Index排序）
             render_list = unregistered_children + sorted_children
-            timings['prepare_render_list'] = (time.perf_counter() - t0) * 1000
             
-            # 渲染组件
-            t0 = time.perf_counter()
+            # 渲染每个可见组件
             render_count = 0
-            render_times = {}  # 记录每种组件类型的渲染时间
+            render_times = {}
             
             for child in render_list:
                 if child.visible:
-                    # ✅ 统计每种组件类型的渲染时间
                     comp_type = type(child).__name__
                     comp_start = time.perf_counter()
                     child.render(context)
@@ -1160,7 +1131,7 @@ class Window(Component):
             timings['render_components'] = total_render_time
             timings['render_count'] = render_count
             
-            # ✅ 输出组件渲染详情（仅在启用性能统计时）
+            # 输出组件渲染详情（仅在启用性能统计时）
             if getattr(self, '_enable_perf_stats', False) and render_times:
                 print(f"\n  📦 组件渲染详情 ({render_count}个组件):")
                 for comp_type, stats in sorted(render_times.items(), key=lambda x: x[1]['total'], reverse=True):
@@ -1168,23 +1139,20 @@ class Window(Component):
                     print(f"    {comp_type:20s}: count={stats['count']:3d}, "
                           f"total={stats['total']:7.2f}ms, avg={avg:6.2f}ms")
         finally:
-            # 结束绘制
+            # ========== 第7步：结束绘制 ==========
             t0 = time.perf_counter()
             self.renderer.end_paint(hwnd, context)
             timings['end_paint'] = (time.perf_counter() - t0) * 1000
         
-        # 计算总耗时
+        # 记录性能统计
         frame_total = (time.perf_counter() - frame_start) * 1000
         timings['total'] = frame_total
-        
-        # ✅ 记录上一帧渲染时间（供动画管理器智能跳帧使用）
         self._last_frame_render_time = frame_total
         
-        # ✅ 记录性能统计
         if hasattr(self, 'perf_stats'):
             self.perf_stats.record_render_frame(frame_total, timings)
         
-        # ✅ 输出性能统计（每20帧输出一次，仅在启用时）
+        # 输出性能统计（每20帧输出一次）
         if getattr(self, '_enable_perf_stats', False):
             if not hasattr(self, '_frame_count'):
                 self._frame_count = 0
@@ -1194,14 +1162,10 @@ class Window(Component):
                 print(f"\n{'='*60}")
                 print(f"📊 渲染性能分析 (Frame #{self._frame_count})")
                 print(f"{'='*60}")
-                print(f"  获取客户区矩形:     {timings.get('get_client_rect', 0):7.2f}ms")
+                print(f"  获取窗口尺寸:       {timings.get('get_window_size', 0):7.2f}ms")
                 print(f"  开始绘制:           {timings.get('begin_paint', 0):7.2f}ms")
                 print(f"  清空背景:           {timings.get('clear_background', 0):7.2f}ms")
-                print(f"  检查脏组件:         {timings.get('check_dirty', 0):7.2f}ms")
-                print(f"  测量文本:           {timings.get('measure_text', 0):7.2f}ms")
-                print(f"  批量布局更新:       {timings.get('flush_layout', 0):7.2f}ms")
-                print(f"  设置边界:           {timings.get('set_bounds', 0):7.2f}ms")
-                print(f"  准备渲染列表:       {timings.get('prepare_render_list', 0):7.2f}ms")
+                print(f"  布局计算:           {timings.get('layout', 0):7.2f}ms")
                 print(f"  渲染组件({timings.get('render_count', 0):3d}个):    {timings.get('render_components', 0):7.2f}ms")
                 print(f"  结束绘制:           {timings.get('end_paint', 0):7.2f}ms")
                 print(f"  {'─'*50}")

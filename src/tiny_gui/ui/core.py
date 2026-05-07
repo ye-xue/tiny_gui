@@ -215,7 +215,7 @@ class Component:
             parent = parent.parent
         return None
 
-    def get_root_window(self):
+    def get_root_window(self) -> 'Window':
         """
         获取所属的 Window 实例
         
