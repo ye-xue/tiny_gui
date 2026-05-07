@@ -48,9 +48,13 @@ class EventType(Enum):
     CUSTOM = auto()
 
 
-@dataclass
+@dataclass(frozen=True)
 class MouseEvent:
-    """鼠标事件数据"""
+    """鼠标事件数据（不可变）
+    
+    注意：此类是冻结的（frozen），创建后不能修改任何字段。
+    这确保了事件数据的完整性，防止在事件处理过程中意外修改坐标等核心数据。
+    """
     x: int
     y: int
     button: str = "left"  # left, right, middle
@@ -67,11 +71,20 @@ class MouseEvent:
     @property
     def is_right_button(self) -> bool:
         return self.button == "right"
+    
+    def copy_with(self, **kwargs):
+        """创建一个新实例，带有指定的字段更新"""
+        import dataclasses
+        return dataclasses.replace(self, **kwargs)
 
 
-@dataclass
+@dataclass(frozen=True)
 class KeyEvent:
-    """键盘事件数据"""
+    """键盘事件数据（不可变）
+    
+    注意：此类是冻结的（frozen），创建后不能修改任何字段。
+    这确保了按键信息的完整性，防止在事件处理过程中被篡改。
+    """
     key_code: int
     char: Optional[str] = None
     ctrl: bool = False
@@ -162,9 +175,12 @@ class KeyEvent:
         return None
 
 
-@dataclass
+@dataclass(frozen=True)
 class WindowEvent:
-    """窗口事件数据"""
+    """窗口事件数据（不可变）
+    
+    注意：此类是冻结的（frozen），创建后不能修改任何字段。
+    """
     width: Optional[int] = None
     height: Optional[int] = None
     x: Optional[int] = None
