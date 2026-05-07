@@ -145,18 +145,146 @@ Tiny GUI 遵循严格的设计原则，确保代码的可维护性、扩展性�
 *   **自动订阅**：组件通过 `subscribe_reactive` 订阅数据变化，当数据更新时自动触发 `request_layout()` 或 `request_repaint()`。
 *   **Flutter 风格布局**：每帧从根组件开始单次遍历布局，无需脏标记系统。
 
-### 5. 主题与设计令牌 (Theming & Design Tokens)
+### 5. Flutter 风格布局系统 ⭐
+
+Tiny GUI 采用 **纯 Flutter 风格的约束驱动布局系统**，遵循黄金规则：
+
+> **"Constraints go down. Sizes go up. Parent sets position."**
+> （约束向下传递，尺寸向上传递，父组件设置位置）
+
+#### 核心原则
+
+1. **唯一的布局入口**：`layout(constraints)` 是组件计算尺寸的唯一方法
+2. **约束向下传递**：父组件为子组件创建约束并调用其 `layout()` 方法
+3. **尺寸向上传递**：子组件返回自己的实际尺寸给父组件
+4. **父组件决定位置**：父组件在布局完成后设置子组件的位置
+
+#### 布局流程
+
+```python
+def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+    """
+    Flutter 风格布局 - 唯一的布局入口
+    
+    流程：
+    1. 接收父组件的约束
+    2. 如果有子组件，为它们创建约束并调用它们的 layout()
+    3. 根据自身内容和子组件尺寸计算自己的大小
+    4. 设置 self.width 和 self.height
+    5. 返回 (width, height)
+    """
+    # 示例：简单组件
+    self.width = min(100, constraints.max_width)
+    self.height = 30
+    return (self.width, self.height)
+```
+
+#### 三种典型的布局行为
+
+根据 Flutter 的设计，组件分为三类：
+
+**1. 尽可能大的组件**（如 Window、某些 Container）
+```python
+def layout(self, constraints):
+    self.width = constraints.max_width
+    self.height = constraints.max_height
+    return (self.width, self.height)
+```
+
+**2. 和子组件一样大的组件**（如 Transform、Opacity）
+```python
+def layout(self, constraints):
+    if self.child:
+        child_w, child_h = self.child.layout(constraints)
+        self.width = child_w + padding * 2
+        self.height = child_h + padding * 2
+    else:
+        self.width = 0
+        self.height = 0
+    return (self.width, self.height)
+```
+
+**3. 特定尺寸的组件**（如 Text、Button、Image）
+```python
+def layout(self, constraints):
+    # 根据自身内容计算尺寸，然后在约束范围内调整
+    content_size = self.calculate_content_size()
+    self.width = min(content_size.width, constraints.max_width)
+    self.height = content_size.height
+    return (self.width, self.height)
+```
+
+#### 容器组件示例（Column）
+
+```python
+class Column(Component):
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        if not self.children:
+            self.width = 0
+            self.height = 0
+            return (0, 0)
+        
+        # 1. 为每个子组件创建约束并布局
+        max_width = 0
+        total_height = 0
+        
+        for child in self.children:
+            # 向下传递约束
+            child_constraints = BoxConstraints(
+                min_width=0,
+                max_width=constraints.max_width - self.padding * 2,
+                min_height=0,
+                max_height=float('inf')
+            )
+            
+            # 子组件布局（向上返回尺寸）
+            child_w, child_h = child.layout(child_constraints)
+            
+            max_width = max(max_width, child_w)
+            total_height += child_h + self.spacing
+        
+        # 2. 计算自己的尺寸
+        self.width = max_width + self.padding * 2
+        self.height = total_height - self.spacing + self.padding * 2
+        
+        # 3. 设置子组件位置（父组件决定位置）
+        current_y = self.padding
+        for child in self.children:
+            child.set_bounds_internal(
+                self.padding,
+                current_y,
+                child.width,
+                child.height
+            )
+            current_y += child.height + self.spacing
+        
+        return (self.width, self.height)
+```
+
+#### 最佳实践
+
+✅ **推荐做法**：
+- 直接在 `layout()` 中根据约束和内容计算尺寸
+- 容器组件先布局子组件，再计算自己的尺寸
+- 使用 `set_bounds_internal()` 设置子组件位置（不触发重新布局）
+
+❌ **避免做法**：
+- 不要在 `render()` 中计算尺寸
+- 不要忽略父组件传递的约束
+- 不要在 `layout()` 中手动遍历父组件链
+
+### 6. 主题与设计令牌 (Theming & Design Tokens)
 
 *   **统一调色板**：所有颜色、间距、圆角必须通过 `DesignTokens` 获取，禁止在组件中硬编码十六进制颜色值。
 *   **动态切换**：框架支持运行时切换主题（Light/Dark），组件应通过监听主题变更或引用 Token 自动适配。
 
-### 6. 平台无关性目标 (Platform Agnostic Goal)
+### 7. 平台无关性目标 (Platform Agnostic Goal)
 
 虽然目前主要实现为 Windows 平台，但架构设计需为跨平台预留空间：
 *   **抽象接口**：平台功能（如窗口管理、渲染）必须通过 `IWindowManager`, `IGraphicsContext` 等接口定义。
 *   **逻辑下沉**：复杂的 UI 交互逻辑（如输入法处理、拖拽选择）应尽量在组件层或窗口层实现，而非绑定在特定平台的消息处理中。
 
-### 7. Web 标准事件处理 (Web-Standard Event Handling) ⭐
+### 8. Web 标准事件处理 (Web-Standard Event Handling) ⭐
 
 Tiny GUI 的事件系统遵循 **Web DOM 事件标准**：
 

@@ -150,21 +150,26 @@ class Text(Component):
             window.focus_manager.register(self)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        """重写布局方法，使用精确测量而不是估算"""
+        """
+        Text 布局方法
+        
+        优先使用精确测量值（_measured_size），如果没有则使用估算值。
+        Window 会在渲染前调用 measure_with_context() 进行精确测量。
+        """
         # ✅ 如果已经测量过，直接使用缓存值
         if self._measured_size:
             measured_width, measured_height = self._measured_size
         else:
-            # 如果没有测量过，使用估算值（Window 会在渲染前调用 measure_with_context）
+            # 如果没有测量过，使用估算值作为回退
+            # 注意：这是一个快速估算，不是精确测量
             measured_width, measured_height = self.get_preferred_size()
 
         # 根据约束调整尺寸（优先使用测量值）
-        # 如果约束限制了宽度，使用约束的宽度；否则使用测量值
         final_width = min(measured_width, constraints.max_width) if constraints.max_width != float(
             'inf') else measured_width
         final_height = measured_height  # 高度始终使用测量值
 
-        # ✅ 确保不超过约束
+        # 确保不超过约束
         if constraints.min_width != float('inf'):
             final_width = max(final_width, constraints.min_width)
         if constraints.max_width != float('inf'):
@@ -173,12 +178,23 @@ class Text(Component):
         self.width = final_width
         self.height = final_height
 
-        # 如果已经精确测量过，标记布局完成
+        # 标记布局完成
         self._layout_done = True
         return (self.width, self.height)
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        """文本首选大小（优先使用精确测量值）"""
+        """
+        获取 Text 的自然尺寸（估算值）
+        
+        这是一个快速估算方法，用于：
+        1. 在精确测量之前提供合理的默认尺寸
+        2. 当 measure_with_context() 不可用时的回退方案
+        
+        注意：
+        - 这个方法返回的是估算值，不是精确测量
+        - 如果 _measured_size 存在，优先返回缓存的精确测量值
+        - 对于需要精确布局的场景，应该先调用 measure_with_context()
+        """
         # 如果已经测量过，始终返回缓存值（保证稳定性）
         if self._measured_size:
             return self._measured_size

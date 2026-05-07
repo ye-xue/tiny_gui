@@ -282,23 +282,49 @@ class Component:
         if ancestor and hasattr(ancestor, 'hwnd'):
             wm.set_cursor(ancestor.hwnd, cursor_type)
 
-    def get_preferred_size(self) -> Tuple[float, float]:
-        """获取首选大小 (width, height)"""
-        return (100.0, 30.0)
-
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         """
-        Flutter 风格的布局方法
-
+        Flutter 风格的布局方法 - 唯一的布局入口
+        
+        核心原则：
+        1. Constraints go down - 父组件向下传递约束
+        2. Sizes go up - 子组件向上返回尺寸
+        3. Parent sets position - 父组件决定子组件位置
+        
+        布局流程：
+        - 接收父组件的约束
+        - 如果有子组件，为它们创建约束并调用它们的 layout()
+        - 根据自身内容和子组件尺寸计算自己的大小
+        - 设置 self.width 和 self.height
+        - 返回 (width, height)
+        
         Args:
-            constraints: 父级传递的约束
-
+            constraints: 父级传递的约束（min_width, max_width, min_height, max_height）
+            
         Returns:
-            (width, height) - 组件的实际尺寸（浮点数）
+            (width, height) - 组件的实际尺寸
+            
+        Example:
+            # 简单组件：直接根据约束设置尺寸
+            def layout(self, constraints):
+                self.width = min(100, constraints.max_width)
+                self.height = 30
+                return (self.width, self.height)
+            
+            # 容器组件：先布局子组件，再计算自己的尺寸
+            def layout(self, constraints):
+                for child in self.children:
+                    child_layout = child.layout(child_constraints)
+                # 根据子组件尺寸计算自己
+                self.width = calculated_width
+                self.height = calculated_height
+                return (self.width, self.height)
         """
-        # 默认实现：使用首选大小，但受约束限制
-        pref_width, pref_height = self.get_preferred_size()
-        return constraints.constrain(pref_width, pref_height)
+        # 默认实现：使用固定尺寸，受约束限制
+        default_width = 100.0
+        default_height = 30.0
+        self.width, self.height = constraints.constrain(default_width, default_height)
+        return (self.width, self.height)
 
     def set_bounds(self, x: float, y: float, width: float, height: float):
         """设置位置和大小（使用浮点数坐标）- Flutter风格：直接设置，不触发脏标记"""
