@@ -14,6 +14,7 @@ import time
 from typing import Optional, Tuple
 from ctypes import wintypes, windll, byref, Structure, c_float, c_int, c_void_p
 
+from ..libs.lru_cache import LruCache
 from .rendering import (
     IRenderer, IGraphicsContext, Path,
     Rect, Color, Font
@@ -48,7 +49,7 @@ except Exception:
     print("[WARNING] GDI+ not available, falling back to GDI")
 
 
-# ==================== GDI+ 结构体和常量定义 ====================
+# ==================== 颜色结构体 ====================
 
 class GdiplusStartupInput(Structure):
     """GDI+ 初始化输入结构"""
@@ -373,11 +374,15 @@ class GDIPlusGraphicsContext(IGraphicsContext):
         gdiplus.GdipSetSmoothingMode(self.graphics, SmoothingMode.AntiAlias)
         gdiplus.GdipSetTextRenderingHint(self.graphics, TextRenderingHint.AntiAliasGridFit)
         
-        # 缓存对象
-        self._cached_fonts = {}       # GDI+ 字体缓存
-        self._cached_hfonts = {}      # GDI HFONT 缓存（用于精确测量）
-        self._cached_brushes = {}
-        self._cached_pens = {}
+        # 缓存对象（LRU，超出上限时自动淘汰最久未使用的条目）
+        self._cached_fonts = LruCache(max_size=64,
+            on_evict=lambda v: (gdiplus.GdipDeleteFont(v[0]), gdiplus.GdipDeleteFontFamily(v[1])))
+        self._cached_hfonts = LruCache(max_size=64,
+            on_evict=lambda v: gdi32.DeleteObject(c_void_p(v)))
+        self._cached_brushes = LruCache(max_size=64,
+            on_evict=lambda v: gdiplus.GdipDeleteBrush(v))
+        self._cached_pens = LruCache(max_size=64,
+            on_evict=lambda v: gdiplus.GdipDeletePen(v))
         
         # ✅ 全局透明度（0.0-1.0）
         self._global_opacity = 1.0
@@ -417,124 +422,98 @@ class GDIPlusGraphicsContext(IGraphicsContext):
     def _get_cached_brush(self, color: Color) -> GpSolidFill:
         """获取或创建缓存的画刷"""
         key = (color.r, color.g, color.b, color.a)
-        if key not in self._cached_brushes:
-            argb = self._color_to_argb(color)
-            brush = GpSolidFill()
-            status = gdiplus.GdipCreateSolidFill(argb, byref(brush))
-            if status != Status.Ok:
-                raise RuntimeError(f"Failed to create brush: {status}")
-            self._cached_brushes[key] = brush
-        return self._cached_brushes[key]
+        existing = self._cached_brushes.get(key)
+        if existing is not None:
+            return existing
+        argb = self._color_to_argb(color)
+        brush = GpSolidFill()
+        status = gdiplus.GdipCreateSolidFill(argb, byref(brush))
+        if status != Status.Ok:
+            raise RuntimeError(f"Failed to create brush: {status}")
+        self._cached_brushes[key] = brush
+        return brush
 
     def _get_cached_pen(self, color: Color, width: float) -> GpPen:
         """获取或创建缓存的画笔"""
         key = (color.r, color.g, color.b, color.a, width)
-        if key not in self._cached_pens:
-            argb = self._color_to_argb(color)
-            pen = GpPen()
-            # 使用 GdipCreatePen1 而不是 GdipCreatePen2
-            status = gdiplus.GdipCreatePen1(argb, c_float(self._scale(width)), UnitPixel, byref(pen))
-            if status != Status.Ok:
-                raise RuntimeError(f"Failed to create pen: {status}")
-            
-            # 设置线条端点和连接样式
-            gdiplus.GdipSetPenLineCap197819(pen, LineCap.Round)
-            gdiplus.GdipSetPenLineJoin(pen, LineJoin.Round)
-            
-            self._cached_pens[key] = pen
-        return self._cached_pens[key]
+        existing = self._cached_pens.get(key)
+        if existing is not None:
+            return existing
+        argb = self._color_to_argb(color)
+        pen = GpPen()
+        status = gdiplus.GdipCreatePen1(argb, c_float(self._scale(width)), UnitPixel, byref(pen))
+        if status != Status.Ok:
+            raise RuntimeError(f"Failed to create pen: {status}")
+        
+        gdiplus.GdipSetPenLineCap197819(pen, LineCap.Round)
+        gdiplus.GdipSetPenLineJoin(pen, LineJoin.Round)
+        
+        self._cached_pens[key] = pen
+        return pen
 
     def _get_cached_font(self, font: Font) -> GpFont:
         """获取或创建缓存的字体"""
         key = (font.family, font.size, font.weight, font.italic)
-        if key not in self._cached_fonts:
-            # 创建 FontFamily
-            family_name = font.family
-            font_family = GpFontFamily()
-            status = gdiplus.GdipCreateFontFamilyFromName(
-                family_name, None, byref(font_family)
-            )
-            if status != Status.Ok:
-                # 回退到默认字体
-                status = gdiplus.GdipGetGenericFontFamilySansSerif(byref(font_family))
-                if status != Status.Ok:
-                    raise RuntimeError(f"Failed to create font family: {status}")
-            
-            # 计算字体样式
-            font_style = 0
-            if font.weight >= 700:
-                font_style |= 1  # FontStyleBold
-            if font.italic:
-                font_style |= 2  # FontStyleItalic
-            if font.underline:
-                font_style |= 4  # FontStyleUnderline
-            if font.strikeout:
-                font_style |= 8  # FontStyleStrikeout
-            
-            # 创建 Font
-            gdi_font = GpFont()
-            scaled_size = c_float(self._scale(font.size))
-            status = gdiplus.GdipCreateFont(
-                font_family, scaled_size, font_style, UnitPixel, byref(gdi_font)
-            )
-            if status != Status.Ok:
-                raise RuntimeError(f"Failed to create font: {status}")
-            
-            self._cached_fonts[key] = (gdi_font, font_family)
+        existing = self._cached_fonts.get(key)
+        if existing is not None:
+            return existing[0]
         
-        return self._cached_fonts[key][0]
+        family_name = font.family
+        font_family = GpFontFamily()
+        status = gdiplus.GdipCreateFontFamilyFromName(
+            family_name, None, byref(font_family)
+        )
+        if status != Status.Ok:
+            status = gdiplus.GdipGetGenericFontFamilySansSerif(byref(font_family))
+            if status != Status.Ok:
+                raise RuntimeError(f"Failed to create font family: {status}")
+        
+        font_style = 0
+        if font.weight >= 700:
+            font_style |= 1
+        if font.italic:
+            font_style |= 2
+        if font.underline:
+            font_style |= 4
+        if font.strikeout:
+            font_style |= 8
+        
+        gdi_font = GpFont()
+        scaled_size = c_float(self._scale(font.size))
+        status = gdiplus.GdipCreateFont(
+            font_family, scaled_size, font_style, UnitPixel, byref(gdi_font)
+        )
+        if status != Status.Ok:
+            raise RuntimeError(f"Failed to create font: {status}")
+        
+        self._cached_fonts[key] = (gdi_font, font_family)
+        return gdi_font
     
     def _get_cached_hfont(self, font: Font, dpi_scale: float) -> wintypes.HFONT:
-        """获取或创建缓存的 GDI HFONT（用于精确文本测量和绘制）
-        
-        Args:
-            font: 字体对象
-            dpi_scale: DPI缩放因子（测量阶段=1.0，绘制阶段=实际缩放值）
-        """
-        # 缓存键包含 dpi_scale，确保不同缩放比例使用不同字体
+        """获取或创建缓存的 GDI HFONT（用于精确文本测量和绘制）"""
         key = (font.family, font.size, font.weight, font.italic, dpi_scale)
-        if key not in self._cached_hfonts:
-            # 计算字体样式
-            weight = font.weight if font.weight >= 100 else 400
-            italic = 1 if font.italic else 0
-            
-            # 根据 dpi_scale 计算字体大小
-            # ⚠️ GDI CreateFontW 使用负值表示字符高度（不包括 internal leading）
-            font_size = -round(font.size * dpi_scale)
-            
-            # 创建 GDI 字体
-            hfont = gdi32.CreateFontW(
-                font_size,                   # 高度（根据 dpi_scale 缩放）
-                0,                           # 宽度
-                0,                           # 角度
-                0,                           # 方向
-                weight,                      # 粗细
-                italic,                      # 斜体
-                0,                           # 下划线
-                0,                           # 删除线
-                134,                         # GB2312_CHARSET（支持中文）
-                0,                           # 输出精度
-                0,                           # 剪切精度
-                0,                           # 质量
-                0,                           # 间距
-                font.family                  # 字体名称
-            )
-            
-            if not hfont:
-                # 尝试使用 DEFAULT_CHARSET
-                hfont = gdi32.CreateFontW(
-                    font_size,
-                    0, 0, 0, weight, italic, 0, 0,
-                    0, 0, 0, 0, 0,
-                    font.family
-                )
-            
-            if not hfont:
-                raise RuntimeError(f"Failed to create GDI font: {font.family}")
-            
-            self._cached_hfonts[key] = hfont
+        existing = self._cached_hfonts.get(key)
+        if existing is not None:
+            return existing
         
-        return self._cached_hfonts[key]
+        weight = font.weight if font.weight >= 100 else 400
+        italic = 1 if font.italic else 0
+        font_size = -round(font.size * dpi_scale)
+        
+        hfont = gdi32.CreateFontW(
+            font_size, 0, 0, 0, weight, italic, 0, 0, 134, 0, 0, 0, 0, font.family
+        )
+        
+        if not hfont:
+            hfont = gdi32.CreateFontW(
+                font_size, 0, 0, 0, weight, italic, 0, 0, 0, 0, 0, 0, 0, font.family
+            )
+        
+        if not hfont:
+            raise RuntimeError(f"Failed to create GDI font: {font.family}")
+        
+        self._cached_hfonts[key] = hfont
+        return hfont
 
     def clear(self, color: Color):
         """清空画布"""
@@ -824,28 +803,11 @@ class GDIPlusGraphicsContext(IGraphicsContext):
 
     def dispose(self):
         """释放图形上下文资源"""
-        # 清理缓存的 GDI+ 字体
-        for gdi_font, font_family in self._cached_fonts.values():
-            gdiplus.GdipDeleteFont(gdi_font)
-            gdiplus.GdipDeleteFontFamily(font_family)
         self._cached_fonts.clear()
-        
-        # 清理缓存的 GDI HFONT
-        for hfont in self._cached_hfonts.values():
-            gdi32.DeleteObject(c_void_p(hfont))
         self._cached_hfonts.clear()
-        
-        # 清理缓存的画刷
-        for brush in self._cached_brushes.values():
-            gdiplus.GdipDeleteBrush(brush)
         self._cached_brushes.clear()
-        
-        # 清理缓存的画笔
-        for pen in self._cached_pens.values():
-            gdiplus.GdipDeletePen(pen)
         self._cached_pens.clear()
         
-        # 清理 Graphics 对象
         if hasattr(self, 'graphics') and self.graphics:
             gdiplus.GdipDeleteGraphics(self.graphics)
             self.graphics = None
