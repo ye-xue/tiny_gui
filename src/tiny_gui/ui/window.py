@@ -1121,7 +1121,9 @@ class Window(Component):
                 bg_color_rgb = DesignTokens.colors.to_rgb(self.background_color)
                 context.clear(Color.from_rgb(*bg_color_rgb))
             except:
-                pass
+                import traceback
+                print(f"[Window] 渲染异常后恢复背景失败")
+                traceback.print_exc()
         finally:
             t0 = time.perf_counter()
             self.renderer.end_paint(hwnd, context)

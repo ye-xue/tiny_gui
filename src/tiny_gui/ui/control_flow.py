@@ -94,7 +94,9 @@ class Show(Component):
             try:
                 child = copy.deepcopy(template)
             except:
-                # 如果无法深拷贝，直接使用原组件（可能导致问题）
+                import traceback
+                print(f"[For] 组件 deepcopy 失败，回退到共享同一实例（可能导致状态冲突）")
+                traceback.print_exc()
                 child = template
 
             # 设置 parent

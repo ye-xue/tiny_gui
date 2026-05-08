@@ -101,15 +101,23 @@ class RouterView(Component):
                     # 尝试使用所有参数创建实例
                     self.current_component = component_class(**params_dict)
                 except Exception:
+                    import traceback
+                    print(f"[RouterView] 使用参数创建组件 {component_class} 失败，尝试无参构造")
+                    traceback.print_exc()
                     # 如果失败，尝试只传递 router
                     try:
                         self.current_component = component_class(router=self.router)
                     except Exception:
+                        import traceback
+                        print(f"[RouterView] 传递 router 创建组件 {component_class} 失败，尝试无参构造")
+                        traceback.print_exc()
                         # 最后尝试无参构造
                         try:
                             self.current_component = component_class()
                         except Exception:
-                            print(f"[RouterView] Warning: Failed to create component {component_class}")
+                            import traceback
+                            print(f"[RouterView] Failed to create component {component_class}")
+                            traceback.print_exc()
                             self.current_component = None
             else:
                 # 已经是实例

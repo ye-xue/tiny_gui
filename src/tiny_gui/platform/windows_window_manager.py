@@ -152,7 +152,9 @@ class WindowsWindowManager(IWindowManager):
                 print("[DPI] Set to Per-Monitor DPI Aware v2")
                 return
         except:
-            pass
+            import traceback
+            print(f"[WindowManager] 设置 Per-Monitor DPI Aware v2 失败，尝试降级")
+            traceback.print_exc()
 
         try:
             # 尝试设置为 Per-Monitor DPI Aware (Windows 8.1+)
@@ -165,7 +167,9 @@ class WindowsWindowManager(IWindowManager):
                 print("[DPI] Set to Per-Monitor DPI Aware")
                 return
         except:
-            pass
+            import traceback
+            print(f"[WindowManager] 设置 Per-Monitor DPI Aware 失败，尝试降级")
+            traceback.print_exc()
 
         try:
             # 降级为 System DPI Aware (Windows Vista+)
@@ -173,7 +177,9 @@ class WindowsWindowManager(IWindowManager):
             if user32.SetProcessDPIAware():
                 print("[DPI] Set to System DPI Aware")
         except:
-            print("[DPI] Warning: Could not set DPI awareness")
+            import traceback
+            print(f"[WindowManager] 设置 System DPI Aware 失败")
+            traceback.print_exc()
 
     def register_root_component(self, hwnd, component):
         """
@@ -210,6 +216,9 @@ class WindowsWindowManager(IWindowManager):
             self._dpi_scale = scale
             return scale
         except:
+            import traceback
+            print(f"[WindowManager] 获取 DPI scale 失败，使用缓存值 {self._dpi_scale}")
+            traceback.print_exc()
             return self._dpi_scale
     
     def get_total_scale(self, window_handle: Any = None) -> float:

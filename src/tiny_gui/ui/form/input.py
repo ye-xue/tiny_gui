@@ -563,6 +563,9 @@ class Input(Component):
             self.request_repaint()
             return True
         except:
+            import traceback
+            print(f"[Input] _handle_ime_composition_end 处理 IME 结果失败")
+            traceback.print_exc()
             return False
     
     def _notify_change_and_repaint(self, new_text: str):
@@ -572,7 +575,9 @@ class Input(Component):
             try:
                 self.on_change(new_text)
             except Exception:
-                pass  # 静默处理回调错误
+                import traceback
+                print(f"[Input] on_change 回调异常")
+                traceback.print_exc()
         
         # 标记布局为脏（因为文本长度改变）
         self.request_layout()
@@ -1070,6 +1075,9 @@ class Input(Component):
         try:
             _, text_height = context.measure_text("A", font)
         except:
+            import traceback
+            print(f"[Input] measure_text 失败，使用 font_size 作为行高")
+            traceback.print_exc()
             text_height = self.font_size
         vertical_offset = max(0, (self.height - text_height) // 2)
         

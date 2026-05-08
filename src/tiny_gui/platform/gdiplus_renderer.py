@@ -1604,6 +1604,9 @@ class GDIPlusRenderer(IRenderer):
             dpi = user32.GetDpiForWindow(window_handle)
             system_dpi_scale = dpi / 96.0
         except:
+            import traceback
+            print(f"[GDI+] begin_paint: 获取 DPI 失败，回退到 1.0")
+            traceback.print_exc()
             system_dpi_scale = 1.0
         
         # ✅ 获取窗口自定义缩放因子
@@ -1704,6 +1707,9 @@ class GDIPlusRenderer(IRenderer):
             dpi = user32.GetDpiForWindow(window_handle)
             system_dpi_scale = dpi / 96.0
         except:
+            import traceback
+            print(f"[GDI+] create_measure_context: 获取 DPI 失败，回退到 1.0")
+            traceback.print_exc()
             system_dpi_scale = 1.0
         
         # ✅ 使用与渲染上下文相同的缩放因子
