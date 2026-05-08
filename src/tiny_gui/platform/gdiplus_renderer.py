@@ -1731,9 +1731,6 @@ class GDIPlusRenderer(IRenderer):
     def shutdown(self):
         """关闭 GDI+，释放全局资源"""
         # 清理离屏测量资源
-        if self._offscreen_graphics:
-            gdiplus.GdipDeleteGraphics(self._offscreen_graphics)
-            self._offscreen_graphics = None
         if self._offscreen_hdc:
             gdi32.DeleteDC(c_void_p(self._offscreen_hdc))
             self._offscreen_hdc = None
@@ -1746,7 +1743,7 @@ class GDIPlusRenderer(IRenderer):
         """
         测量文本尺寸（精确测量）
         
-        使用离屏 Graphics 对象进行测量，不会干扰正常的绘制流程。
+        使用离屏 HDC + 纯 GDI 测量，避免创建临时 GDI+ Graphics 对象。
         组件可以在布局阶段安全调用此方法。
         
         Args:
@@ -1756,7 +1753,10 @@ class GDIPlusRenderer(IRenderer):
         Returns:
             (width, height) 文本宽度和高度（逻辑像素）
         """
-        # 初始化离屏 HDC 和 Graphics（懒加载）
+        if not text:
+            return (0, 0)
+        
+        # 初始化离屏 HDC（懒加载）
         if self._offscreen_hdc is None:
             screen_dc = user32.GetDC(0)
             self._offscreen_hdc = gdi32.CreateCompatibleDC(c_void_p(screen_dc))
@@ -1764,18 +1764,33 @@ class GDIPlusRenderer(IRenderer):
             
             bitmap = gdi32.CreateCompatibleBitmap(c_void_p(self._offscreen_hdc), 1, 1)
             gdi32.SelectObject(c_void_p(self._offscreen_hdc), c_void_p(bitmap))
-            gdi32.DeleteObject(c_void_p(bitmap))
-            
-            graphics = GpGraphics()
-            status = gdiplus.GdipCreateFromHDC(c_void_p(self._offscreen_hdc), byref(graphics))
-            if status != 0:
-                raise RuntimeError(f"Failed to create offscreen Graphics: {status}")
-            self._offscreen_graphics = graphics
         
-        # 使用固定缩放 1.0，测量结果返回逻辑像素
-        context = GDIPlusGraphicsContext(self._offscreen_hdc, 1.0)
+        weight = font.weight if font.weight >= 100 else 400
+        italic = 1 if font.italic else 0
+        font_size = -max(1, round(font.size))
         
+        hfont = gdi32.CreateFontW(font_size, 0, 0, 0, weight, italic, 0, 0, 134, 0, 0, 0, 0, font.family)
+        if not hfont:
+            hfont = gdi32.CreateFontW(font_size, 0, 0, 0, weight, italic, 0, 0, 0, 0, 0, 0, 0, font.family)
+        if not hfont:
+            return (0, 0)
+        
+        gdi32.SaveDC(c_void_p(self._offscreen_hdc))
         try:
-            return context.measure_text(text, font)
+            gdi32.SelectObject(c_void_p(self._offscreen_hdc), c_void_p(hfont))
+            
+            text_utf16 = text.encode('utf-16-le')
+            text_length_utf16 = len(text_utf16) // 2
+            
+            size = wintypes.SIZE()
+            gdi32.GetTextExtentPoint32W(
+                c_void_p(self._offscreen_hdc),
+                text,
+                text_length_utf16,
+                byref(size)
+            )
+            
+            return (size.cx, size.cy)
         finally:
-            context.dispose()
+            gdi32.RestoreDC(c_void_p(self._offscreen_hdc), -1)
+            gdi32.DeleteObject(c_void_p(hfont))
