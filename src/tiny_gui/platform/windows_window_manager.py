@@ -96,6 +96,7 @@ class WNDCLASSEXW(Structure):
 user32 = windll.user32
 gdi32 = windll.gdi32
 kernel32 = windll.kernel32
+shcore = windll.shcore
 
 # 设置 GlobalAlloc 和 GlobalLock 的返回类型
 kernel32.GlobalAlloc.restype = c_void_p

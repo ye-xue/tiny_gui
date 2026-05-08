@@ -11,40 +11,59 @@ UI组件系统
 """
 
 from .core import Component, BoxConstraints
-from .layouts import Column, Row, SizedBox, Container, ListView
-from .form import Input, TextField  # 表单组件
+from .layouts import (
+    Column, Row, SizedBox, Container, ListView,
+    Stack, Positioned, Flexible, Expanded, Wrap, Spacer, Center,
+    MainAxisAlignment, CrossAxisAlignment, MainAxisSize,
+    StackFit, StackAlignment, WrapAlignment, FlexFit,
+    ContainerAlignment, ScrollDirection, ScrollPhysics,
+)
+from .form import Input, TextField
 from .display import Button, Text, Divider
 from .scrollbar import Scrollbar
 from .window import Window
 from .router_view import RouterView
-from .feedback import Message, Spinner  # ✅ 使用Spinner替代Loading
-from .control_flow import Show, Switch, ForEach, Visible  # 控制流组件
+from .feedback import Message, Spinner
+from .control_flow import Show, Switch, ForEach, Visible
 
 __all__ = [
     # 核心
     'Component', 'BoxConstraints',
-    
+
     # 布局组件 (Flutter标准命名)
     'Column', 'Row', 'SizedBox', 'Container', 'ListView',
-    
+    'Stack', 'Positioned', 'Flexible', 'Expanded', 'Wrap', 'Spacer', 'Center',
+
+    # 布局枚举
+    'MainAxisAlignment',
+    'CrossAxisAlignment',
+    'MainAxisSize',
+    'StackFit',
+    'StackAlignment',
+    'WrapAlignment',
+    'FlexFit',
+    'ContainerAlignment',
+    'ScrollDirection',
+    'ScrollPhysics',
+
     # 表单组件
-    'Input', 'TextField',  # TextField是Input的别名，用于向后兼容
-    
+    'Input', 'TextField',
+
     # 展示组件
     'Button', 'Text', 'Divider',
-    
+
     # 反馈组件
     'Message', 'Spinner',
-    
+
     # 滚动条组件
     'Scrollbar',
-    
+
     # 路由组件
     'RouterView',
-    
+
     # 控制流组件
     'Show', 'Switch', 'ForEach', 'Visible',
-    
+
     # 窗口组件
-    'Window'
+    'Window',
 ]

@@ -1,0 +1,38 @@
+"""
+Spacer 弹性间距组件（Flutter Spacer）
+
+在 Row/Column 中占据弹性空间，用于在组件之间创建可自动调整的间距。
+"""
+
+from typing import Tuple
+from ..core import Component, BoxConstraints
+from ...platform.rendering import IGraphicsContext
+
+
+class Spacer(Component):
+    """弹性间距组件（Flutter Spacer）
+
+    在 Row/Column 中，按 flex 比例占据主轴方向的剩余空间。
+    相当于 Expanded(child=SizedBox()) 的便捷封装。
+
+    Args:
+        flex: 弹性系数，决定占据剩余空间的比例
+        min_size: 最小尺寸（避免被压缩到0）
+    """
+
+    def __init__(self, flex: int = 1, min_size: int = 0):
+        super().__init__()
+        self.flex = flex
+        self._min_size = min_size
+
+    def get_preferred_size(self) -> Tuple[int, int]:
+        return (0, 0)
+
+    def layout(self, constraints: BoxConstraints) -> Tuple[int, int]:
+        width = max(0, constraints.min_width if constraints.min_width != float('inf') else 0)
+        height = max(0, constraints.min_height if constraints.min_height != float('inf') else 0)
+        result = constraints.constrain(width, height)
+        return result
+
+    def render(self, context: IGraphicsContext):
+        pass

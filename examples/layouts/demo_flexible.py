@@ -1,0 +1,238 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""
+Flexible + Expanded + Spacer 弹性布局示例
+
+演示内容：
+1. Expanded - 子组件填满剩余空间（fit='fill'）
+2. Flexible - 子组件在分配空间内保持自身尺寸（fit='loose'）
+3. Spacer - 弹性空白间距
+4. flex 比例分配 - 多个弹性子组件按比例分配空间
+5. 混合使用 - 弹性元素与非弹性元素组合
+"""
+
+import sys
+import os
+sys.path.insert(0, os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+    'src'
+))
+
+from tiny_gui.ui import (
+    Window, Column, Row, Text, Button, SizedBox,
+    Container, Expanded, Flexible, Spacer,
+    Divider, ListView
+)
+
+
+def create_demo_window():
+    content = Column(
+        children=[
+            Text(text="Flexible / Expanded / Spacer 弹性布局演示", font_size=24, bold=True),
+            SizedBox(height=5),
+            Text(text="在 Row/Column 中按比例分配主轴方向的剩余空间", type="info", font_size=14),
+            SizedBox(height=30),
+
+            Text(text="1  Expanded - 填满剩余空间", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="Expanded(fit='fill') 强制子组件拉伸填满分配的空间", type="info", font_size=12),
+            SizedBox(height=15),
+            Container(
+                padding=10, color="#F0F0F0", border_radius=4,
+                child=Row(
+                    children=[
+                        Container(width=60, height=40, color="#409EFF", border_radius=4),
+                        SizedBox(width=10),
+                        Expanded(
+                            child=Container(height=40, color="#67C23A", border_radius=4),
+                        ),
+                    ],
+                ),
+            ),
+            SizedBox(height=10),
+            Text(text="左侧 60px 固定宽度，右侧 Expanded 占据剩余所有空间", type="info", font_size=12),
+            SizedBox(height=30),
+
+            Text(text="2  flex 比例分配", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="多个 Expanded 按 flex 比例分配剩余空间", type="info", font_size=12),
+            SizedBox(height=15),
+            Container(
+                padding=10, color="#F0F0F0", border_radius=4,
+                child=Column(
+                    children=[
+                        Text(text="flex 比例 1:2:1", font_size=14, bold=True),
+                        SizedBox(height=10),
+                        Row(
+                            children=[
+                                Expanded(
+                                    flex=1,
+                                    child=Container(height=40, color="#409EFF", border_radius=4),
+                                ),
+                                SizedBox(width=10),
+                                Expanded(
+                                    flex=2,
+                                    child=Container(height=40, color="#67C23A", border_radius=4),
+                                ),
+                                SizedBox(width=10),
+                                Expanded(
+                                    flex=1,
+                                    child=Container(height=40, color="#E6A23C", border_radius=4),
+                                ),
+                            ],
+                        ),
+                        SizedBox(height=15),
+                        Text(text="flex 比例 3:1", font_size=14, bold=True),
+                        SizedBox(height=10),
+                        Row(
+                            children=[
+                                Expanded(
+                                    flex=3,
+                                    child=Container(height=40, color="#409EFF", border_radius=4),
+                                ),
+                                SizedBox(width=10),
+                                Expanded(
+                                    flex=1,
+                                    child=Container(height=40, color="#F56C6C", border_radius=4),
+                                ),
+                            ],
+                        ),
+                    ],
+                    spacing=0,
+                ),
+            ),
+            SizedBox(height=30),
+
+            Text(text="3  Flexible vs Expanded 对比", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="Flexible(fit='loose') 允许子组件保持自身尺寸，Expanded(fit='fill') 强制填满", type="info", font_size=12),
+            SizedBox(height=15),
+            Container(
+                padding=10, color="#F0F0F0", border_radius=4,
+                child=Column(
+                    children=[
+                        Text(text="Flexible (fit='loose') - 保持子组件自身宽度", font_size=14, bold=True),
+                        SizedBox(height=10),
+                        Row(
+                            children=[
+                                Container(width=60, height=40, color="#DCDFE6", border_radius=4),
+                                SizedBox(width=10),
+                                Flexible(
+                                    child=Container(width=120, height=40, color="#409EFF", border_radius=4),
+                                ),
+                                SizedBox(width=10),
+                                Flexible(
+                                    child=Container(width=80, height=40, color="#67C23A", border_radius=4),
+                                ),
+                            ],
+                        ),
+                        SizedBox(height=20),
+                        Divider(),
+                        SizedBox(height=10),
+                        Text(text="Expanded (fit='fill') - 强制拉伸填满", font_size=14, bold=True),
+                        SizedBox(height=10),
+                        Row(
+                            children=[
+                                Container(width=60, height=40, color="#DCDFE6", border_radius=4),
+                                SizedBox(width=10),
+                                Expanded(
+                                    child=Container(height=40, color="#409EFF", border_radius=4),
+                                ),
+                                SizedBox(width=10),
+                                Expanded(
+                                    child=Container(height=40, color="#67C23A", border_radius=4),
+                                ),
+                            ],
+                        ),
+                    ],
+                    spacing=0,
+                ),
+            ),
+            SizedBox(height=10),
+            Text(text="Flexible 的子组件保持自身尺寸 (120px, 80px)；Expanded 的子组件平均分配空间", type="info", font_size=12),
+            SizedBox(height=30),
+
+            Text(text="4  Spacer - 弹性间距", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="Spacer 相当于 Expanded(SizedBox())，在元素之间创造弹性空白", type="info", font_size=12),
+            SizedBox(height=15),
+            Container(
+                padding=10, color="#F0F0F0", border_radius=4,
+                child=Row(
+                    children=[
+                        Container(width=80, height=40, color="#409EFF", border_radius=4),
+                        Spacer(flex=1),
+                        Container(width=80, height=40, color="#67C23A", border_radius=4),
+                        Spacer(flex=2),
+                        Container(width=80, height=40, color="#E6A23C", border_radius=4),
+                    ],
+                ),
+            ),
+            SizedBox(height=10),
+            Text(text="Spacer(flex=1) 和 Spacer(flex=2) 按比例撑开三个方块，实现弹性间距", type="info", font_size=12),
+            SizedBox(height=30),
+
+            Text(text="5  混合布局 - 实际应用", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="搜索栏：占位框 + Spacer + 按钮", type="info", font_size=12),
+            SizedBox(height=15),
+            Container(
+                padding=10, color="#F0F0F0", border_radius=4,
+                child=Row(
+                    children=[
+                        Container(
+                            width=200, height=36, color="#FFFFFF", border_radius=4,
+                            border_color="#DCDFE6", border_width=1,
+                        ),
+                        Spacer(),
+                        Button(text="搜索", type="primary", size="small"),
+                        SizedBox(width=10),
+                        Button(text="重置", size="small"),
+                    ],
+                ),
+            ),
+            SizedBox(height=20),
+            Text(text="底部操作栏：左侧按钮组 + Spacer + 右侧主操作", type="info", font_size=12),
+            SizedBox(height=15),
+            Container(
+                padding=10, color="#F0F0F0", border_radius=4,
+                child=Row(
+                    children=[
+                        Button(text="全选", size="small"),
+                        SizedBox(width=10),
+                        Button(text="删除", size="small", type="danger"),
+                        Spacer(),
+                        Button(text="确定", type="primary"),
+                        SizedBox(width=10),
+                        Button(text="取消"),
+                    ],
+                ),
+            ),
+        ],
+        spacing=0,
+    )
+
+    window = Window(
+        title="Flexible / Expanded / Spacer 弹性布局演示",
+        width=800,
+        height=1100,
+        children=[ListView(padding=20, child=content)],
+    )
+    return window
+
+
+if __name__ == "__main__":
+    print("=" * 60)
+    print("Flexible / Expanded / Spacer 弹性布局演示")
+    print("=" * 60)
+    print()
+    print("  1. Expanded - 填满剩余空间")
+    print("  2. flex 比例分配 (1:2:1, 3:1)")
+    print("  3. Flexible vs Expanded 对比")
+    print("  4. Spacer 弹性间距")
+    print("  5. 混合布局 - 实际应用")
+    print()
+    print("=" * 60)
+
+    window = create_demo_window()
+    window.run()
