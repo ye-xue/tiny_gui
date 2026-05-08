@@ -500,7 +500,7 @@ class GDIPlusGraphicsContext(IGraphicsContext):
             
             # 根据 dpi_scale 计算字体大小
             # ⚠️ GDI CreateFontW 使用负值表示字符高度（不包括 internal leading）
-            font_size = -int(font.size * dpi_scale)
+            font_size = -round(font.size * dpi_scale)
             
             # 创建 GDI 字体
             hfont = gdi32.CreateFontW(
@@ -693,39 +693,26 @@ class GDIPlusGraphicsContext(IGraphicsContext):
         if not text:
             return (0, 0)
         
-        # ✅ 使用 GDI 进行精确测量（测量阶段使用 dpi_scale=1.0，确保返回逻辑像素）
-        hfont = self._get_cached_hfont(font, 1.0)
+        hfont = self._get_cached_hfont(font, self.dpi_scale)
         
-        # 使用当前上下文的 DC 进行测量
-        # 保存当前 DC 状态
         gdi32.SaveDC(c_void_p(self.hdc))
         
         try:
-            # 选择字体
             gdi32.SelectObject(c_void_p(self.hdc), c_void_p(hfont))
             
-            # ✅ 关键修复：GetTextExtentPoint32W 期望 UTF-16 code unit 长度
-            # Python 的 len() 返回 code point 数量，但 Windows API 需要 UTF-16 code unit 数量
-            # 对于 surrogate pair（emoji），一个 code point = 2 个 code unit
-            text_utf16 = text.encode('utf-16-le')  # UTF-16 小端编码
-            text_length_utf16 = len(text_utf16) // 2  # 每个 code unit 是 2 字节
+            text_utf16 = text.encode('utf-16-le')
+            text_length_utf16 = len(text_utf16) // 2
             
-            # 使用 GDI GetTextExtentPoint32W 进行精确测量
             size = wintypes.SIZE()
             gdi32.GetTextExtentPoint32W(
                 c_void_p(self.hdc),
                 text,
-                text_length_utf16,  # 使用 UTF-16 长度
+                text_length_utf16,
                 byref(size)
             )
             
-            # ✅ 调试：对比测量宽度
-            measured_width = size.cx
-            
-            # 测量阶段使用 dpi_scale=1.0，结果已经是逻辑像素，无需转换
-            return (measured_width, size.cy)
+            return (size.cx / self.dpi_scale, size.cy / self.dpi_scale)
         finally:
-            # 恢复 DC 状态
             gdi32.RestoreDC(c_void_p(self.hdc), -1)
 
     def measure_text_cumulative(self, text: str, font: Font) -> list:
