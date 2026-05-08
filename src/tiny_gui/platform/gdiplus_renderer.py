@@ -484,17 +484,27 @@ class GDIPlusGraphicsContext(IGraphicsContext):
         
         return self._cached_fonts[key][0]
     
-    def _get_cached_hfont(self, font: Font) -> wintypes.HFONT:
-        """获取或创建缓存的 GDI HFONT（用于精确文本测量）"""
-        key = (font.family, font.size, font.weight, font.italic)
+    def _get_cached_hfont(self, font: Font, dpi_scale: float) -> wintypes.HFONT:
+        """获取或创建缓存的 GDI HFONT（用于精确文本测量和绘制）
+        
+        Args:
+            font: 字体对象
+            dpi_scale: DPI缩放因子（测量阶段=1.0，绘制阶段=实际缩放值）
+        """
+        # 缓存键包含 dpi_scale，确保不同缩放比例使用不同字体
+        key = (font.family, font.size, font.weight, font.italic, dpi_scale)
         if key not in self._cached_hfonts:
             # 计算字体样式
             weight = font.weight if font.weight >= 100 else 400
             italic = 1 if font.italic else 0
             
+            # 根据 dpi_scale 计算字体大小
+            # ⚠️ GDI CreateFontW 使用负值表示字符高度（不包括 internal leading）
+            font_size = -int(font.size * dpi_scale)
+            
             # 创建 GDI 字体
             hfont = gdi32.CreateFontW(
-                int(self._scale(font.size)),  # 高度
+                font_size,                   # 高度（根据 dpi_scale 缩放）
                 0,                           # 宽度
                 0,                           # 角度
                 0,                           # 方向
@@ -513,7 +523,7 @@ class GDIPlusGraphicsContext(IGraphicsContext):
             if not hfont:
                 # 尝试使用 DEFAULT_CHARSET
                 hfont = gdi32.CreateFontW(
-                    int(self._scale(font.size)),
+                    font_size,
                     0, 0, 0, weight, italic, 0, 0,
                     0, 0, 0, 0, 0,
                     font.family
@@ -640,10 +650,11 @@ class GDIPlusGraphicsContext(IGraphicsContext):
         if not text:
             return
         
-        # ✅ 使用 GDI 进行渲染，确保与测量完全一致
-        hfont = self._get_cached_hfont(font)
+        # 绘制阶段使用缩放后的字体大小，确保在高 DPI 屏幕上正确显示
+        # 测量阶段使用逻辑像素字体（dpi_scale=1.0），绘制阶段使用实际缩放值
+        hfont = self._get_cached_hfont(font, self.dpi_scale)
         
-        # 将逻辑像素转换为物理像素
+        # 将逻辑像素坐标转换为物理像素
         x = int(self._scale(rect.left))
         y = int(self._scale(rect.top))
         
@@ -662,12 +673,16 @@ class GDIPlusGraphicsContext(IGraphicsContext):
             gdi32.SetBkMode(c_void_p(self.hdc), 1)  # TRANSPARENT
             
             # 使用 GDI TextOutW 绘制文本
+            # ✅ 关键修复：TextOutW 期望 UTF-16 code unit 长度
+            text_utf16 = text.encode('utf-16-le')
+            text_length_utf16 = len(text_utf16) // 2
+            
             gdi32.TextOutW(
                 c_void_p(self.hdc),
                 x,
                 y,
                 text,
-                len(text)
+                text_length_utf16  # 使用 UTF-16 长度
             )
         finally:
             # 恢复 DC 状态
@@ -678,8 +693,8 @@ class GDIPlusGraphicsContext(IGraphicsContext):
         if not text:
             return (0, 0)
         
-        # ✅ 使用 GDI 进行精确测量
-        hfont = self._get_cached_hfont(font)
+        # ✅ 使用 GDI 进行精确测量（测量阶段使用 dpi_scale=1.0，确保返回逻辑像素）
+        hfont = self._get_cached_hfont(font, 1.0)
         
         # 使用当前上下文的 DC 进行测量
         # 保存当前 DC 状态
@@ -689,20 +704,26 @@ class GDIPlusGraphicsContext(IGraphicsContext):
             # 选择字体
             gdi32.SelectObject(c_void_p(self.hdc), c_void_p(hfont))
             
+            # ✅ 关键修复：GetTextExtentPoint32W 期望 UTF-16 code unit 长度
+            # Python 的 len() 返回 code point 数量，但 Windows API 需要 UTF-16 code unit 数量
+            # 对于 surrogate pair（emoji），一个 code point = 2 个 code unit
+            text_utf16 = text.encode('utf-16-le')  # UTF-16 小端编码
+            text_length_utf16 = len(text_utf16) // 2  # 每个 code unit 是 2 字节
+            
             # 使用 GDI GetTextExtentPoint32W 进行精确测量
             size = wintypes.SIZE()
             gdi32.GetTextExtentPoint32W(
                 c_void_p(self.hdc),
                 text,
-                len(text),
+                text_length_utf16,  # 使用 UTF-16 长度
                 byref(size)
             )
             
-            # 转换回逻辑像素
-            logical_width = size.cx / self.dpi_scale
-            logical_height = size.cy / self.dpi_scale
+            # ✅ 调试：对比测量宽度
+            measured_width = size.cx
             
-            return (logical_width, logical_height)
+            # 测量阶段使用 dpi_scale=1.0，结果已经是逻辑像素，无需转换
+            return (measured_width, size.cy)
         finally:
             # 恢复 DC 状态
             gdi32.RestoreDC(c_void_p(self.hdc), -1)
@@ -1788,31 +1809,24 @@ class GDIPlusRenderer(IRenderer):
         """
         # 初始化离屏 HDC 和 Graphics（懒加载）
         if self._offscreen_hdc is None:
-            # 创建一个兼容的内存 DC
-            screen_dc = user32.GetDC(0)  # 获取屏幕 DC
+            screen_dc = user32.GetDC(0)
             self._offscreen_hdc = gdi32.CreateCompatibleDC(c_void_p(screen_dc))
             user32.ReleaseDC(0, screen_dc)
             
-            # 创建一个小位图并选入 DC
             bitmap = gdi32.CreateCompatibleBitmap(c_void_p(self._offscreen_hdc), 1, 1)
             gdi32.SelectObject(c_void_p(self._offscreen_hdc), c_void_p(bitmap))
             gdi32.DeleteObject(c_void_p(bitmap))
             
-            # 创建 GDI+ Graphics 对象
             graphics = GpGraphics()
             status = gdiplus.GdipCreateFromHDC(c_void_p(self._offscreen_hdc), byref(graphics))
             if status != 0:
                 raise RuntimeError(f"Failed to create offscreen Graphics: {status}")
             self._offscreen_graphics = graphics
         
-        # 创建临时上下文用于测量
-        # ✅ 使用固定缩放 1.0，因为离屏 DC 不需要 DPI 缩放
-        # 测量结果会返回逻辑像素，由调用方处理缩放
+        # 使用固定缩放 1.0，测量结果返回逻辑像素
         context = GDIPlusGraphicsContext(self._offscreen_hdc, 1.0)
         
         try:
-            # 使用现有的测量逻辑
             return context.measure_text(text, font)
         finally:
-            # ✅ 必须释放上下文，否则会导致字体缓存泄漏
             context.dispose()
