@@ -10,7 +10,7 @@ from collections import defaultdict
 class PerfStats:
     """性能统计数据收集器"""
     
-    def __init__(self):
+    def __init__(self, print_interval: int = 20):
         # 渲染统计
         self.render_stats = {
             'frame_count': 0,
@@ -42,8 +42,16 @@ class PerfStats:
             'total_time': 0.0,
             'active_animations': 0
         }
+        
+        # 组件渲染统计（按类型）
+        self._component_stats = defaultdict(lambda: {'count': 0, 'total': 0.0})
+        
+        # 帧统计输出控制
+        self._print_interval = print_interval
+        self._frame_count = 0
     
-    def record_render_frame(self, frame_time: float, stages: Dict[str, float]):
+    def record_render_frame(self, frame_time: float, stages: Dict[str, float],
+                            component_times: Optional[Dict[str, Dict]] = None):
         """记录一帧渲染数据"""
         self.render_stats['frame_count'] += 1
         self.render_stats['total_time'] += frame_time
@@ -56,6 +64,12 @@ class PerfStats:
             stage['count'] += 1
             stage['min'] = min(stage['min'], stage_time)
             stage['max'] = max(stage['max'], stage_time)
+        
+        if component_times:
+            for comp_type, stats in component_times.items():
+                s = self._component_stats[comp_type]
+                s['count'] += stats['count']
+                s['total'] += stats['total']
     
     def record_layout(self, layout_time: float, component_count: int = 1):
         """记录布局计算数据"""
@@ -79,7 +93,41 @@ class PerfStats:
         self.animation_stats['frame_count'] += 1
         self.animation_stats['total_time'] += frame_time
         self.animation_stats['active_animations'] = active_count
-    
+
+    def print_frame_report(self, timings: Dict[str, float],
+                           component_times: Optional[Dict[str, Dict]] = None):
+        """打印当前帧的性能报告（按 print_interval 频率输出，防止刷屏）
+
+        Args:
+            timings: 当前帧各阶段耗时
+            component_times: 各组件类型的渲染统计
+        """
+        self._frame_count += 1
+        if self._frame_count % self._print_interval != 0:
+            return
+
+        render_count = timings.get('render_count', 0)
+        print(f"\n{'='*60}")
+        print(f"📊 渲染性能分析 (Frame #{self._frame_count})")
+        print(f"{'='*60}")
+        print(f"  获取窗口尺寸:       {timings.get('get_window_size', 0):7.2f}ms")
+        print(f"  开始绘制:           {timings.get('begin_paint', 0):7.2f}ms")
+        print(f"  清空背景:           {timings.get('clear_background', 0):7.2f}ms")
+        print(f"  布局计算:           {timings.get('layout', 0):7.2f}ms")
+        print(f"  渲染组件({render_count:3d}个):    {timings.get('render_components', 0):7.2f}ms")
+        print(f"  结束绘制:           {timings.get('end_paint', 0):7.2f}ms")
+        print(f"  {'─'*50}")
+        print(f"  总耗时:             {timings.get('total', 0):7.2f}ms")
+        print(f"  理论FPS:            {1000/max(timings.get('total', 1), 0.01):7.1f}")
+        print(f"{'='*60}")
+
+        if component_times:
+            print(f"\n  📦 组件渲染详情 ({render_count}个组件):")
+            for comp_type, stats in sorted(component_times.items(), key=lambda x: x[1]['total'], reverse=True):
+                avg = stats['total'] / stats['count'] if stats['count'] > 0 else 0
+                print(f"    {comp_type:20s}: count={stats['count']:3d}, "
+                      f"total={stats['total']:7.2f}ms, avg={avg:6.2f}ms")
+
     def get_render_summary(self) -> Dict:
         """获取渲染性能摘要"""
         if self.render_stats['frame_count'] == 0:
@@ -177,6 +225,14 @@ class PerfStats:
                 for stage_name, stage_stats in render_summary['stages'].items():
                     print(f"    {stage_name:20s}: avg={stage_stats['avg']:6.2f}ms, "
                           f"min={stage_stats['min']:6.2f}ms, max={stage_stats['max']:6.2f}ms")
+            
+            if self._component_stats:
+                print(f"\n  组件渲染累计:")
+                for comp_type, stats in sorted(self._component_stats.items(),
+                                               key=lambda x: x[1]['total'], reverse=True):
+                    avg = stats['total'] / stats['count'] if stats['count'] > 0 else 0
+                    print(f"    {comp_type:20s}: count={stats['count']:5d}, "
+                          f"total={stats['total']:8.2f}ms, avg={avg:6.2f}ms")
         
         # 布局性能
         layout_summary = self.get_layout_summary()
@@ -217,7 +273,24 @@ class PerfStats:
     
     def reset(self):
         """重置所有统计数据"""
-        self.__init__()
+        self._component_stats.clear()
+        self._frame_count = 0
+        self.render_stats['stages'].clear()
+        self.event_stats['by_type'].clear()
+        self.render_stats['frame_count'] = 0
+        self.render_stats['total_time'] = 0.0
+        self.render_stats['min_time'] = float('inf')
+        self.render_stats['max_time'] = 0.0
+        self.layout_stats['layout_count'] = 0
+        self.layout_stats['total_time'] = 0.0
+        self.layout_stats['min_time'] = float('inf')
+        self.layout_stats['max_time'] = 0.0
+        self.layout_stats['components_layouted'] = 0
+        self.event_stats['event_count'] = 0
+        self.event_stats['total_time'] = 0.0
+        self.animation_stats['frame_count'] = 0
+        self.animation_stats['total_time'] = 0.0
+        self.animation_stats['active_animations'] = 0
 
 
 # 全局性能统计实例（每个窗口可以有自己独立的实例）

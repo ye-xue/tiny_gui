@@ -1046,11 +1046,11 @@ class Window(Component):
         """
         import time
         
-        # ✅ 性能统计
         frame_start = time.perf_counter()
         timings = {}
+        render_count = 0
+        render_times = {}
         
-        # ========== 第1步：获取窗口尺寸 ==========
         t0 = time.perf_counter()
         client_rect = self.renderer.get_client_rect(hwnd)
         dpi_scale = self.wm.get_dpi_scale(hwnd) if self.wm else 1.0
@@ -1060,56 +1060,39 @@ class Window(Component):
         logical_width = int(client_rect.width / total_scale)
         logical_height = int(client_rect.height / total_scale)
         
-        # 更新 Window 尺寸
         if self.width != logical_width or self.height != logical_height:
             self.width = logical_width
             self.height = logical_height
         
         timings['get_window_size'] = (time.perf_counter() - t0) * 1000
         
-        # ========== 第2步：开始绘制 ==========
         t0 = time.perf_counter()
         context = self.renderer.begin_paint(hwnd)
         timings['begin_paint'] = (time.perf_counter() - t0) * 1000
         
         try:
-            # ========== 第3步：清空背景 ==========
             t0 = time.perf_counter()
             from ..theme.tokens import DesignTokens
             bg_color_rgb = DesignTokens.colors.to_rgb(self.background_color)
             context.clear(Color.from_rgb(*bg_color_rgb))
             timings['clear_background'] = (time.perf_counter() - t0) * 1000
             
-            # ========== 第4步：布局所有组件 ==========
             t0 = time.perf_counter()
             from .core import BoxConstraints
-            
-            # 为 Window 创建约束（严格约束，尺寸固定）
             window_constraints = BoxConstraints.tight(self.width, self.height)
-            
-            # 调用 Window 的 layout 方法，递归布局所有子组件
             self.layout(window_constraints)
             timings['layout'] = (time.perf_counter() - t0) * 1000
             
-            # ========== 第5步：更新绝对坐标缓存 ==========
             self.update_absolute_position()
             
-            # ========== 第6步：渲染所有组件 ==========
             t0 = time.perf_counter()
-            
-            # 获取按Z-Index排序的组件列表
             sorted_children = self.zindex_manager.get_sorted_components()
-            
-            # 找出未注册到Z轴的可见组件
             unregistered_children = [
                 child for child in self._children 
                 if child.visible and child not in self.zindex_manager._component_layers
             ]
-            
-            # 合并渲染列表：未注册的组件（底层）+ 已注册的组件（按Z-Index排序）
             render_list = unregistered_children + sorted_children
             
-            # 渲染每个可见组件
             render_count = 0
             render_times = {}
             
@@ -1130,59 +1113,28 @@ class Window(Component):
             total_render_time = (time.perf_counter() - t0) * 1000
             timings['render_components'] = total_render_time
             timings['render_count'] = render_count
-            
-            # 输出组件渲染详情（仅在启用性能统计时）
-            if getattr(self, '_enable_perf_stats', False) and render_times:
-                print(f"\n  📦 组件渲染详情 ({render_count}个组件):")
-                for comp_type, stats in sorted(render_times.items(), key=lambda x: x[1]['total'], reverse=True):
-                    avg = stats['total'] / stats['count'] if stats['count'] > 0 else 0
-                    print(f"    {comp_type:20s}: count={stats['count']:3d}, "
-                          f"total={stats['total']:7.2f}ms, avg={avg:6.2f}ms")
         except Exception as e:
-            # ✅ 添加异常处理，防止渲染异常导致白屏
             import traceback
             print(f"\n❌ 渲染异常: {e}")
             traceback.print_exc()
-            # 即使有异常，也要清空背景（避免内容残留）
             try:
                 bg_color_rgb = DesignTokens.colors.to_rgb(self.background_color)
                 context.clear(Color.from_rgb(*bg_color_rgb))
             except:
                 pass
         finally:
-            # ========== 第7步：结束绘制 ==========
             t0 = time.perf_counter()
             self.renderer.end_paint(hwnd, context)
             timings['end_paint'] = (time.perf_counter() - t0) * 1000
         
-        # 记录性能统计
         frame_total = (time.perf_counter() - frame_start) * 1000
         timings['total'] = frame_total
         self._last_frame_render_time = frame_total
         
         if hasattr(self, 'perf_stats'):
-            self.perf_stats.record_render_frame(frame_total, timings)
-        
-        # 输出性能统计（每20帧输出一次）
-        if getattr(self, '_enable_perf_stats', False):
-            if not hasattr(self, '_frame_count'):
-                self._frame_count = 0
-            self._frame_count += 1
-            
-            if self._frame_count % 20 == 0:
-                print(f"\n{'='*60}")
-                print(f"📊 渲染性能分析 (Frame #{self._frame_count})")
-                print(f"{'='*60}")
-                print(f"  获取窗口尺寸:       {timings.get('get_window_size', 0):7.2f}ms")
-                print(f"  开始绘制:           {timings.get('begin_paint', 0):7.2f}ms")
-                print(f"  清空背景:           {timings.get('clear_background', 0):7.2f}ms")
-                print(f"  布局计算:           {timings.get('layout', 0):7.2f}ms")
-                print(f"  渲染组件({timings.get('render_count', 0):3d}个):    {timings.get('render_components', 0):7.2f}ms")
-                print(f"  结束绘制:           {timings.get('end_paint', 0):7.2f}ms")
-                print(f"  {'─'*50}")
-                print(f"  总耗时:             {timings.get('total', 0):7.2f}ms")
-                print(f"  理论FPS:            {1000/max(timings.get('total', 1), 0.01):7.1f}")
-                print(f"{'='*60}\n")
+            self.perf_stats.record_render_frame(frame_total, timings, render_times if render_count > 0 else None)
+            if getattr(self, '_enable_perf_stats', False):
+                self.perf_stats.print_frame_report(timings, render_times if render_count > 0 else None)
     
     def _on_timer(self, timer_id: int):
         """✅ 定时器事件处理 - 转发给组件自己处理"""
