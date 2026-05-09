@@ -14,7 +14,7 @@
 支持响应式更新、自动布局、Flutter风格布局
 """
 
-from .core import create_signal, create_computed, create_effect, signal, computed, effect, batch, untrack, is_reactive, get_reactive_type
+from .core import create_signal, create_computed, create_effect, signal, computed, effect, batch, untrack, is_reactive, get_reactive_type, bind
 from .core import TaskPriority, PriorityTask, EventLoop, event_loop
 
 from .ui import (
@@ -43,7 +43,7 @@ __all__ = [
     'create_signal', 'create_computed', 'create_effect',
     'signal', 'computed', 'effect',
     'batch', 'untrack',
-    'is_reactive', 'get_reactive_type',
+    'is_reactive', 'get_reactive_type', 'bind',
 
     # 事件循环
     'EventLoop', 'event_loop',

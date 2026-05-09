@@ -4,6 +4,7 @@ GUI框架核心模块
 """
 
 from .reactive import create_signal, create_computed, create_effect, signal, computed, effect, batch, untrack, is_reactive, get_reactive_type
+from .binding import bind
 from .router import Router, RouteConfig, RouteRecord
 from .focus_manager import FocusManager
 from .zindex import ZIndexManager
@@ -30,6 +31,9 @@ __all__ = [
     # ✅ 响应式判断工具
     'is_reactive',      # 判断是否是响应式 getter
     'get_reactive_type', # 获取响应式类型 ('signal' 或 'computed')
+    
+    # ✅ 数据绑定（桥接响应式数据与组件属性）
+    'bind',             # 将 Signal/Computed 绑定到任意对象的属性
     
     # 路由系统
     'Router',

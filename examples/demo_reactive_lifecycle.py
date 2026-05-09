@@ -4,6 +4,10 @@
 展示如何使用 Component.create_effect() 自动管理副作用的生命周期
 """
 
+import sys
+import os
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
+
 from tiny_gui import Window, Column, Text, Button, create_signal, DesignTokens
 
 
@@ -13,16 +17,13 @@ class CounterComponent(Column):
     def __init__(self):
         super().__init__()
         
-        # 创建响应式状态
         self.count, self.set_count = create_signal(0)
-        self.effect_count = 0  # 记录 effect 执行次数
+        self.effect_count = 0
     
     def on_mount(self):
         """组件挂载时创建 effect"""
         print("[CounterComponent] Mounted")
         
-        # ✅ 使用 create_effect 自动绑定到组件生命周期
-        # 无需手动保存清理函数，组件销毁时会自动清理
         self.create_effect(lambda: self._on_count_change())
         
         print(f"[CounterComponent] Effect created, will auto-cleanup on unmount")
@@ -33,13 +34,11 @@ class CounterComponent(Column):
         current_count = self.count()
         print(f"[CounterComponent] Count changed to {current_count} (effect executed {self.effect_count} times)")
         
-        # 可以在这里更新 UI
-        self.mark_layout_dirty()
+        self.request_layout()
     
     def on_unmount(self):
         """组件卸载时自动清理"""
         print(f"[CounterComponent] Unmounting (effect was executed {self.effect_count} times)")
-        # ✅ 无需手动清理 effect，父类的 cleanup() 会自动处理
     
     def get_preferred_size(self):
         return (300, 200)

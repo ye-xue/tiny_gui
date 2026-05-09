@@ -568,65 +568,27 @@ class Component:
     
     def _setup_reactive_subscriptions(self, kwargs):
         """
-        ✅ 只在初始化时检查并订阅响应式属性
-        
-        这个方法会在 __init__ 中被调用，扫描所有传入的参数：
-        - 如果是响应式值（Signal/Computed getter），自动创建 effect 订阅
-        - 如果不是响应式值，直接通过 setter 赋值
-        
-        注意：
-        - 只支持初始化时的响应式订阅
-        - 不支持运行时动态切换（如需切换，应重新创建组件）
-        - 事件处理器（on_ 开头）不会被当作普通属性处理
-        
-        Args:
-            kwargs: 构造函数传入的关键字参数
+        ✅ 初始化时自动绑定响应式属性（委托给外部 bind()）
+
+        遍历构造函数传入的关键字参数：
+        - 响应式值（Signal/Computed getter）→ 调用 bind() 创建订阅
+        - 非响应式值 → 直接 setattr 赋值
+        - 事件处理器（on_ 开头）→ 跳过（已在 __init__ 中处理）
+
+        组件本身不导入任何响应式模块——绑定逻辑完全在 core/binding.py 中。
         """
         from ..core.reactive import is_reactive
-        
+        from ..core.binding import bind
+
         for prop_name, value in kwargs.items():
-            # 跳过事件处理器（以 on_ 开头的参数）
             if prop_name.startswith('on_'):
-                setattr(self, prop_name, value)
                 continue
-            
-            # 获取类属性
-            attr = getattr(self.__class__, prop_name, None)
-            
-            # 如果不是带 setter 的 property，直接设置
-            if not (isinstance(attr, property) and attr.fset is not None):
-                setattr(self, prop_name, value)
-                continue
-            
-            # 是 property，检查是否是响应式
+
             if is_reactive(value):
-                # 响应式值：创建订阅
-                self._subscribe_prop(prop_name, value)
+                cleanup = bind(self, **{prop_name: value})
+                self._reactive_subscriptions.append(cleanup)
             else:
-                # 非响应式值：直接赋值
                 setattr(self, prop_name, value)
-    
-    def _subscribe_prop(self, prop_name: str, getter):
-        """
-        ✅ 为属性创建响应式订阅
-        
-        创建一个 effect，当响应式数据变化时自动调用 setter 更新属性值。
-        
-        Args:
-            prop_name: 属性名称
-            getter: 响应式 getter 函数（Signal 或 Computed）
-        """
-        from ..core.reactive import create_effect
-        
-        # 设置初始值
-        setattr(self, prop_name, getter())
-        
-        # 创建 effect，数据变化时自动调用 setter
-        def update():
-            setattr(self, prop_name, getter())
-        
-        cleanup = create_effect(update)
-        self._reactive_subscriptions.append(cleanup)
     
     def handle_event(self, event: Event):
         """
