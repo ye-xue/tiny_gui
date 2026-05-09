@@ -503,6 +503,10 @@ class Text(Component):
         current_y = padding_y
         clicked_line_idx = 0
 
+        # 如果鼠标在组件上方，选中文本开头
+        if y < padding_y:
+            return 0
+
         for i, line in enumerate(self._lines):
             if line:  # 非空行
                 _, h = renderer.measure_text(line, font)
@@ -532,19 +536,19 @@ class Text(Component):
         for i in range(len(clicked_line) + 1):
             prefix = clicked_line[:i]
             width = renderer.measure_text(prefix, font)[0]
-            
+
             if i < len(clicked_line):
                 next_prefix = clicked_line[:i + 1]
                 next_width = renderer.measure_text(next_prefix, font)[0]
             else:
                 next_width = width + 10  # 超出最后一个字符
-            
+
             char_mid = (width + next_width) / 2
-            
+
             if click_offset < width:
                 # 返回该字符的全局索引
                 return sum(len(line) for line in self._lines[:clicked_line_idx]) + i
-            
+
             if click_offset <= next_width:
                 if click_offset < char_mid:
                     return sum(len(line) for line in self._lines[:clicked_line_idx]) + i
