@@ -242,34 +242,6 @@ class Button(Component):
 
         return (button_width, button_height)
 
-    def measure_with_context(self, context: 'IGraphicsContext') -> Tuple[int, int]:
-        """
-        使用图形上下文精确测量按钮大小 - 返回逻辑像素
-
-        Args:
-            context: 图形上下文
-
-        Returns:
-            (宽度, 高度) 逻辑像素
-        """
-        # ✅ 先测量内部 Text 组件（返回逻辑像素）
-        self._text_component.measure_with_context(context)
-
-        # 获取精确的文本尺寸（逻辑像素）
-        text_width, text_height = self._text_component.get_preferred_size()
-
-        # ✅ 添加边距（逻辑像素）
-        button_width = text_width + self.padding_x * 2
-
-        # ✅ 最小宽度：至少为高度的1.5倍，确保按钮不会太窄
-        min_width = int(self.height * 1.5)
-        button_width = max(button_width, min_width)
-
-        # ✅ 按钮高度（逻辑像素）
-        button_height = self.height
-
-        return (button_width, button_height)
-
     def layout(self, constraints) -> Tuple[int, int]:
         """
         重写布局方法，确保按钮宽度由内容决定，不受父容器过度拉伸

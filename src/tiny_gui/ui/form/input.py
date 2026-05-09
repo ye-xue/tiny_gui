@@ -237,26 +237,6 @@ class Input(Component):
         
         return (width, self.height)  # ✅ 使用实例高度
     
-    def measure_with_context(self, context: 'IGraphicsContext') -> Tuple[int, int]:
-        """精确测量输入框大小 - 返回逻辑像素"""
-        text_str = self._get_text()
-        
-        # ✅ 最小宽度（逻辑像素）
-        min_width = 200
-        padding_x = self.padding_x
-        
-        # ✅ 字体大小使用逻辑像素
-        font = Font(size=self.font_size, weight=400)
-        
-        if hasattr(context, 'measure_text') and text_str:
-            text_width, _ = context.measure_text(text_str, font)
-            width = max(min_width, text_width + padding_x * 2)
-        else:
-            width = min_width
-        
-        # ✅ 高度始终使用实例属性（逻辑像素）
-        return (width, self.height)
-    
     def _handle_mouse_down(self, event):
         """处理鼠标点击 - 设置焦点和光标位置"""
         if hasattr(event, 'mouse') and event.mouse:

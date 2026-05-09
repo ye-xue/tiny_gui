@@ -329,13 +329,6 @@ class Component:
         self.width, self.height = constraints.constrain(default_width, default_height)
         return (self.width, self.height)
 
-    def set_bounds(self, x: float, y: float, width: float, height: float):
-        """设置位置和大小（使用浮点数坐标）- Flutter风格：直接设置，不触发脏标记"""
-        self.x = x
-        self.y = y
-        self.width = width
-        self.height = height
-
     def set_bounds_internal(self, x: float, y: float, width: float, height: float):
         """内部设置位置和大小（不触发脏标记，用于布局引擎，使用浮点数坐标）"""
         self.x = x
@@ -397,18 +390,6 @@ class Component:
 
         Args:
             timer_id: 定时器ID
-        """
-        pass
-
-    def measure_with_context(self, context):
-        """
-        ✅ 文本测量回调（默认空实现，子类可重写）
-
-        在渲染前，Window会调用此方法让组件测量文本尺寸。
-        需要文本测量的组件（Text、Button、Tag等）应该重写此方法。
-
-        Args:
-            context: 绘图上下文
         """
         pass
 
@@ -647,11 +628,6 @@ class Component:
         cleanup = create_effect(update)
         self._reactive_subscriptions.append(cleanup)
     
-
-    def calculate_layout(self):
-        """计算布局 - 子类实现"""
-        pass
-
     def handle_event(self, event: Event):
         """
         处理事件（目标阶段）

@@ -328,12 +328,12 @@ class Text(Component):
         
         这是一个快速估算方法，用于：
         1. 在精确测量之前提供合理的默认尺寸
-        2. 当 measure_with_context() 不可用时的回退方案
+        2. 当 layout() 中无法进行精确测量时的回退方案
         
         注意：
         - 这个方法返回的是估算值，不是精确测量
         - 如果 _measured_size 存在，优先返回缓存的精确测量值
-        - 对于需要精确布局的场景，应该先调用 measure_with_context()
+        - layout() 中通过 renderer.measure_text() 进行精确测量
         """
         # 如果已经测量过，始终返回缓存值（保证稳定性）
         if self._measured_size:
@@ -439,71 +439,6 @@ class Text(Component):
             all_lines.extend(lines)
 
         return all_lines if all_lines else [text_str]
-
-    def measure_with_context(self, context: 'IGraphicsContext') -> Tuple[float, float]:
-        """
-        使用图形上下文精确测量文本大小（支持多行）
-
-        Args:
-            context: 图形上下文
-
-        Returns:
-            (宽度, 高度) 包含内边距（浮点数）
-        """
-        if self._measured_size:
-            return self._measured_size
-
-        if not hasattr(context, 'measure_text'):
-            return self.get_preferred_size()
-
-        text_str = str(self.text)
-
-        # ✅ 字体大小使用逻辑像素，渲染层会自动缩放
-        font = Font(size=self.font_size, weight=700 if self.bold else 400)
-
-        # ✅ 计算最大可用宽度
-        padding_x = 0
-        padding_y = 0
-
-        if self.max_width is not None:
-            max_content_width = self.max_width - padding_x * 2
-        elif self.width > 0:
-            max_content_width = self.width - padding_x * 2
-        else:
-            max_content_width = float('inf')
-
-        # ✅ 如果需要换行且有宽度限制，进行分行处理
-        if self.wrap and max_content_width != float('inf'):
-            self._lines = self._wrap_text(text_str, context, max_content_width)
-
-            # 测量每一行的宽度，取最大值
-            max_line_width = 0
-            line_height = 0
-            for line in self._lines:
-                if line:  # 非空行
-                    line_width, h = context.measure_text(line, font)
-                    max_line_width = max(max_line_width, line_width)
-                    line_height = h
-                else:  # 空行，使用默认行高
-                    line_height = self.font_size + 8
-
-            # 总高度 = 所有行高度之和 + 上下padding
-            total_width = max_line_width + padding_x * 2
-            total_height = sum(
-                (context.measure_text(line, font)[
-                 1] if line else self.font_size + 8)
-                for line in self._lines
-            ) + padding_y * 2
-        else:
-            # 不换行或无宽度限制，单行显示
-            self._lines = [text_str]
-            measured_width, measured_height = context.measure_text(
-                text_str, font)
-            total_width = measured_width + padding_x * 2
-            total_height = measured_height + padding_y * 2
-
-        self._measured_size = (total_width, total_height)
-        return self._measured_size
 
     def _get_text(self) -> str:
         """获取实际文本字符串"""

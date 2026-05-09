@@ -155,21 +155,20 @@ class RouterView(Component):
         if self.current_component:
             # 如果当前组件是Component类型，直接渲染
             if isinstance(self.current_component, Component):
-                # 设置边界
-                self.current_component.set_bounds(
-                    self.x, self.y,
-                    self.width, self.height
-                )
+                self.current_component.x = self.x
+                self.current_component.y = self.y
+                self.current_component.width = self.width
+                self.current_component.height = self.height
                 self.current_component.render(context)
             else:
                 # 如果是其他类型（比如有render方法的类），调用其render方法
                 if hasattr(self.current_component, 'render'):
                     rendered = self.current_component.render()
                     if isinstance(rendered, Component):
-                        rendered.set_bounds(
-                            self.x, self.y,
-                            self.width, self.height
-                        )
+                        rendered.x = self.x
+                        rendered.y = self.y
+                        rendered.width = self.width
+                        rendered.height = self.height
                         rendered.render(context)
         else:
             # 没有组件时显示空白

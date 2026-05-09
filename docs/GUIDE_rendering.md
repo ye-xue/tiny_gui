@@ -173,102 +173,9 @@ def _on_paint(self, hwnd):
         bg_color_rgb = DesignTokens.colors.to_rgb(self.background_color)
         context.clear(Color.from_rgb(*bg_color_rgb))
         
-        # 【关键】先测量文本，再计算布局
-        # ✅ 检查是否有脏组件需要重新测量（递归检查所有组件）
-        def has_dirty_components(comp):
-            if hasattr(comp, '_layout_dirty') and comp._layout_dirty:
-                return True
-            for child in getattr(comp, 'children', []):
-                if has_dirty_components(child):
-                    return True
-            for child in getattr(comp, 'children_list', []):
-                if has_dirty_components(child):
-                    return True
-            return False
-        
-        needs_remeasure = not hasattr(self, '_text_measured') or any(
-            has_dirty_components(child) for child in self.children
-        )
-        
-        if needs_remeasure:
-            def measure_components(comp):
-                # 调用组件的测量方法（如果有的话）
-                if hasattr(comp, 'measure_with_context'):
-                    comp.measure_with_context(context)  # ← 关键：传入 context
-                
-                # 递归测量子组件
-                for c in getattr(comp, 'children', []):
-                    measure_components(c)
-                for c in getattr(comp, 'children_list', []):
-                    measure_components(c)
-            
-            for child in self.children:
-                measure_components(child)
-            
-            self._text_measured = True
-```
-
-**Text 组件的测量逻辑：**
-
-```python
-def measure_with_context(self, context: 'IGraphicsContext') -> Tuple[float, float]:
-    """使用图形上下文精确测量文本大小（支持多行）"""
-    if self._measured_size:
-        return self._measured_size  # 使用缓存
-    
-    if not hasattr(context, 'measure_text'):
-        return self.get_preferred_size()
-    
-    text_str = str(self.text)
-    font = Font(size=self.font_size, weight=700 if self.bold else 400)
-    
-    # 计算最大可用宽度
-    padding_x = 10
-    padding_y = 4
-    
-    if self.max_width is not None:
-        max_content_width = self.max_width - padding_x * 2
-    elif self.width > 0:
-        max_content_width = self.width - padding_x * 2
-    else:
-        max_content_width = float('inf')
-    
-    # ✅ 如果需要换行且有宽度限制，进行分行处理
-    if self.wrap and max_content_width != float('inf'):
-        self._lines = self._wrap_text(text_str, context, max_content_width)
-        
-        # 测量每一行的宽度，取最大值
-        max_line_width = 0
-        line_height = 0
-        for line in self._lines:
-            if line:
-                line_width, h = context.measure_text(line, font)
-                max_line_width = max(max_line_width, line_width)
-                line_height = h
-            else:
-                line_height = self.font_size + 8
-        
-        total_width = max_line_width + padding_x * 2
-        total_height = sum(
-            (context.measure_text(line, font)[1] if line else self.font_size + 8)
-            for line in self._lines
-        ) + padding_y * 2
-    else:
-        # 不换行或无宽度限制，单行显示
-        self._lines = [text_str]
-        measured_width, measured_height = context.measure_text(text_str, font)
-        total_width = measured_width + padding_x * 2
-        total_height = measured_height + padding_y * 2
-    
-    self._measured_size = (total_width, total_height)
-    return self._measured_size
-```
-
-**测量的关键点：**
-1. **传入正确的 context**：Window 在 begin_paint 后获得有效的图形上下文
-2. **更新 _lines 缓存**：根据新的 text 重新分行
-3. **更新 _measured_size 缓存**：保存测量结果供 layout 使用
-4. **递归测量**：确保所有子组件都被测量
+        # 【关键】布局+测量由 layout() 统一完成
+        # 组件在 layout() 中通过 renderer.measure_text() 进行精确测量
+        # 无需额外的预测量步骤
 
 ---
 
@@ -336,7 +243,7 @@ def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
     if self._measured_size:
         measured_width, measured_height = self._measured_size
     else:
-        # 如果没有测量过，使用估算值（Window 会在渲染前调用 measure_with_context）
+        # 如果没有测量过，使用估算值作为回退
         measured_width, measured_height = self.get_preferred_size()
     
     # 根据约束调整尺寸
@@ -394,7 +301,7 @@ def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
                     child.height = height
                 
                 # Window 设置根组件的位置为 (0, 0)
-                child.set_bounds(0, 0, width, height)
+                child.set_bounds_internal(0, 0, width, height)
                 
                 # 递归渲染子组件
                 self._render_component(child, context)
@@ -675,13 +582,11 @@ def text(self, value):
     self.mark_layout_dirty()
 ```
 
-### Q2: 为什么 layout 中不能调用 measure_with_context？
-
-**原因：** layout 方法只接收 `constraints`，没有 `context` 参数
+### Q2: layout 中如何进行文本精确测量？
 
 **解决：** 
-- Window 在渲染前统一调用 `measure_with_context(context)`
-- layout 中使用缓存的 `_measured_size`
+- 组件在 `layout()` 中通过 `window.renderer.measure_text()` 进行精确测量
+- 测量结果缓存在 `_measured_size` 中供渲染使用
 
 ### Q3: 如何避免一帧内多次重绘？
 

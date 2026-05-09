@@ -230,7 +230,7 @@ class Spinner(Component, Animatable):
             final_height = max(constraints.min_height, min(
                 self._size, constraints.max_height))
 
-            self.set_bounds(
+            self.set_bounds_internal(
                 self.x if hasattr(self, 'x') else 0,
                 self.y if hasattr(self, 'y') else 0,
                 final_width,
