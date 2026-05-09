@@ -41,6 +41,61 @@ T = TypeVar('T')
 # 全局依赖追踪上下文
 _current_owner: Optional['Owner'] = None
 
+# 批量更新控制
+_batch_depth: int = 0
+_batched_signals: Set['SignalNode'] = set()
+
+
+@contextmanager
+def batch():
+    """
+    批量更新上下文管理器
+
+    在 with 块中多次修改 signal，只会在退出时统一通知所有订阅者。
+    避免中间状态导致的不必要重复计算和副作用执行。
+
+    使用示例：
+        count, set_count = create_signal(0)
+        name, set_name = create_signal("")
+
+        with batch():
+            set_count(1)
+            set_name("hello")
+        # 退出时统一通知，effect 只执行一次
+    """
+    global _batch_depth
+    _batch_depth += 1
+    try:
+        yield
+    finally:
+        _batch_depth -= 1
+        if _batch_depth == 0:
+            _flush_batch()
+
+
+def _flush_batch():
+    """处理所有批量缓存的 signal 变更"""
+    global _batched_signals
+
+    if not _batched_signals:
+        return
+
+    # 收集所有受影响的 owner（去重）
+    all_owners: Set[Owner] = set()
+    for signal in _batched_signals:
+        all_owners.update(signal._owned)
+    _batched_signals.clear()
+
+    # 先标记所有 ComputedNode 为脏
+    for owner in all_owners:
+        if isinstance(owner, ComputedNode):
+            owner.mark_dirty()
+
+    # 再执行所有 EffectNode
+    for owner in list(all_owners):
+        if isinstance(owner, EffectNode):
+            owner.execute()
+
 
 class Owner:
     """
@@ -104,11 +159,24 @@ class SignalNode:
     
     def _notify(self):
         """通知所有订阅者"""
-        # 通知所有依赖此信号的 owners
-        for owner in list(self._owned):
+        if _batch_depth > 0:
+            _batched_signals.add(self)
+            return
+
+        self._notify_immediate()
+
+    def _notify_immediate(self):
+        """立即通知所有订阅者"""
+        all_owners = list(self._owned)
+
+        # 第一阶段：标记所有 ComputedNode 为脏
+        for owner in all_owners:
             if isinstance(owner, ComputedNode):
                 owner.mark_dirty()
-            elif isinstance(owner, EffectNode):
+
+        # 第二阶段：执行所有 EffectNode
+        for owner in all_owners:
+            if isinstance(owner, EffectNode):
                 owner.execute()
 
 
@@ -185,7 +253,7 @@ class ComputedNode(Owner, Generic[T]):
         self._compute_fn = compute_fn
         self._value: Optional[T] = None
         self._dirty = True
-        self._owners: Set[Owner] = set()  # 依赖此 computed 的 owners
+        self._computing = False
     
     def get_value(self) -> T:
         """获取值（在 Owner 上下文中调用时会建立依赖）"""
@@ -198,33 +266,49 @@ class ComputedNode(Owner, Generic[T]):
     
     def _add_owned(self, owner: Owner):
         """添加订阅者"""
-        self._owners.add(owner)
+        self._owned.add(owner)
     
     def _remove_owned(self, owner: Owner):
         """移除订阅者"""
-        self._owners.discard(owner)
+        self._owned.discard(owner)
     
     def _recompute(self):
         """重新计算值，并建立依赖关系"""
+        if self._computing:
+            raise RuntimeError(
+                "检测到循环依赖：Computed 在计算过程中再次访问自身。"
+                "请检查 computed 之间是否存在循环引用。"
+            )
+
         global _current_owner
-        
+
+        self._computing = True
+
         # 清除旧的依赖
         old_sources = self._sources.copy()
         self.clear_sources()
-        
+
         # 设置当前 owner，让 signal 可以追踪
         _current_owner = self
         try:
             self._value = self._compute_fn()
+        except:
+            # 计算失败，回滚依赖
+            self.clear_sources()
+            for source in old_sources:
+                source._add_owned(self)
+            self._sources = old_sources
+            raise
         finally:
             _current_owner = None
-        
+            self._computing = False
+
         self._dirty = False
-        
+
         # 从旧依赖中移除此 computed
         for source in old_sources - self._sources:
             source._remove_owned(self)
-        
+
         # 向新依赖注册此 computed
         for source in self._sources:
             source._add_owned(self)
@@ -233,11 +317,13 @@ class ComputedNode(Owner, Generic[T]):
         """标记为脏，下次访问时重新计算"""
         if not self._dirty:
             self._dirty = True
-            # 递归标记依赖此 computed 的其他 owners
-            for owner in self._owners:
+            # 两阶段传播：先标记所有 ComputedNode，再执行所有 EffectNode
+            all_owners = list(self._owned)
+            for owner in all_owners:
                 if isinstance(owner, ComputedNode):
                     owner.mark_dirty()
-                elif isinstance(owner, EffectNode):
+            for owner in all_owners:
+                if isinstance(owner, EffectNode):
                     owner.execute()
 
 
@@ -300,11 +386,11 @@ class EffectNode(Owner):
     def execute(self):
         """执行副作用函数"""
         global _current_owner
-        
-        # 清除旧的依赖
+
+        # 备份旧的依赖
         old_sources = self._sources.copy()
         self.clear_sources()
-        
+
         # 执行清理函数（如果有）
         if self._cleanup_fn:
             try:
@@ -312,21 +398,27 @@ class EffectNode(Owner):
             except Exception as e:
                 print(f"Error in effect cleanup: {e}")
             self._cleanup_fn = None
-        
+
         # 设置当前 owner，让 signal 可以追踪
         _current_owner = self
         try:
             result = self._fn()
-            # 如果返回了清理函数，保存它
             if callable(result):
                 self._cleanup_fn = result
+        except:
+            # 副作用执行失败，回滚依赖
+            self.clear_sources()
+            for source in old_sources:
+                source._add_owned(self)
+            self._sources = old_sources
+            raise
         finally:
             _current_owner = None
-        
+
         # 从旧依赖中移除此 effect
         for source in old_sources - self._sources:
             source._remove_owned(self)
-        
+
         # 向新依赖注册此 effect
         for source in self._sources:
             source._add_owned(self)
@@ -372,6 +464,35 @@ def create_effect(fn: Callable[[], None]) -> Callable[[], None]:
 signal = create_signal
 computed = create_computed
 effect = create_effect
+
+
+def untrack(fn: Callable[[], T]) -> T:
+    """
+    在读取 Signal/Computed 时不建立依赖追踪
+
+    用于在 effect 或 computed 中读取响应式值但不建立依赖关系。
+
+    使用示例：
+        count, set_count = create_signal(0)
+
+        create_effect(lambda: (
+            print(f"count: {count()}"),              # 建立依赖
+            print(f"count(untracked): {untrack(count)}")  # 不建立依赖
+        ))
+
+    Args:
+        fn: 要执行的函数
+
+    Returns:
+        函数的返回值
+    """
+    global _current_owner
+    saved_owner = _current_owner
+    _current_owner = None
+    try:
+        return fn()
+    finally:
+        _current_owner = saved_owner
 
 
 def is_reactive(value: Any) -> bool:
@@ -429,8 +550,11 @@ __all__ = [
     'create_signal',
     'create_computed', 
     'create_effect',
+    'batch',
     'is_reactive',      # ✅ 新增：判断是否是响应式
     'get_reactive_type', # ✅ 新增：获取响应式类型
+    # 工具函数
+    'untrack',
     # 别名
     'signal',
     'computed',
