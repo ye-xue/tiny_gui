@@ -44,7 +44,7 @@ class Input(Component):
         self.on_change = on_change
 
         # ✅ 输入类型处理（使用枚举）
-        self._input_type = self.convert_enum(input_type, InputType, InputType.TEXT)
+        self._input_type = self.convert_enum(input_type, InputType)
         self.password = (self._input_type == InputType.PASSWORD)
         self.readonly = False  # 可以通过属性设置
         self.multiline = (self._input_type == InputType.TEXTAREA)
@@ -110,7 +110,7 @@ class Input(Component):
     @input_type.setter
     def input_type(self, value: Union[InputType, str]):
         """设置输入类型（接受 InputType 枚举或字符串）"""
-        self._input_type = self.convert_enum(value, InputType, InputType.TEXT)
+        self._input_type = self.convert_enum(value, InputType)
         self.password = (self._input_type == InputType.PASSWORD)
         self.multiline = (self._input_type == InputType.TEXTAREA)
         self.request_repaint()
@@ -188,7 +188,7 @@ class Input(Component):
     
     def _get_size_config(self, size: Union[ComponentSize, str]) -> dict:
         """根据 ComponentSize 获取尺寸配置"""
-        size = self.convert_enum(size, ComponentSize, ComponentSize.DEFAULT)
+        size = self.convert_enum(size, ComponentSize)
 
         # 定义不同尺寸的配置
         size_configs = {

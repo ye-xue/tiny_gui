@@ -445,36 +445,44 @@ class Component:
         pass
 
     @staticmethod
-    def convert_enum(value, enum_class, default):
+    def convert_enum(value, enum_class):
         """
         通用的 Enum 转换方法
 
         将字符串或 Enum 值转换为指定的 Enum 类型。
-        如果转换失败，返回默认值并打印警告。
+        如果转换失败，抛出 ValueError 并列出所有可用的枚举值。
 
         Args:
             value: 要转换的值（可以是字符串或 Enum）
             enum_class: Enum 类
-            default: 默认值（Enum 实例）
 
         Returns:
             转换后的 Enum 值
+
+        Raises:
+            ValueError: 如果值无法转换为对应的 Enum 类型
 
         Example:
             from tiny_gui.ui.enums import ComponentType, ComponentSize
 
             # 字符串转 Enum
-            text_type = Component.convert_enum("primary", ComponentType, ComponentType.DEFAULT)
+            text_type = Component.convert_enum("primary", ComponentType)
 
             # Enum 直接返回
-            size = Component.convert_enum(ComponentSize.LARGE, ComponentSize, ComponentSize.DEFAULT)
+            size = Component.convert_enum(ComponentSize.LARGE, ComponentSize)
         """
+        if isinstance(value, enum_class):
+            return value
         if isinstance(value, str):
             try:
                 return enum_class(value.lower())
             except (ValueError, AttributeError):
-                return default
-        return value
+                pass
+        valid_values = [e.value for e in enum_class]
+        raise ValueError(
+            f"'{value}' 不是有效的 {enum_class.__name__} 值。"
+            f" 可用值: {valid_values}"
+        )
 
     def mount(self):
         """

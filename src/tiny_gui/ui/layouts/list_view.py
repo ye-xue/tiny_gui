@@ -32,8 +32,8 @@ class ListView(Component):
         super().__init__()
         self.spacing = spacing
         self.padding = padding
-        self._scroll_direction = self.convert_enum(scroll_direction, ScrollDirection, ScrollDirection.VERTICAL)
-        self._physics = self.convert_enum(physics, ScrollPhysics, ScrollPhysics.CLAMPING)
+        self._scroll_direction = self.convert_enum(scroll_direction, ScrollDirection)
+        self._physics = self.convert_enum(physics, ScrollPhysics)
         self.show_scrollbar = show_scrollbar
 
         self.scroll_offset = 0
@@ -61,7 +61,7 @@ class ListView(Component):
 
     @scroll_direction.setter
     def scroll_direction(self, value: Union[ScrollDirection, str]):
-        self._scroll_direction = self.convert_enum(value, ScrollDirection, ScrollDirection.VERTICAL)
+        self._scroll_direction = self.convert_enum(value, ScrollDirection)
 
     @property
     def physics(self) -> ScrollPhysics:
@@ -69,7 +69,7 @@ class ListView(Component):
 
     @physics.setter
     def physics(self, value: Union[ScrollPhysics, str]):
-        self._physics = self.convert_enum(value, ScrollPhysics, ScrollPhysics.CLAMPING)
+        self._physics = self.convert_enum(value, ScrollPhysics)
 
     def get_preferred_size(self) -> Tuple[int, int]:
         if not self._children:

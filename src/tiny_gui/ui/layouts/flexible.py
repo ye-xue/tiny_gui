@@ -31,7 +31,7 @@ class Flexible(Component):
                  fit: Union[FlexFit, str] = FlexFit.LOOSE):
         super().__init__()
         self.flex = flex
-        self._fit = self.convert_enum(fit, FlexFit, FlexFit.LOOSE)
+        self._fit = self.convert_enum(fit, FlexFit)
         if child:
             self.add_child(child)
 
@@ -41,7 +41,7 @@ class Flexible(Component):
 
     @fit.setter
     def fit(self, value: Union[FlexFit, str]):
-        self._fit = self.convert_enum(value, FlexFit, FlexFit.LOOSE)
+        self._fit = self.convert_enum(value, FlexFit)
 
     def get_preferred_size(self) -> Tuple[int, int]:
         if self._children:

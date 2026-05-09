@@ -116,8 +116,8 @@ class Stack(Component):
                  clip_behavior: bool = False,
                  child: Component = None):
         super().__init__()
-        self._alignment = self.convert_enum(alignment, StackAlignment, StackAlignment.TOP_LEFT)
-        self._fit = self.convert_enum(fit, StackFit, StackFit.LOOSE)
+        self._alignment = self.convert_enum(alignment, StackAlignment)
+        self._fit = self.convert_enum(fit, StackFit)
         self.clip_behavior = clip_behavior
 
         if child is not None:
@@ -132,7 +132,7 @@ class Stack(Component):
 
     @alignment.setter
     def alignment(self, value: Union[StackAlignment, str]):
-        self._alignment = self.convert_enum(value, StackAlignment, StackAlignment.TOP_LEFT)
+        self._alignment = self.convert_enum(value, StackAlignment)
 
     @property
     def fit(self) -> StackFit:
@@ -140,7 +140,7 @@ class Stack(Component):
 
     @fit.setter
     def fit(self, value: Union[StackFit, str]):
-        self._fit = self.convert_enum(value, StackFit, StackFit.LOOSE)
+        self._fit = self.convert_enum(value, StackFit)
 
     def get_preferred_size(self) -> Tuple[int, int]:
         if not self._children:

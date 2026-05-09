@@ -40,8 +40,8 @@ class Wrap(Component):
         super().__init__()
         self.spacing = spacing
         self.run_spacing = run_spacing
-        self._alignment = self.convert_enum(alignment, WrapAlignment, WrapAlignment.START)
-        self._cross_axis_align = self.convert_enum(cross_axis_align, CrossAxisAlignment, CrossAxisAlignment.START)
+        self._alignment = self.convert_enum(alignment, WrapAlignment)
+        self._cross_axis_align = self.convert_enum(cross_axis_align, CrossAxisAlignment)
 
         if child is not None:
             self.add_child(child)
@@ -55,7 +55,7 @@ class Wrap(Component):
 
     @alignment.setter
     def alignment(self, value: Union[WrapAlignment, str]):
-        self._alignment = self.convert_enum(value, WrapAlignment, WrapAlignment.START)
+        self._alignment = self.convert_enum(value, WrapAlignment)
 
     @property
     def cross_axis_align(self) -> CrossAxisAlignment:
@@ -63,7 +63,7 @@ class Wrap(Component):
 
     @cross_axis_align.setter
     def cross_axis_align(self, value: Union[CrossAxisAlignment, str]):
-        self._cross_axis_align = self.convert_enum(value, CrossAxisAlignment, CrossAxisAlignment.START)
+        self._cross_axis_align = self.convert_enum(value, CrossAxisAlignment)
 
     def get_preferred_size(self) -> Tuple[int, int]:
         if not self._children:

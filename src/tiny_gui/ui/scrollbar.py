@@ -177,7 +177,7 @@ class Scrollbar(Component):
 
     @orientation.setter
     def orientation(self, value: Union[ScrollDirection, str]):
-        self._orientation = self.convert_enum(value, ScrollDirection, ScrollDirection.VERTICAL)
+        self._orientation = self.convert_enum(value, ScrollDirection)
 
     def get_preferred_size(self) -> tuple:
         """获取首选大小"""

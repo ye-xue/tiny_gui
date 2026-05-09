@@ -349,7 +349,7 @@ Button(text="确认", type="primay")  # 拼写错误！
 
 ```python
 # ✅ 正确：组件内部用枚举比较
-self._type = self.convert_enum(type, ComponentType, ComponentType.DEFAULT)
+self._type = self.convert_enum(type, ComponentType)
 if self._type == ComponentType.PRIMARY:
     # 处理主要类型逻辑
 

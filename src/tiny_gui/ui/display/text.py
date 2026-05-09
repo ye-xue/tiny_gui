@@ -43,8 +43,7 @@ class Text(Component):
 
     @size.setter
     def size(self, value):
-        self._size = self.convert_enum(
-            value, ComponentSize, ComponentSize.DEFAULT)
+        self._size = self.convert_enum(value, ComponentSize)
         self.request_layout()  # ← 已包含 _trigger_repaint()
 
     @property
@@ -53,8 +52,7 @@ class Text(Component):
 
     @type.setter
     def type(self, value):
-        self._type = self.convert_enum(
-            value, ComponentType, ComponentType.DEFAULT)
+        self._type = self.convert_enum(value, ComponentType)
         self.request_repaint()
 
     @property

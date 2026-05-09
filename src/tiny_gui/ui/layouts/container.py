@@ -64,7 +64,7 @@ class Container(Component):
         self.border_color = border_color
         self.border_width = border_width
         self.border_radius = border_radius
-        self._alignment = self.convert_enum(alignment, ContainerAlignment, ContainerAlignment.CENTER)
+        self._alignment = self.convert_enum(alignment, ContainerAlignment)
 
         if child:
             self.add_child(child)
@@ -75,7 +75,7 @@ class Container(Component):
 
     @alignment.setter
     def alignment(self, value: Union[ContainerAlignment, str]):
-        self._alignment = self.convert_enum(value, ContainerAlignment, ContainerAlignment.CENTER)
+        self._alignment = self.convert_enum(value, ContainerAlignment)
 
     def get_preferred_size(self) -> Tuple[int, int]:
         if not self._children:

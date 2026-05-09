@@ -53,7 +53,7 @@ class Message(Component):
         super().__init__(renderer=renderer, padding=padding, spacing=spacing)
         
         self.duration = duration
-        self._position = self.convert_enum(position, MessagePosition, MessagePosition.TOP)
+        self._position = self.convert_enum(position, MessagePosition)
         self.max_count = max_count
         self.message_spacing = spacing  # 消息之间的垂直间距
         self.default_closable = closable  # 默认是否显示关闭按钮
@@ -85,7 +85,7 @@ class Message(Component):
 
     @position.setter
     def position(self, value: Union[MessagePosition, str]):
-        self._position = self.convert_enum(value, MessagePosition, MessagePosition.TOP)
+        self._position = self.convert_enum(value, MessagePosition)
 
     def show(self, content: str, type: Union[MessageType, str] = MessageType.INFO, duration: int = None, closable: bool = None) -> int:
         """
@@ -105,7 +105,7 @@ class Message(Component):
         message_id = self._message_id_counter
         
         # 转换为枚举
-        msg_type = self.convert_enum(type, MessageType, MessageType.INFO)
+        msg_type = self.convert_enum(type, MessageType)
         
         msg = {
             "id": message_id,

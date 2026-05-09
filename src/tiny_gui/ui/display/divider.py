@@ -31,7 +31,7 @@ class Divider(Component):
     ):
         super().__init__(renderer=renderer, padding=padding, spacing=spacing)
         self.text = text
-        self._direction = self.convert_enum(direction, DividerDirection, DividerDirection.HORIZONTAL)
+        self._direction = self.convert_enum(direction, DividerDirection)
         self.dashed = dashed  # 是否虚线
         
         # ✅ 使用传入参数或主题默认值（逻辑像素）
@@ -46,7 +46,7 @@ class Divider(Component):
 
     @direction.setter
     def direction(self, value: Union[DividerDirection, str]):
-        self._direction = self.convert_enum(value, DividerDirection, DividerDirection.HORIZONTAL)
+        self._direction = self.convert_enum(value, DividerDirection)
         self.request_layout()
     
     def get_preferred_size(self) -> Tuple[int, int]:

@@ -49,8 +49,7 @@ class Button(Component):
 
     @type.setter
     def type(self, value: ComponentType):
-        self._type = self.convert_enum(
-            value, ComponentType, ComponentType.DEFAULT)
+        self._type = self.convert_enum(value, ComponentType)
 
     @property
     def size(self) -> ComponentSize:
@@ -58,8 +57,7 @@ class Button(Component):
 
     @size.setter
     def size(self, value: ComponentSize):
-        self._size = self.convert_enum(
-            value, ComponentSize, ComponentSize.DEFAULT)
+        self._size = self.convert_enum(value, ComponentSize)
 
     @property
     def height(self) -> int:

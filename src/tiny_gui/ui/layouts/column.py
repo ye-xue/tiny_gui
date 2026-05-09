@@ -44,9 +44,9 @@ class Column(Component):
         actual_padding = padding if padding is not None else DesignTokens.spacing.SPACING_2
 
         super().__init__()
-        self._main_axis_align = self.convert_enum(main_axis_align, MainAxisAlignment, MainAxisAlignment.START)
-        self._cross_axis_align = self.convert_enum(cross_axis_align, CrossAxisAlignment, CrossAxisAlignment.START)
-        self._main_axis_size = self.convert_enum(main_axis_size, MainAxisSize, MainAxisSize.MIN)
+        self._main_axis_align = self.convert_enum(main_axis_align, MainAxisAlignment)
+        self._cross_axis_align = self.convert_enum(cross_axis_align, CrossAxisAlignment)
+        self._main_axis_size = self.convert_enum(main_axis_size, MainAxisSize)
         self.spacing = actual_spacing
         self.padding = actual_padding
 
@@ -62,7 +62,7 @@ class Column(Component):
 
     @main_axis_align.setter
     def main_axis_align(self, value: Union[MainAxisAlignment, str]):
-        self._main_axis_align = self.convert_enum(value, MainAxisAlignment, MainAxisAlignment.START)
+        self._main_axis_align = self.convert_enum(value, MainAxisAlignment)
 
     @property
     def cross_axis_align(self) -> CrossAxisAlignment:
@@ -70,7 +70,7 @@ class Column(Component):
 
     @cross_axis_align.setter
     def cross_axis_align(self, value: Union[CrossAxisAlignment, str]):
-        self._cross_axis_align = self.convert_enum(value, CrossAxisAlignment, CrossAxisAlignment.START)
+        self._cross_axis_align = self.convert_enum(value, CrossAxisAlignment)
 
     @property
     def main_axis_size(self) -> MainAxisSize:
@@ -78,7 +78,7 @@ class Column(Component):
 
     @main_axis_size.setter
     def main_axis_size(self, value: Union[MainAxisSize, str]):
-        self._main_axis_size = self.convert_enum(value, MainAxisSize, MainAxisSize.MIN)
+        self._main_axis_size = self.convert_enum(value, MainAxisSize)
 
     def get_preferred_size(self) -> Tuple[int, int]:
         if not self._children:
