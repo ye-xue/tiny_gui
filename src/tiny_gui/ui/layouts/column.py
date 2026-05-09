@@ -7,7 +7,7 @@ from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
 from .flexible import Flexible
-from .enums import MainAxisAlignment, CrossAxisAlignment, MainAxisSize
+from ..enums import MainAxisAlignment, CrossAxisAlignment, MainAxisSize
 
 
 class Column(Component):
@@ -164,7 +164,7 @@ class Column(Component):
                 alloc = int(remaining_height * fc.flex / total_flex) if total_flex > 0 else 0
                 allocated_heights.append(alloc)
 
-            from .enums import FlexFit
+            from ..enums import FlexFit
             for idx, fc in enumerate(flex_children):
                 alloc_h = allocated_heights[idx]
                 child_constraints = BoxConstraints(

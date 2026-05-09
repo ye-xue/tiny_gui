@@ -7,7 +7,7 @@ from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
 from .flexible import Flexible
-from .enums import MainAxisAlignment, CrossAxisAlignment, MainAxisSize
+from ..enums import MainAxisAlignment, CrossAxisAlignment, MainAxisSize
 
 
 class Row(Component):
@@ -166,7 +166,7 @@ class Row(Component):
                 alloc = int(remaining_width * fc.flex / total_flex) if total_flex > 0 else 0
                 allocated_widths.append(alloc)
 
-            from .enums import FlexFit
+            from ..enums import FlexFit
             for idx, fc in enumerate(flex_children):
                 alloc_w = allocated_widths[idx]
                 child_constraints = BoxConstraints(

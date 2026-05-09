@@ -6,7 +6,7 @@ from typing import List, Optional, Tuple, Union
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
-from .enums import ScrollDirection, ScrollPhysics
+from ..enums import ScrollDirection, ScrollPhysics
 
 
 class ListView(Component):
@@ -44,7 +44,7 @@ class ListView(Component):
         if show_scrollbar:
             from ..scrollbar import Scrollbar
             self.scrollbar = Scrollbar(
-                orientation=scroll_direction if isinstance(scroll_direction, str) else scroll_direction.value,
+                orientation=self._scroll_direction,
                 on_scroll=self._on_scrollbar_scroll
             )
             self.add_child(self.scrollbar)

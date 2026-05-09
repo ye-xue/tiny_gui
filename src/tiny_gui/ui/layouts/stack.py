@@ -5,7 +5,7 @@ Stack 堆叠布局组件 + Positioned 定位组件
 from typing import List, Optional, Tuple, Union
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext
-from .enums import StackAlignment, StackFit
+from ..enums import StackAlignment, StackFit
 
 
 class Positioned(Component):

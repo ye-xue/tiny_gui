@@ -2,12 +2,13 @@
 Divider 组件
 """
 
-from typing import List, Optional, Tuple, Callable, Any
+from typing import List, Optional, Tuple, Callable, Any, Union
 from ..core import Component, BoxConstraints
 from ...platform import PlatformRenderer, PlatformWindowManager
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...theme import DesignTokens
+from ..enums import DividerDirection
 
 
 class Divider(Component):
@@ -16,7 +17,7 @@ class Divider(Component):
     def __init__(
         self, 
         text: str = "", 
-        direction: str = "horizontal",
+        direction: Union[DividerDirection, str] = DividerDirection.HORIZONTAL,
         dashed: bool = False,
         # ✅ 所有主题参数都可以自定义
         line_width: int = None,
@@ -30,7 +31,7 @@ class Divider(Component):
     ):
         super().__init__(renderer=renderer, padding=padding, spacing=spacing)
         self.text = text
-        self.direction = direction  # 'horizontal' 或 'vertical'
+        self._direction = self.convert_enum(direction, DividerDirection, DividerDirection.HORIZONTAL)
         self.dashed = dashed  # 是否虚线
         
         # ✅ 使用传入参数或主题默认值（逻辑像素）
@@ -38,10 +39,19 @@ class Divider(Component):
         self.margin_vertical = margin_vertical if margin_vertical is not None else DesignTokens.spacing.SPACING_4
         self.margin_horizontal = margin_horizontal if margin_horizontal is not None else DesignTokens.spacing.SPACING_3
         self.custom_line_color = line_color
+
+    @property
+    def direction(self) -> DividerDirection:
+        return self._direction
+
+    @direction.setter
+    def direction(self, value: Union[DividerDirection, str]):
+        self._direction = self.convert_enum(value, DividerDirection, DividerDirection.HORIZONTAL)
+        self.request_layout()
     
     def get_preferred_size(self) -> Tuple[int, int]:
         """分割线首选大小（逻辑像素）"""
-        if self.direction == "horizontal":
+        if self._direction == DividerDirection.HORIZONTAL:
             # 水平分割线：宽度自适应，高度固定（需要足够空间显示文字）
             # 高度 = 字体大小 + 上下间距
             font_height = DesignTokens.typography.FONT_SIZE_XS
@@ -61,7 +71,7 @@ class Divider(Component):
             line_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_base)
         line_color = Color.from_tuple(line_color_rgb)
         
-        if self.direction == "horizontal":
+        if self._direction == DividerDirection.HORIZONTAL:
             self._render_horizontal(context, line_color)
         else:
             self._render_vertical(context, line_color)

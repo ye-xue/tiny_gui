@@ -5,7 +5,7 @@ Wrap 自动换行布局组件（Flutter Wrap）
 from typing import List, Optional, Tuple, Union
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext
-from .enums import WrapAlignment, CrossAxisAlignment
+from ..enums import WrapAlignment, CrossAxisAlignment
 
 
 class Wrap(Component):

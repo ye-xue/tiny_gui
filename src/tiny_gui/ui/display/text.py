@@ -3,11 +3,11 @@ Text 组件
 """
 
 from typing import List, Optional, Tuple, Callable, Any, Union
-from enum import Enum
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
-from ...theme import DesignTokens, ComponentSize, ComponentType
+from ...theme import DesignTokens
+from ..enums import ComponentSize, ComponentType
 
 
 class Text(Component):

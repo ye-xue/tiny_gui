@@ -9,7 +9,7 @@ from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
 from ...theme import DesignTokens
-from ...theme.tokens import ComponentSize
+from ..enums import ComponentSize, InputType
 
 
 class Input(Component):
@@ -22,8 +22,8 @@ class Input(Component):
         font_size: int = None,
         max_length: int = 0,
         on_change: Callable = None,
-        # ✅ 输入类型: 'text' | 'password' | 'textarea'
-        input_type: str = 'text',
+        # ✅ 输入类型（使用 InputType 枚举）
+        input_type: Union[InputType, str] = InputType.TEXT,
         # ✅ 组件尺寸（基于ComponentSize枚举）
         size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
         # ✅ 所有主题参数都可以自定义（优先级高于size）
@@ -37,18 +37,18 @@ class Input(Component):
         spacing: int = 10
     ):
         super().__init__(renderer=renderer, padding=padding, spacing=spacing)
-        
+
         self.text = text
         self.placeholder = placeholder
         self.max_length = max_length  # 0 表示无限制
         self.on_change = on_change
-        
-        # ✅ 输入类型处理
-        self.input_type = input_type  # 'text' | 'password' | 'textarea'
-        self.password = (input_type == 'password')  # 兼容旧代码
+
+        # ✅ 输入类型处理（使用枚举）
+        self._input_type = self.convert_enum(input_type, InputType, InputType.TEXT)
+        self.password = (self._input_type == InputType.PASSWORD)
         self.readonly = False  # 可以通过属性设置
-        self.multiline = (input_type == 'textarea')  # 多行模式
-        
+        self.multiline = (self._input_type == InputType.TEXTAREA)
+
         # ✅ 根据 ComponentSize 设置默认值
         size_config = self._get_size_config(size)
         
@@ -102,6 +102,19 @@ class Input(Component):
         self._last_click_pos = -1
         self._click_count = 0  # ✅ 点击计数（用于三击检测）
     
+    @property
+    def input_type(self) -> InputType:
+        """获取输入类型（返回 InputType 枚举）"""
+        return self._input_type
+
+    @input_type.setter
+    def input_type(self, value: Union[InputType, str]):
+        """设置输入类型（接受 InputType 枚举或字符串）"""
+        self._input_type = self.convert_enum(value, InputType, InputType.TEXT)
+        self.password = (self._input_type == InputType.PASSWORD)
+        self.multiline = (self._input_type == InputType.TEXTAREA)
+        self.request_repaint()
+
     def on_focus(self):
         """获得焦点时的回调"""
         self.focused = True
@@ -174,24 +187,9 @@ class Input(Component):
         return str(self.text)
     
     def _get_size_config(self, size: Union[ComponentSize, str]) -> dict:
-        """
-        根据 ComponentSize 获取尺寸配置
-        
-        Args:
-            size: 组件尺寸枚举或字符串
-            
-        Returns:
-            包含 height, padding_x, padding_y, font_size 的字典
-        """
-        # 处理字符串类型
-        if isinstance(size, str):
-            size_map = {
-                'small': ComponentSize.SMALL,
-                'default': ComponentSize.DEFAULT,
-                'large': ComponentSize.LARGE,
-            }
-            size = size_map.get(size.lower(), ComponentSize.DEFAULT)
-        
+        """根据 ComponentSize 获取尺寸配置"""
+        size = self.convert_enum(size, ComponentSize, ComponentSize.DEFAULT)
+
         # 定义不同尺寸的配置
         size_configs = {
             ComponentSize.SMALL: {

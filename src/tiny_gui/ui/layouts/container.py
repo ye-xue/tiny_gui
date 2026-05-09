@@ -5,7 +5,7 @@ Container 布局组件
 from typing import List, Optional, Tuple, Union
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext
-from .enums import ContainerAlignment
+from ..enums import ContainerAlignment
 
 
 class Container(Component):

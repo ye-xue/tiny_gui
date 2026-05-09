@@ -11,7 +11,7 @@ import os
 # 添加src目录到路径
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src'))
 
-from tiny_gui.theme import ComponentSize
+from tiny_gui.ui.enums import ComponentSize
 from tiny_gui.ui import Button
 
 

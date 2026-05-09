@@ -11,7 +11,7 @@ Expanded: 子组件必须填满分配的空间（Flexible + fit='fill'）
 from typing import Optional, Tuple, Union
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext
-from .enums import FlexFit
+from ..enums import FlexFit
 
 
 class Flexible(Component):

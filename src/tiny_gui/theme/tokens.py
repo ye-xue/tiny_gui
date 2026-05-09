@@ -7,66 +7,6 @@
 """
 
 from typing import Tuple
-from enum import Enum
-
-
-# ==================== 组件类型枚举 (Component Type Enum) ====================
-
-class ComponentType(Enum):
-    """
-    组件类型枚举 - 用于按钮、标签等组件的类型定义
-    
-    用于限制类型名称，避免拼写错误，并提供更好的类型提示。
-    
-    使用示例：
-        from tiny_gui.theme.tokens import ComponentType
-        from tiny_gui.ui import Button
-        
-        # ✅ 推荐方式：直接使用 Enum（函数签名直接接收 ComponentType）
-        Button(text="确认", type=ComponentType.PRIMARY)
-        Button(text="取消", type=ComponentType.DEFAULT)
-        
-        # 类型比较（直接使用 Enum，不需要 .value）
-        if button_type == ComponentType.DANGER:
-            print("这是危险操作按钮")
-        
-        # 内部存储的也是 Enum，方便比较和判断
-        btn = Button(text="测试", type=ComponentType.SUCCESS)
-        if btn.button_type == ComponentType.SUCCESS:
-            print("匹配成功")
-    """
-    DEFAULT = 'default'   # 默认类型
-    PRIMARY = 'primary'   # 主要类型
-    SUCCESS = 'success'   # 成功类型
-    WARNING = 'warning'   # 警告类型
-    DANGER = 'danger'     # 危险类型
-    INFO = 'info'         # 信息类型
-
-
-# ==================== 组件尺寸枚举 (Component Size Enum) ====================
-
-class ComponentSize(Enum):
-    """
-    组件尺寸枚举 - 用于按钮、输入框等组件的尺寸定义
-    
-    用于限制尺寸名称，避免拼写错误，并提供更好的类型提示。
-    
-    使用示例：
-        from tiny_gui.theme.tokens import ComponentSize
-        from tiny_gui.ui import Button
-        
-        # ✅ 推荐方式：直接使用 Enum
-        Button(text="小按钮", size=ComponentSize.SMALL)
-        Button(text="默认按钮", size=ComponentSize.DEFAULT)
-        Button(text="大按钮", size=ComponentSize.LARGE)
-        
-        # 尺寸比较
-        if button_size == ComponentSize.LARGE:
-            print("这是大尺寸按钮")
-    """
-    SMALL = 'small'     # 小尺寸
-    DEFAULT = 'default' # 默认尺寸
-    LARGE = 'large'     # 大尺寸
 
 
 # ==================== 颜色系统 (Color System) ====================

@@ -3,14 +3,14 @@ Button 组件 - 基于设计令牌系统
 """
 
 from typing import List, Optional, Tuple, Callable, Any, Union
-from enum import Enum
 import math
 from ..core import Component, BoxConstraints
 from ...platform import PlatformRenderer, PlatformWindowManager
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
-from ...theme import DesignTokens, ComponentType, ComponentSize
+from ...theme import DesignTokens
+from ..enums import ComponentType, ComponentSize
 from .text import Text
 
 

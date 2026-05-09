@@ -11,12 +11,16 @@ UI组件系统
 """
 
 from .core import Component, BoxConstraints
-from .layouts import (
-    Column, Row, SizedBox, Container, ListView,
-    Stack, Positioned, Flexible, Expanded, Wrap, Spacer, Center,
+from .enums import (
+    ComponentType, ComponentSize, DividerDirection,
+    MessageType, MessagePosition, InputType,
     MainAxisAlignment, CrossAxisAlignment, MainAxisSize,
     StackFit, StackAlignment, WrapAlignment, FlexFit,
     ContainerAlignment, ScrollDirection, ScrollPhysics,
+)
+from .layouts import (
+    Column, Row, SizedBox, Container, ListView,
+    Stack, Positioned, Flexible, Expanded, Wrap, Spacer, Center,
 )
 from .form import Input, TextField
 from .display import Button, Text, Divider
@@ -34,17 +38,12 @@ __all__ = [
     'Column', 'Row', 'SizedBox', 'Container', 'ListView',
     'Stack', 'Positioned', 'Flexible', 'Expanded', 'Wrap', 'Spacer', 'Center',
 
-    # 布局枚举
-    'MainAxisAlignment',
-    'CrossAxisAlignment',
-    'MainAxisSize',
-    'StackFit',
-    'StackAlignment',
-    'WrapAlignment',
-    'FlexFit',
-    'ContainerAlignment',
-    'ScrollDirection',
-    'ScrollPhysics',
+    # UI 枚举
+    'ComponentType', 'ComponentSize', 'DividerDirection',
+    'MessageType', 'MessagePosition', 'InputType',
+    'MainAxisAlignment', 'CrossAxisAlignment', 'MainAxisSize',
+    'StackFit', 'StackAlignment', 'WrapAlignment', 'FlexFit',
+    'ContainerAlignment', 'ScrollDirection', 'ScrollPhysics',
 
     # 表单组件
     'Input', 'TextField',

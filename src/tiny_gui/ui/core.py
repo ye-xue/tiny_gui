@@ -461,7 +461,7 @@ class Component:
             转换后的 Enum 值
 
         Example:
-            from tiny_gui.theme import ComponentType, ComponentSize
+            from tiny_gui.ui.enums import ComponentType, ComponentSize
 
             # 字符串转 Enum
             text_type = Component.convert_enum("primary", ComponentType, ComponentType.DEFAULT)

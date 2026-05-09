@@ -3,10 +3,11 @@
 提供可视化的滚动条UI
 """
 
-from typing import Optional, Callable
+from typing import Optional, Callable, Union
 from ..ui.core import Component, BoxConstraints
 from ..platform.rendering import IGraphicsContext, Rect, Color, Font
 from ..theme import DesignTokens
+from .enums import ScrollDirection
 
 
 class ScrollThumb(Component):
@@ -51,7 +52,7 @@ class ScrollThumb(Component):
                 
                 self.scrollbar.drag_start_offset = self.scrollbar.scroll_offset
                 
-                if self.scrollbar.orientation == 'vertical':
+                if self.scrollbar.orientation == ScrollDirection.VERTICAL:
                     self.scrollbar.drag_start_pos = local_y
                     self.scrollbar.drag_thumb_start_pos = 0
                 else:
@@ -75,7 +76,7 @@ class ScrollThumb(Component):
                 local_x = mouse_data.x - self.scrollbar._absolute_x
                 local_y = mouse_data.y - self.scrollbar._absolute_y
                 
-                if self.scrollbar.orientation == 'vertical':
+                if self.scrollbar.orientation == ScrollDirection.VERTICAL:
                     track_height = self.scrollbar.height
                     thumb_height = self.height
                     available_track = track_height - thumb_height
@@ -134,14 +135,15 @@ class Scrollbar(Component):
     """
     
     def __init__(self, 
-                 orientation: str = 'vertical',
+                 orientation: Union[ScrollDirection, str] = ScrollDirection.VERTICAL,
                  scroll_offset: int = 0,
                  max_scroll: int = 0,
                  viewport_size: int = 0,
                  content_size: int = 0,
                  on_scroll: Optional[Callable[[int], None]] = None):
         super().__init__()
-        self.orientation = orientation
+        self._orientation = ScrollDirection.VERTICAL
+        self.orientation = orientation  # 使用 setter
         self.scroll_offset = scroll_offset
         self.max_scroll = max_scroll
         self.viewport_size = viewport_size
@@ -168,17 +170,25 @@ class Scrollbar(Component):
         self.fixed_size = 12  # 滚动条的固定尺寸（垂直时为宽度，水平时为高度）
         self.min_thumb_size = 20  # 最小滑块大小
         self.hovered = False
-    
+
+    @property
+    def orientation(self) -> ScrollDirection:
+        return self._orientation
+
+    @orientation.setter
+    def orientation(self, value: Union[ScrollDirection, str]):
+        self._orientation = self.convert_enum(value, ScrollDirection, ScrollDirection.VERTICAL)
+
     def get_preferred_size(self) -> tuple:
         """获取首选大小"""
-        if self.orientation == 'vertical':
+        if self._orientation == ScrollDirection.VERTICAL:
             return (self.fixed_size, 100)
         else:
             return (100, self.fixed_size)
-    
+
     def layout(self, constraints: BoxConstraints) -> tuple:
         """布局滚动条"""
-        if self.orientation == 'vertical':
+        if self._orientation == ScrollDirection.VERTICAL:
             width = min(self.fixed_size, constraints.max_width)
             height = constraints.max_height if constraints.max_height != float('inf') else 100
         else:
@@ -209,8 +219,7 @@ class Scrollbar(Component):
             self.thumb_component.height = 0
             return
         
-        if self.orientation == 'vertical':
-            # 垂直滚动条
+        if self._orientation == ScrollDirection.VERTICAL:
             # ✅ 使用保存的视口大小，而不是self.height（可能被layout覆盖）
             track_height = self.saved_viewport_size if self.saved_viewport_size > 0 else self.height
             thumb_height_ratio = self.viewport_size / self.content_size

@@ -194,7 +194,7 @@ class Column(Component):
 
 4. **最佳实践**
    - 不要在组件中手动计算绝对坐标，使用 `get_absolute_position()`
-   - 如果修改了 `mouse_data`，必须立即恢复原始值
+   - **禁止修改 `event.mouse` 或 `mouse_data`**，使用 `event.mouse.x/y` 配合 `get_absolute_position()` 自行计算本地坐标
    - 合理使用 `stop_propagation()`，只在确实需要时停止冒泡
 
 ---
@@ -231,7 +231,14 @@ class Column(Component):
 - [ ] 使用 `get_absolute_position()` 获取组件绝对位置
 - [ ] 将窗口坐标转换为本地坐标：`local_x = event.mouse.x - abs_x`
 - [ ] 不在组件中手动遍历父组件链计算绝对坐标
-- [ ] 如果修改了 `mouse_data`，必须立即恢复原始值
+- [ ] **禁止修改 `event.mouse` 或 `mouse_data`**，应自行计算本地坐标
+
+### Enum 枚举使用
+- [ ] 所有文本型参数使用 `Union[Enum, str]` 类型标注
+- [ ] 组件内部使用 `self._xxx` 存储枚举，通过 property 暴露
+- [ ] 构造器和 setter 中使用 `self.convert_enum()` 统一转换
+- [ ] 组件内部比较使用枚举（如 `self._type == ComponentType.PRIMARY`），不使用字符串
+- [ ] 新的枚举统一添加到 `src/tiny_gui/ui/enums.py`
 
 ---
 
@@ -275,41 +282,90 @@ self.request_repaint()
 
 ## Enum 使用规范
 
-### 组件类型枚举 (ComponentType)
+所有 UI 组件的枚举统一存放在 `tiny_gui.ui.enums`，通过 `tiny_gui.ui` 对外 re-export。
+枚举与设计令牌（`DesignTokens`）分离，互不依赖。
 
-使用 `ComponentType` 枚举来定义组件的类型，避免字符串拼写错误。
+### 统一导入路径
 
 ```python
-from tiny_gui.theme import ComponentType
+from tiny_gui.ui.enums import ComponentType, ComponentSize, DividerDirection
+from tiny_gui.ui.enums import MainAxisAlignment, CrossAxisAlignment, ScrollDirection
+from tiny_gui.ui.enums import MessageType, MessagePosition, InputType
 
-# ✅ 推荐方式：直接使用 Enum
+# 或者通过 tiny_gui.ui 导入（已 re-export）
+from tiny_gui.ui import ComponentType, ComponentSize
+
+# ❌ 错误路径（已移除）
+# from tiny_gui.theme import ComponentType       # 不再可用
+# from tiny_gui.theme.tokens import ComponentSize  # 不再可用
+```
+
+### 全部可用枚举一览
+
+| 类别 | 枚举 | 取值 | 适用组件 |
+|:---|:---|:---|:---|
+| 组件类型 | `ComponentType` | `DEFAULT`, `PRIMARY`, `SUCCESS`, `WARNING`, `DANGER`, `INFO` | Button, Text 等 |
+| 组件尺寸 | `ComponentSize` | `SMALL`, `DEFAULT`, `LARGE` | Button, Input, Text 等 |
+| 分割线方向 | `DividerDirection` | `HORIZONTAL`, `VERTICAL` | Divider |
+| 消息类型 | `MessageType` | `SUCCESS`, `WARNING`, `ERROR`, `INFO` | Message |
+| 消息位置 | `MessagePosition` | `TOP`, `BOTTOM` | Message |
+| 输入类型 | `InputType` | `TEXT`, `PASSWORD`, `TEXTAREA` | Input |
+| 主轴对齐 | `MainAxisAlignment` | `START`, `CENTER`, `END`, `SPACE_BETWEEN`, `SPACE_AROUND`, `SPACE_EVENLY` | Row, Column |
+| 交叉轴对齐 | `CrossAxisAlignment` | `START`, `CENTER`, `END`, `STRETCH` | Row, Column, Wrap |
+| 主轴尺寸 | `MainAxisSize` | `MIN`, `MAX` | Row, Column |
+| Stack 适配 | `StackFit` | `LOOSE`, `EXPAND` | Stack |
+| Stack 对齐 | `StackAlignment` | `TOP_LEFT`, `TOP_CENTER`, `TOP_RIGHT`, `CENTER_LEFT`, `CENTER`, `CENTER_RIGHT`, `BOTTOM_LEFT`, `BOTTOM_CENTER`, `BOTTOM_RIGHT` | Stack |
+| Wrap 对齐 | `WrapAlignment` | `START`, `CENTER`, `END`, `SPACE_BETWEEN`, `SPACE_AROUND`, `SPACE_EVENLY` | Wrap |
+| Flexible 适配 | `FlexFit` | `LOOSE`, `FILL` | Flexible, Expanded |
+| Container 对齐 | `ContainerAlignment` | `TOP_LEFT`, `TOP_CENTER`, `TOP_RIGHT`, `CENTER_LEFT`, `CENTER`, `CENTER_RIGHT`, `BOTTOM_LEFT`, `BOTTOM_CENTER`, `BOTTOM_RIGHT` | Container |
+| 滚动方向 | `ScrollDirection` | `VERTICAL`, `HORIZONTAL` | ListView, Scrollbar |
+| 滚动效果 | `ScrollPhysics` | `CLAMPING` | ListView |
+
+### 使用方式
+
+组件接受 `Union[Enum, str]` 类型，既支持直接传 Enum，也支持传字符串（自动转换）。
+
+```python
+from tiny_gui.ui.enums import ComponentType, ComponentSize, DividerDirection, InputType
+
+# ✅ 推荐：直接传 Enum（类型安全，IDE 自动补全）
 Button(text="确认", type=ComponentType.PRIMARY)
-Button(text="取消", type=ComponentType.DEFAULT)
-Button(text="删除", type=ComponentType.DANGER)
+Button(text="小按钮", size=ComponentSize.SMALL)
+Divider(direction=DividerDirection.VERTICAL)
+Input(input_type=InputType.PASSWORD)
 
-# ❌ 避免：使用字符串（容易拼写错误）
+# ✅ 兼容：传字符串（自动转换）
+Button(text="确认", type="primary")
+Divider(direction="vertical")
+Input(input_type="password")
+
+# ❌ 避免：传拼写错误的字符串
 Button(text="确认", type="primay")  # 拼写错误！
 ```
 
-**可用的组件类型：** `ComponentType.DEFAULT`, `ComponentType.PRIMARY`, `ComponentType.SUCCESS`, `ComponentType.WARNING`, `ComponentType.DANGER`, `ComponentType.INFO`
+### 内部存储规范
 
-### 组件尺寸枚举 (ComponentSize)
-
-使用 `ComponentSize` 枚举来定义组件的尺寸，确保尺寸一致性。
+组件内部统一使用枚举进行比较，不再使用字符串比较。
 
 ```python
-from tiny_gui.theme import ComponentSize
+# ✅ 正确：组件内部用枚举比较
+self._type = self.convert_enum(type, ComponentType, ComponentType.DEFAULT)
+if self._type == ComponentType.PRIMARY:
+    # 处理主要类型逻辑
 
-# ✅ 推荐方式：直接使用 Enum
-Button(text="小按钮", size=ComponentSize.SMALL)
-Button(text="默认按钮", size=ComponentSize.DEFAULT)
-Button(text="大按钮", size=ComponentSize.LARGE)
-
-# ❌ 避免：使用字符串（容易拼写错误）
-Button(text="小按钮", size="smal")  # 拼写错误！
+# ❌ 错误：组件内部用字符串比较
+if type == 'primary':  # 容易拼写错误
 ```
 
-**可用的组件尺寸：** `ComponentSize.SMALL` (24px), `ComponentSize.DEFAULT` (32px), `ComponentSize.LARGE` (40px)
+### 扩展新枚举的规则
+
+当新增组件需要枚举参数时：
+
+1. **定义位置**：在 `src/tiny_gui/ui/enums.py` 中添加新的 `Enum` 类
+2. **导入方式**：组件通过 `from ..enums import 新枚举` 引用
+3. **参数签名**：类型标注为 `Union[新枚举, str]`，默认值为枚举常量
+4. **内部转换**：在构造器和 setter 中使用 `self.convert_enum()` 统一转换
+5. **导出**：在 `src/tiny_gui/ui/__init__.py` 的 imports 和 `__all__` 中添加新枚举
 
 ### Enum 使用优势
 
