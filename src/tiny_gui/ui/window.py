@@ -687,18 +687,24 @@ class Window(Component):
             if mouse_data:
                 target = None
                 
+                # ✅ 检查是否有组件捕获了鼠标（所有鼠标事件类型均需检查）
+                mouse_capture = self.focus_manager.get_mouse_capture()
+
                 # ✅ 对于 MOUSE_MOVE 事件，先处理鼠标追踪（触发 MOUSE_ENTER/LEAVE）
                 if event.type == EventType.MOUSE_MOVE:
-                    # 先查找当前鼠标下的组件
-                    target = self.find_component_at(mouse_data.x, mouse_data.y)
-                    
+                    # 查找当前鼠标下的组件（用于鼠标追踪）
+                    hover_target = self.find_component_at(mouse_data.x, mouse_data.y)
+
                     # 处理鼠标追踪，触发 MOUSE_ENTER/LEAVE 事件
-                    self.handle_mouse_tracking(event, target)
+                    self.handle_mouse_tracking(event, hover_target)
+
+                    # 如果有组件捕获了鼠标，MOUSE_MOVE 也发给捕获者
+                    if mouse_capture:
+                        target = mouse_capture
+                    else:
+                        target = hover_target
                 else:
                     # 其他鼠标事件（DOWN/UP等），正常查找目标
-                    # ✅ 检查是否有组件捕获了鼠标
-                    mouse_capture = self.focus_manager.get_mouse_capture()
-                    
                     if mouse_capture:
                         target = mouse_capture
                     else:
