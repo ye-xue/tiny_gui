@@ -127,7 +127,7 @@ def test_timer_without_priority():
     print(f"处理了 {count} 个事件")
     
     assert executed[0], "定时器应该被执行"
-    print("✓ 向后兼容性测试通过")
+    print("[OK] 向后兼容性测试通过")
 
 
 if __name__ == "__main__":

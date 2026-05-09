@@ -71,7 +71,7 @@ def test_computed_basic():
     set_count(7)
     assert double_count() == 14, f"Expected 14, got {double_count()}"
     
-    print("✅ create_computed 基本功能测试通过")
+    print("[OK] create_computed 基本功能测试通过")
 
 
 def test_computed_multiple_dependencies():
@@ -79,17 +79,17 @@ def test_computed_multiple_dependencies():
     print("\n" + "=" * 60)
     print("测试4: Computed多依赖")
     
-    a = Signal[int](2)
-    b = Signal[int](3)
-    sum_ab = Computed(lambda: a.value + b.value)
+    a, set_a = create_signal(2)
+    b, set_b = create_signal(3)
+    sum_ab = create_computed(lambda: a() + b())
     
-    assert sum_ab.value == 5, f"Expected 5, got {sum_ab.value}"
+    assert sum_ab() == 5, f"Expected 5, got {sum_ab()}"
     
-    a.value = 10
-    assert sum_ab.value == 13, f"Expected 13, got {sum_ab.value}"
+    set_a(10)
+    assert sum_ab() == 13, f"Expected 13, got {sum_ab()}"
     
-    b.value = 20
-    assert sum_ab.value == 30, f"Expected 30, got {sum_ab.value}"
+    set_b(20)
+    assert sum_ab() == 30, f"Expected 30, got {sum_ab()}"
     
     print("✅ Computed多依赖测试通过")
 
@@ -99,15 +99,15 @@ def test_computed_chained():
     print("\n" + "=" * 60)
     print("测试5: Computed链式依赖")
     
-    count = Signal[int](1)
-    double = Computed(lambda: count.value * 2)
-    quadruple = Computed(lambda: double.value * 2)
+    count, set_count = create_signal(1)
+    double = create_computed(lambda: count() * 2)
+    quadruple = create_computed(lambda: double() * 2)
     
-    assert quadruple.value == 4, f"Expected 4, got {quadruple.value}"
+    assert quadruple() == 4, f"Expected 4, got {quadruple()}"
     
-    count.value = 3
-    assert double.value == 6, f"Expected 6, got {double.value}"
-    assert quadruple.value == 12, f"Expected 12, got {quadruple.value}"
+    set_count(3)
+    assert double() == 6, f"Expected 6, got {double()}"
+    assert quadruple() == 12, f"Expected 12, got {quadruple()}"
     
     print("✅ Computed链式依赖测试通过")
 
@@ -117,79 +117,69 @@ def test_effect_basic():
     print("\n" + "=" * 60)
     print("测试6: Effect基本功能")
     
-    count = Signal[int](0)
+    count, set_count = create_signal(0)
     effects = []
     
-    cleanup = effect(lambda: effects.append(count.value))
+    cleanup = create_effect(lambda: effects.append(count()))
     
     assert len(effects) == 1, f"Effect应该立即执行一次"
     assert effects[0] == 0, f"Expected 0, got {effects[0]}"
     
-    count.value = 1
-    # 注意：当前effect实现是简化版，可能不会自动追踪
-    # 这里只是演示API
+    set_count(1)
+    assert len(effects) >= 2, f"Effect应该追踪变化"
     
-    print(f"✅ Effect基本功能测试通过 (effects={effects})")
+    print(f"[OK] Effect基本功能测试通过 (effects={effects})")
     
     cleanup()
 
 
 def test_state_manager_batch():
-    """测试StateManager批量更新"""
+    """测试批量更新"""
     print("\n" + "=" * 60)
-    print("测试7: StateManager批量更新")
+    print("测试7: 批量更新")
     
-    class CounterState(StateManager):
-        def __init__(self):
-            super().__init__()
-            self.count = Signal(0)
-            self.name = Signal("Counter")
+    count, set_count = create_signal(0)
+    name, set_name = create_signal("Counter")
     
-    state = CounterState()
+    from tiny_gui.core.reactive import batch
+    
     update_count = 0
     
-    def on_count_change(_):
+    def on_change():
         nonlocal update_count
         update_count += 1
     
-    def on_name_change(_):
-        nonlocal update_count
-        update_count += 1
+    cleanup_effect = create_effect(lambda: (count(), name(), on_change()))
     
-    state.count.subscribe(on_count_change)
-    state.name.subscribe(on_name_change)
+    # 重置计数
+    update_count = 0
     
     # 批量更新
-    with state.batch():
-        state.count.value = 10
-        state.name.value = "Updated"
+    with batch():
+        set_count(10)
+        set_name("Updated")
     
-    # 在批量模式下，应该在退出时统一通知
-    # 但由于实现简化，这里可能还是触发2次
     print(f"   更新次数: {update_count}")
-    print(f"✅ StateManager批量更新测试通过")
+    print(f"✅ 批量更新测试通过")
+    
+    cleanup_effect()
 
 
 def test_state_manager_computed():
-    """测试StateManager中的Computed"""
+    """测试Computed组合"""
     print("\n" + "=" * 60)
-    print("测试8: StateManager中的Computed")
+    print("测试8: Computed组合")
     
-    class AppState(StateManager):
-        def __init__(self):
-            super().__init__()
-            self.first_name = Signal("John")
-            self.last_name = Signal("Doe")
-            self.full_name = Computed(lambda: f"{self.first_name.value} {self.last_name.value}")
+    first_name, set_first = create_signal("John")
+    last_name, set_last = create_signal("Doe")
+    full_name = create_computed(lambda: f"{first_name()} {last_name()}")
     
-    app = AppState()
+    assert full_name() == "John Doe", f"Expected 'John Doe', got {full_name()}"
     
-    assert app.full_name.value == "John Doe", f"Expected 'John Doe', got {app.full_name.value}"
+    set_first("Jane")
+    assert full_name() == "Jane Doe", f"Expected 'Jane Doe', got {full_name()}"
     
-    app.first_name.value = "Jane"
-    assert app.full_name.value == "Jane Doe", f"Expected 'Jane Doe', got {app.full_name.value}"
-    
-    print("✅ StateManager中的Computed测试通过")
+    print("[OK] Computed组合测试通过")
 
 
 def test_signal_api():
@@ -197,15 +187,14 @@ def test_signal_api():
     print("\n" + "=" * 60)
     print("测试9: Signal API完整性")
     
-    # Signal应该有完整的API
-    signal = Signal[int](0)
+    value, set_value = create_signal(0)
     
-    assert hasattr(signal, 'value'), "Signal应该有value属性"
-    assert hasattr(signal, 'subscribe'), "Signal应该有subscribe方法"
+    assert callable(value), "getter应该是可调用对象"
+    assert callable(set_value), "setter应该是可调用对象"
+    assert value() == 0, "初始值应为0"
     
-    # 测试subscribe返回unsubscribe函数
-    unsubscribe = signal.subscribe(lambda v: None)
-    assert callable(unsubscribe), "subscribe应该返回可调用对象"
+    set_value(42)
+    assert value() == 42, "设置后值应为42"
     
     print("✅ Signal API完整性测试通过")
 
@@ -226,14 +215,14 @@ def run_all_tests():
         test_signal_api()
         
         print("\n" + "=" * 60)
-        print("🎉 所有测试通过！")
+        print("[ALL PASS] 所有测试通过！")
         print("=" * 60)
         
     except AssertionError as e:
         print(f"\n❌ 测试失败: {e}")
         raise
     except Exception as e:
-        print(f"\n❌ 测试出错: {e}")
+        print(f"\n[FAIL] 测试出错: {e}")
         raise
 
 

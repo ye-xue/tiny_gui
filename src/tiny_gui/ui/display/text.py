@@ -66,6 +66,8 @@ class Text(Component):
     @font_size.setter
     def font_size(self, value):
         self._font_size = value
+        self._measured_size = None
+        self._lines = []
         self.request_layout()  # ← 已包含 _trigger_repaint()
 
     @property

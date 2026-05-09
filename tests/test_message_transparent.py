@@ -3,7 +3,7 @@
 """
 import sys
 import os
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'src'))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 from tiny_gui.ui import Window
 from tiny_gui.ui.layouts import Column, Row, SizedBox
@@ -13,23 +13,19 @@ from tiny_gui.ui.feedback import Message
 
 def test_message_transparent_container():
     """测试Message组件作为透明容器"""
-    
-    # 创建消息组件
+
     message = Message(duration=5000, max_count=5)
-    
+
     click_count = 0
-    
+
     def show_messages():
-        """显示消息"""
         nonlocal click_count
         click_count += 1
-        print(f"\n=== 按钮被点击了 {click_count} 次 ===")
-        
+
         message.success("操作成功！这是一条成功消息")
-        message.success("操作成功！这是一条成功消息") 
         message.success("操作成功！这是一条成功消息")
-    
-    # 创建窗口
+        message.success("操作成功！这是一条成功消息")
+
     window = Window(
         title="测试Message透明容器",
         width=1200,
@@ -57,9 +53,26 @@ def test_message_transparent_container():
             message
         ]
     )
-    
-    window.run()
+
+    assert window is not None
+    assert window.window_title == "测试Message透明容器"
+    assert message.duration == 5000
+    assert message.max_count == 5
+    assert len(window._children) == 2
 
 
 if __name__ == "__main__":
     test_message_transparent_container()
+    window = Window(
+        title="测试Message透明容器",
+        width=800,
+        height=600,
+        children=[
+            Column(
+                children=[
+                    Text(text="反馈组件测试", font_size=20),
+                ]
+            ),
+        ]
+    )
+    window.run()

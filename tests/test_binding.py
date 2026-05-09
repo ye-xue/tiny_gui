@@ -20,7 +20,7 @@ def test_bind_basic():
     assert comp.text == 42, f"expected 42, got {comp.text} (type={type(comp.text)})"
     set_count(99)
     assert comp.text == 99, f"expected 99, got {comp.text}"
-    print("PASSED: bind() basic")
+    print("[PASS] bind() basic")
 
 
 def test_unbind():
@@ -37,7 +37,7 @@ def test_unbind():
     cleanup()
     set_count(50)
     assert comp.text == 42, "unbind should prevent further updates"
-    print("PASSED: unbind()")
+    print("[PASS] unbind()")
 
 
 def test_convenience_init():
@@ -51,7 +51,7 @@ def test_convenience_init():
     assert comp.text == "Alice"
     set_name("Bob")
     assert comp.text == "Bob"
-    print("PASSED: convenience init syntax")
+    print("[PASS] convenience init syntax")
 
 
 def test_static_values():
@@ -62,7 +62,7 @@ def test_static_values():
 
     comp = Text(text="static")
     assert comp.text == "static"
-    print("PASSED: static values")
+    print("[PASS] static values")
 
 
 def test_multiple_reactive_props():
@@ -82,7 +82,7 @@ def test_multiple_reactive_props():
     set_b(20)
     assert comp.text == "World"
     assert comp.font_size == 20
-    print("PASSED: multiple reactive props")
+    print("[PASS] multiple reactive props")
 
 
 def test_mixed_reactive_static():
@@ -96,7 +96,7 @@ def test_mixed_reactive_static():
     assert comp.font_size == 16
     set_a("Changed")
     assert comp.text == "Changed"
-    print("PASSED: mixed reactive + static")
+    print("[PASS] mixed reactive + static")
 
 
 def test_plain_attr_reactive():
@@ -110,7 +110,7 @@ def test_plain_attr_reactive():
     assert comp.visible == True
     set_show(False)
     assert comp.visible == False
-    print("PASSED: plain attribute reactive")
+    print("[PASS] plain attribute reactive")
 
 
 def test_cleanup_on_unmount():
@@ -126,7 +126,7 @@ def test_cleanup_on_unmount():
     comp.unmount()
     set_size_sig(24)
     assert comp.font_size == 12, "should not change after unmount"
-    print("PASSED: cleanup on unmount")
+    print("[PASS] cleanup on unmount")
 
 
 def test_bind_static_value():
@@ -139,7 +139,7 @@ def test_bind_static_value():
     cleanup = bind(comp, text="world")
     assert comp.text == "world"
     cleanup()
-    print("PASSED: bind() with static value")
+    print("[PASS] bind() with static value")
 
 
 def test_bind_multiple_attrs():
@@ -161,7 +161,7 @@ def test_bind_multiple_attrs():
     set_b(24)
     assert comp.text == "World"
     assert comp.font_size == 24
-    print("PASSED: bind() multiple attributes at once")
+    print("[PASS] bind() multiple attributes at once")
 
 
 def test_bind_runtime_switch():
@@ -189,7 +189,7 @@ def test_bind_runtime_switch():
 
     set_b("B2")
     assert comp.text == "B2"
-    print("PASSED: runtime signal switch")
+    print("[PASS] runtime signal switch")
 
 
 def main():
@@ -220,10 +220,10 @@ def main():
             test()
             passed += 1
         except AssertionError as e:
-            print(f"FAILED: {test.__name__}: {e}")
+            print(f"[FAIL] {test.__name__}: {e}")
             failed += 1
         except Exception as e:
-            print(f"ERROR: {test.__name__}: {e}")
+            print(f"[ERROR] {test.__name__}: {e}")
             import traceback
             traceback.print_exc()
             failed += 1

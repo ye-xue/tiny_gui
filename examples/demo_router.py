@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 from tiny_gui.core import Router, RouteRecord
 from tiny_gui.ui import (
     Window, Column, Row, Text, Button, Container, 
-    Expanded, Padding, Divider, SizedBox, RouterView
+    Expanded, Divider, SizedBox, RouterView
 )
 from tiny_gui.theme import DesignTokens
 

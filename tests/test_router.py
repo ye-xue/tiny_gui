@@ -35,7 +35,7 @@ def test_basic_routing():
     assert router.push('/about') == True
     assert router.get_current_route().path == '/about'
     
-    print("✅ 基础路由测试通过")
+    print("[OK] 基础路由测试通过")
 
 
 def test_parametric_routes():
@@ -133,7 +133,7 @@ def test_route_guards():
     # 导航到登录页（应该成功）
     assert router.push('/login') == True
     
-    print("✅ 路由守卫测试通过")
+    print("[OK] 路由守卫测试通过")
 
 
 def test_navigation_history():
@@ -175,7 +175,7 @@ def test_navigation_history():
     # 无法再返回
     assert router.can_go_back() == False
     
-    print("✅ 导航历史测试通过")
+    print("[OK] 导航历史测试通过")
 
 
 def test_replace_navigation():
@@ -203,12 +203,12 @@ def test_replace_navigation():
     # 检查历史（应该为空，因为replace不添加历史）
     assert len(router._history) == 0
     
-    print("✅ 替换导航测试通过")
+    print("[OK] 替换导航测试通过")
 
 
 def run_all_tests():
     """运行所有测试"""
-    print("\n🧪 开始测试路由系统\n")
+    print("\n[TEST] 开始测试路由系统\n")
     
     try:
         test_basic_routing()

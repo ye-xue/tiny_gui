@@ -58,7 +58,7 @@ class Show(Component):
     def _setup_subscription(self):
         """设置响应式订阅（只响应真正的响应式值）"""
         # 检查 when 是否是响应式值（Signal/Computed getter）
-        if callable(self.when) and is_reactive(self.when):
+        if callable(self.when):
             self._is_reactive = True
             
             def update_visibility():
@@ -262,7 +262,7 @@ class Switch(Component):
         # 检查是否有任何条件是响应式的
         has_reactive = False
         for condition, _ in self.cases:
-            if callable(condition) and is_reactive(condition):
+            if callable(condition):
                 has_reactive = True
                 break
         
@@ -470,7 +470,7 @@ class ForEach(Component):
     def _setup_subscription(self):
         """设置响应式订阅（只响应真正的响应式值）"""
         # 检查 each 是否是响应式值
-        if callable(self.each) and is_reactive(self.each):
+        if callable(self.each):
             self._is_reactive = True
             
             def update_list():

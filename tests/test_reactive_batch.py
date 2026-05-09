@@ -111,7 +111,7 @@ def test_batch_computed():
     # effect 初始值 3，batch 后计算 30
     assert results == [3, 30], f"预期 [3, 30]，实际 {results}"
     print(f"   results: {results}")
-    print("✅ batch + computed 只计算一次最终值\n")
+    print("[OK] batch + computed 只计算一次最终值\n")
 
 
 def test_batch_outside_normal():
@@ -240,7 +240,7 @@ def test_untrack_computed():
     assert len(values) == 1, f"effect 应触发一次，实际 {len(values)}"
     assert values[0] == (5, 10), f"值错误: {values[0]}"
     print(f"   values: {values}")
-    print("✅ untrack 读取 computed 时不建立依赖\n")
+    print("[OK] untrack 读取 computed 时不建立依赖\n")
 
 
 def test_untrack_no_effect():
@@ -280,11 +280,11 @@ def test_cycle_detection_simple():
         # computed 在计算时访问自身
         c = create_computed(lambda: a() + c())
         c()  # 触发计算
-        print("❌ 未检测到循环依赖！")
+        print("[FAIL] 未检测到循环依赖！")
         assert False, "应抛出 RuntimeError"
     except RuntimeError as e:
-        print(f"   ✓ 捕获异常: {e}")
-        print("✅ 自引用循环依赖检测成功\n")
+        print(f"   [OK] 捕获异常: {e}")
+        print("[OK] 自引用循环依赖检测成功\n")
 
 
 def test_cycle_detection_indirect():
@@ -368,7 +368,7 @@ def test_computed_exception_rollback():
     assert c() == 6, f"依赖恢复后 c 应为 6，实际 {c()}"
     print(f"   再次 set_a(3) → c() = {c()}")
 
-    print("✅ computed 异常后旧依赖保持\n")
+    print("[OK] computed 异常后旧依赖保持\n")
 
 
 def test_effect_exception_rollback():
@@ -424,7 +424,7 @@ def test_effect_exception_rollback():
     assert values == [5, 200], f"a 依赖应保持，实际 {values}"
     print(f"   依赖保持: set_a(5) → {values}")
 
-    print("✅ effect 异常后旧依赖被正确恢复\n")
+    print("[OK] effect 异常后旧依赖被正确恢复\n")
 
 
 # ============================================================
@@ -471,7 +471,7 @@ def test_complex_scenario():
     assert values == [180, 480], f"预期 [180, 480]，实际 {values}"
     print(f"   values: {values}")
     print(f"   计算: 200*3*0.8 = {values[-1]}")
-    print("✅ 多级链式 + batch 综合场景通过\n")
+    print("[OK] 多级链式 + batch 综合场景通过\n")
 
 
 # ============================================================
@@ -520,9 +520,9 @@ def main():
 
     print("=" * 60)
     if failed == 0:
-        print(f"🎉 全部 {passed} 项测试通过！")
+        print(f"[ALL PASS] 全部 {passed} 项测试通过！")
     else:
-        print(f"⚠️  通过 {passed} 项，失败 {failed} 项")
+        print(f"[WARN] 通过 {passed} 项，失败 {failed} 项")
     print("=" * 60)
 
     return failed == 0
