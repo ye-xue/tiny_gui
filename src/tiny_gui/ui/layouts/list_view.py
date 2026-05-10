@@ -260,6 +260,7 @@ class ListView(Component):
 
                 self.request_layout()
                 self.request_repaint()
+                self._emit_scroll_event()
                 event.stop_propagation()
                 return True
 
@@ -269,6 +270,23 @@ class ListView(Component):
         self.scroll_offset = offset
         self.request_layout()
         self._trigger_repaint()
+        self._emit_scroll_event()
+
+    def _emit_scroll_event(self):
+        """发射 SCROLL 事件，通知外部组件内容发生了滚动"""
+        from ...platform.events import EventType, ScrollEventType, ScrollEvent
+        
+        direction = "vertical" if self._scroll_direction == ScrollDirection.VERTICAL else "horizontal"
+        scroll_data = ScrollEvent(
+            scroll_offset=self.scroll_offset,
+            max_scroll=self.max_scroll,
+            viewport_size=self.height if self._scroll_direction == ScrollDirection.VERTICAL else self.width,
+            content_size=self._content_size,
+            direction=direction
+        )
+        event = ScrollEventType(EventType.SCROLL, scroll_data)
+        event.target = self
+        self.handle_event(event)
 
     def _trigger_repaint(self):
         window = self.get_root_window()

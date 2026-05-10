@@ -65,7 +65,7 @@ class Window(Component):
         self.zindex_manager = ZIndexManager()
         
         # ✅ 初始化焦点管理器
-        self.focus_manager = FocusManager()
+        self.focus_manager = FocusManager(window=self)
         
         # ✅ 初始化动画管理器（窗口级别）
         from ..core.animation import AnimationManager
@@ -747,9 +747,14 @@ class Window(Component):
             return
         
         elif event.type == EventType.WINDOW_DESTROY:
-            # 调用销毁回调
             if hasattr(self, '_on_destroy'):
                 self._on_destroy()
+            event.stop_propagation()
+            return
+        
+        elif event.type in (EventType.WINDOW_MINIMIZE, EventType.WINDOW_MAXIMIZE, EventType.WINDOW_RESTORE):
+            if hasattr(self, '_on_window_state_change'):
+                self._on_window_state_change(event.type)
             event.stop_propagation()
             return
         

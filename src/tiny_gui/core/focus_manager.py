@@ -3,6 +3,7 @@ FocusManager - 统一的焦点管理器
 
 负责管理所有可聚焦组件的焦点状态，确保同一时间只有一个组件获得焦点。
 支持键盘事件分发到焦点组件。
+焦点变化时自动发射 FOCUS_IN / FOCUS_OUT 事件。
 """
 
 from typing import Optional, Set
@@ -16,10 +17,11 @@ class FocusManager:
     支持键盘事件分发到焦点组件。
     """
     
-    def __init__(self):
-        self._focused_component = None  # 当前获得焦点的组件（用于键盘事件）
-        self._mouse_capture_component = None  # ✅ 当前捕获鼠标的组件（用于拖拽）
-        self._focusable_components = set()  # 所有可聚焦组件的引用
+    def __init__(self, window=None):
+        self._focused_component = None
+        self._mouse_capture_component = None
+        self._focusable_components = set()
+        self._window = window
     
     def register(self, component):
         """
@@ -39,42 +41,67 @@ class FocusManager:
         """
         if component in self._focusable_components:
             self._focusable_components.remove(component)
-        # 如果取消注册的是当前焦点组件，清除焦点
         if self._focused_component is component:
             self._focused_component = None
     
     def request_focus(self, component):
         """
-        请求焦点 - 自动清除其他组件的焦点
+        请求焦点 - 自动清除其他组件的焦点，并发射 FOCUS_IN/OUT 事件
         
         Args:
             component: 请求焦点的组件
         """
-        # 如果已经是当前焦点，不做任何操作
         if self._focused_component is component:
             return
         
-        # 清除当前焦点组件
-        if self._focused_component is not None:
-            old_component = self._focused_component
-            self._focused_component = None
-            # 通知旧组件失去焦点
+        old_component = self._focused_component
+        self._focused_component = None
+        
+        if old_component is not None:
+            self._dispatch_focus_event(old_component, 'focus_out', related_target=component)
             if hasattr(old_component, 'on_blur') and callable(getattr(old_component, 'on_blur')):
                 old_component.on_blur()
         
-        # 设置新焦点组件
         self._focused_component = component
-        # 通知新组件获得焦点
-        if hasattr(component, 'on_focus') and callable(getattr(component, 'on_focus')):
-            component.on_focus()
+        
+        if component is not None:
+            self._dispatch_focus_event(component, 'focus_in', related_target=old_component)
+            if hasattr(component, 'on_focus') and callable(getattr(component, 'on_focus')):
+                component.on_focus()
     
     def clear_focus(self):
-        """清除所有焦点"""
+        """清除所有焦点，并发射 FOCUS_OUT 事件"""
         if self._focused_component is not None:
             old_component = self._focused_component
             self._focused_component = None
+            self._dispatch_focus_event(old_component, 'focus_out')
             if hasattr(old_component, 'on_blur') and callable(getattr(old_component, 'on_blur')):
                 old_component.on_blur()
+    
+    def _dispatch_focus_event(self, component, event_name, related_target=None):
+        """
+        向组件派发焦点事件
+        
+        Args:
+            component: 目标组件
+            event_name: 'focus_in' 或 'focus_out'
+            related_target: 焦点变化的另一端组件（FOCUS_IN 时为旧组件，FOCUS_OUT 时为新组件）
+        """
+        from ..platform.events import EventType, FocusEventType, FocusEvent
+        
+        if event_name == 'focus_in':
+            event_type = EventType.FOCUS_IN
+        elif event_name == 'focus_out':
+            event_type = EventType.FOCUS_OUT
+        else:
+            return
+        
+        focus_data = FocusEvent(component=component, related_target=related_target)
+        event = FocusEventType(event_type, focus_data)
+        event.target = component
+        
+        if hasattr(component, 'handle_event') and callable(getattr(component, 'handle_event')):
+            component.handle_event(event)
     
     def get_focused(self):
         """获取当前获得焦点的组件"""
@@ -83,8 +110,6 @@ class FocusManager:
     def has_focus(self, component):
         """检查组件是否有焦点"""
         return self._focused_component is component
-    
-    # ✅ 鼠标捕获相关方法
     
     def request_mouse_capture(self, component):
         """
@@ -125,7 +150,6 @@ class FocusManager:
         """
         if self._focused_component and hasattr(self._focused_component, 'handle_event'):
             self._focused_component.handle_event(event)
-            # 检查事件是否被停止传播
             return getattr(event, '_propagation_stopped', False)
         return False
     
@@ -133,5 +157,4 @@ class FocusManager:
         """清理所有注册（用于测试或重置）"""
         self._focusable_components.clear()
         self._focused_component = None
-        self._mouse_capture_component = None  # ✅ 清理鼠标捕获
-
+        self._mouse_capture_component = None

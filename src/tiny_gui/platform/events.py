@@ -25,22 +25,33 @@ class EventType(Enum):
     MOUSE_ENTER = auto()
     MOUSE_LEAVE = auto()
     MOUSE_WHEEL = auto()
+    CONTEXT_MENU = auto()
     
     # 键盘事件
     KEY_DOWN = auto()
     KEY_UP = auto()
     KEY_PRESS = auto()
-    CHAR_INPUT = auto()  # 字符输入
-    IME_COMPOSITION_START = auto()  # IME 开始组合
-    IME_COMPOSITION_END = auto()  # IME 组合结束
+    CHAR_INPUT = auto()
+    IME_COMPOSITION_START = auto()
+    IME_COMPOSITION_END = auto()
+    
+    # 焦点事件
+    FOCUS_IN = auto()
+    FOCUS_OUT = auto()
+    
+    # 滚动事件
+    SCROLL = auto()
     
     # 窗口事件
     WINDOW_CLOSE = auto()
-    WINDOW_DESTROY = auto()  # 窗口销毁
+    WINDOW_DESTROY = auto()
     WINDOW_RESIZE = auto()
     WINDOW_MOVE = auto()
     WINDOW_FOCUS = auto()
     WINDOW_BLUR = auto()
+    WINDOW_MINIMIZE = auto()
+    WINDOW_MAXIMIZE = auto()
+    WINDOW_RESTORE = auto()
     
     # 绘制事件
     PAINT = auto()
@@ -188,6 +199,29 @@ class WindowEvent:
     y: Optional[int] = None
 
 
+@dataclass(frozen=True)
+class FocusEvent:
+    """焦点事件数据（不可变）
+    
+    当组件获得或失去焦点时携带的数据。
+    """
+    component: Any = None
+    related_target: Any = None
+
+
+@dataclass(frozen=True)
+class ScrollEvent:
+    """滚动事件数据（不可变）
+    
+    当可滚动组件的内容发生滚动时携带的数据。
+    """
+    scroll_offset: float = 0.0
+    max_scroll: float = 0.0
+    viewport_size: float = 0.0
+    content_size: float = 0.0
+    direction: str = "vertical"
+
+
 class Event(ABC):
     """事件基类"""
     
@@ -261,6 +295,28 @@ class WindowEventType(Event):
     
     def get_data(self) -> WindowEvent:
         return self.window
+
+
+class FocusEventType(Event):
+    """焦点事件"""
+    
+    def __init__(self, event_type: EventType, focus_data: FocusEvent, source=None):
+        super().__init__(event_type, source)
+        self.focus = focus_data
+    
+    def get_data(self) -> FocusEvent:
+        return self.focus
+
+
+class ScrollEventType(Event):
+    """滚动事件"""
+    
+    def __init__(self, event_type: EventType, scroll_data: ScrollEvent, source=None):
+        super().__init__(event_type, source)
+        self.scroll = scroll_data
+    
+    def get_data(self) -> ScrollEvent:
+        return self.scroll
 
 
 class PaintEvent(Event):

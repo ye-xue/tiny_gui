@@ -1811,7 +1811,6 @@ class WindowsWindowManager(IWindowManager):
         elif msg == 0x0205:
             x_physical = lparam & 0xFFFF
             y_physical = (lparam >> 16) & 0xFFFF
-            # ✅ 将物理像素转换为逻辑像素（使用总缩放比例）
             x = round(x_physical / total_scale)
             y = round(y_physical / total_scale)
             shift_pressed = (windll.user32.GetKeyState(0x10) & 0x8000) != 0
@@ -1822,6 +1821,25 @@ class WindowsWindowManager(IWindowManager):
                            shift=shift_pressed, ctrl=ctrl_pressed),
                 source=hwnd
             )
+
+        # WM_CONTEXTMENU = 0x007B - 上下文菜单（右键菜单键或Shift+F10）
+        elif msg == 0x007B:
+            x_screen = lparam & 0xFFFF
+            y_screen = (lparam >> 16) & 0xFFFF
+            if x_screen == -1 and y_screen == -1:
+                pass
+            else:
+                class _POINT(ctypes.Structure):
+                    _fields_ = [("x", ctypes.c_long), ("y", ctypes.c_long)]
+                pt = _POINT(x_screen, y_screen)
+                windll.user32.ScreenToClient(hwnd, ctypes.byref(pt))
+                x = round(pt.x / total_scale)
+                y = round(pt.y / total_scale)
+                return MouseEventType(
+                    EventType.CONTEXT_MENU,
+                    MouseEvent(x=x, y=y, button="right"),
+                    source=hwnd
+                )
 
         # WM_MOUSEMOVE = 0x0200
         elif msg == 0x0200:
@@ -1927,14 +1945,29 @@ class WindowsWindowManager(IWindowManager):
             )
 
         # WM_SIZE = 0x0005
+        # wparam: SIZE_RESTORED=0, SIZE_MINIMIZED=1, SIZE_MAXIMIZED=2, SIZE_MAXSHOW=4, SIZE_MAXHIDE=6
         elif msg == 0x0005:
             width = lparam & 0xFFFF
             height = (lparam >> 16) & 0xFFFF
-            return WindowEventType(
-                EventType.WINDOW_RESIZE,
-                WindowEvent(width=width, height=height),
-                source=hwnd
-            )
+            size_type = wparam & 0xFFFF
+            if size_type == 1:
+                return WindowEventType(
+                    EventType.WINDOW_MINIMIZE,
+                    WindowEvent(width=width, height=height),
+                    source=hwnd
+                )
+            elif size_type == 2:
+                return WindowEventType(
+                    EventType.WINDOW_MAXIMIZE,
+                    WindowEvent(width=width, height=height),
+                    source=hwnd
+                )
+            else:
+                return WindowEventType(
+                    EventType.WINDOW_RESTORE,
+                    WindowEvent(width=width, height=height),
+                    source=hwnd
+                )
 
         # WM_MOVE = 0x0003
         elif msg == 0x0003:
