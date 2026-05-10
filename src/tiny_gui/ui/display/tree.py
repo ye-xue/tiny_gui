@@ -95,7 +95,7 @@ class Tree(Component):
 
         self.scrollbar = None
         if self._scrollbar_mode != ScrollbarMode.NEVER:
-            from ..scrollbar import Scrollbar
+            from ..layouts.scrollbar import Scrollbar
             self.scrollbar = Scrollbar(
                 orientation='vertical',
                 mode=self._scrollbar_mode,

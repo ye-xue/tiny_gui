@@ -13,6 +13,7 @@ from .flexible import Flexible, Expanded
 from .wrap import Wrap
 from .spacer import Spacer
 from .center import Center
+from .scrollbar import Scrollbar
 
 __all__ = [
     'Column',
@@ -27,4 +28,5 @@ __all__ = [
     'Wrap',
     'Spacer',
     'Center',
+    'Scrollbar',
 ]

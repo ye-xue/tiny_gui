@@ -4,10 +4,12 @@ UI组件系统
 
 模块化结构：
 - core.py: 核心基类和约束
-- layouts/: 布局组件（Column, Row, Stack等）
+- layouts/: 布局组件（Column, Row, Stack, Scrollbar等）
 - form/: 表单组件（输入框、复选框、单选框、开关、滑块、下拉选择、日期选择器、评分、穿梭框等）
-- display/: 展示组件（按钮、文本、进度条、选项卡、图片、标签、头像、卡片、表格、分页器、菜单等）
+- display/: 展示组件（按钮、文本、进度条、图片、标签、头像、卡片、表格等）
+- navigation/: 导航组件（菜单、面包屑、选项卡、步骤条、分页器等）
 - feedback/: 反馈组件（消息提示、对话框、模态遮罩、文字提示、气泡卡片、抽屉、通知、警告等）
+- control_flow/: 控制流组件（Show, Match, ForEach, Visible）
 - window.py: 窗口组件
 """
 
@@ -26,19 +28,22 @@ from .enums import (
 from .layouts import (
     Column, Row, SizedBox, Container, ListView,
     Stack, Positioned, Flexible, Expanded, Wrap, Spacer, Center,
+    Scrollbar,
 )
 from .form import (
     Input, TextField, Checkbox, Radio, RadioGroup, Switch, Slider,
     Select, SelectOption, DatePicker, Rate, Transfer, TransferItem,
 )
 from .display import (
-    Button, Text, Divider, Progress, Tabs, TabItem,
+    Button, Text, Divider, Progress,
     Image, Tag, Badge, Avatar, Card, Collapse, CollapseItem,
-    Table, TableColumn, Pagination, Breadcrumb, BreadcrumbItem,
-    Steps, StepItem, Timeline, TimelineItem, Tree, TreeNode, Carousel,
-    Menu, MenuItem,
+    Table, TableColumn,
+    Timeline, TimelineItem, Tree, TreeNode, Carousel,
 )
-from .scrollbar import Scrollbar
+from .navigation import (
+    Menu, MenuItem, Breadcrumb, BreadcrumbItem,
+    Tabs, TabItem, Steps, StepItem, Pagination,
+)
 from .window import Window
 from .router_view import RouterView
 from .feedback import (
@@ -55,6 +60,7 @@ __all__ = [
     # 布局组件
     'Column', 'Row', 'SizedBox', 'Container', 'ListView',
     'Stack', 'Positioned', 'Flexible', 'Expanded', 'Wrap', 'Spacer', 'Center',
+    'Scrollbar',
 
     # UI 枚举
     'ComponentType', 'ComponentSize', 'DividerDirection',
@@ -74,19 +80,19 @@ __all__ = [
     'Transfer', 'TransferItem',
 
     # 展示组件
-    'Button', 'Text', 'Divider', 'Progress', 'Tabs', 'TabItem',
+    'Button', 'Text', 'Divider', 'Progress',
     'Image', 'Tag', 'Badge', 'Avatar', 'Card', 'Collapse', 'CollapseItem',
-    'Table', 'TableColumn', 'Pagination', 'Breadcrumb', 'BreadcrumbItem',
-    'Steps', 'StepItem', 'Timeline', 'TimelineItem', 'Tree', 'TreeNode', 'Carousel',
-    'Menu', 'MenuItem',
+    'Table', 'TableColumn',
+    'Timeline', 'TimelineItem', 'Tree', 'TreeNode', 'Carousel',
+
+    # 导航组件
+    'Menu', 'MenuItem', 'Breadcrumb', 'BreadcrumbItem',
+    'Tabs', 'TabItem', 'Steps', 'StepItem', 'Pagination',
 
     # 反馈组件
     'Message', 'Spinner', 'Modal', 'Dialog',
     'Tooltip', 'Popover', 'Drawer',
     'Notification', 'NotificationItem', 'Alert',
-
-    # 滚动条组件
-    'Scrollbar',
 
     # 路由组件
     'RouterView',

@@ -70,7 +70,7 @@ class ListView(Component):
 
         self.scrollbar = None
         if self._scrollbar_mode != ScrollbarMode.NEVER:
-            from ..scrollbar import Scrollbar
+            from .scrollbar import Scrollbar
             self.scrollbar = Scrollbar(
                 orientation=self._scroll_direction,
                 mode=self._scrollbar_mode,

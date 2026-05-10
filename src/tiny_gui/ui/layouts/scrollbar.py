@@ -5,10 +5,10 @@
 
 import time
 from typing import Optional, Callable, Union
-from ..ui.core import Component, BoxConstraints
-from ..platform.rendering import IGraphicsContext, Rect, Color, Font
-from ..theme import DesignTokens
-from .enums import ScrollDirection, ScrollbarMode
+from ..core import Component, BoxConstraints
+from ...platform.rendering import IGraphicsContext, Rect, Color, Font
+from ...theme import DesignTokens
+from ..enums import ScrollDirection, ScrollbarMode
 
 
 class Scrollbar(Component):
@@ -252,7 +252,7 @@ class Scrollbar(Component):
         return 0 <= local_x < self.width and 0 <= local_y < self.height
 
     def handle_event(self, event) -> bool:
-        from ..platform.events import EventType, MouseEventType
+        from ...platform.events import EventType, MouseEventType
 
         if not isinstance(event, MouseEventType):
             return False
