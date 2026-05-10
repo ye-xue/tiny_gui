@@ -1,7 +1,7 @@
 """
 响应式控制流组件示例
 
-展示如何使用 Show、Switch、ForEach 组件实现动态渲染。
+展示如何使用 Show、Match、ForEach 组件实现动态渲染。
 这些组件会订阅响应式状态，当数据变化时自动更新 UI。
 
 注意：控制流组件直接实例化使用！
@@ -9,7 +9,7 @@
 import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
-from tiny_gui.ui.control_flow import Show, Switch, ForEach
+from tiny_gui.ui.control_flow import Show, Match, ForEach
 from tiny_gui.ui import Window, Column, Row, Text, Button, SizedBox
 from tiny_gui.core import create_signal, create_computed
 
@@ -74,11 +74,11 @@ def example_1_show():
     return window
 
 
-def example_2_switch():
-    """示例 2: Switch 组件 - 多分支条件渲染"""
+def example_2_match():
+    """示例 2: Match 组件 - 多分支条件渲染"""
 
     print("\n" + "=" * 60)
-    print("示例 2: Switch 组件（多分支）")
+    print("示例 2: Match 组件（多分支）")
     print("=" * 60)
 
     status, set_status = create_signal("loading")
@@ -101,19 +101,19 @@ def example_2_switch():
         threading.Thread(target=load, daemon=True).start()
 
     window = Window(
-               title="Switch 组件示例",
+               title="Match 组件示例",
                width=500,
                height=400,
                children=[
                    Column(
                      padding=30,
                      children=[
-                         Text(text="🔄 Switch 组件 - 多分支",
+                         Text(text="🔄 Match 组件 - 多分支",
                            font_size=20, bold=True),
                          SizedBox(height=20),
 
-                         # ✅ 直接使用 Switch 组件
-                         Switch(
+                         # ✅ 直接使用 Match 组件
+                         Match(
                              cases=[
                                  (is_loading, [  # 直接传入 Computed getter
                                      Text(text="⏳ 加载中...",
@@ -323,7 +323,7 @@ def main():
     print("=" * 60)
     print("\n请选择示例：")
     print("1. Show 组件（条件渲染）")
-    print("2. Switch 组件（多分支）")
+    print("2. Match 组件（多分支）")
     print("3. ForEach 组件（列表渲染）")
     print("4. 嵌套控制流")
     print("\n提示：关闭窗口后可以选择下一个示例\n")
@@ -331,7 +331,7 @@ def main():
     choice = input("请输入选项 (1/2/3/4，默认1): ").strip()
 
     if choice == "2":
-        example_2_switch().run()
+        example_2_match().run()
     elif choice == "3":
         example_3_foreach().run()
     elif choice == "4":

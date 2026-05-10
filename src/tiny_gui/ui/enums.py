@@ -163,3 +163,40 @@ class ScrollbarMode(Enum):
     HOVER = 'hover'
     THUMB_ONLY = 'thumb_only'
     NEVER = 'never'
+
+
+# ==================== 对话框相关枚举 ====================
+
+class DialogType(Enum):
+    """对话框类型枚举"""
+    INFO = 'info'
+    SUCCESS = 'success'
+    WARNING = 'warning'
+    ERROR = 'error'
+    CONFIRM = 'confirm'
+
+
+# ==================== 复选框/单选框/开关相关枚举 ====================
+
+class CheckState(Enum):
+    """复选框状态枚举"""
+    UNCHECKED = 'unchecked'
+    CHECKED = 'checked'
+    INDETERMINATE = 'indeterminate'
+
+
+# ==================== 下拉选择相关枚举 ====================
+
+class SelectSize(Enum):
+    """下拉选择框尺寸"""
+    SMALL = 'small'
+    DEFAULT = 'default'
+    LARGE = 'large'
+
+
+# ==================== 滑块相关枚举 ====================
+
+class SliderStyle(Enum):
+    """滑块样式"""
+    DEFAULT = 'default'
+    BAR = 'bar'

@@ -6,9 +6,14 @@
 from .button import Button
 from .text import Text
 from .divider import Divider
+from .progress import Progress
+from .tabs import Tabs, TabItem
 
 __all__ = [
     'Button',
     'Text',
     'Divider',
+    'Progress',
+    'Tabs',
+    'TabItem',
 ]

@@ -7,7 +7,7 @@ import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 from tiny_gui import create_signal, Component
-from tiny_gui.ui.control_flow import Show, Switch, ForEach
+from tiny_gui.ui.control_flow import Show, Match, ForEach
 from tiny_gui.ui.display.text import Text
 
 
@@ -90,10 +90,10 @@ def test_show_cleanup():
     print("\n[OK] Show 组件清理测试通过\n")
 
 
-def test_switch_cleanup():
-    """测试 Switch 组件切换时的清理"""
+def test_match_cleanup():
+    """测试 Match 组件切换时的清理"""
     print("=" * 70)
-    print("测试2: Switch 组件切换时的清理")
+    print("测试2: Match 组件切换时的清理")
     print("=" * 70)
 
     status, set_status = create_signal("A")
@@ -103,7 +103,7 @@ def test_switch_cleanup():
     case_b = _TestComponent(name="CaseB")
     case_default = _TestComponent(name="Default")
 
-    switch_comp = Switch(
+    match_comp = Match(
         cases=[
             (lambda: status() == "A", [case_a]),
             (lambda: status() == "B", [case_b]),
@@ -111,26 +111,26 @@ def test_switch_cleanup():
         ]
     )
 
-    switch_comp.mount()
-    print(f"   当前子组件数量: {len(switch_comp._current_children)}")
+    match_comp.mount()
+    print(f"   当前子组件数量: {len(match_comp._current_children)}")
 
     print("\n[*] 切换为 status='B'")
     set_status("B")
-    print(f"   当前子组件数量: {len(switch_comp._current_children)}")
+    print(f"   当前子组件数量: {len(match_comp._current_children)}")
     print(f"   CaseA 清理次数: {case_a.cleanup_count}")
 
     assert case_a.cleanup_count == 1, "CaseA 应该清理1次"
-    assert len(switch_comp._current_children) == 1, "应该有1个子组件"
+    assert len(match_comp._current_children) == 1, "应该有1个子组件"
 
     print("\n[*] 切换为 status='C' (默认分支)")
     set_status("C")
-    print(f"   当前子组件数量: {len(switch_comp._current_children)}")
+    print(f"   当前子组件数量: {len(match_comp._current_children)}")
     print(f"   CaseB 清理次数: {case_b.cleanup_count}")
 
     assert case_b.cleanup_count == 1, "CaseB 应该清理1次"
-    assert len(switch_comp._current_children) == 1, "应该有1个子组件"
+    assert len(match_comp._current_children) == 1, "应该有1个子组件"
 
-    print("\n[OK] Switch 组件清理测试通过\n")
+    print("\n[OK] Match 组件清理测试通过\n")
 
 
 def test_foreach_cleanup():
@@ -216,7 +216,7 @@ def test_reactive_subscription_cleanup():
 if __name__ == "__main__":
     try:
         test_show_cleanup()
-        test_switch_cleanup()
+        test_match_cleanup()
         test_foreach_cleanup()
         test_reactive_subscription_cleanup()
 
@@ -225,7 +225,7 @@ if __name__ == "__main__":
         print("=" * 70)
         print("\n结论:")
         print("  [OK] Show 组件在切换时会正确清理子组件")
-        print("  [OK] Switch 组件在切换分支时会正确清理旧分支的子组件")
+        print("  [OK] Match 组件在切换分支时会正确清理旧分支的子组件")
         print("  [OK] ForEach 组件在移除项时会正确清理被移除的组件")
         print("  [OK] 响应式订阅在组件清理时会正确取消")
         print("=" * 70)

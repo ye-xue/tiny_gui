@@ -209,7 +209,7 @@ class Show(Component):
                 child.x, child.y = orig_x, orig_y
 
 
-class Switch(Component):
+class Match(Component):
     """
     多分支条件渲染组件 - 类似 Vue 的 v-if/v-elif/v-else
 
@@ -223,7 +223,7 @@ class Switch(Component):
 
     使用示例：
         # 普通值
-        Switch(
+        Match(
             cases=[
                 (True, [Text(text="始终显示")]),
             ]
@@ -231,7 +231,7 @@ class Switch(Component):
         
         # 响应式值
         status, set_status = create_signal('loading')
-        Switch(
+        Match(
             cases=[
                 (lambda: status() == 'loading', [Text(text="加载中...")]),  # ❌ 不推荐
                 (status, [Text(text="加载中...")]),  # ✅ 推荐：直接传入 Signal
@@ -806,4 +806,4 @@ class Visible(Component):
 
 
 # 导出
-__all__ = ['Show', 'Switch', 'ForEach', 'Visible']
+__all__ = ['Show', 'Match', 'ForEach', 'Visible']

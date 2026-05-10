@@ -5,8 +5,9 @@ UI组件系统
 模块化结构：
 - core.py: 核心基类和约束
 - layouts/: 布局组件（Column, Row, Stack等）
-- form.py: 表单组件（输入框等）
-- display/: 展示组件（按钮、文本、标签等）
+- form/: 表单组件（输入框、复选框、单选框、开关、滑块、下拉选择等）
+- display/: 展示组件（按钮、文本、进度条、选项卡等）
+- feedback/: 反馈组件（消息提示、对话框、模态遮罩等）
 - window.py: 窗口组件
 """
 
@@ -17,18 +18,19 @@ from .enums import (
     MainAxisAlignment, CrossAxisAlignment, MainAxisSize,
     StackFit, StackAlignment, WrapAlignment, FlexFit,
     ContainerAlignment, ScrollDirection, ScrollPhysics, ScrollbarMode,
+    DialogType, CheckState, SelectSize, SliderStyle,
 )
 from .layouts import (
     Column, Row, SizedBox, Container, ListView,
     Stack, Positioned, Flexible, Expanded, Wrap, Spacer, Center,
 )
-from .form import Input, TextField
-from .display import Button, Text, Divider
+from .form import Input, TextField, Checkbox, Radio, RadioGroup, Switch, Slider, Select, SelectOption
+from .display import Button, Text, Divider, Progress, Tabs, TabItem
 from .scrollbar import Scrollbar
 from .window import Window
 from .router_view import RouterView
-from .feedback import Message, Spinner
-from .control_flow import Show, Switch, ForEach, Visible
+from .feedback import Message, Spinner, Modal, Dialog
+from .control_flow import Show, Match, ForEach, Visible
 
 __all__ = [
     # 核心
@@ -44,15 +46,17 @@ __all__ = [
     'MainAxisAlignment', 'CrossAxisAlignment', 'MainAxisSize',
     'StackFit', 'StackAlignment', 'WrapAlignment', 'FlexFit',
     'ContainerAlignment', 'ScrollDirection', 'ScrollPhysics', 'ScrollbarMode',
+    'DialogType', 'CheckState', 'SelectSize', 'SliderStyle',
 
     # 表单组件
     'Input', 'TextField',
+    'Checkbox', 'Radio', 'RadioGroup', 'Switch', 'Slider', 'Select', 'SelectOption',
 
     # 展示组件
-    'Button', 'Text', 'Divider',
+    'Button', 'Text', 'Divider', 'Progress', 'Tabs', 'TabItem',
 
     # 反馈组件
-    'Message', 'Spinner',
+    'Message', 'Spinner', 'Modal', 'Dialog',
 
     # 滚动条组件
     'Scrollbar',
@@ -61,7 +65,7 @@ __all__ = [
     'RouterView',
 
     # 控制流组件
-    'Show', 'Switch', 'ForEach', 'Visible',
+    'Show', 'Match', 'ForEach', 'Visible',
 
     # 窗口组件
     'Window',

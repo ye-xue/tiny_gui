@@ -1,0 +1,253 @@
+"""
+Progress 进度条组件
+操作进度反馈，支持线性和环形两种模式
+"""
+
+import math
+from typing import Optional, Callable, Tuple, Union
+from ..core import Component, BoxConstraints
+from ...platform.rendering import IGraphicsContext, Rect, Color, Font
+from ...theme import DesignTokens
+from ..enums import ComponentType, ComponentSize
+
+
+class Progress(Component):
+    """
+    进度条组件
+
+    特性：
+    - 支持线性进度条（默认）
+    - 支持环形进度条
+    - 支持不确定进度（动画）
+    - 支持自定义颜色
+    - 支持显示百分比文字
+
+    用法：
+        progress = Progress(value=60)
+        progress = Progress(value=0.8, type="circle")
+        progress = Progress(indeterminate=True)
+    """
+
+    _SIZE_CONFIG = {
+        ComponentSize.SMALL: {
+            'bar_height': 6,
+            'circle_size': 60,
+            'font_size': DesignTokens.typography.FONT_SIZE_SM,
+        },
+        ComponentSize.DEFAULT: {
+            'bar_height': 10,
+            'circle_size': 80,
+            'font_size': DesignTokens.typography.FONT_SIZE_BASE,
+        },
+        ComponentSize.LARGE: {
+            'bar_height': 14,
+            'circle_size': 100,
+            'font_size': DesignTokens.typography.FONT_SIZE_MD,
+        }
+    }
+
+    @property
+    def value(self) -> float:
+        return self._value
+
+    @value.setter
+    def value(self, val: float):
+        self._value = max(0, min(100, val))
+        self.request_repaint()
+
+    @property
+    def size(self) -> ComponentSize:
+        return self._size
+
+    @size.setter
+    def size(self, val: ComponentSize):
+        self._size = self.convert_enum(val, ComponentSize)
+
+    def __init__(
+        self,
+        value: float = 0,
+        max_value: float = 100,
+        indeterminate: bool = False,
+        circle: bool = False,
+        show_text: bool = False,
+        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
+        color: str = None,
+        track_color: str = None,
+        stroke_width: int = None,
+        **kwargs
+    ):
+        super().__init__(**kwargs)
+
+        self._max_value = max_value
+        self._value = max(0, min(max_value, value))
+        self._indeterminate = indeterminate
+        self._circle = circle
+        self._show_text = show_text
+        self._size = self.convert_enum(size, ComponentSize)
+        self._color = color or DesignTokens.colors.primary
+        self._track_color = track_color or DesignTokens.colors.bg_page
+        self._stroke_width = stroke_width
+        self._anim_offset = 0.0
+        self._animation_active = False
+
+    @property
+    def bar_height(self) -> int:
+        return self._SIZE_CONFIG[self._size]['bar_height']
+
+    @property
+    def circle_size(self) -> int:
+        return self._SIZE_CONFIG[self._size]['circle_size']
+
+    @property
+    def font_size(self) -> int:
+        return self._SIZE_CONFIG[self._size]['font_size']
+
+    @property
+    def percentage(self) -> float:
+        if self._max_value <= 0:
+            return 0
+        return (self._value / self._max_value) * 100
+
+    def mount(self):
+        super().mount()
+        if self._indeterminate:
+            self._start_animation()
+
+    def _start_animation(self):
+        window = self.get_root_window()
+        if window and hasattr(window, 'animation_manager'):
+            self._animation_active = True
+            window.animation_manager.register_pending(self)
+
+    def stop_animation(self):
+        if self._animation_active:
+            self._animation_active = False
+            window = self.get_root_window()
+            if window and hasattr(window, 'animation_manager'):
+                window.animation_manager.unregister(self)
+
+    def on_animation_frame(self, frame):
+        if not self._animation_active:
+            return
+        self._anim_offset += frame.delta_time * 100
+        if self._anim_offset > 200:
+            self._anim_offset = -50
+        self.request_repaint()
+
+    def is_animation_active(self) -> bool:
+        return self._animation_active and self.visible
+
+    def get_preferred_size(self) -> Tuple[float, float]:
+        if self._circle:
+            s = self.circle_size
+            return (s, s)
+        else:
+            w = 200
+            h = self.bar_height
+            if self._show_text:
+                h = max(h, self.font_size + 4)
+            return (w, h)
+
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        pref_w, pref_h = self.get_preferred_size()
+        self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
+        self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
+        return (self.width, self.height)
+
+    def render(self, context: IGraphicsContext):
+        if self._circle:
+            self._render_circle(context)
+        else:
+            self._render_bar(context)
+
+    def _render_bar(self, context: IGraphicsContext):
+        bar_h = self.bar_height
+        bar_y = self.y + (self.height - bar_h) / 2
+
+        track_rgb = DesignTokens.colors.to_rgb(self._track_color)
+        track_rect = Rect(self.x, bar_y, self.width, bar_h)
+        context.draw_rectangle(
+            track_rect,
+            fill_color=Color.from_tuple(track_rgb),
+            border_color=None,
+            radius=bar_h,
+        )
+
+        if self._indeterminate:
+            bar_width = self.width * 0.3
+            offset = self._anim_offset % (self.width + bar_width) - bar_width
+            fill_rect = Rect(self.x + offset, bar_y, bar_width, bar_h)
+            fill_rgb = DesignTokens.colors.to_rgb(self._color)
+            context.draw_rectangle(
+                fill_rect,
+                fill_color=Color.from_tuple(fill_rgb),
+                border_color=None,
+                radius=bar_h,
+            )
+        else:
+            pct = self.percentage / 100
+            fill_width = max(0, self.width * pct)
+            if fill_width > 0:
+                fill_rect = Rect(self.x, bar_y, fill_width, bar_h)
+                fill_rgb = DesignTokens.colors.to_rgb(self._color)
+                context.draw_rectangle(
+                    fill_rect,
+                    fill_color=Color.from_tuple(fill_rgb),
+                    border_color=None,
+                    radius=bar_h,
+                )
+
+        if self._show_text and not self._indeterminate:
+            pct_text = f"{self.percentage:.0f}%"
+            font = Font(size=self.font_size, weight=400)
+            text_color_hex = DesignTokens.colors.text_regular
+            text_rgb = DesignTokens.colors.to_rgb(text_color_hex)
+            text_color = Color.from_tuple(text_rgb)
+
+            tw, th = context.measure_text(pct_text, font) if hasattr(context, 'measure_text') else (len(pct_text) * 8, self.font_size)
+            text_x = self.x + self.width + DesignTokens.spacing.SPACING_2
+            text_y = self.y + (self.height - th) / 2
+            text_rect = Rect(text_x, text_y, tw, th)
+            context.draw_text(pct_text, text_rect, font, text_color)
+
+    def _render_circle(self, context: IGraphicsContext):
+        size = self.circle_size
+        stroke = self._stroke_width or max(4, size // 10)
+        cx = self.x + size / 2
+        cy = self.y + size / 2
+        radius = (size - stroke) / 2
+
+        track_rgb = DesignTokens.colors.to_rgb(self._track_color)
+        track_rect = Rect(self.x, self.y, size, size)
+        context.draw_rectangle(
+            track_rect,
+            fill_color=Color.from_tuple(track_rgb),
+            border_color=None,
+            radius=size,
+        )
+
+        if not self._indeterminate:
+            pct = self.percentage / 100
+            fill_rgb = DesignTokens.colors.to_rgb(self._color)
+
+            start_angle = -90
+            sweep_angle = 360 * pct
+
+            context.draw_arc(
+                cx, cy, radius, radius,
+                start_angle, sweep_angle,
+                Color.from_tuple(fill_rgb), stroke,
+            )
+
+        if self._show_text and not self._indeterminate:
+            pct_text = f"{self.percentage:.0f}%"
+            font = Font(size=max(10, size // 5), weight=700)
+            text_color_hex = DesignTokens.colors.text_regular
+            text_rgb = DesignTokens.colors.to_rgb(text_color_hex)
+            text_color = Color.from_tuple(text_rgb)
+
+            tw, th = context.measure_text(pct_text, font) if hasattr(context, 'measure_text') else (len(pct_text) * 8, size // 5)
+            text_x = cx - tw / 2
+            text_y = cy - th / 2
+            text_rect = Rect(text_x, text_y, tw, th)
+            context.draw_text(pct_text, text_rect, font, text_color)
