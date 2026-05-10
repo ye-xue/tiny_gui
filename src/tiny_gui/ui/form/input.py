@@ -96,11 +96,10 @@ class Input(Component):
         self.on(EventType.KEY_DOWN, lambda e: self._handle_key_down(e))
         self.on(EventType.MOUSE_ENTER, lambda e: self._handle_mouse_enter(e))
         self.on(EventType.MOUSE_LEAVE, lambda e: self._handle_mouse_leave(e))
+        self.on(EventType.MOUSE_DOUBLE_CLICK, lambda e: self._handle_double_click(e))
+        self.on(EventType.MOUSE_TRIPLE_CLICK, lambda e: self._handle_triple_click(e))
         
-        # ✅ 双击事件（用于选词）
-        self._last_click_time = 0
-        self._last_click_pos = -1
-        self._click_count = 0  # ✅ 点击计数（用于三击检测）
+        # ✅ 双击/三击由框架合成事件处理，不再需要自行计时
     
     @property
     def input_type(self) -> InputType:
@@ -270,53 +269,20 @@ class Input(Component):
                     if focus_manager:
                         focus_manager.request_focus(self)
                 else:
-                    # 左键点击: 开始拖拽选择
-                    import time
+                    # 左键单击: 开始拖拽选择
                     window = self.get_root_window()
-                    current_time = time.time()
-                    
-                    # ✅ 检测双击/三击（500ms内点击同一位置）
-                    is_double_click = (current_time - self._last_click_time < 0.5 and 
-                                      new_pos == self._last_click_pos)
-                    
-                    if is_double_click:
-                        self._click_count += 1
-                    else:
-                        self._click_count = 1
-                    
-                    if self._click_count >= 3:
-                        # 三击：全选
-                        self._select_all()
+                    self._is_dragging = not self.readonly
+                    if not self.readonly:
                         focus_manager = window.focus_manager if window else None
                         if focus_manager:
-                            focus_manager.request_focus(self)
-                        self._click_count = 0  # 重置计数
-                    elif self._click_count == 2:
-                        # 双击：选中单词
-                        self._select_word_at(new_pos)
-                        focus_manager = window.focus_manager if window else None
-                        if focus_manager:
-                            focus_manager.request_focus(self)
-                    else:
-                        # 单击：开始拖拽选择（只读模式下不允许编辑，但可以选中文本）
-                        self._is_dragging = not self.readonly  # ✅ 只读模式不允许拖拽
-                        if not self.readonly:
-                            # ✅ 请求鼠标捕获，确保即使鼠标移出组件也能继续选择
-                            focus_manager = window.focus_manager if window else None
-                            if focus_manager:
-                                focus_manager.request_mouse_capture(self)
-                        self._drag_start_pos = new_pos
-                        self.cursor_pos = new_pos
-                        self.selection_start = -1
-                        self.selection_end = -1
-                        # 请求焦点
-                        focus_manager = window.focus_manager if window else None
-                        if focus_manager:
-                            focus_manager.request_focus(self)
-                    
-                    # 更新双击检测状态
-                    self._last_click_time = current_time
-                    self._last_click_pos = new_pos
+                            focus_manager.request_mouse_capture(self)
+                    self._drag_start_pos = new_pos
+                    self.cursor_pos = new_pos
+                    self.selection_start = -1
+                    self.selection_end = -1
+                    focus_manager = window.focus_manager if window else None
+                    if focus_manager:
+                        focus_manager.request_focus(self)
             else:
                 # 点击其他地方，失去焦点
                 if self.focused:
@@ -378,10 +344,34 @@ class Input(Component):
         """处理鼠标释放 - 结束拖拽选择"""
         self._is_dragging = False
         
-        # ✅ 释放鼠标捕获（通过FocusManager）
         window = self.get_root_window()
         if window:
             window.focus_manager.release_mouse_capture(self)
+    
+    def _handle_double_click(self, event):
+        """处理双击 - 选中单词"""
+        if not self.hit_test(event.mouse.x, event.mouse.y):
+            return
+        mouse_data = event.get_data()
+        if not mouse_data:
+            return
+        abs_x, abs_y = self.get_absolute_position()
+        rel_x = mouse_data.x - abs_x
+        rel_y = mouse_data.y - abs_y
+        new_pos = self._get_cursor_pos_from_xy(rel_x, rel_y)
+        self._select_word_at(new_pos)
+        window = self.get_root_window()
+        if window:
+            window.focus_manager.request_focus(self)
+    
+    def _handle_triple_click(self, event):
+        """处理三击 - 全选"""
+        if not self.hit_test(event.mouse.x, event.mouse.y):
+            return
+        self._select_all()
+        window = self.get_root_window()
+        if window:
+            window.focus_manager.request_focus(self)
     
     def _handle_mouse_enter(self, event):
         """处理鼠标移入事件"""

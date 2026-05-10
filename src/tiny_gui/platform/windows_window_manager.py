@@ -1775,15 +1775,19 @@ class WindowsWindowManager(IWindowManager):
             )
 
         # WM_LBUTTONDBLCLK = 0x0203
+        # ✅ 双击由框架层合成，此处将 DBLCLK 当作第二次 MOUSE_DOWN 处理
+        # Windows 双击消息序列：DOWN → UP → DBLCLK → UP
         elif msg == 0x0203:
             x_physical = lparam & 0xFFFF
             y_physical = (lparam >> 16) & 0xFFFF
-            # ✅ 将物理像素转换为逻辑像素（使用总缩放比例）
             x = round(x_physical / total_scale)
             y = round(y_physical / total_scale)
+            shift_pressed = (windll.user32.GetKeyState(0x10) & 0x8000) != 0
+            ctrl_pressed = (windll.user32.GetKeyState(0x11) & 0x8000) != 0
             return MouseEventType(
-                EventType.MOUSE_DOUBLE_CLICK,
-                MouseEvent(x=x, y=y, button="left", click_count=2),
+                EventType.MOUSE_DOWN,
+                MouseEvent(x=x, y=y, button="left",
+                           shift=shift_pressed, ctrl=ctrl_pressed),
                 source=hwnd
             )
 

@@ -131,16 +131,15 @@ class Text(Component):
         self._is_dragging = False
         self._drag_start_pos = 0
 
-        # ✅ 双击/三击检测
-        self._last_click_time = 0
-        self._last_click_pos = -1
-        self._click_count = 0
+        # ✅ 双击/三击由框架合成事件处理，不再需要自行计时
 
         # 注册鼠标事件
         if self.selectable:
             self.on(EventType.MOUSE_DOWN, lambda e: self._handle_mouse_down(e))
             self.on(EventType.MOUSE_MOVE, lambda e: self._handle_mouse_move(e))
             self.on(EventType.MOUSE_UP, lambda e: self._handle_mouse_up(e))
+            self.on(EventType.MOUSE_DOUBLE_CLICK, lambda e: self._handle_double_click(e))
+            self.on(EventType.MOUSE_TRIPLE_CLICK, lambda e: self._handle_triple_click(e))
             # ✅ 注册键盘事件，支持 Ctrl+C 复制
             self.on(EventType.KEY_DOWN, lambda e: self._handle_key_down(e))
 
@@ -580,52 +579,21 @@ class Text(Component):
                     if self.has_selection():
                         self._copy_to_clipboard()
                 else:
-                    # 左键点击：检测单击/双击/三击
-                    import time
-                    current_time = time.time()
-
-                    # 计算点击位置的字符索引（支持多行）
+                    # 左键单击：开始拖拽选择（支持多行）
                     new_pos = self._get_cursor_pos_from_xy(rel_x, rel_y)
 
-                    # ✅ 检测双击/三击（500ms内点击同一位置）
-                    is_double_click = (current_time - self._last_click_time < 0.5 and
-                                       new_pos == self._last_click_pos)
+                    self._is_dragging = True
+                    self._drag_start_pos = new_pos
+                    self.selection_start = new_pos
+                    self.selection_end = new_pos
+                    self.request_repaint()
 
-                    if is_double_click:
-                        self._click_count += 1
-                    else:
-                        self._click_count = 1
+                    self.request_focus()
 
-                    if self._click_count >= 3:
-                        # 三击：全选
-                        self._select_all()
-                        self.request_focus()
-                        self._click_count = 0  # 重置计数
-                    elif self._click_count == 2:
-                        # 双击：选中单词或行
-                        self._select_word_at(new_pos)
-                        self.request_focus()
-                    else:
-                        # 单击：开始拖拽选择（支持多行）
-                        self._is_dragging = True
-                        self._drag_start_pos = new_pos
-                        self.selection_start = new_pos
-                        self.selection_end = new_pos
-                        self.request_repaint()
+                    window = self.get_root_window()
+                    if window:
+                        window.focus_manager.request_mouse_capture(self)
 
-                        # ✅ 请求焦点，自动清除其他组件的焦点
-                        self.request_focus()
-
-                        # ✅ 请求鼠标捕获，确保即使鼠标移出Text也能继续选择
-                        window = self.get_root_window()
-                        if window:
-                            window.focus_manager.request_mouse_capture(self)
-
-                    # 更新双击检测状态
-                    self._last_click_time = current_time
-                    self._last_click_pos = new_pos
-
-                    # ✅ 停止事件传播，防止触发父容器的滚动
                     event.stop_propagation()
             except Exception as e:
                 import traceback
@@ -665,15 +633,36 @@ class Text(Component):
         was_dragging = self._is_dragging
         self._is_dragging = False
 
-        # ✅ 释放鼠标捕获
         if was_dragging:
             window = self.get_root_window()
             if window:
                 window.focus_manager.release_mouse_capture(self)
 
-        # ✅ 如果之前在拖拽，停止事件传播
         if was_dragging:
             event.stop_propagation()
+    
+    def _handle_double_click(self, event):
+        """处理双击 - 选中单词"""
+        if not self.hit_test(event.mouse.x, event.mouse.y):
+            return
+        mouse_data = event.get_data()
+        if not mouse_data:
+            return
+        abs_x, abs_y = self.get_absolute_position()
+        rel_x = mouse_data.x - abs_x
+        rel_y = mouse_data.y - abs_y
+        new_pos = self._get_cursor_pos_from_xy(rel_x, rel_y)
+        self._select_word_at(new_pos)
+        self.request_focus()
+        event.stop_propagation()
+    
+    def _handle_triple_click(self, event):
+        """处理三击 - 全选"""
+        if not self.hit_test(event.mouse.x, event.mouse.y):
+            return
+        self._select_all()
+        self.request_focus()
+        event.stop_propagation()
 
     def _handle_key_down(self, event):
         """

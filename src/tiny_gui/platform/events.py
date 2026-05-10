@@ -16,10 +16,11 @@ from dataclasses import dataclass
 class EventType(Enum):
     """事件类型枚举"""
     # 鼠标事件
-    MOUSE_CLICK = auto()
-    MOUSE_DOUBLE_CLICK = auto()
     MOUSE_DOWN = auto()
     MOUSE_UP = auto()
+    MOUSE_CLICK = auto()
+    MOUSE_DOUBLE_CLICK = auto()
+    MOUSE_TRIPLE_CLICK = auto()
     MOUSE_MOVE = auto()
     MOUSE_ENTER = auto()
     MOUSE_LEAVE = auto()

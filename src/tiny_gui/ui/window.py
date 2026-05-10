@@ -81,6 +81,14 @@ class Window(Component):
         # ✅ 强制重测标记（用于缩放后强制重新测量文本）
         self._force_remeasure = False
         
+        # ✅ 点击合成状态（用于生成 CLICK/DOUBLE_CLICK/TRIPLE_CLICK 事件）
+        self._click_count = 0
+        self._last_click_time = 0.0
+        self._last_click_pos = (0, 0)
+        self._last_click_button = None
+        self._CLICK_INTERVAL = 0.5  # 双击/三击判定间隔（秒）
+        self._CLICK_DISTANCE = 5    # 同一位置判定距离（逻辑像素）
+        
         # 添加子组件并设置 parent 关系（支持单组件和多组件）
         if child is not None:
             self.add_child(child)
@@ -725,6 +733,10 @@ class Window(Component):
                         # ✅ 第3阶段：冒泡阶段 - 从目标父组件到 Window
                         self._dispatch_bubbling(event, target)
                     
+                    # ✅ MOUSE_UP 后合成点击事件（CLICK/DOUBLE_CLICK/TRIPLE_CLICK）
+                    if event.type == EventType.MOUSE_UP and mouse_data.is_left_button:
+                        self._synthesize_click_event(mouse_data, target)
+                    
                     return
         
         # 处理窗口级别的事件
@@ -934,6 +946,70 @@ class Window(Component):
         
         dispatch_to_component(self)
         return True
+
+    def _synthesize_click_event(self, mouse_data, target):
+        """
+        合成点击事件 - 在 MOUSE_UP 后判断是否生成 CLICK/DOUBLE_CLICK/TRIPLE_CLICK
+        
+        逻辑：
+        1. 同一按钮、同一位置（5px内）、间隔 < 500ms → 累加点击计数
+        2. 否则重置为 1
+        3. 根据计数生成对应事件并通过三阶段分发
+        """
+        import time
+        from ..platform.events import EventType, MouseEventType, MouseEvent
+
+        now = time.time()
+        pos = (mouse_data.x, mouse_data.y)
+        button = mouse_data.button
+
+        is_same_click = (
+            button == self._last_click_button and
+            now - self._last_click_time < self._CLICK_INTERVAL and
+            abs(pos[0] - self._last_click_pos[0]) <= self._CLICK_DISTANCE and
+            abs(pos[1] - self._last_click_pos[1]) <= self._CLICK_DISTANCE
+        )
+
+        if is_same_click:
+            self._click_count += 1
+        else:
+            self._click_count = 1
+
+        self._last_click_time = now
+        self._last_click_pos = pos
+        self._last_click_button = button
+
+        if self._click_count == 1:
+            click_type = EventType.MOUSE_CLICK
+            click_count = 1
+        elif self._click_count == 2:
+            click_type = EventType.MOUSE_DOUBLE_CLICK
+            click_count = 2
+        elif self._click_count >= 3:
+            click_type = EventType.MOUSE_TRIPLE_CLICK
+            click_count = 3
+            self._click_count = 0
+        else:
+            return
+
+        synthetic_data = MouseEvent(
+            x=mouse_data.x,
+            y=mouse_data.y,
+            button=button,
+            click_count=click_count,
+            shift=mouse_data.shift,
+            ctrl=mouse_data.ctrl
+        )
+        synthetic_event = MouseEventType(click_type, synthetic_data, source=self.hwnd)
+        synthetic_event.target = target
+
+        self._dispatch_capturing(synthetic_event, target)
+
+        if not synthetic_event.is_stopped:
+            target.handle_event(synthetic_event)
+
+        if not synthetic_event.is_stopped:
+            self._dispatch_bubbling(synthetic_event, target)
 
     def handle_mouse_tracking(self, event, current_component):
         """
