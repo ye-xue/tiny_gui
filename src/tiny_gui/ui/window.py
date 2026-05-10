@@ -34,8 +34,8 @@ class Window(Component):
         renderer=None,
         padding: int = 10,
         spacing: int = 10
-    ):
-        super().__init__(renderer=renderer, padding=padding, spacing=spacing)
+    , key=None):
+        super().__init__(key=key, renderer=renderer, padding=padding, spacing=spacing)
         self.window_title = title
         self.window_width = width
         self.window_height = height
@@ -90,11 +90,11 @@ class Window(Component):
         self._CLICK_DISTANCE = 5    # 同一位置判定距离（逻辑像素）
         
         # 添加子组件并设置 parent 关系（支持单组件和多组件）
-        if child is not None:
-            self.add_child(child)
-        elif children:
+        if children:
             for c in children:
                 self.add_child(c)
+        if child is not None:
+            self.add_child(child)
     
     @property
     def scale_factor(self) -> float:

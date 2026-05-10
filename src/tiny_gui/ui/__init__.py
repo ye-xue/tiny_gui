@@ -13,7 +13,7 @@ UI组件系统
 - window.py: 窗口组件
 """
 
-from .core import Component, BoxConstraints
+from .core import Component, BoxConstraints, Key
 from .enums import (
     ComponentType, ComponentSize, DividerDirection,
     MessageType, MessagePosition, InputType,

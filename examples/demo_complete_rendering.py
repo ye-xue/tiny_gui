@@ -5,8 +5,6 @@
 from tiny_gui.platform.rendering import Rect, Color, Font
 from tiny_gui.ui import ListView, Container
 from tiny_gui import Window, Component
-import sys
-sys.path.insert(0, 'src')
 
 
 class CompleteRenderingDemo(Component):

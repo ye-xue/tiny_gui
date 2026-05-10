@@ -4,9 +4,6 @@
 展示如何在不编写任何额外代码的情况下，让组件自动订阅响应式数据。
 """
 
-import sys
-import os
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 from tiny_gui import (
     create_signal, 

@@ -1,3 +1,6 @@
+import logging
+
+logger = logging.getLogger('tiny_gui')
 """
 动画管理器 - 统一管理窗口内所有组件的动画
 与渲染帧同步，支持跳帧优化
@@ -65,13 +68,13 @@ class AnimationManager:
             animatable: 实现了Animatable接口的对象
         """
         if animatable not in self._animatables:
-            print(f"[AnimationManager] Registering {type(animatable).__name__}")
+            logger.debug("[AnimationManager] Registering {type(animatable).__name__}")
             self._animatables.append(animatable)
             # ✅ 如果窗口已准备好，立即启动；否则等待窗口准备好
             if self._window and hasattr(self._window, 'timer_manager'):
                 self._ensure_running()
         else:
-            print(f"[AnimationManager] {type(animatable).__name__} already registered")
+            logger.debug("[AnimationManager] {type(animatable).__name__} already registered")
     
     def register_pending(self, animatable: Animatable):
         """
@@ -109,15 +112,15 @@ class AnimationManager:
     def start(self):
         """启动动画循环"""
         if self._is_running:
-            print(f"[AnimationManager] Already running, skipping start")
+            logger.debug("[AnimationManager] Already running, skipping start")
             return
         
         if not self._window or not hasattr(self._window, 'timer_manager'):
             # 窗口还未准备好，延迟启动
-            print(f"[AnimationManager] Window not ready, delaying start")
+            logger.debug("[AnimationManager] Window not ready, delaying start")
             return
         
-        print(f"[AnimationManager] Starting with {len(self._animatables)} animatables")
+        logger.debug("[AnimationManager] Starting with {len(self._animatables)} animatables")
         self._is_running = True
         self._last_frame_time = time.perf_counter()
         
@@ -194,9 +197,7 @@ class AnimationManager:
             try:
                 animatable.on_animation_frame(frame)
             except Exception as e:
-                print(f"[AnimationManager] Error updating animation: {e}")
-                import traceback
-                traceback.print_exc()
+                logger.error("[AnimationManager] Error updating animation: %s", e)
         
         # ✅ 清理不再活跃的动画对象
         self._animatables = [a for a in self._animatables if a.is_animation_active()]

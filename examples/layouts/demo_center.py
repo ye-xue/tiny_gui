@@ -9,13 +9,6 @@ Center 居中布局示例
 3. Center 嵌套 Center
 """
 
-import sys
-import os
-sys.path.insert(0, os.path.join(
-    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-    'src'
-))
-
 from tiny_gui.ui import (
     Window, Column, Row, Text, Button, SizedBox,
     Container, Center, ListView

@@ -1,3 +1,6 @@
+import logging
+
+logger = logging.getLogger('tiny_gui')
 """
 路由系统 - 页面导航管理
 
@@ -109,7 +112,7 @@ class Router:
         route_record = self._match_route(path_part, parsed_query)
         
         if not route_record:
-            print(f"[Router] Warning: No match for path '{path_part}'")
+            logger.warning("[Router] Warning: No match for path '%s'", path_part)
             return False
         
         # 执行离开前守卫
@@ -135,13 +138,13 @@ class Router:
         if self._on_navigate:
             self._on_navigate(route_record)
         
-        print(f"[Router] Navigated to: {path}")
+        logger.debug("[Router] Navigated to: %s", path)
         return True
     
     def back(self):
         """返回上一页"""
         if not self._history:
-            print("[Router] No history to go back")
+            logger.debug("[Router] No history to go back")
             return False
         
         previous_route = self._history.pop()
@@ -163,7 +166,7 @@ class Router:
         if self._on_navigate:
             self._on_navigate(self._current_route)
         
-        print("[Router] Go back")
+        logger.debug("[Router] Go back")
         return True
     
     def replace(self, path: str, query: Dict[str, str] = None):
@@ -188,7 +191,7 @@ class Router:
         route_record = self._match_route(path_part, parsed_query)
         
         if not route_record:
-            print(f"[Router] Warning: No match for path '{path_part}'")
+            logger.warning("[Router] Warning: No match for path '%s'", path_part)
             return False
         
         # 执行守卫
@@ -208,7 +211,7 @@ class Router:
         if self._on_navigate:
             self._on_navigate(route_record)
         
-        print(f"[Router] Replaced to: {path}")
+        logger.debug("[Router] Replaced to: %s", path)
         return True
     
     def get_current_route(self) -> Optional[RouteRecord]:
@@ -244,7 +247,7 @@ class Router:
             query: 查询参数字典
         """
         if name not in self._named_routes:
-            print(f"[Router] Warning: No route named '{name}'")
+            logger.warning("[Router] Warning: No route named '%s'", name)
             return False
         
         config = self._named_routes[name]

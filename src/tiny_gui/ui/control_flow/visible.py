@@ -23,8 +23,8 @@ class Visible(Component):
     - Visible：条件为 false 时仅隐藏子组件，保留组件状态
     """
 
-    def __init__(self, when: Union[bool, Callable[[], bool]] = None, child: Component = None, children: List[Component] = None):
-        super().__init__()
+    def __init__(self, when: Union[bool, Callable[[], bool]] = None, child: Component = None, children: List[Component] = None, key=None):
+        super().__init__(key=key)
         self.when = when
         self._cleanup_fn = None
         self._is_reactive = False

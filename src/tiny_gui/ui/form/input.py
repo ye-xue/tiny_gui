@@ -35,8 +35,8 @@ class Input(Component):
         renderer=None,
         padding: int = 10,
         spacing: int = 10
-    ):
-        super().__init__(renderer=renderer, padding=padding, spacing=spacing)
+    , key=None):
+        super().__init__(key=key, renderer=renderer, padding=padding, spacing=spacing)
 
         self.text = text
         self.placeholder = placeholder

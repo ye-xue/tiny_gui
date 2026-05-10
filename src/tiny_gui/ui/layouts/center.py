@@ -16,8 +16,8 @@ class Center(Component):
         child: 子组件
     """
 
-    def __init__(self, child: Component = None):
-        super().__init__()
+    def __init__(self, child: Component = None, key=None):
+        super().__init__(key=key)
         if child:
             self.add_child(child)
 

@@ -5,11 +5,8 @@ Input 输入框组件完整功能演示
 展示所有输入类型、样式和交互效果
 """
 
-import sys
-import os
 
 # 添加src目录到路径
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src'))
 
 from tiny_gui.ui import Window, Column, Row, Text, Input, SizedBox, Divider, ListView, Button
 from tiny_gui.core import create_signal

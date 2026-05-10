@@ -57,6 +57,45 @@ class BoxConstraints:
         )
 
 
+class Key:
+    """
+    组件标识键，用于在组件列表中区分同类型的不同实例
+
+    类似 Flutter 的 Key 系统，当列表中存在多个相同类型的组件时，
+    通过 Key 帮助框架识别哪个组件应该被复用、更新或重建。
+
+    用法:
+        Key('item_1')
+        Key.value('item_1')
+        Text(text='A', key='item_a')
+    """
+
+    def __init__(self, value: str = None):
+        self._value = value
+        self._key_type = 'value'
+
+    @staticmethod
+    def value(value: str) -> 'Key':
+        k = Key(value)
+        k._key_type = 'value'
+        return k
+
+    @property
+    def value(self) -> Optional[str]:
+        return self._value
+
+    def __eq__(self, other):
+        if not isinstance(other, Key):
+            return False
+        return self._key_type == other._key_type and self._value == other._value
+
+    def __hash__(self):
+        return hash((self._key_type, self._value))
+
+    def __repr__(self):
+        return f"Key({self._value!r})"
+
+
 class Component:
     """组件基类 - Flutter 风格布局系统"""
 
@@ -126,34 +165,15 @@ class Component:
         # ✅ 根窗口缓存（避免每次递归查找）
         self._root_window = None
         
-        # ===== 新增：标识与元数据 =====
-        self.id: Optional[str] = kwargs.get('id', None)  # 唯一标识符
-        self.name: Optional[str] = kwargs.get('name', None)  # 组件名称（用于调试）
-        
-        # ===== 新增：样式相关 =====
-        self.opacity: float = kwargs.get('opacity', 1.0)  # 透明度 (0.0-1.0)
-        self.rotation: float = kwargs.get('rotation', 0.0)  # 旋转角度（弧度）
-        self.scale_x: float = kwargs.get('scale_x', 1.0)  # X轴缩放
-        self.scale_y: float = kwargs.get('scale_y', 1.0)  # Y轴缩放
-        
-        # ===== 新增：辅助功能 =====
-        self.tooltip: Optional[str] = kwargs.get('tooltip', None)  # 提示文本
-        self.tab_index: Optional[int] = kwargs.get('tab_index', None)  # Tab键顺序
-        self.accessible_label: Optional[str] = kwargs.get('accessible_label', None)  # 无障碍标签
-        
-        # ===== 新增：布局增强 =====
-        self.min_width: Optional[float] = kwargs.get('min_width', None)
-        self.max_width: Optional[float] = kwargs.get('max_width', None)
-        self.min_height: Optional[float] = kwargs.get('min_height', None)
-        self.max_height: Optional[float] = kwargs.get('max_height', None)
-        
-        # ===== 新增：Z轴层级 =====
-        self.z_index: int = kwargs.get('z_index', 0)
-        
-        # ===== 新增：自定义数据（类似 data-*）=====
-        self.data: Dict[str, Any] = kwargs.get('data', {})
-        
-        # ===== 新增：常用事件回调 =====
+        # ===== 标识 =====
+        self.id: Optional[str] = kwargs.get('id', None)
+
+        key_arg = kwargs.get('key', None)
+        if key_arg is not None and not isinstance(key_arg, Key):
+            key_arg = Key(str(key_arg))
+        self._key: Optional[Key] = key_arg
+
+        # ===== 常用事件回调 =====
         self.on_click: Optional[Callable] = kwargs.get('on_click', None)
         self.on_hover_enter: Optional[Callable] = kwargs.get('on_hover_enter', None)
         self.on_hover_leave: Optional[Callable] = kwargs.get('on_hover_leave', None)
@@ -167,6 +187,16 @@ class Component:
         
         # ✅ 自动设置响应式属性订阅
         self._setup_reactive_subscriptions(kwargs)
+
+    @property
+    def key(self) -> Optional['Key']:
+        return self._key
+
+    @key.setter
+    def key(self, value):
+        if value is not None and not isinstance(value, Key):
+            value = Key(str(value))
+        self._key = value
 
     @property
     def children(self) -> list:

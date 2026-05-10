@@ -10,13 +10,6 @@ Stack + Positioned 堆叠布局示例
 4. 裁剪行为 - clip_behavior 控制溢出裁剪
 """
 
-import sys
-import os
-sys.path.insert(0, os.path.join(
-    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-    'src'
-))
-
 from tiny_gui.ui import (
     Window, Column, Row, Text, Button, SizedBox,
     Stack, Positioned, Container, Divider, ListView

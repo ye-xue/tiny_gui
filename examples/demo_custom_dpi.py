@@ -2,16 +2,6 @@
 自定义 DPI 缩放功能演示
 展示如何通过 window.scale_factor 动态调整界面大小
 """
-import sys
-import os
-
-# 获取项目根目录和 src 目录
-project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-src_path = os.path.join(project_root, 'src')
-
-# 将 src 目录加入系统路径
-if src_path not in sys.path:
-    sys.path.insert(0, src_path)
 
 from tiny_gui import Window, Column, Text, Button, DesignTokens, create_signal
 

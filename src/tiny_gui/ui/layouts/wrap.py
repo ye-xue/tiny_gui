@@ -36,18 +36,18 @@ class Wrap(Component):
                  run_spacing: int = 10,
                  alignment: Union[WrapAlignment, str] = WrapAlignment.START,
                  cross_axis_align: Union[CrossAxisAlignment, str] = CrossAxisAlignment.START,
-                 child: Component = None):
-        super().__init__()
+                 child: Component = None, key=None):
+        super().__init__(key=key)
         self.spacing = spacing
         self.run_spacing = run_spacing
         self._alignment = self.convert_enum(alignment, WrapAlignment)
         self._cross_axis_align = self.convert_enum(cross_axis_align, CrossAxisAlignment)
 
-        if child is not None:
-            self.add_child(child)
-        elif children:
+        if children:
             for c in children:
                 self.add_child(c)
+        if child is not None:
+            self.add_child(child)
 
     @property
     def alignment(self) -> WrapAlignment:

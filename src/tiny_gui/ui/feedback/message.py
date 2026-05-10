@@ -49,8 +49,8 @@ class Message(Component):
         # 基类参数
         renderer=None,
         padding: int = 10
-    ):
-        super().__init__(renderer=renderer, padding=padding, spacing=spacing)
+    , key=None):
+        super().__init__(key=key, renderer=renderer, padding=padding, spacing=spacing)
         
         self.duration = duration
         self._position = self.convert_enum(position, MessagePosition)

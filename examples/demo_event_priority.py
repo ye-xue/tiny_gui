@@ -4,9 +4,6 @@
 展示不同优先级的任务如何按顺序执行
 """
 
-import sys
-import os
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 from tiny_gui.core import EventLoop, TaskPriority
 

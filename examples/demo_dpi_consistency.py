@@ -4,9 +4,6 @@
 验证窗口尺寸、事件坐标和渲染都使用逻辑像素
 """
 
-import sys
-import os
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 from tiny_gui import Window, Column, Text, Button, DesignTokens
 
 

@@ -6,9 +6,6 @@
 
 注意：控制流组件直接实例化使用！
 """
-import sys
-import os
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 from tiny_gui.ui.control_flow import Show, Match, ForEach
 from tiny_gui.ui import Window, Column, Row, Text, Button, SizedBox
 from tiny_gui.core import create_signal, create_computed

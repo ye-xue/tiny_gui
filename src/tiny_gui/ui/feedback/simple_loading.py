@@ -18,8 +18,8 @@ class SimpleLoading(Component):
     - 性能提升10倍以上
     """
     
-    def __init__(self, size: int = None, color: str = None):
-        super().__init__()
+    def __init__(self, size: int = None, color: str = None, key=None):
+        super().__init__(key=key)
         self.size = size or 16
         self.color = color or DesignTokens.colors.primary
         
@@ -112,8 +112,8 @@ class DotLoading(Component):
     比SimpleLoading稍微复杂一点，但仍然比Spinner轻量很多
     """
     
-    def __init__(self, size: int = None, color: str = None, dot_count: int = 3):
-        super().__init__()
+    def __init__(self, size: int = None, color: str = None, dot_count: int = 3, key=None):
+        super().__init__(key=key)
         self.size = size or 48
         self.color = color or DesignTokens.colors.primary
         self.dot_count = dot_count

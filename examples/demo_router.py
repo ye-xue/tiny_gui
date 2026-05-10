@@ -11,11 +11,8 @@
 7. 历史记录管理
 """
 
-import sys
-import os
 
 # 添加src目录到路径
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 from tiny_gui.core import Router, RouteRecord
 from tiny_gui.ui import (

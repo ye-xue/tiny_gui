@@ -4,9 +4,6 @@ Loading 组件刷新率自适应示例
 演示 Loading 组件如何根据屏幕刷新率自动调整动画频率。
 """
 
-import sys
-import os
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 from tiny_gui import Window, Column, Row, Button, Loading, Text
 from tiny_gui.core import create_signal

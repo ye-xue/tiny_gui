@@ -46,7 +46,7 @@ class Spinner(Component, Animatable):
         child: Component = None,
         loading: bool = False,
         overlay_opacity: float = 0.5,
-    ):
+        key=None):
         """
         初始化 Spinner 组件
         
@@ -58,7 +58,7 @@ class Spinner(Component, Animatable):
             loading: ✅ 是否显示加载状态（仅当有child时有效）
             overlay_opacity: ✅ 遮罩透明度（0.0-1.0），默认0.5
         """
-        super().__init__()
+        super().__init__(key=key)
         
         # ✅ 直接设置私有属性，避免触发setter
         self._size = size if size is not None else DesignTokens.size.AVATAR_SIZE_NORMAL

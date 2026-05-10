@@ -2,11 +2,16 @@
 自定义GUI框架 - 基于ctypes的Windows原生GUI
 
 架构说明:
-├── core/          - 核心功能（响应式）
+├── core/          - 核心功能（响应式、事件循环、路由等）
 ├── ui/            - UI组件系统
 │   ├── core.py    - Component基类 + BoxConstraints
-│   ├── layouts.py - 布局组件 (VBox, HBox, Stack等)
-│   └── components.py - UI控件 (Button, Text等)
+│   ├── enums.py   - 枚举定义
+│   ├── layouts/   - 布局组件 (Column, Row, Stack, ListView等)
+│   ├── form/      - 表单组件 (Input, Checkbox, Select等)
+│   ├── display/   - 展示组件 (Button, Text, Table等)
+│   ├── feedback/  - 反馈组件 (Dialog, Message, Tooltip等)
+│   ├── navigation/- 导航组件 (Menu, Tabs, Breadcrumb等)
+│   └── control_flow/ - 控制流 (Show, Match, ForEach)
 ├── theme/         - 主题系统
 └── platform/      - 平台抽象层
 
@@ -16,15 +21,44 @@
 
 from .core import create_signal, create_computed, create_effect, signal, computed, effect, batch, untrack, is_reactive, get_reactive_type, bind
 from .core import TaskPriority, PriorityTask, EventLoop, event_loop
+from .core import Router, RouteConfig, RouteRecord
 
 from .ui import (
-    Component, BoxConstraints,
+    Component, BoxConstraints, Key,
+
     Column, Row, SizedBox, Container, ListView,
     Stack, Positioned, Flexible, Expanded, Wrap, Spacer, Center,
+    Scrollbar,
+
+    Input, TextField, Checkbox, Radio, RadioGroup, Switch, Slider,
+    Select, SelectOption, DatePicker, Rate, Transfer, TransferItem,
+
+    Button, Text, Divider, Progress,
+    Image, Tag, Badge, Avatar, Card, Collapse, CollapseItem,
+    Table, TableColumn,
+    Timeline, TimelineItem, Tree, TreeNode, Carousel,
+
+    Menu, MenuItem, Breadcrumb, BreadcrumbItem,
+    Tabs, TabItem, Steps, StepItem, Pagination,
+
+    Message, Spinner, Modal, Dialog,
+    Tooltip, Popover, Drawer,
+    Notification, NotificationItem, Alert,
+
+    Show, Match, ForEach, Visible,
+
+    RouterView,
+    Window,
+
+    ComponentType, ComponentSize, DividerDirection,
+    MessageType, MessagePosition, InputType,
     MainAxisAlignment, CrossAxisAlignment, MainAxisSize,
     StackFit, StackAlignment, WrapAlignment, FlexFit,
-    ContainerAlignment, ScrollDirection, ScrollPhysics,
-    Window, Button, Text, Divider, Message, Spinner,
+    ContainerAlignment, ScrollDirection, ScrollPhysics, ScrollbarMode,
+    DialogType, CheckState, SelectSize, SliderStyle,
+    DrawerDirection, StepsDirection, ImageFit,
+    TooltipPosition, PopoverPosition,
+    MenuMode, TriggerMode, TableColumnAlign, NotificationPosition, SortOrder,
 )
 
 from .theme import DesignTokens, toggle_dark_mode, get_current_theme
@@ -49,20 +83,57 @@ __all__ = [
     'EventLoop', 'event_loop',
     'TaskPriority', 'PriorityTask',
 
+    # 路由系统
+    'Router', 'RouteConfig', 'RouteRecord',
+
     # UI基础
     'Component', 'BoxConstraints',
 
     # 布局组件
     'Column', 'Row', 'SizedBox', 'Container', 'ListView',
     'Stack', 'Positioned', 'Flexible', 'Expanded', 'Wrap', 'Spacer', 'Center',
+    'Scrollbar',
 
-    # 布局枚举
+    # 表单组件
+    'Input', 'TextField',
+    'Checkbox', 'Radio', 'RadioGroup', 'Switch', 'Slider',
+    'Select', 'SelectOption', 'DatePicker', 'Rate',
+    'Transfer', 'TransferItem',
+
+    # 展示组件
+    'Button', 'Text', 'Divider', 'Progress',
+    'Image', 'Tag', 'Badge', 'Avatar', 'Card', 'Collapse', 'CollapseItem',
+    'Table', 'TableColumn',
+    'Timeline', 'TimelineItem', 'Tree', 'TreeNode', 'Carousel',
+
+    # 导航组件
+    'Menu', 'MenuItem', 'Breadcrumb', 'BreadcrumbItem',
+    'Tabs', 'TabItem', 'Steps', 'StepItem', 'Pagination',
+
+    # 反馈组件
+    'Message', 'Spinner', 'Modal', 'Dialog',
+    'Tooltip', 'Popover', 'Drawer',
+    'Notification', 'NotificationItem', 'Alert',
+
+    # 控制流组件
+    'Show', 'Match', 'ForEach', 'Visible',
+
+    # 路由组件
+    'RouterView',
+
+    # 窗口组件
+    'Window',
+
+    # UI 枚举
+    'ComponentType', 'ComponentSize', 'DividerDirection',
+    'MessageType', 'MessagePosition', 'InputType',
     'MainAxisAlignment', 'CrossAxisAlignment', 'MainAxisSize',
     'StackFit', 'StackAlignment', 'WrapAlignment', 'FlexFit',
-    'ContainerAlignment', 'ScrollDirection', 'ScrollPhysics',
-
-    # UI控件
-    'Window', 'Button', 'Text', 'Divider', 'Message', 'Spinner',
+    'ContainerAlignment', 'ScrollDirection', 'ScrollPhysics', 'ScrollbarMode',
+    'DialogType', 'CheckState', 'SelectSize', 'SliderStyle',
+    'DrawerDirection', 'StepsDirection', 'ImageFit',
+    'TooltipPosition', 'PopoverPosition',
+    'MenuMode', 'TriggerMode', 'TableColumnAlign', 'NotificationPosition', 'SortOrder',
 
     # 主题
     'DesignTokens', 'toggle_dark_mode', 'get_current_theme',

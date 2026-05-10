@@ -28,8 +28,8 @@ class Flexible(Component):
 
     def __init__(self, child: Component = None,
                  flex: int = 1,
-                 fit: Union[FlexFit, str] = FlexFit.LOOSE):
-        super().__init__()
+                 fit: Union[FlexFit, str] = FlexFit.LOOSE, key=None):
+        super().__init__(key=key)
         self.flex = flex
         self._fit = self.convert_enum(fit, FlexFit)
         if child:
@@ -79,5 +79,5 @@ class Expanded(Flexible):
         flex: 弹性系数，决定占据剩余空间的比例
     """
 
-    def __init__(self, child: Component = None, flex: int = 1):
-        super().__init__(child=child, flex=flex, fit=FlexFit.FILL)
+    def __init__(self, child: Component = None, flex: int = 1, key=None):
+        super().__init__(key=key, child=child, flex=flex, fit=FlexFit.FILL)

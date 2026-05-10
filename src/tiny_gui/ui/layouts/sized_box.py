@@ -31,14 +31,14 @@ class SizedBox(Component):
     """
     
     def __init__(self, width: int = None, height: int = None, 
-                 child: Component = None):
+                 child: Component = None, key=None):
         """
         Args:
             width: 固定宽度（None 表示自适应）
             height: 固定高度（None 表示自适应）
             child: 子组件
         """
-        super().__init__()
+        super().__init__(key=key)
         self.fixed_width = width
         self.fixed_height = height
         if child:

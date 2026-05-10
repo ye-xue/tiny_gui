@@ -4,9 +4,6 @@
 展示如何使用 Component.create_effect() 自动管理副作用的生命周期
 """
 
-import sys
-import os
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 from tiny_gui import Window, Column, Text, Button, create_signal, DesignTokens
 

@@ -36,8 +36,8 @@ class Show(Component):
         )
     """
 
-    def __init__(self, when: Union[bool, Callable[[], bool]] = None, child: Component = None, children: List[Component] = None):
-        super().__init__()
+    def __init__(self, when: Union[bool, Callable[[], bool]] = None, child: Component = None, children: List[Component] = None, key=None):
+        super().__init__(key=key)
         self.when = when
         self.children_template = []
         if child:

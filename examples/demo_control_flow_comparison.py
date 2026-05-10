@@ -4,9 +4,6 @@
 这个示例展示了两种条件渲染方式的不同行为。
 """
 
-import sys
-import os
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 from tiny_gui import create_signal, Text
 from tiny_gui.ui.control_flow import Show, Visible

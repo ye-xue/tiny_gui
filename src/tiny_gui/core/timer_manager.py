@@ -1,3 +1,6 @@
+import logging
+
+logger = logging.getLogger('tiny_gui')
 """
 定时器管理器 - 跨平台实现
 
@@ -142,25 +145,19 @@ class TimerManager:
             try:
                 self._scheduler_with_priority(callback, priority=priority)
             except Exception as e:
-                print(f"Timer scheduler error (timer_id={timer_id}): {e}")
-                import traceback
-                traceback.print_exc()
+                logger.error("Timer scheduler error (timer_id=%s): %s", timer_id, e)
         elif self._scheduler:
             # 使用普通调度器
             try:
                 self._scheduler(callback)
             except Exception as e:
-                print(f"Timer scheduler error (timer_id={timer_id}): {e}")
-                import traceback
-                traceback.print_exc()
+                logger.error("Timer scheduler error (timer_id=%s): %s", timer_id, e)
         else:
             # 否则直接执行（可能在后台线程）
             try:
                 callback()
             except Exception as e:
-                print(f"Timer callback error (timer_id={timer_id}): {e}")
-                import traceback
-                traceback.print_exc()
+                logger.error("Timer callback error (timer_id=%s): %s", timer_id, e)
     
     def clear_all_timers(self):
         """清除所有定时器"""
@@ -199,9 +196,7 @@ class TimerManager:
             try:
                 callback()
             except Exception as e:
-                print(f"Interval callback error: {e}")
-                import traceback
-                traceback.print_exc()
+                logger.error("Interval callback error: %s", e)
             
             # 重新设置定时器（实现重复执行）
             if timer_id_holder[0] is not None:

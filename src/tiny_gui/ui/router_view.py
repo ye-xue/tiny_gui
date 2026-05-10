@@ -30,8 +30,8 @@ class RouterView(Component):
         router.on_navigate(on_navigate)
     """
     
-    def __init__(self, router: Router, renderer=None):
-        super().__init__(renderer=renderer)
+    def __init__(self, router: Router, renderer=None, key=None):
+        super().__init__(key=key, renderer=renderer)
         self.router = router
         self.current_component = None
         self.current_route = None

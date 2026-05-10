@@ -4,9 +4,6 @@
 展示如何使用 on_mount() 和 on_unmount() 生命周期钩子
 """
 
-import sys
-import os
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 from tiny_gui.ui import Window, Column, Row, SizedBox, Text, Button
 from tiny_gui.core import create_signal, create_computed

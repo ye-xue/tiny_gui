@@ -39,22 +39,22 @@ class Row(Component):
                  main_axis_size: Union[MainAxisSize, str] = MainAxisSize.MAX,
                  spacing: int = None,
                  padding: int = None,
-                 child: Component = None):
+                 child: Component = None, key=None):
         actual_spacing = spacing if spacing is not None else DesignTokens.spacing.SPACING_2
         actual_padding = padding if padding is not None else DesignTokens.spacing.SPACING_2
 
-        super().__init__()
+        super().__init__(key=key)
         self._main_axis_align = self.convert_enum(main_axis_align, MainAxisAlignment)
         self._cross_axis_align = self.convert_enum(cross_axis_align, CrossAxisAlignment)
         self._main_axis_size = self.convert_enum(main_axis_size, MainAxisSize)
         self.spacing = actual_spacing
         self.padding = actual_padding
 
-        if child is not None:
-            self.add_child(child)
-        elif children:
+        if children:
             for c in children:
                 self.add_child(c)
+        if child is not None:
+            self.add_child(child)
 
     @property
     def main_axis_align(self) -> MainAxisAlignment:

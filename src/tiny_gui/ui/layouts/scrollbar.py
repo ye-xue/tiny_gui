@@ -41,8 +41,8 @@ class Scrollbar(Component):
                  max_scroll: int = 0,
                  viewport_size: int = 0,
                  content_size: int = 0,
-                 on_scroll: Optional[Callable[[int], None]] = None):
-        super().__init__()
+                 on_scroll: Optional[Callable[[int], None]] = None, key=None):
+        super().__init__(key=key)
         self._orientation = ScrollDirection.VERTICAL
         self.orientation = orientation
         self._mode = ScrollbarMode.THUMB_ONLY

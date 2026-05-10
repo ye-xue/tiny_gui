@@ -5,11 +5,8 @@ Scrollbar 滚动条组件完整功能演示
 展示垂直和水平滚动条的使用，以及拖拽、悬停等交互效果
 """
 
-import sys
-import os
 
 # 添加src目录到路径
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src'))
 
 from tiny_gui.ui import Window, Column, Row, Text, Button, SizedBox, Divider, ListView, Container
 from tiny_gui.ui.layouts.scrollbar import Scrollbar

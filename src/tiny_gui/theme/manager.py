@@ -1,3 +1,6 @@
+import logging
+
+logger = logging.getLogger('tiny_gui')
 """
 主题管理系统 - Theme Manager
 支持多主题切换、自定义主题和深色模式
@@ -218,14 +221,14 @@ class ThemeManager:
         Args:
             theme_name: 新主题名称
         """
-        print(f"[ThemeManager] Theme changed to: {theme_name}")
+        logger.debug("[ThemeManager] Theme changed to: %s", theme_name)
         
         # ✅ 通知所有监听器
         for listener in self._theme_change_listeners:
             try:
                 listener(theme_name)
             except Exception as e:
-                print(f"[ThemeManager] Error in theme change listener: {e}")
+                logger.error("[ThemeManager] Error in theme change listener: %s", e)
     
     def toggle_dark_mode(self):
         """切换深色/浅色模式"""

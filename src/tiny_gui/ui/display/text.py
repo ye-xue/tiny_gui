@@ -110,9 +110,9 @@ class Text(Component):
         max_width: Optional[int] = None,  # 最大宽度，用于控制换行
         wrap: bool = False,  # ✅ 是否启用自动换行（默认false，对齐Flutter的softWrap行为）
         selectable: bool = True,
-    ):
+        key=None):
         # ✅ 调用父类初始化，基类会自动处理响应式属性订阅
-        super().__init__(text=text,
+        super().__init__(key=key, text=text,
                          type=type,
                          size=size,
                          font_size=font_size,

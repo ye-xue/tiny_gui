@@ -1,3 +1,6 @@
+import logging
+
+logger = logging.getLogger('tiny_gui')
 """
 事件循环管理器 - 核心架构组件
 
@@ -132,7 +135,7 @@ class EventLoop:
             try:
                 self._platform_wake_func()
             except Exception as e:
-                print(f"[EVENT LOOP] Wake function error: {e}")
+                logger.error("[EVENT LOOP] Wake function error: %s", e)
     
     def process_events(self):
         """
@@ -162,9 +165,7 @@ class EventLoop:
                 # 队列为空
                 break
             except Exception as e:
-                print(f"[EVENT LOOP] Error processing event: {e}")
-                import traceback
-                traceback.print_exc()
+                logger.error("[EVENT LOOP] Error processing event: %s", e)
         
         return count
     

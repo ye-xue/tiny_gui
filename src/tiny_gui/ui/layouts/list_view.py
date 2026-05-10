@@ -39,8 +39,8 @@ class ListView(Component):
                  children: List[Component] = None,
                  item_count: int = None,
                  item_builder: Callable[[int], Component] = None,
-                 estimated_item_height: float = 40):
-        super().__init__()
+                 estimated_item_height: float = 40, key=None):
+        super().__init__(key=key)
         self.spacing = spacing
         self.padding = padding
         self._scroll_direction = self.convert_enum(scroll_direction, ScrollDirection)
@@ -79,11 +79,11 @@ class ListView(Component):
             self.add_child(self.scrollbar)
 
         if not self._virtual_mode:
-            if child is not None:
-                self.add_child(child)
-            elif children:
+            if children:
                 for c in children:
                     self.add_child(c)
+            if child is not None:
+                self.add_child(child)
 
     @classmethod
     def builder(cls, item_count: int, item_builder: Callable[[int], Component],

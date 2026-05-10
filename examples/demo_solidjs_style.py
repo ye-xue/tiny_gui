@@ -10,9 +10,6 @@ SolidJS 风格的响应式示例
 4. 细粒度更新：只更新变化的部分
 """
 
-import sys
-import os
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 from tiny_gui.core import create_signal, create_computed, create_effect
 

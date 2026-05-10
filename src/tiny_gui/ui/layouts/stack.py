@@ -26,8 +26,8 @@ class Positioned(Component):
     def __init__(self, child: Component = None,
                  top: int = None, left: int = None,
                  right: int = None, bottom: int = None,
-                 width: int = None, height: int = None):
-        super().__init__()
+                 width: int = None, height: int = None, key=None):
+        super().__init__(key=key)
         self.top = top
         self.left = left
         self.right = right
@@ -114,17 +114,17 @@ class Stack(Component):
                  alignment: Union[StackAlignment, str] = StackAlignment.TOP_LEFT,
                  fit: Union[StackFit, str] = StackFit.LOOSE,
                  clip_behavior: bool = False,
-                 child: Component = None):
-        super().__init__()
+                 child: Component = None, key=None):
+        super().__init__(key=key)
         self._alignment = self.convert_enum(alignment, StackAlignment)
         self._fit = self.convert_enum(fit, StackFit)
         self.clip_behavior = clip_behavior
 
-        if child is not None:
-            self.add_child(child)
-        elif children:
+        if children:
             for c in children:
                 self.add_child(c)
+        if child is not None:
+            self.add_child(child)
 
     @property
     def alignment(self) -> StackAlignment:

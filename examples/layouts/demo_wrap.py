@@ -10,13 +10,6 @@ Wrap 自动换行布局示例
 4. 动态标签列表 - 模拟标签组件
 """
 
-import sys
-import os
-sys.path.insert(0, os.path.join(
-    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-    'src'
-))
-
 from tiny_gui.ui import (
     Window, Column, Text, SizedBox,
     Container, Wrap, Divider, ListView

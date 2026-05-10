@@ -32,8 +32,11 @@ SolidJS 风格的响应式数据系统
     cleanup = create_effect(lambda: print(f"Count: {count()}"))
 """
 
+import logging
 from typing import Any, Callable, List, Optional, Generic, TypeVar, Set, Tuple, Union
 from contextlib import contextmanager
+
+logger = logging.getLogger('tiny_gui')
 
 T = TypeVar('T')
 
@@ -396,7 +399,7 @@ class EffectNode(Owner):
             try:
                 self._cleanup_fn()
             except Exception as e:
-                print(f"Error in effect cleanup: {e}")
+                logger.error("Error in effect cleanup: %s", e)
             self._cleanup_fn = None
 
         # 设置当前 owner，让 signal 可以追踪
@@ -454,7 +457,7 @@ def create_effect(fn: Callable[[], None]) -> Callable[[], None]:
             try:
                 node._cleanup_fn()
             except Exception as e:
-                print(f"Error in effect cleanup: {e}")
+                logger.error("Error in effect cleanup: %s", e)
             node._cleanup_fn = None
     
     return cleanup
@@ -476,8 +479,8 @@ def untrack(fn: Callable[[], T]) -> T:
         count, set_count = create_signal(0)
 
         create_effect(lambda: (
-            print(f"count: {count()}"),              # 建立依赖
-            print(f"count(untracked): {untrack(count)}")  # 不建立依赖
+            logger.debug("count: {count()}")
+            logger.debug("count(untracked): {untrack(count)}")
         ))
 
     Args:

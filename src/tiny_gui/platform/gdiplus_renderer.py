@@ -11,8 +11,11 @@ GDI+ 优势：
 """
 import ctypes
 import time
+import logging
 from typing import Optional, Tuple
 from ctypes import wintypes, windll, byref, Structure, c_float, c_int, c_void_p
+
+logger = logging.getLogger('tiny_gui')
 
 from ..libs.lru_cache import LruCache
 from .rendering import (
@@ -46,7 +49,7 @@ try:
     GDIPLUS_AVAILABLE = True
 except Exception:
     GDIPLUS_AVAILABLE = False
-    print("[WARNING] GDI+ not available, falling back to GDI")
+    logger.warning("GDI+ not available, falling back to GDI")
 
 
 # ==================== 颜色结构体 ====================
@@ -329,7 +332,7 @@ def initialize_gdiplus():
         _gdiplus_initialized = True
         return True
     else:
-        print(f"[GDI+] Failed to initialize: status={status}")
+        logger.error("[GDI+] Failed to initialize: status=%s", status)
         return False
 
 
@@ -937,14 +940,14 @@ class GDIPlusGraphicsContext(IGraphicsContext):
                     windll.ole32.CoTaskMemFree(istream_value)
                     
             except Exception as e:
-                print(f"[WARNING] Failed to load image from bytes: {e}")
+                logger.error("[WARNING] Failed to load image from bytes: %s", e)
                 return
         else:
-            print(f"[WARNING] Unsupported image data type: {type(image_data)}")
+            logger.warning("[WARNING] Unsupported image data type: {type(image_data)}")
             return
         
         if status != Status.Ok or not image:
-            print(f"[WARNING] Failed to load image: status={status}")
+            logger.error("[WARNING] Failed to load image: status=%s", status)
             return
         
         # ✅ 如果透明度不是1.0，使用 ImageAttributes
@@ -1605,8 +1608,7 @@ class GDIPlusRenderer(IRenderer):
             system_dpi_scale = dpi / 96.0
         except:
             import traceback
-            print(f"[GDI+] begin_paint: 获取 DPI 失败，回退到 1.0")
-            traceback.print_exc()
+            logger.debug("[GDI+] begin_paint: 获取 DPI 失败，回退到 1.0", exc_info=True)
             system_dpi_scale = 1.0
         
         # ✅ 获取窗口自定义缩放因子
@@ -1708,8 +1710,7 @@ class GDIPlusRenderer(IRenderer):
             system_dpi_scale = dpi / 96.0
         except:
             import traceback
-            print(f"[GDI+] create_measure_context: 获取 DPI 失败，回退到 1.0")
-            traceback.print_exc()
+            logger.debug("[GDI+] create_measure_context: 获取 DPI 失败，回退到 1.0", exc_info=True)
             system_dpi_scale = 1.0
         
         # ✅ 使用与渲染上下文相同的缩放因子
@@ -1741,9 +1742,9 @@ class GDIPlusRenderer(IRenderer):
             gdi32.DeleteDC(c_void_p(self._offscreen_hdc))
             self._offscreen_hdc = None
         
-        print("[GDI+] Shutting down GDI+ renderer...")
+        logger.debug("[GDI+] Shutting down GDI+ renderer...")
         shutdown_gdiplus()
-        print("[GDI+] GDI+ renderer shutdown complete")
+        logger.debug("[GDI+] GDI+ renderer shutdown complete")
     
     def measure_text(self, text: str, font: Font) -> Tuple[float, float]:
         """

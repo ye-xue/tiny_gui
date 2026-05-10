@@ -20,8 +20,8 @@ class Spacer(Component):
         min_size: 最小尺寸（避免被压缩到0）
     """
 
-    def __init__(self, flex: int = 1, min_size: int = 0):
-        super().__init__()
+    def __init__(self, flex: int = 1, min_size: int = 0, key=None):
+        super().__init__(key=key)
         self.flex = flex
         self._min_size = min_size
 

@@ -12,9 +12,6 @@ bind() API 演示 — 独立的响应式数据绑定层
 - 组件完全纯化，测试时不需要响应式系统
 """
 
-import sys
-import os
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 from tiny_gui import create_signal, create_computed
 from tiny_gui.core.binding import bind

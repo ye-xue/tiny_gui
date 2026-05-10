@@ -11,13 +11,6 @@ Flexible + Expanded + Spacer 弹性布局示例
 5. 混合使用 - 弹性元素与非弹性元素组合
 """
 
-import sys
-import os
-sys.path.insert(0, os.path.join(
-    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-    'src'
-))
-
 from tiny_gui.ui import (
     Window, Column, Row, Text, Button, SizedBox,
     Container, Expanded, Flexible, Spacer,

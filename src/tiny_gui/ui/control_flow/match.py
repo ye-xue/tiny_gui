@@ -38,7 +38,7 @@ class Match(Component):
         )
     """
 
-    def __init__(self, cases: List[tuple] = None):
+    def __init__(self, cases: List[tuple] = None, key=None):
         """
         Args:
             cases: 列表，每个元素是 (condition, children_list) 元组
@@ -47,7 +47,7 @@ class Match(Component):
                    - callable: Signal/Computed getter（响应式）
                    - None: else 分支
         """
-        super().__init__()
+        super().__init__(key=key)
         self.cases = cases or []
         self._current_children = []
         self._cleanup_fn = None

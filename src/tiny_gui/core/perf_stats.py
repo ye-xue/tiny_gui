@@ -1,3 +1,6 @@
+import logging
+
+logger = logging.getLogger('tiny_gui')
 """
 性能统计工具 - 收集和分析各阶段的性能数据
 """
@@ -107,26 +110,27 @@ class PerfStats:
             return
 
         render_count = timings.get('render_count', 0)
-        print(f"\n{'='*60}")
-        print(f"📊 渲染性能分析 (Frame #{self._frame_count})")
-        print(f"{'='*60}")
-        print(f"  获取窗口尺寸:       {timings.get('get_window_size', 0):7.2f}ms")
-        print(f"  开始绘制:           {timings.get('begin_paint', 0):7.2f}ms")
-        print(f"  清空背景:           {timings.get('clear_background', 0):7.2f}ms")
-        print(f"  布局计算:           {timings.get('layout', 0):7.2f}ms")
-        print(f"  渲染组件({render_count:3d}个):    {timings.get('render_components', 0):7.2f}ms")
-        print(f"  结束绘制:           {timings.get('end_paint', 0):7.2f}ms")
-        print(f"  {'─'*50}")
-        print(f"  总耗时:             {timings.get('total', 0):7.2f}ms")
-        print(f"  理论FPS:            {1000/max(timings.get('total', 1), 0.01):7.1f}")
-        print(f"{'='*60}")
+        logger.debug("=" * 60)
+        logger.debug("Render perf analysis (Frame #%s)", self._frame_count)
+        logger.debug("=" * 60)
+        logger.debug("  get_window_size:  %7.2fms", timings.get('get_window_size', 0))
+        logger.debug("  begin_paint:      %7.2fms", timings.get('begin_paint', 0))
+        logger.debug("  clear_background: %7.2fms", timings.get('clear_background', 0))
+        logger.debug("  layout:           %7.2fms", timings.get('layout', 0))
+        logger.debug("  render_components(%3d): %7.2fms", render_count, timings.get('render_components', 0))
+        logger.debug("  end_paint:        %7.2fms", timings.get('end_paint', 0))
+        logger.debug("-" * 50)
+        logger.debug("  total:            %7.2fms", timings.get('total', 0))
+        logger.debug("  theoretical FPS:  %7.1f", 1000 / max(timings.get('total', 1), 0.01))
+        logger.debug("=" * 60)
 
         if component_times:
-            print(f"\n  📦 组件渲染详情 ({render_count}个组件):")
+            logger.debug("\n  📦 组件渲染详情 (%s个组件):", render_count)
             for comp_type, stats in sorted(component_times.items(), key=lambda x: x[1]['total'], reverse=True):
                 avg = stats['total'] / stats['count'] if stats['count'] > 0 else 0
-                print(f"    {comp_type:20s}: count={stats['count']:3d}, "
-                      f"total={stats['total']:7.2f}ms, avg={avg:6.2f}ms")
+                logger.debug(
+                    "    %20s: count=%3d, total=%7.2fms, avg=%6.2fms",
+                    comp_type, stats['count'], stats['total'], avg)
 
     def get_render_summary(self) -> Dict:
         """获取渲染性能摘要"""
@@ -206,70 +210,68 @@ class PerfStats:
     
     def print_full_report(self):
         """打印完整的性能报告"""
-        print("\n" + "=" * 70)
-        print("📊 完整性能分析报告")
-        print("=" * 70)
-        
-        # 渲染性能
+        logger.debug("=" * 60)
+        logger.debug("Full Performance Report")
+
         render_summary = self.get_render_summary()
         if render_summary:
-            print(f"\n🎨 渲染性能:")
-            print(f"  总帧数:              {render_summary['frames']:8d}")
-            print(f"  平均帧时间:          {render_summary['avg_frame_time']:7.2f}ms")
-            print(f"  最小帧时间:          {render_summary['min_frame_time']:7.2f}ms")
-            print(f"  最大帧时间:          {render_summary['max_frame_time']:7.2f}ms")
-            print(f"  平均FPS:             {render_summary['fps']:7.1f}")
-            
+            logger.debug("Render Performance:")
+            logger.debug("  frames:        %8d", render_summary['frames'])
+            logger.debug("  avg frame:     %7.2fms", render_summary['avg_frame_time'])
+            logger.debug("  min frame:     %7.2fms", render_summary['min_frame_time'])
+            logger.debug("  max frame:     %7.2fms", render_summary['max_frame_time'])
+            logger.debug("  avg FPS:       %7.1f", render_summary['fps'])
+
             if render_summary.get('stages'):
-                print(f"\n  各阶段耗时:")
+                logger.debug("  Stage breakdown:")
                 for stage_name, stage_stats in render_summary['stages'].items():
-                    print(f"    {stage_name:20s}: avg={stage_stats['avg']:6.2f}ms, "
-                          f"min={stage_stats['min']:6.2f}ms, max={stage_stats['max']:6.2f}ms")
-            
+                    logger.debug(
+                        "    %20s: avg=%6.2fms, min=%6.2fms, max=%6.2fms",
+                        stage_name, stage_stats['avg'], stage_stats['min'], stage_stats['max'])
+
             if self._component_stats:
-                print(f"\n  组件渲染累计:")
+                logger.debug("  Component render totals:")
                 for comp_type, stats in sorted(self._component_stats.items(),
                                                key=lambda x: x[1]['total'], reverse=True):
                     avg = stats['total'] / stats['count'] if stats['count'] > 0 else 0
-                    print(f"    {comp_type:20s}: count={stats['count']:5d}, "
-                          f"total={stats['total']:8.2f}ms, avg={avg:6.2f}ms")
-        
-        # 布局性能
+                    logger.debug(
+                        "    %20s: count=%5d, total=%8.2fms, avg=%6.2fms",
+                        comp_type, stats['count'], stats['total'], avg)
+
         layout_summary = self.get_layout_summary()
         if layout_summary:
-            print(f"\n📐 布局性能:")
-            print(f"  布局次数:            {layout_summary['layout_count']:8d}")
-            print(f"  平均布局时间:        {layout_summary['avg_layout_time']:7.2f}ms")
-            print(f"  最小布局时间:        {layout_summary['min_layout_time']:7.2f}ms")
-            print(f"  最大布局时间:        {layout_summary['max_layout_time']:7.2f}ms")
-            print(f"  总布局时间:          {layout_summary['total_layout_time']:7.2f}ms")
-            print(f"  布局组件数:          {layout_summary['components_layouted']:8d}")
-        
-        # 事件处理性能
+            logger.debug("Layout Performance:")
+            logger.debug("  layout count:  %8d", layout_summary['layout_count'])
+            logger.debug("  avg layout:    %7.2fms", layout_summary['avg_layout_time'])
+            logger.debug("  min layout:    %7.2fms", layout_summary['min_layout_time'])
+            logger.debug("  max layout:    %7.2fms", layout_summary['max_layout_time'])
+            logger.debug("  total layout:  %7.2fms", layout_summary['total_layout_time'])
+            logger.debug("  components:    %8d", layout_summary['components_layouted'])
+
         event_summary = self.get_event_summary()
         if event_summary:
-            print(f"\n⚡ 事件处理性能:")
-            print(f"  事件总数:            {event_summary['event_count']:8d}")
-            print(f"  平均事件时间:        {event_summary['avg_event_time']:7.2f}ms")
-            print(f"  总事件时间:          {event_summary['total_event_time']:7.2f}ms")
-            
+            logger.debug("Event Performance:")
+            logger.debug("  event count:   %8d", event_summary['event_count'])
+            logger.debug("  avg event:     %7.2fms", event_summary['avg_event_time'])
+            logger.debug("  total event:   %7.2fms", event_summary['total_event_time'])
+
             if event_summary.get('by_type'):
-                print(f"\n  按事件类型:")
-                for event_type, type_stats in sorted(event_summary['by_type'].items(), 
+                logger.debug("  By event type:")
+                for event_type, type_stats in sorted(event_summary['by_type'].items(),
                                                      key=lambda x: x[1]['total_time'], reverse=True):
-                    print(f"    {event_type:20s}: count={type_stats['count']:4d}, "
-                          f"avg={type_stats['avg_time']:6.2f}ms, total={type_stats['total_time']:7.2f}ms")
-        
-        # 动画性能
+                    logger.debug(
+                        "    %20s: count=%4d, avg=%6.2fms, total=%7.2fms",
+                        event_type, type_stats['count'], type_stats['avg_time'], type_stats['total_time'])
+
         anim_summary = self.get_animation_summary()
         if anim_summary:
-            print(f"\n🎬 动画性能:")
-            print(f"  动画帧数:            {anim_summary['animation_frames']:8d}")
-            print(f"  平均更新时间:        {anim_summary['avg_update_time']:7.2f}ms")
-            print(f"  总动画时间:          {anim_summary['total_animation_time']:7.2f}ms")
-            print(f"  当前活跃动画:        {anim_summary['current_active']:8d}")
-        
-        print("\n" + "=" * 70)
+            logger.debug("Animation Performance:")
+            logger.debug("  anim frames:   %8d", anim_summary['animation_frames'])
+            logger.debug("  avg update:    %7.2fms", anim_summary['avg_update_time'])
+            logger.debug("  total anim:    %7.2fms", anim_summary['total_animation_time'])
+            logger.debug("  active anims:  %8d", anim_summary['current_active'])
+
+        logger.debug("=" * 60)
     
     def reset(self):
         """重置所有统计数据"""

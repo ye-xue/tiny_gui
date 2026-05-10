@@ -4,9 +4,6 @@
 展示如何使用 is_reactive() 和 get_reactive_type() 来识别响应式数据
 """
 
-import sys
-import os
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 from tiny_gui import create_signal, create_computed, is_reactive, get_reactive_type
 

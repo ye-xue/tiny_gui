@@ -8,11 +8,14 @@ Windows平台窗口管理器实现
 import ctypes
 import os
 import queue
+import logging
 from ctypes import wintypes, windll, byref, Structure, c_int, c_uint, c_void_p, CFUNCTYPE, cast, c_wchar_p, POINTER
 from typing import Any, Callable, Optional
 
 from .windowing import IWindowManager
 from .rendering import Rect
+
+logger = logging.getLogger('tiny_gui')
 from .events import Event, MouseEventType, KeyEventType, WindowEventType, PaintEvent, MouseEvent, KeyEvent, WindowEvent, EventType
 from .cursor import CursorType
 
@@ -150,37 +153,29 @@ class WindowsWindowManager(IWindowManager):
             user32.SetProcessDpiAwarenessContext.argtypes = [ctypes.c_int]
 
             if user32.SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2):
-                print("[DPI] Set to Per-Monitor DPI Aware v2")
+                logger.debug("DPI set to Per-Monitor DPI Aware v2")
                 return
         except:
-            import traceback
-            print(f"[WindowManager] 设置 Per-Monitor DPI Aware v2 失败，尝试降级")
-            traceback.print_exc()
+            logger.debug("Per-Monitor DPI Aware v2 failed, trying fallback", exc_info=True)
 
         try:
-            # 尝试设置为 Per-Monitor DPI Aware (Windows 8.1+)
             shcore.SetProcessDpiAwareness.restype = ctypes.c_long
             shcore.SetProcessDpiAwareness.argtypes = [ctypes.c_int]
 
             result = shcore.SetProcessDpiAwareness(
                 PROCESS_PER_MONITOR_DPI_AWARE)
-            if result == 0:  # S_OK
-                print("[DPI] Set to Per-Monitor DPI Aware")
+            if result == 0:
+                logger.debug("DPI set to Per-Monitor DPI Aware")
                 return
         except:
-            import traceback
-            print(f"[WindowManager] 设置 Per-Monitor DPI Aware 失败，尝试降级")
-            traceback.print_exc()
+            logger.debug("Per-Monitor DPI Aware failed, trying fallback", exc_info=True)
 
         try:
-            # 降级为 System DPI Aware (Windows Vista+)
             user32.SetProcessDPIAware.restype = ctypes.c_bool
             if user32.SetProcessDPIAware():
-                print("[DPI] Set to System DPI Aware")
+                logger.debug("DPI set to System DPI Aware")
         except:
-            import traceback
-            print(f"[WindowManager] 设置 System DPI Aware 失败")
-            traceback.print_exc()
+            logger.debug("System DPI Aware failed", exc_info=True)
 
     def register_root_component(self, hwnd, component):
         """
@@ -218,7 +213,7 @@ class WindowsWindowManager(IWindowManager):
             return scale
         except:
             import traceback
-            print(f"[WindowManager] 获取 DPI scale 失败，使用缓存值 {self._dpi_scale}")
+            logger.warning("Failed to get DPI scale, using cached value %s", self._dpi_scale)
             traceback.print_exc()
             return self._dpi_scale
     
@@ -368,7 +363,7 @@ class WindowsWindowManager(IWindowManager):
             return 60
             
         except Exception as e:
-            print(f"[REFRESH_RATE] 获取刷新率失败: {e}")
+            logger.warning("Failed to get refresh rate: %s", e)
             return 60  # 失败时返回默认值
 
     def set_ime_window_position(self, hwnd, x: float, y: float):
@@ -519,7 +514,7 @@ class WindowsWindowManager(IWindowManager):
         """
         # 如果已经在全屏模式，不重复操作
         if window_handle in self._fullscreen_state:
-            print("[FULLSCREEN] Already in fullscreen")
+            logger.debug("Already in fullscreen")
             return
 
         # 保存当前窗口状态
@@ -536,23 +531,23 @@ class WindowsWindowManager(IWindowManager):
             'rect': rect
         }
 
-        print(
-            f"[FULLSCREEN] Saved: pos=({rect.left},{rect.top}) size={rect.right-rect.left}x{rect.bottom-rect.top}")
+        logger.debug(
+            "Fullscreen saved: pos=(%s,%s) size=%sx%s",
+            rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top)
 
-        # 获取屏幕尺寸
-        screen_width = user32.GetSystemMetrics(0)  # SM_CXSCREEN
-        screen_height = user32.GetSystemMetrics(1)  # SM_CYSCREEN
+        screen_width = user32.GetSystemMetrics(0)
+        screen_height = user32.GetSystemMetrics(1)
 
-        print(f"[FULLSCREEN] Screen size: {screen_width}x{screen_height}")
+        logger.debug("Fullscreen screen size: %sx%s", screen_width, screen_height)
 
         # 第1步：移除窗口装饰样式，只保留 WS_POPUP
-        print("[FULLSCREEN] Step 1: Setting WS_POPUP style...")
+        logger.debug("Fullscreen step 1: Setting WS_POPUP style")
         new_style = 0x80000000  # WS_POPUP
         user32.SetWindowLongW(window_handle, GWL_STYLE, new_style)
         user32.SetWindowLongW(window_handle, GWL_EXSTYLE, 0)
 
         # 第2步：设置窗口位置和大小为整个屏幕，并置顶
-        print("[FULLSCREEN] Step 2: Setting fullscreen position...")
+        logger.debug("Fullscreen step 2: Setting fullscreen position")
         user32.SetWindowPos(
             window_handle,
             HWND_TOPMOST,
@@ -563,11 +558,11 @@ class WindowsWindowManager(IWindowManager):
         )
 
         # 第3步：显示并更新窗口
-        print("[FULLSCREEN] Step 3: Showing and updating window...")
+        logger.debug("Fullscreen step 3: Showing and updating window")
         user32.ShowWindow(window_handle, 3)  # SW_MAXIMIZE
         user32.UpdateWindow(window_handle)
 
-        print("[FULLSCREEN] Fullscreen activated successfully")
+        logger.debug("Fullscreen activated successfully")
 
     def exit_fullscreen(self, window_handle: Any):
         """
@@ -578,10 +573,10 @@ class WindowsWindowManager(IWindowManager):
         """
         # 如果不在全屏模式，不操作
         if window_handle not in self._fullscreen_state:
-            print("[EXIT FULLSCREEN] Not in fullscreen")
+            logger.debug("Not in fullscreen")
             return
 
-        print("[EXIT FULLSCREEN] Restoring...")
+        logger.debug("Restoring from fullscreen...")
 
         try:
             # 恢复之前的状态
@@ -591,42 +586,39 @@ class WindowsWindowManager(IWindowManager):
             width = rect.right - rect.left
             height = rect.bottom - rect.top
 
-            print(
-                f"[EXIT FULLSCREEN] Target: pos=({rect.left},{rect.top}) size={width}x{height}")
+            logger.debug(
+                "Exit fullscreen target: pos=(%s,%s) size=%sx%s",
+                rect.left, rect.top, width, height)
 
-            # 第1步：先调用 ShowWindow(SW_RESTORE) 解除最大化状态
-            print("[EXIT FULLSCREEN] Step 1: Restoring window state (SW_RESTORE)...")
-            user32.ShowWindow(window_handle, 9)  # SW_RESTORE
+            logger.debug("Exit fullscreen step 1: Restoring window state")
+            user32.ShowWindow(window_handle, 9)
 
-            # 等待一小会儿让窗口状态更新
             import time
             time.sleep(0.05)
 
-            # 第2步：设置窗口位置和大小（在恢复样式之前）
-            print(f"[EXIT FULLSCREEN] Step 2: Setting position and size...")
+            logger.debug("Exit fullscreen step 2: Setting position and size")
             result = user32.SetWindowPos(
                 window_handle,
                 HWND_NOTOPMOST,
                 rect.left, rect.top,
                 width, height,
-                0x0040 | 0x0020  # SWP_SHOWWINDOW | SWP_FRAMECHANGED
+                0x0040 | 0x0020
             )
 
             if result == 0:
                 error_code = windll.kernel32.GetLastError()
-                print(
-                    f"[EXIT FULLSCREEN ERROR] SetWindowPos failed: {error_code}")
+                logger.error("Exit fullscreen SetWindowPos failed: %s", error_code)
             else:
-                print(f"[EXIT FULLSCREEN] SetWindowPos succeeded")
+                logger.debug("Exit fullscreen SetWindowPos succeeded")
 
             # 第3步：现在恢复窗口样式
-            print("[EXIT FULLSCREEN] Step 3: Restoring window styles...")
+            logger.debug("Exit fullscreen step 3: Restoring window styles")
             user32.SetWindowLongW(window_handle, GWL_STYLE, state['style'])
             user32.SetWindowLongW(
                 window_handle, GWL_EXSTYLE, state['ex_style'])
 
             # 第4步：再次设置位置和大小（确保生效）
-            print("[EXIT FULLSCREEN] Step 4: Re-applying position and size...")
+            logger.debug("Exit fullscreen step 4: Re-applying position and size")
             user32.SetWindowPos(
                 window_handle,
                 HWND_NOTOPMOST,
@@ -640,15 +632,16 @@ class WindowsWindowManager(IWindowManager):
             user32.GetWindowRect(window_handle, byref(new_rect))
             actual_width = new_rect.right - new_rect.left
             actual_height = new_rect.bottom - new_rect.top
-            print(
-                f"[EXIT FULLSCREEN] Actual: pos=({new_rect.left},{new_rect.top}) size={actual_width}x{actual_height}")
+            logger.debug(
+                "Exit fullscreen actual: pos=(%s,%s) size=%sx%s",
+                new_rect.left, new_rect.top, actual_width, actual_height)
 
             # 第5步：更新窗口
-            print("[EXIT FULLSCREEN] Step 5: Updating window...")
+            logger.debug("Exit fullscreen step 5: Updating window")
             user32.UpdateWindow(window_handle)
 
             # 强制重绘
-            print("[EXIT FULLSCREEN] Forcing redraw...")
+            logger.debug("Exit fullscreen: Forcing redraw")
             user32.InvalidateRect(window_handle, None, 1)
             user32.RedrawWindow(
                 window_handle,
@@ -657,9 +650,9 @@ class WindowsWindowManager(IWindowManager):
                 0x0400 | 0x0100 | 0x0001
             )
 
-            print("[EXIT FULLSCREEN] SUCCESS")
+            logger.debug("Exit fullscreen success")
         except Exception as e:
-            print(f"[EXIT FULLSCREEN ERROR] Exception: {e}")
+            logger.error("Exit fullscreen error: %s", e)
             import traceback
             traceback.print_exc()
 
@@ -708,14 +701,14 @@ class WindowsWindowManager(IWindowManager):
             )
 
             if result:
-                print(f"[WINDOW OPACITY] Set to {opacity:.2f} ({alpha}/255)")
+                logger.debug("Window opacity set to %.2f (%s/255)", opacity, alpha)
             else:
                 error_code = windll.kernel32.GetLastError()
-                print(f"[WINDOW OPACITY] Failed to set opacity: {error_code}")
+                logger.error("Failed to set window opacity: %s", error_code)
 
             return result != 0
         except Exception as e:
-            print(f"[WINDOW OPACITY] Error: {e}")
+            logger.error("Window opacity error: %s", e)
             return False
 
     def get_window_opacity(self, window_handle: Any) -> float:
@@ -746,7 +739,7 @@ class WindowsWindowManager(IWindowManager):
             else:
                 return 1.0  # 默认不透明
         except Exception as e:
-            print(f"[WINDOW OPACITY] Error getting opacity: {e}")
+            logger.error("Error getting window opacity: %s", e)
             return 1.0
 
     def set_window_topmost(self, window_handle: Any, topmost: bool = True):
@@ -768,10 +761,10 @@ class WindowsWindowManager(IWindowManager):
 
         if result:
             status = "topmost" if topmost else "normal"
-            print(f"[WINDOW TOPMOST] Set to {status}")
+            logger.debug("Window topmost set to %s", status)
         else:
             error_code = windll.kernel32.GetLastError()
-            print(f"[WINDOW TOPMOST] Failed to set: {error_code}")
+            logger.error("Failed to set window topmost: %s", error_code)
 
     def is_window_topmost(self, window_handle: Any) -> bool:
         """
@@ -788,7 +781,7 @@ class WindowsWindowManager(IWindowManager):
             # WS_EX_TOPMOST = 0x00000008
             return (ex_style & 0x00000008) != 0
         except Exception as e:
-            print(f"[WINDOW TOPMOST] Error checking: {e}")
+            logger.error("Error checking window topmost: %s", e)
             return False
 
     def set_close_handler(self, window_handle: Any, handler: Callable[[], bool]):
@@ -808,7 +801,7 @@ class WindowsWindowManager(IWindowManager):
             wm.set_close_handler(hwnd, on_close)
         """
         self._close_handlers[window_handle] = handler
-        print(f"[WINDOW CLOSE] Handler registered for window {window_handle}")
+        logger.debug("Close handler registered for window %s", window_handle)
 
     def remove_close_handler(self, window_handle: Any):
         """
@@ -819,7 +812,7 @@ class WindowsWindowManager(IWindowManager):
         """
         if window_handle in self._close_handlers:
             del self._close_handlers[window_handle]
-            print(f"[WINDOW CLOSE] Handler removed for window {window_handle}")
+            logger.debug("Close handler removed for window %s", window_handle)
 
     def set_window_size_constraints(self, window_handle: Any,
                                     min_width: int = 0,
@@ -842,8 +835,9 @@ class WindowsWindowManager(IWindowManager):
             'max_width': max(0, max_width),
             'max_height': max(0, max_height)
         }
-        print(f"[WINDOW SIZE CONSTRAINTS] Set for window {window_handle}: "
-              f"min={min_width}x{min_height}, max={max_width}x{max_height}")
+        logger.debug("Window size constraints set for window %s: "
+                         "min=%sx%s, max=%sx%s",
+                         window_handle, min_width, min_height, max_width, max_height)
 
     def clear_window_size_constraints(self, window_handle: Any):
         """
@@ -854,8 +848,9 @@ class WindowsWindowManager(IWindowManager):
         """
         if window_handle in self._size_constraints:
             del self._size_constraints[window_handle]
-            print(
-                f"[WINDOW SIZE CONSTRAINTS] Cleared for window {window_handle}")
+            logger.debug("Window size constraints set for window %s: "
+                             "min=%sx%s, max=%sx%s",
+                             window_handle, min_width, min_height, max_width, max_height)
 
     def focus_window(self, window_handle: Any):
         """
@@ -872,12 +867,12 @@ class WindowsWindowManager(IWindowManager):
         result = user32.SetForegroundWindow(window_handle)
 
         if result:
-            print(f"[WINDOW FOCUS] Focus set to window {window_handle}")
+            logger.debug("Focus set to window %s", window_handle)
         else:
             # SetForegroundWindow 可能因权限问题失败，尝试其他方法
             user32.ShowWindow(window_handle, SW_RESTORE)
             user32.BringWindowToTop(window_handle)
-            print(f"[WINDOW FOCUS] Attempted to focus window {window_handle}")
+            logger.debug("Attempted to focus window %s", window_handle)
 
     def has_focus(self, window_handle: Any) -> bool:
         """
@@ -894,7 +889,7 @@ class WindowsWindowManager(IWindowManager):
             foreground = user32.GetForegroundWindow()
             return foreground == window_handle
         except Exception as e:
-            print(f"[WINDOW FOCUS] Error checking focus: {e}")
+            logger.error("Error checking focus: %s", e)
             return False
 
     def create_window(self, title: str, width: int, height: int,
@@ -918,8 +913,7 @@ class WindowsWindowManager(IWindowManager):
             self.register_window_class(class_name, icon_path=icon_path)
         elif icon_path:
             # 如果已经注册但提供了新图标，重新注册
-            print(
-                f"[WINDOW] Window class already registered, icon will be set after creation")
+            logger.debug("Window class already registered, icon will be set after creation")
 
         # 【关键】不使用 WS_VISIBLE，避免窗口创建后立即接收事件
         style = WS_OVERLAPPEDWINDOW  # | WS_VISIBLE
@@ -986,7 +980,7 @@ class WindowsWindowManager(IWindowManager):
             是否成功
         """
         if not icon_path or not os.path.exists(icon_path):
-            print(f"[WINDOW ICON] Icon file not found: {icon_path}")
+            logger.warning("Icon file not found: %s", icon_path)
             return False
 
         # 加载图标文件
@@ -1000,7 +994,7 @@ class WindowsWindowManager(IWindowManager):
 
         if not h_icon:
             error_code = windll.kernel32.GetLastError()
-            print(f"[WINDOW ICON] Failed to load icon: {error_code}")
+            logger.error("Failed to load icon: %s", error_code)
             return False
 
         # 设置窗口图标
@@ -1010,7 +1004,7 @@ class WindowsWindowManager(IWindowManager):
         user32.SendMessageW(window_handle, 0x0080, 1, h_icon)  # 设置大图标
         user32.SendMessageW(window_handle, 0x0080, 0, h_icon)  # 设置小图标
 
-        print(f"[WINDOW ICON] Icon set successfully from '{icon_path}'")
+        logger.debug("Icon set successfully from %s", icon_path)
         return True
 
     def set_window_icon_from_resource(self, window_handle: Any, resource_id: int) -> bool:
@@ -1030,15 +1024,14 @@ class WindowsWindowManager(IWindowManager):
         h_icon = user32.LoadIconW(h_instance, resource_id)
 
         if not h_icon:
-            print(
-                f"[WINDOW ICON] Failed to load icon from resource {resource_id}")
+            logger.debug("[WINDOW ICON] Failed to load icon from resource %s", resource_id)
             return False
 
         # 设置窗口图标
         user32.SendMessageW(window_handle, 0x0080, 1, h_icon)  # ICON_BIG
         user32.SendMessageW(window_handle, 0x0080, 0, h_icon)  # ICON_SMALL
 
-        print(f"[WINDOW ICON] Icon set from resource {resource_id}")
+        logger.debug("Icon set from resource %s", resource_id)
         return True
 
     def get_window_title(self, window_handle: Any) -> str:
@@ -1070,7 +1063,7 @@ class WindowsWindowManager(IWindowManager):
         result = user32.SetWindowPos(window_handle, None, x, y, 0, 0, flags)
 
         if not result:
-            print(f"[WINDOW] Failed to set window position to ({x}, {y})")
+            logger.error("Failed to set window position to (%s, %s)", x, y)
 
     def set_window_size(self, window_handle: Any, width: int, height: int,
                         keep_position: bool = True, keep_zorder: bool = True):
@@ -1101,7 +1094,7 @@ class WindowsWindowManager(IWindowManager):
             window_handle, None, 0, 0, physical_width, physical_height, flags)
 
         if not result:
-            print(f"[WINDOW] Failed to set window size to {width}x{height} (logical)")
+            logger.error("Failed to set window size to %sx%s (logical)", width, height)
 
     def set_window_bounds(self, window_handle: Any, x: int, y: int,
                           width: int, height: int, keep_zorder: bool = True):
@@ -1130,11 +1123,10 @@ class WindowsWindowManager(IWindowManager):
             window_handle, None, x, y, physical_width, physical_height, flags)
 
         if not result:
-            print(
-                f"[WINDOW] Failed to set window bounds to ({x}, {y}, {width}x{height}) (logical)")
+            logger.error("Failed to set window bounds to (%s, %s, %sx%s) (logical)", x, y, width, height)
         else:
-            print(
-                f"[WINDOW] Window bounds set to ({x}, {y}, {width}x{height}) (logical) / ({x}, {y}, {physical_width}x{physical_height}) (physical)")
+            logger.debug("Window bounds set to (%s, %s, %sx%s) logical / (%s, %s, %sx%s) physical",
+                         x, y, width, height, x, y, physical_width, physical_height)
 
     def get_window_position(self, window_handle: Any) -> tuple:
         """
@@ -1150,7 +1142,7 @@ class WindowsWindowManager(IWindowManager):
         if user32.GetWindowRect(window_handle, byref(rect)):
             return (rect.left, rect.top)
         else:
-            print(f"[WINDOW] Failed to get window position")
+            logger.error("Failed to get window position")
             return (0, 0)
 
     def get_window_size(self, window_handle: Any) -> tuple:
@@ -1169,7 +1161,7 @@ class WindowsWindowManager(IWindowManager):
             height = rect.bottom - rect.top
             return (width, height)
         else:
-            print(f"[WINDOW] Failed to get window size")
+            logger.error("Failed to get window size")
             return (0, 0)
 
     def get_client_rect(self, window_handle: Any) -> Rect:
@@ -1246,11 +1238,10 @@ class WindowsWindowManager(IWindowManager):
                 0x0010 | 0x0000             # fuLoad - LR_LOADFROMFILE
             )
             if not h_icon:
-                print(
-                    f"[WINDOW ICON] Failed to load icon from '{icon_path}', using default")
+                logger.debug("[WINDOW ICON] Failed to load icon from '%s', using default", icon_path)
                 h_icon = user32.LoadIconW(None, 0)  # 使用默认图标
             else:
-                print(f"[WINDOW ICON] Loaded custom icon from '{icon_path}'")
+                logger.debug("Loaded custom icon from %s", icon_path)
         else:
             # 使用默认应用程序图标
             h_icon = user32.LoadIconW(None, 0)
@@ -1428,7 +1419,7 @@ class WindowsWindowManager(IWindowManager):
 
         # 打开剪贴板
         if not user32.OpenClipboard(None):
-            print(f"[CLIPBOARD] Failed to open clipboard")
+            logger.error("Failed to open clipboard")
             return False
 
         try:
@@ -1444,29 +1435,26 @@ class WindowsWindowManager(IWindowManager):
             h_mem = windll.kernel32.GlobalAlloc(
                 0x0042, size)  # 0x0042 = 0x0002 | 0x0040
             if not h_mem:
-                print(
-                    f"[CLIPBOARD] Failed to allocate global memory, size={size}")
+                logger.debug("[CLIPBOARD] Failed to allocate global memory, size=%s", size)
                 return False
 
-            print(
-                f"[CLIPBOARD] Allocated memory handle: {h_mem}, size: {size}")
+            logger.debug("[CLIPBOARD] Allocated memory handle: %s, size: %s", h_mem, size)
 
             # 锁定内存并复制数据
             # GlobalLock 需要一个 HGLOBAL (void*) 参数
             ptr = windll.kernel32.GlobalLock(ctypes.c_void_p(h_mem))
             if not ptr:
                 error_code = windll.kernel32.GetLastError()
-                print(
-                    f"[CLIPBOARD] Failed to lock global memory, error code: {error_code}")
+                logger.debug("[CLIPBOARD] Failed to lock global memory, error code: %s", error_code)
                 windll.kernel32.GlobalFree(h_mem)
                 return False
 
-            print(f"[CLIPBOARD] Locked memory at address: {ptr}")
+            logger.debug("[CLIPBOARD] Locked memory at address: %s", ptr)
 
             try:
                 # 复制数据到锁定的内存
                 ctypes.memmove(ptr, text_bytes, size)
-                print(f"[CLIPBOARD] Copied {len(text_bytes)} bytes to memory")
+                logger.debug("[CLIPBOARD] Copied {len(text_bytes)} bytes to memory")
             finally:
                 # 解锁内存（在设置剪贴板数据之前必须解锁）
                 unlock_result = windll.kernel32.GlobalUnlock(
@@ -1475,25 +1463,22 @@ class WindowsWindowManager(IWindowManager):
                     error_code = windll.kernel32.GetLastError()
                     # ERROR_SUCCESS = 0, 如果返回0但GetLastError也返回0，说明成功
                     if error_code != 0:
-                        print(
-                            f"[CLIPBOARD] Warning: GlobalUnlock failed with error {error_code}")
+                        logger.debug("[CLIPBOARD] Warning: GlobalUnlock failed with error %s", error_code)
 
             # 设置剪贴板数据 (CF_UNICODETEXT = 13)
             # 注意：设置成功后，内存所有权转移给系统，不能再访问或释放
             result = user32.SetClipboardData(13, ctypes.c_void_p(h_mem))
             if not result:
                 error_code = windll.kernel32.GetLastError()
-                print(
-                    f"[CLIPBOARD] Failed to set clipboard data, error code: {error_code}")
+                logger.debug("[CLIPBOARD] Failed to set clipboard data, error code: %s", error_code)
                 # 如果设置失败，需要手动释放内存
                 windll.kernel32.GlobalFree(ctypes.c_void_p(h_mem))
                 return False
 
-            print(
-                f"[CLIPBOARD] Successfully copied {len(text)} chars to clipboard")
+            logger.debug("[CLIPBOARD] Successfully copied {len(text)} chars to clipboard")
             return True
         except Exception as e:
-            print(f"[CLIPBOARD] Error: {e}")
+            logger.error("Clipboard error: %s", e)
             import traceback
             traceback.print_exc()
             return False
@@ -1512,7 +1497,7 @@ class WindowsWindowManager(IWindowManager):
 
         # 打开剪贴板
         if not user32.OpenClipboard(None):
-            print(f"[CLIPBOARD] Failed to open clipboard for reading")
+            logger.error("Failed to open clipboard for reading")
             return ""
 
         try:
@@ -1521,7 +1506,7 @@ class WindowsWindowManager(IWindowManager):
             if not user32.IsClipboardFormatAvailable(13):
                 # 尝试 ANSI 文本格式 (CF_TEXT = 1)
                 if user32.IsClipboardFormatAvailable(1):
-                    print(f"[CLIPBOARD] Clipboard has ANSI text, trying to read...")
+                    logger.debug("Clipboard has ANSI text, trying to read")
                     h_mem = user32.GetClipboardData(1)
                     if h_mem:
                         ptr = windll.kernel32.GlobalLock(h_mem)
@@ -1532,35 +1517,33 @@ class WindowsWindowManager(IWindowManager):
                                 return text_bytes.decode('gbk', errors='ignore')
                             finally:
                                 windll.kernel32.GlobalUnlock(h_mem)
-                print(f"[CLIPBOARD] No text format available in clipboard")
+                logger.debug("No text format available in clipboard")
                 return ""
 
             # 获取剪贴板数据 (CF_UNICODETEXT = 13)
             h_mem = user32.GetClipboardData(13)
             if not h_mem:
-                print(f"[CLIPBOARD] GetClipboardData returned NULL")
+                logger.warning("GetClipboardData returned NULL")
                 return ""
 
-            print(f"[CLIPBOARD] Got clipboard data handle: {h_mem}")
+            logger.debug("[CLIPBOARD] Got clipboard data handle: %s", h_mem)
 
             # 锁定内存并读取数据
             ptr = windll.kernel32.GlobalLock(ctypes.c_void_p(h_mem))
             if not ptr:
                 error_code = windll.kernel32.GetLastError()
-                print(
-                    f"[CLIPBOARD] GlobalLock failed, error code: {error_code}")
+                logger.debug("[CLIPBOARD] GlobalLock failed, error code: %s", error_code)
                 return ""
 
             try:
                 # 读取以 null 结尾的宽字符串
                 text = ctypes.wstring_at(ptr)
-                print(
-                    f"[CLIPBOARD] Successfully read {len(text)} chars from clipboard")
+                logger.debug("[CLIPBOARD] Successfully read {len(text)} chars from clipboard")
                 return text
             finally:
                 windll.kernel32.GlobalUnlock(ctypes.c_void_p(h_mem))
         except Exception as e:
-            print(f"[CLIPBOARD] Error reading clipboard: {e}")
+            logger.error("Error reading clipboard: %s", e)
             return ""
         finally:
             user32.CloseClipboard()

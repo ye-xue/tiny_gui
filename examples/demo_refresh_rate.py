@@ -4,9 +4,6 @@
 演示如何获取显示器的刷新率，用于动画和性能优化。
 """
 
-import sys
-import os
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 from tiny_gui.platform import PlatformWindowManager
 

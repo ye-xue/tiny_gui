@@ -11,6 +11,9 @@
 """
 
 import sys
+import logging
+
+logger = logging.getLogger('tiny_gui')
 
 # 导入核心抽象接口
 from .windowing import IWindowManager
@@ -29,7 +32,7 @@ if sys.platform == 'win32':
     # 设置当前平台的实现（两大核心能力）
     PlatformWindowManager = WindowsWindowManager
     PlatformRenderer = GDIPlusRenderer
-    print("[INFO] Using GDI+ renderer (hardware acceleration enabled)")
+    logger.info("Using GDI+ renderer (hardware acceleration enabled)")
 else:
     raise NotImplementedError(f"Platform {sys.platform} is not supported yet")
 
