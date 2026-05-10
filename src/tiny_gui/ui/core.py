@@ -640,34 +640,16 @@ class Component:
             del self._event_callbacks[event_type]
 
     def find_component_at(self, x: float, y: float) -> Optional['Component']:
-        """
-        查找包含指定坐标的子组件（从后往前，顶层优先）
-
-        Args:
-            x: X坐标（相对于本组件，浮点数）
-            y: Y坐标（相对于本组件，浮点数）
-
-        Returns:
-            找到的组件，如果没有则返回None
-        """
         if not self.visible or not self.contains_point(x, y):
             return None
 
-        # ✅ Flutter风格：布局已在 _on_paint 中完成，无需在此更新
-
-        # 先检查子组件（从后往前，顶层优先）
         for child in reversed(self.all_children):
-            # 转换坐标到子组件的局部坐标系
-            # x, y 是相对于 self 的坐标
-            # child.x, child.y 也是相对于 self 的坐标
-            # 所以要转换为相对于 child 的坐标，直接减去 child 的位置
             child_x = x - child.x
             child_y = y - child.y
             result = child.find_component_at(child_x, child_y)
             if result:
                 return result
 
-        # 如果没有子组件匹配，返回自己
         return self
 
     def contains_point(self, x: float, y: float) -> bool:

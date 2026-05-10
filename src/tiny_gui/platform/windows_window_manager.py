@@ -1744,8 +1744,8 @@ class WindowsWindowManager(IWindowManager):
             x_physical = lparam & 0xFFFF
             y_physical = (lparam >> 16) & 0xFFFF
             # ✅ 将物理像素转换为逻辑像素（使用总缩放比例）
-            x = int(x_physical / total_scale)
-            y = int(y_physical / total_scale)
+            x = round(x_physical / total_scale)
+            y = round(y_physical / total_scale)
             # 检测 Shift 和 Ctrl 键状态
             shift_pressed = (windll.user32.GetKeyState(0x10)
                              & 0x8000) != 0  # VK_SHIFT
@@ -1763,8 +1763,8 @@ class WindowsWindowManager(IWindowManager):
             x_physical = lparam & 0xFFFF
             y_physical = (lparam >> 16) & 0xFFFF
             # ✅ 将物理像素转换为逻辑像素（使用总缩放比例）
-            x = int(x_physical / total_scale)
-            y = int(y_physical / total_scale)
+            x = round(x_physical / total_scale)
+            y = round(y_physical / total_scale)
             shift_pressed = (windll.user32.GetKeyState(0x10) & 0x8000) != 0
             ctrl_pressed = (windll.user32.GetKeyState(0x11) & 0x8000) != 0
             return MouseEventType(
@@ -1779,8 +1779,8 @@ class WindowsWindowManager(IWindowManager):
             x_physical = lparam & 0xFFFF
             y_physical = (lparam >> 16) & 0xFFFF
             # ✅ 将物理像素转换为逻辑像素（使用总缩放比例）
-            x = int(x_physical / total_scale)
-            y = int(y_physical / total_scale)
+            x = round(x_physical / total_scale)
+            y = round(y_physical / total_scale)
             return MouseEventType(
                 EventType.MOUSE_DOUBLE_CLICK,
                 MouseEvent(x=x, y=y, button="left", click_count=2),
@@ -1792,8 +1792,8 @@ class WindowsWindowManager(IWindowManager):
             x_physical = lparam & 0xFFFF
             y_physical = (lparam >> 16) & 0xFFFF
             # ✅ 将物理像素转换为逻辑像素（使用总缩放比例）
-            x = int(x_physical / total_scale)
-            y = int(y_physical / total_scale)
+            x = round(x_physical / total_scale)
+            y = round(y_physical / total_scale)
             shift_pressed = (windll.user32.GetKeyState(0x10) & 0x8000) != 0
             ctrl_pressed = (windll.user32.GetKeyState(0x11) & 0x8000) != 0
             return MouseEventType(
@@ -1808,8 +1808,8 @@ class WindowsWindowManager(IWindowManager):
             x_physical = lparam & 0xFFFF
             y_physical = (lparam >> 16) & 0xFFFF
             # ✅ 将物理像素转换为逻辑像素（使用总缩放比例）
-            x = int(x_physical / total_scale)
-            y = int(y_physical / total_scale)
+            x = round(x_physical / total_scale)
+            y = round(y_physical / total_scale)
             shift_pressed = (windll.user32.GetKeyState(0x10) & 0x8000) != 0
             ctrl_pressed = (windll.user32.GetKeyState(0x11) & 0x8000) != 0
             return MouseEventType(
@@ -1824,8 +1824,8 @@ class WindowsWindowManager(IWindowManager):
             x_physical = lparam & 0xFFFF
             y_physical = (lparam >> 16) & 0xFFFF
             # ✅ 将物理像素转换为逻辑像素（使用总缩放比例）
-            x = int(x_physical / total_scale)
-            y = int(y_physical / total_scale)
+            x = round(x_physical / total_scale)
+            y = round(y_physical / total_scale)
             return MouseEventType(
                 EventType.MOUSE_MOVE,
                 MouseEvent(x=x, y=y),
@@ -1963,8 +1963,8 @@ class WindowsWindowManager(IWindowManager):
 
             # ✅ 将物理像素转换为逻辑像素（使用总缩放比例）
             total_scale = self.get_total_scale(hwnd)
-            logical_x = int(pt.x / total_scale)
-            logical_y = int(pt.y / total_scale)
+            logical_x = round(pt.x / total_scale)
+            logical_y = round(pt.y / total_scale)
 
             return MouseEventType(
                 EventType.MOUSE_WHEEL,
@@ -1993,8 +1993,8 @@ class WindowsWindowManager(IWindowManager):
 
             # ✅ 将物理像素转换为逻辑像素（使用总缩放比例）
             total_scale = self.get_total_scale(hwnd)
-            logical_x = int(pt.x / total_scale)
-            logical_y = int(pt.y / total_scale)
+            logical_x = round(pt.x / total_scale)
+            logical_y = round(pt.y / total_scale)
 
             return MouseEventType(
                 EventType.MOUSE_WHEEL,

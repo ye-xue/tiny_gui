@@ -268,6 +268,7 @@ class ListView(Component):
     def _on_scrollbar_scroll(self, offset: int):
         self.scroll_offset = offset
         self.request_layout()
+        self._trigger_repaint()
 
     def _trigger_repaint(self):
         window = self.get_root_window()
@@ -327,29 +328,5 @@ class ListView(Component):
             if self.hit_test(mouse_data.x, mouse_data.y):
                 return self._handle_mouse_wheel(event)
             return False
-
-        if self.show_scrollbar and self.scrollbar:
-            orig_abs_x = self.scrollbar._absolute_x
-            orig_abs_y = self.scrollbar._absolute_y
-            self.scrollbar._absolute_x = self._absolute_x + self.scrollbar.x
-            self.scrollbar._absolute_y = self._absolute_y + self.scrollbar.y
-            self.scrollbar._absolute_dirty = False
-
-            if self.scrollbar.is_dragging:
-                result = self.scrollbar.handle_event(event)
-                self.scrollbar._absolute_x = orig_abs_x
-                self.scrollbar._absolute_y = orig_abs_y
-                if result:
-                    return True
-
-            if self.scrollbar.hit_test(mouse_data.x, mouse_data.y):
-                result = self.scrollbar.handle_event(event)
-                self.scrollbar._absolute_x = orig_abs_x
-                self.scrollbar._absolute_y = orig_abs_y
-                if result:
-                    return True
-
-            self.scrollbar._absolute_x = orig_abs_x
-            self.scrollbar._absolute_y = orig_abs_y
 
         return False
