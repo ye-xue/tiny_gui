@@ -1,6 +1,7 @@
 """
 Tree 树形控件组件
 用于展示层级结构数据
+支持虚拟滚动，仅渲染可见节点，适用于大数据量场景
 """
 
 from typing import Optional, Callable, List, Tuple, Union, Any
@@ -9,6 +10,7 @@ from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
 from ...theme import DesignTokens
+from ..enums import ScrollbarMode
 
 
 class TreeNode:
@@ -33,6 +35,8 @@ class Tree(Component):
     - 支持缩进层级
     - 支持禁用节点
     - 支持点击事件
+    - 支持虚拟滚动（仅渲染可见节点）
+    - 支持滚动条
 
     用法：
         Tree(nodes=[
@@ -50,15 +54,35 @@ class Tree(Component):
     def nodes(self) -> List[TreeNode]:
         return self._nodes
 
+    @nodes.setter
+    def nodes(self, value: List[TreeNode]):
+        self._nodes = value or []
+        self.scroll_offset = 0
+        self.request_layout()
+
+    @property
+    def scrollbar_mode(self) -> ScrollbarMode:
+        return self._scrollbar_mode
+
+    @scrollbar_mode.setter
+    def scrollbar_mode(self, value: Union[ScrollbarMode, str]):
+        self._scrollbar_mode = self.convert_enum(value, ScrollbarMode)
+        if self.scrollbar:
+            self.scrollbar.mode = self._scrollbar_mode
+
     def __init__(
         self,
         nodes: List[TreeNode] = None,
         indent: float = 20,
         on_select: Callable[[TreeNode], None] = None,
         on_expand: Callable[[TreeNode], None] = None,
+        scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
         **kwargs
     ):
         self._hovered_node = None
+        self.scroll_offset = 0
+        self.max_scroll = 0
+        self._content_size = 0
 
         super().__init__(**kwargs)
 
@@ -67,6 +91,17 @@ class Tree(Component):
         self._on_select = on_select
         self._on_expand = on_expand
         self._row_height = 28
+        self._scrollbar_mode = self.convert_enum(scrollbar_mode, ScrollbarMode)
+
+        self.scrollbar = None
+        if self._scrollbar_mode != ScrollbarMode.NEVER:
+            from ..scrollbar import Scrollbar
+            self.scrollbar = Scrollbar(
+                orientation='vertical',
+                mode=self._scrollbar_mode,
+                on_scroll=self._on_scrollbar_scroll
+            )
+            self.add_child(self.scrollbar)
 
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
@@ -84,13 +119,30 @@ class Tree(Component):
         visible = self._flatten_visible_nodes()
         return len(visible) * self._row_height
 
+    def _get_visible_node_range(self) -> Tuple[int, int]:
+        visible = self._flatten_visible_nodes()
+        if not visible:
+            return (0, 0)
+
+        body_height = self.height
+        if body_height <= 0:
+            return (0, min(len(visible) - 1, 10))
+
+        start_idx = int(self.scroll_offset / self._row_height)
+        start_idx = max(0, start_idx - 2)
+
+        visible_count = int(body_height / self._row_height) + 3
+        end_idx = min(len(visible) - 1, start_idx + visible_count)
+
+        return (start_idx, end_idx)
+
     def _handle_mouse_move(self, event):
         if not hasattr(event, 'mouse') or not event.mouse:
             return
         abs_x, abs_y = self.get_absolute_position()
         local_y = event.mouse.y - abs_y
         visible = self._flatten_visible_nodes()
-        idx = int(local_y / self._row_height)
+        idx = int((local_y + self.scroll_offset) / self._row_height)
         found = None
         if 0 <= idx < len(visible):
             node, _ = visible[idx]
@@ -114,13 +166,13 @@ class Tree(Component):
         local_x = event.mouse.x - abs_x
         local_y = event.mouse.y - abs_y
         visible = self._flatten_visible_nodes()
-        idx = int(local_y / self._row_height)
+        idx = int((local_y + self.scroll_offset) / self._row_height)
         if 0 <= idx < len(visible):
             node, depth = visible[idx]
             if node.disabled:
                 return
 
-            arrow_x = self.x + depth * self._indent + 4
+            arrow_x = depth * self._indent + 4
             if node.children and arrow_x <= local_x < arrow_x + 16:
                 node.expanded = not node.expanded
                 if self._on_expand:
@@ -134,13 +186,56 @@ class Tree(Component):
                     self._on_select(node)
                 self.request_repaint()
 
+    def _handle_mouse_wheel(self, event):
+        if hasattr(event, 'mouse') and event.mouse:
+            delta = event.mouse.wheel_delta if hasattr(event.mouse, 'wheel_delta') else 0
+            if delta != 0:
+                scroll_distance = int(delta / 120 * 40)
+                self.scroll_offset -= scroll_distance
+                self.scroll_offset = max(0, min(self.scroll_offset, self.max_scroll))
+
+                if self.scrollbar:
+                    self.scrollbar.update_scroll_state(
+                        self.scroll_offset, self.max_scroll, self.height, self._content_size)
+                    self.scrollbar.notify_scroll_active()
+
+                self.request_layout()
+                self.request_repaint()
+                event.stop_propagation()
+                return True
+        return False
+
+    def _on_scrollbar_scroll(self, offset: int):
+        self.scroll_offset = offset
+        if self.scrollbar:
+            self.scrollbar.notify_scroll_active()
+        self.request_layout()
+        self.request_repaint()
+
     def get_preferred_size(self) -> Tuple[float, float]:
         return (200, self._get_total_height())
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         pref_w, pref_h = self.get_preferred_size()
+
+        scrollbar_width = 0
+        if self.scrollbar:
+            scrollbar_width = self.scrollbar.fixed_size
+
         self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
         self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
+
+        total_height = self._get_total_height()
+        self._content_size = total_height
+        self.max_scroll = max(0, total_height - self.height)
+        self.scroll_offset = max(0, min(self.scroll_offset, self.max_scroll))
+
+        if self.scrollbar:
+            self.scrollbar.update_scroll_state(
+                self.scroll_offset, self.max_scroll, self.height, total_height)
+            self.scrollbar.set_bounds_internal(
+                self.width - scrollbar_width, 0, scrollbar_width, self.height)
+
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
@@ -153,12 +248,28 @@ class Tree(Component):
         text_secondary_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
         hover_bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)
 
-        for i, (node, depth) in enumerate(visible):
-            row_y = self.y + i * self._row_height
+        context.save_clip()
+        context.clip_rect(
+            self._absolute_x,
+            self._absolute_y,
+            self.width,
+            self.height
+        )
+
+        start_idx, end_idx = self._get_visible_node_range()
+
+        for i in range(start_idx, end_idx + 1):
+            if i >= len(visible):
+                break
+            node, depth = visible[i]
+            row_y = self.y + i * self._row_height - self.scroll_offset
+
+            if row_y + self._row_height < self._absolute_y or row_y > self._absolute_y + self.height:
+                continue
 
             if node.selected:
                 sel_rect = Rect(self.x, row_y, self.width, self._row_height)
-                context.draw_rectangle(sel_rect, fill_color=Color.from_rgba(primary_rgb[0], primary_rgb[1], primary_rgb[2], 20))
+                context.draw_rectangle(sel_rect, fill_color=Color(primary_rgb[0], primary_rgb[1], primary_rgb[2], 20))
             elif node == self._hovered_node:
                 hov_rect = Rect(self.x, row_y, self.width, self._row_height)
                 context.draw_rectangle(hov_rect, fill_color=Color.from_tuple(hover_bg_rgb))
@@ -184,6 +295,45 @@ class Tree(Component):
             label_rect = Rect(text_x, row_y + (self._row_height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
                               self.width - text_x + self.x, DesignTokens.typography.FONT_SIZE_BASE)
             context.draw_text(node.label, label_rect, font, label_color)
+
+        context.restore_clip()
+
+        if self.scrollbar and self.scrollbar.visible:
+            orig_x, orig_y = self.scrollbar.x, self.scrollbar.y
+            self.scrollbar.x = self.x + orig_x
+            self.scrollbar.y = self.y + orig_y
+            self.scrollbar.render(context)
+            self.scrollbar.x, self.scrollbar.y = orig_x, orig_y
+
+    def find_component_at(self, x: float, y: float):
+        if not self.visible or not self.contains_point(x, y):
+            return None
+
+        if self.scrollbar and self.scrollbar.visible:
+            child_x = x - self.scrollbar.x
+            child_y = y - self.scrollbar.y
+            result = self.scrollbar.find_component_at(child_x, child_y)
+            if result:
+                return result
+
+        return self
+
+    def handle_event(self, event) -> bool:
+        from ...platform.events import EventType, MouseEventType
+
+        if not isinstance(event, MouseEventType):
+            return False
+
+        mouse_data = event.get_data()
+        if not mouse_data:
+            return False
+
+        if event.type == EventType.MOUSE_WHEEL:
+            if self.hit_test(mouse_data.x, mouse_data.y):
+                return self._handle_mouse_wheel(event)
+            return False
+
+        return False
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()

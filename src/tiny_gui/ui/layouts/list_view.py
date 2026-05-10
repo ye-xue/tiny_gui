@@ -1,8 +1,9 @@
 """
 ListView 布局组件 - 基于设计令牌系统
+支持虚拟滚动（Virtual Scrolling），可高效渲染大量数据
 """
 
-from typing import List, Optional, Tuple, Union
+from typing import List, Optional, Tuple, Union, Callable
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
@@ -14,18 +15,20 @@ class ListView(Component):
 
     可滚动的列表容器，子组件按垂直方向排列。
 
+    支持两种模式：
+    1. 普通模式：传入 children 列表，所有子组件都会被创建和布局
+    2. 虚拟滚动模式：传入 item_count + item_builder，仅创建和布局可见区域的子组件
+
     Args:
-        children: 子组件列表
+        children: 子组件列表（普通模式）
         spacing: 子组件间距
         padding: 内边距
         scroll_direction: 滚动方向
         physics: 滚动物理效果
         scrollbar_mode: 滚动条显示模式
-            - ALWAYS: 始终显示滑块 + 轨道
-            - AUTO: 滚动时显示，停止后自动隐藏
-            - HOVER: 鼠标悬停在滚动区域时显示
-            - THUMB_ONLY: 只显示滑块，不显示轨道（默认）
-            - NEVER: 完全不显示
+        item_count: 数据项总数（虚拟模式）
+        item_builder: 数据项构建器 callback(index) -> Component（虚拟模式）
+        estimated_item_height: 估算项高度（虚拟模式，用于滚动条计算）
     """
 
     def __init__(self, spacing: int = 0, padding: int = 0,
@@ -33,7 +36,10 @@ class ListView(Component):
                  physics: Union[ScrollPhysics, str] = ScrollPhysics.CLAMPING,
                  scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
                  child: Component = None,
-                 children: List[Component] = None):
+                 children: List[Component] = None,
+                 item_count: int = None,
+                 item_builder: Callable[[int], Component] = None,
+                 estimated_item_height: float = 40):
         super().__init__()
         self.spacing = spacing
         self.padding = padding
@@ -45,6 +51,23 @@ class ListView(Component):
         self.max_scroll = 0
         self._content_size = 0
 
+        self._virtual_mode = item_count is not None and item_builder is not None
+
+        if self._virtual_mode:
+            self._item_count = item_count
+            self._item_builder = item_builder
+            self._estimated_item_height = estimated_item_height
+            self._height_cache: dict = {}
+            self._visible_items: dict = {}
+            self._buffer_count = 5
+        else:
+            self._item_count = 0
+            self._item_builder = None
+            self._estimated_item_height = estimated_item_height
+            self._height_cache = {}
+            self._visible_items = {}
+            self._buffer_count = 5
+
         self.scrollbar = None
         if self._scrollbar_mode != ScrollbarMode.NEVER:
             from ..scrollbar import Scrollbar
@@ -55,11 +78,44 @@ class ListView(Component):
             )
             self.add_child(self.scrollbar)
 
-        if child is not None:
-            self.add_child(child)
-        elif children:
-            for c in children:
-                self.add_child(c)
+        if not self._virtual_mode:
+            if child is not None:
+                self.add_child(child)
+            elif children:
+                for c in children:
+                    self.add_child(c)
+
+    @classmethod
+    def builder(cls, item_count: int, item_builder: Callable[[int], Component],
+                estimated_item_height: float = 40, **kwargs) -> 'ListView':
+        """创建虚拟滚动 ListView
+
+        仅创建和布局可见区域内的子组件，适用于大数据量场景。
+
+        Args:
+            item_count: 数据项总数
+            item_builder: 数据项构建器，接收索引返回 Component
+            estimated_item_height: 估算项高度，用于滚动条比例计算
+            **kwargs: 其他 ListView 参数（spacing, padding 等）
+
+        Returns:
+            ListView 实例（虚拟滚动模式）
+
+        Example:
+            list_view = ListView.builder(
+                item_count=10000,
+                item_builder=lambda i: Text(f"Item {i}"),
+                estimated_item_height=40,
+            )
+        """
+        return cls(item_count=item_count, item_builder=item_builder,
+                   estimated_item_height=estimated_item_height, **kwargs)
+
+    @property
+    def virtual_children(self) -> list:
+        if self._virtual_mode:
+            return list(self._visible_items.values())
+        return super().virtual_children
 
     @property
     def scroll_direction(self) -> ScrollDirection:
@@ -87,7 +143,136 @@ class ListView(Component):
         if self.scrollbar:
             self.scrollbar.mode = self._scrollbar_mode
 
+    @property
+    def item_count(self) -> int:
+        return self._item_count
+
+    @item_count.setter
+    def item_count(self, value: int):
+        if not self._virtual_mode:
+            return
+        self._item_count = value
+        self._height_cache.clear()
+        self._visible_items.clear()
+        self.scroll_offset = 0
+        self.request_layout()
+
+    def _get_item_height(self, index: int) -> float:
+        if index in self._height_cache:
+            return self._height_cache[index]
+        return self._estimated_item_height
+
+    def _calculate_total_height(self) -> float:
+        if self._item_count == 0:
+            return 0
+        total = self.padding * 2
+        for i in range(self._item_count):
+            total += self._get_item_height(i)
+            if i < self._item_count - 1:
+                total += self.spacing
+        return total
+
+    def _calculate_total_width(self) -> float:
+        total = self.padding * 2
+        for i in range(self._item_count):
+            total += self._get_item_height(i)
+            if i < self._item_count - 1:
+                total += self.spacing
+        return total
+
+    def _find_visible_range_vertical(self, viewport_height: float) -> Tuple[int, int]:
+        if self._item_count == 0:
+            return (0, 0)
+
+        start_index = 0
+        y = self.padding
+        for i in range(self._item_count):
+            item_h = self._get_item_height(i)
+            item_bottom = y + item_h
+            if item_bottom > self.scroll_offset:
+                start_index = max(0, i - self._buffer_count)
+                break
+            y += item_h + self.spacing
+        else:
+            start_index = max(0, self._item_count - 1 - self._buffer_count)
+
+        end_index = start_index
+        y = self.padding
+        for i in range(start_index):
+            y += self._get_item_height(i) + self.spacing
+        for i in range(start_index, self._item_count):
+            item_h = self._get_item_height(i)
+            item_top = y
+            if item_top > self.scroll_offset + viewport_height:
+                end_index = min(self._item_count - 1, i + self._buffer_count)
+                break
+            y += item_h + self.spacing
+            end_index = i
+        else:
+            end_index = self._item_count - 1
+
+        end_index = min(end_index + self._buffer_count, self._item_count - 1)
+        return (start_index, end_index)
+
+    def _find_visible_range_horizontal(self, viewport_width: float) -> Tuple[int, int]:
+        if self._item_count == 0:
+            return (0, 0)
+
+        start_index = 0
+        x = self.padding
+        for i in range(self._item_count):
+            item_w = self._get_item_height(i)
+            item_right = x + item_w
+            if item_right > self.scroll_offset:
+                start_index = max(0, i - self._buffer_count)
+                break
+            x += item_w + self.spacing
+        else:
+            start_index = max(0, self._item_count - 1 - self._buffer_count)
+
+        end_index = start_index
+        x = self.padding
+        for i in range(start_index):
+            x += self._get_item_height(i) + self.spacing
+        for i in range(start_index, self._item_count):
+            item_w = self._get_item_height(i)
+            item_left = x
+            if item_left > self.scroll_offset + viewport_width:
+                end_index = min(self._item_count - 1, i + self._buffer_count)
+                break
+            x += item_w + self.spacing
+            end_index = i
+        else:
+            end_index = self._item_count - 1
+
+        end_index = min(end_index + self._buffer_count, self._item_count - 1)
+        return (start_index, end_index)
+
+    def _update_visible_items(self, start_index: int, end_index: int):
+        new_indices = set(range(start_index, end_index + 1))
+        current_indices = set(self._visible_items.keys())
+
+        for idx in current_indices - new_indices:
+            item = self._visible_items.pop(idx)
+            if hasattr(item, 'unmount'):
+                item.unmount()
+
+        for idx in new_indices - current_indices:
+            item = self._item_builder(idx)
+            item.parent = self
+            if self._is_mounted and hasattr(item, 'mount'):
+                item.mount()
+            self._visible_items[idx] = item
+
     def get_preferred_size(self) -> Tuple[int, int]:
+        if self._virtual_mode:
+            if self._scroll_direction == ScrollDirection.VERTICAL:
+                h = self._calculate_total_height()
+                return (200, h)
+            else:
+                w = self._calculate_total_width()
+                return (w, 200)
+
         if not self._children:
             return (100, 50)
 
@@ -95,6 +280,8 @@ class ListView(Component):
             max_width = 0
             total_height = 0
             for child in self._children:
+                if child == self.scrollbar:
+                    continue
                 w, h = child.get_preferred_size()
                 max_width = max(max_width, w)
                 total_height += h + self.spacing
@@ -104,6 +291,8 @@ class ListView(Component):
             max_height = 0
             total_width = 0
             for child in self._children:
+                if child == self.scrollbar:
+                    continue
                 w, h = child.get_preferred_size()
                 total_width += w + self.spacing
                 max_height = max(max_height, h)
@@ -111,6 +300,151 @@ class ListView(Component):
             return (total_width, max_height + self.padding * 2)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[int, int]:
+        if self._virtual_mode:
+            return self._layout_virtual(constraints)
+        return self._layout_normal(constraints)
+
+    def _layout_virtual(self, constraints: BoxConstraints) -> Tuple[int, int]:
+        if self._item_count == 0:
+            if self.scrollbar:
+                self.scrollbar.update_scroll_state(0, 0, 0, 0)
+            result = constraints.constrain(0, 0)
+            return result
+
+        if self._scroll_direction == ScrollDirection.VERTICAL:
+            return self._layout_virtual_vertical(constraints)
+        else:
+            return self._layout_virtual_horizontal(constraints)
+
+    def _layout_virtual_vertical(self, constraints: BoxConstraints) -> Tuple[int, int]:
+        scrollbar_width = 0
+        if self.scrollbar:
+            scrollbar_width = self.scrollbar.fixed_size
+
+        available_width = max(0, constraints.max_width - 2 * self.padding - scrollbar_width)
+
+        viewport_height = constraints.max_height if constraints.max_height != float('inf') else 600
+        viewport_width = constraints.max_width if constraints.max_width != float('inf') else available_width + 2 * self.padding
+
+        start_index, end_index = self._find_visible_range_vertical(viewport_height)
+        self._update_visible_items(start_index, end_index)
+
+        y = self.padding
+        for i in range(start_index):
+            y += self._get_item_height(i) + self.spacing
+
+        max_child_width = 0
+        for i in range(start_index, end_index + 1):
+            if i not in self._visible_items:
+                continue
+            item = self._visible_items[i]
+
+            child_constraints = BoxConstraints(
+                min_width=0,
+                max_width=max(0, available_width),
+                min_height=0,
+                max_height=float('inf')
+            )
+
+            child_width, child_height = item.layout(child_constraints)
+
+            if child_width == float('inf'):
+                child_width = int(available_width)
+            if child_height == float('inf'):
+                child_height = int(self._estimated_item_height)
+
+            self._height_cache[i] = child_height
+
+            item.set_bounds_internal(
+                self.padding, y - self.scroll_offset, child_width, child_height)
+
+            max_child_width = max(max_child_width, child_width)
+            y += child_height + self.spacing
+
+        total_height = self._calculate_total_height()
+        total_width = max_child_width + 2 * self.padding + scrollbar_width
+
+        self._content_size = total_height
+        self.max_scroll = max(0, total_height - viewport_height)
+
+        if self._physics == ScrollPhysics.CLAMPING:
+            self.scroll_offset = max(0, min(self.scroll_offset, self.max_scroll))
+
+        if self.scrollbar:
+            self.scrollbar.update_scroll_state(
+                self.scroll_offset, self.max_scroll, viewport_height, total_height)
+            scrollbar_x = viewport_width - scrollbar_width
+            self.scrollbar.set_bounds_internal(
+                scrollbar_x, 0, scrollbar_width, viewport_height)
+
+        result = constraints.constrain(viewport_width, viewport_height)
+        return result
+
+    def _layout_virtual_horizontal(self, constraints: BoxConstraints) -> Tuple[int, int]:
+        scrollbar_reserve_height = 0
+        if self.scrollbar:
+            scrollbar_reserve_height = self.scrollbar.fixed_size
+
+        viewport_width = constraints.max_width if constraints.max_width != float('inf') else 600
+        viewport_height = constraints.max_height if constraints.max_height != float('inf') else 200
+
+        start_index, end_index = self._find_visible_range_horizontal(viewport_width)
+        self._update_visible_items(start_index, end_index)
+
+        x = self.padding
+        for i in range(start_index):
+            x += self._get_item_height(i) + self.spacing
+
+        max_child_height = 0
+        for i in range(start_index, end_index + 1):
+            if i not in self._visible_items:
+                continue
+            item = self._visible_items[i]
+
+            child_constraints = BoxConstraints(
+                min_width=0,
+                max_width=float('inf'),
+                min_height=0,
+                max_height=max(0, viewport_height - 2 * self.padding - scrollbar_reserve_height)
+            )
+
+            child_width, child_height = item.layout(child_constraints)
+
+            if child_width == float('inf'):
+                child_width = 100
+            if child_height == float('inf'):
+                child_height = int(viewport_height - 2 * self.padding)
+
+            self._height_cache[i] = child_width
+
+            item.set_bounds_internal(
+                x - self.scroll_offset, self.padding, child_width, child_height)
+
+            max_child_height = max(max_child_height, child_height)
+            x += child_width + self.spacing
+
+        total_width = self._calculate_total_width()
+        total_height = max_child_height + 2 * self.padding
+
+        self._content_size = total_width
+        self.max_scroll = max(0, total_width - viewport_width)
+
+        if self._physics == ScrollPhysics.CLAMPING:
+            self.scroll_offset = max(0, min(self.scroll_offset, self.max_scroll))
+
+        if self.scrollbar:
+            self.scrollbar.update_scroll_state(
+                self.scroll_offset, self.max_scroll, viewport_width, total_width)
+            scrollbar_height = self.scrollbar.height
+            scrollbar_y = viewport_height - scrollbar_height
+            self.scrollbar.set_bounds_internal(
+                0, scrollbar_y, viewport_width, scrollbar_height)
+            total_height += scrollbar_height
+
+        result = constraints.constrain(viewport_width, total_height)
+        return result
+
+    def _layout_normal(self, constraints: BoxConstraints) -> Tuple[int, int]:
         if not self._children:
             result = constraints.constrain(0, 0)
             return result
@@ -127,6 +461,9 @@ class ListView(Component):
                 0, constraints.max_width - 2 * self.padding - scrollbar_width)
 
             for child in self._children:
+                if child == self.scrollbar:
+                    continue
+
                 child_constraints = BoxConstraints(
                     min_width=0,
                     max_width=max(0, available_width),
@@ -189,6 +526,9 @@ class ListView(Component):
                 scrollbar_reserve_height = self.scrollbar.fixed_size
 
             for child in self._children:
+                if child == self.scrollbar:
+                    continue
+
                 child_constraints = BoxConstraints(
                     min_width=0,
                     max_width=float('inf'),
@@ -292,9 +632,8 @@ class ListView(Component):
         self._emit_scroll_event()
 
     def _emit_scroll_event(self):
-        """发射 SCROLL 事件，通知外部组件内容发生了滚动"""
         from ...platform.events import EventType, ScrollEventType, ScrollEvent
-        
+
         direction = "vertical" if self._scroll_direction == ScrollDirection.VERTICAL else "horizontal"
         scroll_data = ScrollEvent(
             scroll_offset=self.scroll_offset,
@@ -321,6 +660,43 @@ class ListView(Component):
             self.height
         )
 
+        if self._virtual_mode:
+            self._render_virtual(context)
+        else:
+            self._render_normal(context)
+
+        context.restore_clip()
+
+        if self.scrollbar and self.scrollbar.visible:
+            orig_x, orig_y = self.scrollbar.x, self.scrollbar.y
+            self.scrollbar.x = self.x + orig_x
+            self.scrollbar.y = self.y + orig_y
+            self.scrollbar.render(context)
+            self.scrollbar.x, self.scrollbar.y = orig_x, orig_y
+
+    def _render_virtual(self, context: IGraphicsContext):
+        for idx in sorted(self._visible_items.keys()):
+            item = self._visible_items[idx]
+            if not item.visible:
+                continue
+
+            orig_x, orig_y = item.x, item.y
+            item.x = self.x + orig_x
+            item.y = self.y + orig_y
+
+            if self._scroll_direction == ScrollDirection.VERTICAL:
+                if item.y + item.height < self._absolute_y or item.y > self._absolute_y + self.height:
+                    item.x, item.y = orig_x, orig_y
+                    continue
+            else:
+                if item.x + item.width < self._absolute_x or item.x > self._absolute_x + self.width:
+                    item.x, item.y = orig_x, orig_y
+                    continue
+
+            item.render(context)
+            item.x, item.y = orig_x, orig_y
+
+    def _render_normal(self, context: IGraphicsContext):
         for child in self._children:
             if child.visible and child != self.scrollbar:
                 orig_x, orig_y = child.x, child.y
@@ -342,14 +718,38 @@ class ListView(Component):
                 child.render(context)
                 child.x, child.y = orig_x, orig_y
 
-        context.restore_clip()
+    def find_component_at(self, x: float, y: float):
+        if not self.visible or not self.contains_point(x, y):
+            return None
+
+        if self._virtual_mode:
+            for idx in reversed(sorted(self._visible_items.keys())):
+                item = self._visible_items[idx]
+                if not item.visible:
+                    continue
+                child_x = x - item.x
+                child_y = y - item.y
+                result = item.find_component_at(child_x, child_y)
+                if result:
+                    return result
+        else:
+            for child in reversed(self.all_children):
+                if not child.visible:
+                    continue
+                child_x = x - child.x
+                child_y = y - child.y
+                result = child.find_component_at(child_x, child_y)
+                if result:
+                    return result
 
         if self.scrollbar and self.scrollbar.visible:
-            orig_x, orig_y = self.scrollbar.x, self.scrollbar.y
-            self.scrollbar.x = self.x + orig_x
-            self.scrollbar.y = self.y + orig_y
-            self.scrollbar.render(context)
-            self.scrollbar.x, self.scrollbar.y = orig_x, orig_y
+            child_x = x - self.scrollbar.x
+            child_y = y - self.scrollbar.y
+            result = self.scrollbar.find_component_at(child_x, child_y)
+            if result:
+                return result
+
+        return self
 
     def handle_event(self, event) -> bool:
         from ...platform.events import EventType, MouseEventType

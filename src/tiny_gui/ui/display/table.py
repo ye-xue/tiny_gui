@@ -1,6 +1,7 @@
 """
 Table 数据表格组件
 用于展示行列结构的数据
+支持虚拟滚动，仅渲染可见行，适用于大数据量场景
 """
 
 from typing import Optional, Callable, List, Tuple, Union, Any, Dict
@@ -9,7 +10,7 @@ from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
 from ...theme import DesignTokens
-from ..enums import ComponentType, ComponentSize, TableColumnAlign, SortOrder
+from ..enums import ComponentType, ComponentSize, TableColumnAlign, SortOrder, ScrollbarMode
 
 
 class TableColumn:
@@ -50,6 +51,8 @@ class Table(Component):
     - 支持行点击事件
     - 支持固定表头
     - 支持排序列标识
+    - 支持虚拟滚动（仅渲染可见行）
+    - 支持滚动条
 
     用法：
         columns = [
@@ -70,6 +73,7 @@ class Table(Component):
     @data.setter
     def data(self, value: List[Dict]):
         self._data = value or []
+        self.scroll_offset = 0
         self.request_layout()
 
     @property
@@ -90,6 +94,16 @@ class Table(Component):
         self._border = value
         self.request_repaint()
 
+    @property
+    def scrollbar_mode(self) -> ScrollbarMode:
+        return self._scrollbar_mode
+
+    @scrollbar_mode.setter
+    def scrollbar_mode(self, value: Union[ScrollbarMode, str]):
+        self._scrollbar_mode = self.convert_enum(value, ScrollbarMode)
+        if self.scrollbar:
+            self.scrollbar.mode = self._scrollbar_mode
+
     def __init__(
         self,
         columns: List[TableColumn] = None,
@@ -100,11 +114,15 @@ class Table(Component):
         header_height: float = 44,
         on_row_click: Callable[[int, Dict], None] = None,
         on_sort: Callable[[str, str], None] = None,
+        scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
         **kwargs
     ):
         self._hovered_row = -1
         self._sort_key = None
         self._sort_order = 'asc'
+        self.scroll_offset = 0
+        self.max_scroll = 0
+        self._content_size = 0
 
         super().__init__(**kwargs)
 
@@ -116,6 +134,17 @@ class Table(Component):
         self._header_height = header_height
         self._on_row_click = on_row_click
         self._on_sort = on_sort
+        self._scrollbar_mode = self.convert_enum(scrollbar_mode, ScrollbarMode)
+
+        self.scrollbar = None
+        if self._scrollbar_mode != ScrollbarMode.NEVER:
+            from ..scrollbar import Scrollbar
+            self.scrollbar = Scrollbar(
+                orientation='vertical',
+                mode=self._scrollbar_mode,
+                on_scroll=self._on_scrollbar_scroll
+            )
+            self.add_child(self.scrollbar)
 
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
@@ -137,17 +166,35 @@ class Table(Component):
             widths = [w if w is not None else avg for w in widths]
         return widths
 
+    def _get_visible_row_range(self) -> Tuple[int, int]:
+        if not self._data:
+            return (0, 0)
+
+        body_height = self.height - self._header_height
+        if body_height <= 0:
+            return (0, 0)
+
+        start_row = int(self.scroll_offset / self._row_height)
+        start_row = max(0, start_row - 2)
+
+        visible_count = int(body_height / self._row_height) + 3
+        end_row = min(len(self._data) - 1, start_row + visible_count)
+
+        return (start_row, end_row)
+
     def _handle_mouse_move(self, event):
         if not hasattr(event, 'mouse') or not event.mouse:
             return
         abs_x, abs_y = self.get_absolute_position()
         local_y = event.mouse.y - abs_y
+
         if local_y < self._header_height:
             if self._hovered_row != -1:
                 self._hovered_row = -1
                 self.request_repaint()
             return
-        row_idx = int((local_y - self._header_height) / self._row_height)
+
+        row_idx = int((local_y - self._header_height + self.scroll_offset) / self._row_height)
         if 0 <= row_idx < len(self._data):
             if self._hovered_row != row_idx:
                 self._hovered_row = row_idx
@@ -189,9 +236,36 @@ class Table(Component):
                 cx += col_widths[i]
             return
 
-        row_idx = int((local_y - self._header_height) / self._row_height)
+        row_idx = int((local_y - self._header_height + self.scroll_offset) / self._row_height)
         if 0 <= row_idx < len(self._data) and self._on_row_click:
             self._on_row_click(row_idx, self._data[row_idx])
+
+    def _handle_mouse_wheel(self, event):
+        if hasattr(event, 'mouse') and event.mouse:
+            delta = event.mouse.wheel_delta if hasattr(event.mouse, 'wheel_delta') else 0
+            if delta != 0:
+                scroll_distance = int(delta / 120 * 40)
+                self.scroll_offset -= scroll_distance
+                self.scroll_offset = max(0, min(self.scroll_offset, self.max_scroll))
+
+                if self.scrollbar:
+                    viewport_size = self.height - self._header_height
+                    self.scrollbar.update_scroll_state(
+                        self.scroll_offset, self.max_scroll, viewport_size, self._content_size)
+                    self.scrollbar.notify_scroll_active()
+
+                self.request_layout()
+                self.request_repaint()
+                event.stop_propagation()
+                return True
+        return False
+
+    def _on_scrollbar_scroll(self, offset: int):
+        self.scroll_offset = offset
+        if self.scrollbar:
+            self.scrollbar.notify_scroll_active()
+        self.request_layout()
+        self.request_repaint()
 
     def get_preferred_size(self) -> Tuple[float, float]:
         h = self._header_height + len(self._data) * self._row_height
@@ -200,16 +274,51 @@ class Table(Component):
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         pref_w, pref_h = self.get_preferred_size()
+
+        scrollbar_width = 0
+        if self.scrollbar:
+            scrollbar_width = self.scrollbar.fixed_size
+
         self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
         self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
+
+        body_height = len(self._data) * self._row_height
+        self._content_size = body_height
+        viewport_body_height = self.height - self._header_height
+        self.max_scroll = max(0, body_height - viewport_body_height)
+        self.scroll_offset = max(0, min(self.scroll_offset, self.max_scroll))
+
+        if self.scrollbar:
+            self.scrollbar.update_scroll_state(
+                self.scroll_offset, self.max_scroll, viewport_body_height, body_height)
+            self.scrollbar.set_bounds_internal(
+                self.width - scrollbar_width, self._header_height, scrollbar_width, viewport_body_height)
+
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
         col_widths = self._get_col_widths(self.width)
         self._render_header(context, col_widths)
+
+        context.save_clip()
+        context.clip_rect(
+            self._absolute_x,
+            self._absolute_y + self._header_height,
+            self.width,
+            self.height - self._header_height
+        )
         self._render_rows(context, col_widths)
+        context.restore_clip()
+
         if self._border:
             self._render_borders(context, col_widths)
+
+        if self.scrollbar and self.scrollbar.visible:
+            orig_x, orig_y = self.scrollbar.x, self.scrollbar.y
+            self.scrollbar.x = self.x + orig_x
+            self.scrollbar.y = self.y + orig_y
+            self.scrollbar.render(context)
+            self.scrollbar.x, self.scrollbar.y = orig_x, orig_y
 
     def _render_header(self, context: IGraphicsContext, col_widths: List[float]):
         header_bg = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)
@@ -245,13 +354,18 @@ class Table(Component):
         text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_regular)
         text_color = Color.from_tuple(text_rgb)
 
-        for row_idx, row_data in enumerate(self._data):
-            row_y = self.y + self._header_height + row_idx * self._row_height
+        start_row, end_row = self._get_visible_row_range()
+
+        for row_idx in range(start_row, end_row + 1):
+            if row_idx >= len(self._data):
+                break
+            row_data = self._data[row_idx]
+            row_y = self.y + self._header_height + row_idx * self._row_height - self.scroll_offset
             row_rect = Rect(self.x, row_y, self.width, self._row_height)
 
             if row_idx == self._hovered_row:
                 hover_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
-                hover_color = Color.from_rgba(hover_rgb[0], hover_rgb[1], hover_rgb[2], 15)
+                hover_color = Color(hover_rgb[0], hover_rgb[1], hover_rgb[2], 15)
                 context.draw_rectangle(row_rect, fill_color=hover_color)
             elif self._stripe and row_idx % 2 == 1:
                 stripe_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)
@@ -293,9 +407,44 @@ class Table(Component):
             cx += col_widths[i]
             context.draw_line(cx, self.y, cx, self.y + self.height, border_color, 1)
 
-        for row_idx in range(len(self._data)):
-            row_y = self.y + self._header_height + (row_idx + 1) * self._row_height
+        start_row, end_row = self._get_visible_row_range()
+        for row_idx in range(start_row, end_row + 1):
+            if row_idx >= len(self._data):
+                break
+            row_y = self.y + self._header_height + (row_idx + 1) * self._row_height - self.scroll_offset
+            if row_y > self.y + self.height:
+                break
             context.draw_line(self.x, row_y, self.x + self.width, row_y, border_color, 1)
+
+    def find_component_at(self, x: float, y: float):
+        if not self.visible or not self.contains_point(x, y):
+            return None
+
+        if self.scrollbar and self.scrollbar.visible:
+            child_x = x - self.scrollbar.x
+            child_y = y - self.scrollbar.y
+            result = self.scrollbar.find_component_at(child_x, child_y)
+            if result:
+                return result
+
+        return self
+
+    def handle_event(self, event) -> bool:
+        from ...platform.events import EventType, MouseEventType
+
+        if not isinstance(event, MouseEventType):
+            return False
+
+        mouse_data = event.get_data()
+        if not mouse_data:
+            return False
+
+        if event.type == EventType.MOUSE_WHEEL:
+            if self.hit_test(mouse_data.x, mouse_data.y):
+                return self._handle_mouse_wheel(event)
+            return False
+
+        return False
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()
