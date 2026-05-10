@@ -34,7 +34,7 @@ norecursedirs = [
     "docs",
 ]
 addopts = [
-    "--ignore=tests/test_feedback_components.py",
+    "--ignore=tests/ui/feedback/test_feedback_components.py",
 ]
 
 [project.urls]
