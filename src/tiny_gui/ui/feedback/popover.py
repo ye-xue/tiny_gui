@@ -10,14 +10,7 @@ from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
 from ...theme import DesignTokens
-
-
-class PopoverPosition:
-    """气泡弹出位置"""
-    TOP = 'top'
-    BOTTOM = 'bottom'
-    LEFT = 'left'
-    RIGHT = 'right'
+from ..enums import PopoverPosition, TriggerMode
 
 
 class Popover(Component):
@@ -58,20 +51,20 @@ class Popover(Component):
         self.request_repaint()
 
     @property
-    def position(self) -> str:
+    def position(self) -> PopoverPosition:
         return self._position
 
     @position.setter
-    def position(self, value: str):
-        self._position = value
+    def position(self, value):
+        self._position = self.convert_enum(value, PopoverPosition)
 
     @property
-    def trigger(self) -> str:
+    def trigger(self) -> TriggerMode:
         return self._trigger
 
     @trigger.setter
-    def trigger(self, value: str):
-        self._trigger = value
+    def trigger(self, value):
+        self._trigger = self.convert_enum(value, TriggerMode)
 
     @property
     def popover_visible(self) -> bool:
@@ -88,8 +81,8 @@ class Popover(Component):
         title: str = "",
         content: str = "",
         child: Component = None,
-        position: str = PopoverPosition.BOTTOM,
-        trigger: str = 'click',
+        position: Union[PopoverPosition, str] = PopoverPosition.BOTTOM,
+        trigger: Union[TriggerMode, str] = TriggerMode.CLICK,
         width: float = 200,
         on_show: Callable = None,
         on_hide: Callable = None,
@@ -104,8 +97,8 @@ class Popover(Component):
         self._title = title
         self._content = content
         self._child = child
-        self._position = position
-        self._trigger = trigger
+        self._position = self.convert_enum(position, PopoverPosition)
+        self._trigger = self.convert_enum(trigger, TriggerMode)
         self._popover_width = width
         self._on_show = on_show
         self._on_hide = on_hide
@@ -120,17 +113,17 @@ class Popover(Component):
 
     def _handle_mouse_enter(self, event):
         self._hovered = True
-        if self._trigger == 'hover':
+        if self._trigger == TriggerMode.HOVER:
             self._hover_start_time = time.time()
             self._show_popover()
 
     def _handle_mouse_leave(self, event):
         self._hovered = False
-        if self._trigger == 'hover':
+        if self._trigger == TriggerMode.HOVER:
             self._hide_popover()
 
     def _handle_mouse_down(self, event):
-        if self._trigger == 'click':
+        if self._trigger == TriggerMode.CLICK:
             if self._popover_visible:
                 self._hide_popover()
             else:

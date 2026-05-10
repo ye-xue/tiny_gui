@@ -7,15 +7,7 @@ from typing import Optional, Tuple, Union
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color
 from ...theme import DesignTokens
-from ..enums import ComponentSize
-
-
-class ImageFit:
-    """图片填充模式"""
-    FILL = 'fill'
-    CONTAIN = 'contain'
-    COVER = 'cover'
-    NONE = 'none'
+from ..enums import ComponentSize, ImageFit
 
 
 class Image(Component):
@@ -55,12 +47,12 @@ class Image(Component):
         self.request_layout()
 
     @property
-    def fit(self) -> str:
+    def fit(self) -> ImageFit:
         return self._fit
 
     @fit.setter
-    def fit(self, value: str):
-        self._fit = value
+    def fit(self, value):
+        self._fit = self.convert_enum(value, ImageFit)
         self.request_repaint()
 
     @property
@@ -86,7 +78,7 @@ class Image(Component):
         src: Union[str, bytes] = None,
         width: float = None,
         height: float = None,
-        fit: str = ImageFit.CONTAIN,
+        fit: Union[ImageFit, str] = ImageFit.CONTAIN,
         opacity: float = 1.0,
         radius: float = 0,
         placeholder_color: str = None,
@@ -95,7 +87,7 @@ class Image(Component):
         super().__init__(**kwargs)
 
         self._src = src
-        self._fit = fit
+        self._fit = self.convert_enum(fit, ImageFit)
         self._opacity = opacity
         self._radius = radius
         self._placeholder_color = placeholder_color or DesignTokens.colors.bg_page

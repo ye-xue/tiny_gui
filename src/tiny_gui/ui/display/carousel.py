@@ -1,0 +1,268 @@
+"""
+Carousel 轮播图组件
+在有限空间内循环播放同一类型的图片/内容
+"""
+
+import time
+from typing import Optional, Callable, List, Tuple, Union
+from ..core import Component, BoxConstraints
+from ...platform.rendering import IGraphicsContext, Rect, Color, Font
+from ...platform.events import Event, EventType
+from ...platform.cursor import CursorType
+from ...theme import DesignTokens
+
+
+class Carousel(Component):
+    """
+    轮播图组件
+
+    特性：
+    - 支持自动播放
+    - 支持指示器
+    - 支持前后切换箭头
+    - 支持悬停暂停
+    - 支持切换回调
+
+    用法：
+        Carousel(
+            items=[
+                Image(src="1.png"),
+                Image(src="2.png"),
+                Image(src="3.png"),
+            ],
+            autoplay=True,
+            interval=3000,
+        )
+    """
+
+    @property
+    def current_index(self) -> int:
+        return self._current_index
+
+    @current_index.setter
+    def current_index(self, value: int):
+        n = len(self._items)
+        if n == 0:
+            return
+        self._current_index = value % n
+        self.request_repaint()
+
+    @property
+    def autoplay(self) -> bool:
+        return self._autoplay
+
+    @autoplay.setter
+    def autoplay(self, value: bool):
+        self._autoplay = value
+
+    @property
+    def interval(self) -> float:
+        return self._interval
+
+    @interval.setter
+    def interval(self, value: float):
+        self._interval = value
+
+    def __init__(
+        self,
+        items: List[Component] = None,
+        current_index: int = 0,
+        autoplay: bool = True,
+        interval: float = 3000,
+        show_arrows: bool = True,
+        show_indicators: bool = True,
+        on_change: Callable[[int], None] = None,
+        **kwargs
+    ):
+        self._hovered_arrow = None
+        self._hovered_indicator = -1
+        self._last_auto_time = 0
+
+        super().__init__(**kwargs)
+
+        self._items = items or []
+        self._current_index = max(0, min(current_index, len(self._items) - 1)) if self._items else 0
+        self._autoplay = autoplay
+        self._interval = interval
+        self._show_arrows = show_arrows
+        self._show_indicators = show_indicators
+        self._on_change = on_change
+        self._last_auto_time = time.time() * 1000
+
+        for item in self._items:
+            item.parent = self
+            self._children.append(item)
+
+        self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
+        self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
+        self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
+
+    def _handle_mouse_move(self, event):
+        if not hasattr(event, 'mouse') or not event.mouse:
+            return
+        abs_x, abs_y = self.get_absolute_position()
+        local_x = event.mouse.x - abs_x
+        local_y = event.mouse.y - abs_y
+
+        old_arrow = self._hovered_arrow
+        self._hovered_arrow = None
+
+        if self._show_arrows and self._items:
+            arrow_size = 30
+            if local_x < arrow_size and abs(local_y - self.height / 2) < arrow_size:
+                self._hovered_arrow = 'left'
+            elif local_x > self.width - arrow_size and abs(local_y - self.height / 2) < arrow_size:
+                self._hovered_arrow = 'right'
+
+        old_ind = self._hovered_indicator
+        self._hovered_indicator = -1
+
+        if self._show_indicators and self._items:
+            indicator_y = self.height - 16
+            n = len(self._items)
+            total_w = n * 12
+            start_x = (self.width - total_w) / 2
+            for i in range(n):
+                ix = start_x + i * 12
+                if ix <= local_x < ix + 8 and indicator_y - 4 <= local_y < indicator_y + 8:
+                    self._hovered_indicator = i
+                    break
+
+        if old_arrow != self._hovered_arrow or old_ind != self._hovered_indicator:
+            self.set_cursor(CursorType.HAND if (self._hovered_arrow or self._hovered_indicator >= 0) else CursorType.ARROW)
+            self.request_repaint()
+
+    def _handle_mouse_leave(self, event):
+        self._hovered_arrow = None
+        self._hovered_indicator = -1
+        self.set_cursor(CursorType.ARROW)
+        self.request_repaint()
+
+    def _handle_mouse_down(self, event):
+        if not hasattr(event, 'mouse') or not event.mouse:
+            return
+
+        if self._hovered_arrow == 'left':
+            self.prev()
+        elif self._hovered_arrow == 'right':
+            self.next()
+        elif self._hovered_indicator >= 0:
+            self._go_to(self._hovered_indicator)
+
+    def _go_to(self, index: int):
+        n = len(self._items)
+        if n == 0:
+            return
+        new_idx = index % n
+        if new_idx != self._current_index:
+            self._current_index = new_idx
+            self._last_auto_time = time.time() * 1000
+            if self._on_change:
+                self._on_change(new_idx)
+            self.request_repaint()
+
+    def next(self):
+        n = len(self._items)
+        if n == 0:
+            return
+        self._go_to((self._current_index + 1) % n)
+
+    def prev(self):
+        n = len(self._items)
+        if n == 0:
+            return
+        self._go_to((self._current_index - 1) % n)
+
+    def is_animation_active(self) -> bool:
+        return self._autoplay and len(self._items) > 1
+
+    def on_animation_frame(self, frame):
+        if self._autoplay and len(self._items) > 1:
+            now = time.time() * 1000
+            if now - self._last_auto_time >= self._interval:
+                self.next()
+                self._last_auto_time = now
+
+    def get_preferred_size(self) -> Tuple[float, float]:
+        return (400, 200)
+
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        pref_w, pref_h = self.get_preferred_size()
+        self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
+        self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
+
+        if self._items:
+            current = self._items[self._current_index]
+            child_constraints = BoxConstraints.tight(self.width, self.height)
+            current.layout(child_constraints)
+            current.set_bounds_internal(0, 0, self.width, self.height)
+
+        return (self.width, self.height)
+
+    def render(self, context: IGraphicsContext):
+        if not self._items:
+            return
+
+        current = self._items[self._current_index]
+        if current.visible:
+            orig_x, orig_y = current.x, current.y
+            current.x = self.x + orig_x
+            current.y = self.y + orig_y
+            current.render(context)
+            current.x, current.y = orig_x, orig_y
+
+        if self._show_arrows and self._items:
+            self._render_arrows(context)
+
+        if self._show_indicators and self._items:
+            self._render_indicators(context)
+
+    def _render_arrows(self, context: IGraphicsContext):
+        arrow_size = 30
+        arrow_y = self.y + self.height / 2
+
+        for side, ax in [('left', self.x + 8), ('right', self.x + self.width - 8 - arrow_size)]:
+            is_hovered = self._hovered_arrow == side
+            bg_alpha = 120 if is_hovered else 60
+            bg_color = Color.from_rgba(0, 0, 0, bg_alpha)
+
+            arrow_rect = Rect(ax, arrow_y - arrow_size / 2, arrow_size, arrow_size)
+            context.draw_rectangle(arrow_rect, fill_color=bg_color, radius=4)
+
+            s = 6
+            cy = arrow_y
+            cx = ax + arrow_size / 2
+            arrow_color = Color.from_rgb(255, 255, 255)
+            if side == 'left':
+                context.draw_line(cx + s, cy - s, cx - s, cy, arrow_color, 2)
+                context.draw_line(cx - s, cy, cx + s, cy + s, arrow_color, 2)
+            else:
+                context.draw_line(cx - s, cy - s, cx + s, cy, arrow_color, 2)
+                context.draw_line(cx + s, cy, cx - s, cy + s, arrow_color, 2)
+
+    def _render_indicators(self, context: IGraphicsContext):
+        n = len(self._items)
+        indicator_y = self.y + self.height - 16
+        total_w = n * 12
+        start_x = self.x + (self.width - total_w) / 2
+
+        for i in range(n):
+            ix = start_x + i * 12
+            is_active = i == self._current_index
+            is_hovered = i == self._hovered_indicator
+
+            if is_active:
+                dot_color = Color.from_rgb(255, 255, 255)
+                dot_w = 16
+            else:
+                alpha = 200 if is_hovered else 120
+                dot_color = Color.from_rgba(255, 255, 255, alpha)
+                dot_w = 8
+
+            dot_rect = Rect(ix, indicator_y - 2, dot_w, 4)
+            context.draw_rectangle(dot_rect, fill_color=dot_color, radius=2)
+
+    def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
+        abs_x, abs_y = self.get_absolute_position()
+        return (abs_x <= window_mouse_x < abs_x + self.width and
+                abs_y <= window_mouse_y < abs_y + self.height)

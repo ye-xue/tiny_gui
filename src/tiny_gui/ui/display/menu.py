@@ -1,0 +1,352 @@
+"""
+Menu 菜单组件
+为页面和功能提供导航的菜单
+"""
+
+from typing import Optional, Callable, List, Tuple, Union, Any
+from ..core import Component, BoxConstraints
+from ...platform.rendering import IGraphicsContext, Rect, Color, Font
+from ...platform.events import Event, EventType
+from ...platform.cursor import CursorType
+from ...theme import DesignTokens
+from ..enums import MenuMode, ComponentType
+
+
+class MenuItem:
+    """菜单项"""
+
+    def __init__(
+        self,
+        key: str,
+        label: str,
+        icon: str = "",
+        children: List['MenuItem'] = None,
+        disabled: bool = False,
+        divided: bool = False,
+    ):
+        self.key = key
+        self.label = label
+        self.icon = icon
+        self.children = children or []
+        self.disabled = disabled
+        self.divided = divided
+        self.expanded = False
+
+
+class SubMenu:
+    """子菜单标识"""
+    pass
+
+
+class Menu(Component):
+    """
+    菜单组件
+
+    特性：
+    - 支持垂直/水平/内联三种模式
+    - 支持多级嵌套子菜单
+    - 支持展开/折叠（内联模式）
+    - 支持禁用菜单项
+    - 支持选中高亮
+    - 支持分割线
+    - 支持图标
+
+    用法：
+        Menu(
+            items=[
+                MenuItem("home", "首页", icon="🏠"),
+                MenuItem("user", "用户管理", children=[
+                    MenuItem("user-list", "用户列表"),
+                    MenuItem("user-role", "角色管理"),
+                ]),
+                MenuItem("settings", "系统设置", icon="⚙"),
+            ],
+            mode=MenuMode.INLINE,
+            on_select=lambda key: print(f"Selected: {key}"),
+        )
+    """
+
+    @property
+    def mode(self) -> MenuMode:
+        return self._mode
+
+    @mode.setter
+    def mode(self, value):
+        self._mode = self.convert_enum(value, MenuMode)
+        self.request_layout()
+
+    @property
+    def active_key(self) -> str:
+        return self._active_key
+
+    @active_key.setter
+    def active_key(self, value: str):
+        self._active_key = value
+        self.request_repaint()
+
+    @property
+    def collapsed(self) -> bool:
+        return self._collapsed
+
+    @collapsed.setter
+    def collapsed(self, value: bool):
+        self._collapsed = value
+        self.request_layout()
+
+    def __init__(
+        self,
+        items: List[MenuItem] = None,
+        mode: Union[MenuMode, str] = MenuMode.VERTICAL,
+        active_key: str = "",
+        collapsed: bool = False,
+        collapsed_width: float = 64,
+        on_select: Callable[[str], None] = None,
+        on_open_change: Callable[[str, bool], None] = None,
+        **kwargs
+    ):
+        self._hovered_key = None
+
+        super().__init__(**kwargs)
+
+        self._items = items or []
+        self._mode = self.convert_enum(mode, MenuMode)
+        self._active_key = active_key
+        self._collapsed = collapsed
+        self._collapsed_width = collapsed_width
+        self._on_select = on_select
+        self._on_open_change = on_open_change
+
+        self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
+        self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
+        self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
+
+    def _flatten_visible_items(self, items: List[MenuItem] = None, depth: int = 0) -> List[Tuple[MenuItem, int]]:
+        result = []
+        for item in (items or self._items):
+            result.append((item, depth))
+            if self._mode == MenuMode.INLINE and item.expanded and item.children:
+                result.extend(self._flatten_visible_items(item.children, depth + 1))
+        return result
+
+    def _get_item_height(self) -> float:
+        return 40
+
+    def _get_total_height(self) -> float:
+        if self._mode == MenuMode.HORIZONTAL:
+            return self._get_item_height()
+        visible = self._flatten_visible_items()
+        return len(visible) * self._get_item_height()
+
+    def _find_item_by_key(self, items: List[MenuItem], key: str) -> Optional[MenuItem]:
+        for item in items:
+            if item.key == key:
+                return item
+            if item.children:
+                found = self._find_item_by_key(item.children, key)
+                if found:
+                    return found
+        return None
+
+    def _handle_mouse_move(self, event):
+        if not hasattr(event, 'mouse') or not event.mouse:
+            return
+        abs_x, abs_y = self.get_absolute_position()
+        local_x = event.mouse.x - abs_x
+        local_y = event.mouse.y - abs_y
+
+        found = None
+        if self._mode == MenuMode.HORIZONTAL:
+            item_w = self.width / max(len(self._items), 1)
+            idx = int(local_x / item_w)
+            if 0 <= idx < len(self._items) and not self._items[idx].disabled:
+                found = self._items[idx].key
+        else:
+            visible = self._flatten_visible_items()
+            item_h = self._get_item_height()
+            idx = int(local_y / item_h)
+            if 0 <= idx < len(visible):
+                item, _ = visible[idx]
+                if not item.disabled:
+                    found = item.key
+
+        if found != self._hovered_key:
+            self._hovered_key = found
+            self.set_cursor(CursorType.HAND if found else CursorType.ARROW)
+            self.request_repaint()
+
+    def _handle_mouse_leave(self, event):
+        if self._hovered_key:
+            self._hovered_key = None
+            self.set_cursor(CursorType.ARROW)
+            self.request_repaint()
+
+    def _handle_mouse_down(self, event):
+        if not hasattr(event, 'mouse') or not event.mouse:
+            return
+        abs_x, abs_y = self.get_absolute_position()
+        local_x = event.mouse.x - abs_x
+        local_y = event.mouse.y - abs_y
+
+        if self._mode == MenuMode.HORIZONTAL:
+            item_w = self.width / max(len(self._items), 1)
+            idx = int(local_x / item_w)
+            if 0 <= idx < len(self._items):
+                item = self._items[idx]
+                if not item.disabled:
+                    if item.children:
+                        pass
+                    else:
+                        self._active_key = item.key
+                        if self._on_select:
+                            self._on_select(item.key)
+                        self.request_repaint()
+        else:
+            visible = self._flatten_visible_items()
+            item_h = self._get_item_height()
+            idx = int(local_y / item_h)
+            if 0 <= idx < len(visible):
+                item, depth = visible[idx]
+                if item.disabled:
+                    return
+
+                if item.children and self._mode == MenuMode.INLINE:
+                    item.expanded = not item.expanded
+                    if self._on_open_change:
+                        self._on_open_change(item.key, item.expanded)
+                    self.request_layout()
+                else:
+                    self._active_key = item.key
+                    if self._on_select:
+                        self._on_select(item.key)
+                    self.request_repaint()
+
+    def get_preferred_size(self) -> Tuple[float, float]:
+        if self._mode == MenuMode.HORIZONTAL:
+            return (len(self._items) * 120, self._get_item_height())
+        elif self._collapsed:
+            return (self._collapsed_width, self._get_total_height())
+        else:
+            return (220, self._get_total_height())
+
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        pref_w, pref_h = self.get_preferred_size()
+        self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
+        self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
+        return (self.width, self.height)
+
+    def render(self, context: IGraphicsContext):
+        if self._mode == MenuMode.HORIZONTAL:
+            self._render_horizontal(context)
+        else:
+            self._render_vertical(context)
+
+    def _render_horizontal(self, context: IGraphicsContext):
+        bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
+        border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
+        primary_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
+
+        bg_rect = Rect(self.x, self.y, self.width, self.height)
+        context.draw_rectangle(bg_rect, fill_color=Color.from_tuple(bg_rgb))
+        context.draw_line(self.x, self.y + self.height - 1, self.x + self.width, self.y + self.height - 1,
+                          Color.from_tuple(border_rgb), 1)
+
+        item_w = self.width / max(len(self._items), 1)
+        font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=400)
+        active_font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=700)
+
+        for i, item in enumerate(self._items):
+            ix = self.x + i * item_w
+            iy = self.y
+            is_active = item.key == self._active_key
+            is_hovered = item.key == self._hovered_key
+
+            if is_active:
+                indicator_rect = Rect(ix, iy + self.height - 3, item_w, 3)
+                context.draw_rectangle(indicator_rect, fill_color=Color.from_tuple(primary_rgb))
+
+            if is_hovered and not is_active:
+                hover_rect = Rect(ix, iy, item_w, self.height)
+                context.draw_rectangle(hover_rect, fill_color=Color.from_rgba(primary_rgb[0], primary_rgb[1], primary_rgb[2], 10))
+
+            text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_primary if not item.disabled else DesignTokens.colors.text_secondary)
+            text_x = ix + (item_w - len(item.label) * 7) / 2
+            text_rect = Rect(text_x, iy + (self.height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+                             item_w - 8, DesignTokens.typography.FONT_SIZE_BASE)
+            context.draw_text(item.label, text_rect, active_font if is_active else font, Color.from_tuple(text_rgb))
+
+    def _render_vertical(self, context: IGraphicsContext):
+        bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
+        border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
+        primary_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
+
+        bg_rect = Rect(self.x, self.y, self.width, self.height)
+        context.draw_rectangle(bg_rect, fill_color=Color.from_tuple(bg_rgb))
+        context.draw_line(self.x + self.width - 1, self.y, self.x + self.width - 1, self.y + self.height,
+                          Color.from_tuple(border_rgb), 1)
+
+        visible = self._flatten_visible_items()
+        item_h = self._get_item_height()
+        font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=400)
+        active_font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=700)
+        sub_font = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=400)
+
+        for i, (item, depth) in enumerate(visible):
+            iy = self.y + i * item_h
+            is_active = item.key == self._active_key
+            is_hovered = item.key == self._hovered_key
+
+            if is_active:
+                indicator_rect = Rect(self.x, iy, 3, item_h)
+                context.draw_rectangle(indicator_rect, fill_color=Color.from_tuple(primary_rgb))
+                text_rgb = primary_rgb
+            elif is_hovered:
+                hover_rect = Rect(self.x, iy, self.width, item_h)
+                context.draw_rectangle(hover_rect, fill_color=Color.from_rgba(primary_rgb[0], primary_rgb[1], primary_rgb[2], 10))
+                text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_primary)
+            else:
+                text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_primary if not item.disabled else DesignTokens.colors.text_secondary)
+
+            indent = depth * 20 + 16
+            if self._collapsed:
+                indent = (self._collapsed_width - 16) / 2
+
+            if item.divided and i > 0:
+                divider_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
+                context.draw_line(self.x + 8, iy, self.x + self.width - 8, iy, Color.from_tuple(divider_rgb), 1)
+
+            if is_active:
+                use_font = active_font
+            elif depth > 0:
+                use_font = sub_font
+            else:
+                use_font = font
+
+            if self._collapsed and item.icon:
+                icon_rect = Rect(self.x + indent - 8, iy + (item_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+                                 16, DesignTokens.typography.FONT_SIZE_BASE)
+                context.draw_text(item.icon, icon_rect, use_font, Color.from_tuple(text_rgb))
+            elif self._collapsed:
+                label_rect = Rect(self.x + indent - 4, iy + (item_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+                                  8, DesignTokens.typography.FONT_SIZE_BASE)
+                context.draw_text(item.label[0], label_rect, use_font, Color.from_tuple(text_rgb))
+            else:
+                label_rect = Rect(self.x + indent, iy + (item_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+                                  self.width - indent - 20, DesignTokens.typography.FONT_SIZE_BASE)
+                context.draw_text(item.label, label_rect, use_font, Color.from_tuple(text_rgb))
+
+                if item.children and self._mode == MenuMode.INLINE:
+                    arrow_x = self.x + self.width - 20
+                    arrow_y = iy + item_h / 2
+                    arrow_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary))
+                    s = 4
+                    if item.expanded:
+                        context.draw_line(arrow_x - s, arrow_y - s, arrow_x, arrow_y + s, arrow_color, 1.5)
+                        context.draw_line(arrow_x, arrow_y + s, arrow_x + s, arrow_y - s, arrow_color, 1.5)
+                    else:
+                        context.draw_line(arrow_x - s, arrow_y - s, arrow_x + s, arrow_y, arrow_color, 1.5)
+                        context.draw_line(arrow_x + s, arrow_y, arrow_x - s, arrow_y + s, arrow_color, 1.5)
+
+    def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
+        abs_x, abs_y = self.get_absolute_position()
+        return (abs_x <= window_mouse_x < abs_x + self.width and
+                abs_y <= window_mouse_y < abs_y + self.height)

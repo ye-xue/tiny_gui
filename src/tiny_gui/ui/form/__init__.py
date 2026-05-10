@@ -9,6 +9,9 @@ from .radio import Radio, RadioGroup
 from .switch import Switch
 from .slider import Slider
 from .select import Select, SelectOption
+from .datepicker import DatePicker
+from .rate import Rate
+from .transfer import Transfer, TransferItem
 
 __all__ = [
     'Input',
@@ -20,4 +23,8 @@ __all__ = [
     'Slider',
     'Select',
     'SelectOption',
+    'DatePicker',
+    'Rate',
+    'Transfer',
+    'TransferItem',
 ]

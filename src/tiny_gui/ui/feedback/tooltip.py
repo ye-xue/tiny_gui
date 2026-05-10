@@ -9,15 +9,7 @@ from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...theme import DesignTokens
-from ..enums import ComponentSize
-
-
-class TooltipPosition:
-    """提示框位置"""
-    TOP = 'top'
-    BOTTOM = 'bottom'
-    LEFT = 'left'
-    RIGHT = 'right'
+from ..enums import ComponentSize, TooltipPosition
 
 
 class Tooltip(Component):
@@ -48,12 +40,12 @@ class Tooltip(Component):
         self.request_repaint()
 
     @property
-    def position(self) -> str:
+    def position(self) -> TooltipPosition:
         return self._position
 
     @position.setter
-    def position(self, value: str):
-        self._position = value
+    def position(self, value):
+        self._position = self.convert_enum(value, TooltipPosition)
         self.request_repaint()
 
     @property
@@ -68,7 +60,7 @@ class Tooltip(Component):
         self,
         content: str = "",
         child: Component = None,
-        position: str = TooltipPosition.TOP,
+        position: Union[TooltipPosition, str] = TooltipPosition.TOP,
         delay: float = 0.3,
         color: str = None,
         text_color: str = None,
@@ -80,7 +72,7 @@ class Tooltip(Component):
 
         self._content = content
         self._child = child
-        self._position = position
+        self._position = self.convert_enum(position, TooltipPosition)
         self._delay = delay
         self._bg_color = color or '#303133'
         self._text_color = text_color or '#ffffff'

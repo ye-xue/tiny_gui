@@ -1,0 +1,303 @@
+"""
+Table 数据表格组件
+用于展示行列结构的数据
+"""
+
+from typing import Optional, Callable, List, Tuple, Union, Any, Dict
+from ..core import Component, BoxConstraints
+from ...platform.rendering import IGraphicsContext, Rect, Color, Font
+from ...platform.events import Event, EventType
+from ...platform.cursor import CursorType
+from ...theme import DesignTokens
+from ..enums import ComponentType, ComponentSize, TableColumnAlign, SortOrder
+
+
+class TableColumn:
+    """表格列定义"""
+
+    def __init__(
+        self,
+        key: str,
+        title: str,
+        width: float = None,
+        align: Union[TableColumnAlign, str] = TableColumnAlign.LEFT,
+        sortable: bool = False,
+    ):
+        self.key = key
+        self.title = title
+        self.width = width
+        self.align = align
+        self.sortable = sortable
+
+    @property
+    def align(self) -> TableColumnAlign:
+        return self._align
+
+    @align.setter
+    def align(self, value):
+        self._align = Component.convert_enum(value, TableColumnAlign)
+
+
+class Table(Component):
+    """
+    数据表格组件
+
+    特性：
+    - 支持自定义列定义
+    - 支持斑马纹
+    - 支持边框
+    - 支持行悬停高亮
+    - 支持行点击事件
+    - 支持固定表头
+    - 支持排序列标识
+
+    用法：
+        columns = [
+            TableColumn(key="name", title="姓名", width=120),
+            TableColumn(key="age", title="年龄", width=80, align="center"),
+        ]
+        data = [
+            {"name": "张三", "age": 25},
+            {"name": "李四", "age": 30},
+        ]
+        Table(columns=columns, data=data)
+    """
+
+    @property
+    def data(self) -> List[Dict]:
+        return self._data
+
+    @data.setter
+    def data(self, value: List[Dict]):
+        self._data = value or []
+        self.request_layout()
+
+    @property
+    def stripe(self) -> bool:
+        return self._stripe
+
+    @stripe.setter
+    def stripe(self, value: bool):
+        self._stripe = value
+        self.request_repaint()
+
+    @property
+    def border(self) -> bool:
+        return self._border
+
+    @border.setter
+    def border(self, value: bool):
+        self._border = value
+        self.request_repaint()
+
+    def __init__(
+        self,
+        columns: List[TableColumn] = None,
+        data: List[Dict] = None,
+        stripe: bool = True,
+        border: bool = True,
+        row_height: float = 40,
+        header_height: float = 44,
+        on_row_click: Callable[[int, Dict], None] = None,
+        on_sort: Callable[[str, str], None] = None,
+        **kwargs
+    ):
+        self._hovered_row = -1
+        self._sort_key = None
+        self._sort_order = 'asc'
+
+        super().__init__(**kwargs)
+
+        self._columns = columns or []
+        self._data = data or []
+        self._stripe = stripe
+        self._border = border
+        self._row_height = row_height
+        self._header_height = header_height
+        self._on_row_click = on_row_click
+        self._on_sort = on_sort
+
+        self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
+        self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
+        self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
+
+    def _get_col_widths(self, available_width: float) -> List[float]:
+        widths = []
+        remaining = available_width
+        unspecified = 0
+        for col in self._columns:
+            if col.width is not None:
+                widths.append(col.width)
+                remaining -= col.width
+            else:
+                widths.append(None)
+                unspecified += 1
+        if unspecified > 0:
+            avg = max(remaining / unspecified, 60)
+            widths = [w if w is not None else avg for w in widths]
+        return widths
+
+    def _handle_mouse_move(self, event):
+        if not hasattr(event, 'mouse') or not event.mouse:
+            return
+        abs_x, abs_y = self.get_absolute_position()
+        local_y = event.mouse.y - abs_y
+        if local_y < self._header_height:
+            if self._hovered_row != -1:
+                self._hovered_row = -1
+                self.request_repaint()
+            return
+        row_idx = int((local_y - self._header_height) / self._row_height)
+        if 0 <= row_idx < len(self._data):
+            if self._hovered_row != row_idx:
+                self._hovered_row = row_idx
+                self.set_cursor(CursorType.HAND)
+                self.request_repaint()
+        else:
+            if self._hovered_row != -1:
+                self._hovered_row = -1
+                self.set_cursor(CursorType.ARROW)
+                self.request_repaint()
+
+    def _handle_mouse_leave(self, event):
+        if self._hovered_row != -1:
+            self._hovered_row = -1
+            self.set_cursor(CursorType.ARROW)
+            self.request_repaint()
+
+    def _handle_mouse_down(self, event):
+        if not hasattr(event, 'mouse') or not event.mouse:
+            return
+        abs_x, abs_y = self.get_absolute_position()
+        local_y = event.mouse.y - abs_y
+        local_x = event.mouse.x - abs_x
+
+        if local_y < self._header_height:
+            col_widths = self._get_col_widths(self.width)
+            cx = 0
+            for i, col in enumerate(self._columns):
+                if col.sortable and cx <= local_x < cx + col_widths[i]:
+                    if self._sort_key == col.key:
+                        self._sort_order = 'desc' if self._sort_order == 'asc' else 'asc'
+                    else:
+                        self._sort_key = col.key
+                        self._sort_order = 'asc'
+                    if self._on_sort:
+                        self._on_sort(col.key, self._sort_order)
+                    self.request_repaint()
+                    break
+                cx += col_widths[i]
+            return
+
+        row_idx = int((local_y - self._header_height) / self._row_height)
+        if 0 <= row_idx < len(self._data) and self._on_row_click:
+            self._on_row_click(row_idx, self._data[row_idx])
+
+    def get_preferred_size(self) -> Tuple[float, float]:
+        h = self._header_height + len(self._data) * self._row_height
+        w = sum(c.width or 120 for c in self._columns)
+        return (max(w, 200), h)
+
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        pref_w, pref_h = self.get_preferred_size()
+        self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
+        self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
+        return (self.width, self.height)
+
+    def render(self, context: IGraphicsContext):
+        col_widths = self._get_col_widths(self.width)
+        self._render_header(context, col_widths)
+        self._render_rows(context, col_widths)
+        if self._border:
+            self._render_borders(context, col_widths)
+
+    def _render_header(self, context: IGraphicsContext, col_widths: List[float]):
+        header_bg = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)
+        header_rect = Rect(self.x, self.y, self.width, self._header_height)
+        context.draw_rectangle(header_rect, fill_color=Color.from_tuple(header_bg))
+
+        font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=700)
+        text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_primary)
+        text_color = Color.from_tuple(text_rgb)
+
+        cx = self.x
+        for i, col in enumerate(self._columns):
+            cell_rect = Rect(cx + 12, self.y + (self._header_height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+                             col_widths[i] - 24, DesignTokens.typography.FONT_SIZE_BASE)
+            context.draw_text(col.title, cell_rect, font, text_color)
+
+            if col.sortable and self._sort_key == col.key:
+                arrow_x = cx + col_widths[i] - 20
+                arrow_y = self.y + self._header_height / 2
+                arrow_color = Color.from_tuple(text_rgb)
+                s = 3
+                if self._sort_order == 'asc':
+                    context.draw_line(arrow_x - s, arrow_y + s, arrow_x, arrow_y - s, arrow_color, 1.5)
+                    context.draw_line(arrow_x, arrow_y - s, arrow_x + s, arrow_y + s, arrow_color, 1.5)
+                else:
+                    context.draw_line(arrow_x - s, arrow_y - s, arrow_x, arrow_y + s, arrow_color, 1.5)
+                    context.draw_line(arrow_x, arrow_y + s, arrow_x + s, arrow_y - s, arrow_color, 1.5)
+
+            cx += col_widths[i]
+
+    def _render_rows(self, context: IGraphicsContext, col_widths: List[float]):
+        font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=400)
+        text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_regular)
+        text_color = Color.from_tuple(text_rgb)
+
+        for row_idx, row_data in enumerate(self._data):
+            row_y = self.y + self._header_height + row_idx * self._row_height
+            row_rect = Rect(self.x, row_y, self.width, self._row_height)
+
+            if row_idx == self._hovered_row:
+                hover_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
+                hover_color = Color.from_rgba(hover_rgb[0], hover_rgb[1], hover_rgb[2], 15)
+                context.draw_rectangle(row_rect, fill_color=hover_color)
+            elif self._stripe and row_idx % 2 == 1:
+                stripe_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)
+                context.draw_rectangle(row_rect, fill_color=Color.from_tuple(stripe_rgb))
+
+            cx = self.x
+            for i, col in enumerate(self._columns):
+                cell_value = str(row_data.get(col.key, ''))
+                text_x = cx + 12
+                if col.align == TableColumnAlign.CENTER:
+                    text_x = cx + (col_widths[i] - 24) / 2 + 12
+                elif col.align == TableColumnAlign.RIGHT:
+                    text_x = cx + col_widths[i] - 12 - len(cell_value) * 7
+
+                cell_rect = Rect(text_x, row_y + (self._row_height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+                                 col_widths[i] - 24, DesignTokens.typography.FONT_SIZE_BASE)
+                context.draw_text(cell_value, cell_rect, font, text_color)
+                cx += col_widths[i]
+
+    def _render_borders(self, context: IGraphicsContext, col_widths: List[float]):
+        border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
+        border_color = Color.from_tuple(border_rgb)
+
+        context.draw_rectangle(
+            Rect(self.x, self.y, self.width, self.height),
+            fill_color=None,
+            border_color=border_color,
+            border_width=1,
+        )
+
+        context.draw_line(
+            self.x, self.y + self._header_height,
+            self.x + self.width, self.y + self._header_height,
+            border_color, 1,
+        )
+
+        cx = self.x
+        for i in range(len(col_widths) - 1):
+            cx += col_widths[i]
+            context.draw_line(cx, self.y, cx, self.y + self.height, border_color, 1)
+
+        for row_idx in range(len(self._data)):
+            row_y = self.y + self._header_height + (row_idx + 1) * self._row_height
+            context.draw_line(self.x, row_y, self.x + self.width, row_y, border_color, 1)
+
+    def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
+        abs_x, abs_y = self.get_absolute_position()
+        return (abs_x <= window_mouse_x < abs_x + self.width and
+                abs_y <= window_mouse_y < abs_y + self.height)

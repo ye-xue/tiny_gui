@@ -11,6 +11,9 @@
 - Dialog: 对话框
 - Tooltip: 文字提示
 - Popover: 气泡卡片
+- Drawer: 抽屉面板
+- Notification: 通知提醒框
+- Alert: 警告横幅
 """
 
 from .message import Message
@@ -18,8 +21,11 @@ from .loading import Spinner
 from .simple_loading import SimpleLoading, DotLoading
 from .modal import Modal
 from .dialog import Dialog
-from .tooltip import Tooltip, TooltipPosition
-from .popover import Popover, PopoverPosition
+from .tooltip import Tooltip
+from .popover import Popover
+from .drawer import Drawer
+from .notification import Notification, NotificationItem
+from .alert import Alert
 
 __all__ = [
     'Message',
@@ -29,7 +35,9 @@ __all__ = [
     'Modal',
     'Dialog',
     'Tooltip',
-    'TooltipPosition',
     'Popover',
-    'PopoverPosition',
+    'Drawer',
+    'Notification',
+    'NotificationItem',
+    'Alert',
 ]

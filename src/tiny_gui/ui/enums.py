@@ -200,3 +200,96 @@ class SliderStyle(Enum):
     """滑块样式"""
     DEFAULT = 'default'
     BAR = 'bar'
+
+
+# ==================== 抽屉方向枚举 ====================
+
+class DrawerDirection(Enum):
+    """抽屉方向枚举"""
+    LEFT = 'left'
+    RIGHT = 'right'
+    TOP = 'top'
+    BOTTOM = 'bottom'
+
+
+# ==================== 步骤条方向枚举 ====================
+
+class StepsDirection(Enum):
+    """步骤条方向枚举"""
+    HORIZONTAL = 'horizontal'
+    VERTICAL = 'vertical'
+
+
+# ==================== 图片填充模式枚举 ====================
+
+class ImageFit(Enum):
+    """图片填充模式枚举"""
+    FILL = 'fill'
+    CONTAIN = 'contain'
+    COVER = 'cover'
+    NONE = 'none'
+
+
+# ==================== 提示框位置枚举 ====================
+
+class TooltipPosition(Enum):
+    """提示框位置枚举"""
+    TOP = 'top'
+    BOTTOM = 'bottom'
+    LEFT = 'left'
+    RIGHT = 'right'
+
+
+# ==================== 菜单模式枚举 ====================
+
+class MenuMode(Enum):
+    """菜单模式枚举"""
+    VERTICAL = 'vertical'
+    HORIZONTAL = 'horizontal'
+    INLINE = 'inline'
+
+
+# ==================== 触发方式枚举 ====================
+
+class TriggerMode(Enum):
+    """触发方式枚举 - 用于 Popover 等组件"""
+    CLICK = 'click'
+    HOVER = 'hover'
+    FOCUS = 'focus'
+
+
+# ==================== 表格列对齐枚举 ====================
+
+class TableColumnAlign(Enum):
+    """表格列对齐方式枚举"""
+    LEFT = 'left'
+    CENTER = 'center'
+    RIGHT = 'right'
+
+
+# ==================== 通知位置枚举 ====================
+
+class NotificationPosition(Enum):
+    """通知位置枚举"""
+    TOP_RIGHT = 'top_right'
+    TOP_LEFT = 'top_left'
+    BOTTOM_RIGHT = 'bottom_right'
+    BOTTOM_LEFT = 'bottom_left'
+
+
+# ==================== 排序方向枚举 ====================
+
+class SortOrder(Enum):
+    """排序方向枚举"""
+    ASC = 'asc'
+    DESC = 'desc'
+
+
+# ==================== 气泡卡片位置枚举 ====================
+
+class PopoverPosition(Enum):
+    """气泡卡片位置枚举"""
+    TOP = 'top'
+    BOTTOM = 'bottom'
+    LEFT = 'left'
+    RIGHT = 'right'
