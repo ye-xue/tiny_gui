@@ -45,7 +45,7 @@ class ForEach(Component):
         super().__init__()
         self.each = each
         self._render_fn = render
-        self.key = key
+        self._key_fn = key
         self._item_map = {}
         self._cleanup_fn = None
         self._is_reactive = False
@@ -61,7 +61,7 @@ class ForEach(Component):
                 new_children = []
 
                 for item in items:
-                    item_key = self.key(item) if self.key else id(item)
+                    item_key = self._key_fn(item) if self._key_fn else id(item)
 
                     if item_key in self._item_map:
                         child = self._item_map[item_key]
@@ -102,7 +102,7 @@ class ForEach(Component):
                 new_children = []
 
                 for item in items:
-                    item_key = self.key(item) if self.key else id(item)
+                    item_key = self._key_fn(item) if self._key_fn else id(item)
 
                     child = self._render_fn(item)
                     child.parent = self
