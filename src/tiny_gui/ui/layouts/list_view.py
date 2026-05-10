@@ -6,7 +6,7 @@ from typing import List, Optional, Tuple, Union
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
-from ..enums import ScrollDirection, ScrollPhysics
+from ..enums import ScrollDirection, ScrollPhysics, ScrollbarMode
 
 
 class ListView(Component):
@@ -20,13 +20,18 @@ class ListView(Component):
         padding: 内边距
         scroll_direction: 滚动方向
         physics: 滚动物理效果
-        show_scrollbar: 是否显示滚动条
+        scrollbar_mode: 滚动条显示模式
+            - ALWAYS: 始终显示滑块 + 轨道
+            - AUTO: 滚动时显示，停止后自动隐藏
+            - HOVER: 鼠标悬停在滚动区域时显示
+            - THUMB_ONLY: 只显示滑块，不显示轨道（默认）
+            - NEVER: 完全不显示
     """
 
     def __init__(self, spacing: int = 0, padding: int = 0,
                  scroll_direction: Union[ScrollDirection, str] = ScrollDirection.VERTICAL,
                  physics: Union[ScrollPhysics, str] = ScrollPhysics.CLAMPING,
-                 show_scrollbar: bool = True,
+                 scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
                  child: Component = None,
                  children: List[Component] = None):
         super().__init__()
@@ -34,17 +39,18 @@ class ListView(Component):
         self.padding = padding
         self._scroll_direction = self.convert_enum(scroll_direction, ScrollDirection)
         self._physics = self.convert_enum(physics, ScrollPhysics)
-        self.show_scrollbar = show_scrollbar
+        self._scrollbar_mode = self.convert_enum(scrollbar_mode, ScrollbarMode)
 
         self.scroll_offset = 0
         self.max_scroll = 0
         self._content_size = 0
 
         self.scrollbar = None
-        if show_scrollbar:
+        if self._scrollbar_mode != ScrollbarMode.NEVER:
             from ..scrollbar import Scrollbar
             self.scrollbar = Scrollbar(
                 orientation=self._scroll_direction,
+                mode=self._scrollbar_mode,
                 on_scroll=self._on_scrollbar_scroll
             )
             self.add_child(self.scrollbar)
@@ -70,6 +76,16 @@ class ListView(Component):
     @physics.setter
     def physics(self, value: Union[ScrollPhysics, str]):
         self._physics = self.convert_enum(value, ScrollPhysics)
+
+    @property
+    def scrollbar_mode(self) -> ScrollbarMode:
+        return self._scrollbar_mode
+
+    @scrollbar_mode.setter
+    def scrollbar_mode(self, value: Union[ScrollbarMode, str]):
+        self._scrollbar_mode = self.convert_enum(value, ScrollbarMode)
+        if self.scrollbar:
+            self.scrollbar.mode = self._scrollbar_mode
 
     def get_preferred_size(self) -> Tuple[int, int]:
         if not self._children:
@@ -104,7 +120,7 @@ class ListView(Component):
             max_child_width = 0
 
             scrollbar_width = 0
-            if self.show_scrollbar and self.scrollbar:
+            if self.scrollbar:
                 scrollbar_width = self.scrollbar.fixed_size
 
             available_width = max(
@@ -151,7 +167,7 @@ class ListView(Component):
                 self.scroll_offset = max(
                     0, min(self.scroll_offset, self.max_scroll))
 
-            if self.show_scrollbar and self.scrollbar:
+            if self.scrollbar:
                 self.scrollbar.update_scroll_state(
                     self.scroll_offset,
                     self.max_scroll,
@@ -169,7 +185,7 @@ class ListView(Component):
             max_child_height = 0
 
             scrollbar_reserve_height = 0
-            if self.show_scrollbar and self.scrollbar:
+            if self.scrollbar:
                 scrollbar_reserve_height = self.scrollbar.fixed_size
 
             for child in self._children:
@@ -206,7 +222,7 @@ class ListView(Component):
                 self.scroll_offset = max(
                     0, min(self.scroll_offset, self.max_scroll))
 
-            if self.show_scrollbar and self.scrollbar:
+            if self.scrollbar:
                 self.scrollbar.update_scroll_state(
                     self.scroll_offset,
                     self.max_scroll,
@@ -249,7 +265,7 @@ class ListView(Component):
                     self.scroll_offset = max(
                         0, min(self.scroll_offset, self.max_scroll))
 
-                if self.show_scrollbar and self.scrollbar:
+                if self.scrollbar:
                     viewport_size = self.height if self._scroll_direction == ScrollDirection.VERTICAL else self.width
                     self.scrollbar.update_scroll_state(
                         self.scroll_offset,
@@ -257,6 +273,7 @@ class ListView(Component):
                         viewport_size,
                         self._content_size
                     )
+                    self.scrollbar.notify_scroll_active()
 
                 self.request_layout()
                 self.request_repaint()
@@ -268,6 +285,8 @@ class ListView(Component):
 
     def _on_scrollbar_scroll(self, offset: int):
         self.scroll_offset = offset
+        if self.scrollbar:
+            self.scrollbar.notify_scroll_active()
         self.request_layout()
         self._trigger_repaint()
         self._emit_scroll_event()
@@ -325,7 +344,7 @@ class ListView(Component):
 
         context.restore_clip()
 
-        if self.show_scrollbar and self.scrollbar and self.scrollbar.visible:
+        if self.scrollbar and self.scrollbar.visible:
             orig_x, orig_y = self.scrollbar.x, self.scrollbar.y
             self.scrollbar.x = self.x + orig_x
             self.scrollbar.y = self.y + orig_y

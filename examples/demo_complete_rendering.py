@@ -667,7 +667,7 @@ def main():
         height=900,
         child=ListView(
             child=demo,
-            show_scrollbar=True,
+            scrollbar_mode="thumb_only",
             scroll_direction='vertical'
         )
     )

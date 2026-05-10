@@ -16,7 +16,7 @@ from .enums import (
     MessageType, MessagePosition, InputType,
     MainAxisAlignment, CrossAxisAlignment, MainAxisSize,
     StackFit, StackAlignment, WrapAlignment, FlexFit,
-    ContainerAlignment, ScrollDirection, ScrollPhysics,
+    ContainerAlignment, ScrollDirection, ScrollPhysics, ScrollbarMode,
 )
 from .layouts import (
     Column, Row, SizedBox, Container, ListView,
@@ -43,7 +43,7 @@ __all__ = [
     'MessageType', 'MessagePosition', 'InputType',
     'MainAxisAlignment', 'CrossAxisAlignment', 'MainAxisSize',
     'StackFit', 'StackAlignment', 'WrapAlignment', 'FlexFit',
-    'ContainerAlignment', 'ScrollDirection', 'ScrollPhysics',
+    'ContainerAlignment', 'ScrollDirection', 'ScrollPhysics', 'ScrollbarMode',
 
     # 表单组件
     'Input', 'TextField',

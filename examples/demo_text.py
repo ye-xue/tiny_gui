@@ -337,7 +337,7 @@ def create_demo_window():
         height=900,
         child=ListView(
             child=content,
-            show_scrollbar=True
+            scrollbar_mode="thumb_only"
         )
     )
 

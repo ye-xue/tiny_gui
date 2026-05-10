@@ -1,23 +1,30 @@
 """
 滚动条组件
-提供可视化的滚动条UI
+提供可视化的滚动条UI，支持多种显示模式
 """
 
+import time
 from typing import Optional, Callable, Union
 from ..ui.core import Component, BoxConstraints
 from ..platform.rendering import IGraphicsContext, Rect, Color, Font
 from ..theme import DesignTokens
-from .enums import ScrollDirection
+from .enums import ScrollDirection, ScrollbarMode
 
 
 class Scrollbar(Component):
     """滚动条组件
 
     显示当前滚动位置和可滚动范围。
-    支持鼠标拖拽滚动。
+    支持鼠标拖拽滚动，支持多种显示模式。
 
     Args:
         orientation: 方向 ('vertical' 或 'horizontal')
+        mode: 显示模式
+            - ALWAYS: 始终显示滑块 + 轨道
+            - AUTO: 滚动时显示，停止后自动隐藏
+            - HOVER: 鼠标悬停在滚动区域时显示
+            - THUMB_ONLY: 只显示滑块，不显示轨道
+            - NEVER: 完全不显示
         scroll_offset: 当前滚动偏移量
         max_scroll: 最大滚动值
         viewport_size: 视口大小
@@ -25,8 +32,11 @@ class Scrollbar(Component):
         on_scroll: 滚动回调函数 callback(offset)
     """
 
+    AUTO_HIDE_DELAY = 1.5
+
     def __init__(self,
                  orientation: Union[ScrollDirection, str] = ScrollDirection.VERTICAL,
+                 mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
                  scroll_offset: int = 0,
                  max_scroll: int = 0,
                  viewport_size: int = 0,
@@ -35,13 +45,14 @@ class Scrollbar(Component):
         super().__init__()
         self._orientation = ScrollDirection.VERTICAL
         self.orientation = orientation
+        self._mode = ScrollbarMode.THUMB_ONLY
+        self.mode = mode
         self.scroll_offset = scroll_offset
         self.max_scroll = max_scroll
         self.viewport_size = viewport_size
         self.content_size = content_size
         self.on_scroll = on_scroll
 
-        # 滚动条状态
         self.thumb_rect = Rect(0, 0, 0, 0)
         self.is_dragging = False
         self.drag_start_offset = 0
@@ -52,6 +63,11 @@ class Scrollbar(Component):
         self.fixed_size = 12
         self.min_thumb_size = 20
         self.hovered = False
+        self.track_hovered = False
+
+        self._auto_visible = False
+        self._last_scroll_time = 0.0
+        self._opacity = 1.0
 
     @property
     def orientation(self) -> ScrollDirection:
@@ -60,6 +76,52 @@ class Scrollbar(Component):
     @orientation.setter
     def orientation(self, value: Union[ScrollDirection, str]):
         self._orientation = self.convert_enum(value, ScrollDirection)
+
+    @property
+    def mode(self) -> ScrollbarMode:
+        return self._mode
+
+    @mode.setter
+    def mode(self, value: Union[ScrollbarMode, str]):
+        self._mode = self.convert_enum(value, ScrollbarMode)
+
+    def _should_show_track(self) -> bool:
+        if self._mode == ScrollbarMode.NEVER or self._mode == ScrollbarMode.THUMB_ONLY:
+            return False
+        return self._is_visible()
+
+    def _should_show_thumb(self) -> bool:
+        if self._mode == ScrollbarMode.NEVER:
+            return False
+        return self._is_visible()
+
+    def _is_visible(self) -> bool:
+        if self._mode == ScrollbarMode.ALWAYS:
+            return True
+        if self._mode == ScrollbarMode.THUMB_ONLY:
+            return True
+        if self._mode == ScrollbarMode.HOVER:
+            return self.hovered or self.track_hovered or self.is_dragging
+        if self._mode == ScrollbarMode.AUTO:
+            return self._auto_visible or self.hovered or self.track_hovered or self.is_dragging
+        return False
+
+    def notify_scroll_active(self):
+        if self._mode == ScrollbarMode.AUTO:
+            self._auto_visible = True
+            self._last_scroll_time = time.time()
+            self._opacity = 1.0
+
+    def _check_auto_hide(self):
+        if self._mode == ScrollbarMode.AUTO and self._auto_visible:
+            elapsed = time.time() - self._last_scroll_time
+            if elapsed > self.AUTO_HIDE_DELAY:
+                self._auto_visible = False
+                self._opacity = 0.0
+                self.request_repaint()
+            elif elapsed > self.AUTO_HIDE_DELAY * 0.6:
+                self._opacity = max(0.0, 1.0 - (elapsed - self.AUTO_HIDE_DELAY * 0.6) / (self.AUTO_HIDE_DELAY * 0.4))
+                self.request_repaint()
 
     def get_preferred_size(self) -> tuple:
         if self._orientation == ScrollDirection.VERTICAL:
@@ -118,42 +180,84 @@ class Scrollbar(Component):
             thumb_y = 0
             self.thumb_rect = Rect(thumb_x, thumb_y, thumb_width, self.fixed_size)
 
+    def _get_thumb_color_hex(self) -> str:
+        info_color = DesignTokens.colors.info
+        if self.is_dragging:
+            return DesignTokens.colors.get_darker_color(info_color)
+        elif self.hovered:
+            return DesignTokens.colors.get_lighter_color(info_color)
+        else:
+            return info_color
+
+    def _get_track_color_hex(self) -> str:
+        return DesignTokens.colors.info_bg
+
     def render(self, context: IGraphicsContext):
-        thumb_color = DesignTokens.colors.info
-        thumb_hover_color = DesignTokens.colors.border_lighter
-        thumb_active_color = DesignTokens.colors.primary
+        self._check_auto_hide()
 
-        if self.thumb_rect.width > 0 and self.thumb_rect.height > 0:
-            if self.is_dragging:
-                thumb_color_hex = thumb_active_color
-            elif self.hovered:
-                thumb_color_hex = thumb_hover_color
-            else:
-                thumb_color_hex = thumb_color
+        if self.thumb_rect.width <= 0 or self.thumb_rect.height <= 0:
+            return
 
-            thumb_rgb = DesignTokens.colors.to_rgb(thumb_color_hex) if isinstance(thumb_color_hex, str) else thumb_color_hex
-            thumb_abs_rect = Rect(
-                self.x + self.thumb_rect.x,
-                self.y + self.thumb_rect.y,
-                self.thumb_rect.width,
-                self.thumb_rect.height
-            )
+        if not self._should_show_thumb():
+            return
 
+        opacity = self._opacity
+        if self._mode == ScrollbarMode.HOVER:
+            if not self.hovered and not self.track_hovered and not self.is_dragging:
+                opacity = 0.0
+
+        if opacity <= 0.0:
+            return
+
+        if self._should_show_track():
+            track_color_hex = self._get_track_color_hex()
+            track_rgb = DesignTokens.colors.to_rgb(track_color_hex)
+            if opacity < 1.0:
+                track_rgb = tuple(int(c * opacity + 255 * (1 - opacity)) for c in track_rgb)
+
+            track_rect = Rect(self.x, self.y, self.width, self.height)
             context.draw_rectangle(
-                thumb_abs_rect,
-                fill_color=Color.from_tuple(thumb_rgb),
+                track_rect,
+                fill_color=Color.from_tuple(track_rgb),
                 border_color=None,
                 radius=6
             )
+
+        thumb_color_hex = self._get_thumb_color_hex()
+        thumb_rgb = DesignTokens.colors.to_rgb(thumb_color_hex)
+
+        if opacity < 1.0:
+            bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
+            thumb_rgb = tuple(int(c * opacity + bg * (1 - opacity)) for c, bg in zip(thumb_rgb, bg_rgb))
+
+        thumb_abs_rect = Rect(
+            self.x + self.thumb_rect.x,
+            self.y + self.thumb_rect.y,
+            self.thumb_rect.width,
+            self.thumb_rect.height
+        )
+
+        context.draw_rectangle(
+            thumb_abs_rect,
+            fill_color=Color.from_tuple(thumb_rgb),
+            border_color=None,
+            radius=6
+        )
 
     def _hit_test_thumb(self, local_x: float, local_y: float) -> bool:
         return (self.thumb_rect.x <= local_x < self.thumb_rect.x + self.thumb_rect.width and
                 self.thumb_rect.y <= local_y < self.thumb_rect.y + self.thumb_rect.height)
 
+    def _hit_test_track(self, local_x: float, local_y: float) -> bool:
+        return 0 <= local_x < self.width and 0 <= local_y < self.height
+
     def handle_event(self, event) -> bool:
         from ..platform.events import EventType, MouseEventType
 
         if not isinstance(event, MouseEventType):
+            return False
+
+        if self._mode == ScrollbarMode.NEVER:
             return False
 
         mouse_data = event.get_data()
@@ -166,11 +270,15 @@ class Scrollbar(Component):
 
         if not self.is_dragging:
             if not hit_result:
+                if self.track_hovered:
+                    self.track_hovered = False
+                    self.request_repaint()
                 return False
 
         local_x = mouse_data.x - self._absolute_x
         local_y = mouse_data.y - self._absolute_y
         thumb_hit = self._hit_test_thumb(local_x, local_y)
+        track_hit = self._hit_test_track(local_x, local_y)
 
         if event.type == EventType.MOUSE_DOWN:
             if thumb_hit:
@@ -184,7 +292,7 @@ class Scrollbar(Component):
                 else:
                     self.drag_start_pos = local_x
                 return True
-            else:
+            elif track_hit:
                 self._scroll_to_position(local_x, local_y)
                 return True
 
@@ -228,16 +336,23 @@ class Scrollbar(Component):
                 return True
             else:
                 was_hovered = self.hovered
+                was_track_hovered = self.track_hovered
                 self.hovered = thumb_hit
-                if was_hovered != self.hovered:
-                    if hasattr(self, 'mark_render_dirty'):
-                        self.mark_render_dirty()
-                return self.hovered
+                self.track_hovered = track_hit
+                if was_hovered != self.hovered or was_track_hovered != self.track_hovered:
+                    self.request_repaint()
+                return self.hovered or self.track_hovered
 
         elif event.type == EventType.MOUSE_LEAVE:
-            if self.hovered and hasattr(self, 'mark_render_dirty'):
+            changed = False
+            if self.hovered:
                 self.hovered = False
-                self.mark_render_dirty()
+                changed = True
+            if self.track_hovered:
+                self.track_hovered = False
+                changed = True
+            if changed:
+                self.request_repaint()
             return True
 
         return False

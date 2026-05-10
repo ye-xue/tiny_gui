@@ -691,13 +691,13 @@ class TestWrap:
 class TestListView:
 
     def test_empty(self):
-        lv = ListView(show_scrollbar=False)
+        lv = ListView(scrollbar_mode="never")
         w, h = lv.layout(BoxConstraints(0, 500, 0, 500))
         assert len(lv.children) == 0
 
     def test_single_child(self):
         child = _FixedChild(100, 50)
-        lv = ListView(children=[child], show_scrollbar=False, padding=0)
+        lv = ListView(children=[child], scrollbar_mode="never", padding=0)
         lv.layout(BoxConstraints(0, 500, 0, 500))
         assert child.x == 0
         assert child.y == 0
@@ -705,7 +705,7 @@ class TestListView:
     def test_vertical_ordering(self):
         c1 = _FixedChild(100, 30, "c1")
         c2 = _FixedChild(80, 40, "c2")
-        lv = ListView(children=[c1, c2], spacing=10, padding=0, show_scrollbar=False)
+        lv = ListView(children=[c1, c2], spacing=10, padding=0, scrollbar_mode="never")
         lv.layout(BoxConstraints(0, 500, 0, 500))
         assert c1.y == 0
         assert c2.y == 30 + 10
@@ -713,7 +713,7 @@ class TestListView:
     def test_scroll_offset(self):
         c1 = _FixedChild(100, 200, "c1")
         c2 = _FixedChild(100, 200, "c2")
-        lv = ListView(children=[c1, c2], spacing=0, padding=0, show_scrollbar=False)
+        lv = ListView(children=[c1, c2], spacing=0, padding=0, scrollbar_mode="never")
         lv.layout(BoxConstraints(0, 500, 0, 100))
         assert lv.max_scroll > 0
         lv.scroll_offset = 50
@@ -721,7 +721,7 @@ class TestListView:
         assert c1.y == -50
 
     def test_enum_setters(self):
-        lv = ListView(show_scrollbar=False)
+        lv = ListView(scrollbar_mode="never")
         lv.scroll_direction = "horizontal"
         assert lv.scroll_direction == ScrollDirection.HORIZONTAL
         lv.scroll_direction = ScrollDirection.VERTICAL

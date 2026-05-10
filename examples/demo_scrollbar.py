@@ -41,7 +41,7 @@ def create_vertical_scrollbar_demo():
             Container(
                 child=ListView(
                     children=create_test_items(30),
-                    show_scrollbar=True,
+                    scrollbar_mode="thumb_only",
                     scroll_direction='vertical',
                     padding=10
                 ),
@@ -83,7 +83,7 @@ def create_horizontal_scrollbar_demo():
             Container(
                 child=ListView(
                     child=horizontal_items,
-                    show_scrollbar=True,
+                    scrollbar_mode="thumb_only",
                     scroll_direction='horizontal',
                     padding=10
                 ),
@@ -215,7 +215,7 @@ def create_comparison_demo():
                             Container(
                                 child=ListView(
                                     children=create_test_items(20),
-                                    show_scrollbar=False,
+                                    scrollbar_mode="never",
                                     padding=10
                                 ),
                                 width=250,
@@ -233,7 +233,7 @@ def create_comparison_demo():
                             Container(
                                 child=ListView(
                                     children=create_test_items(20),
-                                    show_scrollbar=True,
+                                    scrollbar_mode="thumb_only",
                                     padding=10
                                 ),
                                 width=250,

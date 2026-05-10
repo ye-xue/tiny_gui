@@ -154,3 +154,12 @@ class ScrollDirection(Enum):
 class ScrollPhysics(Enum):
     """滚动物理效果"""
     CLAMPING = 'clamping'
+
+
+class ScrollbarMode(Enum):
+    """滚动条显示模式"""
+    ALWAYS = 'always'
+    AUTO = 'auto'
+    HOVER = 'hover'
+    THUMB_ONLY = 'thumb_only'
+    NEVER = 'never'
