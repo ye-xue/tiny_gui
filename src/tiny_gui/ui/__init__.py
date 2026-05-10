@@ -6,8 +6,8 @@ UI组件系统
 - core.py: 核心基类和约束
 - layouts/: 布局组件（Column, Row, Stack等）
 - form/: 表单组件（输入框、复选框、单选框、开关、滑块、下拉选择等）
-- display/: 展示组件（按钮、文本、进度条、选项卡等）
-- feedback/: 反馈组件（消息提示、对话框、模态遮罩等）
+- display/: 展示组件（按钮、文本、进度条、选项卡、图片、标签、头像、卡片等）
+- feedback/: 反馈组件（消息提示、对话框、模态遮罩、文字提示、气泡卡片等）
 - window.py: 窗口组件
 """
 
@@ -25,11 +25,17 @@ from .layouts import (
     Stack, Positioned, Flexible, Expanded, Wrap, Spacer, Center,
 )
 from .form import Input, TextField, Checkbox, Radio, RadioGroup, Switch, Slider, Select, SelectOption
-from .display import Button, Text, Divider, Progress, Tabs, TabItem
+from .display import (
+    Button, Text, Divider, Progress, Tabs, TabItem,
+    Image, ImageFit, Tag, Badge, Avatar, Card, Collapse, CollapseItem,
+)
 from .scrollbar import Scrollbar
 from .window import Window
 from .router_view import RouterView
-from .feedback import Message, Spinner, Modal, Dialog
+from .feedback import (
+    Message, Spinner, Modal, Dialog,
+    Tooltip, TooltipPosition, Popover, PopoverPosition,
+)
 from .control_flow import Show, Match, ForEach, Visible
 
 __all__ = [
@@ -54,9 +60,11 @@ __all__ = [
 
     # 展示组件
     'Button', 'Text', 'Divider', 'Progress', 'Tabs', 'TabItem',
+    'Image', 'ImageFit', 'Tag', 'Badge', 'Avatar', 'Card', 'Collapse', 'CollapseItem',
 
     # 反馈组件
     'Message', 'Spinner', 'Modal', 'Dialog',
+    'Tooltip', 'TooltipPosition', 'Popover', 'PopoverPosition',
 
     # 滚动条组件
     'Scrollbar',

@@ -9,6 +9,8 @@
 - DotLoading: 点阵加载指示器（高性能）
 - Modal: 模态遮罩（Dialog基础）
 - Dialog: 对话框
+- Tooltip: 文字提示
+- Popover: 气泡卡片
 """
 
 from .message import Message
@@ -16,6 +18,8 @@ from .loading import Spinner
 from .simple_loading import SimpleLoading, DotLoading
 from .modal import Modal
 from .dialog import Dialog
+from .tooltip import Tooltip, TooltipPosition
+from .popover import Popover, PopoverPosition
 
 __all__ = [
     'Message',
@@ -24,4 +28,8 @@ __all__ = [
     'DotLoading',
     'Modal',
     'Dialog',
+    'Tooltip',
+    'TooltipPosition',
+    'Popover',
+    'PopoverPosition',
 ]

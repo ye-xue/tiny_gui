@@ -8,6 +8,12 @@ from .text import Text
 from .divider import Divider
 from .progress import Progress
 from .tabs import Tabs, TabItem
+from .image import Image, ImageFit
+from .tag import Tag
+from .badge import Badge
+from .avatar import Avatar
+from .card import Card
+from .collapse import Collapse, CollapseItem
 
 __all__ = [
     'Button',
@@ -16,4 +22,12 @@ __all__ = [
     'Progress',
     'Tabs',
     'TabItem',
+    'Image',
+    'ImageFit',
+    'Tag',
+    'Badge',
+    'Avatar',
+    'Card',
+    'Collapse',
+    'CollapseItem',
 ]
