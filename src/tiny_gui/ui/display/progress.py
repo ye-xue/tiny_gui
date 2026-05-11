@@ -78,17 +78,52 @@ class Progress(Component):
     ):
         super().__init__(**kwargs)
 
+        self.init_props(value=value, size=size)
         self._max_value = max_value
-        self._value = max(0, min(max_value, value))
         self._indeterminate = indeterminate
         self._circle = circle
         self._show_text = show_text
-        self._size = self.convert_enum(size, ComponentSize)
         self._color = color or DesignTokens.colors.primary
         self._track_color = track_color or DesignTokens.colors.bg_page
         self._stroke_width = stroke_width
         self._anim_offset = 0.0
         self._animation_active = False
+
+    @property
+    def max_value(self) -> float:
+        return self._max_value
+
+    @max_value.setter
+    def max_value(self, val: float):
+        self._max_value = val
+        self.request_repaint()
+
+    @property
+    def indeterminate(self) -> bool:
+        return self._indeterminate
+
+    @indeterminate.setter
+    def indeterminate(self, val: bool):
+        self._indeterminate = val
+        self.request_repaint()
+
+    @property
+    def circle(self) -> bool:
+        return self._circle
+
+    @circle.setter
+    def circle(self, val: bool):
+        self._circle = val
+        self.request_layout()
+
+    @property
+    def show_text(self) -> bool:
+        return self._show_text
+
+    @show_text.setter
+    def show_text(self, val: bool):
+        self._show_text = val
+        self.request_repaint()
 
     @property
     def bar_height(self) -> int:

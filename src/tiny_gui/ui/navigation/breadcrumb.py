@@ -37,6 +37,15 @@ class Breadcrumb(Component):
     """
 
     @property
+    def items(self) -> List['BreadcrumbItem']:
+        return self._items
+
+    @items.setter
+    def items(self, value):
+        self._items = value or []
+        self.request_layout()
+
+    @property
     def separator(self) -> str:
         return self._separator
 

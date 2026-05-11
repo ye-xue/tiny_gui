@@ -66,6 +66,19 @@ class Timeline(Component):
         self._items = items or []
         self._show_timestamp = show_timestamp
 
+    @property
+    def show_timestamp(self) -> bool:
+        return self._show_timestamp
+
+    @show_timestamp.setter
+    def show_timestamp(self, value: bool):
+        self._show_timestamp = value
+        self.request_layout()
+
+    @property
+    def items(self) -> List[TimelineItem]:
+        return self._items
+
     def _get_item_height(self, item: TimelineItem) -> float:
         h = DesignTokens.typography.FONT_SIZE_BASE + 8
         if item.content:

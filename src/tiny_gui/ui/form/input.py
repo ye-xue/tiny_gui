@@ -31,12 +31,9 @@ class Input(Component):
         padding_x: int = None,
         padding_y: int = None,
         border_radius: int = None,
-        # 基类参数
         renderer=None,
-        padding: int = 10,
-        spacing: int = 10
-    , key=None):
-        super().__init__(key=key, renderer=renderer, padding=padding, spacing=spacing)
+        key=None):
+        super().__init__(key=key, renderer=renderer)
 
         self.text = text
         self.placeholder = placeholder

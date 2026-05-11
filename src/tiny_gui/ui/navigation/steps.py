@@ -43,12 +43,24 @@ class Steps(Component):
     """
 
     @property
+    def items(self) -> List['StepItem']:
+        return self._items
+
+    @items.setter
+    def items(self, value):
+        self._items = value or []
+        self.request_layout()
+
+    @property
     def current(self) -> int:
         return self._current
 
     @current.setter
     def current(self, value: int):
-        self._current = max(0, min(value, len(self._items) - 1))
+        if self._items:
+            self._current = max(0, min(value, len(self._items) - 1))
+        else:
+            self._current = max(0, value)
         self.request_repaint()
 
     @property
@@ -69,13 +81,12 @@ class Steps(Component):
         **kwargs
     ):
         self._hovered_step = -1
+        self._items = items or []
+        self._on_change = on_change
 
         super().__init__(**kwargs)
 
-        self._items = items or []
-        self._current = max(0, min(current, len(self._items) - 1))
-        self._direction = self.convert_enum(direction, StepsDirection)
-        self._on_change = on_change
+        self.init_props(current=current, direction=direction)
 
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)

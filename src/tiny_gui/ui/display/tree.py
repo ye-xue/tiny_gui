@@ -19,7 +19,7 @@ class TreeNode:
     def __init__(self, label: str, key: str = None, children: List['TreeNode'] = None, disabled: bool = False):
         self.label = label
         self.key = key or label
-        self.children = children or []
+        self.children = children
         self.disabled = disabled
         self.expanded = False
         self.selected = False
@@ -58,6 +58,15 @@ class Tree(Component):
     def nodes(self, value: List[TreeNode]):
         self._nodes = value or []
         self.scroll_offset = 0
+        self.request_layout()
+
+    @property
+    def indent(self) -> float:
+        return self._indent
+
+    @indent.setter
+    def indent(self, value: float):
+        self._indent = value
         self.request_layout()
 
     @property

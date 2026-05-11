@@ -92,14 +92,6 @@ class Checkbox(Component):
         self._size = self.convert_enum(value, ComponentSize)
         self.request_layout()
 
-    @property
-    def enabled(self) -> bool:
-        return self._enabled
-
-    @enabled.setter
-    def enabled(self, value: bool):
-        self._enabled = value
-
     def __init__(
         self,
         label: str = "",
@@ -115,20 +107,19 @@ class Checkbox(Component):
     ):
         self._hovered = False
         self._pressed = False
-
-        super().__init__(**kwargs)
-
         self._label = label
+        self._on_change = on_change
         if indeterminate:
             self._check_state = CheckState.INDETERMINATE
         else:
             self._check_state = CheckState.CHECKED if checked else CheckState.UNCHECKED
-        self._on_change = on_change
-        self._size = self.convert_enum(size, ComponentSize)
-        self._enabled = enabled
         self._color = color or DesignTokens.colors.primary
         self._custom_box_size = box_size
         self._custom_font_size = font_size
+
+        super().__init__(**kwargs)
+
+        self.init_props(size=size, enabled=enabled)
 
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
@@ -144,7 +135,7 @@ class Checkbox(Component):
         return self._custom_font_size or self._SIZE_CONFIG[self._size]['font_size']
 
     def _handle_mouse_enter(self, event):
-        if self._enabled:
+        if self.enabled:
             self._hovered = True
             self.set_cursor(CursorType.HAND)
             self.request_repaint()
@@ -279,7 +270,7 @@ class Checkbox(Component):
         context.draw_line(cx - s, cy, cx + s, cy, color, 2)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
-        if not self._enabled:
+        if not self.enabled:
             return False
         abs_x, abs_y = self.get_absolute_position()
         return (abs_x <= window_mouse_x < abs_x + self.width and

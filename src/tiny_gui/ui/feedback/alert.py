@@ -9,7 +9,7 @@ from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
 from ...theme import DesignTokens
-from ..enums import ComponentType, MessageType
+from ..enums import ComponentType
 
 
 class Alert(Component):
@@ -17,36 +17,42 @@ class Alert(Component):
     警告横幅组件
 
     特性：
-    - 支持四种类型（success/warning/error/info）
+    - 支持四种类型（success/warning/danger/default）
     - 支持标题和描述
     - 支持关闭按钮
     - 支持居中显示
 
     用法：
-        Alert(title="成功", message="操作已完成", type=MessageType.SUCCESS)
-        Alert(title="警告", message="请注意风险", type=MessageType.WARNING, closable=True)
+        Alert(title="成功", message="操作已完成", type=ComponentType.SUCCESS)
+        Alert(title="警告", message="请注意风险", type=ComponentType.WARNING, closable=True)
     """
 
     _TYPE_COLOR_MAP = {
-        MessageType.SUCCESS: {
+        ComponentType.SUCCESS: {
             'bg': '#f0f9eb',
             'border': '#e1f3d8',
             'title': DesignTokens.colors.success,
             'icon': '✓',
         },
-        MessageType.WARNING: {
+        ComponentType.WARNING: {
             'bg': '#fdf6ec',
             'border': '#faecd8',
             'title': DesignTokens.colors.warning,
             'icon': '!',
         },
-        MessageType.ERROR: {
+        ComponentType.DANGER: {
             'bg': '#fef0f0',
             'border': '#fde2e2',
             'title': DesignTokens.colors.danger,
             'icon': '✕',
         },
-        MessageType.INFO: {
+        ComponentType.INFO: {
+            'bg': '#f4f4f5',
+            'border': '#e9e9eb',
+            'title': DesignTokens.colors.info,
+            'icon': 'i',
+        },
+        ComponentType.DEFAULT: {
             'bg': '#f4f4f5',
             'border': '#e9e9eb',
             'title': DesignTokens.colors.info,
@@ -73,13 +79,21 @@ class Alert(Component):
         self.request_layout()
 
     @property
-    def alert_type(self) -> MessageType:
+    def type(self) -> ComponentType:
+        return self._type
+
+    @type.setter
+    def type(self, value):
+        self._type = self.convert_enum(value, ComponentType)
+        self.request_repaint()
+
+    @property
+    def alert_type(self) -> ComponentType:
         return self._type
 
     @alert_type.setter
     def alert_type(self, value):
-        self._type = self.convert_enum(value, MessageType)
-        self.request_repaint()
+        self.type = value
 
     @property
     def closable(self) -> bool:
@@ -103,7 +117,7 @@ class Alert(Component):
         self,
         title: str = "",
         message: str = "",
-        type: Union[MessageType, str] = MessageType.INFO,
+        type: Union[ComponentType, str] = ComponentType.DEFAULT,
         closable: bool = False,
         show_icon: bool = True,
         center: bool = False,
@@ -111,23 +125,19 @@ class Alert(Component):
         **kwargs
     ):
         self._hovered_close = False
+        self._center = center
+        self._on_close = on_close
 
         super().__init__(**kwargs)
 
-        self._title = title
-        self._message = message
-        self._type = self.convert_enum(type, MessageType)
-        self._closable = closable
-        self._show_icon = show_icon
-        self._center = center
-        self._on_close = on_close
+        self.init_props(title=title, message=message, type=type, closable=closable, show_icon=show_icon)
 
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
 
     def _get_colors(self) -> dict:
-        return self._TYPE_COLOR_MAP.get(self._type, self._TYPE_COLOR_MAP[MessageType.INFO])
+        return self._TYPE_COLOR_MAP.get(self._type, self._TYPE_COLOR_MAP[ComponentType.DEFAULT])
 
     def _handle_mouse_move(self, event):
         if not self._closable or not hasattr(event, 'mouse') or not event.mouse:
@@ -183,8 +193,8 @@ class Alert(Component):
     def render(self, context: IGraphicsContext):
         colors = self._get_colors()
 
-        bg_rgb = self._hex_to_rgb(colors['bg'])
-        border_rgb = self._hex_to_rgb(colors['border'])
+        bg_rgb = DesignTokens.hex_to_rgb(colors['bg'])
+        border_rgb = DesignTokens.hex_to_rgb(colors['border'])
         title_hex = colors['title']
         title_rgb = DesignTokens.colors.to_rgb(title_hex)
 
@@ -229,11 +239,6 @@ class Alert(Component):
             s = 4
             context.draw_line(close_x - s, close_y - s, close_x + s, close_y + s, close_color, 1.5)
             context.draw_line(close_x + s, close_y - s, close_x - s, close_y + s, close_color, 1.5)
-
-    @staticmethod
-    def _hex_to_rgb(hex_color: str) -> tuple:
-        hex_color = hex_color.lstrip('#')
-        return (int(hex_color[0:2], 16), int(hex_color[2:4], 16), int(hex_color[4:6], 16))
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()

@@ -24,12 +24,9 @@ class Divider(Component):
         margin_vertical: int = None,
         margin_horizontal: int = None,
         line_color: str = None,
-        # 基类参数
         renderer=None,
-        padding: int = 10,
-        spacing: int = 10
-    , key=None):
-        super().__init__(key=key, renderer=renderer, padding=padding, spacing=spacing)
+        key=None):
+        super().__init__(key=key, renderer=renderer)
         self.text = text
         self._direction = self.convert_enum(direction, DividerDirection)
         self.dashed = dashed  # 是否虚线

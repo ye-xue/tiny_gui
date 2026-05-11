@@ -49,6 +49,8 @@ class ForEach(Component):
         self._item_map = {}
         self._cleanup_fn = None
         self._is_reactive = False
+        self.padding = 0
+        self.spacing = 0
 
     def _setup_subscription(self):
         if callable(self.each):

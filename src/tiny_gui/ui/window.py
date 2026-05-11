@@ -29,13 +29,10 @@ class Window(Component):
         child: Component = None,
         children: list = None, 
         icon_path: Optional[str] = None,
-        background_color=None,  # ✅ 背景颜色（默认为主题配置）
-        # 基类参数
+        background_color=None,
         renderer=None,
-        padding: int = 10,
-        spacing: int = 10
-    , key=None):
-        super().__init__(key=key, renderer=renderer, padding=padding, spacing=spacing)
+        key=None):
+        super().__init__(key=key, renderer=renderer)
         self.window_title = title
         self.window_width = width
         self.window_height = height

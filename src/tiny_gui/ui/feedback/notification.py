@@ -70,6 +70,7 @@ class Notification(Component):
         position: Union[NotificationPosition, str] = NotificationPosition.TOP_RIGHT,
         offset: float = 16,
         item_gap: float = 12,
+        max_count: int = None,
         **kwargs
     ):
         self._hovered_close = -1
@@ -77,13 +78,23 @@ class Notification(Component):
         super().__init__(**kwargs)
 
         self._items: List[NotificationItem] = []
-        self._position = self.convert_enum(position, NotificationPosition)
         self._offset = offset
         self._item_gap = item_gap
+        self._max_count = max_count
+        self._position = self.convert_enum(position, NotificationPosition)
 
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
+
+    @property
+    def position(self) -> NotificationPosition:
+        return self._position
+
+    @position.setter
+    def position(self, value):
+        self._position = self.convert_enum(value, NotificationPosition)
+        self.request_layout()
 
     def add_item(self, item: NotificationItem):
         self._items.append(item)

@@ -91,17 +91,14 @@ class Popover(Component):
         self._popover_visible = False
         self._hovered = False
         self._hover_start_time = 0
-
-        super().__init__(**kwargs)
-
-        self._title = title
-        self._content = content
         self._child = child
-        self._position = self.convert_enum(position, PopoverPosition)
-        self._trigger = self.convert_enum(trigger, TriggerMode)
         self._popover_width = width
         self._on_show = on_show
         self._on_hide = on_hide
+
+        super().__init__(**kwargs)
+
+        self.init_props(title=title, content=content, position=position, trigger=trigger)
 
         if self._child:
             self._child.parent = self

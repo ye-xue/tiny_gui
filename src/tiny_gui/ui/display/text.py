@@ -98,27 +98,25 @@ class Text(Component):
     def __init__(
         self,
         text: str = "",
-        # ✅ 文本类型（使用设计令牌）
-        # default, primary, success, warning, danger, info
         type: Union[ComponentType, str] = ComponentType.DEFAULT,
-        # ✅ 文本尺寸（使用设计令牌）
-        # small, default, large
         size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
-        # ✅ 所有主题参数都可以自定义（优先级高于size）
         font_size: int = None,
         bold: bool = False,
-        max_width: Optional[int] = None,  # 最大宽度，用于控制换行
-        wrap: bool = False,  # ✅ 是否启用自动换行（默认false，对齐Flutter的softWrap行为）
+        max_width: Optional[int] = None,
+        wrap: bool = False,
         selectable: bool = True,
         key=None):
-        # ✅ 调用父类初始化，基类会自动处理响应式属性订阅
-        super().__init__(key=key, text=text,
-                         type=type,
-                         size=size,
-                         font_size=font_size,
-                         bold=bold,
-                         max_width=max_width,
-                         wrap=wrap)
+        super().__init__(key=key)
+
+        self.init_props(
+            text=text,
+            type=type,
+            size=size,
+            font_size=font_size,
+            bold=bold,
+            max_width=max_width,
+            wrap=wrap,
+        )
         self.selectable = selectable
 
         # 缓存（初始化时直接设置，不需要通过 set_prop）

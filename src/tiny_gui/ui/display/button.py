@@ -100,45 +100,31 @@ class Button(Component):
     def border_radius(self, value: int):
         self._border_radius = value
 
-    @property
-    def enabled(self) -> bool:
-        return self._enabled
-
-    @enabled.setter
-    def enabled(self, value: bool):
-        self._enabled = value
-
     def __init__(
         self,
         text: str = "Button",
         type: Union[ComponentType, str] = ComponentType.DEFAULT,
-        on_click: Callable = None,
-        # ✅ 按钮尺寸（使用设计令牌）
-        # small, default, large
         size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
-        # 启用/禁用状态
         enabled: bool = True,
-        # 纯文本按钮（无边框、无背景，仅悬停时文字变色）
         only_text: bool = False,
-        # 圆形按钮（两边为半圆）
         round: bool = False,
-        # 朴素按钮（浅色背景，悬停时显示正常背景色）
         plain: bool = False,
-        # ✅ 所有主题参数都可以自定义（优先级高于size）
         height: int = None,
         padding_x: int = None,
         font_size: int = None,
         border_radius: int = DesignTokens.border_radius.RADIUS_BUTTON,
-        # ✅ 支持 Component 基类的所有属性
+        on_click: Callable = None,
         **kwargs
     ):
         self.only_text = only_text
         self.round = round
         self.plain = plain
-        self._pressed = False # 按下状态
-        self._hovered = False # 悬停状态
+        self._pressed = False
+        self._hovered = False
 
-        super().__init__(
+        super().__init__(on_click=on_click, **kwargs)
+
+        self.init_props(
             text=text,
             type=type,
             size=size,
@@ -147,8 +133,6 @@ class Button(Component):
             padding_x=padding_x,
             font_size=font_size,
             border_radius=border_radius,
-            on_click=on_click,  # ✅ 传递 on_click 给父类
-            **kwargs  # ✅ 传递其他属性给父类
         )
 
         # ✅ 创建内部 Text 组件来渲染文字

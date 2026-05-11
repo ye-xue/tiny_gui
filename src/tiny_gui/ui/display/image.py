@@ -86,10 +86,7 @@ class Image(Component):
     ):
         super().__init__(**kwargs)
 
-        self._src = src
-        self._fit = self.convert_enum(fit, ImageFit)
-        self._opacity = opacity
-        self._radius = radius
+        self.init_props(src=src, fit=fit, opacity=opacity, radius=radius)
         self._placeholder_color = placeholder_color or DesignTokens.colors.bg_page
         self._loaded = False
         self._natural_width = 0
@@ -103,6 +100,8 @@ class Image(Component):
     def get_preferred_size(self) -> Tuple[float, float]:
         if self._natural_width > 0 and self._natural_height > 0:
             return (self._natural_width, self._natural_height)
+        if self.width > 0 and self.height > 0:
+            return (self.width, self.height)
         return (100, 100)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:

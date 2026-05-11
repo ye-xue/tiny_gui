@@ -50,14 +50,11 @@ class Modal(Component):
     ):
         super().__init__(**kwargs)
 
+        self.init_props(visible=False, close_on_click=close_on_click, mask_opacity=mask_opacity if mask_opacity is not None else 0.5)
         self._child = child
-        self._close_on_click = close_on_click
         self._mask_color = mask_color or '#000000'
-        self._mask_opacity = mask_opacity if mask_opacity is not None else 0.5
         self._on_close = on_close
         self._on_open = on_open
-
-        self._visible = False
 
         self.zindex_manager = ZIndexManager()
         self.zindex_manager.register_component(self, layer_name='modal')
@@ -104,6 +101,9 @@ class Modal(Component):
         if self._on_close:
             self._on_close()
         self.request_layout()
+
+    def close(self):
+        self.hide()
 
     def is_open(self) -> bool:
         """检查模态遮罩是否打开"""

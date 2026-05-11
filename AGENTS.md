@@ -197,6 +197,177 @@ class Column(Component):
    - **禁止修改 `event.mouse` 或 `mouse_data`**，使用 `event.mouse.x/y` 配合 `get_absolute_position()` 自行计算本地坐标
    - 合理使用 `stop_propagation()`，只在确实需要时停止冒泡
 
+### 9. 参数三层分类原则
+
+组件参数按照**管理职责**分为三层，判断标准是：**框架代码是否需要读取该属性？**
+
+> **"框架读 → 基类管；框架不读但多组件共享 → 通用规范；框架不读且组件独有 → 私有参数"**
+
+#### Layer 1：框架基础设施（基类管理）
+
+**判断标准**：框架的 layout 引擎、事件分发器、渲染管线会主动读取这些属性。
+
+| 参数 | 类型 | 说明 |
+| :--- | :--- | :--- |
+| `key` | `str/Key` | 框架 diff 用 |
+| `id` | `str` | 框架查找用 |
+| `renderer` | `PlatformRenderer` | 框架渲染用 |
+| `x, y, width, height` | `float` | 布局引擎写入，渲染管线读取 |
+| `visible` | `bool` | 渲染管线跳过不可见组件 |
+| `enabled` | `bool` | 事件分发器跳过禁用组件 |
+| `parent, _children` | — | 树遍历用 |
+| `_absolute_x, _absolute_y` | `float` | hit_test 用 |
+| `on_click` | `Callable` | handle_event 调用 |
+| `on_hover_enter / on_hover_leave` | `Callable` | handle_event 调用 |
+| `on_focus / on_blur` | `Callable` | handle_event 调用 |
+| `on_key_down / on_key_up` | `Callable` | handle_event 调用 |
+
+**关键规则：**
+- 基类参数必须精简，只放框架代码需要读取的属性
+- **`padding`、`spacing` 不属于基类** — 框架代码从不读取这两个属性，它们是组件布局的内部细节
+- 子类通过 `super().__init__(**kwargs)` 调用基类，**禁止将业务参数传给基类**
+
+#### Layer 2：组件通用参数（子类管理，统一规范）
+
+**判断标准**：多个组件共享，需要统一命名和用法，但框架代码不直接读取。
+
+分为两类：
+
+**2A. 样式覆盖参数**（`None` = 使用 DesignTokens 默认值）
+
+| 参数 | 适用组件 | 统一规范 |
+| :--- | :--- | :--- |
+| `type` | Button, Text, Tag, Steps | `Union[ComponentType, str]`，`self._type = self.convert_enum(type, ComponentType)` |
+| `size` | Button, Text, Tag, Avatar, Checkbox, Radio, Switch, Select, Slider, Rate, Progress, Tabs | `Union[ComponentSize, str]`，`self._size = self.convert_enum(size, ComponentSize)` |
+| `color` | Badge, Avatar, Checkbox, Radio, Select, Slider, Progress | 主色，`None` 时从 `type` 或 DesignTokens 推导 |
+| `font_size` | Button, Text, Input, Tag, Avatar, Checkbox, Radio | `None` 时从 `_SIZE_CONFIG` 取 |
+| `border_radius` | Button, Input, Card, Tag | `None` 时从 DesignTokens 取 |
+| `height` | Button, Input, Select | `None` 时从 `_SIZE_CONFIG` 取 |
+
+**2B. 行为参数**（有明确的默认值）
+
+| 参数 | 适用组件 | 统一规范 |
+| :--- | :--- | :--- |
+| `on_change` | Input, Checkbox, Radio, Switch, Select, Slider, Rate | 值变化回调，`None` |
+| `on_close` | Tag, Modal, Drawer | 关闭回调，`None` |
+| `child` | Badge, Card, Collapse, Carousel, Modal, Drawer, Container | 单子组件 |
+| `children` | Row, Column, Wrap, Stack | 多子组件 |
+| `items` | Collapse, Carousel, Table, Tree, Menu, Tabs, Steps, Breadcrumb, Pagination | 数据列表 |
+
+#### Layer 3：组件私有参数（子类独有）
+
+**判断标准**：只属于特定组件或特定类别组件的参数。
+
+| 类别 | 示例参数 | 适用组件 |
+| :--- | :--- | :--- |
+| 布局私有 | `padding`, `spacing`, `margin`, `main_axis_align`, `cross_axis_align`, `alignment` | Row, Column, Container, Stack |
+| 内容私有 | `text`, `placeholder`, `checked`, `value`, `max_length`, `input_type` | Button, Text, Input, Checkbox, Radio, Switch |
+| 外观私有 | `only_text`, `round`, `plain`, `bold`, `wrap`, `closable`, `light`, `dot`, `circle` | Button, Text, Tag, Badge, Avatar |
+
+#### 参数定义示例
+
+```python
+class Button(Component):
+    def __init__(
+        self,
+        # Layer 2: 通用参数
+        text: str = "Button",
+        type: Union[ComponentType, str] = ComponentType.DEFAULT,
+        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
+        # Layer 2A: 样式覆盖参数（None = 使用默认值）
+        color: str = None,
+        font_size: int = None,
+        border_radius: int = None,
+        height: int = None,
+        # Layer 3: 私有参数
+        only_text: bool = False,
+        round: bool = False,
+        plain: bool = False,
+        # Layer 2B: 行为参数
+        on_click: Optional[Callable] = None,
+        **kwargs,
+    ):
+        # ✅ 只传基类参数，不传业务参数
+        super().__init__(**kwargs)
+
+        # 子类自己管理自己的参数
+        self._text = text
+        self._type = self.convert_enum(type, ComponentType)
+        self._size = self.convert_enum(size, ComponentSize)
+        self._color = color
+        self._font_size = font_size
+        self._border_radius = border_radius
+        self._height = height
+        self._only_text = only_text
+        self._round = round
+        self._plain = plain
+        self._on_click = on_click
+```
+
+#### 构造器参数顺序约定
+
+参考 Flutter 的约定（key 在前，child 在后），统一参数顺序：
+
+1. **基类参数**：`key`, `id`（通过 `**kwargs` 传递）
+2. **通用参数**：`text`, `type`, `size`
+3. **样式覆盖参数**：`color`, `font_size`, `border_radius`, `height`
+4. **私有参数**：组件独有参数
+5. **行为参数**：`on_click`, `on_change`, `on_close`
+6. **子组件参数**：`child`, `children`, `items`（在最后）
+
+#### 样式参数默认值策略
+
+**`None` 表示"使用 DesignTokens / `_SIZE_CONFIG` 默认值"**，禁止硬编码默认值：
+
+```python
+# ✅ 正确：None 时从配置取默认值
+@property
+def font_size(self):
+    if self._font_size is not None:
+        return self._font_size
+    return self._SIZE_CONFIG[self._size]['font_size']
+
+# ❌ 错误：硬编码默认值
+def __init__(self, font_size: int = 14):
+```
+
+#### `super().__init__()` 调用规范
+
+```python
+# ✅ 正确：只传基类参数
+super().__init__(**kwargs)
+
+# ❌ 错误：把业务参数传给基类
+super().__init__(text=text, type=type, size=size, enabled=enabled, height=height)
+```
+
+#### `enabled` 属性规范
+
+基类已提供 `self.enabled = True`，子类直接使用基类属性，不再定义 `_enabled`：
+
+```python
+# ✅ 正确：使用基类属性
+self.enabled = enabled
+
+# ❌ 错误：子类重复定义
+self._enabled = enabled
+```
+
+#### 最佳实践
+
+✅ **推荐做法**：
+- 基类参数精简，只放框架需要读取的属性
+- 子类业务参数绝不传给基类
+- 样式参数默认值为 `None`，由 property 从 DesignTokens / `_SIZE_CONFIG` 取
+- 构造器参数按约定顺序排列
+- `padding` / `spacing` 由需要的组件自己管理，不放基类
+
+❌ **避免做法**：
+- 不要把子类业务参数传给 `super().__init__()`
+- 不要在基类中添加只有部分组件使用的属性（如 `padding`、`spacing`）
+- 不要在 `_SIZE_CONFIG` 中硬编码数值，应使用 DesignTokens
+- 不要在子类中重复定义 `enabled` / `visible`
+
 ---
 
 ## 开发规范检查清单
@@ -239,6 +410,14 @@ class Column(Component):
 - [ ] 构造器和 setter 中使用 `self.convert_enum()` 统一转换
 - [ ] 组件内部比较使用枚举（如 `self._type == ComponentType.PRIMARY`），不使用字符串
 - [ ] 新的枚举统一添加到 `src/tiny_gui/ui/enums.py`
+
+### 参数三层分类
+- [ ] `super().__init__(**kwargs)` 不传递业务参数
+- [ ] `padding` / `spacing` 由组件自己管理，不在基类中
+- [ ] `enabled` 使用基类属性，不在子类中定义 `_enabled`
+- [ ] 样式覆盖参数默认值为 `None`，由 property 从 DesignTokens / `_SIZE_CONFIG` 取
+- [ ] `_SIZE_CONFIG` 中不硬编码数值，使用 DesignTokens
+- [ ] 构造器参数按约定顺序排列（基类 → 通用 → 样式 → 私有 → 行为 → 子组件）
 
 ---
 

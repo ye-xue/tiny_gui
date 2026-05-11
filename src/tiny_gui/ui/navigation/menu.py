@@ -27,7 +27,7 @@ class MenuItem:
         self.key = key
         self.label = label
         self.icon = icon
-        self.children = children or []
+        self.children = children
         self.disabled = disabled
         self.divided = divided
         self.expanded = False
@@ -105,16 +105,14 @@ class Menu(Component):
         **kwargs
     ):
         self._hovered_key = None
-
-        super().__init__(**kwargs)
-
         self._items = items or []
-        self._mode = self.convert_enum(mode, MenuMode)
-        self._active_key = active_key
-        self._collapsed = collapsed
         self._collapsed_width = collapsed_width
         self._on_select = on_select
         self._on_open_change = on_open_change
+
+        super().__init__(**kwargs)
+
+        self.init_props(mode=mode, active_key=active_key, collapsed=collapsed)
 
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)

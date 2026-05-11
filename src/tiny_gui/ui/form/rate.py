@@ -4,6 +4,7 @@ Rate 评分组件
 """
 
 from typing import Optional, Callable, Tuple, Union
+import builtins
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
@@ -92,23 +93,41 @@ class Rate(Component):
         **kwargs
     ):
         self._hovered_value = -1
-
-        super().__init__(**kwargs)
-
-        self._value = max(0, min(value, max_count))
-        self._max = max(1, max_count)
-        self._allow_half = allow_half
-        self._readonly = readonly
         self._color = color or '#f7ba2a'
         self._void_color = void_color or DesignTokens.colors.border_lighter
         self._icon = icon
         self._on_change = on_change
-        self._size = self.convert_enum(size, ComponentSize)
+
+        super().__init__(**kwargs)
+
+        self._max = builtins.max(1, max_count)
+        self._allow_half = allow_half
+        self._readonly = readonly
+        self._value = builtins.max(0, min(value, self._max))
+        self.init_props(size=size)
 
         if not self._readonly:
             self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
             self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
             self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
+
+    @property
+    def max_count(self) -> int:
+        return self._max
+
+    @max_count.setter
+    def max_count(self, value: int):
+        self._max = builtins.max(1, value)
+        self.request_layout()
+
+    @property
+    def size(self) -> ComponentSize:
+        return self._size
+
+    @size.setter
+    def size(self, val):
+        self._size = self.convert_enum(val, ComponentSize)
+        self.request_layout()
 
     @property
     def star_size(self) -> int:
@@ -176,8 +195,8 @@ class Rate(Component):
         active_val = self._hovered_value if self._hovered_value >= 0 else self._value
         step_w = self.star_size + self.gap
 
-        active_rgb = self._hex_to_rgb(self._color) if self._color.startswith('#') else DesignTokens.colors.to_rgb(self._color)
-        void_rgb = self._hex_to_rgb(self._void_color) if self._void_color.startswith('#') else DesignTokens.colors.to_rgb(self._void_color)
+        active_rgb = DesignTokens.hex_to_rgb(self._color) if self._color.startswith('#') else DesignTokens.colors.to_rgb(self._color)
+        void_rgb = DesignTokens.hex_to_rgb(self._void_color) if self._void_color.startswith('#') else DesignTokens.colors.to_rgb(self._void_color)
         active_color = Color.from_tuple(active_rgb)
         void_color = Color.from_tuple(void_rgb)
 
@@ -211,10 +230,6 @@ class Rate(Component):
                 context.draw_text(self._icon, star_rect, font, void_color)
 
     @staticmethod
-    def _hex_to_rgb(hex_color: str) -> tuple:
-        hex_color = hex_color.lstrip('#')
-        return (int(hex_color[0:2], 16), int(hex_color[2:4], 16), int(hex_color[4:6], 16))
-
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()
         return (abs_x <= window_mouse_x < abs_x + self.width and

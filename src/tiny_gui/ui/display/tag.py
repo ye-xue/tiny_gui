@@ -163,19 +163,25 @@ class Tag(Component):
         **kwargs
     ):
         self._hovered_close = False
+        self._on_close = on_close
+        self._light = light
 
         super().__init__(**kwargs)
 
-        self._text = text
-        self._type = self.convert_enum(type, ComponentType)
-        self._size = self.convert_enum(size, ComponentSize)
-        self._closable = closable
-        self._on_close = on_close
-        self._light = light
+        self.init_props(text=text, type=type, size=size, closable=closable)
 
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
+
+    @property
+    def light(self) -> bool:
+        return self._light
+
+    @light.setter
+    def light(self, value: bool):
+        self._light = value
+        self.request_repaint()
 
     @property
     def tag_height(self) -> int:
@@ -255,9 +261,9 @@ class Tag(Component):
         border_hex = colors['border']
         text_hex = colors['text']
 
-        bg_rgb = DesignTokens.colors.to_rgb(bg_hex) if not bg_hex.startswith('#') else self._hex_to_rgb(bg_hex)
-        border_rgb = DesignTokens.colors.to_rgb(border_hex) if not border_hex.startswith('#') else self._hex_to_rgb(border_hex)
-        text_rgb = DesignTokens.colors.to_rgb(text_hex) if not text_hex.startswith('#') else self._hex_to_rgb(text_hex)
+        bg_rgb = DesignTokens.colors.to_rgb(bg_hex) if not bg_hex.startswith('#') else DesignTokens.hex_to_rgb(bg_hex)
+        border_rgb = DesignTokens.colors.to_rgb(border_hex) if not border_hex.startswith('#') else DesignTokens.hex_to_rgb(border_hex)
+        text_rgb = DesignTokens.colors.to_rgb(text_hex) if not text_hex.startswith('#') else DesignTokens.hex_to_rgb(text_hex)
 
         tag_rect = Rect(self.x, self.y, self.width, self.height)
         context.draw_rectangle(
@@ -286,11 +292,6 @@ class Tag(Component):
 
             context.draw_line(cx - s, cy - s, cx + s, cy + s, close_color, 1.5)
             context.draw_line(cx + s, cy - s, cx - s, cy + s, close_color, 1.5)
-
-    @staticmethod
-    def _hex_to_rgb(hex_color: str) -> tuple:
-        hex_color = hex_color.lstrip('#')
-        return (int(hex_color[0:2], 16), int(hex_color[2:4], 16), int(hex_color[4:6], 16))
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()

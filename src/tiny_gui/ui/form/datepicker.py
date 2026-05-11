@@ -80,6 +80,15 @@ class DatePicker(Component):
 
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
 
+    @property
+    def placeholder(self) -> str:
+        return self._placeholder
+
+    @placeholder.setter
+    def placeholder(self, value: str):
+        self._placeholder = value
+        self.request_repaint()
+
     def _get_month_days(self) -> list:
         cal = calendar.Calendar(firstweekday=6)
         weeks = cal.monthdayscalendar(self._view_year, self._view_month)

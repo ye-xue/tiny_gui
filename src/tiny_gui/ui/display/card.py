@@ -74,9 +74,7 @@ class Card(Component):
     ):
         super().__init__(**kwargs)
 
-        self._header = header
-        self._sub_header = sub_header
-        self._shadow = shadow
+        self.init_props(header=header, sub_header=sub_header, shadow=shadow)
         self._padding = padding or DesignTokens.spacing.SPACING_4
         self._header_padding = header_padding or DesignTokens.spacing.SPACING_4
         self._border_radius = border_radius or DesignTokens.border_radius.RADIUS_MD

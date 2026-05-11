@@ -81,12 +81,19 @@ class Avatar(Component):
     ):
         super().__init__(**kwargs)
 
-        self._text = text
-        self._src = src
-        self._size = self.convert_enum(size, ComponentSize)
+        self.init_props(text=text, src=src, size=size)
         self._color = color or DesignTokens.colors.primary
         self._text_color = text_color or '#ffffff'
         self._circle = circle
+
+    @property
+    def circle(self) -> bool:
+        return self._circle
+
+    @circle.setter
+    def circle(self, value: bool):
+        self._circle = value
+        self.request_repaint()
 
     @property
     def avatar_size(self) -> int:
@@ -140,17 +147,12 @@ class Avatar(Component):
             if self._text:
                 display_char = self._text[0] if self._text else ""
                 font = Font(size=self.font_size, weight=700)
-                text_rgb = DesignTokens.colors.to_rgb(self._text_color) if not self._text_color.startswith('#') else self._hex_to_rgb(self._text_color)
+                text_rgb = DesignTokens.colors.to_rgb(self._text_color) if not self._text_color.startswith('#') else DesignTokens.hex_to_rgb(self._text_color)
                 text_color = Color.from_tuple(text_rgb)
 
                 tw, th = context.measure_text(display_char, font) if hasattr(context, 'measure_text') else (self.font_size * 0.6, self.font_size)
                 text_rect = Rect(self.x + (s - tw) / 2, self.y + (s - th) / 2, tw, th)
                 context.draw_text(display_char, text_rect, font, text_color)
-
-    @staticmethod
-    def _hex_to_rgb(hex_color: str) -> tuple:
-        hex_color = hex_color.lstrip('#')
-        return (int(hex_color[0:2], 16), int(hex_color[2:4], 16), int(hex_color[4:6], 16))
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()

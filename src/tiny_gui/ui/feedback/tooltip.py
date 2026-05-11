@@ -70,10 +70,8 @@ class Tooltip(Component):
     ):
         super().__init__(**kwargs)
 
-        self._content = content
+        self.init_props(content=content, position=position, delay=delay)
         self._child = child
-        self._position = self.convert_enum(position, TooltipPosition)
-        self._delay = delay
         self._bg_color = color or '#303133'
         self._text_color = text_color or '#ffffff'
         self._font_size = font_size or DesignTokens.typography.FONT_SIZE_SM

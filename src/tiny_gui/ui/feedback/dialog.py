@@ -61,6 +61,7 @@ class Dialog(Component):
         content: str = "",
         child: Component = None,
         type: Union[DialogType, str] = DialogType.INFO,
+        dialog_type: Union[DialogType, str] = None,
         close_on_click_mask: bool = False,
         close_on_esc: bool = True,
         show_close_button: bool = True,
@@ -74,10 +75,10 @@ class Dialog(Component):
     ):
         super().__init__(**kwargs)
 
-        self._title = title
-        self._content = content
+        actual_type = dialog_type if dialog_type is not None else type
+        self.init_props(title=title, content=content, type=actual_type)
+        self.visible = False
         self._custom_child = child
-        self._type = self.convert_enum(type, DialogType)
         self._close_on_click_mask = close_on_click_mask
         self._close_on_esc = close_on_esc
         self._show_close_button = show_close_button
@@ -104,6 +105,24 @@ class Dialog(Component):
     @type.setter
     def type(self, value: DialogType):
         self._type = self.convert_enum(value, DialogType)
+
+    @property
+    def dialog_type(self) -> DialogType:
+        return self._type
+
+    @dialog_type.setter
+    def dialog_type(self, value):
+        self.type = value
+
+    @property
+    def visible(self) -> bool:
+        if self._modal:
+            return self._modal.visible
+        return self._visible
+
+    @visible.setter
+    def visible(self, value):
+        self._visible = value
 
     @property
     def title(self) -> str:
@@ -235,6 +254,9 @@ class Dialog(Component):
         self._modal.hide()
         self.request_layout()
 
+    def close(self):
+        self.hide()
+
     def is_open(self) -> bool:
         return self._modal.is_open()
 
@@ -251,7 +273,6 @@ class Dialog(Component):
     def _handle_close(self):
         if self._on_close:
             self._on_close()
-        self.hide()
 
     def _handle_key_down(self, event):
         if self._close_on_esc and hasattr(event, 'key') and event.key:

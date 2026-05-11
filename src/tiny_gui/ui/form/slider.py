@@ -95,14 +95,6 @@ class Slider(Component):
     def size(self, val: ComponentSize):
         self._size = self.convert_enum(val, ComponentSize)
 
-    @property
-    def enabled(self) -> bool:
-        return self._enabled
-
-    @enabled.setter
-    def enabled(self, val: bool):
-        self._enabled = val
-
     def __init__(
         self,
         value: float = 0,
@@ -119,19 +111,18 @@ class Slider(Component):
     ):
         self._dragging = False
         self._hovered = False
-
-        super().__init__(**kwargs)
-
         self._min_val = min_val
         self._max_val = max_val
         self._step = step
-        self._value = self._clamp_value(value)
         self._on_change = on_change
         self._show_value = show_value
-        self._size = self.convert_enum(size, ComponentSize)
         self._style = self.convert_enum(style, SliderStyle)
-        self._enabled = enabled
         self._color = color or DesignTokens.colors.primary
+
+        super().__init__(**kwargs)
+
+        self.init_props(size=size, enabled=enabled)
+        self._value = self._clamp_value(value)
 
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
@@ -142,8 +133,26 @@ class Slider(Component):
     def _clamp_value(self, val: float) -> float:
         val = max(self._min_val, min(self._max_val, val))
         if self._step > 0:
-            val = round(val / self._step) * self._step
+            val = math.floor(val / self._step) * self._step
         return val
+
+    @property
+    def show_value(self) -> bool:
+        return self._show_value
+
+    @show_value.setter
+    def show_value(self, value: bool):
+        self._show_value = value
+        self.request_repaint()
+
+    @property
+    def style(self) -> SliderStyle:
+        return self._style
+
+    @style.setter
+    def style(self, value):
+        self._style = self.convert_enum(value, SliderStyle)
+        self.request_layout()
 
     @property
     def track_height(self) -> int:
@@ -292,7 +301,7 @@ class Slider(Component):
 
         thumb_rect = Rect(thumb_x - thumb / 2, thumb_y - thumb / 2, thumb, thumb)
         thumb_fill = Color.from_tuple(thumb_rgb)
-        if self._enabled and not self._dragging and not self._hovered:
+        if self.enabled and not self._dragging and not self._hovered:
             context.draw_rectangle(
                 thumb_rect,
                 fill_color=thumb_fill,
@@ -321,7 +330,7 @@ class Slider(Component):
             context.draw_text(val_text, val_rect, font, text_color)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
-        if not self._enabled and not self._dragging:
+        if not self.enabled and not self._dragging:
             return False
         abs_x, abs_y = self.get_absolute_position()
         return (abs_x <= window_mouse_x < abs_x + self.width and

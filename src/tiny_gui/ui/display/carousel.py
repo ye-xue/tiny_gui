@@ -63,6 +63,24 @@ class Carousel(Component):
     def interval(self, value: float):
         self._interval = value
 
+    @property
+    def show_arrows(self) -> bool:
+        return self._show_arrows
+
+    @show_arrows.setter
+    def show_arrows(self, value: bool):
+        self._show_arrows = value
+        self.request_repaint()
+
+    @property
+    def show_indicators(self) -> bool:
+        return self._show_indicators
+
+    @show_indicators.setter
+    def show_indicators(self, value: bool):
+        self._show_indicators = value
+        self.request_repaint()
+
     def __init__(
         self,
         items: List[Component] = None,
@@ -82,8 +100,7 @@ class Carousel(Component):
 
         self._items = items or []
         self._current_index = max(0, min(current_index, len(self._items) - 1)) if self._items else 0
-        self._autoplay = autoplay
-        self._interval = interval
+        self.init_props(autoplay=autoplay, interval=interval)
         self._show_arrows = show_arrows
         self._show_indicators = show_indicators
         self._on_change = on_change

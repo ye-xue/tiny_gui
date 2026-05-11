@@ -45,12 +45,10 @@ class Message(Component):
         position: Union[MessagePosition, str] = MessagePosition.TOP,
         max_count: int = 5,  # 最大同时显示的消息数量，0表示无限制
         spacing: int = 10,  # 消息之间的间距
-        closable: bool = False,  # 是否显示关闭按钮（默认配置）
-        # 基类参数
+        closable: bool = False,
         renderer=None,
-        padding: int = 10
-    , key=None):
-        super().__init__(key=key, renderer=renderer, padding=padding, spacing=spacing)
+        key=None):
+        super().__init__(key=key, renderer=renderer)
         
         self.duration = duration
         self._position = self.convert_enum(position, MessagePosition)

@@ -96,6 +96,14 @@ class Radio(Component):
     }
 
     @property
+    def value(self) -> str:
+        return self._value
+
+    @value.setter
+    def value(self, val: str):
+        self._value = val
+
+    @property
     def checked(self) -> bool:
         return self._checked
 
@@ -121,14 +129,6 @@ class Radio(Component):
     def size(self, value: ComponentSize):
         self._size = self.convert_enum(value, ComponentSize)
 
-    @property
-    def enabled(self) -> bool:
-        return self._enabled
-
-    @enabled.setter
-    def enabled(self, value: bool):
-        self._enabled = value
-
     def __init__(
         self,
         label: str = "",
@@ -145,19 +145,18 @@ class Radio(Component):
     ):
         self._hovered = False
         self._pressed = False
-
-        super().__init__(**kwargs)
-
         self._label = label
         self._value = value or label
         self._checked = checked
         self._group = group
         self._on_change = on_change
-        self._size = self.convert_enum(size, ComponentSize)
-        self._enabled = enabled
         self._color = color or DesignTokens.colors.primary
         self._custom_dot_size = dot_size
         self._custom_font_size = font_size
+
+        super().__init__(**kwargs)
+
+        self.init_props(size=size, enabled=enabled)
 
         if self._group:
             self._group.register(self)
@@ -275,7 +274,7 @@ class Radio(Component):
             label_y = self.y + (self.height - self.font_size) / 2
             font = Font(size=self.font_size, weight=400)
 
-            if not self._enabled:
+            if not self.enabled:
                 text_color_hex = DesignTokens.colors.text_secondary
             else:
                 text_color_hex = DesignTokens.colors.text_regular
@@ -286,7 +285,7 @@ class Radio(Component):
             context.draw_text(self._label, label_rect, font, text_color)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
-        if not self._enabled:
+        if not self.enabled:
             return False
         abs_x, abs_y = self.get_absolute_position()
         return (abs_x <= window_mouse_x < abs_x + self.width and

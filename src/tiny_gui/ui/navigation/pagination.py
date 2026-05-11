@@ -57,6 +57,15 @@ class Pagination(Component):
         self.request_layout()
 
     @property
+    def show_total(self) -> bool:
+        return self._show_total
+
+    @show_total.setter
+    def show_total(self, value: bool):
+        self._show_total = value
+        self.request_repaint()
+
+    @property
     def _total_pages(self) -> int:
         if self._total <= 0:
             return 1
@@ -73,15 +82,14 @@ class Pagination(Component):
         **kwargs
     ):
         self._hovered_pager = -1
-
-        super().__init__(**kwargs)
-
-        self._total = total
-        self._page_size = page_size
-        self._current = max(1, min(current, self._total_pages))
         self._on_change = on_change
         self._show_total = show_total
         self._pager_count = pager_count
+
+        super().__init__(**kwargs)
+
+        self.init_props(total=total, page_size=page_size)
+        self.current = max(1, min(current, self._total_pages))
 
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)

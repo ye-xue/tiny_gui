@@ -187,12 +187,6 @@ class CheckState(Enum):
 
 # ==================== 下拉选择相关枚举 ====================
 
-class SelectSize(Enum):
-    """下拉选择框尺寸"""
-    SMALL = 'small'
-    DEFAULT = 'default'
-    LARGE = 'large'
-
 
 # ==================== 滑块相关枚举 ====================
 

@@ -47,6 +47,8 @@ class Show(Component):
         self._current_children = []
         self._cleanup_fn = None
         self._is_reactive = False
+        self.padding = 0
+        self.spacing = 0
 
     def _setup_subscription(self):
         if callable(self.when):

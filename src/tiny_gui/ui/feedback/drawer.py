@@ -33,6 +33,19 @@ class Drawer(Component):
     """
 
     @property
+    def visible(self) -> bool:
+        return self._drawer_visible
+
+    @visible.setter
+    def visible(self, value: bool):
+        if hasattr(self, '_drawer_visible') and self._drawer_visible != value:
+            self._drawer_visible = value
+            if hasattr(self, '_root_window'):
+                self.request_repaint()
+        elif not hasattr(self, '_drawer_visible'):
+            self._drawer_visible = value
+
+    @property
     def drawer_visible(self) -> bool:
         return self._drawer_visible
 
@@ -74,18 +87,18 @@ class Drawer(Component):
         **kwargs
     ):
         self._drawer_visible = False
-
-        super().__init__(**kwargs)
-
-        self._title = title
         self._child = child
-        self._direction = self.convert_enum(direction, DrawerDirection)
         self._drawer_width = width
         self._drawer_height = height
         self._show_mask = show_mask
         self._close_on_mask = close_on_mask
         self._on_close = on_close
         self._on_open = on_open
+
+        super().__init__(**kwargs)
+
+        self.init_props(title=title, direction=direction)
+        self.visible = False
 
         if self._child:
             self._child.parent = self
@@ -104,6 +117,12 @@ class Drawer(Component):
         if self._on_close:
             self._on_close()
         self.request_repaint()
+
+    def close(self):
+        self.hide()
+
+    def is_open(self) -> bool:
+        return self._drawer_visible
 
     def _handle_mouse_down(self, event):
         if not self._drawer_visible or not hasattr(event, 'mouse') or not event.mouse:

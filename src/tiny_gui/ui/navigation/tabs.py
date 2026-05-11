@@ -88,14 +88,14 @@ class Tabs(Component):
         **kwargs
     ):
         self._hovered_index = -1
+        self._items = items or []
+        self._on_change = on_change
+        self._color = color or DesignTokens.colors.primary
+        self._active_index = active_index
 
         super().__init__(**kwargs)
 
-        self._items = items or []
-        self._active_index = active_index
-        self._on_change = on_change
-        self._size = self.convert_enum(size, ComponentSize)
-        self._color = color or DesignTokens.colors.primary
+        self.init_props(size=size)
 
         for item in self._items:
             if item.child:

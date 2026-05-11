@@ -28,6 +28,8 @@ class Visible(Component):
         self.when = when
         self._cleanup_fn = None
         self._is_reactive = False
+        self.padding = 0
+        self.spacing = 0
 
         if child:
             self._children.append(child)

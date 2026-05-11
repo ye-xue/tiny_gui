@@ -9,7 +9,7 @@ from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
 from ...theme import DesignTokens
-from ..enums import ComponentSize, SelectSize
+from ..enums import ComponentSize
 
 
 class SelectOption:
@@ -105,14 +105,6 @@ class Select(Component):
         self._size = self.convert_enum(val, ComponentSize)
 
     @property
-    def enabled(self) -> bool:
-        return self._enabled
-
-    @enabled.setter
-    def enabled(self, val: bool):
-        self._enabled = val
-
-    @property
     def dropdown_open(self) -> bool:
         return self._dropdown_open
 
@@ -140,16 +132,15 @@ class Select(Component):
         self._pressed = False
         self._dropdown_open = False
         self._hovered_index = -1
-
-        super().__init__(**kwargs)
-
         self._options = self._normalize_options(options or [])
         self._value = value
         self._placeholder = placeholder
         self._on_change = on_change
-        self._size = self.convert_enum(size, ComponentSize)
-        self._enabled = enabled
         self._color = color or DesignTokens.colors.primary
+
+        super().__init__(**kwargs)
+
+        self.init_props(size=size, enabled=enabled)
 
         self._selected_label = ""
         if value is not None:
@@ -337,7 +328,7 @@ class Select(Component):
         h = self.select_height
         trigger_rect = Rect(self.x, self.y, self.width, h)
 
-        if not self._enabled:
+        if not self.enabled:
             bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)
             border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
             text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
@@ -459,7 +450,7 @@ class Select(Component):
                 context.draw_line(check_x - s * 0.3, check_y + s * 0.8, check_x + s, check_y - s * 0.7, check_color, 1.5)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
-        if not self._enabled:
+        if not self.enabled:
             return False
         abs_x, abs_y = self.get_absolute_position()
         test_height = self.height

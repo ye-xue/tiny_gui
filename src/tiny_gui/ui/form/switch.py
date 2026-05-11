@@ -76,14 +76,6 @@ class Switch(Component):
     def size(self, val: ComponentSize):
         self._size = self.convert_enum(val, ComponentSize)
 
-    @property
-    def enabled(self) -> bool:
-        return self._enabled
-
-    @enabled.setter
-    def enabled(self, val: bool):
-        self._enabled = val
-
     def __init__(
         self,
         value: bool = False,
@@ -99,23 +91,40 @@ class Switch(Component):
     ):
         self._hovered = False
         self._pressed = False
-
-        super().__init__(**kwargs)
-
         self._value = value
         self._label = label
         self._active_text = active_text
         self._inactive_text = inactive_text
         self._on_change = on_change
-        self._size = self.convert_enum(size, ComponentSize)
-        self._enabled = enabled
         self._active_color = active_color or DesignTokens.colors.primary
         self._inactive_color = inactive_color or DesignTokens.colors.border_base
+
+        super().__init__(**kwargs)
+
+        self.init_props(size=size, enabled=enabled)
 
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self.on(EventType.MOUSE_UP, self._handle_mouse_up)
+
+    @property
+    def active_text(self) -> str:
+        return self._active_text
+
+    @active_text.setter
+    def active_text(self, value: str):
+        self._active_text = value
+        self.request_repaint()
+
+    @property
+    def inactive_text(self) -> str:
+        return self._inactive_text
+
+    @inactive_text.setter
+    def inactive_text(self, value: str):
+        self._inactive_text = value
+        self.request_repaint()
 
     @property
     def switch_width(self) -> int:
@@ -245,7 +254,7 @@ class Switch(Component):
             label_y = self.y + (self.height - self.font_size) / 2
             font = Font(size=self.font_size, weight=400)
 
-            if not self._enabled:
+            if not self.enabled:
                 text_color_hex = DesignTokens.colors.text_secondary
             else:
                 text_color_hex = DesignTokens.colors.text_regular
@@ -256,7 +265,7 @@ class Switch(Component):
             context.draw_text(self._label, label_rect, font, text_color)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
-        if not self._enabled:
+        if not self.enabled:
             return False
         abs_x, abs_y = self.get_absolute_position()
         return (abs_x <= window_mouse_x < abs_x + self.width and

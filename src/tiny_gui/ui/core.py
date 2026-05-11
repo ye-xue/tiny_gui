@@ -144,11 +144,6 @@ class Component:
         # 使用平台渲染器（依赖注入）
         self.renderer = renderer or PlatformRenderer()
 
-        # 布局相关
-        self.padding = kwargs.get('padding', 10)
-        self.spacing = kwargs.get('spacing', 10)
-
-        # ✅ 缓存的绝对坐标（相对于窗口客户区），布局后自动更新
         self._absolute_x: float = 0
         self._absolute_y: float = 0
         self._absolute_dirty: bool = True  # 标记绝对坐标是否需要重新计算
@@ -508,6 +503,10 @@ class Component:
                 return enum_class(value.lower())
             except (ValueError, AttributeError):
                 pass
+            try:
+                return enum_class(value.lower().replace('-', '_'))
+            except (ValueError, AttributeError):
+                pass
         valid_values = [e.value for e in enum_class]
         raise ValueError(
             f"'{value}' 不是有效的 {enum_class.__name__} 值。"
@@ -606,7 +605,7 @@ class Component:
     
     def _setup_reactive_subscriptions(self, kwargs):
         """
-        ✅ 初始化时自动绑定响应式属性（委托给外部 bind()）
+        初始化时自动绑定响应式属性（委托给外部 bind()）
 
         遍历构造函数传入的关键字参数：
         - 响应式值（Signal/Computed getter）→ 调用 bind() 创建订阅
@@ -627,6 +626,29 @@ class Component:
                 self._reactive_subscriptions.append(cleanup)
             else:
                 setattr(self, prop_name, value)
+
+    def init_props(self, **kwargs):
+        """
+        子类初始化自身属性的统一入口（响应式安全）
+
+        子类在 super().__init__() 之后调用此方法来设置自己的业务属性。
+        此方法会：
+        - 响应式值（Signal/Computed getter）→ 创建订阅，自动同步
+        - 非响应式值 → 通过 setattr 赋值（触发 property setter）
+        - 事件处理器（on_ 开头）→ 跳过
+
+        遵循参数三层分类原则：业务参数不传给基类 __init__，
+        而是通过此方法由子类自行管理。
+
+        Example:
+            class Button(Component):
+                def __init__(self, text="Button", type=ComponentType.DEFAULT, **kwargs):
+                    super().__init__(**kwargs)
+                    self._pressed = False
+                    self._hovered = False
+                    self.init_props(text=text, type=type, enabled=enabled)
+        """
+        self._setup_reactive_subscriptions(kwargs)
     
     def handle_event(self, event: Event):
         """
