@@ -60,7 +60,7 @@ class Rate(Component):
 
     @max.setter
     def max(self, val: int):
-        self._max = max(1, val)
+        self._max = builtins.max(1, val)
         self.request_layout()
 
     @property

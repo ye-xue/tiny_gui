@@ -19,23 +19,21 @@ class Divider(Component):
         text: str = "", 
         direction: Union[DividerDirection, str] = DividerDirection.HORIZONTAL,
         dashed: bool = False,
-        # ✅ 所有主题参数都可以自定义
         line_width: int = None,
         margin_vertical: int = None,
         margin_horizontal: int = None,
         line_color: str = None,
-        renderer=None,
-        key=None):
-        super().__init__(key=key, renderer=renderer)
+        **kwargs):
         self.text = text
-        self._direction = self.convert_enum(direction, DividerDirection)
-        self.dashed = dashed  # 是否虚线
-        
-        # ✅ 使用传入参数或主题默认值（逻辑像素）
-        self.line_width = line_width if line_width is not None else 1
-        self.margin_vertical = margin_vertical if margin_vertical is not None else DesignTokens.spacing.SPACING_4
-        self.margin_horizontal = margin_horizontal if margin_horizontal is not None else DesignTokens.spacing.SPACING_3
+        self.dashed = dashed
+        self._line_width = line_width
+        self._margin_vertical = margin_vertical
+        self._margin_horizontal = margin_horizontal
         self.custom_line_color = line_color
+
+        super().__init__(**kwargs)
+
+        self.init_props(direction=direction)
 
     @property
     def direction(self) -> DividerDirection:
@@ -45,7 +43,37 @@ class Divider(Component):
     def direction(self, value: Union[DividerDirection, str]):
         self._direction = self.convert_enum(value, DividerDirection)
         self.request_layout()
-    
+
+    @property
+    def line_width(self) -> int:
+        if self._line_width is not None:
+            return self._line_width
+        return 1
+
+    @line_width.setter
+    def line_width(self, value: int):
+        self._line_width = value
+
+    @property
+    def margin_vertical(self) -> int:
+        if self._margin_vertical is not None:
+            return self._margin_vertical
+        return DesignTokens.spacing.SPACING_4
+
+    @margin_vertical.setter
+    def margin_vertical(self, value: int):
+        self._margin_vertical = value
+
+    @property
+    def margin_horizontal(self) -> int:
+        if self._margin_horizontal is not None:
+            return self._margin_horizontal
+        return DesignTokens.spacing.SPACING_3
+
+    @margin_horizontal.setter
+    def margin_horizontal(self, value: int):
+        self._margin_horizontal = value
+
     def get_preferred_size(self) -> Tuple[int, int]:
         """分割线首选大小（逻辑像素）"""
         if self._direction == DividerDirection.HORIZONTAL:

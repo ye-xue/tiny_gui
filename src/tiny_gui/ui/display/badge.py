@@ -76,7 +76,8 @@ class Badge(Component):
     ):
         super().__init__(**kwargs)
 
-        self.init_props(value=value, max=max, dot=dot, hidden=hidden)
+        self._max = max
+        self.init_props(value=value, dot=dot, hidden=hidden)
         self._child = child
         self._color = color or DesignTokens.colors.danger
         self._font_size = font_size or DesignTokens.typography.FONT_SIZE_SM

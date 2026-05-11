@@ -62,12 +62,11 @@ class Breadcrumb(Component):
         **kwargs
     ):
         self._hovered_index = -1
+        self._on_navigate = on_navigate
 
         super().__init__(**kwargs)
 
-        self._items = items or []
-        self._separator = separator
-        self._on_navigate = on_navigate
+        self.init_props(items=items, separator=separator)
 
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)

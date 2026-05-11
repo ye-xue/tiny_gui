@@ -15,6 +15,97 @@ from ..enums import ComponentSize, InputType
 class Input(Component):
     """输入框组件 - 支持多种类型(text/password/textarea)，支持中文输入法，支持主题参数自定义"""
     
+    _SIZE_CONFIG = {
+        ComponentSize.SMALL: {
+            'height': DesignTokens.size.HEIGHT_SMALL,
+            'padding_x': DesignTokens.spacing.SPACING_2,
+            'padding_y': DesignTokens.spacing.SPACING_1,
+            'font_size': DesignTokens.typography.FONT_SIZE_SM,
+        },
+        ComponentSize.DEFAULT: {
+            'height': DesignTokens.size.HEIGHT_DEFAULT,
+            'padding_x': DesignTokens.spacing.SPACING_3,
+            'padding_y': DesignTokens.spacing.SPACING_2,
+            'font_size': DesignTokens.typography.FONT_SIZE_BASE,
+        },
+        ComponentSize.LARGE: {
+            'height': DesignTokens.size.HEIGHT_LARGE,
+            'padding_x': DesignTokens.spacing.SPACING_4,
+            'padding_y': DesignTokens.spacing.SPACING_2,
+            'font_size': DesignTokens.typography.FONT_SIZE_MD,
+        },
+    }
+
+    @property
+    def size(self) -> ComponentSize:
+        return self._size
+
+    @size.setter
+    def size(self, value):
+        self._size = self.convert_enum(value, ComponentSize)
+        self.request_layout()
+
+    @property
+    def input_type(self) -> InputType:
+        return self._input_type
+
+    @input_type.setter
+    def input_type(self, value: Union[InputType, str]):
+        self._input_type = self.convert_enum(value, InputType)
+        self.password = (self._input_type == InputType.PASSWORD)
+        self.multiline = (self._input_type == InputType.TEXTAREA)
+        self.request_repaint()
+
+    @property
+    def input_height(self) -> int:
+        if self._config_height is not None:
+            return self._config_height
+        return self._SIZE_CONFIG[self._size]['height']
+
+    @input_height.setter
+    def input_height(self, value: int):
+        self._config_height = value
+
+    @property
+    def padding_x(self) -> int:
+        if self._padding_x is not None:
+            return self._padding_x
+        return self._SIZE_CONFIG[self._size]['padding_x']
+
+    @padding_x.setter
+    def padding_x(self, value: int):
+        self._padding_x = value
+
+    @property
+    def padding_y(self) -> int:
+        if self._padding_y is not None:
+            return self._padding_y
+        return self._SIZE_CONFIG[self._size]['padding_y']
+
+    @padding_y.setter
+    def padding_y(self, value: int):
+        self._padding_y = value
+
+    @property
+    def font_size(self) -> int:
+        if self._font_size is not None:
+            return self._font_size
+        return self._SIZE_CONFIG[self._size]['font_size']
+
+    @font_size.setter
+    def font_size(self, value: int):
+        self._font_size = value
+
+    @property
+    def border_radius(self) -> int:
+        if self._border_radius is not None:
+            return self._border_radius
+        return DesignTokens.border_radius.RADIUS_SM
+
+    @border_radius.setter
+    def border_radius(self, value: int):
+        self._border_radius = value
+
     def __init__(
         self, 
         text: str = "", 
@@ -22,40 +113,33 @@ class Input(Component):
         font_size: int = None,
         max_length: int = 0,
         on_change: Callable = None,
-        # ✅ 输入类型（使用 InputType 枚举）
         input_type: Union[InputType, str] = InputType.TEXT,
-        # ✅ 组件尺寸（基于ComponentSize枚举）
         size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
-        # ✅ 所有主题参数都可以自定义（优先级高于size）
         height: int = None,
         padding_x: int = None,
         padding_y: int = None,
         border_radius: int = None,
-        renderer=None,
-        key=None):
-        super().__init__(key=key, renderer=renderer)
+        **kwargs):
+        self._input_type = self.convert_enum(input_type, InputType)
+        self.password = (self._input_type == InputType.PASSWORD)
+        self.readonly = False
+        self.multiline = (self._input_type == InputType.TEXTAREA)
 
         self.text = text
         self.placeholder = placeholder
-        self.max_length = max_length  # 0 表示无限制
+        self.max_length = max_length
         self.on_change = on_change
 
-        # ✅ 输入类型处理（使用枚举）
-        self._input_type = self.convert_enum(input_type, InputType)
-        self.password = (self._input_type == InputType.PASSWORD)
-        self.readonly = False  # 可以通过属性设置
-        self.multiline = (self._input_type == InputType.TEXTAREA)
+        self._size = self.convert_enum(size, ComponentSize)
+        self._config_height = height
+        self._padding_x = padding_x
+        self._padding_y = padding_y
+        self._font_size = font_size
+        self._border_radius = border_radius
 
-        # ✅ 根据 ComponentSize 设置默认值
-        size_config = self._get_size_config(size)
-        
-        # ✅ 使用传入参数或主题默认值（逻辑像素）
-        # 优先级：显式参数 > size配置 > 主题默认值
-        self.height = height if height is not None else size_config['height']
-        self.padding_x = padding_x if padding_x is not None else size_config['padding_x']
-        self.padding_y = padding_y if padding_y is not None else size_config['padding_y']
-        self.font_size = font_size if font_size is not None else size_config['font_size']
-        self.border_radius = border_radius if border_radius is not None else DesignTokens.border_radius.RADIUS_SM
+        super().__init__(**kwargs)
+
+        self.init_props(size=size, input_type=input_type)
         
         # 光标位置
         self.cursor_pos = len(str(self.text))
@@ -98,19 +182,6 @@ class Input(Component):
         
         # ✅ 双击/三击由框架合成事件处理，不再需要自行计时
     
-    @property
-    def input_type(self) -> InputType:
-        """获取输入类型（返回 InputType 枚举）"""
-        return self._input_type
-
-    @input_type.setter
-    def input_type(self, value: Union[InputType, str]):
-        """设置输入类型（接受 InputType 枚举或字符串）"""
-        self._input_type = self.convert_enum(value, InputType)
-        self.password = (self._input_type == InputType.PASSWORD)
-        self.multiline = (self._input_type == InputType.TEXTAREA)
-        self.request_repaint()
-
     def on_focus(self):
         """获得焦点时的回调"""
         self.focused = True
@@ -182,34 +253,6 @@ class Input(Component):
         """获取实际文本字符串"""
         return str(self.text)
     
-    def _get_size_config(self, size: Union[ComponentSize, str]) -> dict:
-        """根据 ComponentSize 获取尺寸配置"""
-        size = self.convert_enum(size, ComponentSize)
-
-        # 定义不同尺寸的配置
-        size_configs = {
-            ComponentSize.SMALL: {
-                'height': DesignTokens.size.HEIGHT_SMALL,      # 24
-                'padding_x': DesignTokens.spacing.SPACING_2,   # 8
-                'padding_y': DesignTokens.spacing.SPACING_1,   # 4
-                'font_size': DesignTokens.typography.FONT_SIZE_SM,  # 13
-            },
-            ComponentSize.DEFAULT: {
-                'height': DesignTokens.size.HEIGHT_DEFAULT,    # 32
-                'padding_x': DesignTokens.spacing.SPACING_3,   # 12
-                'padding_y': DesignTokens.spacing.SPACING_2,   # 8
-                'font_size': DesignTokens.typography.FONT_SIZE_BASE,  # 14
-            },
-            ComponentSize.LARGE: {
-                'height': DesignTokens.size.HEIGHT_LARGE,      # 40
-                'padding_x': DesignTokens.spacing.SPACING_4,   # 16
-                'padding_y': DesignTokens.spacing.SPACING_2,   # 8
-                'font_size': DesignTokens.typography.FONT_SIZE_MD,  # 16
-            },
-        }
-        
-        return size_configs.get(size, size_configs[ComponentSize.DEFAULT])
-        
     def _get_display_text(self) -> str:
         """获取显示文本（密码模式下返回掩码）"""
         actual_text = self._get_text()
@@ -225,11 +268,8 @@ class Input(Component):
         self.text = new_text
     
     def get_preferred_size(self) -> Tuple[int, int]:
-        """输入框首选大小（逻辑像素）- 宽度固定，不受内容影响"""
-        # ✅ 使用固定宽度或用户设置的宽度
         width = self.width if hasattr(self, 'width') and self.width > 0 else 200
-        
-        return (width, self.height)  # ✅ 使用实例高度
+        return (width, self.input_height)
     
     def _handle_mouse_down(self, event):
         """处理鼠标点击 - 设置焦点和光标位置"""

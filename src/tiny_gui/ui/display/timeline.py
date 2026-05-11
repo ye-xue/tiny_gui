@@ -63,8 +63,7 @@ class Timeline(Component):
     ):
         super().__init__(**kwargs)
 
-        self._items = items or []
-        self._show_timestamp = show_timestamp
+        self.init_props(items=items, show_timestamp=show_timestamp)
 
     @property
     def show_timestamp(self) -> bool:
@@ -78,6 +77,11 @@ class Timeline(Component):
     @property
     def items(self) -> List[TimelineItem]:
         return self._items
+
+    @items.setter
+    def items(self, value: List[TimelineItem]):
+        self._items = value or []
+        self.request_layout()
 
     def _get_item_height(self, item: TimelineItem) -> float:
         h = DesignTokens.typography.FONT_SIZE_BASE + 8

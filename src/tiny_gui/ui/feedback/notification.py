@@ -74,14 +74,14 @@ class Notification(Component):
         **kwargs
     ):
         self._hovered_close = -1
-
-        super().__init__(**kwargs)
-
         self._items: List[NotificationItem] = []
         self._offset = offset
         self._item_gap = item_gap
         self._max_count = max_count
-        self._position = self.convert_enum(position, NotificationPosition)
+
+        super().__init__(**kwargs)
+
+        self.init_props(position=position)
 
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)

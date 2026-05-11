@@ -92,17 +92,15 @@ class Tree(Component):
         self.scroll_offset = 0
         self.max_scroll = 0
         self._content_size = 0
-
-        super().__init__(**kwargs)
-
-        self._nodes = nodes or []
-        self._indent = indent
         self._on_select = on_select
         self._on_expand = on_expand
         self._row_height = 28
-        self._scrollbar_mode = self.convert_enum(scrollbar_mode, ScrollbarMode)
-
         self.scrollbar = None
+
+        super().__init__(**kwargs)
+
+        self.init_props(nodes=nodes, indent=indent, scrollbar_mode=scrollbar_mode)
+
         if self._scrollbar_mode != ScrollbarMode.NEVER:
             from ..layouts.scrollbar import Scrollbar
             self.scrollbar = Scrollbar(

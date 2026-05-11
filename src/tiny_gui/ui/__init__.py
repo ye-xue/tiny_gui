@@ -47,7 +47,7 @@ from .navigation import (
 from .window import Window
 from .router_view import RouterView
 from .feedback import (
-    Message, Spinner, Modal, Dialog,
+    Message, Spinner, SimpleLoading, DotLoading, Modal, Dialog,
     Tooltip, Popover, Drawer,
     Notification, NotificationItem, Alert,
 )
@@ -90,7 +90,7 @@ __all__ = [
     'Tabs', 'TabItem', 'Steps', 'StepItem', 'Pagination',
 
     # 反馈组件
-    'Message', 'Spinner', 'Modal', 'Dialog',
+    'Message', 'Spinner', 'SimpleLoading', 'DotLoading', 'Modal', 'Dialog',
     'Tooltip', 'Popover', 'Drawer',
     'Notification', 'NotificationItem', 'Alert',
 

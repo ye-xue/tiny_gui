@@ -43,38 +43,26 @@ class Message(Component):
         self,
         duration: int = 3000,
         position: Union[MessagePosition, str] = MessagePosition.TOP,
-        max_count: int = 5,  # 最大同时显示的消息数量，0表示无限制
-        spacing: int = 10,  # 消息之间的间距
+        max_count: int = 5,
+        spacing: int = 10,
         closable: bool = False,
-        renderer=None,
-        key=None):
-        super().__init__(key=key, renderer=renderer)
-        
+        **kwargs):
         self.duration = duration
-        self._position = self.convert_enum(position, MessagePosition)
         self.max_count = max_count
-        self.message_spacing = spacing  # 消息之间的垂直间距
-        self.default_closable = closable  # 默认是否显示关闭按钮
-        
-        # 当前显示的消息列表（按显示顺序）
+        self.message_spacing = spacing
+        self.default_closable = closable
+
         self.active_messages: List[dict] = []
-        
-        # 等待队列
         self.pending_messages: List[dict] = []
-        
-        # 缓存消息组件列表
         self._cached_message_components: List[Component] = []
-        
-        # ✅ 定时器ID计数器（确保每个定时器ID唯一）
         self._timer_id_counter = 0
-        
-        # ✅ 消息ID计数器（用于唯一标识每条消息）
         self._message_id_counter = 0
-        
-        # Z轴管理器
         self.zindex_manager = ZIndexManager()
-        
-        # 注册到Z轴管理器
+
+        super().__init__(**kwargs)
+
+        self.init_props(position=position)
+
         self.zindex_manager.register_component(self, layer_name='message')
     
     @property

@@ -1,24 +1,15 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
-"""
-测试 Button 组件使用 ComponentType 枚举
-展示如何直接使用 Enum 而不需要 .value
-"""
-
-
 from tiny_gui.ui.enums import ComponentType
 from tiny_gui.ui import Button
 
 
+def test_button_default():
+    btn = Button()
+    assert btn.text == "Button"
+    assert btn.type == ComponentType.DEFAULT
+
+
 def test_button_with_enum():
-    """测试 Button 组件使用 ComponentType 枚举"""
-
-    print("=" * 70)
-    print("[BTN] Button + ComponentType 枚举测试")
-    print("=" * 70)
-    print()
-
-    print("1. 使用 Enum 创建按钮：")
     buttons = [
         Button(text="默认", type=ComponentType.DEFAULT),
         Button(text="主要", type=ComponentType.PRIMARY),
@@ -27,39 +18,38 @@ def test_button_with_enum():
         Button(text="危险", type=ComponentType.DANGER),
         Button(text="信息", type=ComponentType.INFO),
     ]
-
-    for btn in buttons:
-        print(f"   [OK] Button('{btn.text}', type={btn.type})")
-    print()
-
-    print("2. 类型安全：")
-    print("   [OK] IDE 会自动提示所有可用的类型")
-    print("   [OK] 编译时检查，避免拼写错误")
-    print()
-
-    print("3. 验证内部存储：")
-    btn_enum = Button(text="Enum类型", type=ComponentType.DANGER)
-    print(f"   传入: ComponentType.DANGER")
-    print(f"   内部存储: {btn_enum.type} (type: {type(btn_enum.type).__name__})")
-    print(f"   是否正确: {btn_enum.type == ComponentType.DANGER}")
-    print()
-
-    print("4. 使用 Enum 进行比较：")
-    buttons_check = [
-        (ComponentType.PRIMARY, Button(text="按钮1", type=ComponentType.PRIMARY)),
-        (ComponentType.SUCCESS, Button(text="按钮2", type=ComponentType.SUCCESS)),
-        (ComponentType.WARNING, Button(text="按钮3", type=ComponentType.WARNING)),
+    expected = [
+        ComponentType.DEFAULT,
+        ComponentType.PRIMARY,
+        ComponentType.SUCCESS,
+        ComponentType.WARNING,
+        ComponentType.DANGER,
+        ComponentType.INFO,
     ]
-
-    for expected_type, btn in buttons_check:
-        is_match = btn.type == expected_type
-        print(f"   [{expected_type.name}] Button('{btn.text}') - 匹配: {is_match}")
-    print()
-
-    print("=" * 70)
-    print("[OK] Button + ComponentType 枚举测试完成！")
-    print("=" * 70)
+    for btn, exp in zip(buttons, expected):
+        assert btn.type == exp
 
 
-if __name__ == "__main__":
-    test_button_with_enum()
+def test_button_with_string():
+    btn = Button(text="主要", type="primary")
+    assert btn.type == ComponentType.PRIMARY
+
+
+def test_button_type_setter():
+    btn = Button(text="按钮", type=ComponentType.DEFAULT)
+    assert btn.type == ComponentType.DEFAULT
+    btn.type = ComponentType.DANGER
+    assert btn.type == ComponentType.DANGER
+
+
+def test_button_internal_storage():
+    btn = Button(text="Enum类型", type=ComponentType.DANGER)
+    assert btn.type == ComponentType.DANGER
+    assert isinstance(btn.type, ComponentType)
+
+
+def test_button_text_setter():
+    btn = Button(text="原始")
+    assert btn.text == "原始"
+    btn.text = "修改"
+    assert btn.text == "修改"

@@ -58,25 +58,15 @@ class DatePicker(Component):
     ):
         self._hovered_cell = None
         self._panel_visible = False
+        self._selected_date = None
+        self._today = datetime.date.today()
+        self._view_year = self._today.year
+        self._view_month = self._today.month
 
         super().__init__(**kwargs)
 
-        self._placeholder = placeholder
         self._on_change = on_change
-        self._selected_date = None
-        self._today = datetime.date.today()
-
-        if value:
-            try:
-                self._selected_date = datetime.datetime.strptime(value, "%Y-%m-%d").date()
-                self._view_year = self._selected_date.year
-                self._view_month = self._selected_date.month
-            except ValueError:
-                self._view_year = self._today.year
-                self._view_month = self._today.month
-        else:
-            self._view_year = self._today.year
-            self._view_month = self._today.month
+        self.init_props(value=value, placeholder=placeholder)
 
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
 

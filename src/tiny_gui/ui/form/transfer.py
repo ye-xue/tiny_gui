@@ -52,6 +52,15 @@ class Transfer(Component):
         self._value = val or []
         self.request_repaint()
 
+    @property
+    def data(self) -> List[TransferItem]:
+        return self._data
+
+    @data.setter
+    def data(self, val: List[TransferItem]):
+        self._data = val or []
+        self.request_layout()
+
     def __init__(
         self,
         data: List[TransferItem] = None,
@@ -63,13 +72,12 @@ class Transfer(Component):
         self._left_checked = set()
         self._right_checked = set()
         self._hovered_item = None
+        self._titles = titles
+        self._on_change = on_change
 
         super().__init__(**kwargs)
 
-        self._data = data or []
-        self._value = value or []
-        self._titles = titles
-        self._on_change = on_change
+        self.init_props(data=data, value=value)
 
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
