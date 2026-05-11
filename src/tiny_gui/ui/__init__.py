@@ -28,7 +28,7 @@ from .enums import (
 from .layouts import (
     Column, Row, SizedBox, Container, ListView,
     Stack, Positioned, Flexible, Expanded, Wrap, Spacer, Center,
-    Scrollbar,
+    Scrollbar, Padding,
 )
 from .form import (
     Input, TextField, Checkbox, Radio, RadioGroup, Switch, Slider,
@@ -60,7 +60,7 @@ __all__ = [
     # 布局组件
     'Column', 'Row', 'SizedBox', 'Container', 'ListView',
     'Stack', 'Positioned', 'Flexible', 'Expanded', 'Wrap', 'Spacer', 'Center',
-    'Scrollbar',
+    'Scrollbar', 'Padding',
 
     # UI 枚举
     'ComponentType', 'ComponentSize', 'DividerDirection',

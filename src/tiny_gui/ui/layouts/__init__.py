@@ -14,6 +14,7 @@ from .wrap import Wrap
 from .spacer import Spacer
 from .center import Center
 from .scrollbar import Scrollbar
+from .padding import Padding
 
 __all__ = [
     'Column',
@@ -29,4 +30,5 @@ __all__ = [
     'Spacer',
     'Center',
     'Scrollbar',
+    'Padding',
 ]

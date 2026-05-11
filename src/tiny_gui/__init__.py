@@ -28,7 +28,7 @@ from .ui import (
 
     Column, Row, SizedBox, Container, ListView,
     Stack, Positioned, Flexible, Expanded, Wrap, Spacer, Center,
-    Scrollbar,
+    Scrollbar, Padding,
 
     Input, TextField, Checkbox, Radio, RadioGroup, Switch, Slider,
     Select, SelectOption, DatePicker, Rate, Transfer, TransferItem,
@@ -92,7 +92,7 @@ __all__ = [
     # 布局组件
     'Column', 'Row', 'SizedBox', 'Container', 'ListView',
     'Stack', 'Positioned', 'Flexible', 'Expanded', 'Wrap', 'Spacer', 'Center',
-    'Scrollbar',
+    'Scrollbar', 'Padding',
 
     # 表单组件
     'Input', 'TextField',
