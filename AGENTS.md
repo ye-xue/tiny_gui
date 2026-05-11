@@ -370,6 +370,221 @@ self._enabled = enabled
 
 ---
 
+### 10. `init_props` 方法规范
+
+`init_props` 是基类提供的统一属性初始化入口，子类在 `super().__init__()` 之后调用。
+
+#### 工作原理
+
+```python
+def init_props(self, **kwargs):
+    self._setup_reactive_subscriptions(kwargs)
+```
+
+- **响应式值（Signal/Computed getter）** → 创建订阅，自动同步
+- **非响应式值** → 通过 `setattr` 赋值（触发 property setter）
+- **事件处理器（`on_` 开头）** → 跳过
+
+#### 使用规则
+
+**1. `init_props` 只传有 property 的参数**
+
+`init_props` 内部通过 `setattr(self, key, value)` 赋值，会触发 property setter。如果子类没有定义对应的 property，`setattr` 会直接创建实例属性（如 `self.size` 而非 `self._size`），导致后续 property 访问失败。
+
+```python
+# ✅ 正确：Rate 有 size property，可以传
+self.init_props(size=size)
+
+# ❌ 错误：Rate 没有 max property（max 与内建冲突），传了会创建 self.max 而非 self._max
+self.init_props(max=max_count, value=value)
+```
+
+**2. 有依赖关系的属性不通过 `init_props` 传递**
+
+当属性 setter 依赖其他属性时（如 `value` setter 依赖 `_max`），必须确保依赖属性先初始化。`init_props` 的参数顺序不可控，因此有依赖的属性应直接赋值：
+
+```python
+# ✅ 正确：先初始化 _max，再设置 _value
+self._max = builtins.max(1, max_count)
+self._value = builtins.max(0, min(value, self._max))
+self.init_props(size=size)
+
+# ❌ 错误：value setter 依赖 self._max，但 max 可能还没设置
+self.init_props(value=value, max=max_count, size=size)
+```
+
+**3. setter 中有条件判断的属性不通过 `init_props` 传递**
+
+当 property setter 有条件判断（如 `Tabs.active_index` 检查 `0 <= idx < len(self._items)`），在初始化阶段条件可能不满足，导致属性未被设置：
+
+```python
+# ✅ 正确：直接赋值 _active_index
+self._active_index = active_index
+self.init_props(size=size)
+
+# ❌ 错误：items 为空时，active_index=0 会被 setter 拒绝（0 < 0 为 False）
+self.init_props(active_index=active_index, size=size)
+```
+
+**4. 与 Python 内建同名的参数不通过 `init_props` 传递**
+
+`max`、`min`、`type`、`id` 等参数名在 `init_props` 的 `**kwargs` 中会覆盖 Python 内建函数，导致后续代码无法调用内建：
+
+```python
+# ✅ 正确：直接赋值，使用 builtins.max 避免歧义
+import builtins
+self._max = builtins.max(1, max_count)
+
+# ❌ 错误：init_props 内部 max 不再是内建函数
+self.init_props(max=max(1, max_count))
+```
+
+#### 完整示例
+
+```python
+class Rate(Component):
+    def __init__(self, value=0, max_count=5, allow_half=False,
+                 readonly=False, size=ComponentSize.DEFAULT, **kwargs):
+        # 私有状态（不需要 property）
+        self._hovered_value = -1
+        self._color = '#f7ba2a'
+
+        super().__init__(**kwargs)
+
+        # 有依赖关系 & 与内建同名 → 直接赋值
+        import builtins
+        self._max = builtins.max(1, max_count)
+        self._allow_half = allow_half
+        self._readonly = readonly
+        self._value = builtins.max(0, min(value, self._max))
+
+        # 无依赖 & 有 property → 通过 init_props
+        self.init_props(size=size)
+```
+
+### 11. Property 定义规范
+
+组件必须为所有 `__init__` 参数提供对应的 property getter/setter，确保外部可以通过 `obj.prop` 访问。
+
+#### 规则
+
+1. **每个构造器参数必须有对应的 property**（除了 `**kwargs` 中的基类参数）
+2. **property setter 应调用 `request_repaint()` 或 `request_layout()`** 触发更新
+3. **枚举类型 property 使用 `convert_enum` 统一转换**
+
+```python
+@property
+def size(self) -> ComponentSize:
+    return self._size
+
+@size.setter
+def size(self, val):
+    self._size = self.convert_enum(val, ComponentSize)
+    self.request_layout()
+```
+
+4. **样式覆盖 property 使用 `None` 表示"使用默认值"**
+
+```python
+@property
+def font_size(self) -> int:
+    if self._font_size is not None:
+        return self._font_size
+    return self._SIZE_CONFIG[self._size]['font_size']
+```
+
+### 12. 反馈组件的 visible 代理模式
+
+Dialog、Drawer 等反馈组件内部持有 Modal/面板状态，需要将基类的 `visible` property 代理到内部状态：
+
+#### 模式
+
+```python
+class Drawer(Component):
+    def __init__(self, ...):
+        super().__init__(**kwargs)
+        self._drawer_visible = False  # 内部状态
+
+    @property
+    def visible(self) -> bool:
+        """代理：返回内部面板的可见状态"""
+        return self._drawer_visible
+
+    @visible.setter
+    def visible(self, value: bool):
+        """代理：同步到内部状态，避免初始化阶段调用 request_repaint"""
+        if hasattr(self, '_drawer_visible') and self._drawer_visible != value:
+            self._drawer_visible = value
+            if hasattr(self, '_root_window'):
+                self.request_repaint()
+        elif not hasattr(self, '_drawer_visible'):
+            self._drawer_visible = value
+```
+
+#### 关键点
+
+- **基类 `__init__` 中会执行 `self.visible = True`**，此时子类的 `_drawer_visible` 等内部状态可能还未初始化
+- **setter 中必须用 `hasattr` 检查**避免 `AttributeError`
+- **setter 中必须检查 `_root_window` 是否存在**避免在初始化阶段调用 `request_repaint()` 失败
+- **`show()`/`hide()`/`close()` 方法**是语义化的操作入口，内部修改内部状态
+
+### 13. 数据节点类的 children 默认值规范
+
+MenuItem、TreeNode 等数据节点类的 `children` 参数，默认值应为 `None` 而非 `[]`：
+
+```python
+# ✅ 正确：默认 None，显式传入时才创建列表
+class MenuItem:
+    def __init__(self, key: str, label: str, children: List['MenuItem'] = None):
+        self.children = children  # None 或传入的列表
+
+# ❌ 错误：默认 [] 会导致所有实例共享同一个列表（如果用 [] 做默认值）
+# 且测试通常期望未传入时为 None
+self.children = children or []
+```
+
+**原因**：
+- `None` 明确表示"未传入"，与"传入了空列表"语义不同
+- 避免可变默认参数陷阱
+- 使用 `if item.children:` 判断时，`None` 和 `[]` 都是 falsy，行为一致
+
+### 14. `convert_enum` 字符串转换规则
+
+`convert_enum` 支持以下字符串格式自动转换为枚举值：
+
+| 格式 | 示例 | 说明 |
+|:---|:---|:---|
+| 枚举值原样 | `"primary"` | 直接匹配枚举的 value |
+| kebab-case | `"top-right"` | 自动转换为 `top_right` 再匹配 |
+| 大写 | `"PRIMARY"` | 转换为小写后匹配 |
+
+```python
+# 以下写法等价
+Notification(position="top-right")   # kebab-case
+Notification(position="top_right")   # snake_case
+Notification(position=NotificationPosition.TOP_RIGHT)  # 枚举
+```
+
+### 15. `DesignTokens.hex_to_rgb` 工具方法
+
+颜色转换统一使用 `DesignTokens.hex_to_rgb()`，禁止在组件中重复定义 `_hex_to_rgb`：
+
+```python
+# ✅ 正确：使用 DesignTokens 工具方法
+rgb = DesignTokens.hex_to_rgb('#409EFF')
+
+# ✅ 正确：非 # 开头的颜色名使用 ColorAccessor
+rgb = DesignTokens.colors.to_rgb('primary')
+
+# ❌ 错误：在组件中重复定义 _hex_to_rgb
+@staticmethod
+def _hex_to_rgb(hex_color: str) -> tuple:
+    hex_color = hex_color.lstrip('#')
+    return (int(hex_color[0:2], 16), int(hex_color[2:4], 16), int(hex_color[4:6], 16))
+```
+
+---
+
 ## 开发规范检查清单
 
 ### 平台无关性
@@ -419,6 +634,33 @@ self._enabled = enabled
 - [ ] `_SIZE_CONFIG` 中不硬编码数值，使用 DesignTokens
 - [ ] 构造器参数按约定顺序排列（基类 → 通用 → 样式 → 私有 → 行为 → 子组件）
 
+### init_props 使用
+- [ ] `init_props` 只传有 property 定义的参数
+- [ ] 有依赖关系的属性直接赋值，不通过 `init_props`
+- [ ] setter 中有条件判断的属性直接赋值内部变量，不通过 `init_props`
+- [ ] 与 Python 内建同名的参数（`max`、`min`、`type`）直接赋值，不通过 `init_props`
+
+### Property 定义
+- [ ] 每个构造器参数都有对应的 property getter/setter
+- [ ] property setter 调用 `request_repaint()` 或 `request_layout()` 触发更新
+- [ ] 枚举类型 property 使用 `convert_enum` 统一转换
+- [ ] 样式覆盖 property 使用 `None` 表示"使用默认值"
+
+### 颜色转换
+- [ ] 使用 `DesignTokens.hex_to_rgb()` 转换十六进制颜色
+- [ ] 使用 `DesignTokens.colors.to_rgb()` 转换颜色名称
+- [ ] 不在组件中重复定义 `_hex_to_rgb` 方法
+
+### 数据节点类
+- [ ] `children` 参数默认值为 `None`，不是 `[]`
+- [ ] 使用 `if item.children:` 判断时，`None` 和 `[]` 行为一致
+
+### 反馈组件 visible
+- [ ] 重写 `visible` property 代理到内部面板状态
+- [ ] `visible` setter 中用 `hasattr` 检查避免初始化阶段 `AttributeError`
+- [ ] `visible` setter 中检查 `_root_window` 存在后才调用 `request_repaint()`
+- [ ] 提供 `show()`/`hide()`/`close()` 语义化方法
+
 ---
 
 ## 常见错误
@@ -455,6 +697,65 @@ user32.InvalidateRect(hwnd, None, False)
 
 # 正确
 self.request_repaint()
+```
+
+### init_props 传了没有 property 的参数
+
+```python
+# 错误：Rate 没有 max property，setattr 会创建 self.max 而非 self._max
+self.init_props(max=max_count, value=value)
+# 后续 self._max → AttributeError
+
+# 正确：直接赋值内部变量
+import builtins
+self._max = builtins.max(1, max_count)
+self._value = builtins.max(0, min(value, self._max))
+self.init_props(size=size)
+```
+
+### init_props 中参数名覆盖 Python 内建
+
+```python
+# 错误：init_props(max=...) 中 max 覆盖了内建 max()
+self.init_props(max=max(1, max_count))  # NameError: max is not callable
+
+# 正确：直接赋值，用 builtins.max
+import builtins
+self._max = builtins.max(1, max_count)
+```
+
+### 反馈组件初始化阶段调用 request_repaint
+
+```python
+# 错误：基类 __init__ 执行 self.visible = True，触发 setter 调用 request_repaint
+# 但此时 _root_window 还未初始化 → AttributeError
+@visible.setter
+def visible(self, value):
+    self._drawer_visible = value
+    self.request_repaint()  # AttributeError: '_root_window' not set
+
+# 正确：setter 中检查 _root_window 是否存在
+@visible.setter
+def visible(self, value):
+    if hasattr(self, '_drawer_visible') and self._drawer_visible != value:
+        self._drawer_visible = value
+        if hasattr(self, '_root_window'):
+            self.request_repaint()
+    elif not hasattr(self, '_drawer_visible'):
+        self._drawer_visible = value
+```
+
+### 组件中重复定义 _hex_to_rgb
+
+```python
+# 错误：每个组件都定义自己的 _hex_to_rgb
+@staticmethod
+def _hex_to_rgb(hex_color: str) -> tuple:
+    hex_color = hex_color.lstrip('#')
+    return (int(hex_color[0:2], 16), int(hex_color[2:4], 16), int(hex_color[4:6], 16))
+
+# 正确：使用 DesignTokens 统一工具方法
+rgb = DesignTokens.hex_to_rgb('#409EFF')
 ```
 
 ---
