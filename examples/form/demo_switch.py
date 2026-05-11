@@ -1,0 +1,153 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""
+Switch 开关组件完整功能演示
+展示开关切换、标签、禁用、尺寸等效果
+"""
+from tiny_gui.ui import Window, Column, Row, Text, Switch, SizedBox, Divider, ListView
+from tiny_gui.ui.enums import ComponentSize
+
+
+def create_demo_window():
+    content = Column(
+        children=[
+            Text(text="Switch 开关组件完整演示", font_size=24, bold=True),
+            SizedBox(height=5),
+            Text(text="展示开关切换、标签、禁用、尺寸等效果", type="info", font_size=14),
+            SizedBox(height=30),
+
+            Text(text="1  基础开关", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="点击切换开/关状态", type="info", font_size=12),
+            SizedBox(height=15),
+            Column(
+                children=[
+                    Row(
+                        children=[
+                            Switch(value=True),
+                            SizedBox(width=15),
+                            Text(text="已开启", type="success"),
+                        ]
+                    ),
+                    SizedBox(height=15),
+                    Row(
+                        children=[
+                            Switch(value=False),
+                            SizedBox(width=15),
+                            Text(text="已关闭", type="info"),
+                        ]
+                    ),
+                ],
+                spacing=5,
+            ),
+            SizedBox(height=30),
+
+            Text(text="2  带标签的开关", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="通过 label 参数添加文字标签", type="info", font_size=12),
+            SizedBox(height=15),
+            Column(
+                children=[
+                    Switch(value=True, label="启用通知"),
+                    SizedBox(height=15),
+                    Switch(value=False, label="自动更新"),
+                    SizedBox(height=15),
+                    Switch(value=True, label="深色模式"),
+                ],
+                spacing=5,
+            ),
+            SizedBox(height=30),
+
+            Text(text="3  带文字标签的开关", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="active_text / inactive_text 显示状态文字", type="info", font_size=12),
+            SizedBox(height=15),
+            Column(
+                children=[
+                    Switch(value=True, active_text="开", inactive_text="关"),
+                    SizedBox(height=15),
+                    Switch(value=False, active_text="ON", inactive_text="OFF"),
+                ],
+                spacing=5,
+            ),
+            SizedBox(height=30),
+
+            Text(text="4  禁用状态", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="disabled=True 禁用开关", type="info", font_size=12),
+            SizedBox(height=15),
+            Column(
+                children=[
+                    Switch(value=True, label="已禁用（开启）"),
+                    SizedBox(height=15),
+                    Switch(value=False, label="已禁用（关闭）"),
+                ],
+                spacing=5,
+            ),
+            SizedBox(height=30),
+
+            Text(text="5  不同尺寸", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="三种标准尺寸", type="info", font_size=12),
+            SizedBox(height=15),
+            Column(
+                children=[
+                    Row(
+                        children=[
+                            Switch(value=True, size=ComponentSize.SMALL),
+                            SizedBox(width=15),
+                            Text(text="Small", font_size=12),
+                        ]
+                    ),
+                    SizedBox(height=15),
+                    Row(
+                        children=[
+                            Switch(value=True, size=ComponentSize.DEFAULT),
+                            SizedBox(width=15),
+                            Text(text="Default"),
+                        ]
+                    ),
+                    SizedBox(height=15),
+                    Row(
+                        children=[
+                            Switch(value=True, size=ComponentSize.LARGE),
+                            SizedBox(width=15),
+                            Text(text="Large"),
+                        ]
+                    ),
+                ],
+                spacing=5,
+            ),
+            SizedBox(height=30),
+        ],
+        spacing=10
+    )
+
+    window = Window(
+        title="Switch 开关组件完整演示",
+        width=800,
+        height=800,
+        children=[
+            ListView(padding=20, child=content),
+        ]
+    )
+    return window
+
+
+if __name__ == "__main__":
+    print("=" * 70)
+    print("Switch 开关组件完整演示")
+    print("=" * 70)
+    print()
+    print("演示内容：")
+    print("  1. 基础开关 - 开/关状态")
+    print("  2. 带标签的开关")
+    print("  3. 带文字标签的开关")
+    print("  4. 禁用状态")
+    print("  5. 不同尺寸")
+    print()
+    print("=" * 70)
+    print()
+
+    window = create_demo_window()
+    window.run()

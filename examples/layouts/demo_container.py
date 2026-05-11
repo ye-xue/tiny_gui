@@ -1,0 +1,144 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""
+Container 通用容器组件完整功能演示
+展示背景色、边框、圆角、内边距、固定尺寸等效果
+"""
+from tiny_gui.ui import Window, Column, Row, Text, Container, Button, SizedBox, Divider, ListView
+from tiny_gui.ui.enums import ContainerAlignment
+
+
+def create_demo_window():
+    content = Column(
+        children=[
+            Text(text="Container 通用容器组件完整演示", font_size=24, bold=True),
+            SizedBox(height=5),
+            Text(text="展示背景色、边框、圆角、内边距等效果", type="info", font_size=14),
+            SizedBox(height=30),
+
+            Text(text="1  背景色", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="通过 color 设置背景颜色", type="info", font_size=12),
+            SizedBox(height=15),
+            Row(
+                children=[
+                    Container(width=80, height=80, color="#409EFF", border_radius=4),
+                    SizedBox(width=10),
+                    Container(width=80, height=80, color="#67C23A", border_radius=4),
+                    SizedBox(width=10),
+                    Container(width=80, height=80, color="#E6A23C", border_radius=4),
+                    SizedBox(width=10),
+                    Container(width=80, height=80, color="#F56C6C", border_radius=4),
+                    SizedBox(width=10),
+                    Container(width=80, height=80, color="#909399", border_radius=4),
+                ]
+            ),
+            SizedBox(height=30),
+
+            Text(text="2  边框", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="border_color 和 border_width 控制边框", type="info", font_size=12),
+            SizedBox(height=15),
+            Row(
+                children=[
+                    Container(width=100, height=80, color="#F0F0F0", border_color="#409EFF", border_width=2, border_radius=4),
+                    SizedBox(width=15),
+                    Container(width=100, height=80, color="#F0F0F0", border_color="#67C23A", border_width=3, border_radius=4),
+                    SizedBox(width=15),
+                    Container(width=100, height=80, color="#F0F0F0", border_color="#E6A23C", border_width=1, border_radius=4),
+                ]
+            ),
+            SizedBox(height=30),
+
+            Text(text="3  圆角", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="border_radius 控制圆角大小", type="info", font_size=12),
+            SizedBox(height=15),
+            Row(
+                children=[
+                    Container(width=80, height=80, color="#409EFF", border_radius=4),
+                    SizedBox(width=15),
+                    Container(width=80, height=80, color="#67C23A", border_radius=16),
+                    SizedBox(width=15),
+                    Container(width=80, height=80, color="#E6A23C", border_radius=40),
+                ]
+            ),
+            SizedBox(height=30),
+
+            Text(text="4  内边距", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="padding 控制容器内边距", type="info", font_size=12),
+            SizedBox(height=15),
+            Container(
+                padding=20, color="#F0F0F0", border_color="#DCDFE6", border_width=1, border_radius=4,
+                child=Container(width=100, height=50, color="#409EFF", border_radius=4),
+            ),
+            SizedBox(height=5),
+            Text(text="灰色容器 padding=20，内部蓝色方块", type="info", font_size=12),
+            SizedBox(height=30),
+
+            Text(text="5  子组件对齐", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="alignment 控制子组件在容器中的位置", type="info", font_size=12),
+            SizedBox(height=15),
+            Column(
+                children=[
+                    Text(text="ContainerAlignment.CENTER（居中）", font_size=12),
+                    SizedBox(height=5),
+                    Container(
+                        width=300, height=80, color="#F0F0F0", border_color="#DCDFE6", border_width=1, border_radius=4,
+                        child=Container(width=60, height=40, color="#409EFF", border_radius=4),
+                        alignment=ContainerAlignment.CENTER,
+                    ),
+                    SizedBox(height=10),
+                    Text(text="ContainerAlignment.TOP_LEFT（左上）", font_size=12),
+                    SizedBox(height=5),
+                    Container(
+                        width=300, height=80, color="#F0F0F0", border_color="#DCDFE6", border_width=1, border_radius=4,
+                        child=Container(width=60, height=40, color="#67C23A", border_radius=4),
+                        alignment=ContainerAlignment.TOP_LEFT,
+                    ),
+                    SizedBox(height=10),
+                    Text(text="ContainerAlignment.BOTTOM_RIGHT（右下）", font_size=12),
+                    SizedBox(height=5),
+                    Container(
+                        width=300, height=80, color="#F0F0F0", border_color="#DCDFE6", border_width=1, border_radius=4,
+                        child=Container(width=60, height=40, color="#E6A23C", border_radius=4),
+                        alignment=ContainerAlignment.BOTTOM_RIGHT,
+                    ),
+                ],
+                spacing=5,
+            ),
+            SizedBox(height=30),
+        ],
+        spacing=10
+    )
+
+    window = Window(
+        title="Container 通用容器组件完整演示",
+        width=800,
+        height=900,
+        children=[
+            ListView(padding=20, child=content),
+        ]
+    )
+    return window
+
+
+if __name__ == "__main__":
+    print("=" * 70)
+    print("Container 通用容器组件完整演示")
+    print("=" * 70)
+    print()
+    print("演示内容：")
+    print("  1. 背景色")
+    print("  2. 边框")
+    print("  3. 圆角")
+    print("  4. 内边距")
+    print("  5. 子组件对齐")
+    print()
+    print("=" * 70)
+    print()
+
+    window = create_demo_window()
+    window.run()

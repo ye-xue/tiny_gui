@@ -1,0 +1,155 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""
+Select 下拉选择组件完整功能演示
+展示基础选择、禁用选项、占位文本、不同尺寸等效果
+"""
+from tiny_gui.ui import Window, Column, Row, Text, Select, SelectOption, SizedBox, Divider, ListView
+from tiny_gui.ui.enums import ComponentSize
+
+
+def create_demo_window():
+    content = Column(
+        children=[
+            Text(text="Select 下拉选择组件完整演示", font_size=24, bold=True),
+            SizedBox(height=5),
+            Text(text="展示基础选择、禁用选项、占位文本、不同尺寸等效果", type="info", font_size=14),
+            SizedBox(height=30),
+
+            Text(text="1  基础下拉选择", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="点击展开选项列表", type="info", font_size=12),
+            SizedBox(height=15),
+            Select(
+                options=[
+                    SelectOption("选项 A", "a"),
+                    SelectOption("选项 B", "b"),
+                    SelectOption("选项 C", "c"),
+                ],
+                placeholder="请选择一个选项",
+            ),
+            SizedBox(height=30),
+
+            Text(text="2  简单列表选项", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="直接使用字符串列表", type="info", font_size=12),
+            SizedBox(height=15),
+            Select(
+                options=["苹果", "香蕉", "橘子", "西瓜", "草莓"],
+                placeholder="请选择水果",
+            ),
+            SizedBox(height=30),
+
+            Text(text="3  禁用选项", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="disabled=True 禁用指定选项", type="info", font_size=12),
+            SizedBox(height=15),
+            Select(
+                options=[
+                    SelectOption("可用选项", "a"),
+                    SelectOption("禁用选项", "b", disabled=True),
+                    SelectOption("另一个可用选项", "c"),
+                    SelectOption("已禁用", "d", disabled=True),
+                ],
+                placeholder="请选择",
+            ),
+            SizedBox(height=30),
+
+            Text(text="4  不同尺寸", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="三种标准尺寸", type="info", font_size=12),
+            SizedBox(height=15),
+            Column(
+                children=[
+                    Row(
+                        children=[
+                            Text(text="Small:", font_size=12),
+                            SizedBox(width=10),
+                            Select(
+                                options=["小尺寸"],
+                                size=ComponentSize.SMALL,
+                            ),
+                        ]
+                    ),
+                    SizedBox(height=10),
+                    Row(
+                        children=[
+                            Text(text="Default:"),
+                            SizedBox(width=10),
+                            Select(
+                                options=["默认尺寸"],
+                                size=ComponentSize.DEFAULT,
+                            ),
+                        ]
+                    ),
+                    SizedBox(height=10),
+                    Row(
+                        children=[
+                            Text(text="Large:"),
+                            SizedBox(width=10),
+                            Select(
+                                options=["大尺寸"],
+                                size=ComponentSize.LARGE,
+                            ),
+                        ]
+                    ),
+                ],
+                spacing=5,
+            ),
+            SizedBox(height=30),
+
+            Text(text="5  实际应用场景", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="常见下拉选择场景", type="info", font_size=12),
+            SizedBox(height=15),
+            Column(
+                children=[
+                    Text(text="选择城市：", font_size=14, bold=True),
+                    SizedBox(height=8),
+                    Select(
+                        options=["北京", "上海", "广州", "深圳", "杭州"],
+                        placeholder="请选择城市",
+                    ),
+                    SizedBox(height=15),
+                    Text(text="选择日期：", font_size=14, bold=True),
+                    SizedBox(height=8),
+                    Select(
+                        options=["2024-01", "2024-02", "2024-03", "2024-04"],
+                        placeholder="请选择月份",
+                    ),
+                ],
+                spacing=5,
+            ),
+            SizedBox(height=30),
+        ],
+        spacing=10
+    )
+
+    window = Window(
+        title="Select 下拉选择组件完整演示",
+        width=800,
+        height=800,
+        children=[
+            ListView(padding=20, child=content),
+        ]
+    )
+    return window
+
+
+if __name__ == "__main__":
+    print("=" * 70)
+    print("Select 下拉选择组件完整演示")
+    print("=" * 70)
+    print()
+    print("演示内容：")
+    print("  1. 基础下拉选择")
+    print("  2. 简单列表选项")
+    print("  3. 禁用选项")
+    print("  4. 不同尺寸")
+    print("  5. 实际应用场景")
+    print()
+    print("=" * 70)
+    print()
+
+    window = create_demo_window()
+    window.run()

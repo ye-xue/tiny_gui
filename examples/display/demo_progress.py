@@ -1,0 +1,159 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""
+Progress 进度条组件完整功能演示
+展示线性进度条、环形进度条、不确定进度、自定义颜色等效果
+"""
+from tiny_gui.ui import Window, Column, Row, Text, Progress, SizedBox, Divider, ListView, Container
+from tiny_gui.ui.enums import ComponentSize
+
+
+def create_demo_window():
+    content = Column(
+        children=[
+            Text(text="Progress 进度条组件完整演示", font_size=24, bold=True),
+            SizedBox(height=5),
+            Text(text="展示线性进度条、环形进度条、自定义颜色等效果", type="info", font_size=14),
+            SizedBox(height=30),
+
+            Text(text="1  基础线性进度条", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="显示百分比进度", type="info", font_size=12),
+            SizedBox(height=15),
+            Column(
+                children=[
+                    Text(text="完成度 0%"),
+                    Progress(value=0),
+                    SizedBox(height=10),
+                    Text(text="完成度 25%"),
+                    Progress(value=25),
+                    SizedBox(height=10),
+                    Text(text="完成度 50%"),
+                    Progress(value=50),
+                    SizedBox(height=10),
+                    Text(text="完成度 75%"),
+                    Progress(value=75),
+                    SizedBox(height=10),
+                    Text(text="完成度 100%"),
+                    Progress(value=100),
+                ],
+                spacing=5,
+            ),
+            SizedBox(height=30),
+
+            Text(text="2  带百分比文字的进度条", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="show_text=True 显示百分比文字", type="info", font_size=12),
+            SizedBox(height=15),
+            Column(
+                children=[
+                    Progress(value=30, show_text=True),
+                    SizedBox(height=10),
+                    Progress(value=60, show_text=True),
+                    SizedBox(height=10),
+                    Progress(value=90, show_text=True),
+                ],
+                spacing=5,
+            ),
+            SizedBox(height=30),
+
+            Text(text="3  不同尺寸的进度条", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="通过 size 控制粗细", type="info", font_size=12),
+            SizedBox(height=15),
+            Column(
+                children=[
+                    Text(text="小尺寸 (Small)", font_size=12),
+                    Progress(value=50, size=ComponentSize.SMALL),
+                    SizedBox(height=10),
+                    Text(text="默认尺寸 (Default)", font_size=12),
+                    Progress(value=50, size=ComponentSize.DEFAULT),
+                    SizedBox(height=10),
+                    Text(text="大尺寸 (Large)", font_size=12),
+                    Progress(value=50, size=ComponentSize.LARGE),
+                ],
+                spacing=5,
+            ),
+            SizedBox(height=30),
+
+            Text(text="4  自定义颜色", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="通过 color 和 track_color 自定义颜色", type="info", font_size=12),
+            SizedBox(height=15),
+            Column(
+                children=[
+                    Progress(value=60, color="#409EFF", show_text=True),
+                    SizedBox(height=10),
+                    Progress(value=60, color="#67C23A", show_text=True),
+                    SizedBox(height=10),
+                    Progress(value=60, color="#E6A23C", show_text=True),
+                    SizedBox(height=10),
+                    Progress(value=60, color="#F56C6C", show_text=True),
+                ],
+                spacing=5,
+            ),
+            SizedBox(height=30),
+
+            Text(text="5  环形进度条", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="circle=True 切换为环形模式", type="info", font_size=12),
+            SizedBox(height=15),
+            Row(
+                children=[
+                    Progress(value=25, circle=True, show_text=True),
+                    SizedBox(width=20),
+                    Progress(value=50, circle=True, show_text=True),
+                    SizedBox(width=20),
+                    Progress(value=75, circle=True, show_text=True),
+                    SizedBox(width=20),
+                    Progress(value=100, circle=True, show_text=True),
+                ]
+            ),
+            SizedBox(height=30),
+
+            Text(text="6  环形进度条 - 不同尺寸和颜色", font_size=18, bold=True),
+            SizedBox(height=10),
+            SizedBox(height=15),
+            Row(
+                children=[
+                    Progress(value=60, circle=True, show_text=True, size=ComponentSize.SMALL, color="#409EFF"),
+                    SizedBox(width=20),
+                    Progress(value=60, circle=True, show_text=True, size=ComponentSize.DEFAULT, color="#67C23A"),
+                    SizedBox(width=20),
+                    Progress(value=60, circle=True, show_text=True, size=ComponentSize.LARGE, color="#E6A23C"),
+                ]
+            ),
+            SizedBox(height=30),
+        ],
+        spacing=10
+    )
+
+    window = Window(
+        title="Progress 进度条组件完整演示",
+        width=800,
+        height=1000,
+        children=[
+            ListView(padding=20, child=content),
+        ]
+    )
+    return window
+
+
+if __name__ == "__main__":
+    print("=" * 70)
+    print("Progress 进度条组件完整演示")
+    print("=" * 70)
+    print()
+    print("演示内容：")
+    print("  1. 基础线性进度条 - 不同百分比")
+    print("  2. 带百分比文字的进度条")
+    print("  3. 不同尺寸的进度条")
+    print("  4. 自定义颜色")
+    print("  5. 环形进度条")
+    print("  6. 环形进度条 - 尺寸和颜色")
+    print()
+    print("=" * 70)
+    print()
+
+    window = create_demo_window()
+    window.run()

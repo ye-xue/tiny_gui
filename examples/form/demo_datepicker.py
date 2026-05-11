@@ -1,0 +1,103 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""
+DatePicker 日期选择器组件完整功能演示
+展示日期选择、年月切换、选中高亮等效果
+"""
+from tiny_gui.ui import Window, Column, Row, Text, DatePicker, SizedBox, Divider, ListView
+
+
+def create_demo_window():
+    content = Column(
+        children=[
+            Text(text="DatePicker 日期选择器组件完整演示", font_size=24, bold=True),
+            SizedBox(height=5),
+            Text(text="展示日期选择、年月切换、选中高亮等效果", type="info", font_size=14),
+            SizedBox(height=30),
+
+            Text(text="1  基础日期选择", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="点击输入框打开日历面板", type="info", font_size=12),
+            SizedBox(height=15),
+            DatePicker(
+                placeholder="选择日期",
+            ),
+            SizedBox(height=30),
+
+            Text(text="2  带默认值的日期选择", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="通过 value 设置默认选中日期", type="info", font_size=12),
+            SizedBox(height=15),
+            DatePicker(
+                value="2024-06-15",
+                placeholder="选择日期",
+            ),
+            SizedBox(height=30),
+
+            Text(text="3  自定义占位文本", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="通过 placeholder 自定义提示文字", type="info", font_size=12),
+            SizedBox(height=15),
+            DatePicker(
+                placeholder="请选择出生日期",
+            ),
+            SizedBox(height=30),
+
+            Text(text="4  实际应用场景", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="常见日期选择场景", type="info", font_size=12),
+            SizedBox(height=15),
+            Column(
+                children=[
+                    Text(text="出生日期：", font_size=14, bold=True),
+                    SizedBox(height=8),
+                    DatePicker(
+                        placeholder="选择出生日期",
+                    ),
+                    SizedBox(height=15),
+                    Text(text="入职日期：", font_size=14, bold=True),
+                    SizedBox(height=8),
+                    DatePicker(
+                        placeholder="选择入职日期",
+                    ),
+                    SizedBox(height=15),
+                    Text(text="会议日期：", font_size=14, bold=True),
+                    SizedBox(height=8),
+                    DatePicker(
+                        placeholder="选择会议日期",
+                    ),
+                ],
+                spacing=5,
+            ),
+            SizedBox(height=30),
+        ],
+        spacing=10
+    )
+
+    window = Window(
+        title="DatePicker 日期选择器组件完整演示",
+        width=800,
+        height=700,
+        children=[
+            ListView(padding=20, child=content),
+        ]
+    )
+    return window
+
+
+if __name__ == "__main__":
+    print("=" * 70)
+    print("DatePicker 日期选择器组件完整演示")
+    print("=" * 70)
+    print()
+    print("演示内容：")
+    print("  1. 基础日期选择")
+    print("  2. 带默认值的日期选择")
+    print("  3. 自定义占位文本")
+    print("  4. 实际应用场景")
+    print()
+    print("=" * 70)
+    print()
+
+    window = create_demo_window()
+    window.run()
