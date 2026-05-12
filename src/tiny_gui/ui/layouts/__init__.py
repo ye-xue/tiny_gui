@@ -15,6 +15,8 @@ from .spacer import Spacer
 from .center import Center
 from .scrollbar import Scrollbar
 from .padding import Padding
+from .grid_view import GridView
+from .align import Align
 
 __all__ = [
     'Column',
@@ -31,4 +33,6 @@ __all__ = [
     'Center',
     'Scrollbar',
     'Padding',
+    'GridView',
+    'Align',
 ]

@@ -158,15 +158,16 @@ window.run()
 | Message | 消息提示 | `Message().success("成功")` |
 | Notification | 通知 | `Notification().info("消息")` |
 | Tooltip | 文字提示 | `Tooltip(target=btn, content="提示")` |
-| Loading | 加载动画 | `Loading(loading=is_loading)` |
+| Loading | 加载包装 | `Loading(loading=True, child=Button(...))` |
+| Spinner | 旋转加载 | `Spinner(size=20)` |
 
 ### 控制流组件
 
 | 组件 | 用途 | 示例 |
 |------|------|------|
 | ForEach | 循环渲染 | `ForEach(data=list, builder=func)` |
-| Conditional | 条件渲染 | `Conditional(condition=bool, child=...)` |
-| SwitchCase | 多分支 | `SwitchCase(value=x, cases={...})` |
+| Show | 条件渲染 | `Show(condition=bool, child=...)` |
+| Match | 多分支 | `Match(value=x, cases={...})` |
 
 ---
 

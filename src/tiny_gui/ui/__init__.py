@@ -28,7 +28,7 @@ from .enums import (
 from .layouts import (
     Column, Row, SizedBox, Container, ListView,
     Stack, Positioned, Flexible, Expanded, Wrap, Spacer, Center,
-    Scrollbar, Padding,
+    Scrollbar, Padding, GridView, Align,
 )
 from .form import (
     Input, TextField, Checkbox, Radio, RadioGroup, Switch, Slider,
@@ -47,7 +47,7 @@ from .navigation import (
 from .window import Window
 from .router_view import RouterView
 from .feedback import (
-    Message, Spinner, SimpleLoading, DotLoading, Modal, Dialog,
+    Message, Spinner, Loading, SimpleLoading, DotLoading, Modal, Dialog,
     Tooltip, Popover, Drawer,
     Notification, NotificationItem, Alert,
 )
@@ -60,7 +60,7 @@ __all__ = [
     # 布局组件
     'Column', 'Row', 'SizedBox', 'Container', 'ListView',
     'Stack', 'Positioned', 'Flexible', 'Expanded', 'Wrap', 'Spacer', 'Center',
-    'Scrollbar', 'Padding',
+    'Scrollbar', 'Padding', 'GridView', 'Align',
 
     # UI 枚举
     'ComponentType', 'ComponentSize', 'DividerDirection',
@@ -90,7 +90,7 @@ __all__ = [
     'Tabs', 'TabItem', 'Steps', 'StepItem', 'Pagination',
 
     # 反馈组件
-    'Message', 'Spinner', 'SimpleLoading', 'DotLoading', 'Modal', 'Dialog',
+    'Message', 'Spinner', 'Loading', 'SimpleLoading', 'DotLoading', 'Modal', 'Dialog',
     'Tooltip', 'Popover', 'Drawer',
     'Notification', 'NotificationItem', 'Alert',
 

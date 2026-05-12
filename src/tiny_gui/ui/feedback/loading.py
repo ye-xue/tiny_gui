@@ -298,14 +298,36 @@ class Spinner(Component, Animatable):
 
     def handle_event(self, event):
         """事件处理 - loading时阻止子组件事件"""
-        # ✅ 如果处于loading状态且有子组件，阻止事件传递
         if self._loading and self._child:
             return False
-        
-        # ✅ 正常状态下，传递给子组件
+
         if self._child:
             return self._child.handle_event(event)
-        
-        # ✅ 没有子组件，使用默认处理
+
         return super().handle_event(event)
+
+
+class Loading(Spinner):
+    """
+    加载包装组件 - Spinner 的便捷别名
+
+    用法与 README 文档一致：
+        Loading(loading=is_loading, child=Button(text="提交"))
+
+    等价于：
+        Spinner(loading=is_loading, child=Button(text="提交"))
+    """
+
+    def __init__(self, child: Component = None, loading: bool = True,
+                 size: int = None, color: str = None, line_width: int = 2,
+                 overlay_opacity: float = 0.5, key=None):
+        super().__init__(
+            child=child,
+            loading=loading,
+            size=size,
+            color=color,
+            line_width=line_width,
+            overlay_opacity=overlay_opacity,
+            key=key
+        )
 

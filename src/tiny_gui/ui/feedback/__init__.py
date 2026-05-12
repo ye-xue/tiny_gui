@@ -5,6 +5,7 @@
 包含：
 - Message: 消息提示（自动消失）
 - Spinner: 旋转加载指示器（可复用）
+- Loading: 加载包装组件（Spinner便捷别名，支持child+loading）
 - SimpleLoading: 简单闪烁加载指示器（高性能）
 - DotLoading: 点阵加载指示器（高性能）
 - Modal: 模态遮罩（Dialog基础）
@@ -17,7 +18,7 @@
 """
 
 from .message import Message
-from .loading import Spinner
+from .loading import Spinner, Loading
 from .simple_loading import SimpleLoading, DotLoading
 from .modal import Modal
 from .dialog import Dialog
@@ -30,6 +31,7 @@ from .alert import Alert
 __all__ = [
     'Message',
     'Spinner',
+    'Loading',
     'SimpleLoading',
     'DotLoading',
     'Modal',
