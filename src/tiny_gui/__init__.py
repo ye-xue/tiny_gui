@@ -21,6 +21,7 @@
 
 from .core import create_signal, create_computed, create_effect, signal, computed, effect, batch, untrack, is_reactive, get_reactive_type, bind
 from .core import TaskPriority, PriorityTask, EventLoop, event_loop
+from .core import run_in_background, BackgroundTask
 from .core import Router, RouteConfig, RouteRecord
 
 from .ui import (
@@ -82,6 +83,9 @@ __all__ = [
     # 事件循环
     'EventLoop', 'event_loop',
     'TaskPriority', 'PriorityTask',
+
+    # 后台任务
+    'run_in_background', 'BackgroundTask',
 
     # 路由系统
     'Router', 'RouteConfig', 'RouteRecord',

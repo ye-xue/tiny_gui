@@ -17,6 +17,7 @@
 - 🖱️ **统一坐标系统** - WindowManager 自动转换鼠标坐标
 - 📊 **Z 轴分层管理** - 统一的组件堆叠层级，渲染与事件一致
 - 🧭 **路由系统** - 页面导航、参数传递、路由守卫、历史记录
+- 🔄 **后台任务** - Web Worker 风格，后台执行耗时操作，结果安全回主线程
 
 ---
 
@@ -73,6 +74,9 @@ python examples/demo_input.py
 
 # 控制流组件演示（If/Show/For/Switch）
 python examples/demo_control_flow.py
+
+# 后台任务演示（run_in_background）⭐
+python examples/core/demo_background.py
 
 # 快速测试
 python examples/quick_test.py
@@ -870,6 +874,55 @@ window = Window(
 )
 ```
 
+### 后台任务 API
+
+```python
+from tiny_gui import run_in_background, BackgroundTask, TaskPriority
+
+# 基本用法：后台执行耗时操作，结果回主线程
+run_in_background(
+    fn=lambda: fetch_data_from_api(),
+    on_complete=lambda data: update_ui(data)
+)
+
+# 带错误处理
+run_in_background(
+    fn=lambda: requests.get(url).json(),
+    on_complete=lambda data: show_data(data),
+    on_error=lambda e: show_error(str(e))
+)
+
+# 支持取消
+def long_task(task):
+    results = []
+    for item in large_list:
+        if task.is_cancelled():
+            return None
+        results.append(process(item))
+    return results
+
+task = run_in_background(
+    fn=lambda t: long_task(t),
+    on_complete=lambda r: update_ui(r),
+    pass_task=True
+)
+task.cancel()  # 请求取消
+
+# 多窗口场景：指定事件循环
+run_in_background(
+    fn=fetch_data,
+    on_complete=update_ui,
+    event_loop=self.event_loop
+)
+
+# 指定优先级
+run_in_background(
+    fn=lambda: preload_data(),
+    on_complete=lambda d: cache_data(d),
+    priority=TaskPriority.LOW
+)
+```
+
 ---
 
 ## 📂 项目结构
@@ -879,6 +932,7 @@ tiny_gui/
 ├── src/tiny_gui/
 │   ├── core/              # 核心模块
 │   │   ├── reactive.py           # SolidJS 风格响应式系统 ⭐
+│   │   ├── background.py          # 后台任务管理 ⭐
 │   │   ├── router.py             # 路由系统
 │   │   ├── timer_manager.py      # 定时器管理
 │   │   └── zindex.py             # Z 轴管理
@@ -896,6 +950,7 @@ tiny_gui/
 │       └── router_view.py # 路由视图组件
 ├── examples/              # 示例代码
 │   ├── demo_solidjs_style.py  # SolidJS 响应式示例 ⭐
+│   ├── demo_background.py     # 后台任务示例 ⭐
 │   ├── demo_reactive_simple.py # 简单响应式示例
 │   ├── demo_router.py         # 路由系统完整示例 ⭐
 │   ├── demo_lifecycle.py      # 生命周期示例
@@ -958,6 +1013,7 @@ Tiny GUI 采用现代化的架构设计：
 6. **响应式组件** - 直接传入 Signal getter，自动订阅和更新 ⭐
 7. **生命周期** - 三阶段管理，资源自动清理
 8. **路由系统** - 页面导航、参数传递、路由守卫、历史记录
+9. **后台任务** - Web Worker 风格后台执行，结果安全回主线程
 
 **核心优势：**
 - ✅ **模块化** - 清晰的目录结构，职责分离

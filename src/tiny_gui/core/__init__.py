@@ -12,6 +12,7 @@ from .timer_manager import TimerManager, timer_manager
 from .event_loop import EventLoop, event_loop, TaskPriority, PriorityTask
 from .animation import AnimationManager, Animatable, AnimationFrame
 from .perf_stats import PerfStats, get_perf_stats
+from .background import run_in_background, BackgroundTask
 
 __all__ = [
     # SolidJS 风格响应式系统
@@ -66,4 +67,8 @@ __all__ = [
     # ✅ 性能统计
     'PerfStats',        # 性能统计数据收集器
     'get_perf_stats',   # 获取全局性能统计实例
+    
+    # ✅ 后台任务
+    'run_in_background', # 在后台线程执行耗时函数，结果回主线程
+    'BackgroundTask',    # 后台任务句柄（取消/状态查询）
 ]
