@@ -1,5 +1,53 @@
 # Tiny GUI 开发要求
 
+## 文档分工原则
+
+本项目维护两份核心文档，面向不同读者，职责严格分离：
+
+| | README.md | AGENTS.md |
+|:---|:---|:---|
+| **读者** | **使用者**（用框架开发应用的人） | **开发者**（给框架写代码的人 / AI Agent） |
+| **核心问题** | "怎么用？" | "怎么写？" |
+| **语气** | 推销式、展示特性 | 约束式、规定规范 |
+| **内容性质** | API 用法、示例代码 | 架构原则、编码规范、禁止事项 |
+
+### README.md 应放的内容
+
+- 项目介绍、核心特性列表
+- 快速开始（安装、Hello World）
+- 组件库一览（有哪些可用）
+- API 用法示例（每个功能 3-5 行简洁示例）
+- 项目结构概览
+- 文档/示例链接
+
+**关键原则：告诉用户"能做什么"和"怎么用"，保持精简。**
+
+### AGENTS.md 应放的内容
+
+- 架构原则（分层约束、职责边界）
+- 编码规范（命名、参数顺序、property 定义）
+- 禁止事项（"严禁"、"不要"、"禁止"）
+- 设计决策（为什么这样设计）
+- 常见陷阱（容易犯的错和正确做法）
+- 内部约定（init_props 规范、Enum 内部存储规范、visible 代理模式）
+
+**关键原则：告诉开发者"必须怎么做"和"不能怎么做"，必须详尽。**
+
+### 不属于任何一份文档的内容
+
+- 详细教程（如响应式系统完整教程）→ 放 `docs/GUIDE_*.md`
+- 速查表（如路由 API 速查）→ 放 `docs/CHEATSHEET_*.md`
+- 内部实现细节（如 `_SIZE_CONFIG` 映射表）→ 只放 AGENTS.md，不放 README
+
+### 判断标准
+
+> **"用户需要知道这个才能用框架吗？"**
+> - 是 → README.md
+> - 否，但开发者需要知道才能写对代码 → AGENTS.md
+> - 都不需要，是深入教程 → docs/GUIDE_*.md
+
+---
+
 ## 架构原则
 
 ### 1. 分层架构与职责分离
@@ -855,3 +903,56 @@ if type == 'primary':  # 容易拼写错误
 4. **重构友好**：修改枚举名称会同步更新所有引用
 5. **代码可读性**：`ComponentType.DANGER` 比 `'danger'` 更有语义
 6. **内部存储一致**：组件内部也存储 Enum，方便比较和判断
+
+### _SIZE_CONFIG 映射规范
+
+组件内部通过 `_SIZE_CONFIG` 字典将 `ComponentSize` 映射到具体尺寸值，**必须基于 DesignTokens**，禁止硬编码：
+
+```python
+_SIZE_CONFIG = {
+    ComponentSize.SMALL: {
+        'height': DesignTokens.size.HEIGHT_SMALL,
+        'font_size': DesignTokens.typography.FONT_SIZE_SM,
+        'padding_x': DesignTokens.spacing.SPACING_2
+    },
+    ComponentSize.DEFAULT: {
+        'height': DesignTokens.size.HEIGHT_DEFAULT,
+        'font_size': DesignTokens.typography.FONT_SIZE_BASE,
+        'padding_x': DesignTokens.spacing.SPACING_3
+    },
+    ComponentSize.LARGE: {
+        'height': DesignTokens.size.HEIGHT_LARGE,
+        'font_size': DesignTokens.typography.FONT_SIZE_MD,
+        'padding_x': DesignTokens.spacing.SPACING_4
+    }
+}
+```
+
+**当前映射值：**
+
+| ComponentSize | height | font_size | padding_x |
+|:---|:---|:---|:---|
+| `SMALL` | 24px | 13px | 8px |
+| `DEFAULT` | 32px | 14px | 12px |
+| `LARGE` | 40px | 16px | 16px |
+
+---
+
+## 响应式组件内部实现规范
+
+### on_property_update 钩子
+
+当响应式属性更新时，基类自动调用 `on_property_update(prop_name, old_value, new_value)`。子类可重写此方法处理缓存清理：
+
+```python
+class Text(Component):
+    def on_property_update(self, prop_name, old_value, new_value):
+        if prop_name == 'text':
+            self._measured_size = None
+            self._lines = []
+        super().on_property_update(prop_name, old_value, new_value)
+```
+
+**规则：**
+- 必须调用 `super().on_property_update()` 确保基类逻辑（`request_repaint`/`request_layout`）正常执行
+- 只在需要清理缓存时重写，不要在 `on_property_update` 中执行副作用
