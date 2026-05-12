@@ -288,13 +288,12 @@ class Window(Component):
         Args:
             child: 要添加的子组件
         """
-        # 调用父类的add_child方法
         super().add_child(child)
         
-        # ✅ 如果子组件有zindex_manager属性，将其注册到窗口的Z轴管理器
-        if hasattr(child, 'zindex_manager') and hasattr(child, 'get_window_manager'):
-            # 对于Message等自带Z轴管理的组件，将它们自己注册到窗口
+        if hasattr(child, 'zindex_manager'):
             self.zindex_manager.register_component(child)
+        elif getattr(child, 'z_index', None) is not None:
+            self.zindex_manager.register_component(child, z_index=child.z_index)
     
     def remove_child(self, child: Component):
         """

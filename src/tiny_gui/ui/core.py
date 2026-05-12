@@ -148,6 +148,8 @@ class Component:
         self._absolute_y: float = 0
         self._absolute_dirty: bool = True  # 标记绝对坐标是否需要重新计算
 
+        self._z_index: Optional[int] = None
+
         # 生命周期状态
         self._is_mounted = False  # 是否已挂载
 
@@ -192,6 +194,28 @@ class Component:
         if value is not None and not isinstance(value, Key):
             value = Key(str(value))
         self._key = value
+
+    @property
+    def z_index(self) -> Optional[int]:
+        return self._z_index
+
+    @z_index.setter
+    def z_index(self, value: Optional[int]):
+        old = self._z_index
+        self._z_index = value
+        if old != value:
+            self._on_z_index_changed(old, value)
+
+    def _on_z_index_changed(self, old_value: Optional[int], new_value: Optional[int]):
+        root = self.get_root_window()
+        if root is None:
+            return
+        zm = root.zindex_manager
+        if old_value is not None and zm.get_z_index(self) is not None:
+            zm.unregister_component(self)
+        if new_value is not None:
+            zm.register_component(self, z_index=new_value)
+        root.request_repaint()
 
     @property
     def children(self) -> list:

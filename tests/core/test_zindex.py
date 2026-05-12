@@ -1,8 +1,10 @@
 """测试 ZIndexManager Z轴层级管理器"""
 
 import pytest
+from unittest.mock import MagicMock, patch
 from tiny_gui.core.zindex import ZIndexManager
 from tiny_gui.theme.tokens import ZIndexTokens
+from tiny_gui.ui.core import Component
 
 
 class TestZIndexManager:
@@ -196,3 +198,94 @@ class TestZIndexManager:
         assert len(layer_100) == 2
         assert len(layer_200) == 1
         assert c2 in layer_200
+
+
+class TestComponentZIndex:
+
+    def test_default_z_index_is_none(self):
+        comp = Component()
+        assert comp.z_index is None
+
+    def test_set_z_index_via_constructor(self):
+        comp = Component(z_index=10)
+        assert comp.z_index == 10
+
+    def test_set_z_index_via_setter(self):
+        comp = Component()
+        comp.z_index = 42
+        assert comp.z_index == 42
+
+    def test_set_z_index_to_none(self):
+        comp = Component(z_index=10)
+        comp.z_index = None
+        assert comp.z_index is None
+
+    def test_z_index_change_triggers_registration(self):
+        comp = Component(z_index=10)
+        mock_root = MagicMock()
+        mock_zm = ZIndexManager()
+        mock_root.zindex_manager = mock_zm
+        mock_root.request_repaint = MagicMock()
+
+        with patch.object(comp, 'get_root_window', return_value=mock_root):
+            comp.z_index = 100
+
+        assert mock_zm.get_z_index(comp) == 100
+
+    def test_z_index_change_from_none_registers(self):
+        comp = Component()
+        mock_root = MagicMock()
+        mock_zm = ZIndexManager()
+        mock_root.zindex_manager = mock_zm
+        mock_root.request_repaint = MagicMock()
+
+        with patch.object(comp, 'get_root_window', return_value=mock_root):
+            comp.z_index = 50
+
+        assert mock_zm.get_z_index(comp) == 50
+
+    def test_z_index_change_to_none_unregisters(self):
+        comp = Component()
+        mock_root = MagicMock()
+        mock_zm = ZIndexManager()
+        mock_root.zindex_manager = mock_zm
+        mock_root.request_repaint = MagicMock()
+
+        with patch.object(comp, 'get_root_window', return_value=mock_root):
+            comp.z_index = 10
+            assert mock_zm.get_z_index(comp) == 10
+            comp.z_index = None
+            assert mock_zm.get_z_index(comp) is None
+
+    def test_z_index_same_value_no_rerender(self):
+        comp = Component(z_index=10)
+        mock_root = MagicMock()
+        mock_zm = ZIndexManager()
+        mock_root.zindex_manager = mock_zm
+        mock_root.request_repaint = MagicMock()
+
+        with patch.object(comp, 'get_root_window', return_value=mock_root):
+            comp.z_index = 10
+
+        mock_root.request_repaint.assert_not_called()
+
+    def test_z_index_no_root_window_no_error(self):
+        comp = Component(z_index=10)
+        with patch.object(comp, 'get_root_window', return_value=None):
+            comp.z_index = 20
+        assert comp.z_index == 20
+
+    def test_z_index_re_register_updates_layer(self):
+        comp = Component()
+        mock_root = MagicMock()
+        mock_zm = ZIndexManager()
+        mock_root.zindex_manager = mock_zm
+        mock_root.request_repaint = MagicMock()
+
+        with patch.object(comp, 'get_root_window', return_value=mock_root):
+            comp.z_index = 100
+            assert mock_zm.get_z_index(comp) == 100
+            comp.z_index = 200
+            assert mock_zm.get_z_index(comp) == 200
+            assert len(mock_zm.get_components_at_layer(100)) == 0
+            assert len(mock_zm.get_components_at_layer(200)) == 1
