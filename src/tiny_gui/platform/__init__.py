@@ -80,7 +80,7 @@ def get_renderer_backend() -> str:
     """
     global _current_renderer_backend
     if _current_renderer_backend is None:
-        _current_renderer_backend = os.environ.get('TINY_GUI_RENDERER', 'gdiplus').lower().strip()
+        _current_renderer_backend = os.environ.get('TINY_GUI_RENDERER', 'd2d').lower().strip()
         if _current_renderer_backend not in ('d2d', 'direct2d'):
             _current_renderer_backend = 'gdiplus'
     return _current_renderer_backend
