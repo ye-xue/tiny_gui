@@ -32,30 +32,29 @@ class Window(Component):
         background_color=None,
         renderer=None,
         key=None):
-        super().__init__(key=key, renderer=renderer)
-        self.window_title = title
-        self.window_width = width
-        self.window_height = height
-        self.icon_path = icon_path  # 保存图标路径
         self.hwnd = None
-        self._children = []  # ✅ 私有属性，防止外部直接修改
+        self._children = []
         self.class_name = f"CustomGUI_Window_{id(self)}"
+        self._custom_background = False
         
-        # ✅ 设置窗口大小为自身大小
+        super().__init__(
+            key=key,
+            renderer=renderer,
+            window_title=title,
+            window_width=width,
+            window_height=height,
+            icon_path=icon_path,
+            background_color=background_color,
+        )
+        
         self.width = width
         self.height = height
         
-        # ✅ 设置背景颜色（默认使用主题背景色）
-        if background_color is not None:
-            self.background_color = background_color
-            self._custom_background = True  # 标记为用户自定义
-        else:
-            from ..theme import get_theme_manager
-            
+        if background_color is None:
             self.background_color = DesignTokens.colors.bg_white
-            self._custom_background = False  # 标记为使用主题默认值
+        else:
+            self._custom_background = True
         
-        # ✅ 注册主题变更监听器，自动更新背景色
         self._setup_theme_listener()
         
         # ✅ 初始化Z轴管理器
@@ -93,6 +92,54 @@ class Window(Component):
         if child is not None:
             self.add_child(child)
     
+    @property
+    def window_title(self) -> str:
+        return self._window_title
+
+    @window_title.setter
+    def window_title(self, value: str):
+        self._window_title = value
+        if self.hwnd and hasattr(self, 'wm'):
+            self.wm.set_window_title(self.hwnd, value)
+
+    @property
+    def window_width(self) -> int:
+        return self._window_width
+
+    @window_width.setter
+    def window_width(self, value: int):
+        self._window_width = value
+        self.width = value
+
+    @property
+    def window_height(self) -> int:
+        return self._window_height
+
+    @window_height.setter
+    def window_height(self, value: int):
+        self._window_height = value
+        self.height = value
+
+    @property
+    def icon_path(self) -> Optional[str]:
+        return self._icon_path
+
+    @icon_path.setter
+    def icon_path(self, value: Optional[str]):
+        self._icon_path = value
+        if self.hwnd and hasattr(self, 'wm') and value:
+            self.wm.set_window_icon(self.hwnd, value)
+
+    @property
+    def background_color(self):
+        return self._background_color
+
+    @background_color.setter
+    def background_color(self, value):
+        self._background_color = value
+        if self.hwnd and hasattr(self, 'wm'):
+            self.wm.invalidate_rect(self.hwnd)
+
     @property
     def scale_factor(self) -> float:
         """获取当前窗口的缩放因子"""
@@ -228,11 +275,8 @@ class Window(Component):
         # ✅ 传递逻辑像素给平台层，平台层负责 DPI 转换
         self.wm.set_window_size(self.hwnd, int(width), int(height))
         
-        # 更新内部尺寸（保持逻辑像素）
         self.window_width = width
         self.window_height = height
-        self.width = width
-        self.height = height
     
     def move_to(self, x: int, y: int):
         """
@@ -263,11 +307,8 @@ class Window(Component):
         # ✅ 传递逻辑像素给平台层，平台层负责 DPI 转换
         self.wm.set_window_bounds(self.hwnd, x, y, int(width), int(height))
         
-        # 更新内部尺寸（保持逻辑像素）
         self.window_width = width
         self.window_height = height
-        self.width = width
-        self.height = height
     
     def get_position(self) -> tuple:
         """
@@ -399,12 +440,11 @@ class Window(Component):
             是否成功
         """
         if not self.hwnd or not hasattr(self, 'wm'):
-            print("[WINDOW] Cannot set icon: window not created")
             return False
         
         result = self.wm.set_window_icon(self.hwnd, icon_path)
         if result:
-            self.icon_path = icon_path  # 保存图标路径
+            self.icon_path = icon_path
         return result
     
     def set_opacity(self, opacity: float) -> bool:
@@ -576,11 +616,8 @@ class Window(Component):
         Args:
             color: 颜色值（十六进制字符串或 RGB 元组）
         """
+        self._custom_background = True
         self.background_color = color
-        self._custom_background = True  # 标记为用户自定义
-        # 触发重绘
-        if self.hwnd and hasattr(self, 'wm'):
-            self.wm.invalidate_rect(self.hwnd)
     
     def _setup_theme_listener(self):
         """
@@ -589,14 +626,8 @@ class Window(Component):
         from ..theme import get_theme_manager
         
         def on_theme_changed(theme_name: str):
-            """主题变更回调 - 更新背景色"""
-            # 如果用户没有自定义背景色，则使用主题默认值
             if not getattr(self, '_custom_background', False):
-                # ✅ 使用 bg_white 作为窗口背景色
                 self.background_color = DesignTokens.colors.bg_white
-                # 触发重绘
-                if self.hwnd and hasattr(self, 'wm'):
-                    self.wm.invalidate_rect(self.hwnd)
         
         # 注册监听器
         theme_manager = get_theme_manager()

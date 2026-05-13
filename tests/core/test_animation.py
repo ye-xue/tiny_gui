@@ -200,7 +200,9 @@ class TestAnimationManager:
         am.register(anim)
         am._last_frame_time = 100.0
         am._process_frame()
-        assert anim.frame_count == 0
+        assert anim.frame_count == 1
+        assert anim.last_frame is not None
+        assert anim.last_frame.delta_time <= am._max_delta_per_frame
 
     def test_get_active_count(self):
         am = AnimationManager()

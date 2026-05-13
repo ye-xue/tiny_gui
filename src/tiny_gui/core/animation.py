@@ -41,20 +41,22 @@ class AnimationManager:
     
     特性：
     - 与渲染帧同步，避免不必要的更新
-    - 支持跳帧优化：如果超过目标帧率，跳过中间帧
+    - 支持跳帧优化：如果渲染过载，累积 delta 而非丢弃
     - 统一管理窗口内所有类型的动画（Spinner、过渡动画等）
     - 自动清理已完成的动画
     - 窗口关闭时自动停止所有动画
     """
     
     def __init__(self, window=None):
-        self._window = window  # 关联的窗口
-        self._animatables: List[Animatable] = []  # 所有活跃的动画对象
-        self._target_fps = 60  # 目标帧率
-        self._frame_interval = 1.0 / self._target_fps  # 帧间隔（秒）
-        self._last_frame_time = 0.0  # 上一帧的时间
+        self._window = window
+        self._animatables: List[Animatable] = []
+        self._target_fps = 60
+        self._frame_interval = 1.0 / self._target_fps
+        self._last_frame_time = 0.0
         self._is_running = False
         self._timer_id = None
+        self._accumulated_delta = 0.0
+        self._max_delta_per_frame = 1.0 / 30  # 单帧最大 delta，防止大跳跃
     
     def set_window(self, window):
         """设置关联的窗口"""
@@ -62,33 +64,21 @@ class AnimationManager:
     
     def register(self, animatable: Animatable):
         """
-        注册一个可动画对象
+        注册一个可动画对象（窗口未准备好时也可安全调用）
         
         Args:
             animatable: 实现了Animatable接口的对象
         """
         if animatable not in self._animatables:
-            logger.debug("[AnimationManager] Registering {type(animatable).__name__}")
             self._animatables.append(animatable)
-            # ✅ 如果窗口已准备好，立即启动；否则等待窗口准备好
             if self._window and hasattr(self._window, 'timer_manager'):
                 self._ensure_running()
-        else:
-            logger.debug("[AnimationManager] {type(animatable).__name__} already registered")
     
     def register_pending(self, animatable: Animatable):
         """
-        预注册一个可动画对象（窗口还未准备好时调用）
-        当窗口准备好后，会自动启动动画
-        
-        Args:
-            animatable: 实现了Animatable接口的对象
+        预注册一个可动画对象（register 的别名，向后兼容）
         """
-        if animatable not in self._animatables:
-            self._animatables.append(animatable)
-            # ✅ 如果窗口已准备好且动画未运行，立即启动
-            if self._window and hasattr(self._window, 'timer_manager') and not self._is_running:
-                self._ensure_running()
+        self.register(animatable)
     
     def unregister(self, animatable: Animatable):
         """
@@ -112,34 +102,27 @@ class AnimationManager:
     def start(self):
         """启动动画循环"""
         if self._is_running:
-            logger.debug("[AnimationManager] Already running, skipping start")
             return
         
         if not self._window or not hasattr(self._window, 'timer_manager'):
-            # 窗口还未准备好，延迟启动
-            logger.debug("[AnimationManager] Window not ready, delaying start")
             return
         
-        logger.debug("[AnimationManager] Starting with {len(self._animatables)} animatables")
         self._is_running = True
         self._last_frame_time = time.perf_counter()
+        self._accumulated_delta = 0.0
         
         timer_manager = self._window.timer_manager
         
         def on_frame():
             self._process_frame()
             
-            # 如果还有活跃的动画，继续下一帧
             if self._animatables and self._is_running:
-                # ✅ 计算下一帧的时间，考虑跳帧
                 current_time = time.perf_counter()
                 elapsed = current_time - self._last_frame_time
                 
-                # 如果已经超过帧间隔，立即执行下一帧
                 if elapsed >= self._frame_interval:
-                    self._timer_id = timer_manager.set_timer(on_frame, 1)  # 尽快执行
+                    self._timer_id = timer_manager.set_timer(on_frame, 1)
                 else:
-                    # 否则等待剩余时间
                     wait_time = max(1, int((self._frame_interval - elapsed) * 1000))
                     self._timer_id = timer_manager.set_timer(on_frame, wait_time)
             else:
@@ -163,34 +146,35 @@ class AnimationManager:
     
     def _process_frame(self):
         """处理一帧动画"""
-        import time
         anim_start = time.perf_counter()
         
         current_time = time.perf_counter()
         delta_time = current_time - self._last_frame_time
         self._last_frame_time = current_time
         
-        # ✅ 智能跳帧：如果上一帧渲染时间过长，跳过本帧动画更新
-        if self._window and hasattr(self._window, '_last_frame_render_time'):
-            last_render_time = self._window._last_frame_render_time
-            # 如果上一帧渲染超过16ms（60fps），跳过动画更新
-            if last_render_time > 16:
-                # 仍然更新时间，但不触发动画更新和重绘
-                frame = AnimationFrame(
-                    timestamp=current_time,
-                    delta_time=delta_time
-                )
-                # 只更新时间，不触发on_animation_frame
-                return
+        self._accumulated_delta += delta_time
         
-        # 创建帧数据
-        frame = AnimationFrame(
-            timestamp=current_time,
-            delta_time=delta_time
+        render_overloaded = (
+            self._window
+            and hasattr(self._window, '_last_frame_render_time')
+            and self._window._last_frame_render_time > self._frame_interval * 1000
         )
         
-        # ✅ 更新所有活跃的动画对象
-        # 使用副本遍历，避免在迭代中修改列表
+        if render_overloaded:
+            if self._accumulated_delta < self._frame_interval:
+                return
+        else:
+            if self._accumulated_delta < self._frame_interval * 0.5:
+                return
+        
+        applied_delta = min(self._accumulated_delta, self._max_delta_per_frame)
+        self._accumulated_delta = 0.0
+        
+        frame = AnimationFrame(
+            timestamp=current_time,
+            delta_time=applied_delta
+        )
+        
         active_animatables = [a for a in self._animatables if a.is_animation_active()]
         
         for animatable in active_animatables:
@@ -199,15 +183,12 @@ class AnimationManager:
             except Exception as e:
                 logger.error("[AnimationManager] Error updating animation: %s", e)
         
-        # ✅ 清理不再活跃的动画对象
         self._animatables = [a for a in self._animatables if a.is_animation_active()]
         
-        # ✅ 性能统计：记录动画更新耗时
         anim_time = (time.perf_counter() - anim_start) * 1000
         if self._window and hasattr(self._window, 'perf_stats'):
             self._window.perf_stats.record_animation_frame(anim_time, len(active_animatables))
         
-        # 如果没有活跃的动画了，停止循环
         if not self._animatables:
             self.stop()
     
@@ -223,6 +204,7 @@ class AnimationManager:
         
         self._target_fps = fps
         self._frame_interval = 1.0 / fps
+        self._max_delta_per_frame = 1.0 / max(fps / 2, 15)
     
     def get_active_count(self) -> int:
         """获取当前活跃的动画数量"""
