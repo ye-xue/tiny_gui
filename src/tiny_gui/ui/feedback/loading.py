@@ -277,24 +277,17 @@ class Spinner(Component, Animatable):
                 self._size,
                 self._size
             )
-            pen = Pen(Color(0, 120, 212), self._stroke_width)
-            start_angle = self._rotation_angle
-            sweep_angle = 270
-            
-            context.draw_arc(circle_rect, pen, start_angle, sweep_angle)
+            context.draw_arc(circle_rect, self._animation_frame, 270,
+                            color=Color(0, 120, 212), width=self._line_width)
         elif not self._child:
-            # ✅ 没有子组件，只渲染spinner
             circle_rect = Rect(
                 self.x,
                 self.y,
                 self._size,
                 self._size
             )
-            pen = Pen(Color(0, 120, 212), self._stroke_width)
-            start_angle = self._rotation_angle
-            sweep_angle = 270
-            
-            context.draw_arc(circle_rect, pen, start_angle, sweep_angle)
+            context.draw_arc(circle_rect, self._animation_frame, 270,
+                            color=Color(0, 120, 212), width=self._line_width)
 
     def handle_event(self, event):
         """事件处理 - loading时阻止子组件事件"""
