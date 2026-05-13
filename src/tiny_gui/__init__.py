@@ -71,6 +71,8 @@ from .platform import (
     IRenderer, IGraphicsContext,
     Rect, Color, Font,
     MouseEvent, KeyEvent, WindowEvent,
+    set_renderer_backend,
+    get_renderer_backend,
 )
 
 __all__ = [
@@ -147,4 +149,7 @@ __all__ = [
     'IWindowManager', 'IRenderer', 'IGraphicsContext',
     'Rect', 'Color', 'Font',
     'MouseEvent', 'KeyEvent', 'WindowEvent',
+
+    # 渲染后端控制
+    'set_renderer_backend', 'get_renderer_backend',
 ]
