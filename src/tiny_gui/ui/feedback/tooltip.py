@@ -81,6 +81,7 @@ class Tooltip(Component):
         self._hover_start_time = 0
         self._tooltip_width = 0
         self._tooltip_height = 0
+        self._show_timer_id = None
 
         if self._child:
             self._child.parent = self
@@ -91,32 +92,44 @@ class Tooltip(Component):
 
     def _handle_mouse_enter(self, event):
         self._hover_start_time = time.time()
-        self._check_show_tooltip()
+        self._schedule_show()
 
-    def _check_show_tooltip(self):
-        if not self._visible_tooltip and self._content:
-            elapsed = time.time() - self._hover_start_time
-            if elapsed >= self._delay:
-                self._visible_tooltip = True
-                self._measure_tooltip()
-                self.request_repaint()
-            else:
-                window = self.get_root_window()
-                if window and hasattr(window, 'animation_manager'):
-                    window.animation_manager.register_pending(self)
+    def _schedule_show(self):
+        if self._visible_tooltip or not self._content:
+            return
+
+        window = self.get_root_window()
+        if not window or not hasattr(window, 'timer_manager'):
+            return
+
+        delay_ms = int(self._delay * 1000)
+        self._show_timer_id = window.timer_manager.set_timer(
+            self._on_show_timer, delay_ms
+        )
+
+    def _on_show_timer(self):
+        if self._hover_start_time == 0:
+            return
+        elapsed = time.time() - self._hover_start_time
+        if elapsed >= self._delay and not self._visible_tooltip:
+            self._visible_tooltip = True
+            self._measure_tooltip()
+            self.request_repaint()
+        self._show_timer_id = None
+
+    def _cancel_show_timer(self):
+        if self._show_timer_id is not None:
+            window = self.get_root_window()
+            if window and hasattr(window, 'timer_manager'):
+                window.timer_manager.kill_timer(self._show_timer_id)
+            self._show_timer_id = None
 
     def _handle_mouse_leave(self, event):
         self._hover_start_time = 0
+        self._cancel_show_timer()
         if self._visible_tooltip:
             self._visible_tooltip = False
             self.request_repaint()
-
-    def is_animation_active(self) -> bool:
-        return self._hover_start_time > 0 and not self._visible_tooltip
-
-    def on_animation_frame(self, frame):
-        if self._hover_start_time > 0 and not self._visible_tooltip:
-            self._check_show_tooltip()
 
     def _measure_tooltip(self):
         char_count = len(self._content)

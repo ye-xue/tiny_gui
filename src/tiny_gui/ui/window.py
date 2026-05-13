@@ -233,7 +233,7 @@ class Window(Component):
         self.mount()
         
         # ✅ 注意：不需要在这里调用_ensure_running()
-        # register_pending会在窗口准备好后自动启动动画
+        # register 会在窗口准备好后自动启动动画
         
         # 显示窗口
         self.wm.show_window(self.hwnd)
@@ -1110,13 +1110,14 @@ class Window(Component):
         绘制事件 - Flutter 风格布局系统
         
         流程：
-        1. 获取窗口尺寸（考虑 DPI 缩放）
-        2. 开始绘制
-        3. 清空背景
-        4. 布局所有组件（从根开始）
-        5. 更新绝对坐标缓存
-        6. 渲染所有组件
-        7. 结束绘制
+        1. 处理动画帧（与渲染同步）
+        2. 获取窗口尺寸（考虑 DPI 缩放）
+        3. 开始绘制
+        4. 清空背景
+        5. 布局所有组件（从根开始）
+        6. 更新绝对坐标缓存
+        7. 渲染所有组件
+        8. 结束绘制
         """
         import time
         
@@ -1124,6 +1125,13 @@ class Window(Component):
         timings = {}
         render_count = 0
         render_times = {}
+        
+        if hasattr(self, 'animation_manager'):
+            now = time.perf_counter()
+            last = self.animation_manager._last_frame_time
+            delta = now - last if last > 0 else 0.016
+            self.animation_manager._last_frame_time = now
+            self.animation_manager._process_frame(delta)
         
         t0 = time.perf_counter()
         client_rect = self.renderer.get_client_rect(hwnd)
@@ -1191,7 +1199,7 @@ class Window(Component):
             timings['render_count'] = render_count
         except Exception as e:
             import traceback
-            print(f"\n❌ 渲染异常: {e}")
+            print(f"\n[ERROR] Render exception: {e}")
             traceback.print_exc()
             try:
                 bg_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)

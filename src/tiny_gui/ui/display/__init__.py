@@ -17,6 +17,7 @@ from .table import Table, TableColumn
 from .timeline import Timeline, TimelineItem
 from .tree import Tree, TreeNode
 from .carousel import Carousel
+from .transition import FadeTransition, ScaleTransition, SlideTransition
 
 __all__ = [
     'Button',
@@ -37,4 +38,7 @@ __all__ = [
     'Tree',
     'TreeNode',
     'Carousel',
+    'FadeTransition',
+    'ScaleTransition',
+    'SlideTransition',
 ]

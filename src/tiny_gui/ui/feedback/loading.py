@@ -130,7 +130,7 @@ class Spinner(Component, Animatable):
             self._animation_active = True
             window = self.get_root_window()
             if window and hasattr(window, 'animation_manager'):
-                window.animation_manager.register_pending(self)
+                window.animation_manager.register(self)
         
         # ✅ 传递mount给子组件
         if self._child:
@@ -154,7 +154,7 @@ class Spinner(Component, Animatable):
         self._animation_active = True
         window = self.get_root_window()
         if window and hasattr(window, 'animation_manager'):
-            window.animation_manager.register_pending(self)
+            window.animation_manager.register(self)
     
     def _stop_animation(self):
         """停止动画"""

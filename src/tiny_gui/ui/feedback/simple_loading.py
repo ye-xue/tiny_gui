@@ -36,7 +36,7 @@ class SimpleLoading(Component):
         window = self.get_root_window()
         if window and hasattr(window, 'animation_manager'):
             self._animation_active = True
-            window.animation_manager.register_pending(self)
+            window.animation_manager.register(self)
     
     def get_preferred_size(self):
         """获取首选大小"""

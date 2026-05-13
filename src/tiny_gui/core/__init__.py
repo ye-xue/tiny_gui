@@ -10,7 +10,14 @@ from .focus_manager import FocusManager
 from .zindex import ZIndexManager
 from .timer_manager import TimerManager, timer_manager
 from .event_loop import EventLoop, event_loop, TaskPriority, PriorityTask
-from .animation import AnimationManager, Animatable, AnimationFrame
+from .animation import (
+    AnimationManager, Animatable, AnimationFrame,
+    Curve, LinearCurve, EaseInCurve, EaseOutCurve, EaseInOutCurve,
+    CubicBezierCurve, Curves,
+    Tween, ColorTween,
+    AnimationController,
+    AnimationGroup, ParallelAnimationGroup, SequentialAnimationGroup,
+)
 from .perf_stats import PerfStats, get_perf_stats
 from .background import run_in_background, BackgroundTask
 
@@ -60,9 +67,26 @@ __all__ = [
     'PriorityTask',     # 带优先级的任务封装
     
     # ✅ 动画管理
-    'AnimationManager', # 动画管理器（窗口级别）
-    'Animatable',       # 可动画对象接口
-    'AnimationFrame',   # 动画帧数据
+    'AnimationManager',     # 动画管理器（窗口级别）
+    'Animatable',           # 可动画对象接口
+    'AnimationFrame',       # 动画帧数据
+    'AnimationController',  # 动画控制器（forward/reverse/repeat）
+    'AnimationGroup',       # 动画组基类
+    'ParallelAnimationGroup',  # 并行动画组
+    'SequentialAnimationGroup',  # 顺序动画组
+    
+    # ✅ 缓动曲线
+    'Curve',                # 缓动曲线基类
+    'LinearCurve',          # 线性曲线
+    'EaseInCurve',          # 缓入曲线
+    'EaseOutCurve',         # 缓出曲线
+    'EaseInOutCurve',       # 缓入缓出曲线
+    'CubicBezierCurve',     # 三次贝塞尔曲线
+    'Curves',               # 常用缓动曲线预设
+    
+    # ✅ 补间动画
+    'Tween',                # 值补间（线性插值）
+    'ColorTween',           # 颜色补间（RGB 插值）
     
     # ✅ 性能统计
     'PerfStats',        # 性能统计数据收集器

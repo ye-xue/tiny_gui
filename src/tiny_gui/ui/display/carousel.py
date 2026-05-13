@@ -114,6 +114,19 @@ class Carousel(Component):
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
 
+    def mount(self):
+        super().mount()
+        if self._autoplay and self._items:
+            window = self.get_root_window()
+            if window and hasattr(window, 'animation_manager'):
+                window.animation_manager.register(self)
+
+    def unmount(self):
+        window = self.get_root_window()
+        if window and hasattr(window, 'animation_manager'):
+            window.animation_manager.unregister(self)
+        super().unmount()
+
     def _handle_mouse_move(self, event):
         if not hasattr(event, 'mouse') or not event.mouse:
             return
