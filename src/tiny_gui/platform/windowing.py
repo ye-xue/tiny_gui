@@ -132,15 +132,35 @@ class IWindowManager(ABC):
         pass
 
     @abstractmethod
+    def get_monitor_refresh_rate(self, hwnd) -> int:
+        """获取窗口所在显示器的刷新率(Hz)
+
+        用于计算动画帧间隔，适配不同刷新率的显示器。
+        60Hz→16ms, 120Hz→8ms, 144Hz→7ms
+
+        Args:
+            hwnd: 窗口句柄
+
+        Returns:
+            刷新率(Hz)，如60, 120, 144等
+        """
+        pass
+
+    @abstractmethod
     def schedule_repaint(self, window_handle: Any):
         """
-        调度下一帧重绘（通过SetTimer模拟VSync，16ms间隔，约60fps）
-        
-        模拟Flutter的scheduleFrame()机制：
-        - 不立即重绘，而是启动定时器等待下一个"VSync"
-        - WM_TIMER是最低优先级消息，只有用户事件处理完后才触发
-        - 这确保了"先处理输入，再渲染"的Flutter风格行为
-        
+        调度下一帧重绘（模拟Flutter的scheduleFrame机制）
+
+        Flutter的scheduleFrame()核心设计：
+        1. 不立即重绘，而是向系统请求下一个VSync信号
+        2. VSync到来时才执行动画+渲染
+        3. _hasScheduledFrame防止重复请求
+
+        本实现用SetTimer模拟VSync：
+        - 根据显示器实际刷新率计算帧间隔
+        - WM_TIMER是最低优先级消息，用户事件优先处理
+        - One-shot设计：触发后KillTimer，在_on_paint中按需重新调度
+
         Args:
             window_handle: 窗口句柄
         """
@@ -149,11 +169,11 @@ class IWindowManager(ABC):
     @abstractmethod
     def stop_animation_timer(self, window_handle: Any):
         """
-        停止动画定时器（动画结束时调用）
-        
+        停止动画定时器（动画结束时调用，类似Flutter取消scheduleFrame）
+
         当没有活跃动画时，应调用此方法停止定时器，
         避免不必要的定时器消息占用资源。
-        
+
         Args:
             window_handle: 窗口句柄
         """

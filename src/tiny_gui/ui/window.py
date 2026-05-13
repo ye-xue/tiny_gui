@@ -68,6 +68,10 @@ class Window(Component):
         # ✅ 强制重测标记（用于缩放后强制重新测量文本）
         self._force_remeasure = False
         
+        # ✅ 帧调度标志（类似Flutter的_hasScheduledFrame）
+        # 防止在当前帧未完成时重复调度下一帧
+        self._frame_scheduled = False
+        
         # ✅ 点击合成状态（用于生成 CLICK/DOUBLE_CLICK/TRIPLE_CLICK 事件）
         self._click_count = 0
         self._last_click_time = 0.0
@@ -1215,8 +1219,11 @@ class Window(Component):
             timings['end_paint'] = (time.perf_counter() - t0) * 1000
         
         if has_active_animations:
-            self.wm.schedule_repaint(hwnd)
+            if not self._frame_scheduled:
+                self._frame_scheduled = True
+                self.wm.schedule_repaint(hwnd)
         else:
+            self._frame_scheduled = False
             if hasattr(self.wm, 'stop_animation_timer'):
                 self.wm.stop_animation_timer(hwnd)
         

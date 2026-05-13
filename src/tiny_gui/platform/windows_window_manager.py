@@ -1199,20 +1199,43 @@ class WindowsWindowManager(IWindowManager):
         
         user32.UpdateWindow(window_handle)
 
-    def schedule_repaint(self, window_handle: Any):
-        """调度下一帧重绘（通过SetTimer模拟VSync，16ms间隔，约60fps）
+    def get_monitor_refresh_rate(self, hwnd) -> int:
+        """获取窗口所在显示器的刷新率(Hz)
 
-        模拟Flutter的scheduleFrame()机制：
-        - 不立即重绘，而是请求一个定时器回调
-        - WM_TIMER是最低优先级消息，只有用户事件处理完后才触发
-        - 这确保了"先处理输入，再渲染"的Flutter风格行为
+        使用 GetDeviceCaps(VREFRESH) 查询，适配不同刷新率的显示器。
+        对于多显示器环境，查询窗口所在显示器的刷新率。
+        返回值0或1表示默认刷新率，此时回退到60Hz。
+        """
+        hdc = user32.GetDC(hwnd)
+        if hdc:
+            VREFRESH = 116
+            refresh_rate = gdi32.GetDeviceCaps(hdc, VREFRESH)
+            user32.ReleaseDC(hwnd, hdc)
+            if refresh_rate <= 1:
+                return 60
+            return refresh_rate
+        return 60
+
+    def schedule_repaint(self, window_handle: Any):
+        """调度下一帧重绘（模拟Flutter的scheduleFrame机制）
+
+        Flutter的scheduleFrame()核心设计：
+        1. 不立即重绘，而是向系统请求下一个VSync信号
+        2. VSync到来时才执行动画+渲染
+        3. _hasScheduledFrame防止重复请求
+
+        本实现用SetTimer模拟VSync：
+        - 根据显示器实际刷新率计算帧间隔（60Hz→16ms, 120Hz→8ms, 144Hz→7ms）
+        - WM_TIMER是最低优先级消息，用户事件优先处理
+        - 一次SetTimer只触发一帧，在_on_paint中按需重新调度
         """
         ANIMATION_TIMER_ID = 1
-        FRAME_INTERVAL_MS = 16
-        user32.SetTimer(window_handle, ANIMATION_TIMER_ID, FRAME_INTERVAL_MS, None)
+        refresh_rate = self.get_monitor_refresh_rate(window_handle)
+        frame_interval_ms = max(1000 // refresh_rate, 1)
+        user32.SetTimer(window_handle, ANIMATION_TIMER_ID, frame_interval_ms, None)
 
     def stop_animation_timer(self, window_handle: Any):
-        """停止动画定时器（动画结束时调用）"""
+        """停止动画定时器（动画结束时调用，类似Flutter取消scheduleFrame）"""
         ANIMATION_TIMER_ID = 1
         user32.KillTimer(window_handle, ANIMATION_TIMER_ID)
 
@@ -1598,13 +1621,18 @@ class WindowsWindowManager(IWindowManager):
             
             return 0  # 消息已处理
 
-        # ✅ WM_TIMER = 0x0113 - 动画帧定时器（模拟VSync）
-        # 由 schedule_repaint 通过 SetTimer 启动，16ms间隔
+        # ✅ WM_TIMER = 0x0113 - 动画帧定时器（模拟Flutter的VSync回调）
+        # 由 schedule_repaint 通过 SetTimer 启动，基于显示器刷新率
         # WM_TIMER是最低优先级消息，只有用户事件处理完后才触发
         # 这确保了"先处理输入，再渲染"的Flutter风格行为
-        if msg == 0x0113:
+        # One-shot设计：触发后立即KillTimer，在_on_paint中按需重新调度
+        ANIMATION_TIMER_ID = 1
+        if msg == 0x0113 and wparam == ANIMATION_TIMER_ID:
+            user32.KillTimer(hwnd, ANIMATION_TIMER_ID)
             root = self._root_components.get(hwnd)
             if root and hasattr(root, '_on_paint'):
+                if hasattr(root, '_frame_scheduled'):
+                    root._frame_scheduled = False
                 user32.InvalidateRect(hwnd, None, False)
             return 0
         
