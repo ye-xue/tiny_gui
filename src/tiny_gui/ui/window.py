@@ -1126,12 +1126,13 @@ class Window(Component):
         render_count = 0
         render_times = {}
         
+        has_active_animations = False
         if hasattr(self, 'animation_manager'):
             now = time.perf_counter()
             last = self.animation_manager._last_frame_time
             delta = now - last if last > 0 else 0.016
             self.animation_manager._last_frame_time = now
-            self.animation_manager._process_frame(delta)
+            has_active_animations = self.animation_manager._process_frame(delta)
         
         t0 = time.perf_counter()
         client_rect = self.renderer.get_client_rect(hwnd)
@@ -1212,6 +1213,12 @@ class Window(Component):
             t0 = time.perf_counter()
             self.renderer.end_paint(hwnd, context)
             timings['end_paint'] = (time.perf_counter() - t0) * 1000
+        
+        if has_active_animations:
+            self.wm.schedule_repaint(hwnd)
+        else:
+            if hasattr(self.wm, 'stop_animation_timer'):
+                self.wm.stop_animation_timer(hwnd)
         
         frame_total = (time.perf_counter() - frame_start) * 1000
         timings['total'] = frame_total

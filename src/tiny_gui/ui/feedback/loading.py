@@ -76,7 +76,7 @@ class Spinner(Component, Animatable):
         # 动画状态
         self._animation_frame = 0  # 当前旋转角度（0-359度）
         self._animation_active = False  # 动画是否激活
-        self._rotation_speed = 180.0  # 旋转速度（度/秒）
+        self._rotation_speed = 360.0
 
     @property
     def size(self) -> int:
@@ -120,30 +120,25 @@ class Spinner(Component, Animatable):
     def child(self) -> Optional[Component]:
         return self._child
 
+    @property
+    def virtual_children(self):
+        if self._child:
+            return [self._child]
+        return []
+
     def on_mount(self):
         """组件挂载时自动启动动画"""
-        # ✅ 如果有子组件且处于loading状态，启动动画
         if self._child and self._loading and not self._animation_active:
             self._start_animation()
-        # ✅ 如果没有子组件（独立使用），也启动动画
         elif not self._child and not self._animation_active:
             self._animation_active = True
             window = self.get_root_window()
             if window and hasattr(window, 'animation_manager'):
                 window.animation_manager.register(self)
-        
-        # ✅ 传递mount给子组件
-        if self._child:
-            self._child.on_mount()
     
     def on_unmount(self):
         """组件卸载时自动停止动画"""
         self._stop_animation()
-        
-        # ✅ 传递unmount给子组件
-        if self._child:
-            self._child.on_unmount()
-        
         super().on_unmount()
 
     def _start_animation(self):
@@ -175,22 +170,10 @@ class Spinner(Component, Animatable):
         return self._animation_active and self.visible
     
     def on_animation_frame(self, frame: AnimationFrame):
-        """
-        实现 Animatable 接口 - 在每一帧被调用
-        
-        Args:
-            frame: 动画帧数据，包含时间戳和时间间隔
-        """
         if not self._animation_active:
             return
-        
-        # ✅ 基于时间的动画更新（而非固定步长）
-        # 这样即使跳帧，动画也能保持正确的速度
         delta_degrees = self._rotation_speed * frame.delta_time
         self._animation_frame = (self._animation_frame - delta_degrees) % 360
-        
-        # ✅ 触发重绘（全局调度会合并多次请求）
-        self.request_repaint()
 
     def get_preferred_size(self) -> Tuple[int, int]:
         """返回spinner的首选大小"""
@@ -216,12 +199,6 @@ class Spinner(Component, Animatable):
                 self.height
             )
             
-            # ✅ Spinner 居中显示
-            spinner_width = self._size
-            spinner_height = self._size
-            self._spinner_x = self.x + (self.width - spinner_width) // 2
-            self._spinner_y = self.y + (self.height - spinner_height) // 2
-            
             return size
         else:
             # ✅ 没有子组件，使用原有逻辑
@@ -240,10 +217,7 @@ class Spinner(Component, Animatable):
             return (final_width, final_height)
 
     def render(self, context: IGraphicsContext):
-        """渲染 spinner"""
-        # ✅ 如果有子组件，先渲染子组件（类似Column的做法）
         if self._child:
-            # ✅ 设置绝对坐标：将相对坐标转换为绝对坐标进行渲染
             if hasattr(self, '_absolute_x') and hasattr(self, '_absolute_y'):
                 orig_child_x = self._child.x
                 orig_child_y = self._child.y
@@ -251,43 +225,38 @@ class Spinner(Component, Animatable):
                 self._child._absolute_x = self._absolute_x + orig_child_x
                 self._child._absolute_y = self._absolute_y + orig_child_y
                 
-                # 临时更新为绝对坐标（用于渲染）
                 self._child.x = self._child._absolute_x
                 self._child.y = self._child._absolute_y
                 
                 self._child.render(context)
                 
-                # 恢复相对坐标（保持数据一致性）
                 self._child.x = orig_child_x
                 self._child.y = orig_child_y
             else:
                 self._child.render(context)
         
-        # ✅ 如果处于loading状态且有子组件，渲染遮罩和spinner
         if self._loading and self._child:
-            # 绘制半透明遮罩
-            overlay_rect = Rect(self.x, self.y, self.width, self.height)
+            abs_x = self._absolute_x if hasattr(self, '_absolute_x') else self.x
+            abs_y = self._absolute_y if hasattr(self, '_absolute_y') else self.y
+
+            overlay_rect = Rect(abs_x, abs_y, self.width, self.height)
             overlay_color = Color(255, 255, 255, int(255 * self._overlay_opacity))
             context.draw_rectangle(overlay_rect, overlay_color)
-            
-            # 绘制旋转的圆弧（居中）
-            circle_rect = Rect(
-                self._spinner_x,
-                self._spinner_y,
-                self._size,
-                self._size
-            )
-            context.draw_arc(circle_rect, self._animation_frame, 270,
-                            color=Color(0, 120, 212), width=self._line_width)
+
+            spinner_x = abs_x + (self.width - self._size) / 2
+            spinner_y = abs_y + (self.height - self._size) / 2
+            circle_rect = Rect(spinner_x, spinner_y, self._size, self._size)
+
+            arc_color_rgb = DesignTokens.colors.to_rgb(self._color)
+            arc_color = Color(*arc_color_rgb)
+            context.draw_arc(circle_rect, self._animation_frame, 240,
+                            color=arc_color, width=self._line_width)
         elif not self._child:
-            circle_rect = Rect(
-                self.x,
-                self.y,
-                self._size,
-                self._size
-            )
-            context.draw_arc(circle_rect, self._animation_frame, 270,
-                            color=Color(0, 120, 212), width=self._line_width)
+            circle_rect = Rect(self.x, self.y, self._size, self._size)
+            arc_color_rgb = DesignTokens.colors.to_rgb(self._color)
+            arc_color = Color(*arc_color_rgb)
+            context.draw_arc(circle_rect, self._animation_frame, 240,
+                            color=arc_color, width=self._line_width)
 
     def handle_event(self, event):
         """事件处理 - loading时阻止子组件事件"""

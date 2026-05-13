@@ -130,6 +130,34 @@ class IWindowManager(ABC):
             rect: 需要重绘的区域，None表示整个窗口
         """
         pass
+
+    @abstractmethod
+    def schedule_repaint(self, window_handle: Any):
+        """
+        调度下一帧重绘（通过SetTimer模拟VSync，16ms间隔，约60fps）
+        
+        模拟Flutter的scheduleFrame()机制：
+        - 不立即重绘，而是启动定时器等待下一个"VSync"
+        - WM_TIMER是最低优先级消息，只有用户事件处理完后才触发
+        - 这确保了"先处理输入，再渲染"的Flutter风格行为
+        
+        Args:
+            window_handle: 窗口句柄
+        """
+        pass
+
+    @abstractmethod
+    def stop_animation_timer(self, window_handle: Any):
+        """
+        停止动画定时器（动画结束时调用）
+        
+        当没有活跃动画时，应调用此方法停止定时器，
+        避免不必要的定时器消息占用资源。
+        
+        Args:
+            window_handle: 窗口句柄
+        """
+        pass
     
     @abstractmethod
     def register_window_class(self, class_name: str, 

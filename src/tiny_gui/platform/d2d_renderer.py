@@ -159,6 +159,7 @@ D2D1_FIGURE_BEGIN_FILLED = 0
 D2D1_FIGURE_END_OPEN = 0
 D2D1_FIGURE_END_CLOSED = 1
 D2D1_SWEEP_DIRECTION_CLOCKWISE = 1
+D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE = 0
 D2D1_ARC_SIZE_SMALL = 0
 D2D1_ARC_SIZE_LARGE = 1
 D2D1_CAP_STYLE_FLAT = 0
@@ -925,25 +926,31 @@ class D2DPath(Path):
         d2d_sink_add_line(self._sink, D2D1_POINT_2F(self._s(x), self._s(y)))
 
     def arc_to(self, rect: Rect, start_angle: float, sweep_angle: float):
-        if not self._figure_open:
-            self.move_to(rect.x, rect.y)
-
         cx = rect.x + rect.width / 2
         cy = rect.y + rect.height / 2
         rx = rect.width / 2
         ry = rect.height / 2
 
+        start_rad = math.radians(start_angle)
+        start_x = cx + rx * math.cos(start_rad)
+        start_y = cy + ry * math.sin(start_rad)
+
+        if not self._figure_open:
+            self.move_to(start_x, start_y)
+        else:
+            self.line_to(start_x, start_y)
+
         end_rad = math.radians(start_angle + sweep_angle)
         end_x = cx + rx * math.cos(end_rad)
         end_y = cy + ry * math.sin(end_rad)
 
-        sweep_dir = D2D1_SWEEP_DIRECTION_CLOCKWISE if sweep_angle > 0 else D2D1_SWEEP_DIRECTION_CLOCKWISE
+        sweep_dir = D2D1_SWEEP_DIRECTION_CLOCKWISE if sweep_angle > 0 else D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE
         arc_sz = D2D1_ARC_SIZE_LARGE if abs(sweep_angle) > 180 else D2D1_ARC_SIZE_SMALL
 
         d2d_sink_add_arc(self._sink, D2D1_ARC_SEGMENT(
             D2D1_POINT_2F(self._s(end_x), self._s(end_y)),
             D2D1_SIZE_F(self._s(rx), self._s(ry)),
-            sweep_angle,
+            0.0,
             sweep_dir,
             arc_sz
         ))
@@ -1282,7 +1289,9 @@ class D2DGraphicsContext(IGraphicsContext):
             return
         path = D2DPath(self.dpi_scale)
         path.arc_to(rect, start_angle, sweep_angle)
-        path.close()
+        if path._figure_open:
+            d2d_sink_end_figure(path._sink, D2D1_FIGURE_END_OPEN)
+            path._figure_open = False
         path._finalize()
         try:
             brush = self._get_solid_brush(color)

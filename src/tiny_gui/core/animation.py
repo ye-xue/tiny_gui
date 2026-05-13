@@ -107,18 +107,21 @@ class AnimationManager:
         self.stop()
         self._animatables.clear()
 
-    def _process_frame(self, delta_time: float):
+    def _process_frame(self, delta_time: float) -> bool:
         """
         处理一帧动画（由渲染循环调用）
 
         Args:
             delta_time: 距离上一帧的时间（秒），由渲染循环传入
+
+        Returns:
+            是否仍有活跃动画需要继续渲染
         """
         if not self._is_running:
-            return
+            return False
 
         if self._processing:
-            return
+            return self._is_running
 
         self._processing = True
         try:
@@ -147,6 +150,9 @@ class AnimationManager:
 
             if not self._animatables:
                 self.stop()
+                return False
+
+            return True
         finally:
             self._processing = False
 

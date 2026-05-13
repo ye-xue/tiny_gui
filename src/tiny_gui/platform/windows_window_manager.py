@@ -1197,9 +1197,24 @@ class WindowsWindowManager(IWindowManager):
         else:
             user32.InvalidateRect(window_handle, None, False)
         
-        # ✅ 强制发送 WM_PAINT 消息，确保重绘立即执行
-        # 这对于动画等需要持续重绘的场景很重要
         user32.UpdateWindow(window_handle)
+
+    def schedule_repaint(self, window_handle: Any):
+        """调度下一帧重绘（通过SetTimer模拟VSync，16ms间隔，约60fps）
+
+        模拟Flutter的scheduleFrame()机制：
+        - 不立即重绘，而是请求一个定时器回调
+        - WM_TIMER是最低优先级消息，只有用户事件处理完后才触发
+        - 这确保了"先处理输入，再渲染"的Flutter风格行为
+        """
+        ANIMATION_TIMER_ID = 1
+        FRAME_INTERVAL_MS = 16
+        user32.SetTimer(window_handle, ANIMATION_TIMER_ID, FRAME_INTERVAL_MS, None)
+
+    def stop_animation_timer(self, window_handle: Any):
+        """停止动画定时器（动画结束时调用）"""
+        ANIMATION_TIMER_ID = 1
+        user32.KillTimer(window_handle, ANIMATION_TIMER_ID)
 
     def register_window_class(self, class_name: str,
                               window_proc: Callable = None,
@@ -1582,6 +1597,16 @@ class WindowsWindowManager(IWindowManager):
                 return None
             
             return 0  # 消息已处理
+
+        # ✅ WM_TIMER = 0x0113 - 动画帧定时器（模拟VSync）
+        # 由 schedule_repaint 通过 SetTimer 启动，16ms间隔
+        # WM_TIMER是最低优先级消息，只有用户事件处理完后才触发
+        # 这确保了"先处理输入，再渲染"的Flutter风格行为
+        if msg == 0x0113:
+            root = self._root_components.get(hwnd)
+            if root and hasattr(root, '_on_paint'):
+                user32.InvalidateRect(hwnd, None, False)
+            return 0
         
         # WM_ERASEBKGND = 0x0014 - 背景擦除消息
         # 告诉 Windows 我们自己处理背景，避免闪烁
