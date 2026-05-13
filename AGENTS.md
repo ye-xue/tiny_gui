@@ -214,7 +214,226 @@ class Column(Component):
 - **抽象接口**：平台功能（如窗口管理、渲染）必须通过 `IWindowManager`, `IGraphicsContext` 等接口定义。
 - **逻辑下沉**：复杂的 UI 交互逻辑（如输入法处理、拖拽选择）应尽量在组件层或窗口层实现，而非绑定在特定平台的消息处理中。
 
-### 8. Web 标准事件处理
+### 8. 帧调度与动画系统
+
+框架采用 **Flutter VSync 驱动模型** 实现动画与渲染的帧调度，确保动画流畅的同时不阻塞用户交互。
+
+#### 8.1 整体架构
+
+```
+┌──────────────────────────────────────────────────────────────────┐
+│                    Windows 消息循环                               │
+│                                                                  │
+│  WM_MOUSEMOVE / WM_KEYDOWN / ...   ← 高优先级：用户输入先处理     │
+│       ↓                                                          │
+│  WM_TIMER (0x0113)                 ← 最低优先级：动画帧后处理     │
+│       ↓                                                          │
+│  WM_PAINT (0x000F)                 ← 渲染                       │
+│                                                                  │
+└──────────────────────────────────────────────────────────────────┘
+```
+
+#### 8.2 帧调度流程（模拟 Flutter scheduleFrame）
+
+```
+AnimationController.forward()
+       ↓
+AnimationManager.register(animatable)
+       ↓
+AnimationManager._ensure_running() → Window.request_repaint()
+       ↓
+┌─────────────────────────────────────────────────────┐
+│ Window._on_paint()                                  │
+│                                                     │
+│  1. AnimationManager._process_frame(delta)          │
+│     → 遍历所有活跃 Animatable.on_animation_frame()  │
+│     → 更新动画进度                                   │
+│                                                     │
+│  2. Layout → Paint (组件渲染)                        │
+│                                                     │
+│  3. if has_active_animations:                       │
+│       if not _frame_scheduled:                      │
+│         _frame_scheduled = True                     │
+│         wm.schedule_repaint(hwnd)  ← 请求下一帧     │
+│     else:                                           │
+│       _frame_scheduled = False                      │
+│       wm.stop_animation_timer(hwnd) ← 停止定时器    │
+└─────────────────────────────────────────────────────┘
+       ↓
+┌─────────────────────────────────────────────────────┐
+│ WindowManager.schedule_repaint(hwnd)                │
+│                                                     │
+│  refresh_rate = GetDeviceCaps(VREFRESH)  ← 显示器   │
+│  frame_interval = 1000 / refresh_rate    ← 动态帧率 │
+│  SetTimer(hwnd, TIMER_ID, frame_interval) ← 模拟VSync│
+│                                                     │
+│  60Hz → 16ms | 120Hz → 8ms | 144Hz → 7ms           │
+└─────────────────────────────────────────────────────┘
+       ↓
+┌─────────────────────────────────────────────────────┐
+│ WM_TIMER 到达（模拟 VSync 信号）                     │
+│                                                     │
+│  KillTimer(hwnd, TIMER_ID)  ← One-shot：立即停止    │
+│  _frame_scheduled = False    ← 重置调度标志          │
+│  InvalidateRect(hwnd)        ← 触发 WM_PAINT        │
+└─────────────────────────────────────────────────────┘
+```
+
+#### 8.3 与 Flutter 的对照
+
+| Flutter 概念 | tiny_gui 实现 | 作用 |
+|---|---|---|
+| `SchedulerBinding.scheduleFrame()` | `WindowManager.schedule_repaint(hwnd)` | 请求下一帧 |
+| `_hasScheduledFrame` | `Window._frame_scheduled` | 防止重复调度 |
+| VSync 信号 | `SetTimer` + `WM_TIMER` | 模拟 VSync 时序 |
+| `handleBeginFrame()` | `WM_TIMER` → `InvalidateRect` → `WM_PAINT` | 帧回调 |
+| 显示器刷新率 | `GetDeviceCaps(VREFRESH)` | 动态帧间隔 |
+| `Ticker` | `Animatable` | 动画驱动接口 |
+| `AnimationController` | `AnimationController` | 进度控制器 |
+
+#### 8.4 关键设计原则
+
+- **VSync 驱动**：不立即重绘，而是等待下一个"VSync"（`WM_TIMER`），帧率由显示器刷新率决定
+- **先处理输入，再渲染**：`WM_TIMER` 是 Windows 最低优先级消息，用户输入事件（鼠标/键盘）总是先于动画帧处理
+- **One-shot 定时器**：`WM_TIMER` 触发后立即 `KillTimer`，在 `_on_paint` 中按需重新 `SetTimer`，避免定时器堆积
+- **`_frame_scheduled` 防重复**：当前帧未完成时不会重复调度，类似 Flutter 的 `_hasScheduledFrame`
+- **动态帧间隔**：通过 `GetDeviceCaps(VREFRESH)` 查询显示器实际刷新率，自动适配 60Hz/120Hz/144Hz 等不同显示器
+- **Delta 钳制**：`AnimationManager._MAX_DELTA = 1/15`（~67ms），防止窗口拖拽/挂起恢复后的动画大跳跃
+
+#### 8.5 动画系统类图
+
+```
+Animatable (接口)
+  ├── on_animation_frame(frame: AnimationFrame)
+  └── is_animation_active() -> bool
+
+AnimationController (Animatable)
+  ├── forward() / reverse() / stop() / reset()
+  ├── repeat(times, auto_reverse)
+  ├── value -> float  (缓动后进度 0~1)
+  ├── raw_value -> float  (线性进度 0~1)
+  └── on_start / on_end / on_repeat 回调
+
+AnimationGroup (Animatable)
+  ├── ParallelAnimationGroup  — 并行播放
+  └── SequentialAnimationGroup — 顺序播放
+
+AnimationManager (窗口级)
+  ├── register(animatable) / unregister(animatable)
+  ├── _process_frame(delta) -> bool
+  ├── has_active_animations() -> bool
+  └── cleanup()  — 窗口关闭时调用
+
+Curve (缓动曲线)
+  ├── LinearCurve / EaseInCurve / EaseOutCurve / EaseInOutCurve
+  └── CubicBezierCurve(x1, y1, x2, y2)
+
+Tween (补间)
+  ├── Tween(begin, end) — 数值插值
+  └── ColorTween(begin, end) — 颜色插值
+```
+
+#### 8.6 动画使用示例
+
+```python
+from tiny_gui.core.animation import AnimationController, Curves, Tween
+
+class Spinner(Component, Animatable):
+    def __init__(self):
+        self.controller = AnimationController(duration=1.0, curve=Curves.linear)
+        self.controller.repeat(times=0, auto_reverse=False)  # 无限重复
+
+    def on_mount(self):
+        window = self.get_root_window()
+        if window:
+            window.animation_manager.register(self)
+        self.controller.forward()
+
+    def is_animation_active(self) -> bool:
+        return self.controller.is_animation_active()
+
+    def on_animation_frame(self, frame):
+        self.controller.on_animation_frame(frame)
+        self.request_repaint()
+
+    def render(self, ctx):
+        progress = self.controller.value  # 0.0 ~ 1.0
+        angle = progress * 360
+        # 使用 angle 绘制旋转动画...
+```
+
+#### 8.7 一次性/重复定时器
+
+对于非动画的定时任务（如延迟操作、轮询），仍使用 `timer_manager`：
+
+- **一次性定时器**：`timer_manager.set_timer(callback, interval_ms)`
+- **重复定时器**：`timer_manager.set_interval(callback, interval_ms)`
+- **主线程调度**：通过 `set_scheduler()` 将回调调度到主线程执行，避免 UI 更新的线程安全问题
+
+### 9. 事件处理流程
+
+#### 9.1 Windows 消息到事件的转换
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│ Windows 消息循环 (GetMessage → TranslateMessage → Dispatch)  │
+│                                                              │
+│  window_proc(hwnd, msg, wparam, lparam)                      │
+│       ↓                                                      │
+│  _handle_special_message()  ← 处理特殊消息（WM_PAINT,        │
+│       ↓                        WM_TIMER, WM_DESTROY 等）      │
+│  _convert_message_to_event() ← 将消息转换为 Event 对象        │
+│       ↓                                                      │
+│  Window._dispatch_event(event) ← 分发给 Window               │
+│       ↓                                                      │
+│  事件冒泡：目标组件 → parent → parent → ... → Window         │
+└──────────────────────────────────────────────────────────────┘
+```
+
+#### 9.2 消息处理优先级
+
+Windows 消息循环天然保证了事件处理的优先级：
+
+| 优先级 | 消息类型 | 说明 |
+|--------|---------|------|
+| 最高 | `WM_KEYDOWN`, `WM_CHAR`, `WM_MOUSEMOVE` 等 | 用户输入，始终先于其他消息处理 |
+| 中 | `WM_PAINT` | 渲染，在用户输入处理完后处理 |
+| 最低 | `WM_TIMER` | 动画帧，只有在所有用户事件处理完后才触发 |
+
+这确保了 **"先处理输入，再渲染"** 的 Flutter 风格行为。
+
+#### 9.3 特殊消息处理
+
+| 消息 | 处理方式 | 原因 |
+|------|---------|------|
+| `WM_PAINT` (0x000F) | 直接调用 `Window._on_paint()` | 必须立即处理并调用 `EndPaint`，否则 Windows 会不断生成新的 `WM_PAINT` |
+| `WM_TIMER` (0x0113) | `KillTimer` + `InvalidateRect` | One-shot 设计，触发后立即停止定时器 |
+| `WM_DESTROY` (0x0002) | 清理资源、发送 `WindowEvent.CLOSED` | 窗口销毁时必须释放所有资源 |
+
+#### 9.4 事件类型
+
+| 事件类型 | 触发时机 | 典型用途 |
+|---------|---------|---------|
+| `MouseEvent` | 鼠标移动、点击、滚轮 | 按钮点击、拖拽、悬停效果 |
+| `KeyEvent` | 键盘按下、释放 | 文本输入、快捷键 |
+| `WindowEvent` | 窗口大小变化、关闭 | 响应式布局、资源清理 |
+| `PaintEvent` | 需要重绘时 | 触发渲染 |
+
+#### 9.5 事件冒泡机制
+
+```
+用户点击 Button
+       ↓
+Button.on_click(event)        ← 目标组件处理
+       ↓ (如果未 stop_propagation)
+Container.handle_event(event) ← 父组件处理
+       ↓ (如果未 stop_propagation)
+Window.handle_event(event)    ← 窗口层处理
+```
+
+组件可通过 `event.stop_propagation()` 阻止事件继续向上传播。
+
+### 10. Web 标准事件处理
 
 事件系统遵循 **Web DOM 事件标准**：
 
@@ -245,7 +464,7 @@ class Column(Component):
    - **禁止修改 `event.mouse` 或 `mouse_data`**，使用 `event.mouse.x/y` 配合 `get_absolute_position()` 自行计算本地坐标
    - 合理使用 `stop_propagation()`，只在确实需要时停止冒泡
 
-### 9. 参数三层分类原则
+### 11. 参数三层分类原则
 
 组件参数按照**管理职责**分为三层，判断标准是：**框架代码是否需要读取该属性？**
 
@@ -418,7 +637,7 @@ self._enabled = enabled
 
 ---
 
-### 10. `init_props` 方法规范
+### 12. `init_props` 方法规范
 
 `init_props` 是基类提供的统一属性初始化入口，子类在 `super().__init__()` 之后调用。
 
@@ -510,7 +729,7 @@ class Rate(Component):
         self.init_props(size=size)
 ```
 
-### 11. Property 定义规范
+### 13. Property 定义规范
 
 组件必须为所有 `__init__` 参数提供对应的 property getter/setter，确保外部可以通过 `obj.prop` 访问。
 
@@ -541,7 +760,7 @@ def font_size(self) -> int:
     return self._SIZE_CONFIG[self._size]['font_size']
 ```
 
-### 12. 反馈组件的 visible 代理模式
+### 14. 反馈组件的 visible 代理模式
 
 Dialog、Drawer 等反馈组件内部持有 Modal/面板状态，需要将基类的 `visible` property 代理到内部状态：
 
@@ -576,7 +795,7 @@ class Drawer(Component):
 - **setter 中必须检查 `_root_window` 是否存在**避免在初始化阶段调用 `request_repaint()` 失败
 - **`show()`/`hide()`/`close()` 方法**是语义化的操作入口，内部修改内部状态
 
-### 13. 数据节点类的 children 默认值规范
+### 15. 数据节点类的 children 默认值规范
 
 MenuItem、TreeNode 等数据节点类的 `children` 参数，默认值应为 `None` 而非 `[]`：
 
@@ -596,7 +815,7 @@ self.children = children or []
 - 避免可变默认参数陷阱
 - 使用 `if item.children:` 判断时，`None` 和 `[]` 都是 falsy，行为一致
 
-### 14. `convert_enum` 字符串转换规则
+### 16. `convert_enum` 字符串转换规则
 
 `convert_enum` 支持以下字符串格式自动转换为枚举值：
 
@@ -613,7 +832,7 @@ Notification(position="top_right")   # snake_case
 Notification(position=NotificationPosition.TOP_RIGHT)  # 枚举
 ```
 
-### 15. `DesignTokens.hex_to_rgb` 工具方法
+### 17. `DesignTokens.hex_to_rgb` 工具方法
 
 颜色转换统一使用 `DesignTokens.hex_to_rgb()`，禁止在组件中重复定义 `_hex_to_rgb`：
 
@@ -956,3 +1175,26 @@ class Text(Component):
 **规则：**
 - 必须调用 `super().on_property_update()` 确保基类逻辑（`request_repaint`/`request_layout`）正常执行
 - 只在需要清理缓存时重写，不要在 `on_property_update` 中执行副作用
+
+---
+
+## 重构记录
+
+### 焦点管理重构 (v0.2.0)
+
+- **变更前**：使用全局单例 `FocusManager`，平台层直接操作焦点状态
+- **变更后**：每个 `Window` 实例拥有独立的 `FocusManager`
+- **收益**：
+  1. 解耦了平台层与 UI 逻辑
+  2. 为多窗口应用奠定了基础
+  3. 提高了单元测试的可执行性（可独立测试 Window 的焦点行为）
+
+### 帧调度重构 (v0.3.0)
+
+- **变更前**：`schedule_repaint` 使用 `PostMessage` 发送自定义消息，动画帧与用户事件在消息队列中竞争，导致界面卡死
+- **变更后**：采用 Flutter VSync 驱动模型，使用 `SetTimer` + `WM_TIMER` 模拟 VSync
+- **收益**：
+  1. 动画不再阻塞用户交互（`WM_TIMER` 最低优先级）
+  2. 帧率自动适配显示器刷新率（60Hz/120Hz/144Hz）
+  3. One-shot 定时器防止帧堆积
+  4. `_frame_scheduled` 标志防止重复调度

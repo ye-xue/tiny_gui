@@ -1,10 +1,123 @@
-# 事件循环优先级功能指南
+# 事件循环与帧调度指南
 
 ## 概述
 
-统一时间循环管理器现已支持任务优先级功能，参考 Flutter SchedulerBinding 的优先级设计。通过优先级机制，可以确保关键任务（如用户交互）优先执行，而低优先级任务（如后台数据加载）在系统空闲时执行。
+tiny_gui 采用双层优先级机制确保用户交互的响应性：
 
-## 优先级级别
+1. **Windows 消息层**：利用 Windows 消息循环天然的消息优先级，确保用户输入先于动画帧处理
+2. **任务队列层**：`event_loop` 的优先级队列，用于应用内部任务的调度
+
+## 第一层：Windows 消息优先级（帧调度）
+
+### 消息处理优先级
+
+Windows 消息循环天然保证了消息的处理顺序：
+
+| 优先级 | 消息类型 | 说明 |
+|--------|---------|------|
+| **最高** | `WM_KEYDOWN`, `WM_CHAR`, `WM_MOUSEMOVE`, `WM_LBUTTONDOWN` 等 | 用户输入，始终先于其他消息处理 |
+| **中** | `WM_PAINT` (0x000F) | 渲染，在用户输入处理完后处理 |
+| **最低** | `WM_TIMER` (0x0113) | 动画帧，只有在所有用户事件处理完后才触发 |
+
+这确保了 **"先处理输入，再渲染"** 的 Flutter 风格行为。
+
+### Flutter VSync 驱动模型
+
+动画帧调度采用 Flutter 的 `scheduleFrame` 模式：
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│              Flutter scheduleFrame 流程                       │
+│                                                              │
+│  AnimationController.forward()                               │
+│       ↓                                                      │
+│  Ticker.start() → scheduleFrame()                            │
+│       ↓                                                      │
+│  if (_hasScheduledFrame) return  ← 防止重复调度               │
+│  _hasScheduledFrame = true                                   │
+│  PlatformDispatcher.scheduleFrame() → 请求VSync              │
+│       ↓                                                      │
+│  ⏳ 等待 VSync 信号（由显示器刷新率决定）                     │
+│     60Hz → 16.67ms | 120Hz → 8.33ms | 144Hz → 6.94ms       │
+│       ↓                                                      │
+│  handleBeginFrame()                                          │
+│    _hasScheduledFrame = false  ← 重置标志                    │
+│    1. transientCallbacks (动画 Ticker._tick)                 │
+│    2. persistentCallbacks (Build → Layout → Paint)           │
+│    3. 如果动画仍活跃 → scheduleFrame() 请求下一帧             │
+└──────────────────────────────────────────────────────────────┘
+```
+
+### tiny_gui 的实现
+
+| Flutter 概念 | tiny_gui 实现 | 作用 |
+|---|---|---|
+| `SchedulerBinding.scheduleFrame()` | `WindowManager.schedule_repaint(hwnd)` | 请求下一帧 |
+| `_hasScheduledFrame` | `Window._frame_scheduled` | 防止重复调度 |
+| VSync 信号 | `SetTimer` + `WM_TIMER` | 模拟 VSync 时序 |
+| `handleBeginFrame()` | `WM_TIMER` → `InvalidateRect` → `WM_PAINT` | 帧回调 |
+| 显示器刷新率 | `GetDeviceCaps(VREFRESH)` | 动态帧间隔 |
+| 取消 scheduleFrame | `stop_animation_timer()` | 停止定时器 |
+
+### 帧调度流程
+
+```
+AnimationController.forward()
+       ↓
+AnimationManager.register(animatable)
+       ↓
+AnimationManager._ensure_running() → Window.request_repaint()
+       ↓
+┌─────────────────────────────────────────────────────┐
+│ Window._on_paint()                                  │
+│                                                     │
+│  1. AnimationManager._process_frame(delta)          │
+│     → 遍历所有活跃 Animatable.on_animation_frame()  │
+│     → 更新动画进度                                   │
+│                                                     │
+│  2. Layout → Paint (组件渲染)                        │
+│                                                     │
+│  3. if has_active_animations:                       │
+│       if not _frame_scheduled:                      │
+│         _frame_scheduled = True                     │
+│         wm.schedule_repaint(hwnd)  ← 请求下一帧     │
+│     else:                                           │
+│       _frame_scheduled = False                      │
+│       wm.stop_animation_timer(hwnd) ← 停止定时器    │
+└─────────────────────────────────────────────────────┘
+       ↓
+┌─────────────────────────────────────────────────────┐
+│ WindowManager.schedule_repaint(hwnd)                │
+│                                                     │
+│  refresh_rate = GetDeviceCaps(VREFRESH)  ← 显示器   │
+│  frame_interval = 1000 / refresh_rate    ← 动态帧率 │
+│  SetTimer(hwnd, TIMER_ID, frame_interval) ← 模拟VSync│
+│                                                     │
+│  60Hz → 16ms | 120Hz → 8ms | 144Hz → 7ms           │
+└─────────────────────────────────────────────────────┘
+       ↓
+┌─────────────────────────────────────────────────────┐
+│ WM_TIMER 到达（模拟 VSync 信号）                     │
+│                                                     │
+│  KillTimer(hwnd, TIMER_ID)  ← One-shot：立即停止    │
+│  _frame_scheduled = False    ← 重置调度标志          │
+│  InvalidateRect(hwnd)        ← 触发 WM_PAINT        │
+└─────────────────────────────────────────────────────┘
+```
+
+### 关键设计原则
+
+1. **VSync 驱动**：不立即重绘，而是等待下一个"VSync"（`WM_TIMER`），帧率由显示器刷新率决定
+2. **先处理输入，再渲染**：`WM_TIMER` 是 Windows 最低优先级消息，用户输入事件总是先于动画帧处理
+3. **One-shot 定时器**：`WM_TIMER` 触发后立即 `KillTimer`，在 `_on_paint` 中按需重新 `SetTimer`，避免定时器堆积
+4. **`_frame_scheduled` 防重复**：当前帧未完成时不会重复调度，类似 Flutter 的 `_hasScheduledFrame`
+5. **动态帧间隔**：通过 `GetDeviceCaps(VREFRESH)` 查询显示器实际刷新率，自动适配不同显示器
+
+---
+
+## 第二层：任务队列优先级
+
+### 优先级级别
 
 系统定义了5个优先级级别（从高到低）：
 
@@ -18,9 +131,9 @@
 
 **数值越小，优先级越高。**
 
-## 基本用法
+### 基本用法
 
-### 1. 提交带优先级的任务
+#### 1. 提交带优先级的任务
 
 ```python
 from tiny_gui.core import event_loop, TaskPriority
@@ -43,7 +156,7 @@ event_loop.post_event(
 )
 ```
 
-### 2. 定时器中使用优先级
+#### 2. 定时器中使用优先级
 
 ```python
 from tiny_gui.core import timer_manager, TaskPriority
@@ -63,9 +176,9 @@ timer_manager.set_interval(
 )
 ```
 
-## 执行规则
+### 执行规则
 
-### 1. 优先级排序
+#### 1. 优先级排序
 
 高优先级任务总是先于低优先级任务执行：
 
@@ -83,7 +196,7 @@ event_loop.process_events()
 # LOW
 ```
 
-### 2. 同优先级 FIFO
+#### 2. 同优先级 FIFO
 
 相同优先级的任务按照先进先出（FIFO）顺序执行：
 
@@ -101,7 +214,7 @@ event_loop.process_events()
 # 3
 ```
 
-### 3. 混合优先级和FIFO
+#### 3. 混合优先级和FIFO
 
 ```python
 event_loop.post_event(lambda: print("N1"), TaskPriority.NORMAL)
@@ -117,9 +230,9 @@ event_loop.process_events()
 # N1, N2    (NORMAL 按FIFO)
 ```
 
-## 实际应用场景
+### 实际应用场景
 
-### 场景1：优化用户交互响应
+#### 场景1：优化用户交互响应
 
 ```python
 class Button(Component):
@@ -131,7 +244,7 @@ class Button(Component):
         )
 ```
 
-### 场景2：后台数据预加载
+#### 场景2：后台数据预加载
 
 ```python
 class DataList(Component):
@@ -149,20 +262,7 @@ class DataList(Component):
         )
 ```
 
-### 场景3：动画和渲染
-
-```python
-class Animation(Component):
-    def start_animation(self):
-        # 动画更新使用高优先级，保证流畅
-        self.timer_id = timer_manager.set_interval(
-            callback=lambda: self.update_animation_frame(),
-            interval_ms=16,  # 60fps
-            priority=TaskPriority.HIGH
-        )
-```
-
-### 场景4：日志和监控
+#### 场景3：日志和监控
 
 ```python
 class AppMonitor(Component):
@@ -174,7 +274,7 @@ class AppMonitor(Component):
         )
 ```
 
-## 统计和调试
+### 统计和调试
 
 可以使用 `get_stats()` 方法查看队列中各优先级的任务分布：
 
@@ -187,29 +287,61 @@ print(f"优先级分布: {stats['priority_distribution']}")
 # 优先级分布: {'HIGH': 3, 'NORMAL': 5, 'LOW': 2}
 ```
 
-## 性能考虑
+### 性能考虑
 
 1. **避免滥用高优先级**：只有真正紧急的任务才应使用 `IMMEDIATE` 或 `HIGH` 优先级
 2. **合理使用低优先级**：后台任务、预加载等应使用 `LOW` 或 `IDLE` 优先级
 3. **默认优先级足够**：大多数UI更新使用默认的 `NORMAL` 优先级即可
 4. **监控队列长度**：定期检查 `get_stats()` 确保队列不会无限增长
 
-## 与 Flutter 的对比
+---
+
+## 两层优先级的协作
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│                   Windows 消息循环（第一层）                    │
+│                                                              │
+│  用户输入 (WM_KEYDOWN, WM_MOUSEMOVE, ...)                    │
+│       ↓ 先处理                                               │
+│  动画帧 (WM_TIMER → WM_PAINT)                                │
+│       ↓ 后处理                                               │
+│                                                              │
+│  ┌────────────────────────────────────────────────────┐      │
+│  │          event_loop 任务队列（第二层）               │      │
+│  │                                                    │      │
+│  │  IMMEDIATE → HIGH → NORMAL → LOW → IDLE            │      │
+│  │                                                    │      │
+│  │  用于应用内部任务的优先级调度                         │      │
+│  └────────────────────────────────────────────────────┘      │
+│                                                              │
+└──────────────────────────────────────────────────────────────┘
+```
+
+- **第一层（Windows 消息）**：决定"什么时候处理"，保证用户输入优先于动画帧
+- **第二层（任务队列）**：决定"应用内部任务的处理顺序"，用于后台任务、预加载等
+
+## 与 Flutter 的完整对比
 
 | 特性 | Flutter | tiny_gui |
 |------|---------|----------|
+| 帧调度 | `SchedulerBinding.scheduleFrame()` | `schedule_repaint()` + `SetTimer` |
+| VSync 信号 | 操作系统提供 | `WM_TIMER` 模拟 |
+| 帧率适配 | 自动跟随显示器刷新率 | `GetDeviceCaps(VREFRESH)` 动态计算 |
+| 防重复调度 | `_hasScheduledFrame` | `_frame_scheduled` |
+| 动画驱动 | `Ticker` | `Animatable` |
 | 最高优先级 | immediate | IMMEDIATE (0) |
 | 用户交互 | touch | HIGH (1) |
 | 动画/渲染 | animation | NORMAL (2) |
 | 后台任务 | - | LOW (3) |
 | 空闲任务 | idle | IDLE (4) |
-| 实现方式 | HeapPriorityQueue | heapq (最小堆) |
+| 任务队列实现 | HeapPriorityQueue | heapq (最小堆) |
 | FIFO保证 | ✓ | ✓ |
 
 ## 最佳实践
 
 1. **用户交互优先**：所有用户输入相关的事件都应使用 `HIGH` 优先级
-2. **动画流畅性**：动画更新建议使用 `HIGH` 或 `NORMAL` 优先级
+2. **动画使用帧调度**：动画应通过 `AnimationManager` 驱动，而非手动创建定时器
 3. **后台任务降级**：非关键任务使用 `LOW` 或 `IDLE` 优先级
 4. **紧急情况慎用**：`IMMEDIATE` 仅用于真正的紧急情况
 5. **保持一致性**：在项目中建立统一的优先级使用规范
@@ -217,6 +349,7 @@ print(f"优先级分布: {stats['priority_distribution']}")
 ## 示例代码
 
 完整示例请参考：
+- `examples/feedback/demo_loading.py` - 动画帧调度演示（Spinner 加载动画）
 - `examples/demo_event_priority.py` - 优先级功能演示
 - `tests/test_event_loop_priority.py` - 优先级测试用例
 - `tests/test_timer_priority.py` - 定时器优先级测试
