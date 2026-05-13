@@ -73,7 +73,7 @@ def test_window_with_reactive_components():
     )
 
     print("[OK] 创建了窗口组件")
-    print(f"   窗口标题: {window.window_title}")
+    print(f"   窗口标题: {window.title}")
     print(f"   子组件数量: {len(window.children)}")
 
     if window.children:

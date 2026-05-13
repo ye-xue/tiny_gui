@@ -52,7 +52,7 @@ def test_message_transparent_container():
     )
 
     assert window is not None
-    assert window.window_title == "测试Message透明容器"
+    assert window.title == "测试Message透明容器"
     assert message.duration == 5000
     assert message.max_count == 5
     assert len(window._children) == 2

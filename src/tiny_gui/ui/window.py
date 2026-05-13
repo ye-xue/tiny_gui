@@ -21,6 +21,8 @@ from ..core import ZIndexManager, FocusManager
 class Window(Component):
     """窗口组件"""
     
+    _reactive_props = {'title', 'width', 'height', 'icon_path'}
+    
     def __init__(
         self, 
         title: str = "Window", 
@@ -29,33 +31,22 @@ class Window(Component):
         child: Component = None,
         children: list = None, 
         icon_path: Optional[str] = None,
-        background_color=None,
         renderer=None,
         key=None):
         self.hwnd = None
         self._children = []
         self.class_name = f"CustomGUI_Window_{id(self)}"
-        self._custom_background = False
+        self._width = 0
+        self._height = 0
         
         super().__init__(
             key=key,
             renderer=renderer,
-            window_title=title,
-            window_width=width,
-            window_height=height,
+            title=title,
+            width=width,
+            height=height,
             icon_path=icon_path,
-            background_color=background_color,
         )
-        
-        self.width = width
-        self.height = height
-        
-        if background_color is None:
-            self.background_color = DesignTokens.colors.bg_white
-        else:
-            self._custom_background = True
-        
-        self._setup_theme_listener()
         
         # ✅ 初始化Z轴管理器
         self.zindex_manager = ZIndexManager()
@@ -93,32 +84,38 @@ class Window(Component):
             self.add_child(child)
     
     @property
-    def window_title(self) -> str:
-        return self._window_title
+    def title(self) -> str:
+        return self._title
 
-    @window_title.setter
-    def window_title(self, value: str):
-        self._window_title = value
+    @title.setter
+    def title(self, value: str):
+        self._title = value
         if self.hwnd and hasattr(self, 'wm'):
             self.wm.set_window_title(self.hwnd, value)
 
     @property
-    def window_width(self) -> int:
-        return self._window_width
+    def width(self) -> int:
+        return self._width
 
-    @window_width.setter
-    def window_width(self, value: int):
-        self._window_width = value
-        self.width = value
+    @width.setter
+    def width(self, value: int):
+        if self._width == value:
+            return
+        self._width = value
+        if self.hwnd and hasattr(self, 'wm') and not getattr(self, '_skip_window_resize', False):
+            self.wm.set_window_size(self.hwnd, int(value), int(self._height))
 
     @property
-    def window_height(self) -> int:
-        return self._window_height
+    def height(self) -> int:
+        return self._height
 
-    @window_height.setter
-    def window_height(self, value: int):
-        self._window_height = value
-        self.height = value
+    @height.setter
+    def height(self, value: int):
+        if self._height == value:
+            return
+        self._height = value
+        if self.hwnd and hasattr(self, 'wm') and not getattr(self, '_skip_window_resize', False):
+            self.wm.set_window_size(self.hwnd, int(self._width), int(value))
 
     @property
     def icon_path(self) -> Optional[str]:
@@ -129,16 +126,6 @@ class Window(Component):
         self._icon_path = value
         if self.hwnd and hasattr(self, 'wm') and value:
             self.wm.set_window_icon(self.hwnd, value)
-
-    @property
-    def background_color(self):
-        return self._background_color
-
-    @background_color.setter
-    def background_color(self, value):
-        self._background_color = value
-        if self.hwnd and hasattr(self, 'wm'):
-            self.wm.invalidate_rect(self.hwnd)
 
     @property
     def scale_factor(self) -> float:
@@ -195,8 +182,10 @@ class Window(Component):
                 
                 # 只有当逻辑尺寸真正变化时才更新，避免无限循环
                 if self.width != new_logical_w or self.height != new_logical_h:
+                    self._skip_window_resize = True
                     self.width = new_logical_w
                     self.height = new_logical_h
+                    self._skip_window_resize = False
                     # ✅ Flutter风格：不需要标记dirty，下一帧会自动重新布局
             
             # 5. 设置强制重测标记
@@ -228,15 +217,11 @@ class Window(Component):
         
         # ✅ 创建窗口（使用逻辑像素大小，平台层负责 DPI 转换）
         self.hwnd = self.wm.create_window(
-            self.window_title,
-            int(self.window_width),   # 逻辑像素
-            int(self.window_height),  # 逻辑像素
+            self.title,
+            int(self.width),   # 逻辑像素
+            int(self.height),  # 逻辑像素
             icon_path=self.icon_path  # 传递图标路径
         )
-        
-        # 【关键】保持窗口尺寸为逻辑像素（符合架构原则）
-        self.width = self.window_width
-        self.height = self.window_height
         
         # 注册根组件
         self.wm.register_root_component(self.hwnd, self)
@@ -272,11 +257,11 @@ class Window(Component):
         if not self.hwnd or not hasattr(self, 'wm'):
             return
         
-        # ✅ 传递逻辑像素给平台层，平台层负责 DPI 转换
+        self._skip_window_resize = True
+        self.width = width
+        self.height = height
+        self._skip_window_resize = False
         self.wm.set_window_size(self.hwnd, int(width), int(height))
-        
-        self.window_width = width
-        self.window_height = height
     
     def move_to(self, x: int, y: int):
         """
@@ -304,11 +289,11 @@ class Window(Component):
         if not self.hwnd or not hasattr(self, 'wm'):
             return
         
-        # ✅ 传递逻辑像素给平台层，平台层负责 DPI 转换
+        self._skip_window_resize = True
+        self.width = width
+        self.height = height
+        self._skip_window_resize = False
         self.wm.set_window_bounds(self.hwnd, x, y, int(width), int(height))
-        
-        self.window_width = width
-        self.window_height = height
     
     def get_position(self) -> tuple:
         """
@@ -608,30 +593,6 @@ class Window(Component):
         if self.hwnd and hasattr(self, 'wm'):
             return self.wm.is_fullscreen(self.hwnd)
         return False
-    
-    def set_background_color(self, color):
-        """
-        设置窗口背景颜色
-        
-        Args:
-            color: 颜色值（十六进制字符串或 RGB 元组）
-        """
-        self._custom_background = True
-        self.background_color = color
-    
-    def _setup_theme_listener(self):
-        """
-        设置主题变更监听器，自动更新背景色
-        """
-        from ..theme import get_theme_manager
-        
-        def on_theme_changed(theme_name: str):
-            if not getattr(self, '_custom_background', False):
-                self.background_color = DesignTokens.colors.bg_white
-        
-        # 注册监听器
-        theme_manager = get_theme_manager()
-        theme_manager.add_theme_change_listener(on_theme_changed)
     
     def _dispatch_capturing(self, event, target):
         """
@@ -1174,8 +1135,10 @@ class Window(Component):
         logical_height = int(client_rect.height / total_scale)
         
         if self.width != logical_width or self.height != logical_height:
+            self._skip_window_resize = True
             self.width = logical_width
             self.height = logical_height
+            self._skip_window_resize = False
         
         timings['get_window_size'] = (time.perf_counter() - t0) * 1000
         
@@ -1186,7 +1149,7 @@ class Window(Component):
         try:
             t0 = time.perf_counter()
             from ..theme.tokens import DesignTokens
-            bg_color_rgb = DesignTokens.colors.to_rgb(self.background_color)
+            bg_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
             context.clear(Color.from_rgb(*bg_color_rgb))
             timings['clear_background'] = (time.perf_counter() - t0) * 1000
             
@@ -1231,7 +1194,7 @@ class Window(Component):
             print(f"\n❌ 渲染异常: {e}")
             traceback.print_exc()
             try:
-                bg_color_rgb = DesignTokens.colors.to_rgb(self.background_color)
+                bg_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
                 context.clear(Color.from_rgb(*bg_color_rgb))
             except:
                 import traceback
