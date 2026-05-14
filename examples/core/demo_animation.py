@@ -47,6 +47,8 @@ class AnimatedBox(Column):
         window = self.get_root_window()
         if window and hasattr(window, 'animation_manager'):
             window.animation_manager.register(self._controller)
+        self._controller.forward()
+        self._animating = True
 
     def unmount(self):
         window = self.get_root_window()
@@ -60,6 +62,13 @@ class AnimatedBox(Column):
         else:
             self._controller.forward()
         self._animating = not self._animating
+        self._restart_animation_manager()
+
+    def _restart_animation_manager(self):
+        window = self.get_root_window()
+        if window and hasattr(window, 'animation_manager'):
+            if not window.animation_manager._is_running:
+                window.animation_manager.start()
 
     def get_preferred_size(self):
         return (450, 80)
@@ -99,6 +108,14 @@ class GroupDemo(Column):
         if window and hasattr(window, 'animation_manager'):
             window.animation_manager.register(self._parallel_group)
             window.animation_manager.register(self._seq_group)
+        self._parallel_group.start()
+        self._mode = 'parallel'
+
+    def on_mount(self):
+        window = self.get_root_window()
+        if window and hasattr(window, 'animation_manager'):
+            if not window.animation_manager._is_running:
+                window.animation_manager.start()
 
     def unmount(self):
         window = self.get_root_window()
@@ -111,11 +128,19 @@ class GroupDemo(Column):
         self._mode = 'parallel'
         self._seq_group.stop()
         self._parallel_group.start()
+        self._restart_animation_manager()
 
     def start_sequential(self):
         self._mode = 'sequential'
         self._parallel_group.stop()
         self._seq_group.start()
+        self._restart_animation_manager()
+
+    def _restart_animation_manager(self):
+        window = self.get_root_window()
+        if window and hasattr(window, 'animation_manager'):
+            if not window.animation_manager._is_running:
+                window.animation_manager.start()
 
     def get_preferred_size(self):
         return (450, 120)
@@ -185,6 +210,22 @@ class TransitionDemo(Column):
         self._fade.visible = self._visible
         self._scale.visible = self._visible
         self._slide.visible = self._visible
+        self._restart_animation_manager()
+
+    def _restart_animation_manager(self):
+        window = self.get_root_window()
+        if window and hasattr(window, 'animation_manager'):
+            if not window.animation_manager._is_running:
+                window.animation_manager.start()
+
+    def on_mount(self):
+        self._fade.visible = False
+        self._scale.visible = False
+        self._slide.visible = False
+        self._fade.visible = True
+        self._scale.visible = True
+        self._slide.visible = True
+        self._restart_animation_manager()
 
     def get_preferred_size(self):
         return (450, 180)
@@ -194,13 +235,12 @@ class TransitionDemo(Column):
         self.width, self.height = self._intrinsic_size
         y = 10
         for child in self._children:
-            child.x = 20
-            child.y = self.y + y
             child_constraints = BoxConstraints(
                 min_width=0, max_width=120,
                 min_height=0, max_height=50,
             )
             child.layout(child_constraints)
+            child.set_bounds_internal(20, y, 120, 50)
             y += 55
         return self._intrinsic_size
 
@@ -220,7 +260,34 @@ class AnimationDemo(Column):
         self._group_demo = GroupDemo()
         self._transition_demo = TransitionDemo()
 
+        self._btn_toggle_boxes = Button(
+            text="方块动画", type="primary", size="small",
+            on_click=lambda: self.toggle_boxes(),
+        )
+        self._btn_parallel = Button(
+            text="并行", type="success", size="small",
+            on_click=lambda: self.start_parallel(),
+        )
+        self._btn_sequential = Button(
+            text="顺序", type="warning", size="small",
+            on_click=lambda: self.start_sequential(),
+        )
+        self._btn_toggle_transitions = Button(
+            text="过渡动画", type="danger", size="small",
+            on_click=lambda: self.toggle_transitions(),
+        )
+        self._btn_row = Row(
+            children=[
+                self._btn_toggle_boxes,
+                self._btn_parallel,
+                self._btn_sequential,
+                self._btn_toggle_transitions,
+            ],
+            spacing=8,
+        )
+
         self._all_children = [
+            self._btn_row,
             self._box1, self._box2, self._box3,
             self._group_demo, self._transition_demo,
         ]
@@ -243,21 +310,20 @@ class AnimationDemo(Column):
         self._transition_demo.toggle()
 
     def get_preferred_size(self):
-        return (500, 700)
+        return (500, 720)
 
     def layout(self, constraints):
-        self._intrinsic_size = (500, 700)
+        self._intrinsic_size = (500, 720)
         self.width, self.height = self._intrinsic_size
         y = 10
         for child in self._all_children:
-            child.x = 10
-            child.y = self.y + y
             pw, ph = child.get_preferred_size()
             child_constraints = BoxConstraints(
                 min_width=0, max_width=pw,
                 min_height=0, max_height=ph,
             )
             child.layout(child_constraints)
+            child.set_bounds_internal(10, y, pw, ph)
             y += ph + 10
         return self._intrinsic_size
 
@@ -270,16 +336,16 @@ class AnimationDemo(Column):
         muted = Color.from_rgb(*DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary))
 
         sections = [
-            (10, "AnimationController + Tween + Curve"),
-            (180, "AnimationGroup (Parallel / Sequential)"),
-            (320, "Transition (Fade / Scale / Slide)"),
+            (40, "AnimationController + Tween + Curve"),
+            (310, "AnimationGroup (Parallel / Sequential)"),
+            (440, "Transition (Fade / Scale / Slide)"),
         ]
         for y_off, title in sections:
             text_rect = Rect(self.x + 15, self.y + y_off, 400, 22)
             ctx.draw_text(title, text_rect, font=font, color=muted)
 
         for child in self._all_children:
-            child.render(ctx, bg_rect)
+            child.render(ctx)
 
 
 def main():
