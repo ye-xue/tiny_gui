@@ -114,9 +114,9 @@ container.off_bubble(EventType.MOUSE_CLICK)
 
 ## 实战示例
 
-### 示例1：Loading 组件拦截子组件事件
+### 示例1：Loading 组件拦截子组件交互
 
-Spinner 组件使用捕获阶段在 loading 时拦截子组件的鼠标事件，同时通过捕获阶段处理光标切换：
+Spinner 组件在 loading 时通过重写 `find_component_at`（hit-testing 层面）拦截子组件交互，与 CSS `pointer-events`、Flutter `AbsorbPointer` 做法一致：
 
 ```python
 from tiny_gui.ui import Spinner, Button
@@ -129,25 +129,30 @@ class Spinner(Component):
         self._child = child
         self._loading = loading
 
-        # ✅ 捕获阶段：loading 时拦截子组件的交互事件
-        self.on_capture(EventType.MOUSE_DOWN, lambda e: self._handle_capture(e))
-        self.on_capture(EventType.MOUSE_UP, lambda e: self._handle_capture(e))
-        self.on_capture(EventType.MOUSE_CLICK, lambda e: self._handle_capture(e))
+        # ✅ 目标阶段：处理光标切换
+        self.on([EventType.MOUSE_ENTER, EventType.MOUSE_LEAVE],
+                lambda e: self._handle_cursor(e))
 
-        # ✅ 捕获阶段：loading 时切换鼠标光标
-        self.on_capture(EventType.MOUSE_ENTER, lambda e: self._handle_mouse_enter(e))
-        self.on_capture(EventType.MOUSE_LEAVE, lambda e: self._handle_mouse_leave(e))
-
-    def _handle_capture(self, event):
+    def find_component_at(self, x, y):
+        """hit-testing 层面拦截：loading 时事件不到达子组件"""
+        if not self.visible or not self.contains_point(x, y):
+            return None
         if self._loading and self._child:
-            event.stop_propagation()  # 阻止事件到达子组件
+            return self  # 事件到此为止，类似 Flutter AbsorbPointer
+        # 正常传递给子组件
+        if self._child:
+            child_x = x - self._child.x
+            child_y = y - self._child.y
+            result = self._child.find_component_at(child_x, child_y)
+            if result:
+                return result
+        return self
 
-    def _handle_mouse_enter(self, event):
-        if self._loading:
+    def _handle_cursor(self, event):
+        if event.type == EventType.MOUSE_LEAVE:
+            self.set_cursor(CursorType.ARROW)
+        elif self._loading:
             self.set_cursor(CursorType.WAIT)
-
-    def _handle_mouse_leave(self, event):
-        self.set_cursor(CursorType.ARROW)
 ```
 
 **事件流示意（loading=True 时）：**
@@ -155,11 +160,18 @@ class Spinner(Component):
 ```
 MOUSE_DOWN 事件
     ↓
-① 捕获阶段：Spinner._handle_capture() → stop_propagation()
-    ↓ 事件被阻止，不再传播
-② 目标阶段：Button 收不到事件 ✗
-③ 冒泡阶段：不执行 ✗
+find_component_at() → 返回 Spinner 自身（而非 Button）
+    ↓
+目标组件 = Spinner，事件根本不会到达 Button
+    ↓
+① 捕获阶段：正常传播
+② 目标阶段：Spinner 处理事件
+③ 冒泡阶段：正常传播
 ```
+
+> **原则**：拦截子组件交互应在 hit-testing 层面（`find_component_at`）完成，
+> 而非事件传播阶段（`on_capture` + `stop_propagation`）。
+> 这与所有主流框架（CSS `pointer-events`、Flutter `AbsorbPointer`、React `disabled`）一致。
 
 ### 示例2：事件委托 — 父容器监听子组件点击
 
@@ -211,6 +223,7 @@ window.on_capture(EventType.KEY_DOWN, lambda e: handle_global_shortcut(e))
 2. **stop_propagation 是不可逆的**：一旦调用，事件不会继续传播到后续阶段
 3. **捕获阶段优先级最高**：如果需要在事件到达目标之前拦截，必须使用 `on_capture`
 4. **冒泡阶段不改变已处理的事件**：即使目标组件已处理事件，冒泡仍会继续，除非显式调用 `stop_propagation()`
+5. **拦截子组件交互应使用 hit-testing（`find_component_at`）**：Loading 遮罩、Modal 蒙层、禁用区域等场景，应在 `find_component_at` 中返回自身，使事件根本不会到达子组件。这与 CSS `pointer-events`、Flutter `AbsorbPointer` 做法一致。`on_capture` + `stop_propagation()` 适用于全局快捷键、事件委托等事件传播阶段的需求
 
 ## 相关文件
 

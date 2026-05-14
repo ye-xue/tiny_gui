@@ -448,24 +448,37 @@ Windows 消息循环天然保证了事件处理的优先级：
 **关键规则：**
 - 任何阶段调用 `event.stop_propagation()` 都会停止后续所有传播
 - **MOUSE_ENTER / MOUSE_LEAVE 也遵循三阶段**（`handle_mouse_tracking` 已接入捕获/冒泡流程）
-- **禁止重写 `find_component_at` 或 `handle_event` 来拦截事件**，应使用 `on_capture` / `on_bubble`
-- 捕获阶段优先级最高，适合父组件拦截子组件事件（如 Loading 组件）
+- **拦截子组件交互应使用 `find_component_at`（hit-testing 层面）**，而非 `on_capture`
+- `on_capture` / `on_bubble` 适用于事件委托、全局快捷键等事件传播阶段的需求
 
-**实际应用 — Spinner 在 loading 时拦截子组件事件：**
+**事件拦截的两个层面：**
+
+| 拦截层面 | 机制 | 适用场景 | 对应框架 |
+|---------|------|---------|---------|
+| **hit-testing** | 重写 `find_component_at` 返回自身 | Loading 遮罩、Modal 蒙层、禁用区域 | CSS `pointer-events`、Flutter `AbsorbPointer` |
+| **事件传播** | `on_capture` + `stop_propagation()` | 全局快捷键、事件委托、条件性拦截 | DOM `addEventListener(capture:true)` |
+
+**实际应用 — Spinner 在 loading 时拦截子组件交互：**
 
 ```python
-# ✅ 正确：使用捕获阶段拦截
-self.on_capture(EventType.MOUSE_DOWN, lambda e: self._handle_capture(e))
-self.on_capture(EventType.MOUSE_ENTER, lambda e: self._handle_mouse_enter(e))
-
-def _handle_capture(self, event):
-    if self._loading and self._child:
-        event.stop_propagation()  # 阻止事件到达子组件
-
-# ❌ 禁止：重写 find_component_at 拦截事件
+# ✅ 正确：hit-testing 层面拦截（与 Flutter AbsorbPointer / CSS pointer-events 一致）
 def find_component_at(self, x, y):
-    if self._loading:
-        return self  # 不要这样做
+    if not self.visible or not self.contains_point(x, y):
+        return None
+    if self._loading and self._child:
+        return self  # 事件不到达子组件
+    # 正常传递给子组件
+    if self._child:
+        child_x = x - self._child.x
+        child_y = y - self._child.y
+        result = self._child.find_component_at(child_x, child_y)
+        if result:
+            return result
+    return self
+
+# ❌ 不推荐：用 on_capture 拦截 Loading 交互
+# on_capture 在事件传播阶段拦截，事件已经进入传播流程，效率更低
+self.on_capture([EventType.MOUSE_DOWN, ...], lambda e: e.stop_propagation())
 ```
 
 ### 10. Web 标准事件处理
@@ -499,7 +512,7 @@ def find_component_at(self, x, y):
 4. **最佳实践**
    - 不要在组件中手动计算绝对坐标，使用 `get_absolute_position()`
    - **禁止修改 `event.mouse` 或 `mouse_data`**，使用 `event.mouse.x/y` 配合 `get_absolute_position()` 自行计算本地坐标
-   - **禁止重写 `find_component_at` 或 `handle_event` 来拦截事件**，使用 `on_capture` / `on_bubble` 语义化 API
+   - **拦截子组件交互应重写 `find_component_at`（hit-testing 层面）**，`on_capture` / `on_bubble` 适用于事件委托、全局快捷键等事件传播阶段需求
    - 合理使用 `stop_propagation()`，只在确实需要时停止传播
    - 捕获阶段用于拦截，冒泡阶段用于监听，目标阶段用于自身处理
 

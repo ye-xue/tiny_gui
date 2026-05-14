@@ -80,11 +80,7 @@ class Spinner(Component, Animatable):
         self._animation_active = False  # 动画是否激活
         self._rotation_speed = 360.0
 
-        self.on_capture(
-            [EventType.MOUSE_DOWN, EventType.MOUSE_UP, EventType.MOUSE_CLICK, EventType.CONTEXT_MENU],
-            lambda e: self._handle_capture(e)
-        )
-        self.on_capture(
+        self.on(
             [EventType.MOUSE_ENTER, EventType.MOUSE_LEAVE],
             lambda e: self._handle_cursor(e)
         )
@@ -269,9 +265,21 @@ class Spinner(Component, Animatable):
             context.draw_arc(circle_rect, self._animation_frame, 240,
                             color=arc_color, width=self._line_width)
 
-    def _handle_capture(self, event):
+    def find_component_at(self, x: float, y: float):
+        if not self.visible or not self.contains_point(x, y):
+            return None
+
         if self._loading and self._child:
-            event.stop_propagation()
+            return self
+
+        if self._child:
+            child_x = x - self._child.x
+            child_y = y - self._child.y
+            result = self._child.find_component_at(child_x, child_y)
+            if result:
+                return result
+
+        return self
 
     def _handle_cursor(self, event):
         if event.type == EventType.MOUSE_LEAVE:

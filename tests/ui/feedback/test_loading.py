@@ -77,60 +77,23 @@ def test_spinner_preferred_size_without_child():
     assert size == (30, 30)
 
 
-def test_spinner_capture_callbacks_registered():
-    """测试 Spinner 注册了捕获阶段回调"""
+def test_spinner_hit_test_blocks_when_loading():
+    """测试 loading 状态下 find_component_at 返回自身，阻止事件到达子组件"""
     button = Button(text="测试")
+    button.set_bounds_internal(0, 0, 100, 30)
     spinner = Spinner(child=button, loading=True)
+    spinner.set_bounds_internal(0, 0, 100, 30)
 
-    assert EventType.MOUSE_DOWN in spinner._capture_callbacks
-    assert EventType.MOUSE_UP in spinner._capture_callbacks
-    assert EventType.MOUSE_CLICK in spinner._capture_callbacks
-    assert EventType.MOUSE_ENTER in spinner._capture_callbacks
-    assert EventType.MOUSE_LEAVE in spinner._capture_callbacks
-    assert EventType.CONTEXT_MENU in spinner._capture_callbacks
+    result = spinner.find_component_at(50, 15)
+    assert result is spinner
 
 
-def test_spinner_capture_stops_propagation_when_loading():
-    """测试 loading 状态下捕获阶段阻止事件传播"""
-
-    class MockEvent:
-        def __init__(self):
-            self.type = EventType.MOUSE_DOWN
-            self._stopped = False
-
-        def stop_propagation(self):
-            self._stopped = True
-
-        @property
-        def is_stopped(self):
-            return self._stopped
-
+def test_spinner_hit_test_passes_when_not_loading():
+    """测试非 loading 状态下 find_component_at 正常传递到子组件"""
     button = Button(text="测试")
-    spinner = Spinner(child=button, loading=True)
-
-    event = MockEvent()
-    spinner._capture_callbacks[EventType.MOUSE_DOWN](event)
-    assert event.is_stopped is True
-
-
-def test_spinner_capture_allows_propagation_when_not_loading():
-    """测试非 loading 状态下捕获阶段不阻止事件传播"""
-
-    class MockEvent:
-        def __init__(self):
-            self.type = EventType.MOUSE_DOWN
-            self._stopped = False
-
-        def stop_propagation(self):
-            self._stopped = True
-
-        @property
-        def is_stopped(self):
-            return self._stopped
-
-    button = Button(text="测试")
+    button.set_bounds_internal(0, 0, 100, 30)
     spinner = Spinner(child=button, loading=False)
+    spinner.set_bounds_internal(0, 0, 100, 30)
 
-    event = MockEvent()
-    spinner._capture_callbacks[EventType.MOUSE_DOWN](event)
-    assert event.is_stopped is False
+    result = spinner.find_component_at(50, 15)
+    assert result is button
