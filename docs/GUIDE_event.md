@@ -76,35 +76,14 @@ container.on(EventType.MOUSE_DOWN, lambda e: e.stop_propagation(), capture=True)
 button.on([EventType.MOUSE_DOWN, EventType.MOUSE_UP], lambda e: print(f"事件: {e.type}"))
 ```
 
-### `on_capture(event_type, callback)` — 捕获阶段监听
-
-`on(event_type, callback, capture=True)` 的快捷方式。
-
-```python
-from tiny_gui.platform.events import EventType
-
-container.on_capture(EventType.MOUSE_DOWN, lambda e: e.stop_propagation())
-
-# 批量注册
-container.on_capture(
-    [EventType.MOUSE_DOWN, EventType.MOUSE_UP, EventType.MOUSE_CLICK],
-    lambda e: e.stop_propagation()
-)
-```
-
-**典型用途：**
-- Loading 组件在 loading 时拦截子组件的鼠标事件
-- 父容器阻止事件到达子组件
-- 全局快捷键拦截
-
-### `off(event_type, capture=False)` / `off_capture(event_type)`
+### `off(event_type, capture=False)`
 
 移除事件监听器。同样支持传入事件序列批量移除。
 
 ```python
 button.off(EventType.MOUSE_DOWN)
 button.off([EventType.MOUSE_DOWN, EventType.MOUSE_UP])
-container.off_capture(EventType.MOUSE_DOWN)
+container.off(EventType.MOUSE_DOWN, capture=True)
 ```
 
 ### `event.stop_propagation()`
@@ -176,7 +155,7 @@ toolbar.on(EventType.MOUSE_CLICK, lambda e: print(f"工具栏按钮被点击: {e
 ```python
 from tiny_gui.platform.events import EventType
 
-window.on_capture(EventType.KEY_DOWN, lambda e: handle_global_shortcut(e))
+window.on(EventType.KEY_DOWN, lambda e: handle_global_shortcut(e), capture=True)
 ```
 
 ## 与 Web DOM 事件模型对比
@@ -184,7 +163,7 @@ window.on_capture(EventType.KEY_DOWN, lambda e: handle_global_shortcut(e))
 | 概念 | Web DOM | Tiny GUI |
 |------|---------|----------|
 | 注册监听 | `addEventListener(type, fn)` | `on(type, fn)` |
-| 注册捕获监听 | `addEventListener(type, fn, { capture: true })` | `on(type, fn, capture=True)` 或 `on_capture(type, fn)` |
+| 注册捕获监听 | `addEventListener(type, fn, { capture: true })` | `on(type, fn, capture=True)` |
 | 目标+冒泡都触发 | ✅ 默认行为 | ✅ 默认行为 |
 | 停止传播 | `event.stopPropagation()` | `event.stop_propagation()` |
 | 阻止默认 | `event.preventDefault()` | `event.prevent_default()` |
@@ -202,6 +181,6 @@ window.on_capture(EventType.KEY_DOWN, lambda e: handle_global_shortcut(e))
 
 ## 相关文件
 
-- `src/tiny_gui/ui/core.py` — Component 基类，`on()` / `on_capture()` API 定义
+- `src/tiny_gui/ui/core.py` — Component 基类，`on()` API 定义
 - `src/tiny_gui/ui/window.py` — Window 事件分发，`_dispatch_event` / `_dispatch_capturing` / `_dispatch_bubbling` 实现
 - `src/tiny_gui/platform/events.py` — Event 基类，`event_phase` / `stop_propagation` / `prevent_default` 定义

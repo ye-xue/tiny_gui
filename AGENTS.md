@@ -439,15 +439,15 @@ Windows 消息循环天然保证了事件处理的优先级：
 | API | 阶段 | 传播方向 | 典型用途 |
 |-----|------|---------|---------|
 | `on(event_type, cb)` | 目标+冒泡 | 组件自身+从内到外 | 组件事件处理、事件委托 |
-| `on(event_type, cb, capture=True)` / `on_capture(event_type, cb)` | 捕获 | 从外到内 | 拦截事件、阻止到达子组件 |
-| `off(event_type)` / `off_capture(event_type)` | — | — | 移除对应阶段监听 |
+| `on(event_type, cb, capture=True)` | 捕获 | 从外到内 | 拦截事件、阻止到达子组件 |
+| `off(event_type, capture=False)` | — | — | 移除对应阶段监听 |
 
 > `event_type` 支持单个 `EventType` 或 `Sequence[EventType]`（list/tuple），批量注册同一回调到多个事件类型。
 
 **关键规则：**
 - 任何阶段调用 `event.stop_propagation()` 都会停止后续所有传播
 - **MOUSE_ENTER / MOUSE_LEAVE 也遵循三阶段**（`handle_mouse_tracking` 已接入捕获/冒泡流程）
-- **拦截子组件交互应使用 `find_component_at`（hit-testing 层面）**，而非 `on_capture`
+- **拦截子组件交互应使用 `find_component_at`（hit-testing 层面）**，而非 `on(capture=True)`
 - `on()` 注册的回调在目标阶段和冒泡阶段都会触发，与 Web `addEventListener` 行为一致
 
 **事件拦截的两个层面：**
@@ -455,7 +455,7 @@ Windows 消息循环天然保证了事件处理的优先级：
 | 拦截层面 | 机制 | 适用场景 | 对应框架 |
 |---------|------|---------|---------|
 | **hit-testing** | 重写 `find_component_at` 返回自身 | Loading 遮罩、Modal 蒙层、禁用区域 | CSS `pointer-events`、Flutter `AbsorbPointer` |
-| **事件传播** | `on_capture` + `stop_propagation()` | 全局快捷键、事件委托、条件性拦截 | DOM `addEventListener(capture:true)` |
+| **事件传播** | `on(capture=True)` + `stop_propagation()` | 全局快捷键、事件委托、条件性拦截 | DOM `addEventListener(capture:true)` |
 
 **实际应用 — Spinner 在 loading 时拦截子组件交互：**
 
@@ -475,9 +475,9 @@ def find_component_at(self, x, y):
             return result
     return self
 
-# ❌ 不推荐：用 on_capture 拦截 Loading 交互
-# on_capture 在事件传播阶段拦截，事件已经进入传播流程，效率更低
-self.on_capture([EventType.MOUSE_DOWN, ...], lambda e: e.stop_propagation())
+# ❌ 不推荐：用 on(capture=True) 拦截 Loading 交互
+# on(capture=True) 在事件传播阶段拦截，事件已经进入传播流程，效率更低
+self.on([EventType.MOUSE_DOWN, ...], lambda e: e.stop_propagation(), capture=True)
 ```
 
 ### 10. Web 标准事件处理
@@ -516,7 +516,7 @@ self.on_capture([EventType.MOUSE_DOWN, ...], lambda e: e.stop_propagation())
    - 捕获阶段用于拦截，`on()` 在目标阶段和冒泡阶段都会触发
 
 5. **相关文件**
-   - `src/tiny_gui/ui/core.py` — Component 基类，`on()` / `on_capture()` API 定义
+   - `src/tiny_gui/ui/core.py` — Component 基类，`on()` API 定义
    - `src/tiny_gui/ui/window.py` — Window 事件分发，`_dispatch_capturing` / `_dispatch_bubbling` 实现
    - `src/tiny_gui/platform/events.py` — Event 基类，`stop_propagation` / `prevent_default` 定义
    - `docs/GUIDE_event.md` — 事件处理完整教程

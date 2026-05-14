@@ -762,25 +762,6 @@ class Component:
                 if event_type in self._event_callbacks:
                     del self._event_callbacks[event_type]
 
-    def on_capture(self, event_type: Union['EventType', Sequence['EventType']], callback: Callable[[Event], None]):
-        """
-        注册捕获阶段事件监听器（on() 的 capture=True 快捷方式）
-
-        Args:
-            event_type: 事件类型，支持单个类型或类型序列
-            callback: 回调函数，接收Event对象
-        """
-        self.on(event_type, callback, capture=True)
-
-    def off_capture(self, event_type: Union['EventType', Sequence['EventType']]):
-        """
-        移除捕获阶段事件监听器
-
-        Args:
-            event_type: 事件类型，支持单个类型或类型序列
-        """
-        self.off(event_type, capture=True)
-
     def find_component_at(self, x: float, y: float) -> Optional['Component']:
         if not self.visible or not self.contains_point(x, y):
             return None
