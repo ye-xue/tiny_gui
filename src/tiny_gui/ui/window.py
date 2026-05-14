@@ -636,6 +636,12 @@ class Window(Component):
         事件沿组件树从内向外传播，祖先组件可以在事件被目标处理之后收到通知。
         调用 event.stop_propagation() 可阻止事件继续向上冒泡。
 
+        冒泡阶段按以下顺序调用祖先组件的处理逻辑：
+        1. _bubble_callbacks - 冒泡阶段专用回调
+        2. handle_event - 组件自身的事件处理方法（与 Qt 行为一致：
+           如果子组件不处理事件，父组件的 handle_event 有机会处理）
+           handle_event 内部会调用 _event_callbacks，无需重复调用
+
         Args:
             event: 事件对象
             target: 目标组件
@@ -656,11 +662,11 @@ class Window(Component):
             if event.is_stopped:
                 break
 
-            if event.type in current._event_callbacks:
+            if hasattr(current, 'handle_event'):
                 try:
-                    current._event_callbacks[event.type](event)
+                    current.handle_event(event)
                 except Exception as e:
-                    print(f"Error in bubbling event handler for {type(current).__name__}: {e}")
+                    print(f"Error in handle_event for {type(current).__name__}: {e}")
 
             current = current.parent
     
@@ -720,22 +726,12 @@ class Window(Component):
                     
                     if not event.is_stopped:
                         # ✅ 第2阶段：目标阶段 - 触发目标组件
-                        handled = target.handle_event(event)
-                        
-                        # ✅ MOUSE_WHEEL 事件冒泡：如果目标组件不处理滚轮事件，
-                        # 向上查找能处理的祖先组件（如 ListView、Table、Tree 等）
-                        # 这与 Web 标准中 scroll 事件的冒泡行为一致
-                        if not handled and event.type == EventType.MOUSE_WHEEL and not event.is_stopped:
-                            current = target.parent
-                            while current and current != self:
-                                if hasattr(current, 'handle_event'):
-                                    handled = current.handle_event(event)
-                                    if handled:
-                                        break
-                                current = current.parent
+                        target.handle_event(event)
                     
                     if not event.is_stopped:
                         # ✅ 第3阶段：冒泡阶段 - 从目标父组件到 Window
+                        # 冒泡阶段会依次调用祖先组件的 _bubble_callbacks、
+                        # _event_callbacks 和 handle_event（与 Qt 行为一致）
                         self._dispatch_bubbling(event, target)
                     
                     # ✅ MOUSE_UP 后合成点击事件（CLICK/DOUBLE_CLICK/TRIPLE_CLICK）

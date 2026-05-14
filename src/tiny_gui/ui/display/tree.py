@@ -329,18 +329,18 @@ class Tree(Component):
         from ...platform.events import EventType, MouseEventType
 
         if not isinstance(event, MouseEventType):
-            return False
+            return super().handle_event(event)
 
         mouse_data = event.get_data()
         if not mouse_data:
-            return False
+            return super().handle_event(event)
 
         if event.type == EventType.MOUSE_WHEEL:
             if self.hit_test(mouse_data.x, mouse_data.y):
                 return self._handle_mouse_wheel(event)
-            return False
+            return super().handle_event(event)
 
-        return False
+        return super().handle_event(event)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()

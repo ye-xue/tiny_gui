@@ -255,14 +255,14 @@ class Scrollbar(Component):
         from ...platform.events import EventType, MouseEventType
 
         if not isinstance(event, MouseEventType):
-            return False
+            return super().handle_event(event)
 
         if self._mode == ScrollbarMode.NEVER:
-            return False
+            return super().handle_event(event)
 
         mouse_data = event.get_data()
         if not mouse_data:
-            return False
+            return super().handle_event(event)
 
         self.get_absolute_position()
 
@@ -273,7 +273,7 @@ class Scrollbar(Component):
                 if self.track_hovered:
                     self.track_hovered = False
                     self.request_repaint()
-                return False
+                return super().handle_event(event)
 
         local_x = mouse_data.x - self._absolute_x
         local_y = mouse_data.y - self._absolute_y
@@ -375,7 +375,7 @@ class Scrollbar(Component):
                         self.request_repaint()
                     return True
 
-        return False
+        return super().handle_event(event)
 
     def _scroll_to_position(self, x: int, y: int):
         if self._orientation == ScrollDirection.VERTICAL:

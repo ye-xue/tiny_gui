@@ -435,7 +435,7 @@ class ListView(Component):
         if self.scrollbar:
             self.scrollbar.update_scroll_state(
                 self.scroll_offset, self.max_scroll, viewport_width, total_width)
-            scrollbar_height = self.scrollbar.height
+            scrollbar_height = self.scrollbar.fixed_size
             scrollbar_y = viewport_height - scrollbar_height
             self.scrollbar.set_bounds_internal(
                 0, scrollbar_y, viewport_width, scrollbar_height)
@@ -574,7 +574,7 @@ class ListView(Component):
                 else:
                     viewport_height = int(max_child_height + 2 * self.padding)
 
-                scrollbar_height = self.scrollbar.height
+                scrollbar_height = self.scrollbar.fixed_size
                 scrollbar_y = viewport_height - scrollbar_height
                 self.scrollbar.set_bounds_internal(
                     0, scrollbar_y, viewport_width, scrollbar_height)
@@ -722,6 +722,13 @@ class ListView(Component):
         if not self.visible or not self.contains_point(x, y):
             return None
 
+        if self.scrollbar and self.scrollbar.visible:
+            child_x = x - self.scrollbar.x
+            child_y = y - self.scrollbar.y
+            result = self.scrollbar.find_component_at(child_x, child_y)
+            if result:
+                return result
+
         if self._virtual_mode:
             for idx in reversed(sorted(self._visible_items.keys())):
                 item = self._visible_items[idx]
@@ -736,18 +743,13 @@ class ListView(Component):
             for child in reversed(self.all_children):
                 if not child.visible:
                     continue
+                if child == self.scrollbar:
+                    continue
                 child_x = x - child.x
                 child_y = y - child.y
                 result = child.find_component_at(child_x, child_y)
                 if result:
                     return result
-
-        if self.scrollbar and self.scrollbar.visible:
-            child_x = x - self.scrollbar.x
-            child_y = y - self.scrollbar.y
-            result = self.scrollbar.find_component_at(child_x, child_y)
-            if result:
-                return result
 
         return self
 
@@ -755,15 +757,15 @@ class ListView(Component):
         from ...platform.events import EventType, MouseEventType
 
         if not isinstance(event, MouseEventType):
-            return False
+            return super().handle_event(event)
 
         mouse_data = event.get_data()
         if not mouse_data:
-            return False
+            return super().handle_event(event)
 
         if event.type == EventType.MOUSE_WHEEL:
             if self.hit_test(mouse_data.x, mouse_data.y):
                 return self._handle_mouse_wheel(event)
-            return False
+            return super().handle_event(event)
 
-        return False
+        return super().handle_event(event)
