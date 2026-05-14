@@ -99,9 +99,14 @@ class FocusManager:
         focus_data = FocusEvent(component=component, related_target=related_target)
         event = FocusEventType(event_type, focus_data)
         event.target = component
+        event.current_target = component
         
-        if hasattr(component, 'handle_event') and callable(getattr(component, 'handle_event')):
-            component.handle_event(event)
+        callbacks = getattr(component, '_event_callbacks', {})
+        if event.type in callbacks:
+            try:
+                callbacks[event.type](event)
+            except Exception as e:
+                print(f"Error in focus handler for {type(component).__name__}: {e}")
     
     def get_focused(self):
         """获取当前获得焦点的组件"""
@@ -139,18 +144,17 @@ class FocusManager:
         return self._mouse_capture_component is component
     
     def dispatch_keyboard_event(self, event):
-        """
-        将键盘事件分发给当前焦点组件
-        
-        Args:
-            event: 键盘事件对象
-            
-        Returns:
-            bool: 如果事件被处理返回 True，否则返回 False
-        """
-        if self._focused_component and hasattr(self._focused_component, 'handle_event'):
-            self._focused_component.handle_event(event)
-            return getattr(event, '_propagation_stopped', False)
+        if self._focused_component:
+            event.target = self._focused_component
+            event.current_target = self._focused_component
+            callbacks = getattr(self._focused_component, '_event_callbacks', {})
+            event_type = getattr(event, 'type', None)
+            if event_type and event_type in callbacks:
+                try:
+                    callbacks[event_type](event)
+                except Exception as e:
+                    print(f"Error in keyboard handler for {type(self._focused_component).__name__}: {e}")
+            return getattr(event, 'is_stopped', False)
         return False
     
     def cleanup(self):

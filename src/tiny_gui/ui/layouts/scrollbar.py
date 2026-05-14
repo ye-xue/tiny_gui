@@ -69,6 +69,13 @@ class Scrollbar(Component):
         self._last_scroll_time = 0.0
         self._opacity = 1.0
 
+        from ...platform.events import EventType
+        self.on(EventType.MOUSE_DOWN, self._on_mouse_down)
+        self.on(EventType.MOUSE_UP, self._on_mouse_up)
+        self.on(EventType.MOUSE_MOVE, self._on_mouse_move)
+        self.on(EventType.MOUSE_LEAVE, self._on_mouse_leave)
+        self.on(EventType.MOUSE_WHEEL, self._on_mouse_wheel)
+
     @property
     def orientation(self) -> ScrollDirection:
         return self._orientation
@@ -251,131 +258,161 @@ class Scrollbar(Component):
     def _hit_test_track(self, local_x: float, local_y: float) -> bool:
         return 0 <= local_x < self.width and 0 <= local_y < self.height
 
-    def handle_event(self, event) -> bool:
-        from ...platform.events import EventType, MouseEventType
+    def _on_mouse_down(self, event):
+        from ...platform.events import MouseEventType
 
         if not isinstance(event, MouseEventType):
-            return super().handle_event(event)
+            return
 
         if self._mode == ScrollbarMode.NEVER:
-            return super().handle_event(event)
+            return
 
         mouse_data = event.get_data()
         if not mouse_data:
-            return super().handle_event(event)
+            return
 
         self.get_absolute_position()
 
-        hit_result = self.hit_test(mouse_data.x, mouse_data.y)
-
         if not self.is_dragging:
+            hit_result = self.hit_test(mouse_data.x, mouse_data.y)
             if not hit_result:
                 if self.track_hovered:
                     self.track_hovered = False
                     self.request_repaint()
-                return super().handle_event(event)
+                return
 
         local_x = mouse_data.x - self._absolute_x
         local_y = mouse_data.y - self._absolute_y
         thumb_hit = self._hit_test_thumb(local_x, local_y)
         track_hit = self._hit_test_track(local_x, local_y)
 
-        if event.type == EventType.MOUSE_DOWN:
-            if thumb_hit:
-                self.is_dragging = True
-                window = self.get_root_window()
-                if window:
-                    window.focus_manager.request_mouse_capture(self)
-                self.drag_start_offset = self.scroll_offset
-                if self._orientation == ScrollDirection.VERTICAL:
-                    self.drag_start_pos = local_y
-                else:
-                    self.drag_start_pos = local_x
-                return True
-            elif track_hit:
-                self._scroll_to_position(local_x, local_y)
-                return True
-
-        elif event.type == EventType.MOUSE_UP:
-            if self.is_dragging:
-                self.is_dragging = False
-                window = self.get_root_window()
-                if window:
-                    window.focus_manager.release_mouse_capture(self)
-                return True
-
-        elif event.type == EventType.MOUSE_MOVE:
-            if self.is_dragging:
-                if self._orientation == ScrollDirection.VERTICAL:
-                    track_height = self.saved_viewport_size if self.saved_viewport_size > 0 else self.height
-                    thumb_height = self.thumb_rect.height
-                    available_track = track_height - thumb_height
-
-                    if available_track > 0 and self.max_scroll > 0:
-                        delta = local_y - self.drag_start_pos
-                        scroll_ratio = delta / available_track
-                        new_offset = self.drag_start_offset + int(scroll_ratio * self.max_scroll)
-                        new_offset = max(0, min(new_offset, self.max_scroll))
-
-                        if self.on_scroll:
-                            self.on_scroll(new_offset)
-                else:
-                    track_width = self.saved_viewport_size if self.saved_viewport_size > 0 else self.width
-                    thumb_width = self.thumb_rect.width
-                    available_track = track_width - thumb_width
-
-                    if available_track > 0 and self.max_scroll > 0:
-                        delta = local_x - self.drag_start_pos
-                        scroll_ratio = delta / available_track
-                        new_offset = self.drag_start_offset + int(scroll_ratio * self.max_scroll)
-                        new_offset = max(0, min(new_offset, self.max_scroll))
-
-                        if self.on_scroll:
-                            self.on_scroll(new_offset)
-
-                return True
+        if thumb_hit:
+            self.is_dragging = True
+            window = self.get_root_window()
+            if window:
+                window.focus_manager.request_mouse_capture(self)
+            self.drag_start_offset = self.scroll_offset
+            if self._orientation == ScrollDirection.VERTICAL:
+                self.drag_start_pos = local_y
             else:
-                was_hovered = self.hovered
-                was_track_hovered = self.track_hovered
-                self.hovered = thumb_hit
-                self.track_hovered = track_hit
-                if was_hovered != self.hovered or was_track_hovered != self.track_hovered:
-                    self.request_repaint()
-                return self.hovered or self.track_hovered
+                self.drag_start_pos = local_x
+            event.stop_propagation()
+        elif track_hit:
+            self._scroll_to_position(local_x, local_y)
+            event.stop_propagation()
 
-        elif event.type == EventType.MOUSE_LEAVE:
-            changed = False
-            if self.hovered:
-                self.hovered = False
-                changed = True
-            if self.track_hovered:
-                self.track_hovered = False
-                changed = True
-            if changed:
-                self.request_repaint()
-            return True
+    def _on_mouse_up(self, event):
+        from ...platform.events import MouseEventType
 
-        elif event.type == EventType.MOUSE_WHEEL:
-            if self.max_scroll > 0:
-                delta = mouse_data.wheel_delta if hasattr(mouse_data, 'wheel_delta') else 0
-                if self._orientation == ScrollDirection.HORIZONTAL:
-                    delta = mouse_data.wheel_delta_horizontal if hasattr(mouse_data, 'wheel_delta_horizontal') else delta
+        if not isinstance(event, MouseEventType):
+            return
 
-                if delta != 0:
-                    scroll_distance = int(delta / 120 * 40)
-                    new_offset = self.scroll_offset - scroll_distance
+        if self.is_dragging:
+            self.is_dragging = False
+            window = self.get_root_window()
+            if window:
+                window.focus_manager.release_mouse_capture(self)
+            event.stop_propagation()
+
+    def _on_mouse_move(self, event):
+        from ...platform.events import MouseEventType
+
+        if not isinstance(event, MouseEventType):
+            return
+
+        if self._mode == ScrollbarMode.NEVER:
+            return
+
+        mouse_data = event.get_data()
+        if not mouse_data:
+            return
+
+        self.get_absolute_position()
+
+        local_x = mouse_data.x - self._absolute_x
+        local_y = mouse_data.y - self._absolute_y
+        thumb_hit = self._hit_test_thumb(local_x, local_y)
+        track_hit = self._hit_test_track(local_x, local_y)
+
+        if self.is_dragging:
+            if self._orientation == ScrollDirection.VERTICAL:
+                track_height = self.saved_viewport_size if self.saved_viewport_size > 0 else self.height
+                thumb_height = self.thumb_rect.height
+                available_track = track_height - thumb_height
+
+                if available_track > 0 and self.max_scroll > 0:
+                    delta = local_y - self.drag_start_pos
+                    scroll_ratio = delta / available_track
+                    new_offset = self.drag_start_offset + int(scroll_ratio * self.max_scroll)
                     new_offset = max(0, min(new_offset, self.max_scroll))
 
-                    if new_offset != self.scroll_offset:
-                        self.scroll_offset = new_offset
-                        self._update_thumb_rect()
-                        self.notify_scroll_active()
-                        if self.on_scroll:
-                            self.on_scroll(new_offset)
-                        self.request_repaint()
-                    return True
+                    if self.on_scroll:
+                        self.on_scroll(new_offset)
+            else:
+                track_width = self.saved_viewport_size if self.saved_viewport_size > 0 else self.width
+                thumb_width = self.thumb_rect.width
+                available_track = track_width - thumb_width
 
-        return super().handle_event(event)
+                if available_track > 0 and self.max_scroll > 0:
+                    delta = local_x - self.drag_start_pos
+                    scroll_ratio = delta / available_track
+                    new_offset = self.drag_start_offset + int(scroll_ratio * self.max_scroll)
+                    new_offset = max(0, min(new_offset, self.max_scroll))
+
+                    if self.on_scroll:
+                        self.on_scroll(new_offset)
+
+            event.stop_propagation()
+        else:
+            was_hovered = self.hovered
+            was_track_hovered = self.track_hovered
+            self.hovered = thumb_hit
+            self.track_hovered = track_hit
+            if was_hovered != self.hovered or was_track_hovered != self.track_hovered:
+                self.request_repaint()
+
+    def _on_mouse_leave(self, event):
+        changed = False
+        if self.hovered:
+            self.hovered = False
+            changed = True
+        if self.track_hovered:
+            self.track_hovered = False
+            changed = True
+        if changed:
+            self.request_repaint()
+
+    def _on_mouse_wheel(self, event):
+        from ...platform.events import MouseEventType
+
+        if not isinstance(event, MouseEventType):
+            return
+
+        if self._mode == ScrollbarMode.NEVER:
+            return
+
+        mouse_data = event.get_data()
+        if not mouse_data:
+            return
+
+        if self.max_scroll > 0:
+            delta = mouse_data.wheel_delta if hasattr(mouse_data, 'wheel_delta') else 0
+            if self._orientation == ScrollDirection.HORIZONTAL:
+                delta = mouse_data.wheel_delta_horizontal if hasattr(mouse_data, 'wheel_delta_horizontal') else delta
+
+            if delta != 0:
+                scroll_distance = int(delta / 120 * 40)
+                new_offset = self.scroll_offset - scroll_distance
+                new_offset = max(0, min(new_offset, self.max_scroll))
+
+                if new_offset != self.scroll_offset:
+                    self.scroll_offset = new_offset
+                    self._update_thumb_rect()
+                    self.notify_scroll_active()
+                    if self.on_scroll:
+                        self.on_scroll(new_offset)
+                    self.request_repaint()
+                event.stop_propagation()
 
     def _scroll_to_position(self, x: int, y: int):
         if self._orientation == ScrollDirection.VERTICAL:

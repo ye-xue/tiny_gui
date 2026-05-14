@@ -85,6 +85,9 @@ class ListView(Component):
             if child is not None:
                 self.add_child(child)
 
+        from ...platform.events import EventType
+        self.on(EventType.MOUSE_WHEEL, self._handle_mouse_wheel_event)
+
     @classmethod
     def builder(cls, item_count: int, item_builder: Callable[[int], Component],
                 estimated_item_height: float = 40, **kwargs) -> 'ListView':
@@ -644,7 +647,12 @@ class ListView(Component):
         )
         event = ScrollEventType(EventType.SCROLL, scroll_data)
         event.target = self
-        self.handle_event(event)
+        event.current_target = self
+        if event.type in self._event_callbacks:
+            try:
+                self._event_callbacks[event.type](event)
+            except Exception as e:
+                print(f"Error in scroll handler: {e}")
 
     def _trigger_repaint(self):
         window = self.get_root_window()
@@ -753,19 +761,15 @@ class ListView(Component):
 
         return self
 
-    def handle_event(self, event) -> bool:
-        from ...platform.events import EventType, MouseEventType
+    def _handle_mouse_wheel_event(self, event):
+        from ...platform.events import MouseEventType
 
         if not isinstance(event, MouseEventType):
-            return super().handle_event(event)
+            return
 
         mouse_data = event.get_data()
         if not mouse_data:
-            return super().handle_event(event)
+            return
 
-        if event.type == EventType.MOUSE_WHEEL:
-            if self.hit_test(mouse_data.x, mouse_data.y):
-                return self._handle_mouse_wheel(event)
-            return super().handle_event(event)
-
-        return super().handle_event(event)
+        if self.hit_test(mouse_data.x, mouse_data.y):
+            self._handle_mouse_wheel(event)

@@ -76,7 +76,7 @@
 
 - **自包含渲染**：组件的 `render` 方法应独立完成绘制，不依赖外部上下文的状态。
 - **生命周期钩子**：提供 `before_mount`, `on_mount`, `on_unmount` 等标准钩子，用于资源初始化与清理。
-- **三阶段事件流**：事件遵循 Web DOM 标准，经过捕获（`on_capture`）、目标（`on`）、冒泡（`on_bubble`）三阶段。任何阶段可通过 `event.stop_propagation()` 停止传播。
+- **三阶段事件流**：事件遵循 Web DOM 标准，与 `addEventListener` 行为一致。`on()` 注册的回调在目标阶段和冒泡阶段都会触发；`on(capture=True)` 注册的回调只在捕获阶段触发。任何阶段可通过 `event.stop_propagation()` 停止传播。
 
 ### 4. 响应式数据驱动
 
@@ -427,21 +427,20 @@ Windows 消息循环天然保证了事件处理的优先级：
 用户点击 Button
        ↓
 ① 捕获阶段：Window → Container → Spinner → Button
-       ↓ (每层执行 on_capture 回调，可 stop_propagation 拦截)
-② 目标阶段：Button.handle_event() → 执行 on() 注册的回调
+       ↓ (每层执行 capture=True 注册的回调，可 stop_propagation 拦截)
+② 目标阶段：Button → 执行 on() 注册的回调
        ↓ (如果未 stop_propagation)
 ③ 冒泡阶段：Button → Spinner → Container → Window
-       (每层执行 on_bubble 回调 + _event_callbacks)
+       (每层执行 on() 注册的回调，与 Web addEventListener 一致)
 ```
 
 **语义化 API：**
 
 | API | 阶段 | 传播方向 | 典型用途 |
 |-----|------|---------|---------|
-| `on(event_type, cb)` | 目标 | 组件自身 | 组件自身事件处理 |
-| `on_capture(event_type, cb)` | 捕获 | 从外到内 | 拦截事件、阻止到达子组件 |
-| `on_bubble(event_type, cb)` | 冒泡 | 从内到外 | 事件委托、监听子组件事件 |
-| `off(event_type)` / `off_capture()` / `off_bubble()` | — | — | 移除对应阶段监听 |
+| `on(event_type, cb)` | 目标+冒泡 | 组件自身+从内到外 | 组件事件处理、事件委托 |
+| `on(event_type, cb, capture=True)` / `on_capture(event_type, cb)` | 捕获 | 从外到内 | 拦截事件、阻止到达子组件 |
+| `off(event_type)` / `off_capture(event_type)` | — | — | 移除对应阶段监听 |
 
 > `event_type` 支持单个 `EventType` 或 `Sequence[EventType]`（list/tuple），批量注册同一回调到多个事件类型。
 
@@ -449,7 +448,7 @@ Windows 消息循环天然保证了事件处理的优先级：
 - 任何阶段调用 `event.stop_propagation()` 都会停止后续所有传播
 - **MOUSE_ENTER / MOUSE_LEAVE 也遵循三阶段**（`handle_mouse_tracking` 已接入捕获/冒泡流程）
 - **拦截子组件交互应使用 `find_component_at`（hit-testing 层面）**，而非 `on_capture`
-- `on_capture` / `on_bubble` 适用于事件委托、全局快捷键等事件传播阶段的需求
+- `on()` 注册的回调在目标阶段和冒泡阶段都会触发，与 Web `addEventListener` 行为一致
 
 **事件拦截的两个层面：**
 
@@ -488,9 +487,9 @@ self.on_capture([EventType.MOUSE_DOWN, ...], lambda e: e.stop_propagation())
 #### 核心原则
 
 1. **三阶段事件流**
-   - **捕获阶段**：Window → 父组件 → ... → 目标组件（`on_capture` 注册）
-   - **目标阶段**：触发目标组件的事件处理器（`on` 注册）
-   - **冒泡阶段**：目标组件 → ... → 父组件 → Window（`on_bubble` 注册）
+   - **捕获阶段**：Window → 父组件 → ... → 目标组件（`on(capture=True)` 注册）
+   - **目标阶段**：触发目标组件的事件回调（`on()` 注册）
+   - **冒泡阶段**：目标组件 → ... → 父组件 → Window（`on()` 注册，与 Web 一致）
 
 2. **统一坐标系**
    - 所有鼠标事件的坐标（`event.mouse.x/y`）都是**相对于窗口客户区的逻辑像素**
@@ -512,12 +511,12 @@ self.on_capture([EventType.MOUSE_DOWN, ...], lambda e: e.stop_propagation())
 4. **最佳实践**
    - 不要在组件中手动计算绝对坐标，使用 `get_absolute_position()`
    - **禁止修改 `event.mouse` 或 `mouse_data`**，使用 `event.mouse.x/y` 配合 `get_absolute_position()` 自行计算本地坐标
-   - **拦截子组件交互应重写 `find_component_at`（hit-testing 层面）**，`on_capture` / `on_bubble` 适用于事件委托、全局快捷键等事件传播阶段需求
+   - **拦截子组件交互应重写 `find_component_at`（hit-testing 层面）**，`on(capture=True)` 适用于事件拦截、全局快捷键等事件传播阶段需求
    - 合理使用 `stop_propagation()`，只在确实需要时停止传播
-   - 捕获阶段用于拦截，冒泡阶段用于监听，目标阶段用于自身处理
+   - 捕获阶段用于拦截，`on()` 在目标阶段和冒泡阶段都会触发
 
 5. **相关文件**
-   - `src/tiny_gui/ui/core.py` — Component 基类，`on_capture` / `on_bubble` API 定义
+   - `src/tiny_gui/ui/core.py` — Component 基类，`on()` / `on_capture()` API 定义
    - `src/tiny_gui/ui/window.py` — Window 事件分发，`_dispatch_capturing` / `_dispatch_bubbling` 实现
    - `src/tiny_gui/platform/events.py` — Event 基类，`stop_propagation` / `prevent_default` 定义
    - `docs/GUIDE_event.md` — 事件处理完整教程
@@ -542,10 +541,10 @@ self.on_capture([EventType.MOUSE_DOWN, ...], lambda e: e.stop_propagation())
 | `enabled` | `bool` | 事件分发器跳过禁用组件 |
 | `parent, _children` | — | 树遍历用 |
 | `_absolute_x, _absolute_y` | `float` | hit_test 用 |
-| `on_click` | `Callable` | handle_event 调用 |
-| `on_hover_enter / on_hover_leave` | `Callable` | handle_event 调用 |
-| `on_focus / on_blur` | `Callable` | handle_event 调用 |
-| `on_key_down / on_key_up` | `Callable` | handle_event 调用 |
+| `on_click` | `Callable` | on() 注册的回调 |
+| `on_hover_enter / on_hover_leave` | `Callable` | on() 注册的回调 |
+| `on_focus / on_blur` | `Callable` | on() 注册的回调 |
+| `on_key_down / on_key_up` | `Callable` | on() 注册的回调 |
 
 **关键规则：**
 - 基类参数必须精简，只放框架代码需要读取的属性

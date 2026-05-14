@@ -598,12 +598,40 @@ class Window(Component):
             return self.wm.is_fullscreen(self.hwnd)
         return False
     
+    def _dispatch_event(self, event, target):
+        """
+        统一的事件分发方法，执行完整的三阶段事件流
+
+        1. 捕获阶段：从 Window 向下传播到目标组件
+        2. 目标阶段：触发目标组件的回调
+        3. 冒泡阶段：从目标组件向上传播回 Window
+
+        Args:
+            event: 事件对象
+            target: 目标组件
+        """
+        self._dispatch_capturing(event, target)
+
+        if not event.is_stopped:
+            event.event_phase = Event.AT_TARGET
+            event.current_target = target
+            if event.type in target._event_callbacks:
+                try:
+                    target._event_callbacks[event.type](event)
+                except Exception as e:
+                    print(f"Error in target handler for {type(target).__name__}: {e}")
+
+        if not event.is_stopped:
+            self._dispatch_bubbling(event, target)
+    
     def _dispatch_capturing(self, event, target):
         """
         捕获阶段：从 Window 向下传播到目标组件
 
         事件沿组件树从外向内传播，祖先组件可以在事件到达目标之前拦截。
         调用 event.stop_propagation() 可阻止事件继续向下传播。
+
+        与 Web 行为一致：只调用 capture=True 注册的回调（_capture_callbacks）。
 
         Args:
             event: 事件对象
@@ -617,6 +645,7 @@ class Window(Component):
 
         path.reverse()
 
+        event.event_phase = Event.CAPTURING_PHASE
         for component in path:
             if event.is_stopped:
                 break
@@ -636,16 +665,14 @@ class Window(Component):
         事件沿组件树从内向外传播，祖先组件可以在事件被目标处理之后收到通知。
         调用 event.stop_propagation() 可阻止事件继续向上冒泡。
 
-        冒泡阶段按以下顺序调用祖先组件的处理逻辑：
-        1. _bubble_callbacks - 冒泡阶段专用回调
-        2. handle_event - 组件自身的事件处理方法（与 Qt 行为一致：
-           如果子组件不处理事件，父组件的 handle_event 有机会处理）
-           handle_event 内部会调用 _event_callbacks，无需重复调用
+        与 Web addEventListener 行为一致：调用 on() 注册的回调（_event_callbacks），
+        这些回调在目标阶段和冒泡阶段都会被触发。
 
         Args:
             event: 事件对象
             target: 目标组件
         """
+        event.event_phase = Event.BUBBLING_PHASE
         current = target.parent
         while current and current != self:
             if event.is_stopped:
@@ -653,20 +680,11 @@ class Window(Component):
 
             event.current_target = current
 
-            if event.type in current._bubble_callbacks:
+            if event.type in current._event_callbacks:
                 try:
-                    current._bubble_callbacks[event.type](event)
+                    current._event_callbacks[event.type](event)
                 except Exception as e:
                     print(f"Error in bubble handler for {type(current).__name__}: {e}")
-
-            if event.is_stopped:
-                break
-
-            if hasattr(current, 'handle_event'):
-                try:
-                    current.handle_event(event)
-                except Exception as e:
-                    print(f"Error in handle_event for {type(current).__name__}: {e}")
 
             current = current.parent
     
@@ -721,20 +739,8 @@ class Window(Component):
                 if target and target != self:
                     event.target = target
                     
-                    # ✅ 第1阶段：捕获阶段 - 从 Window 到目标父组件
-                    self._dispatch_capturing(event, target)
+                    self._dispatch_event(event, target)
                     
-                    if not event.is_stopped:
-                        # ✅ 第2阶段：目标阶段 - 触发目标组件
-                        target.handle_event(event)
-                    
-                    if not event.is_stopped:
-                        # ✅ 第3阶段：冒泡阶段 - 从目标父组件到 Window
-                        # 冒泡阶段会依次调用祖先组件的 _bubble_callbacks、
-                        # _event_callbacks 和 handle_event（与 Qt 行为一致）
-                        self._dispatch_bubbling(event, target)
-                    
-                    # ✅ MOUSE_UP 后合成点击事件（CLICK/DOUBLE_CLICK/TRIPLE_CLICK）
                     if event.type == EventType.MOUSE_UP and mouse_data.is_left_button:
                         self._synthesize_click_event(mouse_data, target)
                     
@@ -802,13 +808,9 @@ class Window(Component):
                 return
         
         elif event.type == EventType.MOUSE_MOVE:
-            # 鼠标移动事件，处理鼠标追踪
             target = event.target
             if target and hasattr(self, 'handle_mouse_tracking'):
                 self.handle_mouse_tracking(event, target)
-        
-        # 对于其他事件，调用父类的处理方法（支持事件冒泡）
-        super().handle_event(event)
         
         # ✅ 性能统计：记录事件处理耗时
         event_time = (time.perf_counter() - event_start) * 1000
@@ -1009,13 +1011,7 @@ class Window(Component):
         synthetic_event = MouseEventType(click_type, synthetic_data, source=self.hwnd)
         synthetic_event.target = target
 
-        self._dispatch_capturing(synthetic_event, target)
-
-        if not synthetic_event.is_stopped:
-            target.handle_event(synthetic_event)
-
-        if not synthetic_event.is_stopped:
-            self._dispatch_bubbling(synthetic_event, target)
+        self._dispatch_event(synthetic_event, target)
 
     def handle_mouse_tracking(self, event, current_component):
         """
@@ -1054,31 +1050,23 @@ class Window(Component):
             return False
         
         if current_component != last_component:
-            if last_component and hasattr(last_component, 'handle_event'):
+            if last_component:
                 leave_event = MouseEventType(
                     EventType.MOUSE_LEAVE,
                     MouseEvent(x=event.mouse.x, y=event.mouse.y),
                     source=None
                 )
                 leave_event.target = last_component
-                self._dispatch_capturing(leave_event, last_component)
-                if not leave_event.is_stopped:
-                    last_component.handle_event(leave_event)
-                if not leave_event.is_stopped:
-                    self._dispatch_bubbling(leave_event, last_component)
+                self._dispatch_event(leave_event, last_component)
             
-            if current_component and hasattr(current_component, 'handle_event'):
+            if current_component:
                 enter_event = MouseEventType(
                     EventType.MOUSE_ENTER,
                     MouseEvent(x=event.mouse.x, y=event.mouse.y),
                     source=None
                 )
                 enter_event.target = current_component
-                self._dispatch_capturing(enter_event, current_component)
-                if not enter_event.is_stopped:
-                    current_component.handle_event(enter_event)
-                if not enter_event.is_stopped:
-                    self._dispatch_bubbling(enter_event, current_component)
+                self._dispatch_event(enter_event, current_component)
                 tracking["hovered_component"] = current_component
             
             tracking["last_component"] = current_component

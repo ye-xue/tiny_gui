@@ -153,14 +153,9 @@ class Component:
         # 生命周期状态
         self._is_mounted = False  # 是否已挂载
 
-        # 事件回调字典 {event_type: callback}
         self._event_callbacks = {}
         
-        # ✅ 捕获阶段回调字典 {event_type: callback}
         self._capture_callbacks = {}
-        
-        # ✅ 冒泡阶段回调字典 {event_type: callback}
-        self._bubble_callbacks = {}
         
         # ✅ 响应式订阅清理函数列表（自动管理）
         self._reactive_subscriptions = []
@@ -682,71 +677,100 @@ class Component:
     
     def handle_event(self, event: Event):
         """
-        处理事件（目标阶段）
+        内部事件处理方法（由 Window 事件分发系统调用）
 
-        Web 标准：组件只处理自己的目标阶段事件，冒泡由 Window 控制
+        根据 event.event_phase 调用对应阶段的回调：
+        - CAPTURING_PHASE: 调用 _capture_callbacks
+        - AT_TARGET / BUBBLING_PHASE: 调用 _event_callbacks
+
+        与 Web addEventListener 行为一致：on() 注册的回调
+        在目标阶段和冒泡阶段都会被调用。
 
         Args:
             event: 事件对象
         """
-        # 设置当前目标
         event.current_target = self
 
-        # 调用组件自己的事件处理器
-        if event.type in self._event_callbacks:
-            try:
-                self._event_callbacks[event.type](event)
-            except Exception as e:
-                print(f"Error in event handler for {event.type}: {e}")
+        if event.event_phase == Event.CAPTURING_PHASE:
+            if event.type in self._capture_callbacks:
+                try:
+                    self._capture_callbacks[event.type](event)
+                except Exception as e:
+                    print(f"Error in capture handler for {type(self).__name__}: {e}")
+        else:
+            if event.type in self._event_callbacks:
+                try:
+                    self._event_callbacks[event.type](event)
+                except Exception as e:
+                    print(f"Error in event handler for {type(self).__name__}: {e}")
 
-        # ✅ 注意：不再自动向上冒泡，冒泡由 Window._dispatch_bubbling 控制
-
-    def on(self, event_type: Union['EventType', Sequence['EventType']], callback: Callable[[Event], None]):
+    def on(self, event_type: Union['EventType', Sequence['EventType']], callback: Callable[[Event], None], capture: bool = False):
         """
-        注册事件监听器（目标阶段）
+        注册事件监听器（与 Web addEventListener 行为一致）
+
+        默认注册的回调在目标阶段（AT_TARGET）和冒泡阶段（BUBBLING_PHASE）都会被调用。
+        设置 capture=True 时，回调只在捕获阶段（CAPTURING_PHASE）被调用。
 
         Args:
             event_type: 事件类型，支持单个类型或类型序列
             callback: 回调函数，接收Event对象
-        """
-        if isinstance(event_type, Sequence):
-            for et in event_type:
-                self._event_callbacks[et] = callback
-        else:
-            self._event_callbacks[event_type] = callback
+            capture: 是否在捕获阶段触发（默认 False，与 Web addEventListener 一致）
+                     调用 event.stop_propagation() 可阻止事件继续传播
 
-    def off(self, event_type: Union['EventType', Sequence['EventType']]):
+        Example:
+            # 目标+冒泡阶段（默认，与 Web addEventListener 一致）
+            component.on(EventType.MOUSE_DOWN, self._on_click)
+
+            # 捕获阶段
+            component.on(EventType.MOUSE_DOWN, self._on_click_capture, capture=True)
+        """
+        if capture:
+            if isinstance(event_type, Sequence):
+                for et in event_type:
+                    self._capture_callbacks[et] = callback
+            else:
+                self._capture_callbacks[event_type] = callback
+        else:
+            if isinstance(event_type, Sequence):
+                for et in event_type:
+                    self._event_callbacks[et] = callback
+            else:
+                self._event_callbacks[event_type] = callback
+
+    def off(self, event_type: Union['EventType', Sequence['EventType']], capture: bool = False):
         """
         移除事件监听器
 
         Args:
             event_type: 事件类型，支持单个类型或类型序列
+            capture: 是否移除捕获阶段的监听器（默认 False）
         """
-        if isinstance(event_type, Sequence):
-            for et in event_type:
-                if et in self._event_callbacks:
-                    del self._event_callbacks[et]
+        if capture:
+            if isinstance(event_type, Sequence):
+                for et in event_type:
+                    if et in self._capture_callbacks:
+                        del self._capture_callbacks[et]
+            else:
+                if event_type in self._capture_callbacks:
+                    del self._capture_callbacks[event_type]
         else:
-            if event_type in self._event_callbacks:
-                del self._event_callbacks[event_type]
+            if isinstance(event_type, Sequence):
+                for et in event_type:
+                    if et in self._event_callbacks:
+                        del self._event_callbacks[et]
+            else:
+                if event_type in self._event_callbacks:
+                    del self._event_callbacks[event_type]
 
     def on_capture(self, event_type: Union['EventType', Sequence['EventType']], callback: Callable[[Event], None]):
         """
-        注册捕获阶段事件监听器
-
-        捕获阶段：事件从 Window 向下传播到目标组件的路径上，
-        祖先组件可以在事件到达目标之前拦截它。
+        注册捕获阶段事件监听器（on() 的 capture=True 快捷方式）
 
         Args:
             event_type: 事件类型，支持单个类型或类型序列
             callback: 回调函数，接收Event对象
-                      调用 event.stop_propagation() 可阻止事件继续传播
         """
-        if isinstance(event_type, Sequence):
-            for et in event_type:
-                self._capture_callbacks[et] = callback
-        else:
-            self._capture_callbacks[event_type] = callback
+        self.on(event_type, callback, capture=True)
 
     def off_capture(self, event_type: Union['EventType', Sequence['EventType']]):
         """
@@ -755,46 +779,7 @@ class Component:
         Args:
             event_type: 事件类型，支持单个类型或类型序列
         """
-        if isinstance(event_type, Sequence):
-            for et in event_type:
-                if et in self._capture_callbacks:
-                    del self._capture_callbacks[et]
-        else:
-            if event_type in self._capture_callbacks:
-                del self._capture_callbacks[event_type]
-
-    def on_bubble(self, event_type: Union['EventType', Sequence['EventType']], callback: Callable[[Event], None]):
-        """
-        注册冒泡阶段事件监听器
-
-        冒泡阶段：事件从目标组件向上传播回 Window 的路径上，
-        祖先组件可以在事件被目标处理之后收到通知。
-
-        Args:
-            event_type: 事件类型，支持单个类型或类型序列
-            callback: 回调函数，接收Event对象
-                      调用 event.stop_propagation() 可阻止事件继续向上冒泡
-        """
-        if isinstance(event_type, Sequence):
-            for et in event_type:
-                self._bubble_callbacks[et] = callback
-        else:
-            self._bubble_callbacks[event_type] = callback
-
-    def off_bubble(self, event_type: Union['EventType', Sequence['EventType']]):
-        """
-        移除冒泡阶段事件监听器
-
-        Args:
-            event_type: 事件类型，支持单个类型或类型序列
-        """
-        if isinstance(event_type, Sequence):
-            for et in event_type:
-                if et in self._bubble_callbacks:
-                    del self._bubble_callbacks[et]
-        else:
-            if event_type in self._bubble_callbacks:
-                del self._bubble_callbacks[event_type]
+        self.off(event_type, capture=True)
 
     def find_component_at(self, x: float, y: float) -> Optional['Component']:
         if not self.visible or not self.contains_point(x, y):

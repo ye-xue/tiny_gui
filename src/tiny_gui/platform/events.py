@@ -225,11 +225,16 @@ class ScrollEvent:
 class Event(ABC):
     """事件基类"""
     
+    CAPTURING_PHASE = 1
+    AT_TARGET = 2
+    BUBBLING_PHASE = 3
+    
     def __init__(self, event_type: EventType, source=None, target=None):
         self.type = event_type
-        self.source = source  # 事件来源（窗口句柄）
-        self.target = target  # 事件目标组件（最初触发事件的组件）
-        self._current_target = None  # 当前正在处理事件的组件（冒泡过程中变化）
+        self.source = source
+        self.target = target
+        self._current_target = None
+        self._event_phase = Event.AT_TARGET
         self._handled = False
         self._stopped = False
     
@@ -248,12 +253,19 @@ class Event(ABC):
     
     @property
     def current_target(self):
-        """当前正在处理事件的组件"""
         return self._current_target
     
     @current_target.setter
     def current_target(self, component):
         self._current_target = component
+    
+    @property
+    def event_phase(self) -> int:
+        return self._event_phase
+    
+    @event_phase.setter
+    def event_phase(self, value: int):
+        self._event_phase = value
     
     @property
     def is_handled(self) -> bool:

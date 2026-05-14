@@ -14,6 +14,7 @@ class _MockComponent:
         self._last_event = None
         self._on_focus_called = False
         self._on_blur_called = False
+        self._event_callbacks = {}
 
     def on_focus(self):
         self._on_focus_called = True
@@ -199,13 +200,20 @@ class TestFocusManager:
         assert result is False
 
     def test_dispatch_keyboard_with_focus(self):
+        from tiny_gui.platform.events import EventType
         fm = FocusManager()
         comp = _MockComponent()
         fm.register(comp)
         fm.request_focus(comp)
 
         class _MockKeyboardEvent:
-            _propagation_stopped = False
+            type = EventType.KEY_DOWN
+            is_stopped = False
+
+        def on_key(event):
+            comp._last_event = event
+
+        comp._event_callbacks[EventType.KEY_DOWN] = on_key
 
         event = _MockKeyboardEvent()
         result = fm.dispatch_keyboard_event(event)

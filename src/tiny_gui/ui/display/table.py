@@ -147,6 +147,7 @@ class Table(Component):
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
+        self.on(EventType.MOUSE_WHEEL, self._handle_mouse_wheel_event)
 
     def _get_col_widths(self, available_width: float) -> List[float]:
         widths = []
@@ -427,22 +428,18 @@ class Table(Component):
 
         return self
 
-    def handle_event(self, event) -> bool:
-        from ...platform.events import EventType, MouseEventType
+    def _handle_mouse_wheel_event(self, event):
+        from ...platform.events import MouseEventType
 
         if not isinstance(event, MouseEventType):
-            return super().handle_event(event)
+            return
 
         mouse_data = event.get_data()
         if not mouse_data:
-            return super().handle_event(event)
+            return
 
-        if event.type == EventType.MOUSE_WHEEL:
-            if self.hit_test(mouse_data.x, mouse_data.y):
-                return self._handle_mouse_wheel(event)
-            return super().handle_event(event)
-
-        return super().handle_event(event)
+        if self.hit_test(mouse_data.x, mouse_data.y):
+            self._handle_mouse_wheel(event)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()
