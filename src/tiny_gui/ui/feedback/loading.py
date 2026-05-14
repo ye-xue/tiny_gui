@@ -80,8 +80,12 @@ class Spinner(Component, Animatable):
         self._animation_active = False  # 动画是否激活
         self._rotation_speed = 360.0
 
-        self.on(EventType.MOUSE_ENTER, lambda e: self._handle_mouse_enter(e))
-        self.on(EventType.MOUSE_LEAVE, lambda e: self._handle_mouse_leave(e))
+        self.on_capture(EventType.MOUSE_ENTER, lambda e: self._handle_mouse_enter(e))
+        self.on_capture(EventType.MOUSE_LEAVE, lambda e: self._handle_mouse_leave(e))
+        self.on_capture(EventType.MOUSE_DOWN, lambda e: self._handle_capture(e))
+        self.on_capture(EventType.MOUSE_UP, lambda e: self._handle_capture(e))
+        self.on_capture(EventType.MOUSE_CLICK, lambda e: self._handle_capture(e))
+        self.on_capture(EventType.CONTEXT_MENU, lambda e: self._handle_capture(e))
 
     @property
     def size(self) -> int:
@@ -263,21 +267,9 @@ class Spinner(Component, Animatable):
             context.draw_arc(circle_rect, self._animation_frame, 240,
                             color=arc_color, width=self._line_width)
 
-    def find_component_at(self, x: float, y: float):
-        if not self.visible or not self.contains_point(x, y):
-            return None
-
-        if self._loading:
-            return self
-
-        if self._child:
-            child_x = x - self._child.x
-            child_y = y - self._child.y
-            result = self._child.find_component_at(child_x, child_y)
-            if result:
-                return result
-
-        return self
+    def _handle_capture(self, event):
+        if self._loading and self._child:
+            event.stop_propagation()
 
     def _handle_mouse_enter(self, event):
         if self._loading or (not self._child and self._animation_active):
@@ -285,21 +277,6 @@ class Spinner(Component, Animatable):
 
     def _handle_mouse_leave(self, event):
         self.set_cursor(CursorType.ARROW)
-
-    def handle_event(self, event):
-        """事件处理 - loading时阻止子组件事件"""
-        event_type = getattr(event, 'type', None)
-        if event_type in (EventType.MOUSE_ENTER, EventType.MOUSE_LEAVE):
-            super().handle_event(event)
-            return True
-
-        if self._loading and self._child:
-            return False
-
-        if self._child:
-            return self._child.handle_event(event)
-
-        return super().handle_event(event)
 
 
 class Loading(Spinner):

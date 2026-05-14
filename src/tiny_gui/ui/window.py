@@ -600,67 +600,68 @@ class Window(Component):
     
     def _dispatch_capturing(self, event, target):
         """
-        捕获阶段：从 Window 向下传播到目标父组件
-        
+        捕获阶段：从 Window 向下传播到目标组件
+
+        事件沿组件树从外向内传播，祖先组件可以在事件到达目标之前拦截。
+        调用 event.stop_propagation() 可阻止事件继续向下传播。
+
         Args:
             event: 事件对象
             target: 目标组件
         """
-        # 构建从 Window 到目标的路径
         path = []
         current = target
         while current and current != self:
             path.append(current)
             current = current.parent
-        
-        # 反转路径，从 Window 开始
+
         path.reverse()
-        
-        # 依次调用每个祖先组件的捕获阶段处理器
+
         for component in path:
             if event.is_stopped:
                 break
-            
-            # 设置当前目标
+
             event.current_target = component
-            
-            # 调用捕获阶段的事件处理器（如果有的话）
-            # 注意：这里可以扩展支持 capture 类型的事件监听器
-            # 目前先简单处理，后续可以添加 event.add_listener(type, callback, capture=True)
+
+            if event.type in component._capture_callbacks:
+                try:
+                    component._capture_callbacks[event.type](event)
+                except Exception as e:
+                    print(f"Error in capture handler for {type(component).__name__}: {e}")
     
     def _dispatch_bubbling(self, event, target):
         """
-        冒泡阶段：从目标父组件向上传播回 Window
-        
+        冒泡阶段：从目标组件向上传播回 Window
+
+        事件沿组件树从内向外传播，祖先组件可以在事件被目标处理之后收到通知。
+        调用 event.stop_propagation() 可阻止事件继续向上冒泡。
+
         Args:
             event: 事件对象
             target: 目标组件
         """
-        # 从目标的父组件开始向上冒泡
         current = target.parent
         while current and current != self:
             if event.is_stopped:
                 break
-            
-            # 设置当前目标
+
             event.current_target = current
-            
-            # ✅ 调用组件的 handle_event 方法（通用事件处理）
-            try:
-                handled = current.handle_event(event)
-                if handled or event.is_stopped:
-                    # 如果组件处理了事件或停止了传播，停止冒泡
-                    break
-            except Exception as e:
-                print(f"Error in handle_event for {type(current).__name__}: {e}")
-            
-            # 调用组件的事件回调（如果有的话）
-            if hasattr(current, '_event_callbacks') and event.type in current._event_callbacks:
+
+            if event.type in current._bubble_callbacks:
+                try:
+                    current._bubble_callbacks[event.type](event)
+                except Exception as e:
+                    print(f"Error in bubble handler for {type(current).__name__}: {e}")
+
+            if event.is_stopped:
+                break
+
+            if event.type in current._event_callbacks:
                 try:
                     current._event_callbacks[event.type](event)
                 except Exception as e:
                     print(f"Error in bubbling event handler for {type(current).__name__}: {e}")
-            
+
             current = current.parent
     
     def handle_event(self, event):
@@ -1012,6 +1013,11 @@ class Window(Component):
         """
         处理鼠标移入/移出追踪（由平台层调用）
         
+        MOUSE_ENTER / MOUSE_LEAVE 事件同样遵循三阶段事件流：
+        1. 捕获阶段：从 Window 向下传播到目标组件
+        2. 目标阶段：触发目标组件的事件回调
+        3. 冒泡阶段：从目标组件向上传播回 Window
+        
         Args:
             event: 鼠标事件对象
             current_component: 当前鼠标下的组件
@@ -1021,7 +1027,6 @@ class Window(Component):
         """
         from ..platform.events import EventType, MouseEventType, MouseEvent
         
-        # 初始化追踪信息
         if not hasattr(self, '_mouse_tracking'):
             self._mouse_tracking = {
                 "last_component": None,
@@ -1034,16 +1039,13 @@ class Window(Component):
         hovered_component = tracking["hovered_component"]
         is_initialized = tracking.get("initialized", False)
         
-        # 第一次初始化时，设置 last_component 但不触发事件
         if not is_initialized:
             tracking["last_component"] = current_component
             tracking["hovered_component"] = None
             tracking["initialized"] = True
             return False
         
-        # 检测鼠标移入新组件
         if current_component != last_component:
-            # 如果之前有组件，触发 MOUSE_LEAVE
             if last_component and hasattr(last_component, 'handle_event'):
                 leave_event = MouseEventType(
                     EventType.MOUSE_LEAVE,
@@ -1051,9 +1053,12 @@ class Window(Component):
                     source=None
                 )
                 leave_event.target = last_component
-                last_component.handle_event(leave_event)
+                self._dispatch_capturing(leave_event, last_component)
+                if not leave_event.is_stopped:
+                    last_component.handle_event(leave_event)
+                if not leave_event.is_stopped:
+                    self._dispatch_bubbling(leave_event, last_component)
             
-            # 如果现在有组件，触发 MOUSE_ENTER
             if current_component and hasattr(current_component, 'handle_event'):
                 enter_event = MouseEventType(
                     EventType.MOUSE_ENTER,
@@ -1061,10 +1066,13 @@ class Window(Component):
                     source=None
                 )
                 enter_event.target = current_component
-                current_component.handle_event(enter_event)
+                self._dispatch_capturing(enter_event, current_component)
+                if not enter_event.is_stopped:
+                    current_component.handle_event(enter_event)
+                if not enter_event.is_stopped:
+                    self._dispatch_bubbling(enter_event, current_component)
                 tracking["hovered_component"] = current_component
             
-            # 更新追踪信息
             tracking["last_component"] = current_component
         
         return True

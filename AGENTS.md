@@ -76,7 +76,7 @@
 
 - **自包含渲染**：组件的 `render` 方法应独立完成绘制，不依赖外部上下文的状态。
 - **生命周期钩子**：提供 `before_mount`, `on_mount`, `on_unmount` 等标准钩子，用于资源初始化与清理。
-- **事件冒泡**：事件从目标组件开始，沿 `parent` 链向上传播。组件可以通过 `event.stop_propagation()` 拦截事件。
+- **三阶段事件流**：事件遵循 Web DOM 标准，经过捕获（`on_capture`）、目标（`on`）、冒泡（`on_bubble`）三阶段。任何阶段可通过 `event.stop_propagation()` 停止传播。
 
 ### 4. 响应式数据驱动
 
@@ -386,7 +386,7 @@ class Spinner(Component, Animatable):
 │       ↓                                                      │
 │  Window._dispatch_event(event) ← 分发给 Window               │
 │       ↓                                                      │
-│  事件冒泡：目标组件 → parent → parent → ... → Window         │
+│  事件流：捕获(Window→目标) → 目标 → 冒泡(目标→Window)       │
 └──────────────────────────────────────────────────────────────┘
 ```
 
@@ -419,19 +419,52 @@ Windows 消息循环天然保证了事件处理的优先级：
 | `WindowEvent` | 窗口大小变化、关闭 | 响应式布局、资源清理 |
 | `PaintEvent` | 需要重绘时 | 触发渲染 |
 
-#### 9.5 事件冒泡机制
+#### 9.5 三阶段事件流
+
+事件传播遵循 **Web DOM 标准**，分为捕获、目标、冒泡三个阶段：
 
 ```
 用户点击 Button
        ↓
-Button.on_click(event)        ← 目标组件处理
+① 捕获阶段：Window → Container → Spinner → Button
+       ↓ (每层执行 on_capture 回调，可 stop_propagation 拦截)
+② 目标阶段：Button.handle_event() → 执行 on() 注册的回调
        ↓ (如果未 stop_propagation)
-Container.handle_event(event) ← 父组件处理
-       ↓ (如果未 stop_propagation)
-Window.handle_event(event)    ← 窗口层处理
+③ 冒泡阶段：Button → Spinner → Container → Window
+       (每层执行 on_bubble 回调 + _event_callbacks)
 ```
 
-组件可通过 `event.stop_propagation()` 阻止事件继续向上传播。
+**语义化 API：**
+
+| API | 阶段 | 传播方向 | 典型用途 |
+|-----|------|---------|---------|
+| `on(event_type, cb)` | 目标 | 组件自身 | 组件自身事件处理 |
+| `on_capture(event_type, cb)` | 捕获 | 从外到内 | 拦截事件、阻止到达子组件 |
+| `on_bubble(event_type, cb)` | 冒泡 | 从内到外 | 事件委托、监听子组件事件 |
+| `off(event_type)` / `off_capture()` / `off_bubble()` | — | — | 移除对应阶段监听 |
+
+**关键规则：**
+- 任何阶段调用 `event.stop_propagation()` 都会停止后续所有传播
+- **MOUSE_ENTER / MOUSE_LEAVE 也遵循三阶段**（`handle_mouse_tracking` 已接入捕获/冒泡流程）
+- **禁止重写 `find_component_at` 或 `handle_event` 来拦截事件**，应使用 `on_capture` / `on_bubble`
+- 捕获阶段优先级最高，适合父组件拦截子组件事件（如 Loading 组件）
+
+**实际应用 — Spinner 在 loading 时拦截子组件事件：**
+
+```python
+# ✅ 正确：使用捕获阶段拦截
+self.on_capture(EventType.MOUSE_DOWN, lambda e: self._handle_capture(e))
+self.on_capture(EventType.MOUSE_ENTER, lambda e: self._handle_mouse_enter(e))
+
+def _handle_capture(self, event):
+    if self._loading and self._child:
+        event.stop_propagation()  # 阻止事件到达子组件
+
+# ❌ 禁止：重写 find_component_at 拦截事件
+def find_component_at(self, x, y):
+    if self._loading:
+        return self  # 不要这样做
+```
 
 ### 10. Web 标准事件处理
 
@@ -440,9 +473,9 @@ Window.handle_event(event)    ← 窗口层处理
 #### 核心原则
 
 1. **三阶段事件流**
-   - **捕获阶段**：Window → 父组件 → ... → 目标父组件
-   - **目标阶段**：触发目标组件的事件处理器
-   - **冒泡阶段**：目标父组件 → ... → Window
+   - **捕获阶段**：Window → 父组件 → ... → 目标组件（`on_capture` 注册）
+   - **目标阶段**：触发目标组件的事件处理器（`on` 注册）
+   - **冒泡阶段**：目标组件 → ... → 父组件 → Window（`on_bubble` 注册）
 
 2. **统一坐标系**
    - 所有鼠标事件的坐标（`event.mouse.x/y`）都是**相对于窗口客户区的逻辑像素**
@@ -456,13 +489,23 @@ Window.handle_event(event)    ← 窗口层处理
 
 3. **事件对象属性**
    - `event.target`：最初触发事件的组件（固定不变）
-   - `event.current_target`：当前正在处理事件的组件（随冒泡变化）
-   - `event.stop_propagation()`：停止事件传播
+   - `event.current_target`：当前正在处理事件的组件（随传播变化）
+   - `event.stop_propagation()`：停止事件传播（不可逆）
+   - `event.prevent_default()`：阻止默认行为（不影响传播）
+   - `event.is_stopped`：事件是否已被停止传播
 
 4. **最佳实践**
    - 不要在组件中手动计算绝对坐标，使用 `get_absolute_position()`
    - **禁止修改 `event.mouse` 或 `mouse_data`**，使用 `event.mouse.x/y` 配合 `get_absolute_position()` 自行计算本地坐标
-   - 合理使用 `stop_propagation()`，只在确实需要时停止冒泡
+   - **禁止重写 `find_component_at` 或 `handle_event` 来拦截事件**，使用 `on_capture` / `on_bubble` 语义化 API
+   - 合理使用 `stop_propagation()`，只在确实需要时停止传播
+   - 捕获阶段用于拦截，冒泡阶段用于监听，目标阶段用于自身处理
+
+5. **相关文件**
+   - `src/tiny_gui/ui/core.py` — Component 基类，`on_capture` / `on_bubble` API 定义
+   - `src/tiny_gui/ui/window.py` — Window 事件分发，`_dispatch_capturing` / `_dispatch_bubbling` 实现
+   - `src/tiny_gui/platform/events.py` — Event 基类，`stop_propagation` / `prevent_default` 定义
+   - `docs/GUIDE_event.md` — 事件处理完整教程
 
 ### 11. 参数三层分类原则
 
