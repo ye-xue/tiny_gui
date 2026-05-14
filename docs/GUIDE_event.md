@@ -35,6 +35,8 @@ find_component_at()  →  确定目标组件
 
 ## API 参考
 
+所有 `event_type` 参数均支持传入单个 `EventType` 或 `Sequence[EventType]`（list / tuple），便于批量注册同一回调到多个事件类型。
+
 ### `on(event_type, callback)` — 目标阶段监听
 
 注册目标阶段事件监听器，当组件自身是事件目标时触发。
@@ -44,6 +46,9 @@ from tiny_gui.platform.events import EventType
 
 button = Button(text="点击我")
 button.on(EventType.MOUSE_DOWN, lambda e: print("按钮被按下"))
+
+# 批量注册：同时监听按下和释放
+button.on([EventType.MOUSE_DOWN, EventType.MOUSE_UP], lambda e: print(f"事件: {e.type}"))
 ```
 
 ### `on_capture(event_type, callback)` — 捕获阶段监听
@@ -54,6 +59,12 @@ button.on(EventType.MOUSE_DOWN, lambda e: print("按钮被按下"))
 from tiny_gui.platform.events import EventType
 
 container.on_capture(EventType.MOUSE_DOWN, lambda e: e.stop_propagation())
+
+# 批量注册：拦截所有交互事件
+container.on_capture(
+    [EventType.MOUSE_DOWN, EventType.MOUSE_UP, EventType.MOUSE_CLICK],
+    lambda e: e.stop_propagation()
+)
 ```
 
 **典型用途：**
@@ -69,6 +80,12 @@ container.on_capture(EventType.MOUSE_DOWN, lambda e: e.stop_propagation())
 from tiny_gui.platform.events import EventType
 
 container.on_bubble(EventType.MOUSE_CLICK, lambda e: print("子组件被点击了"))
+
+# 批量注册：监听所有鼠标交互
+container.on_bubble(
+    (EventType.MOUSE_DOWN, EventType.MOUSE_UP, EventType.MOUSE_CLICK),
+    lambda e: print(f"子组件事件: {e.type}")
+)
 ```
 
 **典型用途：**
@@ -78,10 +95,11 @@ container.on_bubble(EventType.MOUSE_CLICK, lambda e: print("子组件被点击�
 
 ### `off(event_type)` / `off_capture(event_type)` / `off_bubble(event_type)`
 
-移除对应阶段的事件监听器。
+移除对应阶段的事件监听器。同样支持传入事件序列批量移除。
 
 ```python
 button.off(EventType.MOUSE_DOWN)
+button.off([EventType.MOUSE_DOWN, EventType.MOUSE_UP])
 container.off_capture(EventType.MOUSE_DOWN)
 container.off_bubble(EventType.MOUSE_CLICK)
 ```

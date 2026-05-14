@@ -80,12 +80,14 @@ class Spinner(Component, Animatable):
         self._animation_active = False  # 动画是否激活
         self._rotation_speed = 360.0
 
-        self.on_capture(EventType.MOUSE_ENTER, lambda e: self._handle_mouse_enter(e))
-        self.on_capture(EventType.MOUSE_LEAVE, lambda e: self._handle_mouse_leave(e))
-        self.on_capture(EventType.MOUSE_DOWN, lambda e: self._handle_capture(e))
-        self.on_capture(EventType.MOUSE_UP, lambda e: self._handle_capture(e))
-        self.on_capture(EventType.MOUSE_CLICK, lambda e: self._handle_capture(e))
-        self.on_capture(EventType.CONTEXT_MENU, lambda e: self._handle_capture(e))
+        self.on_capture(
+            [EventType.MOUSE_DOWN, EventType.MOUSE_UP, EventType.MOUSE_CLICK, EventType.CONTEXT_MENU],
+            lambda e: self._handle_capture(e)
+        )
+        self.on_capture(
+            [EventType.MOUSE_ENTER, EventType.MOUSE_LEAVE],
+            lambda e: self._handle_cursor(e)
+        )
 
     @property
     def size(self) -> int:
@@ -271,12 +273,11 @@ class Spinner(Component, Animatable):
         if self._loading and self._child:
             event.stop_propagation()
 
-    def _handle_mouse_enter(self, event):
-        if self._loading or (not self._child and self._animation_active):
+    def _handle_cursor(self, event):
+        if event.type == EventType.MOUSE_LEAVE:
+            self.set_cursor(CursorType.ARROW)
+        elif self._loading or (not self._child and self._animation_active):
             self.set_cursor(CursorType.WAIT)
-
-    def _handle_mouse_leave(self, event):
-        self.set_cursor(CursorType.ARROW)
 
 
 class Loading(Spinner):

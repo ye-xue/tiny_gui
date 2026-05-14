@@ -443,6 +443,8 @@ Windows 消息循环天然保证了事件处理的优先级：
 | `on_bubble(event_type, cb)` | 冒泡 | 从内到外 | 事件委托、监听子组件事件 |
 | `off(event_type)` / `off_capture()` / `off_bubble()` | — | — | 移除对应阶段监听 |
 
+> `event_type` 支持单个 `EventType` 或 `Sequence[EventType]`（list/tuple），批量注册同一回调到多个事件类型。
+
 **关键规则：**
 - 任何阶段调用 `event.stop_propagation()` 都会停止后续所有传播
 - **MOUSE_ENTER / MOUSE_LEAVE 也遵循三阶段**（`handle_mouse_tracking` 已接入捕获/冒泡流程）
