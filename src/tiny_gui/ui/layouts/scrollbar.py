@@ -355,6 +355,26 @@ class Scrollbar(Component):
                 self.request_repaint()
             return True
 
+        elif event.type == EventType.MOUSE_WHEEL:
+            if self.max_scroll > 0:
+                delta = mouse_data.wheel_delta if hasattr(mouse_data, 'wheel_delta') else 0
+                if self._orientation == ScrollDirection.HORIZONTAL:
+                    delta = mouse_data.wheel_delta_horizontal if hasattr(mouse_data, 'wheel_delta_horizontal') else delta
+
+                if delta != 0:
+                    scroll_distance = int(delta / 120 * 40)
+                    new_offset = self.scroll_offset - scroll_distance
+                    new_offset = max(0, min(new_offset, self.max_scroll))
+
+                    if new_offset != self.scroll_offset:
+                        self.scroll_offset = new_offset
+                        self._update_thumb_rect()
+                        self.notify_scroll_active()
+                        if self.on_scroll:
+                            self.on_scroll(new_offset)
+                        self.request_repaint()
+                    return True
+
         return False
 
     def _scroll_to_position(self, x: int, y: int):

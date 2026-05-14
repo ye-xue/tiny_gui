@@ -720,7 +720,19 @@ class Window(Component):
                     
                     if not event.is_stopped:
                         # ✅ 第2阶段：目标阶段 - 触发目标组件
-                        target.handle_event(event)
+                        handled = target.handle_event(event)
+                        
+                        # ✅ MOUSE_WHEEL 事件冒泡：如果目标组件不处理滚轮事件，
+                        # 向上查找能处理的祖先组件（如 ListView、Table、Tree 等）
+                        # 这与 Web 标准中 scroll 事件的冒泡行为一致
+                        if not handled and event.type == EventType.MOUSE_WHEEL and not event.is_stopped:
+                            current = target.parent
+                            while current and current != self:
+                                if hasattr(current, 'handle_event'):
+                                    handled = current.handle_event(event)
+                                    if handled:
+                                        break
+                                current = current.parent
                     
                     if not event.is_stopped:
                         # ✅ 第3阶段：冒泡阶段 - 从目标父组件到 Window
