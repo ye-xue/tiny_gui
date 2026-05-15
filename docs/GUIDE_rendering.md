@@ -748,7 +748,7 @@ def render(self, context: IGraphicsContext):
 
 ### 4. 动画系统
 - 基于帧的动画插值
-- 60fps 流畅动画
+- 刷新率自适应流畅动画（60/120/144Hz）
 
 ### 5. 刷新率自适应
 - ✅ 已实现 `get_refresh_rate()` 方法

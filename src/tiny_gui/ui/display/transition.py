@@ -90,20 +90,16 @@ class FadeTransition(Component):
         self.request_repaint()
 
     def _ensure_animation_registered(self):
-        if self._registered:
-            return
         window = self.get_root_window()
         if window and hasattr(window, 'animation_manager'):
             window.animation_manager.register(self._controller)
             self._registered = True
 
     def _unregister_animation(self):
-        if not self._registered:
-            return
         window = self.get_root_window()
         if window and hasattr(window, 'animation_manager'):
             window.animation_manager.unregister(self._controller)
-            self._registered = False
+        self._registered = False
 
     def get_preferred_size(self):
         if self._child:
@@ -219,20 +215,16 @@ class ScaleTransition(Component):
         self.request_repaint()
 
     def _ensure_animation_registered(self):
-        if self._registered:
-            return
         window = self.get_root_window()
         if window and hasattr(window, 'animation_manager'):
             window.animation_manager.register(self._controller)
             self._registered = True
 
     def _unregister_animation(self):
-        if not self._registered:
-            return
         window = self.get_root_window()
         if window and hasattr(window, 'animation_manager'):
             window.animation_manager.unregister(self._controller)
-            self._registered = False
+        self._registered = False
 
     def get_preferred_size(self):
         if self._child:
@@ -356,20 +348,16 @@ class SlideTransition(Component):
         self.request_repaint()
 
     def _ensure_animation_registered(self):
-        if self._registered:
-            return
         window = self.get_root_window()
         if window and hasattr(window, 'animation_manager'):
             window.animation_manager.register(self._controller)
             self._registered = True
 
     def _unregister_animation(self):
-        if not self._registered:
-            return
         window = self.get_root_window()
         if window and hasattr(window, 'animation_manager'):
             window.animation_manager.unregister(self._controller)
-            self._registered = False
+        self._registered = False
 
     def get_preferred_size(self):
         if self._child:

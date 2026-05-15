@@ -395,6 +395,7 @@ class GDIPlusGraphicsContext(IGraphicsContext):
         
         # ✅ 绘图状态栈（用于 save/restore）
         self._state_stack = []
+        self._opacity_stack = []
 
     def _scale(self, value: float) -> float:
         """将逻辑像素转换为物理像素（GDI+ 使用浮点数）"""
@@ -424,7 +425,8 @@ class GDIPlusGraphicsContext(IGraphicsContext):
 
     def _get_cached_brush(self, color: Color) -> GpSolidFill:
         """获取或创建缓存的画刷"""
-        key = (color.r, color.g, color.b, color.a)
+        effective_alpha = int(color.a * self._global_opacity)
+        key = (color.r, color.g, color.b, effective_alpha)
         existing = self._cached_brushes.get(key)
         if existing is not None:
             return existing
@@ -438,7 +440,8 @@ class GDIPlusGraphicsContext(IGraphicsContext):
 
     def _get_cached_pen(self, color: Color, width: float) -> GpPen:
         """获取或创建缓存的画笔"""
-        key = (color.r, color.g, color.b, color.a, width)
+        effective_alpha = int(color.a * self._global_opacity)
+        key = (color.r, color.g, color.b, effective_alpha, width)
         existing = self._cached_pens.get(key)
         if existing is not None:
             return existing
@@ -632,30 +635,40 @@ class GDIPlusGraphicsContext(IGraphicsContext):
         if not text:
             return
         
-        # 绘制阶段使用缩放后的字体大小，确保在高 DPI 屏幕上正确显示
-        # 测量阶段使用逻辑像素字体（dpi_scale=1.0），绘制阶段使用实际缩放值
         hfont = self._get_cached_hfont(font, self.dpi_scale)
         
-        # 将逻辑像素坐标转换为物理像素
         x = int(self._scale(rect.left))
         y = int(self._scale(rect.top))
         
-        # 保存当前 DC 状态
         gdi32.SaveDC(c_void_p(self.hdc))
         
         try:
-            # 选择字体
             gdi32.SelectObject(c_void_p(self.hdc), c_void_p(hfont))
             
-            # 设置文本颜色
-            rgb = self._color_to_rgb(color)
+            effective_alpha = int(color.a * self._global_opacity)
+            if effective_alpha < 255:
+                argb = self._color_to_argb(color)
+                b = argb & 0xFF
+                g = (argb >> 8) & 0xFF
+                r = (argb >> 16) & 0xFF
+                rgb = (b << 16) | (g << 8) | r
+            else:
+                rgb = self._color_to_rgb(color)
             gdi32.SetTextColor(c_void_p(self.hdc), rgb)
             
-            # 设置背景模式为透明（不填充背景）
             gdi32.SetBkMode(c_void_p(self.hdc), 1)  # TRANSPARENT
             
-            # 使用 GDI TextOutW 绘制文本
-            # ✅ 关键修复：TextOutW 期望 UTF-16 code unit 长度
+            clip_bounds = RectF()
+            gdiplus.GdipGetClipBounds(self.graphics, byref(clip_bounds))
+            if clip_bounds.Width > 0 and clip_bounds.Height > 0:
+                gdi32.IntersectClipRect(
+                    c_void_p(self.hdc),
+                    int(clip_bounds.X),
+                    int(clip_bounds.Y),
+                    int(clip_bounds.X + clip_bounds.Width),
+                    int(clip_bounds.Y + clip_bounds.Height),
+                )
+            
             text_utf16 = text.encode('utf-16-le')
             text_length_utf16 = len(text_utf16) // 2
             
@@ -664,10 +677,9 @@ class GDIPlusGraphicsContext(IGraphicsContext):
                 x,
                 y,
                 text,
-                text_length_utf16  # 使用 UTF-16 长度
+                text_length_utf16
             )
         finally:
-            # 恢复 DC 状态
             gdi32.RestoreDC(c_void_p(self.hdc), -1)
 
     def measure_text(self, text: str, font: Font) -> Tuple[float, float]:
@@ -764,16 +776,18 @@ class GDIPlusGraphicsContext(IGraphicsContext):
         )
 
     def save(self):
-        """保存当前绘图状态（包括变换矩阵、裁剪区域等）"""
-        # 使用 GDI+ 原生 API 保存 Graphics 状态
+        """保存当前绘图状态（包括变换矩阵、裁剪区域、全局透明度等）"""
         gdiplus.GdipSaveGraphics(self.graphics, byref(self._state_stack))
         self._state_stack.append(c_void_p())
+        self._opacity_stack.append(self._global_opacity)
 
     def restore(self):
         """恢复之前保存的绘图状态"""
         if self._state_stack:
             state = self._state_stack.pop()
             gdiplus.GdipRestoreGraphics(self.graphics, state)
+            if self._opacity_stack:
+                self._global_opacity = self._opacity_stack.pop()
 
     def save_clip(self):
         """保存当前裁剪区域"""
@@ -783,7 +797,7 @@ class GDIPlusGraphicsContext(IGraphicsContext):
         self._clip_stack.append(region)
 
     def clip_rect(self, x: float, y: float, width: float, height: float):
-        """设置裁剪矩形区域"""
+        """设置裁剪矩形区域（与现有裁剪区域取交集）"""
         gdi_rect = RectF(
             self._scale(x),
             self._scale(y),
@@ -791,10 +805,9 @@ class GDIPlusGraphicsContext(IGraphicsContext):
             self._scale(height)
         )
         
-        # 创建矩形区域并设置为裁剪
         region = c_void_p()
         gdiplus.GdipCreateRegionRect(byref(gdi_rect), byref(region))
-        gdiplus.GdipSetClipRegion(self.graphics, region, 0)  # CombineModeReplace
+        gdiplus.GdipSetClipRegion(self.graphics, region, 1)  # CombineModeIntersect
         gdiplus.GdipDeleteRegion(region)
 
     def restore_clip(self):

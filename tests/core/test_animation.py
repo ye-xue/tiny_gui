@@ -415,16 +415,65 @@ class TestAnimationController:
         assert ctrl.is_running is True
         assert ctrl.is_completed is False
 
-    def test_forward_resets_elapsed(self):
+    def test_forward_preserves_current_value(self):
         ctrl = AnimationController(duration=1.0)
         ctrl._elapsed = 0.5
         ctrl.forward()
+        assert ctrl.value == pytest.approx(0.5)
+
+    def test_forward_from_start(self):
+        ctrl = AnimationController(duration=1.0)
+        ctrl.forward()
         assert ctrl._elapsed == 0
+        assert ctrl.value == 0.0
 
     def test_reverse_starts_animation(self):
         ctrl = AnimationController(duration=1.0)
         ctrl.reverse()
         assert ctrl.is_running is True
+
+    def test_reverse_value_decreases(self):
+        ctrl = AnimationController(duration=1.0)
+        ctrl._elapsed = ctrl._duration
+        ctrl.reverse()
+        assert ctrl.value == pytest.approx(1.0)
+        frame = AnimationFrame(timestamp=0, delta_time=0.5)
+        ctrl.on_animation_frame(frame)
+        assert ctrl.value == pytest.approx(0.5)
+
+    def test_reverse_value_reaches_zero(self):
+        ctrl = AnimationController(duration=1.0)
+        ctrl._elapsed = ctrl._duration
+        ctrl.reverse()
+        frame = AnimationFrame(timestamp=0, delta_time=1.0)
+        ctrl.on_animation_frame(frame)
+        assert ctrl.value == pytest.approx(0.0)
+        assert ctrl.is_completed is True
+        assert ctrl.is_running is False
+
+    def test_mid_animation_direction_change(self):
+        ctrl = AnimationController(duration=1.0)
+        ctrl.forward()
+        frame = AnimationFrame(timestamp=0, delta_time=0.3)
+        ctrl.on_animation_frame(frame)
+        assert ctrl.value == pytest.approx(0.3)
+        ctrl.reverse()
+        assert ctrl.value == pytest.approx(0.3)
+        frame2 = AnimationFrame(timestamp=0, delta_time=0.2)
+        ctrl.on_animation_frame(frame2)
+        assert ctrl.value == pytest.approx(0.1)
+
+    def test_auto_reverse_produces_oscillating_values(self):
+        ctrl = AnimationController(duration=1.0)
+        ctrl.repeat(times=0, auto_reverse=True)
+        ctrl.forward()
+        frame = AnimationFrame(timestamp=0, delta_time=1.0)
+        ctrl.on_animation_frame(frame)
+        assert ctrl._direction == -1
+        assert ctrl.value == pytest.approx(1.0)
+        ctrl.on_animation_frame(frame)
+        assert ctrl._direction == 1
+        assert ctrl.value == pytest.approx(0.0)
 
     def test_value_increases_with_frame(self):
         ctrl = AnimationController(duration=1.0)

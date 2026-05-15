@@ -6,6 +6,10 @@
   CurvedAnimation      — 对父级进度应用缓动曲线
   Animation<T>         — 对父级进度应用 Tween 插值，产生类型化动画值
 
+动画组：
+  ParallelAnimationGroup   — 所有动画同时播放
+  SequentialAnimationGroup — 动画依次播放
+
 用法：
   controller = AnimationController(duration=1.0)
   curved = CurvedAnimation(controller, Curves.ease_out)
@@ -15,6 +19,13 @@
   # 在 AnimatedBuilder 中读取
   x = animated_x.value
   color = animated_color.value
+
+  # 反向动画
+  controller.reverse()  # 1→0
+
+  # 动画组
+  group = ParallelAnimationGroup([ctrl1, ctrl2])
+  group.start()
 """
 
 import time
@@ -48,10 +59,11 @@ class AnimationManager:
     窗口级动画管理器
 
     由渲染循环驱动：Window._on_paint() 在渲染前调用 _process_frame(delta)。
-    不再使用独立 Timer，动画帧与渲染帧天然同步。
+    AnimationManager 不自行创建 Timer，而是通过 Window.request_repaint() 请求重绘，
+    由 Window 的帧调度机制（SetTimer + WM_TIMER 模拟 VSync）驱动后续帧。
 
     特性：
-    - 与渲染帧同步，零额外线程开销
+    - 动画帧与渲染帧同步，零额外线程开销
     - Delta 钳制防止大跳跃（窗口拖拽/挂起恢复）
     - 统一管理窗口内所有类型的动画
     - 自动清理已完成的动画
@@ -331,8 +343,16 @@ class AnimationController(Animatable):
 
     @property
     def value(self) -> float:
-        """当前线性进度 [0, 1]（未应用缓动曲线）"""
-        return max(0, min(1, self._elapsed / self._duration)) if self._duration > 0 else 1.0
+        """当前线性进度 [0, 1]（未应用缓动曲线）
+
+        forward 时 0→1，reverse 时 1→0。
+        """
+        if self._duration <= 0:
+            return 1.0
+        linear = max(0, min(1, self._elapsed / self._duration))
+        if self._direction == -1:
+            return 1.0 - linear
+        return linear
 
     @property
     def is_running(self) -> bool:
@@ -366,8 +386,9 @@ class AnimationController(Animatable):
                 logger.error("[AnimationController] Listener error: %s", e)
 
     def forward(self):
+        current_value = self.value
         self._direction = 1
-        self._elapsed = 0.0
+        self._elapsed = current_value * self._duration
         self._completed = False
         self._repeat_count = 0
         self._active = True
@@ -376,8 +397,9 @@ class AnimationController(Animatable):
             self.on_start()
 
     def reverse(self):
+        current_value = self.value
         self._direction = -1
-        self._elapsed = 0.0
+        self._elapsed = (1.0 - current_value) * self._duration
         self._completed = False
         self._repeat_count = 0
         self._active = True
@@ -396,6 +418,7 @@ class AnimationController(Animatable):
 
     def reset(self):
         self._elapsed = 0.0
+        self._direction = 1
         self._active = False
         self._completed = False
         self._repeat_count = 0
