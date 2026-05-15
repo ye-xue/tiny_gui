@@ -18,6 +18,9 @@ from .timeline import Timeline, TimelineItem
 from .tree import Tree, TreeNode
 from .carousel import Carousel
 from .transition import FadeTransition, ScaleTransition, SlideTransition
+from .animated_builder import AnimatedBuilder
+from .compositing import Opacity, Transform, ClipRect
+from .implicit_animations import AnimatedOpacity, AnimatedPositioned, AnimatedScale, AnimatedContainer
 
 __all__ = [
     'Button',
@@ -41,4 +44,12 @@ __all__ = [
     'FadeTransition',
     'ScaleTransition',
     'SlideTransition',
+    'AnimatedBuilder',
+    'Opacity',
+    'Transform',
+    'ClipRect',
+    'AnimatedOpacity',
+    'AnimatedPositioned',
+    'AnimatedScale',
+    'AnimatedContainer',
 ]

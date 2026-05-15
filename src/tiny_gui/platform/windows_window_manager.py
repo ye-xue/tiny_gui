@@ -1196,8 +1196,6 @@ class WindowsWindowManager(IWindowManager):
             user32.InvalidateRect(window_handle, byref(win_rect), False)
         else:
             user32.InvalidateRect(window_handle, None, False)
-        
-        user32.UpdateWindow(window_handle)
 
     def get_monitor_refresh_rate(self, hwnd) -> int:
         """获取窗口所在显示器的刷新率(Hz)

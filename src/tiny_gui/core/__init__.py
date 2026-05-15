@@ -15,7 +15,7 @@ from .animation import (
     Curve, LinearCurve, EaseInCurve, EaseOutCurve, EaseInOutCurve,
     CubicBezierCurve, Curves,
     Tween, ColorTween,
-    AnimationController,
+    AnimationController, CurvedAnimation, Animation,
     AnimationGroup, ParallelAnimationGroup, SequentialAnimationGroup,
 )
 from .perf_stats import PerfStats, get_perf_stats
@@ -71,6 +71,8 @@ __all__ = [
     'Animatable',           # 可动画对象接口
     'AnimationFrame',       # 动画帧数据
     'AnimationController',  # 动画控制器（forward/reverse/repeat）
+    'CurvedAnimation',      # 缓动动画（对父级进度应用曲线）
+    'Animation',            # 类型化动画值（Tween + 动画源 → 自动插值）
     'AnimationGroup',       # 动画组基类
     'ParallelAnimationGroup',  # 并行动画组
     'SequentialAnimationGroup',  # 顺序动画组

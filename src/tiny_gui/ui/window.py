@@ -1129,116 +1129,123 @@ class Window(Component):
         """
         import time
         
-        frame_start = time.perf_counter()
-        timings = {}
-        render_count = 0
-        render_times = {}
-        
-        has_active_animations = False
-        if hasattr(self, 'animation_manager'):
-            now = time.perf_counter()
-            last = self.animation_manager._last_frame_time
-            delta = now - last if last > 0 else 0.016
-            self.animation_manager._last_frame_time = now
-            has_active_animations = self.animation_manager._process_frame(delta)
-        
-        t0 = time.perf_counter()
-        client_rect = self.renderer.get_client_rect(hwnd)
-        dpi_scale = self.wm.get_dpi_scale(hwnd) if self.wm else 1.0
-        current_scale = getattr(self, '_scale_factor', 1.0)
-        total_scale = dpi_scale * current_scale
-        
-        logical_width = int(client_rect.width / total_scale)
-        logical_height = int(client_rect.height / total_scale)
-        
-        if self.width != logical_width or self.height != logical_height:
-            self._skip_window_resize = True
-            self.width = logical_width
-            self.height = logical_height
-            self._skip_window_resize = False
-        
-        timings['get_window_size'] = (time.perf_counter() - t0) * 1000
-        
-        t0 = time.perf_counter()
-        context = self.renderer.begin_paint(hwnd)
-        timings['begin_paint'] = (time.perf_counter() - t0) * 1000
+        if getattr(self, '_painting', False):
+            return
+        self._painting = True
         
         try:
-            t0 = time.perf_counter()
-            from ..theme.tokens import DesignTokens
-            bg_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
-            context.clear(Color.from_rgb(*bg_color_rgb))
-            timings['clear_background'] = (time.perf_counter() - t0) * 1000
-            
-            t0 = time.perf_counter()
-            from .core import BoxConstraints
-            window_constraints = BoxConstraints.tight(self.width, self.height)
-            self.layout(window_constraints)
-            timings['layout'] = (time.perf_counter() - t0) * 1000
-            
-            self.update_absolute_position()
-            
-            t0 = time.perf_counter()
-            sorted_children = self.zindex_manager.get_sorted_components()
-            unregistered_children = [
-                child for child in self._children 
-                if child.visible and child not in self.zindex_manager._component_layers
-            ]
-            render_list = unregistered_children + sorted_children
-            
+            frame_start = time.perf_counter()
+            timings = {}
             render_count = 0
             render_times = {}
             
-            for child in render_list:
-                if child.visible:
-                    comp_type = type(child).__name__
-                    comp_start = time.perf_counter()
-                    child.render(context)
-                    comp_time = (time.perf_counter() - comp_start) * 1000
-                    
-                    if comp_type not in render_times:
-                        render_times[comp_type] = {'count': 0, 'total': 0.0}
-                    render_times[comp_type]['count'] += 1
-                    render_times[comp_type]['total'] += comp_time
-                    
-                    render_count += 1
+            has_active_animations = False
+            if hasattr(self, 'animation_manager'):
+                now = time.perf_counter()
+                last = self.animation_manager._last_frame_time
+                delta = now - last if last > 0 else 0.016
+                self.animation_manager._last_frame_time = now
+                has_active_animations = self.animation_manager._process_frame(delta)
             
-            total_render_time = (time.perf_counter() - t0) * 1000
-            timings['render_components'] = total_render_time
-            timings['render_count'] = render_count
-        except Exception as e:
-            import traceback
-            print(f"\n[ERROR] Render exception: {e}")
-            traceback.print_exc()
+            t0 = time.perf_counter()
+            client_rect = self.renderer.get_client_rect(hwnd)
+            dpi_scale = self.wm.get_dpi_scale(hwnd) if self.wm else 1.0
+            current_scale = getattr(self, '_scale_factor', 1.0)
+            total_scale = dpi_scale * current_scale
+            
+            logical_width = int(client_rect.width / total_scale)
+            logical_height = int(client_rect.height / total_scale)
+            
+            if self.width != logical_width or self.height != logical_height:
+                self._skip_window_resize = True
+                self.width = logical_width
+                self.height = logical_height
+                self._skip_window_resize = False
+            
+            timings['get_window_size'] = (time.perf_counter() - t0) * 1000
+            
+            t0 = time.perf_counter()
+            context = self.renderer.begin_paint(hwnd)
+            timings['begin_paint'] = (time.perf_counter() - t0) * 1000
+            
             try:
+                t0 = time.perf_counter()
+                from ..theme.tokens import DesignTokens
                 bg_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
                 context.clear(Color.from_rgb(*bg_color_rgb))
-            except:
+                timings['clear_background'] = (time.perf_counter() - t0) * 1000
+                
+                t0 = time.perf_counter()
+                from .core import BoxConstraints
+                window_constraints = BoxConstraints.tight(self.width, self.height)
+                self.layout(window_constraints)
+                timings['layout'] = (time.perf_counter() - t0) * 1000
+                
+                self.update_absolute_position()
+                
+                t0 = time.perf_counter()
+                sorted_children = self.zindex_manager.get_sorted_components()
+                unregistered_children = [
+                    child for child in self._children 
+                    if child.visible and child not in self.zindex_manager._component_layers
+                ]
+                render_list = unregistered_children + sorted_children
+                
+                render_count = 0
+                render_times = {}
+                
+                for child in render_list:
+                    if child.visible:
+                        comp_type = type(child).__name__
+                        comp_start = time.perf_counter()
+                        child.render(context)
+                        comp_time = (time.perf_counter() - comp_start) * 1000
+                        
+                        if comp_type not in render_times:
+                            render_times[comp_type] = {'count': 0, 'total': 0.0}
+                        render_times[comp_type]['count'] += 1
+                        render_times[comp_type]['total'] += comp_time
+                        
+                        render_count += 1
+                
+                total_render_time = (time.perf_counter() - t0) * 1000
+                timings['render_components'] = total_render_time
+                timings['render_count'] = render_count
+            except Exception as e:
                 import traceback
-                print(f"[Window] 渲染异常后恢复背景失败")
+                print(f"\n[ERROR] Render exception: {e}")
                 traceback.print_exc()
+                try:
+                    bg_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
+                    context.clear(Color.from_rgb(*bg_color_rgb))
+                except:
+                    import traceback
+                    print(f"[Window] 渲染异常后恢复背景失败")
+                    traceback.print_exc()
+            finally:
+                t0 = time.perf_counter()
+                self.renderer.end_paint(hwnd, context)
+                timings['end_paint'] = (time.perf_counter() - t0) * 1000
+            
+            if has_active_animations:
+                if not self._frame_scheduled:
+                    self._frame_scheduled = True
+                    self.wm.schedule_repaint(hwnd)
+            else:
+                self._frame_scheduled = False
+                if hasattr(self.wm, 'stop_animation_timer'):
+                    self.wm.stop_animation_timer(hwnd)
+            
+            frame_total = (time.perf_counter() - frame_start) * 1000
+            timings['total'] = frame_total
+            self._last_frame_render_time = frame_total
+            
+            if hasattr(self, 'perf_stats'):
+                self.perf_stats.record_render_frame(frame_total, timings, render_times if render_count > 0 else None)
+                if getattr(self, '_enable_perf_stats', False):
+                    self.perf_stats.print_frame_report(timings, render_times if render_count > 0 else None)
         finally:
-            t0 = time.perf_counter()
-            self.renderer.end_paint(hwnd, context)
-            timings['end_paint'] = (time.perf_counter() - t0) * 1000
-        
-        if has_active_animations:
-            if not self._frame_scheduled:
-                self._frame_scheduled = True
-                self.wm.schedule_repaint(hwnd)
-        else:
-            self._frame_scheduled = False
-            if hasattr(self.wm, 'stop_animation_timer'):
-                self.wm.stop_animation_timer(hwnd)
-        
-        frame_total = (time.perf_counter() - frame_start) * 1000
-        timings['total'] = frame_total
-        self._last_frame_render_time = frame_total
-        
-        if hasattr(self, 'perf_stats'):
-            self.perf_stats.record_render_frame(frame_total, timings, render_times if render_count > 0 else None)
-            if getattr(self, '_enable_perf_stats', False):
-                self.perf_stats.print_frame_report(timings, render_times if render_count > 0 else None)
+            self._painting = False
     
     def _on_timer(self, timer_id: int):
         """✅ 定时器事件处理 - 转发给组件自己处理"""

@@ -1,12 +1,23 @@
 """
 Transition 过渡动画组件
 为子组件的出现/消失提供动画效果
+
+使用 Flutter 风格三层架构：
+  AnimationController → CurvedAnimation → Animation<T> → render()
+
+用法：
+    FadeTransition(visible=True, duration=0.3, child=Text(text="Hello"))
+    ScaleTransition(visible=True, duration=0.3, child=Text(text="Hello"))
+    SlideTransition(visible=True, direction='left', duration=0.3, child=Text(text="Hello"))
 """
 
-from typing import Optional, Union
+from typing import Optional
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect
-from ...core.animation import AnimationController, Curves, Tween
+from ...core.animation import (
+    AnimationController, CurvedAnimation, Animation,
+    Curves, Tween,
+)
 
 
 class FadeTransition(Component):
@@ -14,13 +25,6 @@ class FadeTransition(Component):
     淡入淡出过渡组件
 
     子组件出现时从透明渐变到不透明，消失时反向。
-
-    用法：
-        FadeTransition(
-            visible=True,
-            duration=0.3,
-            child=Text(text="Hello")
-        )
     """
 
     @property
@@ -61,10 +65,9 @@ class FadeTransition(Component):
 
         super().__init__(**kwargs)
 
-        self._controller = AnimationController(
-            duration=duration,
-            curve=Curves.ease_out,
-        )
+        self._controller = AnimationController(duration=duration)
+        self._curved = CurvedAnimation(self._controller, Curves.ease_out)
+        self._opacity = Tween(0.0, 1.0).animate(self._curved)
 
         if visible:
             self._controller._elapsed = self._controller._duration
@@ -76,10 +79,15 @@ class FadeTransition(Component):
     def mount(self):
         super().mount()
         self._ensure_animation_registered()
+        self._opacity.add_listener(self._on_animation_changed)
 
     def unmount(self):
+        self._opacity.remove_listener(self._on_animation_changed)
         self._unregister_animation()
         super().unmount()
+
+    def _on_animation_changed(self):
+        self.request_repaint()
 
     def _ensure_animation_registered(self):
         if self._registered:
@@ -122,14 +130,23 @@ class FadeTransition(Component):
         if not self._child:
             return
 
-        opacity = self._controller.value
+        opacity = self._opacity.value
         if opacity <= 0:
             return
+
+        orig_x, orig_y = self._child.x, self._child.y
+        self._child._absolute_x = self._absolute_x + orig_x
+        self._child._absolute_y = self._absolute_y + orig_y
+        self._child.x = self._child._absolute_x
+        self._child.y = self._child._absolute_y
 
         ctx.save()
         ctx.set_opacity(opacity)
         self._child.render(ctx, bg_rect)
         ctx.restore()
+
+        self._child.x = orig_x
+        self._child.y = orig_y
 
 
 class ScaleTransition(Component):
@@ -137,13 +154,6 @@ class ScaleTransition(Component):
     缩放过渡组件
 
     子组件出现时从 0 缩放到 1，消失时反向。
-
-    用法：
-        ScaleTransition(
-            visible=True,
-            duration=0.3,
-            child=Text(text="Hello")
-        )
     """
 
     @property
@@ -184,10 +194,9 @@ class ScaleTransition(Component):
 
         super().__init__(**kwargs)
 
-        self._controller = AnimationController(
-            duration=duration,
-            curve=Curves.ease_out,
-        )
+        self._controller = AnimationController(duration=duration)
+        self._curved = CurvedAnimation(self._controller, Curves.ease_out)
+        self._scale = Tween(0.0, 1.0).animate(self._curved)
 
         if visible:
             self._controller._elapsed = self._controller._duration
@@ -199,10 +208,15 @@ class ScaleTransition(Component):
     def mount(self):
         super().mount()
         self._ensure_animation_registered()
+        self._scale.add_listener(self._on_animation_changed)
 
     def unmount(self):
+        self._scale.remove_listener(self._on_animation_changed)
         self._unregister_animation()
         super().unmount()
+
+    def _on_animation_changed(self):
+        self.request_repaint()
 
     def _ensure_animation_registered(self):
         if self._registered:
@@ -245,13 +259,19 @@ class ScaleTransition(Component):
         if not self._child:
             return
 
-        scale = self._controller.value
+        scale = self._scale.value
         if scale <= 0:
             return
 
         w, h = self._intrinsic_size
         cx = w / 2
         cy = h / 2
+
+        orig_x, orig_y = self._child.x, self._child.y
+        self._child._absolute_x = self._absolute_x + orig_x
+        self._child._absolute_y = self._absolute_y + orig_y
+        self._child.x = self._child._absolute_x
+        self._child.y = self._child._absolute_y
 
         ctx.save()
         ctx.translate(cx, cy)
@@ -260,20 +280,15 @@ class ScaleTransition(Component):
         self._child.render(ctx, bg_rect)
         ctx.restore()
 
+        self._child.x = orig_x
+        self._child.y = orig_y
+
 
 class SlideTransition(Component):
     """
     滑动过渡组件
 
     子组件从指定方向滑入/滑出。
-
-    用法：
-        SlideTransition(
-            visible=True,
-            direction='left',
-            duration=0.3,
-            child=Text(text="Hello")
-        )
     """
 
     @property
@@ -316,10 +331,9 @@ class SlideTransition(Component):
 
         super().__init__(**kwargs)
 
-        self._controller = AnimationController(
-            duration=duration,
-            curve=Curves.ease_out,
-        )
+        self._controller = AnimationController(duration=duration)
+        self._curved = CurvedAnimation(self._controller, Curves.ease_out)
+        self._progress = Tween(0.0, 1.0).animate(self._curved)
 
         if visible:
             self._controller._elapsed = self._controller._duration
@@ -331,10 +345,15 @@ class SlideTransition(Component):
     def mount(self):
         super().mount()
         self._ensure_animation_registered()
+        self._progress.add_listener(self._on_animation_changed)
 
     def unmount(self):
+        self._progress.remove_listener(self._on_animation_changed)
         self._unregister_animation()
         super().unmount()
+
+    def _on_animation_changed(self):
+        self.request_repaint()
 
     def _ensure_animation_registered(self):
         if self._registered:
@@ -377,7 +396,7 @@ class SlideTransition(Component):
         if not self._child:
             return
 
-        progress = self._controller.value
+        progress = self._progress.value
         w, h = self._intrinsic_size
 
         offsets = {
@@ -388,7 +407,16 @@ class SlideTransition(Component):
         }
         dx, dy = offsets.get(self._direction, (0, 0))
 
+        orig_x, orig_y = self._child.x, self._child.y
+        self._child._absolute_x = self._absolute_x + orig_x
+        self._child._absolute_y = self._absolute_y + orig_y
+        self._child.x = self._child._absolute_x
+        self._child.y = self._child._absolute_y
+
         ctx.save()
         ctx.translate(dx, dy)
         self._child.render(ctx, bg_rect)
         ctx.restore()
+
+        self._child.x = orig_x
+        self._child.y = orig_y

@@ -635,7 +635,7 @@ def d2d_sink_close(sink):
 
 
 def d2d_rt_begin_draw(rt):
-    _call_com(rt, VTable.ID2D1RenderTarget.BeginDraw, [c_void_p])
+    return _call_com(rt, VTable.ID2D1RenderTarget.BeginDraw, [c_void_p])
 
 
 def d2d_rt_end_draw(rt):
@@ -1347,8 +1347,7 @@ class D2DGraphicsContext(IGraphicsContext):
         if self._clip_stack:
             d2d_rt_pop_clip(self.render_target)
             self._clip_stack.pop()
-        else:
-            self.restore()
+        self.restore()
 
     def draw_polygon(self, points: list, fill_color: Optional[Color] = None,
                     border_color: Optional[Color] = None, border_width: float = 1.0):
@@ -1620,7 +1619,7 @@ class D2DRenderer(IRenderer):
             D2D1_RENDER_TARGET_TYPE_DEFAULT,
             D2D1_PIXEL_FORMAT(DXGI_FORMAT_UNKNOWN, D2D1_ALPHA_MODE_IGNORE),
             0.0, 0.0,
-            D2D1_RENDER_TARGET_USAGE_GDI_COMPATIBLE,
+            0,  # D2D1_RENDER_TARGET_USAGE_NONE
             D2D1_FEATURE_LEVEL_DEFAULT
         )
 
@@ -1706,9 +1705,15 @@ class D2DRenderer(IRenderer):
             try:
                 hr = d2d_rt_end_draw(context.render_target)
                 if hr != 0:
-                    logger.warning("[D2D] EndDraw returned 0x%08X", hr & 0xFFFFFFFF)
-                    if (hr & 0xFFFFFFFF) == 0x88990007:
+                    err_code = hr & 0xFFFFFFFF
+                    logger.warning("[D2D] EndDraw returned 0x%08X", err_code)
+                    if err_code == 0x88990007:
                         logger.debug("[D2D] Device lost, will recreate")
+                        if window_handle in self._render_targets:
+                            com_release(self._render_targets[window_handle])
+                            del self._render_targets[window_handle]
+                    elif err_code == 0x88990016:
+                        logger.debug("[D2D] Push/Pop unbalanced, will recreate render target")
                         if window_handle in self._render_targets:
                             com_release(self._render_targets[window_handle])
                             del self._render_targets[window_handle]

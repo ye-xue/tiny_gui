@@ -47,8 +47,8 @@ def create_demo_window():
                         child=Column(
                             children=[
                                 Container(width=150, height=30, color="#409EFF", border_radius=4),
-                                Container(width=150, height=30, color="#67C23A", border_radius=4),
-                                Container(width=150, height=30, color="#E6A23C", border_radius=4),
+                                Container(width=50, height=30, color="#67C23A", border_radius=4),
+                                Container(width=100, height=30, color="#E6A23C", border_radius=4),
                             ],
                             main_axis_align=MainAxisAlignment.START,
                             main_axis_size=MainAxisSize.MAX,
@@ -62,8 +62,8 @@ def create_demo_window():
                         child=Column(
                             children=[
                                 Container(width=150, height=30, color="#409EFF", border_radius=4),
-                                Container(width=150, height=30, color="#67C23A", border_radius=4),
-                                Container(width=150, height=30, color="#E6A23C", border_radius=4),
+                                Container(width=50, height=30, color="#67C23A", border_radius=4),
+                                Container(width=100, height=30, color="#E6A23C", border_radius=4),
                             ],
                             main_axis_align=MainAxisAlignment.CENTER,
                             main_axis_size=MainAxisSize.MAX,
@@ -77,8 +77,8 @@ def create_demo_window():
                         child=Column(
                             children=[
                                 Container(width=150, height=30, color="#409EFF", border_radius=4),
-                                Container(width=150, height=30, color="#67C23A", border_radius=4),
-                                Container(width=150, height=30, color="#E6A23C", border_radius=4),
+                                Container(width=50, height=30, color="#67C23A", border_radius=4),
+                                Container(width=100, height=30, color="#E6A23C", border_radius=4),
                             ],
                             main_axis_align=MainAxisAlignment.END,
                             main_axis_size=MainAxisSize.MAX,
@@ -92,8 +92,8 @@ def create_demo_window():
                         child=Column(
                             children=[
                                 Container(width=150, height=30, color="#409EFF", border_radius=4),
-                                Container(width=150, height=30, color="#67C23A", border_radius=4),
-                                Container(width=150, height=30, color="#E6A23C", border_radius=4),
+                                Container(width=50, height=30, color="#67C23A", border_radius=4),
+                                Container(width=100, height=30, color="#E6A23C", border_radius=4),
                             ],
                             main_axis_align=MainAxisAlignment.SPACE_BETWEEN,
                             main_axis_size=MainAxisSize.MAX,

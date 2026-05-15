@@ -7,7 +7,7 @@ from tiny_gui.core.animation import (
     Curve, LinearCurve, EaseInCurve, EaseOutCurve, EaseInOutCurve,
     CubicBezierCurve, Curves,
     Tween, ColorTween,
-    AnimationController,
+    AnimationController, CurvedAnimation, Animation,
     AnimationGroup, ParallelAnimationGroup, SequentialAnimationGroup,
 )
 
@@ -431,23 +431,24 @@ class TestAnimationController:
         ctrl.forward()
         frame = AnimationFrame(timestamp=0, delta_time=0.5)
         ctrl.on_animation_frame(frame)
-        assert ctrl.raw_value == 0.5
+        assert ctrl.value == 0.5
 
     def test_value_reaches_one(self):
         ctrl = AnimationController(duration=1.0)
         ctrl.forward()
         frame = AnimationFrame(timestamp=0, delta_time=1.0)
         ctrl.on_animation_frame(frame)
-        assert ctrl.raw_value == 1.0
+        assert ctrl.value == 1.0
         assert ctrl.is_completed is True
         assert ctrl.is_running is False
 
     def test_value_with_curve(self):
-        ctrl = AnimationController(duration=1.0, curve=EaseInCurve())
+        ctrl = AnimationController(duration=1.0)
+        curved = CurvedAnimation(ctrl, EaseInCurve())
         ctrl.forward()
         frame = AnimationFrame(timestamp=0, delta_time=0.5)
         ctrl.on_animation_frame(frame)
-        assert ctrl.value == 0.25
+        assert curved.value == 0.25
 
     def test_stop(self):
         ctrl = AnimationController(duration=1.0)
@@ -632,3 +633,123 @@ class TestAnimationGroup:
         assert group.is_animation_active() is False
         group.start()
         assert group.is_animation_active() is True
+
+
+# ==================== CurvedAnimation 测试 ====================
+
+
+class TestCurvedAnimation:
+
+    def test_curved_animation_value(self):
+        ctrl = AnimationController(duration=1.0)
+        curved = CurvedAnimation(ctrl, EaseInCurve())
+        ctrl.forward()
+        frame = AnimationFrame(timestamp=0, delta_time=0.5)
+        ctrl.on_animation_frame(frame)
+        assert curved.value == 0.25
+
+    def test_curved_animation_listener(self):
+        ctrl = AnimationController(duration=1.0)
+        curved = CurvedAnimation(ctrl, LinearCurve())
+        called = []
+        curved.add_listener(lambda: called.append(True))
+        ctrl.forward()
+        frame = AnimationFrame(timestamp=0, delta_time=0.1)
+        ctrl.on_animation_frame(frame)
+        assert len(called) >= 1
+
+    def test_curved_animation_remove_listener(self):
+        ctrl = AnimationController(duration=1.0)
+        curved = CurvedAnimation(ctrl, LinearCurve())
+        called = []
+        cb = lambda: called.append(True)
+        curved.add_listener(cb)
+        curved.remove_listener(cb)
+        ctrl.forward()
+        frame = AnimationFrame(timestamp=0, delta_time=0.1)
+        ctrl.on_animation_frame(frame)
+        assert len(called) == 0
+
+    def test_curved_animation_caches_value(self):
+        ctrl = AnimationController(duration=1.0)
+        curved = CurvedAnimation(ctrl, EaseInCurve())
+        ctrl.forward()
+        frame = AnimationFrame(timestamp=0, delta_time=0.5)
+        ctrl.on_animation_frame(frame)
+        v1 = curved.value
+        v2 = curved.value
+        assert v1 == v2
+
+
+# ==================== Animation<T> 测试 ====================
+
+
+class TestAnimation:
+
+    def test_animation_value(self):
+        ctrl = AnimationController(duration=1.0)
+        curved = CurvedAnimation(ctrl, LinearCurve())
+        anim = Tween(0.0, 100.0).animate(curved)
+        ctrl.forward()
+        frame = AnimationFrame(timestamp=0, delta_time=0.5)
+        ctrl.on_animation_frame(frame)
+        assert anim.value == 50.0
+
+    def test_animation_value_with_curve(self):
+        ctrl = AnimationController(duration=1.0)
+        curved = CurvedAnimation(ctrl, EaseInCurve())
+        anim = Tween(0.0, 100.0).animate(curved)
+        ctrl.forward()
+        frame = AnimationFrame(timestamp=0, delta_time=0.5)
+        ctrl.on_animation_frame(frame)
+        assert anim.value == 25.0
+
+    def test_animation_listener(self):
+        ctrl = AnimationController(duration=1.0)
+        curved = CurvedAnimation(ctrl, LinearCurve())
+        anim = Tween(0.0, 100.0).animate(curved)
+        called = []
+        anim.add_listener(lambda: called.append(True))
+        ctrl.forward()
+        frame = AnimationFrame(timestamp=0, delta_time=0.1)
+        ctrl.on_animation_frame(frame)
+        assert len(called) >= 1
+
+    def test_animation_remove_listener(self):
+        ctrl = AnimationController(duration=1.0)
+        curved = CurvedAnimation(ctrl, LinearCurve())
+        anim = Tween(0.0, 100.0).animate(curved)
+        called = []
+        cb = lambda: called.append(True)
+        anim.add_listener(cb)
+        anim.remove_listener(cb)
+        ctrl.forward()
+        frame = AnimationFrame(timestamp=0, delta_time=0.1)
+        ctrl.on_animation_frame(frame)
+        assert len(called) == 0
+
+    def test_animation_caches_value(self):
+        ctrl = AnimationController(duration=1.0)
+        curved = CurvedAnimation(ctrl, LinearCurve())
+        anim = Tween(0.0, 100.0).animate(curved)
+        ctrl.forward()
+        frame = AnimationFrame(timestamp=0, delta_time=0.5)
+        ctrl.on_animation_frame(frame)
+        v1 = anim.value
+        v2 = anim.value
+        assert v1 == v2
+
+    def test_tween_animate_returns_animation(self):
+        ctrl = AnimationController(duration=1.0)
+        curved = CurvedAnimation(ctrl, LinearCurve())
+        anim = Tween(0.0, 100.0).animate(curved)
+        assert isinstance(anim, Animation)
+
+    def test_color_tween_animate(self):
+        ctrl = AnimationController(duration=1.0)
+        curved = CurvedAnimation(ctrl, LinearCurve())
+        anim = ColorTween("#000000", "#ffffff").animate(curved)
+        ctrl.forward()
+        frame = AnimationFrame(timestamp=0, delta_time=0.5)
+        ctrl.on_animation_frame(frame)
+        assert anim.value == "#7f7f7f"

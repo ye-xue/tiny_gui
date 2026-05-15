@@ -1,12 +1,25 @@
 """
-动画管理器 - 统一管理窗口内所有组件的动画
-与渲染帧同步，由渲染循环驱动（而非独立 Timer）
-每个窗口有独立的 AnimationManager 实例
+动画系统 — Flutter 风格三层架构
+
+层级：
+  AnimationController  — 驱动线性进度 0→1（Animatable，注册到 AnimationManager）
+  CurvedAnimation      — 对父级进度应用缓动曲线
+  Animation<T>         — 对父级进度应用 Tween 插值，产生类型化动画值
+
+用法：
+  controller = AnimationController(duration=1.0)
+  curved = CurvedAnimation(controller, Curves.ease_out)
+  animated_x = Tween(0, 100).animate(curved)
+  animated_color = ColorTween("#409eff", "#e6a23c").animate(curved)
+
+  # 在 AnimatedBuilder 中读取
+  x = animated_x.value
+  color = animated_color.value
 """
 
 import time
 import logging
-from typing import List, Optional
+from typing import List, Optional, Callable, Any
 
 logger = logging.getLogger('tiny_gui')
 
@@ -45,7 +58,7 @@ class AnimationManager:
     - 窗口关闭时自动停止
     """
 
-    _MAX_DELTA = 1.0 / 15  # 单帧最大 delta（~67ms），防止挂起恢复后的大跳跃
+    _MAX_DELTA = 1.0 / 15
 
     def __init__(self, window=None):
         self._window = window
@@ -54,27 +67,18 @@ class AnimationManager:
         self._frame_interval = 1.0 / self._target_fps
         self._last_frame_time = 0.0
         self._is_running = False
-        self._processing = False  # 防重入
+        self._processing = False
 
     def set_window(self, window):
         self._window = window
 
     def register(self, animatable: Animatable):
-        """
-        注册一个可动画对象
-
-        Args:
-            animatable: 实现了 Animatable 接口的对象
-        """
         if animatable not in self._animatables:
             self._animatables.append(animatable)
             if self._window:
                 self._ensure_running()
 
     def unregister(self, animatable: Animatable):
-        """
-        注销一个可动画对象
-        """
         if animatable in self._animatables:
             self._animatables.remove(animatable)
             if not self._animatables and self._is_running:
@@ -85,96 +89,63 @@ class AnimationManager:
             self.start()
 
     def start(self):
-        """启动动画循环（触发首帧渲染）"""
         if self._is_running:
             return
-
         if not self._window:
             return
-
         self._is_running = True
         self._last_frame_time = time.perf_counter()
-
         if hasattr(self._window, 'request_repaint'):
             self._window.request_repaint()
 
     def stop(self):
-        """停止动画循环"""
         self._is_running = False
 
     def cleanup(self):
-        """清理所有动画（窗口关闭时调用）"""
         self.stop()
         self._animatables.clear()
 
     def _process_frame(self, delta_time: float) -> bool:
-        """
-        处理一帧动画（由渲染循环调用）
-
-        Args:
-            delta_time: 距离上一帧的时间（秒），由渲染循环传入
-
-        Returns:
-            是否仍有活跃动画需要继续渲染
-        """
         if not self._is_running:
             return False
-
         if self._processing:
             return self._is_running
 
         self._processing = True
         try:
             anim_start = time.perf_counter()
-
             applied_delta = min(delta_time, self._MAX_DELTA)
-
             frame = AnimationFrame(
                 timestamp=time.perf_counter(),
                 delta_time=applied_delta
             )
-
             active = [a for a in self._animatables if a.is_animation_active()]
-
             for animatable in active:
                 try:
                     animatable.on_animation_frame(frame)
                 except Exception as e:
                     logger.error("[AnimationManager] Error updating animation: %s", e)
-
             self._animatables = [a for a in self._animatables if a.is_animation_active()]
-
             anim_time = (time.perf_counter() - anim_start) * 1000
             if self._window and hasattr(self._window, 'perf_stats'):
                 self._window.perf_stats.record_animation_frame(anim_time, len(active))
-
             if not self._animatables:
                 self.stop()
                 return False
-
             return True
         finally:
             self._processing = False
 
     def set_target_fps(self, fps: int):
-        """
-        设置目标帧率
-
-        Args:
-            fps: 目标帧率（建议 30-60）
-        """
         if fps <= 0:
             raise ValueError("FPS must be positive")
-
         self._target_fps = fps
         self._frame_interval = 1.0 / fps
 
     def get_active_count(self) -> int:
-        """获取当前活跃的动画数量"""
         return len([a for a in self._animatables if a.is_animation_active()])
 
     def has_active_animations(self) -> bool:
-        """检查是否有活跃的动画"""
         return any(a.is_animation_active() for a in self._animatables)
 
 
@@ -185,38 +156,25 @@ class Curve:
     """缓动曲线基类"""
 
     def transform(self, t: float) -> float:
-        """
-        将线性进度 0→1 转换为缓动后的进度
-
-        Args:
-            t: 线性进度，范围 [0, 1]
-
-        Returns:
-            缓动后的进度，范围 [0, 1]
-        """
         return t
 
 
 class LinearCurve(Curve):
-    """线性曲线"""
     def transform(self, t: float) -> float:
         return t
 
 
 class EaseInCurve(Curve):
-    """缓入曲线（二次）"""
     def transform(self, t: float) -> float:
         return t * t
 
 
 class EaseOutCurve(Curve):
-    """缓出曲线（二次）"""
     def transform(self, t: float) -> float:
         return 1 - (1 - t) * (1 - t)
 
 
 class EaseInOutCurve(Curve):
-    """缓入缓出曲线（二次）"""
     def transform(self, t: float) -> float:
         if t < 0.5:
             return 2 * t * t
@@ -226,9 +184,7 @@ class EaseInOutCurve(Curve):
 class CubicBezierCurve(Curve):
     """
     三次贝塞尔曲线
-
     参数格式同 CSS cubic-bezier: (x1, y1, x2, y2)
-    控制点范围 [0, 1]
     """
 
     def __init__(self, x1: float, y1: float, x2: float, y2: float):
@@ -242,7 +198,6 @@ class CubicBezierCurve(Curve):
             return 0
         if t >= 1:
             return 1
-
         low, high = 0.0, 1.0
         for _ in range(20):
             mid = (low + high) / 2
@@ -253,7 +208,6 @@ class CubicBezierCurve(Curve):
                 low = mid
             else:
                 high = mid
-
         return self._sample_curve_y((low + high) / 2)
 
     def _sample_curve_x(self, t: float) -> float:
@@ -269,7 +223,6 @@ class CubicBezierCurve(Curve):
                 t ** 3 * 1)
 
 
-# 常用缓动曲线预设
 Curves = type('Curves', (), {
     'linear': LinearCurve(),
     'ease_in': EaseInCurve(),
@@ -290,13 +243,15 @@ Curves = type('Curves', (), {
 
 class Tween:
     """
-    值补间动画
-
-    在 begin 和 end 之间按进度 t 插值
+    值补间 — 在 begin 和 end 之间按进度 t 插值
 
     用法：
         tween = Tween(0, 100)
         value = tween.lerp(0.5)  # 50
+
+        # Flutter 风格：绑定到动画源
+        animated = tween.animate(controller)
+        value = animated.value  # 自动计算
     """
 
     def __init__(self, begin, end):
@@ -304,17 +259,11 @@ class Tween:
         self.end = end
 
     def lerp(self, t: float):
-        """
-        线性插值
-
-        Args:
-            t: 进度，范围 [0, 1]
-
-        Returns:
-            插值结果
-        """
         t = max(0, min(1, t))
         return self.begin + (self.end - self.begin) * t
+
+    def animate(self, parent: 'AnimationController') -> 'Animation':
+        return Animation(self, parent)
 
 
 class ColorTween(Tween):
@@ -344,50 +293,37 @@ class ColorTween(Tween):
 
 class AnimationController(Animatable):
     """
-    动画控制器 — 驱动进度 0→1，支持 forward/reverse/repeat
+    动画控制器 — 驱动线性进度 0→1
 
     实现了 Animatable 接口，可直接注册到 AnimationManager。
+    value 返回原始线性进度（不应用曲线），曲线通过 CurvedAnimation 单独应用。
 
     用法：
-        controller = AnimationController(duration=0.3, curve=Curves.ease_out)
+        controller = AnimationController(duration=0.3)
+        curved = CurvedAnimation(controller, Curves.ease_out)
         controller.forward()
 
-        # 在渲染循环中读取
-        progress = controller.value  # 0.0 ~ 1.0
-        animated_value = tween.lerp(progress)
-
-    生命周期回调：
-        - on_start: 动画开始时调用
-        - on_end: 动画完成时调用
-        - on_repeat: 动画重复时调用
+        progress = controller.value  # 0.0 ~ 1.0（线性）
+        curved_progress = curved.value  # 0.0 ~ 1.0（缓动后）
     """
 
     def __init__(
         self,
         duration: float,
-        curve: Curve = None,
         on_start=None,
         on_end=None,
         on_repeat=None,
     ):
-        """
-        Args:
-            duration: 动画时长（秒）
-            curve: 缓动曲线，默认线性
-            on_start: 动画开始回调
-            on_end: 动画完成回调
-            on_repeat: 动画重复回调
-        """
         self._duration = duration
-        self._curve = curve or Curves.linear
         self._elapsed = 0.0
-        self._direction = 1  # 1=forward, -1=reverse
+        self._direction = 1
         self._active = False
         self._repeat_count = 0
-        self._max_repeats = 0  # 0=无限重复
+        self._max_repeats = 0
         self._auto_reverse = False
         self._repeat_enabled = False
         self._completed = False
+        self._listeners: List[Callable[[], None]] = []
 
         self.on_start = on_start
         self.on_end = on_end
@@ -395,13 +331,7 @@ class AnimationController(Animatable):
 
     @property
     def value(self) -> float:
-        """当前进度 [0, 1]，已应用缓动曲线"""
-        raw = max(0, min(1, self._elapsed / self._duration)) if self._duration > 0 else 1.0
-        return self._curve.transform(raw)
-
-    @property
-    def raw_value(self) -> float:
-        """原始线性进度 [0, 1]（未应用缓动）"""
+        """当前线性进度 [0, 1]（未应用缓动曲线）"""
         return max(0, min(1, self._elapsed / self._duration)) if self._duration > 0 else 1.0
 
     @property
@@ -420,45 +350,51 @@ class AnimationController(Animatable):
     def duration(self, value: float):
         self._duration = max(0, value)
 
+    def add_listener(self, callback: Callable[[], None]):
+        if callback not in self._listeners:
+            self._listeners.append(callback)
+
+    def remove_listener(self, callback: Callable[[], None]):
+        if callback in self._listeners:
+            self._listeners.remove(callback)
+
+    def _notify_listeners(self):
+        for cb in self._listeners:
+            try:
+                cb()
+            except Exception as e:
+                logger.error("[AnimationController] Listener error: %s", e)
+
     def forward(self):
-        """正向播放"""
         self._direction = 1
         self._elapsed = 0.0
         self._completed = False
         self._repeat_count = 0
         self._active = True
+        self._notify_listeners()
         if self.on_start:
             self.on_start()
 
     def reverse(self):
-        """反向播放"""
         self._direction = -1
         self._elapsed = 0.0
         self._completed = False
         self._repeat_count = 0
         self._active = True
+        self._notify_listeners()
         if self.on_start:
             self.on_start()
 
     def repeat(self, times: int = 0, auto_reverse: bool = False):
-        """
-        设置重复播放
-
-        Args:
-            times: 重复次数，0=无限重复
-            auto_reverse: 是否自动反向（来回播放）
-        """
         self._repeat_enabled = True
         self._max_repeats = times
         self._auto_reverse = auto_reverse
 
     def stop(self):
-        """停止动画"""
         self._active = False
         self._completed = True
 
     def reset(self):
-        """重置到初始状态"""
         self._elapsed = 0.0
         self._active = False
         self._completed = False
@@ -477,10 +413,8 @@ class AnimationController(Animatable):
             if self._repeat_enabled and (self._max_repeats == 0 or self._repeat_count < self._max_repeats):
                 self._repeat_count += 1
                 self._elapsed -= self._duration
-
                 if self._auto_reverse:
                     self._direction *= -1
-
                 if self.on_repeat:
                     self.on_repeat()
             else:
@@ -489,6 +423,121 @@ class AnimationController(Animatable):
                 self._completed = True
                 if self.on_end:
                     self.on_end()
+
+        self._notify_listeners()
+
+
+# ==================== CurvedAnimation ====================
+
+
+class CurvedAnimation:
+    """
+    对父级动画进度应用缓动曲线
+
+    父级可以是 AnimationController 或另一个 CurvedAnimation。
+
+    用法：
+        controller = AnimationController(duration=1.0)
+        curved = CurvedAnimation(controller, Curves.ease_out)
+        print(curved.value)  # 缓动后的进度
+    """
+
+    def __init__(self, parent: AnimationController, curve: Curve):
+        self._parent = parent
+        self._curve = curve
+        self._listeners: List[Callable[[], None]] = []
+        self._cached_parent_value = parent.value
+        parent.add_listener(self._on_parent_changed)
+
+    @property
+    def value(self) -> float:
+        return self._curve.transform(self._parent.value)
+
+    @property
+    def is_completed(self) -> bool:
+        return self._parent.is_completed
+
+    def add_listener(self, callback: Callable[[], None]):
+        if callback not in self._listeners:
+            self._listeners.append(callback)
+
+    def remove_listener(self, callback: Callable[[], None]):
+        if callback in self._listeners:
+            self._listeners.remove(callback)
+
+    def _on_parent_changed(self):
+        new_value = self._parent.value
+        if new_value != self._cached_parent_value:
+            self._cached_parent_value = new_value
+            for cb in self._listeners:
+                try:
+                    cb()
+                except Exception as e:
+                    logger.error("[CurvedAnimation] Listener error: %s", e)
+
+    def dispose(self):
+        self._parent.remove_listener(self._on_parent_changed)
+        self._listeners.clear()
+
+
+# ==================== Animation<T> ====================
+
+
+class Animation:
+    """
+    类型化动画值 — Tween + 动画源 → 自动插值
+
+    父级可以是 AnimationController 或 CurvedAnimation。
+    每次父级值变化时自动重新计算 tween.lerp(parent.value)。
+
+    用法：
+        controller = AnimationController(duration=1.0)
+        curved = CurvedAnimation(controller, Curves.ease_out)
+        animated_x = Tween(0, 100).animate(curved)
+        print(animated_x.value)  # 自动插值后的值
+    """
+
+    def __init__(self, tween: Tween, parent):
+        self._tween = tween
+        self._parent = parent
+        self._listeners: List[Callable[[], None]] = []
+        self._cached_value = self._compute()
+        parent.add_listener(self._on_parent_changed)
+
+    @property
+    def value(self):
+        return self._cached_value
+
+    @property
+    def is_completed(self) -> bool:
+        if hasattr(self._parent, 'is_completed'):
+            return self._parent.is_completed
+        return False
+
+    def add_listener(self, callback: Callable[[], None]):
+        if callback not in self._listeners:
+            self._listeners.append(callback)
+
+    def remove_listener(self, callback: Callable[[], None]):
+        if callback in self._listeners:
+            self._listeners.remove(callback)
+
+    def _compute(self):
+        return self._tween.lerp(self._parent.value)
+
+    def _on_parent_changed(self):
+        new_value = self._compute()
+        if new_value != self._cached_value:
+            self._cached_value = new_value
+            for cb in self._listeners:
+                try:
+                    cb()
+                except Exception as e:
+                    logger.error("[Animation] Listener error: %s", e)
+
+    def dispose(self):
+        self._parent.remove_listener(self._on_parent_changed)
+        self._listeners.clear()
 
 
 # ==================== 动画组 (Animation Group) ====================
@@ -540,10 +589,7 @@ class ParallelAnimationGroup(AnimationGroup):
     并行动画组 — 所有动画同时播放
 
     用法：
-        group = ParallelAnimationGroup([
-            controller1,
-            controller2,
-        ])
+        group = ParallelAnimationGroup([controller1, controller2])
         group.start()
     """
 
@@ -559,14 +605,12 @@ class ParallelAnimationGroup(AnimationGroup):
     def on_animation_frame(self, frame: AnimationFrame):
         if not self._active:
             return
-
         all_done = True
         for a in self._animations:
             if a.is_animation_active():
                 a.on_animation_frame(frame)
                 if a.is_animation_active():
                     all_done = False
-
         if all_done:
             self._active = False
             self._completed = True
@@ -577,10 +621,7 @@ class SequentialAnimationGroup(AnimationGroup):
     顺序动画组 — 动画依次播放
 
     用法：
-        group = SequentialAnimationGroup([
-            controller1,
-            controller2,
-        ])
+        group = SequentialAnimationGroup([controller1, controller2])
         group.start()
     """
 
@@ -605,12 +646,10 @@ class SequentialAnimationGroup(AnimationGroup):
     def on_animation_frame(self, frame: AnimationFrame):
         if not self._active:
             return
-
         if self._current_index >= len(self._animations):
             self._active = False
             self._completed = True
             return
-
         current = self._animations[self._current_index]
         if current.is_animation_active():
             current.on_animation_frame(frame)
