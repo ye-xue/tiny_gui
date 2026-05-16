@@ -10,7 +10,7 @@ import os
 import queue
 import logging
 from ctypes import wintypes, windll, byref, Structure, c_int, c_uint, c_void_p, CFUNCTYPE, cast, c_wchar_p, POINTER
-from typing import Any, Callable, Optional
+from typing import Any, Callable, List, Optional
 
 from .windowing import IWindowManager
 from .rendering import Rect
@@ -2168,3 +2168,212 @@ class WindowsWindowManager(IWindowManager):
         # ✅ 只保存光标设置，由 WM_SETCURSOR 消息统一处理
         # 不立即调用 SetCursor，避免与 WM_SETCURSOR 冲突导致闪烁
         self._cursor_overrides[window_handle] = cursor_type
+
+    # ==================== 文件对话框 ====================
+
+    def open_file_dialog(self, title: str = "打开文件",
+                         filters: list = None,
+                         initial_dir: str = "",
+                         multi_select: bool = False):
+        """
+        打开文件选择对话框
+
+        Args:
+            title: 对话框标题
+            filters: 文件过滤器列表，如 [("文本文件", "*.txt"), ("所有文件", "*.*")]
+            initial_dir: 初始目录
+            multi_select: 是否允许多选，默认 False
+
+        Returns:
+            单选时返回文件路径 str，多选时返回路径列表 List[str]，取消返回 None
+        """
+        return self._show_file_dialog(
+            title=title, filters=filters, initial_dir=initial_dir,
+            multi_select=multi_select, save_mode=False
+        )
+
+    def save_file_dialog(self, title: str = "保存文件",
+                         filters: list = None,
+                         initial_dir: str = "",
+                         default_extension: str = "",
+                         default_filename: str = "") -> Optional[str]:
+        """
+        打开保存文件对话框
+
+        Args:
+            title: 对话框标题
+            filters: 文件过滤器列表
+            initial_dir: 初始目录
+            default_extension: 默认扩展名（不含点），如 "txt"
+            default_filename: 默认文件名
+
+        Returns:
+            保存路径，取消返回 None
+        """
+        return self._show_file_dialog(
+            title=title, filters=filters, initial_dir=initial_dir,
+            multi_select=False, save_mode=True,
+            default_extension=default_extension,
+            default_filename=default_filename
+        )
+
+    def open_folder_dialog(self, title: str = "选择文件夹",
+                           initial_dir: str = "") -> Optional[str]:
+        """
+        打开文件夹选择对话框（使用 Windows Shell API）
+
+        Args:
+            title: 对话框标题
+            initial_dir: 初始目录
+
+        Returns:
+            选中文件夹的完整路径，取消返回 None
+        """
+        try:
+            class BROWSEINFOW(Structure):
+                _fields_ = [
+                    ('hwndOwner', wintypes.HWND),
+                    ('pidlRoot', c_void_p),
+                    ('pszDisplayName', c_wchar_p),
+                    ('lpszTitle', c_wchar_p),
+                    ('ulFlags', c_uint),
+                    ('lpfn', c_void_p),
+                    ('lParam', c_void_p),
+                    ('iImage', c_int),
+                ]
+
+            shell32 = windll.shell32
+            ole32 = windll.ole32
+
+            hwnd_owner = None
+            if hasattr(self, '_root_components') and self._root_components:
+                hwnd_owner = next(iter(self._root_components.keys()), None)
+
+            display_buf = ctypes.create_unicode_buffer(260)
+            bi = BROWSEINFOW()
+            bi.hwndOwner = hwnd_owner
+            bi.pidlRoot = None
+            bi.pszDisplayName = ctypes.cast(display_buf, c_wchar_p)
+            bi.lpszTitle = title
+            bi.ulFlags = 0x00000040
+            bi.lpfn = None
+            bi.lParam = 0
+            bi.iImage = 0
+
+            pidl = shell32.SHBrowseForFolderW(ctypes.byref(bi))
+            if not pidl:
+                return None
+
+            path_buf = ctypes.create_unicode_buffer(260)
+            if shell32.SHGetPathFromIDListW(pidl, path_buf):
+                result = path_buf.value
+            else:
+                result = None
+
+            ole32.CoTaskMemFree(pidl)
+            return result
+
+        except Exception as e:
+            logger.error("Folder dialog error: %s", e)
+            return None
+
+    def _show_file_dialog(self, title: str, filters: list,
+                          initial_dir: str, multi_select: bool,
+                          save_mode: bool, default_extension: str = "",
+                          default_filename: str = ""):
+        try:
+            class OPENFILENAMEW(Structure):
+                _fields_ = [
+                    ('lStructSize', c_uint),
+                    ('hwndOwner', wintypes.HWND),
+                    ('hInstance', c_void_p),
+                    ('lpstrFilter', c_wchar_p),
+                    ('lpstrCustomFilter', c_wchar_p),
+                    ('nMaxCustFilter', c_uint),
+                    ('nFilterIndex', c_uint),
+                    ('lpstrFile', c_wchar_p),
+                    ('nMaxFile', c_uint),
+                    ('lpstrFileTitle', c_wchar_p),
+                    ('nMaxFileTitle', c_uint),
+                    ('lpstrInitialDir', c_wchar_p),
+                    ('lpstrTitle', c_wchar_p),
+                    ('Flags', c_uint),
+                    ('nFileOffset', c_ushort),
+                    ('nFileExtension', c_ushort),
+                    ('lpstrDefExt', c_wchar_p),
+                    ('lCustData', c_void_p),
+                    ('lpfnHook', c_void_p),
+                    ('lpTemplateName', c_wchar_p),
+                ]
+
+            filter_str = ""
+            if filters:
+                for desc, pattern in filters:
+                    filter_str += f"{desc}\0{pattern}\0"
+            filter_str += "\0"
+
+            buf_size = 65536 if multi_select else 260
+            file_buf = ctypes.create_unicode_buffer(buf_size)
+            if default_filename:
+                file_buf.value = default_filename
+
+            hwnd_owner = None
+            if hasattr(self, '_root_components') and self._root_components:
+                hwnd_owner = next(iter(self._root_components.keys()), None)
+
+            ofn = OPENFILENAMEW()
+            ofn.lStructSize = ctypes.sizeof(OPENFILENAMEW)
+            ofn.hwndOwner = hwnd_owner
+            ofn.lpstrFilter = filter_str
+            ofn.nFilterIndex = 1
+            ofn.lpstrFile = ctypes.cast(file_buf, c_wchar_p)
+            ofn.nMaxFile = buf_size
+            ofn.lpstrFileTitle = None
+            ofn.nMaxFileTitle = 0
+            ofn.lpstrInitialDir = initial_dir if initial_dir else None
+            ofn.lpstrTitle = title
+            ofn.lpstrDefExt = default_extension if default_extension else None
+
+            flags = 0x00080000
+            flags |= 0x00002000
+            flags |= 0x00001000
+            if multi_select:
+                flags |= 0x00000200
+            ofn.Flags = flags
+
+            comdlg32 = windll.comdlg32
+            if save_mode:
+                result = comdlg32.GetSaveFileNameW(ctypes.byref(ofn))
+            else:
+                result = comdlg32.GetOpenFileNameW(ctypes.byref(ofn))
+
+            if not result:
+                err = ctypes.windll.comdlg32.CommDlgExtendedError()
+                if err == 0:
+                    return None
+                logger.error("File dialog error: %s", err)
+                return None
+
+            if multi_select:
+                return self._parse_multi_select_result(file_buf, buf_size)
+            else:
+                return file_buf.value
+
+        except Exception as e:
+            logger.error("File dialog error: %s", e)
+            return None
+
+    def _parse_multi_select_result(self, file_buf, buf_size: int) -> List[str]:
+        raw = file_buf[:]
+        dir_end = raw.find('\0')
+        if dir_end <= 0:
+            return []
+        directory = raw[:dir_end]
+        rest = raw[dir_end + 1:]
+        double_null = rest.find('\0\0')
+        if double_null >= 0:
+            rest = rest[:double_null]
+        filenames = [f for f in rest.split('\0') if f]
+        if not filenames:
+            return [directory]
+        return [f"{directory}\\{f}" for f in filenames]

@@ -48,6 +48,8 @@ from .ui import (
 
     Show, Match, ForEach, Visible,
 
+    Shortcut, Shortcuts, Actions,
+
     RouterView,
     Window,
 

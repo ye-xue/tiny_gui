@@ -52,6 +52,7 @@ from .feedback import (
     Notification, NotificationItem, Alert,
 )
 from .control_flow import Show, Match, ForEach, Visible
+from .shortcuts import Shortcut, Shortcuts, Actions
 
 __all__ = [
     # 核心
@@ -99,6 +100,9 @@ __all__ = [
 
     # 控制流组件
     'Show', 'Match', 'ForEach', 'Visible',
+
+    # 快捷键系统
+    'Shortcut', 'Shortcuts', 'Actions',
 
     # 窗口组件
     'Window',
