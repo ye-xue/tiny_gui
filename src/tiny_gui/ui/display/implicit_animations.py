@@ -130,7 +130,7 @@ class AnimatedOpacity(Component):
 
         ctx.save()
         ctx.set_opacity(opacity)
-        self._child.render(ctx, bg_rect)
+        self._child.render(ctx)
         ctx.restore()
 
         self._child.x = orig_x
@@ -272,11 +272,11 @@ class AnimatedPositioned(Component):
         self._child.y = self._child._absolute_y
 
         if dx == 0 and dy == 0:
-            self._child.render(ctx, bg_rect)
+            self._child.render(ctx)
         else:
             ctx.save()
             ctx.translate(dx, dy)
-            self._child.render(ctx, bg_rect)
+            self._child.render(ctx)
             ctx.restore()
 
         self._child.x = orig_x
@@ -400,7 +400,7 @@ class AnimatedScale(Component):
         ctx.translate(cx, cy)
         ctx.scale(scale, scale)
         ctx.translate(-cx, -cy)
-        self._child.render(ctx, bg_rect)
+        self._child.render(ctx)
         ctx.restore()
 
         self._child.x = orig_x
@@ -525,7 +525,7 @@ class AnimatedContainer(Component):
         super().unmount()
 
     def _on_animation_changed(self):
-        self.request_repaint()
+        self.request_layout()
 
     def _ensure_animation_registered(self):
         window = self.get_root_window()
@@ -560,8 +560,10 @@ class AnimatedContainer(Component):
         return self._intrinsic_size
 
     def set_bounds_internal(self, x: float, y: float, width: float, height: float):
+        anim_w = self._width_anim.value
+        anim_h = self._height_anim.value
         self._layout_flag = True
-        super().set_bounds_internal(x, y, width, height)
+        super().set_bounds_internal(x, y, anim_w, anim_h)
         self._layout_flag = False
 
     def render(self, ctx: IGraphicsContext, bg_rect: Rect = None):
@@ -569,13 +571,15 @@ class AnimatedContainer(Component):
         r = int(color_hex[1:3], 16)
         g = int(color_hex[3:5], 16)
         b = int(color_hex[5:7], 16)
-        ctx.draw_rectangle(Rect(self.x, self.y, self.width, self.height), fill_color=Color.from_rgb(r, g, b))
+        w = self._width_anim.value
+        h = self._height_anim.value
+        ctx.draw_rectangle(Rect(self.x, self.y, w, h), fill_color=Color.from_rgb(r, g, b))
         if self._child:
             orig_x, orig_y = self._child.x, self._child.y
             self._child._absolute_x = self._absolute_x + orig_x
             self._child._absolute_y = self._absolute_y + orig_y
             self._child.x = self._child._absolute_x
             self._child.y = self._child._absolute_y
-            self._child.render(ctx, bg_rect)
+            self._child.render(ctx)
             self._child.x = orig_x
             self._child.y = orig_y

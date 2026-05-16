@@ -61,6 +61,7 @@ class ImplicitAnimDemo(Column):
         )
         self._anim_container = AnimatedContainer(
             width=100, height=40, color=(64, 158, 255), duration=0.5,
+            child=Text("Container", font_size=10, bold=True),
         )
         self._children = [
             self._anim_opacity, self._anim_position,
