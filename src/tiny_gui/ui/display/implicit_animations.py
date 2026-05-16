@@ -394,7 +394,8 @@ class AnimatedScale(Component):
         self._child.y = self._child._absolute_y
 
         w, h = self._intrinsic_size
-        cx, cy = w / 2, h / 2
+        cx = self._absolute_x + w / 2
+        cy = self._absolute_y + h / 2
         ctx.save()
         ctx.translate(cx, cy)
         ctx.scale(scale, scale)

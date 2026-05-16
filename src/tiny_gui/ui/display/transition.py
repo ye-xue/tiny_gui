@@ -29,7 +29,9 @@ class FadeTransition(Component):
 
     @property
     def visible(self) -> bool:
-        return self._visible
+        if self._visible:
+            return True
+        return self._controller._active
 
     @visible.setter
     def visible(self, value: bool):
@@ -63,14 +65,16 @@ class FadeTransition(Component):
         self._child = child
         self._registered = False
 
-        super().__init__(**kwargs)
-
         self._controller = AnimationController(duration=duration)
         self._curved = CurvedAnimation(self._controller, Curves.ease_out)
         self._opacity = Tween(0.0, 1.0).animate(self._curved)
 
+        super().__init__(**kwargs)
+
+        self._visible = visible
         if visible:
             self._controller._elapsed = self._controller._duration
+        self._controller._active = False
 
         if self._child:
             self._child.parent = self
@@ -90,6 +94,8 @@ class FadeTransition(Component):
         self.request_repaint()
 
     def _ensure_animation_registered(self):
+        if not hasattr(self, '_root_window'):
+            return
         window = self.get_root_window()
         if window and hasattr(window, 'animation_manager'):
             window.animation_manager.register(self._controller)
@@ -135,12 +141,10 @@ class FadeTransition(Component):
         self._child._absolute_y = self._absolute_y + orig_y
         self._child.x = self._child._absolute_x
         self._child.y = self._child._absolute_y
-
         ctx.save()
         ctx.set_opacity(opacity)
         self._child.render(ctx, bg_rect)
         ctx.restore()
-
         self._child.x = orig_x
         self._child.y = orig_y
 
@@ -154,7 +158,9 @@ class ScaleTransition(Component):
 
     @property
     def visible(self) -> bool:
-        return self._visible
+        if self._visible:
+            return True
+        return self._controller._active
 
     @visible.setter
     def visible(self, value: bool):
@@ -188,14 +194,16 @@ class ScaleTransition(Component):
         self._child = child
         self._registered = False
 
-        super().__init__(**kwargs)
-
         self._controller = AnimationController(duration=duration)
         self._curved = CurvedAnimation(self._controller, Curves.ease_out)
         self._scale = Tween(0.0, 1.0).animate(self._curved)
 
+        super().__init__(**kwargs)
+
+        self._visible = visible
         if visible:
             self._controller._elapsed = self._controller._duration
+        self._controller._active = False
 
         if self._child:
             self._child.parent = self
@@ -215,6 +223,8 @@ class ScaleTransition(Component):
         self.request_repaint()
 
     def _ensure_animation_registered(self):
+        if not hasattr(self, '_root_window'):
+            return
         window = self.get_root_window()
         if window and hasattr(window, 'animation_manager'):
             window.animation_manager.register(self._controller)
@@ -256,8 +266,8 @@ class ScaleTransition(Component):
             return
 
         w, h = self._intrinsic_size
-        cx = w / 2
-        cy = h / 2
+        cx = self._absolute_x + w / 2
+        cy = self._absolute_y + h / 2
 
         orig_x, orig_y = self._child.x, self._child.y
         self._child._absolute_x = self._absolute_x + orig_x
@@ -285,7 +295,9 @@ class SlideTransition(Component):
 
     @property
     def visible(self) -> bool:
-        return self._visible
+        if self._visible:
+            return True
+        return self._controller._active
 
     @visible.setter
     def visible(self, value: bool):
@@ -321,14 +333,16 @@ class SlideTransition(Component):
         self._child = child
         self._registered = False
 
-        super().__init__(**kwargs)
-
         self._controller = AnimationController(duration=duration)
         self._curved = CurvedAnimation(self._controller, Curves.ease_out)
         self._progress = Tween(0.0, 1.0).animate(self._curved)
 
+        super().__init__(**kwargs)
+
+        self._visible = visible
         if visible:
             self._controller._elapsed = self._controller._duration
+        self._controller._active = False
 
         if self._child:
             self._child.parent = self
@@ -348,6 +362,8 @@ class SlideTransition(Component):
         self.request_repaint()
 
     def _ensure_animation_registered(self):
+        if not hasattr(self, '_root_window'):
+            return
         window = self.get_root_window()
         if window and hasattr(window, 'animation_manager'):
             window.animation_manager.register(self._controller)
@@ -385,6 +401,7 @@ class SlideTransition(Component):
             return
 
         progress = self._progress.value
+
         w, h = self._intrinsic_size
 
         offsets = {

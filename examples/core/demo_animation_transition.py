@@ -44,31 +44,39 @@ class TransitionDemo(Column):
 
     def __init__(self):
         super().__init__()
-        self._visible = True
+        self._visible = False
         self._fade = FadeTransition(
-            visible=True, duration=0.5,
+            visible=False, duration=0.5,
             child=_ColorBox("#409eff", "Fade"),
         )
         self._scale = ScaleTransition(
-            visible=True, duration=0.5,
+            visible=False, duration=0.5,
             child=_ColorBox("#67c23a", "Scale"),
         )
         self._slide_left = SlideTransition(
-            visible=True, direction='left', duration=0.5,
+            visible=False, direction='left', duration=0.5,
             child=_ColorBox("#e6a23c", "Slide Left"),
         )
         self._slide_right = SlideTransition(
-            visible=True, direction='right', duration=0.5,
+            visible=False, direction='right', duration=0.5,
             child=_ColorBox("#f56c6c", "Slide Right"),
         )
         self._slide_top = SlideTransition(
-            visible=True, direction='top', duration=0.5,
+            visible=False, direction='top', duration=0.5,
             child=_ColorBox("#909399", "Slide Top"),
         )
         self._children = [self._fade, self._scale,
                           self._slide_left, self._slide_right, self._slide_top]
         for c in self._children:
             c.parent = self
+
+    def on_mount(self):
+        self._visible = True
+        self._fade.visible = True
+        self._scale.visible = True
+        self._slide_left.visible = True
+        self._slide_right.visible = True
+        self._slide_top.visible = True
 
     def toggle(self):
         self._visible = not self._visible

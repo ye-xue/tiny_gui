@@ -1504,22 +1504,40 @@ class D2DGraphicsContext(IGraphicsContext):
         sin_a = math.sin(rad)
         cx = self._s(center_x)
         cy = self._s(center_y)
+        tx = cx * (1 - cos_a) + cy * sin_a
+        ty = cy * (1 - cos_a) - cx * sin_a
+        m = d2d_rt_get_transform(self.render_target)
         matrix = D2D1_MATRIX_3X2_F(
-            cos_a, sin_a, -sin_a, cos_a,
-            cx * (1 - cos_a) + cy * sin_a,
-            cy * (1 - cos_a) - cx * sin_a)
+            cos_a * m._11 - sin_a * m._12,
+            sin_a * m._11 + cos_a * m._12,
+            cos_a * m._21 - sin_a * m._22,
+            sin_a * m._21 + cos_a * m._22,
+            cos_a * m._31 - sin_a * m._32 + tx,
+            sin_a * m._31 + cos_a * m._32 + ty,
+        )
         d2d_rt_set_transform(self.render_target, matrix)
 
     def translate(self, dx: float, dy: float):
         if not self.render_target:
             return
-        matrix = D2D1_MATRIX_3X2_F(1, 0, 0, 1, self._s(dx), self._s(dy))
+        m = d2d_rt_get_transform(self.render_target)
+        matrix = D2D1_MATRIX_3X2_F(
+            m._11, m._12,
+            m._21, m._22,
+            m._31 + self._s(dx),
+            m._32 + self._s(dy),
+        )
         d2d_rt_set_transform(self.render_target, matrix)
 
     def scale(self, sx: float, sy: float):
         if not self.render_target:
             return
-        matrix = D2D1_MATRIX_3X2_F(sx, 0, 0, sy, 0, 0)
+        m = d2d_rt_get_transform(self.render_target)
+        matrix = D2D1_MATRIX_3X2_F(
+            sx * m._11, sy * m._12,
+            sx * m._21, sy * m._22,
+            sx * m._31, sy * m._32,
+        )
         d2d_rt_set_transform(self.render_target, matrix)
 
     def draw_blurred_rect(self, rect: Rect, blur_radius: float, color: Color):

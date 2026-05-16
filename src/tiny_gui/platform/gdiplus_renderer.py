@@ -1201,7 +1201,7 @@ class GDIPlusGraphicsContext(IGraphicsContext):
             matrix,
             c_float(self._scale(dx)),
             c_float(self._scale(dy)),
-            1  # MatrixOrderAppend
+            0  # MatrixOrderPrepend
         )
         
         # 应用变换
@@ -1221,7 +1221,7 @@ class GDIPlusGraphicsContext(IGraphicsContext):
             matrix,
             c_float(sx),
             c_float(sy),
-            1  # MatrixOrderAppend
+            0  # MatrixOrderPrepend
         )
         
         # 应用变换
