@@ -1508,24 +1508,26 @@ class D2DGraphicsContext(IGraphicsContext):
         ty = cy * (1 - cos_a) - cx * sin_a
         m = d2d_rt_get_transform(self.render_target)
         matrix = D2D1_MATRIX_3X2_F(
-            cos_a * m._11 - sin_a * m._12,
-            sin_a * m._11 + cos_a * m._12,
-            cos_a * m._21 - sin_a * m._22,
-            sin_a * m._21 + cos_a * m._22,
-            cos_a * m._31 - sin_a * m._32 + tx,
-            sin_a * m._31 + cos_a * m._32 + ty,
+            m._11 * cos_a + m._21 * sin_a,
+            m._12 * cos_a + m._22 * sin_a,
+            -m._11 * sin_a + m._21 * cos_a,
+            -m._12 * sin_a + m._22 * cos_a,
+            m._11 * tx + m._21 * ty + m._31,
+            m._12 * tx + m._22 * ty + m._32,
         )
         d2d_rt_set_transform(self.render_target, matrix)
 
     def translate(self, dx: float, dy: float):
         if not self.render_target:
             return
+        sx = self._s(dx)
+        sy = self._s(dy)
         m = d2d_rt_get_transform(self.render_target)
         matrix = D2D1_MATRIX_3X2_F(
             m._11, m._12,
             m._21, m._22,
-            m._31 + self._s(dx),
-            m._32 + self._s(dy),
+            m._11 * sx + m._21 * sy + m._31,
+            m._12 * sx + m._22 * sy + m._32,
         )
         d2d_rt_set_transform(self.render_target, matrix)
 
@@ -1534,9 +1536,9 @@ class D2DGraphicsContext(IGraphicsContext):
             return
         m = d2d_rt_get_transform(self.render_target)
         matrix = D2D1_MATRIX_3X2_F(
-            sx * m._11, sy * m._12,
-            sx * m._21, sy * m._22,
-            sx * m._31, sy * m._32,
+            m._11 * sx, m._12 * sx,
+            m._21 * sy, m._22 * sy,
+            m._31, m._32,
         )
         d2d_rt_set_transform(self.render_target, matrix)
 

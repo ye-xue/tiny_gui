@@ -6,7 +6,7 @@
 
 用法：
     AnimatedOpacity(opacity=0.5, duration=0.3, child=box)
-    AnimatedPositioned(x=100, y=200, duration=0.5, child=box)
+    AnimatedPositioned(left=100, top=200, duration=0.5, child=box)
     AnimatedScale(scale=1.5, duration=0.3, child=box)
     AnimatedContainer(width=200, height=100, color=(255,0,0), duration=0.5)
 """
@@ -141,23 +141,23 @@ class AnimatedPositioned(Component):
     """
     位置隐式动画
 
-    当 x / y 属性变化时，自动从当前位置动画过渡到目标位置。
+    当 left / top 属性变化时，自动从当前位置动画过渡到目标位置。
 
     用法：
-        AnimatedPositioned(x=100, y=200, duration=0.5, child=box)
+        AnimatedPositioned(left=100, top=200, duration=0.5, child=box)
     """
 
     def __init__(
         self,
-        x: float = 0.0,
-        y: float = 0.0,
+        left: float = 0.0,
+        top: float = 0.0,
         duration: float = 0.3,
         curve=None,
         child: Component = None,
         **kwargs
     ):
-        self._target_x = x
-        self._target_y = y
+        self._target_left = left
+        self._target_top = top
         super().__init__(**kwargs)
         self._duration = duration
         self._curve = curve if curve else Curves.ease_out
@@ -166,8 +166,8 @@ class AnimatedPositioned(Component):
 
         self._controller = AnimationController(duration=duration)
         self._curved = CurvedAnimation(self._controller, self._curve)
-        self._x_anim = Tween(x, x).animate(self._curved)
-        self._y_anim = Tween(y, y).animate(self._curved)
+        self._left_anim = Tween(left, left).animate(self._curved)
+        self._top_anim = Tween(top, top).animate(self._curved)
         self._controller._elapsed = self._controller._duration
 
         if self._child:
@@ -175,37 +175,37 @@ class AnimatedPositioned(Component):
             self._children.append(self._child)
 
     @property
-    def x(self) -> float:
-        return self._target_x
+    def left(self) -> float:
+        return self._target_left
 
-    @x.setter
-    def x(self, value: float):
-        if not hasattr(self, '_x_anim'):
-            self._target_x = value
+    @left.setter
+    def left(self, value: float):
+        if not hasattr(self, '_left_anim'):
+            self._target_left = value
             return
-        if value == self._target_x:
+        if value == self._target_left:
             return
-        current = self._x_anim.value
-        self._target_x = value
-        self._x_anim = Tween(current, value).animate(self._curved)
-        self._x_anim.add_listener(self._on_animation_changed)
+        current = self._left_anim.value
+        self._target_left = value
+        self._left_anim = Tween(current, value).animate(self._curved)
+        self._left_anim.add_listener(self._on_animation_changed)
         self._start_animation()
 
     @property
-    def y(self) -> float:
-        return self._target_y
+    def top(self) -> float:
+        return self._target_top
 
-    @y.setter
-    def y(self, value: float):
-        if not hasattr(self, '_y_anim'):
-            self._target_y = value
+    @top.setter
+    def top(self, value: float):
+        if not hasattr(self, '_top_anim'):
+            self._target_top = value
             return
-        if value == self._target_y:
+        if value == self._target_top:
             return
-        current = self._y_anim.value
-        self._target_y = value
-        self._y_anim = Tween(current, value).animate(self._curved)
-        self._y_anim.add_listener(self._on_animation_changed)
+        current = self._top_anim.value
+        self._target_top = value
+        self._top_anim = Tween(current, value).animate(self._curved)
+        self._top_anim.add_listener(self._on_animation_changed)
         self._start_animation()
 
     def _start_animation(self):
@@ -216,12 +216,12 @@ class AnimatedPositioned(Component):
     def mount(self):
         super().mount()
         self._ensure_animation_registered()
-        self._x_anim.add_listener(self._on_animation_changed)
-        self._y_anim.add_listener(self._on_animation_changed)
+        self._left_anim.add_listener(self._on_animation_changed)
+        self._top_anim.add_listener(self._on_animation_changed)
 
     def unmount(self):
-        self._x_anim.remove_listener(self._on_animation_changed)
-        self._y_anim.remove_listener(self._on_animation_changed)
+        self._left_anim.remove_listener(self._on_animation_changed)
+        self._top_anim.remove_listener(self._on_animation_changed)
         self._unregister_animation()
         super().unmount()
 
@@ -262,8 +262,8 @@ class AnimatedPositioned(Component):
     def render(self, ctx: IGraphicsContext, bg_rect: Rect = None):
         if not self._child:
             return
-        dx = self._x_anim.value
-        dy = self._y_anim.value
+        dx = self._left_anim.value
+        dy = self._top_anim.value
 
         orig_x, orig_y = self._child.x, self._child.y
         self._child._absolute_x = self._absolute_x + orig_x
@@ -435,6 +435,7 @@ class AnimatedContainer(Component):
         self._curve = curve if curve else Curves.ease_out
         self._child = child
         self._registered = False
+        self._layout_flag = False
 
         self._controller = AnimationController(duration=duration)
         self._curved = CurvedAnimation(self._controller, self._curve)
@@ -456,6 +457,9 @@ class AnimatedContainer(Component):
         if not hasattr(self, '_width_anim'):
             self._target_width = value
             return
+        if self._layout_flag:
+            self._target_width = value
+            return
         if value == self._target_width:
             return
         current = self._width_anim.value
@@ -471,6 +475,9 @@ class AnimatedContainer(Component):
     @height.setter
     def height(self, value: float):
         if not hasattr(self, '_height_anim'):
+            self._target_height = value
+            return
+        if self._layout_flag:
             self._target_height = value
             return
         if value == self._target_height:
@@ -539,7 +546,9 @@ class AnimatedContainer(Component):
         w = self._width_anim.value
         h = self._height_anim.value
         self._intrinsic_size = constraints.constrain(w, h)
+        self._layout_flag = True
         self.width, self.height = self._intrinsic_size
+        self._layout_flag = False
         if self._child:
             child_constraints = BoxConstraints(
                 min_width=0, max_width=self._intrinsic_size[0],
@@ -549,6 +558,11 @@ class AnimatedContainer(Component):
             self._child.x = 0
             self._child.y = 0
         return self._intrinsic_size
+
+    def set_bounds_internal(self, x: float, y: float, width: float, height: float):
+        self._layout_flag = True
+        super().set_bounds_internal(x, y, width, height)
+        self._layout_flag = False
 
     def render(self, ctx: IGraphicsContext, bg_rect: Rect = None):
         color_hex = self._color_anim.value

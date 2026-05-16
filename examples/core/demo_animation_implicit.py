@@ -52,7 +52,7 @@ class ImplicitAnimDemo(Column):
             child=_ColorBox("#409eff", "Opacity"),
         )
         self._anim_position = AnimatedPositioned(
-            x=0, y=0, duration=0.5,
+            left=0, top=0, duration=0.5,
             child=_ColorBox("#67c23a", "Position"),
         )
         self._anim_scale = AnimatedScale(
@@ -71,7 +71,7 @@ class ImplicitAnimDemo(Column):
 
     def toggle_animations(self):
         self._anim_opacity.opacity = 0.3 if self._anim_opacity.opacity > 0.5 else 1.0
-        self._anim_position.x = 80 if self._anim_position.x < 40 else 0
+        self._anim_position.left = 80 if self._anim_position.left < 40 else 0
         self._anim_scale.scale = 1.5 if self._anim_scale.scale < 1.2 else 1.0
         if self._anim_container.width < 120:
             self._anim_container.width = 200

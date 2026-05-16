@@ -1138,7 +1138,7 @@ class Window(Component):
             timings = {}
             render_count = 0
             render_times = {}
-            
+
             has_active_animations = False
             if hasattr(self, 'animation_manager'):
                 now = time.perf_counter()
