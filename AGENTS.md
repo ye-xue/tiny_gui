@@ -370,6 +370,165 @@ class Spinner(Component, Animatable):
 - **重复定时器**：`timer_manager.set_interval(callback, interval_ms)`
 - **主线程调度**：通过 `set_scheduler()` 将回调调度到主线程执行，避免 UI 更新的线程安全问题
 
+#### 8.8 隐式动画组件（Implicit Animations）
+
+隐式动画是 Flutter 风格的核心动画模式：**属性变化时自动执行动画过渡，子组件对动画零感知**。
+
+与显式动画（需手动管理 `AnimationController`、实现 `Animatable` 接口）不同，隐式动画只需修改组件属性，动画自动触发。
+
+##### 8.8.1 可用组件
+
+| 组件 | 动画属性 | 内部机制 | 帧回调 |
+|------|---------|---------|--------|
+| `AnimatedOpacity` | `opacity` (0.0~1.0) | `Tween` 插值透明度 | `request_repaint()` |
+| `AnimatedPositioned` | `left`, `top` | `Tween` 插值位移 | `request_repaint()` |
+| `AnimatedScale` | `scale` | `Tween` 插值缩放 | `request_repaint()` |
+| `AnimatedContainer` | `width`, `height`, `color` | `Tween` + `ColorTween` | `request_layout()` |
+
+##### 8.8.2 使用示例
+
+```python
+from tiny_gui.ui.display.implicit_animations import (
+    AnimatedOpacity, AnimatedPositioned, AnimatedScale, AnimatedContainer,
+)
+
+# 透明度动画 — 子组件对动画零感知
+anim_opacity = AnimatedOpacity(
+    opacity=1.0, duration=0.5,
+    child=Text("Hello"),
+)
+anim_opacity.opacity = 0.3  # 自动从 1.0 动画过渡到 0.3
+
+# 位置动画
+anim_position = AnimatedPositioned(
+    left=0, top=0, duration=0.5,
+    child=Text("World"),
+)
+anim_position.left = 80  # 自动从 0 动画过渡到 80
+
+# 缩放动画
+anim_scale = AnimatedScale(
+    scale=1.0, duration=0.5,
+    child=Text("Scale"),
+)
+anim_scale.scale = 1.5  # 自动从 1.0 动画过渡到 1.5
+
+# 容器动画 — 尺寸变化时子组件每帧重新布局
+anim_container = AnimatedContainer(
+    width=100, height=40, color=(64, 158, 255), duration=0.5,
+    child=Text("Container"),
+)
+anim_container.width = 200   # 尺寸 + 颜色同时动画过渡
+anim_container.height = 60
+anim_container.color = (230, 162, 60)
+```
+
+##### 8.8.3 内部工作原理
+
+```
+属性 setter 被调用（如 anim.opacity = 0.3）
+       ↓
+比较新旧值，不同则：
+  1. 获取当前动画插值作为 Tween.begin
+  2. 新属性值作为 Tween.end
+  3. 创建新 Tween，绑定到 CurvedAnimation
+  4. AnimationController.reset() + forward()
+  5. AnimationManager 接管帧调度
+       ↓
+每帧 AnimationManager._process_frame(delta)：
+  → AnimationController 推进进度
+  → Tween 计算当前插值
+  → _on_animation_changed() 回调
+       ↓
+┌──────────────────────────────────────────────┐
+│ _on_animation_changed():                     │
+│                                              │
+│  AnimatedOpacity    → request_repaint()      │
+│  AnimatedPositioned → request_repaint()      │
+│  AnimatedScale      → request_repaint()      │
+│  AnimatedContainer  → request_layout()  ← ！ │
+│                                              │
+│  只有尺寸变化才需要重新布局子组件              │
+└──────────────────────────────────────────────┘
+       ↓
+render() 使用 _xxx_anim.value（当前帧插值）绘制
+```
+
+##### 8.8.4 设计原则
+
+**原则 1：子组件零感知**
+
+子组件不需要实现任何动画接口、不需要持有 `AnimationController`、不需要知道自己在被动画化。动画完全由父级 `Animated*` 组件负责。
+
+```python
+# ✅ 正确：子组件是普通组件，对动画一无所知
+AnimatedOpacity(opacity=0.5, child=Text("Hello"))
+
+# ❌ 错误：不要在子组件中写动画逻辑
+class MyAnimatedText(Text, Animatable):  # 不需要这样
+    ...
+```
+
+**原则 2：`request_repaint()` vs `request_layout()` 的选择**
+
+| 动画类型 | 回调 | 原因 |
+|---------|------|------|
+| 透明度、位移、缩放 | `request_repaint()` | 只影响渲染变换，子组件布局不变 |
+| 尺寸变化 | `request_layout()` | 子组件需要新的布局约束，必须重新 layout |
+
+这是与 Flutter 行为一致的关键设计：Flutter 的 `AnimatedContainer` 在 `build()` 中用新尺寸创建 `Container`，子 widget 自然拿到新约束重新 layout。我们用 `request_layout()` 达到同样效果。
+
+**原则 3：`_layout_flag` 防止布局期间误触发动画**
+
+`AnimatedContainer` 的 `width`/`height` 是 Python property。框架在 `layout()` 和 `set_bounds_internal()` 中也会设置这些属性，但不应触发动画。通过 `_layout_flag` 标记区分：
+
+```python
+# layout() 中：只更新目标值，不触发动画
+self._layout_flag = True
+self.width, self.height = self._intrinsic_size
+self._layout_flag = False
+
+# 用户代码中：触发动画
+anim_container.width = 200  # _layout_flag=False → 创建 Tween → 启动动画
+```
+
+**原则 4：`set_bounds_internal` 使用动画值而非父容器强加值**
+
+`AnimatedContainer` 重写 `set_bounds_internal`，忽略父容器传入的 width/height，改用自身动画插值：
+
+```python
+def set_bounds_internal(self, x, y, width, height):
+    anim_w = self._width_anim.value   # 用自己的动画值
+    anim_h = self._height_anim.value  # 不用父容器强加的值
+    self._layout_flag = True
+    super().set_bounds_internal(x, y, anim_w, anim_h)
+    self._layout_flag = False
+```
+
+**原则 5：`render()` 使用动画插值而非目标值**
+
+绘制时必须使用 `_xxx_anim.value`（当前帧插值），而非 `self.width`/`self.height`（property 返回目标终值）。否则动画会瞬间跳到终点，没有平滑过渡。
+
+```python
+# ✅ 正确：使用动画当前帧插值
+w = self._width_anim.value
+ctx.draw_rectangle(Rect(self.x, self.y, w, h), ...)
+
+# ❌ 错误：使用目标终值，动画无过渡
+ctx.draw_rectangle(Rect(self.x, self.y, self.width, self.height), ...)
+```
+
+##### 8.8.5 与 Flutter 对照
+
+| 概念 | Flutter | tiny_gui |
+|------|---------|----------|
+| 动画触发 | `didUpdateWidget` 比较新旧属性 | property setter 比较新旧值 |
+| 值插值 | `Tween` / `ColorTween` | `Tween` / `ColorTween` |
+| 每帧更新 | `setState` → `build` → `layout` | `request_layout()` / `request_repaint()` |
+| 子组件感知 | 零感知 | 零感知 |
+| 布局期间防触发 | Widget 不可变，重建时自然区分 | `_layout_flag` 标记 |
+| 容器尺寸动画 | `Container` 用新约束 rebuild | `request_layout()` 重新布局子组件 |
+
 ### 9. 事件处理流程
 
 #### 9.1 Windows 消息到事件的转换
