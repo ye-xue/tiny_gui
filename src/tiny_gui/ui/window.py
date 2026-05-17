@@ -337,7 +337,53 @@ class Window(Component):
         
         # 调用父类的remove_child方法
         super().remove_child(child)
-    
+
+    def insert_child(self, index: int, child: Component):
+        """
+        在指定位置插入子组件并自动注册到Z轴管理器
+
+        Args:
+            index: 插入位置索引
+            child: 要插入的子组件
+        """
+        super().insert_child(index, child)
+
+        if hasattr(child, 'zindex_manager'):
+            self.zindex_manager.register_component(child)
+        elif getattr(child, 'z_index', None) is not None:
+            self.zindex_manager.register_component(child, z_index=child.z_index)
+
+    def remove_child_at(self, index: int) -> Component:
+        """
+        按索引移除子组件并从Z轴管理器中注销
+
+        Args:
+            index: 要移除的子组件的索引
+
+        Returns:
+            被移除的子组件
+        """
+        child = self._children[index]
+        self.zindex_manager.unregister_component(child)
+        return super().remove_child_at(index)
+
+    def replace_child(self, old_child: Component, new_child: Component):
+        """
+        替换子组件：用 new_child 替换 old_child，同步更新Z轴管理器
+
+        Args:
+            old_child: 要被替换的旧子组件
+            new_child: 要替换上去的新子组件
+        """
+        self.zindex_manager.unregister_component(old_child)
+
+        if hasattr(new_child, 'zindex_manager'):
+            self.zindex_manager.register_component(new_child)
+        elif getattr(new_child, 'z_index', None) is not None:
+            self.zindex_manager.register_component(new_child, z_index=new_child.z_index)
+
+        super().replace_child(old_child, new_child)
+
     def find_component_at(self, x: int, y: int) -> Optional['Component']:
         """
         查找包含指定坐标的子组件（按Z轴顺序，顶层优先）

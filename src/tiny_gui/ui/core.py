@@ -886,7 +886,65 @@ class Component:
             child.parent = None
             child._root_window = None
         self._children.clear()
-    
+
+    def insert_child(self, index: int, child: 'Component'):
+        """
+        在指定位置插入子组件
+
+        Args:
+            index: 插入位置索引（支持负数索引）
+            child: 要插入的子组件
+        """
+        child.parent = self
+        child._root_window = None
+        self._children.insert(index, child)
+
+    def remove_child_at(self, index: int) -> 'Component':
+        """
+        按索引移除子组件
+
+        Args:
+            index: 要移除的子组件的索引（支持负数索引）
+
+        Returns:
+            被移除的子组件
+        """
+        child = self._children[index]
+        if hasattr(child, 'unmount') and getattr(child, '_is_mounted', False):
+            child.unmount()
+        del self._children[index]
+        child.parent = None
+        child._root_window = None
+        return child
+
+    def replace_child(self, old_child: 'Component', new_child: 'Component'):
+        """
+        替换子组件：用 new_child 替换 old_child
+
+        Args:
+            old_child: 要被替换的旧子组件
+            new_child: 要替换上去的新子组件
+        """
+        index = self._children.index(old_child)
+        if hasattr(old_child, 'unmount') and getattr(old_child, '_is_mounted', False):
+            old_child.unmount()
+        old_child.parent = None
+        old_child._root_window = None
+
+        new_child.parent = self
+        new_child._root_window = None
+        self._children[index] = new_child
+
+    def swap_children(self, i: int, j: int):
+        """
+        交换两个子组件的位置
+
+        Args:
+            i: 第一个子组件的索引（支持负数索引）
+            j: 第二个子组件的索引（支持负数索引）
+        """
+        self._children[i], self._children[j] = self._children[j], self._children[i]
+
     def _clear_root_window_cache(self):
         """
         递归清除当前组件及所有子组件的根窗口缓存
