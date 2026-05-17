@@ -15,26 +15,27 @@ from tiny_gui.core import create_signal, create_computed
 def create_demo_window():
     """创建完整的输入框演示窗口"""
     
-    # 创建响应式变量用于演示
     reactive_text, set_reactive_text = create_signal("")
     password_text, set_password_text = create_signal("")
     textarea_text, set_textarea_text = create_signal("")
+    submit_text, set_submit_text = create_signal("")
+    clearable_text, set_clearable_text = create_signal("ddd")
     
     reactive_display = create_computed(lambda: f"当前值: {reactive_text()}")
     password_display = create_computed(lambda: f"密码长度: {len(password_text())}")
     textarea_display = create_computed(lambda: f"字符数: {len(textarea_text())}")
+    submit_display, set_submit_display = create_signal("")
+    clearable_display = create_computed(lambda: f"当前值: {clearable_text()}")
     
-    # 构建UI
     content = Column(
         children=[
-            # ========== 标题 ==========
-            Text(text="📝 Input 输入框组件完整演示", font_size=24, bold=True),
+            Text(text="Input 输入框组件完整演示", font_size=24, bold=True),
             SizedBox(height=5),
             Text(text="展示所有输入类型、样式和交互效果", type="info", font_size=14),
             SizedBox(height=30),
             
-            # ========== 第一部分：基础文本输入 ==========
-            Text(text="1️⃣  基础文本输入", font_size=18, bold=True),
+            # ========== 1. 基础文本输入 ==========
+            Text(text="1 基础文本输入", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="默认的单行文本输入框", type="info", font_size=12),
             SizedBox(height=15),
@@ -47,23 +48,80 @@ def create_demo_window():
             Text(text=reactive_display, type="success", font_size=12),
             SizedBox(height=30),
             
-            # ========== 第二部分：密码输入 ==========
-            Text(text="2️⃣  密码输入", font_size=18, bold=True),
+            # ========== 2. 密码输入（带显隐切换） ==========
+            Text(text="2 密码输入（显隐切换）", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="隐藏输入内容，显示为掩码字符", type="info", font_size=12),
+            Text(text="密码默认隐藏，点击右侧眼睛图标切换显隐", type="info", font_size=12),
             SizedBox(height=15),
             Input(
                 text=password_text,
                 placeholder="请输入密码...",
                 input_type='password',
+                password_toggle=True,
                 on_change=lambda text: print(f"密码变化: {'*' * len(text)}")
             ),
             SizedBox(height=10),
             Text(text=password_display, type="warning", font_size=12),
             SizedBox(height=30),
             
-            # ========== 第三部分：多行文本输入 ==========
-            Text(text="3️⃣  多行文本输入", font_size=18, bold=True),
+            # ========== 3. 密码输入（默认显示） ==========
+            Text(text="3 密码输入（默认显示）", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="show_password=True 默认显示密码内容", type="info", font_size=12),
+            SizedBox(height=15),
+            Input(
+                text="123456",
+                input_type='password',
+                password_toggle=True,
+                show_password=True,
+                on_change=lambda text: print(f"密码变化: {text}")
+            ),
+            SizedBox(height=30),
+            
+            # ========== 4. 带清除按钮的输入 ==========
+            Text(text="4 带清除按钮的输入", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="输入文本后右侧出现 X 按钮，点击可清除内容", type="info", font_size=12),
+            SizedBox(height=15),
+            Input(
+                text=clearable_text,
+                placeholder="输入内容后会出现清除按钮...",
+                clearable=True,
+                on_change=lambda text: print(f"内容变化: {text}")
+            ),
+            SizedBox(height=10),
+            Text(text=clearable_display, type="info", font_size=12),
+            SizedBox(height=30),
+            
+            # ========== 5. 带清除按钮的密码 ==========
+            Text(text="5 密码 + 清除 + 显隐切换", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="同时启用清除按钮和密码显隐切换", type="info", font_size=12),
+            SizedBox(height=15),
+            Input(
+                placeholder="密码...",
+                input_type='password',
+                clearable=True,
+                password_toggle=True,
+                on_change=lambda text: print(f"密码变化: {'*' * len(text)}")
+            ),
+            SizedBox(height=30),
+            
+            # ========== 6. Enter 提交 ==========
+            Text(text="6 Enter 提交回调", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="输入内容后按 Enter 触发 on_submit 回调", type="info", font_size=12),
+            SizedBox(height=15),
+            Input(
+                placeholder="输入后按 Enter 提交...",
+                on_submit=lambda text: set_submit_display(f"已提交: {text}")
+            ),
+            SizedBox(height=10),
+            Text(text=submit_display, type="success", font_size=12),
+            SizedBox(height=30),
+            
+            # ========== 7. 多行文本输入 ==========
+            Text(text="7 多行文本输入", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="支持多行输入的文本区域", type="info", font_size=12),
             SizedBox(height=15),
@@ -78,8 +136,21 @@ def create_demo_window():
             Text(text=textarea_display, type="info", font_size=12),
             SizedBox(height=30),
             
-            # ========== 第四部分：带长度限制的输入 ==========
-            Text(text="4️⃣  带长度限制的输入", font_size=18, bold=True),
+            # ========== 8. 多行文本自动换行 ==========
+            Text(text="8 多行文本自动换行", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="单行内容超出宽度时自动换行显示，支持滚动", type="info", font_size=12),
+            SizedBox(height=15),
+            Input(
+                text="这是一段非常非常长的文本用来测试自动换行功能，当文本内容超出输入框宽度时会自动折行显示。你可以继续输入更多内容来观察换行效果。",
+                input_type='textarea',
+                height=120,
+                on_change=lambda text: print(f"换行文本变化, 长度: {len(text)}")
+            ),
+            SizedBox(height=30),
+            
+            # ========== 9. 带长度限制的输入 ==========
+            Text(text="9 带长度限制的输入", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="限制最大输入长度为20个字符", type="info", font_size=12),
             SizedBox(height=15),
@@ -90,20 +161,19 @@ def create_demo_window():
             ),
             SizedBox(height=30),
             
-            # ========== 第五部分：只读输入框 ==========
-            Text(text="5️⃣  只读输入框", font_size=18, bold=True),
+            # ========== 10. 只读输入框 ==========
+            Text(text="10 只读输入框", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="不可编辑的输入框，用于显示信息", type="info", font_size=12),
             SizedBox(height=15),
             Input(
                 text="这是只读文本，无法编辑",
                 readonly=True,
-                on_change=lambda text: print("这个回调不应该被触发")
             ),
             SizedBox(height=30),
             
-            # ========== 第六部分：不同尺寸的输入框 ==========
-            Text(text="6️⃣  不同尺寸的输入框", font_size=18, bold=True),
+            # ========== 11. 不同尺寸的输入框 ==========
+            Text(text="11 不同尺寸的输入框", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="通过height参数控制输入框高度", type="info", font_size=12),
             SizedBox(height=15),
@@ -118,8 +188,8 @@ def create_demo_window():
             ),
             SizedBox(height=30),
             
-            # ========== 第七部分：自定义样式的输入框 ==========
-            Text(text="7️⃣  自定义样式的输入框", font_size=18, bold=True),
+            # ========== 12. 自定义样式 ==========
+            Text(text="12 自定义样式的输入框", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="自定义内边距和边框圆角", type="info", font_size=12),
             SizedBox(height=15),
@@ -132,36 +202,19 @@ def create_demo_window():
             ),
             SizedBox(height=30),
             
-            # ========== 第八部分：占位符文本 ==========
-            Text(text="8️⃣  占位符文本", font_size=18, bold=True),
-            SizedBox(height=10),
-            Text(text="显示提示信息，输入时自动消失", type="info", font_size=12),
-            SizedBox(height=15),
-            Input(
-                placeholder="请输入您的姓名...",
-                on_change=lambda text: print(f"姓名: {text}")
-            ),
-            SizedBox(height=15),
-            Input(
-                placeholder="请输入邮箱地址...",
-                on_change=lambda text: print(f"邮箱: {text}")
-            ),
-            SizedBox(height=30),
-            
-            # ========== 第九部分：实际应用场景 ==========
-            Text(text="9️⃣  实际应用场景", font_size=18, bold=True),
+            # ========== 13. 实际应用场景 ==========
+            Text(text="13 实际应用场景", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="常见表单场景中的输入框使用示例", type="info", font_size=12),
             SizedBox(height=15),
             
-            # 登录表单
             Text(text="登录表单：", font_size=14, bold=True),
             SizedBox(height=8),
             Column(
                 children=[
-                    Input(placeholder="用户名/邮箱", on_change=lambda t: None),
+                    Input(placeholder="用户名/邮箱", clearable=True),
                     SizedBox(height=10),
-                    Input(placeholder="密码", input_type='password', on_change=lambda t: None),
+                    Input(placeholder="密码", input_type='password', password_toggle=True),
                     SizedBox(height=15),
                     Row(
                         children=[
@@ -174,41 +227,39 @@ def create_demo_window():
             ),
             SizedBox(height=20),
             
-            # 搜索框
             Text(text="搜索框：", font_size=14, bold=True),
             SizedBox(height=8),
             Row(
                 children=[
-                    Input(placeholder="搜索内容...", on_change=lambda t: None),
+                    Input(placeholder="搜索内容...", clearable=True,
+                          on_submit=lambda t: print(f"搜索: {t}")),
                     SizedBox(width=10),
                     Button(text="搜索", type="primary"),
                 ]
             ),
             SizedBox(height=20),
             
-            # 备注输入
             Text(text="备注输入：", font_size=14, bold=True),
             SizedBox(height=8),
             Input(
                 placeholder="请输入备注信息...",
                 input_type='textarea',
                 height=80,
-                on_change=lambda t: None
             ),
             
             SizedBox(height=30),
             Divider(),
             SizedBox(height=10),
-            Text(text="💡 提示：尝试在不同输入框中输入文本，体验各种交互效果", type="info", font_size=12),
-            Text(text="• 支持鼠标拖拽选择文本", type="info", font_size=12),
-            Text(text="• 支持键盘快捷键（Ctrl+A全选，Ctrl+C复制等）", type="info", font_size=12),
-            Text(text="• 支持中文输入法", type="info", font_size=12),
-            Text(text="• 支持光标闪烁和精确定位", type="info", font_size=12),
+            Text(text="提示：尝试在不同输入框中输入文本，体验各种交互效果", type="info", font_size=12),
+            Text(text="- 鼠标拖拽选择文本", type="info", font_size=12),
+            Text(text="- 键盘快捷键（Ctrl+A全选，Ctrl+C复制等）", type="info", font_size=12),
+            Text(text="- 中文输入法", type="info", font_size=12),
+            Text(text="- 密码显隐切换、清除按钮、Enter提交", type="info", font_size=12),
+            Text(text="- 多行文本自动换行、鼠标滚轮滚动", type="info", font_size=12),
         ],
         spacing=10
     )
     
-    # 创建窗口
     window = Window(
         title="Input 输入框组件完整演示",
         width=800,
@@ -228,19 +279,25 @@ if __name__ == "__main__":
     print()
     print("演示内容：")
     print("  1. 基础文本输入 - 默认单行文本输入")
-    print("  2. 密码输入 - 隐藏输入内容")
-    print("  3. 多行文本输入 - 支持换行的文本区域")
-    print("  4. 带长度限制的输入 - 限制最大字符数")
-    print("  5. 只读输入框 - 不可编辑的显示框")
-    print("  6. 不同尺寸的输入框 - 高度可调")
-    print("  7. 自定义样式的输入框 - 自定义内边距和圆角")
-    print("  8. 占位符文本 - 提示信息")
-    print("  9. 实际应用场景 - 登录表单、搜索框等")
+    print("  2. 密码输入（显隐切换）- 点击眼睛图标切换显示")
+    print("  3. 密码输入（默认显示）- show_password=True")
+    print("  4. 带清除按钮的输入 - 输入后出现 X 按钮")
+    print("  5. 密码 + 清除 + 显隐切换 - 组合使用")
+    print("  6. Enter 提交回调 - 按 Enter 触发 on_submit")
+    print("  7. 多行文本输入 - 支持换行的文本区域")
+    print("  8. 多行文本自动换行 - 超长内容自动折行")
+    print("  9. 带长度限制的输入 - 限制最大字符数")
+    print("  10. 只读输入框 - 不可编辑的显示框")
+    print("  11. 不同尺寸的输入框 - 高度可调")
+    print("  12. 自定义样式的输入框 - 自定义内边距和圆角")
+    print("  13. 实际应用场景 - 登录表单、搜索框等")
     print()
     print("交互说明：")
     print("  - 点击输入框获得焦点并输入文本")
     print("  - 鼠标拖拽选择文本")
+    print("  - 鼠标滚轮滚动多行文本")
     print("  - 键盘快捷键操作（Ctrl+A全选等）")
+    print("  - 密码显隐切换、清除按钮、Enter提交")
     print("  - 观察不同输入类型的视觉效果")
     print()
     print("=" * 70)

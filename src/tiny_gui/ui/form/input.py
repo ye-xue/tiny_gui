@@ -124,6 +124,15 @@ class Input(Component):
         self._ime_purpose = value
         self._apply_ime_settings()
 
+    @property
+    def show_password(self) -> bool:
+        return self._show_password
+
+    @show_password.setter
+    def show_password(self, value: bool):
+        self._show_password = value
+        self.request_repaint()
+
     def __init__(
         self, 
         text: str = "", 
@@ -138,6 +147,10 @@ class Input(Component):
         padding_y: int = None,
         border_radius: int = None,
         readonly: bool = False,
+        clearable: bool = False,
+        show_password: bool = False,
+        password_toggle: bool = False,
+        on_submit: Callable = None,
         **kwargs):
         self._input_type = self.convert_enum(input_type, InputType)
         self.password = (self._input_type == InputType.PASSWORD)
@@ -147,6 +160,7 @@ class Input(Component):
         self.placeholder = placeholder
         self.max_length = max_length
         self.on_change = on_change
+        self.on_submit = on_submit
 
         self._size = self.convert_enum(size, ComponentSize)
         self._config_height = height
@@ -163,28 +177,33 @@ class Input(Component):
         self.cursor_visible = True
         self._cursor_blink_timer = None
         
-        # 选中区域 (start, end)
         self.selection_start = -1
         self.selection_end = -1
         
-        # 鼠标拖拽选择状态
         self._is_dragging = False
         self._drag_start_pos = 0
         
-        # IME 相关
         self._ime_composing = False
         self._ime_composition_text = ""
-        self._ime_end_time = 0  # IME 结束时间戳，用于阻止后续的 WM_CHAR 重复插入
+        self._ime_end_time = 0
         self._ime_allowed = True
         self._ime_purpose = ImePurpose.NORMAL
         
-        # ✅ 水平滚动偏移（用于长文本显示）
-        self.scroll_offset_x = 0  # 当前水平滚动位置（逻辑像素）
-        self.scroll_offset_y = 0  # 当前垂直滚动位置（逻辑像素）
-        self._line_height = 0     # 行高（在 render 中测量）
+        self.scroll_offset_x = 0
+        self.scroll_offset_y = 0
+        self._line_height = 0
         
-        # 焦点状态
         self.focused = False
+
+        self._cached_content_height = 0
+
+        self.clearable = clearable
+        self._show_password = show_password
+        self.password_toggle = password_toggle
+        if self.password_toggle and self.password:
+            self._show_password = False
+        self._clear_btn_hovered = False
+        self._toggle_btn_hovered = False
         
         # 注册到焦点管理器
         window = self.get_root_window()
@@ -200,6 +219,7 @@ class Input(Component):
         self.on(EventType.MOUSE_LEAVE, lambda e: self._handle_mouse_leave(e))
         self.on(EventType.MOUSE_DOUBLE_CLICK, lambda e: self._handle_double_click(e))
         self.on(EventType.MOUSE_TRIPLE_CLICK, lambda e: self._handle_triple_click(e))
+        self.on(EventType.MOUSE_WHEEL, lambda e: self._handle_mouse_wheel(e))
         
         # ✅ 双击/三击由框架合成事件处理，不再需要自行计时
     
@@ -290,8 +310,7 @@ class Input(Component):
         """获取显示文本（密码模式下返回掩码）"""
         actual_text = self._get_text()
             
-        # ✅ 密码模式：返回相同长度的 • 字符
-        if self.password:
+        if self.password and not self._show_password:
             return '•' * len(actual_text)
             
         return actual_text
@@ -315,26 +334,28 @@ class Input(Component):
     def _handle_mouse_down(self, event):
         """处理鼠标点击 - 设置焦点和光标位置"""
         if hasattr(event, 'mouse') and event.mouse:
-            # ✅ 使用 hit_test 进行命中测试（使用窗口坐标）
             if self.hit_test(event.mouse.x, event.mouse.y):
-                # 计算相对于 Input 的坐标（用于后续的光标位置计算）
+                button = event.mouse.button if hasattr(event.mouse, 'button') else "left"
+                shift = event.mouse.shift if hasattr(event.mouse, 'shift') else False
+                
                 rel_x = event.mouse.x - self._absolute_x
                 rel_y = event.mouse.y - self._absolute_y
 
-                # 计算点击位置对应的光标位置
+                if button == "left":
+                    if self.clearable and self._get_text() and self._hit_clear_button(rel_x, rel_y):
+                        self._clear_text()
+                        return
+                    if self.password_toggle and self.password and self._hit_toggle_button(rel_x, rel_y):
+                        self._show_password = not self._show_password
+                        self.request_repaint()
+                        return
+
                 if self.multiline:
                     new_pos = self._get_cursor_pos_from_xy(rel_x, rel_y)
                 else:
                     new_pos = self._get_cursor_pos_from_x(rel_x)
                 
-                # 检查按钮类型
-                button = event.mouse.button if hasattr(event.mouse, 'button') else "left"
-                
-                # 检查是否按住 Shift 键（扩展选择）
-                shift = event.mouse.shift if hasattr(event.mouse, 'shift') else False
-                
                 if button == "right":
-                    # 右键点击: 移动光标，但不开始拖拽，不清除选择
                     window = self.get_root_window()
                     if not self.has_selection():
                         self.cursor_pos = new_pos
@@ -342,16 +363,15 @@ class Input(Component):
                     if focus_manager:
                         focus_manager.request_focus(self)
                 elif shift and self.focused:
-                    # Shift+Click: 扩展选择
                     if not self.has_selection():
                         self.selection_start = self.cursor_pos
                     self.selection_end = new_pos
                     self.cursor_pos = new_pos
+                    window = self.get_root_window()
                     focus_manager = window.focus_manager if window else None
                     if focus_manager:
                         focus_manager.request_focus(self)
                 else:
-                    # 左键单击: 开始拖拽选择
                     window = self.get_root_window()
                     self._is_dragging = not self.readonly
                     if not self.readonly:
@@ -366,47 +386,64 @@ class Input(Component):
                     if focus_manager:
                         focus_manager.request_focus(self)
             else:
-                # 点击其他地方，失去焦点
                 if self.focused:
                     self.focused = False
                     self._stop_cursor_blink()
                     self.request_repaint()
     
     def _handle_mouse_move(self, event):
-        """处理鼠标移动 - 拖拽选择（支持自动滚动）"""
+        """处理鼠标移动 - 拖拽选择（支持自动滚动）以及按钮 hover"""
+        if hasattr(event, 'mouse') and event.mouse:
+            abs_x, abs_y = self.get_absolute_position()
+            rel_x = event.mouse.x - abs_x
+            rel_y = event.mouse.y - abs_y
+
+            clear_hovered = self.clearable and self._get_text() and self._hit_clear_button(rel_x, rel_y)
+            toggle_hovered = self.password_toggle and self.password and self._hit_toggle_button(rel_x, rel_y)
+            if clear_hovered != self._clear_btn_hovered or toggle_hovered != self._toggle_btn_hovered:
+                self._clear_btn_hovered = clear_hovered
+                self._toggle_btn_hovered = toggle_hovered
+                self.set_cursor(CursorType.HAND if (clear_hovered or toggle_hovered) else CursorType.IBEAM)
+                self.request_repaint()
+
         if not self._is_dragging:
             return
             
         if hasattr(event, 'mouse') and event.mouse:
-            # event.mouse.x/y 是窗口绝对坐标，需转换为相对于组件的坐标
             abs_x, abs_y = self.get_absolute_position()
             rel_x = event.mouse.x - abs_x
-            rel_y = event.mouse.y - abs_y if hasattr(event.mouse, 'y') else 0
+            rel_y = event.mouse.y - abs_y
             
-            # ✅ 检测是否超出边界，触发自动滚动
-            scroll_speed = 5  # 每次滚动的像素数
+            scroll_speed = 5
             auto_scrolled = False
+
+            if self.multiline:
+                content_height = self._get_content_height()
+                visible_height = max(self.font_size, self.height - self.padding_y * 2)
+                max_scroll_y = max(0, content_height - visible_height)
+                if rel_y < self.padding_y and self.scroll_offset_y > 0:
+                    self.scroll_offset_y = max(0, self.scroll_offset_y - scroll_speed)
+                    auto_scrolled = True
+                elif rel_y > self.height - self.padding_y and self.scroll_offset_y < max_scroll_y:
+                    self.scroll_offset_y = min(max_scroll_y, self.scroll_offset_y + scroll_speed)
+                    auto_scrolled = True
             
             if rel_x < 0:
-                # 鼠标在左边外部，向左滚动
                 if self.scroll_offset_x > 0:
                     self.scroll_offset_x = max(0, self.scroll_offset_x - scroll_speed)
                     auto_scrolled = True
             elif rel_x > self.width:
-                # 鼠标在右边外部，向右滚动
                 text_str = self._get_text()
                 font = Font(size=self.font_size, weight=400)
                 if hasattr(event, '_context'):
                     total_width, _ = event._context.measure_text(text_str, font)
                 else:
-                    # 估算总宽度
                     total_width = len(text_str) * 10
                 max_scroll = max(0, total_width + self.padding_x - (self.width - self.padding_x))
                 if self.scroll_offset_x < max_scroll:
                     self.scroll_offset_x = min(max_scroll, self.scroll_offset_x + scroll_speed)
                     auto_scrolled = True
             
-            # ✅ 计算光标位置：使用限制后的坐标
             clamped_rel_x = max(0, min(rel_x, self.width))
             clamped_rel_y = max(0, min(rel_y, self.height)) if rel_y else 0
             if self.multiline:
@@ -414,17 +451,14 @@ class Input(Component):
             else:
                 current_pos = self._get_cursor_pos_from_x(clamped_rel_x)
             
-            # 更新选择范围
             if current_pos != self._drag_start_pos:
                 self.selection_start = min(self._drag_start_pos, current_pos)
                 self.selection_end = max(self._drag_start_pos, current_pos)
                 self.cursor_pos = current_pos
             else:
-                # 如果回到起点，清除选择
                 self.selection_start = -1
                 self.selection_end = -1
             
-            # 如果发生了自动滚动或选择变化，触发重绘
             if auto_scrolled or current_pos != self._drag_start_pos:
                 self.request_repaint()
     
@@ -435,7 +469,106 @@ class Input(Component):
         window = self.get_root_window()
         if window:
             window.focus_manager.release_mouse_capture(self)
-    
+
+    def _get_content_height(self):
+        if self._cached_content_height > 0:
+            return self._cached_content_height
+        lines = self._get_text().split('\n') if self._get_text() else ['']
+        return len(lines) * (self._line_height if self._line_height > 0 else self.font_size + 2)
+
+    def _wrap_logical_line(self, line_text, line_start_pos, visible_width, font, context):
+        if not line_text:
+            return [{'text': '', 'char_start': line_start_pos, 'char_end': line_start_pos}]
+        
+        result = []
+        pos = 0
+        text_len = len(line_text)
+        
+        while pos < text_len:
+            low = pos
+            high = text_len
+            while low < high:
+                mid = (low + high + 1) // 2
+                segment = line_text[pos:mid]
+                if hasattr(context, 'measure_text'):
+                    w, _ = context.measure_text(segment, font)
+                else:
+                    w = len(segment) * 10
+                if w <= visible_width:
+                    low = mid
+                else:
+                    high = mid - 1
+            
+            if low == pos and pos < text_len:
+                low = pos + 1
+            
+            segment = line_text[pos:low]
+            result.append({'text': segment, 'char_start': line_start_pos + pos, 'char_end': line_start_pos + low})
+            pos = low
+        
+        return result
+
+    def _get_wrapped_lines(self, full_text, visible_width, font, context):
+        if not full_text:
+            return [{'line_index': 0, 'logical_idx': 0, 'text': '', 'char_start': 0, 'char_end': 0}]
+        
+        logical_lines = full_text.split('\n')
+        result = []
+        visual_idx = 0
+        cumulative = 0
+        
+        for logical_idx, logical_line in enumerate(logical_lines):
+            line_start = cumulative
+            wrapped = self._wrap_logical_line(
+                logical_line, line_start, visible_width, font, context)
+            for item in wrapped:
+                item['line_index'] = visual_idx
+                item['logical_idx'] = logical_idx
+                result.append(item)
+                visual_idx += 1
+            cumulative += len(logical_line) + 1
+        
+        return result
+
+    def _btn_size(self):
+        return max(14, self.font_size)
+
+    def _btn_margin(self):
+        return self.padding_x // 2
+
+    def _hit_clear_button(self, rel_x: float, rel_y: float) -> bool:
+        btn_size = self._btn_size()
+        margin = self._btn_margin()
+        btn_x = self.width - margin - btn_size
+        btn_y = (self.height - btn_size) // 2
+        return btn_x <= rel_x <= btn_x + btn_size and btn_y <= rel_y <= btn_y + btn_size
+
+    def _hit_toggle_button(self, rel_x: float, rel_y: float) -> bool:
+        btn_size = self._btn_size()
+        margin = self._btn_margin()
+        if self.clearable and self._get_text():
+            btn_x = self.width - margin * 2 - btn_size * 2
+        else:
+            btn_x = self.width - margin - btn_size
+        btn_y = (self.height - btn_size) // 2
+        return btn_x <= rel_x <= btn_x + btn_size and btn_y <= rel_y <= btn_y + btn_size
+
+    def _clear_text(self):
+        if self.readonly:
+            return
+        self.text = ""
+        self.cursor_pos = 0
+        self.selection_start = -1
+        self.selection_end = -1
+        self._cached_content_height = 0
+        if self.on_change:
+            try:
+                self.on_change("")
+            except Exception:
+                pass
+        self.request_layout()
+        self.request_repaint()
+
     def _handle_double_click(self, event):
         """处理双击 - 选中单词"""
         if not self.hit_test(event.mouse.x, event.mouse.y):
@@ -460,6 +593,20 @@ class Input(Component):
         window = self.get_root_window()
         if window:
             window.focus_manager.request_focus(self)
+
+    def _handle_mouse_wheel(self, event):
+        if not self.multiline:
+            return
+        if hasattr(event, 'mouse') and event.mouse:
+            if self.hit_test(event.mouse.x, event.mouse.y):
+                delta = event.mouse.wheel_delta if hasattr(event.mouse, 'wheel_delta') else 0
+                content_height = self._get_content_height()
+                visible_height = max(self.font_size, self.height - self.padding_y * 2)
+                max_scroll_y = max(0, content_height - visible_height)
+                if max_scroll_y > 0:
+                    self.scroll_offset_y = max(0, min(max_scroll_y,
+                        self.scroll_offset_y - delta * self.font_size // 2))
+                    self.request_repaint()
     
     def _handle_mouse_enter(self, event):
         """处理鼠标移入事件"""
@@ -508,6 +655,11 @@ class Input(Component):
         elif key_name == 'Enter':
             if self.multiline and not self.readonly:
                 self._insert_text('\n')
+            elif not self.multiline and self.on_submit:
+                try:
+                    self.on_submit(self._get_text())
+                except Exception:
+                    pass
         
         # 更新 IME 窗口位置
         self._set_ime_window_position()
@@ -796,43 +948,101 @@ class Input(Component):
         self.request_repaint()
     
     def _move_cursor_up(self):
-        """多行模式：移动光标到上一行"""
+        """多行模式：移动光标到上一视觉行（支持自动换行）"""
         full_text = self._get_text()
-        line_idx, col_idx = self._get_cursor_line_and_col()
-        if line_idx <= 0:
+        if not full_text:
             self.cursor_pos = 0
+            self.selection_start = -1
+            self.selection_end = -1
+            self.request_repaint()
+            return
+
+        parent = self.parent
+        while parent and not hasattr(parent, 'hwnd'):
+            parent = parent.parent
+
+        if parent and hasattr(parent, 'hwnd') and hasattr(parent, 'renderer'):
+            renderer = parent.renderer
+            hwnd = parent.hwnd
+            context = renderer.create_measure_context(hwnd)
+            try:
+                font = Font(size=self.font_size, weight=400)
+                visible_width = max(1, self.width - self.padding_x * 2)
+                wrapped_lines = self._get_wrapped_lines(full_text, visible_width, font, context)
+                visual_line_idx, col_idx = self._get_cursor_visual_line_col(wrapped_lines)
+                if visual_line_idx <= 0:
+                    self.cursor_pos = 0
+                else:
+                    prev = wrapped_lines[visual_line_idx - 1]
+                    new_col = min(col_idx, len(prev['text']))
+                    self.cursor_pos = prev['char_start'] + new_col
+            finally:
+                renderer.release_measure_context(hwnd, context)
         else:
-            lines = full_text.split('\n')
-            prev_line_len = len(lines[line_idx - 1])
-            new_col = min(col_idx, prev_line_len)
-            char_positions = [0]
-            cumulative = 0
-            for line in lines:
-                cumulative += len(line) + 1
-                char_positions.append(cumulative)
-            prev_line_start = char_positions[line_idx - 1]
-            self.cursor_pos = prev_line_start + new_col
+            line_idx, col_idx = self._get_cursor_line_and_col()
+            if line_idx <= 0:
+                self.cursor_pos = 0
+            else:
+                lines = full_text.split('\n')
+                prev_line_len = len(lines[line_idx - 1])
+                new_col = min(col_idx, prev_line_len)
+                char_positions = [0]
+                cumulative = 0
+                for line in lines:
+                    cumulative += len(line) + 1
+                    char_positions.append(cumulative)
+                prev_line_start = char_positions[line_idx - 1]
+                self.cursor_pos = prev_line_start + new_col
         self.selection_start = -1
         self.selection_end = -1
         self.request_repaint()
 
     def _move_cursor_down(self):
-        """多行模式：移动光标到下一行"""
+        """多行模式：移动光标到下一视觉行（支持自动换行）"""
         full_text = self._get_text()
-        line_idx, col_idx = self._get_cursor_line_and_col()
-        lines = full_text.split('\n')
-        if line_idx >= len(lines) - 1:
-            self.cursor_pos = len(full_text)
+        if not full_text:
+            self.cursor_pos = 0
+            self.selection_start = -1
+            self.selection_end = -1
+            self.request_repaint()
+            return
+
+        parent = self.parent
+        while parent and not hasattr(parent, 'hwnd'):
+            parent = parent.parent
+
+        if parent and hasattr(parent, 'hwnd') and hasattr(parent, 'renderer'):
+            renderer = parent.renderer
+            hwnd = parent.hwnd
+            context = renderer.create_measure_context(hwnd)
+            try:
+                font = Font(size=self.font_size, weight=400)
+                visible_width = max(1, self.width - self.padding_x * 2)
+                wrapped_lines = self._get_wrapped_lines(full_text, visible_width, font, context)
+                visual_line_idx, col_idx = self._get_cursor_visual_line_col(wrapped_lines)
+                if visual_line_idx >= len(wrapped_lines) - 1:
+                    self.cursor_pos = len(full_text)
+                else:
+                    nxt = wrapped_lines[visual_line_idx + 1]
+                    new_col = min(col_idx, len(nxt['text']))
+                    self.cursor_pos = nxt['char_start'] + new_col
+            finally:
+                renderer.release_measure_context(hwnd, context)
         else:
-            next_line_len = len(lines[line_idx + 1])
-            new_col = min(col_idx, next_line_len)
-            char_positions = [0]
-            cumulative = 0
-            for line in lines:
-                cumulative += len(line) + 1
-                char_positions.append(cumulative)
-            next_line_start = char_positions[line_idx + 1]
-            self.cursor_pos = next_line_start + new_col
+            line_idx, col_idx = self._get_cursor_line_and_col()
+            lines = full_text.split('\n')
+            if line_idx >= len(lines) - 1:
+                self.cursor_pos = len(full_text)
+            else:
+                next_line_len = len(lines[line_idx + 1])
+                new_col = min(col_idx, next_line_len)
+                char_positions = [0]
+                cumulative = 0
+                for line in lines:
+                    cumulative += len(line) + 1
+                    char_positions.append(cumulative)
+                next_line_start = char_positions[line_idx + 1]
+                self.cursor_pos = next_line_start + new_col
         self.selection_start = -1
         self.selection_end = -1
         self.request_repaint()
@@ -921,30 +1131,16 @@ class Input(Component):
         return self.selection_start != -1 and self.selection_end != -1
     
     def _get_cursor_pos_from_xy(self, x: int, y: int) -> int:
-        """根据 (x, y) 坐标计算光标位置（textarea 多行）"""
+        """根据 (x, y) 坐标计算光标位置（textarea 多行，支持自动换行）"""
         full_text = self._get_text()
         if not full_text:
             return 0
 
-        lines = full_text.split('\n')
         line_height = max(1, self._line_height) if self._line_height > 0 else self.font_size + 2
+        visible_width = max(1, self.width - self.padding_x * 2)
 
         content_y = y - self.padding_y + self.scroll_offset_y
-        line_index = max(0, min(len(lines) - 1, int(content_y // line_height)))
-
-        char_positions = [0]
-        cumulative = 0
-        for line in lines:
-            cumulative += len(line) + 1
-            char_positions.append(cumulative)
-
-        line_start_pos = char_positions[line_index]
-        current_line = lines[line_index]
-
-        click_offset = x - self.padding_x + self.scroll_offset_x
-
-        if click_offset <= 0:
-            return line_start_pos
+        visual_line_index = max(0, int(content_y // line_height))
 
         parent = self.parent
         while parent and not hasattr(parent, 'hwnd'):
@@ -956,17 +1152,50 @@ class Input(Component):
             context = renderer.create_measure_context(hwnd)
             try:
                 font = Font(size=self.font_size, weight=400)
+                wrapped_lines = self._get_wrapped_lines(full_text, visible_width, font, context)
+                
+                if visual_line_index >= len(wrapped_lines):
+                    visual_line_index = len(wrapped_lines) - 1
+                
+                wl = wrapped_lines[visual_line_index]
+                line_text = wl['text']
+                
+                click_offset = x - self.padding_x + self.scroll_offset_x
+                
+                if click_offset <= 0:
+                    return wl['char_start']
+                
                 accumulated_width = 0
-                for char_index, char in enumerate(current_line):
+                for char_index, char in enumerate(line_text):
                     char_width, _ = context.measure_text(char, font)
                     if accumulated_width + char_width / 2 > click_offset:
-                        return line_start_pos + char_index
+                        return wl['char_start'] + char_index
                     accumulated_width += char_width
-                return line_start_pos + len(current_line)
+                
+                return wl['char_end']
             finally:
                 renderer.release_measure_context(hwnd, context)
 
-        return line_start_pos + len(current_line)
+        lines = full_text.split('\n')
+        if visual_line_index >= len(lines):
+            visual_line_index = len(lines) - 1
+
+        char_positions = [0]
+        cumulative = 0
+        for line in lines:
+            cumulative += len(line) + 1
+            char_positions.append(cumulative)
+
+        line_start_pos = char_positions[visual_line_index]
+        current_line = lines[visual_line_index]
+        click_offset = x - self.padding_x + self.scroll_offset_x
+        
+        if click_offset <= 0:
+            return line_start_pos
+        
+        estimated_col = int(click_offset / 10)
+        estimated_col = min(estimated_col, len(current_line))
+        return line_start_pos + estimated_col
 
     def _get_cursor_pos_from_x(self, x: int) -> int:
         """根据 x 坐标计算光标位置（使用精确测量）- x是逻辑像素"""
@@ -1034,11 +1263,32 @@ class Input(Component):
         col_index = self.cursor_pos - (last_newline + 1) if last_newline >= 0 else self.cursor_pos
         return line_index, col_index
 
+    def _get_cursor_visual_line_col(self, wrapped_lines) -> Tuple[int, int]:
+        """根据 wrapped_lines 返回光标所在的视觉行和列"""
+        for wl in wrapped_lines:
+            if wl['char_start'] <= self.cursor_pos < wl['char_end']:
+                return wl['line_index'], self.cursor_pos - wl['char_start']
+        if wrapped_lines:
+            last = wrapped_lines[-1]
+            return last['line_index'], self.cursor_pos - last['char_start']
+        return 0, 0
+
     def _get_cursor_x_position(self, context: 'IGraphicsContext' = None) -> int:
-        # 多行模式：只测量当前行光标前的文本
+        # 多行模式：只测量当前视觉行光标前的文本
         if self.multiline:
-            line_idx, col_idx = self._get_cursor_line_and_col()
             full_text = self._get_text()
+            if context and hasattr(context, 'measure_text'):
+                font = Font(size=self.font_size, weight=400)
+                visible_width = max(1, self.width - self.padding_x * 2)
+                wrapped_lines = self._get_wrapped_lines(full_text, visible_width, font, context)
+                visual_idx, col_idx = self._get_cursor_visual_line_col(wrapped_lines)
+                if visual_idx < len(wrapped_lines):
+                    current_line_text = wrapped_lines[visual_idx]['text'][:col_idx]
+                    text_width, _ = context.measure_text(current_line_text, font)
+                    return self.padding_x + text_width
+                return self.padding_x
+            
+            line_idx, col_idx = self._get_cursor_line_and_col()
             lines = full_text.split('\n') if full_text else ['']
             if line_idx < len(lines):
                 current_line_text = lines[line_idx][:col_idx]
@@ -1230,18 +1480,22 @@ class Input(Component):
             after = full_text[self.cursor_pos:]
             full_text = before + self._ime_composition_text + after
 
-        if self.password:
-            full_text = '●' * len(full_text)
+        if self.password and not self._show_password:
+            display_text = '●' * len(full_text)
+        else:
+            display_text = full_text
 
-        lines = full_text.split('\n') if full_text else ['']
         line_height = text_height + 2
         self._line_height = line_height
 
-        cursor_line_index, cursor_col_index = self._get_cursor_line_and_col()
-
         visible_width = max(0, self.width - self.padding_x * 2)
-        content_height = len(lines) * line_height
         visible_height = max(text_height, self.height - self.padding_y * 2)
+
+        wrapped_lines = self._get_wrapped_lines(full_text, visible_width, font, context)
+        content_height = len(wrapped_lines) * line_height
+        self._cached_content_height = content_height
+
+        cursor_line_index, cursor_col_index = self._get_cursor_visual_line_col(wrapped_lines)
 
         max_scroll_y = max(0, content_height - visible_height)
         if cursor_line_index >= 0:
@@ -1261,6 +1515,14 @@ class Input(Component):
             text_color_map.get(text_color_name, DesignTokens.colors.text_primary))
         text_color = Color.from_rgb(*text_color_rgb)
 
+        sel_color = None
+        sel_start = sel_end = -1
+        if self.has_selection() and self.focused:
+            sel_start = min(self.selection_start, self.selection_end)
+            sel_end = max(self.selection_start, self.selection_end)
+            sel_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
+            sel_color = Color.from_rgb(*sel_color_rgb)
+
         if not full_text and self.placeholder:
             placeholder_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
             placeholder_color = Color.from_rgb(*placeholder_color_rgb)
@@ -1272,7 +1534,7 @@ class Input(Component):
             )
             context.draw_text(self.placeholder, placeholder_rect, font, placeholder_color)
         else:
-            for i, line in enumerate(lines):
+            for i, wrapped_line in enumerate(wrapped_lines):
                 line_y = self.y + self.padding_y + i * line_height - self.scroll_offset_y
                 if line_y + line_height <= self.y:
                     continue
@@ -1280,12 +1542,49 @@ class Input(Component):
                     continue
 
                 draw_x = self.x + self.padding_x - self.scroll_offset_x
+                line_text = wrapped_line['text']
+                char_start = wrapped_line['char_start']
+                char_end = wrapped_line['char_end']
+
+                if sel_color:
+                    if sel_start < char_end and sel_end > char_start:
+                        sel_col_start = max(sel_start - char_start, 0)
+                        sel_col_end = min(sel_end - char_start, len(line_text))
+                        if sel_col_end > sel_col_start:
+                            before_sel = line_text[:sel_col_start]
+                            sel_text = line_text[sel_col_start:sel_col_end]
+                            if hasattr(context, 'measure_text'):
+                                before_width, _ = context.measure_text(before_sel, font)
+                                sel_width, _ = context.measure_text(sel_text, font)
+                            else:
+                                before_width = len(before_sel) * 10
+                                sel_width = len(sel_text) * 10
+                            sel_x = self.x + self.padding_x + before_width - self.scroll_offset_x
+                            clip_left = self.x + self.padding_x
+                            clip_right = self.x + self.width - self.padding_x
+                            visible_sel_x = max(sel_x, clip_left)
+                            visible_sel_w = min(sel_x + sel_width, clip_right) - visible_sel_x
+                            if visible_sel_w > 0:
+                                sel_rect = Rect(visible_sel_x, line_y, visible_sel_w, line_height)
+                                context.draw_rectangle(sel_rect, fill_color=sel_color)
+
                 line_rect = Rect(draw_x, line_y, visible_width + self.scroll_offset_x, text_height)
-                context.draw_text(line, line_rect, font, text_color)
+                context.draw_text(line_text, line_rect, font, text_color)
+
+        if max_scroll_y > 0:
+            thumb_h = max(12, visible_height * visible_height / content_height)
+            thumb_h = min(thumb_h, visible_height)
+            thumb_y = self.y + self.padding_y + (self.scroll_offset_y / max_scroll_y) * (visible_height - thumb_h)
+            thumb_x = self.x + self.width - self.padding_x // 2 - 2
+            thumb_w = 4
+            thumb_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.info)
+            thumb_color = Color(*thumb_color_rgb, 120)
+            thumb_rect = Rect(thumb_x, thumb_y, thumb_w, thumb_h)
+            context.draw_rectangle(thumb_rect, fill_color=thumb_color, radius=2)
 
         if self.focused and self.cursor_visible and not self.readonly and not self.has_selection():
-            line_idx = min(cursor_line_index, len(lines) - 1) if lines else 0
-            current_line = lines[line_idx] if lines and line_idx < len(lines) else ''
+            visual_line_idx = min(cursor_line_index, len(wrapped_lines) - 1) if wrapped_lines else 0
+            current_line = wrapped_lines[visual_line_idx]['text'] if visual_line_idx < len(wrapped_lines) else ''
             text_before_cursor = current_line[:cursor_col_index]
 
             if hasattr(context, 'measure_text'):
@@ -1294,7 +1593,7 @@ class Input(Component):
                 cursor_width = len(text_before_cursor) * 10
 
             cursor_x = self.x + self.padding_x + cursor_width - self.scroll_offset_x
-            cursor_y = self.y + self.padding_y + line_idx * line_height - self.scroll_offset_y
+            cursor_y = self.y + self.padding_y + visual_line_idx * line_height - self.scroll_offset_y
 
             clip_left = self.x + self.padding_x
             clip_right = self.x + self.width - self.padding_x
@@ -1307,17 +1606,14 @@ class Input(Component):
     def render(self, context: IGraphicsContext):
         """渲染输入框 - 全部使用逻辑像素，渲染层自动转换"""
         
-        # ✅ 确保光标可见（自动调整 scroll_offset_x）
         if self.focused:
             self._ensure_cursor_visible(context)
             self._set_ime_window_position()
         
-        # ✅ 绘制背景 - 使用DesignTokens
-        # ✅ 只读模式使用不同的背景色和边框色
         if self.readonly:
-            bg_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)  # 更浅的背景
-            border_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)  # 更淡的边框
-            text_color_name = 'text_secondary'  # 次要文本颜色
+            bg_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)
+            border_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
+            text_color_name = 'text_secondary'
         else:
             bg_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
             border_color_rgb = DesignTokens.colors.to_rgb(
@@ -1334,11 +1630,18 @@ class Input(Component):
             rect,
             fill_color=bg_color,
             border_color=border_color,
-            border_width=1,  # ✅ 逻辑像素
-            radius=self.border_radius  # ✅ 使用实例属性
+            border_width=1,
+            radius=self.border_radius
         )
         
-        # ✅ 计算垂直居中参数（用于所有文本和光标）
+        context.save_clip()
+        context.clip_rect(
+            self.x + self.padding_x,
+            self.y,
+            max(0, self.width - self.padding_x * 2),
+            self.height
+        )
+        
         font = Font(size=self.font_size, weight=400)
         try:
             _, text_height = context.measure_text("A", font)
@@ -1349,19 +1652,20 @@ class Input(Component):
             text_height = self.font_size
         vertical_offset = max(0, (self.height - text_height) // 2)
         
-        # 多行文本区域：独立渲染路径
         if self.multiline:
             self._render_textarea(context, font, text_height, text_color_name, vertical_offset)
+            context.restore_clip()
+            if self.clearable and self._get_text():
+                self._draw_clear_button(context)
+            if self.password_toggle and self.password:
+                self._draw_toggle_button(context)
             return
         
-        # ✅ 提前初始化变量，供光标绘制使用
         visible_text = ""
         visible_start_index = 0
         
-        # ✅ 绘制文本 - 直接使用逻辑像素
         text_str = self._get_text()
         
-        # 如果没有文本且没有输入，显示占位符
         if not text_str and not self._ime_composition_text:
             if self.placeholder:
                 placeholder_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
@@ -1391,66 +1695,45 @@ class Input(Component):
                     placeholder_color
                 )
         else:
-            # ✅ 关键方案：计算可见的文本片段，不依赖平台裁剪
-            # 1. 测量完整文本的宽度
-            # 2. 根据 scroll_offset_x 计算可见的起始位置
-            # 3. 截取可见部分的文本
-            # 4. 绘制截取后的文本到固定位置
-            
-            # 获取完整文本
             full_text = self._get_text()
             
-            # 如果有 IME 组合文本，构造完整显示文本
             if self._ime_composing and self._ime_composition_text:
-                display_before = '•' * len(full_text[:self.cursor_pos]) if self.password else full_text[:self.cursor_pos]
-                display_after = '•' * len(full_text[self.cursor_pos:]) if self.password else full_text[self.cursor_pos:]
+                display_before = '•' * len(full_text[:self.cursor_pos]) if self.password and not self._show_password else full_text[:self.cursor_pos]
+                display_after = '•' * len(full_text[self.cursor_pos:]) if self.password and not self._show_password else full_text[self.cursor_pos:]
                 full_text = display_before + self._ime_composition_text + display_after
             else:
-                # 应用密码掩码
                 full_text = self._get_display_text()
             
-            # 测量完整文本宽度
             if hasattr(context, 'measure_text'):
                 font = Font(size=self.font_size, weight=400)
                 full_text_width, _ = context.measure_text(full_text, font)
             else:
-                # 降级：使用固定宽度
                 full_text_width = len(full_text) * 10
             
-            # 计算可视区域宽度
             visible_width = max(0, self.width - self.padding_x * 2)
             
-            # 确保 scroll_offset_x 在合理范围内
             max_scroll = max(0, full_text_width - visible_width)
             actual_scroll = min(self.scroll_offset_x, max_scroll)
             
-            # ✅ 计算可见的文本片段
-            visible_start_index = 0  # 截取起始字符索引
+            visible_start_index = 0
             if actual_scroll > 0 and full_text_width > visible_width:
-                # 需要截取文本
                 visible_text, visible_start_index = self._get_visible_text_segment(
                     context, full_text, actual_scroll, visible_width,
                     return_start_index=True
                 )
             else:
-                # 文本完全可见
                 visible_text = full_text
                 visible_start_index = 0
             
-            # 绘制选中文本背景
             if self.has_selection() and self.focused:
                 start = min(self.selection_start, self.selection_end)
                 end = max(self.selection_start, self.selection_end)
                 
-                # ✅ 关键修复：考虑文本截取，计算选区在可见文本中的位置
-                # 1. 计算选区相对于截取起始位置的偏移
                 sel_start_in_visible = max(0, start - visible_start_index)
                 sel_end_in_visible = max(0, end - visible_start_index)
                 
-                # 2. 截取选区对应的可见文本片段
                 visible_sel_text = visible_text[sel_start_in_visible:sel_end_in_visible]
                 
-                # 3. 测量选区起始位置在可见文本中的宽度
                 visible_text_before_sel = visible_text[:sel_start_in_visible]
                 
                 font = Font(size=self.font_size, weight=400)
@@ -1458,24 +1741,19 @@ class Input(Component):
                     sel_start_offset_x, _ = context.measure_text(visible_text_before_sel, font)
                     sel_width, _ = context.measure_text(visible_sel_text, font)
                 else:
-                    # 降级：使用固定宽度
                     char_width = 10
                     sel_start_offset_x = sel_start_in_visible * char_width
                     sel_width = len(visible_sel_text) * char_width
                 
-                # 4. 计算选区的绝对位置（输入框左边 + padding + 选区在可见文本中的偏移）
                 sel_x = self.x + self.padding_x + sel_start_offset_x
                 sel_y = self.y + vertical_offset
                 
-                # ✅ 计算输入框的可视区域（用于裁剪）
                 clip_left = self.x + self.padding_x
                 clip_right = self.x + self.width - self.padding_x
                 
-                # ✅ 计算选中区域与可视区域的交集
                 visible_sel_x = max(sel_x, clip_left)
                 visible_sel_width = min(sel_x + sel_width, clip_right) - visible_sel_x
                 
-                # 只有当有可见部分时才绘制
                 if visible_sel_width > 0:
                     sel_rect = Rect(
                         visible_sel_x,
@@ -1487,8 +1765,6 @@ class Input(Component):
                     sel_color = Color.from_rgb(*sel_color_rgb)
                     context.draw_rectangle(sel_rect, fill_color=sel_color)
             
-            # 绘制文本 - 逻辑像素
-            # ✅ 使用根据只读状态选择的文本颜色
             text_color_map = {
                 'text_primary': DesignTokens.colors.text_primary,
                 'text_regular': DesignTokens.colors.text_regular,
@@ -1497,11 +1773,10 @@ class Input(Component):
             text_color_rgb = DesignTokens.colors.to_rgb(text_color_map.get(text_color_name, DesignTokens.colors.text_primary))
             text_color = Color.from_rgb(*text_color_rgb)
             
-            # ✅ 绘制文本到固定位置（不随 scroll_offset_x 移动）
             text_rect = Rect(
-                self.x + self.padding_x,  # 固定左边界
+                self.x + self.padding_x,
                 self.y + vertical_offset,
-                visible_width,  # 固定宽度
+                visible_width,
                 text_height
             )
             
@@ -1512,33 +1787,26 @@ class Input(Component):
                 text_color
             )
         
-        # ✅ 绘制光标 - 逻辑像素（在所有情况下都绘制，但只读模式和有选区时不显示）
         if self.focused and self.cursor_visible and not self.readonly and not self.has_selection():
             try:
-                # ✅ 计算光标在可见文本中的位置
-                # 1. 计算光标相对于截取起始位置的偏移
                 cursor_in_visible_text = max(0, self.cursor_pos - visible_start_index)
                 
-                # 2. 测量可见文本中光标前部分的宽度
                 visible_text_before_cursor = visible_text[:cursor_in_visible_text]
                 
                 font = Font(size=self.font_size, weight=400)
                 if hasattr(context, 'measure_text'):
                     cursor_offset_x, _ = context.measure_text(visible_text_before_cursor, font)
                 else:
-                    # 降级：使用固定宽度
                     cursor_offset_x = len(visible_text_before_cursor) * 10
                 
-                # 3. 计算光标的绝对位置（输入框左边 + padding + 光标在可见文本中的偏移）
                 cursor_x = self.x + self.padding_x + cursor_offset_x
                 cursor_y = self.y + vertical_offset
                 
-                # ✅ 确保光标在可视区域内
                 clip_left = self.x + self.padding_x
                 clip_right = self.x + self.width - self.padding_x
                 cursor_x = max(clip_left, min(cursor_x, clip_right - 3))
                 
-                cursor_width = 3  # ✅ 增加到3像素，更容易看到
+                cursor_width = 3
                 cursor_rect = Rect(
                     cursor_x,
                     cursor_y,
@@ -1552,6 +1820,86 @@ class Input(Component):
             except Exception as e:
                 import traceback
                 traceback.print_exc()
+
+        context.restore_clip()
+
+        if self.clearable and self._get_text():
+            self._draw_clear_button(context)
+
+        if self.password_toggle and self.password:
+            self._draw_toggle_button(context)
+
+    def _draw_clear_button(self, context):
+        btn_size = self._btn_size()
+        margin = self._btn_margin()
+        btn_x = self.x + self.width - margin - btn_size
+        btn_y = self.y + (self.height - btn_size) // 2
+
+        if self._clear_btn_hovered:
+            hover_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
+            hover_color = Color(*hover_rgb, 40)
+            hover_rect = Rect(btn_x - 2, btn_y - 2, btn_size + 4, btn_size + 4)
+            context.draw_rectangle(hover_rect, fill_color=hover_color, radius=btn_size // 2 + 2)
+
+        icon_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
+        icon_color = Color.from_rgb(*icon_color_rgb)
+        cx = btn_x + btn_size // 2
+        cy = btn_y + btn_size // 2
+        half = btn_size // 2 - 2
+        context.draw_line(cx - half, cy - half, cx + half, cy + half, icon_color, 1.5)
+        context.draw_line(cx + half, cy - half, cx - half, cy + half, icon_color, 1.5)
+
+    def _draw_toggle_button(self, context):
+        btn_size = self._btn_size()
+        margin = self._btn_margin()
+        if self.clearable and self._get_text():
+            btn_x = self.x + self.width - margin * 2 - btn_size * 2
+        else:
+            btn_x = self.x + self.width - margin - btn_size
+        btn_y = self.y + (self.height - btn_size) // 2
+
+        if self._toggle_btn_hovered:
+            hover_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
+            hover_color = Color(*hover_rgb, 40)
+            hover_rect = Rect(btn_x - 2, btn_y - 2, btn_size + 4, btn_size + 4)
+            context.draw_rectangle(hover_rect, fill_color=hover_color, radius=btn_size // 2 + 2)
+
+        icon_color_rgb = DesignTokens.colors.to_rgb(
+            DesignTokens.colors.primary if self._show_password else DesignTokens.colors.text_secondary
+        )
+        icon_color = Color.from_rgb(*icon_color_rgb)
+        cx = btn_x + btn_size // 2
+        cy = btn_y + btn_size // 2
+        eye_r = btn_size // 2 - 3
+
+        if self._show_password:
+            eye_points = [
+                (cx - eye_r, cy),
+                (cx - eye_r // 2, cy - eye_r // 2),
+                (cx, cy - eye_r // 3),
+                (cx + eye_r // 2, cy - eye_r // 2),
+                (cx + eye_r, cy),
+                (cx + eye_r // 2, cy + eye_r // 2),
+                (cx, cy + eye_r // 3),
+                (cx - eye_r // 2, cy + eye_r // 2),
+            ]
+            context.draw_polygon(eye_points, border_color=icon_color, border_width=1.2)
+        else:
+            eye_line_y = cy + eye_r
+            slash_start = (cx - eye_r + 1, eye_line_y)
+            slash_end = (cx + eye_r - 1, cy - eye_r + 1)
+            context.draw_line(slash_start[0], slash_start[1], slash_end[0], slash_end[1], icon_color, 1.2)
+            eye_points = [
+                (cx - eye_r, cy),
+                (cx - eye_r // 2, cy - eye_r // 2),
+                (cx, cy - eye_r // 3),
+                (cx + eye_r // 2, cy - eye_r // 2),
+                (cx + eye_r, cy),
+                (cx + eye_r // 2, cy + eye_r // 2),
+                (cx, cy + eye_r // 3),
+                (cx - eye_r // 2, cy + eye_r // 2),
+            ]
+            context.draw_polygon(eye_points, border_color=icon_color, border_width=1.2)
 
 
 # 向后兼容：保留TextField别名

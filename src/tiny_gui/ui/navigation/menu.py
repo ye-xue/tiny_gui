@@ -264,7 +264,7 @@ class Menu(Component):
 
             if is_hovered and not is_active:
                 hover_rect = Rect(ix, iy, item_w, self.height)
-                context.draw_rectangle(hover_rect, fill_color=Color.from_rgba(primary_rgb[0], primary_rgb[1], primary_rgb[2], 10))
+                context.draw_rectangle(hover_rect, fill_color=Color(primary_rgb[0], primary_rgb[1], primary_rgb[2], 10))
 
             text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_primary if not item.disabled else DesignTokens.colors.text_secondary)
             text_x = ix + (item_w - len(item.label) * 7) / 2
@@ -299,7 +299,7 @@ class Menu(Component):
                 text_rgb = primary_rgb
             elif is_hovered:
                 hover_rect = Rect(self.x, iy, self.width, item_h)
-                context.draw_rectangle(hover_rect, fill_color=Color.from_rgba(primary_rgb[0], primary_rgb[1], primary_rgb[2], 10))
+                context.draw_rectangle(hover_rect, fill_color=Color(primary_rgb[0], primary_rgb[1], primary_rgb[2], 10))
                 text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_primary)
             else:
                 text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_primary if not item.disabled else DesignTokens.colors.text_secondary)
