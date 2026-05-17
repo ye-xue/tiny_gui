@@ -865,6 +865,14 @@ class Window(Component):
                 event.stop_propagation()
                 return
         
+        elif event.type == EventType.IME_PREEDIT:
+            # IME 预编辑文本变化
+            focused_component = self.focus_manager.get_focused_component()
+            if focused_component and hasattr(focused_component, '_handle_ime_composition'):
+                focused_component._handle_ime_composition(event.key.char)
+                event.stop_propagation()
+                return
+
         elif event.type == EventType.IME_COMPOSITION_END:
             # IME 组合结束
             focused_component = self.focus_manager.get_focused_component()

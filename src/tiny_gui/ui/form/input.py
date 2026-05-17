@@ -4,9 +4,9 @@ Input 输入框组件
 """
 
 from typing import Callable, Any, Optional, Tuple, Union
-from ..core import Component
+from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
-from ...platform.events import Event, EventType
+from ...platform.events import Event, EventType, ImePurpose
 from ...platform.cursor import CursorType
 from ...theme import DesignTokens
 from ..enums import ComponentSize, InputType
@@ -106,6 +106,24 @@ class Input(Component):
     def border_radius(self, value: int):
         self._border_radius = value
 
+    @property
+    def ime_allowed(self) -> bool:
+        return self._ime_allowed
+
+    @ime_allowed.setter
+    def ime_allowed(self, value: bool):
+        self._ime_allowed = value
+        self._apply_ime_settings()
+
+    @property
+    def ime_purpose(self) -> ImePurpose:
+        return self._ime_purpose
+
+    @ime_purpose.setter
+    def ime_purpose(self, value: ImePurpose):
+        self._ime_purpose = value
+        self._apply_ime_settings()
+
     def __init__(
         self, 
         text: str = "", 
@@ -119,10 +137,11 @@ class Input(Component):
         padding_x: int = None,
         padding_y: int = None,
         border_radius: int = None,
+        readonly: bool = False,
         **kwargs):
         self._input_type = self.convert_enum(input_type, InputType)
         self.password = (self._input_type == InputType.PASSWORD)
-        self.readonly = False
+        self.readonly = readonly
         self.multiline = (self._input_type == InputType.TEXTAREA)
 
         self.placeholder = placeholder
@@ -156,9 +175,13 @@ class Input(Component):
         self._ime_composing = False
         self._ime_composition_text = ""
         self._ime_end_time = 0  # IME 结束时间戳，用于阻止后续的 WM_CHAR 重复插入
+        self._ime_allowed = True
+        self._ime_purpose = ImePurpose.NORMAL
         
         # ✅ 水平滚动偏移（用于长文本显示）
         self.scroll_offset_x = 0  # 当前水平滚动位置（逻辑像素）
+        self.scroll_offset_y = 0  # 当前垂直滚动位置（逻辑像素）
+        self._line_height = 0     # 行高（在 render 中测量）
         
         # 焦点状态
         self.focused = False
@@ -186,6 +209,7 @@ class Input(Component):
         self.request_repaint()
         self._set_ime_window_position()
         self._start_cursor_blink()
+        self._apply_ime_settings()
     
     def on_blur(self):
         """失去焦点时的回调"""
@@ -195,6 +219,17 @@ class Input(Component):
         self.selection_start = -1
         self.selection_end = -1
         self.request_repaint()
+    
+    def _apply_ime_settings(self):
+        """应用 IME 设置到窗口管理器"""
+        window = self.get_root_window()
+        if window and hasattr(window, 'wm'):
+            wm = window.wm
+            hwnd = window.hwnd
+            if hasattr(wm, 'set_ime_allowed'):
+                wm.set_ime_allowed(hwnd, self._ime_allowed)
+            if hasattr(wm, 'set_ime_purpose'):
+                wm.set_ime_purpose(hwnd, self._ime_purpose)
     
     def _get_visible_text_segment(self, context, text: str, scroll_offset: float, visible_width: float, return_start_index: bool = False):
         """
@@ -267,7 +302,15 @@ class Input(Component):
     
     def get_preferred_size(self) -> Tuple[int, int]:
         width = self.width if hasattr(self, 'width') and self.width > 0 else 200
+        if self.multiline:
+            return (width, max(self.input_height, 80))
         return (width, self.input_height)
+    
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        pref_w, pref_h = self.get_preferred_size()
+        self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
+        self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
+        return (self.width, self.height)
     
     def _handle_mouse_down(self, event):
         """处理鼠标点击 - 设置焦点和光标位置"""
@@ -276,9 +319,13 @@ class Input(Component):
             if self.hit_test(event.mouse.x, event.mouse.y):
                 # 计算相对于 Input 的坐标（用于后续的光标位置计算）
                 rel_x = event.mouse.x - self._absolute_x
-                
+                rel_y = event.mouse.y - self._absolute_y
+
                 # 计算点击位置对应的光标位置
-                new_pos = self._get_cursor_pos_from_x(rel_x)
+                if self.multiline:
+                    new_pos = self._get_cursor_pos_from_xy(rel_x, rel_y)
+                else:
+                    new_pos = self._get_cursor_pos_from_x(rel_x)
                 
                 # 检查按钮类型
                 button = event.mouse.button if hasattr(event.mouse, 'button') else "left"
@@ -331,8 +378,10 @@ class Input(Component):
             return
             
         if hasattr(event, 'mouse') and event.mouse:
-            # ✅ event.mouse.x 已经是相对于 Input 的坐标
-            rel_x = event.mouse.x
+            # event.mouse.x/y 是窗口绝对坐标，需转换为相对于组件的坐标
+            abs_x, abs_y = self.get_absolute_position()
+            rel_x = event.mouse.x - abs_x
+            rel_y = event.mouse.y - abs_y if hasattr(event.mouse, 'y') else 0
             
             # ✅ 检测是否超出边界，触发自动滚动
             scroll_speed = 5  # 每次滚动的像素数
@@ -359,7 +408,11 @@ class Input(Component):
             
             # ✅ 计算光标位置：使用限制后的坐标
             clamped_rel_x = max(0, min(rel_x, self.width))
-            current_pos = self._get_cursor_pos_from_x(clamped_rel_x)
+            clamped_rel_y = max(0, min(rel_y, self.height)) if rel_y else 0
+            if self.multiline:
+                current_pos = self._get_cursor_pos_from_xy(clamped_rel_x, clamped_rel_y)
+            else:
+                current_pos = self._get_cursor_pos_from_x(clamped_rel_x)
             
             # 更新选择范围
             if current_pos != self._drag_start_pos:
@@ -436,6 +489,10 @@ class Input(Component):
             self._move_cursor_left(shift)
         elif key_name == 'ArrowRight':
             self._move_cursor_right(shift)
+        elif key_name == 'ArrowUp' and self.multiline:
+            self._move_cursor_up()
+        elif key_name == 'ArrowDown' and self.multiline:
+            self._move_cursor_down()
         elif key_name == 'Home':
             self._move_cursor_home(shift)
         elif key_name == 'End':
@@ -449,7 +506,8 @@ class Input(Component):
         elif key_name == 'X' and ctrl:  # Ctrl+X 剪切
             self._cut_to_clipboard()
         elif key_name == 'Enter':
-            pass  # 可以触发提交事件
+            if self.multiline and not self.readonly:
+                self._insert_text('\n')
         
         # 更新 IME 窗口位置
         self._set_ime_window_position()
@@ -458,6 +516,8 @@ class Input(Component):
     
     def _handle_ime_composition(self, composition_text: str):
         """处理 IME 组合文本（中文输入法）"""
+        if self.readonly:
+            return
         self._ime_composing = True
         self._ime_composition_text = composition_text
         
@@ -478,6 +538,14 @@ class Input(Component):
         # ✅ 更新 IME 窗口位置
         self._set_ime_window_position()
         
+        self.request_repaint()
+
+    def _handle_ime_end_composition(self):
+        """处理 IME 结束组合（无文字提交，如按 Escape 取消）"""
+        import time
+        self._ime_composing = False
+        self._ime_composition_text = ""
+        self._ime_end_time = time.time()
         self.request_repaint()
     
     def _insert_text(self, text: str):
@@ -536,6 +604,10 @@ class Input(Component):
         """
         # 如果没有焦点，不处理
         if not self.focused:
+            return False
+        
+        # ✅ 只读模式下不允许输入
+        if self.readonly:
             return False
         
         # 如果正在 IME 组合，忽略 WM_CHAR 消息（由 IME 完成事件处理）
@@ -723,6 +795,48 @@ class Input(Component):
         self.cursor_pos = text_len
         self.request_repaint()
     
+    def _move_cursor_up(self):
+        """多行模式：移动光标到上一行"""
+        full_text = self._get_text()
+        line_idx, col_idx = self._get_cursor_line_and_col()
+        if line_idx <= 0:
+            self.cursor_pos = 0
+        else:
+            lines = full_text.split('\n')
+            prev_line_len = len(lines[line_idx - 1])
+            new_col = min(col_idx, prev_line_len)
+            char_positions = [0]
+            cumulative = 0
+            for line in lines:
+                cumulative += len(line) + 1
+                char_positions.append(cumulative)
+            prev_line_start = char_positions[line_idx - 1]
+            self.cursor_pos = prev_line_start + new_col
+        self.selection_start = -1
+        self.selection_end = -1
+        self.request_repaint()
+
+    def _move_cursor_down(self):
+        """多行模式：移动光标到下一行"""
+        full_text = self._get_text()
+        line_idx, col_idx = self._get_cursor_line_and_col()
+        lines = full_text.split('\n')
+        if line_idx >= len(lines) - 1:
+            self.cursor_pos = len(full_text)
+        else:
+            next_line_len = len(lines[line_idx + 1])
+            new_col = min(col_idx, next_line_len)
+            char_positions = [0]
+            cumulative = 0
+            for line in lines:
+                cumulative += len(line) + 1
+                char_positions.append(cumulative)
+            next_line_start = char_positions[line_idx + 1]
+            self.cursor_pos = next_line_start + new_col
+        self.selection_start = -1
+        self.selection_end = -1
+        self.request_repaint()
+    
     def _select_all(self):
         """全选"""
         text_len = len(self._get_text())
@@ -806,6 +920,54 @@ class Input(Component):
         """是否有选中文本"""
         return self.selection_start != -1 and self.selection_end != -1
     
+    def _get_cursor_pos_from_xy(self, x: int, y: int) -> int:
+        """根据 (x, y) 坐标计算光标位置（textarea 多行）"""
+        full_text = self._get_text()
+        if not full_text:
+            return 0
+
+        lines = full_text.split('\n')
+        line_height = max(1, self._line_height) if self._line_height > 0 else self.font_size + 2
+
+        content_y = y - self.padding_y + self.scroll_offset_y
+        line_index = max(0, min(len(lines) - 1, int(content_y // line_height)))
+
+        char_positions = [0]
+        cumulative = 0
+        for line in lines:
+            cumulative += len(line) + 1
+            char_positions.append(cumulative)
+
+        line_start_pos = char_positions[line_index]
+        current_line = lines[line_index]
+
+        click_offset = x - self.padding_x + self.scroll_offset_x
+
+        if click_offset <= 0:
+            return line_start_pos
+
+        parent = self.parent
+        while parent and not hasattr(parent, 'hwnd'):
+            parent = parent.parent
+
+        if parent and hasattr(parent, 'hwnd') and hasattr(parent, 'renderer'):
+            renderer = parent.renderer
+            hwnd = parent.hwnd
+            context = renderer.create_measure_context(hwnd)
+            try:
+                font = Font(size=self.font_size, weight=400)
+                accumulated_width = 0
+                for char_index, char in enumerate(current_line):
+                    char_width, _ = context.measure_text(char, font)
+                    if accumulated_width + char_width / 2 > click_offset:
+                        return line_start_pos + char_index
+                    accumulated_width += char_width
+                return line_start_pos + len(current_line)
+            finally:
+                renderer.release_measure_context(hwnd, context)
+
+        return line_start_pos + len(current_line)
+
     def _get_cursor_pos_from_x(self, x: int) -> int:
         """根据 x 坐标计算光标位置（使用精确测量）- x是逻辑像素"""
         text_str = self._get_text()
@@ -863,7 +1025,31 @@ class Input(Component):
         pos = max(0, min(len(text_str), (x - self.padding_x) // char_width))
         return pos
         
+    def _get_cursor_line_and_col(self) -> Tuple[int, int]:
+        """返回光标所在的行号和列号 (line_index, col_index)，用于 textarea"""
+        full_text = self._get_text()
+        text_before_cursor = full_text[:self.cursor_pos]
+        line_index = text_before_cursor.count('\n')
+        last_newline = text_before_cursor.rfind('\n')
+        col_index = self.cursor_pos - (last_newline + 1) if last_newline >= 0 else self.cursor_pos
+        return line_index, col_index
+
     def _get_cursor_x_position(self, context: 'IGraphicsContext' = None) -> int:
+        # 多行模式：只测量当前行光标前的文本
+        if self.multiline:
+            line_idx, col_idx = self._get_cursor_line_and_col()
+            full_text = self._get_text()
+            lines = full_text.split('\n') if full_text else ['']
+            if line_idx < len(lines):
+                current_line_text = lines[line_idx][:col_idx]
+                if context and hasattr(context, 'measure_text'):
+                    font = Font(size=self.font_size, weight=400)
+                    text_width, _ = context.measure_text(current_line_text, font)
+                    return self.padding_x + text_width
+                return self.padding_x + len(current_line_text) * 10
+            return self.padding_x
+
+        # ✅ 获取显示文本（密码模式下是圆点）
         """
         精确计算光标的 x 坐标（逻辑像素）
             
@@ -873,7 +1059,6 @@ class Input(Component):
         Returns:
             光标的 x 坐标（相对于输入框，逻辑像素）
         """
-        # ✅ 获取显示文本（密码模式下是圆点）
         display_text = self._get_display_text()
             
         # ✅ 如果光标在开头，直接返回 padding（逻辑像素）
@@ -950,7 +1135,7 @@ class Input(Component):
         self.scroll_offset_x = max(0, min(self.scroll_offset_x, max_scroll))
     
     def _set_ime_window_position(self):
-        """设置 IME 光标区域，与 winit 的 set_ime_cursor_area 接口保持一致"""
+        """设置 IME 光标区域"""
         try:
             parent = self.parent
             while parent and not hasattr(parent, 'hwnd'):
@@ -973,12 +1158,18 @@ class Input(Component):
                 font = Font(size=self.font_size, weight=400)
                 _, text_height = context.measure_text("A", font)
 
-                vertical_offset = max(0, (self.height - text_height) // 2)
+                if self.multiline:
+                    line_index, _ = self._get_cursor_line_and_col()
+                    line_height = text_height + 2
+                    area_y = abs_y + self.padding_y + line_index * line_height - self.scroll_offset_y
+                    area_h = line_height
+                else:
+                    vertical_offset = max(0, (self.height - text_height) // 2)
+                    area_y = abs_y + vertical_offset
+                    area_h = text_height
 
                 area_x = cursor_screen_x
-                area_y = abs_y + vertical_offset
-                area_w = 2.0
-                area_h = text_height
+                area_w = max(2.0, text_height * 0.6)
 
                 wm = parent.wm
                 if hasattr(wm, 'set_ime_cursor_area'):
@@ -1030,12 +1221,96 @@ class Input(Component):
             # 触发重绘
             self.request_repaint()
     
+    def _render_textarea(self, context, font, text_height, text_color_name, vertical_offset):
+        """渲染多行文本区域"""
+        full_text = self._get_text()
+
+        if self._ime_composing and self._ime_composition_text:
+            before = full_text[:self.cursor_pos]
+            after = full_text[self.cursor_pos:]
+            full_text = before + self._ime_composition_text + after
+
+        if self.password:
+            full_text = '●' * len(full_text)
+
+        lines = full_text.split('\n') if full_text else ['']
+        line_height = text_height + 2
+        self._line_height = line_height
+
+        cursor_line_index, cursor_col_index = self._get_cursor_line_and_col()
+
+        visible_width = max(0, self.width - self.padding_x * 2)
+        content_height = len(lines) * line_height
+        visible_height = max(text_height, self.height - self.padding_y * 2)
+
+        max_scroll_y = max(0, content_height - visible_height)
+        if cursor_line_index >= 0:
+            cursor_y_top_px = cursor_line_index * line_height - self.scroll_offset_y
+            if cursor_y_top_px < 0:
+                self.scroll_offset_y = cursor_line_index * line_height
+            elif cursor_y_top_px + line_height > visible_height:
+                self.scroll_offset_y = (cursor_line_index + 1) * line_height - visible_height
+        self.scroll_offset_y = max(0, min(self.scroll_offset_y, max_scroll_y))
+
+        text_color_map = {
+            'text_primary': DesignTokens.colors.text_primary,
+            'text_regular': DesignTokens.colors.text_regular,
+            'text_secondary': DesignTokens.colors.text_secondary,
+        }
+        text_color_rgb = DesignTokens.colors.to_rgb(
+            text_color_map.get(text_color_name, DesignTokens.colors.text_primary))
+        text_color = Color.from_rgb(*text_color_rgb)
+
+        if not full_text and self.placeholder:
+            placeholder_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
+            placeholder_color = Color.from_rgb(*placeholder_color_rgb)
+            placeholder_rect = Rect(
+                self.x + self.padding_x,
+                self.y + self.padding_y,
+                visible_width,
+                text_height
+            )
+            context.draw_text(self.placeholder, placeholder_rect, font, placeholder_color)
+        else:
+            for i, line in enumerate(lines):
+                line_y = self.y + self.padding_y + i * line_height - self.scroll_offset_y
+                if line_y + line_height <= self.y:
+                    continue
+                if line_y >= self.y + self.height:
+                    continue
+
+                draw_x = self.x + self.padding_x - self.scroll_offset_x
+                line_rect = Rect(draw_x, line_y, visible_width + self.scroll_offset_x, text_height)
+                context.draw_text(line, line_rect, font, text_color)
+
+        if self.focused and self.cursor_visible and not self.readonly and not self.has_selection():
+            line_idx = min(cursor_line_index, len(lines) - 1) if lines else 0
+            current_line = lines[line_idx] if lines and line_idx < len(lines) else ''
+            text_before_cursor = current_line[:cursor_col_index]
+
+            if hasattr(context, 'measure_text'):
+                cursor_width, _ = context.measure_text(text_before_cursor, font)
+            else:
+                cursor_width = len(text_before_cursor) * 10
+
+            cursor_x = self.x + self.padding_x + cursor_width - self.scroll_offset_x
+            cursor_y = self.y + self.padding_y + line_idx * line_height - self.scroll_offset_y
+
+            clip_left = self.x + self.padding_x
+            clip_right = self.x + self.width - self.padding_x
+            cursor_x = max(clip_left, min(cursor_x, clip_right - 2))
+
+            cursor_rect = Rect(cursor_x, cursor_y, 2, line_height)
+            cursor_color = Color.from_rgb(*DesignTokens.colors.to_rgb(DesignTokens.colors.primary))
+            context.draw_rectangle(cursor_rect, fill_color=cursor_color)
+
     def render(self, context: IGraphicsContext):
         """渲染输入框 - 全部使用逻辑像素，渲染层自动转换"""
         
         # ✅ 确保光标可见（自动调整 scroll_offset_x）
         if self.focused:
             self._ensure_cursor_visible(context)
+            self._set_ime_window_position()
         
         # ✅ 绘制背景 - 使用DesignTokens
         # ✅ 只读模式使用不同的背景色和边框色
@@ -1074,6 +1349,11 @@ class Input(Component):
             text_height = self.font_size
         vertical_offset = max(0, (self.height - text_height) // 2)
         
+        # 多行文本区域：独立渲染路径
+        if self.multiline:
+            self._render_textarea(context, font, text_height, text_color_name, vertical_offset)
+            return
+        
         # ✅ 提前初始化变量，供光标绘制使用
         visible_text = ""
         visible_start_index = 0
@@ -1087,7 +1367,7 @@ class Input(Component):
                 placeholder_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
                 placeholder_color = Color.from_rgb(*placeholder_color_rgb)
                 
-                visible_width = self.width - self.padding_x * 2
+                visible_width = max(0, self.width - self.padding_x * 2)
                 
                 display_placeholder = self.placeholder
                 if hasattr(context, 'measure_text'):
@@ -1138,7 +1418,7 @@ class Input(Component):
                 full_text_width = len(full_text) * 10
             
             # 计算可视区域宽度
-            visible_width = self.width - self.padding_x * 2
+            visible_width = max(0, self.width - self.padding_x * 2)
             
             # 确保 scroll_offset_x 在合理范围内
             max_scroll = max(0, full_text_width - visible_width)

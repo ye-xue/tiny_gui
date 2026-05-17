@@ -6,6 +6,7 @@
 from abc import ABC, abstractmethod
 from typing import Any, List, Optional, Callable
 from .rendering import Rect
+from .events import ImePurpose
 
 
 class IWindowManager(ABC):
@@ -272,7 +273,29 @@ class IWindowManager(ABC):
             height: 光标区域高度（逻辑像素）
         """
         pass
-    
+
+    @abstractmethod
+    def set_ime_allowed(self, hwnd, allowed: bool):
+        """
+        启用或禁用 IME 输入，与 winit 的 set_ime_allowed 接口保持一致
+
+        Args:
+            hwnd: 窗口句柄
+            allowed: True 启用 IME，False 禁用 IME
+        """
+        pass
+
+    @abstractmethod
+    def set_ime_purpose(self, hwnd, purpose: ImePurpose):
+        """
+        设置 IME 输入目的，与 winit 的 set_ime_purpose 接口保持一致
+
+        Args:
+            hwnd: 窗口句柄
+            purpose: IME 输入目的（NORMAL / PASSWORD / TERMINAL）
+        """
+        pass
+
     @abstractmethod
     def minimize_window(self, window_handle: Any):
         """

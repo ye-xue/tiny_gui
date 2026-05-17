@@ -16,7 +16,7 @@ from .windowing import IWindowManager
 from .rendering import Rect
 
 logger = logging.getLogger('tiny_gui')
-from .events import Event, MouseEventType, KeyEventType, WindowEventType, PaintEvent, MouseEvent, KeyEvent, WindowEvent, EventType
+from .events import Event, MouseEventType, KeyEventType, WindowEventType, PaintEvent, MouseEvent, KeyEvent, WindowEvent, EventType, ImePurpose
 from .cursor import CursorType
 
 
@@ -222,6 +222,13 @@ class WindowsWindowManager(IWindowManager):
         # {hwnd: {"min_width": int, "min_height": int, "max_width": int, "max_height": int}}
         self._size_constraints = {}
         self._cursor_overrides = {}  # {hwnd: cursor_type} 窗口的光标覆盖设置
+        self._ime_cursor_cache = {}  # {hwnd: (x_physical, y_physical, w_physical, h_physical)} 缓存 IME 光标区域
+        self._ime_caret_created = set()  # 已创建不可见 caret 的窗口集合
+        
+        # IME 状态追踪 {hwnd: bool}
+        self._ime_allowed = {}
+        # IME 输入目的 {hwnd: ImePurpose}
+        self._ime_purpose = {}
         
         # ✅ 窗口自定义缩放因子映射 {hwnd: scale_factor}
         self._window_scales = {}
@@ -458,7 +465,12 @@ class WindowsWindowManager(IWindowManager):
 
     def set_ime_cursor_area(self, hwnd, x: float, y: float, width: float, height: float):
         """
-        设置 IME 光标区域，与 winit 的 set_ime_cursor_area 接口保持一致
+        设置 IME 光标区域，参考 Qt 的实现方案
+
+        Qt 方案:
+        - Composition: CFS_FORCE_POSITION — 强制在 ptCurrentPos 显示
+        - Candidate: CFS_EXCLUDE — 候选窗口避开 rcArea 区域（显示在下方）
+        - 创建不可见 caret，部分中文输入法依赖 caret 位置定位窗口
 
         Args:
             hwnd: 窗口句柄
@@ -468,72 +480,108 @@ class WindowsWindowManager(IWindowManager):
             height: 光标区域高度（逻辑像素）
         """
         try:
-            from ctypes.wintypes import POINT, RECT as WIN_RECT
-
             dpi_scale = self.get_dpi_scale(hwnd)
             x_physical = int(x * dpi_scale)
             y_physical = int(y * dpi_scale)
             w_physical = max(1, int(width * dpi_scale))
             h_physical = max(1, int(height * dpi_scale))
 
-            rc_area = WIN_RECT()
-            rc_area.left = x_physical
-            rc_area.top = y_physical
-            rc_area.right = x_physical + w_physical
-            rc_area.bottom = y_physical + h_physical
+            self._ime_cursor_cache[hwnd] = (x_physical, y_physical, w_physical, h_physical)
 
-            pt = POINT(x_physical, y_physical + h_physical)
-            windll.user32.ClientToScreen(hwnd, byref(pt))
-            screen_x = pt.x
-            screen_y = pt.y
-
-            windll.user32.ClientToScreen(hwnd, byref(rc_area))
-            screen_left = rc_area.left
-            screen_top = rc_area.top
-            screen_right = rc_area.right
-            screen_bottom = rc_area.bottom
-
-            himc = windll.imm32.ImmGetContext(hwnd)
-            if not himc:
-                return
-
-            try:
-                class COMPOSITIONFORM(Structure):
-                    _fields_ = [
-                        ('dwStyle', c_uint),
-                        ('ptCurrentPos', POINT),
-                        ('rcArea', WIN_RECT)
-                    ]
-
-                comp_form = COMPOSITIONFORM()
-                comp_form.dwStyle = 0x0002  # CFS_POINT
-                comp_form.ptCurrentPos.x = screen_x
-                comp_form.ptCurrentPos.y = screen_y
-                comp_form.rcArea = WIN_RECT(screen_left, screen_top, screen_right, screen_bottom)
-
-                windll.imm32.ImmSetCompositionWindow(himc, byref(comp_form))
-
-                class CANDIDATEFORM(Structure):
-                    _fields_ = [
-                        ('dwIndex', c_uint),
-                        ('dwStyle', c_uint),
-                        ('ptCurrentPos', POINT),
-                        ('rcArea', WIN_RECT)
-                    ]
-
-                cand_form = CANDIDATEFORM()
-                cand_form.dwIndex = 0
-                cand_form.dwStyle = 0x0001  # CFS_EXCLUDE
-                cand_form.ptCurrentPos.x = screen_x
-                cand_form.ptCurrentPos.y = screen_y
-                cand_form.rcArea = WIN_RECT(screen_left, screen_top, screen_right, screen_bottom)
-
-                windll.imm32.ImmSetCandidateWindow(himc, byref(cand_form))
-
-            finally:
-                windll.imm32.ImmReleaseContext(hwnd, himc)
+            self._create_ime_caret(hwnd, x_physical, y_physical, h_physical)
+            self._apply_ime_position_sync(hwnd)
         except Exception:
             pass
+
+    def _create_ime_caret(self, hwnd, x: int, y: int, h: int):
+        """创建不可见 caret，参考 Qt 实现：部分中文输入法依赖 caret 定位窗口"""
+        try:
+            if hwnd not in self._ime_caret_created:
+                bmp_data = ctypes.c_uint32(0)
+                transparent_bmp = windll.gdi32.CreateBitmap(2, 2, 1, 1, ctypes.byref(bmp_data))
+                if transparent_bmp:
+                    created = windll.user32.CreateCaret(hwnd, transparent_bmp, 0, 0)
+                    if created:
+                        self._ime_caret_created.add(hwnd)
+            windll.user32.SetCaretPos(x, y + h)
+            windll.user32.ShowCaret(hwnd)
+        except Exception:
+            pass
+
+    def _apply_ime_position_sync(self, hwnd):
+        """同步设置 IME 组合窗口和候选窗口位置，参考 Qt 方案"""
+        from ctypes.wintypes import POINT, RECT as WIN_RECT
+
+        cached = self._ime_cursor_cache.get(hwnd)
+        if not cached:
+            return
+
+        x, y, w, h = cached
+
+        himc = windll.imm32.ImmGetContext(hwnd)
+        if not himc:
+            return
+
+        try:
+            class COMPOSITIONFORM(Structure):
+                _fields_ = [
+                    ('dwStyle', c_uint),
+                    ('ptCurrentPos', POINT),
+                    ('rcArea', WIN_RECT)
+                ]
+
+            comp_form = COMPOSITIONFORM()
+            comp_form.dwStyle = 0x0020  # CFS_FORCE_POSITION: 强制在指定位置显示
+            comp_form.ptCurrentPos = POINT(x, y + h)
+            comp_form.rcArea = WIN_RECT(x, y, x + w, y + h)
+            windll.imm32.ImmSetCompositionWindow(himc, byref(comp_form))
+
+            class CANDIDATEFORM(Structure):
+                _fields_ = [
+                    ('dwIndex', c_uint),
+                    ('dwStyle', c_uint),
+                    ('ptCurrentPos', POINT),
+                    ('rcArea', WIN_RECT)
+                ]
+
+            cand_form = CANDIDATEFORM()
+            cand_form.dwIndex = 0
+            cand_form.dwStyle = 0x0001  # CFS_EXCLUDE: 候选窗口避开 rcArea
+            cand_form.ptCurrentPos = POINT(x, y + h)
+            cand_form.rcArea = WIN_RECT(x, y, x + w, y + h)
+            windll.imm32.ImmSetCandidateWindow(himc, byref(cand_form))
+        finally:
+            windll.imm32.ImmReleaseContext(hwnd, himc)
+
+    def set_ime_allowed(self, hwnd, allowed: bool):
+        """
+        启用或禁用 IME 输入，与 winit 的 set_ime_allowed 接口保持一致
+
+        Args:
+            hwnd: 窗口句柄
+            allowed: True 启用 IME，False 禁用 IME
+        """
+        self._ime_allowed[hwnd] = allowed
+
+        if allowed:
+            windll.imm32.ImmAssociateContextEx(hwnd, None, 0x0010)
+        else:
+            windll.imm32.ImmAssociateContextEx(hwnd, None, 0)
+
+    def set_ime_purpose(self, hwnd, purpose: ImePurpose):
+        """
+        设置 IME 输入目的，与 winit 的 set_ime_purpose 接口保持一致
+
+        Args:
+            hwnd: 窗口句柄
+            purpose: IME 输入目的（NORMAL / PASSWORD / TERMINAL）
+        """
+        self._ime_purpose[hwnd] = purpose
+
+        if purpose == ImePurpose.PASSWORD:
+            self.set_ime_allowed(hwnd, False)
+        else:
+            self.set_ime_allowed(hwnd, True)
 
     def minimize_window(self, window_handle: Any):
         """
@@ -1820,7 +1868,38 @@ class WindowsWindowManager(IWindowManager):
                     mmi.ptMaxTrackSize.y = constraints['max_height']
                 
                 return 0
-        
+
+        # === IME 消息同步处理 ===
+        # 关键：IME 窗口在 WM_IME_STARTCOMPOSITION 时创建，必须在此之前同步设置位置
+        # 否则 IME 使用默认 (0,0) 位置，显示在屏幕左上角
+
+        # WM_IME_SETCONTEXT = 0x0281 - IME 上下文切换
+        elif msg == 0x0281:
+            if wparam:
+                self._apply_ime_position_sync(hwnd)
+            return None  # 让 DefWindowProc 正确初始化 IME 上下文
+
+        # WM_IME_STARTCOMPOSITION = 0x010D - IME 开始组合（IME 窗口即将显示）
+        elif msg == 0x010D:
+            self._apply_ime_position_sync(hwnd)
+            return None  # 继续派发事件给组件
+
+        # WM_IME_COMPOSITION = 0x010F - IME 组合更新（部分 IME 在此重设位置）
+        elif msg == 0x010F:
+            self._apply_ime_position_sync(hwnd)
+            return None  # 继续派发事件给组件
+
+        # WM_IME_NOTIFY = 0x0282 - IME 通知事件
+        elif msg == 0x0282:
+            IMN_OPENCANDIDATE = 0x0004
+            if wparam == IMN_OPENCANDIDATE:
+                self._apply_ime_position_sync(hwnd)
+            return 0
+
+        # WM_IME_ENDCOMPOSITION = 0x010E - IME 结束组合
+        elif msg == 0x010E:
+            return None  # 继续派发事件给组件
+
         # 其他消息不在此处理
         return None
     
@@ -2191,30 +2270,46 @@ class WindowsWindowManager(IWindowManager):
         # IME 消息 - 支持中文输入法
         # WM_IME_COMPOSITION = 0x010F - IME 组合事件
         elif msg == 0x010F:
-            # lparam 包含组合标志
+            GCS_COMPSTR = 0x0008   # 组合中字符串
             GCS_RESULTSTR = 0x0800  # 最终结果字符串
 
-            if lparam & GCS_RESULTSTR:
-                # 获取组合结果字符串
-                import ctypes
+            import ctypes
 
-                # 获取 IMC
-                himc = windll.imm32.ImmGetContext(hwnd)
-                if himc:
-                    # 获取结果字符串长度
+            # 先检查 IME 是否被禁用
+            if not self._ime_allowed.get(hwnd, True):
+                return None
+
+            himc = windll.imm32.ImmGetContext(hwnd)
+            if not himc:
+                return None
+
+            try:
+                # 处理组合中字符串（Preedit）- 必须在 ResultStr 之前处理
+                if lparam & GCS_COMPSTR:
                     str_len = windll.imm32.ImmGetCompositionStringW(
-                        himc, 0x0800, None, 0)
+                        himc, GCS_COMPSTR, None, 0)
+                    preedit_text = ""
                     if str_len > 0:
-                        # 分配缓冲区
                         buffer = ctypes.create_unicode_buffer(str_len // 2 + 1)
-                        # 获取字符串
                         windll.imm32.ImmGetCompositionStringW(
-                            himc, 0x0800, buffer, str_len)
+                            himc, GCS_COMPSTR, buffer, str_len)
+                        preedit_text = buffer.value
 
-                        # 释放 IMC
-                        windll.imm32.ImmReleaseContext(hwnd, himc)
+                    return KeyEventType(
+                        EventType.IME_PREEDIT,
+                        KeyEvent(key_code=0, char=preedit_text),
+                        source=hwnd
+                    )
 
-                        # 创建 IME 事件
+                # 处理最终结果字符串
+                if lparam & GCS_RESULTSTR:
+                    str_len = windll.imm32.ImmGetCompositionStringW(
+                        himc, GCS_RESULTSTR, None, 0)
+                    if str_len > 0:
+                        buffer = ctypes.create_unicode_buffer(str_len // 2 + 1)
+                        windll.imm32.ImmGetCompositionStringW(
+                            himc, GCS_RESULTSTR, buffer, str_len)
+
                         ime_text = buffer.value
                         if ime_text:
                             return KeyEventType(
@@ -2222,10 +2317,9 @@ class WindowsWindowManager(IWindowManager):
                                 KeyEvent(key_code=0, char=ime_text),
                                 source=hwnd
                             )
-                    else:
-                        # 释放 IMC（str_len <= 0 的情况）
-                        windll.imm32.ImmReleaseContext(hwnd, himc)
-            # 始终返回 None，不传递给 DefWindowProc，避免重复处理
+            finally:
+                windll.imm32.ImmReleaseContext(hwnd, himc)
+
             return None
 
         # WM_IME_STARTCOMPOSITION = 0x010D - IME 开始组合

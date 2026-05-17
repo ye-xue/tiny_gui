@@ -97,6 +97,7 @@ def create_demo_window():
             SizedBox(height=15),
             Input(
                 text="这是只读文本，无法编辑",
+                readonly=True,
                 on_change=lambda text: print("这个回调不应该被触发")
             ),
             SizedBox(height=30),

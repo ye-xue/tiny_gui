@@ -33,6 +33,7 @@ class EventType(Enum):
     KEY_PRESS = auto()
     CHAR_INPUT = auto()
     IME_COMPOSITION_START = auto()
+    IME_PREEDIT = auto()
     IME_COMPOSITION_END = auto()
     
     # 焦点事件
@@ -351,4 +352,11 @@ class CustomEvent(Event):
     
     def get_data(self) -> Any:
         return self.custom_data
+
+
+class ImePurpose(Enum):
+    """IME 输入目的枚举，与 winit 的 ImePurpose 保持一致"""
+    NORMAL = 'normal'
+    PASSWORD = 'password'
+    TERMINAL = 'terminal'
 
