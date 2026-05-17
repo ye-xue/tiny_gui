@@ -9,7 +9,7 @@ import ctypes
 import os
 import queue
 import logging
-from ctypes import wintypes, windll, byref, Structure, c_int, c_uint, c_void_p, CFUNCTYPE, cast, c_wchar_p, POINTER
+from ctypes import wintypes, windll, byref, Structure, c_int, c_uint, c_void_p, CFUNCTYPE, cast, c_wchar_p, POINTER, c_ushort, c_ulong, c_ubyte, c_long, sizeof, addressof
 from typing import Any, Callable, List, Optional
 
 from .windowing import IWindowManager
@@ -18,6 +18,96 @@ from .rendering import Rect
 logger = logging.getLogger('tiny_gui')
 from .events import Event, MouseEventType, KeyEventType, WindowEventType, PaintEvent, MouseEvent, KeyEvent, WindowEvent, EventType
 from .cursor import CursorType
+
+
+class OPENFILENAMEW(Structure):
+    _fields_ = [
+        ('lStructSize', c_uint),
+        ('hwndOwner', wintypes.HWND),
+        ('hInstance', c_void_p),
+        ('lpstrFilter', c_wchar_p),
+        ('lpstrCustomFilter', c_wchar_p),
+        ('nMaxCustFilter', c_uint),
+        ('nFilterIndex', c_uint),
+        ('lpstrFile', c_wchar_p),
+        ('nMaxFile', c_uint),
+        ('lpstrFileTitle', c_wchar_p),
+        ('nMaxFileTitle', c_uint),
+        ('lpstrInitialDir', c_wchar_p),
+        ('lpstrTitle', c_wchar_p),
+        ('Flags', c_uint),
+        ('nFileOffset', c_ushort),
+        ('nFileExtension', c_ushort),
+        ('lpstrDefExt', c_wchar_p),
+        ('lCustData', c_void_p),
+        ('lpfnHook', c_void_p),
+        ('lpTemplateName', c_wchar_p),
+    ]
+
+
+HRESULT = c_long
+
+class GUID(Structure):
+    _fields_ = [
+        ('Data1', c_uint),
+        ('Data2', c_ushort),
+        ('Data3', c_ushort),
+        ('Data4', c_ubyte * 8),
+    ]
+
+CLSID_FileOpenDialog = GUID(0xDC1C5A9C, 0xE88A, 0x4DDE, (0xA5, 0xA1, 0x60, 0xF8, 0x2A, 0x20, 0xAE, 0xF7))
+IID_IFileOpenDialog = GUID(0xD57C7288, 0xD4AD, 0x4768, (0xBE, 0x02, 0x9D, 0x96, 0x95, 0x32, 0xD9, 0x60))
+IID_IShellItem = GUID(0x43826D1E, 0xE718, 0x42EE, (0xBC, 0x55, 0xA1, 0xE2, 0x61, 0xC3, 0x7B, 0xF0))
+
+SIGDN_FILESYSPATH = 0x80058000
+FOS_PICKFOLDERS = 0x00000020
+FOS_FORCEFILESYSTEM = 0x00000040
+CLSCTX_INPROC_SERVER = 0x1
+
+class IShellItemVtbl(Structure):
+    _fields_ = [
+        ('QueryInterface', CFUNCTYPE(HRESULT, c_void_p, POINTER(GUID), POINTER(c_void_p))),
+        ('AddRef', CFUNCTYPE(c_ulong, c_void_p)),
+        ('Release', CFUNCTYPE(c_ulong, c_void_p)),
+        ('BindToHandler', c_void_p),
+        ('GetParent', c_void_p),
+        ('GetDisplayName', CFUNCTYPE(HRESULT, c_void_p, c_uint, POINTER(c_wchar_p))),
+        ('GetAttributes', c_void_p),
+        ('Compare', c_void_p),
+    ]
+
+class IFileOpenDialogVtbl(Structure):
+    _fields_ = [
+        ('QueryInterface', CFUNCTYPE(HRESULT, c_void_p, POINTER(GUID), POINTER(c_void_p))),
+        ('AddRef', CFUNCTYPE(c_ulong, c_void_p)),
+        ('Release', CFUNCTYPE(c_ulong, c_void_p)),
+        ('Show', CFUNCTYPE(HRESULT, c_void_p, wintypes.HWND)),
+        ('SetFileTypes', c_void_p),
+        ('SetFileTypeIndex', c_void_p),
+        ('GetFileTypeIndex', c_void_p),
+        ('Advise', c_void_p),
+        ('Unadvise', c_void_p),
+        ('SetOptions', CFUNCTYPE(HRESULT, c_void_p, c_uint)),
+        ('GetOptions', c_void_p),
+        ('SetDefaultFolder', c_void_p),
+        ('SetFolder', CFUNCTYPE(HRESULT, c_void_p, c_void_p)),
+        ('GetFolder', c_void_p),
+        ('GetCurrentSelection', c_void_p),
+        ('SetFileName', c_void_p),
+        ('GetFileName', c_void_p),
+        ('SetTitle', CFUNCTYPE(HRESULT, c_void_p, c_wchar_p)),
+        ('SetOkButtonLabel', c_void_p),
+        ('SetFileNameLabel', c_void_p),
+        ('GetResult', CFUNCTYPE(HRESULT, c_void_p, POINTER(c_void_p))),
+        ('AddPlace', c_void_p),
+        ('SetDefaultExtension', c_void_p),
+        ('Close', c_void_p),
+        ('SetClientGuid', c_void_p),
+        ('ClearClientData', c_void_p),
+        ('SetFilter', c_void_p),
+        ('GetResults', c_void_p),
+        ('GetSelectedItems', c_void_p),
+    ]
 
 
 # ==================== Windows API常量定义 ====================
@@ -1181,7 +1271,6 @@ class WindowsWindowManager(IWindowManager):
     def invalidate_rect(self, window_handle: Any, rect: Optional[Rect] = None):
         """使区域无效，触发重绘 - rect是逻辑像素，需转为物理像素"""
         if rect:
-            # ✅ 将逻辑像素转换为物理像素
             dpi_scale = self.get_dpi_scale(window_handle)
             physical_x = int(rect.x * dpi_scale)
             physical_y = int(rect.y * dpi_scale)
@@ -1196,6 +1285,10 @@ class WindowsWindowManager(IWindowManager):
             user32.InvalidateRect(window_handle, byref(win_rect), False)
         else:
             user32.InvalidateRect(window_handle, None, False)
+
+    def update_window(self, window_handle: Any):
+        """强制立即更新窗口"""
+        user32.UpdateWindow(window_handle)
 
     def get_monitor_refresh_rate(self, hwnd) -> int:
         """获取窗口所在显示器的刷新率(Hz)
@@ -2220,7 +2313,7 @@ class WindowsWindowManager(IWindowManager):
     def open_folder_dialog(self, title: str = "选择文件夹",
                            initial_dir: str = "") -> Optional[str]:
         """
-        打开文件夹选择对话框（使用 Windows Shell API）
+        打开文件夹选择对话框（使用现代 IFileOpenDialog API）
 
         Args:
             title: 对话框标题
@@ -2230,48 +2323,67 @@ class WindowsWindowManager(IWindowManager):
             选中文件夹的完整路径，取消返回 None
         """
         try:
-            class BROWSEINFOW(Structure):
-                _fields_ = [
-                    ('hwndOwner', wintypes.HWND),
-                    ('pidlRoot', c_void_p),
-                    ('pszDisplayName', c_wchar_p),
-                    ('lpszTitle', c_wchar_p),
-                    ('ulFlags', c_uint),
-                    ('lpfn', c_void_p),
-                    ('lParam', c_void_p),
-                    ('iImage', c_int),
-                ]
-
-            shell32 = windll.shell32
             ole32 = windll.ole32
+            shell32 = windll.shell32
 
-            hwnd_owner = None
-            if hasattr(self, '_root_components') and self._root_components:
-                hwnd_owner = next(iter(self._root_components.keys()), None)
+            hr = ole32.CoInitializeEx(None, 0x2)
+            com_initialized = (hr == 0)
 
-            display_buf = ctypes.create_unicode_buffer(260)
-            bi = BROWSEINFOW()
-            bi.hwndOwner = hwnd_owner
-            bi.pidlRoot = None
-            bi.pszDisplayName = ctypes.cast(display_buf, c_wchar_p)
-            bi.lpszTitle = title
-            bi.ulFlags = 0x00000040
-            bi.lpfn = None
-            bi.lParam = 0
-            bi.iImage = 0
+            try:
+                hwnd_owner = None
+                if hasattr(self, '_root_components') and self._root_components:
+                    hwnd_owner = next(iter(self._root_components.keys()), None)
 
-            pidl = shell32.SHBrowseForFolderW(ctypes.byref(bi))
-            if not pidl:
-                return None
+                pfd = c_void_p()
+                hr = ole32.CoCreateInstance(
+                    byref(CLSID_FileOpenDialog), None, CLSCTX_INPROC_SERVER,
+                    byref(IID_IFileOpenDialog), byref(pfd)
+                )
+                if hr < 0:
+                    logger.error("Folder dialog error: CoCreateInstance failed 0x%08X", hr)
+                    return None
 
-            path_buf = ctypes.create_unicode_buffer(260)
-            if shell32.SHGetPathFromIDListW(pidl, path_buf):
-                result = path_buf.value
-            else:
-                result = None
+                vtbl = cast(pfd, POINTER(POINTER(IFileOpenDialogVtbl))).contents.contents
 
-            ole32.CoTaskMemFree(pidl)
-            return result
+                options = FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM
+                vtbl.SetOptions(pfd, options)
+
+                vtbl.SetTitle(pfd, title)
+
+                if initial_dir:
+                    ppsi = c_void_p()
+                    hr = shell32.SHCreateItemFromParsingName(
+                        initial_dir, None, byref(IID_IShellItem), byref(ppsi)
+                    )
+                    if hr >= 0 and ppsi:
+                        vtbl.SetFolder(pfd, ppsi)
+                        psi_vtbl = cast(ppsi, POINTER(POINTER(IShellItemVtbl))).contents.contents
+                        psi_vtbl.Release(ppsi)
+
+                hr = vtbl.Show(pfd, hwnd_owner)
+                if hr < 0:
+                    vtbl.Release(pfd)
+                    return None
+
+                ppsi_result = c_void_p()
+                hr = vtbl.GetResult(pfd, byref(ppsi_result))
+                vtbl.Release(pfd)
+
+                if hr < 0 or not ppsi_result:
+                    return None
+
+                psi_vtbl = cast(ppsi_result, POINTER(POINTER(IShellItemVtbl))).contents.contents
+                psz_path = c_wchar_p()
+                hr = psi_vtbl.GetDisplayName(ppsi_result, SIGDN_FILESYSPATH, byref(psz_path))
+                result = psz_path.value if hr >= 0 and psz_path else None
+                if psz_path:
+                    ole32.CoTaskMemFree(psz_path)
+                psi_vtbl.Release(ppsi_result)
+                return result
+
+            finally:
+                if com_initialized:
+                    ole32.CoUninitialize()
 
         except Exception as e:
             logger.error("Folder dialog error: %s", e)
@@ -2282,30 +2394,6 @@ class WindowsWindowManager(IWindowManager):
                           save_mode: bool, default_extension: str = "",
                           default_filename: str = ""):
         try:
-            class OPENFILENAMEW(Structure):
-                _fields_ = [
-                    ('lStructSize', c_uint),
-                    ('hwndOwner', wintypes.HWND),
-                    ('hInstance', c_void_p),
-                    ('lpstrFilter', c_wchar_p),
-                    ('lpstrCustomFilter', c_wchar_p),
-                    ('nMaxCustFilter', c_uint),
-                    ('nFilterIndex', c_uint),
-                    ('lpstrFile', c_wchar_p),
-                    ('nMaxFile', c_uint),
-                    ('lpstrFileTitle', c_wchar_p),
-                    ('nMaxFileTitle', c_uint),
-                    ('lpstrInitialDir', c_wchar_p),
-                    ('lpstrTitle', c_wchar_p),
-                    ('Flags', c_uint),
-                    ('nFileOffset', c_ushort),
-                    ('nFileExtension', c_ushort),
-                    ('lpstrDefExt', c_wchar_p),
-                    ('lCustData', c_void_p),
-                    ('lpfnHook', c_void_p),
-                    ('lpTemplateName', c_wchar_p),
-                ]
-
             filter_str = ""
             if filters:
                 for desc, pattern in filters:

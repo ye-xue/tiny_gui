@@ -557,27 +557,21 @@ class Text(Component):
         return final_idx
 
     def _handle_mouse_down(self, event):
-        """处理鼠标按下 - 开始选择（支持单击、双击、三击）"""
         if not self.selectable or not hasattr(event, 'mouse') or not event.mouse:
             return
 
-        # ✅ 使用 hit_test 进行命中测试（使用窗口坐标）
         if self.hit_test(event.mouse.x, event.mouse.y):
             try:
-                # ✅ 始终将窗口坐标转换为相对于组件的坐标
                 abs_x, abs_y = self.get_absolute_position()
                 rel_x = event.mouse.x - abs_x
                 rel_y = event.mouse.y - abs_y
-                # 检查按钮类型
                 button = event.mouse.button if hasattr(
                     event.mouse, 'button') else "left"
 
                 if button == "right":
-                    # 右键点击：如果有选择，复制到剪贴板
                     if self.has_selection():
                         self._copy_to_clipboard()
                 else:
-                    # 左键单击：开始拖拽选择（支持多行）
                     new_pos = self._get_cursor_pos_from_xy(rel_x, rel_y)
 
                     self._is_dragging = True
@@ -597,6 +591,10 @@ class Text(Component):
                 import traceback
                 print(f"Error in Text._handle_mouse_down: {e}")
                 traceback.print_exc()
+        else:
+            window = self.get_root_window()
+            if window and window.focus_manager.get_mouse_capture() is self:
+                window.focus_manager.release_mouse_capture(self)
 
     def _handle_mouse_move(self, event):
         """处理鼠标移动 - 拖拽选择（支持多行）"""

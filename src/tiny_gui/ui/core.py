@@ -404,17 +404,11 @@ class Component:
             self._absolute_dirty = False
 
     def request_layout(self):
-        """
-        ✅ Flutter风格：请求重新布局
-        
-        当组件的状态发生变化需要重新布局时调用此方法。
-        在Flutter中，这通过markNeedsLayout()实现。
-        
-        当前实现：触发窗口重绘，下一帧会自动从根开始重新布局
-        """
         window = self.get_root_window()
         if window and hasattr(window, 'request_repaint'):
             window.request_repaint()
+            if hasattr(window, 'wm') and hasattr(window, 'hwnd') and window.hwnd:
+                window.wm.update_window(window.hwnd)
 
     def request_repaint(self):
         """
@@ -586,6 +580,15 @@ class Component:
             # 调用自身的卸载钩子
             self.on_unmount()
             self._is_mounted = False
+
+            window = self.get_root_window()
+            if window and hasattr(window, 'focus_manager'):
+                fm = window.focus_manager
+                if fm.get_mouse_capture() is self:
+                    fm.release_mouse_capture(self)
+                if fm.get_focused() is self:
+                    fm.clear_focus()
+                fm.unregister(self)
         
         # 2. 清理响应式订阅（始终执行，无论是否挂载）
         for subscription in self._reactive_subscriptions:

@@ -11,26 +11,25 @@
   - Shortcuts 组件声明快捷键映射
   - Actions 组件提供回调处理
   - 支持 Ctrl/Shift/Alt 修饰键
+
+响应式更新：
+  - 使用 create_signal 管理结果文本
+  - Text 组件自动订阅信号变化，无需手动 _rebuild()
 """
 
 from tiny_gui import (
     Window, Column, Row, Text, Button, SizedBox,
     Shortcut, Shortcuts, Actions,
 )
-from tiny_gui.ui.core import BoxConstraints
-from tiny_gui.platform.rendering import Rect, Color, Font
+from tiny_gui.core import create_signal
 
 
 class FileShortcutDemo(Column):
 
     def __init__(self):
         super().__init__()
-        self._result_text = "等待操作..."
 
-        self._build_ui()
-
-    def _build_ui(self):
-        self._children.clear()
+        self._result_text, self._set_result_text = create_signal("等待操作...")
 
         result_label = Text(
             text=self._result_text,
@@ -102,24 +101,21 @@ class FileShortcutDemo(Column):
     def _on_open_file(self):
         wm = self._get_wm()
         if not wm:
-            self._result_text = "错误：无法获取窗口管理器"
-            self._rebuild()
+            self._set_result_text("错误：无法获取窗口管理器")
             return
         result = wm.open_file_dialog(
             title="选择文件",
             filters=[("Python 文件", "*.py"), ("文本文件", "*.txt"), ("所有文件", "*.*")],
         )
         if result:
-            self._result_text = f"选中文件：{result}"
+            self._set_result_text(f"选中文件：{result}")
         else:
-            self._result_text = "已取消"
-        self._rebuild()
+            self._set_result_text("已取消")
 
     def _on_open_files(self):
         wm = self._get_wm()
         if not wm:
-            self._result_text = "错误：无法获取窗口管理器"
-            self._rebuild()
+            self._set_result_text("错误：无法获取窗口管理器")
             return
         result = wm.open_file_dialog(
             title="选择多个文件",
@@ -127,29 +123,25 @@ class FileShortcutDemo(Column):
             multi_select=True,
         )
         if result:
-            self._result_text = f"选中 {len(result)} 个文件：\n" + "\n".join(result)
+            self._set_result_text(f"选中 {len(result)} 个文件：\n" + "\n".join(result))
         else:
-            self._result_text = "已取消"
-        self._rebuild()
+            self._set_result_text("已取消")
 
     def _on_open_folder(self):
         wm = self._get_wm()
         if not wm:
-            self._result_text = "错误：无法获取窗口管理器"
-            self._rebuild()
+            self._set_result_text("错误：无法获取窗口管理器")
             return
         result = wm.open_folder_dialog(title="选择文件夹")
         if result:
-            self._result_text = f"选中文件夹：{result}"
+            self._set_result_text(f"选中文件夹：{result}")
         else:
-            self._result_text = "已取消"
-        self._rebuild()
+            self._set_result_text("已取消")
 
     def _on_save_file(self):
         wm = self._get_wm()
         if not wm:
-            self._result_text = "错误：无法获取窗口管理器"
-            self._rebuild()
+            self._set_result_text("错误：无法获取窗口管理器")
             return
         result = wm.save_file_dialog(
             title="保存文件",
@@ -158,14 +150,9 @@ class FileShortcutDemo(Column):
             default_filename="output.txt",
         )
         if result:
-            self._result_text = f"保存路径：{result}"
+            self._set_result_text(f"保存路径：{result}")
         else:
-            self._result_text = "已取消"
-        self._rebuild()
-
-    def _rebuild(self):
-        self._build_ui()
-        self.request_layout()
+            self._set_result_text("已取消")
 
 
 def main():

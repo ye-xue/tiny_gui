@@ -687,7 +687,28 @@ class Window(Component):
                     print(f"Error in bubble handler for {type(current).__name__}: {e}")
 
             current = current.parent
-    
+
+    def _dispatch_key_event_to_tree(self, event):
+        def _dispatch_recursive(component):
+            callbacks = getattr(component, '_event_callbacks', {})
+            if EventType.KEY_DOWN in callbacks:
+                try:
+                    callbacks[EventType.KEY_DOWN](event)
+                except Exception as e:
+                    print(f"Error in key handler for {type(component).__name__}: {e}")
+                if getattr(event, 'is_stopped', False):
+                    return True
+
+            for child in getattr(component, '_children', []):
+                if _dispatch_recursive(child):
+                    return True
+
+            return False
+
+        for child in self._children:
+            if _dispatch_recursive(child):
+                break
+
     def handle_event(self, event):
         """
         重写事件处理方法，实现 Web 标准的三阶段事件流
@@ -773,10 +794,14 @@ class Window(Component):
             return
         
         elif event.type == EventType.KEY_DOWN:
-            # 键盘事件交给焦点管理器处理
-            if self.focus_manager.dispatch_keyboard_event(event):
-                event.stop_propagation()
-                return
+            focused = self.focus_manager.get_focused()
+            if focused:
+                event.target = focused
+                self._dispatch_event(event, focused)
+            else:
+                self._dispatch_key_event_to_tree(event)
+            event.stop_propagation()
+            return
         
         elif event.type == EventType.CHAR_INPUT:
             # 字符输入交给有焦点的组件
@@ -827,16 +852,13 @@ class Window(Component):
         Returns:
             bool: 如果事件被处理返回 True，否则返回 False
         """
-        # ✅ 交给内部的焦点管理器处理
-        if self.focus_manager.dispatch_keyboard_event(event):
-            return True
-        
-        # 未来可以在这里增加窗口级快捷键处理
-        # if event.key.key_name == 'F11':
-        #     self.toggle_fullscreen()
-        #     return True
-        
-        return False
+        focused = self.focus_manager.get_focused()
+        if focused:
+            event.target = focused
+            self._dispatch_event(event, focused)
+        else:
+            self._dispatch_key_event_to_tree(event)
+        return getattr(event, 'is_stopped', False)
 
     def handle_char_input(self, char_code: int) -> bool:
         """

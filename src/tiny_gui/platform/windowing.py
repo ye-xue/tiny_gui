@@ -132,6 +132,18 @@ class IWindowManager(ABC):
         pass
 
     @abstractmethod
+    def update_window(self, window_handle: Any):
+        """
+        强制立即更新窗口（发送 WM_PAINT 并等待完成）
+
+        用于在布局变化后立即刷新，确保后续输入事件能命中正确的组件边界。
+        
+        Args:
+            window_handle: 窗口句柄
+        """
+        pass
+
+    @abstractmethod
     def get_monitor_refresh_rate(self, hwnd) -> int:
         """获取窗口所在显示器的刷新率(Hz)
 
