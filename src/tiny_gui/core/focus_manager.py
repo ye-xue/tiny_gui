@@ -111,6 +111,10 @@ class FocusManager:
     def get_focused(self):
         """获取当前获得焦点的组件"""
         return self._focused_component
+
+    def get_focused_component(self):
+        """获取当前获得焦点的组件（别名）"""
+        return self._focused_component
     
     def has_focus(self, component):
         """检查组件是否有焦点"""

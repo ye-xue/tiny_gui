@@ -125,7 +125,6 @@ class Input(Component):
         self.readonly = False
         self.multiline = (self._input_type == InputType.TEXTAREA)
 
-        self.text = text
         self.placeholder = placeholder
         self.max_length = max_length
         self.on_change = on_change
@@ -139,9 +138,8 @@ class Input(Component):
 
         super().__init__(**kwargs)
 
-        self.init_props(size=size, input_type=input_type)
+        self.init_props(text=text, size=size, input_type=input_type)
         
-        # 光标位置
         self.cursor_pos = len(str(self.text))
         self.cursor_visible = True
         self._cursor_blink_timer = None
@@ -452,8 +450,6 @@ class Input(Component):
             self._cut_to_clipboard()
         elif key_name == 'Enter':
             pass  # 可以触发提交事件
-        elif character:  # 可打印字符
-            self._insert_char(character)
         
         # 更新 IME 窗口位置
         self._set_ime_window_position()
@@ -954,51 +950,43 @@ class Input(Component):
         self.scroll_offset_x = max(0, min(self.scroll_offset_x, max_scroll))
     
     def _set_ime_window_position(self):
-        """设置 IME 窗口位置到光标处 - 使用逻辑像素"""
-        # 获取父窗口
-        parent = self.parent
-        while parent and not hasattr(parent, 'hwnd'):
-            parent = parent.parent
-            
-        if not parent or not hasattr(parent, 'hwnd') or not hasattr(parent, 'renderer'):
-            return
-            
-        hwnd = parent.hwnd
-        renderer = parent.renderer
-            
-        # 计算光标的绝对位置（逻辑像素）
-        abs_x, abs_y = self.get_absolute_position()
-            
-        # 测量光标前的文本宽度
-        text_str = self._get_text()
-        text_before_cursor = text_str[:self.cursor_pos]
-            
-        # 创建测量 context
-        context = renderer.create_measure_context(hwnd)
+        """设置 IME 光标区域，与 winit 的 set_ime_cursor_area 接口保持一致"""
         try:
-            # ✅ 使用与render相同的方法计算光标位置
-            cursor_relative_x = self._get_cursor_x_position(context)
-            
-            # ✅ 考虑 scroll_offset_x，计算屏幕上实际的光标位置
-            cursor_screen_x = abs_x + cursor_relative_x - self.scroll_offset_x
-            
-            # ✅ 测量text_height用于Y坐标计算
-            font = Font(size=self.font_size, weight=400)
-            _, text_height = context.measure_text("A", font)
-            
-            # ✅ 计算垂直居中偏移
-            vertical_offset = max(0, (self.height - text_height) // 2)
-                
-            # ✅ IME窗口应该在光标顶部位置（与我们绘制的光标位置一致）
-            cursor_x = cursor_screen_x
-            cursor_y = abs_y + vertical_offset  # 使用文字顶部位置（光标顶部）
-                
-            # 调用窗口管理器的 IME 位置设置方法
-            wm = parent.wm
-            if hasattr(wm, 'set_ime_window_position'):
-                wm.set_ime_window_position(hwnd, cursor_x, cursor_y)  # ✅ 传递浮点数
-        finally:
-            renderer.release_measure_context(hwnd, context)
+            parent = self.parent
+            while parent and not hasattr(parent, 'hwnd'):
+                parent = parent.parent
+
+            if not parent or not hasattr(parent, 'hwnd') or not hasattr(parent, 'renderer'):
+                return
+
+            hwnd = parent.hwnd
+            renderer = parent.renderer
+
+            abs_x, abs_y = self.get_absolute_position()
+
+            context = renderer.create_measure_context(hwnd)
+            try:
+                cursor_relative_x = self._get_cursor_x_position(context)
+
+                cursor_screen_x = abs_x + cursor_relative_x - self.scroll_offset_x
+
+                font = Font(size=self.font_size, weight=400)
+                _, text_height = context.measure_text("A", font)
+
+                vertical_offset = max(0, (self.height - text_height) // 2)
+
+                area_x = cursor_screen_x
+                area_y = abs_y + vertical_offset
+                area_w = 2.0
+                area_h = text_height
+
+                wm = parent.wm
+                if hasattr(wm, 'set_ime_cursor_area'):
+                    wm.set_ime_cursor_area(hwnd, area_x, area_y, area_w, area_h)
+            finally:
+                renderer.release_measure_context(hwnd, context)
+        except Exception:
+            pass
     
     def _start_cursor_blink(self):
         """启动光标闪烁"""
@@ -1099,14 +1087,25 @@ class Input(Component):
                 placeholder_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
                 placeholder_color = Color.from_rgb(*placeholder_color_rgb)
                 
+                visible_width = self.width - self.padding_x * 2
+                
+                display_placeholder = self.placeholder
+                if hasattr(context, 'measure_text'):
+                    placeholder_width, _ = context.measure_text(self.placeholder, font)
+                    if placeholder_width > visible_width:
+                        display_placeholder, _ = self._get_visible_text_segment(
+                            context, self.placeholder, 0, visible_width,
+                            return_start_index=True
+                        )
+                
                 text_rect = Rect(
                     self.x + self.padding_x,
                     self.y + vertical_offset,
-                    self.width - self.padding_x * 2,
+                    visible_width,
                     text_height
                 )
                 context.draw_text(
-                    self.placeholder,
+                    display_placeholder,
                     text_rect,
                     font,
                     placeholder_color

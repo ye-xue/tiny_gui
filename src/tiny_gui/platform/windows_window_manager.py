@@ -456,33 +456,48 @@ class WindowsWindowManager(IWindowManager):
             logger.warning("Failed to get refresh rate: %s", e)
             return 60  # 失败时返回默认值
 
-    def set_ime_window_position(self, hwnd, x: float, y: float):
+    def set_ime_cursor_area(self, hwnd, x: float, y: float, width: float, height: float):
         """
-        设置 IME 组合窗口的位置
+        设置 IME 光标区域，与 winit 的 set_ime_cursor_area 接口保持一致
 
         Args:
             hwnd: 窗口句柄
-            x: 光标的 x 坐标（客户区坐标，逻辑像素，浮点数）
-            y: 光标的 y 坐标（客户区坐标，逻辑像素，浮点数）
+            x: 光标区域左上角 x（客户区坐标，逻辑像素）
+            y: 光标区域左上角 y（客户区坐标，逻辑像素）
+            width: 光标区域宽度（逻辑像素）
+            height: 光标区域高度（逻辑像素）
         """
         try:
-            from ctypes.wintypes import POINT, RECT
+            from ctypes.wintypes import POINT, RECT as WIN_RECT
 
-            # ✅ 将逻辑像素转换为物理像素
             dpi_scale = self.get_dpi_scale(hwnd)
-            x_physical = int(x * dpi_scale)  # ✅ 转换后取整
-            y_physical = int(y * dpi_scale)  # ✅ 转换后取整
+            x_physical = int(x * dpi_scale)
+            y_physical = int(y * dpi_scale)
+            w_physical = max(1, int(width * dpi_scale))
+            h_physical = max(1, int(height * dpi_scale))
 
-            # ✅ 获取 IMC (Input Method Context)
+            rc_area = WIN_RECT()
+            rc_area.left = x_physical
+            rc_area.top = y_physical
+            rc_area.right = x_physical + w_physical
+            rc_area.bottom = y_physical + h_physical
+
+            pt = POINT(x_physical, y_physical + h_physical)
+            windll.user32.ClientToScreen(hwnd, byref(pt))
+            screen_x = pt.x
+            screen_y = pt.y
+
+            windll.user32.ClientToScreen(hwnd, byref(rc_area))
+            screen_left = rc_area.left
+            screen_top = rc_area.top
+            screen_right = rc_area.right
+            screen_bottom = rc_area.bottom
+
             himc = windll.imm32.ImmGetContext(hwnd)
             if not himc:
                 return
 
             try:
-                # ✅ 方案：同时设置组合窗口和候选窗口
-                # 1. 设置组合窗口到光标位置（用于控制候选框位置）
-                from ctypes.wintypes import RECT as WIN_RECT
-
                 class COMPOSITIONFORM(Structure):
                     _fields_ = [
                         ('dwStyle', c_uint),
@@ -491,17 +506,13 @@ class WindowsWindowManager(IWindowManager):
                     ]
 
                 comp_form = COMPOSITIONFORM()
-                comp_form.dwStyle = 0x0002 | 0x0020  # CFS_POINT | CFS_FORCE_POSITION
-                comp_form.ptCurrentPos.x = x_physical
-                comp_form.ptCurrentPos.y = y_physical
-                comp_form.rcArea.left = x_physical
-                comp_form.rcArea.top = y_physical
-                comp_form.rcArea.right = x_physical + 1
-                comp_form.rcArea.bottom = y_physical + 1
+                comp_form.dwStyle = 0x0002  # CFS_POINT
+                comp_form.ptCurrentPos.x = screen_x
+                comp_form.ptCurrentPos.y = screen_y
+                comp_form.rcArea = WIN_RECT(screen_left, screen_top, screen_right, screen_bottom)
 
                 windll.imm32.ImmSetCompositionWindow(himc, byref(comp_form))
 
-                # 2. 设置候选窗口位置
                 class CANDIDATEFORM(Structure):
                     _fields_ = [
                         ('dwIndex', c_uint),
@@ -512,20 +523,16 @@ class WindowsWindowManager(IWindowManager):
 
                 cand_form = CANDIDATEFORM()
                 cand_form.dwIndex = 0
-                cand_form.dwStyle = 0x0040  # CFS_CANDIDATEPOS
-                cand_form.ptCurrentPos.x = x_physical
-                cand_form.ptCurrentPos.y = y_physical
-                cand_form.rcArea.left = 0
-                cand_form.rcArea.top = 0
-                cand_form.rcArea.right = 0
-                cand_form.rcArea.bottom = 0
+                cand_form.dwStyle = 0x0001  # CFS_EXCLUDE
+                cand_form.ptCurrentPos.x = screen_x
+                cand_form.ptCurrentPos.y = screen_y
+                cand_form.rcArea = WIN_RECT(screen_left, screen_top, screen_right, screen_bottom)
 
                 windll.imm32.ImmSetCandidateWindow(himc, byref(cand_form))
 
             finally:
-                # 释放 IMC
                 windll.imm32.ImmReleaseContext(hwnd, himc)
-        except Exception as e:
+        except Exception:
             pass
 
     def minimize_window(self, window_handle: Any):
@@ -1330,6 +1337,15 @@ class WindowsWindowManager(IWindowManager):
         ANIMATION_TIMER_ID = 1
         user32.KillTimer(window_handle, ANIMATION_TIMER_ID)
 
+    def set_timer(self, window_handle: Any, timer_id: int, interval_ms: int) -> int:
+        """设置通用定时器，返回 timer_id"""
+        user32.SetTimer(window_handle, timer_id, interval_ms, None)
+        return timer_id
+
+    def kill_timer(self, window_handle: Any, timer_id: int):
+        """停止通用定时器"""
+        user32.KillTimer(window_handle, timer_id)
+
     def register_window_class(self, class_name: str,
                               window_proc: Callable = None,
                               icon_path: Optional[str] = None) -> bool:
@@ -1712,19 +1728,25 @@ class WindowsWindowManager(IWindowManager):
             
             return 0  # 消息已处理
 
-        # ✅ WM_TIMER = 0x0113 - 动画帧定时器（模拟Flutter的VSync回调）
+        # ✅ WM_TIMER = 0x0113 - 定时器消息
+        # 动画帧定时器（模拟Flutter的VSync回调）
         # 由 schedule_repaint 通过 SetTimer 启动，基于显示器刷新率
         # WM_TIMER是最低优先级消息，只有用户事件处理完后才触发
         # 这确保了"先处理输入，再渲染"的Flutter风格行为
         # One-shot设计：触发后立即KillTimer，在_on_paint中按需重新调度
         ANIMATION_TIMER_ID = 1
-        if msg == 0x0113 and wparam == ANIMATION_TIMER_ID:
-            user32.KillTimer(hwnd, ANIMATION_TIMER_ID)
-            root = self._root_components.get(hwnd)
-            if root and hasattr(root, '_on_paint'):
-                if hasattr(root, '_frame_scheduled'):
-                    root._frame_scheduled = False
-                user32.InvalidateRect(hwnd, None, False)
+        if msg == 0x0113:
+            if wparam == ANIMATION_TIMER_ID:
+                user32.KillTimer(hwnd, ANIMATION_TIMER_ID)
+                root = self._root_components.get(hwnd)
+                if root and hasattr(root, '_on_paint'):
+                    if hasattr(root, '_frame_scheduled'):
+                        root._frame_scheduled = False
+                    user32.InvalidateRect(hwnd, None, False)
+            else:
+                root = self._root_components.get(hwnd)
+                if root and hasattr(root, '_on_timer'):
+                    root._on_timer(wparam)
             return 0
         
         # WM_ERASEBKGND = 0x0014 - 背景擦除消息
@@ -2067,7 +2089,7 @@ class WindowsWindowManager(IWindowManager):
             char = chr(char_code)
             return KeyEventType(
                 EventType.CHAR_INPUT,
-                KeyEvent(char=char),
+                KeyEvent(key_code=char_code, char=char),
                 source=hwnd
             )
 
@@ -2197,7 +2219,7 @@ class WindowsWindowManager(IWindowManager):
                         if ime_text:
                             return KeyEventType(
                                 EventType.IME_COMPOSITION_END,
-                                KeyEvent(char=ime_text),
+                                KeyEvent(key_code=0, char=ime_text),
                                 source=hwnd
                             )
                     else:
@@ -2210,7 +2232,7 @@ class WindowsWindowManager(IWindowManager):
         elif msg == 0x010D:
             return KeyEventType(
                 EventType.IME_COMPOSITION_START,
-                KeyEvent(char=""),
+                KeyEvent(key_code=0, char=""),
                 source=hwnd
             )
 
@@ -2218,7 +2240,7 @@ class WindowsWindowManager(IWindowManager):
         elif msg == 0x010E:
             return KeyEventType(
                 EventType.IME_COMPOSITION_END,
-                KeyEvent(char=""),
+                KeyEvent(key_code=0, char=""),
                 source=hwnd
             )
 

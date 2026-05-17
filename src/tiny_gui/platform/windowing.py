@@ -260,14 +260,16 @@ class IWindowManager(ABC):
         pass
     
     @abstractmethod
-    def set_ime_window_position(self, hwnd, x: float, y: float):
+    def set_ime_cursor_area(self, hwnd, x: float, y: float, width: float, height: float):
         """
-        设置 IME 组合窗口的位置
-        
+        设置 IME 光标区域，与 winit 的 set_ime_cursor_area 接口保持一致
+
         Args:
             hwnd: 窗口句柄
-            x: 光标的 x 坐标（客户区坐标，逻辑像素，浮点数）
-            y: 光标的 y 坐标（客户区坐标，逻辑像素，浮点数)
+            x: 光标区域左上角 x（客户区坐标，逻辑像素）
+            y: 光标区域左上角 y（客户区坐标，逻辑像素）
+            width: 光标区域宽度（逻辑像素）
+            height: 光标区域高度（逻辑像素）
         """
         pass
     

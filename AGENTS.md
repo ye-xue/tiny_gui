@@ -84,6 +84,41 @@
 - **自动订阅**：组件通过 `subscribe_reactive` 订阅数据变化，当数据更新时自动触发 `request_layout()` 或 `request_repaint()`。
 - **Flutter 风格布局**：每帧从根组件开始单次遍历布局，无需脏标记系统。
 
+#### 响应式属性传递规范
+
+**核心原则：组件不自行解析 callable，所有响应式绑定统一走 `init_props`。**
+
+- 组件构造器中需要响应式变化的属性，**必须**通过 `init_props()` 传递，由框架的 `_setup_reactive_subscriptions` → `bind()` 统一处理。
+- 组件内部实现（如 `_get_text()`、`render()`）**不得**自行判断 `callable()` 并调用，这会导致双重解析和不可预期的行为。
+- 组件属性只接收两种值：**普通静态值**（如 `str`、`int`）或**响应式对象**（Signal/Computed getter）。不接受普通 `lambda` 作为动态值。
+- `init_props` 内部会自动区分：响应式值创建订阅并同步，非响应式值直接 `setattr` 赋值。
+
+```python
+# ✅ 正确：text 走 init_props，框架自动处理响应式绑定
+class Input(Component):
+    def __init__(self, text="", ...):
+        ...
+        super().__init__(**kwargs)
+        self.init_props(text=text, ...)
+
+# ❌ 错误：直接赋值绕过响应式系统，signal getter 被当作普通函数存储
+class Input(Component):
+    def __init__(self, text="", ...):
+        self.text = text  # 如果是 signal，self.text 变成函数对象
+
+# ❌ 错误：组件内部自行判断 callable
+def _get_text(self):
+    if callable(self.text):
+        return str(self.text())  # 组件不应关心这个
+    return str(self.text)
+```
+
+**Demo 代码规范：**
+
+- Demo 中需要响应式更新的属性，使用 `create_signal()` 创建，将 getter 传给组件。
+- 需要响应信号变化的展示，使用 `Text(text=lambda: f"值: {signal()}")` 或 Computed。
+- 不要在 demo 中将普通 `lambda` 作为组件的动态属性值。
+
 ### 5. Flutter 风格布局系统
 
 采用 **纯 Flutter 风格的约束驱动布局系统**，遵循黄金规则：
