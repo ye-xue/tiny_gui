@@ -11,7 +11,6 @@ from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
 from ...theme import DesignTokens
 from ..enums import ComponentType, ComponentSize
-from .text import Text
 
 
 class Button(Component):
@@ -135,15 +134,6 @@ class Button(Component):
             border_radius=border_radius,
         )
 
-        # ✅ 创建内部 Text 组件来渲染文字
-        self._text_component = Text(
-            text=text,
-            type="default",
-            font_size=self.font_size,
-            bold=False,
-            selectable=False,
-        )
-
         # 注册鼠标移入事件
         self.on(EventType.MOUSE_ENTER, lambda e: self._handle_mouse_enter(e))
         # 注册鼠标移出事件
@@ -208,20 +198,35 @@ class Button(Component):
 
     def get_preferred_size(self) -> Tuple[int, int]:
         """按钮首选大小（逻辑像素）"""
-        # 使用内部 Text 组件测量文本大小
-        text_width, text_height = self._text_component.get_preferred_size()
+        text_width = self._measure_text_width()
 
-        # ✅ 添加左右边距（逻辑像素）
         button_width = text_width + self.padding_x * 2
 
-        # ✅ 最小宽度：至少为高度的1.5倍，确保按钮不会太窄
         min_width = int(self.height * 1.5)
         button_width = max(button_width, min_width)
 
-        # ✅ 使用实例高度（逻辑像素）
         button_height = self.height
 
         return (button_width, button_height)
+
+    def _measure_text_width(self) -> int:
+        """使用平台渲染器直接测量文本宽度，失败时回退到估算"""
+        text_str = str(self.text)
+        if not text_str:
+            return 0
+
+        window = self.get_root_window()
+        if window and hasattr(window, 'renderer') and window.hwnd:
+            try:
+                font = Font(size=self.font_size, weight=400)
+                measured_width, _ = window.renderer.measure_text(text_str, font)
+                return int(measured_width)
+            except Exception:
+                pass
+
+        chinese_chars = sum(1 for c in text_str if '\u4e00' <= c <= '\u9fff')
+        other_chars = len(text_str) - chinese_chars
+        return int(chinese_chars * self.font_size + other_chars * (self.font_size * 0.6))
 
     def layout(self, constraints) -> Tuple[int, int]:
         """

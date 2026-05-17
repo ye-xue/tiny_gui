@@ -232,13 +232,11 @@ class Text(Component):
         """
         text_str = str(self.text)
         
-        # 改进的宽度估算：区分中英文字符
         chinese_chars = sum(1 for c in text_str if '\u4e00' <= c <= '\u9fff')
         other_chars = len(text_str) - chinese_chars
-        # 使用更保守的估算：中文20px，英文10px，加上充足的padding
-        estimated_width = chinese_chars * 20 + other_chars * 10 + 30
-        width = max(60, estimated_width)
-        height = self.font_size + 16
+        estimated_width = chinese_chars * self.font_size + other_chars * (self.font_size * 0.6)
+        width = max(self.font_size, estimated_width)
+        height = self.font_size + 6
         
         return (float(width), float(height))
     
@@ -338,14 +336,11 @@ class Text(Component):
 
         text_str = str(self.text)
 
-        # ✅ 改进的宽度估算：区分中英文字符，确保不会截断
-        # 中文字符宽度约为英文字符的1.5-2倍
         chinese_chars = sum(1 for c in text_str if '\u4e00' <= c <= '\u9fff')
         other_chars = len(text_str) - chinese_chars
-        # 使用更保守的估算：中文20px，英文10px，加上充足的padding
-        estimated_width = chinese_chars * 20 + other_chars * 10 + 30
-        width = max(60, estimated_width)
-        height = self.font_size + 16
+        estimated_width = chinese_chars * self.font_size + other_chars * (self.font_size * 0.6)
+        width = max(self.font_size, estimated_width)
+        height = self.font_size + 6
         return (float(width), float(height))
 
     def _wrap_text(self, text_str: str, context: 'IGraphicsContext', max_width: float) -> list:
