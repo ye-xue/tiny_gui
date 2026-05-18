@@ -1626,7 +1626,7 @@ class Input(Component):
                     self._scrollbar.notify_scroll_active()
                 self.request_repaint()
 
-    RESIZE_HANDLE_SIZE = 14
+    RESIZE_HANDLE_SIZE = 12
 
     def _hit_resize_handle(self, rel_x: float, rel_y: float) -> bool:
         sz = self.RESIZE_HANDLE_SIZE
@@ -2109,10 +2109,17 @@ class Input(Component):
         sz -= margin * 2
         x0 = rx + margin
         y0 = ry + margin
+
         context.draw_line(
             x0, y0 + sz, x0 + sz, y0,
             color=handle_color,
-            width=2.0
+            width=1.5
+        )
+
+        context.draw_line(
+            x0 + 3, y0 + sz, x0 + sz, y0 + 3,
+            color=handle_color,
+            width=1.5
         )
 
 # 向后兼容：保留TextField别名
