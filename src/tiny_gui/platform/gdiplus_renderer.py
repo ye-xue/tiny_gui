@@ -13,7 +13,7 @@ import ctypes
 import time
 import logging
 from typing import Optional, Tuple
-from ctypes import wintypes, windll, byref, Structure, c_float, c_int, c_void_p
+from ctypes import wintypes, windll, byref, Structure, c_float, c_int, c_uint, c_void_p
 
 logger = logging.getLogger('tiny_gui')
 
@@ -438,10 +438,21 @@ class GDIPlusGraphicsContext(IGraphicsContext):
         self._cached_brushes[key] = brush
         return brush
 
-    def _get_cached_pen(self, color: Color, width: float) -> GpPen:
+    @staticmethod
+    def _linecap_to_gdi(linecap: str):
+        mapping = {"round": LineCap.Round, "flat": LineCap.Flat, "square": LineCap.Square}
+        return mapping.get(linecap, LineCap.Round)
+
+    @staticmethod
+    def _linejoin_to_gdi(linejoin: str):
+        mapping = {"round": LineJoin.Round, "miter": LineJoin.Miter, "bevel": LineJoin.Bevel}
+        return mapping.get(linejoin, LineJoin.Round)
+
+    def _get_cached_pen(self, color: Color, width: float,
+                        linecap: str = "round", linejoin: str = "round") -> GpPen:
         """获取或创建缓存的画笔"""
         effective_alpha = int(color.a * self._global_opacity)
-        key = (color.r, color.g, color.b, effective_alpha, width)
+        key = (color.r, color.g, color.b, effective_alpha, width, linecap, linejoin)
         existing = self._cached_pens.get(key)
         if existing is not None:
             return existing
@@ -450,10 +461,13 @@ class GDIPlusGraphicsContext(IGraphicsContext):
         status = gdiplus.GdipCreatePen1(argb, c_float(self._scale(width)), UnitPixel, byref(pen))
         if status != Status.Ok:
             raise RuntimeError(f"Failed to create pen: {status}")
-        
-        gdiplus.GdipSetPenLineCap197819(pen, LineCap.Round)
-        gdiplus.GdipSetPenLineJoin(pen, LineJoin.Round)
-        
+
+        gdi_cap = self._linecap_to_gdi(linecap)
+        gdiplus.GdipSetPenStartCap(pen, gdi_cap)
+        gdiplus.GdipSetPenEndCap(pen, gdi_cap)
+        gdi_join = self._linejoin_to_gdi(linejoin)
+        gdiplus.GdipSetPenLineJoin(pen, gdi_join)
+
         self._cached_pens[key] = pen
         return pen
 
@@ -777,8 +791,9 @@ class GDIPlusGraphicsContext(IGraphicsContext):
 
     def save(self):
         """保存当前绘图状态（包括变换矩阵、裁剪区域、全局透明度等）"""
-        gdiplus.GdipSaveGraphics(self.graphics, byref(self._state_stack))
-        self._state_stack.append(c_void_p())
+        state = c_uint()
+        gdiplus.GdipSaveGraphics(self.graphics, byref(state))
+        self._state_stack.append(state)
         self._opacity_stack.append(self._global_opacity)
 
     def restore(self):
@@ -1350,21 +1365,20 @@ class GDIPlusGraphicsContext(IGraphicsContext):
         return GDIPlusPath()
     
     def draw_path(self, path: Path, fill_color: Optional[Color] = None,
-                 border_color: Optional[Color] = None, border_width: float = 1.0):
+                 border_color: Optional[Color] = None, border_width: float = 1.0,
+                 linecap: str = "round", linejoin: str = "round"):
         """绘制路径"""
         if not isinstance(path, GDIPlusPath):
             raise ValueError("Invalid path object")
-        
+
         gdi_path = path._gdi_path
-        
-        # 填充路径
+
         if fill_color:
             brush = self._get_cached_brush(fill_color)
             gdiplus.GdipFillPath(self.graphics, brush, gdi_path)
-        
-        # 绘制路径边框
+
         if border_color:
-            pen = self._get_cached_pen(border_color, border_width)
+            pen = self._get_cached_pen(border_color, border_width, linecap, linejoin)
             gdiplus.GdipDrawPath(self.graphics, pen, gdi_path)
     
     def clip_path(self, path: Path):
@@ -1411,7 +1425,10 @@ class GDIPlusPath(Path):
         self._has_current_point = False
     
     def move_to(self, x: float, y: float):
-        """移动当前点"""
+        """移动当前点，关闭旧 figure 并开启新 figure"""
+        if self._has_current_point:
+            gdiplus.GdipClosePathFigure(self._gdi_path)
+        gdiplus.GdipStartPathFigure(self._gdi_path)
         self._current_x = x
         self._current_y = y
         self._has_current_point = True

@@ -450,14 +450,17 @@ class IGraphicsContext(ABC):
     
     @abstractmethod
     def draw_path(self, path: 'Path', fill_color: Optional[Color] = None,
-                 border_color: Optional[Color] = None, border_width: float = 1.0):
+                 border_color: Optional[Color] = None, border_width: float = 1.0,
+                 linecap: str = "round", linejoin: str = "round"):
         """绘制路径
-        
+
         Args:
             path: Path 对象
             fill_color: 填充颜色（可选）
             border_color: 边框颜色（可选）
             border_width: 边框宽度（浮点数，逻辑像素，默认1.0）
+            linecap: 线帽样式 "round" / "flat" / "square"（默认 "round"）
+            linejoin: 线连接样式 "round" / "miter" / "bevel"（默认 "round"）
         """
         pass
     

@@ -163,7 +163,10 @@ D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE = 0
 D2D1_ARC_SIZE_SMALL = 0
 D2D1_ARC_SIZE_LARGE = 1
 D2D1_CAP_STYLE_FLAT = 0
+D2D1_CAP_STYLE_SQUARE = 1
 D2D1_CAP_STYLE_ROUND = 2
+D2D1_LINE_JOIN_MITER = 0
+D2D1_LINE_JOIN_BEVEL = 1
 D2D1_LINE_JOIN_ROUND = 2
 D2D1_DASH_STYLE_SOLID = 0
 D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT = 4
@@ -1140,21 +1143,36 @@ class D2DGraphicsContext(IGraphicsContext):
         self._cached_text_formats[key] = text_format
         return text_format
 
-    def _get_round_stroke_style(self):
-        key = ('round_caps',)
+    @staticmethod
+    def _cap_style_to_d2d(linecap: str):
+        mapping = {"round": D2D1_CAP_STYLE_ROUND, "flat": D2D1_CAP_STYLE_FLAT, "square": D2D1_CAP_STYLE_SQUARE}
+        return mapping.get(linecap, D2D1_CAP_STYLE_ROUND)
+
+    @staticmethod
+    def _join_style_to_d2d(linejoin: str):
+        mapping = {"round": D2D1_LINE_JOIN_ROUND, "miter": D2D1_LINE_JOIN_MITER, "bevel": D2D1_LINE_JOIN_BEVEL}
+        return mapping.get(linejoin, D2D1_LINE_JOIN_ROUND)
+
+    def _get_stroke_style(self, linecap: str = "round", linejoin: str = "round"):
+        cap = self._cap_style_to_d2d(linecap)
+        join = self._join_style_to_d2d(linejoin)
+        key = (cap, join)
         existing = self._cached_strokes.get(key)
         if existing is not None:
             return existing
 
         props = D2D1_STROKE_STYLE_PROPERTIES(
-            D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND,
-            D2D1_LINE_JOIN_ROUND, 10.0, D2D1_DASH_STYLE_SOLID, 0.0
+            cap, cap, cap,
+            join, 10.0, D2D1_DASH_STYLE_SOLID, 0.0
         )
         hr, ss = d2d_factory_create_stroke_style(_d2d_factory, props, None, 0)
         if hr != 0:
             return None
         self._cached_strokes[key] = ss
         return ss
+
+    def _get_round_stroke_style(self):
+        return self._get_stroke_style("round", "round")
 
     def _create_rounded_rect_geometry(self, rect: Rect, radius: float):
         path = D2DPath(self.dpi_scale)
@@ -1570,7 +1588,8 @@ class D2DGraphicsContext(IGraphicsContext):
         return D2DPath(self.dpi_scale)
 
     def draw_path(self, path: 'Path', fill_color: Optional[Color] = None,
-                 border_color: Optional[Color] = None, border_width: float = 1.0):
+                 border_color: Optional[Color] = None, border_width: float = 1.0,
+                 linecap: str = "round", linejoin: str = "round"):
         if not isinstance(path, D2DPath) or not self.render_target:
             return
 
@@ -1586,7 +1605,7 @@ class D2DGraphicsContext(IGraphicsContext):
                 d2d_rt_fill_geometry(self.render_target, path._geometry, brush, None)
             if border_color:
                 brush = self._get_solid_brush(border_color)
-                stroke = self._get_round_stroke_style()
+                stroke = self._get_stroke_style(linecap, linejoin)
                 d2d_rt_draw_geometry(self.render_target, path._geometry, brush,
                                     self._s(border_width), stroke)
         except Exception as e:

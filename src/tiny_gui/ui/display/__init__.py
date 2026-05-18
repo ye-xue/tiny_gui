@@ -8,6 +8,7 @@ from .text import Text
 from .divider import Divider
 from .progress import Progress
 from .image import Image
+from .icon import Icon
 from .tag import Tag
 from .badge import Badge
 from .avatar import Avatar
@@ -28,6 +29,7 @@ __all__ = [
     'Divider',
     'Progress',
     'Image',
+    'Icon',
     'Tag',
     'Badge',
     'Avatar',
