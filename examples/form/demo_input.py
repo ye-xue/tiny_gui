@@ -42,7 +42,7 @@ def create_demo_window():
             Input(
                 text=reactive_text,
                 placeholder="请输入文本内容...",
-                on_change=lambda text: print(f"文本变化: {text}")
+                on_change=lambda text: set_reactive_text(text)
             ),
             SizedBox(height=10),
             Text(text=reactive_display, type="success", font_size=12),
@@ -171,9 +171,51 @@ def create_demo_window():
                 readonly=True,
             ),
             SizedBox(height=30),
-            
-            # ========== 11. 不同尺寸的输入框 ==========
-            Text(text="11 不同尺寸的输入框", font_size=18, bold=True),
+
+            # ========== 11. 最大行数限制（仅限制显示行数） ==========
+            Text(text="11 最大显示行数 (max_lines=3)", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="输入框最大显示3行，超出内容可滚动查看", type="info", font_size=12),
+            SizedBox(height=15),
+            Input(
+                placeholder="可以输入任意多行...\n最多同时显示3行",
+                input_type='textarea',
+                max_lines=3,
+                on_change=lambda text: print(f"行数受限文本: {len(text)}字符, {text.count(chr(10))+1}行")
+            ),
+            SizedBox(height=30),
+
+            # ========== 12. 最小显示行数限制 ==========
+            Text(text="12 最小显示行数 (min_lines=2)", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="输入框至少显示2行高度，即使没有内容", type="info", font_size=12),
+            SizedBox(height=15),
+            Input(
+                placeholder="至少2行高度...",
+                input_type='textarea',
+                min_lines=2,
+                max_lines=5,
+                on_change=lambda text: print(f"min_lines文本: {len(text)}字符")
+            ),
+            SizedBox(height=30),
+
+            # ========== 13. 可拖动调整高度 ==========
+            Text(text="13 可拖动调整高度 (resizable)", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="拖动右下角把手可调整输入框高度", type="info", font_size=12),
+            SizedBox(height=15),
+            Input(
+                placeholder="拖动右下角调整高度...\n可以输入多行内容",
+                input_type='textarea',
+                min_lines=2,
+                max_lines=10,
+                resizable=True,
+                on_change=lambda text: print(f"resizable文本: {len(text)}字符")
+            ),
+            SizedBox(height=30),
+
+            # ========== 14. 不同尺寸的输入框 ==========
+            Text(text="14 不同尺寸的输入框", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="通过height参数控制输入框高度", type="info", font_size=12),
             SizedBox(height=15),
@@ -188,8 +230,8 @@ def create_demo_window():
             ),
             SizedBox(height=30),
             
-            # ========== 12. 自定义样式 ==========
-            Text(text="12 自定义样式的输入框", font_size=18, bold=True),
+            # ========== 13. 自定义样式的输入框 ==========
+            Text(text="13 自定义样式的输入框", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="自定义内边距和边框圆角", type="info", font_size=12),
             SizedBox(height=15),
@@ -202,8 +244,8 @@ def create_demo_window():
             ),
             SizedBox(height=30),
             
-            # ========== 13. 实际应用场景 ==========
-            Text(text="13 实际应用场景", font_size=18, bold=True),
+            # ========== 15. 实际应用场景 ==========
+            Text(text="15 实际应用场景", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="常见表单场景中的输入框使用示例", type="info", font_size=12),
             SizedBox(height=15),

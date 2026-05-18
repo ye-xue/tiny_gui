@@ -60,7 +60,7 @@ class Scrollbar(Component):
 
         self.saved_viewport_size = 0
 
-        self.fixed_size = 12
+        self.fixed_size = 6
         self.min_thumb_size = 20
         self.hovered = False
         self.track_hovered = False
@@ -248,7 +248,7 @@ class Scrollbar(Component):
             thumb_abs_rect,
             fill_color=Color.from_tuple(thumb_rgb),
             border_color=None,
-            radius=6
+            radius=self.fixed_size // 2
         )
 
     def _hit_test_thumb(self, local_x: float, local_y: float) -> bool:
@@ -274,8 +274,7 @@ class Scrollbar(Component):
         self.get_absolute_position()
 
         if not self.is_dragging:
-            hit_result = self.hit_test(mouse_data.x, mouse_data.y)
-            if not hit_result:
+            if not self.hit_test(mouse_data.x, mouse_data.y):
                 if self.track_hovered:
                     self.track_hovered = False
                     self.request_repaint()
@@ -345,6 +344,9 @@ class Scrollbar(Component):
                     scroll_ratio = delta / available_track
                     new_offset = self.drag_start_offset + int(scroll_ratio * self.max_scroll)
                     new_offset = max(0, min(new_offset, self.max_scroll))
+
+                    if new_offset != self.scroll_offset:
+                        self.scroll_offset = new_offset
 
                     if self.on_scroll:
                         self.on_scroll(new_offset)

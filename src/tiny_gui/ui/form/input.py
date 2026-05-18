@@ -10,6 +10,7 @@ from ...platform.events import Event, EventType, ImePurpose
 from ...platform.cursor import CursorType
 from ...theme import DesignTokens
 from ..enums import ComponentSize, InputType
+from ...core.animation import AnimationController
 
 
 class Input(Component):
@@ -139,6 +140,9 @@ class Input(Component):
         placeholder: str = "",
         font_size: int = None,
         max_length: int = 0,
+        max_lines: int = 0,
+        min_lines: int = 1,
+        resizable: bool = False,
         on_change: Callable = None,
         input_type: Union[InputType, str] = InputType.TEXT,
         size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
@@ -159,6 +163,12 @@ class Input(Component):
 
         self.placeholder = placeholder
         self.max_length = max_length
+        self.max_lines = max_lines
+        self.min_lines = min_lines
+        self.resizable = resizable
+        self._resize_dragging = False
+        self._resize_start_height = 0
+        self._resize_start_mouse_y = 0
         self.on_change = on_change
         self.on_submit = on_submit
 
@@ -175,13 +185,19 @@ class Input(Component):
         
         self.cursor_pos = len(str(self.text))
         self.cursor_visible = True
-        self._cursor_blink_timer = None
+        self._cursor_anim = AnimationController(duration=0.7)
+        self._cursor_anim.repeat(times=0)
+        self._cursor_anim.add_listener(self._on_cursor_blink_frame)
         
         self.selection_start = -1
         self.selection_end = -1
         
         self._is_dragging = False
         self._drag_start_pos = 0
+        self._is_scrollbar_dragging = False
+        self._scrollbar_drag_start_offset = 0
+        self._scrollbar_drag_start_pos = 0
+        self._scrollbar_hovered = False
         
         self._ime_composing = False
         self._ime_composition_text = ""
@@ -197,13 +213,30 @@ class Input(Component):
 
         self._cached_content_height = 0
 
+        self._scrollbar = None
+        if self.multiline:
+            from ..layouts.scrollbar import Scrollbar
+            self._scrollbar = Scrollbar(
+                orientation='vertical',
+                mode='thumb_only',
+                scroll_offset=0,
+                max_scroll=0,
+                viewport_size=0,
+                content_size=0,
+                on_scroll=self._on_scrollbar_scroll
+            )
+            self.add_child(self._scrollbar)
+
         self.clearable = clearable
         self._show_password = show_password
         self.password_toggle = password_toggle
-        if self.password_toggle and self.password:
+        if self.password_toggle and self.password and not show_password:
             self._show_password = False
         self._clear_btn_hovered = False
         self._toggle_btn_hovered = False
+        self._resize_handle_hovered = False
+        self._auto_scroll_to_cursor = True
+        self._last_cursor_pos = self.cursor_pos
         
         # 注册到焦点管理器
         window = self.get_root_window()
@@ -319,10 +352,25 @@ class Input(Component):
         """设置文本"""
         self.text = new_text
     
+    def _calc_line_height(self) -> int:
+        return self._line_height if self._line_height > 0 else self.font_size + 2
+
+    def _calc_display_lines(self) -> int:
+        lines = self._get_text().split('\n') if self._get_text() else ['']
+        line_count = len(lines)
+        if self.max_lines > 0:
+            line_count = min(line_count, self.max_lines)
+        return max(line_count, self.min_lines)
+
     def get_preferred_size(self) -> Tuple[int, int]:
         width = self.width if hasattr(self, 'width') and self.width > 0 else 200
         if self.multiline:
-            return (width, max(self.input_height, 80))
+            line_height = self._calc_line_height()
+            display_lines = self._calc_display_lines()
+            auto_height = display_lines * line_height + self.padding_y * 2
+            if self._config_height is not None:
+                auto_height = max(auto_height, self._config_height)
+            return (width, auto_height)
         return (width, self.input_height)
     
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
@@ -332,7 +380,6 @@ class Input(Component):
         return (self.width, self.height)
     
     def _handle_mouse_down(self, event):
-        """处理鼠标点击 - 设置焦点和光标位置"""
         if hasattr(event, 'mouse') and event.mouse:
             if self.hit_test(event.mouse.x, event.mouse.y):
                 button = event.mouse.button if hasattr(event.mouse, 'button') else "left"
@@ -348,6 +395,20 @@ class Input(Component):
                     if self.password_toggle and self.password and self._hit_toggle_button(rel_x, rel_y):
                         self._show_password = not self._show_password
                         self.request_repaint()
+                        return
+                    if self.multiline and self.resizable and self._hit_resize_handle(rel_x, rel_y):
+                        self._resize_dragging = True
+                        self._resize_start_height = self.height
+                        self._resize_start_mouse_y = event.mouse.y
+                        window = self.get_root_window()
+                        if window:
+                            window.focus_manager.request_mouse_capture(self)
+                        return
+
+                if button == "left" and self.multiline and self._scrollbar:
+                    if self._hit_scrollbar(rel_x, rel_y):
+                        self._handle_scrollbar_click(rel_x, rel_y)
+                        event.stop_propagation()
                         return
 
                 if self.multiline:
@@ -392,7 +453,6 @@ class Input(Component):
                     self.request_repaint()
     
     def _handle_mouse_move(self, event):
-        """处理鼠标移动 - 拖拽选择（支持自动滚动）以及按钮 hover"""
         if hasattr(event, 'mouse') and event.mouse:
             abs_x, abs_y = self.get_absolute_position()
             rel_x = event.mouse.x - abs_x
@@ -400,11 +460,32 @@ class Input(Component):
 
             clear_hovered = self.clearable and self._get_text() and self._hit_clear_button(rel_x, rel_y)
             toggle_hovered = self.password_toggle and self.password and self._hit_toggle_button(rel_x, rel_y)
-            if clear_hovered != self._clear_btn_hovered or toggle_hovered != self._toggle_btn_hovered:
+            resize_hovered = self.multiline and self.resizable and self._hit_resize_handle(rel_x, rel_y)
+            sb_hovered = self.multiline and self._scrollbar and self._hit_scrollbar(rel_x, rel_y)
+            any_hovered = clear_hovered or toggle_hovered or resize_hovered or sb_hovered
+            prev_hovered = self._clear_btn_hovered or self._toggle_btn_hovered or self._resize_handle_hovered or self._scrollbar_hovered
+            if any_hovered != prev_hovered:
                 self._clear_btn_hovered = clear_hovered
                 self._toggle_btn_hovered = toggle_hovered
-                self.set_cursor(CursorType.HAND if (clear_hovered or toggle_hovered) else CursorType.IBEAM)
+                self._resize_handle_hovered = resize_hovered
+                self._scrollbar_hovered = sb_hovered
+                if resize_hovered:
+                    self.set_cursor(CursorType.SIZE_NS)
+                elif clear_hovered or toggle_hovered:
+                    self.set_cursor(CursorType.HAND)
+                elif sb_hovered:
+                    self.set_cursor(CursorType.ARROW)
+                else:
+                    self.set_cursor(CursorType.IBEAM)
                 self.request_repaint()
+
+        if self._resize_dragging:
+            self._handle_resize_drag(event)
+            return
+
+        if self._is_scrollbar_dragging:
+            self._handle_scrollbar_drag(event)
+            return
 
         if not self._is_dragging:
             return
@@ -422,27 +503,30 @@ class Input(Component):
                 visible_height = max(self.font_size, self.height - self.padding_y * 2)
                 max_scroll_y = max(0, content_height - visible_height)
                 if rel_y < self.padding_y and self.scroll_offset_y > 0:
+                    self._auto_scroll_to_cursor = False
                     self.scroll_offset_y = max(0, self.scroll_offset_y - scroll_speed)
                     auto_scrolled = True
                 elif rel_y > self.height - self.padding_y and self.scroll_offset_y < max_scroll_y:
+                    self._auto_scroll_to_cursor = False
                     self.scroll_offset_y = min(max_scroll_y, self.scroll_offset_y + scroll_speed)
                     auto_scrolled = True
             
-            if rel_x < 0:
-                if self.scroll_offset_x > 0:
-                    self.scroll_offset_x = max(0, self.scroll_offset_x - scroll_speed)
-                    auto_scrolled = True
-            elif rel_x > self.width:
-                text_str = self._get_text()
-                font = Font(size=self.font_size, weight=400)
-                if hasattr(event, '_context'):
-                    total_width, _ = event._context.measure_text(text_str, font)
-                else:
-                    total_width = len(text_str) * 10
-                max_scroll = max(0, total_width + self.padding_x - (self.width - self.padding_x))
-                if self.scroll_offset_x < max_scroll:
-                    self.scroll_offset_x = min(max_scroll, self.scroll_offset_x + scroll_speed)
-                    auto_scrolled = True
+            if not self.multiline:
+                if rel_x < 0:
+                    if self.scroll_offset_x > 0:
+                        self.scroll_offset_x = max(0, self.scroll_offset_x - scroll_speed)
+                        auto_scrolled = True
+                elif rel_x > self.width:
+                    text_str = self._get_text()
+                    font = Font(size=self.font_size, weight=400)
+                    if hasattr(event, '_context'):
+                        total_width, _ = event._context.measure_text(text_str, font)
+                    else:
+                        total_width = len(text_str) * 10
+                    max_scroll = max(0, total_width + self.padding_x - (self.width - self.padding_x))
+                    if self.scroll_offset_x < max_scroll:
+                        self.scroll_offset_x = min(max_scroll, self.scroll_offset_x + scroll_speed)
+                        auto_scrolled = True
             
             clamped_rel_x = max(0, min(rel_x, self.width))
             clamped_rel_y = max(0, min(rel_y, self.height)) if rel_y else 0
@@ -463,8 +547,9 @@ class Input(Component):
                 self.request_repaint()
     
     def _handle_mouse_up(self, event):
-        """处理鼠标释放 - 结束拖拽选择"""
         self._is_dragging = False
+        self._is_scrollbar_dragging = False
+        self._resize_dragging = False
         
         window = self.get_root_window()
         if window:
@@ -474,11 +559,11 @@ class Input(Component):
         if self._cached_content_height > 0:
             return self._cached_content_height
         lines = self._get_text().split('\n') if self._get_text() else ['']
-        return len(lines) * (self._line_height if self._line_height > 0 else self.font_size + 2)
+        return len(lines) * self._calc_line_height()
 
     def _wrap_logical_line(self, line_text, line_start_pos, visible_width, font, context):
         if not line_text:
-            return [{'text': '', 'char_start': line_start_pos, 'char_end': line_start_pos}]
+            return [{'text': '', 'char_start': line_start_pos, 'char_end': line_start_pos + 1}]
         
         result = []
         pos = 0
@@ -604,9 +689,13 @@ class Input(Component):
                 visible_height = max(self.font_size, self.height - self.padding_y * 2)
                 max_scroll_y = max(0, content_height - visible_height)
                 if max_scroll_y > 0:
+                    self._auto_scroll_to_cursor = False
                     self.scroll_offset_y = max(0, min(max_scroll_y,
                         self.scroll_offset_y - delta * self.font_size // 2))
+                    if self._scrollbar:
+                        self._scrollbar.notify_scroll_active()
                     self.request_repaint()
+                    event.stop_propagation()
     
     def _handle_mouse_enter(self, event):
         """处理鼠标移入事件"""
@@ -716,7 +805,7 @@ class Input(Component):
             text = text[:self.max_length - len(current_text)]
             if not text:
                 return
-        
+
         # 如果有选中文本，先删除
         if self.has_selection():
             self._delete_selection()
@@ -1265,9 +1354,14 @@ class Input(Component):
 
     def _get_cursor_visual_line_col(self, wrapped_lines) -> Tuple[int, int]:
         """根据 wrapped_lines 返回光标所在的视觉行和列"""
+        matched_line = None
         for wl in wrapped_lines:
             if wl['char_start'] <= self.cursor_pos < wl['char_end']:
                 return wl['line_index'], self.cursor_pos - wl['char_start']
+            if self.cursor_pos == wl['char_end'] and self.cursor_pos != wl['char_start']:
+                matched_line = wl
+        if matched_line:
+            return matched_line['line_index'], len(matched_line['text'])
         if wrapped_lines:
             last = wrapped_lines[-1]
             return last['line_index'], self.cursor_pos - last['char_start']
@@ -1352,6 +1446,9 @@ class Input(Component):
         Args:
             context: 图形上下文
         """
+        if self.multiline:
+            return
+
         # ✅ 计算光标相对于显示文本起始位置的宽度（不包含 padding）
         # 在密码模式下，使用显示的圆点文本
         display_text = self._get_display_text()
@@ -1430,47 +1527,127 @@ class Input(Component):
             pass
     
     def _start_cursor_blink(self):
-        """启动光标闪烁"""
-        # 立即显示光标
         self.cursor_visible = True
-        
-        # 停止之前的定时器
-        self._stop_cursor_blink()
-        
-        # 创建新的定时器（500ms 切换一次）
-        parent = self.parent
-        while parent and not hasattr(parent, 'hwnd'):
-            parent = parent.parent
-        
-        if parent and hasattr(parent, 'wm') and hasattr(parent, 'hwnd'):
-            wm = parent.wm
-            # 使用窗口管理器的定时器接口
-            # ✅ 使用对象ID的低16位作为定时器ID（避免溢出）
-            timer_id = wm.set_timer(parent.hwnd, id(self) & 0xFFFF, 500)
-            if timer_id:
-                self._cursor_blink_timer = timer_id
-    
+        window = self.get_root_window()
+        if window and hasattr(window, 'animation_manager'):
+            window.animation_manager.register(self._cursor_anim)
+        self._cursor_anim.reset()
+        self._cursor_anim.forward()
+
     def _stop_cursor_blink(self):
-        """停止光标闪烁"""
-        if self._cursor_blink_timer is not None:
-            parent = self.parent
-            while parent and not hasattr(parent, 'hwnd'):
-                parent = parent.parent
-            
-            if parent and hasattr(parent, 'wm') and hasattr(parent, 'hwnd'):
-                wm = parent.wm
-                # 使用窗口管理器的定时器接口
-                wm.kill_timer(parent.hwnd, self._cursor_blink_timer)
-                self._cursor_blink_timer = None
-    
-    def on_timer(self, timer_id: int):
-        """✅ 组件自己的定时器回调（由Window转发）"""
-        if timer_id == self._cursor_blink_timer:
-            # 切换光标可见性
-            self.cursor_visible = not self.cursor_visible
-            # 触发重绘
+        self._cursor_anim.stop()
+        self.cursor_visible = False
+
+    def _on_cursor_blink_frame(self):
+        new_visible = self._cursor_anim.value <= 0.5
+        if new_visible != self.cursor_visible:
+            self.cursor_visible = new_visible
             self.request_repaint()
-    
+
+    def _on_scrollbar_scroll(self, offset: int):
+        self.scroll_offset_y = offset
+        if self._scrollbar:
+            self._scrollbar.notify_scroll_active()
+        self.request_repaint()
+
+    def _hit_scrollbar(self, rel_x: float, rel_y: float) -> bool:
+        sb_x = self.width - self._scrollbar.fixed_size - 3
+        sb_y = self.padding_y
+        sb_w = self._scrollbar.fixed_size
+        sb_h = self.height - self.padding_y * 2
+        return sb_x <= rel_x <= sb_x + sb_w and sb_y <= rel_y <= sb_y + sb_h
+
+    def _handle_scrollbar_click(self, rel_x: float, rel_y: float):
+        content_height = self._get_content_height()
+        visible_height = max(self.font_size, self.height - self.padding_y * 2)
+        max_scroll_y = max(0, content_height - visible_height)
+        if max_scroll_y <= 0:
+            return
+
+        thumb_height = max(self._scrollbar.min_thumb_size,
+            int(visible_height * visible_height / content_height))
+        track_height = visible_height
+
+        thumb_y = 0
+        if max_scroll_y > 0:
+            thumb_y = int(self.scroll_offset_y * (track_height - thumb_height) / max_scroll_y)
+
+        sb_x = self.width - self._scrollbar.fixed_size - 3
+        sb_y = self.padding_y
+        sb_rel_y = rel_y - sb_y
+
+        if 0 <= sb_rel_y < thumb_height:
+            self._is_scrollbar_dragging = True
+            window = self.get_root_window()
+            if window:
+                window.focus_manager.request_mouse_capture(self)
+            self._scrollbar_drag_start_offset = self.scroll_offset_y
+            self._scrollbar_drag_start_pos = rel_y
+        else:
+            available_track = track_height - thumb_height
+            if available_track > 0:
+                click_offset = max(0, min(sb_rel_y - thumb_height // 2, available_track))
+                ratio = click_offset / available_track
+                new_offset = int(ratio * max_scroll_y)
+                new_offset = max(0, min(new_offset, max_scroll_y))
+                self._auto_scroll_to_cursor = False
+                self.scroll_offset_y = new_offset
+                if self._scrollbar:
+                    self._scrollbar.notify_scroll_active()
+                self.request_repaint()
+
+    def _handle_scrollbar_drag(self, event):
+        if not hasattr(event, 'mouse') or not event.mouse:
+            return
+
+        abs_x, abs_y = self.get_absolute_position()
+        rel_y = event.mouse.y - abs_y
+
+        content_height = self._get_content_height()
+        visible_height = max(self.font_size, self.height - self.padding_y * 2)
+        max_scroll_y = max(0, content_height - visible_height)
+        if max_scroll_y <= 0:
+            return
+
+        thumb_height = max(self._scrollbar.min_thumb_size,
+            int(visible_height * visible_height / content_height))
+        track_height = visible_height
+        available_track = track_height - thumb_height
+
+        if available_track > 0:
+            delta = rel_y - self._scrollbar_drag_start_pos
+            scroll_ratio = delta / available_track
+            new_offset = self._scrollbar_drag_start_offset + int(scroll_ratio * max_scroll_y)
+            new_offset = max(0, min(new_offset, max_scroll_y))
+            if new_offset != self.scroll_offset_y:
+                self._auto_scroll_to_cursor = False
+                self.scroll_offset_y = new_offset
+                if self._scrollbar:
+                    self._scrollbar.notify_scroll_active()
+                self.request_repaint()
+
+    RESIZE_HANDLE_SIZE = 14
+
+    def _hit_resize_handle(self, rel_x: float, rel_y: float) -> bool:
+        sz = self.RESIZE_HANDLE_SIZE
+        return rel_x >= self.width - sz and rel_y >= self.height - sz
+
+    def _handle_resize_drag(self, event):
+        if not hasattr(event, 'mouse') or not event.mouse:
+            return
+        delta_y = event.mouse.y - self._resize_start_mouse_y
+        line_height = self._calc_line_height()
+        min_h = self.min_lines * line_height + self.padding_y * 2
+        new_height = max(min_h, self._resize_start_height + delta_y)
+        if self.max_lines > 0:
+            max_h = self.max_lines * line_height + self.padding_y * 2
+            new_height = min(new_height, max_h)
+        if new_height != self.height:
+            self.height = new_height
+            self._config_height = new_height
+            self.request_layout()
+            self.request_repaint()
+
     def _render_textarea(self, context, font, text_height, text_color_name, vertical_offset):
         """渲染多行文本区域"""
         full_text = self._get_text()
@@ -1498,7 +1675,10 @@ class Input(Component):
         cursor_line_index, cursor_col_index = self._get_cursor_visual_line_col(wrapped_lines)
 
         max_scroll_y = max(0, content_height - visible_height)
-        if cursor_line_index >= 0:
+        if self.cursor_pos != self._last_cursor_pos:
+            self._auto_scroll_to_cursor = True
+            self._last_cursor_pos = self.cursor_pos
+        if self._auto_scroll_to_cursor and cursor_line_index >= 0:
             cursor_y_top_px = cursor_line_index * line_height - self.scroll_offset_y
             if cursor_y_top_px < 0:
                 self.scroll_offset_y = cursor_line_index * line_height
@@ -1534,6 +1714,7 @@ class Input(Component):
             )
             context.draw_text(self.placeholder, placeholder_rect, font, placeholder_color)
         else:
+            draw_x = self.x + self.padding_x
             for i, wrapped_line in enumerate(wrapped_lines):
                 line_y = self.y + self.padding_y + i * line_height - self.scroll_offset_y
                 if line_y + line_height <= self.y:
@@ -1541,7 +1722,6 @@ class Input(Component):
                 if line_y >= self.y + self.height:
                     continue
 
-                draw_x = self.x + self.padding_x - self.scroll_offset_x
                 line_text = wrapped_line['text']
                 char_start = wrapped_line['char_start']
                 char_end = wrapped_line['char_end']
@@ -1559,7 +1739,7 @@ class Input(Component):
                             else:
                                 before_width = len(before_sel) * 10
                                 sel_width = len(sel_text) * 10
-                            sel_x = self.x + self.padding_x + before_width - self.scroll_offset_x
+                            sel_x = self.x + self.padding_x + before_width
                             clip_left = self.x + self.padding_x
                             clip_right = self.x + self.width - self.padding_x
                             visible_sel_x = max(sel_x, clip_left)
@@ -1568,19 +1748,13 @@ class Input(Component):
                                 sel_rect = Rect(visible_sel_x, line_y, visible_sel_w, line_height)
                                 context.draw_rectangle(sel_rect, fill_color=sel_color)
 
-                line_rect = Rect(draw_x, line_y, visible_width + self.scroll_offset_x, text_height)
+                line_rect = Rect(draw_x, line_y, visible_width, text_height)
                 context.draw_text(line_text, line_rect, font, text_color)
 
-        if max_scroll_y > 0:
-            thumb_h = max(12, visible_height * visible_height / content_height)
-            thumb_h = min(thumb_h, visible_height)
-            thumb_y = self.y + self.padding_y + (self.scroll_offset_y / max_scroll_y) * (visible_height - thumb_h)
-            thumb_x = self.x + self.width - self.padding_x // 2 - 2
-            thumb_w = 4
-            thumb_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.info)
-            thumb_color = Color(*thumb_color_rgb, 120)
-            thumb_rect = Rect(thumb_x, thumb_y, thumb_w, thumb_h)
-            context.draw_rectangle(thumb_rect, fill_color=thumb_color, radius=2)
+        if self._scrollbar:
+            self._scrollbar.update_scroll_state(
+                self.scroll_offset_y, max_scroll_y,
+                visible_height, content_height)
 
         if self.focused and self.cursor_visible and not self.readonly and not self.has_selection():
             visual_line_idx = min(cursor_line_index, len(wrapped_lines) - 1) if wrapped_lines else 0
@@ -1592,7 +1766,7 @@ class Input(Component):
             else:
                 cursor_width = len(text_before_cursor) * 10
 
-            cursor_x = self.x + self.padding_x + cursor_width - self.scroll_offset_x
+            cursor_x = self.x + self.padding_x + cursor_width
             cursor_y = self.y + self.padding_y + visual_line_idx * line_height - self.scroll_offset_y
 
             clip_left = self.x + self.padding_x
@@ -1602,6 +1776,24 @@ class Input(Component):
             cursor_rect = Rect(cursor_x, cursor_y, 2, line_height)
             cursor_color = Color.from_rgb(*DesignTokens.colors.to_rgb(DesignTokens.colors.primary))
             context.draw_rectangle(cursor_rect, fill_color=cursor_color)
+
+    def _render_scrollbar(self, context):
+        scrollbar_width = self._scrollbar.fixed_size
+        scrollbar_x = self.width - scrollbar_width - 3
+        scrollbar_y = self.padding_y
+        scrollbar_height = self.height - self.padding_y * 2
+        self._scrollbar.set_bounds_internal(
+            scrollbar_x, scrollbar_y, scrollbar_width, scrollbar_height)
+        orig_x, orig_y = self._scrollbar.x, self._scrollbar.y
+        self._scrollbar.x = self.x + orig_x
+        self._scrollbar.y = self.y + orig_y
+        self._scrollbar.render(context)
+        self._scrollbar.x, self._scrollbar.y = orig_x, orig_y
+
+    def find_component_at(self, x: float, y: float):
+        if not self.visible or not self.contains_point(x, y):
+            return None
+        return self
 
     def render(self, context: IGraphicsContext):
         """渲染输入框 - 全部使用逻辑像素，渲染层自动转换"""
@@ -1655,10 +1847,14 @@ class Input(Component):
         if self.multiline:
             self._render_textarea(context, font, text_height, text_color_name, vertical_offset)
             context.restore_clip()
+            if self._scrollbar:
+                self._render_scrollbar(context)
             if self.clearable and self._get_text():
                 self._draw_clear_button(context)
             if self.password_toggle and self.password:
                 self._draw_toggle_button(context)
+            if self.resizable:
+                self._draw_resize_handle(context)
             return
         
         visible_text = ""
@@ -1829,6 +2025,9 @@ class Input(Component):
         if self.password_toggle and self.password:
             self._draw_toggle_button(context)
 
+        if self.multiline and self.resizable:
+            self._draw_resize_handle(context)
+
     def _draw_clear_button(self, context):
         btn_size = self._btn_size()
         margin = self._btn_margin()
@@ -1901,6 +2100,20 @@ class Input(Component):
             ]
             context.draw_polygon(eye_points, border_color=icon_color, border_width=1.2)
 
+    def _draw_resize_handle(self, context):
+        sz = self.RESIZE_HANDLE_SIZE
+        rx = self.x + self.width - sz
+        ry = self.y + self.height - sz
+        handle_color = Color(60, 60, 60, 220) if self._resize_handle_hovered else Color(100, 100, 100, 180)
+        margin = 2
+        sz -= margin * 2
+        x0 = rx + margin
+        y0 = ry + margin
+        context.draw_line(
+            x0, y0 + sz, x0 + sz, y0,
+            color=handle_color,
+            width=2.0
+        )
 
 # 向后兼容：保留TextField别名
 TextField = Input
