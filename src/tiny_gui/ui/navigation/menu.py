@@ -23,6 +23,7 @@ class MenuItem:
         children: List['MenuItem'] = None,
         disabled: bool = False,
         divided: bool = False,
+        **extra
     ):
         self.key = key
         self.label = label
@@ -31,6 +32,78 @@ class MenuItem:
         self.disabled = disabled
         self.divided = divided
         self.expanded = False
+        self.extra = extra
+
+    @classmethod
+    def from_dict(cls, data: dict, key_field: str = "name", label_field: str = "title",
+                  icon_field: str = "icon", children_field: str = "children",
+                  disabled_field: str = "disabled", divided_field: str = "divided") -> 'MenuItem':
+        """
+        从字典创建 MenuItem，支持任意嵌套层级
+
+        Args:
+            data: 菜单项字典
+            key_field: key 字段名，默认 'name'
+            label_field: label 字段名，默认 'title'
+            icon_field: icon 字段名，默认 'icon'
+            children_field: children 字段名，默认 'children'
+            disabled_field: disabled 字段名，默认 'disabled'
+            divided_field: divided 字段名，默认 'divided'
+
+        Returns:
+            MenuItem 实例
+
+        Example:
+            MenuItem.from_dict({
+                'title': '计划管理',
+                'name': 'plan_manage',
+                'icon': '📋',
+                'children': [
+                    {'title': '子菜单', 'name': 'sub_menu'},
+                ],
+            })
+        """
+        known_fields = {key_field, label_field, icon_field, children_field, disabled_field, divided_field}
+        extra = {k: v for k, v in data.items() if k not in known_fields}
+
+        children = None
+        raw_children = data.get(children_field)
+        if raw_children:
+            children = [
+                cls.from_dict(
+                    child, key_field, label_field, icon_field, children_field, disabled_field, divided_field
+                )
+                for child in raw_children
+            ]
+
+        return cls(
+            key=str(data.get(key_field, "")),
+            label=str(data.get(label_field, "")),
+            icon=str(data.get(icon_field, "")),
+            children=children,
+            disabled=bool(data.get(disabled_field, False)),
+            divided=bool(data.get(divided_field, False)),
+            **extra
+        )
+
+    @classmethod
+    def from_list(cls, data_list: list, key_field: str = "name", label_field: str = "title",
+                  icon_field: str = "icon", children_field: str = "children",
+                  disabled_field: str = "disabled", divided_field: str = "divided") -> List['MenuItem']:
+        """
+        从字典列表批量创建 MenuItem
+
+        Args:
+            data_list: 菜单项字典列表
+            其余参数同 from_dict
+
+        Returns:
+            MenuItem 列表
+        """
+        return [
+            cls.from_dict(item, key_field, label_field, icon_field, children_field, disabled_field, divided_field)
+            for item in data_list
+        ]
 
 
 class SubMenu:
@@ -52,6 +125,7 @@ class Menu(Component):
     - 支持图标
 
     用法：
+        # 方式一：使用 MenuItem 对象
         Menu(
             items=[
                 MenuItem("home", "首页", icon="🏠"),
@@ -60,6 +134,29 @@ class Menu(Component):
                     MenuItem("user-role", "角色管理"),
                 ]),
                 MenuItem("settings", "系统设置", icon="⚙"),
+            ],
+            mode=MenuMode.INLINE,
+            on_select=lambda key: print(f"Selected: {key}"),
+        )
+
+        # 方式二：使用嵌套字典数据（不限层级深度）
+        Menu(
+            data=[
+                {
+                    'title': '首页',
+                    'name': 'home',
+                    'icon': '🏠',
+                },
+                {
+                    'title': '用户管理',
+                    'name': 'user',
+                    'icon': '👤',
+                    'children': [
+                        {'title': '用户列表', 'name': 'user-list'},
+                        {'title': '角色管理', 'name': 'user-role'},
+                        {'title': '权限设置', 'name': 'user-auth'},
+                    ],
+                },
             ],
             mode=MenuMode.INLINE,
             on_select=lambda key: print(f"Selected: {key}"),
@@ -96,6 +193,7 @@ class Menu(Component):
     def __init__(
         self,
         items: List[MenuItem] = None,
+        data: List[dict] = None,
         mode: Union[MenuMode, str] = MenuMode.VERTICAL,
         active_key: str = "",
         collapsed: bool = False,
@@ -105,7 +203,14 @@ class Menu(Component):
         **kwargs
     ):
         self._hovered_key = None
-        self._items = items or []
+
+        if items is not None:
+            self._items = items
+        elif data is not None:
+            self._items = MenuItem.from_list(data)
+        else:
+            self._items = []
+
         self._collapsed_width = collapsed_width
         self._on_select = on_select
         self._on_open_change = on_open_change
@@ -211,7 +316,7 @@ class Menu(Component):
                     item.expanded = not item.expanded
                     if self._on_open_change:
                         self._on_open_change(item.key, item.expanded)
-                    self.request_layout()
+                    self.request_repaint()
                 else:
                     self._active_key = item.key
                     if self._on_select:
@@ -267,10 +372,23 @@ class Menu(Component):
                 context.draw_rectangle(hover_rect, fill_color=Color(primary_rgb[0], primary_rgb[1], primary_rgb[2], 10))
 
             text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_primary if not item.disabled else DesignTokens.colors.text_secondary)
-            text_x = ix + (item_w - len(item.label) * 7) / 2
+            color_obj = Color.from_tuple(text_rgb)
+
+            if item.icon:
+                icon_w = DesignTokens.typography.FONT_SIZE_BASE + 4
+                label_w = len(item.label) * 7
+                total_w = icon_w + label_w + 4
+                start_x = ix + (item_w - total_w) / 2
+                icon_rect = Rect(start_x, iy + (self.height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+                                 icon_w, DesignTokens.typography.FONT_SIZE_BASE)
+                context.draw_text(item.icon, icon_rect, active_font if is_active else font, color_obj)
+                text_x = start_x + icon_w + 4
+            else:
+                text_x = ix + (item_w - len(item.label) * 7) / 2
+
             text_rect = Rect(text_x, iy + (self.height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
                              item_w - 8, DesignTokens.typography.FONT_SIZE_BASE)
-            context.draw_text(item.label, text_rect, active_font if is_active else font, Color.from_tuple(text_rgb))
+            context.draw_text(item.label, text_rect, active_font if is_active else font, color_obj)
 
     def _render_vertical(self, context: IGraphicsContext):
         bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
@@ -328,8 +446,14 @@ class Menu(Component):
                                   8, DesignTokens.typography.FONT_SIZE_BASE)
                 context.draw_text(item.label[0], label_rect, use_font, Color.from_tuple(text_rgb))
             else:
-                label_rect = Rect(self.x + indent, iy + (item_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
-                                  self.width - indent - 20, DesignTokens.typography.FONT_SIZE_BASE)
+                label_x = self.x + indent
+                if item.icon:
+                    icon_rect = Rect(label_x, iy + (item_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+                                     DesignTokens.typography.FONT_SIZE_BASE + 4, DesignTokens.typography.FONT_SIZE_BASE)
+                    context.draw_text(item.icon, icon_rect, use_font, Color.from_tuple(text_rgb))
+                    label_x += DesignTokens.typography.FONT_SIZE_BASE + 8
+                label_rect = Rect(label_x, iy + (item_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+                                  self.width - label_x - 20, DesignTokens.typography.FONT_SIZE_BASE)
                 context.draw_text(item.label, label_rect, use_font, Color.from_tuple(text_rgb))
 
                 if item.children and self._mode == MenuMode.INLINE:
