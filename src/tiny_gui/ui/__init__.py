@@ -51,6 +51,7 @@ from .feedback import (
     Message, Spinner, Loading, SimpleLoading, DotLoading, Modal, Dialog,
     Tooltip, Popover, Drawer,
     Notification, NotificationItem, Alert,
+    Console, ConsoleLine,
 )
 from .control_flow import Show, Match, ForEach, Visible
 from .shortcuts import Shortcut, Shortcuts, Actions
@@ -96,6 +97,7 @@ __all__ = [
     'Message', 'Spinner', 'Loading', 'SimpleLoading', 'DotLoading', 'Modal', 'Dialog',
     'Tooltip', 'Popover', 'Drawer',
     'Notification', 'NotificationItem', 'Alert',
+    'Console', 'ConsoleLine',
 
     # 路由组件
     'RouterView',

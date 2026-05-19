@@ -27,6 +27,7 @@ from .popover import Popover
 from .drawer import Drawer
 from .notification import Notification, NotificationItem
 from .alert import Alert
+from .console import Console, ConsoleLine
 
 __all__ = [
     'Message',
@@ -42,4 +43,6 @@ __all__ = [
     'Notification',
     'NotificationItem',
     'Alert',
+    'Console',
+    'ConsoleLine',
 ]
