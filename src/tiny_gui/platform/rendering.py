@@ -52,6 +52,14 @@ class Color:
     @classmethod
     def from_rgb(cls, r: int, g: int, b: int) -> 'Color':
         return cls(r, g, b, 255)
+
+    @classmethod
+    def from_rgba(cls, r: int, g: int, b: int, a: int = 255) -> 'Color':
+        return cls(r, g, b, a)
+
+    @classmethod
+    def from_hex(cls, hex: str) -> 'Color':
+        return cls(int(hex[1:3], 16), int(hex[3:5], 16), int(hex[5:7], 16))
     
     @classmethod
     def from_tuple(cls, rgb: Tuple[int, int, int]) -> 'Color':

@@ -147,12 +147,12 @@ class Checkbox(Component):
         self.request_repaint()
 
     def _handle_mouse_down(self, event):
-        if self._enabled:
+        if self.enabled:
             self._pressed = True
             self.request_repaint()
 
     def _handle_mouse_up(self, event):
-        if self._enabled and self._pressed:
+        if self.enabled and self._pressed:
             self._pressed = False
             self._toggle()
             self.request_repaint()
@@ -195,7 +195,7 @@ class Checkbox(Component):
 
         border_radius = DesignTokens.border_radius.RADIUS_SMALL if hasattr(DesignTokens.border_radius, 'RADIUS_SMALL') else 2
 
-        if not self._enabled:
+        if not self.enabled:
             bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)
             border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
             check_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
@@ -233,7 +233,7 @@ class Checkbox(Component):
             label_y = self.y + (self.height - self.font_size) / 2
             font = Font(size=self.font_size, weight=400)
 
-            if not self._enabled:
+            if not self.enabled:
                 text_color_hex = DesignTokens.colors.text_secondary
             else:
                 text_color_hex = DesignTokens.colors.text_regular

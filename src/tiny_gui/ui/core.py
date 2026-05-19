@@ -832,8 +832,8 @@ class Component:
         self._absolute_y = abs_y
         self._absolute_dirty = False
 
-        # 递归更新所有子组件
-        for child in self.children:
+        # 递归更新所有子组件（包括虚拟子组件）
+        for child in self.all_children:
             child.update_absolute_position()
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:

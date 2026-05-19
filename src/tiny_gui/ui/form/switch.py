@@ -143,7 +143,7 @@ class Switch(Component):
         return self._SIZE_CONFIG[self._size]['font_size']
 
     def _handle_mouse_enter(self, event):
-        if self._enabled:
+        if self.enabled:
             self._hovered = True
             self.set_cursor(CursorType.HAND)
             self.request_repaint()
@@ -155,12 +155,12 @@ class Switch(Component):
         self.request_repaint()
 
     def _handle_mouse_down(self, event):
-        if self._enabled:
+        if self.enabled:
             self._pressed = True
             self.request_repaint()
 
     def _handle_mouse_up(self, event):
-        if self._enabled and self._pressed:
+        if self.enabled and self._pressed:
             self._pressed = False
             self._value = not self._value
             if self._on_change:
@@ -194,7 +194,7 @@ class Switch(Component):
         thumb = self.thumb_size
         track_y = self.y + (self.height - sh) / 2
 
-        if not self._enabled:
+        if not self.enabled:
             if self._value:
                 track_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
                 track_rgb = tuple(int(c * 0.5) for c in track_rgb)

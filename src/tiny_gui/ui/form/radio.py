@@ -180,7 +180,7 @@ class Radio(Component):
         self.request_repaint()
 
     def _handle_mouse_enter(self, event):
-        if self._enabled:
+        if self.enabled:
             self._hovered = True
             self.set_cursor(CursorType.HAND)
             self.request_repaint()
@@ -192,12 +192,12 @@ class Radio(Component):
         self.request_repaint()
 
     def _handle_mouse_down(self, event):
-        if self._enabled:
+        if self.enabled:
             self._pressed = True
             self.request_repaint()
 
     def _handle_mouse_up(self, event):
-        if self._enabled and self._pressed:
+        if self.enabled and self._pressed:
             self._pressed = False
             if not self._checked:
                 self._checked = True
@@ -234,7 +234,7 @@ class Radio(Component):
         cy = self.y + dot_y + dot / 2
         radius = dot / 2
 
-        if not self._enabled:
+        if not self.enabled:
             border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
             fill_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)
             inner_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)

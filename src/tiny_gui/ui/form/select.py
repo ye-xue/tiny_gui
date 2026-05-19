@@ -187,7 +187,7 @@ class Select(Component):
         return self._SIZE_CONFIG[self._size]['max_visible_items']
 
     def _handle_mouse_enter(self, event):
-        if self._enabled:
+        if self.enabled:
             self._hovered = True
             self.set_cursor(CursorType.HAND)
             self.request_repaint()
@@ -199,7 +199,7 @@ class Select(Component):
         self.request_repaint()
 
     def _handle_mouse_down(self, event):
-        if not self._enabled:
+        if not self.enabled:
             return
 
         if not hasattr(event, 'mouse') or not event.mouse:
@@ -233,7 +233,7 @@ class Select(Component):
         self.request_repaint()
 
     def _handle_mouse_move(self, event):
-        if not self._dropdown_open or not self._enabled:
+        if not self._dropdown_open or not self.enabled:
             return
         if not hasattr(event, 'mouse') or not event.mouse:
             return
@@ -250,7 +250,7 @@ class Select(Component):
                     self.request_repaint()
 
     def _handle_key_down(self, event):
-        if not self._enabled:
+        if not self.enabled:
             return
 
         if hasattr(event, 'key_data') and event.key_data:

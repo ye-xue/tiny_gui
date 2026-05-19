@@ -189,7 +189,7 @@ class Slider(Component):
         return self._min_val + ratio * (self._max_val - self._min_val)
 
     def _handle_mouse_enter(self, event):
-        if self._enabled:
+        if self.enabled:
             self._hovered = True
             self.set_cursor(CursorType.HAND)
             self.request_repaint()
@@ -201,7 +201,7 @@ class Slider(Component):
         self.request_repaint()
 
     def _handle_mouse_down(self, event):
-        if not self._enabled or not hasattr(event, 'mouse') or not event.mouse:
+        if not self.enabled or not hasattr(event, 'mouse') or not event.mouse:
             return
 
         abs_x, abs_y = self.get_absolute_position()
@@ -222,7 +222,7 @@ class Slider(Component):
         self.request_repaint()
 
     def _handle_mouse_move(self, event):
-        if not self._dragging or not self._enabled:
+        if not self._dragging or not self.enabled:
             return
         if not hasattr(event, 'mouse') or not event.mouse:
             return
@@ -267,7 +267,7 @@ class Slider(Component):
         thumb_y = self.y + self.height / 2
         thumb = self.thumb_size
 
-        if not self._enabled:
+        if not self.enabled:
             track_bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
             track_fill_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
             thumb_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_base)

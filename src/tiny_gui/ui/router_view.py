@@ -2,9 +2,9 @@
 路由视图组件 - 用于在窗口中显示当前路由的页面
 """
 
-from typing import Any, Optional
+from typing import Any, Optional, Tuple
 from ..core import Router, RouteRecord
-from .core import Component
+from .core import Component, BoxConstraints
 from .layouts import Column
 
 
@@ -56,6 +56,9 @@ class RouterView(Component):
             route_record: 新的路由记录
         """
         self.current_route = route_record
+        
+        # ✅ 保存旧组件引用（用于生命周期管理）
+        old_component = self.current_component
         
         # 获取组件（可能是类、函数或实例）
         component_class = route_record.config.component if route_record.config else None
@@ -125,12 +128,20 @@ class RouterView(Component):
         else:
             self.current_component = None
         
+        # ✅ 卸载旧组件（生命周期管理）
+        if old_component is not None and isinstance(old_component, Component):
+            old_component.unmount()
+        
+        # ✅ 将新组件连接到组件树：设置parent引用
+        if self.current_component and isinstance(self.current_component, Component):
+            self.current_component.parent = self
+        
         # ✅ 重新注册新组件的事件（all_children已包含virtual_children）
         wm = self.get_window_manager()
         if wm and self.current_component:
             self._register_component_events(self.current_component, wm)
         
-        # 标记需要重新布局 and 重新渲染
+        # ✅ 标记需要重新布局 and 重新渲染
         self.request_layout()  # ← 已包含 _trigger_repaint()
     
     def _register_component_events(self, component, window_manager):
@@ -142,6 +153,24 @@ class RouterView(Component):
         if hasattr(component, 'children'):
             for child in component.children:
                 self._register_component_events(child, window_manager)
+    
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        """布局当前路由组件"""
+        self.width = max(constraints.min_width, min(constraints.max_width, constraints.max_width))
+        self.height = max(constraints.min_height, min(constraints.max_height, constraints.max_height))
+        
+        if self.current_component and isinstance(self.current_component, Component):
+            child_constraints = BoxConstraints(
+                min_width=0,
+                max_width=self.width,
+                min_height=0,
+                max_height=self.height,
+            )
+            child_w, child_h = self.current_component.layout(child_constraints)
+            # ✅ 设置当前组件的边界，使其在RouterView内的相对位置为(0,0)
+            self.current_component.set_bounds_internal(0, 0, child_w, child_h)
+        
+        return (self.width, self.height)
     
     def render(self, context):
         """渲染当前路由的组件"""
@@ -155,11 +184,16 @@ class RouterView(Component):
         if self.current_component:
             # 如果当前组件是Component类型，直接渲染
             if isinstance(self.current_component, Component):
-                self.current_component.x = self.x
-                self.current_component.y = self.y
-                self.current_component.width = self.width
-                self.current_component.height = self.height
+                # 更新绝对坐标
+                orig_x, orig_y = self.current_component.x, self.current_component.y
+                self.current_component._absolute_x = self._absolute_x + orig_x
+                self.current_component._absolute_y = self._absolute_y + orig_y
+                self.current_component._absolute_dirty = False
+                self.current_component.x = self.current_component._absolute_x
+                self.current_component.y = self.current_component._absolute_y
                 self.current_component.render(context)
+                self.current_component.x = orig_x
+                self.current_component.y = orig_y
             else:
                 # 如果是其他类型（比如有render方法的类），调用其render方法
                 if hasattr(self.current_component, 'render'):
