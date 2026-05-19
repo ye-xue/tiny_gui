@@ -60,7 +60,7 @@ class Scrollbar(Component):
 
         self.saved_viewport_size = 0
 
-        self.fixed_size = 6
+        self.fixed_size = 12
         self.min_thumb_size = 20
         self.hovered = False
         self.track_hovered = False
