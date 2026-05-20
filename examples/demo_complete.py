@@ -49,8 +49,7 @@ def create_console():
 
 
 class HomePage(Column):
-    def __init__(self, router=None, console=None, **kwargs):
-        self.router = router
+    def __init__(self, console=None, **kwargs):
         self.console = console
         super().__init__(
             children=[
@@ -165,13 +164,13 @@ class HomePage(Column):
                 text=f"[{_timestamp()}] 🧭 从首页导航到 {path}",
                 type=ComponentType.INFO,
             )
-        if self.router:
-            self.router.push(path)
+        router = self.get_router()
+        if router:
+            router.push(path)
 
 
 class DashboardPage(Column):
-    def __init__(self, router=None, console=None, **kwargs):
-        self.router = router
+    def __init__(self, console=None, **kwargs):
         self.console = console
         self._progress_val = 68
 
@@ -362,8 +361,9 @@ class DashboardPage(Column):
                 text=f"[{_timestamp()}] 🧭 从仪表盘导航到 {path}",
                 type=ComponentType.INFO,
             )
-        if self.router:
-            self.router.push(path)
+        router = self.get_router()
+        if router:
+            router.push(path)
 
     def _refresh(self):
         self._progress_val = (self._progress_val + 3) % 101
@@ -376,8 +376,7 @@ class DashboardPage(Column):
 
 
 class UsersPage(Column):
-    def __init__(self, router=None, console=None, **kwargs):
-        self.router = router
+    def __init__(self, console=None, **kwargs):
         self.console = console
         self._users = [
             {"id": 1, "name": "张三", "email": "zhangsan@example.com", "role": "管理员", "status": "启用"},
@@ -467,8 +466,9 @@ class UsersPage(Column):
                 text=f"[{_timestamp()}] 🧭 从用户管理导航到 {path}",
                 type=ComponentType.INFO,
             )
-        if self.router:
-            self.router.push(path)
+        router = self.get_router()
+        if router:
+            router.push(path)
 
     def _add_user(self):
         names = ["陈八", "周九", "吴十", "郑十一", "王十二"]
@@ -526,8 +526,7 @@ class UsersPage(Column):
 
 
 class SettingsPage(Column):
-    def __init__(self, router=None, console=None, **kwargs):
-        self.router = router
+    def __init__(self, console=None, **kwargs):
         self.console = console
         self._notify_on = True
         self._sound_on = False
@@ -691,8 +690,9 @@ class SettingsPage(Column):
                 text=f"[{_timestamp()}] 🧭 从设置导航到 {path}",
                 type=ComponentType.INFO,
             )
-        if self.router:
-            self.router.push(path)
+        router = self.get_router()
+        if router:
+            router.push(path)
 
     def _on_notify_change(self, value):
         self._notify_on = value
@@ -759,8 +759,7 @@ class SettingsPage(Column):
 
 
 class AboutPage(Column):
-    def __init__(self, router=None, console=None, **kwargs):
-        self.router = router
+    def __init__(self, console=None, **kwargs):
         self.console = console
 
         super().__init__(
@@ -896,8 +895,9 @@ class AboutPage(Column):
                 text=f"[{_timestamp()}] 🧭 从关于页面导航到 {path}",
                 type=ComponentType.INFO,
             )
-        if self.router:
-            self.router.push(path)
+        router = self.get_router()
+        if router:
+            router.push(path)
 
     def _open_github(self):
         if self.console:
@@ -912,11 +912,11 @@ def create_app():
     console = create_console()
     router = Router()
 
-    router.add_route("/", lambda router=None: HomePage(router=router, console=console), name="home")
-    router.add_route("/dashboard", lambda router=None: DashboardPage(router=router, console=console), name="dashboard")
-    router.add_route("/users", lambda router=None: UsersPage(router=router, console=console), name="users")
-    router.add_route("/settings", lambda router=None: SettingsPage(router=router, console=console), name="settings")
-    router.add_route("/about", lambda router=None: AboutPage(router=router, console=console), name="about")
+    router.add_route("/", lambda: HomePage(console=console), name="home")
+    router.add_route("/dashboard", lambda: DashboardPage(console=console), name="dashboard")
+    router.add_route("/users", lambda: UsersPage(console=console), name="users")
+    router.add_route("/settings", lambda: SettingsPage(console=console), name="settings")
+    router.add_route("/about", lambda: AboutPage(console=console), name="about")
 
     router_view = RouterView(router)
 

@@ -24,15 +24,17 @@ class RouteConfig:
     meta: Dict[str, Any] = field(default_factory=dict)  # 元数据
     before_enter: Optional[Callable] = None  # 进入前守卫
     before_leave: Optional[Callable] = None  # 离开前守卫
+    children: List['RouteConfig'] = field(default_factory=list)  # 子路由
 
 
 @dataclass
 class RouteRecord:
     """路由记录（匹配后的路由）"""
-    path: str  # 实际路径
+    path: str  # 实际完整路径
     params: Dict[str, str] = field(default_factory=dict)  # 路由参数
     query: Dict[str, str] = field(default_factory=dict)  # 查询参数
     config: Optional[RouteConfig] = None  # 路由配置
+    children: List['RouteRecord'] = field(default_factory=list)  # 子路由匹配记录
 
 
 class Router:
@@ -58,13 +60,15 @@ class Router:
         self._routes: Dict[str, RouteConfig] = {}  # 路径 -> 配置
         self._named_routes: Dict[str, RouteConfig] = {}  # 名称 -> 配置
         self._current_route: Optional[RouteRecord] = None
-        self._history: List[RouteRecord] = []  # 历史记录
+        self._matched_routes: List[RouteRecord] = []  # 嵌套匹配链（从根到叶）
+        self._history: List[List[RouteRecord]] = []  # 历史记录（每项是完整匹配链）
         self._on_navigate: Optional[Callable] = None  # 导航回调
     
     def add_route(self, path: str, component: Any, name: str = "", 
                   meta: Dict[str, Any] = None,
                   before_enter: Optional[Callable] = None,
-                  before_leave: Optional[Callable] = None):
+                  before_leave: Optional[Callable] = None,
+                  children: List[Any] = None):
         """
         添加路由
         
@@ -75,20 +79,46 @@ class Router:
             meta: 元数据
             before_enter: 进入前守卫函数
             before_leave: 离开前守卫函数
+            children: 子路由列表，每项可以是：
+                - RouteConfig 对象
+                - (path, component) 元组
+                - {'path': '...', 'component': ..., ...} 字典
         """
+        normalized_children = [self._normalize_child(c) for c in (children or [])]
+        
         config = RouteConfig(
             path=path,
             component=component,
             name=name,
             meta=meta or {},
             before_enter=before_enter,
-            before_leave=before_leave
+            before_leave=before_leave,
+            children=normalized_children,
         )
         
         self._routes[path] = config
         
         if name:
             self._named_routes[name] = config
+    
+    @staticmethod
+    def _normalize_child(child: Any) -> 'RouteConfig':
+        """将子路由条目统一转换为 RouteConfig"""
+        if isinstance(child, RouteConfig):
+            return child
+        if isinstance(child, tuple) and len(child) >= 2:
+            return RouteConfig(path=child[0], component=child[1])
+        if isinstance(child, dict):
+            return RouteConfig(
+                path=child.get('path', ''),
+                component=child.get('component'),
+                name=child.get('name', ''),
+                meta=child.get('meta', {}),
+                before_enter=child.get('before_enter'),
+                before_leave=child.get('before_leave'),
+                children=[Router._normalize_child(c) for c in child.get('children', [])],
+            )
+        raise TypeError(f"Invalid child route format: {type(child)}")
     
     def push(self, path: str, query: Dict[str, str] = None):
         """
@@ -108,35 +138,37 @@ class Router:
             path_part = path
             parsed_query = query or {}
         
-        # 匹配路由
-        route_record = self._match_route(path_part, parsed_query)
+        # 匹配路由（嵌套匹配）
+        matched_routes = self._match_routes(path_part, parsed_query)
         
-        if not route_record:
+        if not matched_routes:
             logger.warning("[Router] Warning: No match for path '%s'", path_part)
             return False
         
-        # 执行离开前守卫
+        # 执行离开前守卫（最外层当前路由）
         if self._current_route and self._current_route.config:
             before_leave = self._current_route.config.before_leave
             if before_leave:
-                if not before_leave(self._current_route, route_record):
+                if not before_leave(self._current_route, matched_routes[0]):
                     return False
         
-        # 执行进入前守卫
-        if route_record.config and route_record.config.before_enter:
-            if not route_record.config.before_enter(route_record, self._current_route):
-                return False
+        # 执行进入前守卫（匹配链中每个路由）
+        for record in matched_routes:
+            if record.config and record.config.before_enter:
+                if not record.config.before_enter(record, self._current_route):
+                    return False
         
-        # 保存当前路由到历史
-        if self._current_route:
-            self._history.append(self._current_route)
+        # 保存当前匹配链到历史
+        if self._matched_routes:
+            self._history.append(self._matched_routes)
         
-        # 更新当前路由
-        self._current_route = route_record
+        # 更新当前匹配链
+        self._matched_routes = matched_routes
+        self._current_route = matched_routes[-1]  # 最深层
         
         # 触发导航回调
         if self._on_navigate:
-            self._on_navigate(route_record)
+            self._on_navigate(self._current_route)
         
         logger.debug("[Router] Navigated to: %s", path)
         return True
@@ -147,21 +179,23 @@ class Router:
             logger.debug("[Router] No history to go back")
             return False
         
-        previous_route = self._history.pop()
+        previous_matched = self._history.pop()
         
         # 执行离开前守卫
         if self._current_route and self._current_route.config:
             before_leave = self._current_route.config.before_leave
             if before_leave:
-                if not before_leave(self._current_route, previous_route):
+                if not before_leave(self._current_route, previous_matched[-1]):
                     return False
         
         # 执行进入前守卫
-        if previous_route.config and previous_route.config.before_enter:
-            if not previous_route.config.before_enter(previous_route, self._current_route):
-                return False
+        for record in previous_matched:
+            if record.config and record.config.before_enter:
+                if not record.config.before_enter(record, self._current_route):
+                    return False
         
-        self._current_route = previous_route
+        self._matched_routes = previous_matched
+        self._current_route = previous_matched[-1]
         
         if self._on_navigate:
             self._on_navigate(self._current_route)
@@ -188,9 +222,9 @@ class Router:
             parsed_query = query or {}
         
         # 匹配路由
-        route_record = self._match_route(path_part, parsed_query)
+        matched_routes = self._match_routes(path_part, parsed_query)
         
-        if not route_record:
+        if not matched_routes:
             logger.warning("[Router] Warning: No match for path '%s'", path_part)
             return False
         
@@ -198,25 +232,31 @@ class Router:
         if self._current_route and self._current_route.config:
             before_leave = self._current_route.config.before_leave
             if before_leave:
-                if not before_leave(self._current_route, route_record):
+                if not before_leave(self._current_route, matched_routes[0]):
                     return False
         
-        if route_record.config and route_record.config.before_enter:
-            if not route_record.config.before_enter(route_record, self._current_route):
-                return False
+        for record in matched_routes:
+            if record.config and record.config.before_enter:
+                if not record.config.before_enter(record, self._current_route):
+                    return False
         
         # 直接替换，不添加到历史
-        self._current_route = route_record
+        self._matched_routes = matched_routes
+        self._current_route = matched_routes[-1]
         
         if self._on_navigate:
-            self._on_navigate(route_record)
+            self._on_navigate(self._current_route)
         
         logger.debug("[Router] Replaced to: %s", path)
         return True
     
     def get_current_route(self) -> Optional[RouteRecord]:
-        """获取当前路由"""
+        """获取当前路由（最深层匹配）"""
         return self._current_route
+    
+    def get_matched_routes(self) -> List[RouteRecord]:
+        """获取当前完整的嵌套匹配链（从根到叶）"""
+        return self._matched_routes.copy()
     
     def get_current_component(self) -> Optional[Any]:
         """获取当前路由的组件"""
@@ -280,68 +320,104 @@ class Router:
         """
         self._fallback_component = fallback_component
     
-    def _match_route(self, path: str, query: Dict[str, str]) -> Optional[RouteRecord]:
+    def _match_routes(self, path: str, query: Dict[str, str]) -> List[RouteRecord]:
         """
-        匹配路由
+        匹配路由（支持嵌套），返回从根到叶的匹配链
         
         Args:
-            path: 路径
+            path: 完整路径，如 '/user/123/profile'
             query: 查询参数
             
         Returns:
-            匹配的路由记录，未匹配返回None
+            匹配链列表，如 [UserRecord, ProfileRecord]
         """
-        # 精确匹配
-        if path in self._routes:
-            config = self._routes[path]
-            return RouteRecord(
-                path=path,
-                params={},
-                query=query,
-                config=config
-            )
-        
-        # 参数化路由匹配（如 /user/:id）
-        for route_path, config in self._routes.items():
-            params = self._match_parametric_route(route_path, path)
-            if params is not None:
-                return RouteRecord(
-                    path=path,
-                    params=params,
-                    query=query,
-                    config=config
-                )
-        
-        return None
+        segments = [s for s in path.strip('/').split('/') if s]
+        return self._match_segments(segments, list(self._routes.values()), query, path)
     
-    def _match_parametric_route(self, pattern: str, path: str) -> Optional[Dict[str, str]]:
+    def _match_segments(
+        self,
+        segments: List[str],
+        routes: List[RouteConfig],
+        query: Dict[str, str],
+        full_path: str,
+    ) -> List[RouteRecord]:
         """
-        匹配参数化路由
+        递归匹配路径段
         
         Args:
-            pattern: 路由模式，如 '/user/:id'
-            path: 实际路径，如 '/user/123'
+            segments: 剩余待匹配的路径段
+            routes: 当前层级的路由配置列表
+            query: 查询参数
+            full_path: 完整原始路径（用于记录）
             
         Returns:
-            参数字典，未匹配返回None
+            从当前层级到最深层的匹配链
         """
-        pattern_parts = pattern.strip('/').split('/')
-        path_parts = path.strip('/').split('/')
+        for config in routes:
+            # 将路由路径分割为段
+            route_segments = [s for s in config.path.strip('/').split('/') if s]
+            
+            # 尝试从 segments 开头匹配 route_segments
+            result = self._match_segment_list(segments, route_segments)
+            if result is None:
+                continue
+            
+            matched_count, params = result
+            remaining = segments[matched_count:]
+            
+            record = RouteRecord(
+                path=full_path,
+                params=params,
+                query=query,
+                config=config,
+            )
+            
+            # 如果还有剩余路径段且路由有子路由，继续递归
+            if remaining and config.children:
+                child_chain = self._match_segments(
+                    remaining,
+                    config.children,
+                    query,
+                    full_path,
+                )
+                if child_chain:
+                    record.children = child_chain
+                    return [record] + child_chain
+                # 子路由未匹配，返回当前记录（剩余路径段被忽略）
+            
+            record.children = []
+            return [record]
         
-        if len(pattern_parts) != len(path_parts):
+        return []
+    
+    def _match_segment_list(
+        self,
+        path_segments: List[str],
+        route_segments: List[str],
+    ) -> Optional[tuple]:
+        """
+        尝试用 route_segments 匹配 path_segments 的开头部分
+        
+        Args:
+            path_segments: 实际路径段
+            route_segments: 路由模式段
+            
+        Returns:
+            (匹配的段数, 参数字典) 或 None
+        """
+        if len(route_segments) > len(path_segments):
             return None
         
         params = {}
-        for pattern_part, path_part in zip(pattern_parts, path_parts):
-            if pattern_part.startswith(':'):
-                # 参数部分
-                param_name = pattern_part[1:]
-                params[param_name] = path_part
-            elif pattern_part != path_part:
-                # 不匹配
+        for i, route_seg in enumerate(route_segments):
+            path_seg = path_segments[i]
+            if route_seg.startswith(':'):
+                param_name = route_seg[1:]
+                params[param_name] = path_seg
+            elif route_seg != path_seg:
                 return None
         
-        return params
+        return (len(route_segments), params)
     
     def _parse_query_string(self, query_string: str) -> Dict[str, str]:
         """

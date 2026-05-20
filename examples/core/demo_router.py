@@ -7,7 +7,7 @@
 3. 查询参数
 4. 路由守卫
 5. 命名路由
-6. 嵌套布局
+6. 嵌套路由（RouterView 嵌套）
 7. 历史记录管理
 """
 
@@ -27,18 +27,7 @@ from tiny_gui.theme import DesignTokens
 class HomePage(Column):
     """首页"""
     
-    def __init__(self, router=None, **kwargs):
-        self.router = router
-        
-        # 检查 router 是否可用
-        if not router:
-            super().__init__(
-                children=[Text(text="❌ 错误: Router 未初始化", font_size=20, type="danger")],
-                spacing=20,
-                padding=40
-            )
-            return
-        
+    def __init__(self, **kwargs):
         super().__init__(
             children=[
                 Text(text="🏠 首页", font_size=28, bold=True),
@@ -57,7 +46,7 @@ class HomePage(Column):
                             text="📄 关于页面",
                             type="primary",
                             height=40,
-                            on_click=lambda: router.push('/about')
+                            on_click=lambda: self.get_router().push('/about')
                         ),
                         SizedBox(height=10),
                         
@@ -65,7 +54,7 @@ class HomePage(Column):
                             text="👤 用户列表",
                             type="success",
                             height=40,
-                            on_click=lambda: router.push('/users')
+                            on_click=lambda: self.get_router().push('/users')
                         ),
                         SizedBox(height=10),
                         
@@ -73,7 +62,15 @@ class HomePage(Column):
                             text="🔍 搜索页面（带查询参数）",
                             type="info",
                             height=40,
-                            on_click=lambda: router.push('/search?q=tiny+gui&page=1')
+                            on_click=lambda: self.get_router().push('/search?q=tiny+gui&page=1')
+                        ),
+                        SizedBox(height=10),
+                        
+                        Button(
+                            text="🪆 嵌套路由（RouterView 嵌套）",
+                            type="primary",
+                            height=40,
+                            on_click=lambda: self.get_router().push('/nested/1')
                         ),
                         SizedBox(height=10),
                         
@@ -81,7 +78,7 @@ class HomePage(Column):
                             text="🔐 受保护页面（需要登录）",
                             type="warning",
                             height=40,
-                            on_click=lambda: router.push('/protected')
+                            on_click=lambda: self.get_router().push('/protected')
                         ),
                         SizedBox(height=10),
                         
@@ -106,18 +103,7 @@ class HomePage(Column):
 class AboutPage(Column):
     """关于页面"""
     
-    def __init__(self, router=None, **kwargs):
-        self.router = router
-        
-        # 检查 router 是否可用
-        if not router:
-            super().__init__(
-                children=[Text(text="❌ 错误: Router 未初始化", font_size=20, type="danger")],
-                spacing=20,
-                padding=40
-            )
-            return
-        
+    def __init__(self, **kwargs):
         super().__init__(
             children=[
                 Text(text="ℹ️ 关于页面", font_size=28, bold=True),
@@ -150,7 +136,7 @@ class AboutPage(Column):
                     text="← 返回首页",
                     type="default",
                     height=40,
-                    on_click=lambda: router.back()
+                    on_click=lambda: self.get_router().back()
                 )
             ],
             spacing=20,
@@ -161,18 +147,7 @@ class AboutPage(Column):
 class UsersPage(Column):
     """用户列表页 - 演示参数化路由"""
     
-    def __init__(self, router=None, **kwargs):
-        self.router = router
-        
-        # 检查 router 是否可用
-        if not router:
-            super().__init__(
-                children=[Text(text="❌ 错误: Router 未初始化", font_size=20, type="danger")],
-                spacing=20,
-                padding=40
-            )
-            return
-        
+    def __init__(self, **kwargs):
         # 模拟用户数据
         self.users = [
             {'id': 1, 'name': 'Alice', 'email': 'alice@example.com'},
@@ -186,7 +161,7 @@ class UsersPage(Column):
                 text=f"👤 {user['name']} (ID: {user['id']})",
                 type="primary",
                 height=40,
-                on_click=lambda uid=user['id']: router.push(f'/user/{uid}')
+                on_click=lambda uid=user['id']: self.get_router().push(f'/user/{uid}')
             )
             user_buttons.append(btn)
             user_buttons.append(SizedBox(height=10))
@@ -207,7 +182,7 @@ class UsersPage(Column):
                     text="← 返回首页",
                     type="default",
                     height=40,
-                    on_click=lambda: router.back()
+                    on_click=lambda: self.get_router().back()
                 )
             ],
             spacing=20,
@@ -215,21 +190,157 @@ class UsersPage(Column):
         )
 
 
+# ==================== 嵌套路由页面 ====================
+
+class UserNestedPage(Column):
+    """
+    用户页面（嵌套路由父级 /nested/:id）
+
+    内部包含一个 RouterView（深度=1），用于渲染子路由。
+    嵌套 RouterView 不需要传 router 参数，自动从父 RouterView 继承。
+    """
+    _child_view: RouterView
+
+    def __init__(self, id=None, **kwargs):
+        self._child_view = RouterView()
+
+        super().__init__(
+            children=[
+                Text(text=f"🪆 嵌套路由 - 用户 {id}", font_size=24, bold=True),
+                SizedBox(height=6),
+                Text(text="下方为嵌套 RouterView（深度=1）渲染的子页面", font_size=12),
+                SizedBox(height=16),
+
+                Row(
+                    children=[
+                        Button(
+                            text="资料",
+                            type="primary",
+                            height=32,
+                            on_click=lambda: self.get_router().push(f'/nested/{id}/profile')
+                        ),
+                        SizedBox(width=8),
+                        Button(
+                            text="设置",
+                            height=32,
+                            on_click=lambda: self.get_router().push(f'/nested/{id}/settings')
+                        ),
+                        SizedBox(width=8),
+                        Button(
+                            text="文章",
+                            type="success",
+                            height=32,
+                            on_click=lambda: self.get_router().push(f'/nested/{id}/posts')
+                        ),
+                    ]
+                ),
+
+                SizedBox(height=12),
+                Divider(),
+                SizedBox(height=12),
+
+                # 嵌套路由视图（深度=1，渲染子路由）
+                Container(
+                    padding=Padding.all(12),
+                    child=Column(
+                        children=[
+                            Text(text="[嵌套 RouterView 区域]", font_size=10),
+                            SizedBox(height=4),
+                            self._child_view,
+                        ],
+                        spacing=4,
+                    ),
+                ),
+
+                SizedBox(height=12),
+                Divider(),
+                SizedBox(height=8),
+
+                Row(
+                    children=[
+                        Button(
+                            text="← 返回首页",
+                            height=32,
+                            on_click=lambda: self.get_router().push('/')
+                        ),
+                        SizedBox(width=8),
+                        Button(
+                            text="订阅",
+                            height=32,
+                            on_click=lambda: self.get_router().push(f'/nested/{id}/profile')
+                        ),
+                    ]
+                ),
+            ],
+            spacing=0,
+            padding=Padding.all(24),
+        )
+
+
+class UserNestedProfilePage(Column):
+    """用户资料页（子路由 /nested/:id/profile，由嵌套 RouterView 渲染）"""
+
+    def __init__(self, id=None, **kwargs):
+        super().__init__(
+            children=[
+                Text(text=f"👤 用户 {id} 的资料", font_size=18, bold=True, type="primary"),
+                SizedBox(height=12),
+                Text(text=f"  姓名: User{id}", font_size=14),
+                Text(text=f"  邮箱: user{id}@example.com", font_size=14),
+                Text(text=f"  简介: 这是嵌套路由的子页面", font_size=14),
+                SizedBox(height=8),
+                Text(text="(此页面由嵌套 RouterView 渲染，depth=1)", font_size=10),
+            ],
+            spacing=4,
+            padding=Padding.all(12),
+        )
+
+
+class UserNestedSettingsPage(Column):
+    """用户设置页（子路由 /nested/:id/settings）"""
+
+    def __init__(self, id=None, **kwargs):
+        super().__init__(
+            children=[
+                Text(text=f"⚙ 用户 {id} 的设置", font_size=18, bold=True, type="warning"),
+                SizedBox(height=12),
+                Text(text="  主题: 暗色", font_size=14),
+                Text(text="  通知: 开启", font_size=14),
+                Text(text="  语言: 中文", font_size=14),
+                SizedBox(height=8),
+                Text(text="(此页面由嵌套 RouterView 渲染，depth=1)", font_size=10),
+            ],
+            spacing=4,
+            padding=Padding.all(12),
+        )
+
+
+class UserNestedPostsPage(Column):
+    """用户文章页（子路由 /nested/:id/posts）"""
+
+    def __init__(self, id=None, **kwargs):
+        super().__init__(
+            children=[
+                Text(text=f"📝 用户 {id} 的文章", font_size=18, bold=True, type="success"),
+                SizedBox(height=12),
+                Text(text="  • 文章 1: Python GUI 开发指南", font_size=14),
+                Text(text="  • 文章 2: 响应式布局入门", font_size=14),
+                Text(text="  • 文章 3: 自定义组件教程", font_size=14),
+                SizedBox(height=8),
+                Text(text="(此页面由嵌套 RouterView 渲染，depth=1)", font_size=10),
+            ],
+            spacing=4,
+            padding=Padding.all(12),
+        )
+
+
+# ==================== 其他页面 ====================
+
 class UserProfilePage(Column):
     """用户详情页 - 演示路由参数"""
     
-    def __init__(self, id=None, router=None, **kwargs):
+    def __init__(self, id=None, **kwargs):
         self.user_id = id
-        self.router = router
-        
-        # 检查 router 是否可用
-        if not router:
-            super().__init__(
-                children=[Text(text="❌ 错误: Router 未初始化", font_size=20, type="danger")],
-                spacing=20,
-                padding=40
-            )
-            return
         
         # 模拟从API获取用户数据
         user_data = {
@@ -269,14 +380,14 @@ class UserProfilePage(Column):
                             text="← 返回用户列表",
                             type="default",
                             height=40,
-                            on_click=lambda: router.back()
+                            on_click=lambda: self.get_router().back()
                         ),
                         SizedBox(width=10),
                         Button(
                             text="🏠 返回首页",
                             type="primary",
                             height=40,
-                            on_click=lambda: router.push('/')
+                            on_click=lambda: self.get_router().push('/')
                         ),
                     ]
                 )
@@ -289,120 +400,91 @@ class UserProfilePage(Column):
 class SearchPage(Column):
     """搜索页面 - 演示查询参数"""
     
-    def __init__(self, router=None, **kwargs):
-        self.router = router
+    def __init__(self, q='', page='1', **kwargs):
+        search_query = q
+        page_num = page
         
-        super().__init__(children=[], spacing=20, padding=40)
-        
-        # 延迟初始化，确保 router 可用
-        self._init_content()
+        super().__init__(
+            children=[
+                Text(text="🔍 搜索结果", font_size=28, bold=True),
+                SizedBox(height=20),
+                
+                Text(text=f"搜索关键词: {search_query}", font_size=18, bold=True),
+                SizedBox(height=10),
+                Text(text=f"当前页码: {page_num}", font_size=16),
+                SizedBox(height=30),
+                
+                Text(text="模拟搜索结果：", font_size=16, bold=True),
+                SizedBox(height=10),
+                
+                Column(
+                    children=[
+                        Text(text=f"• 结果 1: 关于 '{search_query}' 的内容"),
+                        Text(text=f"• 结果 2: 更多 '{search_query}' 相关信息"),
+                        Text(text=f"• 结果 3: '{search_query}' 的最佳实践"),
+                    ],
+                    spacing=8
+                ),
+                
+                SizedBox(height=30),
+                
+                Row(
+                    children=[
+                        Button(
+                            text="上一页",
+                            type="default" if int(page_num) <= 1 else "primary",
+                            height=40,
+                            enabled=int(page_num) > 1,
+                            on_click=lambda: self._change_page(int(page_num) - 1) if int(page_num) > 1 else None
+                        ),
+                        SizedBox(width=10),
+                        Button(
+                            text=f"第 {page_num} 页",
+                            type="default",
+                            height=40,
+                            enabled=False
+                        ),
+                        SizedBox(width=10),
+                        Button(
+                            text="下一页",
+                            type="primary",
+                            height=40,
+                            on_click=lambda: self._change_page(int(page_num) + 1)
+                        ),
+                    ]
+                ),
+                
+                SizedBox(height=30),
+                
+                Button(
+                    text="← 返回上一页",
+                    type="default",
+                    height=40,
+                    on_click=lambda: self.get_router().back() if self.get_router() else None
+                )
+            ],
+            spacing=20,
+            padding=40
+        )
     
-    def _init_content(self):
-        """初始化页面内容"""
-        if not self.router:
-            # 如果 router 为 None，显示错误信息
-            self.children = [
-                Text(text="❌ 错误: Router 未初始化", font_size=20, type="danger"),
-                Button(text="返回首页", on_click=lambda: None)
-            ]
-            return
-        
-        # 获取当前路由的查询参数
-        current_route = self.router.get_current_route()
-        if not current_route:
-            search_query = ''
-            page = '1'
-        else:
-            search_query = current_route.query.get('q', '')
-            page = current_route.query.get('page', '1')
-        
-        self.children = [
-            Text(text="🔍 搜索结果", font_size=28, bold=True),
-            SizedBox(height=20),
-            
-            Text(text=f"搜索关键词: {search_query}", font_size=18, bold=True),
-            SizedBox(height=10),
-            Text(text=f"当前页码: {page}", font_size=16),
-            SizedBox(height=30),
-            
-            Text(text="模拟搜索结果：", font_size=16, bold=True),
-            SizedBox(height=10),
-            
-            Column(
-                children=[
-                    Text(text=f"• 结果 1: 关于 '{search_query}' 的内容"),
-                    Text(text=f"• 结果 2: 更多 '{search_query}' 相关信息"),
-                    Text(text=f"• 结果 3: '{search_query}' 的最佳实践"),
-                ],
-                spacing=8
-            ),
-            
-            SizedBox(height=30),
-            
-            Row(
-                children=[
-                    Button(
-                        text="上一页",
-                        type="default" if int(page) <= 1 else "primary",
-                        height=40,
-                        enabled=int(page) > 1,
-                        on_click=lambda: self.change_page(int(page) - 1) if int(page) > 1 else None
-                    ),
-                    SizedBox(width=10),
-                    Button(
-                        text=f"第 {page} 页",
-                        type="default",
-                        height=40,
-                        enabled=False
-                    ),
-                    SizedBox(width=10),
-                    Button(
-                        text="下一页",
-                        type="primary",
-                        height=40,
-                        on_click=lambda: self.change_page(int(page) + 1)
-                    ),
-                ]
-            ),
-            
-            SizedBox(height=30),
-            
-            Button(
-                text="← 返回上一页",
-                type="default",
-                height=40,
-                on_click=lambda: self.router.back() if self.router else None
-            )
-        ]
-    
-    def change_page(self, new_page):
+    def _change_page(self, new_page):
         """改变页码"""
-        if not self.router:
+        router = self.get_router()
+        if not router:
             return
         
-        current_route = self.router.get_current_route()
+        current_route = router.get_current_route()
         if not current_route:
             return
             
         search_query = current_route.query.get('q', '')
-        self.router.push(f'/search?q={search_query}&page={new_page}')
+        router.push(f'/search?q={search_query}&page={new_page}')
 
 
 class ProtectedPage(Column):
     """受保护页面 - 演示路由守卫"""
     
-    def __init__(self, router=None, **kwargs):
-        self.router = router
-        
-        # 检查 router 是否可用
-        if not router:
-            super().__init__(
-                children=[Text(text="❌ 错误: Router 未初始化", font_size=20, type="danger")],
-                spacing=20,
-                padding=40
-            )
-            return
-        
+    def __init__(self, **kwargs):
         super().__init__(
             children=[
                 Text(text="🔐 受保护页面", font_size=28, bold=True, type="success"),
@@ -419,7 +501,7 @@ class ProtectedPage(Column):
                     text="← 返回首页",
                     type="default",
                     height=40,
-                    on_click=lambda: router.back()
+                    on_click=lambda: self.get_router().back()
                 )
             ],
             spacing=20,
@@ -430,18 +512,7 @@ class ProtectedPage(Column):
 class LoginPage(Column):
     """登录页面"""
     
-    def __init__(self, router=None, **kwargs):
-        self.router = router
-        
-        # 检查 router 是否可用
-        if not router:
-            super().__init__(
-                children=[Text(text="❌ 错误: Router 未初始化", font_size=20, type="danger")],
-                spacing=20,
-                padding=40
-            )
-            return
-        
+    def __init__(self, **kwargs):
         super().__init__(
             children=[
                 Text(text="🔑 登录页面", font_size=28, bold=True),
@@ -462,7 +533,7 @@ class LoginPage(Column):
                     text="取消",
                     type="default",
                     height=40,
-                    on_click=lambda: router.back()
+                    on_click=lambda: self.get_router().back()
                 )
             ],
             spacing=20,
@@ -472,25 +543,16 @@ class LoginPage(Column):
     def login(self):
         """模拟登录"""
         print("✅ 登录成功")
-        # 登录后替换当前路由，无法返回登录页
-        self.router.replace('/protected')
+        router = self.get_router()
+        if router:
+            router.replace('/protected')
 
 
 class NotFoundPage(Column):
     """404 页面"""
     
-    def __init__(self, router=None, path="", **kwargs):
-        self.router = router
+    def __init__(self, path="", **kwargs):
         self.path = path
-        
-        # 检查 router 是否可用
-        if not router:
-            super().__init__(
-                children=[Text(text="❌ 错误: Router 未初始化", font_size=20, type="danger")],
-                spacing=20,
-                padding=40
-            )
-            return
         
         super().__init__(
             children=[
@@ -504,7 +566,7 @@ class NotFoundPage(Column):
                     text="🏠 返回首页",
                     type="primary",
                     height=40,
-                    on_click=lambda: router.push('/')
+                    on_click=lambda: self.get_router().push('/')
                 )
             ],
             spacing=20,
@@ -577,6 +639,13 @@ def create_app():
     
     # 登录页
     router.add_route('/login', LoginPage, name='login')
+    
+    # 嵌套路由（演示 RouterView 深度渲染）
+    router.add_route('/nested/:id', UserNestedPage, name='nested_user', children=[
+        ('profile', UserNestedProfilePage),
+        ('settings', UserNestedSettingsPage),
+        ('posts', UserNestedPostsPage),
+    ])
     
     # 日志守卫（应用到所有路由）
     router.on_navigate(log_guard)

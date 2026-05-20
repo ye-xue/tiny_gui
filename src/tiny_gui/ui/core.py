@@ -268,6 +268,24 @@ class Component:
             parent = parent.parent
         return None
 
+    def get_router(self):
+        """
+        获取路由器实例（通过父组件链向上查找 RouterView）
+
+        任何作为 RouterView 后代的组件都可以通过此方法获取路由器，
+        无需在构造函数中接收 router 参数。类似 Vue 的 inject 机制。
+
+        Returns:
+            Router 实例，如果当前组件不在 RouterView 内则返回 None
+        """
+        from .router_view import RouterView  # 惰性导入，避免循环依赖
+        node = self.parent
+        while node:
+            if isinstance(node, RouterView):
+                return node.router
+            node = node.parent
+        return None
+
     def get_root_window(self) -> 'Window':
         """
         获取所属的 Window 实例
