@@ -57,6 +57,7 @@ class Message(Component):
         self._cached_message_components: List[Component] = []
         self._timer_id_counter = 0
         self._message_id_counter = 0
+        self._layout_dirty = False
         self.zindex_manager = ZIndexManager()
 
         super().__init__(**kwargs)
@@ -235,9 +236,9 @@ class Message(Component):
         # 根据类型选择图标
         icons = {
             MessageType.SUCCESS: "✅",
-            MessageType.WARNING: "⚠️",
+            MessageType.WARNING: "⚠",
             MessageType.ERROR: "❌",
-            MessageType.INFO: "ℹ️"
+            MessageType.INFO: "ℹ"
         }
 
         # 消息类型到Text组件type参数的映射
@@ -250,7 +251,7 @@ class Message(Component):
 
         for msg in self.active_messages:
             msg_type = msg["type"]
-            icon = icons.get(msg_type, "ℹ️")
+            icon = icons.get(msg_type, "ℹ")
             text_type = type_mapping.get(msg_type, "info")
             
             # ✅ 使用主题令牌定义字体大小和间距
@@ -279,6 +280,7 @@ class Message(Component):
                 children=children,
                 spacing=0
             )
+            message_component.parent = self
             
             self._cached_message_components.append(message_component)
     
@@ -292,32 +294,39 @@ class Message(Component):
         """禁止直接设置"""
         pass
     
+    @property
+    def all_children(self) -> List[Component]:
+        """返回所有子组件（包括实际子组件和虚拟子组件）"""
+        return self.children + self.virtual_children
+    
     def get_preferred_size(self, constraints: BoxConstraints = None) -> tuple:
         """计算首选尺寸"""
         if not self.active_messages:
             return (0, 0)
         
-        if not self._children:
+        children = self.children
+        if not children:
             return (0, 0)
         
         # 找到最宽的消息
         max_width = 0
         total_height = 0
         
-        for child in self._children:
+        for child in children:
             pref_w, pref_h = child.get_preferred_size()
             max_width = max(max_width, pref_w)
             total_height += pref_h
         
         # 加上消息之间的间距
-        if len(self._children) > 1:
-            total_height += self.message_spacing * (len(self._children) - 1)
+        if len(children) > 1:
+            total_height += self.message_spacing * (len(children) - 1)
         
         return (max_width, total_height)
     
     def layout(self, constraints: BoxConstraints) -> tuple:
         """布局所有子组件"""
-        if not self._children:
+        children = self.children
+        if not children:
             return (0, 0)
         
         # ✅ 使用主题令牌定义消息位置和内边距
@@ -328,7 +337,7 @@ class Message(Component):
         max_width = 0
         total_height = 0
         
-        for i, child in enumerate(self._children):
+        for i, child in enumerate(children):
             # ✅ 先获取子组件的首选尺寸（不传约束，避免被撑大）
             pref_width, pref_height = child.get_preferred_size()
             
@@ -356,7 +365,7 @@ class Message(Component):
             current_y += pref_height + message_padding * 2 + self.message_spacing
         
         # 减去最后一条消息多余的间距
-        if len(self._children) > 0:
+        if len(children) > 0:
             current_y -= self.message_spacing
         
         # ✅ 消息组件只占自身内容大小，不占满整个窗口
@@ -367,7 +376,8 @@ class Message(Component):
     
     def render(self, context):
         """渲染所有消息"""
-        if not self._children:
+        children = self.children
+        if not children:
             return
         
         from ...platform.rendering import Rect, Color
@@ -376,7 +386,7 @@ class Message(Component):
         padding = DesignTokens.spacing.SPACING_3  # 12px
         border_radius = DesignTokens.border_radius.RADIUS_MESSAGE  # 8px
         
-        for i, child in enumerate(self._children):
+        for i, child in enumerate(children):
             msg = self.active_messages[i]
             msg_type = msg["type"]
             
@@ -426,8 +436,10 @@ class Message(Component):
         if not self.visible:
             return None
         
+        children = self.children
+        
         # 确保布局已更新
-        if self._children and hasattr(self, 'layout'):
+        if children and hasattr(self, 'layout'):
             if self._layout_dirty:
                 if self.width == 0 and self.height == 0:
                     constraints = BoxConstraints.expand()
@@ -440,7 +452,7 @@ class Message(Component):
                 self._layout_dirty = False
         
         # 检查子组件（从后往前，顶层优先）
-        for child in reversed(self.all_children):
+        for child in reversed(children):
             if not child.visible:
                 continue
             

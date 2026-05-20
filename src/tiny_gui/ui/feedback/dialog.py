@@ -40,9 +40,9 @@ class Dialog(Component):
     """
 
     _TYPE_ICON_MAP = {
-        DialogType.INFO: "ℹ️",
+        DialogType.INFO: "ℹ",
         DialogType.SUCCESS: "✅",
-        DialogType.WARNING: "⚠️",
+        DialogType.WARNING: "⚠",
         DialogType.ERROR: "❌",
         DialogType.CONFIRM: "❓",
     }
