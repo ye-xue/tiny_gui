@@ -43,6 +43,8 @@ def create_console():
         max_lines=500,
         selectable=True,
         scrollbar_mode=ScrollbarMode.THUMB_ONLY,
+        bg_color="#1E1E1E",
+        border_radius=4,
     )
 
 
@@ -960,7 +962,6 @@ def create_app():
             Container(
                 child=console,
                 height=160,
-                color="#1E1E1E",
             ),
         ],
         spacing=0,

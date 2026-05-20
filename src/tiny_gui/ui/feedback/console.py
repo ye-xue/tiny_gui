@@ -107,6 +107,7 @@ class Console(Component):
                  selectable: bool = True,
                  scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
                  bg_color: str = None,
+                 border_radius: float = 0.0,
                  key=None):
         super().__init__(key=key)
         self._lines: List[ConsoleLine] = []
@@ -115,6 +116,7 @@ class Console(Component):
         self.selectable = selectable
         self._scrollbar_mode = self.convert_enum(scrollbar_mode, ScrollbarMode)
         self.bg_color = bg_color or DesignTokens.colors.bg_overlay
+        self.border_radius = border_radius
 
         self.padding_x = 6
         self.padding_y = 4
@@ -627,6 +629,17 @@ class Console(Component):
         sb_width = self.scrollbar.fixed_size if self.scrollbar else 0
 
         content_w = viewport_w - sb_width
+
+        # 绘制带圆角的背景
+        if self.border_radius > 0:
+            bg_rgb = DesignTokens.colors.to_rgb(self.bg_color)
+            bg_rect = Rect(abs_x, abs_y, content_w, viewport_h)
+            context.draw_rectangle(
+                bg_rect,
+                fill_color=Color.from_tuple(bg_rgb),
+                border_color=None,
+                radius=self.border_radius,
+            )
 
         context.save()
         context.save_clip()

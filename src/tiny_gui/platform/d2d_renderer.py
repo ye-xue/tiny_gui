@@ -1054,6 +1054,11 @@ class D2DPath(Path):
 
 # ==================== Direct2D GraphicsContext 实现 ====================
 
+def _utf16_len(text: str) -> int:
+    """返回文本的 UTF-16 代码单元数（DirectWrite 需要此值，不是 Python 的 len()）"""
+    return len(text.encode('utf-16-le')) // 2
+
+
 class D2DGraphicsContext(IGraphicsContext):
     """Direct2D 图形上下文实现"""
 
@@ -1228,7 +1233,7 @@ class D2DGraphicsContext(IGraphicsContext):
         brush = self._get_solid_brush(color)
         d2d_rect = self._to_d2d_rect(rect)
 
-        d2d_rt_draw_text(self.render_target, text, len(text), text_format,
+        d2d_rt_draw_text(self.render_target, text, _utf16_len(text), text_format,
                         d2d_rect, brush,
                         D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
                         DWRITE_MEASURING_MODE_NATURAL)
@@ -1242,7 +1247,7 @@ class D2DGraphicsContext(IGraphicsContext):
 
             text_layout = c_void_p()
             hr = dw_factory_create_text_layout(
-                _dwrite_factory, text, len(text), text_format,
+                _dwrite_factory, text, _utf16_len(text), text_format,
                 65536.0, 65536.0, text_layout
             )
             if hr != 0:
@@ -1267,9 +1272,10 @@ class D2DGraphicsContext(IGraphicsContext):
             result = [0.0]
 
             for i in range(1, len(text) + 1):
+                prefix = text[:i]
                 text_layout = c_void_p()
                 hr = dw_factory_create_text_layout(
-                    _dwrite_factory, text, i, text_format,
+                    _dwrite_factory, prefix, self._utf16_len(prefix), text_format,
                     65536.0, 65536.0, text_layout
                 )
                 if hr != 0:
@@ -1859,7 +1865,7 @@ class D2DRenderer(IRenderer):
 
                 text_layout = c_void_p()
                 hr = dw_factory_create_text_layout(
-                    _dwrite_factory, text, len(text), text_format,
+                    _dwrite_factory, text, _utf16_len(text), text_format,
                     65536.0, 65536.0, text_layout
                 )
                 if hr != 0:

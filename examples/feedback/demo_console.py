@@ -15,6 +15,8 @@ def create_demo_window():
         max_lines=500,
         selectable=True,
         scrollbar_mode=ScrollbarMode.THUMB_ONLY,
+        bg_color="#1E1E1E",
+        border_radius=4,
     )
 
     auto_writing_state = {"running": False, "timer_id": None, "count": 0}
@@ -162,8 +164,6 @@ def create_demo_window():
                 child=console,
                 width=750,
                 height=400,
-                color="#1E1E1E",
-                border_radius=4,
             ),
             SizedBox(height=10),
             Text(text="提示：鼠标选择文字后 Ctrl+C 可复制 | 点击/选择/滚动可暂停自动滚动 | 滚到底部恢复自动跟踪",
