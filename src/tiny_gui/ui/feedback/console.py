@@ -496,8 +496,10 @@ class Console(Component):
                 self.scroll_offset, self.max_scroll,
                 max(1, viewport_h), max(1, self._content_height)
             )
-            sb_x = width - scrollbar_width
-            self.scrollbar.set_bounds_internal(sb_x, 0, scrollbar_width, height)
+            sb_x = width - scrollbar_width - 2
+            sb_y = self.padding_y
+            sb_h = height - self.padding_y * 2
+            self.scrollbar.set_bounds_internal(sb_x, sb_y, scrollbar_width, sb_h)
 
         return (width, height)
 
@@ -630,10 +632,10 @@ class Console(Component):
 
         content_w = viewport_w - sb_width
 
-        # 绘制带圆角的背景
+        # 绘制带圆角的背景（覆盖全宽，包括滚动条区域）
         if self.border_radius > 0:
             bg_rgb = DesignTokens.colors.to_rgb(self.bg_color)
-            bg_rect = Rect(abs_x, abs_y, content_w, viewport_h)
+            bg_rect = Rect(abs_x, abs_y, viewport_w, viewport_h)
             context.draw_rectangle(
                 bg_rect,
                 fill_color=Color.from_tuple(bg_rgb),
