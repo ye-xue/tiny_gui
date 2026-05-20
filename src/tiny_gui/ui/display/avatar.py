@@ -115,7 +115,7 @@ class Avatar(Component):
 
     def render(self, context: IGraphicsContext):
         s = self.avatar_size
-        radius = s if self._circle else DesignTokens.border_radius.RADIUS_SM
+        radius = s / 2 if self._circle else DesignTokens.border_radius.RADIUS_SM
 
         if self._src:
             if self._circle:
