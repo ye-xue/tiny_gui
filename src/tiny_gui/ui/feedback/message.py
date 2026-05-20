@@ -271,7 +271,8 @@ class Message(Component):
                 children.extend([
                     SizedBox(width=DesignTokens.spacing.SPACING_2),  # 16px间距
                     Button(
-                        text="×",
+                        text="✕",
+                        only_text=True,
                         on_click=lambda m=msg: self._handle_close_click(m)
                     )
                 ])

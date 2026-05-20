@@ -21,6 +21,15 @@ def create_demo_window():
         on_cancel=lambda: print("取消删除"),
     )
 
+    dialog_custom = Dialog(
+        title="自定义对话框",
+        content="这是自定义按钮文字的对话框",
+        confirm_text="确定",
+        cancel_text="我再想想",
+        on_confirm=lambda: print("确定"),
+        on_cancel=lambda: print("取消"),
+    )
+
     content = Column(
         children=[
             Text(text="Dialog 对话框组件完整演示", font_size=24, bold=True),
@@ -59,14 +68,7 @@ def create_demo_window():
             Button(
                 text="自定义按钮文字",
                 type="primary", plain=True,
-                on_click=lambda: Dialog(
-                    title="自定义对话框",
-                    content="这是自定义按钮文字的对话框",
-                    confirm_text="确定",
-                    cancel_text="我再想想",
-                    on_confirm=lambda: print("确定"),
-                    on_cancel=lambda: print("取消"),
-                ).show(),
+                on_click=lambda: dialog_custom.show(),
             ),
             SizedBox(height=30),
 
@@ -89,6 +91,7 @@ def create_demo_window():
     window.add_child(dialog_warning)
     window.add_child(dialog_error)
     window.add_child(dialog_confirm)
+    window.add_child(dialog_custom)
     return window
 
 

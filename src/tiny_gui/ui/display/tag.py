@@ -6,8 +6,6 @@ Tag 标签组件
 from typing import Optional, Callable, Tuple, Union
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
-from ...platform.events import Event, EventType
-from ...platform.cursor import CursorType
 from ...theme import DesignTokens
 from ..enums import ComponentType, ComponentSize
 
@@ -150,6 +148,10 @@ class Tag(Component):
     @closable.setter
     def closable(self, value: bool):
         self._closable = value
+        if value and not self._close_btn:
+            self._build_close_button()
+        elif self._close_btn:
+            self._close_btn.visible = value
         self.request_layout()
 
     def __init__(
@@ -162,17 +164,15 @@ class Tag(Component):
         light: bool = False,
         **kwargs
     ):
-        self._hovered_close = False
         self._on_close = on_close
         self._light = light
+        self._close_btn = None
 
         super().__init__(**kwargs)
 
         self.init_props(text=text, type=type, size=size, closable=closable)
 
-        self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
-        self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
-        self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
+        self._build_close_button()
 
     @property
     def light(self) -> bool:
@@ -204,39 +204,24 @@ class Tag(Component):
             return self._TYPE_LIGHT_COLOR_MAP.get(self._type, self._TYPE_LIGHT_COLOR_MAP[ComponentType.DEFAULT])
         return self._TYPE_COLOR_MAP.get(self._type, self._TYPE_COLOR_MAP[ComponentType.DEFAULT])
 
-    def _handle_mouse_move(self, event):
-        if not self._closable or not hasattr(event, 'mouse') or not event.mouse:
-            return
-        abs_x, abs_y = self.get_absolute_position()
-        local_x = event.mouse.x - abs_x
-        close_x = self.width - self.padding_x - self.close_size
-        if close_x <= local_x <= self.width - self.padding_x:
-            if not self._hovered_close:
-                self._hovered_close = True
-                self.set_cursor(CursorType.HAND)
-                self.request_repaint()
-        else:
-            if self._hovered_close:
-                self._hovered_close = False
-                self.set_cursor(CursorType.ARROW)
-                self.request_repaint()
+    def _build_close_button(self):
+        if self._closable:
+            from .button import Button
+            close_btn = Button(
+                text="×",
+                only_text=True,
+                height=self.close_size,
+                font_size=self.close_size,
+                padding_x=0,
+                on_click=self._handle_close,
+            )
+            self.add_child(close_btn)
+            self._close_btn = close_btn
 
-    def _handle_mouse_leave(self, event):
-        if self._hovered_close:
-            self._hovered_close = False
-            self.set_cursor(CursorType.ARROW)
-            self.request_repaint()
-
-    def _handle_mouse_down(self, event):
-        if not self._closable or not hasattr(event, 'mouse') or not event.mouse:
-            return
-        abs_x, abs_y = self.get_absolute_position()
-        local_x = event.mouse.x - abs_x
-        close_x = self.width - self.padding_x - self.close_size
-        if close_x <= local_x <= self.width - self.padding_x:
-            if self._on_close:
-                self._on_close()
-            self.visible = False
+    def _handle_close(self):
+        if self._on_close:
+            self._on_close()
+        self.visible = False
 
     def get_preferred_size(self) -> Tuple[float, float]:
         char_count = len(self._text)
@@ -253,6 +238,13 @@ class Tag(Component):
         pref_w, pref_h = self.get_preferred_size()
         self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
         self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
+
+        if self._close_btn:
+            close_w, close_h = self._close_btn.get_preferred_size()
+            close_x = self.width - self.padding_x - close_w
+            close_y = (self.height - close_h) // 2
+            self._close_btn.set_bounds_internal(close_x, close_y, close_w, close_h)
+
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
@@ -280,18 +272,7 @@ class Tag(Component):
         context.draw_text(self._text, text_rect, font, Color.from_tuple(text_rgb))
 
         if self._closable:
-            close_x = self.x + self.width - self.padding_x - self.close_size
-            close_y = self.y + (self.height - self.close_size) / 2
-            cx = close_x + self.close_size / 2
-            cy = close_y + self.close_size / 2
-            s = self.close_size * 0.3
-
-            close_color = Color.from_tuple(text_rgb)
-            if self._hovered_close:
-                close_color = Color.from_tuple((min(255, text_rgb[0] + 40), min(255, text_rgb[1] + 40), min(255, text_rgb[2] + 40)))
-
-            context.draw_line(cx - s, cy - s, cx + s, cy + s, close_color, 1.5)
-            context.draw_line(cx + s, cy - s, cx - s, cy + s, close_color, 1.5)
+            self._close_btn.render(context)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()

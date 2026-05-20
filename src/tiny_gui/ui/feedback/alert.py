@@ -6,10 +6,8 @@ Alert 警告横幅组件
 from typing import Optional, Callable, Tuple, Union
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
-from ...platform.events import Event, EventType
-from ...platform.cursor import CursorType
 from ...theme import DesignTokens
-from ..enums import ComponentType
+from ..enums import ComponentType, ComponentSize
 
 
 class Alert(Component):
@@ -102,6 +100,12 @@ class Alert(Component):
     @closable.setter
     def closable(self, value: bool):
         self._closable = value
+        if value and not self._close_btn:
+            self._build_close_button()
+            self.request_layout()
+        elif self._close_btn:
+            self._close_btn.visible = value
+            self.request_layout()
         self.request_repaint()
 
     @property
@@ -124,53 +128,37 @@ class Alert(Component):
         on_close: Callable = None,
         **kwargs
     ):
-        self._hovered_close = False
         self._center = center
         self._on_close = on_close
+        self._close_btn = None
 
         super().__init__(**kwargs)
 
         self.init_props(title=title, message=message, type=type, closable=closable, show_icon=show_icon)
 
-        self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
-        self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
-        self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
+        self._build_close_button()
 
     def _get_colors(self) -> dict:
         return self._TYPE_COLOR_MAP.get(self._type, self._TYPE_COLOR_MAP[ComponentType.DEFAULT])
 
-    def _handle_mouse_move(self, event):
-        if not self._closable or not hasattr(event, 'mouse') or not event.mouse:
-            return
-        abs_x, abs_y = self.get_absolute_position()
-        local_x = event.mouse.x - abs_x
-        local_y = event.mouse.y - abs_y
-        close_x = self.x + self.width - 28
-        close_y = self.y + 8
-        is_hover = close_x <= local_x <= close_x + 20 and close_y <= local_y <= close_y + 20
-        if is_hover != self._hovered_close:
-            self._hovered_close = is_hover
-            self.set_cursor(CursorType.HAND if is_hover else CursorType.ARROW)
-            self.request_repaint()
+    def _build_close_button(self):
+        if self._closable:
+            from ..display.button import Button
+            close_btn = Button(
+                text="×",
+                only_text=True,
+                size=ComponentSize.SMALL,
+                font_size=14,
+                padding_x=2,
+                on_click=self._handle_close,
+            )
+            self.add_child(close_btn)
+            self._close_btn = close_btn
 
-    def _handle_mouse_leave(self, event):
-        if self._hovered_close:
-            self._hovered_close = False
-            self.set_cursor(CursorType.ARROW)
-            self.request_repaint()
-
-    def _handle_mouse_down(self, event):
-        if not self._closable or not hasattr(event, 'mouse') or not event.mouse:
-            return
-        abs_x, abs_y = self.get_absolute_position()
-        local_x = event.mouse.x - abs_x
-        local_y = event.mouse.y - abs_y
-        close_x = self.x + self.width - 28
-        close_y = self.y + 8
-        if close_x <= local_x <= close_x + 20 and close_y <= local_y <= close_y + 20:
-            self.visible = False
-            if self._on_close:
-                self._on_close()
+    def _handle_close(self):
+        self.visible = False
+        if self._on_close:
+            self._on_close()
 
     def _get_alert_height(self) -> float:
         h = 12
@@ -188,6 +176,14 @@ class Alert(Component):
         pref_w, pref_h = self.get_preferred_size()
         self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
         self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
+
+        if self._close_btn:
+            close_constraints = BoxConstraints.loose(20, 20)
+            close_w, close_h = self._close_btn.layout(close_constraints)
+            close_x = self.width - close_w - 8
+            close_y = (self.height - close_h) // 2
+            self._close_btn.set_bounds_internal(close_x, close_y, close_w, close_h)
+
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
@@ -231,14 +227,7 @@ class Alert(Component):
             context.draw_text(self._message, msg_rect, font_msg, Color.from_tuple(msg_rgb))
 
         if self._closable:
-            close_x = self.x + self.width - 24
-            close_y = self.y + 10
-            close_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary))
-            if self._hovered_close:
-                close_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.text_primary))
-            s = 4
-            context.draw_line(close_x - s, close_y - s, close_x + s, close_y + s, close_color, 1.5)
-            context.draw_line(close_x + s, close_y - s, close_x - s, close_y + s, close_color, 1.5)
+            self._close_btn.render(context)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()

@@ -5,9 +5,8 @@ Dialog 对话框组件
 
 from typing import Optional, Callable, Tuple, Union, List
 from ..core import Component, BoxConstraints
-from ...platform.rendering import IGraphicsContext, Rect, Color, Font
+from ...platform.rendering import IGraphicsContext
 from ...platform.events import Event, EventType
-from ...platform.cursor import CursorType
 from ...theme import DesignTokens
 from ..enums import DialogType, ComponentType, ComponentSize, MainAxisAlignment
 from .modal import Modal
@@ -88,7 +87,6 @@ class Dialog(Component):
         self._on_close = on_close
         self._confirm_text = confirm_text or "确定"
         self._cancel_text = cancel_text or "取消"
-        self._hovered_close = False
 
         self._dialog_container = None
         self._dialog_body = None
@@ -165,6 +163,15 @@ class Dialog(Component):
         )
 
         header = Row(children=header_children, spacing=0)
+
+        if self._show_close_button:
+            close_btn = Button(text="✕", only_text=True, on_click=self._handle_close)
+            header = Row(
+                children=[header, close_btn],
+                main_axis_align=MainAxisAlignment.SPACE_BETWEEN,
+                spacing=0,
+            )
+
         children.append(header)
 
         children.append(SizedBox(height=DesignTokens.spacing.SPACING_3))
@@ -273,6 +280,8 @@ class Dialog(Component):
     def _handle_close(self):
         if self._on_close:
             self._on_close()
+        if self._modal.is_open():
+            self.hide()
 
     def _handle_key_down(self, event):
         if self._close_on_esc and hasattr(event, 'key') and event.key:
@@ -312,29 +321,6 @@ class Dialog(Component):
             return
 
         self._modal.render(context)
-
-        if self._show_close_button and self._title:
-            self._render_close_button(context)
-
-    def _render_close_button(self, context: IGraphicsContext):
-        if not self._dialog_container:
-            return
-
-        close_size = DesignTokens.typography.FONT_SIZE_LG
-        close_x = self._dialog_container.x + self._dialog_container.width - close_size - DesignTokens.spacing.SPACING_3
-        close_y = self._dialog_container.y + DesignTokens.spacing.SPACING_3
-
-        if self._hovered_close:
-            bg_rect = Rect(close_x - 2, close_y - 2, close_size + 4, close_size + 4)
-            bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)
-            context.draw_rectangle(bg_rect, fill_color=Color.from_tuple(bg_rgb), radius=4)
-
-        font = Font(size=close_size, weight=400)
-        text_color_hex = DesignTokens.colors.text_secondary
-        text_rgb = DesignTokens.colors.to_rgb(text_color_hex)
-        text_color = Color.from_tuple(text_rgb)
-        text_rect = Rect(close_x, close_y, close_size, close_size)
-        context.draw_text("✕", text_rect, font, text_color)
 
     def find_component_at(self, x: float, y: float):
         if not self._modal.is_open():
