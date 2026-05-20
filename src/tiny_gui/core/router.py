@@ -373,17 +373,19 @@ class Router:
             )
             
             # 如果还有剩余路径段且路由有子路由，继续递归
-            if remaining and config.children:
-                child_chain = self._match_segments(
-                    remaining,
-                    config.children,
-                    query,
-                    full_path,
-                )
-                if child_chain:
-                    record.children = child_chain
-                    return [record] + child_chain
-                # 子路由未匹配，返回当前记录（剩余路径段被忽略）
+            if remaining:
+                if config.children:
+                    child_chain = self._match_segments(
+                        remaining,
+                        config.children,
+                        query,
+                        full_path,
+                    )
+                    if child_chain:
+                        record.children = child_chain
+                        return [record] + child_chain
+                # 剩余路径段无法匹配（无子路由或子路由未匹配），跳过此路由
+                continue
             
             record.children = []
             return [record]

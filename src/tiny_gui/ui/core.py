@@ -282,7 +282,7 @@ class Component:
         node = self.parent
         while node:
             if isinstance(node, RouterView):
-                return node.router
+                return node.get_router()
             node = node.parent
         return None
 
@@ -428,10 +428,9 @@ class Component:
 
     def request_layout(self):
         window = self.get_root_window()
-        if window and hasattr(window, 'request_repaint'):
-            window.request_repaint()
-            if hasattr(window, 'wm') and hasattr(window, 'hwnd') and window.hwnd:
-                window.wm.update_window(window.hwnd)
+        if window and hasattr(window, 'wm') and hasattr(window, 'hwnd') and window.hwnd:
+            window.wm.invalidate_rect(window.hwnd)
+            window.wm.update_window(window.hwnd)
 
     def request_repaint(self):
         """

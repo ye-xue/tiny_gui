@@ -257,22 +257,14 @@ class RouterView(Component):
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         """布局当前路由组件"""
-        self.width = max(constraints.min_width, min(constraints.max_width, constraints.max_width))
-        self.height = max(constraints.min_height, min(constraints.max_height, constraints.max_height))
-
-        # 惰性同步：嵌套 RouterView 不直接接收 update_route，
-        # 在 layout 时检查匹配记录是否变化
         self._sync_record()
 
         if self.current_component and isinstance(self.current_component, Component):
-            child_constraints = BoxConstraints(
-                min_width=0,
-                max_width=self.width,
-                min_height=0,
-                max_height=self.height,
-            )
-            child_w, child_h = self.current_component.layout(child_constraints)
+            child_w, child_h = self.current_component.layout(constraints)
             self.current_component.set_bounds_internal(0, 0, child_w, child_h)
+            self.width, self.height = constraints.constrain(child_w, child_h)
+        else:
+            self.width, self.height = constraints.constrain(0, 0)
 
         return (self.width, self.height)
 

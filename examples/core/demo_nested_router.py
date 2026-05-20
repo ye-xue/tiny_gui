@@ -42,7 +42,7 @@ class HomePage(Column):
                     on_click=lambda: self.get_router().push('/user/2')
                 ),
             ],
-            padding=Padding.all(20),
+            padding=20,
         )
 
 
@@ -88,10 +88,10 @@ class UserPage(Column):
 
                 # 嵌套路由视图（深度 1）
                 Padding(
-                    padding=Padding.only(left=10),
+                    padding=10,
                     child=Container(
-                        bg_color=DesignTokens.surface,
-                        padding=Padding.all(10),
+                        color=DesignTokens.colors.bg_page,
+                        padding=10,
                         child=self._router_view,
                     ),
                 ),
@@ -103,7 +103,7 @@ class UserPage(Column):
                     on_click=lambda: self.get_router().push('/')
                 ),
             ],
-            padding=Padding.all(20),
+            padding=20,
         )
 
 
@@ -121,7 +121,7 @@ class UserProfilePage(Column):
                 SizedBox(height=10),
                 Text(text="(This is rendered by a nested RouterView at depth 1)", font_size=11),
             ],
-            padding=Padding.all(10),
+            padding=10,
         )
 
 
@@ -139,7 +139,7 @@ class UserSettingsPage(Column):
                 SizedBox(height=10),
                 Text(text="(This is rendered by a nested RouterView at depth 1)", font_size=11),
             ],
-            padding=Padding.all(10),
+            padding=10,
         )
 
 
@@ -157,7 +157,7 @@ class NotFoundPage(Column):
                     on_click=lambda: self.get_router().push('/')
                 ),
             ],
-            padding=Padding.all(20),
+            padding=20,
         )
 
 
@@ -202,7 +202,11 @@ def main():
 
     router.on_navigate(on_navigate)
 
-    # 5. 创建窗口
+    # 5. 导航到初始页面
+    print("\n导航到首页...")
+    router.push('/')
+
+    # 6. 创建窗口
     window = Window(
         title="Tiny GUI - 嵌套路由示例",
         width=800,
@@ -210,9 +214,6 @@ def main():
         child=router_view
     )
     window.run()
-    # 6. 导航到初始页面
-    print("\n导航到首页...")
-    router.push('/')
 
     print("\n" + "=" * 60)
     print("应用启动完成！")

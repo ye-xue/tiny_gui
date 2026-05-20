@@ -11,8 +11,11 @@
 - [导航方法](#导航方法)
 - [RouterView 组件](#routerview-组件)
 - [高级用法](#高级用法)
+- [嵌套路由](#嵌套路由)
+- [内部原理](#内部原理)
 - [最佳实践](#最佳实践)
 - [常见问题](#常见问题)
+- [注意事项与常见陷阱](#注意事项与常见陷阱)
 
 ---
 
@@ -415,49 +418,100 @@ class PageWithLifecycle(Column):
 
 ---
 
-## 高级用法
 
-### 嵌套路由
+## 嵌套路由
+
+支持类似 Vue Router 的嵌套路由：父路由组件内部放置嵌套 `RouterView`，子路由由框架自动按深度渲染。
+
+### 架构关系
+
+```
+Router                    组件树
+┌─────────────────┐       Window
+│ _routes          │        └─ RouterView (depth=0, 显式传入 router)
+│ _matched_routes  │            └─ 动态渲染: HomePage / UserPage / ...
+│ _current_route   │                └─ RouterView (depth=1, 自动继承 router)
+│ _history         │                    └─ 动态渲染: ProfilePage / SettingsPage
+│ _on_navigate     │
+└─────────────────┘
+```
+
+每个 RouterView 通过嵌套深度（向上遍历父组件链中经过的 RouterView 数量）对应 `matched_routes` 数组中的一项。
+
+### 配置子路由
 
 ```python
-# 父路由
-router.add_route('/admin', AdminLayout)
+from tiny_gui.core import Router, RouteConfig
+from tiny_gui.ui import RouterView
 
-# 子路由（需要在AdminLayout内部处理）
-class AdminLayout(Column):
-    def __init__(self, router=None, **kwargs):
-        self.router = router
-        self.child_router = Router()
-        
-        # 注册子路由
-        self.child_router.add_route('/users', UserManagementPage)
-        self.child_router.add_route('/settings', SettingsPage)
-        
-        # 创建子路由视图
-        self.child_view = RouterView(self.child_router)
-        self.child_router.on_navigate(lambda r: self.child_view.update_route(r))
-        
-        # 默认导航到子路由
-        self.child_router.push('/users')
-        
+router = Router()
+
+router.add_route('/', HomePage)
+router.add_route('/user/:id', UserPage, children=[
+    ('profile', UserProfilePage),
+    ('settings', UserSettingsPage),
+])
+```
+
+子路由路径是**相对的**（不以 `/` 开头），完整路径自动拼接为 `/user/:id/profile`。
+
+### 父页面中放置嵌套 RouterView
+
+```python
+class UserPage(Column):
+    def __init__(self, id=None, **kwargs):
+        self._child_view = RouterView()  # 不需要传 router，自动继承
+
         super().__init__(
             children=[
-                Text(text="管理后台", font_size=20),
+                Text(text=f"用户 {id}", font_size=24),
                 Row(
                     children=[
-                        Button(text="用户管理", 
-                              on_click=lambda: self.child_router.push('/users')),
-                        Button(text="系统设置", 
-                              on_click=lambda: self.child_router.push('/settings')),
-                    ],
-                    spacing=10
+                        Button(
+                            text="Profile",
+                            on_click=lambda: self.get_router().push(
+                                f'/user/{id}/profile'
+                            )
+                        ),
+                        Button(
+                            text="Settings",
+                            on_click=lambda: self.get_router().push(
+                                f'/user/{id}/settings'
+                            )
+                        ),
+                    ]
                 ),
-                Expanded(child=self.child_view)
-            ],
-            spacing=20,
-            padding=20
+                Divider(),
+                self._child_view,  # 嵌套 RouterView, depth=1
+            ]
         )
 ```
+
+### 深度自感知
+
+导航到 `/user/1/profile` 时，路径匹配产生长度为 2 的链：
+
+```
+matched_routes[0] = RouteRecord(path='/user/1/profile', params={id:'1'}, config=UserPage)
+matched_routes[1] = RouteRecord(path='/user/1/profile', params={},      config=UserProfilePage)
+```
+
+各层 RouterView 按深度取对应记录：
+
+| RouterView | 深度 | 取 matched[n] | 渲染组件 |
+|---|---|---|---|
+| 顶层 RouterView | 0 | matched[0] | UserPage |
+| UserPage 内的 RouterView | 1 | matched[1] | UserProfilePage |
+
+### 注意
+
+- 嵌套 RouterView 通过 `layout()` 中的 `_sync_record()` **惰性同步**，不在 `push()` 回调中更新
+- 每次 `push()` 创建新的 RouteRecord 对象，因此即使路径相同，页面组件也会重建
+
+---
+
+
+## 高级用法
 
 ### 默认路由
 
@@ -545,6 +599,99 @@ class AnimatedRouterView(RouterView):
 ```
 
 ---
+
+
+## 内部原理
+
+### 路径匹配：逐段消费
+
+以 `router.push('/user/42/profile')` 为例：
+
+```
+输入路径:  '/user/42/profile'
+拆分为段:  ['user', '42', 'profile']
+
+_match_segments(['user','42','profile'], 顶层路由列表):
+  ├─ 尝试 '/'         → 匹配 0 段, remaining=['user','42','profile'], 无 children → continue 跳过
+  ├─ 尝试 '/user/:id' → 匹配 2 段 ('user' 字面量匹配, ':id' 捕获 '42')
+  │   remaining = ['profile']
+  │   有 remaining 且有 children → 递归:
+  │   └─ _match_segments(['profile'], children[profile, settings])
+  │       └─ 'profile' 匹配 'profile' → 0 段剩余 → 返回 [ProfileRecord]
+  │
+  └─ 返回 [UserRecord(id='42'), ProfileRecord]  ← 完整匹配链
+```
+
+关键规则：
+- 路径按 `/` 拆分为段，**逐段消费**，不是全路径精确匹配
+- 匹配到路由后若有剩余段，必须递归匹配子路由，否则 `continue` 跳过该路由
+- 通配路由 `/:catchall` 必须在最后注册
+
+### 双层触发机制
+
+路由切换时，顶层 RouterView 和嵌套 RouterView 的更新时机不同：
+
+```
+push('/user/1/profile')
+  └─ on_navigate(profileRecord)
+      └─ 顶层 RouterView.update_route()
+          ├─ _sync_record() → 重建 UserPage（立刻）
+          └─ request_layout() → WM_PAINT
+              └─ layout:
+                  ├─ 顶层 RouterView.layout(constraints)
+                  │   └─ UserPage.layout(constraints)
+                  │       └─ Column 布局子组件:
+                  │           └─ 嵌套 RouterView.layout(constraints)
+                  │               └─ _sync_record() → 创建 UserProfilePage（惰性）
+                  └─ render:
+                      递归渲染整棵树
+```
+
+**顶层 RouterView**：由 `push()` 回调主动驱动，立即重建组件。  
+**嵌套 RouterView**：在下一次 `layout()` 时惰性同步。这样设计的原因：
+
+1. 顶层重建父页面时，会创建**新的嵌套 RouterView 实例**
+2. 旧的嵌套 RouterView 随父页面一起被卸载
+3. 新实例在 layout 时自动找到对应深度的匹配记录
+
+### 路由切换时的组件生命周期
+
+```
+push('/new-path')
+  ├─ before_leave(旧路由, 新路由)
+  ├─ before_enter(新路由各级)
+  ├─ 顶层 RouterView._rebuild_component_internal()
+  │   ├─ 创建新 PageComponent
+  │   │   └─ 新页面中嵌套 RouterView 被创建
+  │   ├─ 旧 PageComponent.unmount()
+  │   │   └─ 递归 on_unmount()（旧嵌套 RouterView 销毁）
+  │   └─ _register_component_events(新 PageComponent)
+  ├─ request_layout()
+  └─ WM_PAINT:
+      └─ layout() → 嵌套 RouterView.layout()
+          └─ _sync_record() → 创建子页面组件
+```
+
+### RouterView 如何获取 Router
+
+`Component.get_router()` 沿父组件链向上查找 `RouterView`，类似 Vue 的 `inject` 机制。顶层 `RouterView` 显式持有 `router` 引用，嵌套 `RouterView` 通过 `get_router()` 自动继承：
+
+```python
+# 任何 RouterView 后代的组件都可以调用
+router = self.get_router()
+
+# RouterView 内部实现
+def get_router(self):
+    if self._router is not None:
+        return self._router       # 顶层：显式设置
+    node = self.parent
+    while node:
+        if isinstance(node, RouterView):
+            return node.get_router()  # 嵌套：向上查找
+        node = node.parent
+    return None
+```
+
 
 ## 最佳实践
 
@@ -694,6 +841,115 @@ def async_auth_guard(to_route, from_route):
 ```
 
 ---
+
+
+## 注意事项与常见陷阱
+
+### 1. RouterView 必须挂载到组件树
+
+嵌套 RouterView 必须作为**已挂载页面的子组件**出现在组件树中，才能计算正确的深度。
+
+```python
+# ❌ 错误：RouterView 创建了但没有添加到 children
+class MyPage(Column):
+    def __init__(self):
+        self.nested_view = RouterView()  # 创建了但不在 children 中
+        super().__init__(children=[...])
+
+# ✅ 正确：RouterView 作为子组件传入
+class MyPage(Column):
+    def __init__(self):
+        self.nested_view = RouterView()
+        super().__init__(children=[..., self.nested_view])
+```
+
+### 2. RouteRecord 对象使用 `is` 比较
+
+每次 `push()` 都创建**新的 `RouteRecord` 对象**，即使路径相同。RouterView 通过 `is` 比较判断路由是否变化：
+
+```python
+if self.current_route is record:  # 对象标识比较
+    return  # 已同步，跳过重建
+```
+
+因此即使导航到相同路径，页面组件也会被重建，`on_mount()` / `on_unmount()` 会被再次触发。
+
+### 3. 构造函数必须兼容无参调用
+
+RouterView 创建组件时，先尝试注入参数，失败后回退到无参构造。确保构造函数参数都有默认值：
+
+```python
+# ✅ 推荐写法
+class MyPage(Column):
+    def __init__(self, id=None, **kwargs):  # id 有默认值
+        super().__init__(...)
+
+# ⚠ 风险写法
+class MyPage(Column):
+    def __init__(self, id, **kwargs):  # id 无默认值，回退时 TypeError
+        super().__init__(...)
+```
+
+### 4. 通配路由必须放最后
+
+路由按注册顺序遍历匹配，通配路由必须在最后：
+
+```python
+router.add_route('/', HomePage)
+router.add_route('/user/:id', UserPage)
+router.add_route('/:catchall', NotFoundPage)  # ← 必须在最后
+```
+
+### 5. `Container` 背景色参数名是 `color`
+
+```python
+# ❌ 错误
+Container(bg_color=DesignTokens.colors.bg_page)
+
+# ✅ 正确
+Container(color=DesignTokens.colors.bg_page)
+```
+
+### 6. `DesignTokens` 没有 `surface` 属性
+
+```python
+# ❌ 不存在
+DesignTokens.surface
+
+# ✅ 可用替代
+DesignTokens.colors.bg_page     # 页面背景 #F5F7FA
+DesignTokens.colors.bg_overlay  # 遮罩背景 #F2F3F5
+DesignTokens.colors.bg_white    # 白色背景 #FFFFFF
+```
+
+### 7. 推荐用 `get_router()` 代替注入
+
+旧示例中常通过构造函数参数传入 `router`，推荐改用 `self.get_router()` 按需获取，降低耦合：
+
+```python
+# ❌ 旧方式：构造函数注入
+class MyPage(Column):
+    def __init__(self, router=None, **kwargs):
+        self.router = router
+
+# ✅ 推荐：按需获取
+class MyPage(Column):
+    def on_button_click(self):
+        router = self.get_router()
+        if router:
+            router.push('/next')
+```
+
+### 8. 导航失败无异常
+
+`router.push()` 在守卫拦截或无匹配路由时返回 `False`，**不会抛出异常**。如果需要在导航失败时做处理，检查返回值：
+
+```python
+if not router.push('/protected'):
+    print("导航被拦截")
+    router.push('/login')
+```
+
 
 ## API 参考
 
