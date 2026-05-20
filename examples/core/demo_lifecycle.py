@@ -114,8 +114,8 @@ def main():
     """生命周期示例"""
     
     # 控制组件显示的状态
-    show_timer = Signal[bool](True)
-    show_connection = Signal[bool](False)
+    show_timer, set_show_timer = create_signal(True)
+    show_connection, set_show_connection = create_signal(False)
     
     print("=" * 60)
     print("组件生命周期示例")
@@ -144,13 +144,13 @@ def main():
                         children=[
                             Button(
                                 text="显示/隐藏 Timer",
-                                on_click=lambda: show_timer.set(not show_timer.value),
+                                on_click=lambda: set_show_timer(not show_timer()),
                                 type="primary"
                             ),
                             SizedBox(width=15),
                             Button(
                                 text="显示/隐藏 Connection",
-                                on_click=lambda: show_connection.set(not show_connection.value),
+                                on_click=lambda: set_show_connection(not show_connection()),
                                 type="info"
                             ),
                         ]
@@ -163,7 +163,7 @@ def main():
                         children=[
                             # Timer组件状态（使用Computed）
                             Text(
-                                text=Computed(lambda: "✅ Timer组件已挂载" if show_timer.value else "❌ Timer组件未挂载"),
+                                text=create_computed(lambda: "✅ Timer组件已挂载" if show_timer() else "❌ Timer组件未挂载"),
                                 font_size=14,
                                 type="success"
                             ),
@@ -171,7 +171,7 @@ def main():
                             
                             # Connection组件状态（使用Computed）
                             Text(
-                                text=Computed(lambda: "✅ Connection组件已挂载" if show_connection.value else "❌ Connection组件未挂载"),
+                                text=create_computed(lambda: "✅ Connection组件已挂载" if show_connection() else "❌ Connection组件未挂载"),
                                 font_size=14,
                                 type="success"
                             ),
