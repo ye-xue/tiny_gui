@@ -165,9 +165,9 @@ class Modal(Component):
             return
 
         mask_rgb = DesignTokens.colors.to_rgb(self._mask_color)
-        adjusted_rgb = tuple(int(c * self._mask_opacity) for c in mask_rgb)
+        mask_alpha = int(self._mask_opacity * 255)
         mask_rect = Rect(0, 0, self.width, self.height)
-        mask_color = Color.from_tuple(adjusted_rgb)
+        mask_color = Color(mask_rgb[0], mask_rgb[1], mask_rgb[2], mask_alpha)
         context.draw_rectangle(mask_rect, fill_color=mask_color)
 
         if self._child and self._child in self._children:

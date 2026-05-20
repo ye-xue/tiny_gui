@@ -27,6 +27,44 @@ def create_demo_window():
         close_on_click=True,
     )
 
+    light_modal = Modal(
+        child=Container(
+            width=300, height=150, color="#ffffff", border_radius=8,
+            child=Column(
+                children=[
+                    Text(text="浅色遮罩", font_size=16, bold=True),
+                    SizedBox(height=10),
+                    Text(text="遮罩透明度 0.2"),
+                    SizedBox(height=15),
+                    Button(text="关闭", type="primary", on_click=lambda: light_modal.hide()),
+                ],
+                spacing=0,
+                cross_axis_align='center',
+            ),
+        ),
+        mask_opacity=0.2,
+        close_on_click=True,
+    )
+
+    dark_modal = Modal(
+        child=Container(
+            width=300, height=150, color="#ffffff", border_radius=8,
+            child=Column(
+                children=[
+                    Text(text="深色遮罩", font_size=16, bold=True),
+                    SizedBox(height=10),
+                    Text(text="遮罩透明度 0.8"),
+                    SizedBox(height=15),
+                    Button(text="关闭", type="primary", on_click=lambda: dark_modal.hide()),
+                ],
+                spacing=0,
+                cross_axis_align='center',
+            ),
+        ),
+        mask_opacity=0.8,
+        close_on_click=True,
+    )
+
     content = Column(
         children=[
             Text(text="Modal 模态遮罩组件完整演示", font_size=24, bold=True),
@@ -48,45 +86,13 @@ def create_demo_window():
             Button(
                 text="浅色遮罩 (0.2)",
                 type="primary", plain=True,
-                on_click=lambda: Modal(
-                    child=Container(
-                        width=300, height=150, color="#ffffff", border_radius=8,
-                        child=Column(
-                            children=[
-                                Text(text="浅色遮罩", font_size=16, bold=True),
-                                SizedBox(height=10),
-                                Text(text="遮罩透明度 0.2"),
-                                SizedBox(height=15),
-                                Button(text="关闭", type="primary", on_click=lambda: m.hide()),
-                            ],
-                            spacing=0,
-                            cross_axis_align='center',
-                        ),
-                    ),
-                    mask_opacity=0.2,
-                ).show(),
+                on_click=lambda: light_modal.show(),
             ),
             SizedBox(width=10),
             Button(
                 text="深色遮罩 (0.8)",
                 type="primary", plain=True,
-                on_click=lambda: Modal(
-                    child=Container(
-                        width=300, height=150, color="#ffffff", border_radius=8,
-                        child=Column(
-                            children=[
-                                Text(text="深色遮罩", font_size=16, bold=True),
-                                SizedBox(height=10),
-                                Text(text="遮罩透明度 0.8"),
-                                SizedBox(height=15),
-                                Button(text="关闭", type="primary", on_click=lambda: m.hide()),
-                            ],
-                            spacing=0,
-                            cross_axis_align='center',
-                        ),
-                    ),
-                    mask_opacity=0.8,
-                ).show(),
+                on_click=lambda: dark_modal.show(),
             ),
             SizedBox(height=30),
 
@@ -105,6 +111,8 @@ def create_demo_window():
         ],
     )
     window.add_child(modal)
+    window.add_child(light_modal)
+    window.add_child(dark_modal)
     return window
 
 
