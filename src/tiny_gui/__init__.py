@@ -71,7 +71,7 @@ from .platform import (
     PlatformRenderer,
     IWindowManager,
     IRenderer, IGraphicsContext,
-    Rect, Color, Font,
+    Rect, Color, Font, DEFAULT_FALLBACK_FAMILIES,
     MouseEvent, KeyEvent, WindowEvent,
     set_renderer_backend,
     get_renderer_backend,
@@ -149,7 +149,7 @@ __all__ = [
     # 平台抽象
     'PlatformWindowManager', 'PlatformRenderer',
     'IWindowManager', 'IRenderer', 'IGraphicsContext',
-    'Rect', 'Color', 'Font',
+    'Rect', 'Color', 'Font', 'DEFAULT_FALLBACK_FAMILIES',
     'MouseEvent', 'KeyEvent', 'WindowEvent',
 
     # 渲染后端控制

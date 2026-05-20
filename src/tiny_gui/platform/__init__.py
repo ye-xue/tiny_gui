@@ -23,7 +23,7 @@ logger = logging.getLogger('tiny_gui')
 
 # 导入核心抽象接口
 from .windowing import IWindowManager
-from .rendering import IRenderer, IGraphicsContext, Rect, Color, Font
+from .rendering import IRenderer, IGraphicsContext, Rect, Color, Font, DEFAULT_FALLBACK_FAMILIES
 from .events import (
     Event, MouseEventType, KeyEventType, WindowEventType, PaintEvent, CustomEvent,
     MouseEvent, KeyEvent, WindowEvent,
@@ -145,7 +145,7 @@ __all__ = [
     'IRenderer', 'IGraphicsContext',
 
     # 数据类型
-    'Rect', 'Color', 'Font',
+    'Rect', 'Color', 'Font', 'DEFAULT_FALLBACK_FAMILIES',
     'Event', 'MouseEvent', 'KeyEvent', 'WindowEvent',
     'EventType',
 

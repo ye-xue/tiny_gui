@@ -20,7 +20,7 @@ logger = logging.getLogger('tiny_gui')
 from ..libs.lru_cache import LruCache
 from .rendering import (
     IRenderer, IGraphicsContext, Path,
-    Rect, Color, Font
+    Rect, Color, Font, DEFAULT_FALLBACK_FAMILIES
 )
 
 
@@ -346,6 +346,154 @@ def shutdown_gdiplus():
         _gdiplus_initialized = False
 
 
+# ==================== 字体回退 (Font Fallback) ====================
+
+# 字形缓存: { (family, weight, italic, char): True/False }
+_glyph_cache = {}
+# 字体创建缓存: { (family, weight, italic, charset): hfont }
+_fallback_hfont_cache = {}
+
+# 屏幕 DC 用于字形检测（懒初始化）
+_screen_dc_for_glyph = None
+
+
+def _get_screen_dc():
+    """获取屏幕 DC 用于字形检测"""
+    global _screen_dc_for_glyph
+    if _screen_dc_for_glyph is None:
+        _screen_dc_for_glyph = user32.GetDC(0)
+    return _screen_dc_for_glyph
+
+
+def _create_check_hfont(family: str, weight: int, italic: bool) -> int:
+    """创建用于字形检测的临时 HFONT"""
+    key = (family, weight, italic, 134)  # DEFAULT_CHARSET
+    existing = _fallback_hfont_cache.get(key)
+    if existing is not None:
+        return existing
+
+    w = weight if weight >= 100 else 400
+    it = 1 if italic else 0
+    font_size = -12  # 固定大小用于检测
+
+    hfont = gdi32.CreateFontW(font_size, 0, 0, 0, w, it, 0, 0, 134, 0, 0, 0, 0, family)
+    if not hfont:
+        hfont = gdi32.CreateFontW(font_size, 0, 0, 0, w, it, 0, 0, 0, 0, 0, 0, 0, family)
+    if hfont:
+        _fallback_hfont_cache[key] = hfont
+    return hfont or 0
+
+
+def _font_has_glyph(family: str, char: str, weight: int = 400, italic: bool = False) -> bool:
+    """检查指定字体是否包含某个字符的字形"""
+    if not char or not family:
+        return False
+
+    cache_key = (family, weight, italic, char)
+    cached = _glyph_cache.get(cache_key)
+    if cached is not None:
+        return cached
+
+    hfont = _create_check_hfont(family, weight, italic)
+    if not hfont:
+        _glyph_cache[cache_key] = False
+        return False
+
+    screen_dc = _get_screen_dc()
+    gdi32.SaveDC(c_void_p(screen_dc))
+    try:
+        gdi32.SelectObject(c_void_p(screen_dc), c_void_p(hfont))
+
+        # GetGlyphIndicesW: 返回 0xFFFF 表示缺少字形
+        # GGI_MARK_NONEXISTING_GLYPHS = 0x0001 确保缺少字形时返回 0xFFFF
+        glyph_index = ctypes.c_uint()
+        result = gdi32.GetGlyphIndicesW(
+            c_void_p(screen_dc),
+            ctypes.c_wchar_p(char),
+            1,
+            ctypes.byref(glyph_index),
+            0x0001  # GGI_MARK_NONEXISTING_GLYPHS
+        )
+        if result == 0xFFFFFFFF:  # GDI_ERROR
+            has_glyph = False
+        else:
+            has_glyph = (glyph_index.value != 0xFFFF)
+
+        _glyph_cache[cache_key] = has_glyph
+        return has_glyph
+    finally:
+        gdi32.RestoreDC(c_void_p(screen_dc), -1)
+
+
+def _get_fallback_chain(font: Font) -> tuple:
+    """获取字体回退链"""
+    if font.fallback_families:
+        return tuple(font.fallback_families)
+    return DEFAULT_FALLBACK_FAMILIES
+
+
+def _split_text_by_font(text: str, font: Font) -> list:
+    """按字体将文本拆分为 (family, segment) 列表
+    
+    如果主要字体可以渲染某个字符，则使用主要字体；
+    否则尝试回退字体链中的字体。
+    """
+    if not text:
+        return []
+
+    primary_family = font.family
+    fallback_chain = _get_fallback_chain(font)
+    weight = font.weight
+    italic = font.italic
+
+    segments = []
+    current_family = primary_family
+    current_segment = ""
+
+    for char in text:
+        # 检查当前字体是否有此字符的字形
+        if _font_has_glyph(current_family, char, weight, italic):
+            current_segment += char
+            continue
+
+        # 当前字体没有字形，保存当前段，尝试回退
+        if current_segment:
+            segments.append((current_family, current_segment))
+            current_segment = ""
+
+        # 先在回退链中查找
+        found = False
+        for fb_family in fallback_chain:
+            if _font_has_glyph(fb_family, char, weight, italic):
+                current_family = fb_family
+                current_segment = char
+                found = True
+                break
+
+        if not found:
+            # 回退到主字体（显示为方框也比不显示好）
+            current_family = primary_family
+            current_segment = char
+
+    if current_segment:
+        segments.append((current_family, current_segment))
+
+    return segments
+
+
+def _cleanup_glyph_cache():
+    """清理字形缓存（可选，在 shutdown 时调用）"""
+    global _glyph_cache, _fallback_hfont_cache, _screen_dc_for_glyph
+    _glyph_cache.clear()
+    for hfont in _fallback_hfont_cache.values():
+        if hfont:
+            gdi32.DeleteObject(c_void_p(hfont))
+    _fallback_hfont_cache.clear()
+    if _screen_dc_for_glyph is not None:
+        user32.ReleaseDC(0, _screen_dc_for_glyph)
+        _screen_dc_for_glyph = None
+
+
 # ==================== GDI+ GraphicsContext 实现 ====================
 
 class GDIPlusGraphicsContext(IGraphicsContext):
@@ -640,25 +788,49 @@ class GDIPlusGraphicsContext(IGraphicsContext):
                                          c_float(gdi_rect.X), c_float(gdi_rect.Y),
                                          c_float(gdi_rect.Width), c_float(gdi_rect.Height))
 
+    def _get_cached_hfont_by_family(self, family: str, font: Font, dpi_scale: float) -> wintypes.HFONT:
+        """获取指定 family 的缓存 HFONT（用于字体回退）"""
+        key = (family, font.size, font.weight, font.italic, dpi_scale)
+        existing = self._cached_hfonts.get(key)
+        if existing is not None:
+            return existing
+
+        weight = font.weight if font.weight >= 100 else 400
+        italic = 1 if font.italic else 0
+        font_size = -round(font.size * dpi_scale)
+
+        hfont = gdi32.CreateFontW(
+            font_size, 0, 0, 0, weight, italic, 0, 0, 134, 0, 0, 0, 0, family
+        )
+        if not hfont:
+            hfont = gdi32.CreateFontW(
+                font_size, 0, 0, 0, weight, italic, 0, 0, 0, 0, 0, 0, 0, family
+            )
+        if not hfont:
+            raise RuntimeError(f"Failed to create GDI font: {family}")
+
+        self._cached_hfonts[key] = hfont
+        return hfont
+
     def draw_text(self, text: str, rect: Rect, font: Font, color: Color):
-        """绘制文本（使用 GDI TextOutW 确保与测量完全一致）
+        """绘制文本（使用 GDI TextOutW，支持字体回退）
             
         Args:
             rect: 文本区域(**逻辑像素**,组件负责计算对齐后的精确位置)
         """
         if not text:
             return
-        
-        hfont = self._get_cached_hfont(font, self.dpi_scale)
-        
+
+        # 按字体回退链拆分文本
+        segments = _split_text_by_font(text, font)
+
         x = int(self._scale(rect.left))
         y = int(self._scale(rect.top))
-        
+
         gdi32.SaveDC(c_void_p(self.hdc))
-        
+
         try:
-            gdi32.SelectObject(c_void_p(self.hdc), c_void_p(hfont))
-            
+            # 设置文本颜色和背景模式（对所有段通用）
             effective_alpha = int(color.a * self._global_opacity)
             if effective_alpha < 255:
                 argb = self._color_to_argb(color)
@@ -669,9 +841,9 @@ class GDIPlusGraphicsContext(IGraphicsContext):
             else:
                 rgb = self._color_to_rgb(color)
             gdi32.SetTextColor(c_void_p(self.hdc), rgb)
-            
             gdi32.SetBkMode(c_void_p(self.hdc), 1)  # TRANSPARENT
-            
+
+            # 设置裁剪区域
             clip_bounds = RectF()
             gdiplus.GdipGetClipBounds(self.graphics, byref(clip_bounds))
             if clip_bounds.Width > 0 and clip_bounds.Height > 0:
@@ -682,35 +854,43 @@ class GDIPlusGraphicsContext(IGraphicsContext):
                     int(clip_bounds.X + clip_bounds.Width),
                     int(clip_bounds.Y + clip_bounds.Height),
                 )
-            
-            text_utf16 = text.encode('utf-16-le')
-            text_length_utf16 = len(text_utf16) // 2
-            
-            gdi32.TextOutW(
-                c_void_p(self.hdc),
-                x,
-                y,
-                text,
-                text_length_utf16
-            )
+
+            # 逐段绘制，每段使用对应字体
+            for seg_family, seg_text in segments:
+                hfont = self._get_cached_hfont_by_family(seg_family, font, self.dpi_scale)
+                gdi32.SelectObject(c_void_p(self.hdc), c_void_p(hfont))
+
+                text_utf16 = seg_text.encode('utf-16-le')
+                text_length_utf16 = len(text_utf16) // 2
+
+                gdi32.TextOutW(
+                    c_void_p(self.hdc),
+                    x,
+                    y,
+                    seg_text,
+                    text_length_utf16
+                )
+
+                # 更新 x 坐标（使用相同字体的测量）
+                seg_width, _ = self._measure_text_with_font(seg_text, seg_family, font)
+                x += int(seg_width)
         finally:
             gdi32.RestoreDC(c_void_p(self.hdc), -1)
 
-    def measure_text(self, text: str, font: Font) -> Tuple[float, float]:
-        """测量文本尺寸（使用 GDI GetTextExtentPoint32W 确保精确测量）"""
+    def _measure_text_with_font(self, text: str, family: str, font: Font) -> Tuple[float, float]:
+        """使用指定 family 测量文本尺寸（物理像素）"""
         if not text:
             return (0, 0)
-        
-        hfont = self._get_cached_hfont(font, self.dpi_scale)
-        
+
+        hfont = self._get_cached_hfont_by_family(family, font, self.dpi_scale)
+
         gdi32.SaveDC(c_void_p(self.hdc))
-        
         try:
             gdi32.SelectObject(c_void_p(self.hdc), c_void_p(hfont))
-            
+
             text_utf16 = text.encode('utf-16-le')
             text_length_utf16 = len(text_utf16) // 2
-            
+
             size = wintypes.SIZE()
             gdi32.GetTextExtentPoint32W(
                 c_void_p(self.hdc),
@@ -718,31 +898,47 @@ class GDIPlusGraphicsContext(IGraphicsContext):
                 text_length_utf16,
                 byref(size)
             )
-            
-            return (size.cx / self.dpi_scale, size.cy / self.dpi_scale)
+            return (size.cx, size.cy)
         finally:
             gdi32.RestoreDC(c_void_p(self.hdc), -1)
 
+    def measure_text(self, text: str, font: Font) -> Tuple[float, float]:
+        """测量文本尺寸（支持字体回退）"""
+        if not text:
+            return (0, 0)
+
+        # 按字体回退链拆分文本，分别测量后累加
+        segments = _split_text_by_font(text, font)
+        total_width = 0.0
+        max_height = 0.0
+
+        for seg_family, seg_text in segments:
+            seg_w, seg_h = self._measure_text_with_font(seg_text, seg_family, font)
+            total_width += seg_w
+            max_height = max(max_height, seg_h)
+
+        return (total_width / self.dpi_scale, max_height / self.dpi_scale)
+
     def measure_text_cumulative(self, text: str, font: Font) -> list:
         """
-        测量文本每个位置的累积宽度
-        
-        ✅ 修复：使用逐个字符累加的方式，而不是测量前缀
-        这样可以避免 GdipMeasureString 返回的边界框包含字体度量信息的问题
+        测量文本每个位置的累积宽度（支持字体回退）
         """
         if not text:
             return [0]
-        
+
+        # 按字体回退链拆分文本
+        segments = _split_text_by_font(text, font)
+
         widths = [0]
         current_width = 0.0
-        
-        # 逐个字符测量并累加
-        for i in range(len(text)):
-            char = text[i]
-            char_width, _ = self.measure_text(char, font)
-            current_width += char_width
-            widths.append(current_width)
-        
+
+        # 为每个段中的每个字符累加宽度
+        for seg_family, seg_text in segments:
+            for char in seg_text:
+                char_w, _ = self._measure_text_with_font(char, seg_family, font)
+                current_width += char_w
+                widths.append(current_width / self.dpi_scale)
+
         return widths
 
     def draw_ellipse(self, rect: Rect, fill_color: Color, 
@@ -1772,13 +1968,26 @@ class GDIPlusRenderer(IRenderer):
             gdi32.DeleteDC(c_void_p(self._offscreen_hdc))
             self._offscreen_hdc = None
         
+        # 清理字体回退字形缓存
+        _cleanup_glyph_cache()
+
         logger.debug("[GDI+] Shutting down GDI+ renderer...")
         shutdown_gdiplus()
         logger.debug("[GDI+] GDI+ renderer shutdown complete")
     
+    def _create_offscreen_hfont(self, family: str, size: int, weight: int, italic: bool) -> int:
+        """创建离屏测量用的 HFONT"""
+        w = weight if weight >= 100 else 400
+        it = 1 if italic else 0
+        font_size = -max(1, round(size))
+        hfont = gdi32.CreateFontW(font_size, 0, 0, 0, w, it, 0, 0, 134, 0, 0, 0, 0, family)
+        if not hfont:
+            hfont = gdi32.CreateFontW(font_size, 0, 0, 0, w, it, 0, 0, 0, 0, 0, 0, 0, family)
+        return hfont
+
     def measure_text(self, text: str, font: Font) -> Tuple[float, float]:
         """
-        测量文本尺寸（精确测量）
+        测量文本尺寸（精确测量，支持字体回退）
         
         使用离屏 HDC + 纯 GDI 测量，避免创建临时 GDI+ Graphics 对象。
         组件可以在布局阶段安全调用此方法。
@@ -1802,32 +2011,36 @@ class GDIPlusRenderer(IRenderer):
             bitmap = gdi32.CreateCompatibleBitmap(c_void_p(self._offscreen_hdc), 1, 1)
             gdi32.SelectObject(c_void_p(self._offscreen_hdc), c_void_p(bitmap))
         
-        weight = font.weight if font.weight >= 100 else 400
-        italic = 1 if font.italic else 0
-        font_size = -max(1, round(font.size))
-        
-        hfont = gdi32.CreateFontW(font_size, 0, 0, 0, weight, italic, 0, 0, 134, 0, 0, 0, 0, font.family)
-        if not hfont:
-            hfont = gdi32.CreateFontW(font_size, 0, 0, 0, weight, italic, 0, 0, 0, 0, 0, 0, 0, font.family)
-        if not hfont:
-            return (0, 0)
-        
-        gdi32.SaveDC(c_void_p(self._offscreen_hdc))
-        try:
-            gdi32.SelectObject(c_void_p(self._offscreen_hdc), c_void_p(hfont))
-            
-            text_utf16 = text.encode('utf-16-le')
-            text_length_utf16 = len(text_utf16) // 2
-            
-            size = wintypes.SIZE()
-            gdi32.GetTextExtentPoint32W(
-                c_void_p(self._offscreen_hdc),
-                text,
-                text_length_utf16,
-                byref(size)
-            )
-            
-            return (size.cx, size.cy)
-        finally:
-            gdi32.RestoreDC(c_void_p(self._offscreen_hdc), -1)
-            gdi32.DeleteObject(c_void_p(hfont))
+        # 按字体回退链拆分文本
+        segments = _split_text_by_font(text, font)
+
+        total_width = 0.0
+        max_height = 0.0
+
+        for seg_family, seg_text in segments:
+            hfont = self._create_offscreen_hfont(seg_family, font.size, font.weight, font.italic)
+            if not hfont:
+                continue
+
+            gdi32.SaveDC(c_void_p(self._offscreen_hdc))
+            try:
+                gdi32.SelectObject(c_void_p(self._offscreen_hdc), c_void_p(hfont))
+
+                text_utf16 = seg_text.encode('utf-16-le')
+                text_length_utf16 = len(text_utf16) // 2
+
+                size = wintypes.SIZE()
+                gdi32.GetTextExtentPoint32W(
+                    c_void_p(self._offscreen_hdc),
+                    seg_text,
+                    text_length_utf16,
+                    byref(size)
+                )
+
+                total_width += size.cx
+                max_height = max(max_height, size.cy)
+            finally:
+                gdi32.RestoreDC(c_void_p(self._offscreen_hdc), -1)
+                gdi32.DeleteObject(c_void_p(hfont))
+
+        return (total_width, max_height)

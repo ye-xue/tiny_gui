@@ -69,6 +69,15 @@ class Color:
         return (self.r, self.g, self.b)
 
 
+# 默认字体回退链：中文字体 → Emoji 字体 → 符号字体 → 通用字体
+DEFAULT_FALLBACK_FAMILIES = (
+    "Microsoft YaHei",
+    "Segoe UI Emoji",
+    "Segoe UI Symbol",
+    "Arial",
+)
+
+
 @dataclass
 class Font:
     """字体"""
@@ -78,6 +87,7 @@ class Font:
     italic: bool = False
     underline: bool = False
     strikeout: bool = False
+    fallback_families: tuple = ()  # 字体回退链，为空时使用默认回退链
 
 
 class IGraphicsContext(ABC):
