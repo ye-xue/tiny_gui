@@ -302,6 +302,11 @@ class Component:
         if self._root_window is not None:
             return self._root_window
         
+        # 如果自己就是 window，直接返回
+        if hasattr(self, 'focus_manager'):
+            self._root_window = self
+            return self
+        
         # 递归查找并缓存
         parent = self.parent
         while parent:
