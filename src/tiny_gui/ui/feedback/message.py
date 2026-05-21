@@ -279,7 +279,8 @@ class Message(Component):
             
             message_component = Row(
                 children=children,
-                spacing=0
+                spacing=0,
+                padding=DesignTokens.spacing.SPACING_1
             )
             message_component.parent = self
             
