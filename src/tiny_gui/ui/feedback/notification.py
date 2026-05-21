@@ -11,7 +11,7 @@ from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
 from ...theme import DesignTokens
 from ..enums import ComponentType, MessageType, NotificationPosition
-from ..core import Component
+from ...core.animation import Animatable
 
 
 class NotificationItem:
@@ -22,7 +22,7 @@ class NotificationItem:
         title: str,
         message: str = "",
         type: Union[MessageType, str] = MessageType.INFO,
-        duration: float = 4.5,
+        duration: float = 0,
         on_close: Callable = None,
     ):
         self.title = title
@@ -42,7 +42,7 @@ class NotificationItem:
         self._type = Component.convert_enum(value, MessageType)
 
 
-class Notification(Component):
+class Notification(Component, Animatable):
     """
     通知提醒框组件
 
@@ -99,6 +99,7 @@ class Notification(Component):
     def add_item(self, item: NotificationItem):
         self._items.append(item)
         self.request_layout()
+        self._ensure_animation_registered()
 
     def remove_item(self, index: int):
         if 0 <= index < len(self._items):
@@ -107,6 +108,21 @@ class Notification(Component):
                 item.on_close()
             self._items.pop(index)
             self.request_layout()
+            self._check_animation_unregister()
+
+    def _ensure_animation_registered(self):
+        if not self.is_animation_active():
+            return
+        win = self.get_root_window()
+        if win and hasattr(win, 'animation_manager'):
+            win.animation_manager.register(self)
+
+    def _check_animation_unregister(self):
+        if self.is_animation_active():
+            return
+        win = self.get_root_window()
+        if win and hasattr(win, 'animation_manager'):
+            win.animation_manager.unregister(self)
 
     def _check_auto_close(self):
         now = time.time()
@@ -119,6 +135,7 @@ class Notification(Component):
                 changed = True
         if changed:
             self.request_layout()
+            self._check_animation_unregister()
 
     def is_animation_active(self) -> bool:
         return any(item.duration > 0 for item in self._items)
@@ -137,8 +154,8 @@ class Notification(Component):
         found = -1
         for i, item in enumerate(self._items):
             item_h = self._get_item_height(item)
-            close_x = self.width - 32
-            close_y = y_offset + 8
+            close_x = self.width - 30
+            close_y = y_offset + 10
             if close_x <= local_x <= close_x + 20 and close_y <= local_y <= close_y + 20:
                 found = i
                 break
@@ -199,19 +216,17 @@ class Notification(Component):
         context.draw_rectangle(shadow_rect, fill_color=shadow_color, radius=DesignTokens.border_radius.RADIUS_MD)
 
         bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
-        border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
+        msg_type = self.convert_enum(item.type, MessageType)
+        color_hex = self._TYPE_COLOR_MAP.get(msg_type, DesignTokens.colors.primary)
+        color_rgb = DesignTokens.colors.to_rgb(color_hex)
         item_rect = Rect(self.x, item_y, self.width, item_h)
         context.draw_rectangle(
             item_rect,
             fill_color=Color.from_tuple(bg_rgb),
-            border_color=Color.from_tuple(border_rgb),
+            border_color=Color.from_tuple(color_rgb),
             border_width=1,
             radius=DesignTokens.border_radius.RADIUS_MD,
         )
-
-        msg_type = self.convert_enum(item.type, MessageType)
-        color_hex = self._TYPE_COLOR_MAP.get(msg_type, DesignTokens.colors.primary)
-        color_rgb = DesignTokens.colors.to_rgb(color_hex)
         indicator_rect = Rect(self.x, item_y, 4, item_h)
         context.draw_rectangle(indicator_rect, fill_color=Color.from_tuple(color_rgb),
                                radius=2)
@@ -228,8 +243,8 @@ class Notification(Component):
                             self.width - 32, DesignTokens.typography.FONT_SIZE_SM)
             context.draw_text(item.message, msg_rect, font_msg, Color.from_tuple(msg_rgb))
 
-        close_x = self.x + self.width - 28
-        close_y = item_y + 10
+        close_x = self.x + self.width - 20
+        close_y = item_y + 20
         close_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary))
         if close_hovered:
             close_color = Color.from_tuple(title_rgb)
