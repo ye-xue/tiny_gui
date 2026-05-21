@@ -218,7 +218,7 @@ class Slider(Component):
         self._dragging = True
         window = self.get_root_window()
         if window and hasattr(window, 'focus_manager'):
-            window.focus_manager.set_mouse_capture(self)
+            window.focus_manager.request_mouse_capture(self)
         self.request_repaint()
 
     def _handle_mouse_move(self, event):
@@ -244,7 +244,7 @@ class Slider(Component):
             self._dragging = False
             window = self.get_root_window()
             if window and hasattr(window, 'focus_manager'):
-                window.focus_manager.release_mouse_capture()
+                window.focus_manager.release_mouse_capture(self)
             self.request_repaint()
 
     def get_preferred_size(self) -> Tuple[float, float]:
@@ -279,25 +279,38 @@ class Slider(Component):
             else:
                 thumb_rgb = (255, 255, 255)
 
+        track_radius = self.track_height / 2
+
         bg_track = Rect(track_rect.x, track_rect.y, track_rect.width, track_rect.height)
         context.draw_rectangle(
             bg_track,
             fill_color=Color.from_tuple(track_bg_rgb),
             border_color=None,
-            radius=self.track_height,
+            radius=track_radius,
         )
 
         if self._max_val > self._min_val:
             ratio = (self._value - self._min_val) / (self._max_val - self._min_val)
             fill_width = ratio * track_rect.width
             if fill_width > 0:
-                fill_track = Rect(track_rect.x, track_rect.y, fill_width, track_rect.height)
-                context.draw_rectangle(
-                    fill_track,
-                    fill_color=Color.from_tuple(track_fill_rgb),
-                    border_color=None,
-                    radius=self.track_height,
-                )
+                context.save_clip()
+                try:
+                    context.clip_rect(
+                        track_rect.x,
+                        track_rect.y - 1,
+                        fill_width,
+                        track_rect.height + 2,
+                    )
+                    context.draw_rectangle(
+                        bg_track,
+                        fill_color=Color.from_tuple(track_fill_rgb),
+                        border_color=None,
+                        radius=track_radius,
+                    )
+                finally:
+                    context.restore_clip()
+
+        thumb_radius = thumb / 2
 
         thumb_rect = Rect(thumb_x - thumb / 2, thumb_y - thumb / 2, thumb, thumb)
         thumb_fill = Color.from_tuple(thumb_rgb)
@@ -307,14 +320,14 @@ class Slider(Component):
                 fill_color=thumb_fill,
                 border_color=Color.from_tuple(DesignTokens.colors.to_rgb(self._color)),
                 border_width=2,
-                radius=thumb,
+                radius=thumb_radius,
             )
         else:
             context.draw_rectangle(
                 thumb_rect,
                 fill_color=thumb_fill,
                 border_color=None,
-                radius=thumb,
+                radius=thumb_radius,
             )
 
         if self._show_value:

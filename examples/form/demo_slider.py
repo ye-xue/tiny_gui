@@ -71,10 +71,10 @@ def create_demo_window():
             Column(
                 children=[
                     Text(text="已禁用"),
-                    Slider(min_val=0, max_val=100, value=60),
+                    Slider(min_val=0, max_val=100, value=60, enabled=False),
                     SizedBox(height=15),
                     Text(text="已禁用（带值）"),
-                    Slider(min_val=0, max_val=100, value=80),
+                    Slider(min_val=0, max_val=100, value=80, enabled=False),
                 ],
                 spacing=5,
             ),
