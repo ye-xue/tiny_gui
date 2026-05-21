@@ -208,7 +208,6 @@ def create_demo_window():
                 placeholder="拖动右下角调整高度...\n可以输入多行内容",
                 input_type='textarea',
                 min_lines=2,
-                max_lines=10,
                 resizable=True,
                 on_change=lambda text: print(f"resizable文本: {len(text)}字符")
             ),

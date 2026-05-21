@@ -376,7 +376,10 @@ class Input(Component):
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         pref_w, pref_h = self.get_preferred_size()
         self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
-        self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
+        if self.multiline and self.resizable:
+            self.height = max(constraints.min_height, pref_h)
+        else:
+            self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
         return (self.width, self.height)
     
     def _handle_mouse_down(self, event):
@@ -1706,13 +1709,25 @@ class Input(Component):
         if not full_text and self.placeholder:
             placeholder_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
             placeholder_color = Color.from_rgb(*placeholder_color_rgb)
-            placeholder_rect = Rect(
-                self.x + self.padding_x,
-                self.y + self.padding_y,
-                visible_width,
-                text_height
-            )
-            context.draw_text(self.placeholder, placeholder_rect, font, placeholder_color)
+            if '\n' in self.placeholder:
+                placeholder_wrapped = self._get_wrapped_lines(self.placeholder, visible_width, font, context)
+                draw_x = self.x + self.padding_x
+                for i, pw_line in enumerate(placeholder_wrapped):
+                    line_y = self.y + self.padding_y + i * line_height - self.scroll_offset_y
+                    if line_y + line_height <= self.y:
+                        continue
+                    if line_y >= self.y + self.height:
+                        continue
+                    line_rect = Rect(draw_x, line_y, visible_width, text_height)
+                    context.draw_text(pw_line['text'], line_rect, font, placeholder_color)
+            else:
+                placeholder_rect = Rect(
+                    self.x + self.padding_x,
+                    self.y + self.padding_y,
+                    visible_width,
+                    text_height
+                )
+                context.draw_text(self.placeholder, placeholder_rect, font, placeholder_color)
         else:
             draw_x = self.x + self.padding_x
             for i, wrapped_line in enumerate(wrapped_lines):
@@ -1869,12 +1884,12 @@ class Input(Component):
                 
                 visible_width = max(0, self.width - self.padding_x * 2)
                 
-                display_placeholder = self.placeholder
+                display_placeholder = self.placeholder.split('\n')[0]
                 if hasattr(context, 'measure_text'):
-                    placeholder_width, _ = context.measure_text(self.placeholder, font)
+                    placeholder_width, _ = context.measure_text(display_placeholder, font)
                     if placeholder_width > visible_width:
                         display_placeholder, _ = self._get_visible_text_segment(
-                            context, self.placeholder, 0, visible_width,
+                            context, display_placeholder, 0, visible_width,
                             return_start_index=True
                         )
                 
