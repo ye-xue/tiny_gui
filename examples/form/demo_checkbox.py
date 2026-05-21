@@ -38,9 +38,9 @@ def create_demo_window():
             SizedBox(height=15),
             Column(
                 children=[
-                    Checkbox(label="禁用未选中", checked=False),
+                    Checkbox(label="禁用未选中", checked=False, enabled=False),
                     SizedBox(height=8),
-                    Checkbox(label="禁用已选中", checked=True),
+                    Checkbox(label="禁用已选中", checked=True, enabled=False),
                 ],
                 spacing=5,
             ),
