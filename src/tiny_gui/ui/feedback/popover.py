@@ -251,25 +251,85 @@ class Popover(Component):
             px = max(margin, min(px, max_x))
             py = max(margin, min(py, max_y))
 
-        shadow_color = Color.from_rgba(0, 0, 0, 15)
-        shadow_rect = Rect(px + 2, py + 2, pw, ph)
-        context.draw_rectangle(
-            shadow_rect,
-            fill_color=shadow_color,
-            border_color=None,
-            radius=DesignTokens.border_radius.RADIUS_MD,
-        )
-
         bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
         border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
-        popover_rect = Rect(px, py, pw, ph)
-        context.draw_rectangle(
-            popover_rect,
-            fill_color=Color.from_tuple(bg_rgb),
-            border_color=Color.from_tuple(border_rgb),
-            border_width=1,
-            radius=DesignTokens.border_radius.RADIUS_MD,
-        )
+        text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_regular)
+        title_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_primary)
+        divider_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
+
+        arrow_size = 6
+        child_cx = abs_x + self.width / 2
+        child_cy = abs_y + self.height / 2
+        radius = DesignTokens.border_radius.RADIUS_MD
+
+        path = context.create_path()
+
+        if self._position == PopoverPosition.TOP:
+            tip_x = child_cx
+            tip_x = max(px + arrow_size, min(tip_x, px + pw - arrow_size))
+            path.move_to(tip_x - arrow_size, py + ph)
+            path.line_to(tip_x, abs_y)
+            path.line_to(tip_x + arrow_size, py + ph)
+            path.line_to(px + pw - radius, py + ph)
+            path.arc_to(Rect(px + pw - radius * 2, py + ph - radius * 2, radius * 2, radius * 2), 90, -90)
+            path.line_to(px + pw, py + radius)
+            path.arc_to(Rect(px + pw - radius * 2, py, radius * 2, radius * 2), 0, -90)
+            path.line_to(px + radius, py)
+            path.arc_to(Rect(px, py, radius * 2, radius * 2), 270, -90)
+            path.line_to(px, py + ph)
+            path.line_to(tip_x - arrow_size, py + ph)
+        elif self._position == PopoverPosition.BOTTOM:
+            tip_x = child_cx
+            tip_x = max(px + arrow_size, min(tip_x, px + pw - arrow_size))
+            path.move_to(tip_x - arrow_size, py)
+            path.line_to(tip_x, abs_y + self.height)
+            path.line_to(tip_x + arrow_size, py)
+            path.line_to(px + pw - radius, py)
+            path.arc_to(Rect(px + pw - radius * 2, py, radius * 2, radius * 2), 270, 90)
+            path.line_to(px + pw, py + ph - radius)
+            path.arc_to(Rect(px + pw - radius * 2, py + ph - radius * 2, radius * 2, radius * 2), 0, 90)
+            path.line_to(px + radius, py + ph)
+            path.arc_to(Rect(px, py + ph - radius * 2, radius * 2, radius * 2), 90, 90)
+            path.line_to(px, py + radius)
+            path.arc_to(Rect(px, py, radius * 2, radius * 2), 180, 90)
+            path.line_to(tip_x - arrow_size, py)
+        elif self._position == PopoverPosition.LEFT:
+            tip_y = child_cy
+            tip_y = max(py + arrow_size, min(tip_y, py + ph - arrow_size))
+            path.move_to(px + pw, tip_y - arrow_size)
+            path.line_to(abs_x, tip_y)
+            path.line_to(px + pw, tip_y + arrow_size)
+            path.line_to(px + pw, py + ph - radius)
+            path.arc_to(Rect(px + pw - radius * 2, py + ph - radius * 2, radius * 2, radius * 2), 0, 90)
+            path.line_to(px + radius, py + ph)
+            path.arc_to(Rect(px, py + ph - radius * 2, radius * 2, radius * 2), 90, 90)
+            path.line_to(px, py + radius)
+            path.arc_to(Rect(px, py, radius * 2, radius * 2), 180, 90)
+            path.line_to(px + pw - radius, py)
+            path.arc_to(Rect(px + pw - radius * 2, py, radius * 2, radius * 2), 270, 90)
+            path.line_to(px + pw, tip_y - arrow_size)
+        else:  # RIGHT
+            tip_y = child_cy
+            tip_y = max(py + arrow_size, min(tip_y, py + ph - arrow_size))
+            path.move_to(px, tip_y - arrow_size)
+            path.line_to(abs_x + self.width, tip_y)
+            path.line_to(px, tip_y + arrow_size)
+            path.line_to(px, py + ph - radius)
+            path.arc_to(Rect(px, py + ph - radius * 2, radius * 2, radius * 2), 180, -90)
+            path.line_to(px + pw - radius, py + ph)
+            path.arc_to(Rect(px + pw - radius * 2, py + ph - radius * 2, radius * 2, radius * 2), 90, -90)
+            path.line_to(px + pw, py + radius)
+            path.arc_to(Rect(px + pw - radius * 2, py, radius * 2, radius * 2), 0, -90)
+            path.line_to(px + radius, py)
+            path.arc_to(Rect(px, py, radius * 2, radius * 2), 270, -90)
+            path.line_to(px, tip_y - arrow_size)
+
+        path.close()
+
+        context.draw_path(path, fill_color=Color.from_tuple(bg_rgb),
+                          border_color=Color.from_tuple(border_rgb), border_width=1.0)
+
+        path.dispose()
 
         padding = 12
         content_font_size = DesignTokens.typography.FONT_SIZE_BASE
@@ -277,19 +337,16 @@ class Popover(Component):
 
         if self._title:
             title_font = Font(size=DesignTokens.typography.FONT_SIZE_MD, weight=700)
-            title_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_primary)
             title_color = Color.from_tuple(title_rgb)
             title_rect = Rect(px + padding, y_cursor, pw - padding * 2, DesignTokens.typography.FONT_SIZE_MD)
             context.draw_text(self._title, title_rect, title_font, title_color)
             y_cursor += DesignTokens.typography.FONT_SIZE_MD + 8
 
-            divider_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
             context.draw_line(px + padding, y_cursor - 4, px + pw - padding, y_cursor - 4,
                               Color.from_tuple(divider_rgb), 1)
 
         content_font = Font(size=content_font_size, weight=400)
-        content_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_regular)
-        content_color = Color.from_tuple(content_rgb)
+        content_color = Color.from_tuple(text_rgb)
         lines = self._wrap_text(self._content, pw - padding * 2, content_font_size)
         line_height = content_font_size + 4
         for line in lines:

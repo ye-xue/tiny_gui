@@ -238,13 +238,76 @@ class Tooltip(Component):
         bg_rgb = DesignTokens.colors.to_rgb(self._bg_color)
         text_rgb = DesignTokens.colors.to_rgb(self._text_color)
 
-        tooltip_rect = Rect(tx, ty, tw, th)
-        context.draw_rectangle(
-            tooltip_rect,
-            fill_color=Color.from_tuple(bg_rgb),
-            border_color=None,
-            radius=4,
-        )
+        arrow_size = 6
+        child_cx = abs_x + self.width / 2
+        child_cy = abs_y + self.height / 2
+        radius = 4
+
+        path = context.create_path()
+
+        if self._position == TooltipPosition.TOP:
+            tip_x = child_cx
+            tip_x = max(tx + arrow_size, min(tip_x, tx + tw - arrow_size))
+            path.move_to(tip_x - arrow_size, ty + th)
+            path.line_to(tip_x, abs_y)
+            path.line_to(tip_x + arrow_size, ty + th)
+            path.line_to(tx + tw - radius, ty + th)
+            path.arc_to(Rect(tx + tw - radius * 2, ty + th - radius * 2, radius * 2, radius * 2), 90, -90)
+            path.line_to(tx + tw, ty + radius)
+            path.arc_to(Rect(tx + tw - radius * 2, ty, radius * 2, radius * 2), 0, -90)
+            path.line_to(tx + radius, ty)
+            path.arc_to(Rect(tx, ty, radius * 2, radius * 2), 270, -90)
+            path.line_to(tx, ty + th)
+            path.line_to(tip_x - arrow_size, ty + th)
+        elif self._position == TooltipPosition.BOTTOM:
+            tip_x = child_cx
+            tip_x = max(tx + arrow_size, min(tip_x, tx + tw - arrow_size))
+            path.move_to(tip_x - arrow_size, ty)
+            path.line_to(tip_x, abs_y + self.height)
+            path.line_to(tip_x + arrow_size, ty)
+            path.line_to(tx + tw - radius, ty)
+            path.arc_to(Rect(tx + tw - radius * 2, ty, radius * 2, radius * 2), 270, 90)
+            path.line_to(tx + tw, ty + th - radius)
+            path.arc_to(Rect(tx + tw - radius * 2, ty + th - radius * 2, radius * 2, radius * 2), 0, 90)
+            path.line_to(tx + radius, ty + th)
+            path.arc_to(Rect(tx, ty + th - radius * 2, radius * 2, radius * 2), 90, 90)
+            path.line_to(tx, ty + radius)
+            path.arc_to(Rect(tx, ty, radius * 2, radius * 2), 180, 90)
+            path.line_to(tip_x - arrow_size, ty)
+        elif self._position == TooltipPosition.LEFT:
+            tip_y = child_cy
+            tip_y = max(ty + arrow_size, min(tip_y, ty + th - arrow_size))
+            path.move_to(tx + tw, tip_y - arrow_size)
+            path.line_to(abs_x, tip_y)
+            path.line_to(tx + tw, tip_y + arrow_size)
+            path.line_to(tx + tw, ty + th - radius)
+            path.arc_to(Rect(tx + tw - radius * 2, ty + th - radius * 2, radius * 2, radius * 2), 0, 90)
+            path.line_to(tx + radius, ty + th)
+            path.arc_to(Rect(tx, ty + th - radius * 2, radius * 2, radius * 2), 90, 90)
+            path.line_to(tx, ty + radius)
+            path.arc_to(Rect(tx, ty, radius * 2, radius * 2), 180, 90)
+            path.line_to(tx + tw - radius, ty)
+            path.arc_to(Rect(tx + tw - radius * 2, ty, radius * 2, radius * 2), 270, 90)
+            path.line_to(tx + tw, tip_y - arrow_size)
+        else:  # RIGHT
+            tip_y = child_cy
+            tip_y = max(ty + arrow_size, min(tip_y, ty + th - arrow_size))
+            path.move_to(tx, tip_y - arrow_size)
+            path.line_to(abs_x + self.width, tip_y)
+            path.line_to(tx, tip_y + arrow_size)
+            path.line_to(tx, ty + th - radius)
+            path.arc_to(Rect(tx, ty + th - radius * 2, radius * 2, radius * 2), 180, -90)
+            path.line_to(tx + tw - radius, ty + th)
+            path.arc_to(Rect(tx + tw - radius * 2, ty + th - radius * 2, radius * 2, radius * 2), 90, -90)
+            path.line_to(tx + tw, ty + radius)
+            path.arc_to(Rect(tx + tw - radius * 2, ty, radius * 2, radius * 2), 0, -90)
+            path.line_to(tx + radius, ty)
+            path.arc_to(Rect(tx, ty, radius * 2, radius * 2), 270, -90)
+            path.line_to(tx, tip_y - arrow_size)
+
+        path.close()
+        context.draw_path(path, fill_color=Color.from_tuple(bg_rgb))
+        path.dispose()
 
         font = Font(size=self._font_size, weight=400)
         lines = self._tooltip_lines if self._tooltip_lines else [self._content]
