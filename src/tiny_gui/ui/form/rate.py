@@ -98,17 +98,18 @@ class Rate(Component):
         self._icon = icon
         self._on_change = on_change
 
-        super().__init__(**kwargs)
-
         self._max = builtins.max(1, max_count)
         self._allow_half = allow_half
         self._readonly = readonly
+
+        super().__init__(**kwargs)
+
         self._value = builtins.max(0, min(value, self._max))
         self.init_props(size=size)
 
+        self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
+        self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         if not self._readonly:
-            self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
-            self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
             self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
 
     @property
@@ -159,7 +160,10 @@ class Rate(Component):
         new_val = self._value_from_x(local_x)
         if new_val != self._hovered_value:
             self._hovered_value = new_val
-            self.set_cursor(CursorType.HAND)
+            if self._readonly:
+                self.set_cursor(CursorType.NO)
+            else:
+                self.set_cursor(CursorType.HAND)
             self.request_repaint()
 
     def _handle_mouse_leave(self, event):
@@ -192,7 +196,7 @@ class Rate(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        active_val = self._hovered_value if self._hovered_value >= 0 else self._value
+        active_val = self._value if self._readonly else (self._hovered_value if self._hovered_value >= 0 else self._value)
         step_w = self.star_size + self.gap
 
         active_rgb = DesignTokens.hex_to_rgb(self._color) if self._color.startswith('#') else DesignTokens.colors.to_rgb(self._color)
@@ -211,25 +215,17 @@ class Rate(Component):
                 context.draw_text(self._icon, star_rect, font, active_color)
             elif i == int(active_val) and active_val > int(active_val) and self._allow_half:
                 half_w = self.star_size / 2
-                left_rect = Rect(star_x, star_y, half_w, self.star_size)
-                context.draw_text(self._icon, left_rect, font, active_color)
+                star_rect = Rect(star_x, star_y, self.star_size, self.star_size)
+                context.draw_text(self._icon, star_rect, font, void_color)
 
-                context.save()
-                clip_path = context.create_path()
-                clip_path.move_to(star_x + half_w, star_y)
-                clip_path.line_to(star_x + self.star_size, star_y)
-                clip_path.line_to(star_x + self.star_size, star_y + self.star_size)
-                clip_path.line_to(star_x + half_w, star_y + self.star_size)
-                clip_path.close()
-                context.clip_path(clip_path)
-                right_rect = Rect(star_x, star_y, self.star_size, self.star_size)
-                context.draw_text(self._icon, right_rect, font, void_color)
-                context.restore()
+                context.save_clip()
+                context.clip_rect(star_x, star_y, half_w, self.star_size)
+                context.draw_text(self._icon, star_rect, font, active_color)
+                context.restore_clip()
             else:
                 star_rect = Rect(star_x, star_y, self.star_size, self.star_size)
                 context.draw_text(self._icon, star_rect, font, void_color)
 
-    @staticmethod
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()
         return (abs_x <= window_mouse_x < abs_x + self.width and
