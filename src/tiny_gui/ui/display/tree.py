@@ -180,8 +180,8 @@ class Tree(Component):
             if node.disabled:
                 return
 
-            arrow_x = depth * self._indent + 4
-            if node.children and arrow_x <= local_x < arrow_x + 16:
+            arrow_x = depth * self._indent
+            if node.children and arrow_x <= local_x < arrow_x + 20:
                 node.expanded = not node.expanded
                 if self._on_expand:
                     self._on_expand(node)
@@ -300,8 +300,10 @@ class Tree(Component):
                 text_x = indent_x + 20
 
             label_color = Color.from_tuple(primary_rgb if node.selected else (text_secondary_rgb if node.disabled else text_rgb))
-            label_rect = Rect(text_x, row_y + (self._row_height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
-                              self.width - text_x + self.x, DesignTokens.typography.FONT_SIZE_BASE)
+            _, text_height = context.measure_text(node.label, font)
+            text_y = row_y + (self._row_height - text_height) / 2
+            label_rect = Rect(text_x, text_y,
+                              self.width - text_x + self.x, text_height)
             context.draw_text(node.label, label_rect, font, label_color)
 
         context.restore_clip()
