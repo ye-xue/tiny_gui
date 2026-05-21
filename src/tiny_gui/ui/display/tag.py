@@ -6,6 +6,7 @@ Tag 标签组件
 from typing import Optional, Callable, Tuple, Union
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
+from ...platform.events import Event, EventType
 from ...theme import DesignTokens
 from ..enums import ComponentType, ComponentSize
 
@@ -19,7 +20,7 @@ class Tag(Component):
     - 支持关闭按钮
     - 支持自定义颜色
     - 支持三种尺寸
-    - 支持圆角和边框样式
+    - 默认样式类似朴素按钮（文字主题色，浅色背景，有边框）
 
     用法：
         Tag(text="标签")
@@ -50,66 +51,66 @@ class Tag(Component):
 
     _TYPE_COLOR_MAP = {
         ComponentType.DEFAULT: {
-            'bg': DesignTokens.colors.bg_page,
-            'border': DesignTokens.colors.border_lighter,
+            'bg': DesignTokens.colors.bg_white,
+            'border': DesignTokens.colors.border_base,
             'text': DesignTokens.colors.text_regular,
         },
         ComponentType.PRIMARY: {
-            'bg': DesignTokens.colors.primary,
+            'bg': '#ecf5ff',
             'border': DesignTokens.colors.primary,
-            'text': '#ffffff',
+            'text': DesignTokens.colors.primary,
         },
         ComponentType.SUCCESS: {
-            'bg': DesignTokens.colors.success,
+            'bg': '#f0f9eb',
             'border': DesignTokens.colors.success,
-            'text': '#ffffff',
+            'text': DesignTokens.colors.success,
         },
         ComponentType.WARNING: {
-            'bg': DesignTokens.colors.warning,
+            'bg': '#fdf6ec',
             'border': DesignTokens.colors.warning,
-            'text': '#ffffff',
+            'text': DesignTokens.colors.warning,
         },
         ComponentType.DANGER: {
-            'bg': DesignTokens.colors.danger,
+            'bg': '#fef0f0',
             'border': DesignTokens.colors.danger,
-            'text': '#ffffff',
+            'text': DesignTokens.colors.danger,
         },
         ComponentType.INFO: {
-            'bg': DesignTokens.colors.info,
+            'bg': '#f4f4f5',
             'border': DesignTokens.colors.info,
-            'text': '#ffffff',
+            'text': DesignTokens.colors.info,
         },
     }
 
     _TYPE_LIGHT_COLOR_MAP = {
         ComponentType.DEFAULT: {
-            'bg': DesignTokens.colors.bg_page,
-            'border': DesignTokens.colors.border_lighter,
+            'bg': DesignTokens.colors.bg_white,
+            'border': DesignTokens.colors.border_base,
             'text': DesignTokens.colors.text_regular,
         },
         ComponentType.PRIMARY: {
             'bg': '#ecf5ff',
-            'border': '#d9ecff',
+            'border': DesignTokens.colors.primary,
             'text': DesignTokens.colors.primary,
         },
         ComponentType.SUCCESS: {
             'bg': '#f0f9eb',
-            'border': '#e1f3d8',
+            'border': DesignTokens.colors.success,
             'text': DesignTokens.colors.success,
         },
         ComponentType.WARNING: {
             'bg': '#fdf6ec',
-            'border': '#faecd8',
+            'border': DesignTokens.colors.warning,
             'text': DesignTokens.colors.warning,
         },
         ComponentType.DANGER: {
             'bg': '#fef0f0',
-            'border': '#fde2e2',
+            'border': DesignTokens.colors.danger,
             'text': DesignTokens.colors.danger,
         },
         ComponentType.INFO: {
             'bg': '#f4f4f5',
-            'border': '#e9e9eb',
+            'border': DesignTokens.colors.info,
             'text': DesignTokens.colors.info,
         },
     }
@@ -148,10 +149,6 @@ class Tag(Component):
     @closable.setter
     def closable(self, value: bool):
         self._closable = value
-        if value and not self._close_btn:
-            self._build_close_button()
-        elif self._close_btn:
-            self._close_btn.visible = value
         self.request_layout()
 
     def __init__(
@@ -166,13 +163,17 @@ class Tag(Component):
     ):
         self._on_close = on_close
         self._light = light
-        self._close_btn = None
+        self._close_rect = (0, 0, 0, 0)
+        self._close_pressed = False
+        self._close_hovered = False
 
         super().__init__(**kwargs)
 
         self.init_props(text=text, type=type, size=size, closable=closable)
 
-        self._build_close_button()
+        self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
+        self.on(EventType.MOUSE_UP, self._handle_mouse_up)
+        self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
 
     @property
     def light(self) -> bool:
@@ -204,24 +205,46 @@ class Tag(Component):
             return self._TYPE_LIGHT_COLOR_MAP.get(self._type, self._TYPE_LIGHT_COLOR_MAP[ComponentType.DEFAULT])
         return self._TYPE_COLOR_MAP.get(self._type, self._TYPE_COLOR_MAP[ComponentType.DEFAULT])
 
-    def _build_close_button(self):
-        if self._closable:
-            from .button import Button
-            close_btn = Button(
-                text="×",
-                only_text=True,
-                height=self.close_size,
-                font_size=self.close_size,
-                padding_x=0,
-                on_click=self._handle_close,
-            )
-            self.add_child(close_btn)
-            self._close_btn = close_btn
-
     def _handle_close(self):
         if self._on_close:
             self._on_close()
         self.visible = False
+
+    def _get_local_pos(self, event) -> Tuple[float, float]:
+        if hasattr(event, 'mouse') and event.mouse:
+            abs_x, abs_y = self.get_absolute_position()
+            return (event.mouse.x - abs_x, event.mouse.y - abs_y)
+        return (-1, -1)
+
+    def _is_in_close_area(self, local_x: float, local_y: float) -> bool:
+        cx, cy, cw, ch = self._close_rect
+        return cx <= local_x <= cx + cw and cy <= local_y <= cy + ch
+
+    def _handle_mouse_down(self, event):
+        if not self._closable:
+            return
+        local_x, local_y = self._get_local_pos(event)
+        if self._is_in_close_area(local_x, local_y):
+            self._close_pressed = True
+            self.request_repaint()
+
+    def _handle_mouse_up(self, event):
+        if not self._closable or not self._close_pressed:
+            return
+        self._close_pressed = False
+        local_x, local_y = self._get_local_pos(event)
+        if self._is_in_close_area(local_x, local_y):
+            self._handle_close()
+        self.request_repaint()
+
+    def _handle_mouse_move(self, event):
+        if not self._closable:
+            return
+        local_x, local_y = self._get_local_pos(event)
+        was_hovered = self._close_hovered
+        self._close_hovered = self._is_in_close_area(local_x, local_y)
+        if was_hovered != self._close_hovered:
+            self.request_repaint()
 
     def get_preferred_size(self) -> Tuple[float, float]:
         char_count = len(self._text)
@@ -239,11 +262,11 @@ class Tag(Component):
         self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
         self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
 
-        if self._close_btn:
-            close_w, close_h = self._close_btn.get_preferred_size()
-            close_x = self.width - self.padding_x - close_w
-            close_y = (self.height - close_h) // 2
-            self._close_btn.set_bounds_internal(close_x, close_y, close_w, close_h)
+        if self._closable:
+            close_s = self.close_size
+            close_x = self.width - self.padding_x - close_s
+            close_y = (self.height - close_s) // 2
+            self._close_rect = (close_x, close_y, close_s, close_s)
 
         return (self.width, self.height)
 
@@ -263,16 +286,38 @@ class Tag(Component):
             fill_color=Color.from_tuple(bg_rgb),
             border_color=Color.from_tuple(border_rgb),
             border_width=1,
-            radius=DesignTokens.border_radius.RADIUS_SM,
+            radius=0,
         )
 
         font = Font(size=self.font_size, weight=400)
-        text_rect = Rect(self.x + self.padding_x, self.y + (self.height - self.font_size) / 2,
-                         self.width - self.padding_x * 2, self.font_size)
-        context.draw_text(self._text, text_rect, font, Color.from_tuple(text_rgb))
+        text_str = str(self._text)
+        text_width, text_height = context.measure_text(text_str, font) if hasattr(
+            context, 'measure_text') else (self.font_size * len(text_str), self.font_size)
+
+        close_space = self.close_size + 4 if self._closable else 0
+        available_width = self.width - self.padding_x * 2 - close_space
+        text_x = self.x + self.padding_x + (available_width - text_width) // 2
+        text_y = self.y + (self.height - text_height) // 2
+        text_rect = Rect(text_x, text_y, text_width, text_height)
+        context.draw_text(text_str, text_rect, font, Color.from_tuple(text_rgb))
 
         if self._closable:
-            self._close_btn.render(context)
+            cx, cy, cw, ch = self._close_rect
+            close_font = Font(size=self.close_size, weight=400)
+            close_width, close_height = context.measure_text("×", close_font) if hasattr(
+                context, 'measure_text') else (self.close_size, self.close_size)
+            close_text_x = self.x + cx + (cw - close_width) // 2
+            close_text_y = self.y + cy + (ch - close_height) // 2
+            close_text_rect = Rect(close_text_x, close_text_y, close_width, close_height)
+            if self._close_hovered:
+                close_alpha = 0.75
+            else:
+                close_alpha = 0.55
+            r = int(text_rgb[0] + (255 - text_rgb[0]) * (1 - close_alpha))
+            g = int(text_rgb[1] + (255 - text_rgb[1]) * (1 - close_alpha))
+            b = int(text_rgb[2] + (255 - text_rgb[2]) * (1 - close_alpha))
+            close_color = (r, g, b)
+            context.draw_text("×", close_text_rect, close_font, Color.from_tuple(close_color))
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()
