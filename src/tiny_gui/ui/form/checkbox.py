@@ -229,9 +229,11 @@ class Checkbox(Component):
             self._draw_indeterminate(context, box_rect, check_rgb)
 
         if self._label:
-            label_x = self.x + box + DesignTokens.spacing.SPACING_2
-            label_y = self.y + (self.height - self.font_size) / 2
             font = Font(size=self.font_size, weight=400)
+            _, text_height = context.measure_text(self._label, font)
+
+            label_x = self.x + box + DesignTokens.spacing.SPACING_2
+            label_y = self.y + (self.height - text_height) / 2
 
             if not self.enabled:
                 text_color_hex = DesignTokens.colors.text_secondary
@@ -240,7 +242,7 @@ class Checkbox(Component):
             text_rgb = DesignTokens.colors.to_rgb(text_color_hex)
             text_color = Color.from_tuple(text_rgb)
 
-            label_rect = Rect(label_x, label_y, self.width - box - DesignTokens.spacing.SPACING_2, self.font_size)
+            label_rect = Rect(label_x, label_y, self.width - box - DesignTokens.spacing.SPACING_2, text_height)
             context.draw_text(self._label, label_rect, font, text_color)
 
     def _draw_checkmark(self, context: IGraphicsContext, box_rect: Rect, color_rgb: tuple):
