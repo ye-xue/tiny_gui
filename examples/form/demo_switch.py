@@ -66,7 +66,7 @@ def create_demo_window():
                 children=[
                     Switch(value=True, active_text="开", inactive_text="关"),
                     SizedBox(height=15),
-                    Switch(value=False, active_text="ON", inactive_text="OFF"),
+                    Switch(value=False, active_text="ONON", inactive_text="OFF"),
                 ],
                 spacing=5,
             ),
@@ -78,9 +78,9 @@ def create_demo_window():
             SizedBox(height=15),
             Column(
                 children=[
-                    Switch(value=True, label="已禁用（开启）"),
+                    Switch(value=True, label="已禁用（开启）", enabled=False),
                     SizedBox(height=15),
-                    Switch(value=False, label="已禁用（关闭）"),
+                    Switch(value=False, label="已禁用（关闭）", enabled=False),
                 ],
                 spacing=5,
             ),
