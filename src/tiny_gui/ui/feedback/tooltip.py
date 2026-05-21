@@ -81,6 +81,8 @@ class Tooltip(Component):
         self._hover_start_time = 0
         self._tooltip_width = 0
         self._tooltip_height = 0
+        self._tooltip_lines = []
+        self._max_width = 300
         self._show_timer_id = None
 
         if self._child:
@@ -131,12 +133,46 @@ class Tooltip(Component):
             self._visible_tooltip = False
             self.request_repaint()
 
+    @staticmethod
+    def _wrap_text(text: str, max_width: float, font_size: float):
+        lines = []
+        current_line = ""
+        current_width = 0.0
+
+        for ch in text:
+            is_chinese = '\u4e00' <= ch <= '\u9fff'
+            char_width = font_size if is_chinese else font_size * 0.6
+
+            if current_width + char_width > max_width and current_line:
+                lines.append(current_line)
+                current_line = ch
+                current_width = char_width
+            else:
+                current_line += ch
+                current_width += char_width
+
+        if current_line:
+            lines.append(current_line)
+        return lines if lines else [""]
+
     def _measure_tooltip(self):
         char_count = len(self._content)
         chinese_chars = sum(1 for c in self._content if '\u4e00' <= c <= '\u9fff')
         other_chars = char_count - chinese_chars
-        self._tooltip_width = chinese_chars * self._font_size + other_chars * (self._font_size * 0.6) + self._tooltip_padding * 2
-        self._tooltip_height = self._font_size + self._tooltip_padding * 2
+        single_line_width = chinese_chars * self._font_size + other_chars * (self._font_size * 0.6) + self._tooltip_padding * 2
+
+        max_tw = self._max_width
+
+        if single_line_width <= max_tw:
+            self._tooltip_width = single_line_width
+            self._tooltip_height = self._font_size + self._tooltip_padding * 2
+            self._tooltip_lines = [self._content]
+        else:
+            content_width = max_tw - self._tooltip_padding * 2
+            self._tooltip_lines = self._wrap_text(self._content, content_width, self._font_size)
+            self._tooltip_width = max_tw
+            line_height = self._font_size + 4
+            self._tooltip_height = len(self._tooltip_lines) * line_height + self._tooltip_padding * 2
 
     def get_preferred_size(self) -> Tuple[float, float]:
         if self._child:
@@ -176,18 +212,28 @@ class Tooltip(Component):
         th = self._tooltip_height
         gap = 6
 
+        abs_x, abs_y = self.get_absolute_position()
+
         if self._position == TooltipPosition.TOP:
-            tx = self.x + (self.width - tw) / 2
-            ty = self.y - th - gap
+            tx = abs_x + (self.width - tw) / 2
+            ty = abs_y - th - gap
         elif self._position == TooltipPosition.BOTTOM:
-            tx = self.x + (self.width - tw) / 2
-            ty = self.y + self.height + gap
+            tx = abs_x + (self.width - tw) / 2
+            ty = abs_y + self.height + gap
         elif self._position == TooltipPosition.LEFT:
-            tx = self.x - tw - gap
-            ty = self.y + (self.height - th) / 2
+            tx = abs_x - tw - gap
+            ty = abs_y + (self.height - th) / 2
         else:
-            tx = self.x + self.width + gap
-            ty = self.y + (self.height - th) / 2
+            tx = abs_x + self.width + gap
+            ty = abs_y + (self.height - th) / 2
+
+        root = self.get_root_window()
+        if root:
+            margin = 8
+            max_x = root.width - tw - margin
+            max_y = root.height - th - margin
+            tx = max(margin, min(tx, max_x))
+            ty = max(margin, min(ty, max_y))
 
         bg_rgb = DesignTokens.colors.to_rgb(self._bg_color)
         text_rgb = DesignTokens.colors.to_rgb(self._text_color)
@@ -201,9 +247,16 @@ class Tooltip(Component):
         )
 
         font = Font(size=self._font_size, weight=400)
-        text_rect = Rect(tx + self._tooltip_padding, ty + self._tooltip_padding / 2,
-                         tw - self._tooltip_padding * 2, self._font_size)
-        context.draw_text(self._content, text_rect, font, Color.from_tuple(text_rgb))
+        lines = self._tooltip_lines if self._tooltip_lines else [self._content]
+        line_height = self._font_size + 4
+        for i, line in enumerate(lines):
+            text_rect = Rect(
+                tx + self._tooltip_padding,
+                ty + self._tooltip_padding + i * line_height,
+                tw - self._tooltip_padding * 2,
+                self._font_size
+            )
+            context.draw_text(line, text_rect, font, Color.from_tuple(text_rgb))
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()
