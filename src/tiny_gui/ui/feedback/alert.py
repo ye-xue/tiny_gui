@@ -227,7 +227,11 @@ class Alert(Component):
             context.draw_text(self._message, msg_rect, font_msg, Color.from_tuple(msg_rgb))
 
         if self._closable:
+            orig_x, orig_y = self._close_btn.x, self._close_btn.y
+            self._close_btn.x = self.x + orig_x
+            self._close_btn.y = self.y + orig_y
             self._close_btn.render(context)
+            self._close_btn.x, self._close_btn.y = orig_x, orig_y
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()
