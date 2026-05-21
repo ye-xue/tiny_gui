@@ -13,6 +13,16 @@ from ...theme import DesignTokens
 from ..enums import PopoverPosition, TriggerMode
 
 
+class _PopoverOverlay(Component):
+    def __init__(self, popover: 'Popover'):
+        super().__init__()
+        self._popover = popover
+
+    def render(self, context: IGraphicsContext):
+        if self._popover._popover_visible and self._popover._content:
+            self._popover._render_popover(context)
+
+
 class Popover(Component):
     """
     气泡卡片组件
@@ -129,6 +139,11 @@ class Popover(Component):
     def _show_popover(self):
         if not self._popover_visible:
             self._popover_visible = True
+            root = self.get_root_window()
+            if root:
+                if not hasattr(self, '_overlay'):
+                    self._overlay = _PopoverOverlay(self)
+                root.zindex_manager.register_component(self._overlay, layer_name='popover')
             if self._on_show:
                 self._on_show()
             self.request_repaint()
@@ -136,6 +151,9 @@ class Popover(Component):
     def _hide_popover(self):
         if self._popover_visible:
             self._popover_visible = False
+            root = self.get_root_window()
+            if root and hasattr(self, '_overlay'):
+                root.zindex_manager.unregister_component(self._overlay)
             if self._on_hide:
                 self._on_hide()
             self.request_repaint()
@@ -146,17 +164,35 @@ class Popover(Component):
         padding = 12
 
         title_h = title_font + 8 if self._title else 0
-        char_count = len(self._content)
-        chinese_chars = sum(1 for c in self._content if '\u4e00' <= c <= '\u9fff')
-        other_chars = char_count - chinese_chars
-        content_w = chinese_chars * content_font + other_chars * (content_font * 0.6)
-        lines = max(1, int(content_w / (self._popover_width - padding * 2)) + 1)
-        content_h = lines * (content_font + 4)
+        lines = self._wrap_text(self._content, self._popover_width - padding * 2, content_font)
+        content_h = len(lines) * (content_font + 4)
 
         total_h = title_h + content_h + padding * 2
         if self._title:
             total_h += 4
         return (self._popover_width, total_h)
+
+    @staticmethod
+    def _wrap_text(text: str, max_width: float, font_size: float):
+        lines = []
+        current_line = ""
+        current_width = 0.0
+
+        for ch in text:
+            is_chinese = '\u4e00' <= ch <= '\u9fff'
+            char_width = font_size if is_chinese else font_size * 0.6
+
+            if current_width + char_width > max_width and current_line:
+                lines.append(current_line)
+                current_line = ch
+                current_width = char_width
+            else:
+                current_line += ch
+                current_width += char_width
+
+        if current_line:
+            lines.append(current_line)
+        return lines if lines else [""]
 
     def get_preferred_size(self) -> Tuple[float, float]:
         if self._child:
@@ -188,25 +224,32 @@ class Popover(Component):
             self._child.render(context)
             self._child.x, self._child.y = orig_x, orig_y
 
-        if self._popover_visible and self._content:
-            self._render_popover(context)
-
     def _render_popover(self, context: IGraphicsContext):
         pw, ph = self._get_popover_size()
         gap = 8
 
+        abs_x, abs_y = self.get_absolute_position()
+
         if self._position == PopoverPosition.TOP:
-            px = self.x + (self.width - pw) / 2
-            py = self.y - ph - gap
+            px = abs_x + (self.width - pw) / 2
+            py = abs_y - ph - gap
         elif self._position == PopoverPosition.BOTTOM:
-            px = self.x + (self.width - pw) / 2
-            py = self.y + self.height + gap
+            px = abs_x + (self.width - pw) / 2
+            py = abs_y + self.height + gap
         elif self._position == PopoverPosition.LEFT:
-            px = self.x - pw - gap
-            py = self.y + (self.height - ph) / 2
+            px = abs_x - pw - gap
+            py = abs_y + (self.height - ph) / 2
         else:
-            px = self.x + self.width + gap
-            py = self.y + (self.height - ph) / 2
+            px = abs_x + self.width + gap
+            py = abs_y + (self.height - ph) / 2
+
+        root = self.get_root_window()
+        if root:
+            margin = 8
+            max_x = root.width - pw - margin
+            max_y = root.height - ph - margin
+            px = max(margin, min(px, max_x))
+            py = max(margin, min(py, max_y))
 
         shadow_color = Color.from_rgba(0, 0, 0, 15)
         shadow_rect = Rect(px + 2, py + 2, pw, ph)
@@ -229,6 +272,7 @@ class Popover(Component):
         )
 
         padding = 12
+        content_font_size = DesignTokens.typography.FONT_SIZE_BASE
         y_cursor = py + padding
 
         if self._title:
@@ -243,11 +287,15 @@ class Popover(Component):
             context.draw_line(px + padding, y_cursor - 4, px + pw - padding, y_cursor - 4,
                               Color.from_tuple(divider_rgb), 1)
 
-        content_font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=400)
+        content_font = Font(size=content_font_size, weight=400)
         content_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_regular)
         content_color = Color.from_tuple(content_rgb)
-        content_rect = Rect(px + padding, y_cursor, pw - padding * 2, ph - (y_cursor - py) - padding)
-        context.draw_text(self._content, content_rect, content_font, content_color)
+        lines = self._wrap_text(self._content, pw - padding * 2, content_font_size)
+        line_height = content_font_size + 4
+        for line in lines:
+            line_rect = Rect(px + padding, y_cursor, pw - padding * 2, line_height)
+            context.draw_text(line, line_rect, content_font, content_color)
+            y_cursor += line_height
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()
