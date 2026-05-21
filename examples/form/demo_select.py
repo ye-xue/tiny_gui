@@ -121,6 +121,22 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
+
+            Text(text="6  可搜索过滤", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="filterable=True 启用输入文字过滤功能", type="info", font_size=12),
+            SizedBox(height=15),
+            Select(
+                options=[
+                    "北京", "上海", "广州", "深圳", "杭州",
+                    "南京", "成都", "武汉", "西安", "重庆",
+                    "长沙", "郑州", "苏州", "天津", "青岛",
+                    "大连", "厦门", "福州", "合肥", "昆明",
+                ],
+                placeholder="输入关键字过滤城市...",
+                filterable=True,
+            ),
+            SizedBox(height=30),
         ],
         spacing=10
     )
@@ -147,6 +163,7 @@ if __name__ == "__main__":
     print("  3. 禁用选项")
     print("  4. 不同尺寸")
     print("  5. 实际应用场景")
+    print("  6. 可搜索过滤（filterable）")
     print()
     print("=" * 70)
     print()

@@ -155,6 +155,7 @@ class Input(Component):
         show_password: bool = False,
         password_toggle: bool = False,
         on_submit: Callable = None,
+        borderless: bool = False,
         **kwargs):
         self._input_type = self.convert_enum(input_type, InputType)
         self.password = (self._input_type == InputType.PASSWORD)
@@ -178,6 +179,7 @@ class Input(Component):
         self._padding_y = padding_y
         self._font_size = font_size
         self._border_radius = border_radius
+        self._borderless = borderless
 
         super().__init__(**kwargs)
 
@@ -1837,7 +1839,7 @@ class Input(Component):
             rect,
             fill_color=bg_color,
             border_color=border_color,
-            border_width=1,
+            border_width=0 if self._borderless else 1,
             radius=self.border_radius
         )
         
