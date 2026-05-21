@@ -135,11 +135,10 @@ class Badge(Component):
             cx = self.x + self.width - dot_size / 2
             cy = self.y + dot_size / 2
             dot_rect = Rect(cx - dot_size / 2, cy - dot_size / 2, dot_size, dot_size)
-            context.draw_rectangle(
+            context.draw_ellipse(
                 dot_rect,
                 fill_color=badge_color,
                 border_color=None,
-                radius=dot_size,
             )
         else:
             text = self._get_display_text()
@@ -153,11 +152,10 @@ class Badge(Component):
             cy = self.y - badge_h / 2 + 2
 
             badge_rect = Rect(cx, cy, badge_w, badge_h)
-            context.draw_rectangle(
+            context.draw_ellipse(
                 badge_rect,
                 fill_color=badge_color,
                 border_color=None,
-                radius=badge_h,
             )
 
             text_color = Color.from_rgb(255, 255, 255)
