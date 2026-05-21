@@ -187,6 +187,23 @@ class Column(Component):
 
         final_width = max_child_width + 2 * self.padding
 
+        tight_width = max_child_width
+        for i in range(len(self._children)):
+            if child_sizes[i] is not None and not self._is_flexible(self._children[i]):
+                child = self._children[i]
+                child_constraints = BoxConstraints(
+                    min_width=0,
+                    max_width=tight_width,
+                    min_height=0,
+                    max_height=float('inf')
+                )
+                child_w, child_h = child.layout(child_constraints)
+                if child_w == float('inf'):
+                    child_w = tight_width
+                if child_h == float('inf'):
+                    child_h = child_sizes[i][1]
+                child_sizes[i] = (child_w, child_h)
+
         current_y = self.padding
 
         all_heights = [s[1] for s in child_sizes if s is not None]

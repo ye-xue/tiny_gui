@@ -191,6 +191,23 @@ class Row(Component):
 
         final_height = max_child_height + 2 * self.padding
 
+        tight_height = max_child_height
+        for i in range(len(self._children)):
+            if child_sizes[i] is not None and not self._is_flexible(self._children[i]):
+                child = self._children[i]
+                child_constraints = BoxConstraints(
+                    min_width=0,
+                    max_width=float('inf'),
+                    min_height=0,
+                    max_height=tight_height
+                )
+                child_w, child_h = child.layout(child_constraints)
+                if child_w == float('inf'):
+                    child_w = child_sizes[i][0]
+                if child_h == float('inf'):
+                    child_h = tight_height
+                child_sizes[i] = (child_w, child_h)
+
         current_x = self.padding
 
         all_widths = [s[0] for s in child_sizes if s is not None]

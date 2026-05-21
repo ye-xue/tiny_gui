@@ -1,5 +1,9 @@
 """
-Divider 组件 - Ant Design 风格
+Divider 组件 - 两阶段约束驱动布局（Flutter 风格）
+
+交叉轴尺寸策略：
+- 父容器（Row/Column）测量所有子组件后，用 tight 交叉轴约束 re-layout
+- Divider 在 layout() 中直接根据约束填充交叉轴，无需 set_bounds_internal 覆盖
 
 间距策略（参考 Ant Design）：
 - 水平无文字：margin_vertical 较大（12px），内容仅 line_width
@@ -143,24 +147,13 @@ class Divider(Component):
                 # 无限高度约束但有文字：使用文字所需最小高度
                 self.height = pref_h
             else:
-                # 无限高度约束且无文字：返回1px占位，实际高度在set_bounds_internal中修正
                 self.height = 1
         return (self.width, self.height)
 
     def set_bounds_internal(self, x: float, y: float, width: float, height: float):
-        """覆写：垂直分割线自动撑满父容器交叉轴高度，水平分割线保持自身高度"""
-        if self._direction == DividerDirection.VERTICAL and self.parent:
-            parent = self.parent
-            parent_padding = getattr(parent, 'padding', 0)
-            available_height = parent.height - parent_padding * 2
-            if available_height > height:
-                # 撑满父容器可用高度，y对齐到内容区顶部
-                super().set_bounds_internal(x, parent_padding, width, available_height)
-            else:
-                super().set_bounds_internal(x, y, width, height)
-        else:
-            # 水平分割线保持layout计算的高度
-            super().set_bounds_internal(x, y, width, self.height)
+        if self._direction == DividerDirection.HORIZONTAL:
+            height = self.height
+        super().set_bounds_internal(x, y, width, height)
 
     def render(self, context: IGraphicsContext):
         """渲染分割线"""

@@ -119,7 +119,7 @@ def _get_text(self):
 - 需要响应信号变化的展示，使用 `Text(text=lambda: f"值: {signal()}")` 或 Computed。
 - 不要在 demo 中将普通 `lambda` 作为组件的动态属性值。
 
-### 5. Flutter 风格布局系统
+### 5. Flutter 风格两阶段约束驱动布局
 
 采用 **纯 Flutter 风格的约束驱动布局系统**，遵循黄金规则：
 
@@ -131,112 +131,89 @@ def _get_text(self):
 1. **唯一的布局入口**：`layout(constraints)` 是组件计算尺寸的唯一方法
 2. **约束向下传递**：父组件为子组件创建约束并调用其 `layout()` 方法
 3. **尺寸向上传递**：子组件返回自己的实际尺寸给父组件
-4. **父组件决定位置**：父组件在布局完成后设置子组件的位置
+4. **父组件决定位置**：父组件在布局完成后通过 `set_bounds_internal()` 设置子组件位置
 
-#### 布局流程
+#### 两阶段布局（Row / Column）
 
-```python
-def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-    """
-    Flutter 风格布局 - 唯一的布局入口
+Flex 容器（Row、Column）采用与 Flutter `RenderFlex.performLayout()` 相同的两阶段策略：
 
-    流程：
-    1. 接收父组件的约束
-    2. 如果有子组件，为它们创建约束并调用它们的 layout()
-    3. 根据自身内容和子组件尺寸计算自己的大小
-    4. 设置 self.width 和 self.height
-    5. 返回 (width, height)
-    """
-    self.width = min(100, constraints.max_width)
-    self.height = 30
-    return (self.width, self.height)
+```
+┌─ Phase 1: 测量（Measure）────────────────────────────┐
+│  对所有非 flexible 子组件：                             │
+│    child.layout(loose_cross_axis_constraints)          │
+│      → max_height/width 可能是 inf（交叉轴尚未确定）     │
+│      → 子组件返回自身首选尺寸                             │
+│                                                        │
+│  max_child_height = max(所有子组件高度)                  │
+├───────────────────────────────────────────────────────┤
+│  Phase 2: 再布局（Re-layout with tight cross-axis）    │
+│  对所有非 flexible 子组件：                             │
+│    child.layout(max_height = max_child_height)          │
+│      → 交叉轴约束 now tight（已知 max_child_height）     │
+│      → Divider/VerticalDivider 可以填满交叉轴 ✅          │
+│      → 返回的尺寸作为最终尺寸                             │
+├───────────────────────────────────────────────────────┤
+│  Phase 3: 定位（Position）                             │
+│  对所有子组件：                                         │
+│    根据 cross_axis_align 计算交叉轴位置                  │
+│    child.set_bounds_internal(x, y, w, h)               │
+│      → 设置最终位置和尺寸                                │
+└───────────────────────────────────────────────────────┘
 ```
 
-#### 三种典型的布局行为
+**关键规则：**
+- Phase 2 **跳过 Flexible 子组件**——它们的尺寸已在 Phase 1 中按 flex 比例精确分配
+- 组件在 `layout()` 中根据 `constraints.max_height` 决定交叉轴尺寸，不依赖父容器状态
+- `set_bounds_internal()` 只用于设置位置，**不应在其中修改子组件尺寸**（Divider 的水平模式除外）
 
-**1. 尽可能大的组件**（如 Window、某些 Container）
-```python
-def layout(self, constraints):
-    self.width = constraints.max_width
-    self.height = constraints.max_height
-    return (self.width, self.height)
-```
+#### 组件布局行为分类
 
-**2. 和子组件一样大的组件**（如 Transform、Opacity）
-```python
-def layout(self, constraints):
-    if self.child:
-        child_w, child_h = self.child.layout(constraints)
-        self.width = child_w + padding * 2
-        self.height = child_h + padding * 2
-    else:
-        self.width = 0
-        self.height = 0
-    return (self.width, self.height)
-```
+| 分类 | 典型组件 | 布局策略 |
+|:---|:---|:---|
+| **Flex 容器** | Row, Column | 两阶段：测量 → tight re-layout → 定位 |
+| **约束传递** | Container, Padding | 减少约束 → 布局子组件 → 加回 margin/padding |
+| **叠加布局** | Stack | 统一约束 → 先布局非 Positioned → 再布局 Positioned |
+| **流式布局** | Wrap | 单阶段：测量子组件 → 分行 → 定位 |
+| **网格布局** | GridView | 单阶段：tight 列宽 → 测量子组件 → 定位 |
+| **滚动容器** | ListView | 虚拟/普通：按主轴排列，交叉轴宽度固定 |
+| **叶子组件** | Text, Button, Divider | 根据约束和内容直接计算尺寸 |
 
-**3. 特定尺寸的组件**（如 Text、Button、Image）
-```python
-def layout(self, constraints):
-    content_size = self.calculate_content_size()
-    self.width = min(content_size.width, constraints.max_width)
-    self.height = content_size.height
-    return (self.width, self.height)
-```
-
-#### 容器组件示例（Column）
+#### BoxConstraints 类型
 
 ```python
-class Column(Component):
-    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        if not self.children:
-            self.width = 0
-            self.height = 0
-            return (0, 0)
-
-        max_width = 0
-        total_height = 0
-
-        for child in self.children:
-            child_constraints = BoxConstraints(
-                min_width=0,
-                max_width=constraints.max_width - self.padding * 2,
-                min_height=0,
-                max_height=float('inf')
-            )
-
-            child_w, child_h = child.layout(child_constraints)
-
-            max_width = max(max_width, child_w)
-            total_height += child_h + self.spacing
-
-        self.width = max_width + self.padding * 2
-        self.height = total_height - self.spacing + self.padding * 2
-
-        current_y = self.padding
-        for child in self.children:
-            child.set_bounds_internal(
-                self.padding,
-                current_y,
-                child.width,
-                child.height
-            )
-            current_y += child.height + self.spacing
-
-        return (self.width, self.height)
+class BoxConstraints:
+    tight(w, h)     # min==max，子组件必须精确为此尺寸
+    loose(w, h)     # min==0, max==N，子组件最大不超过 N
+    expand()        # min==0, max==inf，子组件可以任意大
+    constrain(w, h) # 将尺寸 clamp 到约束范围内
 ```
 
-#### 最佳实践
+#### 布局调用链
 
-✅ **推荐做法**：
-- 直接在 `layout()` 中根据约束和内容计算尺寸
-- 容器组件先布局子组件，再计算自己的尺寸
-- 使用 `set_bounds_internal()` 设置子组件位置（不触发重新布局）
+```
+Window._on_paint()
+  → window.layout(BoxConstraints.tight(window_w, window_h))
+    → child.layout(child_constraints)
+      → Row.layout()                      ← Phase 1: 测量
+      → child.layout(tight_cross_axis)    ← Phase 2: tight re-layout
+      → child.set_bounds_internal(x,y,w,h) ← Phase 3: 定位
+    → update_absolute_position()
+    → render()
+```
 
-❌ **避免做法**：
-- 不要在 `render()` 中计算尺寸
-- 不要忽略父组件传递的约束
-- 不要在 `layout()` 中手动遍历父组件链
+#### 开发规范
+
+✅ **必须**：
+- 直接在 `layout()` 中根据约束和内容计算尺寸，设置 `self.width` 和 `self.height`
+- Flex 容器必须执行 Phase 2 re-layout（跳过 Flexible 子组件）
+- 使用 `set_bounds_internal()` 设置子组件位置，**不修改子组件尺寸**（除非子组件自身约定如此，如水平 Divider）
+- 详细布局流程请参阅 `docs/GUIDE_layout.md`
+
+❌ **严禁**：
+- 在 `render()` 中计算尺寸
+- 忽略父组件传递的约束
+- 在 `layout()` 中手动遍历父组件链
+- 在 `set_bounds_internal()` 中越权修改子组件尺寸（Divider 水平模式是唯一例外）
 
 ### 6. 主题与设计令牌
 
