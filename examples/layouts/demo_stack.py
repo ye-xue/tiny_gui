@@ -67,7 +67,7 @@ def create_demo_window():
                         top=80, left=110,
                     ),
                 ],
-                alignment='topLeft',
+                alignment='top_left',
             ),
             SizedBox(height=10),
             Text(text="Positioned 通过 top/left/right/bottom 精确控制每个角的位置", type="info", font_size=12),
@@ -81,31 +81,31 @@ def create_demo_window():
                 children=[
                     Row(
                         children=[
-                            _make_alignment_demo('topLeft'),
+                            _make_alignment_demo('top_left'),
                             SizedBox(width=10),
-                            _make_alignment_demo('topCenter'),
+                            _make_alignment_demo('top_center'),
                             SizedBox(width=10),
-                            _make_alignment_demo('topRight'),
+                            _make_alignment_demo('top_right'),
                         ],
                     ),
                     SizedBox(height=10),
                     Row(
                         children=[
-                            _make_alignment_demo('centerLeft'),
+                            _make_alignment_demo('center_left'),
                             SizedBox(width=10),
                             _make_alignment_demo('center'),
                             SizedBox(width=10),
-                            _make_alignment_demo('centerRight'),
+                            _make_alignment_demo('center_right'),
                         ],
                     ),
                     SizedBox(height=10),
                     Row(
                         children=[
-                            _make_alignment_demo('bottomLeft'),
+                            _make_alignment_demo('bottom_left'),
                             SizedBox(width=10),
-                            _make_alignment_demo('bottomCenter'),
+                            _make_alignment_demo('bottom_center'),
                             SizedBox(width=10),
-                            _make_alignment_demo('bottomRight'),
+                            _make_alignment_demo('bottom_right'),
                         ],
                     ),
                 ],

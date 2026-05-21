@@ -106,7 +106,7 @@ def create_demo_window():
                         _make_tag("另一个中等标签", "#909399"),
                     ],
                     spacing=8, run_spacing=8,
-                    alignment='spaceEvenly',
+                    alignment='space_evenly',
                 ),
             ),
             SizedBox(height=30),
