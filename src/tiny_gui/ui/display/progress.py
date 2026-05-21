@@ -201,11 +201,12 @@ class Progress(Component):
 
         track_rgb = DesignTokens.colors.to_rgb(self._track_color)
         track_rect = Rect(self.x, bar_y, self.width, bar_h)
+        r = bar_h / 2
         context.draw_rectangle(
             track_rect,
             fill_color=Color.from_tuple(track_rgb),
             border_color=None,
-            radius=bar_h,
+            radius=r,
         )
 
         if self._indeterminate:
@@ -217,7 +218,7 @@ class Progress(Component):
                 fill_rect,
                 fill_color=Color.from_tuple(fill_rgb),
                 border_color=None,
-                radius=bar_h,
+                radius=r,
             )
         else:
             pct = self.percentage / 100
@@ -229,7 +230,7 @@ class Progress(Component):
                     fill_rect,
                     fill_color=Color.from_tuple(fill_rgb),
                     border_color=None,
-                    radius=bar_h,
+                    radius=r,
                 )
 
         if self._show_text and not self._indeterminate:
@@ -254,11 +255,9 @@ class Progress(Component):
 
         track_rgb = DesignTokens.colors.to_rgb(self._track_color)
         track_rect = Rect(self.x, self.y, size, size)
-        context.draw_rectangle(
+        context.draw_ellipse(
             track_rect,
             fill_color=Color.from_tuple(track_rgb),
-            border_color=None,
-            radius=size,
         )
 
         if not self._indeterminate:
@@ -268,8 +267,9 @@ class Progress(Component):
             start_angle = -90
             sweep_angle = 360 * pct
 
+            arc_rect = Rect(cx - radius, cy - radius, radius * 2, radius * 2)
             context.draw_arc(
-                cx, cy, radius, radius,
+                arc_rect,
                 start_angle, sweep_angle,
                 Color.from_tuple(fill_rgb), stroke,
             )
