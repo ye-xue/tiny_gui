@@ -69,7 +69,36 @@ def create_demo_window():
             ),
             SizedBox(height=30),
 
-            Text(text="5  自定义分割线粗细", font_size=18, bold=True),
+            Text(text="5  垂直分割线带文字", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="垂直分割线支持 text 参数，文字竖直排列", type="info", font_size=12),
+            SizedBox(height=15),
+            Container(
+                padding=10, color="#F0F0F0", border_radius=4,
+                child=Row(
+                    children=[
+                        Text(text="左侧内容"),
+                        Divider(direction=DividerDirection.VERTICAL, text="分割"),
+                        Text(text="右侧内容"),
+                    ],
+                    padding=0,
+                ),
+            ),
+            SizedBox(height=10),
+            Container(
+                padding=10, color="#F0F0F0", border_radius=4,
+                child=Row(
+                    children=[
+                        Text(text="模块A"),
+                        Divider(direction=DividerDirection.VERTICAL, text="间隔", dashed=True),
+                        Text(text="模块B"),
+                    ],
+                    padding=0,
+                ),
+            ),
+            SizedBox(height=30),
+
+            Text(text="6  自定义分割线粗细", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="通过 line_width 控制粗细", type="info", font_size=12),
             SizedBox(height=15),
@@ -112,7 +141,8 @@ if __name__ == "__main__":
     print("  2. 带文字的分割线")
     print("  3. 虚线分割线")
     print("  4. 垂直分割线")
-    print("  5. 自定义分割线粗细")
+    print("  5. 垂直分割线带文字")
+    print("  6. 自定义分割线粗细")
     print()
     print("=" * 70)
     print()

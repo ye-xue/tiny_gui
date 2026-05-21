@@ -1,5 +1,6 @@
-from tiny_gui.ui import Component, BoxConstraints, Divider, Text
+from tiny_gui.ui import Component, BoxConstraints, Divider, Text, Row
 from tiny_gui.ui.enums import DividerDirection
+from tiny_gui.theme import DesignTokens
 
 
 class TestDivider:
@@ -48,3 +49,140 @@ class TestDivider:
         assert d.direction == DividerDirection.HORIZONTAL
         d2 = Divider(direction="vertical")
         assert d2.direction == DividerDirection.VERTICAL
+
+
+class TestDividerPreferredSize:
+    """测试 Divider 的 get_preferred_size 尺寸计算"""
+
+    def test_horizontal_no_text_height(self):
+        """水平无文字：高度 = margin_vertical*2 + line_width"""
+        d = Divider()
+        pw, ph = d.get_preferred_size()
+        margin = d.margin_vertical  # 12px (无文字)
+        assert ph == margin * 2 + d.line_width
+
+    def test_horizontal_with_text_height(self):
+        """水平有文字：高度 = margin_vertical*2 + text_padding*2 + font_height"""
+        d = Divider(text="分割")
+        pw, ph = d.get_preferred_size()
+        margin = d.margin_vertical  # 8px (有文字)
+        font_height = DesignTokens.typography.FONT_SIZE_XS  # 12px
+        text_padding = d.text_padding  # 4px
+        assert ph == margin * 2 + text_padding * 2 + font_height
+
+    def test_horizontal_margin_differs_by_text(self):
+        """水平分割线：有文字时 margin 更小"""
+        d_no_text = Divider()
+        d_with_text = Divider(text="分割")
+        assert d_with_text.margin_vertical < d_no_text.margin_vertical
+
+    def test_vertical_no_text_width(self):
+        """垂直无文字：宽度 = margin_horizontal*2 + line_width"""
+        d = Divider(direction=DividerDirection.VERTICAL)
+        pw, ph = d.get_preferred_size()
+        margin = d.margin_horizontal  # 0px (无文字)
+        assert pw == margin * 2 + d.line_width
+        assert pw == 1  # 0 + 1 + 0
+
+    def test_vertical_no_text_min_height(self):
+        """垂直无文字：min_height = 0，高度由父容器决定"""
+        d = Divider(direction=DividerDirection.VERTICAL)
+        pw, ph = d.get_preferred_size()
+        assert ph == 0
+
+    def test_vertical_with_text_width(self):
+        """垂直有文字：宽度 = margin_horizontal*2 + text_padding*2 + font_size"""
+        d = Divider(direction=DividerDirection.VERTICAL, text="分割")
+        pw, ph = d.get_preferred_size()
+        margin = d.margin_horizontal  # 4px (有文字)
+        font_size = DesignTokens.typography.FONT_SIZE_XS  # 12px
+        text_padding = d.text_padding  # 4px
+        assert pw == margin * 2 + text_padding * 2 + font_size
+
+    def test_vertical_with_text_min_height(self):
+        """垂直有文字：min_height = text_padding*2 + 字符数*字符高度"""
+        d = Divider(direction=DividerDirection.VERTICAL, text="分割")
+        pw, ph = d.get_preferred_size()
+        text_padding = d.text_padding  # 4px
+        char_height = DesignTokens.typography.FONT_SIZE_XS  # 12px
+        assert ph == text_padding * 2 + len("分割") * char_height
+
+
+class TestDividerLayout:
+    """测试 Divider 的 layout 行为"""
+
+    def test_horizontal_fills_parent_width(self):
+        """水平分割线宽度撑满父容器"""
+        d = Divider()
+        w, h = d.layout(BoxConstraints(0, 500, 0, 500))
+        assert w == 500
+
+    def test_horizontal_height_uses_preferred(self):
+        """水平分割线高度使用首选值"""
+        d = Divider()
+        _, pref_h = d.get_preferred_size()
+        w, h = d.layout(BoxConstraints(0, 500, 0, 500))
+        assert h == pref_h
+
+    def test_vertical_fills_parent_height_when_finite(self):
+        """垂直分割线在有限高度约束下撑满父容器"""
+        d = Divider(direction=DividerDirection.VERTICAL)
+        w, h = d.layout(BoxConstraints(0, 500, 0, 200))
+        assert h == 200
+
+    def test_vertical_width_uses_preferred(self):
+        """垂直分割线宽度使用首选值"""
+        d = Divider(direction=DividerDirection.VERTICAL)
+        pw, _ = d.get_preferred_size()
+        w, h = d.layout(BoxConstraints(0, 500, 0, 200))
+        assert w == pw
+
+    def test_vertical_infinite_height_no_text(self):
+        """垂直无文字分割线在无限高度约束下返回占位高度"""
+        d = Divider(direction=DividerDirection.VERTICAL)
+        w, h = d.layout(BoxConstraints(0, 500, 0, float('inf')))
+        assert w == 1  # margin=0 + line_width=1
+        assert h == 1  # 占位高度
+
+    def test_vertical_infinite_height_with_text(self):
+        """垂直有文字分割线在无限高度约束下使用文字最小高度"""
+        d = Divider(direction=DividerDirection.VERTICAL, text="分割")
+        _, pref_h = d.get_preferred_size()
+        w, h = d.layout(BoxConstraints(0, 500, 0, float('inf')))
+        assert h == pref_h
+
+    def test_vertical_with_text_fills_parent_height(self):
+        """垂直有文字分割线在有限高度约束下撑满（但不低于文字最小高度）"""
+        d = Divider(direction=DividerDirection.VERTICAL, text="分割")
+        _, pref_h = d.get_preferred_size()
+        w, h = d.layout(BoxConstraints(0, 500, 0, 200))
+        assert h == 200  # 撑满父容器
+        assert h >= pref_h  # 不低于文字最小高度
+
+
+class TestDividerSetBounds:
+    """测试 Divider 的 set_bounds_internal 行为"""
+
+    def test_vertical_stretches_to_parent_height(self):
+        """垂直分割线在Row中自动撑满父容器高度"""
+        row = Row(
+            children=[
+                Text(text="左"),
+                Divider(direction=DividerDirection.VERTICAL),
+                Text(text="右"),
+            ],
+            spacing=4, padding=0,
+        )
+        row_w, row_h = row.layout(BoxConstraints(0, 500, 0, 500))
+
+        divider = row._children[1]
+        # 垂直分割线高度应该撑满Row内容区
+        assert divider.height == row_h
+
+    def test_horizontal_keeps_own_height(self):
+        """水平分割线保持自身计算的高度"""
+        d = Divider()
+        d.layout(BoxConstraints(0, 500, 0, 500))
+        original_height = d.height
+        d.set_bounds_internal(0, 0, 500, 999)
+        assert d.height == original_height
