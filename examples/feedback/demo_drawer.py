@@ -66,6 +66,20 @@ def create_demo_window():
         direction=DrawerDirection.BOTTOM,
     )
 
+    drawer_narrow = Drawer(
+        title="窄抽屉",
+        child=Column(
+            children=[
+                Text(text="宽度为 300px 的抽屉"),
+                SizedBox(height=10),
+                Text(text="适合简单的设置面板", type="info"),
+            ],
+            spacing=0,
+        ),
+        width=300,
+        on_close=lambda: print("窄抽屉已关闭"),
+    )
+
     content = Column(
         children=[
             Text(text="Drawer 抽屉面板组件完整演示", font_size=24, bold=True),
@@ -97,19 +111,7 @@ def create_demo_window():
             Button(
                 text="窄抽屉 (300px)",
                 type="primary", plain=True,
-                on_click=lambda: Drawer(
-                    title="窄抽屉",
-                    child=Column(
-                        children=[
-                            Text(text="宽度为 300px 的抽屉"),
-                            SizedBox(height=10),
-                            Text(text="适合简单的设置面板", type="info"),
-                        ],
-                        spacing=0,
-                    ),
-                    width=300,
-                    on_close=lambda: print("窄抽屉已关闭"),
-                ).show(),
+                on_click=lambda: drawer_narrow.show(),
             ),
             SizedBox(height=30),
 
@@ -131,6 +133,7 @@ def create_demo_window():
     window.add_child(drawer_left)
     window.add_child(drawer_top)
     window.add_child(drawer_bottom)
+    window.add_child(drawer_narrow)
     return window
 
 

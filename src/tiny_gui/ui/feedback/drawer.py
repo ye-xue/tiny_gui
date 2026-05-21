@@ -151,20 +151,33 @@ class Drawer(Component):
         self.height = constraints.max_height if constraints.max_height != float('inf') else 600
 
         if self._child and self._drawer_visible:
+            content_pad_h = 12
+            title_area_h = 48
+
             if self._direction in (DrawerDirection.LEFT, DrawerDirection.RIGHT):
+                panel_w = self._drawer_width
+                panel_h = self.height
                 child_constraints = BoxConstraints(
-                    min_width=0, max_width=self._drawer_width - 24,
-                    min_height=0, max_height=self.height - 60,
+                    min_width=0, max_width=panel_w - content_pad_h * 2,
+                    min_height=0, max_height=panel_h - title_area_h - content_pad_h,
                 )
                 child_w, child_h = self._child.layout(child_constraints)
-                self._child.set_bounds_internal(12, 48, child_w, child_h)
+                panel_x = 0 if self._direction == DrawerDirection.LEFT else self.width - panel_w
+                self._child.set_bounds_internal(
+                    panel_x + content_pad_h, title_area_h, child_w, child_h
+                )
             else:
+                panel_w = self.width
+                panel_h = self._drawer_height
                 child_constraints = BoxConstraints(
-                    min_width=0, max_width=self.width - 24,
-                    min_height=0, max_height=self._drawer_height - 60,
+                    min_width=0, max_width=panel_w - content_pad_h * 2,
+                    min_height=0, max_height=panel_h - title_area_h - content_pad_h,
                 )
                 child_w, child_h = self._child.layout(child_constraints)
-                self._child.set_bounds_internal(12, 48, child_w, child_h)
+                panel_y = 0 if self._direction == DrawerDirection.TOP else self.height - panel_h
+                self._child.set_bounds_internal(
+                    content_pad_h, panel_y + title_area_h, child_w, child_h
+                )
 
         return (self.width, self.height)
 
@@ -217,8 +230,11 @@ class Drawer(Component):
 
         if self._child and self._child.visible:
             orig_x, orig_y = self._child.x, self._child.y
-            self._child.x = dx + orig_x
-            self._child.y = dy + orig_y
+            self._child._absolute_x = self._absolute_x + orig_x
+            self._child._absolute_y = self._absolute_y + orig_y
+            self._child._absolute_dirty = False
+            self._child.x = self._child._absolute_x
+            self._child.y = self._child._absolute_y
             self._child.render(context)
             self._child.x, self._child.y = orig_x, orig_y
 
