@@ -150,11 +150,13 @@ class Carousel(Component):
         if self._show_indicators and self._items:
             indicator_y = self.height - 16
             n = len(self._items)
-            total_w = n * 12
+            dot_size_active = 10
+            gap = 8
+            total_w = n * dot_size_active + (n - 1) * gap
             start_x = (self.width - total_w) / 2
             for i in range(n):
-                ix = start_x + i * 12
-                if ix <= local_x < ix + 8 and indicator_y - 4 <= local_y < indicator_y + 8:
+                cx = start_x + i * (dot_size_active + gap) + dot_size_active / 2
+                if abs(local_x - cx) < dot_size_active / 2 and abs(local_y - indicator_y) < dot_size_active / 2:
                     self._hovered_indicator = i
                     break
 
@@ -253,16 +255,12 @@ class Carousel(Component):
 
         for side, ax in [('left', self.x + 8), ('right', self.x + self.width - 8 - arrow_size)]:
             is_hovered = self._hovered_arrow == side
-            bg_alpha = 120 if is_hovered else 60
-            bg_color = Color.from_rgba(0, 0, 0, bg_alpha)
-
-            arrow_rect = Rect(ax, arrow_y - arrow_size / 2, arrow_size, arrow_size)
-            context.draw_rectangle(arrow_rect, fill_color=bg_color, radius=4)
 
             s = 6
             cy = arrow_y
             cx = ax + arrow_size / 2
-            arrow_color = Color.from_rgb(255, 255, 255)
+            alpha = 255 if is_hovered else 180
+            arrow_color = Color.from_rgba(255, 255, 255, alpha)
             if side == 'left':
                 context.draw_line(cx + s, cy - s, cx - s, cy, arrow_color, 2)
                 context.draw_line(cx - s, cy, cx + s, cy + s, arrow_color, 2)
@@ -273,24 +271,28 @@ class Carousel(Component):
     def _render_indicators(self, context: IGraphicsContext):
         n = len(self._items)
         indicator_y = self.y + self.height - 16
-        total_w = n * 12
+        dot_size_active = 10
+        dot_size_inactive = 6
+        gap = 8
+        total_w = n * dot_size_active + (n - 1) * gap
         start_x = self.x + (self.width - total_w) / 2
 
         for i in range(n):
-            ix = start_x + i * 12
             is_active = i == self._current_index
             is_hovered = i == self._hovered_indicator
 
             if is_active:
                 dot_color = Color.from_rgb(255, 255, 255)
-                dot_w = 16
+                dot_size = dot_size_active
             else:
                 alpha = 200 if is_hovered else 120
                 dot_color = Color.from_rgba(255, 255, 255, alpha)
-                dot_w = 8
+                dot_size = dot_size_inactive
 
-            dot_rect = Rect(ix, indicator_y - 2, dot_w, 4)
-            context.draw_rectangle(dot_rect, fill_color=dot_color, radius=2)
+            cx = start_x + i * (dot_size_active + gap) + dot_size_active / 2
+            cy = indicator_y
+            dot_rect = Rect(cx - dot_size / 2, cy - dot_size / 2, dot_size, dot_size)
+            context.draw_ellipse(dot_rect, fill_color=dot_color)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()

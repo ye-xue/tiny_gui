@@ -54,7 +54,7 @@ def create_demo_window():
 
             Text(text="3  隐藏指示器和箭头", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="show_indicators=False 隐藏指示器", type="info", font_size=12),
+            Text(text="show_indicators=False, show_arrows=False 隐藏指示器和箭头", type="info", font_size=12),
             SizedBox(height=15),
             Carousel(
                 items=[
@@ -64,6 +64,7 @@ def create_demo_window():
                               child=CenterContent("无指示器 2", "#ffffff")),
                 ],
                 show_indicators=False,
+                show_arrows=False,
             ),
             SizedBox(height=30),
         ],
