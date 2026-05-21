@@ -10,6 +10,7 @@ from tiny_gui.ui.enums import ComponentSize
 
 def create_demo_window():
     group1 = RadioGroup(value="a")
+    group2 = RadioGroup(value="x1")
 
     content = Column(
         children=[
@@ -40,11 +41,11 @@ def create_demo_window():
             SizedBox(height=15),
             Column(
                 children=[
-                    Radio(label="选项 1（可用）", value="x1"),
+                    Radio(label="选项 1（可用）", value="x1", group=group2),
                     SizedBox(height=8),
-                    Radio(label="选项 2（禁用）", value="x2"),
+                    Radio(label="选项 2（禁用）", value="x2", enabled=False, group=group2),
                     SizedBox(height=8),
-                    Radio(label="选项 3（可用）", value="x3"),
+                    Radio(label="选项 3（可用）", value="x3", group=group2),
                 ],
                 spacing=5,
             ),

@@ -256,7 +256,7 @@ class Radio(Component):
             fill_color=Color.from_tuple(fill_rgb),
             border_color=Color.from_tuple(border_rgb),
             border_width=1,
-            radius=dot,
+            radius=dot / 2,
         )
 
         if self._checked:
@@ -266,13 +266,20 @@ class Radio(Component):
                 inner_rect,
                 fill_color=Color.from_tuple(inner_rgb),
                 border_color=None,
-                radius=inner_size,
+                radius=inner_size / 2,
             )
 
         if self._label:
             label_x = self.x + dot + DesignTokens.spacing.SPACING_2
-            label_y = self.y + (self.height - self.font_size) / 2
             font = Font(size=self.font_size, weight=400)
+
+            if hasattr(context, 'measure_text'):
+                text_width, text_height = context.measure_text(self._label, font)
+            else:
+                text_width = self.width - dot - DesignTokens.spacing.SPACING_2
+                text_height = self.font_size
+
+            label_y = self.y + (self.height - text_height) / 2
 
             if not self.enabled:
                 text_color_hex = DesignTokens.colors.text_secondary
@@ -281,7 +288,7 @@ class Radio(Component):
             text_rgb = DesignTokens.colors.to_rgb(text_color_hex)
             text_color = Color.from_tuple(text_rgb)
 
-            label_rect = Rect(label_x, label_y, self.width - dot - DesignTokens.spacing.SPACING_2, self.font_size)
+            label_rect = Rect(label_x, label_y, text_width, text_height)
             context.draw_text(self._label, label_rect, font, text_color)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
