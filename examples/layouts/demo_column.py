@@ -36,67 +36,103 @@ def create_demo_window():
 
             Text(text="2  主轴对齐方式", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="main_axis_align 控制垂直方向对齐", type="info", font_size=12),
+            Text(text="main_axis_align 控制垂直方向对齐，需配合 Container(height=...) 提供固定高度空间", type="info", font_size=12),
             SizedBox(height=15),
             Column(
                 children=[
-                    Text(text="MainAxisAlignment.START（默认）", font_size=12),
+                    Text(text="MainAxisAlignment.START（默认）—— 顶部对齐", font_size=12),
                     SizedBox(height=5),
                     Container(
-                        padding=10, color="#F0F0F0", border_radius=4,
+                        height=160, padding=10, color="#F0F0F0", border_radius=4,
                         child=Column(
                             children=[
-                                Container(width=150, height=30, color="#409EFF", border_radius=4),
-                                Container(width=50, height=30, color="#67C23A", border_radius=4),
-                                Container(width=100, height=30, color="#E6A23C", border_radius=4),
+                                Container(width=150, height=35, color="#409EFF", border_radius=4),
+                                Container(width=80, height=35, color="#67C23A", border_radius=4),
+                                Container(width=120, height=35, color="#E6A23C", border_radius=4),
                             ],
                             main_axis_align=MainAxisAlignment.START,
                             main_axis_size=MainAxisSize.MAX,
+                            padding=0, spacing=0,
                         ),
                     ),
                     SizedBox(height=10),
-                    Text(text="MainAxisAlignment.CENTER", font_size=12),
+                    Text(text="MainAxisAlignment.CENTER —— 居中", font_size=12),
                     SizedBox(height=5),
                     Container(
-                        padding=10, color="#F0F0F0", border_radius=4,
+                        height=160, padding=10, color="#F0F0F0", border_radius=4,
                         child=Column(
                             children=[
-                                Container(width=150, height=30, color="#409EFF", border_radius=4),
-                                Container(width=50, height=30, color="#67C23A", border_radius=4),
-                                Container(width=100, height=30, color="#E6A23C", border_radius=4),
+                                Container(width=150, height=35, color="#409EFF", border_radius=4),
+                                Container(width=80, height=35, color="#67C23A", border_radius=4),
+                                Container(width=120, height=35, color="#E6A23C", border_radius=4),
                             ],
                             main_axis_align=MainAxisAlignment.CENTER,
                             main_axis_size=MainAxisSize.MAX,
+                            padding=0, spacing=0,
                         ),
                     ),
                     SizedBox(height=10),
-                    Text(text="MainAxisAlignment.END", font_size=12),
+                    Text(text="MainAxisAlignment.END —— 底部对齐", font_size=12),
                     SizedBox(height=5),
                     Container(
-                        padding=10, color="#F0F0F0", border_radius=4,
+                        height=160, padding=10, color="#F0F0F0", border_radius=4,
                         child=Column(
                             children=[
-                                Container(width=150, height=30, color="#409EFF", border_radius=4),
-                                Container(width=50, height=30, color="#67C23A", border_radius=4),
-                                Container(width=100, height=30, color="#E6A23C", border_radius=4),
+                                Container(width=150, height=35, color="#409EFF", border_radius=4),
+                                Container(width=80, height=35, color="#67C23A", border_radius=4),
+                                Container(width=120, height=35, color="#E6A23C", border_radius=4),
                             ],
                             main_axis_align=MainAxisAlignment.END,
                             main_axis_size=MainAxisSize.MAX,
+                            padding=0, spacing=0,
                         ),
                     ),
                     SizedBox(height=10),
-                    Text(text="MainAxisAlignment.SPACE_BETWEEN", font_size=12),
+                    Text(text="MainAxisAlignment.SPACE_BETWEEN —— 两端对齐，中间均分", font_size=12),
                     SizedBox(height=5),
                     Container(
-                        padding=10, color="#F0F0F0", border_radius=4,
+                        height=160, padding=10, color="#F0F0F0", border_radius=4,
                         child=Column(
                             children=[
-                                Container(width=150, height=30, color="#409EFF", border_radius=4),
-                                Container(width=50, height=30, color="#67C23A", border_radius=4),
-                                Container(width=100, height=30, color="#E6A23C", border_radius=4),
+                                Container(width=150, height=35, color="#409EFF", border_radius=4),
+                                Container(width=80, height=35, color="#67C23A", border_radius=4),
+                                Container(width=120, height=35, color="#E6A23C", border_radius=4),
                             ],
                             main_axis_align=MainAxisAlignment.SPACE_BETWEEN,
                             main_axis_size=MainAxisSize.MAX,
+                            padding=0, spacing=0,
+                        ),
+                    ),
+                    SizedBox(height=10),
+                    Text(text="MainAxisAlignment.SPACE_AROUND —— 环绕均分（两端有半间距）", font_size=12),
+                    SizedBox(height=5),
+                    Container(
+                        height=160, padding=10, color="#F0F0F0", border_radius=4,
+                        child=Column(
+                            children=[
+                                Container(width=150, height=35, color="#409EFF", border_radius=4),
+                                Container(width=80, height=35, color="#67C23A", border_radius=4),
+                                Container(width=120, height=35, color="#E6A23C", border_radius=4),
+                            ],
+                            main_axis_align=MainAxisAlignment.SPACE_AROUND,
+                            main_axis_size=MainAxisSize.MAX,
+                            padding=0, spacing=0,
+                        ),
+                    ),
+                    SizedBox(height=10),
+                    Text(text="MainAxisAlignment.SPACE_EVENLY —— 均匀分布（间距相等）", font_size=12),
+                    SizedBox(height=5),
+                    Container(
+                        height=160, padding=10, color="#F0F0F0", border_radius=4,
+                        child=Column(
+                            children=[
+                                Container(width=150, height=35, color="#409EFF", border_radius=4),
+                                Container(width=80, height=35, color="#67C23A", border_radius=4),
+                                Container(width=120, height=35, color="#E6A23C", border_radius=4),
+                            ],
+                            main_axis_align=MainAxisAlignment.SPACE_EVENLY,
+                            main_axis_size=MainAxisSize.MAX,
+                            padding=0, spacing=0,
                         ),
                     ),
                 ],
@@ -179,7 +215,7 @@ def create_demo_window():
     window = Window(
         title="Column 垂直布局组件完整演示",
         width=800,
-        height=1000,
+        height=1600,
         children=[
             ListView(padding=20, child=content),
         ]
