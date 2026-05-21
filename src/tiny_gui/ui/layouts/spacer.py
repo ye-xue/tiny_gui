@@ -7,13 +7,14 @@ Spacer 弹性间距组件（Flutter Spacer）
 from typing import Tuple
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext
+from .flexible import Expanded
 
 
-class Spacer(Component):
+class Spacer(Expanded):
     """弹性间距组件（Flutter Spacer）
 
     在 Row/Column 中，按 flex 比例占据主轴方向的剩余空间。
-    相当于 Expanded(child=SizedBox()) 的便捷封装。
+    继承自 Expanded（fit='fill'），相当于 Expanded(SizedBox()) 的便捷封装。
 
     Args:
         flex: 弹性系数，决定占据剩余空间的比例
@@ -21,8 +22,7 @@ class Spacer(Component):
     """
 
     def __init__(self, flex: int = 1, min_size: int = 0, key=None):
-        super().__init__(key=key)
-        self.flex = flex
+        super().__init__(flex=flex, key=key)
         self._min_size = min_size
 
     def get_preferred_size(self) -> Tuple[int, int]:
