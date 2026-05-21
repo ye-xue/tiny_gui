@@ -23,6 +23,7 @@ from .core import create_signal, create_computed, create_effect, signal, compute
 from .core import TaskPriority, PriorityTask, EventLoop, event_loop
 from .core import run_in_background, BackgroundTask
 from .core import Router, RouteConfig, RouteRecord
+from .core import timer_manager
 
 from .ui import (
     Component, BoxConstraints, Key,
@@ -90,6 +91,9 @@ __all__ = [
 
     # 后台任务
     'run_in_background', 'BackgroundTask',
+
+    # 定时器管理
+    'timer_manager',
 
     # 路由系统
     'Router', 'RouteConfig', 'RouteRecord',

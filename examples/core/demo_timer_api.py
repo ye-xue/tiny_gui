@@ -16,19 +16,30 @@ class TimerDemoComponent(Column):
         self.one_shot_triggered = False
         self.interval_count = 0
         self.interval_timer_id = None
+        
+        # 创建UI组件
+        self.title_text = Text("定时器 API 演示", font_size=20, bold=True)
+        self.oneshot_text = Text("一次性定时器: 等待中...")
+        self.interval_text = Text("重复定时器: 0 次")
+        self.cancel_btn = Button("取消重复定时器", on_click=self._on_cancel_click)
+        
+        self.add_child(self.title_text)
+        self.add_child(self.oneshot_text)
+        self.add_child(self.interval_text)
+        self.add_child(self.cancel_btn)
     
     def on_mount(self):
         """组件挂载时启动定时器"""
         print("[TimerDemo] Mounted")
         
-        # ✅ 一次性定时器（3秒后执行）
+        # 一次性定时器（3秒后执行）
         print("[TimerDemo] Setting one-shot timer (3 seconds)...")
         timer_manager.set_timer(
             callback=self._on_one_shot_timer,
             interval_ms=3000
         )
         
-        # ✅ 重复定时器（每秒执行一次）
+        # 重复定时器（每秒执行一次）
         print("[TimerDemo] Setting interval timer (1 second)...")
         self.interval_timer_id = timer_manager.set_interval(
             callback=self._on_interval_timer,
@@ -40,13 +51,22 @@ class TimerDemoComponent(Column):
         if not self.one_shot_triggered:
             self.one_shot_triggered = True
             print("[TimerDemo] One-shot timer triggered!")
-            self.mark_layout_dirty()
+            self.oneshot_text.text = "一次性定时器: 已触发!"
     
     def _on_interval_timer(self):
         """重复定时器回调"""
         self.interval_count += 1
         print(f"[TimerDemo] Interval timer triggered (count: {self.interval_count})")
-        self.mark_layout_dirty()
+        self.interval_text.text = f"重复定时器: {self.interval_count} 次"
+    
+    def _on_cancel_click(self, event=None):
+        """取消按钮点击"""
+        if self.interval_timer_id:
+            timer_manager.kill_timer(self.interval_timer_id)
+            self.interval_timer_id = None
+            self.interval_text.text = f"重复定时器: 已取消 (共 {self.interval_count} 次)"
+            self.cancel_btn.text = "已取消"
+            print("[TimerDemo] Interval timer cancelled by user")
     
     def on_unmount(self):
         """组件卸载时清理定时器"""
@@ -57,18 +77,6 @@ class TimerDemoComponent(Column):
     
     def get_preferred_size(self):
         return (400, 300)
-    
-    def render(self, context):
-        from tiny_gui.platform.rendering import Rect, Color
-        from tiny_gui.theme import DesignTokens
-        
-        # 绘制背景
-        bg_color = Color.from_rgb(*DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white))
-        rect = Rect(self.x, self.y, self.width, self.height)
-        context.draw_rectangle(rect, fill_color=bg_color)
-        
-        # 渲染子组件
-        super().render(context)
 
 
 def main():
