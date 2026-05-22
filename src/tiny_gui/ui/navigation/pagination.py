@@ -301,9 +301,8 @@ class Pagination(Component):
         abs_x = self.x
         abs_y = self.y
 
-        btn_size = 28
-        font = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=400)
-        active_font = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=700)
+        font = Font(size=self._font_size, weight=400)
+        active_font = Font(size=self._font_size, weight=700)
 
         for i, (key, rx, ry, rw, rh) in enumerate(rects):
             rx_abs = abs_x + offset_x + rx
@@ -366,7 +365,7 @@ class Pagination(Component):
             else:
                 label = str(key)
 
-            tw, th = self._measure_text(label, DesignTokens.typography.FONT_SIZE_SM)
+            tw, th = self._measure_text(label, self._font_size)
             text_rect = Rect(rx_abs + (rw - tw) / 2, ry_abs + (rh - th) / 2,
                              tw, th)
             context.draw_text(label, text_rect, btn_font, text_color)
