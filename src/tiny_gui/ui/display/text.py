@@ -883,9 +883,12 @@ class Text(Component):
         current_y = self._absolute_y + padding_y
         for line_idx, line in enumerate(self._lines):
             if line:  # 非空行才绘制文本
+                # 先测量行高，确保 rect 高度正确（D2D 渲染器会居中文本）
+                _, line_height = context.measure_text(line, font)
+
                 # ✅ 使用绝对坐标 _absolute_x
                 line_rect = Rect(self._absolute_x + padding_x, current_y,
-                                 self.width - padding_x * 2, self.height)
+                                 self.width - padding_x * 2, line_height)
                 
                 context.draw_text(
                     line,
@@ -893,9 +896,6 @@ class Text(Component):
                     font,
                     color_obj
                 )
-
-                # 移动到下一行 - 使用整行测量获取行高
-                _, line_height = context.measure_text(line, font)
             else:  # 空行，使用默认行高
                 line_height = self.font_size + 8
 
