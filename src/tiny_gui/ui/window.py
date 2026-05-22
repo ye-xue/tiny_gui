@@ -20,8 +20,18 @@ from ..core import ZIndexManager, FocusManager
 
 class Window(Component):
     """窗口组件"""
-    
+
     _reactive_props = {'title', 'width', 'height', 'icon_path'}
+
+    # Manager type annotations (for IDE autocomplete when using get_root_window())
+    zindex_manager: 'ZIndexManager'
+    focus_manager: 'FocusManager'
+    animation_manager: 'AnimationManager'
+    perf_stats: 'PerfStats'
+    hwnd: 'Optional[Any]'
+    wm: 'Optional[Any]'
+    event_loop: 'Optional[Any]'
+    timer_manager: 'Optional[Any]'
     
     def __init__(
         self, 
