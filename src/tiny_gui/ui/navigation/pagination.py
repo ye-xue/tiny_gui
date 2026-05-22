@@ -29,6 +29,45 @@ class Pagination(Component):
         Pagination(total=100, page_size=10, on_change=lambda p: print(p))
     """
 
+    _SIZE_CONFIG = {
+        ComponentSize.SMALL: {
+            'btn_size': 24,
+            'gap': 3,
+            'font_size': DesignTokens.typography.FONT_SIZE_SM,
+        },
+        ComponentSize.DEFAULT: {
+            'btn_size': 28,
+            'gap': 4,
+            'font_size': DesignTokens.typography.FONT_SIZE_SM,
+        },
+        ComponentSize.LARGE: {
+            'btn_size': 36,
+            'gap': 5,
+            'font_size': DesignTokens.typography.FONT_SIZE_MD,
+        }
+    }
+
+    @property
+    def size(self) -> ComponentSize:
+        return self._size
+
+    @size.setter
+    def size(self, value: ComponentSize):
+        self._size = self.convert_enum(value, ComponentSize)
+        self.request_layout()
+
+    @property
+    def _btn_size(self) -> int:
+        return self._SIZE_CONFIG[self._size]['btn_size']
+
+    @property
+    def _gap(self) -> int:
+        return self._SIZE_CONFIG[self._size]['gap']
+
+    @property
+    def _font_size(self) -> int:
+        return self._SIZE_CONFIG[self._size]['font_size']
+
     @property
     def current(self) -> int:
         return self._current
@@ -79,6 +118,7 @@ class Pagination(Component):
         on_change: Callable[[int], None] = None,
         show_total: bool = True,
         pager_count: int = 7,
+        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
         **kwargs
     ):
         self._hovered_pager = -1
@@ -88,7 +128,7 @@ class Pagination(Component):
 
         super().__init__(**kwargs)
 
-        self.init_props(total=total, page_size=page_size)
+        self.init_props(total=total, page_size=page_size, size=size)
         self.current = max(1, min(current, self._total_pages))
 
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
@@ -119,11 +159,12 @@ class Pagination(Component):
         return pagers
 
     def _get_pager_rects(self) -> List[Tuple]:
+        """返回按钮的本地坐标矩形列表（相对于组件左上角）"""
         pagers = self._get_pagers()
-        btn_size = 28
-        gap = 4
-        x = self.x
-        y = self.y
+        btn_size = self._btn_size
+        gap = self._gap
+        x = 0.0
+        y = 0.0
 
         rects = []
         prev_w = btn_size
@@ -145,12 +186,10 @@ class Pagination(Component):
         return rects
 
     def _get_total_width(self) -> float:
-        btn_size = 28
-        gap = 4
+        btn_size = self._btn_size
+        gap = self._gap
         pagers = self._get_pagers()
-        total_text_w = 0
-        if self._show_total:
-            total_text_w = len(f"共 {self._total} 条") * 7 + 16
+        total_text_w = self._get_offset_x()
 
         pager_w = (len(pagers) + 2) * btn_size + (len(pagers) + 1) * gap
         return total_text_w + pager_w
@@ -161,10 +200,11 @@ class Pagination(Component):
         abs_x, abs_y = self.get_absolute_position()
         local_x = event.mouse.x - abs_x
         local_y = event.mouse.y - abs_y
+        offset_x = self._get_offset_x()
         rects = self._get_pager_rects()
         found = -1
         for i, (key, rx, ry, rw, rh) in enumerate(rects):
-            if rx <= local_x < rx + rw and ry <= local_y < ry + rh:
+            if offset_x + rx <= local_x < offset_x + rx + rw and ry <= local_y < ry + rh:
                 if key == 'prev' and self._current > 1:
                     found = i
                 elif key == 'next' and self._current < self._total_pages:
@@ -189,9 +229,10 @@ class Pagination(Component):
         abs_x, abs_y = self.get_absolute_position()
         local_x = event.mouse.x - abs_x
         local_y = event.mouse.y - abs_y
+        offset_x = self._get_offset_x()
         rects = self._get_pager_rects()
         for key, rx, ry, rw, rh in rects:
-            if rx <= local_x < rx + rw and ry <= local_y < ry + rh:
+            if offset_x + rx <= local_x < offset_x + rx + rw and ry <= local_y < ry + rh:
                 new_page = self._current
                 if key == 'prev':
                     new_page = self._current - 1
@@ -207,7 +248,7 @@ class Pagination(Component):
                 break
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        return (self._get_total_width(), 28)
+        return (self._get_total_width(), self._btn_size)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         pref_w, pref_h = self.get_preferred_size()
@@ -221,25 +262,52 @@ class Pagination(Component):
         self._render_pagers(context)
 
     def _render_total(self, context: IGraphicsContext):
-        font = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=400)
+        font = Font(size=self._font_size, weight=400)
         text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_regular)
         text = f"共 {self._total} 条"
-        text_rect = Rect(self.x, self.y + 4, len(text) * 7, DesignTokens.typography.FONT_SIZE_SM)
+        tw = self._measure_text_width(text, self._font_size)
+        text_rect = Rect(self.x, self.y + 4, tw, self._font_size)
         context.draw_text(text, text_rect, font, Color.from_tuple(text_rgb))
+
+    def _measure_text(self, text: str, font_size: int, font_weight: int = 400) -> Tuple[float, float]:
+        """使用平台渲染器精确测量文本宽高，返回 (width, height)"""
+        window = self.get_root_window()
+        if window and hasattr(window, 'renderer') and window.hwnd:
+            try:
+                font = Font(size=font_size, weight=font_weight)
+                measured_width, measured_height = window.renderer.measure_text(text, font)
+                return (measured_width, measured_height)
+            except Exception:
+                pass
+        chinese_chars = sum(1 for c in text if '\u4e00' <= c <= '\u9fff')
+        other_chars = len(text) - chinese_chars
+        width = int(chinese_chars * font_size + other_chars * (font_size * 0.6))
+        return (width, font_size)
+
+    def _measure_text_width(self, text: str, font_size: int) -> float:
+        """使用平台渲染器精确测量文本宽度"""
+        w, _ = self._measure_text(text, font_size)
+        return w
+
+    def _get_offset_x(self) -> float:
+        """获取总条数文本区域的宽度偏移"""
+        if not self._show_total:
+            return 0.0
+        return self._measure_text_width(f"共 {self._total} 条", self._font_size) + 16
 
     def _render_pagers(self, context: IGraphicsContext):
         rects = self._get_pager_rects()
-        offset_x = 0
-        if self._show_total:
-            offset_x = len(f"共 {self._total} 条") * 7 + 16
+        offset_x = self._get_offset_x()
+        abs_x = self.x
+        abs_y = self.y
 
         btn_size = 28
         font = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=400)
         active_font = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=700)
 
         for i, (key, rx, ry, rw, rh) in enumerate(rects):
-            rx += offset_x
-            ry = self.y
+            rx_abs = abs_x + offset_x + rx
+            ry_abs = abs_y + ry
             is_active = isinstance(key, int) and key == self._current
             is_hovered = i == self._hovered_pager
             is_disabled = (key == 'prev' and self._current <= 1) or (key == 'next' and self._current >= self._total_pages)
@@ -251,7 +319,8 @@ class Pagination(Component):
                 btn_font = active_font
             elif is_hovered and not is_disabled:
                 bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
-                bg_color = Color.from_rgba(bg_rgb[0], bg_rgb[1], bg_rgb[2], 30)
+                bg_color = Color.from_rgba(bg_rgb[0], bg_rgb[1], bg_rgb[2], 60)
+                border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
                 text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
                 text_color = Color.from_tuple(text_rgb)
                 btn_font = font
@@ -266,13 +335,25 @@ class Pagination(Component):
                 text_color = Color.from_tuple(text_rgb)
                 btn_font = font
 
-            btn_rect = Rect(rx, ry, rw, rh)
-            border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
+            btn_rect = Rect(rx_abs, ry_abs, rw, rh)
+
+            # 边框颜色：active 优先（无边框），hover 用主色边框，其余用浅色边框
+            if is_active:
+                border_color = None
+                border_width = 1
+            elif is_hovered and not is_disabled:
+                border_color = Color.from_tuple(border_rgb)
+                border_width = 1
+            else:
+                border_rgb_def = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
+                border_color = Color.from_tuple(border_rgb_def)
+                border_width = 1
+
             context.draw_rectangle(
                 btn_rect,
                 fill_color=bg_color,
-                border_color=Color.from_tuple(border_rgb) if not is_active else None,
-                border_width=1,
+                border_color=border_color,
+                border_width=border_width,
                 radius=4,
             )
 
@@ -285,9 +366,9 @@ class Pagination(Component):
             else:
                 label = str(key)
 
-            tw = len(label) * 7
-            text_rect = Rect(rx + (rw - tw) / 2, ry + (rh - DesignTokens.typography.FONT_SIZE_SM) / 2,
-                             tw, DesignTokens.typography.FONT_SIZE_SM)
+            tw, th = self._measure_text(label, DesignTokens.typography.FONT_SIZE_SM)
+            text_rect = Rect(rx_abs + (rw - tw) / 2, ry_abs + (rh - th) / 2,
+                             tw, th)
             context.draw_text(label, text_rect, btn_font, text_color)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
