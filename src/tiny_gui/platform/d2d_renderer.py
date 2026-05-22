@@ -31,7 +31,6 @@ from ctypes import (
 
 logger = logging.getLogger('tiny_gui')
 
-from ..libs.lru_cache import LruCache
 from .rendering import (
     IRenderer, IGraphicsContext, Path,
     Rect, Color, Font, DEFAULT_FALLBACK_FAMILIES
@@ -324,6 +323,17 @@ class DWRITE_TEXT_METRICS(Structure):
         ('layoutHeight', c_float),
         ('maxBidiReorderingDepth', c_uint),
         ('lineCount', c_uint),
+    ]
+
+
+class DWRITE_LINE_METRICS(Structure):
+    _fields_ = [
+        ('length', c_uint),
+        ('trailingWhitespaceLength', c_uint),
+        ('newlineLength', c_uint),
+        ('height', c_float),
+        ('baseline', c_float),
+        ('isTrimmed', c_int),
     ]
 
 
@@ -753,6 +763,12 @@ def d2d_rt_draw_text(rt, text, text_len, text_format, rect, brush, options, meas
               text_buf, text_len, text_format, byref(rect), brush, options, measuring_mode)
 
 
+def d2d_rt_draw_text_layout(rt, origin, text_layout, brush, options):
+    _call_com(rt, VTable.ID2D1RenderTarget.DrawTextLayout,
+              [c_void_p, D2D1_POINT_2F, c_void_p, c_void_p, c_uint],
+              origin, text_layout, brush, options)
+
+
 def d2d_rt_set_transform(rt, matrix):
     _call_com(rt, VTable.ID2D1RenderTarget.SetTransform,
               [c_void_p, POINTER(D2D1_MATRIX_3X2_F)], byref(matrix))
@@ -875,6 +891,15 @@ def dw_text_layout_get_metrics(layout):
     _call_com(layout, VTable.IDWriteTextLayout.GetMetrics,
               [c_void_p, POINTER(DWRITE_TEXT_METRICS)], byref(metrics))
     return metrics
+
+
+def dw_text_layout_get_line_metrics(layout, max_line_count=256):
+    actual_count = c_uint()
+    line_metrics = (DWRITE_LINE_METRICS * max_line_count)()
+    _call_com(layout, VTable.IDWriteTextLayout.GetLineMetrics,
+              [c_void_p, POINTER(DWRITE_LINE_METRICS), c_uint, POINTER(c_uint)],
+              line_metrics, max_line_count, byref(actual_count))
+    return list(line_metrics[:actual_count.value])
 
 
 class D2D1_ELLIPSE(Structure):
@@ -1194,9 +1219,10 @@ class D2DGraphicsContext(IGraphicsContext):
         self._state_stack = []
         self._clip_stack = []
 
-        self._cached_brushes = LruCache(max_size=128, on_evict=lambda v: com_release(v))
-        self._cached_strokes = LruCache(max_size=64, on_evict=lambda v: com_release(v))
-        self._cached_text_formats = LruCache(max_size=64, on_evict=lambda v: com_release(v))
+        # COM 对象缓存（每帧重建，用 dict 即可去重，无需 LRU）
+        self._cached_brushes = {}
+        self._cached_strokes = {}
+        self._cached_text_formats = {}
 
         if self.render_target:
             d2d_rt_set_antialias_mode(self.render_target, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE)
@@ -1348,16 +1374,20 @@ class D2DGraphicsContext(IGraphicsContext):
                                      self._s(border_width), stroke)
 
     def draw_text(self, text: str, rect: Rect, font: Font, color: Color):
-        """绘制文本（使用 DirectWrite，支持字体回退）"""
+        """绘制文本（使用 DirectWrite TextLayout + DrawTextLayout，支持字体回退）
+
+        Flutter-like 方法：创建 TextLayout → 测量 → 竖直居中 → DrawTextLayout
+        与 Flutter 的 Paragraph.layout() + Paragraph.paint() 模式对应
+        """
         if not text or not self.render_target:
             return
 
-        # 按字体回退链拆分文本
         segments = _split_text_by_font(text, font)
         brush = self._get_solid_brush(color)
 
         x = self._s(rect.left)
-        y = self._s(rect.top)
+        max_x = self._s(rect.x + rect.width)
+        target_h = self._s(rect.height)
 
         scaled_font = Font(size=font.size * self._custom_scale,
                           weight=font.weight, italic=font.italic,
@@ -1365,17 +1395,35 @@ class D2DGraphicsContext(IGraphicsContext):
 
         for seg_family, seg_text in segments:
             text_format = self._get_text_format(scaled_font, seg_family)
+            max_w = max_x - x
+            if max_w <= 0:
+                break
 
-            # 测量当前段的宽度
-            seg_w, seg_h = self._measure_text_with_format(seg_text, text_format)
+            text_layout = c_void_p()
+            hr = dw_factory_create_text_layout(
+                _dwrite_factory, seg_text, _utf16_len(seg_text), text_format,
+                max_w, target_h, text_layout
+            )
+            if hr != 0:
+                continue
 
-            seg_rect = D2D1_RECT_F(x, y, x + seg_w, y + seg_h)
-            d2d_rt_draw_text(self.render_target, seg_text, _utf16_len(seg_text),
-                            text_format, seg_rect, brush,
-                            D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
-                            DWRITE_MEASURING_MODE_NATURAL)
+            try:
+                metrics = dw_text_layout_get_metrics(text_layout)
+                layout_w = metrics.widthIncludingTrailingWhitespace
+                layout_h = metrics.height
 
-            x += seg_w
+                origin_y = self._s(rect.top) + (target_h - layout_h) / 2.0
+
+                d2d_rt_draw_text_layout(
+                    self.render_target,
+                    D2D1_POINT_2F(x, origin_y),
+                    text_layout, brush,
+                    D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT
+                )
+            finally:
+                com_release(text_layout)
+
+            x += layout_w
 
     def _measure_text_with_format(self, text: str, text_format) -> Tuple[float, float]:
         """使用指定的 text_format 测量文本尺寸"""
@@ -1822,8 +1870,14 @@ class D2DGraphicsContext(IGraphicsContext):
         self._clip_stack.append(layer)
 
     def dispose(self):
+        for brush in self._cached_brushes.values():
+            com_release(brush)
         self._cached_brushes.clear()
+        for ss in self._cached_strokes.values():
+            com_release(ss)
         self._cached_strokes.clear()
+        for tf in self._cached_text_formats.values():
+            com_release(tf)
         self._cached_text_formats.clear()
 
 
