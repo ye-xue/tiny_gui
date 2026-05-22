@@ -15,8 +15,13 @@ class CompleteRenderingDemo(Component):
         self.width = 1200
         self.height = 1600
 
+    def layout(self, constraints):
+        return (self.width, self.height)
+
     def render(self, context):
         """渲染所有功能演示"""
+        context.save()
+        context.translate(self.x, self.y)
 
         # ==================== 标题 ====================
         context.draw_text(
@@ -625,6 +630,8 @@ class CompleteRenderingDemo(Component):
             font=Font(size=14, weight=700),
             color=Color.from_rgb(0, 120, 215)
         )
+
+        context.restore()
 
     def _draw_section_title(self, context, title, y):
         """绘制章节标题"""
