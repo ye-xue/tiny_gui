@@ -18,6 +18,7 @@ COM 调用说明：
 """
 import ctypes
 import math
+import struct
 import time
 import logging
 from typing import Optional, Tuple, List
@@ -152,6 +153,7 @@ DXGI_FORMAT_UNKNOWN = 0
 DXGI_FORMAT_B8G8R8A8_UNORM = 87
 D2D1_ALPHA_MODE_IGNORE = 3
 D2D1_ALPHA_MODE_PREMULTIPLIED = 1
+D2D1_ALPHA_MODE_STRAIGHT = 2
 D2D1_EXTEND_MODE_CLAMP = 0
 D2D1_GAMMA_2_2 = 0
 D2D1_FILL_MODE_WINDING = 1
@@ -171,6 +173,10 @@ D2D1_LINE_JOIN_BEVEL = 1
 D2D1_LINE_JOIN_ROUND = 2
 D2D1_DASH_STYLE_SOLID = 0
 D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT = 4
+D2D1_LAYER_OPTIONS_NONE = 0
+D2D1_BITMAP_INTERPOLATION_MODE_NEAREST = 0
+D2D1_BITMAP_INTERPOLATION_MODE_LINEAR = 1
+DXGI_FORMAT_B8G8R8X8_UNORM = 88
 DWRITE_FACTORY_TYPE_SHARED = 0
 DWRITE_FONT_WEIGHT_NORMAL = 400
 DWRITE_FONT_STRETCH_NORMAL = 5
@@ -211,6 +217,18 @@ class D2D1_COLOR_F(Structure):
 
 class D2D1_PIXEL_FORMAT(Structure):
     _fields_ = [('format', c_uint), ('alphaMode', c_uint)]
+
+
+class D2D1_BITMAP_PROPERTIES(Structure):
+    _fields_ = [
+        ('pixelFormat', D2D1_PIXEL_FORMAT),
+        ('dpiX', c_float),
+        ('dpiY', c_float),
+    ]
+
+
+class D2D1_RECT_U(Structure):
+    _fields_ = [('left', c_uint), ('top', c_uint), ('right', c_uint), ('bottom', c_uint)]
 
 
 class D2D1_RENDER_TARGET_PROPERTIES(Structure):
@@ -262,6 +280,18 @@ class D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES(Structure):
         ('gradientOriginOffset', D2D1_POINT_2F),
         ('radiusX', c_float),
         ('radiusY', c_float),
+    ]
+
+
+class D2D1_LAYER_PARAMETERS(Structure):
+    _fields_ = [
+        ('contentBounds', D2D1_RECT_F),
+        ('geometricMask', c_void_p),
+        ('maskAntialiasMode', c_uint),
+        ('maskTransform', D2D1_MATRIX_3X2_F),
+        ('opacity', c_float),
+        ('opacityBrush', c_void_p),
+        ('layerOptions', c_uint),
     ]
 
 
@@ -744,6 +774,38 @@ def d2d_rt_pop_clip(rt):
     _call_com(rt, VTable.ID2D1RenderTarget.PopAxisAlignedClip, [c_void_p])
 
 
+def d2d_rt_create_layer(rt, size_ptr):
+    layer = c_void_p()
+    _call_com(rt, VTable.ID2D1RenderTarget.CreateLayer,
+              [c_void_p, POINTER(D2D1_SIZE_F), POINTER(c_void_p)],
+              size_ptr, byref(layer))
+    return layer
+
+
+def d2d_rt_push_layer(rt, params, layer):
+    _call_com(rt, VTable.ID2D1RenderTarget.PushLayer,
+              [c_void_p, POINTER(D2D1_LAYER_PARAMETERS), c_void_p],
+              byref(params), layer)
+
+
+def d2d_rt_pop_layer(rt):
+    _call_com(rt, VTable.ID2D1RenderTarget.PopLayer, [c_void_p])
+
+
+def d2d_rt_create_bitmap(rt, width, height, pixel_data, pitch, props):
+    bitmap = c_void_p()
+    hr = _call_com(rt, VTable.ID2D1RenderTarget.CreateBitmap,
+                   [c_void_p, D2D1_SIZE_U, c_void_p, c_uint, POINTER(D2D1_BITMAP_PROPERTIES), POINTER(c_void_p)],
+                   D2D1_SIZE_U(width, height), pixel_data, pitch, byref(props), byref(bitmap))
+    return hr, bitmap
+
+
+def d2d_rt_draw_bitmap(rt, bitmap, dst_rect, opacity, interp_mode, src_rect):
+    _call_com(rt, VTable.ID2D1RenderTarget.DrawBitmap,
+              [c_void_p, c_void_p, POINTER(D2D1_RECT_F), c_float, c_uint, POINTER(D2D1_RECT_F)],
+              bitmap, byref(dst_rect), c_float(opacity), interp_mode, byref(src_rect))
+
+
 def d2d_rt_set_dpi(rt, dpi_x, dpi_y):
     _call_com(rt, VTable.ID2D1RenderTarget.SetDpi,
               [c_void_p, c_float, c_float], c_float(dpi_x), c_float(dpi_y))
@@ -1058,6 +1120,61 @@ class D2DPath(Path):
 def _utf16_len(text: str) -> int:
     """返回文本的 UTF-16 代码单元数（DirectWrite 需要此值，不是 Python 的 len()）"""
     return len(text.encode('utf-16-le')) // 2
+
+
+def _load_image_bytes(image_data):
+    if isinstance(image_data, bytes):
+        return image_data
+    if isinstance(image_data, str):
+        try:
+            with open(image_data, 'rb') as f:
+                return f.read()
+        except Exception:
+            return None
+    return None
+
+
+def _parse_bmp_to_bgra(bmp_bytes):
+    if len(bmp_bytes) < 54:
+        return 0, 0, b''
+    if bmp_bytes[0:2] != b'BM':
+        return 0, 0, b''
+
+    data_offset = struct.unpack_from('<I', bmp_bytes, 10)[0]
+    header_size = struct.unpack_from('<I', bmp_bytes, 14)[0]
+    width = struct.unpack_from('<i', bmp_bytes, 18)[0]
+    height = abs(struct.unpack_from('<i', bmp_bytes, 22)[0])
+    top_down = struct.unpack_from('<i', bmp_bytes, 22)[0] < 0
+    bpp = struct.unpack_from('<H', bmp_bytes, 28)[0]
+    compression = struct.unpack_from('<I', bmp_bytes, 30)[0]
+
+    if compression != 0:
+        return width, height, b''
+
+    row_size = ((width * bpp + 31) // 32) * 4
+    pixel_data = bmp_bytes[data_offset:data_offset + row_size * height]
+    bgra = bytearray()
+
+    if bpp == 32:
+        for row_idx in range(height):
+            src_row_start = (height - 1 - row_idx) * row_size if not top_down else row_idx * row_size
+            for x in range(width):
+                off = src_row_start + x * 4
+                b, g, r, a = pixel_data[off], pixel_data[off + 1], pixel_data[off + 2], pixel_data[off + 3]
+                if a == 0:
+                    a = 255
+                bgra.extend([b, g, r, a])
+    elif bpp == 24:
+        for row_idx in range(height):
+            src_row_start = (height - 1 - row_idx) * row_size if not top_down else row_idx * row_size
+            for x in range(width):
+                off = src_row_start + x * 3
+                b, g, r = pixel_data[off], pixel_data[off + 1], pixel_data[off + 2]
+                bgra.extend([b, g, r, 255])
+    else:
+        return 0, 0, b''
+
+    return width, height, bytes(bgra)
 
 
 class D2DGraphicsContext(IGraphicsContext):
@@ -1402,8 +1519,12 @@ class D2DGraphicsContext(IGraphicsContext):
         if not self.render_target:
             return
         if self._clip_stack:
-            d2d_rt_pop_clip(self.render_target)
-            self._clip_stack.pop()
+            item = self._clip_stack.pop()
+            if item is True:
+                d2d_rt_pop_clip(self.render_target)
+            else:
+                d2d_rt_pop_layer(self.render_target)
+                com_release(item)
         self.restore()
 
     def draw_polygon(self, points: list, fill_color: Optional[Color] = None,
@@ -1455,7 +1576,33 @@ class D2DGraphicsContext(IGraphicsContext):
             path._disposed = True
 
     def draw_image(self, image_data, rect: Rect, opacity: float = 1.0):
-        pass
+        if not self.render_target:
+            return
+        try:
+            bmp_bytes = _load_image_bytes(image_data)
+            if bmp_bytes is None:
+                return
+            w, h, bgra_pixels = _parse_bmp_to_bgra(bmp_bytes)
+            if w <= 0 or h <= 0:
+                return
+
+            pitch = w * 4
+            pixel_arr = (c_ubyte * len(bgra_pixels))(*bgra_pixels)
+            pixel_format = D2D1_PIXEL_FORMAT(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED)
+            props = D2D1_BITMAP_PROPERTIES(pixel_format, 96.0, 96.0)
+
+            hr, bitmap = d2d_rt_create_bitmap(self.render_target, w, h, pixel_arr, pitch, props)
+            if hr != 0 or not bitmap:
+                return
+            try:
+                dst = self._to_d2d_rect(rect)
+                src = D2D1_RECT_F(0, 0, c_float(w), c_float(h))
+                d2d_rt_draw_bitmap(self.render_target, bitmap, dst, opacity,
+                                   D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, src)
+            finally:
+                com_release(bitmap)
+        except Exception:
+            pass
 
     def draw_gradient_rect(self, rect: Rect,
                           start_color: Color, end_color: Color,
@@ -1651,7 +1798,28 @@ class D2DGraphicsContext(IGraphicsContext):
             logger.debug("[D2D] draw_path error: %s", e)
 
     def clip_path(self, path: 'Path'):
-        pass
+        if not isinstance(path, D2DPath) or not self.render_target:
+            return
+        if path._sink:
+            path._finalize()
+        if not path._geometry:
+            return
+        layer = d2d_rt_create_layer(self.render_target, None)
+        if not layer:
+            return
+        infinite = D2D1_RECT_F(-1e9, -1e9, 1e9, 1e9)
+        identity = D2D1_MATRIX_3X2_F(1, 0, 0, 1, 0, 0)
+        params = D2D1_LAYER_PARAMETERS(
+            infinite,
+            path._geometry,
+            D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
+            identity,
+            1.0,
+            None,
+            D2D1_LAYER_OPTIONS_NONE
+        )
+        d2d_rt_push_layer(self.render_target, params, layer)
+        self._clip_stack.append(layer)
 
     def dispose(self):
         self._cached_brushes.clear()

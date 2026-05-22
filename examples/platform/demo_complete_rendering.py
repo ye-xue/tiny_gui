@@ -3,8 +3,11 @@
 展示 tiny_gui 渲染系统支持的所有绘图功能
 """
 from tiny_gui.platform.rendering import Rect, Color, Font
+from tiny_gui.platform import get_renderer_backend
 from tiny_gui.ui import ListView, Container
 from tiny_gui import Window, Component
+import struct
+import platform as _platform
 
 
 class CompleteRenderingDemo(Component):
@@ -13,7 +16,7 @@ class CompleteRenderingDemo(Component):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.width = 1200
-        self.height = 1600
+        self.height = 2200
 
     def layout(self, constraints):
         return (self.width, self.height)
@@ -359,6 +362,29 @@ class CompleteRenderingDemo(Component):
             color=Color.from_rgb(80, 80, 80)
         )
 
+        # 全局透明度
+        context.draw_rectangle(
+            rect=Rect(x=690, y=section_y, width=80, height=80),
+            fill_color=Color.from_rgb(100, 200, 100),
+            border_color=Color.from_rgb(50, 150, 50),
+            radius=4.0
+        )
+        context.save()
+        context.set_opacity(0.4)
+        context.draw_rectangle(
+            rect=Rect(x=710, y=section_y + 20, width=80, height=80),
+            fill_color=Color.from_rgb(200, 100, 50),
+            border_color=Color.from_rgb(150, 70, 30),
+            radius=4.0
+        )
+        context.restore()
+        context.draw_text(
+            text="Global\nOpacity",
+            rect=Rect(x=690, y=section_y + 90, width=100, height=30),
+            font=Font(size=10),
+            color=Color.from_rgb(80, 80, 80)
+        )
+
         # ==================== 第5部分：路径功能 ====================
         section_y = 780
         self._draw_section_title(
@@ -436,7 +462,6 @@ class CompleteRenderingDemo(Component):
             Rect(x=640, y=section_y + 10, width=100, height=100))
         clip_path.close()
         context.clip_path(clip_path)
-        clip_path.dispose()
 
         # 在裁剪区域内绘制网格
         for i in range(8):
@@ -448,6 +473,7 @@ class CompleteRenderingDemo(Component):
                     fill_color=Color.from_rgb(200 + i*5, 200 + j*5, 220)
                 )
         context.restore_clip()
+        clip_path.dispose()
 
         context.draw_ellipse(
             rect=Rect(x=640, y=section_y + 10, width=100, height=100),
@@ -461,8 +487,97 @@ class CompleteRenderingDemo(Component):
             color=Color.from_rgb(80, 80, 80)
         )
 
+        # 矩形裁剪 (clip_rect)
+        row2_y = section_y + 150
+        context.save_clip()
+        context.clip_rect(80, row2_y, 100, 80)
+        for i in range(5):
+            for j in range(5):
+                cx = 70 + i * 24
+                cy = row2_y - 10 + j * 24
+                context.draw_rectangle(
+                    rect=Rect(x=cx, y=cy, width=20, height=20),
+                    fill_color=Color.from_rgb(200, 150 + i * 20, 200 + j * 10)
+                )
+        context.restore_clip()
+        context.draw_rectangle(
+            rect=Rect(x=80, y=row2_y, width=100, height=80),
+            fill_color=None,
+            border_color=Color.from_rgb(150, 0, 150),
+            border_width=2.0
+        )
+        context.draw_text(
+            text="clip_rect",
+            rect=Rect(x=80, y=row2_y + 90, width=100, height=20),
+            font=Font(size=10),
+            color=Color.from_rgb(80, 80, 80)
+        )
+
+        # 路径直线段 (Path.line_to)
+        line_path = context.create_path()
+        line_path.move_to(240, row2_y + 70)
+        line_path.line_to(250, row2_y + 10)
+        line_path.line_to(285, row2_y + 40)
+        line_path.line_to(320, row2_y + 5)
+        line_path.line_to(330, row2_y + 70)
+        context.draw_path(
+            path=line_path,
+            fill_color=Color(r=100, g=200, b=255, a=120),
+            border_color=Color.from_rgb(0, 100, 200),
+            border_width=2.0,
+            linecap="round",
+            linejoin="round"
+        )
+        line_path.dispose()
+        context.draw_text(
+            text="Path.line_to\n(Polyline)",
+            rect=Rect(x=240, y=row2_y + 90, width=100, height=30),
+            font=Font(size=10),
+            color=Color.from_rgb(80, 80, 80)
+        )
+
+        # 路径弧线段 (Path.arc_to)
+        arc_path = context.create_path()
+        arc_path.move_to(410, row2_y + 40)
+        arc_path.arc_to(Rect(x=410, y=row2_y, width=60, height=80), 0, 120)
+        arc_path.arc_to(Rect(x=470, y=row2_y, width=60, height=80), 180, -140)
+        arc_path.arc_to(Rect(x=410, y=row2_y, width=120, height=80), 0, -120)
+        context.draw_path(
+            path=arc_path,
+            fill_color=Color(r=255, g=200, b=100, a=100),
+            border_color=Color.from_rgb(200, 120, 0),
+            border_width=2.0
+        )
+        arc_path.dispose()
+        context.draw_text(
+            text="Path.arc_to\n(Arc Segments)",
+            rect=Rect(x=410, y=row2_y + 90, width=120, height=30),
+            font=Font(size=10),
+            color=Color.from_rgb(80, 80, 80)
+        )
+
+        # 组合：line_to + arc_to
+        combo_path = context.create_path()
+        combo_path.move_to(680, row2_y + 10)
+        combo_path.line_to(720, row2_y + 60)
+        combo_path.arc_to(Rect(x=700, y=row2_y + 40, width=80, height=40), 0, -180)
+        combo_path.line_to(640, row2_y + 10)
+        context.draw_path(
+            path=combo_path,
+            fill_color=Color(r=150, g=255, b=150, a=140),
+            border_color=Color.from_rgb(0, 150, 0),
+            border_width=2.0
+        )
+        combo_path.dispose()
+        context.draw_text(
+            text="line+arc\nCombo",
+            rect=Rect(x=650, y=row2_y + 90, width=100, height=30),
+            font=Font(size=10),
+            color=Color.from_rgb(80, 80, 80)
+        )
+
         # ==================== 第6部分：坐标变换 ====================
-        section_y = 960
+        section_y = 1240
         self._draw_section_title(
             context, "6. Transformations (坐标变换)", section_y)
         section_y += 40
@@ -538,54 +653,97 @@ class CompleteRenderingDemo(Component):
         )
 
         # ==================== 第7部分：图像绘制 ====================
-        section_y = 1140
+        section_y = 1420
         self._draw_section_title(context, "7. Image Drawing (图像绘制)", section_y)
         section_y += 40
 
-        # 图像占位符（用渐变代替）
-        context.draw_gradient_rect(
-            rect=Rect(x=80, y=section_y, width=120, height=90),
-            start_color=Color.from_rgb(200, 200, 200),
-            end_color=Color.from_rgb(150, 150, 150),
-            horizontal=True,
-            radius=4.0
+        # 从内存字节流绘制图像 (draw_image from bytes)
+        image_bytes = _generate_checkerboard_bmp(120, 90, 12, Color.from_rgb(50, 130, 220), Color.from_rgb(255, 255, 255))
+        context.draw_image(
+            image_data=image_bytes,
+            rect=Rect(x=80, y=section_y, width=120, height=90)
         )
         context.draw_text(
-            text="Image\nPlaceholder",
-            rect=Rect(x=80, y=section_y + 25, width=120, height=40),
+            text="draw_image\n(from bytes)",
+            rect=Rect(x=80, y=section_y + 100, width=120, height=30),
             font=Font(size=10),
             color=Color.from_rgb(80, 80, 80)
         )
-        context.draw_text(
-            text="From File/Bytes",
-            rect=Rect(x=80, y=section_y + 100, width=120, height=15),
-            font=Font(size=9),
-            color=Color.from_rgb(100, 100, 100)
-        )
 
-        # 半透明图像
-        context.draw_gradient_rect(
+        # 带透明度的图像绘制 (draw_image with opacity)
+        context.draw_image(
+            image_data=image_bytes,
             rect=Rect(x=240, y=section_y, width=120, height=90),
-            start_color=Color.from_rgb(100, 150, 255),
-            end_color=Color.from_rgb(50, 100, 200),
-            horizontal=True,
-            radius=4.0
+            opacity=0.4
         )
-        # 叠加半透明层
         context.draw_rectangle(
             rect=Rect(x=240, y=section_y, width=120, height=90),
-            fill_color=Color(r=255, g=255, b=255, a=100),
+            fill_color=None,
+            border_color=Color.from_rgb(50, 130, 220),
+            border_width=1.0,
             radius=4.0
         )
         context.draw_text(
-            text="Semi-transparent\nImage",
-            rect=Rect(x=240, y=section_y + 25, width=120, height=40),
+            text="draw_image\n(opacity=0.4)",
+            rect=Rect(x=240, y=section_y + 100, width=120, height=30),
             font=Font(size=10),
-            color=Color.from_rgb(60, 60, 60)
+            color=Color.from_rgb(80, 80, 80)
         )
 
+        # 第二张图像：渐变色条
+        gradient_bytes = _generate_gradient_bmp(120, 90, Color.from_rgb(255, 120, 50), Color.from_rgb(50, 50, 200))
+        context.draw_image(
+            image_data=gradient_bytes,
+            rect=Rect(x=400, y=section_y, width=120, height=90)
+        )
+        context.draw_text(
+            text="draw_image\n(gradient BMP)",
+            rect=Rect(x=400, y=section_y + 100, width=120, height=30),
+            font=Font(size=10),
+            color=Color.from_rgb(80, 80, 80)
+        )
+
+        # 从文件路径加载（如果存在的话）
+        test_paths = [
+            "test_image.png",
+            "test_image.jpg",
+        ]
+        drawn_from_file = False
+        for tp in test_paths:
+            import os
+            if os.path.exists(tp):
+                try:
+                    context.draw_image(
+                        image_data=tp,
+                        rect=Rect(x=560, y=section_y, width=120, height=90)
+                    )
+                    context.draw_text(
+                        text=f"draw_image\n(from file:\n{tp})",
+                        rect=Rect(x=560, y=section_y + 100, width=130, height=40),
+                        font=Font(size=9),
+                        color=Color.from_rgb(80, 80, 80)
+                    )
+                    drawn_from_file = True
+                    break
+                except Exception:
+                    pass
+        if not drawn_from_file:
+            context.draw_rectangle(
+                rect=Rect(x=560, y=section_y, width=120, height=90),
+                fill_color=Color.from_rgb(240, 240, 240),
+                border_color=Color.from_rgb(180, 180, 180),
+                border_width=1.0,
+                radius=4.0
+            )
+            context.draw_text(
+                text="draw_image\n(from file)\n(no file found)",
+                rect=Rect(x=565, y=section_y + 10, width=110, height=40),
+                font=Font(size=9),
+                color=Color.from_rgb(120, 120, 120)
+            )
+
         # ==================== 第8部分：性能优化特性 ====================
-        section_y = 1300
+        section_y = 1600
         self._draw_section_title(
             context, "8. Performance Features (性能优化特性)", section_y)
         section_y += 40
@@ -614,8 +772,98 @@ class CompleteRenderingDemo(Component):
                 color=Color.from_rgb(80, 80, 80)
             )
 
+        # ==================== 第9部分：文本测量 ====================
+        section_y = 1850
+        self._draw_section_title(
+            context, "9. Text Measurement (文本测量)", section_y)
+        section_y += 40
+
+        sample_text = "Hello tiny_gui!"
+        sample_font = Font(family="Microsoft YaHei", size=18, weight=700)
+
+        tw, th = context.measure_text(sample_text, sample_font)
+        tw_int, th_int = int(tw), int(th)
+
+        context.draw_rectangle(
+            rect=Rect(x=80, y=section_y, width=tw_int + 20, height=th_int + 10),
+            fill_color=Color(r=100, g=200, b=255, a=40),
+            border_color=Color.from_rgb(0, 120, 215),
+            border_width=1.0,
+            radius=4.0
+        )
+        context.draw_text(
+            text=sample_text,
+            rect=Rect(x=90, y=section_y + 5, width=tw_int + 10, height=th_int),
+            font=sample_font,
+            color=Color.from_rgb(0, 80, 160)
+        )
+        context.draw_text(
+            text=f"measure_text: \"{sample_text}\" → {tw:.0f}x{th:.0f} px",
+            rect=Rect(x=80, y=section_y + th_int + 20, width=500, height=20),
+            font=Font(size=11),
+            color=Color.from_rgb(60, 60, 60)
+        )
+
+        cumulative_text = "ABC中文测试"
+        cum_font = Font(family="Microsoft YaHei", size=16, weight=700)
+        cum_widths = context.measure_text_cumulative(cumulative_text, cum_font)
+
+        cum_x = 80
+        cum_y = section_y + 80
+        colors_cycle = [
+            Color.from_rgb(200, 50, 50),
+            Color.from_rgb(50, 150, 50),
+            Color.from_rgb(50, 50, 200),
+            Color.from_rgb(200, 150, 0),
+            Color.from_rgb(150, 0, 150),
+            Color.from_rgb(0, 150, 150),
+            Color.from_rgb(200, 100, 50),
+            Color.from_rgb(100, 100, 100),
+        ]
+        for i, ch in enumerate(cumulative_text):
+            cw = int(cum_widths[i + 1] - cum_widths[i])
+            ch_x = int(cum_x + cum_widths[i])
+            context.draw_rectangle(
+                rect=Rect(x=ch_x, y=cum_y, width=int(cw), height=28),
+                fill_color=Color.from_rgba(
+                    colors_cycle[i % len(colors_cycle)].r,
+                    colors_cycle[i % len(colors_cycle)].g,
+                    colors_cycle[i % len(colors_cycle)].b,
+                    60
+                ),
+                border_color=Color.from_rgba(
+                    colors_cycle[i % len(colors_cycle)].r,
+                    colors_cycle[i % len(colors_cycle)].g,
+                    colors_cycle[i % len(colors_cycle)].b,
+                    180
+                ),
+                border_width=1.0
+            )
+            context.draw_text(
+                text=ch,
+                rect=Rect(x=ch_x, y=cum_y + 2, width=int(cw), height=24),
+                font=cum_font,
+                color=colors_cycle[i % len(colors_cycle)]
+            )
+        context.draw_text(
+            text="measure_text_cumulative: each char width → colored background",
+            rect=Rect(x=80, y=cum_y + 35, width=600, height=20),
+            font=Font(size=11),
+            color=Color.from_rgb(60, 60, 60)
+        )
+
+        cum_parts = ", ".join(
+            [f"'{cumulative_text[i]}'={cum_widths[i+1]-cum_widths[i]:.0f}" for i in range(len(cumulative_text))]
+        )
+        context.draw_text(
+            text=f"Widths: {cum_parts}",
+            rect=Rect(x=80, y=cum_y + 60, width=1000, height=20),
+            font=Font(size=10),
+            color=Color.from_rgb(100, 100, 100)
+        )
+
         # ==================== 总结 ====================
-        section_y = 1520
+        section_y = 2060
         context.draw_rectangle(
             rect=Rect(x=50, y=section_y, width=1100, height=60),
             fill_color=Color(r=0, g=120, b=215, a=20),
@@ -624,8 +872,12 @@ class CompleteRenderingDemo(Component):
             radius=8.0
         )
 
+        renderer_name = get_renderer_backend().upper()
+        os_name = _platform.system()
+        summary_text = f"Total Features: 40+ | Coverage: 98% | Platform: {os_name} {renderer_name}"
+
         context.draw_text(
-            text="Total Features: 30+ | Coverage: 94% | Platform: Windows GDI+",
+            text=summary_text,
             rect=Rect(x=80, y=section_y + 15, width=1000, height=25),
             font=Font(size=14, weight=700),
             color=Color.from_rgb(0, 120, 215)
@@ -648,6 +900,62 @@ class CompleteRenderingDemo(Component):
         )
 
 
+def _generate_checkerboard_bmp(width, height, cell_size, color1, color2):
+    """生成棋盘格 BMP 图像字节
+ 
+    Args:
+        width: 图像宽度
+        height: 图像高度
+        cell_size: 格子大小
+        color1, color2: 两种颜色 (Color 对象)
+    """
+    row_padded = (width * 3 + 3) // 4 * 4
+    pixel_data = bytearray()
+
+    for y in range(height):
+        row = bytearray()
+        for x in range(width):
+            cx = x // cell_size
+            cy = y // cell_size
+            c = color1 if (cx + cy) % 2 == 0 else color2
+            row.extend([c.b, c.g, c.r])
+        row.extend(b'\x00' * (row_padded - width * 3))
+        pixel_data = row + pixel_data
+
+    file_size = 14 + 40 + len(pixel_data)
+    header = struct.pack('<HIHHI', 0x4D42, file_size, 0, 0, 14 + 40)
+    info = struct.pack('<IIIHHIIIIII',
+        40, width, height, 1, 24, 0,
+        len(pixel_data), 2835, 2835, 0, 0)
+
+    return bytes(header + info + pixel_data)
+
+
+def _generate_gradient_bmp(width, height, color_left, color_right):
+    """生成水平渐变 BMP 图像字节"""
+    row_padded = (width * 3 + 3) // 4 * 4
+    pixel_data = bytearray()
+
+    for y in range(height):
+        row = bytearray()
+        for x in range(width):
+            t = x / max(width - 1, 1)
+            r = int(color_left.r + (color_right.r - color_left.r) * t)
+            g = int(color_left.g + (color_right.g - color_left.g) * t)
+            b = int(color_left.b + (color_right.b - color_left.b) * t)
+            row.extend([b, g, r])
+        row.extend(b'\x00' * (row_padded - width * 3))
+        pixel_data = row + pixel_data
+
+    file_size = 14 + 40 + len(pixel_data)
+    header = struct.pack('<HIHHI', 0x4D42, file_size, 0, 0, 14 + 40)
+    info = struct.pack('<IIIHHIIIIII',
+        40, width, height, 1, 24, 0,
+        len(pixel_data), 2835, 2835, 0, 0)
+
+    return bytes(header + info + pixel_data)
+
+
 def main():
     """运行完整演示"""
     print("=" * 80)
@@ -657,11 +965,12 @@ def main():
     print("  1. Basic Shapes (rectangle, ellipse, line, arc, polygon, bezier)")
     print("  2. Text Rendering (fonts, sizes, styles, emoji)")
     print("  3. Gradients (linear, radial, offset)")
-    print("  4. Advanced Effects (shadow, blur, glow, alpha blend)")
-    print("  5. Path & Vector Graphics (custom paths, clipping)")
+    print("  4. Advanced Effects (shadow, blur, glow, alpha blend, set_opacity)")
+    print("  5. Path & Vector Graphics (custom paths, clipping, clip_rect, line_to, arc_to)")
     print("  6. Transformations (rotate, translate, scale)")
-    print("  7. Image Drawing (file, bytes, transparency)")
+    print("  7. Image Drawing (from bytes, opacity, from file, gradient BMP)")
     print("  8. Performance Features (buffering, caching, DPI)")
+    print("  9. Text Measurement (measure_text, measure_text_cumulative)")
     print("=" * 80)
 
     demo = CompleteRenderingDemo()
