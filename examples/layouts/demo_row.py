@@ -2,10 +2,39 @@
 # -*- coding: utf-8 -*-
 """
 Row 水平布局组件完整功能演示
-展示水平排列、主轴对齐、交叉轴对齐、间距等效果
+展示水平排列、主轴对齐（6种）、交叉轴对齐（4种）、主轴尺寸策略、间距、内边距等效果
 """
 from tiny_gui.ui import Window, Column, Row, Text, Button, SizedBox, Container, Divider, ListView
 from tiny_gui.ui.enums import MainAxisAlignment, CrossAxisAlignment, MainAxisSize
+
+
+def _make_block(width: int, height: int, color: str):
+    """辅助：创建彩色方块"""
+    return Container(width=width, height=height, color=color, border_radius=4)
+
+
+def _make_row_demo(label: str, **row_kwargs):
+    """辅助：创建带标签的 Row 演示块"""
+    children = row_kwargs.pop('children', [
+        _make_block(50, 30, "#409EFF"),
+        _make_block(50, 30, "#67C23A"),
+        _make_block(50, 30, "#E6A23C"),
+    ])
+    return Column(
+        children=[
+            Text(text=label, font_size=12),
+            SizedBox(height=5),
+            Container(
+                padding=10, color="#F0F0F0", border_radius=4,
+                child=Row(
+                    children=children,
+                    main_axis_size=MainAxisSize.MAX,
+                    **row_kwargs,
+                ),
+            ),
+        ],
+        spacing=0,
+    )
 
 
 def create_demo_window():
@@ -13,9 +42,10 @@ def create_demo_window():
         children=[
             Text(text="Row 水平布局组件完整演示", font_size=24, bold=True),
             SizedBox(height=5),
-            Text(text="展示水平排列、主轴对齐、交叉轴对齐等效果", type="info", font_size=14),
+            Text(text="展示水平排列、主轴对齐、交叉轴对齐、主轴尺寸、间距、内边距等效果", type="info", font_size=14),
             SizedBox(height=30),
 
+            # =============================================================
             Text(text="1  基础水平排列", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="子组件从左到右水平排列", type="info", font_size=12),
@@ -24,91 +54,44 @@ def create_demo_window():
                 padding=10, color="#F0F0F0", border_radius=4,
                 child=Row(
                     children=[
-                        Container(width=60, height=40, color="#409EFF", border_radius=4),
-                        SizedBox(width=10),
-                        Container(width=80, height=40, color="#67C23A", border_radius=4),
-                        SizedBox(width=10),
-                        Container(width=60, height=40, color="#E6A23C", border_radius=4),
+                        _make_block(60, 40, "#409EFF"),
+                        _make_block(80, 40, "#67C23A"),
+                        _make_block(60, 40, "#E6A23C"),
                     ],
                 ),
             ),
             SizedBox(height=30),
 
-            Text(text="2  主轴对齐方式", font_size=18, bold=True),
+            # =============================================================
+            Text(text="2  主轴对齐方式（6种）", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="main_axis_align 控制水平方向对齐", type="info", font_size=12),
+            Text(text="main_axis_align 控制水平方向对齐，需配合 main_axis_size=MAX", type="info", font_size=12),
             SizedBox(height=15),
             Column(
-                children=[
-                    Text(text="MainAxisAlignment.START（默认）", font_size=12),
-                    SizedBox(height=5),
-                    Container(
-                        padding=10, color="#F0F0F0", border_radius=4,
-                        child=Row(
-                            children=[
-                                Container(width=50, height=30, color="#409EFF", border_radius=4),
-                                Container(width=50, height=30, color="#67C23A", border_radius=4),
-                                Container(width=50, height=30, color="#E6A23C", border_radius=4),
-                            ],
-                            main_axis_align=MainAxisAlignment.START,
-                            main_axis_size=MainAxisSize.MAX,
-                        ),
-                    ),
-                    SizedBox(height=10),
-                    Text(text="MainAxisAlignment.CENTER", font_size=12),
-                    SizedBox(height=5),
-                    Container(
-                        padding=10, color="#F0F0F0", border_radius=4,
-                        child=Row(
-                            children=[
-                                Container(width=50, height=30, color="#409EFF", border_radius=4),
-                                Container(width=50, height=30, color="#67C23A", border_radius=4),
-                                Container(width=50, height=30, color="#E6A23C", border_radius=4),
-                            ],
-                            main_axis_align=MainAxisAlignment.CENTER,
-                            main_axis_size=MainAxisSize.MAX,
-                        ),
-                    ),
-                    SizedBox(height=10),
-                    Text(text="MainAxisAlignment.END", font_size=12),
-                    SizedBox(height=5),
-                    Container(
-                        padding=10, color="#F0F0F0", border_radius=4,
-                        child=Row(
-                            children=[
-                                Container(width=50, height=30, color="#409EFF", border_radius=4),
-                                Container(width=50, height=30, color="#67C23A", border_radius=4),
-                                Container(width=50, height=30, color="#E6A23C", border_radius=4),
-                            ],
-                            main_axis_align=MainAxisAlignment.END,
-                            main_axis_size=MainAxisSize.MAX,
-                        ),
-                    ),
-                    SizedBox(height=10),
-                    Text(text="MainAxisAlignment.SPACE_BETWEEN", font_size=12),
-                    SizedBox(height=5),
-                    Container(
-                        padding=10, color="#F0F0F0", border_radius=4,
-                        child=Row(
-                            children=[
-                                Container(width=50, height=30, color="#409EFF", border_radius=4),
-                                Container(width=50, height=30, color="#67C23A", border_radius=4),
-                                Container(width=50, height=30, color="#E6A23C", border_radius=4),
-                            ],
-                            main_axis_align=MainAxisAlignment.SPACE_BETWEEN,
-                            main_axis_size=MainAxisSize.MAX,
-                        ),
-                    ),
-                ],
                 spacing=5,
+                children=[
+                    _make_row_demo("MainAxisAlignment.START（默认）", main_axis_align=MainAxisAlignment.START),
+                    SizedBox(height=5),
+                    _make_row_demo("MainAxisAlignment.CENTER", main_axis_align=MainAxisAlignment.CENTER),
+                    SizedBox(height=5),
+                    _make_row_demo("MainAxisAlignment.END", main_axis_align=MainAxisAlignment.END),
+                    SizedBox(height=5),
+                    _make_row_demo("MainAxisAlignment.SPACE_BETWEEN（两端对齐，中间均分）", main_axis_align=MainAxisAlignment.SPACE_BETWEEN),
+                    SizedBox(height=5),
+                    _make_row_demo("MainAxisAlignment.SPACE_AROUND（每个子组件两侧间距相等）", main_axis_align=MainAxisAlignment.SPACE_AROUND),
+                    SizedBox(height=5),
+                    _make_row_demo("MainAxisAlignment.SPACE_EVENLY（所有间隙均等）", main_axis_align=MainAxisAlignment.SPACE_EVENLY),
+                ],
             ),
             SizedBox(height=30),
 
-            Text(text="3  交叉轴对齐", font_size=18, bold=True),
+            # =============================================================
+            Text(text="3  交叉轴对齐（4种）", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="cross_axis_align 控制垂直方向对齐", type="info", font_size=12),
+            Text(text="cross_axis_align 控制垂直方向对齐（子组件高度不同时效果明显）", type="info", font_size=12),
             SizedBox(height=15),
             Column(
+                spacing=5,
                 children=[
                     Text(text="CrossAxisAlignment.START（顶部对齐）", font_size=12),
                     SizedBox(height=5),
@@ -116,59 +99,257 @@ def create_demo_window():
                         padding=10, color="#F0F0F0", border_radius=4,
                         child=Row(
                             children=[
-                                Container(width=50, height=50, color="#409EFF", border_radius=4),
-                                Container(width=50, height=30, color="#67C23A", border_radius=4),
-                                Container(width=50, height=40, color="#E6A23C", border_radius=4),
+                                _make_block(50, 50, "#409EFF"),
+                                _make_block(50, 30, "#67C23A"),
+                                _make_block(50, 40, "#E6A23C"),
                             ],
                             cross_axis_align=CrossAxisAlignment.START,
                         ),
                     ),
-                    SizedBox(height=10),
+                    SizedBox(height=5),
                     Text(text="CrossAxisAlignment.CENTER（居中，默认）", font_size=12),
                     SizedBox(height=5),
                     Container(
                         padding=10, color="#F0F0F0", border_radius=4,
                         child=Row(
                             children=[
-                                Container(width=50, height=50, color="#409EFF", border_radius=4),
-                                Container(width=50, height=30, color="#67C23A", border_radius=4),
-                                Container(width=50, height=40, color="#E6A23C", border_radius=4),
+                                _make_block(50, 50, "#409EFF"),
+                                _make_block(50, 30, "#67C23A"),
+                                _make_block(50, 40, "#E6A23C"),
                             ],
                             cross_axis_align=CrossAxisAlignment.CENTER,
                         ),
                     ),
-                    SizedBox(height=10),
+                    SizedBox(height=5),
                     Text(text="CrossAxisAlignment.END（底部对齐）", font_size=12),
                     SizedBox(height=5),
                     Container(
                         padding=10, color="#F0F0F0", border_radius=4,
                         child=Row(
                             children=[
-                                Container(width=50, height=50, color="#409EFF", border_radius=4),
-                                Container(width=50, height=30, color="#67C23A", border_radius=4),
-                                Container(width=50, height=40, color="#E6A23C", border_radius=4),
+                                _make_block(50, 50, "#409EFF"),
+                                _make_block(50, 30, "#67C23A"),
+                                _make_block(50, 40, "#E6A23C"),
                             ],
                             cross_axis_align=CrossAxisAlignment.END,
                         ),
                     ),
+                    SizedBox(height=5),
+                    Text(text="CrossAxisAlignment.STRETCH（拉伸填满交叉轴）", font_size=12),
+                    SizedBox(height=5),
+                    Container(
+                        padding=10, color="#F0F0F0", border_radius=4,
+                        child=Row(
+                            children=[
+                                _make_block(50, 30, "#409EFF"),
+                                _make_block(50, 20, "#67C23A"),
+                                _make_block(50, 25, "#E6A23C"),
+                            ],
+                            cross_axis_align=CrossAxisAlignment.STRETCH,
+                        ),
+                    ),
                 ],
-                spacing=5,
             ),
             SizedBox(height=30),
 
-            Text(text="4  间距控制", font_size=18, bold=True),
+            # =============================================================
+            Text(text="4  主轴尺寸策略", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="通过 spacing 控制子组件间距", type="info", font_size=12),
+            Text(text="main_axis_size 控制 Row 是否填满父容器宽度", type="info", font_size=12),
+            SizedBox(height=15),
+            Column(
+                spacing=5,
+                children=[
+                    Text(text="MainAxisSize.MAX（填满父容器，默认）", font_size=12),
+                    SizedBox(height=5),
+                    Container(
+                        padding=10, color="#F0F0F0", border_radius=4,
+                        child=Row(
+                            children=[
+                                _make_block(50, 30, "#409EFF"),
+                                _make_block(50, 30, "#67C23A"),
+                                _make_block(50, 30, "#E6A23C"),
+                            ],
+                            main_axis_size=MainAxisSize.MAX,
+                        ),
+                    ),
+                    SizedBox(height=5),
+                    Text(text="MainAxisSize.MIN（适应内容宽度）", font_size=12),
+                    SizedBox(height=5),
+                    Container(
+                        padding=10, color="#F0F0F0", border_radius=4,
+                        child=Row(
+                            children=[
+                                _make_block(50, 30, "#409EFF"),
+                                _make_block(50, 30, "#67C23A"),
+                                _make_block(50, 30, "#E6A23C"),
+                            ],
+                            main_axis_size=MainAxisSize.MIN,
+                        ),
+                    ),
+                ],
+            ),
+            SizedBox(height=30),
+
+            # =============================================================
+            Text(text="5  间距控制", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="spacing 控制子组件之间的间距", type="info", font_size=12),
+            SizedBox(height=15),
+            Column(
+                spacing=5,
+                children=[
+                    Text(text="spacing=0（无间距）", font_size=12),
+                    SizedBox(height=5),
+                    Container(
+                        padding=10, color="#F0F0F0", border_radius=4,
+                        child=Row(
+                            children=[
+                                _make_block(40, 30, "#409EFF"),
+                                _make_block(40, 30, "#67C23A"),
+                                _make_block(40, 30, "#E6A23C"),
+                                _make_block(40, 30, "#F56C6C"),
+                            ],
+                            spacing=0,
+                        ),
+                    ),
+                    SizedBox(height=5),
+                    Text(text="spacing=10（默认间距）", font_size=12),
+                    SizedBox(height=5),
+                    Container(
+                        padding=10, color="#F0F0F0", border_radius=4,
+                        child=Row(
+                            children=[
+                                _make_block(40, 30, "#409EFF"),
+                                _make_block(40, 30, "#67C23A"),
+                                _make_block(40, 30, "#E6A23C"),
+                                _make_block(40, 30, "#F56C6C"),
+                            ],
+                            spacing=10,
+                        ),
+                    ),
+                    SizedBox(height=5),
+                    Text(text="spacing=30（大间距）", font_size=12),
+                    SizedBox(height=5),
+                    Container(
+                        padding=10, color="#F0F0F0", border_radius=4,
+                        child=Row(
+                            children=[
+                                _make_block(40, 30, "#409EFF"),
+                                _make_block(40, 30, "#67C23A"),
+                                _make_block(40, 30, "#E6A23C"),
+                                _make_block(40, 30, "#F56C6C"),
+                            ],
+                            spacing=30,
+                        ),
+                    ),
+                ],
+            ),
+            SizedBox(height=30),
+
+            # =============================================================
+            Text(text="6  内边距控制", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="padding 控制 Row 内部内容与边界的距离", type="info", font_size=12),
+            SizedBox(height=15),
+            Column(
+                spacing=5,
+                children=[
+                    Text(text="padding=0（无内边距）", font_size=12),
+                    SizedBox(height=5),
+                    Container(
+                        color="#E8E8E8", border_radius=4,
+                        child=Row(
+                            children=[
+                                _make_block(40, 30, "#409EFF"),
+                                _make_block(40, 30, "#67C23A"),
+                                _make_block(40, 30, "#E6A23C"),
+                            ],
+                            padding=0,
+                        ),
+                    ),
+                    SizedBox(height=5),
+                    Text(text="padding=10（默认内边距）", font_size=12),
+                    SizedBox(height=5),
+                    Container(
+                        color="#E8E8E8", border_radius=4,
+                        child=Row(
+                            children=[
+                                _make_block(40, 30, "#409EFF"),
+                                _make_block(40, 30, "#67C23A"),
+                                _make_block(40, 30, "#E6A23C"),
+                            ],
+                            padding=10,
+                        ),
+                    ),
+                    SizedBox(height=5),
+                    Text(text="padding=30（大内边距）", font_size=12),
+                    SizedBox(height=5),
+                    Container(
+                        color="#E8E8E8", border_radius=4,
+                        child=Row(
+                            children=[
+                                _make_block(40, 30, "#409EFF"),
+                                _make_block(40, 30, "#67C23A"),
+                                _make_block(40, 30, "#E6A23C"),
+                            ],
+                            padding=30,
+                        ),
+                    ),
+                ],
+            ),
+            SizedBox(height=30),
+
+            # =============================================================
+            Text(text="7  实际应用 - 按钮工具栏", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="模拟编辑器工具栏，组合多种对齐和间距", type="info", font_size=12),
             SizedBox(height=15),
             Container(
-                padding=10, color="#F0F0F0", border_radius=4,
-                child=Row(
+                padding=15, color="#FAFAFA", border_radius=8,
+                border_color="#DCDFE6", border_width=1,
+                child=Column(
+                    spacing=10,
                     children=[
-                        Container(width=40, height=30, color="#409EFF", border_radius=4),
-                        Container(width=40, height=30, color="#67C23A", border_radius=4),
-                        Container(width=40, height=30, color="#E6A23C", border_radius=4),
+                        Text(text="文本编辑器 - document.txt", font_size=14, bold=True),
+                        SizedBox(height=5),
+                        Container(
+                            padding=8, color="#F5F7FA", border_radius=4,
+                            child=Row(
+                                children=[
+                                    Button(text="新建", type="primary", height=28),
+                                    Button(text="打开", height=28),
+                                    Button(text="保存", type="success", height=28),
+                                ],
+                                spacing=6,
+                            ),
+                        ),
+                        Container(
+                            padding=8, color="#F5F7FA", border_radius=4,
+                            child=Row(
+                                children=[
+                                    Button(text="撤销", height=28),
+                                    Button(text="重做", height=28),
+                                ],
+                                spacing=6,
+                            ),
+                        ),
+                        Container(
+                            padding=8, color="#F5F7FA", border_radius=4,
+                            child=Row(
+                                children=[
+                                    Button(text="加粗", height=28),
+                                    Button(text="斜体", height=28),
+                                    Button(text="下划线", height=28),
+                                    SizedBox(width=10),
+                                    Button(text="左对齐", height=28),
+                                    Button(text="居中", height=28),
+                                    Button(text="右对齐", height=28),
+                                ],
+                                spacing=4,
+                            ),
+                        ),
                     ],
-                    spacing=20,
                 ),
             ),
             SizedBox(height=30),
@@ -179,7 +360,7 @@ def create_demo_window():
     window = Window(
         title="Row 水平布局组件完整演示",
         width=800,
-        height=950,
+        height=1200,
         children=[
             ListView(padding=20, child=content),
         ]
@@ -194,9 +375,12 @@ if __name__ == "__main__":
     print()
     print("演示内容：")
     print("  1. 基础水平排列")
-    print("  2. 主轴对齐方式")
-    print("  3. 交叉轴对齐")
-    print("  4. 间距控制")
+    print("  2. 主轴对齐方式（6种：START/CENTER/END/SPACE_BETWEEN/SPACE_AROUND/SPACE_EVENLY）")
+    print("  3. 交叉轴对齐（4种：START/CENTER/END/STRETCH）")
+    print("  4. 主轴尺寸策略（MIN/MAX）")
+    print("  5. 间距控制（spacing）")
+    print("  6. 内边距控制（padding）")
+    print("  7. 实际应用 - 按钮工具栏")
     print()
     print("=" * 70)
     print()

@@ -18,7 +18,7 @@ from tiny_gui.ui import (
 
 def _make_tag(text: str, color: str):
     return Container(
-        padding=4, margin=2, color=color, border_radius=4,
+        width=20, height=20, padding=4, margin=2, color=color, border_radius=4,
     )
 
 
@@ -119,14 +119,14 @@ def create_demo_window():
                 width=500, padding=10, color="#F0F0F0", border_radius=4,
                 child=Wrap(
                     children=[
-                        Container(height=30, padding=4, color="#409EFF", border_radius=4),
-                        Container(height=40, padding=4, color="#67C23A", border_radius=4),
-                        Container(height=24, padding=4, color="#E6A23C", border_radius=4),
-                        Container(height=36, padding=4, color="#F56C6C", border_radius=4),
-                        Container(height=28, padding=4, color="#909399", border_radius=4),
-                        Container(height=44, padding=4, color="#409EFF", border_radius=4),
-                        Container(height=32, padding=4, color="#67C23A", border_radius=4),
-                        Container(height=26, padding=4, color="#E6A23C", border_radius=4),
+                        Container(width=20, height=30, padding=4, color="#409EFF", border_radius=4),
+                        Container(width=22, height=40, padding=4, color="#67C23A", border_radius=4),
+                        Container(width=26, height=24, padding=4, color="#E6A23C", border_radius=4),
+                        Container(width=20, height=36, padding=4, color="#F56C6C", border_radius=4),
+                        Container(width=20, height=28, padding=4, color="#909399", border_radius=4),
+                        Container(width=24, height=44, padding=4, color="#409EFF", border_radius=4),
+                        Container(width=28, height=32, padding=4, color="#67C23A", border_radius=4),
+                        Container(width=24, height=26, padding=4, color="#E6A23C", border_radius=4),
                     ],
                     spacing=8, run_spacing=8,
                     cross_axis_align='center',
@@ -139,11 +139,11 @@ def create_demo_window():
                 width=500, padding=10, color="#F0F0F0", border_radius=4,
                 child=Wrap(
                     children=[
-                        Container(height=30, padding=4, color="#409EFF", border_radius=4),
-                        Container(height=40, padding=4, color="#67C23A", border_radius=4),
-                        Container(height=24, padding=4, color="#E6A23C", border_radius=4),
-                        Container(height=36, padding=4, color="#F56C6C", border_radius=4),
-                        Container(height=28, padding=4, color="#909399", border_radius=4),
+                        Container(width=20, height=30, padding=4, color="#409EFF", border_radius=4),
+                        Container(width=22, height=40, padding=4, color="#67C23A", border_radius=4),
+                        Container(width=24, height=24, padding=4, color="#E6A23C", border_radius=4),
+                        Container(width=20, height=36, padding=4, color="#F56C6C", border_radius=4),
+                        Container(width=20, height=28, padding=4, color="#909399", border_radius=4),
                     ],
                     spacing=8, run_spacing=8,
                     cross_axis_align='end',
