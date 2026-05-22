@@ -600,7 +600,7 @@ class GDIPlusGraphicsContext(IGraphicsContext):
                         linecap: str = "round", linejoin: str = "round") -> GpPen:
         """获取或创建缓存的画笔"""
         effective_alpha = int(color.a * self._global_opacity)
-        key = (color.r, color.g, color.b, effective_alpha, width, linecap, linejoin)
+        key = (color.r, color.g, color.b, effective_alpha, width, linecap, linejoin, self.dpi_scale)
         existing = self._cached_pens.get(key)
         if existing is not None:
             return existing
@@ -621,7 +621,7 @@ class GDIPlusGraphicsContext(IGraphicsContext):
 
     def _get_cached_font(self, font: Font) -> GpFont:
         """获取或创建缓存的字体"""
-        key = (font.family, font.size, font.weight, font.italic)
+        key = (font.family, font.size, font.weight, font.italic, self.dpi_scale)
         existing = self._cached_fonts.get(key)
         if existing is not None:
             return existing[0]

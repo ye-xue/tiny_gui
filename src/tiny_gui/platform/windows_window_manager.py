@@ -200,6 +200,31 @@ kernel32.GetLastError.restype = wintypes.DWORD
 user32.GetClipboardData.restype = c_void_p
 user32.SetClipboardData.restype = c_void_p
 
+# ✅ 设置 SetWindowPos 的 argtypes/restype（64位兼容）
+user32.SetWindowPos.argtypes = [
+    wintypes.HWND,      # hWnd
+    wintypes.HWND,      # hWndInsertAfter
+    ctypes.c_int,       # X
+    ctypes.c_int,       # Y
+    ctypes.c_int,       # cx
+    ctypes.c_int,       # cy
+    wintypes.UINT,      # uFlags
+]
+user32.SetWindowPos.restype = wintypes.BOOL
+
+# ✅ 设置 GetWindowLongPtrW/SetWindowLongPtrW（64位兼容）
+# 注意：GWL_EXSTYLE 返回的是 DWORD（32位），但使用 Ptr 版本确保地址安全
+user32.GetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int]
+user32.GetWindowLongPtrW.restype = ctypes.c_longlong
+user32.SetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_longlong]
+user32.SetWindowLongPtrW.restype = ctypes.c_longlong
+
+# ✅ 设置其他常用函数的 argtypes
+user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.c_void_p]
+user32.GetWindowRect.restype = wintypes.BOOL
+user32.GetClientRect.argtypes = [wintypes.HWND, ctypes.c_void_p]
+user32.GetClientRect.restype = wintypes.BOOL
+
 # 定义窗口过程函数类型
 WNDPROC = CFUNCTYPE(ctypes.c_long, wintypes.HWND, c_uint,
                     wintypes.WPARAM, wintypes.LPARAM)
@@ -633,7 +658,7 @@ class WindowsWindowManager(IWindowManager):
             如果窗口最小化返回 True，否则返回 False
         """
         # 使用 GetWindowLong 获取窗口样式
-        style = user32.GetWindowLongW(window_handle, GWL_STYLE)
+        style = user32.GetWindowLongPtrW(window_handle, GWL_STYLE)
         return (style & WS_MINIMIZE) != 0
 
     def is_window_maximized(self, window_handle: Any) -> bool:
@@ -647,7 +672,7 @@ class WindowsWindowManager(IWindowManager):
             如果窗口最大化返回 True，否则返回 False
         """
         # 使用 GetWindowLong 获取窗口样式
-        style = user32.GetWindowLongW(window_handle, GWL_STYLE)
+        style = user32.GetWindowLongPtrW(window_handle, GWL_STYLE)
         return (style & WS_MAXIMIZE) != 0
 
     def enter_fullscreen(self, window_handle: Any):
@@ -663,8 +688,8 @@ class WindowsWindowManager(IWindowManager):
             return
 
         # 保存当前窗口状态
-        style = user32.GetWindowLongW(window_handle, GWL_STYLE)
-        ex_style = user32.GetWindowLongW(window_handle, GWL_EXSTYLE)
+        style = user32.GetWindowLongPtrW(window_handle, GWL_STYLE)
+        ex_style = user32.GetWindowLongPtrW(window_handle, GWL_EXSTYLE)
 
         rect = wintypes.RECT()
         user32.GetWindowRect(window_handle, byref(rect))
@@ -688,8 +713,8 @@ class WindowsWindowManager(IWindowManager):
         # 第1步：移除窗口装饰样式，只保留 WS_POPUP
         logger.debug("Fullscreen step 1: Setting WS_POPUP style")
         new_style = 0x80000000  # WS_POPUP
-        user32.SetWindowLongW(window_handle, GWL_STYLE, new_style)
-        user32.SetWindowLongW(window_handle, GWL_EXSTYLE, 0)
+        user32.SetWindowLongPtrW(window_handle, GWL_STYLE, new_style)
+        user32.SetWindowLongPtrW(window_handle, GWL_EXSTYLE, 0)
 
         # 第2步：设置窗口位置和大小为整个屏幕，并置顶
         logger.debug("Fullscreen step 2: Setting fullscreen position")
@@ -741,10 +766,16 @@ class WindowsWindowManager(IWindowManager):
             import time
             time.sleep(0.05)
 
+            # 检查全屏前是否处于置顶状态，退出时保留
+            WS_EX_TOPMOST = 0x00000008
+            was_topmost = (state['ex_style'] & WS_EX_TOPMOST) != 0
+            insert_after = HWND_TOPMOST if was_topmost else HWND_NOTOPMOST
+            logger.debug("Exit fullscreen: was_topmost=%s", was_topmost)
+
             logger.debug("Exit fullscreen step 2: Setting position and size")
             result = user32.SetWindowPos(
                 window_handle,
-                HWND_NOTOPMOST,
+                insert_after,
                 rect.left, rect.top,
                 width, height,
                 0x0040 | 0x0020
@@ -758,15 +789,15 @@ class WindowsWindowManager(IWindowManager):
 
             # 第3步：现在恢复窗口样式
             logger.debug("Exit fullscreen step 3: Restoring window styles")
-            user32.SetWindowLongW(window_handle, GWL_STYLE, state['style'])
-            user32.SetWindowLongW(
+            user32.SetWindowLongPtrW(window_handle, GWL_STYLE, state['style'])
+            user32.SetWindowLongPtrW(
                 window_handle, GWL_EXSTYLE, state['ex_style'])
 
             # 第4步：再次设置位置和大小（确保生效）
             logger.debug("Exit fullscreen step 4: Re-applying position and size")
             user32.SetWindowPos(
                 window_handle,
-                HWND_NOTOPMOST,
+                insert_after,
                 rect.left, rect.top,
                 width, height,
                 0x0040 | 0x0020  # SWP_SHOWWINDOW | SWP_FRAMECHANGED
@@ -829,11 +860,11 @@ class WindowsWindowManager(IWindowManager):
 
         try:
             # 获取当前扩展样式
-            ex_style = user32.GetWindowLongW(window_handle, GWL_EXSTYLE)
+            ex_style = user32.GetWindowLongPtrW(window_handle, GWL_EXSTYLE)
 
             # 添加 WS_EX_LAYERED 样式（如果还没有）
             if not (ex_style & WS_EX_LAYERED):
-                user32.SetWindowLongW(window_handle, GWL_EXSTYLE,
+                user32.SetWindowLongPtrW(window_handle, GWL_EXSTYLE,
                                       ex_style | WS_EX_LAYERED)
 
             # 设置透明度 (0-255)
@@ -891,10 +922,23 @@ class WindowsWindowManager(IWindowManager):
         """
         设置窗口置顶
 
+        参考 Qt 和 Microsoft PowerToys 的实现：
+        1. 先显式设置/清除 WS_EX_TOPMOST 扩展样式（通过 SetWindowLongPtrW）
+        2. 再调用 SetWindowPos 调整 Z-order
+
         Args:
             window_handle: 窗口句柄
             topmost: True 为置顶，False 为取消置顶
         """
+        WS_EX_TOPMOST = 0x00000008
+
+        ex_style = user32.GetWindowLongPtrW(window_handle, GWL_EXSTYLE)
+        if topmost:
+            ex_style |= WS_EX_TOPMOST
+        else:
+            ex_style &= ~WS_EX_TOPMOST
+        user32.SetWindowLongPtrW(window_handle, GWL_EXSTYLE, ex_style)
+
         hwnd_insert_after = HWND_TOPMOST if topmost else HWND_NOTOPMOST
 
         result = user32.SetWindowPos(
@@ -922,7 +966,7 @@ class WindowsWindowManager(IWindowManager):
             如果窗口置顶返回 True，否则返回 False
         """
         try:
-            ex_style = user32.GetWindowLongW(window_handle, GWL_EXSTYLE)
+            ex_style = user32.GetWindowLongPtrW(window_handle, GWL_EXSTYLE)
             # WS_EX_TOPMOST = 0x00000008
             return (ex_style & 0x00000008) != 0
         except Exception as e:
@@ -2377,6 +2421,31 @@ class WindowsWindowManager(IWindowManager):
         # ✅ 只保存光标设置，由 WM_SETCURSOR 消息统一处理
         # 不立即调用 SetCursor，避免与 WM_SETCURSOR 冲突导致闪烁
         self._cursor_overrides[window_handle] = cursor_type
+
+    def get_cursor_position(self) -> tuple:
+        """
+        获取鼠标光标的全局屏幕坐标
+
+        Returns:
+            (x, y) 元组，表示光标在屏幕上的坐标
+        """
+        pt = wintypes.POINT()
+        user32.GetCursorPos(byref(pt))
+        return (pt.x, pt.y)
+
+    def is_mouse_button_pressed(self, button: str = 'left') -> bool:
+        """
+        检查鼠标按键是否处于按下状态（全局检测，不限于本窗口）
+
+        Args:
+            button: 按键名称，支持 'left', 'right', 'middle'
+
+        Returns:
+            True 表示按键当前按下中
+        """
+        vk_map = {'left': 0x01, 'right': 0x02, 'middle': 0x04}
+        vk_code = vk_map.get(button, 0x01)
+        return (user32.GetAsyncKeyState(vk_code) & 0x8000) != 0
 
     # ==================== 文件对话框 ====================
 

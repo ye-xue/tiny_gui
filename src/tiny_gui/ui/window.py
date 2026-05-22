@@ -311,6 +311,17 @@ class Window(Component):
         
         return self.wm.get_window_position(self.hwnd)
     
+    def get_cursor_position(self) -> tuple:
+        """
+        获取鼠标光标的全局屏幕坐标
+        
+        Returns:
+            (x, y) 元组
+        """
+        if not hasattr(self, 'wm'):
+            return (0, 0)
+        return self.wm.get_cursor_position()
+
     def add_child(self, child: Component):
         """
         添加子组件并自动注册到Z轴管理器

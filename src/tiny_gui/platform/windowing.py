@@ -615,6 +615,29 @@ class IWindowManager(ABC):
         """
         pass
     
+    @abstractmethod
+    def get_cursor_position(self) -> tuple:
+        """
+        获取鼠标光标的全局屏幕坐标
+        
+        Returns:
+            (x, y) 元组，表示光标在屏幕上的坐标
+        """
+        pass
+    
+    @abstractmethod
+    def is_mouse_button_pressed(self, button: str = 'left') -> bool:
+        """
+        检查鼠标按键是否处于按下状态（全局检测，不限于本窗口）
+        
+        Args:
+            button: 按键名称，支持 'left', 'right', 'middle'
+            
+        Returns:
+            True 表示按键当前按下中
+        """
+        pass
+    
     # === 显示器信息查询 ===
     @abstractmethod
     def get_refresh_rate(self, window_handle: Any = None) -> int:
