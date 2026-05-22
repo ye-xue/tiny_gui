@@ -4,11 +4,22 @@
 Steps 步骤条组件完整功能演示
 展示水平/垂直方向、当前步骤、各种状态等效果
 """
-from tiny_gui.ui import Window, Column, Row, Text, Steps, StepItem, SizedBox, Divider, ListView
+from tiny_gui.ui import Window, Column, Row, Text, Button, Steps, StepItem, SizedBox, Divider, ListView
 from tiny_gui.ui.enums import StepsDirection
 
 
 def create_demo_window():
+    # 用于按钮操作的交互式步骤条
+    interactive_steps = Steps(
+        items=[
+            StepItem("第一步", "填写基本信息"),
+            StepItem("第二步", "验证身份信息"),
+            StepItem("第三步", "设置偏好选项"),
+            StepItem("第四步", "完成注册"),
+        ],
+        current=0,
+    )
+
     content = Column(
         children=[
             Text(text="Steps 步骤条组件完整演示", font_size=24, bold=True),
@@ -92,6 +103,23 @@ def create_demo_window():
                 current=2,
             ),
             SizedBox(height=30),
+
+            Text(text="5  按钮控制步骤条", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="通过 next()/prev()/reset() 方法程序化控制步骤", type="info", font_size=12),
+            SizedBox(height=15),
+            interactive_steps,
+            SizedBox(height=10),
+            Row(
+                children=[
+                    Button(text="上一步", type="default", plain=True, on_click=lambda: interactive_steps.prev()),
+                    SizedBox(width=10),
+                    Button(text="下一步", type="primary", on_click=lambda: interactive_steps.next()),
+                    SizedBox(width=10),
+                    Button(text="重新开始", type="warning", plain=True, on_click=lambda: interactive_steps.reset()),
+                ],
+            ),
+            SizedBox(height=30),
         ],
         spacing=10
     )
@@ -117,6 +145,7 @@ if __name__ == "__main__":
     print("  2. 不同当前步骤")
     print("  3. 垂直步骤条")
     print("  4. 带图标的步骤")
+    print("  5. 按钮控制步骤条")
     print()
     print("=" * 70)
     print()

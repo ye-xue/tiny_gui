@@ -140,8 +140,34 @@ class Steps(Component):
         else:
             step_h = 80
             idx = int(local_y / step_h)
-        if 0 <= idx < len(self._items) and self._on_change:
+        if 0 <= idx < len(self._items):
+            self.current = idx
+            if self._on_change:
+                self._on_change(idx)
+
+    def next(self):
+        """切换到下一步"""
+        n = len(self._items)
+        if n == 0:
+            return
+        idx = min(self._current + 1, n - 1)
+        self.current = idx
+        if self._on_change:
             self._on_change(idx)
+
+    def prev(self):
+        """切换到上一步"""
+        if self._current > 0:
+            idx = self._current - 1
+            self.current = idx
+            if self._on_change:
+                self._on_change(idx)
+
+    def reset(self):
+        """重置到第 0 步"""
+        self.current = 0
+        if self._on_change:
+            self._on_change(0)
 
     def get_preferred_size(self) -> Tuple[float, float]:
         if self._direction == StepsDirection.HORIZONTAL:
@@ -204,11 +230,13 @@ class Steps(Component):
                 context.draw_text(num_text, num_rect, font_num, num_color)
 
             title_color = Color.from_tuple(primary_rgb if status != 'waiting' else wait_rgb)
-            title_rect = Rect(cx - 40, cy + circle_r + 6, 80, DesignTokens.typography.FONT_SIZE_SM)
+            title_w, title_h = context.measure_text(item.title, font_title)
+            title_rect = Rect(cx - title_w / 2, cy + circle_r + 6, title_w, title_h)
             context.draw_text(item.title, title_rect, font_title, title_color)
 
             if item.description:
-                desc_rect = Rect(cx - 50, cy + circle_r + 6 + DesignTokens.typography.FONT_SIZE_SM + 2, 100, DesignTokens.typography.FONT_SIZE_XS)
+                desc_w, desc_h = context.measure_text(item.description, font_desc)
+                desc_rect = Rect(cx - desc_w / 2, cy + circle_r + 6 + title_h + 2, desc_w, desc_h)
                 context.draw_text(item.description, desc_rect, font_desc, Color.from_tuple(wait_rgb))
 
             if i < n - 1:
@@ -261,13 +289,15 @@ class Steps(Component):
                 context.draw_text(num_text, num_rect, font_num, num_color)
 
             title_color = Color.from_tuple(primary_rgb if status != 'waiting' else wait_rgb)
-            title_rect = Rect(cx + circle_r + 10, cy - DesignTokens.typography.FONT_SIZE_SM / 2 - 2,
-                              self.width - circle_r * 2 - 20, DesignTokens.typography.FONT_SIZE_SM)
+            title_w, title_h = context.measure_text(item.title, font_title)
+            title_rect = Rect(cx + circle_r + 10, cy - title_h / 2 - 2,
+                              title_w, title_h)
             context.draw_text(item.title, title_rect, font_title, title_color)
 
             if item.description:
-                desc_rect = Rect(cx + circle_r + 10, cy + DesignTokens.typography.FONT_SIZE_SM / 2 + 2,
-                                 self.width - circle_r * 2 - 20, DesignTokens.typography.FONT_SIZE_XS)
+                desc_w, desc_h = context.measure_text(item.description, font_desc)
+                desc_rect = Rect(cx + circle_r + 10, cy + title_h / 2 + 2,
+                                 desc_w, desc_h)
                 context.draw_text(item.description, desc_rect, font_desc, Color.from_tuple(wait_rgb))
 
             if i < n - 1:
