@@ -180,6 +180,20 @@ class ZIndexManager:
         """获取层级数量"""
         return len(self._layers)
     
+    def get_max_zindex(self) -> int:
+        """
+        获取当前已使用的最大 Z-Index 值
+
+        如果没有任何组件注册，返回基础层级 Z_INDEX_BASE。
+        组件需要显示在最顶层时，可以使用此值 + 偏移量来确保叠到最高。
+
+        Returns:
+            当前最大 Z-Index 值
+        """
+        if self._layers:
+            return max(self._layers.keys())
+        return ZIndexTokens.Z_INDEX_BASE
+
     def get_total_components(self) -> int:
         """获取注册的组件总数"""
         return sum(len(components) for components in self._layers.values())
