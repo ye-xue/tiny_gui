@@ -889,8 +889,8 @@ def shutdown_direct2d():
 class D2DPath(Path):
     """Direct2D 路径实现，使用 ID2D1PathGeometry"""
 
-    def __init__(self, dpi_scale=1.0):
-        self._dpi_scale = dpi_scale
+    def __init__(self, custom_scale=1.0):
+        self._custom_scale = custom_scale
         self._geometry = None
         self._sink = None
         self._figure_open = False
@@ -911,7 +911,7 @@ class D2DPath(Path):
         d2d_sink_set_fill_mode(self._sink, D2D1_FILL_MODE_WINDING)
 
     def _s(self, value):
-        return value
+        return value * self._custom_scale
 
     def move_to(self, x: float, y: float):
         if self._figure_open:
@@ -1064,9 +1064,11 @@ class D2DGraphicsContext(IGraphicsContext):
     """Direct2D 图形上下文实现"""
 
     def __init__(self, render_target, dpi_scale: float = 1.0,
-                 window_handle=None, width=0, height=0):
+                 window_handle=None, width=0, height=0,
+                 custom_scale: float = 1.0):
         self.render_target = render_target
         self.dpi_scale = dpi_scale
+        self._custom_scale = custom_scale
         self.window_handle = window_handle
         self.width = width
         self.height = height
@@ -1084,7 +1086,7 @@ class D2DGraphicsContext(IGraphicsContext):
             d2d_rt_set_text_antialias_mode(self.render_target, D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE)
 
     def _s(self, value: float) -> float:
-        return value
+        return value * self._custom_scale
 
     def _to_d2d_rect(self, rect) -> D2D1_RECT_F:
         return D2D1_RECT_F(
@@ -1183,7 +1185,7 @@ class D2DGraphicsContext(IGraphicsContext):
         return self._get_stroke_style("round", "round")
 
     def _create_rounded_rect_geometry(self, rect: Rect, radius: float):
-        path = D2DPath(self.dpi_scale)
+        path = D2DPath(self._custom_scale)
         path.add_rect(rect, radius)
         path.close()
         path._finalize()
@@ -1240,8 +1242,12 @@ class D2DGraphicsContext(IGraphicsContext):
         x = self._s(rect.left)
         y = self._s(rect.top)
 
+        scaled_font = Font(size=font.size * self._custom_scale,
+                          weight=font.weight, italic=font.italic,
+                          family=font.family)
+
         for seg_family, seg_text in segments:
-            text_format = self._get_text_format(font, seg_family)
+            text_format = self._get_text_format(scaled_font, seg_family)
 
             # 测量当前段的宽度
             seg_w, seg_h = self._measure_text_with_format(seg_text, text_format)
@@ -1338,7 +1344,7 @@ class D2DGraphicsContext(IGraphicsContext):
                 color: Color, width: float = 1.0):
         if not self.render_target:
             return
-        path = D2DPath(self.dpi_scale)
+        path = D2DPath(self._custom_scale)
         path.arc_to(rect, start_angle, sweep_angle)
         if path._figure_open:
             d2d_sink_end_figure(path._sink, D2D1_FIGURE_END_OPEN)
@@ -1404,7 +1410,7 @@ class D2DGraphicsContext(IGraphicsContext):
                     border_color: Optional[Color] = None, border_width: float = 1.0):
         if not self.render_target:
             return
-        path = D2DPath(self.dpi_scale)
+        path = D2DPath(self._custom_scale)
         path.add_polygon(points)
         path.close()
         path._finalize()
@@ -1430,7 +1436,7 @@ class D2DGraphicsContext(IGraphicsContext):
                    color: Color, width: float = 1.0):
         if not self.render_target:
             return
-        path = D2DPath(self.dpi_scale)
+        path = D2DPath(self._custom_scale)
         path.move_to(start[0], start[1])
         path.bezier_to(control1[0], control1[1],
                       control2[0], control2[1],
@@ -1618,7 +1624,7 @@ class D2DGraphicsContext(IGraphicsContext):
         self.draw_radial_gradient(shadow_rect, shadow_color, outer_color)
 
     def create_path(self) -> 'D2DPath':
-        return D2DPath(self.dpi_scale)
+        return D2DPath(self._custom_scale)
 
     def draw_path(self, path: 'Path', fill_color: Optional[Color] = None,
                  border_color: Optional[Color] = None, border_width: float = 1.0,
@@ -1764,7 +1770,8 @@ class D2DRenderer(IRenderer):
             logger.error("[D2D] BeginDraw failed: %s", e)
             return D2DGraphicsContext(None, final_scale, window_handle, width, height)
 
-        return D2DGraphicsContext(rt, final_scale, window_handle, width, height)
+        return D2DGraphicsContext(rt, final_scale, window_handle, width, height,
+                                 custom_scale=custom_scale)
 
     def end_paint(self, window_handle, context: IGraphicsContext):
         current_time = time.perf_counter()
@@ -1833,7 +1840,8 @@ class D2DRenderer(IRenderer):
             custom_scale = self._window_scales.get(window_handle, 1.0)
             final_scale = system_dpi_scale * custom_scale
             return D2DGraphicsContext(self._render_targets[window_handle],
-                                     final_scale, window_handle, 0, 0)
+                                     final_scale, window_handle, 0, 0,
+                                     custom_scale=custom_scale)
         return D2DGraphicsContext(None, 1.0, window_handle, 0, 0)
 
     def release_measure_context(self, window_handle, context: IGraphicsContext):

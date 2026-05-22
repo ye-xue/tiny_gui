@@ -13,7 +13,7 @@ def demo_custom_dpi():
     content = Column(
         children=[
             Text(text, font_size=20),
-            Text("尝试使用快捷键或代码修改 scale_factor", font_size=14, type="secondary"),
+            Text("尝试使用快捷键或代码修改 scale_factor", font_size=14, type='primary'),
             Button(text="放大 (1.2x)", on_click=lambda: on_scale_factor_changed(1.2)),
             Button(text="缩小 (0.8x)", on_click=lambda: on_scale_factor_changed(0.8)),
             Button(text="重置 (1.0x)", on_click=lambda: on_scale_factor_changed()),
