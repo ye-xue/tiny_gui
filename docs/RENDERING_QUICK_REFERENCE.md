@@ -1,6 +1,6 @@
 # 渲染系统功能快速参考
 
-> **最后更新：** 2026-05-04 | **平台：** Windows GDI+
+> **最后更新：** 2026-05-04 | **平台：** Windows Direct2D
 
 ## 📋 功能清单速查
 
@@ -63,7 +63,7 @@
 #### 生命周期管理 (4/4)
 - ✅ `begin_paint()` / `end_paint()`
 - ✅ `dispose()` - 资源清理
-- ✅ `initialize_gdiplus()` / `shutdown_gdiplus()`
+- ✅ 渲染器初始化与关闭
 - ✅ 窗口独立上下文
 
 ---
@@ -293,7 +293,7 @@ context.draw_glow_effect(
 
 1. **使用对象缓存**
    ```python
-   # GDI+ 渲染器已自动缓存画笔、画刷、字体
+   # Direct2D 渲染器已自动缓存画笔、画刷、字体
    # 无需手动管理
    ```
 

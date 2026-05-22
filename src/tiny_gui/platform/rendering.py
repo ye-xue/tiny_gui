@@ -660,8 +660,7 @@ class IRenderer(ABC):
         """关闭渲染器，释放全局资源
         
         Note:
-            - GDI+ 渲染器需要调用 GdiplusShutdown
-            - GDI 渲染器无需特殊处理
+            - 渲染器需要释放平台相关资源
             - 应在应用退出时调用
         """
         pass

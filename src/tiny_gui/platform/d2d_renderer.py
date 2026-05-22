@@ -35,7 +35,7 @@ from .rendering import (
     IRenderer, IGraphicsContext, Path,
     Rect, Color, Font, DEFAULT_FALLBACK_FAMILIES
 )
-from .gdiplus_renderer import _split_text_by_font
+from .font_fallback import _split_text_by_font
 
 
 # ==================== Windows DLL加载 ====================

@@ -14,7 +14,7 @@ class SimpleLoading(Component):
     优势：
     - 不需要复杂的圆弧绘制
     - 只需改变透明度/颜色
-    - GDI+调用极少
+    - 渲染调用极少
     - 性能提升10倍以上
     """
     
@@ -86,7 +86,7 @@ class SimpleLoading(Component):
         # 应用透明度（通过调整颜色亮度模拟）
         adjusted_color = tuple(int(c * self._opacity) for c in color_rgb)
         
-        # ✅ 关键优化：只绘制一个简单的填充圆（1次GDI+调用）
+        # 关键优化：只绘制一个简单的填充圆（1次渲染调用）
         rect = Rect(
             center_x - radius,
             center_y - radius,
@@ -189,7 +189,7 @@ class DotLoading(Component):
             dot_x = self.x + i * spacing + (spacing - self.dot_size) / 2
             dot_y = self.y
             
-            # ✅ 绘制圆点（每次1次GDI+调用，总共3次）
+            # 绘制圆点（每次1次渲染调用，总共3次）
             rect = Rect(dot_x, dot_y, self.dot_size, self.dot_size)
             fill_color = Color.from_tuple(adjusted_color)
             

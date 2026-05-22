@@ -1,15 +1,14 @@
-# Windows GDI/GDI+ Emoji 文本渲染问题指南
+# Windows GDI Emoji 文本渲染问题指南
 
-> **问题类型：** 平台特定 Bug | **影响范围：** Windows 平台 (GDI 和 GDI+) | **状态：** ✅ 已修复
+> **问题类型：** 平台特定 Bug | **影响范围：** Windows 平台 (GDI 字体回退) | **状态：** ✅ 已修复
 
 ## 问题描述
 
-在 Windows 平台上使用 **GDI 或 GDI+ API** 渲染包含 Emoji 的文本时，文本的最后一个字符会被截断，即使渲染区域有足够的空间。
+在 Windows 平台上使用 **GDI API** 进行字体回退检测时，文本的最后一个字符可能会被截断，即使渲染区域有足够的空间。
 
 ### 受影响的 API
 
-- **GDI**: `DrawTextW`, `GetTextExtentPoint32W`
-- **GDI+**: `GdipDrawString`, `GdipMeasureString`
+- **GDI**: `GetGlyphIndicesW`（字形检测用）
 
 ### 问题表现
 
@@ -64,9 +63,9 @@ user32.DrawTextW(hdc, text, utf16_length, rect, flags)
 
 ### 代码实现
 
-#### GDI+ 渲染器 (`gdiplus_renderer.py`)
+#### 字体回退模块 (`font_fallback.py`)
 
-在 [`gdiplus_renderer.py`](file://d:\GitHub\tiny_gui\src\tiny_gui\platform\gdiplus_renderer.py) 中修改两个关键方法：
+在 [`font_fallback.py`](file://d:\GitHub\tiny_gui\src\tiny_gui\platform\font_fallback.py) 中修改关键方法：
 
 ##### 1. `draw_text` 方法
 
@@ -289,4 +288,4 @@ python examples/test_text_rendering.py
 
 **相关文档：**
 - [架构原则 - 平台无关性](../README.md#1-平台无关性-)
-- [GDI+ 平台渲染器](../src/tiny_gui/platform/gdiplus_renderer.py)
+- [字体回退模块](../src/tiny_gui/platform/font_fallback.py)

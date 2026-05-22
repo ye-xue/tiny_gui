@@ -754,7 +754,7 @@ class CompleteRenderingDemo(Component):
             ("✓ Partial Redraw", "局部重绘 - invalidate(rect)"),
             ("✓ DPI Scaling", "DPI 缩放 - 逻辑像素到物理像素"),
             ("✓ Anti-aliasing", "抗锯齿 - 平滑边缘"),
-            ("✓ Resource Management", "资源管理 - 自动清理 GDI+ 对象"),
+            ("✓ Resource Management", "资源管理 - 自动清理渲染对象"),
         ]
 
         for i, (title, desc) in enumerate(features):
