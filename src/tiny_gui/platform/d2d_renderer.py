@@ -36,6 +36,18 @@ from .rendering import (
     Rect, Color, Font, DEFAULT_FALLBACK_FAMILIES
 )
 from .windows_font_fallback import _split_text_by_font
+from ..libs.lru_cache import LruCache
+
+# ==================== 全局文本测量缓存 ====================
+# Flutter Paragraph Cache 模式：相同 (text, font) 的测量结果缓存，
+# 避免重复的 DirectWrite text layout 创建和 HarfBuzz shaping
+_MEASURE_CACHE_MAX = 2048
+_measure_cache = LruCache(max_size=_MEASURE_CACHE_MAX)
+
+
+def _make_measure_key(text: str, font: Font) -> tuple:
+    """生成文本测量缓存 key"""
+    return (text, font.family, font.size, font.weight, font.italic)
 
 
 # ==================== Windows DLL加载 ====================
@@ -1445,9 +1457,15 @@ class D2DGraphicsContext(IGraphicsContext):
             com_release(text_layout)
 
     def measure_text(self, text: str, font: Font) -> Tuple[float, float]:
-        """测量文本尺寸（支持字体回退）"""
+        """测量文本尺寸（支持字体回退，带全局缓存）"""
         if not text or not _dwrite_factory:
             return (0, 0)
+
+        # 查询全局缓存
+        key = _make_measure_key(text, font)
+        cached = _measure_cache.get(key)
+        if cached is not None:
+            return cached
 
         try:
             # 按字体回退链拆分文本，分别测量后累加
@@ -1461,15 +1479,23 @@ class D2DGraphicsContext(IGraphicsContext):
                 total_width += seg_w
                 max_height = max(max_height, seg_h)
 
-            return (total_width, max_height)
+            result = (total_width, max_height)
+            _measure_cache.set(key, result)
+            return result
         except Exception as e:
             logger.debug("[D2D] measure_text error: %s", e)
             return (0, 0)
 
     def measure_text_cumulative(self, text: str, font: Font) -> list:
-        """测量文本每个位置的累积宽度（支持字体回退）"""
+        """测量文本每个位置的累积宽度（支持字体回退，带全局缓存）"""
         if not text:
             return [0]
+
+        # 查询全局缓存（key 加 '_cumul' 后缀区分）
+        key = _make_measure_key(text, font) + ('_cumul',)
+        cached = _measure_cache.get(key)
+        if cached is not None:
+            return cached
 
         try:
             # 按字体回退链拆分文本
@@ -1485,6 +1511,7 @@ class D2DGraphicsContext(IGraphicsContext):
                     current_width += ch_w
                     widths.append(current_width)
 
+            _measure_cache.set(key, widths)
             return widths
         except Exception:
             return [0.0] * (len(text) + 1)
@@ -2086,9 +2113,15 @@ class D2DRenderer(IRenderer):
         logger.info("[D2D] Direct2D renderer shutdown complete")
 
     def measure_text(self, text: str, font: Font) -> Tuple[float, float]:
-        """测量文本尺寸（精确测量，支持字体回退）"""
+        """测量文本尺寸（精确测量，支持字体回退，带全局缓存）"""
         if not text or not _dwrite_factory:
             return (0, 0)
+
+        # 查询全局缓存
+        key = _make_measure_key(text, font)
+        cached = _measure_cache.get(key)
+        if cached is not None:
+            return cached
 
         try:
             # 按字体回退链拆分文本
@@ -2144,7 +2177,9 @@ class D2DRenderer(IRenderer):
                 finally:
                     com_release(text_format)
 
-            return (total_width, max_height)
+            result = (total_width, max_height)
+            _measure_cache.set(key, result)
+            return result
         except Exception as e:
             logger.debug("[D2D] measure_text error: %s", e)
             return (0, 0)
