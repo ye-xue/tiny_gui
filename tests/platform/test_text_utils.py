@@ -26,60 +26,77 @@ from tiny_gui.platform.text_utils import (
 
 # ==================== is_emoji_base ====================
 
+_EMOJI_TRUE = [
+    # (codepoint, description)
+    (0x1F600, "Emoticons start 😀"),
+    (0x1F64F, "Emoticons end 🙏"),
+    (0x1F300, "Misc Symbols Pictographs start 🌀"),
+    (0x1F5FF, "Misc Symbols Pictographs end 🗿"),
+    (0x1F680, "Transport Map start 🚀"),
+    (0x1F6FF, "Transport Map end"),
+    (0x1F900, "Supplemental Symbols start 🤠"),
+    (0x1F9FF, "Supplemental Symbols end"),
+    (0x1F1E6, "Regional Indicators start 🇦"),
+    (0x1F1FF, "Regional Indicators end 🇿"),
+    (0x2600, "Misc Symbols start ☀"),
+    (0x26FF, "Misc Symbols end"),
+    (0x2700, "Dingbats start"),
+    (0x27BF, "Dingbats end"),
+    (0x00A9, "Copyright ©"),
+    (0x00AE, "Registered ®"),
+    (0x1F3FB, "Skin tone light"),
+    (0x1F3FF, "Skin tone dark"),
+    (0x1FA00, "Chess Symbols start"),
+    (0x1FA6F, "Chess Symbols end"),
+    (0x1FA70, "Symbols Extended-A start 🩰"),
+    (0x1FAFF, "Symbols Extended-A end"),
+    (0x1F000, "Mahjong Tiles start"),
+    (0x1F02F, "Mahjong Tiles end"),
+    (0x1F0A0, "Playing Cards start"),
+    (0x1F0FF, "Playing Cards end"),
+    (0x1F100, "Enclosed Alphanumeric start"),
+    (0x1F1AD, "Enclosed Alphanumeric end"),
+    (0x203C, "Other emoji ‼"),
+    (0x3299, "Other emoji ㊙"),
+    (0x2B50, "Other emoji ⭐"),
+    (0x3030, "Other emoji 〰"),
+    (0x3297, "Other emoji ㊗"),
+]
+
+_EMOJI_FALSE = [
+    (ord('A'), "ASCII 'A'"),
+    (ord('0'), "ASCII '0'"),
+    (ord(' '), "ASCII space"),
+    (0x4E2D, "CJK 中"),
+    (0x597D, "CJK 好"),
+    (0xFE0F, "Variation Selector FE0F"),
+    (0xFE0E, "Variation Selector FE0E"),
+    (0x200D, "ZWJ"),
+    (0x1F030, "Gap: Mahjong-PlayingCards"),
+    (0x1F09F, "Gap: before Playing Cards"),
+    (0x1F1AE, "Gap: EnclosedAlpha-Regional"),
+    (0x1F1E5, "Gap: before Regional Indicators"),
+    (0x1F200, "Gap: after Regional Indicators"),
+    (0x1F2FF, "Gap: Regional-MiscPictographs"),
+    (0x1F650, "Gap: Transport-Supplemental"),
+    (0x1F700, "Gap: Transport-Supplemental"),
+    (0x1FB00, "Gap: after Extended-A"),
+    (0x00AF, "Gap: after ©®"),
+    (0x00A8, "Gap: before ©"),
+    (0x203B, "Gap: before other emoji range"),
+    (0x329A, "Gap: after other emoji range"),
+]
+
+
 class TestIsEmojiBase:
 
-    def test_emoticons(self):
-        assert is_emoji_base(0x1F600) is True  # 😀
-        assert is_emoji_base(0x1F64F) is True  # 🙏
+    @pytest.mark.parametrize("cp,desc", _EMOJI_TRUE, ids=[d for _, d in _EMOJI_TRUE])
+    def test_emoji_base_true(self, cp, desc):
+        assert is_emoji_base(cp) is True
 
-    def test_misc_symbols_pictographs(self):
-        assert is_emoji_base(0x1F300) is True  # 🌀
-        assert is_emoji_base(0x1F5FF) is True  # 🗿
-
-    def test_transport_map(self):
-        assert is_emoji_base(0x1F680) is True  # 🚀
-        assert is_emoji_base(0x1F6FF) is True
-
-    def test_supplemental_symbols(self):
-        assert is_emoji_base(0x1F900) is True  # 🤠
-        assert is_emoji_base(0x1F9FF) is True
-
-    def test_regional_indicators(self):
-        assert is_emoji_base(0x1F1E6) is True  # 🇦
-        assert is_emoji_base(0x1F1FF) is True  # 🇿
-
-    def test_misc_symbols_range(self):
-        assert is_emoji_base(0x2600) is True  # ☀
-        assert is_emoji_base(0x26FF) is True
-
-    def test_dingbats(self):
-        assert is_emoji_base(0x2700) is True
-        assert is_emoji_base(0x27BF) is True
-
-    def test_copyright_registered(self):
-        assert is_emoji_base(0x00A9) is True  # ©
-        assert is_emoji_base(0x00AE) is True  # ®
-
-    def test_regular_ascii_not_emoji(self):
-        assert is_emoji_base(ord('A')) is False
-        assert is_emoji_base(ord('0')) is False
-        assert is_emoji_base(ord(' ')) is False
-
-    def test_cjk_not_emoji(self):
-        assert is_emoji_base(0x4E2D) is False  # 中
-        assert is_emoji_base(0x597D) is False  # 好
-
-    def test_variation_selector_not_emoji(self):
-        assert is_emoji_base(0xFE0F) is False
-        assert is_emoji_base(0xFE0E) is False
-
-    def test_zwj_not_emoji(self):
-        assert is_emoji_base(0x200D) is False
-
-    def test_skin_tone_is_emoji_base(self):
-        # 肤色修饰符在 Misc Symbols and Pictographs 范围内
-        assert is_emoji_base(0x1F3FB) is True
-        assert is_emoji_base(0x1F3FF) is True
+    @pytest.mark.parametrize("cp,desc", _EMOJI_FALSE, ids=[d for _, d in _EMOJI_FALSE])
+    def test_emoji_base_false(self, cp, desc):
+        assert is_emoji_base(cp) is False
 
 
 # ==================== split_into_clusters ====================
@@ -414,7 +431,7 @@ class TestFindPrevClusterBoundary:
         assert find_prev_cluster_boundary(text, 2) == 0
 
     def test_after_keycap(self):
-        # "1️⃣A" → cursor at pos 3 (after keycap) → prev boundary is 3
+        # "1️⃣A" → cursor at pos 3 (after keycap) → prev boundary is 0 (keycap start)
         text = f"1\uFE0F\u20E3A"
         assert find_prev_cluster_boundary(text, 3) == 0
 

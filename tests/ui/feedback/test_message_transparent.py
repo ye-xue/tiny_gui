@@ -56,20 +56,3 @@ def test_message_transparent_container():
     assert message.duration == 5000
     assert message.max_count == 5
     assert len(window._children) == 2
-
-
-if __name__ == "__main__":
-    test_message_transparent_container()
-    window = Window(
-        title="测试Message透明容器",
-        width=800,
-        height=600,
-        children=[
-            Column(
-                children=[
-                    Text(text="反馈组件测试", font_size=20),
-                ]
-            ),
-        ]
-    )
-    window.run()

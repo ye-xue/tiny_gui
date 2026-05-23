@@ -1,7 +1,4 @@
-"""
-测试响应式组件的生命周期管理和清理机制
-"""
-
+"""测试响应式组件的生命周期管理和清理机制"""
 
 from tiny_gui import create_signal
 from tiny_gui.ui import Window, Column, Text, Button
@@ -9,49 +6,25 @@ from tiny_gui.ui import Window, Column, Text, Button
 
 def test_reactive_cleanup():
     """测试响应式组件的清理机制"""
-
-    print("=" * 60)
-    print("测试响应式组件的生命周期管理")
-    print("=" * 60)
-
     count, set_count = create_signal(0)
-
     text_comp = Text(text=count)
 
-    print("[OK] 创建了响应式文本组件")
-    print(f"   初始文本: {text_comp.text}")
-    print(f"   是否有响应式订阅: {hasattr(text_comp, '_reactive_subscriptions')}")
-
-    if hasattr(text_comp, '_reactive_subscriptions'):
-        print(f"   订阅数量: {len(text_comp._reactive_subscriptions)}")
+    assert text_comp.text == 0
 
     set_count(1)
-    print(f"   更新后文本: {text_comp.text}")
+    assert text_comp.text == 1
 
-    print(f"   是否有 cleanup 方法: {hasattr(text_comp, 'cleanup')}")
-    print(f"   是否有 unmount 方法: {hasattr(text_comp, 'unmount')}")
-
-    print("\n[UPDATE] 模拟组件挂载...")
-    if hasattr(text_comp, 'mount'):
-        text_comp.mount()
-        print(f"   组件已挂载, _is_mounted: {text_comp._is_mounted}")
-
-    print("\n[CLEAN] 模拟组件清理...")
     if hasattr(text_comp, 'unmount'):
         text_comp.unmount()
-        print(f"   组件已清理, _is_mounted: {text_comp._is_mounted}")
-        print(f"   清理后订阅数量: {len(text_comp._reactive_subscriptions) if hasattr(text_comp, '_reactive_subscriptions') else 0}")
+        if hasattr(text_comp, '_reactive_subscriptions'):
+            assert len(text_comp._reactive_subscriptions) == 0, "清理后订阅应为0"
 
-    print("\n" + "=" * 60)
+    set_count(2)
+    assert text_comp.text == 1, "unmount 后不应再更新"
 
 
 def test_window_with_reactive_components():
     """测试 Window 中使用响应式组件"""
-
-    print("\n" + "=" * 60)
-    print("测试 Window 中的响应式组件")
-    print("=" * 60)
-
     count, set_count = create_signal(0)
 
     window = Window(
@@ -72,24 +45,12 @@ def test_window_with_reactive_components():
         ]
     )
 
-    print("[OK] 创建了窗口组件")
-    print(f"   窗口标题: {window.title}")
-    print(f"   子组件数量: {len(window.children)}")
+    assert window.title == "响应式测试"
+    assert len(window.children) > 0
 
-    if window.children:
-        column = window.children[0]
-        print(f"   Column 子组件数量: {len(column.children)}")
+    column = window.children[0]
+    assert len(column.children) == 2
 
-        if column.children:
-            text_comp = column.children[0]
-            print(f"   Text 组件是否有响应式订阅: {hasattr(text_comp, '_reactive_subscriptions')}")
-
-            if hasattr(text_comp, '_reactive_subscriptions'):
-                print(f"   Text 组件订阅数量: {len(text_comp._reactive_subscriptions)}")
-
-    print("\n" + "=" * 60)
-
-
-if __name__ == "__main__":
-    test_reactive_cleanup()
-    test_window_with_reactive_components()
+    text_comp = column.children[0]
+    if hasattr(text_comp, '_reactive_subscriptions'):
+        assert len(text_comp._reactive_subscriptions) > 0, "应有响应式订阅"

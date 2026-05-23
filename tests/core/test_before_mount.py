@@ -1,7 +1,4 @@
-"""
-测试 before_mount 生命周期钩子
-"""
-
+"""测试 before_mount 生命周期钩子"""
 
 from tiny_gui.ui import Window, Column, Text
 from tiny_gui.core import create_signal
@@ -16,75 +13,36 @@ class _TestComponent(Text):
         self.events = []
 
     def before_mount(self):
-        """挂载前"""
         self.events.append("before_mount")
-        print(f"[{self.name}] before_mount() called")
         self.text = f"{self.name}: Before Mount"
 
     def on_mount(self):
-        """挂载后"""
         self.events.append("on_mount")
-        print(f"[{self.name}] on_mount() called")
-        self.text = f"{self.name}: Mounted [OK]"
+        self.text = f"{self.name}: Mounted"
 
     def on_unmount(self):
-        """卸载前"""
         self.events.append("on_unmount")
-        print(f"[{self.name}] on_unmount() called")
 
 
-def main():
-    """测试生命周期"""
+def test_lifecycle_hooks_order():
+    """测试生命周期钩子执行顺序"""
+    comp = _TestComponent("Component-1", font_size=18)
 
-    print("=" * 60)
-    print("测试 before_mount 生命周期")
-    print("=" * 60)
-    print("\n预期执行顺序:")
-    print("1. before_mount()")
-    print("2. on_mount()")
-    print("3. 关闭窗口时调用 on_unmount()\n")
+    # 模拟挂载
+    if hasattr(comp, 'mount'):
+        comp.mount()
 
-    comp1 = _TestComponent("Component-1", font_size=18)
-    comp2 = _TestComponent("Component-2", font_size=18)
-
-    window = Window(
-        title="生命周期测试",
-        width=400,
-        height=300,
-        children=[
-            Column(
-                children=[
-                    Text(text="[TEST] 生命周期测试", font_size=22, bold=True),
-                    comp1,
-                    comp2,
-                    Text(text="\n观察控制台输出，验证执行顺序", font_size=12, type="info"),
-                ],
-                padding=30
-            )
-        ]
-    )
-
-    window.run()
-
-    print("\n" + "=" * 60)
-    print("生命周期调用验证:")
-    print("=" * 60)
-
-    for comp in [comp1, comp2]:
-        expected = ["before_mount", "on_mount"]
-        actual = comp.events
-
-        print(f"\n{comp.name}:")
-        print(f"  期望: {expected}")
-        print(f"  实际: {actual}")
-
-        if actual == expected:
-            print("  [OK] 通过")
-        else:
-            print("  [FAIL] 失败")
-
-    print("\n" + "=" * 60)
+    expected = ["before_mount", "on_mount"]
+    assert comp.events == expected, f"期望 {expected}，实际 {comp.events}"
 
 
-if __name__ == "__main__":
-    main()
+def test_unmount_hook():
+    """测试卸载钩子"""
+    comp = _TestComponent("Component-1", font_size=18)
+
+    if hasattr(comp, 'mount'):
+        comp.mount()
+    if hasattr(comp, 'unmount'):
+        comp.unmount()
+
+    assert "on_unmount" in comp.events

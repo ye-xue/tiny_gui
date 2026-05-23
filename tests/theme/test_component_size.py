@@ -1,29 +1,18 @@
-#!/usr/bin/env python
-# -*- coding: utf-8 -*-
-"""
-测试 ComponentSize 枚举
-展示如何使用组件尺寸枚举
-"""
-
+"""测试 ComponentSize 枚举"""
 
 from tiny_gui.ui.enums import ComponentSize
 from tiny_gui.ui import Button
 
 
-def test_component_size():
-    """测试 ComponentSize 枚举"""
+def test_component_size_enum_values():
+    """测试 ComponentSize 枚举值"""
+    assert ComponentSize.SMALL is not None
+    assert ComponentSize.DEFAULT is not None
+    assert ComponentSize.LARGE is not None
 
-    print("=" * 70)
-    print("[SIZE] ComponentSize 枚举测试")
-    print("=" * 70)
-    print()
 
-    print("1. 可用的组件尺寸：")
-    for size in ComponentSize:
-        print(f"   - {size.name}: '{size.value}'")
-    print()
-
-    print("2. 使用 Enum 创建按钮：")
+def test_button_with_size():
+    """测试使用 Enum 创建按钮"""
     buttons = [
         Button(text="小按钮", size=ComponentSize.SMALL),
         Button(text="默认按钮", size=ComponentSize.DEFAULT),
@@ -31,20 +20,19 @@ def test_component_size():
     ]
 
     for btn in buttons:
-        print(f"   [OK] Button('{btn.text}', size={btn.size})")
-        print(f"      - 高度: {btn.height}px")
-        print(f"      - 字体: {btn.font_size}px")
-        print(f"      - 内边距: {btn.padding_x}px")
-    print()
+        assert btn.size is not None
+        assert btn.height is not None
+        assert btn.font_size is not None
 
-    print("3. 验证内部存储：")
+
+def test_size_internal_storage():
+    """测试内部存储"""
     btn = Button(text="测试", size=ComponentSize.LARGE)
-    print(f"   传入: ComponentSize.LARGE")
-    print(f"   内部存储: {btn.size} (type: {type(btn.size).__name__})")
-    print(f"   是否正确: {btn.size == ComponentSize.LARGE}")
-    print()
+    assert btn.size == ComponentSize.LARGE
 
-    print("4. 使用 Enum 进行比较：")
+
+def test_size_comparison():
+    """测试使用 Enum 进行比较"""
     sizes_check = [
         (ComponentSize.SMALL, Button(text="按钮1", size=ComponentSize.SMALL)),
         (ComponentSize.DEFAULT, Button(text="按钮2", size=ComponentSize.DEFAULT)),
@@ -52,18 +40,4 @@ def test_component_size():
     ]
 
     for expected_size, btn in sizes_check:
-        is_match = btn.size == expected_size
-        print(f"   [{expected_size.name}] Button('{btn.text}') - 匹配: {is_match}")
-    print()
-
-    print("5. IDE 自动补全优势：")
-    print("   [OK] Button(size=ComponentSize.SMALL)  // IDE 提示所有选项")
-    print()
-
-    print("=" * 70)
-    print("[OK] ComponentSize 枚举测试完成！")
-    print("=" * 70)
-
-
-if __name__ == "__main__":
-    test_component_size()
+        assert btn.size == expected_size

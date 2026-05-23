@@ -12,8 +12,27 @@
 """
 
 import pytest
+import sys
 
 from tiny_gui.platform.rendering import Font, DEFAULT_FALLBACK_FAMILIES
+
+# 检测 Windows 专用模块是否可用
+_WINDOWS_FONT_FALLBACK_AVAILABLE = sys.platform == "win32"
+try:
+    from tiny_gui.platform.windows_font_fallback import (
+        _get_fallback_chain,
+        _font_has_glyph,
+        _split_text_by_font,
+        _glyph_cache,
+        _cleanup_glyph_cache,
+    )
+except ImportError:
+    _WINDOWS_FONT_FALLBACK_AVAILABLE = False
+
+requires_windows = pytest.mark.skipif(
+    not _WINDOWS_FONT_FALLBACK_AVAILABLE,
+    reason="windows_font_fallback 仅在 Windows 平台可用",
+)
 
 
 class TestFontDataclass:
@@ -84,23 +103,21 @@ class TestDefaultFallbackFamilies:
         assert df == DEFAULT_FALLBACK_FAMILIES
 
 
+@requires_windows
 class TestGetFallbackChain:
 
     def test_returns_default_when_empty(self):
-        from tiny_gui.platform.windows_font_fallback import _get_fallback_chain
         font = Font(family="Arial")
         chain = _get_fallback_chain(font)
         assert chain == DEFAULT_FALLBACK_FAMILIES
 
     def test_returns_custom_when_specified(self):
-        from tiny_gui.platform.windows_font_fallback import _get_fallback_chain
         custom = ("SimSun", "KaiTi")
         font = Font(family="Arial", fallback_families=custom)
         chain = _get_fallback_chain(font)
         assert chain == custom
 
     def test_custom_chain_overrides_default(self):
-        from tiny_gui.platform.windows_font_fallback import _get_fallback_chain
         custom = ("SimSun",)
         font = Font(family="Arial", fallback_families=custom)
         chain = _get_fallback_chain(font)
@@ -108,37 +125,31 @@ class TestGetFallbackChain:
         assert chain != DEFAULT_FALLBACK_FAMILIES
 
 
+@requires_windows
 class TestFontHasGlyph:
 
     def test_ascii_char_present(self):
-        from tiny_gui.platform.windows_font_fallback import _font_has_glyph
         assert _font_has_glyph("Consolas", "A") is True
         assert _font_has_glyph("Microsoft YaHei", "A") is True
 
     def test_cjk_char_in_cjk_font(self):
-        from tiny_gui.platform.windows_font_fallback import _font_has_glyph
         assert _font_has_glyph("Microsoft YaHei", u"\u4e2d") is True
 
     def test_empty_char_returns_false(self):
-        from tiny_gui.platform.windows_font_fallback import _font_has_glyph
         assert _font_has_glyph("Consolas", "") is False
 
     def test_empty_family_returns_false(self):
-        from tiny_gui.platform.windows_font_fallback import _font_has_glyph
         assert _font_has_glyph("", "A") is False
 
     def test_numeric_char_present(self):
-        from tiny_gui.platform.windows_font_fallback import _font_has_glyph
         assert _font_has_glyph("Consolas", "1") is True
         assert _font_has_glyph("Arial", "9") is True
 
     def test_symbol_chars_present(self):
-        from tiny_gui.platform.windows_font_fallback import _font_has_glyph
         for ch in ("!", "@", "#", "$", "%", " ", "."):
             assert _font_has_glyph("Arial", ch) is True, f"Arial should have '{ch}'"
 
     def test_result_is_cached(self):
-        from tiny_gui.platform.windows_font_fallback import _font_has_glyph, _glyph_cache
         _glyph_cache.clear()
         _font_has_glyph("Consolas", "A", 400, False)
         cache_key = ("Consolas", 400, False, "A")
@@ -146,7 +157,6 @@ class TestFontHasGlyph:
         assert _glyph_cache[cache_key] is True
 
     def test_mixed_weight_and_italic_in_cache(self):
-        from tiny_gui.platform.windows_font_fallback import _font_has_glyph, _glyph_cache
         _glyph_cache.clear()
         _font_has_glyph("Consolas", "A", 400, False)
         _font_has_glyph("Consolas", "A", 700, False)
@@ -156,16 +166,15 @@ class TestFontHasGlyph:
         assert ("Consolas", 400, True, "A") in _glyph_cache
 
 
+@requires_windows
 class TestSplitTextByFont:
 
     def test_empty_text_returns_empty(self):
-        from tiny_gui.platform.windows_font_fallback import _split_text_by_font
         font = Font(family="Consolas")
         result = _split_text_by_font("", font)
         assert result == []
 
     def test_pure_ascii_no_fallback_needed(self):
-        from tiny_gui.platform.windows_font_fallback import _split_text_by_font
         font = Font(family="Consolas")
         result = _split_text_by_font("Hello World", font)
         assert len(result) == 1
@@ -173,21 +182,18 @@ class TestSplitTextByFont:
         assert result[0][1] == "Hello World"
 
     def test_pure_cjk_with_cjk_font(self):
-        from tiny_gui.platform.windows_font_fallback import _split_text_by_font
         font = Font(family="Microsoft YaHei")
         result = _split_text_by_font(u"\u4f60\u597d\u4e16\u754c", font)
         assert len(result) == 1
         assert result[0][0] == "Microsoft YaHei"
 
     def test_single_character(self):
-        from tiny_gui.platform.windows_font_fallback import _split_text_by_font
         font = Font(family="Consolas")
         result = _split_text_by_font("X", font)
         assert len(result) == 1
         assert result[0][1] == "X"
 
     def test_all_segments_concatenate_to_original(self):
-        from tiny_gui.platform.windows_font_fallback import _split_text_by_font
         font = Font(family="Consolas")
         text = u"Hello\u4f60\u597dWorld\u4e16\u754c123"
         result = _split_text_by_font(text, font)
@@ -195,13 +201,11 @@ class TestSplitTextByFont:
         assert reconstructed == text
 
     def test_no_duplicate_families_adjacent(self):
-        from tiny_gui.platform.windows_font_fallback import _split_text_by_font
         font = Font(family="Consolas")
         result = _split_text_by_font("ABC DEF", font)
         assert len(result) == 1
 
     def test_segments_are_tuples(self):
-        from tiny_gui.platform.windows_font_fallback import _split_text_by_font
         font = Font(family="Consolas")
         result = _split_text_by_font("Test", font)
         for seg in result:
@@ -211,13 +215,11 @@ class TestSplitTextByFont:
             assert isinstance(seg[1], str)
 
     def test_custom_fallback_chain(self):
-        from tiny_gui.platform.windows_font_fallback import _split_text_by_font
         font = Font(family="Consolas", fallback_families=("Arial",))
         result = _split_text_by_font("Hello", font)
         assert result[0][0] == "Consolas"
 
     def test_mixed_emoji_text(self):
-        from tiny_gui.platform.windows_font_fallback import _split_text_by_font
         font = Font(family="Consolas")
         text = "Hello \u2605 World"
         result = _split_text_by_font(text, font)
@@ -235,6 +237,7 @@ def _d2d_renderer():
     renderer.shutdown()
 
 
+@requires_windows
 class TestD2DMeasureText:
 
     def test_measure_ascii_text(self, _d2d_renderer):
@@ -275,6 +278,7 @@ class TestD2DMeasureText:
         assert h > 0
 
 
+@requires_windows
 class TestEdgeCases:
 
     def test_very_long_text_measure(self, _d2d_renderer):
@@ -285,7 +289,6 @@ class TestEdgeCases:
         assert h > 0
 
     def test_unicode_special_chars(self):
-        from tiny_gui.platform.windows_font_fallback import _split_text_by_font
         font = Font(family="Consolas")
         text = u"\u00A9\u00AE\u2122\u00B0\u00B1\u00BD"
         result = _split_text_by_font(text, font)
@@ -293,7 +296,6 @@ class TestEdgeCases:
         assert reconstructed == text
 
     def test_newline_tab_in_text(self):
-        from tiny_gui.platform.windows_font_fallback import _split_text_by_font
         font = Font(family="Consolas")
         text = "Line1\nLine2\tTab"
         result = _split_text_by_font(text, font)
@@ -301,13 +303,11 @@ class TestEdgeCases:
         assert reconstructed == text
 
     def test_only_whitespace(self):
-        from tiny_gui.platform.windows_font_fallback import _split_text_by_font
         font = Font(family="Consolas")
         result = _split_text_by_font("   \t  ", font)
         assert len(result) >= 1
 
     def test_multiple_fonts_in_result(self):
-        from tiny_gui.platform.windows_font_fallback import _split_text_by_font
         font = Font(family="Consolas")
         result = _split_text_by_font("Test String", font)
         for family, segment in result:
@@ -316,18 +316,15 @@ class TestEdgeCases:
             assert segment
 
     def test_fallback_chain_does_not_include_primary(self):
-        from tiny_gui.platform.windows_font_fallback import _split_text_by_font, _get_fallback_chain
         font = Font(family="Consolas")
         chain = _get_fallback_chain(font)
         assert "Consolas" not in chain
 
 
+@requires_windows
 class TestCacheCleanup:
 
     def test_glyph_cache_can_be_cleared(self):
-        from tiny_gui.platform.windows_font_fallback import (
-            _font_has_glyph, _glyph_cache, _cleanup_glyph_cache
-        )
         _glyph_cache.clear()
         _font_has_glyph("Consolas", "A")
         assert len(_glyph_cache) > 0
@@ -335,7 +332,6 @@ class TestCacheCleanup:
         assert len(_glyph_cache) == 0
 
     def test_glyph_cache_fills_on_use(self):
-        from tiny_gui.platform.windows_font_fallback import _font_has_glyph, _glyph_cache
         _glyph_cache.clear()
         assert len(_glyph_cache) == 0
         _font_has_glyph("Consolas", "X")
