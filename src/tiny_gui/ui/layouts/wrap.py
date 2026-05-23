@@ -186,9 +186,9 @@ class Wrap(Component):
                     flex_child = self._children[i]
                     alloc_w = int(remaining_width * flex_child.flex / total_flex) if total_flex > 0 else 0
 
-                    # 用分配的宽度重新布局 flex 子组件
+                    # 用 tight 约束强制 flex 子组件填满分配的空间
                     child_constraints = BoxConstraints(
-                        min_width=alloc_w if flex_child.fit == FlexFit.FILL else 0,
+                        min_width=alloc_w,
                         max_width=alloc_w,
                         min_height=0,
                         max_height=float('inf')

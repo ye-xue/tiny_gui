@@ -54,6 +54,15 @@ class Flexible(Component):
             return result
 
         child = self._children[0]
+
+        # fit=FILL 时，将约束转为 tight 约束，强制子组件填满分配空间
+        if self._fit == FlexFit.FILL and constraints.is_tight():
+            child_w, child_h = constraints.min_width, constraints.min_height
+            child_constraints = BoxConstraints(child_w, child_w, child_h, child_h)
+            child.layout(child_constraints)
+            child.set_bounds_internal(0, 0, child_w, child_h)
+            return (child_w, child_h)
+
         child_w, child_h = child.layout(constraints)
         child.set_bounds_internal(0, 0, child_w, child_h)
         return constraints.constrain(child_w, child_h)
