@@ -20,6 +20,8 @@ import logging
 logger = logging.getLogger('tiny_gui')
 
 from .windowing import IWindowManager
+from .system_tray import ISystemTray, TrayMenuItem, NotificationIcon, ActivationReason
+from .autostart import IAutoStart
 from .rendering import IRenderer, IGraphicsContext, Rect, Color, Font, DEFAULT_FALLBACK_FAMILIES
 from .events import (
     Event, MouseEventType, KeyEventType, WindowEventType, PaintEvent, CustomEvent,
@@ -97,14 +99,20 @@ class _LazyRenderer:
 
 if sys.platform == 'win32':
     from .windows_window_manager import WindowsWindowManager
+    from .windows_system_tray import WindowsSystemTray
+    from .windows_autostart import WindowsAutoStart
 
     PlatformWindowManager = WindowsWindowManager
+    PlatformSystemTray = WindowsSystemTray
+    PlatformAutoStart = WindowsAutoStart
     PlatformRenderer = _LazyRenderer
 else:
     raise NotImplementedError(f"Platform {sys.platform} is not supported yet")
 
 __all__ = [
     'IWindowManager',
+    'ISystemTray', 'TrayMenuItem', 'NotificationIcon', 'ActivationReason',
+    'IAutoStart',
     'IRenderer', 'IGraphicsContext',
 
     'Rect', 'Color', 'Font', 'DEFAULT_FALLBACK_FAMILIES',
@@ -115,6 +123,8 @@ __all__ = [
     'PaintEvent', 'CustomEvent',
 
     'PlatformWindowManager',
+    'PlatformSystemTray',
+    'PlatformAutoStart',
     'PlatformRenderer',
 
     'set_renderer_backend',

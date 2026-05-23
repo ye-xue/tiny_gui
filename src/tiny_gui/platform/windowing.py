@@ -526,14 +526,21 @@ class IWindowManager(ABC):
     
     # === 窗口图标设置 ===
     @abstractmethod
-    def set_window_icon(self, window_handle: Any, icon_path: str) -> bool:
+    def set_icon(self, window_handle: Any, icon, width: int = 0, height: int = 0) -> bool:
         """
-        设置窗口图标（从文件）
-        
+        设置窗口图标（统一接口，内部自动判断类型）
+
+        支持多种输入类型：
+        - str: 图标文件路径（.ico格式）
+        - bytes/bytearray: BGRA 格式像素数据（需指定 width/height）
+        - 平台原生句柄: Windows HICON 等
+
         Args:
             window_handle: 窗口句柄
-            icon_path: 图标文件路径（.ico格式）
-            
+            icon: 图标来源（路径字符串 / BGRA 字节数据 / 平台句柄）
+            width: 图标宽度（仅 bytes 类型需要）
+            height: 图标高度（仅 bytes 类型需要）
+
         Returns:
             设置成功返回 True，失败返回 False
         """

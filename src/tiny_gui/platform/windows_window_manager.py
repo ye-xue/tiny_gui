@@ -1136,7 +1136,7 @@ class WindowsWindowManager(IWindowManager):
 
         # 如果窗口类已存在但提供了图标，在创建后设置
         if icon_path and class_name in self._class_names:
-            self.set_window_icon(hwnd, icon_path)
+            self.set_icon(hwnd, icon_path)
 
         return hwnd
 
@@ -1157,22 +1157,38 @@ class WindowsWindowManager(IWindowManager):
         """设置窗口标题"""
         user32.SetWindowTextW(window_handle, title)
 
-    def set_window_icon(self, window_handle: Any, icon_path: str) -> bool:
+    def set_icon(self, window_handle: Any, icon, width: int = 0, height: int = 0) -> bool:
         """
-        设置窗口图标（运行时）
+        设置窗口图标（统一接口，内部自动判断类型）
 
         Args:
             window_handle: 窗口句柄
-            icon_path: 图标文件路径（.ico 文件）
+            icon: str=文件路径 / bytes=BGRA像素数据 / int=HICON句柄
+            width: 图标宽度（仅 bytes 类型需要）
+            height: 图标高度（仅 bytes 类型需要）
 
         Returns:
             是否成功
         """
+        if isinstance(icon, str):
+            # 文件路径
+            return self._set_icon_from_path(window_handle, icon)
+        elif isinstance(icon, (bytes, bytearray)):
+            # BGRA 像素数据
+            return self._set_icon_from_data(window_handle, bytes(icon), width, height)
+        elif isinstance(icon, int):
+            # HICON 句柄
+            return self._set_icon_from_handle(window_handle, icon)
+        else:
+            logger.warning("Unsupported icon type: %s", type(icon))
+            return False
+
+    def _set_icon_from_path(self, window_handle: Any, icon_path: str) -> bool:
+        """从文件路径设置窗口图标"""
         if not icon_path or not os.path.exists(icon_path):
             logger.warning("Icon file not found: %s", icon_path)
             return False
 
-        # 加载图标文件
         h_icon = user32.LoadImageW(
             None,                       # hinst - NULL 表示从文件加载
             icon_path,                  # lpszName - 文件路径
@@ -1186,41 +1202,33 @@ class WindowsWindowManager(IWindowManager):
             logger.error("Failed to load icon: %s", error_code)
             return False
 
-        # 设置窗口图标
-        # WM_SETICON = 0x0080
-        # ICON_BIG = 1 (任务栏和 Alt+Tab 显示)
-        # ICON_SMALL = 0 (窗口左上角显示)
-        user32.SendMessageW(window_handle, 0x0080, 1, h_icon)  # 设置大图标
-        user32.SendMessageW(window_handle, 0x0080, 0, h_icon)  # 设置小图标
+        user32.SendMessageW(window_handle, 0x0080, 1, h_icon)  # ICON_BIG
+        user32.SendMessageW(window_handle, 0x0080, 0, h_icon)  # ICON_SMALL
 
         logger.debug("Icon set successfully from %s", icon_path)
         return True
 
-    def set_window_icon_from_resource(self, window_handle: Any, resource_id: int) -> bool:
-        """
-        从资源中设置窗口图标
+    def _set_icon_from_data(self, window_handle: Any, data: bytes,
+                                    width: int, height: int) -> bool:
+        """从 BGRA 像素数据设置窗口图标"""
+        from .windows_system_tray import create_icon_from_bgra
 
-        Args:
-            window_handle: 窗口句柄
-            resource_id: 资源 ID
-
-        Returns:
-            是否成功
-        """
-        h_instance = kernel32.GetModuleHandleW(None)
-
-        # 从资源加载图标
-        h_icon = user32.LoadIconW(h_instance, resource_id)
-
+        h_icon = create_icon_from_bgra(data, width, height)
         if not h_icon:
-            logger.debug("[WINDOW ICON] Failed to load icon from resource %s", resource_id)
+            logger.error("Failed to create icon from pixel data")
             return False
 
-        # 设置窗口图标
         user32.SendMessageW(window_handle, 0x0080, 1, h_icon)  # ICON_BIG
         user32.SendMessageW(window_handle, 0x0080, 0, h_icon)  # ICON_SMALL
+        return True
 
-        logger.debug("Icon set from resource %s", resource_id)
+    def _set_icon_from_handle(self, window_handle: Any, handle) -> bool:
+        """从 HICON 句柄设置窗口图标"""
+        if not handle:
+            return False
+
+        user32.SendMessageW(window_handle, 0x0080, 1, handle)  # ICON_BIG
+        user32.SendMessageW(window_handle, 0x0080, 0, handle)  # ICON_SMALL
         return True
 
     def get_window_title(self, window_handle: Any) -> str:

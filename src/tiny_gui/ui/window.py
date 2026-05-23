@@ -9,11 +9,13 @@ UI组件系统（已重构）
 """
 
 # Window 组件保留在此文件中，因为它与窗口管理紧密相关
+import sys
 from typing import List, Optional, Tuple, Callable, Any
 from .core import Component, BoxConstraints
 from ..platform import PlatformRenderer, PlatformWindowManager
 from ..platform.rendering import IGraphicsContext, Rect, Color, Font
 from ..platform.events import Event, EventType
+from ..platform.system_tray import TrayMenuItem, NotificationIcon
 from ..theme import DesignTokens
 from ..core import ZIndexManager, FocusManager
 
@@ -22,6 +24,51 @@ class Window(Component):
     """窗口组件"""
 
     _reactive_props = {'title', 'width', 'height', 'icon_path'}
+
+    # 默认图标缓存（类级别共享）
+    _default_icon_data = None
+    _default_icon_size = 32
+
+    @staticmethod
+    def _generate_default_icon(size=32):
+        """生成默认图标：白底蓝色 L 字母（BGRA 格式）"""
+        data = bytearray(size * size * 4)
+
+        # 白色背景
+        margin = 1
+        for y in range(size):
+            for x in range(size):
+                idx = (y * size + x) * 4
+                if margin <= x < size - margin and margin <= y < size - margin:
+                    data[idx] = 255     # B
+                    data[idx + 1] = 255 # G
+                    data[idx + 2] = 255 # R
+                    data[idx + 3] = 255 # A
+
+        # 蓝色 "L" 字母
+        blue_b, blue_g, blue_r = 200, 80, 30
+        l_top = size // 5
+        l_bottom = size * 4 // 5
+        l_left = size // 3
+        stem_w = max(size // 5, 3)
+        bar_h = max(size // 5, 3)
+        bar_right = size * 4 // 5
+
+        for y in range(l_top, l_bottom + bar_h):
+            for x in range(l_left, bar_right):
+                idx = (y * size + x) * 4
+                if y < l_bottom and x < l_left + stem_w:
+                    data[idx] = blue_b
+                    data[idx + 1] = blue_g
+                    data[idx + 2] = blue_r
+                    data[idx + 3] = 255
+                elif y >= l_bottom and y < l_bottom + bar_h:
+                    data[idx] = blue_b
+                    data[idx + 1] = blue_g
+                    data[idx + 2] = blue_r
+                    data[idx + 3] = 255
+
+        return bytes(data)
 
     # Manager type annotations (for IDE autocomplete when using get_root_window())
     zindex_manager: 'ZIndexManager'
@@ -42,8 +89,12 @@ class Window(Component):
         children: list = None, 
         icon_path: Optional[str] = None,
         on_resize: Optional[Callable] = None,
+        on_ready: Optional[Callable] = None,
         renderer=None,
-        key=None):
+        key=None,
+        run_to_tray: bool = False,
+        tray_menu_items: Optional[List[TrayMenuItem]] = None,
+        start_minimized: bool = False):
         self.hwnd = None
         self._children = []
         self.class_name = f"CustomGUI_Window_{id(self)}"
@@ -91,8 +142,19 @@ class Window(Component):
         self._CLICK_INTERVAL = 0.5  # 双击/三击判定间隔（秒）
         self._CLICK_DISTANCE = 5    # 同一位置判定距离（逻辑像素）
         
+        # ✅ 托盘功能
+        self._run_to_tray = run_to_tray           # 关闭时隐藏到托盘
+        self._tray_menu_items = tray_menu_items    # 自定义托盘菜单
+        self._start_minimized = start_minimized    # 启动时最小化到托盘
+        self._system_tray = None                   # 托盘实例（懒初始化）
+        self._hidden_to_tray = False               # 是否已隐藏到托盘
+        self._autostart = None                     # 自启动实例（懒初始化）
+        
         # ✅ resize 回调（用户可通过 Window(on_resize=fn) 设置）
         self.on_resize: Optional[Callable] = on_resize
+
+        # ✅ on_ready 回调（窗口创建完成后调用，可设置图标等）
+        self._on_ready = on_ready
         
         # ✅ MediaQuery 数据（懒初始化，首次访问时创建）
         self._media_query_data: Optional['MediaQueryData'] = None
@@ -146,7 +208,7 @@ class Window(Component):
     def icon_path(self, value: Optional[str]):
         self._icon_path = value
         if self.hwnd and hasattr(self, 'wm') and value:
-            self.wm.set_window_icon(self.hwnd, value)
+            self.wm.set_icon(self.hwnd, value)
 
     @property
     def scale_factor(self) -> float:
@@ -255,9 +317,30 @@ class Window(Component):
         
         # ✅ 注意：不需要在这里调用_ensure_running()
         # register 会在窗口准备好后自动启动动画
+
+        # ✅ 设置默认图标（如果没有指定 icon_path）
+        if not self.icon_path:
+            if Window._default_icon_data is None:
+                Window._default_icon_data = Window._generate_default_icon(Window._default_icon_size)
+            self.wm.set_icon(self.hwnd, Window._default_icon_data,
+                             Window._default_icon_size, Window._default_icon_size)
+
+        # ✅ 托盘模式：启动时初始化托盘图标（在 on_ready 之前，确保 set_icon 能同步托盘）
+        if self._run_to_tray:
+            self._init_system_tray()
+
+        # ✅ 调用 on_ready 回调（窗口和托盘已创建，可设置图标等）
+        if self._on_ready:
+            self._on_ready(self)
         
-        # 显示窗口
-        self.wm.show_window(self.hwnd)
+        # ✅ 启动模式：根据 start_minimized 决定是否显示窗口
+        if self._start_minimized and self._run_to_tray:
+            # 启动时最小化到托盘，不显示窗口
+            self._hidden_to_tray = True
+            # 窗口已创建但未 show_window，保持隐藏状态
+        else:
+            # 显示窗口
+            self.wm.show_window(self.hwnd)
         
         # ✅ 新架构：设置平台消息泵和唤醒函数，启动本窗口的事件循环
         message_pump, wake_func = self.wm.create_message_pump()
@@ -492,22 +575,38 @@ class Window(Component):
         
         return (logical_width, logical_height)
     
-    def set_icon(self, icon_path: str) -> bool:
+    def set_icon(self, icon, width: int = 0, height: int = 0) -> bool:
         """
-        设置窗口图标
-        
+        设置窗口图标（统一接口，内部自动判断类型）
+
+        支持多种输入类型：
+        - str: 图标文件路径（.ico 文件）
+        - bytes/bytearray: BGRA 格式像素数据（需指定 width/height）
+        - 平台原生句柄: Windows HICON 等
+
         Args:
-            icon_path: 图标文件路径（.ico 文件）
-            
+            icon: 图标来源（路径字符串 / BGRA 字节数据 / 平台句柄）
+            width: 图标宽度（仅 bytes 类型需要）
+            height: 图标高度（仅 bytes 类型需要）
+
         Returns:
             是否成功
         """
         if not self.hwnd or not hasattr(self, 'wm'):
             return False
-        
-        result = self.wm.set_window_icon(self.hwnd, icon_path)
+
+        result = self.wm.set_icon(self.hwnd, icon, width, height)
         if result:
-            self.icon_path = icon_path
+            # 更新 icon_path 属性
+            if isinstance(icon, str):
+                self.icon_path = icon
+            else:
+                self.icon_path = None
+
+            # 同步更新托盘图标
+            if self._system_tray:
+                self._system_tray.set_icon(icon, width, height)
+
         return result
     
     def set_opacity(self, opacity: float) -> bool:
@@ -843,7 +942,12 @@ class Window(Component):
         
         # 处理窗口级别的事件
         if event.type == EventType.WINDOW_CLOSE:
-            # ✅ 统一使用 close() 方法来关闭窗口
+            # ✅ 托盘模式：隐藏到托盘而不是关闭
+            if self._run_to_tray:
+                self.hide_to_tray()
+                event.stop_propagation()
+                return
+            # 正常关闭
             self.close()
             event.stop_propagation()
             return
@@ -1420,6 +1524,11 @@ class Window(Component):
         if not self.hwnd or not hasattr(self, 'wm'):
             return
         
+        # ✅ 清理托盘图标
+        if self._system_tray:
+            self._system_tray.cleanup()
+            self._system_tray = None
+        
         # ✅ 触发组件卸载生命周期
         self.unmount()
         
@@ -1500,5 +1609,133 @@ class Window(Component):
         # ✅ 关闭渲染器，释放全局资源（通过统一接口）
         if hasattr(self, 'renderer'):
             self.renderer.shutdown()
-        
+
+        # ✅ 清理系统托盘图标
+        if self._system_tray:
+            self._system_tray.hide()
+            self._system_tray.cleanup()
+            self._system_tray = None
+
         self.wm.post_quit_message(0)
+
+    # ==================== 托盘功能 ====================
+
+    def _init_system_tray(self):
+        """初始化系统托盘图标（懒初始化）"""
+        if self._system_tray:
+            return
+
+        from ..platform import PlatformSystemTray
+
+        # 构建默认菜单
+        menu_items = self._tray_menu_items or [
+            TrayMenuItem(text="显示主窗口", callback=self.show_from_tray),
+            TrayMenuItem(separator=True),
+            TrayMenuItem(text="退出", callback=self.close),
+        ]
+
+        self._system_tray = PlatformSystemTray(
+            tooltip=self.title,
+            icon_path=self.icon_path,
+            on_double_click=self.show_from_tray,
+            menu_items=menu_items,
+        )
+        self._system_tray.show()
+
+        # 同步窗口的内存图标到托盘（当 icon_path 为 None 但窗口有默认图标时）
+        if not self.icon_path and Window._default_icon_data:
+            self._system_tray.set_icon(Window._default_icon_data,
+                                       Window._default_icon_size,
+                                       Window._default_icon_size)
+
+    def hide_to_tray(self):
+        """隐藏窗口到系统托盘"""
+        if not self.hwnd or not hasattr(self, 'wm'):
+            return
+
+        if not self._system_tray:
+            self._init_system_tray()
+
+        self.wm.hide_window(self.hwnd)
+        self._hidden_to_tray = True
+
+    def show_from_tray(self):
+        """从系统托盘恢复窗口"""
+        if not self.hwnd or not hasattr(self, 'wm'):
+            return
+
+        self.wm.show_window(self.hwnd)
+        self.wm.focus_window(self.hwnd)
+        self._hidden_to_tray = False
+
+    def is_hidden_to_tray(self) -> bool:
+        """检查窗口是否隐藏在托盘中"""
+        return self._hidden_to_tray
+
+    def show_notification(self, title: str, message: str,
+                          icon: NotificationIcon = NotificationIcon.NONE,
+                          timeout_ms: int = 10000):
+        """显示系统通知
+
+        Args:
+            title: 通知标题
+            message: 通知内容
+            icon: 通知图标类型
+            timeout_ms: 显示时长（毫秒）
+        """
+        if not self._system_tray:
+            self._init_system_tray()
+
+        self._system_tray.show_notification(title, message, icon, timeout_ms)
+
+    # ==================== 自启动功能 ====================
+
+    def _get_autostart(self):
+        """获取自启动实例（懒初始化）"""
+        if self._autostart is None:
+            from ..platform import PlatformAutoStart
+            self._autostart = PlatformAutoStart()
+        return self._autostart
+
+    def enable_autostart(self, name: str = "", args: str = "--minimized") -> bool:
+        """启用开机自启动
+
+        Args:
+            name: 应用名称（默认使用窗口标题）
+            args: 启动参数（默认 "--minimized"）
+
+        Returns:
+            是否成功
+        """
+        app_name = name or self.title
+        exec_path = sys.executable
+        # 如果是通过 python 运行脚本，需要加上脚本路径
+        if sys.argv and sys.argv[0]:
+            script_path = sys.argv[0]
+            args = f'"{script_path}" {args}'
+
+        return self._get_autostart().enable(app_name, exec_path, args)
+
+    def disable_autostart(self, name: str = "") -> bool:
+        """禁用开机自启动
+
+        Args:
+            name: 应用名称（默认使用窗口标题）
+
+        Returns:
+            是否成功
+        """
+        app_name = name or self.title
+        return self._get_autostart().disable(app_name)
+
+    def is_autostart_enabled(self, name: str = "") -> bool:
+        """检查是否已启用开机自启动
+
+        Args:
+            name: 应用名称（默认使用窗口标题）
+
+        Returns:
+            是否已启用
+        """
+        app_name = name or self.title
+        return self._get_autostart().is_enabled(app_name)

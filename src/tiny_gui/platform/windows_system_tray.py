@@ -1,0 +1,714 @@
+"""
+Windows 系统托盘实现
+参考 Qt QSystemTrayIconSys 的设计：
+
+1. 创建隐藏消息窗口接收托盘事件
+2. 使用 Shell_NotifyIconW 管理图标
+3. 支持 NOTIFYICON_VERSION_4 (Vista+)
+4. 处理 TaskbarCreated 消息（Explorer 重启后恢复图标）
+5. 使用 ChangeWindowMessageFilterEx 允许 UIPI 消息通过
+6. 双击时忽略第二次鼠标释放（ignoreNextMouseRelease）
+"""
+
+import ctypes
+import logging
+import os
+import sys
+from ctypes import wintypes, windll, byref, Structure, c_int, c_uint, c_void_p, \
+    CFUNCTYPE, c_wchar_p, POINTER, c_ushort, c_ulong, c_ubyte, c_long, sizeof, \
+    create_unicode_buffer, memset, cast
+from typing import Callable, List, Optional
+
+from .system_tray import ISystemTray, TrayMenuItem, NotificationIcon, ActivationReason
+
+logger = logging.getLogger('tiny_gui')
+
+# ==================== Windows API 常量 ====================
+
+# Shell_NotifyIcon 消息类型
+NIM_ADD = 0x00000000
+NIM_MODIFY = 0x00000001
+NIM_DELETE = 0x00000002
+NIM_SETVERSION = 0x00000004
+
+# NOTIFYICONDATA 标志
+NIF_MESSAGE = 0x00000001
+NIF_ICON = 0x00000002
+NIF_TIP = 0x00000004
+NIF_INFO = 0x00000010
+NIF_SHOWTIP = 0x00000080
+
+# 通知图标类型
+NIIF_NONE = 0x00000000
+NIIF_INFO = 0x00000001
+NIIF_WARNING = 0x00000002
+NIIF_ERROR = 0x00000003
+
+# NOTIFYICON 版本
+NOTIFYICON_VERSION = 3
+NOTIFYICON_VERSION_4 = 4
+
+# NOTIFYICON_VERSION_4 事件通知
+NIN_SELECT = 0x0400          # WM_USER + 0
+NIN_KEYSELECT = 0x0401       # WM_USER + 1
+NIN_BALLOONTIMEOUT = 0x0404  # WM_USER + 4
+NIN_BALLOONUSERCLICK = 0x0405  # WM_USER + 5
+
+# 鼠标消息
+WM_LBUTTONDBLCLK = 0x0203
+WM_RBUTTONUP = 0x0205
+WM_MBUTTONUP = 0x0208
+
+# 窗口消息
+WM_APP = 0x8000
+WM_DESTROY = 0x0002
+WM_CLOSE = 0x0010
+WM_COMMAND = 0x0111
+
+# 窗口样式
+WS_OVERLAPPED = 0x00000000
+
+# 菜单标志
+MF_STRING = 0x00000000
+MF_SEPARATOR = 0x00000800
+MF_GRAYED = 0x00000001
+MF_CHECKED = 0x00000008
+MF_POPUP = 0x00000010
+TPM_LEFTALIGN = 0x0000
+TPM_RIGHTBUTTON = 0x0002
+
+# 系统指标
+SM_CXSMICON = 49
+SM_CYSMICON = 50
+
+# 图标加载
+LR_LOADFROMFILE = 0x00000010
+LR_DEFAULTSIZE = 0x00000040
+IMAGE_ICON = 1
+
+# ChangeWindowMessageFilter
+MSGFLT_ALLOW = 1
+
+# ==================== DLL ====================
+
+user32 = windll.user32
+kernel32 = windll.kernel32
+shell32 = windll.shell32
+gdi32 = windll.gdi32
+
+# ==================== 结构体 ====================
+
+class NOTIFYICONDATAW(Structure):
+    """NOTIFYICONDATAW 结构体（完整版本）"""
+    _fields_ = [
+        ('cbSize', c_uint),
+        ('hWnd', wintypes.HWND),
+        ('uID', c_uint),
+        ('uFlags', c_uint),
+        ('uCallbackMessage', c_uint),
+        ('hIcon', c_void_p),
+        ('szTip', ctypes.c_wchar * 128),
+        ('dwState', c_uint),
+        ('dwStateMask', c_uint),
+        ('szInfo', ctypes.c_wchar * 256),
+        ('uVersion', c_uint),  # union with uTimeout
+        ('szInfoTitle', ctypes.c_wchar * 64),
+        ('dwInfoFlags', c_uint),
+    ]
+
+# Vista 之前的 NOTIFYICONDATA_V2_SIZE
+NOTIFYICONDATA_V2_SIZE = ctypes.sizeof(NOTIFYICONDATAW) - ctypes.sizeof(ctypes.c_wchar * 256) + ctypes.sizeof(ctypes.c_wchar * 64)
+
+# ==================== 图标创建辅助结构体 ====================
+
+class BITMAPINFOHEADER(Structure):
+    """位图信息头（用于从像素数据创建图标）"""
+    _fields_ = [
+        ('biSize', c_uint),
+        ('biWidth', c_long),
+        ('biHeight', c_long),
+        ('biPlanes', c_ushort),
+        ('biBitCount', c_ushort),
+        ('biCompression', c_uint),
+        ('biSizeImage', c_uint),
+        ('biXPelsPerMeter', c_long),
+        ('biYPelsPerMeter', c_long),
+        ('biClrUsed', c_uint),
+        ('biClrImportant', c_uint),
+    ]
+
+class ICONINFO(Structure):
+    """图标信息结构体"""
+    _fields_ = [
+        ('fIcon', c_int),
+        ('xHotspot', c_uint),
+        ('yHotspot', c_uint),
+        ('hbmMask', c_void_p),
+        ('hbmColor', c_void_p),
+    ]
+
+
+def create_icon_from_bgra(data: bytes, width: int, height: int):
+    """从 BGRA 像素数据创建 HICON
+
+    Args:
+        data: BGRA 格式像素数据（每像素4字节，从上到下逐行排列）
+        width: 图标宽度
+        height: 图标高度
+
+    Returns:
+        HICON 句柄，失败返回 None
+    """
+    if not data or width <= 0 or height <= 0:
+        return None
+
+    expected_size = width * height * 4
+    if len(data) < expected_size:
+        logger.error("Icon data too small: got %d, expected %d", len(data), expected_size)
+        return None
+
+    # 创建颜色位图（BGRA 像素，需要翻转行序因为 DIB 是从下到上）
+    bmi = BITMAPINFOHEADER()
+    bmi.biSize = ctypes.sizeof(BITMAPINFOHEADER)
+    bmi.biWidth = width
+    bmi.biHeight = -height  # 负值表示从上到下排列
+    bmi.biPlanes = 1
+    bmi.biBitCount = 32
+    bmi.biCompression = 0  # BI_RGB
+
+    # 创建颜色位图
+    hdc = user32.GetDC(None)
+    ppv_bits = c_void_p()
+    h_color = gdi32.CreateDIBSection(
+        hdc, byref(bmi), 0,  # DIB_RGB_COLORS
+        byref(ppv_bits), None, 0
+    )
+
+    if h_color and ppv_bits.value:
+        # 复制像素数据到位图
+        ctypes.memmove(ppv_bits.value, data, expected_size)
+    else:
+        user32.ReleaseDC(None, hdc)
+        return None
+
+    # 创建掩码位图（1bpp，全零表示所有像素可见）
+    h_mask = gdi32.CreateBitmap(width, height, 1, 1, None)
+
+    user32.ReleaseDC(None, hdc)
+
+    # 创建图标
+    icon_info = ICONINFO()
+    icon_info.fIcon = True  # 图标（非光标）
+    icon_info.xHotspot = 0
+    icon_info.yHotspot = 0
+    icon_info.hbmMask = h_mask
+    icon_info.hbmColor = h_color
+
+    h_icon = user32.CreateIconIndirect(byref(icon_info))
+
+    # 清理位图（CreateIconIndirect 会复制数据）
+    gdi32.DeleteObject(h_color)
+    gdi32.DeleteObject(h_mask)
+
+    return h_icon
+
+
+# ==================== 回调类型 ====================
+
+WNDPROC = CFUNCTYPE(c_long, wintypes.HWND, c_uint, wintypes.WPARAM, wintypes.LPARAM)
+
+
+class WindowsSystemTray(ISystemTray):
+    """Windows 系统托盘实现
+
+    参考 Qt 的 QSystemTrayIconSys 设计：
+    - 创建隐藏窗口接收托盘回调消息
+    - 支持 NOTIFYICON_VERSION_4 (Vista+)
+    - 处理 TaskbarCreated 消息恢复图标
+    - 双击时忽略第二次鼠标释放
+    """
+
+    # 自定义回调消息（参考 Qt: MYWM_NOTIFYICON = WM_APP + 101）
+    _WM_TRAYICON = WM_APP + 101
+
+    # TaskbarCreated 消息（动态注册，所有实例共享）
+    _MYWM_TASKBARCREATED = 0
+
+    def __init__(self,
+                 tooltip: str = "",
+                 icon_path: Optional[str] = None,
+                 on_double_click: Optional[Callable[[], None]] = None,
+                 on_activate: Optional[Callable[[ActivationReason], None]] = None,
+                 menu_items: Optional[List[TrayMenuItem]] = None):
+        self._tooltip = tooltip
+        self._icon_path = icon_path
+        self._on_double_click = on_double_click
+        self._on_activate = on_activate
+        self._menu_items = menu_items or []
+
+        self._hwnd = None           # 隐藏消息窗口句柄
+        self._h_icon = None         # 图标句柄
+        self._visible = False
+        self._notify_icon_id = 0    # 托盘图标 ID
+        self._wnd_proc_ref = None   # 防止 GC 回收窗口过程
+        self._h_menu = None         # 右键菜单句柄
+
+        # ★ 参考 Qt: 忽略双击后的第二次鼠标释放
+        self._ignore_next_mouse_release = False
+
+        # ★ 参考 Qt: 根据系统版本选择 NOTIFYICON 版本
+        self._version = NOTIFYICON_VERSION_4  # Vista+ 使用 V4
+        self._notify_icon_size = ctypes.sizeof(NOTIFYICONDATAW)
+
+        # 注册 TaskbarCreated 消息（只需一次）
+        if not WindowsSystemTray._MYWM_TASKBARCREATED:
+            WindowsSystemTray._MYWM_TASKBARCREATED = user32.RegisterWindowMessageW("TaskbarCreated")
+
+    # ==================== ISystemTray 接口实现 ====================
+
+    def show(self):
+        if self._visible:
+            return
+        self._create_message_window()
+        self._load_icon()
+        self._add_icon()
+        self._visible = True
+
+    def hide(self):
+        if not self._visible:
+            return
+        self._delete_icon()
+        self._destroy_menu()
+        self._visible = False
+
+    def is_visible(self) -> bool:
+        return self._visible
+
+    def set_icon(self, icon, width: int = 0, height: int = 0):
+        """设置托盘图标（统一接口）
+
+        Args:
+            icon: str=文件路径 / bytes=BGRA像素数据 / int=HICON句柄
+            width: 图标宽度（仅 bytes 类型需要）
+            height: 图标高度（仅 bytes 类型需要）
+        """
+        if isinstance(icon, str):
+            # 文件路径
+            self._icon_path = icon
+            if self._visible:
+                old_icon = self._h_icon
+                self._load_icon()
+                self._modify_icon()
+                if old_icon:
+                    user32.DestroyIcon(old_icon)
+        elif isinstance(icon, (bytes, bytearray)):
+            # BGRA 像素数据
+            h_icon = create_icon_from_bgra(bytes(icon), width, height)
+            if not h_icon:
+                logger.error("Failed to create icon from pixel data")
+                return
+            old_icon = self._h_icon
+            self._h_icon = h_icon
+            self._icon_path = None
+            if self._visible:
+                self._modify_icon()
+            if old_icon:
+                user32.DestroyIcon(old_icon)
+        elif isinstance(icon, int):
+            # HICON 句柄
+            if not icon:
+                return
+            old_icon = self._h_icon
+            self._h_icon = icon
+            self._icon_path = None
+            if self._visible:
+                self._modify_icon()
+            # 不销毁旧图标，句柄可能是外部管理的
+        else:
+            logger.warning("Unsupported icon type: %s", type(icon))
+
+    def set_tooltip(self, tooltip: str):
+        self._tooltip = tooltip
+        if self._visible:
+            self._modify_icon()
+
+    def set_menu_items(self, items: List[TrayMenuItem]):
+        self._menu_items = items
+        self._destroy_menu()
+
+    def show_notification(self, title: str, message: str,
+                          icon: NotificationIcon = NotificationIcon.NONE,
+                          timeout_ms: int = 10000):
+        if not self._visible or not self._hwnd:
+            return
+
+        tnd = NOTIFYICONDATAW()
+        memset(byref(tnd), 0, self._notify_icon_size)
+
+        tnd.cbSize = self._notify_icon_size
+        tnd.hWnd = self._hwnd
+        tnd.uID = self._notify_icon_id
+        tnd.uFlags = NIF_INFO | NIF_SHOWTIP
+
+        # 标题最多 63 字符 + NULL
+        tnd.szInfoTitle = title[:63]
+        # 内容最多 255 字符 + NULL
+        tnd.szInfo = message[:255]
+        tnd.dwInfoFlags = self._notification_icon_flag(icon)
+
+        shell32.Shell_NotifyIconW(NIM_MODIFY, byref(tnd))
+
+    def is_available(self) -> bool:
+        # Windows 始终支持系统托盘
+        return True
+
+    def cleanup(self):
+        self.hide()
+        if self._hwnd:
+            user32.DestroyWindow(self._hwnd)
+            self._hwnd = None
+        if self._h_icon:
+            user32.DestroyIcon(self._h_icon)
+            self._h_icon = None
+        self._wnd_proc_ref = None
+
+    # ==================== 内部实现 ====================
+
+    def _create_message_window(self):
+        """创建隐藏消息窗口（参考 Qt: QSystemTrayIconSys 继承 QWidget）"""
+        if self._hwnd:
+            return
+
+        class WNDCLASSEXW(Structure):
+            _fields_ = [
+                ('cbSize', c_uint),
+                ('style', c_uint),
+                ('lpfnWndProc', c_void_p),
+                ('cbClsExtra', c_int),
+                ('cbWndExtra', c_int),
+                ('hInstance', wintypes.HINSTANCE),
+                ('hIcon', c_void_p),
+                ('hCursor', c_void_p),
+                ('hbrBackground', c_void_p),
+                ('lpszMenuName', c_wchar_p),
+                ('lpszClassName', c_wchar_p),
+                ('hIconSm', c_void_p),
+            ]
+
+        h_instance = kernel32.GetModuleHandleW(None)
+        class_name = f"TinyGUI_TrayMsgWnd_{id(self)}"
+
+        # 创建窗口过程
+        self._wnd_proc_ref = WNDPROC(self._wnd_proc)
+
+        # 注册窗口类
+        wc = WNDCLASSEXW()
+        wc.cbSize = ctypes.sizeof(WNDCLASSEXW)
+        wc.style = 0
+        wc.lpfnWndProc = cast(self._wnd_proc_ref, c_void_p)
+        wc.hInstance = h_instance
+        wc.lpszClassName = class_name
+        user32.RegisterClassExW(byref(wc))
+
+        # 创建隐藏窗口
+        self._hwnd = user32.CreateWindowExW(
+            0,                          # dwExStyle
+            class_name,                 # lpClassName
+            "TinyGUI_TrayMsgWindow",    # lpWindowName
+            0,                          # dwStyle (不可见)
+            0, 0, 0, 0,                # x, y, width, height
+            None,                       # hWndParent
+            None,                       # hMenu
+            h_instance,                 # hInstance
+            None                        # lpParam
+        )
+
+        if not self._hwnd:
+            logger.error("Failed to create tray message window")
+            return
+
+        # ★ 参考 Qt: 允许 TaskbarCreated 消息通过 UIPI 过滤器
+        # 低权限进程可能收不到高权限 Explorer 发来的消息
+        self._allow_message_filter()
+
+    def _wnd_proc(self, hwnd, msg, wparam, lparam):
+        """隐藏窗口的消息处理过程（参考 Qt: QSystemTrayIconSys::winEvent）"""
+        if msg == self._WM_TRAYICON:
+            self._handle_tray_message(wparam, lparam)
+            return 0
+
+        # ★ 参考 Qt: 处理 TaskbarCreated 消息（Explorer 重启后恢复图标）
+        if self._MYWM_TASKBARCREATED and msg == self._MYWM_TASKBARCREATED:
+            logger.debug("TaskbarCreated received, re-adding tray icon")
+            self._add_icon()
+            return 0
+
+        # 处理菜单命令
+        if msg == WM_COMMAND:
+            self._handle_menu_command(wparam)
+            return 0
+
+        if msg == WM_DESTROY:
+            return 0
+
+        return user32.DefWindowProcW(
+            wintypes.HWND(hwnd),
+            c_uint(msg),
+            wintypes.WPARAM(wparam),
+            wintypes.LPARAM(lparam)
+        )
+
+    def _handle_tray_message(self, wparam, lparam):
+        """处理托盘回调消息（参考 Qt: winEvent 中的 MYWM_NOTIFYICON 分支）"""
+        event = 0
+        x, y = 0, 0
+
+        if self._version == NOTIFYICON_VERSION_4:
+            # ★ V4 格式: lParam 低字=事件, 高字=图标ID; wParam=坐标
+            event = lparam & 0xFFFF
+            x = wparam & 0xFFFF
+            y = (wparam >> 16) & 0xFFFF
+            # 处理符号扩展（负坐标）
+            if x > 32767:
+                x -= 65536
+            if y > 32767:
+                y -= 65536
+        else:
+            # 旧版格式: wParam=图标ID, lParam=事件
+            event = lparam
+            # 旧版没有坐标，需要自己获取
+            point = wintypes.POINT()
+            user32.GetCursorPos(byref(point))
+            x, y = point.x, point.y
+
+        if event == NIN_SELECT or event == NIN_KEYSELECT:
+            # ★ 参考 Qt: 单击/键盘选择
+            if self._ignore_next_mouse_release:
+                self._ignore_next_mouse_release = False
+            else:
+                if self._on_activate:
+                    self._on_activate(ActivationReason.TRIGGER)
+
+        elif event == WM_LBUTTONDBLCLK:
+            # ★ 参考 Qt: 双击时设置 ignoreNextMouseRelease
+            self._ignore_next_mouse_release = True
+            if self._on_double_click:
+                self._on_double_click()
+            if self._on_activate:
+                self._on_activate(ActivationReason.DOUBLE_CLICK)
+
+        elif event == WM_RBUTTONUP:
+            # 右键弹出菜单
+            self._show_context_menu(x, y)
+            if self._on_activate:
+                self._on_activate(ActivationReason.CONTEXT)
+
+        elif event == WM_MBUTTONUP:
+            if self._on_activate:
+                self._on_activate(ActivationReason.MIDDLE_CLICK)
+
+        elif event == NIN_BALLOONUSERCLICK:
+            # 气泡被点击
+            pass
+
+    def _load_icon(self):
+        """加载图标（参考 Qt: QSystemTrayIconSys::createIcon）"""
+        self._h_icon = None
+
+        if not self._icon_path or not os.path.exists(self._icon_path):
+            # 使用默认应用程序图标
+            self._h_icon = self._load_default_icon()
+            return
+
+        # 获取系统小图标尺寸
+        icon_size_x = user32.GetSystemMetrics(SM_CXSMICON)
+        icon_size_y = user32.GetSystemMetrics(SM_CYSMICON)
+
+        # 从文件加载图标
+        h_icon = user32.LoadImageW(
+            None,
+            self._icon_path,
+            IMAGE_ICON,
+            icon_size_x,
+            icon_size_y,
+            LR_LOADFROMFILE | LR_DEFAULTSIZE
+        )
+
+        if h_icon:
+            self._h_icon = h_icon
+        else:
+            logger.warning("Failed to load icon from %s, using default", self._icon_path)
+            self._h_icon = self._load_default_icon()
+
+    def _load_default_icon(self):
+        """加载默认应用程序图标"""
+        # 尝试使用当前模块的可执行文件图标
+        h_instance = kernel32.GetModuleHandleW(None)
+        if h_instance:
+            h_icon = user32.LoadIconW(h_instance, ctypes.c_void_p(1))  # IDI_APPLICATION = 32512
+            if h_icon:
+                return h_icon
+        return user32.LoadIconW(None, ctypes.c_void_p(32512))  # IDI_APPLICATION
+
+    def _add_icon(self):
+        """添加托盘图标（参考 Qt: QSystemTrayIconSys::trayMessage(NIM_ADD)）"""
+        if not self._hwnd:
+            return
+
+        tnd = NOTIFYICONDATAW()
+        memset(byref(tnd), 0, self._notify_icon_size)
+
+        tnd.cbSize = self._notify_icon_size
+        tnd.hWnd = self._hwnd
+        tnd.uID = self._notify_icon_id
+        tnd.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP
+        tnd.uCallbackMessage = self._WM_TRAYICON
+        tnd.hIcon = self._h_icon
+        tnd.uVersion = self._version
+
+        # 设置提示文本（最多 127 字符 + NULL）
+        if self._tooltip:
+            tnd.szTip = self._tooltip[:127]
+
+        success = shell32.Shell_NotifyIconW(NIM_ADD, byref(tnd))
+        if success:
+            # ★ 参考 Qt: 添加后额外调用 NIM_SETVERSION 设置通知版本
+            shell32.Shell_NotifyIconW(NIM_SETVERSION, byref(tnd))
+        else:
+            logger.error("Shell_NotifyIconW(NIM_ADD) failed")
+
+    def _modify_icon(self):
+        """修改托盘图标属性（参考 Qt: QSystemTrayIconSys::trayMessage(NIM_MODIFY)）"""
+        if not self._hwnd:
+            return
+
+        tnd = NOTIFYICONDATAW()
+        memset(byref(tnd), 0, self._notify_icon_size)
+
+        tnd.cbSize = self._notify_icon_size
+        tnd.hWnd = self._hwnd
+        tnd.uID = self._notify_icon_id
+        tnd.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP
+        tnd.uCallbackMessage = self._WM_TRAYICON
+        tnd.hIcon = self._h_icon
+
+        if self._tooltip:
+            tnd.szTip = self._tooltip[:127]
+
+        shell32.Shell_NotifyIconW(NIM_MODIFY, byref(tnd))
+
+    def _delete_icon(self):
+        """删除托盘图标"""
+        if not self._hwnd:
+            return
+
+        tnd = NOTIFYICONDATAW()
+        memset(byref(tnd), 0, self._notify_icon_size)
+        tnd.cbSize = self._notify_icon_size
+        tnd.hWnd = self._hwnd
+        tnd.uID = self._notify_icon_id
+
+        shell32.Shell_NotifyIconW(NIM_DELETE, byref(tnd))
+
+    def _show_context_menu(self, x: int, y: int):
+        """显示右键菜单"""
+        if not self._menu_items:
+            return
+
+        self._destroy_menu()
+        self._h_menu = user32.CreatePopupMenu()
+        if not self._h_menu:
+            return
+
+        for i, item in enumerate(self._menu_items):
+            if item.separator:
+                user32.AppendMenuW(self._h_menu, MF_SEPARATOR, 0, None)
+            else:
+                flags = MF_STRING
+                if not item.enabled:
+                    flags |= MF_GRAYED
+                if item.checked:
+                    flags |= MF_CHECKED
+                # 菜单 ID 从 1 开始（0 用于分隔符）
+                user32.AppendMenuW(self._h_menu, flags, i + 1, item.text)
+
+        # ★ 参考 Qt: 弹出菜单前设置前台窗口，否则菜单可能不消失
+        user32.SetForegroundWindow(self._hwnd)
+
+        # 显示菜单
+        cmd = user32.TrackPopupMenu(
+            self._h_menu,
+            TPM_LEFTALIGN | TPM_RIGHTBUTTON,
+            x, y,
+            0,
+            self._hwnd,
+            None
+        )
+
+        # TrackPopupMenu 在非阻塞模式下返回 0
+        # 命令通过 WM_COMMAND 消息发送到窗口过程
+
+    def _handle_menu_command(self, wparam):
+        """处理菜单命令"""
+        menu_id = wparam & 0xFFFF
+        if menu_id == 0 or menu_id > len(self._menu_items):
+            return
+
+        item = self._menu_items[menu_id - 1]
+        if item.callback and item.enabled:
+            item.callback()
+
+    def _destroy_menu(self):
+        """销毁菜单"""
+        if self._h_menu:
+            user32.DestroyMenu(self._h_menu)
+            self._h_menu = None
+
+    def _allow_message_filter(self):
+        """允许 TaskbarCreated 消息通过 UIPI 过滤器
+
+        参考 Qt: QSystemTrayIconSys 构造函数中的 ChangeWindowMessageFilterEx 调用
+        低权限进程需要此调用才能接收高权限 Explorer 发来的 TaskbarCreated 消息
+        """
+        if not self._MYWM_TASKBARCREATED or not self._hwnd:
+            return
+
+        try:
+            # 优先使用 ChangeWindowMessageFilterEx (Vista+)
+            ChangeWindowMessageFilterEx = ctypes.WINFUNCTYPE(
+                wintypes.BOOL,
+                wintypes.HWND,   # hWnd
+                c_uint,          # message
+                c_uint,          # action (MSGFLT_ALLOW=1)
+                c_void_p,        # pChangeFilterStruct
+            )(("ChangeWindowMessageFilterEx", user32))
+
+            if ChangeWindowMessageFilterEx:
+                ChangeWindowMessageFilterEx(self._hwnd, self._MYWM_TASKBARCREATED, MSGFLT_ALLOW, None)
+                return
+        except Exception:
+            pass
+
+        try:
+            # 降级使用 ChangeWindowMessageFilter (已弃用但仍可用)
+            ChangeWindowMessageFilter = ctypes.WINFUNCTYPE(
+                wintypes.BOOL,
+                c_uint,    # message
+                c_uint,    # dwFlag (MSGFLT_ALLOW=1)
+            )(("ChangeWindowMessageFilter", user32))
+
+            if ChangeWindowMessageFilter:
+                ChangeWindowMessageFilter(self._MYWM_TASKBARCREATED, MSGFLT_ALLOW)
+        except Exception:
+            pass
+
+    @staticmethod
+    def _notification_icon_flag(icon: NotificationIcon) -> int:
+        """将 NotificationIcon 转换为 Windows NIIF_* 标志"""
+        mapping = {
+            NotificationIcon.NONE: NIIF_NONE,
+            NotificationIcon.INFORMATION: NIIF_INFO,
+            NotificationIcon.WARNING: NIIF_WARNING,
+            NotificationIcon.CRITICAL: NIIF_ERROR,
+        }
+        return mapping.get(icon, NIIF_NONE)
