@@ -154,6 +154,14 @@ class Text(Component):
         Flutter 风格：根据约束和文本内容计算尺寸。
         使用精确测量（通过渲染器的离屏 Graphics）。
         """
+        # 布局缓存：如果约束和文本都没变，直接返回缓存结果
+        cache_key = (self._text, self.font_size, self._bold, self._wrap, self._max_width,
+                     constraints.min_width, constraints.max_width,
+                     constraints.min_height, constraints.max_height)
+        if self._measured_size is not None and getattr(self, '_layout_cache_key', None) == cache_key:
+            self.width, self.height = self._measured_size
+            return self._measured_size
+
         text_str = str(self.text)
         padding_x = 0
         padding_y = 0
@@ -221,6 +229,10 @@ class Text(Component):
 
         self.width = final_width
         self.height = final_height
+
+        # 缓存布局结果
+        self._measured_size = (self.width, self.height)
+        self._layout_cache_key = cache_key
 
         return (self.width, self.height)
     
