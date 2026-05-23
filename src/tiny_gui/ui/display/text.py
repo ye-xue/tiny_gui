@@ -6,6 +6,7 @@ from typing import List, Optional, Tuple, Callable, Any, Union
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
+from ...platform.text_utils import get_cluster_boundaries, snap_to_cluster_boundary
 from ...theme import DesignTokens
 from ..enums import ComponentSize, ComponentType
 
@@ -447,14 +448,14 @@ class Text(Component):
 
     def _get_cursor_pos_from_xy(self, x: float, y: float) -> int:
         """
-        根据 x, y 坐标计算光标位置（支持多行）
+        根据 x, y 坐标计算光标位置（支持多行，对齐到字形簇边界）
 
         Args:
             x: X坐标（相对于组件）
             y: Y坐标（相对于组件）
 
         Returns:
-            光标位置（字符索引）
+            光标位置（字符索引，对齐到簇边界）
         """
         text_str = self._get_text()
 
@@ -483,73 +484,74 @@ class Text(Component):
             # 计算全局字符索引
             global_pos = sum(len(line)
                              for line in self._lines[:line_idx]) + pos_in_line
-            return global_pos
-
-        renderer = parent.renderer
-
-        # ✅ 使用渲染器的离屏测量方法，避免频繁创建和销毁上下文
-        font = Font(size=self.font_size, weight=700 if self.bold else 400)
-
-        # 确定点击的是哪一行
-        line_height = 0
-        current_y = padding_y
-        clicked_line_idx = 0
-
-        # 如果鼠标在组件上方，选中文本开头
-        if y < padding_y:
-            return 0
-
-        for i, line in enumerate(self._lines):
-            if line:  # 非空行
-                _, h = renderer.measure_text(line, font)
-                line_height = h
-            else:  # 空行，使用默认行高
-                line_height = self.font_size + 8
-
-            if current_y <= y < current_y + line_height:
-                clicked_line_idx = i
-                break
-            current_y += line_height
         else:
-            # 如果 y 超出所有行，使用最后一行
-            clicked_line_idx = len(self._lines) - 1
+            renderer = parent.renderer
 
-        # 在选中的行中确定字符位置
-        clicked_line = self._lines[clicked_line_idx]
-        click_offset = x - padding_x
+            # ✅ 使用渲染器的离屏测量方法，避免频繁创建和销毁上下文
+            font = Font(size=self.font_size, weight=700 if self.bold else 400)
 
-        # 如果点击位置在文本开始之前
-        if click_offset <= 0:
-            # 返回该行的第一个字符的全局索引
-            return sum(len(line) for line in self._lines[:clicked_line_idx])
+            # 确定点击的是哪一行
+            line_height = 0
+            current_y = padding_y
+            clicked_line_idx = 0
 
-        # ✅ 使用前缀文本测量，确保与渲染一致
-        # 遍历每个字符位置，找到点击位置落在哪个字符内部
-        for i in range(len(clicked_line) + 1):
-            prefix = clicked_line[:i]
-            width = renderer.measure_text(prefix, font)[0]
+            # 如果鼠标在组件上方，选中文本开头
+            if y < padding_y:
+                return 0
 
-            if i < len(clicked_line):
-                next_prefix = clicked_line[:i + 1]
-                next_width = renderer.measure_text(next_prefix, font)[0]
+            for i, line in enumerate(self._lines):
+                if line:  # 非空行
+                    _, h = renderer.measure_text(line, font)
+                    line_height = h
+                else:  # 空行，使用默认行高
+                    line_height = self.font_size + 8
+
+                if current_y <= y < current_y + line_height:
+                    clicked_line_idx = i
+                    break
+                current_y += line_height
             else:
-                next_width = width + 10  # 超出最后一个字符
+                # 如果 y 超出所有行，使用最后一行
+                clicked_line_idx = len(self._lines) - 1
 
-            char_mid = (width + next_width) / 2
+            # 在选中的行中确定字符位置
+            clicked_line = self._lines[clicked_line_idx]
+            click_offset = x - padding_x
 
-            if click_offset < width:
-                # 返回该字符的全局索引
-                return sum(len(line) for line in self._lines[:clicked_line_idx]) + i
+            # 如果点击位置在文本开始之前
+            if click_offset <= 0:
+                # 返回该行的第一个字符的全局索引
+                global_pos = sum(len(line) for line in self._lines[:clicked_line_idx])
+            else:
+                # ✅ 使用前缀文本测量，确保与渲染一致
+                # 遍历每个字符位置，找到点击位置落在哪个字符内部
+                global_pos = sum(len(line) for line in self._lines[:clicked_line_idx + 1])
+                for i in range(len(clicked_line) + 1):
+                    prefix = clicked_line[:i]
+                    width = renderer.measure_text(prefix, font)[0]
 
-            if click_offset <= next_width:
-                if click_offset < char_mid:
-                    return sum(len(line) for line in self._lines[:clicked_line_idx]) + i
-                else:
-                    return sum(len(line) for line in self._lines[:clicked_line_idx]) + i + 1
+                    if i < len(clicked_line):
+                        next_prefix = clicked_line[:i + 1]
+                        next_width = renderer.measure_text(next_prefix, font)[0]
+                    else:
+                        next_width = width + 10  # 超出最后一个字符
 
-        # 点击位置在该行所有字符之后
-        final_idx = sum(len(line) for line in self._lines[:clicked_line_idx + 1])
-        return final_idx
+                    char_mid = (width + next_width) / 2
+
+                    if click_offset < width:
+                        global_pos = sum(len(line) for line in self._lines[:clicked_line_idx]) + i
+                        break
+
+                    if click_offset <= next_width:
+                        if click_offset < char_mid:
+                            global_pos = sum(len(line) for line in self._lines[:clicked_line_idx]) + i
+                        else:
+                            global_pos = sum(len(line) for line in self._lines[:clicked_line_idx]) + i + 1
+                        break
+
+        # ✅ 将光标位置对齐到字形簇边界，避免落在 emoji 序列中间
+        boundaries = get_cluster_boundaries(text_str)
+        return snap_to_cluster_boundary(global_pos, boundaries)
 
     def _handle_mouse_down(self, event):
         if not self.selectable or not hasattr(event, 'mouse') or not event.mouse:
@@ -794,9 +796,10 @@ class Text(Component):
         while end < len(line_text) and not line_text[end].isspace() and line_text[end] not in '.,;:!?()[]{}':
             end += 1
 
-        # 设置选择范围（转换为全局索引）
-        self.selection_start = clicked_line_start + start
-        self.selection_end = clicked_line_start + end
+        # 设置选择范围（转换为全局索引，并对齐到簇边界）
+        boundaries = get_cluster_boundaries(text_str)
+        self.selection_start = snap_to_cluster_boundary(clicked_line_start + start, boundaries)
+        self.selection_end = snap_to_cluster_boundary(clicked_line_start + end, boundaries)
         self.request_repaint()
 
     def render(self, context: IGraphicsContext):

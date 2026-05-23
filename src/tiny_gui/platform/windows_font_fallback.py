@@ -1,11 +1,19 @@
 """
 Windows GDI 字体回退 (Font Fallback) 工具
 使用 GDI API 检测字体字形支持，实现跨字体的智能文本分段
+
+跨平台的文本簇处理函数已移至 text_utils.py
 """
 import ctypes
 from ctypes import wintypes, windll, byref, c_void_p
 
 from .rendering import Font, DEFAULT_FALLBACK_FAMILIES
+from .text_utils import (
+    split_into_clusters,
+    get_cluster_boundaries,
+    snap_to_cluster_boundary,
+    find_emoji_font,
+)
 
 user32 = windll.user32
 gdi32 = windll.gdi32
@@ -93,30 +101,46 @@ def _split_text_by_font(text: str, font: Font) -> list:
     weight = font.weight
     italic = font.italic
 
+    # 先将文本拆分为字形簇，保持 emoji 序列完整
+    clusters = split_into_clusters(text)
+
     segments = []
     current_family = primary_family
     current_segment = ""
 
-    for char in text:
-        if _font_has_glyph(current_family, char, weight, italic):
-            current_segment += char
+    for cluster_type, cluster_text in clusters:
+        if cluster_type == 'emoji':
+            # emoji 序列必须作为整体渲染，优先使用 emoji 字体
+            if current_segment:
+                segments.append((current_family, current_segment))
+                current_segment = ""
+
+            emoji_font = find_emoji_font(fallback_chain, primary_family)
+            segments.append((emoji_font, cluster_text))
+            current_family = primary_family
             continue
 
-        if current_segment:
-            segments.append((current_family, current_segment))
-            current_segment = ""
+        # 普通字符：逐字符检查字体回退
+        for char in cluster_text:
+            if _font_has_glyph(current_family, char, weight, italic):
+                current_segment += char
+                continue
 
-        found = False
-        for fb_family in fallback_chain:
-            if _font_has_glyph(fb_family, char, weight, italic):
-                current_family = fb_family
+            if current_segment:
+                segments.append((current_family, current_segment))
+                current_segment = ""
+
+            found = False
+            for fb_family in fallback_chain:
+                if _font_has_glyph(fb_family, char, weight, italic):
+                    current_family = fb_family
+                    current_segment = char
+                    found = True
+                    break
+
+            if not found:
+                current_family = primary_family
                 current_segment = char
-                found = True
-                break
-
-        if not found:
-            current_family = primary_family
-            current_segment = char
 
     if current_segment:
         segments.append((current_family, current_segment))

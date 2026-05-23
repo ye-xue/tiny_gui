@@ -8,6 +8,12 @@ from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType, ImePurpose
 from ...platform.cursor import CursorType
+from ...platform.text_utils import (
+    get_cluster_boundaries,
+    snap_to_cluster_boundary,
+    find_prev_cluster_boundary,
+    find_next_cluster_boundary,
+)
 from ...theme import DesignTokens
 from ..enums import ComponentSize, InputType
 from ...core.animation import AnimationController
@@ -905,7 +911,7 @@ class Input(Component):
         self.request_repaint()
     
     def _select_word_at(self, pos: int):
-        """选中光标位置的单词"""
+        """选中光标位置的单词（对齐到簇边界）"""
         text = self._get_text()
         if not text or pos < 0 or pos > len(text):
             return
@@ -920,39 +926,40 @@ class Input(Component):
         while end < len(text) and not text[end].isspace():
             end += 1
         
-        # 设置选择范围
-        self.selection_start = start
-        self.selection_end = end
-        self.cursor_pos = end
+        # ✅ 对齐到簇边界
+        boundaries = get_cluster_boundaries(text)
+        self.selection_start = snap_to_cluster_boundary(start, boundaries)
+        self.selection_end = snap_to_cluster_boundary(end, boundaries)
+        self.cursor_pos = self.selection_end
         
         self.request_repaint()
     
     def _handle_backspace(self):
-        """处理退格键"""
-        # ✅ 只读模式下不允许修改
+        """处理退格键（按簇删除）"""
         if self.readonly:
             return
-            
+
         current_text = self._get_text()
         if self.has_selection():
             self._delete_selection()
         elif self.cursor_pos > 0:
-            new_text = current_text[:self.cursor_pos - 1] + current_text[self.cursor_pos:]
+            prev_boundary = find_prev_cluster_boundary(current_text, self.cursor_pos)
+            new_text = current_text[:prev_boundary] + current_text[self.cursor_pos:]
             self._set_text(new_text)
-            self.cursor_pos -= 1
+            self.cursor_pos = prev_boundary
             self._notify_change_and_repaint(new_text)
-    
+
     def _handle_delete(self):
-        """处理删除键"""
-        # ✅ 只读模式下不允许修改
+        """处理删除键（按簇删除）"""
         if self.readonly:
             return
-            
+
         current_text = self._get_text()
         if self.has_selection():
             self._delete_selection()
         elif self.cursor_pos < len(current_text):
-            new_text = current_text[:self.cursor_pos] + current_text[self.cursor_pos + 1:]
+            next_boundary = find_next_cluster_boundary(current_text, self.cursor_pos)
+            new_text = current_text[:self.cursor_pos] + current_text[next_boundary:]
             self._set_text(new_text)
             self._notify_change_and_repaint(new_text)
     
@@ -978,42 +985,42 @@ class Input(Component):
         self._notify_change_and_repaint(new_text)
     
     def _move_cursor_left(self, shift: bool = False):
-        """光标左移，shift=True时扩展选择"""
+        """光标左移一个簇，shift=True时扩展选择"""
         if self.cursor_pos > 0:
+            new_pos = find_prev_cluster_boundary(self._get_text(), self.cursor_pos)
+
             if shift:
-                # 扩展选择
                 if not self.has_selection():
                     self.selection_start = self.cursor_pos
-                self.cursor_pos -= 1
+                self.cursor_pos = new_pos
                 self.selection_end = self.cursor_pos
             else:
-                # 清除选择，移动光标
                 if self.has_selection():
                     self.cursor_pos = min(self.selection_start, self.selection_end)
                     self.selection_start = -1
                     self.selection_end = -1
                 else:
-                    self.cursor_pos -= 1
+                    self.cursor_pos = new_pos
             self.request_repaint()
     
     def _move_cursor_right(self, shift: bool = False):
-        """光标右移，shift=True时扩展选择"""
-        text_len = len(self._get_text())
-        if self.cursor_pos < text_len:
+        """光标右移一个簇，shift=True时扩展选择"""
+        text_str = self._get_text()
+        if self.cursor_pos < len(text_str):
+            new_pos = find_next_cluster_boundary(text_str, self.cursor_pos)
+
             if shift:
-                # 扩展选择
                 if not self.has_selection():
                     self.selection_start = self.cursor_pos
-                self.cursor_pos += 1
+                self.cursor_pos = new_pos
                 self.selection_end = self.cursor_pos
             else:
-                # 清除选择，移动光标
                 if self.has_selection():
                     self.cursor_pos = max(self.selection_start, self.selection_end)
                     self.selection_start = -1
                     self.selection_end = -1
                 else:
-                    self.cursor_pos += 1
+                    self.cursor_pos = new_pos
             self.request_repaint()
     
     def _move_cursor_home(self, shift: bool = False):
@@ -1225,7 +1232,7 @@ class Input(Component):
         return self.selection_start != -1 and self.selection_end != -1
     
     def _get_cursor_pos_from_xy(self, x: int, y: int) -> int:
-        """根据 (x, y) 坐标计算光标位置（textarea 多行，支持自动换行）"""
+        """根据 (x, y) 坐标计算光标位置（textarea 多行，支持自动换行，对齐到簇边界）"""
         full_text = self._get_text()
         if not full_text:
             return 0
@@ -1257,16 +1264,20 @@ class Input(Component):
                 click_offset = x - self.padding_x + self.scroll_offset_x
                 
                 if click_offset <= 0:
-                    return wl['char_start']
-                
-                accumulated_width = 0
-                for char_index, char in enumerate(line_text):
-                    char_width, _ = context.measure_text(char, font)
-                    if accumulated_width + char_width / 2 > click_offset:
-                        return wl['char_start'] + char_index
-                    accumulated_width += char_width
-                
-                return wl['char_end']
+                    raw_pos = wl['char_start']
+                else:
+                    accumulated_width = 0
+                    raw_pos = wl['char_end']
+                    for char_index, char in enumerate(line_text):
+                        char_width, _ = context.measure_text(char, font)
+                        if accumulated_width + char_width / 2 > click_offset:
+                            raw_pos = wl['char_start'] + char_index
+                            break
+                        accumulated_width += char_width
+
+                # ✅ 对齐到簇边界
+                boundaries = get_cluster_boundaries(full_text)
+                return snap_to_cluster_boundary(raw_pos, boundaries)
             finally:
                 renderer.release_measure_context(hwnd, context)
 
@@ -1292,7 +1303,7 @@ class Input(Component):
         return line_start_pos + estimated_col
 
     def _get_cursor_pos_from_x(self, x: int) -> int:
-        """根据 x 坐标计算光标位置（使用精确测量）- x是逻辑像素"""
+        """根据 x 坐标计算光标位置（使用精确测量，对齐到簇边界）- x是逻辑像素"""
         text_str = self._get_text()
         
         # 如果没有文本，光标在开头
@@ -1324,22 +1335,26 @@ class Input(Component):
                 widths = context.measure_text_cumulative(text_str, font)
                 
                 # 遍历每个字符位置，找到点击位置落在哪个字符内部
+                raw_pos = len(text_str)
                 for i in range(len(text_str)):
                     char_start = widths[i]
                     char_end = widths[i + 1]
                     char_mid = (char_start + char_end) / 2
                     
                     if click_offset < char_start:
-                        return i
+                        raw_pos = i
+                        break
                     
                     if click_offset <= char_end:
                         if click_offset < char_mid:
-                            return i
+                            raw_pos = i
                         else:
-                            return i + 1
+                            raw_pos = i + 1
+                        break
                 
-                # 点击位置在所有字符之后
-                return len(text_str)
+                # ✅ 对齐到簇边界
+                boundaries = get_cluster_boundaries(text_str)
+                return snap_to_cluster_boundary(raw_pos, boundaries)
             finally:
                 renderer.release_measure_context(hwnd, context)
     
