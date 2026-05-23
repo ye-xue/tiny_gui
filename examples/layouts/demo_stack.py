@@ -14,6 +14,7 @@ from tiny_gui.ui import (
     Window, Column, Row, Text, Button, SizedBox,
     Stack, Positioned, Container, Divider, ListView
 )
+from tiny_gui.ui.enums import StackFit
 
 
 def create_demo_window():
@@ -144,6 +145,142 @@ def create_demo_window():
                 ],
                 alignment='center',
             ),
+            SizedBox(height=30),
+
+            # ===== 5. fit 参数 =====
+            Text(text="5  fit 尺寸策略", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="fit 控制非定位子组件的尺寸约束方式", type="info", font_size=12),
+            SizedBox(height=15),
+            Row(
+                children=[
+                    Column(
+                        children=[
+                            Text(text="StackFit.LOOSE（默认）", font_size=12),
+                            SizedBox(height=5),
+                            Container(
+                                width=200, height=120, color="#F0F0F0", border_radius=4,
+                                border_color="#DCDFE6", border_width=1,
+                                child=Stack(
+                                    children=[
+                                        Container(width=60, height=40, color="#409EFF", border_radius=4),
+                                    ],
+                                    fit=StackFit.LOOSE,
+                                    alignment='center',
+                                ),
+                            ),
+                            SizedBox(height=5),
+                            Text(text="子组件保持自身尺寸", type="info", font_size=11),
+                        ],
+                        spacing=0,
+                    ),
+                    SizedBox(width=20),
+                    Column(
+                        children=[
+                            Text(text="StackFit.EXPAND", font_size=12),
+                            SizedBox(height=5),
+                            Container(
+                                width=200, height=120, color="#F0F0F0", border_radius=4,
+                                border_color="#DCDFE6", border_width=1,
+                                child=Stack(
+                                    children=[
+                                        Container(color="#67C23A", border_radius=4),
+                                    ],
+                                    fit=StackFit.EXPAND,
+                                    alignment='center',
+                                ),
+                            ),
+                            SizedBox(height=5),
+                            Text(text="子组件强制填满 Stack", type="info", font_size=11),
+                        ],
+                        spacing=0,
+                    ),
+                ],
+            ),
+            SizedBox(height=30),
+
+            # ===== 6. clip_behavior 裁剪行为 =====
+            Text(text="6  clip_behavior 裁剪行为", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="clip_behavior=True 时裁剪超出 Stack 边界的子组件", type="info", font_size=12),
+            SizedBox(height=15),
+            Row(
+                children=[
+                    Column(
+                        children=[
+                            Text(text="clip_behavior=False（默认）", font_size=12),
+                            SizedBox(height=5),
+                            Container(
+                                width=150, height=80, color="#F0F0F0", border_radius=4,
+                                border_color="#DCDFE6", border_width=1,
+                                child=Stack(
+                                    children=[
+                                        Positioned(
+                                            child=Container(width=80, height=80, color="#409EFF", border_radius=4),
+                                            top=0, left=100,
+                                        ),
+                                    ],
+                                    clip_behavior=False,
+                                ),
+                            ),
+                            SizedBox(height=5),
+                            Text(text="超出部分可见", type="info", font_size=11),
+                        ],
+                        spacing=0,
+                    ),
+                    SizedBox(width=20),
+                    Column(
+                        children=[
+                            Text(text="clip_behavior=True", font_size=12),
+                            SizedBox(height=5),
+                            Container(
+                                width=150, height=80, color="#F0F0F0", border_radius=4,
+                                border_color="#DCDFE6", border_width=1,
+                                child=Stack(
+                                    children=[
+                                        Positioned(
+                                            child=Container(width=80, height=80, color="#67C23A", border_radius=4),
+                                            top=0, left=100,
+                                        ),
+                                    ],
+                                    clip_behavior=True,
+                                ),
+                            ),
+                            SizedBox(height=5),
+                            Text(text="超出部分被裁剪", type="info", font_size=11),
+                        ],
+                        spacing=0,
+                    ),
+                ],
+            ),
+            SizedBox(height=30),
+
+            # ===== 7. Positioned width/height =====
+            Text(text="7  Positioned 固定尺寸", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="Positioned 的 width/height 参数可强制指定子组件尺寸", type="info", font_size=12),
+            SizedBox(height=15),
+            Stack(
+                children=[
+                    Container(width=300, height=150, color="#F0F0F0", border_radius=8,
+                              border_color="#DCDFE6", border_width=1),
+                    Positioned(
+                        child=Container(color="#409EFF", border_radius=4,
+                                        child=Text(text="w=100 h=40", font_size=11, type="primary")),
+                        top=10, left=10, width=100, height=40,
+                    ),
+                    Positioned(
+                        child=Container(color="#67C23A", border_radius=4,
+                                        child=Text(text="w=150 h=50", font_size=11, type="primary")),
+                        top=60, left=80, width=150, height=50,
+                    ),
+                    Positioned(
+                        child=Container(color="#E6A23C", border_radius=4,
+                                        child=Text(text="w=80 h=30", font_size=11, type="primary")),
+                        bottom=10, right=10, width=80, height=30,
+                    ),
+                ],
+            ),
         ],
         spacing=0,
     )
@@ -177,6 +314,9 @@ if __name__ == "__main__":
     print("  2. Positioned 精确定位")
     print("  3. 9 种对齐方式")
     print("  4. 实际应用场景（徽标、Tooltip）")
+    print("  5. fit 尺寸策略 (LOOSE / EXPAND)")
+    print("  6. clip_behavior 裁剪行为")
+    print("  7. Positioned 固定尺寸 (width/height)")
     print()
     print("=" * 60)
 

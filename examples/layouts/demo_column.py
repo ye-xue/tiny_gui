@@ -208,6 +208,96 @@ def create_demo_window():
                 ),
             ),
             SizedBox(height=30),
+
+            Text(text="5  主轴尺寸策略 (main_axis_size)", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="main_axis_size 控制Column在垂直方向是否占满可用空间", type="info", font_size=12),
+            SizedBox(height=15),
+            Column(
+                children=[
+                    Text(text="MainAxisSize.MAX（默认）—— 占满垂直方向所有可用空间", font_size=12),
+                    SizedBox(height=5),
+                    Container(
+                        height=160, padding=10, color="#F0F0F0", border_radius=4,
+                        border_color="#DCDFE6", border_width=1,
+                        child=Column(
+                            children=[
+                                Container(width=150, height=35, color="#409EFF", border_radius=4),
+                                Container(width=80, height=35, color="#67C23A", border_radius=4),
+                            ],
+                            main_axis_size=MainAxisSize.MAX,
+                            main_axis_align=MainAxisAlignment.START,
+                            padding=0, spacing=0,
+                        ),
+                    ),
+                    SizedBox(height=10),
+                    Text(text="MainAxisSize.MIN —— 仅占子组件所需的最小高度", font_size=12),
+                    SizedBox(height=5),
+                    Container(
+                        height=160, padding=10, color="#F0F0F0", border_radius=4,
+                        border_color="#DCDFE6", border_width=1,
+                        child=Column(
+                            children=[
+                                Container(width=150, height=35, color="#409EFF", border_radius=4),
+                                Container(width=80, height=35, color="#67C23A", border_radius=4),
+                            ],
+                            main_axis_size=MainAxisSize.MIN,
+                            padding=0, spacing=0,
+                        ),
+                    ),
+                    SizedBox(height=5),
+                    Text(text="灰色容器高度160，MIN模式下Column只占子组件高度", type="info", font_size=11),
+                ],
+                spacing=5,
+            ),
+            SizedBox(height=30),
+
+            Text(text="6  内边距 (padding)", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="padding 为 Column 内部添加统一的内边距", type="info", font_size=12),
+            SizedBox(height=15),
+            Row(
+                children=[
+                    Column(
+                        children=[
+                            Text(text="padding=0（默认）", font_size=12),
+                            SizedBox(height=5),
+                            Container(
+                                color="#F0F0F0", border_radius=4,
+                                border_color="#DCDFE6", border_width=1,
+                                child=Column(
+                                    children=[
+                                        Container(width=120, height=30, color="#409EFF", border_radius=4),
+                                        Container(width=120, height=30, color="#67C23A", border_radius=4),
+                                    ],
+                                    padding=0, spacing=0,
+                                ),
+                            ),
+                        ],
+                        spacing=5,
+                    ),
+                    SizedBox(width=20),
+                    Column(
+                        children=[
+                            Text(text="padding=20", font_size=12),
+                            SizedBox(height=5),
+                            Container(
+                                color="#F0F0F0", border_radius=4,
+                                border_color="#DCDFE6", border_width=1,
+                                child=Column(
+                                    children=[
+                                        Container(width=120, height=30, color="#409EFF", border_radius=4),
+                                        Container(width=120, height=30, color="#67C23A", border_radius=4),
+                                    ],
+                                    padding=20, spacing=0,
+                                ),
+                            ),
+                        ],
+                        spacing=5,
+                    ),
+                ],
+            ),
+            SizedBox(height=30),
         ],
         spacing=10
     )
@@ -233,6 +323,8 @@ if __name__ == "__main__":
     print("  2. 主轴对齐方式")
     print("  3. 交叉轴对齐")
     print("  4. 间距控制")
+    print("  5. 主轴尺寸策略 (main_axis_size)")
+    print("  6. 内边距 (padding)")
     print()
     print("=" * 70)
     print()

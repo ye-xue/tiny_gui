@@ -110,6 +110,58 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
+
+            Text(text="6  外边距 (margin)", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="margin 控制容器外边距，与 padding 不同，margin 在边框外侧留白", type="info", font_size=12),
+            SizedBox(height=15),
+            Container(
+                color="#E6E8EB", border_radius=4,
+                child=Column(
+                    children=[
+                        Text(text="margin=0（无外边距）", font_size=12),
+                        SizedBox(height=5),
+                        Container(
+                            width=200, height=50, color="#409EFF", border_radius=4,
+                            margin=0,
+                        ),
+                        SizedBox(height=15),
+                        Text(text="margin=20（四周20px外边距）", font_size=12),
+                        SizedBox(height=5),
+                        Container(
+                            width=200, height=50, color="#67C23A", border_radius=4,
+                            margin=20,
+                        ),
+                        SizedBox(height=15),
+                        Text(text="margin=(40, 10, 10, 10)（上右下左分别设置）", font_size=12),
+                        SizedBox(height=5),
+                        Container(
+                            width=200, height=50, color="#E6A23C", border_radius=4,
+                            margin=(40, 10, 10, 10),
+                        ),
+                    ],
+                    spacing=0,
+                ),
+            ),
+            SizedBox(height=30),
+
+            Text(text="7  固定尺寸", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="width/height 设置容器的固定宽高", type="info", font_size=12),
+            SizedBox(height=15),
+            Row(
+                children=[
+                    Container(width=100, height=60, color="#409EFF", border_radius=4,
+                             child=Text(text="100x60", font_size=11, type="primary")),
+                    SizedBox(width=10),
+                    Container(width=150, height=80, color="#67C23A", border_radius=4,
+                             child=Text(text="150x80", font_size=11, type="primary")),
+                    SizedBox(width=10),
+                    Container(width=80, height=120, color="#E6A23C", border_radius=4,
+                             child=Text(text="80x120", font_size=11, type="primary")),
+                ],
+            ),
+            SizedBox(height=30),
         ],
         spacing=10
     )
@@ -136,6 +188,8 @@ if __name__ == "__main__":
     print("  3. 圆角")
     print("  4. 内边距")
     print("  5. 子组件对齐")
+    print("  6. 外边距 (margin)")
+    print("  7. 固定尺寸")
     print()
     print("=" * 70)
     print()

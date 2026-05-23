@@ -178,8 +178,83 @@ def create_demo_window():
             ),
             SizedBox(height=30),
 
-            # ===== 4. 对齐方式 =====
-            Text(text="4  对齐方式", font_size=18, bold=True),
+            # ===== 4. main_axis_align 主轴对齐 =====
+            Text(text="4  主轴对齐 (main_axis_align)", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="main_axis_align 控制每行内子组件的水平排列方式", type="info", font_size=12),
+            SizedBox(height=15),
+            Column(
+                children=[
+                    Text(text="main_axis_align='start'（默认）—— 左对齐", font_size=12),
+                    SizedBox(height=5),
+                    Container(
+                        width=500, padding=10, color="#F5F7FA", border_radius=8,
+                        child=GridView(
+                            columns=3, spacing=10, run_spacing=10,
+                            main_axis_align='start',
+                            children=[
+                                Container(width=60, height=40, color="#409EFF", border_radius=4),
+                                Container(width=60, height=40, color="#67C23A", border_radius=4),
+                                Container(width=60, height=40, color="#E6A23C", border_radius=4),
+                                Container(width=60, height=40, color="#F56C6C", border_radius=4),
+                            ],
+                        ),
+                    ),
+                    SizedBox(height=10),
+                    Text(text="main_axis_align='center' —— 居中", font_size=12),
+                    SizedBox(height=5),
+                    Container(
+                        width=500, padding=10, color="#F5F7FA", border_radius=8,
+                        child=GridView(
+                            columns=3, spacing=10, run_spacing=10,
+                            main_axis_align='center',
+                            children=[
+                                Container(width=60, height=40, color="#409EFF", border_radius=4),
+                                Container(width=60, height=40, color="#67C23A", border_radius=4),
+                                Container(width=60, height=40, color="#E6A23C", border_radius=4),
+                                Container(width=60, height=40, color="#F56C6C", border_radius=4),
+                            ],
+                        ),
+                    ),
+                    SizedBox(height=10),
+                    Text(text="main_axis_align='end' —— 右对齐", font_size=12),
+                    SizedBox(height=5),
+                    Container(
+                        width=500, padding=10, color="#F5F7FA", border_radius=8,
+                        child=GridView(
+                            columns=3, spacing=10, run_spacing=10,
+                            main_axis_align='end',
+                            children=[
+                                Container(width=60, height=40, color="#409EFF", border_radius=4),
+                                Container(width=60, height=40, color="#67C23A", border_radius=4),
+                                Container(width=60, height=40, color="#E6A23C", border_radius=4),
+                                Container(width=60, height=40, color="#F56C6C", border_radius=4),
+                            ],
+                        ),
+                    ),
+                    SizedBox(height=10),
+                    Text(text="main_axis_align='space_between' —— 两端对齐，中间均分", font_size=12),
+                    SizedBox(height=5),
+                    Container(
+                        width=500, padding=10, color="#F5F7FA", border_radius=8,
+                        child=GridView(
+                            columns=3, spacing=10, run_spacing=10,
+                            main_axis_align='space_between',
+                            children=[
+                                Container(width=60, height=40, color="#409EFF", border_radius=4),
+                                Container(width=60, height=40, color="#67C23A", border_radius=4),
+                                Container(width=60, height=40, color="#E6A23C", border_radius=4),
+                                Container(width=60, height=40, color="#F56C6C", border_radius=4),
+                            ],
+                        ),
+                    ),
+                ],
+                spacing=0,
+            ),
+            SizedBox(height=30),
+
+            # ===== 5. cross_axis_align 交叉轴对齐 =====
+            Text(text="5  交叉轴对齐 (cross_axis_align)", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="cross_axis_align='center'（不同高度子组件垂直居中）", type="info", font_size=12),
             SizedBox(height=15),
@@ -233,8 +308,8 @@ def create_demo_window():
             ),
             SizedBox(height=30),
 
-            # ===== 5. LayoutBuilder + GridView 响应式 =====
-            Text(text="5  LayoutBuilder + GridView 响应式", font_size=18, bold=True),
+            # ===== 6. LayoutBuilder + GridView 响应式 =====
+            Text(text="6  LayoutBuilder + GridView 响应式", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="根据窗口宽度动态调整 max_cross_axis_extent，拖拽窗口观察变化", type="info", font_size=12),
             SizedBox(height=15),
@@ -257,8 +332,8 @@ def create_demo_window():
             ),
             SizedBox(height=30),
 
-            # ===== 6. 实际应用 - 卡片网格 =====
-            Text(text="6  实际应用 - 卡片网格", font_size=18, bold=True),
+            # ===== 7. 实际应用 - 卡片网格 =====
+            Text(text="7  实际应用 - 卡片网格", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="max_cross_axis_extent=160，自适应列数的卡片布局", type="info", font_size=12),
             SizedBox(height=15),
@@ -335,9 +410,10 @@ if __name__ == "__main__":
     print("  1. 固定列数 (columns)")
     print("  2. 自适应列数 (max_cross_axis_extent)")
     print("  3. 间距控制 (spacing / run_spacing)")
-    print("  4. 对齐方式 (cross_axis_align)")
-    print("  5. LayoutBuilder + GridView 响应式")
-    print("  6. 实际应用 - 卡片网格")
+    print("  4. 主轴对齐 (main_axis_align)")
+    print("  5. 交叉轴对齐 (cross_axis_align)")
+    print("  6. LayoutBuilder + GridView 响应式")
+    print("  7. 实际应用 - 卡片网格")
     print()
     print("  提示：拖拽窗口边缘观察自适应列数变化")
     print("=" * 60)
