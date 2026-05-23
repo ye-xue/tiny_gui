@@ -1,0 +1,346 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""
+GridView 网格布局完整演示
+
+演示内容：
+1. 固定列数 - columns 参数
+2. 自适应列数 - max_cross_axis_extent 参数
+3. 间距控制 - spacing / run_spacing
+4. 对齐方式 - main_axis_align / cross_axis_align
+5. LayoutBuilder + GridView 响应式
+6. 实际应用 - 卡片网格
+"""
+
+from tiny_gui.ui import (
+    Window, Column, Row, Text, SizedBox,
+    Container, GridView, LayoutBuilder,
+    Divider, ListView,
+)
+
+
+def _make_card(title, desc, color):
+    """创建一个示例卡片"""
+    return Container(
+        padding=15, color="#FFFFFF", border_radius=8,
+        border_color="#DCDFE6", border_width=1,
+        child=Column(
+            children=[
+                Container(width=20, height=6, color=color, border_radius=3),
+                SizedBox(height=10),
+                Text(text=title, font_size=14, bold=True),
+                SizedBox(height=5),
+                Text(text=desc, font_size=12, type="info"),
+            ],
+            spacing=0,
+        ),
+    )
+
+
+def _make_color_block(color, height=60):
+    """创建一个纯色块"""
+    return Container(
+        height=height, color=color, border_radius=4,
+        border_color="#DCDFE6", border_width=1,
+    )
+
+
+def create_demo_window():
+    content = Column(
+        children=[
+            Text(text="GridView 网格布局完整演示", font_size=24, bold=True),
+            SizedBox(height=5),
+            Text(text="将子组件按网格排列，支持固定列数和自适应列数", type="info", font_size=14),
+            SizedBox(height=30),
+
+            # ===== 1. 固定列数 =====
+            Text(text="1  固定列数 (columns)", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="columns=2", type="info", font_size=12),
+            SizedBox(height=15),
+            Container(
+                width=500, padding=10, color="#F5F7FA", border_radius=8,
+                child=GridView(
+                    columns=2, spacing=10, run_spacing=10,
+                    children=[
+                        _make_color_block("#ECF5FF", 50),
+                        _make_color_block("#F0F9EB", 50),
+                    ],
+                ),
+            ),
+            SizedBox(height=10),
+            Text(text="columns=3", type="info", font_size=12),
+            SizedBox(height=15),
+            Container(
+                width=500, padding=10, color="#F5F7FA", border_radius=8,
+                child=GridView(
+                    columns=3, spacing=10, run_spacing=10,
+                    children=[
+                        _make_color_block("#ECF5FF", 50),
+                        _make_color_block("#F0F9EB", 50),
+                        _make_color_block("#FDF6EC", 50),
+                        _make_color_block("#FEF0F0", 50),
+                        _make_color_block("#F4F4F5", 50),
+                        _make_color_block("#ECF5FF", 50),
+                    ],
+                ),
+            ),
+            SizedBox(height=10),
+            Text(text="columns=4", type="info", font_size=12),
+            SizedBox(height=15),
+            Container(
+                width=500, padding=10, color="#F5F7FA", border_radius=8,
+                child=GridView(
+                    columns=4, spacing=8, run_spacing=8,
+                    children=[
+                        _make_color_block("#409EFF", 40),
+                        _make_color_block("#67C23A", 40),
+                        _make_color_block("#E6A23C", 40),
+                        _make_color_block("#F56C6C", 40),
+                        _make_color_block("#909399", 40),
+                        _make_color_block("#409EFF", 40),
+                        _make_color_block("#67C23A", 40),
+                        _make_color_block("#E6A23C", 40),
+                    ],
+                ),
+            ),
+            SizedBox(height=30),
+
+            # ===== 2. 自适应列数 =====
+            Text(text="2  自适应列数 (max_cross_axis_extent)", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="列数 = (可用宽度 + spacing) / (max_cross_axis_extent + spacing)", type="info", font_size=12),
+            SizedBox(height=5),
+            Text(text="拖拽窗口边缘观察列数自动变化", type="info", font_size=12),
+            SizedBox(height=15),
+            Text(text="max_cross_axis_extent=200（每格最大200px）", type="info", font_size=12),
+            SizedBox(height=15),
+            Container(
+                width=500, padding=10, color="#F5F7FA", border_radius=8,
+                child=GridView(
+                    max_cross_axis_extent=200,
+                    spacing=10, run_spacing=10,
+                    children=[
+                        _make_card(f"卡片 {i+1}", f"第{i+1}项", c)
+                        for i, c in enumerate([
+                            "#409EFF", "#67C23A", "#E6A23C",
+                            "#F56C6C", "#909399", "#409EFF",
+                            "#67C23A", "#E6A23C", "#F56C6C",
+                        ])
+                    ],
+                ),
+            ),
+            SizedBox(height=10),
+            Text(text="max_cross_axis_extent=120（每格最大120px，列数更多）", type="info", font_size=12),
+            SizedBox(height=15),
+            Container(
+                width=500, padding=10, color="#F5F7FA", border_radius=8,
+                child=GridView(
+                    max_cross_axis_extent=120,
+                    spacing=8, run_spacing=8,
+                    children=[
+                        _make_color_block(c, 50)
+                        for c in ["#409EFF", "#67C23A", "#E6A23C", "#F56C6C", "#909399",
+                                  "#409EFF", "#67C23A", "#E6A23C", "#F56C6C", "#909399"]
+                    ],
+                ),
+            ),
+            SizedBox(height=30),
+
+            # ===== 3. 间距控制 =====
+            Text(text="3  间距控制 (spacing / run_spacing)", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="spacing=4, run_spacing=4（紧凑间距）", type="info", font_size=12),
+            SizedBox(height=15),
+            Container(
+                width=500, padding=10, color="#F5F7FA", border_radius=8,
+                child=GridView(
+                    columns=4, spacing=4, run_spacing=4,
+                    children=[
+                        _make_color_block(c, 40)
+                        for c in ["#409EFF", "#67C23A", "#E6A23C", "#F56C6C",
+                                  "#909399", "#409EFF", "#67C23A", "#E6A23C"]
+                    ],
+                ),
+            ),
+            SizedBox(height=10),
+            Text(text="spacing=20, run_spacing=16（宽松间距）", type="info", font_size=12),
+            SizedBox(height=15),
+            Container(
+                width=500, padding=10, color="#F5F7FA", border_radius=8,
+                child=GridView(
+                    columns=3, spacing=20, run_spacing=16,
+                    children=[
+                        _make_color_block(c, 50)
+                        for c in ["#409EFF", "#67C23A", "#E6A23C", "#F56C6C", "#909399", "#409EFF"]
+                    ],
+                ),
+            ),
+            SizedBox(height=30),
+
+            # ===== 4. 对齐方式 =====
+            Text(text="4  对齐方式", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="cross_axis_align='center'（不同高度子组件垂直居中）", type="info", font_size=12),
+            SizedBox(height=15),
+            Container(
+                width=500, padding=10, color="#F5F7FA", border_radius=8,
+                child=GridView(
+                    columns=3, spacing=10, run_spacing=10,
+                    cross_axis_align='center',
+                    children=[
+                        Container(height=40, color="#ECF5FF", border_radius=4,
+                                 border_color="#B3D8FF", border_width=1,
+                                 child=Text(text="h=40", font_size=11, type="primary")),
+                        Container(height=60, color="#F0F9EB", border_radius=4,
+                                 border_color="#C2E7B0", border_width=1,
+                                 child=Text(text="h=60", font_size=11, type="success")),
+                        Container(height=30, color="#FDF6EC", border_radius=4,
+                                 border_color="#F5DAB1", border_width=1,
+                                 child=Text(text="h=30", font_size=11, type="warning")),
+                        Container(height=50, color="#FEF0F0", border_radius=4,
+                                 border_color="#FDE2E2", border_width=1,
+                                 child=Text(text="h=50", font_size=11, type="danger")),
+                        Container(height=35, color="#F4F4F5", border_radius=4,
+                                 border_color="#D3D4D6", border_width=1,
+                                 child=Text(text="h=35", font_size=11)),
+                        Container(height=55, color="#ECF5FF", border_radius=4,
+                                 border_color="#B3D8FF", border_width=1,
+                                 child=Text(text="h=55", font_size=11, type="primary")),
+                    ],
+                ),
+            ),
+            SizedBox(height=10),
+            Text(text="cross_axis_align='end'（底部对齐）", type="info", font_size=12),
+            SizedBox(height=15),
+            Container(
+                width=500, padding=10, color="#F5F7FA", border_radius=8,
+                child=GridView(
+                    columns=3, spacing=10, run_spacing=10,
+                    cross_axis_align='end',
+                    children=[
+                        Container(height=40, color="#ECF5FF", border_radius=4,
+                                 border_color="#B3D8FF", border_width=1,
+                                 child=Text(text="h=40", font_size=11, type="primary")),
+                        Container(height=60, color="#F0F9EB", border_radius=4,
+                                 border_color="#C2E7B0", border_width=1,
+                                 child=Text(text="h=60", font_size=11, type="success")),
+                        Container(height=30, color="#FDF6EC", border_radius=4,
+                                 border_color="#F5DAB1", border_width=1,
+                                 child=Text(text="h=30", font_size=11, type="warning")),
+                    ],
+                ),
+            ),
+            SizedBox(height=30),
+
+            # ===== 5. LayoutBuilder + GridView 响应式 =====
+            Text(text="5  LayoutBuilder + GridView 响应式", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="根据窗口宽度动态调整 max_cross_axis_extent，拖拽窗口观察变化", type="info", font_size=12),
+            SizedBox(height=15),
+            LayoutBuilder(
+                builder=lambda constraints: Container(
+                    padding=10, color="#F5F7FA", border_radius=8,
+                    child=GridView(
+                        max_cross_axis_extent=180 if (constraints.max_width if constraints.max_width != float('inf') else 800) >= 600 else 130,
+                        spacing=10, run_spacing=10,
+                        children=[
+                            _make_card(f"响应式 {i+1}", "拖拽窗口", c)
+                            for i, c in enumerate([
+                                "#409EFF", "#67C23A", "#E6A23C",
+                                "#F56C6C", "#909399", "#409EFF",
+                                "#67C23A", "#E6A23C",
+                            ])
+                        ],
+                    ),
+                ),
+            ),
+            SizedBox(height=30),
+
+            # ===== 6. 实际应用 - 卡片网格 =====
+            Text(text="6  实际应用 - 卡片网格", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="max_cross_axis_extent=160，自适应列数的卡片布局", type="info", font_size=12),
+            SizedBox(height=15),
+            Container(
+                width=500, padding=10, color="#F5F7FA", border_radius=8,
+                child=GridView(
+                    max_cross_axis_extent=160,
+                    spacing=12, run_spacing=12,
+                    children=[
+                        _make_card(
+                            ["仪表盘", "用户管理", "订单列表", "数据分析", "系统设置", "消息中心"][i],
+                            ["概览与统计", "增删改查", "订单与物流", "图表与报表", "配置与权限", "通知与提醒"][i],
+                            c,
+                        )
+                        for i, c in enumerate(["#409EFF", "#67C23A", "#E6A23C", "#F56C6C", "#909399", "#409EFF"])
+                    ],
+                ),
+            ),
+            SizedBox(height=30),
+
+            # ===== 参数总结 =====
+            Text(text="参数总结", font_size=18, bold=True),
+            SizedBox(height=10),
+            Container(
+                padding=15, color="#FAFAFA", border_radius=8,
+                border_color="#DCDFE6", border_width=1,
+                child=Column(
+                    children=[
+                        Row(children=[
+                            Container(width=12, height=12, color="#409EFF", border_radius=2),
+                            SizedBox(width=8),
+                            Text(text="columns=N                    → 固定 N 列", font_size=13),
+                        ]),
+                        SizedBox(height=6),
+                        Row(children=[
+                            Container(width=12, height=12, color="#67C23A", border_radius=2),
+                            SizedBox(width=8),
+                            Text(text="max_cross_axis_extent  → 自适应列数", font_size=13),
+                        ]),
+                        SizedBox(height=6),
+                        Row(children=[
+                            Container(width=12, height=12, color="#E6A23C", border_radius=2),
+                            SizedBox(width=8),
+                            Text(text="spacing / run_spacing   → 水平/垂直间距", font_size=13),
+                        ]),
+                        SizedBox(height=6),
+                        Row(children=[
+                            Container(width=12, height=12, color="#F56C6C", border_radius=2),
+                            SizedBox(width=8),
+                            Text(text="cross_axis_align           → 垂直对齐 (start/center/end)", font_size=13),
+                        ]),
+                    ],
+                    spacing=0,
+                ),
+            ),
+        ],
+        spacing=0,
+    )
+
+    window = Window(
+        title="GridView 网格布局完整演示",
+        width=800,
+        height=1200,
+        children=[ListView(padding=20, child=content)],
+    )
+    return window
+
+
+if __name__ == "__main__":
+    print("=" * 60)
+    print("GridView 网格布局完整演示")
+    print("=" * 60)
+    print()
+    print("  1. 固定列数 (columns)")
+    print("  2. 自适应列数 (max_cross_axis_extent)")
+    print("  3. 间距控制 (spacing / run_spacing)")
+    print("  4. 对齐方式 (cross_axis_align)")
+    print("  5. LayoutBuilder + GridView 响应式")
+    print("  6. 实际应用 - 卡片网格")
+    print()
+    print("  提示：拖拽窗口边缘观察自适应列数变化")
+    print("=" * 60)
+
+    window = create_demo_window()
+    window.run()

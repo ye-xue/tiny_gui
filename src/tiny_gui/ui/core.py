@@ -510,6 +510,28 @@ class Component:
         """
         pass
 
+    def on_window_resize(self, new_width: int, new_height: int, old_width: int, old_height: int):
+        """窗口尺寸变化时调用（可选重写）
+
+        当窗口尺寸发生变化时，Window 会递归通知所有子组件。
+        子类可重写此方法根据窗口尺寸做条件布局切换等响应式操作。
+
+        Args:
+            new_width: 新的窗口逻辑宽度
+            new_height: 新的窗口逻辑高度
+            old_width: 变化前的窗口逻辑宽度
+            old_height: 变化前的窗口逻辑高度
+
+        Example:
+            class ResponsiveLayout(Component):
+                def on_window_resize(self, new_w, new_h, old_w, old_h):
+                    if new_w < 768:
+                        self.switch_to_mobile_layout()
+                    else:
+                        self.switch_to_desktop_layout()
+        """
+        pass
+
     @staticmethod
     def convert_enum(value, enum_class):
         """

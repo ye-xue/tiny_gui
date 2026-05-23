@@ -5,13 +5,15 @@ Wrap 自动换行布局组件（Flutter Wrap）
 from typing import List, Optional, Tuple, Union
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext
-from ..enums import WrapAlignment, CrossAxisAlignment
+from ..enums import WrapAlignment, CrossAxisAlignment, FlexFit
+from .flexible import Flexible
 
 
 class Wrap(Component):
     """自动换行布局容器（Flutter Wrap）
 
     子组件按水平方向排列，超出可用宽度时自动换行。
+    支持 Flexible/Expanded 子组件，弹性子组件按 flex 比例分配行内剩余空间。
 
     Args:
         children: 子组件列表
@@ -77,6 +79,10 @@ class Wrap(Component):
         total_w -= self.spacing
         return (total_w, max_h)
 
+    @staticmethod
+    def _is_flexible(child: Component) -> bool:
+        return isinstance(child, Flexible)
+
     def layout(self, constraints: BoxConstraints) -> Tuple[int, int]:
         if not self._children:
             result = constraints.constrain(0, 0)
@@ -86,12 +92,20 @@ class Wrap(Component):
         if available_width == float('inf'):
             available_width = 10000
 
-        rows = []
-        current_row = []
-        current_row_width = 0
-        current_row_max_h = 0
+        # ===== Phase 1: 测量非 flex 子组件，收集 flex 子组件 =====
+        child_sizes = [None] * len(self._children)
+        flex_indices = []
+        non_flex_indices = []
 
-        for child in self._children:
+        for i, child in enumerate(self._children):
+            if self._is_flexible(child):
+                flex_indices.append(i)
+            else:
+                non_flex_indices.append(i)
+
+        # 测量非 flex 子组件
+        for i in non_flex_indices:
+            child = self._children[i]
             child_constraints = BoxConstraints(
                 min_width=0,
                 max_width=available_width,
@@ -99,34 +113,111 @@ class Wrap(Component):
                 max_height=float('inf')
             )
             child_w, child_h = child.layout(child_constraints)
-
             if child_w == float('inf'):
                 child_w = available_width
             if child_h == float('inf'):
                 child_h = 100
+            child_sizes[i] = (child_w, child_h)
 
-            if current_row and current_row_width + child_w + self.spacing > available_width:
-                rows.append((current_row, current_row_max_h))
-                current_row = []
+        # 测量 flex 子组件的内在尺寸（用宽松约束获取首选大小）
+        for i in flex_indices:
+            child = self._children[i]
+            inner = child._children[0] if child._children else None
+            if inner:
+                inner_constraints = BoxConstraints(
+                    min_width=0,
+                    max_width=available_width,
+                    min_height=0,
+                    max_height=float('inf')
+                )
+                inner_w, inner_h = inner.get_preferred_size()
+                if inner_w == float('inf'):
+                    inner_w = 0
+                if inner_h == float('inf'):
+                    inner_h = 100
+            else:
+                inner_w, inner_h = 0, 0
+            # Flexible 子组件的初始宽度为内在尺寸（用于分行判断）
+            child_sizes[i] = (inner_w, inner_h)
+
+        # ===== Phase 2: 分行 =====
+        rows = []
+        current_row_indices = []
+        current_row_width = 0
+        current_row_max_h = 0
+
+        for i, child in enumerate(self._children):
+            child_w, child_h = child_sizes[i]
+
+            # 非弹性子组件：超宽换行
+            # 弹性子组件：不主动换行（它们会自适应剩余空间）
+            if not self._is_flexible(child) and current_row_indices and current_row_width + child_w + self.spacing > available_width:
+                rows.append((current_row_indices, current_row_max_h))
+                current_row_indices = []
                 current_row_width = 0
                 current_row_max_h = 0
 
-            current_row.append((child, child_w, child_h))
+            current_row_indices.append(i)
             current_row_width += child_w
-            if len(current_row) > 1:
+            if len(current_row_indices) > 1:
                 current_row_width += self.spacing
             current_row_max_h = max(current_row_max_h, child_h)
 
-        if current_row:
-            rows.append((current_row, current_row_max_h))
+        if current_row_indices:
+            rows.append((current_row_indices, current_row_max_h))
 
+        # ===== Phase 3: 为每行中的 flex 子组件分配空间 =====
+        for row_indices, row_h in rows:
+            # 计算非 flex 子组件占用的宽度
+            non_flex_width = 0
+            row_flex_indices = []
+            for i in row_indices:
+                if self._is_flexible(self._children[i]):
+                    row_flex_indices.append(i)
+                else:
+                    non_flex_width += child_sizes[i][0]
+
+            if row_flex_indices:
+                spacing_width = self.spacing * (len(row_indices) - 1)
+                remaining_width = max(0, available_width - non_flex_width - spacing_width)
+                total_flex = sum(self._children[i].flex for i in row_flex_indices)
+
+                for i in row_flex_indices:
+                    flex_child = self._children[i]
+                    alloc_w = int(remaining_width * flex_child.flex / total_flex) if total_flex > 0 else 0
+
+                    # 用分配的宽度重新布局 flex 子组件
+                    child_constraints = BoxConstraints(
+                        min_width=alloc_w if flex_child.fit == FlexFit.FILL else 0,
+                        max_width=alloc_w,
+                        min_height=0,
+                        max_height=float('inf')
+                    )
+                    child_w, child_h = flex_child.layout(child_constraints)
+                    if child_w == float('inf'):
+                        child_w = alloc_w
+                    if child_h == float('inf'):
+                        child_h = 100
+                    child_sizes[i] = (child_w, child_h)
+
+                # 更新行高（flex 子组件可能更高）
+                for i in row_indices:
+                    _, child_h = child_sizes[i]
+                    # rows 是 list of tuples，需要重建
+                # 重新计算行高
+                new_row_h = max(child_sizes[i][1] for i in row_indices)
+                # 更新 rows 中的行高
+                idx = rows.index((row_indices, row_h))
+                rows[idx] = (row_indices, new_row_h)
+
+        # ===== Phase 4: 计算总尺寸 =====
         total_height = 0
         max_row_width = 0
-        for row_items, row_h in rows:
+        for row_items_indices, row_h in rows:
             total_height += row_h
             if len(rows) > 1:
                 total_height += self.run_spacing
-            row_width = sum(w for _, w, _ in row_items) + self.spacing * (len(row_items) - 1)
+            row_width = sum(child_sizes[i][0] for i in row_items_indices) + self.spacing * (len(row_items_indices) - 1)
             max_row_width = max(max_row_width, row_width)
 
         final_width = max(max_row_width, 0)
@@ -134,11 +225,13 @@ class Wrap(Component):
         result = constraints.constrain(final_width, final_height)
         final_width, final_height = result
 
+        # ===== Phase 5: 定位 =====
         align_key = self._ALIGNMENT_MAP.get(self._alignment, 'start')
         cross_align = self._cross_axis_align
 
         current_y = 0
-        for row_items, row_h in rows:
+        for row_items_indices, row_h in rows:
+            row_items = [(self._children[i], child_sizes[i][0], child_sizes[i][1]) for i in row_items_indices]
             row_total_w = sum(w for _, w, _ in row_items) + self.spacing * (len(row_items) - 1)
 
             available_space = final_width - row_total_w

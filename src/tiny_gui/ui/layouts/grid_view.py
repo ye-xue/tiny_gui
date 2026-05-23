@@ -11,11 +11,17 @@ from ..enums import CrossAxisAlignment, MainAxisAlignment
 class GridView(Component):
     """网格布局容器（Flutter GridView）
 
-    将子组件按固定列数排列成网格。
+    将子组件按列数排列成网格。支持两种模式：
+    1. 固定列数：通过 columns 参数指定
+    2. 自适应列数：通过 max_cross_axis_extent 指定每个单元格的最大宽度，
+       列数根据可用宽度自动计算（类似 Flutter 的
+       SliverGridDelegateWithMaxCrossAxisExtent）
 
     Args:
         children: 子组件列表
-        columns: 列数
+        columns: 列数（固定模式，默认 3）
+        max_cross_axis_extent: 每个单元格的最大宽度（自适应模式）
+            设置此参数后，columns 会被忽略，列数 = available_width // (max_cross_axis_extent + spacing)
         spacing: 水平间距
         run_spacing: 垂直间距（行间距）
         main_axis_align: 水平对齐方式
@@ -25,13 +31,15 @@ class GridView(Component):
     def __init__(self,
                  children: List[Component] = None,
                  columns: int = 3,
+                 max_cross_axis_extent: Optional[int] = None,
                  spacing: int = 10,
                  run_spacing: int = 10,
                  main_axis_align: Union[MainAxisAlignment, str] = MainAxisAlignment.START,
                  cross_axis_align: Union[CrossAxisAlignment, str] = CrossAxisAlignment.START,
                  child: Component = None, key=None):
         super().__init__(key=key)
-        self.columns = max(1, columns)
+        self._columns = max(1, columns)
+        self._max_cross_axis_extent = max_cross_axis_extent
         self.spacing = spacing
         self.run_spacing = run_spacing
         self.init_props(main_axis_align=main_axis_align, cross_axis_align=cross_axis_align)
@@ -41,6 +49,22 @@ class GridView(Component):
                 self.add_child(c)
         if child is not None:
             self.add_child(child)
+
+    @property
+    def columns(self) -> int:
+        return self._columns
+
+    @columns.setter
+    def columns(self, value: int):
+        self._columns = max(1, value)
+
+    @property
+    def max_cross_axis_extent(self) -> Optional[int]:
+        return self._max_cross_axis_extent
+
+    @max_cross_axis_extent.setter
+    def max_cross_axis_extent(self, value: Optional[int]):
+        self._max_cross_axis_extent = value
 
     @property
     def main_axis_align(self) -> MainAxisAlignment:
@@ -58,12 +82,25 @@ class GridView(Component):
     def cross_axis_align(self, value: Union[CrossAxisAlignment, str]):
         self._cross_axis_align = self.convert_enum(value, CrossAxisAlignment)
 
+    def _calc_columns(self, available_width: float) -> int:
+        """根据可用宽度计算列数
+
+        如果设置了 max_cross_axis_extent，则自适应计算列数；
+        否则使用固定的 columns 值。
+        """
+        if self._max_cross_axis_extent is not None and self._max_cross_axis_extent > 0:
+            # Flutter: columns = (width + spacing) / (max_extent + spacing)
+            cols = int((available_width + self.spacing) / (self._max_cross_axis_extent + self.spacing))
+            return max(1, cols)
+        return self._columns
+
     def get_preferred_size(self) -> Tuple[int, int]:
         if not self._children:
             return (100, 50)
 
+        cols = self._columns
         n = len(self._children)
-        rows = (n + self.columns - 1) // self.columns
+        rows = (n + cols - 1) // cols
 
         max_cell_w = 0
         max_cell_h = 0
@@ -72,7 +109,7 @@ class GridView(Component):
             max_cell_w = max(max_cell_w, w)
             max_cell_h = max(max_cell_h, h)
 
-        total_w = max_cell_w * self.columns + self.spacing * (self.columns - 1)
+        total_w = max_cell_w * cols + self.spacing * (cols - 1)
         total_h = max_cell_h * rows + self.run_spacing * (rows - 1)
         return (total_w, total_h)
 
@@ -89,8 +126,11 @@ class GridView(Component):
         if available_height == float('inf'):
             available_height = 10000
 
-        total_spacing_w = self.spacing * (self.columns - 1) if self.columns > 1 else 0
-        cell_width = max(0, (available_width - total_spacing_w) / self.columns)
+        # 计算实际列数（可能根据可用宽度自适应）
+        columns = self._calc_columns(available_width)
+
+        total_spacing_w = self.spacing * (columns - 1) if columns > 1 else 0
+        cell_width = max(0, (available_width - total_spacing_w) / columns)
 
         cell_constraints = BoxConstraints(
             min_width=cell_width,
@@ -101,12 +141,12 @@ class GridView(Component):
 
         row_heights = []
         n = len(self._children)
-        rows = (n + self.columns - 1) // self.columns
+        rows = (n + columns - 1) // columns
 
         for row_idx in range(rows):
             max_h = 0
-            for col_idx in range(self.columns):
-                child_idx = row_idx * self.columns + col_idx
+            for col_idx in range(columns):
+                child_idx = row_idx * columns + col_idx
                 if child_idx < n:
                     child = self._children[child_idx]
                     _, child_h = child.layout(cell_constraints)
@@ -123,11 +163,10 @@ class GridView(Component):
 
         for row_idx in range(rows):
             y_offset = sum(row_heights[:row_idx]) + self.run_spacing * row_idx
-            for col_idx in range(self.columns):
-                child_idx = row_idx * self.columns + col_idx
+            for col_idx in range(columns):
+                child_idx = row_idx * columns + col_idx
                 if child_idx < n:
                     child = self._children[child_idx]
-                    child_w = cell_width
                     child_h = row_heights[row_idx]
 
                     actual_child_w, actual_child_h = child.width, child.height

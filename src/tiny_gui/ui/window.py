@@ -41,6 +41,7 @@ class Window(Component):
         child: Component = None,
         children: list = None, 
         icon_path: Optional[str] = None,
+        on_resize: Optional[Callable] = None,
         renderer=None,
         key=None):
         self.hwnd = None
@@ -89,6 +90,12 @@ class Window(Component):
         self._last_click_button = None
         self._CLICK_INTERVAL = 0.5  # 双击/三击判定间隔（秒）
         self._CLICK_DISTANCE = 5    # 同一位置判定距离（逻辑像素）
+        
+        # ✅ resize 回调（用户可通过 Window(on_resize=fn) 设置）
+        self.on_resize: Optional[Callable] = on_resize
+        
+        # ✅ MediaQuery 数据（懒初始化，首次访问时创建）
+        self._media_query_data: Optional['MediaQueryData'] = None
         
         # 添加子组件并设置 parent 关系（支持单组件和多组件）
         if children:
@@ -1210,6 +1217,38 @@ class Window(Component):
         
         return (self.width, self.height)
     
+    def _notify_resize(self, old_width: int, old_height: int, new_width: int, new_height: int):
+        """通知组件层窗口尺寸变化
+        
+        当窗口尺寸发生变化时：
+        1. 调用 Window 自身的 on_resize 回调
+        2. 递归通知所有子组件（调用 on_window_resize 钩子）
+        3. 更新 MediaQueryData（如果已初始化）
+        """
+        # 1. 调用 Window 级别的 on_resize 回调
+        if self.on_resize:
+            try:
+                self.on_resize(new_width, new_height, old_width, old_height)
+            except Exception as e:
+                print(f"[Window] on_resize callback error: {e}")
+        
+        # 2. 递归通知所有子组件
+        def _notify_component(comp):
+            if hasattr(comp, 'on_window_resize') and callable(comp.on_window_resize):
+                try:
+                    comp.on_window_resize(new_width, new_height, old_width, old_height)
+                except Exception as e:
+                    print(f"[Window] on_window_resize error in {type(comp).__name__}: {e}")
+            for child in getattr(comp, 'all_children', comp._children):
+                _notify_component(child)
+        
+        for child in self._children:
+            _notify_component(child)
+        
+        # 3. 更新 MediaQueryData
+        if hasattr(self, '_media_query_data') and self._media_query_data is not None:
+            self._media_query_data.update(new_width, new_height)
+    
     def _on_paint(self, hwnd):
         """
         绘制事件 - Flutter 风格布局系统
@@ -1253,11 +1292,17 @@ class Window(Component):
             logical_width = int(client_rect.width / total_scale)
             logical_height = int(client_rect.height / total_scale)
             
-            if self.width != logical_width or self.height != logical_height:
+            size_changed = (self.width != logical_width or self.height != logical_height)
+            old_width, old_height = self.width, self.height
+            
+            if size_changed:
                 self._skip_window_resize = True
                 self.width = logical_width
                 self.height = logical_height
                 self._skip_window_resize = False
+                
+                # ✅ 通知组件层窗口尺寸变化
+                self._notify_resize(old_width, old_height, logical_width, logical_height)
             
             timings['get_window_size'] = (time.perf_counter() - t0) * 1000
             
