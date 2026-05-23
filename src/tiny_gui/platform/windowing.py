@@ -739,6 +739,31 @@ class IWindowManager(ABC):
         """
         pass
 
+    # === 标题栏控制 ===
+    @abstractmethod
+    def set_title_bar_visible(self, window_handle: Any, visible: bool):
+        """
+        设置窗口标题栏是否可见
+
+        Args:
+            window_handle: 窗口句柄
+            visible: True 显示标题栏，False 隐藏标题栏
+        """
+        pass
+
+    @abstractmethod
+    def is_title_bar_visible(self, window_handle: Any) -> bool:
+        """
+        检查窗口标题栏是否可见
+
+        Args:
+            window_handle: 窗口句柄
+
+        Returns:
+            如果标题栏可见返回 True，否则返回 False
+        """
+        pass
+
     @abstractmethod
     def open_folder_dialog(self, title: str = "选择文件夹",
                            initial_dir: str = "") -> Optional[str]:

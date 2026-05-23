@@ -258,6 +258,9 @@ class WindowsWindowManager(IWindowManager):
         # ✅ 窗口自定义缩放因子映射 {hwnd: scale_factor}
         self._window_scales = {}
         
+        # ✅ 标题栏可见性追踪 {hwnd: bool}
+        self._title_bar_visible = {}
+        
         # ✅ 注意：不再在 __init__ 中设置全局定时器调度器
         # 每个窗口应该在 Window.run() 中设置自己的定时器管理器
 
@@ -972,6 +975,79 @@ class WindowsWindowManager(IWindowManager):
         except Exception as e:
             logger.error("Error checking window topmost: %s", e)
             return False
+
+    def set_title_bar_visible(self, window_handle: Any, visible: bool):
+        """
+        设置窗口标题栏是否可见
+
+        通过修改窗口样式实现：
+        - 隐藏标题栏：移除 WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX，
+          保留 WS_THICKFRAME（允许调整大小）和 WS_OVERLAPPED 基础样式
+        - 显示标题栏：恢复 WS_OVERLAPPEDWINDOW 完整样式
+
+        Args:
+            window_handle: 窗口句柄
+            visible: True 显示标题栏，False 隐藏标题栏
+        """
+        # 窗口样式常量
+        WS_OVERLAPPED = 0x00000000
+        WS_CAPTION = 0x00C00000
+        WS_THICKFRAME = 0x00040000
+        WS_SYSMENU = 0x00080000
+        WS_MINIMIZEBOX = 0x00020000
+        WS_MAXIMIZEBOX = 0x00010000
+
+        current_style = user32.GetWindowLongPtrW(window_handle, GWL_STYLE)
+
+        if visible:
+            # 恢复标题栏：添加 WS_OVERLAPPEDWINDOW 的所有组成部分
+            new_style = current_style | (WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX)
+            self._title_bar_visible[window_handle] = True
+        else:
+            # 隐藏标题栏：移除标题栏相关样式，保留 WS_THICKFRAME 以支持调整大小
+            new_style = (current_style & ~(WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX))
+            new_style |= WS_THICKFRAME  # 确保可调整大小
+            self._title_bar_visible[window_handle] = False
+
+        user32.SetWindowLongPtrW(window_handle, GWL_STYLE, new_style)
+
+        # 通知 Windows 窗口框架已改变，需要重新计算非客户区
+        # SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_FRAMECHANGED | SWP_NOACTIVATE
+        user32.SetWindowPos(
+            window_handle,
+            None,
+            0, 0, 0, 0,
+            0x0001 | 0x0002 | 0x0004 | 0x0020 | 0x0010
+        )
+
+        # 强制重绘
+        user32.InvalidateRect(window_handle, None, 1)
+
+        status = "visible" if visible else "hidden"
+        logger.debug("Title bar set to %s", status)
+
+    def is_title_bar_visible(self, window_handle: Any) -> bool:
+        """
+        检查窗口标题栏是否可见
+
+        Args:
+            window_handle: 窗口句柄
+
+        Returns:
+            如果标题栏可见返回 True，否则返回 False
+        """
+        # 优先从缓存中获取
+        if window_handle in self._title_bar_visible:
+            return self._title_bar_visible[window_handle]
+
+        # 默认认为标题栏可见（标准窗口样式）
+        WS_CAPTION = 0x00C00000
+        try:
+            style = user32.GetWindowLongPtrW(window_handle, GWL_STYLE)
+            return (style & WS_CAPTION) != 0
+        except Exception as e:
+            logger.error("Error checking title bar visibility: %s", e)
+            return True
 
     def set_close_handler(self, window_handle: Any, handler: Callable[[], bool]):
         """

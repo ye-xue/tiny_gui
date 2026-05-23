@@ -31,19 +31,8 @@ class Window(Component):
 
     @staticmethod
     def _generate_default_icon(size=32):
-        """生成默认图标：白底蓝色 L 字母（BGRA 格式）"""
+        """生成默认图标：透明背景蓝色 L 字母（BGRA 格式）"""
         data = bytearray(size * size * 4)
-
-        # 白色背景
-        margin = 1
-        for y in range(size):
-            for x in range(size):
-                idx = (y * size + x) * 4
-                if margin <= x < size - margin and margin <= y < size - margin:
-                    data[idx] = 255     # B
-                    data[idx + 1] = 255 # G
-                    data[idx + 2] = 255 # R
-                    data[idx + 3] = 255 # A
 
         # 蓝色 "L" 字母
         blue_b, blue_g, blue_r = 200, 80, 30
@@ -94,7 +83,8 @@ class Window(Component):
         key=None,
         run_to_tray: bool = False,
         tray_menu_items: Optional[List[TrayMenuItem]] = None,
-        start_minimized: bool = False):
+        start_minimized: bool = False,
+        title_bar: bool = True):
         self.hwnd = None
         self._children = []
         self.class_name = f"CustomGUI_Window_{id(self)}"
@@ -149,6 +139,9 @@ class Window(Component):
         self._system_tray = None                   # 托盘实例（懒初始化）
         self._hidden_to_tray = False               # 是否已隐藏到托盘
         self._autostart = None                     # 自启动实例（懒初始化）
+        
+        # ✅ 标题栏控制
+        self._title_bar = title_bar                # 标题栏是否可见
         
         # ✅ resize 回调（用户可通过 Window(on_resize=fn) 设置）
         self.on_resize: Optional[Callable] = on_resize
@@ -324,6 +317,10 @@ class Window(Component):
                 Window._default_icon_data = Window._generate_default_icon(Window._default_icon_size)
             self.wm.set_icon(self.hwnd, Window._default_icon_data,
                              Window._default_icon_size, Window._default_icon_size)
+
+        # ✅ 标题栏控制：如果构造时指定 title_bar=False，隐藏标题栏
+        if not self._title_bar:
+            self.wm.set_title_bar_visible(self.hwnd, False)
 
         # ✅ 托盘模式：启动时初始化托盘图标（在 on_ready 之前，确保 set_icon 能同步托盘）
         if self._run_to_tray:
@@ -639,6 +636,28 @@ class Window(Component):
         if not self.hwnd or not hasattr(self, 'wm'):
             return False
         return self.wm.is_window_topmost(self.hwnd)
+    
+    def show_title_bar(self):
+        """显示窗口标题栏"""
+        if self.hwnd and hasattr(self, 'wm'):
+            self.wm.set_title_bar_visible(self.hwnd, True)
+    
+    def hide_title_bar(self):
+        """隐藏窗口标题栏"""
+        if self.hwnd and hasattr(self, 'wm'):
+            self.wm.set_title_bar_visible(self.hwnd, False)
+    
+    def toggle_title_bar(self):
+        """切换窗口标题栏显示/隐藏"""
+        if self.hwnd and hasattr(self, 'wm'):
+            visible = self.wm.is_title_bar_visible(self.hwnd)
+            self.wm.set_title_bar_visible(self.hwnd, not visible)
+    
+    def is_title_bar_visible(self) -> bool:
+        """检查窗口标题栏是否可见"""
+        if not self.hwnd or not hasattr(self, 'wm'):
+            return True
+        return self.wm.is_title_bar_visible(self.hwnd)
     
     def on_close(self, handler: Callable[[], bool]):
         """
