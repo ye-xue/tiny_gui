@@ -1,50 +1,41 @@
 # Tiny GUI 开发要求
 
+## 目录
+
+- [文档分工原则](#文档分工原则)
+- [架构原则](#架构原则)
+  - [§1 分层架构与职责分离](#1-分层架构与职责分离)
+  - [§2 逻辑像素与 DPI 缩放](#2-逻辑像素与-dpi-缩放)
+  - [§3 组件自治与生命周期](#3-组件自治与生命周期)
+  - [§4 响应式数据驱动](#4-响应式数据驱动)
+  - [§5 Flutter 风格两阶段约束驱动布局](#5-flutter-风格两阶段约束驱动布局)
+  - [§6 主题与设计令牌](#6-主题与设计令牌)
+  - [§7 平台无关性目标](#7-平台无关性目标)
+  - [§8 帧调度与动画系统](#8-帧调度与动画系统)
+  - [§9 事件处理](#9-事件处理)
+  - [§10 参数三层分类原则](#10-参数三层分类原则)
+  - [§11 init_props 方法规范](#11-init_props-方法规范)
+  - [§12 Property 定义规范](#12-property-定义规范)
+  - [§13 反馈组件的 visible 代理模式](#13-反馈组件的-visible-代理模式)
+  - [§14 数据节点类的 children 默认值规范](#14-数据节点类的-children-默认值规范)
+  - [§15 convert_enum 字符串转换规则](#15-convert_enum-字符串转换规则)
+  - [§16 DesignTokens.hex_to_rgb 工具方法](#16-designtokenshex_to_rgb-工具方法)
+- [开发规范检查清单](#开发规范检查清单)
+- [常见陷阱速查](#常见陷阱速查)
+- [Enum 使用规范](#enum-使用规范)
+- [响应式组件内部实现规范](#响应式组件内部实现规范)
+
+---
+
 ## 文档分工原则
 
-本项目维护两份核心文档，面向不同读者，职责严格分离：
+| | README.md | AGENTS.md | docs/ |
+|:---|:---|:---|:---|
+| **读者** | 使用者 | 开发者 / AI Agent | 深入学习者 |
+| **核心问题** | "怎么用？" | "怎么写？不能怎么写？" | "为什么这样设计？" |
+| **判断标准** | 用户需要知道才能用框架 | 开发者需要知道才能写对代码 | 详细教程和实现细节 |
 
-| | README.md | AGENTS.md |
-|:---|:---|:---|
-| **读者** | **使用者**（用框架开发应用的人） | **开发者**（给框架写代码的人 / AI Agent） |
-| **核心问题** | "怎么用？" | "怎么写？" |
-| **语气** | 推销式、展示特性 | 约束式、规定规范 |
-| **内容性质** | API 用法、示例代码 | 架构原则、编码规范、禁止事项 |
-
-### README.md 应放的内容
-
-- 项目介绍、核心特性列表
-- 快速开始（安装、Hello World）
-- 组件库一览（有哪些可用）
-- API 用法示例（每个功能 3-5 行简洁示例）
-- 项目结构概览
-- 文档/示例链接
-
-**关键原则：告诉用户"能做什么"和"怎么用"，保持精简。**
-
-### AGENTS.md 应放的内容
-
-- 架构原则（分层约束、职责边界）
-- 编码规范（命名、参数顺序、property 定义）
-- 禁止事项（"严禁"、"不要"、"禁止"）
-- 设计决策（为什么这样设计）
-- 常见陷阱（容易犯的错和正确做法）
-- 内部约定（init_props 规范、Enum 内部存储规范、visible 代理模式）
-
-**关键原则：告诉开发者"必须怎么做"和"不能怎么做"，必须详尽。**
-
-### 不属于任何一份文档的内容
-
-- 详细教程（如响应式系统完整教程）→ 放 `docs/GUIDE_*.md`
-- 速查表（如路由 API 速查）→ 放 `docs/CHEATSHEET_*.md`
-- 内部实现细节（如 `_SIZE_CONFIG` 映射表）→ 只放 AGENTS.md，不放 README
-
-### 判断标准
-
-> **"用户需要知道这个才能用框架吗？"**
-> - 是 → README.md
-> - 否，但开发者需要知道才能写对代码 → AGENTS.md
-> - 都不需要，是深入教程 → docs/GUIDE_*.md
+> 详细教程 → `docs/GUIDE_*.md` | 速查表 → `docs/CHEATSHEET_*.md`
 
 ---
 
@@ -230,6 +221,8 @@ Window._on_paint()
 
 框架采用 **Flutter VSync 驱动模型** 实现动画与渲染的帧调度，确保动画流畅的同时不阻塞用户交互。
 
+> 完整教程（含代码示例、Flutter 对照、隐式动画内部原理）见 `docs/GUIDE_animation.md`。
+
 #### 8.1 整体架构
 
 ```
@@ -291,19 +284,7 @@ AnimationManager._ensure_running() → Window.request_repaint()
 └─────────────────────────────────────────────────────┘
 ```
 
-#### 8.3 与 Flutter 的对照
-
-| Flutter 概念 | tiny_gui 实现 | 作用 |
-|---|---|---|
-| `SchedulerBinding.scheduleFrame()` | `WindowManager.schedule_repaint(hwnd)` | 请求下一帧 |
-| `_hasScheduledFrame` | `Window._frame_scheduled` | 防止重复调度 |
-| VSync 信号 | `SetTimer` + `WM_TIMER` | 模拟 VSync 时序 |
-| `handleBeginFrame()` | `WM_TIMER` → `InvalidateRect` → `WM_PAINT` | 帧回调 |
-| 显示器刷新率 | `GetDeviceCaps(VREFRESH)` | 动态帧间隔 |
-| `Ticker` | `Animatable` | 动画驱动接口 |
-| `AnimationController` | `AnimationController` | 进度控制器 |
-
-#### 8.4 关键设计原则
+#### 8.3 关键设计原则
 
 - **VSync 驱动**：不立即重绘，而是等待下一个"VSync"（`WM_TIMER`），帧率由显示器刷新率决定
 - **先处理输入，再渲染**：`WM_TIMER` 是 Windows 最低优先级消息，用户输入事件（鼠标/键盘）总是先于动画帧处理
@@ -312,7 +293,7 @@ AnimationManager._ensure_running() → Window.request_repaint()
 - **动态帧间隔**：通过 `GetDeviceCaps(VREFRESH)` 查询显示器实际刷新率，自动适配 60Hz/120Hz/144Hz 等不同显示器
 - **Delta 钳制**：`AnimationManager._MAX_DELTA = 1/15`（~67ms），防止窗口拖拽/挂起恢复后的动画大跳跃
 
-#### 8.5 动画系统类图
+#### 8.4 动画系统类图
 
 ```
 Animatable (接口)
@@ -345,36 +326,7 @@ Tween (补间)
   └── ColorTween(begin, end) — 颜色插值
 ```
 
-#### 8.6 动画使用示例
-
-```python
-from tiny_gui.core.animation import AnimationController, Curves, Tween
-
-class Spinner(Component, Animatable):
-    def __init__(self):
-        self.controller = AnimationController(duration=1.0, curve=Curves.linear)
-        self.controller.repeat(times=0, auto_reverse=False)  # 无限重复
-
-    def on_mount(self):
-        window = self.get_root_window()
-        if window:
-            window.animation_manager.register(self)
-        self.controller.forward()
-
-    def is_animation_active(self) -> bool:
-        return self.controller.is_animation_active()
-
-    def on_animation_frame(self, frame):
-        self.controller.on_animation_frame(frame)
-        self.request_repaint()
-
-    def render(self, ctx):
-        progress = self.controller.value  # 0.0 ~ 1.0
-        angle = progress * 360
-        # 使用 angle 绘制旋转动画...
-```
-
-#### 8.7 一次性/重复定时器
+#### 8.5 一次性/重复定时器
 
 对于非动画的定时任务（如延迟操作、轮询），仍使用 `timer_manager`：
 
@@ -382,13 +334,13 @@ class Spinner(Component, Animatable):
 - **重复定时器**：`timer_manager.set_interval(callback, interval_ms)`
 - **主线程调度**：通过 `set_scheduler()` 将回调调度到主线程执行，避免 UI 更新的线程安全问题
 
-#### 8.8 隐式动画组件（Implicit Animations）
+#### 8.6 隐式动画组件（Implicit Animations）
 
 隐式动画是 Flutter 风格的核心动画模式：**属性变化时自动执行动画过渡，子组件对动画零感知**。
 
 与显式动画（需手动管理 `AnimationController`、实现 `Animatable` 接口）不同，隐式动画只需修改组件属性，动画自动触发。
 
-##### 8.8.1 可用组件
+##### 8.6.1 可用组件
 
 | 组件 | 动画属性 | 内部机制 | 帧回调 |
 |------|---------|---------|--------|
@@ -397,76 +349,7 @@ class Spinner(Component, Animatable):
 | `AnimatedScale` | `scale` | `Tween` 插值缩放 | `request_repaint()` |
 | `AnimatedContainer` | `width`, `height`, `color` | `Tween` + `ColorTween` | `request_layout()` |
 
-##### 8.8.2 使用示例
-
-```python
-from tiny_gui.ui.display.implicit_animations import (
-    AnimatedOpacity, AnimatedPositioned, AnimatedScale, AnimatedContainer,
-)
-
-# 透明度动画 — 子组件对动画零感知
-anim_opacity = AnimatedOpacity(
-    opacity=1.0, duration=0.5,
-    child=Text("Hello"),
-)
-anim_opacity.opacity = 0.3  # 自动从 1.0 动画过渡到 0.3
-
-# 位置动画
-anim_position = AnimatedPositioned(
-    left=0, top=0, duration=0.5,
-    child=Text("World"),
-)
-anim_position.left = 80  # 自动从 0 动画过渡到 80
-
-# 缩放动画
-anim_scale = AnimatedScale(
-    scale=1.0, duration=0.5,
-    child=Text("Scale"),
-)
-anim_scale.scale = 1.5  # 自动从 1.0 动画过渡到 1.5
-
-# 容器动画 — 尺寸变化时子组件每帧重新布局
-anim_container = AnimatedContainer(
-    width=100, height=40, color=(64, 158, 255), duration=0.5,
-    child=Text("Container"),
-)
-anim_container.width = 200   # 尺寸 + 颜色同时动画过渡
-anim_container.height = 60
-anim_container.color = (230, 162, 60)
-```
-
-##### 8.8.3 内部工作原理
-
-```
-属性 setter 被调用（如 anim.opacity = 0.3）
-       ↓
-比较新旧值，不同则：
-  1. 获取当前动画插值作为 Tween.begin
-  2. 新属性值作为 Tween.end
-  3. 创建新 Tween，绑定到 CurvedAnimation
-  4. AnimationController.reset() + forward()
-  5. AnimationManager 接管帧调度
-       ↓
-每帧 AnimationManager._process_frame(delta)：
-  → AnimationController 推进进度
-  → Tween 计算当前插值
-  → _on_animation_changed() 回调
-       ↓
-┌──────────────────────────────────────────────┐
-│ _on_animation_changed():                     │
-│                                              │
-│  AnimatedOpacity    → request_repaint()      │
-│  AnimatedPositioned → request_repaint()      │
-│  AnimatedScale      → request_repaint()      │
-│  AnimatedContainer  → request_layout()  ← ！ │
-│                                              │
-│  只有尺寸变化才需要重新布局子组件              │
-└──────────────────────────────────────────────┘
-       ↓
-render() 使用 _xxx_anim.value（当前帧插值）绘制
-```
-
-##### 8.8.4 设计原则
+##### 8.6.2 设计原则
 
 **原则 1：子组件零感知**
 
@@ -530,18 +413,7 @@ ctx.draw_rectangle(Rect(self.x, self.y, w, h), ...)
 ctx.draw_rectangle(Rect(self.x, self.y, self.width, self.height), ...)
 ```
 
-##### 8.8.5 与 Flutter 对照
-
-| 概念 | Flutter | tiny_gui |
-|------|---------|----------|
-| 动画触发 | `didUpdateWidget` 比较新旧属性 | property setter 比较新旧值 |
-| 值插值 | `Tween` / `ColorTween` | `Tween` / `ColorTween` |
-| 每帧更新 | `setState` → `build` → `layout` | `request_layout()` / `request_repaint()` |
-| 子组件感知 | 零感知 | 零感知 |
-| 布局期间防触发 | Widget 不可变，重建时自然区分 | `_layout_flag` 标记 |
-| 容器尺寸动画 | `Container` 用新约束 rebuild | `request_layout()` 重新布局子组件 |
-
-### 9. 事件处理流程
+### 9. 事件处理
 
 #### 9.1 Windows 消息到事件的转换
 
@@ -615,12 +487,6 @@ Windows 消息循环天然保证了事件处理的优先级：
 
 > `event_type` 支持单个 `EventType` 或 `Sequence[EventType]`（list/tuple），批量注册同一回调到多个事件类型。
 
-**关键规则：**
-- 任何阶段调用 `event.stop_propagation()` 都会停止后续所有传播
-- **MOUSE_ENTER / MOUSE_LEAVE 也遵循三阶段**（`handle_mouse_tracking` 已接入捕获/冒泡流程）
-- **拦截子组件交互应使用 `find_component_at`（hit-testing 层面）**，而非 `on(capture=True)`
-- `on()` 注册的回调在目标阶段和冒泡阶段都会触发，与 Web `addEventListener` 行为一致
-
 **事件拦截的两个层面：**
 
 | 拦截层面 | 机制 | 适用场景 | 对应框架 |
@@ -628,16 +494,13 @@ Windows 消息循环天然保证了事件处理的优先级：
 | **hit-testing** | 重写 `find_component_at` 返回自身 | Loading 遮罩、Modal 蒙层、禁用区域 | CSS `pointer-events`、Flutter `AbsorbPointer` |
 | **事件传播** | `on(capture=True)` + `stop_propagation()` | 全局快捷键、事件委托、条件性拦截 | DOM `addEventListener(capture:true)` |
 
-**实际应用 — Spinner 在 loading 时拦截子组件交互：**
-
 ```python
 # ✅ 正确：hit-testing 层面拦截（与 Flutter AbsorbPointer / CSS pointer-events 一致）
 def find_component_at(self, x, y):
     if not self.visible or not self.contains_point(x, y):
         return None
     if self._loading and self._child:
-        return self  # 事件不到达子组件
-    # 正常传递给子组件
+        return self
     if self._child:
         child_x = x - self._child.x
         child_y = y - self._child.y
@@ -647,52 +510,47 @@ def find_component_at(self, x, y):
     return self
 
 # ❌ 不推荐：用 on(capture=True) 拦截 Loading 交互
-# on(capture=True) 在事件传播阶段拦截，事件已经进入传播流程，效率更低
 self.on([EventType.MOUSE_DOWN, ...], lambda e: e.stop_propagation(), capture=True)
 ```
 
-### 10. Web 标准事件处理
+**关键规则：**
+- 任何阶段调用 `event.stop_propagation()` 都会停止后续所有传播
+- **MOUSE_ENTER / MOUSE_LEAVE 也遵循三阶段**
+- **拦截子组件交互应使用 `find_component_at`（hit-testing 层面）**，而非 `on(capture=True)`
+- `on()` 注册的回调在目标阶段和冒泡阶段都会触发，与 Web `addEventListener` 行为一致
 
-事件系统遵循 **Web DOM 事件标准**：
+#### 9.6 坐标系与事件对象
 
-#### 核心原则
+**统一坐标系：**
+- 所有鼠标事件的坐标（`event.mouse.x/y`）都是**相对于窗口客户区的逻辑像素**
+- 组件使用 `get_absolute_position()` 获取绝对位置，然后计算相对坐标
 
-1. **三阶段事件流**
-   - **捕获阶段**：Window → 父组件 → ... → 目标组件（`on(capture=True)` 注册）
-   - **目标阶段**：触发目标组件的事件回调（`on()` 注册）
-   - **冒泡阶段**：目标组件 → ... → 父组件 → Window（`on()` 注册，与 Web 一致）
+```python
+# ✅ 正确
+abs_x, abs_y = self.get_absolute_position()
+local_x = event.mouse.x - abs_x
 
-2. **统一坐标系**
-   - 所有鼠标事件的坐标（`event.mouse.x/y`）都是**相对于窗口客户区的逻辑像素**
-   - 组件使用 `get_absolute_position()` 获取绝对位置，然后计算相对坐标
+# ❌ 错误：self.x/y 是相对父组件的坐标，与 event.mouse 坐标系不匹配
+rel_x = event.mouse.x - self.x
+```
 
-   ```python
-   abs_x, abs_y = self.get_absolute_position()
-   local_x = event.mouse.x - abs_x
-   local_y = event.mouse.y - abs_y
-   ```
+- **禁止修改 `event.mouse` 或 `mouse_data`**，应自行计算本地坐标
 
-3. **事件对象属性**
-   - `event.target`：最初触发事件的组件（固定不变）
-   - `event.current_target`：当前正在处理事件的组件（随传播变化）
-   - `event.stop_propagation()`：停止事件传播（不可逆）
-   - `event.prevent_default()`：阻止默认行为（不影响传播）
-   - `event.is_stopped`：事件是否已被停止传播
+**事件对象属性：**
+- `event.target`：最初触发事件的组件（固定不变）
+- `event.current_target`：当前正在处理事件的组件（随传播变化）
+- `event.stop_propagation()`：停止事件传播（不可逆）
+- `event.prevent_default()`：阻止默认行为（不影响传播）
+- `event.is_stopped`：事件是否已被停止传播
 
-4. **最佳实践**
-   - 不要在组件中手动计算绝对坐标，使用 `get_absolute_position()`
-   - **禁止修改 `event.mouse` 或 `mouse_data`**，使用 `event.mouse.x/y` 配合 `get_absolute_position()` 自行计算本地坐标
-   - **拦截子组件交互应重写 `find_component_at`（hit-testing 层面）**，`on(capture=True)` 适用于事件拦截、全局快捷键等事件传播阶段需求
-   - 合理使用 `stop_propagation()`，只在确实需要时停止传播
-   - 捕获阶段用于拦截，`on()` 在目标阶段和冒泡阶段都会触发
+#### 9.7 相关文件
 
-5. **相关文件**
-   - `src/tiny_gui/ui/core.py` — Component 基类，`on()` API 定义
-   - `src/tiny_gui/ui/window.py` — Window 事件分发，`_dispatch_capturing` / `_dispatch_bubbling` 实现
-   - `src/tiny_gui/platform/events.py` — Event 基类，`stop_propagation` / `prevent_default` 定义
-   - `docs/GUIDE_event.md` — 事件处理完整教程
+- `src/tiny_gui/ui/core.py` — Component 基类，`on()` API 定义
+- `src/tiny_gui/ui/window.py` — Window 事件分发，`_dispatch_capturing` / `_dispatch_bubbling` 实现
+- `src/tiny_gui/platform/events.py` — Event 基类，`stop_propagation` / `prevent_default` 定义
+- `docs/GUIDE_event.md` — 事件处理完整教程
 
-### 11. 参数三层分类原则
+### 10. 参数三层分类原则
 
 组件参数按照**管理职责**分为三层，判断标准是：**框架代码是否需要读取该属性？**
 
@@ -865,7 +723,7 @@ self._enabled = enabled
 
 ---
 
-### 12. `init_props` 方法规范
+### 11. `init_props` 方法规范
 
 `init_props` 是基类提供的统一属性初始化入口，子类在 `super().__init__()` 之后调用。
 
@@ -957,7 +815,7 @@ class Rate(Component):
         self.init_props(size=size)
 ```
 
-### 13. Property 定义规范
+### 12. Property 定义规范
 
 组件必须为所有 `__init__` 参数提供对应的 property getter/setter，确保外部可以通过 `obj.prop` 访问。
 
@@ -988,7 +846,7 @@ def font_size(self) -> int:
     return self._SIZE_CONFIG[self._size]['font_size']
 ```
 
-### 14. 反馈组件的 visible 代理模式
+### 13. 反馈组件的 visible 代理模式
 
 Dialog、Drawer 等反馈组件内部持有 Modal/面板状态，需要将基类的 `visible` property 代理到内部状态：
 
@@ -1023,7 +881,7 @@ class Drawer(Component):
 - **setter 中必须检查 `_root_window` 是否存在**避免在初始化阶段调用 `request_repaint()` 失败
 - **`show()`/`hide()`/`close()` 方法**是语义化的操作入口，内部修改内部状态
 
-### 15. 数据节点类的 children 默认值规范
+### 14. 数据节点类的 children 默认值规范
 
 MenuItem、TreeNode 等数据节点类的 `children` 参数，默认值应为 `None` 而非 `[]`：
 
@@ -1043,7 +901,7 @@ self.children = children or []
 - 避免可变默认参数陷阱
 - 使用 `if item.children:` 判断时，`None` 和 `[]` 都是 falsy，行为一致
 
-### 16. `convert_enum` 字符串转换规则
+### 15. `convert_enum` 字符串转换规则
 
 `convert_enum` 支持以下字符串格式自动转换为枚举值：
 
@@ -1060,7 +918,7 @@ Notification(position="top_right")   # snake_case
 Notification(position=NotificationPosition.TOP_RIGHT)  # 枚举
 ```
 
-### 17. `DesignTokens.hex_to_rgb` 工具方法
+### 16. `DesignTokens.hex_to_rgb` 工具方法
 
 颜色转换统一使用 `DesignTokens.hex_to_rgb()`，禁止在组件中重复定义 `_hex_to_rgb`：
 
@@ -1082,176 +940,39 @@ def _hex_to_rgb(hex_color: str) -> tuple:
 
 ## 开发规范检查清单
 
-### 平台无关性
-- [ ] 组件中没有 `import ctypes` 等平台特定导入
-- [ ] 使用 `self.request_repaint()` 而非直接调用平台 API
-- [ ] 通过 renderer 或 window_manager 的抽象接口访问平台功能
+> 以下每项的详细规则和 ✅/❌ 示例见对应章节，此处仅列关键词供快速核对。
 
-### 职责分离
-- [ ] 文本对齐由组件计算，不是渲染器
-- [ ] 组件测量文本并计算精确位置
-- [ ] 渲染器只负责绘制到指定位置
-
-### 逻辑像素
-- [ ] 所有坐标和尺寸使用浮点数
-- [ ] 不在组件中进行 DPI 转换
-- [ ] 字体大小使用逻辑像素
-
-### 设计令牌
-- [ ] 颜色使用 `DesignTokens.colors.xxx` 属性访问
-- [ ] 字体大小使用 `DesignTokens.typography.FONT_SIZE_*`
-- [ ] 间距使用 `DesignTokens.spacing.SPACING_*`
-- [ ] 没有硬编码的颜色值、字体大小、间距等
-
-### 组件自治
-- [ ] 组件自己管理定时器（如果有）
-- [ ] 组件自己处理事件
-- [ ] Window 不依赖组件的具体实现
-
-### 鼠标坐标
-- [ ] 使用 `get_absolute_position()` 获取组件绝对位置
-- [ ] 将窗口坐标转换为本地坐标：`local_x = event.mouse.x - abs_x`
-- [ ] 不在组件中手动遍历父组件链计算绝对坐标
-- [ ] **禁止修改 `event.mouse` 或 `mouse_data`**，应自行计算本地坐标
-
-### Enum 枚举使用
-- [ ] 所有文本型参数使用 `Union[Enum, str]` 类型标注
-- [ ] 组件内部使用 `self._xxx` 存储枚举，通过 property 暴露
-- [ ] 构造器和 setter 中使用 `self.convert_enum()` 统一转换
-- [ ] 组件内部比较使用枚举（如 `self._type == ComponentType.PRIMARY`），不使用字符串
-- [ ] 新的枚举统一添加到 `src/tiny_gui/ui/enums.py`
-
-### 参数三层分类
-- [ ] `super().__init__(**kwargs)` 不传递业务参数
-- [ ] `padding` / `spacing` 由组件自己管理，不在基类中
-- [ ] `enabled` 使用基类属性，不在子类中定义 `_enabled`
-- [ ] 样式覆盖参数默认值为 `None`，由 property 从 DesignTokens / `_SIZE_CONFIG` 取
-- [ ] `_SIZE_CONFIG` 中不硬编码数值，使用 DesignTokens
-- [ ] 构造器参数按约定顺序排列（基类 → 通用 → 样式 → 私有 → 行为 → 子组件）
-
-### init_props 使用
-- [ ] `init_props` 只传有 property 定义的参数
-- [ ] 有依赖关系的属性直接赋值，不通过 `init_props`
-- [ ] setter 中有条件判断的属性直接赋值内部变量，不通过 `init_props`
-- [ ] 与 Python 内建同名的参数（`max`、`min`、`type`）直接赋值，不通过 `init_props`
-
-### Property 定义
-- [ ] 每个构造器参数都有对应的 property getter/setter
-- [ ] property setter 调用 `request_repaint()` 或 `request_layout()` 触发更新
-- [ ] 枚举类型 property 使用 `convert_enum` 统一转换
-- [ ] 样式覆盖 property 使用 `None` 表示"使用默认值"
-
-### 颜色转换
-- [ ] 使用 `DesignTokens.hex_to_rgb()` 转换十六进制颜色
-- [ ] 使用 `DesignTokens.colors.to_rgb()` 转换颜色名称
-- [ ] 不在组件中重复定义 `_hex_to_rgb` 方法
-
-### 数据节点类
-- [ ] `children` 参数默认值为 `None`，不是 `[]`
-- [ ] 使用 `if item.children:` 判断时，`None` 和 `[]` 行为一致
-
-### 反馈组件 visible
-- [ ] 重写 `visible` property 代理到内部面板状态
-- [ ] `visible` setter 中用 `hasattr` 检查避免初始化阶段 `AttributeError`
-- [ ] `visible` setter 中检查 `_root_window` 存在后才调用 `request_repaint()`
-- [ ] 提供 `show()`/`hide()`/`close()` 语义化方法
+| 类别 | 检查项 | 详见 |
+|:-----|:-------|:-----|
+| 平台无关性 | 无平台特定导入；通过抽象接口访问平台功能；用 `request_repaint()` | §7 |
+| 职责分离 | 组件计算对齐和位置，渲染器只负责绘制 | §1 |
+| 逻辑像素 | 所有坐标/尺寸使用浮点数，不在组件中做 DPI 转换 | §2 |
+| 设计令牌 | 颜色/字体/间距通过 `DesignTokens` 获取，无硬编码值 | §6 |
+| 组件自治 | 组件自管理定时器和事件，Window 不依赖组件具体实现 | §3 |
+| 鼠标坐标 | 用 `get_absolute_position()` 计算本地坐标；**禁止修改 `event.mouse`** | §9 |
+| Enum 枚举 | 参数用 `Union[Enum, str]`，内部用 `convert_enum()` 转换，比较用枚举 | §15 + Enum 规范章 |
+| 参数三层分类 | `super().__init__(**kwargs)` 不传业务参数；`enabled` 用基类属性；样式默认 `None` | §10 |
+| init_props | 只传有 property 的参数；有依赖/条件判断/内建同名的参数直接赋值 | §11 |
+| Property 定义 | 每个构造器参数有对应 property；setter 调用 `request_repaint()`/`request_layout()` | §12 |
+| 颜色转换 | 用 `DesignTokens.hex_to_rgb()` / `colors.to_rgb()`，禁止重复定义 `_hex_to_rgb` | §16 |
+| 数据节点类 | `children` 默认 `None`，不是 `[]` | §14 |
+| 反馈组件 visible | 重写 `visible` property 代理内部状态；setter 中 `hasattr` + `_root_window` 检查 | §13 |
 
 ---
 
-## 常见错误
+## 常见陷阱速查
 
-### 坐标系不匹配
+> 以下陷阱在各架构原则章节中已有 ✅/❌ 示例，此处仅列关键词便于快速检索。
 
-```python
-# 错误：self.x/y 是相对于父组件的坐标，event.mouse.x/y 是窗口坐标
-rel_x = event.mouse.x - self.x  # 坐标系不匹配！
-
-# 正确：使用 get_absolute_position() 获取绝对位置
-abs_x, abs_y = self.get_absolute_position()
-rel_x = event.mouse.x - abs_x  # 都是窗口坐标，可以相减
-```
-
-### 硬编码颜色
-
-```python
-# 错误
-color = Color.from_rgb(64, 158, 255)
-
-# 正确
-color_hex = DesignTokens.colors.primary
-rgb = DesignTokens.colors.to_rgb(color_hex)
-color = Color.from_tuple(rgb)
-```
-
-### 平台相关代码
-
-```python
-# 错误
-import ctypes
-user32.InvalidateRect(hwnd, None, False)
-
-# 正确
-self.request_repaint()
-```
-
-### init_props 传了没有 property 的参数
-
-```python
-# 错误：Rate 没有 max property，setattr 会创建 self.max 而非 self._max
-self.init_props(max=max_count, value=value)
-# 后续 self._max → AttributeError
-
-# 正确：直接赋值内部变量
-import builtins
-self._max = builtins.max(1, max_count)
-self._value = builtins.max(0, min(value, self._max))
-self.init_props(size=size)
-```
-
-### init_props 中参数名覆盖 Python 内建
-
-```python
-# 错误：init_props(max=...) 中 max 覆盖了内建 max()
-self.init_props(max=max(1, max_count))  # NameError: max is not callable
-
-# 正确：直接赋值，用 builtins.max
-import builtins
-self._max = builtins.max(1, max_count)
-```
-
-### 反馈组件初始化阶段调用 request_repaint
-
-```python
-# 错误：基类 __init__ 执行 self.visible = True，触发 setter 调用 request_repaint
-# 但此时 _root_window 还未初始化 → AttributeError
-@visible.setter
-def visible(self, value):
-    self._drawer_visible = value
-    self.request_repaint()  # AttributeError: '_root_window' not set
-
-# 正确：setter 中检查 _root_window 是否存在
-@visible.setter
-def visible(self, value):
-    if hasattr(self, '_drawer_visible') and self._drawer_visible != value:
-        self._drawer_visible = value
-        if hasattr(self, '_root_window'):
-            self.request_repaint()
-    elif not hasattr(self, '_drawer_visible'):
-        self._drawer_visible = value
-```
-
-### 组件中重复定义 _hex_to_rgb
-
-```python
-# 错误：每个组件都定义自己的 _hex_to_rgb
-@staticmethod
-def _hex_to_rgb(hex_color: str) -> tuple:
-    hex_color = hex_color.lstrip('#')
-    return (int(hex_color[0:2], 16), int(hex_color[2:4], 16), int(hex_color[4:6], 16))
-
-# 正确：使用 DesignTokens 统一工具方法
-rgb = DesignTokens.hex_to_rgb('#409EFF')
-```
+| 陷阱 | 关键词 | 详见 |
+|:-----|:-------|:-----|
+| 坐标系不匹配 | `self.x/y` 是相对坐标，`event.mouse.x/y` 是窗口坐标，必须用 `get_absolute_position()` | §9 |
+| 硬编码颜色 | 禁止 `Color.from_rgb(64, 158, 255)`，用 `DesignTokens` | §6、§16 |
+| 平台相关代码 | 禁止 `import ctypes` 直接调用系统 API，用 `request_repaint()` | §7 |
+| init_props 传无 property 参数 | `setattr` 创建实例属性而非触发 setter → 后续 property 访问失败 | §11 |
+| init_props 覆盖内建 | `max`/`min`/`type` 覆盖 Python 内建函数 → `NameError` | §11 |
+| 初始化阶段 request_repaint | `_root_window` 未初始化时调用 → `AttributeError` | §13 |
+| 重复定义 _hex_to_rgb | 使用 `DesignTokens.hex_to_rgb()`，禁止组件内重复定义 | §16 |
 
 ---
 
@@ -1276,6 +997,8 @@ from tiny_gui.ui import ComponentType, ComponentSize
 ```
 
 ### 全部可用枚举一览
+
+> ⚠️ 以下列表可能滞后，以 `src/tiny_gui/ui/enums.py` 源码为准。
 
 | 类别 | 枚举 | 取值 | 适用组件 |
 |:---|:---|:---|:---|
@@ -1375,7 +1098,7 @@ _SIZE_CONFIG = {
 }
 ```
 
-**当前映射值：**
+**当前映射值（以 DesignTokens 源码为准）：**
 
 | ComponentSize | height | font_size | padding_x |
 |:---|:---|:---|:---|
@@ -1405,24 +1128,3 @@ class Text(Component):
 - 只在需要清理缓存时重写，不要在 `on_property_update` 中执行副作用
 
 ---
-
-## 重构记录
-
-### 焦点管理重构 (v0.2.0)
-
-- **变更前**：使用全局单例 `FocusManager`，平台层直接操作焦点状态
-- **变更后**：每个 `Window` 实例拥有独立的 `FocusManager`
-- **收益**：
-  1. 解耦了平台层与 UI 逻辑
-  2. 为多窗口应用奠定了基础
-  3. 提高了单元测试的可执行性（可独立测试 Window 的焦点行为）
-
-### 帧调度重构 (v0.3.0)
-
-- **变更前**：`schedule_repaint` 使用 `PostMessage` 发送自定义消息，动画帧与用户事件在消息队列中竞争，导致界面卡死
-- **变更后**：采用 Flutter VSync 驱动模型，使用 `SetTimer` + `WM_TIMER` 模拟 VSync
-- **收益**：
-  1. 动画不再阻塞用户交互（`WM_TIMER` 最低优先级）
-  2. 帧率自动适配显示器刷新率（60Hz/120Hz/144Hz）
-  3. One-shot 定时器防止帧堆积
-  4. `_frame_scheduled` 标志防止重复调度
