@@ -84,6 +84,8 @@ class Match(Component):
                     self._destroy_children()
                     if matched_children:
                         self._create_children(matched_children)
+                    else:
+                        self.request_layout()
 
             self._cleanup_fn = create_effect(update_branch)
             update_branch()
@@ -129,7 +131,6 @@ class Match(Component):
                 self._children.remove(child)
 
         self._current_children.clear()
-        self.request_layout()
 
     def mount(self):
         super().mount()
@@ -141,6 +142,7 @@ class Match(Component):
         if self._cleanup_fn:
             self._cleanup_fn()
         self._destroy_children()
+        self.request_layout()
         super().unmount()
 
     @property
