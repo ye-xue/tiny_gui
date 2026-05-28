@@ -110,6 +110,74 @@ def _get_text(self):
 - 需要响应信号变化的展示，使用 `Text(text=lambda: f"值: {signal()}")` 或 Computed。
 - 不要在 demo 中将普通 `lambda` 作为组件的动态属性值。
 
+#### 严禁组件自行处理响应式订阅
+
+**核心原则：组件不得导入 `is_reactive` 或 `create_effect`，不得自行判断和创建响应式订阅。**
+
+所有响应式绑定的判断和处理**必须**只由父类 `init_props()` → `_setup_reactive_subscriptions()` → `bind()` 中央管道完成。组件内部只接收最终解析后的普通值。
+
+```
+                      ┌─── 只存在于 core/binding.py ───┐
+                      │                                 │
+init_props(options=my_signal)                          │
+  → _setup_reactive_subscriptions(kwargs)              │
+    → is_reactive(value)?  ← 只在这里做一次判断         │
+      Yes → bind(self, prop=value)  ← create_effect 订阅
+      No  → setattr(self, prop, value)  → property setter
+                      │                                 │
+                      └─────────────────────────────────┘
+                              ↓
+          组件 property setter 收到的是纯值（list / bool / str）
+          无需关心它来自信号还是静态赋值
+```
+
+```python
+# ✅ 正确：组件零感知，响应式逻辑全在 init_props 管道中
+class Select(Component):
+    def __init__(self, options=None, value=None, **kwargs):
+        super().__init__(**kwargs)
+        self._selected_label = ""
+        self._on_change = on_change
+        # 所有业务属性和响应式绑定统一走 init_props
+        self.init_props(options=options, value=value, placeholder=placeholder)
+
+    @options.setter
+    def options(self, val):
+        self._options = self._normalize_options(val)  # val 已是纯 list
+        self.request_layout()
+
+# ❌ 错误：组件自行 import is_reactive 并判断
+from ...core.reactive import is_reactive
+
+class Select(Component):
+    def __init__(self, options=None, **kwargs):
+        if is_reactive(options):              # ❌ 组件不应做这个判断
+            self._options = options()
+            self._raw_signal = options         # ❌ 组件不应持有信号引用
+            self.create_effect(lambda: ...)    # ❌ 组件不应调用 create_effect
+        else:
+            self._options = options
+
+    @options.setter
+    def options(self, val):
+        if is_reactive(val):                  # ❌ setter 也不应做此判断
+            ...
+```
+
+**禁止清单：**
+
+| 禁止行为 | 说明 |
+|:---|:---|
+| `from ...core.reactive import is_reactive` | 组件不应导入响应式判断函数 |
+| `if is_reactive(value):` | 只有 `core/binding.py` 可以做这个判断 |
+| `self.create_effect(...)` | 只有 `core/binding.py` 可以创建响应式订阅 |
+| `self._raw_xxx_signal = signal` | 组件不应持有原始信号引用 |
+| `self._reactive_xxx = True` | 组件不应追踪"是否响应式"的状态 |
+
+**唯一例外：控制流组件（Match / Show）**
+
+`Match` 和 `Show` 的直接子组件列表随响应式条件变化而**增删重建**，这是框架级的行为，不属于普通组件的属性绑定范畴。这两个组件的响应式子组件重建使用 `create_effect` 是正确的。
+
 ### 5. Flutter 风格两阶段约束驱动布局
 
 采用 **纯 Flutter 风格的约束驱动布局系统**，遵循黄金规则：
