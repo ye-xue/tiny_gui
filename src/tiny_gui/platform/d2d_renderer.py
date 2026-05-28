@@ -678,12 +678,12 @@ def d2d_sink_add_line(sink, point):
 
 def d2d_sink_add_arc(sink, arc):
     _call_com(sink, VTable.ID2D1GeometrySink.AddArc,
-              [c_void_p, D2D1_ARC_SEGMENT], arc)
+              [c_void_p, POINTER(D2D1_ARC_SEGMENT)], byref(arc))
 
 
 def d2d_sink_add_bezier(sink, bezier):
     _call_com(sink, VTable.ID2D1GeometrySink.AddBezier,
-              [c_void_p, D2D1_BEZIER_SEGMENT], bezier)
+              [c_void_p, POINTER(D2D1_BEZIER_SEGMENT)], byref(bezier))
 
 
 def d2d_sink_close(sink):

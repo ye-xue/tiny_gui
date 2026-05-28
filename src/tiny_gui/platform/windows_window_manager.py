@@ -9,6 +9,7 @@ import ctypes
 import os
 import queue
 import logging
+import sys
 from ctypes import wintypes, windll, byref, Structure, c_int, c_uint, c_void_p, CFUNCTYPE, cast, c_wchar_p, POINTER, c_ushort, c_ulong, c_ubyte, c_long, sizeof, addressof
 from typing import Any, Callable, List, Optional
 
@@ -212,12 +213,23 @@ user32.SetWindowPos.argtypes = [
 ]
 user32.SetWindowPos.restype = wintypes.BOOL
 
-# ✅ 设置 GetWindowLongPtrW/SetWindowLongPtrW（64位兼容）
-# 注意：GWL_EXSTYLE 返回的是 DWORD（32位），但使用 Ptr 版本确保地址安全
-user32.GetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int]
-user32.GetWindowLongPtrW.restype = ctypes.c_longlong
-user32.SetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_longlong]
-user32.SetWindowLongPtrW.restype = ctypes.c_longlong
+# ✅ 设置 GetWindowLong/SetWindowLong（32位/64位兼容）
+# 64位系统使用 Ptr 版本，32位系统使用普通版本
+_is_64bit = sys.maxsize > 2**32
+if _is_64bit:
+    _GetWindowLong = user32.GetWindowLongPtrW
+    _GetWindowLong.argtypes = [wintypes.HWND, ctypes.c_int]
+    _GetWindowLong.restype = ctypes.c_longlong
+    _SetWindowLong = user32.SetWindowLongPtrW
+    _SetWindowLong.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_longlong]
+    _SetWindowLong.restype = ctypes.c_longlong
+else:
+    _GetWindowLong = user32.GetWindowLongW
+    _GetWindowLong.argtypes = [wintypes.HWND, ctypes.c_int]
+    _GetWindowLong.restype = ctypes.c_long
+    _SetWindowLong = user32.SetWindowLongW
+    _SetWindowLong.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_long]
+    _SetWindowLong.restype = ctypes.c_long
 
 # ✅ 设置其他常用函数的 argtypes
 user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.c_void_p]
@@ -660,8 +672,7 @@ class WindowsWindowManager(IWindowManager):
         Returns:
             如果窗口最小化返回 True，否则返回 False
         """
-        # 使用 GetWindowLong 获取窗口样式
-        style = user32.GetWindowLongPtrW(window_handle, GWL_STYLE)
+        style = _GetWindowLong(window_handle, GWL_STYLE)
         return (style & WS_MINIMIZE) != 0
 
     def is_window_maximized(self, window_handle: Any) -> bool:
@@ -675,7 +686,7 @@ class WindowsWindowManager(IWindowManager):
             如果窗口最大化返回 True，否则返回 False
         """
         # 使用 GetWindowLong 获取窗口样式
-        style = user32.GetWindowLongPtrW(window_handle, GWL_STYLE)
+        style = _GetWindowLong(window_handle, GWL_STYLE)
         return (style & WS_MAXIMIZE) != 0
 
     def enter_fullscreen(self, window_handle: Any):
@@ -691,8 +702,8 @@ class WindowsWindowManager(IWindowManager):
             return
 
         # 保存当前窗口状态
-        style = user32.GetWindowLongPtrW(window_handle, GWL_STYLE)
-        ex_style = user32.GetWindowLongPtrW(window_handle, GWL_EXSTYLE)
+        style = _GetWindowLong(window_handle, GWL_STYLE)
+        ex_style = _GetWindowLong(window_handle, GWL_EXSTYLE)
 
         rect = wintypes.RECT()
         user32.GetWindowRect(window_handle, byref(rect))
@@ -716,8 +727,8 @@ class WindowsWindowManager(IWindowManager):
         # 第1步：移除窗口装饰样式，只保留 WS_POPUP
         logger.debug("Fullscreen step 1: Setting WS_POPUP style")
         new_style = 0x80000000  # WS_POPUP
-        user32.SetWindowLongPtrW(window_handle, GWL_STYLE, new_style)
-        user32.SetWindowLongPtrW(window_handle, GWL_EXSTYLE, 0)
+        _SetWindowLong(window_handle, GWL_STYLE, new_style)
+        _SetWindowLong(window_handle, GWL_EXSTYLE, 0)
 
         # 第2步：设置窗口位置和大小为整个屏幕，并置顶
         logger.debug("Fullscreen step 2: Setting fullscreen position")
@@ -792,8 +803,8 @@ class WindowsWindowManager(IWindowManager):
 
             # 第3步：现在恢复窗口样式
             logger.debug("Exit fullscreen step 3: Restoring window styles")
-            user32.SetWindowLongPtrW(window_handle, GWL_STYLE, state['style'])
-            user32.SetWindowLongPtrW(
+            _SetWindowLong(window_handle, GWL_STYLE, state['style'])
+            _SetWindowLong(
                 window_handle, GWL_EXSTYLE, state['ex_style'])
 
             # 第4步：再次设置位置和大小（确保生效）
@@ -863,12 +874,12 @@ class WindowsWindowManager(IWindowManager):
 
         try:
             # 获取当前扩展样式
-            ex_style = user32.GetWindowLongPtrW(window_handle, GWL_EXSTYLE)
+            ex_style = _GetWindowLong(window_handle, GWL_EXSTYLE)
 
             # 添加 WS_EX_LAYERED 样式（如果还没有）
             if not (ex_style & WS_EX_LAYERED):
-                user32.SetWindowLongPtrW(window_handle, GWL_EXSTYLE,
-                                      ex_style | WS_EX_LAYERED)
+                _SetWindowLong(window_handle, GWL_EXSTYLE,
+                               ex_style | WS_EX_LAYERED)
 
             # 设置透明度 (0-255)
             alpha = int(opacity * 255)
@@ -926,7 +937,7 @@ class WindowsWindowManager(IWindowManager):
         设置窗口置顶
 
         参考 Qt 和 Microsoft PowerToys 的实现：
-        1. 先显式设置/清除 WS_EX_TOPMOST 扩展样式（通过 SetWindowLongPtrW）
+        1. 先显式设置/清除 WS_EX_TOPMOST 扩展样式（通过 _SetWindowLong）
         2. 再调用 SetWindowPos 调整 Z-order
 
         Args:
@@ -935,12 +946,12 @@ class WindowsWindowManager(IWindowManager):
         """
         WS_EX_TOPMOST = 0x00000008
 
-        ex_style = user32.GetWindowLongPtrW(window_handle, GWL_EXSTYLE)
+        ex_style = _GetWindowLong(window_handle, GWL_EXSTYLE)
         if topmost:
             ex_style |= WS_EX_TOPMOST
         else:
             ex_style &= ~WS_EX_TOPMOST
-        user32.SetWindowLongPtrW(window_handle, GWL_EXSTYLE, ex_style)
+        _SetWindowLong(window_handle, GWL_EXSTYLE, ex_style)
 
         hwnd_insert_after = HWND_TOPMOST if topmost else HWND_NOTOPMOST
 
@@ -969,7 +980,7 @@ class WindowsWindowManager(IWindowManager):
             如果窗口置顶返回 True，否则返回 False
         """
         try:
-            ex_style = user32.GetWindowLongPtrW(window_handle, GWL_EXSTYLE)
+            ex_style = _GetWindowLong(window_handle, GWL_EXSTYLE)
             # WS_EX_TOPMOST = 0x00000008
             return (ex_style & 0x00000008) != 0
         except Exception as e:
@@ -997,7 +1008,7 @@ class WindowsWindowManager(IWindowManager):
         WS_MINIMIZEBOX = 0x00020000
         WS_MAXIMIZEBOX = 0x00010000
 
-        current_style = user32.GetWindowLongPtrW(window_handle, GWL_STYLE)
+        current_style = _GetWindowLong(window_handle, GWL_STYLE)
 
         if visible:
             # 恢复标题栏：添加 WS_OVERLAPPEDWINDOW 的所有组成部分
@@ -1009,7 +1020,7 @@ class WindowsWindowManager(IWindowManager):
             new_style |= WS_THICKFRAME  # 确保可调整大小
             self._title_bar_visible[window_handle] = False
 
-        user32.SetWindowLongPtrW(window_handle, GWL_STYLE, new_style)
+        _SetWindowLong(window_handle, GWL_STYLE, new_style)
 
         # 通知 Windows 窗口框架已改变，需要重新计算非客户区
         # SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_FRAMECHANGED | SWP_NOACTIVATE
@@ -1043,7 +1054,7 @@ class WindowsWindowManager(IWindowManager):
         # 默认认为标题栏可见（标准窗口样式）
         WS_CAPTION = 0x00C00000
         try:
-            style = user32.GetWindowLongPtrW(window_handle, GWL_STYLE)
+            style = _GetWindowLong(window_handle, GWL_STYLE)
             return (style & WS_CAPTION) != 0
         except Exception as e:
             logger.error("Error checking title bar visibility: %s", e)
