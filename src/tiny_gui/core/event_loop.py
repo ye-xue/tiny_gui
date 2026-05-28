@@ -269,5 +269,20 @@ class EventLoop:
                 self._running = False
 
 
-# 全局事件循环实例
+# 当前活跃的事件循环 — 由 Window.run() 自动注册
+# run_in_background() 不传 event_loop 时自动发现并使用它
+_active_event_loop = None
+
+
+def _set_active_event_loop(loop):
+    global _active_event_loop
+    _active_event_loop = loop
+
+
+def get_active_event_loop():
+    global _active_event_loop
+    return _active_event_loop
+
+
+# 全局事件循环实例（兜底，向后兼容）
 event_loop = EventLoop()

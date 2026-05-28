@@ -45,7 +45,6 @@ def create_demo_window():
             fn=fetch_data,
             on_complete=lambda data: (set_status1("完成"), set_result1(data)),
             on_error=lambda e: (set_status1("失败"), set_result1(str(e))),
-            event_loop=window.event_loop,
         )
 
     loading1 = create_computed(lambda: status1() == "加载中...")
@@ -77,7 +76,6 @@ def create_demo_window():
             fn=lambda t: long_task(t),
             on_complete=on_complete,
             pass_task=True,
-            event_loop=window.event_loop,
         )
         _task_holder[0] = task
 
@@ -109,7 +107,6 @@ def create_demo_window():
             fn=lambda: (time.sleep(1), "操作成功！")[1],
             on_complete=lambda r: (set_status3("成功"), set_error3(r)),
             on_error=lambda e: (set_status3("失败"), set_error3(str(e))),
-            event_loop=window.event_loop,
         )
 
     def on_fail():
@@ -119,7 +116,6 @@ def create_demo_window():
             fn=lambda: (_ for _ in ()).throw(ValueError("模拟的后台任务错误")),
             on_complete=lambda r: (set_status3("成功"), set_error3(r)),
             on_error=lambda e: (set_status3("失败"), set_error3(f"错误: {e}")),
-            event_loop=window.event_loop,
         )
 
     def on_random():
@@ -136,7 +132,6 @@ def create_demo_window():
             fn=risky_task,
             on_complete=lambda r: (set_status3("成功"), set_error3(r)),
             on_error=lambda e: (set_status3("失败"), set_error3(f"错误: {e}")),
-            event_loop=window.event_loop,
         )
 
     loading3 = create_computed(lambda: status3() == "执行中...")
@@ -151,7 +146,6 @@ def create_demo_window():
             fn=lambda: (time.sleep(3), "任务结果数据")[1],
             on_complete=lambda r: set_status4(f"完成: {r}"),
             on_error=lambda e: set_status4(f"失败: {e}"),
-            event_loop=window.event_loop,
         )
 
     def on_check_state():
@@ -215,7 +209,6 @@ def create_demo_window():
             ),
             on_error=lambda e: (set_status5("失败"), set_cpu_result(str(e))),
             pass_task=True,
-            event_loop=window.event_loop,
         )
         _task_holder2[0] = task
 

@@ -282,7 +282,9 @@ class Window(Component):
         
         # ✅ 每个窗口有自己独立的事件循环和定时器管理器
         from ..core import EventLoop, TimerManager
+        from ..core.event_loop import _set_active_event_loop
         self.event_loop = EventLoop()
+        _set_active_event_loop(self.event_loop)
         self.timer_manager = TimerManager()
         
         # ✅ 设置定时器调度器，使用本窗口的事件循环
