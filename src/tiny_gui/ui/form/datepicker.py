@@ -99,7 +99,7 @@ class DatePicker(Component):
         self._placeholder = value
         self.request_repaint()
 
-    INPUT_H = 32
+    INPUT_H = DesignTokens.size.HEIGHT_DEFAULT
     PANEL_H = 32 + 24 + 28 * 6 + 8
     GAP = 4
 
@@ -250,7 +250,7 @@ class DatePicker(Component):
         self.request_repaint()
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        return (240, 32)
+        return (240, DesignTokens.size.HEIGHT_DEFAULT)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         pref_w, pref_h = self.get_preferred_size()

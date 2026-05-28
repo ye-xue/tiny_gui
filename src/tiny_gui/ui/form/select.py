@@ -77,21 +77,21 @@ class Select(Component):
 
     _SIZE_CONFIG = {
         ComponentSize.SMALL: {
-            'height': 28,
+            'height': DesignTokens.size.HEIGHT_SMALL,
             'font_size': DesignTokens.typography.FONT_SIZE_SM,
-            'item_height': 28,
+            'item_height': 24,
             'max_visible_items': 6,
         },
         ComponentSize.DEFAULT: {
-            'height': 36,
+            'height': DesignTokens.size.HEIGHT_DEFAULT,
             'font_size': DesignTokens.typography.FONT_SIZE_BASE,
-            'item_height': 34,
+            'item_height': 30,
             'max_visible_items': 6,
         },
         ComponentSize.LARGE: {
-            'height': 44,
+            'height': DesignTokens.size.HEIGHT_LARGE,
             'font_size': DesignTokens.typography.FONT_SIZE_MD,
-            'item_height': 40,
+            'item_height': 36,
             'max_visible_items': 6,
         }
     }
