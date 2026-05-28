@@ -137,32 +137,34 @@ class EventLoop:
             except Exception as e:
                 logger.error("[EVENT LOOP] Wake function error: %s", e)
     
-    def process_events(self):
+    def process_events(self, max_batch: int = 64):
         """
-        处理事件队列中的所有事件（按优先级顺序）
+        处理事件队列中的事件（按优先级顺序）
         
         应该在主线程的消息循环中定期调用
         高优先级的任务会先于低优先级的任务执行
         同优先级的任务按照FIFO顺序执行
         
+        Args:
+            max_batch: 单次处理的最大事件数量，防止长时间阻塞消息泵。
+                       超过此数量后剩余事件将在下一次调用中处理。
+                       默认 64，能处理正常负载同时保证 UI 响应性。
+        
         Returns:
             处理的事件数量
         """
         count = 0
-        while True:
+        while count < max_batch:
             try:
                 with self._lock:
                     if not self._task_queue:
                         break
-                    # 从最小堆中弹出优先级最高的任务
                     task = heapq.heappop(self._task_queue)
                 
-                # 执行任务回调
                 task.callback()
                 count += 1
                 self._processed_count += 1
             except IndexError:
-                # 队列为空
                 break
             except Exception as e:
                 logger.error("[EVENT LOOP] Error processing event: %s", e)
@@ -249,8 +251,19 @@ class EventLoop:
                 if not should_continue:
                     break
                 
-                # 第2步：处理所有待处理的UI回调（定时器、响应式等）
-                count = self.process_events()
+                # 第2步：分批处理UI回调，防止长时间阻塞消息泵
+                while True:
+                    count = self.process_events()
+                    # 如果还有待处理事件，主动唤醒消息泵继续处理
+                    # 这样既能快速处理大量事件，又不会因为阻塞 GetMessageW 而卡顿
+                    with self._lock:
+                        has_pending = bool(self._task_queue)
+                    if not has_pending:
+                        break
+                    if self._platform_wake_func:
+                        self._platform_wake_func()
+                    # 处理完唤醒消息后继续下一批
+                    self._platform_message_pump()
         finally:
             with self._lock:
                 self._running = False
