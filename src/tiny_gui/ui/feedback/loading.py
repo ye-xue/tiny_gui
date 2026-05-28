@@ -71,10 +71,12 @@ class Spinner(Component, Animatable):
         self._child = child
         if child:
             child.parent = self
-        
-        self._loading = loading
+
         self._overlay_opacity = overlay_opacity
-        
+
+        # ✅ 设置加载状态的默认值，init_props 会通过 setter 设置最终值并处理响应式订阅
+        self._loading = False
+
         # 动画状态
         self._animation_frame = 0  # 当前旋转角度（0-359度）
         self._animation_active = False  # 动画是否激活
@@ -84,6 +86,8 @@ class Spinner(Component, Animatable):
             [EventType.MOUSE_ENTER, EventType.MOUSE_LEAVE],
             lambda e: self._handle_cursor(e)
         )
+
+        self.init_props(loading=loading)
 
     @property
     def size(self) -> int:
@@ -116,7 +120,6 @@ class Spinner(Component, Animatable):
     def loading(self, value: bool):
         if self._loading != value:
             self._loading = value
-            # 如果loading状态改变，更新动画状态
             if value and self._child:
                 self._start_animation()
             elif not value:
@@ -135,13 +138,9 @@ class Spinner(Component, Animatable):
 
     def on_mount(self):
         """组件挂载时自动启动动画"""
-        if self._child and self._loading and not self._animation_active:
+        should_animate = self._loading if self._child else True
+        if should_animate and not self._animation_active:
             self._start_animation()
-        elif not self._child and not self._animation_active:
-            self._animation_active = True
-            window = self.get_root_window()
-            if window and hasattr(window, 'animation_manager'):
-                window.animation_manager.register(self)
     
     def on_unmount(self):
         """组件卸载时自动停止动画"""
@@ -152,10 +151,10 @@ class Spinner(Component, Animatable):
         """启动动画"""
         if self._animation_active:
             return
-        
-        self._animation_active = True
+
         window = self.get_root_window()
         if window and hasattr(window, 'animation_manager'):
+            self._animation_active = True
             window.animation_manager.register(self)
     
     def _stop_animation(self):
@@ -250,9 +249,10 @@ class Spinner(Component, Animatable):
             overlay_color = Color(255, 255, 255, int(255 * self._overlay_opacity))
             context.draw_rectangle(overlay_rect, overlay_color)
 
-            spinner_x = abs_x + (self.width - self._size) / 2
-            spinner_y = abs_y + (self.height - self._size) / 2
-            circle_rect = Rect(spinner_x, spinner_y, self._size, self._size)
+            display_size = min(self._size, self.width, self.height)
+            spinner_x = abs_x + (self.width - display_size) / 2
+            spinner_y = abs_y + (self.height - display_size) / 2
+            circle_rect = Rect(spinner_x, spinner_y, display_size, display_size)
 
             arc_color_rgb = DesignTokens.colors.to_rgb(self._color)
             arc_color = Color(*arc_color_rgb)

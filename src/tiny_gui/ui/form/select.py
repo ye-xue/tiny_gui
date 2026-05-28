@@ -5,7 +5,6 @@ Select 下拉选择组件
 
 from typing import Optional, Callable, List, Tuple, Union, Any
 from ..core import Component, BoxConstraints
-from ...core.reactive import is_reactive
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
@@ -149,19 +148,7 @@ class Select(Component):
 
     @options.setter
     def options(self, val):
-        if is_reactive(val):
-            # ✅ 响应式选项：解包初始值并创建自动订阅
-            self._options = self._normalize_options(val() or [])
-            self._raw_options_signal = val
-            self._reactive_options = True
-            raw = val
-            self.create_effect(
-                lambda: setattr(self, 'options', raw())
-            )
-        else:
-            self._options = self._normalize_options(val)
-            self._reactive_options = False
-            self._raw_options_signal = None
+        self._options = self._normalize_options(val)
         self.request_layout()
 
     def __init__(
@@ -180,19 +167,7 @@ class Select(Component):
         self._pressed = False
         self._dropdown_open = False
         self._hovered_index = -1
-
-        # ✅ 支持响应式选项：如果 options 是 Signal/Computed getter，自动订阅
-        if is_reactive(options):
-            self._options = self._normalize_options(options() or [])
-            self._reactive_options = True
-            self._raw_options_signal = options
-        else:
-            self._options = self._normalize_options(options or [])
-            self._reactive_options = False
-            self._raw_options_signal = None
-
-        self._value = value
-        self._placeholder = placeholder
+        self._selected_label = ""
         self._on_change = on_change
         self._color = color or DesignTokens.colors.primary
         self._filterable = filterable
@@ -201,7 +176,10 @@ class Select(Component):
 
         super().__init__(**kwargs)
 
-        self.init_props(size=size, enabled=enabled)
+        self.init_props(
+            size=size, enabled=enabled,
+            options=options, value=value, placeholder=placeholder,
+        )
 
         if self._filterable:
             from .input import Input
@@ -218,13 +196,6 @@ class Select(Component):
             self._filter_input.get_absolute_position = lambda: (
                 self._filter_input.x, self._filter_input.y)
 
-        self._selected_label = ""
-        if value is not None:
-            for opt in self._options:
-                if opt.value == value:
-                    self._selected_label = opt.label
-                    break
-
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
@@ -232,13 +203,6 @@ class Select(Component):
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.KEY_DOWN, self._handle_key_down)
         self.on(EventType.KEY_DOWN, self._handle_key_down_nav, capture=True)
-
-        # ✅ 设置响应式选项订阅（生命周期自动管理）
-        if self._reactive_options:
-            raw = self._raw_options_signal
-            self.create_effect(
-                lambda: setattr(self, 'options', raw())
-            )
 
     @staticmethod
     def _normalize_options(options: List) -> List[SelectOption]:
