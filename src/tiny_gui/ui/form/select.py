@@ -5,6 +5,7 @@ Select 下拉选择组件
 
 from typing import Optional, Callable, List, Tuple, Union, Any
 from ..core import Component, BoxConstraints
+from ...core.reactive import is_reactive
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
@@ -57,8 +58,11 @@ class Select(Component):
     - 支持自定义选项渲染
     - 下拉面板使用 Z-index 层叠
     - 点击外部关闭下拉面板
+    - 支持响应式选项（传入 Signal/Computed getter，选项变化自动更新）
+    - 支持搜索过滤
 
     用法：
+        # 静态选项
         select = Select(
             options=[
                 SelectOption("选项A", "a"),
@@ -67,6 +71,15 @@ class Select(Component):
             ],
             on_change=lambda v: print(f"选中: {v}")
         )
+
+        # 响应式选项（Signal/Computed getter）
+        options, set_options = create_signal([
+            SelectOption("苹果", "apple"),
+            SelectOption("香蕉", "banana"),
+        ])
+        select = Select(options=options, on_change=lambda v: print(v))
+        # 后续修改 options 信号，Select 自动更新
+        set_options([SelectOption("橘子", "orange"), SelectOption("葡萄", "grape")])
 
         # 也可以用简单列表
         select = Select(
@@ -136,7 +149,19 @@ class Select(Component):
 
     @options.setter
     def options(self, val):
-        self._options = self._normalize_options(val)
+        if is_reactive(val):
+            # ✅ 响应式选项：解包初始值并创建自动订阅
+            self._options = self._normalize_options(val() or [])
+            self._raw_options_signal = val
+            self._reactive_options = True
+            raw = val
+            self.create_effect(
+                lambda: setattr(self, 'options', raw())
+            )
+        else:
+            self._options = self._normalize_options(val)
+            self._reactive_options = False
+            self._raw_options_signal = None
         self.request_layout()
 
     def __init__(
@@ -155,7 +180,17 @@ class Select(Component):
         self._pressed = False
         self._dropdown_open = False
         self._hovered_index = -1
-        self._options = self._normalize_options(options or [])
+
+        # ✅ 支持响应式选项：如果 options 是 Signal/Computed getter，自动订阅
+        if is_reactive(options):
+            self._options = self._normalize_options(options() or [])
+            self._reactive_options = True
+            self._raw_options_signal = options
+        else:
+            self._options = self._normalize_options(options or [])
+            self._reactive_options = False
+            self._raw_options_signal = None
+
         self._value = value
         self._placeholder = placeholder
         self._on_change = on_change
@@ -197,6 +232,13 @@ class Select(Component):
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.KEY_DOWN, self._handle_key_down)
         self.on(EventType.KEY_DOWN, self._handle_key_down_nav, capture=True)
+
+        # ✅ 设置响应式选项订阅（生命周期自动管理）
+        if self._reactive_options:
+            raw = self._raw_options_signal
+            self.create_effect(
+                lambda: setattr(self, 'options', raw())
+            )
 
     @staticmethod
     def _normalize_options(options: List) -> List[SelectOption]:
