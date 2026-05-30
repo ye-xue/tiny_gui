@@ -123,7 +123,7 @@ def create_demo_window():
                                         Container(height=40, color="#409EFF", border_radius=4,
                                                   child=CenterText(f"项 {_+1}")) for _ in range(5)
                                     ],
-                                    scrollbar_mode=ScrollbarMode.FULL,
+                                    scrollbar_mode=ScrollbarMode.ALWAYS,
                                 ),
                             ),
                         ],
@@ -315,7 +315,7 @@ def create_demo_window():
                                 border_color="#DCDFE6", border_width=1,
                                 child=ListView(
                                     padding=10, spacing=5,
-                                    physics=ScrollPhysics.BOUNCING,
+                                    physics=ScrollPhysics.CLAMPING,
                                     children=[
                                         Container(height=35, color="#67C23A", border_radius=4,
                                                   child=CenterText(f"Bouncing {_+1}")) for _ in range(5)

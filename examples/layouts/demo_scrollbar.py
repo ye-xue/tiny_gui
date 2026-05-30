@@ -97,8 +97,8 @@ def create_vertical_modes_demo():
     )
 
 
-def create_horizontal_modes_demo():
-    horizontal_items = Row(
+def create_horizontal_items():
+    return Row(
         children=[
             Container(
                 child=Text(text=f"卡片 {i}", font_size=16, bold=True),
@@ -108,9 +108,11 @@ def create_horizontal_modes_demo():
             )
             for i in range(1, 21)
         ],
-        spacing=10
+        spacing=10,
+        padding=0
     )
 
+def create_horizontal_modes_demo():
     return Column(
         children=[
             Text(text="2️⃣  水平滚动条 — 三种模式对比", font_size=20, bold=True),
@@ -128,7 +130,7 @@ def create_horizontal_modes_demo():
                             SizedBox(height=10),
                             Container(
                                 child=ListView(
-                                    child=horizontal_items,
+                                    child=create_horizontal_items(),
                                     scrollbar_mode=ScrollbarMode.ALWAYS,
                                     scroll_direction='horizontal',
                                     padding=10
@@ -147,7 +149,7 @@ def create_horizontal_modes_demo():
                             SizedBox(height=10),
                             Container(
                                 child=ListView(
-                                    child=horizontal_items,
+                                    child=create_horizontal_items(),
                                     scrollbar_mode=ScrollbarMode.AUTO,
                                     scroll_direction='horizontal',
                                     padding=10
@@ -166,7 +168,7 @@ def create_horizontal_modes_demo():
                             SizedBox(height=10),
                             Container(
                                 child=ListView(
-                                    child=horizontal_items,
+                                    child=create_horizontal_items(),
                                     scrollbar_mode=ScrollbarMode.THUMB_ONLY,
                                     scroll_direction='horizontal',
                                     padding=10
