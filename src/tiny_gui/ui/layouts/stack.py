@@ -37,6 +37,60 @@ class Positioned(Component):
         if child:
             self.add_child(child)
 
+    @property
+    def top(self) -> Optional[int]:
+        return self._top
+
+    @top.setter
+    def top(self, value: Optional[int]):
+        self._top = value
+        self.request_layout()
+
+    @property
+    def left(self) -> Optional[int]:
+        return self._left
+
+    @left.setter
+    def left(self, value: Optional[int]):
+        self._left = value
+        self.request_layout()
+
+    @property
+    def right(self) -> Optional[int]:
+        return self._right
+
+    @right.setter
+    def right(self, value: Optional[int]):
+        self._right = value
+        self.request_layout()
+
+    @property
+    def bottom(self) -> Optional[int]:
+        return self._bottom
+
+    @bottom.setter
+    def bottom(self, value: Optional[int]):
+        self._bottom = value
+        self.request_layout()
+
+    @property
+    def fixed_width(self) -> Optional[int]:
+        return self._fixed_width
+
+    @fixed_width.setter
+    def fixed_width(self, value: Optional[int]):
+        self._fixed_width = value
+        self.request_layout()
+
+    @property
+    def fixed_height(self) -> Optional[int]:
+        return self._fixed_height
+
+    @fixed_height.setter
+    def fixed_height(self, value: Optional[int]):
+        self._fixed_height = value
+        self.request_layout()
+
     def get_preferred_size(self) -> Tuple[int, int]:
         if self._children:
             return self._children[0].get_preferred_size()

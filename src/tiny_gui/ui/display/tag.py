@@ -198,6 +198,24 @@ class Tag(Component):
         self.request_repaint()
 
     @property
+    def color(self) -> Optional[str]:
+        return self._color
+
+    @color.setter
+    def color(self, val: Optional[str]):
+        self._color = val
+        self.request_repaint()
+
+    @property
+    def font_size(self) -> Optional[int]:
+        return self._font_size
+
+    @font_size.setter
+    def font_size(self, val: Optional[int]):
+        self._font_size = val
+        self.request_repaint()
+
+    @property
     def effective_height(self) -> int:
         if self._height is not None:
             return self._height

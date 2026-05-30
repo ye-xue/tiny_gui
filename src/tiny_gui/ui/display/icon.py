@@ -63,11 +63,11 @@ class Icon(Component):
         self._text = text
         self._path = path if isinstance(path, list) else [path] if path else []
         self._icon_size = size
-        self._color = color
+        self.color = color
         self._view_box_size = view_box_size if view_box_size > 0 else Icon.DEFAULT_VIEW_BOX
-        self._stroke_width = stroke_width
-        self._stroke_linecap = stroke_linecap
-        self._stroke_linejoin = stroke_linejoin
+        self.stroke_width = stroke_width
+        self.stroke_linecap = stroke_linecap
+        self.stroke_linejoin = stroke_linejoin
         self._parsed_paths: List[List[Tuple]] = self._preparse_paths()
 
     @property
@@ -86,6 +86,20 @@ class Icon(Component):
     def icon_size(self) -> float:
         return self._icon_size
 
+    @icon_size.setter
+    def icon_size(self, value: float):
+        self._icon_size = value
+        self.request_layout()
+
+    @property
+    def color(self) -> str:
+        return self._color
+
+    @color.setter
+    def color(self, value: str):
+        self._color = value
+        self.request_repaint()
+
     @property
     def view_box_size(self) -> float:
         return self._view_box_size
@@ -94,13 +108,28 @@ class Icon(Component):
     def stroke_width(self) -> Optional[float]:
         return self._stroke_width
 
+    @stroke_width.setter
+    def stroke_width(self, value: Optional[float]):
+        self._stroke_width = value
+        self.request_repaint()
+
     @property
     def stroke_linecap(self) -> str:
         return self._stroke_linecap
 
+    @stroke_linecap.setter
+    def stroke_linecap(self, value: str):
+        self._stroke_linecap = value
+        self.request_repaint()
+
     @property
     def stroke_linejoin(self) -> str:
         return self._stroke_linejoin
+
+    @stroke_linejoin.setter
+    def stroke_linejoin(self, value: str):
+        self._stroke_linejoin = value
+        self.request_repaint()
 
     def get_preferred_size(self) -> Tuple[float, float]:
         return (self._icon_size, self._icon_size)

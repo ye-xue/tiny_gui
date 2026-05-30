@@ -228,7 +228,10 @@ class Component:
 
     @visible.setter
     def visible(self, value: bool):
+        if self._visible == value:
+            return
         self._visible = value
+        self.request_layout()
 
     @property
     def enabled(self) -> bool:
@@ -236,7 +239,10 @@ class Component:
 
     @enabled.setter
     def enabled(self, value: bool):
+        if self._enabled == value:
+            return
         self._enabled = value
+        self.request_repaint()
 
     @property
     def key(self) -> Optional['Key']:

@@ -111,6 +111,33 @@ class Button(Component):
     def border_radius(self, value: int):
         self._border_radius = value
 
+    @property
+    def only_text(self) -> bool:
+        return self._only_text
+
+    @only_text.setter
+    def only_text(self, value: bool):
+        self._only_text = value
+        self.request_repaint()
+
+    @property
+    def round(self) -> bool:
+        return self._round
+
+    @round.setter
+    def round(self, value: bool):
+        self._round = value
+        self.request_repaint()
+
+    @property
+    def plain(self) -> bool:
+        return self._plain
+
+    @plain.setter
+    def plain(self, value: bool):
+        self._plain = value
+        self.request_repaint()
+
     def __init__(
         self,
         text: str = "Button",
@@ -127,9 +154,6 @@ class Button(Component):
         on_click: Callable = None,
         **kwargs
     ):
-        self.only_text = only_text
-        self.round = round
-        self.plain = plain
         self._pressed = False
         self._hovered = False
 
@@ -143,6 +167,9 @@ class Button(Component):
         self.padding_x = padding_x
         self.font_size = font_size
         self.border_radius = border_radius
+        self.only_text = only_text
+        self.round = round
+        self.plain = plain
 
         # 注册鼠标移入事件
         self.on(EventType.MOUSE_ENTER, lambda e: self._handle_mouse_enter(e))

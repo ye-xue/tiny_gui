@@ -172,13 +172,9 @@ class Select(Component):
         self._hovered_index = -1
         self._selected_label = ""
         self._on_change = on_change
-        self._color = color
         self._filterable = filterable
         self._filter_text = ""
         self._filter_input = None
-        self._height = height
-        self._font_size = font_size
-        self._item_height = item_height
 
         super().__init__(**kwargs)
 
@@ -187,6 +183,10 @@ class Select(Component):
         self.options = options
         self.value = value
         self.placeholder = placeholder
+        self.color = color
+        self.height = height
+        self.font_size = font_size
+        self.item_height = item_height
 
         if self._filterable:
             from .input import Input
@@ -230,6 +230,42 @@ class Select(Component):
         if self._height is not None:
             return self._height
         return self._SIZE_CONFIG[self._size]['height']
+
+    @property
+    def font_size(self) -> Optional[int]:
+        return self._font_size
+
+    @font_size.setter
+    def font_size(self, val: Optional[int]):
+        self._font_size = val
+        self.request_layout()
+
+    @property
+    def item_height(self) -> Optional[int]:
+        return self._item_height
+
+    @item_height.setter
+    def item_height(self, val: Optional[int]):
+        self._item_height = val
+        self.request_layout()
+
+    @property
+    def color(self) -> str:
+        return self._color
+
+    @color.setter
+    def color(self, val: str):
+        self._color = val
+        self.request_repaint()
+
+    @property
+    def height(self) -> Optional[int]:
+        return self._height
+
+    @height.setter
+    def height(self, val: Optional[int]):
+        self._height = val
+        self.request_layout()
 
     @property
     def effective_font_size(self) -> int:

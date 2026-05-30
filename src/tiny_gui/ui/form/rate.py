@@ -95,12 +95,9 @@ class Rate(Component):
         **kwargs
     ):
         self._hovered_value = -1
-        self._color = color
         self._void_color = void_color
         self._icon = icon
         self._on_change = on_change
-        self._star_size = star_size
-        self._gap = gap
 
         self._max = builtins.max(1, max_count)
         self._allow_half = allow_half
@@ -110,6 +107,9 @@ class Rate(Component):
 
         self._value = builtins.max(0, min(value, self._max))
         self.size = size
+        self.color = color
+        self.star_size = star_size
+        self.gap = gap
 
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
@@ -132,6 +132,33 @@ class Rate(Component):
     @size.setter
     def size(self, val):
         self._size = self.convert_enum(val, ComponentSize)
+        self.request_layout()
+
+    @property
+    def color(self) -> str:
+        return self._color
+
+    @color.setter
+    def color(self, val: str):
+        self._color = val
+        self.request_repaint()
+
+    @property
+    def star_size(self) -> Optional[int]:
+        return self._star_size
+
+    @star_size.setter
+    def star_size(self, val: Optional[int]):
+        self._star_size = val
+        self.request_layout()
+
+    @property
+    def gap(self) -> Optional[int]:
+        return self._gap
+
+    @gap.setter
+    def gap(self, val: Optional[int]):
+        self._gap = val
         self.request_layout()
 
     @property

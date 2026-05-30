@@ -98,6 +98,33 @@ class Input(Component):
         self._border_radius = value
 
     @property
+    def padding_x(self) -> Optional[int]:
+        return self._padding_x
+
+    @padding_x.setter
+    def padding_x(self, value: Optional[int]):
+        self._padding_x = value
+        self.request_layout()
+
+    @property
+    def padding_y(self) -> Optional[int]:
+        return self._padding_y
+
+    @padding_y.setter
+    def padding_y(self, value: Optional[int]):
+        self._padding_y = value
+        self.request_layout()
+
+    @property
+    def font_size(self) -> Optional[int]:
+        return self._font_size
+
+    @font_size.setter
+    def font_size(self, value: Optional[int]):
+        self._font_size = value
+        self.request_layout()
+
+    @property
     def ime_allowed(self) -> bool:
         return self._ime_allowed
 
@@ -165,9 +192,6 @@ class Input(Component):
 
         self._size = self.convert_enum(size, ComponentSize)
         self._config_height = height
-        self._padding_x = padding_x
-        self._padding_y = padding_y
-        self._font_size = font_size
         self._border_radius = border_radius
         self._borderless = borderless
 
@@ -176,6 +200,9 @@ class Input(Component):
         self.text = text
         self.size = size
         self.input_type = input_type
+        self.padding_x = padding_x
+        self.padding_y = padding_y
+        self.font_size = font_size
         
         self.cursor_pos = len(str(self.text))
         self.cursor_visible = True

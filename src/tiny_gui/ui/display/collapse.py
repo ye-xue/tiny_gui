@@ -78,6 +78,11 @@ class Collapse(Component):
     def items(self) -> List[CollapseItem]:
         return self._items
 
+    @items.setter
+    def items(self, value: List[CollapseItem]):
+        self._items = value
+        self.request_layout()
+
     def _get_header_height(self) -> float:
         return 40
 

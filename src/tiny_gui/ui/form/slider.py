@@ -120,16 +120,16 @@ class Slider(Component):
         self._on_change = on_change
         self._show_value = show_value
         self._style = self.convert_enum(style, SliderStyle)
-        self._color = color
         self._track_height = track_height
-        self._thumb_size = thumb_size
-        self._font_size = font_size
 
         super().__init__(**kwargs)
 
         self.size = size
         self.enabled = enabled
         self.value = value
+        self.color = color
+        self.thumb_size = thumb_size
+        self.font_size = font_size
 
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
@@ -160,6 +160,33 @@ class Slider(Component):
     def style(self, value):
         self._style = self.convert_enum(value, SliderStyle)
         self.request_layout()
+
+    @property
+    def color(self) -> str:
+        return self._color
+
+    @color.setter
+    def color(self, value: str):
+        self._color = value
+        self.request_repaint()
+
+    @property
+    def thumb_size(self) -> Optional[int]:
+        return self._thumb_size
+
+    @thumb_size.setter
+    def thumb_size(self, val: Optional[int]):
+        self._thumb_size = val
+        self.request_layout()
+
+    @property
+    def font_size(self) -> Optional[int]:
+        return self._font_size
+
+    @font_size.setter
+    def font_size(self, val: Optional[int]):
+        self._font_size = val
+        self.request_repaint()
 
     @property
     def effective_track_height(self) -> int:

@@ -95,22 +95,22 @@ class Switch(Component):
     ):
         self._hovered = False
         self._pressed = False
-        self._value = value
-        self._label = label
-        self._active_text = active_text
-        self._inactive_text = inactive_text
         self._on_change = on_change
-        self._active_color = active_color
-        self._inactive_color = inactive_color
-        self._width = width
-        self._height = height
-        self._thumb_size = thumb_size
-        self._font_size = font_size
 
         super().__init__(**kwargs)
 
         self.size = size
         self.enabled = enabled
+        self.value = value
+        self.label = label
+        self.active_text = active_text
+        self.inactive_text = inactive_text
+        self.active_color = active_color
+        self.inactive_color = inactive_color
+        self.width = width
+        self.height = height
+        self.thumb_size = thumb_size
+        self.font_size = font_size
 
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
@@ -158,6 +158,60 @@ class Switch(Component):
         if self._font_size is not None:
             return self._font_size
         return self._SIZE_CONFIG[self._size]['font_size']
+
+    @property
+    def active_color(self) -> str:
+        return self._active_color
+
+    @active_color.setter
+    def active_color(self, val: str):
+        self._active_color = val
+        self.request_repaint()
+
+    @property
+    def inactive_color(self) -> str:
+        return self._inactive_color
+
+    @inactive_color.setter
+    def inactive_color(self, val: str):
+        self._inactive_color = val
+        self.request_repaint()
+
+    @property
+    def width(self) -> Optional[int]:
+        return self._width
+
+    @width.setter
+    def width(self, val: Optional[int]):
+        self._width = val
+        self.request_layout()
+
+    @property
+    def height(self) -> Optional[int]:
+        return self._height
+
+    @height.setter
+    def height(self, val: Optional[int]):
+        self._height = val
+        self.request_layout()
+
+    @property
+    def thumb_size(self) -> Optional[int]:
+        return self._thumb_size
+
+    @thumb_size.setter
+    def thumb_size(self, val: Optional[int]):
+        self._thumb_size = val
+        self.request_layout()
+
+    @property
+    def font_size(self) -> Optional[int]:
+        return self._font_size
+
+    @font_size.setter
+    def font_size(self, val: Optional[int]):
+        self._font_size = val
+        self.request_repaint()
 
     def _handle_mouse_enter(self, event):
         if self.enabled:

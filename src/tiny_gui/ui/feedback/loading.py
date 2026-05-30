@@ -65,14 +65,14 @@ class Spinner(Component, Animatable):
         # ✅ 直接设置私有属性，避免触发setter
         self._size = size if size is not None else DesignTokens.size.AVATAR_SIZE_NORMAL
         self._color = color if color is not None else DesignTokens.colors.primary
-        self._line_width = line_width
+        self.line_width = line_width
         
         # ✅ 子组件相关
         self._child = child
         if child:
             child.parent = self
 
-        self._overlay_opacity = overlay_opacity
+        self.overlay_opacity = overlay_opacity
 
         self._loading = False
 
@@ -124,6 +124,24 @@ class Spinner(Component, Animatable):
             elif not value:
                 self._stop_animation()
             self.request_repaint()
+
+    @property
+    def overlay_opacity(self) -> float:
+        return self._overlay_opacity
+
+    @overlay_opacity.setter
+    def overlay_opacity(self, value: float):
+        self._overlay_opacity = max(0, min(1.0, value))
+        self.request_repaint()
+
+    @property
+    def line_width(self) -> int:
+        return self._line_width
+
+    @line_width.setter
+    def line_width(self, value: int):
+        self._line_width = value
+        self.request_repaint()
     
     @property
     def child(self) -> Optional[Component]:

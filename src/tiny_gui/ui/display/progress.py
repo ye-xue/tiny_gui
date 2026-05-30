@@ -88,11 +88,11 @@ class Progress(Component):
         self.show_text = show_text
         self.color = color
         self._max_value = max_value
-        self._track_color = track_color
-        self._stroke_width = stroke_width
-        self._bar_height = bar_height
-        self._circle_size = circle_size
-        self._font_size = font_size
+        self.track_color = track_color
+        self.stroke_width = stroke_width
+        self.bar_height = bar_height
+        self.circle_size = circle_size
+        self.font_size = font_size
         self._anim_offset = 0.0
         self._animation_active = False
 
@@ -139,6 +139,51 @@ class Progress(Component):
     @color.setter
     def color(self, val: str):
         self._color = val
+        self.request_repaint()
+
+    @property
+    def track_color(self) -> str:
+        return self._track_color
+
+    @track_color.setter
+    def track_color(self, val: str):
+        self._track_color = val
+        self.request_repaint()
+
+    @property
+    def stroke_width(self) -> Optional[int]:
+        return self._stroke_width
+
+    @stroke_width.setter
+    def stroke_width(self, val: Optional[int]):
+        self._stroke_width = val
+        self.request_repaint()
+
+    @property
+    def bar_height(self) -> Optional[int]:
+        return self._bar_height
+
+    @bar_height.setter
+    def bar_height(self, val: Optional[int]):
+        self._bar_height = val
+        self.request_repaint()
+
+    @property
+    def circle_size(self) -> Optional[int]:
+        return self._circle_size
+
+    @circle_size.setter
+    def circle_size(self, val: Optional[int]):
+        self._circle_size = val
+        self.request_repaint()
+
+    @property
+    def font_size(self) -> Optional[int]:
+        return self._font_size
+
+    @font_size.setter
+    def font_size(self, val: Optional[int]):
+        self._font_size = val
         self.request_repaint()
 
     @property

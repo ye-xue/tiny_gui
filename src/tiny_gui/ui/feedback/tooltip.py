@@ -91,9 +91,9 @@ class Tooltip(Component):
         self.position = position
         self.delay = delay
         self._child = child
-        self._bg_color = color
-        self._text_color = text_color
-        self._font_size = font_size
+        self.bg_color = color
+        self.text_color = text_color
+        self.font_size = font_size
         self._tooltip_padding = padding
 
         self._visible_tooltip = False
@@ -110,6 +110,33 @@ class Tooltip(Component):
 
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
+
+    @property
+    def bg_color(self) -> Optional[str]:
+        return self._bg_color
+
+    @bg_color.setter
+    def bg_color(self, val: Optional[str]):
+        self._bg_color = val
+        self.request_repaint()
+
+    @property
+    def text_color(self) -> Optional[str]:
+        return self._text_color
+
+    @text_color.setter
+    def text_color(self, val: Optional[str]):
+        self._text_color = val
+        self.request_repaint()
+
+    @property
+    def font_size(self) -> Optional[int]:
+        return self._font_size
+
+    @font_size.setter
+    def font_size(self, val: Optional[int]):
+        self._font_size = val
+        self.request_repaint()
 
     @property
     def effective_color(self) -> str:

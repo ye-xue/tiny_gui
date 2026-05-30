@@ -78,6 +78,51 @@ class Tabs(Component):
     def size(self, val: ComponentSize):
         self._size = self.convert_enum(val, ComponentSize)
 
+    @property
+    def items(self) -> List[TabItem]:
+        return self._items
+
+    @items.setter
+    def items(self, value: List[TabItem]):
+        self._items = value
+        self.request_layout()
+
+    @property
+    def color(self) -> str:
+        return self._color
+
+    @color.setter
+    def color(self, value: str):
+        self._color = value
+        self.request_repaint()
+
+    @property
+    def tab_height(self) -> Optional[int]:
+        return self._tab_height
+
+    @tab_height.setter
+    def tab_height(self, value: Optional[int]):
+        self._tab_height = value
+        self.request_layout()
+
+    @property
+    def font_size(self) -> Optional[int]:
+        return self._font_size
+
+    @font_size.setter
+    def font_size(self, value: Optional[int]):
+        self._font_size = value
+        self.request_repaint()
+
+    @property
+    def indicator_height(self) -> Optional[int]:
+        return self._indicator_height
+
+    @indicator_height.setter
+    def indicator_height(self, value: Optional[int]):
+        self._indicator_height = value
+        self.request_repaint()
+
     def __init__(
         self,
         items: List[TabItem] = None,
@@ -91,17 +136,17 @@ class Tabs(Component):
         **kwargs
     ):
         self._hovered_index = -1
-        self._items = items or []
         self._on_change = on_change
-        self._color = color
-        self._active_index = active_index
-        self._tab_height = tab_height
-        self._font_size = font_size
-        self._indicator_height = indicator_height
 
         super().__init__(**kwargs)
 
+        self.items = items or []
+        self.active_index = active_index
         self.size = size
+        self.color = color
+        self.tab_height = tab_height
+        self.font_size = font_size
+        self.indicator_height = indicator_height
 
         for item in self._items:
             if item.child:

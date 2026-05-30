@@ -86,11 +86,11 @@ class Avatar(Component):
         self.text = text
         self.src = src
         self.size = size
-        self._color = color
-        self._text_color = text_color
-        self._circle = circle
-        self._avatar_size = avatar_size
-        self._font_size = font_size
+        self.color = color
+        self.text_color = text_color
+        self.circle = circle
+        self.avatar_size = avatar_size
+        self.font_size = font_size
 
     @property
     def circle(self) -> bool:
@@ -100,6 +100,42 @@ class Avatar(Component):
     def circle(self, value: bool):
         self._circle = value
         self.request_repaint()
+
+    @property
+    def color(self) -> str:
+        return self._color
+
+    @color.setter
+    def color(self, value: str):
+        self._color = value
+        self.request_repaint()
+
+    @property
+    def text_color(self) -> str:
+        return self._text_color
+
+    @text_color.setter
+    def text_color(self, value: str):
+        self._text_color = value
+        self.request_repaint()
+
+    @property
+    def font_size(self) -> Optional[int]:
+        return self._font_size
+
+    @font_size.setter
+    def font_size(self, value: Optional[int]):
+        self._font_size = value
+        self.request_repaint()
+
+    @property
+    def avatar_size(self) -> Optional[int]:
+        return self._avatar_size
+
+    @avatar_size.setter
+    def avatar_size(self, value: Optional[int]):
+        self._avatar_size = value
+        self.request_layout()
 
     @property
     def effective_size(self) -> int:

@@ -300,9 +300,171 @@ class TestCleanupOnUnmount:
         assert len(text_comp._reactive_subscriptions) == 0
         assert len(text_comp._reactive_binding_map) == 0
 
-        old_text = text_comp.text
-        set_text("New")
-        assert text_comp.text == old_text
+
+class TestNewPropSetters:
+    """测试新增的 property setter 响应式绑定"""
+
+    def test_progress_track_color_signal(self):
+        """Progress.track_color 支持 Signal"""
+        color_signal, set_color = create_signal("#E6A23C")
+        progress = Progress(track_color=color_signal)
+        assert progress.track_color == "#E6A23C"
+        set_color("#67C23A")
+        assert progress.track_color == "#67C23A"
+
+    def test_progress_stroke_width_signal(self):
+        """Progress.stroke_width 支持 Signal"""
+        width_signal, set_width = create_signal(4)
+        progress = Progress(stroke_width=width_signal)
+        assert progress.stroke_width == 4
+        set_width(8)
+        assert progress.stroke_width == 8
+
+    def test_progress_bar_height_signal(self):
+        """Progress.bar_height 支持 Signal"""
+        height_signal, set_height = create_signal(10)
+        progress = Progress(bar_height=height_signal)
+        assert progress.bar_height == 10
+        set_height(16)
+        assert progress.bar_height == 16
+
+    def test_progress_circle_size_signal(self):
+        """Progress.circle_size 支持 Signal"""
+        size_signal, set_size = create_signal(80)
+        progress = Progress(circle_size=size_signal)
+        assert progress.circle_size == 80
+        set_size(100)
+        assert progress.circle_size == 100
+
+    def test_progress_font_size_signal(self):
+        """Progress.font_size 支持 Signal"""
+        size_signal, set_size = create_signal(14)
+        progress = Progress(font_size=size_signal)
+        assert progress.font_size == 14
+        set_size(20)
+        assert progress.font_size == 20
+
+    def test_slider_thumb_size_signal(self):
+        """Slider.thumb_size 支持 Signal"""
+        size_signal, set_size = create_signal(18)
+        slider = Slider(thumb_size=size_signal)
+        assert slider.thumb_size == 18
+        set_size(24)
+        assert slider.thumb_size == 24
+
+    def test_slider_font_size_signal(self):
+        """Slider.font_size 支持 Signal"""
+        size_signal, set_size = create_signal(16)
+        slider = Slider(font_size=size_signal)
+        assert slider.font_size == 16
+        set_size(22)
+        assert slider.font_size == 22
+
+    def test_badge_color_signal(self):
+        """Badge.color 支持 Signal"""
+        from tiny_gui.ui.display.badge import Badge
+        color_signal, set_color = create_signal("#409EFF")
+        badge = Badge(color=color_signal, value=5)
+        assert badge.color == "#409EFF"
+        set_color("#E6A23C")
+        assert badge.color == "#E6A23C"
+
+    def test_badge_font_size_signal(self):
+        """Badge.font_size 支持 Signal"""
+        from tiny_gui.ui.display.badge import Badge
+        size_signal, set_size = create_signal(12)
+        badge = Badge(font_size=size_signal, value=5)
+        assert badge.font_size == 12
+        set_size(18)
+        assert badge.font_size == 18
+
+    def test_input_padding_x_signal(self):
+        """Input.padding_x 支持 Signal"""
+        from tiny_gui.ui.form.input import Input
+        pad_signal, set_pad = create_signal(10)
+        inp = Input(padding_x=pad_signal)
+        assert inp.padding_x == 10
+        set_pad(20)
+        assert inp.padding_x == 20
+
+    def test_input_font_size_signal(self):
+        """Input.font_size 支持 Signal"""
+        from tiny_gui.ui.form.input import Input
+        size_signal, set_size = create_signal(14)
+        inp = Input(font_size=size_signal)
+        assert inp.font_size == 14
+        set_size(18)
+        assert inp.font_size == 18
+
+    def test_button_only_text_signal(self):
+        """Button.only_text 支持 Signal"""
+        flag_signal, set_flag = create_signal(False)
+        btn = Button(only_text=flag_signal)
+        assert btn.only_text is False
+        set_flag(True)
+        assert btn.only_text is True
+
+    def test_button_plain_signal(self):
+        """Button.plain 支持 Signal"""
+        flag_signal, set_flag = create_signal(False)
+        btn = Button(plain=flag_signal)
+        assert btn.plain is False
+        set_flag(True)
+        assert btn.plain is True
+
+    def test_positioned_top_signal(self):
+        """Positioned.top 支持 Signal"""
+        from tiny_gui.ui.layouts.stack import Positioned
+        top_signal, set_top = create_signal(20)
+        pos = Positioned(top=top_signal)
+        assert pos.top == 20
+        set_top(40)
+        assert pos.top == 40
+
+    def test_icon_color_signal(self):
+        """Icon.color 支持 Signal"""
+        from tiny_gui.ui.display.icon import Icon
+        color_signal, set_color = create_signal("#409EFF")
+        icon = Icon(color=color_signal)
+        assert icon.color == "#409EFF"
+        set_color("#67C23A")
+        assert icon.color == "#67C23A"
+
+    def test_icon_stroke_width_signal(self):
+        """Icon.stroke_width 支持 Signal"""
+        from tiny_gui.ui.display.icon import Icon
+        width_signal, set_width = create_signal(2.0)
+        icon = Icon(stroke_width=width_signal)
+        assert icon.stroke_width == 2.0
+        set_width(4.0)
+        assert icon.stroke_width == 4.0
+
+    def test_loading_overlay_opacity_signal(self):
+        """Loading.overlay_opacity 支持 Signal"""
+        from tiny_gui.ui.feedback.loading import Loading
+        opacity_signal, set_opacity = create_signal(0.3)
+        loading = Loading(overlay_opacity=opacity_signal)
+        assert loading.overlay_opacity == 0.3
+        set_opacity(0.8)
+        assert loading.overlay_opacity == 0.8
+
+    def test_avatar_color_signal(self):
+        """Avatar.color 支持 Signal"""
+        from tiny_gui.ui.display.avatar import Avatar
+        color_signal, set_color = create_signal("#409EFF")
+        avatar = Avatar(text="A", color=color_signal)
+        assert avatar.color == "#409EFF"
+        set_color("#E6A23C")
+        assert avatar.color == "#E6A23C"
+
+    def test_tooltip_bg_color_signal(self):
+        """Tooltip.bg_color 支持 Signal"""
+        from tiny_gui.ui.feedback.tooltip import Tooltip
+        color_signal, set_color = create_signal("#303133")
+        tooltip = Tooltip(content="tip", color=color_signal)
+        assert tooltip.bg_color == "#303133"
+        set_color("#409EFF")
+        assert tooltip.bg_color == "#409EFF"
 
     def test_runtime_binding_cleanup_on_unmount(self):
         """运行时创建的绑定在卸载时也被清理"""

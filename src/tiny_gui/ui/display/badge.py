@@ -90,8 +90,8 @@ class Badge(Component):
         super().__init__(**kwargs)
 
         self._max = max
-        self._color = color
-        self._font_size = font_size
+        self.color = color
+        self.font_size = font_size
         self._size = self.convert_enum(size, ComponentSize)
         self.value = value
         self.dot = dot
@@ -101,6 +101,24 @@ class Badge(Component):
         if self._child:
             self._child.parent = self
             self._children.append(self._child)
+
+    @property
+    def color(self) -> str:
+        return self._color
+
+    @color.setter
+    def color(self, val: str):
+        self._color = val
+        self.request_repaint()
+
+    @property
+    def font_size(self) -> Optional[int]:
+        return self._font_size
+
+    @font_size.setter
+    def font_size(self, val: Optional[int]):
+        self._font_size = val
+        self.request_repaint()
 
     @property
     def effective_color(self) -> str:
