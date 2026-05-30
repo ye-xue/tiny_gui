@@ -138,7 +138,7 @@ class Radio(Component):
         on_change: Callable[[bool], None] = None,
         size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
         enabled: bool = True,
-        color: str = None,
+        color: str = DesignTokens.colors.primary,
         dot_size: int = None,
         font_size: int = None,
         **kwargs
@@ -150,7 +150,7 @@ class Radio(Component):
         self._checked = checked
         self._group = group
         self._on_change = on_change
-        self._color = color or DesignTokens.colors.primary
+        self._color = color
         self._custom_dot_size = dot_size
         self._custom_font_size = font_size
 

@@ -42,7 +42,7 @@ class Modal(Component):
         self,
         child: Component = None,
         close_on_click: bool = False,
-        mask_color: str = None,
+        mask_color: str = '#000000',
         mask_opacity: float = None,
         on_close: Callable = None,
         on_open: Callable = None,
@@ -52,7 +52,7 @@ class Modal(Component):
 
         self.init_props(visible=False, close_on_click=close_on_click, mask_opacity=mask_opacity if mask_opacity is not None else 0.5)
         self._child = child
-        self._mask_color = mask_color or '#000000'
+        self._mask_color = mask_color
         self._on_close = on_close
         self._on_open = on_open
 

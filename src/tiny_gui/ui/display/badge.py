@@ -70,8 +70,8 @@ class Badge(Component):
         dot: bool = False,
         hidden: bool = False,
         child: Component = None,
-        color: str = None,
-        font_size: int = None,
+        color: str = DesignTokens.colors.danger,
+        font_size: int = DesignTokens.typography.FONT_SIZE_SM,
         **kwargs
     ):
         super().__init__(**kwargs)
@@ -79,8 +79,8 @@ class Badge(Component):
         self._max = max
         self.init_props(value=value, dot=dot, hidden=hidden)
         self._child = child
-        self._color = color or DesignTokens.colors.danger
-        self._font_size = font_size or DesignTokens.typography.FONT_SIZE_SM
+        self._color = color
+        self._font_size = font_size
 
         if self._child:
             self._child.parent = self

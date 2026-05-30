@@ -81,13 +81,13 @@ class Image(Component):
         fit: Union[ImageFit, str] = ImageFit.CONTAIN,
         opacity: float = 1.0,
         radius: float = 0,
-        placeholder_color: str = None,
+        placeholder_color: str = DesignTokens.colors.bg_page,
         **kwargs
     ):
         super().__init__(**kwargs)
 
         self.init_props(src=src, fit=fit, opacity=opacity, radius=radius)
-        self._placeholder_color = placeholder_color or DesignTokens.colors.bg_page
+        self._placeholder_color = placeholder_color
         self._loaded = False
         self._natural_width = 0
         self._natural_height = 0

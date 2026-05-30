@@ -103,19 +103,19 @@ class Console(Component):
 
     def __init__(self,
                  max_lines: Optional[int] = None,
-                 font_size: int = None,
+                 font_size: int = DesignTokens.typography.FONT_SIZE_SM,
                  selectable: bool = True,
                  scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
-                 bg_color: str = None,
+                 bg_color: str = DesignTokens.colors.bg_overlay,
                  border_radius: float = 0.0,
                  key=None):
         super().__init__(key=key)
         self._lines: List[ConsoleLine] = []
         self._max_lines = max_lines
-        self._font_size = font_size or DesignTokens.typography.FONT_SIZE_SM
+        self._font_size = font_size
         self.selectable = selectable
         self._scrollbar_mode = self.convert_enum(scrollbar_mode, ScrollbarMode)
-        self.bg_color = bg_color or DesignTokens.colors.bg_overlay
+        self.bg_color = bg_color
         self.border_radius = border_radius
 
         self.padding_x = 6

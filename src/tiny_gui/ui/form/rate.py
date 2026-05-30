@@ -85,16 +85,16 @@ class Rate(Component):
         max_count: int = 5,
         allow_half: bool = False,
         readonly: bool = False,
-        color: str = None,
-        void_color: str = None,
+        color: str = '#f7ba2a',
+        void_color: str = DesignTokens.colors.border_lighter,
         icon: str = "★",
         on_change: Callable[[float], None] = None,
         size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
         **kwargs
     ):
         self._hovered_value = -1
-        self._color = color or '#f7ba2a'
-        self._void_color = void_color or DesignTokens.colors.border_lighter
+        self._color = color
+        self._void_color = void_color
         self._icon = icon
         self._on_change = on_change
 

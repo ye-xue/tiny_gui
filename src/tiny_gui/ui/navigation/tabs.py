@@ -84,13 +84,13 @@ class Tabs(Component):
         active_index: int = 0,
         on_change: Callable[[int], None] = None,
         size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
-        color: str = None,
+        color: str = DesignTokens.colors.primary,
         **kwargs
     ):
         self._hovered_index = -1
         self._items = items or []
         self._on_change = on_change
-        self._color = color or DesignTokens.colors.primary
+        self._color = color
         self._active_index = active_index
 
         super().__init__(**kwargs)

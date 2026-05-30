@@ -71,8 +71,8 @@ class Progress(Component):
         circle: bool = False,
         show_text: bool = False,
         size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
-        color: str = None,
-        track_color: str = None,
+        color: str = DesignTokens.colors.primary,
+        track_color: str = DesignTokens.colors.bg_page,
         stroke_width: int = None,
         **kwargs
     ):
@@ -83,8 +83,8 @@ class Progress(Component):
         self._indeterminate = indeterminate
         self._circle = circle
         self._show_text = show_text
-        self._color = color or DesignTokens.colors.primary
-        self._track_color = track_color or DesignTokens.colors.bg_page
+        self._color = color
+        self._track_color = track_color
         self._stroke_width = stroke_width
         self._anim_offset = 0.0
         self._animation_active = False

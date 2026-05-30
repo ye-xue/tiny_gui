@@ -67,17 +67,17 @@ class Card(Component):
         sub_header: str = "",
         child: Component = None,
         shadow: bool = True,
-        padding: int = None,
-        header_padding: int = None,
-        border_radius: int = None,
+        padding: int = DesignTokens.spacing.SPACING_4,
+        header_padding: int = DesignTokens.spacing.SPACING_4,
+        border_radius: int = DesignTokens.border_radius.RADIUS_MD,
         **kwargs
     ):
         super().__init__(**kwargs)
 
         self.init_props(header=header, sub_header=sub_header, shadow=shadow)
-        self._padding = padding or DesignTokens.spacing.SPACING_4
-        self._header_padding = header_padding or DesignTokens.spacing.SPACING_4
-        self._border_radius = border_radius or DesignTokens.border_radius.RADIUS_MD
+        self._padding = padding
+        self._header_padding = header_padding
+        self._border_radius = border_radius
 
         self._child = child
         if self._child:

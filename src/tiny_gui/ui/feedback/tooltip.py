@@ -62,20 +62,20 @@ class Tooltip(Component):
         child: Component = None,
         position: Union[TooltipPosition, str] = TooltipPosition.TOP,
         delay: float = 0.3,
-        color: str = None,
-        text_color: str = None,
-        font_size: int = None,
-        padding: int = None,
+        color: str = '#303133',
+        text_color: str = '#ffffff',
+        font_size: int = DesignTokens.typography.FONT_SIZE_SM,
+        padding: int = 8,
         **kwargs
     ):
         super().__init__(**kwargs)
 
         self.init_props(content=content, position=position, delay=delay)
         self._child = child
-        self._bg_color = color or '#303133'
-        self._text_color = text_color or '#ffffff'
-        self._font_size = font_size or DesignTokens.typography.FONT_SIZE_SM
-        self._tooltip_padding = padding or 8
+        self._bg_color = color
+        self._text_color = text_color
+        self._font_size = font_size
+        self._tooltip_padding = padding
 
         self._visible_tooltip = False
         self._hover_start_time = 0

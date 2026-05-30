@@ -85,8 +85,8 @@ class Switch(Component):
         on_change: Callable[[bool], None] = None,
         size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
         enabled: bool = True,
-        active_color: str = None,
-        inactive_color: str = None,
+        active_color: str = DesignTokens.colors.primary,
+        inactive_color: str = DesignTokens.colors.border_base,
         **kwargs
     ):
         self._hovered = False
@@ -96,8 +96,8 @@ class Switch(Component):
         self._active_text = active_text
         self._inactive_text = inactive_text
         self._on_change = on_change
-        self._active_color = active_color or DesignTokens.colors.primary
-        self._inactive_color = inactive_color or DesignTokens.colors.border_base
+        self._active_color = active_color
+        self._inactive_color = inactive_color
 
         super().__init__(**kwargs)
 

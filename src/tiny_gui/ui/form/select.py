@@ -148,7 +148,7 @@ class Select(Component):
 
     @options.setter
     def options(self, val):
-        self._options = self._normalize_options(val)
+        self._options = self._normalize_options(val) if val is not None else []
         self.request_layout()
 
     def __init__(
@@ -159,7 +159,7 @@ class Select(Component):
         on_change: Callable[[Any], None] = None,
         size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
         enabled: bool = True,
-        color: str = None,
+        color: str = DesignTokens.colors.primary,
         filterable: bool = False,
         **kwargs
     ):
@@ -169,7 +169,7 @@ class Select(Component):
         self._hovered_index = -1
         self._selected_label = ""
         self._on_change = on_change
-        self._color = color or DesignTokens.colors.primary
+        self._color = color
         self._filterable = filterable
         self._filter_text = ""
         self._filter_input = None

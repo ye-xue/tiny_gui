@@ -74,16 +74,16 @@ class Avatar(Component):
         text: str = "",
         src: Union[str, bytes] = None,
         size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
-        color: str = None,
-        text_color: str = None,
+        color: str = DesignTokens.colors.primary,
+        text_color: str = '#ffffff',
         circle: bool = True,
         **kwargs
     ):
         super().__init__(**kwargs)
 
         self.init_props(text=text, src=src, size=size)
-        self._color = color or DesignTokens.colors.primary
-        self._text_color = text_color or '#ffffff'
+        self._color = color
+        self._text_color = text_color
         self._circle = circle
 
     @property

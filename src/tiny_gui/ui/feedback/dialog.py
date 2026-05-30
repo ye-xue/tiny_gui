@@ -64,12 +64,12 @@ class Dialog(Component):
         close_on_click_mask: bool = False,
         close_on_esc: bool = True,
         show_close_button: bool = True,
-        width: int = None,
+        width: int = 420,
         on_confirm: Callable = None,
         on_cancel: Callable = None,
         on_close: Callable = None,
-        confirm_text: str = None,
-        cancel_text: str = None,
+        confirm_text: str = "确定",
+        cancel_text: str = "取消",
         **kwargs
     ):
         super().__init__(**kwargs)
@@ -81,12 +81,12 @@ class Dialog(Component):
         self._close_on_click_mask = close_on_click_mask
         self._close_on_esc = close_on_esc
         self._show_close_button = show_close_button
-        self._dialog_width = width or 420
+        self._dialog_width = width
         self._on_confirm = on_confirm
         self._on_cancel = on_cancel
         self._on_close = on_close
-        self._confirm_text = confirm_text or "确定"
-        self._cancel_text = cancel_text or "取消"
+        self._confirm_text = confirm_text
+        self._cancel_text = cancel_text
 
         self._dialog_container = None
         self._dialog_body = None

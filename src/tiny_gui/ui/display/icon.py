@@ -52,7 +52,7 @@ class Icon(Component):
         text: str = "",
         path: Union[str, List[str]] = "",
         size: float = 16,
-        color: str = "",
+        color: str = DesignTokens.colors.text_regular,
         view_box_size: float = 0.0,
         stroke_width: Optional[float] = None,
         stroke_linecap: str = "round",
@@ -63,7 +63,7 @@ class Icon(Component):
         self._text = text
         self._path = path if isinstance(path, list) else [path] if path else []
         self._icon_size = size
-        self._color = color or DesignTokens.colors.text_regular
+        self._color = color
         self._view_box_size = view_box_size if view_box_size > 0 else Icon.DEFAULT_VIEW_BOX
         self._stroke_width = stroke_width
         self._stroke_linecap = stroke_linecap

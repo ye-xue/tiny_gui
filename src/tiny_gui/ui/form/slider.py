@@ -106,7 +106,7 @@ class Slider(Component):
         size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
         style: Union[SliderStyle, str] = SliderStyle.DEFAULT,
         enabled: bool = True,
-        color: str = None,
+        color: str = DesignTokens.colors.primary,
         **kwargs
     ):
         self._dragging = False
@@ -117,7 +117,7 @@ class Slider(Component):
         self._on_change = on_change
         self._show_value = show_value
         self._style = self.convert_enum(style, SliderStyle)
-        self._color = color or DesignTokens.colors.primary
+        self._color = color
 
         super().__init__(**kwargs)
 

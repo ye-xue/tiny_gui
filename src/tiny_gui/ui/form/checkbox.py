@@ -100,7 +100,7 @@ class Checkbox(Component):
         on_change: Callable[[bool], None] = None,
         size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
         enabled: bool = True,
-        color: str = None,
+        color: str = DesignTokens.colors.primary,
         box_size: int = None,
         font_size: int = None,
         **kwargs
@@ -113,7 +113,7 @@ class Checkbox(Component):
             self._check_state = CheckState.INDETERMINATE
         else:
             self._check_state = CheckState.CHECKED if checked else CheckState.UNCHECKED
-        self._color = color or DesignTokens.colors.primary
+        self._color = color
         self._custom_box_size = box_size
         self._custom_font_size = font_size
 
