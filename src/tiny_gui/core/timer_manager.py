@@ -39,6 +39,7 @@ class TimerManager:
     
     def __init__(self):
         self._timers: Dict[int, threading.Timer] = {}
+        self._interval_holders: Dict[int, list] = {}  # initial_timer_id -> timer_id_holder
         self._timer_id_counter = 0
         self._lock = threading.Lock()
         self._scheduler: Optional[Callable[[Callable], None]] = None  # 主线程调度器
@@ -116,13 +117,26 @@ class TimerManager:
         """
         取消定时器
         
+        如果 timer_id 对应的是一个间隔定时器（通过 set_interval 创建），
+        则会取消当前正在运行的底层定时器并阻止后续调度。
+        
         Args:
-            timer_id: 定时器ID
+            timer_id: 定时器ID（set_interval 或 set_timer 返回的ID）
         """
         with self._lock:
-            if timer_id in self._timers:
+            # 检查是否为间隔定时器的初始ID
+            if timer_id in self._interval_holders:
+                holder = self._interval_holders.pop(timer_id)
+                current_timer_id = holder[0]
+                holder[0] = None  # 阻止 wrapper 调度下一次间隔
+                # 取消当前正在运行的底层定时器
+                if current_timer_id is not None and current_timer_id in self._timers:
+                    timer = self._timers[current_timer_id]
+                    timer.cancel()
+                    del self._timers[current_timer_id]
+            elif timer_id in self._timers:
                 timer = self._timers[timer_id]
-                timer.cancel()  # 取消定时器
+                timer.cancel()
                 del self._timers[timer_id]
     
     def _on_timer_expired(self, timer_id: int, callback: Callable, priority=None):
@@ -165,6 +179,7 @@ class TimerManager:
             for timer in self._timers.values():
                 timer.cancel()
             self._timers.clear()
+            self._interval_holders.clear()
     
     def get_active_timer_count(self) -> int:
         """获取活动定时器数量"""
@@ -206,6 +221,10 @@ class TimerManager:
         # 创建第一个定时器
         timer_id = self.set_timer(wrapper, interval_ms, priority)
         timer_id_holder[0] = timer_id
+        
+        # 注册间隔定时器映射：通过初始 timer_id 可以找到 holder 并取消整个间隔链
+        with self._lock:
+            self._interval_holders[timer_id] = timer_id_holder
         
         return timer_id
 
