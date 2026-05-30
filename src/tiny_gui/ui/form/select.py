@@ -184,7 +184,7 @@ class Select(Component):
         self.value = value
         self.placeholder = placeholder
         self.color = color
-        self.height = height
+        self._custom_height = height
         self.font_size = font_size
         self.item_height = item_height
 
@@ -227,8 +227,8 @@ class Select(Component):
 
     @property
     def effective_height(self) -> int:
-        if self._height is not None:
-            return self._height
+        if self._custom_height is not None:
+            return self._custom_height
         return self._SIZE_CONFIG[self._size]['height']
 
     @property
@@ -257,15 +257,6 @@ class Select(Component):
     def color(self, val: str):
         self._color = val
         self.request_repaint()
-
-    @property
-    def height(self) -> Optional[int]:
-        return self._height
-
-    @height.setter
-    def height(self, val: Optional[int]):
-        self._height = val
-        self.request_layout()
 
     @property
     def effective_font_size(self) -> int:

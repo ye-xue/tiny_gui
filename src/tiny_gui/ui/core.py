@@ -488,7 +488,6 @@ class Component:
         window = self.get_root_window()
         if window and hasattr(window, 'wm') and hasattr(window, 'hwnd') and window.hwnd:
             window.wm.invalidate_rect(window.hwnd)
-            window.wm.update_window(window.hwnd)
 
     def request_repaint(self):
         """

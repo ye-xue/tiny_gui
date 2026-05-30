@@ -107,8 +107,8 @@ class Switch(Component):
         self.inactive_text = inactive_text
         self.active_color = active_color
         self.inactive_color = inactive_color
-        self.width = width
-        self.height = height
+        self._custom_width = width
+        self._custom_height = height
         self.thumb_size = thumb_size
         self.font_size = font_size
 
@@ -137,14 +137,14 @@ class Switch(Component):
 
     @property
     def effective_width(self) -> int:
-        if self._width is not None:
-            return self._width
+        if self._custom_width is not None:
+            return self._custom_width
         return self._SIZE_CONFIG[self._size]['width']
 
     @property
     def effective_height(self) -> int:
-        if self._height is not None:
-            return self._height
+        if self._custom_height is not None:
+            return self._custom_height
         return self._SIZE_CONFIG[self._size]['height']
 
     @property
@@ -176,24 +176,6 @@ class Switch(Component):
     def inactive_color(self, val: str):
         self._inactive_color = val
         self.request_repaint()
-
-    @property
-    def width(self) -> Optional[int]:
-        return self._width
-
-    @width.setter
-    def width(self, val: Optional[int]):
-        self._width = val
-        self.request_layout()
-
-    @property
-    def height(self) -> Optional[int]:
-        return self._height
-
-    @height.setter
-    def height(self, val: Optional[int]):
-        self._height = val
-        self.request_layout()
 
     @property
     def thumb_size(self) -> Optional[int]:
