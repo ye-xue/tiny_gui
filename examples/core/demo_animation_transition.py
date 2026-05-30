@@ -44,7 +44,7 @@ class TransitionDemo(Column):
 
     def __init__(self):
         super().__init__()
-        self._visible = False
+        self._shown = False
         self._fade = FadeTransition(
             visible=False, duration=0.5,
             child=_ColorBox("#409eff", "Fade"),
@@ -71,7 +71,7 @@ class TransitionDemo(Column):
             c.parent = self
 
     def on_mount(self):
-        self._visible = True
+        self._shown = True
         self._fade.visible = True
         self._scale.visible = True
         self._slide_left.visible = True
@@ -79,12 +79,12 @@ class TransitionDemo(Column):
         self._slide_top.visible = True
 
     def toggle(self):
-        self._visible = not self._visible
-        self._fade.visible = self._visible
-        self._scale.visible = self._visible
-        self._slide_left.visible = self._visible
-        self._slide_right.visible = self._visible
-        self._slide_top.visible = self._visible
+        self._shown = not self._shown
+        self._fade.visible = self._shown
+        self._scale.visible = self._shown
+        self._slide_left.visible = self._shown
+        self._slide_right.visible = self._shown
+        self._slide_top.visible = self._shown
         self._ensure_running()
 
     def _ensure_running(self):
