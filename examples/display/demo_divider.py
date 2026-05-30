@@ -77,9 +77,17 @@ def create_demo_window():
                 padding=10, color="#F0F0F0", border_radius=4,
                 child=Row(
                     children=[
-                        Text(text="左侧内容"),
+                        Column(children=[
+                            Text(text="菜单项 1"),
+                            Text(text="菜单项 2"),
+                            Text(text="菜单项 3"),
+                        ], spacing=6),
                         Divider(direction=DividerDirection.VERTICAL, text="分割"),
-                        Text(text="右侧内容"),
+                        Column(children=[
+                            Text(text="选项 A"),
+                            Text(text="选项 B"),
+                            Text(text="选项 C"),
+                        ], spacing=6),
                     ],
                     padding=0,
                 ),
@@ -89,9 +97,17 @@ def create_demo_window():
                 padding=10, color="#F0F0F0", border_radius=4,
                 child=Row(
                     children=[
-                        Text(text="模块A"),
+                        Column(children=[
+                            Text(text="功能一"),
+                            Text(text="功能二"),
+                            Text(text="功能三"),
+                        ], spacing=6),
                         Divider(direction=DividerDirection.VERTICAL, text="间隔", dashed=True),
-                        Text(text="模块B"),
+                        Column(children=[
+                            Text(text="设置 1"),
+                            Text(text="设置 2"),
+                            Text(text="设置 3"),
+                        ], spacing=6),
                     ],
                     padding=0,
                 ),

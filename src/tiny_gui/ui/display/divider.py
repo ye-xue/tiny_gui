@@ -320,8 +320,9 @@ class Divider(Component):
                         line_color, self.line_width
                     )
                 else:
+                    bottom_end_y = int(self.y + self.height)
                     rect = Rect(int(center_x - self.line_width // 2), int(bottom_y),
-                               self.line_width, int(self.height - bottom_height + self.y))
+                               self.line_width, bottom_end_y - int(bottom_y))
                     context.draw_rectangle(rect, fill_color=line_color)
 
     def _draw_dashed_line(self, context: IGraphicsContext,
