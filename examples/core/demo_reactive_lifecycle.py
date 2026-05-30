@@ -40,15 +40,19 @@ class CounterComponent(Column):
     def get_preferred_size(self):
         return (300, 200)
     
+    def layout(self, constraints):
+        pref_w, pref_h = self.get_preferred_size()
+        self.width, self.height = constraints.constrain(pref_w, pref_h)
+        return (self.width, self.height)
+    
     def render(self, context):
         from tiny_gui.platform.rendering import Rect, Color
         
-        # 绘制背景
-        bg_color = Color.from_rgb(*DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white))
+        bg_color = Color.from_rgb(*DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page))
+        border_color = Color.from_rgb(*DesignTokens.colors.to_rgb(DesignTokens.colors.border_base))
         rect = Rect(self.x, self.y, self.width, self.height)
-        context.draw_rectangle(rect, fill_color=bg_color)
+        context.draw_rectangle(rect, fill_color=bg_color, border_color=border_color, border_width=1)
         
-        # 渲染子组件（如果有的话）
         super().render(context)
 
 
