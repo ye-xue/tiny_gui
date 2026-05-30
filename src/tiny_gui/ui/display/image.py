@@ -178,26 +178,26 @@ class Image(Component):
         context.draw_image(self._src, rect, opacity=self._opacity)
 
     def _render_with_radius(self, context: IGraphicsContext):
-        context.save()
+        context.save_clip()
         path = context.create_path()
         r = self._radius
         x, y, w, h = self.x, self.y, self.width, self.height
 
         path.move_to(x + r, y)
         path.line_to(x + w - r, y)
-        path.arc_to(x + w - r, y, r, r, -90, 90)
+        path.arc_to(Rect(x + w - 2 * r, y, 2 * r, 2 * r), -90, 90)
         path.line_to(x + w, y + h - r)
-        path.arc_to(x + w - r, y + h - r, r, r, 0, 90)
+        path.arc_to(Rect(x + w - 2 * r, y + h - 2 * r, 2 * r, 2 * r), 0, 90)
         path.line_to(x + r, y + h)
-        path.arc_to(x + r, y + h - r, r, r, 90, 90)
+        path.arc_to(Rect(x, y + h - 2 * r, 2 * r, 2 * r), 90, 90)
         path.line_to(x, y + r)
-        path.arc_to(x, y, r, r, 180, 90)
+        path.arc_to(Rect(x, y, 2 * r, 2 * r), 180, 90)
         path.close()
 
         context.clip_path(path)
         rect = Rect(self.x, self.y, self.width, self.height)
         context.draw_image(self._src, rect, opacity=self._opacity)
-        context.restore()
+        context.restore_clip()
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()

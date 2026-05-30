@@ -165,18 +165,18 @@ class Avatar(Component):
 
         if self._src:
             if self._circle:
-                context.save()
+                context.save_clip()
                 path = context.create_path()
                 cx = self.x + s / 2
                 cy = self.y + s / 2
                 r = s / 2
                 path.move_to(cx + r, cy)
-                path.arc_to(cx - r, cy - r, r, r, 0, 360)
+                path.arc_to(Rect(cx - r, cy - r, 2 * r, 2 * r), 0, 360)
                 path.close()
                 context.clip_path(path)
                 img_rect = Rect(self.x, self.y, s, s)
                 context.draw_image(self._src, img_rect)
-                context.restore()
+                context.restore_clip()
             else:
                 img_rect = Rect(self.x, self.y, s, s)
                 context.draw_image(self._src, img_rect)
