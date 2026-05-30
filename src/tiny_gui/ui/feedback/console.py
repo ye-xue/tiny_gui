@@ -308,13 +308,12 @@ class Console(Component):
         if not renderer or not self._layout_lines:
             return 0
 
-        y += self.scroll_offset
-
         if y < 0:
             return 0
 
         for wl in self._layout_lines:
-            if wl.y <= y < wl.y + wl.height + self.line_spacing:
+            line_screen_y = wl.y - self.padding_y
+            if line_screen_y <= y < line_screen_y + wl.height + self.line_spacing:
                 if x <= 0:
                     return self._get_flat_offset(wl.line_index, wl.char_start)
 
