@@ -154,12 +154,7 @@ class Shortcuts(Component):
 
     def render(self, ctx):
         if self._child and self._child.visible:
-            orig_x, orig_y = self._child.x, self._child.y
-            self._child.x = self.x + orig_x
-            self._child.y = self.y + orig_y
             self._child.render(ctx)
-            self._child.x = orig_x
-            self._child.y = orig_y
 
     def _handle_key_down(self, event):
         if not hasattr(event, 'key') or not event.key:
@@ -223,9 +218,4 @@ class Actions(Component):
 
     def render(self, ctx):
         if self._child and self._child.visible:
-            orig_x, orig_y = self._child.x, self._child.y
-            self._child.x = self.x + orig_x
-            self._child.y = self.y + orig_y
             self._child.render(ctx)
-            self._child.x = orig_x
-            self._child.y = orig_y

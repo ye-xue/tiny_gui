@@ -122,19 +122,10 @@ class AnimatedOpacity(Component):
         if opacity <= 0:
             return
 
-        orig_x, orig_y = self._child.x, self._child.y
-        self._child._absolute_x = self._absolute_x + orig_x
-        self._child._absolute_y = self._absolute_y + orig_y
-        self._child.x = self._child._absolute_x
-        self._child.y = self._child._absolute_y
-
         ctx.save()
         ctx.set_opacity(opacity)
         self._child.render(ctx)
         ctx.restore()
-
-        self._child.x = orig_x
-        self._child.y = orig_y
 
 
 class AnimatedPositioned(Component):
@@ -265,12 +256,6 @@ class AnimatedPositioned(Component):
         dx = self._left_anim.value
         dy = self._top_anim.value
 
-        orig_x, orig_y = self._child.x, self._child.y
-        self._child._absolute_x = self._absolute_x + orig_x
-        self._child._absolute_y = self._absolute_y + orig_y
-        self._child.x = self._child._absolute_x
-        self._child.y = self._child._absolute_y
-
         if dx == 0 and dy == 0:
             self._child.render(ctx)
         else:
@@ -278,9 +263,6 @@ class AnimatedPositioned(Component):
             ctx.translate(dx, dy)
             self._child.render(ctx)
             ctx.restore()
-
-        self._child.x = orig_x
-        self._child.y = orig_y
 
 
 class AnimatedScale(Component):
@@ -387,12 +369,6 @@ class AnimatedScale(Component):
         if scale <= 0:
             return
 
-        orig_x, orig_y = self._child.x, self._child.y
-        self._child._absolute_x = self._absolute_x + orig_x
-        self._child._absolute_y = self._absolute_y + orig_y
-        self._child.x = self._child._absolute_x
-        self._child.y = self._child._absolute_y
-
         w, h = self._intrinsic_size
         cx = self._absolute_x + w / 2
         cy = self._absolute_y + h / 2
@@ -402,9 +378,6 @@ class AnimatedScale(Component):
         ctx.translate(-cx, -cy)
         self._child.render(ctx)
         ctx.restore()
-
-        self._child.x = orig_x
-        self._child.y = orig_y
 
 
 class AnimatedContainer(Component):
@@ -573,13 +546,6 @@ class AnimatedContainer(Component):
         b = int(color_hex[5:7], 16)
         w = self._width_anim.value
         h = self._height_anim.value
-        ctx.draw_rectangle(Rect(self.x, self.y, w, h), fill_color=Color.from_rgb(r, g, b))
+        ctx.draw_rectangle(Rect(self._absolute_x, self._absolute_y, w, h), fill_color=Color.from_rgb(r, g, b))
         if self._child:
-            orig_x, orig_y = self._child.x, self._child.y
-            self._child._absolute_x = self._absolute_x + orig_x
-            self._child._absolute_y = self._absolute_y + orig_y
-            self._child.x = self._child._absolute_x
-            self._child.y = self._child._absolute_y
             self._child.render(ctx)
-            self._child.x = orig_x
-            self._child.y = orig_y

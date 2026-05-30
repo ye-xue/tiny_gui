@@ -222,7 +222,7 @@ class Scrollbar(Component):
             if opacity < 1.0:
                 track_rgb = tuple(int(c * opacity + 255 * (1 - opacity)) for c in track_rgb)
 
-            track_rect = Rect(self.x, self.y, self.width, self.height)
+            track_rect = Rect(self._absolute_x, self._absolute_y, self.width, self.height)
             context.draw_rectangle(
                 track_rect,
                 fill_color=Color.from_tuple(track_rgb),
@@ -238,8 +238,8 @@ class Scrollbar(Component):
             thumb_rgb = tuple(int(c * opacity + bg * (1 - opacity)) for c, bg in zip(thumb_rgb, bg_rgb))
 
         thumb_abs_rect = Rect(
-            self.x + self.thumb_rect.x,
-            self.y + self.thumb_rect.y,
+            self._absolute_x + self.thumb_rect.x,
+            self._absolute_y + self.thumb_rect.y,
             self.thumb_rect.width,
             self.thumb_rect.height
         )

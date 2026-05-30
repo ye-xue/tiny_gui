@@ -161,11 +161,7 @@ class Badge(Component):
 
     def render(self, context: IGraphicsContext):
         if self._child and self._child.visible:
-            orig_x, orig_y = self._child.x, self._child.y
-            self._child.x = self.x + orig_x
-            self._child.y = self.y + orig_y
             self._child.render(context)
-            self._child.x, self._child.y = orig_x, orig_y
 
         if not self._hidden and (self._dot or self._value > 0):
             self._render_badge(context)
@@ -176,8 +172,8 @@ class Badge(Component):
 
         if self._dot:
             dot_size = 8
-            cx = self.x + self.width - dot_size / 2
-            cy = self.y + dot_size / 2
+            cx = self._absolute_x + self.width - dot_size / 2
+            cy = self._absolute_y + dot_size / 2
             dot_rect = Rect(cx - dot_size / 2, cy - dot_size / 2, dot_size, dot_size)
             context.draw_ellipse(
                 dot_rect,
@@ -192,8 +188,8 @@ class Badge(Component):
             badge_h = max(th + 4, self.effective_font_size + 4)
             badge_w = max(tw + 8, badge_h)
 
-            cx = self.x + self.width - badge_w / 2
-            cy = self.y - badge_h / 2 + 2
+            cx = self._absolute_x + self.width - badge_w / 2
+            cy = self._absolute_y - badge_h / 2 + 2
 
             badge_rect = Rect(cx, cy, badge_w, badge_h)
             context.draw_ellipse(

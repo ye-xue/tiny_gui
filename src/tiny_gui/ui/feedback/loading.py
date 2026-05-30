@@ -241,26 +241,11 @@ class Spinner(Component, Animatable):
 
     def render(self, context: IGraphicsContext):
         if self._child:
-            if hasattr(self, '_absolute_x') and hasattr(self, '_absolute_y'):
-                orig_child_x = self._child.x
-                orig_child_y = self._child.y
-                
-                self._child._absolute_x = self._absolute_x + orig_child_x
-                self._child._absolute_y = self._absolute_y + orig_child_y
-                
-                self._child.x = self._child._absolute_x
-                self._child.y = self._child._absolute_y
-                
-                self._child.render(context)
-                
-                self._child.x = orig_child_x
-                self._child.y = orig_child_y
-            else:
-                self._child.render(context)
+            self._child.render(context)
         
         if self._loading and self._child:
-            abs_x = self._absolute_x if hasattr(self, '_absolute_x') else self.x
-            abs_y = self._absolute_y if hasattr(self, '_absolute_y') else self.y
+            abs_x = self._absolute_x
+            abs_y = self._absolute_y
 
             overlay_rect = Rect(abs_x, abs_y, self.width, self.height)
             overlay_color = Color(255, 255, 255, int(255 * self._overlay_opacity))
@@ -276,7 +261,7 @@ class Spinner(Component, Animatable):
             context.draw_arc(circle_rect, self._animation_frame, 240,
                             color=arc_color, width=self._line_width)
         elif not self._child:
-            circle_rect = Rect(self.x, self.y, self._size, self._size)
+            circle_rect = Rect(self._absolute_x, self._absolute_y, self._size, self._size)
             arc_color_rgb = DesignTokens.colors.to_rgb(self._color)
             arc_color = Color(*arc_color_rgb)
             context.draw_arc(circle_rect, self._animation_frame, 240,

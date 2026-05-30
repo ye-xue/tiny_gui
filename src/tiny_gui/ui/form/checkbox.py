@@ -196,7 +196,7 @@ class Checkbox(Component):
     def render(self, context: IGraphicsContext):
         box = self.effective_box_size
         box_y = (self.height - box) / 2
-        box_rect = Rect(self.x, self.y + box_y, box, box)
+        box_rect = Rect(self._absolute_x, self._absolute_y + box_y, box, box)
 
         border_radius = DesignTokens.border_radius.RADIUS_SMALL if hasattr(DesignTokens.border_radius, 'RADIUS_SMALL') else 2
 
@@ -237,8 +237,8 @@ class Checkbox(Component):
             font = Font(size=self.effective_font_size, weight=400)
             _, text_height = context.measure_text(self._label, font)
 
-            label_x = self.x + box + DesignTokens.spacing.SPACING_2
-            label_y = self.y + (self.height - text_height) / 2
+            label_x = self._absolute_x + box + DesignTokens.spacing.SPACING_2
+            label_y = self._absolute_y + (self.height - text_height) / 2
 
             if not self.enabled:
                 text_color_hex = DesignTokens.colors.text_secondary

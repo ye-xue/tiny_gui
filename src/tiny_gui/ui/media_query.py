@@ -212,12 +212,4 @@ class LayoutBuilder(Component):
 
     def render(self, context: IGraphicsContext):
         if self._built_child and self._built_child.visible:
-            orig_x, orig_y = self._built_child.x, self._built_child.y
-            self._built_child._absolute_x = self._absolute_x + orig_x
-            self._built_child._absolute_y = self._absolute_y + orig_y
-            self._built_child._absolute_dirty = False
-            self._built_child.x = self._built_child._absolute_x
-            self._built_child.y = self._built_child._absolute_y
             self._built_child.render(context)
-            self._built_child.x = orig_x
-            self._built_child.y = orig_y

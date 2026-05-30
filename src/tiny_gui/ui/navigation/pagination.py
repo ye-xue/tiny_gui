@@ -280,7 +280,7 @@ class Pagination(Component):
         text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_regular)
         text = f"共 {self._total} 条"
         tw = self._measure_text_width(text, self.effective_font_size)
-        text_rect = Rect(self.x, self.y + 4, tw, self.effective_font_size)
+        text_rect = Rect(self._absolute_x, self._absolute_y + 4, tw, self.effective_font_size)
         context.draw_text(text, text_rect, font, Color.from_tuple(text_rgb))
 
     def _measure_text(self, text: str, font_size: int, font_weight: int = 400) -> Tuple[float, float]:
@@ -312,8 +312,8 @@ class Pagination(Component):
     def _render_pagers(self, context: IGraphicsContext):
         rects = self._get_pager_rects()
         offset_x = self._get_offset_x()
-        abs_x = self.x
-        abs_y = self.y
+        abs_x = self._absolute_x
+        abs_y = self._absolute_y
 
         font = Font(size=self.effective_font_size, weight=400)
         active_font = Font(size=self.effective_font_size, weight=700)

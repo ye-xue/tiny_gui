@@ -166,8 +166,8 @@ class Container(Component):
         return result
 
     def render(self, context: IGraphicsContext):
-        render_x = self.x + self.margin_left
-        render_y = self.y + self.margin_top
+        render_x = self._absolute_x + self.margin_left
+        render_y = self._absolute_y + self.margin_top
         render_width = self.width - self.margin_left - self.margin_right
         render_height = self.height - self.margin_top - self.margin_bottom
 
@@ -204,11 +204,4 @@ class Container(Component):
 
         for child in self._children:
             if child.visible:
-                orig_x, orig_y = child.x, child.y
-                child._absolute_x = self._absolute_x + orig_x
-                child._absolute_y = self._absolute_y + orig_y
-                child._absolute_dirty = False
-                child.x = child._absolute_x
-                child.y = child._absolute_y
                 child.render(context)
-                child.x, child.y = orig_x, orig_y

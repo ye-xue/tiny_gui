@@ -272,19 +272,19 @@ class Tree(Component):
             if i >= len(visible):
                 break
             node, depth = visible[i]
-            row_y = self.y + i * self._row_height - self.scroll_offset
+            row_y = self._absolute_y + i * self._row_height - self.scroll_offset
 
             if row_y + self._row_height < self._absolute_y or row_y > self._absolute_y + self.height:
                 continue
 
             if node.selected:
-                sel_rect = Rect(self.x, row_y, self.width, self._row_height)
+                sel_rect = Rect(self._absolute_x, row_y, self.width, self._row_height)
                 context.draw_rectangle(sel_rect, fill_color=Color(primary_rgb[0], primary_rgb[1], primary_rgb[2], 20))
             elif node == self._hovered_node:
-                hov_rect = Rect(self.x, row_y, self.width, self._row_height)
+                hov_rect = Rect(self._absolute_x, row_y, self.width, self._row_height)
                 context.draw_rectangle(hov_rect, fill_color=Color.from_tuple(hover_bg_rgb))
 
-            indent_x = self.x + depth * self._indent
+            indent_x = self._absolute_x + depth * self._indent
 
             if node.children:
                 arrow_x = indent_x + 4
@@ -305,17 +305,13 @@ class Tree(Component):
             _, text_height = context.measure_text(node.label, font)
             text_y = row_y + (self._row_height - text_height) / 2
             label_rect = Rect(text_x, text_y,
-                              self.width - text_x + self.x, text_height)
+                              self.width - text_x + self._absolute_x, text_height)
             context.draw_text(node.label, label_rect, font, label_color)
 
         context.restore_clip()
 
         if self.scrollbar and self.scrollbar.visible:
-            orig_x, orig_y = self.scrollbar.x, self.scrollbar.y
-            self.scrollbar.x = self.x + orig_x
-            self.scrollbar.y = self.y + orig_y
             self.scrollbar.render(context)
-            self.scrollbar.x, self.scrollbar.y = orig_x, orig_y
 
     def find_component_at(self, x: float, y: float):
         if not self.visible or not self.contains_point(x, y):

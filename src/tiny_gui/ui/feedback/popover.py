@@ -221,11 +221,7 @@ class Popover(Component):
 
     def render(self, context: IGraphicsContext):
         if self._child and self._child.visible:
-            orig_x, orig_y = self._child.x, self._child.y
-            self._child.x = self.x + orig_x
-            self._child.y = self.y + orig_y
             self._child.render(context)
-            self._child.x, self._child.y = orig_x, orig_y
 
     def _render_popover(self, context: IGraphicsContext):
         pw, ph = self._get_popover_size()

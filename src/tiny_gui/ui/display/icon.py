@@ -150,7 +150,7 @@ class Icon(Component):
 
     def _render_text_icon(self, context: IGraphicsContext, color: Color):
         font = Font(size=int(self._icon_size), weight=400)
-        rect = Rect(self.x, self.y + (self.height - self._icon_size) / 2,
+        rect = Rect(self._absolute_x, self._absolute_y + (self.height - self._icon_size) / 2,
                     self.width, self._icon_size)
         context.draw_text(self._text, rect, font, color)
 
@@ -166,7 +166,7 @@ class Icon(Component):
             path_obj = context.create_path()
             self._replay_commands(path_obj, commands)
             context.save()
-            context.translate(self.x, self.y)
+            context.translate(self._absolute_x, self._absolute_y)
             if scale != 1.0:
                 context.scale(scale, scale)
             context.draw_path(path_obj, fill_color=color, border_color=color, border_width=stroke,

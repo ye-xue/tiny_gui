@@ -167,22 +167,22 @@ class Avatar(Component):
             if self._circle:
                 context.save_clip()
                 path = context.create_path()
-                cx = self.x + s / 2
-                cy = self.y + s / 2
+                cx = self._absolute_x + s / 2
+                cy = self._absolute_y + s / 2
                 r = s / 2
                 path.move_to(cx + r, cy)
                 path.arc_to(Rect(cx - r, cy - r, 2 * r, 2 * r), 0, 360)
                 path.close()
                 context.clip_path(path)
-                img_rect = Rect(self.x, self.y, s, s)
+                img_rect = Rect(self._absolute_x, self._absolute_y, s, s)
                 context.draw_image(self._src, img_rect)
                 context.restore_clip()
             else:
-                img_rect = Rect(self.x, self.y, s, s)
+                img_rect = Rect(self._absolute_x, self._absolute_y, s, s)
                 context.draw_image(self._src, img_rect)
         else:
             bg_rgb = DesignTokens.colors.to_rgb(self._color)
-            avatar_rect = Rect(self.x, self.y, s, s)
+            avatar_rect = Rect(self._absolute_x, self._absolute_y, s, s)
             context.draw_rectangle(
                 avatar_rect,
                 fill_color=Color.from_tuple(bg_rgb),
@@ -197,7 +197,7 @@ class Avatar(Component):
                 text_color = Color.from_tuple(text_rgb)
 
                 tw, th = context.measure_text(display_char, font) if hasattr(context, 'measure_text') else (self.effective_font_size * 0.6, self.effective_font_size)
-                text_rect = Rect(self.x + (s - tw) / 2, self.y + (s - th) / 2, tw, th)
+                text_rect = Rect(self._absolute_x + (s - tw) / 2, self._absolute_y + (s - th) / 2, tw, th)
                 context.draw_text(display_char, text_rect, font, text_color)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:

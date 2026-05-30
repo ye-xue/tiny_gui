@@ -76,8 +76,8 @@ class Breadcrumb(Component):
     def _get_item_rects(self) -> List[Tuple]:
         font_size = DesignTokens.typography.FONT_SIZE_BASE
         gap = 8
-        x = self.x
-        y = self.y
+        x = self._absolute_x
+        y = self._absolute_y
         rects = []
 
         for i, item in enumerate(self._items):
@@ -160,8 +160,8 @@ class Breadcrumb(Component):
         regular_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_regular)
         sep_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
 
-        x = self.x
-        y = self.y + 2
+        x = self._absolute_x
+        y = self._absolute_y + 2
 
         for i, item in enumerate(self._items):
             is_last = (i == len(self._items) - 1)

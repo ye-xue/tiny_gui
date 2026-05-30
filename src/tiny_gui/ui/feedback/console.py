@@ -666,11 +666,7 @@ class Console(Component):
         context.restore()
 
         if self.scrollbar and self.scrollbar.visible:
-            orig_x, orig_y = self.scrollbar.x, self.scrollbar.y
-            self.scrollbar.x = abs_x + orig_x
-            self.scrollbar.y = abs_y + orig_y
             self.scrollbar.render(context)
-            self.scrollbar.x, self.scrollbar.y = orig_x, orig_y
 
     def _render_selection(self, context: IGraphicsContext, abs_x: float, abs_y: float):
         flat_text = self._get_flat_text()

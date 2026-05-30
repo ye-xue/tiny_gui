@@ -280,15 +280,7 @@ class RouterView(Component):
 
         if self.current_component:
             if isinstance(self.current_component, Component):
-                orig_x, orig_y = self.current_component.x, self.current_component.y
-                self.current_component._absolute_x = self._absolute_x + orig_x
-                self.current_component._absolute_y = self._absolute_y + orig_y
-                self.current_component._absolute_dirty = False
-                self.current_component.x = self.current_component._absolute_x
-                self.current_component.y = self.current_component._absolute_y
                 self.current_component.render(context)
-                self.current_component.x = orig_x
-                self.current_component.y = orig_y
             else:
                 if hasattr(self.current_component, 'render'):
                     rendered = self.current_component.render()

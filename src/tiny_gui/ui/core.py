@@ -866,27 +866,33 @@ class Component:
 
         return (abs_x, abs_y)
 
+    def get_child_offset(self):
+        """
+        返回子组件的布局偏移量（用于滚动容器等场景）
+
+        默认返回 (0, 0)，可滚动容器可重写此方法返回滚动偏移。
+        update_absolute_position() 会将此偏移量加到子组件的绝对坐标上。
+        """
+        return (0, 0)
+
     def update_absolute_position(self):
         """
-        ✅ 强制更新绝对坐标缓存
+        强制更新绝对坐标缓存
 
         在布局完成后调用，确保所有组件的绝对坐标都是最新的。
         通常由Window或根容器在布局阶段结束后调用。
+        使用父组件的 _absolute_x/_absolute_y 计算，支持 get_child_offset() 偏移。
         """
-        # 重新计算自己的绝对坐标
-        abs_x: float = self.x
-        abs_y: float = self.y
-        parent = self.parent
-        while parent:
-            abs_x += parent.x
-            abs_y += parent.y
-            parent = parent.parent
+        if self.parent:
+            offset_x, offset_y = self.parent.get_child_offset()
+            self._absolute_x = self.parent._absolute_x + self.x + offset_x
+            self._absolute_y = self.parent._absolute_y + self.y + offset_y
+        else:
+            self._absolute_x = self.x
+            self._absolute_y = self.y
 
-        self._absolute_x = abs_x
-        self._absolute_y = abs_y
         self._absolute_dirty = False
 
-        # 递归更新所有子组件（包括虚拟子组件）
         for child in self.all_children:
             child.update_absolute_position()
 

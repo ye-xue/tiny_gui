@@ -98,8 +98,4 @@ class Align(Component):
     def render(self, context: IGraphicsContext):
         for child in self._children:
             if child.visible:
-                orig_x, orig_y = child.x, child.y
-                child.x = self.x + orig_x
-                child.y = self.y + orig_y
                 child.render(context)
-                child.x, child.y = orig_x, orig_y

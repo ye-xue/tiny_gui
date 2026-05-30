@@ -21,6 +21,7 @@
   - [§15 convert_enum 字符串转换规则](#15-convert_enum-字符串转换规则)
   - [§16 DesignTokens.hex_to_rgb 工具方法](#16-designtokenshex_to_rgb-工具方法)
   - [§17 effective_xxx 属性优先级规范](#17-effective_xxx-属性优先级规范)
+  - [§18 坐标计算与渲染分离原则](#18-坐标计算与渲染分离原则)
 - [开发规范检查清单](#开发规范检查清单)
 - [常见陷阱速查](#常见陷阱速查)
 - [Enum 使用规范](#enum-使用规范)
@@ -1253,6 +1254,7 @@ def render(self, context):
 | 重复定义 _hex_to_rgb | 使用 `DesignTokens.hex_to_rgb()`，禁止组件内重复定义 | §16 |
 | render 中直接访问枚举映射 | 应使用 `effective_xxx` 统一出口，具体值优先于枚举派生值 | §17 |
 | 具体值 property 与基类冲突 | `height`/`width` 与基类 `Component` 属性冲突，应使用 `effective_height`/`effective_width` | §17 |
+| render 中用 self.x 累加定位子组件 | render 不应计算坐标，直接用 `_absolute_x/_absolute_y` 渲染，容器组件直接调用 `child.render()` | §18 |
 
 ---
 
@@ -1406,5 +1408,106 @@ class Text(Component):
 **规则：**
 - 必须调用 `super().on_property_update()` 确保基类逻辑（`request_repaint`/`request_layout`）正常执行
 - 只在需要清理缓存时重写，不要在 `on_property_update` 中执行副作用
+
+### 18. 坐标计算与渲染分离原则
+
+**核心原则：坐标计算在 layout 阶段完成，render 只使用预计算的绝对坐标。**
+
+组件的 `x, y` 是相对于父组件的**局部坐标**，`_absolute_x/_absolute_y` 是由 `update_absolute_position()` 在布局阶段计算并缓存的**窗口绝对坐标**。render 方法不应进行任何坐标计算，直接使用 `_absolute_x/_absolute_y` 渲染即可。
+
+#### 渲染生命周期
+
+```
+layout(constraints)                    ← 计算尺寸和局部坐标
+  → child.set_bounds_internal(x, y, w, h)  ← 设置子组件位置
+update_absolute_position()             ← 递归计算所有组件的绝对坐标
+  → self._absolute_x = parent._absolute_x + self.x + offset_x
+  → self._absolute_y = parent._absolute_y + self.y + offset_y
+render(context)                        ← 直接使用 _absolute_x/_absolute_y 渲染
+```
+
+#### 叶子组件 render 规范
+
+叶子组件（无子组件）在 `render()` 中**直接使用 `_absolute_x/_absolute_y`** 作为渲染坐标：
+
+```python
+def render(self, context: IGraphicsContext):
+    rect = Rect(self._absolute_x, self._absolute_y, self.width, self.height)
+    context.draw_rectangle(rect, fill_color=bg_color)
+    text_x = self._absolute_x + (self.width - text_width) // 2
+    text_y = self._absolute_y + (self.height - text_height) // 2
+    context.draw_text(self.label, Rect(text_x, text_y, ...), font, color)
+```
+
+#### 容器组件 render 规范
+
+容器组件在 `render()` 中**直接调用 `child.render(context)`**，不做任何坐标操作：
+
+```python
+def render(self, context: IGraphicsContext):
+    # 渲染自身装饰（背景、边框等）使用 _absolute_x/_absolute_y
+    bg_rect = Rect(self._absolute_x, self._absolute_y, self.width, self.height)
+    context.draw_rectangle(bg_rect, fill_color=bg_color)
+
+    # 直接调用子组件 render，坐标已由 update_absolute_position() 计算
+    for child in self._children:
+        if child.visible:
+            child.render(context)
+```
+
+#### 滚动容器的 get_child_offset()
+
+可滚动容器（如 ListView）通过重写 `get_child_offset()` 返回滚动偏移，`update_absolute_position()` 会自动将偏移量加到子组件的绝对坐标上：
+
+```python
+class ListView(Component):
+    def get_child_offset(self):
+        if self._scroll_direction == ScrollDirection.VERTICAL:
+            return (0, -self.scroll_offset)
+        else:
+            return (-self.scroll_offset, 0)
+```
+
+#### 错误模式
+
+```python
+# ❌ 错误1：在 render 中计算坐标
+def render(self, context):
+    for child in self._children:
+        if child.visible:
+            orig_x, orig_y = child.x, child.y
+            child._absolute_x = self._absolute_x + orig_x
+            child._absolute_y = self._absolute_y + orig_y
+            child._absolute_dirty = False
+            child.x = child._absolute_x
+            child.y = child._absolute_y
+            child.render(context)
+            child.x, child.y = orig_x, orig_y
+
+# ❌ 错误2：用 self.x（局部坐标）渲染，嵌套层级深时位置偏移
+def render(self, context):
+    rect = Rect(self.x, self.y, self.width, self.height)
+    context.draw_rectangle(rect, fill_color=bg_color)
+```
+
+#### 关键要点
+
+1. **render 不计算坐标**：所有坐标计算在 `layout()` + `update_absolute_position()` 中完成，render 直接使用结果
+2. **叶子组件用 `_absolute_x/_absolute_y`**：所有绘制操作（Rect、draw_text、draw_line 等）使用绝对坐标
+3. **容器组件直接 `child.render()`**：不需要在 render 中操作子组件坐标，`update_absolute_position()` 已完成计算
+4. **滚动偏移通过 `get_child_offset()`**：可滚动容器重写此方法返回偏移量，框架自动处理
+5. **clip_rect 也必须用绝对坐标**：如 `context.clip_rect(self._absolute_x, self._absolute_y, self.width, self.height)`
+
+#### 适用范围
+
+此规范适用于所有组件，包括但不限于：
+- 叶子组件：Button, Text, Icon, Image, Avatar, Tag, Progress, Divider, Switch, Slider, Rate, Radio, Checkbox, Select, Transfer, Input
+- 布局组件：Column, Row, ListView, Wrap, Stack, GridView, Align, Padding, Center, SizedBox, Flexible, Scrollbar
+- 显示组件：Card, Badge, Collapse, Carousel, Tree, Table, Timeline
+- 反馈组件：Tooltip, Popover, Alert, Loading, Notification, Drawer, Console
+- 控制流组件：Match, Show, Visible, ForEach
+- 导航组件：Tabs, Menu, Breadcrumb, Pagination, Steps
+- 动画组件：AnimatedOpacity, AnimatedPositioned, AnimatedScale, AnimatedContainer, FadeTransition, ScaleTransition, SlideTransition, Opacity, Transform, ClipRect
+- 其他组件：Shortcuts, Actions, MediaQuery, RouterView
 
 ---

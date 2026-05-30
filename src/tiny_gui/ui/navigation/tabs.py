@@ -175,10 +175,6 @@ class Tabs(Component):
             return self._indicator_height
         return self._SIZE_CONFIG[self._size]['indicator_height']
 
-    @property
-    def items(self) -> List[TabItem]:
-        return self._items
-
     def _handle_mouse_enter(self, event):
         pass
 
@@ -268,7 +264,7 @@ class Tabs(Component):
         if not self._items:
             return
 
-        tab_bar_rect = Rect(self.x, self.y, self.width, self.effective_tab_height)
+        tab_bar_rect = Rect(self._absolute_x, self._absolute_y, self.width, self.effective_tab_height)
         bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
         context.draw_rectangle(
             tab_bar_rect,
@@ -280,8 +276,8 @@ class Tabs(Component):
         font = Font(size=self.effective_font_size, weight=400)
 
         for i, item in enumerate(self._items):
-            tab_x = self.x + i * tab_width
-            tab_rect = Rect(tab_x, self.y, tab_width, self.effective_tab_height)
+            tab_x = self._absolute_x + i * tab_width
+            tab_rect = Rect(tab_x, self._absolute_y, tab_width, self.effective_tab_height)
 
             is_active = (i == self._active_index)
             is_hovered = (i == self._hovered_index)
@@ -304,13 +300,13 @@ class Tabs(Component):
 
             tw, th = context.measure_text(item.label, font) if hasattr(context, 'measure_text') else (len(item.label) * self.effective_font_size * 0.6, self.effective_font_size)
             text_x = tab_x + (tab_width - tw) / 2
-            text_y = self.y + (self.effective_tab_height - th) / 2
+            text_y = self._absolute_y + (self.effective_tab_height - th) / 2
             text_rect = Rect(text_x, text_y, tw, th)
             context.draw_text(item.label, text_rect, font, text_color)
 
         if 0 <= self._active_index < len(self._items):
-            indicator_x = self.x + self._active_index * tab_width
-            indicator_y = self.y + self.effective_tab_height - self.effective_indicator_height
+            indicator_x = self._absolute_x + self._active_index * tab_width
+            indicator_y = self._absolute_y + self.effective_tab_height - self.effective_indicator_height
             indicator_rgb = DesignTokens.colors.to_rgb(self._color)
             indicator_rect = Rect(indicator_x, indicator_y, tab_width, self.effective_indicator_height)
             context.draw_rectangle(
@@ -321,7 +317,7 @@ class Tabs(Component):
             )
 
         border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
-        context.draw_line(self.x, self.y + self.effective_tab_height, self.x + self.width, self.y + self.effective_tab_height,
+        context.draw_line(self._absolute_x, self._absolute_y + self.effective_tab_height, self._absolute_x + self.width, self._absolute_y + self.effective_tab_height,
                           Color.from_tuple(border_rgb), 1)
 
     def _render_content(self, context: IGraphicsContext):
@@ -330,11 +326,7 @@ class Tabs(Component):
 
         active_child = self._items[self._active_index].child
         if active_child and active_child.visible:
-            orig_x, orig_y = active_child.x, active_child.y
-            active_child.x = self.x + orig_x
-            active_child.y = self.y + orig_y
             active_child.render(context)
-            active_child.x, active_child.y = orig_x, orig_y
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()

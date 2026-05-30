@@ -242,8 +242,8 @@ class Rate(Component):
         font = Font(size=self.effective_star_size, weight=400)
 
         for i in range(self._max):
-            star_x = self.x + i * step_w
-            star_y = self.y
+            star_x = self._absolute_x + i * step_w
+            star_y = self._absolute_y
 
             if i < int(active_val):
                 star_rect = Rect(star_x, star_y, self.effective_star_size, self.effective_star_size)

@@ -268,10 +268,10 @@ class Progress(Component):
 
     def _render_bar(self, context: IGraphicsContext):
         bar_h = self.effective_bar_height
-        bar_y = self.y + (self.height - bar_h) / 2
+        bar_y = self._absolute_y + (self.height - bar_h) / 2
 
         track_rgb = DesignTokens.colors.to_rgb(self._track_color)
-        track_rect = Rect(self.x, bar_y, self.width, bar_h)
+        track_rect = Rect(self._absolute_x, bar_y, self.width, bar_h)
         r = bar_h / 2
         context.draw_rectangle(
             track_rect,
@@ -283,7 +283,7 @@ class Progress(Component):
         if self._indeterminate:
             bar_width = self.width * 0.3
             offset = self._anim_offset % (self.width + bar_width) - bar_width
-            fill_rect = Rect(self.x + offset, bar_y, bar_width, bar_h)
+            fill_rect = Rect(self._absolute_x + offset, bar_y, bar_width, bar_h)
             fill_rgb = DesignTokens.colors.to_rgb(self._color)
             context.draw_rectangle(
                 fill_rect,
@@ -295,7 +295,7 @@ class Progress(Component):
             pct = self.percentage / 100
             fill_width = max(0, self.width * pct)
             if fill_width > 0:
-                fill_rect = Rect(self.x, bar_y, fill_width, bar_h)
+                fill_rect = Rect(self._absolute_x, bar_y, fill_width, bar_h)
                 fill_rgb = DesignTokens.colors.to_rgb(self._color)
                 context.draw_rectangle(
                     fill_rect,
@@ -312,20 +312,20 @@ class Progress(Component):
             text_color = Color.from_tuple(text_rgb)
 
             tw, th = context.measure_text(pct_text, font) if hasattr(context, 'measure_text') else (len(pct_text) * 8, self.effective_font_size)
-            text_x = self.x + self.width + DesignTokens.spacing.SPACING_2
-            text_y = self.y + (self.height - th) / 2
+            text_x = self._absolute_x + self.width + DesignTokens.spacing.SPACING_2
+            text_y = self._absolute_y + (self.height - th) / 2
             text_rect = Rect(text_x, text_y, tw, th)
             context.draw_text(pct_text, text_rect, font, text_color)
 
     def _render_circle(self, context: IGraphicsContext):
         size = self.effective_circle_size
         stroke = self._stroke_width or max(4, size // 10)
-        cx = self.x + size / 2
-        cy = self.y + size / 2
+        cx = self._absolute_x + size / 2
+        cy = self._absolute_y + size / 2
         radius = (size - stroke) / 2
 
         track_rgb = DesignTokens.colors.to_rgb(self._track_color)
-        track_rect = Rect(self.x, self.y, size, size)
+        track_rect = Rect(self._absolute_x, self._absolute_y, size, size)
         context.draw_ellipse(
             track_rect,
             fill_color=Color.from_tuple(track_rgb),

@@ -208,8 +208,8 @@ class Slider(Component):
 
     def _get_track_rect(self) -> Rect:
         padding = self.effective_thumb_size / 2
-        track_y = self.y + (self.height - self.effective_track_height) / 2
-        return Rect(self.x + padding, track_y, self.width - self.effective_thumb_size, self.effective_track_height)
+        track_y = self._absolute_y + (self.height - self.effective_track_height) / 2
+        return Rect(self._absolute_x + padding, track_y, self.width - self.effective_thumb_size, self.effective_track_height)
 
     def _get_thumb_x(self) -> float:
         if self._max_val == self._min_val:
@@ -217,7 +217,7 @@ class Slider(Component):
         else:
             ratio = (self._value - self._min_val) / (self._max_val - self._min_val)
         padding = self.effective_thumb_size / 2
-        return self.x + padding + ratio * (self.width - self.effective_thumb_size)
+        return self._absolute_x + padding + ratio * (self.width - self.effective_thumb_size)
 
     def _value_from_x(self, mouse_x: float) -> float:
         padding = self.effective_thumb_size / 2
@@ -304,7 +304,7 @@ class Slider(Component):
     def render(self, context: IGraphicsContext):
         track_rect = self._get_track_rect()
         thumb_x = self._get_thumb_x()
-        thumb_y = self.y + self.height / 2
+        thumb_y = self._absolute_y + self.height / 2
         thumb = self.effective_thumb_size
 
         if not self.enabled:
@@ -377,8 +377,8 @@ class Slider(Component):
             text_rgb = DesignTokens.colors.to_rgb(text_color_hex)
             text_color = Color.from_tuple(text_rgb)
 
-            val_x = self.x + self.width + DesignTokens.spacing.SPACING_2
-            val_y = self.y + (self.height - self.effective_font_size) / 2
+            val_x = self._absolute_x + self.width + DesignTokens.spacing.SPACING_2
+            val_y = self._absolute_y + (self.height - self.effective_font_size) / 2
             val_rect = Rect(val_x, val_y, 40, self.effective_font_size)
             context.draw_text(val_text, val_rect, font, text_color)
 

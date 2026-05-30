@@ -191,8 +191,4 @@ class Match(Component):
     def render(self, context):
         for child in self._current_children:
             if child.visible:
-                orig_x, orig_y = child.x, child.y
-                child.x = self.x + self.padding + orig_x
-                child.y = self.y + self.padding + orig_y
                 child.render(context)
-                child.x, child.y = orig_x, orig_y

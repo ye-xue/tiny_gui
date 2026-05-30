@@ -676,11 +676,7 @@ class ListView(Component):
         context.restore_clip()
 
         if self.scrollbar and self.scrollbar.visible:
-            orig_x, orig_y = self.scrollbar.x, self.scrollbar.y
-            self.scrollbar.x = self.x + orig_x
-            self.scrollbar.y = self.y + orig_y
             self.scrollbar.render(context)
-            self.scrollbar.x, self.scrollbar.y = orig_x, orig_y
 
     def _render_virtual(self, context: IGraphicsContext):
         for idx in sorted(self._visible_items.keys()):
@@ -688,43 +684,26 @@ class ListView(Component):
             if not item.visible:
                 continue
 
-            orig_x, orig_y = item.x, item.y
-            item.x = self.x + orig_x
-            item.y = self.y + orig_y
-
             if self._scroll_direction == ScrollDirection.VERTICAL:
-                if item.y + item.height < self._absolute_y or item.y > self._absolute_y + self.height:
-                    item.x, item.y = orig_x, orig_y
+                if item._absolute_y + item.height < self._absolute_y or item._absolute_y > self._absolute_y + self.height:
                     continue
             else:
-                if item.x + item.width < self._absolute_x or item.x > self._absolute_x + self.width:
-                    item.x, item.y = orig_x, orig_y
+                if item._absolute_x + item.width < self._absolute_x or item._absolute_x > self._absolute_x + self.width:
                     continue
 
             item.render(context)
-            item.x, item.y = orig_x, orig_y
 
     def _render_normal(self, context: IGraphicsContext):
         for child in self._children:
             if child.visible and child != self.scrollbar:
-                orig_x, orig_y = child.x, child.y
-                child.x = self.x + orig_x
-                child.y = self.y + orig_y
-
-                child_abs_y = child.y
-                child_abs_x = child.x
-
                 if self._scroll_direction == ScrollDirection.VERTICAL:
-                    if child_abs_y + child.height < self._absolute_y or child_abs_y > self._absolute_y + self.height:
-                        child.x, child.y = orig_x, orig_y
+                    if child._absolute_y + child.height < self._absolute_y or child._absolute_y > self._absolute_y + self.height:
                         continue
                 else:
-                    if child_abs_x + child.width < self._absolute_x or child_abs_x > self._absolute_x + self.width:
-                        child.x, child.y = orig_x, orig_y
+                    if child._absolute_x + child.width < self._absolute_x or child._absolute_x > self._absolute_x + self.width:
                         continue
 
                 child.render(context)
-                child.x, child.y = orig_x, orig_y
 
     def find_component_at(self, x: float, y: float):
         if not self.visible or not self.contains_point(x, y):

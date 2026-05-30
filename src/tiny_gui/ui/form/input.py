@@ -1751,30 +1751,30 @@ class Input(Component):
             placeholder_color = Color.from_rgb(*placeholder_color_rgb)
             if '\n' in self.placeholder:
                 placeholder_wrapped = self._get_wrapped_lines(self.placeholder, visible_width, font, context)
-                draw_x = self.x + self.effective_padding_x
+                draw_x = self._absolute_x + self.effective_padding_x
                 for i, pw_line in enumerate(placeholder_wrapped):
-                    line_y = self.y + self.effective_padding_y + i * line_height - self.scroll_offset_y
-                    if line_y + line_height <= self.y:
+                    line_y = self._absolute_y + self.effective_padding_y + i * line_height - self.scroll_offset_y
+                    if line_y + line_height <= self._absolute_y:
                         continue
-                    if line_y >= self.y + self.height:
+                    if line_y >= self._absolute_y + self.height:
                         continue
                     line_rect = Rect(draw_x, line_y, visible_width, text_height)
                     context.draw_text(pw_line['text'], line_rect, font, placeholder_color)
             else:
                 placeholder_rect = Rect(
-                    self.x + self.effective_padding_x,
-                    self.y + self.effective_padding_y,
+                    self._absolute_x + self.effective_padding_x,
+                    self._absolute_y + self.effective_padding_y,
                     visible_width,
                     text_height
                 )
                 context.draw_text(self.placeholder, placeholder_rect, font, placeholder_color)
         else:
-            draw_x = self.x + self.effective_padding_x
+            draw_x = self._absolute_x + self.effective_padding_x
             for i, wrapped_line in enumerate(wrapped_lines):
-                line_y = self.y + self.effective_padding_y + i * line_height - self.scroll_offset_y
-                if line_y + line_height <= self.y:
+                line_y = self._absolute_y + self.effective_padding_y + i * line_height - self.scroll_offset_y
+                if line_y + line_height <= self._absolute_y:
                     continue
-                if line_y >= self.y + self.height:
+                if line_y >= self._absolute_y + self.height:
                     continue
 
                 line_text = wrapped_line['text']
@@ -1794,9 +1794,9 @@ class Input(Component):
                             else:
                                 before_width = len(before_sel) * 10
                                 sel_width = len(sel_text) * 10
-                            sel_x = self.x + self.effective_padding_x + before_width
-                            clip_left = self.x + self.effective_padding_x
-                            clip_right = self.x + self.width - self.effective_padding_x
+                            sel_x = self._absolute_x + self.effective_padding_x + before_width
+                            clip_left = self._absolute_x + self.effective_padding_x
+                            clip_right = self._absolute_x + self.width - self.effective_padding_x
                             visible_sel_x = max(sel_x, clip_left)
                             visible_sel_w = min(sel_x + sel_width, clip_right) - visible_sel_x
                             if visible_sel_w > 0:
@@ -1821,11 +1821,11 @@ class Input(Component):
             else:
                 cursor_width = len(text_before_cursor) * 10
 
-            cursor_x = self.x + self.effective_padding_x + cursor_width
-            cursor_y = self.y + self.effective_padding_y + visual_line_idx * line_height - self.scroll_offset_y
+            cursor_x = self._absolute_x + self.effective_padding_x + cursor_width
+            cursor_y = self._absolute_y + self.effective_padding_y + visual_line_idx * line_height - self.scroll_offset_y
 
-            clip_left = self.x + self.effective_padding_x
-            clip_right = self.x + self.width - self.effective_padding_x
+            clip_left = self._absolute_x + self.effective_padding_x
+            clip_right = self._absolute_x + self.width - self.effective_padding_x
             cursor_x = max(clip_left, min(cursor_x, clip_right - 2))
 
             cursor_rect = Rect(cursor_x, cursor_y, 2, line_height)
@@ -1839,11 +1839,7 @@ class Input(Component):
         scrollbar_height = self.height - self.effective_padding_y * 2
         self._scrollbar.set_bounds_internal(
             scrollbar_x, scrollbar_y, scrollbar_width, scrollbar_height)
-        orig_x, orig_y = self._scrollbar.x, self._scrollbar.y
-        self._scrollbar.x = self.x + orig_x
-        self._scrollbar.y = self.y + orig_y
         self._scrollbar.render(context)
-        self._scrollbar.x, self._scrollbar.y = orig_x, orig_y
 
     def find_component_at(self, x: float, y: float):
         if not self.visible or not self.contains_point(x, y):
@@ -1871,7 +1867,7 @@ class Input(Component):
         bg_color = Color.from_rgb(*bg_color_rgb)
         border_color = Color.from_rgb(*border_color_rgb)
         
-        rect = Rect(self.x, self.y, self.width, self.height)
+        rect = Rect(self._absolute_x, self._absolute_y, self.width, self.height)
         
         context.draw_rectangle(
             rect,
@@ -1883,8 +1879,8 @@ class Input(Component):
         
         context.save_clip()
         context.clip_rect(
-            self.x + self.effective_padding_x,
-            self.y,
+            self._absolute_x + self.effective_padding_x,
+            self._absolute_y,
             max(0, self.width - self.effective_padding_x * 2),
             self.height
         )
@@ -1934,8 +1930,8 @@ class Input(Component):
                         )
                 
                 text_rect = Rect(
-                    self.x + self.effective_padding_x,
-                    self.y + vertical_offset,
+                    self._absolute_x + self.effective_padding_x,
+                    self._absolute_y + vertical_offset,
                     visible_width,
                     text_height
                 )
@@ -1996,11 +1992,11 @@ class Input(Component):
                     sel_start_offset_x = sel_start_in_visible * char_width
                     sel_width = len(visible_sel_text) * char_width
                 
-                sel_x = self.x + self.effective_padding_x + sel_start_offset_x
-                sel_y = self.y + vertical_offset
+                sel_x = self._absolute_x + self.effective_padding_x + sel_start_offset_x
+                sel_y = self._absolute_y + vertical_offset
                 
-                clip_left = self.x + self.effective_padding_x
-                clip_right = self.x + self.width - self.effective_padding_x
+                clip_left = self._absolute_x + self.effective_padding_x
+                clip_right = self._absolute_x + self.width - self.effective_padding_x
                 
                 visible_sel_x = max(sel_x, clip_left)
                 visible_sel_width = min(sel_x + sel_width, clip_right) - visible_sel_x
@@ -2025,8 +2021,8 @@ class Input(Component):
             text_color = Color.from_rgb(*text_color_rgb)
             
             text_rect = Rect(
-                self.x + self.effective_padding_x,
-                self.y + vertical_offset,
+                self._absolute_x + self.effective_padding_x,
+                self._absolute_y + vertical_offset,
                 visible_width,
                 text_height
             )
@@ -2050,11 +2046,11 @@ class Input(Component):
                 else:
                     cursor_offset_x = len(visible_text_before_cursor) * 10
                 
-                cursor_x = self.x + self.effective_padding_x + cursor_offset_x
-                cursor_y = self.y + vertical_offset
+                cursor_x = self._absolute_x + self.effective_padding_x + cursor_offset_x
+                cursor_y = self._absolute_y + vertical_offset
                 
-                clip_left = self.x + self.effective_padding_x
-                clip_right = self.x + self.width - self.effective_padding_x
+                clip_left = self._absolute_x + self.effective_padding_x
+                clip_right = self._absolute_x + self.width - self.effective_padding_x
                 cursor_x = max(clip_left, min(cursor_x, clip_right - 3))
                 
                 cursor_width = 3
@@ -2086,8 +2082,8 @@ class Input(Component):
     def _draw_clear_button(self, context):
         btn_size = self._btn_size()
         margin = self._btn_margin()
-        btn_x = self.x + self.width - margin - btn_size
-        btn_y = self.y + (self.height - btn_size) // 2
+        btn_x = self._absolute_x + self.width - margin - btn_size
+        btn_y = self._absolute_y + (self.height - btn_size) // 2
 
         if self._clear_btn_hovered:
             hover_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
@@ -2107,10 +2103,10 @@ class Input(Component):
         btn_size = self._btn_size()
         margin = self._btn_margin()
         if self.clearable and self._get_text():
-            btn_x = self.x + self.width - margin * 2 - btn_size * 2
+            btn_x = self._absolute_x + self.width - margin * 2 - btn_size * 2
         else:
-            btn_x = self.x + self.width - margin - btn_size
-        btn_y = self.y + (self.height - btn_size) // 2
+            btn_x = self._absolute_x + self.width - margin - btn_size
+        btn_y = self._absolute_y + (self.height - btn_size) // 2
 
         if self._toggle_btn_hovered:
             hover_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
@@ -2157,8 +2153,8 @@ class Input(Component):
 
     def _draw_resize_handle(self, context):
         sz = self.RESIZE_HANDLE_SIZE
-        rx = self.x + self.width - sz
-        ry = self.y + self.height - sz
+        rx = self._absolute_x + self.width - sz
+        ry = self._absolute_y + self.height - sz
         handle_color = Color(60, 60, 60, 220) if self._resize_handle_hovered else Color(100, 100, 100, 180)
         margin = 2
         sz -= margin * 2

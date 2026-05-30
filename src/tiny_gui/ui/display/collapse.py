@@ -192,16 +192,12 @@ class Collapse(Component):
             self._render_header(context, i, item, y_offset, header_h)
             y_offset += header_h
             if item.expanded and item.child and item.child.visible:
-                orig_x, orig_y = item.child.x, item.child.y
-                item.child.x = self.x + orig_x
-                item.child.y = self.y + orig_y
                 item.child.render(context)
-                item.child.x, item.child.y = orig_x, orig_y
                 y_offset += item.child.height
 
     def _render_header(self, context: IGraphicsContext, index: int, item: CollapseItem, y_offset: float, header_h: float):
-        header_y = self.y + y_offset
-        header_rect = Rect(self.x, header_y, self.width, header_h)
+        header_y = self._absolute_y + y_offset
+        header_rect = Rect(self._absolute_x, header_y, self.width, header_h)
 
         is_hovered = (index == self._hovered_index)
 
@@ -223,11 +219,11 @@ class Collapse(Component):
 
         font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=600)
         text_color = Color.from_tuple(text_rgb)
-        text_rect = Rect(self.x + 16, header_y + (header_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+        text_rect = Rect(self._absolute_x + 16, header_y + (header_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
                          self.width - 40, DesignTokens.typography.FONT_SIZE_BASE)
         context.draw_text(item.title, text_rect, font, text_color)
 
-        arrow_x = self.x + self.width - 20
+        arrow_x = self._absolute_x + self.width - 20
         arrow_y = header_y + header_h / 2
         arrow_size = 4
         arrow_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary))
@@ -241,8 +237,8 @@ class Collapse(Component):
 
         divider_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
         context.draw_line(
-            self.x, header_y + header_h,
-            self.x + self.width, header_y + header_h,
+            self._absolute_x, header_y + header_h,
+            self._absolute_x + self.width, header_y + header_h,
             Color.from_tuple(divider_rgb), 1,
         )
 

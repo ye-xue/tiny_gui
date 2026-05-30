@@ -131,11 +131,7 @@ class Positioned(Component):
     def render(self, context: IGraphicsContext):
         for child in self._children:
             if child.visible:
-                orig_x, orig_y = child.x, child.y
-                child.x = self.x + orig_x
-                child.y = self.y + orig_y
                 child.render(context)
-                child.x, child.y = orig_x, orig_y
 
 
 class Stack(Component):
@@ -282,15 +278,11 @@ class Stack(Component):
     def render(self, context: IGraphicsContext):
         if self.clip_behavior:
             context.save_clip()
-            context.clip_rect(self.x, self.y, self.width, self.height)
+            context.clip_rect(self._absolute_x, self._absolute_y, self.width, self.height)
 
         for child in self._children:
             if child.visible:
-                orig_x, orig_y = child.x, child.y
-                child.x = self.x + orig_x
-                child.y = self.y + orig_y
                 child.render(context)
-                child.x, child.y = orig_x, orig_y
 
         if self.clip_behavior:
             context.restore_clip()

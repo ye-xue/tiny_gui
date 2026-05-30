@@ -136,17 +136,10 @@ class FadeTransition(Component):
         if opacity <= 0:
             return
 
-        orig_x, orig_y = self._child.x, self._child.y
-        self._child._absolute_x = self._absolute_x + orig_x
-        self._child._absolute_y = self._absolute_y + orig_y
-        self._child.x = self._child._absolute_x
-        self._child.y = self._child._absolute_y
         ctx.save()
         ctx.set_opacity(opacity)
         self._child.render(ctx, bg_rect)
         ctx.restore()
-        self._child.x = orig_x
-        self._child.y = orig_y
 
 
 class ScaleTransition(Component):
@@ -269,21 +262,12 @@ class ScaleTransition(Component):
         cx = self._absolute_x + w / 2
         cy = self._absolute_y + h / 2
 
-        orig_x, orig_y = self._child.x, self._child.y
-        self._child._absolute_x = self._absolute_x + orig_x
-        self._child._absolute_y = self._absolute_y + orig_y
-        self._child.x = self._child._absolute_x
-        self._child.y = self._child._absolute_y
-
         ctx.save()
         ctx.translate(cx, cy)
         ctx.scale(scale, scale)
         ctx.translate(-cx, -cy)
         self._child.render(ctx, bg_rect)
         ctx.restore()
-
-        self._child.x = orig_x
-        self._child.y = orig_y
 
 
 class SlideTransition(Component):
@@ -412,16 +396,7 @@ class SlideTransition(Component):
         }
         dx, dy = offsets.get(self._direction, (0, 0))
 
-        orig_x, orig_y = self._child.x, self._child.y
-        self._child._absolute_x = self._absolute_x + orig_x
-        self._child._absolute_y = self._absolute_y + orig_y
-        self._child.x = self._child._absolute_x
-        self._child.y = self._child._absolute_y
-
         ctx.save()
         ctx.translate(dx, dy)
         self._child.render(ctx, bg_rect)
         ctx.restore()
-
-        self._child.x = orig_x
-        self._child.y = orig_y

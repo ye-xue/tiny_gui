@@ -58,29 +58,13 @@ class Opacity(Component):
         if not self._child or self.opacity <= 0:
             return
         if self.opacity >= 1.0:
-            orig_x, orig_y = self._child.x, self._child.y
-            self._child._absolute_x = self._absolute_x + orig_x
-            self._child._absolute_y = self._absolute_y + orig_y
-            self._child.x = self._child._absolute_x
-            self._child.y = self._child._absolute_y
             self._child.render(ctx, bg_rect)
-            self._child.x = orig_x
-            self._child.y = orig_y
             return
-
-        orig_x, orig_y = self._child.x, self._child.y
-        self._child._absolute_x = self._absolute_x + orig_x
-        self._child._absolute_y = self._absolute_y + orig_y
-        self._child.x = self._child._absolute_x
-        self._child.y = self._child._absolute_y
 
         ctx.save()
         ctx.set_opacity(self.opacity)
         self._child.render(ctx, bg_rect)
         ctx.restore()
-
-        self._child.x = orig_x
-        self._child.y = orig_y
 
 
 class Transform(Component):
@@ -140,12 +124,6 @@ class Transform(Component):
         if not self._child:
             return
 
-        orig_x, orig_y = self._child.x, self._child.y
-        self._child._absolute_x = self._absolute_x + orig_x
-        self._child._absolute_y = self._absolute_y + orig_y
-        self._child.x = self._child._absolute_x
-        self._child.y = self._child._absolute_y
-
         ctx.save()
 
         if self.dx != 0 or self.dy != 0:
@@ -161,9 +139,6 @@ class Transform(Component):
 
         self._child.render(ctx, bg_rect)
         ctx.restore()
-
-        self._child.x = orig_x
-        self._child.y = orig_y
 
 
 class ClipRect(Component):
@@ -206,16 +181,7 @@ class ClipRect(Component):
         if not self._child:
             return
 
-        orig_x, orig_y = self._child.x, self._child.y
-        self._child._absolute_x = self._absolute_x + orig_x
-        self._child._absolute_y = self._absolute_y + orig_y
-        self._child.x = self._child._absolute_x
-        self._child.y = self._child._absolute_y
-
         ctx.save_clip()
-        ctx.clip_rect(self.x, self.y, self.width, self.height)
+        ctx.clip_rect(self._absolute_x, self._absolute_y, self.width, self.height)
         self._child.render(ctx, bg_rect)
         ctx.restore_clip()
-
-        self._child.x = orig_x
-        self._child.y = orig_y

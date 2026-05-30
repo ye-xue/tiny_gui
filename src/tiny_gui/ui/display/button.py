@@ -419,7 +419,7 @@ class Button(Component):
         text_color = DesignTokens.colors.to_rgb(text_color_hex)
 
         # 创建矩形和颜色对象
-        rect = Rect(self.x, self.y, self.width, self.height)
+        rect = Rect(self._absolute_x, self._absolute_y, self.width, self.height)
 
         # ✅ 绘制按钮背景（仅当有背景色时）
         if bg_color is not None:
@@ -459,8 +459,8 @@ class Button(Component):
             context, 'measure_text') else (self.effective_font_size * len(text_str), self.effective_font_size)
 
         # ✅ 绘制文本（居中）
-        text_x = self.x + (self.width - text_width) // 2
-        text_y = self.y + (self.height - text_height) // 2
+        text_x = self._absolute_x + (self.width - text_width) // 2
+        text_y = self._absolute_y + (self.height - text_height) // 2
         text_rect = Rect(text_x, text_y, text_width, text_height)
         context.draw_text(
             text_str,

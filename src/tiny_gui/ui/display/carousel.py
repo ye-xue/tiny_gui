@@ -238,11 +238,7 @@ class Carousel(Component):
 
         current = self._items[self._current_index]
         if current.visible:
-            orig_x, orig_y = current.x, current.y
-            current.x = self.x + orig_x
-            current.y = self.y + orig_y
             current.render(context)
-            current.x, current.y = orig_x, orig_y
 
         if self._show_arrows and self._items:
             self._render_arrows(context)
@@ -252,9 +248,9 @@ class Carousel(Component):
 
     def _render_arrows(self, context: IGraphicsContext):
         arrow_size = 30
-        arrow_y = self.y + self.height / 2
+        arrow_y = self._absolute_y + self.height / 2
 
-        for side, ax in [('left', self.x + 8), ('right', self.x + self.width - 8 - arrow_size)]:
+        for side, ax in [('left', self._absolute_x + 8), ('right', self._absolute_x + self.width - 8 - arrow_size)]:
             is_hovered = self._hovered_arrow == side
 
             s = 6
@@ -271,12 +267,12 @@ class Carousel(Component):
 
     def _render_indicators(self, context: IGraphicsContext):
         n = len(self._items)
-        indicator_y = self.y + self.height - 16
+        indicator_y = self._absolute_y + self.height - 16
         dot_size_active = 10
         dot_size_inactive = 6
         gap = 8
         total_w = n * dot_size_active + (n - 1) * gap
-        start_x = self.x + (self.width - total_w) / 2
+        start_x = self._absolute_x + (self.width - total_w) / 2
 
         for i in range(n):
             is_active = i == self._current_index

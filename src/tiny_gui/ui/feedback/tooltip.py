@@ -268,11 +268,7 @@ class Tooltip(Component):
 
     def render(self, context: IGraphicsContext):
         if self._child and self._child.visible:
-            orig_x, orig_y = self._child.x, self._child.y
-            self._child.x = self.x + orig_x
-            self._child.y = self.y + orig_y
             self._child.render(context)
-            self._child.x, self._child.y = orig_x, orig_y
 
         if self._visible_tooltip and self._content:
             self._render_tooltip(context)
