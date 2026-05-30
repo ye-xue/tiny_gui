@@ -241,7 +241,7 @@ class UserNestedPage(Column):
 
                 # 嵌套路由视图（深度=1，渲染子路由）
                 Container(
-                    padding=Padding.all(12),
+                    padding=10,
                     child=Column(
                         children=[
                             Text(text="[嵌套 RouterView 区域]", font_size=10),
@@ -273,7 +273,7 @@ class UserNestedPage(Column):
                 ),
             ],
             spacing=0,
-            padding=Padding.all(24),
+            padding=20,
         )
 
 
@@ -292,7 +292,7 @@ class UserNestedProfilePage(Column):
                 Text(text="(此页面由嵌套 RouterView 渲染，depth=1)", font_size=10),
             ],
             spacing=4,
-            padding=Padding.all(12),
+            padding=12,
         )
 
 
@@ -311,7 +311,7 @@ class UserNestedSettingsPage(Column):
                 Text(text="(此页面由嵌套 RouterView 渲染，depth=1)", font_size=10),
             ],
             spacing=4,
-            padding=Padding.all(12),
+            padding=12,
         )
 
 
@@ -330,7 +330,7 @@ class UserNestedPostsPage(Column):
                 Text(text="(此页面由嵌套 RouterView 渲染，depth=1)", font_size=10),
             ],
             spacing=4,
-            padding=Padding.all(12),
+            padding=12,
         )
 
 
@@ -365,7 +365,7 @@ class UserProfilePage(Column):
                             SizedBox(height=10),
                             Text(text=f"角色: {user['role']}", font_size=16),
                             SizedBox(height=10),
-                            Text(text=f"用户ID: {self.user_id}", font_size=14, type="secondary"),
+                            Text(text=f"用户ID: {self.user_id}", font_size=14),
                         ],
                         spacing=10
                     ),
