@@ -170,13 +170,15 @@ class Component:
         self._reactive_subscriptions = []
         self._reactive_binding_map = {}
 
+        self._root_window = None
+        self.parent = None
+
         self.x: float = 0
         self.y: float = 0
         self.width: float = 0
         self.height: float = 0
         self._visible = True
         self._enabled = True
-        self.parent = None
         self._children = []
         self.renderer = renderer or PlatformRenderer()
 
@@ -191,8 +193,6 @@ class Component:
         self._event_callbacks = {}
         
         self._capture_callbacks = {}
-        
-        self._root_window = None
         
         # ===== 标识 =====
         self.id: Optional[str] = kwargs.get('id', None)
@@ -357,7 +357,7 @@ class Component:
             Window 实例，如果找不到则返回 None
         """
         # ✅ 如果有缓存，直接返回
-        if self._root_window is not None:
+        if getattr(self, '_root_window', None) is not None:
             return self._root_window
         
         # 如果自己就是 window，直接返回
