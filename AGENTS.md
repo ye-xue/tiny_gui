@@ -20,6 +20,7 @@
   - [§14 数据节点类的 children 默认值规范](#14-数据节点类的-children-默认值规范)
   - [§15 convert_enum 字符串转换规则](#15-convert_enum-字符串转换规则)
   - [§16 DesignTokens.hex_to_rgb 工具方法](#16-designtokenshex_to_rgb-工具方法)
+  - [§17 effective_xxx 属性优先级规范](#17-effective_xxx-属性优先级规范)
 - [开发规范检查清单](#开发规范检查清单)
 - [常见陷阱速查](#常见陷阱速查)
 - [Enum 使用规范](#enum-使用规范)
@@ -1004,6 +1005,214 @@ def _hex_to_rgb(hex_color: str) -> tuple:
     return (int(hex_color[0:2], 16), int(hex_color[2:4], 16), int(hex_color[4:6], 16))
 ```
 
+### 17. effective_xxx 属性优先级规范
+
+当组件同时支持**枚举语义值**（`type`/`size`）和**具体值**（`color`/`height`/`font_size` 等）来控制同一视觉属性时，必须遵循**具体值优先**原则，并通过 `effective_xxx` 只读 property 统一暴露最终生效值。
+
+#### 核心原则
+
+| 原则 | 说明 |
+|:-----|:-----|
+| **具体值优先** | 用户显式传入的具体值（`_xxx is not None`）优先于从 `type`/`size` 枚举派生的值 |
+| **effective_xxx 统一出口** | 布局和渲染代码只读取 `effective_xxx`，不直接访问 `_xxx` 或枚举映射表 |
+| **语义分离** | `type`/`size` 是「意图」，具体值是「精确覆盖」，`effective_xxx` 是「最终结果」 |
+| **命名避免冲突** | `effective_xxx` 避免与基类属性（`width`/`height`）冲突，明确表达"这是最终生效的值" |
+
+#### 优先级链
+
+```
+用户显式传入的具体值（_xxx is not None）
+        ↓ 有则使用
+从 type/size 枚举派生的值（_SIZE_CONFIG / _TYPE_COLOR_MAP）
+        ↓ 有则使用
+DesignTokens 默认值
+```
+
+#### 规范定义
+
+**1. 构造器参数：具体值默认为 `None`**
+
+```python
+def __init__(
+    self,
+    type: Union[ComponentType, str] = ComponentType.DEFAULT,
+    size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
+    color: str = None,
+    height: int = None,
+    font_size: int = None,
+    **kwargs
+):
+```
+
+**2. 私有存储：枚举值和具体值分开存储**
+
+```python
+self._type = ...
+self._size = ...
+self._color = color          # None 表示"未指定，使用枚举派生"
+self._height = height        # None 表示"未指定，使用枚举派生"
+self._font_size = font_size  # None 表示"未指定，使用枚举派生"
+```
+
+**3. effective_xxx 只读 property：封装优先级解析逻辑**
+
+```python
+@property
+def effective_height(self) -> int:
+    if self._height is not None:
+        return self._height
+    return self._SIZE_CONFIG[self._size]['height']
+
+@property
+def effective_font_size(self) -> int:
+    if self._font_size is not None:
+        return self._font_size
+    return self._SIZE_CONFIG[self._size]['font_size']
+
+@property
+def effective_color(self) -> str:
+    if self._color is not None:
+        return self._color
+    color_map = {
+        ComponentType.DEFAULT: DesignTokens.colors.text_regular,
+        ComponentType.PRIMARY: DesignTokens.colors.primary,
+        ComponentType.SUCCESS: DesignTokens.colors.success,
+        ComponentType.WARNING: DesignTokens.colors.warning,
+        ComponentType.DANGER: DesignTokens.colors.danger,
+        ComponentType.INFO: DesignTokens.colors.info,
+    }
+    return color_map.get(self._type, DesignTokens.colors.text_regular)
+```
+
+**4. 渲染和布局代码只使用 effective_xxx**
+
+```python
+# ✅ 正确：render/layout 中使用 effective_xxx
+def render(self, context):
+    color_hex = self.effective_color
+    h = self.effective_height
+    fs = self.effective_font_size
+    ...
+
+# ❌ 错误：render/layout 中直接访问枚举映射或私有字段
+def render(self, context):
+    color_map = {ComponentType.PRIMARY: DesignTokens.colors.primary, ...}
+    color_hex = color_map.get(self.type, ...)  # 忽略了 self._color
+    h = self._SIZE_CONFIG[self.size]['height']  # 忽略了 self._height
+```
+
+#### 具体值 setter 规范
+
+具体值的 setter 应在值变化时触发 `request_repaint()` 或 `request_layout()`：
+
+```python
+@property
+def color(self) -> Optional[str]:
+    return self._color
+
+@color.setter
+def color(self, value: Optional[str]):
+    if self._color != value:
+        self._color = value
+        self.request_repaint()
+
+@property
+def height(self) -> Optional[int]:
+    return self._height
+
+@height.setter
+def height(self, value: Optional[int]):
+    if self._height != value:
+        self._height = value
+        self.request_layout()
+```
+
+> **注意**：具体值的 getter 返回 `Optional`（可能为 `None`），而 `effective_xxx` 返回确定类型（`int`/`str`），两者职责不同。
+
+#### 与基类属性冲突的处理
+
+基类 `Component` 已有 `width`/`height` 属性（布局后的实际尺寸），组件不应再用同名 property 表示「用户可配置的语义尺寸」：
+
+```python
+# ✅ 正确：使用 effective_height 避免与基类 self.height 冲突
+@property
+def effective_height(self) -> int:
+    if self._height is not None:
+        return self._height
+    return self._SIZE_CONFIG[self._size]['height']
+
+# ❌ 错误：与基类 Component.height 冲突，setter 会覆盖布局后的实际高度
+@property
+def height(self) -> int:
+    if self._height is not None:
+        return self._height
+    return self._SIZE_CONFIG[self._size]['height']
+```
+
+#### 完整示例
+
+以 Tag 组件为例，改造前后对比：
+
+**改造前**（只读 property 直接返回枚举派生值，无法覆盖）：
+
+```python
+@property
+def tag_height(self) -> int:
+    return self._SIZE_CONFIG[self._size]['height']
+
+@property
+def font_size(self) -> int:
+    return self._SIZE_CONFIG[self._size]['font_size']
+```
+
+**改造后**（具体值优先 + effective_xxx）：
+
+```python
+def __init__(self, text="", type=ComponentType.DEFAULT, size=ComponentSize.DEFAULT,
+             color: str = None, height: int = None, font_size: int = None, ...):
+    self._color = color
+    self._height = height
+    self._font_size = font_size
+    ...
+    self.init_props(text=text, type=type, size=size, ...)
+
+@property
+def effective_height(self) -> int:
+    if self._height is not None:
+        return self._height
+    return self._SIZE_CONFIG[self._size]['height']
+
+@property
+def effective_font_size(self) -> int:
+    if self._font_size is not None:
+        return self._font_size
+    return self._SIZE_CONFIG[self._size]['font_size']
+
+@property
+def effective_color(self) -> str:
+    if self._color is not None:
+        return self._color
+    colors = self._get_colors()
+    return colors['text']
+
+def render(self, context):
+    h = self.effective_height
+    fs = self.effective_font_size
+    color_hex = self.effective_color
+    ...
+```
+
+#### 适用范围
+
+| 属性类别 | 枚举参数 | 具体值参数 | effective_xxx | 适用组件 |
+|:---------|:---------|:-----------|:--------------|:---------|
+| 颜色 | `type` | `color` | `effective_color` | Tag, Badge, Progress, Alert, Button |
+| 高度 | `size` | `height` | `effective_height` | Button, Tag, Input, Avatar |
+| 字体大小 | `size` | `font_size` | `effective_font_size` | Button, Tag, Input, Avatar, Badge |
+| 内边距 | `size` | `padding_x` | `effective_padding_x` | Button, Tag, Input |
+| 头像尺寸 | `size` | `avatar_size` | `effective_avatar_size` | Avatar |
+| 进度条高度 | `size` | `bar_height` | `effective_bar_height` | Progress |
+
 ---
 
 ## 开发规范检查清单
@@ -1023,6 +1232,7 @@ def _hex_to_rgb(hex_color: str) -> tuple:
 | init_props | 只传有 property 的参数；有依赖/条件判断/内建同名的参数直接赋值 | §11 |
 | Property 定义 | 每个构造器参数有对应 property；setter 调用 `request_repaint()`/`request_layout()` | §12 |
 | 颜色转换 | 用 `DesignTokens.hex_to_rgb()` / `colors.to_rgb()`，禁止重复定义 `_hex_to_rgb` | §16 |
+| effective_xxx | 枚举+具体值双通道属性用 `effective_xxx` 统一出口；具体值优先；render/layout 只读 effective_xxx | §17 |
 | 数据节点类 | `children` 默认 `None`，不是 `[]` | §14 |
 | 反馈组件 visible | 重写 `visible` property 代理内部状态；setter 中 `hasattr` + `_root_window` 检查 | §13 |
 
@@ -1041,6 +1251,8 @@ def _hex_to_rgb(hex_color: str) -> tuple:
 | init_props 覆盖内建 | `max`/`min`/`type` 覆盖 Python 内建函数 → `NameError` | §11 |
 | 初始化阶段 request_repaint | `_root_window` 未初始化时调用 → `AttributeError` | §13 |
 | 重复定义 _hex_to_rgb | 使用 `DesignTokens.hex_to_rgb()`，禁止组件内重复定义 | §16 |
+| render 中直接访问枚举映射 | 应使用 `effective_xxx` 统一出口，具体值优先于枚举派生值 | §17 |
+| 具体值 property 与基类冲突 | `height`/`width` 与基类 `Component` 属性冲突，应使用 `effective_height`/`effective_width` | §17 |
 
 ---
 
