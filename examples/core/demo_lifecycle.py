@@ -5,7 +5,7 @@
 """
 
 
-from tiny_gui.ui import Window, Column, Row, SizedBox, Text, Button
+from tiny_gui.ui import Window, Column, Row, SizedBox, Text, Button, Show
 from tiny_gui.core import create_signal, create_computed
 
 
@@ -30,7 +30,7 @@ class TimerComponent(Text):
         def on_tick():
             self.counter += 1
             self.text = f"Timer: {self.counter}"
-            self._trigger_repaint()
+            self.request_repaint()
             
             # 继续设置下一个定时器
             if self._is_mounted:
@@ -94,7 +94,7 @@ class ConnectionComponent(Text):
             self.connected = True
             self.text = "Status: Connected ✓"
             self.type = "success"
-            self._trigger_repaint()
+            self.request_repaint()
             print(f"[ConnectionComponent] 连接成功！")
         
         thread = threading.Thread(target=connect, daemon=True)
@@ -167,6 +167,10 @@ def main():
                                 font_size=14,
                                 type="success"
                             ),
+                            Show(
+                                when=show_timer,
+                                child=TimerComponent(font_size=14, type="primary")
+                            ),
                             SizedBox(height=10),
                             
                             # Connection组件状态（使用Computed）
@@ -174,6 +178,10 @@ def main():
                                 text=create_computed(lambda: "✅ Connection组件已挂载" if show_connection() else "❌ Connection组件未挂载"),
                                 font_size=14,
                                 type="success"
+                            ),
+                            Show(
+                                when=show_connection,
+                                child=ConnectionComponent(font_size=14)
                             ),
                         ],
                         padding=20
