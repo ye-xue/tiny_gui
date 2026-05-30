@@ -59,39 +59,27 @@ class Button(Component):
         self._size = self.convert_enum(value, ComponentSize)
 
     @property
-    def height(self) -> int:
-        if self._height is None:
-            return self._SIZE_CONFIG[self.size]['height']
-        return self._height
-
-    @height.setter
-    def height(self, value: int):
-        self._height = value
+    def effective_height(self) -> int:
+        if self._height is not None:
+            return self._height
+        return self._SIZE_CONFIG[self._size]['height']
 
     @property
-    def padding_x(self) -> int:
-        if self._padding_x is None:
-            return self._SIZE_CONFIG[self.size]['padding_x']
-        return self._padding_x
-
-    @padding_x.setter
-    def padding_x(self, value: int):
-        self._padding_x = value
+    def effective_padding_x(self) -> int:
+        if self._padding_x is not None:
+            return self._padding_x
+        return self._SIZE_CONFIG[self._size]['padding_x']
 
     @property
-    def font_size(self) -> int:
-        if self._font_size is None:
-            return self._SIZE_CONFIG[self.size]['font_size']
-        return self._font_size
-
-    @font_size.setter
-    def font_size(self, value: int):
-        self._font_size = value
+    def effective_font_size(self) -> int:
+        if self._font_size is not None:
+            return self._font_size
+        return self._SIZE_CONFIG[self._size]['font_size']
 
     @property
     def border_radius(self) -> int:
         if self.round:
-            self._border_radius = self.height // 2
+            self._border_radius = self.effective_height // 2
 
         return self._border_radius
 
@@ -120,6 +108,9 @@ class Button(Component):
         self.plain = plain
         self._pressed = False
         self._hovered = False
+        self._height = height
+        self._padding_x = padding_x
+        self._font_size = font_size
 
         super().__init__(on_click=on_click, **kwargs)
 
@@ -128,9 +119,6 @@ class Button(Component):
             type=type,
             size=size,
             enabled=enabled,
-            height=height,
-            padding_x=padding_x,
-            font_size=font_size,
             border_radius=border_radius,
         )
 
@@ -200,12 +188,12 @@ class Button(Component):
         """按钮首选大小（逻辑像素）"""
         text_width = self._measure_text_width()
 
-        button_width = text_width + self.padding_x * 2
+        button_width = text_width + self.effective_padding_x * 2
 
-        min_width = int(self.height * 1.5)
+        min_width = int(self.effective_height * 1.5)
         button_width = max(button_width, min_width)
 
-        button_height = self.height
+        button_height = self.effective_height
 
         return (button_width, button_height)
 
@@ -218,7 +206,7 @@ class Button(Component):
         window = self.get_root_window()
         if window and hasattr(window, 'renderer') and window.hwnd:
             try:
-                font = Font(size=self.font_size, weight=400)
+                font = Font(size=self.effective_font_size, weight=400)
                 measured_width, _ = window.renderer.measure_text(text_str, font)
                 return int(measured_width)
             except Exception:
@@ -226,7 +214,7 @@ class Button(Component):
 
         chinese_chars = sum(1 for c in text_str if '\u4e00' <= c <= '\u9fff')
         other_chars = len(text_str) - chinese_chars
-        return int(chinese_chars * self.font_size + other_chars * (self.font_size * 0.6))
+        return int(chinese_chars * self.effective_font_size + other_chars * (self.effective_font_size * 0.6))
 
     def layout(self, constraints) -> Tuple[int, int]:
         """
@@ -250,7 +238,7 @@ class Button(Component):
 
         # ✅ 保持基础高度，不被布局覆盖（对圆形按钮很重要）
         if not hasattr(self, '_base_height'):
-            self._base_height = self.height
+            self._base_height = self.effective_height
 
         # 设置实际位置和大小
         self.width = int(final_width)
@@ -415,12 +403,11 @@ class Button(Component):
 
         # 绘制文本
         text_str = str(self.text)
-        font = Font(size=self.font_size, weight=400)
+        font = Font(size=self.effective_font_size, weight=400)
         text_color_obj = Color.from_tuple(text_color)
 
-        # 测量文本大小以精确居中
         text_width, text_height = context.measure_text(text_str, font) if hasattr(
-            context, 'measure_text') else (self.font_size * len(text_str), self.font_size)
+            context, 'measure_text') else (self.effective_font_size * len(text_str), self.effective_font_size)
 
         # ✅ 绘制文本（居中）
         text_x = self.x + (self.width - text_width) // 2

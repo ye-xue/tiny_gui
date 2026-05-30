@@ -7,7 +7,7 @@ from typing import Optional, Tuple, Union
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...theme import DesignTokens
-from ..enums import ComponentType
+from ..enums import ComponentType, ComponentSize
 
 
 class Badge(Component):
@@ -26,6 +26,18 @@ class Badge(Component):
         Badge(dot=True, child=Text(text="通知"))
         Badge(value=100, max=99, child=Text(text="邮件"))
     """
+
+    _SIZE_CONFIG = {
+        ComponentSize.SMALL: {
+            'font_size': DesignTokens.typography.FONT_SIZE_XS,
+        },
+        ComponentSize.DEFAULT: {
+            'font_size': DesignTokens.typography.FONT_SIZE_SM,
+        },
+        ComponentSize.LARGE: {
+            'font_size': DesignTokens.typography.FONT_SIZE_BASE,
+        }
+    }
 
     @property
     def value(self) -> int:
@@ -71,20 +83,32 @@ class Badge(Component):
         hidden: bool = False,
         child: Component = None,
         color: str = DesignTokens.colors.danger,
-        font_size: int = DesignTokens.typography.FONT_SIZE_SM,
+        font_size: int = None,
+        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
         **kwargs
     ):
         super().__init__(**kwargs)
 
         self._max = max
-        self.init_props(value=value, dot=dot, hidden=hidden)
-        self._child = child
         self._color = color
         self._font_size = font_size
+        self._size = self.convert_enum(size, ComponentSize)
+        self.init_props(value=value, dot=dot, hidden=hidden)
+        self._child = child
 
         if self._child:
             self._child.parent = self
             self._children.append(self._child)
+
+    @property
+    def effective_color(self) -> str:
+        return self._color
+
+    @property
+    def effective_font_size(self) -> int:
+        if self._font_size is not None:
+            return self._font_size
+        return self._SIZE_CONFIG[self._size]['font_size']
 
     def _get_display_text(self) -> str:
         if self._dot:
@@ -127,7 +151,7 @@ class Badge(Component):
             self._render_badge(context)
 
     def _render_badge(self, context: IGraphicsContext):
-        badge_rgb = DesignTokens.colors.to_rgb(self._color)
+        badge_rgb = DesignTokens.colors.to_rgb(self.effective_color)
         badge_color = Color.from_tuple(badge_rgb)
 
         if self._dot:
@@ -142,10 +166,10 @@ class Badge(Component):
             )
         else:
             text = self._get_display_text()
-            font = Font(size=self._font_size, weight=700)
+            font = Font(size=self.effective_font_size, weight=700)
 
-            tw, th = context.measure_text(text, font) if hasattr(context, 'measure_text') else (len(text) * 7, self._font_size)
-            badge_h = max(th + 4, self._font_size + 4)
+            tw, th = context.measure_text(text, font) if hasattr(context, 'measure_text') else (len(text) * 7, self.effective_font_size)
+            badge_h = max(th + 4, self.effective_font_size + 4)
             badge_w = max(tw + 8, badge_h)
 
             cx = self.x + self.width - badge_w / 2

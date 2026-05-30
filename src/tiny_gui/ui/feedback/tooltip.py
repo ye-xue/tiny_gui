@@ -30,6 +30,21 @@ class Tooltip(Component):
         )
     """
 
+    _SIZE_CONFIG = {
+        ComponentSize.SMALL: {
+            'font_size': DesignTokens.typography.FONT_SIZE_XS,
+            'padding': 6,
+        },
+        ComponentSize.DEFAULT: {
+            'font_size': DesignTokens.typography.FONT_SIZE_SM,
+            'padding': 8,
+        },
+        ComponentSize.LARGE: {
+            'font_size': DesignTokens.typography.FONT_SIZE_BASE,
+            'padding': 10,
+        }
+    }
+
     @property
     def content(self) -> str:
         return self._content
@@ -62,14 +77,16 @@ class Tooltip(Component):
         child: Component = None,
         position: Union[TooltipPosition, str] = TooltipPosition.TOP,
         delay: float = 0.3,
-        color: str = '#303133',
-        text_color: str = '#ffffff',
-        font_size: int = DesignTokens.typography.FONT_SIZE_SM,
-        padding: int = 8,
+        color: str = None,
+        text_color: str = None,
+        font_size: int = None,
+        padding: int = None,
+        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
         **kwargs
     ):
         super().__init__(**kwargs)
 
+        self._size = self.convert_enum(size, ComponentSize)
         self.init_props(content=content, position=position, delay=delay)
         self._child = child
         self._bg_color = color
@@ -91,6 +108,30 @@ class Tooltip(Component):
 
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
+
+    @property
+    def effective_color(self) -> str:
+        if self._bg_color is not None:
+            return self._bg_color
+        return '#303133'
+
+    @property
+    def effective_text_color(self) -> str:
+        if self._text_color is not None:
+            return self._text_color
+        return '#ffffff'
+
+    @property
+    def effective_font_size(self) -> int:
+        if self._font_size is not None:
+            return self._font_size
+        return self._SIZE_CONFIG[self._size]['font_size']
+
+    @property
+    def effective_padding(self) -> int:
+        if self._tooltip_padding is not None:
+            return self._tooltip_padding
+        return self._SIZE_CONFIG[self._size]['padding']
 
     def _handle_mouse_enter(self, event):
         self._hover_start_time = time.time()
@@ -159,20 +200,20 @@ class Tooltip(Component):
         char_count = len(self._content)
         chinese_chars = sum(1 for c in self._content if '\u4e00' <= c <= '\u9fff')
         other_chars = char_count - chinese_chars
-        single_line_width = chinese_chars * self._font_size + other_chars * (self._font_size * 0.6) + self._tooltip_padding * 2
+        single_line_width = chinese_chars * self.effective_font_size + other_chars * (self.effective_font_size * 0.6) + self.effective_padding * 2
 
         max_tw = self._max_width
 
         if single_line_width <= max_tw:
             self._tooltip_width = single_line_width
-            self._tooltip_height = self._font_size + self._tooltip_padding * 2
+            self._tooltip_height = self.effective_font_size + self.effective_padding * 2
             self._tooltip_lines = [self._content]
         else:
-            content_width = max_tw - self._tooltip_padding * 2
-            self._tooltip_lines = self._wrap_text(self._content, content_width, self._font_size)
+            content_width = max_tw - self.effective_padding * 2
+            self._tooltip_lines = self._wrap_text(self._content, content_width, self.effective_font_size)
             self._tooltip_width = max_tw
-            line_height = self._font_size + 4
-            self._tooltip_height = len(self._tooltip_lines) * line_height + self._tooltip_padding * 2
+            line_height = self.effective_font_size + 4
+            self._tooltip_height = len(self._tooltip_lines) * line_height + self.effective_padding * 2
 
     def get_preferred_size(self) -> Tuple[float, float]:
         if self._child:
@@ -235,8 +276,8 @@ class Tooltip(Component):
             tx = max(margin, min(tx, max_x))
             ty = max(margin, min(ty, max_y))
 
-        bg_rgb = DesignTokens.colors.to_rgb(self._bg_color)
-        text_rgb = DesignTokens.colors.to_rgb(self._text_color)
+        bg_rgb = DesignTokens.colors.to_rgb(self.effective_color)
+        text_rgb = DesignTokens.colors.to_rgb(self.effective_text_color)
 
         arrow_size = 6
         child_cx = abs_x + self.width / 2
@@ -309,15 +350,15 @@ class Tooltip(Component):
         context.draw_path(path, fill_color=Color.from_tuple(bg_rgb))
         path.dispose()
 
-        font = Font(size=self._font_size, weight=400)
+        font = Font(size=self.effective_font_size, weight=400)
         lines = self._tooltip_lines if self._tooltip_lines else [self._content]
-        line_height = self._font_size + 4
+        line_height = self.effective_font_size + 4
         for i, line in enumerate(lines):
             text_rect = Rect(
-                tx + self._tooltip_padding,
-                ty + self._tooltip_padding + i * line_height,
-                tw - self._tooltip_padding * 2,
-                self._font_size
+                tx + self.effective_padding,
+                ty + self.effective_padding + i * line_height,
+                tw - self.effective_padding * 2,
+                self.effective_font_size
             )
             context.draw_text(line, text_rect, font, Color.from_tuple(text_rgb))
 

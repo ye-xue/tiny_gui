@@ -126,11 +126,13 @@ class Alert(Component):
         show_icon: bool = True,
         center: bool = False,
         on_close: Callable = None,
+        color: str = None,
         **kwargs
     ):
         self._center = center
         self._on_close = on_close
         self._close_btn = None
+        self._color = color
 
         super().__init__(**kwargs)
 
@@ -139,7 +141,18 @@ class Alert(Component):
         self._build_close_button()
 
     def _get_colors(self) -> dict:
-        return self._TYPE_COLOR_MAP.get(self._type, self._TYPE_COLOR_MAP[ComponentType.DEFAULT])
+        colors = self._TYPE_COLOR_MAP.get(self._type, self._TYPE_COLOR_MAP[ComponentType.DEFAULT])
+        if self._color is not None:
+            colors = dict(colors)
+            colors['title'] = self._color
+        return colors
+
+    @property
+    def effective_color(self) -> str:
+        if self._color is not None:
+            return self._color
+        colors = self._TYPE_COLOR_MAP.get(self._type, self._TYPE_COLOR_MAP[ComponentType.DEFAULT])
+        return colors['title']
 
     def _build_close_button(self):
         if self._closable:

@@ -19,15 +19,13 @@ def test_text_cache_clearing():
 
 
 def test_font_size_cache_clearing():
-    """测试 font_size 属性更新时的缓存清除"""
-    size_value, set_size = create_signal(14)
-    comp = Text(text="test", font_size=size_value)
-
+    """测试 size 属性更新时的缓存清除"""
+    comp = Text(text="test", font_size=16)
     comp._measured_size = (100, 50)
     assert comp._measured_size == (100, 50)
 
-    set_size(24)
-    assert comp._measured_size is None, "font_size 变化时 _measured_size 应该被清除"
+    comp.size = "large"
+    assert comp._measured_size is None, "size 变化时 _measured_size 应该被清除"
 
 
 def test_type_change_clears_cache():

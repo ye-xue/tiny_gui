@@ -21,8 +21,8 @@ def test_button_with_size():
 
     for btn in buttons:
         assert btn.size is not None
-        assert btn.height is not None
-        assert btn.font_size is not None
+        assert btn.effective_height is not None
+        assert btn.effective_font_size is not None
 
 
 def test_size_internal_storage():

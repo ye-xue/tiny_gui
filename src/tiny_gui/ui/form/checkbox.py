@@ -127,12 +127,16 @@ class Checkbox(Component):
         self.on(EventType.MOUSE_UP, self._handle_mouse_up)
 
     @property
-    def box_size(self) -> int:
-        return self._custom_box_size or self._SIZE_CONFIG[self._size]['box_size']
+    def effective_box_size(self) -> int:
+        if self._custom_box_size is not None:
+            return self._custom_box_size
+        return self._SIZE_CONFIG[self._size]['box_size']
 
     @property
-    def font_size(self) -> int:
-        return self._custom_font_size or self._SIZE_CONFIG[self._size]['font_size']
+    def effective_font_size(self) -> int:
+        if self._custom_font_size is not None:
+            return self._custom_font_size
+        return self._SIZE_CONFIG[self._size]['font_size']
 
     def _handle_mouse_enter(self, event):
         if self.enabled:
@@ -169,15 +173,15 @@ class Checkbox(Component):
             self._on_change(self.checked)
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        box = self.box_size
-        h = max(box, self.font_size + 4)
+        box = self.effective_box_size
+        h = max(box, self.effective_font_size + 4)
 
         w = box
         if self._label:
             char_count = len(self._label)
             chinese_chars = sum(1 for c in self._label if '\u4e00' <= c <= '\u9fff')
             other_chars = char_count - chinese_chars
-            label_width = chinese_chars * self.font_size + other_chars * (self.font_size * 0.6) + 8
+            label_width = chinese_chars * self.effective_font_size + other_chars * (self.effective_font_size * 0.6) + 8
             w += DesignTokens.spacing.SPACING_2 + label_width
 
         return (w, h)
@@ -189,7 +193,7 @@ class Checkbox(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        box = self.box_size
+        box = self.effective_box_size
         box_y = (self.height - box) / 2
         box_rect = Rect(self.x, self.y + box_y, box, box)
 
@@ -229,7 +233,7 @@ class Checkbox(Component):
             self._draw_indeterminate(context, box_rect, check_rgb)
 
         if self._label:
-            font = Font(size=self.font_size, weight=400)
+            font = Font(size=self.effective_font_size, weight=400)
             _, text_height = context.measure_text(self._label, font)
 
             label_x = self.x + box + DesignTokens.spacing.SPACING_2

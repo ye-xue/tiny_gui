@@ -167,12 +167,16 @@ class Radio(Component):
         self.on(EventType.MOUSE_UP, self._handle_mouse_up)
 
     @property
-    def dot_size(self) -> int:
-        return self._custom_dot_size or self._SIZE_CONFIG[self._size]['dot_size']
+    def effective_dot_size(self) -> int:
+        if self._custom_dot_size is not None:
+            return self._custom_dot_size
+        return self._SIZE_CONFIG[self._size]['dot_size']
 
     @property
-    def font_size(self) -> int:
-        return self._custom_font_size or self._SIZE_CONFIG[self._size]['font_size']
+    def effective_font_size(self) -> int:
+        if self._custom_font_size is not None:
+            return self._custom_font_size
+        return self._SIZE_CONFIG[self._size]['font_size']
 
     def _update_from_group(self):
         """由 RadioGroup 调用，同步选中状态"""
@@ -208,15 +212,15 @@ class Radio(Component):
             self.request_repaint()
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        dot = self.dot_size
-        h = max(dot, self.font_size + 4)
+        dot = self.effective_dot_size
+        h = max(dot, self.effective_font_size + 4)
 
         w = dot
         if self._label:
             char_count = len(self._label)
             chinese_chars = sum(1 for c in self._label if '\u4e00' <= c <= '\u9fff')
             other_chars = char_count - chinese_chars
-            label_width = chinese_chars * self.font_size + other_chars * (self.font_size * 0.6) + 8
+            label_width = chinese_chars * self.effective_font_size + other_chars * (self.effective_font_size * 0.6) + 8
             w += DesignTokens.spacing.SPACING_2 + label_width
 
         return (w, h)
@@ -228,7 +232,7 @@ class Radio(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        dot = self.dot_size
+        dot = self.effective_dot_size
         dot_y = (self.height - dot) / 2
         cx = self.x + dot / 2
         cy = self.y + dot_y + dot / 2
@@ -271,13 +275,13 @@ class Radio(Component):
 
         if self._label:
             label_x = self.x + dot + DesignTokens.spacing.SPACING_2
-            font = Font(size=self.font_size, weight=400)
+            font = Font(size=self.effective_font_size, weight=400)
 
             if hasattr(context, 'measure_text'):
                 text_width, text_height = context.measure_text(self._label, font)
             else:
                 text_width = self.width - dot - DesignTokens.spacing.SPACING_2
-                text_height = self.font_size
+                text_height = self.effective_font_size
 
             label_y = self.y + (self.height - text_height) / 2
 

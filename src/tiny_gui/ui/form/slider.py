@@ -107,6 +107,9 @@ class Slider(Component):
         style: Union[SliderStyle, str] = SliderStyle.DEFAULT,
         enabled: bool = True,
         color: str = DesignTokens.colors.primary,
+        track_height: int = None,
+        thumb_size: int = None,
+        font_size: int = None,
         **kwargs
     ):
         self._dragging = False
@@ -118,6 +121,9 @@ class Slider(Component):
         self._show_value = show_value
         self._style = self.convert_enum(style, SliderStyle)
         self._color = color
+        self._track_height = track_height
+        self._thumb_size = thumb_size
+        self._font_size = font_size
 
         super().__init__(**kwargs)
 
@@ -155,33 +161,39 @@ class Slider(Component):
         self.request_layout()
 
     @property
-    def track_height(self) -> int:
+    def effective_track_height(self) -> int:
+        if self._track_height is not None:
+            return self._track_height
         return self._SIZE_CONFIG[self._size]['track_height']
 
     @property
-    def thumb_size(self) -> int:
+    def effective_thumb_size(self) -> int:
+        if self._thumb_size is not None:
+            return self._thumb_size
         return self._SIZE_CONFIG[self._size]['thumb_size']
 
     @property
-    def font_size(self) -> int:
+    def effective_font_size(self) -> int:
+        if self._font_size is not None:
+            return self._font_size
         return self._SIZE_CONFIG[self._size]['font_size']
 
     def _get_track_rect(self) -> Rect:
-        padding = self.thumb_size / 2
-        track_y = self.y + (self.height - self.track_height) / 2
-        return Rect(self.x + padding, track_y, self.width - self.thumb_size, self.track_height)
+        padding = self.effective_thumb_size / 2
+        track_y = self.y + (self.height - self.effective_track_height) / 2
+        return Rect(self.x + padding, track_y, self.width - self.effective_thumb_size, self.effective_track_height)
 
     def _get_thumb_x(self) -> float:
         if self._max_val == self._min_val:
             ratio = 0
         else:
             ratio = (self._value - self._min_val) / (self._max_val - self._min_val)
-        padding = self.thumb_size / 2
-        return self.x + padding + ratio * (self.width - self.thumb_size)
+        padding = self.effective_thumb_size / 2
+        return self.x + padding + ratio * (self.width - self.effective_thumb_size)
 
     def _value_from_x(self, mouse_x: float) -> float:
-        padding = self.thumb_size / 2
-        track_width = self.width - self.thumb_size
+        padding = self.effective_thumb_size / 2
+        track_width = self.width - self.effective_thumb_size
         if track_width <= 0:
             return self._min_val
         ratio = (mouse_x - self.x - padding) / track_width
@@ -265,7 +277,7 @@ class Slider(Component):
         track_rect = self._get_track_rect()
         thumb_x = self._get_thumb_x()
         thumb_y = self.y + self.height / 2
-        thumb = self.thumb_size
+        thumb = self.effective_thumb_size
 
         if not self.enabled:
             track_bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
@@ -279,7 +291,7 @@ class Slider(Component):
             else:
                 thumb_rgb = (255, 255, 255)
 
-        track_radius = self.track_height / 2
+        track_radius = self.effective_track_height / 2
 
         bg_track = Rect(track_rect.x, track_rect.y, track_rect.width, track_rect.height)
         context.draw_rectangle(
@@ -332,14 +344,14 @@ class Slider(Component):
 
         if self._show_value:
             val_text = f"{self._value:.0f}" if self._step >= 1 else f"{self._value:.1f}"
-            font = Font(size=self.font_size, weight=400)
+            font = Font(size=self.effective_font_size, weight=400)
             text_color_hex = DesignTokens.colors.text_regular
             text_rgb = DesignTokens.colors.to_rgb(text_color_hex)
             text_color = Color.from_tuple(text_rgb)
 
             val_x = self.x + self.width + DesignTokens.spacing.SPACING_2
-            val_y = self.y + (self.height - self.font_size) / 2
-            val_rect = Rect(val_x, val_y, 40, self.font_size)
+            val_y = self.y + (self.height - self.effective_font_size) / 2
+            val_rect = Rect(val_x, val_y, 40, self.effective_font_size)
             context.draw_text(val_text, val_rect, font, text_color)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:

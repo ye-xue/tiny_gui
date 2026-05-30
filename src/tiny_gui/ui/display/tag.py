@@ -159,6 +159,11 @@ class Tag(Component):
         closable: bool = False,
         on_close: Callable = None,
         light: bool = False,
+        height: int = None,
+        font_size: int = None,
+        padding_x: int = None,
+        close_size: int = None,
+        color: str = None,
         **kwargs
     ):
         self._on_close = on_close
@@ -166,6 +171,11 @@ class Tag(Component):
         self._close_rect = (0, 0, 0, 0)
         self._close_pressed = False
         self._close_hovered = False
+        self._height = height
+        self._font_size = font_size
+        self._padding_x = padding_x
+        self._close_size = close_size
+        self._color = color
 
         super().__init__(**kwargs)
 
@@ -185,20 +195,35 @@ class Tag(Component):
         self.request_repaint()
 
     @property
-    def tag_height(self) -> int:
+    def effective_height(self) -> int:
+        if self._height is not None:
+            return self._height
         return self._SIZE_CONFIG[self._size]['height']
 
     @property
-    def font_size(self) -> int:
+    def effective_font_size(self) -> int:
+        if self._font_size is not None:
+            return self._font_size
         return self._SIZE_CONFIG[self._size]['font_size']
 
     @property
-    def padding_x(self) -> int:
+    def effective_padding_x(self) -> int:
+        if self._padding_x is not None:
+            return self._padding_x
         return self._SIZE_CONFIG[self._size]['padding_x']
 
     @property
-    def close_size(self) -> int:
+    def effective_close_size(self) -> int:
+        if self._close_size is not None:
+            return self._close_size
         return self._SIZE_CONFIG[self._size]['close_size']
+
+    @property
+    def effective_color(self) -> str:
+        if self._color is not None:
+            return self._color
+        colors = self._get_colors()
+        return colors['text']
 
     def _get_colors(self) -> dict:
         if self._light:
@@ -250,11 +275,11 @@ class Tag(Component):
         char_count = len(self._text)
         chinese_chars = sum(1 for c in self._text if '\u4e00' <= c <= '\u9fff')
         other_chars = char_count - chinese_chars
-        text_width = chinese_chars * self.font_size + other_chars * (self.font_size * 0.6)
-        w = text_width + self.padding_x * 2
+        text_width = chinese_chars * self.effective_font_size + other_chars * (self.effective_font_size * 0.6)
+        w = text_width + self.effective_padding_x * 2
         if self._closable:
-            w += self.close_size + 4
-        h = self.tag_height
+            w += self.effective_close_size + 4
+        h = self.effective_height
         return (w, h)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
@@ -263,8 +288,8 @@ class Tag(Component):
         self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
 
         if self._closable:
-            close_s = self.close_size
-            close_x = self.width - self.padding_x - close_s
+            close_s = self.effective_close_size
+            close_x = self.width - self.effective_padding_x - close_s
             close_y = (self.height - close_s) // 2
             self._close_rect = (close_x, close_y, close_s, close_s)
 
@@ -289,23 +314,23 @@ class Tag(Component):
             radius=0,
         )
 
-        font = Font(size=self.font_size, weight=400)
+        font = Font(size=self.effective_font_size, weight=400)
         text_str = str(self._text)
         text_width, text_height = context.measure_text(text_str, font) if hasattr(
-            context, 'measure_text') else (self.font_size * len(text_str), self.font_size)
+            context, 'measure_text') else (self.effective_font_size * len(text_str), self.effective_font_size)
 
-        close_space = self.close_size + 4 if self._closable else 0
-        available_width = self.width - self.padding_x * 2 - close_space
-        text_x = self.x + self.padding_x + (available_width - text_width) // 2
+        close_space = self.effective_close_size + 4 if self._closable else 0
+        available_width = self.width - self.effective_padding_x * 2 - close_space
+        text_x = self.x + self.effective_padding_x + (available_width - text_width) // 2
         text_y = self.y + (self.height - text_height) // 2
         text_rect = Rect(text_x, text_y, text_width, text_height)
         context.draw_text(text_str, text_rect, font, Color.from_tuple(text_rgb))
 
         if self._closable:
             cx, cy, cw, ch = self._close_rect
-            close_font = Font(size=self.close_size, weight=400)
+            close_font = Font(size=self.effective_close_size, weight=400)
             close_width, close_height = context.measure_text("×", close_font) if hasattr(
-                context, 'measure_text') else (self.close_size, self.close_size)
+                context, 'measure_text') else (self.effective_close_size, self.effective_close_size)
             close_text_x = self.x + cx + (cw - close_width) // 2
             close_text_y = self.y + cy + (ch - close_height) // 2
             close_text_rect = Rect(close_text_x, close_text_y, close_width, close_height)

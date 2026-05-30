@@ -57,15 +57,21 @@ class Pagination(Component):
         self.request_layout()
 
     @property
-    def _btn_size(self) -> int:
+    def effective_btn_size(self) -> int:
+        if self._custom_btn_size is not None:
+            return self._custom_btn_size
         return self._SIZE_CONFIG[self._size]['btn_size']
 
     @property
-    def _gap(self) -> int:
+    def effective_gap(self) -> int:
+        if self._custom_gap is not None:
+            return self._custom_gap
         return self._SIZE_CONFIG[self._size]['gap']
 
     @property
-    def _font_size(self) -> int:
+    def effective_font_size(self) -> int:
+        if self._custom_font_size is not None:
+            return self._custom_font_size
         return self._SIZE_CONFIG[self._size]['font_size']
 
     @property
@@ -119,12 +125,18 @@ class Pagination(Component):
         show_total: bool = True,
         pager_count: int = 7,
         size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
+        btn_size: int = None,
+        gap: int = None,
+        font_size: int = None,
         **kwargs
     ):
         self._hovered_pager = -1
         self._on_change = on_change
         self._show_total = show_total
         self._pager_count = pager_count
+        self._custom_btn_size = btn_size
+        self._custom_gap = gap
+        self._custom_font_size = font_size
 
         super().__init__(**kwargs)
 
@@ -161,8 +173,8 @@ class Pagination(Component):
     def _get_pager_rects(self) -> List[Tuple]:
         """返回按钮的本地坐标矩形列表（相对于组件左上角）"""
         pagers = self._get_pagers()
-        btn_size = self._btn_size
-        gap = self._gap
+        btn_size = self.effective_btn_size
+        gap = self.effective_gap
         x = 0.0
         y = 0.0
 
@@ -186,8 +198,8 @@ class Pagination(Component):
         return rects
 
     def _get_total_width(self) -> float:
-        btn_size = self._btn_size
-        gap = self._gap
+        btn_size = self.effective_btn_size
+        gap = self.effective_gap
         pagers = self._get_pagers()
         total_text_w = self._get_offset_x()
 
@@ -248,7 +260,7 @@ class Pagination(Component):
                 break
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        return (self._get_total_width(), self._btn_size)
+        return (self._get_total_width(), self.effective_btn_size)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         pref_w, pref_h = self.get_preferred_size()
@@ -262,11 +274,11 @@ class Pagination(Component):
         self._render_pagers(context)
 
     def _render_total(self, context: IGraphicsContext):
-        font = Font(size=self._font_size, weight=400)
+        font = Font(size=self.effective_font_size, weight=400)
         text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_regular)
         text = f"共 {self._total} 条"
-        tw = self._measure_text_width(text, self._font_size)
-        text_rect = Rect(self.x, self.y + 4, tw, self._font_size)
+        tw = self._measure_text_width(text, self.effective_font_size)
+        text_rect = Rect(self.x, self.y + 4, tw, self.effective_font_size)
         context.draw_text(text, text_rect, font, Color.from_tuple(text_rgb))
 
     def _measure_text(self, text: str, font_size: int, font_weight: int = 400) -> Tuple[float, float]:
@@ -293,7 +305,7 @@ class Pagination(Component):
         """获取总条数文本区域的宽度偏移"""
         if not self._show_total:
             return 0.0
-        return self._measure_text_width(f"共 {self._total} 条", self._font_size) + 16
+        return self._measure_text_width(f"共 {self._total} 条", self.effective_font_size) + 16
 
     def _render_pagers(self, context: IGraphicsContext):
         rects = self._get_pager_rects()
@@ -301,8 +313,8 @@ class Pagination(Component):
         abs_x = self.x
         abs_y = self.y
 
-        font = Font(size=self._font_size, weight=400)
-        active_font = Font(size=self._font_size, weight=700)
+        font = Font(size=self.effective_font_size, weight=400)
+        active_font = Font(size=self.effective_font_size, weight=700)
 
         for i, (key, rx, ry, rw, rh) in enumerate(rects):
             rx_abs = abs_x + offset_x + rx
@@ -365,7 +377,7 @@ class Pagination(Component):
             else:
                 label = str(key)
 
-            tw, th = self._measure_text(label, self._font_size)
+            tw, th = self._measure_text(label, self.effective_font_size)
             text_rect = Rect(rx_abs + (rw - tw) / 2, ry_abs + (rh - th) / 2,
                              tw, th)
             context.draw_text(label, text_rect, btn_font, text_color)

@@ -18,18 +18,18 @@ def test_component_auto_subscription():
 def test_component_multiple_reactive_props():
     """测试组件同时订阅多个响应式属性"""
     text_signal, set_text = create_signal("Hello")
-    size_signal, set_size = create_signal(14)
+    max_width_signal, set_max_width = create_signal(200)
 
-    text_comp = Text(text=text_signal, font_size=size_signal)
+    text_comp = Text(text=text_signal, max_width=max_width_signal)
 
     assert text_comp.text == "Hello"
-    assert text_comp.font_size == 14
+    assert text_comp.max_width == 200
 
     set_text("World")
     assert text_comp.text == "World"
 
-    set_size(20)
-    assert text_comp.font_size == 20
+    set_max_width(300)
+    assert text_comp.max_width == 300
 
 
 def test_component_mixed_reactive_static():
@@ -38,11 +38,11 @@ def test_component_mixed_reactive_static():
     text_comp = Text(text=text_signal, font_size=16)
 
     assert text_comp.text == "响应式文本"
-    assert text_comp.font_size == 16
+    assert text_comp.effective_font_size == 16
 
     set_text("更新后的文本")
     assert text_comp.text == "更新后的文本"
-    assert text_comp.font_size == 16
+    assert text_comp.effective_font_size == 16
 
 
 def test_component_cleanup():

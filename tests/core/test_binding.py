@@ -41,22 +41,22 @@ def test_static_values():
 
 def test_multiple_reactive_props():
     a, set_a = create_signal("Hello")
-    b, set_b = create_signal(14)
+    b, set_b = create_signal(200)
 
-    comp = Text(text=a, font_size=b)
+    comp = Text(text=a, max_width=b)
     assert comp.text == "Hello"
-    assert comp.font_size == 14
+    assert comp.max_width == 200
 
     set_a("World")
-    set_b(20)
+    set_b(300)
     assert comp.text == "World"
-    assert comp.font_size == 20
+    assert comp.max_width == 300
 
 
 def test_mixed_reactive_static():
     a, set_a = create_signal("Mixed")
     comp = Text(text=a, font_size=16)
-    assert comp.font_size == 16
+    assert comp.effective_font_size == 16
     set_a("Changed")
     assert comp.text == "Changed"
 
@@ -70,13 +70,13 @@ def test_plain_attr_reactive():
 
 
 def test_cleanup_on_unmount():
-    size_sig, set_size_sig = create_signal(12)
-    comp = Text(font_size=size_sig)
-    assert comp.font_size == 12
+    size_sig, set_size_sig = create_signal(200)
+    comp = Text(max_width=size_sig)
+    assert comp.max_width == 200
 
     comp.unmount()
-    set_size_sig(24)
-    assert comp.font_size == 12, "should not change after unmount"
+    set_size_sig(300)
+    assert comp.max_width == 200, "should not change after unmount"
 
 
 def test_bind_static_value():
@@ -88,18 +88,18 @@ def test_bind_static_value():
 
 def test_bind_multiple_attrs():
     a, set_a = create_signal("Hello")
-    b, set_b = create_signal(18)
+    b, set_b = create_signal(200)
 
-    comp = Text(text="", font_size=10)
-    cleanup = bind(comp, text=a, font_size=b)
+    comp = Text(text="", max_width=100)
+    cleanup = bind(comp, text=a, max_width=b)
 
     assert comp.text == "Hello"
-    assert comp.font_size == 18
+    assert comp.max_width == 200
 
     set_a("World")
-    set_b(24)
+    set_b(300)
     assert comp.text == "World"
-    assert comp.font_size == 24
+    assert comp.max_width == 300
 
 
 def test_bind_runtime_switch():
