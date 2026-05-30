@@ -58,7 +58,7 @@ def create_demo_window():
                 placeholder="请输入密码...",
                 input_type='password',
                 password_toggle=True,
-                on_change=lambda text: print(f"密码变化: {'*' * len(text)}")
+                on_change=set_password_text
             ),
             SizedBox(height=10),
             Text(text=password_display, type="warning", font_size=12),

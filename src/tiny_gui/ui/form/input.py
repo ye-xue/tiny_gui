@@ -44,6 +44,16 @@ class Input(Component):
     }
 
     @property
+    def text(self) -> str:
+        return self._text
+
+    @text.setter
+    def text(self, value):
+        self._text = value
+        self._cached_content_height = 0
+        self.request_layout()
+
+    @property
     def size(self) -> ComponentSize:
         return self._size
 
