@@ -86,7 +86,8 @@ class Steps(Component):
 
         super().__init__(**kwargs)
 
-        self.init_props(current=current, direction=direction)
+        self.current = current
+        self.direction = direction
 
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)

@@ -101,7 +101,7 @@ class Tabs(Component):
 
         super().__init__(**kwargs)
 
-        self.init_props(size=size)
+        self.size = size
 
         for item in self._items:
             if item.child:

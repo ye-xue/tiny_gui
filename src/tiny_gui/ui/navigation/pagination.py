@@ -140,7 +140,9 @@ class Pagination(Component):
 
         super().__init__(**kwargs)
 
-        self.init_props(total=total, page_size=page_size, size=size)
+        self.total = total
+        self.page_size = page_size
+        self.size = size
         self.current = max(1, min(current, self._total_pages))
 
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)

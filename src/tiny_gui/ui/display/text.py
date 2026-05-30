@@ -65,6 +65,17 @@ class Text(Component):
         return self._SIZE_CONFIG[self._size]['font_size']
 
     @property
+    def font_size(self):
+        return self._font_size
+
+    @font_size.setter
+    def font_size(self, value):
+        self._font_size = value
+        self._measured_size = None
+        self._lines = []
+        self.request_layout()
+
+    @property
     def bold(self):
         return self._bold
 
@@ -104,20 +115,17 @@ class Text(Component):
         key=None):
         super().__init__(key=key)
 
-        self._font_size = font_size
-        self.init_props(
-            text=text,
-            type=type,
-            size=size,
-            bold=bold,
-            max_width=max_width,
-            wrap=wrap,
-        )
+        self._measured_size = None
+        self._lines = []
         self.selectable = selectable
 
-        # 缓存（初始化时直接设置，不需要通过 set_prop）
-        self._measured_size = None  # 缓存测量的文本大小
-        self._lines = []  # ✅ 缓存分行后的文本行
+        self.text = text
+        self.type = type
+        self.size = size
+        self.font_size = font_size
+        self.bold = bold
+        self.max_width = max_width
+        self.wrap = wrap
 
         # 选择相关
         self.selection_start = -1

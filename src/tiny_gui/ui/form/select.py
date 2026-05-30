@@ -182,10 +182,11 @@ class Select(Component):
 
         super().__init__(**kwargs)
 
-        self.init_props(
-            size=size, enabled=enabled,
-            options=options, value=value, placeholder=placeholder,
-        )
+        self.size = size
+        self.enabled = enabled
+        self.options = options
+        self.value = value
+        self.placeholder = placeholder
 
         if self._filterable:
             from .input import Input

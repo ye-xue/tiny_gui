@@ -86,7 +86,10 @@ class Image(Component):
     ):
         super().__init__(**kwargs)
 
-        self.init_props(src=src, fit=fit, opacity=opacity, radius=radius)
+        self.src = src
+        self.fit = fit
+        self.opacity = opacity
+        self.radius = radius
         self._placeholder_color = placeholder_color
         self._loaded = False
         self._natural_width = 0

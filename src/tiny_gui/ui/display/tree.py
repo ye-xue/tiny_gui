@@ -99,7 +99,9 @@ class Tree(Component):
 
         super().__init__(**kwargs)
 
-        self.init_props(nodes=nodes, indent=indent, scrollbar_mode=scrollbar_mode)
+        self.nodes = nodes
+        self.indent = indent
+        self.scrollbar_mode = scrollbar_mode
 
         if self._scrollbar_mode != ScrollbarMode.NEVER:
             from ..layouts.scrollbar import Scrollbar

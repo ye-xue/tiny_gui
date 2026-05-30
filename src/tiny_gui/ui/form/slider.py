@@ -127,8 +127,9 @@ class Slider(Component):
 
         super().__init__(**kwargs)
 
-        self.init_props(size=size, enabled=enabled)
-        self._value = self._clamp_value(value)
+        self.size = size
+        self.enabled = enabled
+        self.value = value
 
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)

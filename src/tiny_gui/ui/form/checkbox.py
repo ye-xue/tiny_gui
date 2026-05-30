@@ -119,7 +119,8 @@ class Checkbox(Component):
 
         super().__init__(**kwargs)
 
-        self.init_props(size=size, enabled=enabled)
+        self.size = size
+        self.enabled = enabled
 
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)

@@ -84,7 +84,8 @@ class DatePicker(Component):
         super().__init__(**kwargs)
 
         self._on_change = on_change
-        self.init_props(value=value, placeholder=placeholder)
+        self.value = value
+        self.placeholder = placeholder
 
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)

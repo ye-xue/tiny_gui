@@ -81,7 +81,7 @@ class Notification(Component, Animatable):
 
         super().__init__(**kwargs)
 
-        self.init_props(position=position)
+        self.position = position
 
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)

@@ -83,7 +83,9 @@ class Avatar(Component):
     ):
         super().__init__(**kwargs)
 
-        self.init_props(text=text, src=src, size=size)
+        self.text = text
+        self.src = src
+        self.size = size
         self._color = color
         self._text_color = text_color
         self._circle = circle

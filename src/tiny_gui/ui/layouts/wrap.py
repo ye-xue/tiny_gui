@@ -42,7 +42,8 @@ class Wrap(Component):
         super().__init__(key=key)
         self.spacing = spacing
         self.run_spacing = run_spacing
-        self.init_props(alignment=alignment, cross_axis_align=cross_axis_align)
+        self.alignment = alignment
+        self.cross_axis_align = cross_axis_align
 
         if children:
             for c in children:

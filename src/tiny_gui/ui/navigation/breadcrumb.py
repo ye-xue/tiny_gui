@@ -66,7 +66,8 @@ class Breadcrumb(Component):
 
         super().__init__(**kwargs)
 
-        self.init_props(items=items, separator=separator)
+        self.items = items
+        self.separator = separator
 
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)

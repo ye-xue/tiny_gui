@@ -93,7 +93,9 @@ class Badge(Component):
         self._color = color
         self._font_size = font_size
         self._size = self.convert_enum(size, ComponentSize)
-        self.init_props(value=value, dot=dot, hidden=hidden)
+        self.value = value
+        self.dot = dot
+        self.hidden = hidden
         self._child = child
 
         if self._child:

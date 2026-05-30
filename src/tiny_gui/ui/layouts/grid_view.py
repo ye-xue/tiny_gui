@@ -42,7 +42,8 @@ class GridView(Component):
         self._max_cross_axis_extent = max_cross_axis_extent
         self.spacing = spacing
         self.run_spacing = run_spacing
-        self.init_props(main_axis_align=main_axis_align, cross_axis_align=cross_axis_align)
+        self.main_axis_align = main_axis_align
+        self.cross_axis_align = cross_axis_align
 
         if children:
             for c in children:

@@ -108,7 +108,10 @@ class Popover(Component):
 
         super().__init__(**kwargs)
 
-        self.init_props(title=title, content=content, position=position, trigger=trigger)
+        self.title = title
+        self.content = content
+        self.position = position
+        self.trigger = trigger
 
         if self._child:
             self._child.parent = self

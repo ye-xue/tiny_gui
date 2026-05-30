@@ -63,7 +63,7 @@ class Collapse(Component):
         super().__init__(**kwargs)
 
         self._items = items or []
-        self.init_props(accordion=accordion)
+        self.accordion = accordion
         self._on_change = on_change
 
         for item in self._items:

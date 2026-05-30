@@ -44,7 +44,9 @@ class Row(Component):
         actual_padding = padding if padding is not None else DesignTokens.spacing.SPACING_2
 
         super().__init__(key=key)
-        self.init_props(main_axis_align=main_axis_align, cross_axis_align=cross_axis_align, main_axis_size=main_axis_size)
+        self.main_axis_align = main_axis_align
+        self.cross_axis_align = cross_axis_align
+        self.main_axis_size = main_axis_size
         self.spacing = actual_spacing
         self.padding = actual_padding
 

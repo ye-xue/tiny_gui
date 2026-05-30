@@ -109,7 +109,7 @@ class Rate(Component):
         super().__init__(**kwargs)
 
         self._value = builtins.max(0, min(value, self._max))
-        self.init_props(size=size)
+        self.size = size
 
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)

@@ -74,7 +74,6 @@ class Spinner(Component, Animatable):
 
         self._overlay_opacity = overlay_opacity
 
-        # ✅ 设置加载状态的默认值，init_props 会通过 setter 设置最终值并处理响应式订阅
         self._loading = False
 
         # 动画状态
@@ -87,7 +86,7 @@ class Spinner(Component, Animatable):
             lambda e: self._handle_cursor(e)
         )
 
-        self.init_props(loading=loading)
+        self.loading = loading
 
     @property
     def size(self) -> int:

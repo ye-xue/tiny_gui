@@ -96,71 +96,102 @@ class Key:
         return f"Key({self._value!r})"
 
 
+def _wrap_property_setter(cls, prop_name, prop_obj):
+    original_fset = prop_obj.fset
+
+    if getattr(original_fset, '_is_reactive_wrapped', False):
+        return
+
+    def wrapped_setter(self, value):
+        from ..core.reactive import is_reactive
+
+        if is_reactive(value):
+            old_cleanup = self._reactive_binding_map.pop(prop_name, None)
+            if old_cleanup is not None:
+                old_cleanup()
+                if old_cleanup in self._reactive_subscriptions:
+                    self._reactive_subscriptions.remove(old_cleanup)
+
+            from ..core.binding import bind
+            cleanup = bind(self, **{prop_name: value})
+            self._reactive_binding_map[prop_name] = cleanup
+            self._reactive_subscriptions.append(cleanup)
+        else:
+            if prop_name in self._reactive_binding_map:
+                old_cleanup = self._reactive_binding_map.pop(prop_name, None)
+                if old_cleanup is not None:
+                    old_cleanup()
+                    if old_cleanup in self._reactive_subscriptions:
+                        self._reactive_subscriptions.remove(old_cleanup)
+
+            original_fset(self, value)
+
+    wrapped_setter._is_reactive_wrapped = True
+    wrapped_setter._original_fset = original_fset
+
+    new_prop = property(prop_obj.fget, wrapped_setter, prop_obj.fdel, prop_obj.__doc__)
+    setattr(cls, prop_name, new_prop)
+
+
 class Component:
     """组件基类 - Flutter 风格布局系统"""
 
-    # ✅ 响应式属性白名单（自动检测 + 手动扩展）
-    # 框架会自动扫描子类中带有 @property.setter 的属性
-    # 子类可以通过重写此集合来添加额外的响应式属性
     _reactive_props = set()
 
     def __init_subclass__(cls, **kwargs):
-        """
-        当子类被创建时自动调用，扫描并注册带有 setter 的 property
-        
-        这个方法会在每个 Component 子类定义时自动执行，无需手动调用。
-        """
         super().__init_subclass__(**kwargs)
-        
-        # 自动检测所有带有 setter 的 property
+
         reactive_props = set()
-        
+
         for name in dir(cls):
-            # 跳过私有属性和特殊方法
             if name.startswith('_'):
                 continue
-            
+
             attr = getattr(cls, name, None)
             if isinstance(attr, property) and attr.fset is not None:
-                # 这是一个有 setter 的 property，标记为响应式
                 reactive_props.add(name)
-        
-        # 合并子类手动声明的 _reactive_props
+                _wrap_property_setter(cls, name, attr)
+
         if hasattr(cls, '_reactive_props') and cls._reactive_props:
             reactive_props.update(cls._reactive_props)
-        
-        # 设置最终的响应式属性集合
+
         cls._reactive_props = reactive_props
 
+    @classmethod
+    def _wrap_own_properties(cls):
+        for name in list(dir(cls)):
+            if name.startswith('_'):
+                continue
+            attr = cls.__dict__.get(name)
+            if isinstance(attr, property) and attr.fset is not None:
+                _wrap_property_setter(cls, name, attr)
+
     def __init__(self, renderer=None, **kwargs):
+        self._reactive_subscriptions = []
+        self._reactive_binding_map = {}
+
         self.x: float = 0
         self.y: float = 0
         self.width: float = 0
         self.height: float = 0
-        self.visible = True
-        self.enabled = True
+        self._visible = True
+        self._enabled = True
         self.parent = None
-        self._children = []  # ✅ 私有属性，防止外部直接修改
-        # 使用平台渲染器（依赖注入）
+        self._children = []
         self.renderer = renderer or PlatformRenderer()
 
         self._absolute_x: float = 0
         self._absolute_y: float = 0
-        self._absolute_dirty: bool = True  # 标记绝对坐标是否需要重新计算
+        self._absolute_dirty: bool = True
 
         self._z_index: Optional[int] = None
 
-        # 生命周期状态
-        self._is_mounted = False  # 是否已挂载
+        self._is_mounted = False
 
         self._event_callbacks = {}
         
         self._capture_callbacks = {}
         
-        # ✅ 响应式订阅清理函数列表（自动管理）
-        self._reactive_subscriptions = []
-        
-        # ✅ 根窗口缓存（避免每次递归查找）
         self._root_window = None
         
         # ===== 标识 =====
@@ -182,9 +213,30 @@ class Component:
             self.on_blur: Optional[Callable] = kwargs.get('on_blur')
         self.on_key_down: Optional[Callable] = kwargs.get('on_key_down', None)
         self.on_key_up: Optional[Callable] = kwargs.get('on_key_up', None)
-        
-        # ✅ 自动设置响应式属性订阅
-        self._setup_reactive_subscriptions(kwargs)
+
+        for prop_name, value in kwargs.items():
+            if prop_name.startswith('on_') or prop_name in ('id', 'key'):
+                continue
+            if hasattr(type(self), prop_name):
+                prop = getattr(type(self), prop_name, None)
+                if isinstance(prop, property) and prop.fset is not None:
+                    setattr(self, prop_name, value)
+
+    @property
+    def visible(self) -> bool:
+        return self._visible
+
+    @visible.setter
+    def visible(self, value: bool):
+        self._visible = value
+
+    @property
+    def enabled(self) -> bool:
+        return self._enabled
+
+    @enabled.setter
+    def enabled(self, value: bool):
+        self._enabled = value
 
     @property
     def key(self) -> Optional['Key']:
@@ -637,11 +689,11 @@ class Component:
         # 2. 清理响应式订阅（始终执行，无论是否挂载）
         for subscription in self._reactive_subscriptions:
             try:
-                subscription()  # 调用清理函数
+                subscription()
             except Exception as e:
                 print(f"Warning: Error cleaning up reactive subscription: {e}")
-        # 清空订阅列表
         self._reactive_subscriptions.clear()
+        self._reactive_binding_map.clear()
         
         # 3. 停止动画/定时器（始终执行）
         if hasattr(self, 'stop_animation'):
@@ -674,54 +726,7 @@ class Component:
         cleanup = create_effect(fn)
         self._reactive_subscriptions.append(cleanup)
         return cleanup
-    
-    def _setup_reactive_subscriptions(self, kwargs):
-        """
-        初始化时自动绑定响应式属性（委托给外部 bind()）
 
-        遍历构造函数传入的关键字参数：
-        - 响应式值（Signal/Computed getter）→ 调用 bind() 创建订阅
-        - 非响应式值 → 直接 setattr 赋值
-        - 事件处理器（on_ 开头）→ 跳过（已在 __init__ 中处理）
-
-        组件本身不导入任何响应式模块——绑定逻辑完全在 core/binding.py 中。
-        """
-        from ..core.reactive import is_reactive
-        from ..core.binding import bind
-
-        for prop_name, value in kwargs.items():
-            if prop_name.startswith('on_'):
-                continue
-
-            if is_reactive(value):
-                cleanup = bind(self, **{prop_name: value})
-                self._reactive_subscriptions.append(cleanup)
-            else:
-                setattr(self, prop_name, value)
-
-    def init_props(self, **kwargs):
-        """
-        子类初始化自身属性的统一入口（响应式安全）
-
-        子类在 super().__init__() 之后调用此方法来设置自己的业务属性。
-        此方法会：
-        - 响应式值（Signal/Computed getter）→ 创建订阅，自动同步
-        - 非响应式值 → 通过 setattr 赋值（触发 property setter）
-        - 事件处理器（on_ 开头）→ 跳过
-
-        遵循参数三层分类原则：业务参数不传给基类 __init__，
-        而是通过此方法由子类自行管理。
-
-        Example:
-            class Button(Component):
-                def __init__(self, text="Button", type=ComponentType.DEFAULT, **kwargs):
-                    super().__init__(**kwargs)
-                    self._pressed = False
-                    self._hovered = False
-                    self.init_props(text=text, type=type, enabled=enabled)
-        """
-        self._setup_reactive_subscriptions(kwargs)
-    
     def handle_event(self, event: Event):
         """
         内部事件处理方法（由 Window 事件分发系统调用）
@@ -998,3 +1003,6 @@ class Component:
         self._root_window = None
         for child in self._children:
             child._clear_root_window_cache()
+
+
+Component._wrap_own_properties()

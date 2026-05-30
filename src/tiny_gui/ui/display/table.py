@@ -127,7 +127,9 @@ class Table(Component):
         super().__init__(**kwargs)
 
         self._columns = columns or []
-        self.init_props(data=data, stripe=stripe, border=border)
+        self.data = data
+        self.stripe = stripe
+        self.border = border
         self._row_height = row_height
         self._header_height = header_height
         self._on_row_click = on_row_click

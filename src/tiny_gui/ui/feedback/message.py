@@ -62,7 +62,7 @@ class Message(Component):
 
         super().__init__(**kwargs)
 
-        self.init_props(position=position)
+        self.position = position
 
         self.zindex_manager.register_component(self, layer_name='message')
     

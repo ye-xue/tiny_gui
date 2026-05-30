@@ -11,30 +11,16 @@ from typing import Callable, Any
 from .reactive import create_effect, is_reactive
 
 
+def _get_original_setter(component: Any, prop_name: str) -> Callable:
+    for cls in type(component).__mro__:
+        attr = cls.__dict__.get(prop_name)
+        if isinstance(attr, property) and attr.fset is not None:
+            original = getattr(attr.fset, '_original_fset', None)
+            return original if original else attr.fset
+    return None
+
+
 def bind(component: Any, **kwargs) -> Callable[[], None]:
-    """
-    将 Signal / Computed 绑定到组件属性，返回 cleanup 函数。
-
-    组件不需要导入任何响应式模块——只需要定义普通的 @property.setter。
-
-    用法：
-        count, set_count = create_signal(0)
-        text_comp = Text(text="loading...")
-
-        cleanup = bind(text_comp, text=count)
-        set_count(5)   # text_comp.text 自动变为 5
-        cleanup()      # 停止绑定
-
-    也支持一次性绑定多个属性：
-        bind(comp, text=signal_a, font_size=signal_b)
-
-    Args:
-        component: 任意带有可写属性的对象（通常是 Component 子类实例）
-        **kwargs: 属性名 → Signal/Computed getter 或静态值
-
-    Returns:
-        unbind() 函数，调用后停止所有绑定
-    """
     cleanups: list = []
 
     for prop_name, getter in kwargs.items():
@@ -42,15 +28,22 @@ def bind(component: Any, **kwargs) -> Callable[[], None]:
             setattr(component, prop_name, getter)
             continue
 
-        setattr(component, prop_name, getter())
+        original_fset = _get_original_setter(component, prop_name)
+        if original_fset:
+            original_fset(component, getter())
+        else:
+            setattr(component, prop_name, getter())
 
-        def make_update(name: str, g: Callable[[], Any]):
+        def make_update(name: str, g: Callable[[], Any], fset):
             def update():
-                setattr(component, name, g())
+                if fset:
+                    fset(component, g())
+                else:
+                    setattr(component, name, g())
 
             return update
 
-        cleanup = create_effect(make_update(prop_name, getter))
+        cleanup = create_effect(make_update(prop_name, getter, original_fset))
         cleanups.append(cleanup)
 
     def unbind():

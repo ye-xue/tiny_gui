@@ -197,7 +197,9 @@ class Menu(Component):
         else:
             self._items = []
 
-        self.init_props(mode=mode, active_key=active_key, collapsed=collapsed)
+        self.mode = mode
+        self.active_key = active_key
+        self.collapsed = collapsed
 
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)

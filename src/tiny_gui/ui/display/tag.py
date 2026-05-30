@@ -179,7 +179,10 @@ class Tag(Component):
 
         super().__init__(**kwargs)
 
-        self.init_props(text=text, type=type, size=size, closable=closable)
+        self.text = text
+        self.type = type
+        self.size = size
+        self.closable = closable
 
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self.on(EventType.MOUSE_UP, self._handle_mouse_up)

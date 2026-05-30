@@ -97,7 +97,8 @@ class Drawer(Component):
 
         super().__init__(**kwargs)
 
-        self.init_props(title=title, direction=direction)
+        self.title = title
+        self.direction = direction
         self.visible = False
 
         if self._child:

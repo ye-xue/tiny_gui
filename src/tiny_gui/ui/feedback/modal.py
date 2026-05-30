@@ -50,7 +50,9 @@ class Modal(Component):
     ):
         super().__init__(**kwargs)
 
-        self.init_props(visible=False, close_on_click=close_on_click, mask_opacity=mask_opacity if mask_opacity is not None else 0.5)
+        self.visible = False
+        self.close_on_click = close_on_click
+        self.mask_opacity = mask_opacity if mask_opacity is not None else 0.5
         self._child = child
         self._mask_color = mask_color
         self._on_close = on_close

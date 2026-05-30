@@ -156,7 +156,8 @@ class Radio(Component):
 
         super().__init__(**kwargs)
 
-        self.init_props(size=size, enabled=enabled)
+        self.size = size
+        self.enabled = enabled
 
         if self._group:
             self._group.register(self)

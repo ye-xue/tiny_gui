@@ -46,7 +46,7 @@ class Divider(Component):
 
         super().__init__(**kwargs)
 
-        self.init_props(direction=direction)
+        self.direction = direction
 
     @property
     def direction(self) -> DividerDirection:

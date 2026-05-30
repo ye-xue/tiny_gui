@@ -65,16 +65,40 @@ class Button(Component):
         return self._SIZE_CONFIG[self._size]['height']
 
     @property
+    def height(self) -> Optional[int]:
+        return self._height
+
+    @height.setter
+    def height(self, value):
+        self._height = value
+
+    @property
     def effective_padding_x(self) -> int:
         if self._padding_x is not None:
             return self._padding_x
         return self._SIZE_CONFIG[self._size]['padding_x']
 
     @property
+    def padding_x(self) -> Optional[int]:
+        return self._padding_x
+
+    @padding_x.setter
+    def padding_x(self, value):
+        self._padding_x = value
+
+    @property
     def effective_font_size(self) -> int:
         if self._font_size is not None:
             return self._font_size
         return self._SIZE_CONFIG[self._size]['font_size']
+
+    @property
+    def font_size(self) -> Optional[int]:
+        return self._font_size
+
+    @font_size.setter
+    def font_size(self, value):
+        self._font_size = value
 
     @property
     def border_radius(self) -> int:
@@ -108,19 +132,17 @@ class Button(Component):
         self.plain = plain
         self._pressed = False
         self._hovered = False
-        self._height = height
-        self._padding_x = padding_x
-        self._font_size = font_size
 
         super().__init__(on_click=on_click, **kwargs)
 
-        self.init_props(
-            text=text,
-            type=type,
-            size=size,
-            enabled=enabled,
-            border_radius=border_radius,
-        )
+        self.text = text
+        self.type = type
+        self.size = size
+        self.enabled = enabled
+        self.height = height
+        self.padding_x = padding_x
+        self.font_size = font_size
+        self.border_radius = border_radius
 
         # 注册鼠标移入事件
         self.on(EventType.MOUSE_ENTER, lambda e: self._handle_mouse_enter(e))

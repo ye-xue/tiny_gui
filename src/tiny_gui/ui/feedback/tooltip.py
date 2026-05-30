@@ -87,7 +87,9 @@ class Tooltip(Component):
         super().__init__(**kwargs)
 
         self._size = self.convert_enum(size, ComponentSize)
-        self.init_props(content=content, position=position, delay=delay)
+        self.content = content
+        self.position = position
+        self.delay = delay
         self._child = child
         self._bg_color = color
         self._text_color = text_color

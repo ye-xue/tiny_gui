@@ -63,7 +63,8 @@ class Timeline(Component):
     ):
         super().__init__(**kwargs)
 
-        self.init_props(items=items, show_timestamp=show_timestamp)
+        self.items = items
+        self.show_timestamp = show_timestamp
 
     @property
     def show_timestamp(self) -> bool:

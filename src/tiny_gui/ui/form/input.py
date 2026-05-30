@@ -173,7 +173,9 @@ class Input(Component):
 
         super().__init__(**kwargs)
 
-        self.init_props(text=text, size=size, input_type=input_type)
+        self.text = text
+        self.size = size
+        self.input_type = input_type
         
         self.cursor_pos = len(str(self.text))
         self.cursor_visible = True

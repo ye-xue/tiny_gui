@@ -100,7 +100,8 @@ class Carousel(Component):
 
         self._items = items or []
         self._current_index = max(0, min(current_index, len(self._items) - 1)) if self._items else 0
-        self.init_props(autoplay=autoplay, interval=interval)
+        self.autoplay = autoplay
+        self.interval = interval
         self._show_arrows = show_arrows
         self._show_indicators = show_indicators
         self._on_change = on_change

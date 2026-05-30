@@ -116,7 +116,8 @@ class Stack(Component):
                  clip_behavior: bool = False,
                  child: Component = None, key=None):
         super().__init__(key=key)
-        self.init_props(alignment=alignment, fit=fit)
+        self.alignment = alignment
+        self.fit = fit
         self.clip_behavior = clip_behavior
 
         if children:

@@ -81,12 +81,13 @@ class Progress(Component):
     ):
         super().__init__(**kwargs)
 
-        self.init_props(value=value, size=size)
+        self.value = value
+        self.size = size
+        self.indeterminate = indeterminate
+        self.circle = circle
+        self.show_text = show_text
+        self.color = color
         self._max_value = max_value
-        self._indeterminate = indeterminate
-        self._circle = circle
-        self._show_text = show_text
-        self._color = color
         self._track_color = track_color
         self._stroke_width = stroke_width
         self._bar_height = bar_height
@@ -129,6 +130,15 @@ class Progress(Component):
     @show_text.setter
     def show_text(self, val: bool):
         self._show_text = val
+        self.request_repaint()
+
+    @property
+    def color(self) -> str:
+        return self._color
+
+    @color.setter
+    def color(self, val: str):
+        self._color = val
         self.request_repaint()
 
     @property

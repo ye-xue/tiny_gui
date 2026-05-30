@@ -136,7 +136,11 @@ class Alert(Component):
 
         super().__init__(**kwargs)
 
-        self.init_props(title=title, message=message, type=type, closable=closable, show_icon=show_icon)
+        self.title = title
+        self.message = message
+        self.type = type
+        self.closable = closable
+        self.show_icon = show_icon
 
         self._build_close_button()
 

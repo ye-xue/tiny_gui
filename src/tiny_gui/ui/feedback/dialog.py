@@ -75,7 +75,9 @@ class Dialog(Component):
         super().__init__(**kwargs)
 
         actual_type = dialog_type if dialog_type is not None else type
-        self.init_props(title=title, content=content, type=actual_type)
+        self.title = title
+        self.content = content
+        self.type = actual_type
         self.visible = False
         self._custom_child = child
         self._close_on_click_mask = close_on_click_mask

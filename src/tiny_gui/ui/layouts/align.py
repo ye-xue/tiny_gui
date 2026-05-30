@@ -34,7 +34,7 @@ class Align(Component):
                  alignment: Union[ContainerAlignment, str] = ContainerAlignment.CENTER,
                  key=None):
         super().__init__(key=key)
-        self.init_props(alignment=alignment)
+        self.alignment = alignment
         if child:
             self.add_child(child)
 
