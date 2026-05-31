@@ -403,12 +403,14 @@ class AnimatedContainer(Component):
         self._target_width = width
         self._target_height = height
         self._target_color = color
+        self._layout_flag = False
         super().__init__(**kwargs)
+        self._target_width = width
+        self._target_height = height
         self._duration = duration
         self._curve = curve if curve else Curves.ease_out
         self._child = child
         self._registered = False
-        self._layout_flag = False
 
         self._controller = AnimationController(duration=duration)
         self._curved = CurvedAnimation(self._controller, self._curve)
@@ -431,7 +433,6 @@ class AnimatedContainer(Component):
             self._target_width = value
             return
         if self._layout_flag:
-            self._target_width = value
             return
         if value == self._target_width:
             return
@@ -451,7 +452,6 @@ class AnimatedContainer(Component):
             self._target_height = value
             return
         if self._layout_flag:
-            self._target_height = value
             return
         if value == self._target_height:
             return
