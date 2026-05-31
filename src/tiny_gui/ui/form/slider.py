@@ -183,7 +183,7 @@ class Slider(Component):
         track_width = self.width - self._thumb_size
         if track_width <= 0:
             return self._min_val
-        ratio = (mouse_x - self.x - padding) / track_width
+        ratio = (mouse_x - padding) / track_width
         ratio = max(0, min(1, ratio))
         return self._min_val + ratio * (self._max_val - self._min_val)
 
