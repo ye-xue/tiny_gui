@@ -73,8 +73,8 @@ class SimpleLoading(Component):
             return
         
         # 计算中心点
-        center_x = self._absolute_x + self.size / 2
-        center_y = self._absolute_y + self.size / 2
+        center_x = self.x + self.size / 2
+        center_y = self.y + self.size / 2
         radius = self.size / 2
         
         # 将十六进制颜色转换为RGB
@@ -186,8 +186,8 @@ class DotLoading(Component):
             adjusted_color = tuple(int(c * opacity) for c in color_rgb)
             
             # 计算点的位置
-            dot_x = self._absolute_x + i * spacing + (spacing - self.dot_size) / 2
-            dot_y = self._absolute_y
+            dot_x = self.x + i * spacing + (spacing - self.dot_size) / 2
+            dot_y = self.y
             
             # 绘制圆点（每次1次渲染调用，总共3次）
             rect = Rect(dot_x, dot_y, self.dot_size, self.dot_size)

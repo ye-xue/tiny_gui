@@ -235,8 +235,8 @@ class Radio(Component):
     def render(self, context: IGraphicsContext):
         dot = self.effective_dot_size
         dot_y = (self.height - dot) / 2
-        cx = self._absolute_x + dot / 2
-        cy = self._absolute_y + dot_y + dot / 2
+        cx = self.x + dot / 2
+        cy = self.y + dot_y + dot / 2
         radius = dot / 2
 
         if not self.enabled:
@@ -255,7 +255,7 @@ class Radio(Component):
             fill_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
             inner_rgb = DesignTokens.colors.to_rgb(self._color)
 
-        outer_rect = Rect(self._absolute_x, self._absolute_y + dot_y, dot, dot)
+        outer_rect = Rect(self.x, self.y + dot_y, dot, dot)
         context.draw_rectangle(
             outer_rect,
             fill_color=Color.from_tuple(fill_rgb),
@@ -275,7 +275,7 @@ class Radio(Component):
             )
 
         if self._label:
-            label_x = self._absolute_x + dot + DesignTokens.spacing.SPACING_2
+            label_x = self.x + dot + DesignTokens.spacing.SPACING_2
             font = Font(size=self.effective_font_size, weight=400)
 
             if hasattr(context, 'measure_text'):
@@ -284,7 +284,7 @@ class Radio(Component):
                 text_width = self.width - dot - DesignTokens.spacing.SPACING_2
                 text_height = self.effective_font_size
 
-            label_y = self._absolute_y + (self.height - text_height) / 2
+            label_y = self.y + (self.height - text_height) / 2
 
             if not self.enabled:
                 text_color_hex = DesignTokens.colors.text_secondary

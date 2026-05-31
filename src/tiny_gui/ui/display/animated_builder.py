@@ -32,7 +32,7 @@ class AnimatedBuilder(Component):
         AnimatedBuilder(
             animation=controller,
             builder=lambda ctx, child: (
-                child.x = animated_x.value
+                child.offset_x = animated_x.value
                 child.render(ctx)
             ),
             child=my_box,
@@ -98,8 +98,8 @@ class AnimatedBuilder(Component):
                 max_height=self._intrinsic_size[1],
             )
             self._child.layout(child_constraints)
-            self._child.x = 0
-            self._child.y = 0
+            self._child.offset_x = 0
+            self._child.offset_y = 0
         return self._intrinsic_size
 
     def render(self, ctx: IGraphicsContext, bg_rect: Rect = None):

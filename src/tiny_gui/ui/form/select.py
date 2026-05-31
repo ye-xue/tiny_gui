@@ -481,7 +481,7 @@ class Select(Component):
 
     def _render_trigger(self, context: IGraphicsContext):
         h = self.effective_height
-        trigger_rect = Rect(self._absolute_x, self._absolute_y, self.width, h)
+        trigger_rect = Rect(self.x, self.y, self.width, h)
 
         if not self.enabled:
             bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)
@@ -519,12 +519,12 @@ class Select(Component):
             placeholder_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
             text_color = Color.from_tuple(placeholder_rgb)
 
-        text_rect = Rect(self._absolute_x + padding_x, self._absolute_y + (h - self.effective_font_size) / 2,
+        text_rect = Rect(self.x + padding_x, self.y + (h - self.effective_font_size) / 2,
                          self.width - padding_x * 2 - 20, self.effective_font_size)
         context.draw_text(display_text, text_rect, font, text_color)
 
-        arrow_x = self._absolute_x + self.width - 22
-        arrow_y = self._absolute_y + h / 2
+        arrow_x = self.x + self.width - 22
+        arrow_y = self.y + h / 2
         arrow_size = 4
         arrow_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary))
 

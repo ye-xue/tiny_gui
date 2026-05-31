@@ -111,8 +111,8 @@ class AnimatedOpacity(Component):
                 min_height=0, max_height=self._intrinsic_size[1],
             )
             self._child.layout(child_constraints)
-            self._child.x = 0
-            self._child.y = 0
+            self._child.offset_x = 0
+            self._child.offset_y = 0
         return self._intrinsic_size
 
     def render(self, ctx: IGraphicsContext, bg_rect: Rect = None):
@@ -246,8 +246,8 @@ class AnimatedPositioned(Component):
                 min_height=0, max_height=self._intrinsic_size[1],
             )
             self._child.layout(child_constraints)
-            self._child.x = 0
-            self._child.y = 0
+            self._child.offset_x = 0
+            self._child.offset_y = 0
         return self._intrinsic_size
 
     def render(self, ctx: IGraphicsContext, bg_rect: Rect = None):
@@ -358,8 +358,8 @@ class AnimatedScale(Component):
                 min_height=0, max_height=self._intrinsic_size[1],
             )
             self._child.layout(child_constraints)
-            self._child.x = 0
-            self._child.y = 0
+            self._child.offset_x = 0
+            self._child.offset_y = 0
         return self._intrinsic_size
 
     def render(self, ctx: IGraphicsContext, bg_rect: Rect = None):
@@ -370,8 +370,8 @@ class AnimatedScale(Component):
             return
 
         w, h = self._intrinsic_size
-        cx = self._absolute_x + w / 2
-        cy = self._absolute_y + h / 2
+        cx = self.x + w / 2
+        cy = self.y + h / 2
         ctx.save()
         ctx.translate(cx, cy)
         ctx.scale(scale, scale)
@@ -528,15 +528,13 @@ class AnimatedContainer(Component):
                 min_height=0, max_height=self._intrinsic_size[1],
             )
             self._child.layout(child_constraints)
-            self._child.x = 0
-            self._child.y = 0
+            self._child.offset_x = 0
+            self._child.offset_y = 0
         return self._intrinsic_size
 
-    def set_bounds_internal(self, x: float, y: float, width: float, height: float):
-        anim_w = self._width_anim.value
-        anim_h = self._height_anim.value
+    def set_bounds_internal(self, offset_x: float, offset_y: float, width: float, height: float):
         self._layout_flag = True
-        super().set_bounds_internal(x, y, anim_w, anim_h)
+        super().set_bounds_internal(offset_x, offset_y, width, height)
         self._layout_flag = False
 
     def render(self, ctx: IGraphicsContext, bg_rect: Rect = None):
@@ -546,6 +544,6 @@ class AnimatedContainer(Component):
         b = int(color_hex[5:7], 16)
         w = self._width_anim.value
         h = self._height_anim.value
-        ctx.draw_rectangle(Rect(self._absolute_x, self._absolute_y, w, h), fill_color=Color.from_rgb(r, g, b))
+        ctx.draw_rectangle(Rect(self.x, self.y, w, h), fill_color=Color.from_rgb(r, g, b))
         if self._child:
             self._child.render(ctx)

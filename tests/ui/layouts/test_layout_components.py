@@ -63,8 +63,8 @@ class TestColumn:
         col = Column(children=[_FixedChild(100, 50)])
         w, h = col.layout(BoxConstraints(0, 500, 0, 500))
         child = col.children[0]
-        assert child.x == col.padding
-        assert child.y == col.padding
+        assert child.offset_x == col.padding
+        assert child.offset_y == col.padding
         assert child.width == 100
         assert child.height == 50
 
@@ -75,15 +75,15 @@ class TestColumn:
         w, h = col.layout(BoxConstraints(0, 500, 0, 500))
         assert w == 100
         assert h == 30 + 10 + 40
-        assert c1.y == 0
-        assert c2.y == 30 + 10
+        assert c1.offset_y == 0
+        assert c2.offset_y == 30 + 10
 
     def test_padding(self):
         c = _FixedChild(50, 30)
         col = Column(children=[c], padding=20, spacing=0)
         w, h = col.layout(BoxConstraints(0, 500, 0, 500))
-        assert c.x == 20
-        assert c.y == 20
+        assert c.offset_x == 20
+        assert c.offset_y == 20
         assert w == 50 + 40
 
     def test_main_axis_align_start(self):
@@ -95,7 +95,7 @@ class TestColumn:
             padding=0
         )
         col.layout(BoxConstraints(0, 500, 0, 200))
-        assert c.y == 0
+        assert c.offset_y == 0
 
     def test_main_axis_align_center(self):
         c = _FixedChild(100, 30)
@@ -106,7 +106,7 @@ class TestColumn:
             padding=0
         )
         col.layout(BoxConstraints(0, 500, 0, 200))
-        assert c.y == (200 - 30) // 2
+        assert c.offset_y == (200 - 30) // 2
 
     def test_main_axis_align_end(self):
         c = _FixedChild(100, 30)
@@ -117,7 +117,7 @@ class TestColumn:
             padding=0
         )
         col.layout(BoxConstraints(0, 500, 0, 200))
-        assert c.y == 200 - 30
+        assert c.offset_y == 200 - 30
 
     def test_cross_axis_align_start(self):
         c = _FixedChild(50, 30)
@@ -127,7 +127,7 @@ class TestColumn:
             padding=0
         )
         w, h = col.layout(BoxConstraints(0, 500, 0, 500))
-        assert c.x == 0
+        assert c.offset_x == 0
 
     def test_cross_axis_align_center(self):
         c = _FixedChild(50, 30)
@@ -137,7 +137,7 @@ class TestColumn:
             padding=0
         )
         w, h = col.layout(BoxConstraints(0, 500, 0, 500))
-        assert c.x == (w - 50) // 2
+        assert c.offset_x == (w - 50) // 2
 
     def test_cross_axis_align_end(self):
         c = _FixedChild(50, 30)
@@ -147,7 +147,7 @@ class TestColumn:
             padding=0
         )
         w, h = col.layout(BoxConstraints(0, 500, 0, 500))
-        assert c.x == w - 50
+        assert c.offset_x == w - 50
 
     def test_flexible_child_distributes_space(self):
         c1 = _FixedChild(100, 30)
@@ -189,23 +189,23 @@ class TestRow:
         row = Row(children=[_FixedChild(100, 50)])
         row.layout(BoxConstraints(0, 500, 0, 500))
         child = row.children[0]
-        assert child.x == row.padding
-        assert child.y == row.padding
+        assert child.offset_x == row.padding
+        assert child.offset_y == row.padding
 
     def test_multiple_children_horizontal_ordering(self):
         c1 = _FixedChild(30, 50, "c1")
         c2 = _FixedChild(40, 60, "c2")
         row = Row(children=[c1, c2], spacing=10, padding=0)
         w, h = row.layout(BoxConstraints(0, 500, 0, 500))
-        assert c1.x == 0
-        assert c2.x == 30 + 10
+        assert c1.offset_x == 0
+        assert c2.offset_x == 30 + 10
 
     def test_padding(self):
         c = _FixedChild(50, 30)
         row = Row(children=[c], padding=20, spacing=0)
         row.layout(BoxConstraints(0, 500, 0, 500))
-        assert c.x == 20
-        assert c.y == 20
+        assert c.offset_x == 20
+        assert c.offset_y == 20
 
     def test_main_axis_align_center(self):
         c = _FixedChild(50, 30)
@@ -216,7 +216,7 @@ class TestRow:
             padding=0
         )
         row.layout(BoxConstraints(0, 500, 0, 100))
-        assert c.x == (500 - 50) // 2
+        assert c.offset_x == (500 - 50) // 2
 
     def test_main_axis_align_end(self):
         c = _FixedChild(50, 30)
@@ -227,7 +227,7 @@ class TestRow:
             padding=0
         )
         row.layout(BoxConstraints(0, 500, 0, 100))
-        assert c.x == 500 - 50
+        assert c.offset_x == 500 - 50
 
     def test_cross_axis_align_center(self):
         c = _FixedChild(50, 20)
@@ -238,7 +238,7 @@ class TestRow:
         )
         row.layout(BoxConstraints(0, 500, 0, 100))
         max_h = max(c.height for c in row.children)
-        assert c.y == (max_h - 20) // 2
+        assert c.offset_y == (max_h - 20) // 2
 
     def test_flexible_child(self):
         c1 = _FixedChild(30, 50)
@@ -358,8 +358,8 @@ class TestContainer:
         w, h = c.layout(BoxConstraints(0, 500, 0, 500))
         assert w == 100
         assert h == 50
-        assert child.x == 0
-        assert child.y == 0
+        assert child.offset_x == 0
+        assert child.offset_y == 0
 
     def test_fixed_size(self):
         child = _FixedChild(100, 50)
@@ -374,8 +374,8 @@ class TestContainer:
         w, h = c.layout(BoxConstraints(0, 500, 0, 500))
         assert w == 100 + 20 + 20
         assert h == 50 + 20 + 20
-        assert child.x == 20
-        assert child.y == 20
+        assert child.offset_x == 20
+        assert child.offset_y == 20
 
     def test_margin(self):
         child = _FixedChild(100, 50)
@@ -393,8 +393,8 @@ class TestContainer:
             alignment=ContainerAlignment.CENTER
         )
         c.layout(BoxConstraints(0, 500, 0, 500))
-        assert child.x == (200 - 50) // 2
-        assert child.y == (150 - 30) // 2
+        assert child.offset_x == (200 - 50) // 2
+        assert child.offset_y == (150 - 30) // 2
 
     def test_alignment_top_left(self):
         child = _FixedChild(50, 30)
@@ -405,8 +405,8 @@ class TestContainer:
             alignment=ContainerAlignment.TOP_LEFT
         )
         c.layout(BoxConstraints(0, 500, 0, 500))
-        assert child.x == 0
-        assert child.y == 0
+        assert child.offset_x == 0
+        assert child.offset_y == 0
 
     def test_alignment_bottom_right(self):
         child = _FixedChild(50, 30)
@@ -417,8 +417,8 @@ class TestContainer:
             alignment=ContainerAlignment.BOTTOM_RIGHT
         )
         c.layout(BoxConstraints(0, 500, 0, 500))
-        assert child.x == 200 - 50
-        assert child.y == 150 - 30
+        assert child.offset_x == 200 - 50
+        assert child.offset_y == 150 - 30
 
 
 # ============================================================
@@ -436,8 +436,8 @@ class TestCenter:
         child = _FixedChild(100, 50)
         c = Center(child=child)
         w, h = c.layout(BoxConstraints(0, 500, 0, 300))
-        assert child.x == (500 - 100) // 2
-        assert child.y == (300 - 50) // 2
+        assert child.offset_x == (500 - 100) // 2
+        assert child.offset_y == (300 - 50) // 2
         assert w == 500
         assert h == 300
 
@@ -447,8 +447,8 @@ class TestCenter:
         w, h = c.layout(BoxConstraints(0, 400, 0, 300))
         assert w == 400
         assert h == 300
-        assert child.x == (400 - 100) // 2
-        assert child.y == (300 - 50) // 2
+        assert child.offset_x == (400 - 100) // 2
+        assert child.offset_y == (300 - 50) // 2
 
 
 # ============================================================
@@ -583,24 +583,24 @@ class TestPositioned:
         p = Positioned(child=child, top=10, left=15)
         s = Stack(children=[p])
         s.layout(BoxConstraints(0, 500, 0, 500))
-        assert p.x == 15
-        assert p.y == 10
+        assert p.offset_x == 15
+        assert p.offset_y == 10
 
     def test_with_right_bottom(self):
         child = _FixedChild(50, 30)
         p = Positioned(child=child, right=20, bottom=10)
         s = Stack(children=[p])
         w, h = s.layout(BoxConstraints(0, 300, 0, 200))
-        assert p.x == 300 - 50 - 20
-        assert p.y == 200 - 30 - 10
+        assert p.offset_x == 300 - 50 - 20
+        assert p.offset_y == 200 - 30 - 10
 
     def test_with_fixed_size(self):
         child = _FixedChild(100, 50)
         p = Positioned(child=child, top=5, left=5, width=100, height=50)
         s = Stack(children=[p])
         s.layout(BoxConstraints(0, 500, 0, 500))
-        assert p.x == 5
-        assert p.y == 5
+        assert p.offset_x == 5
+        assert p.offset_y == 5
 
     def test_no_child(self):
         p = Positioned()
@@ -630,16 +630,16 @@ class TestWrap:
         child = _FixedChild(100, 50)
         w = Wrap(children=[child])
         w.layout(BoxConstraints(0, 500, 0, 500))
-        assert child.x == 0
-        assert child.y == 0
+        assert child.offset_x == 0
+        assert child.offset_y == 0
 
     def test_multiple_children_same_row(self):
         c1 = _FixedChild(100, 50)
         c2 = _FixedChild(80, 40)
         w = Wrap(children=[c1, c2], spacing=10)
         w.layout(BoxConstraints(0, 500, 0, 500))
-        assert c1.x == 0
-        assert c2.x == 100 + 10
+        assert c1.offset_x == 0
+        assert c2.offset_x == 100 + 10
 
     def test_wrap_to_next_row(self):
         c1 = _FixedChild(150, 50)
@@ -648,21 +648,21 @@ class TestWrap:
         w = Wrap(children=[c1, c2, c3], spacing=10, run_spacing=10)
         constraints = BoxConstraints(0, 310, 0, 500)
         w.layout(constraints)
-        assert c1.y == 0
-        assert c3.y > c1.y
+        assert c1.offset_y == 0
+        assert c3.offset_y > c1.y
 
     def test_alignment_center(self):
         child = _FixedChild(100, 50)
         w = Wrap(children=[child], alignment=WrapAlignment.CENTER)
         # 通过 min_width 强制 Wrap 撑开，alignment 才能生效
         w.layout(BoxConstraints(300, 300, 0, 500))
-        assert child.x == (300 - 100) // 2
+        assert child.offset_x == (300 - 100) // 2
 
     def test_alignment_end(self):
         child = _FixedChild(100, 50)
         w = Wrap(children=[child], alignment=WrapAlignment.END)
         w.layout(BoxConstraints(300, 300, 0, 500))
-        assert child.x == 300 - 100
+        assert child.offset_x == 300 - 100
 
     def test_enum_setters(self):
         w = Wrap()
@@ -696,16 +696,16 @@ class TestListView:
         child = _FixedChild(100, 50)
         lv = ListView(children=[child], scrollbar_mode="never", padding=0)
         lv.layout(BoxConstraints(0, 500, 0, 500))
-        assert child.x == 0
-        assert child.y == 0
+        assert child.offset_x == 0
+        assert child.offset_y == 0
 
     def test_vertical_ordering(self):
         c1 = _FixedChild(100, 30, "c1")
         c2 = _FixedChild(80, 40, "c2")
         lv = ListView(children=[c1, c2], spacing=10, padding=0, scrollbar_mode="never")
         lv.layout(BoxConstraints(0, 500, 0, 500))
-        assert c1.y == 0
-        assert c2.y == 30 + 10
+        assert c1.offset_y == 0
+        assert c2.offset_y == 30 + 10
 
     def test_scroll_offset(self):
         c1 = _FixedChild(100, 200, "c1")
@@ -715,7 +715,7 @@ class TestListView:
         assert lv.max_scroll > 0
         lv.scroll_offset = 50
         lv.layout(BoxConstraints(0, 500, 0, 100))
-        assert c1.y == -50
+        assert c1.offset_y == -50
 
     def test_enum_setters(self):
         lv = ListView(scrollbar_mode="never")

@@ -150,11 +150,6 @@ class Divider(Component):
                 self.height = 1
         return (self.width, self.height)
 
-    def set_bounds_internal(self, x: float, y: float, width: float, height: float):
-        if self._direction == DividerDirection.HORIZONTAL:
-            height = self.height
-        super().set_bounds_internal(x, y, width, height)
-
     def render(self, context: IGraphicsContext):
         """渲染分割线"""
         if self.custom_line_color:
@@ -179,7 +174,7 @@ class Divider(Component):
         有文字时 content = text_padding + font_height + text_padding，文字居中，两侧画线
         """
         margin = self.margin_vertical
-        content_y = self._absolute_y + margin
+        content_y = self.y + margin
         content_height = self.height - margin * 2
         center_y = content_y + content_height // 2
 
@@ -188,12 +183,12 @@ class Divider(Component):
             if self.dashed:
                 self._draw_dashed_line(
                     context,
-                    int(self._absolute_x), int(center_y),
-                    int(self._absolute_x + self.width), int(center_y),
+                    int(self.x), int(center_y),
+                    int(self.x + self.width), int(center_y),
                     line_color, self.line_width
                 )
             else:
-                rect = Rect(int(self._absolute_x), int(center_y - self.line_width // 2),
+                rect = Rect(int(self.x), int(center_y - self.line_width // 2),
                            int(self.width), self.line_width)
                 context.draw_rectangle(rect, fill_color=line_color)
         else:
@@ -212,12 +207,12 @@ class Divider(Component):
                 if self.dashed:
                     self._draw_dashed_line(
                         context,
-                        int(self._absolute_x), int(center_y),
-                        int(self._absolute_x + left_width), int(center_y),
+                        int(self.x), int(center_y),
+                        int(self.x + left_width), int(center_y),
                         line_color, self.line_width
                     )
                 else:
-                    rect = Rect(int(self._absolute_x), int(center_y - self.line_width // 2),
+                    rect = Rect(int(self.x), int(center_y - self.line_width // 2),
                                int(left_width), self.line_width)
                     context.draw_rectangle(rect, fill_color=line_color)
 
@@ -225,19 +220,19 @@ class Divider(Component):
             text_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_regular)
             text_color = Color.from_tuple(text_color_rgb)
 
-            text_x = int(self._absolute_x + left_width + text_gap)
+            text_x = int(self.x + left_width + text_gap)
             text_y = int(center_y - text_height // 2)
             text_rect = Rect(text_x, text_y, int(text_width), int(text_height))
             context.draw_text(str(self.text), text_rect, font, text_color)
 
             # 绘制右侧线条
             if right_width > 0:
-                right_x = self._absolute_x + left_width + total_text_width
+                right_x = self.x + left_width + total_text_width
                 if self.dashed:
                     self._draw_dashed_line(
                         context,
                         int(right_x), int(center_y),
-                        int(self._absolute_x + self.width), int(center_y),
+                        int(self.x + self.width), int(center_y),
                         line_color, self.line_width
                     )
                 else:
@@ -256,7 +251,7 @@ class Divider(Component):
         有文字时 content = text_padding + char_width + text_padding，文字竖直居中，上下画线
         """
         margin = self.margin_horizontal
-        content_x = self._absolute_x + margin
+        content_x = self.x + margin
         content_width = self.width - margin * 2
         center_x = content_x + content_width // 2
 
@@ -265,12 +260,12 @@ class Divider(Component):
             if self.dashed:
                 self._draw_dashed_line(
                     context,
-                    int(center_x), int(self._absolute_y),
-                    int(center_x), int(self._absolute_y + self.height),
+                    int(center_x), int(self.y),
+                    int(center_x), int(self.y + self.height),
                     line_color, self.line_width
                 )
             else:
-                rect = Rect(int(center_x - self.line_width // 2), int(self._absolute_y),
+                rect = Rect(int(center_x - self.line_width // 2), int(self.y),
                            self.line_width, int(self.height))
                 context.draw_rectangle(rect, fill_color=line_color)
         else:
@@ -289,12 +284,12 @@ class Divider(Component):
                 if self.dashed:
                     self._draw_dashed_line(
                         context,
-                        int(center_x), int(self._absolute_y),
-                    int(center_x), int(self._absolute_y + top_height),
+                        int(center_x), int(self.y),
+                    int(center_x), int(self.y + top_height),
                         line_color, self.line_width
                     )
                 else:
-                    rect = Rect(int(center_x - self.line_width // 2), int(self._absolute_y),
+                    rect = Rect(int(center_x - self.line_width // 2), int(self.y),
                                self.line_width, int(top_height))
                     context.draw_rectangle(rect, fill_color=line_color)
 
@@ -302,7 +297,7 @@ class Divider(Component):
             text_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_regular)
             text_color = Color.from_tuple(text_color_rgb)
 
-            text_start_y = int(self._absolute_y + top_height + text_gap)
+            text_start_y = int(self.y + top_height + text_gap)
             for i, ch in enumerate(self.text):
                 ch_x = int(center_x - char_width // 2)
                 ch_y = int(text_start_y + i * char_height)
@@ -311,16 +306,16 @@ class Divider(Component):
 
             # 绘制下方线条
             if bottom_height > 0:
-                bottom_y = self._absolute_y + top_height + total_text_height
+                bottom_y = self.y + top_height + total_text_height
                 if self.dashed:
                     self._draw_dashed_line(
                         context,
                         int(center_x), int(bottom_y),
-                        int(center_x), int(self._absolute_y + self.height),
+                        int(center_x), int(self.y + self.height),
                         line_color, self.line_width
                     )
                 else:
-                    bottom_end_y = int(self._absolute_y + self.height)
+                    bottom_end_y = int(self.y + self.height)
                     rect = Rect(int(center_x - self.line_width // 2), int(bottom_y),
                                self.line_width, bottom_end_y - int(bottom_y))
                     context.draw_rectangle(rect, fill_color=line_color)

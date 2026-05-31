@@ -326,7 +326,7 @@ class Tag(Component):
         border_rgb = DesignTokens.colors.to_rgb(border_hex) if not border_hex.startswith('#') else DesignTokens.hex_to_rgb(border_hex)
         text_rgb = DesignTokens.colors.to_rgb(text_hex) if not text_hex.startswith('#') else DesignTokens.hex_to_rgb(text_hex)
 
-        tag_rect = Rect(self._absolute_x, self._absolute_y, self.width, self.height)
+        tag_rect = Rect(self.x, self.y, self.width, self.height)
         context.draw_rectangle(
             tag_rect,
             fill_color=Color.from_tuple(bg_rgb),
@@ -342,8 +342,8 @@ class Tag(Component):
 
         close_space = self.effective_close_size + 4 if self._closable else 0
         available_width = self.width - self.effective_padding_x * 2 - close_space
-        text_x = self._absolute_x + self.effective_padding_x + (available_width - text_width) // 2
-        text_y = self._absolute_y + (self.height - text_height) // 2
+        text_x = self.x + self.effective_padding_x + (available_width - text_width) // 2
+        text_y = self.y + (self.height - text_height) // 2
         text_rect = Rect(text_x, text_y, text_width, text_height)
         context.draw_text(text_str, text_rect, font, Color.from_tuple(text_rgb))
 
@@ -352,8 +352,8 @@ class Tag(Component):
             close_font = Font(size=self.effective_close_size, weight=400)
             close_width, close_height = context.measure_text("×", close_font) if hasattr(
                 context, 'measure_text') else (self.effective_close_size, self.effective_close_size)
-            close_text_x = self._absolute_x + cx + (cw - close_width) // 2
-            close_text_y = self._absolute_y + cy + (ch - close_height) // 2
+            close_text_x = self.x + cx + (cw - close_width) // 2
+            close_text_y = self.y + cy + (ch - close_height) // 2
             close_text_rect = Rect(close_text_x, close_text_y, close_width, close_height)
             if self._close_hovered:
                 close_alpha = 0.75

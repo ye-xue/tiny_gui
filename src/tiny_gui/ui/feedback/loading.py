@@ -216,23 +216,22 @@ class Spinner(Component, Animatable):
             # ✅ 关键：使用set_bounds_internal避免触发mark_layout_dirty
             # set_bounds会调用mark_layout_dirty()，导致子组件被重新布局并丢失尺寸
             self.set_bounds_internal(
-                self.x if hasattr(self, 'x') else 0,
-                self.y if hasattr(self, 'y') else 0,
+                self.offset_x,
+                self.offset_y,
                 self.width,
                 self.height
             )
             
             return size
         else:
-            # ✅ 没有子组件，使用原有逻辑
             final_width = max(constraints.min_width, min(
                 self._size, constraints.max_width))
             final_height = max(constraints.min_height, min(
                 self._size, constraints.max_height))
 
             self.set_bounds_internal(
-                self.x if hasattr(self, 'x') else 0,
-                self.y if hasattr(self, 'y') else 0,
+                self.offset_x,
+                self.offset_y,
                 final_width,
                 final_height
             )
@@ -244,8 +243,8 @@ class Spinner(Component, Animatable):
             self._child.render(context)
         
         if self._loading and self._child:
-            abs_x = self._absolute_x
-            abs_y = self._absolute_y
+            abs_x = self.x
+            abs_y = self.y
 
             overlay_rect = Rect(abs_x, abs_y, self.width, self.height)
             overlay_color = Color(255, 255, 255, int(255 * self._overlay_opacity))
@@ -261,7 +260,7 @@ class Spinner(Component, Animatable):
             context.draw_arc(circle_rect, self._animation_frame, 240,
                             color=arc_color, width=self._line_width)
         elif not self._child:
-            circle_rect = Rect(self._absolute_x, self._absolute_y, self._size, self._size)
+            circle_rect = Rect(self.x, self.y, self._size, self._size)
             arc_color_rgb = DesignTokens.colors.to_rgb(self._color)
             arc_color = Color(*arc_color_rgb)
             context.draw_arc(circle_rect, self._animation_frame, 240,
@@ -275,8 +274,8 @@ class Spinner(Component, Animatable):
             return self
 
         if self._child:
-            child_x = x - self._child.x
-            child_y = y - self._child.y
+            child_x = x - self._child.offset_x
+            child_y = y - self._child.offset_y
             result = self._child.find_component_at(child_x, child_y)
             if result:
                 return result

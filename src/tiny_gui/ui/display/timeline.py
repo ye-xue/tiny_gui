@@ -109,8 +109,8 @@ class Timeline(Component):
     def render(self, context: IGraphicsContext):
         dot_r = 6
         left_margin = 20
-        line_x = self._absolute_x + left_margin
-        y = self._absolute_y
+        line_x = self.x + left_margin
+        y = self.y
 
         font_title = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=600)
         font_content = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=400)

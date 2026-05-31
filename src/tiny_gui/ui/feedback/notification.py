@@ -209,17 +209,17 @@ class Notification(Component, Animatable):
 
     def _render_item(self, context: IGraphicsContext, item: NotificationItem, y_offset: float, close_hovered: bool):
         item_h = self._get_item_height(item)
-        item_y = self._absolute_y + y_offset
+        item_y = self.y + y_offset
 
         shadow_color = Color.from_rgba(0, 0, 0, 15)
-        shadow_rect = Rect(self._absolute_x + 2, item_y + 2, self.width, item_h)
+        shadow_rect = Rect(self.x + 2, item_y + 2, self.width, item_h)
         context.draw_rectangle(shadow_rect, fill_color=shadow_color, radius=DesignTokens.border_radius.RADIUS_MD)
 
         bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
         msg_type = self.convert_enum(item.type, MessageType)
         color_hex = self._TYPE_COLOR_MAP.get(msg_type, DesignTokens.colors.primary)
         color_rgb = DesignTokens.colors.to_rgb(color_hex)
-        item_rect = Rect(self._absolute_x, item_y, self.width, item_h)
+        item_rect = Rect(self.x, item_y, self.width, item_h)
         context.draw_rectangle(
             item_rect,
             fill_color=Color.from_tuple(bg_rgb),
@@ -227,23 +227,23 @@ class Notification(Component, Animatable):
             border_width=1,
             radius=DesignTokens.border_radius.RADIUS_MD,
         )
-        indicator_rect = Rect(self._absolute_x, item_y, 4, item_h)
+        indicator_rect = Rect(self.x, item_y, 4, item_h)
         context.draw_rectangle(indicator_rect, fill_color=Color.from_tuple(color_rgb),
                                radius=2)
 
         font_title = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=700)
         title_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_primary)
-        title_rect = Rect(self._absolute_x + 16, item_y + 14, self.width - 50, DesignTokens.typography.FONT_SIZE_BASE)
+        title_rect = Rect(self.x + 16, item_y + 14, self.width - 50, DesignTokens.typography.FONT_SIZE_BASE)
         context.draw_text(item.title, title_rect, font_title, Color.from_tuple(title_rgb))
 
         if item.message:
             font_msg = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=400)
             msg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_regular)
-            msg_rect = Rect(self._absolute_x + 16, item_y + 14 + DesignTokens.typography.FONT_SIZE_BASE + 4,
+            msg_rect = Rect(self.x + 16, item_y + 14 + DesignTokens.typography.FONT_SIZE_BASE + 4,
                             self.width - 32, DesignTokens.typography.FONT_SIZE_SM)
             context.draw_text(item.message, msg_rect, font_msg, Color.from_tuple(msg_rgb))
 
-        close_x = self._absolute_x + self.width - 20
+        close_x = self.x + self.width - 20
         close_y = item_y + 20
         close_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary))
         if close_hovered:

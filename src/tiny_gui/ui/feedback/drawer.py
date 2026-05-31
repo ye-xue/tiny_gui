@@ -187,27 +187,27 @@ class Drawer(Component):
             return
 
         if self._show_mask:
-            mask_rect = Rect(self._absolute_x, self._absolute_y, self.width, self.height)
+            mask_rect = Rect(self.x, self.y, self.width, self.height)
             context.draw_rectangle(mask_rect, fill_color=Color.from_rgba(0, 0, 0, 80))
 
         if self._direction == DrawerDirection.RIGHT:
-            dx = self._absolute_x + self.width - self._drawer_width
-            dy = self._absolute_y
+            dx = self.x + self.width - self._drawer_width
+            dy = self.y
             dw = self._drawer_width
             dh = self.height
         elif self._direction == DrawerDirection.LEFT:
-            dx = self._absolute_x
-            dy = self._absolute_y
+            dx = self.x
+            dy = self.y
             dw = self._drawer_width
             dh = self.height
         elif self._direction == DrawerDirection.BOTTOM:
-            dx = self._absolute_x
-            dy = self._absolute_y + self.height - self._drawer_height
+            dx = self.x
+            dy = self.y + self.height - self._drawer_height
             dw = self.width
             dh = self._drawer_height
         else:
-            dx = self._absolute_x
-            dy = self._absolute_y
+            dx = self.x
+            dy = self.y
             dw = self.width
             dh = self._drawer_height
 

@@ -662,8 +662,8 @@ class ListView(Component):
     def render(self, context: IGraphicsContext):
         context.save_clip()
         context.clip_rect(
-            self._absolute_x,
-            self._absolute_y,
+            self.x,
+            self.y,
             self.width,
             self.height
         )
@@ -685,10 +685,10 @@ class ListView(Component):
                 continue
 
             if self._scroll_direction == ScrollDirection.VERTICAL:
-                if item._absolute_y + item.height < self._absolute_y or item._absolute_y > self._absolute_y + self.height:
+                if item.y + item.height < self.y or item.y > self.y + self.height:
                     continue
             else:
-                if item._absolute_x + item.width < self._absolute_x or item._absolute_x > self._absolute_x + self.width:
+                if item.x + item.width < self.x or item.x > self.x + self.width:
                     continue
 
             item.render(context)
@@ -697,10 +697,10 @@ class ListView(Component):
         for child in self._children:
             if child.visible and child != self.scrollbar:
                 if self._scroll_direction == ScrollDirection.VERTICAL:
-                    if child._absolute_y + child.height < self._absolute_y or child._absolute_y > self._absolute_y + self.height:
+                    if child.y + child.height < self.y or child.y > self.y + self.height:
                         continue
                 else:
-                    if child._absolute_x + child.width < self._absolute_x or child._absolute_x > self._absolute_x + self.width:
+                    if child.x + child.width < self.x or child.x > self.x + self.width:
                         continue
 
                 child.render(context)
@@ -710,8 +710,8 @@ class ListView(Component):
             return None
 
         if self.scrollbar and self.scrollbar.visible:
-            child_x = x - self.scrollbar.x
-            child_y = y - self.scrollbar.y
+            child_x = x - self.scrollbar.offset_x
+            child_y = y - self.scrollbar.offset_y
             result = self.scrollbar.find_component_at(child_x, child_y)
             if result:
                 return result
@@ -721,8 +721,8 @@ class ListView(Component):
                 item = self._visible_items[idx]
                 if not item.visible:
                     continue
-                child_x = x - item.x
-                child_y = y - item.y
+                child_x = x - item.offset_x
+                child_y = y - item.offset_y
                 result = item.find_component_at(child_x, child_y)
                 if result:
                     return result
@@ -732,8 +732,8 @@ class ListView(Component):
                     continue
                 if child == self.scrollbar:
                     continue
-                child_x = x - child.x
-                child_y = y - child.y
+                child_x = x - child.offset_x
+                child_y = y - child.offset_y
                 result = child.find_component_at(child_x, child_y)
                 if result:
                     return result

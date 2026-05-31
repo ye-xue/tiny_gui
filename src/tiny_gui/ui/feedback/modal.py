@@ -180,8 +180,8 @@ class Modal(Component):
             return None
 
         if self._child and self._child in self._children:
-            child_x = x - self._child.x
-            child_y = y - self._child.y
+            child_x = x - self._child.offset_x
+            child_y = y - self._child.offset_y
             result = self._child.find_component_at(child_x, child_y)
             if result:
                 return result

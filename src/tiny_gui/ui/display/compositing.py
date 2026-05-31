@@ -50,8 +50,8 @@ class Opacity(Component):
                 min_height=0, max_height=self._intrinsic_size[1],
             )
             self._child.layout(child_constraints)
-            self._child.x = 0
-            self._child.y = 0
+            self._child.offset_x = 0
+            self._child.offset_y = 0
         return self._intrinsic_size
 
     def render(self, ctx: IGraphicsContext, bg_rect: Rect = None):
@@ -116,8 +116,8 @@ class Transform(Component):
                 min_height=0, max_height=self._intrinsic_size[1],
             )
             self._child.layout(child_constraints)
-            self._child.x = 0
-            self._child.y = 0
+            self._child.offset_x = 0
+            self._child.offset_y = 0
         return self._intrinsic_size
 
     def render(self, ctx: IGraphicsContext, bg_rect: Rect = None):
@@ -173,8 +173,8 @@ class ClipRect(Component):
                 min_height=0, max_height=self._intrinsic_size[1],
             )
             self._child.layout(child_constraints)
-            self._child.x = 0
-            self._child.y = 0
+            self._child.offset_x = 0
+            self._child.offset_y = 0
         return self._intrinsic_size
 
     def render(self, ctx: IGraphicsContext, bg_rect: Rect = None):
@@ -182,6 +182,6 @@ class ClipRect(Component):
             return
 
         ctx.save_clip()
-        ctx.clip_rect(self._absolute_x, self._absolute_y, self.width, self.height)
+        ctx.clip_rect(self.x, self.y, self.width, self.height)
         self._child.render(ctx, bg_rect)
         ctx.restore_clip()

@@ -86,8 +86,8 @@ class TestPadding:
         w, h = p.layout(constraints)
         assert w == 100 + 40
         assert h == 50 + 40
-        assert child.x == 20
-        assert child.y == 20
+        assert child.offset_x == 20
+        assert child.offset_y == 20
 
     def test_layout_asymmetric_padding(self):
         child = _FixedChild(100, 50)
@@ -96,8 +96,8 @@ class TestPadding:
         w, h = p.layout(constraints)
         assert w == 100 + 5 + 15
         assert h == 50 + 10 + 20
-        assert child.x == 5
-        assert child.y == 10
+        assert child.offset_x == 5
+        assert child.offset_y == 10
 
     def test_padding_setter_int(self):
         p = Padding(padding=10)

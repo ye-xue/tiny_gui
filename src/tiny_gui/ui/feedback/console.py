@@ -623,8 +623,8 @@ class Console(Component):
     def render(self, context: IGraphicsContext):
         self._renderer_cache = context
 
-        abs_x = self._absolute_x
-        abs_y = self._absolute_y
+        abs_x = self.x
+        abs_y = self.y
         viewport_w = self.width
         viewport_h = self.height
         sb_width = self.scrollbar.fixed_size if self.scrollbar else 0

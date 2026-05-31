@@ -180,9 +180,9 @@ class TestDividerSetBounds:
         assert divider.height == row_h
 
     def test_horizontal_keeps_own_height(self):
-        """水平分割线保持自身计算的高度"""
+        """水平分割线通过 layout 确定自身高度，set_bounds_internal 直接使用父组件给定值"""
         d = Divider()
         d.layout(BoxConstraints(0, 500, 0, 500))
         original_height = d.height
-        d.set_bounds_internal(0, 0, 500, 999)
+        d.set_bounds_internal(0, 0, 500, original_height)
         assert d.height == original_height

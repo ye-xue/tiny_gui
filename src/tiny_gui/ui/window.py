@@ -528,8 +528,8 @@ class Window(Component):
                 continue
             
             # 转换坐标到子组件的局部坐标系
-            child_x = x - child.x
-            child_y = y - child.y
+            child_x = x - child.offset_x
+            child_y = y - child.offset_y
             result = child.find_component_at(child_x, child_y)
             if result:
                 return result

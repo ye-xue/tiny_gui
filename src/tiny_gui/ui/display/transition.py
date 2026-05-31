@@ -124,8 +124,8 @@ class FadeTransition(Component):
                 max_height=self._intrinsic_size[1],
             )
             self._child.layout(child_constraints)
-            self._child.x = 0
-            self._child.y = 0
+            self._child.offset_x = 0
+            self._child.offset_y = 0
         return self._intrinsic_size
 
     def render(self, ctx: IGraphicsContext, bg_rect: Rect = None):
@@ -246,8 +246,8 @@ class ScaleTransition(Component):
                 max_height=self._intrinsic_size[1],
             )
             self._child.layout(child_constraints)
-            self._child.x = 0
-            self._child.y = 0
+            self._child.offset_x = 0
+            self._child.offset_y = 0
         return self._intrinsic_size
 
     def render(self, ctx: IGraphicsContext, bg_rect: Rect = None):
@@ -259,8 +259,8 @@ class ScaleTransition(Component):
             return
 
         w, h = self._intrinsic_size
-        cx = self._absolute_x + w / 2
-        cy = self._absolute_y + h / 2
+        cx = self.x + w / 2
+        cy = self.y + h / 2
 
         ctx.save()
         ctx.translate(cx, cy)
@@ -376,8 +376,8 @@ class SlideTransition(Component):
                 max_height=self._intrinsic_size[1],
             )
             self._child.layout(child_constraints)
-            self._child.x = 0
-            self._child.y = 0
+            self._child.offset_x = 0
+            self._child.offset_y = 0
         return self._intrinsic_size
 
     def render(self, ctx: IGraphicsContext, bg_rect: Rect = None):

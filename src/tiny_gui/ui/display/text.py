@@ -854,7 +854,7 @@ class Text(Component):
             sel_color = Color(sel_color_rgb[0], sel_color_rgb[1], sel_color_rgb[2], DesignTokens.colors.selection_bg_alpha)
 
             # ✅ 按行计算选择区域，每行绘制一个统一矩形
-            current_y = self._absolute_y + padding_y
+            current_y = self.y + padding_y
             char_index = 0
 
             for line_idx, line in enumerate(self._lines):
@@ -884,9 +884,9 @@ class Text(Component):
                     sel_width = sel_end_x - sel_start_x
 
                     # 绘制统一的选择背景矩形
-                    # ✅ 使用绝对坐标 _absolute_x 和 current_y（已包含 _absolute_y）
+                    # 使用绝对坐标 self.x 和 current_y
                     sel_rect = Rect(
-                        self._absolute_x + padding_x + sel_start_x,
+                        self.x + padding_x + sel_start_x,
                         current_y,
                         sel_width,
                         line_height
@@ -898,14 +898,14 @@ class Text(Component):
                 current_y += line_height
 
         # ✅ 渲染多行文本 - 使用整行绘制保证字距调整
-        current_y = self._absolute_y + padding_y
+        current_y = self.y + padding_y
         for line_idx, line in enumerate(self._lines):
             if line:  # 非空行才绘制文本
                 # 先测量行高，确保 rect 高度正确（D2D 渲染器会居中文本）
                 _, line_height = context.measure_text(line, font)
 
-                # ✅ 使用绝对坐标 _absolute_x
-                line_rect = Rect(self._absolute_x + padding_x, current_y,
+                # 使用绝对坐标 self.x
+                line_rect = Rect(self.x + padding_x, current_y,
                                  self.width - padding_x * 2, line_height)
                 
                 context.draw_text(

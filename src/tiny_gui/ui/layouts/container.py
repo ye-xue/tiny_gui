@@ -166,8 +166,8 @@ class Container(Component):
         return result
 
     def render(self, context: IGraphicsContext):
-        render_x = self._absolute_x + self.margin_left
-        render_y = self._absolute_y + self.margin_top
+        render_x = self.x + self.margin_left
+        render_y = self.y + self.margin_top
         render_width = self.width - self.margin_left - self.margin_right
         render_height = self.height - self.margin_top - self.margin_bottom
 

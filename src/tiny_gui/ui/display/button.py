@@ -295,26 +295,6 @@ class Button(Component):
 
         return (self.width, self.height)
 
-    def set_bounds_internal(self, x: int, y: int, width: int, height: int):
-        """
-        重写内部设置方法，防止父容器过度拉伸按钮宽度
-
-        Args:
-            x: X坐标
-            y: Y坐标
-            width: 宽度（可能被父容器拉伸）
-            height: 高度
-        """
-        # ✅ 获取首选大小
-        pref_width, pref_height = self.get_preferred_size()
-
-        # ✅ 使用首选宽度，但接受父容器的位置和高度
-        self.x = x
-        self.y = y
-        self.width = pref_width  # 使用首选宽度，不被拉伸
-        # ✅ 保持高度一致
-        self.height = pref_height
-
     def render(self, context: IGraphicsContext):
         """渲染按钮 - 全部使用逻辑像素，渲染层自动转换"""
         # ✅ 根据按钮类型获取颜色
@@ -419,7 +399,7 @@ class Button(Component):
         text_color = DesignTokens.colors.to_rgb(text_color_hex)
 
         # 创建矩形和颜色对象
-        rect = Rect(self._absolute_x, self._absolute_y, self.width, self.height)
+        rect = Rect(self.x, self.y, self.width, self.height)
 
         # ✅ 绘制按钮背景（仅当有背景色时）
         if bg_color is not None:
@@ -459,8 +439,8 @@ class Button(Component):
             context, 'measure_text') else (self.effective_font_size * len(text_str), self.effective_font_size)
 
         # ✅ 绘制文本（居中）
-        text_x = self._absolute_x + (self.width - text_width) // 2
-        text_y = self._absolute_y + (self.height - text_height) // 2
+        text_x = self.x + (self.width - text_width) // 2
+        text_y = self.y + (self.height - text_height) // 2
         text_rect = Rect(text_x, text_y, text_width, text_height)
         context.draw_text(
             text_str,

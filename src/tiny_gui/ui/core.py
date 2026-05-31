@@ -173,8 +173,8 @@ class Component:
         self._root_window = None
         self.parent = None
 
-        self.x: float = 0
-        self.y: float = 0
+        self.offset_x: float = 0
+        self.offset_y: float = 0
         self.width: float = 0
         self.height: float = 0
         self._visible = True
@@ -182,9 +182,9 @@ class Component:
         self._children = []
         self.renderer = renderer or PlatformRenderer()
 
-        self._absolute_x: float = 0
-        self._absolute_y: float = 0
-        self._absolute_dirty: bool = True
+        self.x: float = 0
+        self.y: float = 0
+        self._position_dirty: bool = True
 
         self._z_index: Optional[int] = None
 
@@ -460,29 +460,24 @@ class Component:
         self.width, self.height = constraints.constrain(default_width, default_height)
         return (self.width, self.height)
 
-    def set_bounds_internal(self, x: float, y: float, width: float, height: float):
+    def set_bounds_internal(self, offset_x: float, offset_y: float, width: float, height: float):
         """内部设置位置和大小（不触发脏标记，用于布局引擎，使用浮点数坐标）"""
-        self.x = x
-        self.y = y
+        self.offset_x = offset_x
+        self.offset_y = offset_y
         self.width = width
         self.height = height
         
-        # ✅ 关键优化：在设置边界的同时，立即更新绝对坐标缓存
-        # 这样命中测试可以直接使用最新数据，无需额外遍历
         if self.parent:
-            # 如果父组件的绝对坐标已缓存，则直接累加
-            if not self.parent._absolute_dirty:
-                self._absolute_x = self.parent._absolute_x + x
-                self._absolute_y = self.parent._absolute_y + y
-                self._absolute_dirty = False
+            if not self.parent._position_dirty:
+                self.x = self.parent.x + offset_x
+                self.y = self.parent.y + offset_y
+                self._position_dirty = False
             else:
-                # 如果父组件也没缓存，标记自己为脏，等待后续统一更新
-                self._absolute_dirty = True
+                self._position_dirty = True
         else:
-            # 根组件的绝对坐标就是 (0, 0)
-            self._absolute_x = x
-            self._absolute_y = y
-            self._absolute_dirty = False
+            self.x = offset_x
+            self.y = offset_y
+            self._position_dirty = False
 
     def request_layout(self):
         window = self.get_root_window()
@@ -824,8 +819,8 @@ class Component:
             return None
 
         for child in reversed(self.all_children):
-            child_x = x - child.x
-            child_y = y - child.y
+            child_x = x - child.offset_x
+            child_y = y - child.offset_y
             result = child.find_component_at(child_x, child_y)
             if result:
                 return result
@@ -841,28 +836,23 @@ class Component:
         """
         获取组件的绝对位置（相对于窗口客户区）
 
-        ✅ 使用缓存机制，避免每次都遍历父节点链
-
         Returns:
             (x, y) 绝对坐标（浮点数）
         """
-        # 如果缓存有效，直接返回
-        if not self._absolute_dirty:
-            return (self._absolute_x, self._absolute_y)
+        if not self._position_dirty:
+            return (self.x, self.y)
 
-        # 计算绝对坐标
-        abs_x: float = self.x
-        abs_y: float = self.y
+        abs_x: float = self.offset_x
+        abs_y: float = self.offset_y
         parent = self.parent
         while parent:
-            abs_x += parent.x
-            abs_y += parent.y
+            abs_x += parent.offset_x
+            abs_y += parent.offset_y
             parent = parent.parent
 
-        # 缓存结果
-        self._absolute_x = abs_x
-        self._absolute_y = abs_y
-        self._absolute_dirty = False
+        self.x = abs_x
+        self.y = abs_y
+        self._position_dirty = False
 
         return (abs_x, abs_y)
 
@@ -881,17 +871,16 @@ class Component:
 
         在布局完成后调用，确保所有组件的绝对坐标都是最新的。
         通常由Window或根容器在布局阶段结束后调用。
-        使用父组件的 _absolute_x/_absolute_y 计算，支持 get_child_offset() 偏移。
         """
         if self.parent:
-            offset_x, offset_y = self.parent.get_child_offset()
-            self._absolute_x = self.parent._absolute_x + self.x + offset_x
-            self._absolute_y = self.parent._absolute_y + self.y + offset_y
+            scroll_offset_x, scroll_offset_y = self.parent.get_child_offset()
+            self.x = self.parent.x + self.offset_x + scroll_offset_x
+            self.y = self.parent.y + self.offset_y + scroll_offset_y
         else:
-            self._absolute_x = self.x
-            self._absolute_y = self.y
+            self.x = self.offset_x
+            self.y = self.offset_y
 
-        self._absolute_dirty = False
+        self._position_dirty = False
 
         for child in self.all_children:
             child.update_absolute_position()
@@ -908,11 +897,11 @@ class Component:
             True 如果鼠标在组件范围内，否则 False
         """
         # 确保绝对坐标是最新的
-        if self._absolute_dirty:
+        if self._position_dirty:
             self.get_absolute_position()
 
-        return (self._absolute_x <= window_mouse_x < self._absolute_x + self.width and
-                self._absolute_y <= window_mouse_y < self._absolute_y + self.height)
+        return (self.x <= window_mouse_x < self.x + self.width and
+                self.y <= window_mouse_y < self.y + self.height)
 
     def add_child(self, child: 'Component'):
         """添加子组件"""

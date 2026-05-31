@@ -148,24 +148,11 @@ class CompositingDemo(Column):
     def render(self, ctx, bg_rect=None):
         for child in [self._opacity_box, self._transform_box]:
             if child.visible:
-                orig_x, orig_y = child.x, child.y
-                child._absolute_x = self._absolute_x + orig_x
-                child._absolute_y = self._absolute_y + orig_y
-                child.x = child._absolute_x
-                child.y = child._absolute_y
                 child.render(ctx)
-                child.x = orig_x
-                child.y = orig_y
 
         clip_progress = self._clip_anim.value
         clip_child = self._clip_box
         if clip_child.visible:
-            orig_x, orig_y = clip_child.x, clip_child.y
-            clip_child._absolute_x = self._absolute_x + orig_x
-            clip_child._absolute_y = self._absolute_y + orig_y
-            clip_child.x = clip_child._absolute_x
-            clip_child.y = clip_child._absolute_y
-
             if clip_progress < 1.0:
                 clip_w = int(130 * clip_progress)
                 if clip_w >= 1:
@@ -175,9 +162,6 @@ class CompositingDemo(Column):
                     ctx.restore_clip()
             else:
                 clip_child.render(ctx)
-
-            clip_child.x = orig_x
-            clip_child.y = orig_y
 
 
 def main():

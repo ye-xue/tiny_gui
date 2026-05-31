@@ -163,7 +163,7 @@ class Image(Component):
             self._render_image(context)
 
     def _render_placeholder(self, context: IGraphicsContext):
-        rect = Rect(self._absolute_x, self._absolute_y, self.width, self.height)
+        rect = Rect(self.x, self.y, self.width, self.height)
         rgb = DesignTokens.colors.to_rgb(self._placeholder_color)
         context.draw_rectangle(
             rect,
@@ -174,14 +174,14 @@ class Image(Component):
         )
 
     def _render_image(self, context: IGraphicsContext):
-        rect = Rect(self._absolute_x, self._absolute_y, self.width, self.height)
+        rect = Rect(self.x, self.y, self.width, self.height)
         context.draw_image(self._src, rect, opacity=self._opacity)
 
     def _render_with_radius(self, context: IGraphicsContext):
         context.save_clip()
         path = context.create_path()
         r = self._radius
-        x, y, w, h = self._absolute_x, self._absolute_y, self.width, self.height
+        x, y, w, h = self.x, self.y, self.width, self.height
 
         path.move_to(x + r, y)
         path.line_to(x + w - r, y)
@@ -195,7 +195,7 @@ class Image(Component):
         path.close()
 
         context.clip_path(path)
-        rect = Rect(self._absolute_x, self._absolute_y, self.width, self.height)
+        rect = Rect(self.x, self.y, self.width, self.height)
         context.draw_image(self._src, rect, opacity=self._opacity)
         context.restore_clip()
 

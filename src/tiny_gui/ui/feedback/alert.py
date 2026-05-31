@@ -211,7 +211,7 @@ class Alert(Component):
         title_hex = colors['title']
         title_rgb = DesignTokens.colors.to_rgb(title_hex)
 
-        alert_rect = Rect(self._absolute_x, self._absolute_y, self.width, self.height)
+        alert_rect = Rect(self.x, self.y, self.width, self.height)
         context.draw_rectangle(
             alert_rect,
             fill_color=Color.from_tuple(bg_rgb),
@@ -220,27 +220,27 @@ class Alert(Component):
             radius=DesignTokens.border_radius.RADIUS_SM,
         )
 
-        content_x = self._absolute_x + 12
+        content_x = self.x + 12
         if self._show_icon:
             icon_font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=700)
             icon_color = Color.from_tuple(title_rgb)
-            icon_rect = Rect(content_x, self._absolute_y + (self.height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+            icon_rect = Rect(content_x, self.y + (self.height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
                              16, DesignTokens.typography.FONT_SIZE_BASE)
             context.draw_text(colors['icon'], icon_rect, icon_font, icon_color)
             content_x += 24
 
-        y_cursor = self._absolute_y + 10
+        y_cursor = self.y + 10
 
         if self._title:
             font_title = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=700)
-            title_rect = Rect(content_x, y_cursor, self.width - content_x + self._absolute_x - 40, DesignTokens.typography.FONT_SIZE_BASE)
+            title_rect = Rect(content_x, y_cursor, self.width - content_x + self.x - 40, DesignTokens.typography.FONT_SIZE_BASE)
             context.draw_text(self._title, title_rect, font_title, Color.from_tuple(title_rgb))
             y_cursor += DesignTokens.typography.FONT_SIZE_BASE + 4
 
         if self._message:
             font_msg = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=400)
             msg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_regular)
-            msg_rect = Rect(content_x, y_cursor, self.width - content_x + self._absolute_x - 24, DesignTokens.typography.FONT_SIZE_SM)
+            msg_rect = Rect(content_x, y_cursor, self.width - content_x + self.x - 24, DesignTokens.typography.FONT_SIZE_SM)
             context.draw_text(self._message, msg_rect, font_msg, Color.from_tuple(msg_rgb))
 
         if self._closable:

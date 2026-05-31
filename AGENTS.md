@@ -61,7 +61,7 @@
 
 为了保证在不同分辨率屏幕下的显示一致性，框架全面采用**逻辑像素**体系：
 
-- **组件坐标**：所有组件的 `x, y, width, height` 均使用逻辑像素（浮点数）。
+- **组件坐标**：所有组件的 `offset_x, offset_y`（相对坐标）、`x, y`（绝对坐标）、`width, height` 均使用逻辑像素（浮点数）。
 - **自动转换**：渲染层在调用底层绘图 API 时，自动根据当前窗口的 DPI 缩放比例将逻辑像素转换为物理像素。
 - **禁止硬编码**：组件开发中严禁直接使用物理像素值进行布局计算。
 
@@ -225,7 +225,7 @@ Flex 容器（Row、Column）采用与 Flutter `RenderFlex.performLayout()` 相�
 **关键规则：**
 - Phase 2 **跳过 Flexible 子组件**——它们的尺寸已在 Phase 1 中按 flex 比例精确分配
 - 组件在 `layout()` 中根据 `constraints.max_height` 决定交叉轴尺寸，不依赖父容器状态
-- `set_bounds_internal()` 只用于设置位置，**不应在其中修改子组件尺寸**（Divider 的水平模式除外）
+- `set_bounds_internal()` 只用于设置位置和尺寸，**子组件不应重写它来修改父组件给定的值**
 
 #### 组件布局行为分类
 
@@ -262,19 +262,111 @@ Window._on_paint()
     → render()
 ```
 
+#### 尺寸计算优先级（Flutter 约束驱动模型）
+
+用户显式设置的 `width`/`height` 通过 `get_preferred_size()` 在 `layout` 阶段参与约束计算，而非在 `set_bounds_internal` 中事后覆盖。这遵循 Flutter 的核心原则：
+
+> **组件的尺寸由约束（Constraints）和首选尺寸（Preferred Size）共同决定，而非由组件自身单方面决定。**
+
+##### 尺寸决策流程
+
+```
+用户设置 width/height
+       ↓
+get_preferred_size()  ← 返回用户设定值（通过 effective_xxx 属性）
+       ↓
+layout(constraints)   ← 在约束范围内选择尺寸：
+│                      final = max(min_constraint, min(pref, max_constraint))
+│                      self.width = final_w
+│                      self.height = final_h
+       ↓
+set_bounds_internal(offset_x, offset_y, width, height)
+                       ← 父组件分配的位置和尺寸
+                       ← 子组件直接接受，不做任何修改
+```
+
+##### `set_bounds_internal` 原则
+
+**核心原则：`set_bounds_internal` 由父组件调用，子组件直接接受父组件给定的位置和尺寸，不做任何修改。**
+
+布局流程中尺寸的确定完全在 `layout()` 阶段完成：
+
+1. 子组件通过 `get_preferred_size()` 告诉父组件"我想要多大"
+2. 父组件根据首选尺寸和约束，调用 `child.layout(constraints)` → 子组件在约束范围内确定自己的尺寸
+3. 父组件将 `layout` 返回的尺寸传给 `child.set_bounds_internal(x, y, w, h)`
+4. 子组件直接接受，不做任何修改
+
+```python
+# ✅ 正确：子组件不重写 set_bounds_internal，直接使用基类实现
+# （无需重写，基类 Component.set_bounds_internal 已正确实现）
+
+# ❌ 错误：子组件在 set_bounds_internal 中修改父组件的决定
+def set_bounds_internal(self, offset_x, offset_y, width, height):
+    pref_width, pref_height = self.get_preferred_size()
+    final_width = min(pref_width, width)  # 子组件否决了父组件的分配
+    super().set_bounds_internal(offset_x, offset_y, final_width, final_height)
+```
+
+**为什么子组件不能修改 `set_bounds_internal` 的参数？**
+
+在 Flutter 的约束驱动模型中，父组件根据子组件的 `layout()` 返回值来分配空间。所有父组件（Column、Row、SizedBox 等）都是将 `layout` 返回的尺寸传给 `set_bounds_internal`。如果子组件在 `set_bounds_internal` 中修改了尺寸，会导致：
+1. 父组件的布局计算失效（如 Row/Column 的对齐逻辑）
+2. 组件无法被 SizedBox 等容器强制约束
+3. 嵌套布局中的尺寸不一致
+
+**唯一例外：AnimatedContainer 的 `_layout_flag` 保护**
+
+AnimatedContainer 重写 `set_bounds_internal` 仅为了设置 `_layout_flag`，防止 `width`/`height` setter 触发动画，不修改尺寸参数：
+
+```python
+def set_bounds_internal(self, offset_x, offset_y, width, height):
+    self._layout_flag = True
+    super().set_bounds_internal(offset_x, offset_y, width, height)
+    self._layout_flag = False
+```
+
+**用户设定的 `width`/`height` 如何生效？**
+
+用户设定的尺寸通过 `effective_xxx` 属性在 `get_preferred_size()` 中返回，然后在 `layout()` 中参与约束计算：
+
+```python
+# Button 的 effective_height 优先返回用户设定值
+@property
+def effective_height(self) -> int:
+    if self._height is not None:
+        return self._height  # 用户设定值
+    return self._SIZE_CONFIG[self._size]['height']  # 默认值
+
+# get_preferred_size 使用 effective_height
+def get_preferred_size(self):
+    button_height = self.effective_height  # 已包含用户设定值
+    return (button_width, button_height)
+
+# layout 在约束范围内选择尺寸
+def layout(self, constraints):
+    pref_w, pref_h = self.get_preferred_size()
+    self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
+    self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
+    return (self.width, self.height)
+```
+
+这与 Flutter 的 `SizedBox` → `BoxConstraints.tight` → `child.layout(tight_constraints)` 机制一致：用户设定的尺寸转化为约束，由布局系统统一处理。
+
 #### 开发规范
 
 ✅ **必须**：
 - 直接在 `layout()` 中根据约束和内容计算尺寸，设置 `self.width` 和 `self.height`
 - Flex 容器必须执行 Phase 2 re-layout（跳过 Flexible 子组件）
-- 使用 `set_bounds_internal()` 设置子组件位置，**不修改子组件尺寸**（除非子组件自身约定如此，如水平 Divider）
+- 使用 `set_bounds_internal()` 设置子组件位置和尺寸
+- 子组件不得重写 `set_bounds_internal()` 来修改父组件给定的尺寸（AnimatedContainer 的 `_layout_flag` 保护除外）
+- 用户设定的 `width`/`height` 通过 `effective_xxx` 属性在 `get_preferred_size()` 中返回
 - 详细布局流程请参阅 `docs/GUIDE_layout.md`
 
 ❌ **严禁**：
 - 在 `render()` 中计算尺寸
 - 忽略父组件传递的约束
 - 在 `layout()` 中手动遍历父组件链
-- 在 `set_bounds_internal()` 中越权修改子组件尺寸（Divider 水平模式是唯一例外）
+- 在 `set_bounds_internal()` 中修改父组件传入的 `width/height`（子组件应通过 `get_preferred_size()` → `layout()` 表达尺寸需求）
 
 ### 6. 主题与设计令牌
 
@@ -457,16 +549,14 @@ self._layout_flag = False
 anim_container.width = 200  # _layout_flag=False → 创建 Tween → 启动动画
 ```
 
-**原则 4：`set_bounds_internal` 使用动画值而非父容器强加值**
+**原则 4：`set_bounds_internal` 仅设置 `_layout_flag`，不修改尺寸**
 
-`AnimatedContainer` 重写 `set_bounds_internal`，忽略父容器传入的 width/height，改用自身动画插值：
+`AnimatedContainer` 重写 `set_bounds_internal` 仅为了设置 `_layout_flag`，防止 `width`/`height` setter 触发动画。尺寸参数直接传递给父类，不做任何修改：
 
 ```python
 def set_bounds_internal(self, x, y, width, height):
-    anim_w = self._width_anim.value   # 用自己的动画值
-    anim_h = self._height_anim.value  # 不用父容器强加的值
     self._layout_flag = True
-    super().set_bounds_internal(x, y, anim_w, anim_h)
+    super().set_bounds_internal(x, y, width, height)
     self._layout_flag = False
 ```
 
@@ -600,8 +690,8 @@ self.on([EventType.MOUSE_DOWN, ...], lambda e: e.stop_propagation(), capture=Tru
 abs_x, abs_y = self.get_absolute_position()
 local_x = event.mouse.x - abs_x
 
-# ❌ 错误：self.x/y 是相对父组件的坐标，与 event.mouse 坐标系不匹配
-rel_x = event.mouse.x - self.x
+# ❌ 错误：self.offset_x/offset_y 是相对父组件的坐标，与 event.mouse 坐标系不匹配
+rel_x = event.mouse.x - self.offset_x
 ```
 
 - **禁止修改 `event.mouse` 或 `mouse_data`**，应自行计算本地坐标
@@ -635,11 +725,13 @@ rel_x = event.mouse.x - self.x
 | `key` | `str/Key` | 框架 diff 用 |
 | `id` | `str` | 框架查找用 |
 | `renderer` | `PlatformRenderer` | 框架渲染用 |
-| `x, y, width, height` | `float` | 布局引擎写入，渲染管线读取 |
+| `offset_x, offset_y` | `float` | 相对父组件的坐标，布局引擎写入 |
+| `x, y` | `float` | 窗口绝对坐标，update_absolute_position() 计算 |
+| `width, height` | `float` | 布局引擎写入，渲染管线读取 |
 | `visible` | `bool` | 渲染管线跳过不可见组件 |
 | `enabled` | `bool` | 事件分发器跳过禁用组件 |
 | `parent, _children` | — | 树遍历用 |
-| `_absolute_x, _absolute_y` | `float` | hit_test 用 |
+| `_position_dirty` | `bool` | 绝对坐标缓存脏标记 |
 | `on_click` | `Callable` | on() 注册的回调 |
 | `on_hover_enter / on_hover_leave` | `Callable` | on() 注册的回调 |
 | `on_focus / on_blur` | `Callable` | on() 注册的回调 |
@@ -1245,7 +1337,7 @@ def render(self, context):
 
 | 陷阱 | 关键词 | 详见 |
 |:-----|:-------|:-----|
-| 坐标系不匹配 | `self.x/y` 是相对坐标，`event.mouse.x/y` 是窗口坐标，必须用 `get_absolute_position()` | §9 |
+| 坐标系不匹配 | `self.offset_x/offset_y` 是相对坐标，`event.mouse.x/y` 是窗口坐标，必须用 `get_absolute_position()` | §9 |
 | 硬编码颜色 | 禁止 `Color.from_rgb(64, 158, 255)`，用 `DesignTokens` | §6、§16 |
 | 平台相关代码 | 禁止 `import ctypes` 直接调用系统 API，用 `request_repaint()` | §7 |
 | init_props 传无 property 参数 | `setattr` 创建实例属性而非触发 setter → 后续 property 访问失败 | §11 |
@@ -1254,7 +1346,7 @@ def render(self, context):
 | 重复定义 _hex_to_rgb | 使用 `DesignTokens.hex_to_rgb()`，禁止组件内重复定义 | §16 |
 | render 中直接访问枚举映射 | 应使用 `effective_xxx` 统一出口，具体值优先于枚举派生值 | §17 |
 | 具体值 property 与基类冲突 | `height`/`width` 与基类 `Component` 属性冲突，应使用 `effective_height`/`effective_width` | §17 |
-| render 中用 self.x 累加定位子组件 | render 不应计算坐标，直接用 `_absolute_x/_absolute_y` 渲染，容器组件直接调用 `child.render()` | §18 |
+| render 中用 self.offset_x/offset_y 累加定位子组件 | render 不应计算坐标，直接用 `x, y`（绝对坐标）渲染，容器组件直接调用 `child.render()` | §18 |
 
 ---
 
@@ -1413,29 +1505,41 @@ class Text(Component):
 
 **核心原则：坐标计算在 layout 阶段完成，render 只使用预计算的绝对坐标。**
 
-组件的 `x, y` 是相对于父组件的**局部坐标**，`_absolute_x/_absolute_y` 是由 `update_absolute_position()` 在布局阶段计算并缓存的**窗口绝对坐标**。render 方法不应进行任何坐标计算，直接使用 `_absolute_x/_absolute_y` 渲染即可。
+组件的坐标系统分为两层：
+- `offset_x, offset_y`：相对于父组件的**局部坐标**，由 `set_bounds_internal()` 在 layout 阶段设置
+- `x, y`：相对于窗口的**绝对坐标**，由 `update_absolute_position()` 在布局阶段递归计算并缓存
+
+render 方法不应进行任何坐标计算，直接使用 `x, y`（绝对坐标）渲染即可。
+
+#### 坐标命名规范
+
+| 属性 | 含义 | 设置时机 |
+|------|------|----------|
+| `offset_x, offset_y` | 相对父组件的偏移量 | `set_bounds_internal()` 在 layout 中设置 |
+| `x, y` | 窗口绝对坐标 | `update_absolute_position()` 递归计算 |
+| `_position_dirty` | 绝对坐标缓存脏标记 | 父组件位置变化时置 True |
 
 #### 渲染生命周期
 
 ```
 layout(constraints)                    ← 计算尺寸和局部坐标
-  → child.set_bounds_internal(x, y, w, h)  ← 设置子组件位置
+  → child.set_bounds_internal(offset_x, offset_y, w, h)  ← 设置子组件相对位置
 update_absolute_position()             ← 递归计算所有组件的绝对坐标
-  → self._absolute_x = parent._absolute_x + self.x + offset_x
-  → self._absolute_y = parent._absolute_y + self.y + offset_y
-render(context)                        ← 直接使用 _absolute_x/_absolute_y 渲染
+  → self.x = parent.x + self.offset_x + scroll_offset_x
+  → self.y = parent.y + self.offset_y + scroll_offset_y
+render(context)                        ← 直接使用 x, y（绝对坐标）渲染
 ```
 
 #### 叶子组件 render 规范
 
-叶子组件（无子组件）在 `render()` 中**直接使用 `_absolute_x/_absolute_y`** 作为渲染坐标：
+叶子组件（无子组件）在 `render()` 中**直接使用 `x, y`** 作为渲染坐标：
 
 ```python
 def render(self, context: IGraphicsContext):
-    rect = Rect(self._absolute_x, self._absolute_y, self.width, self.height)
+    rect = Rect(self.x, self.y, self.width, self.height)
     context.draw_rectangle(rect, fill_color=bg_color)
-    text_x = self._absolute_x + (self.width - text_width) // 2
-    text_y = self._absolute_y + (self.height - text_height) // 2
+    text_x = self.x + (self.width - text_width) // 2
+    text_y = self.y + (self.height - text_height) // 2
     context.draw_text(self.label, Rect(text_x, text_y, ...), font, color)
 ```
 
@@ -1445,8 +1549,8 @@ def render(self, context: IGraphicsContext):
 
 ```python
 def render(self, context: IGraphicsContext):
-    # 渲染自身装饰（背景、边框等）使用 _absolute_x/_absolute_y
-    bg_rect = Rect(self._absolute_x, self._absolute_y, self.width, self.height)
+    # 渲染自身装饰（背景、边框等）使用 x, y（绝对坐标）
+    bg_rect = Rect(self.x, self.y, self.width, self.height)
     context.draw_rectangle(bg_rect, fill_color=bg_color)
 
     # 直接调用子组件 render，坐标已由 update_absolute_position() 计算
@@ -1475,28 +1579,25 @@ class ListView(Component):
 def render(self, context):
     for child in self._children:
         if child.visible:
-            orig_x, orig_y = child.x, child.y
-            child._absolute_x = self._absolute_x + orig_x
-            child._absolute_y = self._absolute_y + orig_y
-            child._absolute_dirty = False
-            child.x = child._absolute_x
-            child.y = child._absolute_y
+            orig_x, orig_y = child.offset_x, child.offset_y
+            child.x = self.x + orig_x
+            child.y = self.y + orig_y
             child.render(context)
-            child.x, child.y = orig_x, orig_y
 
-# ❌ 错误2：用 self.x（局部坐标）渲染，嵌套层级深时位置偏移
+# ❌ 错误2：用 self.offset_x/offset_y（相对坐标）渲染，嵌套层级深时位置偏移
 def render(self, context):
-    rect = Rect(self.x, self.y, self.width, self.height)
+    rect = Rect(self.offset_x, self.offset_y, self.width, self.height)
     context.draw_rectangle(rect, fill_color=bg_color)
 ```
 
 #### 关键要点
 
 1. **render 不计算坐标**：所有坐标计算在 `layout()` + `update_absolute_position()` 中完成，render 直接使用结果
-2. **叶子组件用 `_absolute_x/_absolute_y`**：所有绘制操作（Rect、draw_text、draw_line 等）使用绝对坐标
+2. **叶子组件用 `x, y`**：所有绘制操作（Rect、draw_text、draw_line 等）使用绝对坐标
 3. **容器组件直接 `child.render()`**：不需要在 render 中操作子组件坐标，`update_absolute_position()` 已完成计算
 4. **滚动偏移通过 `get_child_offset()`**：可滚动容器重写此方法返回偏移量，框架自动处理
-5. **clip_rect 也必须用绝对坐标**：如 `context.clip_rect(self._absolute_x, self._absolute_y, self.width, self.height)`
+5. **clip_rect 也必须用绝对坐标**：如 `context.clip_rect(self.x, self.y, self.width, self.height)`
+6. **`offset_x/offset_y` 只在 layout 中设置**：render 中不应修改 `offset_x/offset_y`
 
 #### 适用范围
 

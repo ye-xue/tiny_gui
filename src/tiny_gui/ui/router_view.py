@@ -285,8 +285,8 @@ class RouterView(Component):
                 if hasattr(self.current_component, 'render'):
                     rendered = self.current_component.render()
                     if isinstance(rendered, Component):
-                        rendered.x = self.x
-                        rendered.y = self.y
+                        rendered.offset_x = self.offset_x
+                        rendered.offset_y = self.offset_y
                         rendered.width = self.width
                         rendered.height = self.height
                         rendered.render(context)

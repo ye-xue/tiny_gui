@@ -357,8 +357,8 @@ class Message(Component):
             child.height = pref_height
             
             # 水平居中放置
-            child.x = (constraints.max_width - pref_width) // 2
-            child.y = current_y
+            child.offset_x = (constraints.max_width - pref_width) // 2
+            child.offset_y = current_y
             
             max_width = max(max_width, pref_width)
             total_height += pref_height
@@ -403,8 +403,8 @@ class Message(Component):
             bg_color_hex, border_color_hex = color_map.get(msg_type, color_map[MessageType.INFO])
             
             bg_rect = Rect(
-                child.x - padding,
-                child.y - padding,
+                child.offset_x - padding,
+                child.offset_y - padding,
                 child.width + padding * 2,
                 child.height + padding * 2
             )
@@ -459,8 +459,8 @@ class Message(Component):
                 continue
             
             # 转换坐标到子组件的局部坐标系
-            child_x = x - child.x
-            child_y = y - child.y
+            child_x = x - child.offset_x
+            child_y = y - child.offset_y
             result = child.find_component_at(child_x, child_y)
             if result:
                 return result

@@ -390,9 +390,9 @@ class Menu(Component):
         border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
         primary_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
 
-        bg_rect = Rect(self._absolute_x, self._absolute_y, self.width, self.height)
+        bg_rect = Rect(self.x, self.y, self.width, self.height)
         context.draw_rectangle(bg_rect, fill_color=Color.from_tuple(bg_rgb))
-        context.draw_line(self._absolute_x, self._absolute_y + self.height - 1, self._absolute_x + self.width, self._absolute_y + self.height - 1,
+        context.draw_line(self.x, self.y + self.height - 1, self.x + self.width, self.y + self.height - 1,
                           Color.from_tuple(border_rgb), 1)
 
         item_w = self.width / max(len(self._items), 1)
@@ -400,8 +400,8 @@ class Menu(Component):
         active_font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=700)
 
         for i, item in enumerate(self._items):
-            ix = self._absolute_x + i * item_w
-            iy = self._absolute_y
+            ix = self.x + i * item_w
+            iy = self.y
             is_active = item.key == self._active_key
             is_hovered = item.key == self._hovered_key
 
@@ -438,9 +438,9 @@ class Menu(Component):
         border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
         primary_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
 
-        bg_rect = Rect(self._absolute_x, self._absolute_y, self.width, self.height)
+        bg_rect = Rect(self.x, self.y, self.width, self.height)
         context.draw_rectangle(bg_rect, fill_color=Color.from_tuple(bg_rgb))
-        context.draw_line(self._absolute_x + self.width - 1, self._absolute_y, self._absolute_x + self.width - 1, self._absolute_y + self.height,
+        context.draw_line(self.x + self.width - 1, self.y, self.x + self.width - 1, self.y + self.height,
                           Color.from_tuple(border_rgb), 1)
 
         visible = self._flatten_visible_items()
@@ -449,19 +449,19 @@ class Menu(Component):
         active_font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=700)
 
         for i, (item, depth) in enumerate(visible):
-            iy = self._absolute_y + i * item_h
+            iy = self.y + i * item_h
             is_active = item.key == self._active_key
             is_ancestor_active = not is_active and self._is_ancestor_of_active(item)
             is_hovered = item.key == self._hovered_key
 
             if is_active:
-                indicator_rect = Rect(self._absolute_x, iy, 3, item_h)
+                indicator_rect = Rect(self.x, iy, 3, item_h)
                 context.draw_rectangle(indicator_rect, fill_color=Color.from_tuple(primary_rgb))
                 text_rgb = primary_rgb
             elif is_ancestor_active:
                 text_rgb = primary_rgb
             elif is_hovered:
-                hover_rect = Rect(self._absolute_x, iy, self.width, item_h)
+                hover_rect = Rect(self.x, iy, self.width, item_h)
                 context.draw_rectangle(hover_rect, fill_color=Color(primary_rgb[0], primary_rgb[1], primary_rgb[2], 10))
                 text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_primary)
             else:
@@ -473,7 +473,7 @@ class Menu(Component):
 
             if item.divided and i > 0:
                 divider_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
-                context.draw_line(self._absolute_x + 8, iy, self._absolute_x + self.width - 8, iy, Color.from_tuple(divider_rgb), 1)
+                context.draw_line(self.x + 8, iy, self.x + self.width - 8, iy, Color.from_tuple(divider_rgb), 1)
 
             if is_active:
                 use_font = active_font
@@ -482,16 +482,16 @@ class Menu(Component):
 
             if self._collapsed and item.icon:
                 self._render_menu_icon(context, item.icon,
-                                       self._absolute_x + indent - 8,
+                                       self.x + indent - 8,
                                        iy + (item_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
                                        16, DesignTokens.typography.FONT_SIZE_BASE,
                                        use_font, Color.from_tuple(text_rgb))
             elif self._collapsed:
-                label_rect = Rect(self._absolute_x + indent - 4, iy + (item_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+                label_rect = Rect(self.x + indent - 4, iy + (item_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
                                   8, DesignTokens.typography.FONT_SIZE_BASE)
                 context.draw_text(item.label[0], label_rect, use_font, Color.from_tuple(text_rgb))
             else:
-                label_x = self._absolute_x + indent
+                label_x = self.x + indent
                 if item.icon:
                     self._render_menu_icon(context, item.icon,
                                            label_x,
@@ -507,7 +507,7 @@ class Menu(Component):
                 context.draw_text(item.label, label_rect, use_font, Color.from_tuple(text_rgb))
 
                 if item.children and self._mode == MenuMode.INLINE:
-                    arrow_x = self._absolute_x + self.width - 20
+                    arrow_x = self.x + self.width - 20
                     arrow_y = iy + item_h / 2
                     arrow_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary))
                     s = 4

@@ -128,13 +128,13 @@ class Card(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        card_rect = Rect(self._absolute_x, self._absolute_y, self.width, self.height)
+        card_rect = Rect(self.x, self.y, self.width, self.height)
         bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
         border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
 
         if self._shadow:
             shadow_color = Color.from_rgba(0, 0, 0, 20)
-            shadow_rect = Rect(self._absolute_x + 2, self._absolute_y + 2, self.width, self.height)
+            shadow_rect = Rect(self.x + 2, self.y + 2, self.width, self.height)
             context.draw_rectangle(
                 shadow_rect,
                 fill_color=shadow_color,
@@ -159,11 +159,11 @@ class Card(Component):
 
     def _render_header(self, context: IGraphicsContext, header_h: float):
         if self._sub_header or self._header:
-            divider_y = self._absolute_y + header_h
+            divider_y = self.y + header_h
             divider_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
             context.draw_line(
-                self._absolute_x + 1, divider_y,
-                self._absolute_x + self.width - 1, divider_y,
+                self.x + 1, divider_y,
+                self.x + self.width - 1, divider_y,
                 Color.from_tuple(divider_rgb), 1,
             )
 
@@ -172,8 +172,8 @@ class Card(Component):
         text_color = Color.from_tuple(text_rgb)
 
         text_rect = Rect(
-            self._absolute_x + self._header_padding,
-            self._absolute_y + self._header_padding,
+            self.x + self._header_padding,
+            self.y + self._header_padding,
             self.width - self._header_padding * 2,
             DesignTokens.typography.FONT_SIZE_MD,
         )
@@ -185,8 +185,8 @@ class Card(Component):
             sub_color = Color.from_tuple(sub_rgb)
 
             sub_rect = Rect(
-                self._absolute_x + self._header_padding,
-                self._absolute_y + self._header_padding + DesignTokens.typography.FONT_SIZE_MD + 4,
+                self.x + self._header_padding,
+                self.y + self._header_padding + DesignTokens.typography.FONT_SIZE_MD + 4,
                 self.width - self._header_padding * 2,
                 DesignTokens.typography.FONT_SIZE_SM,
             )

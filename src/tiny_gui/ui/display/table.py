@@ -303,8 +303,8 @@ class Table(Component):
 
         context.save_clip()
         context.clip_rect(
-            self._absolute_x,
-            self._absolute_y + self._header_height,
+            self.x,
+            self.y + self._header_height,
             self.width,
             self.height - self._header_height
         )
@@ -319,22 +319,22 @@ class Table(Component):
 
     def _render_header(self, context: IGraphicsContext, col_widths: List[float]):
         header_bg = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)
-        header_rect = Rect(self._absolute_x, self._absolute_y, self.width, self._header_height)
+        header_rect = Rect(self.x, self.y, self.width, self._header_height)
         context.draw_rectangle(header_rect, fill_color=Color.from_tuple(header_bg))
 
         font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=700)
         text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_primary)
         text_color = Color.from_tuple(text_rgb)
 
-        cx = self._absolute_x
+        cx = self.x
         for i, col in enumerate(self._columns):
-            cell_rect = Rect(cx + 12, self._absolute_y + (self._header_height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+            cell_rect = Rect(cx + 12, self.y + (self._header_height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
                              col_widths[i] - 24, DesignTokens.typography.FONT_SIZE_BASE)
             context.draw_text(col.title, cell_rect, font, text_color)
 
             if col.sortable and self._sort_key == col.key:
                 arrow_x = cx + col_widths[i] - 20
-                arrow_y = self._absolute_y + self._header_height / 2
+                arrow_y = self.y + self._header_height / 2
                 arrow_color = Color.from_tuple(text_rgb)
                 s = 3
                 if self._sort_order == 'asc':
@@ -357,8 +357,8 @@ class Table(Component):
             if row_idx >= len(self._data):
                 break
             row_data = self._data[row_idx]
-            row_y = self._absolute_y + self._header_height + row_idx * self._row_height - self.scroll_offset
-            row_rect = Rect(self._absolute_x, row_y, self.width, self._row_height)
+            row_y = self.y + self._header_height + row_idx * self._row_height - self.scroll_offset
+            row_rect = Rect(self.x, row_y, self.width, self._row_height)
 
             if row_idx == self._hovered_row:
                 hover_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
@@ -368,7 +368,7 @@ class Table(Component):
                 stripe_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)
                 context.draw_rectangle(row_rect, fill_color=Color.from_tuple(stripe_rgb))
 
-            cx = self._absolute_x
+            cx = self.x
             for i, col in enumerate(self._columns):
                 cell_value = str(row_data.get(col.key, ''))
                 text_x = cx + 12
@@ -387,39 +387,39 @@ class Table(Component):
         border_color = Color.from_tuple(border_rgb)
 
         context.draw_rectangle(
-            Rect(self._absolute_x, self._absolute_y, self.width, self.height),
+            Rect(self.x, self.y, self.width, self.height),
             fill_color=None,
             border_color=border_color,
             border_width=1,
         )
 
         context.draw_line(
-            self._absolute_x, self._absolute_y + self._header_height,
-            self._absolute_x + self.width, self._absolute_y + self._header_height,
+            self.x, self.y + self._header_height,
+            self.x + self.width, self.y + self._header_height,
             border_color, 1,
         )
 
-        cx = self._absolute_x
+        cx = self.x
         for i in range(len(col_widths) - 1):
             cx += col_widths[i]
-            context.draw_line(cx, self._absolute_y, cx, self._absolute_y + self.height, border_color, 1)
+            context.draw_line(cx, self.y, cx, self.y + self.height, border_color, 1)
 
         start_row, end_row = self._get_visible_row_range()
         for row_idx in range(start_row, end_row + 1):
             if row_idx >= len(self._data):
                 break
-            row_y = self._absolute_y + self._header_height + (row_idx + 1) * self._row_height - self.scroll_offset
-            if row_y > self._absolute_y + self.height:
+            row_y = self.y + self._header_height + (row_idx + 1) * self._row_height - self.scroll_offset
+            if row_y > self.y + self.height:
                 break
-            context.draw_line(self._absolute_x, row_y, self._absolute_x + self.width, row_y, border_color, 1)
+            context.draw_line(self.x, row_y, self.x + self.width, row_y, border_color, 1)
 
     def find_component_at(self, x: float, y: float):
         if not self.visible or not self.contains_point(x, y):
             return None
 
         if self.scrollbar and self.scrollbar.visible:
-            child_x = x - self.scrollbar.x
-            child_y = y - self.scrollbar.y
+            child_x = x - self.scrollbar.offset_x
+            child_y = y - self.scrollbar.offset_y
             result = self.scrollbar.find_component_at(child_x, child_y)
             if result:
                 return result

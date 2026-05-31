@@ -75,8 +75,8 @@ class TestIcon:
 
     def test_hit_test(self):
         i = Icon(size=32)
-        i.x = 10
-        i.y = 10
+        i.offset_x = 10
+        i.offset_y = 10
         i.width = 32
         i.height = 32
         assert i.hit_test(10, 10) is True
