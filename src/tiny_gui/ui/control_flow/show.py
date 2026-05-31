@@ -86,6 +86,8 @@ class Show(Component):
 
             child.parent = self
 
+            self._rebind_reactive_props(child, template)
+
             if self._is_mounted and hasattr(child, 'mount'):
                 child.mount()
 
@@ -93,6 +95,21 @@ class Show(Component):
             self._children.append(child)
 
         self.request_layout()
+
+    def _rebind_reactive_props(self, child, template):
+        for i, sub_child in enumerate(child._children):
+            if i < len(template._children):
+                self._rebind_reactive_props(sub_child, template._children[i])
+
+        getter_map = getattr(template, '_reactive_getter_map', {})
+        if not getter_map:
+            return
+
+        child._reactive_subscriptions.clear()
+        child._reactive_binding_map.clear()
+
+        for prop_name, getter in getter_map.items():
+            setattr(child, prop_name, getter)
 
     def _destroy_children(self):
         for child in self._current_children:

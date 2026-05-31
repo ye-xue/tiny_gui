@@ -116,6 +116,7 @@ def _wrap_property_setter(cls, prop_name, prop_obj):
             cleanup = bind(self, **{prop_name: value})
             self._reactive_binding_map[prop_name] = cleanup
             self._reactive_subscriptions.append(cleanup)
+            self._reactive_getter_map[prop_name] = value
         else:
             if prop_name in self._reactive_binding_map:
                 old_cleanup = self._reactive_binding_map.pop(prop_name, None)
@@ -125,6 +126,7 @@ def _wrap_property_setter(cls, prop_name, prop_obj):
                         self._reactive_subscriptions.remove(old_cleanup)
 
             original_fset(self, value)
+            self._reactive_getter_map.pop(prop_name, None)
 
     wrapped_setter._is_reactive_wrapped = True
     wrapped_setter._original_fset = original_fset
@@ -169,6 +171,7 @@ class Component:
     def __init__(self, renderer=None, **kwargs):
         self._reactive_subscriptions = []
         self._reactive_binding_map = {}
+        self._reactive_getter_map = {}
 
         self._root_window = None
         self.parent = None
