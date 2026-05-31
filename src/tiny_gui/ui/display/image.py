@@ -7,7 +7,7 @@ from typing import Optional, Tuple, Union
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color
 from ...theme import DesignTokens
-from ..enums import ComponentSize, ImageFit
+from ..enums import ImageFit
 
 
 class Image(Component):

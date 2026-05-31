@@ -9,7 +9,6 @@ from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
 from ...theme import DesignTokens
-from ..enums import ComponentSize
 
 
 class RadioGroup:
@@ -80,20 +79,8 @@ class Radio(Component):
         radio = Radio(label="独立选项", on_change=lambda v: print(v))
     """
 
-    _SIZE_CONFIG = {
-        ComponentSize.SMALL: {
-            'dot_size': 14,
-            'font_size': DesignTokens.typography.FONT_SIZE_SM,
-        },
-        ComponentSize.DEFAULT: {
-            'dot_size': 16,
-            'font_size': DesignTokens.typography.FONT_SIZE_BASE,
-        },
-        ComponentSize.LARGE: {
-            'dot_size': 18,
-            'font_size': DesignTokens.typography.FONT_SIZE_MD,
-        }
-    }
+    DEFAULT_DOT_SIZE = 16
+    DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_BASE
 
     @property
     def value(self) -> str:
@@ -121,14 +108,6 @@ class Radio(Component):
         self._label = value
         self.request_layout()
 
-    @property
-    def size(self) -> ComponentSize:
-        return self._size
-
-    @size.setter
-    def size(self, value: ComponentSize):
-        self._size = self.convert_enum(value, ComponentSize)
-
     def __init__(
         self,
         label: str = "",
@@ -136,11 +115,10 @@ class Radio(Component):
         checked: bool = False,
         group: RadioGroup = None,
         on_change: Callable[[bool], None] = None,
-        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
         enabled: bool = True,
         color: str = DesignTokens.colors.primary,
-        dot_size: int = None,
-        font_size: int = None,
+        dot_size: int = DEFAULT_DOT_SIZE,
+        font_size: int = DEFAULT_FONT_SIZE,
         **kwargs
     ):
         self._hovered = False
@@ -151,12 +129,11 @@ class Radio(Component):
         self._group = group
         self._on_change = on_change
         self._color = color
-        self._custom_dot_size = dot_size
-        self._custom_font_size = font_size
+        self._dot_size = dot_size
+        self._font_size = font_size
 
         super().__init__(**kwargs)
 
-        self.size = size
         self.enabled = enabled
 
         if self._group:
@@ -168,16 +145,15 @@ class Radio(Component):
         self.on(EventType.MOUSE_UP, self._handle_mouse_up)
 
     @property
-    def effective_dot_size(self) -> int:
-        if self._custom_dot_size is not None:
-            return self._custom_dot_size
-        return self._SIZE_CONFIG[self._size]['dot_size']
+    def font_size(self) -> int:
+        return self._font_size
 
-    @property
-    def effective_font_size(self) -> int:
-        if self._custom_font_size is not None:
-            return self._custom_font_size
-        return self._SIZE_CONFIG[self._size]['font_size']
+    @font_size.setter
+    def font_size(self, value: int):
+        self._font_size = value
+        self.request_repaint()
+
+
 
     def _update_from_group(self):
         """由 RadioGroup 调用，同步选中状态"""
@@ -213,15 +189,15 @@ class Radio(Component):
             self.request_repaint()
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        dot = self.effective_dot_size
-        h = max(dot, self.effective_font_size + 4)
+        dot = self._dot_size
+        h = max(dot, self._font_size + 4)
 
         w = dot
         if self._label:
             char_count = len(self._label)
             chinese_chars = sum(1 for c in self._label if '\u4e00' <= c <= '\u9fff')
             other_chars = char_count - chinese_chars
-            label_width = chinese_chars * self.effective_font_size + other_chars * (self.effective_font_size * 0.6) + 8
+            label_width = chinese_chars * self._font_size + other_chars * (self._font_size * 0.6) + 8
             w += DesignTokens.spacing.SPACING_2 + label_width
 
         return (w, h)
@@ -233,7 +209,7 @@ class Radio(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        dot = self.effective_dot_size
+        dot = self._dot_size
         dot_y = (self.height - dot) / 2
         cx = self.x + dot / 2
         cy = self.y + dot_y + dot / 2
@@ -276,13 +252,13 @@ class Radio(Component):
 
         if self._label:
             label_x = self.x + dot + DesignTokens.spacing.SPACING_2
-            font = Font(size=self.effective_font_size, weight=400)
+            font = Font(size=self._font_size, weight=400)
 
             if hasattr(context, 'measure_text'):
                 text_width, text_height = context.measure_text(self._label, font)
             else:
                 text_width = self.width - dot - DesignTokens.spacing.SPACING_2
-                text_height = self.effective_font_size
+                text_height = self._font_size
 
             label_y = self.y + (self.height - text_height) / 2
 

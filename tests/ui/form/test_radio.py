@@ -1,6 +1,5 @@
 from tiny_gui.ui import Component, BoxConstraints, Radio
 from tiny_gui.ui.form.radio import RadioGroup
-from tiny_gui.ui.enums import ComponentSize
 
 
 class TestRadioGroup:
@@ -26,7 +25,6 @@ class TestRadio:
         r = Radio()
         assert r.label == ""
         assert r.checked is False
-        assert r.size == ComponentSize.DEFAULT
         assert r.enabled is True
 
     def test_with_label(self):
@@ -49,9 +47,9 @@ class TestRadio:
         r = Radio(enabled=False)
         assert r.enabled is False
 
-    def test_size(self):
-        r = Radio(size=ComponentSize.SMALL)
-        assert r.size == ComponentSize.SMALL
+    def test_custom_font_size(self):
+        r = Radio(font_size=14)
+        assert r.font_size == 14
 
     def test_layout(self):
         r = Radio(label="选项")

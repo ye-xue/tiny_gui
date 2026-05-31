@@ -5,7 +5,6 @@ Select 下拉选择组件完整功能演示
 展示基础选择、禁用选项、占位文本、不同尺寸等效果
 """
 from tiny_gui.ui import Window, Column, Row, Text, Select, SelectOption, SizedBox, Divider, ListView
-from tiny_gui.ui.enums import ComponentSize
 
 
 def create_demo_window():
@@ -57,7 +56,7 @@ def create_demo_window():
 
             Text(text="4  不同尺寸", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="三种标准尺寸", type="info", font_size=12),
+            Text(text="使用 SizedBox 包裹实现不同尺寸", type="info", font_size=12),
             SizedBox(height=15),
             Column(
                 children=[
@@ -65,9 +64,11 @@ def create_demo_window():
                         children=[
                             Text(text="Small:", font_size=12),
                             SizedBox(width=10),
-                            Select(
-                                options=["小尺寸"],
-                                size=ComponentSize.SMALL,
+                            SizedBox(
+                                height=28,
+                                child=Select(
+                                    options=["小尺寸"],
+                                ),
                             ),
                         ]
                     ),
@@ -78,7 +79,6 @@ def create_demo_window():
                             SizedBox(width=10),
                             Select(
                                 options=["默认尺寸"],
-                                size=ComponentSize.DEFAULT,
                             ),
                         ]
                     ),
@@ -87,9 +87,11 @@ def create_demo_window():
                         children=[
                             Text(text="Large:"),
                             SizedBox(width=10),
-                            Select(
-                                options=["大尺寸"],
-                                size=ComponentSize.LARGE,
+                            SizedBox(
+                                height=44,
+                                child=Select(
+                                    options=["大尺寸"],
+                                ),
                             ),
                         ]
                     ),

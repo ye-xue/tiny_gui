@@ -5,7 +5,6 @@ Avatar 头像组件完整功能演示
 展示文字头像、尺寸、圆形/方形等效果
 """
 from tiny_gui.ui import Window, Column, Row, Text, Avatar, SizedBox, Divider, ListView
-from tiny_gui.ui.enums import ComponentSize
 
 
 def create_demo_window():
@@ -37,15 +36,15 @@ def create_demo_window():
 
             Text(text="2  头像尺寸", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="三种标准尺寸", type="info", font_size=12),
+            Text(text="使用 SizedBox 包裹实现不同尺寸", type="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
-                    Avatar(text="S", size=ComponentSize.SMALL),
+                    SizedBox(width=32, height=32, child=Avatar(text="S")),
                     SizedBox(width=15),
-                    Avatar(text="M", size=ComponentSize.DEFAULT),
+                    Avatar(text="M"),
                     SizedBox(width=15),
-                    Avatar(text="L", size=ComponentSize.LARGE),
+                    SizedBox(width=48, height=48, child=Avatar(text="L")),
                 ]
             ),
             SizedBox(height=30),
@@ -90,17 +89,17 @@ def create_demo_window():
             SizedBox(height=15),
             Row(
                 children=[
-                    Avatar(text="U", size=ComponentSize.SMALL, color="#409EFF"),
+                    SizedBox(width=32, height=32, child=Avatar(text="U", color="#409EFF")),
                     SizedBox(width=10),
-                    Avatar(text="S", size=ComponentSize.SMALL, color="#67C23A", circle=False),
+                    SizedBox(width=32, height=32, child=Avatar(text="S", color="#67C23A", circle=False)),
                     SizedBox(width=10),
-                    Avatar(text="E", size=ComponentSize.DEFAULT, color="#E6A23C"),
+                    Avatar(text="E", color="#E6A23C"),
                     SizedBox(width=10),
-                    Avatar(text="R", size=ComponentSize.DEFAULT, color="#F56C6C", circle=False),
+                    Avatar(text="R", color="#F56C6C", circle=False),
                     SizedBox(width=10),
-                    Avatar(text="小", size=ComponentSize.LARGE, color="#909399"),
+                    SizedBox(width=48, height=48, child=Avatar(text="小", color="#909399")),
                     SizedBox(width=10),
-                    Avatar(text="大", size=ComponentSize.LARGE, color="#9B59B6", circle=False),
+                    SizedBox(width=48, height=48, child=Avatar(text="大", color="#9B59B6", circle=False)),
                 ]
             ),
             SizedBox(height=30),

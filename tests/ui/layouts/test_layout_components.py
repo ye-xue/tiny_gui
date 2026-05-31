@@ -295,14 +295,12 @@ class TestSizedBox:
         box = SizedBox(width=150, child=_FixedChild(80, 40))
         w, h = box.layout(BoxConstraints(0, 500, 0, 500))
         assert w == 150
-        # SizedBox 对未指定维度使用父约束的 max 创建 tight 约束
-        # 子组件被拉到 constraints.max_height
-        assert h == 500
+        assert h == 40
 
     def test_height_only(self):
         box = SizedBox(height=100, child=_FixedChild(80, 40))
         w, h = box.layout(BoxConstraints(0, 500, 0, 500))
-        assert w == 500
+        assert w == 80
         assert h == 100
 
     def test_as_spacer_vertical(self):

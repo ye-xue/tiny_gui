@@ -1,6 +1,5 @@
 from tiny_gui.ui import Component, BoxConstraints, Select
 from tiny_gui.ui.form.select import SelectOption
-from tiny_gui.ui.enums import ComponentSize
 
 
 class TestSelectOption:
@@ -26,7 +25,6 @@ class TestSelect:
         s = Select()
         assert s.value is None
         assert s.placeholder == "请选择"
-        assert s.size == ComponentSize.DEFAULT
         assert s.enabled is True
 
     def test_with_options(self):
@@ -52,10 +50,6 @@ class TestSelect:
     def test_disabled(self):
         s = Select(enabled=False)
         assert s.enabled is False
-
-    def test_size(self):
-        s = Select(size=ComponentSize.SMALL)
-        assert s.size == ComponentSize.SMALL
 
     def test_layout(self):
         options = [

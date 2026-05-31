@@ -1,5 +1,5 @@
 from tiny_gui.ui import Component, BoxConstraints, Tag
-from tiny_gui.ui.enums import ComponentType, ComponentSize
+from tiny_gui.ui.enums import ComponentType
 
 
 class TestTag:
@@ -8,7 +8,6 @@ class TestTag:
         t = Tag()
         assert t.text == ""
         assert t.type == ComponentType.DEFAULT
-        assert t.size == ComponentSize.DEFAULT
         assert t.closable is False
         assert t.light is False
 
@@ -24,14 +23,6 @@ class TestTag:
         t = Tag(text="成功", type="success")
         assert t.type == ComponentType.SUCCESS
 
-    def test_size_enum(self):
-        t = Tag(text="小标签", size=ComponentSize.SMALL)
-        assert t.size == ComponentSize.SMALL
-
-    def test_size_string(self):
-        t = Tag(text="大标签", size="large")
-        assert t.size == ComponentSize.LARGE
-
     def test_closable(self):
         t = Tag(text="可关闭", closable=True)
         assert t.closable is True
@@ -39,6 +30,10 @@ class TestTag:
     def test_light(self):
         t = Tag(text="浅色", light=True)
         assert t.light is True
+
+    def test_custom_font_size(self):
+        t = Tag(text="标签", font_size=14)
+        assert t.font_size == 14
 
     def test_layout(self):
         t = Tag(text="测试标签")
@@ -64,17 +59,7 @@ class TestTag:
         t.type = ComponentType.DANGER
         assert t.type == ComponentType.DANGER
 
-    def test_size_setter(self):
-        t = Tag(text="标签", size="default")
-        t.size = ComponentSize.LARGE
-        assert t.size == ComponentSize.LARGE
-
     def test_all_types(self):
         for ct in ComponentType:
             t = Tag(text=ct.name, type=ct)
             assert t.type == ct
-
-    def test_all_sizes(self):
-        for cs in ComponentSize:
-            t = Tag(text=cs.name, size=cs)
-            assert t.size == cs

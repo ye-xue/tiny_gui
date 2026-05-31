@@ -1,5 +1,4 @@
 from tiny_gui.ui import Component, BoxConstraints, Progress
-from tiny_gui.ui.enums import ComponentSize
 
 
 class TestProgress:
@@ -38,13 +37,21 @@ class TestProgress:
         p = Progress(value=75, show_text=True)
         assert p.show_text is True
 
-    def test_size_enum(self):
-        p = Progress(size=ComponentSize.SMALL)
-        assert p.size == ComponentSize.SMALL
+    def test_default_bar_height(self):
+        p = Progress()
+        assert p._bar_height == Progress.DEFAULT_BAR_HEIGHT
 
-    def test_size_string(self):
-        p = Progress(size="large")
-        assert p.size == ComponentSize.LARGE
+    def test_custom_bar_height(self):
+        p = Progress(bar_height=20)
+        assert p._bar_height == 20
+
+    def test_default_circle_size(self):
+        p = Progress(circle=True)
+        assert p._circle_size == Progress.DEFAULT_CIRCLE_SIZE
+
+    def test_custom_circle_size(self):
+        p = Progress(circle=True, circle_size=120)
+        assert p._circle_size == 120
 
     def test_layout_bar(self):
         p = Progress(value=50)

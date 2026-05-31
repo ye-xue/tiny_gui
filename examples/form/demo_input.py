@@ -216,15 +216,15 @@ def create_demo_window():
             # ========== 14. 不同尺寸的输入框 ==========
             Text(text="14 不同尺寸的输入框", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="通过height参数控制输入框高度", type="info", font_size=12),
+            Text(text="通过SizedBox包裹控制输入框高度", type="info", font_size=12),
             SizedBox(height=15),
             Column(
                 children=[
-                    Input(placeholder="小尺寸输入框", height=30, font_size=12),
+                    SizedBox(height=30, child=Input(placeholder="小尺寸输入框", font_size=12)),
                     SizedBox(height=10),
-                    Input(placeholder="中等尺寸输入框", height=40, font_size=14),
+                    SizedBox(height=40, child=Input(placeholder="中等尺寸输入框", font_size=14)),
                     SizedBox(height=10),
-                    Input(placeholder="大尺寸输入框", height=50, font_size=16),
+                    SizedBox(height=50, child=Input(placeholder="大尺寸输入框", font_size=16)),
                 ]
             ),
             SizedBox(height=30),

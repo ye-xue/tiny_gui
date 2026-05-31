@@ -10,10 +10,9 @@ from tiny_gui.platform.events import EventType
 
 def test_spinner_without_child():
     """测试独立使用 Spinner（原有功能）"""
-    spinner = Spinner(size=20)
+    spinner = Spinner()
     assert spinner.child is None
     assert spinner.loading is False
-    assert spinner.size == 20
 
 
 def test_spinner_with_child():
@@ -71,10 +70,10 @@ def test_spinner_preferred_size_with_child():
 
 def test_spinner_preferred_size_without_child():
     """测试无子组件时的首选大小"""
-    spinner = Spinner(size=30)
+    spinner = Spinner()
 
     size = spinner.get_preferred_size()
-    assert size == (30, 30)
+    assert size == (Spinner.DEFAULT_SIZE, Spinner.DEFAULT_SIZE)
 
 
 def test_spinner_hit_test_blocks_when_loading():

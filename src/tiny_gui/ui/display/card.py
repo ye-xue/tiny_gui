@@ -7,7 +7,7 @@ from typing import Optional, Tuple, Union, List
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...theme import DesignTokens
-from ..enums import ComponentSize, ContainerAlignment
+from ..enums import ContainerAlignment
 
 
 class Card(Component):

@@ -10,7 +10,7 @@ from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
 from ...theme import DesignTokens
-from ..enums import ComponentType, ComponentSize, TableColumnAlign, SortOrder, ScrollbarMode
+from ..enums import ComponentType, TableColumnAlign, SortOrder, ScrollbarMode
 
 
 class TableColumn:

@@ -7,7 +7,6 @@ from typing import Optional, Tuple, Union
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...theme import DesignTokens
-from ..enums import ComponentSize
 
 
 class Avatar(Component):
@@ -17,30 +16,19 @@ class Avatar(Component):
     特性：
     - 支持文字头像（自动取首字）
     - 支持图片头像
-    - 支持三种尺寸
     - 支持圆形/方形
     - 支持自定义颜色
+
+    尺寸通过 SizedBox 包裹控制（Flutter 风格）：
+        SizedBox(width=48, height=48, child=Avatar(text="张三"))
 
     用法：
         Avatar(text="张三")
         Avatar(src="avatar.png")
-        Avatar(text="A", size=ComponentSize.LARGE)
     """
 
-    _SIZE_CONFIG = {
-        ComponentSize.SMALL: {
-            'size': 28,
-            'font_size': DesignTokens.typography.FONT_SIZE_SM,
-        },
-        ComponentSize.DEFAULT: {
-            'size': 36,
-            'font_size': DesignTokens.typography.FONT_SIZE_BASE,
-        },
-        ComponentSize.LARGE: {
-            'size': 48,
-            'font_size': DesignTokens.typography.FONT_SIZE_MD,
-        }
-    }
+    DEFAULT_SIZE = 36
+    DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_BASE
 
     @property
     def text(self) -> str:
@@ -60,36 +48,23 @@ class Avatar(Component):
         self._src = value
         self.request_repaint()
 
-    @property
-    def size(self) -> ComponentSize:
-        return self._size
-
-    @size.setter
-    def size(self, value):
-        self._size = self.convert_enum(value, ComponentSize)
-        self.request_layout()
-
     def __init__(
         self,
         text: str = "",
         src: Union[str, bytes] = None,
-        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
         color: str = DesignTokens.colors.primary,
         text_color: str = '#ffffff',
         circle: bool = True,
-        avatar_size: int = None,
-        font_size: int = None,
+        font_size: int = DEFAULT_FONT_SIZE,
         **kwargs
     ):
         super().__init__(**kwargs)
 
         self.text = text
         self.src = src
-        self.size = size
         self.color = color
         self.text_color = text_color
         self.circle = circle
-        self.avatar_size = avatar_size
         self.font_size = font_size
 
     @property
@@ -128,39 +103,20 @@ class Avatar(Component):
         self._font_size = value
         self.request_repaint()
 
-    @property
-    def avatar_size(self) -> Optional[int]:
-        return self._avatar_size
 
-    @avatar_size.setter
-    def avatar_size(self, value: Optional[int]):
-        self._avatar_size = value
-        self.request_layout()
-
-    @property
-    def effective_size(self) -> int:
-        if self._avatar_size is not None:
-            return self._avatar_size
-        return self._SIZE_CONFIG[self._size]['size']
-
-    @property
-    def effective_font_size(self) -> int:
-        if self._font_size is not None:
-            return self._font_size
-        return self._SIZE_CONFIG[self._size]['font_size']
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        s = self.effective_size
+        s = self.DEFAULT_SIZE
         return (s, s)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        s = self.effective_size
+        s = self.DEFAULT_SIZE
         self.width = max(constraints.min_width, min(s, constraints.max_width))
         self.height = max(constraints.min_height, min(s, constraints.max_height))
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        s = self.effective_size
+        s = self.DEFAULT_SIZE
         radius = s / 2 if self._circle else DesignTokens.border_radius.RADIUS_SM
 
         if self._src:
@@ -192,11 +148,11 @@ class Avatar(Component):
 
             if self._text:
                 display_char = self._text[0] if self._text else ""
-                font = Font(size=self.effective_font_size, weight=700)
+                font = Font(size=self._font_size, weight=700)
                 text_rgb = DesignTokens.colors.to_rgb(self._text_color) if not self._text_color.startswith('#') else DesignTokens.hex_to_rgb(self._text_color)
                 text_color = Color.from_tuple(text_rgb)
 
-                tw, th = context.measure_text(display_char, font) if hasattr(context, 'measure_text') else (self.effective_font_size * 0.6, self.effective_font_size)
+                tw, th = context.measure_text(display_char, font) if hasattr(context, 'measure_text') else (self._font_size * 0.6, self._font_size)
                 text_rect = Rect(self.x + (s - tw) / 2, self.y + (s - th) / 2, tw, th)
                 context.draw_text(display_char, text_rect, font, text_color)
 

@@ -5,7 +5,6 @@ Tabs 选项卡组件完整功能演示
 展示多个标签页切换、禁用标签、自定义大小等效果
 """
 from tiny_gui.ui import Window, Column, Row, Text, Tabs, TabItem, SizedBox, Divider, ListView
-from tiny_gui.ui.enums import ComponentSize
 
 
 def create_demo_window():
@@ -70,7 +69,7 @@ def create_demo_window():
 
             Text(text="4  不同尺寸", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="三种标准尺寸", type="info", font_size=12),
+            Text(text="使用 tab_height 和 font_size 参数调整尺寸", type="info", font_size=12),
             SizedBox(height=15),
             Column(
                 children=[
@@ -82,7 +81,8 @@ def create_demo_window():
                             TabItem("标签 B", child=Text(text="内容 B")),
                             TabItem("标签 C", child=Text(text="内容 C")),
                         ],
-                        size=ComponentSize.SMALL,
+                        tab_height=32,
+                        font_size=12,
                     ),
                     SizedBox(height=15),
                     Text(text="默认尺寸 (Default)"),
@@ -93,7 +93,6 @@ def create_demo_window():
                             TabItem("标签 B", child=Text(text="内容 B")),
                             TabItem("标签 C", child=Text(text="内容 C")),
                         ],
-                        size=ComponentSize.DEFAULT,
                     ),
                     SizedBox(height=15),
                     Text(text="大尺寸 (Large)"),
@@ -104,7 +103,8 @@ def create_demo_window():
                             TabItem("标签 B", child=Text(text="内容 B")),
                             TabItem("标签 C", child=Text(text="内容 C")),
                         ],
-                        size=ComponentSize.LARGE,
+                        tab_height=48,
+                        font_size=16,
                     ),
                 ],
                 spacing=5,

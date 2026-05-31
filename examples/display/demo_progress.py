@@ -5,7 +5,6 @@ Progress 进度条组件完整功能演示
 展示线性进度条、环形进度条、不确定进度、自定义颜色等效果
 """
 from tiny_gui.ui import Window, Column, Row, Text, Progress, SizedBox, Divider, ListView, Container
-from tiny_gui.ui.enums import ComponentSize
 
 
 def create_demo_window():
@@ -59,18 +58,18 @@ def create_demo_window():
 
             Text(text="3  不同尺寸的进度条", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="通过 size 控制粗细", type="info", font_size=12),
+            Text(text="通过 bar_height 控制粗细", type="info", font_size=12),
             SizedBox(height=15),
             Column(
                 children=[
                     Text(text="小尺寸 (Small)", font_size=12),
-                    Progress(value=50, size=ComponentSize.SMALL),
+                    Progress(value=50, bar_height=6),
                     SizedBox(height=10),
                     Text(text="默认尺寸 (Default)", font_size=12),
-                    Progress(value=50, size=ComponentSize.DEFAULT),
+                    Progress(value=50),
                     SizedBox(height=10),
                     Text(text="大尺寸 (Large)", font_size=12),
-                    Progress(value=50, size=ComponentSize.LARGE),
+                    Progress(value=50, bar_height=14),
                 ],
                 spacing=5,
             ),
@@ -116,11 +115,11 @@ def create_demo_window():
             SizedBox(height=15),
             Row(
                 children=[
-                    Progress(value=60, circle=True, show_text=True, size=ComponentSize.SMALL, color="#409EFF"),
+                    Progress(value=60, circle=True, show_text=True, circle_size=60, color="#409EFF"),
                     SizedBox(width=20),
-                    Progress(value=60, circle=True, show_text=True, size=ComponentSize.DEFAULT, color="#67C23A"),
+                    Progress(value=60, circle=True, show_text=True, color="#67C23A"),
                     SizedBox(width=20),
-                    Progress(value=60, circle=True, show_text=True, size=ComponentSize.LARGE, color="#E6A23C"),
+                    Progress(value=60, circle=True, show_text=True, circle_size=100, color="#E6A23C"),
                 ]
             ),
             SizedBox(height=30),

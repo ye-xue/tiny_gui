@@ -118,45 +118,45 @@ class TestLayoutDeterminesSize:
 
 
 class TestUserSpecifiedDimensions:
-    """测试用户设定的 width/height 通过 get_preferred_size → layout 生效"""
+    """测试通过 SizedBox 设定 width/height 生效"""
 
     def test_button_default_height(self):
         btn = Button(text="OK")
         pref_w, pref_h = btn.get_preferred_size()
-        assert pref_h == btn.effective_height
+        assert pref_h == btn.DEFAULT_HEIGHT
 
-    def test_button_custom_height_in_preferred_size(self):
-        btn = Button(text="OK", height=60)
+    def test_button_custom_height_via_sizedbox(self):
+        btn = SizedBox(height=60, child=Button(text="OK"))
         pref_w, pref_h = btn.get_preferred_size()
         assert pref_h == 60
 
     def test_button_custom_height_in_layout(self):
-        btn = Button(text="OK", height=60)
+        btn = SizedBox(height=60, child=Button(text="OK"))
         btn.layout(BoxConstraints(0, 500, 0, 500))
         assert btn.height == 60
 
     def test_button_custom_height_respects_max_constraint(self):
-        btn = Button(text="OK", height=60)
+        btn = SizedBox(height=60, child=Button(text="OK"))
         btn.layout(BoxConstraints(0, 500, 0, 40))
         assert btn.height == 40
 
     def test_button_custom_height_respects_min_constraint(self):
-        btn = Button(text="OK", height=60)
+        btn = SizedBox(height=60, child=Button(text="OK"))
         btn.layout(BoxConstraints(0, 500, 80, 500))
         assert btn.height == 80
 
     def test_tag_default_height(self):
         tag = Tag(text="label")
         pref_w, pref_h = tag.get_preferred_size()
-        assert pref_h == tag.effective_height
+        assert pref_h == tag._height
 
-    def test_tag_custom_height_in_preferred_size(self):
-        tag = Tag(text="label", height=40)
+    def test_tag_custom_height_via_sizedbox(self):
+        tag = SizedBox(height=40, child=Tag(text="label"))
         pref_w, pref_h = tag.get_preferred_size()
         assert pref_h == 40
 
     def test_tag_custom_height_in_layout(self):
-        tag = Tag(text="label", height=40)
+        tag = SizedBox(height=40, child=Tag(text="label"))
         tag.layout(BoxConstraints(0, 500, 0, 500))
         assert tag.height == 40
 
@@ -238,8 +238,8 @@ class TestSizedBoxConstrainsChild:
 class TestLayoutSizeDecisionFlow:
     """测试完整的尺寸决策流程：get_preferred_size → layout → set_bounds_internal"""
 
-    def test_full_flow_with_custom_height(self):
-        btn = Button(text="OK", height=80)
+    def test_full_flow_with_sizedbox(self):
+        btn = SizedBox(height=80, child=Button(text="OK"))
         pref_w, pref_h = btn.get_preferred_size()
         assert pref_h == 80
 
@@ -252,7 +252,7 @@ class TestLayoutSizeDecisionFlow:
         assert btn.offset_y == 20
 
     def test_full_flow_with_constraint_clamp(self):
-        btn = Button(text="OK", height=80)
+        btn = SizedBox(height=80, child=Button(text="OK"))
         w, h = btn.layout(BoxConstraints(0, 300, 0, 50))
         assert h == 50
 
@@ -260,7 +260,7 @@ class TestLayoutSizeDecisionFlow:
         assert btn.height == 50
 
     def test_full_flow_in_column(self):
-        btn = Button(text="OK", height=80)
+        btn = SizedBox(height=80, child=Button(text="OK"))
         col = Column(children=[btn], padding=0, spacing=0)
         col.layout(BoxConstraints(0, 300, 0, 300))
         col.set_bounds_internal(0, 0, col.width, col.height)
@@ -269,7 +269,7 @@ class TestLayoutSizeDecisionFlow:
         assert btn.height == 80
 
     def test_full_flow_in_row(self):
-        btn = Button(text="OK", height=80)
+        btn = SizedBox(height=80, child=Button(text="OK"))
         row = Row(children=[btn], padding=0)
         row.layout(BoxConstraints(0, 300, 0, 300))
         row.set_bounds_internal(0, 0, row.width, row.height)

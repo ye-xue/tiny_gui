@@ -10,7 +10,6 @@ from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
 from ...theme import DesignTokens
-from ..enums import ComponentSize
 
 
 class Rate(Component):
@@ -23,27 +22,14 @@ class Rate(Component):
     - 支持最大分值
     - 支持只读模式
     - 支持自定义颜色
-    - 支持三种尺寸
 
     用法：
         Rate(value=3, on_change=lambda v: print(v))
         Rate(value=3.5, allow_half=True, max=10)
     """
 
-    _SIZE_CONFIG = {
-        ComponentSize.SMALL: {
-            'star_size': 16,
-            'gap': 4,
-        },
-        ComponentSize.DEFAULT: {
-            'star_size': 22,
-            'gap': 6,
-        },
-        ComponentSize.LARGE: {
-            'star_size': 28,
-            'gap': 8,
-        }
-    }
+    DEFAULT_STAR_SIZE = 22
+    DEFAULT_GAP = 6
 
     @property
     def value(self) -> float:
@@ -89,9 +75,8 @@ class Rate(Component):
         void_color: str = DesignTokens.colors.border_lighter,
         icon: str = "★",
         on_change: Callable[[float], None] = None,
-        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
-        star_size: int = None,
-        gap: int = None,
+        star_size: int = DEFAULT_STAR_SIZE,
+        gap: int = DEFAULT_GAP,
         **kwargs
     ):
         self._hovered_value = -1
@@ -106,7 +91,6 @@ class Rate(Component):
         super().__init__(**kwargs)
 
         self._value = builtins.max(0, min(value, self._max))
-        self.size = size
         self.color = color
         self.star_size = star_size
         self.gap = gap
@@ -123,15 +107,6 @@ class Rate(Component):
     @max_count.setter
     def max_count(self, value: int):
         self._max = builtins.max(1, value)
-        self.request_layout()
-
-    @property
-    def size(self) -> ComponentSize:
-        return self._size
-
-    @size.setter
-    def size(self, val):
-        self._size = self.convert_enum(val, ComponentSize)
         self.request_layout()
 
     @property
@@ -161,20 +136,10 @@ class Rate(Component):
         self._gap = val
         self.request_layout()
 
-    @property
-    def effective_star_size(self) -> int:
-        if self._star_size is not None:
-            return self._star_size
-        return self._SIZE_CONFIG[self._size]['star_size']
 
-    @property
-    def effective_gap(self) -> int:
-        if self._gap is not None:
-            return self._gap
-        return self._SIZE_CONFIG[self._size]['gap']
 
     def _value_from_x(self, local_x: float) -> float:
-        step_w = self.effective_star_size + self.effective_gap
+        step_w = self._star_size + self._gap
         for i in range(self._max):
             star_x = i * step_w
             if local_x < star_x + step_w:
@@ -220,9 +185,9 @@ class Rate(Component):
             self.request_repaint()
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        step_w = self.effective_star_size + self.effective_gap
-        w = self._max * step_w - self.effective_gap
-        return (w, self.effective_star_size)
+        step_w = self._star_size + self._gap
+        w = self._max * step_w - self._gap
+        return (w, self._star_size)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         pref_w, pref_h = self.get_preferred_size()
@@ -232,33 +197,33 @@ class Rate(Component):
 
     def render(self, context: IGraphicsContext):
         active_val = self._value if self._readonly else (self._hovered_value if self._hovered_value >= 0 else self._value)
-        step_w = self.effective_star_size + self.effective_gap
+        step_w = self._star_size + self._gap
 
         active_rgb = DesignTokens.hex_to_rgb(self._color) if self._color.startswith('#') else DesignTokens.colors.to_rgb(self._color)
         void_rgb = DesignTokens.hex_to_rgb(self._void_color) if self._void_color.startswith('#') else DesignTokens.colors.to_rgb(self._void_color)
         active_color = Color.from_tuple(active_rgb)
         void_color = Color.from_tuple(void_rgb)
 
-        font = Font(size=self.effective_star_size, weight=400)
+        font = Font(size=self._star_size, weight=400)
 
         for i in range(self._max):
             star_x = self.x + i * step_w
             star_y = self.y
 
             if i < int(active_val):
-                star_rect = Rect(star_x, star_y, self.effective_star_size, self.effective_star_size)
+                star_rect = Rect(star_x, star_y, self._star_size, self._star_size)
                 context.draw_text(self._icon, star_rect, font, active_color)
             elif i == int(active_val) and active_val > int(active_val) and self._allow_half:
-                half_w = self.effective_star_size / 2
-                star_rect = Rect(star_x, star_y, self.effective_star_size, self.effective_star_size)
+                half_w = self._star_size / 2
+                star_rect = Rect(star_x, star_y, self._star_size, self._star_size)
                 context.draw_text(self._icon, star_rect, font, void_color)
 
                 context.save_clip()
-                context.clip_rect(star_x, star_y, half_w, self.effective_star_size)
+                context.clip_rect(star_x, star_y, half_w, self._star_size)
                 context.draw_text(self._icon, star_rect, font, active_color)
                 context.restore_clip()
             else:
-                star_rect = Rect(star_x, star_y, self.effective_star_size, self.effective_star_size)
+                star_rect = Rect(star_x, star_y, self._star_size, self._star_size)
                 context.draw_text(self._icon, star_rect, font, void_color)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:

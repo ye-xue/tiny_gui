@@ -28,17 +28,11 @@ class ConsoleLine:
     type: Optional[ComponentType] = None
     color: Optional[str] = None
     bold: bool = False
-    font_size: Optional[int] = None
+    font_size: int = DesignTokens.typography.FONT_SIZE_SM
 
     @property
     def display_text(self) -> str:
         return str(self.text) if self.text else ""
-
-    @property
-    def effective_font_size(self) -> int:
-        if self.font_size is not None:
-            return self.font_size
-        return DesignTokens.typography.FONT_SIZE_SM
 
     @property
     def effective_color_hex(self) -> str:
@@ -58,7 +52,7 @@ class ConsoleLine:
 
     @property
     def effective_font(self) -> Font:
-        fs = self.effective_font_size
+        fs = self.font_size
         return Font(size=fs, weight=700 if self.bold else 400)
 
 

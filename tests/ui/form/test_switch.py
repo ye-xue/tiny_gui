@@ -1,5 +1,4 @@
 from tiny_gui.ui import Component, BoxConstraints, Switch
-from tiny_gui.ui.enums import ComponentSize
 
 
 class TestSwitch:
@@ -8,7 +7,6 @@ class TestSwitch:
         s = Switch()
         assert s.value is False
         assert s.label == ""
-        assert s.size == ComponentSize.DEFAULT
         assert s.enabled is True
 
     def test_with_value(self):
@@ -31,13 +29,13 @@ class TestSwitch:
         s = Switch(enabled=False)
         assert s.enabled is False
 
-    def test_size_small(self):
-        s = Switch(size=ComponentSize.SMALL)
-        assert s.size == ComponentSize.SMALL
+    def test_custom_thumb_size(self):
+        s = Switch(thumb_size=16)
+        assert s._thumb_size == 16
 
-    def test_size_string(self):
-        s = Switch(size="large")
-        assert s.size == ComponentSize.LARGE
+    def test_custom_font_size(self):
+        s = Switch(font_size=14)
+        assert s.font_size == 14
 
     def test_layout(self):
         s = Switch(label="开关")
@@ -52,8 +50,3 @@ class TestSwitch:
         w, h = s.layout(constraints)
         assert w > 0
         assert h > 0
-
-    def test_all_sizes(self):
-        for cs in ComponentSize:
-            s = Switch(size=cs)
-            assert s.size == cs

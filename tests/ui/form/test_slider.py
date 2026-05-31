@@ -1,5 +1,5 @@
 from tiny_gui.ui import Component, BoxConstraints, Slider
-from tiny_gui.ui.enums import ComponentSize, SliderStyle
+from tiny_gui.ui.enums import SliderStyle
 
 
 class TestSlider:
@@ -11,7 +11,6 @@ class TestSlider:
         assert s.max_val == 100
         assert s.step == 1
         assert s.show_value is False
-        assert s.size == ComponentSize.DEFAULT
         assert s.enabled is True
 
     def test_with_value(self):
@@ -38,6 +37,10 @@ class TestSlider:
     def test_style_enum(self):
         s = Slider(style=SliderStyle.DEFAULT)
         assert s.style == SliderStyle.DEFAULT
+
+    def test_default_height(self):
+        s = Slider()
+        assert s._track_height == Slider.DEFAULT_TRACK_HEIGHT
 
     def test_layout(self):
         s = Slider()

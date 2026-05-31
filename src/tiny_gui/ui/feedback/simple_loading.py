@@ -16,17 +16,20 @@ class SimpleLoading(Component):
     - 只需改变透明度/颜色
     - 渲染调用极少
     - 性能提升10倍以上
+
+    尺寸通过 SizedBox 包裹控制（Flutter 风格）：
+        SizedBox(width=16, height=16, child=SimpleLoading())
     """
+
+    DEFAULT_SIZE = 16
     
-    def __init__(self, size: int = 16, color: str = DesignTokens.colors.primary, key=None):
+    def __init__(self, color: str = DesignTokens.colors.primary, key=None):
         super().__init__(key=key)
-        self.size = size
         self.color = color
         
-        # 闪烁动画状态
         self._opacity = 1.0
         self._animation_phase = 0.0
-        self._animation_speed = 4.0  # 闪烁速度（周期/秒）
+        self._animation_speed = 4.0
         self._animation_active = False
     
     def mount(self):
@@ -39,8 +42,7 @@ class SimpleLoading(Component):
             window.animation_manager.register(self)
     
     def get_preferred_size(self):
-        """获取首选大小"""
-        return (self.size, self.size)
+        return (self.DEFAULT_SIZE, self.DEFAULT_SIZE)
     
     def stop_animation(self):
         """停止动画"""
@@ -68,40 +70,35 @@ class SimpleLoading(Component):
         return self._animation_active and self.visible
     
     def render(self, context: IGraphicsContext):
-        """渲染简单加载指示器 - 只绘制一个圆点"""
         if not self.visible:
             return
         
-        # 计算中心点
-        center_x = self.x + self.size / 2
-        center_y = self.y + self.size / 2
-        radius = self.size / 2
+        center_x = self.x + self.width / 2
+        center_y = self.y + self.height / 2
+        size = min(self.width, self.height)
+        radius = size / 2
         
-        # 将十六进制颜色转换为RGB
         if isinstance(self.color, str):
             color_rgb = DesignTokens.colors.to_rgb(self.color)
         else:
             color_rgb = self.color
         
-        # 应用透明度（通过调整颜色亮度模拟）
         adjusted_color = tuple(int(c * self._opacity) for c in color_rgb)
         
-        # 关键优化：只绘制一个简单的填充圆（1次渲染调用）
         rect = Rect(
             center_x - radius,
             center_y - radius,
-            self.size,
-            self.size
+            size,
+            size
         )
         
         fill_color = Color.from_tuple(adjusted_color)
         
-        # 绘制圆形（使用大圆角矩形模拟）
         context.draw_rectangle(
             rect,
             fill_color=fill_color,
             border_color=None,
-            radius=self.size  # 圆角半径等于尺寸，形成圆形
+            radius=size
         )
 
 
@@ -110,16 +107,19 @@ class DotLoading(Component):
     点阵加载指示器 - 3个点交替闪烁
     
     比SimpleLoading稍微复杂一点，但仍然比Spinner轻量很多
+
+    尺寸通过 SizedBox 包裹控制（Flutter 风格）：
+        SizedBox(width=48, height=16, child=DotLoading())
     """
+
+    DEFAULT_SIZE = 48
     
-    def __init__(self, size: int = 48, color: str = DesignTokens.colors.primary, dot_count: int = 3, key=None):
+    def __init__(self, color: str = DesignTokens.colors.primary, dot_count: int = 3, key=None):
         super().__init__(key=key)
-        self.size = size
         self.color = color
         self.dot_count = dot_count
-        self.dot_size = self.size // (dot_count * 2)
+        self.dot_size = self.DEFAULT_SIZE // (dot_count * 2)
         
-        # 每个点的动画相位
         self._phases = [i * (1.0 / dot_count) for i in range(dot_count)]
         self._animation_speed = 2.0
         self._animation_active = False
@@ -134,8 +134,7 @@ class DotLoading(Component):
             window.animation_manager.register_pending(self)
     
     def get_preferred_size(self):
-        """获取首选大小"""
-        return (self.size, self.dot_size * 2)
+        return (self.DEFAULT_SIZE, self.dot_size * 2)
     
     def stop_animation(self):
         """停止动画"""
@@ -162,34 +161,27 @@ class DotLoading(Component):
         return self._animation_active and self.visible
     
     def render(self, context: IGraphicsContext):
-        """渲染点阵加载指示器"""
         if not self.visible:
             return
         
         import math
         
-        # 将十六进制颜色转换为RGB
         if isinstance(self.color, str):
             color_rgb = DesignTokens.colors.to_rgb(self.color)
         else:
             color_rgb = self.color
         
-        # 计算每个点的位置和大小
-        spacing = self.size / self.dot_count
+        spacing = self.width / self.dot_count
         dot_radius = self.dot_size / 2
         
         for i in range(self.dot_count):
-            # 计算当前点的透明度（正弦波）
             opacity = 0.3 + 0.7 * (0.5 + 0.5 * math.sin(self._phases[i] * math.pi * 2))
             
-            # 调整颜色
             adjusted_color = tuple(int(c * opacity) for c in color_rgb)
             
-            # 计算点的位置
             dot_x = self.x + i * spacing + (spacing - self.dot_size) / 2
             dot_y = self.y
             
-            # 绘制圆点（每次1次渲染调用，总共3次）
             rect = Rect(dot_x, dot_y, self.dot_size, self.dot_size)
             fill_color = Color.from_tuple(adjusted_color)
             
@@ -197,5 +189,5 @@ class DotLoading(Component):
                 rect,
                 fill_color=fill_color,
                 border_color=None,
-                radius=self.dot_size  # 圆形
+                radius=self.dot_size
             )

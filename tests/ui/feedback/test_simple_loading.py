@@ -8,26 +8,22 @@ class TestSimpleLoading:
 
     def test_default(self):
         sl = SimpleLoading()
-        assert sl.size == 16
+        assert sl.DEFAULT_SIZE == 16
         assert sl.color is not None
         assert sl._opacity == 1.0
         assert sl._animation_phase == 0.0
         assert sl._animation_speed == 4.0
         assert sl._animation_active is False
 
-    def test_custom_size(self):
-        sl = SimpleLoading(size=32)
-        assert sl.size == 32
-
     def test_custom_color(self):
         sl = SimpleLoading(color="#FF0000")
         assert sl.color == "#FF0000"
 
     def test_get_preferred_size(self):
-        sl = SimpleLoading(size=24)
+        sl = SimpleLoading()
         w, h = sl.get_preferred_size()
-        assert w == 24
-        assert h == 24
+        assert w == SimpleLoading.DEFAULT_SIZE
+        assert h == SimpleLoading.DEFAULT_SIZE
 
     def test_stop_animation_when_not_active(self):
         sl = SimpleLoading()
@@ -71,15 +67,14 @@ class TestDotLoading:
 
     def test_default(self):
         dl = DotLoading()
-        assert dl.size == 48
+        assert dl.DEFAULT_SIZE == 48
         assert dl.dot_count == 3
         assert dl.dot_size > 0
         assert dl._animation_active is False
         assert dl._animation_speed == 2.0
 
-    def test_custom_size_and_count(self):
-        dl = DotLoading(size=60, dot_count=5)
-        assert dl.size == 60
+    def test_custom_dot_count(self):
+        dl = DotLoading(dot_count=5)
         assert dl.dot_count == 5
 
     def test_custom_color(self):
@@ -87,9 +82,9 @@ class TestDotLoading:
         assert dl.color == "#00FF00"
 
     def test_get_preferred_size(self):
-        dl = DotLoading(size=48, dot_count=3)
+        dl = DotLoading(dot_count=3)
         w, h = dl.get_preferred_size()
-        assert w == 48
+        assert w == DotLoading.DEFAULT_SIZE
         assert h > 0
 
     def test_stop_animation(self):

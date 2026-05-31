@@ -10,7 +10,6 @@ from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
 from ...theme import DesignTokens
-from ..enums import ComponentSize
 
 
 class Switch(Component):
@@ -29,26 +28,10 @@ class Switch(Component):
         switch = Switch(label="启用通知", active_text="开", inactive_text="关")
     """
 
-    _SIZE_CONFIG = {
-        ComponentSize.SMALL: {
-            'width': 36,
-            'height': 18,
-            'thumb_size': 14,
-            'font_size': DesignTokens.typography.FONT_SIZE_SM,
-        },
-        ComponentSize.DEFAULT: {
-            'width': 44,
-            'height': 22,
-            'thumb_size': 18,
-            'font_size': DesignTokens.typography.FONT_SIZE_BASE,
-        },
-        ComponentSize.LARGE: {
-            'width': 52,
-            'height': 26,
-            'thumb_size': 22,
-            'font_size': DesignTokens.typography.FONT_SIZE_MD,
-        }
-    }
+    DEFAULT_WIDTH = 44
+    DEFAULT_HEIGHT = 22
+    DEFAULT_THUMB_SIZE = 18
+    DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_BASE
 
     @property
     def value(self) -> bool:
@@ -68,14 +51,6 @@ class Switch(Component):
         self._label = val
         self.request_layout()
 
-    @property
-    def size(self) -> ComponentSize:
-        return self._size
-
-    @size.setter
-    def size(self, val: ComponentSize):
-        self._size = self.convert_enum(val, ComponentSize)
-
     def __init__(
         self,
         value: bool = False,
@@ -83,14 +58,11 @@ class Switch(Component):
         active_text: str = "",
         inactive_text: str = "",
         on_change: Callable[[bool], None] = None,
-        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
         enabled: bool = True,
         active_color: str = DesignTokens.colors.primary,
         inactive_color: str = DesignTokens.colors.border_base,
-        width: int = None,
-        height: int = None,
-        thumb_size: int = None,
-        font_size: int = None,
+        thumb_size: int = DEFAULT_THUMB_SIZE,
+        font_size: int = DEFAULT_FONT_SIZE,
         **kwargs
     ):
         self._hovered = False
@@ -99,7 +71,6 @@ class Switch(Component):
 
         super().__init__(**kwargs)
 
-        self.size = size
         self.enabled = enabled
         self.value = value
         self.label = label
@@ -107,8 +78,6 @@ class Switch(Component):
         self.inactive_text = inactive_text
         self.active_color = active_color
         self.inactive_color = inactive_color
-        self._custom_width = width
-        self._custom_height = height
         self.thumb_size = thumb_size
         self.font_size = font_size
 
@@ -135,29 +104,9 @@ class Switch(Component):
         self._inactive_text = value
         self.request_repaint()
 
-    @property
-    def effective_width(self) -> int:
-        if self._custom_width is not None:
-            return self._custom_width
-        return self._SIZE_CONFIG[self._size]['width']
 
-    @property
-    def effective_height(self) -> int:
-        if self._custom_height is not None:
-            return self._custom_height
-        return self._SIZE_CONFIG[self._size]['height']
 
-    @property
-    def effective_thumb_size(self) -> int:
-        if self._thumb_size is not None:
-            return self._thumb_size
-        return self._SIZE_CONFIG[self._size]['thumb_size']
 
-    @property
-    def effective_font_size(self) -> int:
-        if self._font_size is not None:
-            return self._font_size
-        return self._SIZE_CONFIG[self._size]['font_size']
 
     @property
     def active_color(self) -> str:
@@ -229,18 +178,18 @@ class Switch(Component):
         if not self._active_text and not self._inactive_text:
             return 0
 
-        inner_font_size = max(9, self.effective_font_size - 4)
+        inner_font_size = max(9, self._font_size - 4)
         max_text = max(self._active_text, self._inactive_text, key=len)
         text_w = self._estimate_text_width(max_text, inner_font_size)
 
-        thumb = self.effective_thumb_size
-        sh = self.effective_height
+        thumb = self._thumb_size
+        sh = self.DEFAULT_HEIGHT
         padding = (sh - thumb) / 2
         min_sw = padding * 2 + thumb + text_w + 8
         return min_sw
 
     def _get_effective_switch_width(self) -> float:
-        sw = self.effective_width
+        sw = self.DEFAULT_WIDTH
         inner_sw = self._calculate_inner_text_switch_width()
         if inner_sw > sw:
             sw = inner_sw
@@ -248,12 +197,12 @@ class Switch(Component):
 
     def get_preferred_size(self) -> Tuple[float, float]:
         sw = self._get_effective_switch_width()
-        sh = self.effective_height
-        h = max(sh, self.effective_font_size + 4)
+        sh = self.DEFAULT_HEIGHT
+        h = max(sh, self._font_size + 4)
 
         w = sw
         if self._label:
-            label_width = self._estimate_text_width(self._label, self.effective_font_size) + 8
+            label_width = self._estimate_text_width(self._label, self._font_size) + 8
             w += DesignTokens.spacing.SPACING_2 + label_width
 
         return (w, h)
@@ -266,8 +215,8 @@ class Switch(Component):
 
     def render(self, context: IGraphicsContext):
         sw = self._get_effective_switch_width()
-        sh = self.effective_height
-        thumb = self.effective_thumb_size
+        sh = self.DEFAULT_HEIGHT
+        thumb = self._thumb_size
         track_y = self.y + (self.height - sh) / 2
 
         if not self.enabled:
@@ -316,10 +265,10 @@ class Switch(Component):
 
         inner_text = self._active_text if self._value else self._inactive_text
         if inner_text:
-            font = Font(size=max(9, self.effective_font_size - 4), weight=400)
+            font = Font(size=max(9, self._font_size - 4), weight=400)
             text_rgb = (255, 255, 255)
             text_color = Color.from_tuple(text_rgb)
-            tw, th = context.measure_text(inner_text, font) if hasattr(context, 'measure_text') else (len(inner_text) * 6, self.effective_font_size - 4)
+            tw, th = context.measure_text(inner_text, font) if hasattr(context, 'measure_text') else (len(inner_text) * 6, self._font_size - 4)
 
             available_width = sw - thumb - padding * 2
             if self._value:
@@ -332,7 +281,7 @@ class Switch(Component):
 
         if self._label:
             label_x = self.x + sw + DesignTokens.spacing.SPACING_2
-            font = Font(size=self.effective_font_size, weight=400)
+            font = Font(size=self._font_size, weight=400)
 
             if not self.enabled:
                 text_color_hex = DesignTokens.colors.text_secondary
@@ -341,7 +290,7 @@ class Switch(Component):
             text_rgb = DesignTokens.colors.to_rgb(text_color_hex)
             text_color = Color.from_tuple(text_rgb)
 
-            tw, th = context.measure_text(self._label, font) if hasattr(context, 'measure_text') else (len(self._label) * self.effective_font_size * 0.6, self.effective_font_size)
+            tw, th = context.measure_text(self._label, font) if hasattr(context, 'measure_text') else (len(self._label) * self._font_size * 0.6, self._font_size)
             label_y = self.y + (self.height - th) / 2
             label_rect = Rect(label_x, label_y, self.width - sw - DesignTokens.spacing.SPACING_2, th)
             context.draw_text(self._label, label_rect, font, text_color)

@@ -7,7 +7,7 @@ from typing import Optional, Callable, Tuple, Union
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...theme import DesignTokens
-from ..enums import ComponentType, ComponentSize
+from ..enums import ComponentType
 
 
 class Alert(Component):
@@ -164,7 +164,6 @@ class Alert(Component):
             close_btn = Button(
                 text="×",
                 only_text=True,
-                size=ComponentSize.SMALL,
                 font_size=14,
                 padding_x=2,
                 on_click=self._handle_close,

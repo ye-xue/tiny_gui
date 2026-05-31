@@ -1,5 +1,4 @@
 from tiny_gui.ui import Component, BoxConstraints, Rate
-from tiny_gui.ui.enums import ComponentSize
 
 
 class TestRate:
@@ -27,9 +26,13 @@ class TestRate:
         r = Rate(readonly=True)
         assert r.readonly is True
 
-    def test_size(self):
-        r = Rate(size=ComponentSize.SMALL)
-        assert r.size == ComponentSize.SMALL
+    def test_default_star_size(self):
+        r = Rate()
+        assert r._star_size == Rate.DEFAULT_STAR_SIZE
+
+    def test_custom_star_size(self):
+        r = Rate(star_size=24)
+        assert r._star_size == 24
 
     def test_layout(self):
         r = Rate()
@@ -44,8 +47,3 @@ class TestRate:
         w, h = r.layout(constraints)
         assert w > 0
         assert h > 0
-
-    def test_all_sizes(self):
-        for cs in ComponentSize:
-            r = Rate(size=cs)
-            assert r.size == cs

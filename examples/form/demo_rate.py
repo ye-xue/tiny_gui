@@ -5,7 +5,6 @@ Rate 评分组件完整功能演示
 展示基础评分、半星、只读、自定义数量等效果
 """
 from tiny_gui.ui import Window, Column, Row, Text, Rate, SizedBox, Divider, ListView
-from tiny_gui.ui.enums import ComponentSize
 
 
 def create_demo_window():
@@ -88,18 +87,18 @@ def create_demo_window():
 
             Text(text="5  不同尺寸", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="三种标准尺寸", type="info", font_size=12),
+            Text(text="使用 star_size 参数调整星星大小", type="info", font_size=12),
             SizedBox(height=15),
             Column(
                 children=[
                     Text(text="小尺寸 (Small)"),
-                    Rate(value=3, size=ComponentSize.SMALL),
+                    Rate(value=3, star_size=16),
                     SizedBox(height=15),
                     Text(text="默认尺寸 (Default)"),
-                    Rate(value=3, size=ComponentSize.DEFAULT),
+                    Rate(value=3),
                     SizedBox(height=15),
                     Text(text="大尺寸 (Large)"),
-                    Rate(value=3, size=ComponentSize.LARGE),
+                    Rate(value=3, star_size=32),
                 ],
                 spacing=5,
             ),

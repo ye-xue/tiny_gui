@@ -606,13 +606,13 @@ class Component:
             ValueError: 如果值无法转换为对应的 Enum 类型
 
         Example:
-            from tiny_gui.ui.enums import ComponentType, ComponentSize
+            from tiny_gui.ui.enums import ComponentType
 
             # 字符串转 Enum
             text_type = Component.convert_enum("primary", ComponentType)
 
             # Enum 直接返回
-            size = Component.convert_enum(ComponentSize.LARGE, ComponentSize)
+            text_type = Component.convert_enum(ComponentType.PRIMARY, ComponentType)
         """
         if isinstance(value, enum_class):
             return value

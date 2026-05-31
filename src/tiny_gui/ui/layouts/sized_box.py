@@ -58,35 +58,39 @@ class SizedBox(Component):
     def layout(self, constraints: BoxConstraints) -> Tuple[int, int]:
         """SizedBox 布局：应用固定尺寸约束"""
         if not self._children:
-            # 没有子组件，直接返回固定尺寸
             width = self.fixed_width if self.fixed_width is not None else 0
             height = self.fixed_height if self.fixed_height is not None else 0
-            result = constraints.constrain(width, height)
-            return result
+            self.width, self.height = constraints.constrain(width, height)
+            return (self.width, self.height)
         
         child = self._children[0]
         
-        # 创建严格约束（tight constraints）
-        # 如果指定了固定尺寸，则使用该尺寸；否则使用父级约束
-        tight_width = self.fixed_width if self.fixed_width is not None else constraints.max_width
-        tight_height = self.fixed_height if self.fixed_height is not None else constraints.max_height
+        if self.fixed_width is not None and self.fixed_height is not None:
+            child_constraints = BoxConstraints.tight(self.fixed_width, self.fixed_height)
+        elif self.fixed_width is not None:
+            child_constraints = BoxConstraints(
+                min_width=self.fixed_width, max_width=self.fixed_width,
+                min_height=constraints.min_height, max_height=constraints.max_height
+            )
+        elif self.fixed_height is not None:
+            child_constraints = BoxConstraints(
+                min_width=constraints.min_width, max_width=constraints.max_width,
+                min_height=self.fixed_height, max_height=self.fixed_height
+            )
+        else:
+            child_constraints = constraints
         
-        child_constraints = BoxConstraints.tight(tight_width, tight_height)
-        
-        # 子组件测量
         child_width, child_height = child.layout(child_constraints)
         
-        # 放置子组件（居中）
-        x = (tight_width - child_width) // 2 if self.fixed_width else 0
-        y = (tight_height - child_height) // 2 if self.fixed_height else 0
+        x = (self.fixed_width - child_width) // 2 if self.fixed_width else 0
+        y = (self.fixed_height - child_height) // 2 if self.fixed_height else 0
         child.set_bounds_internal(x, y, child_width, child_height)
         
-        # 返回实际尺寸
         final_width = self.fixed_width if self.fixed_width is not None else child_width
         final_height = self.fixed_height if self.fixed_height is not None else child_height
         
-        result = constraints.constrain(final_width, final_height)
-        return result
+        self.width, self.height = constraints.constrain(final_width, final_height)
+        return (self.width, self.height)
     
     
     def render(self, context: IGraphicsContext):

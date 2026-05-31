@@ -20,8 +20,10 @@ class Drawer(Component):
     - 支持四个方向滑出
     - 支持遮罩层
     - 支持标题
-    - 支持自定义宽度/高度
     - 点击遮罩关闭
+
+    面板尺寸通过 SizedBox 包裹控制（Flutter 风格）：
+        SizedBox(width=300, child=Drawer(direction=DrawerDirection.RIGHT, child=...))
 
     用法：
         Drawer(
@@ -31,6 +33,20 @@ class Drawer(Component):
             on_close=lambda: print("closed")
         )
     """
+
+    DEFAULT_PANEL_SIZE = 300
+
+    @property
+    def _panel_width(self) -> float:
+        if self._direction in (DrawerDirection.LEFT, DrawerDirection.RIGHT):
+            return min(self.width, self.DEFAULT_PANEL_SIZE)
+        return self.width
+
+    @property
+    def _panel_height(self) -> float:
+        if self._direction in (DrawerDirection.TOP, DrawerDirection.BOTTOM):
+            return min(self.height, self.DEFAULT_PANEL_SIZE)
+        return self.height
 
     @property
     def visible(self) -> bool:
@@ -78,8 +94,6 @@ class Drawer(Component):
         title: str = "",
         child: Component = None,
         direction: Union[DrawerDirection, str] = DrawerDirection.RIGHT,
-        width: float = 300,
-        height: float = 300,
         show_mask: bool = True,
         close_on_mask: bool = True,
         on_close: Callable = None,
@@ -88,8 +102,6 @@ class Drawer(Component):
     ):
         self._drawer_visible = False
         self._child = child
-        self._drawer_width = width
-        self._drawer_height = height
         self._show_mask = show_mask
         self._close_on_mask = close_on_mask
         self._on_close = on_close
@@ -133,18 +145,18 @@ class Drawer(Component):
         local_y = event.mouse.y - abs_y
 
         if self._direction == DrawerDirection.RIGHT:
-            drawer_x = self.width - self._drawer_width
+            drawer_x = self.width - self._panel_width
             if local_x < drawer_x and self._close_on_mask:
                 self.hide()
         elif self._direction == DrawerDirection.LEFT:
-            if local_x > self._drawer_width and self._close_on_mask:
+            if local_x > self._panel_width and self._close_on_mask:
                 self.hide()
         elif self._direction == DrawerDirection.BOTTOM:
-            drawer_y = self.height - self._drawer_height
+            drawer_y = self.height - self._panel_height
             if local_y < drawer_y and self._close_on_mask:
                 self.hide()
         elif self._direction == DrawerDirection.TOP:
-            if local_y > self._drawer_height and self._close_on_mask:
+            if local_y > self._panel_height and self._close_on_mask:
                 self.hide()
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
@@ -156,7 +168,7 @@ class Drawer(Component):
             title_area_h = 48
 
             if self._direction in (DrawerDirection.LEFT, DrawerDirection.RIGHT):
-                panel_w = self._drawer_width
+                panel_w = self._panel_width
                 panel_h = self.height
                 child_constraints = BoxConstraints(
                     min_width=0, max_width=panel_w - content_pad_h * 2,
@@ -169,7 +181,7 @@ class Drawer(Component):
                 )
             else:
                 panel_w = self.width
-                panel_h = self._drawer_height
+                panel_h = self._panel_height
                 child_constraints = BoxConstraints(
                     min_width=0, max_width=panel_w - content_pad_h * 2,
                     min_height=0, max_height=panel_h - title_area_h - content_pad_h,
@@ -191,25 +203,25 @@ class Drawer(Component):
             context.draw_rectangle(mask_rect, fill_color=Color.from_rgba(0, 0, 0, 80))
 
         if self._direction == DrawerDirection.RIGHT:
-            dx = self.x + self.width - self._drawer_width
+            dx = self.x + self.width - self._panel_width
             dy = self.y
-            dw = self._drawer_width
+            dw = self._panel_width
             dh = self.height
         elif self._direction == DrawerDirection.LEFT:
             dx = self.x
             dy = self.y
-            dw = self._drawer_width
+            dw = self._panel_width
             dh = self.height
         elif self._direction == DrawerDirection.BOTTOM:
             dx = self.x
-            dy = self.y + self.height - self._drawer_height
+            dy = self.y + self.height - self._panel_height
             dw = self.width
-            dh = self._drawer_height
+            dh = self._panel_height
         else:
             dx = self.x
             dy = self.y
             dw = self.width
-            dh = self._drawer_height
+            dh = self._panel_height
 
         bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
         drawer_rect = Rect(dx, dy, dw, dh)

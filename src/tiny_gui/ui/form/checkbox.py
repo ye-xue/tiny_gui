@@ -9,7 +9,7 @@ from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
 from ...theme import DesignTokens
-from ..enums import CheckState, ComponentSize
+from ..enums import CheckState
 
 
 class Checkbox(Component):
@@ -29,20 +29,8 @@ class Checkbox(Component):
         checkbox = Checkbox(indeterminate=True, label="半选状态")
     """
 
-    _SIZE_CONFIG = {
-        ComponentSize.SMALL: {
-            'box_size': 14,
-            'font_size': DesignTokens.typography.FONT_SIZE_SM,
-        },
-        ComponentSize.DEFAULT: {
-            'box_size': 16,
-            'font_size': DesignTokens.typography.FONT_SIZE_BASE,
-        },
-        ComponentSize.LARGE: {
-            'box_size': 18,
-            'font_size': DesignTokens.typography.FONT_SIZE_MD,
-        }
-    }
+    DEFAULT_BOX_SIZE = 16
+    DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_BASE
 
     @property
     def checked(self) -> bool:
@@ -83,26 +71,16 @@ class Checkbox(Component):
         self._label = value
         self.request_layout()
 
-    @property
-    def size(self) -> ComponentSize:
-        return self._size
-
-    @size.setter
-    def size(self, value: ComponentSize):
-        self._size = self.convert_enum(value, ComponentSize)
-        self.request_layout()
-
     def __init__(
         self,
         label: str = "",
         checked: bool = False,
         indeterminate: bool = False,
         on_change: Callable[[bool], None] = None,
-        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
         enabled: bool = True,
         color: str = DesignTokens.colors.primary,
-        box_size: int = None,
-        font_size: int = None,
+        box_size: int = DEFAULT_BOX_SIZE,
+        font_size: int = DEFAULT_FONT_SIZE,
         **kwargs
     ):
         self._hovered = False
@@ -114,12 +92,11 @@ class Checkbox(Component):
         else:
             self._check_state = CheckState.CHECKED if checked else CheckState.UNCHECKED
         self._color = color
-        self._custom_box_size = box_size
-        self._custom_font_size = font_size
+        self._box_size = box_size
+        self._font_size = font_size
 
         super().__init__(**kwargs)
 
-        self.size = size
         self.enabled = enabled
 
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
@@ -128,16 +105,15 @@ class Checkbox(Component):
         self.on(EventType.MOUSE_UP, self._handle_mouse_up)
 
     @property
-    def effective_box_size(self) -> int:
-        if self._custom_box_size is not None:
-            return self._custom_box_size
-        return self._SIZE_CONFIG[self._size]['box_size']
+    def font_size(self) -> int:
+        return self._font_size
 
-    @property
-    def effective_font_size(self) -> int:
-        if self._custom_font_size is not None:
-            return self._custom_font_size
-        return self._SIZE_CONFIG[self._size]['font_size']
+    @font_size.setter
+    def font_size(self, value: int):
+        self._font_size = value
+        self.request_repaint()
+
+
 
     def _handle_mouse_enter(self, event):
         if self.enabled:
@@ -174,15 +150,15 @@ class Checkbox(Component):
             self._on_change(self.checked)
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        box = self.effective_box_size
-        h = max(box, self.effective_font_size + 4)
+        box = self._box_size
+        h = max(box, self._font_size + 4)
 
         w = box
         if self._label:
             char_count = len(self._label)
             chinese_chars = sum(1 for c in self._label if '\u4e00' <= c <= '\u9fff')
             other_chars = char_count - chinese_chars
-            label_width = chinese_chars * self.effective_font_size + other_chars * (self.effective_font_size * 0.6) + 8
+            label_width = chinese_chars * self._font_size + other_chars * (self._font_size * 0.6) + 8
             w += DesignTokens.spacing.SPACING_2 + label_width
 
         return (w, h)
@@ -194,7 +170,7 @@ class Checkbox(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        box = self.effective_box_size
+        box = self._box_size
         box_y = (self.height - box) / 2
         box_rect = Rect(self.x, self.y + box_y, box, box)
 
@@ -234,7 +210,7 @@ class Checkbox(Component):
             self._draw_indeterminate(context, box_rect, check_rgb)
 
         if self._label:
-            font = Font(size=self.effective_font_size, weight=400)
+            font = Font(size=self._font_size, weight=400)
             _, text_height = context.measure_text(self._label, font)
 
             label_x = self.x + box + DesignTokens.spacing.SPACING_2

@@ -9,7 +9,6 @@ from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
 from ...theme import DesignTokens
-from ..enums import ComponentSize
 
 
 class TabItem:
@@ -42,23 +41,9 @@ class Tabs(Component):
         )
     """
 
-    _SIZE_CONFIG = {
-        ComponentSize.SMALL: {
-            'tab_height': 32,
-            'font_size': DesignTokens.typography.FONT_SIZE_SM,
-            'indicator_height': 2,
-        },
-        ComponentSize.DEFAULT: {
-            'tab_height': 40,
-            'font_size': DesignTokens.typography.FONT_SIZE_BASE,
-            'indicator_height': 3,
-        },
-        ComponentSize.LARGE: {
-            'tab_height': 48,
-            'font_size': DesignTokens.typography.FONT_SIZE_MD,
-            'indicator_height': 3,
-        }
-    }
+    DEFAULT_TAB_HEIGHT = 40
+    DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_BASE
+    DEFAULT_INDICATOR_HEIGHT = 3
 
     @property
     def active_index(self) -> int:
@@ -69,14 +54,6 @@ class Tabs(Component):
         if 0 <= idx < len(self._items) and not self._items[idx].disabled:
             self._active_index = idx
             self.request_repaint()
-
-    @property
-    def size(self) -> ComponentSize:
-        return self._size
-
-    @size.setter
-    def size(self, val: ComponentSize):
-        self._size = self.convert_enum(val, ComponentSize)
 
     @property
     def items(self) -> List[TabItem]:
@@ -128,11 +105,10 @@ class Tabs(Component):
         items: List[TabItem] = None,
         active_index: int = 0,
         on_change: Callable[[int], None] = None,
-        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
         color: str = DesignTokens.colors.primary,
-        tab_height: int = None,
-        font_size: int = None,
-        indicator_height: int = None,
+        tab_height: int = DEFAULT_TAB_HEIGHT,
+        font_size: int = DEFAULT_FONT_SIZE,
+        indicator_height: int = DEFAULT_INDICATOR_HEIGHT,
         **kwargs
     ):
         self._hovered_index = -1
@@ -143,7 +119,6 @@ class Tabs(Component):
 
         self.items = items or []
         self.active_index = active_index
-        self.size = size
         self.color = color
         self.tab_height = tab_height
         self.font_size = font_size
@@ -158,23 +133,8 @@ class Tabs(Component):
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
 
-    @property
-    def effective_tab_height(self) -> int:
-        if self._tab_height is not None:
-            return self._tab_height
-        return self._SIZE_CONFIG[self._size]['tab_height']
 
-    @property
-    def effective_font_size(self) -> int:
-        if self._font_size is not None:
-            return self._font_size
-        return self._SIZE_CONFIG[self._size]['font_size']
 
-    @property
-    def effective_indicator_height(self) -> int:
-        if self._indicator_height is not None:
-            return self._indicator_height
-        return self._SIZE_CONFIG[self._size]['indicator_height']
 
     def _handle_mouse_enter(self, event):
         pass
@@ -193,7 +153,7 @@ class Tabs(Component):
         local_x = event.mouse.x - abs_x
         local_y = event.mouse.y - abs_y
 
-        if local_y < self.effective_tab_height and self._items:
+        if local_y < self._tab_height and self._items:
             tab_width = self.width / len(self._items)
             idx = int(local_x / tab_width)
             if 0 <= idx < len(self._items):
@@ -212,7 +172,7 @@ class Tabs(Component):
         local_x = event.mouse.x - abs_x
         local_y = event.mouse.y - abs_y
 
-        if local_y < self.effective_tab_height and self._items:
+        if local_y < self._tab_height and self._items:
             tab_width = self.width / len(self._items)
             idx = int(local_x / tab_width)
             if 0 <= idx < len(self._items):
@@ -230,7 +190,7 @@ class Tabs(Component):
                 self.request_repaint()
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        return (300, self.effective_tab_height + 100)
+        return (300, self._tab_height + 100)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         self.width = max(constraints.min_width, min(300, constraints.max_width))
@@ -243,13 +203,13 @@ class Tabs(Component):
                     min_width=0,
                     max_width=self.width,
                     min_height=0,
-                    max_height=constraints.max_height - self.effective_tab_height,
+                    max_height=constraints.max_height - self._tab_height,
                 )
                 child_w, child_h = active_child.layout(content_constraints)
-                active_child.set_bounds_internal(0, self.effective_tab_height, child_w, child_h)
+                active_child.set_bounds_internal(0, self._tab_height, child_w, child_h)
                 content_height = child_h
 
-        self.height = self.effective_tab_height + max(content_height, 50)
+        self.height = self._tab_height + max(content_height, 50)
         if constraints.max_height != float('inf'):
             self.height = min(self.height, constraints.max_height)
         if constraints.min_height > self.height:
@@ -265,7 +225,7 @@ class Tabs(Component):
         if not self._items:
             return
 
-        tab_bar_rect = Rect(self.x, self.y, self.width, self.effective_tab_height)
+        tab_bar_rect = Rect(self.x, self.y, self.width, self._tab_height)
         bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
         context.draw_rectangle(
             tab_bar_rect,
@@ -274,51 +234,51 @@ class Tabs(Component):
         )
 
         tab_width = self.width / len(self._items)
-        font = Font(size=self.effective_font_size, weight=400)
+        font = Font(size=self._font_size, weight=400)
 
         for i, item in enumerate(self._items):
             tab_x = self.x + i * tab_width
-            tab_rect = Rect(tab_x, self.y, tab_width, self.effective_tab_height)
+            tab_rect = Rect(tab_x, self.y, tab_width, self._tab_height)
 
             is_active = (i == self._active_index)
             is_hovered = (i == self._hovered_index)
 
             if is_active:
                 text_color_hex = self._color
-                font = Font(size=self.effective_font_size, weight=700)
+                font = Font(size=self._font_size, weight=700)
             elif item.disabled:
                 text_color_hex = DesignTokens.colors.text_secondary
-                font = Font(size=self.effective_font_size, weight=400)
+                font = Font(size=self._font_size, weight=400)
             elif is_hovered:
                 text_color_hex = DesignTokens.colors.text_regular
-                font = Font(size=self.effective_font_size, weight=400)
+                font = Font(size=self._font_size, weight=400)
             else:
                 text_color_hex = DesignTokens.colors.text_regular
-                font = Font(size=self.effective_font_size, weight=400)
+                font = Font(size=self._font_size, weight=400)
 
             text_rgb = DesignTokens.colors.to_rgb(text_color_hex)
             text_color = Color.from_tuple(text_rgb)
 
-            tw, th = context.measure_text(item.label, font) if hasattr(context, 'measure_text') else (len(item.label) * self.effective_font_size * 0.6, self.effective_font_size)
+            tw, th = context.measure_text(item.label, font) if hasattr(context, 'measure_text') else (len(item.label) * self._font_size * 0.6, self._font_size)
             text_x = tab_x + (tab_width - tw) / 2
-            text_y = self.y + (self.effective_tab_height - th) / 2
+            text_y = self.y + (self._tab_height - th) / 2
             text_rect = Rect(text_x, text_y, tw, th)
             context.draw_text(item.label, text_rect, font, text_color)
 
         if 0 <= self._active_index < len(self._items):
             indicator_x = self.x + self._active_index * tab_width
-            indicator_y = self.y + self.effective_tab_height - self.effective_indicator_height
+            indicator_y = self.y + self._tab_height - self._indicator_height
             indicator_rgb = DesignTokens.colors.to_rgb(self._color)
-            indicator_rect = Rect(indicator_x, indicator_y, tab_width, self.effective_indicator_height)
+            indicator_rect = Rect(indicator_x, indicator_y, tab_width, self._indicator_height)
             context.draw_rectangle(
                 indicator_rect,
                 fill_color=Color.from_tuple(indicator_rgb),
                 border_color=None,
-                radius=self.effective_indicator_height,
+                radius=self._indicator_height,
             )
 
         border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
-        context.draw_line(self.x, self.y + self.effective_tab_height, self.x + self.width, self.y + self.effective_tab_height,
+        context.draw_line(self.x, self.y + self._tab_height, self.x + self.width, self.y + self._tab_height,
                           Color.from_tuple(border_rgb), 1)
 
     def _render_content(self, context: IGraphicsContext):

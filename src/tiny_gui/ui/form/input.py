@@ -15,33 +15,17 @@ from ...platform.text_utils import (
     find_next_cluster_boundary,
 )
 from ...theme import DesignTokens
-from ..enums import ComponentSize, InputType
+from ..enums import InputType
 from ...core.animation import AnimationController
 
 
 class Input(Component):
     """输入框组件 - 支持多种类型(text/password/textarea)，支持中文输入法，支持主题参数自定义"""
-    
-    _SIZE_CONFIG = {
-        ComponentSize.SMALL: {
-            'height': DesignTokens.size.HEIGHT_SMALL,
-            'padding_x': DesignTokens.spacing.SPACING_2,
-            'padding_y': DesignTokens.spacing.SPACING_1,
-            'font_size': DesignTokens.typography.FONT_SIZE_SM,
-        },
-        ComponentSize.DEFAULT: {
-            'height': DesignTokens.size.HEIGHT_DEFAULT,
-            'padding_x': DesignTokens.spacing.SPACING_3,
-            'padding_y': DesignTokens.spacing.SPACING_2,
-            'font_size': DesignTokens.typography.FONT_SIZE_BASE,
-        },
-        ComponentSize.LARGE: {
-            'height': DesignTokens.size.HEIGHT_LARGE,
-            'padding_x': DesignTokens.spacing.SPACING_4,
-            'padding_y': DesignTokens.spacing.SPACING_2,
-            'font_size': DesignTokens.typography.FONT_SIZE_MD,
-        },
-    }
+
+    DEFAULT_HEIGHT = DesignTokens.size.HEIGHT_DEFAULT
+    DEFAULT_PADDING_X = DesignTokens.spacing.SPACING_3
+    DEFAULT_PADDING_Y = DesignTokens.spacing.SPACING_2
+    DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_BASE
 
     @property
     def text(self) -> str:
@@ -51,15 +35,6 @@ class Input(Component):
     def text(self, value):
         self._text = value
         self._cached_content_height = 0
-        self.request_layout()
-
-    @property
-    def size(self) -> ComponentSize:
-        return self._size
-
-    @size.setter
-    def size(self, value):
-        self._size = self.convert_enum(value, ComponentSize)
         self.request_layout()
 
     @property
@@ -75,27 +50,12 @@ class Input(Component):
 
     @property
     def effective_height(self) -> int:
-        if self._config_height is not None:
-            return self._config_height
-        return self._SIZE_CONFIG[self._size]['height']
+        if self._resize_height is not None:
+            return self._resize_height
+        return self.DEFAULT_HEIGHT
 
-    @property
-    def effective_padding_x(self) -> int:
-        if self._padding_x is not None:
-            return self._padding_x
-        return self._SIZE_CONFIG[self._size]['padding_x']
 
-    @property
-    def effective_padding_y(self) -> int:
-        if self._padding_y is not None:
-            return self._padding_y
-        return self._SIZE_CONFIG[self._size]['padding_y']
 
-    @property
-    def effective_font_size(self) -> int:
-        if self._font_size is not None:
-            return self._font_size
-        return self._SIZE_CONFIG[self._size]['font_size']
 
     @property
     def border_radius(self) -> int:
@@ -165,17 +125,15 @@ class Input(Component):
         self, 
         text: str = "", 
         placeholder: str = "",
-        font_size: int = None,
+        font_size: int = DEFAULT_FONT_SIZE,
         max_length: int = 0,
         max_lines: int = 0,
         min_lines: int = 1,
         resizable: bool = False,
         on_change: Callable = None,
         input_type: Union[InputType, str] = InputType.TEXT,
-        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
-        height: int = None,
-        padding_x: int = None,
-        padding_y: int = None,
+        padding_x: int = DEFAULT_PADDING_X,
+        padding_y: int = DEFAULT_PADDING_Y,
         border_radius: int = None,
         readonly: bool = False,
         clearable: bool = False,
@@ -200,15 +158,13 @@ class Input(Component):
         self.on_change = on_change
         self.on_submit = on_submit
 
-        self._size = self.convert_enum(size, ComponentSize)
-        self._config_height = height
+        self._resize_height = None
         self._border_radius = border_radius
         self._borderless = borderless
 
         super().__init__(**kwargs)
 
         self.text = text
-        self.size = size
         self.input_type = input_type
         self.padding_x = padding_x
         self.padding_y = padding_y
@@ -337,7 +293,7 @@ class Input(Component):
         
         # 测量文本，获取每个位置的累积宽度
         if hasattr(context, 'measure_text_cumulative'):
-            font = Font(size=self.effective_font_size, weight=400)
+            font = Font(size=self._font_size, weight=400)
             cumulative_widths = context.measure_text_cumulative(text, font)
         else:
             # 降级：使用固定宽度
@@ -384,7 +340,7 @@ class Input(Component):
         self.text = new_text
     
     def _calc_line_height(self) -> int:
-        return self._line_height if self._line_height > 0 else self.effective_font_size + 2
+        return self._line_height if self._line_height > 0 else self._font_size + 2
 
     def _calc_display_lines(self) -> int:
         lines = self._get_text().split('\n') if self._get_text() else ['']
@@ -398,9 +354,9 @@ class Input(Component):
         if self.multiline:
             line_height = self._calc_line_height()
             display_lines = self._calc_display_lines()
-            auto_height = display_lines * line_height + self.effective_padding_y * 2
-            if self._config_height is not None:
-                auto_height = max(auto_height, self._config_height)
+            auto_height = display_lines * line_height + self._padding_y * 2
+            if self._resize_height is not None:
+                auto_height = max(auto_height, self._resize_height)
             return (width, auto_height)
         return (width, self.effective_height)
     
@@ -534,13 +490,13 @@ class Input(Component):
 
             if self.multiline:
                 content_height = self._get_content_height()
-                visible_height = max(self.effective_font_size, self.height - self.effective_padding_y * 2)
+                visible_height = max(self._font_size, self.height - self._padding_y * 2)
                 max_scroll_y = max(0, content_height - visible_height)
-                if rel_y < self.effective_padding_y and self.scroll_offset_y > 0:
+                if rel_y < self._padding_y and self.scroll_offset_y > 0:
                     self._auto_scroll_to_cursor = False
                     self.scroll_offset_y = max(0, self.scroll_offset_y - scroll_speed)
                     auto_scrolled = True
-                elif rel_y > self.height - self.effective_padding_y and self.scroll_offset_y < max_scroll_y:
+                elif rel_y > self.height - self._padding_y and self.scroll_offset_y < max_scroll_y:
                     self._auto_scroll_to_cursor = False
                     self.scroll_offset_y = min(max_scroll_y, self.scroll_offset_y + scroll_speed)
                     auto_scrolled = True
@@ -552,12 +508,12 @@ class Input(Component):
                         auto_scrolled = True
                 elif rel_x > self.width:
                     text_str = self._get_text()
-                    font = Font(size=self.effective_font_size, weight=400)
+                    font = Font(size=self._font_size, weight=400)
                     if hasattr(event, '_context'):
                         total_width, _ = event._context.measure_text(text_str, font)
                     else:
                         total_width = len(text_str) * 10
-                    max_scroll = max(0, total_width + self.effective_padding_x - (self.width - self.effective_padding_x))
+                    max_scroll = max(0, total_width + self._padding_x - (self.width - self._padding_x))
                     if self.scroll_offset_x < max_scroll:
                         self.scroll_offset_x = min(max_scroll, self.scroll_offset_x + scroll_speed)
                         auto_scrolled = True
@@ -650,10 +606,10 @@ class Input(Component):
         return result
 
     def _btn_size(self):
-        return max(14, self.effective_font_size)
+        return max(14, self._font_size)
 
     def _btn_margin(self):
-        return self.effective_padding_x // 2
+        return self._padding_x // 2
 
     def _hit_clear_button(self, rel_x: float, rel_y: float) -> bool:
         btn_size = self._btn_size()
@@ -720,12 +676,12 @@ class Input(Component):
             if self.hit_test(event.mouse.x, event.mouse.y):
                 delta = event.mouse.wheel_delta if hasattr(event.mouse, 'wheel_delta') else 0
                 content_height = self._get_content_height()
-                visible_height = max(self.effective_font_size, self.height - self.effective_padding_y * 2)
+                visible_height = max(self._font_size, self.height - self._padding_y * 2)
                 max_scroll_y = max(0, content_height - visible_height)
                 if max_scroll_y > 0:
                     self._auto_scroll_to_cursor = False
                     self.scroll_offset_y = max(0, min(max_scroll_y,
-                        self.scroll_offset_y - delta * self.effective_font_size // 2))
+                        self.scroll_offset_y - delta * self._font_size // 2))
                     if self._scrollbar:
                         self._scrollbar.notify_scroll_active()
                     self.request_repaint()
@@ -1090,8 +1046,8 @@ class Input(Component):
             hwnd = parent.hwnd
             context = renderer.create_measure_context(hwnd)
             try:
-                font = Font(size=self.effective_font_size, weight=400)
-                visible_width = max(1, self.width - self.effective_padding_x * 2)
+                font = Font(size=self._font_size, weight=400)
+                visible_width = max(1, self.width - self._padding_x * 2)
                 wrapped_lines = self._get_wrapped_lines(full_text, visible_width, font, context)
                 visual_line_idx, col_idx = self._get_cursor_visual_line_col(wrapped_lines)
                 if visual_line_idx <= 0:
@@ -1140,8 +1096,8 @@ class Input(Component):
             hwnd = parent.hwnd
             context = renderer.create_measure_context(hwnd)
             try:
-                font = Font(size=self.effective_font_size, weight=400)
-                visible_width = max(1, self.width - self.effective_padding_x * 2)
+                font = Font(size=self._font_size, weight=400)
+                visible_width = max(1, self.width - self._padding_x * 2)
                 wrapped_lines = self._get_wrapped_lines(full_text, visible_width, font, context)
                 visual_line_idx, col_idx = self._get_cursor_visual_line_col(wrapped_lines)
                 if visual_line_idx >= len(wrapped_lines) - 1:
@@ -1260,10 +1216,10 @@ class Input(Component):
         if not full_text:
             return 0
 
-        line_height = max(1, self._line_height) if self._line_height > 0 else self.effective_font_size + 2
-        visible_width = max(1, self.width - self.effective_padding_x * 2)
+        line_height = max(1, self._line_height) if self._line_height > 0 else self._font_size + 2
+        visible_width = max(1, self.width - self._padding_x * 2)
 
-        content_y = y - self.effective_padding_y + self.scroll_offset_y
+        content_y = y - self._padding_y + self.scroll_offset_y
         visual_line_index = max(0, int(content_y // line_height))
 
         parent = self.parent
@@ -1275,7 +1231,7 @@ class Input(Component):
             hwnd = parent.hwnd
             context = renderer.create_measure_context(hwnd)
             try:
-                font = Font(size=self.effective_font_size, weight=400)
+                font = Font(size=self._font_size, weight=400)
                 wrapped_lines = self._get_wrapped_lines(full_text, visible_width, font, context)
                 
                 if visual_line_index >= len(wrapped_lines):
@@ -1284,7 +1240,7 @@ class Input(Component):
                 wl = wrapped_lines[visual_line_index]
                 line_text = wl['text']
                 
-                click_offset = x - self.effective_padding_x + self.scroll_offset_x
+                click_offset = x - self._padding_x + self.scroll_offset_x
                 
                 if click_offset <= 0:
                     raw_pos = wl['char_start']
@@ -1316,7 +1272,7 @@ class Input(Component):
 
         line_start_pos = char_positions[visual_line_index]
         current_line = lines[visual_line_index]
-        click_offset = x - self.effective_padding_x + self.scroll_offset_x
+        click_offset = x - self._padding_x + self.scroll_offset_x
         
         if click_offset <= 0:
             return line_start_pos
@@ -1335,7 +1291,7 @@ class Input(Component):
         
         # ✅ 计算点击位置相对于文本区域的偏移（考虑 scroll_offset_x）
         # x 是相对于 TextField 的坐标，需要加上 scroll_offset_x 才能得到相对于文本的坐标
-        click_offset = x - self.effective_padding_x + self.scroll_offset_x
+        click_offset = x - self._padding_x + self.scroll_offset_x
     
         # 如果点击位置在文本开始之前
         if click_offset <= 0:
@@ -1354,7 +1310,7 @@ class Input(Component):
             context = renderer.create_measure_context(hwnd)
             try:
                 # ✅ 字体大小使用逻辑像素
-                font = Font(size=self.effective_font_size, weight=400)
+                font = Font(size=self._font_size, weight=400)
                 widths = context.measure_text_cumulative(text_str, font)
                 
                 # 遍历每个字符位置，找到点击位置落在哪个字符内部
@@ -1383,7 +1339,7 @@ class Input(Component):
     
         # 降级方案：使用固定宽度估算（逻辑像素）
         char_width = 10
-        pos = max(0, min(len(text_str), (x - self.effective_padding_x) // char_width))
+        pos = max(0, min(len(text_str), (x - self._padding_x) // char_width))
         return pos
         
     def _get_cursor_line_and_col(self) -> Tuple[int, int]:
@@ -1415,26 +1371,26 @@ class Input(Component):
         if self.multiline:
             full_text = self._get_text()
             if context and hasattr(context, 'measure_text'):
-                font = Font(size=self.effective_font_size, weight=400)
-                visible_width = max(1, self.width - self.effective_padding_x * 2)
+                font = Font(size=self._font_size, weight=400)
+                visible_width = max(1, self.width - self._padding_x * 2)
                 wrapped_lines = self._get_wrapped_lines(full_text, visible_width, font, context)
                 visual_idx, col_idx = self._get_cursor_visual_line_col(wrapped_lines)
                 if visual_idx < len(wrapped_lines):
                     current_line_text = wrapped_lines[visual_idx]['text'][:col_idx]
                     text_width, _ = context.measure_text(current_line_text, font)
-                    return self.effective_padding_x + text_width
-                return self.effective_padding_x
+                    return self._padding_x + text_width
+                return self._padding_x
             
             line_idx, col_idx = self._get_cursor_line_and_col()
             lines = full_text.split('\n') if full_text else ['']
             if line_idx < len(lines):
                 current_line_text = lines[line_idx][:col_idx]
                 if context and hasattr(context, 'measure_text'):
-                    font = Font(size=self.effective_font_size, weight=400)
+                    font = Font(size=self._font_size, weight=400)
                     text_width, _ = context.measure_text(current_line_text, font)
-                    return self.effective_padding_x + text_width
-                return self.effective_padding_x + len(current_line_text) * 10
-            return self.effective_padding_x
+                    return self._padding_x + text_width
+                return self._padding_x + len(current_line_text) * 10
+            return self._padding_x
 
         # ✅ 获取显示文本（密码模式下是圆点）
         """
@@ -1450,7 +1406,7 @@ class Input(Component):
             
         # ✅ 如果光标在开头，直接返回 padding（逻辑像素）
         if self.cursor_pos == 0:
-            return self.effective_padding_x
+            return self._padding_x
             
         # ✅ 测量光标前的显示文本宽度（密码模式下是圆点）
         display_text_before_cursor = display_text[:self.cursor_pos]
@@ -1458,9 +1414,9 @@ class Input(Component):
         # 如果有 context，使用精确测量
         if context and hasattr(context, 'measure_text'):
             # ✅ 字体大小使用逻辑像素
-            font = Font(size=self.effective_font_size, weight=400)
+            font = Font(size=self._font_size, weight=400)
             text_width, _ = context.measure_text(display_text_before_cursor, font)
-            return self.effective_padding_x + text_width
+            return self._padding_x + text_width
             
         # 获取父窗口和渲染器
         parent = self.parent
@@ -1468,7 +1424,7 @@ class Input(Component):
             parent = parent.parent
         
         if not parent or not hasattr(parent, 'renderer'):
-            return self.effective_padding_x + len(display_text_before_cursor) * 10
+            return self._padding_x + len(display_text_before_cursor) * 10
         
         renderer = parent.renderer
         hwnd = parent.hwnd
@@ -1476,9 +1432,9 @@ class Input(Component):
         # 创建测量 context
         measure_context = renderer.create_measure_context(hwnd)
         try:
-            font = Font(size=self.effective_font_size, weight=400)
+            font = Font(size=self._font_size, weight=400)
             text_width, _ = measure_context.measure_text(display_text_before_cursor, font)
-            return self.effective_padding_x + text_width
+            return self._padding_x + text_width
         finally:
             renderer.release_measure_context(hwnd, measure_context)
     
@@ -1497,14 +1453,14 @@ class Input(Component):
         display_text = self._get_display_text()
         display_text_before_cursor = display_text[:self.cursor_pos]
         
-        font = Font(size=self.effective_font_size, weight=400)
+        font = Font(size=self._font_size, weight=400)
         if hasattr(context, 'measure_text'):
             cursor_text_width, _ = context.measure_text(display_text_before_cursor, font)
         else:
             cursor_text_width = len(display_text_before_cursor) * 10
         
         # ✅ 可视区域宽度（不包含 padding）
-        visible_width = self.width - self.effective_padding_x * 2
+        visible_width = self.width - self._padding_x * 2
         
         # ✅ 计算光标在可见文本中的位置（相对于 scroll_offset_x）
         cursor_in_scroll = cursor_text_width - self.scroll_offset_x
@@ -1512,11 +1468,11 @@ class Input(Component):
         # ✅ 如果光标在左边不可见（在 scroll_offset_x 左侧）
         if cursor_in_scroll < 0:
             # 需要向左滚动，让光标可见
-            self.scroll_offset_x = max(0, cursor_text_width - self.effective_padding_x)
+            self.scroll_offset_x = max(0, cursor_text_width - self._padding_x)
         # ✅ 如果光标在右边不可见（超出 visible_width）
         elif cursor_in_scroll > visible_width:
             # 需要向右滚动，让光标可见
-            self.scroll_offset_x = cursor_text_width - visible_width + self.effective_padding_x
+            self.scroll_offset_x = cursor_text_width - visible_width + self._padding_x
         
         # ✅ 限制 scroll_offset_x 范围
         # 最大滚动 = 总显示文字宽度 - 可视宽度
@@ -1545,13 +1501,13 @@ class Input(Component):
 
                 cursor_screen_x = abs_x + cursor_relative_x - self.scroll_offset_x
 
-                font = Font(size=self.effective_font_size, weight=400)
+                font = Font(size=self._font_size, weight=400)
                 _, text_height = context.measure_text("A", font)
 
                 if self.multiline:
                     line_index, _ = self._get_cursor_line_and_col()
                     line_height = text_height + 2
-                    area_y = abs_y + self.effective_padding_y + line_index * line_height - self.scroll_offset_y
+                    area_y = abs_y + self._padding_y + line_index * line_height - self.scroll_offset_y
                     area_h = line_height
                 else:
                     vertical_offset = max(0, (self.height - text_height) // 2)
@@ -1595,14 +1551,14 @@ class Input(Component):
 
     def _hit_scrollbar(self, rel_x: float, rel_y: float) -> bool:
         sb_x = self.width - self._scrollbar.fixed_size - 3
-        sb_y = self.effective_padding_y
+        sb_y = self._padding_y
         sb_w = self._scrollbar.fixed_size
-        sb_h = self.height - self.effective_padding_y * 2
+        sb_h = self.height - self._padding_y * 2
         return sb_x <= rel_x <= sb_x + sb_w and sb_y <= rel_y <= sb_y + sb_h
 
     def _handle_scrollbar_click(self, rel_x: float, rel_y: float):
         content_height = self._get_content_height()
-        visible_height = max(self.effective_font_size, self.height - self.effective_padding_y * 2)
+        visible_height = max(self._font_size, self.height - self._padding_y * 2)
         max_scroll_y = max(0, content_height - visible_height)
         if max_scroll_y <= 0:
             return
@@ -1616,7 +1572,7 @@ class Input(Component):
             thumb_y = int(self.scroll_offset_y * (track_height - thumb_height) / max_scroll_y)
 
         sb_x = self.width - self._scrollbar.fixed_size - 3
-        sb_y = self.effective_padding_y
+        sb_y = self._padding_y
         sb_rel_y = rel_y - sb_y
 
         if 0 <= sb_rel_y < thumb_height:
@@ -1647,7 +1603,7 @@ class Input(Component):
         rel_y = event.mouse.y - abs_y
 
         content_height = self._get_content_height()
-        visible_height = max(self.effective_font_size, self.height - self.effective_padding_y * 2)
+        visible_height = max(self._font_size, self.height - self._padding_y * 2)
         max_scroll_y = max(0, content_height - visible_height)
         if max_scroll_y <= 0:
             return
@@ -1680,14 +1636,14 @@ class Input(Component):
             return
         delta_y = event.mouse.y - self._resize_start_mouse_y
         line_height = self._calc_line_height()
-        min_h = self.min_lines * line_height + self.effective_padding_y * 2
+        min_h = self.min_lines * line_height + self._padding_y * 2
         new_height = max(min_h, self._resize_start_height + delta_y)
         if self.max_lines > 0:
-            max_h = self.max_lines * line_height + self.effective_padding_y * 2
+            max_h = self.max_lines * line_height + self._padding_y * 2
             new_height = min(new_height, max_h)
         if new_height != self.height:
             self.height = new_height
-            self._config_height = new_height
+            self._resize_height = new_height
             self.request_layout()
             self.request_repaint()
 
@@ -1708,8 +1664,8 @@ class Input(Component):
         line_height = text_height + 2
         self._line_height = line_height
 
-        visible_width = max(0, self.width - self.effective_padding_x * 2)
-        visible_height = max(text_height, self.height - self.effective_padding_y * 2)
+        visible_width = max(0, self.width - self._padding_x * 2)
+        visible_height = max(text_height, self.height - self._padding_y * 2)
 
         wrapped_lines = self._get_wrapped_lines(full_text, visible_width, font, context)
         content_height = len(wrapped_lines) * line_height
@@ -1751,9 +1707,9 @@ class Input(Component):
             placeholder_color = Color.from_rgb(*placeholder_color_rgb)
             if '\n' in self.placeholder:
                 placeholder_wrapped = self._get_wrapped_lines(self.placeholder, visible_width, font, context)
-                draw_x = self.x + self.effective_padding_x
+                draw_x = self.x + self._padding_x
                 for i, pw_line in enumerate(placeholder_wrapped):
-                    line_y = self.y + self.effective_padding_y + i * line_height - self.scroll_offset_y
+                    line_y = self.y + self._padding_y + i * line_height - self.scroll_offset_y
                     if line_y + line_height <= self.y:
                         continue
                     if line_y >= self.y + self.height:
@@ -1762,16 +1718,16 @@ class Input(Component):
                     context.draw_text(pw_line['text'], line_rect, font, placeholder_color)
             else:
                 placeholder_rect = Rect(
-                    self.x + self.effective_padding_x,
-                    self.y + self.effective_padding_y,
+                    self.x + self._padding_x,
+                    self.y + self._padding_y,
                     visible_width,
                     text_height
                 )
                 context.draw_text(self.placeholder, placeholder_rect, font, placeholder_color)
         else:
-            draw_x = self.x + self.effective_padding_x
+            draw_x = self.x + self._padding_x
             for i, wrapped_line in enumerate(wrapped_lines):
-                line_y = self.y + self.effective_padding_y + i * line_height - self.scroll_offset_y
+                line_y = self.y + self._padding_y + i * line_height - self.scroll_offset_y
                 if line_y + line_height <= self.y:
                     continue
                 if line_y >= self.y + self.height:
@@ -1794,9 +1750,9 @@ class Input(Component):
                             else:
                                 before_width = len(before_sel) * 10
                                 sel_width = len(sel_text) * 10
-                            sel_x = self.x + self.effective_padding_x + before_width
-                            clip_left = self.x + self.effective_padding_x
-                            clip_right = self.x + self.width - self.effective_padding_x
+                            sel_x = self.x + self._padding_x + before_width
+                            clip_left = self.x + self._padding_x
+                            clip_right = self.x + self.width - self._padding_x
                             visible_sel_x = max(sel_x, clip_left)
                             visible_sel_w = min(sel_x + sel_width, clip_right) - visible_sel_x
                             if visible_sel_w > 0:
@@ -1821,11 +1777,11 @@ class Input(Component):
             else:
                 cursor_width = len(text_before_cursor) * 10
 
-            cursor_x = self.x + self.effective_padding_x + cursor_width
-            cursor_y = self.y + self.effective_padding_y + visual_line_idx * line_height - self.scroll_offset_y
+            cursor_x = self.x + self._padding_x + cursor_width
+            cursor_y = self.y + self._padding_y + visual_line_idx * line_height - self.scroll_offset_y
 
-            clip_left = self.x + self.effective_padding_x
-            clip_right = self.x + self.width - self.effective_padding_x
+            clip_left = self.x + self._padding_x
+            clip_right = self.x + self.width - self._padding_x
             cursor_x = max(clip_left, min(cursor_x, clip_right - 2))
 
             cursor_rect = Rect(cursor_x, cursor_y, 2, line_height)
@@ -1835,8 +1791,8 @@ class Input(Component):
     def _render_scrollbar(self, context):
         scrollbar_width = self._scrollbar.fixed_size
         scrollbar_x = self.width - scrollbar_width - 3
-        scrollbar_y = self.effective_padding_y
-        scrollbar_height = self.height - self.effective_padding_y * 2
+        scrollbar_y = self._padding_y
+        scrollbar_height = self.height - self._padding_y * 2
         self._scrollbar.set_bounds_internal(
             scrollbar_x, scrollbar_y, scrollbar_width, scrollbar_height)
         self._scrollbar.render(context)
@@ -1879,20 +1835,20 @@ class Input(Component):
         
         context.save_clip()
         context.clip_rect(
-            self.x + self.effective_padding_x,
+            self.x + self._padding_x,
             self.y,
-            max(0, self.width - self.effective_padding_x * 2),
+            max(0, self.width - self._padding_x * 2),
             self.height
         )
         
-        font = Font(size=self.effective_font_size, weight=400)
+        font = Font(size=self._font_size, weight=400)
         try:
             _, text_height = context.measure_text("A", font)
         except:
             import traceback
             print(f"[Input] measure_text 失败，使用 font_size 作为行高")
             traceback.print_exc()
-            text_height = self.effective_font_size
+            text_height = self._font_size
         vertical_offset = max(0, (self.height - text_height) // 2)
         
         if self.multiline:
@@ -1918,7 +1874,7 @@ class Input(Component):
                 placeholder_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
                 placeholder_color = Color.from_rgb(*placeholder_color_rgb)
                 
-                visible_width = max(0, self.width - self.effective_padding_x * 2)
+                visible_width = max(0, self.width - self._padding_x * 2)
                 
                 display_placeholder = self.placeholder.split('\n')[0]
                 if hasattr(context, 'measure_text'):
@@ -1930,7 +1886,7 @@ class Input(Component):
                         )
                 
                 text_rect = Rect(
-                    self.x + self.effective_padding_x,
+                    self.x + self._padding_x,
                     self.y + vertical_offset,
                     visible_width,
                     text_height
@@ -1952,12 +1908,12 @@ class Input(Component):
                 full_text = self._get_display_text()
             
             if hasattr(context, 'measure_text'):
-                font = Font(size=self.effective_font_size, weight=400)
+                font = Font(size=self._font_size, weight=400)
                 full_text_width, _ = context.measure_text(full_text, font)
             else:
                 full_text_width = len(full_text) * 10
             
-            visible_width = max(0, self.width - self.effective_padding_x * 2)
+            visible_width = max(0, self.width - self._padding_x * 2)
             
             max_scroll = max(0, full_text_width - visible_width)
             actual_scroll = min(self.scroll_offset_x, max_scroll)
@@ -1983,7 +1939,7 @@ class Input(Component):
                 
                 visible_text_before_sel = visible_text[:sel_start_in_visible]
                 
-                font = Font(size=self.effective_font_size, weight=400)
+                font = Font(size=self._font_size, weight=400)
                 if hasattr(context, 'measure_text'):
                     sel_start_offset_x, _ = context.measure_text(visible_text_before_sel, font)
                     sel_width, _ = context.measure_text(visible_sel_text, font)
@@ -1992,11 +1948,11 @@ class Input(Component):
                     sel_start_offset_x = sel_start_in_visible * char_width
                     sel_width = len(visible_sel_text) * char_width
                 
-                sel_x = self.x + self.effective_padding_x + sel_start_offset_x
+                sel_x = self.x + self._padding_x + sel_start_offset_x
                 sel_y = self.y + vertical_offset
                 
-                clip_left = self.x + self.effective_padding_x
-                clip_right = self.x + self.width - self.effective_padding_x
+                clip_left = self.x + self._padding_x
+                clip_right = self.x + self.width - self._padding_x
                 
                 visible_sel_x = max(sel_x, clip_left)
                 visible_sel_width = min(sel_x + sel_width, clip_right) - visible_sel_x
@@ -2021,7 +1977,7 @@ class Input(Component):
             text_color = Color.from_rgb(*text_color_rgb)
             
             text_rect = Rect(
-                self.x + self.effective_padding_x,
+                self.x + self._padding_x,
                 self.y + vertical_offset,
                 visible_width,
                 text_height
@@ -2040,17 +1996,17 @@ class Input(Component):
                 
                 visible_text_before_cursor = visible_text[:cursor_in_visible_text]
                 
-                font = Font(size=self.effective_font_size, weight=400)
+                font = Font(size=self._font_size, weight=400)
                 if hasattr(context, 'measure_text'):
                     cursor_offset_x, _ = context.measure_text(visible_text_before_cursor, font)
                 else:
                     cursor_offset_x = len(visible_text_before_cursor) * 10
                 
-                cursor_x = self.x + self.effective_padding_x + cursor_offset_x
+                cursor_x = self.x + self._padding_x + cursor_offset_x
                 cursor_y = self.y + vertical_offset
                 
-                clip_left = self.x + self.effective_padding_x
-                clip_right = self.x + self.width - self.effective_padding_x
+                clip_left = self.x + self._padding_x
+                clip_right = self.x + self.width - self._padding_x
                 cursor_x = max(clip_left, min(cursor_x, clip_right - 3))
                 
                 cursor_width = 3

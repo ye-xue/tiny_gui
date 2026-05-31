@@ -38,11 +38,11 @@ def test_component_mixed_reactive_static():
     text_comp = Text(text=text_signal, font_size=16)
 
     assert text_comp.text == "响应式文本"
-    assert text_comp.effective_font_size == 16
+    assert text_comp.font_size == 16
 
     set_text("更新后的文本")
     assert text_comp.text == "更新后的文本"
-    assert text_comp.effective_font_size == 16
+    assert text_comp.font_size == 16
 
 
 def test_component_cleanup():

@@ -472,7 +472,7 @@ def create_demo_window():
                             Text(text="此 Spinner 用于", font_size=11, type="info"),
                             Text(text="验证 UI 不卡顿：", font_size=11, type="info"),
                             SizedBox(height=6),
-                            Spinner(size=30, color="#409EFF"),
+                            SizedBox(width=30, height=30, child=Spinner(color="#409EFF")),
                             SizedBox(height=8),
                             Text(text="点击上方按钮后",
                                  font_size=11, type="info"),

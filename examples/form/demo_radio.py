@@ -5,7 +5,6 @@ Radio 单选按钮组件完整功能演示
 展示 RadioGroup 互斥选择、禁用、自定义颜色等效果
 """
 from tiny_gui.ui import Window, Column, Row, Text, Radio, RadioGroup, SizedBox, Divider, ListView
-from tiny_gui.ui.enums import ComponentSize
 
 
 def create_demo_window():
@@ -53,15 +52,15 @@ def create_demo_window():
 
             Text(text="3  不同尺寸", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="三种标准尺寸", type="info", font_size=12),
+            Text(text="使用 font_size 参数调整文字大小", type="info", font_size=12),
             SizedBox(height=15),
             Column(
                 children=[
-                    Radio(label="小尺寸 (Small)", value="s", size=ComponentSize.SMALL),
+                    Radio(label="小字号 (Small)", value="s", font_size=12),
                     SizedBox(height=8),
-                    Radio(label="默认尺寸 (Default)", value="d", size=ComponentSize.DEFAULT),
+                    Radio(label="默认字号 (Default)", value="d"),
                     SizedBox(height=8),
-                    Radio(label="大尺寸 (Large)", value="l", size=ComponentSize.LARGE),
+                    Radio(label="大字号 (Large)", value="l", font_size=18),
                 ],
                 spacing=5,
             ),

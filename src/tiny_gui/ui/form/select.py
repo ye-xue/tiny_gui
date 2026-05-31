@@ -9,7 +9,6 @@ from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
 from ...theme import DesignTokens
-from ..enums import ComponentSize
 
 
 class SelectOption:
@@ -87,26 +86,10 @@ class Select(Component):
         )
     """
 
-    _SIZE_CONFIG = {
-        ComponentSize.SMALL: {
-            'height': DesignTokens.size.HEIGHT_SMALL,
-            'font_size': DesignTokens.typography.FONT_SIZE_SM,
-            'item_height': 24,
-            'max_visible_items': 6,
-        },
-        ComponentSize.DEFAULT: {
-            'height': DesignTokens.size.HEIGHT_DEFAULT,
-            'font_size': DesignTokens.typography.FONT_SIZE_BASE,
-            'item_height': 30,
-            'max_visible_items': 6,
-        },
-        ComponentSize.LARGE: {
-            'height': DesignTokens.size.HEIGHT_LARGE,
-            'font_size': DesignTokens.typography.FONT_SIZE_MD,
-            'item_height': 36,
-            'max_visible_items': 6,
-        }
-    }
+    DEFAULT_HEIGHT = DesignTokens.size.HEIGHT_DEFAULT
+    DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_BASE
+    DEFAULT_ITEM_HEIGHT = 30
+    DEFAULT_MAX_VISIBLE_ITEMS = 6
 
     @property
     def value(self) -> Any:
@@ -131,14 +114,6 @@ class Select(Component):
         self.request_repaint()
 
     @property
-    def size(self) -> ComponentSize:
-        return self._size
-
-    @size.setter
-    def size(self, val: ComponentSize):
-        self._size = self.convert_enum(val, ComponentSize)
-
-    @property
     def dropdown_open(self) -> bool:
         return self._dropdown_open
 
@@ -157,13 +132,11 @@ class Select(Component):
         value: Any = None,
         placeholder: str = "请选择",
         on_change: Callable[[Any], None] = None,
-        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
         enabled: bool = True,
         color: str = DesignTokens.colors.primary,
         filterable: bool = False,
-        height: int = None,
-        font_size: int = None,
-        item_height: int = None,
+        font_size: int = DEFAULT_FONT_SIZE,
+        item_height: int = DEFAULT_ITEM_HEIGHT,
         **kwargs
     ):
         self._hovered = False
@@ -178,13 +151,11 @@ class Select(Component):
 
         super().__init__(**kwargs)
 
-        self.size = size
         self.enabled = enabled
         self.options = options
         self.value = value
         self.placeholder = placeholder
         self.color = color
-        self._custom_height = height
         self.font_size = font_size
         self.item_height = item_height
 
@@ -193,7 +164,6 @@ class Select(Component):
             self._filter_input = Input(
                 text="",
                 placeholder="输入关键字过滤...",
-                size=self._size,
                 borderless=True,
                 on_change=self._on_filter_input_change,
             )
@@ -225,11 +195,6 @@ class Select(Component):
                 result.append(SelectOption(str(opt)))
         return result
 
-    @property
-    def effective_height(self) -> int:
-        if self._custom_height is not None:
-            return self._custom_height
-        return self._SIZE_CONFIG[self._size]['height']
 
     @property
     def font_size(self) -> Optional[int]:
@@ -258,21 +223,11 @@ class Select(Component):
         self._color = val
         self.request_repaint()
 
-    @property
-    def effective_font_size(self) -> int:
-        if self._font_size is not None:
-            return self._font_size
-        return self._SIZE_CONFIG[self._size]['font_size']
 
-    @property
-    def effective_item_height(self) -> int:
-        if self._item_height is not None:
-            return self._item_height
-        return self._SIZE_CONFIG[self._size]['item_height']
 
     @property
     def max_visible_items(self) -> int:
-        return self._SIZE_CONFIG[self._size]['max_visible_items']
+        return self.DEFAULT_MAX_VISIBLE_ITEMS
 
     def _get_visible_options(self) -> List[SelectOption]:
         if self._filterable and self._filter_text:
@@ -313,11 +268,11 @@ class Select(Component):
         local_y = event.mouse.y - abs_y
 
         if self._dropdown_open:
-            filter_h = self.effective_item_height if self._filterable else 0
-            dropdown_y = self.effective_height
+            filter_h = self._item_height if self._filterable else 0
+            dropdown_y = self.DEFAULT_HEIGHT
             visible_options = self._get_visible_options()
             if local_y >= dropdown_y + filter_h:
-                item_idx = int((local_y - dropdown_y - filter_h) / self.effective_item_height)
+                item_idx = int((local_y - dropdown_y - filter_h) / self._item_height)
                 if 0 <= item_idx < len(visible_options):
                     opt = visible_options[item_idx]
                     if not opt.disabled:
@@ -329,7 +284,7 @@ class Select(Component):
             else:
                 self._close_dropdown()
         else:
-            if 0 <= local_y < self.effective_height:
+            if 0 <= local_y < self.DEFAULT_HEIGHT:
                 self._open_dropdown()
 
         self._pressed = True
@@ -348,11 +303,11 @@ class Select(Component):
         abs_x, abs_y = self.get_absolute_position()
         local_y = event.mouse.y - abs_y
 
-        filter_h = self.effective_item_height if self._filterable else 0
-        dropdown_y = self.effective_height
+        filter_h = self._item_height if self._filterable else 0
+        dropdown_y = self.DEFAULT_HEIGHT
         visible_options = self._get_visible_options()
         if local_y >= dropdown_y + filter_h:
-            item_idx = int((local_y - dropdown_y - filter_h) / self.effective_item_height)
+            item_idx = int((local_y - dropdown_y - filter_h) / self._item_height)
             if 0 <= item_idx < len(visible_options):
                 if self._hovered_index != item_idx:
                     self._hovered_index = item_idx
@@ -422,9 +377,9 @@ class Select(Component):
             self._filter_input.selection_end = -1
             abs_x, abs_y = self.get_absolute_position()
             self._filter_input.x = abs_x
-            self._filter_input.y = abs_y + self.effective_height
+            self._filter_input.y = abs_y + self.DEFAULT_HEIGHT
             self._filter_input.width = self.width
-            self._filter_input.height = self.effective_item_height
+            self._filter_input.height = self._item_height
             self._filter_input._visible = True
             if window and hasattr(window, 'focus_manager'):
                 window.focus_manager.request_focus(self._filter_input)
@@ -456,19 +411,19 @@ class Select(Component):
         if not hasattr(event, 'mouse') or not event.mouse:
             return
         abs_x, abs_y = self.get_absolute_position()
-        filter_h = self.effective_item_height if self._filterable else 0
+        filter_h = self._item_height if self._filterable else 0
         visible_options = self._get_visible_options()
         visible = min(len(visible_options), self.max_visible_items)
         if self._filterable and self._filter_text and len(visible_options) == 0:
             visible = 1
-        dropdown_height = self.effective_height + filter_h + visible * self.effective_item_height
+        dropdown_height = self.DEFAULT_HEIGHT + filter_h + visible * self._item_height
         mx, my = event.mouse.x, event.mouse.y
         if not (abs_x <= mx < abs_x + self.width and abs_y <= my < abs_y + dropdown_height):
             self._close_dropdown()
             self.request_repaint()
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        return (160, self.effective_height)
+        return (160, self.DEFAULT_HEIGHT)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         pref_w, pref_h = self.get_preferred_size()
@@ -480,7 +435,7 @@ class Select(Component):
         self._render_trigger(context)
 
     def _render_trigger(self, context: IGraphicsContext):
-        h = self.effective_height
+        h = self.DEFAULT_HEIGHT
         trigger_rect = Rect(self.x, self.y, self.width, h)
 
         if not self.enabled:
@@ -508,7 +463,7 @@ class Select(Component):
             radius=DesignTokens.border_radius.RADIUS_SM,
         )
 
-        font = Font(size=self.effective_font_size, weight=400)
+        font = Font(size=self._font_size, weight=400)
         padding_x = 10
 
         if self._selected_label:
@@ -519,8 +474,8 @@ class Select(Component):
             placeholder_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
             text_color = Color.from_tuple(placeholder_rgb)
 
-        text_rect = Rect(self.x + padding_x, self.y + (h - self.effective_font_size) / 2,
-                         self.width - padding_x * 2 - 20, self.effective_font_size)
+        text_rect = Rect(self.x + padding_x, self.y + (h - self._font_size) / 2,
+                         self.width - padding_x * 2 - 20, self._font_size)
         context.draw_text(display_text, text_rect, font, text_color)
 
         arrow_x = self.x + self.width - 22
@@ -541,13 +496,13 @@ class Select(Component):
             return
 
         abs_x, abs_y = self.get_absolute_position()
-        dropdown_y = abs_y + self.effective_height
-        filter_h = self.effective_item_height if self._filterable else 0
+        dropdown_y = abs_y + self.DEFAULT_HEIGHT
+        filter_h = self._item_height if self._filterable else 0
         visible = min(len(visible_options), self.max_visible_items)
         no_results = self._filterable and self._filter_text and len(visible_options) == 0
         if no_results:
             visible = 1
-        dropdown_height = filter_h + visible * self.effective_item_height
+        dropdown_height = filter_h + visible * self._item_height
 
         dropdown_rect = Rect(abs_x, dropdown_y, self.width, dropdown_height)
         border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
@@ -568,15 +523,15 @@ class Select(Component):
             self._filter_input.height = filter_h
             self._filter_input.render(context)
 
-        font = Font(size=self.effective_font_size, weight=400)
+        font = Font(size=self._font_size, weight=400)
         padding_x = 10
 
         for i, opt in enumerate(visible_options):
             if i >= visible:
                 break
 
-            item_y = dropdown_y + filter_h + i * self.effective_item_height
-            item_rect = Rect(abs_x + 1, item_y, self.width - 2, self.effective_item_height)
+            item_y = dropdown_y + filter_h + i * self._item_height
+            item_rect = Rect(abs_x + 1, item_y, self.width - 2, self._item_height)
 
             is_selected = (opt.value == self._value)
             is_hovered = (i == self._hovered_index)
@@ -605,13 +560,13 @@ class Select(Component):
                 text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_regular)
 
             text_color = Color.from_tuple(text_rgb)
-            text_rect = Rect(abs_x + padding_x, item_y + (self.effective_item_height - self.effective_font_size) / 2,
-                             self.width - padding_x * 2, self.effective_font_size)
+            text_rect = Rect(abs_x + padding_x, item_y + (self._item_height - self._font_size) / 2,
+                             self.width - padding_x * 2, self._font_size)
             context.draw_text(opt.label, text_rect, font, text_color)
 
             if is_selected:
                 check_x = abs_x + self.width - 22
-                check_y = item_y + self.effective_item_height / 2
+                check_y = item_y + self._item_height / 2
                 s = 4
                 check_color = Color.from_tuple(DesignTokens.colors.to_rgb(self._color))
                 context.draw_line(check_x - s, check_y, check_x - s * 0.3, check_y + s * 0.8, check_color, 1.5)
@@ -621,8 +576,8 @@ class Select(Component):
             no_result_y = dropdown_y + filter_h
             no_result_text = "无匹配结果"
             no_result_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
-            no_result_rect = Rect(abs_x + 10, no_result_y + (self.effective_item_height - self.effective_font_size) / 2,
-                                  self.width - 20, self.effective_font_size)
+            no_result_rect = Rect(abs_x + 10, no_result_y + (self._item_height - self._font_size) / 2,
+                                  self.width - 20, self._font_size)
             context.draw_text(no_result_text, no_result_rect, font, Color.from_tuple(no_result_rgb))
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
@@ -630,14 +585,14 @@ class Select(Component):
             return False
         abs_x, abs_y = self.get_absolute_position()
         if self._dropdown_open:
-            filter_h = self.effective_item_height if self._filterable else 0
+            filter_h = self._item_height if self._filterable else 0
             visible_options = self._get_visible_options()
             visible = min(len(visible_options), self.max_visible_items)
             if self._filterable and self._filter_text and len(visible_options) == 0:
                 visible = 1
-            h = self.effective_height + filter_h + visible * self.effective_item_height
+            h = self.DEFAULT_HEIGHT + filter_h + visible * self._item_height
         else:
-            h = self.effective_height
+            h = self.DEFAULT_HEIGHT
         return (abs_x <= window_mouse_x < abs_x + self.width and
                 abs_y <= window_mouse_y < abs_y + h)
 

@@ -5,7 +5,6 @@ Pagination 分页器组件完整功能演示
 展示页码导航、上一页/下一页、每页条数等效果
 """
 from tiny_gui.ui import Window, Column, Row, Text, Pagination, SizedBox, Divider, ListView
-from tiny_gui.ui.enums import ComponentSize
 
 
 def create_demo_window():
@@ -46,21 +45,21 @@ def create_demo_window():
 
             Text(text="5  不同尺寸", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="三种标准尺寸", type="info", font_size=12),
+            Text(text="使用 btn_size 和 font_size 参数调整尺寸", type="info", font_size=12),
             SizedBox(height=15),
             Column(
                 children=[
                     Text(text="小尺寸 (Small)"),
                     SizedBox(height=8),
-                    Pagination(total=100, page_size=10, size=ComponentSize.SMALL),
+                    Pagination(total=100, page_size=10, btn_size=24, font_size=12),
                     SizedBox(height=15),
                     Text(text="默认尺寸 (Default)"),
                     SizedBox(height=8),
-                    Pagination(total=100, page_size=10, size=ComponentSize.DEFAULT),
+                    Pagination(total=100, page_size=10),
                     SizedBox(height=15),
                     Text(text="大尺寸 (Large)"),
                     SizedBox(height=8),
-                    Pagination(total=100, page_size=10, size=ComponentSize.LARGE),
+                    Pagination(total=100, page_size=10, btn_size=36, font_size=16),
                 ],
                 spacing=5,
             ),

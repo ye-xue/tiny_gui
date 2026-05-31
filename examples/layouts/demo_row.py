@@ -317,9 +317,9 @@ def create_demo_window():
                             padding=8, color="#F5F7FA", border_radius=4,
                             child=Row(
                                 children=[
-                                    Button(text="新建", type="primary", height=28),
-                                    Button(text="打开", height=28),
-                                    Button(text="保存", type="success", height=28),
+                                    SizedBox(height=28, child=Button(text="新建", type="primary")),
+                                    SizedBox(height=28, child=Button(text="打开")),
+                                    SizedBox(height=28, child=Button(text="保存", type="success")),
                                 ],
                                 spacing=6,
                             ),
@@ -328,8 +328,8 @@ def create_demo_window():
                             padding=8, color="#F5F7FA", border_radius=4,
                             child=Row(
                                 children=[
-                                    Button(text="撤销", height=28),
-                                    Button(text="重做", height=28),
+                                    SizedBox(height=28, child=Button(text="撤销")),
+                                    SizedBox(height=28, child=Button(text="重做")),
                                 ],
                                 spacing=6,
                             ),
@@ -338,13 +338,13 @@ def create_demo_window():
                             padding=8, color="#F5F7FA", border_radius=4,
                             child=Row(
                                 children=[
-                                    Button(text="加粗", height=28),
-                                    Button(text="斜体", height=28),
-                                    Button(text="下划线", height=28),
+                                    SizedBox(height=28, child=Button(text="加粗")),
+                                    SizedBox(height=28, child=Button(text="斜体")),
+                                    SizedBox(height=28, child=Button(text="下划线")),
                                     SizedBox(width=10),
-                                    Button(text="左对齐", height=28),
-                                    Button(text="居中", height=28),
-                                    Button(text="右对齐", height=28),
+                                    SizedBox(height=28, child=Button(text="左对齐")),
+                                    SizedBox(height=28, child=Button(text="居中")),
+                                    SizedBox(height=28, child=Button(text="右对齐")),
                                 ],
                                 spacing=4,
                             ),

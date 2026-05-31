@@ -58,11 +58,11 @@ class TestAutoSetterBinding:
         text_comp = Text(text="Hello", font_size=size_signal)
 
         assert text_comp.font_size == 16
-        assert text_comp.effective_font_size == 16
+        assert text_comp.font_size == 16
 
         set_size(24)
         assert text_comp.font_size == 24
-        assert text_comp.effective_font_size == 24
+        assert text_comp.font_size == 24
 
     def test_multiple_signals_on_same_component(self):
         """同一组件多个属性绑定不同 Signal"""

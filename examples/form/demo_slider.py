@@ -5,7 +5,6 @@ Slider 滑块组件完整功能演示
 展示基础滑块、范围、步长、禁用、自定义颜色等效果
 """
 from tiny_gui.ui import Window, Column, Row, Text, Slider, SizedBox, Divider, ListView
-from tiny_gui.ui.enums import ComponentSize
 
 
 def create_demo_window():
@@ -82,18 +81,18 @@ def create_demo_window():
 
             Text(text="5  不同尺寸", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="三种标准尺寸", type="info", font_size=12),
+            Text(text="使用 SizedBox 包裹实现不同尺寸", type="info", font_size=12),
             SizedBox(height=15),
             Column(
                 children=[
                     Text(text="小尺寸 (Small)"),
-                    Slider(min_val=0, max_val=100, value=50, size=ComponentSize.SMALL),
+                    SizedBox(height=20, child=Slider(min_val=0, max_val=100, value=50)),
                     SizedBox(height=15),
                     Text(text="默认尺寸 (Default)"),
-                    Slider(min_val=0, max_val=100, value=50, size=ComponentSize.DEFAULT),
+                    Slider(min_val=0, max_val=100, value=50),
                     SizedBox(height=15),
                     Text(text="大尺寸 (Large)"),
-                    Slider(min_val=0, max_val=100, value=50, size=ComponentSize.LARGE),
+                    SizedBox(height=40, child=Slider(min_val=0, max_val=100, value=50)),
                 ],
                 spacing=5,
             ),

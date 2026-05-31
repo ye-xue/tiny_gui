@@ -56,7 +56,7 @@ def test_multiple_reactive_props():
 def test_mixed_reactive_static():
     a, set_a = create_signal("Mixed")
     comp = Text(text=a, font_size=16)
-    assert comp.effective_font_size == 16
+    assert comp.font_size == 16
     set_a("Changed")
     assert comp.text == "Changed"
 

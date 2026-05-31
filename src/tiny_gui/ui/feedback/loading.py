@@ -22,52 +22,40 @@ class Spinner(Component, Animatable):
     特性：
     - 与渲染帧同步，自动跳帧优化
     - 生命周期管理（on_mount/on_unmount）
-    - 可自定义大小和颜色
+    - 可自定义颜色
     - 由全局动画管理器统一管理
-    - ✅ 支持包裹子组件，loading时显示遮罩和动画
-    
+    - 支持包裹子组件，loading时显示遮罩和动画
+
+    尺寸通过 SizedBox 包裹控制（Flutter 风格）：
+        SizedBox(width=20, height=20, child=Spinner())
+
     用法：
-    # 方式1：独立使用
-    Spinner(size=20)
-    
-    # 方式2：包裹子组件（推荐）
-    Spinner(
-        child=Button(text="提交", on_click=submit),
-        loading=True,
-        size=24,
-        overlay_opacity=0.5
-    )
+        # 独立使用
+        Spinner()
+
+        # 包裹子组件（推荐）
+        Spinner(
+            child=Button(text="提交", on_click=submit),
+            loading=True,
+            overlay_opacity=0.5
+        )
     """
+
+    DEFAULT_SIZE = DesignTokens.size.AVATAR_SIZE_NORMAL
 
     def __init__(
         self,
-        size: int = None,
         color: str = None,
         line_width: int = 2,
-        # ✅ 新增：支持子组件和loading状态
         child: Component = None,
         loading: bool = False,
         overlay_opacity: float = 0.5,
         key=None):
-        """
-        初始化 Spinner 组件
-        
-        Args:
-            size: spinner直径（逻辑像素），默认使用主题值
-            color: spinner颜色，默认使用主题primary色
-            line_width: 线条宽度（逻辑像素）
-            child: ✅ 可选的子组件，loading时会被遮罩覆盖
-            loading: ✅ 是否显示加载状态（仅当有child时有效）
-            overlay_opacity: ✅ 遮罩透明度（0.0-1.0），默认0.5
-        """
         super().__init__(key=key)
         
-        # ✅ 直接设置私有属性，避免触发setter
-        self._size = size if size is not None else DesignTokens.size.AVATAR_SIZE_NORMAL
         self._color = color if color is not None else DesignTokens.colors.primary
         self.line_width = line_width
         
-        # ✅ 子组件相关
         self._child = child
         if child:
             child.parent = self
@@ -76,9 +64,8 @@ class Spinner(Component, Animatable):
 
         self._loading = False
 
-        # 动画状态
-        self._animation_frame = 0  # 当前旋转角度（0-359度）
-        self._animation_active = False  # 动画是否激活
+        self._animation_frame = 0
+        self._animation_active = False
         self._rotation_speed = 360.0
 
         self.on(
@@ -88,15 +75,6 @@ class Spinner(Component, Animatable):
 
         self.loading = loading
 
-    @property
-    def size(self) -> int:
-        return self._size
-    
-    @size.setter
-    def size(self, value: int):
-        self._size = value
-        self.request_repaint()
-    
     @property
     def color(self) -> str:
         return self._color
@@ -199,22 +177,16 @@ class Spinner(Component, Animatable):
         self._animation_frame = (self._animation_frame - delta_degrees) % 360
 
     def get_preferred_size(self) -> Tuple[int, int]:
-        """返回spinner的首选大小"""
-        # ✅ 如果有子组件，返回子组件的大小
         if self._child:
             return self._child.get_preferred_size()
-        return (self._size, self._size)
+        return (self.DEFAULT_SIZE, self.DEFAULT_SIZE)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        """布局 Spinner 组件"""
-        # ✅ 如果有子组件，先布局子组件
         if self._child:
             size = self._child.layout(constraints)
             self.width = size[0]
             self.height = size[1]
             
-            # ✅ 关键：使用set_bounds_internal避免触发mark_layout_dirty
-            # set_bounds会调用mark_layout_dirty()，导致子组件被重新布局并丢失尺寸
             self.set_bounds_internal(
                 self.offset_x,
                 self.offset_y,
@@ -225,9 +197,9 @@ class Spinner(Component, Animatable):
             return size
         else:
             final_width = max(constraints.min_width, min(
-                self._size, constraints.max_width))
+                self.DEFAULT_SIZE, constraints.max_width))
             final_height = max(constraints.min_height, min(
-                self._size, constraints.max_height))
+                self.DEFAULT_SIZE, constraints.max_height))
 
             self.set_bounds_internal(
                 self.offset_x,
@@ -250,7 +222,7 @@ class Spinner(Component, Animatable):
             overlay_color = Color(255, 255, 255, int(255 * self._overlay_opacity))
             context.draw_rectangle(overlay_rect, overlay_color)
 
-            display_size = min(self._size, self.width, self.height)
+            display_size = min(self.width, self.height)
             spinner_x = abs_x + (self.width - display_size) / 2
             spinner_y = abs_y + (self.height - display_size) / 2
             circle_rect = Rect(spinner_x, spinner_y, display_size, display_size)
@@ -260,7 +232,8 @@ class Spinner(Component, Animatable):
             context.draw_arc(circle_rect, self._animation_frame, 240,
                             color=arc_color, width=self._line_width)
         elif not self._child:
-            circle_rect = Rect(self.x, self.y, self._size, self._size)
+            display_size = min(self.width, self.height)
+            circle_rect = Rect(self.x, self.y, display_size, display_size)
             arc_color_rgb = DesignTokens.colors.to_rgb(self._color)
             arc_color = Color(*arc_color_rgb)
             context.draw_arc(circle_rect, self._animation_frame, 240,
@@ -301,12 +274,11 @@ class Loading(Spinner):
     """
 
     def __init__(self, child: Component = None, loading: bool = True,
-                 size: int = None, color: str = None, line_width: int = 2,
+                 color: str = None, line_width: int = 2,
                  overlay_opacity: float = 0.5, key=None):
         super().__init__(
             child=child,
             loading=loading,
-            size=size,
             color=color,
             line_width=line_width,
             overlay_opacity=overlay_opacity,

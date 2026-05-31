@@ -8,7 +8,7 @@ from typing import Optional, Callable, Tuple, Union
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...theme import DesignTokens
-from ..enums import ComponentType, ComponentSize
+from ..enums import ComponentType
 
 
 class Progress(Component):
@@ -28,23 +28,9 @@ class Progress(Component):
         progress = Progress(indeterminate=True)
     """
 
-    _SIZE_CONFIG = {
-        ComponentSize.SMALL: {
-            'bar_height': 6,
-            'circle_size': 60,
-            'font_size': DesignTokens.typography.FONT_SIZE_SM,
-        },
-        ComponentSize.DEFAULT: {
-            'bar_height': 10,
-            'circle_size': 80,
-            'font_size': DesignTokens.typography.FONT_SIZE_BASE,
-        },
-        ComponentSize.LARGE: {
-            'bar_height': 14,
-            'circle_size': 100,
-            'font_size': DesignTokens.typography.FONT_SIZE_MD,
-        }
-    }
+    DEFAULT_BAR_HEIGHT = 10
+    DEFAULT_CIRCLE_SIZE = 80
+    DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_BASE
 
     @property
     def value(self) -> float:
@@ -55,14 +41,6 @@ class Progress(Component):
         self._value = max(0, min(100, val))
         self.request_repaint()
 
-    @property
-    def size(self) -> ComponentSize:
-        return self._size
-
-    @size.setter
-    def size(self, val: ComponentSize):
-        self._size = self.convert_enum(val, ComponentSize)
-
     def __init__(
         self,
         value: float = 0,
@@ -70,19 +48,17 @@ class Progress(Component):
         indeterminate: bool = False,
         circle: bool = False,
         show_text: bool = False,
-        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
         color: str = DesignTokens.colors.primary,
         track_color: str = DesignTokens.colors.bg_page,
         stroke_width: int = None,
-        bar_height: int = None,
-        circle_size: int = None,
-        font_size: int = None,
+        bar_height: int = DEFAULT_BAR_HEIGHT,
+        circle_size: int = DEFAULT_CIRCLE_SIZE,
+        font_size: int = DEFAULT_FONT_SIZE,
         **kwargs
     ):
         super().__init__(**kwargs)
 
         self.value = value
-        self.size = size
         self.indeterminate = indeterminate
         self.circle = circle
         self.show_text = show_text
@@ -186,23 +162,8 @@ class Progress(Component):
         self._font_size = val
         self.request_repaint()
 
-    @property
-    def effective_bar_height(self) -> int:
-        if self._bar_height is not None:
-            return self._bar_height
-        return self._SIZE_CONFIG[self._size]['bar_height']
 
-    @property
-    def effective_circle_size(self) -> int:
-        if self._circle_size is not None:
-            return self._circle_size
-        return self._SIZE_CONFIG[self._size]['circle_size']
 
-    @property
-    def effective_font_size(self) -> int:
-        if self._font_size is not None:
-            return self._font_size
-        return self._SIZE_CONFIG[self._size]['font_size']
 
     @property
     def effective_color(self) -> str:
@@ -245,13 +206,13 @@ class Progress(Component):
 
     def get_preferred_size(self) -> Tuple[float, float]:
         if self._circle:
-            s = self.effective_circle_size
+            s = self._circle_size
             return (s, s)
         else:
             w = 200
-            h = self.effective_bar_height
+            h = self._bar_height
             if self._show_text:
-                h = max(h, self.effective_font_size + 4)
+                h = max(h, self._font_size + 4)
             return (w, h)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
@@ -267,7 +228,7 @@ class Progress(Component):
             self._render_bar(context)
 
     def _render_bar(self, context: IGraphicsContext):
-        bar_h = self.effective_bar_height
+        bar_h = self._bar_height
         bar_y = self.y + (self.height - bar_h) / 2
 
         track_rgb = DesignTokens.colors.to_rgb(self._track_color)
@@ -306,19 +267,19 @@ class Progress(Component):
 
         if self._show_text and not self._indeterminate:
             pct_text = f"{self.percentage:.0f}%"
-            font = Font(size=self.effective_font_size, weight=400)
+            font = Font(size=self._font_size, weight=400)
             text_color_hex = DesignTokens.colors.text_regular
             text_rgb = DesignTokens.colors.to_rgb(text_color_hex)
             text_color = Color.from_tuple(text_rgb)
 
-            tw, th = context.measure_text(pct_text, font) if hasattr(context, 'measure_text') else (len(pct_text) * 8, self.effective_font_size)
+            tw, th = context.measure_text(pct_text, font) if hasattr(context, 'measure_text') else (len(pct_text) * 8, self._font_size)
             text_x = self.x + self.width + DesignTokens.spacing.SPACING_2
             text_y = self.y + (self.height - th) / 2
             text_rect = Rect(text_x, text_y, tw, th)
             context.draw_text(pct_text, text_rect, font, text_color)
 
     def _render_circle(self, context: IGraphicsContext):
-        size = self.effective_circle_size
+        size = self._circle_size
         stroke = self._stroke_width or max(4, size // 10)
         cx = self.x + size / 2
         cy = self.y + size / 2

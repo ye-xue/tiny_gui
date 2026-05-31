@@ -8,23 +8,13 @@ from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...platform.text_utils import get_cluster_boundaries, snap_to_cluster_boundary
 from ...theme import DesignTokens
-from ..enums import ComponentSize, ComponentType
+from ..enums import ComponentType
 
 
 class Text(Component):
     """文本组件 - 支持选择复制"""
 
-    _SIZE_CONFIG = {
-        ComponentSize.SMALL: {
-            'font_size': DesignTokens.typography.FONT_SIZE_SM,
-        },
-        ComponentSize.DEFAULT: {
-            'font_size': DesignTokens.typography.FONT_SIZE_BASE,
-        },
-        ComponentSize.LARGE: {
-            'font_size': DesignTokens.typography.FONT_SIZE_MD,
-        }
-    }
+    DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_BASE
 
     @property
     def text(self):
@@ -39,17 +29,6 @@ class Text(Component):
         self.request_layout()  # ← 已包含 _trigger_repaint()
 
     @property
-    def size(self):
-        return self._size
-
-    @size.setter
-    def size(self, value):
-        self._size = self.convert_enum(value, ComponentSize)
-        self._measured_size = None
-        self._lines = []
-        self.request_layout()
-
-    @property
     def type(self):
         return self._type
 
@@ -58,11 +37,6 @@ class Text(Component):
         self._type = self.convert_enum(value, ComponentType)
         self.request_repaint()
 
-    @property
-    def effective_font_size(self):
-        if self._font_size is not None:
-            return self._font_size
-        return self._SIZE_CONFIG[self._size]['font_size']
 
     @property
     def font_size(self):
@@ -106,8 +80,7 @@ class Text(Component):
         self,
         text: str = "",
         type: Union[ComponentType, str] = ComponentType.DEFAULT,
-        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
-        font_size: int = None,
+        font_size: int = DEFAULT_FONT_SIZE,
         bold: bool = False,
         max_width: Optional[int] = None,
         wrap: bool = False,
@@ -121,7 +94,6 @@ class Text(Component):
 
         self.text = text
         self.type = type
-        self.size = size
         self.font_size = font_size
         self.bold = bold
         self.max_width = max_width
@@ -158,7 +130,7 @@ class Text(Component):
         使用精确测量（通过渲染器的离屏 Graphics）。
         """
         # 布局缓存：如果约束和文本都没变，直接返回缓存结果
-        cache_key = (self._text, self.effective_font_size, self._bold, self._wrap, self._max_width,
+        cache_key = (self._text, self._font_size, self._bold, self._wrap, self._max_width,
                      constraints.min_width, constraints.max_width,
                      constraints.min_height, constraints.max_height)
         if self._measured_size is not None and getattr(self, '_layout_cache_key', None) == cache_key:
@@ -195,7 +167,7 @@ class Text(Component):
                     measured_width = max_line_width + padding_x * 2
                     # 计算总高度：所有行的高度之和
                     measured_height = sum(
-                        window.renderer.measure_text(line, self._get_font())[1] if line else self.effective_font_size + 8
+                        window.renderer.measure_text(line, self._get_font())[1] if line else self._font_size + 8
                         for line in self._lines
                     ) + padding_y * 2
                 else:
@@ -250,15 +222,15 @@ class Text(Component):
         
         chinese_chars = sum(1 for c in text_str if '\u4e00' <= c <= '\u9fff')
         other_chars = len(text_str) - chinese_chars
-        estimated_width = chinese_chars * self.effective_font_size + other_chars * (self.effective_font_size * 0.6)
-        width = max(self.effective_font_size, estimated_width)
-        height = self.effective_font_size + 6
+        estimated_width = chinese_chars * self._font_size + other_chars * (self._font_size * 0.6)
+        width = max(self._font_size, estimated_width)
+        height = self._font_size + 6
         
         return (float(width), float(height))
     
     def _get_font(self) -> Font:
         """获取 Font 对象"""
-        return Font(size=self.effective_font_size, weight=700 if self.bold else 400)
+        return Font(size=self._font_size, weight=700 if self.bold else 400)
     
     def _wrap_text_with_renderer(self, renderer, text_str: str, max_width: float) -> list:
         """
@@ -354,9 +326,9 @@ class Text(Component):
 
         chinese_chars = sum(1 for c in text_str if '\u4e00' <= c <= '\u9fff')
         other_chars = len(text_str) - chinese_chars
-        estimated_width = chinese_chars * self.effective_font_size + other_chars * (self.effective_font_size * 0.6)
-        width = max(self.effective_font_size, estimated_width)
-        height = self.effective_font_size + 6
+        estimated_width = chinese_chars * self._font_size + other_chars * (self._font_size * 0.6)
+        width = max(self._font_size, estimated_width)
+        height = self._font_size + 6
         return (float(width), float(height))
 
     def _wrap_text(self, text_str: str, context: 'IGraphicsContext', max_width: float) -> list:
@@ -374,7 +346,7 @@ class Text(Component):
         if not self.wrap or not hasattr(context, 'measure_text'):
             return [text_str]
 
-        font = Font(size=self.effective_font_size, weight=700 if self.bold else 400)
+        font = Font(size=self._font_size, weight=700 if self.bold else 400)
         all_lines = []
 
         # ✅ 首先按换行符分割成段落
@@ -489,7 +461,7 @@ class Text(Component):
         if not (parent and hasattr(parent, 'hwnd') and hasattr(parent, 'renderer')):
             # 降级方案：使用固定宽度估算
             char_width = 10
-            line_height = self.effective_font_size + 8
+            line_height = self._font_size + 8
             line_idx = max(0, min(len(self._lines) - 1,
                            int((y - padding_y) / line_height)))
             click_offset = x - padding_x
@@ -503,7 +475,7 @@ class Text(Component):
             renderer = parent.renderer
 
             # ✅ 使用渲染器的离屏测量方法，避免频繁创建和销毁上下文
-            font = Font(size=self.effective_font_size, weight=700 if self.bold else 400)
+            font = Font(size=self._font_size, weight=700 if self.bold else 400)
 
             # 确定点击的是哪一行
             line_height = 0
@@ -519,7 +491,7 @@ class Text(Component):
                     _, h = renderer.measure_text(line, font)
                     line_height = h
                 else:  # 空行，使用默认行高
-                    line_height = self.effective_font_size + 8
+                    line_height = self._font_size + 8
 
                 if current_y <= y < current_y + line_height:
                     clicked_line_idx = i
@@ -835,7 +807,7 @@ class Text(Component):
         color_hex = color_map.get(self.type, DesignTokens.colors.text_regular)
 
         # ✅ 直接使用逻辑像素，渲染层自动缩放
-        font = Font(size=self.effective_font_size, weight=700 if self.bold else 400)
+        font = Font(size=self._font_size, weight=700 if self.bold else 400)
         color_rgb = DesignTokens.colors.to_rgb(color_hex)
         color_obj = Color.from_tuple(color_rgb)
 
@@ -862,7 +834,7 @@ class Text(Component):
                 if line:  # 非空行
                     _, line_height = context.measure_text(line, font)
                 else:  # 空行
-                    line_height = self.effective_font_size + 8
+                    line_height = self._font_size + 8
 
                 # 计算当前行的字符范围
                 line_start_idx = char_index
@@ -915,6 +887,6 @@ class Text(Component):
                     color_obj
                 )
             else:  # 空行，使用默认行高
-                line_height = self.effective_font_size + 8
+                line_height = self._font_size + 8
 
             current_y += line_height

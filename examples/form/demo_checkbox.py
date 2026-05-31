@@ -5,7 +5,7 @@ Checkbox 复选框组件完整功能演示
 展示选中/未选中、半选状态、禁用、自定义标签等效果
 """
 from tiny_gui.ui import Window, Column, Row, Text, Checkbox, SizedBox, Divider, ListView
-from tiny_gui.ui.enums import CheckState, ComponentSize
+from tiny_gui.ui.enums import CheckState
 
 
 def create_demo_window():
@@ -48,15 +48,15 @@ def create_demo_window():
 
             Text(text="3  不同尺寸", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="三种标准尺寸", type="info", font_size=12),
+            Text(text="使用 font_size 参数调整文字大小", type="info", font_size=12),
             SizedBox(height=15),
             Column(
                 children=[
-                    Checkbox(label="小尺寸 (Small)", checked=True, size=ComponentSize.SMALL),
+                    Checkbox(label="小字号 (Small)", checked=True, font_size=12),
                     SizedBox(height=8),
-                    Checkbox(label="默认尺寸 (Default)", checked=True, size=ComponentSize.DEFAULT),
+                    Checkbox(label="默认字号 (Default)", checked=True),
                     SizedBox(height=8),
-                    Checkbox(label="大尺寸 (Large)", checked=True, size=ComponentSize.LARGE),
+                    Checkbox(label="大字号 (Large)", checked=True, font_size=18),
                 ],
                 spacing=5,
             ),

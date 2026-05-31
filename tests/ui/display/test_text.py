@@ -3,7 +3,7 @@
 import pytest
 from tiny_gui.ui import Component, BoxConstraints
 from tiny_gui.ui.display.text import Text
-from tiny_gui.ui.enums import ComponentSize, ComponentType
+from tiny_gui.ui.enums import ComponentType
 
 
 class TestText:
@@ -12,8 +12,7 @@ class TestText:
         t = Text()
         assert t.text == ""
         assert t.type == ComponentType.DEFAULT
-        assert t.size == ComponentSize.DEFAULT
-        assert t.effective_font_size is not None
+        assert t.font_size is not None
         assert t.bold is False
         assert t.selectable is True
         assert t.max_width is None
@@ -44,34 +43,18 @@ class TestText:
         t.type = ComponentType.INFO
         assert t.type == ComponentType.INFO
 
-    def test_size_enum(self):
-        t = Text(size=ComponentSize.SMALL)
-        assert t.size == ComponentSize.SMALL
-
-    def test_size_string(self):
-        t = Text(size="large")
-        assert t.size == ComponentSize.LARGE
-
-    def test_size_setter(self):
-        t = Text()
-        t.size = ComponentSize.LARGE
-        assert t.size == ComponentSize.LARGE
-
     def test_font_size(self):
         t = Text(font_size=20)
-        assert t.effective_font_size == 20
+        assert t.font_size == 20
 
     def test_font_size_setter(self):
         t = Text()
         t._font_size = 24
-        assert t.effective_font_size == 24
+        assert t.font_size == 24
 
-    def test_font_size_from_size_config(self):
-        t = Text(size=ComponentSize.SMALL)
-        sm_font = t.effective_font_size
-        t.size = ComponentSize.LARGE
-        lg_font = t.effective_font_size
-        assert sm_font < lg_font
+    def test_default_font_size(self):
+        t = Text()
+        assert t.font_size == Text.DEFAULT_FONT_SIZE
 
     def test_bold(self):
         t = Text(bold=True)
@@ -145,23 +128,11 @@ class TestText:
         assert pref[0] >= 0
         assert pref[1] >= 0
 
-    def test_small_size(self):
-        t = Text(text="小", size=ComponentSize.SMALL)
+    def test_custom_font_size(self):
+        t = Text(text="小", font_size=12)
         constraints = BoxConstraints(0, 500, 0, 500)
         t.layout(constraints)
-        assert t.effective_font_size > 0
-
-    def test_large_size(self):
-        t = Text(text="大", size=ComponentSize.LARGE)
-        constraints = BoxConstraints(0, 500, 0, 500)
-        t.layout(constraints)
-        assert t.effective_font_size > 0
-
-    def test_all_sizes(self):
-        for cs in ComponentSize:
-            t = Text(text=cs.name, size=cs)
-            assert t.size == cs
-            assert t.effective_font_size > 0
+        assert t.font_size == 12
 
     def test_all_types(self):
         for ct in ComponentType:

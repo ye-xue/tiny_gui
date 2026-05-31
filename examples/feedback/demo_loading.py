@@ -26,9 +26,9 @@ def create_demo_window():
                 children=[
                     Column(
                         children=[
-                            Text(text="size=20", font_size=12),
+                            Text(text="SizedBox(20)", font_size=12),
                             SizedBox(height=5),
-                            Spinner(size=20),
+                            SizedBox(width=20, height=20, child=Spinner()),
                         ],
                         spacing=0,
                         cross_axis_align='center',
@@ -36,9 +36,9 @@ def create_demo_window():
                     SizedBox(width=30),
                     Column(
                         children=[
-                            Text(text="size=30", font_size=12),
+                            Text(text="SizedBox(30)", font_size=12),
                             SizedBox(height=5),
-                            Spinner(size=30),
+                            SizedBox(width=30, height=30, child=Spinner()),
                         ],
                         spacing=0,
                         cross_axis_align='center',
@@ -46,9 +46,9 @@ def create_demo_window():
                     SizedBox(width=30),
                     Column(
                         children=[
-                            Text(text="size=40", font_size=12),
+                            Text(text="SizedBox(40)", font_size=12),
                             SizedBox(height=5),
-                            Spinner(size=40),
+                            SizedBox(width=40, height=40, child=Spinner()),
                         ],
                         spacing=0,
                         cross_axis_align='center',
@@ -70,7 +70,6 @@ def create_demo_window():
                             Spinner(
                                 child=Button(text="提交", type="primary"),
                                 loading=True,
-                                size=24,
                             ),
                         ],
                         spacing=0,
@@ -83,7 +82,6 @@ def create_demo_window():
                             Spinner(
                                 child=Button(text="提交", type="primary"),
                                 loading=False,
-                                size=24,
                             ),
                         ],
                         spacing=0,
@@ -98,13 +96,13 @@ def create_demo_window():
             SizedBox(height=15),
             Row(
                 children=[
-                    Spinner(size=30, color="#409EFF"),
+                    SizedBox(width=30, height=30, child=Spinner(color="#409EFF")),
                     SizedBox(width=20),
-                    Spinner(size=30, color="#67C23A"),
+                    SizedBox(width=30, height=30, child=Spinner(color="#67C23A")),
                     SizedBox(width=20),
-                    Spinner(size=30, color="#E6A23C"),
+                    SizedBox(width=30, height=30, child=Spinner(color="#E6A23C")),
                     SizedBox(width=20),
-                    Spinner(size=30, color="#F56C6C"),
+                    SizedBox(width=30, height=30, child=Spinner(color="#F56C6C")),
                 ]
             ),
             SizedBox(height=30),
@@ -121,7 +119,7 @@ def create_demo_window():
                             SizedBox(height=5),
                             Spinner(
                                 child=Container(width=80, height=60, color="#409EFF", border_radius=4),
-                                loading=True, size=20, overlay_opacity=0.3,
+                                loading=True, overlay_opacity=0.3,
                             ),
                         ],
                         spacing=0,
@@ -134,7 +132,7 @@ def create_demo_window():
                             SizedBox(height=5),
                             Spinner(
                                 child=Container(width=80, height=60, color="#409EFF", border_radius=4),
-                                loading=True, size=20, overlay_opacity=0.5,
+                                loading=True, overlay_opacity=0.5,
                             ),
                         ],
                         spacing=0,
@@ -147,7 +145,7 @@ def create_demo_window():
                             SizedBox(height=5),
                             Spinner(
                                 child=Container(width=80, height=60, color="#409EFF", border_radius=4),
-                                loading=True, size=20, overlay_opacity=0.8,
+                                loading=True, overlay_opacity=0.8,
                             ),
                         ],
                         spacing=0,
@@ -167,7 +165,6 @@ def create_demo_window():
                         child=Button(text="点击切换加载状态", type="primary",
                                      on_click= lambda : set_loading(not loading_signal()) ),
                         loading=loading_signal,
-                        size=24,
                     ),
                     SizedBox(width=30),
                     Column(

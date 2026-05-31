@@ -8,7 +8,7 @@ from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext
 from ...platform.events import Event, EventType
 from ...theme import DesignTokens
-from ..enums import DialogType, ComponentType, ComponentSize, MainAxisAlignment
+from ..enums import DialogType, ComponentType, MainAxisAlignment
 from .modal import Modal
 
 
@@ -199,7 +199,6 @@ class Dialog(Component):
                 Button(
                     text=self._cancel_text,
                     on_click=self._handle_cancel,
-                    size=ComponentSize.DEFAULT,
                 )
             )
             footer_children.append(SizedBox(width=DesignTokens.spacing.SPACING_2))
@@ -217,7 +216,6 @@ class Dialog(Component):
                 text=self._confirm_text,
                 type=btn_type,
                 on_click=self._handle_confirm,
-                size=ComponentSize.DEFAULT,
             )
         )
 

@@ -7,7 +7,7 @@ from typing import Optional, Tuple, Union
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...theme import DesignTokens
-from ..enums import ComponentType, ComponentSize
+from ..enums import ComponentType
 
 
 class Badge(Component):
@@ -27,17 +27,7 @@ class Badge(Component):
         Badge(value=100, max=99, child=Text(text="邮件"))
     """
 
-    _SIZE_CONFIG = {
-        ComponentSize.SMALL: {
-            'font_size': DesignTokens.typography.FONT_SIZE_XS,
-        },
-        ComponentSize.DEFAULT: {
-            'font_size': DesignTokens.typography.FONT_SIZE_SM,
-        },
-        ComponentSize.LARGE: {
-            'font_size': DesignTokens.typography.FONT_SIZE_BASE,
-        }
-    }
+    DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_SM
 
     @property
     def value(self) -> int:
@@ -83,8 +73,7 @@ class Badge(Component):
         hidden: bool = False,
         child: Component = None,
         color: str = DesignTokens.colors.danger,
-        font_size: int = None,
-        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
+        font_size: int = DEFAULT_FONT_SIZE,
         **kwargs
     ):
         super().__init__(**kwargs)
@@ -92,7 +81,6 @@ class Badge(Component):
         self._max = max
         self.color = color
         self.font_size = font_size
-        self._size = self.convert_enum(size, ComponentSize)
         self.value = value
         self.dot = dot
         self.hidden = hidden
@@ -124,11 +112,6 @@ class Badge(Component):
     def effective_color(self) -> str:
         return self._color
 
-    @property
-    def effective_font_size(self) -> int:
-        if self._font_size is not None:
-            return self._font_size
-        return self._SIZE_CONFIG[self._size]['font_size']
 
     def _get_display_text(self) -> str:
         if self._dot:
@@ -182,10 +165,10 @@ class Badge(Component):
             )
         else:
             text = self._get_display_text()
-            font = Font(size=self.effective_font_size, weight=700)
+            font = Font(size=self._font_size, weight=700)
 
-            tw, th = context.measure_text(text, font) if hasattr(context, 'measure_text') else (len(text) * 7, self.effective_font_size)
-            badge_h = max(th + 4, self.effective_font_size + 4)
+            tw, th = context.measure_text(text, font) if hasattr(context, 'measure_text') else (len(text) * 7, self._font_size)
+            badge_h = max(th + 4, self._font_size + 4)
             badge_w = max(tw + 8, badge_h)
 
             cx = self.x + self.width - badge_w / 2

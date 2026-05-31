@@ -5,7 +5,6 @@ Switch 开关组件完整功能演示
 展示开关切换、标签、禁用、尺寸等效果
 """
 from tiny_gui.ui import Window, Column, Row, Text, Switch, SizedBox, Divider, ListView
-from tiny_gui.ui.enums import ComponentSize
 
 
 def create_demo_window():
@@ -88,13 +87,13 @@ def create_demo_window():
 
             Text(text="5  不同尺寸", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="三种标准尺寸", type="info", font_size=12),
+            Text(text="使用 SizedBox 包裹实现不同尺寸", type="info", font_size=12),
             SizedBox(height=15),
             Column(
                 children=[
                     Row(
                         children=[
-                            Switch(value=True, size=ComponentSize.SMALL),
+                            SizedBox(width=40, height=20, child=Switch(value=True)),
                             SizedBox(width=15),
                             Text(text="Small", font_size=12),
                         ]
@@ -102,7 +101,7 @@ def create_demo_window():
                     SizedBox(height=15),
                     Row(
                         children=[
-                            Switch(value=True, size=ComponentSize.DEFAULT),
+                            Switch(value=True),
                             SizedBox(width=15),
                             Text(text="Default"),
                         ]
@@ -110,7 +109,7 @@ def create_demo_window():
                     SizedBox(height=15),
                     Row(
                         children=[
-                            Switch(value=True, size=ComponentSize.LARGE),
+                            SizedBox(width=60, height=30, child=Switch(value=True)),
                             SizedBox(width=15),
                             Text(text="Large"),
                         ]
