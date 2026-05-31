@@ -14,7 +14,7 @@
   - [§8 帧调度与动画系统](#8-帧调度与动画系统)
   - [§9 事件处理](#9-事件处理)
   - [§10 参数三层分类原则](#10-参数三层分类原则)
-  - [§11 init_props 方法规范](#11-init_props-方法规范)
+  - [§11 属性赋值规范](#11-属性赋值规范)
   - [§12 Property 定义规范](#12-property-定义规范)
   - [§13 反馈组件的 visible 代理模式](#13-反馈组件的-visible-代理模式)
   - [§14 数据节点类的 children 默认值规范](#14-数据节点类的-children-默认值规范)
@@ -74,30 +74,28 @@
 ### 4. 响应式数据驱动
 
 - **Signal & Computed**：推荐使用 `Signal` 和 `Computed` 管理组件状态。
-- **自动订阅**：组件通过 `subscribe_reactive` 订阅数据变化，当数据更新时自动触发 `request_layout()` 或 `request_repaint()`。
+- **自动订阅**：组件的 property setter 被 `_wrap_property_setter` 自动包装，赋值时自动检测响应式值并创建订阅，数据更新时自动触发 `request_layout()` 或 `request_repaint()`。
 - **Flutter 风格布局**：每帧从根组件开始单次遍历布局，无需脏标记系统。
 
 #### 响应式属性传递规范
 
-**核心原则：组件不自行解析 callable，所有响应式绑定统一走 `init_props`。**
+**核心原则：组件不自行解析 callable，所有响应式绑定由 `_wrap_property_setter` 自动处理。**
 
-- 组件构造器中需要响应式变化的属性，**必须**通过 `init_props()` 传递，由框架的 `_setup_reactive_subscriptions` → `bind()` 统一处理。
+框架通过 `__init_subclass__` 元类机制，在组件类定义时自动包装所有带 setter 的 property。包装后的 setter 在赋值时自动检测值是否为响应式（Signal/Computed getter），如果是则创建订阅，否则直接调用原始 setter。
+
+- 组件构造器中直接对 property 赋值即可（如 `self.text = text`），无需调用额外方法。
 - 组件内部实现（如 `_get_text()`、`render()`）**不得**自行判断 `callable()` 并调用，这会导致双重解析和不可预期的行为。
 - 组件属性只接收两种值：**普通静态值**（如 `str`、`int`）或**响应式对象**（Signal/Computed getter）。不接受普通 `lambda` 作为动态值。
-- `init_props` 内部会自动区分：响应式值创建订阅并同步，非响应式值直接 `setattr` 赋值。
+- 包装后的 setter 自动区分：响应式值创建订阅并同步初始值，非响应式值直接调用原始 setter。
 
 ```python
-# ✅ 正确：text 走 init_props，框架自动处理响应式绑定
+# ✅ 正确：直接赋值，_wrap_property_setter 自动处理响应式绑定
 class Input(Component):
     def __init__(self, text="", ...):
         ...
         super().__init__(**kwargs)
-        self.init_props(text=text, ...)
-
-# ❌ 错误：直接赋值绕过响应式系统，signal getter 被当作普通函数存储
-class Input(Component):
-    def __init__(self, text="", ...):
-        self.text = text  # 如果是 signal，self.text 变成函数对象
+        self.text = text  # 如果 text 是 Signal getter，自动创建订阅
+        self.size = size  # 如果 size 是普通值，直接调用原始 setter
 
 # ❌ 错误：组件内部自行判断 callable
 def _get_text(self):
@@ -105,6 +103,23 @@ def _get_text(self):
         return str(self.text())  # 组件不应关心这个
     return str(self.text)
 ```
+
+**自动包装机制原理：**
+
+```
+__init_subclass__(cls)                        ← 类定义时自动调用
+  → 遍历 cls 所有带 setter 的 property
+  → _wrap_property_setter(cls, prop_name, prop_obj)
+    → 将原始 setter 替换为包装 setter
+    → 包装 setter 逻辑：
+      if is_reactive(value):                  ← 自动检测
+        旧绑定清理()
+        bind(self, prop=value)                ← 创建订阅 + 同步初始值
+      else:
+        原始 setter(self, value)              ← 普通值直接赋值
+```
+
+**运行时动态切换：** 包装 setter 支持运行时在静态值和响应式值之间切换（如 `comp.text = "静态"` → `comp.text = signal_getter`），旧绑定自动清理，新绑定自动创建。
 
 **Demo 代码规范：**
 
@@ -114,34 +129,37 @@ def _get_text(self):
 
 #### 严禁组件自行处理响应式订阅
 
-**核心原则：组件不得导入 `is_reactive` 或 `create_effect`，不得自行判断和创建响应式订阅。**
+**核心原则：组件不得导入 `is_reactive` 或在业务逻辑中调用 `create_effect` 处理属性绑定，不得自行判断和创建响应式订阅。**
 
-所有响应式绑定的判断和处理**必须**只由父类 `init_props()` → `_setup_reactive_subscriptions()` → `bind()` 中央管道完成。组件内部只接收最终解析后的普通值。
+所有响应式绑定的判断和处理**必须**只由框架的 `_wrap_property_setter`（在 `ui/core.py` 中）→ `bind()`（在 `core/binding.py` 中）管道自动完成。组件内部只接收最终解析后的普通值。
 
 ```
-                      ┌─── 只存在于 core/binding.py ───┐
-                      │                                 │
-init_props(options=my_signal)                          │
-  → _setup_reactive_subscriptions(kwargs)              │
-    → is_reactive(value)?  ← 只在这里做一次判断         │
-      Yes → bind(self, prop=value)  ← create_effect 订阅
-      No  → setattr(self, prop, value)  → property setter
-                      │                                 │
-                      └─────────────────────────────────┘
+                      ┌─── 框架自动处理，组件无需关心 ────┐
+                      │                                    │
+self.text = signal_getter                                 │
+  → 包装 setter 被触发（由 __init_subclass__ 自动安装）   │
+    → is_reactive(value)?  ← 只在包装 setter 中判断       │
+      Yes → 旧绑定清理()                                  │
+           bind(self, prop=value)  ← create_effect 订阅   │
+      No  → 原始 setter(self, value)  → property setter   │
+                      │                                    │
+                      └────────────────────────────────────┘
                               ↓
           组件 property setter 收到的是纯值（list / bool / str）
           无需关心它来自信号还是静态赋值
 ```
 
 ```python
-# ✅ 正确：组件零感知，响应式逻辑全在 init_props 管道中
+# ✅ 正确：组件零感知，直接赋值，响应式逻辑由包装 setter 自动处理
 class Select(Component):
     def __init__(self, options=None, value=None, **kwargs):
         super().__init__(**kwargs)
         self._selected_label = ""
         self._on_change = on_change
-        # 所有业务属性和响应式绑定统一走 init_props
-        self.init_props(options=options, value=value, placeholder=placeholder)
+        # 直接赋值，包装 setter 自动处理响应式绑定
+        self.options = options
+        self.value = value
+        self.placeholder = placeholder
 
     @options.setter
     def options(self, val):
@@ -156,7 +174,7 @@ class Select(Component):
         if is_reactive(options):              # ❌ 组件不应做这个判断
             self._options = options()
             self._raw_signal = options         # ❌ 组件不应持有信号引用
-            self.create_effect(lambda: ...)    # ❌ 组件不应调用 create_effect
+            self.create_effect(lambda: ...)    # ❌ 组件不应在属性绑定中调用 create_effect
         else:
             self._options = options
 
@@ -171,14 +189,28 @@ class Select(Component):
 | 禁止行为 | 说明 |
 |:---|:---|
 | `from ...core.reactive import is_reactive` | 组件不应导入响应式判断函数 |
-| `if is_reactive(value):` | 只有 `core/binding.py` 可以做这个判断 |
-| `self.create_effect(...)` | 只有 `core/binding.py` 可以创建响应式订阅 |
+| `if is_reactive(value):` | 只有 `ui/core.py` 的 `_wrap_property_setter` 和 `core/binding.py` 的 `bind` 可以做这个判断 |
+| `self.create_effect(...)` 用于属性绑定 | 属性绑定由框架自动处理；但 `on_mount` 中创建生命周期副作用是允许的（见下方说明） |
 | `self._raw_xxx_signal = signal` | 组件不应持有原始信号引用 |
-| `self._reactive_xxx = True` | 组件不应追踪"是否响应式"的状态 |
+| `self._reactive_xxx = True` | 普通组件不应追踪"是否响应式"的状态（控制流组件除外） |
 
-**唯一例外：控制流组件（Match / Show）**
+**`self.create_effect()` 的两种使用场景：**
 
-`Match` 和 `Show` 的直接子组件列表随响应式条件变化而**增删重建**，这是框架级的行为，不属于普通组件的属性绑定范畴。这两个组件的响应式子组件重建使用 `create_effect` 是正确的。
+| 场景 | 是否允许 | 说明 |
+|:---|:---|:---|
+| **属性绑定**（替代 `_wrap_property_setter` 的功能） | ❌ 禁止 | 框架已自动处理，组件不应重复创建 |
+| **生命周期副作用**（`on_mount` 中监听外部数据、日志等） | ✅ 允许 | `Component.create_effect()` 会自动绑定到组件生命周期，卸载时自动清理 |
+
+```python
+# ✅ 正确：on_mount 中创建生命周期副作用
+class CounterComponent(Column):
+    def on_mount(self):
+        self.create_effect(lambda: self._on_count_change())
+```
+
+**例外：控制流组件（Match / Show / Visible / ForEach）**
+
+控制流组件的直接子组件列表随响应式条件变化而**增删重建**，这是框架级的行为，不属于普通组件的属性绑定范畴。这些组件的响应式子组件重建使用 `create_effect` 是正确的。它们也使用 `self._is_reactive` 标记自身状态，这是合理的框架内部实现。
 
 ### 5. Flutter 风格两阶段约束驱动布局
 
@@ -885,73 +917,73 @@ self._enabled = enabled
 
 ---
 
-### 11. `init_props` 方法规范
+### 11. 属性赋值规范
 
-`init_props` 是基类提供的统一属性初始化入口，子类在 `super().__init__()` 之后调用。
+组件的 property setter 被 `_wrap_property_setter` 自动包装，赋值时会自动检测响应式值并创建绑定。因此组件构造器中直接对 property 赋值即可，无需调用额外方法。但仍需注意赋值顺序和特殊场景。
 
 #### 工作原理
 
-```python
-def init_props(self, **kwargs):
-    self._setup_reactive_subscriptions(kwargs)
-```
+`__init_subclass__` 在类定义时自动包装所有带 setter 的 property：
 
-- **响应式值（Signal/Computed getter）** → 创建订阅，自动同步
-- **非响应式值** → 通过 `setattr` 赋值（触发 property setter）
-- **事件处理器（`on_` 开头）** → 跳过
+- **响应式值（Signal/Computed getter）** → 包装 setter 自动创建订阅，同步初始值
+- **非响应式值** → 包装 setter 直接调用原始 setter
+- **运行时切换** → 旧绑定自动清理，新绑定自动创建
 
 #### 使用规则
 
-**1. `init_props` 只传有 property 的参数**
+**1. 只对有 property 的属性进行赋值**
 
-`init_props` 内部通过 `setattr(self, key, value)` 赋值，会触发 property setter。如果子类没有定义对应的 property，`setattr` 会直接创建实例属性（如 `self.size` 而非 `self._size`），导致后续 property 访问失败。
+赋值会触发 property setter。如果子类没有定义对应的 property，赋值会直接创建实例属性（如 `self.size` 而非 `self._size`），导致后续 property 访问失败。
 
 ```python
-# ✅ 正确：Rate 有 size property，可以传
-self.init_props(size=size)
+# ✅ 正确：Rate 有 size property，可以直接赋值
+self.size = size
 
-# ❌ 错误：Rate 没有 max property（max 与内建冲突），传了会创建 self.max 而非 self._max
-self.init_props(max=max_count, value=value)
+# ❌ 错误：Rate 没有 max property（max 与内建冲突），直接赋值会创建 self.max 而非 self._max
+self.max = max_count
 ```
 
-**2. 有依赖关系的属性不通过 `init_props` 传递**
+**2. 有依赖关系的属性需注意赋值顺序**
 
-当属性 setter 依赖其他属性时（如 `value` setter 依赖 `_max`），必须确保依赖属性先初始化。`init_props` 的参数顺序不可控，因此有依赖的属性应直接赋值：
+当属性 setter 依赖其他属性时（如 `value` setter 依赖 `_max`），必须确保依赖属性先初始化：
 
 ```python
 # ✅ 正确：先初始化 _max，再设置 _value
 self._max = builtins.max(1, max_count)
 self._value = builtins.max(0, min(value, self._max))
-self.init_props(size=size)
+self.size = size
 
 # ❌ 错误：value setter 依赖 self._max，但 max 可能还没设置
-self.init_props(value=value, max=max_count, size=size)
+self.value = value
+self.max = max_count
+self.size = size
 ```
 
-**3. setter 中有条件判断的属性不通过 `init_props` 传递**
+**3. setter 中有条件判断的属性直接赋值私有字段**
 
 当 property setter 有条件判断（如 `Tabs.active_index` 检查 `0 <= idx < len(self._items)`），在初始化阶段条件可能不满足，导致属性未被设置：
 
 ```python
 # ✅ 正确：直接赋值 _active_index
 self._active_index = active_index
-self.init_props(size=size)
+self.size = size
 
 # ❌ 错误：items 为空时，active_index=0 会被 setter 拒绝（0 < 0 为 False）
-self.init_props(active_index=active_index, size=size)
+self.active_index = active_index
+self.size = size
 ```
 
-**4. 与 Python 内建同名的参数不通过 `init_props` 传递**
+**4. 与 Python 内建同名的参数直接赋值私有字段**
 
-`max`、`min`、`type`、`id` 等参数名在 `init_props` 的 `**kwargs` 中会覆盖 Python 内建函数，导致后续代码无法调用内建：
+`max`、`min`、`type`、`id` 等参数名如果作为 property 名会覆盖 Python 内建函数，应使用私有字段存储：
 
 ```python
-# ✅ 正确：直接赋值，使用 builtins.max 避免歧义
+# ✅ 正确：直接赋值私有字段，使用 builtins.max 避免歧义
 import builtins
 self._max = builtins.max(1, max_count)
 
-# ❌ 错误：init_props 内部 max 不再是内建函数
-self.init_props(max=max(1, max_count))
+# ❌ 错误：property 名 max 覆盖内建函数
+self.max = max(1, max_count)
 ```
 
 #### 完整示例
@@ -966,15 +998,15 @@ class Rate(Component):
 
         super().__init__(**kwargs)
 
-        # 有依赖关系 & 与内建同名 → 直接赋值
+        # 有依赖关系 & 与内建同名 → 直接赋值私有字段
         import builtins
         self._max = builtins.max(1, max_count)
         self._allow_half = allow_half
         self._readonly = readonly
         self._value = builtins.max(0, min(value, self._max))
 
-        # 无依赖 & 有 property → 通过 init_props
-        self.init_props(size=size)
+        # 有 property → 直接赋值（包装 setter 自动处理响应式绑定）
+        self.size = size
 ```
 
 ### 12. Property 定义规范
@@ -1267,7 +1299,9 @@ def __init__(self, text="", type=ComponentType.DEFAULT, size=ComponentSize.DEFAU
     self._height = height
     self._font_size = font_size
     ...
-    self.init_props(text=text, type=type, size=size, ...)
+    self.text = text
+    self.type = type
+    self.size = size
 
 @property
 def effective_height(self) -> int:
@@ -1322,7 +1356,7 @@ def render(self, context):
 | 鼠标坐标 | 用 `get_absolute_position()` 计算本地坐标；**禁止修改 `event.mouse`** | §9 |
 | Enum 枚举 | 参数用 `Union[Enum, str]`，内部用 `convert_enum()` 转换，比较用枚举 | §15 + Enum 规范章 |
 | 参数三层分类 | `super().__init__(**kwargs)` 不传业务参数；`enabled` 用基类属性；样式默认 `None` | §10 |
-| init_props | 只传有 property 的参数；有依赖/条件判断/内建同名的参数直接赋值 | §11 |
+| 属性赋值 | 只对有 property 的属性赋值；有依赖/条件判断/内建同名的参数直接赋值私有字段 | §11 |
 | Property 定义 | 每个构造器参数有对应 property；setter 调用 `request_repaint()`/`request_layout()` | §12 |
 | 颜色转换 | 用 `DesignTokens.hex_to_rgb()` / `colors.to_rgb()`，禁止重复定义 `_hex_to_rgb` | §16 |
 | effective_xxx | 枚举+具体值双通道属性用 `effective_xxx` 统一出口；具体值优先；render/layout 只读 effective_xxx | §17 |
@@ -1340,8 +1374,8 @@ def render(self, context):
 | 坐标系不匹配 | `self.offset_x/offset_y` 是相对坐标，`event.mouse.x/y` 是窗口坐标，必须用 `get_absolute_position()` | §9 |
 | 硬编码颜色 | 禁止 `Color.from_rgb(64, 158, 255)`，用 `DesignTokens` | §6、§16 |
 | 平台相关代码 | 禁止 `import ctypes` 直接调用系统 API，用 `request_repaint()` | §7 |
-| init_props 传无 property 参数 | `setattr` 创建实例属性而非触发 setter → 后续 property 访问失败 | §11 |
-| init_props 覆盖内建 | `max`/`min`/`type` 覆盖 Python 内建函数 → `NameError` | §11 |
+| 对无 property 属性赋值 | 直接赋值创建实例属性而非触发 setter → 后续 property 访问失败 | §11 |
+| 内建同名参数赋值 | `max`/`min`/`type` 覆盖 Python 内建函数 → `NameError` | §11 |
 | 初始化阶段 request_repaint | `_root_window` 未初始化时调用 → `AttributeError` | §13 |
 | 重复定义 _hex_to_rgb | 使用 `DesignTokens.hex_to_rgb()`，禁止组件内重复定义 | §16 |
 | render 中直接访问枚举映射 | 应使用 `effective_xxx` 统一出口，具体值优先于枚举派生值 | §17 |
@@ -1484,22 +1518,25 @@ _SIZE_CONFIG = {
 
 ## 响应式组件内部实现规范
 
-### on_property_update 钩子
+### 属性 setter 中的缓存清理
 
-当响应式属性更新时，基类自动调用 `on_property_update(prop_name, old_value, new_value)`。子类可重写此方法处理缓存清理：
+当响应式属性更新时，property setter 负责清理缓存并触发重绘/重布局。由于 `_wrap_property_setter` 的包装机制，setter 中只需处理业务逻辑（缓存清理 + `request_repaint`/`request_layout`），无需关心值来自信号还是静态赋值。
 
 ```python
 class Text(Component):
-    def on_property_update(self, prop_name, old_value, new_value):
-        if prop_name == 'text':
+    @text.setter
+    def text(self, value):
+        if self._text != value:
+            self._text = value
             self._measured_size = None
             self._lines = []
-        super().on_property_update(prop_name, old_value, new_value)
+            self.request_layout()
 ```
 
 **规则：**
-- 必须调用 `super().on_property_update()` 确保基类逻辑（`request_repaint`/`request_layout`）正常执行
-- 只在需要清理缓存时重写，不要在 `on_property_update` 中执行副作用
+- setter 中必须检查值是否变化（`if self._xxx != value`），避免不必要的重绘
+- setter 中必须调用 `request_repaint()` 或 `request_layout()`，确保视觉更新
+- 缓存清理（如 `_measured_size = None`）应在 setter 中完成，而非单独的钩子方法
 
 ### 18. 坐标计算与渲染分离原则
 
