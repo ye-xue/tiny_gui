@@ -185,8 +185,12 @@ class Button(Component):
                 self.request_repaint()
 
     def get_preferred_size(self) -> Tuple[int, int]:
-        """按钮首选大小（逻辑像素）"""
         text_width = self._measure_text_width()
+
+        if self.only_text:
+            button_width = text_width
+            button_height = self._font_size + 4
+            return (button_width, button_height)
 
         button_width = text_width + self._padding_x * 2
 
