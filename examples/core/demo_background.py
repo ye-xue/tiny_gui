@@ -138,14 +138,16 @@ def create_demo_window():
 
     # ==================== 示例 4：任务状态查询 ====================
     status4, set_status4 = create_signal("等待操作...")
+    is_running4, set_running4 = create_signal(False)
     _task_holder2 = [None]
 
     def on_start_state():
         set_status4("任务运行中...")
+        set_running4(True)
         _task_holder2[0] = run_in_background(
             fn=lambda: (time.sleep(3), "任务结果数据")[1],
-            on_complete=lambda r: set_status4(f"完成: {r}"),
-            on_error=lambda e: set_status4(f"失败: {e}"),
+            on_complete=lambda r: (set_status4(f"完成: {r}"), set_running4(False)),
+            on_error=lambda e: (set_status4(f"失败: {e}"), set_running4(False)),
         )
 
     def on_check_state():
@@ -168,7 +170,7 @@ def create_demo_window():
         else:
             set_status4(f"状态: {cn_state} | 是否完成: {task.is_done}")
 
-    loading4 = create_computed(lambda: status4() == "任务运行中...")
+    loading4 = create_computed(lambda: is_running4())
 
     # ==================== 示例 5：CPU 密集型任务与 UI 响应性 ====================
     status5, set_status5 = create_signal("就绪")
@@ -188,16 +190,17 @@ def create_demo_window():
         set_cpu_progress(0)
         set_cpu_result("")
 
+        max_n = 500000
+
         def cpu_task(task=None):
             primes = []
-            for i in range(2, 50000):
+            for i in range(2, max_n):
                 if task and task.is_cancelled():
                     return None
                 if is_prime(i):
                     primes.append(i)
-                # 每 1000 次迭代主动让出 GIL，确保 UI 线程不会被阻塞太久
                 if i % 1000 == 0:
-                    time.sleep(0)
+                    time.sleep(0.001)
             return primes
 
         task = run_in_background(
@@ -205,7 +208,7 @@ def create_demo_window():
             on_complete=lambda primes: (
                 set_status5("完成"),
                 set_cpu_progress(100),
-                set_cpu_result(f"找到 {len(primes)} 个质数（2~49999）"),
+                set_cpu_result(f"找到 {len(primes)} 个质数（2~{max_n - 1}）"),
             ),
             on_error=lambda e: (set_status5("失败"), set_cpu_result(str(e))),
             pass_task=True,
@@ -414,7 +417,7 @@ def create_demo_window():
             # ========== 示例 5：CPU 密集型任务与 UI 响应性 ==========
             Text(text="5  CPU 密集型任务与 UI 响应性", font_size=18, bold=True),
             SizedBox(height=8),
-            Text(text="后台计算 50000 以内的所有质数。右侧 Spinner 持续旋转，",
+            Text(text="后台计算 500000 以内的所有质数。右侧 Spinner 持续旋转，",
                  type="info", font_size=12),
             Text(text="证明后台 CPU 密集计算不会阻塞 UI 渲染。",
                  type="info", font_size=12),
