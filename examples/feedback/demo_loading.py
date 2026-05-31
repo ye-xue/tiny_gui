@@ -1,10 +1,10 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """
-Spinner 加载动画组件完整功能演示
-展示独立使用、包裹子组件、不同尺寸等效果
+加载动画组件完整功能演示
+展示 Spinner、SimpleLoading、DotLoading 的独立使用、包裹子组件、不同尺寸等效果
 """
-from tiny_gui.ui import Window, Column, Row, Text, Spinner, Button, SizedBox, Divider, ListView, Container
+from tiny_gui.ui import Window, Column, Row, Text, Spinner, Button, SizedBox, Divider, ListView, Container, SimpleLoading, DotLoading
 from tiny_gui import create_signal, create_computed
 
 
@@ -180,12 +180,117 @@ def create_demo_window():
                 cross_axis_align='center',
             ),
             SizedBox(height=30),
+
+            Text(text="6  不同加载指示器", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="Spinner / SimpleLoading / DotLoading 三种风格对比", type="info", font_size=12),
+            SizedBox(height=15),
+            Row(
+                children=[
+                    Column(
+                        children=[
+                            Text(text="Spinner", font_size=13, bold=True),
+                            SizedBox(height=4),
+                            Text(text="旋转圆弧", font_size=11, type="info"),
+                            SizedBox(height=8),
+                            SizedBox(width=30, height=30, child=Spinner(color="#409EFF")),
+                        ],
+                        spacing=0,
+                        cross_axis_align='center',
+                    ),
+                    SizedBox(width=40),
+                    Column(
+                        children=[
+                            Text(text="SimpleLoading", font_size=13, bold=True),
+                            SizedBox(height=4),
+                            Text(text="闪烁方块", font_size=11, type="info"),
+                            SizedBox(height=8),
+                            SizedBox(width=30, height=30, child=SimpleLoading(color="#67C23A")),
+                        ],
+                        spacing=0,
+                        cross_axis_align='center',
+                    ),
+                    SizedBox(width=40),
+                    Column(
+                        children=[
+                            Text(text="DotLoading", font_size=13, bold=True),
+                            SizedBox(height=4),
+                            Text(text="点阵闪烁", font_size=11, type="info"),
+                            SizedBox(height=8),
+                            SizedBox(width=48, height=16, child=DotLoading(color="#E6A23C")),
+                        ],
+                        spacing=0,
+                        cross_axis_align='center',
+                    ),
+                ]
+            ),
+            SizedBox(height=20),
+            Text(text="不同颜色", font_size=14, bold=True),
+            SizedBox(height=10),
+            Row(
+                children=[
+                    Column(
+                        children=[
+                            Text(text="Spinner", font_size=11),
+                            SizedBox(height=5),
+                            Row(
+                                children=[
+                                    SizedBox(width=20, height=20, child=Spinner(color="#409EFF")),
+                                    SizedBox(width=8),
+                                    SizedBox(width=20, height=20, child=Spinner(color="#67C23A")),
+                                    SizedBox(width=8),
+                                    SizedBox(width=20, height=20, child=Spinner(color="#F56C6C")),
+                                ]
+                            ),
+                        ],
+                        spacing=0,
+                        cross_axis_align='center',
+                    ),
+                    SizedBox(width=20),
+                    Column(
+                        children=[
+                            Text(text="SimpleLoading", font_size=11),
+                            SizedBox(height=5),
+                            Row(
+                                children=[
+                                    SizedBox(width=20, height=20, child=SimpleLoading(color="#409EFF")),
+                                    SizedBox(width=8),
+                                    SizedBox(width=20, height=20, child=SimpleLoading(color="#67C23A")),
+                                    SizedBox(width=8),
+                                    SizedBox(width=20, height=20, child=SimpleLoading(color="#F56C6C")),
+                                ]
+                            ),
+                        ],
+                        spacing=0,
+                        cross_axis_align='center',
+                    ),
+                    SizedBox(width=20),
+                    Column(
+                        children=[
+                            Text(text="DotLoading", font_size=11),
+                            SizedBox(height=5),
+                            Row(
+                                children=[
+                                    SizedBox(width=48, height=16, child=DotLoading(color="#409EFF")),
+                                    SizedBox(width=8),
+                                    SizedBox(width=48, height=16, child=DotLoading(color="#67C23A")),
+                                    SizedBox(width=8),
+                                    SizedBox(width=48, height=16, child=DotLoading(color="#F56C6C")),
+                                ]
+                            ),
+                        ],
+                        spacing=0,
+                        cross_axis_align='center',
+                    ),
+                ]
+            ),
+            SizedBox(height=30),
         ],
         spacing=10
     )
 
     window = Window(
-        title="Spinner 加载动画组件完整演示",
+        title="加载动画组件完整演示",
         width=800,
         height=700,
         children=[
@@ -197,7 +302,7 @@ def create_demo_window():
 
 if __name__ == "__main__":
     print("=" * 70)
-    print("Spinner 加载动画组件完整演示")
+    print("加载动画组件完整演示")
     print("=" * 70)
     print()
     print("演示内容：")
@@ -206,6 +311,7 @@ if __name__ == "__main__":
     print("  3. 自定义颜色")
     print("  4. 不同透明度遮罩")
     print("  5. 响应式切换 loading 状态")
+    print("  6. 不同加载指示器 - Spinner / SimpleLoading / DotLoading")
     print()
     print("=" * 70)
     print()

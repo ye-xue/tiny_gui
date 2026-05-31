@@ -1,0 +1,167 @@
+"""测试 EventLoop 生命周期 & 非优先级功能"""
+
+import pytest
+import time
+import threading
+from tiny_gui.core.event_loop import (
+    EventLoop, TaskPriority, PriorityTask,
+    get_active_event_loop, _set_active_event_loop,
+)
+
+
+class TestEventLoopLifecycle:
+
+    def test_default_state(self):
+        loop = EventLoop()
+        assert loop._running is False
+        assert loop._task_queue == []
+        assert loop._platform_message_pump is None
+        assert loop._platform_wake_func is None
+        assert loop._processed_count == 0
+
+    def test_start_sets_running(self):
+        loop = EventLoop()
+        loop.start()
+        assert loop.is_running() is True
+
+    def test_stop_sets_not_running(self):
+        loop = EventLoop()
+        loop.start()
+        loop.stop()
+        assert loop.is_running() is False
+
+    def test_is_running_initial(self):
+        loop = EventLoop()
+        assert loop.is_running() is False
+
+    def test_clear_removes_all_tasks(self):
+        loop = EventLoop()
+        loop.post_event(lambda: None)
+        loop.post_event(lambda: None)
+        assert len(loop._task_queue) == 2
+        loop.clear()
+        assert len(loop._task_queue) == 0
+
+    def test_process_events_returns_count(self):
+        loop = EventLoop()
+        loop.post_event(lambda: None)
+        count = loop.process_events()
+        assert count == 1
+        assert loop._processed_count == 1
+
+    def test_process_events_respects_max_batch(self):
+        loop = EventLoop()
+        for _ in range(10):
+            loop.post_event(lambda: None)
+        count = loop.process_events(max_batch=3)
+        assert count == 3
+        remaining = loop.process_events(max_batch=10)
+        assert remaining == 7
+
+    def test_process_events_handles_callback_exception(self):
+        loop = EventLoop()
+        results = []
+        loop.post_event(lambda: (_ for _ in ()).throw(RuntimeError("boom")))
+        loop.post_event(lambda: results.append("ok"))
+        count = loop.process_events()
+        assert count == 1
+        assert results == ["ok"]
+
+    def test_process_events_empty_queue(self):
+        loop = EventLoop()
+        count = loop.process_events()
+        assert count == 0
+
+    def test_get_stats(self):
+        loop = EventLoop()
+        loop.post_event(lambda: None)
+        loop.process_events()
+        stats = loop.get_stats()
+        assert stats["processed_count"] == 1
+        assert stats["queue_size"] == 0
+        assert "is_running" in stats
+
+    def test_get_stats_with_pending(self):
+        loop = EventLoop()
+        loop.post_event(lambda: None)
+        loop.post_event(lambda: None)
+        stats = loop.get_stats()
+        assert stats["queue_size"] == 2
+
+    def test_platform_message_pump_set(self):
+        loop = EventLoop()
+        pump = lambda: None
+        wake = lambda: None
+        loop.set_platform_message_pump(pump, wake)
+        assert loop._platform_message_pump is pump
+        assert loop._platform_wake_func is wake
+
+    def test_platform_message_pump_set_no_wake(self):
+        loop = EventLoop()
+        pump = lambda: None
+        loop.set_platform_message_pump(pump)
+        assert loop._platform_message_pump is pump
+        assert loop._platform_wake_func is None
+
+    def test_post_event_calls_wake_func(self):
+        loop = EventLoop()
+        called = []
+
+        def wake():
+            called.append(True)
+
+        loop.set_platform_message_pump(lambda: None, wake)
+        loop.post_event(lambda: None)
+        assert len(called) == 1
+
+    def test_post_event_wake_func_exception_handled(self):
+        loop = EventLoop()
+
+        def bad_wake():
+            raise RuntimeError("wake error")
+
+        loop.set_platform_message_pump(lambda: None, bad_wake)
+        loop.post_event(lambda: None)
+
+
+class TestActiveEventLoop:
+
+    def test_get_active_event_loop_default_none(self):
+        assert get_active_event_loop() is None
+
+    def test_set_and_get_active_event_loop(self):
+        loop = EventLoop()
+        _set_active_event_loop(loop)
+        assert get_active_event_loop() is loop
+        _set_active_event_loop(None)
+        assert get_active_event_loop() is None
+
+
+class TestPriorityTask:
+
+    def test_priority_ordering(self):
+        a = PriorityTask(TaskPriority.HIGH, lambda: None, 10)
+        b = PriorityTask(TaskPriority.LOW, lambda: None, 5)
+        assert a < b
+
+    def test_sequence_ordering_same_priority(self):
+        a = PriorityTask(TaskPriority.NORMAL, lambda: None, 5)
+        b = PriorityTask(TaskPriority.NORMAL, lambda: None, 10)
+        assert a < b
+
+    def test_equality(self):
+        a = PriorityTask(TaskPriority.NORMAL, lambda: None, 5)
+        b = PriorityTask(TaskPriority.NORMAL, lambda: None, 5)
+        assert a == b
+
+    def test_inequality(self):
+        a = PriorityTask(TaskPriority.HIGH, lambda: None, 5)
+        b = PriorityTask(TaskPriority.LOW, lambda: None, 5)
+        assert a != b
+
+    def test_run_handles_callback_args(self):
+        results = []
+        loop = EventLoop()
+        loop.post_event(lambda: results.append("done"))
+        loop.process_events()
+        assert results == ["done"]

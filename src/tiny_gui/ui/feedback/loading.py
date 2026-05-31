@@ -47,6 +47,7 @@ class Spinner(Component, Animatable):
         self,
         color: str = None,
         line_width: int = 2,
+        size: int = None,
         child: Component = None,
         loading: bool = False,
         overlay_opacity: float = 0.5,
@@ -55,6 +56,7 @@ class Spinner(Component, Animatable):
         
         self._color = color if color is not None else DesignTokens.colors.primary
         self.line_width = line_width
+        self._size = size if size is not None else self.DEFAULT_SIZE
         
         self._child = child
         if child:
@@ -120,6 +122,15 @@ class Spinner(Component, Animatable):
     def line_width(self, value: int):
         self._line_width = value
         self.request_repaint()
+
+    @property
+    def size(self) -> int:
+        return self._size
+
+    @size.setter
+    def size(self, value: int):
+        self._size = value
+        self.request_repaint()
     
     @property
     def child(self) -> Optional[Component]:
@@ -179,7 +190,7 @@ class Spinner(Component, Animatable):
     def get_preferred_size(self) -> Tuple[int, int]:
         if self._child:
             return self._child.get_preferred_size()
-        return (self.DEFAULT_SIZE, self.DEFAULT_SIZE)
+        return (self._size, self._size)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         if self._child:
@@ -197,9 +208,9 @@ class Spinner(Component, Animatable):
             return size
         else:
             final_width = max(constraints.min_width, min(
-                self.DEFAULT_SIZE, constraints.max_width))
+                self._size, constraints.max_width))
             final_height = max(constraints.min_height, min(
-                self.DEFAULT_SIZE, constraints.max_height))
+                self._size, constraints.max_height))
 
             self.set_bounds_internal(
                 self.offset_x,
@@ -222,7 +233,7 @@ class Spinner(Component, Animatable):
             overlay_color = Color(255, 255, 255, int(255 * self._overlay_opacity))
             context.draw_rectangle(overlay_rect, overlay_color)
 
-            display_size = min(self.width, self.height)
+            display_size = min(self._size, min(self.width, self.height))
             spinner_x = abs_x + (self.width - display_size) / 2
             spinner_y = abs_y + (self.height - display_size) / 2
             circle_rect = Rect(spinner_x, spinner_y, display_size, display_size)
@@ -275,12 +286,14 @@ class Loading(Spinner):
 
     def __init__(self, child: Component = None, loading: bool = True,
                  color: str = None, line_width: int = 2,
+                 size: int = None,
                  overlay_opacity: float = 0.5, key=None):
         super().__init__(
             child=child,
             loading=loading,
             color=color,
             line_width=line_width,
+            size=size,
             overlay_opacity=overlay_opacity,
             key=key
         )

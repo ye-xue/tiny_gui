@@ -802,3 +802,264 @@ class TestAnimation:
         frame = AnimationFrame(timestamp=0, delta_time=0.5)
         ctrl.on_animation_frame(frame)
         assert anim.value == "#7f7f7f"
+
+
+# ==================== 补充：AnimationController 边界测试 ====================
+
+
+def test_duration_zero_value_is_one():
+    """duration=0 时 value 返回 1.0"""
+    ctrl = AnimationController(duration=0)
+    assert ctrl.value == 1.0
+
+
+def test_duration_negative_value_is_one():
+    """duration 为负数时 value 返回 1.0"""
+    ctrl = AnimationController(duration=-1.0)
+    assert ctrl.value == 1.0
+
+
+def test_listener_exception_does_not_block_others():
+    """一个 listener 抛异常，其余 listener 仍被调用"""
+    ctrl = AnimationController(duration=1.0)
+    called = []
+    ctrl.add_listener(lambda: called.append("first"))
+    ctrl.add_listener(lambda: (_ for _ in ()).throw(RuntimeError("boom")))
+    ctrl.add_listener(lambda: called.append("third"))
+    ctrl.forward()
+    assert called == ["first", "third"]
+
+
+def test_stop_does_not_trigger_on_end():
+    """stop() 设 _completed=True 但不触发 on_end 回调"""
+    ended = []
+    ctrl = AnimationController(duration=1.0, on_end=lambda: ended.append(True))
+    ctrl.forward()
+    ctrl.stop()
+    assert ctrl.is_completed is True
+    assert ended == []
+
+
+def test_forward_triggers_listeners():
+    """forward() 调用 _notify_listeners()"""
+    ctrl = AnimationController(duration=1.0)
+    called = []
+    ctrl.add_listener(lambda: called.append(True))
+    ctrl.forward()
+    assert len(called) == 1
+
+
+def test_reverse_triggers_listeners():
+    """reverse() 调用 _notify_listeners()"""
+    ctrl = AnimationController(duration=1.0)
+    called = []
+    ctrl.add_listener(lambda: called.append(True))
+    ctrl.reverse()
+    assert len(called) == 1
+
+
+def test_forward_triggers_on_start():
+    """forward() 触发 on_start 回调"""
+    started = []
+    ctrl = AnimationController(duration=1.0, on_start=lambda: started.append(True))
+    ctrl.forward()
+    assert len(started) == 1
+
+
+def test_reverse_triggers_on_start():
+    """reverse() 触发 on_start 回调"""
+    started = []
+    ctrl = AnimationController(duration=1.0, on_start=lambda: started.append(True))
+    ctrl.reverse()
+    assert len(started) == 1
+
+
+# ==================== 补充：Animatable 基类测试 ====================
+
+
+def test_animatable_default_is_not_active():
+    """Animatable 基类默认 is_animation_active 返回 False"""
+    a = Animatable()
+    assert a.is_animation_active() is False
+
+
+def test_animatable_default_on_frame():
+    """Animatable 基类 on_animation_frame 为空操作"""
+    a = Animatable()
+    frame = AnimationFrame(timestamp=0, delta_time=0.016)
+    a.on_animation_frame(frame)
+
+
+# ==================== 补充：CubicBezierCurve 测试 ====================
+
+
+def test_cubic_bezier_intermediate_values():
+    """CubicBezierCurve 中间值的合理性"""
+    c = CubicBezierCurve(0.4, 0.0, 0.2, 1.0)
+    v025 = c.transform(0.25)
+    v075 = c.transform(0.75)
+    assert 0 < v025 < 1
+    assert 0 < v075 < 1
+    assert v025 < v075
+
+
+def test_cubic_bezier_custom_params():
+    """CubicBezierCurve 自定义参数的中间值"""
+    c = CubicBezierCurve(0.7, 0.0, 1.0, 1.0)
+    mid = c.transform(0.5)
+    assert 0 <= mid <= 1
+
+
+# ==================== 补充：ColorTween 非法格式测试 ====================
+
+
+def test_color_tween_invalid_format():
+    """ColorTween 不支持的颜色格式抛出 ValueError"""
+    with pytest.raises(ValueError):
+        ColorTween._parse_color(123)
+    with pytest.raises(ValueError):
+        ColorTween._parse_color((255, 255, 255, 0))
+    with pytest.raises(ValueError):
+        ColorTween._parse_color("#FFF")
+
+
+# ==================== 补充：AnimationManager perf / 异常隔离测试 ====================
+
+
+def test_process_frame_animatable_exception_does_not_block():
+    """一个 Animatable 抛异常，其余仍继续执行"""
+    am = AnimationManager()
+    am._is_running = True
+
+    class _CrashingAnimatable(Animatable):
+        def is_animation_active(self):
+            return True
+
+        def on_animation_frame(self, frame):
+            raise RuntimeError("boom")
+
+    good = _MockAnimatable("good", active=True)
+    crashing = _CrashingAnimatable()
+    am.register(good)
+    am.register(crashing)
+    am._process_frame(0.016)
+    assert good.frame_count == 1
+
+
+def test_process_frame_records_perf_stats():
+    """_process_frame 在 window 存在时记录 perf_stats"""
+    am = AnimationManager()
+    am._is_running = True
+    window = _MockWindow()
+    am.set_window(window)
+    anim = _MockAnimatable("test", active=True)
+    am.register(anim)
+    am._process_frame(0.016)
+    assert window.perf_stats.record_animation_frame.called
+
+
+def test_frame_interval_after_set_fps():
+    """set_target_fps 后 _frame_interval 正确更新"""
+    am = AnimationManager()
+    am.set_target_fps(30)
+    assert am._frame_interval == 1.0 / 30
+
+
+# ==================== 补充：CurvedAnimation / Animation dispose 测试 ====================
+
+
+def test_curved_animation_dispose():
+    """CurvedAnimation.dispose() 移除父级 listener 并清空自身"""
+    ctrl = AnimationController(duration=1.0)
+    curved = CurvedAnimation(ctrl, LinearCurve())
+    assert len(ctrl._listeners) == 1
+    curved.dispose()
+    assert len(ctrl._listeners) == 0
+    assert len(curved._listeners) == 0
+
+
+def test_animation_dispose():
+    """Animation.dispose() 移除父级 listener 并清空自身"""
+    ctrl = AnimationController(duration=1.0)
+    curved = CurvedAnimation(ctrl, LinearCurve())
+    anim = Tween(0.0, 100.0).animate(curved)
+    assert len(curved._listeners) == 1
+    anim.dispose()
+    assert len(curved._listeners) == 0
+    assert len(anim._listeners) == 0
+
+
+def test_curved_animation_duplicate_listener():
+    """CurvedAnimation 重复添加同一 listener 不生效"""
+    ctrl = AnimationController(duration=1.0)
+    curved = CurvedAnimation(ctrl, LinearCurve())
+    called = []
+    cb = lambda: called.append(True)
+    curved.add_listener(cb)
+    curved.add_listener(cb)
+    ctrl.forward()
+    frame = AnimationFrame(timestamp=0, delta_time=0.1)
+    ctrl.on_animation_frame(frame)
+    assert len(called) == 1
+
+
+def test_animation_duplicate_listener():
+    """Animation 重复添加同一 listener 不生效"""
+    ctrl = AnimationController(duration=1.0)
+    curved = CurvedAnimation(ctrl, LinearCurve())
+    anim = Tween(0.0, 100.0).animate(curved)
+    called = []
+    cb = lambda: called.append(True)
+    anim.add_listener(cb)
+    anim.add_listener(cb)
+    ctrl.forward()
+    frame = AnimationFrame(timestamp=0, delta_time=0.1)
+    ctrl.on_animation_frame(frame)
+    assert len(called) == 1
+
+
+def test_animation_is_completed_falls_back():
+    """Animation.is_completed 当父级无 is_completed 时返回 False"""
+    ctrl = AnimationController(duration=1.0)
+    curved = CurvedAnimation(ctrl, LinearCurve())
+    anim = Animation(Tween(0.0, 100.0), curved)
+    assert anim.is_completed is False
+    ctrl.forward()
+    frame = AnimationFrame(timestamp=0, delta_time=1.0)
+    ctrl.on_animation_frame(frame)
+    assert anim.is_completed is True
+
+
+# ==================== 补充：动画组边界测试 ====================
+
+
+def test_parallel_group_on_frame_when_inactive():
+    """不活跃的 ParallelAnimationGroup 忽略帧"""
+    c1 = AnimationController(duration=1.0)
+    group = ParallelAnimationGroup([c1])
+    frame = AnimationFrame(timestamp=0, delta_time=1.0)
+    group.on_animation_frame(frame)
+    assert c1._elapsed == 0
+
+
+def test_sequential_group_on_frame_when_inactive():
+    """不活跃的 SequentialAnimationGroup 忽略帧"""
+    c1 = AnimationController(duration=1.0)
+    group = SequentialAnimationGroup([c1])
+    frame = AnimationFrame(timestamp=0, delta_time=1.0)
+    group.on_animation_frame(frame)
+    assert c1._elapsed == 0
+
+
+def test_sequential_group_reset_sets_current_index():
+    """SequentialAnimationGroup.reset() 重置 _current_index 为 0"""
+    c1 = AnimationController(duration=0.5)
+    c2 = AnimationController(duration=0.5)
+    group = SequentialAnimationGroup([c1, c2])
+    group.start()
+    frame = AnimationFrame(timestamp=0, delta_time=0.5)
+    group.on_animation_frame(frame)
+    assert group._current_index == 1
+    group.reset()
+    assert group._current_index == 0
+    assert group.is_completed is False

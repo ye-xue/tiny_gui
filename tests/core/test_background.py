@@ -240,3 +240,184 @@ def test_daemon_thread():
     task2 = run_in_background(fn=lambda: time.sleep(10), daemon=False)
     assert task2._thread.daemon is False
     task2.cancel()
+
+
+# ==================== BackgroundTask 状态机边界测试 ====================
+
+
+def test_pending_initial_state():
+    """PENDING 初始状态"""
+    task = BackgroundTask()
+    assert task.state == BackgroundTask.PENDING
+    assert task.is_done is False
+    assert task._thread is None
+    assert task._cancel_event.is_set() is False
+
+
+def test_cancel_pending_task():
+    """PENDING 状态下 cancel() 直接跳到 CANCELLED"""
+    task = BackgroundTask()
+    task.cancel()
+    assert task.state == BackgroundTask.CANCELLED
+    assert task.is_done is True
+
+
+def test_cancel_idempotent_on_completed():
+    """已 COMPLETED 的任务 cancel 无副作用"""
+    loop = EventLoop()
+    task = run_in_background(fn=lambda: 42, event_loop=loop)
+    time.sleep(0.1)
+    assert task.state == BackgroundTask.COMPLETED
+    task.cancel()
+    assert task.state == BackgroundTask.COMPLETED
+
+
+def test_cancel_idempotent_on_failed():
+    """已 FAILED 的任务 cancel 无副作用"""
+    loop = EventLoop()
+    task = run_in_background(fn=lambda: 1 / 0, event_loop=loop)
+    time.sleep(0.1)
+    assert task.state == BackgroundTask.FAILED
+    task.cancel()
+    assert task.state == BackgroundTask.FAILED
+
+
+def test_cancel_idempotent_on_cancelled():
+    """已 CANCELLED 的任务 cancel 无副作用"""
+    loop = EventLoop()
+
+    def loop_fn(task):
+        for _ in range(100):
+            if task.is_cancelled():
+                return None
+            time.sleep(0.05)
+
+    task = run_in_background(
+        fn=lambda t: loop_fn(t),
+        event_loop=loop,
+        pass_task=True,
+    )
+
+    time.sleep(0.1)
+    assert task.state == BackgroundTask.RUNNING
+    task.cancel()
+    time.sleep(0.5)
+    assert task.state == BackgroundTask.CANCELLED
+    task.cancel()
+    assert task.state == BackgroundTask.CANCELLED
+
+
+def test_error_property_before_failure():
+    """未失败时 task.error 返回 None"""
+    task = run_in_background(fn=lambda: time.sleep(5))
+    assert task.error is None
+    task.cancel()
+
+
+def test_exception_then_cancelled_race():
+    """后台函数中途检查 is_cancelled 并抛异常 — 应标记为 CANCELLED"""
+    loop = EventLoop()
+    results = []
+
+    def race_fn(task):
+        task._cancel_event.set()
+        raise ValueError("should be swallowed")
+
+    task = run_in_background(
+        fn=lambda t: race_fn(t),
+        on_complete=lambda r: results.append(r),
+        event_loop=loop,
+        pass_task=True,
+    )
+
+    time.sleep(0.1)
+    assert task.state == BackgroundTask.CANCELLED
+    loop.process_events()
+    assert results == []
+
+
+def test_on_complete_callback_throws():
+    """on_complete 回调抛异常不崩溃"""
+    loop = EventLoop()
+
+    def bad_callback(result):
+        raise RuntimeError("callback boom")
+
+    task = run_in_background(
+        fn=lambda: 42,
+        on_complete=bad_callback,
+        event_loop=loop,
+    )
+
+    time.sleep(0.1)
+    assert task.state == BackgroundTask.COMPLETED
+    assert task.result == 42
+
+    loop.process_events()
+
+
+def test_on_error_callback_throws():
+    """on_error 回调抛异常不崩溃"""
+    loop = EventLoop()
+
+    def bad_error_callback(err):
+        raise RuntimeError("error callback boom")
+
+    task = run_in_background(
+        fn=lambda: 1 / 0,
+        on_error=bad_error_callback,
+        event_loop=loop,
+    )
+
+    time.sleep(0.1)
+    assert task.state == BackgroundTask.FAILED
+
+    loop.process_events()
+
+
+def test_fallback_to_global_event_loop():
+    """无 event_loop 且无 active loop 时回退到全局 event_loop"""
+    from tiny_gui.core.event_loop import event_loop as global_loop
+    results = []
+
+    task = run_in_background(
+        fn=lambda: "fallback",
+        on_complete=lambda r: results.append(r),
+    )
+
+    time.sleep(0.1)
+    assert task.state == BackgroundTask.COMPLETED
+
+    global_loop.process_events()
+    assert results == ["fallback"]
+
+
+def test_pass_task_with_exception():
+    """pass_task=True 且后台函数抛异常"""
+    loop = EventLoop()
+    errors = []
+
+    def bad_with_task(task):
+        assert isinstance(task, BackgroundTask)
+        raise ValueError("task error")
+
+    task = run_in_background(
+        fn=lambda t: bad_with_task(t),
+        on_error=lambda e: errors.append(str(e)),
+        event_loop=loop,
+        pass_task=True,
+    )
+
+    time.sleep(0.1)
+    assert task.state == BackgroundTask.FAILED
+    assert isinstance(task.error, ValueError)
+
+    loop.process_events()
+    assert errors == ["task error"]
+
+
+def test_thread_attribute_exists():
+    """_thread 属性为 threading.Thread 实例"""
+    task = run_in_background(fn=lambda: 42)
+    assert isinstance(task._thread, threading.Thread)
+    task._thread.join(timeout=0.5)

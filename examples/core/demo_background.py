@@ -23,7 +23,7 @@ from tiny_gui import (
 )
 from tiny_gui.ui import (
     Window, Column, Row, Text, Button, SizedBox, Divider,
-    ListView, Container, Spinner, Progress
+    ListView, Container, Spinner, Progress, SimpleLoading, DotLoading
 )
 from tiny_gui.ui.enums import ComponentType
 
@@ -469,16 +469,48 @@ def create_demo_window():
                         children=[
                             Text(text="UI 响应性", font_size=12, bold=True),
                             SizedBox(height=4),
-                            Text(text="此 Spinner 用于", font_size=11, type="info"),
+                            Text(text="这些加载指示器用于", font_size=11, type="info"),
                             Text(text="验证 UI 不卡顿：", font_size=11, type="info"),
                             SizedBox(height=6),
-                            SizedBox(width=30, height=30, child=Spinner(color="#409EFF")),
+                            Row(
+                                spacing=12,
+                                cross_axis_align='center',
+                                children=[
+                                    Column(
+                                        children=[
+                                            Text(text="Spinner", font_size=10),
+                                            SizedBox(height=4),
+                                            SizedBox(width=24, height=24, child=Spinner(color="#409EFF")),
+                                        ],
+                                        spacing=0,
+                                        cross_axis_align='center',
+                                    ),
+                                    Column(
+                                        children=[
+                                            Text(text="Simple", font_size=10),
+                                            SizedBox(height=4),
+                                            SizedBox(width=24, height=24, child=SimpleLoading(color="#67C23A")),
+                                        ],
+                                        spacing=0,
+                                        cross_axis_align='center',
+                                    ),
+                                    Column(
+                                        children=[
+                                            Text(text="Dot", font_size=10),
+                                            SizedBox(height=4),
+                                            SizedBox(width=48, height=16, child=DotLoading(color="#E6A23C")),
+                                        ],
+                                        spacing=0,
+                                        cross_axis_align='center',
+                                    ),
+                                ],
+                            ),
                             SizedBox(height=8),
                             Text(text="点击上方按钮后",
                                  font_size=11, type="info"),
-                            Text(text="观察此轮是否",
+                            Text(text="观察加载动画是否",
                                  font_size=11, type="info"),
-                            Text(text="仍在流畅旋转",
+                            Text(text="仍在流畅运行",
                                  font_size=11, type="info"),
                         ],
                         spacing=1,

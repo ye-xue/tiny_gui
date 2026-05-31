@@ -98,7 +98,7 @@ class SimpleLoading(Component):
             rect,
             fill_color=fill_color,
             border_color=None,
-            radius=size
+            radius=size / 2
         )
 
 
@@ -131,7 +131,7 @@ class DotLoading(Component):
         window = self.get_root_window()
         if window and hasattr(window, 'animation_manager'):
             self._animation_active = True
-            window.animation_manager.register_pending(self)
+            window.animation_manager.register(self)
     
     def get_preferred_size(self):
         return (self.DEFAULT_SIZE, self.dot_size * 2)
@@ -180,7 +180,7 @@ class DotLoading(Component):
             adjusted_color = tuple(int(c * opacity) for c in color_rgb)
             
             dot_x = self.x + i * spacing + (spacing - self.dot_size) / 2
-            dot_y = self.y
+            dot_y = self.y + (self.height - self.dot_size) / 2
             
             rect = Rect(dot_x, dot_y, self.dot_size, self.dot_size)
             fill_color = Color.from_tuple(adjusted_color)
@@ -189,5 +189,5 @@ class DotLoading(Component):
                 rect,
                 fill_color=fill_color,
                 border_color=None,
-                radius=self.dot_size
+                radius=dot_radius
             )
