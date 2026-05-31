@@ -36,15 +36,15 @@ def create_demo_window():
 
             Text(text="2  头像尺寸", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="使用 SizedBox 包裹实现不同尺寸", type="info", font_size=12),
+            Text(text="通过 size 参数控制头像大小", type="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
-                    SizedBox(width=32, height=32, child=Avatar(text="S")),
+                    Avatar(text="S", size=32),
                     SizedBox(width=15),
                     Avatar(text="M"),
                     SizedBox(width=15),
-                    SizedBox(width=48, height=48, child=Avatar(text="L")),
+                    Avatar(text="L", size=48),
                 ]
             ),
             SizedBox(height=30),
@@ -89,17 +89,17 @@ def create_demo_window():
             SizedBox(height=15),
             Row(
                 children=[
-                    SizedBox(width=32, height=32, child=Avatar(text="U", color="#409EFF")),
+                    Avatar(text="U", color="#409EFF", size=32),
                     SizedBox(width=10),
-                    SizedBox(width=32, height=32, child=Avatar(text="S", color="#67C23A", circle=False)),
+                    Avatar(text="S", color="#67C23A", circle=False, size=32),
                     SizedBox(width=10),
                     Avatar(text="E", color="#E6A23C"),
                     SizedBox(width=10),
                     Avatar(text="R", color="#F56C6C", circle=False),
                     SizedBox(width=10),
-                    SizedBox(width=48, height=48, child=Avatar(text="小", color="#909399")),
+                    Avatar(text="小", color="#909399", size=48),
                     SizedBox(width=10),
-                    SizedBox(width=48, height=48, child=Avatar(text="大", color="#9B59B6", circle=False)),
+                    Avatar(text="大", color="#9B59B6", circle=False, size=48),
                 ]
             ),
             SizedBox(height=30),

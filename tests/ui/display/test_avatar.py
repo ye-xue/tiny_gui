@@ -13,8 +13,12 @@ class TestAvatar:
         assert a.text == "U"
 
     def test_custom_size(self):
-        a = Avatar(text="S")
-        assert Avatar.DEFAULT_SIZE == Avatar.DEFAULT_SIZE
+        a = Avatar(text="S", size=48)
+        assert a.size == 48
+
+    def test_default_size_value(self):
+        a = Avatar(text="U")
+        assert a.size == Avatar.DEFAULT_SIZE
 
     def test_circle(self):
         a = Avatar(text="U", circle=True)
@@ -32,6 +36,13 @@ class TestAvatar:
         assert h > 0
         assert w == h
 
+    def test_layout_with_size_param(self):
+        a = Avatar(text="L", size=48)
+        constraints = BoxConstraints(0, 500, 0, 500)
+        w, h = a.layout(constraints)
+        assert w == 48
+        assert h == 48
+
     def test_layout_with_sized_box(self):
         a = SizedBox(width=48, height=48, child=Avatar(text="L"))
         constraints = BoxConstraints(0, 500, 0, 500)
@@ -44,6 +55,7 @@ class TestAvatar:
         a.text = "B"
         assert a.text == "B"
 
-    def test_default_size(self):
+    def test_size_setter(self):
         a = Avatar(text="U")
-        assert Avatar.DEFAULT_SIZE == Avatar.DEFAULT_SIZE
+        a.size = 48
+        assert a.size == 48

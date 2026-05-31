@@ -18,12 +18,11 @@ class Avatar(Component):
     - 支持图片头像
     - 支持圆形/方形
     - 支持自定义颜色
-
-    尺寸通过 SizedBox 包裹控制（Flutter 风格）：
-        SizedBox(width=48, height=48, child=Avatar(text="张三"))
+    - 支持通过 size 参数控制尺寸
 
     用法：
         Avatar(text="张三")
+        Avatar(text="张三", size=48)
         Avatar(src="avatar.png")
     """
 
@@ -48,6 +47,15 @@ class Avatar(Component):
         self._src = value
         self.request_repaint()
 
+    @property
+    def size(self) -> int:
+        return self._size
+
+    @size.setter
+    def size(self, value: int):
+        self._size = value
+        self.request_layout()
+
     def __init__(
         self,
         text: str = "",
@@ -55,6 +63,7 @@ class Avatar(Component):
         color: str = DesignTokens.colors.primary,
         text_color: str = '#ffffff',
         circle: bool = True,
+        size: int = DEFAULT_SIZE,
         font_size: int = DEFAULT_FONT_SIZE,
         **kwargs
     ):
@@ -65,6 +74,7 @@ class Avatar(Component):
         self.color = color
         self.text_color = text_color
         self.circle = circle
+        self.size = size
         self.font_size = font_size
 
     @property
@@ -106,17 +116,17 @@ class Avatar(Component):
 
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        s = self.DEFAULT_SIZE
+        s = self._size
         return (s, s)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        s = self.DEFAULT_SIZE
+        s = self._size
         self.width = max(constraints.min_width, min(s, constraints.max_width))
         self.height = max(constraints.min_height, min(s, constraints.max_height))
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        s = self.DEFAULT_SIZE
+        s = min(self.width, self.height)
         radius = s / 2 if self._circle else DesignTokens.border_radius.RADIUS_SM
 
         if self._src:
