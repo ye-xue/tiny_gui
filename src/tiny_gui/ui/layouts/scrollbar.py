@@ -68,6 +68,7 @@ class Scrollbar(Component):
         self._auto_visible = False
         self._last_scroll_time = 0.0
         self._opacity = 1.0
+        self._auto_hide_timer_id = None
 
         from ...platform.events import EventType
         self.on(EventType.MOUSE_DOWN, self._on_mouse_down)
@@ -113,22 +114,47 @@ class Scrollbar(Component):
             return self._auto_visible or self.hovered or self.track_hovered or self.is_dragging
         return False
 
+    def _start_auto_hide_timer(self):
+        if self._auto_hide_timer_id is not None:
+            return
+        window = self.get_root_window()
+        if window and hasattr(window, 'timer_manager'):
+            self._auto_hide_timer_id = window.timer_manager.set_interval(
+                self._on_auto_hide_timer,
+                50
+            )
+
+    def _stop_auto_hide_timer(self):
+        if self._auto_hide_timer_id is not None:
+            window = self.get_root_window()
+            if window and hasattr(window, 'timer_manager'):
+                window.timer_manager.kill_timer(self._auto_hide_timer_id)
+            self._auto_hide_timer_id = None
+
+    def _on_auto_hide_timer(self):
+        if self._mode != ScrollbarMode.AUTO or not self._auto_visible:
+            self._stop_auto_hide_timer()
+            return
+
+        elapsed = time.time() - self._last_scroll_time
+        if elapsed > self.AUTO_HIDE_DELAY:
+            self._auto_visible = False
+            self._opacity = 0.0
+            self._stop_auto_hide_timer()
+            self.request_repaint()
+        elif elapsed > self.AUTO_HIDE_DELAY * 0.6:
+            self._opacity = max(0.0, 1.0 - (elapsed - self.AUTO_HIDE_DELAY * 0.6) / (self.AUTO_HIDE_DELAY * 0.4))
+            self.request_repaint()
+
     def notify_scroll_active(self):
         if self._mode == ScrollbarMode.AUTO:
             self._auto_visible = True
             self._last_scroll_time = time.time()
             self._opacity = 1.0
+            self._start_auto_hide_timer()
 
     def _check_auto_hide(self):
-        if self._mode == ScrollbarMode.AUTO and self._auto_visible:
-            elapsed = time.time() - self._last_scroll_time
-            if elapsed > self.AUTO_HIDE_DELAY:
-                self._auto_visible = False
-                self._opacity = 0.0
-                self.request_repaint()
-            elif elapsed > self.AUTO_HIDE_DELAY * 0.6:
-                self._opacity = max(0.0, 1.0 - (elapsed - self.AUTO_HIDE_DELAY * 0.6) / (self.AUTO_HIDE_DELAY * 0.4))
-                self.request_repaint()
+        pass
 
     def get_preferred_size(self) -> tuple:
         if self._orientation == ScrollDirection.VERTICAL:
