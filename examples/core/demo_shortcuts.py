@@ -5,9 +5,9 @@ Shortcut / Shortcuts / Actions 快捷键系统完整演示
 
 演示内容：
 1. 基本快捷键绑定 - Shortcut + Shortcuts + Actions
-2. 多组快捷键 - Ctrl+S 保存、Ctrl+Z 撤销、Escape 取消
-3. 快捷键字符串形式 - "ctrl+s" vs Shortcut(ctrl=True, key="S")
-4. 实际应用 - 文本编辑器快捷键
+2. 快捷键字符串形式 - "ctrl+s" vs Shortcut(ctrl=True, key="S")
+3. 实际应用 - 文本编辑器快捷键
+4. 文件对话框 + 快捷键 - Ctrl+O / Ctrl+D / Ctrl+S
 
 组件树层级：Actions(外层) → Shortcuts(内层) → Content
 Shortcuts 沿组件树向上查找 Actions 执行回调
@@ -19,14 +19,14 @@ from tiny_gui.ui import (
     Shortcut, Shortcuts, Actions,
 )
 from tiny_gui.ui.enums import ComponentType, ScrollbarMode
+from tiny_gui.core import create_signal
 
 
-# 全局 Console 实例
 _console = None
+_window = None
 
 
 def _log(msg: str, type=None):
-    """写入日志到 Console"""
     global _console
     if _console:
         _console.write(text=msg, type=type or ComponentType.DEFAULT)
@@ -43,6 +43,19 @@ def create_demo_window():
         border_radius=4,
     )
     _console.write(text="按下快捷键试试...", type=ComponentType.INFO)
+
+    result_text, set_result_text = create_signal("等待操作...")
+
+    def _get_wm():
+        return None
+
+    def _find_wm(widget):
+        parent = widget.parent if hasattr(widget, 'parent') else None
+        while parent:
+            if hasattr(parent, 'wm'):
+                return parent.wm
+            parent = parent.parent
+        return None
 
     # ===== Action 回调 =====
     def on_save():
@@ -65,6 +78,86 @@ def create_demo_window():
 
     def on_paste():
         _log("[Ctrl+V] 粘贴", ComponentType.SUCCESS)
+
+    def on_open_file():
+        _log("[Ctrl+O] 打开文件对话框", ComponentType.PRIMARY)
+        if _window and _window.wm:
+            path = _window.wm.open_file_dialog(title="打开文件")
+            if path:
+                _log(f"[Ctrl+O] 选择了文件: {path}", ComponentType.SUCCESS)
+                set_result_text(f"选择了文件: {path}")
+            else:
+                _log("[Ctrl+O] 取消了选择", ComponentType.WARNING)
+                set_result_text("取消了选择")
+
+    def on_open_folder():
+        _log("[Ctrl+D] 打开文件夹对话框", ComponentType.PRIMARY)
+        if _window and _window.wm:
+            path = _window.wm.open_folder_dialog(title="选择文件夹")
+            if path:
+                _log(f"[Ctrl+D] 选择了文件夹: {path}", ComponentType.SUCCESS)
+                set_result_text(f"选择了文件夹: {path}")
+            else:
+                _log("[Ctrl+D] 取消了选择", ComponentType.WARNING)
+                set_result_text("取消了选择")
+
+    def on_save_as():
+        _log("[Ctrl+Shift+S] 另存为", ComponentType.PRIMARY)
+        if _window and _window.wm:
+            path = _window.wm.save_file_dialog(title="保存文件")
+            if path:
+                _log(f"[Ctrl+Shift+S] 保存到: {path}", ComponentType.SUCCESS)
+                set_result_text(f"保存到: {path}")
+            else:
+                _log("[Ctrl+Shift+S] 取消了保存", ComponentType.WARNING)
+                set_result_text("取消了保存")
+
+    # ===== 文件对话框按钮回调 =====
+    def _on_open_file_btn():
+        _log("[按钮] 打开文件", ComponentType.PRIMARY)
+        if _window and _window.wm:
+            path = _window.wm.open_file_dialog(title="打开文件")
+            if path:
+                _log(f"[按钮] 选择了文件: {path}", ComponentType.SUCCESS)
+                set_result_text(f"选择了文件: {path}")
+            else:
+                _log("[按钮] 取消了选择", ComponentType.WARNING)
+                set_result_text("取消了选择")
+
+    def _on_open_files_btn():
+        _log("[按钮] 多文件选择", ComponentType.PRIMARY)
+        if _window and _window.wm:
+            paths = _window.wm.open_file_dialog(title="选择多个文件", multi_select=True)
+            if paths:
+                _log(f"[按钮] 选择了 {len(paths)} 个文件", ComponentType.SUCCESS)
+                for p in paths:
+                    _log(f"  - {p}", ComponentType.INFO)
+                set_result_text(f"选择了 {len(paths)} 个文件")
+            else:
+                _log("[按钮] 取消了选择", ComponentType.WARNING)
+                set_result_text("取消了选择")
+
+    def _on_open_folder_btn():
+        _log("[按钮] 选择文件夹", ComponentType.PRIMARY)
+        if _window and _window.wm:
+            path = _window.wm.open_folder_dialog(title="选择文件夹")
+            if path:
+                _log(f"[按钮] 选择了文件夹: {path}", ComponentType.SUCCESS)
+                set_result_text(f"选择了文件夹: {path}")
+            else:
+                _log("[按钮] 取消了选择", ComponentType.WARNING)
+                set_result_text("取消了选择")
+
+    def _on_save_file_btn():
+        _log("[按钮] 保存文件", ComponentType.PRIMARY)
+        if _window and _window.wm:
+            path = _window.wm.save_file_dialog(title="保存文件")
+            if path:
+                _log(f"[按钮] 保存到: {path}", ComponentType.SUCCESS)
+                set_result_text(f"保存到: {path}")
+            else:
+                _log("[按钮] 取消了保存", ComponentType.WARNING)
+                set_result_text("取消了保存")
 
     content = Column(
         children=[
@@ -156,7 +249,7 @@ def create_demo_window():
             ),
             SizedBox(height=30),
 
-            # ===== 3. 实际应用 =====
+            # ===== 3. 实际应用 - 文本编辑器快捷键 =====
             Text(text="3  实际应用 - 文本编辑器快捷键", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="点击窗口获取焦点，然后按下快捷键", type="info", font_size=12),
@@ -197,6 +290,43 @@ def create_demo_window():
             ),
             SizedBox(height=30),
 
+            # ===== 4. 文件对话框 + 快捷键 =====
+            Text(text="4  文件对话框 + 快捷键", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="快捷键与文件对话框的组合应用", type="info", font_size=12),
+            SizedBox(height=15),
+            Container(
+                padding=15, color="#F5F7FA", border_radius=8,
+                border_color="#DCDFE6", border_width=1,
+                child=Column(
+                    children=[
+                        Row(
+                            children=[
+                                Button(text="打开文件 (Ctrl+O)", on_click=_on_open_file_btn, type="primary"),
+                                SizedBox(width=10),
+                                Button(text="多文件 (Ctrl+Shift+O)", on_click=_on_open_files_btn),
+                            ],
+                            spacing=10,
+                        ),
+                        SizedBox(height=10),
+                        Row(
+                            children=[
+                                Button(text="选择文件夹 (Ctrl+D)", on_click=_on_open_folder_btn, type="info"),
+                                SizedBox(width=10),
+                                Button(text="保存文件 (Ctrl+Shift+S)", on_click=_on_save_file_btn, type="success"),
+                            ],
+                            spacing=10,
+                        ),
+                        SizedBox(height=15),
+                        Text(text="操作结果：", font_size=14, bold=True),
+                        SizedBox(height=5),
+                        Text(text=result_text, font_size=12, selectable=True),
+                    ],
+                    spacing=0,
+                ),
+            ),
+            SizedBox(height=30),
+
             # ===== 参数总结 =====
             Text(text="参数总结", font_size=18, bold=True),
             SizedBox(height=10),
@@ -230,8 +360,6 @@ def create_demo_window():
         spacing=0,
     )
 
-    # 正确的组件树层级：Actions(外层) → Shortcuts(内层) → Content
-    # Shortcuts 拦截按键后沿 parent 向上查找 Actions 执行回调
     shortcuts = Shortcuts(
         shortcuts={
             Shortcut(key="ctrl+s"): 'save',
@@ -241,6 +369,10 @@ def create_demo_window():
             Shortcut(key="delete"): 'delete',
             Shortcut(key="ctrl+c"): 'copy',
             Shortcut(key="ctrl+v"): 'paste',
+            Shortcut(key="ctrl+o"): 'open_file',
+            Shortcut(ctrl=True, shift=True, key="O"): 'open_files',
+            Shortcut(key="ctrl+d"): 'open_folder',
+            Shortcut(ctrl=True, shift=True, key="S"): 'save_as',
         },
         child=ListView(padding=20, child=content),
     )
@@ -254,6 +386,10 @@ def create_demo_window():
             'delete': on_delete,
             'copy': on_copy,
             'paste': on_paste,
+            'open_file': on_open_file,
+            'open_files': on_open_file,
+            'open_folder': on_open_folder,
+            'save_as': on_save_as,
         },
         child=shortcuts,
     )
@@ -264,6 +400,9 @@ def create_demo_window():
         height=900,
         children=[actions],
     )
+
+    global _window
+    _window = window
 
     return window
 
@@ -276,6 +415,7 @@ if __name__ == "__main__":
     print("  1. 基本快捷键绑定")
     print("  2. Shortcut 构造方式")
     print("  3. 实际应用 - 文本编辑器快捷键")
+    print("  4. 文件对话框 + 快捷键")
     print()
     print("  提示：点击窗口获取焦点后按快捷键")
     print("=" * 60)

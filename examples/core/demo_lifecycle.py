@@ -1,10 +1,12 @@
 """
 组件生命周期示例
 
-展示如何使用 on_mount() 和 on_unmount() 生命周期钩子
+展示：
+1. on_mount / on_unmount / before_mount 生命周期钩子
+2. 响应式系统与生命周期的自动集成（create_effect 自动清理）
 """
 
-
+from tiny_gui import DesignTokens
 from tiny_gui.ui import Window, Column, Row, SizedBox, Text, Button, Show
 from tiny_gui.core import create_signal, create_computed
 
@@ -12,37 +14,33 @@ from tiny_gui.core import create_signal, create_computed
 class TimerComponent(Text):
     """
     定时器组件示例
-    
+
     演示如何在 on_mount 中启动定时器，在 on_unmount 中停止
     """
-    
+
     def __init__(self, **kwargs):
         super().__init__(text="Timer: 0", **kwargs)
         self.counter = 0
         self._timer_id = None
-    
+
     def on_mount(self):
-        """组件挂载时启动定时器"""
         print(f"[TimerComponent] Mounted - 启动定时器")
-        
+
         from tiny_gui.core import timer_manager
-        
+
         def on_tick():
             self.counter += 1
             self.text = f"Timer: {self.counter}"
             self.request_repaint()
-            
-            # 继续设置下一个定时器
+
             if self._is_mounted:
                 self._timer_id = timer_manager.set_timer(on_tick, 1000)
-        
-        # 启动第一个定时器
+
         self._timer_id = timer_manager.set_timer(on_tick, 1000)
-    
+
     def on_unmount(self):
-        """组件卸载时停止定时器"""
         print(f"[TimerComponent] Unmounted - 停止定时器 (counter={self.counter})")
-        
+
         if self._timer_id:
             from tiny_gui.core import timer_manager
             timer_manager.kill_timer(self._timer_id)
@@ -52,94 +50,133 @@ class TimerComponent(Text):
 class ConnectionComponent(Text):
     """
     模拟外部连接组件
-    
+
     演示如何管理外部资源（如WebSocket、API连接等）
     """
-    
+
     def __init__(self, **kwargs):
         super().__init__(text="Status: Initializing...", type="warning", **kwargs)
         self.connected = False
         self.data_loaded = False
-    
+
     def before_mount(self):
-        """组件挂载前预加载数据"""
         print(f"[ConnectionComponent] Before Mount - 预加载数据...")
-        
-        # 模拟异步数据加载
+
         import threading
-        
+
         def preload():
             import time
-            time.sleep(0.5)  # 模拟加载延迟
+            time.sleep(0.5)
             self.data_loaded = True
             print(f"[ConnectionComponent] 数据预加载完成！")
-        
+
         thread = threading.Thread(target=preload, daemon=True)
         thread.start()
-    
+
     def on_mount(self):
-        """组件挂载时建立连接"""
         print(f"[ConnectionComponent] Mounted - 建立连接...")
-        
-        # 等待数据加载完成后才建立连接
+
         import threading
-        
+
         def connect():
             import time
-            # 等待数据预加载完成
             while not self.data_loaded:
                 time.sleep(0.1)
-            
-            time.sleep(0.5)  # 模拟连接延迟
+
+            time.sleep(0.5)
             self.connected = True
             self.text = "Status: Connected ✓"
             self.type = "success"
             self.request_repaint()
             print(f"[ConnectionComponent] 连接成功！")
-        
+
         thread = threading.Thread(target=connect, daemon=True)
         thread.start()
-    
+
     def on_unmount(self):
-        """组件卸载时断开连接"""
         print(f"[ConnectionComponent] Unmounted - 断开连接")
-        
+
         if self.connected:
-            # 模拟断开连接
             self.connected = False
             print(f"[ConnectionComponent] 连接已断开")
 
 
+class EffectCounterComponent(Column):
+    """
+    响应式 + 生命周期集成组件
+
+    演示 create_effect 在 on_mount 时创建，on_unmount 时自动清理
+    """
+
+    def __init__(self):
+        super().__init__()
+        self.count, self.set_count = create_signal(0)
+        self.effect_count = 0
+
+    def on_mount(self):
+        print("[EffectCounterComponent] Mounted - 创建 effect")
+
+        self.create_effect(lambda: self._on_count_change())
+
+        print("[EffectCounterComponent] Effect created, will auto-cleanup on unmount")
+
+    def _on_count_change(self):
+        self.effect_count += 1
+        current_count = self.count()
+        print(f"[EffectCounterComponent] Count changed to {current_count} (effect executed {self.effect_count} times)")
+
+        self.request_layout()
+
+    def on_unmount(self):
+        print(f"[EffectCounterComponent] Unmounting (effect was executed {self.effect_count} times)")
+
+    def get_preferred_size(self):
+        return (300, 200)
+
+    def layout(self, constraints):
+        pref_w, pref_h = self.get_preferred_size()
+        self.width, self.height = constraints.constrain(pref_w, pref_h)
+        return (self.width, self.height)
+
+    def render(self, context):
+        from tiny_gui.platform.rendering import Rect, Color
+
+        bg_color = Color.from_rgb(*DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page))
+        border_color = Color.from_rgb(*DesignTokens.colors.to_rgb(DesignTokens.colors.border_base))
+        rect = Rect(self.x, self.y, self.width, self.height)
+        context.draw_rectangle(rect, fill_color=bg_color, border_color=border_color, border_width=1)
+
+        super().render(context)
+
+
 def main():
-    """生命周期示例"""
-    
-    # 控制组件显示的状态
     show_timer, set_show_timer = create_signal(True)
     show_connection, set_show_connection = create_signal(False)
-    
+    show_effect, set_show_effect = create_signal(False)
+
     print("=" * 60)
     print("组件生命周期示例")
     print("=" * 60)
     print("\n提示:")
-    print("- Timer组件会在挂载时自动启动定时器")
-    print("- Connection组件会模拟建立/断开连接")
+    print("- Timer 组件：on_mount 启动定时器，on_unmount 停止")
+    print("- Connection 组件：before_mount 预加载，on_mount 建立连接，on_unmount 断开")
+    print("- EffectCounter 组件：on_mount 创建 effect，on_unmount 自动清理")
     print("- 点击按钮切换组件显示，观察生命周期调用")
     print("- 关闭窗口时会自动清理所有资源\n")
-    
-    # 创建窗口
+
+    effect_comp = EffectCounterComponent()
+
     window = Window(
         title="组件生命周期示例",
         width=500,
-        height=400,
+        height=500,
         children=[
             Column(
                 children=[
-                    # 标题
-                    Text(text="🔄 组件生命周期管理", font_size=22, bold=True),
-                    
+                    Text(text="组件生命周期管理", font_size=22, bold=True),
+
                     SizedBox(height=30),
-                    
-                    # 控制按钮
+
                     Row(
                         children=[
                             Button(
@@ -153,17 +190,21 @@ def main():
                                 on_click=lambda: set_show_connection(not show_connection()),
                                 type="info"
                             ),
+                            SizedBox(width=15),
+                            Button(
+                                text="显示/隐藏 Effect",
+                                on_click=lambda: (set_show_effect(not show_effect()), effect_comp.set_count(effect_comp.count() + 1)),
+                                type="warning"
+                            ),
                         ]
                     ),
-                    
+
                     SizedBox(height=30),
-                    
-                    # 动态组件区域
+
                     Column(
                         children=[
-                            # Timer组件状态（使用Computed）
                             Text(
-                                text=create_computed(lambda: "✅ Timer组件已挂载" if show_timer() else "❌ Timer组件未挂载"),
+                                text=create_computed(lambda: "Timer组件已挂载" if show_timer() else "Timer组件未挂载"),
                                 font_size=14,
                                 type="success"
                             ),
@@ -172,10 +213,9 @@ def main():
                                 child=TimerComponent(font_size=14, type="primary")
                             ),
                             SizedBox(height=10),
-                            
-                            # Connection组件状态（使用Computed）
+
                             Text(
-                                text=create_computed(lambda: "✅ Connection组件已挂载" if show_connection() else "❌ Connection组件未挂载"),
+                                text=create_computed(lambda: "Connection组件已挂载" if show_connection() else "Connection组件未挂载"),
                                 font_size=14,
                                 type="success"
                             ),
@@ -183,23 +223,32 @@ def main():
                                 when=show_connection,
                                 child=ConnectionComponent(font_size=14)
                             ),
+                            SizedBox(height=10),
+
+                            Text(
+                                text=create_computed(lambda: "Effect组件已挂载" if show_effect() else "Effect组件未挂载"),
+                                font_size=14,
+                                type="success"
+                            ),
+                            Show(
+                                when=show_effect,
+                                child=effect_comp
+                            ),
                         ],
                         padding=20
                     ),
-                    
+
                     SizedBox(height=20),
-                    
-                    # 说明
-                    Text(text="💡 观察控制台输出，查看生命周期调用", font_size=12, type="info"),
+
+                    Text(text="观察控制台输出，查看生命周期调用", font_size=12, type="info"),
                     SizedBox(height=5),
-                    Text(text="💡 关闭窗口时会自动调用所有组件的 cleanup()", font_size=12, type="info"),
+                    Text(text="关闭窗口时会自动调用所有组件的 cleanup()", font_size=12, type="info"),
                 ],
                 padding=30
             )
         ]
     )
-    
-    # 运行窗口
+
     window.run()
 
 

@@ -176,6 +176,7 @@ def create_demo_window():
     status5, set_status5 = create_signal("就绪")
     cpu_progress, set_cpu_progress = create_signal(0)
     cpu_result, set_cpu_result = create_signal("")
+    _task_holder5 = [None]
 
     def is_prime(n):
         if n < 2:
@@ -213,7 +214,7 @@ def create_demo_window():
             on_error=lambda e: (set_status5("失败"), set_cpu_result(str(e))),
             pass_task=True,
         )
-        _task_holder2[0] = task
+        _task_holder5[0] = task
 
         def update_cpu_progress():
             nonlocal task
