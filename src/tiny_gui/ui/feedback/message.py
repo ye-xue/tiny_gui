@@ -108,9 +108,8 @@ class Message(Component):
         # max_count>0 时检查是否达到上限
         if self.max_count == 0 or len(self.active_messages) < self.max_count:
             self.active_messages.append(msg)
-            self._create_message_components()
+            self._cached_message_components.extend(self._create_message_component(msg))
             self.request_layout()
-            self._start_auto_close_timer(msg)
         else:
             # 否则加入等待队列
             self.pending_messages.append(msg)
@@ -196,22 +195,20 @@ class Message(Component):
             msg["timer_id"] = None
     
     def _close_message(self, msg: dict):
-        """关闭指定消息"""
         self._stop_auto_close_timer(msg)
-            
+
         if msg in self.active_messages:
             self.active_messages.remove(msg)
-            self._create_message_components()
-            self.request_layout()  # ← 已包含 _trigger_repaint()  # ✅ 触发重绘
-                
-            # 如果有等待的消息，显示下一条
-            # max_count=0 时无限制，不需要检查
+            for comp in msg.get("_parts", {}).values():
+                if comp in self._cached_message_components:
+                    self._cached_message_components.remove(comp)
+            self.request_layout()
+
             if self.pending_messages and (self.max_count == 0 or len(self.active_messages) < self.max_count):
                 next_msg = self.pending_messages.pop(0)
                 self.active_messages.append(next_msg)
-                self._create_message_components()
-                self.request_layout()  # ← 已包含 _trigger_repaint()  # ✅ 触发重绘
-                self._start_auto_close_timer(next_msg)
+                self._cached_message_components.extend(self._create_message_component(next_msg))
+                self.request_layout()
     
     def _get_parent_window_hwnd(self):
         """从父组件链获取窗口句柄"""
@@ -226,14 +223,9 @@ class Message(Component):
         """处理关闭按钮点击事件"""
         self._close_message(msg)
     
-    def _create_message_components(self):
-        """创建所有消息组件"""
-        from ..layouts import Row, SizedBox
+    def _create_message_component(self, msg: dict):
         from ..display import Text, Button
 
-        self._cached_message_components = []
-
-        # 根据类型选择图标
         icons = {
             MessageType.SUCCESS: "✅",
             MessageType.WARNING: "⚠",
@@ -241,7 +233,6 @@ class Message(Component):
             MessageType.INFO: "ℹ"
         }
 
-        # 消息类型到Text组件type参数的映射
         type_mapping = {
             MessageType.SUCCESS: "success",
             MessageType.WARNING: "warning",
@@ -249,42 +240,33 @@ class Message(Component):
             MessageType.INFO: "info"
         }
 
-        for msg in self.active_messages:
-            msg_type = msg["type"]
-            icon = icons.get(msg_type, "ℹ")
-            text_type = type_mapping.get(msg_type, "info")
-            
-            # ✅ 使用主题令牌定义字体大小和间距
-            icon_font_size = DesignTokens.typography.FONT_SIZE_LG  # 18px
-            content_font_size = DesignTokens.typography.FONT_SIZE_BASE  # 14px
-            icon_spacing = DesignTokens.spacing.SPACING_1  # 8px
-            
-            # 构建消息内容行
-            children = [
-                Text(text=icon, font_size=icon_font_size, type=text_type),
-                SizedBox(width=icon_spacing),
-                Text(text=msg["content"], font_size=content_font_size, type=text_type)
-            ]
-            
-            # 如果消息可关闭，添加关闭按钮
-            if msg.get("closable", False):
-                children.extend([
-                    SizedBox(width=DesignTokens.spacing.SPACING_2),  # 16px间距
-                    Button(
-                        text="✕",
-                        only_text=True,
-                        on_click=lambda m=msg: self._handle_close_click(m)
-                    )
-                ])
-            
-            message_component = Row(
-                children=children,
-                spacing=0,
-                padding=DesignTokens.spacing.SPACING_1
+        msg_type = msg["type"]
+        icon = icons.get(msg_type, "ℹ")
+        text_type = type_mapping.get(msg_type, "info")
+
+        parts = {
+            'icon': Text(text=icon, font_size=DesignTokens.typography.FONT_SIZE_LG, type=text_type),
+            'content': Text(text=msg["content"], font_size=DesignTokens.typography.FONT_SIZE_BASE, type=text_type, wrap=True),
+        }
+        parts['icon'].parent = self
+        parts['content'].parent = self
+
+        if msg.get("closable", False):
+            btn = Button(
+                text="✕",
+                only_text=True,
+                on_click=lambda m=msg: self._handle_close_click(m)
             )
-            message_component.parent = self
-            
-            self._cached_message_components.append(message_component)
+            btn.parent = self
+            parts['close'] = btn
+
+        msg["_parts"] = parts
+        return list(parts.values())
+
+    def _create_message_components(self):
+        self._cached_message_components = []
+        for msg in self.active_messages:
+            self._cached_message_components.extend(self._create_message_component(msg))
     
     @property
     def children(self) -> List[Component]:
@@ -326,73 +308,82 @@ class Message(Component):
         return (max_width, total_height)
     
     def layout(self, constraints: BoxConstraints) -> tuple:
-        """布局所有子组件"""
-        children = self.children
-        if not children:
+        if not self.active_messages:
             return (0, 0)
-        
-        # ✅ 使用主题令牌定义消息位置和内边距
-        message_padding = DesignTokens.spacing.SPACING_3  # 12px（每条消息的内边距）
-        top_offset = DesignTokens.spacing.SPACING_5  # 20px（距离顶部的偏移）
-        
+
+        pad = DesignTokens.spacing.SPACING_2
+        gap = DesignTokens.spacing.SPACING_1
+        top_offset = DesignTokens.spacing.SPACING_3
+        max_message_width = min(constraints.max_width - 80, 600)
+
         current_y = top_offset
         max_width = 0
-        total_height = 0
-        
-        for i, child in enumerate(children):
-            # ✅ 先获取子组件的首选尺寸（不传约束，避免被撑大）
-            pref_width, pref_height = child.get_preferred_size()
-            
-            # ✅ 用首选尺寸创建约束，防止子组件填满窗口
-            child_constraints = BoxConstraints(
-                min_width=pref_width,
-                max_width=pref_width,
-                min_height=pref_height,
-                max_height=pref_height
-            )
-            
-            # 布局子组件
-            child.layout(child_constraints)
-            child.width = pref_width
-            child.height = pref_height
-            
-            # 水平居中放置
-            child.offset_x = (constraints.max_width - pref_width) // 2
-            child.offset_y = current_y
-            
-            max_width = max(max_width, pref_width)
-            total_height += pref_height
-            
-            # 下一条消息的Y坐标（当前消息高度 + 内边距*2 + 消息间距）
-            current_y += pref_height + message_padding * 2 + self.message_spacing
-        
-        # 减去最后一条消息多余的间距
-        if len(children) > 0:
+
+        for msg in self.active_messages:
+            parts = msg["_parts"]
+            icon = parts["icon"]
+            content = parts["content"]
+            close_btn = parts.get("close")
+
+            icon.layout(BoxConstraints())
+            icon_w, icon_h = icon.width, icon.height
+
+            btn_w = btn_h = 0
+            if close_btn:
+                close_btn.layout(BoxConstraints())
+                btn_w = close_btn.width + gap
+
+            text_max_w = max_message_width - icon_w - gap - btn_w - pad * 2
+
+            content.layout(BoxConstraints(0, text_max_w, 0, float('inf')))
+            content_w = content.width
+            content_h = content.height
+
+            total_w = icon_w + gap + content_w + (btn_w if close_btn else 0) + pad * 2
+            total_h = max(icon_h, content_h, btn_h if close_btn else 0) + pad * 2
+
+            start_x = (constraints.max_width - total_w) // 2
+
+            icon.offset_x = start_x + pad
+            icon.offset_y = current_y + pad + (total_h - pad * 2 - icon_h) // 2
+
+            content.offset_x = icon.offset_x + icon_w + gap
+            content.offset_y = current_y + pad
+
+            if close_btn:
+                close_btn.offset_x = content.offset_x + content_w + gap
+                close_btn.offset_y = current_y + pad + (total_h - pad * 2 - close_btn.height) // 2
+
+            msg_width = total_w
+            msg["_msg_width"] = msg_width
+            msg["_msg_height"] = total_h
+            msg["_msg_offset_x"] = start_x
+            msg["_msg_offset_y"] = current_y
+
+            max_width = max(max_width, msg_width)
+            current_y += total_h + self.message_spacing
+
+        if len(self.active_messages) > 0:
             current_y -= self.message_spacing
-        
-        # ✅ 消息组件只占自身内容大小，不占满整个窗口
-        self.width = max_width + message_padding * 2
+
+        self.width = max_width
         self.height = current_y - top_offset
-        
+
         return (self.width, self.height)
     
     def render(self, context):
-        """渲染所有消息"""
-        children = self.children
-        if not children:
+        if not self.active_messages:
             return
         
         from ...platform.rendering import Rect, Color
+
+        border_radius = DesignTokens.border_radius.RADIUS_MESSAGE
         
-        # ✅ 使用主题令牌定义内边距和圆角
-        padding = DesignTokens.spacing.SPACING_3  # 12px
-        border_radius = DesignTokens.border_radius.RADIUS_MESSAGE  # 8px
-        
-        for i, child in enumerate(children):
-            msg = self.active_messages[i]
+        for msg in self.active_messages:
+            if msg["timer_id"] is None:
+                self._start_auto_close_timer(msg)
             msg_type = msg["type"]
-            
-            # 从主题令牌获取消息类型对应的颜色
+
             color_map = {
                 MessageType.SUCCESS: (DesignTokens.colors.success_bg, DesignTokens.colors.success),
                 MessageType.WARNING: (DesignTokens.colors.warning_bg, DesignTokens.colors.warning),
@@ -401,26 +392,24 @@ class Message(Component):
             }
 
             bg_color_hex, border_color_hex = color_map.get(msg_type, color_map[MessageType.INFO])
-            
+
             bg_rect = Rect(
-                child.offset_x - padding,
-                child.offset_y - padding,
-                child.width + padding * 2,
-                child.height + padding * 2
+                msg["_msg_offset_x"],
+                msg["_msg_offset_y"],
+                msg["_msg_width"],
+                msg["_msg_height"]
             )
-            
-            # 绘制背景（使用主题颜色和圆角）
+
             bg_rgb = DesignTokens.colors.to_rgb(bg_color_hex)
             bg_color = Color.from_tuple(bg_rgb)
             context.draw_rectangle(bg_rect, fill_color=bg_color, radius=border_radius)
-            
-            # 绘制边框（使用主题颜色和圆角）
+
             border_rgb = DesignTokens.colors.to_rgb(border_color_hex)
             border_color = Color.from_tuple(border_rgb)
             context.draw_rectangle(bg_rect, border_color=border_color, border_width=1, radius=border_radius)
-            
-            # 渲染内容
-            child.render(context)
+
+            for comp in msg["_parts"].values():
+                comp.render(context)
     
     def find_component_at(self, x: int, y: int) -> Optional['Component']:
         """

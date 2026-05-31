@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 Message 消息提示组件完整功能演示
-展示成功/警告/错误/信息四种类型、自动消失、自定义时长等效果
+展示成功/警告/错误/信息四种类型、自动消失、自定义时长、关闭按钮、手动关闭等效果
 """
 from tiny_gui.ui import Window, Column, Row, Text, Message, Button, SizedBox, Divider, ListView
 from tiny_gui.ui.enums import MessageType
@@ -10,6 +10,21 @@ from tiny_gui.ui.enums import MessageType
 
 def create_demo_window():
     msg = Message(max_count=5)
+
+    def test_manual_close():
+        """测试手动关闭消息：显示10秒但在2秒后通过代码关闭"""
+        msg_id = msg.info("这条消息将在2秒后被代码手动关闭", duration=10000, closable=True)
+
+        import threading
+
+        def auto_close():
+            import time
+            time.sleep(2)
+            msg.close(msg_id)
+
+        thread = threading.Thread(target=auto_close)
+        thread.daemon = True
+        thread.start()
 
     content = Column(
         children=[
@@ -54,7 +69,7 @@ def create_demo_window():
 
             Text(text="3  自定义时长", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="通过 duration 控制显示时长（毫秒）", type="info", font_size=12),
+            Text(text="通过 duration 控制显示时长（毫秒），每条消息可独立设置", type="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -69,7 +84,7 @@ def create_demo_window():
 
             Text(text="4  带关闭按钮", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="closable=True 显示手动关闭按钮", type="info", font_size=12),
+            Text(text="closable=True 显示手动关闭按钮，支持独立关闭", type="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -84,7 +99,56 @@ def create_demo_window():
             ),
             SizedBox(height=30),
 
-            Text(text="💡 提示：点击上方按钮体验消息提示效果", type="info", font_size=12),
+            Text(text="5  自定义时长 + 关闭按钮", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="每条消息可同时设置独立时长和关闭按钮", type="info", font_size=12),
+            SizedBox(height=15),
+            Row(
+                children=[
+                    Button(text="5秒 + 关闭", type="warning", on_click=lambda: msg.warning("5秒后消失，也可手动关闭", duration=5000, closable=True)),
+                    SizedBox(width=10),
+                    Button(text="8秒 + 关闭", type="danger", on_click=lambda: msg.error("8秒后消失，也可手动关闭", duration=8000, closable=True)),
+                ]
+            ),
+            SizedBox(height=30),
+
+            Text(text="6  代码手动关闭消息", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="通过 show() 返回的 msg_id 调用 close() 手动关闭", type="info", font_size=12),
+            SizedBox(height=15),
+            Row(
+                children=[
+                    Button(text="显示10秒（2秒后手动关闭）", type="info", on_click=test_manual_close),
+                ]
+            ),
+            SizedBox(height=30),
+
+            Text(text="7  超长文本与换行", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="支持 \\n 手动换行和超长内容自动换行", type="info", font_size=12),
+            SizedBox(height=15),
+            Row(
+                children=[
+                    Button(text="手动换行(\\n)", type="primary", on_click=lambda: msg.info("第一行：消息提示组件\n第二行：支持手动换行符\n第三行：每行独立显示", duration=5000, closable=True)),
+                ]
+            ),
+            SizedBox(height=10),
+            Row(
+                children=[
+                    Button(text="超长内容自动换行", type="success", on_click=lambda: msg.success("这是一段很长的消息文本用来演示自动换行功能当内容超过最大宽度限制时文本会自动折行显示不会超出消息框的边界", duration=6000, closable=True)),
+                ]
+            ),
+            SizedBox(height=10),
+            Row(
+                children=[
+                    Button(text="换行符+超长内容", type="warning", on_click=lambda: msg.warning("手动换行第一行\n这是一段很长的消息文本用来演示手动换行和自动换行混合使用的效果当内容超过最大宽度时会自动折行", duration=6000, closable=True)),
+                ]
+            ),
+            SizedBox(height=30),
+
+            Divider(),
+            SizedBox(height=10),
+            Text(text="💡 提示：消息显示在窗口顶部中央，最多同时显示5条", type="info", font_size=12),
             SizedBox(height=10),
         ],
         spacing=10
@@ -93,7 +157,7 @@ def create_demo_window():
     window = Window(
         title="Message 消息提示组件完整演示",
         width=800,
-        height=450,
+        height=750,
         children=[
             ListView(padding=20, child=content),
         ],
@@ -109,9 +173,12 @@ if __name__ == "__main__":
     print()
     print("演示内容：")
     print("  1. 基础消息类型 - success/warning/error/info")
-    print("  2. 快捷方法")
-    print("  3. 自定义时长")
-    print("  4. 带关闭按钮")
+    print("  2. 快捷方法 - success() / warning() / error() / info()")
+    print("  3. 自定义时长 - 每条消息独立设置销毁时间")
+    print("  4. 带关闭按钮 - closable=True 显示独立关闭按钮")
+    print("  5. 自定义时长 + 关闭按钮 - 同时使用两个特性")
+    print("  6. 代码手动关闭 - 通过 close(msg_id) 手动关闭")
+    print("  7. 超长文本与换行 - 支持 \\n 换行和自动换行")
     print()
     print("=" * 70)
     print()

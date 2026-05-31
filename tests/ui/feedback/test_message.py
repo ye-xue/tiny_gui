@@ -219,15 +219,14 @@ class TestMessage:
     def test_default_closable_false(self):
         msg = Message()
         msg.show("No close button")
-        import re
         children = msg.children
-        assert len(children) == 1
+        assert len(children) == 2
 
     def test_closable_adds_button(self):
         msg = Message(closable=True)
         msg.show("With close button")
         children = msg.children
-        assert len(children) >= 1
+        assert len(children) == 3
 
     def test_close_from_pending(self):
         msg = Message(max_count=1)
