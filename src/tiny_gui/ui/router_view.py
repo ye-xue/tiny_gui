@@ -175,10 +175,10 @@ class RouterView(Component):
         """根据匹配记录重建内部组件（内部方法，不触发 request_layout）"""
         old_component = self.current_component
 
-        # 获取组件工厂
         component_class = record.config.component if record.config else None
         if component_class:
-            self.current_component = self._create_component(component_class, record)
+            merged_params, merged_query = self._get_merged_params()
+            self.current_component = self._create_component(component_class, record, merged_params, merged_query)
         else:
             self.current_component = None
 
@@ -195,7 +195,27 @@ class RouterView(Component):
         if wm and self.current_component:
             self._register_component_events(self.current_component, wm)
 
-    def _create_component(self, component_class, record: RouteRecord):
+    def _get_merged_params(self):
+        """
+        合并匹配链中所有路由记录的参数
+
+        子路由组件需要访问父路由的参数（如 /user/:id 中的 id），
+        类似 Vue Router 的 $route.params 行为。
+
+        Returns:
+            (merged_params, merged_query) 元组
+        """
+        merged_params = {}
+        merged_query = {}
+        router = self.get_router()
+        if router:
+            for matched_record in router.get_matched_routes():
+                merged_params.update(matched_record.params)
+                merged_query.update(matched_record.query)
+        return merged_params, merged_query
+
+    def _create_component(self, component_class, record: RouteRecord,
+                          merged_params: dict = None, merged_query: dict = None):
         """创建组件实例"""
 
         # 函数 / 工厂
@@ -204,6 +224,14 @@ class RouterView(Component):
                 import inspect
                 sig = inspect.signature(component_class)
                 params_dict = {**record.params, **record.query}
+                if merged_params:
+                    for k, v in merged_params.items():
+                        if k in sig.parameters and k not in params_dict:
+                            params_dict[k] = v
+                if merged_query:
+                    for k, v in merged_query.items():
+                        if k in sig.parameters and k not in params_dict:
+                            params_dict[k] = v
                 return component_class(**params_dict)
             except TypeError:
                 try:
@@ -225,6 +253,16 @@ class RouterView(Component):
                 for param_name, param_value in record.query.items():
                     if param_name in sig.parameters:
                         params_dict[param_name] = param_value
+
+                if merged_params:
+                    for param_name, param_value in merged_params.items():
+                        if param_name in sig.parameters and param_name not in params_dict:
+                            params_dict[param_name] = param_value
+
+                if merged_query:
+                    for param_name, param_value in merged_query.items():
+                        if param_name in sig.parameters and param_name not in params_dict:
+                            params_dict[param_name] = param_value
 
                 return component_class(**params_dict)
             except Exception:
