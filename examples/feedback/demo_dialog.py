@@ -30,6 +30,19 @@ def create_demo_window():
         on_cancel=lambda: print("取消"),
     )
 
+    dialog_click_mask = Dialog(
+        title="点击遮罩关闭",
+        content="点击对话框外部的半透明遮罩区域即可关闭此对话框，\n适用于不需要明确确认的轻量级提示场景。",
+        close_on_click_mask=True,
+        on_close=lambda: print("点击遮罩关闭对话框"),
+    )
+
+    dialog_click_mask_disabled = Dialog(
+        title="遮罩不可关闭",
+        content="此对话框的遮罩不可点击关闭（默认行为），必须通过按钮关闭。",
+        close_on_click_mask=False,
+    )
+
     content = Column(
         children=[
             Text(text="Dialog 对话框组件完整演示", font_size=24, bold=True),
@@ -72,6 +85,19 @@ def create_demo_window():
             ),
             SizedBox(height=30),
 
+            Text(text="4  点击遮罩关闭", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="将 close_on_click_mask 设为 True，点击遮罩即可关闭对话框", type="info", font_size=12),
+            SizedBox(height=15),
+            Row(
+                children=[
+                    Button(text="点击遮罩可关闭", type="success", on_click=lambda: dialog_click_mask.show()),
+                    SizedBox(width=10),
+                    Button(text="遮罩不可关闭（默认）", on_click=lambda: dialog_click_mask_disabled.show()),
+                ]
+            ),
+            SizedBox(height=30),
+
             Text(text="💡 提示：点击按钮体验对话框效果", type="info", font_size=12),
             SizedBox(height=10),
         ],
@@ -92,6 +118,8 @@ def create_demo_window():
     window.add_child(dialog_error)
     window.add_child(dialog_confirm)
     window.add_child(dialog_custom)
+    window.add_child(dialog_click_mask)
+    window.add_child(dialog_click_mask_disabled)
     return window
 
 
@@ -104,6 +132,7 @@ if __name__ == "__main__":
     print("  1. 基础对话框类型 - info/success/warning/error")
     print("  2. 确认对话框")
     print("  3. 自定义按钮文字")
+    print("  4. 点击遮罩关闭 - close_on_click_mask")
     print()
     print("=" * 70)
     print()

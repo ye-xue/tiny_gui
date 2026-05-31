@@ -251,6 +251,7 @@ class Dialog(Component):
             child=self._dialog_container,
             close_on_click=self._close_on_click_mask,
             on_close=self._handle_close,
+            on_click_mask=self._handle_mask_click,
         )
 
     def show(self):
@@ -282,6 +283,11 @@ class Dialog(Component):
             self._on_close()
         if self._modal.is_open():
             self.hide()
+
+    def _handle_mask_click(self):
+        if self._on_close:
+            self._on_close()
+        self.hide()
 
     def _handle_key_down(self, event):
         if self._close_on_esc and hasattr(event, 'key') and event.key:

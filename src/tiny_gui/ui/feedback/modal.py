@@ -24,6 +24,7 @@ class Modal(Component):
     - 阻止事件穿透到下层组件
     - 支持点击遮罩关闭（可配置）
     - 支持自定义遮罩颜色和透明度
+    - 支持 on_click_mask 回调，由调用方控制关闭行为
     - 注册到 Z_INDEX_MODAL 层级
 
     用法：
@@ -34,8 +35,12 @@ class Modal(Component):
         modal.show()
         modal.hide()
 
-        # 点击遮罩关闭
+        # 点击遮罩关闭（基础用法）
         modal = Modal(child=MyContent(), close_on_click=True)
+
+        # 点击遮罩回调（高级用法，由调用方控制）
+        modal = Modal(child=MyContent(), close_on_click=True,
+                      on_click_mask=lambda: print("mask clicked"))
     """
 
     def __init__(
@@ -46,6 +51,7 @@ class Modal(Component):
         mask_opacity: float = None,
         on_close: Callable = None,
         on_open: Callable = None,
+        on_click_mask: Callable = None,
         **kwargs
     ):
         super().__init__(**kwargs)
@@ -57,6 +63,7 @@ class Modal(Component):
         self._mask_color = mask_color
         self._on_close = on_close
         self._on_open = on_open
+        self._on_click_mask = on_click_mask
 
         self.zindex_manager = ZIndexManager()
         self.zindex_manager.register_component(self, layer_name='modal')
@@ -131,11 +138,17 @@ class Modal(Component):
         local_x = event.mouse.x - abs_x
         local_y = event.mouse.y - abs_y
 
-        if self._child and self._child.contains_point(local_x, local_y):
+        if self._child and self._child.contains_point(
+            local_x - self._child.offset_x,
+            local_y - self._child.offset_y
+        ):
             event.stop_propagation()
             return
 
-        self.hide()
+        if self._on_click_mask:
+            self._on_click_mask()
+        else:
+            self.hide()
         event.stop_propagation()
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:

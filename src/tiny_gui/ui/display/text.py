@@ -171,13 +171,18 @@ class Text(Component):
                         for line in self._lines
                     ) + padding_y * 2
                 else:
-                    # 不换行或无宽度限制，单行显示
-                    self._lines = [text_str]
-                    measured_width, measured_height = window.renderer.measure_text(
-                        text_str, self._get_font()
-                    )
-                    measured_width += padding_x * 2
-                    measured_height += padding_y * 2
+                    self._lines = text_str.split('\n')
+                    max_line_width = 0
+                    total_height = 0
+                    for line in self._lines:
+                        if line:
+                            lw, lh = window.renderer.measure_text(line, self._get_font())
+                            max_line_width = max(max_line_width, lw)
+                            total_height += lh
+                        else:
+                            total_height += self._font_size + 8
+                    measured_width = max_line_width + padding_x * 2
+                    measured_height = total_height + padding_y * 2
                     
             except Exception as e:
                 # 如果测量失败，使用估算值作为回退
@@ -185,11 +190,11 @@ class Text(Component):
                 import traceback
                 traceback.print_exc()
                 measured_width, measured_height = self._get_estimated_size()
-                self._lines = [text_str] if not self.wrap else text_str.split('\n')
+                self._lines = text_str.split('\n')
         else:
             # 没有窗口或渲染器，使用估算值
             measured_width, measured_height = self._get_estimated_size()
-            self._lines = [text_str] if not self.wrap else text_str.split('\n')
+            self._lines = text_str.split('\n')
         
         # 根据约束调整尺寸
         final_width = min(measured_width, constraints.max_width) if constraints.max_width != float(
@@ -245,7 +250,7 @@ class Text(Component):
             分行后的文本列表
         """
         if not self.wrap:
-            return [text_str]
+            return text_str.split('\n')
         
         font = self._get_font()
         all_lines = []
@@ -344,7 +349,7 @@ class Text(Component):
             分行后的文本列表
         """
         if not self.wrap or not hasattr(context, 'measure_text'):
-            return [text_str]
+            return text_str.split('\n')
 
         font = Font(size=self._font_size, weight=700 if self.bold else 400)
         all_lines = []
