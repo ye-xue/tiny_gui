@@ -23,9 +23,10 @@ class SimpleLoading(Component):
 
     DEFAULT_SIZE = 16
     
-    def __init__(self, color: str = DesignTokens.colors.primary, key=None):
+    def __init__(self, color: str = DesignTokens.colors.primary, size: int = None, key=None):
         super().__init__(key=key)
         self.color = color
+        self._size = size if size is not None else self.DEFAULT_SIZE
         
         self._opacity = 1.0
         self._animation_phase = 0.0
@@ -41,8 +42,17 @@ class SimpleLoading(Component):
             self._animation_active = True
             window.animation_manager.register(self)
     
+    @property
+    def size(self) -> int:
+        return self._size
+
+    @size.setter
+    def size(self, value: int):
+        self._size = value
+        self.request_repaint()
+
     def get_preferred_size(self):
-        return (self.DEFAULT_SIZE, self.DEFAULT_SIZE)
+        return (self._size, self._size)
     
     def stop_animation(self):
         """停止动画"""
@@ -114,11 +124,12 @@ class DotLoading(Component):
 
     DEFAULT_SIZE = 48
     
-    def __init__(self, color: str = DesignTokens.colors.primary, dot_count: int = 3, key=None):
+    def __init__(self, color: str = DesignTokens.colors.primary, dot_count: int = 3, size: int = None, key=None):
         super().__init__(key=key)
         self.color = color
         self.dot_count = dot_count
-        self.dot_size = self.DEFAULT_SIZE // (dot_count * 2)
+        self._size = size if size is not None else self.DEFAULT_SIZE
+        self.dot_size = self._size // (dot_count * 2)
         
         self._phases = [i * (1.0 / dot_count) for i in range(dot_count)]
         self._animation_speed = 2.0
@@ -133,8 +144,18 @@ class DotLoading(Component):
             self._animation_active = True
             window.animation_manager.register(self)
     
+    @property
+    def size(self) -> int:
+        return self._size
+
+    @size.setter
+    def size(self, value: int):
+        self._size = value
+        self.dot_size = self._size // (self.dot_count * 2)
+        self.request_repaint()
+
     def get_preferred_size(self):
-        return (self.DEFAULT_SIZE, self.dot_size * 2)
+        return (self._size, self.dot_size * 2)
     
     def stop_animation(self):
         """停止动画"""

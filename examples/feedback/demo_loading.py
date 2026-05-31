@@ -26,9 +26,9 @@ def create_demo_window():
                 children=[
                     Column(
                         children=[
-                            Text(text="SizedBox(20)", font_size=12),
+                            Text(text="size=20", font_size=12),
                             SizedBox(height=5),
-                            SizedBox(width=20, height=20, child=Spinner()),
+                            Spinner(size=20),
                         ],
                         spacing=0,
                         cross_axis_align='center',
@@ -36,9 +36,9 @@ def create_demo_window():
                     SizedBox(width=30),
                     Column(
                         children=[
-                            Text(text="SizedBox(30)", font_size=12),
+                            Text(text="size=30", font_size=12),
                             SizedBox(height=5),
-                            SizedBox(width=30, height=30, child=Spinner()),
+                            Spinner(size=30),
                         ],
                         spacing=0,
                         cross_axis_align='center',
@@ -46,9 +46,9 @@ def create_demo_window():
                     SizedBox(width=30),
                     Column(
                         children=[
-                            Text(text="SizedBox(40)", font_size=12),
+                            Text(text="size=40", font_size=12),
                             SizedBox(height=5),
-                            SizedBox(width=40, height=40, child=Spinner()),
+                            Spinner(size=40),
                         ],
                         spacing=0,
                         cross_axis_align='center',
@@ -96,13 +96,13 @@ def create_demo_window():
             SizedBox(height=15),
             Row(
                 children=[
-                    SizedBox(width=30, height=30, child=Spinner(color="#409EFF")),
+                    Spinner(size=30, color="#409EFF"),
                     SizedBox(width=20),
-                    SizedBox(width=30, height=30, child=Spinner(color="#67C23A")),
+                    Spinner(size=30, color="#67C23A"),
                     SizedBox(width=20),
-                    SizedBox(width=30, height=30, child=Spinner(color="#E6A23C")),
+                    Spinner(size=30, color="#E6A23C"),
                     SizedBox(width=20),
-                    SizedBox(width=30, height=30, child=Spinner(color="#F56C6C")),
+                    Spinner(size=30, color="#F56C6C"),
                 ]
             ),
             SizedBox(height=30),
@@ -193,7 +193,7 @@ def create_demo_window():
                             SizedBox(height=4),
                             Text(text="旋转圆弧", font_size=11, type="info"),
                             SizedBox(height=8),
-                            SizedBox(width=30, height=30, child=Spinner(color="#409EFF")),
+                            Spinner(size=30, color="#409EFF"),
                         ],
                         spacing=0,
                         cross_axis_align='center',
@@ -205,7 +205,7 @@ def create_demo_window():
                             SizedBox(height=4),
                             Text(text="闪烁方块", font_size=11, type="info"),
                             SizedBox(height=8),
-                            SizedBox(width=30, height=30, child=SimpleLoading(color="#67C23A")),
+                            SimpleLoading(size=30, color="#67C23A"),
                         ],
                         spacing=0,
                         cross_axis_align='center',
@@ -217,7 +217,7 @@ def create_demo_window():
                             SizedBox(height=4),
                             Text(text="点阵闪烁", font_size=11, type="info"),
                             SizedBox(height=8),
-                            SizedBox(width=48, height=16, child=DotLoading(color="#E6A23C")),
+                            DotLoading(size=48, color="#E6A23C"),
                         ],
                         spacing=0,
                         cross_axis_align='center',
@@ -235,11 +235,11 @@ def create_demo_window():
                             SizedBox(height=5),
                             Row(
                                 children=[
-                                    SizedBox(width=20, height=20, child=Spinner(color="#409EFF")),
+                                    Spinner(size=20, color="#409EFF"),
                                     SizedBox(width=8),
-                                    SizedBox(width=20, height=20, child=Spinner(color="#67C23A")),
+                                    Spinner(size=20, color="#67C23A"),
                                     SizedBox(width=8),
-                                    SizedBox(width=20, height=20, child=Spinner(color="#F56C6C")),
+                                    Spinner(size=20, color="#F56C6C"),
                                 ]
                             ),
                         ],
@@ -253,11 +253,11 @@ def create_demo_window():
                             SizedBox(height=5),
                             Row(
                                 children=[
-                                    SizedBox(width=20, height=20, child=SimpleLoading(color="#409EFF")),
+                                    SimpleLoading(size=20, color="#409EFF"),
                                     SizedBox(width=8),
-                                    SizedBox(width=20, height=20, child=SimpleLoading(color="#67C23A")),
+                                    SimpleLoading(size=20, color="#67C23A"),
                                     SizedBox(width=8),
-                                    SizedBox(width=20, height=20, child=SimpleLoading(color="#F56C6C")),
+                                    SimpleLoading(size=20, color="#F56C6C"),
                                 ]
                             ),
                         ],
@@ -271,11 +271,11 @@ def create_demo_window():
                             SizedBox(height=5),
                             Row(
                                 children=[
-                                    SizedBox(width=48, height=16, child=DotLoading(color="#409EFF")),
+                                    DotLoading(size=48, color="#409EFF"),
                                     SizedBox(width=8),
-                                    SizedBox(width=48, height=16, child=DotLoading(color="#67C23A")),
+                                    DotLoading(size=48, color="#67C23A"),
                                     SizedBox(width=8),
-                                    SizedBox(width=48, height=16, child=DotLoading(color="#F56C6C")),
+                                    DotLoading(size=48, color="#F56C6C"),
                                 ]
                             ),
                         ],
