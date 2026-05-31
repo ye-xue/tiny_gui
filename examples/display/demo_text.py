@@ -51,18 +51,18 @@ def create_demo_window():
             # ========== 第二部分：文本尺寸 ==========
             Text(text="2️⃣  文本尺寸（size）", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="三种标准尺寸，基于设计令牌自动配置字体大小",
+            Text(text="不同尺寸，使用font_size配置字体大小",
                  type=ComponentType.INFO, font_size=12),
             SizedBox(height=15),
             Column(
                 children=[
-                    Text(text="Small Size - 小号文本 (12px)",
+                    Text(text="小号文本 (12px)",
                          font_size=12),
                     SizedBox(height=8),
-                    Text(text="Default Size - 默认文本 (14px)",
+                    Text(text="默认文本 (14px)",
                          font_size=14),
                     SizedBox(height=8),
-                    Text(text="Large Size - 大号文本 (16px)",
+                    Text(text="大号文本 (16px)",
                          font_size=16),
                 ],
                 spacing=5,
