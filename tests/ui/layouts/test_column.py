@@ -1,0 +1,411 @@
+"""
+Column 垂直布局组件独立测试
+
+测试范围：
+1. 基本属性：spacing, padding, main_axis_align, cross_axis_align, main_axis_size
+2. 空子组件行为
+3. 单个/多个子组件垂直排列
+4. 间距和边距计算
+5. 主轴对齐：START, CENTER, END, SPACE_BETWEEN, SPACE_AROUND, SPACE_EVENLY
+6. 交叉轴对齐：START, CENTER, END, STRETCH
+7. 主轴尺寸策略：MIN vs MAX
+8. Flexible/Expanded 子组件空间分配
+9. 枚举 setter
+10. get_preferred_size
+11. child 关键字参数传入
+"""
+
+from tiny_gui.ui import (
+    Component, BoxConstraints, Column,
+    Flexible, Expanded,
+    MainAxisAlignment, CrossAxisAlignment, MainAxisSize, FlexFit,
+)
+
+
+class _FixedChild(Component):
+    def __init__(self, width=50, height=30, name=""):
+        super().__init__()
+        self._pref_w = width
+        self._pref_h = height
+        self.name = name
+
+    def get_preferred_size(self):
+        return (self._pref_w, self._pref_h)
+
+    def layout(self, constraints):
+        w = max(constraints.min_width, min(self._pref_w, constraints.max_width))
+        h = max(constraints.min_height, min(self._pref_h, constraints.max_height))
+        self.width = w
+        self.height = h
+        return (w, h)
+
+
+class _FlexFill(Flexible):
+    def __init__(self, child_w=50, child_h=50, flex=1):
+        super().__init__(
+            child=_FixedChild(child_w, child_h),
+            flex=flex,
+            fit=FlexFit.FILL
+        )
+
+
+class TestColumnBasic:
+    """测试 Column 基本属性和默认行为"""
+
+    def test_default_values(self):
+        col = Column()
+        assert col.main_axis_align == MainAxisAlignment.START
+        assert col.cross_axis_align == CrossAxisAlignment.START
+        assert col.main_axis_size == MainAxisSize.MIN
+        assert col.spacing > 0
+        assert col.padding > 0
+
+    def test_custom_spacing(self):
+        col = Column(spacing=20)
+        assert col.spacing == 20
+
+    def test_custom_padding(self):
+        col = Column(padding=30)
+        assert col.padding == 30
+
+    def test_enum_setters(self):
+        col = Column()
+        col.main_axis_align = "center"
+        assert col.main_axis_align == MainAxisAlignment.CENTER
+        col.main_axis_align = MainAxisAlignment.END
+        assert col.main_axis_align == MainAxisAlignment.END
+        col.cross_axis_align = "center"
+        assert col.cross_axis_align == CrossAxisAlignment.CENTER
+        col.cross_axis_align = CrossAxisAlignment.END
+        assert col.cross_axis_align == CrossAxisAlignment.END
+        col.main_axis_size = "max"
+        assert col.main_axis_size == MainAxisSize.MAX
+        col.main_axis_size = MainAxisSize.MIN
+        assert col.main_axis_size == MainAxisSize.MIN
+
+    def test_child_keyword(self):
+        child = _FixedChild(100, 50)
+        col = Column(child=child, padding=0, spacing=0)
+        assert len(col.children) == 1
+        assert col.children[0] is child
+
+
+class TestColumnEmpty:
+    """测试空 Column"""
+
+    def test_layout_empty(self):
+        col = Column(padding=0, spacing=0)
+        w, h = col.layout(BoxConstraints(0, 500, 0, 500))
+        assert w == 0
+        assert h == 0
+
+    def test_layout_empty_with_min_constraints(self):
+        col = Column(padding=0)
+        w, h = col.layout(BoxConstraints(100, 500, 50, 500))
+        assert w >= 0
+        assert h >= 0
+
+    def test_preferred_size_empty(self):
+        col = Column(padding=0, spacing=0)
+        w, h = col.get_preferred_size()
+        assert w == 100
+        assert h == 50
+
+
+class TestColumnSingleChild:
+    """测试单个子组件"""
+
+    def test_single_child_position(self):
+        child = _FixedChild(100, 50)
+        col = Column(children=[child], padding=0, spacing=0)
+        w, h = col.layout(BoxConstraints(0, 500, 0, 500))
+        assert child.offset_x == 0
+        assert child.offset_y == 0
+        assert w == 100
+        assert h == 50
+
+    def test_single_child_with_padding(self):
+        child = _FixedChild(100, 50)
+        col = Column(children=[child], padding=20, spacing=0)
+        w, h = col.layout(BoxConstraints(0, 500, 0, 500))
+        assert child.offset_x == 20
+        assert child.offset_y == 20
+        assert w == 100 + 40
+        assert h == 50 + 40
+
+    def test_single_child_preferred_size(self):
+        child = _FixedChild(100, 50)
+        col = Column(children=[child], padding=10, spacing=0)
+        w, h = col.get_preferred_size()
+        assert w == 100 + 20
+        assert h == 50 + 20
+
+
+class TestColumnMultipleChildren:
+    """测试多个子组件垂直排列"""
+
+    def test_two_children_ordering(self):
+        c1 = _FixedChild(100, 30, "c1")
+        c2 = _FixedChild(80, 40, "c2")
+        col = Column(children=[c1, c2], spacing=10, padding=0)
+        w, h = col.layout(BoxConstraints(0, 500, 0, 500))
+        assert c1.offset_y == 0
+        assert c2.offset_y == 30 + 10
+        assert w == 100
+        assert h == 30 + 10 + 40
+
+    def test_three_children_ordering(self):
+        c1 = _FixedChild(100, 20, "c1")
+        c2 = _FixedChild(100, 25, "c2")
+        c3 = _FixedChild(100, 30, "c3")
+        col = Column(children=[c1, c2, c3], spacing=5, padding=0)
+        w, h = col.layout(BoxConstraints(0, 500, 0, 500))
+        assert c1.offset_y == 0
+        assert c2.offset_y == 20 + 5
+        assert c3.offset_y == 20 + 5 + 25 + 5
+        assert h == 20 + 5 + 25 + 5 + 30
+
+    def test_spacing_between_children(self):
+        c1 = _FixedChild(100, 30)
+        c2 = _FixedChild(100, 40)
+        col = Column(children=[c1, c2], spacing=15, padding=0)
+        w, h = col.layout(BoxConstraints(0, 500, 0, 500))
+        assert c2.offset_y == 30 + 15
+
+    def test_width_is_max_child_width(self):
+        c1 = _FixedChild(100, 30)
+        c2 = _FixedChild(150, 40)
+        col = Column(children=[c1, c2], spacing=0, padding=0)
+        w, h = col.layout(BoxConstraints(0, 500, 0, 500))
+        assert w == 150
+        assert c1.offset_x == 0
+        assert c2.offset_x == 0
+
+    def test_preferred_size_multiple(self):
+        c1 = _FixedChild(100, 30)
+        c2 = _FixedChild(120, 40)
+        col = Column(children=[c1, c2], spacing=10, padding=5)
+        pw, ph = col.get_preferred_size()
+        assert pw == 120 + 10
+        assert ph == 30 + 10 + 40 + 10
+
+
+class TestColumnMainAxisAlignment:
+    """测试主轴对齐方式"""
+
+    def test_align_start(self):
+        child = _FixedChild(100, 30)
+        col = Column(
+            children=[child],
+            main_axis_align=MainAxisAlignment.START,
+            main_axis_size=MainAxisSize.MAX,
+            padding=0
+        )
+        col.layout(BoxConstraints(0, 500, 0, 200))
+        assert child.offset_y == 0
+
+    def test_align_center(self):
+        child = _FixedChild(100, 30)
+        col = Column(
+            children=[child],
+            main_axis_align=MainAxisAlignment.CENTER,
+            main_axis_size=MainAxisSize.MAX,
+            padding=0
+        )
+        col.layout(BoxConstraints(0, 500, 0, 200))
+        assert child.offset_y == (200 - 30) // 2
+
+    def test_align_end(self):
+        child = _FixedChild(100, 30)
+        col = Column(
+            children=[child],
+            main_axis_align=MainAxisAlignment.END,
+            main_axis_size=MainAxisSize.MAX,
+            padding=0
+        )
+        col.layout(BoxConstraints(0, 500, 0, 200))
+        assert child.offset_y == 200 - 30
+
+    def test_align_space_between(self):
+        c1 = _FixedChild(100, 20)
+        c2 = _FixedChild(100, 20)
+        c3 = _FixedChild(100, 20)
+        col = Column(
+            children=[c1, c2, c3],
+            main_axis_align=MainAxisAlignment.SPACE_BETWEEN,
+            main_axis_size=MainAxisSize.MAX,
+            spacing=0,
+            padding=0
+        )
+        col.layout(BoxConstraints(0, 500, 0, 200))
+        assert c1.offset_y == 0
+        assert c3.offset_y == 200 - 20
+        assert c2.offset_y == (200 - 20) // 2
+
+    def test_align_space_around_two_children(self):
+        c1 = _FixedChild(100, 20)
+        c2 = _FixedChild(100, 20)
+        col = Column(
+            children=[c1, c2],
+            main_axis_align=MainAxisAlignment.SPACE_AROUND,
+            main_axis_size=MainAxisSize.MAX,
+            spacing=0,
+            padding=0
+        )
+        col.layout(BoxConstraints(0, 500, 0, 200))
+        gap = (200 - 40) // 2
+        assert c1.offset_y == gap // 2
+        assert c2.offset_y == gap // 2 + 20 + gap
+
+    def test_align_space_evenly_three_children(self):
+        c1 = _FixedChild(100, 20)
+        c2 = _FixedChild(100, 20)
+        c3 = _FixedChild(100, 20)
+        col = Column(
+            children=[c1, c2, c3],
+            main_axis_align=MainAxisAlignment.SPACE_EVENLY,
+            main_axis_size=MainAxisSize.MAX,
+            spacing=0,
+            padding=0
+        )
+        col.layout(BoxConstraints(0, 500, 0, 200))
+        total_gap = 200 - 60
+        each_gap = total_gap // 4
+        assert c1.offset_y == each_gap
+        assert c2.offset_y == each_gap * 2 + 20
+        assert c3.offset_y == each_gap * 3 + 40
+
+
+class TestColumnCrossAxisAlignment:
+    """测试交叉轴对齐方式"""
+
+    def test_cross_align_start(self):
+        child = _FixedChild(50, 30)
+        col = Column(
+            children=[child],
+            cross_axis_align=CrossAxisAlignment.START,
+            padding=0
+        )
+        w, h = col.layout(BoxConstraints(0, 500, 0, 500))
+        assert child.offset_x == 0
+
+    def test_cross_align_center(self):
+        child = _FixedChild(50, 30)
+        col = Column(
+            children=[child],
+            cross_axis_align=CrossAxisAlignment.CENTER,
+            padding=0
+        )
+        w, h = col.layout(BoxConstraints(0, 500, 0, 500))
+        assert child.offset_x == (w - 50) // 2
+
+    def test_cross_align_end(self):
+        child = _FixedChild(50, 30)
+        col = Column(
+            children=[child],
+            cross_axis_align=CrossAxisAlignment.END,
+            padding=0
+        )
+        w, h = col.layout(BoxConstraints(0, 500, 0, 500))
+        assert child.offset_x == w - 50
+
+
+class TestColumnMainAxisSize:
+    """测试主轴尺寸策略"""
+
+    def test_main_axis_min(self):
+        child = _FixedChild(100, 50)
+        col = Column(
+            children=[child],
+            main_axis_size=MainAxisSize.MIN,
+            padding=0,
+            spacing=0
+        )
+        w, h = col.layout(BoxConstraints(0, 500, 0, 500))
+        assert h == 50
+
+    def test_main_axis_max(self):
+        child = _FixedChild(100, 50)
+        col = Column(
+            children=[child],
+            main_axis_size=MainAxisSize.MAX,
+            padding=0,
+            spacing=0
+        )
+        w, h = col.layout(BoxConstraints(0, 500, 0, 300))
+        assert h == 300
+
+
+class TestColumnFlexible:
+    """测试 Flexible/Expanded 子组件"""
+
+    def test_flexible_single_fills_remaining(self):
+        c1 = _FixedChild(100, 30)
+        f1 = _FlexFill(50, 20, flex=1)
+        col = Column(
+            children=[c1, f1],
+            main_axis_size=MainAxisSize.MAX,
+            padding=0, spacing=0
+        )
+        col.layout(BoxConstraints(0, 500, 0, 300))
+        f1_child = f1.children[0]
+        assert f1_child.height == 300 - 30
+
+    def test_flexible_proportional_distribution(self):
+        c1 = _FixedChild(100, 30)
+        f1 = _FlexFill(50, 20, flex=1)
+        f2 = _FlexFill(50, 20, flex=2)
+        col = Column(
+            children=[c1, f1, f2],
+            main_axis_size=MainAxisSize.MAX,
+            padding=0, spacing=0
+        )
+        col.layout(BoxConstraints(0, 500, 0, 300))
+        remaining = 300 - 30
+        f1_expected = remaining * 1 // 3
+        f2_expected = remaining * 2 // 3
+        f1_child = f1.children[0]
+        f2_child = f2.children[0]
+        assert f1_child.height == f1_expected or abs(f1_child.height - f1_expected) <= 1
+        assert f2_child.height == f2_expected or abs(f2_child.height - f2_expected) <= 1
+
+    def test_flexible_no_remaining_space(self):
+        c1 = _FixedChild(100, 200)
+        f1 = _FlexFill(50, 20, flex=1)
+        col = Column(
+            children=[c1, f1],
+            main_axis_size=MainAxisSize.MAX,
+            padding=0, spacing=0
+        )
+        col.layout(BoxConstraints(0, 500, 0, 100))
+        assert f1.children[0].height >= 0
+
+
+class TestColumnEdgeCases:
+    """测试边界条件"""
+
+    def test_zero_spacing(self):
+        c1 = _FixedChild(100, 30)
+        c2 = _FixedChild(100, 40)
+        col = Column(children=[c1, c2], spacing=0, padding=0)
+        w, h = col.layout(BoxConstraints(0, 500, 0, 500))
+        assert c2.offset_y == 30
+
+    def test_narrow_constraints(self):
+        child = _FixedChild(200, 50)
+        col = Column(children=[child], padding=0, spacing=0)
+        col.layout(BoxConstraints(0, 100, 0, 500))
+        assert child.width <= 100
+
+    def test_short_constraints(self):
+        child = _FixedChild(100, 200)
+        col = Column(children=[child], padding=0, spacing=0)
+        w, h = col.layout(BoxConstraints(0, 500, 0, 100))
+        assert h <= 100
+
+    def test_infinite_constraints(self):
+        c1 = _FixedChild(100, 30)
+        c2 = _FixedChild(100, 40)
+        col = Column(children=[c1, c2], spacing=10, padding=0)
+        w, h = col.layout(BoxConstraints.expand())
+        assert h == 30 + 10 + 40

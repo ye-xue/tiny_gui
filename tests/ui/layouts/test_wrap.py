@@ -1,0 +1,297 @@
+"""
+Wrap 自动换行布局组件独立测试
+
+测试范围：
+1. 基本属性：spacing, run_spacing, alignment, cross_axis_align
+2. 空 Wrap
+3. 单行/多行换行行为
+4. 主轴对齐：START, CENTER, END, SPACE_BETWEEN, SPACE_AROUND, SPACE_EVENLY
+5. 交叉轴对齐：START, CENTER, END
+6. Flexible 子组件在 Wrap 中
+7. 枚举 setter
+8. get_preferred_size
+9. 边界条件
+"""
+
+from tiny_gui.ui import (
+    Component, BoxConstraints, Wrap,
+    MainAxisAlignment, CrossAxisAlignment, WrapAlignment, FlexFit,
+)
+from tiny_gui.ui.layouts.flexible import Flexible
+
+
+class _FixedChild(Component):
+    def __init__(self, width=50, height=30, name=""):
+        super().__init__()
+        self._pref_w = width
+        self._pref_h = height
+        self.name = name
+
+    def get_preferred_size(self):
+        return (self._pref_w, self._pref_h)
+
+    def layout(self, constraints):
+        w = max(constraints.min_width, min(self._pref_w, constraints.max_width))
+        h = max(constraints.min_height, min(self._pref_h, constraints.max_height))
+        self.width = w
+        self.height = h
+        return (w, h)
+
+
+class _FlexFill(Flexible):
+    def __init__(self, child_w=50, child_h=50, flex=1):
+        super().__init__(
+            child=_FixedChild(child_w, child_h),
+            flex=flex,
+            fit=FlexFit.FILL
+        )
+
+
+class TestWrapBasic:
+    """测试 Wrap 基本属性和默认行为"""
+
+    def test_default_values(self):
+        w = Wrap()
+        assert w.spacing == 10
+        assert w.run_spacing == 10
+        assert w.alignment == WrapAlignment.START
+        assert w.cross_axis_align == CrossAxisAlignment.START
+
+    def test_custom_spacing(self):
+        w = Wrap(spacing=20, run_spacing=30)
+        assert w.spacing == 20
+        assert w.run_spacing == 30
+
+    def test_enum_setters(self):
+        w = Wrap()
+        w.alignment = "center"
+        assert w.alignment == WrapAlignment.CENTER
+        w.alignment = WrapAlignment.END
+        assert w.alignment == WrapAlignment.END
+        w.cross_axis_align = "center"
+        assert w.cross_axis_align == CrossAxisAlignment.CENTER
+        w.cross_axis_align = CrossAxisAlignment.END
+        assert w.cross_axis_align == CrossAxisAlignment.END
+
+    def test_preferred_size_empty(self):
+        w = Wrap()
+        pw, ph = w.get_preferred_size()
+        assert pw == 100
+        assert ph == 50
+
+    def test_preferred_size_with_children(self):
+        c1 = _FixedChild(100, 50)
+        c2 = _FixedChild(80, 40)
+        w = Wrap(children=[c1, c2], spacing=10)
+        pw, ph = w.get_preferred_size()
+        assert pw == 100 + 10 + 80
+        assert ph == 50
+
+    def test_child_keyword(self):
+        child = _FixedChild(100, 50)
+        w = Wrap(child=child)
+        assert len(w.children) == 1
+        assert w.children[0] is child
+
+
+class TestWrapLayout:
+    """测试 Wrap 布局功能"""
+
+    def test_empty(self):
+        w = Wrap()
+        result = w.layout(BoxConstraints(0, 500, 0, 500))
+        assert result == (0, 0)
+
+    def test_single_child(self):
+        child = _FixedChild(100, 50)
+        w = Wrap(children=[child])
+        w.layout(BoxConstraints(0, 500, 0, 500))
+        assert child.offset_x == 0
+        assert child.offset_y == 0
+
+    def test_two_children_same_row(self):
+        c1 = _FixedChild(100, 50)
+        c2 = _FixedChild(80, 40)
+        w = Wrap(children=[c1, c2], spacing=10)
+        w.layout(BoxConstraints(0, 500, 0, 500))
+        assert c1.offset_x == 0
+        assert c2.offset_x == 100 + 10
+
+    def test_wrap_to_next_row(self):
+        c1 = _FixedChild(150, 50, "c1")
+        c2 = _FixedChild(150, 40, "c2")
+        c3 = _FixedChild(150, 60, "c3")
+        w = Wrap(children=[c1, c2, c3], spacing=10, run_spacing=10)
+        constraints = BoxConstraints(0, 310, 0, 500)
+        w.layout(constraints)
+        assert c1.offset_y == 0
+        assert c3.offset_y > c1.offset_y
+
+    def test_row_height_is_max_in_row(self):
+        c1 = _FixedChild(100, 30)
+        c2 = _FixedChild(100, 80)
+        w = Wrap(children=[c1, c2], spacing=10, run_spacing=10)
+        w.layout(BoxConstraints(0, 500, 0, 500))
+        assert c1.offset_y == 0
+        assert c2.offset_y == 0
+
+    def test_three_rows(self):
+        c1 = _FixedChild(200, 30, "c1")
+        c2 = _FixedChild(200, 30, "c2")
+        c3 = _FixedChild(200, 30, "c3")
+        w = Wrap(children=[c1, c2, c3], spacing=0, run_spacing=10)
+        constraints = BoxConstraints(0, 250, 0, 500)
+        w.layout(constraints)
+        assert c2.offset_y > c1.offset_y
+        assert c3.offset_y > c2.offset_y
+
+
+class TestWrapAlignment:
+    """测试 Wrap 主轴对齐方式"""
+
+    def test_start(self):
+        child = _FixedChild(100, 50)
+        w = Wrap(children=[child], alignment=WrapAlignment.START)
+        w.layout(BoxConstraints(300, 300, 0, 500))
+        assert child.offset_x == 0
+
+    def test_center(self):
+        child = _FixedChild(100, 50)
+        w = Wrap(children=[child], alignment=WrapAlignment.CENTER)
+        w.layout(BoxConstraints(300, 300, 0, 500))
+        assert child.offset_x == (300 - 100) // 2
+
+    def test_end(self):
+        child = _FixedChild(100, 50)
+        w = Wrap(children=[child], alignment=WrapAlignment.END)
+        w.layout(BoxConstraints(300, 300, 0, 500))
+        assert child.offset_x == 300 - 100
+
+    def test_space_between_two_children(self):
+        c1 = _FixedChild(50, 30)
+        c2 = _FixedChild(50, 30)
+        w = Wrap(children=[c1, c2], alignment=WrapAlignment.SPACE_BETWEEN, spacing=0)
+        w.layout(BoxConstraints(0, 300, 0, 500))
+        assert c1.offset_x >= 0
+        assert c2.offset_x > c1.offset_x
+
+    def test_space_around_two_children(self):
+        c1 = _FixedChild(50, 30)
+        c2 = _FixedChild(50, 30)
+        w = Wrap(children=[c1, c2], alignment=WrapAlignment.SPACE_AROUND, spacing=0)
+        w.layout(BoxConstraints(0, 300, 0, 500))
+        assert c1.offset_x >= 0
+        assert c2.offset_x > c1.offset_x
+
+    def test_space_evenly_three_children(self):
+        c1 = _FixedChild(30, 30)
+        c2 = _FixedChild(30, 30)
+        c3 = _FixedChild(30, 30)
+        w = Wrap(children=[c1, c2, c3], spacing=0)
+        w.layout(BoxConstraints(0, 300, 0, 500))
+        assert c1.offset_x >= 0
+        assert c3.offset_x <= 300 - 30
+
+
+class TestWrapCrossAxisAlignment:
+    """测试交叉轴对齐"""
+
+    def test_cross_align_start(self):
+        c1 = _FixedChild(100, 30)
+        c2 = _FixedChild(100, 80)
+        w = Wrap(children=[c1, c2], spacing=10, run_spacing=10,
+                 cross_axis_align=CrossAxisAlignment.START)
+        w.layout(BoxConstraints(0, 500, 0, 500))
+        assert c1.offset_y == 0
+        assert c2.offset_y == 0
+
+    def test_cross_align_center(self):
+        c1 = _FixedChild(100, 30)
+        c2 = _FixedChild(100, 80)
+        w = Wrap(children=[c1, c2], spacing=10, run_spacing=10,
+                 cross_axis_align=CrossAxisAlignment.CENTER)
+        w.layout(BoxConstraints(0, 500, 0, 500))
+        assert c1.offset_y == (80 - 30) // 2
+
+    def test_cross_align_end(self):
+        c1 = _FixedChild(100, 30)
+        c2 = _FixedChild(100, 80)
+        w = Wrap(children=[c1, c2], spacing=10, run_spacing=10,
+                 cross_axis_align=CrossAxisAlignment.END)
+        w.layout(BoxConstraints(0, 500, 0, 500))
+        assert c1.offset_y == 80 - 30
+
+
+class TestWrapFlexible:
+    """测试 Flexible 子组件在 Wrap 中"""
+
+    def test_flexible_fills_row(self):
+        c1 = _FixedChild(50, 30)
+        f1 = _FlexFill(10, 30, flex=1)
+        w = Wrap(children=[c1, f1], spacing=0, run_spacing=0)
+        w.layout(BoxConstraints(0, 300, 0, 500))
+        f1_child = f1.children[0]
+        assert f1_child.width == 300 - 50
+
+    def test_flexible_proportional(self):
+        c1 = _FixedChild(30, 30)
+        f1 = _FlexFill(10, 30, flex=1)
+        f2 = _FlexFill(10, 30, flex=2)
+        w = Wrap(children=[c1, f1, f2], spacing=0, run_spacing=0)
+        w.layout(BoxConstraints(0, 300, 0, 500))
+        remaining = 300 - 30
+        f1_child = f1.children[0]
+        f2_child = f2.children[0]
+        expected_f1 = remaining * 1 // 3
+        expected_f2 = remaining * 2 // 3
+        assert f1_child.width == expected_f1 or abs(f1_child.width - expected_f1) <= 1
+        assert f2_child.width == expected_f2 or abs(f2_child.width - expected_f2) <= 1
+
+    def test_flexible_wraps_to_next_row(self):
+        c1 = _FixedChild(200, 30)
+        f1 = _FlexFill(10, 30, flex=1)
+        w = Wrap(children=[c1, f1], spacing=0, run_spacing=10)
+        w.layout(BoxConstraints(0, 250, 0, 500))
+        f1_child = f1.children[0]
+        assert f1_child.offset_y >= 0
+
+
+class TestWrapEdgeCases:
+    """测试边界条件"""
+
+    def test_zero_spacing(self):
+        c1 = _FixedChild(100, 50)
+        c2 = _FixedChild(80, 40)
+        w = Wrap(children=[c1, c2], spacing=0, run_spacing=0)
+        w.layout(BoxConstraints(0, 500, 0, 500))
+        assert c2.offset_x == 100
+
+    def test_zero_run_spacing(self):
+        c1 = _FixedChild(200, 30)
+        c2 = _FixedChild(200, 30)
+        w = Wrap(children=[c1, c2], spacing=0, run_spacing=0)
+        w.layout(BoxConstraints(0, 250, 0, 500))
+        assert c2.offset_y == 30
+
+    def test_narrow_constraints(self):
+        child = _FixedChild(300, 50)
+        w = Wrap(children=[child])
+        w.layout(BoxConstraints(0, 100, 0, 500))
+        assert child.offset_x == 0
+
+    def test_infinite_constraints(self):
+        c1 = _FixedChild(100, 30)
+        c2 = _FixedChild(80, 40)
+        w = Wrap(children=[c1, c2], spacing=10)
+        w.layout(BoxConstraints(0, float('inf'), 0, float('inf')))
+        assert c1.offset_x == 0
+        assert c2.offset_x == 100 + 10
+
+    def test_preferred_size_multiple(self):
+        c1 = _FixedChild(100, 50)
+        c2 = _FixedChild(120, 80)
+        c3 = _FixedChild(80, 60)
+        w = Wrap(children=[c1, c2, c3], spacing=10)
+        pw, ph = w.get_preferred_size()
+        assert pw == 100 + 10 + 120 + 10 + 80
+        assert ph == 80

@@ -1,0 +1,203 @@
+"""
+Align 对齐布局组件独立测试
+
+测试范围：
+1. 基本属性：alignment 枚举和字符串设置
+2. 空子组件行为
+3. 9种对齐方式：TOP_LEFT, TOP_CENTER, TOP_RIGHT,
+   CENTER_LEFT, CENTER, CENTER_RIGHT,
+   BOTTOM_LEFT, BOTTOM_CENTER, BOTTOM_RIGHT
+4. 子组件定位
+5. get_preferred_size
+6. 约束边界条件
+"""
+
+from tiny_gui.ui import Component, BoxConstraints, Align
+from tiny_gui.ui.enums import ContainerAlignment
+
+
+class _FixedChild(Component):
+    def __init__(self, width=50, height=30, name=""):
+        super().__init__()
+        self._pref_w = width
+        self._pref_h = height
+        self.name = name
+
+    def get_preferred_size(self):
+        return (self._pref_w, self._pref_h)
+
+    def layout(self, constraints):
+        w = max(constraints.min_width, min(self._pref_w, constraints.max_width))
+        h = max(constraints.min_height, min(self._pref_h, constraints.max_height))
+        self.width = w
+        self.height = h
+        return (w, h)
+
+
+class TestAlignBasic:
+    """测试 Align 基本属性和默认行为"""
+
+    def test_default_alignment(self):
+        a = Align()
+        assert a.alignment == ContainerAlignment.CENTER
+
+    def test_alignment_enum(self):
+        a = Align(alignment=ContainerAlignment.TOP_LEFT)
+        assert a.alignment == ContainerAlignment.TOP_LEFT
+
+    def test_alignment_string(self):
+        a = Align(alignment="bottom_right")
+        assert a.alignment == ContainerAlignment.BOTTOM_RIGHT
+
+    def test_alignment_setter_enum(self):
+        a = Align()
+        a.alignment = ContainerAlignment.TOP_RIGHT
+        assert a.alignment == ContainerAlignment.TOP_RIGHT
+
+    def test_alignment_setter_string(self):
+        a = Align()
+        a.alignment = "center_left"
+        assert a.alignment == ContainerAlignment.CENTER_LEFT
+
+    def test_preferred_size_no_child(self):
+        a = Align()
+        w, h = a.get_preferred_size()
+        assert w == 0
+        assert h == 0
+
+    def test_preferred_size_with_child(self):
+        child = _FixedChild(100, 50)
+        a = Align(child=child)
+        w, h = a.get_preferred_size()
+        assert w == 100
+        assert h == 50
+
+    def test_layout_no_child(self):
+        a = Align()
+        w, h = a.layout(BoxConstraints(0, 500, 0, 500))
+        assert w == 0
+        assert h == 0
+
+
+class TestAlignTopLeft:
+    def test_position(self):
+        child = _FixedChild(100, 50)
+        a = Align(child=child, alignment=ContainerAlignment.TOP_LEFT)
+        w, h = a.layout(BoxConstraints(0, 500, 0, 400))
+        assert child.offset_x == 0
+        assert child.offset_y == 0
+        assert w == 500
+        assert h == 400
+
+
+class TestAlignTopCenter:
+    def test_position(self):
+        child = _FixedChild(100, 50)
+        a = Align(child=child, alignment=ContainerAlignment.TOP_CENTER)
+        w, h = a.layout(BoxConstraints(0, 500, 0, 400))
+        assert child.offset_x == (500 - 100) // 2
+        assert child.offset_y == 0
+
+
+class TestAlignTopRight:
+    def test_position(self):
+        child = _FixedChild(100, 50)
+        a = Align(child=child, alignment=ContainerAlignment.TOP_RIGHT)
+        w, h = a.layout(BoxConstraints(0, 500, 0, 400))
+        assert child.offset_x == 500 - 100
+        assert child.offset_y == 0
+
+
+class TestAlignCenterLeft:
+    def test_position(self):
+        child = _FixedChild(100, 50)
+        a = Align(child=child, alignment=ContainerAlignment.CENTER_LEFT)
+        w, h = a.layout(BoxConstraints(0, 500, 0, 400))
+        assert child.offset_x == 0
+        assert child.offset_y == (400 - 50) // 2
+
+
+class TestAlignCenter:
+    def test_position(self):
+        child = _FixedChild(100, 50)
+        a = Align(child=child, alignment=ContainerAlignment.CENTER)
+        w, h = a.layout(BoxConstraints(0, 500, 0, 400))
+        assert child.offset_x == (500 - 100) // 2
+        assert child.offset_y == (400 - 50) // 2
+
+    def test_odd_dimensions(self):
+        child = _FixedChild(51, 37)
+        a = Align(child=child, alignment=ContainerAlignment.CENTER)
+        a.layout(BoxConstraints(0, 500, 0, 400))
+        assert child.offset_x == (500 - 51) // 2
+        assert child.offset_y == (400 - 37) // 2
+
+
+class TestAlignCenterRight:
+    def test_position(self):
+        child = _FixedChild(100, 50)
+        a = Align(child=child, alignment=ContainerAlignment.CENTER_RIGHT)
+        w, h = a.layout(BoxConstraints(0, 500, 0, 400))
+        assert child.offset_x == 500 - 100
+        assert child.offset_y == (400 - 50) // 2
+
+
+class TestAlignBottomLeft:
+    def test_position(self):
+        child = _FixedChild(100, 50)
+        a = Align(child=child, alignment=ContainerAlignment.BOTTOM_LEFT)
+        w, h = a.layout(BoxConstraints(0, 500, 0, 400))
+        assert child.offset_x == 0
+        assert child.offset_y == 400 - 50
+
+
+class TestAlignBottomCenter:
+    def test_position(self):
+        child = _FixedChild(100, 50)
+        a = Align(child=child, alignment=ContainerAlignment.BOTTOM_CENTER)
+        w, h = a.layout(BoxConstraints(0, 500, 0, 400))
+        assert child.offset_x == (500 - 100) // 2
+        assert child.offset_y == 400 - 50
+
+
+class TestAlignBottomRight:
+    def test_position(self):
+        child = _FixedChild(100, 50)
+        a = Align(child=child, alignment=ContainerAlignment.BOTTOM_RIGHT)
+        w, h = a.layout(BoxConstraints(0, 500, 0, 400))
+        assert child.offset_x == 500 - 100
+        assert child.offset_y == 400 - 50
+
+
+class TestAlignEdgeCases:
+    def test_child_larger_than_container(self):
+        child = _FixedChild(600, 500)
+        a = Align(child=child, alignment=ContainerAlignment.CENTER)
+        w, h = a.layout(BoxConstraints(0, 300, 0, 200))
+        assert child.offset_x == 0
+        assert child.offset_y == 0
+
+    def test_tight_constraints(self):
+        child = _FixedChild(100, 50)
+        a = Align(child=child, alignment=ContainerAlignment.TOP_RIGHT)
+        w, h = a.layout(BoxConstraints.tight(200, 150))
+        assert child.offset_x == 200 - 100
+        assert child.offset_y == 0
+        assert w == 200
+        assert h == 150
+
+    def test_min_constraints(self):
+        child = _FixedChild(100, 50)
+        a = Align(child=child, alignment=ContainerAlignment.CENTER)
+        w, h = a.layout(BoxConstraints(200, 500, 150, 400))
+        assert w >= 200
+        assert h >= 150
+
+    def test_infinite_constraints(self):
+        child = _FixedChild(100, 50)
+        a = Align(child=child, alignment=ContainerAlignment.CENTER)
+        w, h = a.layout(BoxConstraints.expand())
+        assert w == 100
+        assert h == 50
+        assert child.offset_x == 0
+        assert child.offset_y == 0
