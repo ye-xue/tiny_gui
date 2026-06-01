@@ -284,6 +284,10 @@ class Menu(Component):
                 context.translate(x, y)
                 if scale != 1.0:
                     context.scale(scale, scale)
+                vb_x = getattr(icon, '_view_box_x', 0.0)
+                vb_y = getattr(icon, '_view_box_y', 0.0)
+                if vb_x != 0 or vb_y != 0:
+                    context.translate(-vb_x, -vb_y)
                 context.draw_path(path_obj, fill_color=color, border_color=color,
                                   border_width=stroke,
                                   linecap=getattr(icon, '_stroke_linecap', 'round'),

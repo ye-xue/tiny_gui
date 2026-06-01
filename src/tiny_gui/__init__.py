@@ -40,6 +40,8 @@ from .ui import (
     Table, TableColumn,
     Timeline, TimelineItem, Tree, TreeNode, Carousel,
 
+    Icon,
+
     Menu, MenuItem, Breadcrumb, BreadcrumbItem,
     Tabs, TabItem, Steps, StepItem, Pagination,
 
@@ -117,6 +119,8 @@ __all__ = [
     'Image', 'Tag', 'Badge', 'Avatar', 'Card', 'Collapse', 'CollapseItem',
     'Table', 'TableColumn',
     'Timeline', 'TimelineItem', 'Tree', 'TreeNode', 'Carousel',
+
+    'Icon',
 
     # 导航组件
     'Menu', 'MenuItem', 'Breadcrumb', 'BreadcrumbItem',

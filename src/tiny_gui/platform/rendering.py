@@ -495,6 +495,48 @@ class IGraphicsContext(ABC):
         """
         pass
 
+    def create_bitmap_cache(self, cache_id: str, width: float, height: float, draw_fn) -> bool:
+        """创建位图缓存
+
+        将绘制操作离屏渲染到位图中，后续通过 draw_bitmap_cache 直接绘制位图，
+        避免重复的路径构建和光栅化开销。
+
+        Args:
+            cache_id: 缓存唯一标识（如 "icon:svg_hash:size:color"）
+            width: 缓存位图宽度（逻辑像素）
+            height: 缓存位图高度（逻辑像素）
+            draw_fn: 绘制回调函数，签名为 draw_fn(ctx: IGraphicsContext)，
+                     在离屏上下文中执行实际绘制操作
+
+        Returns:
+            bool: 缓存是否创建成功
+
+        Note:
+            - 默认实现不缓存，直接返回 False，组件应回退到直接渲染
+            - 平台实现可重写此方法以支持离屏渲染
+            - 缓存应持久化，直到显式清除或渲染目标失效
+        """
+        return False
+
+    def draw_bitmap_cache(self, cache_id: str, rect: 'Rect', opacity: float = 1.0) -> bool:
+        """绘制缓存的位图
+
+        Args:
+            cache_id: 缓存唯一标识（与 create_bitmap_cache 一致）
+            rect: 目标绘制区域
+            opacity: 透明度（0.0~1.0）
+
+        Returns:
+            bool: 是否成功绘制缓存位图，False 表示缓存不存在
+
+        Note:
+            - 默认实现返回 False，组件应回退到直接渲染
+        """
+        return False
+
+    def invalidate_bitmap_cache(self, cache_id: str = None):
+        pass
+
 
 class Path:
     """路径对象抽象类

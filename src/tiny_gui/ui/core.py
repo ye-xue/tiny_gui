@@ -907,21 +907,16 @@ class Component:
                 self.y <= window_mouse_y < self.y + self.height)
 
     def add_child(self, child: 'Component'):
-        """添加子组件"""
         child.parent = self
-        # ✅ 清除子组件的根窗口缓存（因为parent变了）
         child._root_window = None
         self._children.append(child)
 
     def remove_child(self, child: 'Component'):
-        """移除子组件"""
         if child in self._children:
-            # ✅ 如果子组件已挂载，先调用unmount生命周期
             if hasattr(child, 'unmount') and getattr(child, '_is_mounted', False):
                 child.unmount()
             self._children.remove(child)
             child.parent = None
-            # ✅ 清除根窗口缓存
             child._root_window = None
     
     def clear_children(self):

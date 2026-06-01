@@ -9,6 +9,8 @@ from .divider import Divider
 from .progress import Progress
 from .image import Image
 from .icon import Icon
+from .icons import *  # noqa: F401 F403
+from .icons import __all__ as _icon_names
 from .tag import Tag
 from .badge import Badge
 from .avatar import Avatar
@@ -54,4 +56,4 @@ __all__ = [
     'AnimatedPositioned',
     'AnimatedScale',
     'AnimatedContainer',
-]
+] + list(_icon_names)

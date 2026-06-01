@@ -1,10 +1,11 @@
 """
 Icon 图标组件
-支持文本图标和 SVG 路径图标
+支持文本图标和标准 SVG 内容
 """
 
 import math
-from typing import Optional, Tuple, List, Union
+import re
+from typing import Optional, Tuple, List
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...theme import DesignTokens
@@ -16,32 +17,24 @@ class Icon(Component):
 
     特性：
     - 支持文本图标（emoji / unicode 字符）
-    - 支持 SVG 路径图标（单条或多条 path）
+    - 支持标准 SVG 内容，自动解析 viewBox、path 数据及 stroke 属性
     - 支持丰富的 SVG 命令：M/m, L/l, H/h, V/v, C/c, S/s, Q/q, T/t, A/a, Z/z
     - 支持自定义颜色和大小
-    - 支持自定义 SVG viewBox 尺寸，自动缩放到 target size
-    - 支持 stroke-width（描边宽度，viewBox 单位），stroke-linecap/linejoin 默认 round
     - SVG 路径在构造阶段预解析为命令缓存，渲染时直接回放，避免重复解析
 
     用法：
         # 文本图标
         Icon(text="🏠", size=24, color="#333333")
 
-        # 单条 SVG 路径（默认 viewBox=24，auto stroke）
-        Icon(path="M12 2L2 22h20L12 2z", size=20, color="#666")
+        # 标准 SVG 内容（自动解析 viewBox、path 和 stroke 属性）
+        Icon(svg='<svg viewBox="64 64 896 896"><path d="M946.5 505L560.1..."/></svg>', size=24)
 
-        # 自定义 stroke-width（viewBox 单位，线性缩放）
-        Icon(path="M4 6h16M4 12h16M4 18h16", size=32, color="#666", stroke_width=2)
+        # SVG 内容带 stroke 属性（自动解析）
+        Icon(svg='<svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2z"/></svg>', size=24)
 
-        # 自定义 viewBox（例如 512×512 的 SVG 图标）
-        Icon(path="M256 96c0...z", size=48, view_box_size=512, color="#333", stroke_width=32)
-
-        # 多条 SVG 路径共同构成图标
-        Icon(path=[
-            "M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z",
-            "M12 6a1 1 0 0 0-1 1v6a1 1 0 0 0 2 0V7a1 1 0 0 0-1-1z",
-            "M12 17a1.25 1.25 0 1 0 1.25 1.25A1.25 1.25 0 0 0 12 17z",
-        ], size=24, color="#1890ff")
+        # 通过图标库按类名导入
+        from tiny_gui.ui.display.icons import Home
+        icon = Home(size=24, color="#333333")
     """
 
     _EPSILON = 1e-10
@@ -50,37 +43,56 @@ class Icon(Component):
     def __init__(
         self,
         text: str = "",
-        path: Union[str, List[str]] = "",
+        svg: str = "",
         size: float = 16,
         color: str = DesignTokens.colors.text_regular,
-        view_box_size: float = 0.0,
-        stroke_width: Optional[float] = None,
-        stroke_linecap: str = "round",
-        stroke_linejoin: str = "round",
         **kwargs
     ):
         super().__init__(**kwargs)
-        self._text = text
-        self._path = path if isinstance(path, list) else [path] if path else []
-        self._icon_size = size
+        self.svg = svg
+        self.text = text
+        self.icon_size = size
         self.color = color
-        self._view_box_size = view_box_size if view_box_size > 0 else Icon.DEFAULT_VIEW_BOX
-        self.stroke_width = stroke_width
-        self.stroke_linecap = stroke_linecap
-        self.stroke_linejoin = stroke_linejoin
-        self._parsed_paths: List[List[Tuple]] = self._preparse_paths()
 
     @property
     def text(self) -> str:
         return self._text
 
-    @property
-    def path(self) -> Union[str, List[str]]:
-        return self._path[0] if len(self._path) == 1 else self._path
+    @text.setter
+    def text(self, value):
+        self._text = value
+        self.request_repaint()
 
     @property
     def paths(self) -> List[str]:
         return self._path
+
+    @property
+    def svg(self) -> str:
+        return self._svg if hasattr(self, '_svg') else ""
+
+    @svg.setter
+    def svg(self, value):
+        self._svg = value
+        if value:
+            parsed = Icon._parse_svg(value)
+            self._path = parsed["paths"]
+            self._view_box_size = parsed["view_box_size"]
+            self._view_box_x = parsed["view_box_x"]
+            self._view_box_y = parsed["view_box_y"]
+            self._stroke_width = parsed["stroke_width"]
+            self._stroke_linecap = parsed["stroke_linecap"] or "round"
+            self._stroke_linejoin = parsed["stroke_linejoin"] or "round"
+        else:
+            self._path = []
+            self._view_box_size = Icon.DEFAULT_VIEW_BOX
+            self._view_box_x = 0.0
+            self._view_box_y = 0.0
+            self._stroke_width = None
+            self._stroke_linecap = "round"
+            self._stroke_linejoin = "round"
+        self._parsed_paths = self._preparse_paths()
+        self.request_repaint()
 
     @property
     def icon_size(self) -> float:
@@ -105,31 +117,12 @@ class Icon(Component):
         return self._view_box_size
 
     @property
-    def stroke_width(self) -> Optional[float]:
-        return self._stroke_width
-
-    @stroke_width.setter
-    def stroke_width(self, value: Optional[float]):
-        self._stroke_width = value
-        self.request_repaint()
+    def view_box_x(self) -> float:
+        return self._view_box_x
 
     @property
-    def stroke_linecap(self) -> str:
-        return self._stroke_linecap
-
-    @stroke_linecap.setter
-    def stroke_linecap(self, value: str):
-        self._stroke_linecap = value
-        self.request_repaint()
-
-    @property
-    def stroke_linejoin(self) -> str:
-        return self._stroke_linejoin
-
-    @stroke_linejoin.setter
-    def stroke_linejoin(self, value: str):
-        self._stroke_linejoin = value
-        self.request_repaint()
+    def view_box_y(self) -> float:
+        return self._view_box_y
 
     def get_preferred_size(self) -> Tuple[float, float]:
         return (self._icon_size, self._icon_size)
@@ -148,6 +141,9 @@ class Icon(Component):
         elif self._parsed_paths:
             self._render_paths_icon(context, color_obj)
 
+    def _cache_id(self) -> str:
+        return f"icon:{hash(self._svg)}:{self._icon_size}:{self._color}"
+
     def _render_text_icon(self, context: IGraphicsContext, color: Color):
         font = Font(size=int(self._icon_size), weight=400)
         rect = Rect(self.x, self.y + (self.height - self._icon_size) / 2,
@@ -155,6 +151,41 @@ class Icon(Component):
         context.draw_text(self._text, rect, font, color)
 
     def _render_paths_icon(self, context: IGraphicsContext, color: Color):
+        cache_id = self._cache_id()
+        rect = Rect(self.x, self.y, self.width, self.height)
+
+        if context.draw_bitmap_cache(cache_id, rect):
+            return
+
+        icon = self
+
+        def _draw_to_cache(ctx: IGraphicsContext):
+            scale = icon.width / icon._view_box_size
+            if icon._stroke_width is not None:
+                stroke = icon._stroke_width * scale
+            else:
+                stroke = max(1.0, icon.width * 0.052)
+            for commands in icon._parsed_paths:
+                if not commands:
+                    continue
+                path_obj = ctx.create_path()
+                Icon._replay_commands(path_obj, commands)
+                ctx.save()
+                if scale != 1.0:
+                    ctx.scale(scale, scale)
+                if icon._view_box_x != 0 or icon._view_box_y != 0:
+                    ctx.translate(-icon._view_box_x, -icon._view_box_y)
+                ctx.draw_path(path_obj, fill_color=color, border_color=color, border_width=stroke,
+                              linecap=icon._stroke_linecap, linejoin=icon._stroke_linejoin)
+                ctx.restore()
+                path_obj.dispose()
+
+        if context.create_bitmap_cache(cache_id, self.width, self.height, _draw_to_cache):
+            context.draw_bitmap_cache(cache_id, rect)
+        else:
+            self._render_paths_direct(context, color)
+
+    def _render_paths_direct(self, context: IGraphicsContext, color: Color):
         scale = self.width / self._view_box_size
         if self._stroke_width is not None:
             stroke = self._stroke_width * scale
@@ -169,10 +200,78 @@ class Icon(Component):
             context.translate(self.x, self.y)
             if scale != 1.0:
                 context.scale(scale, scale)
+            if self._view_box_x != 0 or self._view_box_y != 0:
+                context.translate(-self._view_box_x, -self._view_box_y)
             context.draw_path(path_obj, fill_color=color, border_color=color, border_width=stroke,
                                 linecap=self._stroke_linecap, linejoin=self._stroke_linejoin)
             context.restore()
             path_obj.dispose()
+
+    @staticmethod
+    def _parse_svg(svg_content: str) -> dict:
+        parsed_paths: List[str] = []
+        view_box_size = Icon.DEFAULT_VIEW_BOX
+        view_box_x = 0.0
+        view_box_y = 0.0
+        stroke_width = None
+        stroke_linecap = None
+        stroke_linejoin = None
+
+        vb_match = re.search(r'viewBox\s*=\s*"([^"]+)"', svg_content)
+        if not vb_match:
+            vb_match = re.search(r"viewBox\s*=\s*'([^']+)'", svg_content)
+        if vb_match:
+            parts = vb_match.group(1).strip().split()
+            if len(parts) == 4:
+                view_box_x = float(parts[0])
+                view_box_y = float(parts[1])
+                view_box_size = float(parts[2])
+
+        sw_match = re.search(r'<svg[^>]*?stroke-width\s*=\s*"([^"]+)"', svg_content)
+        if not sw_match:
+            sw_match = re.search(r"<svg[^>]*?stroke-width\s*=\s*'([^']+)'", svg_content)
+        if not sw_match:
+            sw_match = re.search(r'<path[^>]*?stroke-width\s*=\s*"([^"]+)"', svg_content)
+        if not sw_match:
+            sw_match = re.search(r"<path[^>]*?stroke-width\s*=\s*'([^']+)'", svg_content)
+        if sw_match:
+            stroke_width = float(sw_match.group(1))
+
+        slc_match = re.search(r'<svg[^>]*?stroke-linecap\s*=\s*"([^"]+)"', svg_content)
+        if not slc_match:
+            slc_match = re.search(r"<svg[^>]*?stroke-linecap\s*=\s*'([^']+)'", svg_content)
+        if not slc_match:
+            slc_match = re.search(r'<path[^>]*?stroke-linecap\s*=\s*"([^"]+)"', svg_content)
+        if not slc_match:
+            slc_match = re.search(r"<path[^>]*?stroke-linecap\s*=\s*'([^']+)'", svg_content)
+        if slc_match:
+            stroke_linecap = slc_match.group(1)
+
+        slj_match = re.search(r'<svg[^>]*?stroke-linejoin\s*=\s*"([^"]+)"', svg_content)
+        if not slj_match:
+            slj_match = re.search(r"<svg[^>]*?stroke-linejoin\s*=\s*'([^']+)'", svg_content)
+        if not slj_match:
+            slj_match = re.search(r'<path[^>]*?stroke-linejoin\s*=\s*"([^"]+)"', svg_content)
+        if not slj_match:
+            slj_match = re.search(r"<path[^>]*?stroke-linejoin\s*=\s*'([^']+)'", svg_content)
+        if slj_match:
+            stroke_linejoin = slj_match.group(1)
+
+        for d_match in re.finditer(r'<path\s[^>]*?d\s*=\s*"([^"]+)"', svg_content):
+            parsed_paths.append(d_match.group(1))
+        if not parsed_paths:
+            for d_match in re.finditer(r"<path\s[^>]*?d\s*=\s*'([^']+)'", svg_content):
+                parsed_paths.append(d_match.group(1))
+
+        return {
+            "paths": parsed_paths,
+            "view_box_size": view_box_size,
+            "view_box_x": view_box_x,
+            "view_box_y": view_box_y,
+            "stroke_width": stroke_width,
+            "stroke_linecap": stroke_linecap,
+            "stroke_linejoin": stroke_linejoin,
+        }
 
     def _preparse_paths(self) -> List[List[Tuple]]:
         parsed = []
@@ -318,14 +417,27 @@ class Icon(Component):
                 last_ctrl_x, last_ctrl_y = cx, cy
 
             elif cmd == 'A' or cmd == 'a':
-                rx = float(tokens[i])
-                ry = float(tokens[i + 1])
-                x_axis_rotation = float(tokens[i + 2])
-                large_arc = int(tokens[i + 3])
-                sweep = int(tokens[i + 4])
-                x = float(tokens[i + 5])
-                y = float(tokens[i + 6])
-                i += 7
+                rx = float(tokens[i]); i += 1
+                ry = float(tokens[i]); i += 1
+                x_axis_rotation = float(tokens[i]); i += 1
+                token = tokens[i]
+                if token in ('0', '1'):
+                    large_arc = int(token); i += 1
+                elif len(token) > 1 and token[0] in '01':
+                    large_arc = int(token[0])
+                    tokens[i] = token[1:]
+                else:
+                    large_arc = int(float(token)); i += 1
+                token = tokens[i]
+                if token in ('0', '1'):
+                    sweep = int(token); i += 1
+                elif len(token) > 1 and token[0] in '01':
+                    sweep = int(token[0])
+                    tokens[i] = token[1:]
+                else:
+                    sweep = int(float(token)); i += 1
+                x = float(tokens[i]); i += 1
+                y = float(tokens[i]); i += 1
                 if cmd == 'a':
                     x += cur_x
                     y += cur_y

@@ -430,15 +430,6 @@ class TestNewPropSetters:
         set_color("#67C23A")
         assert icon.color == "#67C23A"
 
-    def test_icon_stroke_width_signal(self):
-        """Icon.stroke_width 支持 Signal"""
-        from tiny_gui.ui.display.icon import Icon
-        width_signal, set_width = create_signal(2.0)
-        icon = Icon(stroke_width=width_signal)
-        assert icon.stroke_width == 2.0
-        set_width(4.0)
-        assert icon.stroke_width == 4.0
-
     def test_loading_overlay_opacity_signal(self):
         """Loading.overlay_opacity 支持 Signal"""
         from tiny_gui.ui.feedback.loading import Loading

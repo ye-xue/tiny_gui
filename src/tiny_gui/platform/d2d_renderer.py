@@ -834,6 +834,23 @@ def d2d_rt_draw_bitmap(rt, bitmap, dst_rect, opacity, interp_mode, src_rect):
               bitmap, byref(dst_rect), c_float(opacity), interp_mode, byref(src_rect))
 
 
+def d2d_rt_create_compatible_render_target(rt, width, height):
+    bitmap_rt = c_void_p()
+    desired_size = D2D1_SIZE_F(width, height)
+    hr = _call_com(rt, VTable.ID2D1RenderTarget.CreateCompatibleRenderTarget,
+                   [c_void_p, POINTER(D2D1_SIZE_F), c_void_p, c_void_p, c_uint, POINTER(c_void_p)],
+                   byref(desired_size), None, None, 0, byref(bitmap_rt))
+    return hr, bitmap_rt
+
+
+def d2d_brt_get_bitmap(bitmap_rt):
+    bitmap = c_void_p()
+    hr = _call_com(bitmap_rt, 57,
+                   [c_void_p, POINTER(c_void_p)],
+                   byref(bitmap))
+    return hr, bitmap
+
+
 def d2d_rt_set_dpi(rt, dpi_x, dpi_y):
     _call_com(rt, VTable.ID2D1RenderTarget.SetDpi,
               [c_void_p, c_float, c_float], c_float(dpi_x), c_float(dpi_y))
@@ -1219,7 +1236,8 @@ class D2DGraphicsContext(IGraphicsContext):
 
     def __init__(self, render_target, dpi_scale: float = 1.0,
                  window_handle=None, width=0, height=0,
-                 custom_scale: float = 1.0):
+                 custom_scale: float = 1.0,
+                 bitmap_cache: dict = None):
         self.render_target = render_target
         self.dpi_scale = dpi_scale
         self._custom_scale = custom_scale
@@ -1231,10 +1249,10 @@ class D2DGraphicsContext(IGraphicsContext):
         self._state_stack = []
         self._clip_stack = []
 
-        # COM 对象缓存（每帧重建，用 dict 即可去重，无需 LRU）
         self._cached_brushes = {}
         self._cached_strokes = {}
         self._cached_text_formats = {}
+        self._bitmap_cache = bitmap_cache if bitmap_cache is not None else {}
 
         if self.render_target:
             d2d_rt_set_antialias_mode(self.render_target, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE)
@@ -1896,6 +1914,62 @@ class D2DGraphicsContext(IGraphicsContext):
         d2d_rt_push_layer(self.render_target, params, layer)
         self._clip_stack.append(layer)
 
+    def create_bitmap_cache(self, cache_id: str, width: float, height: float, draw_fn) -> bool:
+        if cache_id in self._bitmap_cache:
+            return True
+        if not self.render_target:
+            return False
+        if len(self._bitmap_cache) >= 512:
+            oldest_key = next(iter(self._bitmap_cache))
+            com_release(self._bitmap_cache.pop(oldest_key))
+        try:
+            pw = int(self._s(width))
+            ph = int(self._s(height))
+            if pw <= 0 or ph <= 0:
+                return False
+            hr, bitmap_rt = d2d_rt_create_compatible_render_target(self.render_target, float(pw), float(ph))
+            if hr != 0 or not bitmap_rt:
+                return False
+            try:
+                d2d_rt_begin_draw(bitmap_rt)
+                d2d_rt_clear(bitmap_rt, D2D1_COLOR_F(0, 0, 0, 0))
+                cache_ctx = D2DGraphicsContext(
+                    bitmap_rt, dpi_scale=self.dpi_scale,
+                    custom_scale=self._custom_scale,
+                )
+                draw_fn(cache_ctx)
+                d2d_rt_end_draw(bitmap_rt, None, None)
+                hr, bitmap = d2d_brt_get_bitmap(bitmap_rt)
+                if hr != 0 or not bitmap:
+                    return False
+                self._bitmap_cache[cache_id] = bitmap
+                return True
+            finally:
+                com_release(bitmap_rt)
+        except Exception:
+            return False
+
+    def draw_bitmap_cache(self, cache_id: str, rect, opacity: float = 1.0) -> bool:
+        bitmap = self._bitmap_cache.get(cache_id)
+        if not bitmap:
+            return False
+        try:
+            dst = self._to_d2d_rect(rect)
+            src = D2D1_RECT_F(0, 0, c_float(1e9), c_float(1e9))
+            d2d_rt_draw_bitmap(self.render_target, bitmap, dst, opacity,
+                               D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, src)
+            return True
+        except Exception:
+            return False
+
+    def invalidate_bitmap_cache(self, cache_id: str = None):
+        if cache_id is None:
+            for bmp in self._bitmap_cache.values():
+                com_release(bmp)
+            self._bitmap_cache.clear()
+        elif cache_id in self._bitmap_cache:
+            com_release(self._bitmap_cache.pop(cache_id))
+
     def dispose(self):
         for brush in self._cached_brushes.values():
             com_release(brush)
@@ -1927,6 +2001,7 @@ class D2DRenderer(IRenderer):
         self._render_targets = {}
         self._last_size = {}
         self._paint_structs = {}
+        self._bitmap_cache = {}
 
         self._frame_start_time = 0
         self._last_frame_time = 0
@@ -1937,6 +2012,11 @@ class D2DRenderer(IRenderer):
 
     def set_window_scale_factor(self, window_handle, scale: float):
         self._window_scales[window_handle] = scale
+
+    def _clear_bitmap_cache(self):
+        for bmp in self._bitmap_cache.values():
+            com_release(bmp)
+        self._bitmap_cache.clear()
 
     def create_context(self) -> IGraphicsContext:
         raise NotImplementedError("Use begin_paint() instead")
@@ -1981,7 +2061,8 @@ class D2DRenderer(IRenderer):
         height = client_rect.bottom - client_rect.top
 
         if width <= 0 or height <= 0:
-            return D2DGraphicsContext(None, 1.0, window_handle, 0, 0)
+            return D2DGraphicsContext(None, 1.0, window_handle, 0, 0,
+                                     bitmap_cache=self._bitmap_cache)
 
         try:
             dpi = user32.GetDpiForWindow(window_handle)
@@ -2005,7 +2086,8 @@ class D2DRenderer(IRenderer):
                 self._render_targets[window_handle] = rt
             except Exception as e:
                 logger.error("[D2D] Create render target failed: %s", e)
-                return D2DGraphicsContext(None, final_scale, window_handle, width, height)
+                return D2DGraphicsContext(None, final_scale, window_handle, width, height,
+                                         bitmap_cache=self._bitmap_cache)
 
         rt = self._render_targets[window_handle]
         try:
@@ -2017,10 +2099,12 @@ class D2DRenderer(IRenderer):
             d2d_rt_begin_draw(rt)
         except Exception as e:
             logger.error("[D2D] BeginDraw failed: %s", e)
-            return D2DGraphicsContext(None, final_scale, window_handle, width, height)
+            return D2DGraphicsContext(None, final_scale, window_handle, width, height,
+                                     bitmap_cache=self._bitmap_cache)
 
         return D2DGraphicsContext(rt, final_scale, window_handle, width, height,
-                                 custom_scale=custom_scale)
+                                 custom_scale=custom_scale,
+                                 bitmap_cache=self._bitmap_cache)
 
     def end_paint(self, window_handle, context: IGraphicsContext):
         current_time = time.perf_counter()
@@ -2037,11 +2121,13 @@ class D2DRenderer(IRenderer):
                     logger.warning("[D2D] EndDraw returned 0x%08X", err_code)
                     if err_code == 0x88990007:
                         logger.debug("[D2D] Device lost, will recreate")
+                        self._clear_bitmap_cache()
                         if window_handle in self._render_targets:
                             com_release(self._render_targets[window_handle])
                             del self._render_targets[window_handle]
                     elif err_code == 0x88990016:
                         logger.debug("[D2D] Push/Pop unbalanced, will recreate render target")
+                        self._clear_bitmap_cache()
                         if window_handle in self._render_targets:
                             com_release(self._render_targets[window_handle])
                             del self._render_targets[window_handle]
@@ -2090,8 +2176,10 @@ class D2DRenderer(IRenderer):
             final_scale = system_dpi_scale * custom_scale
             return D2DGraphicsContext(self._render_targets[window_handle],
                                      final_scale, window_handle, 0, 0,
-                                     custom_scale=custom_scale)
-        return D2DGraphicsContext(None, 1.0, window_handle, 0, 0)
+                                     custom_scale=custom_scale,
+                                     bitmap_cache=self._bitmap_cache)
+        return D2DGraphicsContext(None, 1.0, window_handle, 0, 0,
+                                 bitmap_cache=self._bitmap_cache)
 
     def release_measure_context(self, window_handle, context: IGraphicsContext):
         if isinstance(context, D2DGraphicsContext):
@@ -2105,6 +2193,7 @@ class D2DRenderer(IRenderer):
         }
 
     def shutdown(self):
+        self._clear_bitmap_cache()
         for hwnd in list(self._render_targets.keys()):
             com_release(self._render_targets[hwnd])
         self._render_targets.clear()
