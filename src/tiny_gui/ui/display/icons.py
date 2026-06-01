@@ -501,11 +501,6 @@ def Alert(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwa
     return create_icon("alert", size=size, color=color, **kwargs)
 
 
-def Alibaba(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: alibaba"""
-    return create_icon("alibaba", size=size, color=color, **kwargs)
-
-
 def AlignCenter(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
     """Ant Design Outlined 图标: align-center"""
     return create_icon("align-center", size=size, color=color, **kwargs)
@@ -521,46 +516,6 @@ def AlignRight(size: float = 16, color: str = DesignTokens.colors.text_regular, 
     return create_icon("align-right", size=size, color=color, **kwargs)
 
 
-def Alipay(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: alipay"""
-    return create_icon("alipay", size=size, color=color, **kwargs)
-
-
-def AlipayCircle(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: alipay-circle"""
-    return create_icon("alipay-circle", size=size, color=color, **kwargs)
-
-
-def Aliwangwang(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: aliwangwang"""
-    return create_icon("aliwangwang", size=size, color=color, **kwargs)
-
-
-def Aliyun(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: aliyun"""
-    return create_icon("aliyun", size=size, color=color, **kwargs)
-
-
-def Amazon(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: amazon"""
-    return create_icon("amazon", size=size, color=color, **kwargs)
-
-
-def Android(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: android"""
-    return create_icon("android", size=size, color=color, **kwargs)
-
-
-def AntCloud(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: ant-cloud"""
-    return create_icon("ant-cloud", size=size, color=color, **kwargs)
-
-
-def AntDesign(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: ant-design"""
-    return create_icon("ant-design", size=size, color=color, **kwargs)
-
-
 def Apartment(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
     """Ant Design Outlined 图标: apartment"""
     return create_icon("apartment", size=size, color=color, **kwargs)
@@ -569,11 +524,6 @@ def Apartment(size: float = 16, color: str = DesignTokens.colors.text_regular, *
 def Api(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
     """Ant Design Outlined 图标: api"""
     return create_icon("api", size=size, color=color, **kwargs)
-
-
-def Apple(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: apple"""
-    return create_icon("apple", size=size, color=color, **kwargs)
 
 
 def Appstore(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
@@ -636,11 +586,6 @@ def Backward(size: float = 16, color: str = DesignTokens.colors.text_regular, **
     return create_icon("backward", size=size, color=color, **kwargs)
 
 
-def Baidu(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: baidu"""
-    return create_icon("baidu", size=size, color=color, **kwargs)
-
-
 def Bank(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
     """Ant Design Outlined 图标: bank"""
     return create_icon("bank", size=size, color=color, **kwargs)
@@ -661,16 +606,6 @@ def Bars(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwar
     return create_icon("bars", size=size, color=color, **kwargs)
 
 
-def Behance(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: behance"""
-    return create_icon("behance", size=size, color=color, **kwargs)
-
-
-def BehanceSquare(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: behance-square"""
-    return create_icon("behance-square", size=size, color=color, **kwargs)
-
-
 def Bell(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
     """Ant Design Outlined 图标: bell"""
     return create_icon("bell", size=size, color=color, **kwargs)
@@ -679,11 +614,6 @@ def Bell(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwar
 def BgColors(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
     """Ant Design Outlined 图标: bg-colors"""
     return create_icon("bg-colors", size=size, color=color, **kwargs)
-
-
-def Bilibili(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: bilibili"""
-    return create_icon("bilibili", size=size, color=color, **kwargs)
 
 
 def Block(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
@@ -836,11 +766,6 @@ def CheckSquare(size: float = 16, color: str = DesignTokens.colors.text_regular,
     return create_icon("check-square", size=size, color=color, **kwargs)
 
 
-def Chrome(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: chrome"""
-    return create_icon("chrome", size=size, color=color, **kwargs)
-
-
 def Ci(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
     """Ant Design Outlined 图标: ci"""
     return create_icon("ci", size=size, color=color, **kwargs)
@@ -909,21 +834,6 @@ def Cluster(size: float = 16, color: str = DesignTokens.colors.text_regular, **k
 def Code(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
     """Ant Design Outlined 图标: code"""
     return create_icon("code", size=size, color=color, **kwargs)
-
-
-def CodeSandbox(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: code-sandbox"""
-    return create_icon("code-sandbox", size=size, color=color, **kwargs)
-
-
-def Codepen(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: codepen"""
-    return create_icon("codepen", size=size, color=color, **kwargs)
-
-
-def CodepenCircle(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: codepen-circle"""
-    return create_icon("codepen-circle", size=size, color=color, **kwargs)
 
 
 def Coffee(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
@@ -1056,16 +966,6 @@ def Diff(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwar
     return create_icon("diff", size=size, color=color, **kwargs)
 
 
-def Dingding(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: dingding"""
-    return create_icon("dingding", size=size, color=color, **kwargs)
-
-
-def Dingtalk(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: dingtalk"""
-    return create_icon("dingtalk", size=size, color=color, **kwargs)
-
-
 def Disconnect(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
     """Ant Design Outlined 图标: disconnect"""
     return create_icon("disconnect", size=size, color=color, **kwargs)
@@ -1141,21 +1041,6 @@ def Drag(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwar
     return create_icon("drag", size=size, color=color, **kwargs)
 
 
-def Dribbble(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: dribbble"""
-    return create_icon("dribbble", size=size, color=color, **kwargs)
-
-
-def DribbbleSquare(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: dribbble-square"""
-    return create_icon("dribbble-square", size=size, color=color, **kwargs)
-
-
-def Dropbox(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: dropbox"""
-    return create_icon("dropbox", size=size, color=color, **kwargs)
-
-
 def Edit(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
     """Ant Design Outlined 图标: edit"""
     return create_icon("edit", size=size, color=color, **kwargs)
@@ -1229,11 +1114,6 @@ def Eye(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwarg
 def EyeInvisible(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
     """Ant Design Outlined 图标: eye-invisible"""
     return create_icon("eye-invisible", size=size, color=color, **kwargs)
-
-
-def Facebook(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: facebook"""
-    return create_icon("facebook", size=size, color=color, **kwargs)
 
 
 def Fall(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
@@ -1481,16 +1361,6 @@ def Gift(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwar
     return create_icon("gift", size=size, color=color, **kwargs)
 
 
-def Github(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: github"""
-    return create_icon("github", size=size, color=color, **kwargs)
-
-
-def Gitlab(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: gitlab"""
-    return create_icon("gitlab", size=size, color=color, **kwargs)
-
-
 def Global(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
     """Ant Design Outlined 图标: global"""
     return create_icon("global", size=size, color=color, **kwargs)
@@ -1499,16 +1369,6 @@ def Global(size: float = 16, color: str = DesignTokens.colors.text_regular, **kw
 def Gold(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
     """Ant Design Outlined 图标: gold"""
     return create_icon("gold", size=size, color=color, **kwargs)
-
-
-def Google(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: google"""
-    return create_icon("google", size=size, color=color, **kwargs)
-
-
-def GooglePlus(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: google-plus"""
-    return create_icon("google-plus", size=size, color=color, **kwargs)
 
 
 def Group(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
@@ -1561,19 +1421,9 @@ def Hourglass(size: float = 16, color: str = DesignTokens.colors.text_regular, *
     return create_icon("hourglass", size=size, color=color, **kwargs)
 
 
-def Html5(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: html5"""
-    return create_icon("html5", size=size, color=color, **kwargs)
-
-
 def Idcard(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
     """Ant Design Outlined 图标: idcard"""
     return create_icon("idcard", size=size, color=color, **kwargs)
-
-
-def Ie(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: ie"""
-    return create_icon("ie", size=size, color=color, **kwargs)
 
 
 def Import(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
@@ -1614,11 +1464,6 @@ def InsertRowLeft(size: float = 16, color: str = DesignTokens.colors.text_regula
 def InsertRowRight(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
     """Ant Design Outlined 图标: insert-row-right"""
     return create_icon("insert-row-right", size=size, color=color, **kwargs)
-
-
-def Instagram(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: instagram"""
-    return create_icon("instagram", size=size, color=color, **kwargs)
 
 
 def Insurance(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
@@ -1711,11 +1556,6 @@ def Link(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwar
     return create_icon("link", size=size, color=color, **kwargs)
 
 
-def Linkedin(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: linkedin"""
-    return create_icon("linkedin", size=size, color=color, **kwargs)
-
-
 def Linux(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
     """Ant Design Outlined 图标: linux"""
     return create_icon("linux", size=size, color=color, **kwargs)
@@ -1764,16 +1604,6 @@ def Man(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwarg
 def MedicineBox(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
     """Ant Design Outlined 图标: medicine-box"""
     return create_icon("medicine-box", size=size, color=color, **kwargs)
-
-
-def Medium(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: medium"""
-    return create_icon("medium", size=size, color=color, **kwargs)
-
-
-def MediumWorkmark(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: medium-workmark"""
-    return create_icon("medium-workmark", size=size, color=color, **kwargs)
 
 
 def Meh(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
@@ -2041,11 +1871,6 @@ def Python(size: float = 16, color: str = DesignTokens.colors.text_regular, **kw
     return create_icon("python", size=size, color=color, **kwargs)
 
 
-def Qq(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: qq"""
-    return create_icon("qq", size=size, color=color, **kwargs)
-
-
 def Qrcode(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
     """Ant Design Outlined 图标: qrcode"""
     return create_icon("qrcode", size=size, color=color, **kwargs)
@@ -2104,11 +1929,6 @@ def Reconciliation(size: float = 16, color: str = DesignTokens.colors.text_regul
 def RedEnvelope(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
     """Ant Design Outlined 图标: red-envelope"""
     return create_icon("red-envelope", size=size, color=color, **kwargs)
-
-
-def Reddit(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: reddit"""
-    return create_icon("reddit", size=size, color=color, **kwargs)
 
 
 def Redo(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
@@ -2276,29 +2096,9 @@ def Sisternode(size: float = 16, color: str = DesignTokens.colors.text_regular, 
     return create_icon("sisternode", size=size, color=color, **kwargs)
 
 
-def Sketch(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: sketch"""
-    return create_icon("sketch", size=size, color=color, **kwargs)
-
-
 def Skin(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
     """Ant Design Outlined 图标: skin"""
     return create_icon("skin", size=size, color=color, **kwargs)
-
-
-def Skype(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: skype"""
-    return create_icon("skype", size=size, color=color, **kwargs)
-
-
-def Slack(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: slack"""
-    return create_icon("slack", size=size, color=color, **kwargs)
-
-
-def SlackSquare(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: slack-square"""
-    return create_icon("slack-square", size=size, color=color, **kwargs)
 
 
 def Sliders(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
@@ -2436,16 +2236,6 @@ def Tags(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwar
     return create_icon("tags", size=size, color=color, **kwargs)
 
 
-def Taobao(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: taobao"""
-    return create_icon("taobao", size=size, color=color, **kwargs)
-
-
-def TaobaoCircle(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: taobao-circle"""
-    return create_icon("taobao-circle", size=size, color=color, **kwargs)
-
-
 def Team(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
     """Ant Design Outlined 图标: team"""
     return create_icon("team", size=size, color=color, **kwargs)
@@ -2504,11 +2294,6 @@ def Truck(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwa
 def Twitch(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
     """Ant Design Outlined 图标: twitch"""
     return create_icon("twitch", size=size, color=color, **kwargs)
-
-
-def Twitter(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: twitter"""
-    return create_icon("twitter", size=size, color=color, **kwargs)
 
 
 def Underline(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
@@ -2641,44 +2426,9 @@ def Warning(size: float = 16, color: str = DesignTokens.colors.text_regular, **k
     return create_icon("warning", size=size, color=color, **kwargs)
 
 
-def Wechat(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: wechat"""
-    return create_icon("wechat", size=size, color=color, **kwargs)
-
-
-def WechatWork(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: wechat-work"""
-    return create_icon("wechat-work", size=size, color=color, **kwargs)
-
-
-def Weibo(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: weibo"""
-    return create_icon("weibo", size=size, color=color, **kwargs)
-
-
-def WeiboCircle(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: weibo-circle"""
-    return create_icon("weibo-circle", size=size, color=color, **kwargs)
-
-
-def WeiboSquare(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: weibo-square"""
-    return create_icon("weibo-square", size=size, color=color, **kwargs)
-
-
-def WhatsApp(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: whats-app"""
-    return create_icon("whats-app", size=size, color=color, **kwargs)
-
-
 def Wifi(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
     """Ant Design Outlined 图标: wifi"""
     return create_icon("wifi", size=size, color=color, **kwargs)
-
-
-def Windows(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: windows"""
-    return create_icon("windows", size=size, color=color, **kwargs)
 
 
 def Woman(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
@@ -2689,26 +2439,6 @@ def Woman(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwa
 def X(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
     """Ant Design Outlined 图标: x"""
     return create_icon("x", size=size, color=color, **kwargs)
-
-
-def Yahoo(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: yahoo"""
-    return create_icon("yahoo", size=size, color=color, **kwargs)
-
-
-def Youtube(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: youtube"""
-    return create_icon("youtube", size=size, color=color, **kwargs)
-
-
-def Yuque(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: yuque"""
-    return create_icon("yuque", size=size, color=color, **kwargs)
-
-
-def Zhihu(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
-    """Ant Design Outlined 图标: zhihu"""
-    return create_icon("zhihu", size=size, color=color, **kwargs)
 
 
 def ZoomIn(size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs) -> Icon:
@@ -2725,21 +2455,11 @@ __all__ = [
     "AccountBook",
     "Aim",
     "Alert",
-    "Alibaba",
     "AlignCenter",
     "AlignLeft",
     "AlignRight",
-    "Alipay",
-    "AlipayCircle",
-    "Aliwangwang",
-    "Aliyun",
-    "Amazon",
-    "Android",
-    "AntCloud",
-    "AntDesign",
     "Apartment",
     "Api",
-    "Apple",
     "Appstore",
     "AppstoreAdd",
     "AreaChart",
@@ -2752,16 +2472,12 @@ __all__ = [
     "AudioMuted",
     "Audit",
     "Backward",
-    "Baidu",
     "Bank",
     "BarChart",
     "Barcode",
     "Bars",
-    "Behance",
-    "BehanceSquare",
     "Bell",
     "BgColors",
-    "Bilibili",
     "Block",
     "Bold",
     "Book",
@@ -2792,7 +2508,6 @@ __all__ = [
     "Check",
     "CheckCircle",
     "CheckSquare",
-    "Chrome",
     "Ci",
     "CiCircle",
     "Clear",
@@ -2807,9 +2522,6 @@ __all__ = [
     "CloudUpload",
     "Cluster",
     "Code",
-    "CodeSandbox",
-    "Codepen",
-    "CodepenCircle",
     "Coffee",
     "ColumnHeight",
     "ColumnWidth",
@@ -2836,8 +2548,6 @@ __all__ = [
     "DeploymentUnit",
     "Desktop",
     "Diff",
-    "Dingding",
-    "Dingtalk",
     "Disconnect",
     "Discord",
     "Dislike",
@@ -2853,9 +2563,6 @@ __all__ = [
     "DownSquare",
     "Download",
     "Drag",
-    "Dribbble",
-    "DribbbleSquare",
-    "Dropbox",
     "Edit",
     "Ellipsis",
     "Enter",
@@ -2871,7 +2578,6 @@ __all__ = [
     "Export",
     "Eye",
     "EyeInvisible",
-    "Facebook",
     "Fall",
     "FastBackward",
     "FastForward",
@@ -2921,12 +2627,8 @@ __all__ = [
     "Gateway",
     "Gif",
     "Gift",
-    "Github",
-    "Gitlab",
     "Global",
     "Gold",
-    "Google",
-    "GooglePlus",
     "Group",
     "HarmonyOS",
     "Hdd",
@@ -2937,9 +2639,7 @@ __all__ = [
     "Holder",
     "Home",
     "Hourglass",
-    "Html5",
     "Idcard",
-    "Ie",
     "Import",
     "Inbox",
     "Info",
@@ -2948,7 +2648,6 @@ __all__ = [
     "InsertRowBelow",
     "InsertRowLeft",
     "InsertRowRight",
-    "Instagram",
     "Insurance",
     "Interaction",
     "IssuesClose",
@@ -2967,7 +2666,6 @@ __all__ = [
     "LineChart",
     "LineHeight",
     "Link",
-    "Linkedin",
     "Linux",
     "Loading",
     "Loading3Quarters",
@@ -2978,8 +2676,6 @@ __all__ = [
     "Mail",
     "Man",
     "MedicineBox",
-    "Medium",
-    "MediumWorkmark",
     "Meh",
     "Menu",
     "MenuFold",
@@ -3033,7 +2729,6 @@ __all__ = [
     "PullRequest",
     "Pushpin",
     "Python",
-    "Qq",
     "Qrcode",
     "Question",
     "QuestionCircle",
@@ -3046,7 +2741,6 @@ __all__ = [
     "Read",
     "Reconciliation",
     "RedEnvelope",
-    "Reddit",
     "Redo",
     "Reload",
     "Rest",
@@ -3080,11 +2774,7 @@ __all__ = [
     "Shrink",
     "Signature",
     "Sisternode",
-    "Sketch",
     "Skin",
-    "Skype",
-    "Slack",
-    "SlackSquare",
     "Sliders",
     "SmallDash",
     "Smile",
@@ -3112,8 +2802,6 @@ __all__ = [
     "Tablet",
     "Tag",
     "Tags",
-    "Taobao",
-    "TaobaoCircle",
     "Team",
     "Thunderbolt",
     "TikTok",
@@ -3126,7 +2814,6 @@ __all__ = [
     "Trophy",
     "Truck",
     "Twitch",
-    "Twitter",
     "Underline",
     "Undo",
     "Ungroup",
@@ -3153,20 +2840,9 @@ __all__ = [
     "VideoCameraAdd",
     "Wallet",
     "Warning",
-    "Wechat",
-    "WechatWork",
-    "Weibo",
-    "WeiboCircle",
-    "WeiboSquare",
-    "WhatsApp",
     "Wifi",
-    "Windows",
     "Woman",
     "X",
-    "Yahoo",
-    "Youtube",
-    "Yuque",
-    "Zhihu",
     "ZoomIn",
     "ZoomOut",
 ]

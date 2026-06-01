@@ -9,6 +9,7 @@ from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...theme import DesignTokens
 from ..enums import ComponentType
+from .icons import Close
 
 
 class Tag(Component):
@@ -123,6 +124,9 @@ class Tag(Component):
     @closable.setter
     def closable(self, value: bool):
         self._closable = value
+        if value and not self._close_icon:
+            self._close_icon = Close(size=self._close_size, color="#999")
+            self._close_icon.parent = self
         self.request_layout()
 
     def __init__(
@@ -149,12 +153,17 @@ class Tag(Component):
         self._padding_x = padding_x
         self._close_size = close_size
         self._color = color
+        self._close_icon = None
 
         super().__init__(**kwargs)
 
         self.text = text
         self.type = type
         self.closable = closable
+
+        if closable:
+            self._close_icon = Close(size=close_size, color="#999")
+            self._close_icon.parent = self
 
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self.on(EventType.MOUSE_UP, self._handle_mouse_up)
@@ -265,6 +274,9 @@ class Tag(Component):
             close_x = self.width - self._padding_x - close_s
             close_y = (self.height - close_s) // 2
             self._close_rect = (close_x, close_y, close_s, close_s)
+            if self._close_icon:
+                self._close_icon.layout(BoxConstraints.loose(close_s, close_s))
+                self._close_icon.set_bounds_internal(close_x, close_y, close_s, close_s)
 
         return (self.width, self.height)
 
@@ -300,22 +312,19 @@ class Tag(Component):
         context.draw_text(text_str, text_rect, font, Color.from_tuple(text_rgb))
 
         if self._closable:
-            cx, cy, cw, ch = self._close_rect
-            close_font = Font(size=self._close_size, weight=400)
-            close_width, close_height = context.measure_text("×", close_font) if hasattr(
-                context, 'measure_text') else (self._close_size, self._close_size)
-            close_text_x = self.x + cx + (cw - close_width) // 2
-            close_text_y = self.y + cy + (ch - close_height) // 2
-            close_text_rect = Rect(close_text_x, close_text_y, close_width, close_height)
-            if self._close_hovered:
-                close_alpha = 0.75
-            else:
-                close_alpha = 0.55
-            r = int(text_rgb[0] + (255 - text_rgb[0]) * (1 - close_alpha))
-            g = int(text_rgb[1] + (255 - text_rgb[1]) * (1 - close_alpha))
-            b = int(text_rgb[2] + (255 - text_rgb[2]) * (1 - close_alpha))
-            close_color = (r, g, b)
-            context.draw_text("×", close_text_rect, close_font, Color.from_tuple(close_color))
+            if self._close_icon:
+                if self._close_hovered:
+                    close_alpha = 0.75
+                else:
+                    close_alpha = 0.55
+                r = int(text_rgb[0] + (255 - text_rgb[0]) * (1 - close_alpha))
+                g = int(text_rgb[1] + (255 - text_rgb[1]) * (1 - close_alpha))
+                b = int(text_rgb[2] + (255 - text_rgb[2]) * (1 - close_alpha))
+                close_color_hex = "#{:02x}{:02x}{:02x}".format(r, g, b)
+                self._close_icon.color = close_color_hex
+                self._close_icon.render(context)
+        else:
+            self._close_icon = None
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()

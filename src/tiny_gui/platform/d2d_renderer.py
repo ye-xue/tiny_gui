@@ -2137,8 +2137,8 @@ class D2DRenderer(IRenderer):
             context.dispose()
 
         if window_handle in self._paint_structs:
-            self._paint_structs.pop(window_handle)
-            user32.EndPaint(window_handle, byref(PAINTSTRUCT_D2D()))
+            ps = self._paint_structs.pop(window_handle)
+            user32.EndPaint(window_handle, byref(ps))
 
     def invalidate(self, window_handle, rect: Optional[Rect] = None):
         if rect:

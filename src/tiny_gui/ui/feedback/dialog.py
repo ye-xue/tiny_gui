@@ -10,6 +10,7 @@ from ...platform.events import Event, EventType
 from ...theme import DesignTokens
 from ..enums import DialogType, ComponentType, MainAxisAlignment
 from .modal import Modal
+from ..display.icons import InfoCircle, CheckCircle, ExclamationCircle, CloseCircle, QuestionCircle, Close
 
 
 class Dialog(Component):
@@ -39,11 +40,11 @@ class Dialog(Component):
     """
 
     _TYPE_ICON_MAP = {
-        DialogType.INFO: "ℹ",
-        DialogType.SUCCESS: "✅",
-        DialogType.WARNING: "⚠",
-        DialogType.ERROR: "❌",
-        DialogType.CONFIRM: "❓",
+        DialogType.INFO: InfoCircle,
+        DialogType.SUCCESS: CheckCircle,
+        DialogType.WARNING: ExclamationCircle,
+        DialogType.ERROR: CloseCircle,
+        DialogType.CONFIRM: QuestionCircle,
     }
 
     _TYPE_COLOR_MAP = {
@@ -149,10 +150,12 @@ class Dialog(Component):
         children = []
 
         header_children = []
-        icon = self._TYPE_ICON_MAP.get(self._type, "")
-        if icon:
+        icon_fn = self._TYPE_ICON_MAP.get(self._type)
+        if icon_fn:
+            color_type = self._TYPE_COLOR_MAP.get(self._type, 'info')
+            icon_color = getattr(DesignTokens.colors, color_type, DesignTokens.colors.text_regular)
             header_children.append(
-                Text(text=icon, font_size=DesignTokens.typography.FONT_SIZE_LG)
+                icon_fn(size=DesignTokens.typography.FONT_SIZE_LG, color=icon_color)
             )
             header_children.append(SizedBox(width=DesignTokens.spacing.SPACING_2))
 
@@ -167,7 +170,7 @@ class Dialog(Component):
         header = Row(children=header_children, spacing=0)
 
         if self._show_close_button:
-            close_btn = Button(text="✕", only_text=True, on_click=self._handle_close)
+            close_btn = Close(size=14, color=DesignTokens.colors.text_secondary, on_click=self._handle_close)
             header = Row(
                 children=[header, close_btn],
                 main_axis_align=MainAxisAlignment.SPACE_BETWEEN,

@@ -9,8 +9,7 @@ from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
 from ...theme import DesignTokens
-
-
+from ..display.icons import Down, Up
 class SelectOption:
     """下拉选项"""
 
@@ -148,6 +147,10 @@ class Select(Component):
         self._filterable = filterable
         self._filter_text = ""
         self._filter_input = None
+        self._arrow_down = Down(size=12, color=DesignTokens.colors.text_secondary)
+        self._arrow_up = Up(size=12, color=DesignTokens.colors.text_secondary)
+        self._arrow_down.parent = self
+        self._arrow_up.parent = self
 
         super().__init__(**kwargs)
 
@@ -429,6 +432,15 @@ class Select(Component):
         pref_w, pref_h = self.get_preferred_size()
         self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
         self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
+
+        arrow_size = 12
+        arrow_x = self.width - 20
+        arrow_y = (self.height - arrow_size) / 2
+        self._arrow_down.layout(BoxConstraints.tight(arrow_size, arrow_size))
+        self._arrow_down.set_bounds_internal(arrow_x, arrow_y, arrow_size, arrow_size)
+        self._arrow_up.layout(BoxConstraints.tight(arrow_size, arrow_size))
+        self._arrow_up.set_bounds_internal(arrow_x, arrow_y, arrow_size, arrow_size)
+
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
@@ -478,17 +490,10 @@ class Select(Component):
                          self.width - padding_x * 2 - 20, self._font_size)
         context.draw_text(display_text, text_rect, font, text_color)
 
-        arrow_x = self.x + self.width - 22
-        arrow_y = self.y + h / 2
-        arrow_size = 4
-        arrow_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary))
-
         if self._dropdown_open:
-            context.draw_line(arrow_x, arrow_y + arrow_size, arrow_x + arrow_size, arrow_y - arrow_size, arrow_color, 1.5)
-            context.draw_line(arrow_x + arrow_size * 2, arrow_y + arrow_size, arrow_x + arrow_size, arrow_y - arrow_size, arrow_color, 1.5)
+            self._arrow_up.render(context)
         else:
-            context.draw_line(arrow_x, arrow_y - arrow_size, arrow_x + arrow_size, arrow_y + arrow_size, arrow_color, 1.5)
-            context.draw_line(arrow_x + arrow_size * 2, arrow_y - arrow_size, arrow_x + arrow_size, arrow_y + arrow_size, arrow_color, 1.5)
+            self._arrow_down.render(context)
 
     def _render_dropdown(self, context: IGraphicsContext):
         visible_options = self._get_visible_options()

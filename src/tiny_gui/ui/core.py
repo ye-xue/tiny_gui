@@ -485,6 +485,8 @@ class Component:
     def request_layout(self):
         window = self.get_root_window()
         if window and hasattr(window, 'wm') and hasattr(window, 'hwnd') and window.hwnd:
+            if getattr(window, '_painting', False):
+                return
             window.wm.invalidate_rect(window.hwnd)
 
     def request_repaint(self):
@@ -495,9 +497,14 @@ class Component:
         在Flutter中，这通过markNeedsPaint()实现。
         
         Windows 会自动合并多次调用，在消息队列空闲时处理。
+        
+        重要：如果在绘制周期内调用（_painting=True），跳过 invalidate_rect，
+        因为绘制已经在进行中，重复 invalidate 会导致紧循环（WM_PAINT 不断产生）。
         """
         window = self.get_root_window()
         if window and hasattr(window, 'wm') and window.hwnd:
+            if getattr(window, '_painting', False):
+                return
             # 请求 Windows 发送 WM_PAINT 消息
             # Windows 会自动合并多个 invalidate_rect 调用，在消息队列空闲时处理
             window.wm.invalidate_rect(window.hwnd)

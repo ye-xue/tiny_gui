@@ -10,6 +10,7 @@ from ..core import Component, BoxConstraints
 from ...theme import DesignTokens
 from ..enums import MessageType, MessagePosition
 from ...core import ZIndexManager
+from ..display.icons import InfoCircle, CheckCircle, ExclamationCircle, CloseCircle, Close
 
 
 class Message(Component):
@@ -224,39 +225,45 @@ class Message(Component):
         self._close_message(msg)
     
     def _create_message_component(self, msg: dict):
-        from ..display import Text, Button
+        from ..display import Text
 
         icons = {
-            MessageType.SUCCESS: "✅",
-            MessageType.WARNING: "⚠",
-            MessageType.ERROR: "❌",
-            MessageType.INFO: "ℹ"
+            MessageType.SUCCESS: CheckCircle,
+            MessageType.WARNING: ExclamationCircle,
+            MessageType.ERROR: CloseCircle,
+            MessageType.INFO: InfoCircle,
         }
 
         type_mapping = {
             MessageType.SUCCESS: "success",
             MessageType.WARNING: "warning",
             MessageType.ERROR: "danger",
-            MessageType.INFO: "info"
+            MessageType.INFO: "info",
         }
 
         msg_type = msg["type"]
-        icon = icons.get(msg_type, "ℹ")
+        icon_fn = icons.get(msg_type, InfoCircle)
         text_type = type_mapping.get(msg_type, "info")
 
+        icon_size = DesignTokens.typography.FONT_SIZE_LG
+        type_colors = {
+            "success": DesignTokens.colors.success,
+            "warning": DesignTokens.colors.warning,
+            "danger": DesignTokens.colors.danger,
+            "info": DesignTokens.colors.info,
+        }
+        icon = icon_fn(size=icon_size, color=type_colors.get(text_type, DesignTokens.colors.text_regular))
+
         parts = {
-            'icon': Text(text=icon, font_size=DesignTokens.typography.FONT_SIZE_LG, type=text_type),
+            'icon': icon,
             'content': Text(text=msg["content"], font_size=DesignTokens.typography.FONT_SIZE_BASE, type=text_type, wrap=True),
         }
         parts['icon'].parent = self
         parts['content'].parent = self
 
         if msg.get("closable", False):
-            btn = Button(
-                text="✕",
-                only_text=True,
-                on_click=lambda m=msg: self._handle_close_click(m)
-            )
+            btn = Close(size=14, color=DesignTokens.colors.text_secondary,
+                        on_click=lambda m=msg: self._handle_close_click(m))
             btn.parent = self
             parts['close'] = btn
 

@@ -8,6 +8,8 @@ import re
 from typing import Optional, Tuple, List
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
+from ...platform.events import Event, EventType
+from ...platform.cursor import CursorType
 from ...theme import DesignTokens
 
 
@@ -24,13 +26,10 @@ class Icon(Component):
 
     用法：
         # 文本图标
-        Icon(text="🏠", size=24, color="#333333")
+        Icon(text="A", size=24, color="#333333")
 
         # 标准 SVG 内容（自动解析 viewBox、path 和 stroke 属性）
-        Icon(svg='<svg viewBox="64 64 896 896"><path d="M946.5 505L560.1..."/></svg>', size=24)
-
-        # SVG 内容带 stroke 属性（自动解析）
-        Icon(svg='<svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2z"/></svg>', size=24)
+        Icon(svg='<svg viewBox="64 64 896 896"><path d="M946.5 505L560.1..."/></svg>', size=24, color="#333333")
 
         # 通过图标库按类名导入
         from tiny_gui.ui.display.icons import Home
@@ -49,10 +48,45 @@ class Icon(Component):
         **kwargs
     ):
         super().__init__(**kwargs)
+
+        self._pressed = False
+
         self.svg = svg
         self.text = text
         self.icon_size = size
         self.color = color
+
+        if self.on_click:
+            self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
+            self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
+            self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
+            self.on(EventType.MOUSE_UP, self._handle_mouse_up)
+
+    def _handle_mouse_enter(self, event):
+        self.set_cursor(CursorType.HAND)
+        self.request_repaint()
+
+    def _handle_mouse_leave(self, event):
+        self._pressed = False
+        self.set_cursor(CursorType.ARROW)
+        self.request_repaint()
+
+    def _handle_mouse_down(self, event):
+        if hasattr(event, 'mouse') and event.mouse:
+            if self.hit_test(event.mouse.x, event.mouse.y):
+                self._pressed = True
+                self.request_repaint()
+
+    def _handle_mouse_up(self, event):
+        if hasattr(event, 'mouse') and event.mouse:
+            if self.hit_test(event.mouse.x, event.mouse.y) and self._pressed:
+                if self.on_click:
+                    self.on_click()
+                self._pressed = False
+                self.request_repaint()
+            elif self._pressed:
+                self._pressed = False
+                self.request_repaint()
 
     @property
     def text(self) -> str:
@@ -60,8 +94,9 @@ class Icon(Component):
 
     @text.setter
     def text(self, value):
-        self._text = value
-        self.request_repaint()
+        if getattr(self, '_text', None) != value:
+            self._text = value
+            self.request_repaint()
 
     @property
     def paths(self) -> List[str]:
@@ -100,8 +135,9 @@ class Icon(Component):
 
     @icon_size.setter
     def icon_size(self, value: float):
-        self._icon_size = value
-        self.request_layout()
+        if getattr(self, '_icon_size', None) != value:
+            self._icon_size = value
+            self.request_layout()
 
     @property
     def color(self) -> str:
@@ -109,8 +145,9 @@ class Icon(Component):
 
     @color.setter
     def color(self, value: str):
-        self._color = value
-        self.request_repaint()
+        if getattr(self, '_color', None) != value:
+            self._color = value
+            self.request_repaint()
 
     @property
     def view_box_size(self) -> float:

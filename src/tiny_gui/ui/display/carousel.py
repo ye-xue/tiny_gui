@@ -10,6 +10,7 @@ from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
 from ...theme import DesignTokens
+from .icons import Left, Right
 
 
 class Carousel(Component):
@@ -95,6 +96,10 @@ class Carousel(Component):
         self._hovered_arrow = None
         self._hovered_indicator = -1
         self._last_auto_time = 0
+        self._arrow_left = Left(size=24, color="#fff")
+        self._arrow_right = Right(size=24, color="#fff")
+        self._arrow_left.parent = self
+        self._arrow_right.parent = self
 
         super().__init__(**kwargs)
 
@@ -230,6 +235,14 @@ class Carousel(Component):
             current.layout(child_constraints)
             current.set_bounds_internal(0, 0, self.width, self.height)
 
+        if self._show_arrows:
+            arrow_s = 24
+            arrow_y = (self.height - arrow_s) / 2
+            self._arrow_left.layout(BoxConstraints.tight(arrow_s, arrow_s))
+            self._arrow_left.set_bounds_internal(8, arrow_y, arrow_s, arrow_s)
+            self._arrow_right.layout(BoxConstraints.tight(arrow_s, arrow_s))
+            self._arrow_right.set_bounds_internal(self.width - 8 - arrow_s, arrow_y, arrow_s, arrow_s)
+
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
@@ -247,23 +260,12 @@ class Carousel(Component):
             self._render_indicators(context)
 
     def _render_arrows(self, context: IGraphicsContext):
-        arrow_size = 30
-        arrow_y = self.y + self.height / 2
-
-        for side, ax in [('left', self.x + 8), ('right', self.x + self.width - 8 - arrow_size)]:
-            is_hovered = self._hovered_arrow == side
-
-            s = 6
-            cy = arrow_y
-            cx = ax + arrow_size / 2
-            alpha = 255 if is_hovered else 180
-            arrow_color = Color.from_rgba(255, 255, 255, alpha)
-            if side == 'left':
-                context.draw_line(cx + s, cy - s, cx - s, cy, arrow_color, 2)
-                context.draw_line(cx - s, cy, cx + s, cy + s, arrow_color, 2)
-            else:
-                context.draw_line(cx - s, cy - s, cx + s, cy, arrow_color, 2)
-                context.draw_line(cx + s, cy, cx - s, cy + s, arrow_color, 2)
+        left_color = "#ffffff" if self._hovered_arrow == 'left' else "#b3b3b3"
+        right_color = "#ffffff" if self._hovered_arrow == 'right' else "#b3b3b3"
+        self._arrow_left.color = left_color
+        self._arrow_right.color = right_color
+        self._arrow_left.render(context)
+        self._arrow_right.render(context)
 
     def _render_indicators(self, context: IGraphicsContext):
         n = len(self._items)

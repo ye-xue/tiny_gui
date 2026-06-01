@@ -1,0 +1,183 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""
+Ant Design Outlined 图标库完整展示
+按类型分组展示所有图标
+"""
+from tiny_gui.ui import Window, Column, Text, SizedBox, ListView, Wrap
+from tiny_gui.ui.display import icons as _icons
+
+DIRECTIONAL = [
+    "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowsAlt",
+    "Backward", "CaretDown", "CaretLeft", "CaretRight", "CaretUp",
+    "Down", "DownCircle", "DownSquare", "DoubleLeft", "DoubleRight",
+    "Enter", "Expand", "ExpandAlt", "FastBackward", "FastForward",
+    "Forward", "Fullscreen", "FullscreenExit", "Left", "LeftCircle",
+    "LeftSquare", "Login", "Logout", "MenuFold", "MenuUnfold",
+    "PicCenter", "PicLeft", "PicRight", "Retweet", "Right",
+    "RightCircle", "RightSquare", "Rollback", "RotateLeft",
+    "RotateRight", "Shrink", "StepBackward", "StepForward",
+    "Swap", "SwapLeft", "SwapRight", "ToTop", "Up", "UpCircle",
+    "UpSquare", "VerticalAlignBottom", "VerticalAlignMiddle",
+    "VerticalAlignTop", "VerticalLeft", "VerticalRight",
+]
+
+STATUS = [
+    "Check", "CheckCircle", "CheckSquare", "Close", "CloseCircle",
+    "CloseSquare", "Exclamation", "ExclamationCircle", "Info",
+    "InfoCircle", "IssuesClose", "Minus", "MinusCircle",
+    "MinusSquare", "Pause", "PauseCircle", "PlayCircle",
+    "PlaySquare", "Plus", "PlusCircle", "PlusSquare", "Question",
+    "QuestionCircle", "Stop", "Warning",
+    "ClockCircle", "Loading", "Loading3Quarters",
+    "Frown",
+]
+
+EDITOR = [
+    "AlignCenter", "AlignLeft", "AlignRight", "BgColors", "Bold",
+    "ColumnHeight", "ColumnWidth", "Copy", "Dash", "Delete",
+    "Diff", "Drag", "Edit", "FontColors", "FontSize", "Form",
+    "Highlight", "Italic", "LineHeight", "OrderedList",
+    "RadiusSetting", "Redo", "Scissor", "SmallDash", "Snippets",
+    "SortAscending", "SortDescending", "Strikethrough",
+    "Underline", "Undo", "UnorderedList", "ZoomIn", "ZoomOut",
+    "RadiusBottomleft", "RadiusBottomright", "RadiusUpleft", "RadiusUpright",
+]
+
+FILES_CHARTS = [
+    "Book", "File", "FileAdd", "FileDone", "FileExcel",
+    "FileExclamation", "FileGif", "FileImage", "FileJpg",
+    "FileMarkdown", "FilePdf", "FilePpt", "FileProtect",
+    "FileSearch", "FileSync", "FileText", "FileUnknown",
+    "FileWord", "FileZip", "Folder", "FolderAdd", "FolderOpen",
+    "FolderView", "Read",
+    "AreaChart", "BarChart", "BoxPlot", "DotChart", "Fall",
+    "Fund", "FundProjectionScreen", "FundView", "FunnelPlot",
+    "HeatMap", "LineChart", "PieChart", "RadarChart", "Rise",
+    "Sliders", "Stock",
+    "Gif", "Upload",
+]
+
+TECH = [
+    "Api", "Cloud", "CloudDownload", "CloudServer", "CloudSync",
+    "CloudUpload", "Cluster", "Code", "ConsoleSql", "Container",
+    "Database", "DeploymentUnit", "Docker", "DotNet",
+    "FieldBinary", "FieldNumber", "FieldString", "FieldTime",
+    "Fork", "Function", "Gateway", "HarmonyOS", "Hdd",
+    "Java", "JavaScript", "Kubernetes", "Linux", "Merge",
+    "MergeCells", "NodeCollapse", "NodeExpand", "NodeIndex",
+    "OneToOne", "OpenAI", "Partition", "Product", "PullRequest",
+    "Python", "Reconciliation", "Ruby", "SplitCells", "Subnode",
+    "Switcher", "Sync", "Transaction",
+    "Discord", "Pinterest", "Spotify", "TikTok", "Twitch",
+]
+
+MEDIA = [
+    "Audio", "AudioMuted", "Camera", "Picture", "PlaySquare",
+    "Sound", "VideoCamera", "VideoCameraAdd",
+]
+
+BUSINESS = [
+    "AccountBook", "Aim", "Alert", "Apartment", "Appstore",
+    "AppstoreAdd", "Audit", "Bank", "Barcode", "Bars", "Bell",
+    "Block", "Border", "BorderBottom", "BorderHorizontal",
+    "BorderInner", "BorderLeft", "BorderOuter", "BorderRight",
+    "BorderTop", "BorderVerticle", "BorderlessTable", "Branches",
+    "Bug", "Build", "Bulb", "Calculator", "Calendar", "Car",
+    "CarryOut", "Ci", "CiCircle", "Clear", "Coffee", "Comment",
+    "Compass", "Compress", "Contacts", "Container", "Control",
+    "Copyright", "CopyrightCircle", "CreditCard", "Crown",
+    "CustomerService", "Dashboard", "DeleteColumn", "DeleteRow",
+    "DeliveredProcedure", "Desktop", "Disconnect", "Dislike",
+    "Dollar", "DollarCircle", "Download", "Ellipsis",
+    "Environment", "Euro", "EuroCircle", "Exception",
+    "Experiment", "Export", "Eye", "EyeInvisible", "Filter",
+    "Fire", "Flag", "FormatPainter", "Gift", "Global", "Gold",
+    "Group", "Heart", "History", "Holder", "Home", "Hourglass",
+    "Idcard", "Import", "Inbox", "InsertRowAbove",
+    "InsertRowBelow", "InsertRowLeft", "InsertRowRight",
+    "Insurance", "Interaction", "Key", "Laptop", "Layout",
+    "Like", "Line", "Link", "Lock", "MacCommand", "Mail",
+    "Man", "MedicineBox", "Meh", "Menu", "Message", "Mobile",
+    "MoneyCollect", "Monitor", "Moon", "More", "Muted",
+    "Notification", "Number", "PaperClip", "PayCircle",
+    "Percentage", "Phone", "Pound", "PoundCircle", "Poweroff",
+    "Printer", "Profile", "Project", "PropertySafety",
+    "Pushpin", "Qrcode", "RedEnvelope", "Reload", "Rest",
+    "Robot", "Rocket", "Safety", "SafetyCertificate", "Save",
+    "Scan", "Schedule", "Search", "SecurityScan", "Select",
+    "Send", "Setting", "Shake", "ShareAlt", "Shop", "Shopping",
+    "ShoppingCart", "Signature", "Sisternode", "Skin", "Smile",
+    "Solution", "Star", "Sun", "Table", "Tablet", "Tag", "Tags",
+    "Team", "Thunderbolt", "Tool", "Trademark", "TrademarkCircle",
+    "Translation", "Trophy", "Truck", "Ungroup", "Unlock", "Usb",
+    "User", "UserAdd", "UserDelete", "UserSwitch",
+    "UsergroupAdd", "UsergroupDelete", "Verified", "Wallet",
+    "Wifi", "Woman", "X",
+]
+
+
+def _make_icon_grid(class_names, icon_size=18, spacing=4):
+    children = []
+    for name in class_names:
+        fn = getattr(_icons, name, None)
+        if fn:
+            children.append(
+                Column(
+                    children=[
+                        fn(size=icon_size, color="#333333"),
+                        SizedBox(height=2),
+                        Text(text=name, font_size=8, type="info"),
+                    ],
+                    spacing=0,
+                )
+            )
+    return Wrap(children=children, spacing=spacing, run_spacing=spacing + 2)
+
+
+def _section(title, icons):
+    return [
+        Text(text=title, font_size=18, bold=True),
+        SizedBox(height=10),
+        _make_icon_grid(icons),
+        SizedBox(height=25),
+    ]
+
+
+def create_demo_window():
+    icon_count = len(_icons.__all__)
+
+    content = Column(
+        children=[
+            Text(text="Ant Design Outlined 图标库", font_size=24, bold=True),
+            SizedBox(height=5),
+            Text(
+                text=f"共 {icon_count} 个线框风格图标  |  基于 @ant-design/icons-svg",
+                type="info", font_size=14,
+            ),
+            SizedBox(height=20),
+        ] +
+        _section(f"1  方向性图标 ({len(DIRECTIONAL)} 个)", DIRECTIONAL) +
+        _section(f"2  提示建议性图标 ({len(STATUS)} 个)", STATUS) +
+        _section(f"3  编辑类图标 ({len(EDITOR)} 个)", EDITOR) +
+        _section(f"4  文件与数据 ({len(FILES_CHARTS)} 个)", FILES_CHARTS) +
+        _section(f"5  编程与技术 ({len(TECH)} 个)", TECH) +
+        _section(f"6  多媒体 ({len(MEDIA)} 个)", MEDIA) +
+        _section(f"7  通用图标 ({len(BUSINESS)} 个)", BUSINESS),
+        spacing=10,
+    )
+
+    window = Window(
+        title="Ant Design Outlined 图标库",
+        width=960,
+        height=900,
+        children=[
+            ListView(padding=20, child=content),
+        ],
+    )
+    return window
+
+
+if __name__ == "__main__":
+    window = create_demo_window()
+    window.run()

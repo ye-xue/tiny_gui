@@ -9,8 +9,7 @@ from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
 from ...theme import DesignTokens
-
-
+from .icons import Right, Down
 class CollapseItem:
     """折叠面板项"""
 
@@ -223,17 +222,17 @@ class Collapse(Component):
                          self.width - 40, DesignTokens.typography.FONT_SIZE_BASE)
         context.draw_text(item.title, text_rect, font, text_color)
 
+        arrow_s = 12
         arrow_x = self.x + self.width - 20
-        arrow_y = header_y + header_h / 2
-        arrow_size = 4
-        arrow_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary))
-
+        arrow_y = header_y + (header_h - arrow_s) / 2
         if item.expanded:
-            context.draw_line(arrow_x, arrow_y - arrow_size, arrow_x + arrow_size, arrow_y + arrow_size, arrow_color, 1.5)
-            context.draw_line(arrow_x + arrow_size * 2, arrow_y - arrow_size, arrow_x + arrow_size, arrow_y + arrow_size, arrow_color, 1.5)
+            icon = Down(size=arrow_s, color=DesignTokens.colors.text_secondary)
         else:
-            context.draw_line(arrow_x, arrow_y - arrow_size, arrow_x + arrow_size, arrow_y + arrow_size, arrow_color, 1.5)
-            context.draw_line(arrow_x + arrow_size * 2, arrow_y - arrow_size, arrow_x + arrow_size, arrow_y + arrow_size, arrow_color, 1.5)
+            icon = Right(size=arrow_s, color=DesignTokens.colors.text_secondary)
+        icon.parent = self
+        icon.layout(BoxConstraints.tight(arrow_s, arrow_s))
+        icon.set_bounds_internal(arrow_x, arrow_y, arrow_s, arrow_s)
+        icon.render(context)
 
         divider_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
         context.draw_line(

@@ -8,6 +8,7 @@ from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...theme import DesignTokens
 from ..enums import ComponentType
+from ..display.icons import CheckCircle, ExclamationCircle, CloseCircle, InfoCircle, Close
 
 
 class Alert(Component):
@@ -30,31 +31,31 @@ class Alert(Component):
             'bg': '#f0f9eb',
             'border': '#e1f3d8',
             'title': DesignTokens.colors.success,
-            'icon': '✓',
+            'icon': CheckCircle,
         },
         ComponentType.WARNING: {
             'bg': '#fdf6ec',
             'border': '#faecd8',
             'title': DesignTokens.colors.warning,
-            'icon': '!',
+            'icon': ExclamationCircle,
         },
         ComponentType.DANGER: {
             'bg': '#fef0f0',
             'border': '#fde2e2',
             'title': DesignTokens.colors.danger,
-            'icon': '✕',
+            'icon': CloseCircle,
         },
         ComponentType.INFO: {
             'bg': '#f4f4f5',
             'border': '#e9e9eb',
             'title': DesignTokens.colors.info,
-            'icon': 'i',
+            'icon': InfoCircle,
         },
         ComponentType.DEFAULT: {
             'bg': '#f4f4f5',
             'border': '#e9e9eb',
             'title': DesignTokens.colors.info,
-            'icon': 'i',
+            'icon': InfoCircle,
         },
     }
 
@@ -83,6 +84,7 @@ class Alert(Component):
     @type.setter
     def type(self, value):
         self._type = self.convert_enum(value, ComponentType)
+        self._build_icon()
         self.request_repaint()
 
     @property
@@ -115,6 +117,7 @@ class Alert(Component):
     @show_icon.setter
     def show_icon(self, value: bool):
         self._show_icon = value
+        self._build_icon()
         self.request_repaint()
 
     def __init__(
@@ -133,6 +136,9 @@ class Alert(Component):
         self._on_close = on_close
         self._close_btn = None
         self._color = color
+        self._icon_component = None
+        self._show_icon = show_icon
+        self._closable = closable
 
         super().__init__(**kwargs)
 
@@ -143,6 +149,7 @@ class Alert(Component):
         self.show_icon = show_icon
 
         self._build_close_button()
+        self._build_icon()
 
     def _get_colors(self) -> dict:
         colors = self._TYPE_COLOR_MAP.get(self._type, self._TYPE_COLOR_MAP[ComponentType.DEFAULT])
@@ -160,16 +167,23 @@ class Alert(Component):
 
     def _build_close_button(self):
         if self._closable:
-            from ..display.button import Button
-            close_btn = Button(
-                text="×",
-                only_text=True,
-                font_size=14,
-                padding_x=2,
-                on_click=self._handle_close,
-            )
+            close_btn = Close(size=14, color=DesignTokens.colors.text_secondary,
+                              on_click=self._handle_close)
             self.add_child(close_btn)
             self._close_btn = close_btn
+        else:
+            self._close_btn = None
+
+    def _build_icon(self):
+        if self._show_icon:
+            colors = self._get_colors()
+            icon_fn = colors['icon']
+            icon_size = DesignTokens.typography.FONT_SIZE_BASE
+            icon = icon_fn(size=icon_size, color=colors['title'])
+            icon.parent = self
+            self._icon_component = icon
+        else:
+            self._icon_component = None
 
     def _handle_close(self):
         self.visible = False
@@ -192,6 +206,12 @@ class Alert(Component):
         pref_w, pref_h = self.get_preferred_size()
         self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
         self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
+
+        if self._show_icon and self._icon_component:
+            icon_size = DesignTokens.typography.FONT_SIZE_BASE
+            self._icon_component.layout(BoxConstraints.loose(icon_size, icon_size))
+            icon_y = (self.height - icon_size) / 2
+            self._icon_component.set_bounds_internal(12, icon_y, icon_size, icon_size)
 
         if self._close_btn:
             close_constraints = BoxConstraints.loose(20, 20)
@@ -220,12 +240,8 @@ class Alert(Component):
         )
 
         content_x = self.x + 12
-        if self._show_icon:
-            icon_font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=700)
-            icon_color = Color.from_tuple(title_rgb)
-            icon_rect = Rect(content_x, self.y + (self.height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
-                             16, DesignTokens.typography.FONT_SIZE_BASE)
-            context.draw_text(colors['icon'], icon_rect, icon_font, icon_color)
+        if self._show_icon and self._icon_component:
+            self._icon_component.render(context)
             content_x += 24
 
         y_cursor = self.y + 10

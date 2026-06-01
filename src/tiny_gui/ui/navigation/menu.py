@@ -10,6 +10,7 @@ from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
 from ...theme import DesignTokens
 from ..enums import MenuMode, ComponentType
+from ..display.icons import Right, Down
 
 
 class MenuItem:
@@ -511,16 +512,17 @@ class Menu(Component):
                 context.draw_text(item.label, label_rect, use_font, Color.from_tuple(text_rgb))
 
                 if item.children and self._mode == MenuMode.INLINE:
+                    arrow_s = 12
                     arrow_x = self.x + self.width - 20
-                    arrow_y = iy + item_h / 2
-                    arrow_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary))
-                    s = 4
+                    arrow_y = iy + (item_h - arrow_s) / 2
                     if item.expanded:
-                        context.draw_line(arrow_x - s, arrow_y - s, arrow_x, arrow_y + s, arrow_color, 1.5)
-                        context.draw_line(arrow_x, arrow_y + s, arrow_x + s, arrow_y - s, arrow_color, 1.5)
+                        icon = CaretDown(size=arrow_s, color=DesignTokens.colors.text_secondary)
                     else:
-                        context.draw_line(arrow_x - s, arrow_y - s, arrow_x + s, arrow_y, arrow_color, 1.5)
-                        context.draw_line(arrow_x + s, arrow_y, arrow_x - s, arrow_y + s, arrow_color, 1.5)
+                        icon = CaretRight(size=arrow_s, color=DesignTokens.colors.text_secondary)
+                    icon.parent = self
+                    icon.layout(BoxConstraints.tight(arrow_s, arrow_s))
+                    icon.set_bounds_internal(arrow_x, arrow_y, arrow_s, arrow_s)
+                    icon.render(context)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()
