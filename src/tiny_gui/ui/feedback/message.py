@@ -392,13 +392,13 @@ class Message(Component):
             msg_type = msg["type"]
 
             color_map = {
-                MessageType.SUCCESS: (DesignTokens.colors.success_bg, DesignTokens.colors.success),
-                MessageType.WARNING: (DesignTokens.colors.warning_bg, DesignTokens.colors.warning),
-                MessageType.ERROR:   (DesignTokens.colors.danger_bg, DesignTokens.colors.danger),
-                MessageType.INFO:    (DesignTokens.colors.info_bg, DesignTokens.colors.info),
+                MessageType.SUCCESS: DesignTokens.colors.success_bg,
+                MessageType.WARNING: DesignTokens.colors.warning_bg,
+                MessageType.ERROR:   DesignTokens.colors.danger_bg,
+                MessageType.INFO:    DesignTokens.colors.info_bg,
             }
 
-            bg_color_hex, border_color_hex = color_map.get(msg_type, color_map[MessageType.INFO])
+            bg_color_hex = color_map.get(msg_type, color_map[MessageType.INFO])
 
             bg_rect = Rect(
                 msg["_msg_offset_x"],
@@ -410,10 +410,6 @@ class Message(Component):
             bg_rgb = DesignTokens.colors.to_rgb(bg_color_hex)
             bg_color = Color.from_tuple(bg_rgb)
             context.draw_rectangle(bg_rect, fill_color=bg_color, radius=border_radius)
-
-            border_rgb = DesignTokens.colors.to_rgb(border_color_hex)
-            border_color = Color.from_tuple(border_rgb)
-            context.draw_rectangle(bg_rect, border_color=border_color, border_width=1, radius=border_radius)
 
             for comp in msg["_parts"].values():
                 comp.render(context)

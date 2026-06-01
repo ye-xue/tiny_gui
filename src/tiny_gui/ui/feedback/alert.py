@@ -180,7 +180,7 @@ class Alert(Component):
             icon_fn = colors['icon']
             icon_size = DesignTokens.typography.FONT_SIZE_BASE
             icon = icon_fn(size=icon_size, color=colors['title'])
-            icon.parent = self
+            self.add_child(icon)
             self._icon_component = icon
         else:
             self._icon_component = None

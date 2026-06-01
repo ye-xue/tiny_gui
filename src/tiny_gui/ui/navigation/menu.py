@@ -513,12 +513,12 @@ class Menu(Component):
 
                 if item.children and self._mode == MenuMode.INLINE:
                     arrow_s = 12
-                    arrow_x = self.x + self.width - 20
-                    arrow_y = iy + (item_h - arrow_s) / 2
+                    arrow_x = self.width - 20
+                    arrow_y = i * item_h + (item_h - arrow_s) / 2
                     if item.expanded:
-                        icon = CaretDown(size=arrow_s, color=DesignTokens.colors.text_secondary)
+                        icon = Down(size=arrow_s, color=DesignTokens.colors.text_secondary)
                     else:
-                        icon = CaretRight(size=arrow_s, color=DesignTokens.colors.text_secondary)
+                        icon = Right(size=arrow_s, color=DesignTokens.colors.text_secondary)
                     icon.parent = self
                     icon.layout(BoxConstraints.tight(arrow_s, arrow_s))
                     icon.set_bounds_internal(arrow_x, arrow_y, arrow_s, arrow_s)

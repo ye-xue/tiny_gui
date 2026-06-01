@@ -61,7 +61,16 @@ class Tabs(Component):
 
     @items.setter
     def items(self, value: List[TabItem]):
+        old_items = getattr(self, '_items', None)
+        if old_items:
+            for item in old_items:
+                if item.child and item.child in self._children:
+                    self.remove_child(item.child)
         self._items = value
+        for item in self._items:
+            if item.child:
+                self.add_child(item.child)
+        self._update_child_visibility()
         self.request_layout()
 
     @property
@@ -126,7 +135,8 @@ class Tabs(Component):
 
         for item in self._items:
             if item.child:
-                item.child.parent = self
+                self.add_child(item.child)
+        self._update_child_visibility()
 
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
@@ -160,6 +170,7 @@ class Tabs(Component):
                 item = self._items[idx]
                 if not item.disabled and idx != self._active_index:
                     self._active_index = idx
+                    self._update_child_visibility()
                     if self._on_change:
                         self._on_change(idx)
                     self.request_layout()
@@ -191,6 +202,11 @@ class Tabs(Component):
 
     def get_preferred_size(self) -> Tuple[float, float]:
         return (300, self._tab_height + 100)
+
+    def _update_child_visibility(self):
+        for i, item in enumerate(self._items):
+            if item.child:
+                item.child.visible = (i == self._active_index)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         self.width = max(constraints.min_width, min(300, constraints.max_width))

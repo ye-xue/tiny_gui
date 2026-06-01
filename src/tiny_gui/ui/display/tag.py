@@ -124,9 +124,16 @@ class Tag(Component):
     @closable.setter
     def closable(self, value: bool):
         self._closable = value
-        if value and not self._close_icon:
-            self._close_icon = Close(size=self._close_size, color="#999")
-            self._close_icon.parent = self
+        if value:
+            if not self._close_icon:
+                self._close_icon = Close(size=self._close_size, color="#999")
+                self._close_icon.parent = self
+                self._children.append(self._close_icon)
+        else:
+            if self._close_icon:
+                if self._close_icon in self._children:
+                    self._children.remove(self._close_icon)
+                self._close_icon = None
         self.request_layout()
 
     def __init__(
@@ -160,10 +167,6 @@ class Tag(Component):
         self.text = text
         self.type = type
         self.closable = closable
-
-        if closable:
-            self._close_icon = Close(size=close_size, color="#999")
-            self._close_icon.parent = self
 
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self.on(EventType.MOUSE_UP, self._handle_mouse_up)
@@ -323,8 +326,6 @@ class Tag(Component):
                 close_color_hex = "#{:02x}{:02x}{:02x}".format(r, g, b)
                 self._close_icon.color = close_color_hex
                 self._close_icon.render(context)
-        else:
-            self._close_icon = None
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()

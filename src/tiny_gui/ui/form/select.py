@@ -149,10 +149,13 @@ class Select(Component):
         self._filter_input = None
         self._arrow_down = Down(size=12, color=DesignTokens.colors.text_secondary)
         self._arrow_up = Up(size=12, color=DesignTokens.colors.text_secondary)
-        self._arrow_down.parent = self
-        self._arrow_up.parent = self
 
         super().__init__(**kwargs)
+
+        self._children.append(self._arrow_down)
+        self._children.append(self._arrow_up)
+        self._arrow_down.parent = self
+        self._arrow_up.parent = self
 
         self.enabled = enabled
         self.options = options

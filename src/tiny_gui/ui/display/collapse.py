@@ -223,8 +223,8 @@ class Collapse(Component):
         context.draw_text(item.title, text_rect, font, text_color)
 
         arrow_s = 12
-        arrow_x = self.x + self.width - 20
-        arrow_y = header_y + (header_h - arrow_s) / 2
+        arrow_x = self.width - 20
+        arrow_y = y_offset + (header_h - arrow_s) / 2
         if item.expanded:
             icon = Down(size=arrow_s, color=DesignTokens.colors.text_secondary)
         else:

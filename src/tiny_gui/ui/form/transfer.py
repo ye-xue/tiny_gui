@@ -9,6 +9,7 @@ from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
 from ...theme import DesignTokens
+from ..display.icons import Right, Left
 
 
 class TransferItem:
@@ -456,16 +457,19 @@ class Transfer(Component):
 
         gap_center_x = self.x + panel_w + 22
 
-        for i, (active, label) in enumerate([(has_left, ">"), (has_right, "<")]):
+        for i, (active, icon_class) in enumerate([
+            (has_left, Right),
+            (has_right, Left),
+        ]):
             by = self.y + self.height / 2 - 32 + i * 36
             bx = gap_center_x - btn_w / 2
 
             if active:
                 bg_color = Color.from_tuple(primary_rgb)
-                text_color = Color.from_rgb(255, 255, 255)
+                icon_color = DesignTokens.colors.bg_white
             else:
                 bg_color = Color.from_tuple(disabled_bg_rgb)
-                text_color = Color.from_tuple(border_rgb)
+                icon_color = DesignTokens.colors.text_secondary
 
             btn_rect = Rect(bx, by, btn_w, btn_h)
             context.draw_rectangle(
@@ -475,12 +479,14 @@ class Transfer(Component):
                 radius=4,
             )
 
-            font = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=700)
-            text_width, text_height = context.measure_text(label, font)
-            text_x = bx + (btn_w - text_width) / 2
-            text_y = by + (btn_h - text_height) / 2
-            text_rect = Rect(text_x, text_y, text_width, text_height)
-            context.draw_text(label, text_rect, font, text_color)
+            arrow_s = 14
+            arrow_x = panel_w + 22 - arrow_s / 2
+            arrow_y = self.height / 2 - 32 + i * 36 + (btn_h - arrow_s) / 2
+            icon = icon_class(size=arrow_s, color=icon_color)
+            icon.parent = self
+            icon.layout(BoxConstraints.tight(arrow_s, arrow_s))
+            icon.set_bounds_internal(arrow_x, arrow_y, arrow_s, arrow_s)
+            icon.render(context)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()

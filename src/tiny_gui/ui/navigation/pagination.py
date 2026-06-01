@@ -10,6 +10,7 @@ from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
 from ...theme import DesignTokens
+from ..display.icons import Left, Right
 
 
 class Pagination(Component):
@@ -328,19 +329,32 @@ class Pagination(Component):
                 radius=4,
             )
 
-            if key == 'prev':
-                label = "<"
-            elif key == 'next':
-                label = ">"
-            elif isinstance(key, str):
-                label = "..."
+            if key == 'prev' or key == 'next':
+                arrow_s = 12
+                arrow_x = offset_x + rx + (rw - arrow_s) / 2
+                arrow_y = ry + (rh - arrow_s) / 2
+                icon_color = DesignTokens.colors.bg_white if is_active else (
+                    DesignTokens.colors.primary if is_hovered and not is_disabled else (
+                        DesignTokens.colors.text_secondary if is_disabled else DesignTokens.colors.text_primary
+                    ))
+                if key == 'prev':
+                    icon = Left(size=arrow_s, color=icon_color)
+                else:
+                    icon = Right(size=arrow_s, color=icon_color)
+                icon.parent = self
+                icon.layout(BoxConstraints.tight(arrow_s, arrow_s))
+                icon.set_bounds_internal(arrow_x, arrow_y, arrow_s, arrow_s)
+                icon.render(context)
             else:
-                label = str(key)
+                if isinstance(key, str):
+                    label = "..."
+                else:
+                    label = str(key)
 
-            tw, th = self._measure_text(label, self._font_size)
-            text_rect = Rect(rx_abs + (rw - tw) / 2, ry_abs + (rh - th) / 2,
-                             tw, th)
-            context.draw_text(label, text_rect, btn_font, text_color)
+                tw, th = self._measure_text(label, self._font_size)
+                text_rect = Rect(rx_abs + (rw - tw) / 2, ry_abs + (rh - th) / 2,
+                                 tw, th)
+                context.draw_text(label, text_rect, btn_font, text_color)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()

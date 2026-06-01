@@ -11,6 +11,7 @@ from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
 from ...theme import DesignTokens
 from ..enums import ScrollbarMode
+from .icons import Right, Down
 
 
 class TreeNode:
@@ -287,16 +288,17 @@ class Tree(Component):
             indent_x = self.x + depth * self._indent
 
             if node.children:
-                arrow_x = indent_x + 4
-                arrow_y = row_y + self._row_height / 2
-                arrow_color = Color.from_tuple(text_secondary_rgb)
-                s = 3
+                arrow_s = 12
+                arrow_x = depth * self._indent + 4
+                arrow_y = i * self._row_height - self.scroll_offset + (self._row_height - arrow_s) / 2
                 if node.expanded:
-                    context.draw_line(arrow_x - s, arrow_y - s, arrow_x, arrow_y + s, arrow_color, 1.5)
-                    context.draw_line(arrow_x, arrow_y + s, arrow_x + s, arrow_y - s, arrow_color, 1.5)
+                    icon = Down(size=arrow_s, color=DesignTokens.colors.text_secondary)
                 else:
-                    context.draw_line(arrow_x - s, arrow_y - s, arrow_x + s, arrow_y, arrow_color, 1.5)
-                    context.draw_line(arrow_x + s, arrow_y, arrow_x - s, arrow_y + s, arrow_color, 1.5)
+                    icon = Right(size=arrow_s, color=DesignTokens.colors.text_secondary)
+                icon.parent = self
+                icon.layout(BoxConstraints.tight(arrow_s, arrow_s))
+                icon.set_bounds_internal(arrow_x, arrow_y, arrow_s, arrow_s)
+                icon.render(context)
                 text_x = indent_x + 20
             else:
                 text_x = indent_x + 20

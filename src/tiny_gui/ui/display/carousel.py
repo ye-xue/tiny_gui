@@ -98,12 +98,14 @@ class Carousel(Component):
         self._last_auto_time = 0
         self._arrow_left = Left(size=24, color="#fff")
         self._arrow_right = Right(size=24, color="#fff")
-        self._arrow_left.parent = self
-        self._arrow_right.parent = self
 
         super().__init__(**kwargs)
 
         self._items = items or []
+        self._children.append(self._arrow_left)
+        self._children.append(self._arrow_right)
+        self._arrow_left.parent = self
+        self._arrow_right.parent = self
         self._current_index = max(0, min(current_index, len(self._items) - 1)) if self._items else 0
         self.autoplay = autoplay
         self.interval = interval
