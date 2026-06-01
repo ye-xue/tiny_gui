@@ -193,17 +193,23 @@ class Tabs(Component):
             )
             tab_containers.append(tab_container)
 
+        if self._tab_bar and self._tab_bar in self._children:
+            self._children.remove(self._tab_bar)
         self._tab_bar = Container(
             child=Row(children=tab_containers, spacing=0, padding=0),
             height=self._tab_height,
             color=DesignTokens.colors.bg_white,
         )
+        self._children.append(self._tab_bar)
         self._tab_bar.parent = self
 
+        if self._indicator and self._indicator in self._children:
+            self._children.remove(self._indicator)
         self._indicator = Container(
             height=self._indicator_height,
             color=self._color,
         )
+        self._children.append(self._indicator)
         self._indicator.parent = self
         self._indicator.visible = len(self._items) > 0
 
@@ -214,19 +220,6 @@ class Tabs(Component):
 
     def get_preferred_size(self) -> Tuple[float, float]:
         return (300, self._tab_height + 100)
-
-    @property
-    def children(self):
-        result = []
-        if self._tab_bar:
-            result.append(self._tab_bar)
-        if self._indicator:
-            result.append(self._indicator)
-        return result
-
-    @children.setter
-    def children(self, value):
-        pass
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         self.width = max(constraints.min_width, min(300, constraints.max_width))

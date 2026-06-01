@@ -5,7 +5,7 @@ Select 下拉选择组件（组合式架构）
 
 from typing import Optional, Callable, List, Tuple, Union, Any
 from ..core import Component, BoxConstraints
-from ..layouts import Row, Column, Container, SizedBox
+from ..layouts import Row, Column, Container, SizedBox, Flexible, Expanded
 from ..display import Text
 from ..display.icons import Down, Up
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
@@ -27,6 +27,207 @@ class SelectOption:
         return f"SelectOption(label={self.label!r}, value={self.value!r})"
 
 
+class _SelectOverlay(Component):
+    """
+    下拉覆盖层组件
+
+    作为 z-index 覆盖层注册到 Window，覆盖整个窗口区域。
+    内部使用布局组件组合下拉面板内容。
+
+    结构：
+    _SelectOverlay (全窗口覆盖)
+    └── _dropdown_panel (Container: 下拉面板，绝对定位)
+        ├── Input (搜索过滤框, filterable=True 时)
+        └── Column (选项列表)
+            ├── Container(Text(选项0), on_click)
+            ├── Container(Text(选项1), on_click)
+            └── ...
+    """
+
+    def __init__(self, select: 'Select'):
+        super().__init__()
+        self._select = select
+        self._dropdown_panel = None
+        self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
+
+    def _rebuild(self):
+        select = self._select
+        if not select._dropdown_open:
+            self._children.clear()
+            self._dropdown_panel = None
+            return
+
+        root = select.get_root_window()
+        if not root:
+            return
+
+        abs_x, abs_y = select.get_absolute_position()
+        dropdown_offset = select._get_dropdown_offset()
+        dropdown_h = select._get_dropdown_height()
+        dropdown_w = select.width
+
+        dropdown_x = abs_x
+        dropdown_y = abs_y + dropdown_offset
+
+        margin = 4
+        max_x = root.width - dropdown_w - margin
+        max_y = root.height - dropdown_h - margin
+        dropdown_x = max(margin, min(dropdown_x, max_x))
+        dropdown_y = max(margin, min(dropdown_y, max_y))
+
+        self.width = root.width
+        self.height = root.height
+        self.x = 0
+        self.y = 0
+        self.offset_x = 0
+        self.offset_y = 0
+        self._position_dirty = False
+
+        visible_options = select._get_visible_options()
+        option_widgets = []
+
+        if select._filterable and select._filter_text and len(visible_options) == 0:
+            no_result = Container(
+                child=Text(
+                    text="无匹配结果",
+                    font_size=select._font_size,
+                    type="default",
+                ),
+                width=dropdown_w,
+                height=select._item_height,
+                padding=10,
+            )
+            option_widgets.append(no_result)
+        else:
+            max_visible = select.max_visible_items
+            for i, opt in enumerate(visible_options):
+                if i >= max_visible:
+                    break
+
+                is_selected = (opt.value == select._value)
+                is_hovered = (i == select._hovered_index)
+
+                if opt.disabled:
+                    text_type = "default"
+                    bg_color = None
+                elif is_selected:
+                    text_type = "primary"
+                    bg_color = None
+                elif is_hovered:
+                    text_type = "primary"
+                    bg_color = DesignTokens.colors.bg_page
+                else:
+                    text_type = "default"
+                    bg_color = None
+
+                opt_text = Text(
+                    text=opt.label,
+                    font_size=select._font_size,
+                    type=text_type,
+                    bold=is_selected,
+                )
+                opt_container = Container(
+                    child=opt_text,
+                    width=dropdown_w,
+                    height=select._item_height,
+                    color=bg_color,
+                    alignment="top_left",
+                    padding=(10, 0, 10, 0),
+                )
+                if not opt.disabled:
+                    opt_container.on(
+                        EventType.MOUSE_DOWN,
+                        lambda e, o=opt: select._select_option(o),
+                    )
+                option_widgets.append(opt_container)
+
+        from ..enums import MainAxisSize, CrossAxisAlignment
+        options_column = Column(
+            children=option_widgets,
+            spacing=0,
+            padding=0,
+            main_axis_size=MainAxisSize.MIN,
+            cross_axis_align=CrossAxisAlignment.STRETCH,
+        )
+
+        dropdown_children = []
+        if select._filterable and select._filter_input:
+            dropdown_children.append(select._filter_input)
+        dropdown_children.append(options_column)
+
+        if self._dropdown_panel and self._dropdown_panel in self._children:
+            self._children.remove(self._dropdown_panel)
+
+        self._dropdown_panel = Container(
+            child=Column(
+                children=dropdown_children,
+                spacing=0,
+                padding=0,
+                main_axis_size=MainAxisSize.MIN,
+                cross_axis_align=CrossAxisAlignment.STRETCH,
+            ),
+            width=dropdown_w,
+            height=dropdown_h,
+            color=DesignTokens.colors.bg_white,
+            border_color=DesignTokens.colors.border_lighter,
+            border_width=1,
+            border_radius=DesignTokens.border_radius.RADIUS_SM,
+            alignment="top_left",
+        )
+        self._children.append(self._dropdown_panel)
+        self._dropdown_panel.parent = self
+
+        panel_constraints = BoxConstraints.tight(dropdown_w, dropdown_h)
+        self._dropdown_panel.layout(panel_constraints)
+        self._dropdown_panel.set_bounds_internal(dropdown_x, dropdown_y, dropdown_w, dropdown_h)
+        self._dropdown_panel.update_absolute_position()
+
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        root = self._select.get_root_window()
+        if root:
+            self.width = root.width
+            self.height = root.height
+        return (self.width, self.height)
+
+    def render(self, context: IGraphicsContext):
+        if not self._select._dropdown_open:
+            return
+        if self._dropdown_panel:
+            self._dropdown_panel.render(context)
+
+    def find_component_at(self, x: float, y: float):
+        if not self._select._dropdown_open:
+            return None
+        if not self.visible or not self.contains_point(x, y):
+            return None
+
+        if self._dropdown_panel:
+            panel_x = x - self._dropdown_panel.offset_x
+            panel_y = y - self._dropdown_panel.offset_y
+            if self._dropdown_panel.contains_point(panel_x, panel_y):
+                return self._dropdown_panel.find_component_at(panel_x, panel_y) or self._dropdown_panel
+
+        return self
+
+    def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
+        if not self._select._dropdown_open:
+            return False
+        return True
+
+    def _handle_mouse_down(self, event):
+        if not hasattr(event, 'mouse') or not event.mouse:
+            self._select._close_dropdown()
+            return
+
+        mx, my = event.mouse.x, event.mouse.y
+        if self._dropdown_panel and self._dropdown_panel.contains_point(
+            mx - self._dropdown_panel.x, my - self._dropdown_panel.y
+        ):
+            return
+
+        self._select._close_dropdown()
+
+
 class Select(Component):
     """
     下拉选择组件
@@ -37,18 +238,16 @@ class Select(Component):
     │   └── Row
     │       ├── Text(选中文本 / placeholder)
     │       └── Down/Up 箭头图标
-    └── _dropdown (Container: 下拉面板, z-index层)
-        ├── Input (搜索过滤框, filterable=True 时)
-        └── Column (选项列表)
-            ├── Container(Text(选项0), on_click)
-            ├── Container(Text(选项1), on_click)
-            └── ...
+    └── _SelectOverlay (通过 z-index 覆盖层渲染下拉面板)
+        └── _dropdown_panel (Container: 下拉面板)
+            ├── Input (搜索过滤框, filterable=True 时)
+            └── Column (选项列表)
 
     特性：
     - 支持单选
     - 支持禁用选项
     - 支持占位文本
-    - 下拉面板使用 Z-index 层叠
+    - 下拉面板通过 Z-index overlay 层叠，不受父容器裁剪和滚动影响
     - 点击外部关闭下拉面板
     - 支持搜索过滤
 
@@ -61,6 +260,7 @@ class Select(Component):
     DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_BASE
     DEFAULT_ITEM_HEIGHT = 30
     DEFAULT_MAX_VISIBLE_ITEMS = 6
+    GAP = 4
 
     @property
     def value(self) -> Any:
@@ -99,7 +299,7 @@ class Select(Component):
         self._options = self._normalize_options(val) if val is not None else []
         self._rebuild_trigger()
         if self._dropdown_open:
-            self._rebuild_dropdown_options()
+            self._rebuild_overlay()
 
     def __init__(
         self,
@@ -148,6 +348,7 @@ class Select(Component):
                 text="",
                 placeholder="输入关键字过滤...",
                 borderless=True,
+                on_change=self._on_filter_input_change,
             )
 
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
@@ -207,9 +408,32 @@ class Select(Component):
             return [opt for opt in self._options if ft in opt.label.lower()]
         return self._options
 
+    def _get_dropdown_height(self) -> float:
+        filter_h = self._item_height if self._filterable else 0
+        visible_options = self._get_visible_options()
+        visible = min(len(visible_options), self.max_visible_items)
+        if self._filterable and self._filter_text and len(visible_options) == 0:
+            visible = 1
+        return filter_h + visible * self._item_height
+
+    def _get_dropdown_offset(self) -> float:
+        root = self.get_root_window()
+        abs_x, abs_y = self.get_absolute_position()
+        dropdown_h = self._get_dropdown_height()
+        if root and abs_y + self.DEFAULT_HEIGHT + self.GAP + dropdown_h > root.height:
+            return -dropdown_h - self.GAP
+        return self.DEFAULT_HEIGHT + self.GAP
+
+    def _ensure_overlay(self):
+        if not hasattr(self, '_overlay'):
+            self._overlay = _SelectOverlay(self)
+
+    def _rebuild_overlay(self):
+        self._ensure_overlay()
+        self._overlay._rebuild()
+
     def _rebuild_trigger(self):
-        self._arrow_down = Down(size=12, color=DesignTokens.colors.text_secondary)
-        self._arrow_up = Up(size=12, color=DesignTokens.colors.text_secondary)
+        arrow = Up(size=12, color=DesignTokens.colors.text_secondary) if self._dropdown_open else Down(size=12, color=DesignTokens.colors.text_secondary)
 
         display_text = self._selected_label or self._placeholder
         text_type = "default"
@@ -224,17 +448,14 @@ class Select(Component):
 
         trigger_children = [
             SizedBox(width=10),
-            self._trigger_text,
+            Expanded(child=self._trigger_text),
+            SizedBox(width=10),
+            arrow,
             SizedBox(width=10),
         ]
 
-        arrow_col = Column(
-            children=[self._arrow_down, self._arrow_up],
-            spacing=0,
-            padding=0,
-        )
-        trigger_children.append(arrow_col)
-
+        if self._trigger and self._trigger in self._children:
+            self._children.remove(self._trigger)
         self._trigger = Container(
             child=Row(children=trigger_children, spacing=0, padding=0),
             height=self.DEFAULT_HEIGHT,
@@ -243,97 +464,22 @@ class Select(Component):
             border_width=1,
             border_color=DesignTokens.colors.border_base,
         )
+        self._children.append(self._trigger)
         self._trigger.parent = self
 
         if self._dropdown_open:
-            self._rebuild_dropdown_options()
-
-    def _rebuild_dropdown_options(self):
-        visible_options = self._get_visible_options()
-        option_widgets = []
-
-        if self._filterable and self._filter_text and len(visible_options) == 0:
-            no_result = Container(
-                child=Text(
-                    text="无匹配结果",
-                    font_size=self._font_size,
-                    type="default",
-                ),
-                height=self._item_height,
-                padding=10,
-            )
-            option_widgets.append(no_result)
-        else:
-            max_visible = self.max_visible_items
-            for i, opt in enumerate(visible_options):
-                if i >= max_visible:
-                    break
-
-                is_selected = (opt.value == self._value)
-                is_hovered = (i == self._hovered_index)
-
-                if opt.disabled:
-                    text_type = "default"
-                    bg_color = None
-                elif is_selected:
-                    text_type = "primary"
-                    bg_color = None
-                elif is_hovered:
-                    text_type = "primary"
-                    bg_color = DesignTokens.colors.bg_page
-                else:
-                    text_type = "default"
-                    bg_color = None
-
-                opt_text = Text(
-                    text=opt.label,
-                    font_size=self._font_size,
-                    type=text_type,
-                    bold=is_selected,
-                )
-                opt_container = Container(
-                    child=opt_text,
-                    height=self._item_height,
-                    color=bg_color,
-                    alignment="center",
-                    padding=(10, 0, 10, 0),
-                    on_click=lambda o=opt: self._select_option(o),
-                )
-                option_widgets.append(opt_container)
-
-        self._options_column = Column(
-            children=option_widgets,
-            spacing=0,
-            padding=0,
-        )
-
-        dropdown_children = []
-        if self._filterable and self._filter_input:
-            dropdown_children.append(self._filter_input)
-        dropdown_children.append(self._options_column)
-
-        filter_h = self._item_height if self._filterable else 0
-        visible = min(len(visible_options), self.max_visible_items)
-        if self._filterable and self._filter_text and len(visible_options) == 0:
-            visible = 1
-        dropdown_h = filter_h + visible * self._item_height
-
-        self._dropdown = Container(
-            child=Column(children=dropdown_children, spacing=0, padding=0),
-            width=None,
-            height=dropdown_h,
-            color=DesignTokens.colors.bg_white,
-            border_color=DesignTokens.colors.border_lighter,
-            border_width=1,
-            border_radius=DesignTokens.border_radius.RADIUS_SM,
-        )
-        self._dropdown.parent = self
+            self._rebuild_overlay()
 
     def _on_filter_input_change(self, text: str):
         self._filter_text = text
         self._hovered_index = -1
         if self._dropdown_open:
-            self._rebuild_dropdown_options()
+            self._rebuild_overlay()
+            if self._filterable and self._filter_input:
+                root = self.get_root_window()
+                if root and hasattr(root, 'focus_manager'):
+                    root.focus_manager.request_focus(self._filter_input)
+                self._filter_input.on_focus()
 
     def _handle_mouse_enter(self, event):
         if self.enabled:
@@ -357,11 +503,8 @@ class Select(Component):
         local_y = event.mouse.y - abs_y
 
         if self._dropdown_open:
-            filter_h = self._item_height if self._filterable else 0
-            dropdown_y = self.DEFAULT_HEIGHT
-            if local_y >= dropdown_y:
-                return
-            self._close_dropdown()
+            if 0 <= local_y < self.DEFAULT_HEIGHT:
+                self._close_dropdown()
         else:
             if 0 <= local_y < self.DEFAULT_HEIGHT:
                 self._open_dropdown()
@@ -394,11 +537,13 @@ class Select(Component):
             visible_options = self._get_visible_options()
             if visible_options:
                 self._hovered_index = min(self._hovered_index + 1, len(visible_options) - 1)
-                self._rebuild_dropdown_options()
+                self._rebuild_overlay()
+                self.request_repaint()
             event.stop_propagation()
         elif key in ('ArrowUp', 'Up'):
             self._hovered_index = max(self._hovered_index - 1, 0)
-            self._rebuild_dropdown_options()
+            self._rebuild_overlay()
+            self.request_repaint()
             event.stop_propagation()
         elif key in ('Enter', 'Return'):
             visible_options = self._get_visible_options()
@@ -422,27 +567,25 @@ class Select(Component):
         self._hovered_index = -1
         self._filter_text = ""
         self._rebuild_trigger()
-        self._rebuild_dropdown_options()
+        self._rebuild_overlay()
+
+        self._ensure_overlay()
+        root = self.get_root_window()
+        if root:
+            root.zindex_manager.register_component(self._overlay, layer_name='dropdown')
 
         if self._filterable and self._filter_input:
             self._filter_input.text = ""
             self._filter_input.cursor_pos = 0
             self._filter_input.selection_start = -1
             self._filter_input.selection_end = -1
-            abs_x, abs_y = self.get_absolute_position()
-            self._filter_input.x = abs_x
-            self._filter_input.y = abs_y + self.DEFAULT_HEIGHT
-            self._filter_input.width = self.width
-            self._filter_input.height = self._item_height
             self._filter_input._visible = True
-            window = self.get_root_window()
-            if window and hasattr(window, 'focus_manager'):
-                window.focus_manager.request_focus(self._filter_input)
+            if root and hasattr(root, 'focus_manager'):
+                root.focus_manager.request_focus(self._filter_input)
             self._filter_input.on_focus()
         else:
-            window = self.get_root_window()
-            if window and hasattr(window, 'focus_manager'):
-                window.focus_manager.request_focus(self)
+            if root and hasattr(root, 'focus_manager'):
+                root.focus_manager.request_focus(self)
 
         self.request_repaint()
 
@@ -453,32 +596,22 @@ class Select(Component):
         self._hovered_index = -1
         self._filter_text = ""
 
+        root = self.get_root_window()
+        if root and hasattr(self, '_overlay'):
+            root.zindex_manager.unregister_component(self._overlay)
+
         if self._filter_input:
             self._filter_input.on_blur()
             self._filter_input._visible = False
-            window = self.get_root_window()
-            if window and hasattr(window, 'focus_manager'):
-                if window.focus_manager.get_focused() is self._filter_input:
-                    window.focus_manager.clear_focus()
+            if root and hasattr(root, 'focus_manager'):
+                if root.focus_manager.get_focused() is self._filter_input:
+                    root.focus_manager.clear_focus()
 
         self._rebuild_trigger()
         self.request_repaint()
 
     def get_preferred_size(self) -> Tuple[float, float]:
         return (160, self.DEFAULT_HEIGHT)
-
-    @property
-    def children(self):
-        result = []
-        if self._trigger:
-            result.append(self._trigger)
-        if self._dropdown and self._dropdown_open:
-            result.append(self._dropdown)
-        return result
-
-    @children.setter
-    def children(self, value):
-        pass
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         pref_w, pref_h = self.get_preferred_size()
@@ -490,53 +623,23 @@ class Select(Component):
             self._trigger.layout(trigger_constraints)
             self._trigger.set_bounds_internal(0, 0, self.width, self.DEFAULT_HEIGHT)
 
-        if self._dropdown and self._dropdown_open:
-            abs_x, abs_y = self.get_absolute_position()
-            filter_h = self._item_height if self._filterable else 0
-            visible_options = self._get_visible_options()
-            visible = min(len(visible_options), self.max_visible_items)
-            if self._filterable and self._filter_text and len(visible_options) == 0:
-                visible = 1
-            dropdown_h = filter_h + visible * self._item_height
-
-            dropdown_constraints = BoxConstraints.tight(self.width, dropdown_h)
-            self._dropdown.layout(dropdown_constraints)
-            self._dropdown.set_bounds_internal(0, self.DEFAULT_HEIGHT, self.width, dropdown_h)
-
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
         if self._trigger:
             self._trigger.render(context)
 
-        if self._dropdown and self._dropdown_open:
-            self._dropdown.render(context)
-
     def find_component_at(self, x: float, y: float):
-        if self._dropdown and self._dropdown_open:
-            child_x = x - self._dropdown.offset_x
-            child_y = y - self._dropdown.offset_y
-            result = self._dropdown.find_component_at(child_x, child_y)
-            if result:
-                return result
-
+        if not self.visible or not self.contains_point(x, y):
+            return None
         return self
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         if not self.enabled:
             return False
         abs_x, abs_y = self.get_absolute_position()
-        if self._dropdown_open:
-            filter_h = self._item_height if self._filterable else 0
-            visible_options = self._get_visible_options()
-            visible = min(len(visible_options), self.max_visible_items)
-            if self._filterable and self._filter_text and len(visible_options) == 0:
-                visible = 1
-            h = self.DEFAULT_HEIGHT + filter_h + visible * self._item_height
-        else:
-            h = self.DEFAULT_HEIGHT
         return (abs_x <= window_mouse_x < abs_x + self.width and
-                abs_y <= window_mouse_y < abs_y + h)
+                abs_y <= window_mouse_y < abs_y + self.DEFAULT_HEIGHT)
 
     def on_blur(self):
         if self._dropdown_open:

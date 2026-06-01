@@ -113,7 +113,10 @@ class Breadcrumb(Component):
                 )
                 row_children.append(sep_text)
 
+        if self._root and self._root in self._children:
+            self._children.remove(self._root)
         self._root = Row(children=row_children, spacing=0, padding=0)
+        self._children.append(self._root)
         self._root.parent = self
 
         if self.is_mounted:
@@ -121,16 +124,6 @@ class Breadcrumb(Component):
 
     def get_preferred_size(self) -> Tuple[float, float]:
         return (300, self.DEFAULT_FONT_SIZE + 4)
-
-    @property
-    def children(self):
-        if self._root:
-            return [self._root]
-        return []
-
-    @children.setter
-    def children(self, value):
-        pass
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         if not self._root:

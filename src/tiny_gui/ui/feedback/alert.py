@@ -218,6 +218,8 @@ class Alert(Component):
             padding=0,
         )
 
+        if self._root and self._root in self._children:
+            self._children.remove(self._root)
         self._root = Container(
             child=content_row,
             padding=12,
@@ -226,6 +228,7 @@ class Alert(Component):
             border_width=1,
             border_radius=DesignTokens.border_radius.RADIUS_SM,
         )
+        self._children.append(self._root)
         self._root.parent = self
 
         if self.is_mounted:
@@ -239,16 +242,6 @@ class Alert(Component):
             h += DesignTokens.typography.FONT_SIZE_SM + 4
         h += 12
         return (400, max(h, 36))
-
-    @property
-    def children(self):
-        if self._root:
-            return [self._root]
-        return []
-
-    @children.setter
-    def children(self, value):
-        pass
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         if not self._root:

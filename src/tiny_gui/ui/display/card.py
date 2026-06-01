@@ -133,6 +133,8 @@ class Card(Component):
             )
             column_children.append(content_container)
 
+        if self._root and self._root in self._children:
+            self._children.remove(self._root)
         self._root = Container(
             child=Column(children=column_children, spacing=0, padding=0),
             color=DesignTokens.colors.bg_white,
@@ -140,6 +142,7 @@ class Card(Component):
             border_color=DesignTokens.colors.border_lighter,
             border_width=1,
         )
+        self._children.append(self._root)
         self._root.parent = self
 
     def _rebuild(self):
@@ -158,16 +161,6 @@ class Card(Component):
 
     def get_preferred_size(self) -> Tuple[float, float]:
         return (300, 200)
-
-    @property
-    def children(self):
-        if self._root:
-            return [self._root]
-        return []
-
-    @children.setter
-    def children(self, value):
-        pass
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         if not self._root:
