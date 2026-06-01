@@ -39,8 +39,9 @@ class Container(Component):
                  padding: int = 0, margin: int = 0,
                  color: str = None, border_color: str = None,
                  border_width: int = 0, border_radius: int = 0,
-                 alignment: Union[ContainerAlignment, str] = ContainerAlignment.CENTER, key=None):
-        super().__init__(key=key)
+                 alignment: Union[ContainerAlignment, str] = ContainerAlignment.CENTER,
+                 key=None, **kwargs):
+        super().__init__(key=key, **kwargs)
         self.fixed_width = width
         self.fixed_height = height
 

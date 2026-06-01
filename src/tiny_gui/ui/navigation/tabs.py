@@ -1,13 +1,13 @@
 """
-Tabs 选项卡组件
+Tabs 选项卡组件（组合式架构）
 支持多个标签页切换
 """
 
 from typing import Optional, Callable, List, Tuple, Union, Any
 from ..core import Component, BoxConstraints
-from ...platform.rendering import IGraphicsContext, Rect, Color, Font
-from ...platform.events import Event, EventType
-from ...platform.cursor import CursorType
+from ..layouts import Row, Column, Container
+from ..display import Text
+from ...platform.rendering import IGraphicsContext, Color
 from ...theme import DesignTokens
 
 
@@ -24,11 +24,21 @@ class Tabs(Component):
     """
     选项卡组件
 
+    组合式架构：
+    Tabs
+    └── _root (Column)
+        ├── _tab_bar (Row)
+        │   ├── Container(Text("标签1"), on_click)
+        │   ├── Container(Text("标签2"), on_click)
+        │   └── Container(Text("标签3"), on_click)
+        ├── _indicator (Container, 激活标签底部指示条)
+        └── _content_area (active child 渲染区)
+
     特性：
     - 支持多个标签页
     - 支持禁用标签
     - 支持自定义激活颜色
-    - 底部指示条动画
+    - 底部指示条
     - 内容区域自动切换
 
     用法：
@@ -36,7 +46,6 @@ class Tabs(Component):
             items=[
                 TabItem("首页", child=Text(text="首页内容")),
                 TabItem("设置", child=Text(text="设置内容")),
-                TabItem("关于", child=Text(text="关于内容")),
             ]
         )
     """
@@ -53,7 +62,8 @@ class Tabs(Component):
     def active_index(self, idx: int):
         if 0 <= idx < len(self._items) and not self._items[idx].disabled:
             self._active_index = idx
-            self.request_repaint()
+            self._update_child_visibility()
+            self.request_layout()
 
     @property
     def items(self) -> List[TabItem]:
@@ -61,14 +71,10 @@ class Tabs(Component):
 
     @items.setter
     def items(self, value: List[TabItem]):
-        old_items = getattr(self, '_items', None)
-        if old_items:
-            for item in old_items:
-                if item.child and item.child in self._children:
-                    self.remove_child(item.child)
-        self._items = value
+        self._items = value or []
+        self._rebuild_tab_bar()
         for item in self._items:
-            if item.child:
+            if item.child and item.child not in self._children:
                 self.add_child(item.child)
         self._update_child_visibility()
         self.request_layout()
@@ -80,7 +86,7 @@ class Tabs(Component):
     @color.setter
     def color(self, value: str):
         self._color = value
-        self.request_repaint()
+        self._rebuild_tab_bar()
 
     @property
     def tab_height(self) -> Optional[int]:
@@ -89,7 +95,7 @@ class Tabs(Component):
     @tab_height.setter
     def tab_height(self, value: Optional[int]):
         self._tab_height = value
-        self.request_layout()
+        self._rebuild_tab_bar()
 
     @property
     def font_size(self) -> Optional[int]:
@@ -98,7 +104,7 @@ class Tabs(Component):
     @font_size.setter
     def font_size(self, value: Optional[int]):
         self._font_size = value
-        self.request_repaint()
+        self._rebuild_tab_bar()
 
     @property
     def indicator_height(self) -> Optional[int]:
@@ -107,7 +113,9 @@ class Tabs(Component):
     @indicator_height.setter
     def indicator_height(self, value: Optional[int]):
         self._indicator_height = value
-        self.request_repaint()
+        if self._indicator:
+            self._indicator._fixed_height = value
+        self.request_layout()
 
     def __init__(
         self,
@@ -120,93 +128,105 @@ class Tabs(Component):
         indicator_height: int = DEFAULT_INDICATOR_HEIGHT,
         **kwargs
     ):
-        self._hovered_index = -1
         self._on_change = on_change
         self._active_index = 0
+        self._tab_bar = None
+        self._indicator = None
+        self._root = None
+        self._items = items or []
+        self._color = color
+        self._tab_height = tab_height
+        self._font_size = font_size
+        self._indicator_height = indicator_height
 
         super().__init__(**kwargs)
 
-        self.items = items or []
+        self._rebuild_tab_bar()
         self.active_index = active_index
-        self.color = color
-        self.tab_height = tab_height
-        self.font_size = font_size
-        self.indicator_height = indicator_height
 
         for item in self._items:
             if item.child:
                 self.add_child(item.child)
         self._update_child_visibility()
 
-        self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
-        self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
-        self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
-        self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
+    def _on_tab_click(self, idx: int):
+        if idx == self._active_index:
+            return
+        item = self._items[idx]
+        if item.disabled:
+            return
+        self._active_index = idx
+        self._update_child_visibility()
+        if self._on_change:
+            self._on_change(idx)
+        self.request_layout()
 
-
-
-
-    def _handle_mouse_enter(self, event):
-        pass
-
-    def _handle_mouse_leave(self, event):
-        if self._hovered_index != -1:
-            self._hovered_index = -1
-            self.set_cursor(CursorType.ARROW)
-            self.request_repaint()
-
-    def _handle_mouse_down(self, event):
-        if not hasattr(event, 'mouse') or not event.mouse:
+    def _rebuild_tab_bar(self):
+        if not self._items:
+            self._tab_bar = None
+            self._indicator = None
             return
 
-        abs_x, abs_y = self.get_absolute_position()
-        local_x = event.mouse.x - abs_x
-        local_y = event.mouse.y - abs_y
+        tab_containers = []
+        for i, item in enumerate(self._items):
+            is_active = (i == self._active_index)
 
-        if local_y < self._tab_height and self._items:
-            tab_width = self.width / len(self._items)
-            idx = int(local_x / tab_width)
-            if 0 <= idx < len(self._items):
-                item = self._items[idx]
-                if not item.disabled and idx != self._active_index:
-                    self._active_index = idx
-                    self._update_child_visibility()
-                    if self._on_change:
-                        self._on_change(idx)
-                    self.request_layout()
+            tab_text = Text(
+                text=item.label,
+                font_size=self._font_size,
+                bold=is_active,
+                type="primary" if is_active else "default",
+            )
+            if item.disabled:
+                tab_text = Text(
+                    text=item.label,
+                    font_size=self._font_size,
+                    type="default",
+                )
 
-    def _handle_mouse_move(self, event):
-        if not hasattr(event, 'mouse') or not event.mouse:
-            return
+            tab_container = Container(
+                child=tab_text,
+                height=self._tab_height,
+                color=DesignTokens.colors.bg_white,
+                alignment="center",
+                on_click=lambda idx=i: self._on_tab_click(idx),
+            )
+            tab_containers.append(tab_container)
 
-        abs_x, abs_y = self.get_absolute_position()
-        local_x = event.mouse.x - abs_x
-        local_y = event.mouse.y - abs_y
+        self._tab_bar = Container(
+            child=Row(children=tab_containers, spacing=0, padding=0),
+            height=self._tab_height,
+            color=DesignTokens.colors.bg_white,
+        )
+        self._tab_bar.parent = self
 
-        if local_y < self._tab_height and self._items:
-            tab_width = self.width / len(self._items)
-            idx = int(local_x / tab_width)
-            if 0 <= idx < len(self._items):
-                if not self._items[idx].disabled:
-                    self.set_cursor(CursorType.HAND)
-                else:
-                    self.set_cursor(CursorType.ARROW)
-                if self._hovered_index != idx:
-                    self._hovered_index = idx
-                    self.request_repaint()
-        else:
-            if self._hovered_index != -1:
-                self._hovered_index = -1
-                self.set_cursor(CursorType.ARROW)
-                self.request_repaint()
-
-    def get_preferred_size(self) -> Tuple[float, float]:
-        return (300, self._tab_height + 100)
+        self._indicator = Container(
+            height=self._indicator_height,
+            color=self._color,
+        )
+        self._indicator.parent = self
+        self._indicator.visible = len(self._items) > 0
 
     def _update_child_visibility(self):
         for i, item in enumerate(self._items):
             if item.child:
                 item.child.visible = (i == self._active_index)
+
+    def get_preferred_size(self) -> Tuple[float, float]:
+        return (300, self._tab_height + 100)
+
+    @property
+    def children(self):
+        result = []
+        if self._tab_bar:
+            result.append(self._tab_bar)
+        if self._indicator:
+            result.append(self._indicator)
+        return result
+
+    @children.setter
+    def children(self, value):
+        pass
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         self.width = max(constraints.min_width, min(300, constraints.max_width))
@@ -231,79 +251,58 @@ class Tabs(Component):
         if constraints.min_height > self.height:
             self.height = constraints.min_height
 
+        if self._tab_bar:
+            tab_constraints = BoxConstraints.tight(self.width, self._tab_height)
+            self._tab_bar.layout(tab_constraints)
+            self._tab_bar.set_bounds_internal(0, 0, self.width, self._tab_height)
+
+        if self._indicator and len(self._items) > 0:
+            tab_width = self.width / len(self._items)
+            indicator_x = self._active_index * tab_width
+            indicator_y = self._tab_height - self._indicator_height
+            indicator_constraints = BoxConstraints.tight(tab_width, self._indicator_height)
+            self._indicator.layout(indicator_constraints)
+            self._indicator.set_bounds_internal(indicator_x, indicator_y, tab_width, self._indicator_height)
+
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        self._render_tab_bar(context)
-        self._render_content(context)
+        if self._tab_bar:
+            self._tab_bar.render(context)
 
-    def _render_tab_bar(self, context: IGraphicsContext):
-        if not self._items:
-            return
-
-        tab_bar_rect = Rect(self.x, self.y, self.width, self._tab_height)
-        bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
-        context.draw_rectangle(
-            tab_bar_rect,
-            fill_color=Color.from_tuple(bg_rgb),
-            border_color=None,
-        )
-
-        tab_width = self.width / len(self._items)
-        font = Font(size=self._font_size, weight=400)
-
-        for i, item in enumerate(self._items):
-            tab_x = self.x + i * tab_width
-            tab_rect = Rect(tab_x, self.y, tab_width, self._tab_height)
-
-            is_active = (i == self._active_index)
-            is_hovered = (i == self._hovered_index)
-
-            if is_active:
-                text_color_hex = self._color
-                font = Font(size=self._font_size, weight=700)
-            elif item.disabled:
-                text_color_hex = DesignTokens.colors.text_secondary
-                font = Font(size=self._font_size, weight=400)
-            elif is_hovered:
-                text_color_hex = DesignTokens.colors.text_regular
-                font = Font(size=self._font_size, weight=400)
-            else:
-                text_color_hex = DesignTokens.colors.text_regular
-                font = Font(size=self._font_size, weight=400)
-
-            text_rgb = DesignTokens.colors.to_rgb(text_color_hex)
-            text_color = Color.from_tuple(text_rgb)
-
-            tw, th = context.measure_text(item.label, font) if hasattr(context, 'measure_text') else (len(item.label) * self._font_size * 0.6, self._font_size)
-            text_x = tab_x + (tab_width - tw) / 2
-            text_y = self.y + (self._tab_height - th) / 2
-            text_rect = Rect(text_x, text_y, tw, th)
-            context.draw_text(item.label, text_rect, font, text_color)
-
-        if 0 <= self._active_index < len(self._items):
-            indicator_x = self.x + self._active_index * tab_width
-            indicator_y = self.y + self._tab_height - self._indicator_height
-            indicator_rgb = DesignTokens.colors.to_rgb(self._color)
-            indicator_rect = Rect(indicator_x, indicator_y, tab_width, self._indicator_height)
-            context.draw_rectangle(
-                indicator_rect,
-                fill_color=Color.from_tuple(indicator_rgb),
-                border_color=None,
-                radius=self._indicator_height,
-            )
+        if self._indicator:
+            self._indicator.render(context)
 
         border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
-        context.draw_line(self.x, self.y + self._tab_height, self.x + self.width, self.y + self._tab_height,
-                          Color.from_tuple(border_rgb), 1)
+        context.draw_line(
+            self.x, self.y + self._tab_height,
+            self.x + self.width, self.y + self._tab_height,
+            Color.from_tuple(border_rgb), 1,
+        )
 
-    def _render_content(self, context: IGraphicsContext):
-        if not self._items or not (0 <= self._active_index < len(self._items)):
-            return
+        if self._items and 0 <= self._active_index < len(self._items):
+            active_child = self._items[self._active_index].child
+            if active_child and active_child.visible:
+                active_child.render(context)
 
-        active_child = self._items[self._active_index].child
-        if active_child and active_child.visible:
-            active_child.render(context)
+    def find_component_at(self, x, y):
+        if self._tab_bar:
+            child_x = x - self._tab_bar.offset_x
+            child_y = y - self._tab_bar.offset_y
+            result = self._tab_bar.find_component_at(child_x, child_y)
+            if result:
+                return result
+
+        if self._items and 0 <= self._active_index < len(self._items):
+            active_child = self._items[self._active_index].child
+            if active_child and active_child.visible:
+                child_x = x - active_child.offset_x
+                child_y = y - active_child.offset_y
+                result = active_child.find_component_at(child_x, child_y)
+                if result:
+                    return result
+
+        return self
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()

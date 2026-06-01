@@ -1,5 +1,5 @@
 """
-Modal 模态遮罩组件
+Modal 模态遮罩组件（组合式架构）
 提供全屏半透明遮罩层，阻止用户与底层内容交互
 作为 Dialog、Drawer 等覆盖层组件的基础
 """
@@ -16,6 +16,11 @@ class Modal(Component):
     """
     模态遮罩组件
 
+    组合式架构：
+    Modal
+    └── _child (用户传入的内容组件，居中放置)
+    （遮罩层由 Modal 自绘，因需要全屏覆盖 + 动态透明度）
+
     全屏半透明遮罩层，阻止用户与底层内容交互。
     作为 Dialog、Drawer 等覆盖层组件的基础。
 
@@ -28,19 +33,9 @@ class Modal(Component):
     - 注册到 Z_INDEX_MODAL 层级
 
     用法：
-        # 创建模态遮罩
         modal = Modal(child=MyContent())
-
-        # 显示/隐藏
         modal.show()
         modal.hide()
-
-        # 点击遮罩关闭（基础用法）
-        modal = Modal(child=MyContent(), close_on_click=True)
-
-        # 点击遮罩回调（高级用法，由调用方控制）
-        modal = Modal(child=MyContent(), close_on_click=True,
-                      on_click_mask=lambda: print("mask clicked"))
     """
 
     def __init__(
@@ -56,9 +51,9 @@ class Modal(Component):
     ):
         super().__init__(**kwargs)
 
-        self.visible = False
-        self.close_on_click = close_on_click
-        self.mask_opacity = mask_opacity if mask_opacity is not None else 0.5
+        self._visible = False
+        self._close_on_click = close_on_click
+        self._mask_opacity = mask_opacity if mask_opacity is not None else 0.5
         self._child = child
         self._mask_color = mask_color
         self._on_close = on_close
@@ -98,14 +93,12 @@ class Modal(Component):
         self._mask_opacity = max(0.0, min(1.0, value))
 
     def show(self):
-        """显示模态遮罩"""
         self._visible = True
         if self._on_open:
             self._on_open()
         self.request_layout()
 
     def hide(self):
-        """隐藏模态遮罩"""
         self._visible = False
         if self._on_close:
             self._on_close()
@@ -115,18 +108,15 @@ class Modal(Component):
         self.hide()
 
     def is_open(self) -> bool:
-        """检查模态遮罩是否打开"""
         return self._visible
 
     def toggle(self):
-        """切换显示/隐藏"""
         if self._visible:
             self.hide()
         else:
             self.show()
 
     def _handle_mouse_down(self, event):
-        """处理鼠标按下事件 - 点击遮罩区域时关闭"""
         if not self._close_on_click:
             event.stop_propagation()
             return
@@ -168,7 +158,6 @@ class Modal(Component):
                 max_height=constraints.max_height
             )
             child_w, child_h = self._child.layout(child_constraints)
-
             child_x = (self.width - child_w) / 2
             child_y = (self.height - child_h) / 2
             self._child.set_bounds_internal(child_x, child_y, child_w, child_h)
@@ -185,7 +174,7 @@ class Modal(Component):
         mask_color = Color(mask_rgb[0], mask_rgb[1], mask_rgb[2], mask_alpha)
         context.draw_rectangle(mask_rect, fill_color=mask_color)
 
-        if self._child and self._child in self._children:
+        if self._child and self._child in self._children and self._child.visible:
             self._child.render(context)
 
     def find_component_at(self, x: float, y: float):

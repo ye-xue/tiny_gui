@@ -1,13 +1,12 @@
 """
 Breadcrumb 面包屑导航组件
-显示当前页面的路径层级
+显示当前页面的路径层级（组合式架构）
 """
 
 from typing import Optional, Callable, List, Tuple, Union
 from ..core import Component, BoxConstraints
-from ...platform.rendering import IGraphicsContext, Rect, Color, Font
-from ...platform.events import Event, EventType
-from ...platform.cursor import CursorType
+from ..layouts import Row, Container
+from ..display import Text
 from ...theme import DesignTokens
 
 
@@ -23,6 +22,15 @@ class Breadcrumb(Component):
     """
     面包屑导航组件
 
+    组合式架构：
+    Breadcrumb
+    └── _root (Row)
+        ├── Container(Text("首页", clickable))
+        ├── Text(" / ")  ← 分隔符
+        ├── Container(Text("产品", clickable))
+        ├── Text(" / ")
+        └── Text("详情")  ← 最后一项不可点击
+
     特性：
     - 支持自定义分隔符
     - 支持点击导航
@@ -36,6 +44,8 @@ class Breadcrumb(Component):
         ])
     """
 
+    DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_BASE
+
     @property
     def items(self) -> List['BreadcrumbItem']:
         return self._items
@@ -43,7 +53,7 @@ class Breadcrumb(Component):
     @items.setter
     def items(self, value):
         self._items = value or []
-        self.request_layout()
+        self._rebuild()
 
     @property
     def separator(self) -> str:
@@ -52,7 +62,7 @@ class Breadcrumb(Component):
     @separator.setter
     def separator(self, value: str):
         self._separator = value
-        self.request_repaint()
+        self._rebuild()
 
     def __init__(
         self,
@@ -61,135 +71,97 @@ class Breadcrumb(Component):
         on_navigate: Callable[[str], None] = None,
         **kwargs
     ):
-        self._hovered_index = -1
         self._on_navigate = on_navigate
+        self._root = None
+        self._items = items or []
+        self._separator = separator
 
         super().__init__(**kwargs)
 
-        self.items = items
-        self.separator = separator
+        self._rebuild()
 
-        self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
-        self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
-        self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
-
-    def _get_item_rects(self) -> List[Tuple]:
-        font_size = DesignTokens.typography.FONT_SIZE_BASE
-        gap = 8
-        x = self.x
-        y = self.y
-        rects = []
-
-        for i, item in enumerate(self._items):
-            char_count = len(item.text)
-            chinese_chars = sum(1 for c in item.text if '\u4e00' <= c <= '\u9fff')
-            other_chars = char_count - chinese_chars
-            text_w = chinese_chars * font_size + other_chars * (font_size * 0.6)
-            rects.append((i, x, y, text_w, font_size + 4))
-            x += text_w
-
-            if i < len(self._items) - 1:
-                sep_w = len(self._separator) * font_size * 0.6 + gap * 2
-                x += sep_w
-
-        return rects
-
-    def _handle_mouse_move(self, event):
-        if not hasattr(event, 'mouse') or not event.mouse:
-            return
-        abs_x, abs_y = self.get_absolute_position()
-        local_x = event.mouse.x - abs_x
-        local_y = event.mouse.y - abs_y
-        rects = self._get_item_rects()
-        found = -1
-        for i, rx, ry, rw, rh in rects:
-            if rx <= local_x < rx + rw and ry <= local_y < ry + rh:
-                if i < len(self._items) - 1 and self._items[i].path:
-                    found = i
-                break
-        if found != self._hovered_index:
-            self._hovered_index = found
-            self.set_cursor(CursorType.HAND if found >= 0 else CursorType.ARROW)
-            self.request_repaint()
-
-    def _handle_mouse_leave(self, event):
-        if self._hovered_index != -1:
-            self._hovered_index = -1
-            self.set_cursor(CursorType.ARROW)
-            self.request_repaint()
-
-    def _handle_mouse_down(self, event):
-        if not hasattr(event, 'mouse') or not event.mouse:
-            return
-        abs_x, abs_y = self.get_absolute_position()
-        local_x = event.mouse.x - abs_x
-        local_y = event.mouse.y - abs_y
-        rects = self._get_item_rects()
-        for i, rx, ry, rw, rh in rects:
-            if rx <= local_x < rx + rw and ry <= local_y < ry + rh:
-                if i < len(self._items) - 1 and self._items[i].path and self._on_navigate:
-                    self._on_navigate(self._items[i].path)
-                break
-
-    def get_preferred_size(self) -> Tuple[float, float]:
-        font_size = DesignTokens.typography.FONT_SIZE_BASE
-        gap = 8
-        total_w = 0
-        for i, item in enumerate(self._items):
-            char_count = len(item.text)
-            chinese_chars = sum(1 for c in item.text if '\u4e00' <= c <= '\u9fff')
-            other_chars = char_count - chinese_chars
-            total_w += chinese_chars * font_size + other_chars * (font_size * 0.6)
-            if i < len(self._items) - 1:
-                total_w += len(self._separator) * font_size * 0.6 + gap * 2
-        return (total_w, font_size + 4)
-
-    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        pref_w, pref_h = self.get_preferred_size()
-        self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
-        self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
-        return (self.width, self.height)
-
-    def render(self, context: IGraphicsContext):
-        font_size = DesignTokens.typography.FONT_SIZE_BASE
-        font = Font(size=font_size, weight=400)
-        sep_font = Font(size=font_size, weight=400)
-        gap = 8
-
-        primary_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
-        regular_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_regular)
-        sep_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
-
-        x = self.x
-        y = self.y + 2
+    def _rebuild(self):
+        row_children = []
 
         for i, item in enumerate(self._items):
             is_last = (i == len(self._items) - 1)
-            is_hovered = (i == self._hovered_index)
 
-            if is_last:
-                text_color = Color.from_tuple(regular_rgb)
-            elif is_hovered:
-                text_color = Color.from_tuple(primary_rgb)
+            if is_last or not item.path:
+                item_text = Text(
+                    text=item.text,
+                    font_size=self.DEFAULT_FONT_SIZE,
+                    type="default",
+                )
+                row_children.append(item_text)
             else:
-                text_color = Color.from_tuple(primary_rgb)
-
-            char_count = len(item.text)
-            chinese_chars = sum(1 for c in item.text if '\u4e00' <= c <= '\u9fff')
-            other_chars = char_count - chinese_chars
-            text_w = chinese_chars * font_size + other_chars * (font_size * 0.6)
-
-            text_rect = Rect(x, y, text_w, font_size)
-            context.draw_text(item.text, text_rect, font, text_color)
-            x += text_w
+                nav_text = Text(
+                    text=item.text,
+                    font_size=self.DEFAULT_FONT_SIZE,
+                    type="primary",
+                )
+                clickable = Container(
+                    child=nav_text,
+                    on_click=lambda p=item.path: self._on_navigate(p) if self._on_navigate else None,
+                )
+                row_children.append(clickable)
 
             if not is_last:
-                sep_w = len(self._separator) * font_size * 0.6
-                sep_rect = Rect(x + gap, y, sep_w, font_size)
-                context.draw_text(self._separator, sep_rect, sep_font, Color.from_tuple(sep_rgb))
-                x += sep_w + gap * 2
+                sep_text = Text(
+                    text=f" {self._separator} ",
+                    font_size=self.DEFAULT_FONT_SIZE,
+                    type="default",
+                )
+                row_children.append(sep_text)
+
+        self._root = Row(children=row_children, spacing=0, padding=0)
+        self._root.parent = self
+
+        if self.is_mounted:
+            self.request_layout()
+
+    def get_preferred_size(self) -> Tuple[float, float]:
+        return (300, self.DEFAULT_FONT_SIZE + 4)
+
+    @property
+    def children(self):
+        if self._root:
+            return [self._root]
+        return []
+
+    @children.setter
+    def children(self, value):
+        pass
+
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        if not self._root:
+            self.width = 0
+            self.height = 0
+            return (0, 0)
+
+        w, h = self._root.layout(constraints)
+        self._root.set_bounds_internal(0, 0, w, h)
+        self.width = w
+        self.height = h
+        return (w, h)
+
+    def render(self, context):
+        if self._root:
+            self._root.render(context)
+
+    def find_component_at(self, x, y):
+        if not self._root:
+            return None
+        return self._root.find_component_at(x, y)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()
         return (abs_x <= window_mouse_x < abs_x + self.width and
                 abs_y <= window_mouse_y < abs_y + self.height)
+
+    @property
+    def is_mounted(self) -> bool:
+        return getattr(self, '_is_mounted', False)
+
+    @is_mounted.setter
+    def is_mounted(self, value: bool):
+        self._is_mounted = value
