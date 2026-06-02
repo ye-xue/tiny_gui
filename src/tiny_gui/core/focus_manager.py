@@ -55,14 +55,12 @@ class FocusManager:
             return
         
         old_component = self._focused_component
-        self._focused_component = None
+        self._focused_component = component
         
         if old_component is not None:
             self._dispatch_focus_event(old_component, 'focus_out', related_target=component)
             if hasattr(old_component, 'on_blur') and callable(getattr(old_component, 'on_blur')):
                 old_component.on_blur()
-        
-        self._focused_component = component
         
         if component is not None:
             self._dispatch_focus_event(component, 'focus_in', related_target=old_component)

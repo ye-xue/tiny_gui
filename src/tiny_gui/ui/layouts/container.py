@@ -26,14 +26,6 @@ class Container(Component):
         alignment: 子组件对齐方式
     """
 
-    _ALIGNMENT_MAP = {
-        ContainerAlignment.CENTER: 'center',
-        ContainerAlignment.TOP_LEFT: 'topLeft',
-        ContainerAlignment.TOP_RIGHT: 'topRight',
-        ContainerAlignment.BOTTOM_LEFT: 'bottomLeft',
-        ContainerAlignment.BOTTOM_RIGHT: 'bottomRight',
-    }
-
     def __init__(self, child: Component = None,
                  width: int = None, height: int = None,
                  padding: int = 0, margin: int = 0,
@@ -132,19 +124,30 @@ class Container(Component):
         actual_content_width = max(child_width, content_width if self.fixed_width else child_width)
         actual_content_height = max(child_height, content_height if self.fixed_height else child_height)
 
-        align_key = self._ALIGNMENT_MAP.get(self._alignment, 'center')
-        if align_key == 'center':
-            child_x = (actual_content_width - child_width) // 2
-            child_y = (actual_content_height - child_height) // 2
-        elif align_key == 'topLeft':
+        if self._alignment == ContainerAlignment.TOP_LEFT:
             child_x, child_y = 0, 0
-        elif align_key == 'topRight':
+        elif self._alignment == ContainerAlignment.TOP_CENTER:
+            child_x = (actual_content_width - child_width) // 2
+            child_y = 0
+        elif self._alignment == ContainerAlignment.TOP_RIGHT:
             child_x = actual_content_width - child_width
             child_y = 0
-        elif align_key == 'bottomLeft':
+        elif self._alignment == ContainerAlignment.CENTER_LEFT:
+            child_x = 0
+            child_y = (actual_content_height - child_height) // 2
+        elif self._alignment == ContainerAlignment.CENTER:
+            child_x = (actual_content_width - child_width) // 2
+            child_y = (actual_content_height - child_height) // 2
+        elif self._alignment == ContainerAlignment.CENTER_RIGHT:
+            child_x = actual_content_width - child_width
+            child_y = (actual_content_height - child_height) // 2
+        elif self._alignment == ContainerAlignment.BOTTOM_LEFT:
             child_x = 0
             child_y = actual_content_height - child_height
-        elif align_key == 'bottomRight':
+        elif self._alignment == ContainerAlignment.BOTTOM_CENTER:
+            child_x = (actual_content_width - child_width) // 2
+            child_y = actual_content_height - child_height
+        elif self._alignment == ContainerAlignment.BOTTOM_RIGHT:
             child_x = actual_content_width - child_width
             child_y = actual_content_height - child_height
         else:

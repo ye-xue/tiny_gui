@@ -411,13 +411,9 @@ class Component:
         if not wm:
             return
 
-        # ✅ 向上遍历找到有 hwnd 的祖先组件
-        ancestor = self.parent
-        while ancestor and not hasattr(ancestor, 'hwnd'):
-            ancestor = ancestor.parent
-
-        if ancestor and hasattr(ancestor, 'hwnd'):
-            wm.set_cursor(ancestor.hwnd, cursor_type)
+        root = self.get_root_window()
+        if root and hasattr(root, 'hwnd'):
+            wm.set_cursor(root.hwnd, cursor_type)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         """

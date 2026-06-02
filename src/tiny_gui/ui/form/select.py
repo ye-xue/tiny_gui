@@ -12,6 +12,7 @@ from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
 from ...theme import DesignTokens
+from ...theme.tokens import ColorTokens
 from ..enums import ComponentType
 
 
@@ -34,13 +35,16 @@ class _SelectOverlay(Component):
     作为 z-index 覆盖层注册到 Window，覆盖整个窗口区域。
     内部使用布局组件组合下拉面板内容。
 
+    所有鼠标事件（hover、click）在 overlay 层直接处理，
+    通过坐标计算确定鼠标位于哪个选项上，避免子组件事件传播问题。
+
     结构：
     _SelectOverlay (全窗口覆盖)
     └── _dropdown_panel (Container: 下拉面板，绝对定位)
         ├── Input (搜索过滤框, filterable=True 时)
         └── Column (选项列表)
-            ├── Container(Text(选项0), on_click)
-            ├── Container(Text(选项1), on_click)
+            ├── Container(Text(选项0))
+            ├── Container(Text(选项1))
             └── ...
     """
 
@@ -49,6 +53,32 @@ class _SelectOverlay(Component):
         self._select = select
         self._dropdown_panel = None
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
+        self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
+        self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
+        self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
+
+    def _get_option_at(self, mx: float, my: float):
+        if not self._dropdown_panel:
+            return None, -1
+        panel = self._dropdown_panel
+        local_x = mx - panel.x
+        local_y = my - panel.y
+        if not panel.contains_point(local_x, local_y):
+            return None, -1
+
+        select = self._select
+        filter_h = select._get_filter_height()
+        options_top = filter_h
+        rel_y = local_y - options_top
+        if rel_y < 0:
+            return None, -1
+
+        visible_options = select._get_visible_options()
+        max_visible = select.max_visible_items
+        idx = int(rel_y // select._item_height)
+        if 0 <= idx < min(len(visible_options), max_visible):
+            return visible_options[idx], idx
+        return None, -1
 
     def _rebuild(self):
         select = self._select
@@ -91,10 +121,13 @@ class _SelectOverlay(Component):
                 child=Text(
                     text="无匹配结果",
                     font_size=select._font_size,
-                    type="default",
+                    type="info",
+                    selectable=False,
                 ),
                 width=dropdown_w,
                 height=select._item_height,
+                color=None,
+                alignment="center_left",
                 padding=10,
             )
             option_widgets.append(no_result)
@@ -108,14 +141,14 @@ class _SelectOverlay(Component):
                 is_hovered = (i == select._hovered_index)
 
                 if opt.disabled:
-                    text_type = "default"
-                    bg_color = None
+                    text_type = "info"
+                    bg_color = ColorTokens.FILL_LIGHTER
                 elif is_selected:
                     text_type = "primary"
-                    bg_color = None
+                    bg_color = ColorTokens.BLUE_50
                 elif is_hovered:
                     text_type = "primary"
-                    bg_color = DesignTokens.colors.bg_page
+                    bg_color = ColorTokens.FILL_BASE
                 else:
                     text_type = "default"
                     bg_color = None
@@ -125,20 +158,16 @@ class _SelectOverlay(Component):
                     font_size=select._font_size,
                     type=text_type,
                     bold=is_selected,
+                    selectable=False,
                 )
                 opt_container = Container(
                     child=opt_text,
                     width=dropdown_w,
                     height=select._item_height,
                     color=bg_color,
-                    alignment="top_left",
+                    alignment="center_left",
                     padding=(10, 0, 10, 0),
                 )
-                if not opt.disabled:
-                    opt_container.on(
-                        EventType.MOUSE_DOWN,
-                        lambda e, o=opt: select._select_option(o),
-                    )
                 option_widgets.append(opt_container)
 
         from ..enums import MainAxisSize, CrossAxisAlignment
@@ -182,6 +211,15 @@ class _SelectOverlay(Component):
         self._dropdown_panel.set_bounds_internal(dropdown_x, dropdown_y, dropdown_w, dropdown_h)
         self._dropdown_panel.update_absolute_position()
 
+        if root:
+            self._root_window = root
+            self._propagate_root_window(self._dropdown_panel, root)
+
+    def _propagate_root_window(self, component, root):
+        component._root_window = root
+        for child in component.all_children:
+            self._propagate_root_window(child, root)
+
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         root = self._select.get_root_window()
         if root:
@@ -214,17 +252,73 @@ class _SelectOverlay(Component):
             return False
         return True
 
+    def _handle_mouse_move(self, event):
+        if not self._select._dropdown_open:
+            return
+        if not hasattr(event, 'mouse') or not event.mouse:
+            return
+
+        mx, my = event.mouse.x, event.mouse.y
+        opt, idx = self._get_option_at(mx, my)
+        select = self._select
+
+        if opt is not None:
+            if idx != select._hovered_index:
+                select._hovered_index = idx
+                if opt.disabled:
+                    self.set_cursor(CursorType.NO)
+                else:
+                    self.set_cursor(CursorType.HAND)
+                self._rebuild()
+                select.request_repaint()
+        else:
+            if select._hovered_index != -1:
+                select._hovered_index = -1
+                self.set_cursor(CursorType.ARROW)
+                self._rebuild()
+                select.request_repaint()
+
+            if self._dropdown_panel and self._dropdown_panel.contains_point(
+                mx - self._dropdown_panel.x, my - self._dropdown_panel.y
+            ):
+                self.set_cursor(CursorType.ARROW)
+
+    def _handle_mouse_enter(self, event):
+        pass
+
+    def _handle_mouse_leave(self, event):
+        select = self._select
+        if select._hovered_index != -1:
+            select._hovered_index = -1
+            self._rebuild()
+            select.request_repaint()
+
     def _handle_mouse_down(self, event):
         if not hasattr(event, 'mouse') or not event.mouse:
             self._select._close_dropdown()
             return
 
         mx, my = event.mouse.x, event.mouse.y
+        target = getattr(event, 'target', None)
+
         if self._dropdown_panel and self._dropdown_panel.contains_point(
             mx - self._dropdown_panel.x, my - self._dropdown_panel.y
         ):
-            return
+            opt, idx = self._get_option_at(mx, my)
+            if opt is not None:
+                if not opt.disabled:
+                    self._select._select_option(opt)
+                event.stop_propagation()
+                return
 
+            select = self._select
+            if select._filterable and select._filter_input:
+                from .input import Input
+                if not isinstance(target, Input):
+                    filter_input = select._filter_input
+                    filter_input._handle_mouse_down(event)
+            event.stop_propagation()
+            return
         self._select._close_dropdown()
 
 
@@ -408,8 +502,16 @@ class Select(Component):
             return [opt for opt in self._options if ft in opt.label.lower()]
         return self._options
 
+    def _get_filter_height(self) -> float:
+        if not self._filterable:
+            return 0
+        if self._filter_input:
+            _, pref_h = self._filter_input.get_preferred_size()
+            return pref_h
+        return self._item_height
+
     def _get_dropdown_height(self) -> float:
-        filter_h = self._item_height if self._filterable else 0
+        filter_h = self._get_filter_height()
         visible_options = self._get_visible_options()
         visible = min(len(visible_options), self.max_visible_items)
         if self._filterable and self._filter_text and len(visible_options) == 0:
@@ -427,6 +529,9 @@ class Select(Component):
     def _ensure_overlay(self):
         if not hasattr(self, '_overlay'):
             self._overlay = _SelectOverlay(self)
+        root = self.get_root_window()
+        if root:
+            self._overlay._root_window = root
 
     def _rebuild_overlay(self):
         self._ensure_overlay()
@@ -444,6 +549,7 @@ class Select(Component):
             text=display_text,
             font_size=self._font_size,
             type=text_type,
+            selectable=False,
         )
 
         trigger_children = [
@@ -476,10 +582,7 @@ class Select(Component):
         if self._dropdown_open:
             self._rebuild_overlay()
             if self._filterable and self._filter_input:
-                root = self.get_root_window()
-                if root and hasattr(root, 'focus_manager'):
-                    root.focus_manager.request_focus(self._filter_input)
-                self._filter_input.on_focus()
+                self._filter_input.set_focus(True)
 
     def _handle_mouse_enter(self, event):
         if self.enabled:
@@ -581,11 +684,10 @@ class Select(Component):
             self._filter_input.selection_end = -1
             self._filter_input._visible = True
             if root and hasattr(root, 'focus_manager'):
-                root.focus_manager.request_focus(self._filter_input)
-            self._filter_input.on_focus()
-        else:
-            if root and hasattr(root, 'focus_manager'):
-                root.focus_manager.request_focus(self)
+                if self._filter_input not in root.focus_manager._focusable_components:
+                    root.focus_manager.register(self._filter_input)
+        if root and hasattr(root, 'focus_manager'):
+            root.focus_manager.request_focus(self)
 
         self.request_repaint()
 
@@ -601,11 +703,8 @@ class Select(Component):
             root.zindex_manager.unregister_component(self._overlay)
 
         if self._filter_input:
-            self._filter_input.on_blur()
+            self._filter_input.set_focus(False)
             self._filter_input._visible = False
-            if root and hasattr(root, 'focus_manager'):
-                if root.focus_manager.get_focused() is self._filter_input:
-                    root.focus_manager.clear_focus()
 
         self._rebuild_trigger()
         self.request_repaint()
@@ -643,5 +742,10 @@ class Select(Component):
 
     def on_blur(self):
         if self._dropdown_open:
+            root = self.get_root_window()
+            if root:
+                focused = root.focus_manager.get_focused_component()
+                if focused is self._filter_input:
+                    return
             self._close_dropdown()
             self.request_repaint()

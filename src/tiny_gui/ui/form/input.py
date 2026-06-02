@@ -259,6 +259,24 @@ class Input(Component):
         self.selection_start = -1
         self.selection_end = -1
         self.request_repaint()
+
+    def set_focus(self, focused: bool = True):
+        """设置焦点状态
+
+        Args:
+            focused: True 请求焦点，False 取消焦点
+        """
+        if focused:
+            root = self.get_root_window()
+            if root and hasattr(root, 'focus_manager'):
+                root.focus_manager.request_focus(self)
+            self.on_focus()
+        else:
+            root = self.get_root_window()
+            if root and hasattr(root, 'focus_manager'):
+                if root.focus_manager.get_focused() is self:
+                    root.focus_manager.clear_focus()
+            self.on_blur()
     
     def _apply_ime_settings(self):
         """应用 IME 设置到窗口管理器"""
@@ -1483,15 +1501,12 @@ class Input(Component):
     def _set_ime_window_position(self):
         """设置 IME 光标区域"""
         try:
-            parent = self.parent
-            while parent and not hasattr(parent, 'hwnd'):
-                parent = parent.parent
-
-            if not parent or not hasattr(parent, 'hwnd') or not hasattr(parent, 'renderer'):
+            root = self.get_root_window()
+            if not root or not hasattr(root, 'hwnd') or not hasattr(root, 'renderer'):
                 return
 
-            hwnd = parent.hwnd
-            renderer = parent.renderer
+            hwnd = root.hwnd
+            renderer = root.renderer
 
             abs_x, abs_y = self.get_absolute_position()
 
@@ -1517,7 +1532,7 @@ class Input(Component):
                 area_x = cursor_screen_x
                 area_w = max(2.0, text_height * 0.6)
 
-                wm = parent.wm
+                wm = root.wm
                 if hasattr(wm, 'set_ime_cursor_area'):
                     wm.set_ime_cursor_area(hwnd, area_x, area_y, area_w, area_h)
             finally:
