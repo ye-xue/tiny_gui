@@ -23,15 +23,6 @@ class Wrap(Component):
         cross_axis_align: 交叉轴对齐方式
     """
 
-    _ALIGNMENT_MAP = {
-        WrapAlignment.START: 'start',
-        WrapAlignment.CENTER: 'center',
-        WrapAlignment.END: 'end',
-        WrapAlignment.SPACE_BETWEEN: 'spaceBetween',
-        WrapAlignment.SPACE_AROUND: 'spaceAround',
-        WrapAlignment.SPACE_EVENLY: 'spaceEvenly',
-    }
-
     def __init__(self,
                  children: List[Component] = None,
                  spacing: int = 10,
@@ -227,7 +218,6 @@ class Wrap(Component):
         final_width, final_height = result
 
         # ===== Phase 5: 定位 =====
-        align_key = self._ALIGNMENT_MAP.get(self._alignment, 'start')
         cross_align = self._cross_axis_align
 
         current_y = 0
@@ -239,11 +229,11 @@ class Wrap(Component):
             if available_space < 0:
                 available_space = 0
 
-            if align_key == 'center':
+            if self._alignment == WrapAlignment.CENTER:
                 offset = available_space // 2
-            elif align_key == 'end':
+            elif self._alignment == WrapAlignment.END:
                 offset = available_space
-            elif align_key == 'spaceBetween':
+            elif self._alignment == WrapAlignment.SPACE_BETWEEN:
                 offset = 0
                 if len(row_items) > 1:
                     gap = available_space / (len(row_items) - 1)
@@ -254,7 +244,7 @@ class Wrap(Component):
                         current_x += child_w + self.spacing + gap
                     current_y += row_h + self.run_spacing
                     continue
-            elif align_key == 'spaceAround':
+            elif self._alignment == WrapAlignment.SPACE_AROUND:
                 if len(row_items) > 0:
                     gap = available_space / len(row_items)
                     current_x = gap / 2
@@ -264,7 +254,7 @@ class Wrap(Component):
                         current_x += child_w + self.spacing + gap
                     current_y += row_h + self.run_spacing
                     continue
-            elif align_key == 'spaceEvenly':
+            elif self._alignment == WrapAlignment.SPACE_EVENLY:
                 if len(row_items) > 0:
                     gap = available_space / (len(row_items) + 1)
                     current_x = gap

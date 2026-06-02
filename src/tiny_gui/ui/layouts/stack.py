@@ -147,18 +147,6 @@ class Stack(Component):
         clip_behavior: 是否裁剪超出部分
     """
 
-    _ALIGNMENT_MAP = {
-        StackAlignment.TOP_LEFT: (0, 0),
-        StackAlignment.TOP_CENTER: (0.5, 0),
-        StackAlignment.TOP_RIGHT: (1, 0),
-        StackAlignment.CENTER_LEFT: (0, 0.5),
-        StackAlignment.CENTER: (0.5, 0.5),
-        StackAlignment.CENTER_RIGHT: (1, 0.5),
-        StackAlignment.BOTTOM_LEFT: (0, 1),
-        StackAlignment.BOTTOM_CENTER: (0.5, 1),
-        StackAlignment.BOTTOM_RIGHT: (1, 1),
-    }
-
     def __init__(self,
                  children: List[Component] = None,
                  alignment: Union[StackAlignment, str] = StackAlignment.TOP_LEFT,
@@ -270,7 +258,26 @@ class Stack(Component):
 
     def _resolve_alignment(self, child_w: float, child_h: float,
                             stack_w: float, stack_h: float) -> Tuple[float, float]:
-        ax, ay = self._ALIGNMENT_MAP.get(self._alignment, (0, 0))
+        if self._alignment == StackAlignment.TOP_LEFT:
+            ax, ay = 0, 0
+        elif self._alignment == StackAlignment.TOP_CENTER:
+            ax, ay = 0.5, 0
+        elif self._alignment == StackAlignment.TOP_RIGHT:
+            ax, ay = 1, 0
+        elif self._alignment == StackAlignment.CENTER_LEFT:
+            ax, ay = 0, 0.5
+        elif self._alignment == StackAlignment.CENTER:
+            ax, ay = 0.5, 0.5
+        elif self._alignment == StackAlignment.CENTER_RIGHT:
+            ax, ay = 1, 0.5
+        elif self._alignment == StackAlignment.BOTTOM_LEFT:
+            ax, ay = 0, 1
+        elif self._alignment == StackAlignment.BOTTOM_CENTER:
+            ax, ay = 0.5, 1
+        elif self._alignment == StackAlignment.BOTTOM_RIGHT:
+            ax, ay = 1, 1
+        else:
+            ax, ay = 0, 0
         x = int((stack_w - child_w) * ax)
         y = int((stack_h - child_h) * ay)
         return (max(0, x), max(0, y))

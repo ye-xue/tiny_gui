@@ -24,14 +24,6 @@ class Row(Component):
         padding: 内边距
     """
 
-    _MAIN_AXIS_ALIGN_MAP = {
-        MainAxisAlignment.CENTER: 'center',
-        MainAxisAlignment.END: 'end',
-        MainAxisAlignment.SPACE_BETWEEN: 'spaceBetween',
-        MainAxisAlignment.SPACE_AROUND: 'spaceAround',
-        MainAxisAlignment.SPACE_EVENLY: 'spaceEvenly',
-    }
-
     def __init__(self,
                  children: List[Component] = None,
                  main_axis_align: Union[MainAxisAlignment, str] = MainAxisAlignment.START,
@@ -231,11 +223,10 @@ class Row(Component):
         elif is_space_align:
             available_space = final_width - 2 * self.padding - total_all_width
             if available_space > 0:
-                key = self._MAIN_AXIS_ALIGN_MAP[main_align]
-                if key == 'spaceBetween':
+                if main_align == MainAxisAlignment.SPACE_BETWEEN:
                     gap = available_space / (len(self._children) - 1) if len(self._children) > 1 else 0
                     current_x = self.padding
-                elif key == 'spaceAround':
+                elif main_align == MainAxisAlignment.SPACE_AROUND:
                     gap = available_space / len(self._children)
                     current_x = self.padding + gap / 2
                 else:

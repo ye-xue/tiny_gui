@@ -18,18 +18,6 @@ class Align(Component):
         alignment: 对齐方式，支持9个方位
     """
 
-    _ALIGNMENT_MAP = {
-        ContainerAlignment.TOP_LEFT: ('start', 'start'),
-        ContainerAlignment.TOP_CENTER: ('center', 'start'),
-        ContainerAlignment.TOP_RIGHT: ('end', 'start'),
-        ContainerAlignment.CENTER_LEFT: ('start', 'center'),
-        ContainerAlignment.CENTER: ('center', 'center'),
-        ContainerAlignment.CENTER_RIGHT: ('end', 'center'),
-        ContainerAlignment.BOTTOM_LEFT: ('start', 'end'),
-        ContainerAlignment.BOTTOM_CENTER: ('center', 'end'),
-        ContainerAlignment.BOTTOM_RIGHT: ('end', 'end'),
-    }
-
     def __init__(self, child: Component = None,
                  alignment: Union[ContainerAlignment, str] = ContainerAlignment.CENTER,
                  key=None):
@@ -75,21 +63,35 @@ class Align(Component):
         available_w = constraints.max_width if constraints.max_width != float('inf') else child_w
         available_h = constraints.max_height if constraints.max_height != float('inf') else child_h
 
-        h_align, v_align = self._ALIGNMENT_MAP.get(self._alignment, ('center', 'center'))
-
-        if h_align == 'center':
+        if self._alignment == ContainerAlignment.TOP_LEFT:
+            pos_x, pos_y = 0, 0
+        elif self._alignment == ContainerAlignment.TOP_CENTER:
             pos_x = max(0, (available_w - child_w) // 2)
-        elif h_align == 'end':
+            pos_y = 0
+        elif self._alignment == ContainerAlignment.TOP_RIGHT:
             pos_x = max(0, available_w - child_w)
-        else:
+            pos_y = 0
+        elif self._alignment == ContainerAlignment.CENTER_LEFT:
             pos_x = 0
-
-        if v_align == 'center':
             pos_y = max(0, (available_h - child_h) // 2)
-        elif v_align == 'end':
+        elif self._alignment == ContainerAlignment.CENTER:
+            pos_x = max(0, (available_w - child_w) // 2)
+            pos_y = max(0, (available_h - child_h) // 2)
+        elif self._alignment == ContainerAlignment.CENTER_RIGHT:
+            pos_x = max(0, available_w - child_w)
+            pos_y = max(0, (available_h - child_h) // 2)
+        elif self._alignment == ContainerAlignment.BOTTOM_LEFT:
+            pos_x = 0
+            pos_y = max(0, available_h - child_h)
+        elif self._alignment == ContainerAlignment.BOTTOM_CENTER:
+            pos_x = max(0, (available_w - child_w) // 2)
+            pos_y = max(0, available_h - child_h)
+        elif self._alignment == ContainerAlignment.BOTTOM_RIGHT:
+            pos_x = max(0, available_w - child_w)
             pos_y = max(0, available_h - child_h)
         else:
-            pos_y = 0
+            pos_x = max(0, (available_w - child_w) // 2)
+            pos_y = max(0, (available_h - child_h) // 2)
 
         child.set_bounds_internal(pos_x, pos_y, child_w, child_h)
 
