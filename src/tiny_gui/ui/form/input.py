@@ -136,6 +136,7 @@ class Input(Component):
         padding_y: int = DEFAULT_PADDING_Y,
         border_radius: int = None,
         readonly: bool = False,
+        enabled: bool = True,
         clearable: bool = False,
         show_password: bool = False,
         password_toggle: bool = False,
@@ -164,6 +165,7 @@ class Input(Component):
 
         super().__init__(**kwargs)
 
+        self.enabled = enabled
         self.text = text
         self.input_type = input_type
         self.padding_x = padding_x
@@ -394,6 +396,8 @@ class Input(Component):
     
     def _handle_mouse_down(self, event):
         if hasattr(event, 'mouse') and event.mouse:
+            if not self.enabled:
+                return
             if self.hit_test(event.mouse.x, event.mouse.y):
                 button = event.mouse.button if hasattr(event.mouse, 'button') else "left"
                 shift = event.mouse.shift if hasattr(event.mouse, 'shift') else False
@@ -712,7 +716,10 @@ class Input(Component):
     
     def _handle_mouse_enter(self, event):
         """处理鼠标移入事件"""
-        self.set_cursor(CursorType.IBEAM)  # 文本输入显示 I型光标
+        if self.enabled:
+            self.set_cursor(CursorType.IBEAM)
+        else:
+            self.set_cursor(CursorType.NO)
     
     def _handle_mouse_leave(self, event):
         """处理鼠标移出事件"""
@@ -720,7 +727,7 @@ class Input(Component):
     
     def _handle_key_down(self, event):
         """处理键盘输入"""
-        if not self.focused or not hasattr(event, 'key'):
+        if not self.enabled or not self.focused or not hasattr(event, 'key'):
             return
         
         key_data = event.key
@@ -770,7 +777,7 @@ class Input(Component):
     
     def _handle_ime_composition(self, composition_text: str):
         """处理 IME 组合文本（中文输入法）"""
-        if self.readonly:
+        if self.readonly or not self.enabled:
             return
         self._ime_composing = True
         self._ime_composition_text = composition_text
@@ -804,8 +811,7 @@ class Input(Component):
     
     def _insert_text(self, text: str):
         """插入文本（统一方法，用于单个字符和IME）"""
-        # ✅ 只读模式下不允许修改
-        if self.readonly:
+        if self.readonly or not self.enabled:
             return
             
         if not text:
@@ -1829,7 +1835,7 @@ class Input(Component):
             self._ensure_cursor_visible(context)
             self._set_ime_window_position()
         
-        if self.readonly:
+        if self.readonly or not self.enabled:
             bg_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)
             border_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
             text_color_name = 'text_secondary'

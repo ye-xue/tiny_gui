@@ -198,7 +198,7 @@ class _SelectOverlay(Component):
             width=dropdown_w,
             height=dropdown_h,
             color=DesignTokens.colors.bg_white,
-            border_color=DesignTokens.colors.border_lighter,
+            border_color=DesignTokens.colors.border_lighter if not self._select.enabled else DesignTokens.colors.border_base,
             border_width=1,
             border_radius=DesignTokens.border_radius.RADIUS_SM,
             alignment="top_left",
@@ -539,12 +539,11 @@ class Select(Component):
         self._overlay._rebuild()
 
     def _rebuild_trigger(self):
-        arrow = Up(size=12, color=DesignTokens.colors.text_secondary) if self._dropdown_open else Down(size=12, color=DesignTokens.colors.text_secondary)
+        arrow_color = DesignTokens.colors.text_placeholder if not self.enabled else DesignTokens.colors.text_secondary
+        arrow = Up(size=12, color=arrow_color) if self._dropdown_open else Down(size=12, color=arrow_color)
 
         display_text = self._selected_label or self._placeholder
-        text_type = "default"
-        if not self._selected_label:
-            text_type = "default"
+        text_type = "secondary" if not self.enabled else "default"
 
         self._trigger_text = Text(
             text=display_text,
@@ -566,10 +565,10 @@ class Select(Component):
         self._trigger = Container(
             child=Row(children=trigger_children, spacing=0, padding=0),
             height=self.DEFAULT_HEIGHT,
-            color=DesignTokens.colors.bg_white,
+            color=DesignTokens.colors.bg_page if not self.enabled else DesignTokens.colors.bg_white,
             border_radius=DesignTokens.border_radius.RADIUS_SM,
             border_width=1,
-            border_color=DesignTokens.colors.border_base,
+            border_color=DesignTokens.colors.border_lighter if not self.enabled else DesignTokens.colors.border_base,
         )
         self._children.append(self._trigger)
         self._trigger.parent = self
@@ -590,6 +589,8 @@ class Select(Component):
             self._hovered = True
             self.set_cursor(CursorType.HAND)
             self._rebuild_trigger()
+        else:
+            self.set_cursor(CursorType.NO)
 
     def _handle_mouse_leave(self, event):
         self._hovered = False
@@ -735,8 +736,6 @@ class Select(Component):
         return self
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
-        if not self.enabled:
-            return False
         abs_x, abs_y = self.get_absolute_position()
         return (abs_x <= window_mouse_x < abs_x + self.width and
                 abs_y <= window_mouse_y < abs_y + self.DEFAULT_HEIGHT)

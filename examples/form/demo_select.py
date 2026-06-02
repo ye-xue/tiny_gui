@@ -139,6 +139,33 @@ def create_demo_window():
                 filterable=True,
             ),
             SizedBox(height=30),
+
+            Text(text="7  禁用状态", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="enabled=False 禁用整个下拉选择器，无法点击展开", type="info", font_size=12),
+            SizedBox(height=15),
+            Column(
+                children=[
+                    Text(text="禁用的下拉选择器："),
+                    SizedBox(height=8),
+                    Select(
+                        options=["选项 A", "选项 B", "选项 C"],
+                        placeholder="已被禁用，无法选择",
+                        enabled=False,
+                    ),
+                    SizedBox(height=15),
+                    Text(text="禁用 + 可搜索过滤："),
+                    SizedBox(height=8),
+                    Select(
+                        options=["选项 A", "选项 B", "选项 C"],
+                        placeholder="禁用且不可搜索",
+                        filterable=True,
+                        enabled=False,
+                    ),
+                ],
+                spacing=5,
+            ),
+            SizedBox(height=30),
         ],
         spacing=10
     )
@@ -146,7 +173,7 @@ def create_demo_window():
     window = Window(
         title="Select 下拉选择组件完整演示",
         width=800,
-        height=800,
+        height=920,
         children=[
             ListView(padding=20, child=content),
         ]
@@ -166,6 +193,7 @@ if __name__ == "__main__":
     print("  4. 不同尺寸")
     print("  5. 实际应用场景")
     print("  6. 可搜索过滤（filterable）")
+    print("  7. 禁用状态 - enabled=False 整体禁用")
     print()
     print("=" * 70)
     print()

@@ -103,6 +103,25 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
+
+            Text(text="6  禁用状态", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="enabled=False 禁用评分，无法交互且颜色淡化", type="info", font_size=12),
+            SizedBox(height=15),
+            Column(
+                children=[
+                    Text(text="禁用评分：3 星"),
+                    Rate(value=3, enabled=False),
+                    SizedBox(height=15),
+                    Text(text="禁用半星评分：2.5 星"),
+                    Rate(value=2.5, allow_half=True, enabled=False),
+                    SizedBox(height=15),
+                    Text(text="禁用 + 只读：4 星"),
+                    Rate(value=4, readonly=True, enabled=False),
+                ],
+                spacing=5,
+            ),
+            SizedBox(height=30),
         ],
         spacing=10
     )
@@ -110,7 +129,7 @@ def create_demo_window():
     window = Window(
         title="Rate 评分组件完整演示",
         width=800,
-        height=900,
+        height=1000,
         children=[
             ListView(padding=20, child=content),
         ]
@@ -129,6 +148,7 @@ if __name__ == "__main__":
     print("  3. 只读模式")
     print("  4. 自定义最大分值")
     print("  5. 不同尺寸")
+    print("  6. 禁用状态 - 颜色淡化、不可交互")
     print()
     print("=" * 70)
     print()

@@ -70,6 +70,30 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
+
+            Text(text="5  禁用状态", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="enabled=False 禁用日期选择器，无法打开面板", type="info", font_size=12),
+            SizedBox(height=15),
+            Column(
+                children=[
+                    Text(text="禁用的日期选择器："),
+                    SizedBox(height=8),
+                    DatePicker(
+                        placeholder="已被禁用，无法选择",
+                        enabled=False,
+                    ),
+                    SizedBox(height=15),
+                    Text(text="带默认值的禁用日期选择器："),
+                    SizedBox(height=8),
+                    DatePicker(
+                        value="2024-06-15",
+                        enabled=False,
+                    ),
+                ],
+                spacing=5,
+            ),
+            SizedBox(height=30),
         ],
         spacing=10
     )
@@ -77,7 +101,7 @@ def create_demo_window():
     window = Window(
         title="DatePicker 日期选择器组件完整演示",
         width=800,
-        height=700,
+        height=800,
         children=[
             ListView(padding=20, child=content),
         ]
@@ -95,6 +119,7 @@ if __name__ == "__main__":
     print("  2. 带默认值的日期选择")
     print("  3. 自定义占位文本")
     print("  4. 实际应用场景")
+    print("  5. 禁用状态 - 不可点击选择")
     print()
     print("=" * 70)
     print()

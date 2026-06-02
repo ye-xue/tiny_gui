@@ -165,6 +165,8 @@ class Radio(Component):
             self._hovered = True
             self.set_cursor(CursorType.HAND)
             self.request_repaint()
+        else:
+            self.set_cursor(CursorType.NO)
 
     def _handle_mouse_leave(self, event):
         self._hovered = False

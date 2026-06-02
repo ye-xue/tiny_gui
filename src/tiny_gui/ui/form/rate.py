@@ -71,6 +71,7 @@ class Rate(Component):
         max_count: int = 5,
         allow_half: bool = False,
         readonly: bool = False,
+        enabled: bool = True,
         color: str = '#f7ba2a',
         void_color: str = DesignTokens.colors.border_lighter,
         icon: str = "★",
@@ -90,11 +91,13 @@ class Rate(Component):
 
         super().__init__(**kwargs)
 
+        self.enabled = enabled
         self._value = builtins.max(0, min(value, self._max))
         self.color = color
         self.star_size = star_size
         self.gap = gap
 
+        self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         if not self._readonly:
@@ -152,8 +155,17 @@ class Rate(Component):
                     return i + 1
         return float(self._max)
 
+    def _handle_mouse_enter(self, event):
+        if self.enabled:
+            if self._readonly:
+                self.set_cursor(CursorType.NO)
+            else:
+                self.set_cursor(CursorType.HAND)
+        else:
+            self.set_cursor(CursorType.NO)
+
     def _handle_mouse_move(self, event):
-        if not hasattr(event, 'mouse') or not event.mouse:
+        if not self.enabled or not hasattr(event, 'mouse') or not event.mouse:
             return
         abs_x, abs_y = self.get_absolute_position()
         local_x = event.mouse.x - abs_x
@@ -173,7 +185,7 @@ class Rate(Component):
             self.request_repaint()
 
     def _handle_mouse_down(self, event):
-        if not hasattr(event, 'mouse') or not event.mouse:
+        if not self.enabled or not hasattr(event, 'mouse') or not event.mouse:
             return
         abs_x, abs_y = self.get_absolute_position()
         local_x = event.mouse.x - abs_x
@@ -201,6 +213,12 @@ class Rate(Component):
 
         active_rgb = DesignTokens.hex_to_rgb(self._color) if self._color.startswith('#') else DesignTokens.colors.to_rgb(self._color)
         void_rgb = DesignTokens.hex_to_rgb(self._void_color) if self._void_color.startswith('#') else DesignTokens.colors.to_rgb(self._void_color)
+
+        if not self.enabled:
+            disabled_fade = 0.5
+            active_rgb = tuple(int(c * disabled_fade) for c in active_rgb)
+            void_rgb = tuple(int(c * disabled_fade) for c in void_rgb)
+
         active_color = Color.from_tuple(active_rgb)
         void_color = Color.from_tuple(void_rgb)
 

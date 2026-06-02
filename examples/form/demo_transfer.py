@@ -76,6 +76,22 @@ def create_demo_window():
                 titles=("全部数据", "已选数据"),
             ),
             SizedBox(height=30),
+
+            Text(text="5  禁用穿梭框", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="enabled=False 禁用整个穿梭框，无法交互", type="info", font_size=12),
+            SizedBox(height=15),
+            Transfer(
+                data=[
+                    TransferItem("1", "选项 A"),
+                    TransferItem("2", "选项 B"),
+                    TransferItem("3", "选项 C"),
+                    TransferItem("4", "选项 D"),
+                ],
+                value=["1", "3"],
+                enabled=False,
+            ),
+            SizedBox(height=30),
         ],
         spacing=10
     )
@@ -83,7 +99,7 @@ def create_demo_window():
     window = Window(
         title="Transfer 穿梭框组件完整演示",
         width=800,
-        height=900,
+        height=1000,
         children=[
             ListView(padding=20, child=content),
         ]
@@ -101,6 +117,7 @@ if __name__ == "__main__":
     print("  2. 自定义标题")
     print("  3. 带禁用项的穿梭框")
     print("  4. 多数据穿梭框")
+    print("  5. 禁用穿梭框 - enabled=False 整体禁用")
     print()
     print("=" * 70)
     print()

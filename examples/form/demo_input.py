@@ -229,8 +229,8 @@ def create_demo_window():
             ),
             SizedBox(height=30),
             
-            # ========== 13. 自定义样式的输入框 ==========
-            Text(text="13 自定义样式的输入框", font_size=18, bold=True),
+            # ========== 15. 自定义样式的输入框 ==========
+            Text(text="15 自定义样式的输入框", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="自定义内边距和边框圆角", type="info", font_size=12),
             SizedBox(height=15),
@@ -242,9 +242,37 @@ def create_demo_window():
                 font_size=14
             ),
             SizedBox(height=30),
-            
-            # ========== 15. 实际应用场景 ==========
-            Text(text="15 实际应用场景", font_size=18, bold=True),
+
+            # ========== 16. 禁用状态 ==========
+            Text(text="16 禁用输入框", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="enabled=False 禁用输入框，无法编辑、灰底显示", type="info", font_size=12),
+            SizedBox(height=15),
+            Column(
+                children=[
+                    Input(
+                        text="这是禁用的输入框，无法编辑",
+                        enabled=False,
+                    ),
+                    SizedBox(height=10),
+                    Input(
+                        placeholder="禁用的密码输入框...",
+                        input_type='password',
+                        enabled=False,
+                    ),
+                    SizedBox(height=10),
+                    Input(
+                        text="禁用的多行文本框\n第二行内容",
+                        input_type='textarea',
+                        height=80,
+                        enabled=False,
+                    ),
+                ]
+            ),
+            SizedBox(height=30),
+
+            # ========== 17. 实际应用场景 ==========
+            Text(text="17 实际应用场景", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="常见表单场景中的输入框使用示例", type="info", font_size=12),
             SizedBox(height=15),
@@ -296,6 +324,7 @@ def create_demo_window():
             Text(text="- 键盘快捷键（Ctrl+A全选，Ctrl+C复制等）", type="info", font_size=12),
             Text(text="- 中文输入法", type="info", font_size=12),
             Text(text="- 密码显隐切换、清除按钮、Enter提交", type="info", font_size=12),
+            Text(text="- 只读模式、禁用状态", type="info", font_size=12),
             Text(text="- 多行文本自动换行、鼠标滚轮滚动", type="info", font_size=12),
         ],
         spacing=10
@@ -304,7 +333,7 @@ def create_demo_window():
     window = Window(
         title="Input 输入框组件完整演示",
         width=800,
-        height=1200,
+        height=1350,
         children=[
             ListView(padding=20, child=content),
         ]
@@ -329,9 +358,13 @@ if __name__ == "__main__":
     print("  8. 多行文本自动换行 - 超长内容自动折行")
     print("  9. 带长度限制的输入 - 限制最大字符数")
     print("  10. 只读输入框 - 不可编辑的显示框")
-    print("  11. 不同尺寸的输入框 - 高度可调")
-    print("  12. 自定义样式的输入框 - 自定义内边距和圆角")
-    print("  13. 实际应用场景 - 登录表单、搜索框等")
+    print("  11. 最大显示行数 - max_lines 限制")
+    print("  12. 最小显示行数 - min_lines 设置")
+    print("  13. 可拖动调整高度 - resizable")
+    print("  14. 不同尺寸的输入框 - 高度可调")
+    print("  15. 自定义样式的输入框 - 自定义内边距和圆角")
+    print("  16. 禁用输入框 - enabled=False 无法编辑")
+    print("  17. 实际应用场景 - 登录表单、搜索框等")
     print()
     print("交互说明：")
     print("  - 点击输入框获得焦点并输入文本")
@@ -339,6 +372,7 @@ if __name__ == "__main__":
     print("  - 鼠标滚轮滚动多行文本")
     print("  - 键盘快捷键操作（Ctrl+A全选等）")
     print("  - 密码显隐切换、清除按钮、Enter提交")
+    print("  - 只读模式、禁用状态（enabled=False）")
     print("  - 观察不同输入类型的视觉效果")
     print()
     print("=" * 70)

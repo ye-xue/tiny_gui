@@ -72,6 +72,7 @@ class Transfer(Component):
         value: List[str] = None,
         titles: Tuple[str, str] = ("列表1", "列表2"),
         on_change: Callable[[List[str]], None] = None,
+        enabled: bool = True,
         **kwargs
     ):
         self._left_checked = set()
@@ -87,9 +88,11 @@ class Transfer(Component):
 
         super().__init__(**kwargs)
 
+        self.enabled = enabled
         self.data = data
         self.value = value
 
+        self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
@@ -131,7 +134,13 @@ class Transfer(Component):
         elif self._scroll_offset_right > max_scroll:
             self._scroll_offset_right = max_scroll
 
+    def _handle_mouse_enter(self, event):
+        if not self.enabled:
+            self.set_cursor(CursorType.NO)
+
     def _handle_mouse_move(self, event):
+        if not self.enabled:
+            return
         if not hasattr(event, 'mouse') or not event.mouse:
             return
         abs_x, abs_y = self.get_absolute_position()
@@ -191,6 +200,8 @@ class Transfer(Component):
             self.request_repaint()
 
     def _handle_mouse_down(self, event):
+        if not self.enabled:
+            return
         if not hasattr(event, 'mouse') or not event.mouse:
             return
         abs_x, abs_y = self.get_absolute_position()
@@ -258,6 +269,8 @@ class Transfer(Component):
         self._scrollbar_dragging = None
 
     def _handle_mouse_wheel(self, event):
+        if not self.enabled:
+            return
         if not hasattr(event, 'mouse') or not event.mouse:
             return
         abs_x, abs_y = self.get_absolute_position()
@@ -328,9 +341,9 @@ class Transfer(Component):
         panel_w_size = (self.width - 44) / 2
         panel_list_h = self.height - header_h
 
-        bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
+        bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page if not self.enabled else DesignTokens.colors.bg_white)
         border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
-        header_bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)
+        header_bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page if not self.enabled else DesignTokens.colors.bg_page)
 
         panel_rect = Rect(px, self.y, panel_w_size, self.height)
         context.draw_rectangle(
@@ -452,8 +465,8 @@ class Transfer(Component):
         border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
         disabled_bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)
 
-        has_left = len(self._left_checked) > 0
-        has_right = len(self._right_checked) > 0
+        has_left = len(self._left_checked) > 0 and self.enabled
+        has_right = len(self._right_checked) > 0 and self.enabled
 
         gap_center_x = self.x + panel_w + 22
 

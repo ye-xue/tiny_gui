@@ -71,6 +71,7 @@ class DatePicker(Component):
         value: str = "",
         placeholder: str = "选择日期",
         on_change: Callable[[str], None] = None,
+        enabled: bool = True,
         **kwargs
     ):
         self._hovered_cell = None
@@ -82,10 +83,12 @@ class DatePicker(Component):
 
         super().__init__(**kwargs)
 
+        self.enabled = enabled
         self._on_change = on_change
         self.value = value
         self.placeholder = placeholder
 
+        self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
@@ -137,7 +140,13 @@ class DatePicker(Component):
                 root.zindex_manager.unregister_component(self._overlay)
             self.request_repaint()
 
+    def _handle_mouse_enter(self, event):
+        if not self.enabled:
+            self.set_cursor(CursorType.NO)
+
     def _handle_mouse_down(self, event):
+        if not self.enabled:
+            return
         if not hasattr(event, 'mouse') or not event.mouse:
             return
         abs_x, abs_y = self.get_absolute_position()
@@ -264,7 +273,7 @@ class DatePicker(Component):
     def _render_input(self, context: IGraphicsContext):
         abs_x, abs_y = self.get_absolute_position()
         input_h = self.INPUT_H
-        bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
+        bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page if not self.enabled else DesignTokens.colors.bg_white)
         border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
 
         input_rect = Rect(abs_x, abs_y, self.width, input_h)
@@ -279,7 +288,7 @@ class DatePicker(Component):
         font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=400)
         if self._selected_date:
             text = self._selected_date.strftime("%Y-%m-%d")
-            text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_primary)
+            text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary if not self.enabled else DesignTokens.colors.text_primary)
         else:
             text = self._placeholder
             text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
