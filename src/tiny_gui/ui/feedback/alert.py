@@ -5,7 +5,7 @@ Alert 警告横幅组件
 
 from typing import Optional, Callable, Tuple, Union
 from ..core import Component, BoxConstraints
-from ..layouts import Row, Column, Container, SizedBox, Flexible
+from ..layouts import Row, Column, Container, SizedBox, Expanded
 from ..display import Text
 from ..display.icons import CheckCircle, ExclamationCircle, CloseCircle, InfoCircle, Close
 from ...theme import DesignTokens
@@ -22,7 +22,7 @@ class Alert(Component):
         └── Row(padding)
             ├── Icon (类型对应图标 + 颜色)
             ├── SizedBox
-            ├── Flexible(Column
+            ├── Expanded(Column
             │       ├── Text(title, bold)
             │       └── Text(message)
             │   )
@@ -204,7 +204,7 @@ class Alert(Component):
             spacing=4,
             padding=0,
         )
-        row_children.append(Flexible(child=content_column))
+        row_children.append(Expanded(child=content_column))
 
         if self._closable:
             close_btn = Close(size=14, color=DesignTokens.colors.text_secondary,
