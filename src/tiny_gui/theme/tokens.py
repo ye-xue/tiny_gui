@@ -60,11 +60,13 @@ class ColorTokens:
     BORDER_LIGHT = '#E4E7ED'
     BORDER_LIGHTER = '#EBEEF5'
     BORDER_EXTRA_LIGHT = '#F2F6FC'
+    BORDER_DISABLED = '#E4E7ED'   # 禁用边框
     
     # 背景色
     BG_WHITE = '#FFFFFF'
     BG_PAGE = '#F5F7FA'
     BG_OVERLAY = '#F2F3F5'
+    BG_DISABLED = '#F5F7FA'       # 禁用背景
     
     # 填充色
     FILL_BASE = '#F0F2F5'
@@ -482,6 +484,11 @@ class ColorAccessor:
         """占位符文本颜色"""
         return self._get_color('text_placeholder')
     
+    @property
+    def text_disabled(self) -> str:
+        """禁用文本颜色"""
+        return self._get_color('text_disabled')
+    
     # ==================== 背景色 ====================
     @property
     def bg_white(self) -> str:
@@ -498,6 +505,11 @@ class ColorAccessor:
         """遮罩背景"""
         return self._get_color('bg_overlay')
     
+    @property
+    def bg_disabled(self) -> str:
+        """禁用背景"""
+        return self._get_color('bg_disabled')
+    
     # ==================== 边框色 ====================
     @property
     def border_base(self) -> str:
@@ -513,6 +525,11 @@ class ColorAccessor:
     def border_lighter(self) -> str:
         """更浅的边框"""
         return self._get_color('border_lighter')
+    
+    @property
+    def border_disabled(self) -> str:
+        """禁用边框"""
+        return self._get_color('border_disabled')
     
     # ==================== 状态背景色 ====================
     @property

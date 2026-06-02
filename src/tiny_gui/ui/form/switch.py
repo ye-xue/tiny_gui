@@ -226,7 +226,7 @@ class Switch(Component):
                 track_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
                 track_rgb = tuple(int(c * 0.5) for c in track_rgb)
             else:
-                track_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
+                track_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_disabled)
             thumb_rgb = (255, 255, 255)
         elif self._value:
             if self._hovered:
@@ -286,7 +286,7 @@ class Switch(Component):
             font = Font(size=self._font_size, weight=400)
 
             if not self.enabled:
-                text_color_hex = DesignTokens.colors.text_secondary
+                text_color_hex = DesignTokens.colors.text_disabled
             else:
                 text_color_hex = DesignTokens.colors.text_regular
             text_rgb = DesignTokens.colors.to_rgb(text_color_hex)

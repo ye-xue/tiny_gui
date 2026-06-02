@@ -1,4 +1,4 @@
-"""
+﻿"""
 Tree 树形控件组件
 用于展示层级结构数据
 支持虚拟滚动，仅渲染可见节点，适用于大数据量场景
@@ -256,7 +256,7 @@ class Tree(Component):
 
         primary_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
         text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_primary)
-        text_secondary_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
+        text_secondary_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_disabled)
         hover_bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)
 
         context.save_clip()

@@ -48,16 +48,19 @@ class Theme:
                 'text_regular': '#CFD3DC',
                 'text_secondary': '#A3A6AD',
                 'text_placeholder': '#8D9095',
+                'text_disabled': '#5D5D5D',
                 
                 # 背景色（深色主题）
                 'bg_white': '#141414',
                 'bg_page': '#0A0A0A',
                 'bg_overlay': '#1D1E1F',
+                'bg_disabled': '#1D1E1F',
                 
                 # 边框色（深色主题）
                 'border_base': '#4C4D4F',
                 'border_light': '#414243',
                 'border_lighter': '#363637',
+                'border_disabled': '#414243',
             }
         else:
             # 浅色主题颜色（使用设计令牌）
@@ -73,16 +76,19 @@ class Theme:
                 'text_regular': ColorTokens.TEXT_REGULAR,
                 'text_secondary': ColorTokens.TEXT_SECONDARY,
                 'text_placeholder': ColorTokens.TEXT_PLACEHOLDER,
+                'text_disabled': ColorTokens.TEXT_DISABLED,
                 
                 # 背景色
                 'bg_white': ColorTokens.BG_WHITE,
                 'bg_page': ColorTokens.BG_PAGE,
                 'bg_overlay': ColorTokens.BG_OVERLAY,
+                'bg_disabled': ColorTokens.BG_DISABLED,
                 
                 # 边框色
                 'border_base': ColorTokens.BORDER_BASE,
                 'border_light': ColorTokens.BORDER_LIGHT,
                 'border_lighter': ColorTokens.BORDER_LIGHTER,
+                'border_disabled': ColorTokens.BORDER_DISABLED,
             }
     
     def get_color(self, color_name: str) -> str:

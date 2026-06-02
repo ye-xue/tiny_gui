@@ -268,9 +268,9 @@ class Slider(Component):
         thumb = self._thumb_size
 
         if not self.enabled:
-            track_bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
-            track_fill_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
-            thumb_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_base)
+            track_bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_disabled)
+            track_fill_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_disabled)
+            thumb_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_disabled)
         else:
             track_bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)
             track_fill_rgb = DesignTokens.colors.to_rgb(self._color)

@@ -1,4 +1,4 @@
-"""
+﻿"""
 Input 输入框组件
 支持多种类型(text/password/textarea)，支持中文输入法，支持主题参数自定义
 """
@@ -1715,6 +1715,7 @@ class Input(Component):
             'text_primary': DesignTokens.colors.text_primary,
             'text_regular': DesignTokens.colors.text_regular,
             'text_secondary': DesignTokens.colors.text_secondary,
+            'text_disabled': DesignTokens.colors.text_disabled,
         }
         text_color_rgb = DesignTokens.colors.to_rgb(
             text_color_map.get(text_color_name, DesignTokens.colors.text_primary))
@@ -1729,7 +1730,8 @@ class Input(Component):
             sel_color = Color.from_rgb(*sel_color_rgb)
 
         if not full_text and self.placeholder:
-            placeholder_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
+            placeholder_color_name = DesignTokens.colors.text_disabled if not self.enabled else DesignTokens.colors.text_secondary
+            placeholder_color_rgb = DesignTokens.colors.to_rgb(placeholder_color_name)
             placeholder_color = Color.from_rgb(*placeholder_color_rgb)
             if '\n' in self.placeholder:
                 placeholder_wrapped = self._get_wrapped_lines(self.placeholder, visible_width, font, context)
@@ -1836,9 +1838,9 @@ class Input(Component):
             self._set_ime_window_position()
         
         if self.readonly or not self.enabled:
-            bg_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)
-            border_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
-            text_color_name = 'text_secondary'
+            bg_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_disabled)
+            border_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_disabled)
+            text_color_name = 'text_disabled'
         else:
             bg_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
             border_color_rgb = DesignTokens.colors.to_rgb(
@@ -1897,7 +1899,8 @@ class Input(Component):
         
         if not text_str and not self._ime_composition_text:
             if self.placeholder:
-                placeholder_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
+                placeholder_color_name = DesignTokens.colors.text_disabled if not self.enabled else DesignTokens.colors.text_secondary
+                placeholder_color_rgb = DesignTokens.colors.to_rgb(placeholder_color_name)
                 placeholder_color = Color.from_rgb(*placeholder_color_rgb)
                 
                 visible_width = max(0, self.width - self._padding_x * 2)
@@ -1998,6 +2001,7 @@ class Input(Component):
                 'text_primary': DesignTokens.colors.text_primary,
                 'text_regular': DesignTokens.colors.text_regular,
                 'text_secondary': DesignTokens.colors.text_secondary,
+                'text_disabled': DesignTokens.colors.text_disabled,
             }
             text_color_rgb = DesignTokens.colors.to_rgb(text_color_map.get(text_color_name, DesignTokens.colors.text_primary))
             text_color = Color.from_rgb(*text_color_rgb)

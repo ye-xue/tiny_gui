@@ -1,4 +1,4 @@
-"""
+﻿"""
 Select 下拉选择组件（组合式架构）
 支持单选、搜索过滤、禁用状态
 """
@@ -539,11 +539,11 @@ class Select(Component):
         self._overlay._rebuild()
 
     def _rebuild_trigger(self):
-        arrow_color = DesignTokens.colors.text_placeholder if not self.enabled else DesignTokens.colors.text_secondary
+        arrow_color = DesignTokens.colors.text_disabled if not self.enabled else DesignTokens.colors.text_secondary
         arrow = Up(size=12, color=arrow_color) if self._dropdown_open else Down(size=12, color=arrow_color)
 
         display_text = self._selected_label or self._placeholder
-        text_type = "secondary" if not self.enabled else "default"
+        text_type = "info" if not self.enabled else "default"
 
         self._trigger_text = Text(
             text=display_text,
@@ -565,10 +565,10 @@ class Select(Component):
         self._trigger = Container(
             child=Row(children=trigger_children, spacing=0, padding=0),
             height=self.DEFAULT_HEIGHT,
-            color=DesignTokens.colors.bg_page if not self.enabled else DesignTokens.colors.bg_white,
+            color=DesignTokens.colors.bg_disabled if not self.enabled else DesignTokens.colors.bg_white,
             border_radius=DesignTokens.border_radius.RADIUS_SM,
             border_width=1,
-            border_color=DesignTokens.colors.border_lighter if not self.enabled else DesignTokens.colors.border_base,
+            border_color=DesignTokens.colors.border_disabled if not self.enabled else DesignTokens.colors.border_base,
         )
         self._children.append(self._trigger)
         self._trigger.parent = self

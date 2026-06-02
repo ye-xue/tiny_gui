@@ -1,4 +1,4 @@
-"""
+﻿"""
 Collapse 折叠面板组件
 通过折叠/展开内容区域来节省空间
 """
@@ -201,8 +201,8 @@ class Collapse(Component):
         is_hovered = (index == self._hovered_index)
 
         if item.disabled:
-            bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)
-            text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
+            bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_disabled)
+            text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_disabled)
         elif is_hovered:
             bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)
             text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_primary)

@@ -1,4 +1,4 @@
-"""
+﻿"""
 Checkbox 复选框组件
 支持选中/未选中/半选状态，支持自定义标签
 """
@@ -179,9 +179,9 @@ class Checkbox(Component):
         border_radius = DesignTokens.border_radius.RADIUS_SMALL if hasattr(DesignTokens.border_radius, 'RADIUS_SMALL') else 2
 
         if not self.enabled:
-            bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)
-            border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
-            check_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
+            bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_disabled)
+            border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_disabled)
+            check_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_disabled)
         elif self._check_state == CheckState.CHECKED:
             bg_rgb = DesignTokens.colors.to_rgb(self._color)
             border_rgb = DesignTokens.colors.to_rgb(self._color)
@@ -219,7 +219,7 @@ class Checkbox(Component):
             label_y = self.y + (self.height - text_height) / 2
 
             if not self.enabled:
-                text_color_hex = DesignTokens.colors.text_secondary
+                text_color_hex = DesignTokens.colors.text_disabled
             else:
                 text_color_hex = DesignTokens.colors.text_regular
             text_rgb = DesignTokens.colors.to_rgb(text_color_hex)

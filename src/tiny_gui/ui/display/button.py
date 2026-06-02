@@ -254,10 +254,9 @@ class Button(Component):
         # ✅ 纯文本按钮模式：无边框、无背景，default类型默认黑色文字，悬停时显示info色
         if self.only_text:
             if not self.enabled:
-                # 禁用状态：灰色文字，无背景
-                bg_color = None  # 无背景
-                text_color_hex = DesignTokens.colors.info_bg
-                border_color_hex = None  # 无边框
+                bg_color = None
+                text_color_hex = DesignTokens.colors.text_disabled
+                border_color_hex = None
             elif self._pressed:
                 # 按下状态：default类型使用info颜色，其他类型使用主题色
                 text_color_hex = DesignTokens.colors.info if self.type == ComponentType.DEFAULT else DesignTokens.colors.get_darker_color(
@@ -278,10 +277,9 @@ class Button(Component):
         # ✅ 朴素按钮模式：浅色背景，default类型默认黑色文字，悬停时显示info色
         elif self.plain:
             if not self.enabled:
-                # 禁用状态：浅灰背景 + 深灰文字
-                bg_color = (240, 240, 240)
-                text_color_hex = DesignTokens.colors.text_secondary
-                border_color_hex = DesignTokens.colors.border_lighter
+                bg_color = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_disabled)
+                text_color_hex = DesignTokens.colors.text_disabled
+                border_color_hex = DesignTokens.colors.border_disabled
             elif self._pressed:
                 # 按下状态：default类型使用info文字，其他类型使用主题色
                 bg_color = DesignTokens.colors.to_rgb(color_hex)
@@ -303,10 +301,9 @@ class Button(Component):
         else:
             # 普通按钮模式：有背景和边框
             if not self.enabled:
-                # 禁用状态：使用浅灰背景 + 深灰文字，确保对比度
-                bg_color = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)
-                text_color_hex = DesignTokens.colors.text_secondary  # 深灰色文字
-                border_color_hex = DesignTokens.colors.border_lighter
+                bg_color = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_disabled)
+                text_color_hex = DesignTokens.colors.text_disabled
+                border_color_hex = DesignTokens.colors.border_disabled
             elif self._pressed:
                 # 按下状态：使用深色版本（通过降低亮度模拟）
                 # ✅ 对于 DEFAULT 类型（白色背景），使用变暗的白色

@@ -1,4 +1,4 @@
-"""
+﻿"""
 Radio 单选按钮组件
 支持单选组，同一组内只能选中一个
 """
@@ -218,9 +218,9 @@ class Radio(Component):
         radius = dot / 2
 
         if not self.enabled:
-            border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
-            fill_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)
-            inner_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
+            border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_disabled)
+            fill_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_disabled)
+            inner_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_disabled)
         elif self._checked:
             border_rgb = DesignTokens.colors.to_rgb(self._color)
             fill_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
@@ -265,7 +265,7 @@ class Radio(Component):
             label_y = self.y + (self.height - text_height) / 2
 
             if not self.enabled:
-                text_color_hex = DesignTokens.colors.text_secondary
+                text_color_hex = DesignTokens.colors.text_disabled
             else:
                 text_color_hex = DesignTokens.colors.text_regular
             text_rgb = DesignTokens.colors.to_rgb(text_color_hex)

@@ -1,4 +1,4 @@
-"""
+﻿"""
 DatePicker 日期选择器组件
 用于选择日期
 """
@@ -273,8 +273,8 @@ class DatePicker(Component):
     def _render_input(self, context: IGraphicsContext):
         abs_x, abs_y = self.get_absolute_position()
         input_h = self.INPUT_H
-        bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page if not self.enabled else DesignTokens.colors.bg_white)
-        border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
+        bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_disabled if not self.enabled else DesignTokens.colors.bg_white)
+        border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_disabled)
 
         input_rect = Rect(abs_x, abs_y, self.width, input_h)
         context.draw_rectangle(
@@ -288,7 +288,7 @@ class DatePicker(Component):
         font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=400)
         if self._selected_date:
             text = self._selected_date.strftime("%Y-%m-%d")
-            text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary if not self.enabled else DesignTokens.colors.text_primary)
+            text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_disabled if not self.enabled else DesignTokens.colors.text_primary)
         else:
             text = self._placeholder
             text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)

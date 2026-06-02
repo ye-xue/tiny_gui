@@ -215,9 +215,8 @@ class Rate(Component):
         void_rgb = DesignTokens.hex_to_rgb(self._void_color) if self._void_color.startswith('#') else DesignTokens.colors.to_rgb(self._void_color)
 
         if not self.enabled:
-            disabled_fade = 0.5
-            active_rgb = tuple(int(c * disabled_fade) for c in active_rgb)
-            void_rgb = tuple(int(c * disabled_fade) for c in void_rgb)
+            active_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_disabled)
+            void_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
 
         active_color = Color.from_tuple(active_rgb)
         void_color = Color.from_tuple(void_rgb)
