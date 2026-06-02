@@ -127,9 +127,8 @@ class Button(Component):
         # 注册鼠标移出事件
         self.on(EventType.MOUSE_LEAVE, lambda e: self._handle_mouse_leave(e))
 
-        # ✅ 注册点击事件 - 支持基类的 on_click 属性
+        # 注册点击视觉反馈
         if self.on_click:
-            self._click_callback = self.on_click
             self.on(EventType.MOUSE_DOWN, lambda e: self._handle_mouse_down(e))
             self.on(EventType.MOUSE_UP, lambda e: self._handle_mouse_up(e))
 
@@ -168,15 +167,6 @@ class Button(Component):
                 if window and hasattr(window, 'focus_manager'):
                     window.focus_manager.clear_focus()
 
-                # 执行回调
-                if hasattr(self, '_click_callback'):
-                    try:
-                        self._click_callback()
-                    except Exception as e:
-                        print(f"Callback error: {e}")
-                        import traceback
-                        traceback.print_exc()
-                # 清除 pressed 状态
                 self._pressed = False
                 self.request_repaint()
             elif self._pressed:

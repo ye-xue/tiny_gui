@@ -450,6 +450,7 @@ class Select(Component):
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self.on(EventType.KEY_DOWN, self._handle_key_down)
         self.on(EventType.KEY_DOWN, self._handle_key_down_nav, capture=True)
+        self.on(EventType.FOCUS_OUT, lambda e: self._on_blur_internal())
 
     @staticmethod
     def _normalize_options(options: List) -> List[SelectOption]:
@@ -740,7 +741,7 @@ class Select(Component):
         return (abs_x <= window_mouse_x < abs_x + self.width and
                 abs_y <= window_mouse_y < abs_y + self.DEFAULT_HEIGHT)
 
-    def on_blur(self):
+    def _on_blur_internal(self):
         if self._dropdown_open:
             root = self.get_root_window()
             if root:
@@ -749,3 +750,5 @@ class Select(Component):
                     return
             self._close_dropdown()
             self.request_repaint()
+        if self.on_blur:
+            self.on_blur()

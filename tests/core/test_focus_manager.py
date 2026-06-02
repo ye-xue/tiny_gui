@@ -2,6 +2,7 @@
 
 import pytest
 from tiny_gui.core.focus_manager import FocusManager
+from tiny_gui.platform.events import EventType
 
 
 class _MockComponent:
@@ -15,6 +16,8 @@ class _MockComponent:
         self._on_focus_called = False
         self._on_blur_called = False
         self._event_callbacks = {}
+        self._event_callbacks[EventType.FOCUS_IN] = lambda e: self.on_focus()
+        self._event_callbacks[EventType.FOCUS_OUT] = lambda e: self.on_blur()
 
     def on_focus(self):
         self._on_focus_called = True

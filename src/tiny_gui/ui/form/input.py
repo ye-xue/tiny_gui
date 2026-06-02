@@ -240,25 +240,30 @@ class Input(Component):
         self.on(EventType.MOUSE_DOUBLE_CLICK, lambda e: self._handle_double_click(e))
         self.on(EventType.MOUSE_TRIPLE_CLICK, lambda e: self._handle_triple_click(e))
         self.on(EventType.MOUSE_WHEEL, lambda e: self._handle_mouse_wheel(e))
-        
+        self.on(EventType.FOCUS_IN, lambda e: self._on_focus_internal())
+        self.on(EventType.FOCUS_OUT, lambda e: self._on_blur_internal())
+
         # ✅ 双击/三击由框架合成事件处理，不再需要自行计时
-    
-    def on_focus(self):
-        """获得焦点时的回调"""
+
+    def _on_focus_internal(self):
+        """焦点获得时的内部状态处理 + 用户回调"""
         self.focused = True
         self.request_repaint()
         self._set_ime_window_position()
         self._start_cursor_blink()
         self._apply_ime_settings()
-    
-    def on_blur(self):
-        """失去焦点时的回调"""
+        if self.on_focus:
+            self.on_focus()
+
+    def _on_blur_internal(self):
+        """焦点失去时的内部状态处理 + 用户回调"""
         self.focused = False
         self._stop_cursor_blink()
-        # 清除选择状态
         self.selection_start = -1
         self.selection_end = -1
         self.request_repaint()
+        if self.on_blur:
+            self.on_blur()
 
     def set_focus(self, focused: bool = True):
         """设置焦点状态
@@ -270,13 +275,13 @@ class Input(Component):
             root = self.get_root_window()
             if root and hasattr(root, 'focus_manager'):
                 root.focus_manager.request_focus(self)
-            self.on_focus()
+            self._on_focus_internal()
         else:
             root = self.get_root_window()
             if root and hasattr(root, 'focus_manager'):
                 if root.focus_manager.get_focused() is self:
                     root.focus_manager.clear_focus()
-            self.on_blur()
+            self._on_blur_internal()
     
     def _apply_ime_settings(self):
         """应用 IME 设置到窗口管理器"""

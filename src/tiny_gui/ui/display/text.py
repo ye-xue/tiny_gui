@@ -116,6 +116,8 @@ class Text(Component):
             self.on(EventType.MOUSE_TRIPLE_CLICK, lambda e: self._handle_triple_click(e))
             # ✅ 注册键盘事件，支持 Ctrl+C 复制
             self.on(EventType.KEY_DOWN, lambda e: self._handle_key_down(e))
+            self.on(EventType.FOCUS_IN, lambda e: self._on_focus_internal())
+            self.on(EventType.FOCUS_OUT, lambda e: self._on_blur_internal())
 
         # 注册到焦点管理器
         window = self.get_root_window()
@@ -685,18 +687,19 @@ class Text(Component):
             # ✅ 停止事件传播，防止其他组件处理
             event.stop_propagation()
 
-    def on_focus(self):
-        """获得焦点时的回调"""
+    def _on_focus_internal(self):
         # Text 获得焦点时不需要特殊处理，保持选择状态
-        pass
+        if self.on_focus:
+            self.on_focus()
 
-    def on_blur(self):
-        """失去焦点时的回调 - 清除选择状态"""
-        # 当失去焦点时，清除文本选择
+    def _on_blur_internal(self):
+        """失去焦点时的内部状态处理 + 用户回调"""
         if self.has_selection():
             self.selection_start = -1
             self.selection_end = -1
             self.request_repaint()
+        if self.on_blur:
+            self.on_blur()
 
     def _copy_to_clipboard(self):
         """复制选中文本到剪贴板"""

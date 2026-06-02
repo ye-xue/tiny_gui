@@ -80,8 +80,6 @@ class Icon(Component):
     def _handle_mouse_up(self, event):
         if hasattr(event, 'mouse') and event.mouse:
             if self.hit_test(event.mouse.x, event.mouse.y) and self._pressed:
-                if self.on_click:
-                    self.on_click()
                 self._pressed = False
                 self.request_repaint()
             elif self._pressed:

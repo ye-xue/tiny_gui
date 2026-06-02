@@ -59,13 +59,9 @@ class FocusManager:
         
         if old_component is not None:
             self._dispatch_focus_event(old_component, 'focus_out', related_target=component)
-            if hasattr(old_component, 'on_blur') and callable(getattr(old_component, 'on_blur')):
-                old_component.on_blur()
         
         if component is not None:
             self._dispatch_focus_event(component, 'focus_in', related_target=old_component)
-            if hasattr(component, 'on_focus') and callable(getattr(component, 'on_focus')):
-                component.on_focus()
     
     def clear_focus(self):
         """清除所有焦点，并发射 FOCUS_OUT 事件"""
@@ -73,8 +69,6 @@ class FocusManager:
             old_component = self._focused_component
             self._focused_component = None
             self._dispatch_focus_event(old_component, 'focus_out')
-            if hasattr(old_component, 'on_blur') and callable(getattr(old_component, 'on_blur')):
-                old_component.on_blur()
     
     def _dispatch_focus_event(self, component, event_name, related_target=None):
         """

@@ -205,18 +205,6 @@ class Component:
             key_arg = Key(str(key_arg))
         self._key: Optional[Key] = key_arg
 
-        # ===== 常用事件回调 =====
-        self.on_click: Optional[Callable] = kwargs.get('on_click', None)
-        self.on_hover_enter: Optional[Callable] = kwargs.get('on_hover_enter', None)
-        self.on_hover_leave: Optional[Callable] = kwargs.get('on_hover_leave', None)
-        # ✅ 只在 kwargs 中明确提供了这些回调时才设置，避免覆盖子类的方法定义
-        if 'on_focus' in kwargs:
-            self.on_focus: Optional[Callable] = kwargs.get('on_focus')
-        if 'on_blur' in kwargs:
-            self.on_blur: Optional[Callable] = kwargs.get('on_blur')
-        self.on_key_down: Optional[Callable] = kwargs.get('on_key_down', None)
-        self.on_key_up: Optional[Callable] = kwargs.get('on_key_up', None)
-
         for prop_name, value in kwargs.items():
             if prop_name.startswith('on_') or prop_name in ('id', 'key'):
                 continue
@@ -224,6 +212,23 @@ class Component:
                 prop = getattr(type(self), prop_name, None)
                 if isinstance(prop, property) and prop.fset is not None:
                     setattr(self, prop_name, value)
+
+        # ===== 常用事件回调 =====
+        self.on_click: Optional[Callable] = kwargs.get('on_click', None)
+        self.on_hover_enter: Optional[Callable] = kwargs.get('on_hover_enter', None)
+        self.on_hover_leave: Optional[Callable] = kwargs.get('on_hover_leave', None)
+        self.on_key_down: Optional[Callable] = kwargs.get('on_key_down', None)
+        self.on_key_up: Optional[Callable] = kwargs.get('on_key_up', None)
+        self.on_mouse_down: Optional[Callable] = kwargs.get('on_mouse_down', None)
+        self.on_mouse_up: Optional[Callable] = kwargs.get('on_mouse_up', None)
+        self.on_mouse_move: Optional[Callable] = kwargs.get('on_mouse_move', None)
+        self.on_mouse_wheel: Optional[Callable] = kwargs.get('on_mouse_wheel', None)
+        self.on_double_click: Optional[Callable] = kwargs.get('on_double_click', None)
+        self.on_context_menu: Optional[Callable] = kwargs.get('on_context_menu', None)
+        self.on_focus: Optional[Callable] = kwargs.get('on_focus', None)
+        self.on_blur: Optional[Callable] = kwargs.get('on_blur', None)
+
+        self._auto_register_convenience_callbacks()
 
     @property
     def visible(self) -> bool:
@@ -761,6 +766,86 @@ class Component:
                     self._event_callbacks[event.type](event)
                 except Exception as e:
                     print(f"Error in event handler for {type(self).__name__}: {e}")
+
+    def _auto_register_convenience_callbacks(self):
+        if self.on_click:
+            self.on(EventType.MOUSE_CLICK, lambda e: self._on_click_handler(e))
+        if self.on_hover_enter:
+            self.on(EventType.MOUSE_ENTER, lambda e: self._on_hover_enter_handler(e))
+        if self.on_hover_leave:
+            self.on(EventType.MOUSE_LEAVE, lambda e: self._on_hover_leave_handler(e))
+        if self.on_key_down:
+            self.on(EventType.KEY_DOWN, lambda e: self._on_key_down_handler(e))
+        if self.on_key_up:
+            self.on(EventType.KEY_UP, lambda e: self._on_key_up_handler(e))
+        if self.on_focus:
+            self.on(EventType.FOCUS_IN, lambda e: self._on_focus_handler(e))
+        if self.on_blur:
+            self.on(EventType.FOCUS_OUT, lambda e: self._on_blur_handler(e))
+        if self.on_mouse_down:
+            self.on(EventType.MOUSE_DOWN, lambda e: self._on_mouse_down_handler(e))
+        if self.on_mouse_up:
+            self.on(EventType.MOUSE_UP, lambda e: self._on_mouse_up_handler(e))
+        if self.on_mouse_move:
+            self.on(EventType.MOUSE_MOVE, lambda e: self._on_mouse_move_handler(e))
+        if self.on_mouse_wheel:
+            self.on(EventType.MOUSE_WHEEL, lambda e: self._on_mouse_wheel_handler(e))
+        if self.on_double_click:
+            self.on(EventType.MOUSE_DOUBLE_CLICK, lambda e: self._on_double_click_handler(e))
+        if self.on_context_menu:
+            self.on(EventType.CONTEXT_MENU, lambda e: self._on_context_menu_handler(e))
+
+    def _on_click_handler(self, event):
+        if self._enabled and self.on_click:
+            self.on_click()
+
+    def _on_hover_enter_handler(self, event):
+        if self._enabled and self.on_hover_enter:
+            self.on_hover_enter()
+
+    def _on_hover_leave_handler(self, event):
+        if self._enabled and self.on_hover_leave:
+            self.on_hover_leave()
+
+    def _on_key_down_handler(self, event):
+        if self._enabled and self.on_key_down:
+            self.on_key_down(event)
+
+    def _on_key_up_handler(self, event):
+        if self._enabled and self.on_key_up:
+            self.on_key_up(event)
+
+    def _on_focus_handler(self, event):
+        if self._enabled and self.on_focus:
+            self.on_focus()
+
+    def _on_blur_handler(self, event):
+        if self._enabled and self.on_blur:
+            self.on_blur()
+
+    def _on_mouse_down_handler(self, event):
+        if self._enabled and self.on_mouse_down:
+            self.on_mouse_down(event)
+
+    def _on_mouse_up_handler(self, event):
+        if self._enabled and self.on_mouse_up:
+            self.on_mouse_up(event)
+
+    def _on_mouse_move_handler(self, event):
+        if self._enabled and self.on_mouse_move:
+            self.on_mouse_move(event)
+
+    def _on_mouse_wheel_handler(self, event):
+        if self._enabled and self.on_mouse_wheel:
+            self.on_mouse_wheel(event)
+
+    def _on_double_click_handler(self, event):
+        if self._enabled and self.on_double_click:
+            self.on_double_click(event)
+
+    def _on_context_menu_handler(self, event):
+        if self._enabled and self.on_context_menu:
+            self.on_context_menu(event)
 
     def on(self, event_type: Union['EventType', Sequence['EventType']], callback: Callable[[Event], None], capture: bool = False):
         """

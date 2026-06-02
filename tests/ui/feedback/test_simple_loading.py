@@ -12,7 +12,7 @@ class TestSimpleLoading:
         assert sl.color is not None
         assert sl._opacity == 1.0
         assert sl._animation_phase == 0.0
-        assert sl._animation_speed == 4.0
+        assert sl._animation_speed == 1.5
         assert sl._animation_active is False
 
     def test_custom_color(self):
@@ -71,7 +71,7 @@ class TestDotLoading:
         assert dl.dot_count == 3
         assert dl.dot_size > 0
         assert dl._animation_active is False
-        assert dl._animation_speed == 2.0
+        assert dl._animation_speed == 1.0
 
     def test_custom_dot_count(self):
         dl = DotLoading(dot_count=5)
