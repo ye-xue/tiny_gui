@@ -27,6 +27,7 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
     "Topic :: Software Development :: User Interfaces",
 ]
+dependencies = []
 
 [tool.pytest.ini_options]
 norecursedirs = [
@@ -47,3 +48,8 @@ Documentation = "https://github.com/ye-xue/tiny_gui#readme"
 where = ["src"]
 include = ["*"]
 exclude = ["tests*", "docs*", "examples*"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.5",
+]
