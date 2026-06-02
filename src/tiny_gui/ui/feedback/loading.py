@@ -195,6 +195,7 @@ class Spinner(Component, Animatable):
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         if self._child:
             size = self._child.layout(constraints)
+            self._child.set_bounds_internal(0, 0, size[0], size[1])
             self.width = size[0]
             self.height = size[1]
             

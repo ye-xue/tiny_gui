@@ -285,6 +285,106 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
+
+            Text(text="7  SimpleLoading & DotLoading 包裹子组件", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="SimpleLoading 和 DotLoading 支持与 Spinner 一致的 child + loading 模式", type="info", font_size=12),
+            SizedBox(height=15),
+            Text(text="SimpleLoading 包裹容器", font_size=14, bold=True),
+            SizedBox(height=10),
+            Row(
+                children=[
+                    Column(
+                        children=[
+                            Text(text="加载中：", font_size=12),
+                            SizedBox(height=8),
+                            SimpleLoading(
+                                child=Container(width=80, height=60, color="#67C23A", border_radius=4),
+                                loading=True,
+                                size=20,
+                            ),
+                        ],
+                        spacing=0,
+                    ),
+                    SizedBox(width=40),
+                    Column(
+                        children=[
+                            Text(text="正常状态：", font_size=12),
+                            SizedBox(height=8),
+                            SimpleLoading(
+                                child=Container(width=80, height=60, color="#67C23A", border_radius=4),
+                                loading=False,
+                                size=20,
+                            ),
+                        ],
+                        spacing=0,
+                    ),
+                    SizedBox(width=40),
+                    Column(
+                        children=[
+                            Text(text="opacity=0.3：", font_size=12),
+                            SizedBox(height=8),
+                            SimpleLoading(
+                                child=Container(width=80, height=60, color="#67C23A", border_radius=4),
+                                loading=True,
+                                overlay_opacity=0.3,
+                                size=20,
+                            ),
+                        ],
+                        spacing=0,
+                    ),
+                ]
+            ),
+            SizedBox(height=20),
+            Text(text="DotLoading 包裹按钮", font_size=14, bold=True),
+            SizedBox(height=10),
+            Row(
+                children=[
+                    Column(
+                        children=[
+                            Text(text="加载中：", font_size=12),
+                            SizedBox(height=8),
+                            DotLoading(
+                                child=Button(text="提交", type="primary"),
+                                loading=True,
+                                color="#E6A23C",
+                                size=40,
+                            ),
+                        ],
+                        spacing=0,
+                    ),
+                    SizedBox(width=40),
+                    Column(
+                        children=[
+                            Text(text="正常状态：", font_size=12),
+                            SizedBox(height=8),
+                            DotLoading(
+                                child=Button(text="提交", type="primary"),
+                                loading=False,
+                                color="#E6A23C",
+                                size=40,
+                            ),
+                        ],
+                        spacing=0,
+                    ),
+                    SizedBox(width=40),
+                    Column(
+                        children=[
+                            Text(text="opacity=0.7：", font_size=12),
+                            SizedBox(height=8),
+                            DotLoading(
+                                child=Button(text="提交", type="primary"),
+                                loading=True,
+                                overlay_opacity=0.7,
+                                color="#E6A23C",
+                                size=40,
+                            ),
+                        ],
+                        spacing=0,
+                    ),
+                ]
+            ),
+            SizedBox(height=30),
         ],
         spacing=10
     )
@@ -292,7 +392,7 @@ def create_demo_window():
     window = Window(
         title="加载动画组件完整演示",
         width=800,
-        height=700,
+        height=800,
         children=[
             ListView(padding=20, child=content),
         ]
@@ -312,6 +412,7 @@ if __name__ == "__main__":
     print("  4. 不同透明度遮罩")
     print("  5. 响应式切换 loading 状态")
     print("  6. 不同加载指示器 - Spinner / SimpleLoading / DotLoading")
+    print("  7. SimpleLoading & DotLoading 包裹子组件")
     print()
     print("=" * 70)
     print()

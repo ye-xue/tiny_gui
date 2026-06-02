@@ -49,9 +49,8 @@ class Opacity(Component):
                 min_width=0, max_width=self._intrinsic_size[0],
                 min_height=0, max_height=self._intrinsic_size[1],
             )
-            self._child.layout(child_constraints)
-            self._child.offset_x = 0
-            self._child.offset_y = 0
+            child_w, child_h = self._child.layout(child_constraints)
+            self._child.set_bounds_internal(0, 0, child_w, child_h)
         return self._intrinsic_size
 
     def render(self, ctx: IGraphicsContext, bg_rect: Rect = None):
@@ -115,9 +114,8 @@ class Transform(Component):
                 min_width=0, max_width=self._intrinsic_size[0],
                 min_height=0, max_height=self._intrinsic_size[1],
             )
-            self._child.layout(child_constraints)
-            self._child.offset_x = 0
-            self._child.offset_y = 0
+            child_w, child_h = self._child.layout(child_constraints)
+            self._child.set_bounds_internal(0, 0, child_w, child_h)
         return self._intrinsic_size
 
     def render(self, ctx: IGraphicsContext, bg_rect: Rect = None):
@@ -172,9 +170,8 @@ class ClipRect(Component):
                 min_width=0, max_width=self._intrinsic_size[0],
                 min_height=0, max_height=self._intrinsic_size[1],
             )
-            self._child.layout(child_constraints)
-            self._child.offset_x = 0
-            self._child.offset_y = 0
+            child_w, child_h = self._child.layout(child_constraints)
+            self._child.set_bounds_internal(0, 0, child_w, child_h)
         return self._intrinsic_size
 
     def render(self, ctx: IGraphicsContext, bg_rect: Rect = None):

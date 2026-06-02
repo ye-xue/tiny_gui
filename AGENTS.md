@@ -22,6 +22,7 @@
   - [§16 DesignTokens.hex_to_rgb 工具方法](#16-designtokenshex_to_rgb-工具方法)
   - [§17 effective_xxx 属性优先级规范](#17-effective_xxx-属性优先级规范)
   - [§18 坐标计算与渲染分离原则](#18-坐标计算与渲染分离原则)
+  - [§19 子组件布局完整性原则](#19-子组件布局完整性原则)
 - [开发规范检查清单](#开发规范检查清单)
 - [常见陷阱速查](#常见陷阱速查)
 - [Enum 使用规范](#enum-使用规范)
@@ -1342,6 +1343,93 @@ def render(self, context):
 
 ---
 
+### 19. 子组件布局完整性原则
+
+**核心原则：在 `layout()` 中布局子组件时，必须使用 `child.set_bounds_internal(x, y, w, h)` 设置子组件的完整位置和尺寸，严禁只设置 `child.offset_x` / `child.offset_y`。**
+
+#### 问题背景
+
+`set_bounds_internal()` 会同时设置 `offset_x`、`offset_y`、`width`、`height` 四个属性，并递归更新子组件的绝对坐标。如果只手动设置 `offset_x` / `offset_y` 而不设 `width` / `height`，依赖父组件指定尺寸的组件（如 `Container`）将以 0×0 渲染，导致内容不可见。
+
+#### 标准布局流程
+
+```
+父组件 layout(constraints):
+  1. 为子组件创建子约束 child_constraints
+  2. child_w, child_h = child.layout(child_constraints)    ← 子组件计算尺寸
+  3. child.set_bounds_internal(x, y, child_w, child_h)    ← 设置位置 + 尺寸 + 绝对坐标
+  4. 更新自身 width / height
+  5. return (width, height)
+```
+
+#### ✅ 正确示例
+
+```python
+def layout(self, constraints: BoxConstraints):
+    if self._child:
+        size = self._child.layout(constraints)
+        self._child.set_bounds_internal(0, 0, size[0], size[1])
+        self.width = size[0]
+        self.height = size[1]
+        return size
+    ...
+
+# 或者带偏移的定位
+def layout(self, constraints: BoxConstraints):
+    if self._child:
+        child_w, child_h = self._child.layout(constraints)
+        child_x = (self.width - child_w) // 2      # 居中对齐
+        child_y = (self.height - child_h) // 2
+        self._child.set_bounds_internal(child_x, child_y, child_w, child_h)
+        return (self.width, self.height)
+```
+
+#### ❌ 错误模式
+
+```python
+# ❌ 错误：只设 offset，不设 width/height
+# Container 等组件的 width/height 为 0，导致渲染不可见
+def layout(self, constraints: BoxConstraints):
+    if self._child:
+        size = self._child.layout(constraints)
+        self._child.offset_x = 0      # ❌ 子组件 width 仍为 0
+        self._child.offset_y = 0      # ❌ 子组件 height 仍为 0
+        self.width = size[0]
+        self.height = size[1]
+        return size
+```
+
+**为什么只设 `offset_x`/`offset_y` 不够？**
+
+- `layout()` 返回的是一个尺寸元组 `(w, h)`，但这只是返回值，不会自动赋值给子组件的 `width`/`height`
+- 框架中有些组件的 `layout()` 不设置 `self.width`/`self.height`（如 `Container`），它们依赖父组件通过 `set_bounds_internal()` 来指定最终尺寸
+- `Button` 等组件之所以能"正常显示"，是因为它们的 `layout()` 内部自己设了 `self.width`/`self.height`，但这不意味着所有组件都如此
+
+#### 已修复的违规组件（参考范例）
+
+| 文件 | 组件 |
+|:---|:---|
+| `ui/feedback/loading.py` | `Spinner` |
+| `ui/feedback/simple_loading.py` | `SimpleLoading`, `DotLoading` |
+| `ui/display/compositing.py` | `Opacity`, `Transform`, `ClipRect` |
+| `ui/display/transition.py` | `FadeTransition`, `ScaleTransition`, `SlideTransition` |
+| `ui/display/implicit_animations.py` | `AnimatedOpacity`, `AnimatedPositioned`, `AnimatedScale`, `AnimatedContainer` |
+| `ui/display/animated_builder.py` | `AnimatedBuilder` |
+
+#### 检查方法
+
+在代码库中搜索以下模式即可找到违规代码：
+
+```bash
+# 搜索只设 offset 不设 bounds 的模式
+rg "_child\.offset_x = 0" --glob "*.py"
+rg "_child\.offset_y = 0" --glob "*.py"
+```
+
+**新增组件时必须遵守：布局子组件 → `set_bounds_internal()`。**
+
+---
+
 ## 开发规范检查清单
 
 > 以下每项的详细规则和 ✅/❌ 示例见对应章节，此处仅列关键词供快速核对。
@@ -1359,6 +1447,7 @@ def render(self, context):
 | 属性赋值 | 只对有 property 的属性赋值；有依赖/条件判断/内建同名的参数直接赋值私有字段 | §11 |
 | Property 定义 | 每个构造器参数有对应 property；setter 调用 `request_repaint()`/`request_layout()` | §12 |
 | 颜色转换 | 用 `DesignTokens.hex_to_rgb()` / `colors.to_rgb()`，禁止重复定义 `_hex_to_rgb` | §16 |
+| 子组件布局 | `layout()` 中必须用 `child.set_bounds_internal(x, y, w, h)`，禁止只设 `offset_x`/`offset_y` | §19 |
 | effective_xxx | 枚举+具体值双通道属性用 `effective_xxx` 统一出口；具体值优先；render/layout 只读 effective_xxx | §17 |
 | 数据节点类 | `children` 默认 `None`，不是 `[]` | §14 |
 | 反馈组件 visible | 重写 `visible` property 代理内部状态；setter 中 `hasattr` + `_root_window` 检查 | §13 |
