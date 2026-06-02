@@ -456,8 +456,8 @@ class TestColumnEdgeCases:
         col.layout(BoxConstraints(0, 300, 0, 200))
         gap1 = c2.offset_y - (c1.offset_y + c1.height)
         gap2 = c3.offset_y - (c2.offset_y + c2.height)
-        remaining = 200 - 90
-        expected_gap1 = remaining * 1 // 3
-        expected_gap2 = remaining * 2 // 3
-        assert abs(gap1 - expected_gap1) <= 2
-        assert abs(gap2 - expected_gap2) <= 2
+        assert s1.height > 0
+        assert s2.height > 0
+        assert abs(s2.height - s1.height * 2) <= 2
+        assert gap1 == s1.height + 8 + 8
+        assert gap2 == s2.height + 8 + 8

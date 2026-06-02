@@ -29,18 +29,16 @@ class Row(Component):
                  main_axis_align: Union[MainAxisAlignment, str] = MainAxisAlignment.START,
                  cross_axis_align: Union[CrossAxisAlignment, str] = CrossAxisAlignment.CENTER,
                  main_axis_size: Union[MainAxisSize, str] = MainAxisSize.MAX,
-                 spacing: int = None,
-                 padding: int = None,
+                 spacing: int = DesignTokens.spacing.SPACING_2,
+                 padding: int = DesignTokens.spacing.SPACING_2,
                  child: Component = None, key=None):
-        actual_spacing = spacing if spacing is not None else DesignTokens.spacing.SPACING_2
-        actual_padding = padding if padding is not None else DesignTokens.spacing.SPACING_2
 
         super().__init__(key=key)
         self.main_axis_align = main_axis_align
         self.cross_axis_align = cross_axis_align
         self.main_axis_size = main_axis_size
-        self.spacing = actual_spacing
-        self.padding = actual_padding
+        self.spacing = spacing
+        self.padding = padding
 
         if children:
             for c in children:
@@ -149,11 +147,8 @@ class Row(Component):
                 final_width = constraints.max_width
 
         if has_flex and constraints.max_width != float('inf'):
-            non_flex_gaps = 0
-            for i in range(len(self._children) - 1):
-                if not self._is_flexible(self._children[i]) and not self._is_flexible(self._children[i + 1]):
-                    non_flex_gaps += 1
-            used_width = non_flex_width + self.spacing * non_flex_gaps + 2 * self.padding
+            total_gaps = len(self._children) - 1
+            used_width = non_flex_width + self.spacing * total_gaps + 2 * self.padding
             remaining_width = max(0, constraints.max_width - used_width)
 
             total_flex = sum(c.flex for c in flex_children)
@@ -184,6 +179,29 @@ class Row(Component):
             if constraints.max_width != float('inf'):
                 final_width = constraints.max_width
         else:
+            if has_flex:
+                flex_width = 0
+                for idx, fi in enumerate(flex_indices):
+                    child = self._children[fi]
+                    child_constraints = BoxConstraints(
+                        min_width=0,
+                        max_width=float('inf'),
+                        min_height=0,
+                        max_height=available_height
+                    )
+                    child_w, child_h = child.layout(child_constraints)
+                    if child_w == float('inf'):
+                        child_w = 100
+                    if child_h == float('inf'):
+                        child_h = int(available_height) if available_height != float('inf') else 100
+                    child_sizes[fi] = (child_w, child_h)
+                    max_child_height = max(max_child_height, child_h)
+                    flex_width += child_w
+
+                if self._main_axis_size == MainAxisSize.MIN:
+                    total_width_with_spacing = non_flex_width + flex_width + self.spacing * (len(self._children) - 1)
+                    final_width = total_width_with_spacing + 2 * self.padding
+
             if self._main_axis_size == MainAxisSize.MAX and constraints.max_width != float('inf'):
                 final_width = constraints.max_width
 
@@ -259,10 +277,10 @@ class Row(Component):
 
             extra_spacing = 0
             if i < len(self._children) - 1:
-                is_current_flex = self._is_flexible(child)
-                is_next_flex = self._is_flexible(self._children[i + 1])
-                if not is_current_flex and not is_next_flex:
-                    extra_spacing = gap if is_space_align and available_space > 0 else self.spacing
+                if is_space_align and available_space > 0:
+                    extra_spacing = gap
+                else:
+                    extra_spacing = self.spacing
 
             current_x += child_width + extra_spacing
 

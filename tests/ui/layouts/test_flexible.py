@@ -303,3 +303,113 @@ class TestFlexibleEdgeCases:
         col.layout(BoxConstraints(0, 500, 0, 300))
         child = f_loose.children[0]
         assert child.height == 20
+
+
+class TestFlexibleSpacing:
+    """测试 Flex 子组件的 spacing 行为"""
+
+    def test_column_spacing_with_flex_in_tight_constraints(self):
+        c1 = _FixedChild(100, 30)
+        f1 = _FlexFill(50, 20, flex=1)
+        col = Column(
+            children=[c1, f1],
+            spacing=10, padding=10,
+            main_axis_size=MainAxisSize.MAX,
+        )
+        col.layout(BoxConstraints(0, 500, 0, 200))
+
+        assert c1.offset_y == 10
+        assert f1.offset_y == 10 + 30 + 10
+
+        f1_child = f1.children[0]
+        expected_flex_h = 200 - 10*2 - 30 - 10*1
+        assert f1_child.height == expected_flex_h
+
+        w, h = col.layout(BoxConstraints(0, 500, 0, 200))
+        assert h == 200
+
+    def test_column_spacing_with_two_flex_in_tight_constraints(self):
+        f1 = _FlexFill(50, 20, flex=1)
+        f2 = _FlexFill(50, 20, flex=1)
+        col = Column(
+            children=[f1, f2],
+            spacing=10, padding=10,
+            main_axis_size=MainAxisSize.MAX,
+        )
+        col.layout(BoxConstraints(0, 500, 0, 300))
+
+        assert f1.offset_y == 10
+        assert f2.offset_y == 10 + f1.children[0].height + 10
+
+        w, h = col.layout(BoxConstraints(0, 500, 0, 300))
+        assert h == 300
+
+    def test_column_spacing_with_two_flex_one_non_flex_in_tight_constraints(self):
+        c1 = _FixedChild(100, 30)
+        f1 = _FlexFill(50, 20, flex=1)
+        f2 = _FlexFill(50, 20, flex=1)
+        col = Column(
+            children=[c1, f1, f2],
+            spacing=10, padding=10,
+            main_axis_size=MainAxisSize.MAX,
+        )
+        col.layout(BoxConstraints(0, 500, 0, 400))
+
+        assert c1.offset_y == 10
+        assert f1.offset_y == 10 + 30 + 10
+        assert f2.offset_y == 10 + 30 + 10 + f1.children[0].height + 10
+
+        remaining = 400 - 10*2 - 30 - 10*2
+        f1_child = f1.children[0]
+        f2_child = f2.children[0]
+        assert f1_child.height == remaining // 2 or abs(f1_child.height - remaining // 2) <= 1
+        assert f2_child.height == remaining // 2 or abs(f2_child.height - remaining // 2) <= 1
+
+    def test_row_spacing_with_flex_in_tight_constraints(self):
+        c1 = _FixedChild(30, 50)
+        f1 = _FlexFill(20, 50, flex=1)
+        row = Row(
+            children=[c1, f1],
+            spacing=10, padding=10,
+            main_axis_size=MainAxisSize.MAX,
+        )
+        row.layout(BoxConstraints(0, 200, 0, 100))
+
+        assert c1.offset_x == 10
+        assert f1.offset_x == 10 + 30 + 10
+
+        f1_child = f1.children[0]
+        expected_flex_w = 200 - 10*2 - 30 - 10*1
+        assert f1_child.width == expected_flex_w
+
+    def test_column_flex_child_offset_equals_non_flex_with_spacing(self):
+        c1 = _FixedChild(100, 30)
+        c2 = _FixedChild(100, 50)
+        f1 = _FlexFill(50, 20, flex=1)
+        col = Column(
+            children=[c1, f1, c2],
+            spacing=10, padding=10,
+            main_axis_size=MainAxisSize.MAX,
+        )
+        col.layout(BoxConstraints(0, 500, 0, 600))
+
+        assert c1.offset_y == 10
+        assert f1.offset_y == 10 + 30 + 10
+        f1_child = f1.children[0]
+        assert c2.offset_y == 10 + 30 + 10 + f1_child.height + 10
+
+    def test_column_spacing_in_infinite_height_falls_back_to_min(self):
+        c1 = _FixedChild(100, 30)
+        f1 = _FlexFill(50, 20, flex=1)
+        col = Column(
+            children=[c1, f1],
+            spacing=10, padding=10,
+            main_axis_size=MainAxisSize.MIN,
+        )
+        w, h = col.layout(BoxConstraints(0, 500, 0, float('inf')))
+
+        assert c1.offset_y == 10
+        assert f1.offset_y == 10 + 30 + 10
+
+        f1_child = f1.children[0]
+        assert h == 10*2 + 30 + 10 + f1_child.height
