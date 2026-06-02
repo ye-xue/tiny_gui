@@ -347,8 +347,8 @@ class TestContainer:
     def test_no_child(self):
         c = Container()
         w, h = c.layout(BoxConstraints(0, 500, 0, 500))
-        assert w == 0
-        assert h == 0
+        assert w == 500
+        assert h == 500
 
     def test_with_child(self):
         child = _FixedChild(100, 50)

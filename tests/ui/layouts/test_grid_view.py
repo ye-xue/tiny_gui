@@ -261,6 +261,19 @@ class TestGridViewEdgeCases:
         w, h = gv.layout(BoxConstraints(0, 500, 0, 300))
         assert h <= 300
 
+    def test_layout_sets_self_width_height(self):
+        children = [_FixedChild(100, 50) for _ in range(4)]
+        gv = GridView(children=children, columns=2, spacing=10, run_spacing=10)
+        w, h = gv.layout(BoxConstraints(0, 500, 0, 500))
+        assert gv.width == w
+        assert gv.height == h
+
+    def test_layout_sets_self_width_height_empty(self):
+        gv = GridView()
+        w, h = gv.layout(BoxConstraints(0, 500, 0, 500))
+        assert gv.width == w
+        assert gv.height == h
+
 
 def cell_width(child, gv, available):
     total_spacing = gv.spacing * (gv.columns - 1) if gv.columns > 1 else 0

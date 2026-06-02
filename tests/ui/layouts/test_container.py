@@ -105,14 +105,34 @@ class TestContainerLayout:
     def test_layout_no_child(self):
         c = Container()
         w, h = c.layout(BoxConstraints(0, 500, 0, 500))
-        assert w == 0
-        assert h == 0
+        assert w == 500
+        assert h == 500
+        assert c.width == w
+        assert c.height == h
+
+    def test_layout_no_child_only_height(self):
+        c = Container(height=40)
+        w, h = c.layout(BoxConstraints(0, 500, 0, 500))
+        assert w == 500
+        assert h == 40
+        assert c.width == w
+        assert c.height == h
+
+    def test_layout_no_child_only_width(self):
+        c = Container(width=200)
+        w, h = c.layout(BoxConstraints(0, 500, 0, 500))
+        assert w == 200
+        assert h == 500
+        assert c.width == w
+        assert c.height == h
 
     def test_layout_no_child_fixed(self):
         c = Container(width=200, height=100)
         w, h = c.layout(BoxConstraints(0, 500, 0, 500))
         assert w == 200
         assert h == 100
+        assert c.width == w
+        assert c.height == h
 
     def test_layout_with_child(self):
         child = _FixedChild(100, 50)
@@ -120,6 +140,8 @@ class TestContainerLayout:
         w, h = c.layout(BoxConstraints(0, 500, 0, 500))
         assert w == 100
         assert h == 50
+        assert c.width == w
+        assert c.height == h
         assert child.offset_x == 0
         assert child.offset_y == 0
 

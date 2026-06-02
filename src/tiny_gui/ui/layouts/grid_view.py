@@ -116,8 +116,8 @@ class GridView(Component):
 
     def layout(self, constraints: BoxConstraints) -> Tuple[int, int]:
         if not self._children:
-            result = constraints.constrain(0, 0)
-            return result
+            self.width, self.height = constraints.constrain(0, 0)
+            return (self.width, self.height)
 
         available_width = constraints.max_width
         if available_width == float('inf'):
@@ -159,8 +159,8 @@ class GridView(Component):
         total_height = sum(row_heights) + self.run_spacing * (len(row_heights) - 1) if row_heights else 0
         final_width = available_width
         final_height = max(total_height, constraints.min_height)
-        result = constraints.constrain(final_width, final_height)
-        final_width, final_height = result
+        self.width, self.height = constraints.constrain(final_width, final_height)
+        final_width, final_height = self.width, self.height
 
         for row_idx in range(rows):
             y_offset = sum(row_heights[:row_idx]) + self.run_spacing * row_idx
@@ -183,7 +183,7 @@ class GridView(Component):
 
                     child.set_bounds_internal(int(child_x), int(child_y), int(actual_child_w), int(actual_child_h))
 
-        return result
+        return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
         for child in self._children:

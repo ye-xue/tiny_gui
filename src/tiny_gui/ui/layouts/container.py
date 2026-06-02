@@ -94,10 +94,14 @@ class Container(Component):
 
     def layout(self, constraints: BoxConstraints) -> Tuple[int, int]:
         if not self._children:
-            width = self.fixed_width or 0
-            height = self.fixed_height or 0
-            result = constraints.constrain(width, height)
-            return result
+            width = self.fixed_width if self.fixed_width is not None else constraints.max_width
+            height = self.fixed_height if self.fixed_height is not None else constraints.max_height
+            if width == float('inf'):
+                width = 0
+            if height == float('inf'):
+                height = 0
+            self.width, self.height = constraints.constrain(width, height)
+            return (self.width, self.height)
 
         child = self._children[0]
 
@@ -166,8 +170,8 @@ class Container(Component):
         if self.fixed_height is not None:
             container_height = self.fixed_height + self.margin_top + self.margin_bottom
 
-        result = constraints.constrain(container_width, container_height)
-        return result
+        self.width, self.height = constraints.constrain(container_width, container_height)
+        return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
         render_x = self.x + self.margin_left

@@ -17,7 +17,7 @@ Column 垂直布局组件独立测试
 
 from tiny_gui.ui import (
     Component, BoxConstraints, Column,
-    Flexible, Expanded,
+    Flexible, Expanded, Spacer,
     MainAxisAlignment, CrossAxisAlignment, MainAxisSize, FlexFit,
 )
 
@@ -409,3 +409,55 @@ class TestColumnEdgeCases:
         col = Column(children=[c1, c2], spacing=10, padding=0)
         w, h = col.layout(BoxConstraints.expand())
         assert h == 30 + 10 + 40
+
+    def test_layout_sets_self_width_height(self):
+        c1 = _FixedChild(50, 30)
+        c2 = _FixedChild(80, 40)
+        col = Column(children=[c1, c2], spacing=10, padding=5)
+        w, h = col.layout(BoxConstraints(0, 500, 0, 500))
+        assert col.width == w
+        assert col.height == h
+
+    def test_layout_sets_self_width_height_max_axis(self):
+        c1 = _FixedChild(50, 30)
+        col = Column(
+            children=[c1],
+            main_axis_size=MainAxisSize.MAX,
+            padding=0, spacing=0
+        )
+        w, h = col.layout(BoxConstraints(0, 300, 0, 200))
+        assert col.width == w
+        assert col.height == h
+
+    def test_spacer_no_extra_spacing_in_column(self):
+        c1 = _FixedChild(100, 30)
+        s = Spacer(flex=1)
+        c2 = _FixedChild(100, 30)
+        col = Column(
+            children=[c1, s, c2],
+            main_axis_size=MainAxisSize.MAX,
+            padding=0, spacing=8
+        )
+        col.layout(BoxConstraints(0, 300, 0, 200))
+        gap = c2.offset_y - (c1.offset_y + c1.height)
+        assert gap == 200 - 60
+
+    def test_spacer_proportional_no_extra_spacing(self):
+        c1 = _FixedChild(100, 30)
+        s1 = Spacer(flex=1)
+        c2 = _FixedChild(100, 30)
+        s2 = Spacer(flex=2)
+        c3 = _FixedChild(100, 30)
+        col = Column(
+            children=[c1, s1, c2, s2, c3],
+            main_axis_size=MainAxisSize.MAX,
+            padding=0, spacing=8
+        )
+        col.layout(BoxConstraints(0, 300, 0, 200))
+        gap1 = c2.offset_y - (c1.offset_y + c1.height)
+        gap2 = c3.offset_y - (c2.offset_y + c2.height)
+        remaining = 200 - 90
+        expected_gap1 = remaining * 1 // 3
+        expected_gap2 = remaining * 2 // 3
+        assert abs(gap1 - expected_gap1) <= 2
+        assert abs(gap2 - expected_gap2) <= 2

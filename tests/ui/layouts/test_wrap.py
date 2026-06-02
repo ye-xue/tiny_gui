@@ -295,3 +295,46 @@ class TestWrapEdgeCases:
         pw, ph = w.get_preferred_size()
         assert pw == 100 + 10 + 120 + 10 + 80
         assert ph == 80
+
+    def test_flex_gets_full_width_when_wrapped_alone(self):
+        c1 = _FixedChild(300, 30, "c1")
+        f1 = _FlexFill(10, 30, flex=1)
+        w = Wrap(children=[c1, f1], spacing=0, run_spacing=10)
+        w.layout(BoxConstraints(0, 280, 0, 500))
+        f1_child = f1.children[0]
+        assert f1_child.width == 280
+
+    def test_flex_proportional_after_wrap(self):
+        c1 = _FixedChild(120, 30, "c1")
+        c2 = _FixedChild(120, 30, "c2")
+        f1 = _FlexFill(10, 30, flex=1)
+        f2 = _FlexFill(10, 30, flex=2)
+        w = Wrap(children=[c1, c2, f1, f2], spacing=0, run_spacing=0)
+        w.layout(BoxConstraints(0, 240, 0, 500))
+        f1_child = f1.children[0]
+        f2_child = f2.children[0]
+        assert f1_child.width == 240 // 3
+        assert f2_child.width == 240 * 2 // 3
+
+    def test_spacing_not_counted_around_flex(self):
+        c1 = _FixedChild(50, 30)
+        f1 = _FlexFill(10, 30, flex=1)
+        c2 = _FixedChild(50, 30)
+        w = Wrap(children=[c1, f1, c2], spacing=8, run_spacing=10)
+        w.layout(BoxConstraints(0, 300, 0, 500))
+        f1_child = f1.children[0]
+        assert f1_child.width == 300 - 100
+
+    def test_layout_sets_self_width_height(self):
+        c1 = _FixedChild(100, 50)
+        c2 = _FixedChild(80, 40)
+        w = Wrap(children=[c1, c2], spacing=10, run_spacing=10)
+        rw, rh = w.layout(BoxConstraints(0, 500, 0, 500))
+        assert w.width == rw
+        assert w.height == rh
+
+    def test_layout_sets_self_width_height_empty(self):
+        w = Wrap()
+        rw, rh = w.layout(BoxConstraints(0, 500, 0, 500))
+        assert w.width == rw
+        assert w.height == rh

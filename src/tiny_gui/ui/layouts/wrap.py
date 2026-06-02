@@ -77,8 +77,8 @@ class Wrap(Component):
 
     def layout(self, constraints: BoxConstraints) -> Tuple[int, int]:
         if not self._children:
-            result = constraints.constrain(0, 0)
-            return result
+            self.width, self.height = constraints.constrain(0, 0)
+            return (self.width, self.height)
 
         available_width = constraints.max_width
         if available_width == float('inf'):
@@ -111,17 +111,11 @@ class Wrap(Component):
                 child_h = 100
             child_sizes[i] = (child_w, child_h)
 
-        # 测量 flex 子组件的内在尺寸（用宽松约束获取首选大小）
+        # 测量 flex 子组件的内在尺寸
         for i in flex_indices:
             child = self._children[i]
             inner = child._children[0] if child._children else None
             if inner:
-                inner_constraints = BoxConstraints(
-                    min_width=0,
-                    max_width=available_width,
-                    min_height=0,
-                    max_height=float('inf')
-                )
                 inner_w, inner_h = inner.get_preferred_size()
                 if inner_w == float('inf'):
                     inner_w = 0
@@ -129,30 +123,46 @@ class Wrap(Component):
                     inner_h = 100
             else:
                 inner_w, inner_h = 0, 0
-            # Flexible 子组件的初始宽度为内在尺寸（用于分行判断）
             child_sizes[i] = (inner_w, inner_h)
 
-        # ===== Phase 2: 分行 =====
+        # ===== Phase 2: 分行（flex 子组件宽度视为 0） =====
         rows = []
         current_row_indices = []
         current_row_width = 0
         current_row_max_h = 0
 
+        def _prev_non_flex(row_indices):
+            for idx in reversed(row_indices):
+                if not self._is_flexible(self._children[idx]):
+                    return True
+            return False
+
         for i, child in enumerate(self._children):
             child_w, child_h = child_sizes[i]
+            is_flex = self._is_flexible(child)
 
-            # 非弹性子组件：超宽换行
-            # 弹性子组件：不主动换行（它们会自适应剩余空间）
-            if not self._is_flexible(child) and current_row_indices and current_row_width + child_w + self.spacing > available_width:
+            if not is_flex and current_row_indices and \
+               current_row_width + child_w + self.spacing > available_width:
                 rows.append((current_row_indices, current_row_max_h))
                 current_row_indices = []
                 current_row_width = 0
                 current_row_max_h = 0
 
+            if is_flex:
+                row_fills = current_row_width >= available_width
+                if row_fills and current_row_indices:
+                    rows.append((current_row_indices, current_row_max_h))
+                    current_row_indices = []
+                    current_row_width = 0
+                    current_row_max_h = 0
+
             current_row_indices.append(i)
-            current_row_width += child_w
-            if len(current_row_indices) > 1:
-                current_row_width += self.spacing
+
+            if not is_flex:
+                if len(current_row_indices) > 1 and _prev_non_flex(current_row_indices[:-1]):
+                    current_row_width += self.spacing
+                current_row_width += child_w
+
             current_row_max_h = max(current_row_max_h, child_h)
 
         if current_row_indices:
@@ -160,17 +170,24 @@ class Wrap(Component):
 
         # ===== Phase 3: 为每行中的 flex 子组件分配空间 =====
         for row_indices, row_h in rows:
-            # 计算非 flex 子组件占用的宽度
             non_flex_width = 0
+            non_flex_gaps = 0
             row_flex_indices = []
-            for i in row_indices:
-                if self._is_flexible(self._children[i]):
+            prev_was_non_flex = False
+
+            for idx_i, i in enumerate(row_indices):
+                child = self._children[i]
+                if self._is_flexible(child):
                     row_flex_indices.append(i)
+                    prev_was_non_flex = False
                 else:
                     non_flex_width += child_sizes[i][0]
+                    if prev_was_non_flex:
+                        non_flex_gaps += 1
+                    prev_was_non_flex = True
 
             if row_flex_indices:
-                spacing_width = self.spacing * (len(row_indices) - 1)
+                spacing_width = self.spacing * non_flex_gaps
                 remaining_width = max(0, available_width - non_flex_width - spacing_width)
                 total_flex = sum(self._children[i].flex for i in row_flex_indices)
 
@@ -178,7 +195,6 @@ class Wrap(Component):
                     flex_child = self._children[i]
                     alloc_w = int(remaining_width * flex_child.flex / total_flex) if total_flex > 0 else 0
 
-                    # 用 tight 约束强制 flex 子组件填满分配的空间
                     child_constraints = BoxConstraints(
                         min_width=alloc_w,
                         max_width=alloc_w,
@@ -192,13 +208,7 @@ class Wrap(Component):
                         child_h = 100
                     child_sizes[i] = (child_w, child_h)
 
-                # 更新行高（flex 子组件可能更高）
-                for i in row_indices:
-                    _, child_h = child_sizes[i]
-                    # rows 是 list of tuples，需要重建
-                # 重新计算行高
                 new_row_h = max(child_sizes[i][1] for i in row_indices)
-                # 更新 rows 中的行高
                 idx = rows.index((row_indices, row_h))
                 rows[idx] = (row_indices, new_row_h)
 
@@ -209,21 +219,44 @@ class Wrap(Component):
             total_height += row_h
             if len(rows) > 1:
                 total_height += self.run_spacing
-            row_width = sum(child_sizes[i][0] for i in row_items_indices) + self.spacing * (len(row_items_indices) - 1)
-            max_row_width = max(max_row_width, row_width)
+            row_w = 0
+            prev_non_flex = False
+            for i in row_items_indices:
+                child = self._children[i]
+                if self._is_flexible(child):
+                    row_w += child_sizes[i][0]
+                    prev_non_flex = False
+                else:
+                    if prev_non_flex:
+                        row_w += self.spacing
+                    row_w += child_sizes[i][0]
+                    prev_non_flex = True
+            max_row_width = max(max_row_width, row_w)
 
         final_width = max(max_row_width, 0)
         final_height = max(total_height, 0)
-        result = constraints.constrain(final_width, final_height)
-        final_width, final_height = result
+        self.width, self.height = constraints.constrain(final_width, final_height)
+        final_width, final_height = self.width, self.height
 
         # ===== Phase 5: 定位 =====
         cross_align = self._cross_axis_align
 
         current_y = 0
-        for row_items_indices, row_h in rows:
-            row_items = [(self._children[i], child_sizes[i][0], child_sizes[i][1]) for i in row_items_indices]
-            row_total_w = sum(w for _, w, _ in row_items) + self.spacing * (len(row_items) - 1)
+        for row_idx, (row_items_indices, row_h) in enumerate(rows):
+            row_items = [(self._children[i], child_sizes[i][0], child_sizes[i][1])
+                         for i in row_items_indices]
+
+            row_total_w = 0
+            prev_non_flex = False
+            for child, child_w, child_h in row_items:
+                if self._is_flexible(child):
+                    row_total_w += child_w
+                    prev_non_flex = False
+                else:
+                    if prev_non_flex:
+                        row_total_w += self.spacing
+                    row_total_w += child_w
+                    prev_non_flex = True
 
             available_space = final_width - row_total_w
             if available_space < 0:
@@ -240,7 +273,8 @@ class Wrap(Component):
                     current_x = 0
                     for child, child_w, child_h in row_items:
                         child_y = self._resolve_cross_align(child_h, row_h, cross_align)
-                        child.set_bounds_internal(int(current_x), int(current_y + child_y), child_w, child_h)
+                        child.set_bounds_internal(int(current_x), int(current_y + child_y),
+                                                  int(child_w), int(child_h))
                         current_x += child_w + self.spacing + gap
                     current_y += row_h + self.run_spacing
                     continue
@@ -250,7 +284,8 @@ class Wrap(Component):
                     current_x = gap / 2
                     for child, child_w, child_h in row_items:
                         child_y = self._resolve_cross_align(child_h, row_h, cross_align)
-                        child.set_bounds_internal(int(current_x), int(current_y + child_y), child_w, child_h)
+                        child.set_bounds_internal(int(current_x), int(current_y + child_y),
+                                                  int(child_w), int(child_h))
                         current_x += child_w + self.spacing + gap
                     current_y += row_h + self.run_spacing
                     continue
@@ -260,7 +295,8 @@ class Wrap(Component):
                     current_x = gap
                     for child, child_w, child_h in row_items:
                         child_y = self._resolve_cross_align(child_h, row_h, cross_align)
-                        child.set_bounds_internal(int(current_x), int(current_y + child_y), child_w, child_h)
+                        child.set_bounds_internal(int(current_x), int(current_y + child_y),
+                                                  int(child_w), int(child_h))
                         current_x += child_w + self.spacing + gap
                     current_y += row_h + self.run_spacing
                     continue
@@ -268,14 +304,21 @@ class Wrap(Component):
                 offset = 0
 
             current_x = offset
-            for child, child_w, child_h in row_items:
+            for j, (child, child_w, child_h) in enumerate(row_items):
                 child_y = self._resolve_cross_align(child_h, row_h, cross_align)
-                child.set_bounds_internal(int(current_x), int(current_y + child_y), child_w, child_h)
-                current_x += child_w + self.spacing
+                child.set_bounds_internal(int(current_x), int(current_y + child_y),
+                                          int(child_w), int(child_h))
+
+                extra = 0
+                if j < len(row_items) - 1:
+                    next_child = row_items[j + 1][0]
+                    if not self._is_flexible(child) and not self._is_flexible(next_child):
+                        extra = self.spacing
+                current_x += child_w + extra
 
             current_y += row_h + self.run_spacing
 
-        return result
+        return (self.width, self.height)
 
     @staticmethod
     def _resolve_cross_align(child_h: float, row_h: float,

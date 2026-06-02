@@ -17,7 +17,7 @@ Row 水平布局组件独立测试
 
 from tiny_gui.ui import (
     Component, BoxConstraints, Row,
-    Flexible, Expanded,
+    Flexible, Expanded, Spacer,
     MainAxisAlignment, CrossAxisAlignment, MainAxisSize, FlexFit,
 )
 
@@ -422,3 +422,35 @@ class TestRowEdgeCases:
         )
         w, h = row.layout(BoxConstraints.expand())
         assert w == 100
+
+    def test_layout_sets_self_width_height(self):
+        c1 = _FixedChild(50, 30)
+        c2 = _FixedChild(80, 40)
+        row = Row(children=[c1, c2], spacing=10, padding=5)
+        w, h = row.layout(BoxConstraints(0, 500, 0, 500))
+        assert row.width == w
+        assert row.height == h
+
+    def test_layout_sets_self_width_height_max_axis(self):
+        c1 = _FixedChild(50, 30)
+        row = Row(
+            children=[c1],
+            main_axis_size=MainAxisSize.MAX,
+            padding=0, spacing=0
+        )
+        w, h = row.layout(BoxConstraints(0, 300, 0, 100))
+        assert row.width == w
+        assert row.height == h
+
+    def test_spacer_no_extra_spacing_in_row(self):
+        c1 = _FixedChild(30, 40)
+        s = Spacer(flex=1)
+        c2 = _FixedChild(30, 40)
+        row = Row(
+            children=[c1, s, c2],
+            main_axis_size=MainAxisSize.MAX,
+            padding=0, spacing=8
+        )
+        row.layout(BoxConstraints(0, 300, 0, 100))
+        gap = c2.offset_x - (c1.offset_x + c1.width)
+        assert gap == 300 - 60

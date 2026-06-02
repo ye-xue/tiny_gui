@@ -93,8 +93,8 @@ class Row(Component):
 
     def layout(self, constraints: BoxConstraints) -> Tuple[int, int]:
         if not self._children:
-            result = constraints.constrain(0, 0)
-            return result
+            self.width, self.height = constraints.constrain(0, 0)
+            return (self.width, self.height)
 
         flex_children = []
         non_flex_indices = []
@@ -149,7 +149,11 @@ class Row(Component):
                 final_width = constraints.max_width
 
         if has_flex and constraints.max_width != float('inf'):
-            used_width = non_flex_width + self.spacing * (len(self._children) - 1) + 2 * self.padding
+            non_flex_gaps = 0
+            for i in range(len(self._children) - 1):
+                if not self._is_flexible(self._children[i]) and not self._is_flexible(self._children[i + 1]):
+                    non_flex_gaps += 1
+            used_width = non_flex_width + self.spacing * non_flex_gaps + 2 * self.padding
             remaining_width = max(0, constraints.max_width - used_width)
 
             total_flex = sum(c.flex for c in flex_children)
@@ -253,13 +257,17 @@ class Row(Component):
 
             child.set_bounds_internal(current_x, child_y, child_width, child_height)
 
-            if is_space_align and available_space > 0:
-                current_x += child_width + gap
-            else:
-                current_x += child_width + self.spacing
+            extra_spacing = 0
+            if i < len(self._children) - 1:
+                is_current_flex = self._is_flexible(child)
+                is_next_flex = self._is_flexible(self._children[i + 1])
+                if not is_current_flex and not is_next_flex:
+                    extra_spacing = gap if is_space_align and available_space > 0 else self.spacing
 
-        result = constraints.constrain(final_width, final_height)
-        return result
+            current_x += child_width + extra_spacing
+
+        self.width, self.height = constraints.constrain(final_width, final_height)
+        return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
         for child in self._children:

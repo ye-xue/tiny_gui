@@ -217,3 +217,51 @@ class TestSpacerMinSize:
         )
         row.layout(BoxConstraints(0, 300, 0, 100))
         assert s.width >= 0
+
+
+class TestSpacerSpacingInteraction:
+    def test_default_spacing_with_spacer_in_column(self):
+        c1 = _FixedChild(100, 30)
+        s = Spacer(flex=1)
+        c2 = _FixedChild(100, 30)
+        col = Column(
+            children=[c1, s, c2],
+            main_axis_size=MainAxisSize.MAX,
+            padding=0
+        )
+        col.layout(BoxConstraints(0, 300, 0, 200))
+        gap = c2.offset_y - (c1.offset_y + c1.height)
+        assert gap == 200 - 60
+
+    def test_default_spacing_with_spacer_in_row(self):
+        c1 = _FixedChild(30, 50)
+        s = Spacer(flex=1)
+        c2 = _FixedChild(40, 50)
+        row = Row(
+            children=[c1, s, c2],
+            main_axis_size=MainAxisSize.MAX,
+            padding=0
+        )
+        row.layout(BoxConstraints(0, 300, 0, 100))
+        gap = c2.offset_x - (c1.offset_x + c1.width)
+        assert gap == 300 - 70
+
+    def test_proportional_spacers_with_default_spacing_in_column(self):
+        c1 = _FixedChild(100, 30)
+        s1 = Spacer(flex=1)
+        c2 = _FixedChild(100, 30)
+        s2 = Spacer(flex=2)
+        c3 = _FixedChild(100, 30)
+        col = Column(
+            children=[c1, s1, c2, s2, c3],
+            main_axis_size=MainAxisSize.MAX,
+            padding=0
+        )
+        col.layout(BoxConstraints(0, 300, 0, 200))
+        gap1 = c2.offset_y - (c1.offset_y + c1.height)
+        gap2 = c3.offset_y - (c2.offset_y + c2.height)
+        remaining = 200 - 90
+        expected_gap1 = remaining * 1 // 3
+        expected_gap2 = remaining * 2 // 3
+        assert abs(gap1 - expected_gap1) <= 2
+        assert abs(gap2 - expected_gap2) <= 2
