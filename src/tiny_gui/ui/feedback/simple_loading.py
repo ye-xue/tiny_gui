@@ -189,12 +189,7 @@ class SimpleLoading(Component):
             overlay_color = Color(255, 255, 255, int(255 * self._overlay_opacity))
             context.draw_rectangle(overlay_rect, overlay_color)
 
-            child_min = min(self.width, self.height)
-            if self._size > child_min:
-                display_size = (child_min - 2 * 2) * self._scale
-            else:
-                display_size = self._size * self._scale
-
+            display_size = self._size * self._scale
             center_x = abs_x + self.width / 2
             center_y = abs_y + self.height / 2
             radius = display_size / 2
@@ -457,7 +452,11 @@ class DotLoading(Component):
             overlay_color = Color(255, 255, 255, int(255 * self._overlay_opacity))
             context.draw_rectangle(overlay_rect, overlay_color)
 
-            self._draw_dots(context, abs_x, abs_y, self.width, self.height, color_rgb)
+            area_w = self._size
+            area_h = self.dot_size * 2
+            dots_x = abs_x + (self.width - area_w) / 2
+            dots_y = abs_y + (self.height - area_h) / 2
+            self._draw_dots(context, dots_x, dots_y, area_w, area_h, color_rgb)
         elif not self._child:
             self._draw_dots(context, self.x, self.y, self.width, self.height, color_rgb)
 

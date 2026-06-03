@@ -234,11 +234,7 @@ class Spinner(Component, Animatable):
             overlay_color = Color(255, 255, 255, int(255 * self._overlay_opacity))
             context.draw_rectangle(overlay_rect, overlay_color)
 
-            child_min = min(self.width, self.height)
-            if self._size > child_min:
-                display_size = child_min - 2 * DesignTokens.spacing.SPACING_2
-            else:
-                display_size = self._size
+            display_size = self._size
             spinner_x = abs_x + (self.width - display_size) / 2
             spinner_y = abs_y + (self.height - display_size) / 2
             circle_rect = Rect(spinner_x, spinner_y, display_size, display_size)
