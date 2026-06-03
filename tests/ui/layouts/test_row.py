@@ -454,3 +454,96 @@ class TestRowEdgeCases:
         row.layout(BoxConstraints(0, 300, 0, 100))
         gap = c2.offset_x - (c1.offset_x + c1.width)
         assert gap == 300 - 60
+
+    def test_row_with_expanded_in_bounded_parent(self):
+        """有界父容器内 Row(MAIN_AXIS_SIZE=MIN) + Expanded 时，Row 应占满父容器"""
+        c1 = _FixedChild(80, 30)
+        row = Row(
+            children=[
+                c1,
+                Expanded(
+                    child=_FixedChild(50, 50),
+                ),
+            ],
+            main_axis_size=MainAxisSize.MIN,
+            padding=10,
+            spacing=10,
+        )
+        row.layout(BoxConstraints(0, 600, 0, 200))
+        assert row.width == 600, f"Expected 600, got {row.width}"
+        expanded_child = row.children[1].children[0]
+        expected_expanded_w = 600 - 2 * 10 - 80 - 10
+        assert expanded_child.width == expected_expanded_w, \
+            f"Expanded child width {expanded_child.width} != {expected_expanded_w}"
+
+    def test_row_no_expanded_in_bounded_parent(self):
+        """有界父容器内 Row(MAIN_AXIS_SIZE=MIN) 无 Expanded 时，Row 应适应内容"""
+        c1 = _FixedChild(80, 30)
+        c2 = _FixedChild(100, 40)
+        row = Row(
+            children=[c1, c2],
+            main_axis_size=MainAxisSize.MIN,
+            padding=10,
+            spacing=10,
+        )
+        row.layout(BoxConstraints(0, 600, 0, 200))
+        expected = 80 + 10 + 100 + 2 * 10
+        assert row.width == expected, f"Expected {expected}, got {row.width}"
+
+    def test_expanded_when_non_flex_overflow_parent(self):
+        """非 flex 子组件已超出父容器时，Expanded 应获得 0 空间"""
+        c1 = _FixedChild(200, 30)
+        c2 = _FixedChild(200, 30)
+        row = Row(
+            children=[
+                c1,
+                c2,
+                Expanded(
+                    child=_FixedChild(50, 50),
+                ),
+            ],
+            main_axis_size=MainAxisSize.MAX,
+            padding=0,
+            spacing=0,
+        )
+        row.layout(BoxConstraints(0, 150, 0, 100))
+        expanded_child = row.children[2].children[0]
+        assert expanded_child.width == 0, \
+            f"Expanded child should be 0 when overflow, got {expanded_child.width}"
+
+    def test_expanded_all_flex_tiny_parent(self):
+        """仅 Expanded 子组件，父容器极小，按比例分配"""
+        row = Row(
+            children=[
+                Expanded(child=_FixedChild(50, 50), flex=1),
+                Expanded(child=_FixedChild(50, 50), flex=1),
+            ],
+            main_axis_size=MainAxisSize.MAX,
+            padding=0,
+            spacing=0,
+        )
+        row.layout(BoxConstraints(0, 100, 0, 100))
+        e1 = row.children[0].children[0]
+        e2 = row.children[1].children[0]
+        assert e1.width == 50, f"Expected 50, got {e1.width}"
+        assert e2.width == 50, f"Expected 50, got {e2.width}"
+
+    def test_expanded_with_padding_limited_parent(self):
+        """padding 挤占空间后 Expanded 仍应正确处理"""
+        c1 = _FixedChild(30, 30)
+        row = Row(
+            children=[
+                c1,
+                Expanded(child=_FixedChild(50, 50)),
+            ],
+            main_axis_size=MainAxisSize.MAX,
+            padding=30,
+            spacing=10,
+        )
+        row.layout(BoxConstraints(0, 120, 0, 100))
+        # 父容器 120 - padding*2(60) = 60 可用
+        # c1 占 30 + spacing 10 = 40，Expanded 应得 60 - 40 = 20
+        expanded_child = row.children[1].children[0]
+        assert expanded_child.width == 20, \
+            f"Expected 20, got {expanded_child.width}"
+        assert row.width == 120

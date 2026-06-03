@@ -461,3 +461,102 @@ class TestColumnEdgeCases:
         assert abs(s2.height - s1.height * 2) <= 2
         assert gap1 == s1.height + 8 + 8
         assert gap2 == s2.height + 8 + 8
+
+    def test_column_with_expanded_in_bounded_parent(self):
+        """有界父容器内 Column(MAIN_AXIS_SIZE=MIN) + Expanded 时，Column 应占满父容器"""
+        c1 = _FixedChild(80, 30)
+        # Column 内有非 flex 子组件 + Expanded，父容器高 600
+        col = Column(
+            children=[
+                c1,
+                Expanded(
+                    child=_FixedChild(50, 50),
+                ),
+            ],
+            main_axis_size=MainAxisSize.MIN,
+            padding=10,
+            spacing=10,
+        )
+        col.layout(BoxConstraints(0, 600, 0, 600))
+        # Column 应占满 600（因为有 Expanded 填满剩余空间）
+        assert col.height == 600, f"Expected 600, got {col.height}"
+        # Expanded 子组件应占据剩余空间
+        expanded_child = col.children[1].children[0]
+        expected_expanded_h = 600 - 2 * 10 - 30 - 10  # 600 - padding*2 - c1 - spacing
+        assert expanded_child.height == expected_expanded_h, \
+            f"Expanded child height {expanded_child.height} != {expected_expanded_h}"
+
+    def test_column_no_expanded_in_bounded_parent(self):
+        """有界父容器内 Column(MAIN_AXIS_SIZE=MIN) 无 Expanded 时，Column 应适应内容"""
+        c1 = _FixedChild(80, 30)
+        c2 = _FixedChild(80, 40)
+        col = Column(
+            children=[c1, c2],
+            main_axis_size=MainAxisSize.MIN,
+            padding=10,
+            spacing=10,
+        )
+        col.layout(BoxConstraints(0, 600, 0, 600))
+        # 无 Expanded，高度 = 适应内容
+        expected = 30 + 10 + 40 + 2 * 10  # c1 + spacing + c2 + padding*2
+        assert col.height == expected, f"Expected {expected}, got {col.height}"
+
+    def test_expanded_when_non_flex_overflow_parent(self):
+        """非 flex 子组件已超出父容器时，Expanded 应获得 0 空间"""
+        c1 = _FixedChild(80, 200)
+        c2 = _FixedChild(80, 200)
+        col = Column(
+            children=[
+                c1,
+                c2,
+                Expanded(
+                    child=_FixedChild(50, 50),
+                ),
+            ],
+            main_axis_size=MainAxisSize.MAX,
+            padding=0,
+            spacing=0,
+        )
+        col.layout(BoxConstraints(0, 300, 0, 150))
+        # 父容器只有 150，两个非 flex 子组件已占 400，Expanded 应得 0
+        expanded_child = col.children[2].children[0]
+        assert expanded_child.height == 0, \
+            f"Expanded child should be 0 when overflow, got {expanded_child.height}"
+
+    def test_expanded_all_flex_tiny_parent(self):
+        """仅 Expanded 子组件，父容器极小，应全分到 0 空间"""
+        col = Column(
+            children=[
+                Expanded(child=_FixedChild(50, 50), flex=1),
+                Expanded(child=_FixedChild(50, 50), flex=1),
+            ],
+            main_axis_size=MainAxisSize.MAX,
+            padding=0,
+            spacing=0,
+        )
+        col.layout(BoxConstraints(0, 300, 0, 100))
+        e1 = col.children[0].children[0]
+        e2 = col.children[1].children[0]
+        # 两个 Expanded 平分 100，各 50
+        assert e1.height == 50, f"Expected 50, got {e1.height}"
+        assert e2.height == 50, f"Expected 50, got {e2.height}"
+
+    def test_expanded_with_padding_limited_parent(self):
+        """padding 挤占空间后 Expanded 仍应正确处理"""
+        c1 = _FixedChild(80, 30)
+        col = Column(
+            children=[
+                c1,
+                Expanded(child=_FixedChild(50, 50)),
+            ],
+            main_axis_size=MainAxisSize.MAX,
+            padding=30,
+            spacing=10,
+        )
+        col.layout(BoxConstraints(0, 300, 0, 120))
+        # 父容器 120 - padding*2(60) = 60 可用
+        # c1 占 30 + spacing 10 = 40，Expanded 应得 60 - 40 = 20
+        expanded_child = col.children[1].children[0]
+        assert expanded_child.height == 20, \
+            f"Expected 20, got {expanded_child.height}"
+        assert col.height == 120
