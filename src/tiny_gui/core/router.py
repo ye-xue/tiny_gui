@@ -12,29 +12,37 @@ logger = logging.getLogger('tiny_gui')
 """
 
 from typing import Dict, Callable, Any, Optional, List
-from dataclasses import dataclass, field
 
 
-@dataclass
 class RouteConfig:
     """路由配置"""
-    path: str  # 路由路径，如 '/home', '/user/:id'
-    component: Any  # 组件类或组件实例
-    name: str = ""  # 路由名称（可选）
-    meta: Dict[str, Any] = field(default_factory=dict)  # 元数据
-    before_enter: Optional[Callable] = None  # 进入前守卫
-    before_leave: Optional[Callable] = None  # 离开前守卫
-    children: List['RouteConfig'] = field(default_factory=list)  # 子路由
+
+    def __init__(self, path: str, component: Any, name: str = "",
+                 meta: Dict[str, Any] = None,
+                 before_enter: Optional[Callable] = None,
+                 before_leave: Optional[Callable] = None,
+                 children: List['RouteConfig'] = None):
+        self.path = path  # 路由路径，如 '/home', '/user/:id'
+        self.component = component  # 组件类或组件实例
+        self.name = name  # 路由名称（可选）
+        self.meta = meta if meta is not None else {}  # 元数据
+        self.before_enter = before_enter  # 进入前守卫
+        self.before_leave = before_leave  # 离开前守卫
+        self.children = children if children is not None else []  # 子路由
 
 
-@dataclass
 class RouteRecord:
     """路由记录（匹配后的路由）"""
-    path: str  # 实际完整路径
-    params: Dict[str, str] = field(default_factory=dict)  # 路由参数
-    query: Dict[str, str] = field(default_factory=dict)  # 查询参数
-    config: Optional[RouteConfig] = None  # 路由配置
-    children: List['RouteRecord'] = field(default_factory=list)  # 子路由匹配记录
+
+    def __init__(self, path: str, params: Dict[str, str] = None,
+                 query: Dict[str, str] = None,
+                 config: Optional[RouteConfig] = None,
+                 children: List['RouteRecord'] = None):
+        self.path = path  # 实际完整路径
+        self.params = params if params is not None else {}  # 路由参数
+        self.query = query if query is not None else {}  # 查询参数
+        self.config = config  # 路由配置
+        self.children = children if children is not None else []  # 子路由匹配记录
 
 
 class Router:

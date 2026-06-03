@@ -9,20 +9,26 @@ platform/renderer.py中的具体Renderer类（简化兼容层）。
 
 from abc import ABC, abstractmethod
 from typing import Optional, Tuple
-from dataclasses import dataclass
 
 
-@dataclass
 class Rect:
     """矩形区域（支持浮点数）
     
     注意：组件计算时可能产生浮点数坐标，
     具体实现层负责转换为平台所需的整数类型。
     """
-    x: float
-    y: float
-    width: float
-    height: float
+
+    def __init__(self, x: float, y: float, width: float, height: float):
+        self.x = x
+        self.y = y
+        self.width = width
+        self.height = height
+
+    def __eq__(self, other):
+        if not isinstance(other, Rect):
+            return NotImplemented
+        return (self.x == other.x and self.y == other.y and
+                self.width == other.width and self.height == other.height)
     
     @property
     def left(self) -> float:
@@ -41,13 +47,20 @@ class Rect:
         return self.y + self.height
 
 
-@dataclass
 class Color:
     """颜色"""
-    r: int  # 0-255
-    g: int  # 0-255
-    b: int  # 0-255
-    a: int = 255  # 透明度 0-255
+
+    def __init__(self, r: int, g: int, b: int, a: int = 255):
+        self.r = r  # 0-255
+        self.g = g  # 0-255
+        self.b = b  # 0-255
+        self.a = a  # 透明度 0-255
+
+    def __eq__(self, other):
+        if not isinstance(other, Color):
+            return NotImplemented
+        return (self.r == other.r and self.g == other.g and
+                self.b == other.b and self.a == other.a)
     
     @classmethod
     def from_rgb(cls, r: int, g: int, b: int) -> 'Color':
@@ -78,16 +91,28 @@ DEFAULT_FALLBACK_FAMILIES = (
 )
 
 
-@dataclass
 class Font:
     """字体"""
-    family: str = "Microsoft YaHei"
-    size: int = 14
-    weight: int = 400  # 400=normal, 700=bold
-    italic: bool = False
-    underline: bool = False
-    strikeout: bool = False
-    fallback_families: tuple = ()  # 字体回退链，为空时使用默认回退链
+
+    def __init__(self, family: str = "Microsoft YaHei", size: int = 14,
+                 weight: int = 400, italic: bool = False,
+                 underline: bool = False, strikeout: bool = False,
+                 fallback_families: tuple = ()):
+        self.family = family
+        self.size = size
+        self.weight = weight  # 400=normal, 700=bold
+        self.italic = italic
+        self.underline = underline
+        self.strikeout = strikeout
+        self.fallback_families = fallback_families  # 字体回退链，为空时使用默认回退链
+
+    def __eq__(self, other):
+        if not isinstance(other, Font):
+            return NotImplemented
+        return (self.family == other.family and self.size == other.size and
+                self.weight == other.weight and self.italic == other.italic and
+                self.underline == other.underline and self.strikeout == other.strikeout and
+                self.fallback_families == other.fallback_families)
 
 
 class IGraphicsContext(ABC):

@@ -10,7 +10,6 @@
 from abc import ABC, abstractmethod
 from typing import Optional, Any
 from enum import Enum, auto
-from dataclasses import dataclass
 
 
 class EventType(Enum):
@@ -61,21 +60,34 @@ class EventType(Enum):
     CUSTOM = auto()
 
 
-@dataclass(frozen=True)
 class MouseEvent:
     """鼠标事件数据（不可变）
     
     注意：此类是冻结的（frozen），创建后不能修改任何字段。
     这确保了事件数据的完整性，防止在事件处理过程中意外修改坐标等核心数据。
     """
-    x: int
-    y: int
-    button: str = "left"  # left, right, middle
-    click_count: int = 1
-    wheel_delta: int = 0  # 垂直滚轮增量
-    wheel_delta_horizontal: int = 0  # ✅ 水平滚轮增量
-    shift: bool = False  # Shift 键状态
-    ctrl: bool = False   # Ctrl 键状态
+
+    __slots__ = ('x', 'y', 'button', 'click_count', 'wheel_delta',
+                 'wheel_delta_horizontal', 'shift', 'ctrl')
+
+    def __init__(self, x: int, y: int, button: str = "left",
+                 click_count: int = 1, wheel_delta: int = 0,
+                 wheel_delta_horizontal: int = 0,
+                 shift: bool = False, ctrl: bool = False):
+        object.__setattr__(self, 'x', x)
+        object.__setattr__(self, 'y', y)
+        object.__setattr__(self, 'button', button)
+        object.__setattr__(self, 'click_count', click_count)
+        object.__setattr__(self, 'wheel_delta', wheel_delta)
+        object.__setattr__(self, 'wheel_delta_horizontal', wheel_delta_horizontal)
+        object.__setattr__(self, 'shift', shift)
+        object.__setattr__(self, 'ctrl', ctrl)
+
+    def __setattr__(self, name, value):
+        raise AttributeError("MouseEvent is immutable")
+
+    def __delattr__(self, name):
+        raise AttributeError("MouseEvent is immutable")
     
     @property
     def is_left_button(self) -> bool:
@@ -87,22 +99,40 @@ class MouseEvent:
     
     def copy_with(self, **kwargs):
         """创建一个新实例，带有指定的字段更新"""
-        import dataclasses
-        return dataclasses.replace(self, **kwargs)
+        return MouseEvent(
+            x=kwargs.get('x', self.x),
+            y=kwargs.get('y', self.y),
+            button=kwargs.get('button', self.button),
+            click_count=kwargs.get('click_count', self.click_count),
+            wheel_delta=kwargs.get('wheel_delta', self.wheel_delta),
+            wheel_delta_horizontal=kwargs.get('wheel_delta_horizontal', self.wheel_delta_horizontal),
+            shift=kwargs.get('shift', self.shift),
+            ctrl=kwargs.get('ctrl', self.ctrl),
+        )
 
 
-@dataclass(frozen=True)
 class KeyEvent:
     """键盘事件数据（不可变）
     
     注意：此类是冻结的（frozen），创建后不能修改任何字段。
     这确保了按键信息的完整性，防止在事件处理过程中被篡改。
     """
-    key_code: int
-    char: Optional[str] = None
-    ctrl: bool = False
-    shift: bool = False
-    alt: bool = False
+
+    __slots__ = ('key_code', 'char', 'ctrl', 'shift', 'alt')
+
+    def __init__(self, key_code: int, char: Optional[str] = None,
+                 ctrl: bool = False, shift: bool = False, alt: bool = False):
+        object.__setattr__(self, 'key_code', key_code)
+        object.__setattr__(self, 'char', char)
+        object.__setattr__(self, 'ctrl', ctrl)
+        object.__setattr__(self, 'shift', shift)
+        object.__setattr__(self, 'alt', alt)
+
+    def __setattr__(self, name, value):
+        raise AttributeError("KeyEvent is immutable")
+
+    def __delattr__(self, name):
+        raise AttributeError("KeyEvent is immutable")
     
     @property
     def is_ctrl_pressed(self) -> bool:
@@ -188,39 +218,69 @@ class KeyEvent:
         return None
 
 
-@dataclass(frozen=True)
 class WindowEvent:
     """窗口事件数据（不可变）
     
     注意：此类是冻结的（frozen），创建后不能修改任何字段。
     """
-    width: Optional[int] = None
-    height: Optional[int] = None
-    x: Optional[int] = None
-    y: Optional[int] = None
+
+    __slots__ = ('width', 'height', 'x', 'y')
+
+    def __init__(self, width: Optional[int] = None, height: Optional[int] = None,
+                 x: Optional[int] = None, y: Optional[int] = None):
+        object.__setattr__(self, 'width', width)
+        object.__setattr__(self, 'height', height)
+        object.__setattr__(self, 'x', x)
+        object.__setattr__(self, 'y', y)
+
+    def __setattr__(self, name, value):
+        raise AttributeError("WindowEvent is immutable")
+
+    def __delattr__(self, name):
+        raise AttributeError("WindowEvent is immutable")
 
 
-@dataclass(frozen=True)
 class FocusEvent:
     """焦点事件数据（不可变）
-    
+
     当组件获得或失去焦点时携带的数据。
     """
-    component: Any = None
-    related_target: Any = None
+
+    __slots__ = ('component', 'related_target')
+
+    def __init__(self, component: Any = None, related_target: Any = None):
+        object.__setattr__(self, 'component', component)
+        object.__setattr__(self, 'related_target', related_target)
+
+    def __setattr__(self, name, value):
+        raise AttributeError("FocusEvent is immutable")
+
+    def __delattr__(self, name):
+        raise AttributeError("FocusEvent is immutable")
 
 
-@dataclass(frozen=True)
 class ScrollEvent:
     """滚动事件数据（不可变）
-    
+
     当可滚动组件的内容发生滚动时携带的数据。
     """
-    scroll_offset: float = 0.0
-    max_scroll: float = 0.0
-    viewport_size: float = 0.0
-    content_size: float = 0.0
-    direction: str = "vertical"
+
+    __slots__ = ('scroll_offset', 'max_scroll', 'viewport_size', 'content_size', 'direction')
+
+    def __init__(self, scroll_offset: float = 0.0, max_scroll: float = 0.0,
+                 viewport_size: float = 0.0, content_size: float = 0.0,
+                 direction: str = "vertical"):
+        object.__setattr__(self, 'scroll_offset', scroll_offset)
+        object.__setattr__(self, 'max_scroll', max_scroll)
+        object.__setattr__(self, 'viewport_size', viewport_size)
+        object.__setattr__(self, 'content_size', content_size)
+        object.__setattr__(self, 'direction', direction)
+
+    def __setattr__(self, name, value):
+        raise AttributeError("ScrollEvent is immutable")
+
+    def __delattr__(self, name):
+        raise AttributeError("ScrollEvent is immutable")
 
 
 class Event(ABC):

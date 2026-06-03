@@ -12,7 +12,6 @@ Console 控制台组件
 """
 
 from typing import List, Optional, Tuple, Union
-from dataclasses import dataclass
 
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
@@ -21,14 +20,17 @@ from ...theme import DesignTokens
 from ..enums import ComponentType, ScrollbarMode, ScrollDirection
 
 
-@dataclass
 class ConsoleLine:
     """控制台中的一行内容"""
-    text: str
-    type: Optional[ComponentType] = None
-    color: Optional[str] = None
-    bold: bool = False
-    font_size: int = DesignTokens.typography.FONT_SIZE_SM
+
+    def __init__(self, text: str, type: Optional[ComponentType] = None,
+                 color: Optional[str] = None, bold: bool = False,
+                 font_size: int = DesignTokens.typography.FONT_SIZE_SM):
+        self.text = text
+        self.type = type
+        self.color = color
+        self.bold = bold
+        self.font_size = font_size
 
     @property
     def display_text(self) -> str:
@@ -56,17 +58,19 @@ class ConsoleLine:
         return Font(size=fs, weight=700 if self.bold else 400)
 
 
-@dataclass
 class _WrappedLine:
     """内部：一行换行后的布局数据"""
-    line: ConsoleLine
-    line_index: int
-    segment_text: str
-    char_start: int
-    char_end: int
-    x: float
-    y: float
-    height: float
+
+    def __init__(self, line: ConsoleLine, line_index: int, segment_text: str,
+                 char_start: int, char_end: int, x: float, y: float, height: float):
+        self.line = line
+        self.line_index = line_index
+        self.segment_text = segment_text
+        self.char_start = char_start
+        self.char_end = char_end
+        self.x = x
+        self.y = y
+        self.height = height
 
 
 class Console(Component):
