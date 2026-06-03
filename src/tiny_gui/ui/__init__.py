@@ -53,7 +53,7 @@ from .feedback import (
     Notification, NotificationItem, Alert,
     Console, ConsoleLine,
 )
-from .control_flow import Show, Match, ForEach, Visible
+from .control_flow import Show, Match, ForEach, Visible, Disabled
 from .shortcuts import Shortcut, Shortcuts, Actions
 from .media_query import MediaQuery, MediaQueryData, LayoutBuilder
 
@@ -104,7 +104,7 @@ __all__ = [
     'RouterView',
 
     # 控制流组件
-    'Show', 'Match', 'ForEach', 'Visible',
+    'Show', 'Match', 'ForEach', 'Visible', 'Disabled',
 
     # 快捷键系统
     'Shortcut', 'Shortcuts', 'Actions',

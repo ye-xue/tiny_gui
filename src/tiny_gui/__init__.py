@@ -49,7 +49,7 @@ from .ui import (
     Tooltip, Popover, Drawer,
     Notification, NotificationItem, Alert,
 
-    Show, Match, ForEach, Visible,
+    Show, Match, ForEach, Visible, Disabled,
 
     Shortcut, Shortcuts, Actions,
 
@@ -132,7 +132,7 @@ __all__ = [
     'Notification', 'NotificationItem', 'Alert',
 
     # 控制流组件
-    'Show', 'Match', 'ForEach', 'Visible',
+    'Show', 'Match', 'ForEach', 'Visible', 'Disabled',
 
     # 路由组件
     'RouterView',
