@@ -372,6 +372,18 @@ class Select(Component):
         self.request_repaint()
 
     @property
+    def enabled(self) -> bool:
+        return self._enabled
+
+    @enabled.setter
+    def enabled(self, value: bool):
+        if self._enabled == value:
+            return
+        self._enabled = value
+        self._rebuild_trigger()
+        self.request_repaint()
+
+    @property
     def placeholder(self) -> str:
         return self._placeholder
 
@@ -593,9 +605,9 @@ class Select(Component):
         if self.enabled:
             self._hovered = True
             self.set_cursor(CursorType.HAND)
-            self._rebuild_trigger()
         else:
             self.set_cursor(CursorType.NO)
+        self._rebuild_trigger()
 
     def _handle_mouse_leave(self, event):
         self._hovered = False
