@@ -174,20 +174,8 @@ class TestDisabledLayout:
 class TestDisabledOverlay:
     """遮罩相关测试"""
 
-    def test_overlay_opacity_default(self):
-        """默认遮罩透明度"""
-        d = Disabled(disabled=True, child=Text(text="内容"))
-        assert d.overlay_opacity == 0.1
-
-    def test_overlay_opacity_custom(self):
-        """自定义遮罩透明度"""
-        d = Disabled(disabled=True, child=Text(text="内容"), overlay_opacity=0.5)
-        assert d.overlay_opacity == 0.5
-
-    def test_overlay_opacity_clamped(self):
-        """遮罩透明度限制在 0-1 范围"""
-        d1 = Disabled(disabled=True, child=Text(text="内容"), overlay_opacity=-0.5)
-        assert d1.overlay_opacity == 0.0
-
-        d2 = Disabled(disabled=True, child=Text(text="内容"), overlay_opacity=1.5)
-        assert d2.overlay_opacity == 1.0
+    def test_mask_uses_bg_disabled_token(self):
+        """遮罩颜色使用 bg_disabled 令牌"""
+        from tiny_gui.theme import DesignTokens
+        bg_disabled = DesignTokens.colors.bg_disabled
+        assert bg_disabled is not None

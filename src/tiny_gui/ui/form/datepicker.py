@@ -1,4 +1,4 @@
-﻿"""
+"""
 DatePicker 日期选择器组件
 用于选择日期
 """
@@ -291,7 +291,7 @@ class DatePicker(Component):
             text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_disabled if not self.enabled else DesignTokens.colors.text_primary)
         else:
             text = self._placeholder
-            text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
+            text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_placeholder_disabled if not self.enabled else DesignTokens.colors.text_secondary)
 
         text_rect = Rect(abs_x + 10, abs_y + (input_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
                          self.width - 30, DesignTokens.typography.FONT_SIZE_BASE)

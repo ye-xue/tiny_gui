@@ -1,4 +1,4 @@
-﻿"""
+"""
 Select 下拉选择组件（组合式架构）
 支持单选、搜索过滤、禁用状态
 """
@@ -544,12 +544,17 @@ class Select(Component):
 
         display_text = self._selected_label or self._placeholder
         text_type = "info" if not self.enabled else "default"
+        # 禁用时区分 placeholder 和选中值的颜色
+        text_color = None
+        if not self.enabled and not self._selected_label:
+            text_color = DesignTokens.colors.text_placeholder_disabled
 
         self._trigger_text = Text(
             text=display_text,
             font_size=self._font_size,
             type=text_type,
             selectable=False,
+            color=text_color,
         )
 
         trigger_children = [

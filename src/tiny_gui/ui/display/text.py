@@ -76,6 +76,30 @@ class Text(Component):
         self._wrap = value
         self.request_layout()  # ← 已包含 _trigger_repaint()
 
+    @property
+    def color(self):
+        return self._color
+
+    @color.setter
+    def color(self, value):
+        self._color = value
+        self.request_repaint()
+
+    @property
+    def effective_color(self):
+        """获取实际生效的颜色：自定义颜色优先，否则根据 type 从主题获取"""
+        if self._color:
+            return self._color
+        color_map = {
+            ComponentType.DEFAULT: DesignTokens.colors.text_regular,
+            ComponentType.PRIMARY: DesignTokens.colors.primary,
+            ComponentType.SUCCESS: DesignTokens.colors.success,
+            ComponentType.WARNING: DesignTokens.colors.warning,
+            ComponentType.DANGER: DesignTokens.colors.danger,
+            ComponentType.INFO: DesignTokens.colors.info,
+        }
+        return color_map.get(self.type, DesignTokens.colors.text_regular)
+
     def __init__(
         self,
         text: str = "",
@@ -85,12 +109,14 @@ class Text(Component):
         max_width: Optional[int] = None,
         wrap: bool = False,
         selectable: bool = True,
+        color: str = None,
         key=None):
         super().__init__(key=key)
 
         self._measured_size = None
         self._lines = []
         self.selectable = selectable
+        self.color = color
 
         self.text = text
         self.type = type
@@ -802,17 +828,8 @@ class Text(Component):
         # 获取文本值
         text_str = str(self.text)
 
-        # ✅ 根据 text_type 参数获取对应的颜色
-        # 使用 Enum 作为键，直接映射到对应的颜色属性
-        color_map = {
-            ComponentType.DEFAULT: DesignTokens.colors.text_regular,
-            ComponentType.PRIMARY: DesignTokens.colors.primary,
-            ComponentType.SUCCESS: DesignTokens.colors.success,
-            ComponentType.WARNING: DesignTokens.colors.warning,
-            ComponentType.DANGER: DesignTokens.colors.danger,
-            ComponentType.INFO: DesignTokens.colors.info,
-        }
-        color_hex = color_map.get(self.type, DesignTokens.colors.text_regular)
+        # ✅ 使用 effective_color 属性获取实际生效的颜色
+        color_hex = self.effective_color
 
         # ✅ 直接使用逻辑像素，渲染层自动缩放
         font = Font(size=self._font_size, weight=700 if self.bold else 400)

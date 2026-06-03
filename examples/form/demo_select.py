@@ -158,6 +158,7 @@ def create_demo_window():
                     SizedBox(height=8),
                     Select(
                         options=["选项 A", "选项 B", "选项 C"],
+                        value="选项 B",
                         placeholder="禁用且不可搜索",
                         filterable=True,
                         enabled=False,

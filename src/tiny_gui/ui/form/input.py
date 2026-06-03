@@ -1,4 +1,4 @@
-﻿"""
+"""
 Input 输入框组件
 支持多种类型(text/password/textarea)，支持中文输入法，支持主题参数自定义
 """
@@ -1730,7 +1730,7 @@ class Input(Component):
             sel_color = Color.from_rgb(*sel_color_rgb)
 
         if not full_text and self.placeholder:
-            placeholder_color_name = DesignTokens.colors.text_disabled if not self.enabled else DesignTokens.colors.text_secondary
+            placeholder_color_name = DesignTokens.colors.text_placeholder_disabled if not self.enabled else DesignTokens.colors.text_secondary
             placeholder_color_rgb = DesignTokens.colors.to_rgb(placeholder_color_name)
             placeholder_color = Color.from_rgb(*placeholder_color_rgb)
             if '\n' in self.placeholder:
@@ -1899,7 +1899,7 @@ class Input(Component):
         
         if not text_str and not self._ime_composition_text:
             if self.placeholder:
-                placeholder_color_name = DesignTokens.colors.text_disabled if not self.enabled else DesignTokens.colors.text_secondary
+                placeholder_color_name = DesignTokens.colors.text_placeholder_disabled if not self.enabled else DesignTokens.colors.text_secondary
                 placeholder_color_rgb = DesignTokens.colors.to_rgb(placeholder_color_name)
                 placeholder_color = Color.from_rgb(*placeholder_color_rgb)
                 

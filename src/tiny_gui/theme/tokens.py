@@ -54,6 +54,7 @@ class ColorTokens:
     TEXT_SECONDARY = '#909399'  # 次要文本
     TEXT_PLACEHOLDER = '#C0C4CC' # 占位符文本
     TEXT_DISABLED = '#DCDFE6'   # 禁用文本
+    TEXT_PLACEHOLDER_DISABLED = '#E4E7ED'  # 禁用占位符文本（比禁用文本更浅）
     
     # 边框色
     BORDER_BASE = '#DCDFE6'
@@ -66,7 +67,7 @@ class ColorTokens:
     BG_WHITE = '#FFFFFF'
     BG_PAGE = '#F5F7FA'
     BG_OVERLAY = '#F2F3F5'
-    BG_DISABLED = '#F5F7FA'       # 禁用背景
+    BG_DISABLED = '#FAFAFA'       # 禁用背景
     
     # 填充色
     FILL_BASE = '#F0F2F5'
@@ -109,6 +110,9 @@ class ColorTokens:
     MASK_DARK_LIGHT = 'rgba(0, 0, 0, 0.3)'
     MASK_DARK_MEDIUM = 'rgba(0, 0, 0, 0.5)'
     MASK_DARK_HEAVY = 'rgba(0, 0, 0, 0.7)'
+    
+    # 禁用遮罩
+    MASK_DISABLED = 'rgba(255, 255, 255, 0.5)'
     
     @staticmethod
     def to_rgb(color) -> tuple:
@@ -488,6 +492,11 @@ class ColorAccessor:
     def text_disabled(self) -> str:
         """禁用文本颜色"""
         return self._get_color('text_disabled')
+
+    @property
+    def text_placeholder_disabled(self) -> str:
+        """禁用占位符文本颜色"""
+        return self._get_color('text_placeholder_disabled')
     
     # ==================== 背景色 ====================
     @property
@@ -530,6 +539,12 @@ class ColorAccessor:
     def border_disabled(self) -> str:
         """禁用边框"""
         return self._get_color('border_disabled')
+    
+    # ==================== 遮罩色 ====================
+    @property
+    def mask_disabled(self) -> str:
+        """禁用遮罩色"""
+        return self._get_color('mask_disabled')
     
     # ==================== 状态背景色 ====================
     @property

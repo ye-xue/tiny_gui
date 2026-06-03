@@ -21,6 +21,7 @@ from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color
 from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
+from ...theme import DesignTokens
 
 
 class Disabled(Component):
@@ -46,14 +47,18 @@ class Disabled(Component):
         disabled: bool = True,
         child: Component = None,
         children: List[Component] = None,
-        overlay_opacity: float = 0.1,
+        mask_color: str = DesignTokens.colors.bg_disabled,
+        mask_opacity: float = 0.05,
         key=None,
     ):
         self._disabled = True
         self._hovered = False
-        self.overlay_opacity = max(0.0, min(1.0, overlay_opacity))
         self.padding = 0
         self.spacing = 0
+
+        # 遮罩颜色和透明度，默认值使用主题令牌
+        self._mask_color = mask_color
+        self._mask_opacity = mask_opacity
 
         super().__init__(key=key)
 
@@ -79,6 +84,28 @@ class Disabled(Component):
             return
         self._disabled = value
         self._update_children_enabled()
+        self.request_repaint()
+
+    @property
+    def mask_color(self) -> str:
+        return self._mask_color
+
+    @mask_color.setter
+    def mask_color(self, value: str):
+        if self._mask_color == value:
+            return
+        self._mask_color = value
+        self.request_repaint()
+
+    @property
+    def mask_opacity(self) -> float:
+        return self._mask_opacity
+
+    @mask_opacity.setter
+    def mask_opacity(self, value: float):
+        if self._mask_opacity == value:
+            return
+        self._mask_opacity = max(0.0, min(1.0, value))
         self.request_repaint()
 
     def _update_children_enabled(self):
@@ -166,10 +193,11 @@ class Disabled(Component):
             if child.visible:
                 child.render(context)
 
-        # 禁用时绘制灰色半透明遮罩
+        # 禁用时绘制半透明遮罩
         if self._disabled and self.width > 0 and self.height > 0:
             overlay_rect = Rect(self.x, self.y, self.width, self.height)
-            overlay_color = Color.from_rgba(200, 200, 200, int(self.overlay_opacity * 255))
+            mask_rgb = DesignTokens.colors.to_rgb(self.mask_color)
+            overlay_color = Color.from_rgba(*mask_rgb, int(self.mask_opacity * 255))
             context.draw_rectangle(
                 overlay_rect,
                 fill_color=overlay_color,
@@ -177,3 +205,4 @@ class Disabled(Component):
                 border_width=0,
                 radius=0,
             )
+
