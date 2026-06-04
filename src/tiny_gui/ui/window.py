@@ -10,6 +10,7 @@ UI组件系统（已重构）
 
 # Window 组件保留在此文件中，因为它与窗口管理紧密相关
 import sys
+import time
 from typing import List, Optional, Tuple, Callable, Any
 from .core import Component, BoxConstraints
 from ..platform import PlatformRenderer, PlatformWindowManager
@@ -916,7 +917,6 @@ class Window(Component):
             event: 事件对象
         """
         # ✅ 性能统计：记录事件处理开始时间
-        import time
         event_start = time.perf_counter()
         
         from ..platform.events import EventType, MouseEventType
@@ -1123,7 +1123,6 @@ class Window(Component):
                 focused_component._ime_composing = False
             # 记录 IME 结束时间，用于阻止后续 WM_CHAR
             if hasattr(focused_component, '_ime_end_time'):
-                import time
                 focused_component._ime_end_time = time.time()
             # 触发重绘
             if hasattr(focused_component, '_trigger_repaint'):
@@ -1193,7 +1192,6 @@ class Window(Component):
         2. 否则重置为 1
         3. 根据计数生成对应事件并通过三阶段分发
         """
-        import time
         from ..platform.events import EventType, MouseEventType, MouseEvent
 
         now = time.time()
@@ -1388,7 +1386,6 @@ class Window(Component):
         7. 渲染所有组件
         8. 结束绘制
         """
-        import time
         
         if getattr(self, '_painting', False):
             return
@@ -1437,13 +1434,11 @@ class Window(Component):
             
             try:
                 t0 = time.perf_counter()
-                from ..theme.tokens import DesignTokens
                 bg_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
                 context.clear(Color.from_rgb(*bg_color_rgb))
                 timings['clear_background'] = (time.perf_counter() - t0) * 1000
                 
                 t0 = time.perf_counter()
-                from .core import BoxConstraints
                 window_constraints = BoxConstraints.tight(self.width, self.height)
                 self.layout(window_constraints)
                 timings['layout'] = (time.perf_counter() - t0) * 1000

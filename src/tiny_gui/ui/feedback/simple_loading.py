@@ -2,6 +2,7 @@
 轻量级加载指示器 - 性能优化的Loading组件
 """
 
+import math
 from typing import Optional, Tuple
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
@@ -158,7 +159,6 @@ class SimpleLoading(Component):
         if not self._animation_active:
             return
 
-        import math
         self._animation_phase += frame.delta_time * self._animation_speed
         breath = 0.5 + 0.5 * math.sin(self._animation_phase * math.pi * 2)
         self._opacity = 0.1 + 0.9 * breath
@@ -395,8 +395,6 @@ class DotLoading(Component):
         if not self._animation_active:
             return
 
-        import math
-
         for i in range(self.dot_count):
             self._phases[i] += frame.delta_time * self._animation_speed
             breath = 0.5 + 0.5 * math.sin((self._phases[i] + self._base_phases[i]) * math.pi * 2)
@@ -408,8 +406,6 @@ class DotLoading(Component):
         return self._animation_active and self.visible
 
     def _draw_dots(self, context, abs_x, abs_y, area_w, area_h, color_rgb):
-        import math
-
         spacing = area_w / self.dot_count
 
         for i in range(self.dot_count):
