@@ -19,12 +19,13 @@ COM 调用说明：
 import ctypes
 import math
 import struct
+import sys
 import time
 import logging
 from typing import Optional, Tuple, List
 from ctypes import (
     wintypes, windll, byref, Structure, c_float, c_int, c_void_p,
-    c_uint, c_bool, c_ulong, c_long, c_ushort, c_ubyte,
+    c_uint, c_bool, c_ulong, c_ulonglong, c_long, c_ushort, c_ubyte,
     POINTER, cast as ctypes_cast, WINFUNCTYPE, CFUNCTYPE,
     create_unicode_buffer
 )
@@ -54,6 +55,12 @@ def _make_measure_key(text: str, font: Font) -> tuple:
 
 user32 = windll.user32
 gdi32 = windll.gdi32
+
+# 64位兼容：BeginPaint/EndPaint 的 argtypes 和 restype
+user32.BeginPaint.argtypes = [wintypes.HWND, c_void_p]
+user32.BeginPaint.restype = wintypes.HDC
+user32.EndPaint.argtypes = [wintypes.HWND, c_void_p]
+user32.EndPaint.restype = wintypes.BOOL
 
 try:
     d2d1 = windll.d2d1
@@ -160,6 +167,8 @@ D2D1_FEATURE_LEVEL_DEFAULT = 0
 D2D1_ANTIALIAS_MODE_PER_PRIMITIVE = 0
 D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE = 1
 D2D1_PRESENT_OPTIONS_NONE = 0
+D2D1_PRESENT_OPTIONS_RETAIN_CONTENTS = 1
+D2D1_PRESENT_OPTIONS_IMMEDIATELY = 2
 DXGI_FORMAT_UNKNOWN = 0
 DXGI_FORMAT_B8G8R8A8_UNORM = 87
 D2D1_ALPHA_MODE_IGNORE = 3
@@ -448,6 +457,9 @@ class VTable:
         GetMaximumBitmapSize = 55
         IsSupported = 56
 
+    class ID2D1DCRenderTarget:
+        BindDC = 57
+
     class ID2D1Geometry:
         GetBounds = 4
         GetWidenedBounds = 5
@@ -514,8 +526,9 @@ class VTable:
 
     class ID2D1HwndRenderTarget:
         CheckWindowState = 57
-        Resize = 58
-        GetHwnd = 59
+        ResizeValue = 58      # Resize(UINT32, UINT32)
+        Resize = 59           # Resize(const D2D1_SIZE_U&)
+        GetHwnd = 60
 
     class IDWriteFactory:
         GetSystemFontCollection = 3
@@ -626,6 +639,24 @@ def d2d_factory_create_hwnd_render_target(factory, rt_props, hwnd_props):
     return hr, rt
 
 
+def d2d_factory_create_dc_render_target(factory, rt_props):
+    """Create a DC render target for GDI interop (works on Win7+)"""
+    rt = c_void_p()
+    hr = _call_com(
+        factory, VTable.ID2D1Factory.CreateDCRenderTarget,
+        [c_void_p, POINTER(D2D1_RENDER_TARGET_PROPERTIES), POINTER(c_void_p)],
+        byref(rt_props), byref(rt)
+    )
+    return hr, rt
+
+
+def d2d_dc_rt_bind_dc(rt, hdc, rect):
+    """Bind a DC render target to a GDI HDC for the given rect"""
+    return _call_com(rt, VTable.ID2D1DCRenderTarget.BindDC,
+                     [c_void_p, c_void_p, POINTER(wintypes.RECT)],
+                     hdc, byref(rect))
+
+
 def d2d_factory_create_path_geometry(factory):
     geo = c_void_p()
     hr = _call_com(
@@ -691,14 +722,21 @@ def d2d_sink_close(sink):
 
 
 def d2d_rt_begin_draw(rt):
-    return _call_com(rt, VTable.ID2D1RenderTarget.BeginDraw, [c_void_p])
+    # BeginDraw 返回 void（MSDN: "void BeginDraw();" — 返回值 None）
+    # 错误由 EndDraw 报告，此处不检查返回值
+    func_ptr = _get_vtable(rt, VTable.ID2D1RenderTarget.BeginDraw)
+    if not func_ptr:
+        raise RuntimeError(f"COM vtable entry {VTable.ID2D1RenderTarget.BeginDraw} is null")
+    proto = WINFUNCTYPE(None, c_void_p)
+    func = ctypes_cast(func_ptr, proto)
+    func(rt)
 
 
 def d2d_rt_end_draw(rt):
-    tag1 = c_ulong()
-    tag2 = c_ulong()
+    tag1 = c_ulonglong()
+    tag2 = c_ulonglong()
     hr = _call_com(rt, VTable.ID2D1RenderTarget.EndDraw,
-                   [c_void_p, POINTER(c_ulong), POINTER(c_ulong)],
+                   [c_void_p, POINTER(c_ulonglong), POINTER(c_ulonglong)],
                    byref(tag1), byref(tag2))
     return hr
 
@@ -1444,11 +1482,13 @@ class D2DGraphicsContext(IGraphicsContext):
 
                 origin_y = self._s(rect.top) + (target_h - layout_h) / 2.0
 
+                # ENABLE_COLOR_FONT 仅 Win8.1+ 支持，Win7 上使用会导致 E_INVALIDARG
+                text_options = D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT if sys.getwindowsversion()[:2] >= (6, 3) else 0
                 d2d_rt_draw_text_layout(
                     self.render_target,
                     D2D1_POINT_2F(x, origin_y),
                     text_layout, brush,
-                    D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT
+                    text_options
                 )
             finally:
                 com_release(text_layout)
@@ -1987,8 +2027,9 @@ class D2DGraphicsContext(IGraphicsContext):
 class D2DRenderer(IRenderer):
     """Direct2D 渲染器实现
 
-    使用 HWND Render Target 进行硬件加速渲染。
-    如果硬件不可用，自动回退到软件渲染。
+    使用 DC Render Target（GDI 互操作），兼容 Windows 7/8/10/11。
+    通过 BeginPaint → BindDC → BeginDraw → EndDraw → EndPaint 流程，
+    不依赖 DXGI swap chain，在禁用 Aero / 远程桌面等场景下均正常。
     """
 
     def __init__(self):
@@ -2010,6 +2051,11 @@ class D2DRenderer(IRenderer):
 
         self._window_scales = {}
 
+        # 按窗口记录渲染目标类型：True=软件(WARP), False=硬件(DEFAULT)
+        # Win7 的 WARP 软件渲染不支持 DC Render Target 的 BindDC，
+        # 因此不全局强制 WARP，而是按窗口动态选择（硬件优先，BindDC 失败则切换）
+        self._rt_software = {}
+
     def set_window_scale_factor(self, window_handle, scale: float):
         self._window_scales[window_handle] = scale
 
@@ -2021,30 +2067,30 @@ class D2DRenderer(IRenderer):
     def create_context(self) -> IGraphicsContext:
         raise NotImplementedError("Use begin_paint() instead")
 
-    def _create_render_target(self, window_handle, width, height, dpi_scale):
+    def _create_render_target(self, dpi_scale, software=False):
+        """创建 DC Render Target（GDI 互操作）
+
+        所有平台统一策略：硬件优先，创建失败则回退 WARP。
+        Win7 的 WARP 不支持 BindDC，因此硬件路径是首选。
+        """
+        actual_dpi = 96.0 * dpi_scale
+        rt_type = D2D1_RENDER_TARGET_TYPE_SOFTWARE if software else D2D1_RENDER_TARGET_TYPE_DEFAULT
         rt_props = D2D1_RENDER_TARGET_PROPERTIES(
-            D2D1_RENDER_TARGET_TYPE_DEFAULT,
-            D2D1_PIXEL_FORMAT(DXGI_FORMAT_UNKNOWN, D2D1_ALPHA_MODE_IGNORE),
-            0.0, 0.0,
-            0,  # D2D1_RENDER_TARGET_USAGE_NONE
+            rt_type,
+            D2D1_PIXEL_FORMAT(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_IGNORE),
+            actual_dpi, actual_dpi,
+            0,
             D2D1_FEATURE_LEVEL_DEFAULT
         )
 
-        hwnd_props = D2D1_HWND_RENDER_TARGET_PROPERTIES(
-            window_handle,
-            D2D1_SIZE_U(width, height),
-            D2D1_PRESENT_OPTIONS_NONE
-        )
-
-        hr, rt = d2d_factory_create_hwnd_render_target(_d2d_factory, rt_props, hwnd_props)
-        if hr != 0:
-            logger.warning("[D2D] HW render target failed (0x%08X), trying software",
+        hr, rt = d2d_factory_create_dc_render_target(_d2d_factory, rt_props)
+        if hr != 0 and not software:
+            logger.warning("[D2D] DC hardware target failed (0x%08X), trying WARP",
                           hr & 0xFFFFFFFF)
-            rt_props.type = 1  # SOFTWARE
-            hr, rt = d2d_factory_create_hwnd_render_target(_d2d_factory, rt_props, hwnd_props)
-            if hr != 0:
-                raise RuntimeError(f"CreateHwndRenderTarget failed: 0x{hr & 0xFFFFFFFF:08X}")
-
+            rt_props.type = D2D1_RENDER_TARGET_TYPE_SOFTWARE
+            hr, rt = d2d_factory_create_dc_render_target(_d2d_factory, rt_props)
+        if hr != 0:
+            raise RuntimeError(f"CreateDCRenderTarget failed: 0x{hr & 0xFFFFFFFF:08X}")
         return rt
 
     def begin_paint(self, window_handle) -> IGraphicsContext:
@@ -2052,7 +2098,7 @@ class D2DRenderer(IRenderer):
         self._draw_calls = 0
 
         ps = PAINTSTRUCT_D2D()
-        user32.BeginPaint(window_handle, byref(ps))
+        hdc = user32.BeginPaint(window_handle, byref(ps))
         self._paint_structs[window_handle] = ps
 
         client_rect = wintypes.RECT()
@@ -2061,6 +2107,9 @@ class D2DRenderer(IRenderer):
         height = client_rect.bottom - client_rect.top
 
         if width <= 0 or height <= 0:
+            user32.EndPaint(window_handle, byref(ps))
+            if window_handle in self._paint_structs:
+                del self._paint_structs[window_handle]
             return D2DGraphicsContext(None, 1.0, window_handle, 0, 0,
                                      bitmap_cache=self._bitmap_cache)
 
@@ -2068,39 +2117,85 @@ class D2DRenderer(IRenderer):
             dpi = user32.GetDpiForWindow(window_handle)
             system_dpi_scale = dpi / 96.0
         except Exception:
-            system_dpi_scale = 1.0
+            # Win7 回退：使用 GetDeviceCaps 获取真实 DPI
+            # 注意：不能用 hdc 变量名，否则会覆盖 BeginPaint 返回的 HDC
+            screen_hdc = user32.GetDC(None)
+            try:
+                dpi = gdi32.GetDeviceCaps(screen_hdc, 88)  # LOGPIXELSX
+                system_dpi_scale = dpi / 96.0 if dpi > 0 else 1.0
+            finally:
+                user32.ReleaseDC(None, screen_hdc)
 
         custom_scale = self._window_scales.get(window_handle, 1.0)
         final_scale = system_dpi_scale * custom_scale
 
-        last_size = self._last_size.get(window_handle)
-        if last_size != (width, height):
+        _current_key = (width, height, system_dpi_scale)
+        last_key = self._last_size.get(window_handle)
+        if last_key != _current_key:
             if window_handle in self._render_targets:
                 com_release(self._render_targets[window_handle])
                 del self._render_targets[window_handle]
-            self._last_size[window_handle] = (width, height)
+            self._last_size[window_handle] = _current_key
 
         if window_handle not in self._render_targets:
+            software = self._rt_software.get(window_handle, False)
             try:
-                rt = self._create_render_target(window_handle, width, height, final_scale)
+                rt = self._create_render_target(system_dpi_scale, software=software)
                 self._render_targets[window_handle] = rt
             except Exception as e:
                 logger.error("[D2D] Create render target failed: %s", e)
+                user32.EndPaint(window_handle, byref(ps))
+                if window_handle in self._paint_structs:
+                    del self._paint_structs[window_handle]
                 return D2DGraphicsContext(None, final_scale, window_handle, width, height,
                                          bitmap_cache=self._bitmap_cache)
 
         rt = self._render_targets[window_handle]
-        try:
-            d2d_rt_resize(rt, D2D1_SIZE_U(width, height))
-        except Exception:
-            pass
 
-        try:
-            d2d_rt_begin_draw(rt)
-        except Exception as e:
-            logger.error("[D2D] BeginDraw failed: %s", e)
-            return D2DGraphicsContext(None, final_scale, window_handle, width, height,
-                                     bitmap_cache=self._bitmap_cache)
+        hr_bind = d2d_dc_rt_bind_dc(rt, hdc, client_rect)
+        if hr_bind != 0:
+            # BindDC 失败：释放当前 RT，切换渲染类型后重试
+            current_sw = self._rt_software.get(window_handle, False)
+            next_sw = not current_sw
+            logger.warning("[D2D] BindDC failed (0x%08X) with %s, trying %s",
+                          hr_bind & 0xFFFFFFFF,
+                          "WARP" if current_sw else "hardware",
+                          "hardware" if current_sw else "WARP")
+            try:
+                d2d_rt_end_draw(rt)
+            except Exception:
+                pass
+            if window_handle in self._render_targets:
+                com_release(rt)
+                del self._render_targets[window_handle]
+
+            # 用另一种渲染类型重试
+            try:
+                rt = self._create_render_target(system_dpi_scale, software=next_sw)
+                hr_bind2 = d2d_dc_rt_bind_dc(rt, hdc, client_rect)
+                if hr_bind2 != 0:
+                    logger.error("[D2D] BindDC still failed (0x%08X) after switching render type",
+                                hr_bind2 & 0xFFFFFFFF)
+                    com_release(rt)
+                    user32.EndPaint(window_handle, byref(ps))
+                    if window_handle in self._paint_structs:
+                        del self._paint_structs[window_handle]
+                    return D2DGraphicsContext(None, final_scale, window_handle, width, height,
+                                             bitmap_cache=self._bitmap_cache)
+                # 切换成功，记录新的渲染类型
+                self._rt_software[window_handle] = next_sw
+                self._render_targets[window_handle] = rt
+                logger.info("[D2D] Switched to %s render target for window %s",
+                           "WARP" if next_sw else "hardware", window_handle)
+            except Exception as e:
+                logger.error("[D2D] Create render target failed after switching: %s", e)
+                user32.EndPaint(window_handle, byref(ps))
+                if window_handle in self._paint_structs:
+                    del self._paint_structs[window_handle]
+                return D2DGraphicsContext(None, final_scale, window_handle, width, height,
+                                         bitmap_cache=self._bitmap_cache)
+
+        d2d_rt_begin_draw(rt)  # void, 不检查返回值；错误由 EndDraw 报告
 
         return D2DGraphicsContext(rt, final_scale, window_handle, width, height,
                                  custom_scale=custom_scale,
@@ -2119,18 +2214,10 @@ class D2DRenderer(IRenderer):
                 if hr != 0:
                     err_code = hr & 0xFFFFFFFF
                     logger.warning("[D2D] EndDraw returned 0x%08X", err_code)
-                    if err_code == 0x88990007:
-                        logger.debug("[D2D] Device lost, will recreate")
-                        self._clear_bitmap_cache()
-                        if window_handle in self._render_targets:
-                            com_release(self._render_targets[window_handle])
-                            del self._render_targets[window_handle]
-                    elif err_code == 0x88990016:
-                        logger.debug("[D2D] Push/Pop unbalanced, will recreate render target")
-                        self._clear_bitmap_cache()
-                        if window_handle in self._render_targets:
-                            com_release(self._render_targets[window_handle])
-                            del self._render_targets[window_handle]
+                    self._clear_bitmap_cache()
+                    if window_handle in self._render_targets:
+                        com_release(self._render_targets[window_handle])
+                        del self._render_targets[window_handle]
             except Exception as e:
                 logger.error("[D2D] EndDraw exception: %s", e)
 
@@ -2164,6 +2251,8 @@ class D2DRenderer(IRenderer):
             del self._last_size[window_handle]
         if window_handle in self._paint_structs:
             del self._paint_structs[window_handle]
+        if window_handle in self._rt_software:
+            del self._rt_software[window_handle]
 
     def create_measure_context(self, window_handle) -> IGraphicsContext:
         if window_handle in self._render_targets:
@@ -2171,7 +2260,13 @@ class D2DRenderer(IRenderer):
                 dpi = user32.GetDpiForWindow(window_handle)
                 system_dpi_scale = dpi / 96.0
             except Exception:
-                system_dpi_scale = 1.0
+                # Win7 回退：使用 GetDeviceCaps 获取真实 DPI
+                hdc = user32.GetDC(None)
+                try:
+                    dpi = gdi32.GetDeviceCaps(hdc, 88)  # LOGPIXELSX
+                    system_dpi_scale = dpi / 96.0 if dpi > 0 else 1.0
+                finally:
+                    user32.ReleaseDC(None, hdc)
             custom_scale = self._window_scales.get(window_handle, 1.0)
             final_scale = system_dpi_scale * custom_scale
             return D2DGraphicsContext(self._render_targets[window_handle],
