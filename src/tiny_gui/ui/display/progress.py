@@ -199,7 +199,7 @@ class Progress(Component):
         self._anim_offset += frame.delta_time * 100
         if self._anim_offset > 200:
             self._anim_offset = -50
-        self.request_repaint()
+        # 不需要 request_repaint：AnimationManager 帧循环已通过 schedule_repaint 驱动持续重绘
 
     def is_animation_active(self) -> bool:
         return self._animation_active and self.visible

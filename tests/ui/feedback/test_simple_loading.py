@@ -131,20 +131,16 @@ class TestDotLoading:
         for i in range(1, 4):
             assert dl._phases[i] > dl._phases[i-1]
 
-    def test_on_animation_frame_triggers_repaint(self):
+    def test_on_animation_frame_updates_state(self):
+        """on_animation_frame 更新动画状态（不再调用 request_repaint，由 AnimationManager 统一驱动重绘）"""
         dl = DotLoading()
         dl._animation_active = True
-        repaint_called = False
-
-        original_request_repaint = dl.request_repaint
-        def mock_request_repaint():
-            nonlocal repaint_called
-            repaint_called = True
-        dl.request_repaint = mock_request_repaint
 
         class MockFrame:
             timestamp = 100.0
             delta_time = 0.1
 
+        old_phases = list(dl._phases)
         dl.on_animation_frame(MockFrame())
-        assert repaint_called is True
+        # phases 应该被更新
+        assert dl._phases != old_phases

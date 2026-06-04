@@ -91,7 +91,8 @@ class FadeTransition(Component):
         super().unmount()
 
     def _on_animation_changed(self):
-        self.request_repaint()
+        # 不需要 request_repaint：AnimationManager 帧循环已通过 schedule_repaint 驱动持续重绘
+        pass
 
     def _ensure_animation_registered(self):
         if not hasattr(self, '_root_window'):
@@ -212,7 +213,8 @@ class ScaleTransition(Component):
         super().unmount()
 
     def _on_animation_changed(self):
-        self.request_repaint()
+        # 不需要 request_repaint：AnimationManager 帧循环已通过 schedule_repaint 驱动持续重绘
+        pass
 
     def _ensure_animation_registered(self):
         if not hasattr(self, '_root_window'):
@@ -341,7 +343,8 @@ class SlideTransition(Component):
         super().unmount()
 
     def _on_animation_changed(self):
-        self.request_repaint()
+        # 不需要 request_repaint：AnimationManager 帧循环已通过 schedule_repaint 驱动持续重绘
+        pass
 
     def _ensure_animation_registered(self):
         if not hasattr(self, '_root_window'):

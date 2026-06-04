@@ -186,7 +186,7 @@ class Spinner(Component, Animatable):
             return
         delta_degrees = self._rotation_speed * frame.delta_time
         self._animation_frame = (self._animation_frame - delta_degrees) % 360
-        self.request_repaint()
+        # 不需要 request_repaint：AnimationManager 帧循环已通过 schedule_repaint 驱动持续重绘
 
     def get_preferred_size(self) -> Tuple[int, int]:
         if self._child:

@@ -79,7 +79,8 @@ class AnimatedBuilder(Component):
             self._listening = False
 
     def _on_animation_changed(self):
-        self.request_repaint()
+        # 不需要 request_repaint：AnimationManager 帧循环已通过 schedule_repaint 驱动持续重绘
+        pass
 
     def get_preferred_size(self):
         if self._child:

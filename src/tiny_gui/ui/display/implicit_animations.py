@@ -82,7 +82,8 @@ class AnimatedOpacity(Component):
         super().unmount()
 
     def _on_animation_changed(self):
-        self.request_repaint()
+        # 不需要 request_repaint：AnimationManager 帧循环已通过 schedule_repaint 驱动持续重绘
+        pass
 
     def _ensure_animation_registered(self):
         window = self.get_root_window()
@@ -216,7 +217,8 @@ class AnimatedPositioned(Component):
         super().unmount()
 
     def _on_animation_changed(self):
-        self.request_repaint()
+        # 不需要 request_repaint：AnimationManager 帧循环已通过 schedule_repaint 驱动持续重绘
+        pass
 
     def _ensure_animation_registered(self):
         window = self.get_root_window()
@@ -327,7 +329,8 @@ class AnimatedScale(Component):
         super().unmount()
 
     def _on_animation_changed(self):
-        self.request_repaint()
+        # 不需要 request_repaint：AnimationManager 帧循环已通过 schedule_repaint 驱动持续重绘
+        pass
 
     def _ensure_animation_registered(self):
         window = self.get_root_window()
@@ -495,7 +498,8 @@ class AnimatedContainer(Component):
         super().unmount()
 
     def _on_animation_changed(self):
-        self.request_layout()
+        # 不需要 request_layout：AnimationManager 帧循环已通过 schedule_repaint 驱动持续重绘
+        pass
 
     def _ensure_animation_registered(self):
         window = self.get_root_window()

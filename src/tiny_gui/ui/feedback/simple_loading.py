@@ -164,7 +164,7 @@ class SimpleLoading(Component):
         self._opacity = 0.1 + 0.9 * breath
         self._scale = 0.4 + 0.6 * breath
 
-        self.request_repaint()
+        # 不需要 request_repaint：AnimationManager 帧循环已通过 schedule_repaint 驱动持续重绘
 
     def is_animation_active(self) -> bool:
         return self._animation_active and self.visible
@@ -402,7 +402,7 @@ class DotLoading(Component):
             breath = 0.5 + 0.5 * math.sin((self._phases[i] + self._base_phases[i]) * math.pi * 2)
             self._scales[i] = 0.4 + 0.6 * breath
 
-        self.request_repaint()
+        # 不需要 request_repaint：AnimationManager 帧循环已通过 schedule_repaint 驱动持续重绘
 
     def is_animation_active(self) -> bool:
         return self._animation_active and self.visible

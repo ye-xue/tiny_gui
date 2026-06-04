@@ -147,7 +147,8 @@ class TestAnimatedBuilder:
         assert child.width == 80
         assert child.height == 40
 
-    def test_on_animation_changed_requests_repaint(self):
+    def test_on_animation_changed_updates_state(self):
+        """on_animation_changed 不再调用 request_repaint，由 AnimationManager 统一驱动重绘"""
         ctrl = AnimationController(duration=1.0)
         builder = MagicMock()
         ab = AnimatedBuilder(animation=ctrl, builder=builder)
@@ -156,7 +157,8 @@ class TestAnimatedBuilder:
         ctrl.forward()
         frame = AnimationFrame(timestamp=0, delta_time=0.1)
         ctrl.on_animation_frame(frame)
-        assert ab.parent.wm.invalidate_rect.called
+        # 验证动画控制器状态已更新（不再验证 invalidate_rect 被调用）
+        assert ctrl.value > 0
 
     def test_with_curved_animation(self):
         ctrl = AnimationController(duration=1.0)
