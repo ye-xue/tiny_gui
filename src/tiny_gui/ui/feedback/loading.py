@@ -186,6 +186,7 @@ class Spinner(Component, Animatable):
             return
         delta_degrees = self._rotation_speed * frame.delta_time
         self._animation_frame = (self._animation_frame - delta_degrees) % 360
+        self.request_repaint()
 
     def get_preferred_size(self) -> Tuple[int, int]:
         if self._child:
@@ -222,10 +223,19 @@ class Spinner(Component, Animatable):
 
             return (final_width, final_height)
 
+    def _render_spinner(self, context, center_x, center_y, display_size):
+        """绘制旋转弧线（几何体由 D2D 层缓存，start_angle 由平台旋转处理）"""
+        half = display_size / 2
+        circle_rect = Rect(center_x - half, center_y - half, display_size, display_size)
+        color_rgb = DesignTokens.colors.to_rgb(self._color)
+        color = Color(*color_rgb)
+        context.draw_arc(circle_rect, self._animation_frame, 240,
+                        color=color, width=self._line_width)
+
     def render(self, context: IGraphicsContext):
         if self._child:
             self._child.render(context)
-        
+
         if self._loading and self._child:
             abs_x = self.x
             abs_y = self.y
@@ -234,22 +244,14 @@ class Spinner(Component, Animatable):
             overlay_color = Color(255, 255, 255, int(255 * self._overlay_opacity))
             context.draw_rectangle(overlay_rect, overlay_color)
 
-            display_size = self._size
-            spinner_x = abs_x + (self.width - display_size) / 2
-            spinner_y = abs_y + (self.height - display_size) / 2
-            circle_rect = Rect(spinner_x, spinner_y, display_size, display_size)
-
-            arc_color_rgb = DesignTokens.colors.to_rgb(self._color)
-            arc_color = Color(*arc_color_rgb)
-            context.draw_arc(circle_rect, self._animation_frame, 240,
-                            color=arc_color, width=self._line_width)
+            center_x = abs_x + self.width / 2
+            center_y = abs_y + self.height / 2
+            self._render_spinner(context, center_x, center_y, self._size)
         elif not self._child:
+            center_x = self.x + self.width / 2
+            center_y = self.y + self.height / 2
             display_size = min(self.width, self.height)
-            circle_rect = Rect(self.x, self.y, display_size, display_size)
-            arc_color_rgb = DesignTokens.colors.to_rgb(self._color)
-            arc_color = Color(*arc_color_rgb)
-            context.draw_arc(circle_rect, self._animation_frame, 240,
-                            color=arc_color, width=self._line_width)
+            self._render_spinner(context, center_x, center_y, display_size)
 
     def find_component_at(self, x: float, y: float):
         if not self.visible or not self.contains_point(x, y):

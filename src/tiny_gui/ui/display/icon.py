@@ -176,8 +176,8 @@ class Icon(Component):
         elif self._parsed_paths:
             self._render_paths_icon(context, color_obj)
 
-    def _cache_id(self) -> str:
-        return f"icon:{hash(self._svg)}:{self._icon_size}:{self._color}"
+    def _cache_id(self) -> tuple:
+        return ('bmp', hash(self._svg), self._icon_size, self._color)
 
     def _render_text_icon(self, context: IGraphicsContext, color: Color):
         font = Font(size=int(self._icon_size), weight=400)

@@ -1599,22 +1599,34 @@ class D2DGraphicsContext(IGraphicsContext):
                 color: Color, width: float = 1.0):
         if not self.render_target:
             return
-        path = D2DPath(self._custom_scale)
-        path.arc_to(rect, start_angle, sweep_angle)
-        if path._figure_open:
-            d2d_sink_end_figure(path._sink, D2D1_FIGURE_END_OPEN)
-            path._figure_open = False
-        path._finalize()
-        try:
-            brush = self._get_solid_brush(color)
-            stroke = self._get_round_stroke_style()
-            d2d_rt_draw_geometry(self.render_target, path._geometry, brush,
-                                self._s(width), stroke)
-        finally:
-            if path._geometry:
-                com_release(path._geometry)
-            path._geometry = None
+        sw = self._s(rect.width)
+        sh = self._s(rect.height)
+        cache_key = ('arc', round(sw, 1), round(sh, 1), round(sweep_angle, 1))
+        geometry = self._bitmap_cache.get(cache_key)
+        if geometry is None:
+            # 构建位置无关几何体：圆心在 (0, 0)，由 translate/rotate 定位
+            origin_rect = Rect(-rect.width / 2, -rect.height / 2, rect.width, rect.height)
+            path = D2DPath(self._custom_scale)
+            path.arc_to(origin_rect, 0, sweep_angle)
+            if path._figure_open:
+                d2d_sink_end_figure(path._sink, D2D1_FIGURE_END_OPEN)
+                path._figure_open = False
+            path._finalize()
+            geometry = path._geometry
+            path._geometry = None  # 转移所有权到缓存
             path._disposed = True
+            self._bitmap_cache[cache_key] = geometry
+
+        center_x = rect.x + rect.width / 2
+        center_y = rect.y + rect.height / 2
+        self.save()
+        self.translate(center_x, center_y)
+        self.rotate(start_angle, 0, 0)
+        brush = self._get_solid_brush(color)
+        stroke = self._get_round_stroke_style()
+        d2d_rt_draw_geometry(self.render_target, geometry, brush,
+                            self._s(width), stroke)
+        self.restore()
 
     def draw_line(self, x1: float, y1: float, x2: float, y2: float,
                  color: Color, width: float = 1.0):
@@ -1959,7 +1971,7 @@ class D2DGraphicsContext(IGraphicsContext):
         d2d_rt_push_layer(self.render_target, params, layer)
         self._clip_stack.append(layer)
 
-    def create_bitmap_cache(self, cache_id: str, width: float, height: float, draw_fn) -> bool:
+    def create_bitmap_cache(self, cache_id, width: float, height: float, draw_fn) -> bool:
         if cache_id in self._bitmap_cache:
             return True
         if not self.render_target:
@@ -1994,7 +2006,7 @@ class D2DGraphicsContext(IGraphicsContext):
         except Exception:
             return False
 
-    def draw_bitmap_cache(self, cache_id: str, rect, opacity: float = 1.0) -> bool:
+    def draw_bitmap_cache(self, cache_id, rect, opacity: float = 1.0) -> bool:
         bitmap = self._bitmap_cache.get(cache_id)
         if not bitmap:
             return False
@@ -2007,7 +2019,7 @@ class D2DGraphicsContext(IGraphicsContext):
         except Exception:
             return False
 
-    def invalidate_bitmap_cache(self, cache_id: str = None):
+    def invalidate_bitmap_cache(self, cache_id=None):
         if cache_id is None:
             for bmp in self._bitmap_cache.values():
                 com_release(bmp)

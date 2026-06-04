@@ -520,14 +520,14 @@ class IGraphicsContext(ABC):
         """
         pass
 
-    def create_bitmap_cache(self, cache_id: str, width: float, height: float, draw_fn) -> bool:
+    def create_bitmap_cache(self, cache_id, width: float, height: float, draw_fn) -> bool:
         """创建位图缓存
 
         将绘制操作离屏渲染到位图中，后续通过 draw_bitmap_cache 直接绘制位图，
         避免重复的路径构建和光栅化开销。
 
         Args:
-            cache_id: 缓存唯一标识（如 "icon:svg_hash:size:color"）
+            cache_id: 缓存唯一标识（如 ('bmp', hash, size, color)）
             width: 缓存位图宽度（逻辑像素）
             height: 缓存位图高度（逻辑像素）
             draw_fn: 绘制回调函数，签名为 draw_fn(ctx: IGraphicsContext)，
@@ -543,7 +543,7 @@ class IGraphicsContext(ABC):
         """
         return False
 
-    def draw_bitmap_cache(self, cache_id: str, rect: 'Rect', opacity: float = 1.0) -> bool:
+    def draw_bitmap_cache(self, cache_id, rect: 'Rect', opacity: float = 1.0) -> bool:
         """绘制缓存的位图
 
         Args:
@@ -559,7 +559,7 @@ class IGraphicsContext(ABC):
         """
         return False
 
-    def invalidate_bitmap_cache(self, cache_id: str = None):
+    def invalidate_bitmap_cache(self, cache_id=None):
         pass
 
 
