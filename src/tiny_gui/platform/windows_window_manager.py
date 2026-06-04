@@ -190,7 +190,10 @@ class WNDCLASSEXW(Structure):
 user32 = windll.user32
 gdi32 = windll.gdi32
 kernel32 = windll.kernel32
-shcore = windll.shcore
+try:
+    shcore = windll.shcore
+except (FileNotFoundError, OSError):
+    shcore = None  # shcore.dll 仅在 Windows 8.1+ 可用
 
 # 设置 GlobalAlloc 和 GlobalLock 的返回类型
 kernel32.GlobalAlloc.restype = c_void_p
@@ -295,17 +298,18 @@ class WindowsWindowManager(IWindowManager):
         except:
             logger.debug("Per-Monitor DPI Aware v2 failed, trying fallback", exc_info=True)
 
-        try:
-            shcore.SetProcessDpiAwareness.restype = ctypes.c_long
-            shcore.SetProcessDpiAwareness.argtypes = [ctypes.c_int]
+        if shcore is not None:
+            try:
+                shcore.SetProcessDpiAwareness.restype = ctypes.c_long
+                shcore.SetProcessDpiAwareness.argtypes = [ctypes.c_int]
 
-            result = shcore.SetProcessDpiAwareness(
-                PROCESS_PER_MONITOR_DPI_AWARE)
-            if result == 0:
-                logger.debug("DPI set to Per-Monitor DPI Aware")
-                return
-        except:
-            logger.debug("Per-Monitor DPI Aware failed, trying fallback", exc_info=True)
+                result = shcore.SetProcessDpiAwareness(
+                    PROCESS_PER_MONITOR_DPI_AWARE)
+                if result == 0:
+                    logger.debug("DPI set to Per-Monitor DPI Aware")
+                    return
+            except:
+                logger.debug("Per-Monitor DPI Aware failed, trying fallback", exc_info=True)
 
         try:
             user32.SetProcessDPIAware.restype = ctypes.c_bool
@@ -336,8 +340,18 @@ class WindowsWindowManager(IWindowManager):
         """
         try:
             if window_handle:
-                # 获取指定窗口的 DPI（Per-Monitor DPI Aware）
-                dpi = user32.GetDpiForWindow(window_handle)
+                # 优先尝试 GetDpiForWindow（Win10 1607+），失败则用 GetDeviceCaps
+                try:
+                    dpi = user32.GetDpiForWindow(window_handle)
+                except (AttributeError, OSError):
+                    hdc = user32.GetDC(window_handle)
+                    if hdc:
+                        dpi = gdi32.GetDeviceCaps(hdc, 88)  # LOGPIXELSX
+                        user32.ReleaseDC(window_handle, hdc)
+                    else:
+                        hdc = user32.GetDC(None)
+                        dpi = gdi32.GetDeviceCaps(hdc, 88)
+                        user32.ReleaseDC(None, hdc)
             else:
                 # 获取系统 DPI
                 hdc = user32.GetDC(None)
