@@ -192,6 +192,7 @@ D2D1_LINE_JOIN_MITER = 0
 D2D1_LINE_JOIN_BEVEL = 1
 D2D1_LINE_JOIN_ROUND = 2
 D2D1_DASH_STYLE_SOLID = 0
+D2D1_DASH_STYLE_DASH = 1
 D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT = 4
 D2D1_LAYER_OPTIONS_NONE = 0
 D2D1_BITMAP_INTERPOLATION_MODE_NEAREST = 0
@@ -1374,17 +1375,18 @@ class D2DGraphicsContext(IGraphicsContext):
         mapping = {"round": D2D1_LINE_JOIN_ROUND, "miter": D2D1_LINE_JOIN_MITER, "bevel": D2D1_LINE_JOIN_BEVEL}
         return mapping.get(linejoin, D2D1_LINE_JOIN_ROUND)
 
-    def _get_stroke_style(self, linecap: str = "round", linejoin: str = "round"):
+    def _get_stroke_style(self, linecap: str = "round", linejoin: str = "round", dash: bool = False):
         cap = self._cap_style_to_d2d(linecap)
         join = self._join_style_to_d2d(linejoin)
-        key = (cap, join)
+        dash_style = D2D1_DASH_STYLE_DASH if dash else D2D1_DASH_STYLE_SOLID
+        key = (cap, join, dash_style)
         existing = self._cached_strokes.get(key)
         if existing is not None:
             return existing
 
         props = D2D1_STROKE_STYLE_PROPERTIES(
             cap, cap, cap,
-            join, 10.0, D2D1_DASH_STYLE_SOLID, 0.0
+            join, 10.0, dash_style, 0.0
         )
         hr, ss = d2d_factory_create_stroke_style(_d2d_factory, props, None, 0)
         if hr != 0:
@@ -1394,6 +1396,9 @@ class D2DGraphicsContext(IGraphicsContext):
 
     def _get_round_stroke_style(self):
         return self._get_stroke_style("round", "round")
+
+    def _get_dash_stroke_style(self):
+        return self._get_stroke_style("flat", "miter", dash=True)
 
     def _create_rounded_rect_geometry(self, rect: Rect, radius: float):
         path = D2DPath(self._custom_scale)
@@ -1413,9 +1418,11 @@ class D2DGraphicsContext(IGraphicsContext):
 
     def draw_rectangle(self, rect: Rect, fill_color: Optional[Color] = None,
                       border_color: Optional[Color] = None, border_width: float = 1.0,
-                      radius: float = 0.0):
+                      radius: float = 0.0, dash: bool = False):
         if not self.render_target:
             return
+
+        stroke = self._get_dash_stroke_style() if dash else self._get_round_stroke_style()
 
         if radius > 0:
             geometry = self._create_rounded_rect_geometry(rect, radius)
@@ -1425,7 +1432,6 @@ class D2DGraphicsContext(IGraphicsContext):
                     d2d_rt_fill_geometry(self.render_target, geometry, brush, None)
                 if border_color:
                     brush = self._get_solid_brush(border_color)
-                    stroke = self._get_round_stroke_style()
                     d2d_rt_draw_geometry(self.render_target, geometry, brush,
                                         self._s(border_width), stroke)
             finally:
@@ -1437,7 +1443,6 @@ class D2DGraphicsContext(IGraphicsContext):
                 d2d_rt_fill_rectangle(self.render_target, d2d_rect, brush)
             if border_color:
                 brush = self._get_solid_brush(border_color)
-                stroke = self._get_round_stroke_style()
                 d2d_rt_draw_rectangle(self.render_target, d2d_rect, brush,
                                      self._s(border_width), stroke)
 

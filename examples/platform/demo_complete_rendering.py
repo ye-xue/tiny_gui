@@ -582,72 +582,115 @@ class CompleteRenderingDemo(Component):
             context, "6. Transformations (坐标变换)", section_y)
         section_y += 40
 
+        # 统一参考矩形参数
+        ref_w, ref_h = 80, 80
+        ref_radius = 4.0
+
         # 旋转
-        context.save()
-        context.rotate(45, center_x=140, center_y=section_y + 50)
+        ref_x, ref_y = 100, section_y + 10
+        # 参考矩形（虚线边框）
         context.draw_rectangle(
-            rect=Rect(x=100, y=section_y + 10, width=80, height=80),
-            fill_color=Color.from_rgb(255, 150, 100),
+            rect=Rect(x=ref_x, y=ref_y, width=ref_w, height=ref_h),
+            fill_color=None,
+            border_color=Color.from_rgb(200, 60, 60),
+            border_width=1.5,
+            radius=ref_radius,
+            dash=True
+        )
+        context.save()
+        context.rotate(45, center_x=ref_x + ref_w / 2, center_y=ref_y + ref_h / 2)
+        context.draw_rectangle(
+            rect=Rect(x=ref_x, y=ref_y, width=ref_w, height=ref_h),
+            fill_color=Color(r=255, g=150, b=100, a=160),
             border_color=Color.from_rgb(200, 100, 50),
-            radius=4.0
+            radius=ref_radius
         )
         context.restore()
         context.draw_text(
             text="Rotation\n(45°)",
-            rect=Rect(x=110, y=section_y + 110, width=60, height=30),
+            rect=Rect(x=ref_x, y=section_y + 110, width=60, height=30),
             font=Font(size=10),
             color=Color.from_rgb(80, 80, 80)
         )
 
         # 平移
-        context.save()
-        context.translate(50, 20)
+        ref_x, ref_y = 280, section_y + 10
         context.draw_rectangle(
-            rect=Rect(x=280, y=section_y + 10, width=80, height=80),
-            fill_color=Color.from_rgb(100, 255, 150),
+            rect=Rect(x=ref_x, y=ref_y, width=ref_w, height=ref_h),
+            fill_color=None,
+            border_color=Color.from_rgb(200, 60, 60),
+            border_width=1.5,
+            radius=ref_radius,
+            dash=True
+        )
+        context.save()
+        context.translate(30, 15)
+        context.draw_rectangle(
+            rect=Rect(x=ref_x, y=ref_y, width=ref_w, height=ref_h),
+            fill_color=Color(r=100, g=255, b=150, a=160),
             border_color=Color.from_rgb(50, 200, 100),
-            radius=4.0
+            radius=ref_radius
         )
         context.restore()
         context.draw_text(
-            text="Translation",
-            rect=Rect(x=280, y=section_y + 110, width=80, height=20),
+            text="Translation\n(+30,+15)",
+            rect=Rect(x=ref_x, y=section_y + 110, width=80, height=30),
             font=Font(size=10),
             color=Color.from_rgb(80, 80, 80)
         )
 
-        # 缩放
+        # 缩放（以参考矩形中心为缩放原点，矩形自然放大1.5倍）
+        ref_x, ref_y = 460, section_y + 10
+        scale_factor = 1.5
         context.save()
-        context.scale(1.3, 1.3)
+        context.translate(ref_x + ref_w / 2, ref_y + ref_h / 2)
+        context.scale(scale_factor, scale_factor)
         context.draw_rectangle(
-            rect=Rect(x=340, y=section_y / 1.3 + 10, width=60, height=60),
-            fill_color=Color.from_rgb(150, 150, 255),
+            rect=Rect(x=-ref_w / 2, y=-ref_h / 2, width=ref_w, height=ref_h),
+            fill_color=Color(r=150, g=150, b=255, a=160),
             border_color=Color.from_rgb(100, 100, 200),
-            radius=4.0
+            radius=ref_radius
         )
         context.restore()
+        context.draw_rectangle(
+            rect=Rect(x=ref_x, y=ref_y, width=ref_w, height=ref_h),
+            fill_color=None,
+            border_color=Color.from_rgb(200, 60, 60),
+            border_width=1.5,
+            radius=ref_radius,
+            dash=True
+        )
         context.draw_text(
-            text="Scale\n(1.3x)",
-            rect=Rect(x=430, y=section_y + 110, width=60, height=30),
+            text="Scale\n(1.5x)",
+            rect=Rect(x=ref_x, y=section_y + 110, width=60, height=30),
             font=Font(size=10),
             color=Color.from_rgb(80, 80, 80)
         )
 
         # 组合变换
+        ref_x, ref_y = 680, section_y + 10
+        context.draw_rectangle(
+            rect=Rect(x=ref_x, y=ref_y, width=ref_w, height=ref_h),
+            fill_color=None,
+            border_color=Color.from_rgb(200, 60, 60),
+            border_width=1.5,
+            radius=ref_radius,
+            dash=True
+        )
         context.save()
-        context.translate(650, section_y + 50)
+        context.translate(ref_x + ref_w / 2, ref_y + ref_h / 2)
         context.rotate(30)
         context.scale(1.2, 0.8)
         context.draw_rectangle(
-            rect=Rect(x=-40, y=-40, width=80, height=80),
-            fill_color=Color.from_rgb(255, 100, 200),
+            rect=Rect(x=-ref_w / 2, y=-ref_h / 2, width=ref_w, height=ref_h),
+            fill_color=Color(r=255, g=100, b=200, a=160),
             border_color=Color.from_rgb(200, 50, 150),
-            radius=4.0
+            radius=ref_radius
         )
         context.restore()
         context.draw_text(
             text="Combined\nTransform",
-            rect=Rect(x=630, y=section_y + 110, width=80, height=30),
+            rect=Rect(x=ref_x, y=section_y + 110, width=80, height=30),
             font=Font(size=10),
             color=Color.from_rgb(80, 80, 80)
         )

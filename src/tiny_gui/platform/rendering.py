@@ -136,7 +136,7 @@ class IGraphicsContext(ABC):
     @abstractmethod
     def draw_rectangle(self, rect: Rect, fill_color: Optional[Color] = None,
                       border_color: Optional[Color] = None, border_width: float = 1.0,
-                      radius: float = 0.0):
+                      radius: float = 0.0, dash: bool = False):
         """绘制矩形
         
         Args:
