@@ -124,7 +124,6 @@ class Icon(Component):
             self._stroke_width = None
             self._stroke_linecap = "round"
             self._stroke_linejoin = "round"
-        self._parsed_paths = self._preparse_paths()
         self.request_repaint()
 
     @property
@@ -173,7 +172,7 @@ class Icon(Component):
 
         if self._text:
             self._render_text_icon(context, color_obj)
-        elif self._parsed_paths:
+        elif self._path:
             self._render_paths_icon(context, color_obj)
 
     def _cache_id(self) -> tuple:
@@ -192,6 +191,9 @@ class Icon(Component):
         if context.draw_bitmap_cache(cache_id, rect):
             return
 
+        # 按需解析 SVG 路径为命令（位图缓存命中时不解析）
+        parsed_paths = self._preparse_paths()
+
         icon = self
 
         def _draw_to_cache(ctx: IGraphicsContext):
@@ -200,7 +202,7 @@ class Icon(Component):
                 stroke = icon._stroke_width * scale
             else:
                 stroke = max(1.0, icon.width * 0.052)
-            for commands in icon._parsed_paths:
+            for commands in parsed_paths:
                 if not commands:
                     continue
                 path_obj = ctx.create_path()
@@ -218,27 +220,28 @@ class Icon(Component):
         if context.create_bitmap_cache(cache_id, self.width, self.height, _draw_to_cache):
             context.draw_bitmap_cache(cache_id, rect)
         else:
-            self._render_paths_direct(context, color)
+            self._render_paths_direct(self, context, color, parsed_paths)
 
-    def _render_paths_direct(self, context: IGraphicsContext, color: Color):
-        scale = self.width / self._view_box_size
-        if self._stroke_width is not None:
-            stroke = self._stroke_width * scale
+    @staticmethod
+    def _render_paths_direct(icon: 'Icon', context: IGraphicsContext, color: Color, parsed_paths: List[List[Tuple]]):
+        scale = icon.width / icon._view_box_size
+        if icon._stroke_width is not None:
+            stroke = icon._stroke_width * scale
         else:
-            stroke = max(1.0, self.width * 0.052)
-        for commands in self._parsed_paths:
+            stroke = max(1.0, icon.width * 0.052)
+        for commands in parsed_paths:
             if not commands:
                 continue
             path_obj = context.create_path()
-            self._replay_commands(path_obj, commands)
+            Icon._replay_commands(path_obj, commands)
             context.save()
-            context.translate(self.x, self.y)
+            context.translate(icon.x, icon.y)
             if scale != 1.0:
                 context.scale(scale, scale)
-            if self._view_box_x != 0 or self._view_box_y != 0:
-                context.translate(-self._view_box_x, -self._view_box_y)
+            if icon._view_box_x != 0 or icon._view_box_y != 0:
+                context.translate(-icon._view_box_x, -icon._view_box_y)
             context.draw_path(path_obj, fill_color=color, border_color=color, border_width=stroke,
-                                linecap=self._stroke_linecap, linejoin=self._stroke_linejoin)
+                              linecap=icon._stroke_linecap, linejoin=icon._stroke_linejoin)
             context.restore()
             path_obj.dispose()
 

@@ -90,16 +90,16 @@ class TestIcon:
 
     def test_preparse_paths_single(self):
         i = Icon(svg=_svg("M12 2L2 22h20L12 2z"), size=24)
-        assert len(i._parsed_paths) == 1
-        assert len(i._parsed_paths[0]) > 0
-        assert i._parsed_paths[0][0][0] == 'M'
+        assert len(i._preparse_paths()) == 1
+        assert len(i._preparse_paths()[0]) > 0
+        assert i._preparse_paths()[0][0][0] == 'M'
 
     def test_preparse_paths_multi(self):
         svg = '<svg viewBox="0 0 24 24"><path d="M12 2z"/><path d="M6 6l12 12"/></svg>'
         i = Icon(svg=svg, size=24)
-        assert len(i._parsed_paths) == 2
-        assert i._parsed_paths[0][0][0] == 'M'
-        assert i._parsed_paths[1][0][0] == 'M'
+        assert len(i._preparse_paths()) == 2
+        assert i._preparse_paths()[0][0][0] == 'M'
+        assert i._preparse_paths()[1][0][0] == 'M'
 
 
 class TestIconTokenizer:
@@ -144,78 +144,78 @@ class TestIconTokenizer:
 class TestIconCommandParsing:
 
     def test_m_starts_new_subpath(self):
-        cmds = Icon(svg=_svg("M4 6h16M4 12h16M4 18h16"), size=32)._parsed_paths[0]
+        cmds = Icon(svg=_svg("M4 6h16M4 12h16M4 18h16"), size=32)._preparse_paths()[0]
         m_count = sum(1 for c in cmds if c[0] == 'M')
         assert m_count == 3
 
     def test_m_relative(self):
-        cmds = Icon(svg=_svg("M10 10m5 5l5 5z"), size=24)._parsed_paths[0]
+        cmds = Icon(svg=_svg("M10 10m5 5l5 5z"), size=24)._preparse_paths()[0]
         assert cmds[0] == ('M', 10.0, 10.0)
         assert cmds[1] == ('M', 15.0, 15.0)
 
     def test_l_absolute_and_relative(self):
-        cmds = Icon(svg=_svg("M0 0l10 10L30 30z"), size=24)._parsed_paths[0]
+        cmds = Icon(svg=_svg("M0 0l10 10L30 30z"), size=24)._preparse_paths()[0]
         assert cmds[0] == ('M', 0.0, 0.0)
         assert cmds[1] == ('L', 10.0, 10.0)
         assert cmds[2] == ('L', 30.0, 30.0)
 
     def test_h_converts_to_l(self):
-        cmds = Icon(svg=_svg("M4 6h16"), size=32)._parsed_paths[0]
+        cmds = Icon(svg=_svg("M4 6h16"), size=32)._preparse_paths()[0]
         assert cmds[1] == ('L', 20.0, 6.0)
 
     def test_v_converts_to_l(self):
-        cmds = Icon(svg=_svg("M4 6v14"), size=32)._parsed_paths[0]
+        cmds = Icon(svg=_svg("M4 6v14"), size=32)._preparse_paths()[0]
         assert cmds[1] == ('L', 4.0, 20.0)
 
     def test_c_bezier(self):
-        cmds = Icon(svg=_svg("M10 0C4.48 0 0 4.48 0 10z"), size=24)._parsed_paths[0]
+        cmds = Icon(svg=_svg("M10 0C4.48 0 0 4.48 0 10z"), size=24)._preparse_paths()[0]
         assert cmds[1] == ('C', 4.48, 0.0, 0.0, 4.48, 0.0, 10.0)
 
     def test_s_smooth_bezier(self):
-        cmds = Icon(svg=_svg("M10 0C4.48 0 0 4.48 0 10s4.48 10 10 10z"), size=24)._parsed_paths[0]
+        cmds = Icon(svg=_svg("M10 0C4.48 0 0 4.48 0 10s4.48 10 10 10z"), size=24)._preparse_paths()[0]
         assert cmds[2][0] == 'C'
 
     def test_q_quadratic_to_cubic(self):
-        cmds = Icon(svg=_svg("M12 2Q15 8 20 10z"), size=24)._parsed_paths[0]
+        cmds = Icon(svg=_svg("M12 2Q15 8 20 10z"), size=24)._preparse_paths()[0]
         assert cmds[1][0] == 'C'
 
     def test_t_smooth_quadratic(self):
-        cmds = Icon(svg=_svg("M12 2Q15 8 20 10t-6 6z"), size=24)._parsed_paths[0]
+        cmds = Icon(svg=_svg("M12 2Q15 8 20 10t-6 6z"), size=24)._preparse_paths()[0]
         all_valid = all(c[0] in ('M', 'L', 'C', 'Z') for c in cmds)
         assert all_valid
 
     def test_a_arc_preserved(self):
-        cmds = Icon(svg=_svg("M12 2a10 10 0 1 0 10 10z"), size=24)._parsed_paths[0]
+        cmds = Icon(svg=_svg("M12 2a10 10 0 1 0 10 10z"), size=24)._preparse_paths()[0]
         has_a = any(c[0] == 'A' for c in cmds)
         assert has_a
 
     def test_z_close(self):
-        cmds = Icon(svg=_svg("M12 2L22 22L2 22z"), size=24)._parsed_paths[0]
+        cmds = Icon(svg=_svg("M12 2L22 22L2 22z"), size=24)._preparse_paths()[0]
         assert cmds[-1] == ('Z',)
 
     def test_implicit_close_not_added(self):
-        cmds = Icon(svg=_svg("M12 2L22 22L2 22"), size=24)._parsed_paths[0]
+        cmds = Icon(svg=_svg("M12 2L22 22L2 22"), size=24)._preparse_paths()[0]
         assert cmds[-1][0] != 'Z'
 
     def test_view_box_512_via_svg(self):
-        cmds = Icon(svg='<svg viewBox="0 0 512 512"><path d="M128 64l384 192-384 192z"/></svg>', size=36)._parsed_paths[0]
+        cmds = Icon(svg='<svg viewBox="0 0 512 512"><path d="M128 64l384 192-384 192z"/></svg>', size=36)._preparse_paths()[0]
         assert cmds[0] == ('M', 128.0, 64.0)
         assert cmds[3] == ('Z',)
 
     def test_mixed_absolute_relative(self):
-        cmds = Icon(svg=_svg("M12 2l2 4L20 10z"), size=24)._parsed_paths[0]
+        cmds = Icon(svg=_svg("M12 2l2 4L20 10z"), size=24)._preparse_paths()[0]
         assert cmds[0] == ('M', 12.0, 2.0)
         assert cmds[1] == ('L', 14.0, 6.0)
         assert cmds[2] == ('L', 20.0, 10.0)
         assert cmds[3] == ('Z',)
 
     def test_open_path_no_z(self):
-        cmds = Icon(svg=_svg("M4 6h16M4 12h16M4 18h16"), size=32)._parsed_paths[0]
+        cmds = Icon(svg=_svg("M4 6h16M4 12h16M4 18h16"), size=32)._preparse_paths()[0]
         assert cmds[-1][0] != 'Z'
         assert len([c for c in cmds if c[0] == 'M']) == 3
 
     def test_svg_feather_style_open_icon(self):
-        cmds = Icon(svg=_svg("M20 6L9 17l-5-5"), size=32)._parsed_paths[0]
+        cmds = Icon(svg=_svg("M20 6L9 17l-5-5"), size=32)._preparse_paths()[0]
         assert cmds[-1][0] != 'Z'
         assert cmds[0] == ('M', 20.0, 6.0)
 
@@ -294,63 +294,63 @@ class TestIconStrokeCombined:
 class TestIconRepeatedCommands:
 
     def test_repeated_m_becomes_l(self):
-        cmds = Icon(svg=_svg("M10 10 20 20 30 30z"), size=24)._parsed_paths[0]
+        cmds = Icon(svg=_svg("M10 10 20 20 30 30z"), size=24)._preparse_paths()[0]
         assert cmds[0] == ('M', 10.0, 10.0)
         assert cmds[1] == ('M', 20.0, 20.0)
         assert cmds[2] == ('M', 30.0, 30.0)
         assert cmds[3] == ('Z',)
 
     def test_repeated_l(self):
-        cmds = Icon(svg=_svg("M0 0l10 5 5 10 -5 5z"), size=24)._parsed_paths[0]
+        cmds = Icon(svg=_svg("M0 0l10 5 5 10 -5 5z"), size=24)._preparse_paths()[0]
         assert cmds[0] == ('M', 0.0, 0.0)
         assert cmds[1] == ('L', 10.0, 5.0)
         assert cmds[2] == ('L', 15.0, 15.0)
         assert cmds[3] == ('L', 10.0, 20.0)
 
     def test_repeated_h(self):
-        cmds = Icon(svg=_svg("M4 10h6 8 4"), size=24)._parsed_paths[0]
+        cmds = Icon(svg=_svg("M4 10h6 8 4"), size=24)._preparse_paths()[0]
         assert cmds[1] == ('L', 10.0, 10.0)
         assert cmds[2] == ('L', 18.0, 10.0)
         assert cmds[3] == ('L', 22.0, 10.0)
 
     def test_repeated_v(self):
-        cmds = Icon(svg=_svg("M10 4v6 8 4"), size=24)._parsed_paths[0]
+        cmds = Icon(svg=_svg("M10 4v6 8 4"), size=24)._preparse_paths()[0]
         assert cmds[1] == ('L', 10.0, 10.0)
         assert cmds[2] == ('L', 10.0, 18.0)
         assert cmds[3] == ('L', 10.0, 22.0)
 
     def test_repeated_m_relative(self):
-        cmds = Icon(svg=_svg("M10 10m3 3 5 5"), size=24)._parsed_paths[0]
+        cmds = Icon(svg=_svg("M10 10m3 3 5 5"), size=24)._preparse_paths()[0]
         assert cmds[0] == ('M', 10.0, 10.0)
         assert cmds[1] == ('M', 13.0, 13.0)
         assert cmds[2] == ('L', 5.0, 5.0)
 
     def test_repeated_c(self):
-        cmds = Icon(svg=_svg("M0 0C1 2 3 4 5 6 7 8 9 10 11 12z"), size=24)._parsed_paths[0]
+        cmds = Icon(svg=_svg("M0 0C1 2 3 4 5 6 7 8 9 10 11 12z"), size=24)._preparse_paths()[0]
         assert cmds[1] == ('C', 1, 2, 3, 4, 5, 6)
         assert cmds[2] == ('C', 7, 8, 9, 10, 11, 12)
 
     def test_repeated_q(self):
-        cmds = Icon(svg=_svg("M0 0Q1 2 3 4 5 6 7 8z"), size=24)._parsed_paths[0]
+        cmds = Icon(svg=_svg("M0 0Q1 2 3 4 5 6 7 8z"), size=24)._preparse_paths()[0]
         assert cmds[1][0] == 'C'
         assert cmds[2][0] == 'C'
         assert cmds[2][5] == 7.0
         assert cmds[2][6] == 8.0
 
     def test_repeated_s(self):
-        cmds = Icon(svg=_svg("M0 0C1 1 2 2 3 3s4 4 5 5z"), size=24)._parsed_paths[0]
+        cmds = Icon(svg=_svg("M0 0C1 1 2 2 3 3s4 4 5 5z"), size=24)._preparse_paths()[0]
         assert cmds[2][0] == 'C'
         assert cmds[2][5] == 8.0
         assert cmds[2][6] == 8.0
 
     def test_repeated_t(self):
-        cmds = Icon(svg=_svg("M0 0Q1 1 2 2t3 3 4 4z"), size=24)._parsed_paths[0]
+        cmds = Icon(svg=_svg("M0 0Q1 1 2 2t3 3 4 4z"), size=24)._preparse_paths()[0]
         all_c = all(c[0] in ('M', 'C', 'Z') for c in cmds)
         assert all_c
         assert cmds[-1] == ('Z',)
 
     def test_repeated_a(self):
-        cmds = Icon(svg=_svg("M10 10a5 5 0 0 1 10 0 5 5 0 0 1 -10 0z"), size=24)._parsed_paths[0]
+        cmds = Icon(svg=_svg("M10 10a5 5 0 0 1 10 0 5 5 0 0 1 -10 0z"), size=24)._preparse_paths()[0]
         has_two_a = sum(1 for c in cmds if c[0] == 'A') >= 2
         assert has_two_a
 
@@ -358,23 +358,23 @@ class TestIconRepeatedCommands:
 class TestIconSmoothCurveFirstCommand:
 
     def test_smooth_bezier_first_command(self):
-        cmds = Icon(svg=_svg("S4 4 5 5 6 6 7 7z"), size=24)._parsed_paths[0]
+        cmds = Icon(svg=_svg("S4 4 5 5 6 6 7 7z"), size=24)._preparse_paths()[0]
         assert cmds[0][0] == 'C'
         assert cmds[0][1] == 0.0
         assert cmds[0][2] == 0.0
 
     def test_smooth_quadratic_first_command(self):
-        cmds = Icon(svg=_svg("T3 3 4 4z"), size=24)._parsed_paths[0]
+        cmds = Icon(svg=_svg("T3 3 4 4z"), size=24)._preparse_paths()[0]
         assert cmds[0][0] == 'C'
         assert cmds[0][5] == 3.0
         assert cmds[0][6] == 3.0
 
     def test_smooth_bezier_no_prev_control_from_m(self):
-        cmds = Icon(svg=_svg("M2 2s4 4 6 6z"), size=24)._parsed_paths[0]
+        cmds = Icon(svg=_svg("M2 2s4 4 6 6z"), size=24)._preparse_paths()[0]
         assert cmds[1][0] == 'C'
 
     def test_smooth_quadratic_no_prev_control_from_m(self):
-        cmds = Icon(svg=_svg("M2 2t4 4z"), size=24)._parsed_paths[0]
+        cmds = Icon(svg=_svg("M2 2t4 4z"), size=24)._preparse_paths()[0]
         assert cmds[1][0] == 'C'
 
 
@@ -467,16 +467,18 @@ class TestIconCacheId:
     def test_cache_id_text_icon(self):
         i = Icon(text="X", size=16, color="#333")
         cid = i._cache_id()
-        assert "icon" in cid
-        assert "16" in cid
-        assert "#333" in cid
+        assert isinstance(cid, tuple)
+        assert cid[0] == "bmp"
+        assert cid[2] == 16
+        assert "#333" in str(cid)
 
     def test_cache_id_svg_icon(self):
         i = Icon(svg=_svg("M12 2z"), size=24, color="#1890ff")
         cid = i._cache_id()
-        assert "icon" in cid
-        assert "24" in cid
-        assert "#1890ff" in cid
+        assert isinstance(cid, tuple)
+        assert cid[0] == "bmp"
+        assert cid[2] == 24
+        assert "#1890ff" in str(cid)
 
     def test_cache_id_different_size_different(self):
         i1 = Icon(svg=_svg("M12 2z"), size=16, color="#333")
@@ -517,31 +519,31 @@ class TestIconSvgAttributePriority:
 class TestIconArcDecomposition:
 
     def test_arc_half_circle(self):
-        cmds = Icon(svg=_svg("M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0 -20z"), size=24)._parsed_paths[0]
+        cmds = Icon(svg=_svg("M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0 -20z"), size=24)._preparse_paths()[0]
         has_a = any(c[0] == 'A' for c in cmds)
         assert has_a
 
     def test_arc_large_arc_flag(self):
-        cmds = Icon(svg=_svg("M12 2A10 10 0 1 1 22 2z"), size=24)._parsed_paths[0]
+        cmds = Icon(svg=_svg("M12 2A10 10 0 1 1 22 2z"), size=24)._preparse_paths()[0]
         a_cmds = [c for c in cmds if c[0] == 'A']
         assert len(a_cmds) >= 1
         assert a_cmds[0][4] == 1
 
     def test_arc_sweep_flag(self):
-        cmds = Icon(svg=_svg("M12 2A10 10 0 0 0 2 12z"), size=24)._parsed_paths[0]
+        cmds = Icon(svg=_svg("M12 2A10 10 0 0 0 2 12z"), size=24)._preparse_paths()[0]
         a_cmds = [c for c in cmds if c[0] == 'A']
         assert len(a_cmds) >= 1
         assert a_cmds[0][5] == 0
 
     def test_arc_relative(self):
-        cmds = Icon(svg=_svg("M12 2a10 10 0 0 1 10 10z"), size=24)._parsed_paths[0]
+        cmds = Icon(svg=_svg("M12 2a10 10 0 0 1 10 10z"), size=24)._preparse_paths()[0]
         a_cmds = [c for c in cmds if c[0] == 'A']
         assert len(a_cmds) >= 1
         assert a_cmds[0][6] == 22.0
         assert a_cmds[0][7] == 12.0
 
     def test_arc_x_axis_rotation(self):
-        cmds = Icon(svg=_svg("M12 2A10 5 45 0 0 22 12z"), size=24)._parsed_paths[0]
+        cmds = Icon(svg=_svg("M12 2A10 5 45 0 0 22 12z"), size=24)._preparse_paths()[0]
         a_cmds = [c for c in cmds if c[0] == 'A']
         assert len(a_cmds) >= 1
         assert a_cmds[0][1] == 10.0
@@ -572,7 +574,7 @@ class TestIconTokenizerEdgeCases:
         assert tokens == ['M', '3.14', '2.718', 'z']
 
     def test_flag_detection_by_borrowing(self):
-        cmds = Icon(svg=_svg("M10 10a5 5 0 19 10 10z"), size=24)._parsed_paths[0]
+        cmds = Icon(svg=_svg("M10 10a5 5 0 19 10 10z"), size=24)._preparse_paths()[0]
         a_cmds = [c for c in cmds if c[0] == 'A']
         assert len(a_cmds) >= 1
         assert a_cmds[0][4] == 1
