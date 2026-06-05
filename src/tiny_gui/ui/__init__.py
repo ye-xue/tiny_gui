@@ -10,6 +10,7 @@ UI组件系统
 - navigation/: 导航组件（菜单、面包屑、选项卡、步骤条、分页器等）
 - feedback/: 反馈组件（消息提示、对话框、模态遮罩、文字提示、气泡卡片、抽屉、通知、警告等）
 - control_flow/: 控制流组件（Show, Match, ForEach, Visible）
+- chart/: 图表组件（折线图、柱状图、饼图）
 - window.py: 窗口组件
 """
 
@@ -54,6 +55,7 @@ from .feedback import (
     Console, ConsoleLine,
 )
 from .control_flow import Show, Match, ForEach, Visible, Disabled
+from .chart import Chart, CHART_LINE, CHART_BAR, CHART_PIE, CHART_DOUGHNUT, CHART_RADAR, CHART_POLAR_AREA, CHART_SCATTER, CHART_BUBBLE
 from .shortcuts import Shortcut, Shortcuts, Actions
 from .media_query import MediaQuery, MediaQueryData, LayoutBuilder
 
@@ -105,6 +107,11 @@ __all__ = [
 
     # 控制流组件
     'Show', 'Match', 'ForEach', 'Visible', 'Disabled',
+
+    # 图表组件
+    'Chart',
+    'CHART_LINE', 'CHART_BAR', 'CHART_PIE', 'CHART_DOUGHNUT',
+    'CHART_RADAR', 'CHART_POLAR_AREA', 'CHART_SCATTER', 'CHART_BUBBLE',
 
     # 快捷键系统
     'Shortcut', 'Shortcuts', 'Actions',
