@@ -5,6 +5,7 @@ Chart 组件完整参数测试
 import pytest
 from tiny_gui.ui import (
     Chart, BoxConstraints,
+    ChartType,
     CHART_LINE, CHART_BAR, CHART_PIE, CHART_DOUGHNUT,
     CHART_RADAR, CHART_POLAR_AREA, CHART_SCATTER, CHART_BUBBLE,
 )
@@ -14,38 +15,39 @@ from tiny_gui.ui import (
 
 class TestType:
     def test_default(self):
-        assert Chart().type == CHART_LINE
+        assert Chart().type == ChartType.LINE
 
     @pytest.mark.parametrize("t, const", [
-        ("line", CHART_LINE), ("bar", CHART_BAR),
-        ("pie", CHART_PIE), ("doughnut", CHART_DOUGHNUT),
-        ("radar", CHART_RADAR), ("polarArea", CHART_POLAR_AREA),
-        ("scatter", CHART_SCATTER), ("bubble", CHART_BUBBLE),
+        ("line", ChartType.LINE), ("bar", ChartType.BAR),
+        ("pie", ChartType.PIE), ("doughnut", ChartType.DOUGHNUT),
+        ("radar", ChartType.RADAR), ("polarArea", ChartType.POLAR_AREA),
+        ("scatter", ChartType.SCATTER), ("bubble", ChartType.BUBBLE),
     ])
     def test_all_types(self, t, const):
         c = Chart(type=t)
-        assert c.type == t
+        assert c.type == const
 
-    @pytest.mark.parametrize("t", ["line", "bar", "pie", "doughnut", "radar", "polarArea", "scatter", "bubble"])
-    def test_type_setter(self, t):
+    @pytest.mark.parametrize("t, const", [
+        ("line", ChartType.LINE), ("bar", ChartType.BAR),
+        ("pie", ChartType.PIE), ("doughnut", ChartType.DOUGHNUT),
+        ("radar", ChartType.RADAR), ("polarArea", ChartType.POLAR_AREA),
+        ("scatter", ChartType.SCATTER), ("bubble", ChartType.BUBBLE),
+    ])
+    def test_type_setter(self, t, const):
         c = Chart()
         c.type = t
-        assert c.type == t
+        assert c.type == const
 
-    @pytest.mark.parametrize("t, expected", [
-        ("line", "line"), ("bar", "bar"), ("pie", "pie"),
-        ("doughnut", "doughnut"), ("radar", "radar"),
-        ("polarArea", "polarArea"), ("scatter", "scatter"), ("bubble", "bubble"),
-    ])
-    def test_type_constants(self, t, expected):
-        """确保常量与字符串一致"""
-        consts = {
-            "line": CHART_LINE, "bar": CHART_BAR, "pie": CHART_PIE,
-            "doughnut": CHART_DOUGHNUT, "radar": CHART_RADAR,
-            "polarArea": CHART_POLAR_AREA, "scatter": CHART_SCATTER,
-            "bubble": CHART_BUBBLE,
-        }
-        assert consts[t] == expected
+    def test_type_constants(self):
+        """确保常量是 ChartType 枚举值"""
+        assert CHART_LINE == ChartType.LINE
+        assert CHART_BAR == ChartType.BAR
+        assert CHART_PIE == ChartType.PIE
+        assert CHART_DOUGHNUT == ChartType.DOUGHNUT
+        assert CHART_RADAR == ChartType.RADAR
+        assert CHART_POLAR_AREA == ChartType.POLAR_AREA
+        assert CHART_SCATTER == ChartType.SCATTER
+        assert CHART_BUBBLE == ChartType.BUBBLE
 
 
 # ==================== 2. data (简单模式) ====================

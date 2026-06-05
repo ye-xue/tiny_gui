@@ -3,14 +3,15 @@
 包含用于数据可视化的图表组件
 
 参考 Chart.js 接口设计，支持 8 种图表类型：
+    Chart(type=ChartType.LINE, data=[10, 20, 30], labels=["A", "B", "C"])
     Chart(type="line", data=[10, 20, 30], labels=["A", "B", "C"])
-    Chart(type="bar", data=[10, 20, 30], labels=["A", "B", "C"])
-    Chart(type="pie", data=[30, 20, 50], labels=["A", "B", "C"])
-    Chart(type="doughnut", data=[30, 20, 50], labels=["A", "B", "C"])
-    Chart(type="radar", data=[30, 20, 50], labels=["A", "B", "C"])
-    Chart(type="polarArea", data=[30, 20, 50], labels=["A", "B", "C"])
-    Chart(type="scatter", datasets=[{"data": [{"x": 1, "y": 2}]}])
-    Chart(type="bubble", datasets=[{"data": [{"x": 1, "y": 2, "r": 5}]}])
+    Chart(type=ChartType.BAR, data=[10, 20, 30], labels=["A", "B", "C"])
+    Chart(type=ChartType.PIE, data=[30, 20, 50], labels=["A", "B", "C"])
+    Chart(type=ChartType.DOUGHNUT, data=[30, 20, 50], labels=["A", "B", "C"])
+    Chart(type=ChartType.RADAR, data=[30, 20, 50], labels=["A", "B", "C"])
+    Chart(type=ChartType.POLAR_AREA, data=[30, 20, 50], labels=["A", "B", "C"])
+    Chart(type=ChartType.SCATTER, datasets=[{"data": [{"x": 1, "y": 2}]}])
+    Chart(type=ChartType.BUBBLE, datasets=[{"data": [{"x": 1, "y": 2, "r": 5}]}])
 """
 
 from .chart import (
@@ -18,9 +19,11 @@ from .chart import (
     CHART_LINE, CHART_BAR, CHART_PIE, CHART_DOUGHNUT,
     CHART_RADAR, CHART_POLAR_AREA, CHART_SCATTER, CHART_BUBBLE,
 )
+from ..enums import ChartType
 
 __all__ = [
     'Chart',
+    'ChartType',
     'CHART_LINE', 'CHART_BAR', 'CHART_PIE', 'CHART_DOUGHNUT',
     'CHART_RADAR', 'CHART_POLAR_AREA', 'CHART_SCATTER', 'CHART_BUBBLE',
 ]

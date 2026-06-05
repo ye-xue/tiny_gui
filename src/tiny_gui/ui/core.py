@@ -626,6 +626,10 @@ class Component:
             return value
         if isinstance(value, str):
             try:
+                return enum_class(value)
+            except (ValueError, AttributeError):
+                pass
+            try:
                 return enum_class(value.lower())
             except (ValueError, AttributeError):
                 pass

@@ -3,26 +3,31 @@ Chart 图表组件
 参考 Chart.js 的接口设计，提供统一的图表入口
 """
 import math
-from typing import Optional, List, Tuple, Dict, Any
+from typing import Optional, List, Tuple, Dict, Any, Union
 
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import EventType
 from ...theme import DesignTokens
+from ..enums import ChartType
 
 DEFAULT_COLORS = [
-    "#409EFF", "#67C23A", "#E6A23C", "#F56C6C", "#909399",
+    DesignTokens.colors.primary,   # #409EFF - 品牌蓝
+    DesignTokens.colors.success,   # #67C23A - 成功绿
+    DesignTokens.colors.warning,   # #E6A23C - 警告橙
+    DesignTokens.colors.danger,    # #F56C6C - 危险红
+    DesignTokens.colors.info,      # #909399 - 信息灰
     "#9B59B6", "#1ABC9C", "#E74C3C", "#3498DB", "#2ECC71",
 ]
 
-CHART_LINE = "line"
-CHART_BAR = "bar"
-CHART_PIE = "pie"
-CHART_DOUGHNUT = "doughnut"
-CHART_RADAR = "radar"
-CHART_POLAR_AREA = "polarArea"
-CHART_SCATTER = "scatter"
-CHART_BUBBLE = "bubble"
+CHART_LINE = ChartType.LINE
+CHART_BAR = ChartType.BAR
+CHART_PIE = ChartType.PIE
+CHART_DOUGHNUT = ChartType.DOUGHNUT
+CHART_RADAR = ChartType.RADAR
+CHART_POLAR_AREA = ChartType.POLAR_AREA
+CHART_SCATTER = ChartType.SCATTER
+CHART_BUBBLE = ChartType.BUBBLE
 
 
 class Chart(Component):
@@ -38,12 +43,12 @@ class Chart(Component):
     # ==================== 属性 ====================
 
     @property
-    def type(self) -> str:
+    def type(self) -> ChartType:
         return self._type
 
     @type.setter
-    def type(self, val: str):
-        self._type = val
+    def type(self, val: Union[ChartType, str]):
+        self._type = self.convert_enum(val, ChartType)
         self.request_layout()
 
     @property
@@ -256,7 +261,7 @@ class Chart(Component):
 
     def __init__(
         self,
-        type: str = CHART_LINE,
+        type: Union[ChartType, str] = ChartType.LINE,
         data: Optional[List] = None,
         datasets: Optional[List[Dict[str, Any]]] = None,
         labels: Optional[List[str]] = None,
@@ -283,7 +288,7 @@ class Chart(Component):
         **kwargs
     ):
         super().__init__(**kwargs)
-        self._type = type
+        self._type = self.convert_enum(type, ChartType)
         self._data = data
         self._datasets = datasets or []
         self._labels = labels or []
@@ -384,17 +389,17 @@ class Chart(Component):
         mx = mouse_data.x
         my = mouse_data.y
 
-        if self._type in (CHART_PIE, CHART_DOUGHNUT):
+        if self._type in (ChartType.PIE, ChartType.DOUGHNUT):
             self._hit_test_pie(mx, my)
-        elif self._type == CHART_BAR:
+        elif self._type == ChartType.BAR:
             self._hit_test_bar(mx, my)
-        elif self._type == CHART_RADAR:
+        elif self._type == ChartType.RADAR:
             self._hit_test_radar(mx, my)
-        elif self._type == CHART_POLAR_AREA:
+        elif self._type == ChartType.POLAR_AREA:
             self._hit_test_polar(mx, my)
-        elif self._type == CHART_SCATTER:
+        elif self._type == ChartType.SCATTER:
             self._hit_test_scatter(mx, my)
-        elif self._type == CHART_BUBBLE:
+        elif self._type == ChartType.BUBBLE:
             self._hit_test_bubble(mx, my)
         else:
             self._hit_test_line(mx, my)
@@ -477,7 +482,7 @@ class Chart(Component):
             self._hover_slice = None
             self._tooltip_visible = False
             return
-        if self._type == CHART_DOUGHNUT:
+        if self._type == ChartType.DOUGHNUT:
             inner_r = radius * self._inner_radius_ratio
             if dist < inner_r:
                 self._hover_slice = None
@@ -606,7 +611,7 @@ class Chart(Component):
     # ==================== 布局 ====================
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        if self._type in (CHART_PIE, CHART_DOUGHNUT, CHART_RADAR, CHART_POLAR_AREA):
+        if self._type in (ChartType.PIE, ChartType.DOUGHNUT, ChartType.RADAR, ChartType.POLAR_AREA):
             return (280, 280)
         return (self.DEFAULT_WIDTH, self.DEFAULT_HEIGHT)
 
@@ -632,17 +637,17 @@ class Chart(Component):
             bg_color = Color(bg_rgb[0], bg_rgb[1], bg_rgb[2], 255)
             context.draw_rectangle(Rect(self.x, self.y, self.width, self.height), fill_color=bg_color, radius=4)
 
-        if self._type in (CHART_PIE, CHART_DOUGHNUT):
+        if self._type in (ChartType.PIE, ChartType.DOUGHNUT):
             self._render_pie(context)
-        elif self._type == CHART_BAR:
+        elif self._type == ChartType.BAR:
             self._render_bar(context)
-        elif self._type == CHART_RADAR:
+        elif self._type == ChartType.RADAR:
             self._render_radar(context)
-        elif self._type == CHART_POLAR_AREA:
+        elif self._type == ChartType.POLAR_AREA:
             self._render_polar_area(context)
-        elif self._type == CHART_SCATTER:
+        elif self._type == ChartType.SCATTER:
             self._render_scatter(context)
-        elif self._type == CHART_BUBBLE:
+        elif self._type == ChartType.BUBBLE:
             self._render_bubble(context)
         else:
             self._render_line(context)
@@ -693,7 +698,7 @@ class Chart(Component):
     def _render_legend(self, context):
         if not self._datasets:
             return
-        if self._type in (CHART_PIE, CHART_DOUGHNUT, CHART_POLAR_AREA):
+        if self._type in (ChartType.PIE, ChartType.DOUGHNUT, ChartType.POLAR_AREA):
             data = self._datasets[0].get("data", []) if self._datasets else []
             items = [(self._labels[i] if i < len(self._labels) else f"#{i + 1}", self._get_slice_color(i)) for i in range(len(data))]
         else:
@@ -766,8 +771,16 @@ class Chart(Component):
                 fill_color = Color(line_rgb[0], line_rgb[1], line_rgb[2], 50)
                 path = context.create_path()
                 path.move_to(points[0][0], plot_y + plot_h)
-                for px, py in points:
-                    path.line_to(px, py)
+                if self._smooth and len(points) >= 3:
+                    path.line_to(points[0][0], points[0][1])
+                    for i in range(1, len(points)):
+                        prev = points[i - 1]
+                        curr = points[i]
+                        cpx = (prev[0] + curr[0]) / 2
+                        path.bezier_to(cpx, prev[1], cpx, curr[1], curr[0], curr[1])
+                else:
+                    for px, py in points:
+                        path.line_to(px, py)
                 path.line_to(points[-1][0], plot_y + plot_h)
                 path.close()
                 context.draw_path(path, fill_color=fill_color)
@@ -993,7 +1006,7 @@ class Chart(Component):
         radius = min(self.width, self.height) / 2 - 20
         if radius <= 0:
             return
-        is_doughnut = self._type == CHART_DOUGHNUT
+        is_doughnut = self._type == ChartType.DOUGHNUT
         start_angle = -90
         self._cached_pie_slices.clear()
         for i, val in enumerate(data):
@@ -1336,7 +1349,7 @@ class Chart(Component):
     # ==================== 工具方法 ====================
 
     def _get_plot_area(self) -> Tuple[float, float, float, float]:
-        if self._type in (CHART_PIE, CHART_DOUGHNUT, CHART_RADAR, CHART_POLAR_AREA):
+        if self._type in (ChartType.PIE, ChartType.DOUGHNUT, ChartType.RADAR, ChartType.POLAR_AREA):
             return (self.x, self.y, self.width, self.height)
         return (
             self.x + self.PADDING_LEFT,

@@ -27,6 +27,20 @@ class ComponentType(Enum):
     INFO = 'info'
 
 
+# ==================== 图表类型枚举 ====================
+
+class ChartType(Enum):
+    """图表类型枚举 - 用于 Chart 组件的类型定义"""
+    LINE = 'line'
+    BAR = 'bar'
+    PIE = 'pie'
+    DOUGHNUT = 'doughnut'
+    RADAR = 'radar'
+    POLAR_AREA = 'polarArea'
+    SCATTER = 'scatter'
+    BUBBLE = 'bubble'
+
+
 # ==================== 组件尺寸枚举 ====================
 
 class ComponentSize(Enum):

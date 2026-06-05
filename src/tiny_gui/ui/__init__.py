@@ -55,7 +55,7 @@ from .feedback import (
     Console, ConsoleLine,
 )
 from .control_flow import Show, Match, ForEach, Visible, Disabled
-from .chart import Chart, CHART_LINE, CHART_BAR, CHART_PIE, CHART_DOUGHNUT, CHART_RADAR, CHART_POLAR_AREA, CHART_SCATTER, CHART_BUBBLE
+from .chart import Chart, ChartType, CHART_LINE, CHART_BAR, CHART_PIE, CHART_DOUGHNUT, CHART_RADAR, CHART_POLAR_AREA, CHART_SCATTER, CHART_BUBBLE
 from .shortcuts import Shortcut, Shortcuts, Actions
 from .media_query import MediaQuery, MediaQueryData, LayoutBuilder
 
@@ -109,7 +109,7 @@ __all__ = [
     'Show', 'Match', 'ForEach', 'Visible', 'Disabled',
 
     # 图表组件
-    'Chart',
+    'Chart', 'ChartType',
     'CHART_LINE', 'CHART_BAR', 'CHART_PIE', 'CHART_DOUGHNUT',
     'CHART_RADAR', 'CHART_POLAR_AREA', 'CHART_SCATTER', 'CHART_BUBBLE',
 

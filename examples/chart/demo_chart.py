@@ -6,7 +6,8 @@ Chart 图表组件完整参数演示
 """
 from tiny_gui.ui import (
     Window, Column, Row, Text, SizedBox, Divider, ListView, Container,
-    Chart, CHART_LINE, CHART_BAR, CHART_PIE, CHART_DOUGHNUT,
+    Chart, ChartType,
+    CHART_LINE, CHART_BAR, CHART_PIE, CHART_DOUGHNUT,
     CHART_RADAR, CHART_POLAR_AREA, CHART_SCATTER, CHART_BUBBLE,
 )
 
