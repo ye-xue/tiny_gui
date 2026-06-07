@@ -484,21 +484,33 @@ class Component:
             self._position_dirty = False
 
     def request_layout(self):
+        """
+        ✅ Flutter风格：请求重新布局
+
+        当组件的布局属性（尺寸、边距等）发生变化时调用此方法。
+        在Flutter中，这通过markNeedsLayout()实现。
+
+        布局变化必然触发重绘，因此同时标记 _needs_layout 和请求重绘。
+        """
         window = self.get_root_window()
         if window and hasattr(window, 'wm') and hasattr(window, 'hwnd') and window.hwnd:
             if getattr(window, '_painting', False):
                 return
+            window._needs_layout = True
             window.wm.invalidate_rect(window.hwnd)
 
     def request_repaint(self):
         """
         ✅ Flutter风格：请求重绘
-        
+
         当组件的视觉状态发生变化但布局不变时调用此方法。
         在Flutter中，这通过markNeedsPaint()实现。
-        
+
+        与 request_layout 的区别：仅触发重绘，不触发布局计算。
+        适用于颜色变化、hover 状态等不影响尺寸的场景。
+
         Windows 会自动合并多次调用，在消息队列空闲时处理。
-        
+
         重要：如果在绘制周期内调用（_painting=True），跳过 invalidate_rect，
         因为绘制已经在进行中，重复 invalidate 会导致紧循环（WM_PAINT 不断产生）。
         """
@@ -506,8 +518,7 @@ class Component:
         if window and hasattr(window, 'wm') and window.hwnd:
             if getattr(window, '_painting', False):
                 return
-            # 请求 Windows 发送 WM_PAINT 消息
-            # Windows 会自动合并多个 invalidate_rect 调用，在消息队列空闲时处理
+            # 仅请求重绘，不设置 _needs_layout，避免不必要的布局计算
             window.wm.invalidate_rect(window.hwnd)
 
     def on_timer(self, timer_id: int):

@@ -124,6 +124,11 @@ class Window(Component):
         # ✅ 帧调度标志（类似Flutter的_hasScheduledFrame）
         # 防止在当前帧未完成时重复调度下一帧
         self._frame_scheduled = False
+
+        # ✅ 布局脏标记（类似Flutter的_markNeedsLayout）
+        # True = 需要重新布局，False = 仅重绘（跳过layout计算）
+        # 初始为 True，确保首次绘制时执行布局
+        self._needs_layout = True
         
         # ✅ 点击合成状态（用于生成 CLICK/DOUBLE_CLICK/TRIPLE_CLICK 事件）
         self._click_count = 0
@@ -1423,6 +1428,9 @@ class Window(Component):
                 self.height = logical_height
                 self._skip_window_resize = False
                 
+                # ✅ 窗口尺寸变化，需要重新布局
+                self._needs_layout = True
+                
                 # ✅ 通知组件层窗口尺寸变化
                 self._notify_resize(old_width, old_height, logical_width, logical_height)
             
@@ -1438,12 +1446,19 @@ class Window(Component):
                 context.clear(Color.from_rgb(*bg_color_rgb))
                 timings['clear_background'] = (time.perf_counter() - t0) * 1000
                 
-                t0 = time.perf_counter()
-                window_constraints = BoxConstraints.tight(self.width, self.height)
-                self.layout(window_constraints)
-                timings['layout'] = (time.perf_counter() - t0) * 1000
-                
-                self.update_absolute_position()
+                # ✅ 仅在布局脏标记为 True 时执行布局计算
+                # request_layout() 会设置 _needs_layout=True
+                # request_repaint() 仅触发重绘，不设置此标记
+                if self._needs_layout:
+                    t0 = time.perf_counter()
+                    window_constraints = BoxConstraints.tight(self.width, self.height)
+                    self.layout(window_constraints)
+                    self._needs_layout = False
+                    timings['layout'] = (time.perf_counter() - t0) * 1000
+                    
+                    self.update_absolute_position()
+                else:
+                    timings['layout'] = 0.0
                 
                 t0 = time.perf_counter()
                 sorted_children = self.zindex_manager.get_sorted_components()
