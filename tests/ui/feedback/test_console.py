@@ -1,0 +1,125 @@
+"""测试 Console 组件"""
+
+from tiny_gui.ui.feedback.console import Console, ConsoleLine
+from tiny_gui.ui.enums import ComponentType
+from tiny_gui.ui import Component
+
+
+# ==================== ConsoleLine ====================
+
+def test_console_line_defaults():
+    line = ConsoleLine(text="hello")
+    assert line.text == "hello"
+    assert line.type is None
+    assert line.color is None
+    assert line.bold is False
+    assert line.font_size == 13  # FONT_SIZE_SM
+
+
+def test_console_line_custom():
+    line = ConsoleLine(
+        text="warning",
+        type=ComponentType.WARNING,
+        color="#E6A23C",
+        bold=True,
+        font_size=16
+    )
+    assert line.text == "warning"
+    assert line.type == ComponentType.WARNING
+    assert line.color == "#E6A23C"
+    assert line.bold is True
+    assert line.font_size == 16
+
+
+def test_console_line_effective_color_default():
+    line = ConsoleLine(text="test")
+    color = line.effective_color_hex
+    assert color is not None
+
+
+def test_console_line_effective_color_custom():
+    line = ConsoleLine(text="test", color="#FF0000")
+    assert line.effective_color_hex == "#FF0000"
+
+
+def test_console_line_effective_color_from_type():
+    line = ConsoleLine(text="test", type=ComponentType.PRIMARY)
+    color = line.effective_color_hex
+    assert color is not None
+    assert color != "#FF0000"
+
+
+def test_console_line_effective_font():
+    font = ConsoleLine(text="test").effective_font
+    assert font is not None
+    assert font.size == 13  # FONT_SIZE_SM
+    assert font.weight == 400
+
+
+def test_console_line_effective_font_bold():
+    font = ConsoleLine(text="test", bold=True).effective_font
+    assert font.weight == 700
+
+
+# ==================== Console ====================
+
+def test_console_defaults():
+    c = Console()
+    assert c.visible is True
+
+
+def test_console_write():
+    c = Console()
+    c.write("hello")
+    assert len(c.lines) == 1
+
+
+def test_console_write_multiple():
+    c = Console()
+    c.write("line1")
+    c.write("line2")
+    c.write("line3")
+    assert len(c.lines) == 3
+
+
+def test_console_write_with_type():
+    c = Console()
+    c.write("error", type="danger")
+    assert len(c.lines) == 1
+
+
+def test_console_write_color():
+    c = Console()
+    c.write("colored", color="#FF0000")
+    assert len(c.lines) == 1
+
+
+def test_console_clear():
+    c = Console()
+    c.write("line1")
+    c.write("line2")
+    assert len(c.lines) == 2
+    c.clear()
+    assert len(c.lines) == 0
+
+
+def test_console_is_component():
+    c = Console()
+    assert isinstance(c, Component)
+
+
+# ==================== Layout ====================
+
+def test_console_get_preferred_size():
+    c = Console()
+    w, h = c.get_preferred_size()
+    assert w > 0
+    assert h > 0
+
+
+def test_console_get_preferred_size_with_content():
+    c = Console()
+    c.write("hello")
+    w, h = c.get_preferred_size()
+    assert w > 0
+    assert h > 0

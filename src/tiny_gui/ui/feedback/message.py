@@ -351,15 +351,24 @@ class Message(Component):
 
             start_x = (constraints.max_width - total_w) // 2
 
-            icon.offset_x = start_x + pad
-            icon.offset_y = current_y + pad + (total_h - pad * 2 - icon_h) // 2
+            icon.set_bounds_internal(
+                start_x + pad,
+                current_y + pad + (total_h - pad * 2 - icon_h) // 2,
+                icon_w, icon_h
+            )
 
-            content.offset_x = icon.offset_x + icon_w + gap
-            content.offset_y = current_y + pad
+            content.set_bounds_internal(
+                icon.offset_x + icon_w + gap,
+                current_y + pad,
+                content_w, content_h
+            )
 
             if close_btn:
-                close_btn.offset_x = content.offset_x + content_w + gap
-                close_btn.offset_y = current_y + pad + (total_h - pad * 2 - close_btn.height) // 2
+                close_btn.set_bounds_internal(
+                    content.offset_x + content_w + gap,
+                    current_y + pad + (total_h - pad * 2 - close_btn.height) // 2,
+                    close_btn.width, close_btn.height
+                )
 
             msg_width = total_w
             msg["_msg_width"] = msg_width

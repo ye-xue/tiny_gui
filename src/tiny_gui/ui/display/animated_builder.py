@@ -31,12 +31,12 @@ class AnimatedBuilder(Component):
     用法：
         AnimatedBuilder(
             animation=controller,
-            builder=lambda ctx, child: (
-                child.offset_x = animated_x.value
-                child.render(ctx)
-            ),
+            builder=lambda ctx, child: child.render(ctx),
             child=my_box,
         )
+    
+    注意：builder 在渲染阶段调用，不应在其中修改组件布局属性（offset_x/y、width/height 等）。
+    位置/尺寸动画应使用 AnimatedPositioned / AnimatedContainer 等布局动画组件。
     """
 
     def __init__(
