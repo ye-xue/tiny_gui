@@ -64,7 +64,7 @@ class Window(Component):
     zindex_manager: 'ZIndexManager'
     focus_manager: 'FocusManager'
     animation_manager: 'AnimationManager'
-    perf_stats: 'PerfStats'
+    perf_stats: 'Optional[PerfStats]'
     hwnd: 'Optional[Any]'
     wm: 'Optional[Any]'
     event_loop: 'Optional[Any]'
@@ -111,9 +111,8 @@ class Window(Component):
         from ..core.animation import AnimationManager
         self.animation_manager = AnimationManager(window=self)
         
-        # ✅ 初始化性能统计
-        from ..core.perf_stats import PerfStats
-        self.perf_stats = PerfStats()
+        # ✅ 性能统计（延迟创建，仅在 enable_perf_stats=True 时初始化）
+        self._enable_perf_stats = False
         
         # ✅ 自定义缩放因子（1.0 为默认大小）
         self._scale_factor = 1.0
@@ -296,8 +295,11 @@ class Window(Component):
         # ✅ 设置定时器调度器，使用本窗口的事件循环
         self.timer_manager.set_scheduler(self.event_loop.post_event)
         
-        # ✅ 保存性能统计开关
+        # ✅ 保存性能统计开关，仅在启用时创建统计实例
         self._enable_perf_stats = enable_perf_stats
+        if enable_perf_stats:
+            from ..core.perf_stats import PerfStats
+            self.perf_stats = PerfStats()
         
         # ✅ 创建窗口（使用逻辑像素大小，平台层负责 DPI 转换）
         self.hwnd = self.wm.create_window(
@@ -1519,8 +1521,7 @@ class Window(Component):
             
             if hasattr(self, 'perf_stats'):
                 self.perf_stats.record_render_frame(frame_total, timings, render_times if render_count > 0 else None)
-                if getattr(self, '_enable_perf_stats', False):
-                    self.perf_stats.print_frame_report(timings, render_times if render_count > 0 else None)
+                self.perf_stats.print_frame_report(timings, render_times if render_count > 0 else None)
         finally:
             self._painting = False
     
@@ -1618,7 +1619,7 @@ class Window(Component):
     def _on_destroy(self):
         """销毁事件"""
         # ✅ 打印性能报告（如果启用了性能统计）
-        if getattr(self, '_enable_perf_stats', False) and hasattr(self, 'perf_stats'):
+        if hasattr(self, 'perf_stats'):
             self.perf_stats.print_full_report()
         
         # ✅ 清理动画管理器
