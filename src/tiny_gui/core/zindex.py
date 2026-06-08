@@ -69,8 +69,7 @@ class ZIndexManager:
         Args:
             component: 要取消注册的组件
         """
-        if component in self._component_layers:
-            z_index = self._component_layers[component]
+        if (z_index := self._component_layers.get(component)) is not None:
             if z_index in self._layers:
                 if component in self._layers[z_index]:
                     self._layers[z_index].remove(component)
@@ -125,8 +124,7 @@ class ZIndexManager:
         Args:
             component: 要移动的组件
         """
-        if component in self._component_layers:
-            z_index = self._component_layers[component]
+        if (z_index := self._component_layers.get(component)) is not None:
             if z_index in self._layers:
                 if component in self._layers[z_index]:
                     self._layers[z_index].remove(component)
@@ -139,8 +137,7 @@ class ZIndexManager:
         Args:
             component: 要移动的组件
         """
-        if component in self._component_layers:
-            z_index = self._component_layers[component]
+        if (z_index := self._component_layers.get(component)) is not None:
             if z_index in self._layers:
                 if component in self._layers[z_index]:
                     self._layers[z_index].remove(component)

@@ -381,9 +381,7 @@ class WindowsWindowManager(IWindowManager):
         system_scale = self.get_dpi_scale(window_handle)
         
         # 获取自定义缩放因子
-        custom_scale = 1.0
-        if window_handle and window_handle in self._window_scales:
-            custom_scale = self._window_scales[window_handle]
+        custom_scale = self._window_scales.get(window_handle, 1.0) if window_handle else 1.0
         
         return system_scale * custom_scale
     
@@ -1062,8 +1060,8 @@ class WindowsWindowManager(IWindowManager):
             如果标题栏可见返回 True，否则返回 False
         """
         # 优先从缓存中获取
-        if window_handle in self._title_bar_visible:
-            return self._title_bar_visible[window_handle]
+        if (result := self._title_bar_visible.get(window_handle)) is not None:
+            return result
 
         # 默认认为标题栏可见（标准窗口样式）
         WS_CAPTION = 0x00C00000
@@ -1967,8 +1965,7 @@ class WindowsWindowManager(IWindowManager):
             
             # ✅ DefWindowProc 没有处理，说明鼠标在客户区
             # 检查是否有光标覆盖设置
-            if hwnd in self._cursor_overrides:
-                cursor_type = self._cursor_overrides[hwnd]
+            if (cursor_type := self._cursor_overrides.get(hwnd)):
                 
                 # ✅ 根据CursorType枚举加载对应的Windows光标
                 cursor_map = {

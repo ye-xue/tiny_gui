@@ -3,6 +3,7 @@ Steps 步骤条组件
 引导用户按照流程完成任务的分步导航条
 """
 
+from dataclasses import dataclass
 from typing import Optional, Callable, List, Tuple, Union
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
@@ -12,13 +13,12 @@ from ...theme import DesignTokens
 from ..enums import ComponentType, StepsDirection
 
 
+@dataclass
 class StepItem:
     """步骤项"""
-
-    def __init__(self, title: str, description: str = "", icon: str = ""):
-        self.title = title
-        self.description = description
-        self.icon = icon
+    title: str
+    description: str = ""
+    icon: str = ""
 
 
 class Steps(Component):

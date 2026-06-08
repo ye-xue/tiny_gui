@@ -9,6 +9,7 @@
 """
 
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 from enum import Enum, auto
 from typing import Callable, List, Optional
 
@@ -30,16 +31,14 @@ class ActivationReason(Enum):
     MIDDLE_CLICK = auto()    # 中键点击
 
 
+@dataclass
 class TrayMenuItem:
     """托盘菜单项"""
-
-    def __init__(self, text: str = "", callback: Optional[Callable[[], None]] = None,
-                 separator: bool = False, enabled: bool = True, checked: bool = False):
-        self.text = text
-        self.callback = callback
-        self.separator = separator
-        self.enabled = enabled
-        self.checked = checked
+    text: str = ""
+    callback: Optional[Callable[[], None]] = None
+    separator: bool = False
+    enabled: bool = True
+    checked: bool = False
 
 
 class ISystemTray(ABC):

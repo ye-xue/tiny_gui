@@ -130,14 +130,10 @@ class TimerManager:
                 current_timer_id = holder[0]
                 holder[0] = None  # 阻止 wrapper 调度下一次间隔
                 # 取消当前正在运行的底层定时器
-                if current_timer_id is not None and current_timer_id in self._timers:
-                    timer = self._timers[current_timer_id]
+                if current_timer_id is not None and (timer := self._timers.pop(current_timer_id, None)):
                     timer.cancel()
-                    del self._timers[current_timer_id]
-            elif timer_id in self._timers:
-                timer = self._timers[timer_id]
+            elif (timer := self._timers.pop(timer_id, None)):
                 timer.cancel()
-                del self._timers[timer_id]
     
     def _on_timer_expired(self, timer_id: int, callback: Callable, priority=None):
         """
@@ -150,8 +146,7 @@ class TimerManager:
         """
         # 从字典中移除已触发的定时器
         with self._lock:
-            if timer_id in self._timers:
-                del self._timers[timer_id]
+            self._timers.pop(timer_id, None)
         
         # 如果设置了调度器，将回调调度到主线程执行
         if self._scheduler_with_priority and priority is not None:

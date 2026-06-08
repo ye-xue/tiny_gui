@@ -274,8 +274,7 @@ class Component:
             self._on_z_index_changed(old, value)
 
     def _on_z_index_changed(self, old_value: Optional[int], new_value: Optional[int]):
-        root = self.get_root_window()
-        if root is None:
+        if (root := self.get_root_window()) is None:
             return
         zm = root.zindex_manager
         if old_value is not None and zm.get_z_index(self) is not None:
@@ -387,11 +386,7 @@ class Component:
         return None
 
     def request_focus(self):
-        """
-        便捷方法：直接向所属窗口请求焦点
-        """
-        window = self.get_root_window()
-        if window and hasattr(window, 'focus_manager'):
+        if (window := self.get_root_window()) and hasattr(window, 'focus_manager'):
             window.focus_manager.request_focus(self)
 
     def set_cursor(self, cursor_type: CursorType):
@@ -416,8 +411,7 @@ class Component:
         if not wm:
             return
 
-        root = self.get_root_window()
-        if root and hasattr(root, 'hwnd'):
+        if (root := self.get_root_window()) and hasattr(root, 'hwnd'):
             wm.set_cursor(root.hwnd, cursor_type)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
@@ -492,8 +486,7 @@ class Component:
 
         布局变化必然触发重绘，因此同时标记 _needs_layout 和请求重绘。
         """
-        window = self.get_root_window()
-        if window and hasattr(window, 'wm') and hasattr(window, 'hwnd') and window.hwnd:
+        if (window := self.get_root_window()) and hasattr(window, 'wm') and hasattr(window, 'hwnd') and window.hwnd:
             if getattr(window, '_painting', False):
                 return
             window._needs_layout = True
@@ -514,8 +507,7 @@ class Component:
         重要：如果在绘制周期内调用（_painting=True），跳过 invalidate_rect，
         因为绘制已经在进行中，重复 invalidate 会导致紧循环（WM_PAINT 不断产生）。
         """
-        window = self.get_root_window()
-        if window and hasattr(window, 'wm') and window.hwnd:
+        if (window := self.get_root_window()) and hasattr(window, 'wm') and window.hwnd:
             if getattr(window, '_painting', False):
                 return
             # 仅请求重绘，不设置 _needs_layout，避免不必要的布局计算
@@ -703,8 +695,7 @@ class Component:
             self.on_unmount()
             self._is_mounted = False
 
-            window = self.get_root_window()
-            if window and hasattr(window, 'focus_manager'):
+            if (window := self.get_root_window()) and hasattr(window, 'focus_manager'):
                 fm = window.focus_manager
                 if fm.get_mouse_capture() is self:
                     fm.release_mouse_capture(self)
@@ -906,19 +897,15 @@ class Component:
         if capture:
             if isinstance(event_type, Sequence):
                 for et in event_type:
-                    if et in self._capture_callbacks:
-                        del self._capture_callbacks[et]
+                    self._capture_callbacks.pop(et, None)
             else:
-                if event_type in self._capture_callbacks:
-                    del self._capture_callbacks[event_type]
+                self._capture_callbacks.pop(event_type, None)
         else:
             if isinstance(event_type, Sequence):
                 for et in event_type:
-                    if et in self._event_callbacks:
-                        del self._event_callbacks[et]
+                    self._event_callbacks.pop(et, None)
             else:
-                if event_type in self._event_callbacks:
-                    del self._event_callbacks[event_type]
+                self._event_callbacks.pop(event_type, None)
 
     def find_component_at(self, x: float, y: float) -> Optional['Component']:
         if not self.visible or not self.contains_point(x, y):

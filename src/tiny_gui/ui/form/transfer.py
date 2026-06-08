@@ -3,6 +3,7 @@ Transfer 穿梭框组件
 双栏穿梭选择框
 """
 
+from dataclasses import dataclass
 from typing import Optional, Callable, List, Tuple, Union, Any
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
@@ -12,13 +13,12 @@ from ...theme import DesignTokens
 from ..display.icons import Right, Left
 
 
+@dataclass
 class TransferItem:
     """穿梭框数据项"""
-
-    def __init__(self, key: str, label: str, disabled: bool = False):
-        self.key = key
-        self.label = label
-        self.disabled = disabled
+    key: str
+    label: str
+    disabled: bool = False
 
 
 class Transfer(Component):

@@ -3,6 +3,7 @@ Tabs 选项卡组件
 支持多个标签页切换
 """
 
+from dataclasses import dataclass
 from typing import Optional, Callable, List, Tuple, Union, Any
 from ..core import Component, BoxConstraints
 from ..display import Text
@@ -11,13 +12,12 @@ from ...platform.rendering import IGraphicsContext, Color, Rect
 from ...theme import DesignTokens
 
 
+@dataclass
 class TabItem:
     """选项卡项"""
-
-    def __init__(self, label: str, child: Component = None, disabled: bool = False):
-        self.label = label
-        self.child = child
-        self.disabled = disabled
+    label: str
+    child: Component = None
+    disabled: bool = False
 
 
 class _TabTitle(Component):

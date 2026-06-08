@@ -417,7 +417,7 @@ class Chart(Component):
         best = None
         best_dist = hit_radius
         for (si, pi), (px, py) in self._cached_points.items():
-            dist = math.sqrt((local_x - px) ** 2 + (local_y - py) ** 2)
+            dist = math.dist((local_x, local_y), (px, py))
             if dist < best_dist:
                 best_dist = dist
                 best = (si, pi)
@@ -476,7 +476,7 @@ class Chart(Component):
     def _hit_test_pie(self, mx, my):
         cx = self.x + self.width / 2
         cy = self.y + self.height / 2
-        dist = math.sqrt((mx - cx) ** 2 + (my - cy) ** 2)
+        dist = math.dist((mx, my), (cx, cy))
         radius = min(self.width, self.height) / 2 - 20
         if dist > radius:
             self._hover_slice = None
@@ -518,7 +518,7 @@ class Chart(Component):
         best = None
         best_dist = hit_radius
         for (si, pi), (px, py) in self._cached_radar_points.items():
-            dist = math.sqrt((local_x - px) ** 2 + (local_y - py) ** 2)
+            dist = math.dist((local_x, local_y), (px, py))
             if dist < best_dist:
                 best_dist = dist
                 best = (si, pi)
@@ -553,7 +553,7 @@ class Chart(Component):
         best = None
         best_dist = hit_radius
         for (si, pi), (px, py) in self._cached_scatter_points.items():
-            dist = math.sqrt((local_x - px) ** 2 + (local_y - py) ** 2)
+            dist = math.dist((local_x, local_y), (px, py))
             if dist < best_dist:
                 best_dist = dist
                 best = (si, pi)
@@ -582,7 +582,7 @@ class Chart(Component):
     def _hit_test_bubble(self, local_x, local_y):
         best = None
         for (si, pi), (px, py, br) in self._cached_bubble_points.items():
-            dist = math.sqrt((local_x - px) ** 2 + (local_y - py) ** 2)
+            dist = math.dist((local_x, local_y), (px, py))
             if dist <= br:
                 best = (si, pi)
                 break

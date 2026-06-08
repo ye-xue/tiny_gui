@@ -26,6 +26,7 @@ class Text(Component):
         # ✅ 清除测量缓存和分行缓存，确保下次重新测量
         self._measured_size = None
         self._lines = []
+        self._line_prefix_sums = [0]
         self.request_layout()  # ← 已包含 _trigger_repaint()
 
     @property
@@ -47,6 +48,7 @@ class Text(Component):
         self._font_size = value
         self._measured_size = None
         self._lines = []
+        self._line_prefix_sums = [0]
         self.request_layout()
 
     @property
@@ -115,6 +117,7 @@ class Text(Component):
 
         self._measured_size = None
         self._lines = []
+        self._line_prefix_sums = [0]
         self.selectable = selectable
         self.color = color
 
@@ -182,6 +185,7 @@ class Text(Component):
                     self._lines = self._wrap_text_with_renderer(
                         window.renderer, text_str, max_content_width
                     )
+                    self._update_line_prefix_sums()
                     
                     # 测量每一行的宽度，取最大值
                     max_line_width = 0
@@ -200,6 +204,7 @@ class Text(Component):
                     ) + padding_y * 2
                 else:
                     self._lines = text_str.split('\n')
+                    self._update_line_prefix_sums()
                     max_line_width = 0
                     total_height = 0
                     for line in self._lines:
@@ -219,10 +224,12 @@ class Text(Component):
                 traceback.print_exc()
                 measured_width, measured_height = self._get_estimated_size()
                 self._lines = text_str.split('\n')
+                self._update_line_prefix_sums()
         else:
             # 没有窗口或渲染器，使用估算值
             measured_width, measured_height = self._get_estimated_size()
             self._lines = text_str.split('\n')
+            self._update_line_prefix_sums()
         
         # 根据约束调整尺寸
         final_width = min(measured_width, constraints.max_width) if constraints.max_width != float(
@@ -363,6 +370,12 @@ class Text(Component):
         width = max(self._font_size, estimated_width)
         height = self._font_size + 6
         return (float(width), float(height))
+
+    def _update_line_prefix_sums(self):
+        prefix_sums = [0]
+        for line in self._lines:
+            prefix_sums.append(prefix_sums[-1] + len(line))
+        self._line_prefix_sums = prefix_sums
 
     def _wrap_text(self, text_str: str, context: 'IGraphicsContext', max_width: float) -> list:
         """
@@ -541,7 +554,7 @@ class Text(Component):
             # 如果点击位置在文本开始之前
             if click_offset <= 0:
                 # 返回该行的第一个字符的全局索引
-                global_pos = sum(len(line) for line in self._lines[:clicked_line_idx])
+                global_pos = self._line_prefix_sums[clicked_line_idx]
             else:
                 # ✅ 使用累积宽度测量，O(n) 替代 O(n²)
                 context = renderer.create_measure_context(parent.hwnd)
@@ -551,7 +564,7 @@ class Text(Component):
                     renderer.release_measure_context(parent.hwnd, context)
                 if not widths:
                     widths = [0.0] * (len(clicked_line) + 1)
-                global_pos = sum(len(line) for line in self._lines[:clicked_line_idx + 1])
+                global_pos = self._line_prefix_sums[clicked_line_idx + 1]
                 for i in range(len(clicked_line) + 1):
                     width = widths[i]
                     if i < len(clicked_line):
@@ -562,14 +575,14 @@ class Text(Component):
                     char_mid = (width + next_width) / 2
 
                     if click_offset < width:
-                        global_pos = sum(len(line) for line in self._lines[:clicked_line_idx]) + i
+                        global_pos = self._line_prefix_sums[clicked_line_idx] + i
                         break
 
                     if click_offset <= next_width:
                         if click_offset < char_mid:
-                            global_pos = sum(len(line) for line in self._lines[:clicked_line_idx]) + i
+                            global_pos = self._line_prefix_sums[clicked_line_idx] + i
                         else:
-                            global_pos = sum(len(line) for line in self._lines[:clicked_line_idx]) + i + 1
+                            global_pos = self._line_prefix_sums[clicked_line_idx] + i + 1
                         break
 
         # ✅ 将光标位置对齐到字形簇边界，避免落在 emoji 序列中间

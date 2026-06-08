@@ -161,8 +161,8 @@ class ListView(Component):
         self.request_layout()
 
     def _get_item_height(self, index: int) -> float:
-        if index in self._height_cache:
-            return self._height_cache[index]
+        if (cached := self._height_cache.get(index)) is not None:
+            return cached
         return self._estimated_item_height
 
     def _calculate_total_height(self) -> float:

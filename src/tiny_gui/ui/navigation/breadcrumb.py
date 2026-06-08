@@ -3,6 +3,7 @@ Breadcrumb 面包屑导航组件
 显示当前页面的路径层级（组合式架构）
 """
 
+from dataclasses import dataclass
 from typing import Optional, Callable, List, Tuple, Union
 from ..core import Component, BoxConstraints
 from ..layouts import Row, Container
@@ -10,12 +11,11 @@ from ..display import Text
 from ...theme import DesignTokens
 
 
+@dataclass
 class BreadcrumbItem:
     """面包屑项"""
-
-    def __init__(self, text: str, path: str = None):
-        self.text = text
-        self.path = path
+    text: str
+    path: str = None
 
 
 class Breadcrumb(Component):

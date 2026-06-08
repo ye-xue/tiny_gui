@@ -65,9 +65,7 @@ class ForEach(Component):
                 for item in items:
                     item_key = self._key_fn(item) if self._key_fn else id(item)
 
-                    if item_key in self._item_map:
-                        child = self._item_map[item_key]
-                    else:
+                    if (child := self._item_map.get(item_key)) is None:
                         child = self._render_fn(item)
                         child.parent = self
                         if hasattr(child, 'mount'):

@@ -3,6 +3,7 @@ Collapse 折叠面板组件
 通过折叠/展开内容区域来节省空间
 """
 
+from dataclasses import dataclass
 from typing import Optional, Callable, List, Tuple, Union
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
@@ -10,14 +11,14 @@ from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
 from ...theme import DesignTokens
 from .icons import Right, Down
+
+@dataclass
 class CollapseItem:
     """折叠面板项"""
-
-    def __init__(self, title: str, child: Component = None, disabled: bool = False):
-        self.title = title
-        self.child = child
-        self.disabled = disabled
-        self.expanded = False
+    title: str
+    child: Component = None
+    disabled: bool = False
+    expanded: bool = False
 
 
 class Collapse(Component):
