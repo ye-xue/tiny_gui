@@ -5,6 +5,7 @@ Windows GDI 字体回退 (Font Fallback) 工具
 跨平台的文本簇处理函数已移至 text_utils.py
 """
 import ctypes
+from functools import lru_cache
 from ctypes import wintypes, windll, byref, c_void_p
 
 from .rendering import Font, DEFAULT_FALLBACK_FAMILIES
@@ -21,6 +22,9 @@ gdi32 = windll.gdi32
 _glyph_cache = {}
 _fallback_hfont_cache = {}
 _screen_dc_for_glyph = None
+
+# _split_text_by_font() 使用 @lru_cache 提供完整结果缓存
+# 对静态文本（按钮标签、tab 标题等）一次 fallback，后续 O(1) 命中
 
 
 def _get_screen_dc():
@@ -92,6 +96,7 @@ def _get_fallback_chain(font: Font) -> tuple:
     return DEFAULT_FALLBACK_FAMILIES
 
 
+@lru_cache(maxsize=512)
 def _split_text_by_font(text: str, font: Font) -> list:
     if not text:
         return []
@@ -151,6 +156,7 @@ def _split_text_by_font(text: str, font: Font) -> list:
 def _cleanup_glyph_cache():
     global _glyph_cache, _fallback_hfont_cache, _screen_dc_for_glyph
     _glyph_cache.clear()
+    _split_text_by_font.cache_clear()
     for hfont in _fallback_hfont_cache.values():
         if hfont:
             gdi32.DeleteObject(c_void_p(hfont))

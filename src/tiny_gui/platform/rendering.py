@@ -114,6 +114,10 @@ class Font:
                 self.underline == other.underline and self.strikeout == other.strikeout and
                 self.fallback_families == other.fallback_families)
 
+    def __hash__(self):
+        return hash((self.family, self.size, self.weight, self.italic,
+                     self.underline, self.strikeout, self.fallback_families))
+
 
 class IGraphicsContext(ABC):
     """图形上下文抽象接口
