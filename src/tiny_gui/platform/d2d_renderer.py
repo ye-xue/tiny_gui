@@ -39,9 +39,23 @@ from .rendering import (
 from .windows_font_fallback import _split_text_by_font
 from ..libs.lru_cache import LruCache
 
-# ==================== 全局文本测量缓存 ====================
-# Flutter Paragraph Cache 模式：相同 (text, font) 的测量结果缓存，
-# 避免重复的 DirectWrite text layout 创建和 HarfBuzz shaping
+# ==================== 全局常量 ====================
+_WIN81_PLUS = sys.getwindowsversion()[:2] >= (6, 3)
+
+# DWrite font weight 映射表（缓存 int→DWRITE_FONT_WEIGHT 转换）
+# key: font.weight, value: DWRITE_FONT_WEIGHT_xxx
+_DWRITE_WEIGHT_MAP = {
+    w: (
+        400 if w < 500 else
+        500 if w < 600 else
+        600 if w < 700 else
+        700 if w < 900 else
+        900
+    )
+    for w in range(0, 1001)
+}
+
+# ==================== 文本测量缓存 ====================
 _MEASURE_CACHE_MAX = 2048
 _measure_cache = LruCache(max_size=_MEASURE_CACHE_MAX)
 
@@ -1046,6 +1060,7 @@ class D2DPath(Path):
 
     def __init__(self, custom_scale=1.0):
         self._custom_scale = custom_scale
+        self._scale = custom_scale
         self._geometry = None
         self._sink = None
         self._figure_open = False
@@ -1066,14 +1081,14 @@ class D2DPath(Path):
         d2d_sink_set_fill_mode(self._sink, D2D1_FILL_MODE_WINDING)
 
     def _s(self, value):
-        return value * self._custom_scale
+        return value * self._scale
 
     def move_to(self, x: float, y: float):
         if self._figure_open:
             d2d_sink_end_figure(self._sink, D2D1_FIGURE_END_OPEN)
         self._current_x = x
         self._current_y = y
-        d2d_sink_begin_figure(self._sink, D2D1_POINT_2F(self._s(x), self._s(y)), D2D1_FIGURE_BEGIN_FILLED)
+        d2d_sink_begin_figure(self._sink, D2D1_POINT_2F(x * self._scale, y * self._scale), D2D1_FIGURE_BEGIN_FILLED)
         self._figure_open = True
 
     def line_to(self, x: float, y: float):
@@ -1082,7 +1097,7 @@ class D2DPath(Path):
             return
         self._current_x = x
         self._current_y = y
-        d2d_sink_add_line(self._sink, D2D1_POINT_2F(self._s(x), self._s(y)))
+        d2d_sink_add_line(self._sink, D2D1_POINT_2F(x * self._scale, y * self._scale))
 
     def arc_to(self, rect: Rect, start_angle: float, sweep_angle: float):
         cx = rect.x + rect.width / 2
@@ -1106,9 +1121,10 @@ class D2DPath(Path):
         sweep_dir = D2D1_SWEEP_DIRECTION_CLOCKWISE if sweep_angle > 0 else D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE
         arc_sz = D2D1_ARC_SIZE_LARGE if abs(sweep_angle) > 180 else D2D1_ARC_SIZE_SMALL
 
+        s = self._scale
         d2d_sink_add_arc(self._sink, D2D1_ARC_SEGMENT(
-            D2D1_POINT_2F(self._s(end_x), self._s(end_y)),
-            D2D1_SIZE_F(self._s(rx), self._s(ry)),
+            D2D1_POINT_2F(end_x * s, end_y * s),
+            D2D1_SIZE_F(rx * s, ry * s),
             0.0,
             sweep_dir,
             arc_sz
@@ -1121,10 +1137,11 @@ class D2DPath(Path):
                  end_x: float, end_y: float):
         if not self._figure_open:
             self.move_to(control1_x, control1_y)
+        s = self._scale
         d2d_sink_add_bezier(self._sink, D2D1_BEZIER_SEGMENT(
-            D2D1_POINT_2F(self._s(control1_x), self._s(control1_y)),
-            D2D1_POINT_2F(self._s(control2_x), self._s(control2_y)),
-            D2D1_POINT_2F(self._s(end_x), self._s(end_y)),
+            D2D1_POINT_2F(control1_x * s, control1_y * s),
+            D2D1_POINT_2F(control2_x * s, control2_y * s),
+            D2D1_POINT_2F(end_x * s, end_y * s),
         ))
         self._current_x = end_x
         self._current_y = end_y
@@ -1133,24 +1150,25 @@ class D2DPath(Path):
         if radius > 0:
             self.move_to(rect.x + radius, rect.y)
             self.line_to(rect.x + rect.width - radius, rect.y)
+            s = self._scale
             d2d_sink_add_arc(self._sink, D2D1_ARC_SEGMENT(
-                D2D1_POINT_2F(self._s(rect.x + rect.width), self._s(rect.y + radius)),
-                D2D1_SIZE_F(self._s(radius), self._s(radius)), 90.0,
+                D2D1_POINT_2F((rect.x + rect.width) * s, (rect.y + radius) * s),
+                D2D1_SIZE_F(radius * s, radius * s), 90.0,
                 D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL))
             self.line_to(rect.x + rect.width, rect.y + rect.height - radius)
             d2d_sink_add_arc(self._sink, D2D1_ARC_SEGMENT(
-                D2D1_POINT_2F(self._s(rect.x + rect.width - radius), self._s(rect.y + rect.height)),
-                D2D1_SIZE_F(self._s(radius), self._s(radius)), 90.0,
+                D2D1_POINT_2F((rect.x + rect.width - radius) * s, (rect.y + rect.height) * s),
+                D2D1_SIZE_F(radius * s, radius * s), 90.0,
                 D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL))
             self.line_to(rect.x + radius, rect.y + rect.height)
             d2d_sink_add_arc(self._sink, D2D1_ARC_SEGMENT(
-                D2D1_POINT_2F(self._s(rect.x), self._s(rect.y + rect.height - radius)),
-                D2D1_SIZE_F(self._s(radius), self._s(radius)), 90.0,
+                D2D1_POINT_2F(rect.x * s, (rect.y + rect.height - radius) * s),
+                D2D1_SIZE_F(radius * s, radius * s), 90.0,
                 D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL))
             self.line_to(rect.x, rect.y + radius)
             d2d_sink_add_arc(self._sink, D2D1_ARC_SEGMENT(
-                D2D1_POINT_2F(self._s(rect.x + radius), self._s(rect.y)),
-                D2D1_SIZE_F(self._s(radius), self._s(radius)), 90.0,
+                D2D1_POINT_2F((rect.x + radius) * s, rect.y * s),
+                D2D1_SIZE_F(radius * s, radius * s), 90.0,
                 D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL))
         else:
             self.move_to(rect.x, rect.y)
@@ -1280,6 +1298,7 @@ class D2DGraphicsContext(IGraphicsContext):
         self.render_target = render_target
         self.dpi_scale = dpi_scale
         self._custom_scale = custom_scale
+        self._scale = custom_scale
         self.window_handle = window_handle
         self.width = width
         self.height = height
@@ -1298,12 +1317,13 @@ class D2DGraphicsContext(IGraphicsContext):
             d2d_rt_set_text_antialias_mode(self.render_target, D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE)
 
     def _s(self, value: float) -> float:
-        return value * self._custom_scale
+        return value * self._scale
 
     def _to_d2d_rect(self, rect) -> D2D1_RECT_F:
+        s = self._scale
         return D2D1_RECT_F(
-            self._s(rect.x), self._s(rect.y),
-            self._s(rect.x + rect.width), self._s(rect.y + rect.height)
+            rect.x * s, rect.y * s,
+            (rect.x + rect.width) * s, (rect.y + rect.height) * s
         )
 
     def _color_to_d2d(self, color: Color) -> D2D1_COLOR_F:
@@ -1331,18 +1351,7 @@ class D2DGraphicsContext(IGraphicsContext):
         if existing is not None:
             return existing
 
-        weight = font.weight
-        if weight < 100:
-            weight = DWRITE_FONT_WEIGHT_NORMAL
-        elif weight >= 900:
-            weight = DWRITE_FONT_WEIGHT_BLACK
-        elif weight >= 700:
-            weight = DWRITE_FONT_WEIGHT_BOLD
-        elif weight >= 600:
-            weight = DWRITE_FONT_WEIGHT_SEMI_BOLD
-        elif weight >= 500:
-            weight = DWRITE_FONT_WEIGHT_MEDIUM
-
+        weight = _DWRITE_WEIGHT_MAP.get(font.weight, DWRITE_FONT_WEIGHT_NORMAL)
         style = DWRITE_FONT_STYLE_ITALIC if font.italic else DWRITE_FONT_STYLE_NORMAL
 
         text_format = c_void_p()
@@ -1447,22 +1456,19 @@ class D2DGraphicsContext(IGraphicsContext):
                                      self._s(border_width), stroke)
 
     def draw_text(self, text: str, rect: Rect, font: Font, color: Color):
-        """绘制文本（使用 DirectWrite TextLayout + DrawTextLayout，支持字体回退）
-
-        Flutter-like 方法：创建 TextLayout → 测量 → 竖直居中 → DrawTextLayout
-        与 Flutter 的 Paragraph.layout() + Paragraph.paint() 模式对应
-        """
+        """绘制文本（使用 DirectWrite TextLayout + DrawTextLayout，支持字体回退）"""
         if not text or not self.render_target:
             return
 
         segments = _split_text_by_font(text, font)
         brush = self._get_solid_brush(color)
+        s = self._scale
 
-        x = self._s(rect.left)
-        max_x = self._s(rect.x + rect.width)
-        target_h = self._s(rect.height)
+        x = rect.left * s
+        max_x = (rect.x + rect.width) * s
+        target_h = rect.height * s
 
-        scaled_font = Font(size=font.size * self._custom_scale,
+        scaled_font = Font(size=font.size * s,
                           weight=font.weight, italic=font.italic,
                           family=font.family)
 
@@ -1485,10 +1491,9 @@ class D2DGraphicsContext(IGraphicsContext):
                 layout_w = metrics.widthIncludingTrailingWhitespace
                 layout_h = metrics.height
 
-                origin_y = self._s(rect.top) + (target_h - layout_h) / 2.0
+                origin_y = rect.top * s + (target_h - layout_h) / 2.0
 
-                # ENABLE_COLOR_FONT 仅 Win8.1+ 支持，Win7 上使用会导致 E_INVALIDARG
-                text_options = D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT if sys.getwindowsversion()[:2] >= (6, 3) else 0
+                text_options = D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT if _WIN81_PLUS else 0
                 d2d_rt_draw_text_layout(
                     self.render_target,
                     D2D1_POINT_2F(x, origin_y),
@@ -1583,10 +1588,11 @@ class D2DGraphicsContext(IGraphicsContext):
                     border_color: Optional[Color] = None):
         if not self.render_target:
             return
-        cx = self._s(rect.x + rect.width / 2)
-        cy = self._s(rect.y + rect.height / 2)
-        rx = self._s(rect.width / 2)
-        ry = self._s(rect.height / 2)
+        s = self._scale
+        cx = (rect.x + rect.width / 2) * s
+        cy = (rect.y + rect.height / 2) * s
+        rx = (rect.width / 2) * s
+        ry = (rect.height / 2) * s
 
         if fill_color:
             brush = self._get_solid_brush(fill_color)
@@ -1599,8 +1605,9 @@ class D2DGraphicsContext(IGraphicsContext):
                 color: Color, width: float = 1.0):
         if not self.render_target:
             return
-        sw = self._s(rect.width)
-        sh = self._s(rect.height)
+        s = self._scale
+        sw = rect.width * s
+        sh = rect.height * s
         cache_key = ('arc', round(sw, 1), round(sh, 1), round(sweep_angle, 1))
         geometry = self._bitmap_cache.get(cache_key)
         if geometry is None:
@@ -1632,12 +1639,13 @@ class D2DGraphicsContext(IGraphicsContext):
                  color: Color, width: float = 1.0):
         if not self.render_target:
             return
+        s = self._scale
         brush = self._get_solid_brush(color)
         stroke = self._get_round_stroke_style()
         d2d_rt_draw_line(self.render_target,
-                        D2D1_POINT_2F(self._s(x1), self._s(y1)),
-                        D2D1_POINT_2F(self._s(x2), self._s(y2)),
-                        brush, self._s(width), stroke)
+                        D2D1_POINT_2F(x1 * s, y1 * s),
+                        D2D1_POINT_2F(x2 * s, y2 * s),
+                        brush, width * s, stroke)
 
     def save(self):
         state = {
@@ -1660,8 +1668,9 @@ class D2DGraphicsContext(IGraphicsContext):
     def clip_rect(self, x: float, y: float, width: float, height: float):
         if not self.render_target:
             return
-        d2d_rect = D2D1_RECT_F(self._s(x), self._s(y),
-                               self._s(x + width), self._s(y + height))
+        s = self._scale
+        d2d_rect = D2D1_RECT_F(x * s, y * s,
+                               (x + width) * s, (y + height) * s)
         d2d_rt_push_clip(self.render_target, d2d_rect, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE)
         self._clip_stack.append(True)
 
@@ -1856,8 +1865,9 @@ class D2DGraphicsContext(IGraphicsContext):
         rad = math.radians(angle)
         cos_a = math.cos(rad)
         sin_a = math.sin(rad)
-        cx = self._s(center_x)
-        cy = self._s(center_y)
+        s = self._scale
+        cx = center_x * s
+        cy = center_y * s
         tx = cx * (1 - cos_a) + cy * sin_a
         ty = cy * (1 - cos_a) - cx * sin_a
         m = d2d_rt_get_transform(self.render_target)
@@ -1874,8 +1884,9 @@ class D2DGraphicsContext(IGraphicsContext):
     def translate(self, dx: float, dy: float):
         if not self.render_target:
             return
-        sx = self._s(dx)
-        sy = self._s(dy)
+        s = self._scale
+        sx = dx * s
+        sy = dy * s
         m = d2d_rt_get_transform(self.render_target)
         matrix = D2D1_MATRIX_3X2_F(
             m._11, m._12,
@@ -2130,19 +2141,7 @@ class D2DRenderer(IRenderer):
             return D2DGraphicsContext(None, 1.0, window_handle, 0, 0,
                                      bitmap_cache=self._bitmap_cache)
 
-        try:
-            dpi = user32.GetDpiForWindow(window_handle)
-            system_dpi_scale = dpi / 96.0
-        except Exception:
-            # Win7 回退：使用 GetDeviceCaps 获取真实 DPI
-            # 注意：不能用 hdc 变量名，否则会覆盖 BeginPaint 返回的 HDC
-            screen_hdc = user32.GetDC(None)
-            try:
-                dpi = gdi32.GetDeviceCaps(screen_hdc, 88)  # LOGPIXELSX
-                system_dpi_scale = dpi / 96.0 if dpi > 0 else 1.0
-            finally:
-                user32.ReleaseDC(None, screen_hdc)
-
+        system_dpi_scale = self._get_system_dpi_scale(window_handle)
         custom_scale = self._window_scales.get(window_handle, 1.0)
         final_scale = system_dpi_scale * custom_scale
 
@@ -2271,19 +2270,22 @@ class D2DRenderer(IRenderer):
         if window_handle in self._rt_software:
             del self._rt_software[window_handle]
 
+    @staticmethod
+    def _get_system_dpi_scale(window_handle):
+        try:
+            dpi = user32.GetDpiForWindow(window_handle)
+            return dpi / 96.0
+        except Exception:
+            screen_hdc = user32.GetDC(None)
+            try:
+                dpi = gdi32.GetDeviceCaps(screen_hdc, 88)
+                return dpi / 96.0 if dpi > 0 else 1.0
+            finally:
+                user32.ReleaseDC(None, screen_hdc)
+
     def create_measure_context(self, window_handle) -> IGraphicsContext:
         if window_handle in self._render_targets:
-            try:
-                dpi = user32.GetDpiForWindow(window_handle)
-                system_dpi_scale = dpi / 96.0
-            except Exception:
-                # Win7 回退：使用 GetDeviceCaps 获取真实 DPI
-                hdc = user32.GetDC(None)
-                try:
-                    dpi = gdi32.GetDeviceCaps(hdc, 88)  # LOGPIXELSX
-                    system_dpi_scale = dpi / 96.0 if dpi > 0 else 1.0
-                finally:
-                    user32.ReleaseDC(None, hdc)
+            system_dpi_scale = self._get_system_dpi_scale(window_handle)
             custom_scale = self._window_scales.get(window_handle, 1.0)
             final_scale = system_dpi_scale * custom_scale
             return D2DGraphicsContext(self._render_targets[window_handle],

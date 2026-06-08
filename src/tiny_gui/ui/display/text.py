@@ -543,18 +543,21 @@ class Text(Component):
                 # 返回该行的第一个字符的全局索引
                 global_pos = sum(len(line) for line in self._lines[:clicked_line_idx])
             else:
-                # ✅ 使用前缀文本测量，确保与渲染一致
-                # 遍历每个字符位置，找到点击位置落在哪个字符内部
+                # ✅ 使用累积宽度测量，O(n) 替代 O(n²)
+                context = renderer.create_measure_context(parent.hwnd)
+                try:
+                    widths = context.measure_text_cumulative(clicked_line, font)
+                finally:
+                    renderer.release_measure_context(parent.hwnd, context)
+                if not widths:
+                    widths = [0.0] * (len(clicked_line) + 1)
                 global_pos = sum(len(line) for line in self._lines[:clicked_line_idx + 1])
                 for i in range(len(clicked_line) + 1):
-                    prefix = clicked_line[:i]
-                    width = renderer.measure_text(prefix, font)[0]
-
+                    width = widths[i]
                     if i < len(clicked_line):
-                        next_prefix = clicked_line[:i + 1]
-                        next_width = renderer.measure_text(next_prefix, font)[0]
+                        next_width = widths[i + 1]
                     else:
-                        next_width = width + 10  # 超出最后一个字符
+                        next_width = width + 10
 
                     char_mid = (width + next_width) / 2
 

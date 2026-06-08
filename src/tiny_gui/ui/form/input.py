@@ -1274,14 +1274,13 @@ class Input(Component):
                 if click_offset <= 0:
                     raw_pos = wl['char_start']
                 else:
-                    accumulated_width = 0
                     raw_pos = wl['char_end']
-                    for char_index, char in enumerate(line_text):
-                        char_width, _ = context.measure_text(char, font)
-                        if accumulated_width + char_width / 2 > click_offset:
+                    widths = context.measure_text_cumulative(line_text, font)
+                    for char_index in range(len(line_text)):
+                        char_mid = (widths[char_index] + widths[char_index + 1]) / 2
+                        if click_offset < char_mid:
                             raw_pos = wl['char_start'] + char_index
                             break
-                        accumulated_width += char_width
 
                 # ✅ 对齐到簇边界
                 boundaries = get_cluster_boundaries(full_text)

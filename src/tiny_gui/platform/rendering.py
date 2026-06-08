@@ -18,6 +18,8 @@ class Rect:
     具体实现层负责转换为平台所需的整数类型。
     """
 
+    __slots__ = ('x', 'y', 'width', 'height')
+
     def __init__(self, x: float, y: float, width: float, height: float):
         self.x = x
         self.y = y
@@ -49,6 +51,8 @@ class Rect:
 
 class Color:
     """颜色"""
+
+    __slots__ = ('r', 'g', 'b', 'a')
 
     def __init__(self, r: int, g: int, b: int, a: int = 255):
         self.r = r  # 0-255
@@ -93,6 +97,8 @@ DEFAULT_FALLBACK_FAMILIES = (
 
 class Font:
     """字体"""
+
+    __slots__ = ('family', 'size', 'weight', 'italic', 'underline', 'strikeout', 'fallback_families')
 
     def __init__(self, family: str = "Microsoft YaHei", size: int = 14,
                  weight: int = 400, italic: bool = False,
