@@ -33,6 +33,27 @@ def test_rect_not_equals_non_rect():
     assert Rect(0, 0, 10, 10).__eq__("not_a_rect") is NotImplemented
 
 
+def test_rect_float_edges():
+    """预计算的 right/bottom 在浮点数坐标下正确"""
+    r = Rect(10.5, 20.3, 100.7, 50.9)
+    assert r.right == 10.5 + 100.7
+    assert r.bottom == 20.3 + 50.9
+
+
+def test_rect_zero_size():
+    """零宽高矩形的 right/bottom 等于 x/y"""
+    r = Rect(5, 10, 0, 0)
+    assert r.right == 5
+    assert r.bottom == 10
+
+
+def test_rect_negative_coords():
+    """负坐标下 right/bottom 仍正确"""
+    r = Rect(-10, -20, 100, 50)
+    assert r.right == 90
+    assert r.bottom == 30
+
+
 # ==================== Color ====================
 
 def test_color_creation():
@@ -129,3 +150,20 @@ def test_igraphics_context_is_abstract():
     import pytest
     with pytest.raises(TypeError):
         IGraphicsContext()
+
+
+# ==================== @final 装饰器测试 ====================
+
+def test_rect_is_final():
+    """Rect 标记为 @final（类型检查器层面禁止继承）"""
+    assert getattr(Rect, '__final__', False) is True
+
+
+def test_color_is_final():
+    """Color 标记为 @final"""
+    assert getattr(Color, '__final__', False) is True
+
+
+def test_font_is_final():
+    """Font 标记为 @final"""
+    assert getattr(Font, '__final__', False) is True

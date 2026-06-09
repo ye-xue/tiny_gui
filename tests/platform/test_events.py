@@ -1,5 +1,7 @@
 """测试事件系统"""
 
+import pytest
+
 from tiny_gui.platform.events import (
     Event, EventType, MouseEvent, KeyEvent, WindowEvent,
     FocusEvent, ScrollEvent, PaintEvent, CustomEvent,
@@ -253,3 +255,15 @@ def test_scroll_event_type():
     assert event.type == EventType.SCROLL
     assert event.scroll.scroll_offset == 50.0
     assert event.get_data() is scroll
+
+
+# ==================== @final 装饰器测试 ====================
+
+def test_mouse_event_is_final():
+    """MouseEvent 标记为 @final（类型检查器层面禁止继承）"""
+    assert getattr(MouseEvent, '__final__', False) is True
+
+
+def test_key_event_is_final():
+    """KeyEvent 标记为 @final"""
+    assert getattr(KeyEvent, '__final__', False) is True

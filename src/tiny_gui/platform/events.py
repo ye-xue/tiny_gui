@@ -8,7 +8,7 @@
 """
 
 from abc import ABC, abstractmethod
-from typing import Optional, Any
+from typing import Optional, Any, Literal, final
 from enum import Enum, auto
 
 
@@ -60,17 +60,19 @@ class EventType(Enum):
     CUSTOM = auto()
 
 
+@final
 class MouseEvent:
     """鼠标事件数据（不可变）
     
     注意：此类是冻结的（frozen），创建后不能修改任何字段。
     这确保了事件数据的完整性，防止在事件处理过程中意外修改坐标等核心数据。
     """
+    __final__ = True
 
     __slots__ = ('x', 'y', 'button', 'click_count', 'wheel_delta',
                  'wheel_delta_horizontal', 'shift', 'ctrl')
 
-    def __init__(self, x: int, y: int, button: str = "left",
+    def __init__(self, x: int, y: int, button: Literal["left", "right", "middle"] = "left",
                  click_count: int = 1, wheel_delta: int = 0,
                  wheel_delta_horizontal: int = 0,
                  shift: bool = False, ctrl: bool = False):
@@ -111,12 +113,14 @@ class MouseEvent:
         )
 
 
+@final
 class KeyEvent:
     """键盘事件数据（不可变）
     
     注意：此类是冻结的（frozen），创建后不能修改任何字段。
     这确保了按键信息的完整性，防止在事件处理过程中被篡改。
     """
+    __final__ = True
 
     __slots__ = ('key_code', 'char', 'ctrl', 'shift', 'alt')
 

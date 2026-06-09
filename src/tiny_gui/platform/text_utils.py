@@ -7,6 +7,9 @@
 本模块不依赖任何平台特定 API，可在所有平台上使用。
 """
 
+import bisect
+from functools import lru_cache
+
 # Emoji 序列中优先使用的字体（跨平台通用）
 EMOJI_CAPABLE_FONTS = frozenset({
     "Segoe UI Emoji", "Segoe UI Symbol",
@@ -128,17 +131,18 @@ def split_into_clusters(text: str) -> list:
     return clusters
 
 
-def get_cluster_boundaries(text: str) -> list:
+@lru_cache(maxsize=256)
+def get_cluster_boundaries(text: str) -> tuple:
     """返回文本的有效光标位置列表（在字形簇边界上）。
 
     用于文本选择：光标只能落在簇边界，不能落在 emoji 序列中间。
-    例如 "1️⃣你好" → [0, 3, 4, 5]
+    例如 "1️⃣你好" → (0, 3, 4, 5)
 
     Returns:
-        排序后的有效光标位置列表
+        排序后的有效光标位置元组（不可变，支持缓存）
     """
     if not text:
-        return [0]
+        return (0,)
 
     clusters = split_into_clusters(text)
     boundaries = [0]
@@ -146,10 +150,10 @@ def get_cluster_boundaries(text: str) -> list:
     for _, cluster_text in clusters:
         pos += len(cluster_text)
         boundaries.append(pos)
-    return boundaries
+    return tuple(boundaries)
 
 
-def snap_to_cluster_boundary(pos: int, boundaries: list) -> int:
+def snap_to_cluster_boundary(pos: int, boundaries: tuple) -> int:
     """将光标位置对齐到最近的簇边界。
 
     Args:
@@ -162,20 +166,15 @@ def snap_to_cluster_boundary(pos: int, boundaries: list) -> int:
     if not boundaries:
         return pos
 
-    # binary search for nearest boundary
-    lo, hi = 0, len(boundaries) - 1
-    while lo < hi:
-        mid = (lo + hi) // 2
-        if boundaries[mid] < pos:
-            lo = mid + 1
-        else:
-            hi = mid
+    idx = bisect.bisect_left(boundaries, pos)
 
-    if lo == 0:
+    if idx == 0:
         return boundaries[0]
-    if boundaries[lo] - pos < pos - boundaries[lo - 1]:
-        return boundaries[lo]
-    return boundaries[lo - 1]
+    if idx >= len(boundaries):
+        return boundaries[-1]
+    if boundaries[idx] - pos < pos - boundaries[idx - 1]:
+        return boundaries[idx]
+    return boundaries[idx - 1]
 
 
 def find_prev_cluster_boundary(text: str, pos: int) -> int:
@@ -191,10 +190,10 @@ def find_prev_cluster_boundary(text: str, pos: int) -> int:
     if pos <= 0:
         return 0
     boundaries = get_cluster_boundaries(text)
-    for i, b in enumerate(boundaries):
-        if b >= pos:
-            return boundaries[i - 1] if i > 0 else 0
-    return boundaries[-2] if len(boundaries) >= 2 else 0
+    idx = bisect.bisect_left(boundaries, pos)
+    if idx > 0:
+        return boundaries[idx - 1]
+    return 0
 
 
 def find_next_cluster_boundary(text: str, pos: int) -> int:
@@ -211,12 +210,13 @@ def find_next_cluster_boundary(text: str, pos: int) -> int:
     if pos >= text_len:
         return text_len
     boundaries = get_cluster_boundaries(text)
-    for b in boundaries:
-        if b > pos:
-            return b
+    idx = bisect.bisect_right(boundaries, pos)
+    if idx < len(boundaries):
+        return boundaries[idx]
     return text_len
 
 
+@lru_cache(maxsize=64)
 def find_emoji_font(fallback_chain: tuple, primary_family: str) -> str:
     """从回退链中查找 emoji 优先字体"""
     for fb_family in fallback_chain:

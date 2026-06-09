@@ -36,8 +36,7 @@ def _get_screen_dc():
 
 def _create_check_hfont(family: str, weight: int, italic: bool) -> int:
     key = (family, weight, italic, 134)
-    existing = _fallback_hfont_cache.get(key)
-    if existing is not None:
+    if (existing := _fallback_hfont_cache.get(key)) is not None:
         return existing
 
     w = weight if weight >= 100 else 400
@@ -57,8 +56,7 @@ def _font_has_glyph(family: str, char: str, weight: int = 400, italic: bool = Fa
         return False
 
     cache_key = (family, weight, italic, char)
-    cached = _glyph_cache.get(cache_key)
-    if cached is not None:
+    if (cached := _glyph_cache.get(cache_key)) is not None:
         return cached
 
     hfont = _create_check_hfont(family, weight, italic)
@@ -97,9 +95,9 @@ def _get_fallback_chain(font: Font) -> tuple:
 
 
 @lru_cache(maxsize=512)
-def _split_text_by_font(text: str, font: Font) -> list:
+def _split_text_by_font(text: str, font: Font) -> tuple:
     if not text:
-        return []
+        return ()
 
     primary_family = font.family
     fallback_chain = _get_fallback_chain(font)
@@ -150,7 +148,7 @@ def _split_text_by_font(text: str, font: Font) -> list:
     if current_segment:
         segments.append((current_family, current_segment))
 
-    return segments
+    return tuple(segments)
 
 
 def _cleanup_glyph_cache():

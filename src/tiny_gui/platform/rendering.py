@@ -8,23 +8,27 @@ platform/renderer.py中的具体Renderer类（简化兼容层）。
 """
 
 from abc import ABC, abstractmethod
-from typing import Optional, Tuple
+from typing import Optional, Tuple, Literal, final
 
 
+@final
 class Rect:
     """矩形区域（支持浮点数）
     
     注意：组件计算时可能产生浮点数坐标，
     具体实现层负责转换为平台所需的整数类型。
     """
+    __final__ = True
 
-    __slots__ = ('x', 'y', 'width', 'height')
+    __slots__ = ('x', 'y', 'width', 'height', '_right', '_bottom')
 
     def __init__(self, x: float, y: float, width: float, height: float):
         self.x = x
         self.y = y
         self.width = width
         self.height = height
+        self._right = x + width
+        self._bottom = y + height
 
     def __eq__(self, other):
         if not isinstance(other, Rect):
@@ -42,15 +46,17 @@ class Rect:
     
     @property
     def right(self) -> float:
-        return self.x + self.width
+        return self._right
     
     @property
     def bottom(self) -> float:
-        return self.y + self.height
+        return self._bottom
 
 
+@final
 class Color:
     """颜色"""
+    __final__ = True
 
     __slots__ = ('r', 'g', 'b', 'a')
 
@@ -95,8 +101,10 @@ DEFAULT_FALLBACK_FAMILIES = (
 )
 
 
+@final
 class Font:
     """字体"""
+    __final__ = True
 
     __slots__ = ('family', 'size', 'weight', 'italic', 'underline', 'strikeout', 'fallback_families')
 
@@ -504,7 +512,8 @@ class IGraphicsContext(ABC):
     @abstractmethod
     def draw_path(self, path: 'Path', fill_color: Optional[Color] = None,
                  border_color: Optional[Color] = None, border_width: float = 1.0,
-                 linecap: str = "round", linejoin: str = "round"):
+                 linecap: Literal["round", "flat", "square"] = "round",
+                 linejoin: Literal["round", "miter", "bevel"] = "round"):
         """绘制路径
 
         Args:

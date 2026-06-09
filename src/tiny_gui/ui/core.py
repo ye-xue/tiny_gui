@@ -106,8 +106,7 @@ def _wrap_property_setter(cls, prop_name, prop_obj):
         from ..core.reactive import is_reactive
 
         if is_reactive(value):
-            old_cleanup = self._reactive_binding_map.pop(prop_name, None)
-            if old_cleanup is not None:
+            if (old_cleanup := self._reactive_binding_map.pop(prop_name, None)) is not None:
                 old_cleanup()
                 if old_cleanup in self._reactive_subscriptions:
                     self._reactive_subscriptions.remove(old_cleanup)
@@ -119,8 +118,7 @@ def _wrap_property_setter(cls, prop_name, prop_obj):
             self._reactive_getter_map[prop_name] = value
         else:
             if prop_name in self._reactive_binding_map:
-                old_cleanup = self._reactive_binding_map.pop(prop_name, None)
-                if old_cleanup is not None:
+                if (old_cleanup := self._reactive_binding_map.pop(prop_name, None)) is not None:
                     old_cleanup()
                     if old_cleanup in self._reactive_subscriptions:
                         self._reactive_subscriptions.remove(old_cleanup)

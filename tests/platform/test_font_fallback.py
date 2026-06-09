@@ -172,7 +172,7 @@ class TestSplitTextByFont:
     def test_empty_text_returns_empty(self):
         font = Font(family="Consolas")
         result = _split_text_by_font("", font)
-        assert result == []
+        assert result == ()
 
     def test_pure_ascii_no_fallback_needed(self):
         font = Font(family="Consolas")

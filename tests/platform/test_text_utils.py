@@ -322,43 +322,43 @@ class TestSplitIntoClusters:
 class TestGetClusterBoundaries:
 
     def test_empty_text(self):
-        assert get_cluster_boundaries("") == [0]
+        assert get_cluster_boundaries("") == (0,)
 
     def test_single_char(self):
-        assert get_cluster_boundaries("A") == [0, 1]
+        assert get_cluster_boundaries("A") == (0, 1)
 
     def test_pure_text(self):
-        assert get_cluster_boundaries("ABC") == [0, 1, 2, 3]
+        assert get_cluster_boundaries("ABC") == (0, 1, 2, 3)
 
     def test_keycap_emoji(self):
         # "1️⃣" = 3 code points, one cluster
         text = "1\uFE0F\u20E3"
-        assert get_cluster_boundaries(text) == [0, 3]
+        assert get_cluster_boundaries(text) == (0, 3)
 
     def test_keycap_with_text(self):
         # "1️⃣AB" → [0, 3, 4, 5]
         text = f"1\uFE0F\u20E3AB"
-        assert get_cluster_boundaries(text) == [0, 3, 4, 5]
+        assert get_cluster_boundaries(text) == (0, 3, 4, 5)
 
     def test_flag_emoji(self):
         # 🇨🇳 = 2 code points, one cluster
         text = "\U0001F1E8\U0001F1F3"
-        assert get_cluster_boundaries(text) == [0, 2]
+        assert get_cluster_boundaries(text) == (0, 2)
 
     def test_zwj_sequence(self):
         # 👨‍👩‍👧 = 5 code points, one cluster
         text = "\U0001F468\u200D\U0001F469\u200D\U0001F467"
-        assert get_cluster_boundaries(text) == [0, 5]
+        assert get_cluster_boundaries(text) == (0, 5)
 
     def test_mixed_keycap_and_cjk(self):
         # "1️⃣你好" → [0, 3, 4, 5]
         text = f"1\uFE0F\u20E3你好"
-        assert get_cluster_boundaries(text) == [0, 3, 4, 5]
+        assert get_cluster_boundaries(text) == (0, 3, 4, 5)
 
     def test_multiple_emojis(self):
         # "😀😁" → [0, 1, 2]
         text = "\U0001F600\U0001F601"
-        assert get_cluster_boundaries(text) == [0, 1, 2]
+        assert get_cluster_boundaries(text) == (0, 1, 2)
 
     def test_boundaries_always_start_with_zero(self):
         for text in ["", "A", "1\uFE0F\u20E3", "\U0001F1E8\U0001F1F3你好"]:
@@ -498,6 +498,17 @@ class TestFindEmojiFont:
         assert "Noto Color Emoji" in EMOJI_CAPABLE_FONTS
         assert "Segoe UI Symbol" in EMOJI_CAPABLE_FONTS
 
+    def test_cache_hit_returns_same_result(self):
+        """lru_cache 缓存命中时返回相同结果"""
+        chain = ("Microsoft YaHei", "Segoe UI Emoji")
+        result1 = find_emoji_font(chain, "Consolas")
+        result2 = find_emoji_font(chain, "Consolas")
+        assert result1 == result2 == "Segoe UI Emoji"
+
+    def test_cache_info_available(self):
+        """lru_cache 提供 cache_info"""
+        assert hasattr(find_emoji_font, 'cache_info')
+
 
 # ==================== 集成/端到端场景 ====================
 
@@ -559,7 +570,7 @@ class TestIntegrationScenarios:
         """ZWJ 序列作为整体"""
         text = "\U0001F468\u200D\U0001F469\u200D\U0001F467"
         boundaries = get_cluster_boundaries(text)
-        assert boundaries == [0, 5]
+        assert boundaries == (0, 5)
         # 光标只能在 0 或 5
         assert snap_to_cluster_boundary(2, boundaries) == 0
         assert snap_to_cluster_boundary(3, boundaries) == 5
@@ -568,7 +579,7 @@ class TestIntegrationScenarios:
         """Flag 序列作为整体"""
         text = "\U0001F1E8\U0001F1F3"
         boundaries = get_cluster_boundaries(text)
-        assert boundaries == [0, 2]
+        assert boundaries == (0, 2)
         # pos=1 等距，snap 到较低的 0
         assert snap_to_cluster_boundary(1, boundaries) == 0
 
@@ -587,3 +598,70 @@ class TestIntegrationScenarios:
         boundaries = get_cluster_boundaries(text)
         assert boundaries[0] == 0
         assert boundaries[1] == 3  # keycap 后
+
+
+# ==================== lru_cache 测试 ====================
+
+class TestClusterBoundariesCache:
+    """测试 get_cluster_boundaries 的 lru_cache 行为"""
+
+    def test_same_text_returns_same_object(self):
+        """缓存命中时返回同一个 tuple 对象"""
+        text = "Hello世界"
+        result1 = get_cluster_boundaries(text)
+        result2 = get_cluster_boundaries(text)
+        assert result1 is result2  # 同一对象引用
+
+    def test_different_text_returns_different_result(self):
+        """不同文本返回不同结果"""
+        r1 = get_cluster_boundaries("ABC")
+        r2 = get_cluster_boundaries("AB")
+        assert r1 != r2
+
+    def test_result_is_tuple(self):
+        """返回类型为 tuple"""
+        result = get_cluster_boundaries("test")
+        assert isinstance(result, tuple)
+
+    def test_cache_info_available(self):
+        """lru_cache 提供 cache_info"""
+        assert hasattr(get_cluster_boundaries, 'cache_info')
+
+
+# ==================== bisect 替换后的边界测试 ====================
+
+class TestBisectEdgeCases:
+    """测试 bisect 替换手写二分查找后的边界情况"""
+
+    def test_snap_position_exactly_on_boundary(self):
+        """位置恰好在边界上"""
+        boundaries = (0, 3, 5, 8)
+        assert snap_to_cluster_boundary(3, boundaries) == 3
+        assert snap_to_cluster_boundary(0, boundaries) == 0
+        assert snap_to_cluster_boundary(8, boundaries) == 8
+
+    def test_snap_position_between_two_boundaries(self):
+        """位置在两个边界正中间，snap 到较低的"""
+        boundaries = (0, 10)
+        assert snap_to_cluster_boundary(5, boundaries) == 0
+
+    def test_snap_position_just_past_boundary(self):
+        """位置刚过边界，snap 到较高边界"""
+        boundaries = (0, 10)
+        assert snap_to_cluster_boundary(6, boundaries) == 10
+
+    def test_find_prev_at_start(self):
+        """在文本开头无法再往前"""
+        assert find_prev_cluster_boundary("ABC", 0) == 0
+
+    def test_find_next_at_end(self):
+        """在文本末尾无法再往后"""
+        assert find_next_cluster_boundary("ABC", 3) == 3
+
+    def test_find_prev_normal(self):
+        """正常向前移动一个簇"""
+        assert find_prev_cluster_boundary("ABC", 2) == 1
+
+    def test_find_next_normal(self):
+        """正常向后移动一个簇"""
+        assert find_next_cluster_boundary("ABC", 1) == 2

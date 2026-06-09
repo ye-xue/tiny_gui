@@ -22,7 +22,7 @@ import struct
 import sys
 import time
 import logging
-from typing import Optional, Tuple, List
+from typing import Optional, Tuple, List, Literal, Final
 from ctypes import (
     wintypes, windll, byref, Structure, c_float, c_int, c_void_p,
     c_uint, c_bool, c_ulong, c_ulonglong, c_long, c_ushort, c_ubyte,
@@ -173,59 +173,59 @@ def _call_com(com_obj, vtable_offset, argtypes, *args):
 
 # ==================== Direct2D 常量 ====================
 
-D2D1_FACTORY_TYPE_SINGLE_THREADED = 0
-D2D1_RENDER_TARGET_TYPE_DEFAULT = 0
-D2D1_RENDER_TARGET_TYPE_SOFTWARE = 1
-D2D1_RENDER_TARGET_USAGE_GDI_COMPATIBLE = 2
-D2D1_FEATURE_LEVEL_DEFAULT = 0
-D2D1_ANTIALIAS_MODE_PER_PRIMITIVE = 0
-D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE = 1
-D2D1_PRESENT_OPTIONS_NONE = 0
-D2D1_PRESENT_OPTIONS_RETAIN_CONTENTS = 1
-D2D1_PRESENT_OPTIONS_IMMEDIATELY = 2
-DXGI_FORMAT_UNKNOWN = 0
-DXGI_FORMAT_B8G8R8A8_UNORM = 87
-D2D1_ALPHA_MODE_IGNORE = 3
-D2D1_ALPHA_MODE_PREMULTIPLIED = 1
-D2D1_ALPHA_MODE_STRAIGHT = 2
-D2D1_EXTEND_MODE_CLAMP = 0
-D2D1_GAMMA_2_2 = 0
-D2D1_FILL_MODE_WINDING = 1
-D2D1_FILL_MODE_ALTERNATE = 0
-D2D1_FIGURE_BEGIN_FILLED = 0
-D2D1_FIGURE_END_OPEN = 0
-D2D1_FIGURE_END_CLOSED = 1
-D2D1_SWEEP_DIRECTION_CLOCKWISE = 1
-D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE = 0
-D2D1_ARC_SIZE_SMALL = 0
-D2D1_ARC_SIZE_LARGE = 1
-D2D1_CAP_STYLE_FLAT = 0
-D2D1_CAP_STYLE_SQUARE = 1
-D2D1_CAP_STYLE_ROUND = 2
-D2D1_LINE_JOIN_MITER = 0
-D2D1_LINE_JOIN_BEVEL = 1
-D2D1_LINE_JOIN_ROUND = 2
-D2D1_DASH_STYLE_SOLID = 0
-D2D1_DASH_STYLE_DASH = 1
-D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT = 4
-D2D1_LAYER_OPTIONS_NONE = 0
-D2D1_BITMAP_INTERPOLATION_MODE_NEAREST = 0
-D2D1_BITMAP_INTERPOLATION_MODE_LINEAR = 1
-DXGI_FORMAT_B8G8R8X8_UNORM = 88
-DWRITE_FACTORY_TYPE_SHARED = 0
-DWRITE_FONT_WEIGHT_NORMAL = 400
-DWRITE_FONT_STRETCH_NORMAL = 5
-DWRITE_FONT_WEIGHT_MEDIUM = 500
-DWRITE_FONT_WEIGHT_SEMI_BOLD = 600
-DWRITE_FONT_WEIGHT_BOLD = 700
-DWRITE_FONT_WEIGHT_BLACK = 900
-DWRITE_FONT_STYLE_NORMAL = 0
-DWRITE_FONT_STYLE_ITALIC = 2
-DWRITE_TEXT_ALIGNMENT_LEADING = 0
-DWRITE_PARAGRAPH_ALIGNMENT_NEAR = 0
-DWRITE_WORD_WRAPPING_WRAP = 0
-DWRITE_WORD_WRAPPING_NO_WRAP = 1
-DWRITE_MEASURING_MODE_NATURAL = 0
+D2D1_FACTORY_TYPE_SINGLE_THREADED: Final[int] = 0
+D2D1_RENDER_TARGET_TYPE_DEFAULT: Final[int] = 0
+D2D1_RENDER_TARGET_TYPE_SOFTWARE: Final[int] = 1
+D2D1_RENDER_TARGET_USAGE_GDI_COMPATIBLE: Final[int] = 2
+D2D1_FEATURE_LEVEL_DEFAULT: Final[int] = 0
+D2D1_ANTIALIAS_MODE_PER_PRIMITIVE: Final[int] = 0
+D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE: Final[int] = 1
+D2D1_PRESENT_OPTIONS_NONE: Final[int] = 0
+D2D1_PRESENT_OPTIONS_RETAIN_CONTENTS: Final[int] = 1
+D2D1_PRESENT_OPTIONS_IMMEDIATELY: Final[int] = 2
+DXGI_FORMAT_UNKNOWN: Final[int] = 0
+DXGI_FORMAT_B8G8R8A8_UNORM: Final[int] = 87
+D2D1_ALPHA_MODE_IGNORE: Final[int] = 3
+D2D1_ALPHA_MODE_PREMULTIPLIED: Final[int] = 1
+D2D1_ALPHA_MODE_STRAIGHT: Final[int] = 2
+D2D1_EXTEND_MODE_CLAMP: Final[int] = 0
+D2D1_GAMMA_2_2: Final[int] = 0
+D2D1_FILL_MODE_WINDING: Final[int] = 1
+D2D1_FILL_MODE_ALTERNATE: Final[int] = 0
+D2D1_FIGURE_BEGIN_FILLED: Final[int] = 0
+D2D1_FIGURE_END_OPEN: Final[int] = 0
+D2D1_FIGURE_END_CLOSED: Final[int] = 1
+D2D1_SWEEP_DIRECTION_CLOCKWISE: Final[int] = 1
+D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE: Final[int] = 0
+D2D1_ARC_SIZE_SMALL: Final[int] = 0
+D2D1_ARC_SIZE_LARGE: Final[int] = 1
+D2D1_CAP_STYLE_FLAT: Final[int] = 0
+D2D1_CAP_STYLE_SQUARE: Final[int] = 1
+D2D1_CAP_STYLE_ROUND: Final[int] = 2
+D2D1_LINE_JOIN_MITER: Final[int] = 0
+D2D1_LINE_JOIN_BEVEL: Final[int] = 1
+D2D1_LINE_JOIN_ROUND: Final[int] = 2
+D2D1_DASH_STYLE_SOLID: Final[int] = 0
+D2D1_DASH_STYLE_DASH: Final[int] = 1
+D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT: Final[int] = 4
+D2D1_LAYER_OPTIONS_NONE: Final[int] = 0
+D2D1_BITMAP_INTERPOLATION_MODE_NEAREST: Final[int] = 0
+D2D1_BITMAP_INTERPOLATION_MODE_LINEAR: Final[int] = 1
+DXGI_FORMAT_B8G8R8X8_UNORM: Final[int] = 88
+DWRITE_FACTORY_TYPE_SHARED: Final[int] = 0
+DWRITE_FONT_WEIGHT_NORMAL: Final[int] = 400
+DWRITE_FONT_STRETCH_NORMAL: Final[int] = 5
+DWRITE_FONT_WEIGHT_MEDIUM: Final[int] = 500
+DWRITE_FONT_WEIGHT_SEMI_BOLD: Final[int] = 600
+DWRITE_FONT_WEIGHT_BOLD: Final[int] = 700
+DWRITE_FONT_WEIGHT_BLACK: Final[int] = 900
+DWRITE_FONT_STYLE_NORMAL: Final[int] = 0
+DWRITE_FONT_STYLE_ITALIC: Final[int] = 2
+DWRITE_TEXT_ALIGNMENT_LEADING: Final[int] = 0
+DWRITE_PARAGRAPH_ALIGNMENT_NEAR: Final[int] = 0
+DWRITE_WORD_WRAPPING_WRAP: Final[int] = 0
+DWRITE_WORD_WRAPPING_NO_WRAP: Final[int] = 1
+DWRITE_MEASURING_MODE_NATURAL: Final[int] = 0
 
 
 # ==================== Direct2D 结构体 ====================
@@ -1373,16 +1373,17 @@ class D2DGraphicsContext(IGraphicsContext):
         return text_format
 
     @staticmethod
-    def _cap_style_to_d2d(linecap: str):
+    def _cap_style_to_d2d(linecap: Literal["round", "flat", "square"]):
         mapping = {"round": D2D1_CAP_STYLE_ROUND, "flat": D2D1_CAP_STYLE_FLAT, "square": D2D1_CAP_STYLE_SQUARE}
         return mapping.get(linecap, D2D1_CAP_STYLE_ROUND)
 
     @staticmethod
-    def _join_style_to_d2d(linejoin: str):
+    def _join_style_to_d2d(linejoin: Literal["round", "miter", "bevel"]):
         mapping = {"round": D2D1_LINE_JOIN_ROUND, "miter": D2D1_LINE_JOIN_MITER, "bevel": D2D1_LINE_JOIN_BEVEL}
         return mapping.get(linejoin, D2D1_LINE_JOIN_ROUND)
 
-    def _get_stroke_style(self, linecap: str = "round", linejoin: str = "round", dash: bool = False):
+    def _get_stroke_style(self, linecap: Literal["round", "flat", "square"] = "round",
+                          linejoin: Literal["round", "miter", "bevel"] = "round", dash: bool = False):
         cap = self._cap_style_to_d2d(linecap)
         join = self._join_style_to_d2d(linejoin)
         dash_style = D2D1_DASH_STYLE_DASH if dash else D2D1_DASH_STYLE_SOLID
@@ -1528,8 +1529,7 @@ class D2DGraphicsContext(IGraphicsContext):
 
         # 查询全局缓存
         key = _make_measure_key(text, font)
-        cached = _measure_cache.get(key)
-        if cached is not None:
+        if (cached := _measure_cache.get(key)) is not None:
             return cached
 
         try:
@@ -1933,7 +1933,8 @@ class D2DGraphicsContext(IGraphicsContext):
 
     def draw_path(self, path: 'Path', fill_color: Optional[Color] = None,
                  border_color: Optional[Color] = None, border_width: float = 1.0,
-                 linecap: str = "round", linejoin: str = "round"):
+                 linecap: Literal["round", "flat", "square"] = "round",
+                 linejoin: Literal["round", "miter", "bevel"] = "round"):
         if not isinstance(path, D2DPath) or not self.render_target:
             return
 
@@ -2307,8 +2308,7 @@ class D2DRenderer(IRenderer):
 
         # 查询全局缓存
         key = _make_measure_key(text, font)
-        cached = _measure_cache.get(key)
-        if cached is not None:
+        if (cached := _measure_cache.get(key)) is not None:
             return cached
 
         try:
