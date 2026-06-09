@@ -23,9 +23,14 @@ from ..enums import ComponentType, ScrollbarMode, ScrollDirection
 class ConsoleLine:
     """控制台中的一行内容"""
 
-    def __init__(self, text: str, type: Optional[ComponentType] = None,
-                 color: Optional[str] = None, bold: bool = False,
-                 font_size: int = DesignTokens.typography.FONT_SIZE_SM):
+    def __init__(
+        self,
+        text: str,
+        type: Optional[ComponentType] = None,
+        color: Optional[str] = None,
+        bold: bool = False,
+        font_size: int = DesignTokens.typography.FONT_SIZE_SM,
+    ):
         self.text = text
         self.type = type
         self.color = color
@@ -61,8 +66,17 @@ class ConsoleLine:
 class _WrappedLine:
     """内部：一行换行后的布局数据"""
 
-    def __init__(self, line: ConsoleLine, line_index: int, segment_text: str,
-                 char_start: int, char_end: int, x: float, y: float, height: float):
+    def __init__(
+        self,
+        line: ConsoleLine,
+        line_index: int,
+        segment_text: str,
+        char_start: int,
+        char_end: int,
+        x: float,
+        y: float,
+        height: float,
+    ):
         self.line = line
         self.line_index = line_index
         self.segment_text = segment_text
@@ -99,14 +113,16 @@ class Console(Component):
         ComponentType.INFO: DesignTokens.colors.info,
     }
 
-    def __init__(self,
-                 max_lines: Optional[int] = None,
-                 font_size: int = DesignTokens.typography.FONT_SIZE_SM,
-                 selectable: bool = True,
-                 scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
-                 bg_color: str = DesignTokens.colors.bg_overlay,
-                 border_radius: float = 0.0,
-                 key=None):
+    def __init__(
+        self,
+        max_lines: Optional[int] = None,
+        font_size: int = DesignTokens.typography.FONT_SIZE_SM,
+        selectable: bool = True,
+        scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
+        bg_color: str = DesignTokens.colors.bg_overlay,
+        border_radius: float = 0.0,
+        key=None,
+    ):
         super().__init__(key=key)
         self._lines: List[ConsoleLine] = []
         self._max_lines = max_lines
@@ -139,10 +155,11 @@ class Console(Component):
         self.scrollbar = None
         if self._scrollbar_mode != ScrollbarMode.NEVER:
             from ..layouts.scrollbar import Scrollbar
+
             self.scrollbar = Scrollbar(
                 orientation=ScrollDirection.VERTICAL,
                 mode=self._scrollbar_mode,
-                on_scroll=self._on_scrollbar_scroll
+                on_scroll=self._on_scrollbar_scroll,
             )
             self.add_child(self.scrollbar)
 
@@ -156,7 +173,7 @@ class Console(Component):
             self.on(EventType.KEY_DOWN, self._on_key_down)
 
         window = self.get_root_window()
-        if window and hasattr(window, 'focus_manager'):
+        if window and hasattr(window, "focus_manager"):
             window.focus_manager.register(self)
 
     @property
@@ -173,12 +190,14 @@ class Console(Component):
         if self.scrollbar:
             self.scrollbar.mode = self._scrollbar_mode
 
-    def write(self,
-              text: str = "",
-              type: Union[ComponentType, str] = None,
-              color: str = None,
-              bold: bool = False,
-              font_size: int = None):
+    def write(
+        self,
+        text: str = "",
+        type: Union[ComponentType, str] = None,
+        color: str = None,
+        bold: bool = False,
+        font_size: int = None,
+    ):
         """写入一行文字
 
         Args:
@@ -195,7 +214,7 @@ class Console(Component):
             type=type,
             color=color,
             bold=bold,
-            font_size=font_size or self._font_size
+            font_size=font_size or self._font_size,
         )
         removed_count = 0
         self._lines.append(line)
@@ -205,6 +224,38 @@ class Console(Component):
         if removed_count > 0:
             self._selection_clear()
         self.request_layout()
+
+    def default(self, text: str = "", bold: bool = False, font_size: int = None):
+        """快捷写入 DEFAULT 类型文字"""
+        self.write(
+            text=text, type=ComponentType.DEFAULT, bold=bold, font_size=font_size
+        )
+
+    def primary(self, text: str = "", bold: bool = False, font_size: int = None):
+        """快捷写入 PRIMARY 类型文字"""
+        self.write(
+            text=text, type=ComponentType.PRIMARY, bold=bold, font_size=font_size
+        )
+
+    def success(self, text: str = "", bold: bool = False, font_size: int = None):
+        """快捷写入 SUCCESS 类型文字"""
+        self.write(
+            text=text, type=ComponentType.SUCCESS, bold=bold, font_size=font_size
+        )
+
+    def warning(self, text: str = "", bold: bool = False, font_size: int = None):
+        """快捷写入 WARNING 类型文字"""
+        self.write(
+            text=text, type=ComponentType.WARNING, bold=bold, font_size=font_size
+        )
+
+    def danger(self, text: str = "", bold: bool = False, font_size: int = None):
+        """快捷写入 DANGER 类型文字"""
+        self.write(text=text, type=ComponentType.DANGER, bold=bold, font_size=font_size)
+
+    def info(self, text: str = "", bold: bool = False, font_size: int = None):
+        """快捷写入 INFO 类型文字"""
+        self.write(text=text, type=ComponentType.INFO, bold=bold, font_size=font_size)
 
     def write_lines(self, lines: List[ConsoleLine]):
         """批量写入多行
@@ -245,7 +296,7 @@ class Console(Component):
         if self._renderer_cache:
             return self._renderer_cache
         window = self.get_root_window()
-        if window and hasattr(window, 'renderer'):
+        if window and hasattr(window, "renderer"):
             self._renderer_cache = window.renderer
             return self._renderer_cache
         return None
@@ -264,9 +315,11 @@ class Console(Component):
     def _on_mouse_wheel(self, event):
         if not self._hit_test_event(event):
             return
-        if hasattr(event, 'mouse') and event.mouse:
+        if hasattr(event, "mouse") and event.mouse:
             delta = event.mouse.wheel_delta
-            self.scroll_offset = max(0, min(self.scroll_offset - delta, self.max_scroll))
+            self.scroll_offset = max(
+                0, min(self.scroll_offset - delta, self.max_scroll)
+            )
             if delta < 0:
                 self._user_scrolled = True
                 self._auto_scroll = False
@@ -280,14 +333,18 @@ class Console(Component):
 
     def _update_scrollbar(self):
         if self.scrollbar:
-            viewport_height = self.height - self.padding_y * 2 if self.height > 0 else 100
+            viewport_height = (
+                self.height - self.padding_y * 2 if self.height > 0 else 100
+            )
             self.scrollbar.update_scroll_state(
-                self.scroll_offset, self.max_scroll,
-                max(1, viewport_height), max(1, self._content_height)
+                self.scroll_offset,
+                self.max_scroll,
+                max(1, viewport_height),
+                max(1, self._content_height),
             )
 
     def _hit_test_event(self, event) -> bool:
-        if not hasattr(event, 'mouse') or not event.mouse:
+        if not hasattr(event, "mouse") or not event.mouse:
             return False
         return self.hit_test(event.mouse.x, event.mouse.y)
 
@@ -296,7 +353,7 @@ class Console(Component):
         return (gx - abs_x - self.padding_x, gy - abs_y - self.padding_y)
 
     def _get_flat_text(self) -> str:
-        return '\n'.join(line.display_text for line in self._lines)
+        return "\n".join(line.display_text for line in self._lines)
 
     def _get_flat_offset(self, line_index: int, char_in_line: int) -> int:
         return self._line_flat_offsets[line_index] + char_in_line
@@ -321,7 +378,7 @@ class Console(Component):
                     prefix = text[:i]
                     prefix_w = renderer.measure_text(prefix, font)[0] if prefix else 0
                     if i < len(text):
-                        next_prefix = text[:i + 1]
+                        next_prefix = text[: i + 1]
                         next_w = renderer.measure_text(next_prefix, font)[0]
                     else:
                         next_w = prefix_w + 10
@@ -329,7 +386,9 @@ class Console(Component):
                     if x < mid:
                         return self._get_flat_offset(wl.line_index, wl.char_start + i)
                     if x <= next_w:
-                        return self._get_flat_offset(wl.line_index, wl.char_start + i + 1)
+                        return self._get_flat_offset(
+                            wl.line_index, wl.char_start + i + 1
+                        )
                 return self._get_flat_offset(wl.line_index, wl.char_end)
 
         return len(self._get_flat_text())
@@ -345,7 +404,7 @@ class Console(Component):
             return
 
         lx, ly = self._point_global_to_local(event.mouse.x, event.mouse.y)
-        button = event.mouse.button if hasattr(event.mouse, 'button') else "left"
+        button = event.mouse.button if hasattr(event.mouse, "button") else "left"
 
         self._auto_scroll = False
         self._user_scrolled = True
@@ -368,7 +427,7 @@ class Console(Component):
     def _on_mouse_move(self, event):
         if not self._is_dragging or not self.selectable:
             return
-        if not hasattr(event, 'mouse') or not event.mouse:
+        if not hasattr(event, "mouse") or not event.mouse:
             return
         lx, ly = self._point_global_to_local(event.mouse.x, event.mouse.y)
         pos = self._get_char_index_from_xy(lx, ly)
@@ -412,9 +471,9 @@ class Console(Component):
         flat_text = self._get_flat_text()
         start = pos
         end = pos
-        while start > 0 and flat_text[start - 1] != '\n':
+        while start > 0 and flat_text[start - 1] != "\n":
             start -= 1
-        while end < len(flat_text) and flat_text[end] != '\n':
+        while end < len(flat_text) and flat_text[end] != "\n":
             end += 1
         self.selection_start = start
         self.selection_end = end
@@ -424,12 +483,12 @@ class Console(Component):
     def _on_key_down(self, event):
         if not self.selectable:
             return
-        if not hasattr(event, 'key') or not event.key:
+        if not hasattr(event, "key") or not event.key:
             return
         key_data = event.key
-        ctrl_pressed = getattr(key_data, 'ctrl', False)
-        key_name = getattr(key_data, 'key_name', '')
-        if ctrl_pressed and key_name == 'C' and self.has_selection():
+        ctrl_pressed = getattr(key_data, "ctrl", False)
+        key_name = getattr(key_data, "key_name", "")
+        if ctrl_pressed and key_name == "C" and self.has_selection():
             self._copy_to_clipboard()
 
     def has_selection(self) -> bool:
@@ -453,9 +512,9 @@ class Console(Component):
         selected_text = flat_text[start:end]
         if selected_text:
             parent = self.parent
-            while parent and not hasattr(parent, 'wm'):
+            while parent and not hasattr(parent, "wm"):
                 parent = parent.parent
-            if parent and hasattr(parent, 'wm'):
+            if parent and hasattr(parent, "wm"):
                 parent.wm.set_clipboard_text(selected_text)
 
     def get_preferred_size(self) -> Tuple[float, float]:
@@ -466,8 +525,10 @@ class Console(Component):
         if self.scrollbar:
             scrollbar_width = self.scrollbar.fixed_size
 
-        width = constraints.max_width if constraints.max_width != float('inf') else 300
-        height = constraints.max_height if constraints.max_height != float('inf') else 200
+        width = constraints.max_width if constraints.max_width != float("inf") else 300
+        height = (
+            constraints.max_height if constraints.max_height != float("inf") else 200
+        )
 
         self.width = width
         self.height = height
@@ -490,8 +551,10 @@ class Console(Component):
 
         if self.scrollbar:
             self.scrollbar.update_scroll_state(
-                self.scroll_offset, self.max_scroll,
-                max(1, viewport_h), max(1, self._content_height)
+                self.scroll_offset,
+                self.max_scroll,
+                max(1, viewport_h),
+                max(1, self._content_height),
             )
             sb_x = width - scrollbar_width - 2
             sb_y = self.padding_y
@@ -504,11 +567,13 @@ class Console(Component):
         sb_width = self.scrollbar.fixed_size if self.scrollbar else 0
         return max(1, self.width - sb_width - self.padding_x * 2)
 
-    def _wrap_text(self, renderer, text: str, font: Font, max_width: float) -> List[str]:
+    def _wrap_text(
+        self, renderer, text: str, font: Font, max_width: float
+    ) -> List[str]:
         if not text:
             return [""]
 
-        paragraphs = text.split('\n')
+        paragraphs = text.split("\n")
         all_lines: List[str] = []
 
         for paragraph in paragraphs:
@@ -516,16 +581,16 @@ class Console(Component):
                 all_lines.append("")
                 continue
 
-            if ' ' in paragraph:
-                tokens = paragraph.split(' ')
-            elif any('\u4e00' <= c <= '\u9fff' for c in paragraph):
+            if " " in paragraph:
+                tokens = paragraph.split(" ")
+            elif any("\u4e00" <= c <= "\u9fff" for c in paragraph):
                 tokens = list(paragraph)
             else:
                 tokens = [paragraph]
 
             current_line = ""
             for token in tokens:
-                separator = ' ' if current_line and ' ' in paragraph else ''
+                separator = " " if current_line and " " in paragraph else ""
                 test_line = current_line + separator + token
                 tw, _ = renderer.measure_text(test_line, font)
 
@@ -613,7 +678,7 @@ class Console(Component):
                 y += line_h + self.line_spacing
 
                 char_pos += seg_len
-                if char_pos < len(text) and text[char_pos] == '\n':
+                if char_pos < len(text) and text[char_pos] == "\n":
                     char_pos += 1
 
             flat_offset += len(line.display_text) + 1
@@ -674,8 +739,12 @@ class Console(Component):
             return
 
         sel_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.selection_bg)
-        sel_color = Color(sel_color_rgb[0], sel_color_rgb[1], sel_color_rgb[2],
-                          DesignTokens.colors.selection_bg_alpha)
+        sel_color = Color(
+            sel_color_rgb[0],
+            sel_color_rgb[1],
+            sel_color_rgb[2],
+            DesignTokens.colors.selection_bg_alpha,
+        )
 
         for wl in self._layout_lines:
             text = wl.segment_text
@@ -694,14 +763,13 @@ class Console(Component):
 
             prefix_start = text[:sel_start_in_seg]
             prefix_end = text[:sel_end_in_seg]
-            sel_start_x = context.measure_text(prefix_start, font)[0] if prefix_start else 0
+            sel_start_x = (
+                context.measure_text(prefix_start, font)[0] if prefix_start else 0
+            )
             sel_end_x = context.measure_text(prefix_end, font)[0] if prefix_end else 0
             sel_width = sel_end_x - sel_start_x
 
             sel_rect = Rect(
-                abs_x + wl.x + sel_start_x,
-                abs_y + wl.y,
-                sel_width,
-                wl.height
+                abs_x + wl.x + sel_start_x, abs_y + wl.y, sel_width, wl.height
             )
             context.draw_rectangle(sel_rect, fill_color=sel_color)
