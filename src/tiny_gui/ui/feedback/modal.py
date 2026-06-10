@@ -36,6 +36,7 @@ class Modal(Component):
         modal = Modal(child=MyContent())
         modal.show()
         modal.hide()
+
     """
 
     def __init__(
@@ -49,6 +50,16 @@ class Modal(Component):
         on_click_mask: Callable = None,
         **kwargs
     ):
+        """
+        Args:
+            child: 子组件
+            close_on_click: 点击遮罩是否关闭
+            mask_color: 遮罩颜色
+            mask_opacity: 遮罩透明度，None 使用默认值 0.5
+            on_close: 关闭回调
+            on_open: 打开回调
+            on_click_mask: 点击遮罩回调，优先级高于 close_on_click
+        """
         super().__init__(**kwargs)
 
         self._visible = False

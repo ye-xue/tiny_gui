@@ -83,6 +83,17 @@ class Checkbox(Component):
         font_size: int = DEFAULT_FONT_SIZE,
         **kwargs
     ):
+        """
+        Args:
+            label: 标签文本
+            checked: 是否选中
+            indeterminate: 是否半选状态
+            on_change: 选中状态变化回调，参数为当前是否选中
+            enabled: 是否启用
+            color: 主色
+            box_size: 复选框方框尺寸
+            font_size: 标签字体大小
+        """
         self._hovered = False
         self._pressed = False
         self._label = label

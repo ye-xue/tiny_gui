@@ -14,7 +14,8 @@ from ..enums import ComponentType, TableColumnAlign, SortOrder, ScrollbarMode
 
 
 class TableColumn:
-    """表格列定义"""
+    """表格列定义
+    """
 
     def __init__(
         self,
@@ -24,6 +25,14 @@ class TableColumn:
         align: Union[TableColumnAlign, str] = TableColumnAlign.LEFT,
         sortable: bool = False,
     ):
+        """
+        Args:
+            key: 列字段名，对应数据字典中的键
+            title: 列标题文本
+            width: 列宽度（None 表示自动平均分配）
+            align: 对齐方式，可选值为 TableColumnAlign 枚举或字符串（left/center/right）
+            sortable: 是否可排序
+        """
         self.key = key
         self.title = title
         self.width = width
@@ -117,6 +126,18 @@ class Table(Component):
         scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
         **kwargs
     ):
+        """
+        Args:
+            columns: 列定义列表（TableColumn 列表）
+            data: 数据行列表（字典列表）
+            stripe: 是否显示斑马纹
+            border: 是否显示边框
+            row_height: 行高
+            header_height: 表头高度
+            on_row_click: 行点击回调，接收行索引和行数据
+            on_sort: 排序回调，接收排序列 key 和排序方向
+            scrollbar_mode: 滚动条模式，可选值为 ScrollbarMode 枚举或字符串
+        """
         self._hovered_row = -1
         self._sort_key = None
         self._sort_order = 'asc'

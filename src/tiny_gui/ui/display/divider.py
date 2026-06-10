@@ -23,7 +23,8 @@ from ..enums import DividerDirection
 
 
 class Divider(Component):
-    """分割线组件 - Ant Design风格"""
+    """分割线组件 - Ant Design风格
+    """
 
     def __init__(
         self,
@@ -36,6 +37,17 @@ class Divider(Component):
         text_padding: int = None,
         line_color: str = None,
         **kwargs):
+        """
+        Args:
+            text: 分割线文字（空字符串表示无文字）
+            direction: 分割线方向，可选值为 DividerDirection 枚举或字符串（horizontal/vertical）
+            dashed: 是否为虚线
+            line_width: 线条宽度（None 使用默认值 1px）
+            margin_vertical: 上下间距（None 表示根据是否有文字自动选择）
+            margin_horizontal: 左右间距（None 表示根据是否有文字自动选择）
+            text_padding: 文字与线条之间的间距（None 使用默认值 4px）
+            line_color: 自定义线条颜色（None 使用主题默认颜色）
+        """
         self.text = text
         self.dashed = dashed
         self._line_width = line_width

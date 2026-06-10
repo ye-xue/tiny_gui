@@ -34,9 +34,17 @@ class Show(Component):
                 Text(text="详细信息")
             ]
         )
+
     """
 
     def __init__(self, when: Union[bool, Callable[[], bool]] = None, child: Component = None, children: List[Component] = None, key=None):
+        """
+        Args:
+            when: 显示条件（布尔值或 Signal/Computed getter）
+            child: 单个子组件模板
+            children: 多个子组件模板列表
+            key: 组件标识键
+        """
         super().__init__(key=key)
         self.when = when
         self.children_template = []

@@ -37,6 +37,7 @@ class Dialog(Component):
             on_cancel=lambda: print("取消")
         )
         dialog.show()
+
     """
 
     _TYPE_ICON_MAP = {
@@ -73,6 +74,23 @@ class Dialog(Component):
         cancel_text: str = "取消",
         **kwargs
     ):
+        """
+        Args:
+            title: 标题文字
+            content: 内容文字
+            child: 自定义内容组件，优先级高于 content
+            type: 对话框类型，可选值 INFO/SUCCESS/WARNING/ERROR/CONFIRM
+            dialog_type: 对话框类型别名，优先于 type
+            close_on_click_mask: 点击遮罩是否关闭
+            close_on_esc: 是否支持 ESC 键关闭
+            show_close_button: 是否显示关闭按钮
+            width: 对话框宽度
+            on_confirm: 确认按钮回调
+            on_cancel: 取消按钮回调
+            on_close: 关闭回调
+            confirm_text: 确认按钮文字
+            cancel_text: 取消按钮文字
+        """
         super().__init__(**kwargs)
 
         actual_type = dialog_type if dialog_type is not None else type

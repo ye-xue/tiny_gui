@@ -40,6 +40,7 @@ class Popover(Component):
             content="这是一段说明文字",
             child=Button(text="点击查看")
         )
+
     """
 
     @property
@@ -98,6 +99,17 @@ class Popover(Component):
         on_hide: Callable = None,
         **kwargs
     ):
+        """
+        Args:
+            title: 卡片标题
+            content: 卡片内容文字
+            child: 触发气泡的子组件
+            position: 气泡弹出位置，可选值 TOP/BOTTOM/LEFT/RIGHT
+            trigger: 触发模式，可选值 CLICK/HOVER
+            width: 气泡卡片宽度
+            on_show: 显示回调
+            on_hide: 隐藏回调
+        """
         self._popover_visible = False
         self._hovered = False
         self._hover_start_time = 0

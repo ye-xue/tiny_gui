@@ -14,14 +14,6 @@ class Column(_FlexContainer):
     """垂直布局容器（Flutter Column）
 
     子组件按垂直方向排列，从上到下。
-
-    Args:
-        children: 子组件列表
-        main_axis_align: 主轴对齐方式
-        cross_axis_align: 交叉轴对齐方式
-        main_axis_size: 主轴尺寸策略 ('min' - 适应内容, 'max' - 填满父容器)
-        spacing: 子组件间距
-        padding: 内边距
     """
 
     _is_horizontal = False

@@ -107,6 +107,7 @@ class Tabs(Component):
     Tabs
     ├── _tab_titles (多个 _TabTitle 子组件，等宽排列)
     └── content children (TabItem.child 子组件)
+
     """
 
     DEFAULT_TAB_HEIGHT = 40
@@ -187,6 +188,17 @@ class Tabs(Component):
         indicator_height: int = DEFAULT_INDICATOR_HEIGHT,
         **kwargs
     ):
+        """
+        Args:
+            items: 选项卡项列表（None 表示空列表）
+            active_index: 当前激活的选项卡索引
+            on_change: 选项卡切换时的回调，接收当前索引
+            color: 主题色（指示条颜色）
+            tab_height: 选项卡高度
+            font_size: 标题字体大小
+            indicator_height: 底部指示条高度
+            **kwargs: 基类 Component 参数（如 key, id, on_click 等）
+        """
         self._on_change = on_change
         self._active_index = 0
         self._items = items or []

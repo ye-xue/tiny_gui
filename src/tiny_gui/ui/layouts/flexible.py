@@ -19,16 +19,19 @@ class Flexible(Component):
 
     按 flex 比例占据 Row/Column 主轴方向的剩余空间。
     fit='loose' 时，子组件可以在分配的空间内保持自身尺寸（不强制填满）。
-
-    Args:
-        child: 子组件
-        flex: 弹性系数，决定占据剩余空间的比例
-        fit: 适应方式
     """
 
     def __init__(self, child: Component = None,
                  flex: int = 1,
                  fit: Union[FlexFit, str] = FlexFit.LOOSE, key=None):
+        """初始化 Flexible。
+
+        Args:
+            child: 子组件。
+            flex: 弹性比例系数。
+            fit: 适配方式，LOOSE 允许子组件保持自身尺寸，FILL 强制填满。
+            key: 组件标识键。
+        """
         super().__init__(key=key)
         self.flex = flex
         self._fit = self.convert_enum(fit, FlexFit)
@@ -94,11 +97,14 @@ class Expanded(Flexible):
 
     继承自 Flexible，但 fit 固定为 'fill'。
     子组件会被强制拉伸以填满分配的空间。
-
-    Args:
-        child: 子组件
-        flex: 弹性系数，决定占据剩余空间的比例
     """
 
     def __init__(self, child: Component = None, flex: int = 1, key=None):
+        """初始化 Expanded。
+
+        Args:
+            child: 子组件。
+            flex: 弹性比例系数。
+            key: 组件标识键。
+        """
         super().__init__(key=key, child=child, flex=flex, fit=FlexFit.FILL)

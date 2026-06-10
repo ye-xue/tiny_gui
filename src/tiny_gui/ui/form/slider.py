@@ -87,6 +87,21 @@ class Slider(Component):
         font_size: int = DEFAULT_FONT_SIZE,
         **kwargs
     ):
+        """
+        Args:
+            value: 当前值
+            min_val: 最小值
+            max_val: 最大值
+            step: 步长
+            on_change: 值变化回调，参数为当前值
+            show_value: 是否显示当前值文字
+            style: 滑块样式，可选 SliderStyle.DEFAULT 或对应字符串
+            enabled: 是否启用
+            color: 主色
+            track_height: 轨道高度
+            thumb_size: 滑块尺寸
+            font_size: 值显示字体大小
+        """
         self._dragging = False
         self._hovered = False
         self._min_val = min_val

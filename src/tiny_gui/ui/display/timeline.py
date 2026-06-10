@@ -12,9 +12,17 @@ from ..core import Component
 
 
 class TimelineItem:
-    """时间线项"""
+    """时间线项
+    """
 
     def __init__(self, title: str, content: str = "", timestamp: str = "", type: Union[ComponentType, str] = ComponentType.PRIMARY):
+        """
+        Args:
+            title: 标题
+            content: 内容描述
+            timestamp: 时间戳文本
+            type: 节点颜色类型，可选值为 ComponentType 枚举或字符串（primary/success/warning/danger/info/default）
+        """
         self.title = title
         self.content = content
         self.timestamp = timestamp
@@ -61,6 +69,11 @@ class Timeline(Component):
         show_timestamp: bool = True,
         **kwargs
     ):
+        """
+        Args:
+            items: 时间线项列表（TimelineItem 列表）
+            show_timestamp: 是否显示时间戳
+        """
         super().__init__(**kwargs)
 
         self.items = items

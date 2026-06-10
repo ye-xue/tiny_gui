@@ -12,10 +12,18 @@ from ..platform.cursor import CursorType
 
 
 class BoxConstraints:
-    """盒模型约束（Flutter 风格）"""
+    """盒模型约束（Flutter 风格）
+    """
 
     def __init__(self, min_width: float = 0, max_width: float = float('inf'),
                  min_height: float = 0, max_height: float = float('inf')):
+        """
+        Args:
+            min_width: 最小宽度
+            max_width: 最大宽度（float('inf') 表示无限制）
+            min_height: 最小高度
+            max_height: 最大高度（float('inf') 表示无限制）
+        """
         self.min_width = min_width
         self.max_width = max_width
         self.min_height = min_height
@@ -71,6 +79,10 @@ class Key:
     """
 
     def __init__(self, value: str = None):
+        """
+        Args:
+            value: 键值（None 表示未设置）
+        """
         self._value = value
         self._key_type = 'value'
 
@@ -134,7 +146,9 @@ def _wrap_property_setter(cls, prop_name, prop_obj):
 
 
 class Component:
-    """组件基类 - Flutter 风格布局系统"""
+    """
+    组件基类 - Flutter 风格布局系统
+    """
 
     _reactive_props = set()
 
@@ -167,6 +181,26 @@ class Component:
                 _wrap_property_setter(cls, name, attr)
 
     def __init__(self, renderer=None, **kwargs):
+        """
+        Args:
+            renderer: 平台渲染器实例（None 使用默认渲染器）
+            **kwargs: 基类参数，支持：
+                - key: 组件标识键
+                - id: 组件标识字符串
+                - on_click: 点击事件回调
+                - on_hover_enter: 鼠标移入事件回调
+                - on_hover_leave: 鼠标移出事件回调
+                - on_key_down: 键盘按下事件回调
+                - on_key_up: 键盘释放事件回调
+                - on_mouse_down: 鼠标按下事件回调
+                - on_mouse_up: 鼠标释放事件回调
+                - on_mouse_move: 鼠标移动事件回调
+                - on_mouse_wheel: 鼠标滚轮事件回调
+                - on_double_click: 双击事件回调
+                - on_context_menu: 右键菜单事件回调
+                - on_focus: 获得焦点事件回调
+                - on_blur: 失去焦点事件回调
+        """
         self._reactive_subscriptions = []
         self._reactive_binding_map = {}
         self._reactive_getter_map = {}

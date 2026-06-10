@@ -12,21 +12,24 @@ class Positioned(Component):
     """定位组件（Flutter Positioned）
 
     用于 Stack 的子组件，通过 top/left/right/bottom 精确定位子组件位置。
-
-    Args:
-        child: 子组件
-        top: 距离顶部的距离（None 表示不约束顶部）
-        left: 距离左侧的距离（None 表示不约束左侧）
-        right: 距离右侧的距离（None 表示不约束右侧）
-        bottom: 距离底部的距离（None 表示不约束底部）
-        width: 固定宽度
-        height: 固定高度
     """
 
     def __init__(self, child: Component = None,
                  top: int = None, left: int = None,
                  right: int = None, bottom: int = None,
                  width: int = None, height: int = None, key=None):
+        """初始化 Positioned
+
+        Args:
+            child: 被定位的子组件
+            top: 距离顶部的偏移量（None 表示自动定位）
+            left: 距离左侧的偏移量（None 表示自动定位）
+            right: 距离右侧的偏移量（None 表示自动定位）
+            bottom: 距离底部的偏移量（None 表示自动定位）
+            width: 固定宽度（None 表示自动计算）
+            height: 固定高度（None 表示自动计算）
+            key: 组件的可选标识 key
+        """
         super().__init__(key=key)
         self.top = top
         self.left = left
@@ -139,12 +142,6 @@ class Stack(Component):
 
     子组件按 Z 轴方向堆叠，后添加的子组件在上层。
     支持 Positioned 子组件进行精确定位，非 Positioned 子组件按 alignment 对齐。
-
-    Args:
-        children: 子组件列表
-        alignment: 非定位子组件的对齐方式
-        fit: 非定位子组件尺寸策略 ('loose' - 子组件自身尺寸, 'expand' - 填满 Stack)
-        clip_behavior: 是否裁剪超出部分
     """
 
     def __init__(self,
@@ -153,6 +150,16 @@ class Stack(Component):
                  fit: Union[StackFit, str] = StackFit.LOOSE,
                  clip_behavior: bool = False,
                  child: Component = None, key=None):
+        """初始化 Stack
+
+        Args:
+            children: 子组件列表
+            alignment: 堆叠对齐方式，决定非 Positioned 子组件在容器中的位置
+            fit: 非 Positioned 子组件的尺寸适配方式（LOOSE/EXPAND）
+            clip_behavior: 是否裁剪超出容器范围的子组件
+            child: 单个子组件
+            key: 组件的可选标识 key
+        """
         super().__init__(key=key)
         self.alignment = alignment
         self.fit = fit

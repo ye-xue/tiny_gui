@@ -35,6 +35,13 @@ class MediaQueryData:
     __slots__ = ('_width', '_height', '_dpi_scale', '_breakpoint')
 
     def __init__(self, width: int = 0, height: int = 0, dpi_scale: float = 1.0):
+        """初始化媒体查询数据。
+
+        Args:
+            width: 窗口逻辑宽度（像素）
+            height: 窗口逻辑高度（像素）
+            dpi_scale: DPI 缩放因子
+        """
         self._width = width
         self._height = height
         self._dpi_scale = dpi_scale
@@ -152,10 +159,6 @@ class LayoutBuilder(Component):
     根据父组件传递的约束条件动态构建子组件。
     当约束变化时（如窗口 resize），自动重建子组件。
 
-    Args:
-        builder: 构建函数，接收 BoxConstraints 返回 Component
-            builder(constraints) -> Component
-
     Example:
         LayoutBuilder(
             builder=lambda constraints: (
@@ -167,6 +170,12 @@ class LayoutBuilder(Component):
     """
 
     def __init__(self, builder: Callable[[BoxConstraints], Component] = None, key=None):
+        """初始化布局构建器。
+
+        Args:
+            builder: 回调函数，接收 BoxConstraints 约束参数，返回构建的子组件
+            key: 组件标识键
+        """
         super().__init__(key=key)
         self._builder = builder
         self._last_constraints = None

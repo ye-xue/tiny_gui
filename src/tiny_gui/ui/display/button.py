@@ -14,7 +14,8 @@ from ..enums import ComponentType
 
 
 class Button(Component):
-    """按钮组件 - Element Plus风格（普通按钮）"""
+    """按钮组件 - Element Plus风格（普通按钮）
+    """
 
     DEFAULT_HEIGHT = DesignTokens.size.HEIGHT_DEFAULT
     DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_BASE
@@ -107,6 +108,19 @@ class Button(Component):
         on_click: Callable = None,
         **kwargs
     ):
+        """
+        Args:
+            text: 按钮文本
+            type: 按钮类型，可选值为 ComponentType 枚举或字符串（default/primary/success/warning/danger/info）
+            enabled: 是否启用
+            only_text: 是否仅显示文本（无背景和边框）
+            round: 是否圆角按钮
+            plain: 是否为朴素按钮（浅色背景）
+            padding_x: 文字左右内边距
+            font_size: 字体大小
+            border_radius: 边框圆角半径
+            on_click: 点击回调函数
+        """
         self._pressed = False
         self._hovered = False
 

@@ -11,12 +11,15 @@ class Center(Component):
     """居中布局容器（Flutter Center）
 
     将子组件在水平和垂直方向同时居中。
-
-    Args:
-        child: 子组件
     """
 
     def __init__(self, child: Component = None, key=None):
+        """初始化 Center。
+
+        Args:
+            child: 要居中的子组件。
+            key: 组件标识键。
+        """
         super().__init__(key=key)
         if child:
             self.add_child(child)

@@ -56,6 +56,20 @@ class Progress(Component):
         font_size: int = DEFAULT_FONT_SIZE,
         **kwargs
     ):
+        """
+        Args:
+            value: 当前进度值
+            max_value: 最大值
+            indeterminate: 是否为不确定进度模式（动画）
+            circle: 是否为环形进度条
+            show_text: 是否显示百分比文字
+            color: 进度条颜色
+            track_color: 轨道颜色
+            stroke_width: 环形进度条的线条宽度（None 自动计算）
+            bar_height: 线性进度条高度
+            circle_size: 环形进度条尺寸
+            font_size: 百分比文字字体大小
+        """
         super().__init__(**kwargs)
 
         self.value = value

@@ -43,6 +43,14 @@ class Shortcut:
 
     def __init__(self, ctrl: bool = False, shift: bool = False,
                  alt: bool = False, key: str = ""):
+        """初始化快捷键定义。
+
+        Args:
+            ctrl: 是否按住 Ctrl 键
+            shift: 是否按住 Shift 键
+            alt: 是否按住 Alt 键
+            key: 按键名。若未提供修饰键参数，则自动解析字符串形式（如 "ctrl+s"）
+        """
         if key and key != "" and not ctrl and not shift and not alt:
             parsed = self._parse_key_string(key)
             if parsed:
@@ -121,13 +129,17 @@ class Shortcuts(Component):
     拦截 KEY_DOWN 事件，匹配注册的快捷键，找到对应 action 后
     沿组件树向上查找 Actions 组件并执行回调。
 
-    Args:
-        shortcuts: Dict[Shortcut, str]，快捷键到 action 名称的映射
-        child: 子组件
     """
 
     def __init__(self, shortcuts: Dict[Shortcut, str] = None,
                  child: Component = None, key=None):
+        """初始化快捷键绑定组件。
+
+        Args:
+            shortcuts: 快捷键到 action 名称的映射字典
+            child: 子组件
+            key: 组件标识键
+        """
         super().__init__(key=key)
         self._shortcuts = shortcuts or {}
         self._child = child
@@ -186,13 +198,17 @@ class Actions(Component):
     提供 action 名称到回调函数的映射。Shortcuts 组件沿组件树向上
     查找最近的 Actions 组件来执行对应的回调。
 
-    Args:
-        actions: Dict[str, Callable]，action 名称到回调的映射
-        child: 子组件
     """
 
     def __init__(self, actions: Dict[str, Callable] = None,
                  child: Component = None, key=None):
+        """初始化 Action 映射组件。
+
+        Args:
+            actions: action 名称到回调函数的映射字典
+            child: 子组件
+            key: 组件标识键
+        """
         super().__init__(key=key)
         self._actions = actions or {}
         self._child = child

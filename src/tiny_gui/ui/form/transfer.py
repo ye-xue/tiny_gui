@@ -15,7 +15,8 @@ from ..display.icons import Right, Left
 
 @dataclass
 class TransferItem:
-    """穿梭框数据项"""
+    """穿梭框数据项
+    """
     key: str
     label: str
     disabled: bool = False
@@ -75,6 +76,14 @@ class Transfer(Component):
         enabled: bool = True,
         **kwargs
     ):
+        """
+        Args:
+            data: 数据项列表
+            value: 已选中的键列表
+            titles: 左右面板标题
+            on_change: 选中值变化回调，参数为当前选中键列表
+            enabled: 是否启用
+        """
         self._left_checked = set()
         self._right_checked = set()
         self._hovered_item = None

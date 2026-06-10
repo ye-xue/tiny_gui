@@ -15,13 +15,16 @@ class Spacer(Expanded):
 
     在 Row/Column 中，按 flex 比例占据主轴方向的剩余空间。
     继承自 Expanded（fit='fill'），相当于 Expanded(SizedBox()) 的便捷封装。
-
-    Args:
-        flex: 弹性系数，决定占据剩余空间的比例
-        min_size: 最小尺寸（避免被压缩到0）
     """
 
     def __init__(self, flex: int = 1, min_size: int = 0, key=None):
+        """初始化 Spacer。
+
+        Args:
+            flex: 弹性比例系数。
+            min_size: 最小尺寸。
+            key: 组件标识键。
+        """
         super().__init__(flex=flex, key=key)
         self._min_size = min_size
 

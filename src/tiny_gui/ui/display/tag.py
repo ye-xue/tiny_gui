@@ -150,6 +150,19 @@ class Tag(Component):
         color: str = None,
         **kwargs
     ):
+        """
+        Args:
+            text: 标签文本
+            type: 标签类型，可选值为 ComponentType 枚举或字符串（default/primary/success/warning/danger/info）
+            closable: 是否可关闭
+            on_close: 关闭回调函数
+            light: 是否为浅色模式
+            height: 标签高度
+            font_size: 字体大小（None 使用默认值）
+            padding_x: 文字左右内边距
+            close_size: 关闭按钮大小
+            color: 自定义文字颜色（None 使用 type 派生颜色）
+        """
         self._on_close = on_close
         self._light = light
         self._close_rect = (0, 0, 0, 0)

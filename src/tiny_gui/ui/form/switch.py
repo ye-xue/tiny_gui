@@ -65,6 +65,19 @@ class Switch(Component):
         font_size: int = DEFAULT_FONT_SIZE,
         **kwargs
     ):
+        """
+        Args:
+            value: 开关状态
+            label: 标签文本
+            active_text: 开启时内部显示文字
+            inactive_text: 关闭时内部显示文字
+            on_change: 状态变化回调，参数为当前是否开启
+            enabled: 是否启用
+            active_color: 开启状态颜色
+            inactive_color: 关闭状态颜色
+            thumb_size: 滑块尺寸
+            font_size: 标签字体大小
+        """
         self._hovered = False
         self._pressed = False
         self._on_change = on_change

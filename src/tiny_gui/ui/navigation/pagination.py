@@ -26,6 +26,7 @@ class Pagination(Component):
 
     用法：
         Pagination(total=100, page_size=10, on_change=lambda p: print(p))
+
     """
 
     DEFAULT_BTN_SIZE = 28
@@ -90,6 +91,19 @@ class Pagination(Component):
         font_size: int = DEFAULT_FONT_SIZE,
         **kwargs
     ):
+        """
+        Args:
+            total: 数据总条数
+            page_size: 每页显示条数
+            current: 当前页码
+            on_change: 页码变化时的回调，接收当前页码
+            show_total: 是否显示总条数文本
+            pager_count: 显示的页码按钮数量（含省略号）
+            btn_size: 页码按钮尺寸
+            gap: 按钮之间的间距
+            font_size: 字体大小
+            **kwargs: 基类 Component 参数（如 key, id, on_click 等）
+        """
         self._hovered_pager = -1
         self._on_change = on_change
         self._show_total = show_total

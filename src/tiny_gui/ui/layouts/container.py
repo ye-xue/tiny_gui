@@ -12,18 +12,6 @@ class Container(Component):
     """通用容器（Flutter Container）
 
     最常用的布局容器，整合了绘制、定位和尺寸调整功能。
-
-    Args:
-        child: 子组件
-        width: 固定宽度（None 表示自适应）
-        height: 固定高度（None 表示自适应）
-        padding: 内边距（int 或 tuple(left, top, right, bottom)）
-        margin: 外边距（int 或 tuple(left, top, right, bottom)）
-        color: 背景颜色（hex字符串或RGB元组）
-        border_color: 边框颜色
-        border_width: 边框宽度
-        border_radius: 圆角半径
-        alignment: 子组件对齐方式
     """
 
     def __init__(self, child: Component = None,
@@ -33,6 +21,22 @@ class Container(Component):
                  border_width: int = 0, border_radius: int = 0,
                  alignment: Union[ContainerAlignment, str] = ContainerAlignment.CENTER,
                  key=None, **kwargs):
+        """初始化 Container。
+
+        Args:
+            child: 子组件。
+            width: 固定宽度，为 None 时自适应。
+            height: 固定高度，为 None 时自适应。
+            padding: 内边距。传入 int 表示四边均匀，传入 tuple (left,top,right,bottom) 分别指定。
+            margin: 外边距。传入 int 表示四边均匀，传入 tuple (left,top,right,bottom) 分别指定。
+            color: 背景颜色。
+            border_color: 边框颜色。
+            border_width: 边框宽度。
+            border_radius: 边框圆角半径。
+            alignment: 子组件对齐方式。
+            key: 组件标识键。
+            **kwargs: 其他基类参数。
+        """
         super().__init__(key=key, **kwargs)
         self.fixed_width = width
         self.fixed_height = height

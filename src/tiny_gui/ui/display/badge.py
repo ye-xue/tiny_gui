@@ -76,6 +76,16 @@ class Badge(Component):
         font_size: int = DEFAULT_FONT_SIZE,
         **kwargs
     ):
+        """
+        Args:
+            value: 徽标显示的数字
+            max: 最大值，超过时显示 "N+"
+            dot: 是否显示为小红点模式
+            hidden: 是否隐藏徽标
+            child: 子组件
+            color: 徽标颜色
+            font_size: 字体大小
+        """
         super().__init__(**kwargs)
 
         self._max = max

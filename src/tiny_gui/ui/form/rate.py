@@ -80,6 +80,20 @@ class Rate(Component):
         gap: int = DEFAULT_GAP,
         **kwargs
     ):
+        """
+        Args:
+            value: 当前评分值
+            max_count: 最大分值（星星数量）
+            allow_half: 是否允许半星
+            readonly: 是否只读
+            enabled: 是否启用
+            color: 星星颜色
+            void_color: 未选中星星颜色
+            icon: 星星图标字符
+            on_change: 评分变化回调，参数为当前评分值
+            star_size: 星星尺寸
+            gap: 星星间距
+        """
         self._hovered_value = -1
         self._void_color = void_color
         self._icon = icon

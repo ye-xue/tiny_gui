@@ -12,15 +12,18 @@ class Align(Component):
     """对齐布局容器（Flutter Align）
 
     将子组件按指定方式对齐到可用空间中。
-
-    Args:
-        child: 子组件
-        alignment: 对齐方式，支持9个方位
     """
 
     def __init__(self, child: Component = None,
                  alignment: Union[ContainerAlignment, str] = ContainerAlignment.CENTER,
                  key=None):
+        """初始化 Align。
+
+        Args:
+            child: 要定位的子组件。
+            alignment: 对齐方式，可以是 ContainerAlignment 枚举或字符串。
+            key: 组件标识键。
+        """
         super().__init__(key=key)
         self.alignment = alignment
         if child:

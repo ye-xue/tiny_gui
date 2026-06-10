@@ -37,6 +37,7 @@ class Alert(Component):
     用法：
         Alert(title="成功", message="操作已完成", type=ComponentType.SUCCESS)
         Alert(title="警告", message="请注意风险", type=ComponentType.WARNING, closable=True)
+
     """
 
     _TYPE_COLOR_MAP = {
@@ -137,6 +138,17 @@ class Alert(Component):
         color: str = None,
         **kwargs
     ):
+        """
+        Args:
+            title: 标题文字
+            message: 描述信息
+            type: 类型，可选值 DEFAULT/SUCCESS/WARNING/DANGER/INFO
+            closable: 是否显示关闭按钮
+            show_icon: 是否显示图标
+            center: 是否居中显示
+            on_close: 关闭回调，None 表示无回调
+            color: 自定义图标/标题颜色，None 使用 type 默认颜色
+        """
         self._center = center
         self._on_close = on_close
         self._color = color

@@ -42,6 +42,7 @@ class Breadcrumb(Component):
             BreadcrumbItem("用户管理", "/users"),
             BreadcrumbItem("用户详情"),
         ])
+
     """
 
     DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_BASE
@@ -71,6 +72,13 @@ class Breadcrumb(Component):
         on_navigate: Callable[[str], None] = None,
         **kwargs
     ):
+        """
+        Args:
+            items: 面包屑项列表（None 表示空列表）
+            separator: 分隔符字符串
+            on_navigate: 点击可导航项时的回调，接收 path
+            **kwargs: 基类 Component 参数（如 key, id, on_click 等）
+        """
         self._on_navigate = on_navigate
         self._root = None
         self._items = items or []

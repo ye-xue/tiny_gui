@@ -60,6 +60,12 @@ class FadeTransition(Component):
         child: Component = None,
         **kwargs
     ):
+        """
+        Args:
+            visible: 是否可见（控制动画方向）
+            duration: 动画持续时间（秒）
+            child: 子组件
+        """
         self._visible = visible
         self._duration = duration
         self._child = child
@@ -182,6 +188,12 @@ class ScaleTransition(Component):
         child: Component = None,
         **kwargs
     ):
+        """
+        Args:
+            visible: 是否可见（控制动画方向）
+            duration: 动画持续时间（秒）
+            child: 子组件
+        """
         self._visible = visible
         self._duration = duration
         self._child = child
@@ -311,6 +323,13 @@ class SlideTransition(Component):
         child: Component = None,
         **kwargs
     ):
+        """
+        Args:
+            visible: 是否可见（控制动画方向）
+            direction: 滑入方向（'left'/'right'/'top'/'bottom'）
+            duration: 动画持续时间（秒）
+            child: 子组件
+        """
         self._visible = visible
         self._direction = direction
         self._duration = duration

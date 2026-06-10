@@ -20,7 +20,8 @@ from ...core.animation import AnimationController
 
 
 class Input(Component):
-    """输入框组件 - 支持多种类型(text/password/textarea)，支持中文输入法，支持主题参数自定义"""
+    """输入框组件 - 支持多种类型(text/password/textarea)，支持中文输入法，支持主题参数自定义
+    """
 
     DEFAULT_HEIGHT = DesignTokens.size.HEIGHT_DEFAULT
     DEFAULT_PADDING_X = DesignTokens.spacing.SPACING_3
@@ -143,6 +144,28 @@ class Input(Component):
         on_submit: Callable = None,
         borderless: bool = False,
         **kwargs):
+        """
+        Args:
+            text: 输入框文本
+            placeholder: 占位提示文本
+            font_size: 字体大小
+            max_length: 最大字符长度（0 表示不限制）
+            max_lines: 最大行数（多行模式，0 表示不限制）
+            min_lines: 最小行数（多行模式）
+            resizable: 是否允许拖拽调整高度（多行模式）
+            on_change: 文本变化回调函数
+            input_type: 输入类型，可选 InputType.TEXT / InputType.PASSWORD / InputType.TEXTAREA
+            padding_x: 水平内边距
+            padding_y: 垂直内边距
+            border_radius: 边框圆角（None 使用默认值）
+            readonly: 是否只读
+            enabled: 是否启用
+            clearable: 是否显示清空按钮
+            show_password: 是否显示密码明文
+            password_toggle: 是否显示密码切换按钮
+            on_submit: 回车提交回调函数
+            borderless: 是否无边框
+        """
         self._input_type = self.convert_enum(input_type, InputType)
         self.password = (self._input_type == InputType.PASSWORD)
         self.readonly = readonly

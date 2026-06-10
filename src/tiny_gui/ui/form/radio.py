@@ -29,6 +29,11 @@ class RadioGroup:
     """
 
     def __init__(self, value=None, on_change: Callable = None):
+        """
+        Args:
+            value: 当前选中的值
+            on_change: 选中值变化回调函数
+        """
         self._radios = []
         self._value = value
         self._on_change = on_change
@@ -121,6 +126,18 @@ class Radio(Component):
         font_size: int = DEFAULT_FONT_SIZE,
         **kwargs
     ):
+        """
+        Args:
+            label: 标签文本
+            value: 选项值（None 时使用 label）
+            checked: 是否选中
+            group: 所属单选组
+            on_change: 选中状态变化回调
+            enabled: 是否启用
+            color: 主色
+            dot_size: 圆形指示器尺寸
+            font_size: 标签字体大小
+        """
         self._hovered = False
         self._pressed = False
         self._label = label

@@ -81,6 +81,16 @@ class Card(Component):
         border_radius: int = DesignTokens.border_radius.RADIUS_MD,
         **kwargs
     ):
+        """
+        Args:
+            header: 卡片标题
+            sub_header: 卡片副标题
+            child: 卡片内容子组件
+            shadow: 是否显示阴影
+            padding: 内容区域内边距
+            header_padding: 标题区域内边距
+            border_radius: 边框圆角半径
+        """
         super().__init__(**kwargs)
 
         self._header = header

@@ -11,13 +11,6 @@ class Padding(Component):
     """内边距容器（Flutter Padding）
 
     在子组件周围添加内边距。
-
-    Args:
-        child: 子组件
-        padding: 内边距，可以是：
-            - int: 四边统一边距
-            - tuple(left, top, right, bottom): 分别设置四边
-
     Example:
         Padding(padding=20, child=Text(text="Hello"))
 
@@ -26,6 +19,13 @@ class Padding(Component):
 
     def __init__(self, padding: Union[int, Tuple[int, int, int, int]] = 0,
                  child: Component = None, key=None):
+        """初始化 Padding。
+
+        Args:
+            padding: 内边距。传入 int 表示四边均匀，传入 tuple (left,top,right,bottom) 分别指定。
+            child: 子组件。
+            key: 组件标识键。
+        """
         super().__init__(key=key)
 
         if isinstance(padding, int):

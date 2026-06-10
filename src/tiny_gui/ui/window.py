@@ -22,7 +22,9 @@ from ..core import ZIndexManager, FocusManager
 
 
 class Window(Component):
-    """窗口组件"""
+    """
+    窗口组件
+    """
 
     _reactive_props = {'title', 'width', 'height', 'icon_path'}
 
@@ -86,6 +88,23 @@ class Window(Component):
         tray_menu_items: Optional[List[TrayMenuItem]] = None,
         start_minimized: bool = False,
         title_bar: bool = True):
+        """
+        Args:
+            title: 窗口标题
+            width: 窗口宽度（逻辑像素）
+            height: 窗口高度（逻辑像素）
+            child: 单个子组件
+            children: 多个子组件列表
+            icon_path: 窗口图标文件路径（None 使用默认图标）
+            on_resize: 窗口尺寸变化时的回调，接收 (new_w, new_h, old_w, old_h)
+            on_ready: 窗口创建完成时的回调，接收 window 实例
+            renderer: 平台渲染器实例（None 使用默认渲染器）
+            key: 组件标识键
+            run_to_tray: 关闭时是否隐藏到系统托盘
+            tray_menu_items: 托盘右键菜单项列表（None 使用默认菜单）
+            start_minimized: 启动时是否最小化到托盘（需 run_to_tray=True）
+            title_bar: 是否显示窗口标题栏
+        """
         self.hwnd = None
         self._children = []
         self.class_name = f"CustomGUI_Window_{id(self)}"

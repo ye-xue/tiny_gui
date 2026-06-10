@@ -16,16 +16,6 @@ class GridView(Component):
     2. 自适应列数：通过 max_cross_axis_extent 指定每个单元格的最大宽度，
        列数根据可用宽度自动计算（类似 Flutter 的
        SliverGridDelegateWithMaxCrossAxisExtent）
-
-    Args:
-        children: 子组件列表
-        columns: 列数（固定模式，默认 3）
-        max_cross_axis_extent: 每个单元格的最大宽度（自适应模式）
-            设置此参数后，columns 会被忽略，列数 = available_width // (max_cross_axis_extent + spacing)
-        spacing: 水平间距
-        run_spacing: 垂直间距（行间距）
-        main_axis_align: 水平对齐方式
-        cross_axis_align: 垂直对齐方式
     """
 
     def __init__(self,
@@ -37,6 +27,19 @@ class GridView(Component):
                  main_axis_align: Union[MainAxisAlignment, str] = MainAxisAlignment.START,
                  cross_axis_align: Union[CrossAxisAlignment, str] = CrossAxisAlignment.START,
                  child: Component = None, key=None):
+        """初始化 GridView
+
+        Args:
+            children: 子组件列表
+            columns: 网格列数
+            max_cross_axis_extent: 最大单元格宽度，设置后列数根据可用宽度自适应
+            spacing: 主轴方向子组件间距
+            run_spacing: 交叉轴方向行间距
+            main_axis_align: 主轴对齐方式
+            cross_axis_align: 交叉轴对齐方式
+            child: 单个子组件
+            key: 组件的可选标识 key
+        """
         super().__init__(key=key)
         self._columns = max(1, columns)
         self._max_cross_axis_extent = max_cross_axis_extent

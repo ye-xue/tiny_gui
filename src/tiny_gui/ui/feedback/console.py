@@ -97,11 +97,6 @@ class Console(Component):
     - 默认自动滚动到底部；用户交互时暂停自动滚动，手动滚到底部恢复
     - 长行自动换行，支持 \\n 手动换行
 
-    Args:
-        max_lines: 最大缓存行数（超出后自动丢弃旧行），None 表示不限制
-        font_size: 默认字体大小
-        selectable: 是否支持文本选择
-        scrollbar_mode: 滚动条显示模式
     """
 
     _SIZE_CONFIG = {
@@ -123,6 +118,15 @@ class Console(Component):
         border_radius: float = 0.0,
         key=None,
     ):
+        """
+        Args:
+            max_lines: 最大缓存行数（超出后自动丢弃旧行），None 表示不限制
+            font_size: 默认字体大小
+            selectable: 是否支持文本选择
+            scrollbar_mode: 滚动条显示模式
+            bg_color: 背景色
+            border_radius: 圆角半径
+        """
         super().__init__(key=key)
         self._lines: List[ConsoleLine] = []
         self._max_lines = max_lines

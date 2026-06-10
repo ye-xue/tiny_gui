@@ -56,6 +56,7 @@ class Notification(Component, Animatable):
     用法：
         notif = Notification()
         notif.add_item(NotificationItem(title="成功", message="操作完成", type=MessageType.SUCCESS))
+
     """
 
     _TYPE_COLOR_MAP = {
@@ -73,6 +74,13 @@ class Notification(Component, Animatable):
         max_count: int = None,
         **kwargs
     ):
+        """
+        Args:
+            position: 通知出现位置，可选值 TOP_RIGHT/TOP_LEFT/BOTTOM_RIGHT/BOTTOM_LEFT
+            offset: 距屏幕边缘的偏移量
+            item_gap: 通知项之间的间距
+            max_count: 最大显示数量，None 表示不限制
+        """
         self._hovered_close = -1
         self._items: List[NotificationItem] = []
         self._offset = offset

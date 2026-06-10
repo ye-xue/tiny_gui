@@ -48,7 +48,18 @@ class _FlexContainer(Component):
                  spacing: int = DesignTokens.spacing.SPACING_2,
                  padding: int = DesignTokens.spacing.SPACING_2,
                  child: Component = None, key=None):
+        """初始化 _FlexContainer
 
+        Args:
+            children: 子组件列表
+            main_axis_align: 主轴对齐方式
+            cross_axis_align: 交叉轴对齐方式（Row 默认为 START，Column 默认为 CENTER）
+            main_axis_size: 主轴尺寸策略（默认为 MAX）
+            spacing: 子组件间距
+            padding: 内边距
+            child: 单个子组件
+            key: 组件的可选标识 key
+        """
         super().__init__(key=key)
         self.main_axis_align = main_axis_align
         self.cross_axis_align = cross_axis_align if cross_axis_align is not None else self._default_cross_axis_align

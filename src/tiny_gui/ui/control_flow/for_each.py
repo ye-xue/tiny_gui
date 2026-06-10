@@ -35,6 +35,7 @@ class ForEach(Component):
             render=lambda item: Text(text=item),
             key=lambda item: item  # 可选，用于优化
         )
+
     """
 
     def __init__(self,
@@ -42,6 +43,12 @@ class ForEach(Component):
                  render: Callable[[Any], Component] = None,
                  key: Callable[[Any], Any] = None,
                  ):
+        """
+        Args:
+            each: 要渲染的列表数据（列表或 Signal/Computed getter）
+            render: 列表项渲染函数，接收单个项并返回 Component
+            key: key 生成函数，用于优化列表更新
+        """
         super().__init__()
         self.each = each
         self._render_fn = render

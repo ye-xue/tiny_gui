@@ -84,6 +84,16 @@ class Image(Component):
         placeholder_color: str = DesignTokens.colors.bg_page,
         **kwargs
     ):
+        """
+        Args:
+            src: 图片路径或字节流（None 显示占位色块）
+            width: 固定宽度（None 根据图片比例自适应）
+            height: 固定高度（None 根据图片比例自适应）
+            fit: 填充模式，可选值为 ImageFit 枚举或字符串（fill/contain/cover/none）
+            opacity: 透明度（0.0 ~ 1.0）
+            radius: 圆角半径
+            placeholder_color: 无图片时的占位颜色
+        """
         super().__init__(**kwargs)
 
         self.src = src

@@ -32,6 +32,7 @@ class Drawer(Component):
             direction=DrawerDirection.RIGHT,
             on_close=lambda: print("closed")
         )
+
     """
 
     DEFAULT_PANEL_SIZE = 300
@@ -100,6 +101,16 @@ class Drawer(Component):
         on_open: Callable = None,
         **kwargs
     ):
+        """
+        Args:
+            title: 标题文字
+            child: 子组件
+            direction: 抽屉滑出方向，可选值 LEFT/RIGHT/TOP/BOTTOM
+            show_mask: 是否显示遮罩层
+            close_on_mask: 点击遮罩是否关闭
+            on_close: 关闭回调
+            on_open: 打开回调
+        """
         self._drawer_visible = False
         self._child = child
         self._show_mask = show_mask

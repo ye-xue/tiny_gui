@@ -38,6 +38,13 @@ class AnimatedOpacity(Component):
         child: Component = None,
         **kwargs
     ):
+        """
+        Args:
+            opacity: 目标透明度（0.0 ~ 1.0）
+            duration: 动画持续时间（秒）
+            curve: 缓动曲线（None 使用 ease_out）
+            child: 子组件
+        """
         super().__init__(**kwargs)
         self._target_opacity = max(0.0, min(1.0, opacity))
         self._duration = duration
@@ -147,6 +154,14 @@ class AnimatedPositioned(Component):
         child: Component = None,
         **kwargs
     ):
+        """
+        Args:
+            left: 目标 X 位置
+            top: 目标 Y 位置
+            duration: 动画持续时间（秒）
+            curve: 缓动曲线（None 使用 ease_out）
+            child: 子组件
+        """
         self._target_left = left
         self._target_top = top
         super().__init__(**kwargs)
@@ -283,6 +298,13 @@ class AnimatedScale(Component):
         child: Component = None,
         **kwargs
     ):
+        """
+        Args:
+            scale: 目标缩放比例
+            duration: 动画持续时间（秒）
+            curve: 缓动曲线（None 使用 ease_out）
+            child: 子组件
+        """
         self._target_scale = scale
         super().__init__(**kwargs)
         self._duration = duration
@@ -400,6 +422,15 @@ class AnimatedContainer(Component):
         child: Component = None,
         **kwargs
     ):
+        """
+        Args:
+            width: 目标宽度
+            height: 目标高度
+            color: 目标颜色（RGB 元组）
+            duration: 动画持续时间（秒）
+            curve: 缓动曲线（None 使用 ease_out）
+            child: 子组件
+        """
         self._target_width = width
         self._target_height = height
         self._target_color = color

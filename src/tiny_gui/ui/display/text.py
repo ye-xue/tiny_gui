@@ -12,7 +12,8 @@ from ..enums import ComponentType
 
 
 class Text(Component):
-    """文本组件 - 支持选择复制"""
+    """文本组件 - 支持选择复制
+    """
 
     DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_BASE
 
@@ -113,6 +114,18 @@ class Text(Component):
         selectable: bool = True,
         color: str = None,
         key=None):
+        """
+        Args:
+            text: 文本内容
+            type: 文本类型，可选值为 ComponentType 枚举或字符串（default/primary/success/warning/danger/info）
+            font_size: 字体大小
+            bold: 是否加粗
+            max_width: 最大宽度（None 表示不限制）
+            wrap: 是否自动换行
+            selectable: 是否可选择复制
+            color: 自定义文本颜色（None 表示根据 type 从主题获取）
+            key: 组件标识
+        """
         super().__init__(key=key)
 
         self._measured_size = None

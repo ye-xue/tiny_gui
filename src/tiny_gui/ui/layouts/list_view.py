@@ -18,17 +18,6 @@ class ListView(Component):
     支持两种模式：
     1. 普通模式：传入 children 列表，所有子组件都会被创建和布局
     2. 虚拟滚动模式：传入 item_count + item_builder，仅创建和布局可见区域的子组件
-
-    Args:
-        children: 子组件列表（普通模式）
-        spacing: 子组件间距
-        padding: 内边距
-        scroll_direction: 滚动方向
-        physics: 滚动物理效果
-        scrollbar_mode: 滚动条显示模式
-        item_count: 数据项总数（虚拟模式）
-        item_builder: 数据项构建器 callback(index) -> Component（虚拟模式）
-        estimated_item_height: 估算项高度（虚拟模式，用于滚动条计算）
     """
 
     def __init__(self, spacing: int = 0, padding: int = 0,

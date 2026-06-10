@@ -47,6 +47,13 @@ class Icon(Component):
         color: str = DesignTokens.colors.text_regular,
         **kwargs
     ):
+        """
+        Args:
+            text: 文本图标内容（emoji/unicode 字符，与 svg 二选一）
+            svg: SVG 内容字符串（与 text 二选一）
+            size: 图标大小
+            color: 图标颜色
+        """
         super().__init__(**kwargs)
 
         self._pressed = False

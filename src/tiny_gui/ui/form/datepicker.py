@@ -74,6 +74,13 @@ class DatePicker(Component):
         enabled: bool = True,
         **kwargs
     ):
+        """
+        Args:
+            value: 日期字符串（YYYY-MM-DD 格式，空字符串表示未选择）
+            placeholder: 占位提示文本
+            on_change: 日期变化回调，参数为日期字符串（YYYY-MM-DD）
+            enabled: 是否启用
+        """
         self._hovered_cell = None
         self._panel_visible = False
         self._selected_date = None

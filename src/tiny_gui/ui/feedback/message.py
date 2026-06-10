@@ -38,6 +38,7 @@ class Message(Component):
         # 手动关闭指定消息
         msg_id = message.show("重要通知", closable=True)
         message.close(msg_id)  # 手动关闭
+
     """
     
     def __init__(
@@ -48,6 +49,15 @@ class Message(Component):
         spacing: int = 10,
         closable: bool = False,
         **kwargs):
+        """
+        Args:
+            duration: 消息显示时长（毫秒）
+            position: 消息显示位置，可选值 TOP/BOTTOM
+            max_count: 最大同时显示消息数，0 表示无限制
+            spacing: 消息之间的间距
+            closable: 是否显示关闭按钮
+        """
+
         self.duration = duration
         self.max_count = max_count
         self.message_spacing = spacing

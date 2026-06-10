@@ -16,20 +16,6 @@ class Scrollbar(Component):
 
     显示当前滚动位置和可滚动范围。
     支持鼠标拖拽滚动，支持多种显示模式。
-
-    Args:
-        orientation: 方向 ('vertical' 或 'horizontal')
-        mode: 显示模式
-            - ALWAYS: 始终显示滑块 + 轨道
-            - AUTO: 滚动时显示，停止后自动隐藏
-            - HOVER: 鼠标悬停在滚动区域时显示
-            - THUMB_ONLY: 只显示滑块，不显示轨道
-            - NEVER: 完全不显示
-        scroll_offset: 当前滚动偏移量
-        max_scroll: 最大滚动值
-        viewport_size: 视口大小
-        content_size: 内容总大小
-        on_scroll: 滚动回调函数 callback(offset)
     """
 
     AUTO_HIDE_DELAY = 1.5
@@ -42,6 +28,18 @@ class Scrollbar(Component):
                  viewport_size: int = 0,
                  content_size: int = 0,
                  on_scroll: Optional[Callable[[int], None]] = None, key=None):
+        """初始化 Scrollbar
+
+        Args:
+            orientation: 滚动条方向（垂直/水平）
+            mode: 滚动条显示模式
+            scroll_offset: 当前滚动偏移量
+            max_scroll: 最大可滚动距离
+            viewport_size: 视口尺寸
+            content_size: 内容总尺寸
+            on_scroll: 滚动回调函数，接收新的滚动偏移量
+            key: 组件的可选标识 key
+        """
         super().__init__(key=key)
         self._orientation = ScrollDirection.VERTICAL
         self.orientation = orientation

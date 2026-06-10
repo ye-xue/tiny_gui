@@ -21,9 +21,17 @@ class Visible(Component):
     与 Show 的区别：
     - Show：条件为 false 时销毁子组件，条件为 true 时重新创建
     - Visible：条件为 false 时仅隐藏子组件，保留组件状态
+
     """
 
     def __init__(self, when: Union[bool, Callable[[], bool]] = None, child: Component = None, children: List[Component] = None, key=None):
+        """
+        Args:
+            when: 可见性条件（布尔值或 Signal/Computed getter）
+            child: 单个子组件
+            children: 多个子组件列表
+            key: 组件标识键
+        """
         super().__init__(key=key)
         self.when = when
         self._cleanup_fn = None

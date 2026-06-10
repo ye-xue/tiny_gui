@@ -15,9 +15,17 @@ from .icons import Right, Down
 
 
 class TreeNode:
-    """树节点"""
+    """树节点
+    """
 
     def __init__(self, label: str, key: str = None, children: List['TreeNode'] = None, disabled: bool = False):
+        """
+        Args:
+            label: 节点显示文本
+            key: 节点唯一标识（None 自动使用 label）
+            children: 子节点列表（None 表示无子节点）
+            disabled: 是否禁用
+        """
         self.label = label
         self.key = key or label
         self.children = children
@@ -89,6 +97,14 @@ class Tree(Component):
         scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
         **kwargs
     ):
+        """
+        Args:
+            nodes: 根节点列表（TreeNode 列表）
+            indent: 每层缩进宽度
+            on_select: 节点选中回调，接收选中的 TreeNode
+            on_expand: 节点展开/折叠回调，接收操作的 TreeNode
+            scrollbar_mode: 滚动条模式，可选值为 ScrollbarMode 枚举或字符串
+        """
         self._hovered_node = None
         self.scroll_offset = 0
         self.max_scroll = 0

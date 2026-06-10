@@ -40,6 +40,7 @@ class Steps(Component):
             ],
             current=1,
         )
+
     """
 
     @property
@@ -80,6 +81,14 @@ class Steps(Component):
         on_change: Callable[[int], None] = None,
         **kwargs
     ):
+        """
+        Args:
+            items: 步骤项列表（None 表示空列表）
+            current: 当前步骤索引
+            direction: 步骤条方向（StepsDirection.HORIZONTAL / VERTICAL）
+            on_change: 步骤变化时的回调，接收当前索引
+            **kwargs: 基类 Component 参数（如 key, id, on_click 等）
+        """
         self._hovered_step = -1
         self._items = items or []
         self._on_change = on_change

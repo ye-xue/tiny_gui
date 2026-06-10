@@ -39,6 +39,7 @@ class Spinner(Component, Animatable):
             loading=True,
             overlay_opacity=0.5
         )
+
     """
 
     DEFAULT_SIZE = DesignTokens.size.AVATAR_SIZE_NORMAL
@@ -52,6 +53,15 @@ class Spinner(Component, Animatable):
         loading: bool = False,
         overlay_opacity: float = 0.5,
         key=None):
+        """
+        Args:
+            color: 旋转弧线颜色，None 使用主题色
+            line_width: 弧线宽度
+            size: 旋转图标尺寸，None 使用默认值
+            child: 子组件
+            loading: 是否处于加载状态
+            overlay_opacity: 加载遮罩透明度
+        """
         super().__init__(key=key)
         
         self._color = color if color is not None else DesignTokens.colors.primary
@@ -285,12 +295,23 @@ class Loading(Spinner):
 
     等价于：
         Spinner(loading=is_loading, child=Button(text="提交"))
+
     """
 
     def __init__(self, child: Component = None, loading: bool = True,
                  color: str = None, line_width: int = 2,
                  size: int = None,
                  overlay_opacity: float = 0.5, key=None):
+        """
+        Args:
+            child: 子组件
+            loading: 是否处于加载状态
+            color: 旋转弧线颜色，None 使用主题色
+            line_width: 弧线宽度
+            size: 旋转图标尺寸，None 使用默认值
+            overlay_opacity: 加载遮罩透明度
+        """
+
         super().__init__(
             child=child,
             loading=loading,

@@ -13,11 +13,6 @@ class SizedBox(Component):
     创建一个具有指定宽度和/或高度的盒子。
     如果未指定宽度或高度，将适应子组件的大小。
     
-    Args:
-        width: 固定宽度（None 表示自适应）
-        height: 固定高度（None 表示自适应）
-        child: 子组件
-    
     Example:
         # 固定尺寸
         SizedBox(width=100, height=50, child=Button(text="按钮"))

@@ -29,6 +29,7 @@ class SimpleLoading(Component):
             child=Button(text="提交"),
             loading=True,
         )
+
     """
 
     DEFAULT_SIZE = 16
@@ -36,6 +37,14 @@ class SimpleLoading(Component):
     def __init__(self, color: str = DesignTokens.colors.primary, size: int = None,
                  child: Component = None, loading: bool = False,
                  overlay_opacity: float = 0.5, key=None):
+        """
+        Args:
+            color: 圆点颜色
+            size: 加载图标尺寸，None 使用默认值
+            child: 子组件
+            loading: 是否处于加载状态
+            overlay_opacity: 加载遮罩透明度
+        """
         super().__init__(key=key)
         self.color = color
         self._size = size if size is not None else self.DEFAULT_SIZE
@@ -262,6 +271,7 @@ class DotLoading(Component):
             child=Button(text="提交"),
             loading=True,
         )
+
     """
 
     DEFAULT_SIZE = 48
@@ -269,6 +279,15 @@ class DotLoading(Component):
     def __init__(self, color: str = DesignTokens.colors.primary, dot_count: int = 3,
                  size: int = None, child: Component = None, loading: bool = False,
                  overlay_opacity: float = 0.5, key=None):
+        """
+        Args:
+            color: 圆点颜色
+            dot_count: 圆点数量
+            size: 加载图标尺寸，None 使用默认值
+            child: 子组件
+            loading: 是否处于加载状态
+            overlay_opacity: 加载遮罩透明度
+        """
         super().__init__(key=key)
         self.color = color
         self.dot_count = dot_count

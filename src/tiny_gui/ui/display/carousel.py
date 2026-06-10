@@ -93,6 +93,16 @@ class Carousel(Component):
         on_change: Callable[[int], None] = None,
         **kwargs
     ):
+        """
+        Args:
+            items: 轮播项列表（Component 列表）
+            current_index: 当前显示项的索引
+            autoplay: 是否自动播放
+            interval: 自动播放间隔（毫秒）
+            show_arrows: 是否显示切换箭头
+            show_indicators: 是否显示指示器
+            on_change: 切换回调，接收当前索引参数
+        """
         self._hovered_arrow = None
         self._hovered_indicator = -1
         self._last_auto_time = 0

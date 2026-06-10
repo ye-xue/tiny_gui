@@ -17,9 +17,16 @@ from ..enums import ComponentType
 
 
 class SelectOption:
-    """下拉选项"""
+    """下拉选项
+    """
 
     def __init__(self, label: str, value: Any = None, disabled: bool = False):
+        """
+        Args:
+            label: 选项显示文本
+            value: 选项值（None 时使用 label）
+            disabled: 是否禁用
+        """
         self.label = label
         self.value = value if value is not None else label
         self.disabled = disabled
@@ -420,6 +427,18 @@ class Select(Component):
         item_height: int = DEFAULT_ITEM_HEIGHT,
         **kwargs
     ):
+        """
+        Args:
+            options: 选项列表，支持 SelectOption 对象、字符串、或 (label, value) 元组
+            value: 当前选中值
+            placeholder: 占位提示文本
+            on_change: 选中值变化回调，参数为选中值
+            enabled: 是否启用
+            color: 主色
+            filterable: 是否可搜索过滤
+            font_size: 字体大小
+            item_height: 选项行高
+        """
         self._hovered = False
         self._pressed = False
         self._dropdown_open = False

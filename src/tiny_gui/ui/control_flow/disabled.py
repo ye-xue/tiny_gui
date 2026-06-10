@@ -40,6 +40,7 @@ class Disabled(Component):
     - Disabled 是独立的包装组件，可以包裹任何组件
     - 提供灰色半透明遮罩的视觉效果
     - disabled property 支持响应式自动绑定
+
     """
 
     def __init__(
@@ -51,6 +52,15 @@ class Disabled(Component):
         mask_opacity: float = 0.05,
         key=None,
     ):
+        """
+        Args:
+            disabled: 是否禁用（布尔值或 Signal/Computed getter）
+            child: 单个子组件
+            children: 多个子组件列表
+            mask_color: 遮罩颜色（十六进制颜色值）
+            mask_opacity: 遮罩透明度（0.0 ~ 1.0）
+            key: 组件标识键
+        """
         self._disabled = True
         self._hovered = False
         self.padding = 0

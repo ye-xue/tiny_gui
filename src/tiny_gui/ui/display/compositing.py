@@ -28,6 +28,11 @@ class Opacity(Component):
     """
 
     def __init__(self, opacity: float = 1.0, child: Component = None, **kwargs):
+        """
+        Args:
+            opacity: 透明度值（0.0 ~ 1.0）
+            child: 子组件
+        """
         super().__init__(**kwargs)
         self.opacity = max(0.0, min(1.0, opacity))
         self._child = child
@@ -89,6 +94,15 @@ class Transform(Component):
         scale_y: float = 1.0,
         **kwargs
     ):
+        """
+        Args:
+            child: 子组件
+            dx: X 轴偏移量
+            dy: Y 轴偏移量
+            rotation: 旋转角度（度）
+            scale_x: X 轴缩放比例
+            scale_y: Y 轴缩放比例
+        """
         super().__init__(**kwargs)
         self.dx = dx
         self.dy = dy
@@ -150,6 +164,10 @@ class ClipRect(Component):
     """
 
     def __init__(self, child: Component = None, **kwargs):
+        """
+        Args:
+            child: 子组件
+        """
         super().__init__(**kwargs)
         self._child = child
         if self._child:

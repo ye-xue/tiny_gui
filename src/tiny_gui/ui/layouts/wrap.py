@@ -14,13 +14,6 @@ class Wrap(Component):
 
     子组件按水平方向排列，超出可用宽度时自动换行。
     支持 Flexible/Expanded 子组件，弹性子组件按 flex 比例分配行内剩余空间。
-
-    Args:
-        children: 子组件列表
-        spacing: 主轴方向间距
-        run_spacing: 行间距
-        alignment: 主轴对齐方式
-        cross_axis_align: 交叉轴对齐方式
     """
 
     def __init__(self,
@@ -30,6 +23,17 @@ class Wrap(Component):
                  alignment: Union[WrapAlignment, str] = WrapAlignment.START,
                  cross_axis_align: Union[CrossAxisAlignment, str] = CrossAxisAlignment.START,
                  child: Component = None, key=None):
+        """初始化 Wrap
+
+        Args:
+            children: 子组件列表
+            spacing: 主轴方向子组件间距
+            run_spacing: 行间距
+            alignment: 主轴对齐方式
+            cross_axis_align: 交叉轴对齐方式
+            child: 单个子组件
+            key: 组件的可选标识 key
+        """
         super().__init__(key=key)
         self.spacing = spacing
         self.run_spacing = run_spacing

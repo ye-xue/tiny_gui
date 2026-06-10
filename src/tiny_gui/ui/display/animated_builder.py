@@ -46,6 +46,12 @@ class AnimatedBuilder(Component):
         child: Component = None,
         **kwargs
     ):
+        """
+        Args:
+            animation: 动画对象（AnimationController 或 Animation）
+            builder: 渲染回调，接收图形上下文和子组件，在每帧动画更新时调用
+            child: 可选的子组件
+        """
         super().__init__(**kwargs)
         self._animation = animation
         self._builder = builder

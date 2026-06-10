@@ -28,6 +28,7 @@ class Tooltip(Component):
             content="这是一段提示文字",
             child=Text(text="悬停查看")
         )
+
     """
 
     DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_SM
@@ -71,6 +72,17 @@ class Tooltip(Component):
         padding: int = DEFAULT_PADDING,
         **kwargs
     ):
+        """
+        Args:
+            content: 提示文字内容
+            child: 触发提示的子组件
+            position: 提示框位置，可选值 TOP/BOTTOM/LEFT/RIGHT
+            delay: 悬停延迟显示时间（秒）
+            color: 提示框背景色，None 使用默认值
+            text_color: 提示文字颜色，None 使用默认值
+            font_size: 字体大小
+            padding: 内边距
+        """
         super().__init__(**kwargs)
 
         self.content = content

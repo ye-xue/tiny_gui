@@ -129,6 +129,7 @@ class Menu(Component):
             ],
             mode=MenuMode.INLINE,
         )
+
     """
 
     @property
@@ -176,6 +177,24 @@ class Menu(Component):
         on_open_change: Callable[[str, bool], None] = None,
         **kwargs
     ):
+        """
+        Args:
+            label: 菜单项标签文字
+            icon: 菜单项图标（字符串或 SVG 图标对象）
+            key: 菜单项唯一标识
+            children: 子菜单列表（Menu 嵌套）
+            items: MenuItem 对象列表
+            data: 字典数据列表（自动转换为 MenuItem）
+            disabled: 是否禁用
+            divided: 是否显示分割线
+            mode: 菜单模式（MenuMode.VERTICAL / HORIZONTAL / INLINE）
+            active_key: 当前激活项的 key
+            collapsed: 是否折叠（仅垂直模式有效）
+            collapsed_width: 折叠后的宽度
+            on_select: 选中菜单项的回调，接收 key
+            on_open_change: 展开/折叠子菜单的回调，接收 key 和展开状态
+            **kwargs: 基类 Component 参数（如 key, id, on_click 等）
+        """
         super().__init__(**kwargs)
 
         self._hovered_key = None

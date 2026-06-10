@@ -67,6 +67,16 @@ class Avatar(Component):
         font_size: int = DEFAULT_FONT_SIZE,
         **kwargs
     ):
+        """
+        Args:
+            text: 显示的文字（取首字作为头像内容）
+            src: 图片路径或字节流（None 表示使用文字模式）
+            color: 背景颜色
+            text_color: 文字颜色
+            circle: 是否为圆形
+            size: 头像尺寸
+            font_size: 字体大小
+        """
         super().__init__(**kwargs)
 
         self.text = text

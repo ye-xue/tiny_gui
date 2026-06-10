@@ -31,7 +31,10 @@ CHART_BUBBLE = ChartType.BUBBLE
 
 
 class Chart(Component):
-    """统一图表组件（参考 Chart.js 接口设计）"""
+    """
+    统一图表组件（参考 Chart.js 接口设计）
+
+    """
 
     DEFAULT_WIDTH = 400
     DEFAULT_HEIGHT = 250
@@ -287,6 +290,34 @@ class Chart(Component):
         scales: Optional[Dict[str, Any]] = None,
         **kwargs
     ):
+        """
+        Args:
+            type: 图表类型（ChartType.LINE / BAR / PIE / DOUGHNUT / RADAR / POLAR_AREA / SCATTER / BUBBLE）
+            data: 数据集（简化接口，用于单系列图表）
+            datasets: 多系列数据集，每项包含 data, label, color 等
+            labels: 数据标签列表
+            colors: 颜色列表（自动循环使用，None 使用默认配色）
+            fill: 是否填充面积（折线图）
+            smooth: 是否使用平滑曲线（折线图）
+            show_dots: 是否显示数据点
+            show_values: 是否在数据点上显示数值
+            show_grid: 是否显示网格线
+            show_labels: 是否显示轴标签
+            show_percent: 是否显示百分比（饼图/环形图）
+            line_width: 折线宽度
+            bar_radius: 柱状图圆角半径
+            inner_radius_ratio: 环形图内径比例
+            grid_color: 网格线颜色
+            reference_lines: 参考线列表，每项包含 value, label, color 等（None 表示无参考线）
+            tooltip: 是否启用悬浮提示
+            legend: 是否显示图例
+            subtitle: 副标题文字
+            background_color: 背景色（空字符串表示无背景）
+            stacked: 是否堆叠（柱状图）
+            index_axis: 索引轴方向（"x" 或 "y"）
+            scales: 刻度配置，如 {"x": {"min": 0, "max": 100}}（None 表示自动刻度）
+            **kwargs: 基类 Component 参数（如 key, id, on_click 等）
+        """
         super().__init__(**kwargs)
         self._type = self.convert_enum(type, ChartType)
         self._data = data

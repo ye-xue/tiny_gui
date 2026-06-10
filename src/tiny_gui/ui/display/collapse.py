@@ -14,7 +14,8 @@ from .icons import Right, Down
 
 @dataclass
 class CollapseItem:
-    """折叠面板项"""
+    """折叠面板项
+    """
     title: str
     child: Component = None
     disabled: bool = False
@@ -58,6 +59,12 @@ class Collapse(Component):
         on_change: Callable[[int, bool], None] = None,
         **kwargs
     ):
+        """
+        Args:
+            items: 面板项列表（CollapseItem 列表）
+            accordion: 是否为手风琴模式（同时只展开一个）
+            on_change: 展开/折叠回调，接收面板索引和展开状态
+        """
         self._hovered_index = -1
 
         super().__init__(**kwargs)
