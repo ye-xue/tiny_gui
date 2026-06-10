@@ -80,6 +80,15 @@ class Text(Component):
         self.request_layout()  # ← 已包含 _trigger_repaint()
 
     @property
+    def selectable(self):
+        return self._selectable
+
+    @selectable.setter
+    def selectable(self, value):
+        if self._selectable != value:
+            self._selectable = value
+
+    @property
     def color(self):
         return self._color
 
@@ -131,6 +140,7 @@ class Text(Component):
         self._measured_size = None
         self._lines = []
         self._line_prefix_sums = [0]
+        self._selectable = True
         self.selectable = selectable
         self.color = color
 

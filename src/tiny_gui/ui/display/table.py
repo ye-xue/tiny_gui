@@ -113,6 +113,33 @@ class Table(Component):
         if self.scrollbar:
             self.scrollbar.mode = self._scrollbar_mode
 
+    @property
+    def columns(self) -> List:
+        return self._columns
+
+    @columns.setter
+    def columns(self, value):
+        self._columns = value or []
+        self.request_layout()
+
+    @property
+    def row_height(self) -> float:
+        return self._row_height
+
+    @row_height.setter
+    def row_height(self, value: float):
+        self._row_height = value
+        self.request_layout()
+
+    @property
+    def header_height(self) -> float:
+        return self._header_height
+
+    @header_height.setter
+    def header_height(self, value: float):
+        self._header_height = value
+        self.request_layout()
+
     def __init__(
         self,
         columns: List[TableColumn] = None,
@@ -147,17 +174,16 @@ class Table(Component):
 
         super().__init__(**kwargs)
 
-        self._columns = columns or []
+        self._scrollbar_mode = self.convert_enum(scrollbar_mode, ScrollbarMode)
+        self.scrollbar = None
+        self.columns = columns or []
         self.data = data
         self.stripe = stripe
         self.border = border
-        self._row_height = row_height
-        self._header_height = header_height
+        self.row_height = row_height
+        self.header_height = header_height
         self._on_row_click = on_row_click
         self._on_sort = on_sort
-        self._scrollbar_mode = self.convert_enum(scrollbar_mode, ScrollbarMode)
-
-        self.scrollbar = None
         if self._scrollbar_mode != ScrollbarMode.NEVER:
             from ..layouts.scrollbar import Scrollbar
             self.scrollbar = Scrollbar(

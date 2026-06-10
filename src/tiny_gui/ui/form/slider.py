@@ -104,21 +104,25 @@ class Slider(Component):
         """
         self._dragging = False
         self._hovered = False
-        self._min_val = min_val
-        self._max_val = max_val
-        self._step = step
         self._on_change = on_change
-        self._show_value = show_value
-        self._style = self.convert_enum(style, SliderStyle)
-        self._track_height = track_height
 
         super().__init__(**kwargs)
 
         self.enabled = enabled
+        self._value = 0
+        self._min_val = 0
+        self._max_val = 100
+        self._step = 1
+        self.min_val = min_val
+        self.max_val = max_val
+        self.step = step
+        self.show_value = show_value
+        self.style = style
         self.value = value
         self.color = color
         self.thumb_size = thumb_size
         self.font_size = font_size
+        self.track_height = track_height
 
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
@@ -177,8 +181,14 @@ class Slider(Component):
         self._font_size = val
         self.request_repaint()
 
+    @property
+    def track_height(self) -> Optional[int]:
+        return self._track_height
 
-
+    @track_height.setter
+    def track_height(self, value: Optional[int]):
+        self._track_height = value
+        self.request_layout()
 
     def _get_track_rect(self) -> Rect:
         padding = self._thumb_size / 2

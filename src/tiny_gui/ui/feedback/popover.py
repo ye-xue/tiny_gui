@@ -114,7 +114,6 @@ class Popover(Component):
         self._hovered = False
         self._hover_start_time = 0
         self._child = child
-        self._popover_width = width
         self._on_show = on_show
         self._on_hide = on_hide
 
@@ -124,6 +123,7 @@ class Popover(Component):
         self.content = content
         self.position = position
         self.trigger = trigger
+        self._popover_width = width
 
         if self._child:
             self._child.parent = self

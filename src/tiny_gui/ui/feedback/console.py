@@ -129,8 +129,8 @@ class Console(Component):
         """
         super().__init__(key=key)
         self._lines: List[ConsoleLine] = []
-        self._max_lines = max_lines
-        self._font_size = font_size
+        self.max_lines = max_lines
+        self.font_size = font_size
         self.selectable = selectable
         self._scrollbar_mode = self.convert_enum(scrollbar_mode, ScrollbarMode)
         self.bg_color = bg_color
@@ -193,6 +193,49 @@ class Console(Component):
         self._scrollbar_mode = self.convert_enum(value, ScrollbarMode)
         if self.scrollbar:
             self.scrollbar.mode = self._scrollbar_mode
+
+    @property
+    def max_lines(self) -> int:
+        return self._max_lines
+
+    @max_lines.setter
+    def max_lines(self, value: int):
+        self._max_lines = value
+
+    @property
+    def font_size(self) -> int:
+        return self._font_size
+
+    @font_size.setter
+    def font_size(self, value: int):
+        self._font_size = value
+        self.request_layout()
+
+    @property
+    def selectable(self) -> bool:
+        return self._selectable
+
+    @selectable.setter
+    def selectable(self, value: bool):
+        self._selectable = value
+
+    @property
+    def bg_color(self):
+        return self._bg_color
+
+    @bg_color.setter
+    def bg_color(self, value):
+        self._bg_color = value
+        self.request_repaint()
+
+    @property
+    def border_radius(self) -> int:
+        return self._border_radius
+
+    @border_radius.setter
+    def border_radius(self, value: int):
+        self._border_radius = value
+        self.request_repaint()
 
     def write(
         self,

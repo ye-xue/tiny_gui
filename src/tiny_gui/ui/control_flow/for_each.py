@@ -38,6 +38,24 @@ class ForEach(Component):
 
     """
 
+    @property
+    def each(self):
+        return self._each
+
+    @each.setter
+    def each(self, value):
+        self._each = value
+        self.request_layout()
+
+    @property
+    def render(self):
+        return self._render_fn
+
+    @render.setter
+    def render(self, value):
+        self._render_fn = value
+        self.request_layout()
+
     def __init__(self,
                  each: Union[List[Any], Callable[[], List[Any]]] = None,
                  render: Callable[[Any], Component] = None,
@@ -50,7 +68,7 @@ class ForEach(Component):
             key: key 生成函数，用于优化列表更新
         """
         super().__init__()
-        self.each = each
+        self._each = each
         self._render_fn = render
         self._key_fn = key
         self._item_map = {}

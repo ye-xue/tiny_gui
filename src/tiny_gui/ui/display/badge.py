@@ -88,7 +88,7 @@ class Badge(Component):
         """
         super().__init__(**kwargs)
 
-        self._max = max
+        self.max = max
         self.color = color
         self.font_size = font_size
         self.value = value

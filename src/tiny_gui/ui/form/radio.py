@@ -140,21 +140,17 @@ class Radio(Component):
         """
         self._hovered = False
         self._pressed = False
-        self._label = label
-        self._value = value or label
-        self._checked = checked
-        self._group = group
         self._on_change = on_change
-        self._color = color
+
+        super().__init__(enabled=enabled, **kwargs)
+
+        self.value = value or label
+        self.checked = checked
+        self.label = label
+        self.group = group
+        self.color = color
         self._dot_size = dot_size
-        self._font_size = font_size
-
-        super().__init__(**kwargs)
-
-        self.enabled = enabled
-
-        if self._group:
-            self._group.register(self)
+        self.font_size = font_size
 
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
@@ -169,6 +165,34 @@ class Radio(Component):
     def font_size(self, value: int):
         self._font_size = value
         self.request_repaint()
+
+    @property
+    def group(self):
+        return self._group
+
+    @group.setter
+    def group(self, val):
+        self._group = val
+        if val is not None:
+            val.register(self)
+
+    @property
+    def color(self) -> str:
+        return self._color
+
+    @color.setter
+    def color(self, value: str):
+        self._color = value
+        self.request_repaint()
+
+    @property
+    def dot_size(self) -> int:
+        return self._dot_size
+
+    @dot_size.setter
+    def dot_size(self, value: int):
+        self._dot_size = value
+        self.request_layout()
 
 
 

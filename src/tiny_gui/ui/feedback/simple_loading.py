@@ -71,6 +71,15 @@ class SimpleLoading(Component):
         self.loading = loading
 
     @property
+    def color(self):
+        return self._color
+
+    @color.setter
+    def color(self, value):
+        self._color = value
+        self.request_repaint()
+
+    @property
     def child(self) -> Optional[Component]:
         return self._child
 
@@ -356,6 +365,15 @@ class DotLoading(Component):
     def size(self, value: int):
         self._size = value
         self.dot_size = self._size // (self.dot_count * 2)
+        self.request_repaint()
+
+    @property
+    def dot_count(self):
+        return self._dot_count
+
+    @dot_count.setter
+    def dot_count(self, value):
+        self._dot_count = value
         self.request_repaint()
 
     def mount(self):

@@ -83,12 +83,12 @@ class Notification(Component, Animatable):
         """
         self._hovered_close = -1
         self._items: List[NotificationItem] = []
-        self._offset = offset
-        self._item_gap = item_gap
-        self._max_count = max_count
 
         super().__init__(**kwargs)
 
+        self.offset = offset
+        self.item_gap = item_gap
+        self.max_count = max_count
         self.position = position
 
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
@@ -103,6 +103,30 @@ class Notification(Component, Animatable):
     def position(self, value):
         self._position = self.convert_enum(value, NotificationPosition)
         self.request_layout()
+
+    @property
+    def offset(self):
+        return self._offset
+
+    @offset.setter
+    def offset(self, value):
+        self._offset = value
+
+    @property
+    def item_gap(self):
+        return self._item_gap
+
+    @item_gap.setter
+    def item_gap(self, value):
+        self._item_gap = value
+
+    @property
+    def max_count(self):
+        return self._max_count
+
+    @max_count.setter
+    def max_count(self, value):
+        self._max_count = value
 
     def add_item(self, item: NotificationItem):
         self._items.append(item)

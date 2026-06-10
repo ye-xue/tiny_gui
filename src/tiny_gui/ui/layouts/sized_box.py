@@ -25,6 +25,24 @@ class SizedBox(Component):
         SizedBox(width=10)   # 水平间距
     """
     
+    @property
+    def fixed_width(self):
+        return self._fixed_width
+
+    @fixed_width.setter
+    def fixed_width(self, value):
+        self._fixed_width = value
+        self.request_layout()
+
+    @property
+    def fixed_height(self):
+        return self._fixed_height
+
+    @fixed_height.setter
+    def fixed_height(self, value):
+        self._fixed_height = value
+        self.request_layout()
+
     def __init__(self, width: int = None, height: int = None, 
                  child: Component = None, key=None):
         """

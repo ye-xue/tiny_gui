@@ -95,21 +95,20 @@ class Rate(Component):
             gap: 星星间距
         """
         self._hovered_value = -1
-        self._void_color = void_color
-        self._icon = icon
         self._on_change = on_change
-
-        self._max = builtins.max(1, max_count)
-        self._allow_half = allow_half
-        self._readonly = readonly
 
         super().__init__(**kwargs)
 
         self.enabled = enabled
-        self._value = builtins.max(0, min(value, self._max))
+        self.max_count = max_count
+        self.allow_half = allow_half
+        self.readonly = readonly
+        self.value = value
         self.color = color
         self.star_size = star_size
         self.gap = gap
+        self.void_color = void_color
+        self.icon = icon
 
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
@@ -147,13 +146,28 @@ class Rate(Component):
     @property
     def gap(self) -> Optional[int]:
         return self._gap
-
     @gap.setter
     def gap(self, val: Optional[int]):
         self._gap = val
         self.request_layout()
 
+    @property
+    def void_color(self) -> str:
+        return self._void_color
 
+    @void_color.setter
+    def void_color(self, value: str):
+        self._void_color = value
+        self.request_repaint()
+
+    @property
+    def icon(self) -> str:
+        return self._icon
+
+    @icon.setter
+    def icon(self, value: str):
+        self._icon = value
+        self.request_repaint()
 
     def _value_from_x(self, local_x: float) -> float:
         step_w = self._star_size + self._gap

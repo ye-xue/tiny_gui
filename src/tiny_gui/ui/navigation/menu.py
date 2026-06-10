@@ -159,6 +159,66 @@ class Menu(Component):
         self._collapsed = value
         self.request_layout()
 
+    @property
+    def label(self) -> str:
+        return self._label
+
+    @label.setter
+    def label(self, value: str):
+        self._label = value
+
+    @property
+    def icon(self) -> str:
+        return self._icon
+
+    @icon.setter
+    def icon(self, value: str):
+        self._icon = value
+
+    @property
+    def items(self):
+        return self._items
+
+    @items.setter
+    def items(self, value):
+        self._items = value or []
+        self.request_layout()
+
+    @property
+    def data(self):
+        return self._data
+
+    @data.setter
+    def data(self, value):
+        from .menu import MenuItem
+        self._items = MenuItem.from_list(value) if value else []
+        self.request_layout()
+
+    @property
+    def disabled(self) -> bool:
+        return self._disabled
+
+    @disabled.setter
+    def disabled(self, value: bool):
+        self._disabled = value
+
+    @property
+    def divided(self) -> bool:
+        return self._divided
+
+    @divided.setter
+    def divided(self, value: bool):
+        self._divided = value
+
+    @property
+    def collapsed_width(self) -> int:
+        return self._collapsed_width
+
+    @collapsed_width.setter
+    def collapsed_width(self, value: int):
+        self._collapsed_width = value
+        self.request_layout()
+
     def __init__(
         self,
         label: str = "",
@@ -195,18 +255,22 @@ class Menu(Component):
             on_open_change: 展开/折叠子菜单的回调，接收 key 和展开状态
             **kwargs: 基类 Component 参数（如 key, id, on_click 等）
         """
-        super().__init__(**kwargs)
-
         self._hovered_key = None
-        self._label = label
-        self._icon = icon
-        self._key = key
-        self._disabled = disabled
-        self._divided = divided
-        self._children = list(children) if children else []
-        self._collapsed_width = collapsed_width
+        self._menu_key = key
         self._on_select = on_select
         self._on_open_change = on_open_change
+
+        super().__init__(**kwargs)
+
+        self._children = list(children) if children else []
+        self.label = label
+        self.icon = icon
+        self.disabled = disabled
+        self.divided = divided
+        self.collapsed_width = collapsed_width
+        self.mode = mode
+        self.active_key = active_key
+        self.collapsed = collapsed
 
         if items is not None:
             self._items = items
@@ -217,10 +281,6 @@ class Menu(Component):
         else:
             self._items = []
 
-        self.mode = mode
-        self.active_key = active_key
-        self.collapsed = collapsed
-
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
@@ -230,7 +290,7 @@ class Menu(Component):
         if self._children:
             child_items = [c._to_menu_item() for c in self._children]
         return MenuItem(
-            key=self._key,
+            key=self._menu_key,
             label=self._label,
             icon=self._icon,
             children=child_items,

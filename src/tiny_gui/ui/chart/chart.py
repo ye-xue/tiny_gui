@@ -326,31 +326,32 @@ class Chart(Component):
             **kwargs: 基类 Component 参数（如 key, id, on_click 等）
         """
         super().__init__(**kwargs)
-        self._type = self.convert_enum(type, ChartType)
-        self._data = data
-        self._datasets = datasets or []
-        self._labels = labels or []
-        self._colors = colors or list(DEFAULT_COLORS)
-        self._fill = fill
-        self._smooth = smooth
-        self._show_dots = show_dots
-        self._show_values = show_values
-        self._show_grid = show_grid
-        self._show_labels = show_labels
-        self._show_percent = show_percent
-        self._line_width = line_width
-        self._bar_radius = bar_radius
-        self._inner_radius_ratio = inner_radius_ratio
-        self._grid_color = grid_color
-        self._reference_lines = reference_lines or []
-        self._tooltip = tooltip
-        self._legend = legend
-        self._title = title
-        self._subtitle = subtitle
-        self._background_color = background_color
-        self._stacked = stacked
-        self._index_axis = index_axis
-        self._scales = scales or {}
+        self.type = type
+        self._datasets = []
+        self.datasets = datasets
+        self.data = data
+        self.labels = labels
+        self.colors = colors
+        self.fill = fill
+        self.smooth = smooth
+        self.show_dots = show_dots
+        self.show_values = show_values
+        self.show_grid = show_grid
+        self.show_labels = show_labels
+        self.show_percent = show_percent
+        self.line_width = line_width
+        self.bar_radius = bar_radius
+        self.inner_radius_ratio = inner_radius_ratio
+        self.grid_color = grid_color
+        self.reference_lines = reference_lines
+        self.tooltip = tooltip
+        self.legend = legend
+        self.title = title
+        self.subtitle = subtitle
+        self.background_color = background_color
+        self.stacked = stacked
+        self.index_axis = index_axis
+        self.scales = scales
         self._rebuild_datasets()
 
         self._hover_point = None

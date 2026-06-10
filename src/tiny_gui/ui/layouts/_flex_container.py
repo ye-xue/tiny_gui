@@ -73,6 +73,26 @@ class _FlexContainer(Component):
         if child is not None:
             self.add_child(child)
 
+    # ---- value properties ----
+
+    @property
+    def spacing(self) -> int:
+        return self._spacing
+
+    @spacing.setter
+    def spacing(self, value: int):
+        self._spacing = value
+        self.request_layout()
+
+    @property
+    def padding(self) -> int:
+        return self._padding
+
+    @padding.setter
+    def padding(self, value: int):
+        self._padding = value
+        self.request_layout()
+
     # ---- enum properties ----
 
     @property

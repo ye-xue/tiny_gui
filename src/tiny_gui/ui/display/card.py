@@ -70,6 +70,33 @@ class Card(Component):
         self._shadow = value
         self.request_repaint()
 
+    @property
+    def padding(self) -> int:
+        return self._padding
+
+    @padding.setter
+    def padding(self, value: int):
+        self._padding = value
+        self.request_layout()
+
+    @property
+    def header_padding(self) -> int:
+        return self._header_padding
+
+    @header_padding.setter
+    def header_padding(self, value: int):
+        self._header_padding = value
+        self.request_layout()
+
+    @property
+    def border_radius(self) -> int:
+        return self._border_radius
+
+    @border_radius.setter
+    def border_radius(self, value: int):
+        self._border_radius = value
+        self.request_repaint()
+
     def __init__(
         self,
         header: str = "",
@@ -93,6 +120,7 @@ class Card(Component):
         """
         super().__init__(**kwargs)
 
+        self._root = None
         self._header = header
         self._sub_header = sub_header
         self._shadow = shadow
@@ -100,7 +128,6 @@ class Card(Component):
         self._header_padding = header_padding
         self._border_radius = border_radius
         self._child = child
-        self._root = None
 
         self._build()
 

@@ -77,7 +77,7 @@ class Progress(Component):
         self.circle = circle
         self.show_text = show_text
         self.color = color
-        self._max_value = max_value
+        self.max_value = max_value
         self.track_color = track_color
         self.stroke_width = stroke_width
         self.bar_height = bar_height

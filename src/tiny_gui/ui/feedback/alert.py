@@ -126,6 +126,24 @@ class Alert(Component):
         self._show_icon = value
         self._rebuild()
 
+    @property
+    def center(self) -> bool:
+        return self._center
+
+    @center.setter
+    def center(self, value: bool):
+        self._center = value
+        self.request_layout()
+
+    @property
+    def color(self) -> Optional[str]:
+        return self._color
+
+    @color.setter
+    def color(self, value: Optional[str]):
+        self._color = value
+        self.request_repaint()
+
     def __init__(
         self,
         title: str = "",
@@ -149,15 +167,15 @@ class Alert(Component):
             on_close: 关闭回调，None 表示无回调
             color: 自定义图标/标题颜色，None 使用 type 默认颜色
         """
-        self._center = center
-        self._on_close = on_close
-        self._color = color
         self._root = None
+        self._type = self.convert_enum(type, ComponentType)
+        self._color = color
+        self._on_close = on_close
         self._title = title
         self._message = message
-        self._type = self.convert_enum(type, ComponentType)
         self._closable = closable
         self._show_icon = show_icon
+        self._center = center
 
         super().__init__(**kwargs)
 

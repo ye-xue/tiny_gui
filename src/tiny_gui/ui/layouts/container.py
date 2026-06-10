@@ -40,31 +40,100 @@ class Container(Component):
         super().__init__(key=key, **kwargs)
         self.fixed_width = width
         self.fixed_height = height
-
-        if isinstance(padding, int):
-            self.padding_left = padding
-            self.padding_top = padding
-            self.padding_right = padding
-            self.padding_bottom = padding
-        else:
-            self.padding_left, self.padding_top, self.padding_right, self.padding_bottom = padding
-
-        if isinstance(margin, int):
-            self.margin_left = margin
-            self.margin_top = margin
-            self.margin_right = margin
-            self.margin_bottom = margin
-        else:
-            self.margin_left, self.margin_top, self.margin_right, self.margin_bottom = margin
-
+        self.padding = padding
+        self.margin = margin
         self.bg_color = color
         self.border_color = border_color
         self.border_width = border_width
         self.border_radius = border_radius
-        self._alignment = self.convert_enum(alignment, ContainerAlignment)
+        self.alignment = alignment
 
         if child:
             self.add_child(child)
+
+    @property
+    def fixed_width(self):
+        return self._fixed_width
+
+    @fixed_width.setter
+    def fixed_width(self, value):
+        self._fixed_width = value
+        self.request_layout()
+
+    @property
+    def fixed_height(self):
+        return self._fixed_height
+
+    @fixed_height.setter
+    def fixed_height(self, value):
+        self._fixed_height = value
+        self.request_layout()
+
+    @property
+    def padding(self):
+        return (self.padding_left, self.padding_top, self.padding_right, self.padding_bottom)
+
+    @padding.setter
+    def padding(self, value):
+        if isinstance(value, int):
+            self.padding_left = value
+            self.padding_top = value
+            self.padding_right = value
+            self.padding_bottom = value
+        else:
+            self.padding_left, self.padding_top, self.padding_right, self.padding_bottom = value
+        self.request_layout()
+
+    @property
+    def margin(self):
+        return (self.margin_left, self.margin_top, self.margin_right, self.margin_bottom)
+
+    @margin.setter
+    def margin(self, value):
+        if isinstance(value, int):
+            self.margin_left = value
+            self.margin_top = value
+            self.margin_right = value
+            self.margin_bottom = value
+        else:
+            self.margin_left, self.margin_top, self.margin_right, self.margin_bottom = value
+        self.request_layout()
+
+    @property
+    def bg_color(self):
+        return self._bg_color
+
+    @bg_color.setter
+    def bg_color(self, value):
+        self._bg_color = value
+        self.request_repaint()
+
+    @property
+    def border_color(self):
+        return self._border_color
+
+    @border_color.setter
+    def border_color(self, value):
+        self._border_color = value
+        self.request_repaint()
+
+    @property
+    def border_width(self):
+        return self._border_width
+
+    @border_width.setter
+    def border_width(self, value):
+        self._border_width = value
+        self.request_repaint()
+
+    @property
+    def border_radius(self):
+        return self._border_radius
+
+    @border_radius.setter
+    def border_radius(self, value):
+        self._border_radius = value
+        self.request_repaint()
 
     @property
     def alignment(self) -> ContainerAlignment:

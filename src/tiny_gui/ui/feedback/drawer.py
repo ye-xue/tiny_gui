@@ -82,6 +82,22 @@ class Drawer(Component):
         self.request_layout()
 
     @property
+    def show_mask(self) -> bool:
+        return self._show_mask
+
+    @show_mask.setter
+    def show_mask(self, value: bool):
+        self._show_mask = value
+
+    @property
+    def close_on_mask(self) -> bool:
+        return self._close_on_mask
+
+    @close_on_mask.setter
+    def close_on_mask(self, value: bool):
+        self._close_on_mask = value
+
+    @property
     def title(self) -> str:
         return self._title
 
@@ -113,8 +129,6 @@ class Drawer(Component):
         """
         self._drawer_visible = False
         self._child = child
-        self._show_mask = show_mask
-        self._close_on_mask = close_on_mask
         self._on_close = on_close
         self._on_open = on_open
 
@@ -122,6 +136,8 @@ class Drawer(Component):
 
         self.title = title
         self.direction = direction
+        self.show_mask = show_mask
+        self.close_on_mask = close_on_mask
         self.visible = False
 
         if self._child:

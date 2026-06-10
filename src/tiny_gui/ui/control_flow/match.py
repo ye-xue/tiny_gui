@@ -38,6 +38,15 @@ class Match(Component):
         )
     """
 
+    @property
+    def cases(self):
+        return self._cases
+
+    @cases.setter
+    def cases(self, value):
+        self._cases = value or []
+        self.request_layout()
+
     def __init__(self, cases: List[tuple] = None, key=None):
         """
         Args:
@@ -48,7 +57,7 @@ class Match(Component):
                    - None: else 分支
         """
         super().__init__(key=key)
-        self.cases = cases or []
+        self.cases = cases
         self._current_children = []
         self._cleanup_fn = None
         self._is_reactive = False

@@ -82,6 +82,15 @@ class Carousel(Component):
         self._show_indicators = value
         self.request_repaint()
 
+    @property
+    def items(self):
+        return self._items
+
+    @items.setter
+    def items(self, value):
+        self._items = value or []
+        self.request_layout()
+
     def __init__(
         self,
         items: List[Component] = None,
@@ -111,7 +120,7 @@ class Carousel(Component):
 
         super().__init__(**kwargs)
 
-        self._items = items or []
+        self.items = items or []
         self._children.append(self._arrow_left)
         self._children.append(self._arrow_right)
         self._arrow_left.parent = self
@@ -119,8 +128,8 @@ class Carousel(Component):
         self._current_index = max(0, min(current_index, len(self._items) - 1)) if self._items else 0
         self.autoplay = autoplay
         self.interval = interval
-        self._show_arrows = show_arrows
-        self._show_indicators = show_indicators
+        self.show_arrows = show_arrows
+        self.show_indicators = show_indicators
         self._on_change = on_change
         self._last_auto_time = time.time() * 1000
 

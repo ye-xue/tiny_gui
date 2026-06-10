@@ -65,8 +65,6 @@ class Disabled(Component):
         self._hovered = False
         self.padding = 0
         self.spacing = 0
-
-        # 遮罩颜色和透明度，默认值使用主题令牌
         self._mask_color = mask_color
         self._mask_opacity = mask_opacity
 

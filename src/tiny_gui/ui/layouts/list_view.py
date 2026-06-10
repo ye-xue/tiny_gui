@@ -44,8 +44,8 @@ class ListView(Component):
 
         if self._virtual_mode:
             self._item_count = item_count
-            self._item_builder = item_builder
-            self._estimated_item_height = estimated_item_height
+            self.item_builder = item_builder
+            self.estimated_item_height = estimated_item_height
             self._height_cache: dict = {}
             self._visible_items: dict = {}
             self._buffer_count = 5
@@ -148,6 +148,39 @@ class ListView(Component):
         self._visible_items.clear()
         self.scroll_offset = 0
         self.request_layout()
+
+    @property
+    def spacing(self) -> int:
+        return self._spacing
+
+    @spacing.setter
+    def spacing(self, value: int):
+        self._spacing = value
+
+    @property
+    def padding(self) -> int:
+        return self._padding
+
+    @padding.setter
+    def padding(self, value: int):
+        self._padding = value
+
+    @property
+    def item_builder(self):
+        return self._item_builder
+
+    @item_builder.setter
+    def item_builder(self, value):
+        self._item_builder = value
+        self.request_layout()
+
+    @property
+    def estimated_item_height(self) -> int:
+        return self._estimated_item_height
+
+    @estimated_item_height.setter
+    def estimated_item_height(self, value: int):
+        self._estimated_item_height = value
 
     def _get_item_height(self, index: int) -> float:
         if (cached := self._height_cache.get(index)) is not None:

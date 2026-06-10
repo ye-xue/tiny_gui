@@ -164,22 +164,22 @@ class Tag(Component):
             color: 自定义文字颜色（None 使用 type 派生颜色）
         """
         self._on_close = on_close
-        self._light = light
         self._close_rect = (0, 0, 0, 0)
         self._close_pressed = False
         self._close_hovered = False
-        self._height = height
-        self._font_size = font_size
-        self._padding_x = padding_x
-        self._close_size = close_size
-        self._color = color
         self._close_icon = None
 
         super().__init__(**kwargs)
 
+        self._close_size = close_size
         self.text = text
         self.type = type
         self.closable = closable
+        self.light = light
+        self.height = height
+        self.font_size = font_size
+        self.padding_x = padding_x
+        self.color = color
 
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self.on(EventType.MOUSE_UP, self._handle_mouse_up)
@@ -212,9 +212,32 @@ class Tag(Component):
         self._font_size = val
         self.request_repaint()
 
+    @property
+    def height(self) -> Optional[int]:
+        return self._height
 
+    @height.setter
+    def height(self, value: Optional[int]):
+        self._height = value
+        self.request_layout()
 
+    @property
+    def padding_x(self) -> Optional[int]:
+        return self._padding_x
 
+    @padding_x.setter
+    def padding_x(self, value: Optional[int]):
+        self._padding_x = value
+        self.request_layout()
+
+    @property
+    def close_size(self) -> int:
+        return self._close_size
+
+    @close_size.setter
+    def close_size(self, value: int):
+        self._close_size = value
+        self.request_layout()
 
     @property
     def effective_color(self) -> str:

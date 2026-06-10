@@ -39,6 +39,14 @@ class Flexible(Component):
             self.add_child(child)
 
     @property
+    def flex(self) -> int:
+        return self._flex
+
+    @flex.setter
+    def flex(self, value: int):
+        self._flex = value
+
+    @property
     def fit(self) -> FlexFit:
         return self._fit
 

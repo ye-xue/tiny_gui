@@ -445,7 +445,6 @@ class Select(Component):
         self._hovered_index = -1
         self._selected_label = ""
         self._on_change = on_change
-        self._filterable = filterable
         self._filter_text = ""
         self._filter_input = None
         self._trigger = None
@@ -453,19 +452,19 @@ class Select(Component):
         self._arrow_down = None
         self._arrow_up = None
         self._trigger_text = None
-        self._placeholder = placeholder
-        self._value = value
-        self._color = color
-        self._font_size = font_size
-        self._item_height = item_height
         self._options = []
+        self._placeholder = placeholder
+        self._font_size = font_size
 
         super().__init__(**kwargs)
 
         self.enabled = enabled
         self.options = options
-        if value is not None:
-            self.value = value
+        self.value = value
+        self.placeholder = placeholder
+        self.color = color
+        self.item_height = item_height
+        self.filterable = filterable
 
         if self._filterable:
             from .input import Input
@@ -523,6 +522,14 @@ class Select(Component):
     def color(self, val: str):
         self._color = val
         self.request_repaint()
+
+    @property
+    def filterable(self) -> bool:
+        return self._filterable
+
+    @filterable.setter
+    def filterable(self, value: bool):
+        self._filterable = value
 
     @property
     def max_visible_items(self) -> int:

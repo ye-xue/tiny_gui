@@ -96,19 +96,18 @@ class Checkbox(Component):
         """
         self._hovered = False
         self._pressed = False
-        self._label = label
-        self._on_change = on_change
+
+        super().__init__(on_change=on_change, **kwargs)
+
         if indeterminate:
-            self._check_state = CheckState.INDETERMINATE
+            self.check_state = "indeterminate"
         else:
-            self._check_state = CheckState.CHECKED if checked else CheckState.UNCHECKED
-        self._color = color
-        self._box_size = box_size
-        self._font_size = font_size
-
-        super().__init__(**kwargs)
-
+            self.checked = checked
+        self.label = label
         self.enabled = enabled
+        self.color = color
+        self._box_size = box_size
+        self.font_size = font_size
 
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
@@ -123,6 +122,24 @@ class Checkbox(Component):
     def font_size(self, value: int):
         self._font_size = value
         self.request_repaint()
+
+    @property
+    def color(self) -> str:
+        return self._color
+
+    @color.setter
+    def color(self, value: str):
+        self._color = value
+        self.request_repaint()
+
+    @property
+    def box_size(self) -> int:
+        return self._box_size
+
+    @box_size.setter
+    def box_size(self, value: int):
+        self._box_size = value
+        self.request_layout()
 
 
 

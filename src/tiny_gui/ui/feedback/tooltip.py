@@ -92,7 +92,7 @@ class Tooltip(Component):
         self.bg_color = color
         self.text_color = text_color
         self.font_size = font_size
-        self._tooltip_padding = padding
+        self.padding = padding
 
         self._visible_tooltip = False
         self._hover_start_time = 0
@@ -135,6 +135,15 @@ class Tooltip(Component):
     def font_size(self, val: Optional[int]):
         self._font_size = val
         self.request_repaint()
+
+    @property
+    def padding(self):
+        return self._tooltip_padding
+
+    @padding.setter
+    def padding(self, value):
+        self._tooltip_padding = value
+        self.request_layout()
 
     @property
     def effective_color(self) -> str:

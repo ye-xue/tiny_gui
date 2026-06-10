@@ -27,6 +27,15 @@ class Opacity(Component):
         Opacity(opacity=0.4, child=Button(text="已禁用"))
     """
 
+    @property
+    def opacity(self):
+        return self._opacity
+
+    @opacity.setter
+    def opacity(self, value):
+        self._opacity = max(0.0, min(1.0, value))
+        self.request_repaint()
+
     def __init__(self, opacity: float = 1.0, child: Component = None, **kwargs):
         """
         Args:
@@ -34,7 +43,7 @@ class Opacity(Component):
             child: 子组件
         """
         super().__init__(**kwargs)
-        self.opacity = max(0.0, min(1.0, opacity))
+        self.opacity = opacity
         self._child = child
         if self._child:
             self._child.parent = self

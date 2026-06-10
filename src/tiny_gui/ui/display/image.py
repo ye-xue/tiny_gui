@@ -73,6 +73,15 @@ class Image(Component):
         self._radius = value
         self.request_repaint()
 
+    @property
+    def placeholder_color(self):
+        return self._placeholder_color
+
+    @placeholder_color.setter
+    def placeholder_color(self, value):
+        self._placeholder_color = value
+        self.request_repaint()
+
     def __init__(
         self,
         src: Union[str, bytes] = None,
@@ -100,7 +109,7 @@ class Image(Component):
         self.fit = fit
         self.opacity = opacity
         self.radius = radius
-        self._placeholder_color = placeholder_color
+        self.placeholder_color = placeholder_color
         self._loaded = False
         self._natural_width = 0
         self._natural_height = 0

@@ -28,13 +28,7 @@ class Padding(Component):
         """
         super().__init__(key=key)
 
-        if isinstance(padding, int):
-            self.padding_left = padding
-            self.padding_top = padding
-            self.padding_right = padding
-            self.padding_bottom = padding
-        else:
-            self.padding_left, self.padding_top, self.padding_right, self.padding_bottom = padding
+        self.padding = padding
 
         if child:
             self.add_child(child)

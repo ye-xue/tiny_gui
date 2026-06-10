@@ -48,17 +48,34 @@ class Divider(Component):
             text_padding: 文字与线条之间的间距（None 使用默认值 4px）
             line_color: 自定义线条颜色（None 使用主题默认颜色）
         """
-        self.text = text
-        self.dashed = dashed
-        self._line_width = line_width
-        self._margin_vertical = margin_vertical
-        self._margin_horizontal = margin_horizontal
-        self._text_padding = text_padding
-        self.custom_line_color = line_color
-
         super().__init__(**kwargs)
 
+        self.text = text
+        self.dashed = dashed
         self.direction = direction
+        self.line_width = line_width
+        self.margin_vertical = margin_vertical
+        self.margin_horizontal = margin_horizontal
+        self.text_padding = text_padding
+        self.custom_line_color = line_color
+
+    @property
+    def text(self) -> str:
+        return self._text
+
+    @text.setter
+    def text(self, value: str):
+        self._text = value
+        self.request_layout()
+
+    @property
+    def dashed(self) -> bool:
+        return self._dashed
+
+    @dashed.setter
+    def dashed(self, value: bool):
+        self._dashed = value
+        self.request_repaint()
 
     @property
     def direction(self) -> DividerDirection:
@@ -115,6 +132,15 @@ class Divider(Component):
     @text_padding.setter
     def text_padding(self, value: int):
         self._text_padding = value
+
+    @property
+    def custom_line_color(self) -> Optional[str]:
+        return self._custom_line_color
+
+    @custom_line_color.setter
+    def custom_line_color(self, value: Optional[str]):
+        self._custom_line_color = value
+        self.request_repaint()
 
     def get_preferred_size(self) -> Tuple[int, int]:
         """分割线首选大小 - 将 margin 和内容尺寸纳入计算"""

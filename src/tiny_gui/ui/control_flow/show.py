@@ -37,6 +37,14 @@ class Show(Component):
 
     """
 
+    @property
+    def when(self):
+        return self._when
+
+    @when.setter
+    def when(self, value):
+        self._when = value
+
     def __init__(self, when: Union[bool, Callable[[], bool]] = None, child: Component = None, children: List[Component] = None, key=None):
         """
         Args:
@@ -46,7 +54,7 @@ class Show(Component):
             key: 组件标识键
         """
         super().__init__(key=key)
-        self.when = when
+        self._when = when
         self.children_template = []
         if child:
             self.children_template.append(child)

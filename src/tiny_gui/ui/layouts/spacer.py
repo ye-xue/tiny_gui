@@ -17,6 +17,22 @@ class Spacer(Expanded):
     继承自 Expanded（fit='fill'），相当于 Expanded(SizedBox()) 的便捷封装。
     """
 
+    @property
+    def flex(self) -> int:
+        return self._flex
+
+    @flex.setter
+    def flex(self, value: int):
+        self._flex = value
+
+    @property
+    def min_size(self) -> int:
+        return self._min_size
+
+    @min_size.setter
+    def min_size(self, value: int):
+        self._min_size = value
+
     def __init__(self, flex: int = 1, min_size: int = 0, key=None):
         """初始化 Spacer。
 
@@ -26,7 +42,7 @@ class Spacer(Expanded):
             key: 组件标识键。
         """
         super().__init__(flex=flex, key=key)
-        self._min_size = min_size
+        self.min_size = min_size
 
     def get_preferred_size(self) -> Tuple[int, int]:
         return (0, 0)

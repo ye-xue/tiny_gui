@@ -24,6 +24,14 @@ class Visible(Component):
 
     """
 
+    @property
+    def when(self):
+        return self._when
+
+    @when.setter
+    def when(self, value):
+        self._when = value
+
     def __init__(self, when: Union[bool, Callable[[], bool]] = None, child: Component = None, children: List[Component] = None, key=None):
         """
         Args:
@@ -33,7 +41,7 @@ class Visible(Component):
             key: 组件标识键
         """
         super().__init__(key=key)
-        self.when = when
+        self._when = when
         self._cleanup_fn = None
         self._is_reactive = False
         self.padding = 0

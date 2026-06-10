@@ -99,15 +99,15 @@ class Dialog(Component):
         self.type = actual_type
         self.visible = False
         self._custom_child = child
-        self._close_on_click_mask = close_on_click_mask
-        self._close_on_esc = close_on_esc
-        self._show_close_button = show_close_button
-        self._dialog_width = width
+        self.close_on_click_mask = close_on_click_mask
+        self.close_on_esc = close_on_esc
+        self.show_close_button = show_close_button
+        self.dialog_width = width
         self._on_confirm = on_confirm
         self._on_cancel = on_cancel
         self._on_close = on_close
-        self._confirm_text = confirm_text
-        self._cancel_text = cancel_text
+        self.confirm_text = confirm_text
+        self.cancel_text = cancel_text
 
         self._dialog_container = None
         self._dialog_body = None
@@ -158,6 +158,58 @@ class Dialog(Component):
     @content.setter
     def content(self, value: str):
         self._content = value
+
+    @property
+    def close_on_click_mask(self) -> bool:
+        return self._close_on_click_mask
+
+    @close_on_click_mask.setter
+    def close_on_click_mask(self, value: bool):
+        self._close_on_click_mask = value
+
+    @property
+    def close_on_esc(self) -> bool:
+        return self._close_on_esc
+
+    @close_on_esc.setter
+    def close_on_esc(self, value: bool):
+        self._close_on_esc = value
+
+    @property
+    def show_close_button(self) -> bool:
+        return self._show_close_button
+
+    @show_close_button.setter
+    def show_close_button(self, value: bool):
+        self._show_close_button = value
+        self.request_repaint()
+
+    @property
+    def dialog_width(self) -> int:
+        return self._dialog_width
+
+    @dialog_width.setter
+    def dialog_width(self, value: int):
+        self._dialog_width = value
+        self.request_layout()
+
+    @property
+    def confirm_text(self) -> str:
+        return self._confirm_text
+
+    @confirm_text.setter
+    def confirm_text(self, value: str):
+        self._confirm_text = value
+        self.request_layout()
+
+    @property
+    def cancel_text(self) -> str:
+        return self._cancel_text
+
+    @cancel_text.setter
+    def cancel_text(self, value: str):
+        self._cancel_text = value
+        self.request_layout()
 
     def _build_dialog_content(self):
         from ..layouts import Column, Row, SizedBox

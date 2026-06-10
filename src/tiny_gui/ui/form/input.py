@@ -122,6 +122,87 @@ class Input(Component):
         self._show_password = value
         self.request_repaint()
 
+    @property
+    def readonly(self) -> bool:
+        return self._readonly
+
+    @readonly.setter
+    def readonly(self, value: bool):
+        self._readonly = value
+        self.request_repaint()
+
+    @property
+    def placeholder(self) -> str:
+        return self._placeholder
+
+    @placeholder.setter
+    def placeholder(self, value: str):
+        self._placeholder = value
+        self._cached_content_height = 0
+        self.request_layout()
+
+    @property
+    def max_length(self) -> int:
+        return self._max_length
+
+    @max_length.setter
+    def max_length(self, value: int):
+        self._max_length = value
+
+    @property
+    def max_lines(self) -> int:
+        return self._max_lines
+
+    @max_lines.setter
+    def max_lines(self, value: int):
+        self._max_lines = value
+        self.request_layout()
+
+    @property
+    def min_lines(self) -> int:
+        return self._min_lines
+
+    @min_lines.setter
+    def min_lines(self, value: int):
+        self._min_lines = value
+        self.request_layout()
+
+    @property
+    def resizable(self) -> bool:
+        return self._resizable
+
+    @resizable.setter
+    def resizable(self, value: bool):
+        self._resizable = value
+        self.request_layout()
+
+    @property
+    def clearable(self) -> bool:
+        return self._clearable
+
+    @clearable.setter
+    def clearable(self, value: bool):
+        self._clearable = value
+        self.request_repaint()
+
+    @property
+    def password_toggle(self) -> bool:
+        return self._password_toggle
+
+    @password_toggle.setter
+    def password_toggle(self, value: bool):
+        self._password_toggle = value
+        self.request_repaint()
+
+    @property
+    def borderless(self) -> bool:
+        return self._borderless
+
+    @borderless.setter
+    def borderless(self, value: bool):
+        self._borderless = value
+        self.request_repaint()
+
     def __init__(
         self, 
         text: str = "", 
@@ -166,34 +247,38 @@ class Input(Component):
             on_submit: 回车提交回调函数
             borderless: 是否无边框
         """
+        # 必须在 super() 前完成的计算
         self._input_type = self.convert_enum(input_type, InputType)
         self.password = (self._input_type == InputType.PASSWORD)
-        self.readonly = readonly
         self.multiline = (self._input_type == InputType.TEXTAREA)
 
+        # 非响应式内部状态
+        self._resize_dragging = False
+        self._resize_start_height = 0
+        self._resize_start_mouse_y = 0
+        self._resize_height = None
+        self.on_change = on_change
+        self.on_submit = on_submit
+
+        super().__init__(**kwargs)
+
+        self.enabled = enabled
+        self.readonly = readonly
         self.placeholder = placeholder
         self.max_length = max_length
         self.max_lines = max_lines
         self.min_lines = min_lines
         self.resizable = resizable
-        self._resize_dragging = False
-        self._resize_start_height = 0
-        self._resize_start_mouse_y = 0
-        self.on_change = on_change
-        self.on_submit = on_submit
-
-        self._resize_height = None
-        self._border_radius = border_radius
-        self._borderless = borderless
-
-        super().__init__(**kwargs)
-
-        self.enabled = enabled
+        self.clearable = clearable
+        self.password_toggle = password_toggle
+        self.borderless = borderless
         self.text = text
         self.input_type = input_type
         self.padding_x = padding_x
         self.padding_y = padding_y
         self.font_size = font_size
+        self.border_radius = border_radius
+        self.show_password = show_password
         
         self.cursor_pos = len(str(self.text))
         self.cursor_visible = True
@@ -239,9 +324,6 @@ class Input(Component):
             )
             self.add_child(self._scrollbar)
 
-        self.clearable = clearable
-        self._show_password = show_password
-        self.password_toggle = password_toggle
         if self.password_toggle and self.password and not show_password:
             self._show_password = False
         self._clear_btn_hovered = False

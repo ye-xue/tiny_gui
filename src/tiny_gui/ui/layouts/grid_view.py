@@ -86,6 +86,24 @@ class GridView(Component):
     def cross_axis_align(self, value: Union[CrossAxisAlignment, str]):
         self._cross_axis_align = self.convert_enum(value, CrossAxisAlignment)
 
+    @property
+    def spacing(self) -> int:
+        return self._spacing
+
+    @spacing.setter
+    def spacing(self, value: int):
+        self._spacing = value
+        self.request_layout()
+
+    @property
+    def run_spacing(self) -> int:
+        return self._run_spacing
+
+    @run_spacing.setter
+    def run_spacing(self, value: int):
+        self._run_spacing = value
+        self.request_layout()
+
     def _calc_columns(self, available_width: float) -> int:
         """根据可用宽度计算列数
 

@@ -187,6 +187,14 @@ class Stack(Component):
     def fit(self, value: Union[StackFit, str]):
         self._fit = self.convert_enum(value, StackFit)
 
+    @property
+    def clip_behavior(self):
+        return self._clip_behavior
+
+    @clip_behavior.setter
+    def clip_behavior(self, value):
+        self._clip_behavior = value
+
     def get_preferred_size(self) -> Tuple[int, int]:
         if not self._children:
             return (100, 100)

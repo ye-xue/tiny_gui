@@ -66,7 +66,7 @@ class Modal(Component):
         self._close_on_click = close_on_click
         self._mask_opacity = mask_opacity if mask_opacity is not None else 0.5
         self._child = child
-        self._mask_color = mask_color
+        self.mask_color = mask_color
         self._on_close = on_close
         self._on_open = on_open
         self._on_click_mask = on_click_mask
@@ -102,6 +102,15 @@ class Modal(Component):
     @mask_opacity.setter
     def mask_opacity(self, value: float):
         self._mask_opacity = max(0.0, min(1.0, value))
+
+    @property
+    def mask_color(self) -> str:
+        return self._mask_color
+
+    @mask_color.setter
+    def mask_color(self, value: str):
+        self._mask_color = value
+        self.request_repaint()
 
     def show(self):
         self._visible = True

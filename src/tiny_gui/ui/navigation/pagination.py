@@ -73,6 +73,42 @@ class Pagination(Component):
         self.request_repaint()
 
     @property
+    def pager_count(self) -> int:
+        return self._pager_count
+
+    @pager_count.setter
+    def pager_count(self, value: int):
+        self._pager_count = value
+        self.request_layout()
+
+    @property
+    def btn_size(self) -> int:
+        return self._btn_size
+
+    @btn_size.setter
+    def btn_size(self, value: int):
+        self._btn_size = value
+        self.request_layout()
+
+    @property
+    def gap(self) -> int:
+        return self._gap
+
+    @gap.setter
+    def gap(self, value: int):
+        self._gap = value
+        self.request_layout()
+
+    @property
+    def font_size(self) -> int:
+        return self._font_size
+
+    @font_size.setter
+    def font_size(self, value: int):
+        self._font_size = value
+        self.request_repaint()
+
+    @property
     def _total_pages(self) -> int:
         if self._total <= 0:
             return 1
@@ -106,17 +142,17 @@ class Pagination(Component):
         """
         self._hovered_pager = -1
         self._on_change = on_change
-        self._show_total = show_total
-        self._pager_count = pager_count
-        self._btn_size = btn_size
-        self._gap = gap
-        self._font_size = font_size
 
         super().__init__(**kwargs)
 
         self.total = total
         self.page_size = page_size
         self.current = max(1, min(current, self._total_pages))
+        self.show_total = show_total
+        self.pager_count = pager_count
+        self.btn_size = btn_size
+        self.gap = gap
+        self.font_size = font_size
 
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)

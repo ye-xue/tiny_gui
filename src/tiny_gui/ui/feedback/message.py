@@ -58,11 +58,6 @@ class Message(Component):
             closable: 是否显示关闭按钮
         """
 
-        self.duration = duration
-        self.max_count = max_count
-        self.message_spacing = spacing
-        self.default_closable = closable
-
         self.active_messages: List[dict] = []
         self.pending_messages: List[dict] = []
         self._cached_message_components: List[Component] = []
@@ -72,6 +67,11 @@ class Message(Component):
         self.zindex_manager = ZIndexManager()
 
         super().__init__(**kwargs)
+
+        self.duration = duration
+        self.max_count = max_count
+        self.spacing = spacing
+        self.closable = closable
 
         self.position = position
 
@@ -84,6 +84,54 @@ class Message(Component):
     @position.setter
     def position(self, value: Union[MessagePosition, str]):
         self._position = self.convert_enum(value, MessagePosition)
+
+    @property
+    def duration(self):
+        return self._duration
+
+    @duration.setter
+    def duration(self, value):
+        self._duration = value
+
+    @property
+    def max_count(self):
+        return self._max_count
+
+    @max_count.setter
+    def max_count(self, value):
+        self._max_count = value
+
+    @property
+    def message_spacing(self):
+        return self._message_spacing
+
+    @message_spacing.setter
+    def message_spacing(self, value):
+        self._message_spacing = value
+
+    @property
+    def spacing(self):
+        return self._message_spacing
+
+    @spacing.setter
+    def spacing(self, value):
+        self._message_spacing = value
+
+    @property
+    def default_closable(self):
+        return self._default_closable
+
+    @default_closable.setter
+    def default_closable(self, value):
+        self._default_closable = value
+
+    @property
+    def closable(self):
+        return self._default_closable
+
+    @closable.setter
+    def closable(self, value):
+        self._default_closable = value
 
     def show(self, content: str, type: Union[MessageType, str] = MessageType.INFO, duration: int = None, closable: bool = None) -> int:
         """
@@ -110,7 +158,7 @@ class Message(Component):
             "content": content,
             "type": msg_type,  # 存储枚举值
             "duration": duration if duration is not None else self.duration,
-            "closable": closable if closable is not None else self.default_closable,
+            "closable": closable if closable is not None else self.closable,
             "timer_id": None,
             "hwnd": None
         }
@@ -320,7 +368,7 @@ class Message(Component):
         
         # 加上消息之间的间距
         if len(children) > 1:
-            total_height += self.message_spacing * (len(children) - 1)
+            total_height += self.spacing * (len(children) - 1)
         
         return (max_width, total_height)
     
@@ -387,10 +435,10 @@ class Message(Component):
             msg["_msg_offset_y"] = current_y
 
             max_width = max(max_width, msg_width)
-            current_y += total_h + self.message_spacing
+            current_y += total_h + self.spacing
 
         if len(self.active_messages) > 0:
-            current_y -= self.message_spacing
+            current_y -= self.spacing
 
         self.width = max_width
         self.height = current_y - top_offset

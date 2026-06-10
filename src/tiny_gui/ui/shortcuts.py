@@ -131,6 +131,14 @@ class Shortcuts(Component):
 
     """
 
+    @property
+    def shortcuts(self):
+        return self._shortcuts
+
+    @shortcuts.setter
+    def shortcuts(self, value):
+        self._shortcuts = value or {}
+
     def __init__(self, shortcuts: Dict[Shortcut, str] = None,
                  child: Component = None, key=None):
         """初始化快捷键绑定组件。
@@ -141,7 +149,7 @@ class Shortcuts(Component):
             key: 组件标识键
         """
         super().__init__(key=key)
-        self._shortcuts = shortcuts or {}
+        self.shortcuts = shortcuts
         self._child = child
         if self._child:
             self._child.parent = self
@@ -200,6 +208,14 @@ class Actions(Component):
 
     """
 
+    @property
+    def actions(self):
+        return self._actions
+
+    @actions.setter
+    def actions(self, value):
+        self._actions = value or {}
+
     def __init__(self, actions: Dict[str, Callable] = None,
                  child: Component = None, key=None):
         """初始化 Action 映射组件。
@@ -210,7 +226,7 @@ class Actions(Component):
             key: 组件标识键
         """
         super().__init__(key=key)
-        self._actions = actions or {}
+        self.actions = actions
         self._child = child
         if self._child:
             self._child.parent = self
