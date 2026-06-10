@@ -147,6 +147,12 @@ class Window(Component):
         # True = 需要重新布局，False = 仅重绘（跳过layout计算）
         # 初始为 True，确保首次绘制时执行布局
         self._needs_layout = True
+
+        # ✅ 绘制期间挂起的 repaint/layout 请求标记
+        # _painting=True 时触发的 request_repaint/request_layout 会设此标记
+        # _on_paint finally 中检查并补一帧 InvalidateRect
+        self._pending_repaint = False
+        self._pending_needs_layout = False
         
         # ✅ 点击合成状态（用于生成 CLICK/DOUBLE_CLICK/TRIPLE_CLICK 事件）
         self._click_count = 0
@@ -1213,12 +1219,13 @@ class Window(Component):
         """
         合成点击事件 - 在 MOUSE_UP 后判断是否生成 CLICK/DOUBLE_CLICK/TRIPLE_CLICK
         
-        逻辑：
-        1. 同一按钮、同一位置（5px内）、间隔 < 500ms → 累加点击计数
-        2. 否则重置为 1
-        3. 根据计数生成对应事件并通过三阶段分发
+        逻辑（遵循 Web/Flutter 惯例）：
+        1. MOUSE_CLICK 总是触发（无论点击速度多快）
+        2. 同一按钮、同一位置（5px内）、间隔 < 500ms → 累加点击计数
+        3. 计数到达 2 时额外触发 MOUSE_DOUBLE_CLICK
+        4. 计数到达 3+ 时额外触发 MOUSE_TRIPLE_CLICK 并重置
         """
-        from ..platform.events import EventType, MouseEventType, MouseEvent
+        from ..platform.events import MouseEventType, MouseEvent
 
         now = time.time()
         pos = (mouse_data.x, mouse_data.y)
@@ -1240,31 +1247,34 @@ class Window(Component):
         self._last_click_pos = pos
         self._last_click_button = button
 
-        if self._click_count == 1:
-            click_type = EventType.MOUSE_CLICK
-            click_count = 1
-        elif self._click_count == 2:
-            click_type = EventType.MOUSE_DOUBLE_CLICK
-            click_count = 2
-        elif self._click_count >= 3:
-            click_type = EventType.MOUSE_TRIPLE_CLICK
-            click_count = 3
-            self._click_count = 0
-        else:
-            return
-
-        synthetic_data = MouseEvent(
-            x=mouse_data.x,
-            y=mouse_data.y,
-            button=button,
-            click_count=click_count,
-            shift=mouse_data.shift,
-            ctrl=mouse_data.ctrl
+        # 1. MOUSE_CLICK 总是触发（Web/Flutter 惯例）
+        click_data = MouseEvent(
+            x=mouse_data.x, y=mouse_data.y, button=button,
+            click_count=1, shift=mouse_data.shift, ctrl=mouse_data.ctrl
         )
-        synthetic_event = MouseEventType(click_type, synthetic_data, source=self.hwnd)
-        synthetic_event.target = target
+        click_event = MouseEventType(EventType.MOUSE_CLICK, click_data, source=self.hwnd)
+        click_event.target = target
+        self._dispatch_event(click_event, target)
 
-        self._dispatch_event(synthetic_event, target)
+        # 2. 计数到达 2 时额外触发 DOUBLE_CLICK
+        if self._click_count == 2:
+            dbl_data = MouseEvent(
+                x=mouse_data.x, y=mouse_data.y, button=button,
+                click_count=2, shift=mouse_data.shift, ctrl=mouse_data.ctrl
+            )
+            dbl_event = MouseEventType(EventType.MOUSE_DOUBLE_CLICK, dbl_data, source=self.hwnd)
+            dbl_event.target = target
+            self._dispatch_event(dbl_event, target)
+        # 3. 计数到达 3+ 时额外触发 TRIPLE_CLICK 并重置计数
+        elif self._click_count >= 3:
+            tri_data = MouseEvent(
+                x=mouse_data.x, y=mouse_data.y, button=button,
+                click_count=3, shift=mouse_data.shift, ctrl=mouse_data.ctrl
+            )
+            tri_event = MouseEventType(EventType.MOUSE_TRIPLE_CLICK, tri_data, source=self.hwnd)
+            tri_event.target = target
+            self._dispatch_event(tri_event, target)
+            self._click_count = 0
 
     def handle_mouse_tracking(self, event, current_component):
         """
@@ -1543,6 +1553,12 @@ class Window(Component):
                 self.perf_stats.print_frame_report(timings, render_times if render_count > 0 else None)
         finally:
             self._painting = False
+            if self._pending_needs_layout:
+                self._needs_layout = True
+                self._pending_needs_layout = False
+            if self._pending_repaint:
+                self._pending_repaint = False
+                self.wm.invalidate_rect(self.hwnd)
     
     def _on_timer(self, timer_id: int):
         """✅ 定时器事件处理 - 转发给组件自己处理"""

@@ -520,6 +520,8 @@ class Component:
         """
         if (window := self.get_root_window()) and hasattr(window, 'wm') and hasattr(window, 'hwnd') and window.hwnd:
             if getattr(window, '_painting', False):
+                window._pending_repaint = True
+                window._pending_needs_layout = True
                 return
             window._needs_layout = True
             window.wm.invalidate_rect(window.hwnd)
@@ -541,6 +543,7 @@ class Component:
         """
         if (window := self.get_root_window()) and hasattr(window, 'wm') and window.hwnd:
             if getattr(window, '_painting', False):
+                window._pending_repaint = True
                 return
             # 仅请求重绘，不设置 _needs_layout，避免不必要的布局计算
             window.wm.invalidate_rect(window.hwnd)
