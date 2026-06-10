@@ -450,22 +450,43 @@ def demo():
 
         Divider(), SizedBox(height=10),
 
-        # ========== 19. subtitle — 副标题 ==========
-        Text(text="19. subtitle — 副标题", **SECTION),
+        # ========== 19. title / subtitle — 标题 / 副标题 ==========
+        Text(text="19. title / subtitle — 标题 / 副标题", **SECTION),
         SizedBox(height=15),
 
         Row(children=[
             Column(children=[
-                Text(text='subtitle="" (空)', **HINT),
+                Text(text='title="" legend=True', **HINT),
                 Chart(type=CHART_LINE, data=[20, 40, 30, 50],
                       labels=["A", "B", "C", "D"]),
             ], spacing=5),
             SizedBox(width=20),
             Column(children=[
-                Text(text='subtitle="Q1 数据趋势"', **HINT),
+                Text(text='title="销售趋势"', **HINT),
                 Chart(type=CHART_LINE, data=[20, 40, 30, 50],
                       labels=["A", "B", "C", "D"],
-                      subtitle="Q1 数据趋势"),
+                      title="销售趋势"),
+            ], spacing=5),
+        ]),
+        SizedBox(height=15),
+
+        Row(children=[
+            Column(children=[
+                Text(text='title + subtitle', **HINT),
+                Chart(type=CHART_LINE, data=[20, 40, 30, 50],
+                      labels=["A", "B", "C", "D"],
+                      title="销售趋势",
+                      subtitle="Q1 数据"),
+            ], spacing=5),
+            SizedBox(width=20),
+            Column(children=[
+                Text(text='title + legend=False', **HINT),
+                Chart(type=CHART_LINE,
+                      datasets=[{"label": "收入", "data": [30, 45, 35, 55], "color": "#409EFF"},
+                                {"label": "支出", "data": [20, 30, 25, 40], "color": "#F56C6C"}],
+                      labels=["Q1", "Q2", "Q3", "Q4"],
+                      title="收支对比",
+                      legend=False),
             ], spacing=5),
         ]),
         SizedBox(height=30),

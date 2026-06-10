@@ -485,6 +485,48 @@ class TestSubtitle:
         assert Chart(subtitle=s).subtitle == s
 
 
+# ==================== 19a. title — 标题 ====================
+
+class TestTitle:
+    def test_default(self):
+        assert Chart().title == ""
+
+    def test_set(self):
+        assert Chart(title="销售趋势").title == "销售趋势"
+
+    def test_setter(self):
+        c = Chart()
+        c.title = "新标题"
+        assert c.title == "新标题"
+
+    def test_empty(self):
+        c = Chart(title="")
+        assert c.title == ""
+
+    def test_none(self):
+        c = Chart(title=None)
+        assert c.title == ""
+
+    def test_long(self):
+        s = "A very long title that describes the chart"
+        assert Chart(title=s).title == s
+
+    def test_with_subtitle(self):
+        c = Chart(title="主标题", subtitle="副标题")
+        assert c.title == "主标题"
+        assert c.subtitle == "副标题"
+
+    def test_title_offset(self):
+        c = Chart(title="标题")
+        assert c._title_offset() == Chart.TITLE_HEIGHT
+        c.title = ""
+        assert c._title_offset() == 0
+
+    def test_no_title_offset(self):
+        c = Chart()
+        assert c._title_offset() == 0
+
+
 # ==================== 20a. background_color — 图表背景色 ====================
 
 class TestBackgroundColor:
@@ -773,18 +815,67 @@ class TestInternalMethods:
         assert xy[0][0] == {"x": 1, "y": 2}
 
     def test_get_plot_area_line(self):
-        c = Chart(type="line")
+        c = Chart(type="line", data=[1, 2, 3], labels=["A", "B", "C"])
         c.width, c.height = 400, 250
-        px, py, pw, ph = c._get_plot_area()
-        assert px > 0
-        assert pw > 0 and ph > 0
+        ticks = c._nice_ticks(*c._get_value_range(c._get_series_data()))
+        yaw = c._calc_label_width([c._format_tick(t) for t in ticks])
+        rm = c._calc_label_half_width(c._labels)
+        px, py, pw, ph = c._get_plot_area(yaw, rm)
+        assert px == yaw
+        assert pw == 400 - yaw - rm
+        assert py == c.y + c.AXIS_TOP_MARGIN
+        assert ph == 250 - c.AXIS_TOP_MARGIN - Chart.LEGEND_HEIGHT - Chart.X_AXIS_HEIGHT
 
     def test_get_plot_area_pie(self):
-        c = Chart(type="pie")
+        c = Chart(type="pie", data=[1, 2, 3])
         c.width, c.height = 280, 280
         px, py, pw, ph = c._get_plot_area()
         assert px == c.x
         assert py == c.y
+        assert ph == 280 - Chart.LEGEND_HEIGHT
+
+    def test_get_plot_area_no_legend_no_title(self):
+        c = Chart(type="line", data=[1, 2, 3], legend=False)
+        c.width, c.height = 400, 250
+        ticks = c._nice_ticks(*c._get_value_range(c._get_series_data()))
+        yaw = c._calc_label_width([c._format_tick(t) for t in ticks])
+        px, py, pw, ph = c._get_plot_area(yaw)
+        assert px == yaw
+        assert py == c.y + c.AXIS_TOP_MARGIN
+        assert ph == 250 - c.AXIS_TOP_MARGIN - Chart.X_AXIS_HEIGHT
+
+    def test_get_plot_area_pie_no_legend(self):
+        c = Chart(type="pie", data=[1, 2, 3], legend=False)
+        c.width, c.height = 300, 300
+        px, py, pw, ph = c._get_plot_area()
+        assert px == 0
+        assert py == 0
+        assert pw == 300
+        assert ph == 300
+
+    def test_has_axes(self):
+        assert Chart(type="line")._has_axes() is True
+        assert Chart(type="bar")._has_axes() is True
+        assert Chart(type="scatter")._has_axes() is True
+        assert Chart(type="pie")._has_axes() is False
+        assert Chart(type="doughnut")._has_axes() is False
+        assert Chart(type="radar")._has_axes() is False
+
+    def test_format_tick(self):
+        assert Chart._format_tick(0.0) == "0"
+        assert Chart._format_tick(1.0) == "1"
+        assert Chart._format_tick(1.5) == "1.5"
+        assert Chart._format_tick(100.0) == "100"
+
+    def test_calc_label_width(self):
+        assert Chart._calc_label_width([]) == 0
+        assert Chart._calc_label_width(["0", "1", "2"]) == 1 * Chart.CHAR_WIDTH + Chart.Y_LABEL_GAP
+        assert Chart._calc_label_width(["10", "100", "1000"]) == 4 * Chart.CHAR_WIDTH + Chart.Y_LABEL_GAP
+
+    def test_calc_label_half_width(self):
+        assert Chart._calc_label_half_width([]) == 0
+        assert Chart._calc_label_half_width(["A", "BB"]) == 2 * Chart.CHAR_WIDTH / 2
+        assert Chart._calc_label_half_width(["ABC"]) == 3 * Chart.CHAR_WIDTH / 2
 
 
 # ==================== 布局 (Responsive) ====================

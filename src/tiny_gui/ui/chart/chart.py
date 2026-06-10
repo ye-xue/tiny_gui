@@ -38,10 +38,6 @@ class Chart(Component):
 
     DEFAULT_WIDTH = 400
     DEFAULT_HEIGHT = 250
-    PADDING_LEFT = 50
-    PADDING_RIGHT = 15
-    PADDING_TOP = 20
-    PADDING_BOTTOM = 35
 
     # ==================== 属性 ====================
 
@@ -224,7 +220,16 @@ class Chart(Component):
     @subtitle.setter
     def subtitle(self, val: str):
         self._subtitle = val or ""
-        self.request_repaint()
+        self.request_layout()
+
+    @property
+    def title(self) -> str:
+        return self._title
+
+    @title.setter
+    def title(self, val: str):
+        self._title = val or ""
+        self.request_layout()
 
     @property
     def background_color(self) -> str:
@@ -283,6 +288,7 @@ class Chart(Component):
         reference_lines: Optional[List[Dict[str, Any]]] = None,
         tooltip: bool = True,
         legend: bool = True,
+        title: str = "",
         subtitle: str = "",
         background_color: str = "",
         stacked: bool = False,
@@ -311,6 +317,7 @@ class Chart(Component):
             reference_lines: 参考线列表，每项包含 value, label, color 等（None 表示无参考线）
             tooltip: 是否启用悬浮提示
             legend: 是否显示图例
+            title: 标题文字
             subtitle: 副标题文字
             background_color: 背景色（空字符串表示无背景）
             stacked: 是否堆叠（柱状图）
@@ -338,6 +345,7 @@ class Chart(Component):
         self._reference_lines = reference_lines or []
         self._tooltip = tooltip
         self._legend = legend
+        self._title = title
         self._subtitle = subtitle
         self._background_color = background_color
         self._stacked = stacked
@@ -505,10 +513,11 @@ class Chart(Component):
             self.request_repaint()
 
     def _hit_test_pie(self, mx, my):
-        cx = self.x + self.width / 2
-        cy = self.y + self.height / 2
+        plot_x, plot_y, plot_w, plot_h = self._get_plot_area()
+        cx = plot_x + plot_w / 2
+        cy = plot_y + plot_h / 2
         dist = math.dist((mx, my), (cx, cy))
-        radius = min(self.width, self.height) / 2 - 20
+        radius = min(plot_w, plot_h) / 2 - 20
         if dist > radius:
             self._hover_slice = None
             self._tooltip_visible = False
@@ -685,6 +694,8 @@ class Chart(Component):
 
         if self._legend and self._datasets:
             self._render_legend(context)
+        if self._title:
+            self._render_title(context)
         if self._subtitle:
             self._render_subtitle(context)
         if self._tooltip_visible and self._tooltip_text:
@@ -748,7 +759,7 @@ class Chart(Component):
             item_widths.append(w)
             total_w += w
         start_x = self.x + (self.width - total_w) / 2
-        y = self.y + self.height - 14
+        y = self.y + self.height - self._legend_offset() + 4
         text_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary))
         x = start_x
         for i, (label, color_hex) in enumerate(items):
@@ -764,7 +775,16 @@ class Chart(Component):
         font = Font(size=11, weight=400)
         text_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary))
         tw, th = context.measure_text(self._subtitle, font) if hasattr(context, 'measure_text') else (len(self._subtitle) * 7, 11)
-        context.draw_text(self._subtitle, Rect(self.x + (self.width - tw) / 2, self.y + 4, tw, th), font, text_color)
+        y = self.y + self._title_offset() + 4
+        context.draw_text(self._subtitle, Rect(self.x + (self.width - tw) / 2, y, tw, th), font, text_color)
+
+    # ==================== 标题 ====================
+
+    def _render_title(self, context):
+        font = Font(size=14, weight=700)
+        text_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.text_primary))
+        tw, th = context.measure_text(self._title, font) if hasattr(context, 'measure_text') else (len(self._title) * 9, 14)
+        context.draw_text(self._title, Rect(self.x + (self.width - tw) / 2, self.y + 4, tw, th), font, text_color)
 
     # ==================== 折线图 ====================
 
@@ -781,7 +801,9 @@ class Chart(Component):
         if ticks:
             min_val = ticks[0]
             max_val = ticks[-1]
-        plot_x, plot_y, plot_w, plot_h = self._get_plot_area()
+        y_axis_width = self._calc_label_width([self._format_tick(t) for t in ticks])
+        right_margin = self._calc_label_half_width(self._labels[:max(len(s) for s in series_list)])
+        plot_x, plot_y, plot_w, plot_h = self._get_plot_area(y_axis_width, right_margin)
         if plot_w <= 0 or plot_h <= 0:
             return
         self._draw_axes(context, plot_x, plot_y, plot_w, plot_h, min_val, max_val, ticks, series_list)
@@ -888,7 +910,13 @@ class Chart(Component):
         if ticks:
             min_val = ticks[0]
             max_val = ticks[-1]
-        plot_x, plot_y, plot_w, plot_h = self._get_plot_area()
+        if horizontal:
+            y_axis_width = self._calc_label_width(self._labels[:len(series_list[0])] if series_list else [])
+            right_margin = self._calc_label_half_width([self._format_tick(t) for t in ticks])
+        else:
+            y_axis_width = self._calc_label_width([self._format_tick(t) for t in ticks])
+            right_margin = self._calc_label_half_width(self._labels[:len(series_list[0])] if series_list else [])
+        plot_x, plot_y, plot_w, plot_h = self._get_plot_area(y_axis_width, right_margin)
         if plot_w <= 0 or plot_h <= 0:
             return
         if horizontal:
@@ -1032,9 +1060,10 @@ class Chart(Component):
         total = sum(data)
         if total <= 0:
             return
-        cx = self.x + self.width / 2
-        cy = self.y + self.height / 2
-        radius = min(self.width, self.height) / 2 - 20
+        plot_x, plot_y, plot_w, plot_h = self._get_plot_area()
+        cx = plot_x + plot_w / 2
+        cy = plot_y + plot_h / 2
+        radius = min(plot_w, plot_h) / 2 - 20
         if radius <= 0:
             return
         is_doughnut = self._type == ChartType.DOUGHNUT
@@ -1107,9 +1136,10 @@ class Chart(Component):
         max_val = r_config.get("max", max(all_vals))
         min_val = r_config.get("min", 0)
         val_range = max_val - min_val if max_val != min_val else 1
-        cx = self.x + self.width / 2
-        cy = self.y + self.height / 2
-        radius = min(self.width, self.height) / 2 - 30
+        plot_x, plot_y, plot_w, plot_h = self._get_plot_area()
+        cx = plot_x + plot_w / 2
+        cy = plot_y + plot_h / 2
+        radius = min(plot_w, plot_h) / 2 - 30
         if radius <= 0:
             return
         grid_color = Color.from_tuple(DesignTokens.colors.to_rgb(self._grid_color))
@@ -1196,9 +1226,10 @@ class Chart(Component):
         if total <= 0:
             return
         max_val = max(data)
-        cx = self.x + self.width / 2
-        cy = self.y + self.height / 2
-        radius = min(self.width, self.height) / 2 - 20
+        plot_x, plot_y, plot_w, plot_h = self._get_plot_area()
+        cx = plot_x + plot_w / 2
+        cy = plot_y + plot_h / 2
+        radius = min(plot_w, plot_h) / 2 - 20
         if radius <= 0:
             return
         grid_color = Color.from_tuple(DesignTokens.colors.to_rgb(self._grid_color))
@@ -1274,9 +1305,6 @@ class Chart(Component):
         x_max += x_margin
         y_min -= y_margin
         y_max += y_margin
-        plot_x, plot_y, plot_w, plot_h = self._get_plot_area()
-        if plot_w <= 0 or plot_h <= 0:
-            return
         x_ticks = self._nice_ticks(x_min, x_max)
         y_ticks = self._nice_ticks(y_min, y_max)
         if x_ticks:
@@ -1285,6 +1313,11 @@ class Chart(Component):
         if y_ticks:
             y_min = y_ticks[0]
             y_max = y_ticks[-1]
+        y_axis_width = self._calc_label_width([self._format_tick(t) for t in y_ticks])
+        right_margin = self._calc_label_half_width([self._format_tick(t) for t in x_ticks])
+        plot_x, plot_y, plot_w, plot_h = self._get_plot_area(y_axis_width, right_margin)
+        if plot_w <= 0 or plot_h <= 0:
+            return
         x_range = x_max - x_min if x_max != x_min else 1
         y_range = y_max - y_min if y_max != y_min else 1
         self._draw_xy_axes(context, plot_x, plot_y, plot_w, plot_h, x_min, x_max, y_min, y_max, x_ticks, y_ticks)
@@ -1336,9 +1369,6 @@ class Chart(Component):
         x_max += x_margin
         y_min -= y_margin
         y_max += y_margin
-        plot_x, plot_y, plot_w, plot_h = self._get_plot_area()
-        if plot_w <= 0 or plot_h <= 0:
-            return
         x_ticks = self._nice_ticks(x_min, x_max)
         y_ticks = self._nice_ticks(y_min, y_max)
         if x_ticks:
@@ -1347,6 +1377,11 @@ class Chart(Component):
         if y_ticks:
             y_min = y_ticks[0]
             y_max = y_ticks[-1]
+        y_axis_width = self._calc_label_width([self._format_tick(t) for t in y_ticks])
+        right_margin = self._calc_label_half_width([self._format_tick(t) for t in x_ticks])
+        plot_x, plot_y, plot_w, plot_h = self._get_plot_area(y_axis_width, right_margin)
+        if plot_w <= 0 or plot_h <= 0:
+            return
         x_range = x_max - x_min if x_max != x_min else 1
         y_range = y_max - y_min if y_max != y_min else 1
         self._draw_xy_axes(context, plot_x, plot_y, plot_w, plot_h, x_min, x_max, y_min, y_max, x_ticks, y_ticks)
@@ -1379,14 +1414,60 @@ class Chart(Component):
 
     # ==================== 工具方法 ====================
 
-    def _get_plot_area(self) -> Tuple[float, float, float, float]:
-        if self._type in (ChartType.PIE, ChartType.DOUGHNUT, ChartType.RADAR, ChartType.POLAR_AREA):
-            return (self.x, self.y, self.width, self.height)
+    # ==================== 布局计算 ====================
+
+    TITLE_HEIGHT = 22
+    SUBTITLE_HEIGHT = 16
+    LEGEND_HEIGHT = 20
+    X_AXIS_HEIGHT = 20          # X轴标签区域高度
+    Y_LABEL_GAP = 5             # Y轴标签与绘图区域的间距
+    AXIS_TOP_MARGIN = 5         # 顶部边距，防止Y轴最上方标签溢出
+    CHAR_WIDTH = 7              # 10px 字体每字符估算宽度
+
+    def _has_axes(self) -> bool:
+        return self._type not in (ChartType.PIE, ChartType.DOUGHNUT, ChartType.RADAR, ChartType.POLAR_AREA)
+
+    def _title_offset(self) -> float:
+        return self.TITLE_HEIGHT if self._title else 0
+
+    def _subtitle_offset(self) -> float:
+        return self.SUBTITLE_HEIGHT if self._subtitle else 0
+
+    def _legend_offset(self) -> float:
+        return self.LEGEND_HEIGHT if (self._legend and self._datasets) else 0
+
+    @staticmethod
+    def _format_tick(tick: float) -> str:
+        return f"{tick:.0f}" if tick == int(tick) else f"{tick:.1f}"
+
+    @classmethod
+    def _calc_label_width(cls, labels: List[str]) -> float:
+        """根据标签文字估算最大宽度（含间距）"""
+        if not labels:
+            return 0
+        return max(len(s) for s in labels) * cls.CHAR_WIDTH + cls.Y_LABEL_GAP
+
+    @classmethod
+    def _calc_label_half_width(cls, labels: List[str]) -> float:
+        """标签最大宽度的一半，用于右边界防止溢出"""
+        if not labels:
+            return 0
+        return max(len(s) for s in labels) * cls.CHAR_WIDTH / 2
+
+    def _get_plot_area(self, y_axis_width: float = 0, right_margin: float = 0) -> Tuple[float, float, float, float]:
+        top_extra = self._title_offset() + self._subtitle_offset()
+        bottom_extra = self._legend_offset()
+        if self._has_axes():
+            top_extra += self.AXIS_TOP_MARGIN
+            bottom_extra += self.X_AXIS_HEIGHT
+            left_extra = y_axis_width
+        else:
+            left_extra = 0
         return (
-            self.x + self.PADDING_LEFT,
-            self.y + self.PADDING_TOP,
-            self.width - self.PADDING_LEFT - self.PADDING_RIGHT,
-            self.height - self.PADDING_TOP - self.PADDING_BOTTOM,
+            self.x + left_extra,
+            self.y + top_extra,
+            self.width - left_extra - right_margin,
+            self.height - top_extra - bottom_extra,
         )
 
     def _get_value_range(self, series_list: List[List[float]], include_zero: bool = False) -> Tuple[float, float]:
