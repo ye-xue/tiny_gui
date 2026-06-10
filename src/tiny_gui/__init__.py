@@ -48,6 +48,7 @@ from .ui import (
     Message, Spinner, Modal, Dialog,
     Tooltip, Popover, Drawer,
     Notification, NotificationItem, Alert,
+    Fullscreen,
 
     Show, Match, ForEach, Visible, Disabled,
 
@@ -130,6 +131,7 @@ __all__ = [
     'Message', 'Spinner', 'Modal', 'Dialog',
     'Tooltip', 'Popover', 'Drawer',
     'Notification', 'NotificationItem', 'Alert',
+    'Fullscreen',
 
     # 控制流组件
     'Show', 'Match', 'ForEach', 'Visible', 'Disabled',

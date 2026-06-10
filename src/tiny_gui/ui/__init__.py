@@ -53,6 +53,7 @@ from .feedback import (
     Tooltip, Popover, Drawer,
     Notification, NotificationItem, Alert,
     Console, ConsoleLine,
+    Fullscreen,
 )
 from .control_flow import Show, Match, ForEach, Visible, Disabled
 from .chart import Chart, ChartType, CHART_LINE, CHART_BAR, CHART_PIE, CHART_DOUGHNUT, CHART_RADAR, CHART_POLAR_AREA, CHART_SCATTER, CHART_BUBBLE
@@ -101,6 +102,7 @@ __all__ = [
     'Tooltip', 'Popover', 'Drawer',
     'Notification', 'NotificationItem', 'Alert',
     'Console', 'ConsoleLine',
+    'Fullscreen',
 
     # 路由组件
     'RouterView',

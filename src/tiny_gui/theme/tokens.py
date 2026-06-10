@@ -376,6 +376,7 @@ class ZIndexTokens:
     Z_INDEX_NOTIFICATION = 2700 # 通知
     Z_INDEX_LOADING = 2800      # 加载遮罩
     Z_INDEX_MESSAGE = 2900      # 消息提示
+    Z_INDEX_FULLSCREEN = 3000   # 全屏显示
 
 
 # ==================== 尺寸系统 (Size System) ====================
@@ -820,6 +821,8 @@ class ZIndexAccessor:
     def Z_INDEX_LOADING(self) -> int: return ZIndexTokens.Z_INDEX_LOADING
     @property
     def Z_INDEX_MESSAGE(self) -> int: return ZIndexTokens.Z_INDEX_MESSAGE
+    @property
+    def Z_INDEX_FULLSCREEN(self) -> int: return ZIndexTokens.Z_INDEX_FULLSCREEN
 
 
 class ShadowAccessor:

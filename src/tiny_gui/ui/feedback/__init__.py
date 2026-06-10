@@ -15,6 +15,7 @@
 - Drawer: 抽屉面板
 - Notification: 通知提醒框
 - Alert: 警告横幅
+- Fullscreen: 全屏显示组件
 """
 
 from .message import Message
@@ -28,6 +29,7 @@ from .drawer import Drawer
 from .notification import Notification, NotificationItem
 from .alert import Alert
 from .console import Console, ConsoleLine
+from .fullscreen import Fullscreen
 
 __all__ = [
     'Message',
@@ -45,4 +47,5 @@ __all__ = [
     'Alert',
     'Console',
     'ConsoleLine',
+    'Fullscreen',
 ]

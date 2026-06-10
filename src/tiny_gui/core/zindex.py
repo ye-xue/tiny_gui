@@ -25,6 +25,7 @@ class ZIndexManager:
     - Z_INDEX_NOTIFICATION (2700): 通知
     - Z_INDEX_LOADING (2800): 加载遮罩
     - Z_INDEX_MESSAGE (2900): 消息提示
+    - Z_INDEX_FULLSCREEN (3000): 全屏显示
     """
     
     def __init__(self):
@@ -165,6 +166,7 @@ class ZIndexManager:
             'notification': ZIndexTokens.Z_INDEX_NOTIFICATION,
             'loading': ZIndexTokens.Z_INDEX_LOADING,
             'message': ZIndexTokens.Z_INDEX_MESSAGE,
+            'fullscreen': ZIndexTokens.Z_INDEX_FULLSCREEN,
         }
         return layer_map.get(layer_name.lower(), ZIndexTokens.Z_INDEX_BASE)
     
