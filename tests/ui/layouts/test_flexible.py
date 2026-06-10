@@ -256,6 +256,160 @@ class TestExpanded:
         assert e_child.height == 200 - 30
 
 
+class TestFlexibleCrossAxisFill:
+    """测试 Flexible(fit=FILL) 在交叉轴方向也强制填满父组件
+
+    核心场景：Column 中 Flexible(fit='fill') 的子组件宽度应填满父组件，
+    Row 中 Flexible(fit='fill') 的子组件高度应填满父组件。
+    这是之前的一个 bug：Flexible.layout() 中 FILL 逻辑要求 constraints.is_tight()，
+    但 Column/Row 只在主轴方向给 tight 约束，交叉轴是 loose 的，导致 FILL 被跳过。
+    """
+
+    def test_column_fill_child_width_matches_parent(self):
+        """Column 中 Flexible(fit='fill') 的子组件宽度应填满父组件宽度"""
+        child = _FixedChild(100, 30)  # 首选宽度 100，远小于父组件
+        f1 = Flexible(child=child, flex=1, fit=FlexFit.FILL)
+        col = Column(
+            children=[f1],
+            main_axis_size=MainAxisSize.MAX,
+            padding=0, spacing=0,
+        )
+        col.layout(BoxConstraints(0, 500, 0, 300))
+        # 子组件宽度应被强制拉伸到 500，而非保持首选的 100
+        assert child.width == 500
+        assert child.height == 300
+
+    def test_column_fill_child_width_with_padding(self):
+        """Column 中 Flexible(fit='fill') 的子组件宽度应填满减去 padding 的空间"""
+        child = _FixedChild(100, 30)
+        f1 = Flexible(child=child, flex=1, fit=FlexFit.FILL)
+        col = Column(
+            children=[f1],
+            main_axis_size=MainAxisSize.MAX,
+            padding=10, spacing=0,
+        )
+        col.layout(BoxConstraints(0, 500, 0, 300))
+        # 可用宽度 = 500 - 2*10 = 480
+        assert child.width == 480
+        assert child.height == 300 - 2 * 10
+
+    def test_column_fill_with_non_flex_sibling(self):
+        """Column 中 Flexible(fit='fill') 与非弹性子组件共存时，交叉轴仍填满"""
+        c1 = _FixedChild(100, 50)
+        child = _FixedChild(80, 30)  # 首选宽度 80
+        f1 = Flexible(child=child, flex=1, fit=FlexFit.FILL)
+        col = Column(
+            children=[c1, f1],
+            main_axis_size=MainAxisSize.MAX,
+            padding=0, spacing=0,
+        )
+        col.layout(BoxConstraints(0, 500, 0, 300))
+        # 子组件宽度应填满 500
+        assert child.width == 500
+        # 高度应填满剩余空间 300 - 50
+        assert child.height == 250
+
+    def test_row_fill_child_height_matches_parent(self):
+        """Row 中 Flexible(fit='fill') 的子组件高度应填满父组件高度"""
+        child = _FixedChild(30, 100)  # 首选高度 100，远小于父组件
+        f1 = Flexible(child=child, flex=1, fit=FlexFit.FILL)
+        row = Row(
+            children=[f1],
+            main_axis_size=MainAxisSize.MAX,
+            padding=0, spacing=0,
+        )
+        row.layout(BoxConstraints(0, 300, 0, 500))
+        # 子组件高度应被强制拉伸到 500，而非保持首选的 100
+        assert child.height == 500
+        assert child.width == 300
+
+    def test_row_fill_child_height_with_padding(self):
+        """Row 中 Flexible(fit='fill') 的子组件高度应填满减去 padding 的空间"""
+        child = _FixedChild(30, 100)
+        f1 = Flexible(child=child, flex=1, fit=FlexFit.FILL)
+        row = Row(
+            children=[f1],
+            main_axis_size=MainAxisSize.MAX,
+            padding=10, spacing=0,
+        )
+        row.layout(BoxConstraints(0, 300, 0, 500))
+        # 可用高度 = 500 - 2*10 = 480
+        assert child.height == 480
+        assert child.width == 300 - 2 * 10
+
+    def test_row_fill_with_non_flex_sibling(self):
+        """Row 中 Flexible(fit='fill') 与非弹性子组件共存时，交叉轴仍填满"""
+        c1 = _FixedChild(50, 100)
+        child = _FixedChild(30, 80)  # 首选高度 80
+        f1 = Flexible(child=child, flex=1, fit=FlexFit.FILL)
+        row = Row(
+            children=[c1, f1],
+            main_axis_size=MainAxisSize.MAX,
+            padding=0, spacing=0,
+        )
+        row.layout(BoxConstraints(0, 300, 0, 500))
+        # 子组件高度应填满 500
+        assert child.height == 500
+        # 宽度应填满剩余空间 300 - 50
+        assert child.width == 250
+
+    def test_column_loose_keeps_child_preferred_width(self):
+        """对比：Column 中 Flexible(fit='loose') 的子组件宽度保持首选尺寸"""
+        child = _FixedChild(100, 30)
+        f1 = Flexible(child=child, flex=1, fit=FlexFit.LOOSE)
+        col = Column(
+            children=[f1],
+            main_axis_size=MainAxisSize.MAX,
+            padding=0, spacing=0,
+        )
+        col.layout(BoxConstraints(0, 500, 0, 300))
+        # LOOSE 模式下子组件保持首选宽度 100
+        assert child.width == 100
+        # 高度也保持首选 30（LOOSE 不强制填满主轴）
+        assert child.height == 30
+
+    def test_row_loose_keeps_child_preferred_height(self):
+        """对比：Row 中 Flexible(fit='loose') 的子组件高度保持首选尺寸"""
+        child = _FixedChild(30, 100)
+        f1 = Flexible(child=child, flex=1, fit=FlexFit.LOOSE)
+        row = Row(
+            children=[f1],
+            main_axis_size=MainAxisSize.MAX,
+            padding=0, spacing=0,
+        )
+        row.layout(BoxConstraints(0, 300, 0, 500))
+        # LOOSE 模式下子组件保持首选高度 100
+        assert child.height == 100
+        # 宽度也保持首选 30
+        assert child.width == 30
+
+    def test_expanded_in_column_fills_cross_axis(self):
+        """Expanded (fit=FILL) 在 Column 中也应填满交叉轴"""
+        child = _FixedChild(100, 30)
+        e = Expanded(child=child, flex=1)
+        col = Column(
+            children=[e],
+            main_axis_size=MainAxisSize.MAX,
+            padding=0, spacing=0,
+        )
+        col.layout(BoxConstraints(0, 500, 0, 300))
+        assert child.width == 500
+        assert child.height == 300
+
+    def test_expanded_in_row_fills_cross_axis(self):
+        """Expanded (fit=FILL) 在 Row 中也应填满交叉轴"""
+        child = _FixedChild(30, 100)
+        e = Expanded(child=child, flex=1)
+        row = Row(
+            children=[e],
+            main_axis_size=MainAxisSize.MAX,
+            padding=0, spacing=0,
+        )
+        row.layout(BoxConstraints(0, 300, 0, 500))
+        assert child.height == 500
+        assert child.width == 300
+
+
 class TestFlexibleEdgeCases:
     """测试边界条件"""
 

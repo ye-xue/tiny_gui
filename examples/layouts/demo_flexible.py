@@ -311,7 +311,178 @@ def create_demo_window():
                     ],
                 ),
             ),
-            Text(text="6  测试布局", font_size=18, bold=True),
+            SizedBox(height=30),
+            Text(text="6  Flexible(fit='fill') - 交叉轴填满", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(
+                text="Column 中使用 Flexible(fit='fill') 时，子组件宽度会强制填满父组件；Row 中则高度强制填满",
+                type="info",
+                font_size=12,
+            ),
+            SizedBox(height=15),
+            Container(
+                padding=10,
+                color="#F0F0F0",
+                border_radius=4,
+                child=Column(
+                    children=[
+                        Text(
+                            text="Column + Flexible(fit='fill') - 宽度填满父组件",
+                            font_size=14,
+                            bold=True,
+                        ),
+                        SizedBox(height=10),
+                        Row(
+                            children=[
+                                Container(
+                                    width=60,
+                                    height=50,
+                                    color="#DCDFE6",
+                                    border_radius=4,
+                                ),
+                                SizedBox(width=10),
+                                Flexible(
+                                    fit="fill",
+                                    child=Container(
+                                        height=50,
+                                        color="#409EFF",
+                                        border_radius=4,
+                                    ),
+                                ),
+                            ],
+                        ),
+                        SizedBox(height=10),
+                        Text(
+                            text="蓝色区域宽度填满了 Row 剩余空间（对比下方 loose 版本）",
+                            type="info",
+                            font_size=12,
+                        ),
+                        SizedBox(height=20),
+                        Divider(),
+                        SizedBox(height=10),
+                        Text(
+                            text="Column + Flexible(fit='loose') - 宽度保持自身尺寸",
+                            font_size=14,
+                            bold=True,
+                        ),
+                        SizedBox(height=10),
+                        Row(
+                            children=[
+                                Container(
+                                    width=60,
+                                    height=50,
+                                    color="#DCDFE6",
+                                    border_radius=4,
+                                ),
+                                SizedBox(width=10),
+                                Flexible(
+                                    fit="loose",
+                                    child=Container(
+                                        width=120,
+                                        height=50,
+                                        color="#67C23A",
+                                        border_radius=4,
+                                    ),
+                                ),
+                            ],
+                        ),
+                        SizedBox(height=10),
+                        Text(
+                            text="绿色区域保持 120px 自身宽度，不会拉伸填满（对比上方 fill 版本）",
+                            type="info",
+                            font_size=12,
+                        ),
+                        SizedBox(height=20),
+                        Divider(),
+                        SizedBox(height=10),
+                        Text(
+                            text="Row + Flexible(fit='fill') - 高度填满父组件",
+                            font_size=14,
+                            bold=True,
+                        ),
+                        SizedBox(height=10),
+                        Column(
+                            cross_axis_align="center",
+                            children=[
+                                SizedBox(
+                                    height=80,
+                                    child=Row(
+                                        children=[
+                                            Container(
+                                                width=80,
+                                                height=30,
+                                                color="#DCDFE6",
+                                                border_radius=4,
+                                            ),
+                                            SizedBox(width=10),
+                                            Flexible(
+                                                fit="fill",
+                                                child=Container(
+                                                    width=120,
+                                                    color="#E6A23C",
+                                                    border_radius=4,
+                                                ),
+                                            ),
+                                        ],
+                                    ),
+                                ),
+                            ],
+                        ),
+                        SizedBox(height=10),
+                        Text(
+                            text="黄色区域高度强制填满父 Row 的 80px（对比下方 loose 版本）",
+                            type="info",
+                            font_size=12,
+                        ),
+                        SizedBox(height=20),
+                        Divider(),
+                        SizedBox(height=10),
+                        Text(
+                            text="Row + Flexible(fit='loose') - 高度保持自身尺寸",
+                            font_size=14,
+                            bold=True,
+                        ),
+                        SizedBox(height=10),
+                        Column(
+                            cross_axis_align="center",
+                            children=[
+                                SizedBox(
+                                    height=80,
+                                    child=Row(
+                                        children=[
+                                            Container(
+                                                width=80,
+                                                height=30,
+                                                color="#DCDFE6",
+                                                border_radius=4,
+                                            ),
+                                            SizedBox(width=10),
+                                            Flexible(
+                                                fit="loose",
+                                                child=Container(
+                                                    width=120,
+                                                    height=30,
+                                                    color="#F56C6C",
+                                                    border_radius=4,
+                                                ),
+                                            ),
+                                        ],
+                                    ),
+                                ),
+                            ],
+                        ),
+                        SizedBox(height=10),
+                        Text(
+                            text="红色区域保持 30px 自身高度，不会拉伸填满（对比上方 fill 版本）",
+                            type="info",
+                            font_size=12,
+                        ),
+                    ],
+                    spacing=0,
+                ),
+            ),
+            SizedBox(height=30),
+            Text(text="7  测试布局", font_size=18, bold=True),
             SizedBox(height=10),
             Container(
                 height=600,
@@ -362,6 +533,8 @@ if __name__ == "__main__":
     print("  3. Flexible vs Expanded 对比")
     print("  4. Spacer 弹性间距")
     print("  5. 混合布局 - 实际应用")
+    print("  6. Flexible(fit='fill') - 交叉轴填满")
+    print("  7. 测试布局")
     print()
     print("=" * 60)
 

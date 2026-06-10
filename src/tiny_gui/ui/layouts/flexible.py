@@ -56,12 +56,28 @@ class Flexible(Component):
         child = self._children[0]
 
         # fit=FILL 时，将约束转为 tight 约束，强制子组件填满分配空间
-        if self._fit == FlexFit.FILL and constraints.is_tight():
-            child_w, child_h = constraints.min_width, constraints.min_height
-            child_constraints = BoxConstraints(child_w, child_w, child_h, child_h)
-            child.layout(child_constraints)
-            child.set_bounds_internal(0, 0, child_w, child_h)
-            return (child_w, child_h)
+        if self._fit == FlexFit.FILL:
+            # 主轴方向（min==max 时）强制为 tight；交叉轴方向也强制填满 max
+            # 无限约束的轴不强制 tight，让子组件使用自身首选尺寸
+            if constraints.min_width == constraints.max_width:
+                tight_w = constraints.min_width
+            elif constraints.max_width != float('inf'):
+                tight_w = constraints.max_width
+            else:
+                tight_w = None  # 不强制
+
+            if constraints.min_height == constraints.max_height:
+                tight_h = constraints.min_height
+            elif constraints.max_height != float('inf'):
+                tight_h = constraints.max_height
+            else:
+                tight_h = None  # 不强制
+
+            if tight_w is not None and tight_h is not None:
+                child_constraints = BoxConstraints(tight_w, tight_w, tight_h, tight_h)
+                child.layout(child_constraints)
+                child.set_bounds_internal(0, 0, tight_w, tight_h)
+                return (tight_w, tight_h)
 
         child_w, child_h = child.layout(constraints)
         child.set_bounds_internal(0, 0, child_w, child_h)
