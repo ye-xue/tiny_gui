@@ -376,7 +376,6 @@ class Select(Component):
                 self._selected_label = opt.label
                 break
         self._rebuild_trigger()
-        self.request_repaint()
 
     @property
     def enabled(self) -> bool:
@@ -388,7 +387,6 @@ class Select(Component):
             return
         self._enabled = value
         self._rebuild_trigger()
-        self.request_repaint()
 
     @property
     def placeholder(self) -> str:
@@ -615,6 +613,7 @@ class Select(Component):
         )
         self._children.append(self._trigger)
         self._trigger.parent = self
+        self.request_layout()
 
         if self._dropdown_open:
             self._rebuild_overlay()
@@ -708,7 +707,6 @@ class Select(Component):
         if self._on_change:
             self._on_change(opt.value)
         self._rebuild_trigger()
-        self.request_repaint()
 
     def _open_dropdown(self):
         self._dropdown_open = True
@@ -734,8 +732,6 @@ class Select(Component):
         if root and hasattr(root, 'focus_manager'):
             root.focus_manager.request_focus(self)
 
-        self.request_repaint()
-
     def _close_dropdown(self):
         if not self._dropdown_open:
             return
@@ -752,7 +748,6 @@ class Select(Component):
             self._filter_input._visible = False
 
         self._rebuild_trigger()
-        self.request_repaint()
 
     def get_preferred_size(self) -> Tuple[float, float]:
         return (160, self.DEFAULT_HEIGHT)
