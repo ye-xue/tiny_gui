@@ -48,15 +48,15 @@ def create_demo_window():
 
             Text(text="3  不同尺寸", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="使用 font_size 参数调整文字大小", type="info", font_size=12),
+            Text(text="font_size 与 box_size 联动调整", type="info", font_size=12),
             SizedBox(height=15),
             Column(
                 children=[
-                    Checkbox(label="小字号 (Small)", checked=True, font_size=12),
+                    Checkbox(label="小号 (Small)", checked=True, font_size=12, box_size=12),
                     SizedBox(height=8),
-                    Checkbox(label="默认字号 (Default)", checked=True),
+                    Checkbox(label="默认 (Default)", checked=True, font_size=14, box_size=16),
                     SizedBox(height=8),
-                    Checkbox(label="大字号 (Large)", checked=True, font_size=18),
+                    Checkbox(label="大号 (Large)", checked=True, font_size=18, box_size=22),
                 ],
                 spacing=5,
             ),

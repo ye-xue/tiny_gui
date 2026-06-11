@@ -96,8 +96,9 @@ class Checkbox(Component):
         """
         self._hovered = False
         self._pressed = False
+        self._on_change = on_change
 
-        super().__init__(on_change=on_change, **kwargs)
+        super().__init__(**kwargs)
 
         if indeterminate:
             self.check_state = "indeterminate"
