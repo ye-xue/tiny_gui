@@ -5,7 +5,7 @@ Row 水平布局组件完整功能演示
 展示水平排列、主轴对齐（6种）、交叉轴对齐（4种）、主轴尺寸策略、间距、内边距等效果
 """
 from tiny_gui.ui import Window, Column, Row, Text, Button, SizedBox, Container, Divider, ListView
-from tiny_gui.ui.enums import MainAxisAlignment, CrossAxisAlignment, MainAxisSize
+from tiny_gui.ui.enums import MainAxisAlignment, CrossAxisAlignment, MainAxisSize, ContainerAlignment
 
 
 def _make_block(width: int, height: int, color: str):
@@ -164,13 +164,19 @@ def create_demo_window():
                     SizedBox(height=5),
                     Container(
                         padding=10, color="#F0F0F0", border_radius=4,
-                        child=Row(
-                            children=[
-                                _make_block(50, 30, "#409EFF"),
-                                _make_block(50, 30, "#67C23A"),
-                                _make_block(50, 30, "#E6A23C"),
-                            ],
-                            main_axis_size=MainAxisSize.MAX,
+                        alignment=ContainerAlignment.TOP_LEFT,
+                        child=Container(
+                            color="#E8F4FD", border_radius=4,
+                            alignment=ContainerAlignment.TOP_LEFT,
+                            child=Row(
+                                children=[
+                                    _make_block(50, 30, "#409EFF"),
+                                    _make_block(50, 30, "#67C23A"),
+                                    _make_block(50, 30, "#E6A23C"),
+                                ],
+                                main_axis_size=MainAxisSize.MAX,
+                                main_axis_align=MainAxisAlignment.CENTER,
+                            ),
                         ),
                     ),
                     SizedBox(height=5),
@@ -178,14 +184,25 @@ def create_demo_window():
                     SizedBox(height=5),
                     Container(
                         padding=10, color="#F0F0F0", border_radius=4,
-                        child=Row(
-                            children=[
-                                _make_block(50, 30, "#409EFF"),
-                                _make_block(50, 30, "#67C23A"),
-                                _make_block(50, 30, "#E6A23C"),
-                            ],
-                            main_axis_size=MainAxisSize.MIN,
+                        alignment=ContainerAlignment.TOP_LEFT,
+                        child=Container(
+                            color="#E8F4FD", border_radius=4,
+                            alignment=ContainerAlignment.TOP_LEFT,
+                            child=Row(
+                                children=[
+                                    _make_block(50, 30, "#409EFF"),
+                                    _make_block(50, 30, "#67C23A"),
+                                    _make_block(50, 30, "#E6A23C"),
+                                ],
+                                main_axis_size=MainAxisSize.MIN,
+                                main_axis_align=MainAxisAlignment.START,
+                            ),
                         ),
+                    ),
+                    SizedBox(height=5),
+                    Text(
+                        text="蓝色区域为 Row 实际大小：MAX 填满父容器宽度，MIN 仅包裹子组件",
+                        type="info", font_size=11,
                     ),
                 ],
             ),

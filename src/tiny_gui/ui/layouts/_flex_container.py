@@ -298,14 +298,20 @@ class _FlexContainer(Component):
             MainAxisAlignment.SPACE_EVENLY,
         )
 
+        # 实际主轴尺寸（约束钳制后的值）
+        if self._is_horizontal:
+            actual_main = max(constraints.min_width, min(final_main, constraints.max_width))
+        else:
+            actual_main = max(constraints.min_height, min(final_main, constraints.max_height))
+
         current_main = self.padding
-        available_space = final_main - 2 * self.padding - total_all_main
+        available_space = actual_main - 2 * self.padding - total_all_main
         gap = self.spacing  # 默认间距
 
         if main_align == MainAxisAlignment.CENTER:
             current_main = self.padding + available_space // 2
         elif main_align == MainAxisAlignment.END:
-            current_main = final_main - self.padding - total_all_main
+            current_main = actual_main - self.padding - total_all_main
         elif is_space_align:
             if available_space > 0:
                 if main_align == MainAxisAlignment.SPACE_BETWEEN:
@@ -317,18 +323,25 @@ class _FlexContainer(Component):
                     gap = available_space / (len(self._children) + 1)
                     current_main = self.padding + gap
 
+        # 计算可用交叉轴空间（考虑约束收紧）
+        if self._is_horizontal:
+            constrained_cross = max(constraints.min_height, min(final_cross, constraints.max_height))
+        else:
+            constrained_cross = max(constraints.min_width, min(final_cross, constraints.max_width))
+        avail_cross = constrained_cross - 2 * self.padding
+
         cross_align = self._cross_axis_align
         for i, child in enumerate(self._children):
             child_main, child_cross = child_sizes[i]
 
-            # 交叉轴位置与尺寸
+            # 交叉轴位置与尺寸（基于实际可用空间，而非 max_child_cross）
             if cross_align == CrossAxisAlignment.CENTER:
-                child_cross_pos = self.padding + (max_child_cross - child_cross) // 2
+                child_cross_pos = self.padding + (avail_cross - child_cross) // 2
             elif cross_align == CrossAxisAlignment.END:
-                child_cross_pos = self.padding + (max_child_cross - child_cross)
+                child_cross_pos = self.padding + (avail_cross - child_cross)
             elif cross_align == CrossAxisAlignment.STRETCH:
                 child_cross_pos = self.padding
-                child_cross = cross_max - 2 * self.padding if cross_max != INF else max_child_cross
+                child_cross = cross_max - 2 * self.padding if cross_max != INF else avail_cross
             else:  # START
                 child_cross_pos = self.padding
 
