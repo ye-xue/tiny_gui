@@ -37,12 +37,12 @@ def create_demo_window():
             Container(
                 color="#F0F0F0", border_color="#DCDFE6", border_width=1, border_radius=4,
                 child=Padding(
-                    padding=(10, 30, 10, 30),
+                    padding=(10, 20, 30, 40),
                     child=Container(width=200, height=60, color="#67C23A", border_radius=4),
                 ),
             ),
             SizedBox(height=5),
-            Text(text="padding=(10, 30, 10, 30) 上下内边距更大", type="info", font_size=12),
+            Text(text="padding=(10, 20, 30, 40) 上下内边距更大", type="info", font_size=12),
             SizedBox(height=30),
 
             Text(text="3  不同内边距对比", font_size=18, bold=True),
