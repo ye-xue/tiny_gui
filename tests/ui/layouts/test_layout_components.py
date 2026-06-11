@@ -649,7 +649,7 @@ class TestWrap:
         constraints = BoxConstraints(0, 310, 0, 500)
         w.layout(constraints)
         assert c1.offset_y == 0
-        assert c3.offset_y > c1.y
+        assert c3.offset_y > c1.offset_y
 
     def test_alignment_center(self):
         child = _FixedChild(100, 50)

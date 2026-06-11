@@ -61,6 +61,7 @@ class GridView(Component):
     @columns.setter
     def columns(self, value: int):
         self._columns = max(1, value)
+        self.request_layout()
 
     @property
     def max_cross_axis_extent(self) -> Optional[int]:
@@ -69,6 +70,7 @@ class GridView(Component):
     @max_cross_axis_extent.setter
     def max_cross_axis_extent(self, value: Optional[int]):
         self._max_cross_axis_extent = value
+        self.request_layout()
 
     @property
     def main_axis_align(self) -> MainAxisAlignment:
@@ -77,6 +79,7 @@ class GridView(Component):
     @main_axis_align.setter
     def main_axis_align(self, value: Union[MainAxisAlignment, str]):
         self._main_axis_align = self.convert_enum(value, MainAxisAlignment)
+        self.request_layout()
 
     @property
     def cross_axis_align(self) -> CrossAxisAlignment:
@@ -85,6 +88,7 @@ class GridView(Component):
     @cross_axis_align.setter
     def cross_axis_align(self, value: Union[CrossAxisAlignment, str]):
         self._cross_axis_align = self.convert_enum(value, CrossAxisAlignment)
+        self.request_layout()
 
     @property
     def spacing(self) -> int:

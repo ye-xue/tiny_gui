@@ -319,6 +319,43 @@ class TestColumnCrossAxisAlignment:
         assert child.offset_x == w - 50
 
 
+    def test_cross_align_stretch_single_child(self):
+        child = _FixedChild(50, 30)
+        col = Column(
+            children=[child],
+            cross_axis_align=CrossAxisAlignment.STRETCH,
+            padding=0
+        )
+        w, h = col.layout(BoxConstraints(0, 500, 0, 500))
+        assert child.offset_x == 0
+        assert child.width == 500
+
+    def test_cross_align_stretch_multiple_children(self):
+        c1 = _FixedChild(30, 20)
+        c2 = _FixedChild(50, 30)
+        col = Column(
+            children=[c1, c2],
+            cross_axis_align=CrossAxisAlignment.STRETCH,
+            padding=0
+        )
+        w, h = col.layout(BoxConstraints(0, 500, 0, 500))
+        assert c1.offset_x == 0
+        assert c1.width == 500
+        assert c2.offset_x == 0
+        assert c2.width == 500
+
+    def test_cross_align_stretch_with_padding(self):
+        child = _FixedChild(50, 30)
+        col = Column(
+            children=[child],
+            cross_axis_align=CrossAxisAlignment.STRETCH,
+            padding=20
+        )
+        w, h = col.layout(BoxConstraints(0, 500, 0, 500))
+        assert child.offset_x == 20
+        assert child.width == 500 - 40
+
+
 class TestColumnMainAxisSize:
     """测试主轴尺寸策略"""
 

@@ -15,7 +15,7 @@ Wrap 自动换行布局组件独立测试
 
 from tiny_gui.ui import (
     Component, BoxConstraints, Wrap,
-    MainAxisAlignment, CrossAxisAlignment, WrapAlignment, WrapCrossAlignment, RunAlignment, WrapDirection, FlexFit,
+    WrapAlignment, WrapCrossAlignment, RunAlignment, WrapDirection, FlexFit,
 )
 from tiny_gui.ui.layouts.flexible import Flexible
 
@@ -168,29 +168,37 @@ class TestWrapAlignment:
         assert child.offset_x == 300 - 100
 
     def test_space_between_two_children(self):
+        # Use tight constraint to force Wrap to fill available width
         c1 = _FixedChild(50, 30)
         c2 = _FixedChild(50, 30)
         w = Wrap(children=[c1, c2], alignment=WrapAlignment.SPACE_BETWEEN, spacing=0)
-        w.layout(BoxConstraints(0, 300, 0, 500))
-        assert c1.offset_x >= 0
-        assert c2.offset_x > c1.offset_x
+        w.layout(BoxConstraints.tight(300, 500))
+        # available = 300 - 100 = 200, gap = 200 / (2-1) = 200
+        assert c1.offset_x == 0
+        assert c2.offset_x == 50 + 200
 
     def test_space_around_two_children(self):
+        # Use tight constraint to force Wrap to fill available width
         c1 = _FixedChild(50, 30)
         c2 = _FixedChild(50, 30)
         w = Wrap(children=[c1, c2], alignment=WrapAlignment.SPACE_AROUND, spacing=0)
-        w.layout(BoxConstraints(0, 300, 0, 500))
-        assert c1.offset_x >= 0
-        assert c2.offset_x > c1.offset_x
+        w.layout(BoxConstraints.tight(300, 500))
+        # available = 200, gap = 200/2 = 100, offset = 100/2 = 50
+        assert c1.offset_x == 50
+        assert c2.offset_x == 200
 
     def test_space_evenly_three_children(self):
+        # Use tight constraint to force Wrap to fill available width
         c1 = _FixedChild(30, 30)
         c2 = _FixedChild(30, 30)
         c3 = _FixedChild(30, 30)
-        w = Wrap(children=[c1, c2, c3], spacing=0)
-        w.layout(BoxConstraints(0, 300, 0, 500))
-        assert c1.offset_x >= 0
-        assert c3.offset_x <= 300 - 30
+        w = Wrap(children=[c1, c2, c3], spacing=0, alignment=WrapAlignment.SPACE_EVENLY)
+        w.layout(BoxConstraints.tight(300, 500))
+        # available = 210, gap = 210/4 = 52.5
+        import math
+        assert c1.offset_x == int(52.5)
+        assert c2.offset_x == int(52.5 * 2 + 30)
+        assert c3.offset_x == int(52.5 * 3 + 60)
 
 
 class TestWrapCrossAxisAlignment:
@@ -254,6 +262,92 @@ class TestWrapFlexible:
         w.layout(BoxConstraints(0, 250, 0, 500))
         f1_child = f1.children[0]
         assert f1_child.offset_y >= 0
+
+
+class TestWrapRunAlignment:
+    """测试 Wrap 行对齐方式 (RunAlignment)"""
+
+    def test_run_alignment_start(self):
+        # Use tight constraint to force Wrap to fill available height
+        c1 = _FixedChild(200, 30, "c1")
+        c2 = _FixedChild(200, 30, "c2")
+        w = Wrap(children=[c1, c2], spacing=0, run_spacing=10,
+                 run_alignment=RunAlignment.START)
+        w.layout(BoxConstraints.tight(250, 500))
+        assert c1.offset_y == 0
+        assert c2.offset_y == 30 + 10
+
+    def test_run_alignment_center(self):
+        # Use tight constraint to force Wrap to fill available height
+        c1 = _FixedChild(200, 30, "c1")
+        c2 = _FixedChild(200, 30, "c2")
+        w = Wrap(children=[c1, c2], spacing=0, run_spacing=10,
+                 run_alignment=RunAlignment.CENTER)
+        w.layout(BoxConstraints.tight(250, 500))
+        content_h = 30 + 10 + 30
+        offset = (500 - content_h) // 2
+        assert c1.offset_y == offset
+        assert c2.offset_y == offset + 30 + 10
+
+    def test_run_alignment_end(self):
+        # Use tight constraint to force Wrap to fill available height
+        c1 = _FixedChild(200, 30, "c1")
+        c2 = _FixedChild(200, 30, "c2")
+        w = Wrap(children=[c1, c2], spacing=0, run_spacing=10,
+                 run_alignment=RunAlignment.END)
+        w.layout(BoxConstraints.tight(250, 500))
+        content_h = 30 + 10 + 30
+        offset = 500 - content_h
+        assert c1.offset_y == offset
+        assert c2.offset_y == offset + 30 + 10
+
+
+class TestWrapVertical:
+    """测试 Wrap 垂直方向 (WrapDirection.VERTICAL)"""
+
+    def test_empty(self):
+        w = Wrap(direction=WrapDirection.VERTICAL)
+        result = w.layout(BoxConstraints(0, 500, 0, 500))
+        assert result == (0, 0)
+
+    def test_single_child(self):
+        child = _FixedChild(50, 100)
+        w = Wrap(children=[child], direction=WrapDirection.VERTICAL)
+        w.layout(BoxConstraints(0, 500, 0, 500))
+        assert child.offset_x == 0
+        assert child.offset_y == 0
+
+    def test_two_children_same_column(self):
+        c1 = _FixedChild(50, 100, "c1")
+        c2 = _FixedChild(50, 80, "c2")
+        w = Wrap(children=[c1, c2], direction=WrapDirection.VERTICAL, spacing=10)
+        w.layout(BoxConstraints(0, 500, 0, 500))
+        assert c1.offset_x == 0
+        assert c1.offset_y == 0
+        assert c2.offset_x == 0
+        assert c2.offset_y == 100 + 10
+
+    def test_wrap_to_next_column(self):
+        c1 = _FixedChild(50, 150, "c1")
+        c2 = _FixedChild(50, 150, "c2")
+        c3 = _FixedChild(60, 150, "c3")
+        w = Wrap(children=[c1, c2, c3], direction=WrapDirection.VERTICAL,
+                 spacing=10, run_spacing=15)
+        constraints = BoxConstraints(0, 500, 0, 310)
+        w.layout(constraints)
+        assert c1.offset_x == 0
+        assert c1.offset_y == 0
+        assert c2.offset_x == 0
+        assert c2.offset_y == 150 + 10
+        assert c3.offset_x > c1.offset_x
+
+    def test_layout_sets_self_width_height(self):
+        c1 = _FixedChild(50, 100)
+        c2 = _FixedChild(60, 80)
+        w = Wrap(children=[c1, c2], direction=WrapDirection.VERTICAL, spacing=10)
+        rw, rh = w.layout(BoxConstraints(0, 500, 0, 500))
+        assert w.width == rw
+        assert w.height == rh
 
 
 class TestWrapEdgeCases:

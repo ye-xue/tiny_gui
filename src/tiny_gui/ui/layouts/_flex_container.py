@@ -102,6 +102,7 @@ class _FlexContainer(Component):
     @main_axis_align.setter
     def main_axis_align(self, value: Union[MainAxisAlignment, str]):
         self._main_axis_align = self.convert_enum(value, MainAxisAlignment)
+        self.request_layout()
 
     @property
     def cross_axis_align(self) -> CrossAxisAlignment:
@@ -110,6 +111,7 @@ class _FlexContainer(Component):
     @cross_axis_align.setter
     def cross_axis_align(self, value: Union[CrossAxisAlignment, str]):
         self._cross_axis_align = self.convert_enum(value, CrossAxisAlignment)
+        self.request_layout()
 
     @property
     def main_axis_size(self) -> MainAxisSize:
@@ -118,6 +120,7 @@ class _FlexContainer(Component):
     @main_axis_size.setter
     def main_axis_size(self, value: Union[MainAxisSize, str]):
         self._main_axis_size = self.convert_enum(value, MainAxisSize)
+        self.request_layout()
 
     # ---- helpers ----
 

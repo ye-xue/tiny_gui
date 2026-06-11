@@ -183,6 +183,7 @@ class Container(Component):
             self._alignment = None
         else:
             self._alignment = self.convert_enum(value, ContainerAlignment)
+        self.request_layout()
 
     @property
     def constraints(self) -> Optional[BoxConstraints]:

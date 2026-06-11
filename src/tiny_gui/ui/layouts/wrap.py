@@ -59,6 +59,7 @@ class Wrap(Component):
     @direction.setter
     def direction(self, value: Union[WrapDirection, str]):
         self._direction = self.convert_enum(value, WrapDirection)
+        self.request_layout()
 
     @property
     def alignment(self) -> WrapAlignment:
@@ -67,6 +68,7 @@ class Wrap(Component):
     @alignment.setter
     def alignment(self, value: Union[WrapAlignment, str]):
         self._alignment = self.convert_enum(value, WrapAlignment)
+        self.request_layout()
 
     @property
     def run_alignment(self) -> RunAlignment:
@@ -75,6 +77,7 @@ class Wrap(Component):
     @run_alignment.setter
     def run_alignment(self, value: Union[RunAlignment, str]):
         self._run_alignment = self.convert_enum(value, RunAlignment)
+        self.request_layout()
 
     @property
     def cross_axis_align(self) -> WrapCrossAlignment:
@@ -83,6 +86,7 @@ class Wrap(Component):
     @cross_axis_align.setter
     def cross_axis_align(self, value: Union[WrapCrossAlignment, str]):
         self._cross_axis_align = self.convert_enum(value, WrapCrossAlignment)
+        self.request_layout()
 
     @property
     def spacing(self) -> int:
