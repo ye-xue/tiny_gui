@@ -148,6 +148,7 @@ def create_demo_window():
                     child=Container(
                         padding=20, color="#FFFFFF", border_radius=8,
                         border_color="#DCDFE6", border_width=1,
+                        alignment=ContainerAlignment.TOP_LEFT,
                         child=Column(
                             children=[
                                 Text(text="登录页面", font_size=18, bold=True),
@@ -172,6 +173,7 @@ def create_demo_window():
                     alignment='bottom_right',
                     child=Container(
                         padding=8, color="#409EFF", border_radius=4,
+                        alignment=ContainerAlignment.TOP_LEFT,
                         child=Text(text="下一步", font_size=13, type="primary"),
                     ),
                 ),
@@ -190,6 +192,7 @@ def create_demo_window():
                             alignment='top_left',
                             child=Container(
                                 padding=8, color="#67C23A", border_radius=4,
+                                alignment=ContainerAlignment.TOP_LEFT,
                                 child=Text(text="标题", font_size=14, bold=True, type="primary"),
                             ),
                         ),
@@ -198,6 +201,7 @@ def create_demo_window():
                                 alignment='bottom_right',
                                 child=Container(
                                     padding=6, color="#E6A23C", border_radius=4,
+                                    alignment=ContainerAlignment.TOP_LEFT,
                                     child=Text(text="在线", font_size=12, type="primary"),
                                 ),
                             ),
