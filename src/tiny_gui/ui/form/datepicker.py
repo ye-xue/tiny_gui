@@ -177,11 +177,15 @@ class DatePicker(Component):
 
         header_h = 32
         weekday_h = 24
-        nav_w = 24
+        nav_w = 36
 
         if local_y < panel_offset + header_h:
-            if local_x < nav_w:
+            if local_x < nav_w / 2:
+                self._prev_year()
+            elif local_x < nav_w:
                 self._prev_month()
+            elif local_x > self.width - nav_w / 2:
+                self._next_year()
             elif local_x > self.width - nav_w:
                 self._next_month()
             return
@@ -248,6 +252,14 @@ class DatePicker(Component):
             self._hovered_cell = None
             self.set_cursor(CursorType.ARROW)
             self.request_repaint()
+
+    def _prev_year(self):
+        self._view_year -= 1
+        self.request_repaint()
+
+    def _next_year(self):
+        self._view_year += 1
+        self.request_repaint()
 
     def _prev_month(self):
         if self._view_month == 1:
@@ -334,14 +346,33 @@ class DatePicker(Component):
         context.draw_text(title, title_rect, font, Color.from_tuple(text_rgb))
 
         nav_y = y + 10
-        nav_x = abs_x + 6
         s = 4
-        context.draw_line(nav_x + s, nav_y - s, nav_x, nav_y, Color.from_tuple(arrow_rgb), 1.5)
-        context.draw_line(nav_x, nav_y, nav_x + s, nav_y + s, Color.from_tuple(arrow_rgb), 1.5)
 
-        nav_x = abs_x + self.width - 6
-        context.draw_line(nav_x - s, nav_y - s, nav_x, nav_y, Color.from_tuple(arrow_rgb), 1.5)
-        context.draw_line(nav_x, nav_y, nav_x - s, nav_y + s, Color.from_tuple(arrow_rgb), 1.5)
+        # << prev year
+        cx = abs_x + 4
+        context.draw_line(cx + s, nav_y - s, cx, nav_y, Color.from_tuple(arrow_rgb), 1.5)
+        context.draw_line(cx, nav_y, cx + s, nav_y + s, Color.from_tuple(arrow_rgb), 1.5)
+        cx = abs_x + 10
+        context.draw_line(cx + s, nav_y - s, cx, nav_y, Color.from_tuple(arrow_rgb), 1.5)
+        context.draw_line(cx, nav_y, cx + s, nav_y + s, Color.from_tuple(arrow_rgb), 1.5)
+
+        # < prev month
+        cx = abs_x + 27
+        context.draw_line(cx + s, nav_y - s, cx, nav_y, Color.from_tuple(arrow_rgb), 1.5)
+        context.draw_line(cx, nav_y, cx + s, nav_y + s, Color.from_tuple(arrow_rgb), 1.5)
+
+        # > next month
+        cx = abs_x + self.width - 27
+        context.draw_line(cx - s, nav_y - s, cx, nav_y, Color.from_tuple(arrow_rgb), 1.5)
+        context.draw_line(cx, nav_y, cx - s, nav_y + s, Color.from_tuple(arrow_rgb), 1.5)
+
+        # >> next year
+        cx = abs_x + self.width - 10
+        context.draw_line(cx - s, nav_y - s, cx, nav_y, Color.from_tuple(arrow_rgb), 1.5)
+        context.draw_line(cx, nav_y, cx - s, nav_y + s, Color.from_tuple(arrow_rgb), 1.5)
+        cx = abs_x + self.width - 4
+        context.draw_line(cx - s, nav_y - s, cx, nav_y, Color.from_tuple(arrow_rgb), 1.5)
+        context.draw_line(cx, nav_y, cx - s, nav_y + s, Color.from_tuple(arrow_rgb), 1.5)
 
     def _render_weekdays(self, context: IGraphicsContext, abs_x: float, y: float):
         font = Font(size=DesignTokens.typography.FONT_SIZE_XS, weight=400)
