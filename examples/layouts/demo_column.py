@@ -187,6 +187,20 @@ def create_demo_window():
                             cross_axis_align=CrossAxisAlignment.END,
                         ),
                     ),
+                    SizedBox(height=10),
+                    Text(text="CrossAxisAlignment.STRETCH（拉伸填满交叉轴）", font_size=12),
+                    SizedBox(height=5),
+                    Container(
+                        padding=10, color="#F0F0F0", border_radius=4,
+                        child=Column(
+                            children=[
+                                Container(height=30, color="#409EFF", border_radius=4),
+                                Container(height=30, color="#67C23A", border_radius=4),
+                                Container(height=30, color="#E6A23C", border_radius=4),
+                            ],
+                            cross_axis_align=CrossAxisAlignment.STRETCH,
+                        ),
+                    ),
                 ],
                 spacing=5,
             ),

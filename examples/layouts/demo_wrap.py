@@ -18,6 +18,7 @@ from tiny_gui.ui import (
     Container, Wrap, Expanded, Flexible,
     Divider, ListView,
 )
+from tiny_gui.ui.enums import WrapDirection, RunAlignment
 
 
 def _make_tag(text: str, color: str):
@@ -335,11 +336,104 @@ def create_demo_window():
             ),
             SizedBox(height=30),
 
-            # ===== 7. 实际应用 =====
-            Text(text="7  实际应用", font_size=18, bold=True),
+            # ===== 7. 垂直换行 =====
+            Text(text="7  垂直换行方向 (direction=VERTICAL)", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="direction 控制排列方向，VERTICAL 时子组件从上到下排列，超出换列", type="info", font_size=12),
+            SizedBox(height=15),
+            Container(
+                height=300, padding=10, color="#F0F0F0", border_radius=4,
+                child=Wrap(
+                    children=[
+                        Container(width=60, height=40, color="#409EFF", border_radius=4),
+                        SizedBox(height=6),
+                        Container(width=60, height=60, color="#67C23A", border_radius=4),
+                        SizedBox(height=6),
+                        Container(width=60, height=50, color="#E6A23C", border_radius=4),
+                        SizedBox(height=6),
+                        Container(width=60, height=35, color="#F56C6C", border_radius=4),
+                        SizedBox(height=6),
+                        Container(width=60, height=55, color="#909399", border_radius=4),
+                        SizedBox(height=6),
+                        Container(width=60, height=45, color="#409EFF", border_radius=4),
+                        SizedBox(height=6),
+                        Container(width=60, height=40, color="#67C23A", border_radius=4),
+                        SizedBox(height=6),
+                        Container(width=60, height=50, color="#E6A23C", border_radius=4),
+                    ],
+                    direction=WrapDirection.VERTICAL,
+                    spacing=6, run_spacing=8,
+                ),
+            ),
+            SizedBox(height=5),
+            Text(text="子组件垂直排列，超出容器高度后自动换列，适用于纵向标签列表等场景", type="info", font_size=12),
+            SizedBox(height=30),
+
+            # ===== 8. run_alignment 行对齐 =====
+            Text(text="8  行对齐方式 (run_alignment)", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="run_alignment 控制多行/多列在交叉轴方向的对齐方式", type="info", font_size=12),
+            SizedBox(height=15),
+            Column(
+                spacing=10,
+                children=[
+                    Text(text="RunAlignment.START（默认） — 行从顶部开始排列", font_size=12),
+                    SizedBox(height=3),
+                    Container(
+                        width=500, height=160, padding=10, color="#F0F0F0", border_radius=4,
+                        child=Wrap(
+                            children=[
+                                Container(width=140, height=40, color="#409EFF", border_radius=4),
+                                Container(width=140, height=40, color="#67C23A", border_radius=4),
+                                Container(width=140, height=40, color="#E6A23C", border_radius=4),
+                                Container(width=140, height=40, color="#F56C6C", border_radius=4),
+                                Container(width=140, height=40, color="#909399", border_radius=4),
+                            ],
+                            spacing=8, run_spacing=8,
+                            run_alignment=RunAlignment.START,
+                        ),
+                    ),
+                    Text(text="RunAlignment.CENTER — 行垂直居中", font_size=12),
+                    SizedBox(height=3),
+                    Container(
+                        width=500, height=160, padding=10, color="#F0F0F0", border_radius=4,
+                        child=Wrap(
+                            children=[
+                                Container(width=140, height=40, color="#409EFF", border_radius=4),
+                                Container(width=140, height=40, color="#67C23A", border_radius=4),
+                                Container(width=140, height=40, color="#E6A23C", border_radius=4),
+                                Container(width=140, height=40, color="#F56C6C", border_radius=4),
+                                Container(width=140, height=40, color="#909399", border_radius=4),
+                            ],
+                            spacing=8, run_spacing=8,
+                            run_alignment=RunAlignment.CENTER,
+                        ),
+                    ),
+                    Text(text="RunAlignment.END — 行底部对齐", font_size=12),
+                    SizedBox(height=3),
+                    Container(
+                        width=500, height=160, padding=10, color="#F0F0F0", border_radius=4,
+                        child=Wrap(
+                            children=[
+                                Container(width=140, height=40, color="#409EFF", border_radius=4),
+                                Container(width=140, height=40, color="#67C23A", border_radius=4),
+                                Container(width=140, height=40, color="#E6A23C", border_radius=4),
+                                Container(width=140, height=40, color="#F56C6C", border_radius=4),
+                                Container(width=140, height=40, color="#909399", border_radius=4),
+                            ],
+                            spacing=8, run_spacing=8,
+                            run_alignment=RunAlignment.END,
+                        ),
+                    ),
+                ],
+            ),
+            SizedBox(height=30),
+
+            # ===== 9. 实际应用 =====
+            Text(text="9  实际应用", font_size=18, bold=True),
             SizedBox(height=10),
 
-            # 7a. 博客标签
+            # 9a. 博客标签
             Text(text="博客文章标签", font_size=14, bold=True),
             SizedBox(height=8),
             Container(
@@ -372,7 +466,7 @@ def create_demo_window():
             ),
             SizedBox(height=15),
 
-            # 7b. 响应式标签栏
+            # 9b. 响应式标签栏
             Text(text="响应式导航标签栏", font_size=14, bold=True),
             SizedBox(height=8),
             Container(
@@ -429,7 +523,9 @@ if __name__ == "__main__":
     print("  4. 交叉轴对齐 (cross_axis_align)")
     print("  5. Flexible / Expanded 弹性子组件")
     print("  6. 混合布局：固定 + 弹性")
-    print("  7. 实际应用")
+    print("  7. 垂直换行方向 (direction=VERTICAL)")
+    print("  8. 行对齐方式 (run_alignment)")
+    print("  9. 实际应用")
     print()
     print("=" * 60)
 

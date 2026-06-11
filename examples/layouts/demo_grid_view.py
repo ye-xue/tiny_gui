@@ -37,6 +37,14 @@ def _make_card(title, desc, color):
     )
 
 
+def _resolve_width(constraints):
+    """LayoutBuilder 辅助：获取实际可用宽度"""
+    w = constraints.max_width
+    if w == float('inf'):
+        return 800
+    return w
+
+
 def _make_color_block(color, height=60):
     """创建一个纯色块"""
     return Container(
@@ -256,6 +264,27 @@ def create_demo_window():
             # ===== 5. cross_axis_align 交叉轴对齐 =====
             Text(text="5  交叉轴对齐 (cross_axis_align)", font_size=18, bold=True),
             SizedBox(height=10),
+            Text(text="cross_axis_align='start'（顶部对齐，默认）", type="info", font_size=12),
+            SizedBox(height=15),
+            Container(
+                width=500, padding=10, color="#F5F7FA", border_radius=8,
+                child=GridView(
+                    columns=3, spacing=10, run_spacing=10,
+                    cross_axis_align='start',
+                    children=[
+                        Container(height=40, color="#ECF5FF", border_radius=4,
+                                 border_color="#B3D8FF", border_width=1,
+                                 child=Text(text="h=40", font_size=11, type="primary")),
+                        Container(height=60, color="#F0F9EB", border_radius=4,
+                                 border_color="#C2E7B0", border_width=1,
+                                 child=Text(text="h=60", font_size=11, type="success")),
+                        Container(height=30, color="#FDF6EC", border_radius=4,
+                                 border_color="#F5DAB1", border_width=1,
+                                 child=Text(text="h=30", font_size=11, type="warning")),
+                    ],
+                ),
+            ),
+            SizedBox(height=10),
             Text(text="cross_axis_align='center'（不同高度子组件垂直居中）", type="info", font_size=12),
             SizedBox(height=15),
             Container(
@@ -306,6 +335,27 @@ def create_demo_window():
                     ],
                 ),
             ),
+            SizedBox(height=10),
+            Text(text="cross_axis_align='stretch'（拉伸填满交叉轴高度）", type="info", font_size=12),
+            SizedBox(height=15),
+            Container(
+                width=500, padding=10, color="#F5F7FA", border_radius=8,
+                child=GridView(
+                    columns=3, spacing=10, run_spacing=10,
+                    cross_axis_align='stretch',
+                    children=[
+                        Container(color="#ECF5FF", border_radius=4,
+                                 border_color="#B3D8FF", border_width=1,
+                                 child=Text(text="stretch 1", font_size=11, type="primary")),
+                        Container(color="#F0F9EB", border_radius=4,
+                                 border_color="#C2E7B0", border_width=1,
+                                 child=Text(text="stretch 2", font_size=11, type="success")),
+                        Container(color="#FDF6EC", border_radius=4,
+                                 border_color="#F5DAB1", border_width=1,
+                                 child=Text(text="stretch 3", font_size=11, type="warning")),
+                    ],
+                ),
+            ),
             SizedBox(height=30),
 
             # ===== 6. LayoutBuilder + GridView 响应式 =====
@@ -317,7 +367,7 @@ def create_demo_window():
                 builder=lambda constraints: Container(
                     padding=10, color="#F5F7FA", border_radius=8,
                     child=GridView(
-                        max_cross_axis_extent=180 if (constraints.max_width if constraints.max_width != float('inf') else 800) >= 600 else 130,
+                        max_cross_axis_extent=180 if _resolve_width(constraints) >= 600 else 130,
                         spacing=10, run_spacing=10,
                         children=[
                             _make_card(f"响应式 {i+1}", "拖拽窗口", c)

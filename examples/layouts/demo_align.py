@@ -207,6 +207,59 @@ def create_demo_window():
                 ),
             ),
             SizedBox(height=30),
+
+            # ===== 4. width_factor / height_factor =====
+            Text(text="4  width_factor / height_factor", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="width_factor/height_factor 控制 Align 自身的尺寸为子组件尺寸的倍数", type="info", font_size=12),
+            SizedBox(height=15),
+            Row(
+                children=[
+                    Column(
+                        children=[
+                            Text(text="width_factor=1.5，height_factor=1.5", font_size=11),
+                            SizedBox(height=5),
+                            Container(
+                                color="#F0F0F0", border_radius=4,
+                                border_color="#DCDFE6", border_width=1,
+                                child=Align(
+                                    alignment='center',
+                                    width_factor=1.5,
+                                    height_factor=1.5,
+                                    child=Container(width=80, height=40, color="#409EFF", border_radius=4),
+                                ),
+                            ),
+                            SizedBox(height=5),
+                            Text(text="Align 尺寸 = 120×60", type="info", font_size=11),
+                        ],
+                        spacing=0,
+                        cross_axis_align='center',
+                    ),
+                    SizedBox(width=20),
+                    Column(
+                        children=[
+                            Text(text="width_factor=2，height_factor=1", font_size=11),
+                            SizedBox(height=5),
+                            Container(
+                                color="#F0F0F0", border_radius=4,
+                                border_color="#DCDFE6", border_width=1,
+                                child=Align(
+                                    alignment='center',
+                                    width_factor=2,
+                                    child=Container(width=80, height=40, color="#67C23A", border_radius=4),
+                                ),
+                            ),
+                            SizedBox(height=5),
+                            Text(text="Align 尺寸 = 160×40", type="info", font_size=11),
+                        ],
+                        spacing=0,
+                        cross_axis_align='center',
+                    ),
+                ],
+            ),
+            SizedBox(height=5),
+            Text(text="注意：使用 width_factor/height_factor 时，Align 的父容器不能限制其尺寸（如包裹在 Column 中）", type="info", font_size=12),
+            SizedBox(height=30),
         ],
         spacing=0,
     )
@@ -214,7 +267,7 @@ def create_demo_window():
     window = Window(
         title="Align 对齐布局组件完整演示",
         width=700,
-        height=1100,
+        height=1300,
         children=[ListView(padding=20, child=content)],
     )
     return window
@@ -228,6 +281,7 @@ if __name__ == "__main__":
     print("  1. 9种对齐方式")
     print("  2. Align vs Container(alignment=...)")
     print("  3. 实际应用")
+    print("  4. width_factor / height_factor")
     print()
     print("=" * 60)
 

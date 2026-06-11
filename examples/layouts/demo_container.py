@@ -4,8 +4,9 @@
 Container 通用容器组件完整功能演示
 展示背景色、边框、圆角、内边距、固定尺寸等效果
 """
-from tiny_gui.ui import Window, Column, Row, Text, Container, Button, SizedBox, Divider, ListView
+from tiny_gui.ui import Window, Column, Row, Text, Container, Button, SizedBox, Divider, ListView, LinearGradient, RadialGradient
 from tiny_gui.ui.enums import ContainerAlignment
+from tiny_gui.ui.core import BoxConstraints
 
 
 def create_demo_window():
@@ -162,6 +163,105 @@ def create_demo_window():
                 ],
             ),
             SizedBox(height=30),
+
+            # ===== 8. 渐变背景 =====
+            Text(text="8  渐变背景 (gradient)", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="LinearGradient 水平/垂直渐变，RadialGradient 径向渐变", type="info", font_size=12),
+            SizedBox(height=15),
+            Row(
+                children=[
+                    Column(
+                        children=[
+                            Text(text="LinearGradient(水平)", font_size=12),
+                            SizedBox(height=5),
+                            Container(
+                                width=120, height=80, border_radius=8,
+                                gradient=LinearGradient(
+                                    colors=["#409EFF", "#67C23A"],
+                                    horizontal=True,
+                                ),
+                            ),
+                        ],
+                        spacing=0,
+                        cross_axis_align='center',
+                    ),
+                    SizedBox(width=15),
+                    Column(
+                        children=[
+                            Text(text="LinearGradient(垂直)", font_size=12),
+                            SizedBox(height=5),
+                            Container(
+                                width=120, height=80, border_radius=8,
+                                gradient=LinearGradient(
+                                    colors=["#E6A23C", "#F56C6C"],
+                                    horizontal=False,
+                                ),
+                            ),
+                        ],
+                        spacing=0,
+                        cross_axis_align='center',
+                    ),
+                    SizedBox(width=15),
+                    Column(
+                        children=[
+                            Text(text="RadialGradient", font_size=12),
+                            SizedBox(height=5),
+                            Container(
+                                width=120, height=80, border_radius=8,
+                                gradient=RadialGradient(
+                                    center_color="#409EFF",
+                                    outer_color="#E6A23C",
+                                ),
+                            ),
+                        ],
+                        spacing=0,
+                        cross_axis_align='center',
+                    ),
+                ],
+            ),
+            SizedBox(height=30),
+
+            # ===== 9. 额外约束 =====
+            Text(text="9  额外约束 (constraints)", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="constraints 添加额外的 BoxConstraints 限制容器尺寸", type="info", font_size=12),
+            SizedBox(height=15),
+            Row(
+                children=[
+                    Column(
+                        children=[
+                            Text(text="无约束（自适应子组件）", font_size=12),
+                            SizedBox(height=5),
+                            Container(
+                                color="#F0F0F0", border_radius=8,
+                                border_color="#DCDFE6", border_width=1,
+                                child=Container(width=200, height=50, color="#409EFF", border_radius=4),
+                            ),
+                        ],
+                        spacing=0,
+                        cross_axis_align='center',
+                    ),
+                    SizedBox(width=15),
+                    Column(
+                        children=[
+                            Text(text="constraints=BoxConstraints(max_width=150)", font_size=12),
+                            SizedBox(height=5),
+                            Container(
+                                color="#F0F0F0", border_radius=8,
+                                border_color="#DCDFE6", border_width=1,
+                                constraints=BoxConstraints(max_width=150),
+                                child=Container(width=200, height=50, color="#67C23A", border_radius=4),
+                            ),
+                        ],
+                        spacing=0,
+                        cross_axis_align='center',
+                    ),
+                ],
+            ),
+            SizedBox(height=5),
+            Text(text="左侧容器宽度自适应子组件（200px）；右侧容器受 max_width=150 约束，实际宽度被限制为 150px", type="info", font_size=12),
+            SizedBox(height=30),
         ],
         spacing=10
     )
@@ -169,7 +269,7 @@ def create_demo_window():
     window = Window(
         title="Container 通用容器组件完整演示",
         width=800,
-        height=900,
+        height=1100,
         children=[
             ListView(padding=20, child=content),
         ]
@@ -190,6 +290,8 @@ if __name__ == "__main__":
     print("  5. 子组件对齐")
     print("  6. 外边距 (margin)")
     print("  7. 固定尺寸")
+    print("  8. 渐变背景 (gradient)")
+    print("  9. 额外约束 (constraints)")
     print()
     print("=" * 70)
     print()

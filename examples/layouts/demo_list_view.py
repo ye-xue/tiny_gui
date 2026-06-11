@@ -13,7 +13,7 @@ ListView 列表布局组件完整功能演示
 7. 滚动物理效果 - physics
 8. estimated_item_height - 虚拟滚动估算高度
 """
-from tiny_gui.ui import Window, Column, Row, Text, ListView, Container, Button, SizedBox, Divider
+from tiny_gui.ui import Window, Column, Row, Text, ListView, Container, Button, SizedBox, Divider, ScrollController
 from tiny_gui.ui.enums import ScrollDirection, ScrollbarMode, ScrollPhysics
 
 
@@ -23,6 +23,7 @@ def CenterText(text):
 
 
 def create_demo_window():
+    controller = ScrollController()
     content = Column(
         children=[
             Text(text="ListView 列表布局组件完整演示", font_size=24, bold=True),
@@ -245,8 +246,66 @@ def create_demo_window():
             ),
             SizedBox(height=30),
 
-            # ===== 6. 水平滚动 =====
-            Text(text="6  水平滚动 (scroll_direction)", font_size=18, bold=True),
+            # ===== 6. shrink_wrap 自适应 =====
+            Text(text="6  自适应内容高度 (shrink_wrap)", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="shrink_wrap=True 时 ListView 高度自适应子内容；False（默认）时占满父容器", type="info", font_size=12),
+            SizedBox(height=15),
+            Row(
+                children=[
+                    Column(
+                        children=[
+                            Text(text="shrink_wrap=False（默认）", font_size=12),
+                            SizedBox(height=5),
+                            Container(
+                                height=100, width=200, color="#F0F0F0", border_radius=4,
+                                border_color="#DCDFE6", border_width=1,
+                                child=ListView(
+                                    padding=10, spacing=5,
+                                    shrink_wrap=False,
+                                    children=[
+                                        Container(height=30, color="#409EFF", border_radius=4,
+                                                  child=CenterText("项 1")),
+                                        Container(height=30, color="#67C23A", border_radius=4,
+                                                  child=CenterText("项 2")),
+                                    ],
+                                ),
+                            ),
+                            SizedBox(height=5),
+                            Text(text="占满父容器100px高度，可滚动", type="info", font_size=11),
+                        ],
+                        spacing=0,
+                    ),
+                    SizedBox(width=15),
+                    Column(
+                        children=[
+                            Text(text="shrink_wrap=True", font_size=12),
+                            SizedBox(height=5),
+                            Container(
+                                height=100, width=200, color="#F0F0F0", border_radius=4,
+                                border_color="#DCDFE6", border_width=1,
+                                child=ListView(
+                                    padding=10, spacing=5,
+                                    shrink_wrap=True,
+                                    children=[
+                                        Container(height=30, color="#67C23A", border_radius=4,
+                                                  child=CenterText("项 1")),
+                                        Container(height=30, color="#E6A23C", border_radius=4,
+                                                  child=CenterText("项 2")),
+                                    ],
+                                ),
+                            ),
+                            SizedBox(height=5),
+                            Text(text="高度仅包裹子内容，不额外占用空间", type="info", font_size=11),
+                        ],
+                        spacing=0,
+                    ),
+                ],
+            ),
+            SizedBox(height=30),
+
+            # ===== 7. 水平滚动 =====
+            Text(text="7  水平滚动 (scroll_direction)", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="scroll_direction=HORIZONTAL 实现水平滚动列表", type="info", font_size=12),
             SizedBox(height=15),
@@ -277,62 +336,29 @@ def create_demo_window():
             Text(text="水平方向可滚动，适用于横向卡片列表、图片轮播等场景", type="info", font_size=12),
             SizedBox(height=30),
 
-            # ===== 7. 滚动物理效果 =====
-            Text(text="7  滚动物理效果 (physics)", font_size=18, bold=True),
+            # ===== 8. 滚动物理效果 =====
+            Text(text="8  滚动物理效果 (physics)", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="physics 控制滚动到边界时的行为", type="info", font_size=12),
             SizedBox(height=15),
-            Row(
-                children=[
-                    Column(
-                        children=[
-                            Text(text="CLAMPING（默认）", font_size=12),
-                            SizedBox(height=5),
-                            Container(
-                                height=150, width=200, color="#F0F0F0", border_radius=4,
-                                border_color="#DCDFE6", border_width=1,
-                                child=ListView(
-                                    padding=10, spacing=5,
-                                    physics=ScrollPhysics.CLAMPING,
-                                    children=[
-                                        Container(height=35, color="#409EFF", border_radius=4,
-                                                  child=CenterText(f"Clamping {_+1}")) for _ in range(5)
-                                    ],
-                                ),
-                            ),
-                            SizedBox(height=5),
-                            Text(text="到边界即停止", type="info", font_size=11),
-                        ],
-                        spacing=0,
-                    ),
-                    SizedBox(width=15),
-                    Column(
-                        children=[
-                            Text(text="BOUNCING", font_size=12),
-                            SizedBox(height=5),
-                            Container(
-                                height=150, width=200, color="#F0F0F0", border_radius=4,
-                                border_color="#DCDFE6", border_width=1,
-                                child=ListView(
-                                    padding=10, spacing=5,
-                                    physics=ScrollPhysics.CLAMPING,
-                                    children=[
-                                        Container(height=35, color="#67C23A", border_radius=4,
-                                                  child=CenterText(f"Bouncing {_+1}")) for _ in range(5)
-                                    ],
-                                ),
-                            ),
-                            SizedBox(height=5),
-                            Text(text="到边界有回弹效果", type="info", font_size=11),
-                        ],
-                        spacing=0,
-                    ),
-                ],
+            Container(
+                height=150, width=400, color="#F0F0F0", border_radius=4,
+                border_color="#DCDFE6", border_width=1,
+                child=ListView(
+                    padding=10, spacing=5,
+                    physics=ScrollPhysics.CLAMPING,
+                    children=[
+                        Container(height=35, color="#409EFF", border_radius=4,
+                                  child=CenterText(f"Clamping {_+1}")) for _ in range(5)
+                    ],
+                ),
             ),
+            SizedBox(height=5),
+            Text(text="CLAMPING（默认）— 滚动到边界即停止，无回弹效果", type="info", font_size=11),
             SizedBox(height=30),
 
-            # ===== 8. estimated_item_height =====
-            Text(text="8  虚拟滚动估算高度 (estimated_item_height)", font_size=18, bold=True),
+            # ===== 9. estimated_item_height =====
+            Text(text="9  虚拟滚动估算高度 (estimated_item_height)", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="虚拟滚动模式下，estimated_item_height 影响滚动条比例和预渲染数量", type="info", font_size=12),
             SizedBox(height=15),
@@ -388,6 +414,49 @@ def create_demo_window():
                 ],
             ),
             SizedBox(height=30),
+
+            # ===== 10. ScrollController 程序化滚动 =====
+            Text(text="10  ScrollController 程序化滚动", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="ScrollController 提供 jump_to / animate_to / scroll_to_start / scroll_to_end 等方法", type="info", font_size=12),
+            SizedBox(height=15),
+            Container(
+                height=250, color="#F0F0F0", border_radius=4, border_color="#DCDFE6", border_width=1,
+                child=Column(
+                    children=[
+                        Container(
+                            padding=10, color="#F5F7FA", border_radius=4,
+                            child=Row(
+                                children=[
+                                    Container(height=28, child=Button(text="滚动到顶部", size="small", on_click=lambda: controller.scroll_to_start())),
+                                    SizedBox(width=8),
+                                    Container(height=28, child=Button(text="滚动到底部", size="small", on_click=lambda: controller.scroll_to_end())),
+                                    SizedBox(width=8),
+                                    Container(height=28, child=Button(text="跳到第 30 项", size="small", on_click=lambda: controller.jump_to(30 * 48))),
+                                ],
+                                spacing=0,
+                            ),
+                        ),
+                        Expanded(
+                            child=ListView(
+                                padding=10, spacing=5,
+                                controller=controller,
+                                item_count=60,
+                                estimated_item_height=48,
+                                item_builder=lambda i: Container(
+                                    height=40, color="#409EFF" if i % 2 == 0 else "#67C23A",
+                                    border_radius=4,
+                                    child=CenterText(f"项 {i + 1}"),
+                                ),
+                            ),
+                        ),
+                    ],
+                    spacing=0,
+                ),
+            ),
+            SizedBox(height=5),
+            Text(text="控制器引用需要在 ListView 实例化前创建：controller = ScrollController()", type="info", font_size=11),
+            SizedBox(height=30),
         ],
         spacing=10
     )
@@ -395,7 +464,7 @@ def create_demo_window():
     window = Window(
         title="ListView 列表布局组件完整演示",
         width=800,
-        height=900,
+        height=1100,
         children=[
             ListView(padding=20, child=content),
         ]
@@ -414,9 +483,11 @@ if __name__ == "__main__":
     print("  3. 滚动条模式 (scrollbar_mode)")
     print("  4. 间距控制 (spacing)")
     print("  5. 内边距 (padding)")
-    print("  6. 水平滚动 (scroll_direction)")
-    print("  7. 滚动物理效果 (physics)")
-    print("  8. 虚拟滚动估算高度 (estimated_item_height)")
+    print("  6. 自适应内容高度 (shrink_wrap)")
+    print("  7. 水平滚动 (scroll_direction)")
+    print("  8. 滚动物理效果 (physics)")
+    print("  9. 虚拟滚动估算高度 (estimated_item_height)")
+    print(" 10. ScrollController 程序化滚动")
     print()
     print("=" * 70)
     print()

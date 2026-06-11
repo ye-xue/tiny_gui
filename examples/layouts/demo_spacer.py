@@ -95,6 +95,27 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="左侧工具按钮组，右侧操作按钮组，Spacer 自动分隔", type="info", font_size=12),
             SizedBox(height=30),
+
+            # ===== 5. Spacer min_size =====
+            Text(text="5  Spacer 最小尺寸 (min_size)", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="min_size 设置 Spacer 的最小尺寸，当剩余空间不足时保留该尺寸", type="info", font_size=12),
+            SizedBox(height=15),
+            Container(
+                padding=10, color="#F0F0F0", border_radius=4,
+                child=Row(
+                    children=[
+                        Container(width=50, height=40, color="#409EFF", border_radius=4),
+                        Spacer(min_size=30),
+                        Container(width=50, height=40, color="#67C23A", border_radius=4),
+                        Spacer(min_size=30),
+                        Container(width=50, height=40, color="#E6A23C", border_radius=4),
+                    ],
+                ),
+            ),
+            SizedBox(height=10),
+            Text(text="两个 Spacer 各保留至少 30px 最小宽度，即使容器很窄也不会消失", type="info", font_size=12),
+            SizedBox(height=30),
         ],
         spacing=10
     )
@@ -102,7 +123,7 @@ def create_demo_window():
     window = Window(
         title="Spacer 弹性间距组件完整演示",
         width=800,
-        height=800,
+        height=900,
         children=[
             ListView(padding=20, child=content),
         ]
@@ -120,6 +141,7 @@ if __name__ == "__main__":
     print("  2. 多个 Spacer 比例分配")
     print("  3. Spacer 在 Column 中使用")
     print("  4. 实际应用场景")
+    print("  5. Spacer 最小尺寸 (min_size)")
     print()
     print("=" * 70)
     print()
