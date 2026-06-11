@@ -8,15 +8,20 @@ GridView 网格布局组件独立测试
 4. 单个/多个子组件网格排列
 5. 列数自动计算（自适应模式）
 6. 行高计算（取行内最大高度）
-7. 交叉轴对齐：START, CENTER, END
-8. get_preferred_size
-9. 枚举 setter
-10. 边界条件：0列、单行、单列、大量子组件
+7. 交叉轴对齐：START, CENTER, END, STRETCH
+8. 主轴对齐：START, CENTER, END
+9. 主轴对齐不支持的值报错
+10. get_preferred_size
+11. 边界条件：0列、单行、单列、大量子组件
+12. 嵌套 Container + Column 在 inf max_height 下高度正常（回归测试）
 """
+
+import pytest
 
 from tiny_gui.ui import (
     Component, BoxConstraints, GridView,
     CrossAxisAlignment, MainAxisAlignment,
+    Container, Column, Text, SizedBox,
 )
 
 
@@ -273,6 +278,129 @@ class TestGridViewEdgeCases:
         w, h = gv.layout(BoxConstraints(0, 500, 0, 500))
         assert gv.width == w
         assert gv.height == h
+
+
+class TestGridViewMainAxisAlignment:
+    """测试主轴对齐（单元格内水平对齐）"""
+
+    def _make_grid(self, align, width=400):
+        c1 = _FixedChild(60, 40, "c1")
+        c2 = _FixedChild(60, 40, "c2")
+        gv = GridView(
+            children=[c1, c2], columns=2, spacing=0, run_spacing=0,
+            main_axis_align=align, cross_axis_align=CrossAxisAlignment.START,
+        )
+        gv.layout(BoxConstraints(0, width, 0, 500))
+        return gv, c1, c2
+
+    def test_align_start(self):
+        gv, c1, c2 = self._make_grid(MainAxisAlignment.START)
+        cell_w = (400 - 0) // 2
+        assert c1.offset_x == 0
+        assert c2.offset_x == cell_w
+        assert c1.offset_x == 0  # start aligned
+
+    def test_align_center(self):
+        gv, c1, c2 = self._make_grid(MainAxisAlignment.CENTER)
+        cell_w = (400 - 0) // 2
+        assert c1.offset_x == (cell_w - 60) // 2
+        assert c2.offset_x == cell_w + (cell_w - 60) // 2
+
+    def test_align_end(self):
+        gv, c1, c2 = self._make_grid(MainAxisAlignment.END)
+        cell_w = (400 - 0) // 2
+        assert c1.offset_x == cell_w - 60
+        assert c2.offset_x == cell_w * 2 - 60
+
+    def test_align_start_via_string(self):
+        gv, c1, c2 = self._make_grid("start")
+        assert c1.offset_x == 0
+
+    def test_align_center_via_string(self):
+        gv, c1, c2 = self._make_grid("center")
+        cell_w = (400 - 0) // 2
+        assert c1.offset_x == (cell_w - 60) // 2
+
+    def test_align_end_via_string(self):
+        gv, c1, c2 = self._make_grid("end")
+        cell_w = (400 - 0) // 2
+        assert c1.offset_x == cell_w - 60
+
+
+class TestGridViewMainAxisAlignmentInvalid:
+    """测试不支持的对齐值抛出 ValueError"""
+
+    @pytest.mark.parametrize("val", [
+        "space_between", "space_around", "space_evenly",
+        MainAxisAlignment.SPACE_BETWEEN,
+        MainAxisAlignment.SPACE_AROUND,
+        MainAxisAlignment.SPACE_EVENLY,
+    ])
+    def test_rejects_space_values(self, val):
+        gv = GridView()
+        with pytest.raises(ValueError, match="GridView.main_axis_align does not support"):
+            gv.main_axis_align = val
+
+    def test_rejects_space_values_in_constructor(self):
+        with pytest.raises(ValueError, match="GridView.main_axis_align does not support"):
+            GridView(main_axis_align="space_between")
+
+
+class TestGridViewCrossAxisAlignmentStretch:
+    """测试交叉轴 STRETCH 对齐"""
+
+    def test_stretch_fills_row_height(self):
+        c1 = _FixedChild(100, 30)
+        c2 = _FixedChild(100, 50)
+        gv = GridView(
+            children=[c1, c2], columns=2, spacing=0, run_spacing=0,
+            cross_axis_align=CrossAxisAlignment.STRETCH,
+        )
+        gv.layout(BoxConstraints(0, 400, 0, 500))
+        row_h = max(30, 50)
+        assert c1.height == row_h
+        assert c2.height == row_h
+
+
+class TestGridViewCardHeightWithInf:
+    """测试嵌套 Container (padding + Column) 在 inf max_height 下不会
+    被 GridView 钳位 ~10000px 导致卡片过高（回归测试）"""
+
+    def _make_card(self, title="card"):
+        return Container(
+            padding=10,
+            child=Column(
+                children=[
+                    SizedBox(height=5),
+                    Text(text=title, font_size=14),
+                    SizedBox(height=5),
+                    Text(text="desc", font_size=12),
+                ],
+                spacing=0,
+            ),
+        )
+
+    def test_card_height_reasonable_with_inf_constraints(self):
+        cards = [self._make_card(f"c{i}") for i in range(4)]
+        gv = GridView(children=cards, columns=2, spacing=8, run_spacing=8)
+        gv.layout(BoxConstraints(0, 500, 0, float('inf')))
+        for card in cards:
+            assert card.height < 500, (
+                f"Card height should be determined by its content, "
+                f"got {card.height}")
+        # Also verify all cards are visible (not absurdly large)
+        assert all(card.visible for card in cards)
+        assert all(card.width > 0 for card in cards)
+        assert all(card.height > 0 for card in cards)
+
+    def test_card_height_reasonable_with_large_constraints(self):
+        cards = [self._make_card(f"c{i}") for i in range(4)]
+        gv = GridView(children=cards, columns=2, spacing=8, run_spacing=8)
+        gv.layout(BoxConstraints(0, 500, 0, 5000))
+        for card in cards:
+            assert card.height < 500, (
+                f"Card height should not be forced to fill 5000px, "
+                f"got {card.height}")
 
 
 def cell_width(child, gv, available):

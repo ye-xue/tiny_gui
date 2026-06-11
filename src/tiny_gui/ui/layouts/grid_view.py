@@ -8,6 +8,13 @@ from ...platform.rendering import IGraphicsContext
 from ..enums import CrossAxisAlignment, MainAxisAlignment
 
 
+_GRID_MAIN_ALIGNMENTS = {
+    MainAxisAlignment.START,
+    MainAxisAlignment.CENTER,
+    MainAxisAlignment.END,
+}
+
+
 class GridView(Component):
     """网格布局容器（Flutter GridView）
 
@@ -16,6 +23,9 @@ class GridView(Component):
     2. 自适应列数：通过 max_cross_axis_extent 指定每个单元格的最大宽度，
        列数根据可用宽度自动计算（类似 Flutter 的
        SliverGridDelegateWithMaxCrossAxisExtent）
+
+    main_axis_align 仅支持 START / CENTER / END（单元格内水平对齐），
+    不支持 SPACE_BETWEEN / SPACE_AROUND / SPACE_EVENLY（仅用于 Flex 容器）。
     """
 
     def __init__(self,
@@ -78,7 +88,13 @@ class GridView(Component):
 
     @main_axis_align.setter
     def main_axis_align(self, value: Union[MainAxisAlignment, str]):
-        self._main_axis_align = self.convert_enum(value, MainAxisAlignment)
+        val = self.convert_enum(value, MainAxisAlignment)
+        if val not in _GRID_MAIN_ALIGNMENTS:
+            raise ValueError(
+                f"GridView.main_axis_align does not support {val!r}. "
+                f"Only {', '.join(m.name for m in sorted(_GRID_MAIN_ALIGNMENTS, key=lambda m: m.value))} are supported."
+            )
+        self._main_axis_align = val
         self.request_layout()
 
     @property
@@ -148,10 +164,6 @@ class GridView(Component):
         if available_width == float('inf'):
             available_width = 10000
 
-        available_height = constraints.max_height
-        if available_height == float('inf'):
-            available_height = 10000
-
         # 计算实际列数（可能根据可用宽度自适应）
         columns = self._calc_columns(available_width)
 
@@ -159,10 +171,10 @@ class GridView(Component):
         cell_width = max(0, (available_width - total_spacing_w) / columns)
 
         cell_constraints = BoxConstraints(
-            min_width=cell_width,
+            min_width=0,
             max_width=cell_width,
             min_height=0,
-            max_height=available_height
+            max_height=float('inf')
         )
 
         row_heights = []
@@ -201,10 +213,20 @@ class GridView(Component):
                         child_y = y_offset + (child_h - actual_child_h) // 2
                     elif self._cross_axis_align == CrossAxisAlignment.END:
                         child_y = y_offset + child_h - actual_child_h
+                    elif self._cross_axis_align == CrossAxisAlignment.STRETCH:
+                        child_y = y_offset
+                        actual_child_h = child_h
                     else:
                         child_y = y_offset
 
-                    child_x = col_idx * (cell_width + self.spacing)
+                    cell_start_x = col_idx * (cell_width + self.spacing)
+
+                    if self._main_axis_align == MainAxisAlignment.CENTER:
+                        child_x = cell_start_x + (cell_width - actual_child_w) // 2
+                    elif self._main_axis_align == MainAxisAlignment.END:
+                        child_x = cell_start_x + (cell_width - actual_child_w)
+                    else:
+                        child_x = cell_start_x
 
                     child.set_bounds_internal(int(child_x), int(child_y), int(actual_child_w), int(actual_child_h))
 

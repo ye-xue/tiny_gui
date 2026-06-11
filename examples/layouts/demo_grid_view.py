@@ -240,22 +240,6 @@ def create_demo_window():
                             ],
                         ),
                     ),
-                    SizedBox(height=10),
-                    Text(text="main_axis_align='space_between' —— 两端对齐，中间均分", font_size=12),
-                    SizedBox(height=5),
-                    Container(
-                        width=500, padding=10, color="#F5F7FA", border_radius=8,
-                        child=GridView(
-                            columns=3, spacing=10, run_spacing=10,
-                            main_axis_align='space_between',
-                            children=[
-                                Container(width=60, height=40, color="#409EFF", border_radius=4),
-                                Container(width=60, height=40, color="#67C23A", border_radius=4),
-                                Container(width=60, height=40, color="#E6A23C", border_radius=4),
-                                Container(width=60, height=40, color="#F56C6C", border_radius=4),
-                            ],
-                        ),
-                    ),
                 ],
                 spacing=0,
             ),
