@@ -13,7 +13,7 @@ ListView 列表布局组件完整功能演示
 7. 滚动物理效果 - physics
 8. estimated_item_height - 虚拟滚动估算高度
 """
-from tiny_gui.ui import Window, Column, Row, Text, ListView, Container, Button, SizedBox, Divider, ScrollController
+from tiny_gui.ui import Window, Column, Row, Text, ListView, Container, Button, SizedBox, Expanded, Divider, ScrollController
 from tiny_gui.ui.enums import ScrollDirection, ScrollbarMode, ScrollPhysics
 
 
@@ -249,54 +249,52 @@ def create_demo_window():
             # ===== 6. shrink_wrap 自适应 =====
             Text(text="6  自适应内容高度 (shrink_wrap)", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="shrink_wrap=True 时 ListView 高度自适应子内容；False（默认）时占满父容器", type="info", font_size=12),
+            Text(text="shrink_wrap=True 时 ListView 高度 = 子内容高度；False（默认）时填满父容器约束", type="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
                     Column(
                         children=[
-                            Text(text="shrink_wrap=False（默认）", font_size=12),
+                            Text(text="shrink_wrap=False（填满父容器）", font_size=12),
                             SizedBox(height=5),
                             Container(
-                                height=100, width=200, color="#F0F0F0", border_radius=4,
+                                height=100, width=220, color="#F0F0F0", border_radius=4,
                                 border_color="#DCDFE6", border_width=1,
                                 child=ListView(
                                     padding=10, spacing=5,
                                     shrink_wrap=False,
                                     children=[
                                         Container(height=30, color="#409EFF", border_radius=4,
-                                                  child=CenterText("项 1")),
-                                        Container(height=30, color="#67C23A", border_radius=4,
-                                                  child=CenterText("项 2")),
+                                                  child=CenterText(f"项 {_+1}")) for _ in range(8)
                                     ],
                                 ),
                             ),
                             SizedBox(height=5),
-                            Text(text="占满父容器100px高度，可滚动", type="info", font_size=11),
+                            Text(text="viewport = 父容器 100px", type="info", font_size=11),
+                            Text(text="内容溢出 → max_scroll>0 → 可滚动 + 滚动条", type="info", font_size=11),
                         ],
                         spacing=0,
                     ),
                     SizedBox(width=15),
                     Column(
                         children=[
-                            Text(text="shrink_wrap=True", font_size=12),
+                            Text(text="shrink_wrap=True（包裹内容）", font_size=12),
                             SizedBox(height=5),
                             Container(
-                                height=100, width=200, color="#F0F0F0", border_radius=4,
+                                height=100, width=220, color="#F0F0F0", border_radius=4,
                                 border_color="#DCDFE6", border_width=1,
                                 child=ListView(
                                     padding=10, spacing=5,
                                     shrink_wrap=True,
                                     children=[
                                         Container(height=30, color="#67C23A", border_radius=4,
-                                                  child=CenterText("项 1")),
-                                        Container(height=30, color="#E6A23C", border_radius=4,
-                                                  child=CenterText("项 2")),
+                                                  child=CenterText(f"项 {_+1}")) for _ in range(8)
                                     ],
                                 ),
                             ),
                             SizedBox(height=5),
-                            Text(text="高度仅包裹子内容，不额外占用空间", type="info", font_size=11),
+                            Text(text="viewport = 内容高度（~295px）", type="info", font_size=11),
+                            Text(text="内容不溢出 → max_scroll=0 → 无滚动", type="info", font_size=11),
                         ],
                         spacing=0,
                     ),
