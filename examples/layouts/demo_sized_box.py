@@ -90,7 +90,31 @@ def create_demo_window():
             ),
             SizedBox(height=30),
 
-            Text(text="4  仅固定宽度或高度", font_size=18, bold=True),
+            Text(text="4  约束 Button 尺寸", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="SizedBox 强制约束子组件（如 Button）的尺寸", type="info", font_size=12),
+            SizedBox(height=15),
+            Row(
+                children=[
+                    SizedBox(
+                        width=200, height=48,
+                        child=Button(text="200x48 宽按钮"),
+                    ),
+                    SizedBox(width=15),
+                    SizedBox(
+                        width=100, height=32,
+                        child=Button(text="100x32", size="small"),
+                    ),
+                    SizedBox(width=15),
+                    SizedBox(
+                        width=80, height=80,
+                        child=Button(text="80x80"),
+                    ),
+                ]
+            ),
+            SizedBox(height=30),
+
+            Text(text="5  仅固定宽度或高度", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="只设置 width 或 height 实现单方向限制", type="info", font_size=12),
             SizedBox(height=15),
@@ -142,7 +166,8 @@ if __name__ == "__main__":
     print("  1. 固定尺寸盒子")
     print("  2. 作为间距使用")
     print("  3. 包裹子组件")
-    print("  4. 仅固定宽度或高度")
+    print("  4. 约束 Button 尺寸")
+    print("  5. 仅固定宽度或高度")
     print()
     print("=" * 70)
     print()
