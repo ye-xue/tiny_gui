@@ -1016,6 +1016,27 @@ class TestEdgeCases:
         c = Chart(data=[10, 20, 30], labels=["A"])
         assert len(c.labels) == 1
 
+    def test_more_labels_than_data(self):
+        """labels 比 data 长时，缺少 data 的位置不画图形"""
+        c = Chart(type="line", data=[10, 20], labels=["A", "B", "C", "D"])
+        assert len(c.labels) == 4
+        assert len(c._get_series_data()[0]) == 2
+        # layout 不应报错
+        c.layout(BoxConstraints(0, 400, 0, 250))
+
+    def test_more_labels_than_data_bar(self):
+        """柱状图 labels 比 data 长"""
+        c = Chart(type="bar", data=[60, 45], labels=["A", "B", "C", "D"])
+        assert len(c.labels) == 4
+        c.layout(BoxConstraints(0, 400, 0, 250))
+
+    def test_more_labels_than_data_radar(self):
+        """雷达图 labels 比 data 长"""
+        c = Chart(type="radar", datasets=[{"data": [80, 60], "color": "#409EFF"}],
+                  labels=["A", "B", "C", "D", "E"])
+        assert len(c.labels) == 5
+        c.layout(BoxConstraints(0, 280, 0, 280))
+
     def test_scatter_data_format(self):
         """散点图数据格式 {x, y}"""
         c = Chart(type="scatter", datasets=[{"data": [{"x": 1, "y": 2}]}])

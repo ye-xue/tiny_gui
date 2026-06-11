@@ -121,6 +121,29 @@ def demo():
         Text(text='labels=["1月", "2月", "3月", "4月", "5月", "6月"]', **HINT),
         Chart(type=CHART_LINE, data=[100, 200, 150, 300, 250, 400],
               labels=["1月", "2月", "3月", "4月", "5月", "6月"]),
+        SizedBox(height=15),
+
+        Text(text="labels 比 data 长 — 缺少 data 的位置不画图形", **HINT),
+        Row(children=[
+            Column(children=[
+                Text(text="折线图", **HINT),
+                Chart(type=CHART_LINE, data=[30, 50, 40],
+                      labels=["1月", "2月", "3月", "4月", "5月"]),
+            ], spacing=5),
+            SizedBox(width=20),
+            Column(children=[
+                Text(text="柱状图", **HINT),
+                Chart(type=CHART_BAR, data=[60, 45],
+                      labels=["React", "Vue", "Angular", "Svelte"]),
+            ], spacing=5),
+            SizedBox(width=20),
+            Column(children=[
+                Text(text="雷达图", **HINT),
+                Chart(type=CHART_RADAR,
+                      datasets=[{"label": "A", "data": [80, 60, 90], "color": "#409EFF"}],
+                      labels=["指标1", "指标2", "指标3", "指标4", "指标5"]),
+            ], spacing=5),
+        ]),
         SizedBox(height=30),
 
         Divider(), SizedBox(height=10),

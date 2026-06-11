@@ -803,13 +803,13 @@ class Chart(Component):
             min_val = ticks[0]
             max_val = ticks[-1]
         y_axis_width = self._calc_label_width([self._format_tick(t) for t in ticks])
-        right_margin = self._calc_label_half_width(self._labels[:max(len(s) for s in series_list)])
+        right_margin = self._calc_label_half_width(self._labels)
         plot_x, plot_y, plot_w, plot_h = self._get_plot_area(y_axis_width, right_margin)
         if plot_w <= 0 or plot_h <= 0:
             return
-        self._draw_axes(context, plot_x, plot_y, plot_w, plot_h, min_val, max_val, ticks, series_list)
+        num_points = max(len(self._labels), max(len(s) for s in series_list)) if series_list else len(self._labels)
+        self._draw_axes(context, plot_x, plot_y, plot_w, plot_h, min_val, max_val, ticks, num_points)
         val_range = max_val - min_val if max_val != min_val else 1
-        num_points = max(len(s) for s in series_list)
         for ref in self._reference_lines:
             self._render_reference_line(context, ref, plot_x, plot_y, plot_w, plot_h, min_val, val_range)
         for si, series in enumerate(series_list):
@@ -912,22 +912,22 @@ class Chart(Component):
             min_val = ticks[0]
             max_val = ticks[-1]
         if horizontal:
-            y_axis_width = self._calc_label_width(self._labels[:len(series_list[0])] if series_list else [])
+            y_axis_width = self._calc_label_width(self._labels)
             right_margin = self._calc_label_half_width([self._format_tick(t) for t in ticks])
         else:
             y_axis_width = self._calc_label_width([self._format_tick(t) for t in ticks])
-            right_margin = self._calc_label_half_width(self._labels[:len(series_list[0])] if series_list else [])
+            right_margin = self._calc_label_half_width(self._labels)
         plot_x, plot_y, plot_w, plot_h = self._get_plot_area(y_axis_width, right_margin)
         if plot_w <= 0 or plot_h <= 0:
             return
+        num_groups = max(len(self._labels), len(series_list[0])) if series_list else len(self._labels)
         if horizontal:
-            self._draw_axes_horizontal(context, plot_x, plot_y, plot_w, plot_h, min_val, max_val, ticks, series_list)
+            self._draw_axes_horizontal(context, plot_x, plot_y, plot_w, plot_h, min_val, max_val, ticks, num_groups)
         else:
-            self._draw_axes(context, plot_x, plot_y, plot_w, plot_h, min_val, max_val, ticks, series_list)
+            self._draw_axes(context, plot_x, plot_y, plot_w, plot_h, min_val, max_val, ticks, num_groups)
         val_range = max_val - min_val if max_val != min_val else 1
         for ref in self._reference_lines:
             self._render_reference_line(context, ref, plot_x, plot_y, plot_w, plot_h, min_val, val_range)
-        num_groups = len(series_list[0])
         num_series = len(series_list)
         if self._stacked:
             self._render_bar_stacked(context, plot_x, plot_y, plot_w, plot_h, min_val, val_range, num_groups, num_series, series_list)
@@ -1513,7 +1513,7 @@ class Chart(Component):
             points.append((x, y))
         return points
 
-    def _draw_axes(self, context, plot_x, plot_y, plot_w, plot_h, min_val, max_val, ticks, series_list):
+    def _draw_axes(self, context, plot_x, plot_y, plot_w, plot_h, min_val, max_val, ticks, num_points):
         grid_color = Color.from_tuple(DesignTokens.colors.to_rgb(self._grid_color))
         axis_text_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary))
         axis_font = Font(size=10, weight=400)
@@ -1526,13 +1526,12 @@ class Chart(Component):
             tick_text = f"{tick:.0f}" if tick == int(tick) else f"{tick:.1f}"
             tw, th = context.measure_text(tick_text, axis_font) if hasattr(context, 'measure_text') else (len(tick_text) * 7, 10)
             context.draw_text(tick_text, Rect(plot_x - tw - 5, y_pos - th / 2, tw, th), axis_font, axis_text_color)
-        num_points = max(len(s) for s in series_list)
         for i, label in enumerate(self._labels[:num_points]):
             x_pos = plot_x + plot_w / 2 if num_points <= 1 else plot_x + (i / (num_points - 1)) * plot_w
             tw, th = context.measure_text(label, axis_font) if hasattr(context, 'measure_text') else (len(label) * 7, 10)
             context.draw_text(label, Rect(x_pos - tw / 2, plot_y + plot_h + 5, tw, th), axis_font, axis_text_color)
 
-    def _draw_axes_horizontal(self, context, plot_x, plot_y, plot_w, plot_h, min_val, max_val, ticks, series_list):
+    def _draw_axes_horizontal(self, context, plot_x, plot_y, plot_w, plot_h, min_val, max_val, ticks, num_groups):
         grid_color = Color.from_tuple(DesignTokens.colors.to_rgb(self._grid_color))
         axis_text_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary))
         axis_font = Font(size=10, weight=400)
@@ -1547,7 +1546,6 @@ class Chart(Component):
             tw, th = context.measure_text(tick_text, axis_font) if hasattr(context, 'measure_text') else (len(tick_text) * 7, 10)
             context.draw_text(tick_text, Rect(x_pos - tw / 2, plot_y + plot_h + 5, tw, th), axis_font, axis_text_color)
         # Y轴标签
-        num_groups = len(series_list[0]) if series_list else 0
         group_height = plot_h / num_groups if num_groups > 0 else plot_h
         for i, label in enumerate(self._labels[:num_groups]):
             y_pos = plot_y + i * group_height + group_height / 2
