@@ -217,16 +217,25 @@ class Stack(Component):
 
         non_positioned_sizes = []
 
-        for child in self._children:
-            if isinstance(child, Positioned):
-                continue
-            child_constraints = BoxConstraints(
+        # 根据 fit 决定非 Positioned 子组件的约束
+        # LOOSE: 0..max (默认，子组件可保持自身尺寸)
+        # EXPAND: tight 约束，子组件必须填满 Stack 尺寸
+        if self._fit == StackFit.EXPAND and constraints.max_width != float('inf') and constraints.max_height != float('inf'):
+            non_positioned_constraints = BoxConstraints.tight(
+                constraints.max_width, constraints.max_height
+            )
+        else:
+            non_positioned_constraints = BoxConstraints(
                 min_width=0,
                 max_width=constraints.max_width if constraints.max_width != float('inf') else float('inf'),
                 min_height=0,
                 max_height=constraints.max_height if constraints.max_height != float('inf') else float('inf')
             )
-            child_w, child_h = child.layout(child_constraints)
+
+        for child in self._children:
+            if isinstance(child, Positioned):
+                continue
+            child_w, child_h = child.layout(non_positioned_constraints)
             non_positioned_sizes.append((child, child_w, child_h))
 
         if non_positioned_sizes:

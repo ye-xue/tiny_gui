@@ -95,9 +95,7 @@ class SizedBox(Component):
         
         child_width, child_height = child.layout(child_constraints)
         
-        x = (self.fixed_width - child_width) // 2 if self.fixed_width else 0
-        y = (self.fixed_height - child_height) // 2 if self.fixed_height else 0
-        child.set_bounds_internal(x, y, child_width, child_height)
+        child.set_bounds_internal(0, 0, child_width, child_height)
         
         final_width = self.fixed_width if self.fixed_width is not None else child_width
         final_height = self.fixed_height if self.fixed_height is not None else child_height

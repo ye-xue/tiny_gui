@@ -294,9 +294,9 @@ class Wrap(Component):
                     gap = available_space / (len(row_items) - 1)
                     current_x = 0
                     for child, child_w, child_h in row_items:
-                        child_y = self._resolve_cross_align(child_h, row_h, cross_align)
+                        child_y, actual_h = self._resolve_cross_align(child_h, row_h, cross_align)
                         child.set_bounds_internal(int(current_x), int(current_y + child_y),
-                                                  int(child_w), int(child_h))
+                                                  int(child_w), int(actual_h))
                         current_x += child_w + self.spacing + gap
                     current_y += row_h + self.run_spacing
                     continue
@@ -305,9 +305,9 @@ class Wrap(Component):
                     gap = available_space / len(row_items)
                     current_x = gap / 2
                     for child, child_w, child_h in row_items:
-                        child_y = self._resolve_cross_align(child_h, row_h, cross_align)
+                        child_y, actual_h = self._resolve_cross_align(child_h, row_h, cross_align)
                         child.set_bounds_internal(int(current_x), int(current_y + child_y),
-                                                  int(child_w), int(child_h))
+                                                  int(child_w), int(actual_h))
                         current_x += child_w + self.spacing + gap
                     current_y += row_h + self.run_spacing
                     continue
@@ -316,9 +316,9 @@ class Wrap(Component):
                     gap = available_space / (len(row_items) + 1)
                     current_x = gap
                     for child, child_w, child_h in row_items:
-                        child_y = self._resolve_cross_align(child_h, row_h, cross_align)
+                        child_y, actual_h = self._resolve_cross_align(child_h, row_h, cross_align)
                         child.set_bounds_internal(int(current_x), int(current_y + child_y),
-                                                  int(child_w), int(child_h))
+                                                  int(child_w), int(actual_h))
                         current_x += child_w + self.spacing + gap
                     current_y += row_h + self.run_spacing
                     continue
@@ -327,9 +327,9 @@ class Wrap(Component):
 
             current_x = offset
             for j, (child, child_w, child_h) in enumerate(row_items):
-                child_y = self._resolve_cross_align(child_h, row_h, cross_align)
+                child_y, actual_h = self._resolve_cross_align(child_h, row_h, cross_align)
                 child.set_bounds_internal(int(current_x), int(current_y + child_y),
-                                          int(child_w), int(child_h))
+                                          int(child_w), int(actual_h))
 
                 extra = 0
                 if j < len(row_items) - 1:
@@ -344,12 +344,15 @@ class Wrap(Component):
 
     @staticmethod
     def _resolve_cross_align(child_h: float, row_h: float,
-                              align: CrossAxisAlignment) -> float:
+                              align: CrossAxisAlignment) -> Tuple[float, float]:
+        """返回 (y_offset, actual_height)"""
         if align == CrossAxisAlignment.CENTER:
-            return (row_h - child_h) // 2
+            return ((row_h - child_h) // 2, child_h)
         elif align == CrossAxisAlignment.END:
-            return row_h - child_h
-        return 0
+            return (row_h - child_h, child_h)
+        elif align == CrossAxisAlignment.STRETCH:
+            return (0, row_h)
+        return (0, child_h)
 
     def render(self, context: IGraphicsContext):
         for child in self._children:

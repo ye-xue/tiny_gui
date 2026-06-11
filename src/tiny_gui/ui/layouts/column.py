@@ -17,8 +17,8 @@ class Column(_FlexContainer):
     """
 
     _is_horizontal = False
-    _default_main_axis_size = MainAxisSize.MIN
-    _default_cross_axis_align = CrossAxisAlignment.START
+    _default_main_axis_size = MainAxisSize.MAX
+    _default_cross_axis_align = CrossAxisAlignment.CENTER
 
     def get_preferred_size(self) -> Tuple[int, int]:
         if not self._children:

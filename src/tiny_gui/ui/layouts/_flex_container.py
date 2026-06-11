@@ -196,6 +196,9 @@ class _FlexContainer(Component):
         total_gaps = len(self._children) - 1
         total_main_with_spacing = non_flex_main + self.spacing * total_gaps + 2 * self.padding
 
+        # STRETCH 时，flex 子组件的交叉轴也应收紧（填满可用空间）
+        stretch_cross_min = available_cross if self._cross_axis_align == CrossAxisAlignment.STRETCH and available_cross != INF else 0
+
         if has_flex and main_max != INF:
             # 有约束：按比例分配剩余空间
             remaining = max(0, main_max - total_main_with_spacing)
@@ -210,7 +213,7 @@ class _FlexContainer(Component):
                 child_constraints = self._make_constraints(
                     main_min=alloc_main if fc.fit == FlexFit.FILL else 0,
                     main_max=alloc_main,
-                    cross_min=0, cross_max=available_cross,
+                    cross_min=stretch_cross_min, cross_max=available_cross,
                 )
                 w, h = fc.layout(child_constraints)
                 child_main, child_cross = self._to_main_cross(w, h)
@@ -231,7 +234,7 @@ class _FlexContainer(Component):
                 child = self._children[fi]
                 child_constraints = self._make_constraints(
                     main_min=0, main_max=INF,
-                    cross_min=0, cross_max=available_cross,
+                    cross_min=stretch_cross_min, cross_max=available_cross,
                 )
                 w, h = child.layout(child_constraints)
                 child_main, child_cross = self._to_main_cross(w, h)
@@ -273,7 +276,7 @@ class _FlexContainer(Component):
                     child = self._children[i]
                     child_constraints = self._make_constraints(
                         main_min=0, main_max=INF,
-                        cross_min=0, cross_max=tight_cross,
+                        cross_min=tight_cross, cross_max=tight_cross,
                     )
                     w, h = child.layout(child_constraints)
                     child_main, child_cross = self._to_main_cross(w, h)
@@ -322,10 +325,7 @@ class _FlexContainer(Component):
                 child_cross_pos = self.padding + (max_child_cross - child_cross)
             elif cross_align == CrossAxisAlignment.STRETCH:
                 child_cross_pos = self.padding
-                if self._is_horizontal:
-                    child_cross = max_child_cross
-                else:
-                    child_cross = main_max - 2 * self.padding if main_max != INF else max_child_cross
+                child_cross = cross_max - 2 * self.padding if cross_max != INF else max_child_cross
             else:  # START
                 child_cross_pos = self.padding
 
