@@ -1813,6 +1813,7 @@ class Input(Component):
                 self.scroll_offset_y = cursor_line_index * line_height
             elif cursor_y_top_px + line_height > visible_height:
                 self.scroll_offset_y = (cursor_line_index + 1) * line_height - visible_height
+            self._auto_scroll_to_cursor = False
         self.scroll_offset_y = max(0, min(self.scroll_offset_y, max_scroll_y))
 
         text_color_map = {
@@ -2141,9 +2142,9 @@ class Input(Component):
                 
                 clip_left = self.x + self._padding_x
                 clip_right = self.x + self.width - self._padding_x
-                cursor_x = max(clip_left, min(cursor_x, clip_right - 3))
-                
-                cursor_width = 3
+                cursor_x = max(clip_left, min(cursor_x, clip_right - 2))
+
+                cursor_width = 2
                 cursor_rect = Rect(
                     cursor_x,
                     cursor_y,
