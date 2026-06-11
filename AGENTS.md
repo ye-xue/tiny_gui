@@ -27,6 +27,7 @@
 - [常见陷阱速查](#常见陷阱速查)
 - [Enum 使用规范](#enum-使用规范)
 - [响应式组件内部实现规范](#响应式组件内部实现规范)
+- [测试原则](#测试原则)
 
 ---
 
@@ -1736,5 +1737,37 @@ def render(self, context):
 - 导航组件：Tabs, Menu, Breadcrumb, Pagination, Steps
 - 动画组件：AnimatedOpacity, AnimatedPositioned, AnimatedScale, AnimatedContainer, FadeTransition, ScaleTransition, SlideTransition, Opacity, Transform, ClipRect
 - 其他组件：Shortcuts, Actions, MediaQuery, RouterView
+
+---
+
+## 测试原则
+
+### 必须使用 `uv run pytest` 运行测试
+
+**核心原则：所有测试必须通过 `uv run pytest` 执行，禁止使用全局安装的 `pytest`。**
+
+- **使用 `uv run pytest`**：通过 `uv run` 在项目虚拟环境中运行 pytest，确保依赖版本与 `pyproject.toml` / `uv.lock` 一致
+- **禁止 `pytest`**：直接调用全局 pytest 可能使用错误的依赖版本，导致测试结果不可复现
+- **禁止 `python -m pytest`**：同理，可能使用非项目虚拟环境的 Python 解释器
+
+```bash
+# ✅ 正确：通过 uv run 在项目虚拟环境中运行
+uv run pytest
+uv run pytest tests/test_button.py
+uv run pytest tests/ -v
+
+# ❌ 错误：使用全局 pytest
+pytest
+pytest tests/test_button.py
+
+# ❌ 错误：使用非项目虚拟环境的 Python
+python -m pytest
+```
+
+### 原因
+
+1. **依赖隔离**：`uv run` 自动使用 `uv.lock` 锁定的依赖版本，避免全局环境差异
+2. **可复现性**：确保所有开发者在相同依赖下运行测试，消除"我这里能跑"的问题
+3. **一致性**：与 CI/CD 环境保持一致，CI 中也应使用 `uv run pytest`
 
 ---
