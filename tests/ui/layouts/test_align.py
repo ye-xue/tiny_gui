@@ -2,17 +2,19 @@
 Align 对齐布局组件独立测试
 
 测试范围：
-1. 基本属性：alignment 枚举和字符串设置
+1. 基本属性：alignment（Alignment 对象和 ContainerAlignment 枚举/字符串设置）
 2. 空子组件行为
 3. 9种对齐方式：TOP_LEFT, TOP_CENTER, TOP_RIGHT,
    CENTER_LEFT, CENTER, CENTER_RIGHT,
    BOTTOM_LEFT, BOTTOM_CENTER, BOTTOM_RIGHT
-4. 子组件定位
-5. get_preferred_size
-6. 约束边界条件
+4. 浮点坐标对齐 Alignment(x, y)
+5. widthFactor / heightFactor
+6. 子组件定位
+7. get_preferred_size
+8. 约束边界条件
 """
 
-from tiny_gui.ui import Component, BoxConstraints, Align
+from tiny_gui.ui import Component, BoxConstraints, Align, Alignment
 from tiny_gui.ui.enums import ContainerAlignment
 
 
@@ -39,25 +41,36 @@ class TestAlignBasic:
 
     def test_default_alignment(self):
         a = Align()
-        assert a.alignment == ContainerAlignment.CENTER
+        assert a.alignment == Alignment.CENTER
 
-    def test_alignment_enum(self):
+    def test_alignment_container_enum(self):
         a = Align(alignment=ContainerAlignment.TOP_LEFT)
-        assert a.alignment == ContainerAlignment.TOP_LEFT
+        assert a.alignment == Alignment.TOP_LEFT
+
+    def test_alignment_alignment_object(self):
+        a = Align(alignment=Alignment(-0.5, 0.3))
+        assert a.alignment.x == -0.5
+        assert a.alignment.y == 0.3
 
     def test_alignment_string(self):
         a = Align(alignment="bottom_right")
-        assert a.alignment == ContainerAlignment.BOTTOM_RIGHT
+        assert a.alignment == Alignment.BOTTOM_RIGHT
 
     def test_alignment_setter_enum(self):
         a = Align()
         a.alignment = ContainerAlignment.TOP_RIGHT
-        assert a.alignment == ContainerAlignment.TOP_RIGHT
+        assert a.alignment == Alignment.TOP_RIGHT
+
+    def test_alignment_setter_alignment(self):
+        a = Align()
+        a.alignment = Alignment(0.5, -0.5)
+        assert a.alignment.x == 0.5
+        assert a.alignment.y == -0.5
 
     def test_alignment_setter_string(self):
         a = Align()
         a.alignment = "center_left"
-        assert a.alignment == ContainerAlignment.CENTER_LEFT
+        assert a.alignment == Alignment.CENTER_LEFT
 
     def test_preferred_size_no_child(self):
         a = Align()
@@ -167,6 +180,58 @@ class TestAlignBottomRight:
         w, h = a.layout(BoxConstraints(0, 500, 0, 400))
         assert child.offset_x == 500 - 100
         assert child.offset_y == 400 - 50
+
+
+class TestAlignFloatCoordinates:
+    """测试浮点坐标对齐"""
+
+    def test_alignment_custom_x_y(self):
+        child = _FixedChild(100, 50)
+        a = Align(child=child, alignment=Alignment(-0.5, 0))
+        a.layout(BoxConstraints(0, 400, 0, 300))
+        # Alignment(-0.5, 0): x = (400-100)/2 + (-0.5)*(400-100)/2 = 150 - 75 = 75
+        assert child.offset_x == 75
+        assert child.offset_y == (300 - 50) // 2
+
+    def test_alignment_negative(self):
+        child = _FixedChild(100, 50)
+        a = Align(child=child, alignment=Alignment(-1, -1))
+        a.layout(BoxConstraints(0, 400, 0, 300))
+        # Same as TOP_LEFT
+        assert child.offset_x == 0
+        assert child.offset_y == 0
+
+
+class TestAlignWidthHeightFactor:
+    """测试 widthFactor / heightFactor"""
+
+    def test_width_factor(self):
+        child = _FixedChild(100, 50)
+        a = Align(child=child, width_factor=2.0)
+        w, h = a.layout(BoxConstraints(0, 500, 0, 500))
+        assert w == 200  # 100 * 2.0
+        assert h == 500  # fills parent
+
+    def test_height_factor(self):
+        child = _FixedChild(100, 50)
+        a = Align(child=child, height_factor=3.0)
+        w, h = a.layout(BoxConstraints(0, 500, 0, 500))
+        assert w == 500  # fills parent
+        assert h == 150  # 50 * 3.0
+
+    def test_both_factors(self):
+        child = _FixedChild(100, 50)
+        a = Align(child=child, width_factor=1.5, height_factor=2.0)
+        w, h = a.layout(BoxConstraints(0, 500, 0, 500))
+        assert w == 150  # 100 * 1.5
+        assert h == 100  # 50 * 2.0
+
+    def test_preferred_size_with_factors(self):
+        child = _FixedChild(100, 50)
+        a = Align(child=child, width_factor=2.0, height_factor=3.0)
+        pw, ph = a.get_preferred_size()
+        assert pw == 200
+        assert ph == 150
 
 
 class TestAlignEdgeCases:

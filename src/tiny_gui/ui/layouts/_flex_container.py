@@ -45,8 +45,8 @@ class _FlexContainer(Component):
                  main_axis_align: Union[MainAxisAlignment, str] = MainAxisAlignment.START,
                  cross_axis_align: Union[CrossAxisAlignment, str] = None,
                  main_axis_size: Union[MainAxisSize, str] = None,
-                 spacing: int = DesignTokens.spacing.SPACING_2,
-                 padding: int = DesignTokens.spacing.SPACING_2,
+                 spacing: int = 0,
+                 padding: int = 0,
                  child: Component = None, key=None):
         """初始化 _FlexContainer
 

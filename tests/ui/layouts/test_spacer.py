@@ -255,7 +255,8 @@ class TestSpacerSpacingInteraction:
         col = Column(
             children=[c1, s1, c2, s2, c3],
             main_axis_size=MainAxisSize.MAX,
-            padding=0
+            padding=0,
+            spacing=8
         )
         col.layout(BoxConstraints(0, 300, 0, 200))
         gap1 = c2.offset_y - (c1.offset_y + c1.height)

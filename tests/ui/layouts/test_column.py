@@ -57,8 +57,8 @@ class TestColumnBasic:
         assert col.main_axis_align == MainAxisAlignment.START
         assert col.cross_axis_align == CrossAxisAlignment.CENTER
         assert col.main_axis_size == MainAxisSize.MAX
-        assert col.spacing > 0
-        assert col.padding > 0
+        assert col.spacing == 0
+        assert col.padding == 0
 
     def test_custom_spacing(self):
         col = Column(spacing=20)
@@ -106,10 +106,10 @@ class TestColumnEmpty:
         assert h >= 0
 
     def test_preferred_size_empty(self):
-        col = Column(padding=0, spacing=0)
+        col = Column()
         w, h = col.get_preferred_size()
-        assert w == 100
-        assert h == 50
+        assert w == 0
+        assert h == 0
 
 
 class TestColumnSingleChild:

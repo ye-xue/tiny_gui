@@ -4,14 +4,46 @@ Container 布局组件
 
 from typing import List, Optional, Tuple, Union
 from ..core import Component, BoxConstraints
-from ...platform.rendering import IGraphicsContext
+from ...platform.rendering import IGraphicsContext, Rect, Color
 from ..enums import ContainerAlignment
+
+
+class LinearGradient:
+    """线性渐变
+
+    Args:
+        colors: 渐变颜色列表，如 ['red', 'blue'] 或 ['#FF0000', '#0000FF']
+        horizontal: True 为水平渐变，False 为垂直渐变
+    """
+
+    def __init__(self, colors: list = None, horizontal: bool = True):
+        self.colors = colors or []
+        self.horizontal = horizontal
+
+
+class RadialGradient:
+    """径向渐变
+
+    Args:
+        center_color: 中心颜色
+        outer_color: 外围颜色
+        center_x_ratio: 中心 X 位置比例 (0~1)
+        center_y_ratio: 中心 Y 位置比例 (0~1)
+    """
+
+    def __init__(self, center_color: str = None, outer_color: str = None,
+                 center_x_ratio: float = 0.5, center_y_ratio: float = 0.5):
+        self.center_color = center_color
+        self.outer_color = outer_color
+        self.center_x_ratio = center_x_ratio
+        self.center_y_ratio = center_y_ratio
 
 
 class Container(Component):
     """通用容器（Flutter Container）
 
     最常用的布局容器，整合了绘制、定位和尺寸调整功能。
+    支持 constraints 额外约束和 gradient 渐变背景。
     """
 
     def __init__(self, child: Component = None,
@@ -19,7 +51,9 @@ class Container(Component):
                  padding: int = 0, margin: int = 0,
                  color: str = None, border_color: str = None,
                  border_width: int = 0, border_radius: int = 0,
-                 alignment: Union[ContainerAlignment, str] = ContainerAlignment.CENTER,
+                 alignment: Union[ContainerAlignment, str, None] = None,
+                 constraints: BoxConstraints = None,
+                 gradient: Union[LinearGradient, RadialGradient] = None,
                  key=None, **kwargs):
         """初始化 Container。
 
@@ -34,6 +68,8 @@ class Container(Component):
             border_width: 边框宽度。
             border_radius: 边框圆角半径。
             alignment: 子组件对齐方式。
+            constraints: 额外的 BoxConstraints，用于限制容器尺寸。
+            gradient: 渐变背景，支持 LinearGradient 和 RadialGradient。
             key: 组件标识键。
             **kwargs: 其他基类参数。
         """
@@ -47,6 +83,8 @@ class Container(Component):
         self.border_width = border_width
         self.border_radius = border_radius
         self.alignment = alignment
+        self._extra_constraints = constraints
+        self._gradient = gradient
 
         if child:
             self.add_child(child)
@@ -136,12 +174,39 @@ class Container(Component):
         self.request_repaint()
 
     @property
-    def alignment(self) -> ContainerAlignment:
+    def alignment(self) -> Optional[ContainerAlignment]:
         return self._alignment
 
     @alignment.setter
-    def alignment(self, value: Union[ContainerAlignment, str]):
-        self._alignment = self.convert_enum(value, ContainerAlignment)
+    def alignment(self, value: Union[ContainerAlignment, str, None]):
+        if value is None:
+            self._alignment = None
+        else:
+            self._alignment = self.convert_enum(value, ContainerAlignment)
+
+    @property
+    def constraints(self) -> Optional[BoxConstraints]:
+        return self._extra_constraints
+
+    @constraints.setter
+    def constraints(self, value: Optional[BoxConstraints]):
+        self._extra_constraints = value
+        self.request_layout()
+
+    @property
+    def gradient(self) -> Union[LinearGradient, RadialGradient, None]:
+        return self._gradient
+
+    @gradient.setter
+    def gradient(self, value: Union[LinearGradient, RadialGradient, None]):
+        self._gradient = value
+        self.request_repaint()
+
+    def _apply_extra_constraints(self, constraints: BoxConstraints) -> BoxConstraints:
+        """应用额外约束到传入约束"""
+        if self._extra_constraints is None:
+            return constraints
+        return constraints.enforce(self._extra_constraints)
 
     def get_preferred_size(self) -> Tuple[int, int]:
         if not self._children:
@@ -166,6 +231,9 @@ class Container(Component):
         return (total_width, total_height)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[int, int]:
+        # 应用额外约束
+        constraints = self._apply_extra_constraints(constraints)
+
         if not self._children:
             width = self.fixed_width if self.fixed_width is not None else constraints.max_width
             height = self.fixed_height if self.fixed_height is not None else constraints.max_height
@@ -190,13 +258,14 @@ class Container(Component):
             content_height = min(content_height, self.fixed_height - self.padding_top - self.padding_bottom)
 
         # Flutter: Container 有 alignment 时给子组件 loose 约束（子组件保持自身尺寸，在容器内对齐）
-        # 无 alignment 且指定了 width/height 时给 tight 约束（子组件填满容器）
+        # 无 alignment 时给 tight 约束（子组件填满容器内容区域）
         if self._alignment is not None:
             child_min_width = 0
             child_min_height = 0
         else:
-            child_min_width = content_width if self.fixed_width is not None else 0
-            child_min_height = content_height if self.fixed_height is not None else 0
+            # 无 alignment：子组件填满内容区域
+            child_min_width = content_width if content_width != float('inf') else 0
+            child_min_height = content_height if content_height != float('inf') else 0
 
         child_constraints = BoxConstraints(
             min_width=max(0, child_min_width),
@@ -207,8 +276,21 @@ class Container(Component):
 
         child_width, child_height = child.layout(child_constraints)
 
-        actual_content_width = max(child_width, content_width if self.fixed_width else child_width)
-        actual_content_height = max(child_height, content_height if self.fixed_height else child_height)
+        # 计算实际内容区域尺寸
+        if self._alignment is not None:
+            # 有 alignment：内容区域取子组件和容器的较大值
+            actual_content_width = max(child_width, content_width if self.fixed_width else child_width)
+            actual_content_height = max(child_height, content_height if self.fixed_height else child_height)
+        else:
+            # 无 alignment：子组件填满内容区域，内容区域尺寸即为容器内容尺寸
+            if self.fixed_width is not None:
+                actual_content_width = content_width
+            else:
+                actual_content_width = max(child_width, content_width if content_width != float('inf') else child_width)
+            if self.fixed_height is not None:
+                actual_content_height = content_height
+            else:
+                actual_content_height = max(child_height, content_height if content_height != float('inf') else child_height)
 
         if self._alignment == ContainerAlignment.TOP_LEFT:
             child_x, child_y = 0, 0
@@ -255,18 +337,52 @@ class Container(Component):
         self.width, self.height = constraints.constrain(container_width, container_height)
         return (self.width, self.height)
 
+    def _resolve_color(self, color_str):
+        """将颜色字符串解析为 RGB 元组"""
+        from ...theme import DesignTokens
+        if isinstance(color_str, str):
+            return DesignTokens.colors.to_rgb(color_str)
+        return color_str
+
     def render(self, context: IGraphicsContext):
         render_x = self.x + self.margin_left
         render_y = self.y + self.margin_top
         render_width = self.width - self.margin_left - self.margin_right
         render_height = self.height - self.margin_top - self.margin_bottom
 
-        if self.bg_color:
-            from ...platform.rendering import Rect, Color
-            from ...theme import DesignTokens
+        rect = Rect(render_x, render_y, render_width, render_height)
 
-            bg_rgb = DesignTokens.colors.to_rgb(self.bg_color) if isinstance(self.bg_color, str) else self.bg_color
-            rect = Rect(render_x, render_y, render_width, render_height)
+        # 渐变背景
+        if self._gradient is not None:
+            if isinstance(self._gradient, LinearGradient):
+                colors = self._gradient.colors
+                if len(colors) >= 2:
+                    start_rgb = self._resolve_color(colors[0])
+                    end_rgb = self._resolve_color(colors[-1])
+                    start_color = Color.from_tuple(start_rgb)
+                    end_color = Color.from_tuple(end_rgb)
+                    context.draw_gradient_rect(
+                        rect,
+                        start_color=start_color,
+                        end_color=end_color,
+                        horizontal=self._gradient.horizontal,
+                        radius=self.border_radius
+                    )
+            elif isinstance(self._gradient, RadialGradient):
+                if self._gradient.center_color and self._gradient.outer_color:
+                    center_rgb = self._resolve_color(self._gradient.center_color)
+                    outer_rgb = self._resolve_color(self._gradient.outer_color)
+                    center_color = Color.from_tuple(center_rgb)
+                    outer_color = Color.from_tuple(outer_rgb)
+                    context.draw_radial_gradient(
+                        rect,
+                        center_color=center_color,
+                        outer_color=outer_color,
+                        center_x_ratio=self._gradient.center_x_ratio,
+                        center_y_ratio=self._gradient.center_y_ratio
+                    )
+        elif self.bg_color:
+            bg_rgb = self._resolve_color(self.bg_color)
             fill_color = Color.from_tuple(bg_rgb)
 
             context.draw_rectangle(
@@ -277,11 +393,7 @@ class Container(Component):
             )
 
         if self.border_width > 0 and self.border_color:
-            from ...platform.rendering import Rect, Color
-            from ...theme import DesignTokens
-
-            border_rgb = DesignTokens.colors.to_rgb(self.border_color) if isinstance(self.border_color, str) else self.border_color
-            rect = Rect(render_x, render_y, render_width, render_height)
+            border_rgb = self._resolve_color(self.border_color)
             border_col = Color.from_tuple(border_rgb)
 
             context.draw_rectangle(

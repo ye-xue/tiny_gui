@@ -15,7 +15,7 @@ Wrap 自动换行布局组件独立测试
 
 from tiny_gui.ui import (
     Component, BoxConstraints, Wrap,
-    MainAxisAlignment, CrossAxisAlignment, WrapAlignment, FlexFit,
+    MainAxisAlignment, CrossAxisAlignment, WrapAlignment, WrapCrossAlignment, RunAlignment, WrapDirection, FlexFit,
 )
 from tiny_gui.ui.layouts.flexible import Flexible
 
@@ -52,10 +52,10 @@ class TestWrapBasic:
 
     def test_default_values(self):
         w = Wrap()
-        assert w.spacing == 10
-        assert w.run_spacing == 10
+        assert w.spacing == 0
+        assert w.run_spacing == 0
         assert w.alignment == WrapAlignment.START
-        assert w.cross_axis_align == CrossAxisAlignment.START
+        assert w.cross_axis_align == WrapCrossAlignment.START
 
     def test_custom_spacing(self):
         w = Wrap(spacing=20, run_spacing=30)
@@ -69,15 +69,15 @@ class TestWrapBasic:
         w.alignment = WrapAlignment.END
         assert w.alignment == WrapAlignment.END
         w.cross_axis_align = "center"
-        assert w.cross_axis_align == CrossAxisAlignment.CENTER
-        w.cross_axis_align = CrossAxisAlignment.END
-        assert w.cross_axis_align == CrossAxisAlignment.END
+        assert w.cross_axis_align == WrapCrossAlignment.CENTER
+        w.cross_axis_align = WrapCrossAlignment.END
+        assert w.cross_axis_align == WrapCrossAlignment.END
 
     def test_preferred_size_empty(self):
         w = Wrap()
         pw, ph = w.get_preferred_size()
-        assert pw == 100
-        assert ph == 50
+        assert pw == 0
+        assert ph == 0
 
     def test_preferred_size_with_children(self):
         c1 = _FixedChild(100, 50)
@@ -200,7 +200,7 @@ class TestWrapCrossAxisAlignment:
         c1 = _FixedChild(100, 30)
         c2 = _FixedChild(100, 80)
         w = Wrap(children=[c1, c2], spacing=10, run_spacing=10,
-                 cross_axis_align=CrossAxisAlignment.START)
+                 cross_axis_align=WrapCrossAlignment.START)
         w.layout(BoxConstraints(0, 500, 0, 500))
         assert c1.offset_y == 0
         assert c2.offset_y == 0
@@ -209,7 +209,7 @@ class TestWrapCrossAxisAlignment:
         c1 = _FixedChild(100, 30)
         c2 = _FixedChild(100, 80)
         w = Wrap(children=[c1, c2], spacing=10, run_spacing=10,
-                 cross_axis_align=CrossAxisAlignment.CENTER)
+                 cross_axis_align=WrapCrossAlignment.CENTER)
         w.layout(BoxConstraints(0, 500, 0, 500))
         assert c1.offset_y == (80 - 30) // 2
 
@@ -217,7 +217,7 @@ class TestWrapCrossAxisAlignment:
         c1 = _FixedChild(100, 30)
         c2 = _FixedChild(100, 80)
         w = Wrap(children=[c1, c2], spacing=10, run_spacing=10,
-                 cross_axis_align=CrossAxisAlignment.END)
+                 cross_axis_align=WrapCrossAlignment.END)
         w.layout(BoxConstraints(0, 500, 0, 500))
         assert c1.offset_y == 80 - 30
 

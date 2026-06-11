@@ -140,6 +140,29 @@ class WrapAlignment(Enum):
     SPACE_EVENLY = 'space_evenly'
 
 
+class WrapCrossAlignment(Enum):
+    """Wrap 交叉轴对齐方式（行/列内子组件的对齐）"""
+    START = 'start'
+    CENTER = 'center'
+    END = 'end'
+
+
+class RunAlignment(Enum):
+    """Wrap 行/列对齐方式（多行/列之间的对齐，类似 WrapAlignment 但作用于交叉轴）"""
+    START = 'start'
+    CENTER = 'center'
+    END = 'end'
+    SPACE_BETWEEN = 'space_between'
+    SPACE_AROUND = 'space_around'
+    SPACE_EVENLY = 'space_evenly'
+
+
+class WrapDirection(Enum):
+    """Wrap 排列方向"""
+    HORIZONTAL = 'horizontal'
+    VERTICAL = 'vertical'
+
+
 class FlexFit(Enum):
     """Flexible 适应方式"""
     LOOSE = 'loose'

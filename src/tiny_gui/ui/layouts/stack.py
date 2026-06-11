@@ -197,7 +197,7 @@ class Stack(Component):
 
     def get_preferred_size(self) -> Tuple[int, int]:
         if not self._children:
-            return (100, 100)
+            return (0, 0)
 
         max_w = 0
         max_h = 0

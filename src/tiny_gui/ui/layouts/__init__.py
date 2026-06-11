@@ -6,8 +6,8 @@
 from .column import Column
 from .row import Row
 from .sized_box import SizedBox
-from .container import Container
-from .list_view import ListView
+from .container import Container, LinearGradient, RadialGradient
+from .list_view import ListView, ScrollController
 from .stack import Stack, Positioned
 from .flexible import Flexible, Expanded
 from .wrap import Wrap
@@ -16,7 +16,7 @@ from .center import Center
 from .scrollbar import Scrollbar
 from .padding import Padding
 from .grid_view import GridView
-from .align import Align
+from .align import Align, Alignment
 
 __all__ = [
     'Column',
@@ -24,6 +24,7 @@ __all__ = [
     'SizedBox',
     'Container',
     'ListView',
+    'ScrollController',
     'Stack',
     'Positioned',
     'Flexible',
@@ -35,4 +36,7 @@ __all__ = [
     'Padding',
     'GridView',
     'Align',
+    'Alignment',
+    'LinearGradient',
+    'RadialGradient',
 ]

@@ -68,8 +68,8 @@ class TestStackBasic:
     def test_preferred_size_empty(self):
         s = Stack()
         w, h = s.get_preferred_size()
-        assert w == 100
-        assert h == 100
+        assert w == 0
+        assert h == 0
 
     def test_preferred_size_single_child(self):
         child = _FixedChild(120, 90)

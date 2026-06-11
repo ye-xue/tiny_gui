@@ -21,6 +21,7 @@ from tiny_gui.ui import (
     Button, Tag, Text, Divider, DividerDirection,
     MainAxisAlignment, CrossAxisAlignment, MainAxisSize,
 )
+from tiny_gui.ui.enums import ContainerAlignment
 
 
 class _FixedChild(Component):
@@ -302,7 +303,7 @@ class TestFixedSizeVsFlexibleSize:
 
     def test_fixed_size_does_not_expand(self):
         c = _FixedChild(pref_width=100, pref_height=50)
-        container = Container(padding=0, child=c)
+        container = Container(padding=0, child=c, alignment=ContainerAlignment.CENTER)
         container.layout(BoxConstraints(0, 500, 0, 500))
         container.set_bounds_internal(0, 0, 500, 500)
         container.update_absolute_position()

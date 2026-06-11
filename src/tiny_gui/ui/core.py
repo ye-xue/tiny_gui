@@ -64,6 +64,112 @@ class BoxConstraints:
             min_height=0, max_height=float('inf')
         )
 
+    # ---- 便捷属性 ----
+
+    @property
+    def has_bounded_width(self) -> bool:
+        """宽度是否有上界"""
+        return self.max_width < float('inf')
+
+    @property
+    def has_bounded_height(self) -> bool:
+        """高度是否有上界"""
+        return self.max_height < float('inf')
+
+    @property
+    def has_tight_width(self) -> bool:
+        """宽度是否为严格约束"""
+        return self.min_width == self.max_width
+
+    @property
+    def has_tight_height(self) -> bool:
+        """高度是否为严格约束"""
+        return self.min_height == self.max_height
+
+    @property
+    def max_width_finite(self) -> float:
+        """最大宽度（无限时返回 0）"""
+        return self.max_width if self.max_width < float('inf') else 0
+
+    @property
+    def max_height_finite(self) -> float:
+        """最大高度（无限时返回 0）"""
+        return self.max_height if self.max_height < float('inf') else 0
+
+    # ---- 约束变换方法 ----
+
+    def tighten(self, width: float = None, height: float = None) -> 'BoxConstraints':
+        """将约束收紧为严格约束
+
+        传入的值会同时设为 min 和 max，使该轴变为 tight。
+        不传的轴保持原约束不变。
+
+        Args:
+            width: 要收紧的宽度值，None 表示不收紧
+            height: 要收紧的高度值，None 表示不收紧
+
+        Returns:
+            新的 BoxConstraints
+        """
+        return BoxConstraints(
+            min_width=width if width is not None else self.min_width,
+            max_width=width if width is not None else self.max_width,
+            min_height=height if height is not None else self.min_height,
+            max_height=height if height is not None else self.max_height,
+        )
+
+    def loosen(self) -> 'BoxConstraints':
+        """放宽约束，将 min 设为 0
+
+        Returns:
+            新的 BoxConstraints，min_width 和 min_height 均为 0
+        """
+        return BoxConstraints(
+            min_width=0, max_width=self.max_width,
+            min_height=0, max_height=self.max_height,
+        )
+
+    def enforce(self, constraints: 'BoxConstraints') -> 'BoxConstraints':
+        """用另一个约束对当前约束取交集
+
+        先将当前约束限制在给定约束范围内，再应用给定约束的 min。
+
+        Args:
+            constraints: 要强制执行的约束
+
+        Returns:
+            新的 BoxConstraints
+        """
+        return BoxConstraints(
+            min_width=constraints.min_width,
+            max_width=max(constraints.min_width, min(self.max_width, constraints.max_width)),
+            min_height=constraints.min_height,
+            max_height=max(constraints.min_height, min(self.max_height, constraints.max_height)),
+        )
+
+    def deflate(self, left: float = 0, top: float = 0, right: float = 0, bottom: float = 0) -> 'BoxConstraints':
+        """缩小约束（减去边距）
+
+        Args:
+            left: 左侧缩减量
+            top: 顶部缩减量
+            right: 右侧缩减量
+            bottom: 底部缩减量
+
+        Returns:
+            新的 BoxConstraints
+        """
+        return BoxConstraints(
+            min_width=max(0, self.min_width - left - right),
+            max_width=max(0, self.max_width - left - right),
+            min_height=max(0, self.min_height - top - bottom),
+            max_height=max(0, self.max_height - top - bottom),
+        )
+
+    def __repr__(self):
+        return (f"BoxConstraints(min_w={self.min_width}, max_w={self.max_width}, "
+                f"min_h={self.min_height}, max_h={self.max_height})")
+
 
 class Key:
     """

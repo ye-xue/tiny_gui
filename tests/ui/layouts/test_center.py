@@ -36,8 +36,8 @@ class TestCenterBasic:
     def test_no_child_default_size(self):
         c = Center()
         pw, ph = c.get_preferred_size()
-        assert pw == 100
-        assert ph == 50
+        assert pw == 0
+        assert ph == 0
 
     def test_with_child_preferred_size(self):
         child = _FixedChild(120, 80)

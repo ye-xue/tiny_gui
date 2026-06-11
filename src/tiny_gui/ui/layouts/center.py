@@ -27,7 +27,7 @@ class Center(Component):
     def get_preferred_size(self) -> Tuple[int, int]:
         if self._children:
             return self._children[0].get_preferred_size()
-        return (100, 50)
+        return (0, 0)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[int, int]:
         if not self._children:

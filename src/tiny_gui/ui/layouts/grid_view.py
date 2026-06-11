@@ -118,7 +118,7 @@ class GridView(Component):
 
     def get_preferred_size(self) -> Tuple[int, int]:
         if not self._children:
-            return (100, 50)
+            return (0, 0)
 
         cols = self._columns
         n = len(self._children)

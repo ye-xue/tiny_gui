@@ -50,7 +50,7 @@ class TestContainerBasic:
         assert c.margin_top == 0
         assert c.margin_right == 0
         assert c.margin_bottom == 0
-        assert c.alignment == ContainerAlignment.CENTER
+        assert c.alignment is None
 
     def test_fixed_width_height(self):
         c = Container(width=200, height=150)
@@ -71,6 +71,8 @@ class TestContainerBasic:
         assert c.alignment == ContainerAlignment.TOP_LEFT
         c.alignment = ContainerAlignment.CENTER
         assert c.alignment == ContainerAlignment.CENTER
+        c.alignment = None
+        assert c.alignment is None
 
     def test_preferred_size_no_child_no_fixed(self):
         c = Container()
@@ -136,7 +138,7 @@ class TestContainerLayout:
 
     def test_layout_with_child(self):
         child = _FixedChild(100, 50)
-        c = Container(child=child, padding=0, margin=0)
+        c = Container(child=child, padding=0, margin=0, alignment=ContainerAlignment.CENTER)
         w, h = c.layout(BoxConstraints(0, 500, 0, 500))
         assert w == 100
         assert h == 50
@@ -165,7 +167,7 @@ class TestContainerPadding:
 
     def test_int_padding(self):
         child = _FixedChild(100, 50)
-        c = Container(child=child, padding=20, margin=0)
+        c = Container(child=child, padding=20, margin=0, alignment=ContainerAlignment.CENTER)
         w, h = c.layout(BoxConstraints(0, 500, 0, 500))
         assert w == 100 + 40
         assert h == 50 + 40
@@ -174,7 +176,7 @@ class TestContainerPadding:
 
     def test_tuple_padding(self):
         child = _FixedChild(100, 50)
-        c = Container(child=child, padding=(5, 10, 15, 20), margin=0)
+        c = Container(child=child, padding=(5, 10, 15, 20), margin=0, alignment=ContainerAlignment.CENTER)
         w, h = c.layout(BoxConstraints(0, 500, 0, 500))
         assert c.padding_left == 5
         assert c.padding_top == 10
@@ -197,14 +199,14 @@ class TestContainerMargin:
 
     def test_int_margin(self):
         child = _FixedChild(100, 50)
-        c = Container(child=child, padding=0, margin=15)
+        c = Container(child=child, padding=0, margin=15, alignment=ContainerAlignment.CENTER)
         w, h = c.layout(BoxConstraints(0, 500, 0, 500))
         assert w == 100 + 30
         assert h == 50 + 30
 
     def test_tuple_margin(self):
         child = _FixedChild(100, 50)
-        c = Container(child=child, padding=0, margin=(10, 20, 30, 40))
+        c = Container(child=child, padding=0, margin=(10, 20, 30, 40), alignment=ContainerAlignment.CENTER)
         w, h = c.layout(BoxConstraints(0, 500, 0, 500))
         assert c.margin_left == 10
         assert c.margin_top == 20
@@ -215,7 +217,7 @@ class TestContainerMargin:
 
     def test_padding_and_margin_combined(self):
         child = _FixedChild(100, 50)
-        c = Container(child=child, padding=10, margin=20)
+        c = Container(child=child, padding=10, margin=20, alignment=ContainerAlignment.CENTER)
         w, h = c.layout(BoxConstraints(0, 500, 0, 500))
         assert w == 100 + 20 + 40
         assert h == 50 + 20 + 40

@@ -19,7 +19,7 @@ from .enums import (
     ComponentType, ComponentSize, DividerDirection,
     MessageType, MessagePosition, InputType,
     MainAxisAlignment, CrossAxisAlignment, MainAxisSize,
-    StackFit, StackAlignment, WrapAlignment, FlexFit,
+    StackFit, StackAlignment, WrapAlignment, WrapCrossAlignment, RunAlignment, WrapDirection, FlexFit,
     ContainerAlignment, ScrollDirection, ScrollPhysics, ScrollbarMode,
     DialogType, CheckState, SliderStyle,
     DrawerDirection, StepsDirection, ImageFit,
@@ -27,9 +27,9 @@ from .enums import (
     MenuMode, TriggerMode, TableColumnAlign, NotificationPosition, SortOrder,
 )
 from .layouts import (
-    Column, Row, SizedBox, Container, ListView,
+    Column, Row, SizedBox, Container, ListView, ScrollController,
     Stack, Positioned, Flexible, Expanded, Wrap, Spacer, Center,
-    Scrollbar, Padding, GridView, Align,
+    Scrollbar, Padding, GridView, Align, Alignment, LinearGradient, RadialGradient,
 )
 from .form import (
     Input, TextField, Checkbox, Radio, RadioGroup, Switch, Slider,
@@ -65,15 +65,15 @@ __all__ = [
     'Component', 'BoxConstraints',
 
     # 布局组件
-    'Column', 'Row', 'SizedBox', 'Container', 'ListView',
+    'Column', 'Row', 'SizedBox', 'Container', 'ListView', 'ScrollController',
     'Stack', 'Positioned', 'Flexible', 'Expanded', 'Wrap', 'Spacer', 'Center',
-    'Scrollbar', 'Padding', 'GridView', 'Align',
+    'Scrollbar', 'Padding', 'GridView', 'Align', 'Alignment', 'LinearGradient', 'RadialGradient',
 
     # UI 枚举
     'ComponentType', 'ComponentSize', 'DividerDirection',
     'MessageType', 'MessagePosition', 'InputType',
     'MainAxisAlignment', 'CrossAxisAlignment', 'MainAxisSize',
-    'StackFit', 'StackAlignment', 'WrapAlignment', 'FlexFit',
+    'StackFit', 'StackAlignment', 'WrapAlignment', 'WrapCrossAlignment', 'RunAlignment', 'WrapDirection', 'FlexFit',
     'ContainerAlignment', 'ScrollDirection', 'ScrollPhysics', 'ScrollbarMode',
     'DialogType', 'CheckState', 'SliderStyle',
     'DrawerDirection', 'StepsDirection', 'ImageFit',

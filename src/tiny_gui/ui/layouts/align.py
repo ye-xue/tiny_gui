@@ -1,5 +1,7 @@
 """
 Align 对齐布局组件（Flutter Align）
+
+支持 9 个预设对齐点和任意浮点坐标对齐（Alignment(x, y)）。
 """
 
 from typing import Optional, Tuple, Union
@@ -8,52 +10,171 @@ from ...platform.rendering import IGraphicsContext
 from ..enums import ContainerAlignment
 
 
+class Alignment:
+    """对齐坐标（Flutter Alignment）
+
+    使用 (-1, -1) 到 (1, 1) 的坐标系：
+        (-1, -1) = 左上角
+        (0, 0)  = 正中心
+        (1, 1)  = 右下角
+
+    也支持超出 [-1, 1] 范围的值，子组件会被定位到容器外部。
+
+    预设常量：
+        Alignment.TOP_LEFT, Alignment.CENTER, Alignment.BOTTOM_RIGHT 等
+    """
+
+    def __init__(self, x: float = 0.0, y: float = 0.0):
+        self.x = x
+        self.y = y
+
+    def resolve(self, child_w: float, child_h: float,
+                container_w: float, container_h: float) -> Tuple[float, float]:
+        """根据对齐坐标计算子组件位置
+
+        Returns:
+            (pos_x, pos_y) 子组件左上角坐标
+        """
+        # 中心偏移 + 对齐偏移
+        pos_x = (container_w - child_w) / 2 + self.x * (container_w - child_w) / 2
+        pos_y = (container_h - child_h) / 2 + self.y * (container_h - child_h) / 2
+        return (pos_x, pos_y)
+
+    def __eq__(self, other):
+        if isinstance(other, Alignment):
+            return self.x == other.x and self.y == other.y
+        return NotImplemented
+
+    def __repr__(self):
+        return f"Alignment({self.x}, {self.y})"
+
+    # 预设常量
+    TOP_LEFT = None
+    TOP_CENTER = None
+    TOP_RIGHT = None
+    CENTER_LEFT = None
+    CENTER = None
+    CENTER_RIGHT = None
+    BOTTOM_LEFT = None
+    BOTTOM_CENTER = None
+    BOTTOM_RIGHT = None
+
+
+# 初始化预设常量
+Alignment.TOP_LEFT = Alignment(-1, -1)
+Alignment.TOP_CENTER = Alignment(0, -1)
+Alignment.TOP_RIGHT = Alignment(1, -1)
+Alignment.CENTER_LEFT = Alignment(-1, 0)
+Alignment.CENTER = Alignment(0, 0)
+Alignment.CENTER_RIGHT = Alignment(1, 0)
+Alignment.BOTTOM_LEFT = Alignment(-1, 1)
+Alignment.BOTTOM_CENTER = Alignment(0, 1)
+Alignment.BOTTOM_RIGHT = Alignment(1, 1)
+
+# ContainerAlignment 到 Alignment 的映射
+_CONTAINER_TO_ALIGNMENT = {
+    ContainerAlignment.TOP_LEFT: Alignment.TOP_LEFT,
+    ContainerAlignment.TOP_CENTER: Alignment.TOP_CENTER,
+    ContainerAlignment.TOP_RIGHT: Alignment.TOP_RIGHT,
+    ContainerAlignment.CENTER_LEFT: Alignment.CENTER_LEFT,
+    ContainerAlignment.CENTER: Alignment.CENTER,
+    ContainerAlignment.CENTER_RIGHT: Alignment.CENTER_RIGHT,
+    ContainerAlignment.BOTTOM_LEFT: Alignment.BOTTOM_LEFT,
+    ContainerAlignment.BOTTOM_CENTER: Alignment.BOTTOM_CENTER,
+    ContainerAlignment.BOTTOM_RIGHT: Alignment.BOTTOM_RIGHT,
+}
+
+
 class Align(Component):
     """对齐布局容器（Flutter Align）
 
     将子组件按指定方式对齐到可用空间中。
+    支持 Alignment 浮点坐标对齐和 ContainerAlignment 预设对齐。
+
+    Args:
+        alignment: 对齐方式，可以是 Alignment(x, y) 或 ContainerAlignment 枚举/字符串
+        width_factor: 宽度因子，Align 自身宽度 = 子组件宽度 * width_factor，None 表示填满父约束
+        height_factor: 高度因子，Align 自身高度 = 子组件高度 * height_factor，None 表示填满父约束
     """
 
     def __init__(self, child: Component = None,
-                 alignment: Union[ContainerAlignment, str] = ContainerAlignment.CENTER,
+                 alignment: Union[Alignment, ContainerAlignment, str] = Alignment.CENTER,
+                 width_factor: float = None,
+                 height_factor: float = None,
                  key=None):
-        """初始化 Align。
-
-        Args:
-            child: 要定位的子组件。
-            alignment: 对齐方式，可以是 ContainerAlignment 枚举或字符串。
-            key: 组件标识键。
-        """
         super().__init__(key=key)
-        self.alignment = alignment
+        self._alignment_obj = self._resolve_alignment(alignment)
+        self._width_factor = width_factor
+        self._height_factor = height_factor
         if child:
             self.add_child(child)
 
+    def _resolve_alignment(self, value) -> Alignment:
+        """将各种对齐参数统一转为 Alignment 对象"""
+        if isinstance(value, Alignment):
+            return value
+        if isinstance(value, ContainerAlignment):
+            return _CONTAINER_TO_ALIGNMENT.get(value, Alignment.CENTER)
+        if isinstance(value, str):
+            # 尝试作为 ContainerAlignment 字符串
+            try:
+                ca = ContainerAlignment(value)
+                return _CONTAINER_TO_ALIGNMENT.get(ca, Alignment.CENTER)
+            except ValueError:
+                pass
+        return Alignment.CENTER
+
     @property
-    def alignment(self) -> ContainerAlignment:
-        return self._alignment
+    def alignment(self) -> Alignment:
+        return self._alignment_obj
 
     @alignment.setter
-    def alignment(self, value: Union[ContainerAlignment, str]):
-        self._alignment = self.convert_enum(value, ContainerAlignment)
+    def alignment(self, value: Union[Alignment, ContainerAlignment, str]):
+        self._alignment_obj = self._resolve_alignment(value)
+        self.request_layout()
+
+    @property
+    def width_factor(self) -> Optional[float]:
+        return self._width_factor
+
+    @width_factor.setter
+    def width_factor(self, value: Optional[float]):
+        self._width_factor = value
+        self.request_layout()
+
+    @property
+    def height_factor(self) -> Optional[float]:
+        return self._height_factor
+
+    @height_factor.setter
+    def height_factor(self, value: Optional[float]):
+        self._height_factor = value
+        self.request_layout()
 
     def get_preferred_size(self) -> Tuple[int, int]:
-        if self._children:
-            return self._children[0].get_preferred_size()
-        return (0, 0)
+        if not self._children:
+            return (0, 0)
+
+        child_w, child_h = self._children[0].get_preferred_size()
+
+        w = child_w * self._width_factor if self._width_factor is not None else child_w
+        h = child_h * self._height_factor if self._height_factor is not None else child_h
+
+        return (int(w), int(h))
 
     def layout(self, constraints: BoxConstraints) -> Tuple[int, int]:
         if not self._children:
-            result = constraints.constrain(0, 0)
-            return result
+            self.width, self.height = constraints.constrain(0, 0)
+            return (self.width, self.height)
 
         child = self._children[0]
 
+        # 子组件获得宽松约束
         child_constraints = BoxConstraints(
             min_width=0,
             max_width=constraints.max_width if constraints.max_width != float('inf') else float('inf'),
             min_height=0,
-            max_height=constraints.max_height if constraints.max_height != float('inf') else float('inf')
+            max_height=constraints.max_height if constraints.max_height != float('inf') else float('inf'),
         )
 
         child_w, child_h = child.layout(child_constraints)
@@ -63,42 +184,24 @@ class Align(Component):
         if child_h == float('inf'):
             child_h = constraints.max_height if constraints.max_height != float('inf') else 50
 
-        available_w = constraints.max_width if constraints.max_width != float('inf') else child_w
-        available_h = constraints.max_height if constraints.max_height != float('inf') else child_h
-
-        if self._alignment == ContainerAlignment.TOP_LEFT:
-            pos_x, pos_y = 0, 0
-        elif self._alignment == ContainerAlignment.TOP_CENTER:
-            pos_x = max(0, (available_w - child_w) // 2)
-            pos_y = 0
-        elif self._alignment == ContainerAlignment.TOP_RIGHT:
-            pos_x = max(0, available_w - child_w)
-            pos_y = 0
-        elif self._alignment == ContainerAlignment.CENTER_LEFT:
-            pos_x = 0
-            pos_y = max(0, (available_h - child_h) // 2)
-        elif self._alignment == ContainerAlignment.CENTER:
-            pos_x = max(0, (available_w - child_w) // 2)
-            pos_y = max(0, (available_h - child_h) // 2)
-        elif self._alignment == ContainerAlignment.CENTER_RIGHT:
-            pos_x = max(0, available_w - child_w)
-            pos_y = max(0, (available_h - child_h) // 2)
-        elif self._alignment == ContainerAlignment.BOTTOM_LEFT:
-            pos_x = 0
-            pos_y = max(0, available_h - child_h)
-        elif self._alignment == ContainerAlignment.BOTTOM_CENTER:
-            pos_x = max(0, (available_w - child_w) // 2)
-            pos_y = max(0, available_h - child_h)
-        elif self._alignment == ContainerAlignment.BOTTOM_RIGHT:
-            pos_x = max(0, available_w - child_w)
-            pos_y = max(0, available_h - child_h)
+        # 计算可用空间
+        if self._width_factor is not None:
+            available_w = child_w * self._width_factor
         else:
-            pos_x = max(0, (available_w - child_w) // 2)
-            pos_y = max(0, (available_h - child_h) // 2)
+            available_w = constraints.max_width if constraints.max_width != float('inf') else child_w
 
-        child.set_bounds_internal(pos_x, pos_y, child_w, child_h)
+        if self._height_factor is not None:
+            available_h = child_h * self._height_factor
+        else:
+            available_h = constraints.max_height if constraints.max_height != float('inf') else child_h
 
-        return constraints.constrain(available_w, available_h)
+        # 使用 Alignment 计算位置
+        pos_x, pos_y = self._alignment_obj.resolve(child_w, child_h, available_w, available_h)
+
+        child.set_bounds_internal(int(pos_x), int(pos_y), int(child_w), int(child_h))
+
+        self.width, self.height = constraints.constrain(available_w, available_h)
+        return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
         for child in self._children:

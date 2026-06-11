@@ -9,7 +9,7 @@ from tiny_gui.ui import (
     Column, Row, SizedBox, Container, ListView,
     Stack, Positioned, Flexible, Expanded, Wrap, Spacer, Center,
     MainAxisAlignment, CrossAxisAlignment, MainAxisSize,
-    StackFit, StackAlignment, WrapAlignment, FlexFit,
+    StackFit, StackAlignment, WrapAlignment, WrapCrossAlignment, FlexFit,
     ContainerAlignment, ScrollDirection,
 )
 
@@ -354,7 +354,7 @@ class TestContainer:
 
     def test_with_child(self):
         child = _FixedChild(100, 50)
-        c = Container(child=child, padding=0, margin=0)
+        c = Container(child=child, padding=0, margin=0, alignment=ContainerAlignment.CENTER)
         w, h = c.layout(BoxConstraints(0, 500, 0, 500))
         assert w == 100
         assert h == 50
@@ -370,7 +370,7 @@ class TestContainer:
 
     def test_padding(self):
         child = _FixedChild(100, 50)
-        c = Container(child=child, padding=20, margin=0)
+        c = Container(child=child, padding=20, margin=0, alignment=ContainerAlignment.CENTER)
         w, h = c.layout(BoxConstraints(0, 500, 0, 500))
         assert w == 100 + 20 + 20
         assert h == 50 + 20 + 20
@@ -379,7 +379,7 @@ class TestContainer:
 
     def test_margin(self):
         child = _FixedChild(100, 50)
-        c = Container(child=child, padding=0, margin=15)
+        c = Container(child=child, padding=0, margin=15, alignment=ContainerAlignment.CENTER)
         w, h = c.layout(BoxConstraints(0, 500, 0, 500))
         assert w == 100 + 15 + 15
         assert h == 50 + 15 + 15
@@ -670,8 +670,8 @@ class TestWrap:
         assert w.alignment == WrapAlignment.CENTER
         w.alignment = WrapAlignment.END
         assert w.alignment == WrapAlignment.END
-        w.cross_axis_align = CrossAxisAlignment.CENTER
-        assert w.cross_axis_align == CrossAxisAlignment.CENTER
+        w.cross_axis_align = WrapCrossAlignment.CENTER
+        assert w.cross_axis_align == WrapCrossAlignment.CENTER
 
     def test_preferred_size(self):
         c1 = _FixedChild(100, 50)

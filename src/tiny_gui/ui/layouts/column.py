@@ -22,7 +22,7 @@ class Column(_FlexContainer):
 
     def get_preferred_size(self) -> Tuple[int, int]:
         if not self._children:
-            return (100, 50)
+            return (0, 0)
 
         max_width = 0
         total_height = 0

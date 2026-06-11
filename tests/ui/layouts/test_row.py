@@ -57,8 +57,8 @@ class TestRowBasic:
         assert row.main_axis_align == MainAxisAlignment.START
         assert row.cross_axis_align == CrossAxisAlignment.CENTER
         assert row.main_axis_size == MainAxisSize.MAX
-        assert row.spacing > 0
-        assert row.padding > 0
+        assert row.spacing == 0
+        assert row.padding == 0
 
     def test_custom_spacing(self):
         row = Row(spacing=20)
@@ -100,10 +100,10 @@ class TestRowEmpty:
         assert h == 0
 
     def test_preferred_size_empty(self):
-        row = Row(padding=0, spacing=0)
+        row = Row()
         w, h = row.get_preferred_size()
-        assert w == 100
-        assert h == 50
+        assert w == 0
+        assert h == 0
 
 
 class TestRowSingleChild:

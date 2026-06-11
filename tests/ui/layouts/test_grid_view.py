@@ -212,8 +212,8 @@ class TestGridViewPreferredSize:
     def test_empty(self):
         gv = GridView()
         w, h = gv.get_preferred_size()
-        assert w == 100
-        assert h == 50
+        assert w == 0
+        assert h == 0
 
     def test_with_children(self):
         c1 = _FixedChild(100, 50)
