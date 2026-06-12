@@ -58,7 +58,7 @@ class Drawer(Component):
         if hasattr(self, '_drawer_visible') and self._drawer_visible != value:
             self._drawer_visible = value
             if hasattr(self, '_root_window'):
-                self.request_repaint()
+                self.request_layout()
         elif not hasattr(self, '_drawer_visible'):
             self._drawer_visible = value
 
@@ -70,7 +70,7 @@ class Drawer(Component):
     def drawer_visible(self, value: bool):
         if self._drawer_visible != value:
             self._drawer_visible = value
-            self.request_repaint()
+            self.request_layout()
 
     @property
     def direction(self) -> DrawerDirection:
@@ -150,7 +150,7 @@ class Drawer(Component):
         self._drawer_visible = True
         if self._on_open:
             self._on_open()
-        self.request_repaint()
+        self.request_layout()
 
     def hide(self):
         self._drawer_visible = False
