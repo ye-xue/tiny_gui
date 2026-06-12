@@ -10,6 +10,7 @@ from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import EventType
 from ...theme import DesignTokens
 from ..enums import ChartType
+from ..feedback.tooltip import Tooltip
 
 DEFAULT_COLORS = [
     DesignTokens.colors.primary,   # #409EFF - 品牌蓝
@@ -362,6 +363,9 @@ class Chart(Component):
         self._tooltip_y = 0
         self._tooltip_visible = False
 
+        self._chart_tooltip = Tooltip(auto_max_zindex=True)
+        self._chart_tooltip.parent = self
+
         self._cached_points = {}
         self._cached_bars = {}
         self._cached_pie_slices = {}
@@ -444,12 +448,19 @@ class Chart(Component):
         else:
             self._hit_test_line(mx, my)
 
+        if self._tooltip_visible and self._tooltip_text:
+            self._chart_tooltip.content = self._tooltip_text
+            self._chart_tooltip.show(self._tooltip_x, self._tooltip_y)
+        elif not self._tooltip_visible and self._chart_tooltip._visible_tooltip:
+            self._chart_tooltip.hide()
+
     def _on_mouse_leave(self, event):
         if self._tooltip_visible:
             self._tooltip_visible = False
             self._hover_point = None
             self._hover_bar = None
             self._hover_slice = None
+            self._chart_tooltip.hide()
             self.request_repaint()
 
     def _hit_test_line(self, local_x, local_y):
@@ -699,42 +710,9 @@ class Chart(Component):
             self._render_title(context)
         if self._subtitle:
             self._render_subtitle(context)
-        if self._tooltip_visible and self._tooltip_text:
-            self._render_tooltip(context)
-
     # ==================== Tooltip ====================
 
-    def _render_tooltip(self, context):
-        lines = self._tooltip_text.split("\n")
-        font = Font(size=12, weight=400)
-        padding = 8
-        line_height = 16
-        max_tw = 0
-        for line in lines:
-            tw, _ = context.measure_text(line, font) if hasattr(context, 'measure_text') else (len(line) * 7, 12)
-            max_tw = max(max_tw, tw)
-        tooltip_w = max_tw + padding * 2
-        tooltip_h = len(lines) * line_height + padding * 2
-        tx = self._tooltip_x - tooltip_w / 2
-        ty = self._tooltip_y - tooltip_h - 10
-        # 限制在图表范围内
-        tx = max(self.x + 2, min(tx, self.x + self.width - tooltip_w - 2))
-        ty = max(self.y + 2, ty)
-        if ty < self.y + 2:
-            ty = self._tooltip_y + 15
-        bg_color = Color.from_tuple(DesignTokens.colors.to_rgb("#303133"))
-        context.draw_rectangle(Rect(tx, ty, tooltip_w, tooltip_h), fill_color=bg_color, radius=4)
-        arrow_x = self._tooltip_x
-        arrow_y = ty + tooltip_h
-        path = context.create_path()
-        path.move_to(arrow_x - 5, arrow_y)
-        path.line_to(arrow_x, arrow_y + 5)
-        path.line_to(arrow_x + 5, arrow_y)
-        path.close()
-        context.draw_path(path, fill_color=bg_color)
-        text_color = Color.from_tuple(DesignTokens.colors.to_rgb("#ffffff"))
-        for i, line in enumerate(lines):
-            context.draw_text(line, Rect(tx + padding, ty + padding + i * line_height, max_tw, line_height), font, text_color)
+    # 改用 Tooltip 组件（self._chart_tooltip），在 _on_mouse_move/_on_mouse_leave 中控制。
 
     # ==================== 图例 ====================
 

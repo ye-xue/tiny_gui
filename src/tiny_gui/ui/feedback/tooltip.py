@@ -184,31 +184,28 @@ class Tooltip(Component):
         return '#ffffff'
 
     def show(self, x: float = None, y: float = None):
-        """手动显示 Tooltip
+        """手动显示 Tooltip（重复调用时更新位置，不重复注册）
 
         Args:
             x: 箭头指向的目标 X 坐标（窗口绝对坐标）
             y: 箭头指向的目标 Y 坐标（窗口绝对坐标）
         """
-        if self._visible_tooltip:
-            return
-
-        self._visible_tooltip = True
         self._arrow_target_x = x
         self._arrow_target_y = y
-
         self._measure_tooltip()
 
-        root = self.get_root_window()
-        if root:
-            if self._overlay is None:
-                self._overlay = _TooltipOverlay(self)
+        if not self._visible_tooltip:
+            self._visible_tooltip = True
+            root = self.get_root_window()
+            if root:
+                if self._overlay is None:
+                    self._overlay = _TooltipOverlay(self)
 
-            if self._auto_max_zindex:
-                max_z = root.zindex_manager.get_max_zindex()
-                root.zindex_manager.register_component(self._overlay, z_index=max_z + 1)
-            else:
-                root.zindex_manager.register_component(self._overlay, layer_name='tooltip')
+                if self._auto_max_zindex:
+                    max_z = root.zindex_manager.get_max_zindex()
+                    root.zindex_manager.register_component(self._overlay, z_index=max_z + 1)
+                else:
+                    root.zindex_manager.register_component(self._overlay, layer_name='tooltip')
 
         self.request_repaint()
 
