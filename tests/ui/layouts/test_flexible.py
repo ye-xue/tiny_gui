@@ -459,6 +459,18 @@ class TestFlexibleEdgeCases:
         child = f_loose.children[0]
         assert child.height == 20
 
+    def test_loose_vs_fill_in_row(self):
+        c1 = _FixedChild(30, 50)
+        f_loose = Flexible(child=_FixedChild(20, 50), flex=1, fit=FlexFit.LOOSE)
+        row = Row(
+            children=[c1, f_loose],
+            main_axis_size=MainAxisSize.MAX,
+            padding=0, spacing=0
+        )
+        row.layout(BoxConstraints(0, 300, 0, 100))
+        child = f_loose.children[0]
+        assert child.width == 20
+
 
 class TestFlexibleSpacing:
     """测试 Flex 子组件的 spacing 行为"""
