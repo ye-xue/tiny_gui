@@ -8,9 +8,6 @@ from tiny_gui.ui import Window, Column, Row, Text, Radio, RadioGroup, SizedBox, 
 
 
 def create_demo_window():
-    group1 = RadioGroup(value="a")
-    group2 = RadioGroup(value="x1")
-
     content = Column(
         children=[
             Text(text="Radio 单选按钮组件完整演示", font_size=24, bold=True),
@@ -20,47 +17,75 @@ def create_demo_window():
 
             Text(text="1  基础单选组", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="使用 RadioGroup 管理互斥选中", type="info", font_size=12),
+            Text(text="RadioGroup 作为容器，Radio 作为子组件", type="info", font_size=12),
             SizedBox(height=15),
-            Column(
-                children=[
-                    Radio(label="选项 A", value="a", group=group1),
-                    SizedBox(height=8),
-                    Radio(label="选项 B", value="b", group=group1),
-                    SizedBox(height=8),
-                    Radio(label="选项 C", value="c", group=group1),
-                ],
-                spacing=5,
-            ),
+            RadioGroup(value="a", children=[
+                Radio(label="选项 A", value="a"),
+                SizedBox(height=8),
+                Radio(label="选项 B", value="b"),
+                SizedBox(height=8),
+                Radio(label="选项 C", value="c"),
+            ]),
             SizedBox(height=30),
 
             Text(text="2  带禁用选项的单选组", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="disabled=True 禁用指定选项", type="info", font_size=12),
             SizedBox(height=15),
-            Column(
-                children=[
-                    Radio(label="选项 1（可用）", value="x1", group=group2),
-                    SizedBox(height=8),
-                    Radio(label="选项 2（禁用）", value="x2", enabled=False, group=group2),
-                    SizedBox(height=8),
-                    Radio(label="选项 3（可用）", value="x3", group=group2),
-                ],
-                spacing=5,
-            ),
+            RadioGroup(value="x1", children=[
+                Radio(label="选项 1（可用）", value="x1"),
+                SizedBox(height=8),
+                Radio(label="选项 2（禁用）", value="x2", enabled=False),
+                SizedBox(height=8),
+                Radio(label="选项 3（可用）", value="x3"),
+            ]),
             SizedBox(height=30),
 
             Text(text="3  不同尺寸", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="使用 font_size 参数调整文字大小", type="info", font_size=12),
+            Text(text="font_size 调整文字，dot_size 调整指示器，也可从 RadioGroup 统一设置", type="info", font_size=12),
             SizedBox(height=15),
             Column(
                 children=[
-                    Radio(label="小字号 (Small)", value="s", font_size=12),
-                    SizedBox(height=8),
-                    Radio(label="默认字号 (Default)", value="d"),
-                    SizedBox(height=8),
-                    Radio(label="大字号 (Large)", value="l", font_size=18),
+                    Text(text="仅调整 font_size：", font_size=13, bold=True),
+                    SizedBox(height=5),
+                    RadioGroup(value="s", children=[
+                        Radio(label="小字号 (Small)", value="s", font_size=12),
+                        SizedBox(height=5),
+                        Radio(label="默认字号 (Default)", value="d"),
+                        SizedBox(height=5),
+                        Radio(label="大字号 (Large)", value="l", font_size=18),
+                    ]),
+                    SizedBox(height=15),
+                    Text(text="仅调整 dot_size：", font_size=13, bold=True),
+                    SizedBox(height=5),
+                    RadioGroup(value="dd", children=[
+                        Radio(label="小圆点 (Small)", value="ss", dot_size=12),
+                        SizedBox(height=5),
+                        Radio(label="默认圆点 (Default)", value="dd"),
+                        SizedBox(height=5),
+                        Radio(label="大圆点 (Large)", value="ll", dot_size=24),
+                    ]),
+                    SizedBox(height=15),
+                    Text(text="同时调整 font_size + dot_size：", font_size=13, bold=True),
+                    SizedBox(height=5),
+                    RadioGroup(value="def", children=[
+                        Radio(label="迷你组合 (Mini)", value="mini", font_size=11, dot_size=10),
+                        SizedBox(height=5),
+                        Radio(label="默认组合 (Default)", value="def"),
+                        SizedBox(height=5),
+                        Radio(label="超大组合 (Large)", value="big", font_size=20, dot_size=28),
+                    ]),
+                    SizedBox(height=15),
+                    Text(text="从 RadioGroup 级联默认值：", font_size=13, bold=True),
+                    SizedBox(height=5),
+                    RadioGroup(value="md", dot_size=20, font_size=16, children=[
+                        Radio(label="中等圆点+大字号 (Group 级联)", value="md"),
+                        SizedBox(height=5),
+                        Radio(label="子组件覆盖 font_size", value="ov", font_size=12),
+                        SizedBox(height=5),
+                        Radio(label="子组件覆盖 dot_size", value="ov2", dot_size=28),
+                    ]),
                 ],
                 spacing=5,
             ),
@@ -74,27 +99,21 @@ def create_demo_window():
                 children=[
                     Text(text="性别选择：", font_size=14, bold=True),
                     SizedBox(height=8),
-                    Column(
-                        children=[
-                            Radio(label="男", value="male"),
-                            SizedBox(height=5),
-                            Radio(label="女", value="female"),
-                        ],
-                        spacing=5,
-                    ),
+                    RadioGroup(value="male", children=[
+                        Radio(label="男", value="male"),
+                        SizedBox(height=5),
+                        Radio(label="女", value="female"),
+                    ]),
                     SizedBox(height=15),
                     Text(text="支付方式：", font_size=14, bold=True),
                     SizedBox(height=8),
-                    Column(
-                        children=[
-                            Radio(label="微信支付", value="wxpay"),
-                            SizedBox(height=5),
-                            Radio(label="支付宝", value="alipay"),
-                            SizedBox(height=5),
-                            Radio(label="银行卡", value="card"),
-                        ],
-                        spacing=5,
-                    ),
+                    RadioGroup(value="wxpay", children=[
+                        Radio(label="微信支付", value="wxpay"),
+                        SizedBox(height=5),
+                        Radio(label="支付宝", value="alipay"),
+                        SizedBox(height=5),
+                        Radio(label="银行卡", value="card"),
+                    ]),
                 ],
                 spacing=5,
             ),
@@ -122,7 +141,7 @@ if __name__ == "__main__":
     print("演示内容：")
     print("  1. 基础单选组 - RadioGroup 互斥选择")
     print("  2. 带禁用选项的单选组")
-    print("  3. 不同尺寸")
+    print("  3. 不同尺寸（含 RadioGroup 级联默认值）")
     print("  4. 实际应用场景")
     print()
     print("=" * 70)
