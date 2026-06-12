@@ -2685,12 +2685,6 @@ class WindowsWindowManager(IWindowManager):
                           save_mode: bool, default_extension: str = "",
                           default_filename: str = ""):
         try:
-            filter_str = ""
-            if filters:
-                for desc, pattern in filters:
-                    filter_str += f"{desc}\0{pattern}\0"
-            filter_str += "\0"
-
             buf_size = 65536 if multi_select else 260
             file_buf = ctypes.create_unicode_buffer(buf_size)
             if default_filename:
@@ -2703,7 +2697,21 @@ class WindowsWindowManager(IWindowManager):
             ofn = OPENFILENAMEW()
             ofn.lStructSize = ctypes.sizeof(OPENFILENAMEW)
             ofn.hwndOwner = hwnd_owner
-            ofn.lpstrFilter = filter_str
+
+            # lpstrFilter uses embedded nulls as Win32 separator, so we must
+            # use a buffer instead of a Python string to avoid ctypes
+            # "embedded null character" error.
+            filter_buf = None
+            if filters:
+                filter_str = ""
+                for desc, pattern in filters:
+                    filter_str += f"{desc}\0{pattern}\0"
+                filter_str += "\0"
+                filter_buf = ctypes.create_unicode_buffer(filter_str)
+                ofn.lpstrFilter = ctypes.cast(filter_buf, c_wchar_p)
+            else:
+                ofn.lpstrFilter = None
+
             ofn.nFilterIndex = 1
             ofn.lpstrFile = ctypes.cast(file_buf, c_wchar_p)
             ofn.nMaxFile = buf_size
