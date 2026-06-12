@@ -149,7 +149,7 @@ class TestUserSpecifiedDimensions:
     def test_tag_default_height(self):
         tag = Tag(text="label")
         pref_w, pref_h = tag.get_preferred_size()
-        assert pref_h == tag._height
+        assert pref_h == Tag.DEFAULT_HEIGHT
 
     def test_tag_custom_height_via_sizedbox(self):
         tag = SizedBox(height=40, child=Tag(text="label"))

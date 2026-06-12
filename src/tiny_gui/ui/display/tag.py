@@ -143,7 +143,6 @@ class Tag(Component):
         closable: bool = False,
         on_close: Callable = None,
         light: bool = False,
-        height: int = DEFAULT_HEIGHT,
         font_size: int = DEFAULT_FONT_SIZE,
         padding_x: int = DEFAULT_PADDING_X,
         close_size: int = DEFAULT_CLOSE_SIZE,
@@ -157,7 +156,6 @@ class Tag(Component):
             closable: 是否可关闭
             on_close: 关闭回调函数
             light: 是否为浅色模式
-            height: 标签高度
             font_size: 字体大小（None 使用默认值）
             padding_x: 文字左右内边距
             close_size: 关闭按钮大小
@@ -176,7 +174,6 @@ class Tag(Component):
         self.type = type
         self.closable = closable
         self.light = light
-        self.height = height
         self.font_size = font_size
         self.padding_x = padding_x
         self.color = color
@@ -211,15 +208,6 @@ class Tag(Component):
     def font_size(self, val: Optional[int]):
         self._font_size = val
         self.request_repaint()
-
-    @property
-    def height(self) -> Optional[int]:
-        return self._height
-
-    @height.setter
-    def height(self, value: Optional[int]):
-        self._height = value
-        self.request_layout()
 
     @property
     def padding_x(self) -> Optional[int]:
@@ -300,8 +288,7 @@ class Tag(Component):
         w = text_width + self._padding_x * 2
         if self._closable:
             w += self._close_size + 4
-        h = self._height
-        return (w, h)
+        return (w, Tag.DEFAULT_HEIGHT)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         pref_w, pref_h = self.get_preferred_size()
