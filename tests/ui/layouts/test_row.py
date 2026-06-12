@@ -16,10 +16,11 @@ Row 水平布局组件独立测试
 """
 
 from tiny_gui.ui import (
-    Component, BoxConstraints, Row,
-    Flexible, Expanded, Spacer,
+    Component, BoxConstraints, Row, Text,
+    Flexible, Expanded, Spacer, Divider,
     MainAxisAlignment, CrossAxisAlignment, MainAxisSize, FlexFit,
 )
+from tiny_gui.ui.enums import DividerDirection
 
 
 class _FixedChild(Component):
@@ -347,6 +348,22 @@ class TestRowCrossAxisAlignment:
         w, h = row.layout(BoxConstraints(0, 500, 0, 100))
         assert child.offset_y == 10
         assert child.height == 100 - 20
+
+    def test_phase2_relayout_with_infinite_cross(self):
+        """Phase 2 重布局：无限交叉轴约束下，Divider 仍撑满 Row 内容区"""
+        row = Row(
+            children=[
+                Text(text="左"),
+                Divider(direction=DividerDirection.VERTICAL),
+                Text(text="右"),
+            ],
+            spacing=4, padding=0,
+        )
+        row.layout(BoxConstraints(0, 500, 0, float('inf')))
+
+        divider = row._children[1]
+        text = row._children[0]
+        assert divider.height == text.height
 
 
 class TestRowMainAxisSize:

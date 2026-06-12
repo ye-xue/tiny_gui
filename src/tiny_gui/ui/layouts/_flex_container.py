@@ -263,23 +263,21 @@ class _FlexContainer(Component):
 
         final_cross = max_child_cross + 2 * self.padding
 
-        # ---- Phase 3: tight 约束重布局非 flex 子组件（仅 STRETCH 且约束收紧时） ----
-        # 优化：跳过不必要的二次布局
-        # - START/CENTER/END 对齐：子组件交叉轴尺寸不变，无需重布局
-        # - STRETCH 对齐但 tight_cross >= available_cross：约束未收紧，无需重布局
-        # - 仅当 STRETCH 且约束收紧时才重布局（子组件主轴尺寸可能依赖交叉轴，如 Text 换行）
+        # ---- Phase 2: 重布局非 flex 子组件（已知交叉轴最大值后收紧约束） ----
+        # 所有非 flex 子组件在已知交叉轴最大值后重新布局，这使得
+        # Divider/VerticalDivider 等组件可以填满交叉轴（Flutter 两阶段布局策略）。
+        # - STRETCH 对齐：收紧约束（cross_min = tight_cross），子组件强制填满交叉轴
+        # - 其他对齐：仅限制最大交叉轴（cross_min = 0），子组件可保持自然尺寸
         tight_cross = max_child_cross
-        need_phase3 = (
-            self._cross_axis_align == CrossAxisAlignment.STRETCH
-            and tight_cross < available_cross
-        )
-        if need_phase3:
+        need_phase2 = tight_cross < available_cross
+        if need_phase2:
             for i in range(len(self._children)):
                 if child_sizes[i] is not None and not self._is_flexible(self._children[i]):
                     child = self._children[i]
+                    cross_min = tight_cross if self._cross_axis_align == CrossAxisAlignment.STRETCH else 0
                     child_constraints = self._make_constraints(
                         main_min=0, main_max=INF,
-                        cross_min=tight_cross, cross_max=tight_cross,
+                        cross_min=cross_min, cross_max=tight_cross,
                     )
                     w, h = child.layout(child_constraints)
                     child_main, child_cross = self._to_main_cross(w, h)
