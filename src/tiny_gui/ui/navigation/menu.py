@@ -587,7 +587,7 @@ class Menu(Component):
                 elif depth > 0:
                     label_x += DesignTokens.typography.FONT_SIZE_BASE + 8
                 label_rect = Rect(label_x, iy + (item_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
-                                  self.width - label_x - 20, DesignTokens.typography.FONT_SIZE_BASE)
+                                  self.x + self.width - label_x - 20, DesignTokens.typography.FONT_SIZE_BASE)
                 context.draw_text(item.label, label_rect, use_font, Color.from_tuple(text_rgb))
 
                 if item.children and self._mode == MenuMode.INLINE:
