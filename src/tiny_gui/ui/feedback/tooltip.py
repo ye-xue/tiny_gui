@@ -12,6 +12,17 @@ from ...theme import DesignTokens
 from ..enums import TooltipPosition
 
 
+class _TooltipOverlay(Component):
+    """Overlay 组件，用于在 z-index 层级渲染 Tooltip 气泡"""
+    def __init__(self, tooltip: 'Tooltip'):
+        super().__init__()
+        self._tooltip = tooltip
+
+    def render(self, context: IGraphicsContext):
+        if self._tooltip._visible_tooltip and self._tooltip._content:
+            self._tooltip._render_tooltip(context)
+
+
 class Tooltip(Component):
     """
     文字提示组件
@@ -22,12 +33,20 @@ class Tooltip(Component):
     - 支持自定义内容
     - 自动调整位置避免溢出
     - 支持自定义延迟时间
+    - 支持手动 show/hide 模式（用于 Chart 等场景）
+    - 支持指定箭头目标位置
+    - 支持自动获取最大 z-index
 
     用法：
+        # 自动模式（鼠标悬停显示）
         Tooltip(
             content="这是一段提示文字",
             child=Text(text="悬停查看")
         )
+
+        # 手动模式
+        tooltip = Tooltip(content="提示内容")
+        tooltip.show(x=100, y=200, arrow_target_x=150, arrow_target_y=200)
 
     """
 
@@ -70,18 +89,20 @@ class Tooltip(Component):
         text_color: str = None,
         font_size: int = DEFAULT_FONT_SIZE,
         padding: int = DEFAULT_PADDING,
+        auto_max_zindex: bool = False,
         **kwargs
     ):
         """
         Args:
             content: 提示文字内容
-            child: 触发提示的子组件
+            child: 触发提示的子组件（None 则为手动模式）
             position: 提示框位置，可选值 TOP/BOTTOM/LEFT/RIGHT
             delay: 悬停延迟显示时间（秒）
             color: 提示框背景色，None 使用默认值
             text_color: 提示文字颜色，None 使用默认值
             font_size: 字体大小
             padding: 内边距
+            auto_max_zindex: 是否自动获取当前最大 z-index + 1 注册（确保在最顶层）
         """
         super().__init__(**kwargs)
 
@@ -102,12 +123,17 @@ class Tooltip(Component):
         self._max_width = 300
         self._show_timer_id = None
 
+        self._overlay = None
+        self._arrow_target_x = None
+        self._arrow_target_y = None
+        self._auto_max_zindex = auto_max_zindex
+
         if self._child:
             self._child.parent = self
             self._children.append(self._child)
 
-        self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
-        self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
+            self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
+            self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
 
     @property
     def bg_color(self) -> Optional[str]:
@@ -157,7 +183,60 @@ class Tooltip(Component):
             return self._text_color
         return '#ffffff'
 
+    def show(self, x: float = None, y: float = None):
+        """手动显示 Tooltip
 
+        Args:
+            x: 箭头指向的目标 X 坐标（窗口绝对坐标）
+            y: 箭头指向的目标 Y 坐标（窗口绝对坐标）
+        """
+        if self._visible_tooltip:
+            return
+
+        self._visible_tooltip = True
+        self._arrow_target_x = x
+        self._arrow_target_y = y
+
+        self._measure_tooltip()
+
+        root = self.get_root_window()
+        if root:
+            if self._overlay is None:
+                self._overlay = _TooltipOverlay(self)
+
+            if self._auto_max_zindex:
+                max_z = root.zindex_manager.get_max_zindex()
+                root.zindex_manager.register_component(self._overlay, z_index=max_z + 1)
+            else:
+                root.zindex_manager.register_component(self._overlay, layer_name='tooltip')
+
+        self.request_repaint()
+
+    def hide(self):
+        """手动隐藏 Tooltip"""
+        if not self._visible_tooltip:
+            return
+
+        self._visible_tooltip = False
+        self._arrow_target_x = None
+        self._arrow_target_y = None
+
+        root = self.get_root_window()
+        if root and self._overlay is not None:
+            root.zindex_manager.unregister_component(self._overlay)
+
+        self.request_repaint()
+
+    def close(self):
+        self.hide()
+
+    def unmount(self):
+        if self._overlay is not None:
+            root = self.get_root_window()
+            if root:
+                root.zindex_manager.unregister_component(self._overlay)
+            self._overlay = None
+        super().unmount()
 
     def _handle_mouse_enter(self, event):
         self._hover_start_time = time.time()
@@ -223,23 +302,36 @@ class Tooltip(Component):
         return lines if lines else [""]
 
     def _measure_tooltip(self):
-        char_count = len(self._content)
-        chinese_chars = sum(1 for c in self._content if '\u4e00' <= c <= '\u9fff')
-        other_chars = char_count - chinese_chars
-        single_line_width = chinese_chars * self._font_size + other_chars * (self._font_size * 0.6) + self._tooltip_padding * 2
-
+        padding = self._tooltip_padding
+        font_size = self._font_size
         max_tw = self._max_width
+        content_width = max_tw - padding * 2
 
-        if single_line_width <= max_tw:
-            self._tooltip_width = single_line_width
-            self._tooltip_height = self._font_size + self._tooltip_padding * 2
-            self._tooltip_lines = [self._content]
-        else:
-            content_width = max_tw - self._tooltip_padding * 2
-            self._tooltip_lines = self._wrap_text(self._content, content_width, self._font_size)
-            self._tooltip_width = max_tw
-            line_height = self._font_size + 4
-            self._tooltip_height = len(self._tooltip_lines) * line_height + self._tooltip_padding * 2
+        raw_segments = self._content.split('\n')
+        all_lines = []
+        max_line_width = 0.0
+
+        for segment in raw_segments:
+            chinese_chars = sum(1 for c in segment if '\u4e00' <= c <= '\u9fff')
+            other_chars = len(segment) - chinese_chars
+            segment_width = chinese_chars * font_size + other_chars * (font_size * 0.6)
+
+            if segment_width <= content_width:
+                all_lines.append(segment)
+                max_line_width = max(max_line_width, segment_width)
+            else:
+                wrapped = self._wrap_text(segment, content_width, font_size)
+                all_lines.extend(wrapped)
+                for wl in wrapped:
+                    wl_chinese = sum(1 for c in wl if '\u4e00' <= c <= '\u9fff')
+                    wl_other = len(wl) - wl_chinese
+                    wl_width = wl_chinese * font_size + wl_other * (font_size * 0.6)
+                    max_line_width = max(max_line_width, wl_width)
+
+        self._tooltip_lines = all_lines if all_lines else ['']
+        self._tooltip_width = max_line_width + padding * 2
+        line_height = font_size + 4
+        self._tooltip_height = len(all_lines) * line_height + padding * 2
 
     def get_preferred_size(self) -> Tuple[float, float]:
         if self._child:
@@ -267,28 +359,48 @@ class Tooltip(Component):
         if self._child and self._child.visible:
             self._child.render(context)
 
-        if self._visible_tooltip and self._content:
+        if self._overlay is None and self._visible_tooltip and self._content:
             self._render_tooltip(context)
+
+    def _get_arrow_target(self):
+        """获取箭头目标点坐标"""
+        if self._arrow_target_x is not None and self._arrow_target_y is not None:
+            return (self._arrow_target_x, self._arrow_target_y)
+
+        if self._child:
+            abs_x, abs_y = self.get_absolute_position()
+            child_cx = abs_x + self.width / 2
+            child_cy = abs_y + self.height / 2
+            if self._position == TooltipPosition.TOP:
+                return (child_cx, abs_y)
+            elif self._position == TooltipPosition.BOTTOM:
+                return (child_cx, abs_y + self.height)
+            elif self._position == TooltipPosition.LEFT:
+                return (abs_x, child_cy)
+            else:
+                return (abs_x + self.width, child_cy)
+
+        return (0, 0)
 
     def _render_tooltip(self, context: IGraphicsContext):
         tw = self._tooltip_width
         th = self._tooltip_height
         gap = 6
 
-        abs_x, abs_y = self.get_absolute_position()
+        arrow_tip_x, arrow_tip_y = self._get_arrow_target()
 
         if self._position == TooltipPosition.TOP:
-            tx = abs_x + (self.width - tw) / 2
-            ty = abs_y - th - gap
+            tx = arrow_tip_x - tw / 2
+            ty = arrow_tip_y - th - gap
         elif self._position == TooltipPosition.BOTTOM:
-            tx = abs_x + (self.width - tw) / 2
-            ty = abs_y + self.height + gap
+            tx = arrow_tip_x - tw / 2
+            ty = arrow_tip_y + gap
         elif self._position == TooltipPosition.LEFT:
-            tx = abs_x - tw - gap
-            ty = abs_y + (self.height - th) / 2
+            tx = arrow_tip_x - tw - gap
+            ty = arrow_tip_y - th / 2
         else:
-            tx = abs_x + self.width + gap
-            ty = abs_y + (self.height - th) / 2
+            tx = arrow_tip_x + gap
+            ty = arrow_tip_y - th / 2
 
         root = self.get_root_window()
         if root:
@@ -302,17 +414,15 @@ class Tooltip(Component):
         text_rgb = DesignTokens.colors.to_rgb(self.effective_text_color)
 
         arrow_size = 6
-        child_cx = abs_x + self.width / 2
-        child_cy = abs_y + self.height / 2
         radius = 4
 
         path = context.create_path()
 
         if self._position == TooltipPosition.TOP:
-            tip_x = child_cx
+            tip_x = arrow_tip_x
             tip_x = max(tx + arrow_size, min(tip_x, tx + tw - arrow_size))
             path.move_to(tip_x - arrow_size, ty + th)
-            path.line_to(tip_x, abs_y)
+            path.line_to(tip_x, arrow_tip_y)
             path.line_to(tip_x + arrow_size, ty + th)
             path.line_to(tx + tw - radius, ty + th)
             path.arc_to(Rect(tx + tw - radius * 2, ty + th - radius * 2, radius * 2, radius * 2), 90, -90)
@@ -323,10 +433,10 @@ class Tooltip(Component):
             path.line_to(tx, ty + th)
             path.line_to(tip_x - arrow_size, ty + th)
         elif self._position == TooltipPosition.BOTTOM:
-            tip_x = child_cx
+            tip_x = arrow_tip_x
             tip_x = max(tx + arrow_size, min(tip_x, tx + tw - arrow_size))
             path.move_to(tip_x - arrow_size, ty)
-            path.line_to(tip_x, abs_y + self.height)
+            path.line_to(tip_x, arrow_tip_y)
             path.line_to(tip_x + arrow_size, ty)
             path.line_to(tx + tw - radius, ty)
             path.arc_to(Rect(tx + tw - radius * 2, ty, radius * 2, radius * 2), 270, 90)
@@ -338,10 +448,10 @@ class Tooltip(Component):
             path.arc_to(Rect(tx, ty, radius * 2, radius * 2), 180, 90)
             path.line_to(tip_x - arrow_size, ty)
         elif self._position == TooltipPosition.LEFT:
-            tip_y = child_cy
+            tip_y = arrow_tip_y
             tip_y = max(ty + arrow_size, min(tip_y, ty + th - arrow_size))
             path.move_to(tx + tw, tip_y - arrow_size)
-            path.line_to(abs_x, tip_y)
+            path.line_to(arrow_tip_x, tip_y)
             path.line_to(tx + tw, tip_y + arrow_size)
             path.line_to(tx + tw, ty + th - radius)
             path.arc_to(Rect(tx + tw - radius * 2, ty + th - radius * 2, radius * 2, radius * 2), 0, 90)
@@ -352,11 +462,11 @@ class Tooltip(Component):
             path.line_to(tx + tw - radius, ty)
             path.arc_to(Rect(tx + tw - radius * 2, ty, radius * 2, radius * 2), 270, 90)
             path.line_to(tx + tw, tip_y - arrow_size)
-        else:  # RIGHT
-            tip_y = child_cy
+        else:
+            tip_y = arrow_tip_y
             tip_y = max(ty + arrow_size, min(tip_y, ty + th - arrow_size))
             path.move_to(tx, tip_y - arrow_size)
-            path.line_to(abs_x + self.width, tip_y)
+            path.line_to(arrow_tip_x, tip_y)
             path.line_to(tx, tip_y + arrow_size)
             path.line_to(tx, ty + th - radius)
             path.arc_to(Rect(tx, ty + th - radius * 2, radius * 2, radius * 2), 180, -90)
