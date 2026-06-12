@@ -218,7 +218,7 @@ class Carousel(Component):
             self._last_auto_time = time.time() * 1000
             if self._on_change:
                 self._on_change(new_idx)
-            self.request_repaint()
+            self.request_layout()
 
     def next(self):
         n = len(self._items)
