@@ -429,11 +429,35 @@ class IGraphicsContext(ABC):
     @abstractmethod
     def scale(self, sx: float, sy: float):
         """缩放坐标系
-        
+
         Args:
             sx: X方向缩放比例（1.0为原始大小）
             sy: Y方向缩放比例（1.0为原始大小）
-            
+
+        Note:
+            应与 save/restore 配合使用
+        """
+        pass
+
+    @abstractmethod
+    def set_transform(self, a: float, b: float, c: float, d: float, e: float, f: float):
+        """直接设置 2D 仿射变换矩阵
+
+        矩阵格式（SVG/D2D 3x2 仿射矩阵）：
+            | a  c  e |
+            | b  d  f |
+            | 0  0  1 |
+
+        点变换：x' = a*x + c*y + e, y' = b*x + d*y + f
+
+        Args:
+            a: 水平缩放/旋转
+            b: 垂直倾斜/旋转
+            c: 水平倾斜/旋转
+            d: 垂直缩放/旋转
+            e: 水平平移
+            f: 垂直平移
+
         Note:
             应与 save/restore 配合使用
         """

@@ -1,0 +1,975 @@
+"""
+Svg SVG 组件
+支持完整 SVG 渲染，可独立使用或作为 Icon 的子组件
+"""
+
+import math
+import re
+import logging
+from typing import Optional, Tuple, List
+from ..core import Component, BoxConstraints
+from ...platform.rendering import IGraphicsContext, Rect, Color
+from ...theme import DesignTokens
+
+
+class Svg(Component):
+    """
+    SVG 渲染组件
+
+    特性：
+    - 支持标准 SVG 内容，自动解析 viewBox、path 数据及 stroke 属性
+    - 支持丰富的 SVG 命令：M/m, L/l, H/h, V/v, C/c, S/s, Q/q, T/t, A/a, Z/z
+    - 支持每个路径独立的 fill/stroke/stroke-width 样式（从 <g> 或 <path> 继承）
+    - SVG 路径在构造阶段预解析为命令缓存，渲染时直接回放，避免重复解析
+    - 支持自定义颜色（作为默认填充/描边色）
+    - 支持位图缓存，避免重复解析和绘制
+    - 支持长方形 viewBox，首选尺寸为 viewBox 的宽高
+
+    用法：
+        # 独立使用（首选尺寸 = viewBox 尺寸）
+        Svg(svg='<svg viewBox="64 64 896 896"><path d="M946.5..."/></svg>', color="#333333")
+
+        # 使用 SizedBox 限制大小
+        SizedBox(width=24, height=24, child=Svg(svg='...'))
+
+        # 作为 Icon 子组件
+        Icon(size=24, color="#333333", children=[
+            Svg(svg='<svg viewBox="64 64 896 896"><path d="M946.5..."/></svg>')
+        ])
+    """
+
+    _EPSILON = 1e-10
+    DEFAULT_VIEW_BOX = 24.0
+
+    def __init__(
+        self,
+        svg: str = "",
+        color: str = DesignTokens.colors.text_regular,
+        **kwargs
+    ):
+        """
+        Args:
+            svg: SVG 内容字符串
+            color: SVG 填充/描边颜色（当路径未指定样式时使用）
+        """
+        super().__init__(**kwargs)
+
+        self.svg = svg
+        self.color = color
+
+    @property
+    def svg(self) -> str:
+        return self._svg if hasattr(self, '_svg') else ""
+
+    @svg.setter
+    def svg(self, value):
+        self._svg = value
+        if value:
+            parsed = Svg._parse_svg(value)
+            self._path_data = parsed["path_data"]  # List[dict] with per-path styles
+            self._view_box_width = parsed["view_box_width"]
+            self._view_box_height = parsed["view_box_height"]
+            self._view_box_x = parsed["view_box_x"]
+            self._view_box_y = parsed["view_box_y"]
+            # 全局默认值（向后兼容）
+            self._stroke_width = parsed["stroke_width"]
+            self._stroke_linecap = parsed["stroke_linecap"] or "round"
+            self._stroke_linejoin = parsed["stroke_linejoin"] or "round"
+        else:
+            self._path_data = []
+            self._view_box_width = Svg.DEFAULT_VIEW_BOX
+            self._view_box_height = Svg.DEFAULT_VIEW_BOX
+            self._view_box_x = 0.0
+            self._view_box_y = 0.0
+            self._stroke_width = None
+            self._stroke_linecap = "round"
+            self._stroke_linejoin = "round"
+        # 清除预解析缓存
+        self._preparsed_cache = None
+        self.request_repaint()
+
+    @property
+    def color(self) -> str:
+        return self._color
+
+    @color.setter
+    def color(self, value):
+        if getattr(self, '_color', None) != value:
+            self._color = value
+            self.request_repaint()
+
+    @property
+    def paths(self) -> List[str]:
+        """返回所有路径的 d 属性"""
+        return [p["d"] for p in self._path_data]
+
+    @property
+    def view_box_width(self) -> float:
+        return self._view_box_width
+
+    @property
+    def view_box_height(self) -> float:
+        return self._view_box_height
+
+    @property
+    def view_box_size(self) -> float:
+        """向后兼容：返回 viewBox 宽度（正方形时等效）"""
+        return self._view_box_width
+
+    @property
+    def view_box_x(self) -> float:
+        return self._view_box_x
+
+    @property
+    def view_box_y(self) -> float:
+        return self._view_box_y
+
+    def get_preferred_size(self) -> Tuple[float, float]:
+        return (self._view_box_width, self._view_box_height)
+
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        w = max(constraints.min_width, min(self._view_box_width, constraints.max_width))
+        h = max(constraints.min_height, min(self._view_box_height, constraints.max_height))
+        self.width = w
+        self.height = h
+        return (w, h)
+
+    def render(self, context: IGraphicsContext):
+        if not self._path_data:
+            return
+        self._render_paths(context)
+
+    def _cache_id(self) -> tuple:
+        return ('svg_bmp', hash(self._svg), self.width, self.height, self._color)
+
+    def _resolve_color(self, color_str: Optional[str], default_color: Color) -> Optional[Color]:
+        """解析颜色字符串为 Color 对象，None 表示使用默认色"""
+        if color_str is None:
+            return default_color
+        if color_str.lower() == 'none':
+            return None
+        try:
+            rgb = DesignTokens.colors.to_rgb(color_str)
+            return Color.from_tuple(rgb)
+        except Exception:
+            return default_color
+
+    def _render_paths(self, context: IGraphicsContext):
+        cache_id = self._cache_id()
+        rect = Rect(self.x, self.y, self.width, self.height)
+
+        if context.draw_bitmap_cache(cache_id, rect):
+            return
+
+        parsed_paths = self._preparse_paths()
+
+        widget = self
+
+        # 默认颜色
+        default_rgb = DesignTokens.colors.to_rgb(self._color)
+        default_color = Color.from_tuple(default_rgb)
+
+        def _draw_to_cache(ctx: IGraphicsContext):
+            scale_x = widget.width / widget._view_box_width
+            scale_y = widget.height / widget._view_box_height
+            for i, commands in enumerate(parsed_paths):
+                if not commands:
+                    continue
+                path_info = widget._path_data[i] if i < len(widget._path_data) else {}
+                path_obj = ctx.create_path()
+                Svg._replay_commands(path_obj, commands)
+
+                # 解析每个路径的样式
+                # fill 默认使用 color 参数（图标着色），stroke 默认为 None（SVG 规范默认 stroke="none"）
+                # stroke-width 默认 1（SVG 规范），仅当无 stroke 时不绘制描边
+                # SVG 中 stroke-width 在元素本地坐标系中，需乘以 transform 缩放因子
+                # 纯描边路径（fill=none）的亚像素描边会产生抗锯齿伪影，钳位到最小 1px
+                fill_color = widget._resolve_color(path_info.get("fill"), default_color)
+                stroke_color = widget._resolve_color(path_info.get("stroke"), None)
+                is_stroke_only = fill_color is None and stroke_color is not None
+                transforms = path_info.get("transforms", [])
+                transform_scale = Svg._compute_transform_scale(transforms)
+                # 描边宽度使用 scale_x 和 scale_y 的均值
+                effective_scale = ((scale_x + scale_y) / 2) * transform_scale
+                sw = path_info.get("stroke_width")
+                if sw is not None:
+                    stroke = sw * effective_scale
+                elif widget._stroke_width is not None:
+                    stroke = widget._stroke_width * effective_scale
+                elif stroke_color is not None:
+                    stroke = 1.0 * effective_scale  # SVG 规范默认 stroke-width=1
+                else:
+                    stroke = 0
+                if is_stroke_only and stroke < 1.0:
+                    stroke = 1.0
+                linecap = path_info.get("stroke_linecap") or widget._stroke_linecap
+                linejoin = path_info.get("stroke_linejoin") or widget._stroke_linejoin
+
+                ctx.save()
+                if scale_x != 1.0 or scale_y != 1.0:
+                    ctx.scale(scale_x, scale_y)
+                if widget._view_box_x != 0 or widget._view_box_y != 0:
+                    ctx.translate(-widget._view_box_x, -widget._view_box_y)
+                # 应用路径的 transform（从外到内）
+                for tf_str in transforms:
+                    Svg._apply_transform(ctx, tf_str)
+                ctx.draw_path(path_obj, fill_color=fill_color, border_color=stroke_color,
+                              border_width=stroke, linecap=linecap, linejoin=linejoin)
+                ctx.restore()
+                path_obj.dispose()
+
+        if context.create_bitmap_cache(cache_id, self.width, self.height, _draw_to_cache):
+            context.draw_bitmap_cache(cache_id, rect)
+        else:
+            self._render_paths_direct(context, parsed_paths, default_color)
+
+    def _render_paths_direct(self, context: IGraphicsContext, parsed_paths: List[List[Tuple]],
+                             default_color: Color):
+        scale_x = self.width / self._view_box_width
+        scale_y = self.height / self._view_box_height
+        for i, commands in enumerate(parsed_paths):
+            if not commands:
+                continue
+            path_info = self._path_data[i] if i < len(self._path_data) else {}
+            path_obj = context.create_path()
+            Svg._replay_commands(path_obj, commands)
+
+            fill_color = self._resolve_color(path_info.get("fill"), default_color)
+            stroke_color = self._resolve_color(path_info.get("stroke"), None)
+            is_stroke_only = fill_color is None and stroke_color is not None
+            transforms = path_info.get("transforms", [])
+            transform_scale = Svg._compute_transform_scale(transforms)
+            effective_scale = ((scale_x + scale_y) / 2) * transform_scale
+            sw = path_info.get("stroke_width")
+            if sw is not None:
+                stroke = sw * effective_scale
+            elif self._stroke_width is not None:
+                stroke = self._stroke_width * effective_scale
+            elif stroke_color is not None:
+                stroke = 1.0 * effective_scale  # SVG 规范默认 stroke-width=1
+            else:
+                stroke = 0
+            if is_stroke_only and stroke < 1.0:
+                stroke = 1.0
+            linecap = path_info.get("stroke_linecap") or self._stroke_linecap
+            linejoin = path_info.get("stroke_linejoin") or self._stroke_linejoin
+
+            context.save()
+            context.translate(self.x, self.y)
+            if scale_x != 1.0 or scale_y != 1.0:
+                context.scale(scale_x, scale_y)
+            if self._view_box_x != 0 or self._view_box_y != 0:
+                context.translate(-self._view_box_x, -self._view_box_y)
+            # 应用路径的 transform（从外到内）
+            for tf_str in transforms:
+                Svg._apply_transform(context, tf_str)
+            context.draw_path(path_obj, fill_color=fill_color, border_color=stroke_color,
+                              border_width=stroke, linecap=linecap, linejoin=linejoin)
+            context.restore()
+            path_obj.dispose()
+
+    # ==================== SVG 解析 ====================
+
+    @staticmethod
+    def _parse_style_attr(style_str: str) -> dict:
+        """解析 SVG style 属性字符串为字典"""
+        result = {}
+        if not style_str:
+            return result
+        for part in style_str.split(';'):
+            part = part.strip()
+            if ':' in part:
+                key, val = part.split(':', 1)
+                key = key.strip().lower()
+                val = val.strip()
+                if key == 'fill':
+                    result['fill'] = val
+                elif key == 'stroke':
+                    result['stroke'] = val
+                elif key == 'stroke-width':
+                    try:
+                        result['stroke_width'] = float(val)
+                    except ValueError:
+                        pass
+                elif key == 'stroke-linecap':
+                    result['stroke_linecap'] = val
+                elif key == 'stroke-linejoin':
+                    result['stroke_linejoin'] = val
+        return result
+
+    @staticmethod
+    def _apply_transform(ctx: IGraphicsContext, transform_str: str):
+        """解析并应用 SVG transform 属性到渲染上下文
+
+        支持多重变换（空格分隔），按 SVG 规范从左到右依次应用。
+        matrix() 使用底层 set_transform 直接设置矩阵，避免近似分解。
+        """
+        transform_str = transform_str.strip()
+
+        # 按变换函数拆分，支持多重变换如 "translate(10) scale(2) rotate(45)"
+        # 匹配所有变换函数调用
+        transforms = re.findall(
+            r'(matrix|translate|scale|rotate|skewX|skewY)\s*\(\s*([^)]+)\)',
+            transform_str
+        )
+
+        for func_name, args_str in transforms:
+            vals = [float(v.strip()) for v in args_str.split(',')]
+
+            if func_name == 'matrix' and len(vals) == 6:
+                a, b, c, d, e, f = vals
+                ctx.set_transform(a, b, c, d, e, f)
+
+            elif func_name == 'translate':
+                tx = vals[0] if len(vals) > 0 else 0.0
+                ty = vals[1] if len(vals) > 1 else 0.0
+                ctx.translate(tx, ty)
+
+            elif func_name == 'scale':
+                sx = vals[0] if len(vals) > 0 else 1.0
+                sy = vals[1] if len(vals) > 1 else sx
+                ctx.scale(sx, sy)
+
+            elif func_name == 'rotate':
+                angle = vals[0] if len(vals) > 0 else 0.0
+                cx = vals[1] if len(vals) > 1 else 0.0
+                cy = vals[2] if len(vals) > 2 else 0.0
+                if cx != 0 or cy != 0:
+                    ctx.translate(cx, cy)
+                    ctx.rotate(angle)
+                    ctx.translate(-cx, -cy)
+                else:
+                    ctx.rotate(angle)
+
+            elif func_name == 'skewX':
+                angle = vals[0] if len(vals) > 0 else 0.0
+                # skewX(angle): 等效于 matrix(1, 0, tan(angle), 1, 0, 0)
+                import math as _math
+                t = _math.tan(_math.radians(angle))
+                ctx.set_transform(1, 0, t, 1, 0, 0)
+
+            elif func_name == 'skewY':
+                angle = vals[0] if len(vals) > 0 else 0.0
+                # skewY(angle): 等效于 matrix(1, tan(angle), 0, 1, 0, 0)
+                import math as _math
+                t = _math.tan(_math.radians(angle))
+                ctx.set_transform(1, t, 0, 1, 0, 0)
+
+    @staticmethod
+    def _compute_transform_scale(transforms: list) -> float:
+        """计算变换列表的累积缩放因子（用于修正描边宽度）
+
+        SVG 中 stroke-width 是在元素本地坐标系中定义的，
+        经过 transform 变换后描边也应相应缩放。
+        但 D2D 的 draw_geometry 的 stroke width 是屏幕像素，不受当前变换影响，
+        所以需要手动计算变换的缩放因子来修正描边宽度。
+        """
+        ts = 1.0
+        for tf_str in transforms:
+            if not tf_str:
+                continue
+            tf_str = tf_str.strip()
+            tfs = re.findall(
+                r'(matrix|translate|scale|rotate|skewX|skewY)\s*\(\s*([^)]+)\)',
+                tf_str
+            )
+            for func_name, args_str in tfs:
+                vals = [float(v.strip()) for v in args_str.split(',')]
+                if func_name == 'matrix' and len(vals) >= 4:
+                    a, b, c, d = vals[0], vals[1], vals[2], vals[3]
+                    # 矩阵的缩放因子 = 行向量的模长均值
+                    sx = math.sqrt(a * a + b * b)
+                    sy = math.sqrt(c * c + d * d)
+                    ts *= (sx + sy) / 2
+                elif func_name == 'scale':
+                    sx = vals[0] if len(vals) > 0 else 1.0
+                    sy = vals[1] if len(vals) > 1 else sx
+                    ts *= (abs(sx) + abs(sy)) / 2
+                # translate, rotate, skewX, skewY 不影响缩放因子
+        return ts
+
+    @staticmethod
+    def _parse_svg(svg_content: str) -> dict:
+        path_data: List[dict] = []
+        view_box_width = Svg.DEFAULT_VIEW_BOX
+        view_box_height = Svg.DEFAULT_VIEW_BOX
+        view_box_x = 0.0
+        view_box_y = 0.0
+        stroke_width = None
+        stroke_linecap = None
+        stroke_linejoin = None
+
+        # 解析 viewBox
+        vb_match = re.search(r'viewBox\s*=\s*"([^"]+)"', svg_content)
+        if not vb_match:
+            vb_match = re.search(r"viewBox\s*=\s*'([^']+)'", svg_content)
+        if vb_match:
+            parts = vb_match.group(1).strip().split()
+            if len(parts) == 4:
+                view_box_x = float(parts[0])
+                view_box_y = float(parts[1])
+                view_box_width = float(parts[2])
+                view_box_height = float(parts[3])
+
+        # 解析全局 stroke 属性（向后兼容）
+        sw_match = re.search(r'<svg[^>]*?stroke-width\s*=\s*"([^"]+)"', svg_content)
+        if not sw_match:
+            sw_match = re.search(r"<svg[^>]*?stroke-width\s*=\s*'([^']+)'", svg_content)
+        if not sw_match:
+            sw_match = re.search(r'<path[^>]*?stroke-width\s*=\s*"([^"]+)"', svg_content)
+        if not sw_match:
+            sw_match = re.search(r"<path[^>]*?stroke-width\s*=\s*'([^']+)'", svg_content)
+        if sw_match:
+            stroke_width = float(sw_match.group(1))
+
+        slc_match = re.search(r'<svg[^>]*?stroke-linecap\s*=\s*"([^"]+)"', svg_content)
+        if not slc_match:
+            slc_match = re.search(r"<svg[^>]*?stroke-linecap\s*=\s*'([^']+)'", svg_content)
+        if not slc_match:
+            slc_match = re.search(r'<path[^>]*?stroke-linecap\s*=\s*"([^"]+)"', svg_content)
+        if not slc_match:
+            slc_match = re.search(r"<path[^>]*?stroke-linecap\s*=\s*'([^']+)'", svg_content)
+        if slc_match:
+            stroke_linecap = slc_match.group(1)
+
+        slj_match = re.search(r'<svg[^>]*?stroke-linejoin\s*=\s*"([^"]+)"', svg_content)
+        if not slj_match:
+            slj_match = re.search(r"<svg[^>]*?stroke-linejoin\s*=\s*'([^']+)'", svg_content)
+        if not slj_match:
+            slj_match = re.search(r'<path[^>]*?stroke-linejoin\s*=\s*"([^"]+)"', svg_content)
+        if not slj_match:
+            slj_match = re.search(r"<path[^>]*?stroke-linejoin\s*=\s*'([^']+)'", svg_content)
+        if slj_match:
+            stroke_linejoin = slj_match.group(1)
+
+        # 解析每个 <path> 的样式，包括继承父级 <g> 的样式
+        # 策略：按顺序扫描，维护当前样式栈和变换栈
+        parent_styles = []  # 样式栈
+        parent_transforms = []  # 变换栈
+
+        # 扫描所有开始标签和结束标签
+        tag_pattern = re.compile(
+            r'<(g|path)\s([^>]*?)(/?)>|</(g|path)\s*>',
+            re.IGNORECASE
+        )
+
+        for match in tag_pattern.finditer(svg_content):
+            tag_name = match.group(1)
+            attrs_str = match.group(2)
+            self_closing = match.group(3)
+            close_tag = match.group(4)
+
+            if close_tag and close_tag.lower() == 'g':
+                # </g> - 弹出样式栈和变换栈
+                if parent_styles:
+                    parent_styles.pop()
+                if parent_transforms:
+                    parent_transforms.pop()
+                continue
+
+            if tag_name is None:
+                continue
+
+            tag_name = tag_name.lower()
+
+            # 解析当前标签的样式
+            current_style = {}
+
+            # 解析 style 属性
+            style_match = re.search(r'style\s*=\s*"([^"]+)"', attrs_str)
+            if not style_match:
+                style_match = re.search(r"style\s*=\s*'([^']+)'", attrs_str)
+            if style_match:
+                current_style = Svg._parse_style_attr(style_match.group(1))
+
+            # 解析直接属性（fill, stroke, stroke-width 等）
+            fill_match = re.search(r'fill\s*=\s*"([^"]+)"', attrs_str)
+            if not fill_match:
+                fill_match = re.search(r"fill\s*=\s*'([^']+)'", attrs_str)
+            if fill_match:
+                current_style['fill'] = fill_match.group(1)
+
+            stroke_match = re.search(r'stroke\s*=\s*"([^"]+)"', attrs_str)
+            if not stroke_match:
+                stroke_match = re.search(r"stroke\s*=\s*'([^']+)'", attrs_str)
+            if stroke_match:
+                current_style['stroke'] = stroke_match.group(1)
+
+            sw_attr = re.search(r'stroke-width\s*=\s*"([^"]+)"', attrs_str)
+            if not sw_attr:
+                sw_attr = re.search(r"stroke-width\s*=\s*'([^']+)'", attrs_str)
+            if sw_attr:
+                try:
+                    current_style['stroke_width'] = float(sw_attr.group(1))
+                except ValueError:
+                    pass
+
+            slc_attr = re.search(r'stroke-linecap\s*=\s*"([^"]+)"', attrs_str)
+            if not slc_attr:
+                slc_attr = re.search(r"stroke-linecap\s*=\s*'([^']+)'", attrs_str)
+            if slc_attr:
+                current_style['stroke_linecap'] = slc_attr.group(1)
+
+            slj_attr = re.search(r'stroke-linejoin\s*=\s*"([^"]+)"', attrs_str)
+            if not slj_attr:
+                slj_attr = re.search(r"stroke-linejoin\s*=\s*'([^']+)'", attrs_str)
+            if slj_attr:
+                current_style['stroke_linejoin'] = slj_attr.group(1)
+
+            # 解析 transform 属性
+            transform_str = None
+            tf_match = re.search(r'transform\s*=\s*"([^"]+)"', attrs_str)
+            if not tf_match:
+                tf_match = re.search(r"transform\s*=\s*'([^']+)'", attrs_str)
+            if tf_match:
+                transform_str = tf_match.group(1)
+
+            if tag_name == 'g':
+                # <g> - 压入样式栈和变换栈
+                parent_styles.append(current_style)
+                parent_transforms.append(transform_str)
+                continue
+
+            if tag_name == 'path':
+                # 解析 d 属性（注意：需要匹配独立的 d= 而不是 id=）
+                d_match = re.search(r'(?:^|\s)d\s*=\s*"([^"]+)"', attrs_str)
+                if not d_match:
+                    d_match = re.search(r"(?:^|\s)d\s*=\s*'([^']+)'", attrs_str)
+                if not d_match:
+                    continue
+                d_value = d_match.group(1)
+
+                # 合并样式：父级样式 + 当前标签样式
+                merged = {}
+                for ps in parent_styles:
+                    merged.update(ps)
+                merged.update(current_style)
+
+                path_info = {"d": d_value}
+                if 'fill' in merged:
+                    path_info['fill'] = merged['fill']
+                if 'stroke' in merged:
+                    path_info['stroke'] = merged['stroke']
+                if 'stroke_width' in merged:
+                    path_info['stroke_width'] = merged['stroke_width']
+                if 'stroke_linecap' in merged:
+                    path_info['stroke_linecap'] = merged['stroke_linecap']
+                if 'stroke_linejoin' in merged:
+                    path_info['stroke_linejoin'] = merged['stroke_linejoin']
+
+                # 收集所有活跃的变换（从外到内）
+                active_transforms = [t for t in parent_transforms if t is not None]
+                if transform_str:
+                    active_transforms.append(transform_str)
+                if active_transforms:
+                    path_info['transforms'] = active_transforms
+
+                path_data.append(path_info)
+
+        # 如果没有通过标签扫描找到路径，回退到简单正则
+        if not path_data:
+            for d_match in re.finditer(r'<path\s[^>]*?d\s*=\s*"([^"]+)"', svg_content):
+                path_data.append({"d": d_match.group(1)})
+            if not path_data:
+                for d_match in re.finditer(r"<path\s[^>]*?d\s*=\s*'([^']+)'", svg_content):
+                    path_data.append({"d": d_match.group(1)})
+
+        return {
+            "path_data": path_data,
+            "view_box_width": view_box_width,
+            "view_box_height": view_box_height,
+            "view_box_x": view_box_x,
+            "view_box_y": view_box_y,
+            "stroke_width": stroke_width,
+            "stroke_linecap": stroke_linecap,
+            "stroke_linejoin": stroke_linejoin,
+        }
+
+    # ==================== 路径预解析 ====================
+
+    def _preparse_paths(self) -> List[List[Tuple]]:
+        if self._preparsed_cache is not None:
+            return self._preparsed_cache
+
+        parsed = []
+        for path_info in self._path_data:
+            path_data = path_info.get("d", "")
+            if not path_data.strip():
+                parsed.append([])
+                continue
+            parsed.append(self._preparse_commands(path_data))
+
+        self._preparsed_cache = parsed
+        return parsed
+
+    def _preparse_commands(self, data: str) -> List[Tuple]:
+        tokens = self._tokenize(data)
+        commands: List[Tuple] = []
+
+        cur_x = cur_y = 0.0
+        start_x = start_y = 0.0
+        last_ctrl_x = last_ctrl_y = 0.0
+        cmd = ''
+
+        i = 0
+        while i < len(tokens):
+            token = tokens[i]
+
+            if token.isalpha():
+                cmd = token
+                i += 1
+            elif not cmd:
+                i += 1
+                continue
+
+            if cmd == 'M' or cmd == 'm':
+                x = float(tokens[i])
+                y = float(tokens[i + 1])
+                i += 2
+                if cmd == 'm':
+                    x += cur_x
+                    y += cur_y
+                cur_x, cur_y = x, y
+                start_x, start_y = x, y
+                commands.append(('M', x, y))
+                cmd = 'L' if cmd == 'm' else 'M'
+                last_ctrl_x, last_ctrl_y = x, y
+
+            elif cmd == 'L' or cmd == 'l':
+                x = float(tokens[i])
+                y = float(tokens[i + 1])
+                i += 2
+                if cmd == 'l':
+                    x += cur_x
+                    y += cur_y
+                cur_x, cur_y = x, y
+                commands.append(('L', x, y))
+                last_ctrl_x, last_ctrl_y = x, y
+
+            elif cmd == 'H' or cmd == 'h':
+                x = float(tokens[i])
+                i += 1
+                if cmd == 'h':
+                    x += cur_x
+                cur_x = x
+                commands.append(('L', cur_x, cur_y))
+                last_ctrl_x, last_ctrl_y = cur_x, cur_y
+
+            elif cmd == 'V' or cmd == 'v':
+                y = float(tokens[i])
+                i += 1
+                if cmd == 'v':
+                    y += cur_y
+                cur_y = y
+                commands.append(('L', cur_x, cur_y))
+                last_ctrl_x, last_ctrl_y = cur_x, cur_y
+
+            elif cmd == 'C' or cmd == 'c':
+                cx1 = float(tokens[i])
+                cy1 = float(tokens[i + 1])
+                cx2 = float(tokens[i + 2])
+                cy2 = float(tokens[i + 3])
+                x = float(tokens[i + 4])
+                y = float(tokens[i + 5])
+                i += 6
+                if cmd == 'c':
+                    cx1 += cur_x
+                    cy1 += cur_y
+                    cx2 += cur_x
+                    cy2 += cur_y
+                    x += cur_x
+                    y += cur_y
+                commands.append(('C', cx1, cy1, cx2, cy2, x, y))
+                last_ctrl_x, last_ctrl_y = cx2, cy2
+                cur_x, cur_y = x, y
+
+            elif cmd == 'S' or cmd == 's':
+                cx2 = float(tokens[i])
+                cy2 = float(tokens[i + 1])
+                x = float(tokens[i + 2])
+                y = float(tokens[i + 3])
+                i += 4
+                if cmd == 's':
+                    cx2 += cur_x
+                    cy2 += cur_y
+                    x += cur_x
+                    y += cur_y
+                # 反射上一个控制点
+                if commands and commands[-1][0] in ('C', 'S'):
+                    last_cmd = commands[-1]
+                    cx1 = 2 * cur_x - last_ctrl_x
+                    cy1 = 2 * cur_y - last_ctrl_y
+                else:
+                    cx1, cy1 = cur_x, cur_y
+                commands.append(('C', cx1, cy1, cx2, cy2, x, y))
+                last_ctrl_x, last_ctrl_y = cx2, cy2
+                cur_x, cur_y = x, y
+
+            elif cmd == 'Q' or cmd == 'q':
+                qcx = float(tokens[i])
+                qcy = float(tokens[i + 1])
+                x = float(tokens[i + 2])
+                y = float(tokens[i + 3])
+                i += 4
+                if cmd == 'q':
+                    qcx += cur_x
+                    qcy += cur_y
+                    x += cur_x
+                    y += cur_y
+                # 二次贝塞尔转三次贝塞尔：cp1 = start + 2/3*(ctrl-start), cp2 = end + 2/3*(ctrl-end)
+                cx1 = cur_x + 2.0 / 3.0 * (qcx - cur_x)
+                cy1 = cur_y + 2.0 / 3.0 * (qcy - cur_y)
+                cx2 = x + 2.0 / 3.0 * (qcx - x)
+                cy2 = y + 2.0 / 3.0 * (qcy - y)
+                commands.append(('C', cx1, cy1, cx2, cy2, x, y))
+                last_ctrl_x, last_ctrl_y = qcx, qcy
+                cur_x, cur_y = x, y
+
+            elif cmd == 'T' or cmd == 't':
+                x = float(tokens[i])
+                y = float(tokens[i + 1])
+                i += 2
+                if cmd == 't':
+                    x += cur_x
+                    y += cur_y
+                # 反射上一个控制点
+                if commands and commands[-1][0] in ('C',):
+                    qcx = 2 * cur_x - last_ctrl_x
+                    qcy = 2 * cur_y - last_ctrl_y
+                else:
+                    qcx, qcy = cur_x, cur_y
+                # 二次贝塞尔转三次贝塞尔
+                cx1 = cur_x + 2.0 / 3.0 * (qcx - cur_x)
+                cy1 = cur_y + 2.0 / 3.0 * (qcy - cur_y)
+                cx2 = x + 2.0 / 3.0 * (qcx - x)
+                cy2 = y + 2.0 / 3.0 * (qcy - y)
+                commands.append(('C', cx1, cy1, cx2, cy2, x, y))
+                last_ctrl_x, last_ctrl_y = qcx, qcy
+                cur_x, cur_y = x, y
+
+            elif cmd == 'A' or cmd == 'a':
+                rx = float(tokens[i])
+                ry = float(tokens[i + 1])
+                x_axis_rotation = float(tokens[i + 2])
+                large_arc_flag = int(tokens[i + 3])
+                sweep_flag = int(tokens[i + 4])
+                x = float(tokens[i + 5])
+                y = float(tokens[i + 6])
+                i += 7
+                if cmd == 'a':
+                    x += cur_x
+                    y += cur_y
+                Svg._arc_to(
+                    commands, cur_x, cur_y, rx, ry, x_axis_rotation,
+                    large_arc_flag, sweep_flag, x, y
+                )
+                cur_x, cur_y = x, y
+                last_ctrl_x, last_ctrl_y = x, y
+
+            elif cmd == 'Z' or cmd == 'z':
+                commands.append(('Z',))
+                cur_x, cur_y = start_x, start_y
+                i += 1
+                cmd = ''
+
+            else:
+                i += 1
+
+        return commands
+
+    # ==================== 分词器 ====================
+
+    @staticmethod
+    def _tokenize(data: str) -> List[str]:
+        """将 SVG path d 属性字符串分词为命令和数值 token 列表
+
+        处理规则：
+        - 命令字母（M/L/C/A/Z 等）为独立 token
+        - 数值支持：整数、小数、科学计数法、前导正负号
+        - 连续数值之间无需分隔符（如 "1.5.5" → "1.5" ".5"）
+        - 逗号和空白为分隔符
+        """
+        if not data or not data.strip():
+            return []
+
+        tokens = []
+        i = 0
+        n = len(data)
+
+        while i < n:
+            c = data[i]
+
+            # 跳过空白和逗号
+            if c in ' ,\t\n\r':
+                i += 1
+                continue
+
+            # 命令字母
+            if c.isalpha():
+                tokens.append(c)
+                i += 1
+                continue
+
+            # 数值（可能以 . + - 或数字开头）
+            start = i
+            if c in '+-':
+                i += 1
+            # 整数部分
+            while i < n and data[i].isdigit():
+                i += 1
+            # 小数部分
+            if i < n and data[i] == '.':
+                i += 1
+                while i < n and data[i].isdigit():
+                    i += 1
+            # 科学计数法
+            if i < n and data[i] in 'eE':
+                i += 1
+                if i < n and data[i] in '+-':
+                    i += 1
+                while i < n and data[i].isdigit():
+                    i += 1
+
+            if i > start:
+                tokens.append(data[start:i])
+            else:
+                i += 1
+
+        return tokens
+
+    # ==================== 路径回放 ====================
+
+    @staticmethod
+    def _replay_commands(path_obj, commands: List[Tuple]):
+        """将预解析的命令列表回放到 IPathBuilder"""
+        for cmd in commands:
+            if cmd[0] == 'M':
+                path_obj.move_to(cmd[1], cmd[2])
+            elif cmd[0] == 'L':
+                path_obj.line_to(cmd[1], cmd[2])
+            elif cmd[0] == 'C':
+                path_obj.bezier_to(cmd[1], cmd[2], cmd[3], cmd[4], cmd[5], cmd[6])
+            elif cmd[0] == 'Z':
+                path_obj.close()
+
+    # ==================== 圆弧分解 ====================
+
+    @staticmethod
+    def _arc_to(commands: list, cur_x: float, cur_y: float,
+                rx: float, ry: float, x_axis_rotation: float,
+                large_arc_flag: int, sweep_flag: int,
+                x: float, y: float):
+        """将 SVG 弧线命令分解为三次贝塞尔曲线段
+
+        基于 SVG 规范的端点参数化到中心参数化转换，
+        再将圆弧近似为贝塞尔曲线段。
+        """
+        # 退化情况：零半径或重合端点
+        if abs(rx) < Svg._EPSILON or abs(ry) < Svg._EPSILON:
+            commands.append(('L', x, y))
+            return
+
+        if abs(cur_x - x) < Svg._EPSILON and abs(cur_y - y) < Svg._EPSILON:
+            return
+
+        # 确保半径为正
+        rx = abs(rx)
+        ry = abs(ry)
+
+        # 步骤 1: 计算旋转后的端点
+        cos_phi = math.cos(math.radians(x_axis_rotation))
+        sin_phi = math.sin(math.radians(x_axis_rotation))
+
+        dx = (cur_x - x) / 2
+        dy = (cur_y - y) / 2
+
+        x1p = cos_phi * dx + sin_phi * dy
+        y1p = -sin_phi * dx + cos_phi * dy
+
+        # 步骤 2: 计算 (cx', cy')
+        x1p_sq = x1p * x1p
+        y1p_sq = y1p * y1p
+        rx_sq = rx * rx
+        ry_sq = ry * ry
+
+        # 修正半径
+        lam = x1p_sq / rx_sq + y1p_sq / ry_sq
+        if lam > 1:
+            lam_sqrt = math.sqrt(lam)
+            rx *= lam_sqrt
+            ry *= lam_sqrt
+            rx_sq = rx * rx
+            ry_sq = ry * ry
+
+        den = rx_sq * y1p_sq + ry_sq * x1p_sq
+        if den < Svg._EPSILON:
+            commands.append(('L', x, y))
+            return
+
+        num = rx_sq * ry_sq - rx_sq * y1p_sq - ry_sq * x1p_sq
+        sq = max(0, num / den)
+        if large_arc_flag == sweep_flag:
+            sq = -sq
+
+        cxp = sq * rx * y1p / ry
+        cyp = -sq * ry * x1p / rx
+
+        # 步骤 3: 计算 (cx, cy)
+        cx = cos_phi * cxp - sin_phi * cyp + (cur_x + x) / 2
+        cy = sin_phi * cxp + cos_phi * cyp + (cur_y + y) / 2
+
+        # 步骤 4: 计算 theta1 和 dtheta
+        def angle(ux, uy, vx, vy):
+            len_prod = math.sqrt(ux * ux + uy * uy) * math.sqrt(vx * vx + vy * vy)
+            if len_prod < Svg._EPSILON:
+                return 0
+            cos_val = max(-1, min(1, (ux * vx + uy * vy) / len_prod))
+            angle = math.acos(cos_val)
+            if ux * vy - uy * vx < 0:
+                angle = -angle
+            return angle
+
+        theta1 = angle(1, 0, (x1p - cxp) / rx, (y1p - cyp) / ry)
+        dtheta = angle((x1p - cxp) / rx, (y1p - cyp) / ry,
+                        (-x1p - cxp) / rx, (-y1p - cyp) / ry)
+
+        if not sweep_flag and dtheta > 0:
+            dtheta -= 2 * math.pi
+        elif sweep_flag and dtheta < 0:
+            dtheta += 2 * math.pi
+
+        # 分解为贝塞尔曲线段
+        n_segs = max(1, int(math.ceil(abs(dtheta) / (math.pi / 2))))
+        d_theta_per_seg = dtheta / n_segs
+
+        for seg_i in range(n_segs):
+            t1 = theta1 + seg_i * d_theta_per_seg
+            t2 = t1 + d_theta_per_seg
+
+            # 贝塞尔控制点
+            alpha = math.sin(d_theta_per_seg) * (math.sqrt(4 + 3 * math.tan(d_theta_per_seg / 2) ** 2) - 1) / 3
+
+            cos_t1 = math.cos(t1)
+            sin_t1 = math.sin(t1)
+            cos_t2 = math.cos(t2)
+            sin_t2 = math.sin(t2)
+
+            ep1x = rx * cos_t1
+            ep1y = ry * sin_t1
+            ep2x = rx * cos_t2
+            ep2y = ry * sin_t2
+
+            cp1x = ep1x - alpha * rx * sin_t1
+            cp1y = ep1y + alpha * ry * cos_t1
+            cp2x = ep2x + alpha * rx * sin_t2
+            cp2y = ep2y - alpha * ry * cos_t2
+
+            # 旋转并平移
+            bx1 = cos_phi * cp1x - sin_phi * cp1y + cx
+            by1 = sin_phi * cp1x + cos_phi * cp1y + cy
+            bx2 = cos_phi * cp2x - sin_phi * cp2y + cx
+            by2 = sin_phi * cp2x + cos_phi * cp2y + cy
+            ex = cos_phi * ep2x - sin_phi * ep2y + cx
+            ey = sin_phi * ep2x + cos_phi * ep2y + cy
+
+            commands.append(('C', bx1, by1, bx2, by2, ex, ey))

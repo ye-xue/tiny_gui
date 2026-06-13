@@ -9,6 +9,7 @@ from .divider import Divider
 from .progress import Progress
 from .image import Image
 from .icon import Icon
+from .svg import Svg
 from .icons import *  # noqa: F401 F403
 from .icons import __all__ as _icon_names
 from .tag import Tag
@@ -32,6 +33,7 @@ __all__ = [
     'Progress',
     'Image',
     'Icon',
+    'Svg',
     'Tag',
     'Badge',
     'Avatar',

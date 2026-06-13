@@ -1904,6 +1904,34 @@ class D2DGraphicsContext(IGraphicsContext):
         )
         d2d_rt_set_transform(self.render_target, matrix)
 
+    def set_transform(self, a: float, b: float, c: float, d: float, e: float, f: float):
+        """直接设置 2D 仿射变换矩阵（与当前变换左乘组合）
+
+        SVG matrix(a,b,c,d,e,f) 对应的仿射矩阵：
+            | a  c  e |
+            | b  d  f |
+        D2D MATRIX_3X2_F(_11,_12,_21,_22,_31,_32) 对应：
+            | _11  _21  _31 |
+            | _12  _22  _32 |
+        左乘 M * S 结果：
+            _11 = m11*a + m21*b, _12 = m12*a + m22*b
+            _21 = m11*c + m21*d, _22 = m12*c + m22*d
+            _31 = m11*e + m21*f + m31, _32 = m12*e + m22*f + m32
+        """
+        if not self.render_target:
+            return
+        s = self._scale
+        m = d2d_rt_get_transform(self.render_target)
+        matrix = D2D1_MATRIX_3X2_F(
+            m._11 * a + m._21 * b,
+            m._12 * a + m._22 * b,
+            m._11 * c + m._21 * d,
+            m._12 * c + m._22 * d,
+            m._11 * (e * s) + m._21 * (f * s) + m._31,
+            m._12 * (e * s) + m._22 * (f * s) + m._32,
+        )
+        d2d_rt_set_transform(self.render_target, matrix)
+
     def draw_blurred_rect(self, rect: Rect, blur_radius: float, color: Color):
         self.draw_shadow(rect, color, 0, 0, blur_radius)
 

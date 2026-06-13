@@ -1,4 +1,4 @@
-"""
+﻿"""
 Menu 菜单组件
 为页面和功能提供导航的菜单
 """
@@ -53,7 +53,7 @@ class MenuItem:
             ]
 
         raw_icon = data.get(icon_field, "")
-        if hasattr(raw_icon, '_text') and hasattr(raw_icon, '_path'):
+        if hasattr(raw_icon, '_text') and hasattr(raw_icon, 'icon_size'):
             icon = raw_icon
         elif raw_icon:
             icon = str(raw_icon)

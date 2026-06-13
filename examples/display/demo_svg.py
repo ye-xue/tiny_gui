@@ -1,0 +1,126 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""
+Svg 组件功能演示 - 经典 Ghostscript Tiger SVG
+"""
+import os
+from tiny_gui.ui import Window, Column, Row, Text, Svg, SizedBox, Icon
+
+
+def _svg(d, **attrs):
+    """构造简单 SVG 字符串"""
+    parts = [f'{k}="{v}"' for k, v in attrs.items()]
+    attr_str = (" " + " ".join(parts)) if parts else ""
+    return f'<svg viewBox="0 0 24 24"{attr_str}><path d="{d}"/></svg>'
+
+
+def _load_tiger_svg() -> str:
+    """加载本地 Ghostscript Tiger SVG 文件"""
+    svg_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "assets", "Ghostscript_Tiger.svg")
+    if os.path.exists(svg_path):
+        with open(svg_path, "r", encoding="utf-8") as f:
+            return f.read()
+    return ""
+
+
+def create_demo_window():
+    tiger_svg = _load_tiger_svg()
+
+    content = Column(
+        children=[
+            Text(text="Svg 组件演示", font_size=24, bold=True),
+            SizedBox(height=5),
+            Text(text="支持完整 SVG 渲染：viewBox、多路径、每路径 fill/stroke 样式、transform 变换", type="info", font_size=14),
+            SizedBox(height=30),
+
+            Text(text="1  简单 SVG 路径", font_size=18, bold=True),
+            SizedBox(height=10),
+            Row(
+                children=[
+                    SizedBox(width=48, height=48, child=Svg(svg=_svg("M12 2L2 22h20L12 2z"), color="#1890ff")),
+                    SizedBox(width=48, height=48, child=Svg(svg=_svg("M4 6h16M4 12h16M4 18h16"), color="#ff4d4f")),
+                    SizedBox(width=48, height=48, child=Svg(svg=_svg("M20 6L9 17l-5-5"), color="#52c41a")),
+                    SizedBox(width=48, height=48, child=Svg(svg=_svg("M18 6L6 18M6 6l12 12"), color="#ff4d4f")),
+                ],
+                spacing=16,
+            ),
+            SizedBox(height=30),
+
+            Text(text="2  多路径 + 独立样式", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="每个 <path> 可从 <g> 继承不同的 fill/stroke 样式", type="info", font_size=12),
+            SizedBox(height=15),
+            Row(
+                children=[
+                    SizedBox(width=100, height=100, child=Svg(svg='''<svg viewBox="0 0 100 100">
+                        <g fill="#ff6b6b" stroke="#c0392b" stroke-width="2">
+                            <path d="M50 10 L90 90 L10 90 Z"/>
+                        </g>
+                        <g fill="#4ecdc4" stroke="#16a085" stroke-width="2">
+                            <path d="M50 25 L75 75 L25 75 Z"/>
+                        </g>
+                    </svg>''')),
+                    SizedBox(width=20),
+                    SizedBox(width=100, height=100, child=Svg(svg='''<svg viewBox="0 0 100 100">
+                        <g fill="none" stroke="#e74c3c" stroke-width="3">
+                            <path d="M10 50 A40 40 0 0 1 90 50"/>
+                        </g>
+                        <g fill="none" stroke="#3498db" stroke-width="3">
+                            <path d="M90 50 A40 40 0 0 1 10 50"/>
+                        </g>
+                        <g fill="#f1c40f" stroke="#f39c12" stroke-width="2">
+                            <path d="M50 30 L55 45 L70 45 L58 55 L62 70 L50 60 L38 70 L42 55 L30 45 L45 45 Z"/>
+                        </g>
+                    </svg>''')),
+                ],
+                spacing=16,
+            ),
+            SizedBox(height=30),
+
+            Text(text="3  经典 Ghostscript Tiger", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(
+                text="使用 <g transform=\"matrix(...)\"> 变换 + 每路径独立 fill/stroke 样式，共 200+ 路径",
+                type="info", font_size=12
+            ),
+            SizedBox(height=15),
+            Row(
+                children=[
+                    SizedBox(width=300, height=300, child=Svg(svg=tiger_svg)),
+                    SizedBox(width=20),
+                    Column(
+                        children=[
+                            Text(text="Tiger SVG 特性：", font_size=14, bold=True),
+                            SizedBox(height=8),
+                            Text(text="- viewBox: 0 0 900 900", font_size=12),
+                            Text(text="- 200+ 独立路径", font_size=12),
+                            Text(text="- 每路径 fill/stroke 样式", font_size=12),
+                            Text(text="- matrix() 变换", font_size=12),
+                            Text(text="- Bezier 曲线", font_size=12),
+                            SizedBox(height=15),
+                            Text(text="作为 Icon 子组件：", font_size=14, bold=True),
+                            SizedBox(height=8),
+                            Icon(svg=tiger_svg, size=48, color="#ff7d00"),
+                            SizedBox(height=8),
+                            Text(text="Icon(svg=tiger_svg, size=48)", font_size=11, color="#999"),
+                        ],
+                        spacing=4,
+                    ),
+                ],
+                spacing=16,
+            ),
+        ],
+        padding=30,
+        spacing=10,
+    )
+
+    return Window(
+        title="SVG 渲染演示 - Ghostscript Tiger",
+        width=900,
+        height=700,
+        children=[content],
+    )
+
+
+if __name__ == "__main__":
+    create_demo_window().run()

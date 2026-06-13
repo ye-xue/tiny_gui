@@ -40,7 +40,7 @@ from .display import (
     Image, Tag, Badge, Avatar, Card, Collapse, CollapseItem,
     Table, TableColumn,
     Timeline, TimelineItem, Tree, TreeNode, Carousel,
-    Icon,
+    Icon, Svg,
 )
 from .navigation import (
     Menu, MenuItem, Breadcrumb, BreadcrumbItem,
