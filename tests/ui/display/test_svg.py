@@ -209,9 +209,10 @@ class TestSvgStrokeWidth:
         w = Svg(svg=_svg("M12 2z", **{"stroke-width": "2"}))
         assert w._stroke_width == 2.0
 
-    def test_svg_stroke_width_on_path(self):
+    def test_path_stroke_width_not_used_as_global(self):
+        """path 上的 stroke-width 不应被当作全局默认值"""
         w = Svg(svg='<svg viewBox="0 0 24 24"><path d="M12 2z" stroke-width="1.5"/></svg>')
-        assert w._stroke_width == 1.5
+        assert w._stroke_width is None
 
     def test_svg_stroke_width_viewbox_512(self):
         w = Svg(svg='<svg viewBox="0 0 512 512" stroke-width="32"><path d="M128 64z"/></svg>')
@@ -229,9 +230,10 @@ class TestSvgStrokeLinecap:
         w = Svg(svg=_svg("M4 6h16", **{"stroke-linecap": "butt"}))
         assert w._stroke_linecap == "butt"
 
-    def test_svg_linecap_on_path(self):
+    def test_path_linecap_not_used_as_global(self):
+        """path 上的 stroke-linecap 不应被当作全局默认值"""
         w = Svg(svg='<svg viewBox="0 0 24 24"><path d="M4 6h16" stroke-linecap="square"/></svg>')
-        assert w._stroke_linecap == "square"
+        assert w._stroke_linecap == "round"  # 默认值
 
 
 class TestSvgStrokeLinejoin:
@@ -244,9 +246,10 @@ class TestSvgStrokeLinejoin:
         w = Svg(svg=_svg("M4 6h16", **{"stroke-linejoin": "miter"}))
         assert w._stroke_linejoin == "miter"
 
-    def test_svg_linejoin_on_path(self):
+    def test_path_linejoin_not_used_as_global(self):
+        """path 上的 stroke-linejoin 不应被当作全局默认值"""
         w = Svg(svg='<svg viewBox="0 0 24 24"><path d="M4 6h16" stroke-linejoin="bevel"/></svg>')
-        assert w._stroke_linejoin == "bevel"
+        assert w._stroke_linejoin == "round"  # 默认值
 
 
 class TestSvgStrokeCombined:
@@ -273,10 +276,11 @@ class TestSvgStrokeCombined:
 class TestSvgRepeatedCommands:
 
     def test_repeated_m_becomes_l(self):
+        # SVG 规范：M 后续坐标对是隐式 L（绝对直线）
         cmds = Svg(svg=_svg("M10 10 20 20 30 30z"))._preparse_paths()[0]
         assert cmds[0] == ('M', 10.0, 10.0)
-        assert cmds[1] == ('M', 20.0, 20.0)
-        assert cmds[2] == ('M', 30.0, 30.0)
+        assert cmds[1] == ('L', 20.0, 20.0)
+        assert cmds[2] == ('L', 30.0, 30.0)
         assert cmds[3] == ('Z',)
 
     def test_repeated_l(self):
@@ -299,10 +303,11 @@ class TestSvgRepeatedCommands:
         assert cmds[3] == ('L', 10.0, 22.0)
 
     def test_repeated_m_relative(self):
+        # SVG 规范：m 后续坐标对是隐式 l（相对直线）
         cmds = Svg(svg=_svg("M10 10m3 3 5 5"))._preparse_paths()[0]
         assert cmds[0] == ('M', 10.0, 10.0)
         assert cmds[1] == ('M', 13.0, 13.0)
-        assert cmds[2] == ('L', 5.0, 5.0)
+        assert cmds[2] == ('L', 18.0, 18.0)  # 13+5=18, 相对坐标
 
     def test_repeated_c(self):
         cmds = Svg(svg=_svg("M0 0C1 2 3 4 5 6 7 8 9 10 11 12z"))._preparse_paths()[0]
@@ -381,8 +386,9 @@ class TestSvgParsingEdgeCases:
         assert w._stroke_width == 2.0
 
     def test_single_quote_stroke_on_path(self):
+        """path 上的 stroke-linecap 不再作为全局默认值"""
         w = Svg(svg='<svg viewBox="0 0 24 24"><path d="M12 2z" stroke-linecap=\'square\'/></svg>')
-        assert w._stroke_linecap == "square"
+        assert w._stroke_linecap == "round"  # 默认值
 
     def test_viewbox_with_whitespace(self):
         w = Svg(svg='<svg viewBox ="    0   0   24   24   "><path d="M12 2z"/></svg>')
@@ -401,12 +407,14 @@ class TestSvgParsingEdgeCases:
     def test_multiple_paths_with_stroke_attrs(self):
         w = Svg(svg='<svg viewBox="0 0 24 24"><path d="M4 6h16" stroke-width="1.5"/><path d="M4 12h16"/></svg>')
         assert len(w.paths) == 2
-        assert w._stroke_width == 1.5
+        # path 上的 stroke-width 不再作为全局默认值
+        assert w._stroke_width is None
 
     def test_stroke_linecap_and_join_on_path_only(self):
+        """path 上的 stroke-linecap/linejoin 不再作为全局默认值"""
         w = Svg(svg='<svg viewBox="0 0 24 24"><path d="M4 6h16" stroke-linecap="butt" stroke-linejoin="miter"/></svg>')
-        assert w._stroke_linecap == "butt"
-        assert w._stroke_linejoin == "miter"
+        assert w._stroke_linecap == "round"  # 默认值
+        assert w._stroke_linejoin == "round"  # 默认值
 
 
 class TestSvgAttributePriority:
@@ -422,6 +430,11 @@ class TestSvgAttributePriority:
     def test_svg_linejoin_over_path_linejoin(self):
         w = Svg(svg='<svg viewBox="0 0 24 24" stroke-linejoin="round"><path d="M12 2z" stroke-linejoin="miter"/></svg>')
         assert w._stroke_linejoin == "round"
+
+    def test_no_svg_stroke_uses_defaults(self):
+        """没有 svg 级别 stroke 属性时使用默认值"""
+        w = Svg(svg='<svg viewBox="0 0 24 24"><path d="M12 2z" stroke-width="1.5"/></svg>')
+        assert w._stroke_width is None
 
 
 class TestSvgArcDecomposition:
@@ -514,7 +527,7 @@ class TestSvgParseStyleAttr:
         assert result['stroke_linecap'] == 'round'
 
     def test_unknown_keys_ignored(self):
-        result = Svg._parse_style_attr("opacity:0.5;font-size:12")
+        result = Svg._parse_style_attr("font-size:12;letter-spacing:1")
         assert result == {}
 
     def test_invalid_stroke_width_ignored(self):
@@ -525,54 +538,6 @@ class TestSvgParseStyleAttr:
         result = Svg._parse_style_attr(" fill : red ; stroke : blue ")
         assert result['fill'] == 'red'
         assert result['stroke'] == 'blue'
-
-
-class TestSvgComputeTransformScale:
-    """测试 _compute_transform_scale 方法"""
-
-    def test_empty_list(self):
-        assert Svg._compute_transform_scale([]) == 1.0
-
-    def test_none_entries(self):
-        assert Svg._compute_transform_scale([None]) == 1.0
-
-    def test_translate_no_scale(self):
-        assert Svg._compute_transform_scale(["translate(10, 20)"]) == 1.0
-
-    def test_scale_uniform(self):
-        assert Svg._compute_transform_scale(["scale(2)"]) == 2.0
-
-    def test_scale_non_uniform(self):
-        # (|2| + |3|) / 2 = 2.5
-        assert Svg._compute_transform_scale(["scale(2, 3)"]) == 2.5
-
-    def test_scale_negative(self):
-        # (|-2| + |1|) / 2 = 1.5
-        assert Svg._compute_transform_scale(["scale(-2, 1)"]) == 1.5
-
-    def test_matrix_identity(self):
-        # sqrt(1+0) + sqrt(0+1) / 2 = 1.0
-        assert Svg._compute_transform_scale(["matrix(1,0,0,1,0,0)"]) == 1.0
-
-    def test_matrix_scale(self):
-        # matrix(2,0,0,3,0,0): sx=sqrt(4+0)=2, sy=sqrt(0+9)=3, avg=2.5
-        assert Svg._compute_transform_scale(["matrix(2,0,0,3,0,0)"]) == 2.5
-
-    def test_matrix_with_rotation(self):
-        # matrix(0.707,0.707,-0.707,0.707,0,0): sx=sqrt(0.5+0.5)=1, sy=sqrt(0.5+0.5)=1
-        result = Svg._compute_transform_scale(["matrix(0.707,0.707,-0.707,0.707,0,0)"])
-        assert abs(result - 1.0) < 0.01
-
-    def test_rotate_no_scale(self):
-        assert Svg._compute_transform_scale(["rotate(45)"]) == 1.0
-
-    def test_multiple_transforms(self):
-        # scale(2) * scale(3) = 2 * 3 = 6
-        assert Svg._compute_transform_scale(["scale(2)", "scale(3)"]) == 6.0
-
-    def test_combined_translate_and_scale(self):
-        # translate 不影响缩放
-        assert Svg._compute_transform_scale(["translate(10,20) scale(2)"]) == 2.0
 
 
 class TestSvgGroupInheritance:
@@ -676,29 +641,58 @@ class TestSvgLayout:
         w = Svg(svg='<svg viewBox="0 0 100 50"><path d="M0 0z"/></svg>')
         bc = BoxConstraints(0, 1000, 0, 1000)
         size = w.layout(bc)
-        assert size == (100.0, 50.0)
-        assert w.width == 100.0
-        assert w.height == 50.0
+        # scale = min(1000/100, 1000/50) = min(10, 20) = 10
+        # w = 100*10 = 1000, h = 50*10 = 1000
+        assert size == (1000.0, 500.0)
+        assert w.width == 1000.0
+        assert w.height == 500.0
 
-    def test_layout_with_max_constraint(self):
+    def test_layout_with_max_constraint_preserves_aspect_ratio(self):
         from tiny_gui.ui.core import BoxConstraints
         w = Svg(svg='<svg viewBox="0 0 100 50"><path d="M0 0z"/></svg>')
         bc = BoxConstraints(0, 48, 0, 48)
         size = w.layout(bc)
-        assert size == (48.0, 48.0)
+        # scale = min(48/100, 48/50) = min(0.48, 0.96) = 0.48
+        # w = 100*0.48 = 48, h = 50*0.48 = 24
+        assert size == (48.0, 24.0)
 
     def test_layout_with_min_constraint(self):
         from tiny_gui.ui.core import BoxConstraints
         w = Svg(svg='<svg viewBox="0 0 24 24"><path d="M0 0z"/></svg>')
         bc = BoxConstraints(100, 200, 100, 200)
         size = w.layout(bc)
-        assert size == (100.0, 100.0)
+        # scale = min(200/24, 200/24) = 8.33
+        # w = 24*8.33 = 200, h = 24*8.33 = 200
+        # 但 min 约束 100，结果 200 > 100，满足
+        assert size == (200.0, 200.0)
 
     def test_layout_exact_constraint(self):
         from tiny_gui.ui.core import BoxConstraints
         w = Svg(svg='<svg viewBox="0 0 24 24"><path d="M0 0z"/></svg>')
         bc = BoxConstraints(48, 48, 48, 48)
         size = w.layout(bc)
+        # scale = min(48/24, 48/24) = 2
+        # w = 48, h = 48
+        assert size == (48.0, 48.0)
+
+    def test_layout_rectangular_viewbox_tall_constraint(self):
+        from tiny_gui.ui.core import BoxConstraints
+        # viewBox 100x50 (2:1)，约束 60x60
+        w = Svg(svg='<svg viewBox="0 0 100 50"><path d="M0 0z"/></svg>')
+        bc = BoxConstraints(0, 60, 0, 60)
+        size = w.layout(bc)
+        # scale = min(60/100, 60/50) = min(0.6, 1.2) = 0.6
+        # w = 100*0.6 = 60, h = 50*0.6 = 30
+        assert size == (60.0, 30.0)
+
+    def test_layout_square_viewbox_no_distortion(self):
+        from tiny_gui.ui.core import BoxConstraints
+        # 正方形 viewBox 24x24，约束 48x96
+        w = Svg(svg='<svg viewBox="0 0 24 24"><path d="M0 0z"/></svg>')
+        bc = BoxConstraints(0, 48, 0, 96)
+        size = w.layout(bc)
+        # scale = min(48/24, 96/24) = min(2, 4) = 2
+        # w = 24*2 = 48, h = 24*2 = 48
         assert size == (48.0, 48.0)
 
 
@@ -828,3 +822,622 @@ class TestSvgFallbackParsing:
         svg = "<svg viewBox='0 0 24 24'><path d='M12 2z'/></svg>"
         w = Svg(svg=svg)
         assert len(w.paths) == 1
+
+
+class TestSvgSmoothCurveReflection:
+    """测试 S/T 命令的控制点反射逻辑"""
+
+    def test_t_reflects_q_control_point(self):
+        """T 应反射前一个 Q 的控制点"""
+        cmds = Svg(svg=_svg("M0 0Q10 0 20 10T40 10"))._preparse_paths()[0]
+        # Q(10,0) -> T 反射控制点为 (2*20-10, 2*10-0) = (30, 20)
+        # 第二条曲线的控制点1应为反射后的 Q 控制点
+        assert len(cmds) == 3  # M, C(Q), C(T)
+        assert cmds[1][0] == 'C'
+        assert cmds[2][0] == 'C'
+
+    def test_t_after_l_no_reflection(self):
+        """T 在 L 之后不应反射控制点，控制点等于当前点"""
+        cmds = Svg(svg=_svg("M0 0L20 10T40 10"))._preparse_paths()[0]
+        # L 不是 Q/T，T 不反射，控制点 = 当前点 (20,10)
+        assert cmds[2][0] == 'C'
+        # 不反射时 cp1 = cur + 2/3*(cur-cur) = cur, cp2 = end + 2/3*(cur-end)
+        # 即退化为直线段
+
+    def test_t_after_c_no_reflection(self):
+        """T 在 C 之后不应反射 C 的控制点"""
+        cmds = Svg(svg=_svg("M0 0C5 5 10 10 20 10T40 10"))._preparse_paths()[0]
+        # C 不是 Q/T，T 不反射
+        assert cmds[2][0] == 'C'
+
+    def test_s_reflects_c_control_point(self):
+        """S 应反射前一个 C 的控制点"""
+        cmds = Svg(svg=_svg("M0 0C5 5 10 10 20 10S30 0 40 10"))._preparse_paths()[0]
+        # C 的第二控制点 (10,10)，S 反射为 (2*20-10, 2*10-10) = (30, 30)
+        assert len(cmds) == 3  # M, C, C(S)
+        assert cmds[2][0] == 'C'
+
+    def test_s_after_q_no_reflection(self):
+        """S 在 Q 之后不应反射 Q 的控制点"""
+        cmds = Svg(svg=_svg("M0 0Q10 0 20 10S30 0 40 10"))._preparse_paths()[0]
+        # Q 不是 C/S，S 不反射，cp1 = cur
+        assert cmds[2][0] == 'C'
+        # cp1 应等于当前点 (20, 10)
+        assert cmds[2][1] == 20.0  # cx1 = cur_x
+        assert cmds[2][2] == 10.0  # cy1 = cur_y
+
+    def test_consecutive_t_reflection(self):
+        """连续 T 命令应依次反射"""
+        cmds = Svg(svg=_svg("M0 0Q10 0 20 10T40 10T60 10"))._preparse_paths()[0]
+        # 第一个 T 反射 Q，第二个 T 反射第一个 T
+        assert len(cmds) == 4  # M, C(Q), C(T1), C(T2)
+        assert all(c[0] == 'C' for c in cmds[1:])
+
+    def test_consecutive_s_reflection(self):
+        """连续 S 命令应依次反射"""
+        cmds = Svg(svg=_svg("M0 0C5 5 10 10 20 10S30 0 40 10S50 20 60 10"))._preparse_paths()[0]
+        assert len(cmds) == 4  # M, C, C(S1), C(S2)
+        assert all(c[0] == 'C' for c in cmds[1:])
+
+
+class TestSvgZResetsControlPoint:
+    """测试 Z 命令后控制点重置"""
+
+    def test_z_resets_ctrl_for_s(self):
+        """Z 后 S 不应反射 Z 前的控制点"""
+        cmds = Svg(svg=_svg("M0 0C5 5 10 10 20 10zM40 40S50 50 60 60"))._preparse_paths()[0]
+        # Z 后 last_cmd_type 被重置，S 不反射
+        # cmds: M, C, Z, M(40,40), C(S)
+        z_idx = next(i for i, c in enumerate(cmds) if c[0] == 'Z')
+        # Z 后的 M 在 z_idx+1，S 产生的 C 在 z_idx+2
+        s_cmd = cmds[z_idx + 2]
+        assert s_cmd[0] == 'C'
+        # cp1 应等于当前点 (40, 40)
+        assert s_cmd[1] == 40.0
+        assert s_cmd[2] == 40.0
+
+    def test_z_resets_ctrl_for_t(self):
+        """Z 后 T 不应反射 Z 前的控制点"""
+        cmds = Svg(svg=_svg("M0 0Q10 0 20 10zM40 40T60 60"))._preparse_paths()[0]
+        z_idx = next(i for i, c in enumerate(cmds) if c[0] == 'Z')
+        t_cmd = cmds[z_idx + 2]  # Z, M, C(T)
+        assert t_cmd[0] == 'C'
+        # 不反射时 cp1 = cur，即 (40,40)
+        assert t_cmd[1] == 40.0
+        assert t_cmd[2] == 40.0
+
+
+class TestSvgBasicShapes:
+    """测试基本形状解析（circle, rect, ellipse, line, polyline, polygon）"""
+
+    def test_circle(self):
+        svg = '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="25"/></svg>'
+        w = Svg(svg=svg)
+        assert len(w.paths) == 1
+        cmds = w._preparse_paths()[0]
+        # 圆由两个弧线组成
+        assert cmds[0][0] == 'M'
+        c_cmds = [c for c in cmds if c[0] == 'C']
+        assert len(c_cmds) >= 2
+
+    def test_rect(self):
+        svg = '<svg viewBox="0 0 100 100"><rect x="10" y="10" width="80" height="60"/></svg>'
+        w = Svg(svg=svg)
+        assert len(w.paths) == 1
+        cmds = w._preparse_paths()[0]
+        assert cmds[0][0] == 'M'
+        # 矩形有 4 条边
+        l_cmds = [c for c in cmds if c[0] == 'L']
+        assert len(l_cmds) == 3  # 3 L + 1 Z = 4 边
+
+    def test_rect_rounded(self):
+        svg = '<svg viewBox="0 0 100 100"><rect x="10" y="10" width="80" height="60" rx="10" ry="10"/></svg>'
+        w = Svg(svg=svg)
+        assert len(w.paths) == 1
+        cmds = w._preparse_paths()[0]
+        # 圆角矩形有弧线
+        c_cmds = [c for c in cmds if c[0] == 'C']
+        assert len(c_cmds) >= 4  # 4 个圆角
+
+    def test_ellipse(self):
+        svg = '<svg viewBox="0 0 100 100"><ellipse cx="50" cy="50" rx="40" ry="20"/></svg>'
+        w = Svg(svg=svg)
+        assert len(w.paths) == 1
+        cmds = w._preparse_paths()[0]
+        c_cmds = [c for c in cmds if c[0] == 'C']
+        assert len(c_cmds) >= 2
+
+    def test_line(self):
+        svg = '<svg viewBox="0 0 100 100"><line x1="10" y1="10" x2="90" y2="90"/></svg>'
+        w = Svg(svg=svg)
+        assert len(w.paths) == 1
+        cmds = w._preparse_paths()[0]
+        assert cmds[0] == ('M', 10.0, 10.0)
+        assert cmds[1] == ('L', 90.0, 90.0)
+
+    def test_polyline(self):
+        svg = '<svg viewBox="0 0 100 100"><polyline points="10,10 50,50 90,10"/></svg>'
+        w = Svg(svg=svg)
+        assert len(w.paths) == 1
+        cmds = w._preparse_paths()[0]
+        assert cmds[0] == ('M', 10.0, 10.0)
+        assert cmds[1] == ('L', 50.0, 50.0)
+        assert cmds[2] == ('L', 90.0, 10.0)
+
+    def test_polygon(self):
+        svg = '<svg viewBox="0 0 100 100"><polygon points="50,10 90,90 10,90"/></svg>'
+        w = Svg(svg=svg)
+        assert len(w.paths) == 1
+        cmds = w._preparse_paths()[0]
+        assert cmds[0] == ('M', 50.0, 10.0)
+        assert cmds[1] == ('L', 90.0, 90.0)
+        assert cmds[2] == ('L', 10.0, 90.0)
+        assert cmds[-1] == ('Z',)
+
+    def test_circle_with_style(self):
+        svg = '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="25" fill="red" stroke="blue"/></svg>'
+        w = Svg(svg=svg)
+        assert len(w.paths) == 1
+        assert w._path_data[0].get('fill') == 'red'
+        assert w._path_data[0].get('stroke') == 'blue'
+
+    def test_circle_in_g_with_style(self):
+        svg = '<svg viewBox="0 0 100 100"><g fill="green"><circle cx="50" cy="50" r="25"/></g></svg>'
+        w = Svg(svg=svg)
+        assert len(w.paths) == 1
+        assert w._path_data[0].get('fill') == 'green'
+
+    def test_rect_zero_size_ignored(self):
+        svg = '<svg viewBox="0 0 100 100"><rect x="10" y="10" width="0" height="0"/></svg>'
+        w = Svg(svg=svg)
+        assert len(w.paths) == 0
+
+    def test_circle_zero_radius_ignored(self):
+        svg = '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="0"/></svg>'
+        w = Svg(svg=svg)
+        assert len(w.paths) == 0
+
+    def test_mixed_shapes_and_paths(self):
+        svg = '<svg viewBox="0 0 100 100"><circle cx="25" cy="25" r="10"/><path d="M50 50L80 80z"/><rect x="60" y="10" width="20" height="20"/></svg>'
+        w = Svg(svg=svg)
+        assert len(w.paths) == 3
+
+
+class TestSvgSelfClosingG:
+    """测试自闭合 <g/> 标签"""
+
+    def test_self_closing_g_no_style_leak(self):
+        """自闭合 <g/> 不应影响后续路径的样式"""
+        svg = '<svg viewBox="0 0 24 24"><g fill="red"/><path d="M12 2z"/></svg>'
+        w = Svg(svg=svg)
+        assert len(w.paths) == 1
+        # 自闭合 g 的 fill="red" 不应泄漏到 path
+        assert 'fill' not in w._path_data[0]
+
+    def test_self_closing_g_with_transform_no_leak(self):
+        """自闭合 <g/> 的 transform 不应影响后续路径"""
+        svg = '<svg viewBox="0 0 24 24"><g transform="translate(10,10)"/><path d="M12 2z"/></svg>'
+        w = Svg(svg=svg)
+        assert len(w.paths) == 1
+        assert 'transforms' not in w._path_data[0]
+
+    def test_normal_g_still_works(self):
+        """正常 <g>...</g> 仍然正常工作"""
+        svg = '<svg viewBox="0 0 24 24"><g fill="red"><path d="M12 2z"/></g></svg>'
+        w = Svg(svg=svg)
+        assert len(w.paths) == 1
+        assert w._path_data[0].get('fill') == 'red'
+
+
+class TestSvgShapeToPathD:
+    """测试 _shape_to_path_d 静态方法"""
+
+    def test_circle_path_d(self):
+        d = Svg._shape_to_path_d('circle', 'cx="50" cy="50" r="25"')
+        assert d is not None
+        assert d.startswith('M25')
+
+    def test_rect_path_d(self):
+        d = Svg._shape_to_path_d('rect', 'x="10" y="20" width="80" height="60"')
+        assert d is not None
+        assert 'M10' in d
+
+    def test_rect_rounded_path_d(self):
+        d = Svg._shape_to_path_d('rect', 'x="10" y="20" width="80" height="60" rx="5" ry="5"')
+        assert d is not None
+        assert 'a5' in d
+
+    def test_ellipse_path_d(self):
+        d = Svg._shape_to_path_d('ellipse', 'cx="50" cy="50" rx="40" ry="20"')
+        assert d is not None
+        assert d.startswith('M10')
+
+    def test_line_path_d(self):
+        d = Svg._shape_to_path_d('line', 'x1="10" y1="20" x2="90" y2="80"')
+        assert d is not None
+        assert 'M10' in d
+        assert 'L90' in d
+
+    def test_polyline_path_d(self):
+        d = Svg._shape_to_path_d('polyline', 'points="10,10 50,50 90,10"')
+        assert d is not None
+        assert 'M10' in d
+        assert 'L50' in d
+
+    def test_polygon_path_d(self):
+        d = Svg._shape_to_path_d('polygon', 'points="50,10 90,90 10,90"')
+        assert d is not None
+        assert d.endswith('Z')
+
+    def test_unknown_shape_returns_none(self):
+        d = Svg._shape_to_path_d('unknown', '')
+        assert d is None
+
+    def test_rect_rx_only(self):
+        """只指定 rx 时 ry 取 rx 值"""
+        d = Svg._shape_to_path_d('rect', 'x="0" y="0" width="100" height="50" rx="10"')
+        assert d is not None
+        assert 'a10' in d
+
+    def test_rect_ry_only(self):
+        """只指定 ry 时 rx 取 ry 值"""
+        d = Svg._shape_to_path_d('rect', 'x="0" y="0" width="100" height="50" ry="8"')
+        assert d is not None
+        assert 'a8' in d
+
+
+class TestSvgGetAttr:
+    """测试 _get_attr 静态方法"""
+
+    def test_double_quote(self):
+        assert Svg._get_attr('fill="red"', 'fill') == 'red'
+
+    def test_single_quote(self):
+        assert Svg._get_attr("fill='red'", 'fill') == 'red'
+
+    def test_missing_attr(self):
+        assert Svg._get_attr('stroke="blue"', 'fill') is None
+
+    def test_empty_attrs(self):
+        assert Svg._get_attr('', 'fill') is None
+
+
+class TestSvgResolveColor:
+    """测试 _resolve_color 方法：fill="none" 和 stroke="none" 的正确处理"""
+
+    def test_fill_none_returns_none(self):
+        """fill='none' 应返回 None，表示不填充"""
+        w = Svg(svg=_svg("M12 2z"))
+        result = w._resolve_color("none", DesignTokens.colors.to_rgb("#000"))
+        assert result is None
+
+    def test_stroke_none_returns_none(self):
+        """stroke='none' 应返回 None，表示不描边"""
+        w = Svg(svg=_svg("M12 2z"))
+        result = w._resolve_color("none", None)
+        assert result is None
+
+    def test_none_uses_default(self):
+        """未设置颜色时应使用默认颜色"""
+        w = Svg(svg=_svg("M12 2z"))
+        from tiny_gui.ui.display.svg import Color
+        default = Color(0, 0, 0)
+        result = w._resolve_color(None, default)
+        assert result == default
+
+    def test_valid_color_parsed(self):
+        """有效颜色字符串应正确解析"""
+        w = Svg(svg=_svg("M12 2z"))
+        result = w._resolve_color("#ff0000", None)
+        assert result is not None
+
+    def test_invalid_color_uses_default(self):
+        """无效颜色字符串应回退到默认颜色"""
+        w = Svg(svg=_svg("M12 2z"))
+        from tiny_gui.ui.display.svg import Color
+        default = Color(0, 0, 0)
+        result = w._resolve_color("not-a-color", default)
+        assert result == default
+
+
+class TestSvgStrokeWidthNoDoubleScale:
+    """测试 stroke-width 不再被双重缩放"""
+
+    def test_stroke_width_uses_svg_value(self):
+        """路径的 stroke-width 应使用 SVG 原始值"""
+        svg = '<svg viewBox="0 0 100 100"><g stroke="#000" stroke-width="0.5"><path d="M10 10L90 10" fill="none"/></g></svg>'
+        w = Svg(svg=svg)
+        # stroke_width 应该是 0.5，不被手动缩放
+        assert w._path_data[0].get("stroke_width") == 0.5
+
+    def test_stroke_width_default_when_stroke_set(self):
+        """有 stroke 但无 stroke-width 时，默认为 1.0（SVG 规范）"""
+        svg = '<svg viewBox="0 0 100 100"><g stroke="#000"><path d="M10 10L90 10" fill="none"/></g></svg>'
+        w = Svg(svg=svg)
+        # stroke_width 未设置，渲染时应默认为 1.0
+        assert "stroke_width" not in w._path_data[0]
+
+    def test_no_stroke_means_zero_width(self):
+        """没有 stroke 时，stroke width 应为 0"""
+        svg = '<svg viewBox="0 0 100 100"><g fill="red"><path d="M10 10L90 10"/></g></svg>'
+        w = Svg(svg=svg)
+        # 没有 stroke，渲染时 stroke 应为 0
+        assert "stroke" not in w._path_data[0]
+
+
+class TestSvgTransformsPreserved:
+    """测试 transforms 列表正确保存到 path_info"""
+
+    def test_matrix_transform_preserved(self):
+        """matrix() 变换应保存到 transforms 列表"""
+        svg = '<svg viewBox="0 0 100 100"><g transform="matrix(2,0,0,2,25,25)"><path d="M10 10z"/></g></svg>'
+        w = Svg(svg=svg)
+        transforms = w._path_data[0].get("transforms", [])
+        assert len(transforms) == 1
+        assert "matrix(2,0,0,2,25,25)" in transforms[0]
+
+    def test_translate_transform_preserved(self):
+        """translate() 变换应保存到 transforms 列表"""
+        svg = '<svg viewBox="0 0 100 100"><g transform="translate(10,20)"><path d="M10 10z"/></g></svg>'
+        w = Svg(svg=svg)
+        transforms = w._path_data[0].get("transforms", [])
+        assert len(transforms) == 1
+
+    def test_no_transform_empty_list(self):
+        """没有 transform 时，transforms 应为空列表"""
+        svg = '<svg viewBox="0 0 100 100"><g fill="red"><path d="M10 10z"/></g></svg>'
+        w = Svg(svg=svg)
+        transforms = w._path_data[0].get("transforms", [])
+        assert transforms == []
+
+    def test_nested_transforms_collected(self):
+        """嵌套 <g> 的 transform 应按从外到内顺序收集"""
+        svg = '<svg viewBox="0 0 100 100"><g transform="translate(10,0)"><g transform="scale(2)"><path d="M10 10z"/></g></g></svg>'
+        w = Svg(svg=svg)
+        transforms = w._path_data[0].get("transforms", [])
+        assert len(transforms) == 2
+
+
+class TestSvgFillNoneInheritance:
+    """测试 fill='none' 继承和覆盖行为"""
+
+    def test_g_fill_none_inherited(self):
+        """<g fill='none'> 的 fill 应被子路径继承"""
+        svg = '<svg viewBox="0 0 100 100"><g fill="none"><path d="M10 10L90 10"/></g></svg>'
+        w = Svg(svg=svg)
+        assert w._path_data[0].get("fill") == "none"
+
+    def test_g_fill_none_overridden_by_inner_g(self):
+        """内层 <g> 的 fill 应覆盖外层 <g> 的 fill='none'"""
+        svg = '<svg viewBox="0 0 100 100"><g fill="none"><g fill="#cc7226"><path d="M10 10L90 10"/></g></g></svg>'
+        w = Svg(svg=svg)
+        assert w._path_data[0].get("fill") == "#cc7226"
+
+    def test_g_fill_none_overridden_by_path(self):
+        """path 自身的 fill 应覆盖 <g> 的 fill='none'"""
+        svg = '<svg viewBox="0 0 100 100"><g fill="none"><path d="M10 10L90 10" fill="red"/></g></svg>'
+        w = Svg(svg=svg)
+        assert w._path_data[0].get("fill") == "red"
+
+    def test_stroke_none_overrides_parent_stroke(self):
+        """内层 stroke='none' 应覆盖外层的 stroke"""
+        svg = '<svg viewBox="0 0 100 100"><g stroke="#000" stroke-width="2"><g stroke="none"><path d="M10 10L90 10" fill="red"/></g></g></svg>'
+        w = Svg(svg=svg)
+        assert w._path_data[0].get("stroke") == "none"
+        # stroke-width 仍然继承自外层
+        assert w._path_data[0].get("stroke_width") == 2.0
+
+
+class TestSvgImplicitLinetoAfterMoveto:
+    """测试 M/m 命令后续坐标对的隐式 L/l 行为
+
+    SVG 规范：如果 moveto 后面跟了多对坐标，第一对是 moveto，
+    后续的坐标对被当作隐式的 lineto（M→L, m→l）。
+    这是 Ghostscript_Tiger.svg 渲染出现"放射性灰色和黄色"伪影的根本原因。
+    """
+
+    def test_m_implicit_l_absolute(self):
+        """M 后续坐标对应为隐式 L（绝对直线）"""
+        cmds = Svg(svg=_svg("M10 20 30 40"))._preparse_paths()[0]
+        assert cmds[0] == ('M', 10.0, 20.0)
+        assert cmds[1] == ('L', 30.0, 40.0)
+
+    def test_m_implicit_l_relative(self):
+        """m 后续坐标对应为隐式 l（相对直线），坐标需加上当前点"""
+        cmds = Svg(svg=_svg("M10 10m3 3 5 5"))._preparse_paths()[0]
+        assert cmds[0] == ('M', 10.0, 10.0)
+        assert cmds[1] == ('M', 13.0, 13.0)   # m3 3: 10+3=13, 10+3=13
+        assert cmds[2] == ('L', 18.0, 18.0)   # 隐式 l5 5: 13+5=18, 13+5=18
+
+    def test_m_implicit_l_multiple_pairs(self):
+        """m 后续多对坐标都应为隐式 l"""
+        cmds = Svg(svg=_svg("m1 2 3 4 5 6"))._preparse_paths()[0]
+        assert cmds[0] == ('M', 1.0, 2.0)     # m1 2: 起始点
+        assert cmds[1] == ('L', 4.0, 6.0)     # 隐式 l3 4: 1+3=4, 2+4=6
+        assert cmds[2] == ('L', 9.0, 12.0)    # 隐式 l5 6: 4+5=9, 6+6=12
+
+    def test_m_implicit_l_negative_coords(self):
+        """m 后续负数坐标对应为隐式 l（相对），正确处理负号分隔"""
+        cmds = Svg(svg=_svg("m-34.6,266.4-10,7.6"))._preparse_paths()[0]
+        assert cmds[0] == ('M', -34.6, 266.4)
+        assert cmds[1] == ('L', -44.6, 274.0)  # -34.6+(-10)=-44.6, 266.4+7.6=274.0
+
+    def test_m_implicit_l_with_s_after(self):
+        """m 后续坐标对 + s 命令的组合（Tiger SVG 典型格式）"""
+        cmds = Svg(svg=_svg("m-34.6,266.4-10,7.6s10.4-7.6,14-6.4"))._preparse_paths()[0]
+        assert cmds[0] == ('M', -34.6, 266.4)
+        assert cmds[1] == ('L', -44.6, 274.0)  # 隐式 l-10,7.6
+        # s 命令：S 的简化形式，无前序 C 时控制点=当前点
+        assert cmds[2][0] == 'C'
+        assert cmds[2][5] == -30.6  # end x: -44.6+14=-30.6
+        assert cmds[2][6] == 267.6  # end y: 274.0+(-6.4)=267.6
+
+    def test_M_implicit_L_absolute_not_relative(self):
+        """M 后续坐标对是绝对坐标，不是相对坐标"""
+        cmds = Svg(svg=_svg("M100 200 300 400"))._preparse_paths()[0]
+        assert cmds[0] == ('M', 100.0, 200.0)
+        assert cmds[1] == ('L', 300.0, 400.0)  # 绝对坐标，不是 100+300
+
+    def test_m_implicit_l_chain_preserves_curpos(self):
+        """m 隐式 l 链中，每个 l 的当前点正确更新"""
+        cmds = Svg(svg=_svg("m0 0 10 0 0 10 -10 0"))._preparse_paths()[0]
+        assert cmds[0] == ('M', 0.0, 0.0)
+        assert cmds[1] == ('L', 10.0, 0.0)    # l10 0
+        assert cmds[2] == ('L', 10.0, 10.0)   # l0 10
+        assert cmds[3] == ('L', 0.0, 10.0)    # l-10 0
+
+    def test_m_implicit_l_with_c_after(self):
+        """m 隐式 l 后接 c 命令"""
+        cmds = Svg(svg=_svg("m5 5 10 10c1 2 3 4 5 6"))._preparse_paths()[0]
+        assert cmds[0] == ('M', 5.0, 5.0)
+        assert cmds[1] == ('L', 15.0, 15.0)   # 隐式 l10 10
+        assert cmds[2] == ('C', 16.0, 17.0, 18.0, 19.0, 20.0, 21.0)  # c 相对: 15+1,15+2,...
+
+    def test_m_implicit_l_z_then_m(self):
+        """m 隐式 l 后 Z 闭合，再 m 开始新子路径"""
+        cmds = Svg(svg=_svg("m0 0 10 10zm5 5"))._preparse_paths()[0]
+        assert cmds[0] == ('M', 0.0, 0.0)
+        assert cmds[1] == ('L', 10.0, 10.0)
+        assert cmds[2] == ('Z',)
+        assert cmds[3] == ('M', 5.0, 5.0)
+
+
+class TestSvgZImplicitLineto:
+    """测试 Z 命令后隐式 L 行为
+
+    SVG 规范容错：Z 后的数字对被当作隐式 L（绝对坐标 lineto）。
+    """
+
+    def test_z_then_implicit_l(self):
+        """Z 后数字对被当作隐式 L"""
+        cmds = Svg(svg=_svg("M10 20L30 40Z50 60"))._preparse_paths()[0]
+        assert cmds[0] == ('M', 10.0, 20.0)
+        assert cmds[1] == ('L', 30.0, 40.0)
+        assert cmds[2] == ('Z',)
+        assert cmds[3] == ('L', 50.0, 60.0)
+
+    def test_z_then_implicit_l_multiple(self):
+        """Z 后多对数字对都是隐式 L"""
+        cmds = Svg(svg=_svg("M10 20L30 40Z50 60 70 80"))._preparse_paths()[0]
+        assert cmds[2] == ('Z',)
+        assert cmds[3] == ('L', 50.0, 60.0)
+        assert cmds[4] == ('L', 70.0, 80.0)
+
+    def test_z_then_relative_l(self):
+        """Z 后显式 l 命令"""
+        cmds = Svg(svg=_svg("M10 20L30 40Zl5 5"))._preparse_paths()[0]
+        assert cmds[2] == ('Z',)
+        assert cmds[3] == ('L', 15.0, 25.0)  # Z 回到 (10,20), l5 5 -> (15,25)
+
+    def test_z_then_absolute_L(self):
+        """Z 后显式 L 命令"""
+        cmds = Svg(svg=_svg("M10 20L30 40ZL50 60"))._preparse_paths()[0]
+        assert cmds[2] == ('Z',)
+        assert cmds[3] == ('L', 50.0, 60.0)
+
+    def test_z_then_m(self):
+        """Z 后 M 开始新子路径"""
+        cmds = Svg(svg=_svg("M10 20L30 40ZM50 60L70 80"))._preparse_paths()[0]
+        assert cmds[2] == ('Z',)
+        assert cmds[3] == ('M', 50.0, 60.0)
+        assert cmds[4] == ('L', 70.0, 80.0)
+
+    def test_double_z(self):
+        """连续两个 Z"""
+        cmds = Svg(svg=_svg("M10 20L30 40ZZ"))._preparse_paths()[0]
+        assert cmds[0] == ('M', 10.0, 20.0)
+        assert cmds[1] == ('L', 30.0, 40.0)
+        assert cmds[2] == ('Z',)
+        assert cmds[3] == ('Z',)
+
+    def test_lowercase_z_implicit_l(self):
+        """小写 z 后数字对也被当作隐式 L"""
+        cmds = Svg(svg=_svg("M10 20L30 40z50 60"))._preparse_paths()[0]
+        assert cmds[2] == ('Z',)
+        assert cmds[3] == ('L', 50.0, 60.0)
+
+
+class TestSvgFillRuleAndOpacity:
+    """测试 fill-rule、opacity、fill-opacity、stroke-opacity 属性解析"""
+
+    def test_fill_rule_attribute(self):
+        svg = '<svg><path d="M0 0z" fill-rule="evenodd"/></svg>'
+        w = Svg(svg=svg)
+        assert w._path_data[0].get('fill_rule') == 'evenodd'
+
+    def test_fill_rule_style(self):
+        svg = '<svg><path d="M0 0z" style="fill-rule:evenodd"/></svg>'
+        w = Svg(svg=svg)
+        assert w._path_data[0].get('fill_rule') == 'evenodd'
+
+    def test_opacity_attribute(self):
+        svg = '<svg><path d="M0 0z" opacity="0.5"/></svg>'
+        w = Svg(svg=svg)
+        assert w._path_data[0].get('opacity') == 0.5
+
+    def test_opacity_style(self):
+        svg = '<svg><path d="M0 0z" style="opacity:0.5"/></svg>'
+        w = Svg(svg=svg)
+        assert w._path_data[0].get('opacity') == 0.5
+
+    def test_fill_opacity_attribute(self):
+        svg = '<svg><path d="M0 0z" fill-opacity="0.7"/></svg>'
+        w = Svg(svg=svg)
+        assert w._path_data[0].get('fill_opacity') == 0.7
+
+    def test_fill_opacity_style(self):
+        svg = '<svg><path d="M0 0z" style="fill-opacity:0.7"/></svg>'
+        w = Svg(svg=svg)
+        assert w._path_data[0].get('fill_opacity') == 0.7
+
+    def test_stroke_opacity_attribute(self):
+        svg = '<svg><path d="M0 0z" stroke-opacity="0.3"/></svg>'
+        w = Svg(svg=svg)
+        assert w._path_data[0].get('stroke_opacity') == 0.3
+
+    def test_stroke_opacity_style(self):
+        svg = '<svg><path d="M0 0z" style="stroke-opacity:0.3"/></svg>'
+        w = Svg(svg=svg)
+        assert w._path_data[0].get('stroke_opacity') == 0.3
+
+    def test_g_inherited_fill_rule(self):
+        svg = '<svg><g fill-rule="evenodd"><path d="M0 0z"/></g></svg>'
+        w = Svg(svg=svg)
+        assert w._path_data[0].get('fill_rule') == 'evenodd'
+
+    def test_g_inherited_opacity(self):
+        svg = '<svg><g opacity="0.8"><path d="M0 0z"/></g></svg>'
+        w = Svg(svg=svg)
+        assert w._path_data[0].get('opacity') == 0.8
+
+    def test_invalid_opacity_ignored(self):
+        svg = '<svg><path d="M0 0z" opacity="abc"/></svg>'
+        w = Svg(svg=svg)
+        assert 'opacity' not in w._path_data[0]
+
+
+class TestSvgHRepeatedAndTokenizerEdgeCases:
+    """测试 H 重复参数和分词器边界情况"""
+
+    def test_h_repeated(self):
+        """H 后多个参数，每个都是水平移动"""
+        cmds = Svg(svg=_svg("M0 0H10 20 30"))._preparse_paths()[0]
+        assert cmds[0] == ('M', 0.0, 0.0)
+        assert cmds[1] == ('L', 10.0, 0.0)
+        assert cmds[2] == ('L', 20.0, 0.0)
+        assert cmds[3] == ('L', 30.0, 0.0)
+
+    def test_decimal_dot_separator(self):
+        """小数点作为分隔符：M.5.5 → M 0.5 0.5"""
+        tokens = Svg._tokenize("M.5.5L1 1")
+        assert tokens[:3] == ['M', '.5', '.5']
+
+    def test_negative_no_space(self):
+        """负号作为分隔符：M1-2 → M 1 -2"""
+        tokens = Svg._tokenize("M1-2L3-4")
+        assert tokens[:3] == ['M', '1', '-2']
+
+    def test_multi_decimal_separator(self):
+        """连续小数点分隔：M0.5.5 → M 0.5 0.5"""
+        tokens = Svg._tokenize("M0.5.5L1.0.0")
+        assert tokens[:3] == ['M', '0.5', '.5']

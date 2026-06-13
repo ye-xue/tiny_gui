@@ -1067,6 +1067,7 @@ class D2DPath(Path):
         self._current_x = 0.0
         self._current_y = 0.0
         self._disposed = False
+        self._last_figure_closed = False  # 跟踪最后一个 figure 是否以 close() 结束
 
         hr, geo = d2d_factory_create_path_geometry(_d2d_factory)
         if hr != 0:
@@ -1085,11 +1086,12 @@ class D2DPath(Path):
 
     def move_to(self, x: float, y: float):
         if self._figure_open:
-            d2d_sink_end_figure(self._sink, D2D1_FIGURE_END_OPEN)
+            d2d_sink_end_figure(self._sink, D2D1_FIGURE_END_CLOSED if self._last_figure_closed else D2D1_FIGURE_END_OPEN)
         self._current_x = x
         self._current_y = y
         d2d_sink_begin_figure(self._sink, D2D1_POINT_2F(x * self._scale, y * self._scale), D2D1_FIGURE_BEGIN_FILLED)
         self._figure_open = True
+        self._last_figure_closed = False
 
     def line_to(self, x: float, y: float):
         if not self._figure_open:
@@ -1202,10 +1204,11 @@ class D2DPath(Path):
         if self._figure_open:
             d2d_sink_end_figure(self._sink, D2D1_FIGURE_END_CLOSED)
             self._figure_open = False
+            self._last_figure_closed = True
 
     def _finalize(self):
         if self._figure_open:
-            d2d_sink_end_figure(self._sink, D2D1_FIGURE_END_CLOSED)
+            d2d_sink_end_figure(self._sink, D2D1_FIGURE_END_CLOSED if self._last_figure_closed else D2D1_FIGURE_END_OPEN)
             self._figure_open = False
         if self._sink:
             d2d_sink_close(self._sink)

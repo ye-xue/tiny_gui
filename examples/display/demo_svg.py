@@ -2,9 +2,17 @@
 # -*- coding: utf-8 -*-
 """
 Svg 组件功能演示 - 经典 Ghostscript Tiger SVG
+
+支持：
+- 滚动条浏览内容
+- Ctrl+= 放大 / Ctrl+- 缩小 / Ctrl+0 重置
 """
 import os
-from tiny_gui.ui import Window, Column, Row, Text, Svg, SizedBox, Icon
+from tiny_gui.ui import (
+    Window, Column, Row, Text, Svg, SizedBox, Icon, ListView,
+    Shortcut, Shortcuts, Actions,
+)
+from tiny_gui import create_signal
 
 
 def _svg(d, **attrs):
@@ -26,9 +34,20 @@ def _load_tiger_svg() -> str:
 def create_demo_window():
     tiger_svg = _load_tiger_svg()
 
+    scale_text, set_scale_text = create_signal('缩放: 1.0x')
+
     content = Column(
         children=[
-            Text(text="Svg 组件演示", font_size=24, bold=True),
+            Row(
+                children=[
+                    Text(text="Svg 组件演示", font_size=24, bold=True),
+                    SizedBox(width=20),
+                    Text(scale_text, font_size=14, color="#999"),
+                    SizedBox(width=10),
+                    Text(text="Ctrl+=/-/0 缩放", font_size=12, color="#bbb"),
+                ],
+                spacing=0,
+            ),
             SizedBox(height=5),
             Text(text="支持完整 SVG 渲染：viewBox、多路径、每路径 fill/stroke 样式、transform 变换", type="info", font_size=14),
             SizedBox(height=30),
@@ -114,12 +133,50 @@ def create_demo_window():
         spacing=10,
     )
 
-    return Window(
+    # 缩放操作
+    def zoom_in():
+        win.scale_factor = min(win.scale_factor * 1.2, 5.0)
+        set_scale_text(f'缩放: {win.scale_factor:.1f}x')
+
+    def zoom_out():
+        win.scale_factor = max(win.scale_factor / 1.2, 0.2)
+        set_scale_text(f'缩放: {win.scale_factor:.1f}x')
+
+    def zoom_reset():
+        win.scale_factor = 1.0
+        set_scale_text('缩放: 1.0x')
+
+    # 使用快捷键系统绑定 Ctrl+= / Ctrl+- / Ctrl+0
+    shortcuts = Shortcuts(
+        shortcuts={
+            Shortcut(key="ctrl+="): 'zoom_in',
+            Shortcut(key="ctrl+-"): 'zoom_out',
+            Shortcut(key="ctrl+0"): 'zoom_reset',
+        },
+        child=ListView(
+            child=content,
+            scrollbar_mode="auto",
+            padding=0,
+        ),
+    )
+
+    actions = Actions(
+        actions={
+            'zoom_in': zoom_in,
+            'zoom_out': zoom_out,
+            'zoom_reset': zoom_reset,
+        },
+        child=shortcuts,
+    )
+
+    win = Window(
         title="SVG 渲染演示 - Ghostscript Tiger",
         width=900,
         height=700,
-        children=[content],
+        child=actions,
     )
+
+    return win
 
 
 if __name__ == "__main__":
