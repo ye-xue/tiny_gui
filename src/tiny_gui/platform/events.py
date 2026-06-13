@@ -171,6 +171,34 @@ class KeyEvent:
             45: 'Insert',
             46: 'Delete',
             91: 'Meta',  # Windows键
+            # 小键盘
+            96: 'Numpad0',
+            97: 'Numpad1',
+            98: 'Numpad2',
+            99: 'Numpad3',
+            100: 'Numpad4',
+            101: 'Numpad5',
+            102: 'Numpad6',
+            103: 'Numpad7',
+            104: 'Numpad8',
+            105: 'Numpad9',
+            106: 'NumpadMultiply',  # *
+            107: 'NumpadAdd',       # +
+            109: 'NumpadSubtract',  # -
+            110: 'NumpadDecimal',   # .
+            111: 'NumpadDivide',    # /
+            # OEM 符号键
+            186: ';',     # VK_OEM_1
+            187: '=',     # VK_OEM_PLUS
+            188: ',',     # VK_OEM_COMMA
+            189: '-',     # VK_OEM_MINUS
+            190: '.',     # VK_OEM_PERIOD
+            191: '/',     # VK_OEM_2
+            192: '`',     # VK_OEM_3
+            219: '[',     # VK_OEM_4
+            220: '\\',    # VK_OEM_5
+            221: ']',     # VK_OEM_6
+            222: "'",     # VK_OEM_7
             112: 'F1',
             113: 'F2',
             114: 'F3',
