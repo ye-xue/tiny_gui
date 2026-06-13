@@ -16,7 +16,7 @@ class TestScrollbar:
         assert sb.max_scroll == 0
         assert sb.viewport_size == 0
         assert sb.content_size == 0
-        assert sb.fixed_size == 12
+        assert sb.fixed_size == 8
         assert sb.min_thumb_size == 20
 
     def test_custom_orientation(self):
@@ -78,20 +78,20 @@ class TestScrollbar:
     def test_get_preferred_size_vertical(self):
         sb = Scrollbar(orientation=ScrollDirection.VERTICAL)
         w, h = sb.get_preferred_size()
-        assert w == 12
+        assert w == 8
         assert h == 100
 
     def test_get_preferred_size_horizontal(self):
         sb = Scrollbar(orientation=ScrollDirection.HORIZONTAL)
         w, h = sb.get_preferred_size()
         assert w == 100
-        assert h == 12
+        assert h == 8
 
     def test_layout_vertical(self):
         sb = Scrollbar()
         constraints = BoxConstraints(0, 500, 0, 300)
         w, h = sb.layout(constraints)
-        assert w == 12
+        assert w == 8
         assert h == 300
 
     def test_layout_horizontal(self):
@@ -99,7 +99,7 @@ class TestScrollbar:
         constraints = BoxConstraints(0, 500, 0, 300)
         w, h = sb.layout(constraints)
         assert w == 500
-        assert h == 12
+        assert h == 8
 
     def test_thumb_rect_zero_content(self):
         sb = Scrollbar(content_size=0)
@@ -123,7 +123,7 @@ class TestScrollbar:
         sb.saved_viewport_size = 300
         sb.height = 300
         sb._update_thumb_rect()
-        assert sb.thumb_rect.width == 12
+        assert sb.thumb_rect.width == 8
         assert sb.thumb_rect.height >= 20
         assert sb.thumb_rect.y >= 0
 
