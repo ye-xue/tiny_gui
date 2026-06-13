@@ -49,29 +49,51 @@ class Router:
     """
     路由器 - 管理页面导航
     
-    使用示例：
+    声明式用法：
+        router = Router(
+            routes=[
+                {'path': '/', 'component': HomePage, 'name': 'home'},
+                {'path': '/about', 'component': AboutPage},
+                {'path': '/user/:id', 'component': UserPage, 'children': [
+                    {'path': 'profile', 'component': UserProfilePage},
+                ]},
+            ],
+            initial='/',
+            fallback=NotFoundPage,
+        )
+    
+    命令式用法：
         router = Router()
-        
-        # 注册路由
         router.add_route('/home', HomePage)
         router.add_route('/user/:id', UserProfilePage)
-        
-        # 导航
         router.push('/home')
-        router.push('/user/123')
-        
-        # 带查询参数
-        router.push('/search?q=keyword')
     """
     
-    def __init__(self):
+    def __init__(self, routes: List[Any] = None, initial: str = None,
+                 fallback: Any = None):
+        """
+        Args:
+            routes: 路由配置列表，每项可以是：
+                - RouteConfig 对象
+                - (path, component) 元组
+                - {'path': '...', 'component': ..., ...} 字典
+            initial: 初始路由路径，首次布局时自动导航到此路径
+            fallback: 404 回退组件类，当路由未匹配时使用
+        """
         self._routes: Dict[str, RouteConfig] = {}  # 路径 -> 配置
         self._named_routes: Dict[str, RouteConfig] = {}  # 名称 -> 配置
         self._current_route: Optional[RouteRecord] = None
         self._matched_routes: List[RouteRecord] = []  # 嵌套匹配链（从根到叶）
         self._history: List[List[RouteRecord]] = []  # 历史记录（每项是完整匹配链）
         self._on_navigate_callbacks: List[Callable] = []  # 导航回调列表
-        self._fallback_component: Optional[Any] = None  # 404 回退组件
+        self._fallback_component: Optional[Any] = fallback  # 404 回退组件
+        self._initial: Optional[str] = initial  # 初始路由
+        self._initial_navigated: bool = False  # 是否已执行初始导航
+        
+        # 声明式路由注册
+        if routes:
+            for route in routes:
+                self._add_route_from_config(route)
     
     def add_route(self, path: str, component: Any, name: str = "", 
                   meta: Dict[str, Any] = None,
@@ -110,6 +132,49 @@ class Router:
         if name:
             self._named_routes[name] = config
     
+    def _add_route_from_config(self, route: Any):
+        """
+        从声明式配置添加路由（支持 RouteConfig / 元组 / 字典）
+        """
+        if isinstance(route, RouteConfig):
+            self._routes[route.path] = route
+            if route.name:
+                self._named_routes[route.name] = route
+            return
+
+        if isinstance(route, tuple) and len(route) >= 2:
+            self.add_route(route[0], route[1])
+            return
+
+        if isinstance(route, dict):
+            self.add_route(
+                path=route.get('path', ''),
+                component=route.get('component'),
+                name=route.get('name', ''),
+                meta=route.get('meta'),
+                before_enter=route.get('before_enter'),
+                before_leave=route.get('before_leave'),
+                children=route.get('children'),
+            )
+            return
+
+        raise TypeError(f"Invalid route format: {type(route)}")
+
+    def navigate_initial(self) -> bool:
+        """
+        执行初始导航（仅执行一次）
+
+        由 RouterView 在首次布局时调用，或由用户手动调用。
+        如果设置了 initial 且尚未导航，则自动 push 到初始路由。
+
+        Returns:
+            是否执行了初始导航
+        """
+        if self._initial and not self._initial_navigated:
+            self._initial_navigated = True
+            return self.push(self._initial)
+        return False
+
     @staticmethod
     def _normalize_child(child: Any) -> 'RouteConfig':
         """将子路由条目统一转换为 RouteConfig"""
@@ -354,6 +419,37 @@ class Router:
             fallback_component: 当路由未匹配时显示的组件
         """
         self._fallback_component = fallback_component
+    
+    def bind_active_key(self, component: Any, attr: str = 'active_key'):
+        """
+        绑定组件属性，使其自动跟随当前路由路径
+
+        路由变化时自动将 component.attr 设置为当前路由路径。
+        可用于 Menu、Tabs 等需要与路由同步激活状态的组件。
+
+        用法：
+            # Menu 同步（key 应与路由路径一致）
+            router.bind_active_key(menu)
+
+            # Tabs 同步
+            router.bind_active_key(tabs)
+
+            # 自定义属性名
+            router.bind_active_key(breadcrumb, attr='current_path')
+
+        Args:
+            component: 目标组件
+            attr: 要同步的属性名，默认 'active_key'
+        """
+        def _sync_active(route_record: RouteRecord):
+            if route_record and hasattr(component, attr):
+                setattr(component, attr, route_record.path)
+
+        self.on_navigate(_sync_active)
+
+        # 如果当前已有路由，立即同步
+        if self._current_route and hasattr(component, attr):
+            setattr(component, attr, self._current_route.path)
     
     def _match_routes(self, path: str, query: Dict[str, str]) -> List[RouteRecord]:
         """

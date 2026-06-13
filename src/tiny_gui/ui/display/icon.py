@@ -5,6 +5,7 @@ Icon 图标组件
 
 import math
 import re
+import logging
 from typing import Optional, Tuple, List
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
@@ -101,6 +102,11 @@ class Icon(Component):
     def text(self, value):
         if getattr(self, '_text', None) != value:
             self._text = value
+            if value and len(value) > 2:
+                logging.warning(
+                    f"Icon: text='{value}' 包含多个字符，建议使用单字符 emoji 或 SVG 图标。"
+                    f"多文字图标会自动缩小字体以适配边界，但显示效果可能不佳。"
+                )
             self.request_repaint()
 
     @property
@@ -186,9 +192,19 @@ class Icon(Component):
         return ('bmp', hash(self._svg), self._icon_size, self._color)
 
     def _render_text_icon(self, context: IGraphicsContext, color: Color):
-        font = Font(size=int(self._icon_size), weight=400)
-        rect = Rect(self.x, self.y + (self.height - self._icon_size) / 2,
-                    self.width, self._icon_size)
+        font_size = int(self._icon_size)
+        font = Font(size=font_size, weight=400)
+
+        # 测量文本宽度，自动缩小字体以适配图标边界
+        text_w, text_h = context.measure_text(self._text, font)
+        if text_w > self.width and text_w > 0:
+            font_size = max(6, int(font_size * self.width / text_w))
+            font = Font(size=font_size, weight=400)
+
+        # 垂直居中
+        actual_h = font_size
+        y_offset = (self.height - actual_h) / 2
+        rect = Rect(self.x, self.y + y_offset, self.width, actual_h)
         context.draw_text(self._text, rect, font, color)
 
     def _render_paths_icon(self, context: IGraphicsContext, color: Color):

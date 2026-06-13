@@ -19,31 +19,35 @@ class RouterView(Component):
     需要配合 Router 使用。Router 通过 Window(router=...) 注册，
     RouterView 自动沿父链获取，无需手动传入。
 
-    使用示例：
-        router = Router()
-        router.add_route('/home', HomePage)
-        router.add_route('/user/:id', UserPage, children=[
-            RouteConfig(path='profile', component=UserProfilePage),
-            RouteConfig(path='settings', component=UserSettingsPage),
-        ])
-
-        # Router 注册在 Window 上，RouterView 自动获取
-        router_view = RouterView()
-
-        # 注册导航回调
-        def on_navigate(route_record):
-            router_view.update_route(route_record)
-
-        router.on_navigate(on_navigate)
-
-        # 创建窗口时传入 router
-        window = Window(
-            title="路由示例",
-            child=router_view,
-            router=router
+    声明式用法（自动绑定，无需手动 on_navigate）：
+        router = Router(
+            routes=[
+                {'path': '/', 'component': HomePage},
+                {'path': '/about', 'component': AboutPage},
+            ],
+            initial='/',
         )
 
-        # UserPage 内部嵌套 RouterView（自动从父链继承 router）
+        window = Window(
+            title="路由示例",
+            child=RouterView(),
+            router=router,
+        )
+        window.run()
+
+    命令式用法（手动绑定，向后兼容）：
+        router = Router()
+        router.add_route('/home', HomePage)
+
+        router_view = RouterView()
+        def on_navigate(route_record):
+            router_view.update_route(route_record)
+        router.on_navigate(on_navigate)
+
+        window = Window(child=router_view, router=router)
+        window.run()
+
+    嵌套路由：
         class UserPage(Column):
             def __init__(self, **kwargs):
                 self.child_view = RouterView()
@@ -51,7 +55,6 @@ class RouterView(Component):
                     Text(text="用户页"),
                     self.child_view,  # 深度为 1，渲染子路由
                 ])
-
     """
 
     def __init__(self, default_route: str = None, renderer=None, key=None):
@@ -69,6 +72,7 @@ class RouterView(Component):
         self.current_component = None
         self.current_route = None
         self._events_registered = False
+        self._auto_bound = False  # 是否已自动绑定 router 回调
 
     # ---- router 获取 ----
 
@@ -330,16 +334,55 @@ class RouterView(Component):
             for child in component.children:
                 self._register_component_events(child, window_manager)
 
+    # ---- 自动绑定 ----
+
+    def _auto_bind_router(self):
+        """
+        自动绑定 router 的 on_navigate 回调（仅顶层 RouterView 执行一次）
+
+        绑定后，router 导航时会自动调用 update_route，
+        无需用户手动注册 router.on_navigate(callback)。
+        仅对深度为 0 的顶层 RouterView 执行绑定。
+        """
+        if self._auto_bound:
+            return
+        router = self.get_router()
+        if not router:
+            return
+        # 仅顶层 RouterView 绑定，嵌套 RouterView 通过 layout 惰性同步
+        if self._get_depth() == 0:
+            router.on_navigate(self._on_router_navigate)
+            self._auto_bound = True
+
+    def _on_router_navigate(self, route_record: RouteRecord):
+        """router on_navigate 回调，触发同步和重布局"""
+        self._sync_record()
+        self.request_layout()
+
     # ---- 布局 ----
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         """布局当前路由组件"""
-        # 如果有默认路由且当前无路由，自动导航
-        if self._default_route and self.current_route is None:
+        # 自动绑定 router 回调（首次 layout 时执行）
+        self._auto_bind_router()
+
+        # 初始导航：优先使用 Router.initial，其次使用 default_route
+        if self.current_route is None:
             router = self.get_router()
             if router:
-                router.push(self._default_route)
-                self._default_route = None  # 只触发一次
+                initial_path = None
+                if router._initial and not router._initial_navigated:
+                    initial_path = router._initial
+                    router._initial_navigated = True
+                elif self._default_route:
+                    initial_path = self._default_route
+                    self._default_route = None
+
+                if initial_path:
+                    # 直接执行导航，push 会触发 on_navigate 回调，
+                    # 回调中 _sync_record 会设置 current_route，
+                    # 然后本函数继续执行正常的布局逻辑
+                    router.push(initial_path)
 
         self._sync_record()
 
