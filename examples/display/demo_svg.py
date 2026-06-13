@@ -6,6 +6,7 @@ Svg 组件功能演示 - 经典 Ghostscript Tiger SVG
 支持：
 - 滚动条浏览内容
 - Ctrl+= 放大 / Ctrl+- 缩小 / Ctrl+0 重置
+- Ctrl+滚轮 放大/缩小
 """
 import os
 from tiny_gui.ui import (
@@ -44,7 +45,7 @@ def create_demo_window():
                     SizedBox(width=20),
                     Text(scale_text, font_size=14, color="#999"),
                     SizedBox(width=10),
-                    Text(text="Ctrl+=/-/0 缩放", font_size=12, color="#bbb"),
+                    Text(text="Ctrl+=/-/0 缩放 | Ctrl+滚轮缩放", font_size=12, color="#bbb"),
                 ],
                 spacing=0,
             ),
@@ -146,12 +147,14 @@ def create_demo_window():
         win.scale_factor = 1.0
         set_scale_text('缩放: 1.0x')
 
-    # 使用快捷键系统绑定 Ctrl+= / Ctrl+- / Ctrl+0
+    # 使用快捷键系统绑定 Ctrl+= / Ctrl+- / Ctrl+0 / Ctrl+滚轮
     shortcuts = Shortcuts(
         shortcuts={
             Shortcut(key="ctrl+="): 'zoom_in',
             Shortcut(key="ctrl+-"): 'zoom_out',
             Shortcut(key="ctrl+0"): 'zoom_reset',
+            Shortcut(ctrl=True, mouse="wheel_up"): 'zoom_in',
+            Shortcut(ctrl=True, mouse="wheel_down"): 'zoom_out',
         },
         child=ListView(
             child=content,

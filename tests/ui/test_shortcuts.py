@@ -1,9 +1,10 @@
-"""测试键盘快捷键绑定系统"""
+"""测试键盘/鼠标快捷键绑定系统"""
 
 import pytest
 from unittest.mock import MagicMock
 from tiny_gui.ui.shortcuts import Shortcut, Shortcuts, Actions
 from tiny_gui.ui.core import Component, BoxConstraints
+from tiny_gui.platform.events import EventType, MouseEvent, MouseEventType, KeyEvent, KeyEventType
 
 
 class _MockChild(Component):
@@ -33,10 +34,26 @@ class _MockKeyData:
         self.alt = alt
 
 
-class _MockKeyEvent:
+class _MockKeyEvent(KeyEventType):
     def __init__(self, key_name="", ctrl=False, shift=False, alt=False):
-        self.key = _MockKeyData(key_name, ctrl, shift, alt) if key_name else None
+        # 根据按键名反推 key_code，让 key_name 属性正确工作
+        key_code = self._name_to_code(key_name)
+        key_data = KeyEvent(key_code=key_code, ctrl=ctrl, shift=shift, alt=alt)
+        super().__init__(EventType.KEY_DOWN, key_data)
         self._stopped = False
+
+    @staticmethod
+    def _name_to_code(name):
+        mapping = {
+            'S': 83, 's': 83, 'O': 79, 'o': 79, 'C': 67, 'c': 67,
+            'X': 88, 'x': 88, 'A': 65, 'a': 65, 'F': 70, 'f': 70,
+            'F1': 112, 'Delete': 46, 'Escape': 27, 'Enter': 13,
+            'Tab': 9, 'Space': 32, 'Backspace': 8,
+        }
+        # 数字键
+        if name and len(name) == 1 and name.isdigit():
+            return 48 + int(name)
+        return mapping.get(name, 0)
 
     def stop_propagation(self):
         self._stopped = True
@@ -255,7 +272,7 @@ class TestShortcutsComponent:
         s.parent = actions
 
         event = _MockKeyEvent(key_name="C", ctrl=True)
-        s._handle_key_down(event)
+        s._handle_event(event)
 
         assert len(actions_called) == 1
         assert event._stopped is True
@@ -275,7 +292,7 @@ class TestShortcutsComponent:
         s.parent = actions
 
         event = _MockKeyEvent(key_name="X", ctrl=True)
-        s._handle_key_down(event)
+        s._handle_event(event)
         assert event._stopped is False
 
     def test_match_no_actions_component(self):
@@ -283,7 +300,7 @@ class TestShortcutsComponent:
         s = Shortcuts(shortcuts={Shortcut(ctrl=True, key="S"): "save"}, child=child)
 
         event = _MockKeyEvent(key_name="S", ctrl=True)
-        s._handle_key_down(event)
+        s._handle_event(event)
 
     def test_match_action_not_found(self):
         actions = Actions(actions={"other": lambda: None})
@@ -299,7 +316,7 @@ class TestShortcutsComponent:
         s.parent = actions
 
         event = _MockKeyEvent(key_name="S", ctrl=True)
-        s._handle_key_down(event)
+        s._handle_event(event)
 
     def test_find_actions_walks_up_tree(self):
         grandchild = _MockChild()
@@ -327,7 +344,7 @@ class TestShortcutsComponent:
         s.parent = actions
 
         event = _MockKeyEvent(key_name="F1")
-        s._handle_key_down(event)
+        s._handle_event(event)
 
 
 class TestActionsComponent:
@@ -367,3 +384,253 @@ class TestActionsComponent:
         a.layout(constraints)
         assert child.width == 120
         assert child.height == 60
+
+
+class _MockMouseData:
+    def __init__(self, button="left", ctrl=False, shift=False,
+                 wheel_delta=0, wheel_delta_horizontal=0):
+        self.button = button
+        self.ctrl = ctrl
+        self.shift = shift
+        self.wheel_delta = wheel_delta
+        self.wheel_delta_horizontal = wheel_delta_horizontal
+
+
+class _MockMouseEvent(MouseEventType):
+    def __init__(self, event_type=EventType.MOUSE_CLICK, button="left",
+                 ctrl=False, shift=False, wheel_delta=0):
+        mouse_data = MouseEvent(x=0, y=0, button=button, ctrl=ctrl, shift=shift,
+                                wheel_delta=wheel_delta)
+        super().__init__(event_type, mouse_data)
+        self._stopped = False
+
+    def stop_propagation(self):
+        self._stopped = True
+
+
+class TestShortcutMouse:
+
+    def test_mouse_structured_constructor(self):
+        sc = Shortcut(mouse="middle")
+        assert sc.mouse == "middle"
+        assert sc.key == ""
+        assert sc.is_mouse_shortcut is True
+        assert sc.is_double_click is False
+        assert sc.is_wheel is False
+
+    def test_mouse_with_ctrl(self):
+        sc = Shortcut(ctrl=True, mouse="left")
+        assert sc.ctrl is True
+        assert sc.mouse == "left"
+        assert sc.is_mouse_shortcut is True
+
+    def test_mouse_double_click(self):
+        sc = Shortcut(mouse="double_left")
+        assert sc.mouse == "double_left"
+        assert sc.is_double_click is True
+        assert sc.is_wheel is False
+        assert sc.mouse_button == "left"
+
+    def test_mouse_double_right(self):
+        sc = Shortcut(mouse="double_right")
+        assert sc.is_double_click is True
+        assert sc.mouse_button == "right"
+
+    def test_mouse_wheel_up(self):
+        sc = Shortcut(mouse="wheel_up")
+        assert sc.mouse == "wheel_up"
+        assert sc.is_wheel is True
+        assert sc.is_double_click is False
+
+    def test_mouse_wheel_down(self):
+        sc = Shortcut(mouse="wheel_down")
+        assert sc.is_wheel is True
+
+    def test_ctrl_wheel_down(self):
+        sc = Shortcut(ctrl=True, mouse="wheel_down")
+        assert sc.ctrl is True
+        assert sc.is_wheel is True
+
+    def test_string_mouse_middle(self):
+        sc = Shortcut(key="middle")
+        assert sc.mouse == "middle"
+        assert sc.key == ""
+        assert sc.is_mouse_shortcut is True
+
+    def test_string_ctrl_left(self):
+        sc = Shortcut(key="ctrl+left")
+        assert sc.ctrl is True
+        assert sc.mouse == "left"
+        assert sc.is_mouse_shortcut is True
+
+    def test_string_double_left(self):
+        sc = Shortcut(key="double_left")
+        assert sc.mouse == "double_left"
+        assert sc.is_double_click is True
+
+    def test_string_wheel_up(self):
+        sc = Shortcut(key="wheel_up")
+        assert sc.mouse == "wheel_up"
+        assert sc.is_wheel is True
+
+    def test_string_ctrl_wheel_down(self):
+        sc = Shortcut(key="ctrl+wheel_down")
+        assert sc.ctrl is True
+        assert sc.mouse == "wheel_down"
+        assert sc.is_wheel is True
+
+    def test_mouse_matches_click(self):
+        sc = Shortcut(mouse="middle")
+        event = _MockMouseEvent(event_type=EventType.MOUSE_CLICK, button="middle")
+        assert sc.matches(event) is True
+
+    def test_mouse_matches_ctrl_click(self):
+        sc = Shortcut(ctrl=True, mouse="left")
+        event = _MockMouseEvent(event_type=EventType.MOUSE_CLICK, button="left", ctrl=True)
+        assert sc.matches(event) is True
+
+    def test_mouse_no_match_wrong_button(self):
+        sc = Shortcut(mouse="middle")
+        event = _MockMouseEvent(event_type=EventType.MOUSE_CLICK, button="left")
+        assert sc.matches(event) is False
+
+    def test_mouse_no_match_wrong_ctrl(self):
+        sc = Shortcut(ctrl=True, mouse="left")
+        event = _MockMouseEvent(event_type=EventType.MOUSE_CLICK, button="left", ctrl=False)
+        assert sc.matches(event) is False
+
+    def test_double_click_matches(self):
+        sc = Shortcut(mouse="double_left")
+        event = _MockMouseEvent(event_type=EventType.MOUSE_DOUBLE_CLICK, button="left")
+        assert sc.matches(event) is True
+
+    def test_double_click_no_match_click_event(self):
+        sc = Shortcut(mouse="double_left")
+        event = _MockMouseEvent(event_type=EventType.MOUSE_CLICK, button="left")
+        assert sc.matches(event) is False
+
+    def test_wheel_up_matches(self):
+        sc = Shortcut(mouse="wheel_up")
+        event = _MockMouseEvent(event_type=EventType.MOUSE_WHEEL, wheel_delta=120)
+        assert sc.matches(event) is True
+
+    def test_wheel_down_matches(self):
+        sc = Shortcut(mouse="wheel_down")
+        event = _MockMouseEvent(event_type=EventType.MOUSE_WHEEL, wheel_delta=-120)
+        assert sc.matches(event) is True
+
+    def test_wheel_up_no_match_down(self):
+        sc = Shortcut(mouse="wheel_up")
+        event = _MockMouseEvent(event_type=EventType.MOUSE_WHEEL, wheel_delta=-120)
+        assert sc.matches(event) is False
+
+    def test_wheel_down_no_match_up(self):
+        sc = Shortcut(mouse="wheel_down")
+        event = _MockMouseEvent(event_type=EventType.MOUSE_WHEEL, wheel_delta=120)
+        assert sc.matches(event) is False
+
+    def test_ctrl_wheel_matches(self):
+        sc = Shortcut(ctrl=True, mouse="wheel_up")
+        event = _MockMouseEvent(event_type=EventType.MOUSE_WHEEL, wheel_delta=120, ctrl=True)
+        assert sc.matches(event) is True
+
+    def test_ctrl_wheel_no_match_no_ctrl(self):
+        sc = Shortcut(ctrl=True, mouse="wheel_up")
+        event = _MockMouseEvent(event_type=EventType.MOUSE_WHEEL, wheel_delta=120, ctrl=False)
+        assert sc.matches(event) is False
+
+    def test_mouse_no_match_key_event(self):
+        sc = Shortcut(mouse="middle")
+        event = _MockKeyEvent(key_name="S", ctrl=True)
+        assert sc.matches(event) is False
+
+    def test_key_no_match_mouse_event(self):
+        sc = Shortcut(ctrl=True, key="S")
+        event = _MockMouseEvent(event_type=EventType.MOUSE_CLICK, button="left")
+        assert sc.matches(event) is False
+
+    def test_mouse_equality(self):
+        a = Shortcut(mouse="middle")
+        b = Shortcut(key="middle")
+        assert a == b
+
+    def test_mouse_inequality(self):
+        a = Shortcut(mouse="middle")
+        b = Shortcut(mouse="left")
+        assert a != b
+
+    def test_mouse_hash_consistent(self):
+        a = Shortcut(ctrl=True, mouse="left")
+        b = Shortcut(key="ctrl+left")
+        assert hash(a) == hash(b)
+
+    def test_mouse_repr(self):
+        sc = Shortcut(ctrl=True, mouse="middle")
+        assert repr(sc) == "Ctrl+middle"
+
+    def test_wheel_repr(self):
+        sc = Shortcut(mouse="wheel_up")
+        assert repr(sc) == "wheel_up"
+
+
+class TestShortcutsWithMouse:
+
+    def test_mouse_click_triggers_action(self):
+        actions_called = []
+        child = _MockChild()
+        actions = Actions(actions={"paste": lambda: actions_called.append(True)}, child=child)
+        s = Shortcuts(
+            shortcuts={Shortcut(mouse="middle"): "paste"},
+        )
+        child.parent = s
+        s._children = [child]
+        s._child = child
+        actions.parent = child
+        child._children = [actions]
+        s.parent = actions
+
+        event = _MockMouseEvent(event_type=EventType.MOUSE_CLICK, button="middle")
+        s._handle_event(event)
+
+        assert len(actions_called) == 1
+        assert event._stopped is True
+
+    def test_ctrl_wheel_triggers_action(self):
+        actions_called = []
+        child = _MockChild()
+        actions = Actions(actions={"zoom_in": lambda: actions_called.append(True)}, child=child)
+        s = Shortcuts(
+            shortcuts={Shortcut(ctrl=True, mouse="wheel_up"): "zoom_in"},
+        )
+        child.parent = s
+        s._children = [child]
+        s._child = child
+        actions.parent = child
+        child._children = [actions]
+        s.parent = actions
+
+        event = _MockMouseEvent(event_type=EventType.MOUSE_WHEEL, wheel_delta=120, ctrl=True)
+        s._handle_event(event)
+
+        assert len(actions_called) == 1
+        assert event._stopped is True
+
+    def test_double_click_triggers_action(self):
+        actions_called = []
+        child = _MockChild()
+        actions = Actions(actions={"rename": lambda: actions_called.append(True)}, child=child)
+        s = Shortcuts(
+            shortcuts={Shortcut(mouse="double_left"): "rename"},
+        )
+        child.parent = s
+        s._children = [child]
+        s._child = child
+        actions.parent = child
+        child._children = [actions]
+        s.parent = actions
+
+        event = _MockMouseEvent(event_type=EventType.MOUSE_DOUBLE_CLICK, button="left")
+        s._handle_event(event)
+
+        assert len(actions_called) == 1
+        assert event._stopped is True

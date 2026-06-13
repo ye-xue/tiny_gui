@@ -1,8 +1,9 @@
 """
-键盘快捷键绑定系统 — Flutter 风格 Shortcuts + Actions 模式
+键盘/鼠标快捷键绑定系统 — Flutter 风格 Shortcuts + Actions 模式
 
-Shortcut  — 描述一个按键组合（如 Ctrl+S）
-Shortcuts — 组件，拦截 KEY_DOWN 事件，匹配快捷键后查找对应 Action
+Shortcut  — 描述一个按键组合（如 Ctrl+S）或鼠标操作（如 Ctrl+左键点击）
+Shortcuts — 组件，拦截 KEY_DOWN / MOUSE_CLICK / MOUSE_DOUBLE_CLICK 事件，
+            匹配快捷键后查找对应 Action
 Actions   — 组件，提供 action 名称到回调的映射，支持沿组件树向上查找
 
 用法：
@@ -10,11 +11,17 @@ Actions   — 组件，提供 action 名称到回调的映射，支持沿组件�
         shortcuts={
             Shortcut(ctrl=True, key="S"): "save",
             Shortcut(ctrl=True, key="O"): "open",
+            Shortcut(mouse="middle"): "paste",
+            Shortcut(ctrl=True, mouse="left"): "open_link",
+            Shortcut(mouse="double_left"): "rename",
         },
         child=Actions(
             actions={
                 "save": lambda: print("保存"),
                 "open": lambda: print("打开"),
+                "paste": lambda: print("粘贴"),
+                "open_link": lambda: print("打开链接"),
+                "rename": lambda: print("重命名"),
             },
             child=MyPage(),
         ),
@@ -22,8 +29,15 @@ Actions   — 组件，提供 action 名称到回调的映射，支持沿组件�
 """
 
 from typing import Dict, Optional, Callable, Union
-from ..platform.events import EventType, KeyEventType
+from ..platform.events import EventType, KeyEventType, MouseEventType
 from .core import Component, BoxConstraints
+
+# 支持的鼠标按钮
+_MOUSE_BUTTONS = {"left", "right", "middle", "back", "forward"}
+# 双击按钮（自动映射到 MOUSE_DOUBLE_CLICK 事件）
+_DOUBLE_CLICK_BUTTONS = {"double_left", "double_right", "double_middle"}
+# 滚轮方向（自动映射到 MOUSE_WHEEL 事件）
+_WHEEL_DIRECTIONS = {"wheel_up", "wheel_down"}
 
 
 class Shortcut:
@@ -34,15 +48,31 @@ class Shortcut:
         Shortcut(ctrl=True, key="S")           # 结构化
         Shortcut(key="ctrl+s")                 # 字符串形式
 
-    修饰键：ctrl, shift, alt
-    按键名：字母 'A'-'Z'，数字 '0'-'9'，功能键 'F1'-'F12'，
-            'Enter', 'Escape', 'Tab', 'Space', 'Backspace', 'Delete',
-            'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
-            'Home', 'End', 'PageUp', 'PageDown'
+    键盘快捷键：
+        修饰键：ctrl, shift, alt
+        按键名：字母 'A'-'Z'，数字 '0'-'9'，功能键 'F1'-'F12'，
+                'Enter', 'Escape', 'Tab', 'Space', 'Backspace', 'Delete',
+                'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+                'Home', 'End', 'PageUp', 'PageDown'
+
+    鼠标快捷键：
+        Shortcut(mouse="middle")               # 中键点击
+        Shortcut(ctrl=True, mouse="left")      # Ctrl + 左键点击
+        Shortcut(mouse="double_left")           # 左键双击
+        Shortcut(mouse="double_right")          # 右键双击
+        Shortcut(mouse="wheel_up")              # 滚轮向上
+        Shortcut(ctrl=True, mouse="wheel_down") # Ctrl + 滚轮向下
+
+        字符串形式：
+        Shortcut(key="middle")                 # 中键点击
+        Shortcut(key="ctrl+left")              # Ctrl + 左键点击
+        Shortcut(key="double_left")            # 左键双击
+        Shortcut(key="wheel_up")               # 滚轮向上
+        Shortcut(key="ctrl+wheel_down")        # Ctrl + 滚轮向下
     """
 
     def __init__(self, ctrl: bool = False, shift: bool = False,
-                 alt: bool = False, key: str = ""):
+                 alt: bool = False, key: str = "", mouse: str = ""):
         """初始化快捷键定义。
 
         Args:
@@ -50,14 +80,35 @@ class Shortcut:
             shift: 是否按住 Shift 键
             alt: 是否按住 Alt 键
             key: 按键名。若未提供修饰键参数，则自动解析字符串形式（如 "ctrl+s"）
+            mouse: 鼠标按钮名。如 "left", "right", "middle", "back", "forward",
+                   "double_left", "double_right", "double_middle",
+                   "wheel_up", "wheel_down"
         """
+        self.mouse = mouse.lower() if mouse else ""
+
+        # 如果指定了 mouse 参数，则为鼠标快捷键
+        if self.mouse:
+            self.ctrl = ctrl
+            self.shift = shift
+            self.alt = alt
+            self.key = ""
+            return
+
+        # 键盘快捷键
         if key and key != "" and not ctrl and not shift and not alt:
             parsed = self._parse_key_string(key)
             if parsed:
                 self.ctrl = parsed[0]
                 self.shift = parsed[1]
                 self.alt = parsed[2]
-                self.key = parsed[3]
+                parsed_key = parsed[3]
+                # 字符串形式解析出鼠标按钮时，存入 mouse 而非 key
+                if parsed_key in _MOUSE_BUTTONS or parsed_key in _DOUBLE_CLICK_BUTTONS or parsed_key in _WHEEL_DIRECTIONS:
+                    self.mouse = parsed_key
+                    self.key = ""
+                else:
+                    self.key = parsed_key
+                    self.mouse = ""
                 return
 
         self.ctrl = ctrl
@@ -75,6 +126,11 @@ class Shortcut:
         if not key_parts:
             return None
         key = key_parts[-1]
+
+        # 检查是否为鼠标按钮
+        if key in _MOUSE_BUTTONS or key in _DOUBLE_CLICK_BUTTONS or key in _WHEEL_DIRECTIONS:
+            return (ctrl, shift, alt, key)
+
         if len(key) == 1 and key.isalpha():
             key = key.upper()
         elif key in ("enter", "escape", "tab", "space", "backspace", "delete",
@@ -88,10 +144,47 @@ class Shortcut:
             key = key.upper()
         return (ctrl, shift, alt, key)
 
-    def matches(self, key_event) -> bool:
-        if not hasattr(key_event, 'key') or not key_event.key:
+    @property
+    def is_mouse_shortcut(self) -> bool:
+        """是否为鼠标快捷键"""
+        return bool(self.mouse)
+
+    @property
+    def is_double_click(self) -> bool:
+        """是否为双击快捷键"""
+        return self.mouse in _DOUBLE_CLICK_BUTTONS
+
+    @property
+    def is_wheel(self) -> bool:
+        """是否为滚轮快捷键"""
+        return self.mouse in _WHEEL_DIRECTIONS
+
+    @property
+    def mouse_button(self) -> str:
+        """获取实际鼠标按钮名（去除 double_ 前缀）"""
+        if self.mouse.startswith("double_"):
+            return self.mouse[7:]  # 去掉 "double_"
+        return self.mouse
+
+    def matches(self, event) -> bool:
+        """匹配事件
+
+        自动区分键盘事件和鼠标事件：
+        - 键盘快捷键匹配 KeyEventType
+        - 鼠标快捷键匹配 MouseEventType
+        """
+        if self.is_mouse_shortcut:
+            return self._matches_mouse(event)
+        else:
+            return self._matches_key(event)
+
+    def _matches_key(self, event) -> bool:
+        """匹配键盘事件"""
+        if not isinstance(event, KeyEventType):
             return False
-        kd = key_event.key
+        if not hasattr(event, 'key') or not event.key:
+            return False
+        kd = event.key
         event_ctrl = getattr(kd, 'ctrl', False)
         event_shift = getattr(kd, 'shift', False)
         event_alt = getattr(kd, 'alt', False)
@@ -101,14 +194,49 @@ class Shortcut:
                 self.alt == event_alt and
                 self.key.upper() == event_key.upper())
 
+    def _matches_mouse(self, event) -> bool:
+        """匹配鼠标事件"""
+        if not isinstance(event, MouseEventType):
+            return False
+        if not hasattr(event, 'mouse') or not event.mouse:
+            return False
+        md = event.mouse
+
+        # 滚轮快捷键匹配 MOUSE_WHEEL 事件
+        if self.is_wheel:
+            if event.type != EventType.MOUSE_WHEEL:
+                return False
+            if self.mouse == "wheel_up" and md.wheel_delta <= 0:
+                return False
+            if self.mouse == "wheel_down" and md.wheel_delta >= 0:
+                return False
+            return (self.ctrl == md.ctrl and
+                    self.shift == md.shift)
+
+        # 双击快捷键只匹配 MOUSE_DOUBLE_CLICK 事件
+        if self.is_double_click:
+            if event.type != EventType.MOUSE_DOUBLE_CLICK:
+                return False
+            return (self.mouse_button == md.button and
+                    self.ctrl == md.ctrl and
+                    self.shift == md.shift)
+
+        # 单击快捷键匹配 MOUSE_CLICK 事件
+        if event.type != EventType.MOUSE_CLICK:
+            return False
+        return (self.mouse == md.button and
+                self.ctrl == md.ctrl and
+                self.shift == md.shift)
+
     def __hash__(self):
-        return hash((self.ctrl, self.shift, self.alt, self.key))
+        return hash((self.ctrl, self.shift, self.alt, self.key, self.mouse))
 
     def __eq__(self, other):
         if not isinstance(other, Shortcut):
             return False
         return (self.ctrl == other.ctrl and self.shift == other.shift and
-                self.alt == other.alt and self.key == other.key)
+                self.alt == other.alt and self.key == other.key and
+                self.mouse == other.mouse)
 
     def __repr__(self):
         parts = []
@@ -118,7 +246,10 @@ class Shortcut:
             parts.append("Shift")
         if self.alt:
             parts.append("Alt")
-        parts.append(self.key)
+        if self.is_mouse_shortcut:
+            parts.append(self.mouse)
+        else:
+            parts.append(self.key)
         return "+".join(parts)
 
 
@@ -126,9 +257,14 @@ class Shortcuts(Component):
     """
     快捷键绑定组件
 
-    拦截 KEY_DOWN 事件，匹配注册的快捷键，找到对应 action 后
+    拦截 KEY_DOWN / MOUSE_CLICK / MOUSE_DOUBLE_CLICK 事件，
+    匹配注册的快捷键，找到对应 action 后
     沿组件树向上查找 Actions 组件并执行回调。
 
+    支持键盘快捷键和鼠标快捷键：
+    - 键盘：Shortcut(ctrl=True, key="S") 或 Shortcut(key="ctrl+s")
+    - 鼠标：Shortcut(mouse="middle") 或 Shortcut(key="ctrl+left")
+    - 双击：Shortcut(mouse="double_left") 或 Shortcut(key="double_left")
     """
 
     @property
@@ -154,7 +290,12 @@ class Shortcuts(Component):
         if self._child:
             self._child.parent = self
             self._children.append(self._child)
-        self.on(EventType.KEY_DOWN, self._handle_key_down)
+        self.on(EventType.KEY_DOWN, self._handle_event)
+        self.on(EventType.MOUSE_CLICK, self._handle_event)
+        self.on(EventType.MOUSE_DOUBLE_CLICK, self._handle_event)
+        # 滚轮事件在捕获阶段处理，以便在 ListView 等滚动组件消费事件前拦截
+        # （如 Ctrl+滚轮缩放 vs 普通滚轮滚动）
+        self.on(EventType.MOUSE_WHEEL, self._handle_event, capture=True)
 
     def get_preferred_size(self):
         if self._child:
@@ -176,9 +317,8 @@ class Shortcuts(Component):
         if self._child and self._child.visible:
             self._child.render(ctx)
 
-    def _handle_key_down(self, event):
-        if not hasattr(event, 'key') or not event.key:
-            return
+    def _handle_event(self, event):
+        """统一处理键盘和鼠标事件"""
         for shortcut, action_name in self._shortcuts.items():
             if shortcut.matches(event):
                 actions = self._find_actions()

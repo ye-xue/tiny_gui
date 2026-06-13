@@ -2381,9 +2381,14 @@ class WindowsWindowManager(IWindowManager):
             logical_x = round(pt.x / total_scale)
             logical_y = round(pt.y / total_scale)
 
+            # 获取修饰键状态
+            ctrl_pressed = (windll.user32.GetKeyState(0x11) & 0x8000) != 0
+            shift_pressed = (windll.user32.GetKeyState(0x10) & 0x8000) != 0
+
             return MouseEventType(
                 EventType.MOUSE_WHEEL,
-                MouseEvent(x=logical_x, y=logical_y, wheel_delta=delta),
+                MouseEvent(x=logical_x, y=logical_y, wheel_delta=delta,
+                           ctrl=ctrl_pressed, shift=shift_pressed),
                 source=hwnd
             )
         
@@ -2411,9 +2416,14 @@ class WindowsWindowManager(IWindowManager):
             logical_x = round(pt.x / total_scale)
             logical_y = round(pt.y / total_scale)
 
+            # 获取修饰键状态
+            ctrl_pressed = (windll.user32.GetKeyState(0x11) & 0x8000) != 0
+            shift_pressed = (windll.user32.GetKeyState(0x10) & 0x8000) != 0
+
             return MouseEventType(
                 EventType.MOUSE_WHEEL,
-                MouseEvent(x=logical_x, y=logical_y, wheel_delta_horizontal=delta),
+                MouseEvent(x=logical_x, y=logical_y, wheel_delta_horizontal=delta,
+                           ctrl=ctrl_pressed, shift=shift_pressed),
                 source=hwnd
             )
 
