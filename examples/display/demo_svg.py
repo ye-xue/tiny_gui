@@ -58,9 +58,9 @@ def create_demo_window():
             Row(
                 children=[
                     SizedBox(width=48, height=48, child=Svg(svg=_svg("M12 2L2 22h20L12 2z"), color="#1890ff")),
-                    SizedBox(width=48, height=48, child=Svg(svg=_svg("M4 6h16M4 12h16M4 18h16"), color="#ff4d4f")),
-                    SizedBox(width=48, height=48, child=Svg(svg=_svg("M20 6L9 17l-5-5"), color="#52c41a")),
-                    SizedBox(width=48, height=48, child=Svg(svg=_svg("M18 6L6 18M6 6l12 12"), color="#ff4d4f")),
+                    SizedBox(width=48, height=48, child=Svg(svg='<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="#ff4d4f" stroke-width="2" stroke-linecap="round"/></svg>')),
+                    SizedBox(width=48, height=48, child=Svg(svg='<svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5" fill="none" stroke="#52c41a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>')),
+                    SizedBox(width=48, height=48, child=Svg(svg='<svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12" fill="none" stroke="#ff4d4f" stroke-width="2" stroke-linecap="round"/></svg>')),
                 ],
                 spacing=16,
             ),
