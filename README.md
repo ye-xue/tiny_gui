@@ -488,22 +488,22 @@ router = Router()
 
 # 2. 定义页面组件
 class HomePage(Column):
-    def __init__(self, router=None, **kwargs):
+    def __init__(self, **kwargs):
         super().__init__(
             children=[
                 Text(text="首页", font_size=24),
-                Button(text="去关于页", on_click=lambda: router.push('/about'))
+                Button(text="去关于页", on_click=lambda: self.get_router().push('/about'))
             ],
             spacing=20,
             padding=40
         )
 
 class AboutPage(Column):
-    def __init__(self, router=None, **kwargs):
+    def __init__(self, **kwargs):
         super().__init__(
             children=[
                 Text(text="关于页面", font_size=24),
-                Button(text="返回首页", on_click=lambda: router.back())
+                Button(text="返回首页", on_click=lambda: self.get_router().back())
             ],
             spacing=20,
             padding=40
@@ -514,7 +514,7 @@ router.add_route('/', HomePage)
 router.add_route('/about', AboutPage)
 
 # 4. 创建路由视图
-router_view = RouterView(router)
+router_view = RouterView()
 
 # 5. 设置导航回调
 def on_navigate(route_record):
@@ -525,12 +525,13 @@ router.on_navigate(on_navigate)
 # 6. 导航到初始页面
 router.push('/')
 
-# 7. 创建窗口并运行
+# 7. 创建窗口并运行（router 注册在 Window 上，RouterView 自动获取）
 window = Window(
     title="路由示例",
     width=800,
     height=600,
-    child=router_view
+    child=router_view,
+    router=router
 )
 
 window.run()
@@ -547,7 +548,7 @@ router.push('/user/123')
 
 # 在组件中获取参数
 class UserProfilePage(Column):
-    def __init__(self, id=None, router=None, **kwargs):
+    def __init__(self, id=None, **kwargs):
         self.user_id = id  # 从路由参数获取
         # ...
 ```

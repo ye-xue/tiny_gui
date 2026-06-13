@@ -16,7 +16,8 @@ class RouterView(Component):
     路由视图组件
 
     根据当前路由动态渲染对应的页面组件。支持嵌套路由。
-    需要配合 Router 使用。
+    需要配合 Router 使用。Router 通过 Window(router=...) 注册，
+    RouterView 自动沿父链获取，无需手动传入。
 
     使用示例：
         router = Router()
@@ -26,10 +27,23 @@ class RouterView(Component):
             RouteConfig(path='settings', component=UserSettingsPage),
         ])
 
-        # 顶层路由视图
-        router_view = RouterView(router)
+        # Router 注册在 Window 上，RouterView 自动获取
+        router_view = RouterView()
 
-        # UserPage 内部嵌套 RouterView（不需要传 router，自动继承）
+        # 注册导航回调
+        def on_navigate(route_record):
+            router_view.update_route(route_record)
+
+        router.on_navigate(on_navigate)
+
+        # 创建窗口时传入 router
+        window = Window(
+            title="路由示例",
+            child=router_view,
+            router=router
+        )
+
+        # UserPage 内部嵌套 RouterView（自动从父链继承 router）
         class UserPage(Column):
             def __init__(self, **kwargs):
                 self.child_view = RouterView()
@@ -38,26 +52,20 @@ class RouterView(Component):
                     self.child_view,  # 深度为 1，渲染子路由
                 ])
 
-        # 注册导航回调
-        def on_navigate(route_record):
-            router_view.update_route(route_record)
-
-        router.on_navigate(on_navigate)
-
     """
 
-    def __init__(self, router=None, renderer=None, key=None):
+    def __init__(self, default_route: str = None, renderer=None, key=None):
         """
         创建路由视图
 
         Args:
-            router: Router 实例。顶层 RouterView 需要显式传入；
-                    嵌套的 RouterView 可省略，自动从父 RouterView 继承
+            default_route: 默认路由路径，创建后自动导航到此路径
             renderer: 渲染器
             key: 组件标识键
         """
         super().__init__(key=key, renderer=renderer)
-        self._router = router  # None 表示从父 RouterView 继承
+        self._router = None  # 不再通过构造参数设置，沿父链自动获取
+        self._default_route = default_route
         self.current_component = None
         self.current_route = None
         self._events_registered = False
@@ -66,7 +74,12 @@ class RouterView(Component):
 
     def get_router(self):
         """
-        获取路由器：显式设置 > 从父 RouterView 继承
+        获取路由器：沿父链查找 RouterView 或 Window
+
+        查找顺序：
+        1. 自身 _router（构造时传入）
+        2. 父链中的 RouterView（嵌套路由继承）
+        3. 父链中的 Window（从窗口获取，类似 Vue 的 provide/inject）
 
         Returns:
             Router 实例，如果找不到则返回 None
@@ -77,6 +90,8 @@ class RouterView(Component):
         while node:
             if isinstance(node, RouterView):
                 return node.get_router()
+            if hasattr(node, '_router') and node._router is not None:
+                return node._router
             node = node.parent
         return None
 
@@ -157,11 +172,27 @@ class RouterView(Component):
                 self._clear_component_internal()
             return
 
-        if self.current_route is record:
-            return  # 已同步
+        # 基于内容比较：路径、参数、查询、组件类都相同时跳过重建
+        if self.current_route is not None and self._is_same_route(self.current_route, record):
+            return
 
         self.current_route = record
         self._rebuild_component_internal(record)
+
+    @staticmethod
+    def _is_same_route(old_record: RouteRecord, new_record: RouteRecord) -> bool:
+        """比较两个路由记录是否相同（路径、参数、查询、组件类）"""
+        if old_record.path != new_record.path:
+            return False
+        if old_record.params != new_record.params:
+            return False
+        if old_record.query != new_record.query:
+            return False
+        old_comp = old_record.config.component if old_record.config else None
+        new_comp = new_record.config.component if new_record.config else None
+        if old_comp is not new_comp:
+            return False
+        return True
 
     def _clear_component_internal(self):
         """清除当前组件（内部方法，不触发 request_layout）"""
@@ -217,6 +248,7 @@ class RouterView(Component):
     def _create_component(self, component_class, record: RouteRecord,
                           merged_params: dict = None, merged_query: dict = None):
         """创建组件实例"""
+        router = self.get_router()
 
         # 函数 / 工厂
         if callable(component_class) and not isinstance(component_class, type):
@@ -232,6 +264,9 @@ class RouterView(Component):
                     for k, v in merged_query.items():
                         if k in sig.parameters and k not in params_dict:
                             params_dict[k] = v
+                # 注入 router 参数
+                if router and 'router' in sig.parameters and 'router' not in params_dict:
+                    params_dict['router'] = router
                 return component_class(**params_dict)
             except TypeError:
                 try:
@@ -264,6 +299,10 @@ class RouterView(Component):
                         if param_name in sig.parameters and param_name not in params_dict:
                             params_dict[param_name] = param_value
 
+                # 注入 router 参数
+                if router and 'router' in sig.parameters and 'router' not in params_dict:
+                    params_dict['router'] = router
+
                 return component_class(**params_dict)
             except Exception:
                 import traceback
@@ -295,6 +334,13 @@ class RouterView(Component):
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         """布局当前路由组件"""
+        # 如果有默认路由且当前无路由，自动导航
+        if self._default_route and self.current_route is None:
+            router = self.get_router()
+            if router:
+                router.push(self._default_route)
+                self._default_route = None  # 只触发一次
+
         self._sync_record()
 
         if self.current_component and isinstance(self.current_component, Component):

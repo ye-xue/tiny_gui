@@ -70,7 +70,8 @@ class Router:
         self._current_route: Optional[RouteRecord] = None
         self._matched_routes: List[RouteRecord] = []  # 嵌套匹配链（从根到叶）
         self._history: List[List[RouteRecord]] = []  # 历史记录（每项是完整匹配链）
-        self._on_navigate: Optional[Callable] = None  # 导航回调
+        self._on_navigate_callbacks: List[Callable] = []  # 导航回调列表
+        self._fallback_component: Optional[Any] = None  # 404 回退组件
     
     def add_route(self, path: str, component: Any, name: str = "", 
                   meta: Dict[str, Any] = None,
@@ -150,8 +151,16 @@ class Router:
         matched_routes = self._match_routes(path_part, parsed_query)
         
         if not matched_routes:
-            logger.warning("[Router] Warning: No match for path '%s'", path_part)
-            return False
+            if self._fallback_component:
+                matched_routes = [RouteRecord(
+                    path=path_part,
+                    params={},
+                    query=parsed_query,
+                    config=RouteConfig(path=path_part, component=self._fallback_component),
+                )]
+            else:
+                logger.warning("[Router] Warning: No match for path '%s'", path_part)
+                return False
         
         # 执行离开前守卫（最外层当前路由）
         if self._current_route and self._current_route.config:
@@ -175,8 +184,8 @@ class Router:
         self._current_route = matched_routes[-1]  # 最深层
         
         # 触发导航回调
-        if self._on_navigate:
-            self._on_navigate(self._current_route)
+        for callback in self._on_navigate_callbacks:
+            callback(self._current_route)
         
         logger.debug("[Router] Navigated to: %s", path)
         return True
@@ -205,8 +214,8 @@ class Router:
         self._matched_routes = previous_matched
         self._current_route = previous_matched[-1]
         
-        if self._on_navigate:
-            self._on_navigate(self._current_route)
+        for callback in self._on_navigate_callbacks:
+            callback(self._current_route)
         
         logger.debug("[Router] Go back")
         return True
@@ -233,8 +242,16 @@ class Router:
         matched_routes = self._match_routes(path_part, parsed_query)
         
         if not matched_routes:
-            logger.warning("[Router] Warning: No match for path '%s'", path_part)
-            return False
+            if self._fallback_component:
+                matched_routes = [RouteRecord(
+                    path=path_part,
+                    params={},
+                    query=parsed_query,
+                    config=RouteConfig(path=path_part, component=self._fallback_component),
+                )]
+            else:
+                logger.warning("[Router] Warning: No match for path '%s'", path_part)
+                return False
         
         # 执行守卫
         if self._current_route and self._current_route.config:
@@ -252,8 +269,8 @@ class Router:
         self._matched_routes = matched_routes
         self._current_route = matched_routes[-1]
         
-        if self._on_navigate:
-            self._on_navigate(self._current_route)
+        for callback in self._on_navigate_callbacks:
+            callback(self._current_route)
         
         logger.debug("[Router] Replaced to: %s", path)
         return True
@@ -274,12 +291,22 @@ class Router:
     
     def on_navigate(self, callback: Callable[[RouteRecord], None]):
         """
-        注册导航回调
-        
+        注册导航回调（支持多个回调）
+
         Args:
             callback: 导航时调用的回调函数，接收RouteRecord参数
         """
-        self._on_navigate = callback
+        self._on_navigate_callbacks.append(callback)
+    
+    def off_navigate(self, callback: Callable[[RouteRecord], None]):
+        """
+        移除导航回调
+
+        Args:
+            callback: 要移除的回调函数
+        """
+        if callback in self._on_navigate_callbacks:
+            self._on_navigate_callbacks.remove(callback)
     
     def clear_history(self):
         """清空历史记录"""

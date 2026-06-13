@@ -87,7 +87,8 @@ class Window(Component):
         run_to_tray: bool = False,
         tray_menu_items: Optional[List[TrayMenuItem]] = None,
         start_minimized: bool = False,
-        title_bar: bool = True):
+        title_bar: bool = True,
+        router=None):
         """
         Args:
             title: 窗口标题
@@ -104,12 +105,14 @@ class Window(Component):
             tray_menu_items: 托盘右键菜单项列表（None 使用默认菜单）
             start_minimized: 启动时是否最小化到托盘（需 run_to_tray=True）
             title_bar: 是否显示窗口标题栏
+            router: Router 实例，子组件可通过 get_router() 获取
         """
         self.hwnd = None
         self._children = []
         self.class_name = f"CustomGUI_Window_{id(self)}"
         self._width = 0
         self._height = 0
+        self._router = router
         
         super().__init__(
             key=key,

@@ -12,8 +12,16 @@
 
 import pytest
 from tiny_gui.core import Router, RouteRecord, RouteConfig
-from tiny_gui.ui import RouterView
+from tiny_gui.ui import RouterView, Window
 from tiny_gui.ui.core import Component, BoxConstraints
+
+
+def _make_rv(router=None, **kwargs):
+    """创建 RouterView，通过 Window 注入 router"""
+    rv = RouterView(**kwargs)
+    if router is not None:
+        win = Window(child=rv, router=router)
+    return rv
 
 
 class BlankPage:
@@ -953,19 +961,19 @@ class TestRouterViewDepth:
 class TestRouterViewInheritRouter:
     def test_explicit_router(self):
         router = Router()
-        rv = RouterView(router)
+        rv = _make_rv(router)
         assert rv.get_router() is router
 
     def test_inherit_from_parent_routerview(self):
         router = Router()
-        rv0 = RouterView(router)
+        rv0 = _make_rv(router)
         rv1 = RouterView()
         rv1.parent = rv0
         assert rv1.get_router() is router
 
     def test_inherit_through_non_routerview(self):
         router = Router()
-        rv0 = RouterView(router)
+        rv0 = _make_rv(router)
         other = BlankComponent()
         other.parent = rv0
         rv1 = RouterView()
@@ -978,7 +986,7 @@ class TestRouterViewInheritRouter:
 
     def test_deep_inheritance(self):
         router = Router()
-        rv0 = RouterView(router)
+        rv0 = _make_rv(router)
         rv1 = RouterView()
         rv2 = RouterView()
         rv1.parent = rv0
@@ -992,7 +1000,7 @@ class TestRouterViewMatchedRecord:
         router.add_route('/home', BlankPage)
         router.push('/home')
 
-        rv = RouterView(router)
+        rv = _make_rv(router)
         record = rv._get_matched_record()
         assert record is not None
         assert record.config.component == BlankPage
@@ -1010,7 +1018,7 @@ class TestRouterViewMatchedRecord:
         ])
         router.push('/p/5/c')
 
-        rv0 = RouterView(router)
+        rv0 = _make_rv(router)
         rv1 = RouterView()
         rv1.parent = rv0
 
@@ -1022,7 +1030,7 @@ class TestRouterViewMatchedRecord:
         router.add_route('/home', BlankPage)
         router.push('/home')
 
-        rv0 = RouterView(router)
+        rv0 = _make_rv(router)
         rv1 = RouterView()
         rv1.parent = rv0
 
@@ -1036,7 +1044,7 @@ class TestRouterViewMatchedRecord:
 class TestRouterViewCreateComponent:
     def test_create_class_component_with_params(self):
         router = Router()
-        rv = RouterView(router)
+        rv = _make_rv(router)
         router.add_route('/user/:id', PageWithId)
         router.push('/user/42')
 
@@ -1047,7 +1055,7 @@ class TestRouterViewCreateComponent:
 
     def test_create_class_component_with_query(self):
         router = Router()
-        rv = RouterView(router)
+        rv = _make_rv(router)
         router.add_route('/search', PageWithQuery)
         router.push('/search?q=hello&page=3')
 
@@ -1059,7 +1067,7 @@ class TestRouterViewCreateComponent:
 
     def test_create_class_component_no_params(self):
         router = Router()
-        rv = RouterView(router)
+        rv = _make_rv(router)
         router.add_route('/home', BlankPage)
         router.push('/home')
 
@@ -1070,7 +1078,7 @@ class TestRouterViewCreateComponent:
 
     def test_create_factory_function(self):
         router = Router()
-        rv = RouterView(router)
+        rv = _make_rv(router)
         router.add_route('/user/:id', factory_page)
         router.push('/user/99')
 
@@ -1082,7 +1090,7 @@ class TestRouterViewCreateComponent:
     def test_create_already_instantiated_component(self):
         instance = BlankPage()
         router = Router()
-        rv = RouterView(router)
+        rv = _make_rv(router)
         router.add_route('/home', instance)
         router.push('/home')
 
@@ -1096,7 +1104,7 @@ class TestRouterViewCreateComponent:
                 self.created = True
 
         router = Router()
-        rv = RouterView(router)
+        rv = _make_rv(router)
         router.add_route('/strict', StrictPage)
         router.push('/strict')
 
@@ -1121,7 +1129,7 @@ class TestRouterViewMergedParams:
         ])
         router.push('/user/5/profile')
 
-        rv0 = RouterView(router)
+        rv0 = _make_rv(router)
         rv1 = RouterView()
         rv1.parent = rv0
 
@@ -1147,7 +1155,7 @@ class TestRouterViewMergedParams:
         ])
         router.push('/user/5/settings')
 
-        rv0 = RouterView(router)
+        rv0 = _make_rv(router)
         rv1 = RouterView()
         rv1.parent = rv0
 
@@ -1173,7 +1181,7 @@ class TestRouterViewMergedParams:
         ])
         router.push('/search/results?q=test')
 
-        rv0 = RouterView(router)
+        rv0 = _make_rv(router)
         rv1 = RouterView()
         rv1.parent = rv0
 
@@ -1204,7 +1212,7 @@ class TestRouterViewMergedParams:
         ])
         router.push('/org/acme/project/secret/dashboard')
 
-        rv0 = RouterView(router)
+        rv0 = _make_rv(router)
         rv1 = RouterView()
         rv2 = RouterView()
         rv1.parent = rv0
@@ -1231,7 +1239,7 @@ class TestRouterViewSyncRecord:
         router.add_route('/home', BlankComponent)
         router.push('/home')
 
-        rv = RouterView(router)
+        rv = _make_rv(router)
         rv._sync_record()
         assert rv.current_component is not None
 
@@ -1240,7 +1248,7 @@ class TestRouterViewSyncRecord:
         router.add_route('/home', BlankComponent)
         router.push('/home')
 
-        rv = RouterView(router)
+        rv = _make_rv(router)
         rv._sync_record()
         assert rv.current_component is not None
 
@@ -1253,7 +1261,7 @@ class TestRouterViewSyncRecord:
         router.add_route('/home', BlankComponent)
         router.push('/home')
 
-        rv = RouterView(router)
+        rv = _make_rv(router)
         rv._sync_record()
         first_component = rv.current_component
 
@@ -1265,7 +1273,7 @@ class TestRouterViewSyncRecord:
         router.add_route('/home', BlankComponent)
         router.push('/home')
 
-        rv = RouterView(router)
+        rv = _make_rv(router)
         rv.update_route(router.get_current_route())
         assert rv.current_component is not None
 
@@ -1274,7 +1282,7 @@ class TestRouterViewSyncRecord:
         router.add_route('/home', BlankComponent)
         router.push('/home')
 
-        rv = RouterView(router)
+        rv = _make_rv(router)
         rv.layout(BoxConstraints.expand())
         assert rv.current_component is not None
 
@@ -1289,7 +1297,7 @@ class TestRouterViewVirtualChildren:
         router.add_route('/home', BlankComponent)
         router.push('/home')
 
-        rv = RouterView(router)
+        rv = _make_rv(router)
         rv._sync_record()
         assert len(rv.virtual_children) == 1
         assert rv.virtual_children[0] is rv.current_component
@@ -1301,7 +1309,7 @@ class TestRouterViewPreferredLayout:
         router.add_route('/home', BlankComponent)
         router.push('/home')
 
-        rv = RouterView(router)
+        rv = _make_rv(router)
         rv._sync_record()
         size = rv.get_preferred_size()
         assert size == (100, 100)
@@ -1465,3 +1473,199 @@ class TestEdgeCases:
         m2 = router.get_matched_routes()
         assert m1 is not m2
         assert m1 == m2
+
+
+# ==================== 8. on_navigate 多回调与 off_navigate ====================
+
+class TestNavigateCallbacks:
+    """测试导航回调列表机制"""
+
+    def test_on_navigate_multiple_callbacks(self):
+        """多个回调都应被触发"""
+        router = Router()
+        router.add_route('/home', BlankPage)
+
+        cb1_records = []
+        cb2_records = []
+        router.on_navigate(lambda r: cb1_records.append(r))
+        router.on_navigate(lambda r: cb2_records.append(r))
+
+        router.push('/home')
+        assert len(cb1_records) == 1
+        assert len(cb2_records) == 1
+        assert cb1_records[0].path == '/home'
+        assert cb2_records[0].path == '/home'
+
+    def test_on_navigate_multiple_pushes(self):
+        """多次导航，所有回调都应收到"""
+        router = Router()
+        router.add_route('/a', BlankPage)
+        router.add_route('/b', BlankPage)
+
+        records = []
+        router.on_navigate(lambda r: records.append(r.path))
+
+        router.push('/a')
+        router.push('/b')
+        assert records == ['/a', '/b']
+
+    def test_off_navigate_removes_callback(self):
+        """移除回调后不再触发"""
+        router = Router()
+        router.add_route('/home', BlankPage)
+        router.add_route('/about', BlankPage)
+
+        records = []
+        cb = lambda r: records.append(r.path)
+        router.on_navigate(cb)
+
+        router.push('/home')
+        assert records == ['/home']
+
+        router.off_navigate(cb)
+        router.push('/about')
+        assert records == ['/home']  # cb 不再触发
+
+    def test_off_navigate_nonexistent_callback(self):
+        """移除未注册的回调不应报错"""
+        router = Router()
+        router.add_route('/home', BlankPage)
+
+        cb = lambda r: None
+        router.off_navigate(cb)  # 不应抛异常
+
+    def test_off_navigate_one_of_multiple(self):
+        """移除其中一个回调，另一个仍触发"""
+        router = Router()
+        router.add_route('/home', BlankPage)
+
+        r1, r2 = [], []
+        cb1 = lambda r: r1.append(r.path)
+        cb2 = lambda r: r2.append(r.path)
+        router.on_navigate(cb1)
+        router.on_navigate(cb2)
+
+        router.push('/home')
+        assert r1 == ['/home']
+        assert r2 == ['/home']
+
+        router.off_navigate(cb1)
+        router.push('/home')
+        assert r1 == ['/home']  # 不再触发
+        assert r2 == ['/home', '/home']  # 仍然触发
+
+    def test_on_navigate_callbacks_on_back(self):
+        """back 时所有回调都应触发"""
+        router = Router()
+        router.add_route('/a', BlankPage)
+        router.add_route('/b', BlankPage)
+
+        r1, r2 = [], []
+        router.on_navigate(lambda r: r1.append(r.path))
+        router.on_navigate(lambda r: r2.append(r.path))
+
+        router.push('/a')
+        router.push('/b')
+        router.back()
+        assert r1 == ['/a', '/b', '/a']
+        assert r2 == ['/a', '/b', '/a']
+
+    def test_on_navigate_callbacks_on_replace(self):
+        """replace 时所有回调都应触发"""
+        router = Router()
+        router.add_route('/a', BlankPage)
+        router.add_route('/b', BlankPage)
+
+        r1, r2 = [], []
+        router.on_navigate(lambda r: r1.append(r.path))
+        router.on_navigate(lambda r: r2.append(r.path))
+
+        router.push('/a')
+        router.replace('/b')
+        assert r1 == ['/a', '/b']
+        assert r2 == ['/a', '/b']
+
+
+# ==================== 9. set_fallback 实际生效 ====================
+
+class TestFallbackComponent:
+    """测试 fallback 组件在导航中的实际生效"""
+
+    def test_push_no_match_uses_fallback(self):
+        """push 匹配失败时使用 fallback"""
+        router = Router()
+        router.add_route('/home', BlankPage)
+        router.set_fallback(BlankPage)
+
+        result = router.push('/nonexistent')
+        assert result is True
+        assert router.get_current_route() is not None
+        assert router.get_current_route().path == '/nonexistent'
+        assert router.get_current_route().config.component is BlankPage
+
+    def test_push_no_match_without_fallback(self):
+        """push 匹配失败且无 fallback 时返回 False"""
+        router = Router()
+        router.add_route('/home', BlankPage)
+
+        result = router.push('/nonexistent')
+        assert result is False
+
+    def test_replace_no_match_uses_fallback(self):
+        """replace 匹配失败时使用 fallback"""
+        router = Router()
+        router.add_route('/home', BlankPage)
+        router.set_fallback(BlankPage)
+        router.push('/home')
+
+        result = router.replace('/nonexistent')
+        assert result is True
+        assert router.get_current_route().path == '/nonexistent'
+
+    def test_replace_no_match_without_fallback(self):
+        """replace 匹配失败且无 fallback 时返回 False"""
+        router = Router()
+        router.add_route('/home', BlankPage)
+        router.push('/home')
+
+        result = router.replace('/nonexistent')
+        assert result is False
+
+    def test_fallback_preserves_query(self):
+        """fallback 保留查询参数"""
+        router = Router()
+        router.set_fallback(BlankPage)
+
+        router.push('/missing?page=3')
+        route = router.get_current_route()
+        assert route.query.get('page') == '3'
+
+    def test_fallback_triggers_on_navigate(self):
+        """fallback 导航也触发 on_navigate 回调"""
+        router = Router()
+        router.set_fallback(BlankPage)
+
+        records = []
+        router.on_navigate(lambda r: records.append(r.path))
+
+        router.push('/missing')
+        assert records == ['/missing']
+
+    def test_fallback_with_guard_still_works(self):
+        """fallback 仍受守卫约束"""
+        router = Router()
+        router.add_route('/home', BlankPage, before_enter=lambda r, f: False)
+        router.set_fallback(BlankPage)
+
+        # /home 匹配但被守卫拒绝，不会走到 fallback
+        result = router.push('/home')
+        assert result is False
+
+    def test_fallback_route_record_has_empty_params(self):
+        """fallback 路由记录参数为空"""
+        router = Router()
+        router.set_fallback(BlankPage)
+
+        router.push('/missing')
+        route = router.get_current_route()
+        assert route.params == {}

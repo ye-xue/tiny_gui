@@ -149,8 +149,8 @@ print(record.config)    # RouteConfig对象
 ```python
 from tiny_gui.ui import RouterView
 
-# 创建路由视图
-router_view = RouterView(router)
+# 创建路由视图（无需传 router，自动从 Window 获取）
+router_view = RouterView()
 
 # 与路由联动
 def on_navigate(route_record):
@@ -189,12 +189,13 @@ router.add_route('/', HomePage)
 router.add_route('/user', UserPage)
 
 # UI设置
-router_view = RouterView(router)
+router_view = RouterView()
 router.on_navigate(lambda r: router_view.update_route(r))
 
 window = Window(
     title="路由示例",
-    child=router_view
+    child=router_view,
+    router=router
 )
 ```
 
@@ -202,12 +203,12 @@ window = Window(
 
 ```python
 class UserProfilePage(Column):
-    def __init__(self, user_id, router=None):
+    def __init__(self, user_id, **kwargs):
         super().__init__()
         self.user_id = user_id
         self.children = [
             Text(text=f"用户ID: {user_id}"),
-            Button(text="返回", on_click=lambda: router.back())
+            Button(text="返回", on_click=lambda: self.get_router().back())
         ]
 
 # 注册带参数的路由
@@ -245,9 +246,9 @@ router.add_route('/editor', EditorPage, before_leave=unsaved_guard)
 ```python
 # 父路由组件
 class AppLayout(Column):
-    def __init__(self, router=None):
+    def __init__(self, **kwargs):
         self.header = Text(text="应用头部")
-        self.router_view = RouterView(router)
+        self.router_view = RouterView()
         
         self.children = [self.header, self.router_view]
 

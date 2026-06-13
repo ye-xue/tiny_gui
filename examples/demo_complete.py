@@ -918,7 +918,7 @@ def create_app():
     router.add_route("/settings", lambda: SettingsPage(console=console), name="settings")
     router.add_route("/about", lambda: AboutPage(console=console), name="about")
 
-    router_view = RouterView(router)
+    router_view = RouterView()
 
     def on_navigate(route_record):
         route_path = route_record.path
@@ -1003,6 +1003,7 @@ def create_app():
         width=960,
         height=680,
         child=main_row,
+        router=router
     )
 
     console.write(

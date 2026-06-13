@@ -65,7 +65,7 @@ router.add_route('/home', HomePage)
 router.add_route('/about', AboutPage)
 
 # 4. 创建路由视图
-router_view = RouterView(router)
+router_view = RouterView()
 
 # 5. 设置导航回调
 def on_navigate(route_record):
@@ -76,12 +76,13 @@ router.on_navigate(on_navigate)
 # 6. 导航到初始页面
 router.push('/home')
 
-# 7. 创建窗口并运行
+# 7. 创建窗口并运行（router 注册在 Window 上，RouterView 自动获取）
 window = Window(
     title="路由示例",
     width=800,
     height=600,
-    child=router_view
+    child=router_view,
+    router=router
 )
 
 window.run()
@@ -140,13 +141,13 @@ router.add_route('/article/:category/:id', ArticlePage)
 
 ```python
 class UserProfilePage(Column):
-    def __init__(self, id=None, router=None, **kwargs):
+    def __init__(self, id=None, **kwargs):
         self.user_id = id  # 从路由参数获取
         
         super().__init__(
             children=[
                 Text(text=f"用户ID: {self.user_id}", font_size=20),
-                Button(text="返回", on_click=lambda: router.back())
+                Button(text="返回", on_click=lambda: self.get_router().back())
             ],
             spacing=20,
             padding=40
@@ -182,8 +183,9 @@ router.push('/search', query={'q': 'python', 'page': '2'})
 
 ```python
 class SearchPage(Column):
-    def __init__(self, router=None, **kwargs):
+    def __init__(self, **kwargs):
         # 从当前路由获取查询参数
+        router = self.get_router()
         current_route = router.get_current_route()
         search_query = current_route.query.get('q', '')
         page = current_route.query.get('page', '1')
@@ -340,7 +342,7 @@ router.push_by_name('search', query={'q': 'keyword'})
 ```python
 # 1. 创建路由器和路由视图
 router = Router()
-router_view = RouterView(router)
+router_view = RouterView()
 
 # 2. 注册导航回调
 def on_navigate(route_record):
@@ -348,10 +350,11 @@ def on_navigate(route_record):
 
 router.on_navigate(on_navigate)
 
-# 3. 在窗口中使用
+# 3. 在窗口中使用（router 注册在 Window 上，RouterView 自动获取）
 window = Window(
     title="应用",
-    child=router_view
+    child=router_view,
+    router=router
 )
 ```
 
@@ -362,12 +365,11 @@ from tiny_gui.ui import Column, Row, Container
 
 # 带侧边栏的布局
 class AppLayout(Column):
-    def __init__(self, router, **kwargs):
-        self.router = router
-        self.router_view = RouterView(router)
+    def __init__(self, **kwargs):
+        self.router_view = RouterView()
         
         # 注册导航回调
-        router.on_navigate(lambda route: self.router_view.update_route(route))
+        self.get_router().on_navigate(lambda route: self.router_view.update_route(route))
         
         sidebar = self.create_sidebar()
         
@@ -520,7 +522,7 @@ matched_routes[1] = RouteRecord(path='/user/1/profile', params={},      config=U
 router.push('/home')
 
 # 或者在RouterView初始化时设置
-router_view = RouterView(router, default_route='/home')
+router_view = RouterView(default_route='/home')
 ```
 
 ### 404 页面
@@ -798,8 +800,8 @@ A: 通过注入的router实例获取：
 
 ```python
 class MyPage(Column):
-    def __init__(self, router=None, **kwargs):
-        self.router = router
+    def __init__(self, **kwargs):
+        router = self.get_router()
         current_route = router.get_current_route()
         params = current_route.params
         query = current_route.query
@@ -863,16 +865,16 @@ class MyPage(Column):
         super().__init__(children=[..., self.nested_view])
 ```
 
-### 2. RouteRecord 对象使用 `is` 比较
+### 2. 路由记录基于内容比较
 
-每次 `push()` 都创建**新的 `RouteRecord` 对象**，即使路径相同。RouterView 通过 `is` 比较判断路由是否变化：
+每次 `push()` 都创建**新的 `RouteRecord` 对象**，即使路径相同。RouterView 通过内容比较（路径、参数、查询、组件类）判断路由是否变化：
 
 ```python
-if self.current_route is record:  # 对象标识比较
-    return  # 已同步，跳过重建
+if self._is_same_route(self.current_route, record):  # 内容比较
+    return  # 路由未变化，跳过重建
 ```
 
-因此即使导航到相同路径，页面组件也会被重建，`on_mount()` / `on_unmount()` 会被再次触发。
+因此，导航到相同路径且参数相同时，页面组件**不会**被重建。只有路径、参数、查询或组件类发生变化时才会重建。
 
 ### 3. 构造函数必须兼容无参调用
 

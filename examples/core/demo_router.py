@@ -653,7 +653,7 @@ def create_app():
     print(f"✅ 已注册 {len(router._routes)} 个路由")
     
     # 3. 创建路由视图
-    router_view = RouterView(router)
+    router_view = RouterView()
     
     # 4. 设置导航回调
     def on_navigate(route_record):
@@ -662,12 +662,13 @@ def create_app():
     
     router.on_navigate(on_navigate)
     
-    # 5. 创建窗口
+    # 5. 创建窗口（router 注册在 Window 上，RouterView 自动获取）
     window = Window(
         title="Tiny GUI 路由示例",
         width=900,
         height=700,
-        child=router_view
+        child=router_view,
+        router=router
     )
     
     # 6. 导航到初始页面
