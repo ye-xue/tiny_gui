@@ -422,7 +422,7 @@ class DatePicker(Component):
                     day_text = str(day)
                     tw, th = context.measure_text(day_text, active_font)
                     day_rect = Rect(cell_cx - tw / 2, cell_cy - th / 2, tw, th)
-                    context.draw_text(day_text, day_rect, active_font, Color.from_rgb(255, 255, 255))
+                    context.draw_text(day_text, day_rect, active_font, Color.from_hex(DesignTokens.colors.white))
                 elif is_today:
                     today_rect = Rect(cell_cx - 12, cell_cy - 12, 24, 24)
                     context.draw_ellipse(today_rect, fill_color=None,

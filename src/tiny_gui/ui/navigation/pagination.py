@@ -337,7 +337,7 @@ class Pagination(Component):
             if is_active:
                 bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
                 bg_color = Color.from_tuple(bg_rgb)
-                text_color = Color.from_rgb(255, 255, 255)
+                text_color = Color.from_hex(DesignTokens.colors.white)
                 btn_font = active_font
             elif is_hovered and not is_disabled:
                 bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)

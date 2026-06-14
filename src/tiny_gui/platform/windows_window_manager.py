@@ -852,9 +852,7 @@ class WindowsWindowManager(IWindowManager):
 
             logger.debug("Exit fullscreen success")
         except Exception as e:
-            logger.error("Exit fullscreen error: %s", e)
-            import traceback
-            traceback.print_exc()
+            logger.exception("Exit fullscreen error: %s", e)
 
     def is_fullscreen(self, window_handle: Any) -> bool:
         """
@@ -1820,9 +1818,7 @@ class WindowsWindowManager(IWindowManager):
             logger.debug("[CLIPBOARD] Successfully copied {len(text)} chars to clipboard")
             return True
         except Exception as e:
-            logger.error("Clipboard error: %s", e)
-            import traceback
-            traceback.print_exc()
+            logger.exception("Clipboard error: %s", e)
             return False
         finally:
             user32.CloseClipboard()

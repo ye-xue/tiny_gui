@@ -4,6 +4,7 @@ UI组件核心
 """
 
 from typing import List, Optional, Tuple, Callable, Any, Dict, Union, Sequence
+from contextlib import contextmanager
 import logging
 
 from ..platform import PlatformRenderer, PlatformWindowManager
@@ -529,6 +530,38 @@ class Component:
     def request_focus(self):
         if (window := self.get_root_window()) and hasattr(window, 'focus_manager'):
             window.focus_manager.request_focus(self)
+
+    @contextmanager
+    def measure_context(self):
+        """获取文本测量上下文（自动管理生命周期）。
+
+        封装"找窗口 + 创建/释放 measure context"流程，使组件层无需直接
+        访问 Windows 句柄（hwnd）或 renderer 内部细节。
+
+        找不到可用窗口时 yield None，由调用方走降级路径（与原行为一致）。
+
+        用法::
+
+            with self.measure_context() as ctx:
+                if ctx:
+                    widths = ctx.measure_text_cumulative(text, font)
+                else:
+                    widths = [...]  # 降级估算
+
+        Yields:
+            测量上下文对象，或 None（无可用窗口时）
+        """
+        window = self.get_root_window()
+        if not (window and hasattr(window, 'hwnd') and window.hwnd):
+            yield None
+            return
+        hwnd = window.hwnd
+        renderer = window.renderer
+        context = renderer.create_measure_context(hwnd)
+        try:
+            yield context
+        finally:
+            renderer.release_measure_context(hwnd, context)
 
     def set_cursor(self, cursor_type: CursorType):
         """

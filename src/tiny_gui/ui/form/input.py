@@ -1170,15 +1170,10 @@ class Input(Component):
             self.request_repaint()
             return
 
-        parent = self.parent
-        while parent and not hasattr(parent, 'hwnd'):
-            parent = parent.parent
-
-        if parent and hasattr(parent, 'hwnd') and hasattr(parent, 'renderer'):
-            renderer = parent.renderer
-            hwnd = parent.hwnd
-            context = renderer.create_measure_context(hwnd)
-            try:
+        context_found = False
+        with self.measure_context() as context:
+            if context is not None:
+                context_found = True
                 font = Font(size=self._font_size, weight=400)
                 visible_width = max(1, self.width - self._padding_x * 2)
                 wrapped_lines = self._get_wrapped_lines(full_text, visible_width, font, context)
@@ -1189,9 +1184,8 @@ class Input(Component):
                     prev = wrapped_lines[visual_line_idx - 1]
                     new_col = min(col_idx, len(prev['text']))
                     self.cursor_pos = prev['char_start'] + new_col
-            finally:
-                renderer.release_measure_context(hwnd, context)
-        else:
+
+        if not context_found:
             line_idx, col_idx = self._get_cursor_line_and_col()
             if line_idx <= 0:
                 self.cursor_pos = 0
@@ -1220,15 +1214,10 @@ class Input(Component):
             self.request_repaint()
             return
 
-        parent = self.parent
-        while parent and not hasattr(parent, 'hwnd'):
-            parent = parent.parent
-
-        if parent and hasattr(parent, 'hwnd') and hasattr(parent, 'renderer'):
-            renderer = parent.renderer
-            hwnd = parent.hwnd
-            context = renderer.create_measure_context(hwnd)
-            try:
+        context_found = False
+        with self.measure_context() as context:
+            if context is not None:
+                context_found = True
                 font = Font(size=self._font_size, weight=400)
                 visible_width = max(1, self.width - self._padding_x * 2)
                 wrapped_lines = self._get_wrapped_lines(full_text, visible_width, font, context)
@@ -1239,9 +1228,8 @@ class Input(Component):
                     nxt = wrapped_lines[visual_line_idx + 1]
                     new_col = min(col_idx, len(nxt['text']))
                     self.cursor_pos = nxt['char_start'] + new_col
-            finally:
-                renderer.release_measure_context(hwnd, context)
-        else:
+
+        if not context_found:
             line_idx, col_idx = self._get_cursor_line_and_col()
             lines = full_text.split('\n')
             if line_idx >= len(lines) - 1:
@@ -1259,7 +1247,7 @@ class Input(Component):
         self.selection_start = -1
         self.selection_end = -1
         self.request_repaint()
-    
+
     def _select_all(self):
         """全选"""
         text_len = len(self._get_text())
@@ -1281,30 +1269,22 @@ class Input(Component):
         selected_text = text_str[start:end]
         
         if selected_text:
-            # 获取窗口管理器
-            parent = self.parent
-            while parent and not hasattr(parent, 'wm'):
-                parent = parent.parent
-            
-            if parent and hasattr(parent, 'wm'):
-                parent.wm.set_clipboard_text(selected_text)
-    
+            wm = self.get_window_manager()
+            if wm:
+                wm.set_clipboard_text(selected_text)
+
     def _paste_from_clipboard(self):
         """从剪贴板粘贴文本"""
         # ✅ 只读模式下不允许修改
         if self.readonly:
             return
-            
-        # 获取窗口管理器
-        parent = self.parent
-        while parent and not hasattr(parent, 'wm'):
-            parent = parent.parent
-        
-        if not parent or not hasattr(parent, 'wm'):
+
+        wm = self.get_window_manager()
+        if not wm:
             return
-        
+
         # 获取剪贴板文本
-        text = parent.wm.get_clipboard_text()
+        text = wm.get_clipboard_text()
         if not text:
             return
         
@@ -1355,26 +1335,21 @@ class Input(Component):
         content_y = y - self._padding_y + self.scroll_offset_y
         visual_line_index = max(0, int(content_y // line_height))
 
-        parent = self.parent
-        while parent and not hasattr(parent, 'hwnd'):
-            parent = parent.parent
-
-        if parent and hasattr(parent, 'hwnd') and hasattr(parent, 'renderer'):
-            renderer = parent.renderer
-            hwnd = parent.hwnd
-            context = renderer.create_measure_context(hwnd)
-            try:
+        context_found = False
+        with self.measure_context() as context:
+            if context is not None:
+                context_found = True
                 font = Font(size=self._font_size, weight=400)
                 wrapped_lines = self._get_wrapped_lines(full_text, visible_width, font, context)
-                
+
                 if visual_line_index >= len(wrapped_lines):
                     visual_line_index = len(wrapped_lines) - 1
-                
+
                 wl = wrapped_lines[visual_line_index]
                 line_text = wl['text']
-                
+
                 click_offset = x - self._padding_x + self.scroll_offset_x
-                
+
                 if click_offset <= 0:
                     raw_pos = wl['char_start']
                 else:
@@ -1389,8 +1364,6 @@ class Input(Component):
                 # ✅ 对齐到簇边界
                 boundaries = get_cluster_boundaries(full_text)
                 return snap_to_cluster_boundary(raw_pos, boundaries)
-            finally:
-                renderer.release_measure_context(hwnd, context)
 
         lines = full_text.split('\n')
         if visual_line_index >= len(lines):
@@ -1405,10 +1378,10 @@ class Input(Component):
         line_start_pos = char_positions[visual_line_index]
         current_line = lines[visual_line_index]
         click_offset = x - self._padding_x + self.scroll_offset_x
-        
+
         if click_offset <= 0:
             return line_start_pos
-        
+
         estimated_col = int(click_offset / 10)
         estimated_col = min(estimated_col, len(current_line))
         return line_start_pos + estimated_col
@@ -1429,46 +1402,34 @@ class Input(Component):
         if click_offset <= 0:
             return 0
     
-        # 获取父窗口和渲染器
-        parent = self.parent
-        while parent and not hasattr(parent, 'hwnd'):
-            parent = parent.parent
-    
-        if parent and hasattr(parent, 'hwnd') and hasattr(parent, 'renderer'):
-            renderer = parent.renderer
-            hwnd = parent.hwnd
-            
-            # 创建测量 context
-            context = renderer.create_measure_context(hwnd)
-            try:
+        with self.measure_context() as context:
+            if context is not None:
                 # ✅ 字体大小使用逻辑像素
                 font = Font(size=self._font_size, weight=400)
                 widths = context.measure_text_cumulative(text_str, font)
-                
+
                 # 遍历每个字符位置，找到点击位置落在哪个字符内部
                 raw_pos = len(text_str)
                 for i in range(len(text_str)):
                     char_start = widths[i]
                     char_end = widths[i + 1]
                     char_mid = (char_start + char_end) / 2
-                    
+
                     if click_offset < char_start:
                         raw_pos = i
                         break
-                    
+
                     if click_offset <= char_end:
                         if click_offset < char_mid:
                             raw_pos = i
                         else:
                             raw_pos = i + 1
                         break
-                
+
                 # ✅ 对齐到簇边界
                 boundaries = get_cluster_boundaries(text_str)
                 return snap_to_cluster_boundary(raw_pos, boundaries)
-            finally:
-                renderer.release_measure_context(hwnd, context)
-    
+
         # 降级方案：使用固定宽度估算（逻辑像素）
         char_width = 10
         pos = max(0, min(len(text_str), (x - self._padding_x) // char_width))
@@ -1550,25 +1511,13 @@ class Input(Component):
             text_width, _ = context.measure_text(display_text_before_cursor, font)
             return self._padding_x + text_width
             
-        # 获取父窗口和渲染器
-        parent = self.parent
-        while parent and not hasattr(parent, 'hwnd'):
-            parent = parent.parent
-        
-        if not parent or not hasattr(parent, 'renderer'):
-            return self._padding_x + len(display_text_before_cursor) * 10
-        
-        renderer = parent.renderer
-        hwnd = parent.hwnd
-        
-        # 创建测量 context
-        measure_context = renderer.create_measure_context(hwnd)
-        try:
-            font = Font(size=self._font_size, weight=400)
-            text_width, _ = measure_context.measure_text(display_text_before_cursor, font)
-            return self._padding_x + text_width
-        finally:
-            renderer.release_measure_context(hwnd, measure_context)
+        with self.measure_context() as measure_ctx:
+            if measure_ctx is not None:
+                font = Font(size=self._font_size, weight=400)
+                text_width, _ = measure_ctx.measure_text(display_text_before_cursor, font)
+                return self._padding_x + text_width
+
+        return self._padding_x + len(display_text_before_cursor) * 10
     
     def _ensure_cursor_visible(self, context: 'IGraphicsContext'):
         """
@@ -2153,8 +2102,7 @@ class Input(Component):
                 cursor_color = Color.from_rgb(*cursor_color_rgb)
                 context.draw_rectangle(cursor_rect, fill_color=cursor_color)
             except Exception as e:
-                import traceback
-                traceback.print_exc()
+                logger.exception("Input 光标渲染失败: %s", e)
 
         context.restore_clip()
 

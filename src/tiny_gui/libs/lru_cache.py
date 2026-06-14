@@ -1,6 +1,7 @@
 from collections import OrderedDict
 from typing import Optional, Callable, TypeVar, Generic
-import traceback
+
+from ..logger import logger
 
 K = TypeVar('K')
 V = TypeVar('V')
@@ -53,7 +54,7 @@ class LruCache(Generic[K, V]):
                 try:
                     self._on_evict(value)
                 except Exception:
-                    traceback.print_exc()
+                    logger.exception("LRU 缓存 on_evict 回调执行失败（delete）")
 
     def clear(self):
         """清空所有缓存条目"""
@@ -62,7 +63,7 @@ class LruCache(Generic[K, V]):
                 try:
                     self._on_evict(value)
                 except Exception:
-                    traceback.print_exc()
+                    logger.exception("LRU 缓存 on_evict 回调执行失败（clear）")
         self._data.clear()
 
     def __contains__(self, key: K) -> bool:
@@ -91,4 +92,4 @@ class LruCache(Generic[K, V]):
                 try:
                     self._on_evict(value)
                 except Exception:
-                    traceback.print_exc()
+                    logger.exception("LRU 缓存 on_evict 回调执行失败（evict）")

@@ -6,12 +6,12 @@ import math
 from typing import Optional, Tuple
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
-from ...platform.cursor import CursorType
 from ...platform.events import EventType
 from ...theme import DesignTokens
+from ._loading_base import _LoadingHitTestMixin
 
 
-class SimpleLoading(Component):
+class SimpleLoading(_LoadingHitTestMixin, Component):
     """
     简单加载指示器 - 呼吸效果
 
@@ -243,30 +243,8 @@ class SimpleLoading(Component):
                 radius=size / 2
             )
 
-    def find_component_at(self, x: float, y: float):
-        if not self.visible or not self.contains_point(x, y):
-            return None
 
-        if self._loading and self._child:
-            return self
-
-        if self._child:
-            child_x = x - self._child.offset_x
-            child_y = y - self._child.offset_y
-            result = self._child.find_component_at(child_x, child_y)
-            if result:
-                return result
-
-        return self
-
-    def _handle_cursor(self, event):
-        if event.type == EventType.MOUSE_LEAVE:
-            self.set_cursor(CursorType.ARROW)
-        elif self._loading or (not self._child and self._animation_active):
-            self.set_cursor(CursorType.WAIT)
-
-
-class DotLoading(Component):
+class DotLoading(_LoadingHitTestMixin, Component):
     """
     点阵加载指示器 - 呼吸效果
 
@@ -493,24 +471,3 @@ class DotLoading(Component):
         elif not self._child:
             self._draw_dots(context, self.x, self.y, self.width, self.height, color_rgb)
 
-    def find_component_at(self, x: float, y: float):
-        if not self.visible or not self.contains_point(x, y):
-            return None
-
-        if self._loading and self._child:
-            return self
-
-        if self._child:
-            child_x = x - self._child.offset_x
-            child_y = y - self._child.offset_y
-            result = self._child.find_component_at(child_x, child_y)
-            if result:
-                return result
-
-        return self
-
-    def _handle_cursor(self, event):
-        if event.type == EventType.MOUSE_LEAVE:
-            self.set_cursor(CursorType.ARROW)
-        elif self._loading or (not self._child and self._animation_active):
-            self.set_cursor(CursorType.WAIT)

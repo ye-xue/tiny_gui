@@ -20,7 +20,94 @@ from ...core.animation import (
 )
 
 
-class AnimatedOpacity(Component):
+class _ImplicitAnimationBase(Component):
+    """隐式动画基类。
+
+    封装 AnimationController 的注册/注销与生命周期监听，子类只需：
+    1. 在 ``__init__`` 中调用 ``super().__init__`` 后创建自己的 Tween 动画
+    2. 实现 ``_anim_listeners`` 返回需挂载监听的动画列表
+    3. 实现各自的属性 setter 与 ``render``
+
+    子类共享的 ``get_preferred_size`` / ``layout`` 委托给子组件，与
+    Flutter 的隐式动画装饰器行为一致（仅 AnimatedContainer 重写）。
+    """
+
+    def __init__(self, duration: float = 0.3, curve=None,
+                 child: Component = None, **kwargs):
+        super().__init__(**kwargs)
+        self._duration = duration
+        self._curve = curve if curve else Curves.ease_out
+        self._child = child
+        self._registered = False
+
+        self._controller = AnimationController(duration=duration)
+        self._curved = CurvedAnimation(self._controller, self._curve)
+        # 初始置为已完成，避免首帧误触发动画
+        self._controller._elapsed = self._controller._duration
+
+        if self._child:
+            self._child.parent = self
+            self._children.append(self._child)
+
+    @property
+    def _anim_listeners(self):
+        """子类返回需挂载 _on_animation_changed 监听的动画列表。"""
+        raise NotImplementedError
+
+    def _on_animation_changed(self):
+        # 不需要 request_repaint / request_layout：
+        # AnimationManager 帧循环已通过 schedule_repaint 驱动持续重绘
+        pass
+
+    def _ensure_animation_registered(self):
+        window = self.get_root_window()
+        if window and hasattr(window, 'animation_manager'):
+            window.animation_manager.register(self._controller)
+            self._registered = True
+
+    def _unregister_animation(self):
+        window = self.get_root_window()
+        if window and hasattr(window, 'animation_manager'):
+            window.animation_manager.unregister(self._controller)
+        self._registered = False
+
+    def _start_animation(self):
+        self._controller.reset()
+        self._controller.forward()
+        self._ensure_animation_registered()
+
+    def mount(self):
+        super().mount()
+        self._ensure_animation_registered()
+        for anim in self._anim_listeners:
+            anim.add_listener(self._on_animation_changed)
+
+    def unmount(self):
+        for anim in self._anim_listeners:
+            anim.remove_listener(self._on_animation_changed)
+        self._unregister_animation()
+        super().unmount()
+
+    def get_preferred_size(self):
+        if self._child:
+            return self._child.get_preferred_size()
+        return (0, 0)
+
+    def layout(self, constraints: BoxConstraints):
+        pw, ph = self.get_preferred_size()
+        self._intrinsic_size = constraints.constrain(pw, ph)
+        self.width, self.height = self._intrinsic_size
+        if self._child:
+            child_constraints = BoxConstraints(
+                min_width=0, max_width=self._intrinsic_size[0],
+                min_height=0, max_height=self._intrinsic_size[1],
+            )
+            child_w, child_h = self._child.layout(child_constraints)
+            self._child.set_bounds_internal(0, 0, child_w, child_h)
+        return self._intrinsic_size
+
+
+class AnimatedOpacity(_ImplicitAnimationBase):
     """
     透明度隐式动画
 
@@ -45,21 +132,13 @@ class AnimatedOpacity(Component):
             curve: 缓动曲线（None 使用 ease_out）
             child: 子组件
         """
-        super().__init__(**kwargs)
+        super().__init__(duration=duration, curve=curve, child=child, **kwargs)
         self._target_opacity = max(0.0, min(1.0, opacity))
-        self._duration = duration
-        self._curve = curve if curve else Curves.ease_out
-        self._child = child
-        self._registered = False
-
-        self._controller = AnimationController(duration=duration)
-        self._curved = CurvedAnimation(self._controller, self._curve)
         self._opacity_anim = Tween(self._target_opacity, self._target_opacity).animate(self._curved)
-        self._controller._elapsed = self._controller._duration
 
-        if self._child:
-            self._child.parent = self
-            self._children.append(self._child)
+    @property
+    def _anim_listeners(self):
+        return [self._opacity_anim]
 
     @property
     def opacity(self) -> float:
@@ -78,50 +157,6 @@ class AnimatedOpacity(Component):
         self._controller.forward()
         self._ensure_animation_registered()
 
-    def mount(self):
-        super().mount()
-        self._ensure_animation_registered()
-        self._opacity_anim.add_listener(self._on_animation_changed)
-
-    def unmount(self):
-        self._opacity_anim.remove_listener(self._on_animation_changed)
-        self._unregister_animation()
-        super().unmount()
-
-    def _on_animation_changed(self):
-        # 不需要 request_repaint：AnimationManager 帧循环已通过 schedule_repaint 驱动持续重绘
-        pass
-
-    def _ensure_animation_registered(self):
-        window = self.get_root_window()
-        if window and hasattr(window, 'animation_manager'):
-            window.animation_manager.register(self._controller)
-            self._registered = True
-
-    def _unregister_animation(self):
-        window = self.get_root_window()
-        if window and hasattr(window, 'animation_manager'):
-            window.animation_manager.unregister(self._controller)
-        self._registered = False
-
-    def get_preferred_size(self):
-        if self._child:
-            return self._child.get_preferred_size()
-        return (0, 0)
-
-    def layout(self, constraints: BoxConstraints):
-        pw, ph = self.get_preferred_size()
-        self._intrinsic_size = constraints.constrain(pw, ph)
-        self.width, self.height = self._intrinsic_size
-        if self._child:
-            child_constraints = BoxConstraints(
-                min_width=0, max_width=self._intrinsic_size[0],
-                min_height=0, max_height=self._intrinsic_size[1],
-            )
-            child_w, child_h = self._child.layout(child_constraints)
-            self._child.set_bounds_internal(0, 0, child_w, child_h)
-        return self._intrinsic_size
-
     def render(self, ctx: IGraphicsContext, bg_rect: Rect = None):
         if not self._child:
             return
@@ -135,7 +170,7 @@ class AnimatedOpacity(Component):
         ctx.restore()
 
 
-class AnimatedPositioned(Component):
+class AnimatedPositioned(_ImplicitAnimationBase):
     """
     位置隐式动画
 
@@ -164,21 +199,13 @@ class AnimatedPositioned(Component):
         """
         self._target_left = left
         self._target_top = top
-        super().__init__(**kwargs)
-        self._duration = duration
-        self._curve = curve if curve else Curves.ease_out
-        self._child = child
-        self._registered = False
-
-        self._controller = AnimationController(duration=duration)
-        self._curved = CurvedAnimation(self._controller, self._curve)
+        super().__init__(duration=duration, curve=curve, child=child, **kwargs)
         self._left_anim = Tween(left, left).animate(self._curved)
         self._top_anim = Tween(top, top).animate(self._curved)
-        self._controller._elapsed = self._controller._duration
 
-        if self._child:
-            self._child.parent = self
-            self._children.append(self._child)
+    @property
+    def _anim_listeners(self):
+        return [self._left_anim, self._top_anim]
 
     @property
     def left(self) -> float:
@@ -214,57 +241,6 @@ class AnimatedPositioned(Component):
         self._top_anim.add_listener(self._on_animation_changed)
         self._start_animation()
 
-    def _start_animation(self):
-        self._controller.reset()
-        self._controller.forward()
-        self._ensure_animation_registered()
-
-    def mount(self):
-        super().mount()
-        self._ensure_animation_registered()
-        self._left_anim.add_listener(self._on_animation_changed)
-        self._top_anim.add_listener(self._on_animation_changed)
-
-    def unmount(self):
-        self._left_anim.remove_listener(self._on_animation_changed)
-        self._top_anim.remove_listener(self._on_animation_changed)
-        self._unregister_animation()
-        super().unmount()
-
-    def _on_animation_changed(self):
-        # 不需要 request_repaint：AnimationManager 帧循环已通过 schedule_repaint 驱动持续重绘
-        pass
-
-    def _ensure_animation_registered(self):
-        window = self.get_root_window()
-        if window and hasattr(window, 'animation_manager'):
-            window.animation_manager.register(self._controller)
-            self._registered = True
-
-    def _unregister_animation(self):
-        window = self.get_root_window()
-        if window and hasattr(window, 'animation_manager'):
-            window.animation_manager.unregister(self._controller)
-        self._registered = False
-
-    def get_preferred_size(self):
-        if self._child:
-            return self._child.get_preferred_size()
-        return (0, 0)
-
-    def layout(self, constraints: BoxConstraints):
-        pw, ph = self.get_preferred_size()
-        self._intrinsic_size = constraints.constrain(pw, ph)
-        self.width, self.height = self._intrinsic_size
-        if self._child:
-            child_constraints = BoxConstraints(
-                min_width=0, max_width=self._intrinsic_size[0],
-                min_height=0, max_height=self._intrinsic_size[1],
-            )
-            child_w, child_h = self._child.layout(child_constraints)
-            self._child.set_bounds_internal(0, 0, child_w, child_h)
-        return self._intrinsic_size
-
     def render(self, ctx: IGraphicsContext, bg_rect: Rect = None):
         if not self._child:
             return
@@ -280,7 +256,7 @@ class AnimatedPositioned(Component):
             ctx.restore()
 
 
-class AnimatedScale(Component):
+class AnimatedScale(_ImplicitAnimationBase):
     """
     缩放隐式动画
 
@@ -306,20 +282,12 @@ class AnimatedScale(Component):
             child: 子组件
         """
         self._target_scale = scale
-        super().__init__(**kwargs)
-        self._duration = duration
-        self._curve = curve if curve else Curves.ease_out
-        self._child = child
-        self._registered = False
-
-        self._controller = AnimationController(duration=duration)
-        self._curved = CurvedAnimation(self._controller, self._curve)
+        super().__init__(duration=duration, curve=curve, child=child, **kwargs)
         self._scale_anim = Tween(scale, scale).animate(self._curved)
-        self._controller._elapsed = self._controller._duration
 
-        if self._child:
-            self._child.parent = self
-            self._children.append(self._child)
+    @property
+    def _anim_listeners(self):
+        return [self._scale_anim]
 
     @property
     def scale(self) -> float:
@@ -340,50 +308,6 @@ class AnimatedScale(Component):
         self._controller.forward()
         self._ensure_animation_registered()
 
-    def mount(self):
-        super().mount()
-        self._ensure_animation_registered()
-        self._scale_anim.add_listener(self._on_animation_changed)
-
-    def unmount(self):
-        self._scale_anim.remove_listener(self._on_animation_changed)
-        self._unregister_animation()
-        super().unmount()
-
-    def _on_animation_changed(self):
-        # 不需要 request_repaint：AnimationManager 帧循环已通过 schedule_repaint 驱动持续重绘
-        pass
-
-    def _ensure_animation_registered(self):
-        window = self.get_root_window()
-        if window and hasattr(window, 'animation_manager'):
-            window.animation_manager.register(self._controller)
-            self._registered = True
-
-    def _unregister_animation(self):
-        window = self.get_root_window()
-        if window and hasattr(window, 'animation_manager'):
-            window.animation_manager.unregister(self._controller)
-        self._registered = False
-
-    def get_preferred_size(self):
-        if self._child:
-            return self._child.get_preferred_size()
-        return (0, 0)
-
-    def layout(self, constraints: BoxConstraints):
-        pw, ph = self.get_preferred_size()
-        self._intrinsic_size = constraints.constrain(pw, ph)
-        self.width, self.height = self._intrinsic_size
-        if self._child:
-            child_constraints = BoxConstraints(
-                min_width=0, max_width=self._intrinsic_size[0],
-                min_height=0, max_height=self._intrinsic_size[1],
-            )
-            child_w, child_h = self._child.layout(child_constraints)
-            self._child.set_bounds_internal(0, 0, child_w, child_h)
-        return self._intrinsic_size
-
     def render(self, ctx: IGraphicsContext, bg_rect: Rect = None):
         if not self._child:
             return
@@ -402,7 +326,7 @@ class AnimatedScale(Component):
         ctx.restore()
 
 
-class AnimatedContainer(Component):
+class AnimatedContainer(_ImplicitAnimationBase):
     """
     容器隐式动画
 
@@ -435,24 +359,19 @@ class AnimatedContainer(Component):
         self._target_height = height
         self._target_color = color
         self._layout_flag = False
-        super().__init__(**kwargs)
+        super().__init__(duration=duration, curve=curve, child=child, **kwargs)
+        # super().__init__ 会通过 self.width = 0 / self.height = 0 触发本类的
+        # width/height setter，此时 _width_anim 尚未创建，setter 会把 _target_*
+        # 改写为 0。这里在 super 之后重新赋值，恢复用户传入的目标尺寸。
         self._target_width = width
         self._target_height = height
-        self._duration = duration
-        self._curve = curve if curve else Curves.ease_out
-        self._child = child
-        self._registered = False
-
-        self._controller = AnimationController(duration=duration)
-        self._curved = CurvedAnimation(self._controller, self._curve)
         self._width_anim = Tween(width, width).animate(self._curved)
         self._height_anim = Tween(height, height).animate(self._curved)
         self._color_anim = ColorTween(color, color).animate(self._curved)
-        self._controller._elapsed = self._controller._duration
 
-        if self._child:
-            self._child.parent = self
-            self._children.append(self._child)
+    @property
+    def _anim_listeners(self):
+        return [self._width_anim, self._height_anim, self._color_anim]
 
     @property
     def width(self) -> float:
@@ -508,41 +427,6 @@ class AnimatedContainer(Component):
         self._color_anim = ColorTween(current, value).animate(self._curved)
         self._color_anim.add_listener(self._on_animation_changed)
         self._start_animation()
-
-    def _start_animation(self):
-        self._controller.reset()
-        self._controller.forward()
-        self._ensure_animation_registered()
-
-    def mount(self):
-        super().mount()
-        self._ensure_animation_registered()
-        self._width_anim.add_listener(self._on_animation_changed)
-        self._height_anim.add_listener(self._on_animation_changed)
-        self._color_anim.add_listener(self._on_animation_changed)
-
-    def unmount(self):
-        self._width_anim.remove_listener(self._on_animation_changed)
-        self._height_anim.remove_listener(self._on_animation_changed)
-        self._color_anim.remove_listener(self._on_animation_changed)
-        self._unregister_animation()
-        super().unmount()
-
-    def _on_animation_changed(self):
-        # 不需要 request_layout：AnimationManager 帧循环已通过 schedule_repaint 驱动持续重绘
-        pass
-
-    def _ensure_animation_registered(self):
-        window = self.get_root_window()
-        if window and hasattr(window, 'animation_manager'):
-            window.animation_manager.register(self._controller)
-            self._registered = True
-
-    def _unregister_animation(self):
-        window = self.get_root_window()
-        if window and hasattr(window, 'animation_manager'):
-            window.animation_manager.unregister(self._controller)
-        self._registered = False
 
     def get_preferred_size(self):
         return (self._target_width, self._target_height)

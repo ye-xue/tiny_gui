@@ -6,13 +6,13 @@ Loading - 加载动画组件
 from typing import Optional, Tuple
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
-from ...platform.cursor import CursorType
 from ...platform.events import EventType
 from ...theme import DesignTokens
 from ...core.animation import Animatable, AnimationFrame
+from ._loading_base import _LoadingHitTestMixin
 
 
-class Spinner(Component, Animatable):
+class Spinner(_LoadingHitTestMixin, Component, Animatable):
     """
     旋转加载指示器（Spinner）
     
@@ -262,29 +262,6 @@ class Spinner(Component, Animatable):
             center_y = self.y + self.height / 2
             display_size = min(self.width, self.height)
             self._render_spinner(context, center_x, center_y, display_size)
-
-    def find_component_at(self, x: float, y: float):
-        if not self.visible or not self.contains_point(x, y):
-            return None
-
-        if self._loading and self._child:
-            return self
-
-        if self._child:
-            child_x = x - self._child.offset_x
-            child_y = y - self._child.offset_y
-            result = self._child.find_component_at(child_x, child_y)
-            if result:
-                return result
-
-        return self
-
-    def _handle_cursor(self, event):
-        if event.type == EventType.MOUSE_LEAVE:
-            self.set_cursor(CursorType.ARROW)
-        elif self._loading or (not self._child and self._animation_active):
-            self.set_cursor(CursorType.WAIT)
-
 
 class Loading(Spinner):
     """

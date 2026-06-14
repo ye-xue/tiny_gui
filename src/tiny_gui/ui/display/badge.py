@@ -191,7 +191,7 @@ class Badge(Component):
                 border_color=None,
             )
 
-            text_color = Color.from_rgb(255, 255, 255)
+            text_color = Color.from_hex(DesignTokens.colors.white)
             text_rect = Rect(cx + (badge_w - tw) / 2, cy + (badge_h - th) / 2, tw, th)
             context.draw_text(text, text_rect, font, text_color)
 

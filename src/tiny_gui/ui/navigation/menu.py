@@ -190,7 +190,6 @@ class Menu(Component):
 
     @data.setter
     def data(self, value):
-        from .menu import MenuItem
         self._items = MenuItem.from_list(value) if value else []
         self.request_layout()
 

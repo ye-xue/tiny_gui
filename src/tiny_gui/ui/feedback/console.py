@@ -558,11 +558,9 @@ class Console(Component):
         end = max(self.selection_start, self.selection_end)
         selected_text = flat_text[start:end]
         if selected_text:
-            parent = self.parent
-            while parent and not hasattr(parent, "wm"):
-                parent = parent.parent
-            if parent and hasattr(parent, "wm"):
-                parent.wm.set_clipboard_text(selected_text)
+            wm = self.get_window_manager()
+            if wm:
+                wm.set_clipboard_text(selected_text)
 
     def get_preferred_size(self) -> Tuple[float, float]:
         return (300.0, 200.0)

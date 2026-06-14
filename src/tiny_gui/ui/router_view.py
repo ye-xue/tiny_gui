@@ -317,7 +317,6 @@ class RouterView(Component):
                     return component_class()
                 except Exception:
                     logger.error("[RouterView] 无参创建组件 %s 失败", component_class, exc_info=True)
-                    traceback.print_exc()
                     return None
 
         # 已是实例

@@ -413,8 +413,9 @@ class Transfer(Component):
                 s = 3
                 cx = check_x + check_size / 2
                 cy = check_y + check_size / 2
-                context.draw_line(cx - s, cy, cx - 1, cy + s, Color.from_rgb(255, 255, 255), 1.5)
-                context.draw_line(cx - 1, cy + s, cx + s, cy - s, Color.from_rgb(255, 255, 255), 1.5)
+                check_color = Color.from_hex(DesignTokens.colors.white)
+                context.draw_line(cx - s, cy, cx - 1, cy + s, check_color, 1.5)
+                context.draw_line(cx - 1, cy + s, cx + s, cy - s, check_color, 1.5)
             else:
                 check_rect = Rect(check_x, check_y, check_size, check_size)
                 context.draw_rectangle(

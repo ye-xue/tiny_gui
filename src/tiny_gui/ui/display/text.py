@@ -523,91 +523,83 @@ class Text(Component):
         padding_x = 0
         padding_y = 0
 
-        # ✅ 获取父窗口和渲染器
-        parent = self.parent
-        while parent and not hasattr(parent, 'hwnd'):
-            parent = parent.parent
+        with self.measure_context() as mctx:
+            if mctx is None:
+                # 降级方案：使用固定宽度估算
+                char_width = 10
+                line_height = self._font_size + 8
+                line_idx = max(0, min(len(self._lines) - 1,
+                               int((y - padding_y) / line_height)))
+                click_offset = x - padding_x
+                pos_in_line = max(
+                    0, min(len(self._lines[line_idx]), click_offset // char_width))
 
-        if not (parent and hasattr(parent, 'hwnd') and hasattr(parent, 'renderer')):
-            # 降级方案：使用固定宽度估算
-            char_width = 10
-            line_height = self._font_size + 8
-            line_idx = max(0, min(len(self._lines) - 1,
-                           int((y - padding_y) / line_height)))
-            click_offset = x - padding_x
-            pos_in_line = max(
-                0, min(len(self._lines[line_idx]), click_offset // char_width))
-
-            # 计算全局字符索引
-            global_pos = sum(len(line)
-                             for line in self._lines[:line_idx]) + pos_in_line
-        else:
-            renderer = parent.renderer
-
-            # ✅ 使用渲染器的离屏测量方法，避免频繁创建和销毁上下文
-            font = Font(size=self._font_size, weight=700 if self.bold else 400)
-
-            # 确定点击的是哪一行
-            line_height = 0
-            current_y = padding_y
-            clicked_line_idx = 0
-
-            # 如果鼠标在组件上方，选中文本开头
-            if y < padding_y:
-                return 0
-
-            for i, line in enumerate(self._lines):
-                if line:  # 非空行
-                    _, h = renderer.measure_text(line, font)
-                    line_height = h
-                else:  # 空行，使用默认行高
-                    line_height = self._font_size + 8
-
-                if current_y <= y < current_y + line_height:
-                    clicked_line_idx = i
-                    break
-                current_y += line_height
+                # 计算全局字符索引
+                global_pos = sum(len(line)
+                                 for line in self._lines[:line_idx]) + pos_in_line
             else:
-                # 如果 y 超出所有行，使用最后一行
-                clicked_line_idx = len(self._lines) - 1
+                renderer = self.get_root_window().renderer
 
-            # 在选中的行中确定字符位置
-            clicked_line = self._lines[clicked_line_idx]
-            click_offset = x - padding_x
+                # ✅ 使用渲染器的离屏测量方法，避免频繁创建和销毁上下文
+                font = Font(size=self._font_size, weight=700 if self.bold else 400)
 
-            # 如果点击位置在文本开始之前
-            if click_offset <= 0:
-                # 返回该行的第一个字符的全局索引
-                global_pos = self._line_prefix_sums[clicked_line_idx]
-            else:
-                # ✅ 使用累积宽度测量，O(n) 替代 O(n²)
-                context = renderer.create_measure_context(parent.hwnd)
-                try:
-                    widths = context.measure_text_cumulative(clicked_line, font)
-                finally:
-                    renderer.release_measure_context(parent.hwnd, context)
-                if not widths:
-                    widths = [0.0] * (len(clicked_line) + 1)
-                global_pos = self._line_prefix_sums[clicked_line_idx + 1]
-                for i in range(len(clicked_line) + 1):
-                    width = widths[i]
-                    if i < len(clicked_line):
-                        next_width = widths[i + 1]
-                    else:
-                        next_width = width + 10
+                # 确定点击的是哪一行
+                line_height = 0
+                current_y = padding_y
+                clicked_line_idx = 0
 
-                    char_mid = (width + next_width) / 2
+                # 如果鼠标在组件上方，选中文本开头
+                if y < padding_y:
+                    return 0
 
-                    if click_offset < width:
-                        global_pos = self._line_prefix_sums[clicked_line_idx] + i
+                for i, line in enumerate(self._lines):
+                    if line:  # 非空行
+                        _, h = renderer.measure_text(line, font)
+                        line_height = h
+                    else:  # 空行，使用默认行高
+                        line_height = self._font_size + 8
+
+                    if current_y <= y < current_y + line_height:
+                        clicked_line_idx = i
                         break
+                    current_y += line_height
+                else:
+                    # 如果 y 超出所有行，使用最后一行
+                    clicked_line_idx = len(self._lines) - 1
 
-                    if click_offset <= next_width:
-                        if click_offset < char_mid:
-                            global_pos = self._line_prefix_sums[clicked_line_idx] + i
+                # 在选中的行中确定字符位置
+                clicked_line = self._lines[clicked_line_idx]
+                click_offset = x - padding_x
+
+                # 如果点击位置在文本开始之前
+                if click_offset <= 0:
+                    # 返回该行的第一个字符的全局索引
+                    global_pos = self._line_prefix_sums[clicked_line_idx]
+                else:
+                    # ✅ 复用外层 measure_context，O(n) 替代 O(n²)
+                    widths = mctx.measure_text_cumulative(clicked_line, font)
+                    if not widths:
+                        widths = [0.0] * (len(clicked_line) + 1)
+                    global_pos = self._line_prefix_sums[clicked_line_idx + 1]
+                    for i in range(len(clicked_line) + 1):
+                        width = widths[i]
+                        if i < len(clicked_line):
+                            next_width = widths[i + 1]
                         else:
-                            global_pos = self._line_prefix_sums[clicked_line_idx] + i + 1
-                        break
+                            next_width = width + 10
+
+                        char_mid = (width + next_width) / 2
+
+                        if click_offset < width:
+                            global_pos = self._line_prefix_sums[clicked_line_idx] + i
+                            break
+
+                        if click_offset <= next_width:
+                            if click_offset < char_mid:
+                                global_pos = self._line_prefix_sums[clicked_line_idx] + i
+                            else:
+                                global_pos = self._line_prefix_sums[clicked_line_idx] + i + 1
+                            break
 
         # ✅ 将光标位置对齐到字形簇边界，避免落在 emoji 序列中间
         boundaries = get_cluster_boundaries(text_str)
@@ -777,13 +769,9 @@ class Text(Component):
         selected_text = text_str[start:end]
 
         if selected_text:
-            # 获取窗口管理器
-            parent = self.parent
-            while parent and not hasattr(parent, 'wm'):
-                parent = parent.parent
-
-            if parent and hasattr(parent, 'wm'):
-                result = parent.wm.set_clipboard_text(selected_text)
+            wm = self.get_window_manager()
+            if wm:
+                result = wm.set_clipboard_text(selected_text)
                 if result:
                     logger.info("Text 已复制到剪贴板: %r", selected_text)
                 else:
