@@ -115,8 +115,8 @@ class Carousel(Component):
         self._hovered_arrow = None
         self._hovered_indicator = -1
         self._last_auto_time = 0
-        self._arrow_left = Left(size=24, color="#fff")
-        self._arrow_right = Right(size=24, color="#fff")
+        self._arrow_left = Left(size=24, color=DesignTokens.colors.white)
+        self._arrow_right = Right(size=24, color=DesignTokens.colors.white)
 
         super().__init__(**kwargs)
 
@@ -281,8 +281,8 @@ class Carousel(Component):
             self._render_indicators(context)
 
     def _render_arrows(self, context: IGraphicsContext):
-        left_color = "#ffffff" if self._hovered_arrow == 'left' else "#b3b3b3"
-        right_color = "#ffffff" if self._hovered_arrow == 'right' else "#b3b3b3"
+        left_color = DesignTokens.colors.white if self._hovered_arrow == 'left' else DesignTokens.colors.text_placeholder
+        right_color = DesignTokens.colors.white if self._hovered_arrow == 'right' else DesignTokens.colors.text_placeholder
         self._arrow_left.color = left_color
         self._arrow_right.color = right_color
         self._arrow_left.render(context)

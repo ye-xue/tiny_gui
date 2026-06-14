@@ -39,19 +39,23 @@ class TestProgress:
 
     def test_default_bar_height(self):
         p = Progress()
-        assert p._bar_height == Progress.DEFAULT_BAR_HEIGHT
+        assert p._bar_height is None
+        assert p.effective_bar_height == Progress.DEFAULT_BAR_HEIGHT
 
     def test_custom_bar_height(self):
         p = Progress(bar_height=20)
         assert p._bar_height == 20
+        assert p.effective_bar_height == 20
 
     def test_default_circle_size(self):
         p = Progress(circle=True)
-        assert p._circle_size == Progress.DEFAULT_CIRCLE_SIZE
+        assert p._circle_size is None
+        assert p.effective_circle_size == Progress.DEFAULT_CIRCLE_SIZE
 
     def test_custom_circle_size(self):
         p = Progress(circle=True, circle_size=120)
         assert p._circle_size == 120
+        assert p.effective_circle_size == 120
 
     def test_layout_bar(self):
         p = Progress(value=50)

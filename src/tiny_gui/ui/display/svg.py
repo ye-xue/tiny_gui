@@ -5,7 +5,6 @@ Svg SVG 组件
 
 import math
 import re
-import logging
 from typing import Optional, Tuple, List
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color

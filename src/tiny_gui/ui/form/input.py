@@ -3,6 +3,7 @@ Input 输入框组件
 支持多种类型(text/password/textarea)，支持中文输入法，支持主题参数自定义
 """
 
+import logging
 from typing import Callable, Any, Optional, Tuple, Union
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
@@ -17,6 +18,8 @@ from ...platform.text_utils import (
 from ...theme import DesignTokens
 from ..enums import InputType
 from ...core.animation import AnimationController
+
+logger = logging.getLogger('tiny_gui')
 
 
 class Input(Component):
@@ -772,7 +775,7 @@ class Input(Component):
             try:
                 self.on_change("")
             except Exception:
-                pass
+                logger.warning("[Input] on_change('') 回调异常", exc_info=True)
         self.request_layout()
         self.request_repaint()
 
@@ -873,7 +876,7 @@ class Input(Component):
                 try:
                     self.on_submit(self._get_text())
                 except Exception:
-                    pass
+                    logger.warning("[Input] on_submit 回调异常", exc_info=True)
         
         # 更新 IME 窗口位置
         self._set_ime_window_position()
@@ -1001,8 +1004,7 @@ class Input(Component):
             self.request_repaint()
             return True
         except Exception:
-            import logging
-            logging.getLogger('tiny_gui').error("[Input] _handle_ime_composition_end 处理 IME 结果失败", exc_info=True)
+            logger.error("[Input] _handle_ime_composition_end 处理 IME 结果失败", exc_info=True)
             return False
     
     def _notify_change_and_repaint(self, new_text: str):
@@ -1012,9 +1014,7 @@ class Input(Component):
             try:
                 self.on_change(new_text)
             except Exception:
-                import traceback
-                print(f"[Input] on_change 回调异常")
-                traceback.print_exc()
+                logger.warning("[Input] on_change 回调异常", exc_info=True)
         
         # 标记布局为脏（因为文本长度改变）
         self.request_layout()
@@ -1917,7 +1917,7 @@ class Input(Component):
             cursor_x = max(clip_left, min(cursor_x, clip_right - 2))
 
             cursor_rect = Rect(cursor_x, cursor_y, 2, line_height)
-            cursor_color = Color.from_rgb(*DesignTokens.colors.to_rgb(DesignTokens.colors.primary))
+            cursor_color = Color.from_hex(DesignTokens.colors.primary)
             context.draw_rectangle(cursor_rect, fill_color=cursor_color)
 
     def _render_scrollbar(self, context):
@@ -1977,8 +1977,7 @@ class Input(Component):
         try:
             _, text_height = context.measure_text("A", font)
         except Exception:
-            import logging
-            logging.getLogger('tiny_gui').warning("[Input] measure_text 失败，使用 font_size 作为行高", exc_info=True)
+            logger.warning("[Input] measure_text 失败，使用 font_size 作为行高", exc_info=True)
             text_height = self._font_size
         vertical_offset = max(0, (self.height - text_height) // 2)
         

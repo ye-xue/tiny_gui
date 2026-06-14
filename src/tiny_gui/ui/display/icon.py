@@ -3,7 +3,6 @@ Icon 图标组件
 支持文本图标（emoji/unicode）和 SVG 图标（通过 Svg 子组件）
 """
 
-import logging
 from typing import Optional, Tuple, List
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
@@ -223,17 +222,17 @@ class Icon(Component):
                     min_height=0, max_height=self.height,
                 )
                 child.layout(child_constraints)
-                child.offset_x = 0
-                child.offset_y = 0
-                child.x = self.x
-                child.y = self.y
+                # ✅ §19 子组件布局完整性：必须用 set_bounds_internal 设置完整
+                # 位置和尺寸（含居中偏移），由 update_absolute_position() 计算绝对坐标。
+                offset_x = (self.width - child.width) / 2
+                offset_y = (self.height - child.height) / 2
+                child.set_bounds_internal(offset_x, offset_y, child.width, child.height)
 
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
         if self._text:
-            rgb = DesignTokens.colors.to_rgb(self._color)
-            color_obj = Color.from_tuple(rgb)
+            color_obj = Color.from_hex(self._color)
             self._render_text_icon(context, color_obj)
         else:
             # 渲染 Svg 子组件

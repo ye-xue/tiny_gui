@@ -277,7 +277,7 @@ class Notification(Component, Animatable):
 
         close_x = self.x + self.width - 20
         close_y = item_y + 20
-        close_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary))
+        close_color = Color.from_hex(DesignTokens.colors.text_secondary)
         if close_hovered:
             close_color = Color.from_tuple(title_rgb)
         s = 4

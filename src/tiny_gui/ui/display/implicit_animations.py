@@ -570,11 +570,8 @@ class AnimatedContainer(Component):
 
     def render(self, ctx: IGraphicsContext, bg_rect: Rect = None):
         color_hex = self._color_anim.value
-        r = int(color_hex[1:3], 16)
-        g = int(color_hex[3:5], 16)
-        b = int(color_hex[5:7], 16)
         w = self._width_anim.value
         h = self._height_anim.value
-        ctx.draw_rectangle(Rect(self.x, self.y, w, h), fill_color=Color.from_rgb(r, g, b))
+        ctx.draw_rectangle(Rect(self.x, self.y, w, h), fill_color=Color.from_hex(color_hex))
         if self._child:
             self._child.render(ctx)

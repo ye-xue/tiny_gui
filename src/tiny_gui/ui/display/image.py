@@ -187,7 +187,7 @@ class Image(Component):
         context.draw_rectangle(
             rect,
             fill_color=Color.from_tuple(rgb),
-            border_color=Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)),
+            border_color=Color.from_hex(DesignTokens.colors.border_lighter),
             border_width=1,
             radius=self._radius,
         )

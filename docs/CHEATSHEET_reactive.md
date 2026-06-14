@@ -1,0 +1,139 @@
+# 响应式系统速查表
+
+> 完整教程见 [GUIDE_reactive.md](GUIDE_reactive.md)。本表仅列出常用 API 与模式。
+
+## 📋 快速参考
+
+### 三个核心原语
+
+```python
+from tiny_gui.core import create_signal, create_computed, create_effect
+
+# 1. signal — 独立状态（SolidJS 风格，返回 getter/setter 元组）
+count, set_count = create_signal(0)
+
+# 2. computed — 派生状态（自动追踪依赖，懒加载 + 缓存）
+double = create_computed(lambda: count() * 2)
+
+# 3. effect — 副作用（依赖变化时自动重跑，返回 cleanup 函数）
+cleanup = create_effect(lambda: print(f"count={count()}"))
+cleanup()  # 停止监听
+```
+
+### 访问与修改
+
+| 操作 | signal | computed | effect |
+|------|--------|----------|--------|
+| 读值 | `count()` | `double()` | — |
+| 写值 | `set_count(10)` / `set_count(lambda c: c+1)` | 只读 | — |
+| 立即执行 | — | 懒（首次访问才计算） | 是（创建即执行一次） |
+| 清理 | — | 自动随依赖 | 调用返回的 `cleanup()` |
+
+---
+
+## 🧩 绑定到组件属性（最常用）
+
+**核心原则：把 signal/computed 的 getter 直接赋给组件 property，框架自动创建订阅。** 组件内部零感知（AGENTS.md §4）。
+
+```python
+from tiny_gui.core import create_signal
+from tiny_gui.ui import Text, Button, Column
+
+count, set_count = create_signal(0)
+
+# ✅ getter 作为属性值，自动订阅
+layout = Column(children=[
+    Text(text=lambda: f"计数：{count()}"),   # count 变化时自动更新文字
+    Button(text="+1", on_click=lambda e: set_count(count() + 1)),
+])
+```
+
+| 模式 | 示例 | 说明 |
+|------|------|------|
+| 普通静态值 | `Text(text="标题")` | 无响应式 |
+| signal getter | `Text(text=count)` | count 变化自动重绘 |
+| lambda 包裹 | `Text(text=lambda: f"{count()}")` | 派生展示 |
+| computed | `Text(text=double)` | 派生状态 |
+
+> Demo 中**需要响应式更新的属性**用 `create_signal()` 创建并把 getter 传给组件；**需要响应变化的展示**用 `Text(text=lambda: ...)` 或 `computed`。**不要**把普通 `lambda` 当动态属性值。
+
+---
+
+## ⚠️ 注意事项
+
+### 组件内部严禁自行处理响应式订阅
+
+```python
+# ❌ 错误：组件内部判断 callable
+def _get_text(self):
+    if callable(self.text):
+        return self.text()
+
+# ❌ 错误：组件 import is_reactive 处理属性绑定
+from ...core.reactive import is_reactive
+
+# ✅ 正确：直接赋值，框架的 _wrap_property_setter 自动处理
+self.text = text
+```
+
+### 例外：控制流组件
+
+`Match` / `Show` / `Visible` / `ForEach` 的子组件列表随响应式条件增删重建，使用 `create_effect` 是正确的（AGENTS.md §4 明确豁免）。
+
+### 组件内 `create_effect` 的两种场景
+
+| 场景 | 是否允许 |
+|------|----------|
+| 属性绑定（替代 `_wrap_property_setter`） | ❌ 禁止（框架已自动处理） |
+| 生命周期副作用（`on_mount` 中监听外部数据、日志） | ✅ 允许（卸载自动清理） |
+
+```python
+# ✅ 正确：on_mount 中创建生命周期副作用
+class CounterComponent(Column):
+    def on_mount(self):
+        self.create_effect(lambda: self._on_count_change())
+```
+
+---
+
+## 💡 最佳实践
+
+### 何时用哪个？
+
+| 需求 | 用什么 |
+|------|--------|
+| 独立可变状态 | `create_signal` |
+| 基于其他状态派生 | `create_computed`（有缓存） |
+| 同步外部系统/日志/埋点 | `create_effect` |
+| 只是更新 UI | `computed` + getter 绑定（不要用 effect） |
+
+### 命名规范
+
+```python
+# ✅ 好：成对的 getter/setter 命名
+user_name, set_user_name = create_signal("")
+
+# ✅ 好：computed 用名词
+full_name = create_computed(lambda: f"{first_name()} {last_name()}")
+
+# ✅ 好：effect 表达动作
+create_effect(lambda: save_to_storage(data()))
+```
+
+### 链式依赖
+
+```python
+count, set_count = create_signal(1)
+double = create_computed(lambda: count() * 2)
+quadruple = create_computed(lambda: double() * 2)  # 自动链式追踪
+
+set_count(3)
+print(quadruple())  # 12
+```
+
+---
+
+## 📖 更多信息
+
+- 完整教程：[GUIDE_reactive.md](GUIDE_reactive.md)
+- 架构规范：[AGENTS.md §4 响应式数据驱动](../AGENTS.md)

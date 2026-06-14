@@ -165,9 +165,8 @@ class Fullscreen(Component):
         if not self._active:
             return
 
-        bg_rgb = DesignTokens.hex_to_rgb(self._background_color)
+        bg_color = Color.from_hex(self._background_color)
         bg_rect = Rect(0, 0, self.width, self.height)
-        bg_color = Color(bg_rgb[0], bg_rgb[1], bg_rgb[2], 255)
         context.draw_rectangle(bg_rect, fill_color=bg_color)
 
         if self._child and self._child in self._children and self._child.visible:

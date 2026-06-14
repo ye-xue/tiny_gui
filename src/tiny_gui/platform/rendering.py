@@ -55,7 +55,19 @@ class Rect:
 
 @final
 class Color:
-    """颜色"""
+    """颜色
+
+    框架颜色 API 的唯一权威定义。承担所有颜色解析与转换职责：
+    DesignTokens 只定义颜色值（十六进制字符串），转换由本类统一处理。
+
+    支持的输入格式（from_hex）：
+      - '#RGB'           （缩写，如 '#fff' → '#ffffff'）
+      - '#RRGGBB'        （标准十六进制，如 '#409EFF'）
+      - '#RRGGBBAA'      （含 alpha，如 '#409EFF80'）
+      - 'rgb(r,g,b)'     （CSS rgb 函数）
+      - 'rgba(r,g,b,a)'  （CSS rgba 函数，a 为 0-255）
+      - 任意 'rgb'/'rgba' 元组
+    """
     __final__ = True
 
     __slots__ = ('r', 'g', 'b', 'a')
@@ -71,7 +83,13 @@ class Color:
             return NotImplemented
         return (self.r == other.r and self.g == other.g and
                 self.b == other.b and self.a == other.a)
-    
+
+    def __hash__(self):
+        return hash((self.r, self.g, self.b, self.a))
+
+    def __repr__(self):
+        return f'Color(r={self.r}, g={self.g}, b={self.b}, a={self.a})'
+
     @classmethod
     def from_rgb(cls, r: int, g: int, b: int) -> 'Color':
         return cls(r, g, b, 255)
@@ -82,14 +100,97 @@ class Color:
 
     @classmethod
     def from_hex(cls, hex: str) -> 'Color':
-        return cls(int(hex[1:3], 16), int(hex[3:5], 16), int(hex[5:7], 16))
-    
+        """从字符串解析颜色。
+
+        支持 '#RGB'/'#RRGGBB'/'#RRGGBBAA' 十六进制，以及 'rgb()'/'rgba()' CSS 函数。
+        也接受 Color（原样返回）和 3/4 元组。
+        """
+        if isinstance(hex, Color):
+            return hex
+        if isinstance(hex, (tuple, list)):
+            if len(hex) == 3:
+                return cls(int(hex[0]), int(hex[1]), int(hex[2]), 255)
+            if len(hex) == 4:
+                return cls(int(hex[0]), int(hex[1]), int(hex[2]), int(hex[3]))
+            raise ValueError(f"Unsupported color tuple length: {hex}")
+        # 仅字符串才是合法的颜色文本格式；拒绝 int/float 等非字符串输入，
+        # 避免把任意数字静默转成颜色（掩盖调用方错误）。
+        if not isinstance(hex, str):
+            raise ValueError(f"Unsupported color format: {hex!r}")
+
+        s = hex.strip()
+
+        # rgb(r,g,b) / rgba(r,g,b,a)
+        low = s.lower()
+
+        def _parse_alpha(p):
+            """解析 rgba 的 alpha 通道：int 直接返回；float（0.0-1.0）按比例转 0-255。"""
+            f = float(p)
+            if f <= 1.0 and '.' in p:
+                return int(round(f * 255))
+            return int(f)
+
+        if low.startswith('rgb(') and s.endswith(')'):
+            inner = s[4:-1]
+            parts = [p.strip() for p in inner.split(',')]
+            if len(parts) == 3:
+                return cls(int(parts[0]), int(parts[1]), int(parts[2]), 255)
+            if len(parts) == 4:
+                return cls(int(parts[0]), int(parts[1]), int(parts[2]), _parse_alpha(parts[3]))
+            raise ValueError(f"Invalid rgb() color: {hex}")
+        if low.startswith('rgba(') and s.endswith(')'):
+            inner = s[5:-1]
+            parts = [p.strip() for p in inner.split(',')]
+            if len(parts) == 4:
+                return cls(int(parts[0]), int(parts[1]), int(parts[2]), _parse_alpha(parts[3]))
+            raise ValueError(f"Invalid rgba() color: {hex}")
+
+        # 十六进制：可选 '#' 前缀，支持 3/6/8 位
+        h = s.lstrip('#')
+        if len(h) == 3:
+            h = ''.join(c * 2 for c in h)
+        if len(h) == 6:
+            return cls(int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), 255)
+        if len(h) == 8:
+            return cls(int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), int(h[6:8], 16))
+        raise ValueError(f"Unsupported color format: {hex}")
+
     @classmethod
     def from_tuple(cls, rgb: Tuple[int, int, int]) -> 'Color':
         return cls(rgb[0], rgb[1], rgb[2], 255)
-    
+
     def to_tuple(self) -> Tuple[int, int, int]:
         return (self.r, self.g, self.b)
+
+    def to_rgb(self) -> Tuple[int, int, int]:
+        """返回 RGB 元组（不含 alpha）。与 to_tuple 等价，语义更清晰。"""
+        return (self.r, self.g, self.b)
+
+    def to_hex(self) -> str:
+        """返回 '#RRGGBB' 十六进制字符串（忽略 alpha）。"""
+        return f'#{self.r:02x}{self.g:02x}{self.b:02x}'
+
+    def with_alpha(self, a: int) -> 'Color':
+        """返回一个修改了 alpha 的新 Color（不可变风格）。"""
+        return Color(self.r, self.g, self.b, a)
+
+    def lighten(self, factor: float) -> 'Color':
+        """返回变亮版本（factor > 1）。各通道乘以 factor，clamp 到 255。"""
+        return Color(
+            min(int(self.r * factor), 255),
+            min(int(self.g * factor), 255),
+            min(int(self.b * factor), 255),
+            self.a,
+        )
+
+    def darken(self, factor: float) -> 'Color':
+        """返回变暗版本（0 < factor < 1）。各通道乘以 factor。"""
+        return Color(
+            int(self.r * factor),
+            int(self.g * factor),
+            int(self.b * factor),
+            self.a,
+        )
 
 
 # 默认字体回退链：中文字体 → Emoji 字体 → 符号字体 → 通用字体

@@ -914,13 +914,13 @@ def test_cubic_bezier_custom_params():
 
 
 def test_color_tween_invalid_format():
-    """ColorTween 不支持的颜色格式抛出 ValueError"""
+    """ColorTween 不支持的颜色格式抛出 ValueError
+
+    注：from_hex 现在统一支持 '#RGB'/'#RRGGBB'/rgba()/元组，所以这些不再抛错。
+    仅非字符串、非元组/列表的输入（如裸 int）抛 ValueError。
+    """
     with pytest.raises(ValueError):
         ColorTween._parse_color(123)
-    with pytest.raises(ValueError):
-        ColorTween._parse_color((255, 255, 255, 0))
-    with pytest.raises(ValueError):
-        ColorTween._parse_color("#FFF")
 
 
 # ==================== 补充：AnimationManager perf / 异常隔离测试 ====================

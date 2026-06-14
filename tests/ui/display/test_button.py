@@ -74,7 +74,7 @@ def test_button_only_text_preferred_size():
     btn = Button(text="测试", only_text=True)
     pw, ph = btn.get_preferred_size()
     assert pw > 0
-    assert ph == btn.font_size + 4
+    assert ph == btn.effective_font_size + 4
 
 
 def test_button_plain_default():
@@ -82,3 +82,36 @@ def test_button_plain_default():
     assert btn.plain is False
     btn2 = Button(text="朴素", plain=True)
     assert btn2.plain is True
+
+
+def test_button_effective_xxx_defaults():
+    """样式参数默认 None，effective_xxx 返回默认值"""
+    btn = Button(text="x")
+    assert btn.font_size is None
+    assert btn.padding_x is None
+    assert btn.effective_font_size == Button.DEFAULT_FONT_SIZE
+    assert btn.effective_padding_x == Button.DEFAULT_PADDING_X
+    assert btn.effective_height == Button.DEFAULT_HEIGHT
+
+
+def test_button_effective_xxx_override():
+    """用户显式值优先于默认值"""
+    btn = Button(text="x", font_size=20, padding_x=16)
+    assert btn.font_size == 20
+    assert btn.padding_x == 16
+    assert btn.effective_font_size == 20
+    assert btn.effective_padding_x == 16
+
+
+def test_button_color_override():
+    """color 参数覆盖 type 派生色"""
+    btn_default = Button(text="x")
+    assert btn_default.color is None
+    assert btn_default.effective_color == DesignTokens.colors.bg_white
+
+    btn_primary = Button(text="x", type=ComponentType.PRIMARY)
+    assert btn_primary.effective_color == DesignTokens.colors.primary
+
+    btn_override = Button(text="x", type=ComponentType.PRIMARY, color="#123456")
+    assert btn_override.color == "#123456"
+    assert btn_override.effective_color == "#123456"

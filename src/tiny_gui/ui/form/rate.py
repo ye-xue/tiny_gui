@@ -72,7 +72,7 @@ class Rate(Component):
         allow_half: bool = False,
         readonly: bool = False,
         enabled: bool = True,
-        color: str = '#f7ba2a',
+        color: str = DesignTokens.colors.rate,
         void_color: str = DesignTokens.colors.border_lighter,
         icon: str = "★",
         on_change: Callable[[float], None] = None,
@@ -239,15 +239,12 @@ class Rate(Component):
         active_val = self._value if self._readonly else (self._hovered_value if self._hovered_value >= 0 else self._value)
         step_w = self._star_size + self._gap
 
-        active_rgb = DesignTokens.hex_to_rgb(self._color) if self._color.startswith('#') else DesignTokens.colors.to_rgb(self._color)
-        void_rgb = DesignTokens.hex_to_rgb(self._void_color) if self._void_color.startswith('#') else DesignTokens.colors.to_rgb(self._void_color)
+        active_color = Color.from_hex(self._color)
+        void_color = Color.from_hex(self._void_color)
 
         if not self.enabled:
-            active_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_disabled)
-            void_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
-
-        active_color = Color.from_tuple(active_rgb)
-        void_color = Color.from_tuple(void_rgb)
+            active_color = Color.from_hex(DesignTokens.colors.text_disabled)
+            void_color = Color.from_hex(DesignTokens.colors.border_lighter)
 
         font = Font(size=self._star_size, weight=400)
 

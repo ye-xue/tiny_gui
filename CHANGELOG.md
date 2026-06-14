@@ -1,5 +1,36 @@
 # Changelog
 
+## v0.4.2 - 颜色系统统一与规范补全
+
+- **Color 类统一**：颜色转换逻辑统一到 `platform/rendering.Color`，`DesignTokens` 只定义颜色值不负责转换
+  - `Color.from_hex` 增强：支持 `#RGB`/`#RRGGBB`/`#RRGGBBAA`/`rgb()`/`rgba()`/元组输入
+  - 新增 `Color.to_rgb()`/`to_hex()`/`lighten()`/`darken()`/`with_alpha()` 方法
+  - `ColorTokens.to_rgb`/`DesignTokens.hex_to_rgb`/`ColorAccessor.to_rgb`/`get_lighter_color`/`get_darker_color` 全部委托 `Color`
+  - 消除 `ColorTween._parse_color`、`implicit_animations` 内联解析等重复实现
+- **§17 effective_xxx 出口补全**：Button/Avatar/Progress/Tag 样式参数默认 `None`，补全 `effective_xxx` property（用户值优先于默认值），render/layout 统一读取 effective_xxx
+- **§19 icon.py 布局修复**：Svg 子组件改用 `set_bounds_internal`（含居中偏移），不再手动设置 `offset_x/offset_y/x/y`
+- **§6 硬编码颜色清理**：tag/alert 的 `_TYPE_COLOR_MAP` 改用 DesignTokens；新增 `ColorTokens.BLACK`/`RATE_COLOR` 令牌（modal/rate）
+- **日志规范化**：9 处 `print + traceback` 改为 `logger`；5 处静默吞异常补充 `logger.warning`；删除未使用 import
+- **测试清理**：删除使用过时 API 的 `test_feedback_components.py`（已被专门测试覆盖），移除 `pyproject.toml` 的 `--ignore`
+
+## v0.4.1 - 组件增强与路由调整
+
+- **路由系统**：倾向 Vue 风格，添加声明式使用方式及示例
+- **SVG 组件**：独立出 `Svg` 组件，完善 SVG 解析（正确解析 Ghostscript Tiger）
+- **快捷键**：支持键盘与鼠标配合（如 Ctrl+左键点击）
+- **组件修复**：Carousel 白屏、Menu 子目录文字、Drawer 显示、Row 布局、GridView 等
+- **DatePicker**：添加切换年功能
+- **Tooltip/Chart**：Tooltip 支持独立使用，Chart 集成 Tooltip 显示
+
+## v0.4.0 - 布局与交互完善
+
+- **RadioGroup**：使用 RadioGroup 控制整个单选的互斥
+- **滚动条**：调整默认滑块大小
+- **Tag**：移除高度参数，统一使用设计令牌
+- **文本光标**：宽度调整为 2，修复选择多行文本末尾时抖动
+- **Column/Row**：补充布局测试，修复 Row 布局错误
+- **示例完善**：各布局参数演示（Padding/SizedBox/Align/Checkbox 等）
+
 ## v0.3.0 - 帧调度重构
 
 - **变更前**：`schedule_repaint` 使用 `PostMessage` 发送自定义消息，动画帧与用户事件在消息队列中竞争，导致界面卡死

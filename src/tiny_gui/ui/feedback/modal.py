@@ -9,6 +9,7 @@ from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color
 from ...platform.events import Event, EventType
 from ...theme import DesignTokens
+from ...theme.tokens import ColorTokens
 from ...core import ZIndexManager
 
 
@@ -43,7 +44,7 @@ class Modal(Component):
         self,
         child: Component = None,
         close_on_click: bool = False,
-        mask_color: str = '#000000',
+        mask_color: str = ColorTokens.BLACK,
         mask_opacity: float = None,
         on_close: Callable = None,
         on_open: Callable = None,

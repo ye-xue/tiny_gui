@@ -6,7 +6,9 @@ from tiny_gui.ui import Button
 def test_button_default_height():
     btn = Button(text="默认按钮")
     assert btn.DEFAULT_HEIGHT == Button.DEFAULT_HEIGHT
-    assert btn.font_size == Button.DEFAULT_FONT_SIZE
+    # font_size 默认 None（哨兵），通过 effective_font_size 取默认值（§17）
+    assert btn.font_size is None
+    assert btn.effective_font_size == Button.DEFAULT_FONT_SIZE
 
 
 def test_button_custom_font_size():

@@ -2,6 +2,7 @@
 Button 组件 - 基于设计令牌系统
 """
 
+import logging
 from typing import List, Optional, Tuple, Callable, Any, Union
 import math
 from ..core import Component, BoxConstraints
@@ -12,6 +13,8 @@ from ...platform.cursor import CursorType
 from ...theme import DesignTokens
 from ..enums import ComponentType
 
+logger = logging.getLogger('tiny_gui')
+
 
 class Button(Component):
     """按钮组件 - Element Plus风格（普通按钮）
@@ -20,6 +23,16 @@ class Button(Component):
     DEFAULT_HEIGHT = DesignTokens.size.HEIGHT_DEFAULT
     DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_BASE
     DEFAULT_PADDING_X = DesignTokens.spacing.SPACING_3
+
+    # type → 主题色映射（effective_color 的回退源）
+    _TYPE_COLOR_MAP = {
+        ComponentType.DEFAULT: DesignTokens.colors.bg_white,
+        ComponentType.PRIMARY: DesignTokens.colors.primary,
+        ComponentType.SUCCESS: DesignTokens.colors.success,
+        ComponentType.WARNING: DesignTokens.colors.warning,
+        ComponentType.DANGER: DesignTokens.colors.danger,
+        ComponentType.INFO: DesignTokens.colors.info,
+    }
 
     @property
     def text(self) -> str:
@@ -47,6 +60,12 @@ class Button(Component):
     def padding_x(self, value):
         self._padding_x = value
 
+    @property
+    def effective_padding_x(self) -> int:
+        """最终生效的水平内边距（用户值优先于默认值）。"""
+        if self._padding_x is not None:
+            return self._padding_x
+        return self.DEFAULT_PADDING_X
 
     @property
     def font_size(self) -> Optional[int]:
@@ -55,6 +74,35 @@ class Button(Component):
     @font_size.setter
     def font_size(self, value):
         self._font_size = value
+
+    @property
+    def effective_font_size(self) -> int:
+        """最终生效的字体大小（用户值优先于默认值）。"""
+        if self._font_size is not None:
+            return self._font_size
+        return self.DEFAULT_FONT_SIZE
+
+    @property
+    def effective_height(self) -> int:
+        """最终生效的按钮高度（固定使用 DEFAULT_HEIGHT）。"""
+        return self.DEFAULT_HEIGHT
+
+    @property
+    def color(self) -> Optional[str]:
+        """用户显式指定的主色；None 表示按 type 派生。"""
+        return self._color
+
+    @color.setter
+    def color(self, value: Optional[str]):
+        self._color = value
+        self.request_repaint()
+
+    @property
+    def effective_color(self) -> str:
+        """最终生效的主题色（用户值优先于 type 派生值）。"""
+        if self._color is not None:
+            return self._color
+        return self._TYPE_COLOR_MAP.get(self._type, DesignTokens.colors.primary)
 
     @property
     def border_radius(self) -> int:
@@ -102,9 +150,10 @@ class Button(Component):
         only_text: bool = False,
         round: bool = False,
         plain: bool = False,
-        padding_x: int = DEFAULT_PADDING_X,
-        font_size: int = DEFAULT_FONT_SIZE,
+        padding_x: int = None,
+        font_size: int = None,
         border_radius: int = DesignTokens.border_radius.RADIUS_BUTTON,
+        color: str = None,
         on_click: Callable = None,
         **kwargs
     ):
@@ -116,9 +165,10 @@ class Button(Component):
             only_text: 是否仅显示文本（无背景和边框）
             round: 是否圆角按钮
             plain: 是否为朴素按钮（浅色背景）
-            padding_x: 文字左右内边距
-            font_size: 字体大小
+            padding_x: 文字左右内边距（None 使用默认 SPACING_3）
+            font_size: 字体大小（None 使用默认 FONT_SIZE_BASE）
             border_radius: 边框圆角半径
+            color: 主色覆盖（None 时按 type 派生）
             on_click: 点击回调函数
         """
         self._pressed = False
@@ -129,6 +179,7 @@ class Button(Component):
         self.text = text
         self.type = type
         self.enabled = enabled
+        self._color = color
         self.padding_x = padding_x
         self.font_size = font_size
         self.border_radius = border_radius
@@ -190,18 +241,20 @@ class Button(Component):
 
     def get_preferred_size(self) -> Tuple[int, int]:
         text_width = self._measure_text_width()
+        font_size = self.effective_font_size
+        padding_x = self.effective_padding_x
 
         if self.only_text:
             button_width = text_width
-            button_height = self._font_size + 4
+            button_height = font_size + 4
             return (button_width, button_height)
 
-        button_width = text_width + self._padding_x * 2
+        button_width = text_width + padding_x * 2
 
         min_width = int(self.DEFAULT_HEIGHT * 1.5)
         button_width = max(button_width, min_width)
 
-        button_height = self.DEFAULT_HEIGHT
+        button_height = self.effective_height
 
         return (button_width, button_height)
 
@@ -211,18 +264,19 @@ class Button(Component):
         if not text_str:
             return 0
 
+        font_size = self.effective_font_size
         window = self.get_root_window()
         if window and hasattr(window, 'renderer') and window.hwnd:
             try:
-                font = Font(size=self._font_size, weight=400)
+                font = Font(size=font_size, weight=400)
                 measured_width, _ = window.renderer.measure_text(text_str, font)
                 return int(measured_width)
             except Exception:
-                pass
+                logger.warning("Button 文本测量失败，回退到估算", exc_info=True)
 
         chinese_chars = sum(1 for c in text_str if '\u4e00' <= c <= '\u9fff')
         other_chars = len(text_str) - chinese_chars
-        return int(chinese_chars * self._font_size + other_chars * (self._font_size * 0.6))
+        return int(chinese_chars * font_size + other_chars * (font_size * 0.6))
 
     def layout(self, constraints) -> Tuple[int, int]:
         """
@@ -251,19 +305,8 @@ class Button(Component):
 
     def render(self, context: IGraphicsContext):
         """渲染按钮 - 全部使用逻辑像素，渲染层自动转换"""
-        # ✅ 根据按钮类型获取颜色
-        # 使用 Enum 作为键，直接映射到对应的颜色属性
-        color_map = {
-            ComponentType.DEFAULT: DesignTokens.colors.bg_white,
-            ComponentType.PRIMARY: DesignTokens.colors.primary,
-            ComponentType.SUCCESS: DesignTokens.colors.success,
-            ComponentType.WARNING: DesignTokens.colors.warning,
-            ComponentType.DANGER: DesignTokens.colors.danger,
-            ComponentType.INFO: DesignTokens.colors.info,
-        }
-
-        color_hex = color_map.get(
-            self.type, DesignTokens.colors.primary)
+        # ✅ §17: 通过 effective_color 统一获取主题色（用户 color 优先于 type 派生）
+        color_hex = self.effective_color
 
         # ✅ 纯文本按钮模式：无边框、无背景，default类型默认黑色文字，悬停时显示info色
         if self.only_text:
@@ -346,9 +389,6 @@ class Button(Component):
                 text_color_hex = DesignTokens.colors.white if self.type != ComponentType.DEFAULT else DesignTokens.colors.text_regular
                 border_color_hex = color_hex if self.type != ComponentType.DEFAULT else DesignTokens.colors.border_base
 
-        # 文本颜色 - 使用主题颜色
-        text_color = DesignTokens.colors.to_rgb(text_color_hex)
-
         # 创建矩形和颜色对象
         rect = Rect(self.x, self.y, self.width, self.height)
 
@@ -383,11 +423,12 @@ class Button(Component):
 
         # 绘制文本
         text_str = str(self.text)
-        font = Font(size=self._font_size, weight=400)
-        text_color_obj = Color.from_tuple(text_color)
+        font_size = self.effective_font_size
+        font = Font(size=font_size, weight=400)
+        text_color_obj = Color.from_hex(text_color_hex)
 
         text_width, text_height = context.measure_text(text_str, font) if hasattr(
-            context, 'measure_text') else (self._font_size * len(text_str), self._font_size)
+            context, 'measure_text') else (font_size * len(text_str), font_size)
 
         # ✅ 绘制文本（居中）
         text_x = self.x + (self.width - text_width) // 2

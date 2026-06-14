@@ -343,7 +343,7 @@ class Slider(Component):
             context.draw_rectangle(
                 thumb_rect,
                 fill_color=thumb_fill,
-                border_color=Color.from_tuple(DesignTokens.colors.to_rgb(self._color)),
+                border_color=Color.from_hex(self._color),
                 border_width=2,
                 radius=thumb_radius,
             )

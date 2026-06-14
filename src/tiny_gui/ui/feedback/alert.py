@@ -9,6 +9,7 @@ from ..layouts import Row, Column, Container, SizedBox, Expanded
 from ..display import Text
 from ..display.icons import CheckCircle, ExclamationCircle, CloseCircle, InfoCircle, Close
 from ...theme import DesignTokens
+from ...theme.tokens import ColorTokens
 from ..enums import ComponentType
 
 
@@ -42,32 +43,32 @@ class Alert(Component):
 
     _TYPE_COLOR_MAP = {
         ComponentType.SUCCESS: {
-            'bg': '#f0f9eb',
-            'border': '#e1f3d8',
+            'bg': DesignTokens.colors.success_bg,
+            'border': ColorTokens.SUCCESS_BORDER,
             'title': DesignTokens.colors.success,
             'icon': CheckCircle,
         },
         ComponentType.WARNING: {
-            'bg': '#fdf6ec',
-            'border': '#faecd8',
+            'bg': DesignTokens.colors.warning_bg,
+            'border': ColorTokens.WARNING_BORDER,
             'title': DesignTokens.colors.warning,
             'icon': ExclamationCircle,
         },
         ComponentType.DANGER: {
-            'bg': '#fef0f0',
-            'border': '#fde2e2',
+            'bg': DesignTokens.colors.danger_bg,
+            'border': ColorTokens.DANGER_BORDER,
             'title': DesignTokens.colors.danger,
             'icon': CloseCircle,
         },
         ComponentType.INFO: {
-            'bg': '#f4f4f5',
-            'border': '#e9e9eb',
+            'bg': DesignTokens.colors.info_bg,
+            'border': ColorTokens.INFO_BORDER,
             'title': DesignTokens.colors.info,
             'icon': InfoCircle,
         },
         ComponentType.DEFAULT: {
-            'bg': '#f4f4f5',
-            'border': '#e9e9eb',
+            'bg': DesignTokens.colors.info_bg,
+            'border': ColorTokens.INFO_BORDER,
             'title': DesignTokens.colors.info,
             'icon': InfoCircle,
         },

@@ -88,6 +88,107 @@ def test_color_from_hex():
     assert c.a == 255
 
 
+def test_color_from_hex_short():
+    """#RGB 缩写格式"""
+    c = Color.from_hex('#fff')
+    assert (c.r, c.g, c.b, c.a) == (255, 255, 255, 255)
+
+
+def test_color_from_hex_with_alpha():
+    """#RRGGBBAA 格式"""
+    c = Color.from_hex('#409EFF80')
+    assert (c.r, c.g, c.b) == (64, 158, 255)
+    assert c.a == 128
+
+
+def test_color_from_hex_rgb_func():
+    """rgb(r,g,b) CSS 函数"""
+    c = Color.from_hex('rgb(64, 158, 255)')
+    assert (c.r, c.g, c.b, c.a) == (64, 158, 255, 255)
+
+
+def test_color_from_hex_rgba_func():
+    """rgba(r,g,b,a) CSS 函数"""
+    c = Color.from_hex('rgba(64, 158, 255, 100)')
+    assert (c.r, c.g, c.b) == (64, 158, 255)
+    assert c.a == 100
+
+
+def test_color_from_hex_rgba_float_alpha():
+    """rgba(r,g,b,a) 中 a 为 0.0-1.0 浮点（CSS 标准）"""
+    c = Color.from_hex('rgba(0, 0, 0, 0.5)')
+    assert (c.r, c.g, c.b) == (0, 0, 0)
+    assert c.a == 128  # 0.5 * 255 ≈ 128
+
+
+def test_color_from_hex_no_prefix():
+    """无 # 前缀"""
+    c = Color.from_hex('409EFF')
+    assert (c.r, c.g, c.b) == (64, 158, 255)
+
+
+def test_color_from_hex_passthrough_color():
+    """Color 实例原样返回"""
+    original = Color(1, 2, 3)
+    assert Color.from_hex(original) is original
+
+
+def test_color_from_hex_rejects_int():
+    """int 等非字符串/元组输入应抛 ValueError（避免静默掩盖错误）"""
+    import pytest
+    with pytest.raises(ValueError):
+        Color.from_hex(123)
+
+
+def test_color_from_hex_rejects_bad_tuple_length():
+    import pytest
+    with pytest.raises(ValueError):
+        Color.from_hex((1, 2, 3, 4, 5))
+
+
+def test_color_to_rgb():
+    c = Color(64, 158, 255)
+    assert c.to_rgb() == (64, 158, 255)
+
+
+def test_color_to_hex():
+    c = Color(64, 158, 255)
+    assert c.to_hex() == '#409eff'
+
+
+def test_color_with_alpha():
+    c = Color(64, 158, 255)
+    c2 = c.with_alpha(100)
+    assert (c2.r, c2.g, c2.b) == (64, 158, 255)
+    assert c2.a == 100
+    # 原对象不变
+    assert c.a == 255
+
+
+def test_color_lighten():
+    c = Color(100, 100, 100)
+    lighter = c.lighten(1.5)
+    assert (lighter.r, lighter.g, lighter.b) == (150, 150, 150)
+
+
+def test_color_lighten_clamps_to_255():
+    c = Color(200, 200, 200)
+    lighter = c.lighten(2.0)
+    assert (lighter.r, lighter.g, lighter.b) == (255, 255, 255)
+
+
+def test_color_darken():
+    c = Color(100, 100, 100)
+    darker = c.darken(0.5)
+    assert (darker.r, darker.g, darker.b) == (50, 50, 50)
+
+
+def test_color_hashable():
+    """新增 __hash__（原 __eq__ 重写后需要配套 hash 才能用于集合/字典键）"""
+    assert hash(Color(1, 2, 3)) == hash(Color(1, 2, 3))
+    assert len({Color(1, 2, 3), Color(1, 2, 3)}) == 1
+
+
 def test_color_from_tuple():
     c = Color.from_tuple((64, 158, 255))
     assert (c.r, c.g, c.b) == (64, 158, 255)

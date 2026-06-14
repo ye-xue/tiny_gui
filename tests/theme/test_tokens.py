@@ -48,6 +48,47 @@ class TestColorTokens:
         with pytest.raises(ValueError):
             ColorTokens.to_rgb("invalid")
 
+    def test_pure_color_tokens(self):
+        """纯色与评分色令牌（v0.4.2 新增）"""
+        assert ColorTokens.BLACK == '#000000'
+        assert ColorTokens.RATE_COLOR == '#F7BA2A'
+
+    def test_to_rgb_handles_rgba_func(self):
+        """to_rgb 委托 Color.from_hex，支持 rgba() 格式"""
+        # rgba 字符串通过 Color.from_hex 解析（MASK_* 使用此格式）
+        r, g, b = ColorTokens.to_rgb('rgba(0, 0, 0, 0.5)')
+        assert (r, g, b) == (0, 0, 0)
+
+
+class TestDesignTokensColorDelegation:
+    """DesignTokens 颜色转换方法委托 Color（v0.4.2 统一）"""
+
+    def test_hex_to_rgb_delegates_color(self):
+        assert DesignTokens.hex_to_rgb('#409EFF') == (64, 158, 255)
+        assert DesignTokens.hex_to_rgb('409EFF') == (64, 158, 255)
+
+    def test_colors_to_rgb_delegates_color(self):
+        assert DesignTokens.colors.to_rgb('#409EFF') == (64, 158, 255)
+
+    def test_colors_to_rgb_short_hex(self):
+        assert DesignTokens.colors.to_rgb('#FFF') == (255, 255, 255)
+
+    def test_colors_black_and_rate(self):
+        assert DesignTokens.colors.black == '#000000'
+        assert DesignTokens.colors.rate == '#F7BA2A'
+
+    def test_get_lighter_color_delegates_color_lighten(self):
+        from tiny_gui.platform.rendering import Color
+        expected = Color.from_hex('#409EFF').lighten(
+            DesignTokens.colors.HOVER_LIGHTEN_FACTOR).to_hex()
+        assert DesignTokens.colors.get_lighter_color('#409EFF') == expected
+
+    def test_get_darker_color_delegates_color_darken(self):
+        from tiny_gui.platform.rendering import Color
+        expected = Color.from_hex('#409EFF').darken(
+            DesignTokens.colors.PRESSED_DARKEN_FACTOR).to_hex()
+        assert DesignTokens.colors.get_darker_color('#409EFF') == expected
+
     def test_all_shades_blue(self):
         assert ColorTokens.BLUE_50 == '#ECF5FF'
         assert ColorTokens.BLUE_100 == '#D9ECFF'

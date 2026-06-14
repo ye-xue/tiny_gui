@@ -34,9 +34,6 @@ norecursedirs = [
     "examples",
     "docs",
 ]
-addopts = [
-    "--ignore=tests/ui/feedback/test_feedback_components.py",
-]
 
 [project.urls]
 Homepage = "https://github.com/ye-xue/tiny_gui"
@@ -52,4 +49,5 @@ exclude = ["tests*", "docs*", "examples*"]
 [dependency-groups]
 dev = [
     "pytest>=8.3.5",
+    "svg-path>=7.0",
 ]

@@ -31,6 +31,8 @@ class Progress(Component):
     DEFAULT_BAR_HEIGHT = 10
     DEFAULT_CIRCLE_SIZE = 80
     DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_BASE
+    DEFAULT_COLOR = DesignTokens.colors.primary
+    DEFAULT_TRACK_COLOR = DesignTokens.colors.bg_page
 
     @property
     def value(self) -> float:
@@ -48,12 +50,12 @@ class Progress(Component):
         indeterminate: bool = False,
         circle: bool = False,
         show_text: bool = False,
-        color: str = DesignTokens.colors.primary,
-        track_color: str = DesignTokens.colors.bg_page,
+        color: str = None,
+        track_color: str = None,
         stroke_width: int = None,
-        bar_height: int = DEFAULT_BAR_HEIGHT,
-        circle_size: int = DEFAULT_CIRCLE_SIZE,
-        font_size: int = DEFAULT_FONT_SIZE,
+        bar_height: int = None,
+        circle_size: int = None,
+        font_size: int = None,
         **kwargs
     ):
         """
@@ -63,12 +65,12 @@ class Progress(Component):
             indeterminate: 是否为不确定进度模式（动画）
             circle: 是否为环形进度条
             show_text: 是否显示百分比文字
-            color: 进度条颜色
-            track_color: 轨道颜色
+            color: 进度条颜色（None 时使用主题主色）
+            track_color: 轨道颜色（None 时使用 bg_page）
             stroke_width: 环形进度条的线条宽度（None 自动计算）
-            bar_height: 线性进度条高度
-            circle_size: 环形进度条尺寸
-            font_size: 百分比文字字体大小
+            bar_height: 线性进度条高度（None 时使用默认 10）
+            circle_size: 环形进度条尺寸（None 时使用默认 80）
+            font_size: 百分比文字字体大小（None 时使用默认值）
         """
         super().__init__(**kwargs)
 
@@ -123,20 +125,20 @@ class Progress(Component):
         self.request_repaint()
 
     @property
-    def color(self) -> str:
+    def color(self) -> Optional[str]:
         return self._color
 
     @color.setter
-    def color(self, val: str):
+    def color(self, val: Optional[str]):
         self._color = val
         self.request_repaint()
 
     @property
-    def track_color(self) -> str:
+    def track_color(self) -> Optional[str]:
         return self._track_color
 
     @track_color.setter
-    def track_color(self, val: str):
+    def track_color(self, val: Optional[str]):
         self._track_color = val
         self.request_repaint()
 
@@ -181,7 +183,38 @@ class Progress(Component):
 
     @property
     def effective_color(self) -> str:
-        return self._color
+        """最终生效的进度条颜色（用户值优先于默认主色）。"""
+        if self._color is not None:
+            return self._color
+        return self.DEFAULT_COLOR
+
+    @property
+    def effective_track_color(self) -> str:
+        """最终生效的轨道颜色（用户值优先于默认值）。"""
+        if self._track_color is not None:
+            return self._track_color
+        return self.DEFAULT_TRACK_COLOR
+
+    @property
+    def effective_bar_height(self) -> int:
+        """最终生效的线性进度条高度（用户值优先于默认值）。"""
+        if self._bar_height is not None:
+            return self._bar_height
+        return self.DEFAULT_BAR_HEIGHT
+
+    @property
+    def effective_circle_size(self) -> int:
+        """最终生效的环形进度条尺寸（用户值优先于默认值）。"""
+        if self._circle_size is not None:
+            return self._circle_size
+        return self.DEFAULT_CIRCLE_SIZE
+
+    @property
+    def effective_font_size(self) -> int:
+        """最终生效的字体大小（用户值优先于默认值）。"""
+        if self._font_size is not None:
+            return self._font_size
+        return self.DEFAULT_FONT_SIZE
 
     @property
     def percentage(self) -> float:
@@ -220,13 +253,13 @@ class Progress(Component):
 
     def get_preferred_size(self) -> Tuple[float, float]:
         if self._circle:
-            s = self._circle_size
+            s = self.effective_circle_size
             return (s, s)
         else:
             w = 200
-            h = self._bar_height
+            h = self.effective_bar_height
             if self._show_text:
-                h = max(h, self._font_size + 4)
+                h = max(h, self.effective_font_size + 4)
             return (w, h)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
@@ -242,15 +275,14 @@ class Progress(Component):
             self._render_bar(context)
 
     def _render_bar(self, context: IGraphicsContext):
-        bar_h = self._bar_height
+        bar_h = self.effective_bar_height
         bar_y = self.y + (self.height - bar_h) / 2
 
-        track_rgb = DesignTokens.colors.to_rgb(self._track_color)
         track_rect = Rect(self.x, bar_y, self.width, bar_h)
         r = bar_h / 2
         context.draw_rectangle(
             track_rect,
-            fill_color=Color.from_tuple(track_rgb),
+            fill_color=Color.from_hex(self.effective_track_color),
             border_color=None,
             radius=r,
         )
@@ -259,10 +291,9 @@ class Progress(Component):
             bar_width = self.width * 0.3
             offset = self._anim_offset % (self.width + bar_width) - bar_width
             fill_rect = Rect(self.x + offset, bar_y, bar_width, bar_h)
-            fill_rgb = DesignTokens.colors.to_rgb(self._color)
             context.draw_rectangle(
                 fill_rect,
-                fill_color=Color.from_tuple(fill_rgb),
+                fill_color=Color.from_hex(self.effective_color),
                 border_color=None,
                 radius=r,
             )
@@ -271,45 +302,39 @@ class Progress(Component):
             fill_width = max(0, self.width * pct)
             if fill_width > 0:
                 fill_rect = Rect(self.x, bar_y, fill_width, bar_h)
-                fill_rgb = DesignTokens.colors.to_rgb(self._color)
                 context.draw_rectangle(
                     fill_rect,
-                    fill_color=Color.from_tuple(fill_rgb),
+                    fill_color=Color.from_hex(self.effective_color),
                     border_color=None,
                     radius=r,
                 )
 
         if self._show_text and not self._indeterminate:
             pct_text = f"{self.percentage:.0f}%"
-            font = Font(size=self._font_size, weight=400)
-            text_color_hex = DesignTokens.colors.text_regular
-            text_rgb = DesignTokens.colors.to_rgb(text_color_hex)
-            text_color = Color.from_tuple(text_rgb)
+            font = Font(size=self.effective_font_size, weight=400)
+            text_color = Color.from_hex(DesignTokens.colors.text_regular)
 
-            tw, th = context.measure_text(pct_text, font) if hasattr(context, 'measure_text') else (len(pct_text) * 8, self._font_size)
+            tw, th = context.measure_text(pct_text, font) if hasattr(context, 'measure_text') else (len(pct_text) * 8, self.effective_font_size)
             text_x = self.x + self.width + DesignTokens.spacing.SPACING_2
             text_y = self.y + (self.height - th) / 2
             text_rect = Rect(text_x, text_y, tw, th)
             context.draw_text(pct_text, text_rect, font, text_color)
 
     def _render_circle(self, context: IGraphicsContext):
-        size = self._circle_size
+        size = self.effective_circle_size
         stroke = self._stroke_width or max(4, size // 10)
         cx = self.x + size / 2
         cy = self.y + size / 2
         radius = (size - stroke) / 2
 
-        track_rgb = DesignTokens.colors.to_rgb(self._track_color)
         track_rect = Rect(self.x, self.y, size, size)
         context.draw_ellipse(
             track_rect,
-            fill_color=Color.from_tuple(track_rgb),
+            fill_color=Color.from_hex(self.effective_track_color),
         )
 
         if not self._indeterminate:
             pct = self.percentage / 100
-            fill_rgb = DesignTokens.colors.to_rgb(self._color)
-
             start_angle = -90
             sweep_angle = 360 * pct
 
@@ -317,15 +342,13 @@ class Progress(Component):
             context.draw_arc(
                 arc_rect,
                 start_angle, sweep_angle,
-                Color.from_tuple(fill_rgb), stroke,
+                Color.from_hex(self.effective_color), stroke,
             )
 
         if self._show_text and not self._indeterminate:
             pct_text = f"{self.percentage:.0f}%"
             font = Font(size=max(10, size // 5), weight=700)
-            text_color_hex = DesignTokens.colors.text_regular
-            text_rgb = DesignTokens.colors.to_rgb(text_color_hex)
-            text_color = Color.from_tuple(text_rgb)
+            text_color = Color.from_hex(DesignTokens.colors.text_regular)
 
             tw, th = context.measure_text(pct_text, font) if hasattr(context, 'measure_text') else (len(pct_text) * 8, size // 5)
             text_x = cx - tw / 2

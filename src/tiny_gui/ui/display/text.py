@@ -2,6 +2,7 @@
 Text 组件
 """
 
+import logging
 from typing import List, Optional, Tuple, Callable, Any, Union
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
@@ -9,6 +10,8 @@ from ...platform.events import Event, EventType
 from ...platform.text_utils import get_cluster_boundaries, snap_to_cluster_boundary
 from ...theme import DesignTokens
 from ..enums import ComponentType
+
+logger = logging.getLogger('tiny_gui')
 
 
 class Text(Component):
@@ -242,9 +245,7 @@ class Text(Component):
                     
             except Exception as e:
                 # 如果测量失败，使用估算值作为回退
-                print(f"[Text] Layout measurement failed: {e}")
-                import traceback
-                traceback.print_exc()
+                logger.warning("Text 文本测量失败，回退到估算值: %s", e, exc_info=True)
                 measured_width, measured_height = self._get_estimated_size()
                 self._lines = text_str.split('\n')
                 self._update_line_prefix_sums()
@@ -644,9 +645,7 @@ class Text(Component):
 
                     event.stop_propagation()
             except Exception as e:
-                import traceback
-                print(f"Error in Text._handle_mouse_down: {e}")
-                traceback.print_exc()
+                logger.error("Text._handle_mouse_down 处理异常: %s", e, exc_info=True)
         else:
             window = self.get_root_window()
             if window and window.focus_manager.get_mouse_capture() is self:
@@ -786,9 +785,9 @@ class Text(Component):
             if parent and hasattr(parent, 'wm'):
                 result = parent.wm.set_clipboard_text(selected_text)
                 if result:
-                    print(f"[TEXT] Copied '{selected_text}' to clipboard")
+                    logger.info("Text 已复制到剪贴板: %r", selected_text)
                 else:
-                    print(f"[TEXT] Failed to copy to clipboard")
+                    logger.warning("Text 复制到剪贴板失败")
 
     def _select_all(self):
         """全选文本"""

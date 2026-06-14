@@ -3,11 +3,14 @@ ListView 布局组件 - 基于设计令牌系统
 支持虚拟滚动（Virtual Scrolling），可高效渲染大量数据
 """
 
+import logging
 from typing import List, Optional, Tuple, Union, Callable
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
 from ..enums import ScrollDirection, ScrollPhysics, ScrollbarMode
+
+logger = logging.getLogger('tiny_gui')
 
 
 class ScrollController:
@@ -109,7 +112,7 @@ class ScrollController:
             try:
                 listener(offset)
             except Exception:
-                pass
+                logger.warning("ListView scroll listener 异常", exc_info=True)
 
 
 class ListView(Component):
@@ -819,7 +822,7 @@ class ListView(Component):
             try:
                 self._event_callbacks[event.type](event)
             except Exception as e:
-                print(f"Error in scroll handler: {e}")
+                logger.error("ListView 事件回调处理异常: %s", e, exc_info=True)
 
         # 通知 ScrollController
         if self._controller is not None:

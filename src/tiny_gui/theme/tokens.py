@@ -113,32 +113,24 @@ class ColorTokens:
     
     # 禁用遮罩
     MASK_DISABLED = 'rgba(255, 255, 255, 0.5)'
-    
+
+    # ==================== 纯色 (Pure Colors) ====================
+    BLACK = '#000000'
+    # 评分星色（Element Plus 标准）
+    RATE_COLOR = '#F7BA2A'
+
     @staticmethod
     def to_rgb(color) -> tuple:
-        """颜色值转 RGB 元组（支持十六进制字符串和 RGB 元组）
-        
-        Args:
-            color: 十六进制字符串（如 '#409EFF'）或 RGB 元组（如 (64, 158, 255)）
-        
-        Returns:
-            RGB 元组 (r, g, b)
+        """颜色值转 RGB 元组（委托 Color.from_hex 统一处理）。
+
+        .. deprecated::
+            转换逻辑已统一到 ``tiny_gui.platform.rendering.Color.from_hex``。
+            新代码应直接使用 ``Color.from_hex(color).to_rgb()``。
+            本方法保留是为了向后兼容现有调用点。
         """
-        # 如果已经是元组，直接返回
-        if isinstance(color, tuple):
-            return color
-        
-        # 如果是十六进制字符串，转换为 RGB
-        if isinstance(color, str) and color.startswith('#'):
-            color = color.lstrip('#')
-            if len(color) == 3:
-                color = ''.join([c*2 for c in color])
-            r = int(color[0:2], 16)
-            g = int(color[2:4], 16)
-            b = int(color[4:6], 16)
-            return (r, g, b)
-        
-        raise ValueError(f"Unsupported color format: {color}")
+        # 延迟导入避免循环依赖（theme 不应直接依赖 platform 的运行时类型）
+        from ..platform.rendering import Color
+        return Color.from_hex(color).to_rgb()
 
 
 # ==================== 字体系统 (Typography System) ====================
@@ -584,53 +576,57 @@ class ColorAccessor:
     def white(self) -> str:
         """纯白色（固定值）"""
         return ColorTokens.BG_WHITE
-    
+
+    @property
+    def black(self) -> str:
+        """纯黑色（固定值）"""
+        return ColorTokens.BLACK
+
+    @property
+    def rate(self) -> str:
+        """评分星色（固定值，Element Plus 标准）"""
+        return ColorTokens.RATE_COLOR
+
     # ==================== 工具方法 ====================
     def to_rgb(self, color) -> tuple:
+        """颜色值转 RGB 元组（委托 Color.from_hex 统一处理）。
+
+        .. deprecated::
+            转换逻辑已统一到 ``tiny_gui.platform.rendering.Color.from_hex``。
+            新代码应直接使用 ``Color.from_hex(color).to_rgb()``。
         """
-        颜色值转 RGB 元组
-        
-        Args:
-            color: 十六进制字符串（如 '#409EFF'）或 RGB 元组
-        
-        Returns:
-            RGB 元组 (r, g, b)
-        """
-        return ColorTokens.to_rgb(color)
-    
+        from ..platform.rendering import Color
+        return Color.from_hex(color).to_rgb()
+
     def get_lighter_color(self, color_hex: str, factor: float = None) -> str:
-        """
-        获取颜色的变亮版本（用于悬停状态等）
-        
+        """获取颜色的变亮版本（用于悬停状态等），委托 Color.lighten。
+
         Args:
             color_hex: 十六进制颜色值
             factor: 变亮因子（>1），默认使用 HOVER_LIGHTEN_FACTOR
-        
+
         Returns:
             浅色版本的十六进制颜色值
         """
+        from ..platform.rendering import Color
         if factor is None:
             factor = self.HOVER_LIGHTEN_FACTOR
-        base_rgb = self.to_rgb(color_hex)
-        lighter_rgb = tuple(min(int(c * factor), 255) for c in base_rgb)
-        return f'#{lighter_rgb[0]:02x}{lighter_rgb[1]:02x}{lighter_rgb[2]:02x}'
-    
+        return Color.from_hex(color_hex).lighten(factor).to_hex()
+
     def get_darker_color(self, color_hex: str, factor: float = None) -> str:
-        """
-        获取颜色的变暗版本（用于按下状态等）
-        
+        """获取颜色的变暗版本（用于按下状态等），委托 Color.darken。
+
         Args:
             color_hex: 十六进制颜色值
             factor: 变暗因子（0-1），默认使用 PRESSED_DARKEN_FACTOR
-        
+
         Returns:
             深色版本的十六进制颜色值
         """
+        from ..platform.rendering import Color
         if factor is None:
             factor = self.PRESSED_DARKEN_FACTOR
-        base_rgb = self.to_rgb(color_hex)
-        darker_rgb = tuple(int(c * factor) for c in base_rgb)
-        return f'#{darker_rgb[0]:02x}{darker_rgb[1]:02x}{darker_rgb[2]:02x}'
+        return Color.from_hex(color_hex).darken(factor).to_hex()
 
 # ==================== 设计令牌导出 ====================
 
@@ -951,5 +947,11 @@ class DesignTokens:
 
     @staticmethod
     def hex_to_rgb(hex_color: str) -> Tuple[int, int, int]:
-        hex_color = hex_color.lstrip('#')
-        return (int(hex_color[0:2], 16), int(hex_color[2:4], 16), int(hex_color[4:6], 16))
+        """十六进制颜色转 RGB 元组（委托 Color.from_hex 统一处理）。
+
+        .. deprecated::
+            转换逻辑已统一到 ``tiny_gui.platform.rendering.Color.from_hex``。
+            新代码应直接使用 ``Color.from_hex(hex_color).to_rgb()``。
+        """
+        from ..platform.rendering import Color
+        return Color.from_hex(hex_color).to_rgb()

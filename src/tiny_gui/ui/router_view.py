@@ -5,10 +5,13 @@
 组件无需在构造函数中接收 router 参数，可通过 self.get_router() 按需获取。
 """
 
+import logging
 from typing import Any, Optional, Tuple
 from ..core import Router, RouteRecord
 from .core import Component, BoxConstraints
 from .layouts import Column
+
+logger = logging.getLogger('tiny_gui')
 
 
 class RouterView(Component):
@@ -309,14 +312,11 @@ class RouterView(Component):
 
                 return component_class(**params_dict)
             except Exception:
-                import traceback
-                print(f"[RouterView] 使用参数创建组件 {component_class} 失败，尝试无参构造")
-                traceback.print_exc()
+                logger.warning("[RouterView] 使用参数创建组件 %s 失败，尝试无参构造", component_class, exc_info=True)
                 try:
                     return component_class()
                 except Exception:
-                    import traceback
-                    print(f"[RouterView] Failed to create component {component_class}")
+                    logger.error("[RouterView] 无参创建组件 %s 失败", component_class, exc_info=True)
                     traceback.print_exc()
                     return None
 

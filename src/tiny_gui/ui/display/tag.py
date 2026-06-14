@@ -8,6 +8,7 @@ from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext, Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...theme import DesignTokens
+from ...theme.tokens import ColorTokens
 from ..enums import ComponentType
 from .icons import Close
 
@@ -40,27 +41,27 @@ class Tag(Component):
             'text': DesignTokens.colors.text_regular,
         },
         ComponentType.PRIMARY: {
-            'bg': '#ecf5ff',
+            'bg': ColorTokens.BLUE_50,
             'border': DesignTokens.colors.primary,
             'text': DesignTokens.colors.primary,
         },
         ComponentType.SUCCESS: {
-            'bg': '#f0f9eb',
+            'bg': DesignTokens.colors.success_bg,
             'border': DesignTokens.colors.success,
             'text': DesignTokens.colors.success,
         },
         ComponentType.WARNING: {
-            'bg': '#fdf6ec',
+            'bg': DesignTokens.colors.warning_bg,
             'border': DesignTokens.colors.warning,
             'text': DesignTokens.colors.warning,
         },
         ComponentType.DANGER: {
-            'bg': '#fef0f0',
+            'bg': DesignTokens.colors.danger_bg,
             'border': DesignTokens.colors.danger,
             'text': DesignTokens.colors.danger,
         },
         ComponentType.INFO: {
-            'bg': '#f4f4f5',
+            'bg': DesignTokens.colors.info_bg,
             'border': DesignTokens.colors.info,
             'text': DesignTokens.colors.info,
         },
@@ -73,27 +74,27 @@ class Tag(Component):
             'text': DesignTokens.colors.text_regular,
         },
         ComponentType.PRIMARY: {
-            'bg': '#ecf5ff',
+            'bg': ColorTokens.BLUE_50,
             'border': DesignTokens.colors.primary,
             'text': DesignTokens.colors.primary,
         },
         ComponentType.SUCCESS: {
-            'bg': '#f0f9eb',
+            'bg': DesignTokens.colors.success_bg,
             'border': DesignTokens.colors.success,
             'text': DesignTokens.colors.success,
         },
         ComponentType.WARNING: {
-            'bg': '#fdf6ec',
+            'bg': DesignTokens.colors.warning_bg,
             'border': DesignTokens.colors.warning,
             'text': DesignTokens.colors.warning,
         },
         ComponentType.DANGER: {
-            'bg': '#fef0f0',
+            'bg': DesignTokens.colors.danger_bg,
             'border': DesignTokens.colors.danger,
             'text': DesignTokens.colors.danger,
         },
         ComponentType.INFO: {
-            'bg': '#f4f4f5',
+            'bg': DesignTokens.colors.info_bg,
             'border': DesignTokens.colors.info,
             'text': DesignTokens.colors.info,
         },
@@ -143,8 +144,8 @@ class Tag(Component):
         closable: bool = False,
         on_close: Callable = None,
         light: bool = False,
-        font_size: int = DEFAULT_FONT_SIZE,
-        padding_x: int = DEFAULT_PADDING_X,
+        font_size: int = None,
+        padding_x: int = None,
         close_size: int = DEFAULT_CLOSE_SIZE,
         color: str = None,
         **kwargs
@@ -157,7 +158,7 @@ class Tag(Component):
             on_close: 关闭回调函数
             light: 是否为浅色模式
             font_size: 字体大小（None 使用默认值）
-            padding_x: 文字左右内边距
+            padding_x: 文字左右内边距（None 使用默认值）
             close_size: 关闭按钮大小
             color: 自定义文字颜色（None 使用 type 派生颜色）
         """
@@ -234,6 +235,25 @@ class Tag(Component):
         colors = self._get_colors()
         return colors['text']
 
+    @property
+    def effective_height(self) -> int:
+        """最终生效的标签高度（固定使用 DEFAULT_HEIGHT）。"""
+        return self.DEFAULT_HEIGHT
+
+    @property
+    def effective_font_size(self) -> int:
+        """最终生效的字体大小（用户值优先于默认值）。"""
+        if self._font_size is not None:
+            return self._font_size
+        return self.DEFAULT_FONT_SIZE
+
+    @property
+    def effective_padding_x(self) -> int:
+        """最终生效的水平内边距（用户值优先于默认值）。"""
+        if self._padding_x is not None:
+            return self._padding_x
+        return self.DEFAULT_PADDING_X
+
     def _get_colors(self) -> dict:
         if self._light:
             return self._TYPE_LIGHT_COLOR_MAP.get(self._type, self._TYPE_LIGHT_COLOR_MAP[ComponentType.DEFAULT])
@@ -281,14 +301,16 @@ class Tag(Component):
             self.request_repaint()
 
     def get_preferred_size(self) -> Tuple[float, float]:
+        font_size = self.effective_font_size
+        padding_x = self.effective_padding_x
         char_count = len(self._text)
         chinese_chars = sum(1 for c in self._text if '\u4e00' <= c <= '\u9fff')
         other_chars = char_count - chinese_chars
-        text_width = chinese_chars * self._font_size + other_chars * (self._font_size * 0.6)
-        w = text_width + self._padding_x * 2
+        text_width = chinese_chars * font_size + other_chars * (font_size * 0.6)
+        w = text_width + padding_x * 2
         if self._closable:
             w += self._close_size + 4
-        return (w, Tag.DEFAULT_HEIGHT)
+        return (w, self.effective_height)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         pref_w, pref_h = self.get_preferred_size()
@@ -297,7 +319,7 @@ class Tag(Component):
 
         if self._closable:
             close_s = self._close_size
-            close_x = self.width - self._padding_x - close_s
+            close_x = self.width - self.effective_padding_x - close_s
             close_y = (self.height - close_s) // 2
             self._close_rect = (close_x, close_y, close_s, close_s)
             if self._close_icon:
@@ -312,30 +334,29 @@ class Tag(Component):
         border_hex = colors['border']
         text_hex = colors['text']
 
-        bg_rgb = DesignTokens.colors.to_rgb(bg_hex) if not bg_hex.startswith('#') else DesignTokens.hex_to_rgb(bg_hex)
-        border_rgb = DesignTokens.colors.to_rgb(border_hex) if not border_hex.startswith('#') else DesignTokens.hex_to_rgb(border_hex)
-        text_rgb = DesignTokens.colors.to_rgb(text_hex) if not text_hex.startswith('#') else DesignTokens.hex_to_rgb(text_hex)
+        font_size = self.effective_font_size
+        padding_x = self.effective_padding_x
 
         tag_rect = Rect(self.x, self.y, self.width, self.height)
         context.draw_rectangle(
             tag_rect,
-            fill_color=Color.from_tuple(bg_rgb),
-            border_color=Color.from_tuple(border_rgb),
+            fill_color=Color.from_hex(bg_hex),
+            border_color=Color.from_hex(border_hex),
             border_width=1,
             radius=0,
         )
 
-        font = Font(size=self._font_size, weight=400)
+        font = Font(size=font_size, weight=400)
         text_str = str(self._text)
         text_width, text_height = context.measure_text(text_str, font) if hasattr(
-            context, 'measure_text') else (self._font_size * len(text_str), self._font_size)
+            context, 'measure_text') else (font_size * len(text_str), font_size)
 
         close_space = self._close_size + 4 if self._closable else 0
-        available_width = self.width - self._padding_x * 2 - close_space
-        text_x = self.x + self._padding_x + (available_width - text_width) // 2
+        available_width = self.width - padding_x * 2 - close_space
+        text_x = self.x + padding_x + (available_width - text_width) // 2
         text_y = self.y + (self.height - text_height) // 2
         text_rect = Rect(text_x, text_y, text_width, text_height)
-        context.draw_text(text_str, text_rect, font, Color.from_tuple(text_rgb))
+        context.draw_text(text_str, text_rect, font, Color.from_hex(text_hex))
 
         if self._closable:
             if self._close_icon:
@@ -343,6 +364,7 @@ class Tag(Component):
                     close_alpha = 0.75
                 else:
                     close_alpha = 0.55
+                text_rgb = Color.from_hex(text_hex).to_rgb()
                 r = int(text_rgb[0] + (255 - text_rgb[0]) * (1 - close_alpha))
                 g = int(text_rgb[1] + (255 - text_rgb[1]) * (1 - close_alpha))
                 b = int(text_rgb[2] + (255 - text_rgb[2]) * (1 - close_alpha))

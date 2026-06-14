@@ -283,12 +283,9 @@ class ColorTween(Tween):
 
     @staticmethod
     def _parse_color(c):
-        if isinstance(c, str):
-            c = c.lstrip('#')
-            return (int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16))
-        if isinstance(c, (list, tuple)) and len(c) == 3:
-            return tuple(c)
-        raise ValueError(f"Unsupported color format: {c}")
+        """解析颜色为 RGB 元组，委托 Color.from_hex 统一处理。"""
+        from ..platform.rendering import Color
+        return Color.from_hex(c).to_rgb()
 
     def lerp(self, t: float):
         t = max(0, min(1, t))

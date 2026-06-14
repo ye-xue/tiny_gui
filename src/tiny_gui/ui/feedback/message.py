@@ -5,11 +5,14 @@ Message - 消息提示组件
 每个消息可独立设置销毁时间和关闭按钮
 """
 
+import logging
 from typing import Optional, List, Union
 from ..core import Component, BoxConstraints
 from ...theme import DesignTokens
 from ..enums import MessageType, MessagePosition
 from ...core import ZIndexManager
+
+logger = logging.getLogger('tiny_gui')
 from ..display.icons import InfoCircle, CheckCircle, ExclamationCircle, CloseCircle, Close
 
 
@@ -233,7 +236,7 @@ class Message(Component):
         # ✅ 从根窗口获取定时器管理器
         window = self.get_root_window()
         if not window or not hasattr(window, 'timer_manager'):
-            print("[Message] Warning: No timer manager found in root window")
+            logger.warning("Message: 根窗口中未找到 timer_manager")
             return
         
         timer_manager = window.timer_manager
