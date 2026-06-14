@@ -28,9 +28,10 @@ from .core import timer_manager
 from .ui import (
     Component, BoxConstraints, Key,
 
-    Column, Row, SizedBox, Container, ListView,
+    Column, Row, SizedBox, Container, ListView, ScrollController,
     Stack, Positioned, Flexible, Expanded, Wrap, Spacer, Center,
-    Scrollbar, Padding,
+    Scrollbar, Padding, GridView, Align, Alignment,
+    LinearGradient, RadialGradient,
 
     Input, TextField, Checkbox, Radio, RadioGroup, Switch, Slider,
     Select, SelectOption, DatePicker, Rate, Transfer, TransferItem,
@@ -39,20 +40,30 @@ from .ui import (
     Image, Tag, Badge, Avatar, Card, Collapse, CollapseItem,
     Table, TableColumn,
     Timeline, TimelineItem, Tree, TreeNode, Carousel,
-
-    Icon,
+    Icon, Svg,
+    FadeTransition, ScaleTransition, SlideTransition,
+    AnimatedBuilder,
+    Opacity, Transform, ClipRect,
+    AnimatedOpacity, AnimatedPositioned, AnimatedScale, AnimatedContainer,
 
     Menu, MenuItem, Breadcrumb, BreadcrumbItem,
     Tabs, TabItem, Steps, StepItem, Pagination,
 
-    Message, Spinner, Modal, Dialog,
+    Message, Spinner, Loading, SimpleLoading, DotLoading, Modal, Dialog,
     Tooltip, Popover, Drawer,
     Notification, NotificationItem, Alert,
+    Console, ConsoleLine,
     Fullscreen,
 
     Show, Match, ForEach, Visible, Disabled,
 
+    Chart, ChartType,
+    CHART_LINE, CHART_BAR, CHART_PIE, CHART_DOUGHNUT,
+    CHART_RADAR, CHART_POLAR_AREA, CHART_SCATTER, CHART_BUBBLE,
+
     Shortcut, Shortcuts, Actions,
+
+    MediaQuery, MediaQueryData, LayoutBuilder,
 
     RouterView,
     Window,
@@ -60,7 +71,7 @@ from .ui import (
     ComponentType, ComponentSize, DividerDirection,
     MessageType, MessagePosition, InputType,
     MainAxisAlignment, CrossAxisAlignment, MainAxisSize,
-    StackFit, StackAlignment, WrapAlignment, FlexFit,
+    StackFit, StackAlignment, WrapAlignment, WrapCrossAlignment, RunAlignment, WrapDirection, FlexFit,
     ContainerAlignment, ScrollDirection, ScrollPhysics, ScrollbarMode,
     DialogType, CheckState, SliderStyle,
     DrawerDirection, StepsDirection, ImageFit,
@@ -102,12 +113,13 @@ __all__ = [
     'Router', 'RouteConfig', 'RouteRecord',
 
     # UI基础
-    'Component', 'BoxConstraints',
+    'Component', 'BoxConstraints', 'Key',
 
     # 布局组件
-    'Column', 'Row', 'SizedBox', 'Container', 'ListView',
+    'Column', 'Row', 'SizedBox', 'Container', 'ListView', 'ScrollController',
     'Stack', 'Positioned', 'Flexible', 'Expanded', 'Wrap', 'Spacer', 'Center',
-    'Scrollbar', 'Padding',
+    'Scrollbar', 'Padding', 'GridView', 'Align', 'Alignment',
+    'LinearGradient', 'RadialGradient',
 
     # 表单组件
     'Input', 'TextField',
@@ -120,21 +132,36 @@ __all__ = [
     'Image', 'Tag', 'Badge', 'Avatar', 'Card', 'Collapse', 'CollapseItem',
     'Table', 'TableColumn',
     'Timeline', 'TimelineItem', 'Tree', 'TreeNode', 'Carousel',
-
-    'Icon',
+    'Icon', 'Svg',
+    'FadeTransition', 'ScaleTransition', 'SlideTransition',
+    'AnimatedBuilder',
+    'Opacity', 'Transform', 'ClipRect',
+    'AnimatedOpacity', 'AnimatedPositioned', 'AnimatedScale', 'AnimatedContainer',
 
     # 导航组件
     'Menu', 'MenuItem', 'Breadcrumb', 'BreadcrumbItem',
     'Tabs', 'TabItem', 'Steps', 'StepItem', 'Pagination',
 
     # 反馈组件
-    'Message', 'Spinner', 'Modal', 'Dialog',
+    'Message', 'Spinner', 'Loading', 'SimpleLoading', 'DotLoading', 'Modal', 'Dialog',
     'Tooltip', 'Popover', 'Drawer',
     'Notification', 'NotificationItem', 'Alert',
+    'Console', 'ConsoleLine',
     'Fullscreen',
 
     # 控制流组件
     'Show', 'Match', 'ForEach', 'Visible', 'Disabled',
+
+    # 图表组件
+    'Chart', 'ChartType',
+    'CHART_LINE', 'CHART_BAR', 'CHART_PIE', 'CHART_DOUGHNUT',
+    'CHART_RADAR', 'CHART_POLAR_AREA', 'CHART_SCATTER', 'CHART_BUBBLE',
+
+    # 快捷键系统
+    'Shortcut', 'Shortcuts', 'Actions',
+
+    # 媒体查询
+    'MediaQuery', 'MediaQueryData', 'LayoutBuilder',
 
     # 路由组件
     'RouterView',
@@ -146,7 +173,7 @@ __all__ = [
     'ComponentType', 'ComponentSize', 'DividerDirection',
     'MessageType', 'MessagePosition', 'InputType',
     'MainAxisAlignment', 'CrossAxisAlignment', 'MainAxisSize',
-    'StackFit', 'StackAlignment', 'WrapAlignment', 'FlexFit',
+    'StackFit', 'StackAlignment', 'WrapAlignment', 'WrapCrossAlignment', 'RunAlignment', 'WrapDirection', 'FlexFit',
     'ContainerAlignment', 'ScrollDirection', 'ScrollPhysics', 'ScrollbarMode',
     'DialogType', 'CheckState', 'SliderStyle',
     'DrawerDirection', 'StepsDirection', 'ImageFit',

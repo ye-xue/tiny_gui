@@ -94,10 +94,9 @@ class Show(Component):
         for template in self.children_template:
             try:
                 child = copy.deepcopy(template)
-            except:
-                import traceback
-                print(f"[For] 组件 deepcopy 失败，回退到共享同一实例（可能导致状态冲突）")
-                traceback.print_exc()
+            except Exception:
+                import logging
+                logging.getLogger('tiny_gui').warning("[For] 组件 deepcopy 失败，回退到共享同一实例（可能导致状态冲突）", exc_info=True)
                 child = template
 
             child.parent = self

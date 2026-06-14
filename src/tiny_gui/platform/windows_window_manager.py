@@ -295,7 +295,7 @@ class WindowsWindowManager(IWindowManager):
             if user32.SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2):
                 logger.debug("DPI set to Per-Monitor DPI Aware v2")
                 return
-        except:
+        except Exception:
             logger.debug("Per-Monitor DPI Aware v2 failed, trying fallback", exc_info=True)
 
         if shcore is not None:
@@ -308,14 +308,14 @@ class WindowsWindowManager(IWindowManager):
                 if result == 0:
                     logger.debug("DPI set to Per-Monitor DPI Aware")
                     return
-            except:
+            except Exception:
                 logger.debug("Per-Monitor DPI Aware failed, trying fallback", exc_info=True)
 
         try:
             user32.SetProcessDPIAware.restype = ctypes.c_bool
             if user32.SetProcessDPIAware():
                 logger.debug("DPI set to System DPI Aware")
-        except:
+        except Exception:
             logger.debug("System DPI Aware failed", exc_info=True)
 
     def register_root_component(self, hwnd, component):
@@ -362,10 +362,8 @@ class WindowsWindowManager(IWindowManager):
             scale = dpi / 96.0
             self._dpi_scale = scale
             return scale
-        except:
-            import traceback
-            logger.warning("Failed to get DPI scale, using cached value %s", self._dpi_scale)
-            traceback.print_exc()
+        except Exception:
+            logger.warning("Failed to get DPI scale, using cached value %s", self._dpi_scale, exc_info=True)
             return self._dpi_scale
     
     def get_total_scale(self, window_handle: Any = None) -> float:

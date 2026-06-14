@@ -11,6 +11,7 @@ UI组件系统（已重构）
 # Window 组件保留在此文件中，因为它与窗口管理紧密相关
 import sys
 import time
+import logging
 from typing import List, Optional, Tuple, Callable, Any
 from .core import Component, BoxConstraints
 from ..platform import PlatformRenderer, PlatformWindowManager
@@ -19,6 +20,8 @@ from ..platform.events import Event, EventType
 from ..platform.system_tray import TrayMenuItem, NotificationIcon
 from ..theme import DesignTokens
 from ..core import ZIndexManager, FocusManager
+
+logger = logging.getLogger('tiny_gui')
 
 
 class Window(Component):
@@ -849,7 +852,7 @@ class Window(Component):
                 try:
                     target._event_callbacks[event.type](event)
                 except Exception as e:
-                    print(f"Error in target handler for {type(target).__name__}: {e}")
+                    logger.error("Error in target handler for %s: %s", type(target).__name__, e)
 
         if not event.is_stopped:
             self._dispatch_bubbling(event, target)
@@ -886,7 +889,7 @@ class Window(Component):
                 try:
                     component._capture_callbacks[event.type](event)
                 except Exception as e:
-                    print(f"Error in capture handler for {type(component).__name__}: {e}")
+                    logger.error("Error in capture handler for %s: %s", type(component).__name__, e)
     
     def _dispatch_bubbling(self, event, target):
         """
@@ -914,7 +917,7 @@ class Window(Component):
                 try:
                     current._event_callbacks[event.type](event)
                 except Exception as e:
-                    print(f"Error in bubble handler for {type(current).__name__}: {e}")
+                    logger.error("Error in bubble handler for %s: %s", type(current).__name__, e)
 
             current = current.parent
 
@@ -925,7 +928,7 @@ class Window(Component):
                 try:
                     callbacks[EventType.KEY_DOWN](event)
                 except Exception as e:
-                    print(f"Error in key handler for {type(component).__name__}: {e}")
+                    logger.error("Error in key handler for %s: %s", type(component).__name__, e)
                 if getattr(event, 'is_stopped', False):
                     return True
 
@@ -1205,7 +1208,7 @@ class Window(Component):
                 try:
                     component.on_timer(timer_id)
                 except Exception as e:
-                    print(f"Timer callback error in {type(component).__name__}: {e}")
+                    logger.error("Timer callback error in %s: %s", type(component).__name__, e)
             
             # 递归处理子组件
             for child in getattr(component, 'children', []):
@@ -1392,7 +1395,7 @@ class Window(Component):
             try:
                 self.on_resize(new_width, new_height, old_width, old_height)
             except Exception as e:
-                print(f"[Window] on_resize callback error: {e}")
+                logger.error("[Window] on_resize callback error: %s", e)
         
         # 2. 递归通知所有子组件
         def _notify_component(comp):
@@ -1400,7 +1403,7 @@ class Window(Component):
                 try:
                     comp.on_window_resize(new_width, new_height, old_width, old_height)
                 except Exception as e:
-                    print(f"[Window] on_window_resize error in {type(comp).__name__}: {e}")
+                    logger.error("[Window] on_window_resize error in %s: %s", type(comp).__name__, e)
             for child in getattr(comp, 'all_children', comp._children):
                 _notify_component(child)
         
@@ -1523,16 +1526,12 @@ class Window(Component):
                 timings['render_components'] = total_render_time
                 timings['render_count'] = render_count
             except Exception as e:
-                import traceback
-                print(f"\n[ERROR] Render exception: {e}")
-                traceback.print_exc()
+                logger.error("Render exception: %s", e, exc_info=True)
                 try:
                     bg_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
                     context.clear(Color.from_rgb(*bg_color_rgb))
-                except:
-                    import traceback
-                    print(f"[Window] 渲染异常后恢复背景失败")
-                    traceback.print_exc()
+                except Exception:
+                    logger.error("[Window] 渲染异常后恢复背景失败", exc_info=True)
             finally:
                 t0 = time.perf_counter()
                 self.renderer.end_paint(hwnd, context)
@@ -1639,13 +1638,13 @@ class Window(Component):
         try:
             self.wm.destroy_window(self.hwnd)
         except Exception as e:
-            print(f"[WINDOW CLOSE] Error destroying window: {e}")
+            logger.error("[WINDOW CLOSE] Error destroying window: %s", e)
         
         # ✅ 发送退出消息（必须在销毁窗口后，确保消息泵能收到）
         try:
             self.wm.post_quit_message(0)
         except Exception as e:
-            print(f"[WINDOW CLOSE] Error posting quit message: {e}")
+            logger.error("[WINDOW CLOSE] Error posting quit message: %s", e)
         
         # ✅ 停止事件循环（在发送WM_QUIT之后）
         if hasattr(self, 'event_loop'):

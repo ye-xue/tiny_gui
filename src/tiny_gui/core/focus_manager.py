@@ -7,6 +7,9 @@ FocusManager - 统一的焦点管理器
 """
 
 from typing import Optional, Set
+import logging
+
+logger = logging.getLogger('tiny_gui')
 
 
 class FocusManager:
@@ -98,7 +101,7 @@ class FocusManager:
             try:
                 callbacks[event.type](event)
             except Exception as e:
-                print(f"Error in focus handler for {type(component).__name__}: {e}")
+                logger.error("Error in focus handler for %s: %s", type(component).__name__, e)
     
     def get_focused(self):
         """获取当前获得焦点的组件"""
@@ -149,7 +152,7 @@ class FocusManager:
                 try:
                     callbacks[event_type](event)
                 except Exception as e:
-                    print(f"Error in keyboard handler for {type(self._focused_component).__name__}: {e}")
+                    logger.error("Error in keyboard handler for %s: %s", type(self._focused_component).__name__, e)
             return getattr(event, 'is_stopped', False)
         return False
     

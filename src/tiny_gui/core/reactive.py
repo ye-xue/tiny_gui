@@ -106,27 +106,38 @@ class Owner:
     
     SolidJS 风格：每个 Computed/Effect 都是一个 Owner
     当读取 Signal 时，会自动将当前 Owner 添加到 Signal 的订阅者列表
+    
+    注意：响应式系统依赖全局状态（_current_owner 等），仅限主线程使用，
+    多线程操作可能导致依赖追踪错乱。
     """
     
     def __init__(self):
-        self._sources: Set['SignalNode'] = set()  # 我依赖的 signals
+        self._sources: Set[Union['SignalNode', 'ComputedNode']] = set()  # 我依赖的 signals/computed
         self._owned: Set['Owner'] = set()  # 依赖我的 owners
     
-    def add_source(self, signal: 'SignalNode'):
+    def add_source(self, source: 'Union[SignalNode, ComputedNode]'):
         """添加依赖源"""
-        self._sources.add(signal)
-        signal._add_owned(self)
+        self._sources.add(source)
+        source._add_owned(self)
     
-    def remove_source(self, signal: 'SignalNode'):
+    def remove_source(self, source: 'Union[SignalNode, ComputedNode]'):
         """移除依赖源"""
-        self._sources.discard(signal)
-        signal._remove_owned(self)
+        self._sources.discard(source)
+        source._remove_owned(self)
     
     def clear_sources(self):
         """清除所有依赖源"""
-        for signal in self._sources:
-            signal._remove_owned(self)
+        for source in self._sources:
+            source._remove_owned(self)
         self._sources.clear()
+    
+    def _add_owned(self, owner: 'Owner'):
+        """添加订阅者"""
+        self._owned.add(owner)
+    
+    def _remove_owned(self, owner: 'Owner'):
+        """移除订阅者"""
+        self._owned.discard(owner)
 
 
 class SignalNode:
@@ -267,14 +278,6 @@ class ComputedNode(Owner, Generic[T]):
             self._recompute()
         return self._value
     
-    def _add_owned(self, owner: Owner):
-        """添加订阅者"""
-        self._owned.add(owner)
-    
-    def _remove_owned(self, owner: Owner):
-        """移除订阅者"""
-        self._owned.discard(owner)
-    
     def _recompute(self):
         """重新计算值，并建立依赖关系"""
         if self._computing:
@@ -295,8 +298,7 @@ class ComputedNode(Owner, Generic[T]):
         _current_owner = self
         try:
             self._value = self._compute_fn()
-        except:
-            # 计算失败，回滚依赖
+        except Exception:
             self.clear_sources()
             for source in old_sources:
                 source._add_owned(self)
@@ -408,7 +410,7 @@ class EffectNode(Owner):
             result = self._fn()
             if callable(result):
                 self._cleanup_fn = result
-        except:
+        except Exception:
             # 副作用执行失败，回滚依赖
             self.clear_sources()
             for source in old_sources:

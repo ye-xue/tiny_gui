@@ -1000,10 +1000,9 @@ class Input(Component):
             
             self.request_repaint()
             return True
-        except:
-            import traceback
-            print(f"[Input] _handle_ime_composition_end 处理 IME 结果失败")
-            traceback.print_exc()
+        except Exception:
+            import logging
+            logging.getLogger('tiny_gui').error("[Input] _handle_ime_composition_end 处理 IME 结果失败", exc_info=True)
             return False
     
     def _notify_change_and_repaint(self, new_text: str):
@@ -1977,10 +1976,9 @@ class Input(Component):
         font = Font(size=self._font_size, weight=400)
         try:
             _, text_height = context.measure_text("A", font)
-        except:
-            import traceback
-            print(f"[Input] measure_text 失败，使用 font_size 作为行高")
-            traceback.print_exc()
+        except Exception:
+            import logging
+            logging.getLogger('tiny_gui').warning("[Input] measure_text 失败，使用 font_size 作为行高", exc_info=True)
             text_height = self._font_size
         vertical_offset = max(0, (self.height - text_height) // 2)
         

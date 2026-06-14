@@ -41,6 +41,10 @@ from .display import (
     Table, TableColumn,
     Timeline, TimelineItem, Tree, TreeNode, Carousel,
     Icon, Svg,
+    FadeTransition, ScaleTransition, SlideTransition,
+    AnimatedBuilder,
+    Opacity, Transform, ClipRect,
+    AnimatedOpacity, AnimatedPositioned, AnimatedScale, AnimatedContainer,
 )
 from .navigation import (
     Menu, MenuItem, Breadcrumb, BreadcrumbItem,
@@ -91,7 +95,11 @@ __all__ = [
     'Image', 'Tag', 'Badge', 'Avatar', 'Card', 'Collapse', 'CollapseItem',
     'Table', 'TableColumn',
     'Timeline', 'TimelineItem', 'Tree', 'TreeNode', 'Carousel',
-    'Icon',
+    'Icon', 'Svg',
+    'FadeTransition', 'ScaleTransition', 'SlideTransition',
+    'AnimatedBuilder',
+    'Opacity', 'Transform', 'ClipRect',
+    'AnimatedOpacity', 'AnimatedPositioned', 'AnimatedScale', 'AnimatedContainer',
 
     # 导航组件
     'Menu', 'MenuItem', 'Breadcrumb', 'BreadcrumbItem',

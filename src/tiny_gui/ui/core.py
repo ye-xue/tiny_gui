@@ -4,11 +4,14 @@ UI组件核心
 """
 
 from typing import List, Optional, Tuple, Callable, Any, Dict, Union, Sequence
+import logging
 
 from ..platform import PlatformRenderer, PlatformWindowManager
 from ..platform.rendering import IGraphicsContext, Rect, Color, Font
 from ..platform.events import Event, EventType
 from ..platform.cursor import CursorType
+
+logger = logging.getLogger('tiny_gui')
 
 
 class BoxConstraints:
@@ -849,7 +852,7 @@ class Component:
             try:
                 subscription()
             except Exception as e:
-                print(f"Warning: Error cleaning up reactive subscription: {e}")
+                logger.warning("Error cleaning up reactive subscription: %s", e)
         self._reactive_subscriptions.clear()
         self._reactive_binding_map.clear()
         
@@ -858,7 +861,7 @@ class Component:
             try:
                 self.stop_animation()
             except Exception as e:
-                print(f"Warning: Error stopping animation: {e}")
+                logger.warning("Error stopping animation: %s", e)
 
     def create_effect(self, fn) -> callable:
         """
@@ -906,13 +909,13 @@ class Component:
                 try:
                     self._capture_callbacks[event.type](event)
                 except Exception as e:
-                    print(f"Error in capture handler for {type(self).__name__}: {e}")
+                    logger.error("Error in capture handler for %s: %s", type(self).__name__, e)
         else:
             if event.type in self._event_callbacks:
                 try:
                     self._event_callbacks[event.type](event)
                 except Exception as e:
-                    print(f"Error in event handler for {type(self).__name__}: {e}")
+                    logger.error("Error in event handler for %s: %s", type(self).__name__, e)
 
     def _auto_register_convenience_callbacks(self):
         if self.on_click:

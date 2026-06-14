@@ -595,10 +595,9 @@ def auth_guard(route_record: RouteRecord, from_route):
     return True  # 允许导航
 
 
-def log_guard(route_record: RouteRecord, from_route):
+def log_guard(route_record: RouteRecord):
     """日志守卫 - 记录导航历史"""
-    from_path = from_route.path if from_route else "None"
-    print(f"[Log Guard] 导航: {from_path} → {route_record.path}")
+    print(f"[Log Guard] 导航: → {route_record.path}")
     return True
 
 
