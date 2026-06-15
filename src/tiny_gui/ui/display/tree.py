@@ -1,7 +1,7 @@
-﻿"""
+"""
 Tree 树形控件组件
 用于展示层级结构数据
-支持虚拟滚动，仅渲染可见节点，适用于大数据量场景
+虚拟滚动请使用 VirtualTree
 """
 
 from typing import Optional, Callable, List, Tuple, Union, Any
@@ -15,17 +15,9 @@ from .icons import Right, Down
 
 
 class TreeNode:
-    """树节点
-    """
+    """树节点"""
 
     def __init__(self, label: str, key: str = None, children: List['TreeNode'] = None, disabled: bool = False):
-        """
-        Args:
-            label: 节点显示文本
-            key: 节点唯一标识（None 自动使用 label）
-            children: 子节点列表（None 表示无子节点）
-            disabled: 是否禁用
-        """
         self.label = label
         self.key = key or label
         self.children = children
@@ -35,8 +27,7 @@ class TreeNode:
 
 
 class Tree(Component):
-    """
-    树形控件组件
+    """树形控件组件
 
     特性：
     - 支持展开/折叠
@@ -44,19 +35,9 @@ class Tree(Component):
     - 支持缩进层级
     - 支持禁用节点
     - 支持点击事件
-    - 支持虚拟滚动（仅渲染可见节点）
     - 支持滚动条
 
-    用法：
-        Tree(nodes=[
-            TreeNode("根节点1", children=[
-                TreeNode("子节点1-1"),
-                TreeNode("子节点1-2", children=[
-                    TreeNode("子节点1-2-1"),
-                ]),
-            ]),
-            TreeNode("根节点2"),
-        ])
+    虚拟滚动请使用 VirtualTree。
     """
 
     @property
@@ -97,14 +78,6 @@ class Tree(Component):
         scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
         **kwargs
     ):
-        """
-        Args:
-            nodes: 根节点列表（TreeNode 列表）
-            indent: 每层缩进宽度
-            on_select: 节点选中回调，接收选中的 TreeNode
-            on_expand: 节点展开/折叠回调，接收操作的 TreeNode
-            scrollbar_mode: 滚动条模式，可选值为 ScrollbarMode 枚举或字符串
-        """
         self._hovered_node = None
         self.scroll_offset = 0
         self.max_scroll = 0
@@ -141,27 +114,6 @@ class Tree(Component):
             if node.expanded and node.children:
                 result.extend(self._flatten_visible_nodes(node.children, depth + 1))
         return result
-
-    def _get_total_height(self) -> float:
-        visible = self._flatten_visible_nodes()
-        return len(visible) * self._row_height
-
-    def _get_visible_node_range(self) -> Tuple[int, int]:
-        visible = self._flatten_visible_nodes()
-        if not visible:
-            return (0, 0)
-
-        body_height = self.height
-        if body_height <= 0:
-            return (0, min(len(visible) - 1, 10))
-
-        start_idx = int(self.scroll_offset / self._row_height)
-        start_idx = max(0, start_idx - 2)
-
-        visible_count = int(body_height / self._row_height) + 3
-        end_idx = min(len(visible) - 1, start_idx + visible_count)
-
-        return (start_idx, end_idx)
 
     def _handle_mouse_move(self, event):
         if not hasattr(event, 'mouse') or not event.mouse:
@@ -240,7 +192,8 @@ class Tree(Component):
         self.request_repaint()
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        return (200, self._get_total_height())
+        total_height = len(self._flatten_visible_nodes()) * self._row_height
+        return (200, total_height)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         pref_w, pref_h = self.get_preferred_size()
@@ -252,7 +205,7 @@ class Tree(Component):
         self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
         self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
 
-        total_height = self._get_total_height()
+        total_height = len(self._flatten_visible_nodes()) * self._row_height
         self._content_size = total_height
         self.max_scroll = max(0, total_height - self.height)
         self.scroll_offset = max(0, min(self.scroll_offset, self.max_scroll))
@@ -268,7 +221,6 @@ class Tree(Component):
     def render(self, context: IGraphicsContext):
         visible = self._flatten_visible_nodes()
         font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=400)
-        font_sm = Font(size=DesignTokens.typography.FONT_SIZE_XS, weight=400)
 
         primary_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
         text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_primary)
@@ -276,23 +228,16 @@ class Tree(Component):
         hover_bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)
 
         context.save_clip()
-        context.clip_rect(
-            self.x,
-            self.y,
-            self.width,
-            self.height
-        )
+        context.clip_rect(self.x, self.y, self.width, self.height)
 
-        start_idx, end_idx = self._get_visible_node_range()
-
-        for i in range(start_idx, end_idx + 1):
-            if i >= len(visible):
-                break
-            node, depth = visible[i]
+        for i, (node, depth) in enumerate(visible):
             row_y = self.y + i * self._row_height - self.scroll_offset
 
-            if row_y + self._row_height < self.y or row_y > self.y + self.height:
+            # 跳过不可见行
+            if row_y + self._row_height < self.y:
                 continue
+            if row_y > self.y + self.height:
+                break
 
             if node.selected:
                 sel_rect = Rect(self.x, row_y, self.width, self._row_height)
@@ -322,8 +267,7 @@ class Tree(Component):
             label_color = Color.from_tuple(primary_rgb if node.selected else (text_secondary_rgb if node.disabled else text_rgb))
             _, text_height = context.measure_text(node.label, font)
             text_y = row_y + (self._row_height - text_height) / 2
-            label_rect = Rect(text_x, text_y,
-                              self.width - text_x + self.x, text_height)
+            label_rect = Rect(text_x, text_y, self.width - text_x + self.x, text_height)
             context.draw_text(node.label, label_rect, font, label_color)
 
         context.restore_clip()

@@ -25,6 +25,8 @@ from .transition import FadeTransition, ScaleTransition, SlideTransition
 from .animated_builder import AnimatedBuilder
 from .compositing import Opacity, Transform, ClipRect
 from .implicit_animations import AnimatedOpacity, AnimatedPositioned, AnimatedScale, AnimatedContainer
+from .virtual_table import VirtualTable
+from .virtual_tree import VirtualTree
 
 __all__ = [
     'Button',
@@ -58,4 +60,6 @@ __all__ = [
     'AnimatedPositioned',
     'AnimatedScale',
     'AnimatedContainer',
+    'VirtualTable',
+    'VirtualTree',
 ] + list(_icon_names)

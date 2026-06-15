@@ -5,15 +5,15 @@ ListView 列表布局组件完整功能演示
 
 演示内容：
 1. 普通列表模式 - children 列表
-2. 虚拟滚动模式 - item_count + item_builder
+2. 虚拟滚动模式 - VirtualListView (row_count + row_builder)
 3. 滚动条模式 - scrollbar_mode
 4. 间距控制 - spacing
 5. 内边距 - padding
 6. 水平滚动 - scroll_direction=HORIZONTAL
 7. 滚动物理效果 - physics
-8. estimated_item_height - 虚拟滚动估算高度
+8. estimated_row_height - 虚拟滚动估算高度
 """
-from tiny_gui.ui import Window, Column, Row, Text, ListView, Container, Button, SizedBox, Expanded, Divider, ScrollController
+from tiny_gui.ui import Window, Column, Row, Text, ListView, Container, Button, SizedBox, Expanded, Divider, ScrollController, VirtualListView
 from tiny_gui.ui.enums import ScrollDirection, ScrollbarMode, ScrollPhysics
 
 
@@ -63,17 +63,17 @@ def create_demo_window():
             SizedBox(height=30),
 
             # ===== 2. 虚拟滚动模式 =====
-            Text(text="2  虚拟滚动模式", font_size=18, bold=True),
+            Text(text="2  虚拟滚动模式 (VirtualListView)", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="item_count + item_builder 实现虚拟滚动，高效渲染", type="info", font_size=12),
+            Text(text="VirtualListView 使用 row_count + row_builder 实现虚拟滚动，高效渲染", type="info", font_size=12),
             SizedBox(height=15),
             Container(
                 height=250, color="#F0F0F0", border_radius=4, border_color="#DCDFE6", border_width=1,
-                child=ListView(
+                child=VirtualListView(
                     padding=10,
-                    item_count=50,
-                    estimated_item_height=48,
-                    item_builder=lambda i: Container(
+                    row_count=50,
+                    row_height=48,
+                    row_builder=lambda i: Container(
                         height=40, color="#409EFF" if i % 2 == 0 else "#67C23A",
                         border_radius=4,
                         child=CenterText(f"虚拟项 {i + 1}"),
@@ -355,25 +355,25 @@ def create_demo_window():
             Text(text="CLAMPING（默认）— 滚动到边界即停止，无回弹效果", type="info", font_size=11),
             SizedBox(height=30),
 
-            # ===== 9. estimated_item_height =====
-            Text(text="9  虚拟滚动估算高度 (estimated_item_height)", font_size=18, bold=True),
+            # ===== 9. 虚拟滚动估算高度 =====
+            Text(text="9  虚拟滚动估算高度 (estimated_row_height)", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="虚拟滚动模式下，estimated_item_height 影响滚动条比例和预渲染数量", type="info", font_size=12),
+            Text(text="VirtualListView 的 estimated_row_height 影响滚动条比例和预渲染数量", type="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
                     Column(
                         children=[
-                            Text(text="estimated_item_height=30", font_size=12),
+                            Text(text="estimated_row_height=30", font_size=12),
                             SizedBox(height=5),
                             Container(
                                 height=180, width=200, color="#F0F0F0", border_radius=4,
                                 border_color="#DCDFE6", border_width=1,
-                                child=ListView(
+                                child=VirtualListView(
                                     padding=10,
-                                    item_count=100,
-                                    estimated_item_height=30,
-                                    item_builder=lambda i: Container(
+                                    row_count=100,
+                                    estimated_row_height=30,
+                                    row_builder=lambda i: Container(
                                         height=40, color="#409EFF" if i % 2 == 0 else "#67C23A",
                                         border_radius=4,
                                         child=CenterText(f"项 {i+1}"),
@@ -388,16 +388,16 @@ def create_demo_window():
                     SizedBox(width=15),
                     Column(
                         children=[
-                            Text(text="estimated_item_height=60", font_size=12),
+                            Text(text="estimated_row_height=60", font_size=12),
                             SizedBox(height=5),
                             Container(
                                 height=180, width=200, color="#F0F0F0", border_radius=4,
                                 border_color="#DCDFE6", border_width=1,
-                                child=ListView(
+                                child=VirtualListView(
                                     padding=10,
-                                    item_count=100,
-                                    estimated_item_height=60,
-                                    item_builder=lambda i: Container(
+                                    row_count=100,
+                                    estimated_row_height=60,
+                                    row_builder=lambda i: Container(
                                         height=40, color="#E6A23C" if i % 2 == 0 else "#F56C6C",
                                         border_radius=4,
                                         child=CenterText(f"项 {i+1}"),
@@ -436,12 +436,11 @@ def create_demo_window():
                             ),
                         ),
                         Expanded(
-                            child=ListView(
+                            child=VirtualListView(
                                 padding=10, spacing=5,
-                                controller=controller,
-                                item_count=60,
-                                estimated_item_height=48,
-                                item_builder=lambda i: Container(
+                                row_count=60,
+                                row_height=48,
+                                row_builder=lambda i: Container(
                                     height=40, color="#409EFF" if i % 2 == 0 else "#67C23A",
                                     border_radius=4,
                                     child=CenterText(f"项 {i + 1}"),
@@ -484,7 +483,7 @@ if __name__ == "__main__":
     print("  6. 自适应内容高度 (shrink_wrap)")
     print("  7. 水平滚动 (scroll_direction)")
     print("  8. 滚动物理效果 (physics)")
-    print("  9. 虚拟滚动估算高度 (estimated_item_height)")
+    print("  9. 虚拟滚动估算高度 (estimated_row_height)")
     print(" 10. ScrollController 程序化滚动")
     print()
     print("=" * 70)

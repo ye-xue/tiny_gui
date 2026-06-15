@@ -1,7 +1,7 @@
 """
 Table 数据表格组件
 用于展示行列结构的数据
-支持虚拟滚动，仅渲染可见行，适用于大数据量场景
+虚拟滚动请使用 VirtualTable
 """
 
 from typing import Optional, Callable, List, Tuple, Union, Any, Dict
@@ -25,14 +25,6 @@ class TableColumn:
         align: Union[TableColumnAlign, str] = TableColumnAlign.LEFT,
         sortable: bool = False,
     ):
-        """
-        Args:
-            key: 列字段名，对应数据字典中的键
-            title: 列标题文本
-            width: 列宽度（None 表示自动平均分配）
-            align: 对齐方式，可选值为 TableColumnAlign 枚举或字符串（left/center/right）
-            sortable: 是否可排序
-        """
         self.key = key
         self.title = title
         self.width = width
@@ -49,8 +41,7 @@ class TableColumn:
 
 
 class Table(Component):
-    """
-    数据表格组件
+    """数据表格组件
 
     特性：
     - 支持自定义列定义
@@ -60,8 +51,9 @@ class Table(Component):
     - 支持行点击事件
     - 支持固定表头
     - 支持排序列标识
-    - 支持虚拟滚动（仅渲染可见行）
     - 支持滚动条
+
+    虚拟滚动请使用 VirtualTable。
 
     用法：
         columns = [
@@ -153,18 +145,6 @@ class Table(Component):
         scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
         **kwargs
     ):
-        """
-        Args:
-            columns: 列定义列表（TableColumn 列表）
-            data: 数据行列表（字典列表）
-            stripe: 是否显示斑马纹
-            border: 是否显示边框
-            row_height: 行高
-            header_height: 表头高度
-            on_row_click: 行点击回调，接收行索引和行数据
-            on_sort: 排序回调，接收排序列 key 和排序方向
-            scrollbar_mode: 滚动条模式，可选值为 ScrollbarMode 枚举或字符串
-        """
         self._hovered_row = -1
         self._sort_key = None
         self._sort_order = 'asc'
@@ -213,22 +193,6 @@ class Table(Component):
             avg = max(remaining / unspecified, 60)
             widths = [w if w is not None else avg for w in widths]
         return widths
-
-    def _get_visible_row_range(self) -> Tuple[int, int]:
-        if not self._data:
-            return (0, 0)
-
-        body_height = self.height - self._header_height
-        if body_height <= 0:
-            return (0, 0)
-
-        start_row = int(self.scroll_offset / self._row_height)
-        start_row = max(0, start_row - 2)
-
-        visible_count = int(body_height / self._row_height) + 3
-        end_row = min(len(self._data) - 1, start_row + visible_count)
-
-        return (start_row, end_row)
 
     def _handle_mouse_move(self, event):
         if not hasattr(event, 'mouse') or not event.mouse:
@@ -398,13 +362,16 @@ class Table(Component):
         text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_regular)
         text_color = Color.from_tuple(text_rgb)
 
-        start_row, end_row = self._get_visible_row_range()
-
-        for row_idx in range(start_row, end_row + 1):
-            if row_idx >= len(self._data):
-                break
+        for row_idx in range(len(self._data)):
             row_data = self._data[row_idx]
             row_y = self.y + self._header_height + row_idx * self._row_height - self.scroll_offset
+
+            # 跳过不可见行
+            if row_y + self._row_height < self.y + self._header_height:
+                continue
+            if row_y > self.y + self.height:
+                break
+
             row_rect = Rect(self.x, row_y, self.width, self._row_height)
 
             if row_idx == self._hovered_row:
@@ -451,13 +418,12 @@ class Table(Component):
             cx += col_widths[i]
             context.draw_line(cx, self.y, cx, self.y + self.height, border_color, 1)
 
-        start_row, end_row = self._get_visible_row_range()
-        for row_idx in range(start_row, end_row + 1):
-            if row_idx >= len(self._data):
-                break
+        for row_idx in range(len(self._data)):
             row_y = self.y + self._header_height + (row_idx + 1) * self._row_height - self.scroll_offset
             if row_y > self.y + self.height:
                 break
+            if row_y < self.y + self._header_height:
+                continue
             context.draw_line(self.x, row_y, self.x + self.width, row_y, border_color, 1)
 
     def find_component_at(self, x: float, y: float):

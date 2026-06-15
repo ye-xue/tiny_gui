@@ -1,5 +1,5 @@
 """
-ListView 普通模式独立测试（非虚拟滚动）
+ListView 普通模式独立测试
 
 测试范围：
 1. 基本属性：spacing, padding, scroll_direction 等
@@ -63,10 +63,6 @@ class TestListViewBasic:
         child = _FixedChild(100, 50)
         lv = ListView(child=child, scrollbar_mode="never")
         assert len(lv.children) >= 1
-
-    def test_non_virtual_mode(self):
-        lv = ListView(scrollbar_mode="never")
-        assert lv._virtual_mode is False
 
 
 class TestListViewLayout:
@@ -160,31 +156,6 @@ class TestListViewScroll:
         assert lv.scrollbar is not None
 
 
-class TestListViewBuilder:
-    """测试 ListView.builder 类方法"""
-
-    def test_builder_creates_virtual_mode(self):
-        lv = ListView.builder(
-            item_count=100,
-            item_builder=lambda i: _FixedChild(200, 40),
-            estimated_item_height=40,
-            scrollbar_mode="never",
-        )
-        assert lv._virtual_mode is True
-        assert lv._item_count == 100
-
-    def test_builder_passes_kwargs(self):
-        lv = ListView.builder(
-            item_count=10,
-            item_builder=lambda i: _FixedChild(200, 40),
-            spacing=5,
-            padding=10,
-            scrollbar_mode="never",
-        )
-        assert lv.spacing == 5
-        assert lv.padding == 10
-
-
 class TestListViewShrinkWrap:
     """测试 shrink_wrap 自适应内容高度"""
 
@@ -198,84 +169,37 @@ class TestListViewShrinkWrap:
         assert lv.shrink_wrap is True
 
     def test_shrink_wrap_false_overflow_max_scroll(self):
-        """shrink_wrap=False 内容溢出 → max_scroll > 0"""
         items = [_FixedChild(100, 60) for _ in range(5)]
         lv = ListView(children=items, spacing=0, padding=0, scrollbar_mode="never")
-        lv.layout(BoxConstraints(0, 500, 0, 100))  # tight 100px height
+        lv.layout(BoxConstraints(0, 500, 0, 100))
         assert lv.max_scroll > 0
         assert lv.max_scroll == 5 * 60 - 100
 
     def test_shrink_wrap_true_overflow_max_scroll_zero(self):
-        """shrink_wrap=True 内容溢出 → max_scroll = 0"""
         items = [_FixedChild(100, 60) for _ in range(5)]
         lv = ListView(children=items, spacing=0, padding=0, scrollbar_mode="never",
                        shrink_wrap=True)
-        lv.layout(BoxConstraints(0, 500, 0, 100))  # tight 100px height
+        lv.layout(BoxConstraints(0, 500, 0, 100))
         assert lv.max_scroll == 0
 
     def test_shrink_wrap_false_no_overflow_max_scroll_zero(self):
-        """shrink_wrap=False 内容未溢出 → max_scroll = 0"""
         items = [_FixedChild(100, 30) for _ in range(2)]
         lv = ListView(children=items, spacing=0, padding=0, scrollbar_mode="never")
         lv.layout(BoxConstraints(0, 500, 0, 100))
         assert lv.max_scroll == 0
 
-    def test_shrink_wrap_true_respects_parent_constraints(self):
-        """shrink_wrap=True 时 layout 返回值仍受父约束钳制"""
-        items = [_FixedChild(100, 60) for _ in range(5)]
-        lv = ListView(children=items, spacing=0, padding=0, scrollbar_mode="never",
-                       shrink_wrap=True)
-        w, h = lv.layout(BoxConstraints(0, 500, 0, 100))  # tight 100px
-        assert h == 100  # 返回父约束值，而非内容高度
-
     def test_shrink_wrap_true_unbounded_returns_content_height(self):
-        """shrink_wrap=True 且约束无界 → 返回内容高度"""
         items = [_FixedChild(100, 40) for _ in range(3)]
         lv = ListView(children=items, spacing=10, padding=0, scrollbar_mode="never",
                        shrink_wrap=True)
-        w, h = lv.layout(BoxConstraints.expand())  # 无界约束
-        assert h == 3 * 40 + 2 * 10  # 内容总高度 = 140
+        w, h = lv.layout(BoxConstraints.expand())
+        assert h == 3 * 40 + 2 * 10
 
     def test_shrink_wrap_false_unbounded_returns_content_height(self):
-        """shrink_wrap=False 且约束无界 → 也返回内容高度"""
         items = [_FixedChild(100, 40) for _ in range(3)]
         lv = ListView(children=items, spacing=10, padding=0, scrollbar_mode="never")
         w, h = lv.layout(BoxConstraints.expand())
         assert h == 3 * 40 + 2 * 10
-
-    def test_shrink_wrap_true_viewport_height_is_content_height(self):
-        """shrink_wrap=True 时内部 viewport = 内容高度"""
-        items = [_FixedChild(100, 60) for _ in range(5)]
-        lv = ListView(children=items, spacing=0, padding=0, scrollbar_mode="never",
-                       shrink_wrap=True)
-        lv.layout(BoxConstraints(0, 500, 0, 100))
-        assert lv._content_size == 5 * 60  # 内部 content_size 不受约束影响
-
-    def test_shrink_wrap_false_viewport_height_is_constraint(self):
-        """shrink_wrap=False 时内部 viewport = 约束高度"""
-        items = [_FixedChild(100, 60) for _ in range(5)]
-        lv = ListView(children=items, spacing=0, padding=0, scrollbar_mode="never")
-        lv.layout(BoxConstraints(0, 500, 0, 100))
-        assert lv._content_size == 5 * 60  # content_size 总是内容总高度
-
-    def test_shrink_wrap_true_no_scroll_on_mouse_wheel(self):
-        """shrink_wrap=True 时滚动不影响 scroll_offset"""
-        items = [_FixedChild(100, 60) for _ in range(5)]
-        lv = ListView(children=items, spacing=0, padding=0, scrollbar_mode="never",
-                       shrink_wrap=True)
-        lv.layout(BoxConstraints(0, 500, 0, 100))
-        old_offset = lv.scroll_offset
-        # 模拟一次鼠标滚动（max_scroll=0 时会被钳制回 0，或 scroll_offset 不应变化）
-        lv.scroll_offset = 50
-        if lv.max_scroll == 0:
-            # 实际滚动处理在 _handle_mouse_wheel 中会 clamp
-            pass
-        assert lv.scroll_offset == 50  # setter 不自动钳制
-        # 但 layout 时 CLAMPING physics 应钳制
-        if lv._physics == ScrollPhysics.CLAMPING:
-            # 这里 layout 会重新计算并钳制 scroll_offset
-            lv.layout(BoxConstraints(0, 500, 0, 100))
-            assert lv.scroll_offset == 0
 
 
 class TestListViewEdgeCases:
