@@ -17,8 +17,6 @@ from .scrollbar import Scrollbar
 from .padding import Padding
 from .grid_view import GridView
 from .align import Align, Alignment
-from .virtual_list_view import VirtualListView
-from .virtual_grid_view import VirtualGridView
 
 __all__ = [
     'Column',
@@ -41,6 +39,4 @@ __all__ = [
     'Alignment',
     'LinearGradient',
     'RadialGradient',
-    'VirtualListView',
-    'VirtualGridView',
 ]

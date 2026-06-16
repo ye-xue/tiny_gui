@@ -1,7 +1,6 @@
 """
 ListView 布局组件 - 基于设计令牌系统
 普通列表布局，所有子组件都会被创建和布局
-虚拟滚动请使用 VirtualListView
 """
 
 import logging
@@ -97,8 +96,6 @@ class ListView(Component):
 
     可滚动的列表容器，子组件按垂直方向排列。
     所有子组件都会被创建和布局。
-
-    虚拟滚动请使用 VirtualListView。
     """
 
     def __init__(self, spacing: int = 0, padding: int = 0,

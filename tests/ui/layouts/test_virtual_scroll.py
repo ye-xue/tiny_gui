@@ -1,15 +1,13 @@
 """
-测试虚拟滚动功能：VirtualListView, VirtualTable, VirtualTree
+测试虚拟滚动功能：VirtualTable
 """
-
 
 from tiny_gui.ui import (
     Component, BoxConstraints, Text,
-    ScrollDirection, ScrollbarMode,
+    ScrollDirection, ScrollbarMode, ScrollPhysics,
 )
-from tiny_gui.ui import VirtualListView, VirtualGridView, VirtualTable, VirtualTree
+from tiny_gui.ui import VirtualTable
 from tiny_gui.ui.display.table import TableColumn
-from tiny_gui.ui.display.tree import TreeNode
 
 
 class _FixedChild(Component):
@@ -28,202 +26,6 @@ class _FixedChild(Component):
         self.width = w
         self.height = h
         return (w, h)
-
-
-# ============================================================
-# VirtualListView
-# ============================================================
-class TestVirtualListView:
-
-    def test_creates_with_row_count(self):
-        lv = VirtualListView(
-            row_count=1000,
-            row_builder=lambda i: _FixedChild(200, 40, f"item_{i}"),
-            row_height=40,
-            scrollbar_mode="never",
-        )
-        assert lv.row_count == 1000
-
-    def test_layout_only_creates_visible_items(self):
-        lv = VirtualListView(
-            row_count=10000,
-            row_builder=lambda i: _FixedChild(200, 40, f"item_{i}"),
-            row_height=40,
-            scrollbar_mode="never",
-            padding=0,
-            spacing=0,
-        )
-        lv.layout(BoxConstraints(0, 400, 0, 400))
-
-        visible_count = len(lv._visible_items)
-        assert visible_count > 0
-        assert visible_count < 10000
-
-    def test_layout_calculates_max_scroll(self):
-        lv = VirtualListView(
-            row_count=1000,
-            row_builder=lambda i: _FixedChild(200, 40),
-            row_height=40,
-            scrollbar_mode="never",
-            padding=0,
-            spacing=0,
-        )
-        lv.layout(BoxConstraints(0, 400, 0, 400))
-
-        expected_total = 1000 * 40
-        expected_max_scroll = max(0, expected_total - 400)
-        assert lv.max_scroll == expected_max_scroll
-
-    def test_scroll_offset_clamped(self):
-        lv = VirtualListView(
-            row_count=100,
-            row_builder=lambda i: _FixedChild(200, 40),
-            row_height=40,
-            scrollbar_mode="never",
-            padding=0,
-            spacing=0,
-        )
-        lv.layout(BoxConstraints(0, 400, 0, 400))
-
-        lv.scroll_offset = 99999
-        lv.layout(BoxConstraints(0, 400, 0, 400))
-        assert lv.scroll_offset <= lv.max_scroll
-
-    def test_scroll_updates_visible_items(self):
-        lv = VirtualListView(
-            row_count=1000,
-            row_builder=lambda i: _FixedChild(200, 40, f"item_{i}"),
-            row_height=40,
-            scrollbar_mode="never",
-            padding=0,
-            spacing=0,
-        )
-        lv.layout(BoxConstraints(0, 400, 0, 400))
-
-        first_visible = set(lv._visible_items.keys())
-
-        lv.scroll_offset = 2000
-        lv.layout(BoxConstraints(0, 400, 0, 400))
-
-        second_visible = set(lv._visible_items.keys())
-
-        assert first_visible != second_visible
-
-    def test_row_count_setter(self):
-        lv = VirtualListView(
-            row_count=100,
-            row_builder=lambda i: _FixedChild(200, 40),
-            row_height=40,
-            scrollbar_mode="never",
-        )
-        lv.layout(BoxConstraints(0, 400, 0, 400))
-        assert lv.row_count == 100
-
-        lv.row_count = 500
-        assert lv.row_count == 500
-        assert len(lv._height_cache) == 0
-        assert len(lv._visible_items) == 0
-
-    def test_with_spacing(self):
-        lv = VirtualListView(
-            row_count=100,
-            row_builder=lambda i: _FixedChild(200, 40),
-            row_height=40,
-            scrollbar_mode="never",
-            padding=0,
-            spacing=10,
-        )
-        lv.layout(BoxConstraints(0, 400, 0, 400))
-
-        expected_total = 100 * 40 + 99 * 10
-        expected_max_scroll = max(0, expected_total - 400)
-        assert lv.max_scroll == expected_max_scroll
-
-    def test_with_padding(self):
-        lv = VirtualListView(
-            row_count=100,
-            row_builder=lambda i: _FixedChild(200, 40),
-            row_height=40,
-            scrollbar_mode="never",
-            padding=20,
-            spacing=0,
-        )
-        lv.layout(BoxConstraints(0, 400, 0, 400))
-
-        expected_total = 100 * 40 + 20 * 2
-        expected_max_scroll = max(0, expected_total - 400)
-        assert lv.max_scroll == expected_max_scroll
-
-    def test_empty_row_count(self):
-        lv = VirtualListView(
-            row_count=0,
-            row_builder=lambda i: _FixedChild(200, 40),
-            row_height=40,
-            scrollbar_mode="never",
-        )
-        w, h = lv.layout(BoxConstraints(0, 400, 0, 400))
-        assert len(lv._visible_items) == 0
-        assert lv.max_scroll == 0
-
-    def test_single_item(self):
-        lv = VirtualListView(
-            row_count=1,
-            row_builder=lambda i: _FixedChild(200, 40),
-            row_height=40,
-            scrollbar_mode="never",
-            padding=0,
-            spacing=0,
-        )
-        lv.layout(BoxConstraints(0, 400, 0, 400))
-        assert len(lv._visible_items) == 1
-        assert 0 in lv._visible_items
-
-
-# ============================================================
-# VirtualGridView
-# ============================================================
-class TestVirtualGridView:
-
-    def test_creates_with_row_count(self):
-        gv = VirtualGridView(
-            row_count=1000,
-            columns=3,
-            cell_builder=lambda r, c: _FixedChild(100, 40),
-            row_height=40,
-            scrollbar_mode="never",
-        )
-        assert gv.row_count == 1000
-        assert gv.columns == 3
-
-    def test_layout_creates_visible_cells(self):
-        gv = VirtualGridView(
-            row_count=1000,
-            columns=3,
-            cell_builder=lambda r, c: _FixedChild(100, 40),
-            row_height=40,
-            scrollbar_mode="never",
-        )
-        gv.layout(BoxConstraints(0, 400, 0, 400))
-
-        assert len(gv._visible_cells) > 0
-        assert len(gv._visible_cells) < 1000 * 3
-
-    def test_max_scroll(self):
-        gv = VirtualGridView(
-            row_count=100,
-            columns=3,
-            cell_builder=lambda r, c: _FixedChild(100, 40),
-            row_height=40,
-            scrollbar_mode="never",
-            run_spacing=0,
-        )
-        gv.layout(BoxConstraints(0, 400, 0, 400))
-
-        # 100 items / 3 cols = 34 rows
-        total_rows = (100 + 3 - 1) // 3
-        expected_total = total_rows * 40
-        expected_max = max(0, expected_total - 400)
-        assert gv.max_scroll == expected_max
 
 
 # ============================================================
@@ -301,90 +103,205 @@ class TestVirtualTable:
 
 
 # ============================================================
-# VirtualTree
+# VirtualScrollContainer 基类测试（通过 VirtualTable）
 # ============================================================
-class TestVirtualTree:
+class TestVirtualScrollContainerBase:
 
-    def test_flatten_visible_nodes(self):
-        nodes = [
-            TreeNode("根1", children=[
-                TreeNode("子1-1"),
-                TreeNode("子1-2", children=[
-                    TreeNode("孙1-2-1"),
-                ]),
-            ]),
-            TreeNode("根2"),
+    def test_default_scroll_state(self):
+        """基类默认滚动状态应为零。"""
+        columns = [TableColumn(key="name", title="姓名", width=120)]
+        table = VirtualTable(columns=columns, data=[], scrollbar_mode="never")
+        assert table.scroll_offset == 0
+        assert table.max_scroll == 0
+
+    def test_physics_property(self):
+        """physics 属性应可读写。"""
+        columns = [TableColumn(key="name", title="姓名", width=120)]
+        table = VirtualTable(
+            columns=columns, data=[{"name": "a"}],
+            physics=ScrollPhysics.CLAMPING,
+            scrollbar_mode="never",
+        )
+        assert table.physics == ScrollPhysics.CLAMPING
+        table.physics = "clamping"
+        assert table.physics == ScrollPhysics.CLAMPING
+
+    def test_scrollbar_mode_property(self):
+        """scrollbar_mode 属性应可读写。"""
+        columns = [TableColumn(key="name", title="姓名", width=120)]
+        table = VirtualTable(
+            columns=columns, data=[{"name": "a"}],
+            scrollbar_mode=ScrollbarMode.THUMB_ONLY,
+        )
+        assert table.scrollbar_mode == ScrollbarMode.THUMB_ONLY
+        table.scrollbar_mode = "never"
+        assert table.scrollbar_mode == ScrollbarMode.NEVER
+
+    def test_clamp_scroll_offset(self):
+        """CLAMPING 模式下 scroll_offset 应被限制在 [0, max_scroll]。"""
+        columns = [TableColumn(key="name", title="姓名", width=120)]
+        data = [{"name": f"用户{i}"} for i in range(100)]
+        table = VirtualTable(
+            columns=columns, data=data,
+            physics=ScrollPhysics.CLAMPING,
+            scrollbar_mode="never",
+        )
+        table.layout(BoxConstraints(0, 400, 0, 400))
+        table.scroll_offset = 99999
+        table._clamp_scroll_offset()
+        assert table.scroll_offset == table.max_scroll
+
+    def test_scrollbar_created_by_default(self):
+        """默认 scrollbar_mode=THUMB_ONLY 时应创建 scrollbar。"""
+        columns = [TableColumn(key="name", title="姓名", width=120)]
+        table = VirtualTable(columns=columns, data=[{"name": "a"}])
+        assert table.scrollbar is not None
+
+    def test_no_scrollbar_when_never(self):
+        """scrollbar_mode=NEVER 时不应创建 scrollbar。"""
+        columns = [TableColumn(key="name", title="姓名", width=120)]
+        table = VirtualTable(
+            columns=columns, data=[{"name": "a"}],
+            scrollbar_mode="never",
+        )
+        assert table.scrollbar is None
+
+    def test_inheritance_chain(self):
+        """VirtualTable 应继承 _VirtualScrollContainer。"""
+        from tiny_gui.ui.layouts._virtual_scroll_container import _VirtualScrollContainer
+        assert issubclass(VirtualTable, _VirtualScrollContainer)
+
+
+# ============================================================
+# VirtualTable 优化测试
+# ============================================================
+class TestVirtualTableOptimizations:
+
+    def test_visible_row_range(self):
+        """可见行范围应正确计算。"""
+        columns = [TableColumn(key="name", title="姓名", width=120)]
+        data = [{"name": f"用户{i}"} for i in range(1000)]
+        table = VirtualTable(columns=columns, data=data, scrollbar_mode="never")
+        table.layout(BoxConstraints(0, 400, 0, 400))
+
+        start, end = table._get_visible_row_range()
+        assert start >= 0
+        assert end < 1000
+        assert end > start
+
+    def test_visible_row_range_with_scroll(self):
+        """滚动后可见行范围应偏移。"""
+        columns = [TableColumn(key="name", title="姓名", width=120)]
+        data = [{"name": f"用户{i}"} for i in range(1000)]
+        table = VirtualTable(columns=columns, data=data, scrollbar_mode="never")
+        table.layout(BoxConstraints(0, 400, 0, 400))
+
+        start1, end1 = table._get_visible_row_range()
+        table.scroll_offset = 2000
+        table.layout(BoxConstraints(0, 400, 0, 400))
+        start2, end2 = table._get_visible_row_range()
+
+        assert start2 > start1
+
+    def test_row_builder_lazy(self):
+        """row_builder 模式应延迟构建数据。"""
+        build_count = 0
+        columns = [TableColumn(key="name", title="姓名", width=120)]
+
+        def builder(i):
+            nonlocal build_count
+            build_count += 1
+            return {"name": f"用户{i}"}
+
+        table = VirtualTable(
+            columns=columns,
+            row_count=10000,
+            row_builder=builder,
+            scrollbar_mode="never",
+        )
+        table.layout(BoxConstraints(0, 400, 0, 400))
+
+        # row_builder 仅在渲染可见行时调用，不应调用 10000 次
+        assert build_count < 10000
+
+    def test_data_change_resets_scroll(self):
+        """data 变化应重置滚动偏移。"""
+        columns = [TableColumn(key="name", title="姓名", width=120)]
+        data = [{"name": f"用户{i}"} for i in range(100)]
+        table = VirtualTable(columns=columns, data=data, scrollbar_mode="never")
+        table.layout(BoxConstraints(0, 400, 0, 400))
+
+        table.scroll_offset = 500
+        table.data = [{"name": f"新用户{i}"} for i in range(50)]
+        assert table.scroll_offset == 0
+
+    def test_col_widths_calculation(self):
+        """列宽应正确计算。"""
+        columns = [
+            TableColumn(key="a", title="A", width=100),
+            TableColumn(key="b", title="B", width=200),
+            TableColumn(key="c", title="C"),  # 未指定宽度
         ]
-        tree = VirtualTree(nodes=nodes, scrollbar_mode="never")
+        table = VirtualTable(columns=columns, data=[{"a": "1", "b": "2", "c": "3"}], scrollbar_mode="never")
+        table.layout(BoxConstraints(0, 600, 0, 400))
 
-        visible = tree._flatten_visible_nodes()
-        assert len(visible) == 2
-        assert visible[0][0].label == "根1"
-        assert visible[1][0].label == "根2"
+        widths = table._get_col_widths(600)
+        assert widths[0] == 100
+        assert widths[1] == 200
+        assert widths[2] > 0  # 自动分配
 
-    def test_flatten_with_expanded(self):
-        nodes = [
-            TreeNode("根1", children=[
-                TreeNode("子1-1"),
-                TreeNode("子1-2"),
-            ]),
-            TreeNode("根2"),
-        ]
-        nodes[0].expanded = True
-        tree = VirtualTree(nodes=nodes, scrollbar_mode="never")
+    def test_get_row_data_with_builder(self):
+        """row_builder 应正确返回行数据。"""
+        columns = [TableColumn(key="name", title="姓名", width=120)]
+        table = VirtualTable(
+            columns=columns,
+            row_count=10,
+            row_builder=lambda i: {"name": f"用户{i}"},
+            scrollbar_mode="never",
+        )
+        assert table._get_row_data(0) == {"name": "用户0"}
+        assert table._get_row_data(9) == {"name": "用户9"}
+        # row_builder 模式下不检查边界，始终返回构建结果
+        assert table._get_row_data(10) == {"name": "用户10"}
 
-        visible = tree._flatten_visible_nodes()
-        assert len(visible) == 4
-        assert visible[0][0].label == "根1"
-        assert visible[1][0].label == "子1-1"
-        assert visible[1][1] == 1
-        assert visible[2][0].label == "子1-2"
-        assert visible[2][1] == 1
 
-    def test_max_scroll(self):
-        nodes = [TreeNode(f"节点{i}") for i in range(100)]
-        tree = VirtualTree(nodes=nodes, scrollbar_mode="never")
-        tree.layout(BoxConstraints(0, 200, 0, 200))
+# ============================================================
+# 滚轮滚动连续性测试（通过 VirtualTable）
+# ============================================================
+class TestMouseWheelScrolling:
 
-        expected_total = 100 * tree._row_height
-        expected_max = max(0, expected_total - 200)
-        assert tree.max_scroll == expected_max
+    def test_fixed_height_scroll_to_end(self):
+        """固定行高模式下，连续滚轮滚动应能到达底部。"""
+        columns = [TableColumn(key="name", title="姓名", width=120)]
+        data = [{"name": f"用户{i}"} for i in range(100)]
+        table = VirtualTable(
+            columns=columns, data=data,
+            physics=ScrollPhysics.CLAMPING,
+            scrollbar_mode="never",
+        )
+        table.layout(BoxConstraints(0, 400, 0, 400))
 
-    def test_scroll_offset_clamped(self):
-        nodes = [TreeNode(f"节点{i}") for i in range(100)]
-        tree = VirtualTree(nodes=nodes, scrollbar_mode="never")
-        tree.layout(BoxConstraints(0, 200, 0, 200))
+        # 模拟连续滚轮滚动
+        for _ in range(200):
+            table.scroll_offset += 40
+            if table.scroll_offset > table.max_scroll:
+                table.scroll_offset = table.max_scroll
+            table.layout(BoxConstraints(0, 400, 0, 400))
 
-        tree.scroll_offset = 99999
-        tree.layout(BoxConstraints(0, 200, 0, 200))
-        assert tree.scroll_offset <= tree.max_scroll
+        assert table.scroll_offset == table.max_scroll
+        assert table.max_scroll > 0
 
-    def test_nodes_setter_resets_scroll(self):
-        nodes = [TreeNode(f"节点{i}") for i in range(100)]
-        tree = VirtualTree(nodes=nodes, scrollbar_mode="never")
-        tree.layout(BoxConstraints(0, 200, 0, 200))
+    def test_scroll_offset_never_negative(self):
+        """向上滚动时 scroll_offset 不应为负。"""
+        columns = [TableColumn(key="name", title="姓名", width=120)]
+        data = [{"name": f"用户{i}"} for i in range(100)]
+        table = VirtualTable(
+            columns=columns, data=data,
+            physics=ScrollPhysics.CLAMPING,
+            scrollbar_mode="never",
+        )
+        table.layout(BoxConstraints(0, 400, 0, 400))
 
-        tree.scroll_offset = 500
-        tree.nodes = [TreeNode(f"新节点{i}") for i in range(50)]
-        assert tree.scroll_offset == 0
-
-    def test_empty_nodes(self):
-        tree = VirtualTree(nodes=[], scrollbar_mode="never")
-        tree.layout(BoxConstraints(0, 200, 0, 200))
-
-        assert tree.max_scroll == 0
-
-    def test_expand_changes_total_height(self):
-        root = TreeNode("根", children=[
-            TreeNode("子1"),
-            TreeNode("子2"),
-        ])
-        tree = VirtualTree(nodes=[root], scrollbar_mode="never")
-        tree.layout(BoxConstraints(0, 200, 0, 200))
-
-        height_collapsed = len(tree._flatten_visible_nodes()) * tree._row_height
-        assert height_collapsed == tree._row_height
-
-        root.expanded = True
-        height_expanded = len(tree._flatten_visible_nodes()) * tree._row_height
-        assert height_expanded == tree._row_height * 3
+        table.scroll_offset = -1000
+        table._clamp_scroll_offset()
+        assert table.scroll_offset == 0

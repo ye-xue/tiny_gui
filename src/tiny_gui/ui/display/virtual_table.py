@@ -27,12 +27,13 @@ from ...platform.events import EventType
 from ...platform.cursor import CursorType
 from ...theme import DesignTokens
 from ..enums import TableColumnAlign, SortOrder, ScrollbarMode
-from ..display.table import TableColumn
+from ..layouts._virtual_scroll_container import _VirtualScrollContainer
+from .table import TableColumn
 
 logger = logging.getLogger('tiny_gui')
 
 
-class VirtualTable(Component):
+class VirtualTable(_VirtualScrollContainer):
     """虚拟滚动数据表格组件
 
     仅渲染可见行，适用于大数据量场景。
@@ -102,16 +103,6 @@ class VirtualTable(Component):
         self.request_repaint()
 
     @property
-    def scrollbar_mode(self) -> ScrollbarMode:
-        return self._scrollbar_mode
-
-    @scrollbar_mode.setter
-    def scrollbar_mode(self, value: Union[ScrollbarMode, str]):
-        self._scrollbar_mode = self.convert_enum(value, ScrollbarMode)
-        if self.scrollbar:
-            self.scrollbar.mode = self._scrollbar_mode
-
-    @property
     def columns(self) -> List:
         return self._columns
 
@@ -170,14 +161,14 @@ class VirtualTable(Component):
         self._hovered_row = -1
         self._sort_key = None
         self._sort_order = 'asc'
-        self.scroll_offset = 0
-        self.max_scroll = 0
-        self._content_size = 0
 
-        super().__init__(**kwargs)
+        super().__init__(
+            scrollbar_mode=scrollbar_mode,
+            scroll_direction='vertical',
+            overscan_count=2,
+            **kwargs
+        )
 
-        self._scrollbar_mode = self.convert_enum(scrollbar_mode, ScrollbarMode)
-        self.scrollbar = None
         self.columns = columns or []
 
         # 两种数据模式：data 列表 或 row_count + row_builder
@@ -201,19 +192,9 @@ class VirtualTable(Component):
         self._on_row_click = on_row_click
         self._on_sort = on_sort
 
-        if self._scrollbar_mode != ScrollbarMode.NEVER:
-            from ..layouts.scrollbar import Scrollbar
-            self.scrollbar = Scrollbar(
-                orientation='vertical',
-                mode=self._scrollbar_mode,
-                on_scroll=self._on_scrollbar_scroll
-            )
-            self.add_child(self.scrollbar)
-
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
-        self.on(EventType.MOUSE_WHEEL, self._handle_mouse_wheel_event)
 
     def _get_row_data(self, index: int) -> Optional[Dict]:
         """获取指定行的数据"""
@@ -326,14 +307,7 @@ class VirtualTable(Component):
             if delta != 0:
                 scroll_distance = int(delta / 120 * 40)
                 self.scroll_offset -= scroll_distance
-                self.scroll_offset = max(0, min(self.scroll_offset, self.max_scroll))
-
-                if self.scrollbar:
-                    viewport_size = self.height - self._header_height
-                    self.scrollbar.update_scroll_state(
-                        self.scroll_offset, self.max_scroll, viewport_size, self._content_size)
-                    self.scrollbar.notify_scroll_active()
-
+                # 不在这里 clamp，由 layout 统一处理
                 self.request_layout()
                 self.request_repaint()
                 event.stop_propagation()
@@ -511,19 +485,6 @@ class VirtualTable(Component):
                 return result
 
         return self
-
-    def _handle_mouse_wheel_event(self, event):
-        from ...platform.events import MouseEventType
-
-        if not isinstance(event, MouseEventType):
-            return
-
-        mouse_data = event.get_data()
-        if not mouse_data:
-            return
-
-        if self.hit_test(mouse_data.x, mouse_data.y):
-            self._handle_mouse_wheel(event)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()

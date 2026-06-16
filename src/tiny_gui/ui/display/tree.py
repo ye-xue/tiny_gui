@@ -1,7 +1,6 @@
 """
 Tree 树形控件组件
 用于展示层级结构数据
-虚拟滚动请使用 VirtualTree
 """
 
 from typing import Optional, Callable, List, Tuple, Union, Any
@@ -36,8 +35,6 @@ class Tree(Component):
     - 支持禁用节点
     - 支持点击事件
     - 支持滚动条
-
-    虚拟滚动请使用 VirtualTree。
     """
 
     @property
