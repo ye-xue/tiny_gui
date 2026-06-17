@@ -298,6 +298,52 @@ class TableColumnAlign(Enum):
     RIGHT = 'right'
 
 
+# ==================== 表格单元格类型枚举 ====================
+
+class TableCellType(Enum):
+    """表格单元格类型枚举"""
+    TEXT = 'text'
+    LINK = 'link'
+    PROGRESS = 'progress'
+    CHECKBOX = 'checkbox'
+    RADIO = 'radio'           # 单选
+    SEQUENCE = 'sequence'     # 序号
+    IMAGE = 'image'           # 图片
+
+
+# ==================== 表格列宽模式枚举 ====================
+
+class TableWidthMode(Enum):
+    """表格列宽模式枚举（容器级）"""
+    FIXED = 'fixed'           # 按指定宽度，剩余均分
+    ADAPTIVE = 'adaptive'     # 适应容器宽度，按比例分配
+    AUTO = 'auto'             # 按内容自动计算宽度
+
+
+class TableColumnWidthMode(Enum):
+    """单列宽度模式枚举（参考 VTable）
+
+    - FIXED: 使用 width 指定的固定值（默认）
+    - AUTO: 按内容自适应（受 min_width/max_width 约束）
+    - MIN: 最小宽度，剩余空间由该列吸收（width 作为最小值）
+    - MAX: 最大宽度，按内容计算但不超过 width
+    """
+    FIXED = 'fixed'
+    AUTO = 'auto'
+    MIN = 'min'
+    MAX = 'max'
+
+
+# ==================== 表格选择模式枚举 ====================
+
+class TableSelectMode(Enum):
+    """表格选择模式枚举"""
+    NONE = 'none'             # 不可选择
+    CELL = 'cell'             # 单元格选择
+    ROW = 'row'               # 行选择
+    MULTI_ROW = 'multi_row'   # 多行选择
+
+
 # ==================== 通知位置枚举 ====================
 
 class NotificationPosition(Enum):

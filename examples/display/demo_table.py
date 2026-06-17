@@ -1,10 +1,10 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """
-Table 数据表格组件完整功能演示
-展示基础表格、斑马纹、排序、行点击等效果
+VirtualTable 入门演示
+展示基础表格、斑马纹、边框等效果
 """
-from tiny_gui.ui import Window, Column, Row, Text, Table, TableColumn, SizedBox, Divider, ListView
+from tiny_gui.ui import Window, Column, Row, Text, VirtualTable, TableColumn, SizedBox, Divider, ListView
 from tiny_gui.ui.enums import TableColumnAlign
 
 
@@ -38,44 +38,44 @@ def create_demo_window():
 
     content = Column(
         children=[
-            Text(text="Table 数据表格组件完整演示", font_size=24, bold=True),
+            Text(text="VirtualTable 入门演示", font_size=24, bold=True),
             SizedBox(height=5),
-            Text(text="展示基础表格、斑马纹、排序、行点击等效果", type="info", font_size=14),
+            Text(text="展示基础表格、斑马纹、排序等效果（使用 VirtualTable）", type="info", font_size=14),
             SizedBox(height=30),
 
             Text(text="1  基础表格", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="展示行列结构的数据", type="info", font_size=12),
             SizedBox(height=15),
-            Table(columns=columns, data=data),
+            VirtualTable(columns=columns, data=data, row_height=36, header_height=40),
             SizedBox(height=30),
 
             Text(text="2  斑马纹表格", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="stripe=True 启用斑马纹", type="info", font_size=12),
             SizedBox(height=15),
-            Table(columns=columns, data=data, stripe=True),
+            VirtualTable(columns=columns, data=data, stripe=True, row_height=36, header_height=40),
             SizedBox(height=30),
 
             Text(text="3  带边框表格", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="border=True 显示单元格边框", type="info", font_size=12),
             SizedBox(height=15),
-            Table(columns=columns, data=data, border=True),
+            VirtualTable(columns=columns, data=data, border=True, row_height=36, header_height=40),
             SizedBox(height=30),
 
             Text(text="4  大数据量表格（虚拟滚动）", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="支持虚拟滚动，高效渲染大量数据", type="info", font_size=12),
             SizedBox(height=15),
-            Table(columns=columns, data=more_data, stripe=True, border=True, height=220),
+            VirtualTable(columns=columns, data=more_data, stripe=True, border=True, row_height=36, header_height=40),
             SizedBox(height=30),
         ],
         spacing=10
     )
 
     window = Window(
-        title="Table 数据表格组件完整演示",
+        title="VirtualTable 入门演示",
         width=800,
         height=900,
         children=[
@@ -87,7 +87,7 @@ def create_demo_window():
 
 if __name__ == "__main__":
     print("=" * 70)
-    print("Table 数据表格组件完整演示")
+    print("VirtualTable 入门演示")
     print("=" * 70)
     print()
     print("演示内容：")

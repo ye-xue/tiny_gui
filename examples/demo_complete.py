@@ -18,7 +18,7 @@ from tiny_gui.core import Router
 from tiny_gui.ui import (
     Window, Column, Row, Text, Button, Container,
     SizedBox, Divider, RouterView, Menu, Console,
-    Card, Tag, Progress, Table, TableColumn,
+    Card, Tag, Progress, TableColumn, VirtualTable,
     Switch, Slider, Select, SelectOption, Input,
     ListView, Padding, Expanded,
     Timeline, TimelineItem,
@@ -432,7 +432,7 @@ class UsersPage(Column):
                             ],
                         ),
                         SizedBox(height=16),
-                        Table(
+                        VirtualTable(
                             columns=[
                                 TableColumn(key="id", title="ID", width=50),
                                 TableColumn(key="name", title="姓名", width=100),
@@ -452,7 +452,8 @@ class UsersPage(Column):
                                 }
                                 for u in self._users
                             ],
-                            height=220,
+                            row_height=36,
+                            header_height=40,
                         ),
                     ],
                     spacing=0,

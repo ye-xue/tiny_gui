@@ -17,7 +17,7 @@ from .badge import Badge
 from .avatar import Avatar
 from .card import Card
 from .collapse import Collapse, CollapseItem
-from .table import Table, TableColumn
+from .table import TableColumn
 from .timeline import Timeline, TimelineItem
 from .tree import Tree, TreeNode
 from .carousel import Carousel
@@ -41,7 +41,6 @@ __all__ = [
     'Card',
     'Collapse',
     'CollapseItem',
-    'Table',
     'TableColumn',
     'Timeline',
     'TimelineItem',

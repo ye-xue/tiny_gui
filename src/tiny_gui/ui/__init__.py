@@ -24,7 +24,8 @@ from .enums import (
     DialogType, CheckState, SliderStyle,
     DrawerDirection, StepsDirection, ImageFit,
     TooltipPosition, PopoverPosition,
-    MenuMode, TriggerMode, TableColumnAlign, NotificationPosition, SortOrder,
+    MenuMode, TriggerMode, TableColumnAlign, TableCellType, TableWidthMode, TableColumnWidthMode, TableSelectMode,
+    NotificationPosition, SortOrder,
 )
 from .layouts import (
     Column, Row, SizedBox, Container, ListView, ScrollController,
@@ -38,7 +39,7 @@ from .form import (
 from .display import (
     Button, Text, Divider, Progress,
     Image, Tag, Badge, Avatar, Card, Collapse, CollapseItem,
-    Table, TableColumn,
+    TableColumn,
     Timeline, TimelineItem, Tree, TreeNode, Carousel,
     Icon, Svg,
     FadeTransition, ScaleTransition, SlideTransition,
@@ -83,7 +84,8 @@ __all__ = [
     'DialogType', 'CheckState', 'SliderStyle',
     'DrawerDirection', 'StepsDirection', 'ImageFit',
     'TooltipPosition', 'PopoverPosition',
-    'MenuMode', 'TriggerMode', 'TableColumnAlign', 'NotificationPosition', 'SortOrder',
+    'MenuMode', 'TriggerMode', 'TableColumnAlign', 'TableCellType', 'TableWidthMode', 'TableColumnWidthMode', 'TableSelectMode',
+    'NotificationPosition', 'SortOrder',
 
     # 表单组件
     'Input', 'TextField',

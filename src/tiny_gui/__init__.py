@@ -38,7 +38,7 @@ from .ui import (
 
     Button, Text, Divider, Progress,
     Image, Tag, Badge, Avatar, Card, Collapse, CollapseItem,
-    Table, TableColumn,
+    TableColumn, VirtualTable,
     Timeline, TimelineItem, Tree, TreeNode, Carousel,
     Icon, Svg,
     FadeTransition, ScaleTransition, SlideTransition,
@@ -76,7 +76,7 @@ from .ui import (
     DialogType, CheckState, SliderStyle,
     DrawerDirection, StepsDirection, ImageFit,
     TooltipPosition, PopoverPosition,
-    MenuMode, TriggerMode, TableColumnAlign, NotificationPosition, SortOrder,
+    MenuMode, TriggerMode, TableColumnAlign, TableCellType, TableWidthMode, TableSelectMode, NotificationPosition, SortOrder,
 )
 
 from .theme import DesignTokens, toggle_dark_mode, get_current_theme
@@ -130,7 +130,7 @@ __all__ = [
     # 展示组件
     'Button', 'Text', 'Divider', 'Progress',
     'Image', 'Tag', 'Badge', 'Avatar', 'Card', 'Collapse', 'CollapseItem',
-    'Table', 'TableColumn',
+    'TableColumn', 'VirtualTable',
     'Timeline', 'TimelineItem', 'Tree', 'TreeNode', 'Carousel',
     'Icon', 'Svg',
     'FadeTransition', 'ScaleTransition', 'SlideTransition',
@@ -178,7 +178,7 @@ __all__ = [
     'DialogType', 'CheckState', 'SliderStyle',
     'DrawerDirection', 'StepsDirection', 'ImageFit',
     'TooltipPosition', 'PopoverPosition',
-    'MenuMode', 'TriggerMode', 'TableColumnAlign', 'NotificationPosition', 'SortOrder',
+    'MenuMode', 'TriggerMode', 'TableColumnAlign', 'TableCellType', 'TableWidthMode', 'TableSelectMode', 'NotificationPosition', 'SortOrder',
 
     # 主题
     'DesignTokens', 'toggle_dark_mode', 'get_current_theme',

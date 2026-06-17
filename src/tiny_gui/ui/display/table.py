@@ -1,20 +1,29 @@
 """
-Table 数据表格组件
-用于展示行列结构的数据
-虚拟滚动请使用 VirtualTable
+TableColumn 列定义组件
+用于 VirtualTable 的列配置
 """
 
 from typing import Optional, Callable, List, Tuple, Union, Any, Dict
-from ..core import Component, BoxConstraints
-from ...platform.rendering import IGraphicsContext, Rect, Color, Font
-from ...platform.events import Event, EventType
-from ...platform.cursor import CursorType
-from ...theme import DesignTokens
-from ..enums import ComponentType, TableColumnAlign, SortOrder, ScrollbarMode
+from ..core import Component
+from ..enums import TableColumnAlign, TableColumnWidthMode
 
 
 class TableColumn:
     """表格列定义
+
+    参考 VTable 列配置，支持：
+    - 列宽模式 width_mode: fixed/auto/min/max（结合 width/min_width/max_width）
+    - 排序 sortable: True/False（三态切换：asc → desc → 取消）
+    - 单元格类型 cell_type: text/link/progress/checkbox/radio/sequence/image
+    - 内容格式化 field_format: (value, row_data, row_idx) -> str
+    - 自定义样式 custom_style: (value, row_data, row_idx) -> dict（颜色/对齐等）
+    - 自定义渲染 custom_render: (value, row_data, row_idx) -> Component|str|dict
+    - 列宽手动调整 resizeable: True/False
+    - 列可见性 visible: True/False（运行时切换）
+    - 单元格编辑 editable: True/False + editor: text/number/select/date + validator
+    - 列筛选 filterable: True/False + filter_options + filter_func
+    - 列拖拽排序 draggable: True/False
+    - 条件格式化 conditional_format: 数据条/色阶/图标集
     """
 
     def __init__(
@@ -22,14 +31,76 @@ class TableColumn:
         key: str,
         title: str,
         width: float = None,
+        width_mode: Union[TableColumnWidthMode, str] = TableColumnWidthMode.FIXED,
+        min_width: float = None,
+        max_width: float = None,
         align: Union[TableColumnAlign, str] = TableColumnAlign.LEFT,
-        sortable: bool = False,
+        sortable: Union[bool, Callable] = False,
+        cell_type: Union['TableCellType', str] = None,
+        cell_format: Callable[[Any], str] = None,
+        field_format: Callable[[Any, Dict, int], str] = None,
+        custom_style: Callable[[Any, Dict, int], Dict] = None,
+        custom_render: Callable[[Any, Dict, int], 'Component'] = None,
+        resizeable: bool = True,
+        visible: bool = True,
+        editable: bool = False,
+        editor: str = 'text',
+        validator: Callable[[Any, Dict, int], Union[bool, str]] = None,
+        filterable: bool = False,
+        filter_options: List = None,
+        filter_func: Callable[[Any, Any], bool] = None,
+        draggable: bool = False,
+        conditional_format: Dict = None,
     ):
+        """
+        Args:
+            key: 字段名
+            title: 列标题
+            width: 列宽
+            width_mode: 列宽模式 fixed/auto/min/max
+            min_width: 最小宽度约束
+            max_width: 最大宽度约束
+            align: 对齐方式 left/center/right
+            sortable: 是否可排序
+            cell_type: 单元格类型 text/link/progress/checkbox/radio/sequence/image
+            cell_format: 单元格内容格式化 (value) -> str
+            field_format: 字段格式化 (value, row_data, row_idx) -> str
+            custom_style: 自定义样式，返回 dict
+            custom_render: 自定义渲染，返回 Component 实例
+            resizeable: 是否允许手动调整列宽
+            visible: 列是否可见
+            editable: 单元格是否可编辑
+            editor: 编辑器类型 text/number/select/date
+            validator: 校验函数
+            filterable: 是否可筛选
+            filter_options: 筛选选项列表
+            filter_func: 自定义筛选函数
+            draggable: 是否允许拖拽列标题
+            conditional_format: 条件格式化配置
+        """
         self.key = key
         self.title = title
         self.width = width
+        self.width_mode = width_mode
+        self.min_width = min_width
+        self.max_width = max_width
         self.align = align
         self.sortable = sortable
+        self.cell_type = cell_type
+        self.cell_format = cell_format
+        self.field_format = field_format
+        self.custom_style = custom_style
+        self.custom_render = custom_render
+        self.resizeable = resizeable
+        self.visible = visible
+        self.editable = editable
+        self.editor = editor
+        self.validator = validator
+        self.filterable = filterable
+        self.filter_options = filter_options
+        self.filter_func = filter_func
+        self.draggable = draggable
+        self.conditional_format = conditional_format
 
     @property
     def align(self) -> TableColumnAlign:
@@ -39,420 +110,34 @@ class TableColumn:
     def align(self, value):
         self._align = Component.convert_enum(value, TableColumnAlign)
 
+    @property
+    def width_mode(self) -> TableColumnWidthMode:
+        return self._width_mode
 
-class Table(Component):
-    """数据表格组件
-
-    特性：
-    - 支持自定义列定义
-    - 支持斑马纹
-    - 支持边框
-    - 支持行悬停高亮
-    - 支持行点击事件
-    - 支持固定表头
-    - 支持排序列标识
-    - 支持滚动条
-
-    虚拟滚动请使用 VirtualTable。
-
-    用法：
-        columns = [
-            TableColumn(key="name", title="姓名", width=120),
-            TableColumn(key="age", title="年龄", width=80, align="center"),
-        ]
-        data = [
-            {"name": "张三", "age": 25},
-            {"name": "李四", "age": 30},
-        ]
-        Table(columns=columns, data=data)
-    """
+    @width_mode.setter
+    def width_mode(self, value):
+        self._width_mode = Component.convert_enum(value, TableColumnWidthMode)
 
     @property
-    def data(self) -> List[Dict]:
-        return self._data
+    def cell_type(self):
+        return self._cell_type
 
-    @data.setter
-    def data(self, value: List[Dict]):
-        self._data = value or []
-        self.scroll_offset = 0
-        self.request_layout()
-
-    @property
-    def stripe(self) -> bool:
-        return self._stripe
-
-    @stripe.setter
-    def stripe(self, value: bool):
-        self._stripe = value
-        self.request_repaint()
-
-    @property
-    def border(self) -> bool:
-        return self._border
-
-    @border.setter
-    def border(self, value: bool):
-        self._border = value
-        self.request_repaint()
-
-    @property
-    def scrollbar_mode(self) -> ScrollbarMode:
-        return self._scrollbar_mode
-
-    @scrollbar_mode.setter
-    def scrollbar_mode(self, value: Union[ScrollbarMode, str]):
-        self._scrollbar_mode = self.convert_enum(value, ScrollbarMode)
-        if self.scrollbar:
-            self.scrollbar.mode = self._scrollbar_mode
-
-    @property
-    def columns(self) -> List:
-        return self._columns
-
-    @columns.setter
-    def columns(self, value):
-        self._columns = value or []
-        self.request_layout()
-
-    @property
-    def row_height(self) -> float:
-        return self._row_height
-
-    @row_height.setter
-    def row_height(self, value: float):
-        self._row_height = value
-        self.request_layout()
-
-    @property
-    def header_height(self) -> float:
-        return self._header_height
-
-    @header_height.setter
-    def header_height(self, value: float):
-        self._header_height = value
-        self.request_layout()
-
-    def __init__(
-        self,
-        columns: List[TableColumn] = None,
-        data: List[Dict] = None,
-        stripe: bool = True,
-        border: bool = True,
-        row_height: float = 40,
-        header_height: float = 44,
-        on_row_click: Callable[[int, Dict], None] = None,
-        on_sort: Callable[[str, str], None] = None,
-        scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
-        **kwargs
-    ):
-        self._hovered_row = -1
-        self._sort_key = None
-        self._sort_order = 'asc'
-        self.scroll_offset = 0
-        self.max_scroll = 0
-        self._content_size = 0
-
-        super().__init__(**kwargs)
-
-        self._scrollbar_mode = self.convert_enum(scrollbar_mode, ScrollbarMode)
-        self.scrollbar = None
-        self.columns = columns or []
-        self.data = data
-        self.stripe = stripe
-        self.border = border
-        self.row_height = row_height
-        self.header_height = header_height
-        self._on_row_click = on_row_click
-        self._on_sort = on_sort
-        if self._scrollbar_mode != ScrollbarMode.NEVER:
-            from ..layouts.scrollbar import Scrollbar
-            self.scrollbar = Scrollbar(
-                orientation='vertical',
-                mode=self._scrollbar_mode,
-                on_scroll=self._on_scrollbar_scroll
-            )
-            self.add_child(self.scrollbar)
-
-        self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
-        self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
-        self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
-        self.on(EventType.MOUSE_WHEEL, self._handle_mouse_wheel_event)
-
-    def _get_col_widths(self, available_width: float) -> List[float]:
-        widths = []
-        remaining = available_width
-        unspecified = 0
-        for col in self._columns:
-            if col.width is not None:
-                widths.append(col.width)
-                remaining -= col.width
-            else:
-                widths.append(None)
-                unspecified += 1
-        if unspecified > 0:
-            avg = max(remaining / unspecified, 60)
-            widths = [w if w is not None else avg for w in widths]
-        return widths
-
-    def _handle_mouse_move(self, event):
-        if not hasattr(event, 'mouse') or not event.mouse:
-            return
-        abs_x, abs_y = self.get_absolute_position()
-        local_y = event.mouse.y - abs_y
-
-        if local_y < self._header_height:
-            if self._hovered_row != -1:
-                self._hovered_row = -1
-                self.request_repaint()
-            return
-
-        row_idx = int((local_y - self._header_height + self.scroll_offset) / self._row_height)
-        if 0 <= row_idx < len(self._data):
-            if self._hovered_row != row_idx:
-                self._hovered_row = row_idx
-                self.set_cursor(CursorType.HAND)
-                self.request_repaint()
+    @cell_type.setter
+    def cell_type(self, value):
+        if value is None:
+            from ..enums import TableCellType
+            self._cell_type = TableCellType.TEXT
         else:
-            if self._hovered_row != -1:
-                self._hovered_row = -1
-                self.set_cursor(CursorType.ARROW)
-                self.request_repaint()
+            from ..enums import TableCellType
+            self._cell_type = Component.convert_enum(value, TableCellType)
 
-    def _handle_mouse_leave(self, event):
-        if self._hovered_row != -1:
-            self._hovered_row = -1
-            self.set_cursor(CursorType.ARROW)
-            self.request_repaint()
-
-    def _handle_mouse_down(self, event):
-        if not hasattr(event, 'mouse') or not event.mouse:
-            return
-        abs_x, abs_y = self.get_absolute_position()
-        local_y = event.mouse.y - abs_y
-        local_x = event.mouse.x - abs_x
-
-        if local_y < self._header_height:
-            col_widths = self._get_col_widths(self.width)
-            cx = 0
-            for i, col in enumerate(self._columns):
-                if col.sortable and cx <= local_x < cx + col_widths[i]:
-                    if self._sort_key == col.key:
-                        self._sort_order = 'desc' if self._sort_order == 'asc' else 'asc'
-                    else:
-                        self._sort_key = col.key
-                        self._sort_order = 'asc'
-                    if self._on_sort:
-                        self._on_sort(col.key, self._sort_order)
-                    self.request_repaint()
-                    break
-                cx += col_widths[i]
-            return
-
-        row_idx = int((local_y - self._header_height + self.scroll_offset) / self._row_height)
-        if 0 <= row_idx < len(self._data) and self._on_row_click:
-            self._on_row_click(row_idx, self._data[row_idx])
-
-    def _handle_mouse_wheel(self, event):
-        if hasattr(event, 'mouse') and event.mouse:
-            delta = event.mouse.wheel_delta if hasattr(event.mouse, 'wheel_delta') else 0
-            if delta != 0:
-                scroll_distance = int(delta / 120 * 40)
-                self.scroll_offset -= scroll_distance
-                self.scroll_offset = max(0, min(self.scroll_offset, self.max_scroll))
-
-                if self.scrollbar:
-                    viewport_size = self.height - self._header_height
-                    self.scrollbar.update_scroll_state(
-                        self.scroll_offset, self.max_scroll, viewport_size, self._content_size)
-                    self.scrollbar.notify_scroll_active()
-
-                self.request_layout()
-                self.request_repaint()
-                event.stop_propagation()
-                return True
-        return False
-
-    def _on_scrollbar_scroll(self, offset: int):
-        self.scroll_offset = offset
-        if self.scrollbar:
-            self.scrollbar.notify_scroll_active()
-        self.request_layout()
-        self.request_repaint()
-
-    def get_preferred_size(self) -> Tuple[float, float]:
-        h = self._header_height + len(self._data) * self._row_height
-        w = sum(c.width or 120 for c in self._columns)
-        return (max(w, 200), h)
-
-    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        pref_w, pref_h = self.get_preferred_size()
-
-        scrollbar_width = 0
-        if self.scrollbar:
-            scrollbar_width = self.scrollbar.fixed_size
-
-        self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
-        self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
-
-        body_height = len(self._data) * self._row_height
-        self._content_size = body_height
-        viewport_body_height = self.height - self._header_height
-        self.max_scroll = max(0, body_height - viewport_body_height)
-        self.scroll_offset = max(0, min(self.scroll_offset, self.max_scroll))
-
-        if self.scrollbar:
-            self.scrollbar.update_scroll_state(
-                self.scroll_offset, self.max_scroll, viewport_body_height, body_height)
-            self.scrollbar.set_bounds_internal(
-                self.width - scrollbar_width, self._header_height, scrollbar_width, viewport_body_height)
-
-        return (self.width, self.height)
-
-    def render(self, context: IGraphicsContext):
-        col_widths = self._get_col_widths(self.width)
-        self._render_header(context, col_widths)
-
-        context.save_clip()
-        context.clip_rect(
-            self.x,
-            self.y + self._header_height,
-            self.width,
-            self.height - self._header_height
-        )
-        self._render_rows(context, col_widths)
-        context.restore_clip()
-
-        if self._border:
-            self._render_borders(context, col_widths)
-
-        if self.scrollbar and self.scrollbar.visible:
-            self.scrollbar.render(context)
-
-    def _render_header(self, context: IGraphicsContext, col_widths: List[float]):
-        header_bg = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)
-        header_rect = Rect(self.x, self.y, self.width, self._header_height)
-        context.draw_rectangle(header_rect, fill_color=Color.from_tuple(header_bg))
-
-        font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=700)
-        text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_primary)
-        text_color = Color.from_tuple(text_rgb)
-
-        cx = self.x
-        for i, col in enumerate(self._columns):
-            cell_rect = Rect(cx + 12, self.y + (self._header_height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
-                             col_widths[i] - 24, DesignTokens.typography.FONT_SIZE_BASE)
-            context.draw_text(col.title, cell_rect, font, text_color)
-
-            if col.sortable and self._sort_key == col.key:
-                arrow_x = cx + col_widths[i] - 20
-                arrow_y = self.y + self._header_height / 2
-                arrow_color = Color.from_tuple(text_rgb)
-                s = 3
-                if self._sort_order == 'asc':
-                    context.draw_line(arrow_x - s, arrow_y + s, arrow_x, arrow_y - s, arrow_color, 1.5)
-                    context.draw_line(arrow_x, arrow_y - s, arrow_x + s, arrow_y + s, arrow_color, 1.5)
-                else:
-                    context.draw_line(arrow_x - s, arrow_y - s, arrow_x, arrow_y + s, arrow_color, 1.5)
-                    context.draw_line(arrow_x, arrow_y + s, arrow_x + s, arrow_y - s, arrow_color, 1.5)
-
-            cx += col_widths[i]
-
-    def _render_rows(self, context: IGraphicsContext, col_widths: List[float]):
-        font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=400)
-        text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_regular)
-        text_color = Color.from_tuple(text_rgb)
-
-        for row_idx in range(len(self._data)):
-            row_data = self._data[row_idx]
-            row_y = self.y + self._header_height + row_idx * self._row_height - self.scroll_offset
-
-            # 跳过不可见行
-            if row_y + self._row_height < self.y + self._header_height:
-                continue
-            if row_y > self.y + self.height:
-                break
-
-            row_rect = Rect(self.x, row_y, self.width, self._row_height)
-
-            if row_idx == self._hovered_row:
-                hover_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
-                hover_color = Color(hover_rgb[0], hover_rgb[1], hover_rgb[2], 15)
-                context.draw_rectangle(row_rect, fill_color=hover_color)
-            elif self._stripe and row_idx % 2 == 1:
-                stripe_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)
-                context.draw_rectangle(row_rect, fill_color=Color.from_tuple(stripe_rgb))
-
-            cx = self.x
-            for i, col in enumerate(self._columns):
-                cell_value = str(row_data.get(col.key, ''))
-                text_x = cx + 12
-                if col.align == TableColumnAlign.CENTER:
-                    text_x = cx + (col_widths[i] - 24) / 2 + 12
-                elif col.align == TableColumnAlign.RIGHT:
-                    text_x = cx + col_widths[i] - 12 - len(cell_value) * 7
-
-                cell_rect = Rect(text_x, row_y + (self._row_height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
-                                 col_widths[i] - 24, DesignTokens.typography.FONT_SIZE_BASE)
-                context.draw_text(cell_value, cell_rect, font, text_color)
-                cx += col_widths[i]
-
-    def _render_borders(self, context: IGraphicsContext, col_widths: List[float]):
-        border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
-        border_color = Color.from_tuple(border_rgb)
-
-        context.draw_rectangle(
-            Rect(self.x, self.y, self.width, self.height),
-            fill_color=None,
-            border_color=border_color,
-            border_width=1,
-        )
-
-        context.draw_line(
-            self.x, self.y + self._header_height,
-            self.x + self.width, self.y + self._header_height,
-            border_color, 1,
-        )
-
-        cx = self.x
-        for i in range(len(col_widths) - 1):
-            cx += col_widths[i]
-            context.draw_line(cx, self.y, cx, self.y + self.height, border_color, 1)
-
-        for row_idx in range(len(self._data)):
-            row_y = self.y + self._header_height + (row_idx + 1) * self._row_height - self.scroll_offset
-            if row_y > self.y + self.height:
-                break
-            if row_y < self.y + self._header_height:
-                continue
-            context.draw_line(self.x, row_y, self.x + self.width, row_y, border_color, 1)
-
-    def find_component_at(self, x: float, y: float):
-        if not self.visible or not self.contains_point(x, y):
-            return None
-
-        if self.scrollbar and self.scrollbar.visible:
-            child_x = x - self.scrollbar.offset_x
-            child_y = y - self.scrollbar.offset_y
-            result = self.scrollbar.find_component_at(child_x, child_y)
-            if result:
-                return result
-
-        return self
-
-    def _handle_mouse_wheel_event(self, event):
-        from ...platform.events import MouseEventType
-
-        if not isinstance(event, MouseEventType):
-            return
-
-        mouse_data = event.get_data()
-        if not mouse_data:
-            return
-
-        if self.hit_test(mouse_data.x, mouse_data.y):
-            self._handle_mouse_wheel(event)
-
-    def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
-        abs_x, abs_y = self.get_absolute_position()
-        return (abs_x <= window_mouse_x < abs_x + self.width and
-                abs_y <= window_mouse_y < abs_y + self.height)
+    def format_value(self, value: Any, row_data: Dict, row_idx: int) -> str:
+        """统一格式化入口：优先 field_format，其次 cell_format，最后 str(value)"""
+        if self.field_format is not None:
+            try:
+                return self.field_format(value, row_data, row_idx)
+            except TypeError:
+                return self.field_format(value)
+        if self.cell_format is not None:
+            return self.cell_format(value)
+        return '' if value is None else str(value)

@@ -1,154 +1,917 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """
-VirtualTable 虚拟滚动表格演示
+VirtualTable 虚拟滚动表格 VTable 风格完整演示
+
+参考: https://visactor.com/vtable
 
 演示内容：
-1. 大数据量虚拟滚动 - data 模式
-2. row_builder 延迟构建 - 万级数据
-3. 排序交互
-4. 斑马纹与边框
+1. 基础特性 - 列类型系统(text/link/progress/checkbox/radio/sequence/image) + 冻结列 + 排序
+2. 列宽模式 - fixed/auto/min/max + 手动拖拽调整列宽
+3. VTable 风格 API - set_records/append_records/insert_record/delete_records/update_record
+4. 行键与选择 - row_key + get_select_records/get_select_keys/get_record_by_key
+5. 提示与空数据 - tooltip(超长省略提示) + empty_tip(空数据提示)
+6. 自定义渲染 - field_format + custom_style + custom_render
+7. 单元格编辑 - 双击编辑 + 校验 + 撤销/重做
+8. 列筛选 - filterable + filter_options + filter_func
+9. 条件格式化 - 数据条/色阶/图标集
+10. 表尾汇总 - summary auto_sum
+11. 密度切换 - compact/comfortable/spacious
+12. 自定义渲染 + 冻结列 - custom_render + frozen_col_count
+13. 分页 + 多列排序 + 行冻结 + scrollbar_mode - pagination/multiple_sort/frozen_row/scrollbar_mode
+14. row_count + row_builder 延迟构建 - 超大数据集虚拟滚动
 """
 
-from tiny_gui.ui import (
-    Window, Column, Row, Text, SizedBox,
-    Container, VirtualTable, Divider,
+from tiny_gui import (
+    Window, Column, Row, Text, SizedBox, Container, Divider,
+    Button, VirtualTable, ListView, create_signal,
 )
 from tiny_gui.ui.display.table import TableColumn
-from tiny_gui.ui.enums import TableColumnAlign, ScrollbarMode
+from tiny_gui.ui.enums import (
+    TableColumnAlign, TableCellType, TableWidthMode, TableSelectMode,
+    TableColumnWidthMode,
+)
 
 
 def create_demo_window():
-    # ===== 列定义 =====
-    columns = [
-        TableColumn(key="id", title="ID", width=60, align=TableColumnAlign.CENTER),
-        TableColumn(key="name", title="姓名", width=120),
-        TableColumn(key="age", title="年龄", width=80, align=TableColumnAlign.CENTER),
-        TableColumn(key="city", title="城市", width=120),
-        TableColumn(key="score", title="分数", width=80, align=TableColumnAlign.CENTER, sortable=True),
-        TableColumn(key="grade", title="等级", width=80, align=TableColumnAlign.CENTER),
-    ]
-
-    # ===== 1. data 模式 =====
     import random
     random.seed(42)
     cities = ["北京", "上海", "广州", "深圳", "杭州", "成都", "武汉", "南京"]
     names = ["张三", "李四", "王五", "赵六", "孙七", "周八", "吴九", "郑十"]
-    grades = ["A", "B", "C", "D"]
+    statuses = ["进行中", "已完成", "待审核", "已取消"]
+    departments = ["研发部", "市场部", "财务部", "人事部", "运营部"]
 
-    data = []
-    for i in range(500):
-        score = random.randint(50, 100)
-        data.append({
-            "id": str(i + 1),
+    # ===== 生成数据 =====
+    def make_data(count=200):
+        data = []
+        for i in range(count):
+            score = random.randint(50, 100)
+            data.append({
+                "id": 1000 + i,
+                "name": random.choice(names),
+                "age": random.randint(20, 45),
+                "city": random.choice(cities),
+                "department": random.choice(departments),
+                "score": score,
+                "progress": random.randint(10, 100),
+                "active": random.choice([True, False]),
+                "primary": (i % 5 == 0),
+                "status": random.choice(statuses),
+                "link": "查看详情",
+                "avatar": f"U{i+1}",
+                "description": f"这是第 {i+1} 位员工的详细描述信息，内容可能很长很长很长很长很长",
+            })
+        return data
+
+    data = make_data(200)
+
+    # ===== 状态信号 =====
+    select_info, set_select_info = create_signal("未选择")
+    api_info, set_api_info = create_signal("点击按钮调用 VTable 风格 API")
+    sort_info, set_sort_info = create_signal("未排序")
+
+    # ===== 自定义样式回调 =====
+    def status_style(value, row_data, row_idx):
+        """根据状态返回不同颜色"""
+        color_map = {
+            "进行中": "#E6A23C",
+            "已完成": "#67C23A",
+            "待审核": "#909399",
+            "已取消": "#F56C6C",
+        }
+        return {'color': color_map.get(value, '#303133')}
+
+    def score_style(value, row_data, row_idx):
+        """分数低于60显示红色"""
+        if value < 60:
+            return {'color': '#F56C6C'}
+        elif value >= 90:
+            return {'color': '#67C23A'}
+        return {'color': '#303133'}
+
+    # ===== 自定义格式化回调 =====
+    def format_score(value, row_data, row_idx):
+        return f"{value}分"
+
+    def format_description(value, row_data, row_idx):
+        """长文本截断显示"""
+        if len(str(value)) > 20:
+            return str(value)[:20] + "..."
+        return str(value)
+
+    # ===== 列定义 =====
+    full_columns = [
+        TableColumn(key="seq", title="序号", width=60, align=TableColumnAlign.CENTER,
+                    cell_type=TableCellType.SEQUENCE, resizeable=False),
+        TableColumn(key="id", title="ID", width=70, align=TableColumnAlign.CENTER, sortable=True),
+        TableColumn(key="avatar", title="头像", width=60, align=TableColumnAlign.CENTER,
+                    cell_type=TableCellType.IMAGE),
+        TableColumn(key="name", title="姓名", width=80, sortable=True),
+        TableColumn(key="age", title="年龄", width=60, align=TableColumnAlign.CENTER, sortable=True),
+        TableColumn(key="city", title="城市", width=80),
+        TableColumn(key="department", title="部门", width=90),
+        TableColumn(key="score", title="分数", width=70, align=TableColumnAlign.CENTER,
+                    sortable=True, field_format=format_score, custom_style=score_style),
+        TableColumn(key="progress", title="完成度", width=110, cell_type=TableCellType.PROGRESS),
+        TableColumn(key="active", title="激活", width=50, align=TableColumnAlign.CENTER,
+                    cell_type=TableCellType.CHECKBOX),
+        TableColumn(key="primary", title="主选", width=50, align=TableColumnAlign.CENTER,
+                    cell_type=TableCellType.RADIO),
+        TableColumn(key="status", title="状态", width=80, align=TableColumnAlign.CENTER,
+                    custom_style=status_style),
+        TableColumn(key="description", title="描述", width_mode=TableColumnWidthMode.MIN, width=150,
+                    min_width=120, field_format=format_description),
+        TableColumn(key="link", title="操作", width=80, align=TableColumnAlign.CENTER,
+                    cell_type=TableCellType.LINK, resizeable=False),
+    ]
+
+    # ===== 回调 =====
+    def on_select(info):
+        if 'rows' in info:
+            rows = info['rows']
+            keys = info.get('keys', [])
+            if rows:
+                set_select_info(f"已选中 {len(rows)} 行, keys: {keys[:3]}{'...' if len(keys) > 3 else ''}")
+            else:
+                set_select_info("未选择")
+        elif 'cells' in info:
+            cells = info['cells']
+            if cells:
+                set_select_info(f"已选中 {len(cells)} 个单元格")
+            else:
+                set_select_info("未选择")
+
+    def on_sort(field, order):
+        order_text = "升序" if order == "asc" else "降序"
+        set_sort_info(f"按 [{field}] {order_text}")
+
+    # ===== 1. 完整特性演示 =====
+    table1 = VirtualTable(
+        columns=full_columns,
+        records=data,
+        row_key="id",
+        stripe=True,
+        border=True,
+        row_height=36,
+        header_height=40,
+        default_column_width=100,
+        empty_tip={'text': '暂无数据', 'icon': '📭'},
+        tooltip_enabled=True,
+        select_mode=TableSelectMode.MULTI_ROW,
+        on_select=on_select,
+        on_sort=on_sort,
+    )
+
+    # ===== 2. 列宽模式演示 =====
+    width_columns = [
+        TableColumn(key="id", title="ID", width=70, align=TableColumnAlign.CENTER),
+        TableColumn(key="name", title="姓名", width=80),
+        TableColumn(key="city", title="城市(自适应)", width_mode=TableColumnWidthMode.AUTO,
+                    min_width=80, max_width=150),
+        TableColumn(key="description", title="描述(吸收剩余)", width_mode=TableColumnWidthMode.MIN,
+                    width=150, min_width=120),
+    ]
+
+    table2 = VirtualTable(
+        columns=width_columns,
+        records=data[:50],
+        row_key="id",
+        stripe=True,
+        border=True,
+        row_height=36,
+        header_height=40,
+        default_column_width=100,
+        tooltip_enabled=True,
+    )
+
+    # ===== 3. VTable API 演示 =====
+    api_columns = [
+        TableColumn(key="seq", title="序号", width=60, align=TableColumnAlign.CENTER,
+                    cell_type=TableCellType.SEQUENCE),
+        TableColumn(key="id", title="ID", width=70, align=TableColumnAlign.CENTER),
+        TableColumn(key="name", title="姓名", width=80),
+        TableColumn(key="age", title="年龄", width=60, align=TableColumnAlign.CENTER),
+        TableColumn(key="city", title="城市", width=80),
+    ]
+
+    table3 = VirtualTable(
+        columns=api_columns,
+        records=data[:20].copy(),
+        row_key="id",
+        stripe=True,
+        border=True,
+        row_height=36,
+        header_height=40,
+        select_mode=TableSelectMode.MULTI_ROW,
+        on_select=on_select,
+        empty_tip={'text': '点击按钮添加数据', 'icon': '📋'},
+    )
+
+    # ===== 4. 空数据提示演示 =====
+    table4 = VirtualTable(
+        columns=[
+            TableColumn(key="id", title="ID", width=70, align=TableColumnAlign.CENTER),
+            TableColumn(key="name", title="姓名", width=120),
+        ],
+        records=[],
+        row_key="id",
+        stripe=True,
+        border=True,
+        row_height=36,
+        header_height=40,
+        empty_tip={'text': '暂无数据，请点击下方按钮添加', 'icon': '🗂️'},
+    )
+
+    # ===== 5. 单元格编辑 + 列筛选 + 条件格式化 + 表尾汇总 =====
+    def validate_age(value, row_data, row_idx):
+        """年龄校验：18-65"""
+        try:
+            v = int(value)
+            if 18 <= v <= 65:
+                return True
+            return "年龄必须在 18-65 之间"
+        except ValueError:
+            return "请输入有效数字"
+
+    def age_filter_func(cell_value, filter_value):
+        """年龄筛选函数"""
+        if filter_value == "all":
+            return True
+        elif filter_value == "young":
+            return cell_value < 30
+        elif filter_value == "middle":
+            return 30 <= cell_value < 40
+        elif filter_value == "old":
+            return cell_value >= 40
+        return True
+
+    edit_columns = [
+        TableColumn(key="id", title="ID", width=70, align=TableColumnAlign.CENTER),
+        TableColumn(key="name", title="姓名(可编辑)", width=100, editable=True, editor='text'),
+        TableColumn(key="age", title="年龄(可编辑)", width=90, align=TableColumnAlign.CENTER,
+                    editable=True, editor='number', validator=validate_age,
+                    filterable=True,
+                    filter_options=[
+                        {'label': '全部', 'value': 'all'},
+                        {'label': '<30', 'value': 'young'},
+                        {'label': '30-40', 'value': 'middle'},
+                        {'label': '>=40', 'value': 'old'},
+                    ],
+                    filter_func=age_filter_func),
+        TableColumn(key="score", title="分数(数据条)", width=120, align=TableColumnAlign.CENTER,
+                    conditional_format={'type': 'data_bar', 'min': 0, 'max': 100,
+                                        'color': '#4CAF50', 'bg_color': '#E0E0E0'}),
+        TableColumn(key="progress", title="进度(色阶)", width=120, align=TableColumnAlign.CENTER,
+                    conditional_format={'type': 'color_scale', 'min': 0, 'max': 100,
+                                        'min_color': '#FF6B6B', 'max_color': '#4CAF50'}),
+        TableColumn(key="city", title="城市", width=80),
+    ]
+
+    table5 = VirtualTable(
+        columns=edit_columns,
+        records=data[:100].copy(),
+        row_key="id",
+        stripe=True,
+        border=True,
+        row_height=36,
+        header_height=40,
+        summary={'height': 40, 'auto_sum': True, 'cells': {'name': {'text': '合计'}}},
+    )
+
+    # ===== 6. 多级表头 + 密度切换演示 =====
+    group_columns = [
+        TableColumn(key="id", title="ID", width=70, align=TableColumnAlign.CENTER),
+        TableColumn(key="name", title="姓名", width=80),
+        TableColumn(key="age", title="年龄", width=60, align=TableColumnAlign.CENTER),
+        TableColumn(key="chinese", title="语文", width=70, align=TableColumnAlign.CENTER),
+        TableColumn(key="math", title="数学", width=70, align=TableColumnAlign.CENTER),
+        TableColumn(key="english", title="英语", width=70, align=TableColumnAlign.CENTER),
+    ]
+
+    header_groups = [
+        {'title': '基本信息', 'cols': ['id', 'name', 'age']},
+        {'title': '成绩', 'cols': ['chinese', 'math', 'english']},
+    ]
+
+    # 生成成绩数据
+    score_data = []
+    for i in range(50):
+        score_data.append({
+            "id": 100 + i,
             "name": random.choice(names),
-            "age": str(random.randint(20, 45)),
-            "city": random.choice(cities),
-            "score": str(score),
-            "grade": grades[min(score // 10 - 5, 3)] if score >= 60 else "D",
+            "age": random.randint(18, 25),
+            "chinese": random.randint(60, 100),
+            "math": random.randint(60, 100),
+            "english": random.randint(60, 100),
         })
 
-    # ===== 2. row_builder 模式 =====
-    def row_builder(i):
-        score = (i * 37 + 13) % 51 + 50
+    table6 = VirtualTable(
+        columns=group_columns,
+        records=score_data,
+        row_key="id",
+        stripe=True,
+        border=True,
+        row_height=36,
+        header_height=80,  # 双层表头需要更高
+        header_groups=header_groups,
+    )
+
+    # 密度切换状态
+    density_info, set_density_info = create_signal("comfortable")
+
+    def switch_density(d):
+        table6.set_density(d)
+        # 双层表头需要调整高度
+        if d == 'compact':
+            table6._header_height = 64
+        elif d == 'spacious':
+            table6._header_height = 120
+        else:
+            table6._header_height = 80
+        set_density_info(d)
+
+    # ===== 8. 水平滚动 + 动态行高 =====
+    h_columns = [TableColumn(key=f'c{i}', title=f'第{i}列', width=100) for i in range(25)]
+    h_data = []
+    for i in range(30):
+        row = {f'c{j}': f'数据{i}-{j}' for j in range(25)}
+        h_data.append(row)
+
+    table7 = VirtualTable(
+        columns=h_columns,
+        data=h_data,
+        row_key='',
+        row_height=36,
+        header_height=40,
+        row_height_func=lambda r, i: 30 if i % 3 == 0 else (50 if i % 3 == 1 else 40),
+        stripe=True,
+        border=True,
+    )
+
+    # ===== 7. 列拖拽 + 列显示隐藏 + CSV (独立表格，不复用 table3) =====
+    drag_columns = [
+        TableColumn(key="seq", title="序号", width=60, align=TableColumnAlign.CENTER,
+                    cell_type=TableCellType.SEQUENCE),
+        TableColumn(key="id", title="ID", width=70, align=TableColumnAlign.CENTER),
+        TableColumn(key="name", title="姓名", width=80),
+        TableColumn(key="age", title="年龄", width=60, align=TableColumnAlign.CENTER),
+        TableColumn(key="city", title="城市", width=80),
+    ]
+
+    table8 = VirtualTable(
+        columns=drag_columns,
+        records=data[:20].copy(),
+        row_key="id",
+        stripe=True,
+        border=True,
+        row_height=36,
+        header_height=40,
+        empty_tip={'text': '点击按钮操作', 'icon': '📋'},
+    )
+
+    # ===== 9. 自定义渲染 + 冻结列 =====
+    # 自定义渲染示例：返回一个带颜色的 Text 组件
+    def custom_score_render(value, row_data, row_idx):
+        """自定义渲染分数单元格"""
+        score = int(value) if value else 0
+        if score >= 90:
+            color = "#67C23A"
+        elif score < 60:
+            color = "#F56C6C"
+        else:
+            color = "#303133"
+        return f"[{value}分]"  # 返回字符串，会被绘制为文本
+
+    custom_columns = [
+        TableColumn(key="id", title="ID", width=70, align=TableColumnAlign.CENTER),
+        TableColumn(key="name", title="姓名", width=80),
+        TableColumn(key="score", title="分数(自定义渲染)", width=130, align=TableColumnAlign.CENTER,
+                    custom_render=lambda v, r, i: f"⭐ {v}分" if int(v or 0) >= 90 else (f"❌ {v}分" if int(v or 0) < 60 else f"✓ {v}分")),
+        TableColumn(key="city", title="城市", width=80),
+        TableColumn(key="extra", title="扩展", width=100),
+    ]
+
+    custom_data = []
+    for i in range(15):
+        custom_data.append({
+            "id": 200 + i,
+            "name": random.choice(names),
+            "score": random.randint(40, 100),
+            "city": random.choice(cities),
+            "extra": f"数据{i+1}",
+        })
+
+    table9 = VirtualTable(
+        columns=custom_columns,
+        records=custom_data,
+        row_key="id",
+        stripe=True,
+        border=True,
+        row_height=36,
+        header_height=40,
+        frozen_col_count=2,  # 冻结前2列
+    )
+
+    # ===== 10. 分页 + 多列排序 + 延迟构建 + scrollbar_mode + on_row_click + frozen_row =====
+    def cell_click_handler(row_idx, col_idx, value):
+        set_api_info(f"单元格点击: row={row_idx}, col={col_idx}, val={value}")
+
+    def row_click_handler(row_idx, row_data):
+        set_api_info(f"行点击: row={row_idx}, name={row_data.get('name')}")
+
+    page_columns = [
+        TableColumn(key="id", title="ID", width=70, align=TableColumnAlign.CENTER),
+        TableColumn(key="name", title="姓名", width=100, sortable=True),
+        TableColumn(key="age", title="年龄", width=60, align=TableColumnAlign.CENTER, sortable=True),
+        TableColumn(key="city", title="城市", width=80, sortable=True),
+    ]
+    page_data = []
+    for i in range(25):
+        page_data.append({
+            "id": 500 + i,
+            "name": random.choice(names),
+            "age": random.randint(20, 45),
+            "city": random.choice(cities),
+        })
+
+    table10 = VirtualTable(
+        columns=page_columns,
+        records=page_data,
+        row_key="id",
+        stripe=True,
+        border=True,
+        row_height=36,
+        header_height=40,
+        on_row_click=row_click_handler,
+        on_cell_click=cell_click_handler,
+        on_sort=on_sort,
+        frozen_row_count=2,  # 冻结前2数据行
+        multiple_sort=True,  # 多列排序
+        pagination={'per_page_count': 8, 'current_page': 1, 'total_count': 25},  # 分页
+        scrollbar_mode='always',  # 滚动条始终显示
+        ellipsis=True,  # 显式启用省略号
+    )
+
+    # 分页状态
+    page_info, set_page_info = create_signal("第1页/共4页")
+
+    def go_page(p):
+        table10.go_to_page(p)
+        total_pages = table10.get_page_count()
+        set_page_info(f"第{p}页/共{total_pages}页")
+
+    # ===== 11. row_count + row_builder 延迟构建 =====
+    def lazy_row_builder(idx):
+        """延迟构建行数据：只在渲染时才构建该行"""
         return {
-            "id": str(i + 1),
-            "name": names[i % len(names)],
-            "age": str(20 + i % 26),
-            "city": cities[i % len(cities)],
-            "score": str(score),
-            "grade": "A" if score >= 90 else "B" if score >= 80 else "C" if score >= 70 else "D",
+            "id": 800 + idx,
+            "name": names[idx % len(names)],
+            "age": 20 + (idx % 30),
+            "city": cities[idx % len(cities)],
         }
 
+    lazy_columns = [
+        TableColumn(key="id", title="ID", width=70, align=TableColumnAlign.CENTER),
+        TableColumn(key="name", title="姓名", width=80),
+        TableColumn(key="age", title="年龄", width=60, align=TableColumnAlign.CENTER),
+        TableColumn(key="city", title="城市", width=80),
+    ]
+
+    table11 = VirtualTable(
+        columns=lazy_columns,
+        row_count=500,  # 总共500行
+        row_builder=lazy_row_builder,  # 延迟构建
+        stripe=True,
+        border=True,
+        row_height=36,
+        header_height=40,
+        empty_tip={'text': '演示 row_count + row_builder 延迟构建'},
+    )
+
+    # ===== 按钮回调 =====
+    def clear_selection():
+        table1.clear_selected()
+        table3.clear_selected()
+        set_select_info("已清除选择")
+
+    def get_select_records_demo():
+        records = table1.get_select_records()
+        keys = table1.get_select_keys()
+        if records:
+            set_api_info(f"get_select_records: {len(records)} 条, keys={keys[:3]}")
+        else:
+            set_api_info("未选中任何记录")
+
+    def get_record_by_key_demo():
+        # 获取第一条记录的 key
+        if data:
+            key = data[0]['id']
+            record = table1.get_record_by_key(key)
+            if record:
+                set_api_info(f"get_record_by_key({key}) = {{name: {record.get('name')}, city: {record.get('city')}}}")
+
+    def append_records_demo():
+        new_records = [
+            {"id": 9999, "name": "新员工A", "age": 28, "city": "北京", "department": "研发部",
+             "score": 85, "progress": 60, "active": True, "primary": False,
+             "status": "进行中", "link": "查看", "avatar": "NA", "description": "新追加的员工A"},
+            {"id": 10000, "name": "新员工B", "age": 32, "city": "上海", "department": "市场部",
+             "score": 92, "progress": 80, "active": True, "primary": True,
+             "status": "已完成", "link": "查看", "avatar": "NB", "description": "新追加的员工B"},
+        ]
+        table3.append_records(new_records)
+        set_api_info(f"append_records: 追加 2 条, 当前共 {len(table3.records)} 条")
+
+    def insert_record_demo():
+        new_record = {"id": 5000, "name": "插入员工", "age": 25, "city": "深圳",
+                      "department": "运营部", "score": 75, "progress": 50, "active": False,
+                      "primary": False, "status": "待审核", "link": "查看",
+                      "avatar": "IN", "description": "插入到位置2的员工"}
+        table3.insert_record(2, new_record)
+        set_api_info(f"insert_record(2, ...): 已插入, 当前共 {len(table3.records)} 条")
+
+    def delete_records_demo():
+        # 删除前2条记录
+        if len(table3.records) >= 2:
+            keys = [table3.records[0].get('id'), table3.records[1].get('id')]
+            table3.delete_records(keys)
+            set_api_info(f"delete_records({keys}): 已删除 2 条, 剩余 {len(table3.records)} 条")
+
+    def update_record_demo():
+        if table3.records:
+            key = table3.records[0].get('id')
+            table3.update_record(key, {"name": "已更新", "age": 99})
+            record = table3.get_record_by_key(key)
+            set_api_info(f"update_record({key}, ...): name={record.get('name')}, age={record.get('age')}")
+
+    def set_records_demo():
+        new_data = [
+            {"id": 2000 + i, "name": f"重置{i}", "age": 20 + i, "city": "杭州"}
+            for i in range(5)
+        ]
+        table3.set_records(new_data)
+        set_api_info(f"set_records: 重置为 {len(new_data)} 条")
+
+    def clear_demo():
+        table3.clear()
+        set_api_info("clear(): 已清空所有数据")
+
+    def add_to_empty_table():
+        if not table4.records:
+            new_data = [
+                {"id": 3000 + i, "name": f"数据{i+1}"} for i in range(3)
+            ]
+            table4.set_records(new_data)
+            set_api_info(f"空表已添加 {len(new_data)} 条数据")
+        else:
+            table4.clear()
+            set_api_info("已清空, 可再次添加")
+
+    # ===== 构建界面 =====
     content = Column(
         children=[
-            Text(text="VirtualTable 虚拟滚动表格演示", font_size=24, bold=True),
+            Text(text="VirtualTable VTable 风格演示", font_size=24, bold=True),
             SizedBox(height=5),
-            Text(text="仅渲染可见行，支持万级数据量流畅滚动", type="info", font_size=14),
-            SizedBox(height=30),
+            Text(text="参考: https://visactor.com/vtable", type="info", font_size=13),
+            SizedBox(height=5),
+            Text(text="列类型 | 列宽模式 | 手动调整列宽 | 排序 | 行键 | 选择 | Tooltip | 空提示 | 自定义渲染", type="info", font_size=12),
+            SizedBox(height=25),
 
-            # ===== 1. data 模式 (500 行) =====
-            Text(text="1  data 模式 (500 行)", font_size=18, bold=True),
+            # ===== 1. 完整特性 =====
+            Text(text="1  完整特性演示", font_size=18, bold=True),
+            SizedBox(height=8),
+            Text(text="cell_type: sequence/image/checkbox/radio/progress/link | field_format | custom_style | sortable | resizeable | tooltip | row_key", type="info", font_size=12),
             SizedBox(height=10),
-            Text(text="直接传入数据列表，适合已知数据集", type="info", font_size=12),
-            SizedBox(height=15),
             Container(
-                height=250, color="#FFFFFF", border_radius=8,
+                height=280, color="#FFFFFF", border_radius=8,
                 border_color="#DCDFE6", border_width=1,
-                child=VirtualTable(
-                    columns=columns,
-                    data=data,
-                    stripe=True,
-                    border=True,
-                    row_height=36,
-                    header_height=40,
-                ),
+                child=table1,
+            ),
+            SizedBox(height=6),
+            Row(
+                children=[
+                    Text(text="选择: ", font_size=12, bold=True),
+                    Text(text=select_info, font_size=12, type="info"),
+                    SizedBox(width=20),
+                    Text(text="排序: ", font_size=12, bold=True),
+                    Text(text=sort_info, font_size=12, type="info"),
+                ],
             ),
             SizedBox(height=5),
-            Text(text="500 行数据，仅渲染可见行，点击表头可排序", type="info", font_size=12),
-            SizedBox(height=30),
-
-            # ===== 2. row_builder 模式 (10000 行) =====
-            Text(text="2  row_builder 模式 (10000 行)", font_size=18, bold=True),
-            SizedBox(height=10),
-            Text(text="延迟构建行数据，适合超大数据集", type="info", font_size=12),
-            SizedBox(height=15),
-            Container(
-                height=250, color="#FFFFFF", border_radius=8,
-                border_color="#DCDFE6", border_width=1,
-                child=VirtualTable(
-                    columns=columns,
-                    row_count=10000,
-                    row_builder=row_builder,
-                    stripe=True,
-                    border=True,
-                    row_height=36,
-                    header_height=40,
-                ),
+            Row(
+                children=[
+                    Button(text="清除选择", on_click=clear_selection, size="small"),
+                    SizedBox(width=10),
+                    Button(text="获取选中记录", on_click=get_select_records_demo, size="small"),
+                    SizedBox(width=10),
+                    Button(text="按key获取记录", on_click=get_record_by_key_demo, size="small"),
+                ],
             ),
-            SizedBox(height=5),
-            Text(text="10000 行数据，按需构建行数据，内存占用极低", type="info", font_size=12),
-            SizedBox(height=30),
+            SizedBox(height=25),
 
-            # ===== 3. 无斑马纹 =====
-            Text(text="3  无斑马纹 (stripe=False)", font_size=18, bold=True),
+            Divider(),
             SizedBox(height=10),
-            Text(text="简洁风格，适合信息密度低的场景", type="info", font_size=12),
-            SizedBox(height=15),
+
+            # ===== 2. 列宽模式 =====
+            Text(text="2  列宽模式 + 手动调整", font_size=18, bold=True),
+            SizedBox(height=8),
+            Text(text="width_mode: auto(自适应)/min(吸收剩余)/fixed(固定) | 鼠标拖动标题分割线调整列宽", type="info", font_size=12),
+            SizedBox(height=10),
             Container(
                 height=200, color="#FFFFFF", border_radius=8,
                 border_color="#DCDFE6", border_width=1,
-                child=VirtualTable(
-                    columns=columns[:4],  # 只显示前4列
-                    data=data[:100],
-                    stripe=False,
-                    border=True,
-                    row_height=40,
-                    header_height=44,
-                ),
+                child=table2,
             ),
+            SizedBox(height=25),
+
+            Divider(),
+            SizedBox(height=10),
+
+            # ===== 3. VTable API =====
+            Text(text="3  VTable 风格 API", font_size=18, bold=True),
+            SizedBox(height=8),
+            Text(text="set_records / append_records / insert_record / delete_records / update_record / clear", type="info", font_size=12),
+            SizedBox(height=10),
+            Container(
+                height=220, color="#FFFFFF", border_radius=8,
+                border_color="#DCDFE6", border_width=1,
+                child=table3,
+            ),
+            SizedBox(height=6),
+            Row(
+                children=[
+                    Text(text=api_info, font_size=12, type="info"),
+                ],
+            ),
+            SizedBox(height=6),
+            Row(
+                children=[
+                    Button(text="append", on_click=append_records_demo, size="small"),
+                    SizedBox(width=8),
+                    Button(text="insert(2)", on_click=insert_record_demo, size="small"),
+                    SizedBox(width=8),
+                    Button(text="delete前2条", on_click=delete_records_demo, size="small"),
+                    SizedBox(width=8),
+                    Button(text="update首条", on_click=update_record_demo, size="small"),
+                    SizedBox(width=8),
+                    Button(text="set_records", on_click=set_records_demo, size="small"),
+                    SizedBox(width=8),
+                    Button(text="clear", on_click=clear_demo, size="small"),
+                ],
+            ),
+            SizedBox(height=25),
+
+            Divider(),
+            SizedBox(height=10),
+
+            # ===== 4. 空数据提示 =====
+            Text(text="4  空数据提示 empty_tip", font_size=18, bold=True),
+            SizedBox(height=8),
+            Text(text="empty_tip 配置文字和图标, 无数据时居中显示", type="info", font_size=12),
+            SizedBox(height=10),
+            Container(
+                height=180, color="#FFFFFF", border_radius=8,
+                border_color="#DCDFE6", border_width=1,
+                child=table4,
+            ),
+            SizedBox(height=6),
+            Row(
+                children=[
+                    Button(text="添加/清空数据", on_click=add_to_empty_table, size="small"),
+                ],
+            ),
+            SizedBox(height=25),
+
+            Divider(),
+            SizedBox(height=10),
+
+            # ===== 5. 单元格编辑 + 列筛选 + 条件格式化 + 表尾汇总 =====
+            Text(text="5  单元格编辑 + 列筛选 + 条件格式化 + 表尾汇总", font_size=18, bold=True),
+            SizedBox(height=8),
+            Text(text="双击姓名/年龄单元格编辑 | 点击年龄表头筛选图标筛选 | 分数数据条 | 进度色阶 | 表尾自动求和", type="info", font_size=12),
+            SizedBox(height=10),
+            Container(
+                height=260, color="#FFFFFF", border_radius=8,
+                border_color="#DCDFE6", border_width=1,
+                child=table5,
+            ),
+            SizedBox(height=25),
+
+            Divider(),
+            SizedBox(height=10),
+
+            # ===== 6. 多级表头 + 密度切换 =====
+            Text(text="6  多级表头 + 密度切换", font_size=18, bold=True),
+            SizedBox(height=8),
+            Text(text="header_groups 列分组表头 | set_density 切换 compact/comfortable/spacious", type="info", font_size=12),
+            SizedBox(height=10),
+            Container(
+                height=240, color="#FFFFFF", border_radius=8,
+                border_color="#DCDFE6", border_width=1,
+                child=table6,
+            ),
+            SizedBox(height=6),
+            Row(
+                children=[
+                    Text(text="当前密度: ", font_size=12, bold=True),
+                    Text(text=density_info, font_size=12, type="info"),
+                    SizedBox(width=20),
+                    Button(text="紧凑", on_click=lambda: switch_density('compact'), size="small"),
+                    SizedBox(width=8),
+                    Button(text="舒适", on_click=lambda: switch_density('comfortable'), size="small"),
+                    SizedBox(width=8),
+                    Button(text="宽松", on_click=lambda: switch_density('spacious'), size="small"),
+                ],
+            ),
+            SizedBox(height=25),
+
+            Divider(),
+            SizedBox(height=10),
+
+            # ===== 7. 列拖拽排序 + 列显示隐藏 + 导出CSV =====
+            Text(text="7  列拖拽排序 + 列显示隐藏 + 导出CSV", font_size=18, bold=True),
+            SizedBox(height=8),
+            Text(text="拖拽列标题改变列顺序 | 切换列显示/隐藏 | 导出CSV数据", type="info", font_size=12),
+            SizedBox(height=10),
+            Container(
+                height=240, color="#FFFFFF", border_radius=8,
+                border_color="#DCDFE6", border_width=1,
+                child=table8,
+            ),
+            SizedBox(height=6),
+            Row(
+                children=[
+                    Button(text="隐藏ID列", on_click=lambda: (table8.set_column_visible('id', False), set_api_info("隐藏 ID 列")), size="small"),
+                    SizedBox(width=8),
+                    Button(text="显示ID列", on_click=lambda: (table8.set_column_visible('id', True), set_api_info("显示 ID 列")), size="small"),
+                    SizedBox(width=8),
+                    Button(text="姓名列移到最前", on_click=lambda: (table8.move_column(1, 0), set_api_info("列已移动")), size="small"),
+                    SizedBox(width=8),
+                    Button(text="重置列顺序", on_click=lambda: (table8.set_column_order(['seq', 'id', 'name', 'age', 'city']), set_api_info("列顺序已重置")), size="small"),
+                    SizedBox(width=8),
+                    Button(text="导出CSV", on_click=lambda: (set_api_info(f"CSV导出成功，共{len(table8.export_csv().split(chr(10)))-1}行"), ), size="small"),
+                    SizedBox(width=8),
+                    Button(text="重置数据", on_click=lambda: (table8.set_records(data[:20].copy()), set_api_info("数据已重置")), size="small"),
+                ],
+            ),
+            SizedBox(height=25),
+
+            Divider(),
+            SizedBox(height=10),
+
+            # ===== 8. 水平滚动 + 动态行高 =====
+            Text(text="8  水平滚动 + 动态行高", font_size=18, bold=True),
+            SizedBox(height=8),
+            Text(text="Shift+滚轮水平滚动多列表格(25列) | row_height_func 动态行高(隔行高低) | 30行数据", type="info", font_size=12),
+            SizedBox(height=10),
+            Container(
+                height=300, color="#FFFFFF", border_radius=8,
+                border_color="#DCDFE6", border_width=1,
+                child=table7,
+            ),
+            SizedBox(height=6),
+            Text(text="技巧: Shift + 鼠标滚轮可水平滚动 | 行高交替为 30/50/40px", type="info", font_size=12),
+            SizedBox(height=25),
+
+            Divider(),
+            SizedBox(height=10),
+
+            # ===== 9. 自定义渲染 + 冻结列 =====
+            Text(text="9  自定义渲染 + 冻结列", font_size=18, bold=True),
+            SizedBox(height=8),
+            Text(text="custom_render 返回自定义组件 | frozen_col_count 冻结左侧列 | 可横向滚动查看冻结效果", type="info", font_size=12),
+            SizedBox(height=10),
+            Container(
+                height=220, color="#FFFFFF", border_radius=8,
+                border_color="#DCDFE6", border_width=1,
+                child=table9,
+            ),
+            SizedBox(height=6),
+            Text(text="前2列(ID/姓名)已冻结, 向右滚动时保持可见 | 分数列使用 custom_render 显示 ⭐/✓/❌ 图标", type="info", font_size=12),
+            SizedBox(height=25),
+
+            Divider(),
+            SizedBox(height=10),
+
+            # ===== 10. 分页 + 多列排序 + frozen_row + scrollbar_mode + on_click =====
+            Text(text="10  分页 + 多列排序 + 行冻结 + scrollbar_mode + on_click", font_size=18, bold=True),
+            SizedBox(height=8),
+            Text(text="pagination 分页 | multiple_sort 多列排序 | frozen_row_count 冻结行 | scrollbar_mode='always' | on_row_click/on_cell_click", type="info", font_size=12),
+            SizedBox(height=10),
+            Container(
+                height=200, color="#FFFFFF", border_radius=8,
+                border_color="#DCDFE6", border_width=1,
+                child=table10,
+            ),
+            SizedBox(height=6),
+            Row(
+                children=[
+                    Text(text=page_info, font_size=12, type="info"),
+                    SizedBox(width=8),
+                    Text(text=api_info, font_size=12, type="info"),
+                ],
+            ),
+            SizedBox(height=6),
+            Row(
+                children=[
+                    Button(text="上一页", on_click=lambda: go_page(max(1, table10.pagination['current_page'] - 1)), size="small"),
+                    SizedBox(width=8),
+                    Button(text="下一页", on_click=lambda: go_page(min(table10.get_page_count(), table10.pagination['current_page'] + 1)), size="small"),
+                    SizedBox(width=8),
+                    Button(text="第1页", on_click=lambda: go_page(1), size="small"),
+                ],
+            ),
+            SizedBox(height=25),
+
+            Divider(),
+            SizedBox(height=10),
+
+            # ===== 11. row_count + row_builder 延迟构建 =====
+            Text(text="11  row_count + row_builder 延迟构建", font_size=18, bold=True),
+            SizedBox(height=8),
+            Text(text="row_count=500 + row_builder 延迟构建: 只渲染可见行, 适合超大数据集 | 虚拟滚动高效渲染", type="info", font_size=12),
+            SizedBox(height=10),
+            Container(
+                height=220, color="#FFFFFF", border_radius=8,
+                border_color="#DCDFE6", border_width=1,
+                child=table11,
+            ),
+            SizedBox(height=6),
+            Text(text="500行数据仅通过 row_builder 按需构建, 内存占用极低", type="info", font_size=12),
         ],
         spacing=0,
     )
 
     return Window(
-        title="VirtualTable 虚拟滚动表格演示",
-        width=700,
-        height=900,
-        child=content,
+        title="VirtualTable VTable 风格演示",
+        width=900,
+        height=1800,
+        children=[
+            ListView(padding=20, child=content),
+        ],
     )
 
 
 if __name__ == "__main__":
     print("=" * 60)
-    print("VirtualTable 虚拟滚动表格演示")
+    print("VirtualTable VTable 风格演示")
+    print("参考: https://visactor.com/vtable")
     print("=" * 60)
     print()
-    print("  1. data 模式 (500 行)")
-    print("  2. row_builder 模式 (10000 行)")
-    print("  3. 无斑马纹 (stripe=False)")
+    print("  1. 完整特性演示")
+    print("     - cell_type: sequence/image/checkbox/radio/progress/link")
+    print("     - field_format / custom_style 自定义格式化和样式")
+    print("     - sortable 三态排序")
+    print("     - resizeable 手动调整列宽")
+    print("     - tooltip 超长省略提示")
+    print("     - row_key 行唯一键")
     print()
-    print("  提示：使用鼠标滚轮滚动表格，点击表头排序")
+    print("  2. 列宽模式")
+    print("     - width_mode: auto/min/max/fixed")
+    print("     - 拖动标题分割线调整列宽")
+    print()
+    print("  3. VTable 风格 API")
+    print("     - set_records / append_records / insert_record")
+    print("     - delete_records / update_record / clear")
+    print("     - get_select_records / get_select_keys / get_record_by_key")
+    print()
+    print("  4. 空数据提示")
+    print("     - empty_tip 配置文字和图标")
+    print()
+    print("  5. 单元格编辑 + 列筛选 + 条件格式化 + 表尾汇总")
+    print("     - 双击编辑 + 校验 + 撤销/重做")
+    print("     - 列筛选 filterable + filter_options")
+    print("     - 条件格式化: 数据条/色阶/图标集")
+    print("     - 表尾汇总 summary auto_sum")
+    print()
+    print("  6. 多级表头 + 密度切换")
+    print("     - header_groups 列分组表头")
+    print("     - set_density compact/comfortable/spacious")
+    print()
+    print("  7. 列拖拽排序 + 列显示隐藏 + 导出CSV")
+    print("     - move_column 拖拽改变列顺序")
+    print("     - set_column_visible 切换列显示/隐藏")
+    print("     - export_csv 导出CSV数据")
+    print()
+    print("  8. 水平滚动 + 动态行高")
+    print("     - Shift+滚轮水平滚动多列表格")
+    print("     - row_height_func 动态行高")
+    print()
+    print("  9. 自定义渲染 + 冻结列")
+    print("     - custom_render 自定义单元格内容")
+    print("     - frozen_col_count 冻结前列")
+    print()
+    print("  10. 分页 + 多列排序 + 行冻结 + scrollbar_mode + on_click")
+    print("     - pagination 分页")
+    print("     - multiple_sort 多列排序")
+    print("     - frozen_row_count 冻结行")
+    print("     - scrollbar_mode='always'")
+    print("     - on_row_click / on_cell_click")
+    print()
+    print("  11. row_count + row_builder 延迟构建")
+    print("     - row_count=500 row_builder 按需构建")
+    print("     - 超大数据集虚拟滚动")
+    print()
     print("=" * 60)
 
     window = create_demo_window()
