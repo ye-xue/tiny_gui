@@ -904,8 +904,20 @@ class Svg(Component):
                 rx = float(tokens[i])
                 ry = float(tokens[i + 1])
                 x_axis_rotation = float(tokens[i + 2])
-                large_arc_flag = int(tokens[i + 3])
-                sweep_flag = int(tokens[i + 4])
+                # 处理 SVG 紧凑路径中粘连的弧线标志位
+                # 弧线标志位各为单字符 0/1，紧凑路径中可能粘连为 "00"、"0018.7" 等形式
+                flag_token = tokens[i + 3]
+                if len(flag_token) > 1:
+                    large_arc_flag = int(flag_token[0])
+                    sweep_flag = int(flag_token[1])
+                    remaining = flag_token[2:]
+                    tokens[i + 3] = flag_token[0]
+                    tokens.insert(i + 4, flag_token[1])
+                    if remaining:
+                        tokens.insert(i + 5, remaining)
+                else:
+                    large_arc_flag = int(flag_token)
+                    sweep_flag = int(tokens[i + 4])
                 x = float(tokens[i + 5])
                 y = float(tokens[i + 6])
                 i += 7
