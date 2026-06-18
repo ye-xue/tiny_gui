@@ -115,12 +115,11 @@ class _VirtualScrollContainer(Component):
         if self.scrollbar:
             self.scrollbar.notify_scroll_active()
         self.request_layout()
-        self._trigger_repaint()
+        self.request_repaint()
 
     def _trigger_repaint(self):
-        window = self.get_root_window()
-        if window and hasattr(window, 'wm') and window.hwnd:
-            window.wm.invalidate_rect(window.hwnd)
+        """已废弃：使用 request_repaint 统一入口"""
+        self.request_repaint()
 
     def _handle_mouse_wheel_event(self, event):
         from ...platform.events import MouseEventType

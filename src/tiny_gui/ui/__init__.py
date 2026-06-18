@@ -96,7 +96,7 @@ __all__ = [
     # 展示组件
     'Button', 'Text', 'Divider', 'Progress',
     'Image', 'Tag', 'Badge', 'Avatar', 'Card', 'Collapse', 'CollapseItem',
-    'Table', 'TableColumn',
+    'TableColumn',
     'Timeline', 'TimelineItem', 'Tree', 'TreeNode', 'Carousel',
     'Icon', 'Svg',
     'FadeTransition', 'ScaleTransition', 'SlideTransition',

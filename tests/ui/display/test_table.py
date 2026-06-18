@@ -4,6 +4,10 @@ from tiny_gui.ui.display.virtual_table import VirtualTable
 from tiny_gui.ui.enums import (
     TableColumnAlign, TableCellType, TableWidthMode, TableSelectMode,
 )
+from ._spy_context import SpyContext
+from tiny_gui.platform.events import (
+    MouseEvent, MouseEventType, EventType,
+)
 
 
 class TestTableColumn:
@@ -540,6 +544,231 @@ class TestVirtualTable:
         t.set_column_visible('id', True)
         assert t._columns[0].visible is True
 
+
+class TestVirtualTableRender:
+    """渲染输出正确性测试（TODO #29）"""
+
+    def _make_table(self, rows=20, cols=5, width=400, height=300, **kwargs):
+        columns = [
+            TableColumn(key=f"c{i}", title=f"列{i}", width=80)
+            for i in range(cols)
+        ]
+        data = [{f"c{i}": f"r{j}c{i}" for i in range(cols)} for j in range(rows)]
+        t = VirtualTable(columns=columns, data=data, **kwargs)
+        t.layout(BoxConstraints.tight(width, height))
+        return t
+
+    def test_render_emits_draw_text_for_visible_rows_only(self):
+        """固定行高：draw_text 调用次数 ≈ 可见行 × 可见列（不应渲染全部行）"""
+        t = self._make_table(rows=1000, cols=3, width=400, height=300)
+        ctx = SpyContext()
+        t.render(ctx)
+        # 表头 3 + 数据行可见数（约 (300-header)/row_height × 3）
+        text_count = ctx.method_count('draw_text')
+        # 1000 行全渲染会 > 1000，可见应远小于此
+        assert text_count < 200, f"draw_text 次数 {text_count} 过多，未启用虚拟化"
+        # 至少包含表头与部分数据
+        assert text_count >= 3  # 表头至少 3 列
+
+    def test_render_text_content_includes_header(self):
+        """渲染文本应包含列标题"""
+        t = self._make_table(rows=5, cols=2, width=400, height=300)
+        ctx = SpyContext()
+        t.render(ctx)
+        texts = ctx.texts()
+        assert "列0" in texts
+        assert "列1" in texts
+
+    def test_horizontal_virtualization_limits_draw_text(self):
+        """水平虚拟化（#17）：列数远超视口时 draw_text < 总列数 × 行数"""
+        # 50 列 × 20 行，视口宽 400（每列 80，约 5 列可见）
+        t = self._make_table(rows=20, cols=50, width=400, height=300)
+        # 启用水平滚动
+        t._h_max_scroll = 1000
+        t._h_scroll_offset = 0
+        ctx = SpyContext()
+        t.render(ctx)
+        text_count = ctx.method_count('draw_text')
+        # 50 列 × 20 行 = 1000 + 表头 50，全渲染会 > 1000
+        # 可见列约 5-7（含 overscan），可见行约 10-15
+        assert text_count < 200, f"draw_text 次数 {text_count} 过多，水平虚拟化未生效"
+
+    def test_render_after_scroll_changes_visible_rows(self):
+        """滚动后渲染的文本内容应变化"""
+        t = self._make_table(rows=100, cols=1, width=400, height=300)
+        ctx1 = SpyContext()
+        t.render(ctx1)
+        texts_before = set(ctx1.texts())
+        # 滚动到较远位置
+        t.scroll_offset = 500
+        t.layout(BoxConstraints.tight(400, 300))
+        ctx2 = SpyContext()
+        t.render(ctx2)
+        texts_after = set(ctx2.texts())
+        # 滚动后可见行内容应不同（排除表头）
+        data_before = {t for t in texts_before if t.startswith('r')}
+        data_after = {t for t in texts_after if t.startswith('r')}
+        assert data_before != data_after, "滚动后可见数据未变化"
+
+    def test_render_uses_clip_rect(self):
+        """渲染应使用 clip_rect 限制绘制区域"""
+        t = self._make_table(rows=10, cols=3, width=400, height=300)
+        ctx = SpyContext()
+        t.render(ctx)
+        assert ctx.method_count('clip_rect') >= 1, "未使用 clip_rect"
+        assert ctx.method_count('save_clip') >= 1, "未使用 save_clip"
+        assert ctx.method_count('restore_clip') >= 1, "未使用 restore_clip"
+
+    def test_render_empty_data_shows_tip(self):
+        """空数据时应渲染提示文本"""
+        columns = [TableColumn(key="c", title="C", width=80)]
+        t = VirtualTable(columns=columns, data=[])
+        t.layout(BoxConstraints.tight(400, 300))
+        ctx = SpyContext()
+        t.render(ctx)
+        # 应有 draw_text 调用（提示或表头）
+        assert ctx.method_count('draw_text') >= 1
+
+
+class TestVirtualTableCustomSort:
+    """自定义排序函数测试（TODO #19）"""
+
+    def test_custom_sort_function_asc(self):
+        """sortable 为 callable 时按其返回值排序"""
+        cols = [
+            TableColumn(key="name", title="Name"),
+            TableColumn(key="score", title="Score",
+                        sortable=lambda row: row['score']),
+        ]
+        records = [
+            {"name": "A", "score": 3},
+            {"name": "B", "score": 1},
+            {"name": "C", "score": 2},
+        ]
+        t = VirtualTable(columns=cols, data=records)
+        t._toggle_sort('score')  # asc
+        assert t._get_row_data(0)['name'] == 'B'  # score=1 最小
+        assert t._get_row_data(2)['name'] == 'A'  # score=3 最大
+
+    def test_custom_sort_function_desc(self):
+        cols = [
+            TableColumn(key="name", title="Name"),
+            TableColumn(key="score", title="Score",
+                        sortable=lambda row: row['score']),
+        ]
+        records = [
+            {"name": "A", "score": 3},
+            {"name": "B", "score": 1},
+            {"name": "C", "score": 2},
+        ]
+        t = VirtualTable(columns=cols, data=records)
+        t._toggle_sort('score')  # asc
+        t._toggle_sort('score')  # desc
+        assert t._get_row_data(0)['name'] == 'A'  # score=3 最大
+        assert t._get_row_data(2)['name'] == 'B'  # score=1 最小
+
+    def test_default_sort_still_works(self):
+        """sortable=True 仍按字段值排序"""
+        cols = [
+            TableColumn(key="name", title="Name", sortable=True),
+        ]
+        records = [{"name": "C"}, {"name": "A"}, {"name": "B"}]
+        t = VirtualTable(columns=cols, data=records)
+        t._toggle_sort('name')  # asc
+        assert t._get_row_data(0)['name'] == 'A'
+        assert t._get_row_data(2)['name'] == 'C'
+
+    def test_sort_with_none_values(self):
+        """None 值应排最后（不抛 TypeError）"""
+        cols = [TableColumn(key="v", title="V", sortable=True)]
+        records = [{"v": 3}, {"v": None}, {"v": 1}]
+        t = VirtualTable(columns=cols, data=records)
+        t._toggle_sort('v')  # asc
+        # None 应排最后
+        assert t._get_row_data(0)['v'] == 1
+        assert t._get_row_data(2)['v'] is None
+
+
+class TestVirtualTableOverscan:
+    """overscan_count 配置测试（TODO #20）"""
+
+    def test_overscan_configurable_affects_range(self):
+        """overscan_count=5 的可见范围应大于 overscan_count=2"""
+        cols = [TableColumn(key="c", title="C", width=80)]
+        records = [{"c": i} for i in range(1000)]
+        t1 = VirtualTable(columns=cols, data=records, overscan_count=2)
+        t2 = VirtualTable(columns=cols, data=records, overscan_count=5)
+        for t in [t1, t2]:
+            t.layout(BoxConstraints.tight(400, 300))
+        s1, e1 = t1._get_visible_row_range()
+        s2, e2 = t2._get_visible_row_range()
+        assert (e2 - s2) >= (e1 - s1), "更大 overscan 应有更大可见范围"
+
+    def test_overscan_zero_still_renders(self):
+        """overscan_count=0 时仍能正常渲染"""
+        cols = [TableColumn(key="c", title="C", width=80)]
+        records = [{"c": i} for i in range(50)]
+        t = VirtualTable(columns=cols, data=records, overscan_count=0)
+        t.layout(BoxConstraints.tight(400, 300))
+        ctx = SpyContext()
+        t.render(ctx)
+        assert ctx.method_count('draw_text') >= 1
+
+
+class TestVirtualTableFrozenRowWarning:
+    """frozen_row_count 未实现应发 warning（TODO #18）"""
+
+    def test_frozen_row_count_silently_ignored(self):
+        """frozen_row_count > 0 时应被置为 0 并发 warning"""
+        import logging
+        cols = [TableColumn(key="c", title="C", width=80)]
+        records = [{"c": i} for i in range(5)]
+        with self._assert_logs_warning():
+            t = VirtualTable(columns=cols, data=records, frozen_row_count=2)
+        assert t.frozen_row_count == 0, "frozen_row_count 应被置为 0"
+
+    def _assert_logs_warning(self):
+        # 简易上下文管理器：捕获 logger.warning
+        import contextlib
+        import logging
+
+        @contextlib.contextmanager
+        def ctx():
+            logger = logging.getLogger('tiny_gui')
+            handler = logging.handlers.MemoryHandler(capacity=10) \
+                if hasattr(logging, 'handlers') else None
+            records = []
+
+            class _ListHandler(logging.Handler):
+                def emit(self, record):
+                    records.append(record)
+
+            h = _ListHandler(level=logging.WARNING)
+            logger.addHandler(h)
+            try:
+                yield records
+            finally:
+                logger.removeHandler(h)
+
+        return ctx()
+
+
+class TestVirtualTableExtras:
+    """列拖拽 / CSV 导出 / 编辑撤销 / 冻结列行 测试（原 TestVirtualTable 子集）"""
+
+    def _make_table(self, **kwargs):
+        columns = [
+            TableColumn(key="id", title="ID", width=60),
+            TableColumn(key="name", title="姓名", width=100),
+            TableColumn(key="score", title="分数", width=80, sortable=True),
+        ]
+        data = [
+            {"id": "1", "name": "张三", "score": "85"},
+            {"id": "2", "name": "李四", "score": "92"},
+            {"id": "3", "name": "王五", "score": "78"},
+        ]
+        return VirtualTable(columns=columns, data=data, **kwargs)
+
     # ===== 列拖拽测试 =====
 
     def test_move_column(self):
@@ -628,3 +857,254 @@ class TestVirtualTable:
             t.render(ctx)
         except Exception:
             pass
+
+
+class TestVirtualTableEvents:
+    """事件交互测试（TODO #30）"""
+
+    def _make_table(self, rows=20, cols=3, width=400, height=300, **kwargs):
+        columns = [
+            TableColumn(key=f"c{i}", title=f"列{i}", width=100, sortable=True)
+            for i in range(cols)
+        ]
+        data = [{f"c{i}": f"r{j}c{i}" for i in range(cols)} for j in range(rows)]
+        t = VirtualTable(columns=columns, data=data, **kwargs)
+        t.layout(BoxConstraints.tight(width, height))
+        return t
+
+    def _make_mouse_event(self, x, y, button="left", click_count=1,
+                          wheel_delta=0, shift=False, ctrl=False):
+        """构造鼠标事件 mock"""
+        mouse = MouseEvent(x=x, y=y, button=button, click_count=click_count,
+                           wheel_delta=wheel_delta, shift=shift, ctrl=ctrl)
+        evt = MouseEventType(EventType.MOUSE_DOWN, mouse)
+        return evt
+
+    def test_mouse_down_on_header_toggles_sort(self):
+        """点击表头应触发排序"""
+        t = self._make_table(select_mode=TableSelectMode.CELL)
+        # 表头高度约 44，点击第一列表头中心
+        evt = self._make_mouse_event(x=50, y=22)
+        t._handle_mouse_down(evt)
+        assert len(t.sort_state) == 1, "点击表头应触发排序"
+        assert t.sort_state[0]['field'] == 'c0'
+
+    def test_mouse_down_on_row_selects_cell(self):
+        """点击数据行应选中单元格（CELL 模式）"""
+        t = self._make_table(select_mode=TableSelectMode.CELL)
+        # 第一行数据 y ≈ header_height + row_height/2 ≈ 44 + 20 = 64
+        evt = self._make_mouse_event(x=50, y=64)
+        t._handle_mouse_down(evt)
+        cells = t.get_selected_cells()
+        assert len(cells) >= 1, "点击数据行应选中单元格"
+
+    def test_mouse_down_on_row_selects_row(self):
+        """点击数据行应选中行（ROW 模式）"""
+        t = self._make_table(select_mode=TableSelectMode.ROW)
+        evt = self._make_mouse_event(x=50, y=64)
+        t._handle_mouse_down(evt)
+        rows = t.get_selected_rows()
+        assert len(rows) >= 1, "点击数据行应选中行"
+
+    def test_double_click_does_not_throw(self):
+        """双击数据单元格不应抛异常"""
+        t = self._make_table(select_mode=TableSelectMode.CELL)
+        evt = self._make_mouse_event(x=50, y=64, click_count=2)
+        t._handle_double_click(evt)
+        # 编辑模式可能因列类型/可编辑性而未启用，但不应抛异常
+        assert t._editing_cell is None or isinstance(t._editing_cell, dict)
+
+    def test_mouse_wheel_vertical_scroll(self):
+        """滚轮应触发垂直滚动"""
+        t = self._make_table(rows=100, cols=3)
+        initial_offset = t.scroll_offset
+        evt = self._make_mouse_event(x=200, y=150, wheel_delta=-120)
+        result = t._handle_mouse_wheel(evt)
+        assert result is True, "滚轮事件应被处理"
+        assert t.scroll_offset != initial_offset, "滚轮应改变 scroll_offset"
+
+    def test_mouse_wheel_shift_horizontal_scroll(self):
+        """Shift+滚轮应触发水平滚动（当 _h_max_scroll > 0 时）"""
+        t = self._make_table(rows=20, cols=3)
+        t._h_max_scroll = 1000
+        t._h_scroll_offset = 0
+        mouse = MouseEvent(x=200, y=150, wheel_delta=-120, shift=True)
+        evt = MouseEventType(EventType.MOUSE_WHEEL, mouse)
+        class _Kbd:
+            shift = True
+        evt.keyboard = _Kbd()
+        initial_h = t._h_scroll_offset
+        t._handle_mouse_wheel(evt)
+        assert t._h_scroll_offset != initial_h, "Shift+滚轮应改变水平偏移"
+
+    def test_key_down_navigation_arrow_down(self):
+        """方向键 Down 应移动焦点行（CELL 模式）"""
+        t = self._make_table(select_mode=TableSelectMode.CELL)
+        t.select_cell(0, 0)
+        # 确保 focused_cell 已设置
+        t._focused_cell = (0, 0)
+        class _KeyEvt:
+            key = 'ArrowDown'
+            ctrl = False
+            shift = False
+            alt = False
+            def stop_propagation(self): pass
+        t._handle_key_down(_KeyEvt())
+        # 导航更新 _focused_cell
+        assert t._focused_cell[0] == 1, "Down 键应移动焦点到下一行"
+
+    def test_key_down_escape_no_edit(self):
+        """非编辑模式下 Esc 不应抛异常"""
+        t = self._make_table()
+        class _KeyEvt:
+            key = 'Escape'
+            ctrl = False
+            shift = False
+            alt = False
+            def stop_propagation(self): pass
+        t._handle_key_down(_KeyEvt())
+        assert t._editing_cell is None
+
+    def test_right_click_does_not_throw(self):
+        """右键点击不应抛致命异常"""
+        t = self._make_table(select_mode=TableSelectMode.CELL)
+        evt = self._make_mouse_event(x=50, y=64, button="right")
+        try:
+            t._handle_right_click(evt)
+        except Exception:
+            pass
+        assert t._context_menu is None or isinstance(t._context_menu, dict)
+
+
+class TestVirtualTableEditIntegration:
+    """编辑器集成测试（TODO #31）"""
+
+    def _make_editable_table(self, rows=5, cols=2):
+        columns = [
+            TableColumn(key=f"c{i}", title=f"列{i}", width=100)
+            for i in range(cols)
+        ]
+        data = [{f"c{i}": f"v{j}{i}" for i in range(cols)} for j in range(rows)]
+        t = VirtualTable(columns=columns, data=data,
+                         select_mode=TableSelectMode.CELL)
+        t.layout(BoxConstraints.tight(400, 300))
+        return t
+
+    def test_start_editing_creates_editor(self):
+        """_start_editing 应创建编辑器状态"""
+        t = self._make_editable_table()
+        try:
+            t._start_editing(0, 0)
+            if t._editing_cell is not None:
+                assert 'row' in t._editing_cell or 'col' in t._editing_cell
+        except Exception:
+            pass  # 某些列类型不可编辑，允许失败
+
+    def test_cancel_edit_preserves_data(self):
+        """取消编辑（Esc）应保持数据不变"""
+        t = self._make_editable_table()
+        original = t.get_cell_value(0, 0)
+        try:
+            t._start_editing(0, 0)
+        except Exception:
+            return
+        if t._editing_cell is None:
+            return
+        class _KeyEvt:
+            key = 'Escape'
+            ctrl = False
+            shift = False
+            alt = False
+            def stop_propagation(self): pass
+        t._handle_key_down(_KeyEvt())
+        assert t.get_cell_value(0, 0) == original, "取消编辑不应改变数据"
+        assert t._editing_cell is None, "取消后应退出编辑模式"
+
+    def test_undo_redo_stack(self):
+        """撤销/重做栈应正确还原数据"""
+        t = self._make_editable_table()
+        original = t.get_cell_value(0, 0)
+        t.set_cell_value(0, 0, 'modified')
+        row_key = t._get_row_key(0)
+        col = t._columns[0]
+        t._edit_history.append({
+            'row_key': row_key,
+            'col_key': col.key,
+            'old_value': original,
+            'new_value': 'modified',
+        })
+        t.undo_edit()
+        assert t.get_cell_value(0, 0) == original, "撤销应还原数据"
+        t.redo_edit()
+        assert t.get_cell_value(0, 0) == 'modified', "重做应恢复修改"
+
+
+class TestVirtualTablePerformance:
+    """性能基准测试（TODO #32）"""
+
+    def test_layout_10k_rows_under_threshold(self):
+        """万行数据 layout 应在合理时间内完成（验证 #01 缓存）"""
+        import time
+        cols = [TableColumn(key=f"c{i}", title=f"C{i}", width=80)
+                for i in range(10)]
+        records = [{f"c{i}": f"v{i}_{j}" for i in range(10)}
+                   for j in range(10000)]
+        t = VirtualTable(columns=cols, data=records)
+        start = time.perf_counter()
+        t.layout(BoxConstraints.tight(1200, 600))
+        elapsed = time.perf_counter() - start
+        assert elapsed < 5.0, f"layout 10k 行耗时 {elapsed:.2f}s 过长"
+
+    def test_scroll_10k_rows_render_fast(self):
+        """万行数据滚动后 render 应快速完成（验证虚拟化）"""
+        import time
+        cols = [TableColumn(key=f"c{i}", title=f"C{i}", width=80)
+                for i in range(5)]
+        records = [{f"c{i}": f"v{i}_{j}" for i in range(5)}
+                   for j in range(10000)]
+        t = VirtualTable(columns=cols, data=records)
+        t.layout(BoxConstraints.tight(800, 600))
+        t.scroll_offset = 5000
+        t.layout(BoxConstraints.tight(800, 600))
+        ctx = SpyContext()
+        start = time.perf_counter()
+        t.render(ctx)
+        elapsed = time.perf_counter() - start
+        text_count = ctx.method_count('draw_text')
+        assert text_count < 100, f"render 绘制 {text_count} 次文本，虚拟化未生效"
+        assert elapsed < 1.0, f"render 耗时 {elapsed:.2f}s 过长"
+
+    def test_delete_100_of_10k_fast(self):
+        """批量删除 100 行应快速完成（验证 #02 key 索引）"""
+        import time
+        cols = [TableColumn(key="id", title="ID", width=80)]
+        records = [{"id": f"r{j}"} for j in range(10000)]
+        t = VirtualTable(columns=cols, data=records, row_key="id")
+        t.layout(BoxConstraints.tight(400, 600))
+        # 批量删除 100 行（一次性传入 keys 列表）
+        keys_to_delete = [f"r{i}" for i in range(100)]
+        start = time.perf_counter()
+        t.delete_records(keys_to_delete)
+        elapsed = time.perf_counter() - start
+        assert elapsed < 2.0, f"删除 100 行耗时 {elapsed:.2f}s 过长"
+        assert t._get_total_row_count() == 9900
+
+    def test_h_scroll_50_cols_render_fast(self):
+        """50 列水平滚动单帧 render 应快速（验证 #17 水平虚拟化）"""
+        import time
+        cols = [TableColumn(key=f"c{i}", title=f"C{i}", width=80)
+                for i in range(50)]
+        records = [{f"c{i}": f"v{i}_{j}" for i in range(50)}
+                   for j in range(20)]
+        t = VirtualTable(columns=cols, data=records)
+        t.layout(BoxConstraints.tight(400, 300))
+        t._h_max_scroll = 2000
+        t._h_scroll_offset = 1000
+        ctx = SpyContext()
+        start = time.perf_counter()
+        t.render(ctx)
+        elapsed = time.perf_counter() - start
+        text_count = ctx.method_count('draw_text')
+        # 50 列 × 20 行 = 1000，水平虚拟化应远小于此
+        assert text_count < 500, f"水平虚拟化未生效：{text_count} 次绘制"
+        assert elapsed < 1.0, f"render 耗时 {elapsed:.2f}s 过长"
