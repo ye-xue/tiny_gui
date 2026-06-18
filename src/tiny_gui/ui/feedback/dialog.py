@@ -8,7 +8,7 @@ from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext
 from ...platform.events import Event, EventType
 from ...theme import DesignTokens
-from ..enums import DialogType, ComponentType, MainAxisAlignment
+from ..enums import DialogType, ComponentType, MainAxisAlignment, MainAxisSize
 from .modal import Modal
 from ..display.icons import InfoCircle, CheckCircle, ExclamationCircle, CloseCircle, QuestionCircle, Close
 
@@ -303,6 +303,7 @@ class Dialog(Component):
             children=children,
             spacing=0,
             padding=DesignTokens.spacing.SPACING_5,
+            main_axis_size=MainAxisSize.MIN,
         )
 
         border_radius = (

@@ -259,14 +259,13 @@ class Container(Component):
             content_height = min(content_height, self.fixed_height - self.padding_top - self.padding_bottom)
 
         # Flutter: Container 有 alignment 时给子组件 loose 约束（子组件保持自身尺寸，在容器内对齐）
-        # 无 alignment 时给 tight 约束（子组件填满容器内容区域）
+        # 无 alignment 时：固定尺寸维度给 tight 约束（填满），非固定维度给 loose 约束（shrink-wrap）
         if self._alignment is not None:
             child_min_width = 0
             child_min_height = 0
         else:
-            # 无 alignment：子组件填满内容区域
-            child_min_width = content_width if content_width != float('inf') else 0
-            child_min_height = content_height if content_height != float('inf') else 0
+            child_min_width = content_width if (content_width != float('inf') and self.fixed_width is not None) else 0
+            child_min_height = content_height if (content_height != float('inf') and self.fixed_height is not None) else 0
 
         child_constraints = BoxConstraints(
             min_width=max(0, child_min_width),
@@ -291,7 +290,7 @@ class Container(Component):
             if self.fixed_height is not None:
                 actual_content_height = content_height
             else:
-                actual_content_height = max(child_height, content_height if content_height != float('inf') else child_height)
+                actual_content_height = child_height
 
         if self._alignment == ContainerAlignment.TOP_LEFT:
             child_x, child_y = 0, 0
