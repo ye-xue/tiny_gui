@@ -154,11 +154,10 @@ def run_in_background(
             event_loop=self.event_loop
         )
     """
-    from .event_loop import get_active_event_loop
+    from .thread_context import get_active_event_loop
     loop = event_loop or get_active_event_loop()
     if loop is None:
-        from .event_loop import event_loop as global_event_loop
-        loop = global_event_loop
+        loop = EventLoop()
     task = BackgroundTask()
 
     def _make_deliver_result(cb, res, ev_loop, prio):

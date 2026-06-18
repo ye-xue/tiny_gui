@@ -15,6 +15,13 @@ from ..platform.cursor import CursorType
 logger = logging.getLogger('tiny_gui')
 
 
+# ── 线程局部窗口上下文 ────────────────────────────────────
+# 通过 thread_context 模块共享 _thread_local 存储
+# 每个窗口运行在独立线程中，各自拥有独立的 Window 引用
+
+from ..core.thread_context import _set_active_window, get_active_window  # noqa: E402
+
+
 class BoxConstraints:
     """盒模型约束（Flutter 风格）
     """
@@ -497,15 +504,19 @@ class Component:
         """
         获取所属的 Window 实例
         
-        ✅ 优化：使用缓存，避免每次递归查找
-        - 第一次调用时递归查找并缓存
-        - 后续调用直接返回缓存值
-        - 当parent变化时自动更新缓存
+        ✅ 优化：三层查找策略（按优先级）
+        1. 线程局部缓存 (_active_window) — 最快，O(1)，多窗口线程安全
+        2. 组件实例缓存 (_root_window) — 已找到过的直接返回
+        3. 父链递归查找 — 首次调用时沿树向上查找并缓存
 
         Returns:
             Window 实例，如果找不到则返回 None
         """
-        # ✅ 如果有缓存，直接返回
+        # ✅ 第1层：线程局部活跃窗口（多窗口线程安全，O(1)）
+        if (active := get_active_window()) is not None:
+            return active
+
+        # ✅ 第2层：组件实例缓存
         if getattr(self, '_root_window', None) is not None:
             return self._root_window
         
@@ -514,11 +525,10 @@ class Component:
             self._root_window = self
             return self
         
-        # 递归查找并缓存
+        # ✅ 第3层：递归查找并缓存
         parent = self.parent
         while parent:
             if hasattr(parent, 'focus_manager'):
-                # 找到窗口，缓存结果
                 self._root_window = parent
                 return parent
             parent = parent.parent

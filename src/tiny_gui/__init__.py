@@ -20,7 +20,7 @@
 """
 
 from .core import create_signal, create_computed, create_effect, signal, computed, effect, batch, untrack, is_reactive, get_reactive_type, bind
-from .core import TaskPriority, PriorityTask, EventLoop, event_loop
+from .core import TaskPriority, PriorityTask, EventLoop
 from .core import run_in_background, BackgroundTask
 from .core import Router, RouteConfig, RouteRecord
 from .core import timer_manager

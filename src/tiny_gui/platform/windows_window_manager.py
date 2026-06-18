@@ -1602,22 +1602,6 @@ class WindowsWindowManager(IWindowManager):
 
         return result != 0
 
-    def _process_ui_callbacks(self):
-        """
-        处理UI回调队列中的所有回调
-        
-        ✅ 统一消息处理架构：
-        - 使用核心层的事件循环 (event_loop)
-        - 平台事件（鼠标、键盘等）在 window_proc 中被包装成回调并提交到事件循环
-        - 组件触发的事件（定时器、响应式更新等）通过 timer_manager 的 scheduler 提交到事件循环
-        - 所有回调都在主线程按顺序执行，保证线程安全和时序一致性
-        
-        应该在主线程的消息循环中定期调用
-        """
-        # ✅ 委托给核心事件循环处理
-        from ..core import event_loop
-        return event_loop.process_events()
-
     def create_message_pump(self):
         """
         创建平台消息泵函数和唤醒函数

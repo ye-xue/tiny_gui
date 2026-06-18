@@ -5,7 +5,10 @@ import time
 import threading
 from tiny_gui.core.event_loop import (
     EventLoop, TaskPriority, PriorityTask,
+)
+from tiny_gui.core.thread_context import (
     get_active_event_loop, _set_active_event_loop,
+    get_active_window, _set_active_window,
 )
 
 
@@ -135,6 +138,54 @@ class TestActiveEventLoop:
         assert get_active_event_loop() is loop
         _set_active_event_loop(None)
         assert get_active_event_loop() is None
+
+    def test_thread_local_isolation(self):
+        """验证 threading.local() 的多线程隔离性"""
+        loop1 = EventLoop()
+        loop2 = EventLoop()
+        results = {}
+
+        def set_in_thread(loop, key):
+            _set_active_event_loop(loop)
+            results[key] = get_active_event_loop()
+
+        t1 = threading.Thread(target=set_in_thread, args=(loop1, 't1'))
+        t2 = threading.Thread(target=set_in_thread, args=(loop2, 't2'))
+        t1.start()
+        t2.start()
+        t1.join()
+        t2.join()
+
+        # 每个线程应该拿到自己设置的 loop
+        assert results['t1'] is loop1
+        assert results['t2'] is loop2
+
+        # 主线程不受影响
+        assert get_active_event_loop() is None
+
+    def test_active_window_thread_local(self):
+        """验证 _active_window 的线程局部存储"""
+        class FakeWindow:
+            pass
+
+        win1 = FakeWindow()
+        win2 = FakeWindow()
+        results = {}
+
+        def set_in_thread(win, key):
+            _set_active_window(win)
+            results[key] = get_active_window()
+
+        t1 = threading.Thread(target=set_in_thread, args=(win1, 't1'))
+        t2 = threading.Thread(target=set_in_thread, args=(win2, 't2'))
+        t1.start()
+        t2.start()
+        t1.join()
+        t2.join()
+
+        assert results['t1'] is win1
+        assert results['t2'] is win2
+        assert get_active_window() is None
 
 
 class TestPriorityTask:

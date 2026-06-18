@@ -9,7 +9,7 @@ from .router import Router, RouteConfig, RouteRecord
 from .focus_manager import FocusManager
 from .zindex import ZIndexManager
 from .timer_manager import TimerManager, timer_manager
-from .event_loop import EventLoop, event_loop, TaskPriority, PriorityTask
+from .event_loop import EventLoop, TaskPriority, PriorityTask
 from .animation import (
     AnimationManager, Animatable, AnimationFrame,
     Curve, LinearCurve, EaseInCurve, EaseOutCurve, EaseInOutCurve,
@@ -60,7 +60,6 @@ __all__ = [
     
     # ✅ 事件循环（统一消息处理）
     'EventLoop',
-    'event_loop',
     
     # ✅ 任务优先级
     'TaskPriority',     # 任务优先级枚举
