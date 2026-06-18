@@ -1,6 +1,5 @@
 from tiny_gui.ui import Component, BoxConstraints, Text
-from tiny_gui.ui.display.table import TableColumn
-from tiny_gui.ui.display.virtual_table import VirtualTable
+from tiny_gui.ui.display.virtual_table import TableColumn, VirtualTable
 from tiny_gui.ui.enums import (
     TableColumnAlign, TableCellType, TableWidthMode, TableSelectMode,
 )

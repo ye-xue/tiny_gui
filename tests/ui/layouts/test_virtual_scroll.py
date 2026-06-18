@@ -7,7 +7,7 @@ from tiny_gui.ui import (
     ScrollDirection, ScrollbarMode, ScrollPhysics,
 )
 from tiny_gui.ui import VirtualTable
-from tiny_gui.ui.display.table import TableColumn
+from tiny_gui.ui.display.virtual_table import TableColumn
 
 
 class _FixedChild(Component):

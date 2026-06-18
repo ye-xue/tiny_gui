@@ -26,7 +26,7 @@ from tiny_gui import (
     Window, Column, Row, Text, SizedBox, Container, Divider,
     Button, VirtualTable, ListView, create_signal,
 )
-from tiny_gui.ui.display.table import TableColumn
+from tiny_gui.ui.display.virtual_table import TableColumn
 from tiny_gui.ui.enums import (
     TableColumnAlign, TableCellType, TableWidthMode, TableSelectMode,
     TableColumnWidthMode,
