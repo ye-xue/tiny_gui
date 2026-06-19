@@ -183,7 +183,7 @@ class Image(Component):
 
     def _render_placeholder(self, context: IGraphicsContext):
         rect = Rect(self.x, self.y, self.width, self.height)
-        rgb = DesignTokens.colors.to_rgb(self._placeholder_color)
+        rgb = Color.from_hex(self._placeholder_color).to_rgb()
         context.draw_rectangle(
             rect,
             fill_color=Color.from_tuple(rgb),

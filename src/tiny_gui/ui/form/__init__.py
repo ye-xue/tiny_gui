@@ -3,7 +3,7 @@
 包含所有用于数据输入的表单组件
 """
 
-from .input import Input, TextField
+from .input import Input
 from .checkbox import Checkbox
 from .radio import Radio, RadioGroup
 from .switch import Switch
@@ -15,7 +15,6 @@ from .transfer import Transfer, TransferItem
 
 __all__ = [
     'Input',
-    'TextField',
     'Checkbox',
     'Radio',
     'RadioGroup',

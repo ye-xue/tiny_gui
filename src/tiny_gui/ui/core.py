@@ -670,6 +670,9 @@ class Component:
 
         布局变化必然触发重绘，因此同时标记 _needs_layout 和请求重绘。
         """
+        # ✅ 未挂载的组件（如 __init__ 阶段）不应触发重绘，避免无限循环
+        if not getattr(self, '_is_mounted', False):
+            return
         if (window := self.get_root_window()) and hasattr(window, 'wm') and hasattr(window, 'hwnd') and window.hwnd:
             if getattr(window, '_painting', False):
                 window._pending_repaint = True
@@ -693,6 +696,9 @@ class Component:
         重要：如果在绘制周期内调用（_painting=True），跳过 invalidate_rect，
         因为绘制已经在进行中，重复 invalidate 会导致紧循环（WM_PAINT 不断产生）。
         """
+        # ✅ 未挂载的组件（如 __init__ 阶段）不应触发重绘，避免无限循环
+        if not getattr(self, '_is_mounted', False):
+            return
         if (window := self.get_root_window()) and hasattr(window, 'wm') and window.hwnd:
             if getattr(window, '_painting', False):
                 window._pending_repaint = True
@@ -900,9 +906,9 @@ class Component:
         self._reactive_binding_map.clear()
         
         # 3. 停止动画/定时器（始终执行）
-        if hasattr(self, 'stop_animation'):
+        if hasattr(self, '_stop_animation'):
             try:
-                self.stop_animation()
+                self._stop_animation()
             except Exception as e:
                 logger.warning("Error stopping animation: %s", e)
 

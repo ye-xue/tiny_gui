@@ -250,7 +250,7 @@ class Drawer(Component):
             dw = self.width
             dh = self._panel_height
 
-        bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
+        bg_rgb = Color.from_hex(DesignTokens.colors.bg_white).to_rgb()
         drawer_rect = Rect(dx, dy, dw, dh)
         context.draw_rectangle(
             drawer_rect,
@@ -261,11 +261,11 @@ class Drawer(Component):
 
         if self._title:
             font = Font(size=DesignTokens.typography.FONT_SIZE_MD, weight=700)
-            text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_primary)
+            text_rgb = Color.from_hex(DesignTokens.colors.text_primary).to_rgb()
             title_rect = Rect(dx + 16, dy + 14, dw - 32, DesignTokens.typography.FONT_SIZE_MD)
             context.draw_text(self._title, title_rect, font, Color.from_tuple(text_rgb))
 
-            divider_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
+            divider_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
             context.draw_line(dx, dy + 44, dx + dw, dy + 44, Color.from_tuple(divider_rgb), 1)
 
         if self._child and self._child.visible:

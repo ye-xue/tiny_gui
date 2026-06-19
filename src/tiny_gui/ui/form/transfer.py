@@ -350,9 +350,9 @@ class Transfer(Component):
         panel_w_size = (self.width - 44) / 2
         panel_list_h = self.height - header_h
 
-        bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page if not self.enabled else DesignTokens.colors.bg_white)
-        border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
-        header_bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page if not self.enabled else DesignTokens.colors.bg_page)
+        bg_rgb = Color.from_hex(DesignTokens.colors.bg_page if not self.enabled else DesignTokens.colors.bg_white).to_rgb()
+        border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
+        header_bg_rgb = Color.from_hex(DesignTokens.colors.bg_page if not self.enabled else DesignTokens.colors.bg_page).to_rgb()
 
         panel_rect = Rect(px, self.y, panel_w_size, self.height)
         context.draw_rectangle(
@@ -372,7 +372,7 @@ class Transfer(Component):
         )
 
         font_header = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=600)
-        title_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_primary)
+        title_rgb = Color.from_hex(DesignTokens.colors.text_primary).to_rgb()
         header_text = f"{title} ({len(checked)}/{len(items)})"
         title_rect = Rect(px + 12, self.y + 8, panel_w_size - 24, DesignTokens.typography.FONT_SIZE_SM)
         context.draw_text(header_text, title_rect, font_header, Color.from_tuple(title_rgb))
@@ -390,9 +390,9 @@ class Transfer(Component):
         last_visible = min(len(items), last_visible)
 
         font_item = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=400)
-        primary_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
-        text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_regular)
-        disabled_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
+        primary_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
+        text_rgb = Color.from_hex(DesignTokens.colors.text_regular).to_rgb()
+        disabled_rgb = Color.from_hex(DesignTokens.colors.text_secondary).to_rgb()
 
         for i in range(first_visible, last_visible):
             item = items[i]
@@ -457,12 +457,12 @@ class Transfer(Component):
         thumb_ratio = scroll_offset / max_scroll if max_scroll > 0 else 0
         thumb_y = sb_y + (sb_h - thumb_h) * thumb_ratio
 
-        track_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
+        track_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
         track_rect = Rect(sb_x + (scrollbar_w - 2) / 2, sb_y, 2, sb_h)
         context.draw_rectangle(track_rect, fill_color=Color.from_rgba(
             track_rgb[0], track_rgb[1], track_rgb[2], 40), radius=1)
 
-        thumb_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
+        thumb_rgb = Color.from_hex(DesignTokens.colors.text_secondary).to_rgb()
         thumb_rect = Rect(sb_x, thumb_y, scrollbar_w, thumb_h)
         context.draw_rectangle(thumb_rect, fill_color=Color.from_rgba(
             thumb_rgb[0], thumb_rgb[1], thumb_rgb[2], 120), radius=3)
@@ -471,9 +471,9 @@ class Transfer(Component):
         btn_w = 28
         btn_h = 28
 
-        primary_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
-        border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
-        disabled_bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)
+        primary_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
+        border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
+        disabled_bg_rgb = Color.from_hex(DesignTokens.colors.bg_page).to_rgb()
 
         has_left = len(self._left_checked) > 0 and self.enabled
         has_right = len(self._right_checked) > 0 and self.enabled

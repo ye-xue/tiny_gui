@@ -5,6 +5,7 @@ from tiny_gui.theme.tokens import (
     ZIndexTokens, BorderRadiusTokens, SizeTokens,
     DesignTokens
 )
+from tiny_gui.platform.rendering import Color
 
 
 class TestColorTokens:
@@ -28,25 +29,25 @@ class TestColorTokens:
         assert ColorTokens.INFO_COLOR == '#909399'
 
     def test_to_rgb_from_hex(self):
-        r, g, b = ColorTokens.to_rgb('#409EFF')
+        r, g, b = Color.from_hex('#409EFF').to_rgb()
         assert r == 64
         assert g == 158
         assert b == 255
 
     def test_to_rgb_from_short_hex(self):
-        r, g, b = ColorTokens.to_rgb('#FFF')
+        r, g, b = Color.from_hex('#FFF').to_rgb()
         assert r == 255
         assert g == 255
         assert b == 255
 
     def test_to_rgb_from_tuple(self):
-        result = ColorTokens.to_rgb((100, 200, 50))
+        result = Color.from_hex((100, 200, 50)).to_rgb()
         assert result == (100, 200, 50)
 
     def test_to_rgb_raises_on_invalid(self):
         import pytest
         with pytest.raises(ValueError):
-            ColorTokens.to_rgb("invalid")
+            Color.from_hex("invalid").to_rgb()
 
     def test_pure_color_tokens(self):
         """纯色与评分色令牌（v0.4.2 新增）"""
@@ -56,7 +57,7 @@ class TestColorTokens:
     def test_to_rgb_handles_rgba_func(self):
         """to_rgb 委托 Color.from_hex，支持 rgba() 格式"""
         # rgba 字符串通过 Color.from_hex 解析（MASK_* 使用此格式）
-        r, g, b = ColorTokens.to_rgb('rgba(0, 0, 0, 0.5)')
+        r, g, b = Color.from_hex('rgba(0, 0, 0, 0.5)').to_rgb()
         assert (r, g, b) == (0, 0, 0)
 
 
@@ -64,14 +65,14 @@ class TestDesignTokensColorDelegation:
     """DesignTokens 颜色转换方法委托 Color（v0.4.2 统一）"""
 
     def test_hex_to_rgb_delegates_color(self):
-        assert DesignTokens.hex_to_rgb('#409EFF') == (64, 158, 255)
-        assert DesignTokens.hex_to_rgb('409EFF') == (64, 158, 255)
+        assert Color.from_hex('#409EFF').to_rgb() == (64, 158, 255)
+        assert Color.from_hex('409EFF').to_rgb() == (64, 158, 255)
 
     def test_colors_to_rgb_delegates_color(self):
-        assert DesignTokens.colors.to_rgb('#409EFF') == (64, 158, 255)
+        assert Color.from_hex('#409EFF').to_rgb() == (64, 158, 255)
 
     def test_colors_to_rgb_short_hex(self):
-        assert DesignTokens.colors.to_rgb('#FFF') == (255, 255, 255)
+        assert Color.from_hex('#FFF').to_rgb() == (255, 255, 255)
 
     def test_colors_black_and_rate(self):
         assert DesignTokens.colors.black == '#000000'

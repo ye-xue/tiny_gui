@@ -1,4 +1,4 @@
-﻿"""
+"""
 Menu 菜单组件
 为页面和功能提供导航的菜单
 """
@@ -348,7 +348,7 @@ class Menu(Component):
             icon_rect = Rect(x, y, w, h)
             context.draw_text(icon._text, icon_rect, font, color)
         elif hasattr(icon, '_parsed_paths') and icon._parsed_paths:
-            scale = w / getattr(icon, '_view_box_size', 24.0)
+            scale = w / getattr(icon, 'view_box_size', 24.0)
             stroke_w = getattr(icon, '_stroke_width', None)
             if stroke_w is not None:
                 stroke = stroke_w * scale
@@ -469,9 +469,9 @@ class Menu(Component):
             self._render_vertical(context)
 
     def _render_horizontal(self, context: IGraphicsContext):
-        bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
-        border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
-        primary_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
+        bg_rgb = Color.from_hex(DesignTokens.colors.bg_white).to_rgb()
+        border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
+        primary_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
 
         bg_rect = Rect(self.x, self.y, self.width, self.height)
         context.draw_rectangle(bg_rect, fill_color=Color.from_tuple(bg_rgb))
@@ -496,7 +496,7 @@ class Menu(Component):
                 hover_rect = Rect(ix, iy, item_w, self.height)
                 context.draw_rectangle(hover_rect, fill_color=Color(primary_rgb[0], primary_rgb[1], primary_rgb[2], 10))
 
-            text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_primary if not item.disabled else DesignTokens.colors.text_secondary)
+            text_rgb = Color.from_hex(DesignTokens.colors.text_primary if not item.disabled else DesignTokens.colors.text_secondary).to_rgb()
             color_obj = Color.from_tuple(text_rgb)
 
             if item.icon:
@@ -517,9 +517,9 @@ class Menu(Component):
             context.draw_text(item.label, text_rect, active_font if is_active else font, color_obj)
 
     def _render_vertical(self, context: IGraphicsContext):
-        bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
-        border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
-        primary_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
+        bg_rgb = Color.from_hex(DesignTokens.colors.bg_white).to_rgb()
+        border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
+        primary_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
 
         bg_rect = Rect(self.x, self.y, self.width, self.height)
         context.draw_rectangle(bg_rect, fill_color=Color.from_tuple(bg_rgb))
@@ -546,16 +546,16 @@ class Menu(Component):
             elif is_hovered:
                 hover_rect = Rect(self.x, iy, self.width, item_h)
                 context.draw_rectangle(hover_rect, fill_color=Color(primary_rgb[0], primary_rgb[1], primary_rgb[2], 10))
-                text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_primary)
+                text_rgb = Color.from_hex(DesignTokens.colors.text_primary).to_rgb()
             else:
-                text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_primary if not item.disabled else DesignTokens.colors.text_secondary)
+                text_rgb = Color.from_hex(DesignTokens.colors.text_primary if not item.disabled else DesignTokens.colors.text_secondary).to_rgb()
 
             indent = depth * 20 + 16
             if self._collapsed:
                 indent = (self._collapsed_width - 16) / 2
 
             if item.divided and i > 0:
-                divider_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
+                divider_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
                 context.draw_line(self.x + 8, iy, self.x + self.width - 8, iy, Color.from_tuple(divider_rgb), 1)
 
             if is_active:

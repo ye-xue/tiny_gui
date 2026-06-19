@@ -341,7 +341,7 @@ class Container(Component):
         """将颜色字符串解析为 RGB 元组"""
         from ...theme import DesignTokens
         if isinstance(color_str, str):
-            return DesignTokens.colors.to_rgb(color_str)
+            return Color.from_hex(color_str).to_rgb()
         return color_str
 
     def render(self, context: IGraphicsContext):

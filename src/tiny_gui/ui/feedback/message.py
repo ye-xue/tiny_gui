@@ -477,7 +477,7 @@ class Message(Component):
                 msg["_msg_height"]
             )
 
-            bg_rgb = DesignTokens.colors.to_rgb(bg_color_hex)
+            bg_rgb = Color.from_hex(bg_color_hex).to_rgb()
             bg_color = Color.from_tuple(bg_rgb)
             context.draw_rectangle(bg_rect, fill_color=bg_color, radius=border_radius)
 

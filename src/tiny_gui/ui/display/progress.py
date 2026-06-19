@@ -233,7 +233,7 @@ class Progress(Component):
             self._animation_active = True
             window.animation_manager.register(self)
 
-    def stop_animation(self):
+    def _stop_animation(self):
         if self._animation_active:
             self._animation_active = False
             window = self.get_root_window()

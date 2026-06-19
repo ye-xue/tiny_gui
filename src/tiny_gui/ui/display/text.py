@@ -31,7 +31,7 @@ class Text(Component):
         self._measured_size = None
         self._lines = []
         self._line_prefix_sums = [0]
-        self.request_layout()  # ← 已包含 _trigger_repaint()
+        self.request_layout()  # ← 已包含 request_repaint()
 
     @property
     def type(self):
@@ -71,7 +71,7 @@ class Text(Component):
     @max_width.setter
     def max_width(self, value):
         self._max_width = value
-        self.request_layout()  # ← 已包含 _trigger_repaint()
+        self.request_layout()  # ← 已包含 request_repaint()
 
     @property
     def wrap(self):
@@ -80,7 +80,7 @@ class Text(Component):
     @wrap.setter
     def wrap(self, value):
         self._wrap = value
-        self.request_layout()  # ← 已包含 _trigger_repaint()
+        self.request_layout()  # ← 已包含 request_repaint()
 
     @property
     def selectable(self):
@@ -859,7 +859,7 @@ class Text(Component):
 
         # ✅ 直接使用逻辑像素，渲染层自动缩放
         font = Font(size=self._font_size, weight=700 if self.bold else 400)
-        color_rgb = DesignTokens.colors.to_rgb(color_hex)
+        color_rgb = Color.from_hex(color_hex).to_rgb()
         color_obj = Color.from_tuple(color_rgb)
 
         # ✅ 仿照 Flutter：文本渲染不添加硬编码的 padding
@@ -873,7 +873,7 @@ class Text(Component):
             end = max(self.selection_start, self.selection_end)
 
             # ✅ 使用主题配置的选择背景色
-            sel_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.selection_bg)
+            sel_color_rgb = Color.from_hex(DesignTokens.colors.selection_bg).to_rgb()
             sel_color = Color(sel_color_rgb[0], sel_color_rgb[1], sel_color_rgb[2], DesignTokens.colors.selection_bg_alpha)
 
             # ✅ 按行计算选择区域，每行绘制一个统一矩形

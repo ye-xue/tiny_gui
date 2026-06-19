@@ -465,12 +465,6 @@ def create_effect(fn: Callable[[], None]) -> Callable[[], None]:
     return cleanup
 
 
-# 为了方便使用，提供别名（保持向后兼容）
-signal = create_signal
-computed = create_computed
-effect = create_effect
-
-
 def untrack(fn: Callable[[], T]) -> T:
     """
     在读取 Signal/Computed 时不建立依赖追踪
@@ -560,8 +554,4 @@ __all__ = [
     'get_reactive_type', # ✅ 新增：获取响应式类型
     # 工具函数
     'untrack',
-    # 别名
-    'signal',
-    'computed',
-    'effect',
 ]

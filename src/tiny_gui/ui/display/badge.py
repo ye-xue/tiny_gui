@@ -160,7 +160,7 @@ class Badge(Component):
             self._render_badge(context)
 
     def _render_badge(self, context: IGraphicsContext):
-        badge_rgb = DesignTokens.colors.to_rgb(self.effective_color)
+        badge_rgb = Color.from_hex(self.effective_color).to_rgb()
         badge_color = Color.from_tuple(badge_rgb)
 
         if self._dot:

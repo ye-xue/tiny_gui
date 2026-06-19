@@ -182,10 +182,6 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
         window = self.get_root_window()
         if window and hasattr(window, 'animation_manager'):
             window.animation_manager.unregister(self)
-
-    def stop_animation(self):
-        """停止动画（从窗口动画管理器注销）- 保留向后兼容"""
-        self._stop_animation()
     
     def is_animation_active(self) -> bool:
         """实现 Animatable 接口"""
@@ -237,7 +233,7 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
         """绘制旋转弧线（几何体由 D2D 层缓存，start_angle 由平台旋转处理）"""
         half = display_size / 2
         circle_rect = Rect(center_x - half, center_y - half, display_size, display_size)
-        color_rgb = DesignTokens.colors.to_rgb(self._color)
+        color_rgb = Color.from_hex(self._color).to_rgb()
         color = Color(*color_rgb)
         context.draw_arc(circle_rect, self._animation_frame, 240,
                         color=color, width=self._line_width)

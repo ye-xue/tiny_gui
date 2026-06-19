@@ -189,7 +189,7 @@ class Modal(Component):
         if not self._visible:
             return
 
-        mask_rgb = DesignTokens.colors.to_rgb(self._mask_color)
+        mask_rgb = Color.from_hex(self._mask_color).to_rgb()
         mask_alpha = int(self._mask_opacity * 255)
         mask_rect = Rect(0, 0, self.width, self.height)
         mask_color = Color(mask_rgb[0], mask_rgb[1], mask_rgb[2], mask_alpha)

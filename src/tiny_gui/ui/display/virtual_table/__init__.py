@@ -966,9 +966,9 @@ class VirtualTableSelectionMixin:
         box_x = cx + (col_width - box_size) / 2
         box_y = header_y + (row_height - box_size) / 2
 
-        border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
+        border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
         border_color = Color.from_tuple(border_rgb)
-        primary_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
+        primary_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
         primary_color = Color.from_tuple(primary_rgb)
 
         if checked_count == total and total > 0:
@@ -980,7 +980,7 @@ class VirtualTableSelectionMixin:
             # 勾选标记 (✓)
             check_font = Font(size=11, weight=700)
             check_rect = Rect(box_x, box_y, box_size, box_size)
-            white = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white))
+            white = Color.from_tuple(Color.from_hex(DesignTokens.colors.bg_white).to_rgb())
             context.draw_text('✓', check_rect, check_font, white)
         elif checked_count > 0:
             # 部分选中：填充 + 横线
@@ -990,12 +990,12 @@ class VirtualTableSelectionMixin:
             )
             mid_y = box_y + box_size / 2
             context.draw_line(box_x + 4, mid_y, box_x + box_size - 4, mid_y,
-                              Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)), 2)
+                              Color.from_tuple(Color.from_hex(DesignTokens.colors.bg_white).to_rgb()), 2)
         else:
             # 全未选：边框
             context.draw_rectangle(
                 Rect(box_x, box_y, box_size, box_size),
-                fill_color=Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)),
+                fill_color=Color.from_tuple(Color.from_hex(DesignTokens.colors.bg_white).to_rgb()),
                 border_color=border_color, border_width=1, radius=3
             )
 
@@ -1299,11 +1299,11 @@ class VirtualTableEditMixin:
             return
 
         # 编辑框背景
-        edit_bg = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white))
+        edit_bg = Color.from_tuple(Color.from_hex(DesignTokens.colors.bg_white).to_rgb())
         context.draw_rectangle(Rect(cx, row_y, col_width, row_height), fill_color=edit_bg)
 
         # 编辑框边框（蓝色聚焦）
-        primary_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
+        primary_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
         border_color = Color.from_tuple(primary_rgb)
         context.draw_rectangle(
             Rect(cx, row_y, col_width, row_height),
@@ -1337,7 +1337,7 @@ class VirtualTableEditMixin:
         # 校验错误提示
         if self._edit_error:
             error_font = Font(size=10)
-            error_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.danger))
+            error_color = Color.from_tuple(Color.from_hex(DesignTokens.colors.danger).to_rgb())
             error_rect = Rect(cx + 2, row_y + row_height - 12, col_width - 4, 10)
             context.draw_text(self._edit_error, error_rect, error_font, error_color)
 
@@ -2638,8 +2638,8 @@ class VirtualTableRenderMixin:
         menu_height = 180
 
         # 菜单背景
-        bg_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white))
-        border_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter))
+        bg_color = Color.from_tuple(Color.from_hex(DesignTokens.colors.bg_white).to_rgb())
+        border_color = Color.from_tuple(Color.from_hex(DesignTokens.colors.border_lighter).to_rgb())
         context.draw_rectangle(
             Rect(menu_x, menu_y, menu_width, menu_height),
             fill_color=bg_color, border_color=border_color, border_width=1, radius=4
@@ -2647,7 +2647,7 @@ class VirtualTableRenderMixin:
 
         # 菜单项
         font = Font(size=12)
-        text_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.text_regular))
+        text_color = Color.from_tuple(Color.from_hex(DesignTokens.colors.text_regular).to_rgb())
         items = [
             ('复制 (Ctrl+C)', 'copy'),
             ('粘贴 (Ctrl+V)', 'paste'),
@@ -2951,9 +2951,9 @@ class VirtualTableRenderMixin:
         self._render_summary_background(context, summary_y)
 
         font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=700)
-        text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_primary)
+        text_rgb = Color.from_hex(DesignTokens.colors.text_primary).to_rgb()
         text_color = Color.from_tuple(text_rgb)
-        border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
+        border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
         border_color = Color.from_tuple(border_rgb)
         cells_config = self._summary_config.get('cells', {})
         auto_sum = self._summary_config.get('auto_sum', False)
@@ -2976,10 +2976,10 @@ class VirtualTableRenderMixin:
     def _render_summary_background(self, context: IGraphicsContext, summary_y: float):
         """绘制汇总行背景和顶部边框"""
         summary_rect = Rect(self.x, summary_y, self.width, self._summary_height)
-        bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)
+        bg_rgb = Color.from_hex(DesignTokens.colors.bg_page).to_rgb()
         context.draw_rectangle(summary_rect, fill_color=Color.from_tuple(bg_rgb))
 
-        border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
+        border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
         context.draw_line(self.x, summary_y, self.x + self.width, summary_y,
                           Color.from_tuple(border_rgb), 1)
 
@@ -3052,7 +3052,7 @@ class VirtualTableRenderMixin:
             cx += col_widths[i]
         row_y = self.y + self._header_height + self._get_row_y_position(row_idx) - self.scroll_offset
 
-        primary_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
+        primary_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
         focus_color = Color(primary_rgb[0], primary_rgb[1], primary_rgb[2], 180)
         context.draw_rectangle(
             Rect(cx, row_y, col_widths[col_idx], self._row_height),
@@ -3099,7 +3099,7 @@ class VirtualTableRenderMixin:
         context.restore_clip()
 
         # 冻结列右侧分割线
-        border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
+        border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
         border_color = Color.from_tuple(border_rgb)
         context.draw_line(
             self.x + frozen_width, self.y,
@@ -3130,14 +3130,14 @@ class VirtualTableRenderMixin:
         - 上层：分组标题
         - 下层：各列标题
         """
-        header_bg = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)
+        header_bg = Color.from_hex(DesignTokens.colors.bg_page).to_rgb()
         header_rect = Rect(self.x + offset_x, self.y, self.width, self._header_height)
         context.draw_rectangle(header_rect, fill_color=Color.from_tuple(header_bg))
 
         font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=700)
-        text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_primary)
+        text_rgb = Color.from_hex(DesignTokens.colors.text_primary).to_rgb()
         text_color = Color.from_tuple(text_rgb)
-        border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
+        border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
         border_color = Color.from_tuple(border_rgb)
 
         if end_col is None:
@@ -3285,7 +3285,7 @@ class VirtualTableRenderMixin:
 
         if sort_info is not None:
             arrow_color = Color.from_tuple(
-                DesignTokens.colors.to_rgb(DesignTokens.colors.text_primary))
+                Color.from_hex(DesignTokens.colors.text_primary).to_rgb())
             _, order = sort_info
             if order == 'asc':
                 context.draw_line(arrow_x - s, arrow_y + s, arrow_x, arrow_y - s, arrow_color, 1.5)
@@ -3303,7 +3303,7 @@ class VirtualTableRenderMixin:
                 )
         else:
             arrow_color = Color.from_tuple(
-                DesignTokens.colors.to_rgb(DesignTokens.colors.text_disabled))
+                Color.from_hex(DesignTokens.colors.text_disabled).to_rgb())
             context.draw_line(arrow_x - s, arrow_y + s, arrow_x, arrow_y - s, arrow_color, 1.0)
             context.draw_line(arrow_x, arrow_y - s, arrow_x + s, arrow_y + s, arrow_color, 1.0)
             context.draw_line(arrow_x - s, arrow_y - s, arrow_x, arrow_y + s, arrow_color, 1.0)
@@ -3314,7 +3314,7 @@ class VirtualTableRenderMixin:
                      start_col: int = 0, end_col: int = None, offset_x: float = 0):
         """渲染数据行"""
         font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=400)
-        text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_regular)
+        text_rgb = Color.from_hex(DesignTokens.colors.text_regular).to_rgb()
         text_color = Color.from_tuple(text_rgb)
 
         start_row, end_row = self._get_visible_row_range()
@@ -3359,7 +3359,7 @@ class VirtualTableRenderMixin:
                 # 选中高亮
                 is_selected = self._is_cell_selected(row_idx, i)
                 if is_selected:
-                    sel_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
+                    sel_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
                     sel_color = Color(sel_rgb[0], sel_rgb[1], sel_rgb[2], 30)
                     cell_rect = Rect(cx, row_y, cell_width, cell_height)
                     context.draw_rectangle(cell_rect, fill_color=sel_color)
@@ -3376,16 +3376,16 @@ class VirtualTableRenderMixin:
         key = self._get_row_key(data_idx)
 
         if row_idx == self._hovered_row:
-            hover_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
+            hover_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
             hover_color = Color(hover_rgb[0], hover_rgb[1], hover_rgb[2], 15)
             context.draw_rectangle(row_rect, fill_color=hover_color)
         elif (self._select_mode in (TableSelectMode.ROW, TableSelectMode.MULTI_ROW)
               and key in self._selected_keys):
-            sel_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
+            sel_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
             sel_color = Color(sel_rgb[0], sel_rgb[1], sel_rgb[2], 20)
             context.draw_rectangle(row_rect, fill_color=sel_color)
         elif self._stripe and row_idx % 2 == 1:
-            stripe_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)
+            stripe_rgb = Color.from_hex(DesignTokens.colors.bg_page).to_rgb()
             context.draw_rectangle(row_rect, fill_color=Color.from_tuple(stripe_rgb))
 
 
@@ -3408,7 +3408,7 @@ class VirtualTableRenderMixin:
         center_x = self.x + self.width / 2
         center_y = self.y + self.height / 2
 
-        text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
+        text_rgb = Color.from_hex(DesignTokens.colors.text_secondary).to_rgb()
         text_color = Color.from_tuple(text_rgb)
 
         # 渲染图标和文本（整体垂直居中）
@@ -3428,7 +3428,7 @@ class VirtualTableRenderMixin:
 
     def _render_borders(self, context: IGraphicsContext, col_widths: List[float]):
         """渲染边框"""
-        border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
+        border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
         border_color = Color.from_tuple(border_rgb)
 
         # 外边框
@@ -3516,7 +3516,7 @@ class VirtualTableCellsMixin:
             except Exception as e:
                 logger.warning(f"custom_render 失败 (row={row_idx}, col={col.key}): {e}", exc_info=True)
                 # 降级显示占位
-                error_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.danger))
+                error_color = Color.from_tuple(Color.from_hex(DesignTokens.colors.danger).to_rgb())
                 context.draw_text("[渲染错误]", Rect(cx + 8, row_y, col_width - 16, cell_height), font, error_color)
                 return
 
@@ -3635,7 +3635,7 @@ class VirtualTableCellsMixin:
 
         # 绘制图标（在单元格左侧）
         font = Font(size=DesignTokens.typography.FONT_SIZE_BASE)
-        icon_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.text_regular))
+        icon_color = Color.from_tuple(Color.from_hex(DesignTokens.colors.text_regular).to_rgb())
         if matched_color_idx < len(colors):
             c = colors[matched_color_idx]
             icon_color = Color.from_hex(c) if isinstance(c, str) else Color.from_tuple(c)
@@ -3661,7 +3661,7 @@ class VirtualTableCellsMixin:
                            cx: float, row_y: float, col_width: float, row_height: float):
         """渲染 custom_render 返回的字符串"""
         font = Font(size=DesignTokens.typography.FONT_SIZE_BASE)
-        text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_regular)
+        text_rgb = Color.from_hex(DesignTokens.colors.text_regular).to_rgb()
         padding = 12
         text_rect = Rect(
             cx + padding,
@@ -3687,7 +3687,7 @@ class VirtualTableCellsMixin:
             context.draw_rectangle(Rect(cx, row_y, col_width, row_height), fill_color=bg)
 
         # 文本
-        text_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.text_regular))
+        text_color = Color.from_tuple(Color.from_hex(DesignTokens.colors.text_regular).to_rgb())
         if color:
             text_color = Color.from_hex(color) if isinstance(color, str) else Color.from_tuple(color)
 
@@ -3796,7 +3796,7 @@ class VirtualTableCellsMixin:
         if col.cell_format:
             display_value = col.cell_format(cell_value)
 
-        link_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
+        link_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
         link_color = Color.from_tuple(link_rgb)
 
         padding = 12
@@ -3842,20 +3842,20 @@ class VirtualTableCellsMixin:
         bar_width = col_width - padding * 2
 
         # 背景条
-        bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)
+        bg_rgb = Color.from_hex(DesignTokens.colors.bg_page).to_rgb()
         bg_rect = Rect(cx + padding, bar_y, bar_width, bar_height)
         context.draw_rectangle(bg_rect, fill_color=Color.from_tuple(bg_rgb), radius=4)
 
         # 进度条
         if progress > 0:
-            primary_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
+            primary_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
             fill_width = max(4, bar_width * progress)
             fill_rect = Rect(cx + padding, bar_y, fill_width, bar_height)
             context.draw_rectangle(fill_rect, fill_color=Color.from_tuple(primary_rgb), radius=4)
 
         # 百分比文本
         font = Font(size=10, weight=400)
-        text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_regular)
+        text_rgb = Color.from_hex(DesignTokens.colors.text_regular).to_rgb()
         text_color = Color.from_tuple(text_rgb)
         pct_text = f"{progress * 100:.0f}%"
         text_rect = Rect(
@@ -3877,18 +3877,18 @@ class VirtualTableCellsMixin:
         box_x = cx + (col_width - box_size) / 2
         box_y = row_y + (cell_height - box_size) / 2
 
-        border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
+        border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
         border_color = Color.from_tuple(border_rgb)
 
         if checked:
-            primary_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
+            primary_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
             fill_color = Color.from_tuple(primary_rgb)
             context.draw_rectangle(
                 Rect(box_x, box_y, box_size, box_size),
                 fill_color=fill_color, radius=3
             )
             # 勾选标记（白色：主色背景上的勾选标记）
-            white_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white))
+            white_color = Color.from_tuple(Color.from_hex(DesignTokens.colors.bg_white).to_rgb())
             s = 3
             mid_x = box_x + box_size / 2
             mid_y = box_y + box_size / 2
@@ -3911,7 +3911,7 @@ class VirtualTableCellsMixin:
         x = cx + (col_width - size) / 2
         y = row_y + (cell_height - size) / 2
 
-        border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
+        border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
         border_color = Color.from_tuple(border_rgb)
 
         # 外圆
@@ -3921,7 +3921,7 @@ class VirtualTableCellsMixin:
         )
 
         if checked:
-            primary_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
+            primary_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
             inner_size = size - 6
             context.draw_rectangle(
                 Rect(x + 3, y + 3, inner_size, inner_size),
@@ -3965,8 +3965,8 @@ class VirtualTableCellsMixin:
         img_x = cx + (col_width - img_size) / 2
         img_y = row_y + (cell_height - img_size) / 2
 
-        bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)
-        border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
+        bg_rgb = Color.from_hex(DesignTokens.colors.bg_page).to_rgb()
+        border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
 
         # 绘制占位背景
         context.draw_rectangle(
@@ -3981,7 +3981,7 @@ class VirtualTableCellsMixin:
         if cell_value:
             display = str(cell_value)[:2]
             font = Font(size=10, weight=400)
-            text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
+            text_rgb = Color.from_hex(DesignTokens.colors.text_secondary).to_rgb()
             text_rect = Rect(img_x, img_y + (img_size - 10) / 2, img_size, 10)
             context.draw_text(display, text_rect, font, Color.from_tuple(text_rgb))
 
@@ -4197,11 +4197,10 @@ class VirtualTable(
 
         self.columns = columns or []
 
-        # 数据初始化: records 优先, 其次 data, 其次 row_count + row_builder
-        actual_data = records if records is not None else data
-        if actual_data is not None:
-            self._data = actual_data
-            self._row_count = len(actual_data)
+        # 数据初始化: records 优先, 其次 row_count + row_builder
+        if records is not None:
+            self._data = records
+            self._row_count = len(records)
             self._row_builder = None
         elif row_count is not None:
             self._data = []

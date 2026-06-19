@@ -416,7 +416,7 @@ class ListView(Component):
         if self.scrollbar:
             self.scrollbar.notify_scroll_active()
         self.request_layout()
-        self._trigger_repaint()
+        self.request_repaint()
         self._emit_scroll_event()
 
     def _emit_scroll_event(self):
@@ -441,11 +441,6 @@ class ListView(Component):
 
         if self._controller is not None:
             self._controller._notify_listeners()
-
-    def _trigger_repaint(self):
-        window = self.get_root_window()
-        if window and hasattr(window, 'wm') and window.hwnd:
-            window.wm.invalidate_rect(window.hwnd)
 
     def render(self, context: IGraphicsContext):
         context.save_clip()

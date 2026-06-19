@@ -6,8 +6,6 @@
 参考：https://element-plus.org/zh-CN/guide/design.html
 """
 
-from typing import Tuple
-
 
 # ==================== 颜色系统 (Color System) ====================
 
@@ -118,19 +116,6 @@ class ColorTokens:
     BLACK = '#000000'
     # 评分星色（Element Plus 标准）
     RATE_COLOR = '#F7BA2A'
-
-    @staticmethod
-    def to_rgb(color) -> tuple:
-        """颜色值转 RGB 元组（委托 Color.from_hex 统一处理）。
-
-        .. deprecated::
-            转换逻辑已统一到 ``tiny_gui.platform.rendering.Color.from_hex``。
-            新代码应直接使用 ``Color.from_hex(color).to_rgb()``。
-            本方法保留是为了向后兼容现有调用点。
-        """
-        # 延迟导入避免循环依赖（theme 不应直接依赖 platform 的运行时类型）
-        from ..platform.rendering import Color
-        return Color.from_hex(color).to_rgb()
 
 
 # ==================== 字体系统 (Typography System) ====================
@@ -419,7 +404,7 @@ class ColorAccessor:
     使用示例：
         primary = DesignTokens.colors.primary
         text_color = DesignTokens.colors.text_primary
-        rgb = DesignTokens.colors.to_rgb('#409EFF')
+        rgb = Color.from_hex('#409EFF').to_rgb()
         lighter = DesignTokens.colors.get_lighter_color(primary)  # 获取变亮版本
         darker = DesignTokens.colors.get_darker_color(primary)    # 获取变暗版本
     """
@@ -586,17 +571,6 @@ class ColorAccessor:
     def rate(self) -> str:
         """评分星色（固定值，Element Plus 标准）"""
         return ColorTokens.RATE_COLOR
-
-    # ==================== 工具方法 ====================
-    def to_rgb(self, color) -> tuple:
-        """颜色值转 RGB 元组（委托 Color.from_hex 统一处理）。
-
-        .. deprecated::
-            转换逻辑已统一到 ``tiny_gui.platform.rendering.Color.from_hex``。
-            新代码应直接使用 ``Color.from_hex(color).to_rgb()``。
-        """
-        from ..platform.rendering import Color
-        return Color.from_hex(color).to_rgb()
 
     def get_lighter_color(self, color_hex: str, factor: float = None) -> str:
         """获取颜色的变亮版本（用于悬停状态等），委托 Color.lighten。
@@ -944,14 +918,3 @@ class DesignTokens:
     shadow = ShadowAccessor()  # 阴影系统
     animation = AnimationAccessor()  # 动画系统
     breakpoint = BreakpointAccessor()  # 断点系统
-
-    @staticmethod
-    def hex_to_rgb(hex_color: str) -> Tuple[int, int, int]:
-        """十六进制颜色转 RGB 元组（委托 Color.from_hex 统一处理）。
-
-        .. deprecated::
-            转换逻辑已统一到 ``tiny_gui.platform.rendering.Color.from_hex``。
-            新代码应直接使用 ``Color.from_hex(hex_color).to_rgb()``。
-        """
-        from ..platform.rendering import Color
-        return Color.from_hex(hex_color).to_rgb()

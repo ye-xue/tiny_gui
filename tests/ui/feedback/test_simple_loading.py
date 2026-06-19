@@ -27,7 +27,7 @@ class TestSimpleLoading:
 
     def test_stop_animation_when_not_active(self):
         sl = SimpleLoading()
-        sl.stop_animation()
+        sl._stop_animation()
         assert sl._animation_active is False
 
     def test_is_animation_active(self):
@@ -89,7 +89,7 @@ class TestDotLoading:
 
     def test_stop_animation(self):
         dl = DotLoading()
-        dl.stop_animation()
+        dl._stop_animation()
         assert dl._animation_active is False
 
     def test_is_animation_active(self):

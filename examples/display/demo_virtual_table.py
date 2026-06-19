@@ -339,7 +339,7 @@ def create_demo_window():
 
     table7 = VirtualTable(
         columns=h_columns,
-        data=h_data,
+        records=h_data,
         row_key='',
         row_height=36,
         header_height=40,

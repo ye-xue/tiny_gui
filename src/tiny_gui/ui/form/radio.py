@@ -305,20 +305,20 @@ class Radio(Component):
         cy = self.y + dot_y + dot / 2
 
         if not self.enabled:
-            border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_disabled)
-            fill_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_disabled)
-            inner_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_disabled)
+            border_rgb = Color.from_hex(DesignTokens.colors.border_disabled).to_rgb()
+            fill_rgb = Color.from_hex(DesignTokens.colors.bg_disabled).to_rgb()
+            inner_rgb = Color.from_hex(DesignTokens.colors.text_disabled).to_rgb()
         elif self._checked:
-            border_rgb = DesignTokens.colors.to_rgb(color_hex)
-            fill_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
-            inner_rgb = DesignTokens.colors.to_rgb(color_hex)
+            border_rgb = Color.from_hex(color_hex).to_rgb()
+            fill_rgb = Color.from_hex(DesignTokens.colors.bg_white).to_rgb()
+            inner_rgb = Color.from_hex(color_hex).to_rgb()
         else:
             if self._hovered:
-                border_rgb = DesignTokens.colors.to_rgb(color_hex)
+                border_rgb = Color.from_hex(color_hex).to_rgb()
             else:
-                border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_base)
-            fill_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
-            inner_rgb = DesignTokens.colors.to_rgb(color_hex)
+                border_rgb = Color.from_hex(DesignTokens.colors.border_base).to_rgb()
+            fill_rgb = Color.from_hex(DesignTokens.colors.bg_white).to_rgb()
+            inner_rgb = Color.from_hex(color_hex).to_rgb()
 
         outer_rect = Rect(self.x, self.y + dot_y, dot, dot)
         context.draw_rectangle(
@@ -355,7 +355,7 @@ class Radio(Component):
                 text_color_hex = DesignTokens.colors.text_disabled
             else:
                 text_color_hex = DesignTokens.colors.text_regular
-            text_rgb = DesignTokens.colors.to_rgb(text_color_hex)
+            text_rgb = Color.from_hex(text_color_hex).to_rgb()
             text_color = Color.from_tuple(text_rgb)
 
             label_rect = Rect(label_x, label_y, text_width, text_height)

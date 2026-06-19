@@ -247,10 +247,10 @@ class Notification(Component, Animatable):
         shadow_rect = Rect(self.x + 2, item_y + 2, self.width, item_h)
         context.draw_rectangle(shadow_rect, fill_color=shadow_color, radius=DesignTokens.border_radius.RADIUS_MD)
 
-        bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
+        bg_rgb = Color.from_hex(DesignTokens.colors.bg_white).to_rgb()
         msg_type = self.convert_enum(item.type, MessageType)
         color_hex = self._TYPE_COLOR_MAP.get(msg_type, DesignTokens.colors.primary)
-        color_rgb = DesignTokens.colors.to_rgb(color_hex)
+        color_rgb = Color.from_hex(color_hex).to_rgb()
         item_rect = Rect(self.x, item_y, self.width, item_h)
         context.draw_rectangle(
             item_rect,
@@ -264,13 +264,13 @@ class Notification(Component, Animatable):
                                radius=2)
 
         font_title = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=700)
-        title_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_primary)
+        title_rgb = Color.from_hex(DesignTokens.colors.text_primary).to_rgb()
         title_rect = Rect(self.x + 16, item_y + 14, self.width - 50, DesignTokens.typography.FONT_SIZE_BASE)
         context.draw_text(item.title, title_rect, font_title, Color.from_tuple(title_rgb))
 
         if item.message:
             font_msg = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=400)
-            msg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_regular)
+            msg_rgb = Color.from_hex(DesignTokens.colors.text_regular).to_rgb()
             msg_rect = Rect(self.x + 16, item_y + 14 + DesignTokens.typography.FONT_SIZE_BASE + 4,
                             self.width - 32, DesignTokens.typography.FONT_SIZE_SM)
             context.draw_text(item.message, msg_rect, font_msg, Color.from_tuple(msg_rgb))

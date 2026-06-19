@@ -191,9 +191,9 @@ class Divider(Component):
     def render(self, context: IGraphicsContext):
         """渲染分割线"""
         if self.custom_line_color:
-            line_color_rgb = DesignTokens.colors.to_rgb(self.custom_line_color)
+            line_color_rgb = Color.from_hex(self.custom_line_color).to_rgb()
         else:
-            line_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_base)
+            line_color_rgb = Color.from_hex(DesignTokens.colors.border_base).to_rgb()
         line_color = Color.from_tuple(line_color_rgb)
 
         if self._direction == DividerDirection.HORIZONTAL:
@@ -255,7 +255,7 @@ class Divider(Component):
                     context.draw_rectangle(rect, fill_color=line_color)
 
             # 绘制文字
-            text_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_regular)
+            text_color_rgb = Color.from_hex(DesignTokens.colors.text_regular).to_rgb()
             text_color = Color.from_tuple(text_color_rgb)
 
             text_x = int(self.x + left_width + text_gap)
@@ -332,7 +332,7 @@ class Divider(Component):
                     context.draw_rectangle(rect, fill_color=line_color)
 
             # 绘制竖直排列的文字
-            text_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_regular)
+            text_color_rgb = Color.from_hex(DesignTokens.colors.text_regular).to_rgb()
             text_color = Color.from_tuple(text_color_rgb)
 
             text_start_y = int(self.y + top_height + text_gap)

@@ -292,8 +292,8 @@ class DatePicker(Component):
     def _render_input(self, context: IGraphicsContext):
         abs_x, abs_y = self.get_absolute_position()
         input_h = self.INPUT_H
-        bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_disabled if not self.enabled else DesignTokens.colors.bg_white)
-        border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_disabled)
+        bg_rgb = Color.from_hex(DesignTokens.colors.bg_disabled if not self.enabled else DesignTokens.colors.bg_white).to_rgb()
+        border_rgb = Color.from_hex(DesignTokens.colors.border_disabled).to_rgb()
 
         input_rect = Rect(abs_x, abs_y, self.width, input_h)
         context.draw_rectangle(
@@ -307,10 +307,10 @@ class DatePicker(Component):
         font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=400)
         if self._selected_date:
             text = self._selected_date.strftime("%Y-%m-%d")
-            text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_disabled if not self.enabled else DesignTokens.colors.text_primary)
+            text_rgb = Color.from_hex(DesignTokens.colors.text_disabled if not self.enabled else DesignTokens.colors.text_primary).to_rgb()
         else:
             text = self._placeholder
-            text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_placeholder_disabled if not self.enabled else DesignTokens.colors.text_secondary)
+            text_rgb = Color.from_hex(DesignTokens.colors.text_placeholder_disabled if not self.enabled else DesignTokens.colors.text_secondary).to_rgb()
 
         text_rect = Rect(abs_x + 10, abs_y + (input_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
                          self.width - 30, DesignTokens.typography.FONT_SIZE_BASE)
@@ -320,8 +320,8 @@ class DatePicker(Component):
         abs_x, abs_y = self.get_absolute_position()
         panel_y = abs_y + self._get_panel_offset()
         panel_h = self.PANEL_H
-        bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
-        border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
+        bg_rgb = Color.from_hex(DesignTokens.colors.bg_white).to_rgb()
+        border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
 
         panel_rect = Rect(abs_x, panel_y, self.width, panel_h)
         context.draw_rectangle(
@@ -338,8 +338,8 @@ class DatePicker(Component):
 
     def _render_header(self, context: IGraphicsContext, abs_x: float, y: float):
         font = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=600)
-        text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_primary)
-        arrow_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_regular)
+        text_rgb = Color.from_hex(DesignTokens.colors.text_primary).to_rgb()
+        arrow_rgb = Color.from_hex(DesignTokens.colors.text_regular).to_rgb()
 
         title = f"{self._view_year}年{self._view_month:02d}月"
         title_rect = Rect(abs_x + (self.width - len(title) * 7) / 2, y + 6, len(title) * 7, DesignTokens.typography.FONT_SIZE_SM)
@@ -376,7 +376,7 @@ class DatePicker(Component):
 
     def _render_weekdays(self, context: IGraphicsContext, abs_x: float, y: float):
         font = Font(size=DesignTokens.typography.FONT_SIZE_XS, weight=400)
-        text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
+        text_rgb = Color.from_hex(DesignTokens.colors.text_secondary).to_rgb()
         weekdays = ["日", "一", "二", "三", "四", "五", "六"]
         col_w = self.width / 7
 
@@ -391,10 +391,10 @@ class DatePicker(Component):
         font = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=400)
         active_font = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=700)
 
-        primary_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
-        text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_primary)
-        other_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
-        hover_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
+        primary_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
+        text_rgb = Color.from_hex(DesignTokens.colors.text_primary).to_rgb()
+        other_rgb = Color.from_hex(DesignTokens.colors.text_secondary).to_rgb()
+        hover_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
 
         for row_i, week in enumerate(weeks):
             for col_i, day in enumerate(week):

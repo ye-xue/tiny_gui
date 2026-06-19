@@ -219,10 +219,10 @@ class Tree(Component):
         visible = self._flatten_visible_nodes()
         font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=400)
 
-        primary_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
-        text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_primary)
-        text_secondary_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_disabled)
-        hover_bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)
+        primary_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
+        text_rgb = Color.from_hex(DesignTokens.colors.text_primary).to_rgb()
+        text_secondary_rgb = Color.from_hex(DesignTokens.colors.text_disabled).to_rgb()
+        hover_bg_rgb = Color.from_hex(DesignTokens.colors.bg_page).to_rgb()
 
         context.save_clip()
         context.clip_rect(self.x, self.y, self.width, self.height)

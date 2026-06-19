@@ -40,7 +40,7 @@ class TestVirtualTable:
         ]
         data = [{"name": f"用户{i}", "age": str(20 + i % 30)} for i in range(100)]
 
-        table = VirtualTable(columns=columns, data=data, scrollbar_mode="never")
+        table = VirtualTable(columns=columns, records=data, scrollbar_mode="never")
         table.layout(BoxConstraints(0, 400, 0, 400))
 
         assert table.max_scroll > 0
@@ -65,7 +65,7 @@ class TestVirtualTable:
         columns = [TableColumn(key="name", title="姓名", width=120)]
         data = [{"name": f"用户{i}"} for i in range(100)]
 
-        table = VirtualTable(columns=columns, data=data, scrollbar_mode="never")
+        table = VirtualTable(columns=columns, records=data, scrollbar_mode="never")
         table.layout(BoxConstraints(0, 400, 0, 400))
 
         expected_total = 100 * table._row_height
@@ -76,7 +76,7 @@ class TestVirtualTable:
         columns = [TableColumn(key="name", title="姓名", width=120)]
         data = [{"name": f"用户{i}"} for i in range(100)]
 
-        table = VirtualTable(columns=columns, data=data, scrollbar_mode="never")
+        table = VirtualTable(columns=columns, records=data, scrollbar_mode="never")
         table.layout(BoxConstraints(0, 400, 0, 400))
 
         table.scroll_offset = 99999
@@ -87,16 +87,16 @@ class TestVirtualTable:
         columns = [TableColumn(key="name", title="姓名", width=120)]
         data = [{"name": f"用户{i}"} for i in range(100)]
 
-        table = VirtualTable(columns=columns, data=data, scrollbar_mode="never")
+        table = VirtualTable(columns=columns, records=data, scrollbar_mode="never")
         table.layout(BoxConstraints(0, 400, 0, 400))
 
         table.scroll_offset = 500
-        table.data = [{"name": f"新用户{i}"} for i in range(50)]
+        table.records = [{"name": f"新用户{i}"} for i in range(50)]
         assert table.scroll_offset == 0
 
     def test_empty_data(self):
         columns = [TableColumn(key="name", title="姓名", width=120)]
-        table = VirtualTable(columns=columns, data=[], scrollbar_mode="never")
+        table = VirtualTable(columns=columns, records=[], scrollbar_mode="never")
         table.layout(BoxConstraints(0, 400, 0, 400))
 
         assert table.max_scroll == 0
@@ -110,7 +110,7 @@ class TestVirtualScrollContainerBase:
     def test_default_scroll_state(self):
         """基类默认滚动状态应为零。"""
         columns = [TableColumn(key="name", title="姓名", width=120)]
-        table = VirtualTable(columns=columns, data=[], scrollbar_mode="never")
+        table = VirtualTable(columns=columns, records=[], scrollbar_mode="never")
         assert table.scroll_offset == 0
         assert table.max_scroll == 0
 
@@ -118,7 +118,7 @@ class TestVirtualScrollContainerBase:
         """physics 属性应可读写。"""
         columns = [TableColumn(key="name", title="姓名", width=120)]
         table = VirtualTable(
-            columns=columns, data=[{"name": "a"}],
+            columns=columns, records=[{"name": "a"}],
             physics=ScrollPhysics.CLAMPING,
             scrollbar_mode="never",
         )
@@ -130,7 +130,7 @@ class TestVirtualScrollContainerBase:
         """scrollbar_mode 属性应可读写。"""
         columns = [TableColumn(key="name", title="姓名", width=120)]
         table = VirtualTable(
-            columns=columns, data=[{"name": "a"}],
+            columns=columns, records=[{"name": "a"}],
             scrollbar_mode=ScrollbarMode.THUMB_ONLY,
         )
         assert table.scrollbar_mode == ScrollbarMode.THUMB_ONLY
@@ -142,7 +142,7 @@ class TestVirtualScrollContainerBase:
         columns = [TableColumn(key="name", title="姓名", width=120)]
         data = [{"name": f"用户{i}"} for i in range(100)]
         table = VirtualTable(
-            columns=columns, data=data,
+            columns=columns, records=data,
             physics=ScrollPhysics.CLAMPING,
             scrollbar_mode="never",
         )
@@ -154,14 +154,14 @@ class TestVirtualScrollContainerBase:
     def test_scrollbar_created_by_default(self):
         """默认 scrollbar_mode=THUMB_ONLY 时应创建 scrollbar。"""
         columns = [TableColumn(key="name", title="姓名", width=120)]
-        table = VirtualTable(columns=columns, data=[{"name": "a"}])
+        table = VirtualTable(columns=columns, records=[{"name": "a"}])
         assert table.scrollbar is not None
 
     def test_no_scrollbar_when_never(self):
         """scrollbar_mode=NEVER 时不应创建 scrollbar。"""
         columns = [TableColumn(key="name", title="姓名", width=120)]
         table = VirtualTable(
-            columns=columns, data=[{"name": "a"}],
+            columns=columns, records=[{"name": "a"}],
             scrollbar_mode="never",
         )
         assert table.scrollbar is None
@@ -181,7 +181,7 @@ class TestVirtualTableOptimizations:
         """可见行范围应正确计算。"""
         columns = [TableColumn(key="name", title="姓名", width=120)]
         data = [{"name": f"用户{i}"} for i in range(1000)]
-        table = VirtualTable(columns=columns, data=data, scrollbar_mode="never")
+        table = VirtualTable(columns=columns, records=data, scrollbar_mode="never")
         table.layout(BoxConstraints(0, 400, 0, 400))
 
         start, end = table._get_visible_row_range()
@@ -193,7 +193,7 @@ class TestVirtualTableOptimizations:
         """滚动后可见行范围应偏移。"""
         columns = [TableColumn(key="name", title="姓名", width=120)]
         data = [{"name": f"用户{i}"} for i in range(1000)]
-        table = VirtualTable(columns=columns, data=data, scrollbar_mode="never")
+        table = VirtualTable(columns=columns, records=data, scrollbar_mode="never")
         table.layout(BoxConstraints(0, 400, 0, 400))
 
         start1, end1 = table._get_visible_row_range()
@@ -228,11 +228,11 @@ class TestVirtualTableOptimizations:
         """data 变化应重置滚动偏移。"""
         columns = [TableColumn(key="name", title="姓名", width=120)]
         data = [{"name": f"用户{i}"} for i in range(100)]
-        table = VirtualTable(columns=columns, data=data, scrollbar_mode="never")
+        table = VirtualTable(columns=columns, records=data, scrollbar_mode="never")
         table.layout(BoxConstraints(0, 400, 0, 400))
 
         table.scroll_offset = 500
-        table.data = [{"name": f"新用户{i}"} for i in range(50)]
+        table.records = [{"name": f"新用户{i}"} for i in range(50)]
         assert table.scroll_offset == 0
 
     def test_col_widths_calculation(self):
@@ -242,7 +242,7 @@ class TestVirtualTableOptimizations:
             TableColumn(key="b", title="B", width=200),
             TableColumn(key="c", title="C"),  # 未指定宽度
         ]
-        table = VirtualTable(columns=columns, data=[{"a": "1", "b": "2", "c": "3"}], scrollbar_mode="never")
+        table = VirtualTable(columns=columns, records=[{"a": "1", "b": "2", "c": "3"}], scrollbar_mode="never")
         table.layout(BoxConstraints(0, 600, 0, 400))
 
         widths = table._get_col_widths(600)
@@ -275,7 +275,7 @@ class TestMouseWheelScrolling:
         columns = [TableColumn(key="name", title="姓名", width=120)]
         data = [{"name": f"用户{i}"} for i in range(100)]
         table = VirtualTable(
-            columns=columns, data=data,
+            columns=columns, records=data,
             physics=ScrollPhysics.CLAMPING,
             scrollbar_mode="never",
         )
@@ -296,7 +296,7 @@ class TestMouseWheelScrolling:
         columns = [TableColumn(key="name", title="姓名", width=120)]
         data = [{"name": f"用户{i}"} for i in range(100)]
         table = VirtualTable(
-            columns=columns, data=data,
+            columns=columns, records=data,
             physics=ScrollPhysics.CLAMPING,
             scrollbar_mode="never",
         )

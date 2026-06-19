@@ -19,7 +19,7 @@
 支持响应式更新、自动布局、Flutter风格布局
 """
 
-from .core import create_signal, create_computed, create_effect, signal, computed, effect, batch, untrack, is_reactive, get_reactive_type, bind
+from .core import create_signal, create_computed, create_effect, batch, untrack, is_reactive, get_reactive_type, bind
 from .core import TaskPriority, PriorityTask, EventLoop
 from .core import run_in_background, BackgroundTask
 from .core import Router, RouteConfig, RouteRecord
@@ -33,7 +33,7 @@ from .ui import (
     Scrollbar, Padding, GridView, Align, Alignment,
     LinearGradient, RadialGradient,
 
-    Input, TextField, Checkbox, Radio, RadioGroup, Switch, Slider,
+    Input, Checkbox, Radio, RadioGroup, Switch, Slider,
     Select, SelectOption, DatePicker, Rate, Transfer, TransferItem,
 
     Button, Text, Divider, Progress,
@@ -95,7 +95,6 @@ from .platform import (
 __all__ = [
     # 响应式系统
     'create_signal', 'create_computed', 'create_effect',
-    'signal', 'computed', 'effect',
     'batch', 'untrack',
     'is_reactive', 'get_reactive_type', 'bind',
 
@@ -122,7 +121,7 @@ __all__ = [
     'LinearGradient', 'RadialGradient',
 
     # 表单组件
-    'Input', 'TextField',
+    'Input',
     'Checkbox', 'Radio', 'RadioGroup', 'Switch', 'Slider',
     'Select', 'SelectOption', 'DatePicker', 'Rate',
     'Transfer', 'TransferItem',

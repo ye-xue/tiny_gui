@@ -204,7 +204,7 @@ class Disabled(Component):
         # 禁用时绘制半透明遮罩
         if self._disabled and self.width > 0 and self.height > 0:
             overlay_rect = Rect(self.x, self.y, self.width, self.height)
-            mask_rgb = DesignTokens.colors.to_rgb(self.mask_color)
+            mask_rgb = Color.from_hex(self.mask_color).to_rgb()
             overlay_color = Color.from_rgba(*mask_rgb, int(self.mask_opacity * 255))
             context.draw_rectangle(
                 overlay_rect,

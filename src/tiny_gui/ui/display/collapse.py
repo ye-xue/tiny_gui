@@ -209,14 +209,14 @@ class Collapse(Component):
         is_hovered = (index == self._hovered_index)
 
         if item.disabled:
-            bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_disabled)
-            text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_disabled)
+            bg_rgb = Color.from_hex(DesignTokens.colors.bg_disabled).to_rgb()
+            text_rgb = Color.from_hex(DesignTokens.colors.text_disabled).to_rgb()
         elif is_hovered:
-            bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)
-            text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_primary)
+            bg_rgb = Color.from_hex(DesignTokens.colors.bg_page).to_rgb()
+            text_rgb = Color.from_hex(DesignTokens.colors.text_primary).to_rgb()
         else:
-            bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
-            text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_primary)
+            bg_rgb = Color.from_hex(DesignTokens.colors.bg_white).to_rgb()
+            text_rgb = Color.from_hex(DesignTokens.colors.text_primary).to_rgb()
 
         context.draw_rectangle(
             header_rect,
@@ -242,7 +242,7 @@ class Collapse(Component):
         icon.set_bounds_internal(arrow_x, arrow_y, arrow_s, arrow_s)
         icon.render(context)
 
-        divider_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
+        divider_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
         context.draw_line(
             self.x, header_y + header_h,
             self.x + self.width, header_y + header_h,

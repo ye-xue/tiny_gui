@@ -71,7 +71,7 @@ class _TabTitle(Component):
         content_height = tab_height - indicator_height
 
         # 渲染背景
-        bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
+        bg_rgb = Color.from_hex(DesignTokens.colors.bg_white).to_rgb()
         context.draw_rectangle(
             Rect(self.x, self.y, self.width, tab_height),
             fill_color=Color.from_tuple(bg_rgb),
@@ -85,7 +85,7 @@ class _TabTitle(Component):
         else:
             color = DesignTokens.colors.text_primary
 
-        text_rgb = DesignTokens.colors.to_rgb(color)
+        text_rgb = Color.from_hex(color).to_rgb()
         text_w, text_h = self.get_preferred_size()
         text_x = self.x + (self.width - text_w) / 2
         text_y = self.y + (content_height - text_h) / 2
@@ -309,7 +309,7 @@ class Tabs(Component):
             title.render(context)
 
         # 渲染底部横线
-        border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
+        border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
         context.draw_line(
             self.x, self.y + self._tab_height,
             self.x + self.width, self.y + self._tab_height,
@@ -319,7 +319,7 @@ class Tabs(Component):
         # 渲染指示条
         indicator_x = self.x + self._active_index * tab_width
         indicator_y = self.y + self._tab_height - self._indicator_height
-        indicator_rgb = DesignTokens.colors.to_rgb(self._color)
+        indicator_rgb = Color.from_hex(self._color).to_rgb()
         context.draw_rectangle(
             Rect(indicator_x, indicator_y, tab_width, self._indicator_height),
             fill_color=Color.from_tuple(indicator_rgb),

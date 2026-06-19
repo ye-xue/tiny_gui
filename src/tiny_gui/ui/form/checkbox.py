@@ -208,24 +208,24 @@ class Checkbox(Component):
         border_radius = DesignTokens.border_radius.RADIUS_SMALL if hasattr(DesignTokens.border_radius, 'RADIUS_SMALL') else 2
 
         if not self.enabled:
-            bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_disabled)
-            border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_disabled)
-            check_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_disabled)
+            bg_rgb = Color.from_hex(DesignTokens.colors.bg_disabled).to_rgb()
+            border_rgb = Color.from_hex(DesignTokens.colors.border_disabled).to_rgb()
+            check_rgb = Color.from_hex(DesignTokens.colors.text_disabled).to_rgb()
         elif self._check_state == CheckState.CHECKED:
-            bg_rgb = DesignTokens.colors.to_rgb(self._color)
-            border_rgb = DesignTokens.colors.to_rgb(self._color)
+            bg_rgb = Color.from_hex(self._color).to_rgb()
+            border_rgb = Color.from_hex(self._color).to_rgb()
             check_rgb = (255, 255, 255)
         elif self._check_state == CheckState.INDETERMINATE:
-            bg_rgb = DesignTokens.colors.to_rgb(self._color)
-            border_rgb = DesignTokens.colors.to_rgb(self._color)
+            bg_rgb = Color.from_hex(self._color).to_rgb()
+            border_rgb = Color.from_hex(self._color).to_rgb()
             check_rgb = (255, 255, 255)
         else:
             if self._hovered:
-                border_rgb = DesignTokens.colors.to_rgb(self._color)
+                border_rgb = Color.from_hex(self._color).to_rgb()
             else:
-                border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_base)
-            bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
-            check_rgb = DesignTokens.colors.to_rgb(self._color)
+                border_rgb = Color.from_hex(DesignTokens.colors.border_base).to_rgb()
+            bg_rgb = Color.from_hex(DesignTokens.colors.bg_white).to_rgb()
+            check_rgb = Color.from_hex(self._color).to_rgb()
 
         context.draw_rectangle(
             box_rect,
@@ -251,7 +251,7 @@ class Checkbox(Component):
                 text_color_hex = DesignTokens.colors.text_disabled
             else:
                 text_color_hex = DesignTokens.colors.text_regular
-            text_rgb = DesignTokens.colors.to_rgb(text_color_hex)
+            text_rgb = Color.from_hex(text_color_hex).to_rgb()
             text_color = Color.from_tuple(text_rgb)
 
             label_rect = Rect(label_x, label_y, self.width - box - DesignTokens.spacing.SPACING_2, text_height)

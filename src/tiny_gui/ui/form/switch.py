@@ -236,23 +236,23 @@ class Switch(Component):
 
         if not self.enabled:
             if self._value:
-                track_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
+                track_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
                 track_rgb = tuple(int(c * 0.5) for c in track_rgb)
             else:
-                track_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_disabled)
+                track_rgb = Color.from_hex(DesignTokens.colors.border_disabled).to_rgb()
             thumb_rgb = (255, 255, 255)
         elif self._value:
             if self._hovered:
-                base_rgb = DesignTokens.colors.to_rgb(self._active_color)
+                base_rgb = Color.from_hex(self._active_color).to_rgb()
                 track_rgb = tuple(min(255, int(c * 1.1)) for c in base_rgb)
             else:
-                track_rgb = DesignTokens.colors.to_rgb(self._active_color)
+                track_rgb = Color.from_hex(self._active_color).to_rgb()
             thumb_rgb = (255, 255, 255)
         else:
             if self._hovered:
-                track_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_base)
+                track_rgb = Color.from_hex(DesignTokens.colors.border_base).to_rgb()
             else:
-                track_rgb = DesignTokens.colors.to_rgb(self._inactive_color)
+                track_rgb = Color.from_hex(self._inactive_color).to_rgb()
             thumb_rgb = (255, 255, 255)
 
         track_rect = Rect(self.x, track_y, sw, sh)
@@ -302,7 +302,7 @@ class Switch(Component):
                 text_color_hex = DesignTokens.colors.text_disabled
             else:
                 text_color_hex = DesignTokens.colors.text_regular
-            text_rgb = DesignTokens.colors.to_rgb(text_color_hex)
+            text_rgb = Color.from_hex(text_color_hex).to_rgb()
             text_color = Color.from_tuple(text_rgb)
 
             tw, th = context.measure_text(self._label, font) if hasattr(context, 'measure_text') else (len(self._label) * self._font_size * 0.6, self._font_size)

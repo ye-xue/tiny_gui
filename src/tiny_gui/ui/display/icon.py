@@ -176,11 +176,6 @@ class Icon(Component):
         return w.paths if w else []
 
     @property
-    def view_box_size(self) -> float:
-        w = self._get_svg_widget()
-        return w.view_box_size if w else Svg.DEFAULT_VIEW_BOX
-
-    @property
     def view_box_x(self) -> float:
         w = self._get_svg_widget()
         return w.view_box_x if w else 0.0
@@ -189,6 +184,14 @@ class Icon(Component):
     def view_box_y(self) -> float:
         w = self._get_svg_widget()
         return w.view_box_y if w else 0.0
+
+    @property
+    def view_box_size(self) -> float:
+        """SVG 视口尺寸（取宽高的最大值，用于等比缩放计算）"""
+        w = self._get_svg_widget()
+        if w is None:
+            return Svg.DEFAULT_VIEW_BOX
+        return max(w.view_box_width, w.view_box_height)
 
     @property
     def _stroke_width(self):

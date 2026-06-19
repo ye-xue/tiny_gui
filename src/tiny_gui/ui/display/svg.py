@@ -111,11 +111,6 @@ class Svg(Component):
         return self._view_box_height
 
     @property
-    def view_box_size(self) -> float:
-        """向后兼容：返回 viewBox 宽度（正方形时等效）"""
-        return self._view_box_width
-
-    @property
     def view_box_x(self) -> float:
         return self._view_box_x
 
@@ -163,7 +158,7 @@ class Svg(Component):
         if color_str.lower() == 'none':
             return None
         try:
-            rgb = DesignTokens.colors.to_rgb(color_str)
+            rgb = Color.from_hex(color_str).to_rgb()
             return Color.from_tuple(rgb)
         except Exception:
             return default_color
@@ -179,7 +174,7 @@ class Svg(Component):
         widget = self
 
         # 默认颜色
-        default_rgb = DesignTokens.colors.to_rgb(self._color)
+        default_rgb = Color.from_hex(self._color).to_rgb()
         default_color = Color.from_tuple(default_rgb)
 
         def _draw_to_cache(ctx: IGraphicsContext):

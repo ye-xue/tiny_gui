@@ -407,8 +407,8 @@ class Tooltip(Component):
             tx = max(margin, min(tx, max_x))
             ty = max(margin, min(ty, max_y))
 
-        bg_rgb = DesignTokens.colors.to_rgb(self.effective_color)
-        text_rgb = DesignTokens.colors.to_rgb(self.effective_text_color)
+        bg_rgb = Color.from_hex(self.effective_color).to_rgb()
+        text_rgb = Color.from_hex(self.effective_text_color).to_rgb()
 
         arrow_size = 6
         radius = 4

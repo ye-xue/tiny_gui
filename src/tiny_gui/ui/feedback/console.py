@@ -741,7 +741,7 @@ class Console(Component):
 
         # 绘制带圆角的背景（覆盖全宽，包括滚动条区域）
         if self.border_radius > 0:
-            bg_rgb = DesignTokens.colors.to_rgb(self.bg_color)
+            bg_rgb = Color.from_hex(self.bg_color).to_rgb()
             bg_rect = Rect(abs_x, abs_y, viewport_w, viewport_h)
             context.draw_rectangle(
                 bg_rect,
@@ -765,7 +765,7 @@ class Console(Component):
             if not text:
                 continue
             font = wl.line.effective_font
-            color_rgb = DesignTokens.colors.to_rgb(wl.line.effective_color_hex)
+            color_rgb = Color.from_hex(wl.line.effective_color_hex).to_rgb()
             color_obj = Color.from_tuple(color_rgb)
             text_rect = Rect(abs_x + wl.x, abs_y + wl.y, content_w - wl.x, wl.height)
             context.draw_text(text, text_rect, font, color_obj)
@@ -783,7 +783,7 @@ class Console(Component):
         if start >= len(flat_text) or end <= 0:
             return
 
-        sel_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.selection_bg)
+        sel_color_rgb = Color.from_hex(DesignTokens.colors.selection_bg).to_rgb()
         sel_color = Color(
             sel_color_rgb[0],
             sel_color_rgb[1],

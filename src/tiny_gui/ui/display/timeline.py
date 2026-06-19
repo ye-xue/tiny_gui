@@ -129,16 +129,16 @@ class Timeline(Component):
         font_content = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=400)
         font_time = Font(size=DesignTokens.typography.FONT_SIZE_XS, weight=400)
 
-        primary_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
-        border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
-        title_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_primary)
-        content_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_regular)
-        time_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
+        primary_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
+        border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
+        title_rgb = Color.from_hex(DesignTokens.colors.text_primary).to_rgb()
+        content_rgb = Color.from_hex(DesignTokens.colors.text_regular).to_rgb()
+        time_rgb = Color.from_hex(DesignTokens.colors.text_secondary).to_rgb()
 
         for i, item in enumerate(self._items):
             item_type = self.convert_enum(item.type, ComponentType)
             dot_color_hex = self._TYPE_COLOR_MAP.get(item_type, DesignTokens.colors.primary)
-            dot_rgb = DesignTokens.colors.to_rgb(dot_color_hex)
+            dot_rgb = Color.from_hex(dot_color_hex).to_rgb()
             dot_color = Color.from_tuple(dot_rgb)
 
             dot_rect = Rect(line_x - dot_r, y + 2, dot_r * 2, dot_r * 2)

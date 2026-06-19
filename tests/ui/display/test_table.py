@@ -64,7 +64,7 @@ class TestVirtualTable:
             {"id": "2", "name": "李四", "score": "92"},
             {"id": "3", "name": "王五", "score": "78"},
         ]
-        return VirtualTable(columns=columns, data=data, **kwargs)
+        return VirtualTable(columns=columns, records=data, **kwargs)
 
     def test_default(self):
         t = self._make_table()
@@ -173,7 +173,7 @@ class TestVirtualTable:
         t = self._make_table()
         t.layout(BoxConstraints(0, 500, 0, 500))
         t.scroll_offset = 50
-        t.data = [{"id": "1", "name": "新", "score": "100"}]
+        t.records = [{"id": "1", "name": "新", "score": "100"}]
         assert t.scroll_offset == 0
 
     def test_col_widths_fixed(self):
@@ -354,7 +354,7 @@ class TestVirtualTable:
     def test_h_scroll(self):
         """水平虚拟滚动"""
         columns = [TableColumn(key=f'c{i}', title=f'Col{i}', width=100) for i in range(20)]
-        t = VirtualTable(columns=columns, data=[{f'c{i}': f'v{i}' for i in range(20)}])
+        t = VirtualTable(columns=columns, records=[{f'c{i}': f'v{i}' for i in range(20)}])
         t.layout(BoxConstraints(0, 500, 0, 500))
         # 20 列 * 100 = 2000, 视口 500, 应该有水平滚动
         assert t._h_max_scroll > 0
@@ -415,7 +415,7 @@ class TestVirtualTable:
         """条件格式化渲染不报错"""
         col = TableColumn(key="score", title="分数", width=100,
                           conditional_format={'type': 'data_bar', 'min': 0, 'max': 100})
-        t = VirtualTable(columns=[col], data=[{'score': 85}])
+        t = VirtualTable(columns=[col], records=[{'score': 85}])
         t.layout(BoxConstraints(0, 500, 0, 500))
         # 验证条件格式化方法可被调用
         from tiny_gui.platform.rendering import Rect, Color, Font
@@ -465,7 +465,7 @@ class TestVirtualTable:
             {'title': '基本信息', 'cols': ['id', 'name']},
             {'title': '成绩', 'cols': ['chinese', 'math']},
         ]
-        t = VirtualTable(columns=columns, data=[{'id': 1, 'name': 'A', 'chinese': 90, 'math': 85}],
+        t = VirtualTable(columns=columns, records=[{'id': 1, 'name': 'A', 'chinese': 90, 'math': 85}],
                          header_groups=header_groups, header_height=80)
         assert t._header_groups == header_groups
         assert t._header_levels == 1
@@ -553,7 +553,7 @@ class TestVirtualTableRender:
             for i in range(cols)
         ]
         data = [{f"c{i}": f"r{j}c{i}" for i in range(cols)} for j in range(rows)]
-        t = VirtualTable(columns=columns, data=data, **kwargs)
+        t = VirtualTable(columns=columns, records=data, **kwargs)
         t.layout(BoxConstraints.tight(width, height))
         return t
 
@@ -621,7 +621,7 @@ class TestVirtualTableRender:
     def test_render_empty_data_shows_tip(self):
         """空数据时应渲染提示文本"""
         columns = [TableColumn(key="c", title="C", width=80)]
-        t = VirtualTable(columns=columns, data=[])
+        t = VirtualTable(columns=columns, records=[])
         t.layout(BoxConstraints.tight(400, 300))
         ctx = SpyContext()
         t.render(ctx)
@@ -644,7 +644,7 @@ class TestVirtualTableCustomSort:
             {"name": "B", "score": 1},
             {"name": "C", "score": 2},
         ]
-        t = VirtualTable(columns=cols, data=records)
+        t = VirtualTable(columns=cols, records=records)
         t._toggle_sort('score')  # asc
         assert t._get_row_data(0)['name'] == 'B'  # score=1 最小
         assert t._get_row_data(2)['name'] == 'A'  # score=3 最大
@@ -660,7 +660,7 @@ class TestVirtualTableCustomSort:
             {"name": "B", "score": 1},
             {"name": "C", "score": 2},
         ]
-        t = VirtualTable(columns=cols, data=records)
+        t = VirtualTable(columns=cols, records=records)
         t._toggle_sort('score')  # asc
         t._toggle_sort('score')  # desc
         assert t._get_row_data(0)['name'] == 'A'  # score=3 最大
@@ -672,7 +672,7 @@ class TestVirtualTableCustomSort:
             TableColumn(key="name", title="Name", sortable=True),
         ]
         records = [{"name": "C"}, {"name": "A"}, {"name": "B"}]
-        t = VirtualTable(columns=cols, data=records)
+        t = VirtualTable(columns=cols, records=records)
         t._toggle_sort('name')  # asc
         assert t._get_row_data(0)['name'] == 'A'
         assert t._get_row_data(2)['name'] == 'C'
@@ -681,7 +681,7 @@ class TestVirtualTableCustomSort:
         """None 值应排最后（不抛 TypeError）"""
         cols = [TableColumn(key="v", title="V", sortable=True)]
         records = [{"v": 3}, {"v": None}, {"v": 1}]
-        t = VirtualTable(columns=cols, data=records)
+        t = VirtualTable(columns=cols, records=records)
         t._toggle_sort('v')  # asc
         # None 应排最后
         assert t._get_row_data(0)['v'] == 1
@@ -695,8 +695,8 @@ class TestVirtualTableOverscan:
         """overscan_count=5 的可见范围应大于 overscan_count=2"""
         cols = [TableColumn(key="c", title="C", width=80)]
         records = [{"c": i} for i in range(1000)]
-        t1 = VirtualTable(columns=cols, data=records, overscan_count=2)
-        t2 = VirtualTable(columns=cols, data=records, overscan_count=5)
+        t1 = VirtualTable(columns=cols, records=records, overscan_count=2)
+        t2 = VirtualTable(columns=cols, records=records, overscan_count=5)
         for t in [t1, t2]:
             t.layout(BoxConstraints.tight(400, 300))
         s1, e1 = t1._get_visible_row_range()
@@ -707,7 +707,7 @@ class TestVirtualTableOverscan:
         """overscan_count=0 时仍能正常渲染"""
         cols = [TableColumn(key="c", title="C", width=80)]
         records = [{"c": i} for i in range(50)]
-        t = VirtualTable(columns=cols, data=records, overscan_count=0)
+        t = VirtualTable(columns=cols, records=records, overscan_count=0)
         t.layout(BoxConstraints.tight(400, 300))
         ctx = SpyContext()
         t.render(ctx)
@@ -723,7 +723,7 @@ class TestVirtualTableFrozenRowWarning:
         cols = [TableColumn(key="c", title="C", width=80)]
         records = [{"c": i} for i in range(5)]
         with self._assert_logs_warning():
-            t = VirtualTable(columns=cols, data=records, frozen_row_count=2)
+            t = VirtualTable(columns=cols, records=records, frozen_row_count=2)
         assert t.frozen_row_count == 0, "frozen_row_count 应被置为 0"
 
     def _assert_logs_warning(self):
@@ -766,7 +766,7 @@ class TestVirtualTableExtras:
             {"id": "2", "name": "李四", "score": "92"},
             {"id": "3", "name": "王五", "score": "78"},
         ]
-        return VirtualTable(columns=columns, data=data, **kwargs)
+        return VirtualTable(columns=columns, records=data, **kwargs)
 
     # ===== 列拖拽测试 =====
 
@@ -867,7 +867,7 @@ class TestVirtualTableEvents:
             for i in range(cols)
         ]
         data = [{f"c{i}": f"r{j}c{i}" for i in range(cols)} for j in range(rows)]
-        t = VirtualTable(columns=columns, data=data, **kwargs)
+        t = VirtualTable(columns=columns, records=data, **kwargs)
         t.layout(BoxConstraints.tight(width, height))
         return t
 
@@ -984,7 +984,7 @@ class TestVirtualTableEditIntegration:
             for i in range(cols)
         ]
         data = [{f"c{i}": f"v{j}{i}" for i in range(cols)} for j in range(rows)]
-        t = VirtualTable(columns=columns, data=data,
+        t = VirtualTable(columns=columns, records=data,
                          select_mode=TableSelectMode.CELL)
         t.layout(BoxConstraints.tight(400, 300))
         return t
@@ -1048,7 +1048,7 @@ class TestVirtualTablePerformance:
                 for i in range(10)]
         records = [{f"c{i}": f"v{i}_{j}" for i in range(10)}
                    for j in range(10000)]
-        t = VirtualTable(columns=cols, data=records)
+        t = VirtualTable(columns=cols, records=records)
         start = time.perf_counter()
         t.layout(BoxConstraints.tight(1200, 600))
         elapsed = time.perf_counter() - start
@@ -1061,7 +1061,7 @@ class TestVirtualTablePerformance:
                 for i in range(5)]
         records = [{f"c{i}": f"v{i}_{j}" for i in range(5)}
                    for j in range(10000)]
-        t = VirtualTable(columns=cols, data=records)
+        t = VirtualTable(columns=cols, records=records)
         t.layout(BoxConstraints.tight(800, 600))
         t.scroll_offset = 5000
         t.layout(BoxConstraints.tight(800, 600))
@@ -1078,7 +1078,7 @@ class TestVirtualTablePerformance:
         import time
         cols = [TableColumn(key="id", title="ID", width=80)]
         records = [{"id": f"r{j}"} for j in range(10000)]
-        t = VirtualTable(columns=cols, data=records, row_key="id")
+        t = VirtualTable(columns=cols, records=records, row_key="id")
         t.layout(BoxConstraints.tight(400, 600))
         # 批量删除 100 行（一次性传入 keys 列表）
         keys_to_delete = [f"r{i}" for i in range(100)]
@@ -1095,7 +1095,7 @@ class TestVirtualTablePerformance:
                 for i in range(50)]
         records = [{f"c{i}": f"v{i}_{j}" for i in range(50)}
                    for j in range(20)]
-        t = VirtualTable(columns=cols, data=records)
+        t = VirtualTable(columns=cols, records=records)
         t.layout(BoxConstraints.tight(400, 300))
         t._h_max_scroll = 2000
         t._h_scroll_offset = 1000

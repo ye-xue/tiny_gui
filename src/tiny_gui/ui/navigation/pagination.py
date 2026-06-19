@@ -286,7 +286,7 @@ class Pagination(Component):
 
     def _render_total(self, context: IGraphicsContext):
         font = Font(size=self._font_size, weight=400)
-        text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_regular)
+        text_rgb = Color.from_hex(DesignTokens.colors.text_regular).to_rgb()
         text = f"共 {self._total} 条"
         tw = self._measure_text_width(text, self._font_size)
         text_rect = Rect(self.x, self.y + 4, tw, self._font_size)
@@ -335,25 +335,25 @@ class Pagination(Component):
             is_disabled = (key == 'prev' and self._current <= 1) or (key == 'next' and self._current >= self._total_pages)
 
             if is_active:
-                bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
+                bg_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
                 bg_color = Color.from_tuple(bg_rgb)
                 text_color = Color.from_hex(DesignTokens.colors.white)
                 btn_font = active_font
             elif is_hovered and not is_disabled:
-                bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
+                bg_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
                 bg_color = Color.from_rgba(bg_rgb[0], bg_rgb[1], bg_rgb[2], 60)
-                border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
-                text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
+                border_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
+                text_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
                 text_color = Color.from_tuple(text_rgb)
                 btn_font = font
             elif is_disabled:
                 bg_color = Color.from_rgba(0, 0, 0, 0)
-                text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
+                text_rgb = Color.from_hex(DesignTokens.colors.text_secondary).to_rgb()
                 text_color = Color.from_tuple(text_rgb)
                 btn_font = font
             else:
                 bg_color = Color.from_rgba(0, 0, 0, 0)
-                text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_primary)
+                text_rgb = Color.from_hex(DesignTokens.colors.text_primary).to_rgb()
                 text_color = Color.from_tuple(text_rgb)
                 btn_font = font
 
@@ -367,7 +367,7 @@ class Pagination(Component):
                 border_color = Color.from_tuple(border_rgb)
                 border_width = 1
             else:
-                border_rgb_def = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
+                border_rgb_def = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
                 border_color = Color.from_tuple(border_rgb_def)
                 border_width = 1
 

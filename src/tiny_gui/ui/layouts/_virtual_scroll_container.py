@@ -117,10 +117,6 @@ class _VirtualScrollContainer(Component):
         self.request_layout()
         self.request_repaint()
 
-    def _trigger_repaint(self):
-        """已废弃：使用 request_repaint 统一入口"""
-        self.request_repaint()
-
     def _handle_mouse_wheel_event(self, event):
         from ...platform.events import MouseEventType
 

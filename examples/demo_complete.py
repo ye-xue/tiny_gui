@@ -441,7 +441,7 @@ class UsersPage(Column):
                                 TableColumn(key="status", title="状态", width=70),
                                 TableColumn(key="action", title="操作", width=160),
                             ],
-                            data=[
+                            records=[
                                 {
                                     "id": u["id"],
                                     "name": u["name"],

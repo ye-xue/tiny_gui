@@ -262,11 +262,11 @@ class Popover(Component):
             px = max(margin, min(px, max_x))
             py = max(margin, min(py, max_y))
 
-        bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
-        border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
-        text_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_regular)
-        title_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_primary)
-        divider_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
+        bg_rgb = Color.from_hex(DesignTokens.colors.bg_white).to_rgb()
+        border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
+        text_rgb = Color.from_hex(DesignTokens.colors.text_regular).to_rgb()
+        title_rgb = Color.from_hex(DesignTokens.colors.text_primary).to_rgb()
+        divider_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
 
         arrow_size = 6
         child_cx = abs_x + self.width / 2

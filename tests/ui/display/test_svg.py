@@ -3,6 +3,7 @@
 import pytest
 from tiny_gui.ui.display.svg import Svg
 from tiny_gui.theme import DesignTokens
+from tiny_gui.platform.rendering import Color
 
 
 def _svg(d, **attrs):
@@ -23,7 +24,6 @@ class TestSvgBasic:
         assert w.paths == []
         assert w.view_box_width == 24.0
         assert w.view_box_height == 24.0
-        assert w.view_box_size == 24.0
         assert w.view_box_x == 0.0
         assert w.view_box_y == 0.0
 
@@ -41,7 +41,7 @@ class TestSvgBasic:
         w = Svg(svg='<svg viewBox="0 0 512 512"><path d="M128 64l384 192-384 192z"/></svg>')
         assert w.view_box_width == 512.0
         assert w.view_box_height == 512.0
-        assert w.view_box_size == 512.0
+        assert w.view_box_width == 512.0
         assert w.view_box_x == 0.0
         assert w.view_box_y == 0.0
 
@@ -56,7 +56,6 @@ class TestSvgBasic:
         w = Svg(svg='<svg viewBox="0 0 100 50"><path d="M0 0h100v50H0z"/></svg>')
         assert w.view_box_width == 100.0
         assert w.view_box_height == 50.0
-        assert w.view_box_size == 100.0
 
     def test_svg_preferred_size_square(self):
         w = Svg(svg=_svg("M12 2L2 22h20L12 2z"))
@@ -217,7 +216,7 @@ class TestSvgStrokeWidth:
     def test_svg_stroke_width_viewbox_512(self):
         w = Svg(svg='<svg viewBox="0 0 512 512" stroke-width="32"><path d="M128 64z"/></svg>')
         assert w._stroke_width == 32
-        assert w.view_box_size == 512
+        assert w.view_box_width == 512
 
 
 class TestSvgStrokeLinecap:
@@ -1108,7 +1107,7 @@ class TestSvgResolveColor:
     def test_fill_none_returns_none(self):
         """fill='none' 应返回 None，表示不填充"""
         w = Svg(svg=_svg("M12 2z"))
-        result = w._resolve_color("none", DesignTokens.colors.to_rgb("#000"))
+        result = w._resolve_color("none", Color.from_hex("#000").to_rgb())
         assert result is None
 
     def test_stroke_none_returns_none(self):

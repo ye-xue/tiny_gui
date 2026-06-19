@@ -1164,8 +1164,7 @@ class Window(Component):
             if hasattr(focused_component, '_ime_end_time'):
                 focused_component._ime_end_time = time.time()
             # 触发重绘
-            if hasattr(focused_component, '_trigger_repaint'):
-                focused_component._trigger_repaint()
+            focused_component.request_repaint()
 
     def preprocess_mouse_event(self, event, target_component):
         """
@@ -1480,7 +1479,7 @@ class Window(Component):
             
             try:
                 t0 = time.perf_counter()
-                bg_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
+                bg_color_rgb = Color.from_hex(DesignTokens.colors.bg_white).to_rgb()
                 context.clear(Color.from_rgb(*bg_color_rgb))
                 timings['clear_background'] = (time.perf_counter() - t0) * 1000
                 
@@ -1529,7 +1528,7 @@ class Window(Component):
             except Exception as e:
                 logger.error("Render exception: %s", e, exc_info=True)
                 try:
-                    bg_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
+                    bg_color_rgb = Color.from_hex(DesignTokens.colors.bg_white).to_rgb()
                     context.clear(Color.from_rgb(*bg_color_rgb))
                 except Exception:
                     logger.error("[Window] 渲染异常后恢复背景失败", exc_info=True)

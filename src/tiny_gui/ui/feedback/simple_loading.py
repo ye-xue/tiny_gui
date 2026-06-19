@@ -143,9 +143,6 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
         if window and hasattr(window, 'animation_manager'):
             window.animation_manager.unregister(self)
 
-    def stop_animation(self):
-        self._stop_animation()
-
     def get_preferred_size(self) -> Tuple[int, int]:
         if self._child:
             return self._child.get_preferred_size()
@@ -192,7 +189,7 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
             return
 
         if isinstance(self.color, str):
-            color_rgb = DesignTokens.colors.to_rgb(self.color)
+            color_rgb = Color.from_hex(self.color).to_rgb()
         else:
             color_rgb = self.color
 
@@ -376,9 +373,6 @@ class DotLoading(_LoadingHitTestMixin, Component):
         if window and hasattr(window, 'animation_manager'):
             window.animation_manager.unregister(self)
 
-    def stop_animation(self):
-        self._stop_animation()
-
     def get_preferred_size(self) -> Tuple[int, int]:
         if self._child:
             return self._child.get_preferred_size()
@@ -448,7 +442,7 @@ class DotLoading(_LoadingHitTestMixin, Component):
             return
 
         if isinstance(self.color, str):
-            color_rgb = DesignTokens.colors.to_rgb(self.color)
+            color_rgb = Color.from_hex(self.color).to_rgb()
         else:
             color_rgb = self.color
 

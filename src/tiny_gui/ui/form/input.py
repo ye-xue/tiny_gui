@@ -1395,7 +1395,7 @@ class Input(Component):
             return 0
         
         # ✅ 计算点击位置相对于文本区域的偏移（考虑 scroll_offset_x）
-        # x 是相对于 TextField 的坐标，需要加上 scroll_offset_x 才能得到相对于文本的坐标
+        # x 是相对于 Input 的坐标，需要加上 scroll_offset_x 才能得到相对于文本的坐标
         click_offset = x - self._padding_x + self.scroll_offset_x
     
         # 如果点击位置在文本开始之前
@@ -1770,8 +1770,8 @@ class Input(Component):
             'text_secondary': DesignTokens.colors.text_secondary,
             'text_disabled': DesignTokens.colors.text_disabled,
         }
-        text_color_rgb = DesignTokens.colors.to_rgb(
-            text_color_map.get(text_color_name, DesignTokens.colors.text_primary))
+        text_color_rgb = Color.from_hex(
+            text_color_map.get(text_color_name, DesignTokens.colors.text_primary)).to_rgb()
         text_color = Color.from_rgb(*text_color_rgb)
 
         sel_color = None
@@ -1779,12 +1779,12 @@ class Input(Component):
         if self.has_selection() and self.focused:
             sel_start = min(self.selection_start, self.selection_end)
             sel_end = max(self.selection_start, self.selection_end)
-            sel_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
+            sel_color_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
             sel_color = Color.from_rgb(*sel_color_rgb)
 
         if not full_text and self.placeholder:
             placeholder_color_name = DesignTokens.colors.text_placeholder_disabled if not self.enabled else DesignTokens.colors.text_secondary
-            placeholder_color_rgb = DesignTokens.colors.to_rgb(placeholder_color_name)
+            placeholder_color_rgb = Color.from_hex(placeholder_color_name).to_rgb()
             placeholder_color = Color.from_rgb(*placeholder_color_rgb)
             if '\n' in self.placeholder:
                 placeholder_wrapped = self._get_wrapped_lines(self.placeholder, visible_width, font, context)
@@ -1891,14 +1891,14 @@ class Input(Component):
             self._set_ime_window_position()
         
         if self.readonly or not self.enabled:
-            bg_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_disabled)
-            border_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_disabled)
+            bg_color_rgb = Color.from_hex(DesignTokens.colors.bg_disabled).to_rgb()
+            border_color_rgb = Color.from_hex(DesignTokens.colors.border_disabled).to_rgb()
             text_color_name = 'text_disabled'
         else:
-            bg_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
-            border_color_rgb = DesignTokens.colors.to_rgb(
+            bg_color_rgb = Color.from_hex(DesignTokens.colors.bg_white).to_rgb()
+            border_color_rgb = Color.from_hex(
                 DesignTokens.colors.primary if self.focused else DesignTokens.colors.border_base
-            )
+            ).to_rgb()
             text_color_name = 'text_primary'
         
         bg_color = Color.from_rgb(*bg_color_rgb)
@@ -1951,7 +1951,7 @@ class Input(Component):
         if not text_str and not self._ime_composition_text:
             if self.placeholder:
                 placeholder_color_name = DesignTokens.colors.text_placeholder_disabled if not self.enabled else DesignTokens.colors.text_secondary
-                placeholder_color_rgb = DesignTokens.colors.to_rgb(placeholder_color_name)
+                placeholder_color_rgb = Color.from_hex(placeholder_color_name).to_rgb()
                 placeholder_color = Color.from_rgb(*placeholder_color_rgb)
                 
                 visible_width = max(0, self.width - self._padding_x * 2)
@@ -2044,7 +2044,7 @@ class Input(Component):
                         visible_sel_width,
                         text_height
                     )
-                    sel_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
+                    sel_color_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
                     sel_color = Color.from_rgb(*sel_color_rgb)
                     context.draw_rectangle(sel_rect, fill_color=sel_color)
             
@@ -2054,7 +2054,7 @@ class Input(Component):
                 'text_secondary': DesignTokens.colors.text_secondary,
                 'text_disabled': DesignTokens.colors.text_disabled,
             }
-            text_color_rgb = DesignTokens.colors.to_rgb(text_color_map.get(text_color_name, DesignTokens.colors.text_primary))
+            text_color_rgb = Color.from_hex(text_color_map.get(text_color_name, DesignTokens.colors.text_primary)).to_rgb()
             text_color = Color.from_rgb(*text_color_rgb)
             
             text_rect = Rect(
@@ -2098,7 +2098,7 @@ class Input(Component):
                     text_height
                 )
                 
-                cursor_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
+                cursor_color_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
                 cursor_color = Color.from_rgb(*cursor_color_rgb)
                 context.draw_rectangle(cursor_rect, fill_color=cursor_color)
             except Exception as e:
@@ -2122,12 +2122,12 @@ class Input(Component):
         btn_y = self.y + (self.height - btn_size) // 2
 
         if self._clear_btn_hovered:
-            hover_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
+            hover_rgb = Color.from_hex(DesignTokens.colors.text_secondary).to_rgb()
             hover_color = Color(*hover_rgb, 40)
             hover_rect = Rect(btn_x - 2, btn_y - 2, btn_size + 4, btn_size + 4)
             context.draw_rectangle(hover_rect, fill_color=hover_color, radius=btn_size // 2 + 2)
 
-        icon_color_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
+        icon_color_rgb = Color.from_hex(DesignTokens.colors.text_secondary).to_rgb()
         icon_color = Color.from_rgb(*icon_color_rgb)
         cx = btn_x + btn_size // 2
         cy = btn_y + btn_size // 2
@@ -2145,14 +2145,14 @@ class Input(Component):
         btn_y = self.y + (self.height - btn_size) // 2
 
         if self._toggle_btn_hovered:
-            hover_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
+            hover_rgb = Color.from_hex(DesignTokens.colors.text_secondary).to_rgb()
             hover_color = Color(*hover_rgb, 40)
             hover_rect = Rect(btn_x - 2, btn_y - 2, btn_size + 4, btn_size + 4)
             context.draw_rectangle(hover_rect, fill_color=hover_color, radius=btn_size // 2 + 2)
 
-        icon_color_rgb = DesignTokens.colors.to_rgb(
+        icon_color_rgb = Color.from_hex(
             DesignTokens.colors.primary if self._show_password else DesignTokens.colors.text_secondary
-        )
+        ).to_rgb()
         icon_color = Color.from_rgb(*icon_color_rgb)
         cx = btn_x + btn_size // 2
         cy = btn_y + btn_size // 2
@@ -2208,6 +2208,3 @@ class Input(Component):
             color=handle_color,
             width=1.5
         )
-
-# 向后兼容：保留TextField别名
-TextField = Input

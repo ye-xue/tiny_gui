@@ -274,7 +274,7 @@ class Scrollbar(Component):
 
         if self._should_show_track():
             track_color_hex = self._get_track_color_hex()
-            track_rgb = DesignTokens.colors.to_rgb(track_color_hex)
+            track_rgb = Color.from_hex(track_color_hex).to_rgb()
             if opacity < 1.0:
                 track_rgb = tuple(int(c * opacity + 255 * (1 - opacity)) for c in track_rgb)
 
@@ -287,10 +287,10 @@ class Scrollbar(Component):
             )
 
         thumb_color_hex = self._get_thumb_color_hex()
-        thumb_rgb = DesignTokens.colors.to_rgb(thumb_color_hex)
+        thumb_rgb = Color.from_hex(thumb_color_hex).to_rgb()
 
         if opacity < 1.0:
-            bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_white)
+            bg_rgb = Color.from_hex(DesignTokens.colors.bg_white).to_rgb()
             thumb_rgb = tuple(int(c * opacity + bg * (1 - opacity)) for c, bg in zip(thumb_rgb, bg_rgb))
 
         thumb_abs_rect = Rect(

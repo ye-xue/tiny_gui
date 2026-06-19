@@ -33,7 +33,7 @@ from .layouts import (
     Scrollbar, Padding, GridView, Align, Alignment, LinearGradient, RadialGradient,
 )
 from .form import (
-    Input, TextField, Checkbox, Radio, RadioGroup, Switch, Slider,
+    Input, Checkbox, Radio, RadioGroup, Switch, Slider,
     Select, SelectOption, DatePicker, Rate, Transfer, TransferItem,
 )
 from .display import (
@@ -88,7 +88,7 @@ __all__ = [
     'NotificationPosition', 'SortOrder',
 
     # 表单组件
-    'Input', 'TextField',
+    'Input',
     'Checkbox', 'Radio', 'RadioGroup', 'Switch', 'Slider',
     'Select', 'SelectOption', 'DatePicker', 'Rate',
     'Transfer', 'TransferItem',

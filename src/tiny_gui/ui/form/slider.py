@@ -293,14 +293,14 @@ class Slider(Component):
         thumb = self._thumb_size
 
         if not self.enabled:
-            track_bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_disabled)
-            track_fill_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_disabled)
-            thumb_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_disabled)
+            track_bg_rgb = Color.from_hex(DesignTokens.colors.border_disabled).to_rgb()
+            track_fill_rgb = Color.from_hex(DesignTokens.colors.border_disabled).to_rgb()
+            thumb_rgb = Color.from_hex(DesignTokens.colors.text_disabled).to_rgb()
         else:
-            track_bg_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page)
-            track_fill_rgb = DesignTokens.colors.to_rgb(self._color)
+            track_bg_rgb = Color.from_hex(DesignTokens.colors.bg_page).to_rgb()
+            track_fill_rgb = Color.from_hex(self._color).to_rgb()
             if self._hovered or self._dragging:
-                thumb_rgb = DesignTokens.colors.to_rgb(self._color)
+                thumb_rgb = Color.from_hex(self._color).to_rgb()
             else:
                 thumb_rgb = (255, 255, 255)
 
@@ -359,7 +359,7 @@ class Slider(Component):
             val_text = f"{self._value:.0f}" if self._step >= 1 else f"{self._value:.1f}"
             font = Font(size=self._font_size, weight=400)
             text_color_hex = DesignTokens.colors.text_regular
-            text_rgb = DesignTokens.colors.to_rgb(text_color_hex)
+            text_rgb = Color.from_hex(text_color_hex).to_rgb()
             text_color = Color.from_tuple(text_rgb)
 
             val_x = self.x + self.width + DesignTokens.spacing.SPACING_2

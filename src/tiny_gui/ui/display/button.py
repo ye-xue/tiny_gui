@@ -334,22 +334,22 @@ class Button(Component):
         # ✅ 朴素按钮模式：浅色背景，default类型默认黑色文字，悬停时显示info色
         elif self.plain:
             if not self.enabled:
-                bg_color = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_disabled)
+                bg_color = Color.from_hex(DesignTokens.colors.bg_disabled).to_rgb()
                 text_color_hex = DesignTokens.colors.text_disabled
                 border_color_hex = DesignTokens.colors.border_disabled
             elif self._pressed:
                 # 按下状态：default类型使用info文字，其他类型使用主题色
-                bg_color = DesignTokens.colors.to_rgb(color_hex)
+                bg_color = Color.from_hex(color_hex).to_rgb()
                 text_color_hex = DesignTokens.colors.info if self.type == ComponentType.DEFAULT else color_hex
                 border_color_hex = color_hex if self.type != ComponentType.DEFAULT else DesignTokens.colors.border_base
             elif self._hovered:
                 # 悬停状态：default类型使用info文字，其他类型使用白色/主题色
-                bg_color = DesignTokens.colors.to_rgb(color_hex)
+                bg_color = Color.from_hex(color_hex).to_rgb()
                 text_color_hex = DesignTokens.colors.info if self.type == ComponentType.DEFAULT else DesignTokens.colors.white
                 border_color_hex = color_hex if self.type != ComponentType.DEFAULT else DesignTokens.colors.border_base
             else:
                 # 正常状态：default类型黑色文字，其他类型主题色
-                base_rgb = DesignTokens.colors.to_rgb(color_hex)
+                base_rgb = Color.from_hex(color_hex).to_rgb()
                 # 混合白色和主题色，生成浅色背景（60%白色 + 40%主题色）
                 lighter_rgb = tuple(int(c * 0.4 + 255 * 0.6) for c in base_rgb)
                 bg_color = lighter_rgb
@@ -358,34 +358,34 @@ class Button(Component):
         else:
             # 普通按钮模式：有背景和边框
             if not self.enabled:
-                bg_color = DesignTokens.colors.to_rgb(DesignTokens.colors.bg_disabled)
+                bg_color = Color.from_hex(DesignTokens.colors.bg_disabled).to_rgb()
                 text_color_hex = DesignTokens.colors.text_disabled
                 border_color_hex = DesignTokens.colors.border_disabled
             elif self._pressed:
                 # 按下状态：使用深色版本（通过降低亮度模拟）
                 # ✅ 对于 DEFAULT 类型（白色背景），使用变暗的白色
                 if self.type == ComponentType.DEFAULT:
-                    bg_color = DesignTokens.colors.to_rgb(DesignTokens.colors.get_darker_color(
-                        color_hex, 0.92))  # 稍微变暗
+                    bg_color = Color.from_hex(DesignTokens.colors.get_darker_color(
+                        color_hex, 0.92)).to_rgb()  # 稍微变暗
                 else:
-                    bg_color = DesignTokens.colors.to_rgb(DesignTokens.colors.get_darker_color(
-                        color_hex))  # 使用设计令牌中的 PRESSED_DARKEN_FACTOR
+                    bg_color = Color.from_hex(DesignTokens.colors.get_darker_color(
+                        color_hex)).to_rgb()  # 使用设计令牌中的 PRESSED_DARKEN_FACTOR
                 text_color_hex = DesignTokens.colors.white if self.type != ComponentType.DEFAULT else DesignTokens.colors.text_regular
                 border_color_hex = color_hex if self.type != ComponentType.DEFAULT else DesignTokens.colors.border_base
             elif self._hovered:
                 # 悬停状态：使用浅色版本（通过提高亮度模拟）
                 # ✅ 对于 DEFAULT 类型（白色背景），使用变暗的白色（因为白色无法更亮）
                 if self.type == ComponentType.DEFAULT:
-                    bg_color = DesignTokens.colors.to_rgb(DesignTokens.colors.get_darker_color(
-                        color_hex, 0.96))  # 轻微变暗，产生浅灰色效果
+                    bg_color = Color.from_hex(DesignTokens.colors.get_darker_color(
+                        color_hex, 0.96)).to_rgb()  # 轻微变暗，产生浅灰色效果
                 else:
-                    bg_color = DesignTokens.colors.to_rgb(DesignTokens.colors.get_lighter_color(
-                        color_hex))  # 使用设计令牌中的 HOVER_LIGHTEN_FACTOR
+                    bg_color = Color.from_hex(DesignTokens.colors.get_lighter_color(
+                        color_hex)).to_rgb()  # 使用设计令牌中的 HOVER_LIGHTEN_FACTOR
                 text_color_hex = DesignTokens.colors.white if self.type != ComponentType.DEFAULT else DesignTokens.colors.text_regular
                 border_color_hex = color_hex if self.type != ComponentType.DEFAULT else DesignTokens.colors.border_base
             else:
                 # 正常状态
-                bg_color = DesignTokens.colors.to_rgb(color_hex)
+                bg_color = Color.from_hex(color_hex).to_rgb()
                 text_color_hex = DesignTokens.colors.white if self.type != ComponentType.DEFAULT else DesignTokens.colors.text_regular
                 border_color_hex = color_hex if self.type != ComponentType.DEFAULT else DesignTokens.colors.border_base
 
@@ -407,8 +407,8 @@ class Button(Component):
                 )
             else:
                 # 普通按钮：绘制边框
-                border_color = DesignTokens.colors.to_rgb(
-                    border_color_hex) if border_color_hex else None
+                border_color = Color.from_hex(
+                    border_color_hex).to_rgb() if border_color_hex else None
                 border = Color.from_tuple(
                     border_color) if border_color else None
 

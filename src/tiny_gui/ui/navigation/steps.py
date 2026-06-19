@@ -207,10 +207,10 @@ class Steps(Component):
         font_title = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=600)
         font_desc = Font(size=DesignTokens.typography.FONT_SIZE_XS, weight=400)
 
-        primary_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
-        wait_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
+        primary_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
+        wait_rgb = Color.from_hex(DesignTokens.colors.text_secondary).to_rgb()
         white_rgb = (255, 255, 255)
-        border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
+        border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
 
         for i, item in enumerate(self._items):
             status = self._get_step_status(i)
@@ -266,10 +266,10 @@ class Steps(Component):
         font_title = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=600)
         font_desc = Font(size=DesignTokens.typography.FONT_SIZE_XS, weight=400)
 
-        primary_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.primary)
-        wait_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.text_secondary)
+        primary_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
+        wait_rgb = Color.from_hex(DesignTokens.colors.text_secondary).to_rgb()
         white_rgb = (255, 255, 255)
-        border_rgb = DesignTokens.colors.to_rgb(DesignTokens.colors.border_lighter)
+        border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
 
         for i, item in enumerate(self._items):
             status = self._get_step_status(i)
