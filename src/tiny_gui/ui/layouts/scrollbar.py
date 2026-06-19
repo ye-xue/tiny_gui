@@ -6,7 +6,8 @@
 import time
 from typing import Optional, Callable, Union
 from ..core import Component, BoxConstraints
-from ...platform.rendering import IGraphicsContext, Rect, Color, Font
+from ...platform.rendering import IGraphicsContext
+from ...core import Rect, Color, Font
 from ...theme import DesignTokens
 from ..enums import ScrollDirection, ScrollbarMode
 

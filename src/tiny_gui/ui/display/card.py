@@ -7,7 +7,8 @@ from typing import Optional, Tuple, Union, List
 from ..core import Component, BoxConstraints
 from ..layouts import Column, Container
 from ..display import Text, Divider
-from ...platform.rendering import IGraphicsContext, Rect, Color
+from ...platform.rendering import IGraphicsContext
+from ...core import Rect, Color
 from ...theme import DesignTokens
 
 

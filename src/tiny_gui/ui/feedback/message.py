@@ -452,7 +452,7 @@ class Message(Component):
         if not self.active_messages:
             return
         
-        from ...platform.rendering import Rect, Color
+        from ...core import Rect, Color
 
         border_radius = DesignTokens.border_radius.RADIUS_MESSAGE
         

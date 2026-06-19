@@ -2,7 +2,7 @@
 完整渲染功能演示
 展示 tiny_gui 渲染系统支持的所有绘图功能
 """
-from tiny_gui.platform.rendering import Rect, Color, Font
+from tiny_gui.core import Rect, Color, Font
 from tiny_gui.platform import get_renderer_backend
 from tiny_gui.ui import ListView, Container
 from tiny_gui import Window, Component

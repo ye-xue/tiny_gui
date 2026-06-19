@@ -18,7 +18,7 @@ from tiny_gui.core.animation import (
     Curves, Tween, ColorTween,
     ParallelAnimationGroup, SequentialAnimationGroup,
 )
-from tiny_gui.platform.rendering import Rect, Color, Font
+from tiny_gui.core import Rect, Color, Font
 
 
 def _hex_color(hex_str: str) -> Color:

@@ -8,7 +8,8 @@ from ..core import Component, BoxConstraints
 from ..layouts import Row, Column, Container, SizedBox, Flexible, Expanded
 from ..display import Text
 from ..display.icons import Down, Up
-from ...platform.rendering import IGraphicsContext, Rect, Color, Font
+from ...platform.rendering import IGraphicsContext
+from ...core import Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
 from ...theme import DesignTokens

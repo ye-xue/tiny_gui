@@ -16,7 +16,8 @@ Divider 组件 - 两阶段约束驱动布局（Flutter 风格）
 from typing import List, Optional, Tuple, Callable, Any, Union
 from ..core import Component, BoxConstraints
 from ...platform import PlatformRenderer, PlatformWindowManager
-from ...platform.rendering import IGraphicsContext, Rect, Color, Font
+from ...platform.rendering import IGraphicsContext
+from ...core import Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...theme import DesignTokens
 from ..enums import DividerDirection

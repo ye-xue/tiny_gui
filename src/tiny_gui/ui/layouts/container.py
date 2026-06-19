@@ -4,7 +4,8 @@ Container 布局组件
 
 from typing import List, Optional, Tuple, Union
 from ..core import Component, BoxConstraints
-from ...platform.rendering import IGraphicsContext, Rect, Color
+from ...platform.rendering import IGraphicsContext
+from ...core import Rect, Color
 from ..enums import ContainerAlignment
 
 

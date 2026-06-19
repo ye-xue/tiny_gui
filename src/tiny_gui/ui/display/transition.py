@@ -13,7 +13,8 @@ Transition 过渡动画组件
 
 from typing import Optional
 from ..core import Component, BoxConstraints
-from ...platform.rendering import IGraphicsContext, Rect
+from ...platform.rendering import IGraphicsContext
+from ...core import Rect
 from ...core.animation import (
     AnimationController, CurvedAnimation, Animation,
     Curves, Tween,

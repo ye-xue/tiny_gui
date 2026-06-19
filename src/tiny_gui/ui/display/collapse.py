@@ -1,4 +1,4 @@
-﻿"""
+"""
 Collapse 折叠面板组件
 通过折叠/展开内容区域来节省空间
 """
@@ -6,7 +6,8 @@ Collapse 折叠面板组件
 from dataclasses import dataclass
 from typing import Optional, Callable, List, Tuple, Union
 from ..core import Component, BoxConstraints
-from ...platform.rendering import IGraphicsContext, Rect, Color, Font
+from ...platform.rendering import IGraphicsContext
+from ...core import Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
 from ...theme import DesignTokens

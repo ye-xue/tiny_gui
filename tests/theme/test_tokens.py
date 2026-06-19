@@ -5,7 +5,7 @@ from tiny_gui.theme.tokens import (
     ZIndexTokens, BorderRadiusTokens, SizeTokens,
     DesignTokens
 )
-from tiny_gui.platform.rendering import Color
+from tiny_gui.core import Color
 
 
 class TestColorTokens:
@@ -79,13 +79,13 @@ class TestDesignTokensColorDelegation:
         assert DesignTokens.colors.rate == '#F7BA2A'
 
     def test_get_lighter_color_delegates_color_lighten(self):
-        from tiny_gui.platform.rendering import Color
+        from tiny_gui.core import Color
         expected = Color.from_hex('#409EFF').lighten(
             DesignTokens.colors.HOVER_LIGHTEN_FACTOR).to_hex()
         assert DesignTokens.colors.get_lighter_color('#409EFF') == expected
 
     def test_get_darker_color_delegates_color_darken(self):
-        from tiny_gui.platform.rendering import Color
+        from tiny_gui.core import Color
         expected = Color.from_hex('#409EFF').darken(
             DesignTokens.colors.PRESSED_DARKEN_FACTOR).to_hex()
         assert DesignTokens.colors.get_darker_color('#409EFF') == expected

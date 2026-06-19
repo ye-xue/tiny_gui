@@ -582,7 +582,7 @@ class ColorAccessor:
         Returns:
             浅色版本的十六进制颜色值
         """
-        from ..platform.rendering import Color
+        from ..core.graphics import Color
         if factor is None:
             factor = self.HOVER_LIGHTEN_FACTOR
         return Color.from_hex(color_hex).lighten(factor).to_hex()
@@ -597,7 +597,7 @@ class ColorAccessor:
         Returns:
             深色版本的十六进制颜色值
         """
-        from ..platform.rendering import Color
+        from ..core.graphics import Color
         if factor is None:
             factor = self.PRESSED_DARKEN_FACTOR
         return Color.from_hex(color_hex).darken(factor).to_hex()

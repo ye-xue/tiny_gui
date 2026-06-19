@@ -14,7 +14,7 @@ from ctypes import wintypes, windll, byref, Structure, c_int, c_uint, c_void_p, 
 from typing import Any, Callable, List, Optional
 
 from .windowing import IWindowManager
-from .rendering import Rect
+from ..core import Rect
 
 logger = logging.getLogger('tiny_gui')
 from .events import Event, MouseEventType, KeyEventType, WindowEventType, PaintEvent, MouseEvent, KeyEvent, WindowEvent, EventType, ImePurpose

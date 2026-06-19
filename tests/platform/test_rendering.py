@@ -1,9 +1,7 @@
 """测试渲染系统抽象接口"""
 
-from tiny_gui.platform.rendering import (
-    Rect, Color, Font, IGraphicsContext,
-    DEFAULT_FALLBACK_FAMILIES,
-)
+from tiny_gui.core import Rect, Color, Font, DEFAULT_FALLBACK_FAMILIES
+from tiny_gui.platform.rendering import IGraphicsContext
 
 
 # ==================== Rect ====================

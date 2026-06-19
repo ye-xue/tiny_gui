@@ -1,11 +1,12 @@
-﻿"""
+"""
 Radio 单选按钮组件
 支持单选组，同一组内只能选中一个
 """
 
 from typing import Optional, Callable, Tuple, Union, List
 from ..core import Component, BoxConstraints
-from ...platform.rendering import IGraphicsContext, Rect, Color, Font
+from ...platform.rendering import IGraphicsContext
+from ...core import Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
 from ...theme import DesignTokens

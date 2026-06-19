@@ -6,7 +6,8 @@ Input 输入框组件
 import logging
 from typing import Callable, Any, Optional, Tuple, Union
 from ..core import Component, BoxConstraints
-from ...platform.rendering import IGraphicsContext, Rect, Color, Font
+from ...platform.rendering import IGraphicsContext
+from ...core import Rect, Color, Font
 from ...platform.events import Event, EventType, ImePurpose
 from ...platform.cursor import CursorType
 from ...platform.text_utils import (

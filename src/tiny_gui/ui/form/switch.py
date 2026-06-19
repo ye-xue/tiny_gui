@@ -6,7 +6,8 @@ Switch 开关组件
 import math
 from typing import Optional, Callable, Tuple, Union
 from ..core import Component, BoxConstraints
-from ...platform.rendering import IGraphicsContext, Rect, Color, Font
+from ...platform.rendering import IGraphicsContext
+from ...core import Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
 from ...theme import DesignTokens

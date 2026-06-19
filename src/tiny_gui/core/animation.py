@@ -284,7 +284,7 @@ class ColorTween(Tween):
     @staticmethod
     def _parse_color(c):
         """解析颜色为 RGB 元组，委托 Color.from_hex 统一处理。"""
-        from ..platform.rendering import Color
+        from .graphics import Color
         return Color.from_hex(c).to_rgb()
 
     def lerp(self, t: float):

@@ -32,10 +32,8 @@ from ctypes import (
 
 logger = logging.getLogger('tiny_gui')
 
-from .rendering import (
-    IRenderer, IGraphicsContext, Path,
-    Rect, Color, Font, DEFAULT_FALLBACK_FAMILIES
-)
+from .rendering import IRenderer, IGraphicsContext, Path
+from ..core import Rect, Color, Font, DEFAULT_FALLBACK_FAMILIES
 from .windows_font_fallback import _split_text_by_font
 from ..libs.lru_cache import LruCache
 

@@ -7,7 +7,8 @@ import math
 import re
 from typing import Optional, Tuple, List
 from ..core import Component, BoxConstraints
-from ...platform.rendering import IGraphicsContext, Rect, Color
+from ...platform.rendering import IGraphicsContext
+from ...core import Rect, Color
 from ...theme import DesignTokens
 
 

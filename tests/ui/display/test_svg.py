@@ -3,7 +3,7 @@
 import pytest
 from tiny_gui.ui.display.svg import Svg
 from tiny_gui.theme import DesignTokens
-from tiny_gui.platform.rendering import Color
+from tiny_gui.core import Color
 
 
 def _svg(d, **attrs):
@@ -712,21 +712,21 @@ class TestSvgColorProperty:
         assert w.color == "#00ff00"
 
     def test_resolve_color_none_uses_default(self):
-        from tiny_gui.platform.rendering import Color
+        from tiny_gui.core import Color
         w = Svg(svg=_svg("M12 2z"))
         default = Color.from_tuple((0.5, 0.5, 0.5))
         result = w._resolve_color(None, default)
         assert result == default
 
     def test_resolve_color_none_string(self):
-        from tiny_gui.platform.rendering import Color
+        from tiny_gui.core import Color
         w = Svg(svg=_svg("M12 2z"))
         default = Color.from_tuple((0.5, 0.5, 0.5))
         result = w._resolve_color("none", default)
         assert result is None
 
     def test_resolve_color_valid_hex(self):
-        from tiny_gui.platform.rendering import Color
+        from tiny_gui.core import Color
         w = Svg(svg=_svg("M12 2z"))
         default = Color.from_tuple((0.5, 0.5, 0.5))
         result = w._resolve_color("#ff0000", default)
@@ -734,7 +734,7 @@ class TestSvgColorProperty:
         assert result is not default
 
     def test_resolve_color_invalid_returns_default(self):
-        from tiny_gui.platform.rendering import Color
+        from tiny_gui.core import Color
         w = Svg(svg=_svg("M12 2z"))
         default = Color.from_tuple((0.5, 0.5, 0.5))
         result = w._resolve_color("not-a-color", default)

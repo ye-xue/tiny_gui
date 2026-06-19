@@ -18,7 +18,8 @@ Disabled 禁用包装组件
 
 from typing import List, Optional
 from ..core import Component, BoxConstraints
-from ...platform.rendering import IGraphicsContext, Rect, Color
+from ...platform.rendering import IGraphicsContext
+from ...core import Rect, Color
 from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
 from ...theme import DesignTokens

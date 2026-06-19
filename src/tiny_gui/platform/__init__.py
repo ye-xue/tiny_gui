@@ -22,7 +22,7 @@ logger = logging.getLogger('tiny_gui')
 from .windowing import IWindowManager
 from .system_tray import ISystemTray, TrayMenuItem, NotificationIcon, ActivationReason
 from .autostart import IAutoStart
-from .rendering import IRenderer, IGraphicsContext, Rect, Color, Font, DEFAULT_FALLBACK_FAMILIES
+from .rendering import IRenderer, IGraphicsContext
 from .events import (
     Event, MouseEventType, KeyEventType, WindowEventType, PaintEvent, CustomEvent,
     MouseEvent, KeyEvent, WindowEvent,
@@ -115,7 +115,6 @@ __all__ = [
     'IAutoStart',
     'IRenderer', 'IGraphicsContext',
 
-    'Rect', 'Color', 'Font', 'DEFAULT_FALLBACK_FAMILIES',
     'Event', 'MouseEvent', 'KeyEvent', 'WindowEvent',
     'EventType',
 

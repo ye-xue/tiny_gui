@@ -13,7 +13,8 @@
 
 from typing import Optional, Tuple
 from ..core import Component, BoxConstraints
-from ...platform.rendering import IGraphicsContext, Rect, Color
+from ...platform.rendering import IGraphicsContext
+from ...core import Rect, Color
 from ...core.animation import (
     AnimationController, CurvedAnimation, Animation,
     Curves, Tween, ColorTween,

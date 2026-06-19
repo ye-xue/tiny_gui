@@ -5,7 +5,8 @@ Timeline 时间线组件
 
 from typing import Optional, Callable, List, Tuple, Union
 from ..core import Component, BoxConstraints
-from ...platform.rendering import IGraphicsContext, Rect, Color, Font
+from ...platform.rendering import IGraphicsContext
+from ...core import Rect, Color, Font
 from ...theme import DesignTokens
 from ..enums import ComponentType
 from ..core import Component

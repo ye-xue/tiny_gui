@@ -418,7 +418,7 @@ class TestVirtualTable:
         t = VirtualTable(columns=[col], records=[{'score': 85}])
         t.layout(BoxConstraints(0, 500, 0, 500))
         # 验证条件格式化方法可被调用
-        from tiny_gui.platform.rendering import Rect, Color, Font
+        from tiny_gui.core import Rect, Color, Font
         # 创建一个简单的 mock context
         class MockCtx:
             def __getattr__(self, name):

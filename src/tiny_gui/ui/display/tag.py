@@ -5,7 +5,8 @@ Tag 标签组件
 
 from typing import Optional, Callable, Tuple, Union
 from ..core import Component, BoxConstraints
-from ...platform.rendering import IGraphicsContext, Rect, Color, Font
+from ...platform.rendering import IGraphicsContext
+from ...core import Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...theme import DesignTokens
 from ...theme.tokens import ColorTokens

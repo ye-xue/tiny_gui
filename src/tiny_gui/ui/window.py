@@ -15,7 +15,8 @@ import logging
 from typing import List, Optional, Tuple, Callable, Any
 from .core import Component, BoxConstraints
 from ..platform import PlatformRenderer, PlatformWindowManager
-from ..platform.rendering import IGraphicsContext, Rect, Color, Font
+from ..platform.rendering import IGraphicsContext
+from ..core import Rect, Color, Font
 from ..platform.events import Event, EventType
 from ..platform.system_tray import TrayMenuItem, NotificationIcon
 from ..theme import DesignTokens

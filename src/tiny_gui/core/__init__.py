@@ -3,6 +3,7 @@ GUI框架核心模块
 包含响应式系统、路由系统、焦点管理、Z轴管理、定时器管理、事件循环和动画管理
 """
 
+from .graphics import Rect, Color, Font, DEFAULT_FALLBACK_FAMILIES
 from .reactive import create_signal, create_computed, create_effect, batch, untrack, is_reactive, get_reactive_type
 from .binding import bind
 from .router import Router, RouteConfig, RouteRecord
@@ -22,6 +23,12 @@ from .perf_stats import PerfStats, get_perf_stats
 from .background import run_in_background, BackgroundTask
 
 __all__ = [
+    # ✅ 图形基础类型（平台无关的纯值类型，统一资源）
+    'Rect',                     # 矩形区域（浮点数）
+    'Color',                    # 颜色（框架颜色 API 的唯一权威定义）
+    'Font',                     # 字体
+    'DEFAULT_FALLBACK_FAMILIES', # 默认字体回退链
+
     # SolidJS 风格响应式系统
     'create_signal',    # 创建信号，返回 (getter, setter)
     'create_computed',  # 创建计算属性，返回 getter

@@ -5,7 +5,8 @@
 import math
 from typing import Optional, Tuple
 from ..core import Component, BoxConstraints
-from ...platform.rendering import IGraphicsContext, Rect, Color, Font
+from ...platform.rendering import IGraphicsContext
+from ...core import Rect, Color, Font
 from ...platform.events import EventType
 from ...theme import DesignTokens
 from ._loading_base import _LoadingHitTestMixin

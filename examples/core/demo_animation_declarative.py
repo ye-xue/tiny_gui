@@ -31,7 +31,7 @@ from tiny_gui.ui.display.implicit_animations import (
 )
 from tiny_gui.ui.display.transition import FadeTransition, ScaleTransition, SlideTransition
 from tiny_gui.ui.display.compositing import Opacity, Transform, ClipRect
-from tiny_gui.platform.rendering import Rect, Color, Font
+from tiny_gui.core import Rect, Color, Font
 
 
 def _hex_color(hex_str: str) -> Color:

@@ -8,7 +8,7 @@ import ctypes
 from functools import lru_cache
 from ctypes import wintypes, windll, byref, c_void_p
 
-from .rendering import Font, DEFAULT_FALLBACK_FAMILIES
+from ..core import Font, DEFAULT_FALLBACK_FAMILIES
 from .text_utils import (
     split_into_clusters,
     get_cluster_boundaries,

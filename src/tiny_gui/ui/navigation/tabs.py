@@ -1,4 +1,4 @@
-﻿"""
+"""
 Tabs 选项卡组件
 支持多个标签页切换
 """
@@ -8,7 +8,8 @@ from typing import Optional, Callable, List, Tuple, Union, Any
 from ..core import Component, BoxConstraints
 from ..display import Text
 from ..layouts import Container
-from ...platform.rendering import IGraphicsContext, Color, Rect
+from ...platform.rendering import IGraphicsContext
+from ...core import Color, Rect
 from ...theme import DesignTokens
 
 
@@ -90,7 +91,7 @@ class _TabTitle(Component):
         text_x = self.x + (self.width - text_w) / 2
         text_y = self.y + (content_height - text_h) / 2
 
-        from ...platform.rendering import Font
+        from ...core import Font
         font = Font(size=self._font_size, weight=700 if self._is_active else 400)
         context.draw_text(
             self._label,

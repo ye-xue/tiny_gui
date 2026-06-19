@@ -139,7 +139,7 @@ class EffectCounterComponent(Column):
         return (self.width, self.height)
 
     def render(self, context):
-        from tiny_gui.platform.rendering import Rect, Color
+        from tiny_gui.core import Rect, Color
 
         bg_color = Color.from_rgb(*DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page))
         border_color = Color.from_rgb(*DesignTokens.colors.to_rgb(DesignTokens.colors.border_base))

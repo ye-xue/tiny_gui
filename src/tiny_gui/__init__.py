@@ -86,11 +86,11 @@ from .platform import (
     PlatformRenderer,
     IWindowManager,
     IRenderer, IGraphicsContext,
-    Rect, Color, Font, DEFAULT_FALLBACK_FAMILIES,
     MouseEvent, KeyEvent, WindowEvent,
     set_renderer_backend,
     get_renderer_backend,
 )
+from .core import Rect, Color, Font, DEFAULT_FALLBACK_FAMILIES
 
 __all__ = [
     # 响应式系统

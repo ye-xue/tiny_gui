@@ -23,6 +23,7 @@
   - [§17 effective_xxx 属性优先级规范](#17-effective_xxx-属性优先级规范)
   - [§18 坐标计算与渲染分离原则](#18-坐标计算与渲染分离原则)
   - [§19 子组件布局完整性原则](#19-子组件布局完整性原则)
+  - [§20 模块依赖与导入源原则](#20-模块依赖与导入源原则)
 - [开发规范检查清单](#开发规范检查清单)
 - [常见陷阱速查](#常见陷阱速查)
 - [Enum 使用规范](#enum-使用规范)
@@ -1429,6 +1430,86 @@ rg "_child\.offset_y = 0" --glob "*.py"
 
 **新增组件时必须遵守：布局子组件 → `set_bounds_internal()`。**
 
+### 20. 模块依赖与导入源原则
+
+框架按"核心层 < 主题层 < 平台层 < UI 层"的依赖方向组织代码。**严禁反向依赖**，且**统一资源必须从核心层导入**。
+
+#### 依赖方向图
+
+```
+core/graphics.py (Rect, Color, Font, DEFAULT_FALLBACK_FAMILIES)  ← 最底层，无依赖
+    ↑
+core/animation.py, core/reactive.py, ...                         ← 核心层其他模块
+    ↑
+theme/ (tokens, manager)                                          ← 主题层，从 core 导入值类型
+    ↑
+platform/rendering.py (IGraphicsContext, IRenderer, Path)         ← 平台抽象层
+    ↑
+platform/d2d_renderer.py, platform/windows_*.py                   ← 平台实现层
+    ↑
+ui/ (所有组件)                                                    ← UI 层，从 core 导入值类型，从 platform 导入接口
+```
+
+#### 纯值类型 vs 平台抽象
+
+| 类型分类 | 定义位置 | 导入源 | 说明 |
+|:---|:---|:---|:---|
+| **纯值类型**（`Rect`、`Color`、`Font`、`DEFAULT_FALLBACK_FAMILIES`） | `core/graphics.py` | `from ..core import Rect, Color, Font` | 只描述"是什么"，不涉及"怎么画"，平台无关 |
+| **平台抽象接口**（`IGraphicsContext`、`IRenderer`、`Path`） | `platform/rendering.py` | `from ..platform.rendering import IGraphicsContext` | 定义"怎么画"，依赖具体后端实现 |
+
+#### 导入源规范
+
+**核心规则：值类型必须从 `core` 导入，平台接口从 `platform.rendering` 导入。**
+
+```python
+# ✅ 正确：值类型从 core 导入，平台接口从 platform.rendering 导入
+from ..core import Rect, Color, Font
+from ..platform.rendering import IGraphicsContext
+
+# ❌ 错误：值类型从 platform.rendering 导入（运行时会失败）
+from ..platform.rendering import IGraphicsContext, Rect, Color, Font
+```
+
+**为什么值类型必须从 `core` 导入？**
+
+1. **依赖方向正确**：`core` 是最底层，不应反向依赖 `platform`。历史上 `core/animation.py` 的 `ColorTween` 曾因 `Color` 定义在 `platform/rendering.py` 而形成反向依赖。
+2. **可测试性**：`Color`、`Font` 的解析逻辑可脱离任何渲染后端独立测试。
+3. **主题层解耦**：`theme/` 可直接使用 `Color` 类型，无需绕道 `platform`。
+4. **框架惯例**：符合 Flutter（`painting/`）、Element 等框架将值类型置于核心层的惯例。
+
+**强制机制**：`platform/rendering.py` 通过 `TYPE_CHECKING` 守卫引用值类型（仅用于类型注解），运行时该模块**不持有** `Rect`/`Color`/`Font`/`DEFAULT_FALLBACK_FAMILIES` 这些名字。因此 `from ..platform.rendering import Rect` 在运行时会抛出 `ImportError`，从机制上杜绝了错误导入源。
+
+#### 各层导入规范速查
+
+| 所在层 | 导入值类型 | 导入平台接口 | 示例 |
+|:---|:---|:---|:---|
+| `core/` 内部 | `from .graphics import Rect, Color, Font` | 不允许导入 platform | `core/animation.py` 的 `ColorTween` |
+| `theme/` | `from ..core import Color` | 不允许导入 platform | `theme/tokens.py` 的 `get_lighter_color` |
+| `platform/` 内部 | `from ..core import Rect, Color, Font` | `from .rendering import IGraphicsContext` | `platform/d2d_renderer.py`, `platform/windows_window_manager.py` |
+| `ui/` 二级目录（`ui/core.py`） | `from ..core import Rect, Color, Font` | `from ..platform.rendering import IGraphicsContext` | `ui/core.py`, `ui/window.py` |
+| `ui/` 三级目录（`ui/display/button.py`） | `from ...core import Rect, Color, Font` | `from ...platform.rendering import IGraphicsContext` | `ui/display/button.py` |
+| `ui/` 四级目录（`ui/display/virtual_table/`） | `from ....core import Rect, Color, Font` | `from ....platform.rendering import IGraphicsContext` | `ui/display/virtual_table/__init__.py` |
+| `tests/` | `from tiny_gui.core import Rect, Color, Font` | `from tiny_gui.platform.rendering import IGraphicsContext` | `tests/platform/test_rendering.py` |
+| `examples/` | `from tiny_gui.core import Rect, Color, Font` | `from tiny_gui.platform.rendering import IGraphicsContext` | `examples/core/demo_animation_explicit.py` |
+
+#### 禁止清单
+
+| 禁止行为 | 说明 |
+|:---|:---|
+| `core/` 模块 `from ..platform.rendering import ...` | 核心层禁止反向依赖平台层 |
+| `theme/` 模块 `from ..platform.rendering import Color/Font/Rect` | 主题层应从 `core` 导入值类型 |
+| 新代码 `from ..platform.rendering import Rect, Color, Font` | 值类型应从 `core` 导入 |
+| 在 `core/graphics.py` 中 `from ..platform import ...` | 会形成循环导入 |
+
+#### 新增图形值类型时的流程
+
+如果未来需要新增平台无关的图形值类型（如 `Offset`、`Size`、`EdgeInsets`）：
+
+1. **定义在 `core/graphics.py`**，保持纯值类型语义。
+2. **在 `core/__init__.py` 的 `__all__` 中导出**。
+3. **在 `platform/rendering.py` 的 `TYPE_CHECKING` 块中添加导入**（仅供该模块类型注解使用）。
+4. **更新本章节的导入规范速查表**。
+
 ---
 
 ## 开发规范检查清单
@@ -1452,6 +1533,7 @@ rg "_child\.offset_y = 0" --glob "*.py"
 | effective_xxx | 枚举+具体值双通道属性用 `effective_xxx` 统一出口；具体值优先；render/layout 只读 effective_xxx | §17 |
 | 数据节点类 | `children` 默认 `None`，不是 `[]` | §14 |
 | 反馈组件 visible | 重写 `visible` property 代理内部状态；setter 中 `hasattr` + `_root_window` 检查 | §13 |
+| 导入源 | 值类型（`Rect`/`Color`/`Font`）必须从 `core` 导入；平台接口（`IGraphicsContext`）从 `platform.rendering` 导入；从 `platform.rendering` 导入值类型会 `ImportError` | §20 |
 
 ---
 
@@ -1471,6 +1553,7 @@ rg "_child\.offset_y = 0" --glob "*.py"
 | render 中直接访问枚举映射 | 应使用 `effective_xxx` 统一出口，具体值优先于枚举派生值 | §17 |
 | 具体值 property 与基类冲突 | `height`/`width` 与基类 `Component` 属性冲突，应使用 `effective_height`/`effective_width` | §17 |
 | render 中用 self.offset_x/offset_y 累加定位子组件 | render 不应计算坐标，直接用 `x, y`（绝对坐标）渲染，容器组件直接调用 `child.render()` | §18 |
+| 值类型从 platform.rendering 导入 | `Rect`/`Color`/`Font` 必须从 `core` 导入；`platform.rendering` 用 `TYPE_CHECKING` 守卫，运行时 `from ..platform.rendering import Rect` 会 `ImportError` | §20 |
 
 ---
 

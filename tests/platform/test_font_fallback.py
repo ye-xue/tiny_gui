@@ -14,7 +14,7 @@
 import pytest
 import sys
 
-from tiny_gui.platform.rendering import Font, DEFAULT_FALLBACK_FAMILIES
+from tiny_gui.core import Font, DEFAULT_FALLBACK_FAMILIES
 
 # 检测 Windows 专用模块是否可用
 _WINDOWS_FONT_FALLBACK_AVAILABLE = sys.platform == "win32"

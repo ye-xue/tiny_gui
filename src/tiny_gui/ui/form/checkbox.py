@@ -1,11 +1,12 @@
-﻿"""
+"""
 Checkbox 复选框组件
 支持选中/未选中/半选状态，支持自定义标签
 """
 
 from typing import Optional, Callable, Tuple, Union
 from ..core import Component, BoxConstraints
-from ...platform.rendering import IGraphicsContext, Rect, Color, Font
+from ...platform.rendering import IGraphicsContext
+from ...core import Rect, Color, Font
 from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
 from ...theme import DesignTokens
