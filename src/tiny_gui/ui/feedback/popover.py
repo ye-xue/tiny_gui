@@ -69,6 +69,7 @@ class Popover(Component):
     @position.setter
     def position(self, value):
         self._position = self.convert_enum(value, PopoverPosition)
+        self.request_repaint()
 
     @property
     def trigger(self) -> TriggerMode:

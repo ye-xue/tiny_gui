@@ -71,6 +71,8 @@ class Slider(Component):
     @step.setter
     def step(self, val: float):
         self._step = val
+        self._value = self._clamp_value(self._value)
+        self.request_repaint()
 
     def __init__(
         self,
@@ -244,7 +246,7 @@ class Slider(Component):
 
         self._dragging = True
         window = self.get_root_window()
-        if window and hasattr(window, 'focus_manager'):
+        if window is not None:
             window.focus_manager.request_mouse_capture(self)
         self.request_repaint()
 
@@ -270,7 +272,7 @@ class Slider(Component):
         if self._dragging:
             self._dragging = False
             window = self.get_root_window()
-            if window and hasattr(window, 'focus_manager'):
+            if window is not None:
                 window.focus_manager.release_mouse_capture(self)
             self.request_repaint()
 

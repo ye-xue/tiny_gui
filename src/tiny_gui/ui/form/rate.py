@@ -57,6 +57,7 @@ class Rate(Component):
     @allow_half.setter
     def allow_half(self, val: bool):
         self._allow_half = val
+        self.request_repaint()
 
     @property
     def readonly(self) -> bool:
@@ -65,6 +66,7 @@ class Rate(Component):
     @readonly.setter
     def readonly(self, val: bool):
         self._readonly = val
+        self.request_repaint()
 
     def __init__(
         self,

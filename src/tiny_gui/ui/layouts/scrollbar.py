@@ -83,6 +83,7 @@ class Scrollbar(Component):
     @orientation.setter
     def orientation(self, value: Union[ScrollDirection, str]):
         self._orientation = self.convert_enum(value, ScrollDirection)
+        self.request_layout()
 
     @property
     def mode(self) -> ScrollbarMode:
@@ -91,6 +92,7 @@ class Scrollbar(Component):
     @mode.setter
     def mode(self, value: Union[ScrollbarMode, str]):
         self._mode = self.convert_enum(value, ScrollbarMode)
+        self.request_repaint()
 
     @property
     def scroll_offset(self):
@@ -99,6 +101,7 @@ class Scrollbar(Component):
     @scroll_offset.setter
     def scroll_offset(self, value):
         self._scroll_offset = value
+        self.request_repaint()
 
     @property
     def max_scroll(self):
@@ -107,6 +110,7 @@ class Scrollbar(Component):
     @max_scroll.setter
     def max_scroll(self, value):
         self._max_scroll = value
+        self.request_repaint()
 
     @property
     def viewport_size(self):
@@ -115,6 +119,7 @@ class Scrollbar(Component):
     @viewport_size.setter
     def viewport_size(self, value):
         self._viewport_size = value
+        self.request_repaint()
 
     @property
     def content_size(self):
@@ -123,6 +128,7 @@ class Scrollbar(Component):
     @content_size.setter
     def content_size(self, value):
         self._content_size = value
+        self.request_repaint()
 
     def _should_show_track(self) -> bool:
         if self._mode == ScrollbarMode.NEVER or self._mode == ScrollbarMode.THUMB_ONLY:

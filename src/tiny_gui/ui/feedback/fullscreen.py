@@ -8,7 +8,6 @@ from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext
 from ...core import Rect, Color
 from ...platform.events import Event, EventType
-from ...core.zindex import ZIndexManager
 from ...theme import DesignTokens
 
 
@@ -71,14 +70,23 @@ class Fullscreen(Component):
         if child:
             self.add_child(child)
 
-        self.zindex_manager = ZIndexManager()
-        self.zindex_manager.register_component(self, layer_name='fullscreen')
-
         self.on(EventType.KEY_DOWN, self._handle_key_down)
         self.on(EventType.KEY_DOWN, self._handle_key_down, capture=True)
 
         # active 参数 — _wrap_property_setter 自动处理响应式绑定
         self.active = active
+
+    def on_mount(self):
+        """挂载时注册到 Window 的 ZIndexManager。"""
+        super().on_mount()
+        if (root := self.get_root_window()) is not None:
+            root.zindex_manager.register_component(self, layer_name='fullscreen')
+
+    def on_unmount(self):
+        """卸载时从 Window 的 ZIndexManager 注销。"""
+        if (root := self.get_root_window()) is not None:
+            root.zindex_manager.unregister_component(self)
+        super().on_unmount()
 
     @property
     def active(self) -> bool:

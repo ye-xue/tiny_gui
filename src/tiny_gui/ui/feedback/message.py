@@ -10,7 +10,6 @@ from typing import Optional, List, Union
 from ..core import Component, BoxConstraints
 from ...theme import DesignTokens
 from ..enums import MessageType, MessagePosition
-from ...core import ZIndexManager
 
 logger = logging.getLogger('tiny_gui')
 from ..display.icons import InfoCircle, CheckCircle, ExclamationCircle, CloseCircle, Close
@@ -67,7 +66,6 @@ class Message(Component):
         self._timer_id_counter = 0
         self._message_id_counter = 0
         self._layout_dirty = False
-        self.zindex_manager = ZIndexManager()
 
         super().__init__(**kwargs)
 
@@ -78,7 +76,17 @@ class Message(Component):
 
         self.position = position
 
-        self.zindex_manager.register_component(self, layer_name='message')
+    def on_mount(self):
+        """挂载时注册到 Window 的 ZIndexManager。"""
+        super().on_mount()
+        if (root := self.get_root_window()) is not None:
+            root.zindex_manager.register_component(self, layer_name='message')
+
+    def on_unmount(self):
+        """卸载时从 Window 的 ZIndexManager 注销。"""
+        if (root := self.get_root_window()) is not None:
+            root.zindex_manager.unregister_component(self)
+        super().on_unmount()
     
     @property
     def position(self) -> MessagePosition:
@@ -87,6 +95,7 @@ class Message(Component):
     @position.setter
     def position(self, value: Union[MessagePosition, str]):
         self._position = self.convert_enum(value, MessagePosition)
+        self.request_layout()
 
     @property
     def duration(self):
@@ -111,6 +120,7 @@ class Message(Component):
     @message_spacing.setter
     def message_spacing(self, value):
         self._message_spacing = value
+        self.request_layout()
 
     @property
     def spacing(self):
@@ -119,6 +129,7 @@ class Message(Component):
     @spacing.setter
     def spacing(self, value):
         self._message_spacing = value
+        self.request_layout()
 
     @property
     def default_closable(self):
@@ -127,6 +138,7 @@ class Message(Component):
     @default_closable.setter
     def default_closable(self, value):
         self._default_closable = value
+        self.request_repaint()
 
     @property
     def closable(self):
@@ -135,6 +147,7 @@ class Message(Component):
     @closable.setter
     def closable(self, value):
         self._default_closable = value
+        self.request_repaint()
 
     def show(self, content: str, type: Union[MessageType, str] = MessageType.INFO, duration: int = None, closable: bool = None) -> int:
         """

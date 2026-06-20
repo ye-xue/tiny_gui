@@ -93,6 +93,9 @@ class Dialog(Component):
         """
         super().__init__(**kwargs)
 
+        # _modal 必须在 visible 赋值前初始化，因为 visible 的 getter/setter 会访问 _modal
+        self._modal = None
+
         actual_type = dialog_type if dialog_type is not None else type
         self.title = title
         self.content = content
@@ -111,7 +114,6 @@ class Dialog(Component):
 
         self._dialog_container = None
         self._dialog_body = None
-        self._modal = None
 
         self._build_dialog_content()
 
@@ -124,6 +126,7 @@ class Dialog(Component):
     @type.setter
     def type(self, value: DialogType):
         self._type = self.convert_enum(value, DialogType)
+        self.request_repaint()
 
     @property
     def dialog_type(self) -> DialogType:
@@ -142,6 +145,9 @@ class Dialog(Component):
     @visible.setter
     def visible(self, value):
         self._visible = value
+        if self._modal:
+            self._modal.visible = value
+        self.request_layout()
 
     @property
     def title(self) -> str:
@@ -150,6 +156,7 @@ class Dialog(Component):
     @title.setter
     def title(self, value: str):
         self._title = value
+        self.request_repaint()
 
     @property
     def content(self) -> str:
@@ -158,6 +165,7 @@ class Dialog(Component):
     @content.setter
     def content(self, value: str):
         self._content = value
+        self.request_repaint()
 
     @property
     def close_on_click_mask(self) -> bool:

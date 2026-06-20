@@ -71,6 +71,7 @@ class Input(Component):
     @border_radius.setter
     def border_radius(self, value: int):
         self._border_radius = value
+        self.request_repaint()
 
     @property
     def padding_x(self) -> Optional[int]:
@@ -384,12 +385,12 @@ class Input(Component):
         """
         if focused:
             root = self.get_root_window()
-            if root and hasattr(root, 'focus_manager'):
+            if root is not None:
                 root.focus_manager.request_focus(self)
             self._on_focus_internal()
         else:
             root = self.get_root_window()
-            if root and hasattr(root, 'focus_manager'):
+            if root is not None:
                 if root.focus_manager.get_focused() is self:
                     root.focus_manager.clear_focus()
             self._on_blur_internal()

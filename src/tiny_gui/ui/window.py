@@ -31,6 +31,8 @@ class Window(Component):
     """
 
     _reactive_props = {'title', 'width', 'height', 'icon_path'}
+    # 显式标记：Window 为 True，用于替代 hasattr(x, 'focus_manager') 判别
+    _is_window = True
 
     # 默认图标缓存（类级别共享）
     _default_icon_data = None
@@ -117,10 +119,11 @@ class Window(Component):
         self._width = 0
         self._height = 0
         self._router = router
+        # ✅ 初始化渲染器（Window 持有 renderer 实例，子组件通过 renderer 属性从 Window 获取）
+        self._renderer = renderer if renderer is not None else PlatformRenderer()
         
         super().__init__(
             key=key,
-            renderer=renderer,
             title=title,
             width=width,
             height=height,
@@ -195,7 +198,12 @@ class Window(Component):
                 self.add_child(c)
         if child is not None:
             self.add_child(child)
-    
+
+    @property
+    def renderer(self):
+        """Window 重写 renderer 属性，直接返回自身持有的渲染器实例。"""
+        return self._renderer
+
     @property
     def title(self) -> str:
         return self._title
@@ -262,8 +270,8 @@ class Window(Component):
         if old_scale != value and self.hwnd:
             # ✅ 架构重构：通过标准接口通知各层
             # 1. 通知渲染层
-            if hasattr(self, 'renderer'):
-                self.renderer.set_window_scale_factor(self.hwnd, value)
+            if self._renderer is not None:
+                self._renderer.set_window_scale_factor(self.hwnd, value)
             
             # 2. 通知平台层
             if hasattr(self, 'wm'):
@@ -1607,8 +1615,7 @@ class Window(Component):
             self.animation_manager.cleanup()
         
         # ✅ 清理焦点管理器
-        if hasattr(self, 'focus_manager'):
-            self.focus_manager.cleanup()
+        self.focus_manager.cleanup()
         
         # ✅ 清理定时器管理器
         if hasattr(self, 'timer_manager'):
@@ -1623,8 +1630,8 @@ class Window(Component):
             self.zindex_manager.clear()
         
         # ✅ 清理双缓冲资源
-        if hasattr(self, 'renderer') and self.hwnd:
-            self.renderer.cleanup(self.hwnd)
+        if self._renderer is not None and self.hwnd:
+            self._renderer.cleanup(self.hwnd)
         
         # ✅ 调用子组件的unmount方法
         for child in self._children:
@@ -1632,8 +1639,8 @@ class Window(Component):
                 child.unmount()
         
         # ✅ 关闭渲染器，释放全局资源
-        if hasattr(self, 'renderer'):
-            self.renderer.shutdown()
+        if self._renderer is not None:
+            self._renderer.shutdown()
         
         # ✅ 销毁窗口
         try:
@@ -1668,8 +1675,8 @@ class Window(Component):
         self.focus_manager.cleanup()
         
         # 清理双缓冲资源
-        if hasattr(self, 'renderer') and self.hwnd:
-            self.renderer.cleanup(self.hwnd)
+        if self._renderer is not None and self.hwnd:
+            self._renderer.cleanup(self.hwnd)
         
         # ✅ 调用组件的unmount方法（会自动触发生命周期和清理资源）
         for child in self._children:
@@ -1677,8 +1684,8 @@ class Window(Component):
                 child.unmount()
         
         # ✅ 关闭渲染器，释放全局资源（通过统一接口）
-        if hasattr(self, 'renderer'):
-            self.renderer.shutdown()
+        if self._renderer is not None:
+            self._renderer.shutdown()
 
         # ✅ 清理系统托盘图标
         if self._system_tray:

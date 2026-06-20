@@ -112,6 +112,7 @@ class Notification(Component, Animatable):
     @offset.setter
     def offset(self, value):
         self._offset = value
+        self.request_layout()
 
     @property
     def item_gap(self):
@@ -120,6 +121,7 @@ class Notification(Component, Animatable):
     @item_gap.setter
     def item_gap(self, value):
         self._item_gap = value
+        self.request_layout()
 
     @property
     def max_count(self):
@@ -128,6 +130,7 @@ class Notification(Component, Animatable):
     @max_count.setter
     def max_count(self, value):
         self._max_count = value
+        self.request_layout()
 
     def add_item(self, item: NotificationItem):
         self._items.append(item)

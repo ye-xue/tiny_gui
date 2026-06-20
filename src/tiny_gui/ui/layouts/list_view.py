@@ -149,6 +149,7 @@ class ListView(Component):
     @scroll_direction.setter
     def scroll_direction(self, value: Union[ScrollDirection, str]):
         self._scroll_direction = self.convert_enum(value, ScrollDirection)
+        self.request_layout()
 
     @property
     def physics(self) -> ScrollPhysics:
@@ -175,6 +176,7 @@ class ListView(Component):
     @spacing.setter
     def spacing(self, value: int):
         self._spacing = value
+        self.request_layout()
 
     @property
     def padding(self) -> int:
@@ -183,6 +185,7 @@ class ListView(Component):
     @padding.setter
     def padding(self, value: int):
         self._padding = value
+        self.request_layout()
 
     @property
     def shrink_wrap(self) -> bool:

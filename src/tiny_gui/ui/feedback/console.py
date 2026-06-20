@@ -178,7 +178,7 @@ class Console(Component):
             self.on(EventType.KEY_DOWN, self._on_key_down)
 
         window = self.get_root_window()
-        if window and hasattr(window, "focus_manager"):
+        if window is not None:
             window.focus_manager.register(self)
 
     @property

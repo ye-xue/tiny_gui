@@ -2025,6 +2025,7 @@ class VirtualTableRenderMixin:
     @tooltip_enabled.setter
     def tooltip_enabled(self, value: bool):
         self._tooltip_enabled = value
+        self.request_repaint()
 
 
     @property

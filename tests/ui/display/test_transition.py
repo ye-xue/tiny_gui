@@ -13,6 +13,8 @@ from tiny_gui.ui.display.transition import (
 
 
 class _MockRoot:
+    _is_window = True
+
     def __init__(self):
         self.animation_manager = MagicMock()
         self.focus_manager = MagicMock()

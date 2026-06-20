@@ -133,6 +133,7 @@ class Radio(Component):
     @value.setter
     def value(self, val: str):
         self._value = val
+        self.request_repaint()
 
     @property
     def checked(self) -> bool:

@@ -7,7 +7,6 @@ from typing import List, Optional, Tuple, Callable, Any, Dict, Union, Sequence
 from contextlib import contextmanager
 import logging
 
-from ..platform import PlatformRenderer, PlatformWindowManager
 from ..platform.rendering import IGraphicsContext
 from ..core import Rect, Color, Font
 from ..platform.events import Event, EventType
@@ -269,6 +268,8 @@ class Component:
     """
 
     _reactive_props = set()
+    # 显式标记：Window 子类重写为 True，用于替代 hasattr(x, 'focus_manager') 判别
+    _is_window = False
 
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)
@@ -298,10 +299,9 @@ class Component:
             if isinstance(attr, property) and attr.fset is not None:
                 _wrap_property_setter(cls, name, attr)
 
-    def __init__(self, renderer=None, **kwargs):
+    def __init__(self, **kwargs):
         """
         Args:
-            renderer: 平台渲染器实例（None 使用默认渲染器）
             **kwargs: 基类参数，支持：
                 - key: 组件标识键
                 - id: 组件标识字符串
@@ -333,7 +333,6 @@ class Component:
         self._visible = True
         self._enabled = True
         self._children = []
-        self.renderer = renderer or PlatformRenderer()
 
         self.x: float = 0
         self.y: float = 0
@@ -362,6 +361,8 @@ class Component:
                 prop = getattr(type(self), prop_name, None)
                 if isinstance(prop, property) and prop.fset is not None:
                     setattr(self, prop_name, value)
+                    continue
+            raise ValueError(f"未知属性 {prop_name}")
 
         # ===== 常用事件回调 =====
         self.on_click: Optional[Callable] = kwargs.get('on_click', None)
@@ -522,25 +523,36 @@ class Component:
             return self._root_window
         
         # 如果自己就是 window，直接返回
-        if hasattr(self, 'focus_manager'):
+        if getattr(self, '_is_window', False):
             self._root_window = self
             return self
         
         # ✅ 第3层：递归查找并缓存
-        parent = self.parent
+        parent = getattr(self, 'parent', None)
         while parent:
-            if hasattr(parent, 'focus_manager'):
+            if getattr(parent, '_is_window', False):
                 self._root_window = parent
                 return parent
-            parent = parent.parent
+            parent = getattr(parent, 'parent', None)
         
         # 没找到，缓存None
         self._root_window = None
         return None
 
     def request_focus(self):
-        if (window := self.get_root_window()) and hasattr(window, 'focus_manager'):
+        if (window := self.get_root_window()) is not None:
             window.focus_manager.request_focus(self)
+
+    @property
+    def renderer(self):
+        """获取渲染器实例（从所属 Window 获取）。
+
+        子组件不再持有独立的 renderer 实例，统一通过父链查找 Window 获取。
+        Window 作为根节点会重写此属性返回自身持有的 renderer。
+        """
+        if (window := self.get_root_window()) is not None:
+            return window._renderer
+        return None
 
     @contextmanager
     def measure_context(self):
@@ -889,7 +901,7 @@ class Component:
             self.on_unmount()
             self._is_mounted = False
 
-            if (window := self.get_root_window()) and hasattr(window, 'focus_manager'):
+            if (window := self.get_root_window()) is not None:
                 fm = window.focus_manager
                 if fm.get_mouse_capture() is self:
                     fm.release_mouse_capture(self)

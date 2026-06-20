@@ -9,7 +9,7 @@ class TestPopover:
 
     def test_with_content(self):
         target = Button(text="点击")
-        p = Popover(content="弹出内容", target=target)
+        p = Popover(content="弹出内容", child=target)
         assert p.content == "弹出内容"
 
     def test_position(self):
@@ -18,7 +18,7 @@ class TestPopover:
 
     def test_layout(self):
         target = Button(text="点击")
-        p = Popover(content="弹出内容", target=target)
+        p = Popover(content="弹出内容", child=target)
         constraints = BoxConstraints(0, 500, 0, 500)
         w, h = p.layout(constraints)
         assert w >= 0

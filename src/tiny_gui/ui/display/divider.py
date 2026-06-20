@@ -15,7 +15,6 @@ Divider 组件 - 两阶段约束驱动布局（Flutter 风格）
 
 from typing import List, Optional, Tuple, Callable, Any, Union
 from ..core import Component, BoxConstraints
-from ...platform import PlatformRenderer, PlatformWindowManager
 from ...platform.rendering import IGraphicsContext
 from ...core import Rect, Color, Font
 from ...platform.events import Event, EventType
@@ -96,6 +95,7 @@ class Divider(Component):
     @line_width.setter
     def line_width(self, value: int):
         self._line_width = value
+        self.request_repaint()
 
     @property
     def margin_vertical(self) -> int:
@@ -109,6 +109,7 @@ class Divider(Component):
     @margin_vertical.setter
     def margin_vertical(self, value: int):
         self._margin_vertical = value
+        self.request_layout()
 
     @property
     def margin_horizontal(self) -> int:
@@ -122,6 +123,7 @@ class Divider(Component):
     @margin_horizontal.setter
     def margin_horizontal(self, value: int):
         self._margin_horizontal = value
+        self.request_layout()
 
     @property
     def text_padding(self) -> int:
@@ -133,6 +135,7 @@ class Divider(Component):
     @text_padding.setter
     def text_padding(self, value: int):
         self._text_padding = value
+        self.request_layout()
 
     @property
     def custom_line_color(self) -> Optional[str]:

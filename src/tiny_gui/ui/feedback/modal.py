@@ -11,7 +11,6 @@ from ...core import Rect, Color
 from ...platform.events import Event, EventType
 from ...theme import DesignTokens
 from ...theme.tokens import ColorTokens
-from ...core import ZIndexManager
 
 
 class Modal(Component):
@@ -73,13 +72,22 @@ class Modal(Component):
         self._on_open = on_open
         self._on_click_mask = on_click_mask
 
-        self.zindex_manager = ZIndexManager()
-        self.zindex_manager.register_component(self, layer_name='modal')
-
         if child:
             self.add_child(child)
 
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
+
+    def on_mount(self):
+        """挂载时注册到 Window 的 ZIndexManager。"""
+        super().on_mount()
+        if (root := self.get_root_window()) is not None:
+            root.zindex_manager.register_component(self, layer_name='modal')
+
+    def on_unmount(self):
+        """卸载时从 Window 的 ZIndexManager 注销。"""
+        if (root := self.get_root_window()) is not None:
+            root.zindex_manager.unregister_component(self)
+        super().on_unmount()
 
     @property
     def visible(self) -> bool:
@@ -88,6 +96,7 @@ class Modal(Component):
     @visible.setter
     def visible(self, value: bool):
         self._visible = value
+        self.request_layout()
 
     @property
     def close_on_click(self) -> bool:
@@ -104,6 +113,7 @@ class Modal(Component):
     @mask_opacity.setter
     def mask_opacity(self, value: float):
         self._mask_opacity = max(0.0, min(1.0, value))
+        self.request_repaint()
 
     @property
     def mask_color(self) -> str:

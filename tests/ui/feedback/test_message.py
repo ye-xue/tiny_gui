@@ -5,7 +5,6 @@ from unittest.mock import MagicMock
 from tiny_gui.ui.feedback.message import Message
 from tiny_gui.ui.enums import MessageType, MessagePosition
 from tiny_gui.ui.core import Component, BoxConstraints
-from tiny_gui.core import ZIndexManager
 
 
 class _MockWindow(MagicMock):
@@ -21,7 +20,6 @@ class TestMessage:
         assert msg.message_spacing == 10
         assert msg.default_closable is False
         assert msg.position == MessagePosition.TOP
-        assert isinstance(msg.zindex_manager, ZIndexManager)
 
     def test_custom_params(self):
         msg = Message(duration=5000, max_count=3, spacing=20, closable=True)

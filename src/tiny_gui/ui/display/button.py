@@ -6,7 +6,6 @@ import logging
 from typing import List, Optional, Tuple, Callable, Any, Union
 import math
 from ..core import Component, BoxConstraints
-from ...platform import PlatformRenderer, PlatformWindowManager
 from ...platform.rendering import IGraphicsContext
 from ...core import Rect, Color, Font
 from ...platform.events import Event, EventType
@@ -42,6 +41,7 @@ class Button(Component):
     @text.setter
     def text(self, value: str):
         self._text = value
+        self.request_layout()  # 文本变化需要重新布局（已包含重绘）
 
     @property
     def type(self) -> ComponentType:
@@ -50,6 +50,7 @@ class Button(Component):
     @type.setter
     def type(self, value: ComponentType):
         self._type = self.convert_enum(value, ComponentType)
+        self.request_repaint()
 
 
 
@@ -60,6 +61,7 @@ class Button(Component):
     @padding_x.setter
     def padding_x(self, value):
         self._padding_x = value
+        self.request_layout()
 
     @property
     def effective_padding_x(self) -> int:
@@ -75,6 +77,7 @@ class Button(Component):
     @font_size.setter
     def font_size(self, value):
         self._font_size = value
+        self.request_layout()
 
     @property
     def effective_font_size(self) -> int:
@@ -115,6 +118,7 @@ class Button(Component):
     @border_radius.setter
     def border_radius(self, value: int):
         self._border_radius = value
+        self.request_repaint()
 
     @property
     def only_text(self) -> bool:
@@ -230,7 +234,7 @@ class Button(Component):
             if self.hit_test(event.mouse.x, event.mouse.y) and self.enabled and self._pressed:
                 # ✅ 点击按钮时清除焦点
                 window = self.get_root_window()
-                if window and hasattr(window, 'focus_manager'):
+                if window is not None:
                     window.focus_manager.clear_focus()
 
                 self._pressed = False

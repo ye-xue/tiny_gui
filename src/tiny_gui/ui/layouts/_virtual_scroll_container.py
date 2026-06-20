@@ -79,6 +79,7 @@ class _VirtualScrollContainer(Component):
     @overscan_count.setter
     def overscan_count(self, value: int):
         self._overscan_count = max(0, value)
+        self.request_repaint()
 
     # ===== 滚动处理 =====
 

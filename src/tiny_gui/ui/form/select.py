@@ -529,6 +529,7 @@ class Select(Component):
     @filterable.setter
     def filterable(self, value: bool):
         self._filterable = value
+        self.request_repaint()
 
     @property
     def max_visible_items(self) -> int:
@@ -727,10 +728,10 @@ class Select(Component):
             self._filter_input.selection_start = -1
             self._filter_input.selection_end = -1
             self._filter_input._visible = True
-            if root and hasattr(root, 'focus_manager'):
+            if root is not None:
                 if self._filter_input not in root.focus_manager._focusable_components:
                     root.focus_manager.register(self._filter_input)
-        if root and hasattr(root, 'focus_manager'):
+        if root is not None:
             root.focus_manager.request_focus(self)
 
     def _close_dropdown(self):

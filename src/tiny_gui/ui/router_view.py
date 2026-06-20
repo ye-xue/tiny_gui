@@ -60,16 +60,15 @@ class RouterView(Component):
                 ])
     """
 
-    def __init__(self, default_route: str = None, renderer=None, key=None):
+    def __init__(self, default_route: str = None, key=None):
         """
         创建路由视图
 
         Args:
             default_route: 默认路由路径，创建后自动导航到此路径
-            renderer: 渲染器
             key: 组件标识键
         """
-        super().__init__(key=key, renderer=renderer)
+        super().__init__(key=key)
         self._router = None  # 不再通过构造参数设置，沿父链自动获取
         self._default_route = default_route
         self.current_component = None
