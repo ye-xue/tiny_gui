@@ -103,6 +103,26 @@ def test_button_effective_xxx_override():
     assert btn.effective_padding_x == 16
 
 
+def test_button_effective_height_override():
+    """§17: height 用户值优先于默认值"""
+    btn = Button(text="x", height=50)
+    assert btn.effective_height == 50
+
+    btn_default = Button(text="x")
+    assert btn_default.effective_height == Button.DEFAULT_HEIGHT
+
+
+def test_button_effective_border_radius_round():
+    """§17: round=True 时 effective_border_radius 覆盖用户值；getter 无副作用"""
+    btn_round = Button(text="x", round=True, border_radius=4)
+    assert btn_round.effective_border_radius == Button.DEFAULT_HEIGHT // 2
+    # getter 无副作用：读取 border_radius 不应改变存储值
+    assert btn_round.border_radius == 4
+
+    btn_normal = Button(text="x", border_radius=8)
+    assert btn_normal.effective_border_radius == 8
+
+
 def test_button_color_override():
     """color 参数覆盖 type 派生色"""
     btn_default = Button(text="x")

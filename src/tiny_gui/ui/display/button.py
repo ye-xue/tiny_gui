@@ -88,7 +88,9 @@ class Button(Component):
 
     @property
     def effective_height(self) -> int:
-        """最终生效的按钮高度（固定使用 DEFAULT_HEIGHT）。"""
+        """最终生效的按钮高度（用户值优先于默认值，遵循 §17）。"""
+        if self._height is not None:
+            return self._height
         return self.DEFAULT_HEIGHT
 
     @property
@@ -110,15 +112,20 @@ class Button(Component):
 
     @property
     def border_radius(self) -> int:
-        if self.round:
-            self._border_radius = self.DEFAULT_HEIGHT // 2
-
+        """用户设置的边框圆角半径（纯 getter，无副作用）。"""
         return self._border_radius
 
     @border_radius.setter
     def border_radius(self, value: int):
         self._border_radius = value
         self.request_repaint()
+
+    @property
+    def effective_border_radius(self) -> int:
+        """最终生效的边框圆角（round 优先于用户设置的 border_radius，遵循 §17）。"""
+        if self.round:
+            return self.DEFAULT_HEIGHT // 2
+        return self._border_radius
 
     @property
     def only_text(self) -> bool:
@@ -157,6 +164,7 @@ class Button(Component):
         plain: bool = False,
         padding_x: int = None,
         font_size: int = None,
+        height: int = None,
         border_radius: int = DesignTokens.border_radius.RADIUS_BUTTON,
         color: str = None,
         on_click: Callable = None,
@@ -172,7 +180,8 @@ class Button(Component):
             plain: 是否为朴素按钮（浅色背景）
             padding_x: 文字左右内边距（None 使用默认 SPACING_3）
             font_size: 字体大小（None 使用默认 FONT_SIZE_BASE）
-            border_radius: 边框圆角半径
+            height: 按钮高度（None 使用默认 HEIGHT_DEFAULT，遵循 §17 effective_height）
+            border_radius: 边框圆角半径（round=True 时被覆盖为 DEFAULT_HEIGHT//2）
             color: 主色覆盖（None 时按 type 派生）
             on_click: 点击回调函数
         """
@@ -185,6 +194,8 @@ class Button(Component):
         self.type = type
         self.enabled = enabled
         self._color = color
+        # §17: height 与基类 Component.height（实例属性）冲突，直接赋值私有字段
+        self._height = height
         self.padding_x = padding_x
         self.font_size = font_size
         self.border_radius = border_radius
@@ -408,7 +419,7 @@ class Button(Component):
                     fill_color=fill_color,
                     border_color=None,  # 无边框
                     border_width=0,     # 边框宽度为0
-                    radius=self.border_radius
+                    radius=self.effective_border_radius
                 )
             else:
                 # 普通按钮：绘制边框
@@ -422,7 +433,7 @@ class Button(Component):
                     fill_color=fill_color,
                     border_color=border,
                     border_width=1,
-                    radius=self.border_radius  # ✅ 使用实例属性
+                    radius=self.effective_border_radius  # ✅ §17: 使用 effective 统一出口
                 )
         # else: 纯文本按钮在正常状态下不绘制背景和边框
 

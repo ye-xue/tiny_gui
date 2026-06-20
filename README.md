@@ -3,6 +3,8 @@
 > 基于 Element Plus 风格的现代化 Python GUI 框架  
 > **版本：** 0.4.2 | **更新日期：** 2026-06-14
 
+> ⚠️ **平台支持：** 当前仅支持 **Windows 7+**（使用 Direct2D 硬件加速渲染）。平台抽象层（`IWindowManager` / `IRenderer`）已就绪，但暂无 macOS / Linux 后端实现。详见 [平台支持现状](#-平台支持现状)。
+
 ## ✨ 核心特性
 
 - 🎨 **Element Plus 设计** - 现代化 UI 风格，美观大方
@@ -18,6 +20,7 @@
 - 📊 **Z 轴分层管理** - 统一的组件堆叠层级，渲染与事件一致
 - 🧭 **路由系统** - 页面导航、参数传递、路由守卫、历史记录
 - 🔄 **后台任务** - Web Worker 风格，后台执行耗时操作，结果安全回主线程
+- 🪟 **平台抽象层** - `IWindowManager` / `IRenderer` 接口解耦，便于扩展其他平台
 
 ---
 
@@ -45,6 +48,8 @@
 
 ### 安装
 
+> 前置要求：**Windows 7+**，Python 3.8+。无需第三方依赖（纯 ctypes 实现）。
+
 ```bash
 git clone <your-repo-url>
 cd tiny_gui
@@ -53,34 +58,54 @@ pip install -e .
 
 ### 运行示例
 
+> 示例按模块分类存放在 `examples/<模块>/` 子目录下。下表为常用示例索引,完整列表见 `examples/` 目录。
+
 ```bash
-# SolidJS 风格响应式示例（推荐）⭐
-python examples/demo_solidjs_style.py
+# 响应式系统示例（推荐）⭐
+python examples/core/demo_reactive_core.py
+python examples/core/demo_reactive_binding.py
 
 # 生命周期示例（推荐）
-python examples/demo_lifecycle.py
+python examples/core/demo_lifecycle.py
 
 # 路由系统示例（推荐）⭐
-python examples/demo_router.py
+python examples/core/demo_router.py
+python examples/core/demo_router_declarative.py
 
-# 按钮组件演示（包含滚动条测试）
-python examples/demo_button.py
+# 按钮组件演示
+python examples/display/demo_button.py
 
 # 文本组件演示（支持多行、对齐、省略）
-python examples/demo_text.py
+python examples/display/demo_text.py
 
 # 输入框组件演示（支持验证、错误提示）
-python examples/demo_input.py
+python examples/form/demo_input.py
 
-# 控制流组件演示（If/Show/For/Switch）
-python examples/demo_control_flow.py
+# 控制流组件演示（Show/Match/ForEach/Visible/Disabled）
+python examples/control_flow/demo_show.py
+python examples/control_flow/demo_foreach.py
+python examples/control_flow/demo_match.py
 
 # 后台任务演示（run_in_background）⭐
 python examples/core/demo_background.py
 
-# 快速测试
-python examples/quick_test.py
+# 综合示例（多组件集成）
+python examples/demo_complete.py
 ```
+
+#### 示例目录索引
+
+| 目录 | 内容 | 代表示例 |
+|------|------|----------|
+| `examples/core/` | 响应式、生命周期、路由、动画、定时器、后台任务、快捷键 | `demo_reactive_core.py`, `demo_router.py`, `demo_lifecycle.py` |
+| `examples/display/` | Button、Text、Tag、Badge、Avatar、Card、Table、Tree、Carousel、Svg 等 | `demo_button.py`, `demo_text.py`, `demo_svg.py` |
+| `examples/form/` | Input、Checkbox、Radio、Select、Slider、Switch、DatePicker、Rate、Transfer | `demo_input.py`, `demo_select.py` |
+| `examples/layouts/` | Column、Row、Stack、Container、Padding、SizedBox、GridView、ListView、Wrap 等 | `demo_column.py`, `demo_stack.py` |
+| `examples/feedback/` | Dialog、Message、Notification、Tooltip、Popover、Drawer、Modal、Loading、Alert | `demo_dialog.py`, `demo_message.py` |
+| `examples/navigation/` | Menu、Tabs、Breadcrumb、Steps、Pagination | `demo_menu.py`, `demo_tabs.py` |
+| `examples/control_flow/` | Show、Match、ForEach、Visible、Disabled | `demo_show.py`, `demo_foreach.py` |
+| `examples/chart/` | Chart（折线/柱状/饼图等） | `demo_chart.py` |
+| `examples/platform/` | 渲染、光标、DPI、刷新率、系统托盘、窗口特性 | `demo_cursor.py`, `demo_system_tray.py` |
 
 ### Hello World
 
@@ -402,8 +427,10 @@ window.run()
 3. **自动重绘**：属性更新时自动调用 `request_repaint()`，布局相关属性更新时自动调用 `request_layout()`
 
 **详细文档：**
-- [SolidJS 风格响应式示例](examples/demo_solidjs_style.py) ⭐
-- [简单响应式示例](examples/demo_reactive_simple.py)
+- [响应式系统完整指南](docs/GUIDE_reactive.md)
+- [响应式系统速查表](docs/CHEATSHEET_reactive.md)
+- [响应式核心示例](examples/core/demo_reactive_core.py) ⭐
+- [响应式绑定示例](examples/core/demo_reactive_binding.py)
 
 ---
 
@@ -469,7 +496,7 @@ on_unmount() - 清理资源
 
 **详细文档：**
 - [生命周期管理完整指南](docs/GUIDE_lifecycle.md)
-- [完整示例代码](examples/demo_lifecycle.py) ⭐
+- [完整示例代码](examples/core/demo_lifecycle.py) ⭐
 
 ---
 
@@ -614,7 +641,8 @@ if router.can_go_back():
 **详细文档：**
 - [路由系统完整指南](docs/GUIDE_router.md)
 - [路由系统速查表](docs/CHEATSHEET_router.md)
-- [完整示例代码](examples/demo_router.py) ⭐
+- [完整示例代码](examples/core/demo_router.py) ⭐
+- [声明式路由示例](examples/core/demo_router_declarative.py)
 
 ---
 
@@ -806,13 +834,17 @@ tiny_gui/
 │       ├── layouts/       # 布局组件
 │       ├── feedback/      # 反馈组件
 │       └── router_view.py # 路由视图组件
-├── examples/              # 示例代码
-│   ├── demo_solidjs_style.py  # SolidJS 响应式示例 ⭐
-│   ├── demo_background.py     # 后台任务示例 ⭐
-│   ├── demo_reactive_simple.py # 简单响应式示例
-│   ├── demo_router.py         # 路由系统完整示例 ⭐
-│   ├── demo_lifecycle.py      # 生命周期示例
-│   └── demo_reactive.py       # 旧版响应式示例（兼容）
+├── examples/              # 示例代码（按模块分类）
+│   ├── core/             # 响应式、生命周期、路由、动画、后台任务、快捷键
+│   ├── display/          # Button、Text、Tag、Table、Tree、Carousel、Svg 等
+│   ├── form/             # Input、Checkbox、Radio、Select、Slider、Switch 等
+│   ├── layouts/          # Column、Row、Stack、Container、GridView、ListView 等
+│   ├── feedback/         # Dialog、Message、Notification、Tooltip、Drawer 等
+│   ├── navigation/       # Menu、Tabs、Breadcrumb、Steps、Pagination
+│   ├── control_flow/     # Show、Match、ForEach、Visible、Disabled
+│   ├── chart/            # Chart（折线/柱状/饼图等）
+│   ├── platform/         # 渲染、光标、DPI、系统托盘、窗口特性
+│   └── demo_complete.py  # 综合示例（多组件集成）
 ├── docs/                  # 文档
 │   ├── GUIDE_*.md         # 完整指南（详细教程）
 │   └── CHEATSHEET_*.md    # 速查表（快速参考）
@@ -856,6 +888,35 @@ docs/
 - ✅ 相同类型的文件自动分组
 - ✅ 易于扩展新的文档类型
 - ✅ 符合 Python 项目命名规范
+
+---
+
+## 🪟 平台支持现状
+
+Tiny GUI 的平台层通过抽象接口解耦，但**当前仅有 Windows 后端实现**。下表如实反映各平台的支持情况，避免误导跨平台用户：
+
+| 平台 | 状态 | 渲染后端 | 说明 |
+|------|------|----------|------|
+| **Windows 7+** | ✅ 完整支持 | Direct2D（硬件加速） | 主开发与测试平台，所有功能可用 |
+| **macOS** | ❌ 未实现 | — | 抽象层 `IRenderer` / `IWindowManager` 已就绪，待实现 Core Graphics 后端 |
+| **Linux** | ❌ 未实现 | — | 抽象层已就绪，待实现 Cairo / X11 后端 |
+
+### 抽象层设计
+
+平台无关代码位于 `core/`、`theme/`、`ui/`，通过以下接口与平台层交互：
+
+- [`IRenderer`](src/tiny_gui/platform/rendering.py) - 渲染抽象（绘制矩形/文本/路径/图片等）
+- [`IWindowManager`](src/tiny_gui/platform/window_manager.py) - 窗口管理抽象（创建/事件循环/输入）
+
+新增平台后端只需实现这两个接口并注册，无需改动 `ui/` 层组件代码。非 Windows 平台在导入时将抛出 `NotImplementedError`（见 [platform/__init__.py](src/tiny_gui/platform/__init__.py)）。
+
+### 扩展路线
+
+如需支持新平台，主要工作集中在 `platform/` 目录：
+
+1. 实现 `IRenderer` 子类（对应平台的 2D 绘图 API）
+2. 实现 `IWindowManager` 子类（对应平台的窗口与事件系统）
+3. 在 `platform/__init__.py` 的平台分发逻辑中注册新后端
 
 ---
 

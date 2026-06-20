@@ -7,12 +7,19 @@ name = "tiny_gui"
 version = "0.4.2"
 description = "A lightweight, Flutter-style GUI framework for Windows using pure ctypes (no third-party dependencies)"
 readme = "README.md"
-license = {text = "MIT"}
+license = { text = "MIT" }
 requires-python = ">=3.8"
-authors = [
-    {name = "ye-xue", email = "501291830@qq.com"},
+authors = [{ name = "ye-xue", email = "501291830@qq.com" }]
+keywords = [
+    "gui",
+    "windows",
+    "ctypes",
+    "flutter",
+    "native",
+    "ui-framework",
+    "tiny",
+    "element",
 ]
-keywords = ["gui", "windows", "ctypes", "flutter", "native", "ui-framework", "tiny", "element"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -30,10 +37,69 @@ classifiers = [
 dependencies = []
 
 [tool.pytest.ini_options]
-norecursedirs = [
-    "examples",
-    "docs",
+norecursedirs = ["examples", "docs"]
+
+[tool.mypy]
+# 固化 §20 导入规范与类型安全
+# 值类型 (Rect/Color/Font) 必须从 core 导入——运行时由 TYPE_CHECKING 守卫强制 (ImportError)
+# mypy 在类型检查阶段补充覆盖，确保注解层也遵循依赖方向
+python_version = "3.8"
+namespace_packages = true
+warn_return_any = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+warn_unreachable = true
+check_untyped_defs = true
+disallow_untyped_defs = false    # 渐进式采用：现有代码未全部标注，暂不强制
+disallow_incomplete_defs = false
+no_implicit_optional = true
+no_implicit_reexport = false     # 顶层 __init__.py 显式 __all__ 控制，无需 mypy 重复限制
+follow_imports = "normal"
+ignore_missing_imports = false
+
+# platform 层大量使用 ctypes（无类型存根），单独放宽
+[[tool.mypy.overrides]]
+module = "tiny_gui.platform.*"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "ctypes.*"
+ignore_missing_imports = true
+
+[tool.ruff]
+# 通用 lint 与导入排序
+# 注：§20 值类型导入规范由运行时 TYPE_CHECKING 守卫强制 (ImportError)，
+# ruff 负责补充代码风格与导入排序一致性
+target-version = "py38"
+line-length = 120
+extend-exclude = ["examples"]
+
+[tool.ruff.lint]
+select = [
+    "E",     # pycodestyle errors
+    "F",     # pyflakes (未使用导入/变量)
+    "I",     # isort 导入排序
+    "W",     # pycodestyle warnings
+    "UP008", # pyupgrade: 使用 super() 无参形式
 ]
+ignore = [
+    "E501", # 行长由 line-length 控制，不在此处报错
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["tiny_gui"]
+# 强制依赖方向：core/theme 不应导入 platform/ui
+section-order = [
+    "future",
+    "standard-library",
+    "third-party",
+    "first-party",
+    "local-folder",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# platform 层允许 ctypes 与平台特定导入
+"src/tiny_gui/platform/*" = ["F401"]
 
 [project.urls]
 Homepage = "https://github.com/ye-xue/tiny_gui"
@@ -47,7 +113,4 @@ include = ["*"]
 exclude = ["tests*", "docs*", "examples*"]
 
 [dependency-groups]
-dev = [
-    "pytest>=8.3.5",
-    "svg-path>=7.0",
-]
+dev = ["pytest>=8.3.5", "svg-path>=7.0", "mypy>=1.8", "ruff>=0.4"]

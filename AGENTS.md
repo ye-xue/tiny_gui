@@ -414,6 +414,8 @@ def layout(self, constraints):
 - **抽象接口**：平台功能（如窗口管理、渲染）必须通过 `IWindowManager`, `IGraphicsContext` 等接口定义。
 - **逻辑下沉**：复杂的 UI 交互逻辑（如输入法处理、拖拽选择）应尽量在组件层或窗口层实现，而非绑定在特定平台的消息处理中。
 
+> **现状说明**：当前仅 Windows（Direct2D）后端可用。非 Windows 平台在 `platform/__init__.py` 导入时即抛出 `NotImplementedError`，避免运行时才暴露不兼容。新增平台后端需实现 `IRenderer` / `IWindowManager` 并在平台分发逻辑中注册。
+
 ### 8. 帧调度与动画系统
 
 框架采用 **Flutter VSync 驱动模型** 实现动画与渲染的帧调度，确保动画流畅的同时不阻塞用户交互。
