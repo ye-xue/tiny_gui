@@ -3,23 +3,22 @@ ForEach 列表渲染组件
 类似 Vue 的 v-for
 """
 
-from typing import Callable, List, Any, Optional, Union
+from typing import Callable, List, Any
 from ..core import Component, BoxConstraints
-from ...core.reactive import create_effect
 
 
 class ForEach(Component):
     """
     列表渲染组件 - 类似 Vue 的 v-for
 
-    根据响应式列表动态渲染子组件。
-    支持 key 函数用于优化（未来可以实现 diff 算法）。
+    根据列表数据动态渲染子组件。
+    支持 key 函数用于复用已存在的子组件（类似 Vue 的 :key）。
 
     支持两种用法：
     1. 普通列表：ForEach(each=["A", "B"], render=lambda item: Text(text=item))
     2. 响应式信号：ForEach(each=items_signal, render=lambda item: Text(text=item))
 
-    注意：each 参数只支持真正的响应式值（Signal/Computed getter），不支持普通 lambda
+    each 是 property，传入 Signal getter 时基类自动绑定响应式。
 
     使用示例：
         # 普通列表
@@ -33,9 +32,8 @@ class ForEach(Component):
         ForEach(
             each=items,  # 直接传入 Signal getter
             render=lambda item: Text(text=item),
-            key=lambda item: item  # 可选，用于优化
+            key=lambda item: item  # 可选，用于复用优化
         )
-
     """
 
     @property
@@ -44,8 +42,10 @@ class ForEach(Component):
 
     @each.setter
     def each(self, value):
-        self._each = value
-        self.request_layout()
+        items = value if value is not None else []
+        self._each = items
+        if self._is_mounted:
+            self._rebuild_children(items)
 
     @property
     def render(self):
@@ -57,7 +57,7 @@ class ForEach(Component):
         self.request_layout()
 
     def __init__(self,
-                 each: Union[List[Any], Callable[[], List[Any]]] = None,
+                 each=None,
                  render: Callable[[Any], Component] = None,
                  key: Callable[[Any], Any] = None,
                  ):
@@ -65,87 +65,62 @@ class ForEach(Component):
         Args:
             each: 要渲染的列表数据（列表或 Signal/Computed getter）
             render: 列表项渲染函数，接收单个项并返回 Component
-            key: key 生成函数，用于优化列表更新
+            key: key 生成函数，用于复用已存在的子组件
         """
-        super().__init__()
-        self._each = each
+        self._each = []
         self._render_fn = render
         self._key_fn = key
         self._item_map = {}
-        self._cleanup_fn = None
-        self._is_reactive = False
         self.padding = 0
         self.spacing = 0
 
-    def _setup_subscription(self):
-        if callable(self.each):
-            self._is_reactive = True
+        super().__init__()
 
-            def update_list():
-                items = self.each()
+        # 通过 property setter 赋值，触发响应式绑定
+        if each is not None:
+            self.each = each
 
-                new_item_map = {}
-                new_children = []
+    def _rebuild_children(self, items):
+        """根据列表数据重建子组件，使用 key 复用已存在的子组件"""
+        new_item_map = {}
+        new_children = []
 
-                for item in items:
-                    item_key = self._key_fn(item) if self._key_fn else id(item)
+        for item in items:
+            item_key = self._key_fn(item) if self._key_fn else id(item)
 
-                    if (child := self._item_map.get(item_key)) is None:
-                        child = self._render_fn(item)
-                        child.parent = self
-                        if hasattr(child, 'mount'):
-                            child.mount()
+            # key-based 复用：已存在的子组件不重新创建
+            if (child := self._item_map.get(item_key)) is None:
+                child = self._render_fn(item)
+                child.parent = self
+                if self._is_mounted and hasattr(child, 'mount'):
+                    child.mount()
 
-                    new_item_map[item_key] = child
-                    new_children.append(child)
+            new_item_map[item_key] = child
+            new_children.append(child)
 
-                old_keys = set(self._item_map.keys())
-                new_keys = set(new_item_map.keys())
-                removed_keys = old_keys - new_keys
+        # 卸载已移除的子组件
+        old_keys = set(self._item_map.keys())
+        new_keys = set(new_item_map.keys())
+        removed_keys = old_keys - new_keys
 
-                for key in removed_keys:
-                    child = self._item_map[key]
-                    if hasattr(child, 'unmount'):
-                        child.unmount()
-                    if child in self._children:
-                        self._children.remove(child)
+        for key in removed_keys:
+            child = self._item_map[key]
+            if hasattr(child, 'unmount'):
+                child.unmount()
+            if child in self._children:
+                self._children.remove(child)
 
-                self._item_map = new_item_map
-                self._children = new_children
+        self._item_map = new_item_map
+        self._children = new_children
 
-                self.request_layout()
+        self.request_layout()
 
-            self._cleanup_fn = create_effect(update_list)
-            update_list()
-        else:
-            self._is_reactive = False
-
-            if self.each and self._render_fn:
-                items = self.each() if callable(self.each) else self.each
-
-                new_item_map = {}
-                new_children = []
-
-                for item in items:
-                    item_key = self._key_fn(item) if self._key_fn else id(item)
-
-                    child = self._render_fn(item)
-                    child.parent = self
-                    if hasattr(child, 'mount'):
-                        child.mount()
-
-                    new_item_map[item_key] = child
-                    new_children.append(child)
-
-                self._item_map = new_item_map
-                self._children = new_children
-
-                self.request_layout()
+    def mount(self):
+        super().mount()
+        # mount 时首次构建（此时 _is_mounted 已为 True）
+        self._rebuild_children(self._each)
 
     def unmount(self):
-        if self._cleanup_fn:
-            self._cleanup_fn()
-
         for child in self._item_map.values():
             if hasattr(child, 'unmount'):
                 child.unmount()
@@ -153,12 +128,6 @@ class ForEach(Component):
         self._item_map.clear()
         self._children.clear()
         super().unmount()
-
-    def mount(self):
-        super().mount()
-
-        if not self._cleanup_fn:
-            self._setup_subscription()
 
     @property
     def virtual_children(self):

@@ -3,10 +3,9 @@ Show 条件渲染组件
 类似 Vue 的 v-if
 """
 
-from typing import Callable, List, Optional, Union
+from typing import List
 import copy
 from ..core import Component, BoxConstraints
-from ...core.reactive import create_effect
 
 
 class Show(Component):
@@ -20,7 +19,7 @@ class Show(Component):
     1. 普通布尔值：Show(when=True, child=Text(...))
     2. 响应式信号：Show(when=count_signal, child=Text(...))  # Signal getter
 
-    注意：不支持普通 lambda，只支持真正的响应式值（Signal/Computed getter）
+    when 是 property，传入 Signal getter 时基类自动绑定响应式。
 
     使用示例：
         # 普通值
@@ -34,7 +33,6 @@ class Show(Component):
                 Text(text="详细信息")
             ]
         )
-
     """
 
     @property
@@ -43,9 +41,13 @@ class Show(Component):
 
     @when.setter
     def when(self, value):
+        if self._when == value:
+            return
         self._when = value
+        if self._is_mounted:
+            self._sync_visibility(bool(value))
 
-    def __init__(self, when: Union[bool, Callable[[], bool]] = None, child: Component = None, children: List[Component] = None, key=None):
+    def __init__(self, when: bool = True, child: Component = None, children: List[Component] = None, key=None):
         """
         Args:
             when: 显示条件（布尔值或 Signal/Computed getter）
@@ -53,42 +55,27 @@ class Show(Component):
             children: 多个子组件模板列表
             key: 组件标识键
         """
-        super().__init__(key=key)
-        self._when = when
+        self._when = True
         self.children_template = []
+        self._current_children = []
+        self.padding = 0
+        self.spacing = 0
+
+        super().__init__(key=key)
+
         if child:
             self.children_template.append(child)
         if children:
             self.children_template.extend(children)
-        self._current_children = []
-        self._cleanup_fn = None
-        self._is_reactive = False
-        self.padding = 0
-        self.spacing = 0
 
-    def _setup_subscription(self):
-        if callable(self.when):
-            self._is_reactive = True
+        # 通过 property setter 赋值，触发响应式绑定
+        self.when = when
 
-            def update_visibility():
-                should_show = self.when()
-
-                if should_show and not self._current_children:
-                    self._create_children()
-                elif not should_show and self._current_children:
-                    self._destroy_children()
-
-            self._cleanup_fn = create_effect(update_visibility)
-        else:
-            self._is_reactive = False
-
-            if callable(self.when):
-                should_show = bool(self.when())
-            else:
-                should_show = bool(self.when)
-
-            if should_show:
-                self._create_children()
+    def _sync_visibility(self, should_show):
+        if should_show and not self._current_children:
+            self._create_children()
+        elif not should_show and self._current_children:
+            self._destroy_children()
 
     def _create_children(self):
         for template in self.children_template:
@@ -96,7 +83,7 @@ class Show(Component):
                 child = copy.deepcopy(template)
             except Exception:
                 import logging
-                logging.getLogger('tiny_gui').warning("[For] 组件 deepcopy 失败，回退到共享同一实例（可能导致状态冲突）", exc_info=True)
+                logging.getLogger('tiny_gui').warning("[Show] 组件 deepcopy 失败，回退到共享同一实例（可能导致状态冲突）", exc_info=True)
                 child = template
 
             child.parent = self
@@ -139,13 +126,10 @@ class Show(Component):
 
     def mount(self):
         super().mount()
-
-        if not self._cleanup_fn:
-            self._setup_subscription()
+        # mount 时首次构建（此时 _is_mounted 已为 True）
+        self._sync_visibility(bool(self._when))
 
     def unmount(self):
-        if self._cleanup_fn:
-            self._cleanup_fn()
         self._destroy_children()
         super().unmount()
 

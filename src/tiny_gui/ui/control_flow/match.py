@@ -3,9 +3,9 @@ Match 多分支条件渲染组件
 类似 Vue 的 v-if/v-elif/v-else
 """
 
-from typing import Callable, List, Optional, Union
+from typing import List
 from ..core import Component, BoxConstraints
-from ...core.reactive import create_effect
+from ...core.reactive import create_effect, is_reactive
 
 
 class Match(Component):
@@ -16,9 +16,7 @@ class Match(Component):
 
     支持两种用法：
     1. 普通布尔值：(True, [Text(...)])
-    2. 响应式信号：(status_signal, [Text(...)])  # Signal getter
-
-    注意：不支持普通 lambda，只支持真正的响应式值（Signal/Computed getter）
+    2. 响应式信号：(status_signal, [Text(...)])  # Signal/Computed getter
 
     使用示例：
         # 普通值
@@ -45,7 +43,8 @@ class Match(Component):
     @cases.setter
     def cases(self, value):
         self._cases = value or []
-        self.request_layout()
+        if self._is_mounted:
+            self._rebuild_subscription()
 
     def __init__(self, cases: List[tuple] = None, key=None):
         """
@@ -53,41 +52,48 @@ class Match(Component):
             cases: 列表，每个元素是 (condition, children_list) 元组
                    condition 可以是：
                    - bool: 普通布尔值
-                   - callable: Signal/Computed getter（响应式）
+                   - Signal/Computed getter: 响应式值
                    - None: else 分支
         """
-        super().__init__(key=key)
-        self.cases = cases
+        self._cases = []
         self._current_children = []
         self._cleanup_fn = None
-        self._is_reactive = False
         self.padding = 0
         self.spacing = 0
 
+        super().__init__(key=key)
+
+        # 通过 property setter 赋值
+        self.cases = cases
+
+    def _evaluate(self):
+        """评估 cases，返回第一个匹配的 children"""
+        for condition, children in self.cases:
+            if condition is None:
+                return children
+            elif is_reactive(condition):
+                if condition():
+                    return children
+            else:
+                if condition:
+                    return children
+        return None
+
+    def _rebuild_subscription(self):
+        """清理旧 effect 和子组件，重新评估"""
+        if self._cleanup_fn:
+            self._cleanup_fn()
+            self._cleanup_fn = None
+
+        self._destroy_children()
+        self._setup_subscription()
+
     def _setup_subscription(self):
-        has_reactive = False
-        for condition, _ in self.cases:
-            if callable(condition):
-                has_reactive = True
-                break
+        has_reactive = any(is_reactive(c) for c, _ in self.cases)
 
         if has_reactive:
-            self._is_reactive = True
-
             def update_branch():
-                matched_children = None
-                for condition, children in self.cases:
-                    if condition is None:
-                        matched_children = children
-                        break
-                    elif callable(condition):
-                        if condition():
-                            matched_children = children
-                            break
-                    else:
-                        if condition:
-                            matched_children = children
-                            break
+                matched_children = self._evaluate()
 
                 if matched_children != self._current_children:
                     self._destroy_children()
@@ -99,22 +105,7 @@ class Match(Component):
             self._cleanup_fn = create_effect(update_branch)
             update_branch()
         else:
-            self._is_reactive = False
-
-            matched_children = None
-            for condition, children in self.cases:
-                if condition is None:
-                    matched_children = children
-                    break
-                elif callable(condition):
-                    if condition():
-                        matched_children = children
-                        break
-                else:
-                    if condition:
-                        matched_children = children
-                        break
-
+            matched_children = self._evaluate()
             if matched_children:
                 self._create_children(matched_children)
 
@@ -143,7 +134,6 @@ class Match(Component):
 
     def mount(self):
         super().mount()
-
         if not self._cleanup_fn:
             self._setup_subscription()
 

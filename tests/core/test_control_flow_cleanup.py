@@ -1,6 +1,6 @@
 """测试控制流组件在切换时是否正确清理子组件"""
 
-from tiny_gui import create_signal, Component
+from tiny_gui import create_signal, create_computed, Component
 from tiny_gui.ui.control_flow import Show, Match, ForEach
 from tiny_gui.ui.display.text import Text
 
@@ -56,8 +56,8 @@ def test_match_cleanup():
 
     match_comp = Match(
         cases=[
-            (lambda: status() == "A", [case_a]),
-            (lambda: status() == "B", [case_b]),
+            (create_computed(lambda: status() == "A"), [case_a]),
+            (create_computed(lambda: status() == "B"), [case_b]),
             (None, [case_default]),
         ]
     )

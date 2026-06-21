@@ -76,6 +76,22 @@ def batch():
             _flush_batch()
 
 
+def _collect_effects(owners: Set['Owner'], visited: set = None) -> List['EffectNode']:
+    """递归收集所有受影响的 EffectNode（包括通过 ComputedNode 间接依赖的）"""
+    if visited is None:
+        visited = set()
+    effects = []
+    for owner in owners:
+        if owner in visited:
+            continue
+        visited.add(owner)
+        if isinstance(owner, EffectNode):
+            effects.append(owner)
+        elif isinstance(owner, ComputedNode):
+            effects.extend(_collect_effects(owner._owned, visited))
+    return effects
+
+
 def _flush_batch():
     """处理所有批量缓存的 signal 变更"""
     global _batched_signals
@@ -89,15 +105,15 @@ def _flush_batch():
         all_owners.update(signal._owned)
     _batched_signals.clear()
 
-    # 先标记所有 ComputedNode 为脏
+    # 先标记所有 ComputedNode 为脏（递归传播）
     for owner in all_owners:
         if isinstance(owner, ComputedNode):
             owner.mark_dirty()
 
-    # 再执行所有 EffectNode
-    for owner in list(all_owners):
-        if isinstance(owner, EffectNode):
-            owner.execute()
+    # 递归收集所有受影响的 EffectNode（包括通过 ComputedNode 间接依赖的）
+    effects = _collect_effects(all_owners)
+    for effect in effects:
+        effect.execute()
 
 
 class Owner:
@@ -183,15 +199,15 @@ class SignalNode:
         """立即通知所有订阅者"""
         all_owners = list(self._owned)
 
-        # 第一阶段：标记所有 ComputedNode 为脏
+        # 第一阶段：标记所有 ComputedNode 为脏（递归传播）
         for owner in all_owners:
             if isinstance(owner, ComputedNode):
                 owner.mark_dirty()
 
-        # 第二阶段：执行所有 EffectNode
-        for owner in all_owners:
-            if isinstance(owner, EffectNode):
-                owner.execute()
+        # 第二阶段：递归收集并执行所有受影响的 EffectNode
+        effects = _collect_effects(set(all_owners))
+        for effect in effects:
+            effect.execute()
 
 
 def create_signal(initial_value: T) -> Tuple[Callable[[], T], Callable[[Union[T, Callable[[T], T]]], None]]:
@@ -295,6 +311,7 @@ class ComputedNode(Owner, Generic[T]):
         self.clear_sources()
 
         # 设置当前 owner，让 signal 可以追踪
+        prev_owner = _current_owner
         _current_owner = self
         try:
             self._value = self._compute_fn()
@@ -305,7 +322,7 @@ class ComputedNode(Owner, Generic[T]):
             self._sources = old_sources
             raise
         finally:
-            _current_owner = None
+            _current_owner = prev_owner
             self._computing = False
 
         self._dirty = False
@@ -322,14 +339,11 @@ class ComputedNode(Owner, Generic[T]):
         """标记为脏，下次访问时重新计算"""
         if not self._dirty:
             self._dirty = True
-            # 两阶段传播：先标记所有 ComputedNode，再执行所有 EffectNode
+            # 递归标记所有依赖此 ComputedNode 的 ComputedNode 为脏
             all_owners = list(self._owned)
             for owner in all_owners:
                 if isinstance(owner, ComputedNode):
                     owner.mark_dirty()
-            for owner in all_owners:
-                if isinstance(owner, EffectNode):
-                    owner.execute()
 
 
 def create_computed(compute_fn: Callable[[], T]) -> Callable[[], T]:
@@ -405,6 +419,7 @@ class EffectNode(Owner):
             self._cleanup_fn = None
 
         # 设置当前 owner，让 signal 可以追踪
+        prev_owner = _current_owner
         _current_owner = self
         try:
             result = self._fn()
@@ -418,7 +433,7 @@ class EffectNode(Owner):
             self._sources = old_sources
             raise
         finally:
-            _current_owner = None
+            _current_owner = prev_owner
 
         # 从旧依赖中移除此 effect
         for source in old_sources - self._sources:

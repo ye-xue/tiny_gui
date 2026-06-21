@@ -3,9 +3,8 @@ Visible 可见性控制组件
 通过 visible 属性控制子组件的显示/隐藏
 """
 
-from typing import Callable, List, Optional, Union
+from typing import List
 from ..core import Component, BoxConstraints
-from ...core.reactive import create_effect
 
 
 class Visible(Component):
@@ -22,17 +21,16 @@ class Visible(Component):
     - Show：条件为 false 时销毁子组件，条件为 true 时重新创建
     - Visible：条件为 false 时仅隐藏子组件，保留组件状态
 
+    when 是 property，传入 Signal getter 时基类自动绑定响应式。
     """
 
-    @property
-    def when(self):
-        return self._when
-
-    @when.setter
-    def when(self, value):
-        self._when = value
-
-    def __init__(self, when: Union[bool, Callable[[], bool]] = None, child: Component = None, children: List[Component] = None, key=None):
+    def __init__(
+        self,
+        when: bool = True,
+        child: Component = None,
+        children: List[Component] = None,
+        key=None,
+    ):
         """
         Args:
             when: 可见性条件（布尔值或 Signal/Computed getter）
@@ -40,41 +38,32 @@ class Visible(Component):
             children: 多个子组件列表
             key: 组件标识键
         """
-        super().__init__(key=key)
-        self._when = when
-        self._cleanup_fn = None
-        self._is_reactive = False
+        self._when = True
         self.padding = 0
         self.spacing = 0
+
+        super().__init__(key=key)
 
         if child:
             self._children.append(child)
         if children:
             self._children.extend(children)
 
-    def _setup_subscription(self):
-        if callable(self.when):
-            self._is_reactive = True
+        # 通过 property setter 赋值，触发响应式绑定和子组件状态同步
+        self.when = when
 
-            def update_visibility():
-                should_show = self.when()
+    @property
+    def when(self) -> bool:
+        return self._when
 
-                for child in self._children:
-                    child.visible = should_show
-
-                self.request_layout()
-
-            self._cleanup_fn = create_effect(update_visibility)
-        else:
-            self._is_reactive = False
-
-            if callable(self.when):
-                should_show = bool(self.when())
-            else:
-                should_show = bool(self.when)
-
-            for child in self._children:
-                child.visible = should_show
+    @when.setter
+    def when(self, value: bool):
+        if self._when == value:
+            return
+        self._when = value
+        for child in self._children:
+            child.visible = value
+        self.request_layout()
 
     def mount(self):
         for child in self._children:
@@ -82,17 +71,14 @@ class Visible(Component):
             if hasattr(child, 'mount'):
                 child.mount()
 
-        if not self._cleanup_fn:
-            self._setup_subscription()
+        # mount 时确保子组件可见性与当前 when 一致
+        for child in self._children:
+            child.visible = self._when
 
     def unmount(self):
-        if self._cleanup_fn:
-            self._cleanup_fn()
-
         for child in self._children:
             if hasattr(child, 'unmount'):
                 child.unmount()
-
         super().unmount()
 
     @property

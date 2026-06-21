@@ -9,7 +9,8 @@ Visible 组件类似 Vue 的 v-show，通过 visible 属性控制子组件的显
   2. 保留组件状态 - 与 Show 的关键区别
   3. 多个子组件的可见性控制
   4. 频繁切换场景 - Visible 的优势
-  5. Show vs Visible 选择指南
+  5. 运行时切换静态/响应式值 - when 属性支持动态切换
+  6. Show vs Visible 选择指南
 """
 from tiny_gui.ui.control_flow import Visible, Show
 from tiny_gui.ui import Window, Column, Row, Text, Button, SizedBox, Divider, ListView
@@ -24,6 +25,14 @@ def create_demo_window():
     visible_counter, set_visible_counter = create_signal(0)
     panel_visible, set_panel_visible = create_signal(True)
     tooltip_visible, set_tooltip_visible = create_signal(False)
+
+    # 运行时切换演示：静态值与响应式值之间切换
+    runtime_flag, set_runtime_flag = create_signal(True)
+    runtime_text = create_computed(lambda: "运行时响应式内容" if runtime_flag() else "已隐藏")
+    use_reactive, set_use_reactive = create_signal(False)
+    runtime_when_display = create_computed(
+        lambda: "when = runtime_flag (响应式)" if use_reactive() else "when = True (静态)"
+    )
 
     btn_visible_flag = create_computed(lambda: "隐藏内容" if visible_flag() else "显示内容")
     status_text = create_computed(lambda: f"状态: {'可见' if visible_flag() else '隐藏'}")
@@ -41,6 +50,23 @@ def create_demo_window():
     )
 
     btn_panel = create_computed(lambda: "隐藏面板" if panel_visible() else "显示面板")
+    btn_toggle_reactive = create_computed(
+        lambda: "切换为静态值" if use_reactive() else "切换为响应式值"
+    )
+
+    # 运行时切换演示用的 Visible 组件，需在按钮回调中引用
+    runtime_visible = Visible(
+        when=True,
+        child=Text(text=runtime_text, type="primary", font_size=16),
+    )
+
+    def toggle_reactive():
+        if not use_reactive():
+            runtime_visible.when = runtime_flag
+            set_use_reactive(True)
+        else:
+            runtime_visible.when = True
+            set_use_reactive(False)
 
     content = Column(
         children=[
@@ -159,7 +185,31 @@ def create_demo_window():
             ),
             SizedBox(height=30),
 
-            Text(text="5  Show vs Visible 选择指南", font_size=18, bold=True),
+            Text(text="5  运行时切换静态/响应式值", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="when 属性支持运行时在静态值与响应式值之间切换", type="info", font_size=12),
+            SizedBox(height=15),
+            Row(
+                children=[
+                    Button(
+                        text=btn_toggle_reactive,
+                        on_click=toggle_reactive,
+                    ),
+                    SizedBox(width=10),
+                    Text(text=runtime_when_display, type="info", font_size=14),
+                ]
+            ),
+            SizedBox(height=10),
+            Row(
+                children=[
+                    Button(text="切换响应式值", on_click=lambda: set_runtime_flag(not runtime_flag())),
+                ]
+            ),
+            SizedBox(height=10),
+            runtime_visible,
+            SizedBox(height=30),
+
+            Text(text="6  Show vs Visible 选择指南", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="Show (v-if): 条件为 false 时销毁组件，适合条件很少变化的场景", type="info", font_size=14),
             SizedBox(height=5),
@@ -175,7 +225,7 @@ def create_demo_window():
     window = Window(
         title="Visible 可见性控制组件演示",
         width=800,
-        height=900,
+        height=1000,
         children=[
             ListView(padding=20, child=content),
         ]
@@ -193,7 +243,8 @@ if __name__ == "__main__":
     print("  2. 保留组件状态 - 与 Show 的关键区别")
     print("  3. 多个子组件的可见性控制")
     print("  4. 频繁切换场景 - Visible 的优势")
-    print("  5. Show vs Visible 选择指南")
+    print("  5. 运行时切换静态/响应式值")
+    print("  6. Show vs Visible 选择指南")
     print()
     print("提示：Visible (v-show) 隐藏时不销毁组件，保留状态")
     print("      Show (v-if) 隐藏时销毁组件，重新创建时状态重置")
