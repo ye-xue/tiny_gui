@@ -79,9 +79,16 @@ class Disabled(Component):
         # 通过 property setter 赋值，触发响应式绑定和子组件状态更新
         self.disabled = disabled
 
-        # 注册鼠标事件
-        self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
-        self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
+        # ✅ 在捕获阶段拦截鼠标事件：禁用时阻止事件传播到子组件，并统一管理光标
+        # 这样子组件无需任何特殊处理，也不会因 MOUSE_LEAVE 重置光标导致抖动
+        self.on(
+            [EventType.MOUSE_ENTER, EventType.MOUSE_LEAVE, EventType.MOUSE_MOVE,
+             EventType.MOUSE_DOWN, EventType.MOUSE_UP, EventType.MOUSE_CLICK,
+             EventType.MOUSE_DOUBLE_CLICK, EventType.MOUSE_TRIPLE_CLICK,
+             EventType.MOUSE_WHEEL, EventType.CONTEXT_MENU],
+            self._capture_mouse_event,
+            capture=True,
+        )
 
     @property
     def disabled(self) -> bool:
@@ -128,14 +135,30 @@ class Disabled(Component):
             child.enabled = enabled
             self._propagate_enabled(child, enabled)
 
-    def _handle_mouse_enter(self, event):
-        self._hovered = True
-        if self._disabled:
-            self.set_cursor(CursorType.NO)
+    def _capture_mouse_event(self, event):
+        """捕获阶段拦截鼠标事件
 
-    def _handle_mouse_leave(self, event):
-        self._hovered = False
-        self.set_cursor(CursorType.ARROW)
+        禁用时：
+        1. 阻止事件继续传播到子组件（子组件不会收到任何鼠标事件）
+        2. 根据事件类型统一管理光标，避免子组件 MOUSE_LEAVE 重置光标导致抖动
+        """
+        if not self._disabled:
+            return
+
+        # 阻止事件继续向下传播到子组件
+        event.stop_propagation()
+
+        # 统一管理光标
+        if event.type in (EventType.MOUSE_ENTER, EventType.MOUSE_MOVE):
+            self._hovered = True
+            self.set_cursor(CursorType.NO)
+        elif event.type == EventType.MOUSE_LEAVE:
+            # 仅当鼠标真正离开 Disabled 范围时才重置光标
+            # 鼠标在子组件间移动时也会触发子组件的 MOUSE_LEAVE，此时鼠标仍在 Disabled 内
+            mouse = event.get_data() if hasattr(event, 'get_data') else None
+            if mouse and not self.hit_test(mouse.x, mouse.y):
+                self._hovered = False
+                self.set_cursor(CursorType.ARROW)
 
     def mount(self):
         for child in self._children:
@@ -151,10 +174,6 @@ class Disabled(Component):
             if hasattr(child, 'unmount'):
                 child.unmount()
         super().unmount()
-
-    @property
-    def virtual_children(self):
-        return self._children
 
     def layout(self, constraints):
         visible_children = [child for child in self._children if child.visible]

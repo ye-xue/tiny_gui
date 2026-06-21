@@ -28,13 +28,13 @@ class TestDisabledBasic:
         assert d.disabled == False
         assert child.enabled == True
 
-    def test_virtual_children(self):
-        """virtual_children 返回子组件"""
+    def test_children(self):
+        """children 返回子组件"""
         child = Text(text="内容")
         d = Disabled(disabled=True, child=child)
         d.mount()
-        assert len(d.virtual_children) == 1
-        assert d.virtual_children[0] is child
+        assert len(d.children) == 1
+        assert d.children[0] is child
 
     def test_multiple_children(self):
         """支持多个子组件"""
@@ -43,8 +43,8 @@ class TestDisabledBasic:
             children=[Text(text="A"), Text(text="B")]
         )
         d.mount()
-        assert len(d.virtual_children) == 2
-        for child in d.virtual_children:
+        assert len(d.children) == 2
+        for child in d.children:
             assert child.enabled == False
 
 
@@ -89,7 +89,7 @@ class TestDisabledReactive:
         # 直接修改 disabled property 仍然有效
         d.disabled = False
         assert d.disabled == False
-        assert d.virtual_children[0].enabled == True
+        assert d.children[0].enabled == True
 
 
 class TestDisabledProperty:

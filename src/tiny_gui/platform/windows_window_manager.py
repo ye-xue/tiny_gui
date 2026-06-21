@@ -1932,20 +1932,19 @@ class WindowsWindowManager(IWindowManager):
             return 1
         
         # ✅ WM_SETCURSOR = 0x0020 - 设置光标消息
+        # lParam: LOWORD = hit-test code, HIWORD = 鼠标消息标识符
+        # 参考 MSDN 标准做法: https://learn.microsoft.com/en-us/windows/win32/learnwin32/setting-the-cursor-image
         elif msg == 0x0020:
-            # ✅ 首先调用 DefWindowProc 获取正确的 hit test 结果
-            # Windows 会自动判断鼠标是否在非客户区（边框、标题栏等）
-            result = user32.DefWindowProcW(hwnd, msg, wparam, lparam)
-            
-            # 如果 DefWindowProc 返回非零，说明它已经设置了光标
-            if result != 0:
-                return result
-            
-            # ✅ DefWindowProc 没有处理，说明鼠标在客户区
-            # 检查是否有光标覆盖设置
+            hit_test_code = lparam & 0xFFFF  # LOWORD = hit-test code
+
+            # ✅ 非客户区（标题栏、边框等）：交给 DefWindowProc 处理
+            # HTCLIENT = 1，客户区由我们自行处理
+            if hit_test_code != 1:
+                return user32.DefWindowProcW(hwnd, msg, wparam, lparam)
+
+            # ✅ 客户区：直接设置光标，不调用 DefWindowProc
+            # 避免 DefWindowProc 先将光标设为窗口类光标（IDC_ARROW）再被我们覆盖，导致闪烁
             if (cursor_type := self._cursor_overrides.get(hwnd)):
-                
-                # ✅ 根据CursorType枚举加载对应的Windows光标
                 cursor_map = {
                     'arrow': 32512,     # IDC_ARROW
                     'ibeam': 32513,     # IDC_IBEAM
@@ -1959,15 +1958,12 @@ class WindowsWindowManager(IWindowManager):
                     'no': 32648,        # IDC_NO
                     'move': 32646,      # IDC_SIZEALL
                 }
-                
                 cursor_id = cursor_map.get(cursor_type.value, 32512)
-                h_cursor = user32.LoadCursorW(None, cursor_id)
-                user32.SetCursor(h_cursor)
             else:
-                # ✅ 如果没有设置，使用默认箭头光标
-                h_cursor = user32.LoadCursorW(None, 32512)  # IDC_ARROW
-                user32.SetCursor(h_cursor)
-            
+                cursor_id = 32512  # IDC_ARROW
+
+            h_cursor = user32.LoadCursorW(None, cursor_id)
+            user32.SetCursor(h_cursor)
             return 1  # 消息已处理
         
         # WM_GETMINMAXINFO = 0x0024 - 获取最小/最大尺寸信息
