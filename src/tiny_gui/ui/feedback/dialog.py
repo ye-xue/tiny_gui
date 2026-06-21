@@ -97,20 +97,24 @@ class Dialog(Component):
         self._modal = None
 
         actual_type = dialog_type if dialog_type is not None else type
-        self.title = title
-        self.content = content
-        self.type = actual_type
-        self.visible = False
+        # _type 必须在 title/content 赋值前初始化，因为它们的 setter 会调用 _build_dialog_content()
+        self._type = self.convert_enum(actual_type, DialogType)
+        self._title = ""
+        self._content = ""
+        self._show_close_button = show_close_button
+        self._close_on_click_mask = close_on_click_mask
+        self._close_on_esc = close_on_esc
+        self._dialog_width = width
+        self._confirm_text = confirm_text
+        self._cancel_text = cancel_text
         self._custom_child = child
-        self.close_on_click_mask = close_on_click_mask
-        self.close_on_esc = close_on_esc
-        self.show_close_button = show_close_button
-        self.dialog_width = width
         self._on_confirm = on_confirm
         self._on_cancel = on_cancel
         self._on_close = on_close
-        self.confirm_text = confirm_text
-        self.cancel_text = cancel_text
+
+        self.title = title
+        self.content = content
+        self.visible = False
 
         self._dialog_container = None
         self._dialog_body = None
@@ -126,7 +130,11 @@ class Dialog(Component):
     @type.setter
     def type(self, value: DialogType):
         self._type = self.convert_enum(value, DialogType)
-        self.request_repaint()
+        was_visible = self.visible
+        self._build_dialog_content()
+        if was_visible:
+            self._modal.show()
+        self.request_layout()
 
     @property
     def dialog_type(self) -> DialogType:
@@ -156,7 +164,11 @@ class Dialog(Component):
     @title.setter
     def title(self, value: str):
         self._title = value
-        self.request_repaint()
+        was_visible = self.visible
+        self._build_dialog_content()
+        if was_visible:
+            self._modal.show()
+        self.request_layout()
 
     @property
     def content(self) -> str:
@@ -165,7 +177,11 @@ class Dialog(Component):
     @content.setter
     def content(self, value: str):
         self._content = value
-        self.request_repaint()
+        was_visible = self.visible
+        self._build_dialog_content()
+        if was_visible:
+            self._modal.show()
+        self.request_layout()
 
     @property
     def close_on_click_mask(self) -> bool:
