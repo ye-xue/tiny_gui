@@ -78,7 +78,7 @@ class Card(Component):
     @padding.setter
     def padding(self, value: int):
         self._padding = value
-        self.request_layout()
+        self._rebuild()
 
     @property
     def header_padding(self) -> int:
@@ -87,7 +87,7 @@ class Card(Component):
     @header_padding.setter
     def header_padding(self, value: int):
         self._header_padding = value
-        self.request_layout()
+        self._rebuild()
 
     @property
     def border_radius(self) -> int:
@@ -96,7 +96,7 @@ class Card(Component):
     @border_radius.setter
     def border_radius(self, value: int):
         self._border_radius = value
-        self.request_repaint()
+        self._rebuild()
 
     def __init__(
         self,

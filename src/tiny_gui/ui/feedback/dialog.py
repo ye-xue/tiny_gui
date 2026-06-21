@@ -190,6 +190,9 @@ class Dialog(Component):
     @close_on_click_mask.setter
     def close_on_click_mask(self, value: bool):
         self._close_on_click_mask = value
+        if self._modal:
+            self._modal.close_on_click = value
+        self.request_layout()
 
     @property
     def close_on_esc(self) -> bool:
@@ -206,7 +209,11 @@ class Dialog(Component):
     @show_close_button.setter
     def show_close_button(self, value: bool):
         self._show_close_button = value
-        self.request_repaint()
+        was_visible = self.visible
+        self._build_dialog_content()
+        if was_visible:
+            self._modal.show()
+        self.request_layout()
 
     @property
     def dialog_width(self) -> int:
@@ -215,6 +222,10 @@ class Dialog(Component):
     @dialog_width.setter
     def dialog_width(self, value: int):
         self._dialog_width = value
+        was_visible = self.visible
+        self._build_dialog_content()
+        if was_visible:
+            self._modal.show()
         self.request_layout()
 
     @property
@@ -224,6 +235,10 @@ class Dialog(Component):
     @confirm_text.setter
     def confirm_text(self, value: str):
         self._confirm_text = value
+        was_visible = self.visible
+        self._build_dialog_content()
+        if was_visible:
+            self._modal.show()
         self.request_layout()
 
     @property
@@ -233,6 +248,10 @@ class Dialog(Component):
     @cancel_text.setter
     def cancel_text(self, value: str):
         self._cancel_text = value
+        was_visible = self.visible
+        self._build_dialog_content()
+        if was_visible:
+            self._modal.show()
         self.request_layout()
 
     def _build_dialog_content(self):
