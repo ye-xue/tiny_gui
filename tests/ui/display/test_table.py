@@ -5,7 +5,7 @@ from tiny_gui.ui.enums import (
 )
 from ._spy_context import SpyContext
 from tiny_gui.platform.events import (
-    MouseEvent, MouseEventType, EventType,
+    MouseEvent, MouseEventType, EventType, KeyEvent,
 )
 
 
@@ -929,9 +929,6 @@ class TestVirtualTableEvents:
         t._h_scroll_offset = 0
         mouse = MouseEvent(x=200, y=150, wheel_delta=-120, shift=True)
         evt = MouseEventType(EventType.MOUSE_WHEEL, mouse)
-        class _Kbd:
-            shift = True
-        evt.keyboard = _Kbd()
         initial_h = t._h_scroll_offset
         t._handle_mouse_wheel(evt)
         assert t._h_scroll_offset != initial_h, "Shift+滚轮应改变水平偏移"
@@ -943,10 +940,7 @@ class TestVirtualTableEvents:
         # 确保 focused_cell 已设置
         t._focused_cell = (0, 0)
         class _KeyEvt:
-            key = 'ArrowDown'
-            ctrl = False
-            shift = False
-            alt = False
+            key = KeyEvent(40)  # ArrowDown
             def stop_propagation(self): pass
         t._handle_key_down(_KeyEvt())
         # 导航更新 _focused_cell
@@ -956,10 +950,7 @@ class TestVirtualTableEvents:
         """非编辑模式下 Esc 不应抛异常"""
         t = self._make_table()
         class _KeyEvt:
-            key = 'Escape'
-            ctrl = False
-            shift = False
-            alt = False
+            key = KeyEvent(27)  # Escape
             def stop_propagation(self): pass
         t._handle_key_down(_KeyEvt())
         assert t._editing_cell is None
@@ -1010,10 +1001,7 @@ class TestVirtualTableEditIntegration:
         if t._editing_cell is None:
             return
         class _KeyEvt:
-            key = 'Escape'
-            ctrl = False
-            shift = False
-            alt = False
+            key = KeyEvent(27)  # Escape
             def stop_propagation(self): pass
         t._handle_key_down(_KeyEvt())
         assert t.get_cell_value(0, 0) == original, "取消编辑不应改变数据"

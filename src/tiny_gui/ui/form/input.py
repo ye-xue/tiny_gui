@@ -841,10 +841,10 @@ class Input(Component):
             return
         
         key_data = event.key
-        key_name = getattr(key_data, 'key_name', '')
-        shift = getattr(key_data, 'shift', False)
-        ctrl = getattr(key_data, 'ctrl', False)
-        character = getattr(key_data, 'character', None)
+        key_name = key_data.key_name
+        shift = key_data.shift
+        ctrl = key_data.ctrl
+        character = key_data.character
         
         # 处理特殊键
         if key_name == 'Backspace':

@@ -188,10 +188,10 @@ class Shortcut:
         if not hasattr(event, 'key') or not event.key:
             return False
         kd = event.key
-        event_ctrl = getattr(kd, 'ctrl', False)
-        event_shift = getattr(kd, 'shift', False)
-        event_alt = getattr(kd, 'alt', False)
-        event_key = getattr(kd, 'key_name', '')
+        event_ctrl = kd.ctrl
+        event_shift = kd.shift
+        event_alt = kd.alt
+        event_key = kd.key_name
         return (self.ctrl == event_ctrl and
                 self.shift == event_shift and
                 self.alt == event_alt and

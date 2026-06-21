@@ -718,17 +718,13 @@ class Text(Component):
         if not self.selectable:
             return
 
-        # ✅ 键盘事件数据在 event.key 中（不是 event.keyboard）
         if not hasattr(event, 'key') or not event.key:
             return
 
         key_data = event.key
 
-        # ✅ 检查快捷键
-        ctrl_pressed = getattr(key_data, 'ctrl', False)
-
-        # 使用按键名称而不是键码，更直观易读
-        key_name = getattr(key_data, 'key_name', '')
+        ctrl_pressed = key_data.ctrl
+        key_name = key_data.key_name
 
         # Ctrl+A 全选
         if ctrl_pressed and key_name == 'A':

@@ -1729,8 +1729,8 @@ class VirtualTableEventsMixin:
         if not hasattr(event, 'key') or not event.key:
             return
 
-        key = event.key.lower() if isinstance(event.key, str) else ''
-        ctrl = getattr(event, 'ctrl', False) or getattr(event, 'control', False)
+        key = event.key.key_name.lower()
+        ctrl = event.key.ctrl
 
         # 编辑模式下的键盘处理
         if self._editing_cell is not None:
@@ -1741,7 +1741,7 @@ class VirtualTableEventsMixin:
         if ctrl and key == 'z':
             self.undo_edit()
             return
-        if ctrl and key in ('y', 'z') and getattr(event, 'shift', False):
+        if ctrl and key in ('y', 'z') and event.key.shift:
             self.redo_edit()
             return
         if ctrl and key == 'c':
@@ -1874,9 +1874,7 @@ class VirtualTableEventsMixin:
         if hasattr(event, 'mouse') and event.mouse:
             delta = event.mouse.wheel_delta if hasattr(event.mouse, 'wheel_delta') else 0
             # Shift+滚轮 → 水平滚动
-            shift_pressed = hasattr(event, 'keyboard') and event.keyboard and getattr(event.keyboard, 'shift', False)
-            if not shift_pressed and hasattr(event, 'modifiers') and event.modifiers:
-                shift_pressed = getattr(event.modifiers, 'shift', False)
+            shift_pressed = event.mouse.shift
 
             if delta != 0:
                 scroll_distance = int(delta / 120 * self._WHEEL_STEP)
