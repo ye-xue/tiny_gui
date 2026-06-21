@@ -1,5 +1,6 @@
 """测试 Text 文本组件"""
 
+from unittest.mock import MagicMock
 import pytest
 from tiny_gui.ui import Component, BoxConstraints
 from tiny_gui.ui.display.text import Text
@@ -159,3 +160,141 @@ class TestText:
         w1, h1 = t.layout(constraints)
         pref = t.get_preferred_size()
         assert pref[0] >= 0
+
+
+class TestWrapText:
+    """测试 _wrap_text 和 _wrap_text_with_renderer 的换行逻辑"""
+
+    # ---- _wrap_text（无 renderer 回退） ----
+
+    def test_wrap_text_narrow_max_width(self):
+        """窄 max_width 下中文文本应正确换行"""
+        t = Text(text="这是一段很长的中文测试文本", wrap=True)
+        mock_ctx = MagicMock()
+        def fake_measure(text, font):
+            w = 0
+            for ch in text:
+                if '\u4e00' <= ch <= '\u9fff':
+                    w += 14
+                else:
+                    w += 8
+            return (w, 16)
+        mock_ctx.measure_text = fake_measure
+        lines = t._wrap_text(t.text, mock_ctx, 60)
+        # 每个中文字符约 14px（font_size=14），60px 约放 4 个字
+        assert len(lines) >= 3, f"应在窄宽度下换行，实际行数: {len(lines)}"
+
+    def test_wrap_text_long_word_between_spaces(self):
+        """中文夹杂空格时，长段中文应被逐字符拆分，不溢出"""
+        t = Text(text="短词 这是一段很长的中文文本测试内容超过最大宽度限制", wrap=True)
+        mock_ctx = MagicMock()
+        # 模拟 measure_text：每个中文字符 14px，英文/数字 8px
+        def fake_measure(text, font):
+            width = 0
+            for ch in text:
+                if '\u4e00' <= ch <= '\u9fff':
+                    width += 14
+                else:
+                    width += 8
+            return (width, 16)
+        mock_ctx.measure_text = fake_measure
+        lines = t._wrap_text(t.text, mock_ctx, 100)
+        # 每行最多约 7 个中文字符（7*14=98），确保没有行溢出
+        for line in lines:
+            if line:
+                w, _ = fake_measure(line, None)
+                assert w <= 100, f"行 '{line}' 宽度 {w} 超出 100"
+
+    def test_wrap_text_demo_dialog_content(self):
+        """演示文本：中文 + 空格 + 英文混合，应正确换行"""
+        text = (
+            "这是一段很长的内容文本，用于演示 Dialog 对话框的自动换行功能。"
+            "当内容文本超过对话框的可用宽度时，Text 组件会自动将文本折行显示，"
+            "确保所有内容都能完整展示而不会被截断或溢出。"
+            "这个特性对于显示详细说明、错误信息、操作提示等场景非常实用。"
+        )
+        t = Text(text=text, wrap=True)
+        mock_ctx = MagicMock()
+        def fake_measure(text, font):
+            w = 0
+            for ch in text:
+                if '\u4e00' <= ch <= '\u9fff':
+                    w += 14
+                else:
+                    w += 8
+            return (w, 16)
+        mock_ctx.measure_text = fake_measure
+        lines = t._wrap_text(t.text, mock_ctx, 380)
+        for line in lines:
+            if line:
+                w, _ = fake_measure(line, None)
+                assert w <= 380, f"行 '{line[:20]}...' 宽度 {w} 超出 380"
+        # 长文本应产生多行
+        assert len(lines) >= 4, f"长文本应产生至少 4 行，实际: {len(lines)}"
+
+    # ---- _wrap_text_with_renderer ----
+
+    def test_wrap_text_with_renderer_long_word_between_spaces(self):
+        """中文夹杂空格时，长段中文应被逐字符拆分，不溢出"""
+        t = Text(text="短词 这是一段很长的中文文本测试内容超过最大宽度限制", wrap=True)
+        mock_renderer = MagicMock()
+        def fake_measure(text, font):
+            w = 0
+            for ch in text:
+                if '\u4e00' <= ch <= '\u9fff':
+                    w += 14
+                else:
+                    w += 8
+            return (w, 16)
+        mock_renderer.measure_text = fake_measure
+        lines = t._wrap_text_with_renderer(mock_renderer, t.text, 100)
+        for line in lines:
+            if line:
+                w, _ = fake_measure(line, None)
+                assert w <= 100, f"行 '{line}' 宽度 {w} 超出 100"
+
+    def test_wrap_text_with_renderer_demo_dialog_content(self):
+        """演示文本：中文 + 空格 + 英文混合，应正确换行"""
+        text = (
+            "这是一段很长的内容文本，用于演示 Dialog 对话框的自动换行功能。"
+            "当内容文本超过对话框的可用宽度时，Text 组件会自动将文本折行显示，"
+            "确保所有内容都能完整展示而不会被截断或溢出。"
+            "这个特性对于显示详细说明、错误信息、操作提示等场景非常实用。"
+        )
+        t = Text(text=text, wrap=True)
+        mock_renderer = MagicMock()
+        def fake_measure(text, font):
+            w = 0
+            for ch in text:
+                if '\u4e00' <= ch <= '\u9fff':
+                    w += 14
+                else:
+                    w += 8
+            return (w, 16)
+        mock_renderer.measure_text = fake_measure
+        lines = t._wrap_text_with_renderer(mock_renderer, t.text, 380)
+        for line in lines:
+            if line:
+                w, _ = fake_measure(line, None)
+                assert w <= 380, f"行 '{line[:20]}...' 宽度 {w} 超出 380"
+        assert len(lines) >= 4, f"长文本应产生至少 4 行，实际: {len(lines)}"
+
+    def test_wrap_text_with_renderer_pure_english_long_word(self):
+        """纯英文超长单词应被逐字符拆分"""
+        t = Text(text="ThisIsAVeryLongWordThatExceedsTheMaximumWidth", wrap=True)
+        mock_renderer = MagicMock()
+        def fake_measure(text, font):
+            w = 0
+            for ch in text:
+                if '\u4e00' <= ch <= '\u9fff':
+                    w += 14
+                else:
+                    w += 8
+            return (w, 16)
+        mock_renderer.measure_text = fake_measure
+        lines = t._wrap_text_with_renderer(mock_renderer, t.text, 50)
+        for line in lines:
+            if line:
+                w, _ = fake_measure(line, None)
+                assert w <= 50, f"行 '{line}' 宽度 {w} 超出 50"
+        assert len(lines) > 1, "超长单词应被拆分为多行"

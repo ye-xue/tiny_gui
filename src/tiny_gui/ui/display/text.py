@@ -353,12 +353,19 @@ class Text(Component):
                     if current_line:
                         lines.append(current_line)
                     
-                    # 如果单个词就超过最大宽度，强制截断
+                    # 如果单个词就超过最大宽度，强制按字符截断
                     word_width, _ = renderer.measure_text(word, font)
                     if word_width > max_width:
-                        # 强制截断
-                        lines.append(word)
-                        current_line = ""
+                        # 逐字符拆分，确保每行不超出 max_width
+                        for ch in word:
+                            ch_test_line = current_line + ch
+                            ch_test_width, _ = renderer.measure_text(ch_test_line, font)
+                            if ch_test_width <= max_width:
+                                current_line = ch_test_line
+                            else:
+                                if current_line:
+                                    lines.append(current_line)
+                                current_line = ch
                     else:
                         current_line = word
             

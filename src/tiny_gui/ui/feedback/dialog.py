@@ -301,6 +301,7 @@ class Dialog(Component):
                 text=self._content,
                 font_size=DesignTokens.typography.FONT_SIZE_BASE,
                 type=ComponentType.DEFAULT,
+                wrap=True,
             )
             children.append(content_text)
 
