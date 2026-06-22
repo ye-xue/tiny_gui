@@ -691,3 +691,108 @@ class SequentialAnimationGroup(AnimationGroup):
     def reset(self):
         super().reset()
         self._current_index = 0
+
+
+# ==================== TweenSequence (多段补间) ====================
+
+
+class TweenSequence:
+    """
+    多段 Tween 串联 — 对应 Flutter TweenSequence
+
+    将多个 Tween 按权重串联，整体进度 0→1 时依次经过各段。
+    每段 Tween 的权重决定其在总时长中的占比。
+
+    用法：
+        seq = TweenSequence([
+            (Tween(0, 100), 0.5),    # 前 50% 时间：0→100
+            (Tween(100, 50), 0.5),   # 后 50% 时间：100→50
+        ])
+        animated = seq.animate(controller)
+        print(animated.value)  # 随 controller.value 变化自动插值
+
+    也可以直接使用 lerp：
+        seq = TweenSequence([
+            (Tween(0, 100), 0.3),
+            (Tween(100, 200), 0.7),
+        ])
+        seq.lerp(0.15)  # 50.0（第一段中间）
+        seq.lerp(0.65)  # 150.0（第二段中间）
+    """
+
+    def __init__(self, items: list):
+        """
+        Args:
+            items: 列表，每项为 (Tween, weight) 元组。
+                   weight 为正数，表示该段在总时长中的占比。
+                   所有 weight 之和不需要等于 1，会自动归一化。
+        """
+        if not items:
+            raise ValueError("TweenSequence requires at least one item")
+        self._items = items
+        self._total_weight = sum(w for _, w in items)
+        if self._total_weight <= 0:
+            raise ValueError("Total weight must be positive")
+
+    def lerp(self, t: float):
+        """
+        按整体进度 t 插值
+
+        Args:
+            t: 整体进度 [0, 1]
+
+        Returns:
+            当前插值结果
+        """
+        t = max(0.0, min(1.0, t))
+
+        if t >= 1.0:
+            return self._items[-1][0].end
+
+        accumulated = 0.0
+        for tween, weight in self._items:
+            segment = weight / self._total_weight
+            if t <= accumulated + segment:
+                # t 落在本段内
+                local_t = (t - accumulated) / segment if segment > 0 else 0.0
+                return tween.lerp(local_t)
+            accumulated += segment
+
+        # 浮点精度兜底
+        return self._items[-1][0].end
+
+    def animate(self, parent) -> 'Animation':
+        """绑定到动画源，返回 Animation 实例"""
+        return Animation(self, parent)
+
+
+class FlippedTweenSequence:
+    """
+    反向 TweenSequence — 对应 Flutter FlippedTweenSequence
+
+    与 TweenSequence 共享 items，但进度反转（1→0）。
+    用于需要反向播放同一段动画的场景。
+
+    用法：
+        seq = TweenSequence([
+            (Tween(0, 100), 0.5),
+            (Tween(100, 50), 0.5),
+        ])
+        flipped = FlippedTweenSequence(seq.items)
+        flipped.lerp(0.0)  # 等同于 seq.lerp(1.0) = 50
+        flipped.lerp(1.0)  # 等同于 seq.lerp(0.0) = 0
+    """
+
+    def __init__(self, items: list):
+        if not items:
+            raise ValueError("FlippedTweenSequence requires at least one item")
+        self._items = items
+        self._total_weight = sum(w for _, w in items)
+        if self._total_weight <= 0:
+            raise ValueError("Total weight must be positive")
+
+    def lerp(self, t: float):
+        return TweenSequence(self._items).lerp(1.0 - t)
+
+    def animate(self, parent) -> 'Animation':
+        return Animation(self, parent)

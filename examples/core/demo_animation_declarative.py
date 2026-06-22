@@ -355,15 +355,15 @@ def main():
     compositing_demo = CompositingDemo()
 
     btn_implicit = Button(
-        text="切换属性", type="info", size="small",
+        text="切换属性", type="info", height=24, font_size=12, padding_x=8,
         on_click=lambda: implicit_demo.toggle_animations(),
     )
     btn_transition = Button(
-        text="显示 / 隐藏", type="danger", size="small",
+        text="显示 / 隐藏", type="danger", height=24, font_size=12, padding_x=8,
         on_click=lambda: transition_demo.toggle(),
     )
     btn_compositing = Button(
-        text="播放 / 反转", type="primary", size="small",
+        text="播放 / 反转", type="primary", height=24, font_size=12, padding_x=8,
         on_click=lambda: compositing_demo.toggle(),
     )
 

@@ -18,7 +18,9 @@ from .animation import (
     Tween, ColorTween,
     AnimationController, CurvedAnimation, Animation,
     AnimationGroup, ParallelAnimationGroup, SequentialAnimationGroup,
+    TweenSequence, FlippedTweenSequence,
 )
+from .scheduler import SchedulerBinding, SchedulerPhase
 from .perf_stats import PerfStats, get_perf_stats
 from .background import run_in_background, BackgroundTask
 
@@ -91,6 +93,12 @@ __all__ = [
     # ✅ 补间动画
     'Tween',                # 值补间（线性插值）
     'ColorTween',           # 颜色补间（RGB 插值）
+    'TweenSequence',        # 多段补间串联（Flutter TweenSequence）
+    'FlippedTweenSequence', # 反向多段补间（Flutter FlippedTweenSequence）
+    
+    # ✅ 帧调度
+    'SchedulerBinding',     # 帧调度绑定（Flutter SchedulerBinding）
+    'SchedulerPhase',       # 帧阶段枚举（IDLE/TRANSIENT/PERSISTENT/POST_FRAME）
     
     # ✅ 性能统计
     'PerfStats',        # 性能统计数据收集器

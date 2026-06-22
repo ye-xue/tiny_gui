@@ -141,8 +141,8 @@ class EffectCounterComponent(Column):
     def render(self, context):
         from tiny_gui.core import Rect, Color
 
-        bg_color = Color.from_rgb(*DesignTokens.colors.to_rgb(DesignTokens.colors.bg_page))
-        border_color = Color.from_rgb(*DesignTokens.colors.to_rgb(DesignTokens.colors.border_base))
+        bg_color = Color.from_hex(DesignTokens.colors.bg_page)
+        border_color = Color.from_hex(DesignTokens.colors.border_base)
         rect = Rect(self.x, self.y, self.width, self.height)
         context.draw_rectangle(rect, fill_color=bg_color, border_color=border_color, border_width=1)
 

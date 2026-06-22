@@ -216,18 +216,18 @@ def main():
     box3 = AnimatedBox("FastOutSlowIn", Curves.fast_out_slow_in)
 
     btn_toggle = Button(
-        text="播放 / 反转", type="primary", size="small",
+        text="播放 / 反转", type="primary",
         on_click=lambda: [box1.toggle(), box2.toggle(), box3.toggle()],
     )
 
     group_demo = GroupDemo()
 
     btn_parallel = Button(
-        text="并行", type="success", size="small",
+        text="并行", type="success", 
         on_click=lambda: group_demo.start_parallel(),
     )
     btn_sequential = Button(
-        text="顺序", type="warning", size="small",
+        text="顺序", type="warning", 
         on_click=lambda: group_demo.start_sequential(),
     )
 

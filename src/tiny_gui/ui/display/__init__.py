@@ -24,7 +24,7 @@ from .carousel import Carousel
 from .transition import FadeTransition, ScaleTransition, SlideTransition
 from .animated_builder import AnimatedBuilder
 from .compositing import Opacity, Transform, ClipRect
-from .implicit_animations import AnimatedOpacity, AnimatedPositioned, AnimatedScale, AnimatedContainer
+from .implicit_animations import AnimatedOpacity, AnimatedPositioned, AnimatedScale, AnimatedContainer, AnimatedAlign, AnimatedPadding, AnimatedRotation
 from .virtual_table import VirtualTable
 
 __all__ = [
@@ -58,5 +58,8 @@ __all__ = [
     'AnimatedPositioned',
     'AnimatedScale',
     'AnimatedContainer',
+    'AnimatedAlign',
+    'AnimatedPadding',
+    'AnimatedRotation',
     'VirtualTable',
 ] + list(_icon_names)

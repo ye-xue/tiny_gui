@@ -21,6 +21,7 @@ from ..platform.events import Event, EventType
 from ..platform.system_tray import TrayMenuItem, NotificationIcon
 from ..theme import DesignTokens
 from ..core import OverlayStack, FocusManager
+from ..core.scheduler import SchedulerBinding, SchedulerPhase
 
 logger = logging.getLogger('tiny_gui')
 
@@ -139,6 +140,9 @@ class Window(Component):
         # ✅ 初始化动画管理器（窗口级别）
         from ..core.animation import AnimationManager
         self.animation_manager = AnimationManager(window=self)
+        
+        # ✅ 帧调度绑定（参考 Flutter SchedulerBinding）
+        self.scheduler = SchedulerBinding()
         
         # ✅ 性能统计（延迟创建，仅在 enable_perf_stats=True 时初始化）
         self._enable_perf_stats = False
@@ -1385,17 +1389,12 @@ class Window(Component):
     
     def _on_paint(self, hwnd):
         """
-        绘制事件 - Flutter 风格布局系统
+        绘制事件 - Flutter 风格帧调度 + 布局系统
         
-        流程：
-        1. 处理动画帧（与渲染同步）
-        2. 获取窗口尺寸（考虑 DPI 缩放）
-        3. 开始绘制
-        4. 清空背景
-        5. 布局所有组件（从根开始）
-        6. 更新绝对坐标缓存
-        7. 渲染所有组件
-        8. 结束绘制
+        帧阶段（参考 Flutter SchedulerBinding）：
+        1. TRANSIENT  — 动画 ticker 更新（pre-frame）
+        2. PERSISTENT — 布局 + 绘制（build/layout/paint）
+        3. POST_FRAME — 帧后回调（测量、清理）
         """
         
         if getattr(self, '_painting', False):
@@ -1408,13 +1407,21 @@ class Window(Component):
             render_count = 0
             render_times = {}
 
+            # ── TRANSIENT 阶段：动画 ticker 更新 ──────────────
+            now = time.perf_counter()
+            last = self.animation_manager._last_frame_time
+            delta = now - last if last > 0 else 0.016
+            self.animation_manager._last_frame_time = now
+
+            # 先执行外部注册的 transient 回调
+            self.scheduler.handle_begin_frame(delta)
+            # 再执行 AnimationManager 的帧处理
             has_active_animations = False
             if hasattr(self, 'animation_manager'):
-                now = time.perf_counter()
-                last = self.animation_manager._last_frame_time
-                delta = now - last if last > 0 else 0.016
-                self.animation_manager._last_frame_time = now
                 has_active_animations = self.animation_manager._process_frame(delta)
+            
+            # ── PERSISTENT 阶段：布局 + 绘制 ──────────────────
+            self.scheduler.set_persistent_phase()
             
             t0 = time.perf_counter()
             client_rect = self.renderer.get_client_rect(hwnd)
@@ -1524,6 +1531,9 @@ class Window(Component):
             if hasattr(self, 'perf_stats'):
                 self.perf_stats.record_render_frame(frame_total, timings, render_times if render_count > 0 else None)
                 self.perf_stats.print_frame_report(timings, render_times if render_count > 0 else None)
+
+            # ── POST_FRAME 阶段：帧后回调 ────────────────────
+            self.scheduler.handle_end_frame()
         finally:
             self._painting = False
             if self._pending_needs_layout:
