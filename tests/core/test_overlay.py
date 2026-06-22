@@ -55,6 +55,10 @@ class TestOverlayEntry:
         entry = OverlayEntry(component=_FakeComponent("a"), layer_name='modal', opaque=False)
         assert entry.opaque is False
 
+    def test_unknown_layer_name_raises(self):
+        with pytest.raises(ValueError, match="Unknown layer_name 'unknown'"):
+            OverlayEntry(component=_FakeComponent("a"), layer_name='unknown')
+
     def test_not_mounted_by_default(self):
         entry = OverlayEntry(component=_FakeComponent("a"))
         assert entry.mounted is False

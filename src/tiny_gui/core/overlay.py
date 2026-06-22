@@ -60,7 +60,12 @@ class OverlayEntry:
         if opaque is not None:
             self.opaque = opaque
         elif layer_name is not None:
-            self.opaque = self.LAYER_OPAQUE_DEFAULTS.get(layer_name, False)
+            if layer_name not in self.LAYER_OPAQUE_DEFAULTS:
+                raise ValueError(
+                    f"Unknown layer_name '{layer_name}', "
+                    f"expected one of: {', '.join(self.LAYER_OPAQUE_DEFAULTS.keys())}"
+                )
+            self.opaque = self.LAYER_OPAQUE_DEFAULTS[layer_name]
         else:
             self.opaque = False
 

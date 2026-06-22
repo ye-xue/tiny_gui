@@ -48,9 +48,9 @@ min_height=50                 # 最小高度
 max_height=300                # 最大高度
 ```
 
-### 📚 层级（1个）
+### 📚 浮层（1个）
 ```python
-z_index=10                    # 堆叠顺序（越大越靠上）
+layer_name='modal'           # 浮层语义层级（自动推断 opaque）
 ```
 
 ### 💾 数据（1个）
@@ -97,7 +97,7 @@ Button(
 ```python
 Container(
     opacity=0.5,
-    z_index=100,
+    layer_name='modal',
     children=[...]
 )
 ```
@@ -129,7 +129,7 @@ create_effect(lambda: setattr(button, 'opacity', opacity_sig.get()))
 - `id`, `name` - 元数据存储
 - `data` - 自定义数据
 - `on_*` - 事件回调（需组件实现）
-- `z_index` - 层级标记
+- `layer_name` - 浮层语义层级
 
 ### 🚧 部分支持
 - `opacity` - 需要渲染器实现
@@ -191,7 +191,7 @@ Button(on_click=lambda: print("clicked"))
 button.data = {"a": {"b": {"c": "deep"}}}  # ❌
 
 # 不要硬编码魔法数字
-button.z_index = 999999  # ❌
+button.layer_name = 'unknown_level'  # ❌
 
 # 不要忘记清理
 button.on_click = lambda: ...  # ✅ 自动管理

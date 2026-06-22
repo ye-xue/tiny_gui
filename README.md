@@ -245,21 +245,37 @@ custom_theme = theme_manager.create_custom_theme(
 )
 ```
 
-### Z 轴管理器
+### Overlay 浮层管理
 
-提供统一的组件堆叠层级管理，预定义 10 个标准层级：
+提供 Flutter 风格的浮层栈管理，通过 `OverlayStack` 和 `OverlayEntry` 控制浮层的渲染顺序和事件穿透：
 
 ```python
-from tiny_gui.theme import DesignTokens
+from tiny_gui.core import OverlayStack, OverlayEntry
 
-# Z-Index 层级（从低到高）
-DesignTokens.z_index.Z_INDEX_BASE         # 2000 - 基础层级
-DesignTokens.z_index.Z_INDEX_DROPDOWN     # 2100 - 下拉菜单
-DesignTokens.z_index.Z_INDEX_MODAL        # 2400 - 模态框
-DesignTokens.z_index.Z_INDEX_TOOLTIP      # 2600 - 文字提示
-DesignTokens.z_index.Z_INDEX_NOTIFICATION # 2700 - 通知
-DesignTokens.z_index.Z_INDEX_MESSAGE      # 2900 - 消息提示
+# 获取窗口的 Overlay 栈
+overlay_stack = window.overlay_stack
+
+# 推入浮层（使用语义层级名称，自动推断 opaque）
+overlay_stack.push(component, layer_name='modal')     # opaque=True，阻止事件穿透
+overlay_stack.push(component, layer_name='tooltip')    # opaque=False，不阻止事件穿透
+overlay_stack.push(component, layer_name='loading')    # opaque=True，阻止事件穿透
 ```
+
+**语义层级列表：**
+
+| layer_name | opaque | 说明 |
+|:---|:---|:---|
+| `base` | False | 基础层级 |
+| `dropdown` | False | 下拉菜单 |
+| `sticky` | False | 吸顶元素 |
+| `fixed` | False | 固定定位 |
+| `modal` | True | 模态框 |
+| `popover` | False | 气泡卡片 |
+| `tooltip` | False | 文字提示 |
+| `notification` | False | 通知 |
+| `loading` | True | 加载遮罩 |
+| `message` | False | 消息提示 |
+| `fullscreen` | True | 全屏覆盖 |
 
 **Message 多消息示例：**
 
@@ -821,7 +837,7 @@ tiny_gui/
 │   │   ├── background.py          # 后台任务管理 ⭐
 │   │   ├── router.py             # 路由系统
 │   │   ├── timer_manager.py      # 定时器管理
-│   │   └── zindex.py             # Z 轴管理
+│   │   └── overlay.py            # 浮层栈管理
 │   ├── platform/          # 平台适配层
 │   │   ├── d2d_renderer.py     # Direct2D 渲染器
 │   │   └── windows_window_manager.py
@@ -880,7 +896,7 @@ docs/
 ├── GUIDE_lifecycle.md         # 生命周期管理完整指南
 ├── GUIDE_router.md            # 路由系统完整指南 ⭐
 ├── CHEATSHEET_router.md       # 路由系统速查表 ⭐
-└── GUIDE_zindex.md            # Z 轴管理完整指南
+└── GUIDE_overlay.md           # Overlay 浮层管理完整指南
 ```
 
 **优势：**

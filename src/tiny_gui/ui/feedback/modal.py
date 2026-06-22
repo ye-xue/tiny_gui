@@ -31,7 +31,7 @@ class Modal(Component):
     - 支持点击遮罩关闭（可配置）
     - 支持自定义遮罩颜色和透明度
     - 支持 on_click_mask 回调，由调用方控制关闭行为
-    - 注册到 Z_INDEX_MODAL 层级
+    - 注册到 Overlay 栈的 modal 层级
 
     用法：
         modal = Modal(child=MyContent())

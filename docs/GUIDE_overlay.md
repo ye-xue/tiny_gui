@@ -1,0 +1,218 @@
+# Overlay 浮层管理系统使用指南
+
+## 概述
+
+Overlay 浮层管理系统用于控制浮层组件（Modal、Tooltip、Popover、Dropdown 等）的堆叠顺序和事件穿透。系统采用 Flutter 风格的 Overlay 栈设计，通过 `OverlayStack` 和 `OverlayEntry` 管理所有浮层。
+
+## 核心概念
+
+### Overlay 栈模型
+
+与传统的 Z-Index 数值管理不同，Overlay 系统采用**栈顺序**决定渲染层级：
+
+- **栈顺序 = 渲染顺序**：后入栈的浮层渲染在上面
+- **opaque 标志控制事件穿透**：`opaque=True` 的浮层阻止事件到达下层
+- **语义层级名称**：每个浮层可指定 `layer_name`，自动推断 `opaque` 默认值
+
+### 语义层级
+
+```
+layer_name       opaque 默认值    说明
+────────────────────────────────────────────
+base             False           基础层级
+dropdown         False           下拉菜单
+sticky           False           吸顶元素
+fixed            False           固定定位
+modal            True            模态框（阻止事件穿透）
+popover          False           气泡卡片
+tooltip          False           文字提示
+notification     False           通知
+loading          True            加载遮罩（阻止事件穿透）
+message          False           消息提示
+fullscreen       True            全屏覆盖（阻止事件穿透）
+```
+
+**原则：** `opaque=True` 的浮层会阻止事件穿透到下层，适用于模态框、加载遮罩等需要独占交互的场景。
+
+## 使用方法
+
+### 1. 自动注册（推荐）
+
+反馈组件（Modal、Tooltip、Popover 等）会自动注册到窗口的 Overlay 栈：
+
+```python
+from tiny_gui.ui import Window
+from tiny_gui.ui.feedback import Message, Notification
+
+# 创建窗口
+window = Window(title="示例", width=800, height=600)
+
+# 创建反馈组件（自动注册到 Overlay 栈）
+message = Message()
+notification = Notification()
+
+# 添加到窗口
+window.add_child(message)
+window.add_child(notification)
+
+# 渲染时按栈顺序排列，后添加的在上面
+```
+
+### 2. 手动推入浮层栈
+
+对于自定义组件，可以手动推入 Overlay 栈：
+
+```python
+from tiny_gui.core import OverlayEntry, OverlayStack
+
+# 获取窗口的 Overlay 栈
+overlay_stack = window.overlay_stack
+
+# 方式一：使用 push 便捷方法
+custom_component = MyComponent()
+overlay_stack.push(custom_component, layer_name='modal')
+
+# 方式二：创建 OverlayEntry 再插入
+entry = OverlayEntry(component=custom_component, layer_name='modal')
+overlay_stack.insert(entry)
+```
+
+### 3. 动态调整层级
+
+```python
+# 将组件移到栈顶（最上层）
+overlay_stack.move_to_front(component)
+
+# 将组件移到栈底（最下层）
+overlay_stack.move_to_back(component)
+
+# 将组件移到指定位置
+overlay_stack.reorder(component, new_index=0)
+
+# 从栈中移除组件
+overlay_stack.pop(component)
+```
+
+### 4. 事件命中测试
+
+Overlay 栈提供从顶层到底层的事件命中测试，遇到 `opaque=True` 的浮层停止穿透：
+
+```python
+# 命中测试：返回命中的组件，或 None
+hit_component = overlay_stack.hit_test(x, y, component_hit_test_fn)
+
+# 检查组件是否被 opaque 浮层遮挡
+is_blocked = overlay_stack.is_blocked_by_opaque(component)
+```
+
+## Message 组件的多消息支持
+
+Message 组件支持同时显示多条消息，新消息排列在旧消息下面：
+
+```python
+from tiny_gui.ui.feedback import Message
+
+# 创建消息组件（最多同时显示5条）
+message = Message(max_count=5, spacing=10)
+
+# 快速显示多条消息
+message.success("第一条消息")
+message.warning("第二条消息")
+message.error("第三条消息")
+message.info("第四条消息")
+
+# 效果：
+# ✅ 第一条消息 (y=20)
+# ⚠️ 第二条消息 (y=104)
+# ❌ 第三条消息 (y=188)
+# ℹ️ 第四条消息 (y=272)
+
+# 当第一条消息消失后，后面的消息会自动上移
+```
+
+### 消息队列机制
+
+- **active_messages**: 当前显示的消息列表（最多 max_count 条）
+- **pending_messages**: 等待显示的消息队列
+- 当 active_messages 满时，新消息加入 pending 队列
+- 当某条消息关闭时，从 pending 队列取出一条显示
+
+## 最佳实践
+
+### 1. 使用语义层级名称
+
+始终使用语义层级名称，让系统自动推断 opaque 值：
+
+```python
+# ✅ 正确：使用 layer_name，自动推断 opaque
+overlay_stack.push(component, layer_name='modal')     # opaque=True
+overlay_stack.push(component, layer_name='tooltip')    # opaque=False
+
+# ❌ 避免：硬编码 opaque 值
+overlay_stack.push(component, opaque=True)  # 除非有特殊需求
+```
+
+### 2. 合理的层级分配
+
+根据组件的功能选择合适的层级名称：
+
+```python
+# 对话框 - 模态层级（opaque=True，阻止交互穿透）
+overlay_stack.push(dialog, layer_name='modal')
+
+# 工具提示 - 提示层级（opaque=False，不阻止交互）
+overlay_stack.push(tooltip, layer_name='tooltip')
+
+# 加载遮罩 - 加载层级（opaque=True，阻止交互穿透）
+overlay_stack.push(loading, layer_name='loading')
+```
+
+### 3. 避免层级冲突
+
+同一层级的组件按添加顺序渲染，后添加的在上层。如果需要精确控制，使用 `move_to_front()` 或 `move_to_back()`。
+
+## 架构优势
+
+1. **栈式管理**: 所有浮层通过 OverlayStack 统一管理，渲染顺序即栈顺序
+2. **事件穿透控制**: opaque 标志精确控制事件是否穿透到下层
+3. **语义层级**: 使用 layer_name 自动推断行为，减少手动配置
+4. **Flutter 风格**: 与 Flutter Overlay 设计一致，概念清晰
+5. **多消息支持**: Message 等组件可以优雅地处理多个实例
+
+## 示例代码
+
+完整示例请参考 `tests/test_feedback_components.py`
+
+```python
+from tiny_gui.ui import Window, Column, Button, Text
+from tiny_gui.ui.feedback import Message, Notification, Dialog
+
+# 创建窗口和反馈组件
+window = Window(title="Overlay 示例", width=800, height=600)
+message = Message(max_count=3)
+notification = Notification(max_count=3)
+dialog = Dialog(title="提示", content="这是一个对话框")
+
+# 构建UI
+content = Column(children=[
+    Text(text="Overlay 浮层管理示例"),
+    Button(text="显示消息", on_click=lambda: message.success("操作成功")),
+    Button(text="显示通知", on_click=lambda: notification.info("通知", "这是一条通知")),
+    Button(text="显示对话框", on_click=dialog.show),
+])
+
+# 添加所有组件到窗口（自动注册到 Overlay 栈）
+window.add_child(content)
+window.add_child(message)
+window.add_child(notification)
+window.add_child(dialog)
+
+# 运行
+window.run()
+```
+
+渲染顺序（从底到顶，按 Overlay 栈顺序）：
+1. content（基础层级）
+2. dialog（modal 层级，opaque=True）
+3. notification（notification 层级）
+4. message（message 层级）- 最顶层
