@@ -20,7 +20,7 @@ from ..core import Rect, Color, Font
 from ..platform.events import Event, EventType
 from ..platform.system_tray import TrayMenuItem, NotificationIcon
 from ..theme import DesignTokens
-from ..core import ZIndexManager, FocusManager
+from ..core import OverlayStack, FocusManager
 
 logger = logging.getLogger('tiny_gui')
 
@@ -69,7 +69,7 @@ class Window(Component):
         return bytes(data)
 
     # Manager type annotations (for IDE autocomplete when using get_root_window())
-    zindex_manager: 'ZIndexManager'
+    overlay_stack: 'OverlayStack'
     focus_manager: 'FocusManager'
     animation_manager: 'AnimationManager'
     perf_stats: 'Optional[PerfStats]'
@@ -130,8 +130,8 @@ class Window(Component):
             icon_path=icon_path,
         )
         
-        # ✅ 初始化Z轴管理器
-        self.zindex_manager = ZIndexManager()
+        # 初始化浮层栈
+        self.overlay_stack = OverlayStack()
         
         # ✅ 初始化焦点管理器
         self.focus_manager = FocusManager(window=self)
@@ -471,81 +471,36 @@ class Window(Component):
         return self.wm.get_cursor_position()
 
     def add_child(self, child: Component):
-        """
-        添加子组件并自动注册到Z轴管理器
-        
-        Args:
-            child: 要添加的子组件
-        """
+        """添加子组件"""
         super().add_child(child)
-        
-        if hasattr(child, 'zindex_manager'):
-            self.zindex_manager.register_component(child)
-        elif getattr(child, 'z_index', None) is not None:
-            self.zindex_manager.register_component(child, z_index=child.z_index)
-    
+
     def remove_child(self, child: Component):
-        """
-        移除子组件并从Z轴管理器中注销
-        
-        Args:
-            child: 要移除的子组件
-        """
-        # 从Z轴管理器中注销
-        self.zindex_manager.unregister_component(child)
-        
-        # 调用父类的remove_child方法
+        """移除子组件（同时从浮层栈中清理）"""
+        self.overlay_stack.pop(child)
         super().remove_child(child)
 
     def insert_child(self, index: int, child: Component):
-        """
-        在指定位置插入子组件并自动注册到Z轴管理器
-
-        Args:
-            index: 插入位置索引
-            child: 要插入的子组件
-        """
+        """在指定位置插入子组件"""
         super().insert_child(index, child)
 
-        if hasattr(child, 'zindex_manager'):
-            self.zindex_manager.register_component(child)
-        elif getattr(child, 'z_index', None) is not None:
-            self.zindex_manager.register_component(child, z_index=child.z_index)
-
     def remove_child_at(self, index: int) -> Component:
-        """
-        按索引移除子组件并从Z轴管理器中注销
-
-        Args:
-            index: 要移除的子组件的索引
-
-        Returns:
-            被移除的子组件
-        """
+        """按索引移除子组件"""
         child = self._children[index]
-        self.zindex_manager.unregister_component(child)
+        self.overlay_stack.pop(child)
         return super().remove_child_at(index)
 
     def replace_child(self, old_child: Component, new_child: Component):
-        """
-        替换子组件：用 new_child 替换 old_child，同步更新Z轴管理器
-
-        Args:
-            old_child: 要被替换的旧子组件
-            new_child: 要替换上去的新子组件
-        """
-        self.zindex_manager.unregister_component(old_child)
-
-        if hasattr(new_child, 'zindex_manager'):
-            self.zindex_manager.register_component(new_child)
-        elif getattr(new_child, 'z_index', None) is not None:
-            self.zindex_manager.register_component(new_child, z_index=new_child.z_index)
-
+        """替换子组件"""
+        self.overlay_stack.pop(old_child)
         super().replace_child(old_child, new_child)
 
     def find_component_at(self, x: int, y: int) -> Optional['Component']:
         """
-        查找包含指定坐标的子组件（按Z轴顺序，顶层优先）
+        查找包含指定坐标的子组件（Flutter Overlay 风格，顶层优先 + opaque 拦截）
+        
+        核心逻辑：
+        1. 先从 OverlayStack 顶层往下查找，遇到 opaque entry 停止穿透
+        2. 如果 OverlayStack 未命中且无 opaque 拦截，再查找未注册的普通子组件
         
         Args:
             x: X坐标（相对于窗口）
@@ -556,34 +511,39 @@ class Window(Component):
         """
         if not self.visible or not self.contains_point(x, y):
             return None
-        
-        # ✅ Flutter风格：布局已在 _on_paint 中完成，无需在此更新
-        
-        # ✅ 获取按Z轴排序的组件列表
-        sorted_children = self.zindex_manager.get_sorted_components()
-        
-        # 找出未注册到Z轴的可见组件
+
+        # Flutter Overlay 风格：先从 OverlayStack 顶层查找
+        overlay_result = self.overlay_stack.find_component_at(
+            x, y,
+            lambda comp, cx, cy: comp.find_component_at(cx - comp.offset_x, cy - comp.offset_y)
+        )
+        if overlay_result is not None:
+            return overlay_result
+
+        # 检查是否有 opaque entry 拦截
+        has_opaque_blocking = any(
+            entry.opaque and getattr(entry.component, 'visible', True)
+            for entry in self.overlay_stack.entries
+        )
+        if has_opaque_blocking:
+            return None
+
+        # 查找未注册到 OverlayStack 的普通子组件
+        overlay_components = set(self.overlay_stack.get_render_list())
         unregistered_children = [
-            child for child in self.all_children 
-            if child.visible and child not in self.zindex_manager._component_layers
+            child for child in self.all_children
+            if child.visible and child not in overlay_components
         ]
-        
-        # 合并：未注册的组件（基础层级）+ 已注册的组件（按Z-Index排序）
-        render_list = unregistered_children + sorted_children
-        
-        # 从后往前遍历（顶层优先）
-        for child in reversed(render_list):
+
+        for child in reversed(unregistered_children):
             if not child.visible:
                 continue
-            
-            # 转换坐标到子组件的局部坐标系
             child_x = x - child.offset_x
             child_y = y - child.offset_y
             result = child.find_component_at(child_x, child_y)
             if result:
                 return result
-        
-        # 如果没有子组件匹配，返回自己
+
         return self
     
     def _register_all_events(self, window_manager):
@@ -1507,12 +1467,14 @@ class Window(Component):
                     timings['layout'] = 0.0
                 
                 t0 = time.perf_counter()
-                sorted_children = self.zindex_manager.get_sorted_components()
+                # Flutter Overlay 风格：渲染顺序 = 普通子组件 + OverlayStack 栈顺序
+                overlay_components = set(self.overlay_stack.get_render_list())
                 unregistered_children = [
-                    child for child in self._children 
-                    if child.visible and child not in self.zindex_manager._component_layers
+                    child for child in self._children
+                    if child.visible and child not in overlay_components
                 ]
-                render_list = unregistered_children + sorted_children
+                overlay_render_list = self.overlay_stack.get_render_list()
+                render_list = unregistered_children + overlay_render_list
                 
                 render_count = 0
                 render_times = {}
@@ -1624,11 +1586,11 @@ class Window(Component):
         # ✅ 清理性能统计
         if hasattr(self, 'perf_stats'):
             self.perf_stats.reset()
-        
-        # ✅ 清理Z轴管理器
-        if hasattr(self, 'zindex_manager'):
-            self.zindex_manager.clear()
-        
+
+        # 清理浮层栈
+        if hasattr(self, 'overlay_stack'):
+            self.overlay_stack.clear()
+
         # ✅ 清理双缓冲资源
         if self._renderer is not None and self.hwnd:
             self._renderer.cleanup(self.hwnd)

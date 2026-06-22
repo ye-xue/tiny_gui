@@ -1,0 +1,353 @@
+"""
+Overlay 栈 - Flutter 风格的浮层管理系统
+
+核心思想：
+- 所有浮层（Modal、Tooltip、Popover、Dropdown 等）通过 OverlayEntry 注册到 OverlayStack
+- 栈顺序决定渲染层级：后入栈的在上面
+- opaque 标志控制事件穿透：opaque=True 的 entry 阻止事件到达下层
+
+与 Flutter Overlay 的对应关系：
+- OverlayEntry ≈ Flutter 的 OverlayEntry（component + opaque + maintainState）
+- OverlayStack ≈ Flutter 的 Overlay（管理 OverlayEntry 列表）
+"""
+
+from typing import List, Optional, Dict
+
+
+class OverlayEntry:
+    """
+    浮层条目 - 描述一个浮层组件及其行为
+
+    对应 Flutter 的 OverlayEntry，每个浮层对应一个 entry。
+
+    Attributes:
+        component: 浮层组件
+        opaque: 是否不透明（True = 阻止事件穿透到下层）
+        layer_name: 语义层级名称（映射到默认 opaque 值）
+    """
+
+    # 语义层级名称到默认 opaque 的映射
+    LAYER_OPAQUE_DEFAULTS: Dict[str, bool] = {
+        'base': False,
+        'dropdown': False,
+        'sticky': False,
+        'fixed': False,
+        'modal': True,
+        'popover': False,
+        'tooltip': False,
+        'notification': False,
+        'loading': True,
+        'message': False,
+        'fullscreen': True,
+    }
+
+    def __init__(
+        self,
+        component,
+        opaque: bool = None,
+        layer_name: str = None,
+    ):
+        """
+        Args:
+            component: 浮层组件
+            opaque: 是否不透明（None 时根据 layer_name 推断，无 layer_name 则 False）
+            layer_name: 语义层级名称
+        """
+        self.component = component
+        self.layer_name = layer_name
+
+        # 推断 opaque 默认值
+        if opaque is not None:
+            self.opaque = opaque
+        elif layer_name is not None:
+            self.opaque = self.LAYER_OPAQUE_DEFAULTS.get(layer_name, False)
+        else:
+            self.opaque = False
+
+        self._stack: Optional['OverlayStack'] = None
+
+    @property
+    def mounted(self) -> bool:
+        """是否已挂载到 OverlayStack"""
+        return self._stack is not None
+
+    def remove(self):
+        """从 OverlayStack 中移除自身"""
+        if self._stack is not None:
+            self._stack.remove(self)
+        else:
+            raise RuntimeError(
+                f"OverlayEntry({self.component}) is not mounted, cannot remove"
+            )
+
+    def __repr__(self):
+        comp_name = type(self.component).__name__ if self.component else 'None'
+        return (
+            f"OverlayEntry(component={comp_name}, opaque={self.opaque}, "
+            f"layer_name={self.layer_name!r})"
+        )
+
+
+class OverlayStack:
+    """
+    浮层栈 - 管理所有浮层的渲染顺序和事件穿透
+
+    对应 Flutter 的 Overlay，维护一个 OverlayEntry 列表。
+    列表顺序即为渲染顺序（先渲染的在下面，后渲染的在上面）。
+
+    核心规则：
+    1. 渲染顺序 = 列表顺序（index 0 最底层，index -1 最顶层）
+    2. 事件命中从顶层开始，遇到 opaque=True 的 entry 停止穿透
+    3. insert 默认追加到栈顶（最上层），也可指定位置
+    """
+
+    def __init__(self):
+        self._entries: List[OverlayEntry] = []
+
+    def insert(self, entry: OverlayEntry, index: int = None):
+        """
+        插入浮层条目到栈中
+
+        Args:
+            entry: 要插入的 OverlayEntry
+            index: 插入位置（None 追加到栈顶）
+        """
+        if entry._stack is not None and entry._stack is not self:
+            raise RuntimeError(
+                f"OverlayEntry is already mounted to another stack"
+            )
+
+        # 如果已在本栈中，先移除再重新插入（避免重复）
+        if entry._stack is self:
+            self._entries.remove(entry)
+
+        if index is not None:
+            self._entries.insert(index, entry)
+        else:
+            self._entries.append(entry)
+
+        entry._stack = self
+
+    def insert_above(self, entry: OverlayEntry, below_entry: OverlayEntry):
+        """将 entry 插入到 below_entry 的上方"""
+        idx = self._entries.index(below_entry)
+        self._entries.insert(idx + 1, entry)
+        entry._stack = self
+
+    def insert_below(self, entry: OverlayEntry, above_entry: OverlayEntry):
+        """将 entry 插入到 above_entry 的下方"""
+        idx = self._entries.index(above_entry)
+        self._entries.insert(idx, entry)
+        entry._stack = self
+
+    def remove(self, entry: OverlayEntry):
+        """
+        移除浮层条目
+
+        Args:
+            entry: 要移除的 OverlayEntry
+        """
+        if entry in self._entries:
+            self._entries.remove(entry)
+            entry._stack = None
+        else:
+            raise RuntimeError(
+                f"OverlayEntry({entry}) not found in this stack"
+            )
+
+    def remove_component(self, component):
+        """
+        通过组件对象移除浮层条目
+
+        Args:
+            component: 要移除的组件
+        """
+        for entry in self._entries:
+            if entry.component is component:
+                self.remove(entry)
+                return
+        raise RuntimeError(
+            f"Component {component} not found in overlay stack"
+        )
+
+    def get_entry(self, component) -> Optional[OverlayEntry]:
+        """获取组件对应的 OverlayEntry"""
+        for entry in self._entries:
+            if entry.component is component:
+                return entry
+        return None
+
+    def get_render_list(self) -> List:
+        """
+        获取按渲染顺序排列的组件列表（从底到顶）
+
+        Returns:
+            组件列表，顺序为渲染顺序
+        """
+        return [entry.component for entry in self._entries]
+
+    def hit_test(self, x: float, y: float, component_hit_test_fn) -> Optional:
+        """
+        从顶层到底层进行事件命中测试，遇到 opaque entry 停止穿透
+
+        Args:
+            x: 窗口 X 坐标
+            y: 窗口 Y 坐标
+            component_hit_test_fn: 组件命中测试函数 (component, x, y) -> bool
+
+        Returns:
+            命中的组件，或 None
+        """
+        # 从顶层到底层遍历
+        for entry in reversed(self._entries):
+            comp = entry.component
+            if not getattr(comp, 'visible', True):
+                continue
+
+            # 检查组件是否命中
+            if component_hit_test_fn(comp, x, y):
+                return comp
+
+            # opaque entry 未命中时，阻止继续穿透
+            if entry.opaque:
+                return None
+
+        return None
+
+    def find_component_at(self, x: float, y: float, component_find_fn) -> Optional:
+        """
+        从顶层到底层查找包含坐标的组件，遇到 opaque entry 停止穿透
+
+        Args:
+            x: 窗口 X 坐标
+            y: 窗口 Y 坐标
+            component_find_fn: 组件查找函数 (component, x, y) -> component or None
+
+        Returns:
+            找到的组件，或 None
+        """
+        for entry in reversed(self._entries):
+            comp = entry.component
+            if not getattr(comp, 'visible', True):
+                continue
+
+            result = component_find_fn(comp, x, y)
+            if result is not None:
+                return result
+
+            # opaque entry 未命中时，阻止继续穿透到下层
+            if entry.opaque:
+                return None
+
+        return None
+
+    def is_blocked_by_opaque(self, component) -> bool:
+        """
+        检查组件是否被上层的 opaque entry 遮挡
+
+        用于焦点管理：如果组件被 opaque entry 遮挡，不应获得焦点。
+
+        Args:
+            component: 要检查的组件
+
+        Returns:
+            True = 被遮挡，不应获得焦点/事件
+        """
+        entry = self.get_entry(component)
+        if entry is None:
+            # 不在栈中的组件，检查是否有 opaque entry 存在
+            return any(e.opaque for e in self._entries)
+
+        # 检查该 entry 之上是否有 opaque entry
+        idx = self._entries.index(entry)
+        for i in range(idx + 1, len(self._entries)):
+            if self._entries[i].opaque and getattr(self._entries[i].component, 'visible', True):
+                return True
+
+        return False
+
+    def move_to_front(self, component):
+        """将组件移到栈顶"""
+        entry = self.get_entry(component)
+        if entry is not None:
+            self._entries.remove(entry)
+            self._entries.append(entry)
+
+    def move_to_back(self, component):
+        """将组件移到栈底"""
+        entry = self.get_entry(component)
+        if entry is not None:
+            self._entries.remove(entry)
+            self._entries.insert(0, entry)
+
+    def reorder(self, component, new_index: int):
+        """将组件移到指定位置"""
+        entry = self.get_entry(component)
+        if entry is not None:
+            self._entries.remove(entry)
+            self._entries.insert(new_index, entry)
+
+    def push(
+        self,
+        component,
+        *,
+        layer_name: str = None,
+        opaque: bool = None,
+        index: int = None,
+    ):
+        """
+        将组件推入浮层栈（便捷方法）
+
+        如果组件已在栈中，先移除旧 entry 再插入新 entry。
+
+        Args:
+            component: 浮层组件
+            layer_name: 语义层级名称（modal / tooltip / popover 等）
+            opaque: 是否不透明（None 时根据 layer_name 推断）
+            index: 插入位置（None 追加到栈顶）
+        """
+        old_entry = self.get_entry(component)
+        if old_entry is not None:
+            self.remove(old_entry)
+
+        entry = OverlayEntry(
+            component=component,
+            opaque=opaque,
+            layer_name=layer_name,
+        )
+        self.insert(entry, index=index)
+
+    def pop(self, component):
+        """
+        从浮层栈中移除组件（便捷方法，不存在时不报错）
+
+        Args:
+            component: 要移除的组件
+        """
+        entry = self.get_entry(component)
+        if entry is not None:
+            self.remove(entry)
+
+    def contains(self, component) -> bool:
+        """检查组件是否在浮层栈中"""
+        return self.get_entry(component) is not None
+
+    def clear(self):
+        """清空所有浮层"""
+        for entry in self._entries:
+            entry._stack = None
+        self._entries.clear()
+
+    @property
+    def entry_count(self) -> int:
+        """浮层条目数量"""
+        return len(self._entries)
+
+    @property
+    def entries(self) -> List[OverlayEntry]:
+        """获取所有浮层条目（只读副本）"""
+        return self._entries.copy()
+
+    def __repr__(self):
+        entries_str = ', '.join(repr(e) for e in self._entries)
+        return f"OverlayStack([{entries_str}])"

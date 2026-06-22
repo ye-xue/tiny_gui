@@ -8,7 +8,7 @@ from .reactive import create_signal, create_computed, create_effect, batch, untr
 from .binding import bind
 from .router import Router, RouteConfig, RouteRecord
 from .focus_manager import FocusManager
-from .zindex import ZIndexManager
+from .overlay import OverlayEntry, OverlayStack
 from .timer_manager import TimerManager, timer_manager
 from .event_loop import EventLoop, TaskPriority, PriorityTask
 from .animation import (
@@ -53,8 +53,9 @@ __all__ = [
     # 焦点管理
     'FocusManager',
     
-    # Z轴管理
-    'ZIndexManager',
+    # Overlay 浮层栈
+    'OverlayEntry',
+    'OverlayStack',
     
     # 定时器管理
     'TimerManager',

@@ -9,31 +9,26 @@ from tiny_gui.ui.enums import TooltipPosition
 
 
 def create_demo_window():
-    # 手动模式 Tooltip（无 child，auto_max_zindex 确保在最顶层）
+    # 手动模式 Tooltip（无 child，push 自动置于栈顶）
     tooltip_top = Tooltip(
         content="这是一个手动控制的 Tooltip\n支持多行文本",
         position=TooltipPosition.TOP,
-        auto_max_zindex=True,
     )
     tooltip_right = Tooltip(
         content="点击按钮触发，箭头指向按钮中心",
         position=TooltipPosition.RIGHT,
-        auto_max_zindex=True,
     )
     tooltip_bottom = Tooltip(
         content="底部弹出，模拟图表数据点提示",
         position=TooltipPosition.BOTTOM,
-        auto_max_zindex=True,
     )
     tooltip_left = Tooltip(
         content="左侧弹出",
         position=TooltipPosition.LEFT,
-        auto_max_zindex=True,
     )
     tooltip_custom = Tooltip(
         content="自定义位置：箭头指向 (400, 300)\n气泡在 (320, 80)",
         position=TooltipPosition.TOP,
-        auto_max_zindex=True,
     )
 
     def on_show_top(btn):
@@ -180,7 +175,7 @@ def create_demo_window():
 
             Text(text="5  手动模式", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="通过 show/hide 手动控制，支持箭头位置和 auto_max_zindex", type="info", font_size=12),
+            Text(text="通过 show/hide 手动控制，支持箭头位置", type="info", font_size=12),
             SizedBox(height=15),
             make_tooltip_row(btn_top, tooltip_top),
             SizedBox(height=10),
@@ -241,7 +236,7 @@ if __name__ == "__main__":
     print("  2. 长文本提示")
     print("  3. 不同文本类型的提示")
     print("  4. 底部提示示例")
-    print("  5. 手动模式 - show/hide/arrow_target/auto_max_zindex")
+    print("  5. 手动模式 - show/hide/arrow_target")
     print()
     print("=" * 70)
     print()

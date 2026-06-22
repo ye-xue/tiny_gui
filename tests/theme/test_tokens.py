@@ -2,7 +2,7 @@
 
 from tiny_gui.theme.tokens import (
     ColorTokens, TypographyTokens, SpacingTokens,
-    ZIndexTokens, BorderRadiusTokens, SizeTokens,
+    BorderRadiusTokens, SizeTokens,
     DesignTokens
 )
 from tiny_gui.core import Color
@@ -183,21 +183,6 @@ class TestSpacingTokens:
         assert SpacingTokens.SPACING_8 == 32
 
 
-class TestZIndexTokens:
-
-    def test_zindex_values_in_order(self):
-        assert ZIndexTokens.Z_INDEX_BASE == 2000
-        assert ZIndexTokens.Z_INDEX_DROPDOWN == 2100
-        assert ZIndexTokens.Z_INDEX_STICKY == 2200
-        assert ZIndexTokens.Z_INDEX_FIXED == 2300
-        assert ZIndexTokens.Z_INDEX_MODAL == 2400
-        assert ZIndexTokens.Z_INDEX_POPOVER == 2500
-        assert ZIndexTokens.Z_INDEX_TOOLTIP == 2600
-        assert ZIndexTokens.Z_INDEX_NOTIFICATION == 2700
-        assert ZIndexTokens.Z_INDEX_LOADING == 2800
-        assert ZIndexTokens.Z_INDEX_MESSAGE == 2900
-
-
 class TestBorderRadiusTokens:
 
     def test_radius_values(self):
@@ -238,9 +223,6 @@ class TestDesignTokens:
 
     def test_spacing_accessible(self):
         assert DesignTokens.spacing.SPACING_4 == 16
-
-    def test_zindex_accessible(self):
-        assert DesignTokens.z_index.Z_INDEX_BASE == 2000
 
     def test_border_radius_accessible(self):
         assert DesignTokens.border_radius.RADIUS_SM == 4

@@ -334,28 +334,6 @@ class BreakpointTokens:
     BREAKPOINT_LARGE_DESKTOP = BREAKPOINT_XL
 
 
-# ==================== Z-Index 系统 (Z-Index System) ====================
-
-class ZIndexTokens:
-    """
-    Z-Index 令牌 - 定义组件的堆叠顺序
-    
-    Element Plus 使用 2000 作为基础值，每增加一个层级加 100。
-    """
-    
-    Z_INDEX_BASE = 2000         # 基础层级
-    Z_INDEX_DROPDOWN = 2100     # 下拉菜单
-    Z_INDEX_STICKY = 2200       # 吸顶元素
-    Z_INDEX_FIXED = 2300        # 固定定位
-    Z_INDEX_MODAL = 2400        # 模态框
-    Z_INDEX_POPOVER = 2500      # 气泡卡片
-    Z_INDEX_TOOLTIP = 2600      # 文字提示
-    Z_INDEX_NOTIFICATION = 2700 # 通知
-    Z_INDEX_LOADING = 2800      # 加载遮罩
-    Z_INDEX_MESSAGE = 2900      # 消息提示
-    Z_INDEX_FULLSCREEN = 3000   # 全屏显示
-
-
 # ==================== 尺寸系统 (Size System) ====================
 
 class SizeTokens:
@@ -767,34 +745,6 @@ class SizeAccessor:
     def BADGE_DOT_SIZE(self) -> int: return SizeTokens.BADGE_DOT_SIZE
 
 
-class ZIndexAccessor:
-    """Z轴层级访问器 - 显式声明所有属性"""
-    pass
-    
-    @property
-    def Z_INDEX_BASE(self) -> int: return ZIndexTokens.Z_INDEX_BASE
-    @property
-    def Z_INDEX_DROPDOWN(self) -> int: return ZIndexTokens.Z_INDEX_DROPDOWN
-    @property
-    def Z_INDEX_STICKY(self) -> int: return ZIndexTokens.Z_INDEX_STICKY
-    @property
-    def Z_INDEX_FIXED(self) -> int: return ZIndexTokens.Z_INDEX_FIXED
-    @property
-    def Z_INDEX_MODAL(self) -> int: return ZIndexTokens.Z_INDEX_MODAL
-    @property
-    def Z_INDEX_POPOVER(self) -> int: return ZIndexTokens.Z_INDEX_POPOVER
-    @property
-    def Z_INDEX_TOOLTIP(self) -> int: return ZIndexTokens.Z_INDEX_TOOLTIP
-    @property
-    def Z_INDEX_NOTIFICATION(self) -> int: return ZIndexTokens.Z_INDEX_NOTIFICATION
-    @property
-    def Z_INDEX_LOADING(self) -> int: return ZIndexTokens.Z_INDEX_LOADING
-    @property
-    def Z_INDEX_MESSAGE(self) -> int: return ZIndexTokens.Z_INDEX_MESSAGE
-    @property
-    def Z_INDEX_FULLSCREEN(self) -> int: return ZIndexTokens.Z_INDEX_FULLSCREEN
-
-
 class ShadowAccessor:
     """阴影系统访问器 - 显式声明所有属性"""
     pass
@@ -914,7 +864,6 @@ class DesignTokens:
     spacing = SpacingAccessor()  # 间距系统
     border_radius = BorderRadiusAccessor()  # 圆角系统
     size = SizeAccessor()  # 尺寸系统
-    z_index = ZIndexAccessor()  # Z轴层级
     shadow = ShadowAccessor()  # 阴影系统
     animation = AnimationAccessor()  # 动画系统
     breakpoint = BreakpointAccessor()  # 断点系统

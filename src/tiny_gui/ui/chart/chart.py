@@ -365,7 +365,7 @@ class Chart(Component):
         self._tooltip_y = 0
         self._tooltip_visible = False
 
-        self._chart_tooltip = Tooltip(auto_max_zindex=True)
+        self._chart_tooltip = Tooltip()
         self._chart_tooltip.parent = self
 
         self._cached_points = {}

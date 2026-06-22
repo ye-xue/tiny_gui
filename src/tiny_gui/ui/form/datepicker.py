@@ -136,7 +136,7 @@ class DatePicker(Component):
             self._ensure_overlay()
             root = self.get_root_window()
             if root:
-                root.zindex_manager.register_component(self._overlay, layer_name='popover')
+                root.overlay_stack.push(self._overlay, layer_name='popover')
             self.request_repaint()
 
     def _hide_panel(self):
@@ -145,7 +145,7 @@ class DatePicker(Component):
             self._hovered_cell = None
             root = self.get_root_window()
             if root and hasattr(self, '_overlay'):
-                root.zindex_manager.unregister_component(self._overlay)
+                root.overlay_stack.pop(self._overlay)
             self.request_repaint()
 
     def _handle_mouse_enter(self, event):

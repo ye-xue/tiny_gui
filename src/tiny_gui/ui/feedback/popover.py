@@ -160,7 +160,7 @@ class Popover(Component):
             if root:
                 if not hasattr(self, '_overlay'):
                     self._overlay = _PopoverOverlay(self)
-                root.zindex_manager.register_component(self._overlay, layer_name='popover')
+                root.overlay_stack.push(self._overlay, layer_name='popover')
             if self._on_show:
                 self._on_show()
             self.request_repaint()
@@ -170,7 +170,7 @@ class Popover(Component):
             self._popover_visible = False
             root = self.get_root_window()
             if root and hasattr(self, '_overlay'):
-                root.zindex_manager.unregister_component(self._overlay)
+                root.overlay_stack.pop(self._overlay)
             if self._on_hide:
                 self._on_hide()
             self.request_repaint()

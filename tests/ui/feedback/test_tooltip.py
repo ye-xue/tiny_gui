@@ -24,14 +24,6 @@ class TestTooltip:
         assert w >= 0
         assert h >= 0
 
-    def test_auto_max_zindex_default(self):
-        t = Tooltip(content="提示")
-        assert t._auto_max_zindex is False
-
-    def test_auto_max_zindex_enabled(self):
-        t = Tooltip(content="提示", auto_max_zindex=True)
-        assert t._auto_max_zindex is True
-
     def test_show_hide(self):
         t = Tooltip(content="提示")
         assert t._visible_tooltip is False

@@ -720,7 +720,7 @@ class Select(Component):
         self._ensure_overlay()
         root = self.get_root_window()
         if root:
-            root.zindex_manager.register_component(self._overlay, layer_name='dropdown')
+            root.overlay_stack.push(self._overlay, layer_name='dropdown')
 
         if self._filterable and self._filter_input:
             self._filter_input.text = ""
@@ -743,7 +743,7 @@ class Select(Component):
 
         root = self.get_root_window()
         if root and hasattr(self, '_overlay'):
-            root.zindex_manager.unregister_component(self._overlay)
+            root.overlay_stack.pop(self._overlay)
 
         if self._filter_input:
             self._filter_input.set_focus(False)

@@ -96,7 +96,6 @@ def test_component_defaults():
     assert c.children == []
     assert c.parent is None
     assert c.key is None
-    assert c.z_index is None
 
 
 def test_component_with_id():
@@ -138,17 +137,6 @@ def test_component_enabled_setter():
     c = SimpleComponent()
     c.enabled = False
     assert c.enabled is False
-
-
-def test_component_z_index_default_none():
-    c = SimpleComponent()
-    assert c.z_index is None
-
-
-def test_component_z_index_setter():
-    c = SimpleComponent()
-    c.z_index = 100
-    assert c.z_index == 100
 
 
 # ==================== Children Management ====================

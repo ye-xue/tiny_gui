@@ -90,7 +90,6 @@ class Tooltip(Component):
         text_color: str = None,
         font_size: int = DEFAULT_FONT_SIZE,
         padding: int = DEFAULT_PADDING,
-        auto_max_zindex: bool = False,
         **kwargs
     ):
         """
@@ -103,7 +102,6 @@ class Tooltip(Component):
             text_color: 提示文字颜色，None 使用默认值
             font_size: 字体大小
             padding: 内边距
-            auto_max_zindex: 是否自动获取当前最大 z-index + 1 注册（确保在最顶层）
         """
         super().__init__(**kwargs)
 
@@ -127,7 +125,6 @@ class Tooltip(Component):
         self._overlay = None
         self._arrow_target_x = None
         self._arrow_target_y = None
-        self._auto_max_zindex = auto_max_zindex
 
         if self._child:
             self._child.parent = self
@@ -202,11 +199,7 @@ class Tooltip(Component):
                 if self._overlay is None:
                     self._overlay = _TooltipOverlay(self)
 
-                if self._auto_max_zindex:
-                    max_z = root.zindex_manager.get_max_zindex()
-                    root.zindex_manager.register_component(self._overlay, z_index=max_z + 1)
-                else:
-                    root.zindex_manager.register_component(self._overlay, layer_name='tooltip')
+                root.overlay_stack.push(self._overlay, layer_name='tooltip')
 
         self.request_repaint()
 
@@ -221,7 +214,7 @@ class Tooltip(Component):
 
         root = self.get_root_window()
         if root and self._overlay is not None:
-            root.zindex_manager.unregister_component(self._overlay)
+            root.overlay_stack.pop(self._overlay)
 
         self.request_repaint()
 
@@ -232,7 +225,7 @@ class Tooltip(Component):
         if self._overlay is not None:
             root = self.get_root_window()
             if root:
-                root.zindex_manager.unregister_component(self._overlay)
+                root.overlay_stack.pop(self._overlay)
             self._overlay = None
         super().unmount()
 

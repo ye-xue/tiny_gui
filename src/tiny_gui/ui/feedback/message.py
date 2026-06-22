@@ -77,15 +77,15 @@ class Message(Component):
         self.position = position
 
     def on_mount(self):
-        """挂载时注册到 Window 的 ZIndexManager。"""
+        """挂载时注册到 Window 的 OverlayStack。"""
         super().on_mount()
         if (root := self.get_root_window()) is not None:
-            root.zindex_manager.register_component(self, layer_name='message')
+            root.overlay_stack.push(self, layer_name='message')
 
     def on_unmount(self):
-        """卸载时从 Window 的 ZIndexManager 注销。"""
+        """卸载时从 Window 的 OverlayStack 注销。"""
         if (root := self.get_root_window()) is not None:
-            root.zindex_manager.unregister_component(self)
+            root.overlay_stack.pop(self)
         super().on_unmount()
     
     @property
