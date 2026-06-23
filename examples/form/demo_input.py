@@ -129,7 +129,6 @@ def create_demo_window():
                 text=textarea_text,
                 placeholder="请输入多行文本...\n支持换行输入",
                 input_type='textarea',
-                height=100,
                 on_change=lambda text: print(f"多行文本变化: {text[:50]}...")
             ),
             SizedBox(height=10),
@@ -144,7 +143,6 @@ def create_demo_window():
             Input(
                 text="这是一段非常非常长的文本用来测试自动换行功能，当文本内容超出输入框宽度时会自动折行显示。你可以继续输入更多内容来观察换行效果。",
                 input_type='textarea',
-                height=120,
                 on_change=lambda text: print(f"换行文本变化, 长度: {len(text)}")
             ),
             SizedBox(height=30),
@@ -264,7 +262,6 @@ def create_demo_window():
                     Input(
                         text="禁用的多行文本框\n第二行内容",
                         input_type='textarea',
-                        height=80,
                         enabled=False,
                     ),
                 ]
@@ -313,7 +310,6 @@ def create_demo_window():
             Input(
                 placeholder="请输入备注信息...",
                 input_type='textarea',
-                height=80,
             ),
             
             SizedBox(height=30),

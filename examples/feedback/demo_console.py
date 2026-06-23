@@ -102,16 +102,16 @@ def create_demo_window():
 
             Row(
                 children=[
-                    Button(text="启动自动写入", type="primary", size="small",
+                    Button(text="启动自动写入", type="primary",
                            on_click=lambda: start_auto_write()),
                     SizedBox(width=8),
-                    Button(text="停止自动写入", type="warning", size="small",
+                    Button(text="停止自动写入", type="warning",
                            on_click=lambda: stop_auto_write()),
                     SizedBox(width=20),
-                    Button(text="清空", type="danger", size="small",
+                    Button(text="清空", type="danger", 
                            on_click=lambda: clear_console()),
                     SizedBox(width=8),
-                    Button(text="滚到底部", type="info", size="small",
+                    Button(text="滚到底部", type="info", 
                            on_click=lambda: scroll_to_end()),
                 ]
             ),
@@ -125,22 +125,22 @@ def create_demo_window():
 
             Row(
                 children=[
-                    Button(text="SUCCESS", type="success", size="small",
+                    Button(text="SUCCESS", type="success",
                            on_click=lambda: write_success_log()),
                     SizedBox(width=6),
-                    Button(text="WARNING", type="warning", size="small",
+                    Button(text="WARNING", type="warning", 
                            on_click=lambda: write_warning_log()),
                     SizedBox(width=6),
-                    Button(text="ERROR", type="danger", size="small",
+                    Button(text="ERROR", type="danger", 
                            on_click=lambda: write_error_log()),
                     SizedBox(width=6),
-                    Button(text="INFO", type="info", size="small",
+                    Button(text="INFO", type="info",
                            on_click=lambda: write_info_log()),
                     SizedBox(width=6),
-                    Button(text="PRIMARY", type="primary", size="small",
+                    Button(text="PRIMARY", type="primary",
                            on_click=lambda: write_primary_log()),
                     SizedBox(width=6),
-                    Button(text="自定义颜色", type="default", size="small",
+                    Button(text="自定义颜色", type="default",
                            on_click=lambda: write_custom_color_log()),
                 ]
             ),
@@ -148,7 +148,7 @@ def create_demo_window():
 
             Row(
                 children=[
-                    Button(text="批量写入多条日志", type="primary", size="small",
+                    Button(text="批量写入多条日志", type="primary", 
                            on_click=lambda: write_mixed_batch()),
                 ]
             ),

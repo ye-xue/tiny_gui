@@ -76,7 +76,6 @@ def create_demo_window():
             ],
             spacing=0,
         ),
-        width=300,
         on_close=lambda: print("窄抽屉已关闭"),
     )
 
