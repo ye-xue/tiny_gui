@@ -64,9 +64,9 @@ _EMOJI_TRUE = [
 ]
 
 _EMOJI_FALSE = [
-    (ord('A'), "ASCII 'A'"),
-    (ord('0'), "ASCII '0'"),
-    (ord(' '), "ASCII space"),
+    (ord("A"), "ASCII 'A'"),
+    (ord("0"), "ASCII '0'"),
+    (ord(" "), "ASCII space"),
     (0x4E2D, "CJK 中"),
     (0x597D, "CJK 好"),
     (0xFE0F, "Variation Selector FE0F"),
@@ -89,7 +89,6 @@ _EMOJI_FALSE = [
 
 
 class TestIsEmojiBase:
-
     @pytest.mark.parametrize("cp,desc", _EMOJI_TRUE, ids=[d for _, d in _EMOJI_TRUE])
     def test_emoji_base_true(self, cp, desc):
         assert is_emoji_base(cp) is True
@@ -101,8 +100,8 @@ class TestIsEmojiBase:
 
 # ==================== split_into_clusters ====================
 
-class TestSplitIntoClusters:
 
+class TestSplitIntoClusters:
     # --- 基础 ---
 
     def test_empty_text(self):
@@ -110,186 +109,186 @@ class TestSplitIntoClusters:
 
     def test_single_ascii_char(self):
         result = split_into_clusters("A")
-        assert result == [('text', 'A')]
+        assert result == [("text", "A")]
 
     def test_pure_ascii(self):
         # 每个普通字符独立成簇
         result = split_into_clusters("Hello")
         assert len(result) == 5
-        assert all(t == 'text' for t, _ in result)
+        assert all(t == "text" for t, _ in result)
         assert "".join(s for _, s in result) == "Hello"
 
     def test_pure_cjk(self):
         # 每个普通字符独立成簇
         result = split_into_clusters("你好世界")
         assert len(result) == 4
-        assert all(t == 'text' for t, _ in result)
+        assert all(t == "text" for t, _ in result)
         assert "".join(s for _, s in result) == "你好世界"
 
     def test_mixed_text_no_emoji(self):
         result = split_into_clusters("Hello你好")
-        assert all(t == 'text' for t, _ in result)
+        assert all(t == "text" for t, _ in result)
         assert "".join(s for _, s in result) == "Hello你好"
 
     # --- Keycap 序列 ---
 
     def test_keycap_1(self):
         # 1️⃣ = '1' + FE0F + 20E3
-        text = "1\uFE0F\u20E3"
+        text = "1\ufe0f\u20e3"
         result = split_into_clusters(text)
         assert len(result) == 1
-        assert result[0] == ('emoji', text)
+        assert result[0] == ("emoji", text)
 
     def test_keycap_hash(self):
         # #️⃣ = '#' + FE0F + 20E3
-        text = "#\uFE0F\u20E3"
+        text = "#\ufe0f\u20e3"
         result = split_into_clusters(text)
         assert len(result) == 1
-        assert result[0] == ('emoji', text)
+        assert result[0] == ("emoji", text)
 
     def test_keycap_asterisk(self):
         # *️⃣ = '*' + FE0F + 20E3
-        text = "*\uFE0F\u20E3"
+        text = "*\ufe0f\u20e3"
         result = split_into_clusters(text)
         assert len(result) == 1
-        assert result[0] == ('emoji', text)
+        assert result[0] == ("emoji", text)
 
     def test_keycap_without_fe0f(self):
         # 1 + 20E3 (无 FE0F)
-        text = "1\u20E3"
+        text = "1\u20e3"
         result = split_into_clusters(text)
         assert len(result) == 1
-        assert result[0] == ('emoji', text)
+        assert result[0] == ("emoji", text)
 
     def test_keycap_with_surrounding_text(self):
         # "A1️⃣B" → [('text','A'), ('emoji','1️⃣'), ('text','B')]
-        keycap = "1\uFE0F\u20E3"
+        keycap = "1\ufe0f\u20e3"
         text = f"A{keycap}B"
         result = split_into_clusters(text)
-        assert result == [('text', 'A'), ('emoji', keycap), ('text', 'B')]
+        assert result == [("text", "A"), ("emoji", keycap), ("text", "B")]
 
     def test_keycap_0_to_9(self):
         for d in "0123456789":
-            keycap = d + "\uFE0F\u20E3"
+            keycap = d + "\ufe0f\u20e3"
             result = split_into_clusters(keycap)
             assert len(result) == 1, f"Keycap {d}️⃣ should be one cluster"
-            assert result[0][0] == 'emoji'
+            assert result[0][0] == "emoji"
 
     # --- Flag 序列 ---
 
     def test_flag_china(self):
         # 🇨🇳 = regional_indicator_C + regional_indicator_N
-        text = "\U0001F1E8\U0001F1F3"
+        text = "\U0001f1e8\U0001f1f3"
         result = split_into_clusters(text)
         assert len(result) == 1
-        assert result[0] == ('emoji', text)
+        assert result[0] == ("emoji", text)
 
     def test_flag_us(self):
-        text = "\U0001F1FA\U0001F1F8"
+        text = "\U0001f1fa\U0001f1f8"
         result = split_into_clusters(text)
         assert len(result) == 1
-        assert result[0] == ('emoji', text)
+        assert result[0] == ("emoji", text)
 
     def test_single_regional_indicator(self):
-        text = "\U0001F1E8"
+        text = "\U0001f1e8"
         result = split_into_clusters(text)
         assert len(result) == 1
-        assert result[0][0] == 'emoji'
+        assert result[0][0] == "emoji"
 
     # --- 变体选择符 ---
 
     def test_emoji_with_fe0f(self):
         # ❤️ = ❤ + FE0F
-        text = "\u2764\uFE0F"
+        text = "\u2764\ufe0f"
         result = split_into_clusters(text)
         assert len(result) == 1
-        assert result[0] == ('emoji', text)
+        assert result[0] == ("emoji", text)
 
     def test_emoji_base_alone(self):
         # ❤ without FE0F is still an emoji
         text = "\u2764"
         result = split_into_clusters(text)
         assert len(result) == 1
-        assert result[0][0] == 'emoji'
+        assert result[0][0] == "emoji"
 
     # --- 肤色修饰 ---
 
     def test_skin_tone_modifier(self):
         # 👋🏻 = 👋 + FE0F + skin_tone_light
-        text = "\U0001F44B\uFE0F\U0001F3FB"
+        text = "\U0001f44b\ufe0f\U0001f3fb"
         result = split_into_clusters(text)
         assert len(result) == 1
-        assert result[0] == ('emoji', text)
+        assert result[0] == ("emoji", text)
 
     def test_skin_tone_without_fe0f(self):
         # 👋 + skin_tone (no FE0F)
-        text = "\U0001F44B\U0001F3FB"
+        text = "\U0001f44b\U0001f3fb"
         result = split_into_clusters(text)
         assert len(result) == 1
-        assert result[0][0] == 'emoji'
+        assert result[0][0] == "emoji"
 
     # --- ZWJ 序列 ---
 
     def test_zwj_family(self):
         # 👨‍👩‍👧 = 👨 + ZWJ + 👩 + ZWJ + 👧
-        text = "\U0001F468\u200D\U0001F469\u200D\U0001F467"
+        text = "\U0001f468\u200d\U0001f469\u200d\U0001f467"
         result = split_into_clusters(text)
         assert len(result) == 1
-        assert result[0] == ('emoji', text)
+        assert result[0] == ("emoji", text)
 
     def test_zwj_with_skin_tone(self):
         # 👩🏻‍❤️‍👨🏼 = complex ZWJ with skin tones
-        text = "\U0001F469\U0001F3FB\u200D\u2764\uFE0F\u200D\U0001F468\U0001F3FC"
+        text = "\U0001f469\U0001f3fb\u200d\u2764\ufe0f\u200d\U0001f468\U0001f3fc"
         result = split_into_clusters(text)
         assert len(result) == 1
-        assert result[0][0] == 'emoji'
+        assert result[0][0] == "emoji"
 
     # --- 普通字符后跟 FE0F ---
 
     def test_regular_char_with_fe0f(self):
         # A + FE0F → emoji cluster
-        text = "A\uFE0F"
+        text = "A\ufe0f"
         result = split_into_clusters(text)
         assert len(result) == 1
-        assert result[0] == ('emoji', text)
+        assert result[0] == ("emoji", text)
 
     # --- 孤立控制字符 ---
 
     def test_isolated_fe0f(self):
-        result = split_into_clusters("\uFE0F")
+        result = split_into_clusters("\ufe0f")
         assert len(result) == 1
-        assert result[0] == ('text', '\uFE0F')
+        assert result[0] == ("text", "\ufe0f")
 
     def test_isolated_zwj(self):
-        result = split_into_clusters("\u200D")
+        result = split_into_clusters("\u200d")
         assert len(result) == 1
-        assert result[0] == ('text', '\u200D')
+        assert result[0] == ("text", "\u200d")
 
     def test_isolated_combining_keycap(self):
         # U+20E3 在 0x203C-0x3299 范围内，is_emoji_base 返回 True
-        result = split_into_clusters("\u20E3")
+        result = split_into_clusters("\u20e3")
         assert len(result) == 1
-        assert result[0] == ('emoji', '\u20E3')
+        assert result[0] == ("emoji", "\u20e3")
 
     # --- 混合场景 ---
 
     def test_mixed_emoji_and_text(self):
         # "1️⃣你好" → keycap + 每个CJK字符独立成簇
-        keycap = "1\uFE0F\u20E3"
+        keycap = "1\ufe0f\u20e3"
         text = f"{keycap}你好"
         result = split_into_clusters(text)
-        assert result[0] == ('emoji', keycap)
-        assert all(t == 'text' for t, _ in result[1:])
+        assert result[0] == ("emoji", keycap)
+        assert all(t == "text" for t, _ in result[1:])
         assert "".join(s for _, s in result) == text
 
     def test_multiple_emojis_with_text(self):
         # "Hi😀Bye🎉Ok" → 每个普通字符独立成簇
-        text = f"Hi\U0001F600Bye\U0001F389Ok"
+        text = f"Hi\U0001f600Bye\U0001f389Ok"
         result = split_into_clusters(text)
         # 找到 emoji 簇
-        emoji_indices = [i for i, (t, _) in enumerate(result) if t == 'emoji']
-        assert result[emoji_indices[0]] == ('emoji', '\U0001F600')
-        assert result[emoji_indices[1]] == ('emoji', '\U0001F389')
+        emoji_indices = [i for i, (t, _) in enumerate(result) if t == "emoji"]
+        assert result[emoji_indices[0]] == ("emoji", "\U0001f600")
+        assert result[emoji_indices[1]] == ("emoji", "\U0001f389")
         assert "".join(s for _, s in result) == text
 
     def test_reconstruction(self):
@@ -297,11 +296,11 @@ class TestSplitIntoClusters:
         texts = [
             "",
             "Hello",
-            "1\uFE0F\u20E3",
-            "\U0001F1E8\U0001F1F3",
-            "\U0001F468\u200D\U0001F469\u200D\U0001F467",
-            f"测试1\uFE0F\u20E3emoji\U0001F600结束",
-            "A\uFE0FB",
+            "1\ufe0f\u20e3",
+            "\U0001f1e8\U0001f1f3",
+            "\U0001f468\u200d\U0001f469\u200d\U0001f467",
+            f"测试1\ufe0f\u20e3emoji\U0001f600结束",
+            "A\ufe0fB",
         ]
         for text in texts:
             result = split_into_clusters(text)
@@ -311,16 +310,16 @@ class TestSplitIntoClusters:
     def test_demo_text_keycaps(self):
         """测试 demo_text.py 中实际使用的 keycap 序列"""
         for i in range(1, 10):
-            keycap = f"{i}\uFE0F\u20E3"
+            keycap = f"{i}\ufe0f\u20e3"
             result = split_into_clusters(keycap)
             assert len(result) == 1, f"Keycap {keycap} should be one cluster"
-            assert result[0][0] == 'emoji'
+            assert result[0][0] == "emoji"
 
 
 # ==================== get_cluster_boundaries ====================
 
-class TestGetClusterBoundaries:
 
+class TestGetClusterBoundaries:
     def test_empty_text(self):
         assert get_cluster_boundaries("") == (0,)
 
@@ -332,49 +331,49 @@ class TestGetClusterBoundaries:
 
     def test_keycap_emoji(self):
         # "1️⃣" = 3 code points, one cluster
-        text = "1\uFE0F\u20E3"
+        text = "1\ufe0f\u20e3"
         assert get_cluster_boundaries(text) == (0, 3)
 
     def test_keycap_with_text(self):
         # "1️⃣AB" → [0, 3, 4, 5]
-        text = f"1\uFE0F\u20E3AB"
+        text = f"1\ufe0f\u20e3AB"
         assert get_cluster_boundaries(text) == (0, 3, 4, 5)
 
     def test_flag_emoji(self):
         # 🇨🇳 = 2 code points, one cluster
-        text = "\U0001F1E8\U0001F1F3"
+        text = "\U0001f1e8\U0001f1f3"
         assert get_cluster_boundaries(text) == (0, 2)
 
     def test_zwj_sequence(self):
         # 👨‍👩‍👧 = 5 code points, one cluster
-        text = "\U0001F468\u200D\U0001F469\u200D\U0001F467"
+        text = "\U0001f468\u200d\U0001f469\u200d\U0001f467"
         assert get_cluster_boundaries(text) == (0, 5)
 
     def test_mixed_keycap_and_cjk(self):
         # "1️⃣你好" → [0, 3, 4, 5]
-        text = f"1\uFE0F\u20E3你好"
+        text = f"1\ufe0f\u20e3你好"
         assert get_cluster_boundaries(text) == (0, 3, 4, 5)
 
     def test_multiple_emojis(self):
         # "😀😁" → [0, 1, 2]
-        text = "\U0001F600\U0001F601"
+        text = "\U0001f600\U0001f601"
         assert get_cluster_boundaries(text) == (0, 1, 2)
 
     def test_boundaries_always_start_with_zero(self):
-        for text in ["", "A", "1\uFE0F\u20E3", "\U0001F1E8\U0001F1F3你好"]:
+        for text in ["", "A", "1\ufe0f\u20e3", "\U0001f1e8\U0001f1f3你好"]:
             boundaries = get_cluster_boundaries(text)
             assert boundaries[0] == 0
 
     def test_boundaries_end_with_text_length(self):
-        for text in ["", "A", "1\uFE0F\u20E3", "\U0001F1E8\U0001F1F3你好"]:
+        for text in ["", "A", "1\ufe0f\u20e3", "\U0001f1e8\U0001f1f3你好"]:
             boundaries = get_cluster_boundaries(text)
             assert boundaries[-1] == len(text)
 
 
 # ==================== snap_to_cluster_boundary ====================
 
-class TestSnapToClusterBoundary:
 
+class TestSnapToClusterBoundary:
     def test_exact_boundary(self):
         boundaries = [0, 3, 4, 5]
         assert snap_to_cluster_boundary(0, boundaries) == 0
@@ -404,7 +403,7 @@ class TestSnapToClusterBoundary:
 
     def test_keycap_emoji_snap(self):
         # "1️⃣你好" boundaries: [0, 3, 4, 5]
-        text = f"1\uFE0F\u20E3你好"
+        text = f"1\ufe0f\u20e3你好"
         boundaries = get_cluster_boundaries(text)
         # pos=1 (inside keycap) → snap to 0 or 3
         assert snap_to_cluster_boundary(1, boundaries) == 0
@@ -414,8 +413,8 @@ class TestSnapToClusterBoundary:
 
 # ==================== find_prev/next_cluster_boundary ====================
 
-class TestFindPrevClusterBoundary:
 
+class TestFindPrevClusterBoundary:
     def test_at_start(self):
         assert find_prev_cluster_boundary("ABC", 0) == 0
 
@@ -427,12 +426,12 @@ class TestFindPrevClusterBoundary:
 
     def test_inside_keycap(self):
         # "1️⃣A" → cursor at pos 2 (inside keycap) → prev boundary is 0
-        text = f"1\uFE0F\u20E3A"
+        text = f"1\ufe0f\u20e3A"
         assert find_prev_cluster_boundary(text, 2) == 0
 
     def test_after_keycap(self):
         # "1️⃣A" → cursor at pos 3 (after keycap) → prev boundary is 0 (keycap start)
-        text = f"1\uFE0F\u20E3A"
+        text = f"1\ufe0f\u20e3A"
         assert find_prev_cluster_boundary(text, 3) == 0
 
     def test_empty_text(self):
@@ -443,7 +442,6 @@ class TestFindPrevClusterBoundary:
 
 
 class TestFindNextClusterBoundary:
-
     def test_at_end(self):
         assert find_next_cluster_boundary("ABC", 3) == 3
 
@@ -455,12 +453,12 @@ class TestFindNextClusterBoundary:
 
     def test_inside_keycap(self):
         # "A1️⃣B" → cursor at pos 1 (inside keycap) → next boundary is 4
-        text = f"A1\uFE0F\u20E3B"
+        text = f"A1\ufe0f\u20e3B"
         assert find_next_cluster_boundary(text, 1) == 4
 
     def test_before_keycap(self):
         # "1️⃣A" → cursor at pos 0 → next boundary is 3
-        text = f"1\uFE0F\u20E3A"
+        text = f"1\ufe0f\u20e3A"
         assert find_next_cluster_boundary(text, 0) == 3
 
     def test_empty_text(self):
@@ -472,8 +470,8 @@ class TestFindNextClusterBoundary:
 
 # ==================== find_emoji_font ====================
 
-class TestFindEmojiFont:
 
+class TestFindEmojiFont:
     def test_finds_emoji_font_in_chain(self):
         chain = ("Microsoft YaHei", "Segoe UI Emoji", "Arial")
         assert find_emoji_font(chain, "Consolas") == "Segoe UI Emoji"
@@ -507,16 +505,16 @@ class TestFindEmojiFont:
 
     def test_cache_info_available(self):
         """lru_cache 提供 cache_info"""
-        assert hasattr(find_emoji_font, 'cache_info')
+        assert hasattr(find_emoji_font, "cache_info")
 
 
 # ==================== 集成/端到端场景 ====================
 
-class TestIntegrationScenarios:
 
+class TestIntegrationScenarios:
     def test_cursor_navigation_through_keycap(self):
         """模拟光标在 keycap 文本中左右移动"""
-        text = f"A1\uFE0F\u20E3B"
+        text = f"A1\ufe0f\u20e3B"
         # 光标在开头
         pos = 0
         # 右移一个簇 → 跳过 'A'
@@ -537,7 +535,7 @@ class TestIntegrationScenarios:
 
     def test_backspace_deletes_whole_keycap(self):
         """模拟退格删除整个 keycap"""
-        text = f"1\uFE0F\u20E3AB"
+        text = f"1\ufe0f\u20e3AB"
         cursor = 3  # 光标在 keycap 之后
         prev = find_prev_cluster_boundary(text, cursor)
         assert prev == 0
@@ -547,7 +545,7 @@ class TestIntegrationScenarios:
 
     def test_delete_key_deletes_whole_keycap(self):
         """模拟 Delete 删除整个 keycap"""
-        text = f"A1\uFE0F\u20E3B"
+        text = f"A1\ufe0f\u20e3B"
         cursor = 1  # 光标在 keycap 之前
         next_b = find_next_cluster_boundary(text, cursor)
         assert next_b == 4
@@ -557,7 +555,7 @@ class TestIntegrationScenarios:
 
     def test_selection_cannot_split_emoji(self):
         """选择范围不会落在 emoji 中间"""
-        text = f"1\uFE0F\u20E3你好"
+        text = f"1\ufe0f\u20e3你好"
         boundaries = get_cluster_boundaries(text)
         # 模拟点击 pos=1 (keycap 内部)
         start = snap_to_cluster_boundary(1, boundaries)
@@ -568,7 +566,7 @@ class TestIntegrationScenarios:
 
     def test_zwj_sequence_as_single_unit(self):
         """ZWJ 序列作为整体"""
-        text = "\U0001F468\u200D\U0001F469\u200D\U0001F467"
+        text = "\U0001f468\u200d\U0001f469\u200d\U0001f467"
         boundaries = get_cluster_boundaries(text)
         assert boundaries == (0, 5)
         # 光标只能在 0 或 5
@@ -577,7 +575,7 @@ class TestIntegrationScenarios:
 
     def test_flag_as_single_unit(self):
         """Flag 序列作为整体"""
-        text = "\U0001F1E8\U0001F1F3"
+        text = "\U0001f1e8\U0001f1f3"
         boundaries = get_cluster_boundaries(text)
         assert boundaries == (0, 2)
         # pos=1 等距，snap 到较低的 0
@@ -586,11 +584,11 @@ class TestIntegrationScenarios:
     def test_real_world_text(self):
         """真实场景：demo_text.py 中的标题文本"""
         # "1️⃣  基础文本类型"
-        text = f"1\uFE0F\u20E3  基础文本类型"
+        text = f"1\ufe0f\u20e3  基础文本类型"
         result = split_into_clusters(text)
         # 第一个簇是 keycap
-        assert result[0][0] == 'emoji'
-        assert result[0][1] == "1\uFE0F\u20E3"
+        assert result[0][0] == "emoji"
+        assert result[0][1] == "1\ufe0f\u20e3"
         # 拼接还原
         reconstructed = "".join(seg[1] for seg in result)
         assert reconstructed == text
@@ -601,6 +599,7 @@ class TestIntegrationScenarios:
 
 
 # ==================== lru_cache 测试 ====================
+
 
 class TestClusterBoundariesCache:
     """测试 get_cluster_boundaries 的 lru_cache 行为"""
@@ -625,10 +624,11 @@ class TestClusterBoundariesCache:
 
     def test_cache_info_available(self):
         """lru_cache 提供 cache_info"""
-        assert hasattr(get_cluster_boundaries, 'cache_info')
+        assert hasattr(get_cluster_boundaries, "cache_info")
 
 
 # ==================== bisect 替换后的边界测试 ====================
+
 
 class TestBisectEdgeCases:
     """测试 bisect 替换手写二分查找后的边界情况"""

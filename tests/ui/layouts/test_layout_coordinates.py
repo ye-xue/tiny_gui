@@ -11,13 +11,32 @@
 """
 
 from tiny_gui.ui import (
-    Component, BoxConstraints,
-    Column, Row, SizedBox, Container, ListView,
-    Stack, Positioned, Flexible, Expanded, Wrap, Spacer, Center,
-    Padding, Align, GridView,
-    MainAxisAlignment, CrossAxisAlignment, MainAxisSize,
-    StackFit, StackAlignment, WrapAlignment, FlexFit,
-    ContainerAlignment, ScrollDirection,
+    Component,
+    BoxConstraints,
+    Column,
+    Row,
+    SizedBox,
+    Container,
+    ListView,
+    Stack,
+    Positioned,
+    Flexible,
+    Expanded,
+    Wrap,
+    Spacer,
+    Center,
+    Padding,
+    Align,
+    GridView,
+    MainAxisAlignment,
+    CrossAxisAlignment,
+    MainAxisSize,
+    StackFit,
+    StackAlignment,
+    WrapAlignment,
+    FlexFit,
+    ContainerAlignment,
+    ScrollDirection,
 )
 
 
@@ -143,8 +162,7 @@ class TestColumnCoordinates:
     def test_absolute_coordinates_with_offset(self):
         c1 = _FixedChild(100, 30)
         c2 = _FixedChild(80, 40)
-        col = Column(children=[c1, c2], spacing=10, padding=0,
-                     cross_axis_align=CrossAxisAlignment.START)
+        col = Column(children=[c1, c2], spacing=10, padding=0, cross_axis_align=CrossAxisAlignment.START)
         col.layout(BoxConstraints(0, 500, 0, 500))
         col.set_bounds_internal(100, 50, col.width, col.height)
         col.update_absolute_position()

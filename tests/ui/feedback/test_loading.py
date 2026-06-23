@@ -2,7 +2,6 @@
 测试 Spinner 子组件功能
 """
 
-
 from tiny_gui.ui.feedback.loading import Spinner
 from tiny_gui.ui.display.button import Button
 from tiny_gui.platform.events import EventType
@@ -18,10 +17,7 @@ def test_spinner_without_child():
 def test_spinner_with_child():
     """测试 Spinner 包裹子组件"""
     button = Button(text="测试")
-    spinner = Spinner(
-        child=button,
-        loading=False
-    )
+    spinner = Spinner(child=button, loading=False)
 
     assert spinner.child is not None
     assert spinner.child is button
@@ -32,10 +28,7 @@ def test_spinner_with_child():
 def test_spinner_loading_state():
     """测试 loading 状态切换"""
     button = Button(text="测试")
-    spinner = Spinner(
-        child=button,
-        loading=False
-    )
+    spinner = Spinner(child=button, loading=False)
 
     assert spinner.loading is False
 
@@ -49,11 +42,7 @@ def test_spinner_loading_state():
 def test_spinner_overlay_opacity():
     """测试遮罩透明度设置"""
     button = Button(text="测试")
-    spinner = Spinner(
-        child=button,
-        loading=True,
-        overlay_opacity=0.7
-    )
+    spinner = Spinner(child=button, loading=True, overlay_opacity=0.7)
 
     assert spinner._overlay_opacity == 0.7
 

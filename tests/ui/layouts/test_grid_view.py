@@ -19,9 +19,15 @@ GridView 网格布局组件独立测试
 import pytest
 
 from tiny_gui.ui import (
-    Component, BoxConstraints, GridView,
-    CrossAxisAlignment, MainAxisAlignment,
-    Container, Column, Text, SizedBox,
+    Component,
+    BoxConstraints,
+    GridView,
+    CrossAxisAlignment,
+    MainAxisAlignment,
+    Container,
+    Column,
+    Text,
+    SizedBox,
 )
 
 
@@ -197,16 +203,16 @@ class TestGridViewCrossAxisAlignment:
     def test_cross_align_center(self):
         c1 = _FixedChild(100, 30)
         c2 = _FixedChild(100, 80)
-        gv = GridView(children=[c1, c2], columns=2, cross_axis_align=CrossAxisAlignment.CENTER,
-                      spacing=0, run_spacing=0)
+        gv = GridView(
+            children=[c1, c2], columns=2, cross_axis_align=CrossAxisAlignment.CENTER, spacing=0, run_spacing=0
+        )
         gv.layout(BoxConstraints(0, 400, 0, 500))
         assert c1.offset_y == (80 - 30) // 2
 
     def test_cross_align_end(self):
         c1 = _FixedChild(100, 30)
         c2 = _FixedChild(100, 80)
-        gv = GridView(children=[c1, c2], columns=2, cross_axis_align=CrossAxisAlignment.END,
-                      spacing=0, run_spacing=0)
+        gv = GridView(children=[c1, c2], columns=2, cross_axis_align=CrossAxisAlignment.END, spacing=0, run_spacing=0)
         gv.layout(BoxConstraints(0, 400, 0, 500))
         assert c1.offset_y == 80 - 30
 
@@ -250,7 +256,7 @@ class TestGridViewEdgeCases:
     def test_infinite_constraints(self):
         c1 = _FixedChild(100, 50)
         gv = GridView(children=[c1], columns=2, spacing=0, run_spacing=0)
-        gv.layout(BoxConstraints(0, float('inf'), 0, float('inf')))
+        gv.layout(BoxConstraints(0, float("inf"), 0, float("inf")))
         assert c1.offset_x >= 0
         assert c1.offset_y >= 0
 
@@ -287,8 +293,12 @@ class TestGridViewMainAxisAlignment:
         c1 = _FixedChild(60, 40, "c1")
         c2 = _FixedChild(60, 40, "c2")
         gv = GridView(
-            children=[c1, c2], columns=2, spacing=0, run_spacing=0,
-            main_axis_align=align, cross_axis_align=CrossAxisAlignment.START,
+            children=[c1, c2],
+            columns=2,
+            spacing=0,
+            run_spacing=0,
+            main_axis_align=align,
+            cross_axis_align=CrossAxisAlignment.START,
         )
         gv.layout(BoxConstraints(0, width, 0, 500))
         return gv, c1, c2
@@ -330,12 +340,17 @@ class TestGridViewMainAxisAlignment:
 class TestGridViewMainAxisAlignmentInvalid:
     """测试不支持的对齐值抛出 ValueError"""
 
-    @pytest.mark.parametrize("val", [
-        "space_between", "space_around", "space_evenly",
-        MainAxisAlignment.SPACE_BETWEEN,
-        MainAxisAlignment.SPACE_AROUND,
-        MainAxisAlignment.SPACE_EVENLY,
-    ])
+    @pytest.mark.parametrize(
+        "val",
+        [
+            "space_between",
+            "space_around",
+            "space_evenly",
+            MainAxisAlignment.SPACE_BETWEEN,
+            MainAxisAlignment.SPACE_AROUND,
+            MainAxisAlignment.SPACE_EVENLY,
+        ],
+    )
     def test_rejects_space_values(self, val):
         gv = GridView()
         with pytest.raises(ValueError, match="GridView.main_axis_align does not support"):
@@ -353,7 +368,10 @@ class TestGridViewCrossAxisAlignmentStretch:
         c1 = _FixedChild(100, 30)
         c2 = _FixedChild(100, 50)
         gv = GridView(
-            children=[c1, c2], columns=2, spacing=0, run_spacing=0,
+            children=[c1, c2],
+            columns=2,
+            spacing=0,
+            run_spacing=0,
             cross_axis_align=CrossAxisAlignment.STRETCH,
         )
         gv.layout(BoxConstraints(0, 400, 0, 500))
@@ -383,11 +401,9 @@ class TestGridViewCardHeightWithInf:
     def test_card_height_reasonable_with_inf_constraints(self):
         cards = [self._make_card(f"c{i}") for i in range(4)]
         gv = GridView(children=cards, columns=2, spacing=8, run_spacing=8)
-        gv.layout(BoxConstraints(0, 500, 0, float('inf')))
+        gv.layout(BoxConstraints(0, 500, 0, float("inf")))
         for card in cards:
-            assert card.height < 500, (
-                f"Card height should be determined by its content, "
-                f"got {card.height}")
+            assert card.height < 500, f"Card height should be determined by its content, got {card.height}"
         # Also verify all cards are visible (not absurdly large)
         assert all(card.visible for card in cards)
         assert all(card.width > 0 for card in cards)
@@ -398,9 +414,7 @@ class TestGridViewCardHeightWithInf:
         gv = GridView(children=cards, columns=2, spacing=8, run_spacing=8)
         gv.layout(BoxConstraints(0, 500, 0, 5000))
         for card in cards:
-            assert card.height < 500, (
-                f"Card height should not be forced to fill 5000px, "
-                f"got {card.height}")
+            assert card.height < 500, f"Card height should not be forced to fill 5000px, got {card.height}"
 
 
 def cell_width(child, gv, available):

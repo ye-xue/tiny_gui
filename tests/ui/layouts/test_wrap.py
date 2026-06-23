@@ -14,8 +14,14 @@ Wrap 自动换行布局组件独立测试
 """
 
 from tiny_gui.ui import (
-    Component, BoxConstraints, Wrap,
-    WrapAlignment, WrapCrossAlignment, RunAlignment, WrapDirection, FlexFit,
+    Component,
+    BoxConstraints,
+    Wrap,
+    WrapAlignment,
+    WrapCrossAlignment,
+    RunAlignment,
+    WrapDirection,
+    FlexFit,
 )
 from tiny_gui.ui.layouts.flexible import Flexible
 
@@ -40,11 +46,7 @@ class _FixedChild(Component):
 
 class _FlexFill(Flexible):
     def __init__(self, child_w=50, child_h=50, flex=1):
-        super().__init__(
-            child=_FixedChild(child_w, child_h),
-            flex=flex,
-            fit=FlexFit.FILL
-        )
+        super().__init__(child=_FixedChild(child_w, child_h), flex=flex, fit=FlexFit.FILL)
 
 
 class TestWrapBasic:
@@ -196,6 +198,7 @@ class TestWrapAlignment:
         w.layout(BoxConstraints.tight(300, 500))
         # available = 210, gap = 210/4 = 52.5
         import math
+
         assert c1.offset_x == int(52.5)
         assert c2.offset_x == int(52.5 * 2 + 30)
         assert c3.offset_x == int(52.5 * 3 + 60)
@@ -207,8 +210,7 @@ class TestWrapCrossAxisAlignment:
     def test_cross_align_start(self):
         c1 = _FixedChild(100, 30)
         c2 = _FixedChild(100, 80)
-        w = Wrap(children=[c1, c2], spacing=10, run_spacing=10,
-                 cross_axis_align=WrapCrossAlignment.START)
+        w = Wrap(children=[c1, c2], spacing=10, run_spacing=10, cross_axis_align=WrapCrossAlignment.START)
         w.layout(BoxConstraints(0, 500, 0, 500))
         assert c1.offset_y == 0
         assert c2.offset_y == 0
@@ -216,16 +218,14 @@ class TestWrapCrossAxisAlignment:
     def test_cross_align_center(self):
         c1 = _FixedChild(100, 30)
         c2 = _FixedChild(100, 80)
-        w = Wrap(children=[c1, c2], spacing=10, run_spacing=10,
-                 cross_axis_align=WrapCrossAlignment.CENTER)
+        w = Wrap(children=[c1, c2], spacing=10, run_spacing=10, cross_axis_align=WrapCrossAlignment.CENTER)
         w.layout(BoxConstraints(0, 500, 0, 500))
         assert c1.offset_y == (80 - 30) // 2
 
     def test_cross_align_end(self):
         c1 = _FixedChild(100, 30)
         c2 = _FixedChild(100, 80)
-        w = Wrap(children=[c1, c2], spacing=10, run_spacing=10,
-                 cross_axis_align=WrapCrossAlignment.END)
+        w = Wrap(children=[c1, c2], spacing=10, run_spacing=10, cross_axis_align=WrapCrossAlignment.END)
         w.layout(BoxConstraints(0, 500, 0, 500))
         assert c1.offset_y == 80 - 30
 
@@ -271,8 +271,7 @@ class TestWrapRunAlignment:
         # Use tight constraint to force Wrap to fill available height
         c1 = _FixedChild(200, 30, "c1")
         c2 = _FixedChild(200, 30, "c2")
-        w = Wrap(children=[c1, c2], spacing=0, run_spacing=10,
-                 run_alignment=RunAlignment.START)
+        w = Wrap(children=[c1, c2], spacing=0, run_spacing=10, run_alignment=RunAlignment.START)
         w.layout(BoxConstraints.tight(250, 500))
         assert c1.offset_y == 0
         assert c2.offset_y == 30 + 10
@@ -281,8 +280,7 @@ class TestWrapRunAlignment:
         # Use tight constraint to force Wrap to fill available height
         c1 = _FixedChild(200, 30, "c1")
         c2 = _FixedChild(200, 30, "c2")
-        w = Wrap(children=[c1, c2], spacing=0, run_spacing=10,
-                 run_alignment=RunAlignment.CENTER)
+        w = Wrap(children=[c1, c2], spacing=0, run_spacing=10, run_alignment=RunAlignment.CENTER)
         w.layout(BoxConstraints.tight(250, 500))
         content_h = 30 + 10 + 30
         offset = (500 - content_h) // 2
@@ -293,8 +291,7 @@ class TestWrapRunAlignment:
         # Use tight constraint to force Wrap to fill available height
         c1 = _FixedChild(200, 30, "c1")
         c2 = _FixedChild(200, 30, "c2")
-        w = Wrap(children=[c1, c2], spacing=0, run_spacing=10,
-                 run_alignment=RunAlignment.END)
+        w = Wrap(children=[c1, c2], spacing=0, run_spacing=10, run_alignment=RunAlignment.END)
         w.layout(BoxConstraints.tight(250, 500))
         content_h = 30 + 10 + 30
         offset = 500 - content_h
@@ -331,8 +328,7 @@ class TestWrapVertical:
         c1 = _FixedChild(50, 150, "c1")
         c2 = _FixedChild(50, 150, "c2")
         c3 = _FixedChild(60, 150, "c3")
-        w = Wrap(children=[c1, c2, c3], direction=WrapDirection.VERTICAL,
-                 spacing=10, run_spacing=15)
+        w = Wrap(children=[c1, c2, c3], direction=WrapDirection.VERTICAL, spacing=10, run_spacing=15)
         constraints = BoxConstraints(0, 500, 0, 310)
         w.layout(constraints)
         assert c1.offset_x == 0
@@ -377,7 +373,7 @@ class TestWrapEdgeCases:
         c1 = _FixedChild(100, 30)
         c2 = _FixedChild(80, 40)
         w = Wrap(children=[c1, c2], spacing=10)
-        w.layout(BoxConstraints(0, float('inf'), 0, float('inf')))
+        w.layout(BoxConstraints(0, float("inf"), 0, float("inf")))
         assert c1.offset_x == 0
         assert c2.offset_x == 100 + 10
 

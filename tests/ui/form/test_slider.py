@@ -3,7 +3,6 @@ from tiny_gui.ui.enums import SliderStyle
 
 
 class TestSlider:
-
     def test_default(self):
         s = Slider()
         assert s.value == 0

@@ -35,7 +35,7 @@ class AnimatedBuilder(Component):
             builder=lambda ctx, child: child.render(ctx),
             child=my_box,
         )
-    
+
     注意：builder 在渲染阶段调用，不应在其中修改组件布局属性（offset_x/y、width/height 等）。
     位置/尺寸动画应使用 AnimatedPositioned / AnimatedContainer 等布局动画组件。
     """
@@ -45,7 +45,7 @@ class AnimatedBuilder(Component):
         animation,
         builder: Callable[[IGraphicsContext, Optional[Component]], None],
         child: Component = None,
-        **kwargs
+        **kwargs,
     ):
         """
         Args:
@@ -74,14 +74,14 @@ class AnimatedBuilder(Component):
     def _start_listening(self):
         if self._listening:
             return
-        if hasattr(self._animation, 'add_listener'):
+        if hasattr(self._animation, "add_listener"):
             self._animation.add_listener(self._on_animation_changed)
             self._listening = True
 
     def _stop_listening(self):
         if not self._listening:
             return
-        if hasattr(self._animation, 'remove_listener'):
+        if hasattr(self._animation, "remove_listener"):
             self._animation.remove_listener(self._on_animation_changed)
             self._listening = False
 

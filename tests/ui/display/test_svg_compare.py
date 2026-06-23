@@ -3,11 +3,13 @@
 需要安装 svg.path: pip install svg.path
 如果未安装，整个测试模块会被跳过。
 """
+
 import os
 import pytest
 
 try:
     from svg.path import parse_path, Arc, Move, Line, CubicBezier, Close, QuadraticBezier
+
     HAS_SVG_PATH = True
 except ImportError:
     HAS_SVG_PATH = False
@@ -32,7 +34,7 @@ def _compare_endpoints(d):
         if isinstance(seg, Arc):
             ref_end = (seg.end.real, seg.end.imag)
             c_segs = []
-            while p_idx < len(parsed) and parsed[p_idx][0] == 'C':
+            while p_idx < len(parsed) and parsed[p_idx][0] == "C":
                 c_segs.append(parsed[p_idx])
                 p_idx += 1
                 our_end = (c_segs[-1][5], c_segs[-1][6])
@@ -46,9 +48,9 @@ def _compare_endpoints(d):
             if p_idx < len(parsed):
                 cmd = parsed[p_idx]
                 ref_end = (seg.end.real, seg.end.imag)
-                if cmd[0] in ('M', 'L'):
+                if cmd[0] in ("M", "L"):
                     our_end = (cmd[1], cmd[2])
-                elif cmd[0] == 'C':
+                elif cmd[0] == "C":
                     our_end = (cmd[5], cmd[6])
                 else:
                     p_idx += 1
@@ -118,8 +120,7 @@ COMPARE_TESTS = [
 class TestSvgPathLibraryComparison:
     """与 svg.path 开源库端点对比测试"""
 
-    @pytest.mark.parametrize("d,label,skip_ref", COMPARE_TESTS,
-                             ids=[t[1] for t in COMPARE_TESTS])
+    @pytest.mark.parametrize("d,label,skip_ref", COMPARE_TESTS, ids=[t[1] for t in COMPARE_TESTS])
     def test_endpoint_match(self, d, label, skip_ref):
         if skip_ref:
             # svg.path 不支持，只验证我们能解析
@@ -132,10 +133,11 @@ class TestSvgPathLibraryComparison:
 
     def test_tiger_svg_all_paths(self):
         """Tiger SVG 全部路径端点对比"""
-        tiger_path = os.path.join(os.path.dirname(__file__), '..', '..', '..',
-                                  'examples', 'assets', 'Ghostscript_Tiger.svg')
+        tiger_path = os.path.join(
+            os.path.dirname(__file__), "..", "..", "..", "examples", "assets", "Ghostscript_Tiger.svg"
+        )
         tiger_path = os.path.normpath(tiger_path)
-        with open(tiger_path, 'r', encoding='utf-8') as f:
+        with open(tiger_path, "r", encoding="utf-8") as f:
             tiger_svg_content = f.read()
 
         w = Svg(svg=tiger_svg_content)
@@ -143,7 +145,7 @@ class TestSvgPathLibraryComparison:
 
         total_mismatches = 0
         for idx in range(len(all_parsed)):
-            d = w._path_data[idx]['d']
+            d = w._path_data[idx]["d"]
             ref = parse_path(d)
             parsed = all_parsed[idx]
 
@@ -152,7 +154,7 @@ class TestSvgPathLibraryComparison:
                 if isinstance(seg, Arc):
                     ref_end = (seg.end.real, seg.end.imag)
                     c_segs = []
-                    while p_idx < len(parsed) and parsed[p_idx][0] == 'C':
+                    while p_idx < len(parsed) and parsed[p_idx][0] == "C":
                         c_segs.append(parsed[p_idx])
                         p_idx += 1
                         our_end = (c_segs[-1][5], c_segs[-1][6])
@@ -166,9 +168,9 @@ class TestSvgPathLibraryComparison:
                     if p_idx < len(parsed):
                         cmd = parsed[p_idx]
                         ref_end = (seg.end.real, seg.end.imag)
-                        if cmd[0] in ('M', 'L'):
+                        if cmd[0] in ("M", "L"):
                             our_end = (cmd[1], cmd[2])
-                        elif cmd[0] == 'C':
+                        elif cmd[0] == "C":
                             our_end = (cmd[5], cmd[6])
                         else:
                             p_idx += 1

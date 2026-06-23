@@ -3,12 +3,20 @@
 import pytest
 from unittest.mock import MagicMock
 from tiny_gui.core.animation import (
-    AnimationController, CurvedAnimation, Animation,
-    Curves, Tween, ColorTween, AnimationFrame,
+    AnimationController,
+    CurvedAnimation,
+    Animation,
+    Curves,
+    Tween,
+    ColorTween,
+    AnimationFrame,
 )
 from tiny_gui.ui.core import Component, BoxConstraints
 from tiny_gui.ui.display.implicit_animations import (
-    AnimatedOpacity, AnimatedPositioned, AnimatedScale, AnimatedContainer,
+    AnimatedOpacity,
+    AnimatedPositioned,
+    AnimatedScale,
+    AnimatedContainer,
 )
 
 
@@ -54,7 +62,6 @@ def _ease_out(t: float) -> float:
 
 
 class TestAnimatedOpacity:
-
     def test_default_state(self):
         ao = AnimatedOpacity(opacity=0.8, duration=0.3)
         assert ao.opacity == 0.8
@@ -135,8 +142,7 @@ class TestAnimatedOpacity:
     def test_layout_constrains_child(self):
         child = _MockChild(100, 100)
         ao = AnimatedOpacity(opacity=1.0, child=child)
-        constraints = BoxConstraints(min_width=0, max_width=150,
-                                      min_height=0, max_height=150)
+        constraints = BoxConstraints(min_width=0, max_width=150, min_height=0, max_height=150)
         ao.layout(constraints)
         assert child.width == 100
         assert child.height == 100
@@ -183,12 +189,12 @@ class TestAnimatedOpacity:
 
     def test_custom_curve(self):
         from tiny_gui.core.animation import EaseInCurve
+
         ao = AnimatedOpacity(opacity=1.0, curve=EaseInCurve())
         assert ao._curve is ao._curved._curve
 
 
 class TestAnimatedPositioned:
-
     def test_default_state(self):
         ap = AnimatedPositioned(left=0, top=0, duration=0.3)
         assert ap.left == 0
@@ -287,7 +293,6 @@ class TestAnimatedPositioned:
 
 
 class TestAnimatedScale:
-
     def test_default_state(self):
         asc = AnimatedScale(scale=1.0, duration=0.3)
         assert asc.scale == 1.0
@@ -381,7 +386,6 @@ class TestAnimatedScale:
 
 
 class TestAnimatedContainer:
-
     def test_default_state(self):
         ac = AnimatedContainer(width=100, height=80, color=(200, 200, 200), duration=0.3)
         assert ac.width == 100

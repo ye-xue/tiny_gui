@@ -66,7 +66,6 @@ class _MockGraphicsContext:
 
 
 class TestOpacity:
-
     def test_default_state(self):
         op = Opacity()
         assert op.opacity == 1.0
@@ -102,8 +101,7 @@ class TestOpacity:
     def test_layout_constrains_child(self):
         child = _MockChild(100, 60)
         op = Opacity(opacity=0.5, child=child)
-        constraints = BoxConstraints(min_width=0, max_width=200,
-                                      min_height=0, max_height=200)
+        constraints = BoxConstraints(min_width=0, max_width=200, min_height=0, max_height=200)
         op.layout(constraints)
         assert child.width == 100
         assert child.height == 60
@@ -139,7 +137,6 @@ class TestOpacity:
 
 
 class TestTransform:
-
     def test_default_state(self):
         tr = Transform()
         assert tr.dx == 0.0
@@ -175,8 +172,7 @@ class TestTransform:
     def test_layout_constrains_child(self):
         child = _MockChild(150, 90)
         tr = Transform(child=child)
-        constraints = BoxConstraints(min_width=0, max_width=300,
-                                      min_height=0, max_height=300)
+        constraints = BoxConstraints(min_width=0, max_width=300, min_height=0, max_height=300)
         tr.layout(constraints)
         assert child.width == 150
         assert child.height == 90
@@ -234,7 +230,6 @@ class TestTransform:
 
 
 class TestClipRect:
-
     def test_default_state(self):
         cr = ClipRect()
         assert cr._child is None
@@ -257,8 +252,7 @@ class TestClipRect:
     def test_layout_constrains_child(self):
         child = _MockChild(200, 120)
         cr = ClipRect(child=child)
-        constraints = BoxConstraints(min_width=0, max_width=400,
-                                      min_height=0, max_height=400)
+        constraints = BoxConstraints(min_width=0, max_width=400, min_height=0, max_height=400)
         cr.layout(constraints)
         assert child.width == 200
         assert child.height == 120

@@ -28,15 +28,18 @@ class GridView(Component):
     不支持 SPACE_BETWEEN / SPACE_AROUND / SPACE_EVENLY（仅用于 Flex 容器）。
     """
 
-    def __init__(self,
-                 children: List[Component] = None,
-                 columns: int = 3,
-                 max_cross_axis_extent: Optional[int] = None,
-                 spacing: int = 10,
-                 run_spacing: int = 10,
-                 main_axis_align: Union[MainAxisAlignment, str] = MainAxisAlignment.START,
-                 cross_axis_align: Union[CrossAxisAlignment, str] = CrossAxisAlignment.START,
-                 child: Component = None, key=None):
+    def __init__(
+        self,
+        children: List[Component] = None,
+        columns: int = 3,
+        max_cross_axis_extent: Optional[int] = None,
+        spacing: int = 10,
+        run_spacing: int = 10,
+        main_axis_align: Union[MainAxisAlignment, str] = MainAxisAlignment.START,
+        cross_axis_align: Union[CrossAxisAlignment, str] = CrossAxisAlignment.START,
+        child: Component = None,
+        key=None,
+    ):
         """初始化 GridView
 
         Args:
@@ -161,7 +164,7 @@ class GridView(Component):
             return (self.width, self.height)
 
         available_width = constraints.max_width
-        if available_width == float('inf'):
+        if available_width == float("inf"):
             available_width = 10000
 
         # 计算实际列数（可能根据可用宽度自适应）
@@ -170,12 +173,7 @@ class GridView(Component):
         total_spacing_w = self.spacing * (columns - 1) if columns > 1 else 0
         cell_width = max(0, (available_width - total_spacing_w) / columns)
 
-        cell_constraints = BoxConstraints(
-            min_width=0,
-            max_width=cell_width,
-            min_height=0,
-            max_height=float('inf')
-        )
+        cell_constraints = BoxConstraints(min_width=0, max_width=cell_width, min_height=0, max_height=float("inf"))
 
         row_heights = []
         n = len(self._children)
@@ -188,7 +186,7 @@ class GridView(Component):
                 if child_idx < n:
                     child = self._children[child_idx]
                     _, child_h = child.layout(cell_constraints)
-                    if child_h == float('inf'):
+                    if child_h == float("inf"):
                         child_h = 50
                     max_h = max(max_h, child_h)
             row_heights.append(max_h)

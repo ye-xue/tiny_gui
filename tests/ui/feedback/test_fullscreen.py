@@ -5,7 +5,6 @@ from tiny_gui.ui.display.text import Text
 
 
 class TestFullscreen:
-
     def test_default(self):
         fs = Fullscreen()
         assert fs.active is False
@@ -115,11 +114,14 @@ class TestFullscreen:
     def test_render_inactive_skipped(self):
         child = Text(text="内容")
         fs = Fullscreen(child=child)
+
         # 提供一个 mock context
         class MockContext:
             rendered = False
+
             def draw_text(self, *a, **kw):
                 self.rendered = True
+
         ctx = MockContext()
         fs.render(ctx)
         # 未激活时不应调用 child.render

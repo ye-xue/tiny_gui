@@ -7,7 +7,6 @@ from tiny_gui.core.timer_manager import TimerManager, timer_manager as global_tm
 
 
 class TestTimerManager:
-
     def test_default_state(self):
         tm = TimerManager()
         assert tm._timers == {}
@@ -125,8 +124,10 @@ class TestTimerManager:
 
     def test_scheduler_exception_handled(self):
         tm = TimerManager()
+
         def bad_scheduler(cb):
             raise RuntimeError("scheduler boom")
+
         tm.set_scheduler(bad_scheduler)
         tm.set_timer(lambda: None, 50)
         time.sleep(0.15)

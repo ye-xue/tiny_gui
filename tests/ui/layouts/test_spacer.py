@@ -13,9 +13,15 @@ Spacer 弹性间距组件独立测试
 """
 
 from tiny_gui.ui import (
-    Component, BoxConstraints,
-    Column, Row, Spacer, Expanded, Flexible,
-    MainAxisAlignment, MainAxisSize,
+    Component,
+    BoxConstraints,
+    Column,
+    Row,
+    Spacer,
+    Expanded,
+    Flexible,
+    MainAxisAlignment,
+    MainAxisSize,
 )
 
 
@@ -87,11 +93,7 @@ class TestSpacerInColumn:
         c1 = _FixedChild(100, 30)
         s = Spacer(flex=1)
         c2 = _FixedChild(100, 20)
-        col = Column(
-            children=[c1, s, c2],
-            main_axis_size=MainAxisSize.MAX,
-            padding=0, spacing=0
-        )
+        col = Column(children=[c1, s, c2], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
         col.layout(BoxConstraints(0, 500, 0, 200))
         assert c1.offset_y == 0
         assert c2.offset_y == 200 - 20
@@ -101,11 +103,7 @@ class TestSpacerInColumn:
         s1 = Spacer(flex=1)
         s2 = Spacer(flex=1)
         c2 = _FixedChild(100, 20)
-        col = Column(
-            children=[c1, s1, s2, c2],
-            main_axis_size=MainAxisSize.MAX,
-            padding=0, spacing=0
-        )
+        col = Column(children=[c1, s1, s2, c2], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
         col.layout(BoxConstraints(0, 500, 0, 200))
         assert c1.offset_y == 0
         assert c2.offset_y == 200 - 20
@@ -115,11 +113,7 @@ class TestSpacerInColumn:
         s1 = Spacer(flex=1)
         s2 = Spacer(flex=2)
         c2 = _FixedChild(100, 20)
-        col = Column(
-            children=[c1, s1, s2, c2],
-            main_axis_size=MainAxisSize.MAX,
-            padding=0, spacing=0
-        )
+        col = Column(children=[c1, s1, s2, c2], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
         col.layout(BoxConstraints(0, 500, 0, 200))
         remaining = 200 - 20 - 20
         assert s1.height == remaining * 1 // 3 or abs(s1.height - remaining * 1 // 3) <= 1
@@ -129,33 +123,21 @@ class TestSpacerInColumn:
         c1 = _FixedChild(100, 200)
         s = Spacer(flex=1)
         c2 = _FixedChild(100, 50)
-        col = Column(
-            children=[c1, s, c2],
-            main_axis_size=MainAxisSize.MAX,
-            padding=0, spacing=0
-        )
+        col = Column(children=[c1, s, c2], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
         col.layout(BoxConstraints(0, 500, 0, 200))
         assert s.height >= 0
 
     def test_spacer_start_of_column(self):
         s = Spacer(flex=1)
         c = _FixedChild(100, 30)
-        col = Column(
-            children=[s, c],
-            main_axis_size=MainAxisSize.MAX,
-            padding=0, spacing=0
-        )
+        col = Column(children=[s, c], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
         col.layout(BoxConstraints(0, 500, 0, 200))
         assert c.offset_y == 200 - 30
 
     def test_spacer_end_of_column(self):
         c = _FixedChild(100, 30)
         s = Spacer(flex=1)
-        col = Column(
-            children=[c, s],
-            main_axis_size=MainAxisSize.MAX,
-            padding=0, spacing=0
-        )
+        col = Column(children=[c, s], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
         col.layout(BoxConstraints(0, 500, 0, 200))
         assert c.offset_y == 0
 
@@ -167,11 +149,7 @@ class TestSpacerInRow:
         c1 = _FixedChild(30, 50)
         s = Spacer(flex=1)
         c2 = _FixedChild(40, 50)
-        row = Row(
-            children=[c1, s, c2],
-            main_axis_size=MainAxisSize.MAX,
-            padding=0, spacing=0
-        )
+        row = Row(children=[c1, s, c2], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
         row.layout(BoxConstraints(0, 300, 0, 100))
         assert c1.offset_x == 0
         assert c2.offset_x == 300 - 40
@@ -181,11 +159,7 @@ class TestSpacerInRow:
         s1 = Spacer(flex=1)
         s2 = Spacer(flex=1)
         c2 = _FixedChild(30, 50)
-        row = Row(
-            children=[c1, s1, s2, c2],
-            main_axis_size=MainAxisSize.MAX,
-            padding=0, spacing=0
-        )
+        row = Row(children=[c1, s1, s2, c2], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
         row.layout(BoxConstraints(0, 300, 0, 100))
         assert c1.offset_x == 0
         assert c2.offset_x == 300 - 30
@@ -198,11 +172,7 @@ class TestSpacerMinSize:
         c1 = _FixedChild(100, 20)
         s = Spacer(flex=1, min_size=50)
         c2 = _FixedChild(100, 20)
-        col = Column(
-            children=[c1, s, c2],
-            main_axis_size=MainAxisSize.MAX,
-            padding=0, spacing=0
-        )
+        col = Column(children=[c1, s, c2], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
         col.layout(BoxConstraints(0, 500, 0, 200))
         assert s.height >= 0
 
@@ -210,11 +180,7 @@ class TestSpacerMinSize:
         c1 = _FixedChild(30, 50)
         s = Spacer(flex=1, min_size=20)
         c2 = _FixedChild(30, 50)
-        row = Row(
-            children=[c1, s, c2],
-            main_axis_size=MainAxisSize.MAX,
-            padding=0, spacing=0
-        )
+        row = Row(children=[c1, s, c2], main_axis_size=MainAxisSize.MAX, padding=0, spacing=0)
         row.layout(BoxConstraints(0, 300, 0, 100))
         assert s.width >= 0
 
@@ -224,11 +190,7 @@ class TestSpacerSpacingInteraction:
         c1 = _FixedChild(100, 30)
         s = Spacer(flex=1)
         c2 = _FixedChild(100, 30)
-        col = Column(
-            children=[c1, s, c2],
-            main_axis_size=MainAxisSize.MAX,
-            padding=0
-        )
+        col = Column(children=[c1, s, c2], main_axis_size=MainAxisSize.MAX, padding=0)
         col.layout(BoxConstraints(0, 300, 0, 200))
         gap = c2.offset_y - (c1.offset_y + c1.height)
         assert gap == 200 - 60
@@ -237,11 +199,7 @@ class TestSpacerSpacingInteraction:
         c1 = _FixedChild(30, 50)
         s = Spacer(flex=1)
         c2 = _FixedChild(40, 50)
-        row = Row(
-            children=[c1, s, c2],
-            main_axis_size=MainAxisSize.MAX,
-            padding=0
-        )
+        row = Row(children=[c1, s, c2], main_axis_size=MainAxisSize.MAX, padding=0)
         row.layout(BoxConstraints(0, 300, 0, 100))
         gap = c2.offset_x - (c1.offset_x + c1.width)
         assert gap == 300 - 70
@@ -252,12 +210,7 @@ class TestSpacerSpacingInteraction:
         c2 = _FixedChild(100, 30)
         s2 = Spacer(flex=2)
         c3 = _FixedChild(100, 30)
-        col = Column(
-            children=[c1, s1, c2, s2, c3],
-            main_axis_size=MainAxisSize.MAX,
-            padding=0,
-            spacing=8
-        )
+        col = Column(children=[c1, s1, c2, s2, c3], main_axis_size=MainAxisSize.MAX, padding=0, spacing=8)
         col.layout(BoxConstraints(0, 300, 0, 200))
         gap1 = c2.offset_y - (c1.offset_y + c1.height)
         gap2 = c3.offset_y - (c2.offset_y + c2.height)

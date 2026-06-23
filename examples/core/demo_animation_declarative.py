@@ -23,11 +23,16 @@ Part 3 — Compositing 合成层动画
 from tiny_gui import Window, Column, Row, Text, Button, SizedBox, ListView
 from tiny_gui.ui.core import BoxConstraints
 from tiny_gui.core.animation import (
-    AnimationController, CurvedAnimation,
-    Curves, Tween,
+    AnimationController,
+    CurvedAnimation,
+    Curves,
+    Tween,
 )
 from tiny_gui.ui.display.implicit_animations import (
-    AnimatedOpacity, AnimatedPositioned, AnimatedScale, AnimatedContainer,
+    AnimatedOpacity,
+    AnimatedPositioned,
+    AnimatedScale,
+    AnimatedContainer,
 )
 from tiny_gui.ui.display.transition import FadeTransition, ScaleTransition, SlideTransition
 from tiny_gui.ui.display.compositing import Opacity, Transform, ClipRect
@@ -35,7 +40,7 @@ from tiny_gui.core import Rect, Color, Font
 
 
 def _hex_color(hex_str: str) -> Color:
-    hex_str = hex_str.lstrip('#')
+    hex_str = hex_str.lstrip("#")
     return Color.from_rgb(
         int(hex_str[0:2], 16),
         int(hex_str[2:4], 16),
@@ -59,38 +64,50 @@ class _ColorBox(Column):
         c = _hex_color(self._box_color)
         ctx.draw_rectangle(Rect(self.x, self.y, self._w, self._h), fill_color=c)
         font = Font("Segoe UI", self._font_size, weight=700)
-        ctx.draw_text(self._box_text,
-                      Rect(self.x + 5, self.y + 10, self._w - 10, 22),
-                      font=font, color=Color.from_rgb(255, 255, 255))
+        ctx.draw_text(
+            self._box_text,
+            Rect(self.x + 5, self.y + 10, self._w - 10, 22),
+            font=font,
+            color=Color.from_rgb(255, 255, 255),
+        )
 
 
 # ═══════════════════════════════════════════════════════════
 #  Part 1: Implicit Animation 隐式动画
 # ═══════════════════════════════════════════════════════════
 
-class ImplicitAnimDemo(Column):
 
+class ImplicitAnimDemo(Column):
     def __init__(self):
         super().__init__()
         self._anim_opacity = AnimatedOpacity(
-            opacity=1.0, duration=0.5,
+            opacity=1.0,
+            duration=0.5,
             child=_ColorBox("#409eff", "Opacity"),
         )
         self._anim_position = AnimatedPositioned(
-            left=0, top=0, duration=0.5,
+            left=0,
+            top=0,
+            duration=0.5,
             child=_ColorBox("#67c23a", "Position"),
         )
         self._anim_scale = AnimatedScale(
-            scale=1.0, duration=0.5,
+            scale=1.0,
+            duration=0.5,
             child=_ColorBox("#e6a23c", "Scale"),
         )
         self._anim_container = AnimatedContainer(
-            width=100, height=40, color=(64, 158, 255), duration=0.5,
+            width=100,
+            height=40,
+            color=(64, 158, 255),
+            duration=0.5,
             child=Text("Container", font_size=10, bold=True),
         )
         self._children = [
-            self._anim_opacity, self._anim_position,
-            self._anim_scale, self._anim_container,
+            self._anim_opacity,
+            self._anim_position,
+            self._anim_scale,
+            self._anim_container,
         ]
         for c in self._children:
             c.parent = self
@@ -117,8 +134,10 @@ class ImplicitAnimDemo(Column):
         y = 10
         for child in self._children:
             child_constraints = BoxConstraints(
-                min_width=0, max_width=200,
-                min_height=0, max_height=60,
+                min_width=0,
+                max_width=200,
+                min_height=0,
+                max_height=60,
             )
             child.layout(child_constraints)
             child.set_bounds_internal(20, y, 200, 60)
@@ -133,33 +152,40 @@ class ImplicitAnimDemo(Column):
 #  Part 2: Transition 过渡动画
 # ═══════════════════════════════════════════════════════════
 
-class TransitionDemo(Column):
 
+class TransitionDemo(Column):
     def __init__(self):
         super().__init__()
         self._shown = False
         self._fade = FadeTransition(
-            visible=False, duration=0.5,
+            visible=False,
+            duration=0.5,
             child=_ColorBox("#409eff", "Fade", width=120, height=50, font_size=12),
         )
         self._scale = ScaleTransition(
-            visible=False, duration=0.5,
+            visible=False,
+            duration=0.5,
             child=_ColorBox("#67c23a", "Scale", width=120, height=50, font_size=12),
         )
         self._slide_left = SlideTransition(
-            visible=False, direction='left', duration=0.5,
+            visible=False,
+            direction="left",
+            duration=0.5,
             child=_ColorBox("#e6a23c", "Slide Left", width=120, height=50, font_size=12),
         )
         self._slide_right = SlideTransition(
-            visible=False, direction='right', duration=0.5,
+            visible=False,
+            direction="right",
+            duration=0.5,
             child=_ColorBox("#f56c6c", "Slide Right", width=120, height=50, font_size=12),
         )
         self._slide_top = SlideTransition(
-            visible=False, direction='top', duration=0.5,
+            visible=False,
+            direction="top",
+            duration=0.5,
             child=_ColorBox("#909399", "Slide Top", width=120, height=50, font_size=12),
         )
-        self._children = [self._fade, self._scale,
-                          self._slide_left, self._slide_right, self._slide_top]
+        self._children = [self._fade, self._scale, self._slide_left, self._slide_right, self._slide_top]
         for c in self._children:
             c.parent = self
 
@@ -182,7 +208,7 @@ class TransitionDemo(Column):
 
     def _ensure_running(self):
         window = self.get_root_window()
-        if window and hasattr(window, 'animation_manager'):
+        if window and hasattr(window, "animation_manager"):
             if not window.animation_manager._is_running:
                 window.animation_manager.start()
 
@@ -195,8 +221,10 @@ class TransitionDemo(Column):
         y = 10
         for child in self._children:
             child_constraints = BoxConstraints(
-                min_width=0, max_width=120,
-                min_height=0, max_height=50,
+                min_width=0,
+                max_width=120,
+                min_height=0,
+                max_height=50,
             )
             child.layout(child_constraints)
             child.set_bounds_internal(20, y, 120, 50)
@@ -211,8 +239,8 @@ class TransitionDemo(Column):
 #  Part 3: Compositing 合成层动画
 # ═══════════════════════════════════════════════════════════
 
-class CompositingDemo(Column):
 
+class CompositingDemo(Column):
     def __init__(self):
         super().__init__()
         self._animating = False
@@ -246,7 +274,7 @@ class CompositingDemo(Column):
     def mount(self):
         super().mount()
         window = self.get_root_window()
-        if window and hasattr(window, 'animation_manager'):
+        if window and hasattr(window, "animation_manager"):
             window.animation_manager.register(self._opacity_ctrl)
             window.animation_manager.register(self._transform_ctrl)
             window.animation_manager.register(self._clip_ctrl)
@@ -263,7 +291,7 @@ class CompositingDemo(Column):
         self._rotation_anim.remove_listener(self._on_animation_changed)
         self._clip_anim.remove_listener(self._on_animation_changed)
         window = self.get_root_window()
-        if window and hasattr(window, 'animation_manager'):
+        if window and hasattr(window, "animation_manager"):
             window.animation_manager.unregister(self._opacity_ctrl)
             window.animation_manager.unregister(self._transform_ctrl)
             window.animation_manager.unregister(self._clip_ctrl)
@@ -288,7 +316,7 @@ class CompositingDemo(Column):
 
     def _ensure_running(self):
         window = self.get_root_window()
-        if window and hasattr(window, 'animation_manager'):
+        if window and hasattr(window, "animation_manager"):
             window.animation_manager.register(self._opacity_ctrl)
             window.animation_manager.register(self._transform_ctrl)
             window.animation_manager.register(self._clip_ctrl)
@@ -304,8 +332,10 @@ class CompositingDemo(Column):
         y = 10
         for child in self._children:
             child_constraints = BoxConstraints(
-                min_width=0, max_width=130,
-                min_height=0, max_height=45,
+                min_width=0,
+                max_width=130,
+                min_height=0,
+                max_height=45,
             )
             child.layout(child_constraints)
             child.set_bounds_internal(20, y, 130, 45)
@@ -335,6 +365,7 @@ class CompositingDemo(Column):
 #  Main
 # ═══════════════════════════════════════════════════════════
 
+
 def main():
     print("=" * 60)
     print("声明式动画演示")
@@ -355,15 +386,27 @@ def main():
     compositing_demo = CompositingDemo()
 
     btn_implicit = Button(
-        text="切换属性", type="info", height=24, font_size=12, padding_x=8,
+        text="切换属性",
+        type="info",
+        height=24,
+        font_size=12,
+        padding_x=8,
         on_click=lambda: implicit_demo.toggle_animations(),
     )
     btn_transition = Button(
-        text="显示 / 隐藏", type="danger", height=24, font_size=12, padding_x=8,
+        text="显示 / 隐藏",
+        type="danger",
+        height=24,
+        font_size=12,
+        padding_x=8,
         on_click=lambda: transition_demo.toggle(),
     )
     btn_compositing = Button(
-        text="播放 / 反转", type="primary", height=24, font_size=12, padding_x=8,
+        text="播放 / 反转",
+        type="primary",
+        height=24,
+        font_size=12,
+        padding_x=8,
         on_click=lambda: compositing_demo.toggle(),
     )
 
@@ -373,16 +416,12 @@ def main():
             SizedBox(height=5),
             btn_implicit,
             implicit_demo,
-
             SizedBox(height=20),
-
             Text(text="Part 2: Transition 过渡动画", font_size=14, bold=True),
             SizedBox(height=5),
             btn_transition,
             transition_demo,
-
             SizedBox(height=20),
-
             Text(text="Part 3: Compositing 合成层动画", font_size=14, bold=True),
             SizedBox(height=5),
             btn_compositing,

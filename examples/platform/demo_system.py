@@ -38,10 +38,10 @@ def generate_icon_default(size=32):
         for x in range(size):
             idx = (y * size + x) * 4
             if margin <= x < size - margin and margin <= y < size - margin:
-                data[idx] = 255     # B
-                data[idx + 1] = 255 # G
-                data[idx + 2] = 255 # R
-                data[idx + 3] = 255 # A
+                data[idx] = 255  # B
+                data[idx + 1] = 255  # G
+                data[idx + 2] = 255  # R
+                data[idx + 3] = 255  # A
 
     # 绘制蓝色 "L" 字母
     # L = 竖线 + 底部横线
@@ -81,10 +81,10 @@ def generate_icon_red(size=32):
             dx, dy = x - cx, y - cy
             if dx * dx + dy * dy <= r * r:
                 idx = (y * size + x) * 4
-                data[idx] = 0       # B
-                data[idx + 1] = 0   # G
-                data[idx + 2] = 255 # R
-                data[idx + 3] = 255 # A
+                data[idx] = 0  # B
+                data[idx + 1] = 0  # G
+                data[idx + 2] = 255  # R
+                data[idx + 3] = 255  # A
     return bytes(data)
 
 
@@ -97,16 +97,17 @@ def generate_icon_green(size=32):
             dx, dy = x - cx, y - cy
             if dx * dx + dy * dy <= r * r:
                 idx = (y * size + x) * 4
-                data[idx] = 0       # B
-                data[idx + 1] = 200 # G
-                data[idx + 2] = 0   # R
-                data[idx + 3] = 255 # A
+                data[idx] = 0  # B
+                data[idx + 1] = 200  # G
+                data[idx + 2] = 0  # R
+                data[idx + 3] = 255  # A
     return bytes(data)
 
 
 def generate_icon_star(size=32):
     """生成蓝色五角星图标（BGRA 格式）"""
     import math
+
     data = bytearray(size * size * 4)
     cx, cy = size // 2, size // 2
     outer_r = size // 2 - 2
@@ -136,10 +137,10 @@ def generate_icon_star(size=32):
         for x in range(size):
             if point_in_star(x, y):
                 idx = (y * size + x) * 4
-                data[idx] = 255     # B
-                data[idx + 1] = 100 # G
-                data[idx + 2] = 0   # R
-                data[idx + 3] = 255 # A
+                data[idx] = 255  # B
+                data[idx + 1] = 100  # G
+                data[idx + 2] = 0  # R
+                data[idx + 3] = 255  # A
     return bytes(data)
 
 
@@ -153,7 +154,7 @@ def demo_system_tray():
         title="System Tray Demo",
         width=500,
         height=550,
-        run_to_tray=True,          # 关闭时隐藏到托盘
+        run_to_tray=True,  # 关闭时隐藏到托盘
         start_minimized=start_minimized,  # 启动时最小化到托盘
     )
     set_icon_status_text("图标: 默认 (白底蓝L)")
@@ -334,8 +335,14 @@ def demo_system_tray():
             Text("启用后系统启动时自动运行程序并最小化到托盘", font_size=12),
             Row(
                 children=[
-                    Button(text="启用自启动", on_click=lambda: (win.enable_autostart(), update_autostart_status(), update_tray_menu())),
-                    Button(text="禁用自启动", on_click=lambda: (win.disable_autostart(), update_autostart_status(), update_tray_menu())),
+                    Button(
+                        text="启用自启动",
+                        on_click=lambda: (win.enable_autostart(), update_autostart_status(), update_tray_menu()),
+                    ),
+                    Button(
+                        text="禁用自启动",
+                        on_click=lambda: (win.disable_autostart(), update_autostart_status(), update_tray_menu()),
+                    ),
                 ],
                 spacing=8,
             ),

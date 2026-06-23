@@ -2,7 +2,6 @@ from tiny_gui.ui import Component, BoxConstraints, Switch
 
 
 class TestSwitch:
-
     def test_default(self):
         s = Switch()
         assert s.value is False

@@ -3,7 +3,6 @@ from tiny_gui.ui.enums import CheckState
 
 
 class TestCheckbox:
-
     def test_default(self):
         c = Checkbox()
         assert c.checked is False

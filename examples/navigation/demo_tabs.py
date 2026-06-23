@@ -4,6 +4,7 @@
 Tabs 选项卡组件完整功能演示
 展示多个标签页切换、禁用标签、自定义大小等效果
 """
+
 from tiny_gui.ui import Window, Column, Row, Text, Tabs, TabItem, SizedBox, Divider, ListView
 
 
@@ -14,7 +15,6 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="展示多个标签页切换、禁用标签、自定义大小等效果", type="info", font_size=14),
             SizedBox(height=30),
-
             Text(text="1  基础选项卡", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="点击标签切换内容", type="info", font_size=12),
@@ -27,33 +27,37 @@ def create_demo_window():
                 ],
             ),
             SizedBox(height=30),
-
             Text(text="2  丰富内容选项卡", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="标签页内容可以是任意组件", type="info", font_size=12),
             SizedBox(height=15),
             Tabs(
                 items=[
-                    TabItem("个人信息", child=Column(
-                        children=[
-                            Text(text="姓名：张三"),
-                            Text(text="年龄：25"),
-                            Text(text="邮箱：zhangsan@example.com"),
-                        ],
-                        spacing=5,
-                    )),
-                    TabItem("统计信息", child=Column(
-                        children=[
-                            Text(text="访问量：1,234"),
-                            Text(text="下载量：567"),
-                            Text(text="活跃度：89%"),
-                        ],
-                        spacing=5,
-                    )),
+                    TabItem(
+                        "个人信息",
+                        child=Column(
+                            children=[
+                                Text(text="姓名：张三"),
+                                Text(text="年龄：25"),
+                                Text(text="邮箱：zhangsan@example.com"),
+                            ],
+                            spacing=5,
+                        ),
+                    ),
+                    TabItem(
+                        "统计信息",
+                        child=Column(
+                            children=[
+                                Text(text="访问量：1,234"),
+                                Text(text="下载量：567"),
+                                Text(text="活跃度：89%"),
+                            ],
+                            spacing=5,
+                        ),
+                    ),
                 ],
             ),
             SizedBox(height=30),
-
             Text(text="3  禁用标签", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="disabled=True 禁用标签点击", type="info", font_size=12),
@@ -66,7 +70,6 @@ def create_demo_window():
                 ],
             ),
             SizedBox(height=30),
-
             Text(text="4  不同尺寸", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="使用 tab_height 和 font_size 参数调整尺寸", type="info", font_size=12),
@@ -111,7 +114,7 @@ def create_demo_window():
             ),
             SizedBox(height=30),
         ],
-        spacing=10
+        spacing=10,
     )
 
     window = Window(
@@ -120,7 +123,7 @@ def create_demo_window():
         height=900,
         children=[
             ListView(padding=20, child=content),
-        ]
+        ],
     )
     return window
 

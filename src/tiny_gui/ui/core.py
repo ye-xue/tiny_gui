@@ -21,11 +21,15 @@ from ..core.thread_context import _set_active_window, get_active_window  # noqa:
 
 
 class BoxConstraints:
-    """盒模型约束（Flutter 风格）
-    """
+    """盒模型约束（Flutter 风格）"""
 
-    def __init__(self, min_width: float = 0, max_width: float = float('inf'),
-                 min_height: float = 0, max_height: float = float('inf')):
+    def __init__(
+        self,
+        min_width: float = 0,
+        max_width: float = float("inf"),
+        min_height: float = 0,
+        max_height: float = float("inf"),
+    ):
         """
         Args:
             min_width: 最小宽度
@@ -46,44 +50,34 @@ class BoxConstraints:
 
     def is_tight(self) -> bool:
         """是否是严格约束（min == max）"""
-        return (self.min_width == self.max_width and
-                self.min_height == self.max_height)
+        return self.min_width == self.max_width and self.min_height == self.max_height
 
     @staticmethod
-    def tight(width: float, height: float) -> 'BoxConstraints':
+    def tight(width: float, height: float) -> "BoxConstraints":
         """创建严格约束"""
-        return BoxConstraints(
-            min_width=width, max_width=width,
-            min_height=height, max_height=height
-        )
+        return BoxConstraints(min_width=width, max_width=width, min_height=height, max_height=height)
 
     @staticmethod
-    def loose(width: float, height: float) -> 'BoxConstraints':
+    def loose(width: float, height: float) -> "BoxConstraints":
         """创建宽松约束"""
-        return BoxConstraints(
-            min_width=0, max_width=width,
-            min_height=0, max_height=height
-        )
+        return BoxConstraints(min_width=0, max_width=width, min_height=0, max_height=height)
 
     @staticmethod
-    def expand() -> 'BoxConstraints':
+    def expand() -> "BoxConstraints":
         """创建无限扩展约束"""
-        return BoxConstraints(
-            min_width=0, max_width=float('inf'),
-            min_height=0, max_height=float('inf')
-        )
+        return BoxConstraints(min_width=0, max_width=float("inf"), min_height=0, max_height=float("inf"))
 
     # ---- 便捷属性 ----
 
     @property
     def has_bounded_width(self) -> bool:
         """宽度是否有上界"""
-        return self.max_width < float('inf')
+        return self.max_width < float("inf")
 
     @property
     def has_bounded_height(self) -> bool:
         """高度是否有上界"""
-        return self.max_height < float('inf')
+        return self.max_height < float("inf")
 
     @property
     def has_tight_width(self) -> bool:
@@ -98,16 +92,16 @@ class BoxConstraints:
     @property
     def max_width_finite(self) -> float:
         """最大宽度（无限时返回 0）"""
-        return self.max_width if self.max_width < float('inf') else 0
+        return self.max_width if self.max_width < float("inf") else 0
 
     @property
     def max_height_finite(self) -> float:
         """最大高度（无限时返回 0）"""
-        return self.max_height if self.max_height < float('inf') else 0
+        return self.max_height if self.max_height < float("inf") else 0
 
     # ---- 约束变换方法 ----
 
-    def tighten(self, width: float = None, height: float = None) -> 'BoxConstraints':
+    def tighten(self, width: float = None, height: float = None) -> "BoxConstraints":
         """将约束收紧为严格约束
 
         传入的值会同时设为 min 和 max，使该轴变为 tight。
@@ -127,18 +121,20 @@ class BoxConstraints:
             max_height=height if height is not None else self.max_height,
         )
 
-    def loosen(self) -> 'BoxConstraints':
+    def loosen(self) -> "BoxConstraints":
         """放宽约束，将 min 设为 0
 
         Returns:
             新的 BoxConstraints，min_width 和 min_height 均为 0
         """
         return BoxConstraints(
-            min_width=0, max_width=self.max_width,
-            min_height=0, max_height=self.max_height,
+            min_width=0,
+            max_width=self.max_width,
+            min_height=0,
+            max_height=self.max_height,
         )
 
-    def enforce(self, constraints: 'BoxConstraints') -> 'BoxConstraints':
+    def enforce(self, constraints: "BoxConstraints") -> "BoxConstraints":
         """用另一个约束对当前约束取交集
 
         先将当前约束限制在给定约束范围内，再应用给定约束的 min。
@@ -156,7 +152,7 @@ class BoxConstraints:
             max_height=max(constraints.min_height, min(self.max_height, constraints.max_height)),
         )
 
-    def deflate(self, left: float = 0, top: float = 0, right: float = 0, bottom: float = 0) -> 'BoxConstraints':
+    def deflate(self, left: float = 0, top: float = 0, right: float = 0, bottom: float = 0) -> "BoxConstraints":
         """缩小约束（减去边距）
 
         Args:
@@ -176,8 +172,10 @@ class BoxConstraints:
         )
 
     def __repr__(self):
-        return (f"BoxConstraints(min_w={self.min_width}, max_w={self.max_width}, "
-                f"min_h={self.min_height}, max_h={self.max_height})")
+        return (
+            f"BoxConstraints(min_w={self.min_width}, max_w={self.max_width}, "
+            f"min_h={self.min_height}, max_h={self.max_height})"
+        )
 
 
 class Key:
@@ -199,12 +197,12 @@ class Key:
             value: 键值（None 表示未设置）
         """
         self._value = value
-        self._key_type = 'value'
+        self._key_type = "value"
 
     @staticmethod
-    def value(value: str) -> 'Key':
+    def value(value: str) -> "Key":
         k = Key(value)
-        k._key_type = 'value'
+        k._key_type = "value"
         return k
 
     @property
@@ -226,7 +224,7 @@ class Key:
 def _wrap_property_setter(cls, prop_name, prop_obj):
     original_fset = prop_obj.fset
 
-    if getattr(original_fset, '_is_reactive_wrapped', False):
+    if getattr(original_fset, "_is_reactive_wrapped", False):
         return
 
     def wrapped_setter(self, value):
@@ -239,6 +237,7 @@ def _wrap_property_setter(cls, prop_name, prop_obj):
                     self._reactive_subscriptions.remove(old_cleanup)
 
             from ..core.binding import bind
+
             cleanup = bind(self, **{prop_name: value})
             self._reactive_binding_map[prop_name] = cleanup
             self._reactive_subscriptions.append(cleanup)
@@ -275,7 +274,7 @@ class Component:
         reactive_props = set()
 
         for name in dir(cls):
-            if name.startswith('_'):
+            if name.startswith("_"):
                 continue
 
             attr = getattr(cls, name, None)
@@ -283,7 +282,7 @@ class Component:
                 reactive_props.add(name)
                 _wrap_property_setter(cls, name, attr)
 
-        if hasattr(cls, '_reactive_props') and cls._reactive_props:
+        if hasattr(cls, "_reactive_props") and cls._reactive_props:
             reactive_props.update(cls._reactive_props)
 
         cls._reactive_props = reactive_props
@@ -291,7 +290,7 @@ class Component:
     @classmethod
     def _wrap_own_properties(cls):
         for name in list(dir(cls)):
-            if name.startswith('_'):
+            if name.startswith("_"):
                 continue
             attr = cls.__dict__.get(name)
             if isinstance(attr, property) and attr.fset is not None:
@@ -339,19 +338,19 @@ class Component:
         self._is_mounted = False
 
         self._event_callbacks = {}
-        
-        self._capture_callbacks = {}
-        
-        # ===== 标识 =====
-        self.id: Optional[str] = kwargs.get('id', None)
 
-        key_arg = kwargs.get('key', None)
+        self._capture_callbacks = {}
+
+        # ===== 标识 =====
+        self.id: Optional[str] = kwargs.get("id", None)
+
+        key_arg = kwargs.get("key", None)
         if key_arg is not None and not isinstance(key_arg, Key):
             key_arg = Key(str(key_arg))
         self._key: Optional[Key] = key_arg
 
         for prop_name, value in kwargs.items():
-            if prop_name.startswith('on_') or prop_name in ('id', 'key'):
+            if prop_name.startswith("on_") or prop_name in ("id", "key"):
                 continue
             if hasattr(type(self), prop_name):
                 prop = getattr(type(self), prop_name, None)
@@ -361,19 +360,19 @@ class Component:
             raise ValueError(f"未知属性 {prop_name}")
 
         # ===== 常用事件回调 =====
-        self.on_click: Optional[Callable] = kwargs.get('on_click', None)
-        self.on_hover_enter: Optional[Callable] = kwargs.get('on_hover_enter', None)
-        self.on_hover_leave: Optional[Callable] = kwargs.get('on_hover_leave', None)
-        self.on_key_down: Optional[Callable] = kwargs.get('on_key_down', None)
-        self.on_key_up: Optional[Callable] = kwargs.get('on_key_up', None)
-        self.on_mouse_down: Optional[Callable] = kwargs.get('on_mouse_down', None)
-        self.on_mouse_up: Optional[Callable] = kwargs.get('on_mouse_up', None)
-        self.on_mouse_move: Optional[Callable] = kwargs.get('on_mouse_move', None)
-        self.on_mouse_wheel: Optional[Callable] = kwargs.get('on_mouse_wheel', None)
-        self.on_double_click: Optional[Callable] = kwargs.get('on_double_click', None)
-        self.on_context_menu: Optional[Callable] = kwargs.get('on_context_menu', None)
-        self.on_focus: Optional[Callable] = kwargs.get('on_focus', None)
-        self.on_blur: Optional[Callable] = kwargs.get('on_blur', None)
+        self.on_click: Optional[Callable] = kwargs.get("on_click", None)
+        self.on_hover_enter: Optional[Callable] = kwargs.get("on_hover_enter", None)
+        self.on_hover_leave: Optional[Callable] = kwargs.get("on_hover_leave", None)
+        self.on_key_down: Optional[Callable] = kwargs.get("on_key_down", None)
+        self.on_key_up: Optional[Callable] = kwargs.get("on_key_up", None)
+        self.on_mouse_down: Optional[Callable] = kwargs.get("on_mouse_down", None)
+        self.on_mouse_up: Optional[Callable] = kwargs.get("on_mouse_up", None)
+        self.on_mouse_move: Optional[Callable] = kwargs.get("on_mouse_move", None)
+        self.on_mouse_wheel: Optional[Callable] = kwargs.get("on_mouse_wheel", None)
+        self.on_double_click: Optional[Callable] = kwargs.get("on_double_click", None)
+        self.on_context_menu: Optional[Callable] = kwargs.get("on_context_menu", None)
+        self.on_focus: Optional[Callable] = kwargs.get("on_focus", None)
+        self.on_blur: Optional[Callable] = kwargs.get("on_blur", None)
 
         self._auto_register_convenience_callbacks()
 
@@ -400,7 +399,7 @@ class Component:
         self.request_repaint()
 
     @property
-    def key(self) -> Optional['Key']:
+    def key(self) -> Optional["Key"]:
         return self._key
 
     @key.setter
@@ -413,15 +412,15 @@ class Component:
     def children(self) -> list:
         """
         获取子组件列表（只读）
-        
+
         ✅ 返回副本，防止外部直接修改
         如需添加/移除子组件，请使用 add_child() 和 remove_child()
-        
+
         Returns:
             子组件列表的副本
         """
         return self._children.copy()
-    
+
     @property
     def virtual_children(self) -> list:
         """
@@ -454,7 +453,7 @@ class Component:
         """
         parent = self.parent
         while parent:
-            if hasattr(parent, 'wm'):
+            if hasattr(parent, "wm"):
                 return parent.wm
             parent = parent.parent
         return None
@@ -470,6 +469,7 @@ class Component:
             Router 实例，如果当前组件不在 RouterView 内则返回 None
         """
         from .router_view import RouterView  # 惰性导入，避免循环依赖
+
         node = self.parent
         while node:
             if isinstance(node, RouterView):
@@ -477,10 +477,10 @@ class Component:
             node = node.parent
         return None
 
-    def get_root_window(self) -> 'Window':
+    def get_root_window(self) -> "Window":
         """
         获取所属的 Window 实例
-        
+
         ✅ 优化：三层查找策略（按优先级）
         1. 线程局部缓存 (_active_window) — 最快，O(1)，多窗口线程安全
         2. 组件实例缓存 (_root_window) — 已找到过的直接返回
@@ -494,22 +494,22 @@ class Component:
             return active
 
         # ✅ 第2层：组件实例缓存
-        if getattr(self, '_root_window', None) is not None:
+        if getattr(self, "_root_window", None) is not None:
             return self._root_window
-        
+
         # 如果自己就是 window，直接返回
-        if getattr(self, '_is_window', False):
+        if getattr(self, "_is_window", False):
             self._root_window = self
             return self
-        
+
         # ✅ 第3层：递归查找并缓存
-        parent = getattr(self, 'parent', None)
+        parent = getattr(self, "parent", None)
         while parent:
-            if getattr(parent, '_is_window', False):
+            if getattr(parent, "_is_window", False):
                 self._root_window = parent
                 return parent
-            parent = getattr(parent, 'parent', None)
-        
+            parent = getattr(parent, "parent", None)
+
         # 没找到，缓存None
         self._root_window = None
         return None
@@ -550,7 +550,7 @@ class Component:
             测量上下文对象，或 None（无可用窗口时）
         """
         window = self.get_root_window()
-        if not (window and hasattr(window, 'hwnd') and window.hwnd):
+        if not (window and hasattr(window, "hwnd") and window.hwnd):
             yield None
             return
         hwnd = window.hwnd
@@ -583,38 +583,38 @@ class Component:
         if not wm:
             return
 
-        if (root := self.get_root_window()) and hasattr(root, 'hwnd'):
+        if (root := self.get_root_window()) and hasattr(root, "hwnd"):
             wm.set_cursor(root.hwnd, cursor_type)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         """
         Flutter 风格的布局方法 - 唯一的布局入口
-        
+
         核心原则：
         1. Constraints go down - 父组件向下传递约束
         2. Sizes go up - 子组件向上返回尺寸
         3. Parent sets position - 父组件决定子组件位置
-        
+
         布局流程：
         - 接收父组件的约束
         - 如果有子组件，为它们创建约束并调用它们的 layout()
         - 根据自身内容和子组件尺寸计算自己的大小
         - 设置 self.width 和 self.height
         - 返回 (width, height)
-        
+
         Args:
             constraints: 父级传递的约束（min_width, max_width, min_height, max_height）
-            
+
         Returns:
             (width, height) - 组件的实际尺寸
-            
+
         Example:
             # 简单组件：直接根据约束设置尺寸
             def layout(self, constraints):
                 self.width = min(100, constraints.max_width)
                 self.height = 30
                 return (self.width, self.height)
-            
+
             # 容器组件：先布局子组件，再计算自己的尺寸
             def layout(self, constraints):
                 for child in self.children:
@@ -636,7 +636,7 @@ class Component:
         self.offset_y = offset_y
         self.width = width
         self.height = height
-        
+
         if self.parent:
             if not self.parent._position_dirty:
                 self.x = self.parent.x + offset_x
@@ -659,10 +659,10 @@ class Component:
         布局变化必然触发重绘，因此同时标记 _needs_layout 和请求重绘。
         """
         # ✅ 未挂载的组件（如 __init__ 阶段）不应触发重绘，避免无限循环
-        if not getattr(self, '_is_mounted', False):
+        if not getattr(self, "_is_mounted", False):
             return
-        if (window := self.get_root_window()) and hasattr(window, 'wm') and hasattr(window, 'hwnd') and window.hwnd:
-            if getattr(window, '_painting', False):
+        if (window := self.get_root_window()) and hasattr(window, "wm") and hasattr(window, "hwnd") and window.hwnd:
+            if getattr(window, "_painting", False):
                 window._pending_repaint = True
                 window._pending_needs_layout = True
                 return
@@ -685,10 +685,10 @@ class Component:
         因为绘制已经在进行中，重复 invalidate 会导致紧循环（WM_PAINT 不断产生）。
         """
         # ✅ 未挂载的组件（如 __init__ 阶段）不应触发重绘，避免无限循环
-        if not getattr(self, '_is_mounted', False):
+        if not getattr(self, "_is_mounted", False):
             return
-        if (window := self.get_root_window()) and hasattr(window, 'wm') and window.hwnd:
-            if getattr(window, '_painting', False):
+        if (window := self.get_root_window()) and hasattr(window, "wm") and window.hwnd:
+            if getattr(window, "_painting", False):
                 window._pending_repaint = True
                 return
             # 仅请求重绘，不设置 _needs_layout，避免不必要的布局计算
@@ -818,14 +818,11 @@ class Component:
             except (ValueError, AttributeError):
                 pass
             try:
-                return enum_class(value.lower().replace('-', '_'))
+                return enum_class(value.lower().replace("-", "_"))
             except (ValueError, AttributeError):
                 pass
         valid_values = [e.value for e in enum_class]
-        raise ValueError(
-            f"'{value}' 不是有效的 {enum_class.__name__} 值。"
-            f" 可用值: {valid_values}"
-        )
+        raise ValueError(f"'{value}' 不是有效的 {enum_class.__name__} 值。 可用值: {valid_values}")
 
     def mount(self):
         """
@@ -851,25 +848,25 @@ class Component:
 
             # 4. 递归挂载子组件
             for child in self.all_children:
-                if hasattr(child, 'mount'):
+                if hasattr(child, "mount"):
                     child.mount()
 
     def unmount(self):
         """
         组件卸载时的统一清理入口
-        
+
         这个方法会：
         1. 递归卸载子组件（如果已挂载）
         2. 调用 on_unmount() 钩子（如果已挂载）
         3. 清理响应式订阅（始终执行）
         4. 停止动画/定时器（始终执行）
-        
+
         注意：这是组件销毁时的统一清理入口
         """
         # 1. 如果已挂载，递归卸载子组件并调用钩子
         if self._is_mounted:
             for child in self.all_children:
-                if hasattr(child, 'unmount'):
+                if hasattr(child, "unmount"):
                     child.unmount()
 
             # 调用自身的卸载钩子
@@ -883,7 +880,7 @@ class Component:
                 if fm.get_focused() is self:
                     fm.clear_focus()
                 fm.unregister(self)
-        
+
         # 2. 清理响应式订阅（始终执行，无论是否挂载）
         for subscription in self._reactive_subscriptions:
             try:
@@ -892,9 +889,9 @@ class Component:
                 logger.warning("Error cleaning up reactive subscription: %s", e)
         self._reactive_subscriptions.clear()
         self._reactive_binding_map.clear()
-        
+
         # 3. 停止动画/定时器（始终执行）
-        if hasattr(self, '_stop_animation'):
+        if hasattr(self, "_stop_animation"):
             try:
                 self._stop_animation()
             except Exception as e:
@@ -903,16 +900,16 @@ class Component:
     def create_effect(self, fn) -> callable:
         """
         ✅ 在组件内创建副作用，自动绑定到组件生命周期
-        
+
         当组件销毁时，会自动清理由此方法创建的所有 effect。
         无需手动管理订阅列表，避免内存泄漏。
-        
+
         Args:
             fn: 副作用函数，可以返回清理函数
-            
+
         Returns:
             清理函数（也可以不保存，组件销毁时会自动清理）
-            
+
         Example:
             class MyComponent(Component):
                 def on_mount(self):
@@ -920,7 +917,7 @@ class Component:
                     self.create_effect(lambda: print(f"Count: {count()}"))
         """
         from ..core import create_effect
-        
+
         cleanup = create_effect(fn)
         self._reactive_subscriptions.append(cleanup)
         return cleanup
@@ -1034,7 +1031,12 @@ class Component:
         if self._enabled and self.on_context_menu:
             self.on_context_menu(event)
 
-    def on(self, event_type: Union['EventType', Sequence['EventType']], callback: Callable[[Event], None], capture: bool = False):
+    def on(
+        self,
+        event_type: Union["EventType", Sequence["EventType"]],
+        callback: Callable[[Event], None],
+        capture: bool = False,
+    ):
         """
         注册事件监听器（与 Web addEventListener 行为一致）
 
@@ -1067,7 +1069,7 @@ class Component:
             else:
                 self._event_callbacks[event_type] = callback
 
-    def off(self, event_type: Union['EventType', Sequence['EventType']], capture: bool = False):
+    def off(self, event_type: Union["EventType", Sequence["EventType"]], capture: bool = False):
         """
         移除事件监听器
 
@@ -1088,7 +1090,7 @@ class Component:
             else:
                 self._event_callbacks.pop(event_type, None)
 
-    def find_component_at(self, x: float, y: float) -> Optional['Component']:
+    def find_component_at(self, x: float, y: float) -> Optional["Component"]:
         if not self.visible or not self.contains_point(x, y):
             return None
 
@@ -1103,8 +1105,7 @@ class Component:
 
     def contains_point(self, x: float, y: float) -> bool:
         """检查点是否在组件内（使用局部坐标系，支持浮点数坐标）"""
-        return (0 <= x <= self.width and
-                0 <= y <= self.height)
+        return 0 <= x <= self.width and 0 <= y <= self.height
 
     def get_absolute_position(self) -> Tuple[float, float]:
         """
@@ -1174,38 +1175,37 @@ class Component:
         if self._position_dirty:
             self.get_absolute_position()
 
-        return (self.x <= window_mouse_x < self.x + self.width and
-                self.y <= window_mouse_y < self.y + self.height)
+        return self.x <= window_mouse_x < self.x + self.width and self.y <= window_mouse_y < self.y + self.height
 
-    def add_child(self, child: 'Component'):
+    def add_child(self, child: "Component"):
         child.parent = self
         child._root_window = None
         self._children.append(child)
 
-    def remove_child(self, child: 'Component'):
+    def remove_child(self, child: "Component"):
         if child in self._children:
-            if hasattr(child, 'unmount') and getattr(child, '_is_mounted', False):
+            if hasattr(child, "unmount") and getattr(child, "_is_mounted", False):
                 child.unmount()
             self._children.remove(child)
             child.parent = None
             child._root_window = None
-    
+
     def clear_children(self):
         """
         清空所有子组件
-        
+
         ✅ 会正确清理每个子组件的生命周期、parent引用和缓存
         """
         for child in self._children:
             # ✅ 如果子组件已挂载，先调用unmount生命周期
-            if hasattr(child, 'unmount') and getattr(child, '_is_mounted', False):
+            if hasattr(child, "unmount") and getattr(child, "_is_mounted", False):
                 child.unmount()
             # 清理parent引用和缓存
             child.parent = None
             child._root_window = None
         self._children.clear()
 
-    def insert_child(self, index: int, child: 'Component'):
+    def insert_child(self, index: int, child: "Component"):
         """
         在指定位置插入子组件
 
@@ -1217,7 +1217,7 @@ class Component:
         child._root_window = None
         self._children.insert(index, child)
 
-    def remove_child_at(self, index: int) -> 'Component':
+    def remove_child_at(self, index: int) -> "Component":
         """
         按索引移除子组件
 
@@ -1228,14 +1228,14 @@ class Component:
             被移除的子组件
         """
         child = self._children[index]
-        if hasattr(child, 'unmount') and getattr(child, '_is_mounted', False):
+        if hasattr(child, "unmount") and getattr(child, "_is_mounted", False):
             child.unmount()
         del self._children[index]
         child.parent = None
         child._root_window = None
         return child
 
-    def replace_child(self, old_child: 'Component', new_child: 'Component'):
+    def replace_child(self, old_child: "Component", new_child: "Component"):
         """
         替换子组件：用 new_child 替换 old_child
 
@@ -1244,7 +1244,7 @@ class Component:
             new_child: 要替换上去的新子组件
         """
         index = self._children.index(old_child)
-        if hasattr(old_child, 'unmount') and getattr(old_child, '_is_mounted', False):
+        if hasattr(old_child, "unmount") and getattr(old_child, "_is_mounted", False):
             old_child.unmount()
         old_child.parent = None
         old_child._root_window = None
@@ -1266,7 +1266,7 @@ class Component:
     def _clear_root_window_cache(self):
         """
         递归清除当前组件及所有子组件的根窗口缓存
-        
+
         当组件树结构发生重大变化时调用（如窗口关闭、组件重新挂载等）
         """
         self._root_window = None

@@ -31,16 +31,14 @@ def test_custom_component_override():
 
         @property
         def text(self):
-            return self._text if hasattr(self, '_text') else ""
+            return self._text if hasattr(self, "_text") else ""
 
         @text.setter
         def text(self, value):
-            if hasattr(self, 'update_log'):
-                self.update_log.append({
-                    'prop': 'text',
-                    'old': self._text if hasattr(self, '_text') else None,
-                    'new': value
-                })
+            if hasattr(self, "update_log"):
+                self.update_log.append(
+                    {"prop": "text", "old": self._text if hasattr(self, "_text") else None, "new": value}
+                )
             Text.text.fset(self, value)
 
     value, set_value = create_signal("initial")
@@ -54,4 +52,4 @@ def test_custom_component_override():
 
     assert custom.text == "updated"
     assert len(custom.update_log) == 1
-    assert custom.update_log[0]['prop'] == 'text'
+    assert custom.update_log[0]["prop"] == "text"

@@ -25,9 +25,10 @@ class Rect:
     注意：组件计算时可能产生浮点数坐标，
     具体实现层负责转换为平台所需的整数类型。
     """
+
     __final__ = True
 
-    __slots__ = ('x', 'y', 'width', 'height', '_right', '_bottom')
+    __slots__ = ("x", "y", "width", "height", "_right", "_bottom")
 
     def __init__(self, x: float, y: float, width: float, height: float):
         self.x = x
@@ -40,8 +41,7 @@ class Rect:
     def __eq__(self, other):
         if not isinstance(other, Rect):
             return NotImplemented
-        return (self.x == other.x and self.y == other.y and
-                self.width == other.width and self.height == other.height)
+        return self.x == other.x and self.y == other.y and self.width == other.width and self.height == other.height
 
     @property
     def left(self) -> float:
@@ -75,9 +75,10 @@ class Color:
       - 'rgba(r,g,b,a)'  （CSS rgba 函数，a 为 0-255）
       - 任意 'rgb'/'rgba' 元组
     """
+
     __final__ = True
 
-    __slots__ = ('r', 'g', 'b', 'a')
+    __slots__ = ("r", "g", "b", "a")
 
     def __init__(self, r: int, g: int, b: int, a: int = 255):
         self.r = r  # 0-255
@@ -88,25 +89,24 @@ class Color:
     def __eq__(self, other):
         if not isinstance(other, Color):
             return NotImplemented
-        return (self.r == other.r and self.g == other.g and
-                self.b == other.b and self.a == other.a)
+        return self.r == other.r and self.g == other.g and self.b == other.b and self.a == other.a
 
     def __hash__(self):
         return hash((self.r, self.g, self.b, self.a))
 
     def __repr__(self):
-        return f'Color(r={self.r}, g={self.g}, b={self.b}, a={self.a})'
+        return f"Color(r={self.r}, g={self.g}, b={self.b}, a={self.a})"
 
     @classmethod
-    def from_rgb(cls, r: int, g: int, b: int) -> 'Color':
+    def from_rgb(cls, r: int, g: int, b: int) -> "Color":
         return cls(r, g, b, 255)
 
     @classmethod
-    def from_rgba(cls, r: int, g: int, b: int, a: int = 255) -> 'Color':
+    def from_rgba(cls, r: int, g: int, b: int, a: int = 255) -> "Color":
         return cls(r, g, b, a)
 
     @classmethod
-    def from_hex(cls, hex: str) -> 'Color':
+    def from_hex(cls, hex: str) -> "Color":
         """从字符串解析颜色。
 
         支持 '#RGB'/'#RRGGBB'/'#RRGGBBAA' 十六进制，以及 'rgb()'/'rgba()' CSS 函数。
@@ -133,29 +133,29 @@ class Color:
         def _parse_alpha(p):
             """解析 rgba 的 alpha 通道：int 直接返回；float（0.0-1.0）按比例转 0-255。"""
             f = float(p)
-            if f <= 1.0 and '.' in p:
+            if f <= 1.0 and "." in p:
                 return int(round(f * 255))
             return int(f)
 
-        if low.startswith('rgb(') and s.endswith(')'):
+        if low.startswith("rgb(") and s.endswith(")"):
             inner = s[4:-1]
-            parts = [p.strip() for p in inner.split(',')]
+            parts = [p.strip() for p in inner.split(",")]
             if len(parts) == 3:
                 return cls(int(parts[0]), int(parts[1]), int(parts[2]), 255)
             if len(parts) == 4:
                 return cls(int(parts[0]), int(parts[1]), int(parts[2]), _parse_alpha(parts[3]))
             raise ValueError(f"Invalid rgb() color: {hex}")
-        if low.startswith('rgba(') and s.endswith(')'):
+        if low.startswith("rgba(") and s.endswith(")"):
             inner = s[5:-1]
-            parts = [p.strip() for p in inner.split(',')]
+            parts = [p.strip() for p in inner.split(",")]
             if len(parts) == 4:
                 return cls(int(parts[0]), int(parts[1]), int(parts[2]), _parse_alpha(parts[3]))
             raise ValueError(f"Invalid rgba() color: {hex}")
 
         # 十六进制：可选 '#' 前缀，支持 3/6/8 位
-        h = s.lstrip('#')
+        h = s.lstrip("#")
         if len(h) == 3:
-            h = ''.join(c * 2 for c in h)
+            h = "".join(c * 2 for c in h)
         if len(h) == 6:
             return cls(int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), 255)
         if len(h) == 8:
@@ -163,7 +163,7 @@ class Color:
         raise ValueError(f"Unsupported color format: {hex}")
 
     @classmethod
-    def from_tuple(cls, rgb: Tuple[int, int, int]) -> 'Color':
+    def from_tuple(cls, rgb: Tuple[int, int, int]) -> "Color":
         return cls(rgb[0], rgb[1], rgb[2], 255)
 
     def to_tuple(self) -> Tuple[int, int, int]:
@@ -175,13 +175,13 @@ class Color:
 
     def to_hex(self) -> str:
         """返回 '#RRGGBB' 十六进制字符串（忽略 alpha）。"""
-        return f'#{self.r:02x}{self.g:02x}{self.b:02x}'
+        return f"#{self.r:02x}{self.g:02x}{self.b:02x}"
 
-    def with_alpha(self, a: int) -> 'Color':
+    def with_alpha(self, a: int) -> "Color":
         """返回一个修改了 alpha 的新 Color（不可变风格）。"""
         return Color(self.r, self.g, self.b, a)
 
-    def lighten(self, factor: float) -> 'Color':
+    def lighten(self, factor: float) -> "Color":
         """返回变亮版本（factor > 1）。各通道乘以 factor，clamp 到 255。"""
         return Color(
             min(int(self.r * factor), 255),
@@ -190,7 +190,7 @@ class Color:
             self.a,
         )
 
-    def darken(self, factor: float) -> 'Color':
+    def darken(self, factor: float) -> "Color":
         """返回变暗版本（0 < factor < 1）。各通道乘以 factor。"""
         return Color(
             int(self.r * factor),
@@ -212,14 +212,21 @@ DEFAULT_FALLBACK_FAMILIES = (
 @final
 class Font:
     """字体"""
+
     __final__ = True
 
-    __slots__ = ('family', 'size', 'weight', 'italic', 'underline', 'strikeout', 'fallback_families')
+    __slots__ = ("family", "size", "weight", "italic", "underline", "strikeout", "fallback_families")
 
-    def __init__(self, family: str = "Microsoft YaHei", size: int = 14,
-                 weight: int = 400, italic: bool = False,
-                 underline: bool = False, strikeout: bool = False,
-                 fallback_families: tuple = ()):
+    def __init__(
+        self,
+        family: str = "Microsoft YaHei",
+        size: int = 14,
+        weight: int = 400,
+        italic: bool = False,
+        underline: bool = False,
+        strikeout: bool = False,
+        fallback_families: tuple = (),
+    ):
         self.family = family
         self.size = size
         self.weight = weight  # 400=normal, 700=bold
@@ -231,14 +238,20 @@ class Font:
     def __eq__(self, other):
         if not isinstance(other, Font):
             return NotImplemented
-        return (self.family == other.family and self.size == other.size and
-                self.weight == other.weight and self.italic == other.italic and
-                self.underline == other.underline and self.strikeout == other.strikeout and
-                self.fallback_families == other.fallback_families)
+        return (
+            self.family == other.family
+            and self.size == other.size
+            and self.weight == other.weight
+            and self.italic == other.italic
+            and self.underline == other.underline
+            and self.strikeout == other.strikeout
+            and self.fallback_families == other.fallback_families
+        )
 
     def __hash__(self):
-        return hash((self.family, self.size, self.weight, self.italic,
-                     self.underline, self.strikeout, self.fallback_families))
+        return hash(
+            (self.family, self.size, self.weight, self.italic, self.underline, self.strikeout, self.fallback_families)
+        )
 
 
-__all__ = ['Rect', 'Color', 'Font', 'DEFAULT_FALLBACK_FAMILIES']
+__all__ = ["Rect", "Color", "Font", "DEFAULT_FALLBACK_FAMILIES"]

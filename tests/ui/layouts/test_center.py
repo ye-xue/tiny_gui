@@ -127,7 +127,7 @@ class TestCenterEdgeCases:
     def test_infinite_max_constraints(self):
         child = _FixedChild(100, 50)
         c = Center(child=child)
-        w, h = c.layout(BoxConstraints(0, float('inf'), 0, float('inf')))
+        w, h = c.layout(BoxConstraints(0, float("inf"), 0, float("inf")))
         assert w == 100
         assert h == 50
         assert child.offset_x == 0

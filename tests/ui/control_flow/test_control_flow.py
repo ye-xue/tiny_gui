@@ -117,12 +117,15 @@ def test_mixed_usage():
 # Match 测试
 # ============================================================
 
+
 def test_match_with_boolean():
     """测试 Match 组件使用普通布尔值"""
-    m = Match(cases=[
-        (False, [Text(text="条件1")]),
-        (True, [Text(text="条件2")]),
-    ])
+    m = Match(
+        cases=[
+            (False, [Text(text="条件1")]),
+            (True, [Text(text="条件2")]),
+        ]
+    )
     m.mount()
     assert len(m._current_children) == 1, "应该匹配第二个分支"
 
@@ -134,11 +137,13 @@ def test_match_with_reactive():
     is_a = create_computed(lambda: status() == "A")
     is_b = create_computed(lambda: status() == "B")
 
-    m = Match(cases=[
-        (is_a, [Text(text="分支A")]),
-        (is_b, [Text(text="分支B")]),
-        (None, [Text(text="默认")]),
-    ])
+    m = Match(
+        cases=[
+            (is_a, [Text(text="分支A")]),
+            (is_b, [Text(text="分支B")]),
+            (None, [Text(text="默认")]),
+        ]
+    )
     m.mount()
     assert len(m._current_children) == 1, "初始应匹配分支A"
     assert m._current_children[0].text == "分支A"
@@ -154,9 +159,11 @@ def test_match_with_reactive():
 
 def test_match_runtime_switch():
     """测试 Match 运行时在静态值与响应式值之间切换"""
-    m = Match(cases=[
-        (True, [Text(text="静态分支")]),
-    ])
+    m = Match(
+        cases=[
+            (True, [Text(text="静态分支")]),
+        ]
+    )
     m.mount()
     assert m._current_children[0].text == "静态分支"
 
@@ -182,6 +189,7 @@ def test_match_runtime_switch():
 # ============================================================
 # ForEach 测试
 # ============================================================
+
 
 def test_foreach_with_list():
     """测试 ForEach 组件使用普通列表"""

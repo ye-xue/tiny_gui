@@ -95,7 +95,7 @@ def test_get_stats_with_priority():
 
     stats = loop.get_stats()
 
-    assert stats['queue_size'] == 6
-    assert stats['priority_distribution']['HIGH'] == 2
-    assert stats['priority_distribution']['NORMAL'] == 3
-    assert stats['priority_distribution']['LOW'] == 1
+    assert stats["queue_size"] == 6
+    assert stats["priority_distribution"]["HIGH"] == 2
+    assert stats["priority_distribution"]["NORMAL"] == 3
+    assert stats["priority_distribution"]["LOW"] == 1

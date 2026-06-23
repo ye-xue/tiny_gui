@@ -43,6 +43,7 @@ class TimerComponent(Text):
 
         if self._timer_id:
             from tiny_gui.core import timer_manager
+
             timer_manager.kill_timer(self._timer_id)
             self._timer_id = None
 
@@ -66,6 +67,7 @@ class ConnectionComponent(Text):
 
         def preload():
             import time
+
             time.sleep(0.5)
             self.data_loaded = True
             print(f"[ConnectionComponent] 数据预加载完成！")
@@ -80,6 +82,7 @@ class ConnectionComponent(Text):
 
         def connect():
             import time
+
             while not self.data_loaded:
                 time.sleep(0.1)
 
@@ -174,79 +177,69 @@ def main():
             Column(
                 children=[
                     Text(text="组件生命周期管理", font_size=22, bold=True),
-
                     SizedBox(height=30),
-
                     Row(
                         children=[
                             Button(
                                 text="显示/隐藏 Timer",
                                 on_click=lambda: set_show_timer(not show_timer()),
-                                type="primary"
+                                type="primary",
                             ),
                             SizedBox(width=15),
                             Button(
                                 text="显示/隐藏 Connection",
                                 on_click=lambda: set_show_connection(not show_connection()),
-                                type="info"
+                                type="info",
                             ),
                             SizedBox(width=15),
                             Button(
                                 text="显示/隐藏 Effect",
-                                on_click=lambda: (set_show_effect(not show_effect()), effect_comp.set_count(effect_comp.count() + 1)),
-                                type="warning"
+                                on_click=lambda: (
+                                    set_show_effect(not show_effect()),
+                                    effect_comp.set_count(effect_comp.count() + 1),
+                                ),
+                                type="warning",
                             ),
                         ]
                     ),
-
                     SizedBox(height=30),
-
                     Column(
                         children=[
                             Text(
                                 text=create_computed(lambda: "Timer组件已挂载" if show_timer() else "Timer组件未挂载"),
                                 font_size=14,
-                                type="success"
+                                type="success",
                             ),
-                            Show(
-                                when=show_timer,
-                                child=TimerComponent(font_size=14, type="primary")
-                            ),
+                            Show(when=show_timer, child=TimerComponent(font_size=14, type="primary")),
                             SizedBox(height=10),
-
                             Text(
-                                text=create_computed(lambda: "Connection组件已挂载" if show_connection() else "Connection组件未挂载"),
+                                text=create_computed(
+                                    lambda: "Connection组件已挂载" if show_connection() else "Connection组件未挂载"
+                                ),
                                 font_size=14,
-                                type="success"
+                                type="success",
                             ),
-                            Show(
-                                when=show_connection,
-                                child=ConnectionComponent(font_size=14)
-                            ),
+                            Show(when=show_connection, child=ConnectionComponent(font_size=14)),
                             SizedBox(height=10),
-
                             Text(
-                                text=create_computed(lambda: "Effect组件已挂载" if show_effect() else "Effect组件未挂载"),
+                                text=create_computed(
+                                    lambda: "Effect组件已挂载" if show_effect() else "Effect组件未挂载"
+                                ),
                                 font_size=14,
-                                type="success"
+                                type="success",
                             ),
-                            Show(
-                                when=show_effect,
-                                child=effect_comp
-                            ),
+                            Show(when=show_effect, child=effect_comp),
                         ],
-                        padding=20
+                        padding=20,
                     ),
-
                     SizedBox(height=20),
-
                     Text(text="观察控制台输出，查看生命周期调用", font_size=12, type="info"),
                     SizedBox(height=5),
                     Text(text="关闭窗口时会自动调用所有组件的 cleanup()", font_size=12, type="info"),
                 ],
-                padding=30
+                padding=30,
             )
-        ]
+        ],
     )
 
     window.run()

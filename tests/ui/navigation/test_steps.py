@@ -4,7 +4,6 @@ from tiny_gui.ui.enums import StepsDirection
 
 
 class TestStepItem:
-
     def test_default(self):
         item = StepItem(title="步骤")
         assert item.title == "步骤"
@@ -17,7 +16,6 @@ class TestStepItem:
 
 
 class TestSteps:
-
     def test_default(self):
         s = Steps()
         assert s.current == 0
@@ -58,6 +56,6 @@ class TestSteps:
             StepItem(title="步骤3"),
         ]
         s = Steps(items=items, current=1)
-        assert s._get_step_status(0) == 'finished'
-        assert s._get_step_status(1) == 'active'
-        assert s._get_step_status(2) == 'waiting'
+        assert s._get_step_status(0) == "finished"
+        assert s._get_step_status(1) == "active"
+        assert s._get_step_status(2) == "waiting"

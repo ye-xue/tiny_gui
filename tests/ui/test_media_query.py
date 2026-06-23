@@ -27,7 +27,6 @@ class _MockComponent(Component):
 
 
 class TestMediaQueryData:
-
     def test_default_state(self):
         data = MediaQueryData()
         assert data.width == 0
@@ -130,7 +129,6 @@ class TestMediaQueryData:
 
 
 class TestMediaQuery:
-
     def test_of_without_window_returns_default(self):
         comp = _MockComponent()
         data = MediaQuery.of(comp)
@@ -171,7 +169,6 @@ class TestMediaQuery:
 
 
 class TestLayoutBuilder:
-
     def test_default_state(self):
         lb = LayoutBuilder()
         assert lb._builder is None
@@ -186,8 +183,7 @@ class TestLayoutBuilder:
             return child
 
         lb = LayoutBuilder(builder=builder)
-        constraints = BoxConstraints(min_width=0, max_width=200,
-                                      min_height=0, max_height=200)
+        constraints = BoxConstraints(min_width=0, max_width=200, min_height=0, max_height=200)
         lb.layout(constraints)
         assert len(built) == 1
         assert lb._built_child is not None
@@ -201,8 +197,7 @@ class TestLayoutBuilder:
     def test_get_preferred_size_from_built_child(self):
         built_child = _MockComponent(80, 40)
         lb = LayoutBuilder(builder=lambda c: built_child)
-        constraints = BoxConstraints(min_width=0, max_width=200,
-                                      min_height=0, max_height=200)
+        constraints = BoxConstraints(min_width=0, max_width=200, min_height=0, max_height=200)
         lb.layout(constraints)
         assert lb.get_preferred_size() == (80, 40)
 
@@ -214,13 +209,11 @@ class TestLayoutBuilder:
             return _MockComponent(100, 50)
 
         lb = LayoutBuilder(builder=builder)
-        constraints1 = BoxConstraints(min_width=0, max_width=200,
-                                       min_height=0, max_height=200)
+        constraints1 = BoxConstraints(min_width=0, max_width=200, min_height=0, max_height=200)
         lb.layout(constraints1)
         assert rebuild_count[0] == 1
 
-        constraints2 = BoxConstraints(min_width=0, max_width=400,
-                                       min_height=0, max_height=200)
+        constraints2 = BoxConstraints(min_width=0, max_width=400, min_height=0, max_height=200)
         lb.layout(constraints2)
         assert rebuild_count[0] == 2
 
@@ -232,8 +225,7 @@ class TestLayoutBuilder:
             return _MockComponent(100, 50)
 
         lb = LayoutBuilder(builder=builder)
-        constraints = BoxConstraints(min_width=0, max_width=200,
-                                      min_height=0, max_height=200)
+        constraints = BoxConstraints(min_width=0, max_width=200, min_height=0, max_height=200)
         lb.layout(constraints)
         assert rebuild_count[0] == 1
         lb.layout(constraints)
@@ -241,8 +233,7 @@ class TestLayoutBuilder:
 
     def test_no_builder_returns_zero(self):
         lb = LayoutBuilder()
-        constraints = BoxConstraints(min_width=0, max_width=200,
-                                      min_height=0, max_height=200)
+        constraints = BoxConstraints(min_width=0, max_width=200, min_height=0, max_height=200)
         w, h = lb.layout(constraints)
         assert w == 0
         assert h == 0

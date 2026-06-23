@@ -3,7 +3,6 @@ from tiny_gui.ui.enums import InputType
 
 
 class TestInput:
-
     def test_default(self):
         inp = Input()
         assert inp.text == ""

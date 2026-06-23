@@ -3,7 +3,6 @@ from tiny_gui.ui.form.radio import RadioGroup
 
 
 class TestRadioGroup:
-
     def test_default(self):
         rg = RadioGroup()
         assert rg.value is None
@@ -15,13 +14,17 @@ class TestRadioGroup:
     def test_is_column(self):
         rg = RadioGroup()
         from tiny_gui.ui.layouts.column import Column
+
         assert isinstance(rg, Column)
 
     def test_mutual_exclusion(self):
-        rg = RadioGroup(value="a", children=[
-            Radio(label="A", value="a"),
-            Radio(label="B", value="b"),
-        ])
+        rg = RadioGroup(
+            value="a",
+            children=[
+                Radio(label="A", value="a"),
+                Radio(label="B", value="b"),
+            ],
+        )
         children = rg.children
         assert children[0].checked is True
         assert children[1].checked is False
@@ -36,8 +39,11 @@ class TestRadioGroup:
 
     def test_on_change_callback(self):
         calls = []
-        rg = RadioGroup(value="a", on_change=lambda v: calls.append(v),
-                         children=[Radio(label="A", value="a"), Radio(label="B", value="b")])
+        rg = RadioGroup(
+            value="a",
+            on_change=lambda v: calls.append(v),
+            children=[Radio(label="A", value="a"), Radio(label="B", value="b")],
+        )
         rg.value = "b"
         assert calls == ["b"]
 
@@ -52,7 +58,6 @@ class TestRadioGroup:
 
 
 class TestRadio:
-
     def test_default(self):
         r = Radio()
         assert r.label == ""
@@ -94,34 +99,49 @@ class TestRadio:
     def test_effective_color_default(self):
         r = Radio()
         from tiny_gui.theme import DesignTokens
+
         assert r.effective_color == DesignTokens.colors.primary
 
     def test_effective_font_size_cascade_from_group(self):
-        rg = RadioGroup(font_size=20, children=[
-            Radio(label="A", value="a"),
-        ])
+        rg = RadioGroup(
+            font_size=20,
+            children=[
+                Radio(label="A", value="a"),
+            ],
+        )
         child = rg.children[0]
         assert child.effective_font_size == 20
 
     def test_effective_dot_size_cascade_from_group(self):
-        rg = RadioGroup(dot_size=24, children=[
-            Radio(label="A", value="a"),
-        ])
+        rg = RadioGroup(
+            dot_size=24,
+            children=[
+                Radio(label="A", value="a"),
+            ],
+        )
         child = rg.children[0]
         assert child.effective_dot_size == 24
 
     def test_effective_color_cascade_from_group(self):
         from tiny_gui.theme import DesignTokens
-        rg = RadioGroup(color=DesignTokens.colors.success, children=[
-            Radio(label="A", value="a"),
-        ])
+
+        rg = RadioGroup(
+            color=DesignTokens.colors.success,
+            children=[
+                Radio(label="A", value="a"),
+            ],
+        )
         child = rg.children[0]
         assert child.effective_color == DesignTokens.colors.success
 
     def test_child_override_beats_group_cascade(self):
-        rg = RadioGroup(font_size=20, dot_size=24, children=[
-            Radio(label="A", value="a", font_size=14, dot_size=16),
-        ])
+        rg = RadioGroup(
+            font_size=20,
+            dot_size=24,
+            children=[
+                Radio(label="A", value="a", font_size=14, dot_size=16),
+            ],
+        )
         child = rg.children[0]
         assert child.effective_font_size == 14
         assert child.effective_dot_size == 16
@@ -137,9 +157,12 @@ class TestRadio:
         r1 = Radio(label="A", value="a")
         r2 = Radio(label="B", value="b")
         rg = RadioGroup(value="a", children=[r1, r2])
+
         # simulate mouse up to select r2
         class _FakeEvent:
-            def stop_propagation(self): pass
+            def stop_propagation(self):
+                pass
+
         evt = _FakeEvent()
         r2._pressed = True
         r2._handle_mouse_up(evt)

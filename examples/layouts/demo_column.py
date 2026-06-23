@@ -45,17 +45,11 @@ def create_demo_window():
                 border_radius=4,
                 child=Column(
                     children=[
-                        Container(
-                            width=200, height=30, color="#409EFF", border_radius=4
-                        ),
+                        Container(width=200, height=30, color="#409EFF", border_radius=4),
                         SizedBox(height=8),
-                        Container(
-                            width=200, height=30, color="#67C23A", border_radius=4
-                        ),
+                        Container(width=200, height=30, color="#67C23A", border_radius=4),
                         SizedBox(height=8),
-                        Container(
-                            width=200, height=30, color="#E6A23C", border_radius=4
-                        ),
+                        Container(width=200, height=30, color="#E6A23C", border_radius=4),
                     ],
                 ),
             ),
@@ -70,9 +64,7 @@ def create_demo_window():
             SizedBox(height=15),
             Column(
                 children=[
-                    Text(
-                        text="MainAxisAlignment.START（默认）—— 顶部对齐", font_size=12
-                    ),
+                    Text(text="MainAxisAlignment.START（默认）—— 顶部对齐", font_size=12),
                     SizedBox(height=5),
                     Container(
                         height=160,
@@ -425,15 +417,9 @@ def create_demo_window():
                 border_radius=4,
                 child=Column(
                     children=[
-                        Container(
-                            width=150, height=25, color="#409EFF", border_radius=4
-                        ),
-                        Container(
-                            width=150, height=25, color="#67C23A", border_radius=4
-                        ),
-                        Container(
-                            width=150, height=25, color="#E6A23C", border_radius=4
-                        ),
+                        Container(width=150, height=25, color="#409EFF", border_radius=4),
+                        Container(width=150, height=25, color="#67C23A", border_radius=4),
+                        Container(width=150, height=25, color="#E6A23C", border_radius=4),
                     ],
                     spacing=20,
                 ),
@@ -541,9 +527,7 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="6  内边距 (padding)", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(
-                text="padding 为 Column 内部添加统一的内边距", type="info", font_size=12
-            ),
+            Text(text="padding 为 Column 内部添加统一的内边距", type="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[

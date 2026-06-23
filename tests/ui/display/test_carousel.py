@@ -2,7 +2,6 @@ from tiny_gui.ui import Component, BoxConstraints, Carousel, Text
 
 
 class TestCarousel:
-
     def test_default(self):
         c = Carousel()
         assert c.autoplay is True

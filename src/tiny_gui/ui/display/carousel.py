@@ -101,7 +101,7 @@ class Carousel(Component):
         show_arrows: bool = True,
         show_indicators: bool = True,
         on_change: Callable[[int], None] = None,
-        **kwargs
+        **kwargs,
     ):
         """
         Args:
@@ -146,17 +146,17 @@ class Carousel(Component):
         super().mount()
         if self._autoplay and self._items:
             window = self.get_root_window()
-            if window and hasattr(window, 'animation_manager'):
+            if window and hasattr(window, "animation_manager"):
                 window.animation_manager.register(self)
 
     def unmount(self):
         window = self.get_root_window()
-        if window and hasattr(window, 'animation_manager'):
+        if window and hasattr(window, "animation_manager"):
             window.animation_manager.unregister(self)
         super().unmount()
 
     def _handle_mouse_move(self, event):
-        if not hasattr(event, 'mouse') or not event.mouse:
+        if not hasattr(event, "mouse") or not event.mouse:
             return
         abs_x, abs_y = self.get_absolute_position()
         local_x = event.mouse.x - abs_x
@@ -168,9 +168,9 @@ class Carousel(Component):
         if self._show_arrows and self._items:
             arrow_size = 30
             if local_x < arrow_size and abs(local_y - self.height / 2) < arrow_size:
-                self._hovered_arrow = 'left'
+                self._hovered_arrow = "left"
             elif local_x > self.width - arrow_size and abs(local_y - self.height / 2) < arrow_size:
-                self._hovered_arrow = 'right'
+                self._hovered_arrow = "right"
 
         old_ind = self._hovered_indicator
         self._hovered_indicator = -1
@@ -189,7 +189,9 @@ class Carousel(Component):
                     break
 
         if old_arrow != self._hovered_arrow or old_ind != self._hovered_indicator:
-            self.set_cursor(CursorType.HAND if (self._hovered_arrow or self._hovered_indicator >= 0) else CursorType.ARROW)
+            self.set_cursor(
+                CursorType.HAND if (self._hovered_arrow or self._hovered_indicator >= 0) else CursorType.ARROW
+            )
             self.request_repaint()
 
     def _handle_mouse_leave(self, event):
@@ -199,12 +201,12 @@ class Carousel(Component):
         self.request_repaint()
 
     def _handle_mouse_down(self, event):
-        if not hasattr(event, 'mouse') or not event.mouse:
+        if not hasattr(event, "mouse") or not event.mouse:
             return
 
-        if self._hovered_arrow == 'left':
+        if self._hovered_arrow == "left":
             self.prev()
-        elif self._hovered_arrow == 'right':
+        elif self._hovered_arrow == "right":
             self.next()
         elif self._hovered_indicator >= 0:
             self._go_to(self._hovered_indicator)
@@ -282,8 +284,12 @@ class Carousel(Component):
             self._render_indicators(context)
 
     def _render_arrows(self, context: IGraphicsContext):
-        left_color = DesignTokens.colors.white if self._hovered_arrow == 'left' else DesignTokens.colors.text_placeholder
-        right_color = DesignTokens.colors.white if self._hovered_arrow == 'right' else DesignTokens.colors.text_placeholder
+        left_color = (
+            DesignTokens.colors.white if self._hovered_arrow == "left" else DesignTokens.colors.text_placeholder
+        )
+        right_color = (
+            DesignTokens.colors.white if self._hovered_arrow == "right" else DesignTokens.colors.text_placeholder
+        )
         self._arrow_left.color = left_color
         self._arrow_right.color = right_color
         self._arrow_left.render(context)
@@ -317,5 +323,4 @@ class Carousel(Component):
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()
-        return (abs_x <= window_mouse_x < abs_x + self.width and
-                abs_y <= window_mouse_y < abs_y + self.height)
+        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height

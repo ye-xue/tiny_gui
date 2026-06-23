@@ -15,7 +15,7 @@ from ..enums import PopoverPosition, TriggerMode
 
 
 class _PopoverOverlay(Component):
-    def __init__(self, popover: 'Popover'):
+    def __init__(self, popover: "Popover"):
         super().__init__()
         self._popover = popover
 
@@ -99,7 +99,7 @@ class Popover(Component):
         width: float = 200,
         on_show: Callable = None,
         on_hide: Callable = None,
-        **kwargs
+        **kwargs,
     ):
         """
         Args:
@@ -158,9 +158,9 @@ class Popover(Component):
             self._popover_visible = True
             root = self.get_root_window()
             if root:
-                if not hasattr(self, '_overlay'):
+                if not hasattr(self, "_overlay"):
                     self._overlay = _PopoverOverlay(self)
-                root.overlay_stack.push(self._overlay, layer_name='popover')
+                root.overlay_stack.push(self._overlay, layer_name="popover")
             if self._on_show:
                 self._on_show()
             self.request_repaint()
@@ -169,7 +169,7 @@ class Popover(Component):
         if self._popover_visible:
             self._popover_visible = False
             root = self.get_root_window()
-            if root and hasattr(self, '_overlay'):
+            if root and hasattr(self, "_overlay"):
                 root.overlay_stack.pop(self._overlay)
             if self._on_hide:
                 self._on_hide()
@@ -196,7 +196,7 @@ class Popover(Component):
         current_width = 0.0
 
         for ch in text:
-            is_chinese = '\u4e00' <= ch <= '\u9fff'
+            is_chinese = "\u4e00" <= ch <= "\u9fff"
             char_width = font_size if is_chinese else font_size * 0.6
 
             if current_width + char_width > max_width and current_line:
@@ -339,8 +339,9 @@ class Popover(Component):
 
         path.close()
 
-        context.draw_path(path, fill_color=Color.from_tuple(bg_rgb),
-                          border_color=Color.from_tuple(border_rgb), border_width=1.0)
+        context.draw_path(
+            path, fill_color=Color.from_tuple(bg_rgb), border_color=Color.from_tuple(border_rgb), border_width=1.0
+        )
 
         path.dispose()
 
@@ -355,8 +356,9 @@ class Popover(Component):
             context.draw_text(self._title, title_rect, title_font, title_color)
             y_cursor += DesignTokens.typography.FONT_SIZE_MD + 8
 
-            context.draw_line(px + padding, y_cursor - 4, px + pw - padding, y_cursor - 4,
-                              Color.from_tuple(divider_rgb), 1)
+            context.draw_line(
+                px + padding, y_cursor - 4, px + pw - padding, y_cursor - 4, Color.from_tuple(divider_rgb), 1
+            )
 
         content_font = Font(size=content_font_size, weight=400)
         content_color = Color.from_tuple(text_rgb)
@@ -369,5 +371,4 @@ class Popover(Component):
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()
-        return (abs_x <= window_mouse_x < abs_x + self.width and
-                abs_y <= window_mouse_y < abs_y + self.height)
+        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height

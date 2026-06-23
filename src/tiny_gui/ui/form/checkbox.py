@@ -82,7 +82,7 @@ class Checkbox(Component):
         color: str = DesignTokens.colors.primary,
         box_size: int = DEFAULT_BOX_SIZE,
         font_size: int = DEFAULT_FONT_SIZE,
-        **kwargs
+        **kwargs,
     ):
         """
         Args:
@@ -143,8 +143,6 @@ class Checkbox(Component):
         self._box_size = value
         self.request_layout()
 
-
-
     def _handle_mouse_enter(self, event):
         if self.enabled:
             self._hovered = True
@@ -188,7 +186,7 @@ class Checkbox(Component):
         w = box
         if self._label:
             char_count = len(self._label)
-            chinese_chars = sum(1 for c in self._label if '\u4e00' <= c <= '\u9fff')
+            chinese_chars = sum(1 for c in self._label if "\u4e00" <= c <= "\u9fff")
             other_chars = char_count - chinese_chars
             label_width = chinese_chars * self._font_size + other_chars * (self._font_size * 0.6) + 8
             w += DesignTokens.spacing.SPACING_2 + label_width
@@ -206,7 +204,9 @@ class Checkbox(Component):
         box_y = (self.height - box) / 2
         box_rect = Rect(self.x, self.y + box_y, box, box)
 
-        border_radius = DesignTokens.border_radius.RADIUS_SMALL if hasattr(DesignTokens.border_radius, 'RADIUS_SMALL') else 2
+        border_radius = (
+            DesignTokens.border_radius.RADIUS_SMALL if hasattr(DesignTokens.border_radius, "RADIUS_SMALL") else 2
+        )
 
         if not self.enabled:
             bg_rgb = Color.from_hex(DesignTokens.colors.bg_disabled).to_rgb()
@@ -288,5 +288,4 @@ class Checkbox(Component):
         if not self.enabled:
             return False
         abs_x, abs_y = self.get_absolute_position()
-        return (abs_x <= window_mouse_x < abs_x + self.width and
-                abs_y <= window_mouse_y < abs_y + self.height)
+        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height

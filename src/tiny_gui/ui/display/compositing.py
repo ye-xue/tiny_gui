@@ -61,8 +61,10 @@ class Opacity(Component):
         self.width, self.height = self._intrinsic_size
         if self._child:
             child_constraints = BoxConstraints(
-                min_width=0, max_width=self._intrinsic_size[0],
-                min_height=0, max_height=self._intrinsic_size[1],
+                min_width=0,
+                max_width=self._intrinsic_size[0],
+                min_height=0,
+                max_height=self._intrinsic_size[1],
             )
             child_w, child_h = self._child.layout(child_constraints)
             self._child.set_bounds_internal(0, 0, child_w, child_h)
@@ -102,7 +104,7 @@ class Transform(Component):
         rotation: float = 0.0,
         scale_x: float = 1.0,
         scale_y: float = 1.0,
-        **kwargs
+        **kwargs,
     ):
         """
         Args:
@@ -135,8 +137,10 @@ class Transform(Component):
         self.width, self.height = self._intrinsic_size
         if self._child:
             child_constraints = BoxConstraints(
-                min_width=0, max_width=self._intrinsic_size[0],
-                min_height=0, max_height=self._intrinsic_size[1],
+                min_width=0,
+                max_width=self._intrinsic_size[0],
+                min_height=0,
+                max_height=self._intrinsic_size[1],
             )
             child_w, child_h = self._child.layout(child_constraints)
             self._child.set_bounds_internal(0, 0, child_w, child_h)
@@ -195,8 +199,10 @@ class ClipRect(Component):
         self.width, self.height = self._intrinsic_size
         if self._child:
             child_constraints = BoxConstraints(
-                min_width=0, max_width=self._intrinsic_size[0],
-                min_height=0, max_height=self._intrinsic_size[1],
+                min_width=0,
+                max_width=self._intrinsic_size[0],
+                min_height=0,
+                max_height=self._intrinsic_size[1],
             )
             child_w, child_h = self._child.layout(child_constraints)
             self._child.set_bounds_internal(0, 0, child_w, child_h)

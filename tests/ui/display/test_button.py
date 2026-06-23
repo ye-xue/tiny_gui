@@ -64,6 +64,7 @@ def test_button_preferred_height_default():
 
 def test_button_height_with_sized_box():
     from tiny_gui.ui.layouts.sized_box import SizedBox
+
     btn = Button()
     sb = SizedBox(height=60, child=btn)
     sb.layout(BoxConstraints(0, 500, 0, 500))

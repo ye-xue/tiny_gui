@@ -23,12 +23,14 @@ from ...core.logger import logger
 class _VirtualScrollContainer(Component):
     """虚拟滚动容器基类，提供滚动状态管理和交互基础设施。"""
 
-    def __init__(self,
-                 physics: Union[ScrollPhysics, str] = ScrollPhysics.CLAMPING,
-                 scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
-                 scroll_direction: str = 'vertical',
-                 overscan_count: int = 5,
-                 key=None):
+    def __init__(
+        self,
+        physics: Union[ScrollPhysics, str] = ScrollPhysics.CLAMPING,
+        scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
+        scroll_direction: str = "vertical",
+        overscan_count: int = 5,
+        key=None,
+    ):
         super().__init__(key=key)
         self._physics = self.convert_enum(physics, ScrollPhysics)
         self._scrollbar_mode = self.convert_enum(scrollbar_mode, ScrollbarMode)
@@ -42,9 +44,7 @@ class _VirtualScrollContainer(Component):
         self.scrollbar = None
         if self._scrollbar_mode != ScrollbarMode.NEVER:
             self.scrollbar = Scrollbar(
-                orientation=self._scroll_direction,
-                mode=self._scrollbar_mode,
-                on_scroll=self._on_scrollbar_scroll
+                orientation=self._scroll_direction, mode=self._scrollbar_mode, on_scroll=self._on_scrollbar_scroll
             )
             self.add_child(self.scrollbar)
 
@@ -86,16 +86,18 @@ class _VirtualScrollContainer(Component):
             self.scroll_offset = max(0, min(self.scroll_offset, self.max_scroll))
 
     def _handle_mouse_wheel(self, event):
-        if hasattr(event, 'mouse') and event.mouse:
-            if self._scroll_direction == 'vertical' or self._scroll_direction.name == 'VERTICAL':
-                delta = event.mouse.wheel_delta if hasattr(event.mouse, 'wheel_delta') else 0
+        if hasattr(event, "mouse") and event.mouse:
+            if self._scroll_direction == "vertical" or self._scroll_direction.name == "VERTICAL":
+                delta = event.mouse.wheel_delta if hasattr(event.mouse, "wheel_delta") else 0
             else:
-                delta = event.mouse.wheel_delta_horizontal if hasattr(event.mouse, 'wheel_delta_horizontal') else 0
+                delta = event.mouse.wheel_delta_horizontal if hasattr(event.mouse, "wheel_delta_horizontal") else 0
 
             if delta != 0:
                 scroll_distance = int(delta / 120 * 40)
 
-                if self._scroll_direction == 'vertical' or (hasattr(self._scroll_direction, 'name') and self._scroll_direction.name == 'VERTICAL'):
+                if self._scroll_direction == "vertical" or (
+                    hasattr(self._scroll_direction, "name") and self._scroll_direction.name == "VERTICAL"
+                ):
                     self.scroll_offset -= scroll_distance
                 else:
                     self.scroll_offset += scroll_distance

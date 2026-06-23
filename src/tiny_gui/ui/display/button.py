@@ -15,8 +15,7 @@ from ...core.logger import logger
 
 
 class Button(Component):
-    """按钮组件 - Element Plus风格（普通按钮）
-    """
+    """按钮组件 - Element Plus风格（普通按钮）"""
 
     DEFAULT_HEIGHT = DesignTokens.size.HEIGHT_DEFAULT
     DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_BASE
@@ -49,8 +48,6 @@ class Button(Component):
     def type(self, value: ComponentType):
         self._type = self.convert_enum(value, ComponentType)
         self.request_repaint()
-
-
 
     @property
     def padding_x(self) -> Optional[int]:
@@ -166,7 +163,7 @@ class Button(Component):
         border_radius: int = DesignTokens.border_radius.RADIUS_BUTTON,
         color: str = None,
         on_click: Callable = None,
-        **kwargs
+        **kwargs,
     ):
         """
         Args:
@@ -231,14 +228,14 @@ class Button(Component):
 
     def _handle_mouse_down(self, event):
         """处理鼠标按下事件"""
-        if hasattr(event, 'mouse') and event.mouse:
+        if hasattr(event, "mouse") and event.mouse:
             if self.hit_test(event.mouse.x, event.mouse.y) and self.enabled:
                 self._pressed = True
                 self.request_repaint()
 
     def _handle_mouse_up(self, event):
         """处理鼠标释放事件"""
-        if hasattr(event, 'mouse') and event.mouse:
+        if hasattr(event, "mouse") and event.mouse:
             # ✅ 使用 hit_test 进行命中测试（使用窗口坐标）
             if self.hit_test(event.mouse.x, event.mouse.y) and self.enabled and self._pressed:
                 # ✅ 点击按钮时清除焦点
@@ -280,7 +277,7 @@ class Button(Component):
 
         font_size = self.effective_font_size
         window = self.get_root_window()
-        if window and hasattr(window, 'renderer') and window.hwnd:
+        if window and hasattr(window, "renderer") and window.hwnd:
             try:
                 font = Font(size=font_size, weight=400)
                 measured_width, _ = window.renderer.measure_text(text_str, font)
@@ -288,7 +285,7 @@ class Button(Component):
             except Exception:
                 logger.warning("Button 文本测量失败，回退到估算", exc_info=True)
 
-        chinese_chars = sum(1 for c in text_str if '\u4e00' <= c <= '\u9fff')
+        chinese_chars = sum(1 for c in text_str if "\u4e00" <= c <= "\u9fff")
         other_chars = len(text_str) - chinese_chars
         return int(chinese_chars * font_size + other_chars * (font_size * 0.6))
 
@@ -307,10 +304,8 @@ class Button(Component):
 
         # ✅ 关键修复：按钮宽度取首选宽度和约束最小宽度的最大值
         # 但不超过约束最大宽度
-        final_width = max(constraints.min_width, min(
-            pref_width, constraints.max_width))
-        final_height = max(constraints.min_height, min(
-            pref_height, constraints.max_height))
+        final_width = max(constraints.min_width, min(pref_width, constraints.max_width))
+        final_height = max(constraints.min_height, min(pref_height, constraints.max_height))
 
         self.width = int(final_width)
         self.height = int(final_height)
@@ -330,14 +325,20 @@ class Button(Component):
                 border_color_hex = None
             elif self._pressed:
                 # 按下状态：default类型使用info颜色，其他类型使用主题色
-                text_color_hex = DesignTokens.colors.info if self.type == ComponentType.DEFAULT else DesignTokens.colors.get_darker_color(
-                    color_hex, 0.7)
+                text_color_hex = (
+                    DesignTokens.colors.info
+                    if self.type == ComponentType.DEFAULT
+                    else DesignTokens.colors.get_darker_color(color_hex, 0.7)
+                )
                 bg_color = None
                 border_color_hex = None
             elif self._hovered:
                 # 悬停状态：default类型使用info颜色，其他类型使用深色主题色
-                text_color_hex = DesignTokens.colors.info if self.type == ComponentType.DEFAULT else DesignTokens.colors.get_darker_color(
-                    color_hex, 0.85)
+                text_color_hex = (
+                    DesignTokens.colors.info
+                    if self.type == ComponentType.DEFAULT
+                    else DesignTokens.colors.get_darker_color(color_hex, 0.85)
+                )
                 bg_color = None
                 border_color_hex = None
             else:
@@ -359,7 +360,9 @@ class Button(Component):
             elif self._hovered:
                 # 悬停状态：default类型使用info文字，其他类型使用白色/主题色
                 bg_color = Color.from_hex(color_hex).to_rgb()
-                text_color_hex = DesignTokens.colors.info if self.type == ComponentType.DEFAULT else DesignTokens.colors.white
+                text_color_hex = (
+                    DesignTokens.colors.info if self.type == ComponentType.DEFAULT else DesignTokens.colors.white
+                )
                 border_color_hex = color_hex if self.type != ComponentType.DEFAULT else DesignTokens.colors.border_base
             else:
                 # 正常状态：default类型黑色文字，其他类型主题色
@@ -379,28 +382,44 @@ class Button(Component):
                 # 按下状态：使用深色版本（通过降低亮度模拟）
                 # ✅ 对于 DEFAULT 类型（白色背景），使用变暗的白色
                 if self.type == ComponentType.DEFAULT:
-                    bg_color = Color.from_hex(DesignTokens.colors.get_darker_color(
-                        color_hex, 0.92)).to_rgb()  # 稍微变暗
+                    bg_color = Color.from_hex(
+                        DesignTokens.colors.get_darker_color(color_hex, 0.92)
+                    ).to_rgb()  # 稍微变暗
                 else:
-                    bg_color = Color.from_hex(DesignTokens.colors.get_darker_color(
-                        color_hex)).to_rgb()  # 使用设计令牌中的 PRESSED_DARKEN_FACTOR
-                text_color_hex = DesignTokens.colors.white if self.type != ComponentType.DEFAULT else DesignTokens.colors.text_regular
+                    bg_color = Color.from_hex(
+                        DesignTokens.colors.get_darker_color(color_hex)
+                    ).to_rgb()  # 使用设计令牌中的 PRESSED_DARKEN_FACTOR
+                text_color_hex = (
+                    DesignTokens.colors.white
+                    if self.type != ComponentType.DEFAULT
+                    else DesignTokens.colors.text_regular
+                )
                 border_color_hex = color_hex if self.type != ComponentType.DEFAULT else DesignTokens.colors.border_base
             elif self._hovered:
                 # 悬停状态：使用浅色版本（通过提高亮度模拟）
                 # ✅ 对于 DEFAULT 类型（白色背景），使用变暗的白色（因为白色无法更亮）
                 if self.type == ComponentType.DEFAULT:
-                    bg_color = Color.from_hex(DesignTokens.colors.get_darker_color(
-                        color_hex, 0.96)).to_rgb()  # 轻微变暗，产生浅灰色效果
+                    bg_color = Color.from_hex(
+                        DesignTokens.colors.get_darker_color(color_hex, 0.96)
+                    ).to_rgb()  # 轻微变暗，产生浅灰色效果
                 else:
-                    bg_color = Color.from_hex(DesignTokens.colors.get_lighter_color(
-                        color_hex)).to_rgb()  # 使用设计令牌中的 HOVER_LIGHTEN_FACTOR
-                text_color_hex = DesignTokens.colors.white if self.type != ComponentType.DEFAULT else DesignTokens.colors.text_regular
+                    bg_color = Color.from_hex(
+                        DesignTokens.colors.get_lighter_color(color_hex)
+                    ).to_rgb()  # 使用设计令牌中的 HOVER_LIGHTEN_FACTOR
+                text_color_hex = (
+                    DesignTokens.colors.white
+                    if self.type != ComponentType.DEFAULT
+                    else DesignTokens.colors.text_regular
+                )
                 border_color_hex = color_hex if self.type != ComponentType.DEFAULT else DesignTokens.colors.border_base
             else:
                 # 正常状态
                 bg_color = Color.from_hex(color_hex).to_rgb()
-                text_color_hex = DesignTokens.colors.white if self.type != ComponentType.DEFAULT else DesignTokens.colors.text_regular
+                text_color_hex = (
+                    DesignTokens.colors.white
+                    if self.type != ComponentType.DEFAULT
+                    else DesignTokens.colors.text_regular
+                )
                 border_color_hex = color_hex if self.type != ComponentType.DEFAULT else DesignTokens.colors.border_base
 
         # 创建矩形和颜色对象
@@ -416,22 +435,20 @@ class Button(Component):
                     rect,
                     fill_color=fill_color,
                     border_color=None,  # 无边框
-                    border_width=0,     # 边框宽度为0
-                    radius=self.effective_border_radius
+                    border_width=0,  # 边框宽度为0
+                    radius=self.effective_border_radius,
                 )
             else:
                 # 普通按钮：绘制边框
-                border_color = Color.from_hex(
-                    border_color_hex).to_rgb() if border_color_hex else None
-                border = Color.from_tuple(
-                    border_color) if border_color else None
+                border_color = Color.from_hex(border_color_hex).to_rgb() if border_color_hex else None
+                border = Color.from_tuple(border_color) if border_color else None
 
                 context.draw_rectangle(
                     rect,
                     fill_color=fill_color,
                     border_color=border,
                     border_width=1,
-                    radius=self.effective_border_radius  # ✅ §17: 使用 effective 统一出口
+                    radius=self.effective_border_radius,  # ✅ §17: 使用 effective 统一出口
                 )
         # else: 纯文本按钮在正常状态下不绘制背景和边框
 
@@ -441,16 +458,14 @@ class Button(Component):
         font = Font(size=font_size, weight=400)
         text_color_obj = Color.from_hex(text_color_hex)
 
-        text_width, text_height = context.measure_text(text_str, font) if hasattr(
-            context, 'measure_text') else (font_size * len(text_str), font_size)
+        text_width, text_height = (
+            context.measure_text(text_str, font)
+            if hasattr(context, "measure_text")
+            else (font_size * len(text_str), font_size)
+        )
 
         # ✅ 绘制文本（居中）
         text_x = self.x + (self.width - text_width) // 2
         text_y = self.y + (self.height - text_height) // 2
         text_rect = Rect(text_x, text_y, text_width, text_height)
-        context.draw_text(
-            text_str,
-            text_rect,
-            font,
-            text_color_obj
-        )
+        context.draw_text(text_str, text_rect, font, text_color_obj)

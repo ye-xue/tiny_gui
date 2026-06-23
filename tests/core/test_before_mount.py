@@ -29,7 +29,7 @@ def test_lifecycle_hooks_order():
     comp = _TestComponent("Component-1", font_size=18)
 
     # 模拟挂载
-    if hasattr(comp, 'mount'):
+    if hasattr(comp, "mount"):
         comp.mount()
 
     expected = ["before_mount", "on_mount"]
@@ -40,9 +40,9 @@ def test_unmount_hook():
     """测试卸载钩子"""
     comp = _TestComponent("Component-1", font_size=18)
 
-    if hasattr(comp, 'mount'):
+    if hasattr(comp, "mount"):
         comp.mount()
-    if hasattr(comp, 'unmount'):
+    if hasattr(comp, "unmount"):
         comp.unmount()
 
     assert "on_unmount" in comp.events

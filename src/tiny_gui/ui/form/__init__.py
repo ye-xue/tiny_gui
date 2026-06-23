@@ -14,16 +14,16 @@ from .rate import Rate
 from .transfer import Transfer, TransferItem
 
 __all__ = [
-    'Input',
-    'Checkbox',
-    'Radio',
-    'RadioGroup',
-    'Switch',
-    'Slider',
-    'Select',
-    'SelectOption',
-    'DatePicker',
-    'Rate',
-    'Transfer',
-    'TransferItem',
+    "Input",
+    "Checkbox",
+    "Radio",
+    "RadioGroup",
+    "Switch",
+    "Slider",
+    "Select",
+    "SelectOption",
+    "DatePicker",
+    "Rate",
+    "Transfer",
+    "TransferItem",
 ]

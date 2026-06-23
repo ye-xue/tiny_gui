@@ -2,6 +2,7 @@
 Chart 图表组件
 参考 Chart.js 的接口设计，提供统一的图表入口
 """
+
 import math
 from typing import Optional, List, Tuple, Dict, Any, Union
 
@@ -15,12 +16,16 @@ from ..enums import ChartType
 from ..feedback.tooltip import Tooltip
 
 DEFAULT_COLORS = [
-    DesignTokens.colors.primary,   # #409EFF - 品牌蓝
-    DesignTokens.colors.success,   # #67C23A - 成功绿
-    DesignTokens.colors.warning,   # #E6A23C - 警告橙
-    DesignTokens.colors.danger,    # #F56C6C - 危险红
-    DesignTokens.colors.info,      # #909399 - 信息灰
-    "#9B59B6", "#1ABC9C", "#E74C3C", "#3498DB", "#2ECC71",
+    DesignTokens.colors.primary,  # #409EFF - 品牌蓝
+    DesignTokens.colors.success,  # #67C23A - 成功绿
+    DesignTokens.colors.warning,  # #E6A23C - 警告橙
+    DesignTokens.colors.danger,  # #F56C6C - 危险红
+    DesignTokens.colors.info,  # #909399 - 信息灰
+    "#9B59B6",
+    "#1ABC9C",
+    "#E74C3C",
+    "#3498DB",
+    "#2ECC71",
 ]
 
 CHART_LINE = ChartType.LINE
@@ -297,7 +302,7 @@ class Chart(Component):
         stacked: bool = False,
         index_axis: str = "x",
         scales: Optional[Dict[str, Any]] = None,
-        **kwargs
+        **kwargs,
     ):
         """
         Args:
@@ -712,6 +717,7 @@ class Chart(Component):
             self._render_title(context)
         if self._subtitle:
             self._render_subtitle(context)
+
     # ==================== Tooltip ====================
 
     # 改用 Tooltip 组件（self._chart_tooltip），在 _on_mouse_move/_on_mouse_leave 中控制。
@@ -723,9 +729,14 @@ class Chart(Component):
             return
         if self._type in (ChartType.PIE, ChartType.DOUGHNUT, ChartType.POLAR_AREA):
             data = self._datasets[0].get("data", []) if self._datasets else []
-            items = [(self._labels[i] if i < len(self._labels) else f"#{i + 1}", self._get_slice_color(i)) for i in range(len(data))]
+            items = [
+                (self._labels[i] if i < len(self._labels) else f"#{i + 1}", self._get_slice_color(i))
+                for i in range(len(data))
+            ]
         else:
-            items = [(ds.get("label", f"系列{si + 1}"), self._get_series_color(si)) for si, ds in enumerate(self._datasets)]
+            items = [
+                (ds.get("label", f"系列{si + 1}"), self._get_series_color(si)) for si, ds in enumerate(self._datasets)
+            ]
         if not items:
             return
         font = Font(size=11, weight=400)
@@ -735,7 +746,7 @@ class Chart(Component):
         total_w = 0
         item_widths = []
         for label, _ in items:
-            tw, _ = context.measure_text(label, font) if hasattr(context, 'measure_text') else (len(label) * 7, 11)
+            tw, _ = context.measure_text(label, font) if hasattr(context, "measure_text") else (len(label) * 7, 11)
             w = box_size + gap + tw + item_gap
             item_widths.append(w)
             total_w += w
@@ -746,7 +757,7 @@ class Chart(Component):
         for i, (label, color_hex) in enumerate(items):
             color = Color.from_hex(color_hex)
             context.draw_rectangle(Rect(x, y, box_size, box_size), fill_color=color, radius=2)
-            tw, th = context.measure_text(label, font) if hasattr(context, 'measure_text') else (len(label) * 7, 11)
+            tw, th = context.measure_text(label, font) if hasattr(context, "measure_text") else (len(label) * 7, 11)
             context.draw_text(label, Rect(x + box_size + gap, y - 1, tw, th), font, text_color)
             x += item_widths[i]
 
@@ -755,7 +766,11 @@ class Chart(Component):
     def _render_subtitle(self, context):
         font = Font(size=11, weight=400)
         text_color = Color.from_hex(DesignTokens.colors.text_secondary)
-        tw, th = context.measure_text(self._subtitle, font) if hasattr(context, 'measure_text') else (len(self._subtitle) * 7, 11)
+        tw, th = (
+            context.measure_text(self._subtitle, font)
+            if hasattr(context, "measure_text")
+            else (len(self._subtitle) * 7, 11)
+        )
         y = self.y + self._title_offset() + 4
         context.draw_text(self._subtitle, Rect(self.x + (self.width - tw) / 2, y, tw, th), font, text_color)
 
@@ -764,7 +779,9 @@ class Chart(Component):
     def _render_title(self, context):
         font = Font(size=14, weight=700)
         text_color = Color.from_hex(DesignTokens.colors.text_primary)
-        tw, th = context.measure_text(self._title, font) if hasattr(context, 'measure_text') else (len(self._title) * 9, 14)
+        tw, th = (
+            context.measure_text(self._title, font) if hasattr(context, "measure_text") else (len(self._title) * 9, 14)
+        )
         context.draw_text(self._title, Rect(self.x + (self.width - tw) / 2, self.y + 4, tw, th), font, text_color)
 
     # ==================== 折线图 ====================
@@ -830,15 +847,23 @@ class Chart(Component):
                     context.draw_path(path, border_color=line_color, border_width=self._line_width)
                 else:
                     for i in range(len(points) - 1):
-                        context.draw_line(points[i][0], points[i][1], points[i + 1][0], points[i + 1][1], line_color, self._line_width)
+                        context.draw_line(
+                            points[i][0], points[i][1], points[i + 1][0], points[i + 1][1], line_color, self._line_width
+                        )
             if self._show_values:
                 val_font = Font(size=9, weight=400)
                 axis_text_rgb = Color.from_hex(DesignTokens.colors.text_secondary).to_rgb()
                 for pi, (px, py) in enumerate(points):
                     val = series[pi]
                     val_text = f"{val:.0f}" if val == int(val) else f"{val:.1f}"
-                    tw, th = context.measure_text(val_text, val_font) if hasattr(context, 'measure_text') else (len(val_text) * 6, 9)
-                    context.draw_text(val_text, Rect(px - tw / 2, py - th - 4, tw, th), val_font, Color.from_tuple(axis_text_rgb))
+                    tw, th = (
+                        context.measure_text(val_text, val_font)
+                        if hasattr(context, "measure_text")
+                        else (len(val_text) * 6, 9)
+                    )
+                    context.draw_text(
+                        val_text, Rect(px - tw / 2, py - th - 4, tw, th), val_font, Color.from_tuple(axis_text_rgb)
+                    )
             if self._show_dots:
                 dot_r = max(2, self._line_width + 1)
                 bg_rgb = Color.from_hex(DesignTokens.colors.bg_white).to_rgb()
@@ -849,7 +874,9 @@ class Chart(Component):
                     r = dot_r + 3 if is_hovered else dot_r
                     context.draw_ellipse(Rect(px - r, py - r, r * 2, r * 2), pt_color)
                     inner_r = max(1, r - 1.5)
-                    context.draw_ellipse(Rect(px - inner_r, py - inner_r, inner_r * 2, inner_r * 2), Color.from_tuple(bg_rgb))
+                    context.draw_ellipse(
+                        Rect(px - inner_r, py - inner_r, inner_r * 2, inner_r * 2), Color.from_tuple(bg_rgb)
+                    )
 
     # ==================== 控制线 ====================
 
@@ -872,8 +899,14 @@ class Chart(Component):
             context.draw_line(plot_x, y_pos, plot_x + plot_w, y_pos, ref_line_color, ref_width)
         if ref_label:
             label_font = Font(size=10, weight=400)
-            tw, th = context.measure_text(ref_label, label_font) if hasattr(context, 'measure_text') else (len(ref_label) * 7, 10)
-            context.draw_text(ref_label, Rect(plot_x + plot_w - tw - 4, y_pos - th - 4, tw, th), label_font, ref_line_color)
+            tw, th = (
+                context.measure_text(ref_label, label_font)
+                if hasattr(context, "measure_text")
+                else (len(ref_label) * 7, 10)
+            )
+            context.draw_text(
+                ref_label, Rect(plot_x + plot_w - tw - 4, y_pos - th - 4, tw, th), label_font, ref_line_color
+            )
 
     # ==================== 柱状图 ====================
 
@@ -910,11 +943,38 @@ class Chart(Component):
             self._render_reference_line(context, ref, plot_x, plot_y, plot_w, plot_h, min_val, val_range)
         num_series = len(series_list)
         if self._stacked:
-            self._render_bar_stacked(context, plot_x, plot_y, plot_w, plot_h, min_val, val_range, num_groups, num_series, series_list)
+            self._render_bar_stacked(
+                context, plot_x, plot_y, plot_w, plot_h, min_val, val_range, num_groups, num_series, series_list
+            )
         else:
-            self._render_bar_grouped(context, plot_x, plot_y, plot_w, plot_h, min_val, val_range, num_groups, num_series, series_list, horizontal)
+            self._render_bar_grouped(
+                context,
+                plot_x,
+                plot_y,
+                plot_w,
+                plot_h,
+                min_val,
+                val_range,
+                num_groups,
+                num_series,
+                series_list,
+                horizontal,
+            )
 
-    def _render_bar_grouped(self, context, plot_x, plot_y, plot_w, plot_h, min_val, val_range, num_groups, num_series, series_list, horizontal):
+    def _render_bar_grouped(
+        self,
+        context,
+        plot_x,
+        plot_y,
+        plot_w,
+        plot_h,
+        min_val,
+        val_range,
+        num_groups,
+        num_series,
+        series_list,
+        horizontal,
+    ):
         zero_y = plot_y + plot_h - ((0 - min_val) / val_range) * plot_h
         zero_x = plot_x + ((0 - min_val) / val_range) * plot_w
         if horizontal:
@@ -933,10 +993,18 @@ class Chart(Component):
                     continue
                 val = series[gi]
                 bar_color_hex = self._get_bar_color(si, gi)
-                bar_rgb = Color.from_hex(bar_color_hex).to_rgb() if bar_color_hex else Color.from_hex(self._get_series_color(si)).to_rgb()
+                bar_rgb = (
+                    Color.from_hex(bar_color_hex).to_rgb()
+                    if bar_color_hex
+                    else Color.from_hex(self._get_series_color(si)).to_rgb()
+                )
                 bar_color = Color.from_tuple(bar_rgb)
                 if horizontal:
-                    bar_y = plot_y + gi * group_height + group_padding / 2 + si * (bar_h + bar_h * 0.11) if num_series > 1 else plot_y + gi * group_height + group_height / 2 - bar_h / 2
+                    bar_y = (
+                        plot_y + gi * group_height + group_padding / 2 + si * (bar_h + bar_h * 0.11)
+                        if num_series > 1
+                        else plot_y + gi * group_height + group_height / 2 - bar_h / 2
+                    )
                     val_ratio = (val - min_val) / val_range
                     bar_end_x = plot_x + val_ratio * plot_w
                     if val >= 0:
@@ -944,7 +1012,11 @@ class Chart(Component):
                     else:
                         bar_rect = Rect(bar_end_x, bar_y, zero_x - bar_end_x, bar_h)
                 else:
-                    bar_x = plot_x + gi * group_width + group_padding / 2 + si * (bar_w + bar_w * 0.11) if num_series > 1 else plot_x + gi * group_width + group_width / 2 - bar_w / 2
+                    bar_x = (
+                        plot_x + gi * group_width + group_padding / 2 + si * (bar_w + bar_w * 0.11)
+                        if num_series > 1
+                        else plot_x + gi * group_width + group_width / 2 - bar_w / 2
+                    )
                     val_ratio = (val - min_val) / val_range
                     bar_top_y = plot_y + plot_h - val_ratio * plot_h
                     if val >= 0:
@@ -961,7 +1033,9 @@ class Chart(Component):
                 if self._show_values:
                     self._render_bar_value(context, val, bar_rect, horizontal)
 
-    def _render_bar_stacked(self, context, plot_x, plot_y, plot_w, plot_h, min_val, val_range, num_groups, num_series, series_list):
+    def _render_bar_stacked(
+        self, context, plot_x, plot_y, plot_w, plot_h, min_val, val_range, num_groups, num_series, series_list
+    ):
         stacked_max = [0.0] * num_groups
         stacked_min = [0.0] * num_groups
         for si, series in enumerate(series_list):
@@ -997,7 +1071,11 @@ class Chart(Component):
                     continue
                 val = series[gi]
                 bar_color_hex = self._get_bar_color(si, gi)
-                bar_rgb = Color.from_hex(bar_color_hex).to_rgb() if bar_color_hex else Color.from_hex(self._get_series_color(si)).to_rgb()
+                bar_rgb = (
+                    Color.from_hex(bar_color_hex).to_rgb()
+                    if bar_color_hex
+                    else Color.from_hex(self._get_series_color(si)).to_rgb()
+                )
                 bar_color = Color.from_tuple(bar_rgb)
                 if val >= 0:
                     bar_top_y = pos_base_y - (val / val_range) * plot_h
@@ -1021,7 +1099,9 @@ class Chart(Component):
         axis_text_rgb = Color.from_hex(DesignTokens.colors.text_secondary).to_rgb()
         val_text = f"{val:.0f}" if val == int(val) else f"{val:.1f}"
         val_font = Font(size=9, weight=400)
-        tw, th = context.measure_text(val_text, val_font) if hasattr(context, 'measure_text') else (len(val_text) * 6, 9)
+        tw, th = (
+            context.measure_text(val_text, val_font) if hasattr(context, "measure_text") else (len(val_text) * 6, 9)
+        )
         if horizontal:
             val_x = bar_rect.x + bar_rect.width + 4 if val >= 0 else bar_rect.x - tw - 4
             val_rect = Rect(val_x, bar_rect.y + bar_rect.height / 2 - th / 2, tw, th)
@@ -1081,14 +1161,22 @@ class Chart(Component):
                 if label_parts:
                     label_text = " ".join(label_parts)
                     label_font = Font(size=10, weight=700)
-                    tw, th = context.measure_text(label_text, label_font) if hasattr(context, 'measure_text') else (len(label_text) * 7, 10)
+                    tw, th = (
+                        context.measure_text(label_text, label_font)
+                        if hasattr(context, "measure_text")
+                        else (len(label_text) * 7, 10)
+                    )
                     brightness = slice_rgb[0] * 0.299 + slice_rgb[1] * 0.587 + slice_rgb[2] * 0.114
                     text_color = Color(255, 255, 255) if brightness < 150 else Color(51, 51, 51)
                     context.draw_text(label_text, Rect(lx - tw / 2, ly - th / 2, tw, th), label_font, text_color)
             if self._show_values:
                 val_text = f"{val:.0f}" if val == int(val) else f"{val:.1f}"
                 val_font = Font(size=9, weight=400)
-                tw, th = context.measure_text(val_text, val_font) if hasattr(context, 'measure_text') else (len(val_text) * 6, 9)
+                tw, th = (
+                    context.measure_text(val_text, val_font)
+                    if hasattr(context, "measure_text")
+                    else (len(val_text) * 6, 9)
+                )
                 val_mid_rad = math.radians(start_angle + sweep / 2)
                 vx = draw_cx + radius * 0.85 * math.cos(val_mid_rad)
                 vy = draw_cy + radius * 0.85 * math.sin(val_mid_rad)
@@ -1151,7 +1239,9 @@ class Chart(Component):
             lx = cx + (radius + 12) * math.cos(angle)
             ly = cy + (radius + 12) * math.sin(angle)
             label = self._labels[j] if j < len(self._labels) else f"#{j + 1}"
-            tw, th = context.measure_text(label, label_font) if hasattr(context, 'measure_text') else (len(label) * 7, 10)
+            tw, th = (
+                context.measure_text(label, label_font) if hasattr(context, "measure_text") else (len(label) * 7, 10)
+            )
             context.draw_text(label, Rect(lx - tw / 2, ly - th / 2, tw, th), label_font, axis_text_color)
         # 数据系列
         for si, series in enumerate(series_list):
@@ -1184,7 +1274,9 @@ class Chart(Component):
                     r = dot_r + 3 if is_hovered else dot_r
                     context.draw_ellipse(Rect(px - r, py - r, r * 2, r * 2), pt_color)
                     inner_r = max(1, r - 1.5)
-                    context.draw_ellipse(Rect(px - inner_r, py - inner_r, inner_r * 2, inner_r * 2), Color.from_tuple(bg_rgb))
+                    context.draw_ellipse(
+                        Rect(px - inner_r, py - inner_r, inner_r * 2, inner_r * 2), Color.from_tuple(bg_rgb)
+                    )
             if self._show_values:
                 val_font = Font(size=9, weight=400)
                 axis_text_rgb = Color.from_hex(DesignTokens.colors.text_secondary).to_rgb()
@@ -1192,8 +1284,14 @@ class Chart(Component):
                     px, py = self._cached_radar_points.get((si, j), (0, 0))
                     val = series[j]
                     val_text = f"{val:.0f}" if val == int(val) else f"{val:.1f}"
-                    tw, th = context.measure_text(val_text, val_font) if hasattr(context, 'measure_text') else (len(val_text) * 6, 9)
-                    context.draw_text(val_text, Rect(px - tw / 2, py - th - 4, tw, th), val_font, Color.from_tuple(axis_text_rgb))
+                    tw, th = (
+                        context.measure_text(val_text, val_font)
+                        if hasattr(context, "measure_text")
+                        else (len(val_text) * 6, 9)
+                    )
+                    context.draw_text(
+                        val_text, Rect(px - tw / 2, py - th - 4, tw, th), val_font, Color.from_tuple(axis_text_rgb)
+                    )
 
     # ==================== 极地图 ====================
 
@@ -1217,7 +1315,9 @@ class Chart(Component):
         # 同心圆网格
         for ring in range(1, 6):
             r = radius * ring / 5
-            context.draw_ellipse(Rect(cx - r, cy - r, r * 2, r * 2), fill_color=Color(0, 0, 0, 0), border_color=grid_color)
+            context.draw_ellipse(
+                Rect(cx - r, cy - r, r * 2, r * 2), fill_color=Color(0, 0, 0, 0), border_color=grid_color
+            )
         start_angle = -90
         self._cached_pie_slices.clear()
         for i, val in enumerate(data):
@@ -1244,14 +1344,22 @@ class Chart(Component):
                 lx = draw_cx + r * 0.6 * math.cos(mid_rad)
                 ly = draw_cy + r * 0.6 * math.sin(mid_rad)
                 label_font = Font(size=10, weight=700)
-                tw, th = context.measure_text(self._labels[i], label_font) if hasattr(context, 'measure_text') else (len(self._labels[i]) * 7, 10)
+                tw, th = (
+                    context.measure_text(self._labels[i], label_font)
+                    if hasattr(context, "measure_text")
+                    else (len(self._labels[i]) * 7, 10)
+                )
                 brightness = slice_rgb[0] * 0.299 + slice_rgb[1] * 0.587 + slice_rgb[2] * 0.114
                 text_color = Color(255, 255, 255) if brightness < 150 else Color(51, 51, 51)
                 context.draw_text(self._labels[i], Rect(lx - tw / 2, ly - th / 2, tw, th), label_font, text_color)
             if self._show_values:
                 val_text = f"{val:.0f}" if val == int(val) else f"{val:.1f}"
                 val_font = Font(size=9, weight=400)
-                tw, th = context.measure_text(val_text, val_font) if hasattr(context, 'measure_text') else (len(val_text) * 6, 9)
+                tw, th = (
+                    context.measure_text(val_text, val_font)
+                    if hasattr(context, "measure_text")
+                    else (len(val_text) * 6, 9)
+                )
                 mid_rad = math.radians(start_angle + sweep / 2)
                 vx = draw_cx + r * 0.8 * math.cos(mid_rad)
                 vy = draw_cy + r * 0.8 * math.sin(mid_rad)
@@ -1320,8 +1428,14 @@ class Chart(Component):
                     val_font = Font(size=9, weight=400)
                     axis_text_rgb = Color.from_hex(DesignTokens.colors.text_secondary).to_rgb()
                     val_text = f"({x_val}, {y_val})"
-                    tw, th = context.measure_text(val_text, val_font) if hasattr(context, 'measure_text') else (len(val_text) * 6, 9)
-                    context.draw_text(val_text, Rect(px - tw / 2, py - th - 4, tw, th), val_font, Color.from_tuple(axis_text_rgb))
+                    tw, th = (
+                        context.measure_text(val_text, val_font)
+                        if hasattr(context, "measure_text")
+                        else (len(val_text) * 6, 9)
+                    )
+                    context.draw_text(
+                        val_text, Rect(px - tw / 2, py - th - 4, tw, th), val_font, Color.from_tuple(axis_text_rgb)
+                    )
 
     # ==================== 气泡图 ====================
 
@@ -1382,7 +1496,9 @@ class Chart(Component):
                 self._cached_bubble_points[(si, pi)] = (px, py, pixel_r)
                 is_hovered = self._hover_point == (si, pi)
                 if is_hovered:
-                    hover_color = Color(min(255, pt_rgb[0] + 30), min(255, pt_rgb[1] + 30), min(255, pt_rgb[2] + 30), 200)
+                    hover_color = Color(
+                        min(255, pt_rgb[0] + 30), min(255, pt_rgb[1] + 30), min(255, pt_rgb[2] + 30), 200
+                    )
                     context.draw_ellipse(Rect(px - pixel_r, py - pixel_r, pixel_r * 2, pixel_r * 2), hover_color)
                 else:
                     context.draw_ellipse(Rect(px - pixel_r, py - pixel_r, pixel_r * 2, pixel_r * 2), pt_color)
@@ -1390,8 +1506,17 @@ class Chart(Component):
                     val_font = Font(size=9, weight=400)
                     axis_text_rgb = Color.from_hex(DesignTokens.colors.text_secondary).to_rgb()
                     val_text = f"({x_val}, {y_val})"
-                    tw, th = context.measure_text(val_text, val_font) if hasattr(context, 'measure_text') else (len(val_text) * 6, 9)
-                    context.draw_text(val_text, Rect(px - tw / 2, py - pixel_r - th - 2, tw, th), val_font, Color.from_tuple(axis_text_rgb))
+                    tw, th = (
+                        context.measure_text(val_text, val_font)
+                        if hasattr(context, "measure_text")
+                        else (len(val_text) * 6, 9)
+                    )
+                    context.draw_text(
+                        val_text,
+                        Rect(px - tw / 2, py - pixel_r - th - 2, tw, th),
+                        val_font,
+                        Color.from_tuple(axis_text_rgb),
+                    )
 
     # ==================== 工具方法 ====================
 
@@ -1400,10 +1525,10 @@ class Chart(Component):
     TITLE_HEIGHT = 22
     SUBTITLE_HEIGHT = 16
     LEGEND_HEIGHT = 20
-    X_AXIS_HEIGHT = 20          # X轴标签区域高度
-    Y_LABEL_GAP = 5             # Y轴标签与绘图区域的间距
-    AXIS_TOP_MARGIN = 5         # 顶部边距，防止Y轴最上方标签溢出
-    CHAR_WIDTH = 7              # 10px 字体每字符估算宽度
+    X_AXIS_HEIGHT = 20  # X轴标签区域高度
+    Y_LABEL_GAP = 5  # Y轴标签与绘图区域的间距
+    AXIS_TOP_MARGIN = 5  # 顶部边距，防止Y轴最上方标签溢出
+    CHAR_WIDTH = 7  # 10px 字体每字符估算宽度
 
     def _has_axes(self) -> bool:
         return self._type not in (ChartType.PIE, ChartType.DOUGHNUT, ChartType.RADAR, ChartType.POLAR_AREA)
@@ -1504,11 +1629,17 @@ class Chart(Component):
             if self._show_grid:
                 context.draw_line(plot_x, y_pos, plot_x + plot_w, y_pos, grid_color, 1.0)
             tick_text = f"{tick:.0f}" if tick == int(tick) else f"{tick:.1f}"
-            tw, th = context.measure_text(tick_text, axis_font) if hasattr(context, 'measure_text') else (len(tick_text) * 7, 10)
+            tw, th = (
+                context.measure_text(tick_text, axis_font)
+                if hasattr(context, "measure_text")
+                else (len(tick_text) * 7, 10)
+            )
             context.draw_text(tick_text, Rect(plot_x - tw - 5, y_pos - th / 2, tw, th), axis_font, axis_text_color)
         for i, label in enumerate(self._labels[:num_points]):
             x_pos = plot_x + plot_w / 2 if num_points <= 1 else plot_x + (i / (num_points - 1)) * plot_w
-            tw, th = context.measure_text(label, axis_font) if hasattr(context, 'measure_text') else (len(label) * 7, 10)
+            tw, th = (
+                context.measure_text(label, axis_font) if hasattr(context, "measure_text") else (len(label) * 7, 10)
+            )
             context.draw_text(label, Rect(x_pos - tw / 2, plot_y + plot_h + 5, tw, th), axis_font, axis_text_color)
 
     def _draw_axes_horizontal(self, context, plot_x, plot_y, plot_w, plot_h, min_val, max_val, ticks, num_groups):
@@ -1523,13 +1654,19 @@ class Chart(Component):
             if self._show_grid:
                 context.draw_line(x_pos, plot_y, x_pos, plot_y + plot_h, grid_color, 1.0)
             tick_text = f"{tick:.0f}" if tick == int(tick) else f"{tick:.1f}"
-            tw, th = context.measure_text(tick_text, axis_font) if hasattr(context, 'measure_text') else (len(tick_text) * 7, 10)
+            tw, th = (
+                context.measure_text(tick_text, axis_font)
+                if hasattr(context, "measure_text")
+                else (len(tick_text) * 7, 10)
+            )
             context.draw_text(tick_text, Rect(x_pos - tw / 2, plot_y + plot_h + 5, tw, th), axis_font, axis_text_color)
         # Y轴标签
         group_height = plot_h / num_groups if num_groups > 0 else plot_h
         for i, label in enumerate(self._labels[:num_groups]):
             y_pos = plot_y + i * group_height + group_height / 2
-            tw, th = context.measure_text(label, axis_font) if hasattr(context, 'measure_text') else (len(label) * 7, 10)
+            tw, th = (
+                context.measure_text(label, axis_font) if hasattr(context, "measure_text") else (len(label) * 7, 10)
+            )
             context.draw_text(label, Rect(plot_x - tw - 5, y_pos - th / 2, tw, th), axis_font, axis_text_color)
 
     def _draw_xy_axes(self, context, plot_x, plot_y, plot_w, plot_h, x_min, x_max, y_min, y_max, x_ticks, y_ticks):
@@ -1545,7 +1682,11 @@ class Chart(Component):
             if self._show_grid:
                 context.draw_line(x_pos, plot_y, x_pos, plot_y + plot_h, grid_color, 1.0)
             tick_text = f"{tick:.0f}" if tick == int(tick) else f"{tick:.1f}"
-            tw, th = context.measure_text(tick_text, axis_font) if hasattr(context, 'measure_text') else (len(tick_text) * 7, 10)
+            tw, th = (
+                context.measure_text(tick_text, axis_font)
+                if hasattr(context, "measure_text")
+                else (len(tick_text) * 7, 10)
+            )
             context.draw_text(tick_text, Rect(x_pos - tw / 2, plot_y + plot_h + 5, tw, th), axis_font, axis_text_color)
         # Y轴刻度
         for tick in y_ticks:
@@ -1554,5 +1695,9 @@ class Chart(Component):
             if self._show_grid:
                 context.draw_line(plot_x, y_pos, plot_x + plot_w, y_pos, grid_color, 1.0)
             tick_text = f"{tick:.0f}" if tick == int(tick) else f"{tick:.1f}"
-            tw, th = context.measure_text(tick_text, axis_font) if hasattr(context, 'measure_text') else (len(tick_text) * 7, 10)
+            tw, th = (
+                context.measure_text(tick_text, axis_font)
+                if hasattr(context, "measure_text")
+                else (len(tick_text) * 7, 10)
+            )
             context.draw_text(tick_text, Rect(plot_x - tw - 5, y_pos - th / 2, tw, th), axis_font, axis_text_color)

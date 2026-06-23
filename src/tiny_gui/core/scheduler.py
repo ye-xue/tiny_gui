@@ -39,6 +39,7 @@ class SchedulerPhase(IntEnum):
     - PERSISTENT: 布局 + 绘制（build/layout/paint）
     - POST_FRAME: 帧后回调（测量、清理、一次性任务）
     """
+
     IDLE = 0
     TRANSIENT = 1
     PERSISTENT = 2

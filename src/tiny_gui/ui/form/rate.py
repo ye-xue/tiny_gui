@@ -81,7 +81,7 @@ class Rate(Component):
         on_change: Callable[[float], None] = None,
         star_size: int = DEFAULT_STAR_SIZE,
         gap: int = DEFAULT_GAP,
-        **kwargs
+        **kwargs,
     ):
         """
         Args:
@@ -149,6 +149,7 @@ class Rate(Component):
     @property
     def gap(self) -> Optional[int]:
         return self._gap
+
     @gap.setter
     def gap(self, val: Optional[int]):
         self._gap = val
@@ -196,7 +197,7 @@ class Rate(Component):
             self.set_cursor(CursorType.NO)
 
     def _handle_mouse_move(self, event):
-        if not self.enabled or not hasattr(event, 'mouse') or not event.mouse:
+        if not self.enabled or not hasattr(event, "mouse") or not event.mouse:
             return
         abs_x, abs_y = self.get_absolute_position()
         local_x = event.mouse.x - abs_x
@@ -216,7 +217,7 @@ class Rate(Component):
             self.request_repaint()
 
     def _handle_mouse_down(self, event):
-        if not self.enabled or not hasattr(event, 'mouse') or not event.mouse:
+        if not self.enabled or not hasattr(event, "mouse") or not event.mouse:
             return
         abs_x, abs_y = self.get_absolute_position()
         local_x = event.mouse.x - abs_x
@@ -239,7 +240,9 @@ class Rate(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        active_val = self._value if self._readonly else (self._hovered_value if self._hovered_value >= 0 else self._value)
+        active_val = (
+            self._value if self._readonly else (self._hovered_value if self._hovered_value >= 0 else self._value)
+        )
         step_w = self._star_size + self._gap
 
         active_color = Color.from_hex(self._color)
@@ -273,5 +276,4 @@ class Rate(Component):
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()
-        return (abs_x <= window_mouse_x < abs_x + self.width and
-                abs_y <= window_mouse_y < abs_y + self.height)
+        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height

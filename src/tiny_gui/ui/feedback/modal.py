@@ -49,7 +49,7 @@ class Modal(Component):
         on_close: Callable = None,
         on_open: Callable = None,
         on_click_mask: Callable = None,
-        **kwargs
+        **kwargs,
     ):
         """
         Args:
@@ -81,7 +81,7 @@ class Modal(Component):
         """挂载时注册到 Window 的 OverlayStack。"""
         super().on_mount()
         if (root := self.get_root_window()) is not None:
-            root.overlay_stack.push(self, layer_name='modal')
+            root.overlay_stack.push(self, layer_name="modal")
 
     def on_unmount(self):
         """卸载时从 Window 的 OverlayStack 注销。"""
@@ -153,17 +153,14 @@ class Modal(Component):
             event.stop_propagation()
             return
 
-        if not hasattr(event, 'mouse') or not event.mouse:
+        if not hasattr(event, "mouse") or not event.mouse:
             return
 
         abs_x, abs_y = self.get_absolute_position()
         local_x = event.mouse.x - abs_x
         local_y = event.mouse.y - abs_y
 
-        if self._child and self._child.contains_point(
-            local_x - self._child.offset_x,
-            local_y - self._child.offset_y
-        ):
+        if self._child and self._child.contains_point(local_x - self._child.offset_x, local_y - self._child.offset_y):
             event.stop_propagation()
             return
 
@@ -184,10 +181,7 @@ class Modal(Component):
 
         if self._child and self._child in self._children:
             child_constraints = BoxConstraints(
-                min_width=0,
-                max_width=constraints.max_width,
-                min_height=0,
-                max_height=constraints.max_height
+                min_width=0, max_width=constraints.max_width, min_height=0, max_height=constraints.max_height
             )
             child_w, child_h = self._child.layout(child_constraints)
             child_x = (self.width - child_w) / 2

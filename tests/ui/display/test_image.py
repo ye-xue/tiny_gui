@@ -3,7 +3,6 @@ from tiny_gui.ui.enums import ImageFit
 
 
 class TestImage:
-
     def test_default(self):
         img = Image()
         assert img.src is None

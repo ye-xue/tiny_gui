@@ -14,8 +14,7 @@ from ...core.logger import logger
 
 
 class Text(Component):
-    """文本组件 - 支持选择复制
-    """
+    """文本组件 - 支持选择复制"""
 
     DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_BASE
 
@@ -40,7 +39,6 @@ class Text(Component):
     def type(self, value):
         self._type = self.convert_enum(value, ComponentType)
         self.request_repaint()
-
 
     @property
     def font_size(self):
@@ -124,7 +122,8 @@ class Text(Component):
         wrap: bool = False,
         selectable: bool = True,
         color: str = None,
-        key=None):
+        key=None,
+    ):
         """
         Args:
             text: 文本内容
@@ -181,54 +180,63 @@ class Text(Component):
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         """
         Text 布局方法
-        
+
         Flutter 风格：根据约束和文本内容计算尺寸。
         使用精确测量（通过渲染器的离屏 Graphics）。
         """
         # 布局缓存：如果约束和文本都没变，直接返回缓存结果
-        cache_key = (self._text, self._font_size, self._bold, self._wrap, self._max_width,
-                     constraints.min_width, constraints.max_width,
-                     constraints.min_height, constraints.max_height)
-        if self._measured_size is not None and getattr(self, '_layout_cache_key', None) == cache_key:
+        cache_key = (
+            self._text,
+            self._font_size,
+            self._bold,
+            self._wrap,
+            self._max_width,
+            constraints.min_width,
+            constraints.max_width,
+            constraints.min_height,
+            constraints.max_height,
+        )
+        if self._measured_size is not None and getattr(self, "_layout_cache_key", None) == cache_key:
             self.width, self.height = self._measured_size
             return self._measured_size
 
         text_str = str(self.text)
         padding_x = 0
         padding_y = 0
-        
+
         # 尝试获取根窗口的渲染器进行精确测量
         window = self.get_root_window()
-        if window and hasattr(window, 'renderer') and window.hwnd:
+        if window and hasattr(window, "renderer") and window.hwnd:
             try:
                 # 计算最大可用宽度（考虑 padding）
-                max_content_width = constraints.max_width - padding_x * 2 if constraints.max_width != float('inf') else float('inf')
-                
+                max_content_width = (
+                    constraints.max_width - padding_x * 2 if constraints.max_width != float("inf") else float("inf")
+                )
+
                 # 如果需要换行且有宽度限制，进行分行处理
-                if self.wrap and max_content_width != float('inf'):
+                if self.wrap and max_content_width != float("inf"):
                     # 使用渲染器的 measure_text 进行分行
-                    self._lines = self._wrap_text_with_renderer(
-                        window.renderer, text_str, max_content_width
-                    )
+                    self._lines = self._wrap_text_with_renderer(window.renderer, text_str, max_content_width)
                     self._update_line_prefix_sums()
-                    
+
                     # 测量每一行的宽度，取最大值
                     max_line_width = 0
                     for line in self._lines:
                         if line:
-                            line_width, line_height = window.renderer.measure_text(
-                                line, self._get_font()
-                            )
+                            line_width, line_height = window.renderer.measure_text(line, self._get_font())
                             max_line_width = max(max_line_width, line_width)
-                    
+
                     measured_width = max_line_width + padding_x * 2
                     # 计算总高度：所有行的高度之和
-                    measured_height = sum(
-                        window.renderer.measure_text(line, self._get_font())[1] if line else self._font_size + 8
-                        for line in self._lines
-                    ) + padding_y * 2
+                    measured_height = (
+                        sum(
+                            window.renderer.measure_text(line, self._get_font())[1] if line else self._font_size + 8
+                            for line in self._lines
+                        )
+                        + padding_y * 2
+                    )
                 else:
-                    self._lines = text_str.split('\n')
+                    self._lines = text_str.split("\n")
                     self._update_line_prefix_sums()
                     max_line_width = 0
                     total_height = 0
@@ -241,28 +249,29 @@ class Text(Component):
                             total_height += self._font_size + 8
                     measured_width = max_line_width + padding_x * 2
                     measured_height = total_height + padding_y * 2
-                    
+
             except Exception as e:
                 # 如果测量失败，使用估算值作为回退
                 logger.warning("Text 文本测量失败，回退到估算值: %s", e, exc_info=True)
                 measured_width, measured_height = self._get_estimated_size()
-                self._lines = text_str.split('\n')
+                self._lines = text_str.split("\n")
                 self._update_line_prefix_sums()
         else:
             # 没有窗口或渲染器，使用估算值
             measured_width, measured_height = self._get_estimated_size()
-            self._lines = text_str.split('\n')
+            self._lines = text_str.split("\n")
             self._update_line_prefix_sums()
-        
+
         # 根据约束调整尺寸
-        final_width = min(measured_width, constraints.max_width) if constraints.max_width != float(
-            'inf') else measured_width
+        final_width = (
+            min(measured_width, constraints.max_width) if constraints.max_width != float("inf") else measured_width
+        )
         final_height = measured_height
 
         # 确保不超过约束
-        if constraints.min_width != float('inf'):
+        if constraints.min_width != float("inf"):
             final_width = max(final_width, constraints.min_width)
-        if constraints.max_width != float('inf'):
+        if constraints.max_width != float("inf"):
             final_width = min(final_width, constraints.max_width)
 
         self.width = final_width
@@ -273,76 +282,75 @@ class Text(Component):
         self._layout_cache_key = cache_key
 
         return (self.width, self.height)
-    
+
     def _get_estimated_size(self) -> Tuple[float, float]:
         """
         获取估算尺寸（当无法进行精确测量时使用）
-        
+
         Returns:
             (width, height) 估算的尺寸
         """
         text_str = str(self.text)
-        
-        chinese_chars = sum(1 for c in text_str if '\u4e00' <= c <= '\u9fff')
+
+        chinese_chars = sum(1 for c in text_str if "\u4e00" <= c <= "\u9fff")
         other_chars = len(text_str) - chinese_chars
         estimated_width = chinese_chars * self._font_size + other_chars * (self._font_size * 0.6)
         width = max(self._font_size, estimated_width)
         height = self._font_size + 6
-        
+
         return (float(width), float(height))
-    
+
     def _get_font(self) -> Font:
         """获取 Font 对象"""
         return Font(size=self._font_size, weight=700 if self.bold else 400)
-    
+
     def _wrap_text_with_renderer(self, renderer, text_str: str, max_width: float) -> list:
         """
         使用渲染器的 measure_text 进行文本分行
-        
+
         Args:
             renderer: 渲染器对象（需要有 measure_text 方法）
             text_str: 原始文本
             max_width: 最大宽度（逻辑像素）
-            
+
         Returns:
             分行后的文本列表
         """
         if not self.wrap:
-            return text_str.split('\n')
-        
+            return text_str.split("\n")
+
         font = self._get_font()
         all_lines = []
-        
+
         # 首先按换行符分割成段落
-        paragraphs = text_str.split('\n')
-        
+        paragraphs = text_str.split("\n")
+
         for paragraph in paragraphs:
             # 对每个段落进行自动换行处理
             if not paragraph:
                 # 空行（连续的\n）
                 all_lines.append("")
                 continue
-            
+
             lines = []
             current_line = ""
-            
+
             # 修复数字/字母被拆分的问题：按自然断点分割
-            if ' ' in paragraph:
+            if " " in paragraph:
                 # 有空格，按空格分割
-                words = paragraph.split(' ')
-            elif any('\u4e00' <= c <= '\u9fff' for c in paragraph):
+                words = paragraph.split(" ")
+            elif any("\u4e00" <= c <= "\u9fff" for c in paragraph):
                 # 包含中文，按字符分割
                 words = list(paragraph)
             else:
                 # 纯英文/数字，保持完整不换行
                 words = [paragraph]
-            
+
             for word in words:
                 # 测试当前行加上这个词的宽度
-                test_line = current_line + \
-                    (' ' if current_line and ' ' in paragraph else '') + word
+                test_line = current_line + (" " if current_line and " " in paragraph else "") + word
                 test_width, _ = renderer.measure_text(test_line, font)
-                
+
                 if test_width <= max_width:
                     # 可以放入当前行
                     current_line = test_line
@@ -350,7 +358,7 @@ class Text(Component):
                     # 需要换行
                     if current_line:
                         lines.append(current_line)
-                    
+
                     # 如果单个词就超过最大宽度，强制按字符截断
                     word_width, _ = renderer.measure_text(word, font)
                     if word_width > max_width:
@@ -366,23 +374,23 @@ class Text(Component):
                                 current_line = ch
                     else:
                         current_line = word
-            
+
             # 添加最后一行
             if current_line:
                 lines.append(current_line)
-            
+
             all_lines.extend(lines)
-        
+
         return all_lines if all_lines else [text_str]
 
     def get_preferred_size(self) -> Tuple[float, float]:
         """
         获取 Text 的自然尺寸（估算值）
-        
+
         这是一个快速估算方法，用于：
         1. 在精确测量之前提供合理的默认尺寸
         2. 当 layout() 中无法进行精确测量时的回退方案
-        
+
         注意：
         - 这个方法返回的是估算值，不是精确测量
         - 如果 _measured_size 存在，优先返回缓存的精确测量值
@@ -394,7 +402,7 @@ class Text(Component):
 
         text_str = str(self.text)
 
-        chinese_chars = sum(1 for c in text_str if '\u4e00' <= c <= '\u9fff')
+        chinese_chars = sum(1 for c in text_str if "\u4e00" <= c <= "\u9fff")
         other_chars = len(text_str) - chinese_chars
         estimated_width = chinese_chars * self._font_size + other_chars * (self._font_size * 0.6)
         width = max(self._font_size, estimated_width)
@@ -407,7 +415,7 @@ class Text(Component):
             prefix_sums.append(prefix_sums[-1] + len(line))
         self._line_prefix_sums = prefix_sums
 
-    def _wrap_text(self, text_str: str, context: 'IGraphicsContext', max_width: float) -> list:
+    def _wrap_text(self, text_str: str, context: "IGraphicsContext", max_width: float) -> list:
         """
         将文本按最大宽度分行（支持手动换行符）
 
@@ -419,14 +427,14 @@ class Text(Component):
         Returns:
             分行后的文本列表
         """
-        if not self.wrap or not hasattr(context, 'measure_text'):
-            return text_str.split('\n')
+        if not self.wrap or not hasattr(context, "measure_text"):
+            return text_str.split("\n")
 
         font = Font(size=self._font_size, weight=700 if self.bold else 400)
         all_lines = []
 
         # ✅ 首先按换行符分割成段落
-        paragraphs = text_str.split('\n')
+        paragraphs = text_str.split("\n")
 
         for paragraph in paragraphs:
             # 对每个段落进行自动换行处理
@@ -444,10 +452,10 @@ class Text(Component):
             # 2. 如果没有空格，但包含中文，按字符分割（中文每个字符独立）
             # 3. 如果没有空格且不含中文，保持为完整字符串（数字、字母等）
 
-            if ' ' in paragraph:
+            if " " in paragraph:
                 # 有空格，按空格分割
-                words = paragraph.split(' ')
-            elif any('\u4e00' <= c <= '\u9fff' for c in paragraph):
+                words = paragraph.split(" ")
+            elif any("\u4e00" <= c <= "\u9fff" for c in paragraph):
                 # 包含中文，按字符分割
                 words = list(paragraph)
             else:
@@ -456,8 +464,7 @@ class Text(Component):
 
             for word in words:
                 # 测试当前行加上这个词的宽度
-                test_line = current_line + \
-                    (' ' if current_line and ' ' in paragraph else '') + word
+                test_line = current_line + (" " if current_line and " " in paragraph else "") + word
                 test_width, _ = context.measure_text(test_line, font)
 
                 if test_width <= max_width:
@@ -475,8 +482,7 @@ class Text(Component):
                         char_line = ""
                         for char in word:
                             test_char_line = char_line + char
-                            char_width, _ = context.measure_text(
-                                test_char_line, font)
+                            char_width, _ = context.measure_text(test_char_line, font)
                             if char_width <= max_width:
                                 char_line = test_char_line
                             else:
@@ -506,8 +512,12 @@ class Text(Component):
             return False
         # 确保选择范围有效
         text_len = len(self._get_text())
-        return self.selection_start >= 0 and self.selection_end >= 0 and \
-               self.selection_start <= text_len and self.selection_end <= text_len
+        return (
+            self.selection_start >= 0
+            and self.selection_end >= 0
+            and self.selection_start <= text_len
+            and self.selection_end <= text_len
+        )
 
     def _get_cursor_pos_from_xy(self, x: float, y: float) -> int:
         """
@@ -534,15 +544,12 @@ class Text(Component):
                 # 降级方案：使用固定宽度估算
                 char_width = 10
                 line_height = self._font_size + 8
-                line_idx = max(0, min(len(self._lines) - 1,
-                               int((y - padding_y) / line_height)))
+                line_idx = max(0, min(len(self._lines) - 1, int((y - padding_y) / line_height)))
                 click_offset = x - padding_x
-                pos_in_line = max(
-                    0, min(len(self._lines[line_idx]), click_offset // char_width))
+                pos_in_line = max(0, min(len(self._lines[line_idx]), click_offset // char_width))
 
                 # 计算全局字符索引
-                global_pos = sum(len(line)
-                                 for line in self._lines[:line_idx]) + pos_in_line
+                global_pos = sum(len(line) for line in self._lines[:line_idx]) + pos_in_line
             else:
                 renderer = self.get_root_window().renderer
 
@@ -612,7 +619,7 @@ class Text(Component):
         return snap_to_cluster_boundary(global_pos, boundaries)
 
     def _handle_mouse_down(self, event):
-        if not self.selectable or not hasattr(event, 'mouse') or not event.mouse:
+        if not self.selectable or not hasattr(event, "mouse") or not event.mouse:
             return
 
         if self.hit_test(event.mouse.x, event.mouse.y):
@@ -620,8 +627,7 @@ class Text(Component):
                 abs_x, abs_y = self.get_absolute_position()
                 rel_x = event.mouse.x - abs_x
                 rel_y = event.mouse.y - abs_y
-                button = event.mouse.button if hasattr(
-                    event.mouse, 'button') else "left"
+                button = event.mouse.button if hasattr(event.mouse, "button") else "left"
 
                 if button == "right":
                     if self.has_selection():
@@ -654,7 +660,7 @@ class Text(Component):
         if not self._is_dragging or not self.selectable:
             return
 
-        if hasattr(event, 'mouse') and event.mouse:
+        if hasattr(event, "mouse") and event.mouse:
             # ✅ 始终将窗口坐标转换为相对于组件的坐标
             abs_x, abs_y = self.get_absolute_position()
             rel_x = event.mouse.x - abs_x
@@ -689,7 +695,7 @@ class Text(Component):
 
         if was_dragging:
             event.stop_propagation()
-    
+
     def _handle_double_click(self, event):
         """处理双击 - 选中单词"""
         if not self.hit_test(event.mouse.x, event.mouse.y):
@@ -704,7 +710,7 @@ class Text(Component):
         self._select_word_at(new_pos)
         self.request_focus()
         event.stop_propagation()
-    
+
     def _handle_triple_click(self, event):
         """处理三击 - 全选"""
         if not self.hit_test(event.mouse.x, event.mouse.y):
@@ -723,7 +729,7 @@ class Text(Component):
         if not self.selectable:
             return
 
-        if not hasattr(event, 'key') or not event.key:
+        if not hasattr(event, "key") or not event.key:
             return
 
         key_data = event.key
@@ -732,13 +738,13 @@ class Text(Component):
         key_name = key_data.key_name
 
         # Ctrl+A 全选
-        if ctrl_pressed and key_name == 'A':
+        if ctrl_pressed and key_name == "A":
             self._select_all()
             event.stop_propagation()
             return
 
         # Ctrl+C 复制（需要有选择）
-        if ctrl_pressed and key_name == 'C':
+        if ctrl_pressed and key_name == "C":
             if self.has_selection():
                 # 执行复制
                 self._copy_to_clipboard()
@@ -801,7 +807,7 @@ class Text(Component):
 
         # ✅ 如果 _lines 还未初始化，先按换行符分割
         if not self._lines:
-            self._lines = text_str.split('\n')
+            self._lines = text_str.split("\n")
 
         # ✅ 多行文本：先确定点击的是哪一行
         # 计算 pos 所在的行
@@ -837,12 +843,12 @@ class Text(Component):
 
         # 向左查找单词边界（以空格、标点为分隔）
         start = pos_in_line
-        while start > 0 and not line_text[start - 1].isspace() and line_text[start - 1] not in '.,;:!?()[]{}':
+        while start > 0 and not line_text[start - 1].isspace() and line_text[start - 1] not in ".,;:!?()[]{}":
             start -= 1
 
         # 向右查找单词边界
         end = pos_in_line
-        while end < len(line_text) and not line_text[end].isspace() and line_text[end] not in '.,;:!?()[]{}':
+        while end < len(line_text) and not line_text[end].isspace() and line_text[end] not in ".,;:!?()[]{}":
             end += 1
 
         # 设置选择范围（转换为全局索引，并对齐到簇边界）
@@ -876,7 +882,9 @@ class Text(Component):
 
             # ✅ 使用主题配置的选择背景色
             sel_color_rgb = Color.from_hex(DesignTokens.colors.selection_bg).to_rgb()
-            sel_color = Color(sel_color_rgb[0], sel_color_rgb[1], sel_color_rgb[2], DesignTokens.colors.selection_bg_alpha)
+            sel_color = Color(
+                sel_color_rgb[0], sel_color_rgb[1], sel_color_rgb[2], DesignTokens.colors.selection_bg_alpha
+            )
 
             # ✅ 按行计算选择区域，每行绘制一个统一矩形
             current_y = self.y + padding_y
@@ -903,20 +911,15 @@ class Text(Component):
                     # 直接测量前缀文本，确保与 draw_text 使用相同的测量方法
                     prefix_start = line[:sel_start_in_line]
                     prefix_end = line[:sel_end_in_line]
-                    
+
                     sel_start_x = context.measure_text(prefix_start, font)[0] if prefix_start else 0
                     sel_end_x = context.measure_text(prefix_end, font)[0] if prefix_end else 0
                     sel_width = sel_end_x - sel_start_x
 
                     # 绘制统一的选择背景矩形
                     # 使用绝对坐标 self.x 和 current_y
-                    sel_rect = Rect(
-                        self.x + padding_x + sel_start_x,
-                        current_y,
-                        sel_width,
-                        line_height
-                    )
-                    
+                    sel_rect = Rect(self.x + padding_x + sel_start_x, current_y, sel_width, line_height)
+
                     context.draw_rectangle(sel_rect, fill_color=sel_color)
 
                 char_index += len(line)
@@ -930,15 +933,9 @@ class Text(Component):
                 _, line_height = context.measure_text(line, font)
 
                 # 使用绝对坐标 self.x
-                line_rect = Rect(self.x + padding_x, current_y,
-                                 self.width - padding_x * 2, line_height)
-                
-                context.draw_text(
-                    line,
-                    line_rect,
-                    font,
-                    color_obj
-                )
+                line_rect = Rect(self.x + padding_x, current_y, self.width - padding_x * 2, line_height)
+
+                context.draw_text(line, line_rect, font, color_obj)
             else:  # 空行，使用默认行高
                 line_height = self._font_size + 8
 

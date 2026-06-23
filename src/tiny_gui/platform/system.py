@@ -16,6 +16,7 @@ from typing import Callable, List, Optional
 
 class NotificationIcon(Enum):
     """通知图标类型"""
+
     NONE = auto()
     INFORMATION = auto()
     WARNING = auto()
@@ -24,16 +25,18 @@ class NotificationIcon(Enum):
 
 class ActivationReason(Enum):
     """托盘图标激活原因（参考 Qt QSystemTrayIcon::ActivationReason）"""
+
     UNKNOWN = auto()
-    DOUBLE_CLICK = auto()    # 双击
-    TRIGGER = auto()         # 单击/选择
-    CONTEXT = auto()         # 右键菜单
-    MIDDLE_CLICK = auto()    # 中键点击
+    DOUBLE_CLICK = auto()  # 双击
+    TRIGGER = auto()  # 单击/选择
+    CONTEXT = auto()  # 右键菜单
+    MIDDLE_CLICK = auto()  # 中键点击
 
 
 @dataclass
 class TrayMenuItem:
     """托盘菜单项"""
+
     text: str = ""
     callback: Optional[Callable[[], None]] = None
     separator: bool = False
@@ -106,9 +109,9 @@ class ISystem(ABC):
         pass
 
     @abstractmethod
-    def show_notification(self, title: str, message: str,
-                          icon: NotificationIcon = NotificationIcon.NONE,
-                          timeout_ms: int = 10000):
+    def show_notification(
+        self, title: str, message: str, icon: NotificationIcon = NotificationIcon.NONE, timeout_ms: int = 10000
+    ):
         """显示气泡通知
 
         Args:
@@ -120,8 +123,7 @@ class ISystem(ABC):
         pass
 
     @abstractmethod
-    def show_confirm(self, title: str, message: str,
-                     icon: NotificationIcon = NotificationIcon.NONE) -> bool:
+    def show_confirm(self, title: str, message: str, icon: NotificationIcon = NotificationIcon.NONE) -> bool:
         """显示确认对话框
 
         Args:

@@ -11,6 +11,7 @@ from tiny_gui.core.reactive import batch, untrack
 # batch 批量更新
 # ============================================================
 
+
 def test_batch_multiple_signals():
     """batch 中修改多个 signal，effect 只执行一次"""
     count, set_count = create_signal(0)
@@ -106,6 +107,7 @@ def test_batch_no_changes():
 # untrack 取消依赖追踪
 # ============================================================
 
+
 def test_untrack_basic():
     """untrack 读取时不建立依赖"""
     count, set_count = create_signal(0)
@@ -129,10 +131,7 @@ def test_untrack_mixed():
     tracked = []
     untracked = []
 
-    create_effect(lambda: (
-        tracked.append(a()),
-        untracked.append(untrack(b))
-    ))
+    create_effect(lambda: (tracked.append(a()), untracked.append(untrack(b))))
 
     tracked.clear()
     untracked.clear()
@@ -179,6 +178,7 @@ def test_untrack_no_effect():
 # 循环依赖检测
 # ============================================================
 
+
 def test_cycle_detection_simple():
     """简单的自引用循环依赖"""
     a, set_a = create_signal(1)
@@ -219,6 +219,7 @@ def test_cycle_no_false_positive():
 # ============================================================
 # 异常回滚
 # ============================================================
+
 
 def test_computed_exception_rollback():
     """computed 计算抛异常时，旧依赖保持不变"""
@@ -289,6 +290,7 @@ def test_effect_exception_rollback():
 # is_reactive 兼容
 # ============================================================
 
+
 def test_is_reactive_compatibility():
     """batch 和 untrack 本身不是响应式值"""
     assert not is_reactive(batch)
@@ -298,6 +300,7 @@ def test_is_reactive_compatibility():
 # ============================================================
 # 综合场景
 # ============================================================
+
 
 def test_complex_scenario():
     """综合场景：多级链式 + batch"""

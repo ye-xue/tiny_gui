@@ -21,6 +21,7 @@ from tiny_gui.ui import Window, Column, Button
 #  Part 1: bind() 显式绑定 API
 # ═══════════════════════════════════════════════════════════
 
+
 def demo_1_bind_basic():
     print("=" * 60)
     print("演示 1: 显式 bind()")
@@ -153,6 +154,7 @@ def demo_6_computed():
 # ═══════════════════════════════════════════════════════════
 #  Part 2: 自动响应式订阅
 # ═══════════════════════════════════════════════════════════
+
 
 def demo_7_auto_subscription_basic():
     print("=" * 60)
@@ -300,6 +302,7 @@ def demo_12_auto_subscription_real_world():
 #  Part 3: 窗口演示
 # ═══════════════════════════════════════════════════════════
 
+
 def demo_window():
     print("=" * 60)
     print("演示: 完整 Window 示例 — 计数器")
@@ -318,14 +321,10 @@ def demo_window():
                 children=[
                     Text(text="计数器示例", font_size=22, bold=True),
                     Text(text=count, font_size=32),
-                    Button(
-                        text="+1",
-                        type="primary",
-                        on_click=lambda: set_count(count() + 1)
-                    ),
-                ]
+                    Button(text="+1", type="primary", on_click=lambda: set_count(count() + 1)),
+                ],
             )
-        ]
+        ],
     )
 
     window.run()
@@ -334,6 +333,7 @@ def demo_window():
 # ═══════════════════════════════════════════════════════════
 #  Main
 # ═══════════════════════════════════════════════════════════
+
 
 def main():
     print()

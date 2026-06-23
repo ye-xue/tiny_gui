@@ -52,8 +52,7 @@ def test_show_reactive_prop_updates_after_hide_show_cycle():
 
     set_counter(5)
     assert new_child.text == "Count: 5", (
-        "隐藏再显示后，响应式绑定必须仍然有效——"
-        "这是原始 bug：deepcopy 丢失绑定导致此处不会更新"
+        "隐藏再显示后，响应式绑定必须仍然有效——这是原始 bug：deepcopy 丢失绑定导致此处不会更新"
     )
 
 
@@ -81,9 +80,7 @@ def test_show_computed_prop_updates_after_hide_show_cycle():
     set_flag(True)
 
     set_counter(20)
-    assert show_comp._current_children[0].text == "计数: 20", (
-        "Computed 绑定在 Show 重建后必须仍然有效"
-    )
+    assert show_comp._current_children[0].text == "计数: 20", "Computed 绑定在 Show 重建后必须仍然有效"
 
 
 def test_reactive_getter_map_records_getter_on_bind():
@@ -120,9 +117,7 @@ def test_reactive_getter_map_cleared_on_static_set():
 
     comp.text = "static value"
 
-    assert "text" not in comp._reactive_getter_map, (
-        "设置为普通值后，getter_map 中不应再保留该属性的 getter"
-    )
+    assert "text" not in comp._reactive_getter_map, "设置为普通值后，getter_map 中不应再保留该属性的 getter"
     assert comp.text == "static value"
 
 
@@ -168,9 +163,7 @@ def test_rebind_reactive_props_after_deepcopy():
     assert copied.text == "original", "deepcopy 应复制当前值"
 
     set_sig("changed")
-    assert copied.text == "original", (
-        "deepcopy 出来的组件不应响应信号变化（绑定指向模板）"
-    )
+    assert copied.text == "original", "deepcopy 出来的组件不应响应信号变化（绑定指向模板）"
 
     show = Show()
     show._rebind_reactive_props(copied, template)
@@ -178,9 +171,7 @@ def test_rebind_reactive_props_after_deepcopy():
     assert copied.text == "changed", "rebind 后应反映当前信号值"
 
     set_sig("updated again")
-    assert copied.text == "updated again", (
-        "rebind 后信号变化应能更新新组件的属性"
-    )
+    assert copied.text == "updated again", "rebind 后信号变化应能更新新组件的属性"
 
 
 def test_show_nested_children_reactive_after_rebuild():
@@ -198,10 +189,12 @@ def test_show_nested_children_reactive_after_rebuild():
     text2 = create_computed(lambda: f"Second: {counter()}")
     flag, set_flag = create_signal(True)
 
-    inner_column = Column(children=[
-        Text(text=text1),
-        Text(text=text2),
-    ])
+    inner_column = Column(
+        children=[
+            Text(text=text1),
+            Text(text=text2),
+        ]
+    )
     show_comp = Show(when=flag, child=inner_column)
     show_comp.mount()
 
@@ -244,14 +237,10 @@ def test_show_multiple_hide_show_cycles():
         set_flag(True)
         set_counter(i * 10)
         child = show_comp._current_children[0]
-        assert child.text == f"Count: {i * 10}", (
-            f"第 {i} 次隐藏/显示后响应式绑定应正常"
-        )
+        assert child.text == f"Count: {i * 10}", f"第 {i} 次隐藏/显示后响应式绑定应正常"
 
     final_child = show_comp._current_children[0]
-    assert len(final_child._reactive_subscriptions) <= 2, (
-        "多次重建后不应出现 effect 堆积"
-    )
+    assert len(final_child._reactive_subscriptions) <= 2, "多次重建后不应出现 effect 堆积"
 
 
 def test_show_static_prop_unaffected_by_rebind():

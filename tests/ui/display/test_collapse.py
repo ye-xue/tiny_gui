@@ -3,7 +3,6 @@ from tiny_gui.ui.display.collapse import CollapseItem
 
 
 class TestCollapseItem:
-
     def test_default(self):
         item = CollapseItem(title="标题")
         assert item.title == "标题"
@@ -22,7 +21,6 @@ class TestCollapseItem:
 
 
 class TestCollapse:
-
     def test_default(self):
         c = Collapse()
         assert c.accordion is False

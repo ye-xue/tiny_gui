@@ -3,7 +3,6 @@ from tiny_gui.ui.enums import ComponentType
 
 
 class TestBadge:
-
     def test_default(self):
         b = Badge()
         assert b.value == 0

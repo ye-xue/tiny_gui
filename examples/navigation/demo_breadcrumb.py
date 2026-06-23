@@ -4,6 +4,7 @@
 Breadcrumb 面包屑导航组件完整功能演示
 展示基础路径、自定义分隔符、点击导航等效果
 """
+
 from tiny_gui.ui import Window, Column, Row, Text, Breadcrumb, BreadcrumbItem, SizedBox, Divider, ListView
 
 
@@ -14,7 +15,6 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="展示基础路径、自定义分隔符、点击导航等效果", type="info", font_size=14),
             SizedBox(height=30),
-
             Text(text="1  基础面包屑", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="显示当前页面的路径层级", type="info", font_size=12),
@@ -27,7 +27,6 @@ def create_demo_window():
                 ],
             ),
             SizedBox(height=30),
-
             Text(text="2  二级路径", font_size=18, bold=True),
             SizedBox(height=10),
             SizedBox(height=15),
@@ -39,7 +38,6 @@ def create_demo_window():
                 ],
             ),
             SizedBox(height=30),
-
             Text(text="3  自定义分隔符", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="通过 separator 自定义分隔符", type="info", font_size=12),
@@ -82,7 +80,6 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-
             Text(text="4  长路径导航", font_size=18, bold=True),
             SizedBox(height=10),
             SizedBox(height=15),
@@ -97,7 +94,7 @@ def create_demo_window():
             ),
             SizedBox(height=30),
         ],
-        spacing=10
+        spacing=10,
     )
 
     window = Window(
@@ -106,7 +103,7 @@ def create_demo_window():
         height=650,
         children=[
             ListView(padding=20, child=content),
-        ]
+        ],
     )
     return window
 

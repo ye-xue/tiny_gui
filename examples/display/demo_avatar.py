@@ -4,6 +4,7 @@
 Avatar 头像组件完整功能演示
 展示文字头像、尺寸、圆形/方形等效果
 """
+
 from tiny_gui.ui import Window, Column, Row, Text, Avatar, SizedBox, Divider, ListView
 
 
@@ -14,7 +15,6 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="展示文字头像、尺寸和样式效果", type="info", font_size=14),
             SizedBox(height=30),
-
             Text(text="1  基础文字头像", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="显示文字首字作为头像", type="info", font_size=12),
@@ -33,7 +33,6 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-
             Text(text="2  头像尺寸", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="通过 size 参数控制头像大小", type="info", font_size=12),
@@ -48,7 +47,6 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-
             Text(text="3  方形头像", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="通过 circle=False 设置为方形", type="info", font_size=12),
@@ -65,7 +63,6 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-
             Text(text="4  自定义颜色", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="自定义背景色和文字颜色", type="info", font_size=12),
@@ -82,7 +79,6 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-
             Text(text="5  组合展示", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="不同尺寸和样式的组合", type="info", font_size=12),
@@ -104,7 +100,7 @@ def create_demo_window():
             ),
             SizedBox(height=30),
         ],
-        spacing=10
+        spacing=10,
     )
 
     window = Window(
@@ -113,7 +109,7 @@ def create_demo_window():
         height=700,
         children=[
             ListView(padding=20, child=content),
-        ]
+        ],
     )
     return window
 

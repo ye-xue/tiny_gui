@@ -5,7 +5,6 @@ from tiny_gui.ui.display.icon import Icon
 
 
 class TestMenuItem:
-
     def test_default(self):
         item = MenuItem(key="1", label="菜单项")
         assert item.key == "1"
@@ -25,7 +24,6 @@ class TestMenuItem:
 
 
 class TestMenu:
-
     def test_default(self):
         m = Menu()
         assert m.mode == MenuMode.VERTICAL
@@ -70,10 +68,14 @@ class TestMenu:
         m = Menu(
             children=[
                 Menu(label="首页", key="home"),
-                Menu(label="用户管理", key="user", children=[
-                    Menu(label="用户列表", key="user-list"),
-                    Menu(label="角色管理", key="user-role"),
-                ]),
+                Menu(
+                    label="用户管理",
+                    key="user",
+                    children=[
+                        Menu(label="用户列表", key="user-list"),
+                        Menu(label="角色管理", key="user-role"),
+                    ],
+                ),
                 Menu(label="系统设置", key="settings"),
             ],
             mode=MenuMode.INLINE,
@@ -96,9 +98,13 @@ class TestMenu:
         m = Menu(
             children=[
                 Menu(label="首页", key="home"),
-                Menu(label="用户管理", key="user", children=[
-                    Menu(label="用户列表", key="user-list"),
-                ]),
+                Menu(
+                    label="用户管理",
+                    key="user",
+                    children=[
+                        Menu(label="用户列表", key="user-list"),
+                    ],
+                ),
             ],
             mode=MenuMode.INLINE,
         )
@@ -111,9 +117,13 @@ class TestMenu:
         m = Menu(
             children=[
                 Menu(label="首页", key="home"),
-                Menu(label="用户管理", key="user", children=[
-                    Menu(label="用户列表", key="user-list"),
-                ]),
+                Menu(
+                    label="用户管理",
+                    key="user",
+                    children=[
+                        Menu(label="用户列表", key="user-list"),
+                    ],
+                ),
             ],
             mode=MenuMode.INLINE,
         )
@@ -130,10 +140,15 @@ class TestMenu:
     def test_data_with_label_key(self):
         m = Menu(
             data=[
-                {"label": "计划管理", "key": "plan", "icon": "I", "children": [
-                    {"label": "排产明细", "key": "schedule"},
-                    {"label": "主件配置", "key": "config"},
-                ]},
+                {
+                    "label": "计划管理",
+                    "key": "plan",
+                    "icon": "I",
+                    "children": [
+                        {"label": "排产明细", "key": "schedule"},
+                        {"label": "主件配置", "key": "config"},
+                    ],
+                },
                 {"label": "系统设置", "key": "settings"},
             ],
             mode=MenuMode.INLINE,
@@ -157,7 +172,7 @@ class TestMenu:
             mode=MenuMode.VERTICAL,
         )
         item = m._items[0]
-        assert hasattr(item.icon, '_text')
+        assert hasattr(item.icon, "_text")
         assert item.icon._text == "X"
 
     def test_on_select_callback(self):
@@ -185,9 +200,13 @@ class TestMenu:
 
         m = Menu(
             children=[
-                Menu(label="用户管理", key="user", children=[
-                    Menu(label="用户列表", key="user-list"),
-                ]),
+                Menu(
+                    label="用户管理",
+                    key="user",
+                    children=[
+                        Menu(label="用户列表", key="user-list"),
+                    ],
+                ),
             ],
             mode=MenuMode.INLINE,
             on_open_change=on_open_change,
@@ -199,11 +218,19 @@ class TestMenu:
     def test_nested_deep(self):
         m = Menu(
             children=[
-                Menu(label="A", key="a", children=[
-                    Menu(label="A1", key="a1", children=[
-                        Menu(label="A1a", key="a1a"),
-                    ]),
-                ]),
+                Menu(
+                    label="A",
+                    key="a",
+                    children=[
+                        Menu(
+                            label="A1",
+                            key="a1",
+                            children=[
+                                Menu(label="A1a", key="a1a"),
+                            ],
+                        ),
+                    ],
+                ),
             ],
             mode=MenuMode.INLINE,
         )

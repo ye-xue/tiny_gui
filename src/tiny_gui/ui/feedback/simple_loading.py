@@ -24,7 +24,7 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
 
     尺寸通过 SizedBox 包裹控制（Flutter 风格）：
         SizedBox(width=16, height=16, child=SimpleLoading())
-    
+
     包裹子组件（有 child 时大小由子组件决定，加载指示器呼吸动画）：
         SimpleLoading(
             child=Button(text="提交"),
@@ -35,9 +35,15 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
 
     DEFAULT_SIZE = 16
 
-    def __init__(self, color: str = DesignTokens.colors.primary, size: int = None,
-                 child: Component = None, loading: bool = False,
-                 overlay_opacity: float = 0.5, key=None):
+    def __init__(
+        self,
+        color: str = DesignTokens.colors.primary,
+        size: int = None,
+        child: Component = None,
+        loading: bool = False,
+        overlay_opacity: float = 0.5,
+        key=None,
+    ):
         """
         Args:
             color: 圆点颜色
@@ -64,10 +70,7 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
         self._animation_speed = 1.5
         self._animation_active = False
 
-        self.on(
-            [EventType.MOUSE_ENTER, EventType.MOUSE_LEAVE],
-            lambda e: self._handle_cursor(e)
-        )
+        self.on([EventType.MOUSE_ENTER, EventType.MOUSE_LEAVE], lambda e: self._handle_cursor(e))
 
         self.loading = loading
 
@@ -132,7 +135,7 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
         if self._animation_active:
             return
         window = self.get_root_window()
-        if window and hasattr(window, 'animation_manager'):
+        if window and hasattr(window, "animation_manager"):
             self._animation_active = True
             window.animation_manager.register(self)
 
@@ -141,7 +144,7 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
             return
         self._animation_active = False
         window = self.get_root_window()
-        if window and hasattr(window, 'animation_manager'):
+        if window and hasattr(window, "animation_manager"):
             window.animation_manager.unregister(self)
 
     def get_preferred_size(self) -> Tuple[int, int]:
@@ -155,20 +158,12 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
             self._child.set_bounds_internal(0, 0, size[0], size[1])
             self.width = size[0]
             self.height = size[1]
-            self.set_bounds_internal(
-                self.offset_x, self.offset_y,
-                self.width, self.height
-            )
+            self.set_bounds_internal(self.offset_x, self.offset_y, self.width, self.height)
             return size
         else:
-            final_width = max(constraints.min_width, min(
-                self._size, constraints.max_width))
-            final_height = max(constraints.min_height, min(
-                self._size, constraints.max_height))
-            self.set_bounds_internal(
-                self.offset_x, self.offset_y,
-                final_width, final_height
-            )
+            final_width = max(constraints.min_width, min(self._size, constraints.max_width))
+            final_height = max(constraints.min_height, min(self._size, constraints.max_height))
+            self.set_bounds_internal(self.offset_x, self.offset_y, final_width, final_height)
             return (final_width, final_height)
 
     def on_animation_frame(self, frame):
@@ -212,16 +207,8 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
 
             fill_color = Color(color_rgb[0], color_rgb[1], color_rgb[2], int(255 * self._opacity))
 
-            rect = Rect(
-                center_x - radius, center_y - radius,
-                display_size, display_size
-            )
-            context.draw_rectangle(
-                rect,
-                fill_color=fill_color,
-                border_color=None,
-                radius=display_size / 2
-            )
+            rect = Rect(center_x - radius, center_y - radius, display_size, display_size)
+            context.draw_rectangle(rect, fill_color=fill_color, border_color=None, radius=display_size / 2)
         elif not self._child:
             center_x = self.x + self.width / 2
             center_y = self.y + self.height / 2
@@ -230,16 +217,8 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
 
             fill_color = Color(color_rgb[0], color_rgb[1], color_rgb[2], int(255 * self._opacity))
 
-            rect = Rect(
-                center_x - radius, center_y - radius,
-                size, size
-            )
-            context.draw_rectangle(
-                rect,
-                fill_color=fill_color,
-                border_color=None,
-                radius=size / 2
-            )
+            rect = Rect(center_x - radius, center_y - radius, size, size)
+            context.draw_rectangle(rect, fill_color=fill_color, border_color=None, radius=size / 2)
 
 
 class DotLoading(_LoadingHitTestMixin, Component):
@@ -261,9 +240,16 @@ class DotLoading(_LoadingHitTestMixin, Component):
 
     DEFAULT_SIZE = 48
 
-    def __init__(self, color: str = DesignTokens.colors.primary, dot_count: int = 3,
-                 size: int = None, child: Component = None, loading: bool = False,
-                 overlay_opacity: float = 0.5, key=None):
+    def __init__(
+        self,
+        color: str = DesignTokens.colors.primary,
+        dot_count: int = 3,
+        size: int = None,
+        child: Component = None,
+        loading: bool = False,
+        overlay_opacity: float = 0.5,
+        key=None,
+    ):
         """
         Args:
             color: 圆点颜色
@@ -293,10 +279,7 @@ class DotLoading(_LoadingHitTestMixin, Component):
         self._animation_speed = 1.0
         self._animation_active = False
 
-        self.on(
-            [EventType.MOUSE_ENTER, EventType.MOUSE_LEAVE],
-            lambda e: self._handle_cursor(e)
-        )
+        self.on([EventType.MOUSE_ENTER, EventType.MOUSE_LEAVE], lambda e: self._handle_cursor(e))
 
         self.loading = loading
 
@@ -362,7 +345,7 @@ class DotLoading(_LoadingHitTestMixin, Component):
         if self._animation_active:
             return
         window = self.get_root_window()
-        if window and hasattr(window, 'animation_manager'):
+        if window and hasattr(window, "animation_manager"):
             self._animation_active = True
             window.animation_manager.register(self)
 
@@ -371,7 +354,7 @@ class DotLoading(_LoadingHitTestMixin, Component):
             return
         self._animation_active = False
         window = self.get_root_window()
-        if window and hasattr(window, 'animation_manager'):
+        if window and hasattr(window, "animation_manager"):
             window.animation_manager.unregister(self)
 
     def get_preferred_size(self) -> Tuple[int, int]:
@@ -385,20 +368,12 @@ class DotLoading(_LoadingHitTestMixin, Component):
             self._child.set_bounds_internal(0, 0, size[0], size[1])
             self.width = size[0]
             self.height = size[1]
-            self.set_bounds_internal(
-                self.offset_x, self.offset_y,
-                self.width, self.height
-            )
+            self.set_bounds_internal(self.offset_x, self.offset_y, self.width, self.height)
             return size
         else:
-            final_width = max(constraints.min_width, min(
-                self._size, constraints.max_width))
-            final_height = max(constraints.min_height, min(
-                self.dot_size * 2, constraints.max_height))
-            self.set_bounds_internal(
-                self.offset_x, self.offset_y,
-                final_width, final_height
-            )
+            final_width = max(constraints.min_width, min(self._size, constraints.max_width))
+            final_height = max(constraints.min_height, min(self.dot_size * 2, constraints.max_height))
+            self.set_bounds_internal(self.offset_x, self.offset_y, final_width, final_height)
             return (final_width, final_height)
 
     def on_animation_frame(self, frame):
@@ -431,12 +406,7 @@ class DotLoading(_LoadingHitTestMixin, Component):
             rect = Rect(dot_x, dot_y, dot_size, dot_size)
             fill_color = Color(color_rgb[0], color_rgb[1], color_rgb[2], int(255 * opacity))
 
-            context.draw_rectangle(
-                rect,
-                fill_color=fill_color,
-                border_color=None,
-                radius=dot_radius
-            )
+            context.draw_rectangle(rect, fill_color=fill_color, border_color=None, radius=dot_radius)
 
     def render(self, context: IGraphicsContext):
         if not self.visible:
@@ -465,4 +435,3 @@ class DotLoading(_LoadingHitTestMixin, Component):
             self._draw_dots(context, dots_x, dots_y, area_w, area_h, color_rgb)
         elif not self._child:
             self._draw_dots(context, self.x, self.y, self.width, self.height, color_rgb)
-

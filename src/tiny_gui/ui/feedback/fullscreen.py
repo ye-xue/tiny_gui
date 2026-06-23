@@ -45,7 +45,7 @@ class Fullscreen(Component):
         background_color: str = None,
         on_enter: Callable = None,
         on_exit: Callable = None,
-        **kwargs
+        **kwargs,
     ):
         """
         Args:
@@ -80,7 +80,7 @@ class Fullscreen(Component):
         """挂载时注册到 Window 的 OverlayStack。"""
         super().on_mount()
         if (root := self.get_root_window()) is not None:
-            root.overlay_stack.push(self, layer_name='fullscreen')
+            root.overlay_stack.push(self, layer_name="fullscreen")
 
     def on_unmount(self):
         """卸载时从 Window 的 OverlayStack 注销。"""
@@ -129,28 +129,28 @@ class Fullscreen(Component):
 
     def _do_enter_fullscreen(self):
         root = self._get_root_window()
-        if root and hasattr(root, 'enter_fullscreen'):
+        if root and hasattr(root, "enter_fullscreen"):
             root.enter_fullscreen()
 
     def _do_exit_fullscreen(self):
         root = self._get_root_window()
-        if root and hasattr(root, 'exit_fullscreen'):
+        if root and hasattr(root, "exit_fullscreen"):
             root.exit_fullscreen()
 
     def _get_root_window(self):
         current = self
         while current.parent is not None:
             current = current.parent
-        if hasattr(current, 'enter_fullscreen'):
+        if hasattr(current, "enter_fullscreen"):
             return current
         return None
 
     def _handle_key_down(self, event):
         if not self._close_on_esc or not self._active:
             return
-        if hasattr(event, 'key') and event.key:
-            key_name = event.key.key_name if hasattr(event.key, 'key_name') else event.key
-            if key_name == 'Escape':
+        if hasattr(event, "key") and event.key:
+            key_name = event.key.key_name if hasattr(event.key, "key_name") else event.key
+            if key_name == "Escape":
                 self.exit()
                 event.stop_propagation()
 

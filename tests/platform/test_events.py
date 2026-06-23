@@ -3,14 +3,25 @@
 import pytest
 
 from tiny_gui.platform.events import (
-    Event, EventType, MouseEvent, KeyEvent, WindowEvent,
-    FocusEvent, ScrollEvent, PaintEvent, CustomEvent,
-    MouseEventType, KeyEventType, WindowEventType,
-    FocusEventType, ScrollEventType,
+    Event,
+    EventType,
+    MouseEvent,
+    KeyEvent,
+    WindowEvent,
+    FocusEvent,
+    ScrollEvent,
+    PaintEvent,
+    CustomEvent,
+    MouseEventType,
+    KeyEventType,
+    WindowEventType,
+    FocusEventType,
+    ScrollEventType,
 )
 
 
 # ==================== EventType ====================
+
 
 def test_event_type_values():
     assert EventType.MOUSE_DOWN is not None
@@ -27,6 +38,7 @@ def test_event_type_values():
 
 
 # ==================== Event (base) ====================
+
 
 def test_event_phases():
     assert Event.CAPTURING_PHASE == 1
@@ -64,6 +76,7 @@ def test_event_current_target():
 
 # ==================== MouseEvent ====================
 
+
 def test_mouse_event_creation():
     me = MouseEvent(x=100, y=200, button="left")
     assert me.x == 100
@@ -78,6 +91,7 @@ def test_mouse_event_creation():
 def test_mouse_event_immutable():
     me = MouseEvent(10, 20)
     import pytest
+
     with pytest.raises(AttributeError):
         me.x = 999
 
@@ -113,10 +127,11 @@ def test_mouse_event_modifiers():
 
 # ==================== KeyEvent ====================
 
+
 def test_key_event_creation():
-    ke = KeyEvent(key_code=65, char='A')
+    ke = KeyEvent(key_code=65, char="A")
     assert ke.key_code == 65
-    assert ke.char == 'A'
+    assert ke.char == "A"
     assert ke.ctrl is False
     assert ke.shift is False
     assert ke.alt is False
@@ -125,16 +140,17 @@ def test_key_event_creation():
 def test_key_event_immutable():
     ke = KeyEvent(65)
     import pytest
+
     with pytest.raises(AttributeError):
         ke.key_code = 999
 
 
 def test_key_event_key_name():
-    assert KeyEvent(13).key_name == 'Enter'
-    assert KeyEvent(27).key_name == 'Escape'
-    assert KeyEvent(32).key_name == 'Space'
-    assert KeyEvent(65).key_name == 'A'
-    assert KeyEvent(48).key_name == '0'
+    assert KeyEvent(13).key_name == "Enter"
+    assert KeyEvent(27).key_name == "Escape"
+    assert KeyEvent(32).key_name == "Space"
+    assert KeyEvent(65).key_name == "A"
+    assert KeyEvent(48).key_name == "0"
 
 
 def test_key_event_is_ctrl_pressed():
@@ -148,12 +164,13 @@ def test_key_event_is_shift_pressed():
 
 
 def test_key_event_character():
-    assert KeyEvent(65, char='A').character == 'A'
-    assert KeyEvent(65).character == 'A'  # from key_code
+    assert KeyEvent(65, char="A").character == "A"
+    assert KeyEvent(65).character == "A"  # from key_code
     assert KeyEvent(8).character is None  # Backspace
 
 
 # ==================== WindowEvent ====================
+
 
 def test_window_event_creation():
     we = WindowEvent(width=800, height=600, x=100, y=50)
@@ -166,6 +183,7 @@ def test_window_event_creation():
 def test_window_event_immutable():
     we = WindowEvent(800, 600)
     import pytest
+
     with pytest.raises(AttributeError):
         we.width = 1024
 
@@ -180,6 +198,7 @@ def test_window_event_partial():
 
 # ==================== FocusEvent ====================
 
+
 def test_focus_event_creation():
     fe = FocusEvent(component="old_comp", related_target="new_comp")
     assert fe.component == "old_comp"
@@ -188,16 +207,18 @@ def test_focus_event_creation():
 
 # ==================== ScrollEvent ====================
 
+
 def test_scroll_event_creation():
-    se = ScrollEvent(scroll_offset=100.0, max_scroll=500.0,
-                     viewport_size=200.0, content_size=700.0,
-                     direction="horizontal")
+    se = ScrollEvent(
+        scroll_offset=100.0, max_scroll=500.0, viewport_size=200.0, content_size=700.0, direction="horizontal"
+    )
     assert se.scroll_offset == 100.0
     assert se.max_scroll == 500.0
     assert se.direction == "horizontal"
 
 
 # ==================== PaintEvent ====================
+
 
 def test_paint_event():
     event = PaintEvent()
@@ -207,6 +228,7 @@ def test_paint_event():
 
 # ==================== CustomEvent ====================
 
+
 def test_custom_event():
     event = CustomEvent("my_event", data={"key": "value"})
     assert event.name == "my_event"
@@ -215,6 +237,7 @@ def test_custom_event():
 
 
 # ==================== Typed Event Wrappers ====================
+
 
 def test_mouse_event_type():
     mouse = MouseEvent(100, 200)
@@ -226,7 +249,7 @@ def test_mouse_event_type():
 
 
 def test_key_event_type():
-    key = KeyEvent(65, 'A')
+    key = KeyEvent(65, "A")
     event = KeyEventType(EventType.KEY_DOWN, key)
     assert event.type == EventType.KEY_DOWN
     assert event.key.key_code == 65
@@ -259,11 +282,12 @@ def test_scroll_event_type():
 
 # ==================== @final 装饰器测试 ====================
 
+
 def test_mouse_event_is_final():
     """MouseEvent 标记为 @final（类型检查器层面禁止继承）"""
-    assert getattr(MouseEvent, '__final__', False) is True
+    assert getattr(MouseEvent, "__final__", False) is True
 
 
 def test_key_event_is_final():
     """KeyEvent 标记为 @final"""
-    assert getattr(KeyEvent, '__final__', False) is True
+    assert getattr(KeyEvent, "__final__", False) is True

@@ -3,8 +3,12 @@
 import pytest
 from unittest.mock import MagicMock
 from tiny_gui.core.animation import (
-    AnimationController, CurvedAnimation, Animation,
-    Curves, Tween, AnimationFrame,
+    AnimationController,
+    CurvedAnimation,
+    Animation,
+    Curves,
+    Tween,
+    AnimationFrame,
 )
 from tiny_gui.ui.core import Component, BoxConstraints
 from tiny_gui.ui.display.animated_builder import AnimatedBuilder
@@ -43,7 +47,6 @@ class _MockChild(Component):
 
 
 class TestAnimatedBuilder:
-
     def test_default_state(self):
         ctrl = AnimationController(duration=1.0)
         builder = MagicMock()
@@ -143,8 +146,7 @@ class TestAnimatedBuilder:
         ctrl = AnimationController(duration=1.0)
         child = _MockChild(80, 40)
         ab = AnimatedBuilder(animation=ctrl, builder=MagicMock(), child=child)
-        constraints = BoxConstraints(min_width=0, max_width=200,
-                                      min_height=0, max_height=200)
+        constraints = BoxConstraints(min_width=0, max_width=200, min_height=0, max_height=200)
         ab.layout(constraints)
         assert child.width == 80
         assert child.height == 40

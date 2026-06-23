@@ -3,7 +3,6 @@ from tiny_gui.core import create_signal
 
 
 class TestShow:
-
     def test_default(self):
         s = Show()
         assert s.virtual_children == [] or s.virtual_children is not None
@@ -40,7 +39,6 @@ class TestShow:
 
 
 class TestVisible:
-
     def test_default(self):
         v = Visible()
         assert v.virtual_children is not None
@@ -68,64 +66,59 @@ class TestVisible:
 
 
 class TestMatch:
-
     def test_default(self):
         m = Match()
         assert m.virtual_children == [] or m.virtual_children is not None
 
     def test_first_matching_case(self):
-        m = Match(cases=[
-            (False, [Text(text="条件1")]),
-            (True, [Text(text="条件2")]),
-            (True, [Text(text="条件3")]),
-        ])
+        m = Match(
+            cases=[
+                (False, [Text(text="条件1")]),
+                (True, [Text(text="条件2")]),
+                (True, [Text(text="条件3")]),
+            ]
+        )
         m.mount()
         assert len(m.virtual_children) > 0
 
     def test_else_case(self):
-        m = Match(cases=[
-            (False, [Text(text="条件1")]),
-            (None, [Text(text="默认")]),
-        ])
+        m = Match(
+            cases=[
+                (False, [Text(text="条件1")]),
+                (None, [Text(text="默认")]),
+            ]
+        )
         m.mount()
         assert len(m.virtual_children) > 0
 
     def test_no_match(self):
-        m = Match(cases=[
-            (False, [Text(text="条件1")]),
-            (False, [Text(text="条件2")]),
-        ])
+        m = Match(
+            cases=[
+                (False, [Text(text="条件1")]),
+                (False, [Text(text="条件2")]),
+            ]
+        )
         m.mount()
         assert len(m.virtual_children) == 0
 
 
 class TestForEach:
-
     def test_default(self):
         f = ForEach()
         assert f.virtual_children is not None
 
     def test_with_list(self):
-        f = ForEach(
-            each=["A", "B", "C"],
-            render=lambda item: Text(text=item)
-        )
+        f = ForEach(each=["A", "B", "C"], render=lambda item: Text(text=item))
         f.mount()
         assert len(f.virtual_children) == 3
 
     def test_empty_list(self):
-        f = ForEach(
-            each=[],
-            render=lambda item: Text(text=item)
-        )
+        f = ForEach(each=[], render=lambda item: Text(text=item))
         f.mount()
         assert len(f.virtual_children) == 0
 
     def test_layout(self):
-        f = ForEach(
-            each=["A", "B"],
-            render=lambda item: Text(text=item)
-        )
+        f = ForEach(each=["A", "B"], render=lambda item: Text(text=item))
         f.mount()
         constraints = BoxConstraints(0, 500, 0, 500)
         w, h = f.layout(constraints)

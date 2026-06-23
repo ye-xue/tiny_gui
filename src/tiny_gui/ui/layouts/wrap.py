@@ -11,7 +11,7 @@ from ...platform.rendering import IGraphicsContext
 from ..enums import WrapAlignment, WrapCrossAlignment, RunAlignment, WrapDirection, FlexFit
 from .flexible import Flexible
 
-INF = float('inf')
+INF = float("inf")
 
 
 class Wrap(Component):
@@ -29,15 +29,18 @@ class Wrap(Component):
         run_spacing: 行/列间距
     """
 
-    def __init__(self,
-                 children: List[Component] = None,
-                 direction: Union[WrapDirection, str] = WrapDirection.HORIZONTAL,
-                 spacing: int = 0,
-                 run_spacing: int = 0,
-                 alignment: Union[WrapAlignment, str] = WrapAlignment.START,
-                 run_alignment: Union[RunAlignment, str] = RunAlignment.START,
-                 cross_axis_align: Union[WrapCrossAlignment, str] = WrapCrossAlignment.START,
-                 child: Component = None, key=None):
+    def __init__(
+        self,
+        children: List[Component] = None,
+        direction: Union[WrapDirection, str] = WrapDirection.HORIZONTAL,
+        spacing: int = 0,
+        run_spacing: int = 0,
+        alignment: Union[WrapAlignment, str] = WrapAlignment.START,
+        run_alignment: Union[RunAlignment, str] = RunAlignment.START,
+        cross_axis_align: Union[WrapCrossAlignment, str] = WrapCrossAlignment.START,
+        child: Component = None,
+        key=None,
+    ):
         super().__init__(key=key)
         self.direction = direction
         self.spacing = spacing
@@ -163,8 +166,10 @@ class Wrap(Component):
         for i in non_flex_indices:
             child = self._children[i]
             child_constraints = BoxConstraints(
-                min_width=0, max_width=available_width,
-                min_height=0, max_height=INF,
+                min_width=0,
+                max_width=available_width,
+                min_height=0,
+                max_height=INF,
             )
             child_w, child_h = child.layout(child_constraints)
             if child_w == INF:
@@ -217,8 +222,7 @@ class Wrap(Component):
             child_w, child_h = child_sizes[i]
             is_flex = self._is_flexible(child)
 
-            if not is_flex and current_row_indices and \
-               current_row_width + child_w + self.spacing > available_width:
+            if not is_flex and current_row_indices and current_row_width + child_w + self.spacing > available_width:
                 rows.append((current_row_indices, current_row_max_h))
                 current_row_indices = []
                 current_row_width = 0
@@ -236,10 +240,7 @@ class Wrap(Component):
 
             if not is_flex:
                 if len(current_row_indices) > 1:
-                    prev_non_flex = any(
-                        not self._is_flexible(self._children[j])
-                        for j in current_row_indices[:-1]
-                    )
+                    prev_non_flex = any(not self._is_flexible(self._children[j]) for j in current_row_indices[:-1])
                     if prev_non_flex:
                         current_row_width += self.spacing
                 current_row_width += child_w
@@ -280,8 +281,10 @@ class Wrap(Component):
                     alloc_w = int(remaining_width * flex_child.flex / total_flex) if total_flex > 0 else 0
 
                     child_constraints = BoxConstraints(
-                        min_width=alloc_w, max_width=alloc_w,
-                        min_height=0, max_height=INF,
+                        min_width=alloc_w,
+                        max_width=alloc_w,
+                        min_height=0,
+                        max_height=INF,
                     )
                     child_w, child_h = flex_child.layout(child_constraints)
                     if child_w == INF:
@@ -329,27 +332,23 @@ class Wrap(Component):
                 total_rows_height += self.run_spacing
 
         # 根据 run_alignment 计算起始偏移
-        run_offset = self._calc_run_offset(
-            self._run_alignment, final_height, total_rows_height, len(rows))
+        run_offset = self._calc_run_offset(self._run_alignment, final_height, total_rows_height, len(rows))
 
         current_y = run_offset
         for row_idx, (row_indices, row_h) in enumerate(rows):
-            row_items = [(self._children[i], child_sizes[i][0], child_sizes[i][1])
-                         for i in row_indices]
+            row_items = [(self._children[i], child_sizes[i][0], child_sizes[i][1]) for i in row_indices]
 
             row_total_w = self._calc_row_total_w(row_items)
 
             available_space = max(0, final_width - row_total_w)
 
             # 根据 alignment 计算行内偏移
-            offset, gap = self._calc_alignment_offset(
-                self._alignment, available_space, len(row_items))
+            offset, gap = self._calc_alignment_offset(self._alignment, available_space, len(row_items))
 
             current_x = offset
             for j, (child, child_w, child_h) in enumerate(row_items):
                 child_y, actual_h = self._resolve_cross_align_h(child_h, row_h, cross_align)
-                child.set_bounds_internal(int(current_x), int(current_y + child_y),
-                                          int(child_w), int(actual_h))
+                child.set_bounds_internal(int(current_x), int(current_y + child_y), int(child_w), int(actual_h))
 
                 extra = gap if gap > 0 else 0
                 if gap == 0 and j < len(row_items) - 1:
@@ -417,8 +416,10 @@ class Wrap(Component):
         for i in non_flex_indices:
             child = self._children[i]
             child_constraints = BoxConstraints(
-                min_width=0, max_width=available_width,
-                min_height=0, max_height=available_height,
+                min_width=0,
+                max_width=available_width,
+                min_height=0,
+                max_height=available_height,
             )
             child_w, child_h = child.layout(child_constraints)
             if child_w == INF:
@@ -470,8 +471,7 @@ class Wrap(Component):
             child_w, child_h = child_sizes[i]
             is_flex = self._is_flexible(child)
 
-            if not is_flex and current_col_indices and \
-               current_col_height + child_h + self.spacing > available_height:
+            if not is_flex and current_col_indices and current_col_height + child_h + self.spacing > available_height:
                 cols.append((current_col_indices, current_col_max_w))
                 current_col_indices = []
                 current_col_height = 0
@@ -489,10 +489,7 @@ class Wrap(Component):
 
             if not is_flex:
                 if len(current_col_indices) > 1:
-                    prev_non_flex = any(
-                        not self._is_flexible(self._children[j])
-                        for j in current_col_indices[:-1]
-                    )
+                    prev_non_flex = any(not self._is_flexible(self._children[j]) for j in current_col_indices[:-1])
                     if prev_non_flex:
                         current_col_height += self.spacing
                 current_col_height += child_h
@@ -533,8 +530,10 @@ class Wrap(Component):
                     alloc_h = int(remaining_height * flex_child.flex / total_flex) if total_flex > 0 else 0
 
                     child_constraints = BoxConstraints(
-                        min_width=0, max_width=INF,
-                        min_height=alloc_h, max_height=alloc_h,
+                        min_width=0,
+                        max_width=INF,
+                        min_height=alloc_h,
+                        max_height=alloc_h,
                     )
                     child_w, child_h = flex_child.layout(child_constraints)
                     if child_w == INF:
@@ -582,27 +581,23 @@ class Wrap(Component):
                 total_cols_width += self.run_spacing
 
         # 根据 run_alignment 计算起始偏移
-        run_offset = self._calc_run_offset(
-            self._run_alignment, final_width, total_cols_width, len(cols))
+        run_offset = self._calc_run_offset(self._run_alignment, final_width, total_cols_width, len(cols))
 
         current_x = run_offset
         for col_idx, (col_indices, col_w) in enumerate(cols):
-            col_items = [(self._children[i], child_sizes[i][0], child_sizes[i][1])
-                         for i in col_indices]
+            col_items = [(self._children[i], child_sizes[i][0], child_sizes[i][1]) for i in col_indices]
 
             col_total_h = self._calc_col_total_h(col_items)
 
             available_space = max(0, final_height - col_total_h)
 
             # 根据 alignment 计算列内偏移
-            offset, gap = self._calc_alignment_offset(
-                self._alignment, available_space, len(col_items))
+            offset, gap = self._calc_alignment_offset(self._alignment, available_space, len(col_items))
 
             current_y = offset
             for j, (child, child_w, child_h) in enumerate(col_items):
                 child_x, actual_w = self._resolve_cross_align_v(child_w, col_w, cross_align)
-                child.set_bounds_internal(int(current_x + child_x), int(current_y),
-                                          int(actual_w), int(child_h))
+                child.set_bounds_internal(int(current_x + child_x), int(current_y), int(actual_w), int(child_h))
 
                 extra = gap if gap > 0 else 0
                 if gap == 0 and j < len(col_items) - 1:
@@ -671,8 +666,7 @@ class Wrap(Component):
             return (0, 0)
 
     @staticmethod
-    def _resolve_cross_align_h(child_h: float, row_h: float,
-                                align: WrapCrossAlignment) -> Tuple[float, float]:
+    def _resolve_cross_align_h(child_h: float, row_h: float, align: WrapCrossAlignment) -> Tuple[float, float]:
         """水平方向时，交叉轴（垂直）对齐。返回 (y_offset, actual_height)"""
         if align == WrapCrossAlignment.CENTER:
             return ((row_h - child_h) // 2, child_h)
@@ -681,8 +675,7 @@ class Wrap(Component):
         return (0, child_h)  # START
 
     @staticmethod
-    def _resolve_cross_align_v(child_w: float, col_w: float,
-                                align: WrapCrossAlignment) -> Tuple[float, float]:
+    def _resolve_cross_align_v(child_w: float, col_w: float, align: WrapCrossAlignment) -> Tuple[float, float]:
         """垂直方向时，交叉轴（水平）对齐。返回 (x_offset, actual_width)"""
         if align == WrapCrossAlignment.CENTER:
             return ((col_w - child_w) // 2, child_w)

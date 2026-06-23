@@ -4,6 +4,7 @@
 Alert 警告横幅组件完整功能演示
 展示成功/警告/危险/信息四种类型、标题描述、可关闭等效果
 """
+
 from tiny_gui.ui import Window, Column, Row, Text, Alert, SizedBox, Divider, ListView
 from tiny_gui.ui.enums import ComponentType
 
@@ -15,7 +16,6 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="展示成功/警告/危险/信息四种类型", type="info", font_size=14),
             SizedBox(height=30),
-
             Text(text="1  基础警告", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="四种预设类型的警告横幅", type="info", font_size=12),
@@ -33,23 +33,27 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-
             Text(text="2  可关闭的警告", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="closable=True 显示关闭按钮", type="info", font_size=12),
             SizedBox(height=15),
             Column(
                 children=[
-                    Alert(title="可关闭的成功提示", message="点击右侧 × 关闭", type=ComponentType.SUCCESS, closable=True),
+                    Alert(
+                        title="可关闭的成功提示", message="点击右侧 × 关闭", type=ComponentType.SUCCESS, closable=True
+                    ),
                     SizedBox(height=10),
-                    Alert(title="可关闭的警告提示", message="点击右侧 × 关闭", type=ComponentType.WARNING, closable=True),
+                    Alert(
+                        title="可关闭的警告提示", message="点击右侧 × 关闭", type=ComponentType.WARNING, closable=True
+                    ),
                     SizedBox(height=10),
-                    Alert(title="可关闭的错误提示", message="点击右侧 × 关闭", type=ComponentType.DANGER, closable=True),
+                    Alert(
+                        title="可关闭的错误提示", message="点击右侧 × 关闭", type=ComponentType.DANGER, closable=True
+                    ),
                 ],
                 spacing=5,
             ),
             SizedBox(height=30),
-
             Text(text="3  仅标题的警告", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="不设置 message 仅显示标题", type="info", font_size=12),
@@ -67,7 +71,6 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-
             Text(text="4  居中显示", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="center=True 居中文字", type="info", font_size=12),
@@ -77,7 +80,7 @@ def create_demo_window():
             Alert(title="居中警告信息", message="请谨慎操作", type=ComponentType.WARNING, center=True),
             SizedBox(height=30),
         ],
-        spacing=10
+        spacing=10,
     )
 
     window = Window(
@@ -86,7 +89,7 @@ def create_demo_window():
         height=900,
         children=[
             ListView(padding=20, child=content),
-        ]
+        ],
     )
     return window
 

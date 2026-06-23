@@ -56,11 +56,11 @@ class Drawer(Component):
 
     @visible.setter
     def visible(self, value: bool):
-        if hasattr(self, '_drawer_visible') and self._drawer_visible != value:
+        if hasattr(self, "_drawer_visible") and self._drawer_visible != value:
             self._drawer_visible = value
-            if hasattr(self, '_root_window'):
+            if hasattr(self, "_root_window"):
                 self.request_layout()
-        elif not hasattr(self, '_drawer_visible'):
+        elif not hasattr(self, "_drawer_visible"):
             self._drawer_visible = value
 
     @property
@@ -116,7 +116,7 @@ class Drawer(Component):
         close_on_mask: bool = True,
         on_close: Callable = None,
         on_open: Callable = None,
-        **kwargs
+        **kwargs,
     ):
         """
         Args:
@@ -166,7 +166,7 @@ class Drawer(Component):
         return self._drawer_visible
 
     def _handle_mouse_down(self, event):
-        if not self._drawer_visible or not hasattr(event, 'mouse') or not event.mouse:
+        if not self._drawer_visible or not hasattr(event, "mouse") or not event.mouse:
             return
         abs_x, abs_y = self.get_absolute_position()
         local_x = event.mouse.x - abs_x
@@ -188,8 +188,8 @@ class Drawer(Component):
                 self.hide()
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        self.width = constraints.max_width if constraints.max_width != float('inf') else 800
-        self.height = constraints.max_height if constraints.max_height != float('inf') else 600
+        self.width = constraints.max_width if constraints.max_width != float("inf") else 800
+        self.height = constraints.max_height if constraints.max_height != float("inf") else 600
 
         if self._child and self._drawer_visible:
             content_pad_h = 12
@@ -199,26 +199,26 @@ class Drawer(Component):
                 panel_w = self._panel_width
                 panel_h = self.height
                 child_constraints = BoxConstraints(
-                    min_width=0, max_width=panel_w - content_pad_h * 2,
-                    min_height=0, max_height=panel_h - title_area_h - content_pad_h,
+                    min_width=0,
+                    max_width=panel_w - content_pad_h * 2,
+                    min_height=0,
+                    max_height=panel_h - title_area_h - content_pad_h,
                 )
                 child_w, child_h = self._child.layout(child_constraints)
                 panel_x = 0 if self._direction == DrawerDirection.LEFT else self.width - panel_w
-                self._child.set_bounds_internal(
-                    panel_x + content_pad_h, title_area_h, child_w, child_h
-                )
+                self._child.set_bounds_internal(panel_x + content_pad_h, title_area_h, child_w, child_h)
             else:
                 panel_w = self.width
                 panel_h = self._panel_height
                 child_constraints = BoxConstraints(
-                    min_width=0, max_width=panel_w - content_pad_h * 2,
-                    min_height=0, max_height=panel_h - title_area_h - content_pad_h,
+                    min_width=0,
+                    max_width=panel_w - content_pad_h * 2,
+                    min_height=0,
+                    max_height=panel_h - title_area_h - content_pad_h,
                 )
                 child_w, child_h = self._child.layout(child_constraints)
                 panel_y = 0 if self._direction == DrawerDirection.TOP else self.height - panel_h
-                self._child.set_bounds_internal(
-                    content_pad_h, panel_y + title_area_h, child_w, child_h
-                )
+                self._child.set_bounds_internal(content_pad_h, panel_y + title_area_h, child_w, child_h)
 
         return (self.width, self.height)
 
@@ -276,5 +276,4 @@ class Drawer(Component):
         if not self._drawer_visible:
             return False
         abs_x, abs_y = self.get_absolute_position()
-        return (abs_x <= window_mouse_x < abs_x + self.width and
-                abs_y <= window_mouse_y < abs_y + self.height)
+        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height

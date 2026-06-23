@@ -4,6 +4,7 @@
 Slider 滑块组件完整功能演示
 展示基础滑块、范围、步长、禁用、自定义颜色等效果
 """
+
 from tiny_gui.ui import Window, Column, Row, Text, Slider, SizedBox, Divider, ListView
 
 
@@ -14,7 +15,6 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="展示基础滑块、范围、步长、禁用等效果", type="info", font_size=14),
             SizedBox(height=30),
-
             Text(text="1  基础滑块", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="拖拽或点击调整数值", type="info", font_size=12),
@@ -30,7 +30,6 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-
             Text(text="2  自定义范围", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="自定义最小值和最大值", type="info", font_size=12),
@@ -46,7 +45,6 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-
             Text(text="3  带步长的滑块", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="step 控制最小变化单位", type="info", font_size=12),
@@ -62,7 +60,6 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-
             Text(text="4  禁用状态", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="enabled=False 禁用滑块", type="info", font_size=12),
@@ -78,7 +75,6 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-
             Text(text="5  不同尺寸", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="使用 SizedBox 包裹实现不同尺寸", type="info", font_size=12),
@@ -98,7 +94,7 @@ def create_demo_window():
             ),
             SizedBox(height=30),
         ],
-        spacing=10
+        spacing=10,
     )
 
     window = Window(
@@ -107,7 +103,7 @@ def create_demo_window():
         height=900,
         children=[
             ListView(padding=20, child=content),
-        ]
+        ],
     )
     return window
 

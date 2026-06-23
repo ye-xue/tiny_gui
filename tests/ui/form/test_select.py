@@ -3,7 +3,6 @@ from tiny_gui.ui.form.select import SelectOption
 
 
 class TestSelectOption:
-
     def test_default(self):
         opt = SelectOption(label="选项")
         assert opt.label == "选项"
@@ -20,7 +19,6 @@ class TestSelectOption:
 
 
 class TestSelect:
-
     def test_default(self):
         s = Select()
         assert s.value is None

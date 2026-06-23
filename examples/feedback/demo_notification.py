@@ -4,6 +4,7 @@
 Notification 通知提醒框组件完整功能演示
 展示四种类型、标题描述、自动关闭等效果
 """
+
 from tiny_gui.ui import Window, Column, Row, Text, Notification, NotificationItem, Button, SizedBox, Divider, ListView
 from tiny_gui.ui.enums import MessageType
 
@@ -17,49 +18,68 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="展示四种类型、标题描述、自动关闭等效果", type="info", font_size=14),
             SizedBox(height=30),
-
             Text(text="1  基础通知类型", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="四种预设类型的通知", type="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
-                    Button(text="成功", type="success", on_click=lambda: notif.add_item(
-                        NotificationItem("成功通知", "操作已成功完成", type=MessageType.SUCCESS)
-                    )),
+                    Button(
+                        text="成功",
+                        type="success",
+                        on_click=lambda: notif.add_item(
+                            NotificationItem("成功通知", "操作已成功完成", type=MessageType.SUCCESS)
+                        ),
+                    ),
                     SizedBox(width=10),
-                    Button(text="警告", type="warning", on_click=lambda: notif.add_item(
-                        NotificationItem("警告通知", "请注意此项操作的风险", type=MessageType.WARNING)
-                    )),
+                    Button(
+                        text="警告",
+                        type="warning",
+                        on_click=lambda: notif.add_item(
+                            NotificationItem("警告通知", "请注意此项操作的风险", type=MessageType.WARNING)
+                        ),
+                    ),
                     SizedBox(width=10),
-                    Button(text="错误", type="danger", on_click=lambda: notif.add_item(
-                        NotificationItem("错误通知", "操作执行失败，请重试", type=MessageType.ERROR)
-                    )),
+                    Button(
+                        text="错误",
+                        type="danger",
+                        on_click=lambda: notif.add_item(
+                            NotificationItem("错误通知", "操作执行失败，请重试", type=MessageType.ERROR)
+                        ),
+                    ),
                     SizedBox(width=10),
-                    Button(text="信息", type="info", on_click=lambda: notif.add_item(
-                        NotificationItem("信息通知", "这是一条信息通知", type=MessageType.INFO)
-                    )),
+                    Button(
+                        text="信息",
+                        type="info",
+                        on_click=lambda: notif.add_item(
+                            NotificationItem("信息通知", "这是一条信息通知", type=MessageType.INFO)
+                        ),
+                    ),
                 ]
             ),
             SizedBox(height=30),
-
             Text(text="2  自定义时长", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="通过 duration 控制显示时长（秒）", type="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
-                    Button(text="3秒", type="primary", plain=True, on_click=lambda: notif.add_item(
-                        NotificationItem("短时通知", "3 秒后自动关闭", duration=3)
-                    )),
+                    Button(
+                        text="3秒",
+                        type="primary",
+                        plain=True,
+                        on_click=lambda: notif.add_item(NotificationItem("短时通知", "3 秒后自动关闭", duration=3)),
+                    ),
                     SizedBox(width=10),
-                    Button(text="8秒", type="primary", plain=True, on_click=lambda: notif.add_item(
-                        NotificationItem("长时通知", "8 秒后自动关闭", duration=8)
-                    )),
+                    Button(
+                        text="8秒",
+                        type="primary",
+                        plain=True,
+                        on_click=lambda: notif.add_item(NotificationItem("长时通知", "8 秒后自动关闭", duration=8)),
+                    ),
                 ]
             ),
             SizedBox(height=30),
-
             Text(text="3  批量通知", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="连续添加多条通知", type="info", font_size=12),
@@ -74,11 +94,10 @@ def create_demo_window():
                 ],
             ),
             SizedBox(height=30),
-
             Text(text="💡 提示：点击按钮体验通知弹出效果", type="info", font_size=12),
             SizedBox(height=10),
         ],
-        spacing=10
+        spacing=10,
     )
 
     window = Window(

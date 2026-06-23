@@ -34,9 +34,6 @@ class Pagination(Component):
     DEFAULT_GAP = 4
     DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_SM
 
-
-
-
     @property
     def current(self) -> int:
         return self._current
@@ -126,7 +123,7 @@ class Pagination(Component):
         btn_size: int = DEFAULT_BTN_SIZE,
         gap: int = DEFAULT_GAP,
         font_size: int = DEFAULT_FONT_SIZE,
-        **kwargs
+        **kwargs,
     ):
         """
         Args:
@@ -174,10 +171,10 @@ class Pagination(Component):
 
         pagers = [1]
         if start > 2:
-            pagers.append('prev_ellipsis')
+            pagers.append("prev_ellipsis")
         pagers.extend(range(start, end + 1))
         if end < total_pages - 1:
-            pagers.append('next_ellipsis')
+            pagers.append("next_ellipsis")
         if total_pages > 1:
             pagers.append(total_pages)
         return pagers
@@ -192,7 +189,7 @@ class Pagination(Component):
 
         rects = []
         prev_w = btn_size
-        rects.append(('prev', x, y, prev_w, btn_size))
+        rects.append(("prev", x, y, prev_w, btn_size))
         x += prev_w + gap
 
         for p in pagers:
@@ -205,7 +202,7 @@ class Pagination(Component):
             x += w + gap
 
         next_w = btn_size
-        rects.append(('next', x, y, next_w, btn_size))
+        rects.append(("next", x, y, next_w, btn_size))
 
         return rects
 
@@ -219,7 +216,7 @@ class Pagination(Component):
         return total_text_w + pager_w
 
     def _handle_mouse_move(self, event):
-        if not hasattr(event, 'mouse') or not event.mouse:
+        if not hasattr(event, "mouse") or not event.mouse:
             return
         abs_x, abs_y = self.get_absolute_position()
         local_x = event.mouse.x - abs_x
@@ -229,9 +226,9 @@ class Pagination(Component):
         found = -1
         for i, (key, rx, ry, rw, rh) in enumerate(rects):
             if offset_x + rx <= local_x < offset_x + rx + rw and ry <= local_y < ry + rh:
-                if key == 'prev' and self._current > 1:
+                if key == "prev" and self._current > 1:
                     found = i
-                elif key == 'next' and self._current < self._total_pages:
+                elif key == "next" and self._current < self._total_pages:
                     found = i
                 elif isinstance(key, int) and key != self._current:
                     found = i
@@ -248,7 +245,7 @@ class Pagination(Component):
             self.request_repaint()
 
     def _handle_mouse_down(self, event):
-        if not hasattr(event, 'mouse') or not event.mouse:
+        if not hasattr(event, "mouse") or not event.mouse:
             return
         abs_x, abs_y = self.get_absolute_position()
         local_x = event.mouse.x - abs_x
@@ -258,9 +255,9 @@ class Pagination(Component):
         for key, rx, ry, rw, rh in rects:
             if offset_x + rx <= local_x < offset_x + rx + rw and ry <= local_y < ry + rh:
                 new_page = self._current
-                if key == 'prev':
+                if key == "prev":
                     new_page = self._current - 1
-                elif key == 'next':
+                elif key == "next":
                     new_page = self._current + 1
                 elif isinstance(key, int):
                     new_page = key
@@ -296,14 +293,14 @@ class Pagination(Component):
     def _measure_text(self, text: str, font_size: int, font_weight: int = 400) -> Tuple[float, float]:
         """使用平台渲染器精确测量文本宽高，返回 (width, height)"""
         window = self.get_root_window()
-        if window and hasattr(window, 'renderer') and window.hwnd:
+        if window and hasattr(window, "renderer") and window.hwnd:
             try:
                 font = Font(size=font_size, weight=font_weight)
                 measured_width, measured_height = window.renderer.measure_text(text, font)
                 return (measured_width, measured_height)
             except Exception:
                 pass
-        chinese_chars = sum(1 for c in text if '\u4e00' <= c <= '\u9fff')
+        chinese_chars = sum(1 for c in text if "\u4e00" <= c <= "\u9fff")
         other_chars = len(text) - chinese_chars
         width = int(chinese_chars * font_size + other_chars * (font_size * 0.6))
         return (width, font_size)
@@ -333,7 +330,9 @@ class Pagination(Component):
             ry_abs = abs_y + ry
             is_active = isinstance(key, int) and key == self._current
             is_hovered = i == self._hovered_pager
-            is_disabled = (key == 'prev' and self._current <= 1) or (key == 'next' and self._current >= self._total_pages)
+            is_disabled = (key == "prev" and self._current <= 1) or (
+                key == "next" and self._current >= self._total_pages
+            )
 
             if is_active:
                 bg_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
@@ -380,15 +379,20 @@ class Pagination(Component):
                 radius=4,
             )
 
-            if key == 'prev' or key == 'next':
+            if key == "prev" or key == "next":
                 arrow_s = 12
                 arrow_x = offset_x + rx + (rw - arrow_s) / 2
                 arrow_y = ry + (rh - arrow_s) / 2
-                icon_color = DesignTokens.colors.bg_white if is_active else (
-                    DesignTokens.colors.primary if is_hovered and not is_disabled else (
-                        DesignTokens.colors.text_secondary if is_disabled else DesignTokens.colors.text_primary
-                    ))
-                if key == 'prev':
+                icon_color = (
+                    DesignTokens.colors.bg_white
+                    if is_active
+                    else (
+                        DesignTokens.colors.primary
+                        if is_hovered and not is_disabled
+                        else (DesignTokens.colors.text_secondary if is_disabled else DesignTokens.colors.text_primary)
+                    )
+                )
+                if key == "prev":
                     icon = Left(size=arrow_s, color=icon_color)
                 else:
                     icon = Right(size=arrow_s, color=icon_color)
@@ -404,11 +408,9 @@ class Pagination(Component):
                     label = str(key)
 
                 tw, th = self._measure_text(label, self._font_size)
-                text_rect = Rect(rx_abs + (rw - tw) / 2, ry_abs + (rh - th) / 2,
-                                 tw, th)
+                text_rect = Rect(rx_abs + (rw - tw) / 2, ry_abs + (rh - th) / 2, tw, th)
                 context.draw_text(label, text_rect, btn_font, text_color)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()
-        return (abs_x <= window_mouse_x < abs_x + self.width and
-                abs_y <= window_mouse_y < abs_y + self.height)
+        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height

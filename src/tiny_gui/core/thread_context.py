@@ -14,6 +14,7 @@ _thread_local = threading.local()
 
 # ── 事件循环 ──────────────────────────────────────────────
 
+
 def _set_active_event_loop(loop):
     """设置当前线程的活跃事件循环"""
     _thread_local.event_loop = loop
@@ -21,10 +22,11 @@ def _set_active_event_loop(loop):
 
 def get_active_event_loop():
     """获取当前线程的活跃事件循环（线程安全）"""
-    return getattr(_thread_local, 'event_loop', None)
+    return getattr(_thread_local, "event_loop", None)
 
 
 # ── 窗口 ──────────────────────────────────────────────────
+
 
 def _set_active_window(window):
     """设置当前线程的活跃窗口"""
@@ -33,4 +35,4 @@ def _set_active_window(window):
 
 def get_active_window():
     """获取当前线程的活跃窗口（线程安全）"""
-    return getattr(_thread_local, 'window', None)
+    return getattr(_thread_local, "window", None)

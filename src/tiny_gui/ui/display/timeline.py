@@ -13,10 +13,15 @@ from ..core import Component
 
 
 class TimelineItem:
-    """时间线项
-    """
+    """时间线项"""
 
-    def __init__(self, title: str, content: str = "", timestamp: str = "", type: Union[ComponentType, str] = ComponentType.PRIMARY):
+    def __init__(
+        self,
+        title: str,
+        content: str = "",
+        timestamp: str = "",
+        type: Union[ComponentType, str] = ComponentType.PRIMARY,
+    ):
         """
         Args:
             title: 标题
@@ -64,12 +69,7 @@ class Timeline(Component):
         ComponentType.DEFAULT: DesignTokens.colors.text_secondary,
     }
 
-    def __init__(
-        self,
-        items: List[TimelineItem] = None,
-        show_timestamp: bool = True,
-        **kwargs
-    ):
+    def __init__(self, items: List[TimelineItem] = None, show_timestamp: bool = True, **kwargs):
         """
         Args:
             items: 时间线项列表（TimelineItem 列表）
@@ -147,8 +147,7 @@ class Timeline(Component):
 
             if i < len(self._items) - 1:
                 item_h = self._get_item_height(item) + 8
-                context.draw_line(line_x, y + dot_r * 2 + 2, line_x, y + item_h,
-                                  Color.from_tuple(border_rgb), 2)
+                context.draw_line(line_x, y + dot_r * 2 + 2, line_x, y + item_h, Color.from_tuple(border_rgb), 2)
 
             content_x = line_x + dot_r + 12
             content_w = self.width - left_margin - dot_r - 12
@@ -171,5 +170,4 @@ class Timeline(Component):
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()
-        return (abs_x <= window_mouse_x < abs_x + self.width and
-                abs_y <= window_mouse_y < abs_y + self.height)
+        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height

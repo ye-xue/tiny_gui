@@ -56,14 +56,10 @@ def create_demo_window():
                 border_radius=4,
                 child=Row(
                     children=[
-                        Container(
-                            width=60, height=40, color="#409EFF", border_radius=4
-                        ),
+                        Container(width=60, height=40, color="#409EFF", border_radius=4),
                         SizedBox(width=10),
                         Expanded(
-                            child=Container(
-                                height=40, color="#67C23A", border_radius=4
-                            ),
+                            child=Container(height=40, color="#67C23A", border_radius=4),
                         ),
                     ],
                 ),
@@ -77,9 +73,7 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="2  flex 比例分配", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(
-                text="多个 Expanded 按 flex 比例分配剩余空间", type="info", font_size=12
-            ),
+            Text(text="多个 Expanded 按 flex 比例分配剩余空间", type="info", font_size=12),
             SizedBox(height=15),
             Container(
                 padding=10,
@@ -93,23 +87,17 @@ def create_demo_window():
                             children=[
                                 Expanded(
                                     flex=1,
-                                    child=Container(
-                                        height=40, color="#409EFF", border_radius=4
-                                    ),
+                                    child=Container(height=40, color="#409EFF", border_radius=4),
                                 ),
                                 SizedBox(width=10),
                                 Expanded(
                                     flex=2,
-                                    child=Container(
-                                        height=40, color="#67C23A", border_radius=4
-                                    ),
+                                    child=Container(height=40, color="#67C23A", border_radius=4),
                                 ),
                                 SizedBox(width=10),
                                 Expanded(
                                     flex=1,
-                                    child=Container(
-                                        height=40, color="#E6A23C", border_radius=4
-                                    ),
+                                    child=Container(height=40, color="#E6A23C", border_radius=4),
                                 ),
                             ],
                         ),
@@ -120,16 +108,12 @@ def create_demo_window():
                             children=[
                                 Expanded(
                                     flex=3,
-                                    child=Container(
-                                        height=40, color="#409EFF", border_radius=4
-                                    ),
+                                    child=Container(height=40, color="#409EFF", border_radius=4),
                                 ),
                                 SizedBox(width=10),
                                 Expanded(
                                     flex=1,
-                                    child=Container(
-                                        height=40, color="#F56C6C", border_radius=4
-                                    ),
+                                    child=Container(height=40, color="#F56C6C", border_radius=4),
                                 ),
                             ],
                         ),
@@ -205,15 +189,11 @@ def create_demo_window():
                                 ),
                                 SizedBox(width=10),
                                 Expanded(
-                                    child=Container(
-                                        height=40, color="#409EFF", border_radius=4
-                                    ),
+                                    child=Container(height=40, color="#409EFF", border_radius=4),
                                 ),
                                 SizedBox(width=10),
                                 Expanded(
-                                    child=Container(
-                                        height=40, color="#67C23A", border_radius=4
-                                    ),
+                                    child=Container(height=40, color="#67C23A", border_radius=4),
                                 ),
                             ],
                         ),
@@ -242,17 +222,11 @@ def create_demo_window():
                 border_radius=4,
                 child=Row(
                     children=[
-                        Container(
-                            width=80, height=40, color="#409EFF", border_radius=4
-                        ),
+                        Container(width=80, height=40, color="#409EFF", border_radius=4),
                         Spacer(flex=1),
-                        Container(
-                            width=80, height=40, color="#67C23A", border_radius=4
-                        ),
+                        Container(width=80, height=40, color="#67C23A", border_radius=4),
                         Spacer(flex=2),
-                        Container(
-                            width=80, height=40, color="#E6A23C", border_radius=4
-                        ),
+                        Container(width=80, height=40, color="#E6A23C", border_radius=4),
                     ],
                 ),
             ),

@@ -2,37 +2,60 @@
 Chart 组件完整参数测试
 覆盖全部 23 个构造参数 + datasets 子参数 + 所有 setter + 边界条件
 """
+
 import pytest
 from tiny_gui.ui import (
-    Chart, BoxConstraints,
+    Chart,
+    BoxConstraints,
     ChartType,
-    CHART_LINE, CHART_BAR, CHART_PIE, CHART_DOUGHNUT,
-    CHART_RADAR, CHART_POLAR_AREA, CHART_SCATTER, CHART_BUBBLE,
+    CHART_LINE,
+    CHART_BAR,
+    CHART_PIE,
+    CHART_DOUGHNUT,
+    CHART_RADAR,
+    CHART_POLAR_AREA,
+    CHART_SCATTER,
+    CHART_BUBBLE,
 )
 
 
 # ==================== 1. type — 8 种图表类型 ====================
 
+
 class TestType:
     def test_default(self):
         assert Chart().type == ChartType.LINE
 
-    @pytest.mark.parametrize("t, const", [
-        ("line", ChartType.LINE), ("bar", ChartType.BAR),
-        ("pie", ChartType.PIE), ("doughnut", ChartType.DOUGHNUT),
-        ("radar", ChartType.RADAR), ("polarArea", ChartType.POLAR_AREA),
-        ("scatter", ChartType.SCATTER), ("bubble", ChartType.BUBBLE),
-    ])
+    @pytest.mark.parametrize(
+        "t, const",
+        [
+            ("line", ChartType.LINE),
+            ("bar", ChartType.BAR),
+            ("pie", ChartType.PIE),
+            ("doughnut", ChartType.DOUGHNUT),
+            ("radar", ChartType.RADAR),
+            ("polarArea", ChartType.POLAR_AREA),
+            ("scatter", ChartType.SCATTER),
+            ("bubble", ChartType.BUBBLE),
+        ],
+    )
     def test_all_types(self, t, const):
         c = Chart(type=t)
         assert c.type == const
 
-    @pytest.mark.parametrize("t, const", [
-        ("line", ChartType.LINE), ("bar", ChartType.BAR),
-        ("pie", ChartType.PIE), ("doughnut", ChartType.DOUGHNUT),
-        ("radar", ChartType.RADAR), ("polarArea", ChartType.POLAR_AREA),
-        ("scatter", ChartType.SCATTER), ("bubble", ChartType.BUBBLE),
-    ])
+    @pytest.mark.parametrize(
+        "t, const",
+        [
+            ("line", ChartType.LINE),
+            ("bar", ChartType.BAR),
+            ("pie", ChartType.PIE),
+            ("doughnut", ChartType.DOUGHNUT),
+            ("radar", ChartType.RADAR),
+            ("polarArea", ChartType.POLAR_AREA),
+            ("scatter", ChartType.SCATTER),
+            ("bubble", ChartType.BUBBLE),
+        ],
+    )
     def test_type_setter(self, t, const):
         c = Chart()
         c.type = t
@@ -51,6 +74,7 @@ class TestType:
 
 
 # ==================== 2. data (简单模式) ====================
+
 
 class TestData:
     def test_default(self):
@@ -92,6 +116,7 @@ class TestData:
 
 # ==================== 3. datasets (完整模式) ====================
 
+
 class TestDatasets:
     def test_default(self):
         assert Chart().datasets == []
@@ -102,10 +127,12 @@ class TestDatasets:
         assert c.datasets[0]["label"] == "A"
 
     def test_multi_dataset(self):
-        c = Chart(datasets=[
-            {"label": "A", "data": [10, 20]},
-            {"label": "B", "data": [5, 15]},
-        ])
+        c = Chart(
+            datasets=[
+                {"label": "A", "data": [10, 20]},
+                {"label": "B", "data": [5, 15]},
+            ]
+        )
         assert len(c.datasets) == 2
 
     def test_setter(self):
@@ -129,6 +156,7 @@ class TestDatasets:
 
 
 # ==================== 4. labels ====================
+
 
 class TestLabels:
     def test_default(self):
@@ -162,6 +190,7 @@ class TestLabels:
 
 # ==================== 5. colors — 色板 ====================
 
+
 class TestColors:
     def test_default(self):
         c = Chart()
@@ -189,6 +218,7 @@ class TestColors:
 
 # ==================== 6. fill — 填充 ====================
 
+
 class TestFill:
     def test_default(self):
         assert Chart().fill is False
@@ -211,6 +241,7 @@ class TestFill:
 
 # ==================== 7. smooth — 平滑曲线 ====================
 
+
 class TestSmooth:
     def test_default(self):
         assert Chart().smooth is False
@@ -226,6 +257,7 @@ class TestSmooth:
 
 # ==================== 8. show_dots — 折线图数据点 ====================
 
+
 class TestShowDots:
     def test_default(self):
         assert Chart().show_dots is True
@@ -240,6 +272,7 @@ class TestShowDots:
 
 
 # ==================== 9. show_values — 数值标签 ====================
+
 
 class TestShowValues:
     def test_default(self):
@@ -264,6 +297,7 @@ class TestShowValues:
 
 # ==================== 10. show_grid — 网格线 ====================
 
+
 class TestShowGrid:
     def test_default(self):
         assert Chart().show_grid is True
@@ -278,6 +312,7 @@ class TestShowGrid:
 
 
 # ==================== 11. show_labels — 饼图标签 ====================
+
 
 class TestShowLabels:
     def test_default(self):
@@ -294,6 +329,7 @@ class TestShowLabels:
 
 # ==================== 12. show_percent — 饼图百分比 ====================
 
+
 class TestShowPercent:
     def test_default(self):
         assert Chart().show_percent is True
@@ -308,6 +344,7 @@ class TestShowPercent:
 
 
 # ==================== 13. line_width — 折线宽度 ====================
+
 
 class TestLineWidth:
     def test_default(self):
@@ -330,6 +367,7 @@ class TestLineWidth:
 
 # ==================== 14. bar_radius — 柱状图圆角 ====================
 
+
 class TestBarRadius:
     def test_default(self):
         assert Chart().bar_radius == 2.0
@@ -347,6 +385,7 @@ class TestBarRadius:
 
 
 # ==================== 15. inner_radius_ratio — 环形图内径比 ====================
+
 
 class TestInnerRadiusRatio:
     def test_default(self):
@@ -366,6 +405,7 @@ class TestInnerRadiusRatio:
 
 # ==================== 16. grid_color — 网格颜色 ====================
 
+
 class TestGridColor:
     def test_default(self):
         assert Chart().grid_color == "#EBEEF5"
@@ -380,6 +420,7 @@ class TestGridColor:
 
 
 # ==================== 17. reference_lines — 参考线 ====================
+
 
 class TestReferenceLines:
     def test_default(self):
@@ -426,6 +467,7 @@ class TestReferenceLines:
 
 # ==================== 18. tooltip — 悬停提示 ====================
 
+
 class TestTooltip:
     def test_default(self):
         assert Chart().tooltip is True
@@ -449,6 +491,7 @@ class TestTooltip:
 
 # ==================== 19. legend — 图例 ====================
 
+
 class TestLegend:
     def test_default(self):
         assert Chart().legend is True
@@ -463,6 +506,7 @@ class TestLegend:
 
 
 # ==================== 20. subtitle — 副标题 ====================
+
 
 class TestSubtitle:
     def test_default(self):
@@ -486,6 +530,7 @@ class TestSubtitle:
 
 
 # ==================== 19a. title — 标题 ====================
+
 
 class TestTitle:
     def test_default(self):
@@ -529,6 +574,7 @@ class TestTitle:
 
 # ==================== 20a. background_color — 图表背景色 ====================
 
+
 class TestBackgroundColor:
     def test_default(self):
         assert Chart().background_color == ""
@@ -556,6 +602,7 @@ class TestBackgroundColor:
 
 # ==================== 21. stacked — 堆叠柱状图 ====================
 
+
 class TestStacked:
     def test_default(self):
         assert Chart().stacked is False
@@ -569,12 +616,12 @@ class TestStacked:
         assert c.stacked is True
 
     def test_bar_stacked(self):
-        c = Chart(type="bar", stacked=True,
-                  datasets=[{"data": [10, 20]}, {"data": [5, 15]}])
+        c = Chart(type="bar", stacked=True, datasets=[{"data": [10, 20]}, {"data": [5, 15]}])
         assert c.stacked is True
 
 
 # ==================== 22. index_axis — 水平/垂直柱状图 ====================
+
 
 class TestIndexAxis:
     def test_default(self):
@@ -595,6 +642,7 @@ class TestIndexAxis:
 
 
 # ==================== 23. scales — 自定义坐标轴 ====================
+
 
 class TestScales:
     def test_default(self):
@@ -646,6 +694,7 @@ class TestScales:
 
 
 # ==================== datasets 子参数 ====================
+
 
 class TestDatasetPointColors:
     def test_none(self):
@@ -710,6 +759,7 @@ class TestDatasetSliceColors:
 
 
 # ==================== 内部方法 ====================
+
 
 class TestInternalMethods:
     def test_get_series_data_simple(self):
@@ -806,10 +856,13 @@ class TestInternalMethods:
         assert pts[0][0] == 50  # 居中
 
     def test_get_xy_data(self):
-        c = Chart(type="scatter", datasets=[
-            {"data": [{"x": 1, "y": 2}, {"x": 3, "y": 4}]},
-            {"data": [{"x": 5, "y": 6}]},
-        ])
+        c = Chart(
+            type="scatter",
+            datasets=[
+                {"data": [{"x": 1, "y": 2}, {"x": 3, "y": 4}]},
+                {"data": [{"x": 5, "y": 6}]},
+            ],
+        )
         xy = c._get_xy_data()
         assert len(xy) == 2
         assert xy[0][0] == {"x": 1, "y": 2}
@@ -880,13 +933,17 @@ class TestInternalMethods:
 
 # ==================== 布局 (Responsive) ====================
 
+
 class TestLayout:
-    @pytest.mark.parametrize("chart_type, expected_w, expected_h", [
-        ("line", 400, 250),
-        ("bar", 400, 250),
-        ("scatter", 400, 250),
-        ("bubble", 400, 250),
-    ])
+    @pytest.mark.parametrize(
+        "chart_type, expected_w, expected_h",
+        [
+            ("line", 400, 250),
+            ("bar", 400, 250),
+            ("scatter", 400, 250),
+            ("bubble", 400, 250),
+        ],
+    )
     def test_preferred_size_standard(self, chart_type, expected_w, expected_h):
         c = Chart(type=chart_type)
         w, h = c.get_preferred_size()
@@ -928,6 +985,7 @@ class TestLayout:
 
 # ==================== 缓存 ====================
 
+
 class TestCache:
     def test_cached_points_initial(self):
         c = Chart()
@@ -956,6 +1014,7 @@ class TestCache:
 
 # ==================== 事件注册 ====================
 
+
 class TestEvents:
     def test_chart_can_be_created(self):
         """图表可正常创建（内部注册 mouse_move/mouse_leave）"""
@@ -974,6 +1033,7 @@ class TestEvents:
 
 # ==================== 边界条件 ====================
 
+
 class TestEdgeCases:
     def test_all_params_combined(self):
         """测试所有参数同时传入不报错"""
@@ -981,19 +1041,33 @@ class TestEdgeCases:
             type=CHART_LINE,
             data=[10, 20, 30, 40, 50],
             datasets=[
-                {"label": "系列1", "data": [10, 20, 30, 40, 50],
-                 "color": "#409EFF", "point_colors": [None, "#F56C6C", None, None, "#67C23A"]},
+                {
+                    "label": "系列1",
+                    "data": [10, 20, 30, 40, 50],
+                    "color": "#409EFF",
+                    "point_colors": [None, "#F56C6C", None, None, "#67C23A"],
+                },
             ],
             labels=["A", "B", "C", "D", "E"],
             colors=["#FF0000", "#00FF00", "#0000FF"],
-            fill=True, smooth=True, show_dots=True,
-            show_values=True, show_grid=True, show_labels=True, show_percent=True,
-            line_width=2.5, bar_radius=3.0, inner_radius_ratio=0.6,
+            fill=True,
+            smooth=True,
+            show_dots=True,
+            show_values=True,
+            show_grid=True,
+            show_labels=True,
+            show_percent=True,
+            line_width=2.5,
+            bar_radius=3.0,
+            inner_radius_ratio=0.6,
             grid_color="#DDDDDD",
             reference_lines=[{"value": 30, "label": "avg", "color": "#E6A23C", "style": "dashed"}],
-            tooltip=True, legend=True, subtitle="Test Chart",
+            tooltip=True,
+            legend=True,
+            subtitle="Test Chart",
             background_color="#F5F7FA",
-            stacked=False, index_axis="x",
+            stacked=False,
+            index_axis="x",
             scales={"y": {"min": 0, "max": 100}},
         )
         assert c.type == CHART_LINE
@@ -1032,8 +1106,7 @@ class TestEdgeCases:
 
     def test_more_labels_than_data_radar(self):
         """雷达图 labels 比 data 长"""
-        c = Chart(type="radar", datasets=[{"data": [80, 60], "color": "#409EFF"}],
-                  labels=["A", "B", "C", "D", "E"])
+        c = Chart(type="radar", datasets=[{"data": [80, 60], "color": "#409EFF"}], labels=["A", "B", "C", "D", "E"])
         assert len(c.labels) == 5
         c.layout(BoxConstraints(0, 280, 0, 280))
 

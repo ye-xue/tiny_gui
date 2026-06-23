@@ -3,7 +3,6 @@ from tiny_gui.ui.enums import NotificationPosition
 
 
 class TestNotification:
-
     def test_default(self):
         n = Notification()
         assert n.position == NotificationPosition.TOP_RIGHT

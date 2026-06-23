@@ -4,6 +4,7 @@
 Fullscreen 全屏组件完整功能演示
 展示基础用法、响应式绑定、回调等效果
 """
+
 from tiny_gui.ui import Window, Column, Row, Text, Button, SizedBox, ListView
 from tiny_gui.ui.feedback.fullscreen import Fullscreen
 from tiny_gui import create_signal
@@ -20,7 +21,7 @@ def create_demo_window():
                 SizedBox(height=30),
                 Button(text="退出全屏", type="primary", on_click=lambda: basic_fs.exit()),
             ],
-            cross_axis_align='center',
+            cross_axis_align="center",
         ),
     )
 
@@ -35,7 +36,7 @@ def create_demo_window():
                 SizedBox(height=30),
                 Button(text="退出全屏", type="primary", on_click=lambda: set_active(False)),
             ],
-            cross_axis_align='center',
+            cross_axis_align="center",
         ),
         active=active,
     )
@@ -50,7 +51,7 @@ def create_demo_window():
                 SizedBox(height=30),
                 Button(text="退出全屏", type="primary", on_click=lambda: callback_fs.exit()),
             ],
-            cross_axis_align='center',
+            cross_axis_align="center",
         ),
         on_enter=lambda: print("[Fullscreen] 进入全屏"),
         on_exit=lambda: print("[Fullscreen] 退出全屏"),
@@ -62,14 +63,12 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="展示全屏功能、响应式绑定和回调", type="info", font_size=14),
             SizedBox(height=30),
-
             Text(text="1  基础全屏", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="点击按钮进入全屏，按 ESC 退出", type="info", font_size=12),
             SizedBox(height=15),
             Button(text="进入全屏", type="primary", on_click=lambda: basic_fs.enter()),
             SizedBox(height=30),
-
             Text(text="2  响应式绑定", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="active 参数支持 Signal 响应式绑定", type="info", font_size=12),
@@ -82,14 +81,12 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-
             Text(text="3  回调钩子", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="on_enter / on_exit 回调（查看控制台输出）", type="info", font_size=12),
             SizedBox(height=15),
             Button(text="进入全屏 (带回调)", type="primary", on_click=lambda: callback_fs.enter()),
             SizedBox(height=30),
-
             Text(text="💡 提示：点击按钮体验全屏效果，按 ESC 退出", type="info", font_size=12),
             SizedBox(height=10),
         ],

@@ -11,6 +11,7 @@ Show 组件类似 Vue 的 v-if，根据条件动态显示/隐藏子组件。
   4. 嵌套 Show 组件
   5. 动态内容切换
 """
+
 from tiny_gui.ui.control_flow import Show
 from tiny_gui.ui import Window, Column, Row, Text, Button, SizedBox, Divider, ListView
 from tiny_gui.core import create_signal, create_computed
@@ -44,7 +45,6 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="类似 Vue 的 v-if，条件为 false 时销毁子组件", type="info", font_size=14),
             SizedBox(height=30),
-
             Text(text="1  基础条件渲染", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="通过按钮切换 Show 的 when 条件，观察内容出现/消失", type="info", font_size=12),
@@ -69,7 +69,6 @@ def create_demo_window():
                 child=Text(text="这是被 Show 控制的内容，条件为 true 时显示", type="success", font_size=16),
             ),
             SizedBox(height=30),
-
             Text(text="2  响应式条件渲染", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="Show 绑定 Signal getter，数据变化时自动更新 UI", type="info", font_size=12),
@@ -101,7 +100,6 @@ def create_demo_window():
                 child=Text(text="计数为 0，请点击 +1 增加", type="info", font_size=16),
             ),
             SizedBox(height=30),
-
             Text(text="3  多个子组件", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="Show 可以同时控制多个子组件的显示/隐藏", type="info", font_size=12),
@@ -119,10 +117,9 @@ def create_demo_window():
                     Text(text="第二条详细信息", type="info", font_size=16),
                     SizedBox(height=5),
                     Text(text="第三条详细信息", type="warning", font_size=16),
-                ]
+                ],
             ),
             SizedBox(height=30),
-
             Text(text="4  嵌套 Show", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="Show 可以嵌套使用，实现多层条件渲染", type="info", font_size=12),
@@ -150,10 +147,9 @@ def create_demo_window():
                         when=inner_flag,
                         child=Text(text="内层 Show 内容（需要外层和内层都为 true）", type="success", font_size=14),
                     ),
-                ]
+                ],
             ),
             SizedBox(height=30),
-
             Text(text="5  动态内容切换", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="配合多个 Show 实现内容切换效果", type="info", font_size=12),
@@ -184,7 +180,7 @@ def create_demo_window():
         height=900,
         children=[
             ListView(padding=20, child=content),
-        ]
+        ],
     )
     return window
 

@@ -4,6 +4,7 @@
 Drawer 抽屉面板组件完整功能演示
 展示四个方向滑出、标题、自定义内容等效果
 """
+
 from tiny_gui.ui import Window, Column, Row, Text, Drawer, Button, SizedBox, Divider, ListView
 from tiny_gui.ui.enums import DrawerDirection
 
@@ -85,7 +86,6 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="展示四个方向滑出、标题、自定义内容等效果", type="info", font_size=14),
             SizedBox(height=30),
-
             Text(text="1  四个方向", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="通过 direction 控制滑出方向", type="info", font_size=12),
@@ -102,22 +102,21 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-
             Text(text="2  自定义尺寸", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="通过 width/height 自定义抽屉大小", type="info", font_size=12),
             SizedBox(height=15),
             Button(
                 text="窄抽屉 (300px)",
-                type="primary", plain=True,
+                type="primary",
+                plain=True,
                 on_click=lambda: drawer_narrow.show(),
             ),
             SizedBox(height=30),
-
             Text(text="💡 提示：点击按钮体验抽屉滑出效果", type="info", font_size=12),
             SizedBox(height=10),
         ],
-        spacing=10
+        spacing=10,
     )
 
     window = Window(

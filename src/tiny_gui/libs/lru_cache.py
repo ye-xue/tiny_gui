@@ -3,8 +3,8 @@ from typing import Optional, Callable, TypeVar, Generic
 
 from ..core.logger import logger
 
-K = TypeVar('K')
-V = TypeVar('V')
+K = TypeVar("K")
+V = TypeVar("V")
 
 
 class LruCache(Generic[K, V]):

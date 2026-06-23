@@ -4,6 +4,7 @@
 Row 水平布局组件完整功能演示
 展示水平排列、主轴对齐（6种）、交叉轴对齐（4种）、主轴尺寸策略、间距、内边距等效果
 """
+
 from tiny_gui.ui import Window, Column, Row, Text, Button, SizedBox, Container, Divider, ListView
 from tiny_gui.ui.enums import MainAxisAlignment, CrossAxisAlignment, MainAxisSize, ContainerAlignment
 
@@ -15,17 +16,22 @@ def _make_block(width: int, height: int, color: str):
 
 def _make_row_demo(label: str, **row_kwargs):
     """辅助：创建带标签的 Row 演示块"""
-    children = row_kwargs.pop('children', [
-        _make_block(50, 30, "#409EFF"),
-        _make_block(50, 30, "#67C23A"),
-        _make_block(50, 30, "#E6A23C"),
-    ])
+    children = row_kwargs.pop(
+        "children",
+        [
+            _make_block(50, 30, "#409EFF"),
+            _make_block(50, 30, "#67C23A"),
+            _make_block(50, 30, "#E6A23C"),
+        ],
+    )
     return Column(
         children=[
             Text(text=label, font_size=12),
             SizedBox(height=5),
             Container(
-                padding=10, color="#F0F0F0", border_radius=4,
+                padding=10,
+                color="#F0F0F0",
+                border_radius=4,
                 child=Row(
                     children=children,
                     main_axis_size=MainAxisSize.MAX,
@@ -44,14 +50,15 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="展示水平排列、主轴对齐、交叉轴对齐、主轴尺寸、间距、内边距等效果", type="info", font_size=14),
             SizedBox(height=30),
-
             # =============================================================
             Text(text="1  基础水平排列", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="子组件从左到右水平排列", type="info", font_size=12),
             SizedBox(height=15),
             Container(
-                padding=10, color="#F0F0F0", border_radius=4,
+                padding=10,
+                color="#F0F0F0",
+                border_radius=4,
                 child=Row(
                     children=[
                         _make_block(60, 40, "#409EFF"),
@@ -61,7 +68,6 @@ def create_demo_window():
                 ),
             ),
             SizedBox(height=30),
-
             # =============================================================
             Text(text="2  主轴对齐方式（6种）", font_size=18, bold=True),
             SizedBox(height=10),
@@ -76,15 +82,22 @@ def create_demo_window():
                     SizedBox(height=5),
                     _make_row_demo("MainAxisAlignment.END", main_axis_align=MainAxisAlignment.END),
                     SizedBox(height=5),
-                    _make_row_demo("MainAxisAlignment.SPACE_BETWEEN（两端对齐，中间均分）", main_axis_align=MainAxisAlignment.SPACE_BETWEEN),
+                    _make_row_demo(
+                        "MainAxisAlignment.SPACE_BETWEEN（两端对齐，中间均分）",
+                        main_axis_align=MainAxisAlignment.SPACE_BETWEEN,
+                    ),
                     SizedBox(height=5),
-                    _make_row_demo("MainAxisAlignment.SPACE_AROUND（每个子组件两侧间距相等）", main_axis_align=MainAxisAlignment.SPACE_AROUND),
+                    _make_row_demo(
+                        "MainAxisAlignment.SPACE_AROUND（每个子组件两侧间距相等）",
+                        main_axis_align=MainAxisAlignment.SPACE_AROUND,
+                    ),
                     SizedBox(height=5),
-                    _make_row_demo("MainAxisAlignment.SPACE_EVENLY（所有间隙均等）", main_axis_align=MainAxisAlignment.SPACE_EVENLY),
+                    _make_row_demo(
+                        "MainAxisAlignment.SPACE_EVENLY（所有间隙均等）", main_axis_align=MainAxisAlignment.SPACE_EVENLY
+                    ),
                 ],
             ),
             SizedBox(height=30),
-
             # =============================================================
             Text(text="3  交叉轴对齐（4种）", font_size=18, bold=True),
             SizedBox(height=10),
@@ -96,7 +109,9 @@ def create_demo_window():
                     Text(text="CrossAxisAlignment.START（顶部对齐）", font_size=12),
                     SizedBox(height=5),
                     Container(
-                        padding=10, color="#F0F0F0", border_radius=4,
+                        padding=10,
+                        color="#F0F0F0",
+                        border_radius=4,
                         child=Row(
                             children=[
                                 _make_block(50, 50, "#409EFF"),
@@ -110,7 +125,9 @@ def create_demo_window():
                     Text(text="CrossAxisAlignment.CENTER（居中，默认）", font_size=12),
                     SizedBox(height=5),
                     Container(
-                        padding=10, color="#F0F0F0", border_radius=4,
+                        padding=10,
+                        color="#F0F0F0",
+                        border_radius=4,
                         child=Row(
                             children=[
                                 _make_block(50, 50, "#409EFF"),
@@ -124,7 +141,9 @@ def create_demo_window():
                     Text(text="CrossAxisAlignment.END（底部对齐）", font_size=12),
                     SizedBox(height=5),
                     Container(
-                        padding=10, color="#F0F0F0", border_radius=4,
+                        padding=10,
+                        color="#F0F0F0",
+                        border_radius=4,
                         child=Row(
                             children=[
                                 _make_block(50, 50, "#409EFF"),
@@ -138,7 +157,9 @@ def create_demo_window():
                     Text(text="CrossAxisAlignment.STRETCH（拉伸填满交叉轴）", font_size=12),
                     SizedBox(height=5),
                     Container(
-                        padding=10, color="#F0F0F0", border_radius=4,
+                        padding=10,
+                        color="#F0F0F0",
+                        border_radius=4,
                         child=Row(
                             children=[
                                 _make_block(50, 30, "#409EFF"),
@@ -151,7 +172,6 @@ def create_demo_window():
                 ],
             ),
             SizedBox(height=30),
-
             # =============================================================
             Text(text="4  主轴尺寸策略", font_size=18, bold=True),
             SizedBox(height=10),
@@ -163,10 +183,13 @@ def create_demo_window():
                     Text(text="MainAxisSize.MAX（填满父容器，默认）", font_size=12),
                     SizedBox(height=5),
                     Container(
-                        padding=10, color="#F0F0F0", border_radius=4,
+                        padding=10,
+                        color="#F0F0F0",
+                        border_radius=4,
                         alignment=ContainerAlignment.TOP_LEFT,
                         child=Container(
-                            color="#E8F4FD", border_radius=4,
+                            color="#E8F4FD",
+                            border_radius=4,
                             alignment=ContainerAlignment.TOP_LEFT,
                             child=Row(
                                 children=[
@@ -183,10 +206,13 @@ def create_demo_window():
                     Text(text="MainAxisSize.MIN（适应内容宽度）", font_size=12),
                     SizedBox(height=5),
                     Container(
-                        padding=10, color="#F0F0F0", border_radius=4,
+                        padding=10,
+                        color="#F0F0F0",
+                        border_radius=4,
                         alignment=ContainerAlignment.TOP_LEFT,
                         child=Container(
-                            color="#E8F4FD", border_radius=4,
+                            color="#E8F4FD",
+                            border_radius=4,
                             alignment=ContainerAlignment.TOP_LEFT,
                             child=Row(
                                 children=[
@@ -202,12 +228,12 @@ def create_demo_window():
                     SizedBox(height=5),
                     Text(
                         text="蓝色区域为 Row 实际大小：MAX 填满父容器宽度，MIN 仅包裹子组件",
-                        type="info", font_size=11,
+                        type="info",
+                        font_size=11,
                     ),
                 ],
             ),
             SizedBox(height=30),
-
             # =============================================================
             Text(text="5  间距控制", font_size=18, bold=True),
             SizedBox(height=10),
@@ -219,7 +245,9 @@ def create_demo_window():
                     Text(text="spacing=0（无间距）", font_size=12),
                     SizedBox(height=5),
                     Container(
-                        padding=10, color="#F0F0F0", border_radius=4,
+                        padding=10,
+                        color="#F0F0F0",
+                        border_radius=4,
                         child=Row(
                             children=[
                                 _make_block(40, 30, "#409EFF"),
@@ -234,7 +262,9 @@ def create_demo_window():
                     Text(text="spacing=10（默认间距）", font_size=12),
                     SizedBox(height=5),
                     Container(
-                        padding=10, color="#F0F0F0", border_radius=4,
+                        padding=10,
+                        color="#F0F0F0",
+                        border_radius=4,
                         child=Row(
                             children=[
                                 _make_block(40, 30, "#409EFF"),
@@ -249,7 +279,9 @@ def create_demo_window():
                     Text(text="spacing=30（大间距）", font_size=12),
                     SizedBox(height=5),
                     Container(
-                        padding=10, color="#F0F0F0", border_radius=4,
+                        padding=10,
+                        color="#F0F0F0",
+                        border_radius=4,
                         child=Row(
                             children=[
                                 _make_block(40, 30, "#409EFF"),
@@ -263,7 +295,6 @@ def create_demo_window():
                 ],
             ),
             SizedBox(height=30),
-
             # =============================================================
             Text(text="6  内边距控制", font_size=18, bold=True),
             SizedBox(height=10),
@@ -275,7 +306,8 @@ def create_demo_window():
                     Text(text="padding=0（无内边距）", font_size=12),
                     SizedBox(height=5),
                     Container(
-                        color="#E8E8E8", border_radius=4,
+                        color="#E8E8E8",
+                        border_radius=4,
                         child=Row(
                             children=[
                                 _make_block(40, 30, "#409EFF"),
@@ -289,7 +321,8 @@ def create_demo_window():
                     Text(text="padding=10（默认内边距）", font_size=12),
                     SizedBox(height=5),
                     Container(
-                        color="#E8E8E8", border_radius=4,
+                        color="#E8E8E8",
+                        border_radius=4,
                         child=Row(
                             children=[
                                 _make_block(40, 30, "#409EFF"),
@@ -303,7 +336,8 @@ def create_demo_window():
                     Text(text="padding=30（大内边距）", font_size=12),
                     SizedBox(height=5),
                     Container(
-                        color="#E8E8E8", border_radius=4,
+                        color="#E8E8E8",
+                        border_radius=4,
                         child=Row(
                             children=[
                                 _make_block(40, 30, "#409EFF"),
@@ -316,22 +350,26 @@ def create_demo_window():
                 ],
             ),
             SizedBox(height=30),
-
             # =============================================================
             Text(text="7  实际应用 - 按钮工具栏", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="模拟编辑器工具栏，组合多种对齐和间距", type="info", font_size=12),
             SizedBox(height=15),
             Container(
-                padding=15, color="#FAFAFA", border_radius=8,
-                border_color="#DCDFE6", border_width=1,
+                padding=15,
+                color="#FAFAFA",
+                border_radius=8,
+                border_color="#DCDFE6",
+                border_width=1,
                 child=Column(
                     spacing=10,
                     children=[
                         Text(text="文本编辑器 - document.txt", font_size=14, bold=True),
                         SizedBox(height=5),
                         Container(
-                            padding=8, color="#F5F7FA", border_radius=4,
+                            padding=8,
+                            color="#F5F7FA",
+                            border_radius=4,
                             child=Row(
                                 children=[
                                     SizedBox(height=28, child=Button(text="新建", type="primary")),
@@ -342,7 +380,9 @@ def create_demo_window():
                             ),
                         ),
                         Container(
-                            padding=8, color="#F5F7FA", border_radius=4,
+                            padding=8,
+                            color="#F5F7FA",
+                            border_radius=4,
                             child=Row(
                                 children=[
                                     SizedBox(height=28, child=Button(text="撤销")),
@@ -352,7 +392,9 @@ def create_demo_window():
                             ),
                         ),
                         Container(
-                            padding=8, color="#F5F7FA", border_radius=4,
+                            padding=8,
+                            color="#F5F7FA",
+                            border_radius=4,
                             child=Row(
                                 children=[
                                     SizedBox(height=28, child=Button(text="加粗")),
@@ -371,7 +413,7 @@ def create_demo_window():
             ),
             SizedBox(height=30),
         ],
-        spacing=10
+        spacing=10,
     )
 
     window = Window(
@@ -380,7 +422,7 @@ def create_demo_window():
         height=1200,
         children=[
             ListView(padding=20, child=content),
-        ]
+        ],
     )
     return window
 

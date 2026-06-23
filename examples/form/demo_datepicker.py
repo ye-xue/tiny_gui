@@ -4,6 +4,7 @@
 DatePicker 日期选择器组件完整功能演示
 展示日期选择、年月切换、选中高亮等效果
 """
+
 from tiny_gui.ui import Window, Column, Row, Text, DatePicker, SizedBox, Divider, ListView
 
 
@@ -14,7 +15,6 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="展示日期选择、年月切换、选中高亮等效果", type="info", font_size=14),
             SizedBox(height=30),
-
             Text(text="1  基础日期选择", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="点击输入框打开日历面板", type="info", font_size=12),
@@ -23,7 +23,6 @@ def create_demo_window():
                 placeholder="选择日期",
             ),
             SizedBox(height=30),
-
             Text(text="2  带默认值的日期选择", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="通过 value 设置默认选中日期", type="info", font_size=12),
@@ -33,7 +32,6 @@ def create_demo_window():
                 placeholder="选择日期",
             ),
             SizedBox(height=30),
-
             Text(text="3  自定义占位文本", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="通过 placeholder 自定义提示文字", type="info", font_size=12),
@@ -42,7 +40,6 @@ def create_demo_window():
                 placeholder="请选择出生日期",
             ),
             SizedBox(height=30),
-
             Text(text="4  实际应用场景", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="常见日期选择场景", type="info", font_size=12),
@@ -70,7 +67,6 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-
             Text(text="5  禁用状态", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="enabled=False 禁用日期选择器，无法打开面板", type="info", font_size=12),
@@ -95,7 +91,7 @@ def create_demo_window():
             ),
             SizedBox(height=30),
         ],
-        spacing=10
+        spacing=10,
     )
 
     window = Window(
@@ -104,7 +100,7 @@ def create_demo_window():
         height=800,
         children=[
             ListView(padding=20, child=content),
-        ]
+        ],
     )
     return window
 

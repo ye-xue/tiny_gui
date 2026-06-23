@@ -4,6 +4,7 @@
 Message 消息提示组件完整功能演示
 展示成功/警告/错误/信息四种类型、自动消失、自定义时长、关闭按钮、手动关闭等效果
 """
+
 from tiny_gui.ui import Window, Column, Row, Text, Message, Button, SizedBox, Divider, ListView
 from tiny_gui.ui.enums import MessageType
 
@@ -19,6 +20,7 @@ def create_demo_window():
 
         def auto_close():
             import time
+
             time.sleep(2)
             msg.close(msg_id)
 
@@ -32,24 +34,34 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="展示成功/警告/错误/信息四种类型", type="info", font_size=14),
             SizedBox(height=30),
-
             Text(text="1  基础消息类型", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="点击按钮显示不同类型的消息", type="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
-                    Button(text="成功消息", type="success", on_click=lambda: msg.show("操作成功！", type=MessageType.SUCCESS)),
+                    Button(
+                        text="成功消息",
+                        type="success",
+                        on_click=lambda: msg.show("操作成功！", type=MessageType.SUCCESS),
+                    ),
                     SizedBox(width=10),
-                    Button(text="警告消息", type="warning", on_click=lambda: msg.show("请注意风险！", type=MessageType.WARNING)),
+                    Button(
+                        text="警告消息",
+                        type="warning",
+                        on_click=lambda: msg.show("请注意风险！", type=MessageType.WARNING),
+                    ),
                     SizedBox(width=10),
-                    Button(text="错误消息", type="danger", on_click=lambda: msg.show("操作失败！", type=MessageType.ERROR)),
+                    Button(
+                        text="错误消息", type="danger", on_click=lambda: msg.show("操作失败！", type=MessageType.ERROR)
+                    ),
                     SizedBox(width=10),
-                    Button(text="信息消息", type="info", on_click=lambda: msg.show("这是一条信息", type=MessageType.INFO)),
+                    Button(
+                        text="信息消息", type="info", on_click=lambda: msg.show("这是一条信息", type=MessageType.INFO)
+                    ),
                 ]
             ),
             SizedBox(height=30),
-
             Text(text="2  快捷方法", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="使用 success/error/warning/info 快捷方法", type="info", font_size=12),
@@ -66,22 +78,35 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-
             Text(text="3  自定义时长", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="通过 duration 控制显示时长（毫秒），每条消息可独立设置", type="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
-                    Button(text="2秒消失", type="primary", plain=True, on_click=lambda: msg.show("2秒后消失", duration=2000)),
+                    Button(
+                        text="2秒消失",
+                        type="primary",
+                        plain=True,
+                        on_click=lambda: msg.show("2秒后消失", duration=2000),
+                    ),
                     SizedBox(width=10),
-                    Button(text="5秒消失", type="primary", plain=True, on_click=lambda: msg.show("5秒后消失", duration=5000)),
+                    Button(
+                        text="5秒消失",
+                        type="primary",
+                        plain=True,
+                        on_click=lambda: msg.show("5秒后消失", duration=5000),
+                    ),
                     SizedBox(width=10),
-                    Button(text="10秒消失", type="primary", plain=True, on_click=lambda: msg.show("10秒后消失", duration=10000)),
+                    Button(
+                        text="10秒消失",
+                        type="primary",
+                        plain=True,
+                        on_click=lambda: msg.show("10秒后消失", duration=10000),
+                    ),
                 ]
             ),
             SizedBox(height=30),
-
             Text(text="4  带关闭按钮", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="closable=True 显示手动关闭按钮，支持独立关闭", type="info", font_size=12),
@@ -90,28 +115,38 @@ def create_demo_window():
                 children=[
                     Button(text="可关闭消息", type="primary", on_click=lambda: msg.show("点击 × 关闭", closable=True)),
                     SizedBox(width=10),
-                    Button(text="批量消息", type="primary", on_click=lambda: [
-                        msg.success("消息 1"),
-                        msg.warning("消息 2"),
-                        msg.error("消息 3"),
-                    ]),
+                    Button(
+                        text="批量消息",
+                        type="primary",
+                        on_click=lambda: [
+                            msg.success("消息 1"),
+                            msg.warning("消息 2"),
+                            msg.error("消息 3"),
+                        ],
+                    ),
                 ]
             ),
             SizedBox(height=30),
-
             Text(text="5  自定义时长 + 关闭按钮", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="每条消息可同时设置独立时长和关闭按钮", type="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
-                    Button(text="5秒 + 关闭", type="warning", on_click=lambda: msg.warning("5秒后消失，也可手动关闭", duration=5000, closable=True)),
+                    Button(
+                        text="5秒 + 关闭",
+                        type="warning",
+                        on_click=lambda: msg.warning("5秒后消失，也可手动关闭", duration=5000, closable=True),
+                    ),
                     SizedBox(width=10),
-                    Button(text="8秒 + 关闭", type="danger", on_click=lambda: msg.error("8秒后消失，也可手动关闭", duration=8000, closable=True)),
+                    Button(
+                        text="8秒 + 关闭",
+                        type="danger",
+                        on_click=lambda: msg.error("8秒后消失，也可手动关闭", duration=8000, closable=True),
+                    ),
                 ]
             ),
             SizedBox(height=30),
-
             Text(text="6  代码手动关闭消息", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="通过 show() 返回的 msg_id 调用 close() 手动关闭", type="info", font_size=12),
@@ -122,36 +157,58 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-
             Text(text="7  超长文本与换行", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="支持 \\n 手动换行和超长内容自动换行", type="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
-                    Button(text="手动换行(\\n)", type="primary", on_click=lambda: msg.info("第一行：消息提示组件\n第二行：支持手动换行符\n第三行：每行独立显示", duration=5000, closable=True)),
+                    Button(
+                        text="手动换行(\\n)",
+                        type="primary",
+                        on_click=lambda: msg.info(
+                            "第一行：消息提示组件\n第二行：支持手动换行符\n第三行：每行独立显示",
+                            duration=5000,
+                            closable=True,
+                        ),
+                    ),
                 ]
             ),
             SizedBox(height=10),
             Row(
                 children=[
-                    Button(text="超长内容自动换行", type="success", on_click=lambda: msg.success("这是一段很长的消息文本用来演示自动换行功能当内容超过最大宽度限制时文本会自动折行显示不会超出消息框的边界", duration=6000, closable=True)),
+                    Button(
+                        text="超长内容自动换行",
+                        type="success",
+                        on_click=lambda: msg.success(
+                            "这是一段很长的消息文本用来演示自动换行功能当内容超过最大宽度限制时文本会自动折行显示不会超出消息框的边界",
+                            duration=6000,
+                            closable=True,
+                        ),
+                    ),
                 ]
             ),
             SizedBox(height=10),
             Row(
                 children=[
-                    Button(text="换行符+超长内容", type="warning", on_click=lambda: msg.warning("手动换行第一行\n这是一段很长的消息文本用来演示手动换行和自动换行混合使用的效果当内容超过最大宽度时会自动折行", duration=6000, closable=True)),
+                    Button(
+                        text="换行符+超长内容",
+                        type="warning",
+                        on_click=lambda: msg.warning(
+                            "手动换行第一行\n这是一段很长的消息文本用来演示手动换行和自动换行混合使用的效果当内容超过最大宽度时会自动折行",
+                            duration=6000,
+                            closable=True,
+                        ),
+                    ),
                 ]
             ),
             SizedBox(height=30),
-
             Divider(),
             SizedBox(height=10),
             Text(text="💡 提示：消息显示在窗口顶部中央，最多同时显示5条", type="info", font_size=12),
             SizedBox(height=10),
         ],
-        spacing=10
+        spacing=10,
     )
 
     window = Window(

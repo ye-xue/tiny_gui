@@ -4,6 +4,7 @@
 Collapse 折叠面板组件完整功能演示
 展示基础折叠、手风琴模式、禁用面板等效果
 """
+
 from tiny_gui.ui import Window, Column, Row, Text, Collapse, CollapseItem, SizedBox, Divider, ListView
 
 
@@ -14,7 +15,6 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="展示基础折叠、手风琴模式、禁用面板等效果", type="info", font_size=14),
             SizedBox(height=30),
-
             Text(text="1  基础折叠面板", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="多个面板可同时展开", type="info", font_size=12),
@@ -27,7 +27,6 @@ def create_demo_window():
                 ],
             ),
             SizedBox(height=30),
-
             Text(text="2  手风琴模式", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="accordion=True 同时只展开一个面板", type="info", font_size=12),
@@ -41,7 +40,6 @@ def create_demo_window():
                 accordion=True,
             ),
             SizedBox(height=30),
-
             Text(text="3  禁用面板", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="disabled=True 禁用指定面板", type="info", font_size=12),
@@ -55,7 +53,7 @@ def create_demo_window():
             ),
             SizedBox(height=30),
         ],
-        spacing=10
+        spacing=10,
     )
 
     window = Window(
@@ -64,7 +62,7 @@ def create_demo_window():
         height=700,
         children=[
             ListView(padding=20, child=content),
-        ]
+        ],
     )
     return window
 

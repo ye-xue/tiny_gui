@@ -11,7 +11,7 @@ def test_signal_identifier():
     count, set_count = create_signal(0)
 
     assert is_reactive(count), "Signal getter 应该被识别为响应式"
-    assert get_reactive_type(count) == 'signal', "类型应该是 'signal'"
+    assert get_reactive_type(count) == "signal", "类型应该是 'signal'"
 
 
 def test_computed_identifier():
@@ -20,7 +20,7 @@ def test_computed_identifier():
     double = create_computed(lambda: count() * 2)
 
     assert is_reactive(double), "Computed getter 应该被识别为响应式"
-    assert get_reactive_type(double) == 'computed', "类型应该是 'computed'"
+    assert get_reactive_type(double) == "computed", "类型应该是 'computed'"
 
 
 def test_non_reactive_values():
@@ -48,9 +48,9 @@ def test_component_with_reactive_props():
     message = create_computed(lambda: f"Count is {count()}")
 
     assert is_reactive(count)
-    assert get_reactive_type(count) == 'signal'
+    assert get_reactive_type(count) == "signal"
     assert is_reactive(message)
-    assert get_reactive_type(message) == 'computed'
+    assert get_reactive_type(message) == "computed"
 
     static_text = "Hello"
     assert not is_reactive(static_text)

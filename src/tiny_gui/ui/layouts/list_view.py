@@ -29,10 +29,10 @@ class ScrollController:
     """
 
     def __init__(self):
-        self._list_view: Optional['ListView'] = None
+        self._list_view: Optional["ListView"] = None
         self._scroll_listeners: List[Callable] = []
 
-    def _attach(self, list_view: 'ListView'):
+    def _attach(self, list_view: "ListView"):
         self._list_view = list_view
 
     def _detach(self):
@@ -96,15 +96,19 @@ class ListView(Component):
     所有子组件都会被创建和布局。
     """
 
-    def __init__(self, spacing: int = 0, padding: int = 0,
-                 scroll_direction: Union[ScrollDirection, str] = ScrollDirection.VERTICAL,
-                 physics: Union[ScrollPhysics, str] = ScrollPhysics.CLAMPING,
-                 scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
-                 shrink_wrap: bool = False,
-                 controller: ScrollController = None,
-                 child: Component = None,
-                 children: List[Component] = None,
-                 key=None):
+    def __init__(
+        self,
+        spacing: int = 0,
+        padding: int = 0,
+        scroll_direction: Union[ScrollDirection, str] = ScrollDirection.VERTICAL,
+        physics: Union[ScrollPhysics, str] = ScrollPhysics.CLAMPING,
+        scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
+        shrink_wrap: bool = False,
+        controller: ScrollController = None,
+        child: Component = None,
+        children: List[Component] = None,
+        key=None,
+    ):
         super().__init__(key=key)
         self._spacing = spacing
         self._padding = padding
@@ -121,10 +125,9 @@ class ListView(Component):
         self.scrollbar = None
         if self._scrollbar_mode != ScrollbarMode.NEVER:
             from .scrollbar import Scrollbar
+
             self.scrollbar = Scrollbar(
-                orientation=self._scroll_direction,
-                mode=self._scrollbar_mode,
-                on_scroll=self._on_scrollbar_scroll
+                orientation=self._scroll_direction, mode=self._scrollbar_mode, on_scroll=self._on_scrollbar_scroll
             )
             self.add_child(self.scrollbar)
 
@@ -135,6 +138,7 @@ class ListView(Component):
             self.add_child(child)
 
         from ...platform.events import EventType
+
         self.on(EventType.MOUSE_WHEEL, self._handle_mouse_wheel_event)
 
         if self._controller is not None:
@@ -260,21 +264,17 @@ class ListView(Component):
                 continue
 
             child_constraints = BoxConstraints(
-                min_width=0,
-                max_width=max(0, available_width),
-                min_height=0,
-                max_height=float('inf')
+                min_width=0, max_width=max(0, available_width), min_height=0, max_height=float("inf")
             )
 
             child_width, child_height = child.layout(child_constraints)
 
-            if child_width == float('inf'):
+            if child_width == float("inf"):
                 child_width = int(constraints.max_width - 2 * self._padding)
-            if child_height == float('inf'):
+            if child_height == float("inf"):
                 child_height = 100
 
-            child.set_bounds_internal(
-                self._padding, current_y - self.scroll_offset, child_width, child_height)
+            child.set_bounds_internal(self._padding, current_y - self.scroll_offset, child_width, child_height)
 
             max_child_width = max(max_child_width, child_width)
             current_y += child_height + self._spacing
@@ -283,12 +283,12 @@ class ListView(Component):
         total_width = max_child_width + 2 * self._padding + scrollbar_width
 
         self._content_size = total_height
-        if constraints.max_height != float('inf'):
+        if constraints.max_height != float("inf"):
             viewport_height = int(constraints.max_height)
         else:
             viewport_height = total_height
 
-        if constraints.max_width != float('inf'):
+        if constraints.max_width != float("inf"):
             viewport_width = int(constraints.max_width)
         else:
             viewport_width = int(max_child_width + 2 * self._padding)
@@ -304,11 +304,9 @@ class ListView(Component):
             self.scroll_offset = max(0, min(self.scroll_offset, self.max_scroll))
 
         if self.scrollbar:
-            self.scrollbar.update_scroll_state(
-                self.scroll_offset, self.max_scroll, viewport_height, total_height)
+            self.scrollbar.update_scroll_state(self.scroll_offset, self.max_scroll, viewport_height, total_height)
             scrollbar_x = viewport_width - scrollbar_width
-            self.scrollbar.set_bounds_internal(
-                scrollbar_x, 0, scrollbar_width, viewport_height)
+            self.scrollbar.set_bounds_internal(scrollbar_x, 0, scrollbar_width, viewport_height)
 
         result = constraints.constrain(viewport_width, viewport_height)
         self.width, self.height = result
@@ -328,20 +326,19 @@ class ListView(Component):
 
             child_constraints = BoxConstraints(
                 min_width=0,
-                max_width=float('inf'),
+                max_width=float("inf"),
                 min_height=0,
-                max_height=constraints.max_height - 2 * self._padding - scrollbar_reserve_height
+                max_height=constraints.max_height - 2 * self._padding - scrollbar_reserve_height,
             )
 
             child_width, child_height = child.layout(child_constraints)
 
-            if child_width == float('inf'):
+            if child_width == float("inf"):
                 child_width = 100
-            if child_height == float('inf'):
+            if child_height == float("inf"):
                 child_height = int(constraints.max_height - 2 * self._padding)
 
-            child.set_bounds_internal(
-                current_x - self.scroll_offset, self._padding, child_width, child_height)
+            child.set_bounds_internal(current_x - self.scroll_offset, self._padding, child_width, child_height)
 
             max_child_height = max(max_child_height, child_height)
             current_x += child_width + self._spacing
@@ -350,7 +347,7 @@ class ListView(Component):
         total_height = max_child_height + 2 * self._padding
 
         self._content_size = total_width
-        viewport_width = constraints.max_width if constraints.max_width != float('inf') else total_width
+        viewport_width = constraints.max_width if constraints.max_width != float("inf") else total_width
 
         if self._shrink_wrap:
             viewport_width = total_width
@@ -363,17 +360,15 @@ class ListView(Component):
             self.scroll_offset = max(0, min(self.scroll_offset, self.max_scroll))
 
         if self.scrollbar:
-            self.scrollbar.update_scroll_state(
-                self.scroll_offset, self.max_scroll, viewport_width, total_width)
-            if constraints.max_height != float('inf'):
+            self.scrollbar.update_scroll_state(self.scroll_offset, self.max_scroll, viewport_width, total_width)
+            if constraints.max_height != float("inf"):
                 viewport_height = int(constraints.max_height)
             else:
                 viewport_height = int(max_child_height + 2 * self._padding)
 
             scrollbar_height = self.scrollbar.fixed_size
             scrollbar_y = viewport_height - scrollbar_height
-            self.scrollbar.set_bounds_internal(
-                0, scrollbar_y, viewport_width, scrollbar_height)
+            self.scrollbar.set_bounds_internal(0, scrollbar_y, viewport_width, scrollbar_height)
 
             total_height += scrollbar_height
 
@@ -382,11 +377,11 @@ class ListView(Component):
         return result
 
     def _handle_mouse_wheel(self, event):
-        if hasattr(event, 'mouse') and event.mouse:
+        if hasattr(event, "mouse") and event.mouse:
             if self._scroll_direction == ScrollDirection.VERTICAL:
-                delta = event.mouse.wheel_delta if hasattr(event.mouse, 'wheel_delta') else 0
+                delta = event.mouse.wheel_delta if hasattr(event.mouse, "wheel_delta") else 0
             else:
-                delta = event.mouse.wheel_delta_horizontal if hasattr(event.mouse, 'wheel_delta_horizontal') else 0
+                delta = event.mouse.wheel_delta_horizontal if hasattr(event.mouse, "wheel_delta_horizontal") else 0
 
             if delta != 0:
                 scroll_distance = int(delta / 120 * 40)
@@ -402,7 +397,8 @@ class ListView(Component):
                 if self.scrollbar:
                     viewport_size = self.height if self._scroll_direction == ScrollDirection.VERTICAL else self.width
                     self.scrollbar.update_scroll_state(
-                        self.scroll_offset, self.max_scroll, viewport_size, self._content_size)
+                        self.scroll_offset, self.max_scroll, viewport_size, self._content_size
+                    )
                     self.scrollbar.notify_scroll_active()
 
                 self.request_layout()
@@ -429,7 +425,7 @@ class ListView(Component):
             max_scroll=self.max_scroll,
             viewport_size=self.height if self._scroll_direction == ScrollDirection.VERTICAL else self.width,
             content_size=self._content_size,
-            direction=direction
+            direction=direction,
         )
         event = ScrollEventType(EventType.SCROLL, scroll_data)
         event.target = self

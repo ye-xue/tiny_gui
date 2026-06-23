@@ -3,7 +3,6 @@ from tiny_gui.ui.display.tree import TreeNode
 
 
 class TestTreeNode:
-
     def test_default(self):
         node = TreeNode(label="根节点")
         assert node.label == "根节点"
@@ -29,7 +28,6 @@ class TestTreeNode:
 
 
 class TestTree:
-
     def test_default(self):
         t = Tree()
         assert t.indent == 20

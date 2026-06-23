@@ -275,27 +275,19 @@ class Console(Component):
 
     def default(self, text: str = "", bold: bool = False, font_size: int = None):
         """快捷写入 DEFAULT 类型文字"""
-        self.write(
-            text=text, type=ComponentType.DEFAULT, bold=bold, font_size=font_size
-        )
+        self.write(text=text, type=ComponentType.DEFAULT, bold=bold, font_size=font_size)
 
     def primary(self, text: str = "", bold: bool = False, font_size: int = None):
         """快捷写入 PRIMARY 类型文字"""
-        self.write(
-            text=text, type=ComponentType.PRIMARY, bold=bold, font_size=font_size
-        )
+        self.write(text=text, type=ComponentType.PRIMARY, bold=bold, font_size=font_size)
 
     def success(self, text: str = "", bold: bool = False, font_size: int = None):
         """快捷写入 SUCCESS 类型文字"""
-        self.write(
-            text=text, type=ComponentType.SUCCESS, bold=bold, font_size=font_size
-        )
+        self.write(text=text, type=ComponentType.SUCCESS, bold=bold, font_size=font_size)
 
     def warning(self, text: str = "", bold: bool = False, font_size: int = None):
         """快捷写入 WARNING 类型文字"""
-        self.write(
-            text=text, type=ComponentType.WARNING, bold=bold, font_size=font_size
-        )
+        self.write(text=text, type=ComponentType.WARNING, bold=bold, font_size=font_size)
 
     def danger(self, text: str = "", bold: bool = False, font_size: int = None):
         """快捷写入 DANGER 类型文字"""
@@ -365,9 +357,7 @@ class Console(Component):
             return
         if hasattr(event, "mouse") and event.mouse:
             delta = event.mouse.wheel_delta
-            self.scroll_offset = max(
-                0, min(self.scroll_offset - delta, self.max_scroll)
-            )
+            self.scroll_offset = max(0, min(self.scroll_offset - delta, self.max_scroll))
             if delta < 0:
                 self._user_scrolled = True
                 self._auto_scroll = False
@@ -381,9 +371,7 @@ class Console(Component):
 
     def _update_scrollbar(self):
         if self.scrollbar:
-            viewport_height = (
-                self.height - self.padding_y * 2 if self.height > 0 else 100
-            )
+            viewport_height = self.height - self.padding_y * 2 if self.height > 0 else 100
             self.scrollbar.update_scroll_state(
                 self.scroll_offset,
                 self.max_scroll,
@@ -434,9 +422,7 @@ class Console(Component):
                     if x < mid:
                         return self._get_flat_offset(wl.line_index, wl.char_start + i)
                     if x <= next_w:
-                        return self._get_flat_offset(
-                            wl.line_index, wl.char_start + i + 1
-                        )
+                        return self._get_flat_offset(wl.line_index, wl.char_start + i + 1)
                 return self._get_flat_offset(wl.line_index, wl.char_end)
 
         return len(self._get_flat_text())
@@ -572,9 +558,7 @@ class Console(Component):
             scrollbar_width = self.scrollbar.fixed_size
 
         width = constraints.max_width if constraints.max_width != float("inf") else 300
-        height = (
-            constraints.max_height if constraints.max_height != float("inf") else 200
-        )
+        height = constraints.max_height if constraints.max_height != float("inf") else 200
 
         self.width = width
         self.height = height
@@ -613,9 +597,7 @@ class Console(Component):
         sb_width = self.scrollbar.fixed_size if self.scrollbar else 0
         return max(1, self.width - sb_width - self.padding_x * 2)
 
-    def _wrap_text(
-        self, renderer, text: str, font: Font, max_width: float
-    ) -> List[str]:
+    def _wrap_text(self, renderer, text: str, font: Font, max_width: float) -> List[str]:
         if not text:
             return [""]
 
@@ -809,13 +791,9 @@ class Console(Component):
 
             prefix_start = text[:sel_start_in_seg]
             prefix_end = text[:sel_end_in_seg]
-            sel_start_x = (
-                context.measure_text(prefix_start, font)[0] if prefix_start else 0
-            )
+            sel_start_x = context.measure_text(prefix_start, font)[0] if prefix_start else 0
             sel_end_x = context.measure_text(prefix_end, font)[0] if prefix_end else 0
             sel_width = sel_end_x - sel_start_x
 
-            sel_rect = Rect(
-                abs_x + wl.x + sel_start_x, abs_y + wl.y, sel_width, wl.height
-            )
+            sel_rect = Rect(abs_x + wl.x + sel_start_x, abs_y + wl.y, sel_width, wl.height)
             context.draw_rectangle(sel_rect, fill_color=sel_color)

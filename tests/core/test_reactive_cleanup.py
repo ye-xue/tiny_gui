@@ -14,9 +14,9 @@ def test_reactive_cleanup():
     set_count(1)
     assert text_comp.text == 1
 
-    if hasattr(text_comp, 'unmount'):
+    if hasattr(text_comp, "unmount"):
         text_comp.unmount()
-        if hasattr(text_comp, '_reactive_subscriptions'):
+        if hasattr(text_comp, "_reactive_subscriptions"):
             assert len(text_comp._reactive_subscriptions) == 0, "清理后订阅应为0"
 
     set_count(2)
@@ -32,17 +32,8 @@ def test_window_with_reactive_components():
         width=400,
         height=300,
         children=[
-            Column(
-                padding=20,
-                children=[
-                    Text(text=count),
-                    Button(
-                        text="+1",
-                        on_click=lambda: set_count(count() + 1)
-                    )
-                ]
-            )
-        ]
+            Column(padding=20, children=[Text(text=count), Button(text="+1", on_click=lambda: set_count(count() + 1))])
+        ],
     )
 
     assert window.title == "响应式测试"
@@ -52,5 +43,5 @@ def test_window_with_reactive_components():
     assert len(column.children) == 2
 
     text_comp = column.children[0]
-    if hasattr(text_comp, '_reactive_subscriptions'):
+    if hasattr(text_comp, "_reactive_subscriptions"):
         assert len(text_comp._reactive_subscriptions) > 0, "应有响应式订阅"

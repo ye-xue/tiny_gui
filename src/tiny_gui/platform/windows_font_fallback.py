@@ -4,6 +4,7 @@ Windows GDI 字体回退 (Font Fallback) 工具
 
 跨平台的文本簇处理函数已移至 text_utils.py
 """
+
 import ctypes
 from functools import lru_cache
 from ctypes import wintypes, windll, byref, c_void_p
@@ -71,16 +72,12 @@ def _font_has_glyph(family: str, char: str, weight: int = 400, italic: bool = Fa
 
         glyph_index = ctypes.c_uint()
         result = gdi32.GetGlyphIndicesW(
-            c_void_p(screen_dc),
-            ctypes.c_wchar_p(char),
-            1,
-            ctypes.byref(glyph_index),
-            0x0001
+            c_void_p(screen_dc), ctypes.c_wchar_p(char), 1, ctypes.byref(glyph_index), 0x0001
         )
         if result == 0xFFFFFFFF:
             has_glyph = False
         else:
-            has_glyph = (glyph_index.value != 0xFFFF)
+            has_glyph = glyph_index.value != 0xFFFF
 
         _glyph_cache[cache_key] = has_glyph
         return has_glyph
@@ -112,7 +109,7 @@ def _split_text_by_font(text: str, font: Font) -> tuple:
     current_segment = ""
 
     for cluster_type, cluster_text in clusters:
-        if cluster_type == 'emoji':
+        if cluster_type == "emoji":
             # emoji 序列必须作为整体渲染，优先使用 emoji 字体
             if current_segment:
                 segments.append((current_family, current_segment))

@@ -17,8 +17,7 @@ class Padding(Component):
         Padding(padding=(10, 20, 10, 20), child=Button(text="按钮"))
     """
 
-    def __init__(self, padding: Union[int, Tuple[int, int, int, int]] = 0,
-                 child: Component = None, key=None):
+    def __init__(self, padding: Union[int, Tuple[int, int, int, int]] = 0, child: Component = None, key=None):
         """初始化 Padding。
 
         Args:
@@ -79,9 +78,7 @@ class Padding(Component):
 
         child_width, child_height = child.layout(child_constraints)
 
-        child.set_bounds_internal(
-            self.padding_left, self.padding_top, child_width, child_height
-        )
+        child.set_bounds_internal(self.padding_left, self.padding_top, child_width, child_height)
 
         self.width = child_width + self.padding_horizontal
         self.height = child_height + self.padding_vertical

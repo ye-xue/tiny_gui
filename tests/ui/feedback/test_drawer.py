@@ -3,7 +3,6 @@ from tiny_gui.ui.enums import DrawerDirection
 
 
 class TestDrawer:
-
     def test_default(self):
         d = Drawer()
         assert d.visible is False

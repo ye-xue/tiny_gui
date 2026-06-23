@@ -73,7 +73,7 @@ class Avatar(Component):
         circle: bool = True,
         size: int = DEFAULT_SIZE,
         font_size: int = None,
-        **kwargs
+        **kwargs,
     ):
         """
         Args:
@@ -152,8 +152,6 @@ class Avatar(Component):
             return self._font_size
         return self.DEFAULT_FONT_SIZE
 
-
-
     def get_preferred_size(self) -> Tuple[float, float]:
         s = self.effective_avatar_size
         return (s, s)
@@ -200,11 +198,14 @@ class Avatar(Component):
                 font = Font(size=font_size, weight=700)
                 text_color = Color.from_hex(self.effective_text_color)
 
-                tw, th = context.measure_text(display_char, font) if hasattr(context, 'measure_text') else (font_size * 0.6, font_size)
+                tw, th = (
+                    context.measure_text(display_char, font)
+                    if hasattr(context, "measure_text")
+                    else (font_size * 0.6, font_size)
+                )
                 text_rect = Rect(self.x + (s - tw) / 2, self.y + (s - th) / 2, tw, th)
                 context.draw_text(display_char, text_rect, font, text_color)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()
-        return (abs_x <= window_mouse_x < abs_x + self.width and
-                abs_y <= window_mouse_y < abs_y + self.height)
+        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height

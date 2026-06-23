@@ -2,7 +2,6 @@ from tiny_gui.ui import Component, BoxConstraints, Avatar, SizedBox
 
 
 class TestAvatar:
-
     def test_default(self):
         a = Avatar()
         assert a.text == ""

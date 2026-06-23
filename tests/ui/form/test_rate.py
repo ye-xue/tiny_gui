@@ -2,7 +2,6 @@ from tiny_gui.ui import Component, BoxConstraints, Rate
 
 
 class TestRate:
-
     def test_default(self):
         r = Rate()
         assert r.value == 0

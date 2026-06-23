@@ -17,7 +17,6 @@ def _svg(d, **attrs):
 
 
 class TestIcon:
-
     def test_default(self):
         i = Icon()
         assert i.text == ""
@@ -118,7 +117,6 @@ class TestIcon:
 
 
 class TestIconPropertyReactivity:
-
     def test_set_icon_size(self):
         i = Icon(size=16)
         assert i.icon_size == 16
@@ -152,7 +150,6 @@ class TestIconPropertyReactivity:
 
 
 class TestIconCacheId:
-
     def test_cache_id_text_icon(self):
         i = Icon(text="X", size=16, color="#333")
         cid = i._cache_id()

@@ -3,7 +3,6 @@ from tiny_gui.ui.enums import ComponentType
 
 
 class TestTag:
-
     def test_default(self):
         t = Tag()
         assert t.text == ""

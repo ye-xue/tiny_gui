@@ -4,6 +4,7 @@
 Checkbox 复选框组件完整功能演示
 展示选中/未选中、半选状态、禁用、自定义标签等效果
 """
+
 from tiny_gui.ui import Window, Column, Row, Text, Checkbox, SizedBox, Divider, ListView
 from tiny_gui.ui.enums import CheckState
 
@@ -15,7 +16,6 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="展示选中/未选中、半选状态、禁用、自定义标签等效果", type="info", font_size=14),
             SizedBox(height=30),
-
             Text(text="1  基础复选框", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="选中和未选中状态", type="info", font_size=12),
@@ -31,7 +31,6 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-
             Text(text="2  禁用状态", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="disabled=True 禁用复选框", type="info", font_size=12),
@@ -45,7 +44,6 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-
             Text(text="3  不同尺寸", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="font_size 与 box_size 联动调整", type="info", font_size=12),
@@ -61,7 +59,6 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-
             Text(text="4  实际应用场景", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="常见使用场景", type="info", font_size=12),
@@ -94,7 +91,7 @@ def create_demo_window():
             ),
             SizedBox(height=30),
         ],
-        spacing=10
+        spacing=10,
     )
 
     window = Window(
@@ -103,7 +100,7 @@ def create_demo_window():
         height=900,
         children=[
             ListView(padding=20, child=content),
-        ]
+        ],
     )
     return window
 

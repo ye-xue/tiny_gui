@@ -41,12 +41,7 @@ class Svg(Component):
     _EPSILON = 1e-10
     DEFAULT_VIEW_BOX = 24.0
 
-    def __init__(
-        self,
-        svg: str = "",
-        color: str = DesignTokens.colors.text_regular,
-        **kwargs
-    ):
+    def __init__(self, svg: str = "", color: str = DesignTokens.colors.text_regular, **kwargs):
         """
         Args:
             svg: SVG 内容字符串
@@ -59,7 +54,7 @@ class Svg(Component):
 
     @property
     def svg(self) -> str:
-        return self._svg if hasattr(self, '_svg') else ""
+        return self._svg if hasattr(self, "_svg") else ""
 
     @svg.setter
     def svg(self, value):
@@ -94,7 +89,7 @@ class Svg(Component):
 
     @color.setter
     def color(self, value):
-        if getattr(self, '_color', None) != value:
+        if getattr(self, "_color", None) != value:
             self._color = value
             self.request_repaint()
 
@@ -150,13 +145,13 @@ class Svg(Component):
         self._render_paths(context)
 
     def _cache_id(self) -> tuple:
-        return ('svg_bmp', self._svg, self.width, self.height, self._color)
+        return ("svg_bmp", self._svg, self.width, self.height, self._color)
 
     def _resolve_color(self, color_str: Optional[str], default_color: Color) -> Optional[Color]:
         """解析颜色字符串为 Color 对象，None 表示使用默认色，'none' 表示不绘制"""
         if color_str is None:
             return default_color
-        if color_str.lower() == 'none':
+        if color_str.lower() == "none":
             return None
         try:
             rgb = Color.from_hex(color_str).to_rgb()
@@ -184,11 +179,16 @@ class Svg(Component):
         if context.create_bitmap_cache(cache_id, self.width, self.height, _draw_to_cache):
             context.draw_bitmap_cache(cache_id, rect)
         else:
-            self._draw_all_paths(context, parsed_paths, default_color,
-                                 offset_x=self.x, offset_y=self.y)
+            self._draw_all_paths(context, parsed_paths, default_color, offset_x=self.x, offset_y=self.y)
 
-    def _draw_all_paths(self, context: IGraphicsContext, parsed_paths: List[List[Tuple]],
-                        default_color: Color, offset_x: float = 0, offset_y: float = 0):
+    def _draw_all_paths(
+        self,
+        context: IGraphicsContext,
+        parsed_paths: List[List[Tuple]],
+        default_color: Color,
+        offset_x: float = 0,
+        offset_y: float = 0,
+    ):
         """绘制所有路径的通用逻辑
 
         Args:
@@ -234,8 +234,14 @@ class Svg(Component):
             for tf_str in transforms:
                 Svg._apply_transform(context, tf_str)
             # 标准绘制：填充 + 描边
-            context.draw_path(path_obj, fill_color=fill_color, border_color=stroke_color,
-                              border_width=stroke, linecap=linecap, linejoin=linejoin)
+            context.draw_path(
+                path_obj,
+                fill_color=fill_color,
+                border_color=stroke_color,
+                border_width=stroke,
+                linecap=linecap,
+                linejoin=linejoin,
+            )
             context.restore()
             path_obj.dispose()
 
@@ -247,40 +253,40 @@ class Svg(Component):
         result = {}
         if not style_str:
             return result
-        for part in style_str.split(';'):
+        for part in style_str.split(";"):
             part = part.strip()
-            if ':' in part:
-                key, val = part.split(':', 1)
+            if ":" in part:
+                key, val = part.split(":", 1)
                 key = key.strip().lower()
                 val = val.strip()
-                if key == 'fill':
-                    result['fill'] = val
-                elif key == 'stroke':
-                    result['stroke'] = val
-                elif key == 'stroke-width':
+                if key == "fill":
+                    result["fill"] = val
+                elif key == "stroke":
+                    result["stroke"] = val
+                elif key == "stroke-width":
                     try:
-                        result['stroke_width'] = float(val)
+                        result["stroke_width"] = float(val)
                     except ValueError:
                         pass
-                elif key == 'stroke-linecap':
-                    result['stroke_linecap'] = val
-                elif key == 'stroke-linejoin':
-                    result['stroke_linejoin'] = val
-                elif key == 'fill-rule':
-                    result['fill_rule'] = val
-                elif key == 'opacity':
+                elif key == "stroke-linecap":
+                    result["stroke_linecap"] = val
+                elif key == "stroke-linejoin":
+                    result["stroke_linejoin"] = val
+                elif key == "fill-rule":
+                    result["fill_rule"] = val
+                elif key == "opacity":
                     try:
-                        result['opacity'] = float(val)
+                        result["opacity"] = float(val)
                     except ValueError:
                         pass
-                elif key == 'fill-opacity':
+                elif key == "fill-opacity":
                     try:
-                        result['fill_opacity'] = float(val)
+                        result["fill_opacity"] = float(val)
                     except ValueError:
                         pass
-                elif key == 'stroke-opacity':
+                elif key == "stroke-opacity":
                     try:
-                        result['stroke_opacity'] = float(val)
+                        result["stroke_opacity"] = float(val)
                     except ValueError:
                         pass
         return result
@@ -301,24 +307,22 @@ class Svg(Component):
         """
         tag_name = tag_name.lower()
 
-        if tag_name == 'circle':
-            cx = float(Svg._get_attr(attrs_str, 'cx') or '0')
-            cy = float(Svg._get_attr(attrs_str, 'cy') or '0')
-            r = float(Svg._get_attr(attrs_str, 'r') or '0')
+        if tag_name == "circle":
+            cx = float(Svg._get_attr(attrs_str, "cx") or "0")
+            cy = float(Svg._get_attr(attrs_str, "cy") or "0")
+            r = float(Svg._get_attr(attrs_str, "r") or "0")
             if r <= 0:
                 return None
             # 用两个弧线画圆
-            return (f'M{cx - r},{cy} '
-                    f'a{r},{r} 0 1,0 {2 * r},0 '
-                    f'a{r},{r} 0 1,0 {-2 * r},0 Z')
+            return f"M{cx - r},{cy} a{r},{r} 0 1,0 {2 * r},0 a{r},{r} 0 1,0 {-2 * r},0 Z"
 
-        elif tag_name == 'rect':
-            x = float(Svg._get_attr(attrs_str, 'x') or '0')
-            y = float(Svg._get_attr(attrs_str, 'y') or '0')
-            w = float(Svg._get_attr(attrs_str, 'width') or '0')
-            h = float(Svg._get_attr(attrs_str, 'height') or '0')
-            rx_str = Svg._get_attr(attrs_str, 'rx')
-            ry_str = Svg._get_attr(attrs_str, 'ry')
+        elif tag_name == "rect":
+            x = float(Svg._get_attr(attrs_str, "x") or "0")
+            y = float(Svg._get_attr(attrs_str, "y") or "0")
+            w = float(Svg._get_attr(attrs_str, "width") or "0")
+            h = float(Svg._get_attr(attrs_str, "height") or "0")
+            rx_str = Svg._get_attr(attrs_str, "rx")
+            ry_str = Svg._get_attr(attrs_str, "ry")
             if w <= 0 or h <= 0:
                 return None
             rx = float(rx_str) if rx_str else 0
@@ -333,60 +337,60 @@ class Svg(Component):
             ry = min(ry, h / 2)
             if rx > 0 and ry > 0:
                 # 圆角矩形
-                return (f'M{x + rx},{y} '
-                        f'L{x + w - rx},{y} '
-                        f'a{rx},{ry} 0 0,1 {rx},{ry} '
-                        f'L{x + w},{y + h - ry} '
-                        f'a{rx},{ry} 0 0,1 {-rx},{ry} '
-                        f'L{x + rx},{y + h} '
-                        f'a{rx},{ry} 0 0,1 {-rx},{-ry} '
-                        f'L{x},{y + ry} '
-                        f'a{rx},{ry} 0 0,1 {rx},{-ry} Z')
+                return (
+                    f"M{x + rx},{y} "
+                    f"L{x + w - rx},{y} "
+                    f"a{rx},{ry} 0 0,1 {rx},{ry} "
+                    f"L{x + w},{y + h - ry} "
+                    f"a{rx},{ry} 0 0,1 {-rx},{ry} "
+                    f"L{x + rx},{y + h} "
+                    f"a{rx},{ry} 0 0,1 {-rx},{-ry} "
+                    f"L{x},{y + ry} "
+                    f"a{rx},{ry} 0 0,1 {rx},{-ry} Z"
+                )
             else:
-                return f'M{x},{y} L{x + w},{y} L{x + w},{y + h} L{x},{y + h} Z'
+                return f"M{x},{y} L{x + w},{y} L{x + w},{y + h} L{x},{y + h} Z"
 
-        elif tag_name == 'ellipse':
-            cx = float(Svg._get_attr(attrs_str, 'cx') or '0')
-            cy = float(Svg._get_attr(attrs_str, 'cy') or '0')
-            rx = float(Svg._get_attr(attrs_str, 'rx') or '0')
-            ry = float(Svg._get_attr(attrs_str, 'ry') or '0')
+        elif tag_name == "ellipse":
+            cx = float(Svg._get_attr(attrs_str, "cx") or "0")
+            cy = float(Svg._get_attr(attrs_str, "cy") or "0")
+            rx = float(Svg._get_attr(attrs_str, "rx") or "0")
+            ry = float(Svg._get_attr(attrs_str, "ry") or "0")
             if rx <= 0 or ry <= 0:
                 return None
-            return (f'M{cx - rx},{cy} '
-                    f'a{rx},{ry} 0 1,0 {2 * rx},0 '
-                    f'a{rx},{ry} 0 1,0 {-2 * rx},0 Z')
+            return f"M{cx - rx},{cy} a{rx},{ry} 0 1,0 {2 * rx},0 a{rx},{ry} 0 1,0 {-2 * rx},0 Z"
 
-        elif tag_name == 'line':
-            x1 = float(Svg._get_attr(attrs_str, 'x1') or '0')
-            y1 = float(Svg._get_attr(attrs_str, 'y1') or '0')
-            x2 = float(Svg._get_attr(attrs_str, 'x2') or '0')
-            y2 = float(Svg._get_attr(attrs_str, 'y2') or '0')
-            return f'M{x1},{y1} L{x2},{y2}'
+        elif tag_name == "line":
+            x1 = float(Svg._get_attr(attrs_str, "x1") or "0")
+            y1 = float(Svg._get_attr(attrs_str, "y1") or "0")
+            x2 = float(Svg._get_attr(attrs_str, "x2") or "0")
+            y2 = float(Svg._get_attr(attrs_str, "y2") or "0")
+            return f"M{x1},{y1} L{x2},{y2}"
 
-        elif tag_name == 'polyline':
-            points_str = Svg._get_attr(attrs_str, 'points')
+        elif tag_name == "polyline":
+            points_str = Svg._get_attr(attrs_str, "points")
             if not points_str:
                 return None
-            points = re.findall(r'[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?', points_str)
+            points = re.findall(r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?", points_str)
             if len(points) < 4:
                 return None
-            parts = [f'M{points[0]},{points[1]}']
+            parts = [f"M{points[0]},{points[1]}"]
             for j in range(2, len(points) - 1, 2):
-                parts.append(f'L{points[j]},{points[j + 1]}')
-            return ' '.join(parts)
+                parts.append(f"L{points[j]},{points[j + 1]}")
+            return " ".join(parts)
 
-        elif tag_name == 'polygon':
-            points_str = Svg._get_attr(attrs_str, 'points')
+        elif tag_name == "polygon":
+            points_str = Svg._get_attr(attrs_str, "points")
             if not points_str:
                 return None
-            points = re.findall(r'[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?', points_str)
+            points = re.findall(r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?", points_str)
             if len(points) < 4:
                 return None
-            parts = [f'M{points[0]},{points[1]}']
+            parts = [f"M{points[0]},{points[1]}"]
             for j in range(2, len(points) - 1, 2):
-                parts.append(f'L{points[j]},{points[j + 1]}')
-            parts.append('Z')
-            return ' '.join(parts)
+                parts.append(f"L{points[j]},{points[j + 1]}")
+            parts.append("Z")
+            return " ".join(parts)
 
         return None
 
@@ -401,29 +405,26 @@ class Svg(Component):
 
         # 按变换函数拆分，支持多重变换如 "translate(10) scale(2) rotate(45)"
         # 匹配所有变换函数调用
-        transforms = re.findall(
-            r'(matrix|translate|scale|rotate|skewX|skewY)\s*\(\s*([^)]+)\)',
-            transform_str
-        )
+        transforms = re.findall(r"(matrix|translate|scale|rotate|skewX|skewY)\s*\(\s*([^)]+)\)", transform_str)
 
         for func_name, args_str in transforms:
-            vals = [float(v.strip()) for v in args_str.split(',')]
+            vals = [float(v.strip()) for v in args_str.split(",")]
 
-            if func_name == 'matrix' and len(vals) == 6:
+            if func_name == "matrix" and len(vals) == 6:
                 a, b, c, d, e, f = vals
                 ctx.set_transform(a, b, c, d, e, f)
 
-            elif func_name == 'translate':
+            elif func_name == "translate":
                 tx = vals[0] if len(vals) > 0 else 0.0
                 ty = vals[1] if len(vals) > 1 else 0.0
                 ctx.translate(tx, ty)
 
-            elif func_name == 'scale':
+            elif func_name == "scale":
                 sx = vals[0] if len(vals) > 0 else 1.0
                 sy = vals[1] if len(vals) > 1 else sx
                 ctx.scale(sx, sy)
 
-            elif func_name == 'rotate':
+            elif func_name == "rotate":
                 angle = vals[0] if len(vals) > 0 else 0.0
                 cx = vals[1] if len(vals) > 1 else 0.0
                 cy = vals[2] if len(vals) > 2 else 0.0
@@ -434,17 +435,19 @@ class Svg(Component):
                 else:
                     ctx.rotate(angle)
 
-            elif func_name == 'skewX':
+            elif func_name == "skewX":
                 angle = vals[0] if len(vals) > 0 else 0.0
                 # skewX(angle): 等效于 matrix(1, 0, tan(angle), 1, 0, 0)
                 import math as _math
+
                 t = _math.tan(_math.radians(angle))
                 ctx.set_transform(1, 0, t, 1, 0, 0)
 
-            elif func_name == 'skewY':
+            elif func_name == "skewY":
                 angle = vals[0] if len(vals) > 0 else 0.0
                 # skewY(angle): 等效于 matrix(1, tan(angle), 0, 1, 0, 0)
                 import math as _math
+
                 t = _math.tan(_math.radians(angle))
                 ctx.set_transform(1, t, 0, 1, 0, 0)
 
@@ -497,8 +500,8 @@ class Svg(Component):
 
         # 扫描所有开始标签和结束标签
         tag_pattern = re.compile(
-            r'<(g|path|circle|rect|ellipse|line|polyline|polygon)\s([^>]*?)(/?)>|</(g|path|circle|rect|ellipse|line|polyline|polygon)\s*>',
-            re.IGNORECASE
+            r"<(g|path|circle|rect|ellipse|line|polyline|polygon)\s([^>]*?)(/?)>|</(g|path|circle|rect|ellipse|line|polyline|polygon)\s*>",
+            re.IGNORECASE,
         )
 
         for match in tag_pattern.finditer(svg_content):
@@ -507,7 +510,7 @@ class Svg(Component):
             self_closing = match.group(3)
             close_tag = match.group(4)
 
-            if close_tag and close_tag.lower() == 'g':
+            if close_tag and close_tag.lower() == "g":
                 # </g> - 弹出样式栈和变换栈
                 if parent_styles:
                     parent_styles.pop()
@@ -535,20 +538,20 @@ class Svg(Component):
             if not fill_match:
                 fill_match = re.search(r"fill\s*=\s*'([^']+)'", attrs_str)
             if fill_match:
-                current_style['fill'] = fill_match.group(1)
+                current_style["fill"] = fill_match.group(1)
 
             stroke_match = re.search(r'stroke\s*=\s*"([^"]+)"', attrs_str)
             if not stroke_match:
                 stroke_match = re.search(r"stroke\s*=\s*'([^']+)'", attrs_str)
             if stroke_match:
-                current_style['stroke'] = stroke_match.group(1)
+                current_style["stroke"] = stroke_match.group(1)
 
             sw_attr = re.search(r'stroke-width\s*=\s*"([^"]+)"', attrs_str)
             if not sw_attr:
                 sw_attr = re.search(r"stroke-width\s*=\s*'([^']+)'", attrs_str)
             if sw_attr:
                 try:
-                    current_style['stroke_width'] = float(sw_attr.group(1))
+                    current_style["stroke_width"] = float(sw_attr.group(1))
                 except ValueError:
                     pass
 
@@ -556,20 +559,20 @@ class Svg(Component):
             if not slc_attr:
                 slc_attr = re.search(r"stroke-linecap\s*=\s*'([^']+)'", attrs_str)
             if slc_attr:
-                current_style['stroke_linecap'] = slc_attr.group(1)
+                current_style["stroke_linecap"] = slc_attr.group(1)
 
             slj_attr = re.search(r'stroke-linejoin\s*=\s*"([^"]+)"', attrs_str)
             if not slj_attr:
                 slj_attr = re.search(r"stroke-linejoin\s*=\s*'([^']+)'", attrs_str)
             if slj_attr:
-                current_style['stroke_linejoin'] = slj_attr.group(1)
+                current_style["stroke_linejoin"] = slj_attr.group(1)
 
             # fill-rule
             fr_attr = re.search(r'fill-rule\s*=\s*"([^"]+)"', attrs_str)
             if not fr_attr:
                 fr_attr = re.search(r"fill-rule\s*=\s*'([^']+)'", attrs_str)
             if fr_attr:
-                current_style['fill_rule'] = fr_attr.group(1)
+                current_style["fill_rule"] = fr_attr.group(1)
 
             # opacity
             op_attr = re.search(r'opacity\s*=\s*"([^"]+)"', attrs_str)
@@ -577,7 +580,7 @@ class Svg(Component):
                 op_attr = re.search(r"opacity\s*=\s*'([^']+)'", attrs_str)
             if op_attr:
                 try:
-                    current_style['opacity'] = float(op_attr.group(1))
+                    current_style["opacity"] = float(op_attr.group(1))
                 except ValueError:
                     pass
 
@@ -587,7 +590,7 @@ class Svg(Component):
                 fo_attr = re.search(r"fill-opacity\s*=\s*'([^']+)'", attrs_str)
             if fo_attr:
                 try:
-                    current_style['fill_opacity'] = float(fo_attr.group(1))
+                    current_style["fill_opacity"] = float(fo_attr.group(1))
                 except ValueError:
                     pass
 
@@ -597,7 +600,7 @@ class Svg(Component):
                 so_attr = re.search(r"stroke-opacity\s*=\s*'([^']+)'", attrs_str)
             if so_attr:
                 try:
-                    current_style['stroke_opacity'] = float(so_attr.group(1))
+                    current_style["stroke_opacity"] = float(so_attr.group(1))
                 except ValueError:
                     pass
 
@@ -609,7 +612,7 @@ class Svg(Component):
             if tf_match:
                 transform_str = tf_match.group(1)
 
-            if tag_name == 'g':
+            if tag_name == "g":
                 # <g> - 压入样式栈和变换栈
                 parent_styles.append(current_style)
                 parent_transforms.append(transform_str)
@@ -619,7 +622,7 @@ class Svg(Component):
                     parent_transforms.pop()
                 continue
 
-            if tag_name == 'path':
+            if tag_name == "path":
                 # 解析 d 属性（注意：需要匹配独立的 d= 而不是 id=）
                 d_match = re.search(r'(?:^|\s)d\s*=\s*"([^"]+)"', attrs_str)
                 if not d_match:
@@ -635,35 +638,35 @@ class Svg(Component):
                 merged.update(current_style)
 
                 path_info = {"d": d_value}
-                if 'fill' in merged:
-                    path_info['fill'] = merged['fill']
-                if 'stroke' in merged:
-                    path_info['stroke'] = merged['stroke']
-                if 'stroke_width' in merged:
-                    path_info['stroke_width'] = merged['stroke_width']
-                if 'stroke_linecap' in merged:
-                    path_info['stroke_linecap'] = merged['stroke_linecap']
-                if 'stroke_linejoin' in merged:
-                    path_info['stroke_linejoin'] = merged['stroke_linejoin']
-                if 'fill_rule' in merged:
-                    path_info['fill_rule'] = merged['fill_rule']
-                if 'opacity' in merged:
-                    path_info['opacity'] = merged['opacity']
-                if 'fill_opacity' in merged:
-                    path_info['fill_opacity'] = merged['fill_opacity']
-                if 'stroke_opacity' in merged:
-                    path_info['stroke_opacity'] = merged['stroke_opacity']
+                if "fill" in merged:
+                    path_info["fill"] = merged["fill"]
+                if "stroke" in merged:
+                    path_info["stroke"] = merged["stroke"]
+                if "stroke_width" in merged:
+                    path_info["stroke_width"] = merged["stroke_width"]
+                if "stroke_linecap" in merged:
+                    path_info["stroke_linecap"] = merged["stroke_linecap"]
+                if "stroke_linejoin" in merged:
+                    path_info["stroke_linejoin"] = merged["stroke_linejoin"]
+                if "fill_rule" in merged:
+                    path_info["fill_rule"] = merged["fill_rule"]
+                if "opacity" in merged:
+                    path_info["opacity"] = merged["opacity"]
+                if "fill_opacity" in merged:
+                    path_info["fill_opacity"] = merged["fill_opacity"]
+                if "stroke_opacity" in merged:
+                    path_info["stroke_opacity"] = merged["stroke_opacity"]
 
                 # 收集所有活跃的变换（从外到内）
                 active_transforms = [t for t in parent_transforms if t is not None]
                 if transform_str:
                     active_transforms.append(transform_str)
                 if active_transforms:
-                    path_info['transforms'] = active_transforms
+                    path_info["transforms"] = active_transforms
 
                 path_data.append(path_info)
 
-            elif tag_name in ('circle', 'rect', 'ellipse', 'line', 'polyline', 'polygon'):
+            elif tag_name in ("circle", "rect", "ellipse", "line", "polyline", "polygon"):
                 # 将基本形状转换为 path d 属性
                 d_value = Svg._shape_to_path_d(tag_name, attrs_str)
                 if not d_value:
@@ -676,30 +679,30 @@ class Svg(Component):
                 merged.update(current_style)
 
                 path_info = {"d": d_value}
-                if 'fill' in merged:
-                    path_info['fill'] = merged['fill']
-                if 'stroke' in merged:
-                    path_info['stroke'] = merged['stroke']
-                if 'stroke_width' in merged:
-                    path_info['stroke_width'] = merged['stroke_width']
-                if 'stroke_linecap' in merged:
-                    path_info['stroke_linecap'] = merged['stroke_linecap']
-                if 'stroke_linejoin' in merged:
-                    path_info['stroke_linejoin'] = merged['stroke_linejoin']
-                if 'fill_rule' in merged:
-                    path_info['fill_rule'] = merged['fill_rule']
-                if 'opacity' in merged:
-                    path_info['opacity'] = merged['opacity']
-                if 'fill_opacity' in merged:
-                    path_info['fill_opacity'] = merged['fill_opacity']
-                if 'stroke_opacity' in merged:
-                    path_info['stroke_opacity'] = merged['stroke_opacity']
+                if "fill" in merged:
+                    path_info["fill"] = merged["fill"]
+                if "stroke" in merged:
+                    path_info["stroke"] = merged["stroke"]
+                if "stroke_width" in merged:
+                    path_info["stroke_width"] = merged["stroke_width"]
+                if "stroke_linecap" in merged:
+                    path_info["stroke_linecap"] = merged["stroke_linecap"]
+                if "stroke_linejoin" in merged:
+                    path_info["stroke_linejoin"] = merged["stroke_linejoin"]
+                if "fill_rule" in merged:
+                    path_info["fill_rule"] = merged["fill_rule"]
+                if "opacity" in merged:
+                    path_info["opacity"] = merged["opacity"]
+                if "fill_opacity" in merged:
+                    path_info["fill_opacity"] = merged["fill_opacity"]
+                if "stroke_opacity" in merged:
+                    path_info["stroke_opacity"] = merged["stroke_opacity"]
 
                 active_transforms = [t for t in parent_transforms if t is not None]
                 if transform_str:
                     active_transforms.append(transform_str)
                 if active_transforms:
-                    path_info['transforms'] = active_transforms
+                    path_info["transforms"] = active_transforms
 
                 path_data.append(path_info)
 
@@ -748,8 +751,8 @@ class Svg(Component):
         last_ctrl_x = last_ctrl_y = 0.0
         # 追踪上一个原始命令类型，用于 S/T 的控制点反射判断
         # Q/T 是二次贝塞尔族，C/S 是三次贝塞尔族，互不干扰
-        last_cmd_type = ''  # 'C' for cubic, 'Q' for quadratic, '' for others
-        cmd = ''
+        last_cmd_type = ""  # 'C' for cubic, 'Q' for quadratic, '' for others
+        cmd = ""
 
         i = 0
         while i < len(tokens):
@@ -762,55 +765,55 @@ class Svg(Component):
                 i += 1
                 continue
 
-            if cmd == 'M' or cmd == 'm':
+            if cmd == "M" or cmd == "m":
                 x = float(tokens[i])
                 y = float(tokens[i + 1])
                 i += 2
-                if cmd == 'm':
+                if cmd == "m":
                     x += cur_x
                     y += cur_y
                 cur_x, cur_y = x, y
                 start_x, start_y = x, y
-                commands.append(('M', x, y))
+                commands.append(("M", x, y))
                 # SVG 规范：m 命令的后续坐标对是隐式的 l（相对直线），
                 # M 命令的后续坐标对是隐式的 L（绝对直线）
-                cmd = 'l' if cmd == 'm' else 'L'
+                cmd = "l" if cmd == "m" else "L"
                 last_ctrl_x, last_ctrl_y = x, y
-                last_cmd_type = ''
+                last_cmd_type = ""
 
-            elif cmd == 'L' or cmd == 'l':
+            elif cmd == "L" or cmd == "l":
                 x = float(tokens[i])
                 y = float(tokens[i + 1])
                 i += 2
-                if cmd == 'l':
+                if cmd == "l":
                     x += cur_x
                     y += cur_y
                 cur_x, cur_y = x, y
-                commands.append(('L', x, y))
+                commands.append(("L", x, y))
                 last_ctrl_x, last_ctrl_y = x, y
-                last_cmd_type = ''
+                last_cmd_type = ""
 
-            elif cmd == 'H' or cmd == 'h':
+            elif cmd == "H" or cmd == "h":
                 x = float(tokens[i])
                 i += 1
-                if cmd == 'h':
+                if cmd == "h":
                     x += cur_x
                 cur_x = x
-                commands.append(('L', cur_x, cur_y))
+                commands.append(("L", cur_x, cur_y))
                 last_ctrl_x, last_ctrl_y = cur_x, cur_y
-                last_cmd_type = ''
+                last_cmd_type = ""
 
-            elif cmd == 'V' or cmd == 'v':
+            elif cmd == "V" or cmd == "v":
                 y = float(tokens[i])
                 i += 1
-                if cmd == 'v':
+                if cmd == "v":
                     y += cur_y
                 cur_y = y
-                commands.append(('L', cur_x, cur_y))
+                commands.append(("L", cur_x, cur_y))
                 last_ctrl_x, last_ctrl_y = cur_x, cur_y
-                last_cmd_type = ''
+                last_cmd_type = ""
 
-            elif cmd == 'C' or cmd == 'c':
+            elif cmd == "C" or cmd == "c":
                 cx1 = float(tokens[i])
                 cy1 = float(tokens[i + 1])
                 cx2 = float(tokens[i + 2])
@@ -818,47 +821,47 @@ class Svg(Component):
                 x = float(tokens[i + 4])
                 y = float(tokens[i + 5])
                 i += 6
-                if cmd == 'c':
+                if cmd == "c":
                     cx1 += cur_x
                     cy1 += cur_y
                     cx2 += cur_x
                     cy2 += cur_y
                     x += cur_x
                     y += cur_y
-                commands.append(('C', cx1, cy1, cx2, cy2, x, y))
+                commands.append(("C", cx1, cy1, cx2, cy2, x, y))
                 last_ctrl_x, last_ctrl_y = cx2, cy2
                 cur_x, cur_y = x, y
-                last_cmd_type = 'C'
+                last_cmd_type = "C"
 
-            elif cmd == 'S' or cmd == 's':
+            elif cmd == "S" or cmd == "s":
                 cx2 = float(tokens[i])
                 cy2 = float(tokens[i + 1])
                 x = float(tokens[i + 2])
                 y = float(tokens[i + 3])
                 i += 4
-                if cmd == 's':
+                if cmd == "s":
                     cx2 += cur_x
                     cy2 += cur_y
                     x += cur_x
                     y += cur_y
                 # S 只反射前一个 C/S 的控制点，不反射 Q/T 的
-                if last_cmd_type == 'C':
+                if last_cmd_type == "C":
                     cx1 = 2 * cur_x - last_ctrl_x
                     cy1 = 2 * cur_y - last_ctrl_y
                 else:
                     cx1, cy1 = cur_x, cur_y
-                commands.append(('C', cx1, cy1, cx2, cy2, x, y))
+                commands.append(("C", cx1, cy1, cx2, cy2, x, y))
                 last_ctrl_x, last_ctrl_y = cx2, cy2
                 cur_x, cur_y = x, y
-                last_cmd_type = 'C'
+                last_cmd_type = "C"
 
-            elif cmd == 'Q' or cmd == 'q':
+            elif cmd == "Q" or cmd == "q":
                 qcx = float(tokens[i])
                 qcy = float(tokens[i + 1])
                 x = float(tokens[i + 2])
                 y = float(tokens[i + 3])
                 i += 4
-                if cmd == 'q':
+                if cmd == "q":
                     qcx += cur_x
                     qcy += cur_y
                     x += cur_x
@@ -868,20 +871,20 @@ class Svg(Component):
                 cy1 = cur_y + 2.0 / 3.0 * (qcy - cur_y)
                 cx2 = x + 2.0 / 3.0 * (qcx - x)
                 cy2 = y + 2.0 / 3.0 * (qcy - y)
-                commands.append(('C', cx1, cy1, cx2, cy2, x, y))
+                commands.append(("C", cx1, cy1, cx2, cy2, x, y))
                 last_ctrl_x, last_ctrl_y = qcx, qcy
                 cur_x, cur_y = x, y
-                last_cmd_type = 'Q'
+                last_cmd_type = "Q"
 
-            elif cmd == 'T' or cmd == 't':
+            elif cmd == "T" or cmd == "t":
                 x = float(tokens[i])
                 y = float(tokens[i + 1])
                 i += 2
-                if cmd == 't':
+                if cmd == "t":
                     x += cur_x
                     y += cur_y
                 # T 只反射前一个 Q/T 的控制点，不反射 C/S 的
-                if last_cmd_type == 'Q':
+                if last_cmd_type == "Q":
                     qcx = 2 * cur_x - last_ctrl_x
                     qcy = 2 * cur_y - last_ctrl_y
                 else:
@@ -891,12 +894,12 @@ class Svg(Component):
                 cy1 = cur_y + 2.0 / 3.0 * (qcy - cur_y)
                 cx2 = x + 2.0 / 3.0 * (qcx - x)
                 cy2 = y + 2.0 / 3.0 * (qcy - y)
-                commands.append(('C', cx1, cy1, cx2, cy2, x, y))
+                commands.append(("C", cx1, cy1, cx2, cy2, x, y))
                 last_ctrl_x, last_ctrl_y = qcx, qcy
                 cur_x, cur_y = x, y
-                last_cmd_type = 'Q'
+                last_cmd_type = "Q"
 
-            elif cmd == 'A' or cmd == 'a':
+            elif cmd == "A" or cmd == "a":
                 rx = float(tokens[i])
                 ry = float(tokens[i + 1])
                 x_axis_rotation = float(tokens[i + 2])
@@ -917,23 +920,20 @@ class Svg(Component):
                 x = float(tokens[i + 5])
                 y = float(tokens[i + 6])
                 i += 7
-                if cmd == 'a':
+                if cmd == "a":
                     x += cur_x
                     y += cur_y
-                Svg._arc_to(
-                    commands, cur_x, cur_y, rx, ry, x_axis_rotation,
-                    large_arc_flag, sweep_flag, x, y
-                )
+                Svg._arc_to(commands, cur_x, cur_y, rx, ry, x_axis_rotation, large_arc_flag, sweep_flag, x, y)
                 cur_x, cur_y = x, y
                 last_ctrl_x, last_ctrl_y = x, y
-                last_cmd_type = ''
+                last_cmd_type = ""
 
-            elif cmd == 'Z' or cmd == 'z':
-                commands.append(('Z',))
+            elif cmd == "Z" or cmd == "z":
+                commands.append(("Z",))
                 cur_x, cur_y = start_x, start_y
                 # SVG 规范容错：Z 后的数字对被当作隐式 L（绝对坐标 lineto）
-                cmd = 'L'
-                last_cmd_type = ''
+                cmd = "L"
+                last_cmd_type = ""
                 last_ctrl_x, last_ctrl_y = cur_x, cur_y
 
             else:
@@ -964,7 +964,7 @@ class Svg(Component):
             c = data[i]
 
             # 跳过空白和逗号
-            if c in ' ,\t\n\r':
+            if c in " ,\t\n\r":
                 i += 1
                 continue
 
@@ -976,20 +976,20 @@ class Svg(Component):
 
             # 数值（可能以 . + - 或数字开头）
             start = i
-            if c in '+-':
+            if c in "+-":
                 i += 1
             # 整数部分
             while i < n and data[i].isdigit():
                 i += 1
             # 小数部分
-            if i < n and data[i] == '.':
+            if i < n and data[i] == ".":
                 i += 1
                 while i < n and data[i].isdigit():
                     i += 1
             # 科学计数法
-            if i < n and data[i] in 'eE':
+            if i < n and data[i] in "eE":
                 i += 1
-                if i < n and data[i] in '+-':
+                if i < n and data[i] in "+-":
                     i += 1
                 while i < n and data[i].isdigit():
                     i += 1
@@ -1007,22 +1007,30 @@ class Svg(Component):
     def _replay_commands(path_obj, commands: List[Tuple]):
         """将预解析的命令列表回放到 IPathBuilder"""
         for cmd in commands:
-            if cmd[0] == 'M':
+            if cmd[0] == "M":
                 path_obj.move_to(cmd[1], cmd[2])
-            elif cmd[0] == 'L':
+            elif cmd[0] == "L":
                 path_obj.line_to(cmd[1], cmd[2])
-            elif cmd[0] == 'C':
+            elif cmd[0] == "C":
                 path_obj.bezier_to(cmd[1], cmd[2], cmd[3], cmd[4], cmd[5], cmd[6])
-            elif cmd[0] == 'Z':
+            elif cmd[0] == "Z":
                 path_obj.close()
 
     # ==================== 圆弧分解 ====================
 
     @staticmethod
-    def _arc_to(commands: list, cur_x: float, cur_y: float,
-                rx: float, ry: float, x_axis_rotation: float,
-                large_arc_flag: int, sweep_flag: int,
-                x: float, y: float):
+    def _arc_to(
+        commands: list,
+        cur_x: float,
+        cur_y: float,
+        rx: float,
+        ry: float,
+        x_axis_rotation: float,
+        large_arc_flag: int,
+        sweep_flag: int,
+        x: float,
+        y: float,
+    ):
         """将 SVG 弧线命令分解为三次贝塞尔曲线段
 
         基于 SVG 规范的端点参数化到中心参数化转换，
@@ -1030,7 +1038,7 @@ class Svg(Component):
         """
         # 退化情况：零半径或重合端点
         if abs(rx) < Svg._EPSILON or abs(ry) < Svg._EPSILON:
-            commands.append(('L', x, y))
+            commands.append(("L", x, y))
             return
 
         if abs(cur_x - x) < Svg._EPSILON and abs(cur_y - y) < Svg._EPSILON:
@@ -1067,7 +1075,7 @@ class Svg(Component):
 
         den = rx_sq * y1p_sq + ry_sq * x1p_sq
         if den < Svg._EPSILON:
-            commands.append(('L', x, y))
+            commands.append(("L", x, y))
             return
 
         num = rx_sq * ry_sq - rx_sq * y1p_sq - ry_sq * x1p_sq
@@ -1095,8 +1103,7 @@ class Svg(Component):
             return angle
 
         theta1 = angle(1, 0, (x1p - cxp) / rx, (y1p - cyp) / ry)
-        dtheta = angle((x1p - cxp) / rx, (y1p - cyp) / ry,
-                        (-x1p - cxp) / rx, (-y1p - cyp) / ry)
+        dtheta = angle((x1p - cxp) / rx, (y1p - cyp) / ry, (-x1p - cxp) / rx, (-y1p - cyp) / ry)
 
         if not sweep_flag and dtheta > 0:
             dtheta -= 2 * math.pi
@@ -1137,4 +1144,4 @@ class Svg(Component):
             ex = cos_phi * ep2x - sin_phi * ep2y + cx
             ey = sin_phi * ep2x + cos_phi * ep2y + cy
 
-            commands.append(('C', bx1, by1, bx2, by2, ex, ey))
+            commands.append(("C", bx1, by1, bx2, by2, ex, ey))

@@ -17,209 +17,242 @@ from enum import Enum
 
 # ==================== 组件类型枚举 ====================
 
+
 class ComponentType(Enum):
     """组件类型枚举 - 用于按钮、标签等组件的类型定义"""
-    DEFAULT = 'default'
-    PRIMARY = 'primary'
-    SUCCESS = 'success'
-    WARNING = 'warning'
-    DANGER = 'danger'
-    INFO = 'info'
+
+    DEFAULT = "default"
+    PRIMARY = "primary"
+    SUCCESS = "success"
+    WARNING = "warning"
+    DANGER = "danger"
+    INFO = "info"
 
 
 # ==================== 图表类型枚举 ====================
 
+
 class ChartType(Enum):
     """图表类型枚举 - 用于 Chart 组件的类型定义"""
-    LINE = 'line'
-    BAR = 'bar'
-    PIE = 'pie'
-    DOUGHNUT = 'doughnut'
-    RADAR = 'radar'
-    POLAR_AREA = 'polarArea'
-    SCATTER = 'scatter'
-    BUBBLE = 'bubble'
+
+    LINE = "line"
+    BAR = "bar"
+    PIE = "pie"
+    DOUGHNUT = "doughnut"
+    RADAR = "radar"
+    POLAR_AREA = "polarArea"
+    SCATTER = "scatter"
+    BUBBLE = "bubble"
 
 
 # ==================== 组件尺寸枚举 ====================
 
+
 class ComponentSize(Enum):
     """组件尺寸枚举 - 用于按钮、输入框等组件的尺寸定义"""
-    SMALL = 'small'
-    DEFAULT = 'default'
-    LARGE = 'large'
+
+    SMALL = "small"
+    DEFAULT = "default"
+    LARGE = "large"
 
 
 # ==================== 分割线方向枚举 ====================
 
+
 class DividerDirection(Enum):
     """分割线方向枚举 - 用于 Divider 组件的方向定义"""
-    HORIZONTAL = 'horizontal'
-    VERTICAL = 'vertical'
+
+    HORIZONTAL = "horizontal"
+    VERTICAL = "vertical"
 
 
 # ==================== 消息类型枚举 ====================
 
+
 class MessageType(Enum):
     """消息类型枚举 - 用于 Message 组件的类型定义"""
-    SUCCESS = 'success'
-    WARNING = 'warning'
-    ERROR = 'error'
-    INFO = 'info'
+
+    SUCCESS = "success"
+    WARNING = "warning"
+    ERROR = "error"
+    INFO = "info"
 
 
 # ==================== 消息位置枚举 ====================
 
+
 class MessagePosition(Enum):
     """消息位置枚举 - 用于 Message 组件的位置定义"""
-    TOP = 'top'
-    BOTTOM = 'bottom'
+
+    TOP = "top"
+    BOTTOM = "bottom"
 
 
 # ==================== 输入类型枚举 ====================
 
+
 class InputType(Enum):
     """输入类型枚举 - 用于 Input 组件的类型定义"""
-    TEXT = 'text'
-    PASSWORD = 'password'
-    TEXTAREA = 'textarea'
+
+    TEXT = "text"
+    PASSWORD = "password"
+    TEXTAREA = "textarea"
 
 
 # ==================== 布局相关枚举 ====================
 
+
 class MainAxisAlignment(Enum):
     """主轴对齐方式 - Row(水平) / Column(垂直)"""
-    START = 'start'
-    CENTER = 'center'
-    END = 'end'
-    SPACE_BETWEEN = 'space_between'
-    SPACE_AROUND = 'space_around'
-    SPACE_EVENLY = 'space_evenly'
+
+    START = "start"
+    CENTER = "center"
+    END = "end"
+    SPACE_BETWEEN = "space_between"
+    SPACE_AROUND = "space_around"
+    SPACE_EVENLY = "space_evenly"
 
 
 class CrossAxisAlignment(Enum):
     """交叉轴对齐方式 - Row(垂直) / Column(水平)"""
-    START = 'start'
-    CENTER = 'center'
-    END = 'end'
-    STRETCH = 'stretch'
+
+    START = "start"
+    CENTER = "center"
+    END = "end"
+    STRETCH = "stretch"
 
 
 class MainAxisSize(Enum):
     """主轴尺寸策略"""
-    MIN = 'min'
-    MAX = 'max'
+
+    MIN = "min"
+    MAX = "max"
 
 
 class StackFit(Enum):
     """Stack 子组件尺寸策略"""
-    LOOSE = 'loose'
-    EXPAND = 'expand'
+
+    LOOSE = "loose"
+    EXPAND = "expand"
 
 
 class StackAlignment(Enum):
     """Stack 非定位子组件对齐方式"""
-    TOP_LEFT = 'top_left'
-    TOP_CENTER = 'top_center'
-    TOP_RIGHT = 'top_right'
-    CENTER_LEFT = 'center_left'
-    CENTER = 'center'
-    CENTER_RIGHT = 'center_right'
-    BOTTOM_LEFT = 'bottom_left'
-    BOTTOM_CENTER = 'bottom_center'
-    BOTTOM_RIGHT = 'bottom_right'
+
+    TOP_LEFT = "top_left"
+    TOP_CENTER = "top_center"
+    TOP_RIGHT = "top_right"
+    CENTER_LEFT = "center_left"
+    CENTER = "center"
+    CENTER_RIGHT = "center_right"
+    BOTTOM_LEFT = "bottom_left"
+    BOTTOM_CENTER = "bottom_center"
+    BOTTOM_RIGHT = "bottom_right"
 
 
 class WrapAlignment(Enum):
     """Wrap 主轴对齐方式"""
-    START = 'start'
-    CENTER = 'center'
-    END = 'end'
-    SPACE_BETWEEN = 'space_between'
-    SPACE_AROUND = 'space_around'
-    SPACE_EVENLY = 'space_evenly'
+
+    START = "start"
+    CENTER = "center"
+    END = "end"
+    SPACE_BETWEEN = "space_between"
+    SPACE_AROUND = "space_around"
+    SPACE_EVENLY = "space_evenly"
 
 
 class WrapCrossAlignment(Enum):
     """Wrap 交叉轴对齐方式（行/列内子组件的对齐）"""
-    START = 'start'
-    CENTER = 'center'
-    END = 'end'
+
+    START = "start"
+    CENTER = "center"
+    END = "end"
 
 
 class RunAlignment(Enum):
     """Wrap 行/列对齐方式（多行/列之间的对齐，类似 WrapAlignment 但作用于交叉轴）"""
-    START = 'start'
-    CENTER = 'center'
-    END = 'end'
-    SPACE_BETWEEN = 'space_between'
-    SPACE_AROUND = 'space_around'
-    SPACE_EVENLY = 'space_evenly'
+
+    START = "start"
+    CENTER = "center"
+    END = "end"
+    SPACE_BETWEEN = "space_between"
+    SPACE_AROUND = "space_around"
+    SPACE_EVENLY = "space_evenly"
 
 
 class WrapDirection(Enum):
     """Wrap 排列方向"""
-    HORIZONTAL = 'horizontal'
-    VERTICAL = 'vertical'
+
+    HORIZONTAL = "horizontal"
+    VERTICAL = "vertical"
 
 
 class FlexFit(Enum):
     """Flexible 适应方式"""
-    LOOSE = 'loose'
-    FILL = 'fill'
+
+    LOOSE = "loose"
+    FILL = "fill"
 
 
 class ContainerAlignment(Enum):
     """Container 子组件对齐方式"""
-    TOP_LEFT = 'top_left'
-    TOP_CENTER = 'top_center'
-    TOP_RIGHT = 'top_right'
-    CENTER_LEFT = 'center_left'
-    CENTER = 'center'
-    CENTER_RIGHT = 'center_right'
-    BOTTOM_LEFT = 'bottom_left'
-    BOTTOM_CENTER = 'bottom_center'
-    BOTTOM_RIGHT = 'bottom_right'
+
+    TOP_LEFT = "top_left"
+    TOP_CENTER = "top_center"
+    TOP_RIGHT = "top_right"
+    CENTER_LEFT = "center_left"
+    CENTER = "center"
+    CENTER_RIGHT = "center_right"
+    BOTTOM_LEFT = "bottom_left"
+    BOTTOM_CENTER = "bottom_center"
+    BOTTOM_RIGHT = "bottom_right"
 
 
 class ScrollDirection(Enum):
     """滚动方向"""
-    VERTICAL = 'vertical'
-    HORIZONTAL = 'horizontal'
+
+    VERTICAL = "vertical"
+    HORIZONTAL = "horizontal"
 
 
 class ScrollPhysics(Enum):
     """滚动物理效果"""
-    CLAMPING = 'clamping'
+
+    CLAMPING = "clamping"
 
 
 class ScrollbarMode(Enum):
     """滚动条显示模式"""
-    ALWAYS = 'always'
-    AUTO = 'auto'
-    HOVER = 'hover'
-    THUMB_ONLY = 'thumb_only'
-    NEVER = 'never'
+
+    ALWAYS = "always"
+    AUTO = "auto"
+    HOVER = "hover"
+    THUMB_ONLY = "thumb_only"
+    NEVER = "never"
 
 
 # ==================== 对话框相关枚举 ====================
 
+
 class DialogType(Enum):
     """对话框类型枚举"""
-    INFO = 'info'
-    SUCCESS = 'success'
-    WARNING = 'warning'
-    ERROR = 'error'
-    CONFIRM = 'confirm'
+
+    INFO = "info"
+    SUCCESS = "success"
+    WARNING = "warning"
+    ERROR = "error"
+    CONFIRM = "confirm"
 
 
 # ==================== 复选框/单选框/开关相关枚举 ====================
 
+
 class CheckState(Enum):
     """复选框状态枚举"""
-    UNCHECKED = 'unchecked'
-    CHECKED = 'checked'
-    INDETERMINATE = 'indeterminate'
+
+    UNCHECKED = "unchecked"
+    CHECKED = "checked"
+    INDETERMINATE = "indeterminate"
 
 
 # ==================== 下拉选择相关枚举 ====================
@@ -227,97 +260,117 @@ class CheckState(Enum):
 
 # ==================== 滑块相关枚举 ====================
 
+
 class SliderStyle(Enum):
     """滑块样式"""
-    DEFAULT = 'default'
-    BAR = 'bar'
+
+    DEFAULT = "default"
+    BAR = "bar"
 
 
 # ==================== 抽屉方向枚举 ====================
 
+
 class DrawerDirection(Enum):
     """抽屉方向枚举"""
-    LEFT = 'left'
-    RIGHT = 'right'
-    TOP = 'top'
-    BOTTOM = 'bottom'
+
+    LEFT = "left"
+    RIGHT = "right"
+    TOP = "top"
+    BOTTOM = "bottom"
 
 
 # ==================== 步骤条方向枚举 ====================
 
+
 class StepsDirection(Enum):
     """步骤条方向枚举"""
-    HORIZONTAL = 'horizontal'
-    VERTICAL = 'vertical'
+
+    HORIZONTAL = "horizontal"
+    VERTICAL = "vertical"
 
 
 # ==================== 图片填充模式枚举 ====================
 
+
 class ImageFit(Enum):
     """图片填充模式枚举"""
-    FILL = 'fill'
-    CONTAIN = 'contain'
-    COVER = 'cover'
-    NONE = 'none'
+
+    FILL = "fill"
+    CONTAIN = "contain"
+    COVER = "cover"
+    NONE = "none"
 
 
 # ==================== 提示框位置枚举 ====================
 
+
 class TooltipPosition(Enum):
     """提示框位置枚举"""
-    TOP = 'top'
-    BOTTOM = 'bottom'
-    LEFT = 'left'
-    RIGHT = 'right'
+
+    TOP = "top"
+    BOTTOM = "bottom"
+    LEFT = "left"
+    RIGHT = "right"
 
 
 # ==================== 菜单模式枚举 ====================
 
+
 class MenuMode(Enum):
     """菜单模式枚举"""
-    VERTICAL = 'vertical'
-    HORIZONTAL = 'horizontal'
-    INLINE = 'inline'
+
+    VERTICAL = "vertical"
+    HORIZONTAL = "horizontal"
+    INLINE = "inline"
 
 
 # ==================== 触发方式枚举 ====================
 
+
 class TriggerMode(Enum):
     """触发方式枚举 - 用于 Popover 等组件"""
-    CLICK = 'click'
-    HOVER = 'hover'
-    FOCUS = 'focus'
+
+    CLICK = "click"
+    HOVER = "hover"
+    FOCUS = "focus"
 
 
 # ==================== 表格列对齐枚举 ====================
 
+
 class TableColumnAlign(Enum):
     """表格列对齐方式枚举"""
-    LEFT = 'left'
-    CENTER = 'center'
-    RIGHT = 'right'
+
+    LEFT = "left"
+    CENTER = "center"
+    RIGHT = "right"
 
 
 # ==================== 表格单元格类型枚举 ====================
 
+
 class TableCellType(Enum):
     """表格单元格类型枚举"""
-    TEXT = 'text'
-    LINK = 'link'
-    PROGRESS = 'progress'
-    CHECKBOX = 'checkbox'
-    RADIO = 'radio'           # 单选
-    SEQUENCE = 'sequence'     # 序号
-    IMAGE = 'image'           # 图片
+
+    TEXT = "text"
+    LINK = "link"
+    PROGRESS = "progress"
+    CHECKBOX = "checkbox"
+    RADIO = "radio"  # 单选
+    SEQUENCE = "sequence"  # 序号
+    IMAGE = "image"  # 图片
 
 
 # ==================== 表格列宽模式枚举 ====================
 
+
 class TableWidthMode(Enum):
     """表格列宽模式枚举（容器级）"""
-    FIXED = 'fixed'           # 按指定宽度，剩余均分
-    ADAPTIVE = 'adaptive'     # 适应容器宽度，按比例分配
-    AUTO = 'auto'             # 按内容自动计算宽度
+
+    FIXED = "fixed"  # 按指定宽度，剩余均分
+    ADAPTIVE = "adaptive"  # 适应容器宽度，按比例分配
+    AUTO = "auto"  # 按内容自动计算宽度
 
 
 class TableColumnWidthMode(Enum):
@@ -328,45 +381,54 @@ class TableColumnWidthMode(Enum):
     - MIN: 最小宽度，剩余空间由该列吸收（width 作为最小值）
     - MAX: 最大宽度，按内容计算但不超过 width
     """
-    FIXED = 'fixed'
-    AUTO = 'auto'
-    MIN = 'min'
-    MAX = 'max'
+
+    FIXED = "fixed"
+    AUTO = "auto"
+    MIN = "min"
+    MAX = "max"
 
 
 # ==================== 表格选择模式枚举 ====================
 
+
 class TableSelectMode(Enum):
     """表格选择模式枚举"""
-    NONE = 'none'             # 不可选择
-    CELL = 'cell'             # 单元格选择
-    ROW = 'row'               # 行选择
-    MULTI_ROW = 'multi_row'   # 多行选择
+
+    NONE = "none"  # 不可选择
+    CELL = "cell"  # 单元格选择
+    ROW = "row"  # 行选择
+    MULTI_ROW = "multi_row"  # 多行选择
 
 
 # ==================== 通知位置枚举 ====================
 
+
 class NotificationPosition(Enum):
     """通知位置枚举"""
-    TOP_RIGHT = 'top_right'
-    TOP_LEFT = 'top_left'
-    BOTTOM_RIGHT = 'bottom_right'
-    BOTTOM_LEFT = 'bottom_left'
+
+    TOP_RIGHT = "top_right"
+    TOP_LEFT = "top_left"
+    BOTTOM_RIGHT = "bottom_right"
+    BOTTOM_LEFT = "bottom_left"
 
 
 # ==================== 排序方向枚举 ====================
 
+
 class SortOrder(Enum):
     """排序方向枚举"""
-    ASC = 'asc'
-    DESC = 'desc'
+
+    ASC = "asc"
+    DESC = "desc"
 
 
 # ==================== 气泡卡片位置枚举 ====================
 
+
 class PopoverPosition(Enum):
     """气泡卡片位置枚举"""
-    TOP = 'top'
-    BOTTOM = 'bottom'
-    LEFT = 'left'
-    RIGHT = 'right'
+
+    TOP = "top"
+    BOTTOM = "bottom"
+    LEFT = "left"
+    RIGHT = "right"

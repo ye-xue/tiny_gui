@@ -16,10 +16,22 @@
 """
 
 from tiny_gui.ui import (
-    Component, BoxConstraints,
-    Column, Row, SizedBox, Container, Center, Padding,
-    Button, Tag, Text, Divider, DividerDirection,
-    MainAxisAlignment, CrossAxisAlignment, MainAxisSize,
+    Component,
+    BoxConstraints,
+    Column,
+    Row,
+    SizedBox,
+    Container,
+    Center,
+    Padding,
+    Button,
+    Tag,
+    Text,
+    Divider,
+    DividerDirection,
+    MainAxisAlignment,
+    CrossAxisAlignment,
+    MainAxisSize,
 )
 from tiny_gui.ui.enums import ContainerAlignment
 
@@ -346,8 +358,7 @@ class TestConstraintDrivenLayoutPrinciple:
 
     def test_sizes_go_up(self):
         c = _FixedChild(pref_width=100, pref_height=50)
-        col = Column(children=[c], padding=0, spacing=0,
-                     main_axis_size=MainAxisSize.MIN)
+        col = Column(children=[c], padding=0, spacing=0, main_axis_size=MainAxisSize.MIN)
         result_w, result_h = col.layout(BoxConstraints(0, 500, 0, 500))
 
         assert result_h == 50

@@ -4,7 +4,7 @@ from typing import Callable, Optional, Any, TypeVar
 from .event_loop import EventLoop, TaskPriority
 from .logger import logger
 
-T = TypeVar('T')
+T = TypeVar("T")
 
 
 class BackgroundTask:
@@ -153,6 +153,7 @@ def run_in_background(
         )
     """
     from .thread_context import get_active_event_loop
+
     loop = event_loop or get_active_event_loop()
     if loop is None:
         loop = EventLoop()
@@ -160,20 +161,26 @@ def run_in_background(
 
     def _make_deliver_result(cb, res, ev_loop, prio):
         captured_res = res
+
         def _deliver():
             cb(captured_res)
+
         ev_loop.post_event(_deliver, prio)
 
     def _make_deliver_error(cb, exc, ev_loop, prio):
         captured_exc = exc
+
         def _deliver():
             cb(captured_exc)
+
         ev_loop.post_event(_deliver, prio)
 
     def _make_log_error(exc, ev_loop, prio):
         captured_exc = exc
+
         def _log():
             logger.error("[BACKGROUND] Unhandled error in background task: %s", captured_exc)
+
         ev_loop.post_event(_log, prio)
 
     def _worker():

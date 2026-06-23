@@ -16,8 +16,12 @@ from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext
 from ...core import Rect, Color
 from ...core.animation import (
-    AnimationController, CurvedAnimation, Animation,
-    Curves, Tween, ColorTween,
+    AnimationController,
+    CurvedAnimation,
+    Animation,
+    Curves,
+    Tween,
+    ColorTween,
 )
 
 
@@ -33,8 +37,7 @@ class _ImplicitAnimationBase(Component):
     Flutter 的隐式动画装饰器行为一致（仅 AnimatedContainer 重写）。
     """
 
-    def __init__(self, duration: float = 0.3, curve=None,
-                 child: Component = None, **kwargs):
+    def __init__(self, duration: float = 0.3, curve=None, child: Component = None, **kwargs):
         super().__init__(**kwargs)
         self._duration = duration
         self._curve = curve if curve else Curves.ease_out
@@ -62,13 +65,13 @@ class _ImplicitAnimationBase(Component):
 
     def _ensure_animation_registered(self):
         window = self.get_root_window()
-        if window and hasattr(window, 'animation_manager'):
+        if window and hasattr(window, "animation_manager"):
             window.animation_manager.register(self._controller)
             self._registered = True
 
     def _unregister_animation(self):
         window = self.get_root_window()
-        if window and hasattr(window, 'animation_manager'):
+        if window and hasattr(window, "animation_manager"):
             window.animation_manager.unregister(self._controller)
         self._registered = False
 
@@ -100,8 +103,10 @@ class _ImplicitAnimationBase(Component):
         self.width, self.height = self._intrinsic_size
         if self._child:
             child_constraints = BoxConstraints(
-                min_width=0, max_width=self._intrinsic_size[0],
-                min_height=0, max_height=self._intrinsic_size[1],
+                min_width=0,
+                max_width=self._intrinsic_size[0],
+                min_height=0,
+                max_height=self._intrinsic_size[1],
             )
             child_w, child_h = self._child.layout(child_constraints)
             self._child.set_bounds_internal(0, 0, child_w, child_h)
@@ -118,14 +123,7 @@ class AnimatedOpacity(_ImplicitAnimationBase):
         AnimatedOpacity(opacity=0.5, duration=0.3, child=box)
     """
 
-    def __init__(
-        self,
-        opacity: float = 1.0,
-        duration: float = 0.3,
-        curve=None,
-        child: Component = None,
-        **kwargs
-    ):
+    def __init__(self, opacity: float = 1.0, duration: float = 0.3, curve=None, child: Component = None, **kwargs):
         """
         Args:
             opacity: 目标透明度（0.0 ~ 1.0）
@@ -182,13 +180,7 @@ class AnimatedPositioned(_ImplicitAnimationBase):
     """
 
     def __init__(
-        self,
-        left: float = 0.0,
-        top: float = 0.0,
-        duration: float = 0.3,
-        curve=None,
-        child: Component = None,
-        **kwargs
+        self, left: float = 0.0, top: float = 0.0, duration: float = 0.3, curve=None, child: Component = None, **kwargs
     ):
         """
         Args:
@@ -214,7 +206,7 @@ class AnimatedPositioned(_ImplicitAnimationBase):
 
     @left.setter
     def left(self, value: float):
-        if not hasattr(self, '_left_anim'):
+        if not hasattr(self, "_left_anim"):
             self._target_left = value
             return
         if value == self._target_left:
@@ -231,7 +223,7 @@ class AnimatedPositioned(_ImplicitAnimationBase):
 
     @top.setter
     def top(self, value: float):
-        if not hasattr(self, '_top_anim'):
+        if not hasattr(self, "_top_anim"):
             self._target_top = value
             return
         if value == self._target_top:
@@ -267,14 +259,7 @@ class AnimatedScale(_ImplicitAnimationBase):
         AnimatedScale(scale=1.5, duration=0.3, child=box)
     """
 
-    def __init__(
-        self,
-        scale: float = 1.0,
-        duration: float = 0.3,
-        curve=None,
-        child: Component = None,
-        **kwargs
-    ):
+    def __init__(self, scale: float = 1.0, duration: float = 0.3, curve=None, child: Component = None, **kwargs):
         """
         Args:
             scale: 目标缩放比例
@@ -296,7 +281,7 @@ class AnimatedScale(_ImplicitAnimationBase):
 
     @scale.setter
     def scale(self, value: float):
-        if not hasattr(self, '_scale_anim'):
+        if not hasattr(self, "_scale_anim"):
             self._target_scale = value
             return
         if value == self._target_scale:
@@ -345,7 +330,7 @@ class AnimatedContainer(_ImplicitAnimationBase):
         duration: float = 0.3,
         curve=None,
         child: Component = None,
-        **kwargs
+        **kwargs,
     ):
         """
         Args:
@@ -380,7 +365,7 @@ class AnimatedContainer(_ImplicitAnimationBase):
 
     @width.setter
     def width(self, value: float):
-        if not hasattr(self, '_width_anim'):
+        if not hasattr(self, "_width_anim"):
             self._target_width = value
             return
         if self._layout_flag:
@@ -399,7 +384,7 @@ class AnimatedContainer(_ImplicitAnimationBase):
 
     @height.setter
     def height(self, value: float):
-        if not hasattr(self, '_height_anim'):
+        if not hasattr(self, "_height_anim"):
             self._target_height = value
             return
         if self._layout_flag:
@@ -418,7 +403,7 @@ class AnimatedContainer(_ImplicitAnimationBase):
 
     @color.setter
     def color(self, value: Tuple[int, int, int]):
-        if not hasattr(self, '_color_anim'):
+        if not hasattr(self, "_color_anim"):
             self._target_color = value
             return
         if value == self._target_color:
@@ -441,8 +426,10 @@ class AnimatedContainer(_ImplicitAnimationBase):
         self._layout_flag = False
         if self._child:
             child_constraints = BoxConstraints(
-                min_width=0, max_width=self._intrinsic_size[0],
-                min_height=0, max_height=self._intrinsic_size[1],
+                min_width=0,
+                max_width=self._intrinsic_size[0],
+                min_height=0,
+                max_height=self._intrinsic_size[1],
             )
             child_w, child_h = self._child.layout(child_constraints)
             self._child.set_bounds_internal(0, 0, child_w, child_h)
@@ -479,7 +466,7 @@ class AnimatedAlign(_ImplicitAnimationBase):
         duration: float = 0.3,
         curve=None,
         child: Component = None,
-        **kwargs
+        **kwargs,
     ):
         """
         Args:
@@ -506,7 +493,7 @@ class AnimatedAlign(_ImplicitAnimationBase):
 
     @alignment.setter
     def alignment(self, value: Tuple[float, float]):
-        if not hasattr(self, '_x_anim'):
+        if not hasattr(self, "_x_anim"):
             self._target_alignment = value
             return
         if value == self._target_alignment:
@@ -527,8 +514,10 @@ class AnimatedAlign(_ImplicitAnimationBase):
         self.width, self.height = self._intrinsic_size
         if self._child:
             child_constraints = BoxConstraints(
-                min_width=0, max_width=self._intrinsic_size[0],
-                min_height=0, max_height=self._intrinsic_size[1],
+                min_width=0,
+                max_width=self._intrinsic_size[0],
+                min_height=0,
+                max_height=self._intrinsic_size[1],
             )
             child_w, child_h = self._child.layout(child_constraints)
             # 根据 alignment 计算子组件偏移
@@ -561,7 +550,7 @@ class AnimatedPadding(_ImplicitAnimationBase):
         duration: float = 0.3,
         curve=None,
         child: Component = None,
-        **kwargs
+        **kwargs,
     ):
         """
         Args:
@@ -590,7 +579,7 @@ class AnimatedPadding(_ImplicitAnimationBase):
 
     @padding.setter
     def padding(self, value: Tuple[float, float, float, float]):
-        if not hasattr(self, '_left_anim'):
+        if not hasattr(self, "_left_anim"):
             self._target_padding = value
             return
         if value == self._target_padding:
@@ -639,14 +628,7 @@ class AnimatedRotation(_ImplicitAnimationBase):
         AnimatedRotation(turns=0.25, duration=0.3, child=box)  # 旋转 90°
     """
 
-    def __init__(
-        self,
-        turns: float = 0.0,
-        duration: float = 0.3,
-        curve=None,
-        child: Component = None,
-        **kwargs
-    ):
+    def __init__(self, turns: float = 0.0, duration: float = 0.3, curve=None, child: Component = None, **kwargs):
         """
         Args:
             turns: 目标旋转圈数（1.0 = 360°）
@@ -668,7 +650,7 @@ class AnimatedRotation(_ImplicitAnimationBase):
 
     @turns.setter
     def turns(self, value: float):
-        if not hasattr(self, '_turns_anim'):
+        if not hasattr(self, "_turns_anim"):
             self._target_turns = value
             return
         if value == self._target_turns:

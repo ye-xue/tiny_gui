@@ -3,12 +3,18 @@
 import pytest
 from unittest.mock import MagicMock
 from tiny_gui.core.animation import (
-    AnimationController, CurvedAnimation, Animation,
-    Curves, Tween, AnimationFrame,
+    AnimationController,
+    CurvedAnimation,
+    Animation,
+    Curves,
+    Tween,
+    AnimationFrame,
 )
 from tiny_gui.ui.core import Component, BoxConstraints
 from tiny_gui.ui.display.transition import (
-    FadeTransition, ScaleTransition, SlideTransition,
+    FadeTransition,
+    ScaleTransition,
+    SlideTransition,
 )
 
 
@@ -45,7 +51,6 @@ class _MockChild(Component):
 
 
 class TestFadeTransition:
-
     def test_default_state_visible(self):
         ft = FadeTransition(visible=True, duration=0.3)
         assert ft._visible is True
@@ -154,8 +159,7 @@ class TestFadeTransition:
     def test_layout_constrains_child(self):
         child = _MockChild(100, 60)
         ft = FadeTransition(visible=True, child=child)
-        constraints = BoxConstraints(min_width=0, max_width=200,
-                                      min_height=0, max_height=200)
+        constraints = BoxConstraints(min_width=0, max_width=200, min_height=0, max_height=200)
         ft.layout(constraints)
         assert child.width == 100
         assert child.height == 60
@@ -169,7 +173,6 @@ class TestFadeTransition:
 
 
 class TestScaleTransition:
-
     def test_default_state_visible(self):
         st = ScaleTransition(visible=True, duration=0.3)
         assert st._visible is True
@@ -256,21 +259,20 @@ class TestScaleTransition:
 
 
 class TestSlideTransition:
-
     def test_default_state_visible(self):
-        slt = SlideTransition(visible=True, direction='left', duration=0.3)
+        slt = SlideTransition(visible=True, direction="left", duration=0.3)
         assert slt._visible is True
-        assert slt._direction == 'left'
+        assert slt._direction == "left"
         assert slt._duration == 0.3
         assert isinstance(slt._controller, AnimationController)
         assert isinstance(slt._progress, Animation)
 
     def test_default_direction_is_left(self):
         slt = SlideTransition(visible=True)
-        assert slt._direction == 'left'
+        assert slt._direction == "left"
 
     def test_custom_direction(self):
-        for d in ['left', 'right', 'top', 'bottom']:
+        for d in ["left", "right", "top", "bottom"]:
             slt = SlideTransition(visible=True, direction=d)
             assert slt._direction == d
 
@@ -279,13 +281,13 @@ class TestSlideTransition:
         assert slt.visible is True
 
     def test_visible_setter_forward(self):
-        slt = SlideTransition(visible=False, direction='right')
+        slt = SlideTransition(visible=False, direction="right")
         slt.visible = True
         assert slt._controller._active is True
         assert slt._controller._direction == 1
 
     def test_visible_setter_reverse(self):
-        slt = SlideTransition(visible=True, direction='top')
+        slt = SlideTransition(visible=True, direction="top")
         slt._controller._elapsed = slt._controller._duration
         slt._controller._active = False
         slt.visible = False
@@ -293,14 +295,14 @@ class TestSlideTransition:
         assert slt._controller._direction == -1
 
     def test_progress_value_animates(self):
-        slt = SlideTransition(visible=False, direction='left', duration=0.5)
+        slt = SlideTransition(visible=False, direction="left", duration=0.5)
         slt.visible = True
         frame = AnimationFrame(timestamp=0, delta_time=0.25)
         slt._controller.on_animation_frame(frame)
         assert slt._progress.value == pytest.approx(0.75)
 
     def test_progress_value_animates_reverse(self):
-        slt = SlideTransition(visible=True, direction='right', duration=0.5)
+        slt = SlideTransition(visible=True, direction="right", duration=0.5)
         slt._controller._elapsed = slt._controller._duration
         slt.visible = False
         frame = AnimationFrame(timestamp=0, delta_time=0.25)
@@ -350,8 +352,7 @@ class TestSlideTransition:
     def test_layout_constrains_child(self):
         child = _MockChild(80, 40)
         slt = SlideTransition(visible=True, child=child)
-        constraints = BoxConstraints(min_width=0, max_width=300,
-                                      min_height=0, max_height=300)
+        constraints = BoxConstraints(min_width=0, max_width=300, min_height=0, max_height=300)
         slt.layout(constraints)
         assert child.width == 80
         assert child.height == 40

@@ -19,6 +19,7 @@ def test_button_custom_font_size():
 def test_button_layout():
     btn = Button(text="测试")
     from tiny_gui.ui import BoxConstraints
+
     constraints = BoxConstraints(0, 500, 0, 500)
     w, h = btn.layout(constraints)
     assert w > 0

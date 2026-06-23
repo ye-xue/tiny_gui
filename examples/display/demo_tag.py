@@ -4,6 +4,7 @@
 Tag 标签组件完整功能演示
 展示多种类型、尺寸、可关闭、自定义颜色等效果
 """
+
 from tiny_gui.ui import Window, Column, Row, Text, Tag, SizedBox, Divider, ListView
 from tiny_gui.ui.enums import ComponentType
 
@@ -15,7 +16,6 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="展示多种类型、尺寸、可关闭、自定义颜色等效果", type="info", font_size=14),
             SizedBox(height=30),
-
             Text(text="1  基础标签类型", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="六种预设类型", type="info", font_size=12),
@@ -36,7 +36,6 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-
             Text(text="2  不同尺寸", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="使用 font_size 参数调整文字大小", type="info", font_size=12),
@@ -51,7 +50,6 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-
             Text(text="3  可关闭标签", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="closable=True 显示关闭按钮", type="info", font_size=12),
@@ -68,7 +66,6 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-
             Text(text="4  标签组合场景", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="常见使用场景", type="info", font_size=12),
@@ -107,7 +104,7 @@ def create_demo_window():
             ),
             SizedBox(height=30),
         ],
-        spacing=10
+        spacing=10,
     )
 
     window = Window(
@@ -116,7 +113,7 @@ def create_demo_window():
         height=700,
         children=[
             ListView(padding=20, child=content),
-        ]
+        ],
     )
     return window
 

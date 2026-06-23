@@ -57,7 +57,7 @@ class Progress(Component):
         bar_height: int = None,
         circle_size: int = None,
         font_size: int = None,
-        **kwargs
+        **kwargs,
     ):
         """
         Args:
@@ -179,9 +179,6 @@ class Progress(Component):
         self._font_size = val
         self.request_repaint()
 
-
-
-
     @property
     def effective_color(self) -> str:
         """最终生效的进度条颜色（用户值优先于默认主色）。"""
@@ -230,7 +227,7 @@ class Progress(Component):
 
     def _start_animation(self):
         window = self.get_root_window()
-        if window and hasattr(window, 'animation_manager'):
+        if window and hasattr(window, "animation_manager"):
             self._animation_active = True
             window.animation_manager.register(self)
 
@@ -238,7 +235,7 @@ class Progress(Component):
         if self._animation_active:
             self._animation_active = False
             window = self.get_root_window()
-            if window and hasattr(window, 'animation_manager'):
+            if window and hasattr(window, "animation_manager"):
                 window.animation_manager.unregister(self)
 
     def on_animation_frame(self, frame):
@@ -315,7 +312,11 @@ class Progress(Component):
             font = Font(size=self.effective_font_size, weight=400)
             text_color = Color.from_hex(DesignTokens.colors.text_regular)
 
-            tw, th = context.measure_text(pct_text, font) if hasattr(context, 'measure_text') else (len(pct_text) * 8, self.effective_font_size)
+            tw, th = (
+                context.measure_text(pct_text, font)
+                if hasattr(context, "measure_text")
+                else (len(pct_text) * 8, self.effective_font_size)
+            )
             text_x = self.x + self.width + DesignTokens.spacing.SPACING_2
             text_y = self.y + (self.height - th) / 2
             text_rect = Rect(text_x, text_y, tw, th)
@@ -342,8 +343,10 @@ class Progress(Component):
             arc_rect = Rect(cx - radius, cy - radius, radius * 2, radius * 2)
             context.draw_arc(
                 arc_rect,
-                start_angle, sweep_angle,
-                Color.from_hex(self.effective_color), stroke,
+                start_angle,
+                sweep_angle,
+                Color.from_hex(self.effective_color),
+                stroke,
             )
 
         if self._show_text and not self._indeterminate:
@@ -351,7 +354,11 @@ class Progress(Component):
             font = Font(size=max(10, size // 5), weight=700)
             text_color = Color.from_hex(DesignTokens.colors.text_regular)
 
-            tw, th = context.measure_text(pct_text, font) if hasattr(context, 'measure_text') else (len(pct_text) * 8, size // 5)
+            tw, th = (
+                context.measure_text(pct_text, font)
+                if hasattr(context, "measure_text")
+                else (len(pct_text) * 8, size // 5)
+            )
             text_x = cx - tw / 2
             text_y = cy - th / 2
             text_rect = Rect(text_x, text_y, tw, th)

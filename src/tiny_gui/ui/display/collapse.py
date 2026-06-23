@@ -13,10 +13,11 @@ from ...platform.cursor import CursorType
 from ...theme import DesignTokens
 from .icons import Right, Down
 
+
 @dataclass
 class CollapseItem:
-    """折叠面板项
-    """
+    """折叠面板项"""
+
     title: str
     child: Component = None
     disabled: bool = False
@@ -58,7 +59,7 @@ class Collapse(Component):
         items: List[CollapseItem] = None,
         accordion: bool = False,
         on_change: Callable[[int, bool], None] = None,
-        **kwargs
+        **kwargs,
     ):
         """
         Args:
@@ -95,7 +96,7 @@ class Collapse(Component):
         return 40
 
     def _handle_mouse_move(self, event):
-        if not hasattr(event, 'mouse') or not event.mouse:
+        if not hasattr(event, "mouse") or not event.mouse:
             return
         abs_x, abs_y = self.get_absolute_position()
         local_y = event.mouse.y - abs_y
@@ -124,7 +125,7 @@ class Collapse(Component):
             self.request_repaint()
 
     def _handle_mouse_down(self, event):
-        if not hasattr(event, 'mouse') or not event.mouse:
+        if not hasattr(event, "mouse") or not event.mouse:
             return
         abs_x, abs_y = self.get_absolute_position()
         local_y = event.mouse.y - abs_y
@@ -172,7 +173,7 @@ class Collapse(Component):
                     min_width=0,
                     max_width=constraints.max_width,
                     min_height=0,
-                    max_height=float('inf'),
+                    max_height=float("inf"),
                 )
                 child_w, child_h = item.child.layout(child_constraints)
                 item.child.set_bounds_internal(0, total_h, child_w, child_h)
@@ -203,11 +204,13 @@ class Collapse(Component):
                 item.child.render(context)
                 y_offset += item.child.height
 
-    def _render_header(self, context: IGraphicsContext, index: int, item: CollapseItem, y_offset: float, header_h: float):
+    def _render_header(
+        self, context: IGraphicsContext, index: int, item: CollapseItem, y_offset: float, header_h: float
+    ):
         header_y = self.y + y_offset
         header_rect = Rect(self.x, header_y, self.width, header_h)
 
-        is_hovered = (index == self._hovered_index)
+        is_hovered = index == self._hovered_index
 
         if item.disabled:
             bg_rgb = Color.from_hex(DesignTokens.colors.bg_disabled).to_rgb()
@@ -227,8 +230,12 @@ class Collapse(Component):
 
         font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=600)
         text_color = Color.from_tuple(text_rgb)
-        text_rect = Rect(self.x + 16, header_y + (header_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
-                         self.width - 40, DesignTokens.typography.FONT_SIZE_BASE)
+        text_rect = Rect(
+            self.x + 16,
+            header_y + (header_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+            self.width - 40,
+            DesignTokens.typography.FONT_SIZE_BASE,
+        )
         context.draw_text(item.title, text_rect, font, text_color)
 
         arrow_s = 12
@@ -246,12 +253,14 @@ class Collapse(Component):
 
         divider_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
         context.draw_line(
-            self.x, header_y + header_h,
-            self.x + self.width, header_y + header_h,
-            Color.from_tuple(divider_rgb), 1,
+            self.x,
+            header_y + header_h,
+            self.x + self.width,
+            header_y + header_h,
+            Color.from_tuple(divider_rgb),
+            1,
         )
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()
-        return (abs_x <= window_mouse_x < abs_x + self.width and
-                abs_y <= window_mouse_y < abs_y + self.height)
+        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height

@@ -2,7 +2,6 @@ from tiny_gui.ui import Component, BoxConstraints, Card, Text
 
 
 class TestCard:
-
     def test_default(self):
         c = Card()
         assert c.header == ""

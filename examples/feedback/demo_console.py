@@ -99,57 +99,41 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="模拟控制台风格的文字输出 | 支持不同格式混排 | 选择复制 | 自动滚动", type="info", font_size=13),
             SizedBox(height=15),
-
             Row(
                 children=[
-                    Button(text="启动自动写入", type="primary",
-                           on_click=lambda: start_auto_write()),
+                    Button(text="启动自动写入", type="primary", on_click=lambda: start_auto_write()),
                     SizedBox(width=8),
-                    Button(text="停止自动写入", type="warning",
-                           on_click=lambda: stop_auto_write()),
+                    Button(text="停止自动写入", type="warning", on_click=lambda: stop_auto_write()),
                     SizedBox(width=20),
-                    Button(text="清空", type="danger", 
-                           on_click=lambda: clear_console()),
+                    Button(text="清空", type="danger", on_click=lambda: clear_console()),
                     SizedBox(width=8),
-                    Button(text="滚到底部", type="info", 
-                           on_click=lambda: scroll_to_end()),
+                    Button(text="滚到底部", type="info", on_click=lambda: scroll_to_end()),
                 ]
             ),
             SizedBox(height=15),
-
             Divider(),
             SizedBox(height=12),
-
             Text(text="手动写入日志（不同格式）", font_size=14, bold=True),
             SizedBox(height=8),
-
             Row(
                 children=[
-                    Button(text="SUCCESS", type="success",
-                           on_click=lambda: write_success_log()),
+                    Button(text="SUCCESS", type="success", on_click=lambda: write_success_log()),
                     SizedBox(width=6),
-                    Button(text="WARNING", type="warning", 
-                           on_click=lambda: write_warning_log()),
+                    Button(text="WARNING", type="warning", on_click=lambda: write_warning_log()),
                     SizedBox(width=6),
-                    Button(text="ERROR", type="danger", 
-                           on_click=lambda: write_error_log()),
+                    Button(text="ERROR", type="danger", on_click=lambda: write_error_log()),
                     SizedBox(width=6),
-                    Button(text="INFO", type="info",
-                           on_click=lambda: write_info_log()),
+                    Button(text="INFO", type="info", on_click=lambda: write_info_log()),
                     SizedBox(width=6),
-                    Button(text="PRIMARY", type="primary",
-                           on_click=lambda: write_primary_log()),
+                    Button(text="PRIMARY", type="primary", on_click=lambda: write_primary_log()),
                     SizedBox(width=6),
-                    Button(text="自定义颜色", type="default",
-                           on_click=lambda: write_custom_color_log()),
+                    Button(text="自定义颜色", type="default", on_click=lambda: write_custom_color_log()),
                 ]
             ),
             SizedBox(height=10),
-
             Row(
                 children=[
-                    Button(text="批量写入多条日志", type="primary", 
-                           on_click=lambda: write_mixed_batch()),
+                    Button(text="批量写入多条日志", type="primary", on_click=lambda: write_mixed_batch()),
                 ]
             ),
         ],
@@ -166,8 +150,11 @@ def create_demo_window():
                 height=400,
             ),
             SizedBox(height=10),
-            Text(text="提示：鼠标选择文字后 Ctrl+C 可复制 | 点击/选择/滚动可暂停自动滚动 | 滚到底部恢复自动跟踪",
-                 type="info", font_size=12),
+            Text(
+                text="提示：鼠标选择文字后 Ctrl+C 可复制 | 点击/选择/滚动可暂停自动滚动 | 滚到底部恢复自动跟踪",
+                type="info",
+                font_size=12,
+            ),
         ],
         spacing=0,
         padding=20,

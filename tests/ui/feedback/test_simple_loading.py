@@ -5,7 +5,6 @@ from tiny_gui.ui.feedback.simple_loading import SimpleLoading, DotLoading
 
 
 class TestSimpleLoading:
-
     def test_default(self):
         sl = SimpleLoading()
         assert sl.DEFAULT_SIZE == 16
@@ -64,7 +63,6 @@ class TestSimpleLoading:
 
 
 class TestDotLoading:
-
     def test_default(self):
         dl = DotLoading()
         assert dl.DEFAULT_SIZE == 48
@@ -129,7 +127,7 @@ class TestDotLoading:
         dl = DotLoading(dot_count=4)
         assert len(dl._phases) == 4
         for i in range(1, 4):
-            assert dl._phases[i] > dl._phases[i-1]
+            assert dl._phases[i] > dl._phases[i - 1]
 
     def test_on_animation_frame_updates_state(self):
         """on_animation_frame 更新动画状态（不再调用 request_repaint，由 AnimationManager 统一驱动重绘）"""

@@ -11,9 +11,20 @@
 """
 
 from tiny_gui.ui import (
-    Window, Column, Row, Text, Button, SizedBox,
-    Container, Expanded, Spacer, Divider, ListView,
-    MediaQuery, MediaQueryData, LayoutBuilder,
+    Window,
+    Column,
+    Row,
+    Text,
+    Button,
+    SizedBox,
+    Container,
+    Expanded,
+    Spacer,
+    Divider,
+    ListView,
+    MediaQuery,
+    MediaQueryData,
+    LayoutBuilder,
 )
 from tiny_gui.core import create_signal
 
@@ -36,8 +47,11 @@ def create_demo_window():
 
     # ===== 区域1: 尺寸信息面板 =====
     info_panel = Container(
-        padding=15, color="#F0F9EB", border_radius=8,
-        border_color="#E1F3D8", border_width=1,
+        padding=15,
+        color="#F0F9EB",
+        border_radius=8,
+        border_color="#E1F3D8",
+        border_width=1,
         child=Column(
             children=[
                 Text(text="窗口尺寸信息", font_size=16, bold=True),
@@ -72,7 +86,7 @@ def create_demo_window():
     def build_responsive_layout(constraints):
         """根据约束宽度切换布局"""
         w = constraints.max_width
-        if w == float('inf'):
+        if w == float("inf"):
             w = 800
 
         if w >= 768:
@@ -81,8 +95,12 @@ def create_demo_window():
                 children=[
                     Expanded(
                         child=Container(
-                            height=120, padding=15, color="#ECF5FF", border_radius=8,
-                            border_color="#B3D8FF", border_width=1,
+                            height=120,
+                            padding=15,
+                            color="#ECF5FF",
+                            border_radius=8,
+                            border_color="#B3D8FF",
+                            border_width=1,
                             child=Column(
                                 children=[
                                     Text(text="桌面布局", font_size=16, bold=True, type="primary"),
@@ -98,8 +116,12 @@ def create_demo_window():
                     SizedBox(width=10),
                     Expanded(
                         child=Container(
-                            height=120, padding=15, color="#F0F9EB", border_radius=8,
-                            border_color="#C2E7B0", border_width=1,
+                            height=120,
+                            padding=15,
+                            color="#F0F9EB",
+                            border_radius=8,
+                            border_color="#C2E7B0",
+                            border_width=1,
                             child=Column(
                                 children=[
                                     Text(text="LayoutBuilder", font_size=16, bold=True, type="success"),
@@ -115,8 +137,12 @@ def create_demo_window():
                     SizedBox(width=10),
                     Expanded(
                         child=Container(
-                            height=120, padding=15, color="#FDF6EC", border_radius=8,
-                            border_color="#F5DAB1", border_width=1,
+                            height=120,
+                            padding=15,
+                            color="#FDF6EC",
+                            border_radius=8,
+                            border_color="#F5DAB1",
+                            border_width=1,
                             child=Column(
                                 children=[
                                     Text(text="响应式", font_size=16, bold=True, type="warning"),
@@ -139,8 +165,12 @@ def create_demo_window():
                         children=[
                             Expanded(
                                 child=Container(
-                                    height=100, padding=15, color="#ECF5FF", border_radius=8,
-                                    border_color="#B3D8FF", border_width=1,
+                                    height=100,
+                                    padding=15,
+                                    color="#ECF5FF",
+                                    border_radius=8,
+                                    border_color="#B3D8FF",
+                                    border_width=1,
                                     child=Column(
                                         children=[
                                             Text(text="平板布局", font_size=16, bold=True, type="primary"),
@@ -154,8 +184,12 @@ def create_demo_window():
                             SizedBox(width=10),
                             Expanded(
                                 child=Container(
-                                    height=100, padding=15, color="#F0F9EB", border_radius=8,
-                                    border_color="#C2E7B0", border_width=1,
+                                    height=100,
+                                    padding=15,
+                                    color="#F0F9EB",
+                                    border_radius=8,
+                                    border_color="#C2E7B0",
+                                    border_width=1,
                                     child=Column(
                                         children=[
                                             Text(text="LayoutBuilder", font_size=16, bold=True, type="success"),
@@ -170,8 +204,12 @@ def create_demo_window():
                     ),
                     SizedBox(height=10),
                     Container(
-                        height=80, padding=15, color="#FDF6EC", border_radius=8,
-                        border_color="#F5DAB1", border_width=1,
+                        height=80,
+                        padding=15,
+                        color="#FDF6EC",
+                        border_radius=8,
+                        border_color="#F5DAB1",
+                        border_width=1,
                         child=Text(text="第三列独占一行", font_size=14, bold=True, type="warning"),
                     ),
                 ],
@@ -182,8 +220,12 @@ def create_demo_window():
             return Column(
                 children=[
                     Container(
-                        height=80, padding=15, color="#ECF5FF", border_radius=8,
-                        border_color="#B3D8FF", border_width=1,
+                        height=80,
+                        padding=15,
+                        color="#ECF5FF",
+                        border_radius=8,
+                        border_color="#B3D8FF",
+                        border_width=1,
                         child=Column(
                             children=[
                                 Text(text="手机布局", font_size=16, bold=True, type="primary"),
@@ -195,14 +237,22 @@ def create_demo_window():
                     ),
                     SizedBox(height=10),
                     Container(
-                        height=80, padding=15, color="#F0F9EB", border_radius=8,
-                        border_color="#C2E7B0", border_width=1,
+                        height=80,
+                        padding=15,
+                        color="#F0F9EB",
+                        border_radius=8,
+                        border_color="#C2E7B0",
+                        border_width=1,
                         child=Text(text="每列独占一行", font_size=14, bold=True, type="success"),
                     ),
                     SizedBox(height=10),
                     Container(
-                        height=80, padding=15, color="#FDF6EC", border_radius=8,
-                        border_color="#F5DAB1", border_width=1,
+                        height=80,
+                        padding=15,
+                        color="#FDF6EC",
+                        border_radius=8,
+                        border_color="#F5DAB1",
+                        border_width=1,
                         child=Text(text="拖拽窗口观察变化", font_size=14, bold=True, type="warning"),
                     ),
                 ],
@@ -239,8 +289,11 @@ def create_demo_window():
             Row(
                 children=[
                     Container(
-                        padding=8, color="#FDF6EC", border_radius=4,
-                        border_color="#FAECD8", border_width=1,
+                        padding=8,
+                        color="#FDF6EC",
+                        border_radius=4,
+                        border_color="#FAECD8",
+                        border_width=1,
                         child=Row(
                             children=[
                                 Text(text="设备类型：", font_size=13),
@@ -250,8 +303,11 @@ def create_demo_window():
                     ),
                     SizedBox(width=15),
                     Container(
-                        padding=8, color="#FEF0F0", border_radius=4,
-                        border_color="#FDE2E2", border_width=1,
+                        padding=8,
+                        color="#FEF0F0",
+                        border_radius=4,
+                        border_color="#FDE2E2",
+                        border_width=1,
                         child=Text(text="拖拽窗口 → 自动更新", font_size=13, type="danger"),
                     ),
                 ],
@@ -266,57 +322,65 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="拖拽窗口边缘观察布局自动切换", type="info", font_size=14),
             SizedBox(height=30),
-
             Text(text="1  窗口尺寸信息 (on_resize)", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="Window(on_resize=callback) 窗口尺寸变化时触发回调", type="info", font_size=12),
             SizedBox(height=15),
             info_panel,
             SizedBox(height=30),
-
             Text(text="2  LayoutBuilder 响应式布局", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="根据约束宽度自动切换：桌面(3列) → 平板(2列) → 手机(1列)", type="info", font_size=12),
             SizedBox(height=15),
             LayoutBuilder(builder=build_responsive_layout),
             SizedBox(height=30),
-
             Text(text="3  MediaQuery 上下文查询", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="组件通过 MediaQuery.of() 获取尺寸信息，通过 on_window_resize 感知变化", type="info", font_size=12),
+            Text(
+                text="组件通过 MediaQuery.of() 获取尺寸信息，通过 on_window_resize 感知变化", type="info", font_size=12
+            ),
             SizedBox(height=15),
             media_query_panel,
             SizedBox(height=30),
-
             Text(text="4  断点参考", font_size=18, bold=True),
             SizedBox(height=10),
             Container(
-                padding=12, color="#F5F7FA", border_radius=8,
+                padding=12,
+                color="#F5F7FA",
+                border_radius=8,
                 child=Column(
                     children=[
-                        Row(children=[
-                            Container(width=16, height=16, color="#F56C6C", border_radius=2),
-                            SizedBox(width=8),
-                            Text(text="xs  < 768px   Mobile", font_size=13),
-                        ]),
+                        Row(
+                            children=[
+                                Container(width=16, height=16, color="#F56C6C", border_radius=2),
+                                SizedBox(width=8),
+                                Text(text="xs  < 768px   Mobile", font_size=13),
+                            ]
+                        ),
                         SizedBox(height=6),
-                        Row(children=[
-                            Container(width=16, height=16, color="#E6A23C", border_radius=2),
-                            SizedBox(width=8),
-                            Text(text="sm  768~992px  Tablet Portrait", font_size=13),
-                        ]),
+                        Row(
+                            children=[
+                                Container(width=16, height=16, color="#E6A23C", border_radius=2),
+                                SizedBox(width=8),
+                                Text(text="sm  768~992px  Tablet Portrait", font_size=13),
+                            ]
+                        ),
                         SizedBox(height=6),
-                        Row(children=[
-                            Container(width=16, height=16, color="#409EFF", border_radius=2),
-                            SizedBox(width=8),
-                            Text(text="md  992~1200px Desktop", font_size=13),
-                        ]),
+                        Row(
+                            children=[
+                                Container(width=16, height=16, color="#409EFF", border_radius=2),
+                                SizedBox(width=8),
+                                Text(text="md  992~1200px Desktop", font_size=13),
+                            ]
+                        ),
                         SizedBox(height=6),
-                        Row(children=[
-                            Container(width=16, height=16, color="#67C23A", border_radius=2),
-                            SizedBox(width=8),
-                            Text(text="lg/xl  >= 1200px  Large Desktop", font_size=13),
-                        ]),
+                        Row(
+                            children=[
+                                Container(width=16, height=16, color="#67C23A", border_radius=2),
+                                SizedBox(width=8),
+                                Text(text="lg/xl  >= 1200px  Large Desktop", font_size=13),
+                            ]
+                        ),
                     ],
                     spacing=0,
                 ),

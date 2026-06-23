@@ -1,16 +1,21 @@
 from tiny_gui.ui import Component, BoxConstraints, Text
 from tiny_gui.ui.display.virtual_table import TableColumn, VirtualTable
 from tiny_gui.ui.enums import (
-    TableColumnAlign, TableCellType, TableWidthMode, TableSelectMode,
+    TableColumnAlign,
+    TableCellType,
+    TableWidthMode,
+    TableSelectMode,
 )
 from ._spy_context import SpyContext
 from tiny_gui.platform.events import (
-    MouseEvent, MouseEventType, EventType, KeyEvent,
+    MouseEvent,
+    MouseEventType,
+    EventType,
+    KeyEvent,
 )
 
 
 class TestTableColumn:
-
     def test_default(self):
         col = TableColumn(key="name", title="名称")
         assert col.key == "name"
@@ -50,9 +55,7 @@ class TestTableColumn:
         assert col.cell_format is fmt
 
 
-
 class TestVirtualTable:
-
     def _make_table(self, **kwargs):
         columns = [
             TableColumn(key="id", title="ID", width=60),
@@ -128,40 +131,40 @@ class TestVirtualTable:
         assert t.sort_state == []
         t._toggle_sort("score")
         assert len(t.sort_state) == 1
-        assert t.sort_state[0]['field'] == 'score'
-        assert t.sort_state[0]['order'] == 'asc'
+        assert t.sort_state[0]["field"] == "score"
+        assert t.sort_state[0]["order"] == "asc"
 
     def test_sort_three_state(self):
         t = self._make_table()
         t._toggle_sort("score")  # asc
-        assert t.sort_state[0]['order'] == 'asc'
+        assert t.sort_state[0]["order"] == "asc"
         t._toggle_sort("score")  # desc
-        assert t.sort_state[0]['order'] == 'desc'
+        assert t.sort_state[0]["order"] == "desc"
         t._toggle_sort("score")  # cancel
         assert t.sort_state == []
 
     def test_multiple_sort(self):
         t = self._make_table(multiple_sort=True)
         t._toggle_sort("score")  # asc
-        t._toggle_sort("name")   # asc
+        t._toggle_sort("name")  # asc
         assert len(t.sort_state) == 2
 
     def test_pagination(self):
-        t = self._make_table(pagination={'per_page_count': 2, 'current_page': 1})
+        t = self._make_table(pagination={"per_page_count": 2, "current_page": 1})
         assert t.pagination is not None
-        assert t.pagination['per_page_count'] == 2
+        assert t.pagination["per_page_count"] == 2
         assert t.get_page_count() == 2  # 3 rows / 2 per page = 2 pages
 
     def test_go_to_page(self):
-        t = self._make_table(pagination={'per_page_count': 2, 'current_page': 1})
+        t = self._make_table(pagination={"per_page_count": 2, "current_page": 1})
         t.layout(BoxConstraints(0, 500, 0, 500))
         t.go_to_page(2)
-        assert t.pagination['current_page'] == 2
+        assert t.pagination["current_page"] == 2
 
     def test_update_pagination(self):
-        t = self._make_table(pagination={'per_page_count': 2, 'current_page': 1})
-        t.update_pagination({'current_page': 2})
-        assert t.pagination['current_page'] == 2
+        t = self._make_table(pagination={"per_page_count": 2, "current_page": 1})
+        t.update_pagination({"current_page": 2})
+        assert t.pagination["current_page"] == 2
 
     def test_scroll_to_cell(self):
         t = self._make_table()
@@ -206,14 +209,14 @@ class TestVirtualTable:
         """records 属性等同于 data"""
         t = self._make_table()
         assert len(t.records) == 3
-        assert t.records[0]['name'] == '张三'
+        assert t.records[0]["name"] == "张三"
 
     def test_set_records(self):
         """set_records 替换全部数据"""
         t = self._make_table()
-        t.set_records([{'id': '9', 'name': '新', 'score': '100'}])
+        t.set_records([{"id": "9", "name": "新", "score": "100"}])
         assert len(t.records) == 1
-        assert t.records[0]['name'] == '新'
+        assert t.records[0]["name"] == "新"
 
     def test_clear(self):
         """clear 清空所有数据"""
@@ -225,73 +228,73 @@ class TestVirtualTable:
     def test_append_records(self):
         """append_records 追加数据到末尾"""
         t = self._make_table()
-        t.append_records([{'id': '4', 'name': '赵六', 'score': '88'}])
+        t.append_records([{"id": "4", "name": "赵六", "score": "88"}])
         assert len(t.records) == 4
-        assert t.records[-1]['name'] == '赵六'
+        assert t.records[-1]["name"] == "赵六"
 
     def test_append_single_record(self):
         """append_records 支持单条字典"""
         t = self._make_table()
-        t.append_records({'id': '4', 'name': '赵六', 'score': '88'})
+        t.append_records({"id": "4", "name": "赵六", "score": "88"})
         assert len(t.records) == 4
 
     def test_insert_record(self):
         """insert_record 在指定位置插入"""
         t = self._make_table()
-        t.insert_record(1, {'id': '4', 'name': '插入', 'score': '50'})
+        t.insert_record(1, {"id": "4", "name": "插入", "score": "50"})
         assert len(t.records) == 4
-        assert t.records[1]['name'] == '插入'
+        assert t.records[1]["name"] == "插入"
 
     def test_delete_records_by_key(self):
         """delete_records 按 row_key 删除"""
-        t = self._make_table(row_key='id')
-        t.delete_records(['1', '3'])
+        t = self._make_table(row_key="id")
+        t.delete_records(["1", "3"])
         assert len(t.records) == 1
-        assert t.records[0]['id'] == '2'
+        assert t.records[0]["id"] == "2"
 
     def test_delete_records_single_key(self):
         """delete_records 支持单个 key"""
-        t = self._make_table(row_key='id')
-        t.delete_records('2')
+        t = self._make_table(row_key="id")
+        t.delete_records("2")
         assert len(t.records) == 2
 
     def test_update_record(self):
         """update_record 更新指定 key 的记录"""
-        t = self._make_table(row_key='id')
-        t.update_record('2', {'name': '更新后'})
-        assert t.records[1]['name'] == '更新后'
+        t = self._make_table(row_key="id")
+        t.update_record("2", {"name": "更新后"})
+        assert t.records[1]["name"] == "更新后"
 
     def test_get_record_by_key(self):
         """get_record_by_key 获取指定 key 的记录"""
-        t = self._make_table(row_key='id')
-        record = t.get_record_by_key('2')
+        t = self._make_table(row_key="id")
+        record = t.get_record_by_key("2")
         assert record is not None
-        assert record['name'] == '李四'
+        assert record["name"] == "李四"
 
     def test_get_record_by_key_not_found(self):
         """get_record_by_key 未找到返回 None"""
-        t = self._make_table(row_key='id')
-        assert t.get_record_by_key('999') is None
+        t = self._make_table(row_key="id")
+        assert t.get_record_by_key("999") is None
 
     def test_get_select_records(self):
         """get_select_records 获取选中记录"""
-        t = self._make_table(row_key='id', select_mode=TableSelectMode.MULTI_ROW)
+        t = self._make_table(row_key="id", select_mode=TableSelectMode.MULTI_ROW)
         t.layout(BoxConstraints(0, 500, 0, 500))
         t.select_cell(0, 0)
         t.select_cell(2, 0)
         records = t.get_select_records()
         assert len(records) == 2
-        ids = [r['id'] for r in records]
-        assert '1' in ids
-        assert '3' in ids
+        ids = [r["id"] for r in records]
+        assert "1" in ids
+        assert "3" in ids
 
     def test_get_select_keys(self):
         """get_select_keys 获取选中键"""
-        t = self._make_table(row_key='id', select_mode=TableSelectMode.MULTI_ROW)
+        t = self._make_table(row_key="id", select_mode=TableSelectMode.MULTI_ROW)
         t.layout(BoxConstraints(0, 500, 0, 500))
         t.select_cell(0, 0)
         keys = t.get_select_keys()
-        assert '1' in keys
+        assert "1" in keys
 
     def test_row_key_index_mode(self):
         """row_key 为空时使用索引作为 key"""
@@ -299,14 +302,14 @@ class TestVirtualTable:
         # 索引 0 对应 key 0
         record = t.get_record_by_key(0)
         assert record is not None
-        assert record['name'] == '张三'
+        assert record["name"] == "张三"
 
     def test_delete_records_index_mode(self):
         """row_key 为空时按索引删除"""
         t = self._make_table()  # row_key 默认为空
         t.delete_records([0])  # 删除索引 0
         assert len(t.records) == 2
-        assert t.records[0]['name'] == '李四'
+        assert t.records[0]["name"] == "李四"
 
     def test_default_column_width(self):
         """default_column_width 属性"""
@@ -317,9 +320,9 @@ class TestVirtualTable:
 
     def test_empty_tip(self):
         """empty_tip 属性"""
-        t = self._make_table(empty_tip={'text': '无数据', 'icon': 'X'})
+        t = self._make_table(empty_tip={"text": "无数据", "icon": "X"})
         assert t.empty_tip is not None
-        assert t.empty_tip['text'] == '无数据'
+        assert t.empty_tip["text"] == "无数据"
 
     def test_tooltip_enabled(self):
         """tooltip_enabled 属性"""
@@ -330,31 +333,31 @@ class TestVirtualTable:
 
     def test_row_key_property(self):
         """row_key 属性"""
-        t = self._make_table(row_key='id')
-        assert t.row_key == 'id'
-        t.row_key = 'name'
-        assert t.row_key == 'name'
+        t = self._make_table(row_key="id")
+        assert t.row_key == "id"
+        t.row_key = "name"
+        assert t.row_key == "name"
 
     def test_delete_updates_selection(self):
         """删除记录后更新选中状态"""
-        t = self._make_table(row_key='id', select_mode=TableSelectMode.MULTI_ROW)
+        t = self._make_table(row_key="id", select_mode=TableSelectMode.MULTI_ROW)
         t.layout(BoxConstraints(0, 500, 0, 500))
         t.select_cell(0, 0)  # 选中 id='1'
         t.select_cell(1, 0)  # 选中 id='2'
         assert len(t.get_select_keys()) == 2
         # 删除 id='1'
-        t.delete_records(['1'])
+        t.delete_records(["1"])
         # id='2' 应该仍然被选中
         keys = t.get_select_keys()
-        assert '2' in keys
-        assert '1' not in keys
+        assert "2" in keys
+        assert "1" not in keys
 
     # ===== 水平虚拟滚动测试 =====
 
     def test_h_scroll(self):
         """水平虚拟滚动"""
-        columns = [TableColumn(key=f'c{i}', title=f'Col{i}', width=100) for i in range(20)]
-        t = VirtualTable(columns=columns, records=[{f'c{i}': f'v{i}' for i in range(20)}])
+        columns = [TableColumn(key=f"c{i}", title=f"Col{i}", width=100) for i in range(20)]
+        t = VirtualTable(columns=columns, records=[{f"c{i}": f"v{i}" for i in range(20)}])
         t.layout(BoxConstraints(0, 500, 0, 500))
         # 20 列 * 100 = 2000, 视口 500, 应该有水平滚动
         assert t._h_max_scroll > 0
@@ -406,23 +409,25 @@ class TestVirtualTable:
 
     def test_conditional_format_config(self):
         """条件格式化配置"""
-        col = TableColumn(key="score", title="分数",
-                          conditional_format={'type': 'data_bar', 'min': 0, 'max': 100})
-        assert col.conditional_format['type'] == 'data_bar'
-        assert col.conditional_format['min'] == 0
+        col = TableColumn(key="score", title="分数", conditional_format={"type": "data_bar", "min": 0, "max": 100})
+        assert col.conditional_format["type"] == "data_bar"
+        assert col.conditional_format["min"] == 0
 
     def test_conditional_format_render(self):
         """条件格式化渲染不报错"""
-        col = TableColumn(key="score", title="分数", width=100,
-                          conditional_format={'type': 'data_bar', 'min': 0, 'max': 100})
-        t = VirtualTable(columns=[col], records=[{'score': 85}])
+        col = TableColumn(
+            key="score", title="分数", width=100, conditional_format={"type": "data_bar", "min": 0, "max": 100}
+        )
+        t = VirtualTable(columns=[col], records=[{"score": 85}])
         t.layout(BoxConstraints(0, 500, 0, 500))
         # 验证条件格式化方法可被调用
         from tiny_gui.core import Rect, Color, Font
+
         # 创建一个简单的 mock context
         class MockCtx:
             def __getattr__(self, name):
                 return lambda *a, **k: None
+
         ctx = MockCtx()
         try:
             t.render(ctx)
@@ -433,18 +438,19 @@ class TestVirtualTable:
 
     def test_summary_config(self):
         """表尾汇总配置"""
-        t = self._make_table(summary={'height': 40, 'auto_sum': True})
-        assert t._summary_config['auto_sum'] is True
+        t = self._make_table(summary={"height": 40, "auto_sum": True})
+        assert t._summary_config["auto_sum"] is True
         assert t._summary_height == 40
 
     def test_summary_render(self):
         """表尾汇总渲染不报错"""
-        t = self._make_table(summary={'height': 40, 'auto_sum': True,
-                                       'cells': {'name': {'text': '合计'}}})
+        t = self._make_table(summary={"height": 40, "auto_sum": True, "cells": {"name": {"text": "合计"}}})
         t.layout(BoxConstraints(0, 500, 0, 500))
+
         class MockCtx:
             def __getattr__(self, name):
                 return lambda *a, **k: None
+
         ctx = MockCtx()
         try:
             t.render(ctx)
@@ -456,25 +462,27 @@ class TestVirtualTable:
     def test_header_groups(self):
         """多级表头配置"""
         columns = [
-            TableColumn(key='id', title='ID', width=70),
-            TableColumn(key='name', title='姓名', width=80),
-            TableColumn(key='chinese', title='语文', width=70),
-            TableColumn(key='math', title='数学', width=70),
+            TableColumn(key="id", title="ID", width=70),
+            TableColumn(key="name", title="姓名", width=80),
+            TableColumn(key="chinese", title="语文", width=70),
+            TableColumn(key="math", title="数学", width=70),
         ]
         header_groups = [
-            {'title': '基本信息', 'cols': ['id', 'name']},
-            {'title': '成绩', 'cols': ['chinese', 'math']},
+            {"title": "基本信息", "cols": ["id", "name"]},
+            {"title": "成绩", "cols": ["chinese", "math"]},
         ]
-        t = VirtualTable(columns=columns, records=[{'id': 1, 'name': 'A', 'chinese': 90, 'math': 85}],
-                         header_groups=header_groups, header_height=80)
+        t = VirtualTable(
+            columns=columns,
+            records=[{"id": 1, "name": "A", "chinese": 90, "math": 85}],
+            header_groups=header_groups,
+            header_height=80,
+        )
         assert t._header_groups == header_groups
         assert t._header_levels == 1
 
     def test_header_groups_nested(self):
         """嵌套多级表头层级计算"""
-        header_groups = [
-            {'title': '一级', 'groups': [{'title': '二级', 'cols': ['a', 'b']}]}
-        ]
+        header_groups = [{"title": "一级", "groups": [{"title": "二级", "cols": ["a", "b"]}]}]
         t = self._make_table(header_groups=header_groups)
         assert t._header_levels == 2
 
@@ -484,13 +492,13 @@ class TestVirtualTable:
         """密度切换"""
         t = self._make_table()
         original_row_h = t._row_height
-        t.set_density('compact')
+        t.set_density("compact")
         assert t._row_height == 28
         assert t._header_height == 32
-        t.set_density('spacious')
+        t.set_density("spacious")
         assert t._row_height == 56
         assert t._header_height == 60
-        t.set_density('comfortable')
+        t.set_density("comfortable")
         assert t._row_height == 40
         assert t._header_height == 44
 
@@ -498,7 +506,7 @@ class TestVirtualTable:
         """无效密度不改变"""
         t = self._make_table()
         original = t._row_height
-        t.set_density('invalid')
+        t.set_density("invalid")
         assert t._row_height == original
 
     # ===== 列宽持久化测试 =====
@@ -508,28 +516,28 @@ class TestVirtualTable:
         t = self._make_table()
         t.layout(BoxConstraints(0, 500, 0, 500))
         widths = t.get_column_widths()
-        assert 'id' in widths
-        assert 'name' in widths
+        assert "id" in widths
+        assert "name" in widths
         # 设置列宽
-        t.set_column_widths({'id': 200})
+        t.set_column_widths({"id": 200})
         widths2 = t.get_column_widths()
-        assert widths2['id'] == 200
+        assert widths2["id"] == 200
         # 重置
         t.reset_column_widths()
         widths3 = t.get_column_widths()
-        assert widths3['id'] == 60
+        assert widths3["id"] == 60
 
     def test_column_order_persistence(self):
         """列顺序持久化"""
         t = self._make_table()
         original_order = t.get_column_order()
-        assert original_order == ['id', 'name', 'score']
+        assert original_order == ["id", "name", "score"]
         # 改变顺序
-        t.set_column_order(['score', 'name', 'id'])
-        assert t.get_column_order() == ['score', 'name', 'id']
+        t.set_column_order(["score", "name", "id"])
+        assert t.get_column_order() == ["score", "name", "id"]
         # 恢复
         t.set_column_order(original_order)
-        assert t.get_column_order() == ['id', 'name', 'score']
+        assert t.get_column_order() == ["id", "name", "score"]
 
     # ===== 列可见性测试 =====
 
@@ -538,9 +546,9 @@ class TestVirtualTable:
         t = self._make_table()
         t.layout(BoxConstraints(0, 500, 0, 500))
         assert t._columns[0].visible is True
-        t.set_column_visible('id', False)
+        t.set_column_visible("id", False)
         assert t._columns[0].visible is False
-        t.set_column_visible('id', True)
+        t.set_column_visible("id", True)
         assert t._columns[0].visible is True
 
 
@@ -548,10 +556,7 @@ class TestVirtualTableRender:
     """渲染输出正确性测试（TODO #29）"""
 
     def _make_table(self, rows=20, cols=5, width=400, height=300, **kwargs):
-        columns = [
-            TableColumn(key=f"c{i}", title=f"列{i}", width=80)
-            for i in range(cols)
-        ]
+        columns = [TableColumn(key=f"c{i}", title=f"列{i}", width=80) for i in range(cols)]
         data = [{f"c{i}": f"r{j}c{i}" for i in range(cols)} for j in range(rows)]
         t = VirtualTable(columns=columns, records=data, **kwargs)
         t.layout(BoxConstraints.tight(width, height))
@@ -563,7 +568,7 @@ class TestVirtualTableRender:
         ctx = SpyContext()
         t.render(ctx)
         # 表头 3 + 数据行可见数（约 (300-header)/row_height × 3）
-        text_count = ctx.method_count('draw_text')
+        text_count = ctx.method_count("draw_text")
         # 1000 行全渲染会 > 1000，可见应远小于此
         assert text_count < 200, f"draw_text 次数 {text_count} 过多，未启用虚拟化"
         # 至少包含表头与部分数据
@@ -587,7 +592,7 @@ class TestVirtualTableRender:
         t._h_scroll_offset = 0
         ctx = SpyContext()
         t.render(ctx)
-        text_count = ctx.method_count('draw_text')
+        text_count = ctx.method_count("draw_text")
         # 50 列 × 20 行 = 1000 + 表头 50，全渲染会 > 1000
         # 可见列约 5-7（含 overscan），可见行约 10-15
         assert text_count < 200, f"draw_text 次数 {text_count} 过多，水平虚拟化未生效"
@@ -605,8 +610,8 @@ class TestVirtualTableRender:
         t.render(ctx2)
         texts_after = set(ctx2.texts())
         # 滚动后可见行内容应不同（排除表头）
-        data_before = {t for t in texts_before if t.startswith('r')}
-        data_after = {t for t in texts_after if t.startswith('r')}
+        data_before = {t for t in texts_before if t.startswith("r")}
+        data_after = {t for t in texts_after if t.startswith("r")}
         assert data_before != data_after, "滚动后可见数据未变化"
 
     def test_render_uses_clip_rect(self):
@@ -614,9 +619,9 @@ class TestVirtualTableRender:
         t = self._make_table(rows=10, cols=3, width=400, height=300)
         ctx = SpyContext()
         t.render(ctx)
-        assert ctx.method_count('clip_rect') >= 1, "未使用 clip_rect"
-        assert ctx.method_count('save_clip') >= 1, "未使用 save_clip"
-        assert ctx.method_count('restore_clip') >= 1, "未使用 restore_clip"
+        assert ctx.method_count("clip_rect") >= 1, "未使用 clip_rect"
+        assert ctx.method_count("save_clip") >= 1, "未使用 save_clip"
+        assert ctx.method_count("restore_clip") >= 1, "未使用 restore_clip"
 
     def test_render_empty_data_shows_tip(self):
         """空数据时应渲染提示文本"""
@@ -626,7 +631,7 @@ class TestVirtualTableRender:
         ctx = SpyContext()
         t.render(ctx)
         # 应有 draw_text 调用（提示或表头）
-        assert ctx.method_count('draw_text') >= 1
+        assert ctx.method_count("draw_text") >= 1
 
 
 class TestVirtualTableCustomSort:
@@ -636,8 +641,7 @@ class TestVirtualTableCustomSort:
         """sortable 为 callable 时按其返回值排序"""
         cols = [
             TableColumn(key="name", title="Name"),
-            TableColumn(key="score", title="Score",
-                        sortable=lambda row: row['score']),
+            TableColumn(key="score", title="Score", sortable=lambda row: row["score"]),
         ]
         records = [
             {"name": "A", "score": 3},
@@ -645,15 +649,14 @@ class TestVirtualTableCustomSort:
             {"name": "C", "score": 2},
         ]
         t = VirtualTable(columns=cols, records=records)
-        t._toggle_sort('score')  # asc
-        assert t._get_row_data(0)['name'] == 'B'  # score=1 最小
-        assert t._get_row_data(2)['name'] == 'A'  # score=3 最大
+        t._toggle_sort("score")  # asc
+        assert t._get_row_data(0)["name"] == "B"  # score=1 最小
+        assert t._get_row_data(2)["name"] == "A"  # score=3 最大
 
     def test_custom_sort_function_desc(self):
         cols = [
             TableColumn(key="name", title="Name"),
-            TableColumn(key="score", title="Score",
-                        sortable=lambda row: row['score']),
+            TableColumn(key="score", title="Score", sortable=lambda row: row["score"]),
         ]
         records = [
             {"name": "A", "score": 3},
@@ -661,10 +664,10 @@ class TestVirtualTableCustomSort:
             {"name": "C", "score": 2},
         ]
         t = VirtualTable(columns=cols, records=records)
-        t._toggle_sort('score')  # asc
-        t._toggle_sort('score')  # desc
-        assert t._get_row_data(0)['name'] == 'A'  # score=3 最大
-        assert t._get_row_data(2)['name'] == 'B'  # score=1 最小
+        t._toggle_sort("score")  # asc
+        t._toggle_sort("score")  # desc
+        assert t._get_row_data(0)["name"] == "A"  # score=3 最大
+        assert t._get_row_data(2)["name"] == "B"  # score=1 最小
 
     def test_default_sort_still_works(self):
         """sortable=True 仍按字段值排序"""
@@ -673,19 +676,19 @@ class TestVirtualTableCustomSort:
         ]
         records = [{"name": "C"}, {"name": "A"}, {"name": "B"}]
         t = VirtualTable(columns=cols, records=records)
-        t._toggle_sort('name')  # asc
-        assert t._get_row_data(0)['name'] == 'A'
-        assert t._get_row_data(2)['name'] == 'C'
+        t._toggle_sort("name")  # asc
+        assert t._get_row_data(0)["name"] == "A"
+        assert t._get_row_data(2)["name"] == "C"
 
     def test_sort_with_none_values(self):
         """None 值应排最后（不抛 TypeError）"""
         cols = [TableColumn(key="v", title="V", sortable=True)]
         records = [{"v": 3}, {"v": None}, {"v": 1}]
         t = VirtualTable(columns=cols, records=records)
-        t._toggle_sort('v')  # asc
+        t._toggle_sort("v")  # asc
         # None 应排最后
-        assert t._get_row_data(0)['v'] == 1
-        assert t._get_row_data(2)['v'] is None
+        assert t._get_row_data(0)["v"] == 1
+        assert t._get_row_data(2)["v"] is None
 
 
 class TestVirtualTableOverscan:
@@ -711,7 +714,7 @@ class TestVirtualTableOverscan:
         t.layout(BoxConstraints.tight(400, 300))
         ctx = SpyContext()
         t.render(ctx)
-        assert ctx.method_count('draw_text') >= 1
+        assert ctx.method_count("draw_text") >= 1
 
 
 class TestVirtualTableFrozenRowWarning:
@@ -720,6 +723,7 @@ class TestVirtualTableFrozenRowWarning:
     def test_frozen_row_count_silently_ignored(self):
         """frozen_row_count > 0 时应被置为 0 并发 warning"""
         import logging
+
         cols = [TableColumn(key="c", title="C", width=80)]
         records = [{"c": i} for i in range(5)]
         with self._assert_logs_warning():
@@ -733,9 +737,8 @@ class TestVirtualTableFrozenRowWarning:
 
         @contextlib.contextmanager
         def ctx():
-            logger = logging.getLogger('tiny_gui')
-            handler = logging.handlers.MemoryHandler(capacity=10) \
-                if hasattr(logging, 'handlers') else None
+            logger = logging.getLogger("tiny_gui")
+            handler = logging.handlers.MemoryHandler(capacity=10) if hasattr(logging, "handlers") else None
             records = []
 
             class _ListHandler(logging.Handler):
@@ -774,9 +777,9 @@ class TestVirtualTableExtras:
         """move_column 拖拽移动列"""
         t = self._make_table()
         t.move_column(0, 2)  # id 移到 score 后面
-        assert t._columns[0].key == 'name'
-        assert t._columns[1].key == 'score'
-        assert t._columns[2].key == 'id'
+        assert t._columns[0].key == "name"
+        assert t._columns[1].key == "score"
+        assert t._columns[2].key == "id"
 
     def test_move_column_invalid(self):
         """move_column 无效参数不改变"""
@@ -791,18 +794,18 @@ class TestVirtualTableExtras:
         """export_csv 导出 CSV"""
         t = self._make_table()
         csv = t.export_csv(include_header=True)
-        assert 'ID' in csv
-        assert '姓名' in csv
-        assert '张三' in csv
-        assert '李四' in csv
-        lines = csv.strip().split('\n')
+        assert "ID" in csv
+        assert "姓名" in csv
+        assert "张三" in csv
+        assert "李四" in csv
+        lines = csv.strip().split("\n")
         assert len(lines) == 4  # header + 3 rows
 
     def test_export_csv_no_header(self):
         """export_csv 不包含表头"""
         t = self._make_table()
         csv = t.export_csv(include_header=False)
-        lines = csv.strip().split('\n')
+        lines = csv.strip().split("\n")
         assert len(lines) == 3  # just 3 rows
 
     # ===== 编辑/撤销测试 =====
@@ -813,23 +816,25 @@ class TestVirtualTableExtras:
         t.layout(BoxConstraints(0, 500, 0, 500))
         original = t.get_cell_value(1, 0)  # col=1 (name), row=0 -> '张三'
         # 直接设置单元格值
-        t.set_cell_value(1, 0, '修改后')
-        assert t.get_cell_value(1, 0) == '修改后'
+        t.set_cell_value(1, 0, "修改后")
+        assert t.get_cell_value(1, 0) == "修改后"
         # 手动添加编辑历史（模拟编辑完成后的历史记录）
         row_key = t._get_row_key(0)
         col = t._columns[1]
-        t._edit_history.append({
-            'row_key': row_key,
-            'col_key': col.key,
-            'old_value': original,
-            'new_value': '修改后',
-        })
+        t._edit_history.append(
+            {
+                "row_key": row_key,
+                "col_key": col.key,
+                "old_value": original,
+                "new_value": "修改后",
+            }
+        )
         # 撤销
         t.undo_edit()
         assert t.get_cell_value(1, 0) == original
         # 重做
         t.redo_edit()
-        assert t.get_cell_value(1, 0) == '修改后'
+        assert t.get_cell_value(1, 0) == "修改后"
 
     # ===== 冻结列/行测试 =====
 
@@ -837,8 +842,11 @@ class TestVirtualTableExtras:
         """冻结列布局不报错"""
         t = self._make_table(frozen_col_count=1)
         t.layout(BoxConstraints(0, 500, 0, 500))
+
         class MockCtx:
-            def __getattr__(self, name): return lambda *a, **k: None
+            def __getattr__(self, name):
+                return lambda *a, **k: None
+
         ctx = MockCtx()
         try:
             t.render(ctx)
@@ -849,8 +857,11 @@ class TestVirtualTableExtras:
         """冻结行布局不报错"""
         t = self._make_table(frozen_row_count=1)
         t.layout(BoxConstraints(0, 500, 0, 500))
+
         class MockCtx:
-            def __getattr__(self, name): return lambda *a, **k: None
+            def __getattr__(self, name):
+                return lambda *a, **k: None
+
         ctx = MockCtx()
         try:
             t.render(ctx)
@@ -862,20 +873,17 @@ class TestVirtualTableEvents:
     """事件交互测试（TODO #30）"""
 
     def _make_table(self, rows=20, cols=3, width=400, height=300, **kwargs):
-        columns = [
-            TableColumn(key=f"c{i}", title=f"列{i}", width=100, sortable=True)
-            for i in range(cols)
-        ]
+        columns = [TableColumn(key=f"c{i}", title=f"列{i}", width=100, sortable=True) for i in range(cols)]
         data = [{f"c{i}": f"r{j}c{i}" for i in range(cols)} for j in range(rows)]
         t = VirtualTable(columns=columns, records=data, **kwargs)
         t.layout(BoxConstraints.tight(width, height))
         return t
 
-    def _make_mouse_event(self, x, y, button="left", click_count=1,
-                          wheel_delta=0, shift=False, ctrl=False):
+    def _make_mouse_event(self, x, y, button="left", click_count=1, wheel_delta=0, shift=False, ctrl=False):
         """构造鼠标事件 mock"""
-        mouse = MouseEvent(x=x, y=y, button=button, click_count=click_count,
-                           wheel_delta=wheel_delta, shift=shift, ctrl=ctrl)
+        mouse = MouseEvent(
+            x=x, y=y, button=button, click_count=click_count, wheel_delta=wheel_delta, shift=shift, ctrl=ctrl
+        )
         evt = MouseEventType(EventType.MOUSE_DOWN, mouse)
         return evt
 
@@ -886,7 +894,7 @@ class TestVirtualTableEvents:
         evt = self._make_mouse_event(x=50, y=22)
         t._handle_mouse_down(evt)
         assert len(t.sort_state) == 1, "点击表头应触发排序"
-        assert t.sort_state[0]['field'] == 'c0'
+        assert t.sort_state[0]["field"] == "c0"
 
     def test_mouse_down_on_row_selects_cell(self):
         """点击数据行应选中单元格（CELL 模式）"""
@@ -939,9 +947,13 @@ class TestVirtualTableEvents:
         t.select_cell(0, 0)
         # 确保 focused_cell 已设置
         t._focused_cell = (0, 0)
+
         class _KeyEvt:
             key = KeyEvent(40)  # ArrowDown
-            def stop_propagation(self): pass
+
+            def stop_propagation(self):
+                pass
+
         t._handle_key_down(_KeyEvt())
         # 导航更新 _focused_cell
         assert t._focused_cell[0] == 1, "Down 键应移动焦点到下一行"
@@ -949,9 +961,13 @@ class TestVirtualTableEvents:
     def test_key_down_escape_no_edit(self):
         """非编辑模式下 Esc 不应抛异常"""
         t = self._make_table()
+
         class _KeyEvt:
             key = KeyEvent(27)  # Escape
-            def stop_propagation(self): pass
+
+            def stop_propagation(self):
+                pass
+
         t._handle_key_down(_KeyEvt())
         assert t._editing_cell is None
 
@@ -970,13 +986,9 @@ class TestVirtualTableEditIntegration:
     """编辑器集成测试（TODO #31）"""
 
     def _make_editable_table(self, rows=5, cols=2):
-        columns = [
-            TableColumn(key=f"c{i}", title=f"列{i}", width=100)
-            for i in range(cols)
-        ]
+        columns = [TableColumn(key=f"c{i}", title=f"列{i}", width=100) for i in range(cols)]
         data = [{f"c{i}": f"v{j}{i}" for i in range(cols)} for j in range(rows)]
-        t = VirtualTable(columns=columns, records=data,
-                         select_mode=TableSelectMode.CELL)
+        t = VirtualTable(columns=columns, records=data, select_mode=TableSelectMode.CELL)
         t.layout(BoxConstraints.tight(400, 300))
         return t
 
@@ -986,7 +998,7 @@ class TestVirtualTableEditIntegration:
         try:
             t._start_editing(0, 0)
             if t._editing_cell is not None:
-                assert 'row' in t._editing_cell or 'col' in t._editing_cell
+                assert "row" in t._editing_cell or "col" in t._editing_cell
         except Exception:
             pass  # 某些列类型不可编辑，允许失败
 
@@ -1000,9 +1012,13 @@ class TestVirtualTableEditIntegration:
             return
         if t._editing_cell is None:
             return
+
         class _KeyEvt:
             key = KeyEvent(27)  # Escape
-            def stop_propagation(self): pass
+
+            def stop_propagation(self):
+                pass
+
         t._handle_key_down(_KeyEvt())
         assert t.get_cell_value(0, 0) == original, "取消编辑不应改变数据"
         assert t._editing_cell is None, "取消后应退出编辑模式"
@@ -1011,19 +1027,21 @@ class TestVirtualTableEditIntegration:
         """撤销/重做栈应正确还原数据"""
         t = self._make_editable_table()
         original = t.get_cell_value(0, 0)
-        t.set_cell_value(0, 0, 'modified')
+        t.set_cell_value(0, 0, "modified")
         row_key = t._get_row_key(0)
         col = t._columns[0]
-        t._edit_history.append({
-            'row_key': row_key,
-            'col_key': col.key,
-            'old_value': original,
-            'new_value': 'modified',
-        })
+        t._edit_history.append(
+            {
+                "row_key": row_key,
+                "col_key": col.key,
+                "old_value": original,
+                "new_value": "modified",
+            }
+        )
         t.undo_edit()
         assert t.get_cell_value(0, 0) == original, "撤销应还原数据"
         t.redo_edit()
-        assert t.get_cell_value(0, 0) == 'modified', "重做应恢复修改"
+        assert t.get_cell_value(0, 0) == "modified", "重做应恢复修改"
 
 
 class TestVirtualTablePerformance:
@@ -1032,10 +1050,9 @@ class TestVirtualTablePerformance:
     def test_layout_10k_rows_under_threshold(self):
         """万行数据 layout 应在合理时间内完成（验证 #01 缓存）"""
         import time
-        cols = [TableColumn(key=f"c{i}", title=f"C{i}", width=80)
-                for i in range(10)]
-        records = [{f"c{i}": f"v{i}_{j}" for i in range(10)}
-                   for j in range(10000)]
+
+        cols = [TableColumn(key=f"c{i}", title=f"C{i}", width=80) for i in range(10)]
+        records = [{f"c{i}": f"v{i}_{j}" for i in range(10)} for j in range(10000)]
         t = VirtualTable(columns=cols, records=records)
         start = time.perf_counter()
         t.layout(BoxConstraints.tight(1200, 600))
@@ -1045,10 +1062,9 @@ class TestVirtualTablePerformance:
     def test_scroll_10k_rows_render_fast(self):
         """万行数据滚动后 render 应快速完成（验证虚拟化）"""
         import time
-        cols = [TableColumn(key=f"c{i}", title=f"C{i}", width=80)
-                for i in range(5)]
-        records = [{f"c{i}": f"v{i}_{j}" for i in range(5)}
-                   for j in range(10000)]
+
+        cols = [TableColumn(key=f"c{i}", title=f"C{i}", width=80) for i in range(5)]
+        records = [{f"c{i}": f"v{i}_{j}" for i in range(5)} for j in range(10000)]
         t = VirtualTable(columns=cols, records=records)
         t.layout(BoxConstraints.tight(800, 600))
         t.scroll_offset = 5000
@@ -1057,13 +1073,14 @@ class TestVirtualTablePerformance:
         start = time.perf_counter()
         t.render(ctx)
         elapsed = time.perf_counter() - start
-        text_count = ctx.method_count('draw_text')
+        text_count = ctx.method_count("draw_text")
         assert text_count < 100, f"render 绘制 {text_count} 次文本，虚拟化未生效"
         assert elapsed < 1.0, f"render 耗时 {elapsed:.2f}s 过长"
 
     def test_delete_100_of_10k_fast(self):
         """批量删除 100 行应快速完成（验证 #02 key 索引）"""
         import time
+
         cols = [TableColumn(key="id", title="ID", width=80)]
         records = [{"id": f"r{j}"} for j in range(10000)]
         t = VirtualTable(columns=cols, records=records, row_key="id")
@@ -1079,10 +1096,9 @@ class TestVirtualTablePerformance:
     def test_h_scroll_50_cols_render_fast(self):
         """50 列水平滚动单帧 render 应快速（验证 #17 水平虚拟化）"""
         import time
-        cols = [TableColumn(key=f"c{i}", title=f"C{i}", width=80)
-                for i in range(50)]
-        records = [{f"c{i}": f"v{i}_{j}" for i in range(50)}
-                   for j in range(20)]
+
+        cols = [TableColumn(key=f"c{i}", title=f"C{i}", width=80) for i in range(50)]
+        records = [{f"c{i}": f"v{i}_{j}" for i in range(50)} for j in range(20)]
         t = VirtualTable(columns=cols, records=records)
         t.layout(BoxConstraints.tight(400, 300))
         t._h_max_scroll = 2000
@@ -1091,7 +1107,7 @@ class TestVirtualTablePerformance:
         start = time.perf_counter()
         t.render(ctx)
         elapsed = time.perf_counter() - start
-        text_count = ctx.method_count('draw_text')
+        text_count = ctx.method_count("draw_text")
         # 50 列 × 20 行 = 1000，水平虚拟化应远小于此
         assert text_count < 500, f"水平虚拟化未生效：{text_count} 次绘制"
         assert elapsed < 1.0, f"render 耗时 {elapsed:.2f}s 过长"

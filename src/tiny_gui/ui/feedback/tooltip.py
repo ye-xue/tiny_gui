@@ -15,7 +15,8 @@ from ..enums import TooltipPosition
 
 class _TooltipOverlay(Component):
     """Overlay 组件，用于在 z-index 层级渲染 Tooltip 气泡"""
-    def __init__(self, tooltip: 'Tooltip'):
+
+    def __init__(self, tooltip: "Tooltip"):
         super().__init__()
         self._tooltip = tooltip
 
@@ -90,7 +91,7 @@ class Tooltip(Component):
         text_color: str = None,
         font_size: int = DEFAULT_FONT_SIZE,
         padding: int = DEFAULT_PADDING,
-        **kwargs
+        **kwargs,
     ):
         """
         Args:
@@ -173,13 +174,13 @@ class Tooltip(Component):
     def effective_color(self) -> str:
         if self._bg_color is not None:
             return self._bg_color
-        return '#303133'
+        return "#303133"
 
     @property
     def effective_text_color(self) -> str:
         if self._text_color is not None:
             return self._text_color
-        return '#ffffff'
+        return "#ffffff"
 
     def show(self, x: float = None, y: float = None):
         """手动显示 Tooltip（重复调用时更新位置，不重复注册）
@@ -199,7 +200,7 @@ class Tooltip(Component):
                 if self._overlay is None:
                     self._overlay = _TooltipOverlay(self)
 
-                root.overlay_stack.push(self._overlay, layer_name='tooltip')
+                root.overlay_stack.push(self._overlay, layer_name="tooltip")
 
         self.request_repaint()
 
@@ -238,13 +239,11 @@ class Tooltip(Component):
             return
 
         window = self.get_root_window()
-        if not window or not hasattr(window, 'timer_manager'):
+        if not window or not hasattr(window, "timer_manager"):
             return
 
         delay_ms = int(self._delay * 1000)
-        self._show_timer_id = window.timer_manager.set_timer(
-            self._on_show_timer, delay_ms
-        )
+        self._show_timer_id = window.timer_manager.set_timer(self._on_show_timer, delay_ms)
 
     def _on_show_timer(self):
         if self._hover_start_time == 0:
@@ -259,7 +258,7 @@ class Tooltip(Component):
     def _cancel_show_timer(self):
         if self._show_timer_id is not None:
             window = self.get_root_window()
-            if window and hasattr(window, 'timer_manager'):
+            if window and hasattr(window, "timer_manager"):
                 window.timer_manager.kill_timer(self._show_timer_id)
             self._show_timer_id = None
 
@@ -277,7 +276,7 @@ class Tooltip(Component):
         current_width = 0.0
 
         for ch in text:
-            is_chinese = '\u4e00' <= ch <= '\u9fff'
+            is_chinese = "\u4e00" <= ch <= "\u9fff"
             char_width = font_size if is_chinese else font_size * 0.6
 
             if current_width + char_width > max_width and current_line:
@@ -298,12 +297,12 @@ class Tooltip(Component):
         max_tw = self._max_width
         content_width = max_tw - padding * 2
 
-        raw_segments = self._content.split('\n')
+        raw_segments = self._content.split("\n")
         all_lines = []
         max_line_width = 0.0
 
         for segment in raw_segments:
-            chinese_chars = sum(1 for c in segment if '\u4e00' <= c <= '\u9fff')
+            chinese_chars = sum(1 for c in segment if "\u4e00" <= c <= "\u9fff")
             other_chars = len(segment) - chinese_chars
             segment_width = chinese_chars * font_size + other_chars * (font_size * 0.6)
 
@@ -314,12 +313,12 @@ class Tooltip(Component):
                 wrapped = self._wrap_text(segment, content_width, font_size)
                 all_lines.extend(wrapped)
                 for wl in wrapped:
-                    wl_chinese = sum(1 for c in wl if '\u4e00' <= c <= '\u9fff')
+                    wl_chinese = sum(1 for c in wl if "\u4e00" <= c <= "\u9fff")
                     wl_other = len(wl) - wl_chinese
                     wl_width = wl_chinese * font_size + wl_other * (font_size * 0.6)
                     max_line_width = max(max_line_width, wl_width)
 
-        self._tooltip_lines = all_lines if all_lines else ['']
+        self._tooltip_lines = all_lines if all_lines else [""]
         self._tooltip_width = max_line_width + padding * 2
         line_height = font_size + 4
         self._tooltip_height = len(all_lines) * line_height + padding * 2
@@ -481,11 +480,10 @@ class Tooltip(Component):
                 tx + self._tooltip_padding,
                 ty + self._tooltip_padding + i * line_height,
                 tw - self._tooltip_padding * 2,
-                self._font_size
+                self._font_size,
             )
             context.draw_text(line, text_rect, font, Color.from_tuple(text_rgb))
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()
-        return (abs_x <= window_mouse_x < abs_x + self.width and
-                abs_y <= window_mouse_y < abs_y + self.height)
+        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height

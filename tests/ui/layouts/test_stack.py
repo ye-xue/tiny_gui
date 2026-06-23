@@ -21,9 +21,12 @@ Positioned:
 """
 
 from tiny_gui.ui import (
-    Component, BoxConstraints,
-    Stack, Positioned,
-    StackFit, StackAlignment,
+    Component,
+    BoxConstraints,
+    Stack,
+    Positioned,
+    StackFit,
+    StackAlignment,
 )
 
 

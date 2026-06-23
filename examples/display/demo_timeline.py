@@ -4,6 +4,7 @@
 Timeline 时间线组件完整功能演示
 展示基础时间线、自定义类型、时间戳等效果
 """
+
 from tiny_gui.ui import Window, Column, Row, Text, Timeline, TimelineItem, SizedBox, Divider, ListView
 from tiny_gui.ui.enums import ComponentType
 
@@ -15,7 +16,6 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="展示基础时间线、自定义类型、时间戳等效果", type="info", font_size=14),
             SizedBox(height=30),
-
             Text(text="1  基础时间线", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="按时间顺序展示事件流", type="info", font_size=12),
@@ -29,7 +29,6 @@ def create_demo_window():
                 ],
             ),
             SizedBox(height=30),
-
             Text(text="2  自定义节点类型", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="通过 type 控制节点颜色", type="info", font_size=12),
@@ -43,7 +42,6 @@ def create_demo_window():
                 ],
             ),
             SizedBox(height=30),
-
             Text(text="3  隐藏时间戳", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="show_timestamp=False 隐藏时间", type="info", font_size=12),
@@ -58,7 +56,6 @@ def create_demo_window():
                 show_timestamp=False,
             ),
             SizedBox(height=30),
-
             Text(text="4  混合类型时间线", font_size=18, bold=True),
             SizedBox(height=10),
             SizedBox(height=15),
@@ -73,7 +70,7 @@ def create_demo_window():
             ),
             SizedBox(height=30),
         ],
-        spacing=10
+        spacing=10,
     )
 
     window = Window(
@@ -82,7 +79,7 @@ def create_demo_window():
         height=800,
         children=[
             ListView(padding=20, child=content),
-        ]
+        ],
     )
     return window
 

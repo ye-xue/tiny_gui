@@ -3,7 +3,6 @@ from tiny_gui.ui.form.transfer import TransferItem
 
 
 class TestTransferItem:
-
     def test_default(self):
         item = TransferItem(key="1", label="选项1")
         assert item.key == "1"
@@ -16,7 +15,6 @@ class TestTransferItem:
 
 
 class TestTransfer:
-
     def test_default(self):
         t = Transfer()
         assert t.value == [] or t.value is None

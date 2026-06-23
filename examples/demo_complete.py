@@ -16,12 +16,32 @@
 
 from tiny_gui.core import Router
 from tiny_gui.ui import (
-    Window, Column, Row, Text, Button, Container,
-    SizedBox, Divider, RouterView, Menu, Console,
-    Card, Tag, Progress, TableColumn, VirtualTable,
-    Switch, Slider, Select, SelectOption, Input,
-    ListView, Padding, Expanded,
-    Timeline, TimelineItem,
+    Window,
+    Column,
+    Row,
+    Text,
+    Button,
+    Container,
+    SizedBox,
+    Divider,
+    RouterView,
+    Menu,
+    Console,
+    Card,
+    Tag,
+    Progress,
+    TableColumn,
+    VirtualTable,
+    Switch,
+    Slider,
+    Select,
+    SelectOption,
+    Input,
+    ListView,
+    Padding,
+    Expanded,
+    Timeline,
+    TimelineItem,
 )
 from tiny_gui.ui.enums import MenuMode, ComponentType, ScrollbarMode
 
@@ -35,6 +55,7 @@ _INFO_COLOR = "#909399"
 
 def _timestamp():
     from datetime import datetime
+
     return datetime.now().strftime("%H:%M:%S")
 
 
@@ -71,7 +92,11 @@ class HomePage(Column):
                                                     SizedBox(height=6),
                                                     Text(text="50+", font_size=28, bold=True, type="primary"),
                                                     SizedBox(height=4),
-                                                    Text(text="涵盖布局、表单、展示、导航、反馈", font_size=11, type="info"),
+                                                    Text(
+                                                        text="涵盖布局、表单、展示、导航、反馈",
+                                                        font_size=11,
+                                                        type="info",
+                                                    ),
                                                 ],
                                                 spacing=4,
                                                 padding=16,
@@ -87,7 +112,9 @@ class HomePage(Column):
                                                     SizedBox(height=6),
                                                     Text(text="亮色/暗色", font_size=20, bold=True, type="success"),
                                                     SizedBox(height=4),
-                                                    Text(text="设计令牌 + Element Plus 风格", font_size=11, type="info"),
+                                                    Text(
+                                                        text="设计令牌 + Element Plus 风格", font_size=11, type="info"
+                                                    ),
                                                 ],
                                                 spacing=4,
                                                 padding=16,
@@ -194,7 +221,9 @@ class DashboardPage(Column):
                                                     SizedBox(height=4),
                                                     Row(
                                                         children=[
-                                                            Text(text="12,846", font_size=24, bold=True, type="primary"),
+                                                            Text(
+                                                                text="12,846", font_size=24, bold=True, type="primary"
+                                                            ),
                                                             SizedBox(width=8),
                                                             Tag(text="+12%", type="success", size="small"),
                                                         ],
@@ -753,7 +782,7 @@ class SettingsPage(Column):
         if self.console:
             self.console.write(
                 text=f"[{_timestamp()}] ✅ 设置保存成功！通知:{'开' if self._notify_on else '关'} "
-                     f"声音:{'开' if self._sound_on else '关'} 语言:{self._lang}",
+                f"声音:{'开' if self._sound_on else '关'} 语言:{self._lang}",
                 type=ComponentType.SUCCESS,
                 bold=True,
             )
@@ -782,7 +811,7 @@ class AboutPage(Column):
                                         SizedBox(height=6),
                                         Text(
                                             text="基于 ctypes 的 Windows 原生 GUI 框架，"
-                                                 "提供 Element Plus 风格 + Flutter 风格的现代化组件系统。",
+                                            "提供 Element Plus 风格 + Flutter 风格的现代化组件系统。",
                                             font_size=13,
                                             type="info",
                                         ),
@@ -1000,11 +1029,7 @@ def create_app():
     )
 
     window = Window(
-        title="Tiny GUI 综合演示 — 菜单 + 路由 + 控制台",
-        width=960,
-        height=680,
-        child=main_row,
-        router=router
+        title="Tiny GUI 综合演示 — 菜单 + 路由 + 控制台", width=960, height=680, child=main_row, router=router
     )
 
     console.write(

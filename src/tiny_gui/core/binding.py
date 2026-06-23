@@ -15,7 +15,7 @@ def _get_original_setter(component: Any, prop_name: str) -> Callable:
     for cls in type(component).__mro__:
         attr = cls.__dict__.get(prop_name)
         if isinstance(attr, property) and attr.fset is not None:
-            original = getattr(attr.fset, '_original_fset', None)
+            original = getattr(attr.fset, "_original_fset", None)
             return original if original else attr.fset
     return None
 

@@ -14,15 +14,19 @@ Part 2 — AnimationGroup 动画组
 
 from tiny_gui import Window, Column, Row, Text, Button, SizedBox
 from tiny_gui.core.animation import (
-    AnimationController, CurvedAnimation,
-    Curves, Tween, ColorTween,
-    ParallelAnimationGroup, SequentialAnimationGroup,
+    AnimationController,
+    CurvedAnimation,
+    Curves,
+    Tween,
+    ColorTween,
+    ParallelAnimationGroup,
+    SequentialAnimationGroup,
 )
 from tiny_gui.core import Rect, Color, Font
 
 
 def _hex_color(hex_str: str) -> Color:
-    hex_str = hex_str.lstrip('#')
+    hex_str = hex_str.lstrip("#")
     return Color.from_rgb(
         int(hex_str[0:2], 16),
         int(hex_str[2:4], 16),
@@ -34,8 +38,8 @@ def _hex_color(hex_str: str) -> Color:
 #  Part 1: AnimationController 三层架构
 # ═══════════════════════════════════════════════════════════
 
-class AnimatedBox(Column):
 
+class AnimatedBox(Column):
     def __init__(self, label="Box", curve=None):
         super().__init__()
         self._label = label
@@ -49,7 +53,7 @@ class AnimatedBox(Column):
     def mount(self):
         super().mount()
         window = self.get_root_window()
-        if window and hasattr(window, 'animation_manager'):
+        if window and hasattr(window, "animation_manager"):
             window.animation_manager.register(self._controller)
         self._controller.forward()
         self._animating = True
@@ -58,7 +62,7 @@ class AnimatedBox(Column):
     def unmount(self):
         self._x_anim.remove_listener(self._on_animation_changed)
         window = self.get_root_window()
-        if window and hasattr(window, 'animation_manager'):
+        if window and hasattr(window, "animation_manager"):
             window.animation_manager.unregister(self._controller)
         super().unmount()
 
@@ -75,7 +79,7 @@ class AnimatedBox(Column):
 
     def _ensure_running(self):
         window = self.get_root_window()
-        if window and hasattr(window, 'animation_manager'):
+        if window and hasattr(window, "animation_manager"):
             window.animation_manager.register(self._controller)
             if not window.animation_manager._is_running:
                 window.animation_manager.start()
@@ -94,16 +98,15 @@ class AnimatedBox(Column):
 
         font = Font("Segoe UI", 11)
         label_rect = Rect(self.x + 10, self.y + 30, 200, 20)
-        ctx.draw_text(f"{self._label} ({progress:.2f})", label_rect, font=font,
-                      color=Color.from_rgb(80, 80, 80))
+        ctx.draw_text(f"{self._label} ({progress:.2f})", label_rect, font=font, color=Color.from_rgb(80, 80, 80))
 
 
 # ═══════════════════════════════════════════════════════════
 #  Part 2: AnimationGroup 动画组
 # ═══════════════════════════════════════════════════════════
 
-class GroupDemo(Column):
 
+class GroupDemo(Column):
     def __init__(self):
         super().__init__()
         self._controllers = [AnimationController(duration=0.8) for _ in range(3)]
@@ -120,16 +123,16 @@ class GroupDemo(Column):
             CurvedAnimation(self._seq_controllers[2], Curves.ease_in_out),
         ]
         self._seq_group = SequentialAnimationGroup(self._seq_controllers)
-        self._mode = 'parallel'
+        self._mode = "parallel"
 
     def mount(self):
         super().mount()
         window = self.get_root_window()
-        if window and hasattr(window, 'animation_manager'):
+        if window and hasattr(window, "animation_manager"):
             window.animation_manager.register(self._parallel_group)
             window.animation_manager.register(self._seq_group)
         self._parallel_group.start()
-        self._mode = 'parallel'
+        self._mode = "parallel"
         for curved in self._curved_list:
             curved.add_listener(self._on_animation_changed)
         for curved in self._seq_curved:
@@ -141,7 +144,7 @@ class GroupDemo(Column):
         for curved in self._seq_curved:
             curved.remove_listener(self._on_animation_changed)
         window = self.get_root_window()
-        if window and hasattr(window, 'animation_manager'):
+        if window and hasattr(window, "animation_manager"):
             window.animation_manager.unregister(self._parallel_group)
             window.animation_manager.unregister(self._seq_group)
         super().unmount()
@@ -150,20 +153,20 @@ class GroupDemo(Column):
         self.request_repaint()
 
     def start_parallel(self):
-        self._mode = 'parallel'
+        self._mode = "parallel"
         self._seq_group.stop()
         self._parallel_group.start()
         self._ensure_running(self._parallel_group)
 
     def start_sequential(self):
-        self._mode = 'sequential'
+        self._mode = "sequential"
         self._parallel_group.stop()
         self._seq_group.start()
         self._ensure_running(self._seq_group)
 
     def _ensure_running(self, group=None):
         window = self.get_root_window()
-        if window and hasattr(window, 'animation_manager'):
+        if window and hasattr(window, "animation_manager"):
             if group:
                 window.animation_manager.register(group)
             if not window.animation_manager._is_running:
@@ -178,24 +181,28 @@ class GroupDemo(Column):
         y_base = self.y + 10
 
         font = Font("Segoe UI", 11)
-        mode_label = "并行 (Parallel)" if self._mode == 'parallel' else "顺序 (Sequential)"
-        ctx.draw_text(mode_label, Rect(self.x + 20, self.y - 5, 200, 20),
-                      font=font, color=Color.from_rgb(80, 80, 80))
+        mode_label = "并行 (Parallel)" if self._mode == "parallel" else "顺序 (Sequential)"
+        ctx.draw_text(mode_label, Rect(self.x + 20, self.y - 5, 200, 20), font=font, color=Color.from_rgb(80, 80, 80))
 
-        curved_list = self._curved_list if self._mode == 'parallel' else self._seq_curved
+        curved_list = self._curved_list if self._mode == "parallel" else self._seq_curved
         for i, curved in enumerate(curved_list):
             progress = curved.value
             w = int(60 + 300 * progress)
             c = _hex_color(colors[i])
             rect = Rect(self.x + 20, y_base + i * 35, w, 22)
             ctx.draw_rectangle(rect, fill_color=c)
-            ctx.draw_text(labels[i], Rect(self.x + 25, y_base + i * 35 + 2, 80, 18),
-                          font=Font("Segoe UI", 10), color=Color.from_rgb(255, 255, 255))
+            ctx.draw_text(
+                labels[i],
+                Rect(self.x + 25, y_base + i * 35 + 2, 80, 18),
+                font=Font("Segoe UI", 10),
+                color=Color.from_rgb(255, 255, 255),
+            )
 
 
 # ═══════════════════════════════════════════════════════════
 #  Main
 # ═══════════════════════════════════════════════════════════
+
 
 def main():
     print("=" * 60)
@@ -216,18 +223,21 @@ def main():
     box3 = AnimatedBox("FastOutSlowIn", Curves.fast_out_slow_in)
 
     btn_toggle = Button(
-        text="播放 / 反转", type="primary",
+        text="播放 / 反转",
+        type="primary",
         on_click=lambda: [box1.toggle(), box2.toggle(), box3.toggle()],
     )
 
     group_demo = GroupDemo()
 
     btn_parallel = Button(
-        text="并行", type="success", 
+        text="并行",
+        type="success",
         on_click=lambda: group_demo.start_parallel(),
     )
     btn_sequential = Button(
-        text="顺序", type="warning", 
+        text="顺序",
+        type="warning",
         on_click=lambda: group_demo.start_sequential(),
     )
 
@@ -236,10 +246,10 @@ def main():
             Text(text="Part 1: AnimationController 三层架构", font_size=14, bold=True),
             SizedBox(height=5),
             btn_toggle,
-            box1, box2, box3,
-
+            box1,
+            box2,
+            box3,
             SizedBox(height=30),
-
             Text(text="Part 2: AnimationGroup 动画组", font_size=14, bold=True),
             SizedBox(height=5),
             Row(children=[btn_parallel, btn_sequential], spacing=8),

@@ -75,7 +75,7 @@ class Badge(Component):
         child: Component = None,
         color: str = DesignTokens.colors.danger,
         font_size: int = DEFAULT_FONT_SIZE,
-        **kwargs
+        **kwargs,
     ):
         """
         Args:
@@ -122,7 +122,6 @@ class Badge(Component):
     @property
     def effective_color(self) -> str:
         return self._color
-
 
     def _get_display_text(self) -> str:
         if self._dot:
@@ -178,7 +177,11 @@ class Badge(Component):
             text = self._get_display_text()
             font = Font(size=self._font_size, weight=700)
 
-            tw, th = context.measure_text(text, font) if hasattr(context, 'measure_text') else (len(text) * 7, self._font_size)
+            tw, th = (
+                context.measure_text(text, font)
+                if hasattr(context, "measure_text")
+                else (len(text) * 7, self._font_size)
+            )
             badge_h = max(th + 4, self._font_size + 4)
             badge_w = max(tw + 8, badge_h)
 
@@ -198,5 +201,4 @@ class Badge(Component):
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()
-        return (abs_x <= window_mouse_x < abs_x + self.width and
-                abs_y <= window_mouse_y < abs_y + self.height)
+        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height

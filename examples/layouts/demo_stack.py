@@ -10,10 +10,7 @@ Stack + Positioned 堆叠布局示例
 4. 裁剪行为 - clip_behavior 控制溢出裁剪
 """
 
-from tiny_gui.ui import (
-    Window, Column, Row, Text, Button, SizedBox,
-    Stack, Positioned, Container, Divider, ListView
-)
+from tiny_gui.ui import Window, Column, Row, Text, Button, SizedBox, Stack, Positioned, Container, Divider, ListView
 from tiny_gui.ui.enums import StackFit
 
 
@@ -24,7 +21,6 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="Z 轴堆叠子组件，精确控制每个组件的位置", type="info", font_size=14),
             SizedBox(height=30),
-
             Text(text="1  基础堆叠 - 多个子组件叠放", font_size=18, bold=True),
             SizedBox(height=10),
             Stack(
@@ -33,47 +29,55 @@ def create_demo_window():
                     Container(width=150, height=150, color="#67C23A", border_radius=8),
                     Container(width=100, height=100, color="#E6A23C", border_radius=8),
                 ],
-                alignment='center',
+                alignment="center",
             ),
             SizedBox(height=10),
             Text(text="三个彩色方块依次叠加，后添加的在上层", type="info", font_size=12),
             SizedBox(height=30),
-
             Text(text="2  Positioned 精确定位", font_size=18, bold=True),
             SizedBox(height=10),
             Stack(
                 children=[
-                    Container(width=300, height=200, color="#F0F0F0", border_radius=8,
-                              border_color="#DCDFE6", border_width=1),
+                    Container(
+                        width=300, height=200, color="#F0F0F0", border_radius=8, border_color="#DCDFE6", border_width=1
+                    ),
                     Positioned(
                         child=Container(width=60, height=60, color="#409EFF", border_radius=4),
-                        top=10, left=10,
+                        top=10,
+                        left=10,
                     ),
                     Positioned(
                         child=Container(width=60, height=60, color="#67C23A", border_radius=4),
-                        top=10, right=10,
+                        top=10,
+                        right=10,
                     ),
                     Positioned(
                         child=Container(width=60, height=60, color="#E6A23C", border_radius=4),
-                        bottom=10, left=10,
+                        bottom=10,
+                        left=10,
                     ),
                     Positioned(
                         child=Container(width=60, height=60, color="#F56C6C", border_radius=4),
-                        bottom=10, right=10,
+                        bottom=10,
+                        right=10,
                     ),
                     Positioned(
-                        child=Container(width=80, height=40, color="#909399", border_radius=4,
-                                        child=Text(text="居中", font_size=14,
-                                                   type="primary")),
-                        top=80, left=110,
+                        child=Container(
+                            width=80,
+                            height=40,
+                            color="#909399",
+                            border_radius=4,
+                            child=Text(text="居中", font_size=14, type="primary"),
+                        ),
+                        top=80,
+                        left=110,
                     ),
                 ],
-                alignment='top_left',
+                alignment="top_left",
             ),
             SizedBox(height=10),
             Text(text="Positioned 通过 top/left/right/bottom 精确控制每个角的位置", type="info", font_size=12),
             SizedBox(height=30),
-
             Text(text="3  对齐方式演示", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="9 种对齐方式控制非定位子组件的排列", type="info", font_size=12),
@@ -82,38 +86,37 @@ def create_demo_window():
                 children=[
                     Row(
                         children=[
-                            _make_alignment_demo('top_left'),
+                            _make_alignment_demo("top_left"),
                             SizedBox(width=10),
-                            _make_alignment_demo('top_center'),
+                            _make_alignment_demo("top_center"),
                             SizedBox(width=10),
-                            _make_alignment_demo('top_right'),
+                            _make_alignment_demo("top_right"),
                         ],
                     ),
                     SizedBox(height=10),
                     Row(
                         children=[
-                            _make_alignment_demo('center_left'),
+                            _make_alignment_demo("center_left"),
                             SizedBox(width=10),
-                            _make_alignment_demo('center'),
+                            _make_alignment_demo("center"),
                             SizedBox(width=10),
-                            _make_alignment_demo('center_right'),
+                            _make_alignment_demo("center_right"),
                         ],
                     ),
                     SizedBox(height=10),
                     Row(
                         children=[
-                            _make_alignment_demo('bottom_left'),
+                            _make_alignment_demo("bottom_left"),
                             SizedBox(width=10),
-                            _make_alignment_demo('bottom_center'),
+                            _make_alignment_demo("bottom_center"),
                             SizedBox(width=10),
-                            _make_alignment_demo('bottom_right'),
+                            _make_alignment_demo("bottom_right"),
                         ],
                     ),
                 ],
                 spacing=0,
             ),
             SizedBox(height=30),
-
             Text(text="4  实际应用场景", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="徽标（Badge）效果 - 右上角小红点", type="info", font_size=12),
@@ -123,10 +126,11 @@ def create_demo_window():
                     Button(text="消息", type="primary"),
                     Positioned(
                         child=Container(width=16, height=16, color="#F56C6C", border_radius=8),
-                        top=-4, right=-4,
+                        top=-4,
+                        right=-4,
                     ),
                 ],
-                alignment='center',
+                alignment="center",
             ),
             SizedBox(height=20),
             Text(text="自定义 Tooltip 效果", type="info", font_size=12),
@@ -136,17 +140,18 @@ def create_demo_window():
                     Button(text="Hover 我", type="success"),
                     Positioned(
                         child=Container(
-                            padding=8, color="#303133", border_radius=4,
-                            child=Text(text="Tooltip 提示文字", font_size=12,
-                                       type="primary"),
+                            padding=8,
+                            color="#303133",
+                            border_radius=4,
+                            child=Text(text="Tooltip 提示文字", font_size=12, type="primary"),
                         ),
-                        top=-40, left=10,
+                        top=-40,
+                        left=10,
                     ),
                 ],
-                alignment='center',
+                alignment="center",
             ),
             SizedBox(height=30),
-
             # ===== 5. fit 参数 =====
             Text(text="5  fit 尺寸策略", font_size=18, bold=True),
             SizedBox(height=10),
@@ -159,14 +164,18 @@ def create_demo_window():
                             Text(text="StackFit.LOOSE（默认）", font_size=12),
                             SizedBox(height=5),
                             Container(
-                                width=200, height=120, color="#F0F0F0", border_radius=4,
-                                border_color="#DCDFE6", border_width=1,
+                                width=200,
+                                height=120,
+                                color="#F0F0F0",
+                                border_radius=4,
+                                border_color="#DCDFE6",
+                                border_width=1,
                                 child=Stack(
                                     children=[
                                         Container(width=60, height=40, color="#409EFF", border_radius=4),
                                     ],
                                     fit=StackFit.LOOSE,
-                                    alignment='center',
+                                    alignment="center",
                                 ),
                             ),
                             SizedBox(height=5),
@@ -180,14 +189,18 @@ def create_demo_window():
                             Text(text="StackFit.EXPAND", font_size=12),
                             SizedBox(height=5),
                             Container(
-                                width=200, height=120, color="#F0F0F0", border_radius=4,
-                                border_color="#DCDFE6", border_width=1,
+                                width=200,
+                                height=120,
+                                color="#F0F0F0",
+                                border_radius=4,
+                                border_color="#DCDFE6",
+                                border_width=1,
                                 child=Stack(
                                     children=[
                                         Container(color="#67C23A", border_radius=4),
                                     ],
                                     fit=StackFit.EXPAND,
-                                    alignment='center',
+                                    alignment="center",
                                 ),
                             ),
                             SizedBox(height=5),
@@ -198,7 +211,6 @@ def create_demo_window():
                 ],
             ),
             SizedBox(height=30),
-
             # ===== 6. clip_behavior 裁剪行为 =====
             Text(text="6  clip_behavior 裁剪行为", font_size=18, bold=True),
             SizedBox(height=10),
@@ -211,13 +223,18 @@ def create_demo_window():
                             Text(text="clip_behavior=False（默认）", font_size=12),
                             SizedBox(height=5),
                             Container(
-                                width=150, height=80, color="#F0F0F0", border_radius=4,
-                                border_color="#DCDFE6", border_width=1,
+                                width=150,
+                                height=80,
+                                color="#F0F0F0",
+                                border_radius=4,
+                                border_color="#DCDFE6",
+                                border_width=1,
                                 child=Stack(
                                     children=[
                                         Positioned(
                                             child=Container(width=80, height=80, color="#409EFF", border_radius=4),
-                                            top=0, left=100,
+                                            top=0,
+                                            left=100,
                                         ),
                                     ],
                                     clip_behavior=False,
@@ -234,13 +251,18 @@ def create_demo_window():
                             Text(text="clip_behavior=True", font_size=12),
                             SizedBox(height=5),
                             Container(
-                                width=150, height=80, color="#F0F0F0", border_radius=4,
-                                border_color="#DCDFE6", border_width=1,
+                                width=150,
+                                height=80,
+                                color="#F0F0F0",
+                                border_radius=4,
+                                border_color="#DCDFE6",
+                                border_width=1,
                                 child=Stack(
                                     children=[
                                         Positioned(
                                             child=Container(width=80, height=80, color="#67C23A", border_radius=4),
-                                            top=0, left=100,
+                                            top=0,
+                                            left=100,
                                         ),
                                     ],
                                     clip_behavior=True,
@@ -254,7 +276,6 @@ def create_demo_window():
                 ],
             ),
             SizedBox(height=30),
-
             # ===== 7. Positioned width/height =====
             Text(text="7  Positioned 固定尺寸", font_size=18, bold=True),
             SizedBox(height=10),
@@ -262,22 +283,39 @@ def create_demo_window():
             SizedBox(height=15),
             Stack(
                 children=[
-                    Container(width=300, height=150, color="#F0F0F0", border_radius=8,
-                              border_color="#DCDFE6", border_width=1),
-                    Positioned(
-                        child=Container(color="#409EFF", border_radius=4,
-                                        child=Text(text="w=100 h=40", font_size=11, type="primary")),
-                        top=10, left=10, width=100, height=40,
+                    Container(
+                        width=300, height=150, color="#F0F0F0", border_radius=8, border_color="#DCDFE6", border_width=1
                     ),
                     Positioned(
-                        child=Container(color="#67C23A", border_radius=4,
-                                        child=Text(text="w=150 h=50", font_size=11, type="primary")),
-                        top=60, left=80, width=150, height=50,
+                        child=Container(
+                            color="#409EFF",
+                            border_radius=4,
+                            child=Text(text="w=100 h=40", font_size=11, type="primary"),
+                        ),
+                        top=10,
+                        left=10,
+                        width=100,
+                        height=40,
                     ),
                     Positioned(
-                        child=Container(color="#E6A23C", border_radius=4,
-                                        child=Text(text="w=80 h=30", font_size=11, type="primary")),
-                        bottom=10, right=10, width=80, height=30,
+                        child=Container(
+                            color="#67C23A",
+                            border_radius=4,
+                            child=Text(text="w=150 h=50", font_size=11, type="primary"),
+                        ),
+                        top=60,
+                        left=80,
+                        width=150,
+                        height=50,
+                    ),
+                    Positioned(
+                        child=Container(
+                            color="#E6A23C", border_radius=4, child=Text(text="w=80 h=30", font_size=11, type="primary")
+                        ),
+                        bottom=10,
+                        right=10,
+                        width=80,
+                        height=30,
                     ),
                 ],
             ),
@@ -297,8 +335,7 @@ def create_demo_window():
 def _make_alignment_demo(alignment: str):
     return Stack(
         children=[
-            Container(width=120, height=80, color="#ECF5FF",
-                      border_color="#DCDFE6", border_width=1, border_radius=4),
+            Container(width=120, height=80, color="#ECF5FF", border_color="#DCDFE6", border_width=1, border_radius=4),
             Container(width=30, height=20, color="#409EFF", border_radius=2),
         ],
         alignment=alignment,

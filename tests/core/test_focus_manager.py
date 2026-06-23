@@ -27,14 +27,13 @@ class _MockComponent:
 
     def handle_event(self, event):
         self._last_event = event
-        if 'focus_in' in str(type(event).__name__).lower():
+        if "focus_in" in str(type(event).__name__).lower():
             self._focus_in_count += 1
-        elif 'focus_out' in str(type(event).__name__).lower():
+        elif "focus_out" in str(type(event).__name__).lower():
             self._focus_out_count += 1
 
 
 class TestFocusManager:
-
     def test_default_state(self):
         fm = FocusManager()
         assert fm.get_focused() is None
@@ -204,6 +203,7 @@ class TestFocusManager:
 
     def test_dispatch_keyboard_with_focus(self):
         from tiny_gui.platform.events import EventType
+
         fm = FocusManager()
         comp = _MockComponent()
         fm.register(comp)

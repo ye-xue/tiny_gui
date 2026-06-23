@@ -12,7 +12,7 @@ from ...theme import DesignTokens
 from .flexible import Flexible
 from ..enums import MainAxisAlignment, CrossAxisAlignment, MainAxisSize, FlexFit
 
-INF = float('inf')
+INF = float("inf")
 
 
 def _safe_int(value, fallback, available=None):
@@ -40,14 +40,17 @@ class _FlexContainer(Component):
     _default_main_axis_size: MainAxisSize = MainAxisSize.MAX
     _default_cross_axis_align: CrossAxisAlignment = CrossAxisAlignment.CENTER
 
-    def __init__(self,
-                 children: List[Component] = None,
-                 main_axis_align: Union[MainAxisAlignment, str] = MainAxisAlignment.START,
-                 cross_axis_align: Union[CrossAxisAlignment, str] = None,
-                 main_axis_size: Union[MainAxisSize, str] = None,
-                 spacing: int = 0,
-                 padding: int = 0,
-                 child: Component = None, key=None):
+    def __init__(
+        self,
+        children: List[Component] = None,
+        main_axis_align: Union[MainAxisAlignment, str] = MainAxisAlignment.START,
+        cross_axis_align: Union[CrossAxisAlignment, str] = None,
+        main_axis_size: Union[MainAxisSize, str] = None,
+        spacing: int = 0,
+        padding: int = 0,
+        child: Component = None,
+        key=None,
+    ):
         """初始化 _FlexContainer
 
         Args:
@@ -182,8 +185,10 @@ class _FlexContainer(Component):
         for i in non_flex_indices:
             child = self._children[i]
             child_constraints = self._make_constraints(
-                main_min=0, main_max=INF,
-                cross_min=0, cross_max=available_cross,
+                main_min=0,
+                main_max=INF,
+                cross_min=0,
+                cross_max=available_cross,
             )
             w, h = child.layout(child_constraints)
             child_main, child_cross = self._to_main_cross(w, h)
@@ -200,7 +205,9 @@ class _FlexContainer(Component):
         total_main_with_spacing = non_flex_main + self.spacing * total_gaps + 2 * self.padding
 
         # STRETCH 时，flex 子组件的交叉轴也应收紧（填满可用空间）
-        stretch_cross_min = available_cross if self._cross_axis_align == CrossAxisAlignment.STRETCH and available_cross != INF else 0
+        stretch_cross_min = (
+            available_cross if self._cross_axis_align == CrossAxisAlignment.STRETCH and available_cross != INF else 0
+        )
 
         if has_flex and main_max != INF:
             # 有约束：按比例分配剩余空间
@@ -216,7 +223,8 @@ class _FlexContainer(Component):
                 child_constraints = self._make_constraints(
                     main_min=alloc_main if fc.fit == FlexFit.FILL else 0,
                     main_max=alloc_main,
-                    cross_min=stretch_cross_min, cross_max=available_cross,
+                    cross_min=stretch_cross_min,
+                    cross_max=available_cross,
                 )
                 w, h = fc.layout(child_constraints)
                 child_main, child_cross = self._to_main_cross(w, h)
@@ -236,8 +244,10 @@ class _FlexContainer(Component):
             for fi in flex_indices:
                 child = self._children[fi]
                 child_constraints = self._make_constraints(
-                    main_min=0, main_max=INF,
-                    cross_min=stretch_cross_min, cross_max=available_cross,
+                    main_min=0,
+                    main_max=INF,
+                    cross_min=stretch_cross_min,
+                    cross_max=available_cross,
                 )
                 w, h = child.layout(child_constraints)
                 child_main, child_cross = self._to_main_cross(w, h)
@@ -276,8 +286,10 @@ class _FlexContainer(Component):
                     child = self._children[i]
                     cross_min = tight_cross if self._cross_axis_align == CrossAxisAlignment.STRETCH else 0
                     child_constraints = self._make_constraints(
-                        main_min=0, main_max=INF,
-                        cross_min=cross_min, cross_max=tight_cross,
+                        main_min=0,
+                        main_max=INF,
+                        cross_min=cross_min,
+                        cross_max=tight_cross,
                     )
                     w, h = child.layout(child_constraints)
                     child_main, child_cross = self._to_main_cross(w, h)

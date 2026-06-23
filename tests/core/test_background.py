@@ -142,6 +142,7 @@ def test_no_callbacks():
 
 def test_no_on_error():
     """无 on_error：异常被记录但不崩溃"""
+
     def bad_fn():
         raise RuntimeError("boom")
 

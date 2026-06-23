@@ -4,6 +4,7 @@
 Switch 开关组件完整功能演示
 展示开关切换、标签、禁用、尺寸等效果
 """
+
 from tiny_gui.ui import Window, Column, Row, Text, Switch, SizedBox, Divider, ListView
 
 
@@ -14,7 +15,6 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="展示开关切换、标签、禁用、尺寸等效果", type="info", font_size=14),
             SizedBox(height=30),
-
             Text(text="1  基础开关", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="点击切换开/关状态", type="info", font_size=12),
@@ -40,7 +40,6 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-
             Text(text="2  带标签的开关", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="通过 label 参数添加文字标签", type="info", font_size=12),
@@ -56,7 +55,6 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-
             Text(text="3  带文字标签的开关", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="active_text / inactive_text 显示状态文字", type="info", font_size=12),
@@ -70,7 +68,6 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-
             Text(text="4  禁用状态", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="disabled=True 禁用开关", type="info", font_size=12),
@@ -84,7 +81,6 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-
             Text(text="5  不同尺寸", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="使用 SizedBox 包裹实现不同尺寸", type="info", font_size=12),
@@ -119,7 +115,7 @@ def create_demo_window():
             ),
             SizedBox(height=30),
         ],
-        spacing=10
+        spacing=10,
     )
 
     window = Window(
@@ -128,7 +124,7 @@ def create_demo_window():
         height=800,
         children=[
             ListView(padding=20, child=content),
-        ]
+        ],
     )
     return window
 

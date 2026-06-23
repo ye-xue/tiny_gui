@@ -107,7 +107,7 @@ class Card(Component):
         padding: int = DesignTokens.spacing.SPACING_4,
         header_padding: int = DesignTokens.spacing.SPACING_4,
         border_radius: int = DesignTokens.border_radius.RADIUS_MD,
-        **kwargs
+        **kwargs,
     ):
         """
         Args:
@@ -235,12 +235,11 @@ class Card(Component):
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()
-        return (abs_x <= window_mouse_x < abs_x + self.width and
-                abs_y <= window_mouse_y < abs_y + self.height)
+        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height
 
     @property
     def is_mounted(self) -> bool:
-        return getattr(self, '_is_mounted', False)
+        return getattr(self, "_is_mounted", False)
 
     @is_mounted.setter
     def is_mounted(self, value: bool):

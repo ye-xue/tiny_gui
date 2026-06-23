@@ -41,12 +41,7 @@ class Icon(Component):
     """
 
     def __init__(
-        self,
-        text: str = "",
-        svg: str = "",
-        size: float = 16,
-        color: str = DesignTokens.colors.text_regular,
-        **kwargs
+        self, text: str = "", svg: str = "", size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs
     ):
         """
         Args:
@@ -100,13 +95,13 @@ class Icon(Component):
         self.request_repaint()
 
     def _handle_mouse_down(self, event):
-        if hasattr(event, 'mouse') and event.mouse:
+        if hasattr(event, "mouse") and event.mouse:
             if self.hit_test(event.mouse.x, event.mouse.y):
                 self._pressed = True
                 self.request_repaint()
 
     def _handle_mouse_up(self, event):
-        if hasattr(event, 'mouse') and event.mouse:
+        if hasattr(event, "mouse") and event.mouse:
             if self.hit_test(event.mouse.x, event.mouse.y) and self._pressed:
                 self._pressed = False
                 self.request_repaint()
@@ -122,7 +117,7 @@ class Icon(Component):
 
     @text.setter
     def text(self, value):
-        if getattr(self, '_text', None) != value:
+        if getattr(self, "_text", None) != value:
             self._text = value
             if value and len(value) > 2:
                 logging.warning(
@@ -152,7 +147,7 @@ class Icon(Component):
 
     @icon_size.setter
     def icon_size(self, value: float):
-        if getattr(self, '_icon_size', None) != value:
+        if getattr(self, "_icon_size", None) != value:
             self._icon_size = value
             self.request_layout()
 
@@ -162,7 +157,7 @@ class Icon(Component):
 
     @color.setter
     def color(self, value):
-        if getattr(self, '_color', None) != value:
+        if getattr(self, "_color", None) != value:
             self._color = value
             w = self._get_svg_widget()
             if w:
@@ -222,8 +217,10 @@ class Icon(Component):
         for child in self._children:
             if isinstance(child, Svg):
                 child_constraints = BoxConstraints(
-                    min_width=0, max_width=self.width,
-                    min_height=0, max_height=self.height,
+                    min_width=0,
+                    max_width=self.width,
+                    min_height=0,
+                    max_height=self.height,
                 )
                 child.layout(child_constraints)
                 # ✅ §19 子组件布局完整性：必须用 set_bounds_internal 设置完整
@@ -269,8 +266,8 @@ class Icon(Component):
     def _cache_id(self) -> tuple:
         w = self._get_svg_widget()
         if w:
-            return ('bmp', hash(w.svg), self._icon_size, self._color)
-        return ('bmp', 0, self._icon_size, self._color)
+            return ("bmp", hash(w.svg), self._icon_size, self._color)
+        return ("bmp", 0, self._icon_size, self._color)
 
     @staticmethod
     def _tokenize(data: str) -> List[str]:
@@ -289,5 +286,4 @@ class Icon(Component):
         if window:
             abs_x = self.abs_x
             abs_y = self.abs_y
-        return (abs_x <= x < abs_x + self.width and
-                abs_y <= y < abs_y + self.height)
+        return abs_x <= x < abs_x + self.width and abs_y <= y < abs_y + self.height

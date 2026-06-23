@@ -7,18 +7,20 @@ from tiny_gui.platform.events import Event, EventType, CustomEvent
 
 class SimpleComponent(Component):
     """用于测试的简单组件子类"""
+
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
 
 
 # ==================== BoxConstraints ====================
 
+
 def test_box_constraints_default():
     c = BoxConstraints()
     assert c.min_width == 0
-    assert c.max_width == float('inf')
+    assert c.max_width == float("inf")
     assert c.min_height == 0
-    assert c.max_height == float('inf')
+    assert c.max_height == float("inf")
 
 
 def test_box_constraints_tight():
@@ -42,16 +44,16 @@ def test_box_constraints_loose():
 def test_box_constraints_expand():
     c = BoxConstraints.expand()
     assert c.min_width == 0
-    assert c.max_width == float('inf')
+    assert c.max_width == float("inf")
     assert c.min_height == 0
-    assert c.max_height == float('inf')
+    assert c.max_height == float("inf")
 
 
 def test_box_constraints_constrain():
     c = BoxConstraints.loose(100, 50)
     w, h = c.constrain(200, 80)
     assert w == 100  # clamped to max
-    assert h == 50   # clamped to max
+    assert h == 50  # clamped to max
 
 
 def test_box_constraints_constrain_min():
@@ -62,6 +64,7 @@ def test_box_constraints_constrain_min():
 
 
 # ==================== Key ====================
+
 
 def test_key_creation():
     k = Key("test")
@@ -82,6 +85,7 @@ def test_key_inequality():
 
 
 # ==================== Component Construction ====================
+
 
 def test_component_defaults():
     c = SimpleComponent()
@@ -140,6 +144,7 @@ def test_component_enabled_setter():
 
 
 # ==================== Children Management ====================
+
 
 def test_add_child():
     parent = SimpleComponent()
@@ -229,6 +234,7 @@ def test_swap_children():
 
 # ==================== set_bounds_internal ====================
 
+
 def test_set_bounds_internal():
     parent = SimpleComponent()
     child = SimpleComponent()
@@ -251,6 +257,7 @@ def test_set_bounds_internal_updates_absolute():
 
 
 # ==================== contains_point / hit_test ====================
+
 
 def test_contains_point_inside():
     c = SimpleComponent()
@@ -319,11 +326,12 @@ def test_find_component_at_returns_child():
 
 # ==================== Layout Defaults ====================
 
+
 def test_layout_default():
     c = SimpleComponent()
     w, h = c.layout(BoxConstraints.loose(200, 100))
     assert w == 100  # default width
-    assert h == 30   # default height
+    assert h == 30  # default height
 
 
 def test_layout_respects_constraints():
@@ -334,6 +342,7 @@ def test_layout_respects_constraints():
 
 
 # ==================== Event Handling ====================
+
 
 def test_on_and_off():
     c = SimpleComponent()
@@ -397,6 +406,7 @@ def test_handle_event_capture():
 
 # ==================== Mount / Unmount ====================
 
+
 def test_mount_calls_lifecycle():
     c = SimpleComponent()
     assert c._is_mounted is False
@@ -447,6 +457,7 @@ def test_unmount_recurses_children():
 
 # ==================== convert_enum ====================
 
+
 def test_convert_enum_from_enum():
     result = Component.convert_enum(ComponentType.PRIMARY, ComponentType)
     assert result == ComponentType.PRIMARY
@@ -465,6 +476,7 @@ def test_convert_enum_from_string_case_insensitive():
 def test_convert_enum_from_kebab_case():
     # 'space-between' should convert to the matching enum value
     from tiny_gui.ui.enums import MainAxisAlignment
+
     result = Component.convert_enum("space-between", MainAxisAlignment)
     assert isinstance(result, MainAxisAlignment)
     assert result == MainAxisAlignment.SPACE_BETWEEN
@@ -472,16 +484,18 @@ def test_convert_enum_from_kebab_case():
 
 def test_convert_enum_invalid_raises():
     import pytest
+
     with pytest.raises(ValueError):
         Component.convert_enum("invalid_value", ComponentType)
 
 
 # ==================== virtual_children / all_children ====================
 
+
 class ComponentWithVirtualChildren(SimpleComponent):
     @property
     def virtual_children(self):
-        return [self._virtual_child] if hasattr(self, '_virtual_child') else []
+        return [self._virtual_child] if hasattr(self, "_virtual_child") else []
 
 
 def test_virtual_children_default():
@@ -502,6 +516,7 @@ def test_all_children_includes_virtual():
 
 
 # ==================== get_absolute_position ====================
+
 
 def test_get_absolute_position_no_parent():
     c = SimpleComponent()
@@ -529,6 +544,7 @@ def test_get_absolute_position_with_parent():
 
 
 # ==================== update_absolute_position ====================
+
 
 def test_update_absolute_position():
     parent = SimpleComponent()
@@ -558,10 +574,11 @@ def test_update_absolute_position_nested():
 
     assert grandparent.x == 5
     assert parent.x == 15  # 5 + 10
-    assert child.x == 20   # 5 + 10 + 5
+    assert child.x == 20  # 5 + 10 + 5
 
 
 # ==================== request_repaint / request_layout ====================
+
 
 def test_request_repaint_no_window():
     """没有关联窗口时不应报错"""
@@ -577,6 +594,7 @@ def test_request_layout_no_window():
 
 # ==================== get_child_offset default ====================
 
+
 def test_get_child_offset_default():
     c = SimpleComponent()
     ox, oy = c.get_child_offset()
@@ -585,6 +603,7 @@ def test_get_child_offset_default():
 
 
 # ==================== convenience callback registration ====================
+
 
 def test_on_click_callback():
     calls = []
@@ -607,6 +626,7 @@ def test_on_click_disabled_no_callback():
 
 
 # ==================== lifecycle hooks ====================
+
 
 def test_before_mount_called():
     class TestComp(SimpleComponent):

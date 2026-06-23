@@ -4,6 +4,7 @@
 Pagination 分页器组件完整功能演示
 展示页码导航、上一页/下一页、每页条数等效果
 """
+
 from tiny_gui.ui import Window, Column, Row, Text, Pagination, SizedBox, Divider, ListView
 
 
@@ -14,35 +15,30 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="展示页码导航、上一页/下一页、总条数等效果", type="info", font_size=14),
             SizedBox(height=30),
-
             Text(text="1  基础分页", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="简单分页导航", type="info", font_size=12),
             SizedBox(height=15),
             Pagination(total=100, page_size=10),
             SizedBox(height=30),
-
             Text(text="2  大量数据分页", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="总条数较多时显示页码省略", type="info", font_size=12),
             SizedBox(height=15),
             Pagination(total=500, page_size=10),
             SizedBox(height=30),
-
             Text(text="3  当前页码高亮", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="通过 current 设置当前页", type="info", font_size=12),
             SizedBox(height=15),
             Pagination(total=200, page_size=20, current=5),
             SizedBox(height=30),
-
             Text(text="4  不显示总条数", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="show_total=False 隐藏总条数", type="info", font_size=12),
             SizedBox(height=15),
             Pagination(total=150, page_size=10, show_total=False),
             SizedBox(height=30),
-
             Text(text="5  不同尺寸", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="使用 btn_size 和 font_size 参数调整尺寸", type="info", font_size=12),
@@ -65,7 +61,7 @@ def create_demo_window():
             ),
             SizedBox(height=30),
         ],
-        spacing=10
+        spacing=10,
     )
 
     window = Window(
@@ -74,7 +70,7 @@ def create_demo_window():
         height=850,
         children=[
             ListView(padding=20, child=content),
-        ]
+        ],
     )
     return window
 

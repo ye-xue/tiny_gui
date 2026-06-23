@@ -52,12 +52,7 @@ class WindowsAutoStart(IAutoStart):
             if args:
                 value += f" {args}"
 
-            key = winreg.OpenKey(
-                winreg.HKEY_CURRENT_USER,
-                _RUN_KEY,
-                0,
-                winreg.KEY_SET_VALUE
-            )
+            key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY, 0, winreg.KEY_SET_VALUE)
 
             try:
                 winreg.SetValueEx(key, name, 0, winreg.REG_SZ, value)
@@ -75,12 +70,7 @@ class WindowsAutoStart(IAutoStart):
         try:
             import winreg
 
-            key = winreg.OpenKey(
-                winreg.HKEY_CURRENT_USER,
-                _RUN_KEY,
-                0,
-                winreg.KEY_SET_VALUE
-            )
+            key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY, 0, winreg.KEY_SET_VALUE)
 
             try:
                 winreg.DeleteValue(key, name)
@@ -101,12 +91,7 @@ class WindowsAutoStart(IAutoStart):
         try:
             import winreg
 
-            key = winreg.OpenKey(
-                winreg.HKEY_CURRENT_USER,
-                _RUN_KEY,
-                0,
-                winreg.KEY_READ
-            )
+            key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY, 0, winreg.KEY_READ)
 
             try:
                 value, _ = winreg.QueryValueEx(key, name)
@@ -125,12 +110,7 @@ class WindowsAutoStart(IAutoStart):
         try:
             import winreg
 
-            key = winreg.OpenKey(
-                winreg.HKEY_CURRENT_USER,
-                _RUN_KEY,
-                0,
-                winreg.KEY_READ
-            )
+            key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY, 0, winreg.KEY_READ)
 
             try:
                 value, _ = winreg.QueryValueEx(key, name)

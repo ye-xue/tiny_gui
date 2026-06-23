@@ -18,12 +18,21 @@
 import time
 import random
 import math
-from tiny_gui import (
-    create_signal, create_computed, run_in_background, BackgroundTask, TaskPriority
-)
+from tiny_gui import create_signal, create_computed, run_in_background, BackgroundTask, TaskPriority
 from tiny_gui.ui import (
-    Window, Column, Row, Text, Button, SizedBox, Divider,
-    ListView, Container, Spinner, Progress, SimpleLoading, DotLoading
+    Window,
+    Column,
+    Row,
+    Text,
+    Button,
+    SizedBox,
+    Divider,
+    ListView,
+    Container,
+    Spinner,
+    Progress,
+    SimpleLoading,
+    DotLoading,
 )
 from tiny_gui.ui.enums import ComponentType
 
@@ -85,6 +94,7 @@ def create_demo_window():
                 if current < 95:
                     set_progress2(current + 1)
                 from tiny_gui.core import timer_manager
+
                 timer_manager.set_timer(update_progress, 100)
 
         update_progress()
@@ -223,6 +233,7 @@ def create_demo_window():
                 if cur < 95:
                     set_cpu_progress(cur + 0.7)
                 from tiny_gui.core import timer_manager
+
                 timer_manager.set_timer(update_cpu_progress, 100)
 
         update_cpu_progress()
@@ -234,15 +245,12 @@ def create_demo_window():
         children=[
             Text(text="run_in_background 后台任务完整演示", font_size=24, bold=True),
             SizedBox(height=5),
-            Text(text="展示基本用法、取消任务、错误处理、状态查询、CPU 密集计算",
-                 type="info", font_size=14),
+            Text(text="展示基本用法、取消任务、错误处理、状态查询、CPU 密集计算", type="info", font_size=14),
             SizedBox(height=30),
-
             # ========== 示例 1：基本用法 ==========
             Text(text="1  基本用法 — 后台执行，结果回主线程", font_size=18, bold=True),
             SizedBox(height=8),
-            Text(text="点击按钮模拟 2 秒的异步数据获取，完成后结果自动回主线程更新 UI",
-                 type="info", font_size=12),
+            Text(text="点击按钮模拟 2 秒的异步数据获取，完成后结果自动回主线程更新 UI", type="info", font_size=12),
             SizedBox(height=12),
             Row(
                 children=[
@@ -265,17 +273,15 @@ def create_demo_window():
                         spacing=0,
                     ),
                 ],
-                cross_axis_align='center',
+                cross_axis_align="center",
             ),
             SizedBox(height=30),
             Divider(),
             SizedBox(height=30),
-
             # ========== 示例 2：取消任务 ==========
             Text(text="2  取消任务 — 协作式取消 + 实时进度", font_size=18, bold=True),
             SizedBox(height=8),
-            Text(text="后台任务通过 task.is_cancelled() 检查取消标志，主动退出",
-                 type="info", font_size=12),
+            Text(text="后台任务通过 task.is_cancelled() 检查取消标志，主动退出", type="info", font_size=12),
             SizedBox(height=12),
             Column(
                 children=[
@@ -285,17 +291,16 @@ def create_demo_window():
                             Text(text=status2, font_size=13, bold=True),
                         ],
                         spacing=4,
-                        cross_axis_align='center',
+                        cross_axis_align="center",
                     ),
                     SizedBox(height=8),
                     Row(
                         children=[
                             Text(text="进度：", font_size=13),
-                            Text(text=create_computed(lambda: f"{progress2():.0f}%"),
-                                 font_size=13, bold=True),
+                            Text(text=create_computed(lambda: f"{progress2():.0f}%"), font_size=13, bold=True),
                         ],
                         spacing=4,
-                        cross_axis_align='center',
+                        cross_axis_align="center",
                     ),
                     SizedBox(height=4),
                     Progress(value=progress2, color="#409EFF"),
@@ -325,12 +330,10 @@ def create_demo_window():
             SizedBox(height=30),
             Divider(),
             SizedBox(height=30),
-
             # ========== 示例 3：错误处理 ==========
             Text(text="3  错误处理 — on_complete / on_error 分支", font_size=18, bold=True),
             SizedBox(height=8),
-            Text(text="后台任务抛出的异常通过 on_error 回调安全地回到主线程",
-                 type="info", font_size=12),
+            Text(text="后台任务抛出的异常通过 on_error 回调安全地回到主线程", type="info", font_size=12),
             SizedBox(height=12),
             Row(
                 spacing=12,
@@ -383,12 +386,10 @@ def create_demo_window():
             SizedBox(height=30),
             Divider(),
             SizedBox(height=30),
-
             # ========== 示例 4：任务状态查询 ==========
             Text(text="4  任务状态查询 — BackgroundTask 生命周期", font_size=18, bold=True),
             SizedBox(height=8),
-            Text(text="PENDING → RUNNING → COMPLETED / CANCELLED / FAILED",
-                 type="info", font_size=12),
+            Text(text="PENDING → RUNNING → COMPLETED / CANCELLED / FAILED", type="info", font_size=12),
             SizedBox(height=12),
             Row(
                 spacing=12,
@@ -414,14 +415,11 @@ def create_demo_window():
             SizedBox(height=30),
             Divider(),
             SizedBox(height=30),
-
             # ========== 示例 5：CPU 密集型任务与 UI 响应性 ==========
             Text(text="5  CPU 密集型任务与 UI 响应性", font_size=18, bold=True),
             SizedBox(height=8),
-            Text(text="后台计算 500000 以内的所有质数。右侧 Spinner 持续旋转，",
-                 type="info", font_size=12),
-            Text(text="证明后台 CPU 密集计算不会阻塞 UI 渲染。",
-                 type="info", font_size=12),
+            Text(text="后台计算 500000 以内的所有质数。右侧 Spinner 持续旋转，", type="info", font_size=12),
+            Text(text="证明后台 CPU 密集计算不会阻塞 UI 渲染。", type="info", font_size=12),
             SizedBox(height=12),
             Row(
                 children=[
@@ -433,18 +431,18 @@ def create_demo_window():
                                     Text(text=status5, font_size=13, bold=True),
                                 ],
                                 spacing=4,
-                                cross_axis_align='center',
+                                cross_axis_align="center",
                             ),
                             SizedBox(height=6),
                             Row(
                                 children=[
                                     Text(text="进度：", font_size=13),
-                                    Text(text=create_computed(
-                                        lambda: f"{cpu_progress():.0f}%"),
-                                        font_size=13, bold=True),
+                                    Text(
+                                        text=create_computed(lambda: f"{cpu_progress():.0f}%"), font_size=13, bold=True
+                                    ),
                                 ],
                                 spacing=4,
-                                cross_axis_align='center',
+                                cross_axis_align="center",
                             ),
                             SizedBox(height=4),
                             Progress(value=cpu_progress, color="#E6A23C"),
@@ -478,7 +476,7 @@ def create_demo_window():
                             SizedBox(height=6),
                             Row(
                                 spacing=12,
-                                cross_axis_align='center',
+                                cross_axis_align="center",
                                 children=[
                                     Column(
                                         children=[
@@ -487,7 +485,7 @@ def create_demo_window():
                                             SizedBox(width=24, height=24, child=Spinner(color="#409EFF")),
                                         ],
                                         spacing=0,
-                                        cross_axis_align='center',
+                                        cross_axis_align="center",
                                     ),
                                     Column(
                                         children=[
@@ -496,7 +494,7 @@ def create_demo_window():
                                             SizedBox(width=24, height=24, child=SimpleLoading(color="#67C23A")),
                                         ],
                                         spacing=0,
-                                        cross_axis_align='center',
+                                        cross_axis_align="center",
                                     ),
                                     Column(
                                         children=[
@@ -505,23 +503,20 @@ def create_demo_window():
                                             SizedBox(width=48, height=16, child=DotLoading(color="#E6A23C")),
                                         ],
                                         spacing=0,
-                                        cross_axis_align='center',
+                                        cross_axis_align="center",
                                     ),
                                 ],
                             ),
                             SizedBox(height=8),
-                            Text(text="点击上方按钮后",
-                                 font_size=11, type="info"),
-                            Text(text="观察加载动画是否",
-                                 font_size=11, type="info"),
-                            Text(text="仍在流畅运行",
-                                 font_size=11, type="info"),
+                            Text(text="点击上方按钮后", font_size=11, type="info"),
+                            Text(text="观察加载动画是否", font_size=11, type="info"),
+                            Text(text="仍在流畅运行", font_size=11, type="info"),
                         ],
                         spacing=1,
-                        cross_axis_align='center',
+                        cross_axis_align="center",
                     ),
                 ],
-                cross_axis_align='start',
+                cross_axis_align="start",
             ),
             SizedBox(height=30),
         ],

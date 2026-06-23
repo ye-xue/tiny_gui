@@ -14,9 +14,19 @@ Shortcuts 沿组件树向上查找 Actions 执行回调
 """
 
 from tiny_gui.ui import (
-    Window, Column, Row, Text, SizedBox,
-    Container, Button, Divider, ListView, Console,
-    Shortcut, Shortcuts, Actions,
+    Window,
+    Column,
+    Row,
+    Text,
+    SizedBox,
+    Container,
+    Button,
+    Divider,
+    ListView,
+    Console,
+    Shortcut,
+    Shortcuts,
+    Actions,
 )
 from tiny_gui.ui.enums import ComponentType, ScrollbarMode
 from tiny_gui.core import create_signal
@@ -50,9 +60,9 @@ def create_demo_window():
         return None
 
     def _find_wm(widget):
-        parent = widget.parent if hasattr(widget, 'parent') else None
+        parent = widget.parent if hasattr(widget, "parent") else None
         while parent:
-            if hasattr(parent, 'wm'):
+            if hasattr(parent, "wm"):
                 return parent.wm
             parent = parent.parent
         return None
@@ -165,7 +175,6 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="Flutter 风格的快捷键系统：Shortcuts 定义映射，Actions 定义回调", type="info", font_size=14),
             SizedBox(height=30),
-
             # ===== 1. 基本快捷键绑定 =====
             Text(text="1  基本快捷键绑定", font_size=18, bold=True),
             SizedBox(height=10),
@@ -174,60 +183,95 @@ def create_demo_window():
             Text(text="组件树层级：Actions(外层) → Shortcuts(内层) → Content", type="info", font_size=12),
             SizedBox(height=15),
             Container(
-                padding=15, color="#F5F7FA", border_radius=8,
-                border_color="#DCDFE6", border_width=1,
+                padding=15,
+                color="#F5F7FA",
+                border_radius=8,
+                border_color="#DCDFE6",
+                border_width=1,
                 child=Column(
                     children=[
                         Text(text="可用快捷键：", font_size=14, bold=True),
                         SizedBox(height=10),
-                        Row(children=[
-                            Container(padding=6, color="#409EFF", border_radius=4,
-                                     child=Text(text="Ctrl+S", font_size=12, type="primary")),
-                            SizedBox(width=8),
-                            Text(text="保存", font_size=13),
-                        ]),
+                        Row(
+                            children=[
+                                Container(
+                                    padding=6,
+                                    color="#409EFF",
+                                    border_radius=4,
+                                    child=Text(text="Ctrl+S", font_size=12, type="primary"),
+                                ),
+                                SizedBox(width=8),
+                                Text(text="保存", font_size=13),
+                            ]
+                        ),
                         SizedBox(height=6),
-                        Row(children=[
-                            Container(padding=6, color="#67C23A", border_radius=4,
-                                     child=Text(text="Ctrl+Z", font_size=12, type="primary")),
-                            SizedBox(width=8),
-                            Text(text="撤销", font_size=13),
-                        ]),
+                        Row(
+                            children=[
+                                Container(
+                                    padding=6,
+                                    color="#67C23A",
+                                    border_radius=4,
+                                    child=Text(text="Ctrl+Z", font_size=12, type="primary"),
+                                ),
+                                SizedBox(width=8),
+                                Text(text="撤销", font_size=13),
+                            ]
+                        ),
                         SizedBox(height=6),
-                        Row(children=[
-                            Container(padding=6, color="#E6A23C", border_radius=4,
-                                     child=Text(text="Ctrl+Y", font_size=12, type="primary")),
-                            SizedBox(width=8),
-                            Text(text="重做", font_size=13),
-                        ]),
+                        Row(
+                            children=[
+                                Container(
+                                    padding=6,
+                                    color="#E6A23C",
+                                    border_radius=4,
+                                    child=Text(text="Ctrl+Y", font_size=12, type="primary"),
+                                ),
+                                SizedBox(width=8),
+                                Text(text="重做", font_size=13),
+                            ]
+                        ),
                         SizedBox(height=6),
-                        Row(children=[
-                            Container(padding=6, color="#F56C6C", border_radius=4,
-                                     child=Text(text="Escape", font_size=12, type="primary")),
-                            SizedBox(width=8),
-                            Text(text="取消", font_size=13),
-                        ]),
+                        Row(
+                            children=[
+                                Container(
+                                    padding=6,
+                                    color="#F56C6C",
+                                    border_radius=4,
+                                    child=Text(text="Escape", font_size=12, type="primary"),
+                                ),
+                                SizedBox(width=8),
+                                Text(text="取消", font_size=13),
+                            ]
+                        ),
                         SizedBox(height=6),
-                        Row(children=[
-                            Container(padding=6, color="#909399", border_radius=4,
-                                     child=Text(text="Delete", font_size=12, type="primary")),
-                            SizedBox(width=8),
-                            Text(text="删除", font_size=13),
-                        ]),
+                        Row(
+                            children=[
+                                Container(
+                                    padding=6,
+                                    color="#909399",
+                                    border_radius=4,
+                                    child=Text(text="Delete", font_size=12, type="primary"),
+                                ),
+                                SizedBox(width=8),
+                                Text(text="删除", font_size=13),
+                            ]
+                        ),
                     ],
                     spacing=0,
                 ),
             ),
             SizedBox(height=30),
-
             # ===== 2. Shortcut 构造方式 =====
             Text(text="2  Shortcut 构造方式", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="两种等价写法：结构化 vs 字符串", type="info", font_size=12),
             SizedBox(height=15),
             Container(
-                padding=15, color="#FAFAFA", border_radius=8,
-                border_color="#DCDFE6", border_width=1,
+                padding=15,
+                color="#FAFAFA",
+                border_radius=8,
+                border_color="#DCDFE6",
+                border_width=1,
                 child=Column(
                     children=[
                         Text(text="结构化写法：", font_size=13, bold=True),
@@ -242,44 +286,61 @@ def create_demo_window():
                         SizedBox(height=10),
                         Text(text="支持的修饰键：ctrl, shift, alt", font_size=13),
                         SizedBox(height=5),
-                        Text(text="支持的按键：A-Z, 0-9, F1-F12, Enter, Escape, Tab, Space 等", font_size=12, type="info"),
+                        Text(
+                            text="支持的按键：A-Z, 0-9, F1-F12, Enter, Escape, Tab, Space 等", font_size=12, type="info"
+                        ),
                     ],
                     spacing=0,
                 ),
             ),
             SizedBox(height=30),
-
             # ===== 3. 实际应用 - 文本编辑器快捷键 =====
             Text(text="3  实际应用 - 文本编辑器快捷键", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="点击窗口获取焦点，然后按下快捷键", type="info", font_size=12),
             SizedBox(height=15),
             Container(
-                padding=15, color="#FAFAFA", border_radius=8,
-                border_color="#DCDFE6", border_width=1,
+                padding=15,
+                color="#FAFAFA",
+                border_radius=8,
+                border_color="#DCDFE6",
+                border_width=1,
                 child=Column(
                     children=[
                         Text(text="操作日志：", font_size=14, bold=True),
                         SizedBox(height=10),
                         Container(
-                            width=500, height=180,
+                            width=500,
+                            height=180,
                             child=_console,
                         ),
                         SizedBox(height=10),
                         Row(
                             children=[
-                                Container(padding=6, color="#409EFF", border_radius=4,
-                                         child=Text(text="Ctrl+C", font_size=11, type="primary")),
+                                Container(
+                                    padding=6,
+                                    color="#409EFF",
+                                    border_radius=4,
+                                    child=Text(text="Ctrl+C", font_size=11, type="primary"),
+                                ),
                                 SizedBox(width=5),
                                 Text(text="复制", font_size=12),
                                 SizedBox(width=15),
-                                Container(padding=6, color="#67C23A", border_radius=4,
-                                         child=Text(text="Ctrl+V", font_size=11, type="primary")),
+                                Container(
+                                    padding=6,
+                                    color="#67C23A",
+                                    border_radius=4,
+                                    child=Text(text="Ctrl+V", font_size=11, type="primary"),
+                                ),
                                 SizedBox(width=5),
                                 Text(text="粘贴", font_size=12),
                                 SizedBox(width=15),
-                                Container(padding=6, color="#E6A23C", border_radius=4,
-                                         child=Text(text="Ctrl+S", font_size=11, type="primary")),
+                                Container(
+                                    padding=6,
+                                    color="#E6A23C",
+                                    border_radius=4,
+                                    child=Text(text="Ctrl+S", font_size=11, type="primary"),
+                                ),
                                 SizedBox(width=5),
                                 Text(text="保存", font_size=12),
                             ],
@@ -289,15 +350,17 @@ def create_demo_window():
                 ),
             ),
             SizedBox(height=30),
-
             # ===== 4. 文件对话框 + 快捷键 =====
             Text(text="4  文件对话框 + 快捷键", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="快捷键与文件对话框的组合应用", type="info", font_size=12),
             SizedBox(height=15),
             Container(
-                padding=15, color="#F5F7FA", border_radius=8,
-                border_color="#DCDFE6", border_width=1,
+                padding=15,
+                color="#F5F7FA",
+                border_radius=8,
+                border_color="#DCDFE6",
+                border_width=1,
                 child=Column(
                     children=[
                         Row(
@@ -326,32 +389,40 @@ def create_demo_window():
                 ),
             ),
             SizedBox(height=30),
-
             # ===== 参数总结 =====
             Text(text="参数总结", font_size=18, bold=True),
             SizedBox(height=10),
             Container(
-                padding=15, color="#FAFAFA", border_radius=8,
-                border_color="#DCDFE6", border_width=1,
+                padding=15,
+                color="#FAFAFA",
+                border_radius=8,
+                border_color="#DCDFE6",
+                border_width=1,
                 child=Column(
                     children=[
-                        Row(children=[
-                            Container(width=12, height=12, color="#409EFF", border_radius=2),
-                            SizedBox(width=8),
-                            Text(text="Shortcut(ctrl, shift, alt, key)  → 快捷键定义", font_size=13),
-                        ]),
+                        Row(
+                            children=[
+                                Container(width=12, height=12, color="#409EFF", border_radius=2),
+                                SizedBox(width=8),
+                                Text(text="Shortcut(ctrl, shift, alt, key)  → 快捷键定义", font_size=13),
+                            ]
+                        ),
                         SizedBox(height=6),
-                        Row(children=[
-                            Container(width=12, height=12, color="#67C23A", border_radius=2),
-                            SizedBox(width=8),
-                            Text(text="Shortcuts(shortcuts, child)         → 快捷键绑定", font_size=13),
-                        ]),
+                        Row(
+                            children=[
+                                Container(width=12, height=12, color="#67C23A", border_radius=2),
+                                SizedBox(width=8),
+                                Text(text="Shortcuts(shortcuts, child)         → 快捷键绑定", font_size=13),
+                            ]
+                        ),
                         SizedBox(height=6),
-                        Row(children=[
-                            Container(width=12, height=12, color="#E6A23C", border_radius=2),
-                            SizedBox(width=8),
-                            Text(text="Actions(actions, child)              → Action 回调映射", font_size=13),
-                        ]),
+                        Row(
+                            children=[
+                                Container(width=12, height=12, color="#E6A23C", border_radius=2),
+                                SizedBox(width=8),
+                                Text(text="Actions(actions, child)              → Action 回调映射", font_size=13),
+                            ]
+                        ),
                     ],
                     spacing=0,
                 ),
@@ -362,34 +433,34 @@ def create_demo_window():
 
     shortcuts = Shortcuts(
         shortcuts={
-            Shortcut(key="ctrl+s"): 'save',
-            Shortcut(key="ctrl+z"): 'undo',
-            Shortcut(key="ctrl+y"): 'redo',
-            Shortcut(key="escape"): 'cancel',
-            Shortcut(key="delete"): 'delete',
-            Shortcut(key="ctrl+c"): 'copy',
-            Shortcut(key="ctrl+v"): 'paste',
-            Shortcut(key="ctrl+o"): 'open_file',
-            Shortcut(ctrl=True, shift=True, key="O"): 'open_files',
-            Shortcut(key="ctrl+d"): 'open_folder',
-            Shortcut(ctrl=True, shift=True, key="S"): 'save_as',
+            Shortcut(key="ctrl+s"): "save",
+            Shortcut(key="ctrl+z"): "undo",
+            Shortcut(key="ctrl+y"): "redo",
+            Shortcut(key="escape"): "cancel",
+            Shortcut(key="delete"): "delete",
+            Shortcut(key="ctrl+c"): "copy",
+            Shortcut(key="ctrl+v"): "paste",
+            Shortcut(key="ctrl+o"): "open_file",
+            Shortcut(ctrl=True, shift=True, key="O"): "open_files",
+            Shortcut(key="ctrl+d"): "open_folder",
+            Shortcut(ctrl=True, shift=True, key="S"): "save_as",
         },
         child=ListView(padding=20, child=content),
     )
 
     actions = Actions(
         actions={
-            'save': on_save,
-            'undo': on_undo,
-            'redo': on_redo,
-            'cancel': on_escape,
-            'delete': on_delete,
-            'copy': on_copy,
-            'paste': on_paste,
-            'open_file': on_open_file,
-            'open_files': on_open_file,
-            'open_folder': on_open_folder,
-            'save_as': on_save_as,
+            "save": on_save,
+            "undo": on_undo,
+            "redo": on_redo,
+            "cancel": on_escape,
+            "delete": on_delete,
+            "copy": on_copy,
+            "paste": on_paste,
+            "open_file": on_open_file,
+            "open_files": on_open_file,
+            "open_folder": on_open_folder,
+            "save_as": on_save_as,
         },
         child=shortcuts,
     )

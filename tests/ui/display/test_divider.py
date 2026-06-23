@@ -4,7 +4,6 @@ from tiny_gui.theme import DesignTokens
 
 
 class TestDivider:
-
     def test_default_horizontal(self):
         d = Divider()
         assert d.direction == DividerDirection.HORIZONTAL
@@ -140,7 +139,7 @@ class TestDividerLayout:
     def test_vertical_infinite_height_no_text(self):
         """垂直无文字分割线在无限高度约束下返回占位高度"""
         d = Divider(direction=DividerDirection.VERTICAL)
-        w, h = d.layout(BoxConstraints(0, 500, 0, float('inf')))
+        w, h = d.layout(BoxConstraints(0, 500, 0, float("inf")))
         assert w == 1  # margin=0 + line_width=1
         assert h == 1  # 占位高度
 
@@ -148,7 +147,7 @@ class TestDividerLayout:
         """垂直有文字分割线在无限高度约束下使用文字最小高度"""
         d = Divider(direction=DividerDirection.VERTICAL, text="分割")
         _, pref_h = d.get_preferred_size()
-        w, h = d.layout(BoxConstraints(0, 500, 0, float('inf')))
+        w, h = d.layout(BoxConstraints(0, 500, 0, float("inf")))
         assert h == pref_h
 
     def test_vertical_with_text_fills_parent_height(self):
@@ -171,7 +170,8 @@ class TestDividerSetBounds:
                 Divider(direction=DividerDirection.VERTICAL),
                 Text(text="右"),
             ],
-            spacing=4, padding=0,
+            spacing=4,
+            padding=0,
         )
         row_w, row_h = row.layout(BoxConstraints(0, 500, 0, 500))
 

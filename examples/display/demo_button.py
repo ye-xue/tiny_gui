@@ -14,7 +14,7 @@ from tiny_gui.theme import DesignTokens
 
 def create_demo_window():
     """创建完整的按钮演示窗口"""
-    
+
     # 构建UI
     content = Column(
         children=[
@@ -23,7 +23,6 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="展示所有按钮类型、样式和交互效果", type="info", font_size=14),
             SizedBox(height=30),
-            
             # ========== 第一部分：基础按钮类型 ==========
             Text(text="1  基础按钮类型", font_size=18, bold=True),
             SizedBox(height=10),
@@ -46,11 +45,14 @@ def create_demo_window():
                 spacing=10,
             ),
             SizedBox(height=30),
-            
             # ========== 第二部分：按钮尺寸 ==========
             Text(text="2️⃣  按钮尺寸（SizedBox + 内部参数）", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="外部尺寸用 SizedBox 控制，内部用 font_size / padding_x / border_radius 控制", type="info", font_size=12),
+            Text(
+                text="外部尺寸用 SizedBox 控制，内部用 font_size / padding_x / border_radius 控制",
+                type="info",
+                font_size=12,
+            ),
             SizedBox(height=15),
             Text(text="三种标准尺寸（基于设计令牌）：", font_size=14, bold=True),
             SizedBox(height=5),
@@ -62,7 +64,12 @@ def create_demo_window():
                 children=[
                     SizedBox(
                         height=DesignTokens.size.HEIGHT_SMALL,
-                        child=Button(text="Small", type="primary", font_size=DesignTokens.typography.FONT_SIZE_SM, padding_x=DesignTokens.spacing.SPACING_2),
+                        child=Button(
+                            text="Small",
+                            type="primary",
+                            font_size=DesignTokens.typography.FONT_SIZE_SM,
+                            padding_x=DesignTokens.spacing.SPACING_2,
+                        ),
                     ),
                     SizedBox(width=10),
                     SizedBox(
@@ -72,7 +79,12 @@ def create_demo_window():
                     SizedBox(width=10),
                     SizedBox(
                         height=DesignTokens.size.HEIGHT_LARGE,
-                        child=Button(text="Large", type="primary", font_size=DesignTokens.typography.FONT_SIZE_LG, padding_x=DesignTokens.spacing.SPACING_4),
+                        child=Button(
+                            text="Large",
+                            type="primary",
+                            font_size=DesignTokens.typography.FONT_SIZE_LG,
+                            padding_x=DesignTokens.spacing.SPACING_4,
+                        ),
                     ),
                 ]
             ),
@@ -81,13 +93,45 @@ def create_demo_window():
             SizedBox(height=5),
             Row(
                 children=[
-                    SizedBox(height=DesignTokens.size.HEIGHT_SMALL, child=Button(text="S", type="default", font_size=DesignTokens.typography.FONT_SIZE_SM, padding_x=DesignTokens.spacing.SPACING_2)),
+                    SizedBox(
+                        height=DesignTokens.size.HEIGHT_SMALL,
+                        child=Button(
+                            text="S",
+                            type="default",
+                            font_size=DesignTokens.typography.FONT_SIZE_SM,
+                            padding_x=DesignTokens.spacing.SPACING_2,
+                        ),
+                    ),
                     SizedBox(width=5),
-                    SizedBox(height=DesignTokens.size.HEIGHT_SMALL, child=Button(text="S", type="primary", font_size=DesignTokens.typography.FONT_SIZE_SM, padding_x=DesignTokens.spacing.SPACING_2)),
+                    SizedBox(
+                        height=DesignTokens.size.HEIGHT_SMALL,
+                        child=Button(
+                            text="S",
+                            type="primary",
+                            font_size=DesignTokens.typography.FONT_SIZE_SM,
+                            padding_x=DesignTokens.spacing.SPACING_2,
+                        ),
+                    ),
                     SizedBox(width=5),
-                    SizedBox(height=DesignTokens.size.HEIGHT_SMALL, child=Button(text="S", type="success", font_size=DesignTokens.typography.FONT_SIZE_SM, padding_x=DesignTokens.spacing.SPACING_2)),
+                    SizedBox(
+                        height=DesignTokens.size.HEIGHT_SMALL,
+                        child=Button(
+                            text="S",
+                            type="success",
+                            font_size=DesignTokens.typography.FONT_SIZE_SM,
+                            padding_x=DesignTokens.spacing.SPACING_2,
+                        ),
+                    ),
                     SizedBox(width=5),
-                    SizedBox(height=DesignTokens.size.HEIGHT_SMALL, child=Button(text="S", type="danger", font_size=DesignTokens.typography.FONT_SIZE_SM, padding_x=DesignTokens.spacing.SPACING_2)),
+                    SizedBox(
+                        height=DesignTokens.size.HEIGHT_SMALL,
+                        child=Button(
+                            text="S",
+                            type="danger",
+                            font_size=DesignTokens.typography.FONT_SIZE_SM,
+                            padding_x=DesignTokens.spacing.SPACING_2,
+                        ),
+                    ),
                     SizedBox(width=15),
                     SizedBox(height=DesignTokens.size.HEIGHT_DEFAULT, child=Button(text="M", type="default")),
                     SizedBox(width=5),
@@ -97,13 +141,45 @@ def create_demo_window():
                     SizedBox(width=5),
                     SizedBox(height=DesignTokens.size.HEIGHT_DEFAULT, child=Button(text="M", type="danger")),
                     SizedBox(width=15),
-                    SizedBox(height=DesignTokens.size.HEIGHT_LARGE, child=Button(text="L", type="default", font_size=DesignTokens.typography.FONT_SIZE_LG, padding_x=DesignTokens.spacing.SPACING_4)),
+                    SizedBox(
+                        height=DesignTokens.size.HEIGHT_LARGE,
+                        child=Button(
+                            text="L",
+                            type="default",
+                            font_size=DesignTokens.typography.FONT_SIZE_LG,
+                            padding_x=DesignTokens.spacing.SPACING_4,
+                        ),
+                    ),
                     SizedBox(width=5),
-                    SizedBox(height=DesignTokens.size.HEIGHT_LARGE, child=Button(text="L", type="primary", font_size=DesignTokens.typography.FONT_SIZE_LG, padding_x=DesignTokens.spacing.SPACING_4)),
+                    SizedBox(
+                        height=DesignTokens.size.HEIGHT_LARGE,
+                        child=Button(
+                            text="L",
+                            type="primary",
+                            font_size=DesignTokens.typography.FONT_SIZE_LG,
+                            padding_x=DesignTokens.spacing.SPACING_4,
+                        ),
+                    ),
                     SizedBox(width=5),
-                    SizedBox(height=DesignTokens.size.HEIGHT_LARGE, child=Button(text="L", type="success", font_size=DesignTokens.typography.FONT_SIZE_LG, padding_x=DesignTokens.spacing.SPACING_4)),
+                    SizedBox(
+                        height=DesignTokens.size.HEIGHT_LARGE,
+                        child=Button(
+                            text="L",
+                            type="success",
+                            font_size=DesignTokens.typography.FONT_SIZE_LG,
+                            padding_x=DesignTokens.spacing.SPACING_4,
+                        ),
+                    ),
                     SizedBox(width=5),
-                    SizedBox(height=DesignTokens.size.HEIGHT_LARGE, child=Button(text="L", type="danger", font_size=DesignTokens.typography.FONT_SIZE_LG, padding_x=DesignTokens.spacing.SPACING_4)),
+                    SizedBox(
+                        height=DesignTokens.size.HEIGHT_LARGE,
+                        child=Button(
+                            text="L",
+                            type="danger",
+                            font_size=DesignTokens.typography.FONT_SIZE_LG,
+                            padding_x=DesignTokens.spacing.SPACING_4,
+                        ),
+                    ),
                 ]
             ),
             SizedBox(height=10),
@@ -111,15 +187,24 @@ def create_demo_window():
             SizedBox(height=5),
             Row(
                 children=[
-                    Button(text="小字", type="primary", font_size=DesignTokens.typography.FONT_SIZE_SM, padding_x=DesignTokens.spacing.SPACING_2),
+                    Button(
+                        text="小字",
+                        type="primary",
+                        font_size=DesignTokens.typography.FONT_SIZE_SM,
+                        padding_x=DesignTokens.spacing.SPACING_2,
+                    ),
                     SizedBox(width=10),
                     Button(text="默认字", type="primary"),
                     SizedBox(width=10),
-                    Button(text="大字", type="primary", font_size=DesignTokens.typography.FONT_SIZE_LG, padding_x=DesignTokens.spacing.SPACING_4),
+                    Button(
+                        text="大字",
+                        type="primary",
+                        font_size=DesignTokens.typography.FONT_SIZE_LG,
+                        padding_x=DesignTokens.spacing.SPACING_4,
+                    ),
                 ]
             ),
             SizedBox(height=30),
-            
             # ========== 第三部分：朴素按钮 ==========
             Text(text="3️⃣  朴素按钮（plain）", font_size=18, bold=True),
             SizedBox(height=10),
@@ -141,7 +226,6 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-            
             # ========== 第四部分：文本按钮 ==========
             Text(text="4️⃣  文本按钮（only_text）", font_size=18, bold=True),
             SizedBox(height=10),
@@ -163,7 +247,6 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-            
             # ========== 第五部分：圆形按钮 ==========
             Text(text="5️⃣  圆形按钮（round）", font_size=18, bold=True),
             SizedBox(height=10),
@@ -185,7 +268,6 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-            
             # ========== 第六部分：禁用状态 ==========
             Text(text="6️⃣  禁用状态", font_size=18, bold=True),
             SizedBox(height=10),
@@ -203,7 +285,6 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-            
             # ========== 第七部分：组合使用 ==========
             Text(text="7️⃣  组合使用", font_size=18, bold=True),
             SizedBox(height=10),
@@ -217,23 +298,33 @@ def create_demo_window():
                     SizedBox(width=10),
                     SizedBox(
                         height=DesignTokens.size.HEIGHT_SMALL,
-                        child=Button(text="小尺寸+朴素", type="success", plain=True, font_size=DesignTokens.typography.FONT_SIZE_SM, padding_x=DesignTokens.spacing.SPACING_2),
+                        child=Button(
+                            text="小尺寸+朴素",
+                            type="success",
+                            plain=True,
+                            font_size=DesignTokens.typography.FONT_SIZE_SM,
+                            padding_x=DesignTokens.spacing.SPACING_2,
+                        ),
                     ),
                     SizedBox(width=10),
                     SizedBox(
                         height=DesignTokens.size.HEIGHT_LARGE,
-                        child=Button(text="大尺寸+圆形", type="danger", round=True, font_size=DesignTokens.typography.FONT_SIZE_LG, padding_x=DesignTokens.spacing.SPACING_4),
+                        child=Button(
+                            text="大尺寸+圆形",
+                            type="danger",
+                            round=True,
+                            font_size=DesignTokens.typography.FONT_SIZE_LG,
+                            padding_x=DesignTokens.spacing.SPACING_4,
+                        ),
                     ),
                 ]
             ),
             SizedBox(height=30),
-            
             # ========== 第八部分：实际应用场景 ==========
             Text(text="8️⃣  实际应用场景", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="常见 UI 场景中的按钮使用示例", type="info", font_size=12),
             SizedBox(height=15),
-            
             # 对话框底部按钮
             Text(text="对话框操作：", font_size=14, bold=True),
             SizedBox(height=8),
@@ -245,7 +336,6 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=15),
-            
             # 工具栏
             Text(text="工具栏：", font_size=14, bold=True),
             SizedBox(height=8),
@@ -261,7 +351,6 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=15),
-            
             # 表单操作
             Text(text="表单操作：", font_size=14, bold=True),
             SizedBox(height=8),
@@ -273,7 +362,6 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=15),
-            
             # 危险操作
             Text(text="危险操作：", font_size=14, bold=True),
             SizedBox(height=8),
@@ -284,12 +372,11 @@ def create_demo_window():
                     Button(text="删除", type="danger"),
                 ]
             ),
-            
             SizedBox(height=30),
         ],
-        spacing=10
+        spacing=10,
     )
-    
+
     # 创建窗口
     window = Window(
         title="Button 组件完整演示",
@@ -297,9 +384,9 @@ def create_demo_window():
         height=1200,
         children=[
             ListView(padding=20, child=content),
-        ]
+        ],
     )
-    
+
     return window
 
 
@@ -310,7 +397,9 @@ if __name__ == "__main__":
     print()
     print(" 演示内容：")
     print("  1. 基础按钮类型 - 6种预设类型")
-    print("  2. 按钮尺寸 - SizedBox + font_size / padding_x / border_radius", )
+    print(
+        "  2. 按钮尺寸 - SizedBox + font_size / padding_x / border_radius",
+    )
     print("  3. 朴素按钮（plain） - 浅色背景，适合次要操作")
     print("  4. 文本按钮（only_text） - 无边框无背景，最轻量")
     print("  5. 圆形按钮（round） - 两边半圆，视觉柔和")
@@ -325,6 +414,6 @@ if __name__ == "__main__":
     print()
     print("=" * 70)
     print()
-    
+
     window = create_demo_window()
     window.run()

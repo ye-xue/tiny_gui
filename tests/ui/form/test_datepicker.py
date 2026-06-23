@@ -2,7 +2,6 @@ from tiny_gui.ui import Component, BoxConstraints, DatePicker
 
 
 class TestDatePicker:
-
     def test_default(self):
         d = DatePicker()
         assert d.value == ""

@@ -21,9 +21,7 @@ class Flexible(Component):
     fit='loose' 时，子组件可以在分配的空间内保持自身尺寸（不强制填满）。
     """
 
-    def __init__(self, child: Component = None,
-                 flex: int = 1,
-                 fit: Union[FlexFit, str] = FlexFit.LOOSE, key=None):
+    def __init__(self, child: Component = None, flex: int = 1, fit: Union[FlexFit, str] = FlexFit.LOOSE, key=None):
         """初始化 Flexible。
 
         Args:

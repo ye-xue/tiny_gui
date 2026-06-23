@@ -4,6 +4,7 @@
 Badge 徽标组件完整功能演示
 展示数字徽标、小红点、自定义颜色等效果
 """
+
 from tiny_gui.ui import Window, Column, Row, Text, Badge, Button, SizedBox, Divider, ListView
 
 
@@ -14,7 +15,6 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="展示数字徽标、小红点、自定义颜色等效果", type="info", font_size=14),
             SizedBox(height=30),
-
             Text(text="1  数字徽标", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="在子组件右上角显示数字", type="info", font_size=12),
@@ -29,7 +29,6 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-
             Text(text="2  数字上限", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="超过 max 值显示为 max+", type="info", font_size=12),
@@ -42,7 +41,6 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-
             Text(text="3  小红点模式", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="dot=True 仅显示小红点，不显示数字", type="info", font_size=12),
@@ -57,7 +55,6 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-
             Text(text="4  隐藏徽标", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="hidden=True 隐藏徽标", type="info", font_size=12),
@@ -70,7 +67,6 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-
             Text(text="5  自定义颜色", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="自定义徽标背景色", type="info", font_size=12),
@@ -86,7 +82,7 @@ def create_demo_window():
             ),
             SizedBox(height=30),
         ],
-        spacing=10
+        spacing=10,
     )
 
     window = Window(
@@ -95,7 +91,7 @@ def create_demo_window():
         height=600,
         children=[
             ListView(padding=20, child=content),
-        ]
+        ],
     )
     return window
 

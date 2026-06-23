@@ -2,7 +2,6 @@ from tiny_gui.ui import Component, BoxConstraints, Pagination
 
 
 class TestPagination:
-
     def test_default(self):
         p = Pagination()
         assert p.total == 0

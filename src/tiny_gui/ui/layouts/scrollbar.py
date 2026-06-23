@@ -21,14 +21,17 @@ class Scrollbar(Component):
 
     AUTO_HIDE_DELAY = 1.5
 
-    def __init__(self,
-                 orientation: Union[ScrollDirection, str] = ScrollDirection.VERTICAL,
-                 mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
-                 scroll_offset: int = 0,
-                 max_scroll: int = 0,
-                 viewport_size: int = 0,
-                 content_size: int = 0,
-                 on_scroll: Optional[Callable[[int], None]] = None, key=None):
+    def __init__(
+        self,
+        orientation: Union[ScrollDirection, str] = ScrollDirection.VERTICAL,
+        mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
+        scroll_offset: int = 0,
+        max_scroll: int = 0,
+        viewport_size: int = 0,
+        content_size: int = 0,
+        on_scroll: Optional[Callable[[int], None]] = None,
+        key=None,
+    ):
         """初始化 Scrollbar
 
         Args:
@@ -74,6 +77,7 @@ class Scrollbar(Component):
         self._auto_hide_timer_id = None
 
         from ...platform.events import EventType
+
         self.on(EventType.MOUSE_DOWN, self._on_mouse_down)
         self.on(EventType.MOUSE_UP, self._on_mouse_up)
         self.on(EventType.MOUSE_MOVE, self._on_mouse_move)
@@ -163,16 +167,13 @@ class Scrollbar(Component):
         if self._auto_hide_timer_id is not None:
             return
         window = self.get_root_window()
-        if window and hasattr(window, 'timer_manager'):
-            self._auto_hide_timer_id = window.timer_manager.set_interval(
-                self._on_auto_hide_timer,
-                50
-            )
+        if window and hasattr(window, "timer_manager"):
+            self._auto_hide_timer_id = window.timer_manager.set_interval(self._on_auto_hide_timer, 50)
 
     def _stop_auto_hide_timer(self):
         if self._auto_hide_timer_id is not None:
             window = self.get_root_window()
-            if window and hasattr(window, 'timer_manager'):
+            if window and hasattr(window, "timer_manager"):
                 window.timer_manager.kill_timer(self._auto_hide_timer_id)
             self._auto_hide_timer_id = None
 
@@ -210,9 +211,9 @@ class Scrollbar(Component):
     def layout(self, constraints: BoxConstraints) -> tuple:
         if self._orientation == ScrollDirection.VERTICAL:
             width = min(self.fixed_size, constraints.max_width)
-            height = constraints.max_height if constraints.max_height != float('inf') else 100
+            height = constraints.max_height if constraints.max_height != float("inf") else 100
         else:
-            width = constraints.max_width if constraints.max_width != float('inf') else 100
+            width = constraints.max_width if constraints.max_width != float("inf") else 100
             height = min(self.fixed_size, constraints.max_height)
 
         self.width = int(width)
@@ -294,12 +295,7 @@ class Scrollbar(Component):
                 track_rgb = tuple(int(c * opacity + 255 * (1 - opacity)) for c in track_rgb)
 
             track_rect = Rect(self.x, self.y, self.width, self.height)
-            context.draw_rectangle(
-                track_rect,
-                fill_color=Color.from_tuple(track_rgb),
-                border_color=None,
-                radius=6
-            )
+            context.draw_rectangle(track_rect, fill_color=Color.from_tuple(track_rgb), border_color=None, radius=6)
 
         thumb_color_hex = self._get_thumb_color_hex()
         thumb_rgb = Color.from_hex(thumb_color_hex).to_rgb()
@@ -309,22 +305,18 @@ class Scrollbar(Component):
             thumb_rgb = tuple(int(c * opacity + bg * (1 - opacity)) for c, bg in zip(thumb_rgb, bg_rgb))
 
         thumb_abs_rect = Rect(
-            self.x + self.thumb_rect.x,
-            self.y + self.thumb_rect.y,
-            self.thumb_rect.width,
-            self.thumb_rect.height
+            self.x + self.thumb_rect.x, self.y + self.thumb_rect.y, self.thumb_rect.width, self.thumb_rect.height
         )
 
         context.draw_rectangle(
-            thumb_abs_rect,
-            fill_color=Color.from_tuple(thumb_rgb),
-            border_color=None,
-            radius=self.fixed_size // 2
+            thumb_abs_rect, fill_color=Color.from_tuple(thumb_rgb), border_color=None, radius=self.fixed_size // 2
         )
 
     def _hit_test_thumb(self, local_x: float, local_y: float) -> bool:
-        return (self.thumb_rect.x <= local_x < self.thumb_rect.x + self.thumb_rect.width and
-                self.thumb_rect.y <= local_y < self.thumb_rect.y + self.thumb_rect.height)
+        return (
+            self.thumb_rect.x <= local_x < self.thumb_rect.x + self.thumb_rect.width
+            and self.thumb_rect.y <= local_y < self.thumb_rect.y + self.thumb_rect.height
+        )
 
     def _hit_test_track(self, local_x: float, local_y: float) -> bool:
         return 0 <= local_x < self.width and 0 <= local_y < self.height
@@ -469,9 +461,9 @@ class Scrollbar(Component):
             return
 
         if self.max_scroll > 0:
-            delta = mouse_data.wheel_delta if hasattr(mouse_data, 'wheel_delta') else 0
+            delta = mouse_data.wheel_delta if hasattr(mouse_data, "wheel_delta") else 0
             if self._orientation == ScrollDirection.HORIZONTAL:
-                delta = mouse_data.wheel_delta_horizontal if hasattr(mouse_data, 'wheel_delta_horizontal') else delta
+                delta = mouse_data.wheel_delta_horizontal if hasattr(mouse_data, "wheel_delta_horizontal") else delta
 
             if delta != 0:
                 scroll_distance = int(delta / 120 * 40)
@@ -489,7 +481,9 @@ class Scrollbar(Component):
 
     def _scroll_to_position(self, x: int, y: int):
         if self._orientation == ScrollDirection.VERTICAL:
-            track_height = (self.saved_viewport_size if self.saved_viewport_size > 0 else self.height) - self.thumb_rect.height
+            track_height = (
+                self.saved_viewport_size if self.saved_viewport_size > 0 else self.height
+            ) - self.thumb_rect.height
             if track_height > 0:
                 scroll_ratio = y / track_height
                 new_offset = int(scroll_ratio * self.max_scroll)
@@ -497,7 +491,9 @@ class Scrollbar(Component):
                 if self.on_scroll:
                     self.on_scroll(new_offset)
         else:
-            track_width = (self.saved_viewport_size if self.saved_viewport_size > 0 else self.width) - self.thumb_rect.width
+            track_width = (
+                self.saved_viewport_size if self.saved_viewport_size > 0 else self.width
+            ) - self.thumb_rect.width
             if track_width > 0:
                 scroll_ratio = x / track_width
                 new_offset = int(scroll_ratio * self.max_scroll)
@@ -505,8 +501,7 @@ class Scrollbar(Component):
                 if self.on_scroll:
                     self.on_scroll(new_offset)
 
-    def update_scroll_state(self, scroll_offset: int, max_scroll: int,
-                           viewport_size: int, content_size: int):
+    def update_scroll_state(self, scroll_offset: int, max_scroll: int, viewport_size: int, content_size: int):
         self.scroll_offset = scroll_offset
         self.max_scroll = max_scroll
         self.viewport_size = viewport_size

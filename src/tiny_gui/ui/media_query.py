@@ -32,7 +32,7 @@ class MediaQueryData:
     当窗口尺寸变化时，Window 会调用 update() 更新数据。
     """
 
-    __slots__ = ('_width', '_height', '_dpi_scale', '_breakpoint')
+    __slots__ = ("_width", "_height", "_dpi_scale", "_breakpoint")
 
     def __init__(self, width: int = 0, height: int = 0, dpi_scale: float = 1.0):
         """初始化媒体查询数据。
@@ -99,19 +99,21 @@ class MediaQueryData:
     def _calc_breakpoint(width: int) -> str:
         """根据宽度计算断点名称"""
         if width >= BreakpointTokens.BREAKPOINT_XL:
-            return 'xl'
+            return "xl"
         elif width >= BreakpointTokens.BREAKPOINT_LG:
-            return 'lg'
+            return "lg"
         elif width >= BreakpointTokens.BREAKPOINT_MD:
-            return 'md'
+            return "md"
         elif width >= BreakpointTokens.BREAKPOINT_SM:
-            return 'sm'
+            return "sm"
         else:
-            return 'xs'
+            return "xs"
 
     def __repr__(self):
-        return (f"MediaQueryData(width={self._width}, height={self._height}, "
-                f"dpi_scale={self._dpi_scale}, breakpoint='{self._breakpoint}')")
+        return (
+            f"MediaQueryData(width={self._width}, height={self._height}, "
+            f"dpi_scale={self._dpi_scale}, breakpoint='{self._breakpoint}')"
+        )
 
 
 class MediaQuery:
@@ -143,7 +145,7 @@ class MediaQuery:
         if window is None:
             return MediaQueryData()
 
-        if not hasattr(window, '_media_query_data') or window._media_query_data is None:
+        if not hasattr(window, "_media_query_data") or window._media_query_data is None:
             # 懒初始化
             window._media_query_data = MediaQueryData(
                 width=window.width,
@@ -192,8 +194,7 @@ class LayoutBuilder(Component):
             return (self.width, self.height)
 
         # 检查约束是否变化，变化时重建子组件
-        constraints_key = (constraints.min_width, constraints.max_width,
-                          constraints.min_height, constraints.max_height)
+        constraints_key = (constraints.min_width, constraints.max_width, constraints.min_height, constraints.max_height)
 
         if constraints_key != self._last_constraints:
             self._last_constraints = constraints_key

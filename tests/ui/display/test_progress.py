@@ -2,7 +2,6 @@ from tiny_gui.ui import Component, BoxConstraints, Progress
 
 
 class TestProgress:
-
     def test_default(self):
         p = Progress()
         assert p.value == 0

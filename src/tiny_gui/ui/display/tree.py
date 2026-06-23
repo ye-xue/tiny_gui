@@ -17,7 +17,7 @@ from .icons import Right, Down
 class TreeNode:
     """树节点"""
 
-    def __init__(self, label: str, key: str = None, children: List['TreeNode'] = None, disabled: bool = False):
+    def __init__(self, label: str, key: str = None, children: List["TreeNode"] = None, disabled: bool = False):
         self.label = label
         self.key = key or label
         self.children = children
@@ -74,7 +74,7 @@ class Tree(Component):
         on_select: Callable[[TreeNode], None] = None,
         on_expand: Callable[[TreeNode], None] = None,
         scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
-        **kwargs
+        **kwargs,
     ):
         self._hovered_node = None
         self.scroll_offset = 0
@@ -93,10 +93,9 @@ class Tree(Component):
 
         if self._scrollbar_mode != ScrollbarMode.NEVER:
             from ..layouts.scrollbar import Scrollbar
+
             self.scrollbar = Scrollbar(
-                orientation='vertical',
-                mode=self._scrollbar_mode,
-                on_scroll=self._on_scrollbar_scroll
+                orientation="vertical", mode=self._scrollbar_mode, on_scroll=self._on_scrollbar_scroll
             )
             self.add_child(self.scrollbar)
 
@@ -107,14 +106,14 @@ class Tree(Component):
 
     def _flatten_visible_nodes(self, nodes: List[TreeNode] = None, depth: int = 0) -> List[Tuple[TreeNode, int]]:
         result = []
-        for node in (nodes or self._nodes):
+        for node in nodes or self._nodes:
             result.append((node, depth))
             if node.expanded and node.children:
                 result.extend(self._flatten_visible_nodes(node.children, depth + 1))
         return result
 
     def _handle_mouse_move(self, event):
-        if not hasattr(event, 'mouse') or not event.mouse:
+        if not hasattr(event, "mouse") or not event.mouse:
             return
         abs_x, abs_y = self.get_absolute_position()
         local_y = event.mouse.y - abs_y
@@ -137,7 +136,7 @@ class Tree(Component):
             self.request_repaint()
 
     def _handle_mouse_down(self, event):
-        if not hasattr(event, 'mouse') or not event.mouse:
+        if not hasattr(event, "mouse") or not event.mouse:
             return
         abs_x, abs_y = self.get_absolute_position()
         local_x = event.mouse.x - abs_x
@@ -164,8 +163,8 @@ class Tree(Component):
                 self.request_repaint()
 
     def _handle_mouse_wheel(self, event):
-        if hasattr(event, 'mouse') and event.mouse:
-            delta = event.mouse.wheel_delta if hasattr(event.mouse, 'wheel_delta') else 0
+        if hasattr(event, "mouse") and event.mouse:
+            delta = event.mouse.wheel_delta if hasattr(event.mouse, "wheel_delta") else 0
             if delta != 0:
                 scroll_distance = int(delta / 120 * 40)
                 self.scroll_offset -= scroll_distance
@@ -173,7 +172,8 @@ class Tree(Component):
 
                 if self.scrollbar:
                     self.scrollbar.update_scroll_state(
-                        self.scroll_offset, self.max_scroll, self.height, self._content_size)
+                        self.scroll_offset, self.max_scroll, self.height, self._content_size
+                    )
                     self.scrollbar.notify_scroll_active()
 
                 self.request_layout()
@@ -209,10 +209,8 @@ class Tree(Component):
         self.scroll_offset = max(0, min(self.scroll_offset, self.max_scroll))
 
         if self.scrollbar:
-            self.scrollbar.update_scroll_state(
-                self.scroll_offset, self.max_scroll, self.height, total_height)
-            self.scrollbar.set_bounds_internal(
-                self.width - scrollbar_width, 0, scrollbar_width, self.height)
+            self.scrollbar.update_scroll_state(self.scroll_offset, self.max_scroll, self.height, total_height)
+            self.scrollbar.set_bounds_internal(self.width - scrollbar_width, 0, scrollbar_width, self.height)
 
         return (self.width, self.height)
 
@@ -263,7 +261,9 @@ class Tree(Component):
             else:
                 text_x = indent_x + 20
 
-            label_color = Color.from_tuple(primary_rgb if node.selected else (text_secondary_rgb if node.disabled else text_rgb))
+            label_color = Color.from_tuple(
+                primary_rgb if node.selected else (text_secondary_rgb if node.disabled else text_rgb)
+            )
             _, text_height = context.measure_text(node.label, font)
             text_y = row_y + (self._row_height - text_height) / 2
             label_rect = Rect(text_x, text_y, self.width - text_x + self.x, text_height)
@@ -302,5 +302,4 @@ class Tree(Component):
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()
-        return (abs_x <= window_mouse_x < abs_x + self.width and
-                abs_y <= window_mouse_y < abs_y + self.height)
+        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height

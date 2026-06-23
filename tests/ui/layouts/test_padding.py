@@ -25,7 +25,6 @@ class _FixedChild(Component):
 
 
 class TestPadding:
-
     def test_default(self):
         p = Padding()
         assert p.padding == (0, 0, 0, 0)

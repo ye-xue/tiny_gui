@@ -3,8 +3,12 @@
 """
 
 from tiny_gui.ui import (
-    Component, BoxConstraints, Text,
-    ScrollDirection, ScrollbarMode, ScrollPhysics,
+    Component,
+    BoxConstraints,
+    Text,
+    ScrollDirection,
+    ScrollbarMode,
+    ScrollPhysics,
 )
 from tiny_gui.ui import VirtualTable
 from tiny_gui.ui.display.virtual_table import TableColumn
@@ -32,7 +36,6 @@ class _FixedChild(Component):
 # VirtualTable
 # ============================================================
 class TestVirtualTable:
-
     def test_with_data(self):
         columns = [
             TableColumn(key="name", title="姓名", width=120),
@@ -106,7 +109,6 @@ class TestVirtualTable:
 # VirtualScrollContainer 基类测试（通过 VirtualTable）
 # ============================================================
 class TestVirtualScrollContainerBase:
-
     def test_default_scroll_state(self):
         """基类默认滚动状态应为零。"""
         columns = [TableColumn(key="name", title="姓名", width=120)]
@@ -118,7 +120,8 @@ class TestVirtualScrollContainerBase:
         """physics 属性应可读写。"""
         columns = [TableColumn(key="name", title="姓名", width=120)]
         table = VirtualTable(
-            columns=columns, records=[{"name": "a"}],
+            columns=columns,
+            records=[{"name": "a"}],
             physics=ScrollPhysics.CLAMPING,
             scrollbar_mode="never",
         )
@@ -130,7 +133,8 @@ class TestVirtualScrollContainerBase:
         """scrollbar_mode 属性应可读写。"""
         columns = [TableColumn(key="name", title="姓名", width=120)]
         table = VirtualTable(
-            columns=columns, records=[{"name": "a"}],
+            columns=columns,
+            records=[{"name": "a"}],
             scrollbar_mode=ScrollbarMode.THUMB_ONLY,
         )
         assert table.scrollbar_mode == ScrollbarMode.THUMB_ONLY
@@ -142,7 +146,8 @@ class TestVirtualScrollContainerBase:
         columns = [TableColumn(key="name", title="姓名", width=120)]
         data = [{"name": f"用户{i}"} for i in range(100)]
         table = VirtualTable(
-            columns=columns, records=data,
+            columns=columns,
+            records=data,
             physics=ScrollPhysics.CLAMPING,
             scrollbar_mode="never",
         )
@@ -161,7 +166,8 @@ class TestVirtualScrollContainerBase:
         """scrollbar_mode=NEVER 时不应创建 scrollbar。"""
         columns = [TableColumn(key="name", title="姓名", width=120)]
         table = VirtualTable(
-            columns=columns, records=[{"name": "a"}],
+            columns=columns,
+            records=[{"name": "a"}],
             scrollbar_mode="never",
         )
         assert table.scrollbar is None
@@ -169,6 +175,7 @@ class TestVirtualScrollContainerBase:
     def test_inheritance_chain(self):
         """VirtualTable 应继承 _VirtualScrollContainer。"""
         from tiny_gui.ui.layouts._virtual_scroll_container import _VirtualScrollContainer
+
         assert issubclass(VirtualTable, _VirtualScrollContainer)
 
 
@@ -176,7 +183,6 @@ class TestVirtualScrollContainerBase:
 # VirtualTable 优化测试
 # ============================================================
 class TestVirtualTableOptimizations:
-
     def test_visible_row_range(self):
         """可见行范围应正确计算。"""
         columns = [TableColumn(key="name", title="姓名", width=120)]
@@ -269,13 +275,13 @@ class TestVirtualTableOptimizations:
 # 滚轮滚动连续性测试（通过 VirtualTable）
 # ============================================================
 class TestMouseWheelScrolling:
-
     def test_fixed_height_scroll_to_end(self):
         """固定行高模式下，连续滚轮滚动应能到达底部。"""
         columns = [TableColumn(key="name", title="姓名", width=120)]
         data = [{"name": f"用户{i}"} for i in range(100)]
         table = VirtualTable(
-            columns=columns, records=data,
+            columns=columns,
+            records=data,
             physics=ScrollPhysics.CLAMPING,
             scrollbar_mode="never",
         )
@@ -296,7 +302,8 @@ class TestMouseWheelScrolling:
         columns = [TableColumn(key="name", title="姓名", width=120)]
         data = [{"name": f"用户{i}"} for i in range(100)]
         table = VirtualTable(
-            columns=columns, records=data,
+            columns=columns,
+            records=data,
             physics=ScrollPhysics.CLAMPING,
             scrollbar_mode="never",
         )

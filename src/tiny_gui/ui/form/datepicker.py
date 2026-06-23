@@ -15,7 +15,7 @@ import datetime
 
 
 class _DatePickerOverlay(Component):
-    def __init__(self, datepicker: 'DatePicker'):
+    def __init__(self, datepicker: "DatePicker"):
         super().__init__()
         self._datepicker = datepicker
 
@@ -73,7 +73,7 @@ class DatePicker(Component):
         placeholder: str = "选择日期",
         on_change: Callable[[str], None] = None,
         enabled: bool = True,
-        **kwargs
+        **kwargs,
     ):
         """
         Args:
@@ -127,7 +127,7 @@ class DatePicker(Component):
         return weeks
 
     def _ensure_overlay(self):
-        if not hasattr(self, '_overlay'):
+        if not hasattr(self, "_overlay"):
             self._overlay = _DatePickerOverlay(self)
 
     def _show_panel(self):
@@ -136,7 +136,7 @@ class DatePicker(Component):
             self._ensure_overlay()
             root = self.get_root_window()
             if root:
-                root.overlay_stack.push(self._overlay, layer_name='popover')
+                root.overlay_stack.push(self._overlay, layer_name="popover")
             self.request_repaint()
 
     def _hide_panel(self):
@@ -144,7 +144,7 @@ class DatePicker(Component):
             self._panel_visible = False
             self._hovered_cell = None
             root = self.get_root_window()
-            if root and hasattr(self, '_overlay'):
+            if root and hasattr(self, "_overlay"):
                 root.overlay_stack.pop(self._overlay)
             self.request_repaint()
 
@@ -155,7 +155,7 @@ class DatePicker(Component):
     def _handle_mouse_down(self, event):
         if not self.enabled:
             return
-        if not hasattr(event, 'mouse') or not event.mouse:
+        if not hasattr(event, "mouse") or not event.mouse:
             return
         abs_x, abs_y = self.get_absolute_position()
         local_x = event.mouse.x - abs_x
@@ -208,7 +208,7 @@ class DatePicker(Component):
                     self._on_change(self.value)
 
     def _handle_mouse_move(self, event):
-        if not self._panel_visible or not hasattr(event, 'mouse') or not event.mouse:
+        if not self._panel_visible or not hasattr(event, "mouse") or not event.mouse:
             return
         abs_x, abs_y = self.get_absolute_position()
         local_x = event.mouse.x - abs_x
@@ -293,7 +293,9 @@ class DatePicker(Component):
     def _render_input(self, context: IGraphicsContext):
         abs_x, abs_y = self.get_absolute_position()
         input_h = self.INPUT_H
-        bg_rgb = Color.from_hex(DesignTokens.colors.bg_disabled if not self.enabled else DesignTokens.colors.bg_white).to_rgb()
+        bg_rgb = Color.from_hex(
+            DesignTokens.colors.bg_disabled if not self.enabled else DesignTokens.colors.bg_white
+        ).to_rgb()
         border_rgb = Color.from_hex(DesignTokens.colors.border_disabled).to_rgb()
 
         input_rect = Rect(abs_x, abs_y, self.width, input_h)
@@ -308,13 +310,23 @@ class DatePicker(Component):
         font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=400)
         if self._selected_date:
             text = self._selected_date.strftime("%Y-%m-%d")
-            text_rgb = Color.from_hex(DesignTokens.colors.text_disabled if not self.enabled else DesignTokens.colors.text_primary).to_rgb()
+            text_rgb = Color.from_hex(
+                DesignTokens.colors.text_disabled if not self.enabled else DesignTokens.colors.text_primary
+            ).to_rgb()
         else:
             text = self._placeholder
-            text_rgb = Color.from_hex(DesignTokens.colors.text_placeholder_disabled if not self.enabled else DesignTokens.colors.text_secondary).to_rgb()
+            text_rgb = Color.from_hex(
+                DesignTokens.colors.text_placeholder_disabled
+                if not self.enabled
+                else DesignTokens.colors.text_secondary
+            ).to_rgb()
 
-        text_rect = Rect(abs_x + 10, abs_y + (input_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
-                         self.width - 30, DesignTokens.typography.FONT_SIZE_BASE)
+        text_rect = Rect(
+            abs_x + 10,
+            abs_y + (input_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+            self.width - 30,
+            DesignTokens.typography.FONT_SIZE_BASE,
+        )
         context.draw_text(text, text_rect, font, Color.from_tuple(text_rgb))
 
     def _render_panel(self, context: IGraphicsContext):
@@ -343,7 +355,9 @@ class DatePicker(Component):
         arrow_rgb = Color.from_hex(DesignTokens.colors.text_regular).to_rgb()
 
         title = f"{self._view_year}年{self._view_month:02d}月"
-        title_rect = Rect(abs_x + (self.width - len(title) * 7) / 2, y + 6, len(title) * 7, DesignTokens.typography.FONT_SIZE_SM)
+        title_rect = Rect(
+            abs_x + (self.width - len(title) * 7) / 2, y + 6, len(title) * 7, DesignTokens.typography.FONT_SIZE_SM
+        )
         context.draw_text(title, title_rect, font, Color.from_tuple(text_rgb))
 
         nav_y = y + 10
@@ -407,15 +421,18 @@ class DatePicker(Component):
                 cell_cx = cell_x + col_w / 2
                 cell_cy = cell_y + day_h / 2
 
-                is_selected = (self._selected_date and
-                               self._selected_date.year == self._view_year and
-                               self._selected_date.month == self._view_month and
-                               self._selected_date.day == day)
-                is_today = (self._today.year == self._view_year and
-                            self._today.month == self._view_month and
-                            self._today.day == day)
-                is_hovered = (self._hovered_cell is not None and
-                              self._hovered_cell == (row_i, col_i))
+                is_selected = (
+                    self._selected_date
+                    and self._selected_date.year == self._view_year
+                    and self._selected_date.month == self._view_month
+                    and self._selected_date.day == day
+                )
+                is_today = (
+                    self._today.year == self._view_year
+                    and self._today.month == self._view_month
+                    and self._today.day == day
+                )
+                is_hovered = self._hovered_cell is not None and self._hovered_cell == (row_i, col_i)
 
                 if is_selected:
                     sel_rect = Rect(cell_cx - 12, cell_cy - 12, 24, 24)
@@ -426,8 +443,7 @@ class DatePicker(Component):
                     context.draw_text(day_text, day_rect, active_font, Color.from_hex(DesignTokens.colors.white))
                 elif is_today:
                     today_rect = Rect(cell_cx - 12, cell_cy - 12, 24, 24)
-                    context.draw_ellipse(today_rect, fill_color=None,
-                                         border_color=Color.from_tuple(primary_rgb))
+                    context.draw_ellipse(today_rect, fill_color=None, border_color=Color.from_tuple(primary_rgb))
                     day_text = str(day)
                     tw, th = context.measure_text(day_text, active_font)
                     day_rect = Rect(cell_cx - tw / 2, cell_cy - th / 2, tw, th)
@@ -451,5 +467,4 @@ class DatePicker(Component):
                 h = panel_offset + self.PANEL_H
         else:
             h = self.INPUT_H
-        return (abs_x <= window_mouse_x < abs_x + self.width and
-                abs_y <= window_mouse_y < abs_y + h)
+        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + h

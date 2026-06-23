@@ -16,10 +16,10 @@ from ._loading_base import _LoadingHitTestMixin
 class Spinner(_LoadingHitTestMixin, Component, Animatable):
     """
     旋转加载指示器（Spinner）
-    
+
     这是一个轻量级的、可嵌入到其他组件中的加载动画。
     可以独立使用，也可以作为子组件添加到任何容器中。
-    
+
     特性：
     - 与渲染帧同步，自动跳帧优化
     - 生命周期管理（on_mount/on_unmount）
@@ -53,7 +53,8 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
         child: Component = None,
         loading: bool = False,
         overlay_opacity: float = 0.5,
-        key=None):
+        key=None,
+    ):
         """
         Args:
             color: 旋转弧线颜色，None 使用主题色
@@ -64,11 +65,11 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
             overlay_opacity: 加载遮罩透明度
         """
         super().__init__(key=key)
-        
+
         self._color = color if color is not None else DesignTokens.colors.primary
         self.line_width = line_width
         self._size = size if size is not None else self.DEFAULT_SIZE
-        
+
         self._child = child
         if child:
             child.parent = self
@@ -81,31 +82,28 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
         self._animation_active = False
         self._rotation_speed = 360.0
 
-        self.on(
-            [EventType.MOUSE_ENTER, EventType.MOUSE_LEAVE],
-            lambda e: self._handle_cursor(e)
-        )
+        self.on([EventType.MOUSE_ENTER, EventType.MOUSE_LEAVE], lambda e: self._handle_cursor(e))
 
         self.loading = loading
 
     @property
     def color(self) -> str:
         return self._color
-    
+
     @color.setter
     def color(self, value: str):
         self._color = value
         self.request_repaint()
-    
+
     @property
     def animation_frame(self) -> int:
         return self._animation_frame
-    
+
     # ✅ 新增：loading 属性
     @property
     def loading(self) -> bool:
         return self._loading
-    
+
     @loading.setter
     def loading(self, value: bool):
         if self._loading != value:
@@ -142,7 +140,7 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
     def size(self, value: int):
         self._size = value
         self.request_repaint()
-    
+
     @property
     def child(self) -> Optional[Component]:
         return self._child
@@ -158,7 +156,7 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
         should_animate = self._loading if self._child else True
         if should_animate and not self._animation_active:
             self._start_animation()
-    
+
     def on_unmount(self):
         """组件卸载时自动停止动画"""
         self._stop_animation()
@@ -170,24 +168,24 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
             return
 
         window = self.get_root_window()
-        if window and hasattr(window, 'animation_manager'):
+        if window and hasattr(window, "animation_manager"):
             self._animation_active = True
             window.animation_manager.register(self)
-    
+
     def _stop_animation(self):
         """停止动画"""
         if not self._animation_active:
             return
-        
+
         self._animation_active = False
         window = self.get_root_window()
-        if window and hasattr(window, 'animation_manager'):
+        if window and hasattr(window, "animation_manager"):
             window.animation_manager.unregister(self)
-    
+
     def is_animation_active(self) -> bool:
         """实现 Animatable 接口"""
         return self._animation_active and self.visible
-    
+
     def on_animation_frame(self, frame: AnimationFrame):
         if not self._animation_active:
             return
@@ -206,27 +204,15 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
             self._child.set_bounds_internal(0, 0, size[0], size[1])
             self.width = size[0]
             self.height = size[1]
-            
-            self.set_bounds_internal(
-                self.offset_x,
-                self.offset_y,
-                self.width,
-                self.height
-            )
-            
+
+            self.set_bounds_internal(self.offset_x, self.offset_y, self.width, self.height)
+
             return size
         else:
-            final_width = max(constraints.min_width, min(
-                self._size, constraints.max_width))
-            final_height = max(constraints.min_height, min(
-                self._size, constraints.max_height))
+            final_width = max(constraints.min_width, min(self._size, constraints.max_width))
+            final_height = max(constraints.min_height, min(self._size, constraints.max_height))
 
-            self.set_bounds_internal(
-                self.offset_x,
-                self.offset_y,
-                final_width,
-                final_height
-            )
+            self.set_bounds_internal(self.offset_x, self.offset_y, final_width, final_height)
 
             return (final_width, final_height)
 
@@ -236,8 +222,7 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
         circle_rect = Rect(center_x - half, center_y - half, display_size, display_size)
         color_rgb = Color.from_hex(self._color).to_rgb()
         color = Color(*color_rgb)
-        context.draw_arc(circle_rect, self._animation_frame, 240,
-                        color=color, width=self._line_width)
+        context.draw_arc(circle_rect, self._animation_frame, 240, color=color, width=self._line_width)
 
     def render(self, context: IGraphicsContext):
         if self._child:
@@ -260,6 +245,7 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
             display_size = min(self.width, self.height)
             self._render_spinner(context, center_x, center_y, display_size)
 
+
 class Loading(Spinner):
     """
     加载包装组件 - Spinner 的便捷别名
@@ -272,10 +258,16 @@ class Loading(Spinner):
 
     """
 
-    def __init__(self, child: Component = None, loading: bool = True,
-                 color: str = None, line_width: int = 2,
-                 size: int = None,
-                 overlay_opacity: float = 0.5, key=None):
+    def __init__(
+        self,
+        child: Component = None,
+        loading: bool = True,
+        color: str = None,
+        line_width: int = 2,
+        size: int = None,
+        overlay_opacity: float = 0.5,
+        key=None,
+    ):
         """
         Args:
             child: 子组件
@@ -293,6 +285,5 @@ class Loading(Spinner):
             line_width=line_width,
             size=size,
             overlay_opacity=overlay_opacity,
-            key=key
+            key=key,
         )
-

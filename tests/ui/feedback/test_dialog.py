@@ -3,7 +3,6 @@ from tiny_gui.ui.enums import DialogType
 
 
 class TestDialog:
-
     def test_default(self):
         d = Dialog()
         assert d.title == ""

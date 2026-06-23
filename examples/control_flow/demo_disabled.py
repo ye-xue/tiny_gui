@@ -11,6 +11,7 @@ Disabled 组件将子组件包裹在禁用状态中：
   2. 响应式禁用 - 通过 Signal 动态切换
   3. 包裹不同类型的组件
 """
+
 from tiny_gui.ui.control_flow import Disabled
 from tiny_gui.ui import Window, Column, Row, Text, Button, SizedBox, Divider, ListView, Input
 from tiny_gui.core import create_signal, create_computed
@@ -26,7 +27,6 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="禁用时鼠标移入显示禁止光标，子组件上方有灰色半透明遮罩", type="info", font_size=14),
             SizedBox(height=30),
-
             Text(text="1  静态禁用", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="直接设置 disabled=True，子组件始终处于禁用状态", type="info", font_size=12),
@@ -36,7 +36,6 @@ def create_demo_window():
                 child=Button(text="这个按钮被禁用了", on_click=lambda: print("不会触发")),
             ),
             SizedBox(height=30),
-
             Text(text="2  响应式禁用", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="通过 Signal 动态切换启用/禁用状态", type="info", font_size=12),
@@ -55,7 +54,6 @@ def create_demo_window():
                 child=Button(text="响应式禁用按钮", on_click=lambda: print("按钮被点击了！")),
             ),
             SizedBox(height=30),
-
             Text(text="3  包裹不同组件", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="Disabled 可以包裹任何组件", type="info", font_size=12),
@@ -94,7 +92,7 @@ def create_demo_window():
         height=700,
         children=[
             ListView(padding=20, child=content),
-        ]
+        ],
     )
     return window
 

@@ -23,8 +23,7 @@ from ..enums import DividerDirection
 
 
 class Divider(Component):
-    """分割线组件 - Ant Design风格
-    """
+    """分割线组件 - Ant Design风格"""
 
     def __init__(
         self,
@@ -36,7 +35,8 @@ class Divider(Component):
         margin_horizontal: int = None,
         text_padding: int = None,
         line_color: str = None,
-        **kwargs):
+        **kwargs,
+    ):
         """
         Args:
             text: 分割线文字（空字符串表示无文字）
@@ -103,8 +103,8 @@ class Divider(Component):
         if self._margin_vertical is not None:
             return self._margin_vertical
         if self.text:
-            return DesignTokens.spacing.SPACING_2   # 8px - 有文字
-        return DesignTokens.spacing.SPACING_3        # 12px - 无文字
+            return DesignTokens.spacing.SPACING_2  # 8px - 有文字
+        return DesignTokens.spacing.SPACING_3  # 12px - 无文字
 
     @margin_vertical.setter
     def margin_vertical(self, value: int):
@@ -177,12 +177,12 @@ class Divider(Component):
         pref_w, pref_h = self.get_preferred_size()
         if self._direction == DividerDirection.HORIZONTAL:
             # 水平分割线：高度用首选值，宽度撑满父容器
-            self.width = constraints.max_width if constraints.max_width != float('inf') else pref_w
+            self.width = constraints.max_width if constraints.max_width != float("inf") else pref_w
             self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
         else:
             # 垂直分割线：宽度用首选值
             self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
-            if constraints.max_height != float('inf'):
+            if constraints.max_height != float("inf"):
                 # 有有限高度约束：撑满父容器（但不低于文字所需最小高度）
                 self.height = max(pref_h, constraints.max_height)
             elif pref_h > 0:
@@ -205,8 +205,7 @@ class Divider(Component):
         else:
             self._render_vertical(context, line_color)
 
-    def _render_horizontal(self, context: IGraphicsContext,
-                          line_color: Color):
+    def _render_horizontal(self, context: IGraphicsContext, line_color: Color):
         """渲染水平分割线
 
         布局结构（从上到下）：
@@ -225,13 +224,15 @@ class Divider(Component):
             if self.dashed:
                 self._draw_dashed_line(
                     context,
-                    int(self.x), int(center_y),
-                    int(self.x + self.width), int(center_y),
-                    line_color, self.line_width
+                    int(self.x),
+                    int(center_y),
+                    int(self.x + self.width),
+                    int(center_y),
+                    line_color,
+                    self.line_width,
                 )
             else:
-                rect = Rect(int(self.x), int(center_y - self.line_width // 2),
-                           int(self.width), self.line_width)
+                rect = Rect(int(self.x), int(center_y - self.line_width // 2), int(self.width), self.line_width)
                 context.draw_rectangle(rect, fill_color=line_color)
         else:
             # 有文字：文字居中，两侧画线
@@ -249,13 +250,15 @@ class Divider(Component):
                 if self.dashed:
                     self._draw_dashed_line(
                         context,
-                        int(self.x), int(center_y),
-                        int(self.x + left_width), int(center_y),
-                        line_color, self.line_width
+                        int(self.x),
+                        int(center_y),
+                        int(self.x + left_width),
+                        int(center_y),
+                        line_color,
+                        self.line_width,
                     )
                 else:
-                    rect = Rect(int(self.x), int(center_y - self.line_width // 2),
-                               int(left_width), self.line_width)
+                    rect = Rect(int(self.x), int(center_y - self.line_width // 2), int(left_width), self.line_width)
                     context.draw_rectangle(rect, fill_color=line_color)
 
             # 绘制文字
@@ -273,17 +276,18 @@ class Divider(Component):
                 if self.dashed:
                     self._draw_dashed_line(
                         context,
-                        int(right_x), int(center_y),
-                        int(self.x + self.width), int(center_y),
-                        line_color, self.line_width
+                        int(right_x),
+                        int(center_y),
+                        int(self.x + self.width),
+                        int(center_y),
+                        line_color,
+                        self.line_width,
                     )
                 else:
-                    rect = Rect(int(right_x), int(center_y - self.line_width // 2),
-                               int(right_width), self.line_width)
+                    rect = Rect(int(right_x), int(center_y - self.line_width // 2), int(right_width), self.line_width)
                     context.draw_rectangle(rect, fill_color=line_color)
 
-    def _render_vertical(self, context: IGraphicsContext,
-                        line_color: Color):
+    def _render_vertical(self, context: IGraphicsContext, line_color: Color):
         """渲染垂直分割线
 
         布局结构（从左到右）：
@@ -302,13 +306,15 @@ class Divider(Component):
             if self.dashed:
                 self._draw_dashed_line(
                     context,
-                    int(center_x), int(self.y),
-                    int(center_x), int(self.y + self.height),
-                    line_color, self.line_width
+                    int(center_x),
+                    int(self.y),
+                    int(center_x),
+                    int(self.y + self.height),
+                    line_color,
+                    self.line_width,
                 )
             else:
-                rect = Rect(int(center_x - self.line_width // 2), int(self.y),
-                           self.line_width, int(self.height))
+                rect = Rect(int(center_x - self.line_width // 2), int(self.y), self.line_width, int(self.height))
                 context.draw_rectangle(rect, fill_color=line_color)
         else:
             # 有文字：文字竖直排列居中，上下画线
@@ -326,13 +332,15 @@ class Divider(Component):
                 if self.dashed:
                     self._draw_dashed_line(
                         context,
-                        int(center_x), int(self.y),
-                    int(center_x), int(self.y + top_height),
-                        line_color, self.line_width
+                        int(center_x),
+                        int(self.y),
+                        int(center_x),
+                        int(self.y + top_height),
+                        line_color,
+                        self.line_width,
                     )
                 else:
-                    rect = Rect(int(center_x - self.line_width // 2), int(self.y),
-                               self.line_width, int(top_height))
+                    rect = Rect(int(center_x - self.line_width // 2), int(self.y), self.line_width, int(top_height))
                     context.draw_rectangle(rect, fill_color=line_color)
 
             # 绘制竖直排列的文字
@@ -352,19 +360,26 @@ class Divider(Component):
                 if self.dashed:
                     self._draw_dashed_line(
                         context,
-                        int(center_x), int(bottom_y),
-                        int(center_x), int(self.y + self.height),
-                        line_color, self.line_width
+                        int(center_x),
+                        int(bottom_y),
+                        int(center_x),
+                        int(self.y + self.height),
+                        line_color,
+                        self.line_width,
                     )
                 else:
                     bottom_end_y = int(self.y + self.height)
-                    rect = Rect(int(center_x - self.line_width // 2), int(bottom_y),
-                               self.line_width, bottom_end_y - int(bottom_y))
+                    rect = Rect(
+                        int(center_x - self.line_width // 2),
+                        int(bottom_y),
+                        self.line_width,
+                        bottom_end_y - int(bottom_y),
+                    )
                     context.draw_rectangle(rect, fill_color=line_color)
 
-    def _draw_dashed_line(self, context: IGraphicsContext,
-                         x1: int, y1: int, x2: int, y2: int,
-                         color: Color, width: int):
+    def _draw_dashed_line(
+        self, context: IGraphicsContext, x1: int, y1: int, x2: int, y2: int, color: Color, width: int
+    ):
         """绘制虚线"""
         dash_length = 5
         gap_length = 3

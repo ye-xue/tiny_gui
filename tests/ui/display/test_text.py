@@ -8,7 +8,6 @@ from tiny_gui.ui.enums import ComponentType
 
 
 class TestText:
-
     def test_default(self):
         t = Text()
         assert t.text == ""
@@ -171,14 +170,16 @@ class TestWrapText:
         """窄 max_width 下中文文本应正确换行"""
         t = Text(text="这是一段很长的中文测试文本", wrap=True)
         mock_ctx = MagicMock()
+
         def fake_measure(text, font):
             w = 0
             for ch in text:
-                if '\u4e00' <= ch <= '\u9fff':
+                if "\u4e00" <= ch <= "\u9fff":
                     w += 14
                 else:
                     w += 8
             return (w, 16)
+
         mock_ctx.measure_text = fake_measure
         lines = t._wrap_text(t.text, mock_ctx, 60)
         # 每个中文字符约 14px（font_size=14），60px 约放 4 个字
@@ -188,15 +189,17 @@ class TestWrapText:
         """中文夹杂空格时，长段中文应被逐字符拆分，不溢出"""
         t = Text(text="短词 这是一段很长的中文文本测试内容超过最大宽度限制", wrap=True)
         mock_ctx = MagicMock()
+
         # 模拟 measure_text：每个中文字符 14px，英文/数字 8px
         def fake_measure(text, font):
             width = 0
             for ch in text:
-                if '\u4e00' <= ch <= '\u9fff':
+                if "\u4e00" <= ch <= "\u9fff":
                     width += 14
                 else:
                     width += 8
             return (width, 16)
+
         mock_ctx.measure_text = fake_measure
         lines = t._wrap_text(t.text, mock_ctx, 100)
         # 每行最多约 7 个中文字符（7*14=98），确保没有行溢出
@@ -215,14 +218,16 @@ class TestWrapText:
         )
         t = Text(text=text, wrap=True)
         mock_ctx = MagicMock()
+
         def fake_measure(text, font):
             w = 0
             for ch in text:
-                if '\u4e00' <= ch <= '\u9fff':
+                if "\u4e00" <= ch <= "\u9fff":
                     w += 14
                 else:
                     w += 8
             return (w, 16)
+
         mock_ctx.measure_text = fake_measure
         lines = t._wrap_text(t.text, mock_ctx, 380)
         for line in lines:
@@ -238,14 +243,16 @@ class TestWrapText:
         """中文夹杂空格时，长段中文应被逐字符拆分，不溢出"""
         t = Text(text="短词 这是一段很长的中文文本测试内容超过最大宽度限制", wrap=True)
         mock_renderer = MagicMock()
+
         def fake_measure(text, font):
             w = 0
             for ch in text:
-                if '\u4e00' <= ch <= '\u9fff':
+                if "\u4e00" <= ch <= "\u9fff":
                     w += 14
                 else:
                     w += 8
             return (w, 16)
+
         mock_renderer.measure_text = fake_measure
         lines = t._wrap_text_with_renderer(mock_renderer, t.text, 100)
         for line in lines:
@@ -263,14 +270,16 @@ class TestWrapText:
         )
         t = Text(text=text, wrap=True)
         mock_renderer = MagicMock()
+
         def fake_measure(text, font):
             w = 0
             for ch in text:
-                if '\u4e00' <= ch <= '\u9fff':
+                if "\u4e00" <= ch <= "\u9fff":
                     w += 14
                 else:
                     w += 8
             return (w, 16)
+
         mock_renderer.measure_text = fake_measure
         lines = t._wrap_text_with_renderer(mock_renderer, t.text, 380)
         for line in lines:
@@ -283,14 +292,16 @@ class TestWrapText:
         """纯英文超长单词应被逐字符拆分"""
         t = Text(text="ThisIsAVeryLongWordThatExceedsTheMaximumWidth", wrap=True)
         mock_renderer = MagicMock()
+
         def fake_measure(text, font):
             w = 0
             for ch in text:
-                if '\u4e00' <= ch <= '\u9fff':
+                if "\u4e00" <= ch <= "\u9fff":
                     w += 14
                 else:
                     w += 8
             return (w, 16)
+
         mock_renderer.measure_text = fake_measure
         lines = t._wrap_text_with_renderer(mock_renderer, t.text, 50)
         for line in lines:

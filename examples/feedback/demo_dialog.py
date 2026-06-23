@@ -4,6 +4,7 @@
 Dialog 对话框组件完整功能演示
 展示多种类型、自定义内容、确认/取消等效果
 """
+
 from tiny_gui.ui import Window, Column, Row, Text, Dialog, Button, SizedBox, Divider, ListView
 from tiny_gui.ui.enums import DialogType
 
@@ -60,7 +61,6 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="展示多种类型、自定义内容、确认/取消等效果", type="info", font_size=14),
             SizedBox(height=30),
-
             Text(text="1  基础对话框类型", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="点击按钮显示不同种类的对话框", type="info", font_size=12),
@@ -77,25 +77,23 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-
             Text(text="2  确认对话框", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="带确认/取消按钮的对话框", type="info", font_size=12),
             SizedBox(height=15),
             Button(text="显示确认对话框", type="primary", on_click=lambda: dialog_confirm.show()),
             SizedBox(height=30),
-
             Text(text="3  自定义按钮文字", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="通过 confirm_text/cancel_text 自定义按钮", type="info", font_size=12),
             SizedBox(height=15),
             Button(
                 text="自定义按钮文字",
-                type="primary", plain=True,
+                type="primary",
+                plain=True,
                 on_click=lambda: dialog_custom.show(),
             ),
             SizedBox(height=30),
-
             Text(text="4  点击遮罩关闭", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="将 close_on_click_mask 设为 True，点击遮罩即可关闭对话框", type="info", font_size=12),
@@ -108,7 +106,6 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-
             Text(text="5  长文本自动换行", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="内容超长时自动换行，确保完整显示", type="info", font_size=12),
@@ -119,11 +116,10 @@ def create_demo_window():
                 on_click=lambda: dialog_long_content.show(),
             ),
             SizedBox(height=30),
-
             Text(text="💡 提示：点击按钮体验对话框效果", type="info", font_size=12),
             SizedBox(height=10),
         ],
-        spacing=10
+        spacing=10,
     )
 
     window = Window(

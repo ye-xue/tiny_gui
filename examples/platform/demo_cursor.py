@@ -27,24 +27,11 @@ def main():
         state = "启用" if button_enabled() else "禁用"
         print(f"按钮状态切换为: {state}")
 
-    btn_enabled = Button(
-        text="[OK] 启用按钮（悬停显示手型）",
-        type="primary",
-        enabled=True,
-        on_click=toggle_button
-    )
+    btn_enabled = Button(text="[OK] 启用按钮（悬停显示手型）", type="primary", enabled=True, on_click=toggle_button)
 
-    btn_disabled = Button(
-        text="[X] 禁用按钮（悬停显示禁止）",
-        type="primary",
-        enabled=False
-    )
+    btn_disabled = Button(text="[X] 禁用按钮（悬停显示禁止）", type="primary", enabled=False)
 
-    btn_toggle = Button(
-        text="[!] 切换按钮状态",
-        type="warning",
-        on_click=toggle_button
-    )
+    btn_toggle = Button(text="[!] 切换按钮状态", type="warning", on_click=toggle_button)
 
     text_input = Input(
         placeholder="在这里输入文本（悬停显示 I型光标）",
@@ -54,36 +41,26 @@ def main():
         children=[
             Text(text="鼠标光标切换测试", font_size=20, bold=True),
             Text(text="", font_size=10),
-
             Text(text="按钮测试：", font_size=14, bold=True),
             btn_enabled,
             Text(text="", font_size=5),
             btn_disabled,
             Text(text="", font_size=10),
             btn_toggle,
-
             Text(text="", font_size=20),
-
             Text(text="输入框测试：", font_size=14, bold=True),
             text_input,
-
             Text(text="", font_size=20),
-
             Text(text="[TIP] 提示：", font_size=12, type="info"),
             Text(text=". 悬停在按钮上查看手型/禁止光标", font_size=11),
             Text(text=". 悬停在输入框上查看 I型光标", font_size=11),
             Text(text=". 移出组件查看默认箭头光标", font_size=11),
         ],
         spacing=10,
-        padding=40
+        padding=40,
     )
 
-    window = Window(
-        title="鼠标光标测试",
-        width=600,
-        height=600,
-        child=ui
-    )
+    window = Window(title="鼠标光标测试", width=600, height=600, child=ui)
 
     print("\n" + "=" * 60)
     print("启动测试窗口...")

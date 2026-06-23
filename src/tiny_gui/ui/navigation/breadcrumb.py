@@ -14,6 +14,7 @@ from ...theme import DesignTokens
 @dataclass
 class BreadcrumbItem:
     """面包屑项"""
+
     text: str
     path: str = None
 
@@ -48,7 +49,7 @@ class Breadcrumb(Component):
     DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_BASE
 
     @property
-    def items(self) -> List['BreadcrumbItem']:
+    def items(self) -> List["BreadcrumbItem"]:
         return self._items
 
     @items.setter
@@ -70,7 +71,7 @@ class Breadcrumb(Component):
         items: List[BreadcrumbItem] = None,
         separator: str = "/",
         on_navigate: Callable[[str], None] = None,
-        **kwargs
+        **kwargs,
     ):
         """
         Args:
@@ -92,7 +93,7 @@ class Breadcrumb(Component):
         row_children = []
 
         for i, item in enumerate(self._items):
-            is_last = (i == len(self._items) - 1)
+            is_last = i == len(self._items) - 1
 
             if is_last or not item.path:
                 item_text = Text(
@@ -156,12 +157,11 @@ class Breadcrumb(Component):
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()
-        return (abs_x <= window_mouse_x < abs_x + self.width and
-                abs_y <= window_mouse_y < abs_y + self.height)
+        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height
 
     @property
     def is_mounted(self) -> bool:
-        return getattr(self, '_is_mounted', False)
+        return getattr(self, "_is_mounted", False)
 
     @is_mounted.setter
     def is_mounted(self, value: bool):

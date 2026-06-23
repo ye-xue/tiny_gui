@@ -82,10 +82,18 @@ class Disabled(Component):
         # ✅ 在捕获阶段拦截鼠标事件：禁用时阻止事件传播到子组件，并统一管理光标
         # 这样子组件无需任何特殊处理，也不会因 MOUSE_LEAVE 重置光标导致抖动
         self.on(
-            [EventType.MOUSE_ENTER, EventType.MOUSE_LEAVE, EventType.MOUSE_MOVE,
-             EventType.MOUSE_DOWN, EventType.MOUSE_UP, EventType.MOUSE_CLICK,
-             EventType.MOUSE_DOUBLE_CLICK, EventType.MOUSE_TRIPLE_CLICK,
-             EventType.MOUSE_WHEEL, EventType.CONTEXT_MENU],
+            [
+                EventType.MOUSE_ENTER,
+                EventType.MOUSE_LEAVE,
+                EventType.MOUSE_MOVE,
+                EventType.MOUSE_DOWN,
+                EventType.MOUSE_UP,
+                EventType.MOUSE_CLICK,
+                EventType.MOUSE_DOUBLE_CLICK,
+                EventType.MOUSE_TRIPLE_CLICK,
+                EventType.MOUSE_WHEEL,
+                EventType.CONTEXT_MENU,
+            ],
             self._capture_mouse_event,
             capture=True,
         )
@@ -155,7 +163,7 @@ class Disabled(Component):
         elif event.type == EventType.MOUSE_LEAVE:
             # 仅当鼠标真正离开 Disabled 范围时才重置光标
             # 鼠标在子组件间移动时也会触发子组件的 MOUSE_LEAVE，此时鼠标仍在 Disabled 内
-            mouse = event.get_data() if hasattr(event, 'get_data') else None
+            mouse = event.get_data() if hasattr(event, "get_data") else None
             if mouse and not self.hit_test(mouse.x, mouse.y):
                 self._hovered = False
                 self.set_cursor(CursorType.ARROW)
@@ -163,7 +171,7 @@ class Disabled(Component):
     def mount(self):
         for child in self._children:
             child.parent = self
-            if hasattr(child, 'mount'):
+            if hasattr(child, "mount"):
                 child.mount()
 
         # mount 时确保子组件状态与当前 disabled 一致
@@ -171,7 +179,7 @@ class Disabled(Component):
 
     def unmount(self):
         for child in self._children:
-            if hasattr(child, 'unmount'):
+            if hasattr(child, "unmount"):
                 child.unmount()
         super().unmount()
 
@@ -187,16 +195,15 @@ class Disabled(Component):
 
         for child in visible_children:
             child_constraints = BoxConstraints(
-                min_width=0,
-                max_width=constraints.max_width - 2 * self.padding,
-                min_height=0,
-                max_height=float('inf')
+                min_width=0, max_width=constraints.max_width - 2 * self.padding, min_height=0, max_height=float("inf")
             )
             child_width, child_height = child.layout(child_constraints)
 
-            if child_width == float('inf'):
-                child_width = int(constraints.max_width - 2 * self.padding) if constraints.max_width != float('inf') else 100
-            if child_height == float('inf'):
+            if child_width == float("inf"):
+                child_width = (
+                    int(constraints.max_width - 2 * self.padding) if constraints.max_width != float("inf") else 100
+                )
+            if child_height == float("inf"):
                 child_height = 100
 
             child_sizes.append((child_width, child_height))
@@ -233,4 +240,3 @@ class Disabled(Component):
                 border_width=0,
                 radius=0,
             )
-

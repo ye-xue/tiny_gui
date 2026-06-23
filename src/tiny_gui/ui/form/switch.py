@@ -64,7 +64,7 @@ class Switch(Component):
         inactive_color: str = DesignTokens.colors.border_base,
         thumb_size: int = DEFAULT_THUMB_SIZE,
         font_size: int = DEFAULT_FONT_SIZE,
-        **kwargs
+        **kwargs,
     ):
         """
         Args:
@@ -117,10 +117,6 @@ class Switch(Component):
     def inactive_text(self, value: str):
         self._inactive_text = value
         self.request_repaint()
-
-
-
-
 
     @property
     def active_color(self) -> str:
@@ -186,7 +182,7 @@ class Switch(Component):
             self.request_repaint()
 
     def _estimate_text_width(self, text: str, font_size: int) -> float:
-        chinese_chars = sum(1 for c in text if '\u4e00' <= c <= '\u9fff')
+        chinese_chars = sum(1 for c in text if "\u4e00" <= c <= "\u9fff")
         other_chars = len(text) - chinese_chars
         return chinese_chars * font_size + other_chars * (font_size * 0.6)
 
@@ -284,7 +280,11 @@ class Switch(Component):
             font = Font(size=max(9, self._font_size - 4), weight=400)
             text_rgb = (255, 255, 255)
             text_color = Color.from_tuple(text_rgb)
-            tw, th = context.measure_text(inner_text, font) if hasattr(context, 'measure_text') else (len(inner_text) * 6, self._font_size - 4)
+            tw, th = (
+                context.measure_text(inner_text, font)
+                if hasattr(context, "measure_text")
+                else (len(inner_text) * 6, self._font_size - 4)
+            )
 
             available_width = sw - thumb - padding * 2
             if self._value:
@@ -306,7 +306,11 @@ class Switch(Component):
             text_rgb = Color.from_hex(text_color_hex).to_rgb()
             text_color = Color.from_tuple(text_rgb)
 
-            tw, th = context.measure_text(self._label, font) if hasattr(context, 'measure_text') else (len(self._label) * self._font_size * 0.6, self._font_size)
+            tw, th = (
+                context.measure_text(self._label, font)
+                if hasattr(context, "measure_text")
+                else (len(self._label) * self._font_size * 0.6, self._font_size)
+            )
             label_y = self.y + (self.height - th) / 2
             label_rect = Rect(label_x, label_y, self.width - sw - DesignTokens.spacing.SPACING_2, th)
             context.draw_text(self._label, label_rect, font, text_color)
@@ -315,5 +319,4 @@ class Switch(Component):
         if not self.enabled:
             return False
         abs_x, abs_y = self.get_absolute_position()
-        return (abs_x <= window_mouse_x < abs_x + self.width and
-                abs_y <= window_mouse_y < abs_y + self.height)
+        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height

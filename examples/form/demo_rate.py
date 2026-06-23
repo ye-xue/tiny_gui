@@ -4,6 +4,7 @@
 Rate 评分组件完整功能演示
 展示基础评分、半星、只读、自定义数量等效果
 """
+
 from tiny_gui.ui import Window, Column, Row, Text, Rate, SizedBox, Divider, ListView
 
 
@@ -14,7 +15,6 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="展示基础评分、半星、只读、自定义数量等效果", type="info", font_size=14),
             SizedBox(height=30),
-
             Text(text="1  基础评分", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="点击星标进行评分", type="info", font_size=12),
@@ -33,7 +33,6 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-
             Text(text="2  半星评分", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="allow_half=True 支持半星选择", type="info", font_size=12),
@@ -52,7 +51,6 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-
             Text(text="3  只读模式", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="readonly=True 仅展示不可修改", type="info", font_size=12),
@@ -68,7 +66,6 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-
             Text(text="4  自定义最大分值", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="通过 max 控制星星数量", type="info", font_size=12),
@@ -84,7 +81,6 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-
             Text(text="5  不同尺寸", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="使用 star_size 参数调整星星大小", type="info", font_size=12),
@@ -103,7 +99,6 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-
             Text(text="6  禁用状态", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="enabled=False 禁用评分，无法交互且颜色淡化", type="info", font_size=12),
@@ -123,7 +118,7 @@ def create_demo_window():
             ),
             SizedBox(height=30),
         ],
-        spacing=10
+        spacing=10,
     )
 
     window = Window(
@@ -132,7 +127,7 @@ def create_demo_window():
         height=1000,
         children=[
             ListView(padding=20, child=content),
-        ]
+        ],
     )
     return window
 

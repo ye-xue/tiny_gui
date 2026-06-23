@@ -13,9 +13,26 @@ Windows 系统服务实现
 import ctypes
 import os
 import sys
-from ctypes import wintypes, windll, byref, Structure, c_int, c_uint, c_void_p, \
-    CFUNCTYPE, c_wchar_p, POINTER, c_ushort, c_ulong, c_ubyte, c_long, sizeof, \
-    create_unicode_buffer, memset, cast
+from ctypes import (
+    wintypes,
+    windll,
+    byref,
+    Structure,
+    c_int,
+    c_uint,
+    c_void_p,
+    CFUNCTYPE,
+    c_wchar_p,
+    POINTER,
+    c_ushort,
+    c_ulong,
+    c_ubyte,
+    c_long,
+    sizeof,
+    create_unicode_buffer,
+    memset,
+    cast,
+)
 from typing import Callable, List, Optional
 
 from .system import ISystem, TrayMenuItem, NotificationIcon, ActivationReason
@@ -47,8 +64,8 @@ NOTIFYICON_VERSION = 3
 NOTIFYICON_VERSION_4 = 4
 
 # NOTIFYICON_VERSION_4 事件通知
-NIN_SELECT = 0x0400          # WM_USER + 0
-NIN_KEYSELECT = 0x0401       # WM_USER + 1
+NIN_SELECT = 0x0400  # WM_USER + 0
+NIN_KEYSELECT = 0x0401  # WM_USER + 1
 NIN_BALLOONTIMEOUT = 0x0404  # WM_USER + 4
 NIN_BALLOONUSERCLICK = 0x0405  # WM_USER + 5
 
@@ -111,53 +128,62 @@ gdi32 = windll.gdi32
 
 # ==================== 结构体 ====================
 
+
 class NOTIFYICONDATAW(Structure):
     """NOTIFYICONDATAW 结构体（完整版本）"""
+
     _fields_ = [
-        ('cbSize', c_uint),
-        ('hWnd', wintypes.HWND),
-        ('uID', c_uint),
-        ('uFlags', c_uint),
-        ('uCallbackMessage', c_uint),
-        ('hIcon', c_void_p),
-        ('szTip', ctypes.c_wchar * 128),
-        ('dwState', c_uint),
-        ('dwStateMask', c_uint),
-        ('szInfo', ctypes.c_wchar * 256),
-        ('uVersion', c_uint),  # union with uTimeout
-        ('szInfoTitle', ctypes.c_wchar * 64),
-        ('dwInfoFlags', c_uint),
+        ("cbSize", c_uint),
+        ("hWnd", wintypes.HWND),
+        ("uID", c_uint),
+        ("uFlags", c_uint),
+        ("uCallbackMessage", c_uint),
+        ("hIcon", c_void_p),
+        ("szTip", ctypes.c_wchar * 128),
+        ("dwState", c_uint),
+        ("dwStateMask", c_uint),
+        ("szInfo", ctypes.c_wchar * 256),
+        ("uVersion", c_uint),  # union with uTimeout
+        ("szInfoTitle", ctypes.c_wchar * 64),
+        ("dwInfoFlags", c_uint),
     ]
 
+
 # Vista 之前的 NOTIFYICONDATA_V2_SIZE
-NOTIFYICONDATA_V2_SIZE = ctypes.sizeof(NOTIFYICONDATAW) - ctypes.sizeof(ctypes.c_wchar * 256) + ctypes.sizeof(ctypes.c_wchar * 64)
+NOTIFYICONDATA_V2_SIZE = (
+    ctypes.sizeof(NOTIFYICONDATAW) - ctypes.sizeof(ctypes.c_wchar * 256) + ctypes.sizeof(ctypes.c_wchar * 64)
+)
 
 # ==================== 图标创建辅助结构体 ====================
 
+
 class BITMAPINFOHEADER(Structure):
     """位图信息头（用于从像素数据创建图标）"""
+
     _fields_ = [
-        ('biSize', c_uint),
-        ('biWidth', c_long),
-        ('biHeight', c_long),
-        ('biPlanes', c_ushort),
-        ('biBitCount', c_ushort),
-        ('biCompression', c_uint),
-        ('biSizeImage', c_uint),
-        ('biXPelsPerMeter', c_long),
-        ('biYPelsPerMeter', c_long),
-        ('biClrUsed', c_uint),
-        ('biClrImportant', c_uint),
+        ("biSize", c_uint),
+        ("biWidth", c_long),
+        ("biHeight", c_long),
+        ("biPlanes", c_ushort),
+        ("biBitCount", c_ushort),
+        ("biCompression", c_uint),
+        ("biSizeImage", c_uint),
+        ("biXPelsPerMeter", c_long),
+        ("biYPelsPerMeter", c_long),
+        ("biClrUsed", c_uint),
+        ("biClrImportant", c_uint),
     ]
+
 
 class ICONINFO(Structure):
     """图标信息结构体"""
+
     _fields_ = [
-        ('fIcon', c_int),
-        ('xHotspot', c_uint),
-        ('yHotspot', c_uint),
-        ('hbmMask', c_void_p),
-        ('hbmColor', c_void_p),
+        ("fIcon", c_int),
+        ("xHotspot", c_uint),
+        ("yHotspot", c_uint),
+        ("hbmMask", c_void_p),
+        ("hbmColor", c_void_p),
     ]
 
 
@@ -193,8 +219,12 @@ def create_icon_from_bgra(data: bytes, width: int, height: int):
     hdc = user32.GetDC(None)
     ppv_bits = c_void_p()
     h_color = gdi32.CreateDIBSection(
-        hdc, byref(bmi), 0,  # DIB_RGB_COLORS
-        byref(ppv_bits), None, 0
+        hdc,
+        byref(bmi),
+        0,  # DIB_RGB_COLORS
+        byref(ppv_bits),
+        None,
+        0,
     )
 
     if h_color and ppv_bits.value:
@@ -247,24 +277,26 @@ class WindowsSystem(ISystem):
     # TaskbarCreated 消息（动态注册，所有实例共享）
     _MYWM_TASKBARCREATED = 0
 
-    def __init__(self,
-                 tooltip: str = "",
-                 icon_path: Optional[str] = None,
-                 on_double_click: Optional[Callable[[], None]] = None,
-                 on_activate: Optional[Callable[[ActivationReason], None]] = None,
-                 menu_items: Optional[List[TrayMenuItem]] = None):
+    def __init__(
+        self,
+        tooltip: str = "",
+        icon_path: Optional[str] = None,
+        on_double_click: Optional[Callable[[], None]] = None,
+        on_activate: Optional[Callable[[ActivationReason], None]] = None,
+        menu_items: Optional[List[TrayMenuItem]] = None,
+    ):
         self._tooltip = tooltip
         self._icon_path = icon_path
         self._on_double_click = on_double_click
         self._on_activate = on_activate
         self._menu_items = menu_items or []
 
-        self._hwnd = None           # 隐藏消息窗口句柄
-        self._h_icon = None         # 图标句柄
+        self._hwnd = None  # 隐藏消息窗口句柄
+        self._h_icon = None  # 图标句柄
         self._visible = False
-        self._notify_icon_id = 0    # 托盘图标 ID
-        self._wnd_proc_ref = None   # 防止 GC 回收窗口过程
-        self._h_menu = None         # 右键菜单句柄
+        self._notify_icon_id = 0  # 托盘图标 ID
+        self._wnd_proc_ref = None  # 防止 GC 回收窗口过程
+        self._h_menu = None  # 右键菜单句柄
 
         # ★ 参考 Qt: 忽略双击后的第二次鼠标释放
         self._ignore_next_mouse_release = False
@@ -349,9 +381,9 @@ class WindowsSystem(ISystem):
         self._menu_items = items
         self._destroy_menu()
 
-    def show_notification(self, title: str, message: str,
-                          icon: NotificationIcon = NotificationIcon.NONE,
-                          timeout_ms: int = 10000):
+    def show_notification(
+        self, title: str, message: str, icon: NotificationIcon = NotificationIcon.NONE, timeout_ms: int = 10000
+    ):
         if not self._visible or not self._hwnd:
             return
 
@@ -371,16 +403,12 @@ class WindowsSystem(ISystem):
 
         shell32.Shell_NotifyIconW(NIM_MODIFY, byref(tnd))
 
-    def show_confirm(self, title: str, message: str,
-                     icon: NotificationIcon = NotificationIcon.NONE) -> bool:
+    def show_confirm(self, title: str, message: str, icon: NotificationIcon = NotificationIcon.NONE) -> bool:
         """显示确认对话框（Windows MessageBoxW）"""
         flags = MB_YESNO | MB_SETFOREGROUND | MB_TOPMOST
         flags |= self._messagebox_icon_flag(icon)
 
-        result = user32.MessageBoxW(
-            self._hwnd if self._hwnd else 0,
-            message, title, flags
-        )
+        result = user32.MessageBoxW(self._hwnd if self._hwnd else 0, message, title, flags)
         return result == IDYES
 
     def is_tray_available(self) -> bool:
@@ -406,18 +434,18 @@ class WindowsSystem(ISystem):
 
         class WNDCLASSEXW(Structure):
             _fields_ = [
-                ('cbSize', c_uint),
-                ('style', c_uint),
-                ('lpfnWndProc', c_void_p),
-                ('cbClsExtra', c_int),
-                ('cbWndExtra', c_int),
-                ('hInstance', wintypes.HINSTANCE),
-                ('hIcon', c_void_p),
-                ('hCursor', c_void_p),
-                ('hbrBackground', c_void_p),
-                ('lpszMenuName', c_wchar_p),
-                ('lpszClassName', c_wchar_p),
-                ('hIconSm', c_void_p),
+                ("cbSize", c_uint),
+                ("style", c_uint),
+                ("lpfnWndProc", c_void_p),
+                ("cbClsExtra", c_int),
+                ("cbWndExtra", c_int),
+                ("hInstance", wintypes.HINSTANCE),
+                ("hIcon", c_void_p),
+                ("hCursor", c_void_p),
+                ("hbrBackground", c_void_p),
+                ("lpszMenuName", c_wchar_p),
+                ("lpszClassName", c_wchar_p),
+                ("hIconSm", c_void_p),
             ]
 
         h_instance = kernel32.GetModuleHandleW(None)
@@ -437,15 +465,18 @@ class WindowsSystem(ISystem):
 
         # 创建隐藏窗口
         self._hwnd = user32.CreateWindowExW(
-            0,                          # dwExStyle
-            class_name,                 # lpClassName
-            "TinyGUI_TrayMsgWindow",    # lpWindowName
-            0,                          # dwStyle (不可见)
-            0, 0, 0, 0,                # x, y, width, height
-            None,                       # hWndParent
-            None,                       # hMenu
-            h_instance,                 # hInstance
-            None                        # lpParam
+            0,  # dwExStyle
+            class_name,  # lpClassName
+            "TinyGUI_TrayMsgWindow",  # lpWindowName
+            0,  # dwStyle (不可见)
+            0,
+            0,
+            0,
+            0,  # x, y, width, height
+            None,  # hWndParent
+            None,  # hMenu
+            h_instance,  # hInstance
+            None,  # lpParam
         )
 
         if not self._hwnd:
@@ -476,12 +507,7 @@ class WindowsSystem(ISystem):
         if msg == WM_DESTROY:
             return 0
 
-        return user32.DefWindowProcW(
-            wintypes.HWND(hwnd),
-            c_uint(msg),
-            wintypes.WPARAM(wparam),
-            wintypes.LPARAM(lparam)
-        )
+        return user32.DefWindowProcW(wintypes.HWND(hwnd), c_uint(msg), wintypes.WPARAM(wparam), wintypes.LPARAM(lparam))
 
     def _handle_tray_message(self, wparam, lparam):
         """处理托盘回调消息（参考 Qt: winEvent 中的 MYWM_NOTIFYICON 分支）"""
@@ -551,12 +577,7 @@ class WindowsSystem(ISystem):
 
         # 从文件加载图标
         h_icon = user32.LoadImageW(
-            None,
-            self._icon_path,
-            IMAGE_ICON,
-            icon_size_x,
-            icon_size_y,
-            LR_LOADFROMFILE | LR_DEFAULTSIZE
+            None, self._icon_path, IMAGE_ICON, icon_size_x, icon_size_y, LR_LOADFROMFILE | LR_DEFAULTSIZE
         )
 
         if h_icon:
@@ -661,14 +682,7 @@ class WindowsSystem(ISystem):
         user32.SetForegroundWindow(self._hwnd)
 
         # 显示菜单
-        cmd = user32.TrackPopupMenu(
-            self._h_menu,
-            TPM_LEFTALIGN | TPM_RIGHTBUTTON,
-            x, y,
-            0,
-            self._hwnd,
-            None
-        )
+        cmd = user32.TrackPopupMenu(self._h_menu, TPM_LEFTALIGN | TPM_RIGHTBUTTON, x, y, 0, self._hwnd, None)
 
         # TrackPopupMenu 在非阻塞模式下返回 0
         # 命令通过 WM_COMMAND 消息发送到窗口过程
@@ -702,10 +716,10 @@ class WindowsSystem(ISystem):
             # 优先使用 ChangeWindowMessageFilterEx (Vista+)
             ChangeWindowMessageFilterEx = ctypes.WINFUNCTYPE(
                 wintypes.BOOL,
-                wintypes.HWND,   # hWnd
-                c_uint,          # message
-                c_uint,          # action (MSGFLT_ALLOW=1)
-                c_void_p,        # pChangeFilterStruct
+                wintypes.HWND,  # hWnd
+                c_uint,  # message
+                c_uint,  # action (MSGFLT_ALLOW=1)
+                c_void_p,  # pChangeFilterStruct
             )(("ChangeWindowMessageFilterEx", user32))
 
             if ChangeWindowMessageFilterEx:
@@ -718,8 +732,8 @@ class WindowsSystem(ISystem):
             # 降级使用 ChangeWindowMessageFilter (已弃用但仍可用)
             ChangeWindowMessageFilter = ctypes.WINFUNCTYPE(
                 wintypes.BOOL,
-                c_uint,    # message
-                c_uint,    # dwFlag (MSGFLT_ALLOW=1)
+                c_uint,  # message
+                c_uint,  # dwFlag (MSGFLT_ALLOW=1)
             )(("ChangeWindowMessageFilter", user32))
 
             if ChangeWindowMessageFilter:

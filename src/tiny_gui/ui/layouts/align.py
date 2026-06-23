@@ -28,8 +28,7 @@ class Alignment:
         self.x = x
         self.y = y
 
-    def resolve(self, child_w: float, child_h: float,
-                container_w: float, container_h: float) -> Tuple[float, float]:
+    def resolve(self, child_w: float, child_h: float, container_w: float, container_h: float) -> Tuple[float, float]:
         """根据对齐坐标计算子组件位置
 
         Returns:
@@ -97,11 +96,14 @@ class Align(Component):
         height_factor: 高度因子，Align 自身高度 = 子组件高度 * height_factor，None 表示填满父约束
     """
 
-    def __init__(self, child: Component = None,
-                 alignment: Union[Alignment, ContainerAlignment, str] = Alignment.CENTER,
-                 width_factor: float = None,
-                 height_factor: float = None,
-                 key=None):
+    def __init__(
+        self,
+        child: Component = None,
+        alignment: Union[Alignment, ContainerAlignment, str] = Alignment.CENTER,
+        width_factor: float = None,
+        height_factor: float = None,
+        key=None,
+    ):
         super().__init__(key=key)
         self._alignment_obj = self._resolve_alignment(alignment)
         self._width_factor = width_factor
@@ -172,28 +174,28 @@ class Align(Component):
         # 子组件获得宽松约束
         child_constraints = BoxConstraints(
             min_width=0,
-            max_width=constraints.max_width if constraints.max_width != float('inf') else float('inf'),
+            max_width=constraints.max_width if constraints.max_width != float("inf") else float("inf"),
             min_height=0,
-            max_height=constraints.max_height if constraints.max_height != float('inf') else float('inf'),
+            max_height=constraints.max_height if constraints.max_height != float("inf") else float("inf"),
         )
 
         child_w, child_h = child.layout(child_constraints)
 
-        if child_w == float('inf'):
-            child_w = constraints.max_width if constraints.max_width != float('inf') else 100
-        if child_h == float('inf'):
-            child_h = constraints.max_height if constraints.max_height != float('inf') else 50
+        if child_w == float("inf"):
+            child_w = constraints.max_width if constraints.max_width != float("inf") else 100
+        if child_h == float("inf"):
+            child_h = constraints.max_height if constraints.max_height != float("inf") else 50
 
         # 计算可用空间
         if self._width_factor is not None:
             available_w = child_w * self._width_factor
         else:
-            available_w = constraints.max_width if constraints.max_width != float('inf') else child_w
+            available_w = constraints.max_width if constraints.max_width != float("inf") else child_w
 
         if self._height_factor is not None:
             available_h = child_h * self._height_factor
         else:
-            available_h = constraints.max_height if constraints.max_height != float('inf') else child_h
+            available_h = constraints.max_height if constraints.max_height != float("inf") else child_h
 
         # 使用 Alignment 计算位置
         pos_x, pos_y = self._alignment_obj.resolve(child_w, child_h, available_w, available_h)

@@ -92,7 +92,7 @@ class Image(Component):
         opacity: float = 1.0,
         radius: float = 0,
         placeholder_color: str = DesignTokens.colors.bg_page,
-        **kwargs
+        **kwargs,
     ):
         """
         Args:
@@ -131,7 +131,7 @@ class Image(Component):
         if self._natural_width > 0 and self._natural_height > 0:
             ratio = self._natural_width / self._natural_height
 
-            if constraints.max_width != float('inf') and constraints.max_height != float('inf'):
+            if constraints.max_width != float("inf") and constraints.max_height != float("inf"):
                 if self._fit == ImageFit.CONTAIN:
                     w = constraints.max_width
                     h = w / ratio
@@ -151,10 +151,10 @@ class Image(Component):
                 else:
                     self.width = constraints.max_width
                     self.height = constraints.max_height
-            elif constraints.max_width != float('inf'):
+            elif constraints.max_width != float("inf"):
                 self.width = constraints.max_width
                 self.height = self.width / ratio
-            elif constraints.max_height != float('inf'):
+            elif constraints.max_height != float("inf"):
                 self.height = constraints.max_height
                 self.width = self.height * ratio
             else:
@@ -221,5 +221,4 @@ class Image(Component):
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()
-        return (abs_x <= window_mouse_x < abs_x + self.width and
-                abs_y <= window_mouse_y < abs_y + self.height)
+        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height

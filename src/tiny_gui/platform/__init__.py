@@ -23,9 +23,16 @@ from .system import ISystem, TrayMenuItem, NotificationIcon, ActivationReason
 from .autostart import IAutoStart
 from .rendering import IRenderer, IGraphicsContext
 from .events import (
-    Event, MouseEventType, KeyEventType, WindowEventType, PaintEvent, CustomEvent,
-    MouseEvent, KeyEvent, WindowEvent,
-    EventType
+    Event,
+    MouseEventType,
+    KeyEventType,
+    WindowEventType,
+    PaintEvent,
+    CustomEvent,
+    MouseEvent,
+    KeyEvent,
+    WindowEvent,
+    EventType,
 )
 
 _PlatformRendererClass = None
@@ -50,7 +57,7 @@ def set_renderer_backend(backend: str):
         return
 
     backend = backend.lower().strip()
-    if backend in ('d2d', 'direct2d'):
+    if backend in ("d2d", "direct2d"):
         logger.info("Renderer backend set to Direct2D")
     else:
         logger.warning("Unknown renderer backend '%s', using Direct2D", backend)
@@ -63,7 +70,7 @@ def get_renderer_backend() -> str:
     Returns:
         'd2d'
     """
-    return 'd2d'
+    return "d2d"
 
 
 def _init_renderer():
@@ -73,14 +80,14 @@ def _init_renderer():
         return _PlatformRendererClass
 
     from .d2d_renderer import D2DRenderer, DIRECT2D_AVAILABLE
+
     if DIRECT2D_AVAILABLE:
         _PlatformRendererClass = D2DRenderer
         logger.info("Using Direct2D renderer (hardware acceleration)")
         return _PlatformRendererClass
     else:
         raise RuntimeError(
-            "Direct2D is not available on this system. "
-            "tiny_gui requires Direct2D (Windows 7+ with Platform Update)."
+            "Direct2D is not available on this system. tiny_gui requires Direct2D (Windows 7+ with Platform Update)."
         )
 
 
@@ -96,7 +103,7 @@ class _LazyRenderer:
         return actual_cls(*args, **kwargs)
 
 
-if sys.platform == 'win32':
+if sys.platform == "win32":
     from .windows_window_manager import WindowsWindowManager
     from .windows_system import WindowsSystem
     from .windows_autostart import WindowsAutoStart
@@ -109,22 +116,28 @@ else:
     raise NotImplementedError(f"Platform {sys.platform} is not supported yet")
 
 __all__ = [
-    'IWindowManager',
-    'ISystem', 'TrayMenuItem', 'NotificationIcon', 'ActivationReason',
-    'IAutoStart',
-    'IRenderer', 'IGraphicsContext',
-
-    'Event', 'MouseEvent', 'KeyEvent', 'WindowEvent',
-    'EventType',
-
-    'MouseEventType', 'KeyEventType', 'WindowEventType',
-    'PaintEvent', 'CustomEvent',
-
-    'PlatformWindowManager',
-    'PlatformSystem',
-    'PlatformAutoStart',
-    'PlatformRenderer',
-
-    'set_renderer_backend',
-    'get_renderer_backend',
+    "IWindowManager",
+    "ISystem",
+    "TrayMenuItem",
+    "NotificationIcon",
+    "ActivationReason",
+    "IAutoStart",
+    "IRenderer",
+    "IGraphicsContext",
+    "Event",
+    "MouseEvent",
+    "KeyEvent",
+    "WindowEvent",
+    "EventType",
+    "MouseEventType",
+    "KeyEventType",
+    "WindowEventType",
+    "PaintEvent",
+    "CustomEvent",
+    "PlatformWindowManager",
+    "PlatformSystem",
+    "PlatformAutoStart",
+    "PlatformRenderer",
+    "set_renderer_backend",
+    "get_renderer_backend",
 ]

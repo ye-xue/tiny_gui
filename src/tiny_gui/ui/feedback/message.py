@@ -16,31 +16,31 @@ from ..display.icons import InfoCircle, CheckCircle, ExclamationCircle, CloseCir
 class Message(Component):
     """
     消息提示组件
-    
+
     轻量级的全局反馈，自动消失。
-    
+
     使用示例：
         # 创建消息管理器（最多同时显示5条）
         message = Message(max_count=5)
-        
+
         # 创建无限消息模式（所有消息直接上屏，不排队）
         message = Message(max_count=0)
-        
+
         # 显示成功消息（使用默认配置）
         message.success("操作成功！")
-        
+
         # 显示错误消息（自定义销毁时间）
         message.error("操作失败！", duration=5000)
-        
+
         # 自定义消息（带关闭按钮）
         message.show("提示信息", type="warning", duration=3000, closable=True)
-        
+
         # 手动关闭指定消息
         msg_id = message.show("重要通知", closable=True)
         message.close(msg_id)  # 手动关闭
 
     """
-    
+
     def __init__(
         self,
         duration: int = 3000,
@@ -48,7 +48,8 @@ class Message(Component):
         max_count: int = 5,
         spacing: int = 10,
         closable: bool = False,
-        **kwargs):
+        **kwargs,
+    ):
         """
         Args:
             duration: 消息显示时长（毫秒）
@@ -78,14 +79,14 @@ class Message(Component):
         """挂载时注册到 Window 的 OverlayStack。"""
         super().on_mount()
         if (root := self.get_root_window()) is not None:
-            root.overlay_stack.push(self, layer_name='message')
+            root.overlay_stack.push(self, layer_name="message")
 
     def on_unmount(self):
         """卸载时从 Window 的 OverlayStack 注销。"""
         if (root := self.get_root_window()) is not None:
             root.overlay_stack.pop(self)
         super().on_unmount()
-    
+
     @property
     def position(self) -> MessagePosition:
         return self._position
@@ -147,26 +148,32 @@ class Message(Component):
         self._default_closable = value
         self.request_repaint()
 
-    def show(self, content: str, type: Union[MessageType, str] = MessageType.INFO, duration: int = None, closable: bool = None) -> int:
+    def show(
+        self,
+        content: str,
+        type: Union[MessageType, str] = MessageType.INFO,
+        duration: int = None,
+        closable: bool = None,
+    ) -> int:
         """
         显示消息
-        
+
         Args:
             content: 消息内容
             type: 消息类型 (success, warning, error, info)
             duration: 显示时长（毫秒），默认使用构造函数的duration
             closable: 是否显示关闭按钮，默认使用构造函数的closable配置
-            
+
         Returns:
             消息ID，可用于手动关闭消息
         """
         # 生成唯一消息ID
         self._message_id_counter += 1
         message_id = self._message_id_counter
-        
+
         # 转换为枚举
         msg_type = self.convert_enum(type, MessageType)
-        
+
         msg = {
             "id": message_id,
             "content": content,
@@ -174,9 +181,9 @@ class Message(Component):
             "duration": duration if duration is not None else self.duration,
             "closable": closable if closable is not None else self.closable,
             "timer_id": None,
-            "hwnd": None
+            "hwnd": None,
         }
-        
+
         # max_count=0 表示无限制，直接显示
         # max_count>0 时检查是否达到上限
         if self.max_count == 0 or len(self.active_messages) < self.max_count:
@@ -186,13 +193,13 @@ class Message(Component):
         else:
             # 否则加入等待队列
             self.pending_messages.append(msg)
-        
+
         return message_id
-    
+
     def close(self, message_id: int):
         """
         手动关闭指定消息
-        
+
         Args:
             message_id: 消息ID（由show方法返回）
         """
@@ -201,13 +208,13 @@ class Message(Component):
             if msg["id"] == message_id:
                 self._close_message(msg)
                 return
-        
+
         # 如果不在活跃消息中，检查等待队列
         for msg in self.pending_messages:
             if msg["id"] == message_id:
                 self.pending_messages.remove(msg)
                 return
-    
+
     def success(self, content: str, duration: int = None, closable: bool = None) -> int:
         """显示成功消息"""
         return self.show(content, type=MessageType.SUCCESS, duration=duration, closable=closable)
@@ -223,7 +230,7 @@ class Message(Component):
     def info(self, content: str, duration: int = None, closable: bool = None) -> int:
         """显示信息消息"""
         return self.show(content, type=MessageType.INFO, duration=duration, closable=closable)
-    
+
     def _show_next(self):
         """显示下一条消息"""
         if not self.messages:
@@ -232,41 +239,41 @@ class Message(Component):
             self._stop_auto_close_timer()
             self.request_layout()
             return
-        
+
         self.current_message = self.messages.pop(0)
-        
+
         # 创建消息组件并缓存
         self._create_message_component()
         self.request_layout()
-        
+
         # 启动自动关闭定时器
         self._start_auto_close_timer()
-    
+
     def _start_auto_close_timer(self, msg: dict):
         """为指定消息启动自动关闭定时器"""
         # ✅ 从根窗口获取定时器管理器
         window = self.get_root_window()
-        if not window or not hasattr(window, 'timer_manager'):
+        if not window or not hasattr(window, "timer_manager"):
             logger.warning("Message: 根窗口中未找到 timer_manager")
             return
-        
+
         timer_manager = window.timer_manager
-        
+
         # ✅ 使用窗口级别的定时器管理器
         def on_timeout():
             self._close_message(msg)
-        
+
         timer_id = timer_manager.set_timer(on_timeout, msg["duration"])
         msg["timer_id"] = timer_id
-    
+
     def _stop_auto_close_timer(self, msg: dict):
         """停止指定消息的自动关闭定时器"""
         # ✅ 从根窗口获取定时器管理器
         window = self.get_root_window()
-        if window and hasattr(window, 'timer_manager') and msg["timer_id"]:
+        if window and hasattr(window, "timer_manager") and msg["timer_id"]:
             window.timer_manager.kill_timer(msg["timer_id"])
             msg["timer_id"] = None
-    
+
     def _close_message(self, msg: dict):
         self._stop_auto_close_timer(msg)
 
@@ -282,20 +289,20 @@ class Message(Component):
                 self.active_messages.append(next_msg)
                 self._cached_message_components.extend(self._create_message_component(next_msg))
                 self.request_layout()
-    
+
     def _get_parent_window_hwnd(self):
         """从父组件链获取窗口句柄"""
         parent = self.parent
         while parent:
-            if hasattr(parent, 'hwnd') and parent.hwnd:
+            if hasattr(parent, "hwnd") and parent.hwnd:
                 return parent.hwnd
-            parent = getattr(parent, 'parent', None)
+            parent = getattr(parent, "parent", None)
         return None
-    
+
     def _handle_close_click(self, msg: dict):
         """处理关闭按钮点击事件"""
         self._close_message(msg)
-    
+
     def _create_message_component(self, msg: dict):
         from ..display import Text
 
@@ -327,17 +334,20 @@ class Message(Component):
         icon = icon_fn(size=icon_size, color=type_colors.get(text_type, DesignTokens.colors.text_regular))
 
         parts = {
-            'icon': icon,
-            'content': Text(text=msg["content"], font_size=DesignTokens.typography.FONT_SIZE_BASE, type=text_type, wrap=True),
+            "icon": icon,
+            "content": Text(
+                text=msg["content"], font_size=DesignTokens.typography.FONT_SIZE_BASE, type=text_type, wrap=True
+            ),
         }
-        parts['icon'].parent = self
-        parts['content'].parent = self
+        parts["icon"].parent = self
+        parts["content"].parent = self
 
         if msg.get("closable", False):
-            btn = Close(size=14, color=DesignTokens.colors.text_secondary,
-                        on_click=lambda m=msg: self._handle_close_click(m))
+            btn = Close(
+                size=14, color=DesignTokens.colors.text_secondary, on_click=lambda m=msg: self._handle_close_click(m)
+            )
             btn.parent = self
-            parts['close'] = btn
+            parts["close"] = btn
 
         msg["_parts"] = parts
         return list(parts.values())
@@ -346,46 +356,46 @@ class Message(Component):
         self._cached_message_components = []
         for msg in self.active_messages:
             self._cached_message_components.extend(self._create_message_component(msg))
-    
+
     @property
     def children(self) -> List[Component]:
         """返回所有消息组件"""
         return self._cached_message_components
-    
+
     @children.setter
     def children(self, value):
         """禁止直接设置"""
         pass
-    
+
     @property
     def all_children(self) -> List[Component]:
         """返回所有子组件（包括实际子组件和虚拟子组件）"""
         return self.children + self.virtual_children
-    
+
     def get_preferred_size(self, constraints: BoxConstraints = None) -> tuple:
         """计算首选尺寸"""
         if not self.active_messages:
             return (0, 0)
-        
+
         children = self.children
         if not children:
             return (0, 0)
-        
+
         # 找到最宽的消息
         max_width = 0
         total_height = 0
-        
+
         for child in children:
             pref_w, pref_h = child.get_preferred_size()
             max_width = max(max_width, pref_w)
             total_height += pref_h
-        
+
         # 加上消息之间的间距
         if len(children) > 1:
             total_height += self.spacing * (len(children) - 1)
-        
+
         return (max_width, total_height)
-    
+
     def layout(self, constraints: BoxConstraints) -> tuple:
         if not self.active_messages:
             return (0, 0)
@@ -414,7 +424,7 @@ class Message(Component):
 
             text_max_w = max_message_width - icon_w - gap - btn_w - pad * 2
 
-            content.layout(BoxConstraints(0, text_max_w, 0, float('inf')))
+            content.layout(BoxConstraints(0, text_max_w, 0, float("inf")))
             content_w = content.width
             content_h = content.height
 
@@ -423,23 +433,16 @@ class Message(Component):
 
             start_x = (constraints.max_width - total_w) // 2
 
-            icon.set_bounds_internal(
-                start_x + pad,
-                current_y + pad + (total_h - pad * 2 - icon_h) // 2,
-                icon_w, icon_h
-            )
+            icon.set_bounds_internal(start_x + pad, current_y + pad + (total_h - pad * 2 - icon_h) // 2, icon_w, icon_h)
 
-            content.set_bounds_internal(
-                icon.offset_x + icon_w + gap,
-                current_y + pad,
-                content_w, content_h
-            )
+            content.set_bounds_internal(icon.offset_x + icon_w + gap, current_y + pad, content_w, content_h)
 
             if close_btn:
                 close_btn.set_bounds_internal(
                     content.offset_x + content_w + gap,
                     current_y + pad + (total_h - pad * 2 - close_btn.height) // 2,
-                    close_btn.width, close_btn.height
+                    close_btn.width,
+                    close_btn.height,
                 )
 
             msg_width = total_w
@@ -458,15 +461,15 @@ class Message(Component):
         self.height = current_y - top_offset
 
         return (self.width, self.height)
-    
+
     def render(self, context):
         if not self.active_messages:
             return
-        
+
         from ...core import Rect, Color
 
         border_radius = DesignTokens.border_radius.RADIUS_MESSAGE
-        
+
         for msg in self.active_messages:
             if msg["timer_id"] is None:
                 self._start_auto_close_timer(msg)
@@ -475,18 +478,13 @@ class Message(Component):
             color_map = {
                 MessageType.SUCCESS: DesignTokens.colors.success_bg,
                 MessageType.WARNING: DesignTokens.colors.warning_bg,
-                MessageType.ERROR:   DesignTokens.colors.danger_bg,
-                MessageType.INFO:    DesignTokens.colors.info_bg,
+                MessageType.ERROR: DesignTokens.colors.danger_bg,
+                MessageType.INFO: DesignTokens.colors.info_bg,
             }
 
             bg_color_hex = color_map.get(msg_type, color_map[MessageType.INFO])
 
-            bg_rect = Rect(
-                msg["_msg_offset_x"],
-                msg["_msg_offset_y"],
-                msg["_msg_width"],
-                msg["_msg_height"]
-            )
+            bg_rect = Rect(msg["_msg_offset_x"], msg["_msg_offset_y"], msg["_msg_width"], msg["_msg_height"])
 
             bg_rgb = Color.from_hex(bg_color_hex).to_rgb()
             bg_color = Color.from_tuple(bg_rgb)
@@ -494,67 +492,67 @@ class Message(Component):
 
             for comp in msg["_parts"].values():
                 comp.render(context)
-    
-    def find_component_at(self, x: int, y: int) -> Optional['Component']:
+
+    def find_component_at(self, x: int, y: int) -> Optional["Component"]:
         """
         消息组件的查找组件
-        
+
         Message组件是透明容器，不参与事件查找。
         让子组件（消息Row）自己检测是否被点击。
         如果子组件都没匹配，返回None而不是self（不阻挡事件）。
-        
+
         注意：传入的x,y是相对于Message组件的坐标（父组件已做过转换）
-        
+
         ⚠️ 重要：不检查contains_point，因为子组件可能超出Message的width边界（水平居中布局）
         让子组件自己的contains_point来检测。
         """
         if not self.visible:
             return None
-        
+
         children = self.children
-        
+
         # 确保布局已更新
-        if children and hasattr(self, 'layout'):
+        if children and hasattr(self, "layout"):
             if self._layout_dirty:
                 if self.width == 0 and self.height == 0:
                     constraints = BoxConstraints.expand()
                 else:
                     constraints = BoxConstraints.loose(self.width, self.height)
-                
+
                 width, height = self.layout(constraints)
                 self.width = width
                 self.height = height
                 self._layout_dirty = False
-        
+
         # 检查子组件（从后往前，顶层优先）
         for child in reversed(children):
             if not child.visible:
                 continue
-            
+
             # 转换坐标到子组件的局部坐标系
             child_x = x - child.offset_x
             child_y = y - child.offset_y
             result = child.find_component_at(child_x, child_y)
             if result:
                 return result
-        
+
         # 子组件都没匹配，返回None（不返回self，让事件穿透到下层）
         return None
-    
-    def hit_test(self, x: float, y: float) -> Optional['Component']:
+
+    def hit_test(self, x: float, y: float) -> Optional["Component"]:
         """
         消息组件的命中测试
-        
+
         Message组件是透明容器，不阻挡任何事件。
         让子组件自己处理hit_test。
         """
         return None
-    
+
     def get_window_manager(self):
         """从父组件链获取窗口管理器"""
         parent = self.parent
         while parent:
-            if hasattr(parent, 'wm'):
+            if hasattr(parent, "wm"):
                 return parent.wm
-            parent = getattr(parent, 'parent', None)
+            parent = getattr(parent, "parent", None)
         return None

@@ -47,8 +47,8 @@ def test_message_transparent_container():
                     ),
                 ]
             ),
-            message
-        ]
+            message,
+        ],
     )
 
     assert window is not None

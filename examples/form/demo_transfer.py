@@ -4,6 +4,7 @@
 Transfer 穿梭框组件完整功能演示
 展示双栏穿梭选择、搜索过滤、全选等效果
 """
+
 from tiny_gui.ui import Window, Column, Row, Text, Transfer, TransferItem, SizedBox, Divider, ListView
 
 
@@ -14,7 +15,6 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="展示双栏穿梭选择、搜索过滤、全选等效果", type="info", font_size=14),
             SizedBox(height=30),
-
             Text(text="1  基础穿梭框", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="左右双栏选择数据", type="info", font_size=12),
@@ -30,7 +30,6 @@ def create_demo_window():
                 value=["2", "4"],
             ),
             SizedBox(height=30),
-
             Text(text="2  自定义标题", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="通过 titles 自定义左右栏标题", type="info", font_size=12),
@@ -47,7 +46,6 @@ def create_demo_window():
                 titles=("可选城市", "已选城市"),
             ),
             SizedBox(height=30),
-
             Text(text="3  带禁用项的穿梭框", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="disabled=True 禁用指定项", type="info", font_size=12),
@@ -63,20 +61,16 @@ def create_demo_window():
                 value=["1"],
             ),
             SizedBox(height=30),
-
             Text(text="4  多数据穿梭框", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="展示更多数据项", type="info", font_size=12),
             SizedBox(height=15),
             Transfer(
-                data=[
-                    TransferItem(str(i), f"数据项 {i}") for i in range(1, 11)
-                ],
+                data=[TransferItem(str(i), f"数据项 {i}") for i in range(1, 11)],
                 value=["1", "3", "5", "7", "9"],
                 titles=("全部数据", "已选数据"),
             ),
             SizedBox(height=30),
-
             Text(text="5  禁用穿梭框", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="enabled=False 禁用整个穿梭框，无法交互", type="info", font_size=12),
@@ -93,7 +87,7 @@ def create_demo_window():
             ),
             SizedBox(height=30),
         ],
-        spacing=10
+        spacing=10,
     )
 
     window = Window(
@@ -102,7 +96,7 @@ def create_demo_window():
         height=1000,
         children=[
             ListView(padding=20, child=content),
-        ]
+        ],
     )
     return window
 

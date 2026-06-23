@@ -92,6 +92,7 @@ class Match(Component):
         has_reactive = any(is_reactive(c) for c, _ in self.cases)
 
         if has_reactive:
+
             def update_branch():
                 matched_children = self._evaluate()
 
@@ -115,7 +116,7 @@ class Match(Component):
         for child in children:
             child.parent = self
 
-            if self._is_mounted and hasattr(child, 'mount'):
+            if self._is_mounted and hasattr(child, "mount"):
                 child.mount()
 
             self._current_children.append(child)
@@ -125,7 +126,7 @@ class Match(Component):
 
     def _destroy_children(self):
         for child in self._current_children:
-            if hasattr(child, 'unmount'):
+            if hasattr(child, "unmount"):
                 child.unmount()
             if child in self._children:
                 self._children.remove(child)
@@ -162,13 +163,15 @@ class Match(Component):
                     min_width=0,
                     max_width=constraints.max_width - 2 * self.padding,
                     min_height=0,
-                    max_height=float('inf')
+                    max_height=float("inf"),
                 )
                 child_width, child_height = child.layout(child_constraints)
 
-                if child_width == float('inf'):
-                    child_width = int(constraints.max_width - 2 * self.padding) if constraints.max_width != float('inf') else 100
-                if child_height == float('inf'):
+                if child_width == float("inf"):
+                    child_width = (
+                        int(constraints.max_width - 2 * self.padding) if constraints.max_width != float("inf") else 100
+                    )
+                if child_height == float("inf"):
                     child_height = 100
 
                 child_sizes.append((child_width, child_height))

@@ -49,11 +49,11 @@ class Dialog(Component):
     }
 
     _TYPE_COLOR_MAP = {
-        DialogType.INFO: 'info',
-        DialogType.SUCCESS: 'success',
-        DialogType.WARNING: 'warning',
-        DialogType.ERROR: 'danger',
-        DialogType.CONFIRM: 'warning',
+        DialogType.INFO: "info",
+        DialogType.SUCCESS: "success",
+        DialogType.WARNING: "warning",
+        DialogType.ERROR: "danger",
+        DialogType.CONFIRM: "warning",
     }
 
     def __init__(
@@ -72,7 +72,7 @@ class Dialog(Component):
         on_close: Callable = None,
         confirm_text: str = "确定",
         cancel_text: str = "取消",
-        **kwargs
+        **kwargs,
     ):
         """
         Args:
@@ -265,11 +265,9 @@ class Dialog(Component):
         header_children = []
         icon_fn = self._TYPE_ICON_MAP.get(self._type)
         if icon_fn:
-            color_type = self._TYPE_COLOR_MAP.get(self._type, 'info')
+            color_type = self._TYPE_COLOR_MAP.get(self._type, "info")
             icon_color = getattr(DesignTokens.colors, color_type, DesignTokens.colors.text_regular)
-            header_children.append(
-                icon_fn(size=DesignTokens.typography.FONT_SIZE_LG, color=icon_color)
-            )
+            header_children.append(icon_fn(size=DesignTokens.typography.FONT_SIZE_LG, color=icon_color))
             header_children.append(SizedBox(width=DesignTokens.spacing.SPACING_2))
 
         header_children.append(
@@ -352,7 +350,7 @@ class Dialog(Component):
 
         border_radius = (
             DesignTokens.border_radius.RADIUS_DIALOG
-            if hasattr(DesignTokens.border_radius, 'RADIUS_DIALOG')
+            if hasattr(DesignTokens.border_radius, "RADIUS_DIALOG")
             else DesignTokens.border_radius.RADIUS_MESSAGE
         )
 
@@ -408,8 +406,8 @@ class Dialog(Component):
         self.hide()
 
     def _handle_key_down(self, event):
-        if self._close_on_esc and hasattr(event, 'key') and event.key:
-            if event.key.key_name == 'Escape':
+        if self._close_on_esc and hasattr(event, "key") and event.key:
+            if event.key.key_name == "Escape":
                 self._handle_cancel()
                 event.stop_propagation()
 

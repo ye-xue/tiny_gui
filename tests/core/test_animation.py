@@ -3,12 +3,24 @@
 import pytest
 from unittest.mock import MagicMock
 from tiny_gui.core.animation import (
-    AnimationManager, AnimationFrame, Animatable,
-    Curve, LinearCurve, EaseInCurve, EaseOutCurve, EaseInOutCurve,
-    CubicBezierCurve, Curves,
-    Tween, ColorTween,
-    AnimationController, CurvedAnimation, Animation,
-    AnimationGroup, ParallelAnimationGroup, SequentialAnimationGroup,
+    AnimationManager,
+    AnimationFrame,
+    Animatable,
+    Curve,
+    LinearCurve,
+    EaseInCurve,
+    EaseOutCurve,
+    EaseInOutCurve,
+    CubicBezierCurve,
+    Curves,
+    Tween,
+    ColorTween,
+    AnimationController,
+    CurvedAnimation,
+    Animation,
+    AnimationGroup,
+    ParallelAnimationGroup,
+    SequentialAnimationGroup,
 )
 
 
@@ -44,7 +56,6 @@ class _MockWindow:
 
 
 class TestAnimationManager:
-
     def test_default_state(self):
         am = AnimationManager()
         assert am._is_running is False
@@ -258,6 +269,7 @@ class TestAnimationManager:
 
     def test_animation_frame_creation(self):
         import time
+
         ts = time.time()
         frame = AnimationFrame(timestamp=ts, delta_time=0.016)
         assert frame.timestamp == ts
@@ -348,10 +360,19 @@ class TestCurve:
         assert c._x2 == 0.0
 
     def test_curves_presets(self):
-        for name in ['linear', 'ease_in', 'ease_out', 'ease_in_out',
-                      'ease', 'ease_in_cubic', 'ease_out_cubic',
-                      'ease_in_out_cubic', 'fast_out_slow_in',
-                      'decelerate', 'accelerate']:
+        for name in [
+            "linear",
+            "ease_in",
+            "ease_out",
+            "ease_in_out",
+            "ease",
+            "ease_in_cubic",
+            "ease_out_cubic",
+            "ease_in_out_cubic",
+            "fast_out_slow_in",
+            "decelerate",
+            "accelerate",
+        ]:
             curve = getattr(Curves, name)
             assert isinstance(curve, Curve)
             assert curve.transform(0) == 0
@@ -688,7 +709,6 @@ class TestAnimationGroup:
 
 
 class TestCurvedAnimation:
-
     def test_curved_animation_value(self):
         ctrl = AnimationController(duration=1.0)
         curved = CurvedAnimation(ctrl, EaseInCurve())
@@ -734,7 +754,6 @@ class TestCurvedAnimation:
 
 
 class TestAnimation:
-
     def test_animation_value(self):
         ctrl = AnimationController(duration=1.0)
         curved = CurvedAnimation(ctrl, LinearCurve())

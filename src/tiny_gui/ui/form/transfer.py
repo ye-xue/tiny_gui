@@ -16,8 +16,8 @@ from ..display.icons import Right, Left
 
 @dataclass
 class TransferItem:
-    """穿梭框数据项
-    """
+    """穿梭框数据项"""
+
     key: str
     label: str
     disabled: bool = False
@@ -75,7 +75,7 @@ class Transfer(Component):
         titles: Tuple[str, str] = ("列表1", "列表2"),
         on_change: Callable[[List[str]], None] = None,
         enabled: bool = True,
-        **kwargs
+        **kwargs,
     ):
         """
         Args:
@@ -151,7 +151,7 @@ class Transfer(Component):
     def _handle_mouse_move(self, event):
         if not self.enabled:
             return
-        if not hasattr(event, 'mouse') or not event.mouse:
+        if not hasattr(event, "mouse") or not event.mouse:
             return
         abs_x, abs_y = self.get_absolute_position()
         local_x = event.mouse.x - abs_x
@@ -164,22 +164,24 @@ class Transfer(Component):
         if self._scrollbar_dragging:
             delta = local_y - self._scrollbar_drag_start
             panel_h = self._panel_list_height()
-            if self._scrollbar_dragging == 'left':
+            if self._scrollbar_dragging == "left":
                 track_h = max(panel_h - 4, 1)
                 content_h = self._get_left_content_height()
                 thumb_h = max(20, track_h * panel_h / max(content_h, 1))
                 available = track_h - thumb_h
                 if available > 0 and content_h > panel_h:
-                    self._scroll_offset_left = max(0, min(self._get_left_max_scroll(),
-                        (delta / available) * self._get_left_max_scroll()))
+                    self._scroll_offset_left = max(
+                        0, min(self._get_left_max_scroll(), (delta / available) * self._get_left_max_scroll())
+                    )
             else:
                 track_h = max(panel_h - 4, 1)
                 content_h = self._get_right_content_height()
                 thumb_h = max(20, track_h * panel_h / max(content_h, 1))
                 available = track_h - thumb_h
                 if available > 0 and content_h > panel_h:
-                    self._scroll_offset_right = max(0, min(self._get_right_max_scroll(),
-                        (delta / available) * self._get_right_max_scroll()))
+                    self._scroll_offset_right = max(
+                        0, min(self._get_right_max_scroll(), (delta / available) * self._get_right_max_scroll())
+                    )
             self.request_repaint()
             return
 
@@ -191,12 +193,12 @@ class Transfer(Component):
                 items = self._get_left_items()
                 idx = int((local_y - header_h + self._scroll_offset_left) / item_h)
                 if 0 <= idx < len(items) and not items[idx].disabled:
-                    found = ('left', idx)
+                    found = ("left", idx)
             elif local_x > panel_w + 44:
                 items = self._get_right_items()
                 idx = int((local_y - header_h + self._scroll_offset_right) / item_h)
                 if 0 <= idx < len(items) and not items[idx].disabled:
-                    found = ('right', idx)
+                    found = ("right", idx)
 
         if found != self._hovered_item:
             self._hovered_item = found
@@ -212,7 +214,7 @@ class Transfer(Component):
     def _handle_mouse_down(self, event):
         if not self.enabled:
             return
-        if not hasattr(event, 'mouse') or not event.mouse:
+        if not hasattr(event, "mouse") or not event.mouse:
             return
         abs_x, abs_y = self.get_absolute_position()
         local_x = event.mouse.x - abs_x
@@ -244,10 +246,10 @@ class Transfer(Component):
 
         if local_y > header_h and local_y < header_h + panel_list_h:
             if local_x > panel_w - scrollbar_w - 1 and local_x < panel_w:
-                self._start_scrollbar_drag('left', local_y)
+                self._start_scrollbar_drag("left", local_y)
                 return
             if local_x > panel_w + 44 + panel_w - scrollbar_w - 1 and local_x < panel_w + 44 + panel_w:
-                self._start_scrollbar_drag('right', local_y)
+                self._start_scrollbar_drag("right", local_y)
                 return
 
             if local_x < panel_w - scrollbar_w:
@@ -281,7 +283,7 @@ class Transfer(Component):
     def _handle_mouse_wheel(self, event):
         if not self.enabled:
             return
-        if not hasattr(event, 'mouse') or not event.mouse:
+        if not hasattr(event, "mouse") or not event.mouse:
             return
         abs_x, abs_y = self.get_absolute_position()
         local_x = event.mouse.x - abs_x
@@ -293,7 +295,7 @@ class Transfer(Component):
         if local_y < header_h:
             return
 
-        delta = event.mouse.wheel_delta if hasattr(event.mouse, 'wheel_delta') else 0
+        delta = event.mouse.wheel_delta if hasattr(event.mouse, "wheel_delta") else 0
         scroll_step = self._ITEM_H
 
         if local_x < panel_w:
@@ -336,24 +338,44 @@ class Transfer(Component):
 
     def render(self, context: IGraphicsContext):
         panel_w = (self.width - 44) / 2
-        side = 'left'
-        self._render_panel(context, self.x, self._get_left_items(), self._titles[0],
-                          self._left_checked, self._scroll_offset_left, side)
-        side = 'right'
-        self._render_panel(context, self.x + panel_w + 44, self._get_right_items(), self._titles[1],
-                          self._right_checked, self._scroll_offset_right, side)
+        side = "left"
+        self._render_panel(
+            context, self.x, self._get_left_items(), self._titles[0], self._left_checked, self._scroll_offset_left, side
+        )
+        side = "right"
+        self._render_panel(
+            context,
+            self.x + panel_w + 44,
+            self._get_right_items(),
+            self._titles[1],
+            self._right_checked,
+            self._scroll_offset_right,
+            side,
+        )
         self._render_buttons(context, panel_w)
 
-    def _render_panel(self, context: IGraphicsContext, px: float, items: List[TransferItem],
-                      title: str, checked: set, scroll_offset: float, side: str):
+    def _render_panel(
+        self,
+        context: IGraphicsContext,
+        px: float,
+        items: List[TransferItem],
+        title: str,
+        checked: set,
+        scroll_offset: float,
+        side: str,
+    ):
         header_h = self._HEADER_H
         item_h = self._ITEM_H
         panel_w_size = (self.width - 44) / 2
         panel_list_h = self.height - header_h
 
-        bg_rgb = Color.from_hex(DesignTokens.colors.bg_page if not self.enabled else DesignTokens.colors.bg_white).to_rgb()
+        bg_rgb = Color.from_hex(
+            DesignTokens.colors.bg_page if not self.enabled else DesignTokens.colors.bg_white
+        ).to_rgb()
         border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
-        header_bg_rgb = Color.from_hex(DesignTokens.colors.bg_page if not self.enabled else DesignTokens.colors.bg_page).to_rgb()
+        header_bg_rgb = Color.from_hex(
+            DesignTokens.colors.bg_page if not self.enabled else DesignTokens.colors.bg_page
+        ).to_rgb()
 
         panel_rect = Rect(px, self.y, panel_w_size, self.height)
         context.draw_rectangle(
@@ -401,8 +423,9 @@ class Transfer(Component):
 
             if item.key in checked:
                 sel_rect = Rect(px, item_y, panel_w_size, item_h)
-                context.draw_rectangle(sel_rect, fill_color=Color.from_rgba(
-                    primary_rgb[0], primary_rgb[1], primary_rgb[2], 15))
+                context.draw_rectangle(
+                    sel_rect, fill_color=Color.from_rgba(primary_rgb[0], primary_rgb[1], primary_rgb[2], 15)
+                )
 
             check_size = 14
             check_x = px + 10
@@ -428,17 +451,28 @@ class Transfer(Component):
                 )
 
             item_color = Color.from_tuple(disabled_rgb if item.disabled else text_rgb)
-            label_rect = Rect(px + 30, item_y + (item_h - DesignTokens.typography.FONT_SIZE_SM) / 2,
-                              panel_w_size - 42, DesignTokens.typography.FONT_SIZE_SM)
+            label_rect = Rect(
+                px + 30,
+                item_y + (item_h - DesignTokens.typography.FONT_SIZE_SM) / 2,
+                panel_w_size - 42,
+                DesignTokens.typography.FONT_SIZE_SM,
+            )
             context.draw_text(item.label, label_rect, font_item, item_color)
 
         context.restore_clip()
 
-        self._render_scrollbar(context, px, panel_w_size, panel_list_h, scroll_offset,
-                               side, items)
+        self._render_scrollbar(context, px, panel_w_size, panel_list_h, scroll_offset, side, items)
 
-    def _render_scrollbar(self, context: IGraphicsContext, px: float, panel_w_size: float,
-                          panel_list_h: float, scroll_offset: float, side: str, items):
+    def _render_scrollbar(
+        self,
+        context: IGraphicsContext,
+        px: float,
+        panel_w_size: float,
+        panel_list_h: float,
+        scroll_offset: float,
+        side: str,
+        items,
+    ):
         content_h = len(items) * self._ITEM_H
         if content_h <= panel_list_h:
             return
@@ -460,13 +494,15 @@ class Transfer(Component):
 
         track_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
         track_rect = Rect(sb_x + (scrollbar_w - 2) / 2, sb_y, 2, sb_h)
-        context.draw_rectangle(track_rect, fill_color=Color.from_rgba(
-            track_rgb[0], track_rgb[1], track_rgb[2], 40), radius=1)
+        context.draw_rectangle(
+            track_rect, fill_color=Color.from_rgba(track_rgb[0], track_rgb[1], track_rgb[2], 40), radius=1
+        )
 
         thumb_rgb = Color.from_hex(DesignTokens.colors.text_secondary).to_rgb()
         thumb_rect = Rect(sb_x, thumb_y, scrollbar_w, thumb_h)
-        context.draw_rectangle(thumb_rect, fill_color=Color.from_rgba(
-            thumb_rgb[0], thumb_rgb[1], thumb_rgb[2], 120), radius=3)
+        context.draw_rectangle(
+            thumb_rect, fill_color=Color.from_rgba(thumb_rgb[0], thumb_rgb[1], thumb_rgb[2], 120), radius=3
+        )
 
     def _render_buttons(self, context: IGraphicsContext, panel_w: float):
         btn_w = 28
@@ -481,10 +517,12 @@ class Transfer(Component):
 
         gap_center_x = self.x + panel_w + 22
 
-        for i, (active, icon_class) in enumerate([
-            (has_left, Right),
-            (has_right, Left),
-        ]):
+        for i, (active, icon_class) in enumerate(
+            [
+                (has_left, Right),
+                (has_right, Left),
+            ]
+        ):
             by = self.y + self.height / 2 - 32 + i * 36
             bx = gap_center_x - btn_w / 2
 
@@ -515,5 +553,4 @@ class Transfer(Component):
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()
-        return (abs_x <= window_mouse_x < abs_x + self.width and
-                abs_y <= window_mouse_y < abs_y + self.height)
+        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height

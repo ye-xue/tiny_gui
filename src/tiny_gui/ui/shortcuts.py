@@ -72,8 +72,7 @@ class Shortcut:
         Shortcut(key="ctrl+wheel_down")        # Ctrl + 滚轮向下
     """
 
-    def __init__(self, ctrl: bool = False, shift: bool = False,
-                 alt: bool = False, key: str = "", mouse: str = ""):
+    def __init__(self, ctrl: bool = False, shift: bool = False, alt: bool = False, key: str = "", mouse: str = ""):
         """初始化快捷键定义。
 
         Args:
@@ -104,7 +103,11 @@ class Shortcut:
                 self.alt = parsed[2]
                 parsed_key = parsed[3]
                 # 字符串形式解析出鼠标按钮时，存入 mouse 而非 key
-                if parsed_key in _MOUSE_BUTTONS or parsed_key in _DOUBLE_CLICK_BUTTONS or parsed_key in _WHEEL_DIRECTIONS:
+                if (
+                    parsed_key in _MOUSE_BUTTONS
+                    or parsed_key in _DOUBLE_CLICK_BUTTONS
+                    or parsed_key in _WHEEL_DIRECTIONS
+                ):
                     self.mouse = parsed_key
                     self.key = ""
                 else:
@@ -134,12 +137,27 @@ class Shortcut:
 
         if len(key) == 1 and key.isalpha():
             key = key.upper()
-        elif key in ("enter", "escape", "tab", "space", "backspace", "delete",
-                      "home", "end", "pageup", "pagedown", "insert"):
+        elif key in (
+            "enter",
+            "escape",
+            "tab",
+            "space",
+            "backspace",
+            "delete",
+            "home",
+            "end",
+            "pageup",
+            "pagedown",
+            "insert",
+        ):
             key = key.capitalize()
         elif key.startswith("arrow"):
-            mapping = {"arrowup": "ArrowUp", "arrowdown": "ArrowDown",
-                       "arrowleft": "ArrowLeft", "arrowright": "ArrowRight"}
+            mapping = {
+                "arrowup": "ArrowUp",
+                "arrowdown": "ArrowDown",
+                "arrowleft": "ArrowLeft",
+                "arrowright": "ArrowRight",
+            }
             key = mapping.get(key, key)
         elif key.startswith("f") and len(key) <= 3:
             key = key.upper()
@@ -183,23 +201,25 @@ class Shortcut:
         """匹配键盘事件"""
         if not isinstance(event, KeyEventType):
             return False
-        if not hasattr(event, 'key') or not event.key:
+        if not hasattr(event, "key") or not event.key:
             return False
         kd = event.key
         event_ctrl = kd.ctrl
         event_shift = kd.shift
         event_alt = kd.alt
         event_key = kd.key_name
-        return (self.ctrl == event_ctrl and
-                self.shift == event_shift and
-                self.alt == event_alt and
-                self.key.upper() == event_key.upper())
+        return (
+            self.ctrl == event_ctrl
+            and self.shift == event_shift
+            and self.alt == event_alt
+            and self.key.upper() == event_key.upper()
+        )
 
     def _matches_mouse(self, event) -> bool:
         """匹配鼠标事件"""
         if not isinstance(event, MouseEventType):
             return False
-        if not hasattr(event, 'mouse') or not event.mouse:
+        if not hasattr(event, "mouse") or not event.mouse:
             return False
         md = event.mouse
 
@@ -211,23 +231,18 @@ class Shortcut:
                 return False
             if self.mouse == "wheel_down" and md.wheel_delta >= 0:
                 return False
-            return (self.ctrl == md.ctrl and
-                    self.shift == md.shift)
+            return self.ctrl == md.ctrl and self.shift == md.shift
 
         # 双击快捷键只匹配 MOUSE_DOUBLE_CLICK 事件
         if self.is_double_click:
             if event.type != EventType.MOUSE_DOUBLE_CLICK:
                 return False
-            return (self.mouse_button == md.button and
-                    self.ctrl == md.ctrl and
-                    self.shift == md.shift)
+            return self.mouse_button == md.button and self.ctrl == md.ctrl and self.shift == md.shift
 
         # 单击快捷键匹配 MOUSE_CLICK 事件
         if event.type != EventType.MOUSE_CLICK:
             return False
-        return (self.mouse == md.button and
-                self.ctrl == md.ctrl and
-                self.shift == md.shift)
+        return self.mouse == md.button and self.ctrl == md.ctrl and self.shift == md.shift
 
     def __hash__(self):
         return hash((self.ctrl, self.shift, self.alt, self.key, self.mouse))
@@ -235,9 +250,13 @@ class Shortcut:
     def __eq__(self, other):
         if not isinstance(other, Shortcut):
             return False
-        return (self.ctrl == other.ctrl and self.shift == other.shift and
-                self.alt == other.alt and self.key == other.key and
-                self.mouse == other.mouse)
+        return (
+            self.ctrl == other.ctrl
+            and self.shift == other.shift
+            and self.alt == other.alt
+            and self.key == other.key
+            and self.mouse == other.mouse
+        )
 
     def __repr__(self):
         parts = []
@@ -276,8 +295,7 @@ class Shortcuts(Component):
     def shortcuts(self, value):
         self._shortcuts = value or {}
 
-    def __init__(self, shortcuts: Dict[Shortcut, str] = None,
-                 child: Component = None, key=None):
+    def __init__(self, shortcuts: Dict[Shortcut, str] = None, child: Component = None, key=None):
         """初始化快捷键绑定组件。
 
         Args:
@@ -357,8 +375,7 @@ class Actions(Component):
     def actions(self, value):
         self._actions = value or {}
 
-    def __init__(self, actions: Dict[str, Callable] = None,
-                 child: Component = None, key=None):
+    def __init__(self, actions: Dict[str, Callable] = None, child: Component = None, key=None):
         """初始化 Action 映射组件。
 
         Args:

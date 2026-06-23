@@ -32,8 +32,13 @@ class RadialGradient:
         center_y_ratio: 中心 Y 位置比例 (0~1)
     """
 
-    def __init__(self, center_color: str = None, outer_color: str = None,
-                 center_x_ratio: float = 0.5, center_y_ratio: float = 0.5):
+    def __init__(
+        self,
+        center_color: str = None,
+        outer_color: str = None,
+        center_x_ratio: float = 0.5,
+        center_y_ratio: float = 0.5,
+    ):
         self.center_color = center_color
         self.outer_color = outer_color
         self.center_x_ratio = center_x_ratio
@@ -47,15 +52,23 @@ class Container(Component):
     支持 constraints 额外约束和 gradient 渐变背景。
     """
 
-    def __init__(self, child: Component = None,
-                 width: int = None, height: int = None,
-                 padding: int = 0, margin: int = 0,
-                 color: str = None, border_color: str = None,
-                 border_width: int = 0, border_radius: int = 0,
-                 alignment: Union[ContainerAlignment, str, None] = None,
-                 constraints: BoxConstraints = None,
-                 gradient: Union[LinearGradient, RadialGradient] = None,
-                 key=None, **kwargs):
+    def __init__(
+        self,
+        child: Component = None,
+        width: int = None,
+        height: int = None,
+        padding: int = 0,
+        margin: int = 0,
+        color: str = None,
+        border_color: str = None,
+        border_width: int = 0,
+        border_radius: int = 0,
+        alignment: Union[ContainerAlignment, str, None] = None,
+        constraints: BoxConstraints = None,
+        gradient: Union[LinearGradient, RadialGradient] = None,
+        key=None,
+        **kwargs,
+    ):
         """初始化 Container。
 
         Args:
@@ -214,8 +227,10 @@ class Container(Component):
         if not self._children:
             width = self.fixed_width or 0
             height = self.fixed_height or 0
-            return (width + self.padding_left + self.padding_right + self.margin_left + self.margin_right,
-                    height + self.padding_top + self.padding_bottom + self.margin_top + self.margin_bottom)
+            return (
+                width + self.padding_left + self.padding_right + self.margin_left + self.margin_right,
+                height + self.padding_top + self.padding_bottom + self.margin_top + self.margin_bottom,
+            )
 
         child_w, child_h = self._children[0].get_preferred_size()
 
@@ -239,9 +254,9 @@ class Container(Component):
         if not self._children:
             width = self.fixed_width if self.fixed_width is not None else constraints.max_width
             height = self.fixed_height if self.fixed_height is not None else constraints.max_height
-            if width == float('inf'):
+            if width == float("inf"):
                 width = 0
-            if height == float('inf'):
+            if height == float("inf"):
                 height = 0
             self.width, self.height = constraints.constrain(width, height)
             return (self.width, self.height)
@@ -265,14 +280,16 @@ class Container(Component):
             child_min_width = 0
             child_min_height = 0
         else:
-            child_min_width = content_width if (content_width != float('inf') and self.fixed_width is not None) else 0
-            child_min_height = content_height if (content_height != float('inf') and self.fixed_height is not None) else 0
+            child_min_width = content_width if (content_width != float("inf") and self.fixed_width is not None) else 0
+            child_min_height = (
+                content_height if (content_height != float("inf") and self.fixed_height is not None) else 0
+            )
 
         child_constraints = BoxConstraints(
             min_width=max(0, child_min_width),
             max_width=max(0, content_width),
             min_height=max(0, child_min_height),
-            max_height=max(0, content_height)
+            max_height=max(0, content_height),
         )
 
         child_width, child_height = child.layout(child_constraints)
@@ -287,7 +304,7 @@ class Container(Component):
             if self.fixed_width is not None:
                 actual_content_width = content_width
             else:
-                actual_content_width = max(child_width, content_width if content_width != float('inf') else child_width)
+                actual_content_width = max(child_width, content_width if content_width != float("inf") else child_width)
             if self.fixed_height is not None:
                 actual_content_height = content_height
             else:
@@ -327,8 +344,12 @@ class Container(Component):
 
         child.set_bounds_internal(final_child_x, final_child_y, child_width, child_height)
 
-        container_width = actual_content_width + self.padding_left + self.padding_right + self.margin_left + self.margin_right
-        container_height = actual_content_height + self.padding_top + self.padding_bottom + self.margin_top + self.margin_bottom
+        container_width = (
+            actual_content_width + self.padding_left + self.padding_right + self.margin_left + self.margin_right
+        )
+        container_height = (
+            actual_content_height + self.padding_top + self.padding_bottom + self.margin_top + self.margin_bottom
+        )
 
         if self.fixed_width is not None:
             container_width = self.fixed_width + self.margin_left + self.margin_right
@@ -341,6 +362,7 @@ class Container(Component):
     def _resolve_color(self, color_str):
         """将颜色字符串解析为 RGB 元组"""
         from ...theme import DesignTokens
+
         if isinstance(color_str, str):
             return Color.from_hex(color_str).to_rgb()
         return color_str
@@ -367,7 +389,7 @@ class Container(Component):
                         start_color=start_color,
                         end_color=end_color,
                         horizontal=self._gradient.horizontal,
-                        radius=self.border_radius
+                        radius=self.border_radius,
                     )
             elif isinstance(self._gradient, RadialGradient):
                 if self._gradient.center_color and self._gradient.outer_color:
@@ -380,18 +402,13 @@ class Container(Component):
                         center_color=center_color,
                         outer_color=outer_color,
                         center_x_ratio=self._gradient.center_x_ratio,
-                        center_y_ratio=self._gradient.center_y_ratio
+                        center_y_ratio=self._gradient.center_y_ratio,
                     )
         elif self.bg_color:
             bg_rgb = self._resolve_color(self.bg_color)
             fill_color = Color.from_tuple(bg_rgb)
 
-            context.draw_rectangle(
-                rect,
-                fill_color=fill_color,
-                border_color=None,
-                radius=self.border_radius
-            )
+            context.draw_rectangle(rect, fill_color=fill_color, border_color=None, radius=self.border_radius)
 
         if self.border_width > 0 and self.border_color:
             border_rgb = self._resolve_color(self.border_color)
@@ -402,7 +419,7 @@ class Container(Component):
                 fill_color=None,
                 border_color=border_col,
                 border_width=self.border_width,
-                radius=self.border_radius
+                radius=self.border_radius,
             )
 
         for child in self._children:

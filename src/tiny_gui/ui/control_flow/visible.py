@@ -68,7 +68,7 @@ class Visible(Component):
     def mount(self):
         for child in self._children:
             child.parent = self
-            if hasattr(child, 'mount'):
+            if hasattr(child, "mount"):
                 child.mount()
 
         # mount 时确保子组件可见性与当前 when 一致
@@ -77,7 +77,7 @@ class Visible(Component):
 
     def unmount(self):
         for child in self._children:
-            if hasattr(child, 'unmount'):
+            if hasattr(child, "unmount"):
                 child.unmount()
         super().unmount()
 
@@ -97,16 +97,15 @@ class Visible(Component):
 
         for child in visible_children:
             child_constraints = BoxConstraints(
-                min_width=0,
-                max_width=constraints.max_width - 2 * self.padding,
-                min_height=0,
-                max_height=float('inf')
+                min_width=0, max_width=constraints.max_width - 2 * self.padding, min_height=0, max_height=float("inf")
             )
             child_width, child_height = child.layout(child_constraints)
 
-            if child_width == float('inf'):
-                child_width = int(constraints.max_width - 2 * self.padding) if constraints.max_width != float('inf') else 100
-            if child_height == float('inf'):
+            if child_width == float("inf"):
+                child_width = (
+                    int(constraints.max_width - 2 * self.padding) if constraints.max_width != float("inf") else 100
+                )
+            if child_height == float("inf"):
                 child_height = 100
 
             child_sizes.append((child_width, child_height))

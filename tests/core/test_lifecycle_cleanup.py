@@ -37,7 +37,7 @@ def test_complete_lifecycle():
     assert comp.lifecycle_calls == ["before_mount", "on_mount", "on_unmount"]
     assert not comp._is_mounted
 
-    if hasattr(comp, '_reactive_subscriptions'):
+    if hasattr(comp, "_reactive_subscriptions"):
         assert len(comp._reactive_subscriptions) == 0, "清理后订阅应为0"
 
 

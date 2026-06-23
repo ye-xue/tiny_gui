@@ -16,14 +16,26 @@
 
 from .chart import (
     Chart,
-    CHART_LINE, CHART_BAR, CHART_PIE, CHART_DOUGHNUT,
-    CHART_RADAR, CHART_POLAR_AREA, CHART_SCATTER, CHART_BUBBLE,
+    CHART_LINE,
+    CHART_BAR,
+    CHART_PIE,
+    CHART_DOUGHNUT,
+    CHART_RADAR,
+    CHART_POLAR_AREA,
+    CHART_SCATTER,
+    CHART_BUBBLE,
 )
 from ..enums import ChartType
 
 __all__ = [
-    'Chart',
-    'ChartType',
-    'CHART_LINE', 'CHART_BAR', 'CHART_PIE', 'CHART_DOUGHNUT',
-    'CHART_RADAR', 'CHART_POLAR_AREA', 'CHART_SCATTER', 'CHART_BUBBLE',
+    "Chart",
+    "ChartType",
+    "CHART_LINE",
+    "CHART_BAR",
+    "CHART_PIE",
+    "CHART_DOUGHNUT",
+    "CHART_RADAR",
+    "CHART_POLAR_AREA",
+    "CHART_SCATTER",
+    "CHART_BUBBLE",
 ]

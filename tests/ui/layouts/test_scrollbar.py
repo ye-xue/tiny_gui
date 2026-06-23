@@ -7,7 +7,6 @@ from tiny_gui.ui.enums import ScrollDirection, ScrollbarMode
 
 
 class TestScrollbar:
-
     def test_default(self):
         sb = Scrollbar()
         assert sb.orientation == ScrollDirection.VERTICAL
@@ -64,12 +63,7 @@ class TestScrollbar:
         assert sb.mode == ScrollbarMode.NEVER
 
     def test_with_scroll_params(self):
-        sb = Scrollbar(
-            scroll_offset=50,
-            max_scroll=200,
-            viewport_size=100,
-            content_size=300
-        )
+        sb = Scrollbar(scroll_offset=50, max_scroll=200, viewport_size=100, content_size=300)
         assert sb.scroll_offset == 50
         assert sb.max_scroll == 200
         assert sb.viewport_size == 100
@@ -114,12 +108,7 @@ class TestScrollbar:
         assert sb.thumb_rect.height == 0
 
     def test_thumb_rect_computed(self):
-        sb = Scrollbar(
-            content_size=200,
-            viewport_size=100,
-            max_scroll=100,
-            scroll_offset=0
-        )
+        sb = Scrollbar(content_size=200, viewport_size=100, max_scroll=100, scroll_offset=0)
         sb.saved_viewport_size = 300
         sb.height = 300
         sb._update_thumb_rect()
@@ -128,12 +117,7 @@ class TestScrollbar:
         assert sb.thumb_rect.y >= 0
 
     def test_thumb_position_with_scroll(self):
-        sb = Scrollbar(
-            content_size=200,
-            viewport_size=100,
-            max_scroll=100,
-            scroll_offset=50
-        )
+        sb = Scrollbar(content_size=200, viewport_size=100, max_scroll=100, scroll_offset=50)
         sb.saved_viewport_size = 300
         sb.height = 300
         sb._update_thumb_rect()
@@ -175,6 +159,7 @@ class TestScrollbar:
 
     def test_on_scroll_callback(self):
         callback_called = False
+
         def on_scroll(offset):
             nonlocal callback_called
             callback_called = True
@@ -189,24 +174,14 @@ class TestScrollbar:
         assert sb.thumb_rect.width > 0 or sb.thumb_rect.height > 0
 
     def test_min_thumb_size_preferred(self):
-        sb = Scrollbar(
-            content_size=1000,
-            viewport_size=500,
-            max_scroll=500,
-            scroll_offset=0
-        )
+        sb = Scrollbar(content_size=1000, viewport_size=500, max_scroll=500, scroll_offset=0)
         sb.saved_viewport_size = 400
         sb.height = 400
         sb._update_thumb_rect()
         assert sb.thumb_rect.height >= sb.min_thumb_size
 
     def test_thumb_fills_track_when_content_fits(self):
-        sb = Scrollbar(
-            content_size=100,
-            viewport_size=100,
-            max_scroll=0,
-            scroll_offset=0
-        )
+        sb = Scrollbar(content_size=100, viewport_size=100, max_scroll=0, scroll_offset=0)
         sb.saved_viewport_size = 300
         sb.height = 300
         sb._update_thumb_rect()

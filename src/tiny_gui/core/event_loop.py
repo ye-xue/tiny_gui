@@ -1,4 +1,5 @@
 from .logger import logger
+
 """
 事件循环管理器 - 核心架构组件
 
@@ -18,45 +19,46 @@ from enum import IntEnum
 class TaskPriority(IntEnum):
     """
     任务优先级枚举（参考 Flutter SchedulerBinding 的优先级设计）
-    
+
     优先级从高到低：
     - IMMEDIATE: 立即执行，最高优先级，用于紧急任务
     - HIGH: 高优先级，用于用户交互事件（如触摸、点击）
     - NORMAL: 普通优先级，默认优先级，用于一般UI更新
     - LOW: 低优先级，用于后台任务、数据预加载等
     - IDLE: 空闲优先级，最低优先级，仅在系统空闲时执行
-    
+
     数值越小，优先级越高
     """
-    IMMEDIATE = 0    # 立即执行
-    HIGH = 1         # 高优先级（对应用户交互/touch）
-    NORMAL = 2       # 普通优先级（对应动画/animation）
-    LOW = 3          # 低优先级
-    IDLE = 4         # 空闲优先级
+
+    IMMEDIATE = 0  # 立即执行
+    HIGH = 1  # 高优先级（对应用户交互/touch）
+    NORMAL = 2  # 普通优先级（对应动画/animation）
+    LOW = 3  # 低优先级
+    IDLE = 4  # 空闲优先级
 
 
 class PriorityTask:
     """
     带优先级的任务封装
-    
+
     Attributes:
         priority: 任务优先级
         callback: 要执行的回调函数
         sequence: 序列号，用于同优先级任务的FIFO排序
     """
-    
+
     def __init__(self, priority: TaskPriority, callback: Callable, sequence: int):
         self.priority = priority
         self.callback = callback
         self.sequence = sequence
-    
-    def __lt__(self, other: 'PriorityTask') -> bool:
+
+    def __lt__(self, other: "PriorityTask") -> bool:
         """比较运算符，用于优先级队列排序"""
         if self.priority != other.priority:
             return self.priority < other.priority
         return self.sequence < other.sequence
-    
-    def __eq__(self, other: 'PriorityTask') -> bool:
+
+    def __eq__(self, other: "PriorityTask") -> bool:
         """相等运算符"""
         return self.priority == other.priority and self.sequence == other.sequence
 
@@ -64,58 +66,58 @@ class PriorityTask:
 class EventLoop:
     """
     统一事件循环管理器
-    
+
     ✅ 核心架构原则：
     - 所有UI事件（平台事件 + 组件事件）都通过这个事件循环处理
     - 保证线程安全和时序一致性
     - 平台无关，可以在不同平台上复用
     """
-    
+
     def __init__(self):
         # ✅ 优先级任务队列（使用 heapq 实现最小堆）
         self._task_queue: list = []
         self._sequence_counter = 0  # 用于保证同优先级任务的FIFO顺序
-        
+
         # 事件循环状态
         self._running = False
         self._lock = Lock()
-        
+
         # 统计信息（用于调试）
         self._processed_count = 0
-        
+
         # ✅ 平台层提供的消息泵函数
         # 平台层需要实现这个函数，用于等待和分发消息
         self._platform_message_pump: Optional[Callable] = None
-        
+
         # ✅ 平台层提供的唤醒函数
         # 当有新事件提交时，调用此函数唤醒阻塞的平台消息泵
         self._platform_wake_func: Optional[Callable] = None
-    
+
     def start(self):
         """启动事件循环"""
         with self._lock:
             self._running = True
-    
+
     def stop(self):
         """停止事件循环"""
         with self._lock:
             self._running = False
-    
+
     def is_running(self) -> bool:
         """检查事件循环是否正在运行"""
         with self._lock:
             return self._running
-    
+
     def post_event(self, callback: Callable, priority: TaskPriority = TaskPriority.NORMAL):
         """
         提交一个事件到事件循环
-        
+
         Args:
             callback: 要在主线程执行的回调函数
             priority: 任务优先级，默认为 NORMAL
-        
+
         这是唯一的事件入口点，所有事件都应该通过这个方法提交
-        
+
         优先级说明：
         - IMMEDIATE: 紧急任务，立即执行
         - HIGH: 用户交互事件（触摸、点击等）
@@ -127,27 +129,27 @@ class EventLoop:
             task = PriorityTask(priority, callback, self._sequence_counter)
             self._sequence_counter += 1
             heapq.heappush(self._task_queue, task)
-        
+
         # ✅ 如果有平台唤醒函数，调用它来唤醒阻塞的消息泵
         if self._platform_wake_func:
             try:
                 self._platform_wake_func()
             except Exception as e:
                 logger.error("[EVENT LOOP] Wake function error: %s", e)
-    
+
     def process_events(self, max_batch: int = 64):
         """
         处理事件队列中的事件（按优先级顺序）
-        
+
         应该在主线程的消息循环中定期调用
         高优先级的任务会先于低优先级的任务执行
         同优先级的任务按照FIFO顺序执行
-        
+
         Args:
             max_batch: 单次处理的最大事件数量，防止长时间阻塞消息泵。
                        超过此数量后剩余事件将在下一次调用中处理。
                        默认 64，能处理正常负载同时保证 UI 响应性。
-        
+
         Returns:
             处理的事件数量
         """
@@ -158,7 +160,7 @@ class EventLoop:
                     if not self._task_queue:
                         break
                     task = heapq.heappop(self._task_queue)
-                
+
                 task.callback()
                 count += 1
                 self._processed_count += 1
@@ -166,9 +168,9 @@ class EventLoop:
                 break
             except Exception as e:
                 logger.error("[EVENT LOOP] Error processing event: %s", e)
-        
+
         return count
-    
+
     def get_stats(self) -> dict:
         """获取事件循环统计信息"""
         with self._lock:
@@ -178,69 +180,66 @@ class EventLoop:
             for task in self._task_queue:
                 priority_name = TaskPriority(task.priority).name
                 priority_counts[priority_name] = priority_counts.get(priority_name, 0) + 1
-            
+
             return {
-                'queue_size': queue_size,
-                'processed_count': self._processed_count,
-                'is_running': self._running,
-                'priority_distribution': priority_counts
+                "queue_size": queue_size,
+                "processed_count": self._processed_count,
+                "is_running": self._running,
+                "priority_distribution": priority_counts,
             }
-    
+
     def clear(self):
         """清空事件队列"""
         with self._lock:
             self._task_queue.clear()
-    
+
     def set_platform_message_pump(self, pump_func: Callable, wake_func: Optional[Callable] = None):
         """
         设置平台层的消息泵函数和唤醒函数
-        
+
         Args:
             pump_func: 平台消息泵函数，签名应为 () -> bool
                       返回 True 表示继续运行，False 表示退出
             wake_func: 可选的唤醒函数，用于唤醒阻塞的消息泵
                       当有新事件提交时会被调用
-        
+
         这个函数由平台层提供，负责：
         1. 等待平台消息（可以阻塞）
         2. 将消息转换为事件并提交到 event_loop
         3. 处理特殊消息（如 WM_PAINT、WM_DESTROY）
         4. 返回是否应该继续运行
-        
+
         wake_func 的作用：
         - 当定时器或其他组件事件提交时，唤醒阻塞的 GetMessageW
         - 这样可以在不修改核心层的情况下实现高效的唤醒机制
         """
         self._platform_message_pump = pump_func
         self._platform_wake_func = wake_func
-    
+
     def run(self):
         """
         运行主事件循环
-        
+
         ✅ 这是框架的主入口点，会一直运行直到收到退出信号。
         平台层需要提供 message_pump 函数来处理平台消息。
-        
+
         架构设计：
         - 主循环在核心层，控制整体节奏
         - 平台层的消息泵可以阻塞，不会影响定时器回调
         - 每次平台消息处理后，都会执行 process_events()
-        
+
         执行顺序：
         1. 调用平台消息泵（处理平台消息 + 提交事件到队列）
         2. 执行 process_events()（处理所有待处理的UI回调）
-        
+
         这样确保：平台消息优先处理，UI回调在下一轮执行
         """
         if not self._platform_message_pump:
-            raise RuntimeError(
-                "Platform message pump not set. "
-                "Call set_platform_message_pump() first."
-            )
-        
+            raise RuntimeError("Platform message pump not set. Call set_platform_message_pump() first.")
+
         with self._lock:
             self._running = True
-        
+
         try:
             while self._running:
                 # 第1步：调用平台层的消息泵
@@ -248,7 +247,7 @@ class EventLoop:
                 should_continue = self._platform_message_pump()
                 if not should_continue:
                     break
-                
+
                 # 第2步：分批处理UI回调，防止长时间阻塞消息泵
                 while True:
                     count = self.process_events()

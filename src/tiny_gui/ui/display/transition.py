@@ -16,8 +16,11 @@ from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext
 from ...core import Rect
 from ...core.animation import (
-    AnimationController, CurvedAnimation, Animation,
-    Curves, Tween,
+    AnimationController,
+    CurvedAnimation,
+    Animation,
+    Curves,
+    Tween,
 )
 
 
@@ -54,13 +57,7 @@ class FadeTransition(Component):
         self._duration = value
         self._controller.duration = value
 
-    def __init__(
-        self,
-        visible: bool = True,
-        duration: float = 0.3,
-        child: Component = None,
-        **kwargs
-    ):
+    def __init__(self, visible: bool = True, duration: float = 0.3, child: Component = None, **kwargs):
         """
         Args:
             visible: 是否可见（控制动画方向）
@@ -102,16 +99,16 @@ class FadeTransition(Component):
         pass
 
     def _ensure_animation_registered(self):
-        if not hasattr(self, '_root_window'):
+        if not hasattr(self, "_root_window"):
             return
         window = self.get_root_window()
-        if window and hasattr(window, 'animation_manager'):
+        if window and hasattr(window, "animation_manager"):
             window.animation_manager.register(self._controller)
             self._registered = True
 
     def _unregister_animation(self):
         window = self.get_root_window()
-        if window and hasattr(window, 'animation_manager'):
+        if window and hasattr(window, "animation_manager"):
             window.animation_manager.unregister(self._controller)
         self._registered = False
 
@@ -182,13 +179,7 @@ class ScaleTransition(Component):
         self._duration = value
         self._controller.duration = value
 
-    def __init__(
-        self,
-        visible: bool = True,
-        duration: float = 0.3,
-        child: Component = None,
-        **kwargs
-    ):
+    def __init__(self, visible: bool = True, duration: float = 0.3, child: Component = None, **kwargs):
         """
         Args:
             visible: 是否可见（控制动画方向）
@@ -230,16 +221,16 @@ class ScaleTransition(Component):
         pass
 
     def _ensure_animation_registered(self):
-        if not hasattr(self, '_root_window'):
+        if not hasattr(self, "_root_window"):
             return
         window = self.get_root_window()
-        if window and hasattr(window, 'animation_manager'):
+        if window and hasattr(window, "animation_manager"):
             window.animation_manager.register(self._controller)
             self._registered = True
 
     def _unregister_animation(self):
         window = self.get_root_window()
-        if window and hasattr(window, 'animation_manager'):
+        if window and hasattr(window, "animation_manager"):
             window.animation_manager.unregister(self._controller)
         self._registered = False
 
@@ -317,12 +308,7 @@ class SlideTransition(Component):
         self._controller.duration = value
 
     def __init__(
-        self,
-        visible: bool = True,
-        direction: str = 'left',
-        duration: float = 0.3,
-        child: Component = None,
-        **kwargs
+        self, visible: bool = True, direction: str = "left", duration: float = 0.3, child: Component = None, **kwargs
     ):
         """
         Args:
@@ -367,16 +353,16 @@ class SlideTransition(Component):
         pass
 
     def _ensure_animation_registered(self):
-        if not hasattr(self, '_root_window'):
+        if not hasattr(self, "_root_window"):
             return
         window = self.get_root_window()
-        if window and hasattr(window, 'animation_manager'):
+        if window and hasattr(window, "animation_manager"):
             window.animation_manager.register(self._controller)
             self._registered = True
 
     def _unregister_animation(self):
         window = self.get_root_window()
-        if window and hasattr(window, 'animation_manager'):
+        if window and hasattr(window, "animation_manager"):
             window.animation_manager.unregister(self._controller)
         self._registered = False
 
@@ -409,10 +395,10 @@ class SlideTransition(Component):
         w, h = self._intrinsic_size
 
         offsets = {
-            'left': (-w * (1 - progress), 0),
-            'right': (w * (1 - progress), 0),
-            'top': (0, -h * (1 - progress)),
-            'bottom': (0, h * (1 - progress)),
+            "left": (-w * (1 - progress), 0),
+            "right": (w * (1 - progress), 0),
+            "top": (0, -h * (1 - progress)),
+            "bottom": (0, h * (1 - progress)),
         }
         dx, dy = offsets.get(self._direction, (0, 0))
 

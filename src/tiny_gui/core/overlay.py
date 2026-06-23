@@ -28,17 +28,17 @@ class OverlayEntry:
 
     # 语义层级名称到默认 opaque 的映射
     LAYER_OPAQUE_DEFAULTS: Dict[str, bool] = {
-        'base': False,
-        'dropdown': False,
-        'sticky': False,
-        'fixed': False,
-        'modal': True,
-        'popover': False,
-        'tooltip': False,
-        'notification': False,
-        'loading': True,
-        'message': False,
-        'fullscreen': True,
+        "base": False,
+        "dropdown": False,
+        "sticky": False,
+        "fixed": False,
+        "modal": True,
+        "popover": False,
+        "tooltip": False,
+        "notification": False,
+        "loading": True,
+        "message": False,
+        "fullscreen": True,
     }
 
     def __init__(
@@ -69,7 +69,7 @@ class OverlayEntry:
         else:
             self.opaque = False
 
-        self._stack: Optional['OverlayStack'] = None
+        self._stack: Optional["OverlayStack"] = None
 
     @property
     def mounted(self) -> bool:
@@ -81,16 +81,11 @@ class OverlayEntry:
         if self._stack is not None:
             self._stack.remove(self)
         else:
-            raise RuntimeError(
-                f"OverlayEntry({self.component}) is not mounted, cannot remove"
-            )
+            raise RuntimeError(f"OverlayEntry({self.component}) is not mounted, cannot remove")
 
     def __repr__(self):
-        comp_name = type(self.component).__name__ if self.component else 'None'
-        return (
-            f"OverlayEntry(component={comp_name}, opaque={self.opaque}, "
-            f"layer_name={self.layer_name!r})"
-        )
+        comp_name = type(self.component).__name__ if self.component else "None"
+        return f"OverlayEntry(component={comp_name}, opaque={self.opaque}, layer_name={self.layer_name!r})"
 
 
 class OverlayStack:
@@ -118,9 +113,7 @@ class OverlayStack:
             index: 插入位置（None 追加到栈顶）
         """
         if entry._stack is not None and entry._stack is not self:
-            raise RuntimeError(
-                f"OverlayEntry is already mounted to another stack"
-            )
+            raise RuntimeError(f"OverlayEntry is already mounted to another stack")
 
         # 如果已在本栈中，先移除再重新插入（避免重复）
         if entry._stack is self:
@@ -156,9 +149,7 @@ class OverlayStack:
             self._entries.remove(entry)
             entry._stack = None
         else:
-            raise RuntimeError(
-                f"OverlayEntry({entry}) not found in this stack"
-            )
+            raise RuntimeError(f"OverlayEntry({entry}) not found in this stack")
 
     def remove_component(self, component):
         """
@@ -171,9 +162,7 @@ class OverlayStack:
             if entry.component is component:
                 self.remove(entry)
                 return
-        raise RuntimeError(
-            f"Component {component} not found in overlay stack"
-        )
+        raise RuntimeError(f"Component {component} not found in overlay stack")
 
     def get_entry(self, component) -> Optional[OverlayEntry]:
         """获取组件对应的 OverlayEntry"""
@@ -206,7 +195,7 @@ class OverlayStack:
         # 从顶层到底层遍历
         for entry in reversed(self._entries):
             comp = entry.component
-            if not getattr(comp, 'visible', True):
+            if not getattr(comp, "visible", True):
                 continue
 
             # 检查组件是否命中
@@ -233,7 +222,7 @@ class OverlayStack:
         """
         for entry in reversed(self._entries):
             comp = entry.component
-            if not getattr(comp, 'visible', True):
+            if not getattr(comp, "visible", True):
                 continue
 
             result = component_find_fn(comp, x, y)
@@ -266,7 +255,7 @@ class OverlayStack:
         # 检查该 entry 之上是否有 opaque entry
         idx = self._entries.index(entry)
         for i in range(idx + 1, len(self._entries)):
-            if self._entries[i].opaque and getattr(self._entries[i].component, 'visible', True):
+            if self._entries[i].opaque and getattr(self._entries[i].component, "visible", True):
                 return True
 
         return False
@@ -354,5 +343,5 @@ class OverlayStack:
         return self._entries.copy()
 
     def __repr__(self):
-        entries_str = ', '.join(repr(e) for e in self._entries)
+        entries_str = ", ".join(repr(e) for e in self._entries)
         return f"OverlayStack([{entries_str}])"

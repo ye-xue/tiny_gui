@@ -27,8 +27,13 @@ from ....platform.events import EventType
 from ....platform.cursor import CursorType
 from ....theme import DesignTokens
 from ...enums import (
-    TableColumnAlign, SortOrder, ScrollbarMode,
-    TableCellType, TableWidthMode, TableSelectMode, TableColumnWidthMode,
+    TableColumnAlign,
+    SortOrder,
+    ScrollbarMode,
+    TableCellType,
+    TableWidthMode,
+    TableSelectMode,
+    TableColumnWidthMode,
     TooltipPosition,
 )
 from ...layouts._virtual_scroll_container import _VirtualScrollContainer
@@ -37,6 +42,7 @@ from ....core.logger import logger
 
 
 # ===== TableColumn =====
+
 
 class TableColumn:
     """表格列定义
@@ -66,15 +72,15 @@ class TableColumn:
         max_width: float = None,
         align: Union[TableColumnAlign, str] = TableColumnAlign.LEFT,
         sortable: Union[bool, Callable] = False,
-        cell_type: Union['TableCellType', str] = None,
+        cell_type: Union["TableCellType", str] = None,
         cell_format: Callable[[Any], str] = None,
         field_format: Callable[[Any, Dict, int], str] = None,
         custom_style: Callable[[Any, Dict, int], Dict] = None,
-        custom_render: Callable[[Any, Dict, int], 'Component'] = None,
+        custom_render: Callable[[Any, Dict, int], "Component"] = None,
         resizeable: bool = True,
         visible: bool = True,
         editable: bool = False,
-        editor: str = 'text',
+        editor: str = "text",
         validator: Callable[[Any, Dict, int], Union[bool, str]] = None,
         filterable: bool = False,
         filter_options: List = None,
@@ -156,9 +162,11 @@ class TableColumn:
     def cell_type(self, value):
         if value is None:
             from ...enums import TableCellType
+
             self._cell_type = TableCellType.TEXT
         else:
             from ...enums import TableCellType
+
             self._cell_type = Component.convert_enum(value, TableCellType)
 
     def format_value(self, value: Any, row_data: Dict, row_idx: int) -> str:
@@ -170,9 +178,11 @@ class TableColumn:
                 return self.field_format(value)
         if self.cell_format is not None:
             return self.cell_format(value)
-        return '' if value is None else str(value)
+        return "" if value is None else str(value)
+
 
 # ===== VirtualTableDataMixin =====
+
 
 class VirtualTableDataMixin:
     """数据 CRUD + key 索引 mixin for VirtualTable"""
@@ -182,27 +192,22 @@ class VirtualTableDataMixin:
         """当前表全部数据"""
         return self._data
 
-
     @records.setter
     def records(self, value: List[Dict]):
         self._set_data(value)
-
 
     @property
     def data(self) -> List[Dict]:
         """兼容旧版: 等同于 records"""
         return self._data
 
-
     @data.setter
     def data(self, value: List[Dict]):
         self._set_data(value)
 
-
     @property
     def row_count(self) -> int:
         return self._row_count
-
 
     @row_count.setter
     def row_count(self, value: int):
@@ -211,11 +216,9 @@ class VirtualTableDataMixin:
         self.scroll_offset = 0
         self.request_layout()
 
-
     @property
     def row_builder(self) -> Callable:
         return self._row_builder
-
 
     @row_builder.setter
     def row_builder(self, value: Callable):
@@ -223,11 +226,9 @@ class VirtualTableDataMixin:
         self._invalidate_sort()
         self.request_layout()
 
-
     @property
     def columns(self) -> List:
         return self._columns
-
 
     @columns.setter
     def columns(self, value):
@@ -235,33 +236,27 @@ class VirtualTableDataMixin:
         self._invalidate_col_widths()
         self.request_layout()
 
-
     @property
     def row_key(self) -> str:
         return self._row_key
 
-
     @row_key.setter
     def row_key(self, value: str):
-        self._row_key = value or ''
+        self._row_key = value or ""
         self.request_repaint()
-
 
     @property
     def empty_tip(self):
         return self._empty_tip
-
 
     @empty_tip.setter
     def empty_tip(self, value):
         self._empty_tip = value
         self.request_repaint()
 
-
     @property
     def row_height_func(self) -> Optional[Callable]:
         return self._row_height_func
-
 
     @row_height_func.setter
     def row_height_func(self, value):
@@ -269,11 +264,9 @@ class VirtualTableDataMixin:
         self._invalidate_row_heights()
         self.request_layout()
 
-
     def set_records(self, records: List[Dict]):
         """设置表格数据（替换全部记录）"""
         self._set_data(records)
-
 
     def clear(self):
         """清除所有数据"""
@@ -285,7 +278,6 @@ class VirtualTableDataMixin:
         self.scroll_offset = 0
         self.request_layout()
         self.request_repaint()
-
 
     def append_records(self, records: Union[Dict, List[Dict]]):
         """追加数据到末尾"""
@@ -300,7 +292,6 @@ class VirtualTableDataMixin:
         self._invalidate_key_index()
         self.request_layout()
         self.request_repaint()
-
 
     def insert_record(self, index: int, records: Union[Dict, List[Dict]]):
         """在指定位置插入数据"""
@@ -317,7 +308,6 @@ class VirtualTableDataMixin:
         self.request_layout()
         self.request_repaint()
 
-
     def delete_records(self, keys: Union[Any, List[Any]]):
         """删除指定 key 对应的记录"""
         if not self._data and self._row_builder is not None:
@@ -331,12 +321,10 @@ class VirtualTableDataMixin:
         selected_keys = set(self.get_select_keys())
 
         if self._row_key:
-            self._data = [row for row in self._data
-                          if row.get(self._row_key) not in keys_set]
+            self._data = [row for row in self._data if row.get(self._row_key) not in keys_set]
         else:
             # key 为索引，需要重建
-            self._data = [row for i, row in enumerate(self._data)
-                          if i not in keys_set]
+            self._data = [row for i, row in enumerate(self._data) if i not in keys_set]
 
         self._row_count = len(self._data)
         self._invalidate_key_index()
@@ -353,7 +341,6 @@ class VirtualTableDataMixin:
         self.request_layout()
         self.request_repaint()
 
-
     def update_record(self, key: Any, new_data: Dict):
         """更新指定 key 对应的记录"""
         data_idx = self._get_data_index_by_key(key)
@@ -365,14 +352,12 @@ class VirtualTableDataMixin:
         else:
             logger.warning(f"update_record: 未找到 key={key} 对应的记录")
 
-
     def get_record_by_key(self, key: Any) -> Optional[Dict]:
         """获取指定 key 对应的记录"""
         data_idx = self._get_data_index_by_key(key)
         if 0 <= data_idx < len(self._data):
             return self._data[data_idx]
         return None
-
 
     def get_select_records(self) -> List[Dict]:
         """获取选择的记录列表"""
@@ -383,13 +368,11 @@ class VirtualTableDataMixin:
                 result.append(record)
         return result
 
-
     def get_select_keys(self) -> List[Any]:
         """获取选择行对应的键列表"""
         return list(self._selected_keys)
 
     # ===== 数据访问 =====
-
 
     def _set_data(self, value: List[Dict]):
         """统一的数据设置入口"""
@@ -404,7 +387,6 @@ class VirtualTableDataMixin:
         self.scroll_offset = 0
         self.request_layout()
 
-
     def _get_row_key(self, data_index: int) -> Any:
         """获取指定数据索引对应的行 key"""
         if self._row_key:
@@ -412,7 +394,6 @@ class VirtualTableDataMixin:
                 return self._data[data_index].get(self._row_key)
             return None
         return data_index
-
 
     def _get_data_index_by_key(self, key: Any) -> int:
         """通过 key 查找数据索引（O(1) 查询，懒构建索引）"""
@@ -422,8 +403,7 @@ class VirtualTableDataMixin:
                 self._rebuild_key_index()
             idx = self._key_index_cache.get(key, -1)
             # 防御性校验：索引可能因数据变更而过期
-            if (0 <= idx < len(self._data)
-                    and self._data[idx].get(self._row_key) == key):
+            if 0 <= idx < len(self._data) and self._data[idx].get(self._row_key) == key:
                 return idx
             # 索引过期，回退重建（兜底）
             self._rebuild_key_index()
@@ -432,7 +412,6 @@ class VirtualTableDataMixin:
             if isinstance(key, int) and 0 <= key < len(self._data):
                 return key
             return -1
-
 
     def _rebuild_key_index(self):
         """重建 row_key -> data_index 索引（仅在 _row_key 有效时构建）"""
@@ -445,11 +424,9 @@ class VirtualTableDataMixin:
             if k is not None:
                 self._key_index_cache[k] = i
 
-
     def _invalidate_key_index(self):
         """标记 key 索引失效（下次查询时懒重建）"""
         self._key_index_cache = None
-
 
     def _get_row_data(self, index: int) -> Optional[Dict]:
         """获取指定行的数据（考虑排序/筛选映射）"""
@@ -459,7 +436,6 @@ class VirtualTableDataMixin:
         if 0 <= real_index < len(self._data):
             return self._data[real_index]
         return None
-
 
     def _resolve_row_index(self, display_index: int) -> int:
         """将显示行索引转换为实际数据索引（考虑筛选+排序映射）
@@ -480,7 +456,6 @@ class VirtualTableDataMixin:
             return self._sorted_indices[data_idx]
         return data_idx
 
-
     def _get_total_row_count(self) -> int:
         """获取总行数（考虑筛选+分页）"""
         # 筛选后的行数
@@ -491,37 +466,35 @@ class VirtualTableDataMixin:
 
         # 分页限制
         if self._pagination is not None:
-            total = self._pagination.get('total_count') or count
-            per_page = self._pagination['per_page_count']
-            page = self._pagination['current_page']
+            total = self._pagination.get("total_count") or count
+            per_page = self._pagination["per_page_count"]
+            page = self._pagination["current_page"]
             start = (page - 1) * per_page
             end = min(start + per_page, total)
             return max(0, end - start)
         return count
 
-
     def _get_page_offset(self) -> int:
         """获取当前分页的数据偏移量"""
         if self._pagination is not None:
-            per_page = self._pagination['per_page_count']
-            page = self._pagination['current_page']
+            per_page = self._pagination["per_page_count"]
+            page = self._pagination["current_page"]
             return (page - 1) * per_page
         return 0
 
     # ===== 列宽计算 =====
 
 
-
 # ===== Sort Helpers & VirtualTableSortMixin =====
+
 
 def _sort_key_safe(val) -> str:
     """排序安全包装器，处理 None 和空值"""
     if val is None:
-        return '\uffff'  # 最大 unicode 字符，使 None 排最后
+        return "\uffff"  # 最大 unicode 字符，使 None 排最后
     if isinstance(val, (int, float)):
         return str(val).zfill(20)
     return str(val)
-
 
 
 class VirtualTableSortMixin:
@@ -532,19 +505,16 @@ class VirtualTableSortMixin:
         """获取当前排序状态，返回 [{'field': key, 'order': 'asc'|'desc'}, ...]"""
         result = []
         for key, order in self._sort_states:
-            result.append({'field': key, 'order': order})
+            result.append({"field": key, "order": order})
         return result
-
 
     @property
     def on_sort(self) -> Optional[Callable]:
         return self._on_sort
 
-
     @property
     def multiple_sort(self) -> bool:
         return self._multiple_sort
-
 
     @multiple_sort.setter
     def multiple_sort(self, value: bool):
@@ -555,14 +525,12 @@ class VirtualTableSortMixin:
                 self._invalidate_sort()
             self.request_repaint()
 
-
     def _invalidate_sort(self):
         """数据变更时使排序缓存失效"""
         self._sorted_indices = None
         self._invalidate_row_heights()
         if self._sort_states:
             self._apply_sort()
-
 
     def _apply_sort(self):
         """应用当前排序状态，生成排序索引映射"""
@@ -586,21 +554,16 @@ class VirtualTableSortMixin:
                     col_def = c
                     break
 
-            reverse = (sort_order == 'desc')
+            reverse = sort_order == "desc"
 
             # 支持自定义排序函数：sortable 为 callable（且非 bool）时用作 sort key
             if col_def and callable(col_def.sortable) and not isinstance(col_def.sortable, bool):
                 sort_fn = col_def.sortable
-                self._sorted_indices.sort(
-                    key=lambda i: _sort_key_safe(sort_fn(self._data[i])),
-                    reverse=reverse
-                )
+                self._sorted_indices.sort(key=lambda i: _sort_key_safe(sort_fn(self._data[i])), reverse=reverse)
             else:
                 self._sorted_indices.sort(
-                    key=lambda i: _sort_key_safe(self._data[i].get(sort_key, '')),
-                    reverse=reverse
+                    key=lambda i: _sort_key_safe(self._data[i].get(sort_key, "")), reverse=reverse
                 )
-
 
     def _toggle_sort(self, col_key: str):
         """切换排序列的排序方向"""
@@ -612,15 +575,15 @@ class VirtualTableSortMixin:
 
         if existing is not None:
             key, order = self._sort_states[existing]
-            if order == 'asc':
-                self._sort_states[existing] = (key, 'desc')
+            if order == "asc":
+                self._sort_states[existing] = (key, "desc")
             else:
                 # 三态循环：asc → desc → 取消
                 self._sort_states.pop(existing)
         else:
             if not self._multiple_sort:
                 self._sort_states.clear()
-            self._sort_states.append((col_key, 'asc'))
+            self._sort_states.append((col_key, "asc"))
 
         self._apply_sort()
         self.scroll_offset = 0
@@ -634,22 +597,21 @@ class VirtualTableSortMixin:
     # ===== 选择 =====
 
 
-
 # ===== VirtualTableFilterMixin =====
+
 
 class VirtualTableFilterMixin:
     """筛选 mixin for VirtualTable"""
 
     def set_filter(self, col_key: str, filter_value: Any):
         """设置列筛选条件"""
-        if filter_value is None or filter_value == '':
+        if filter_value is None or filter_value == "":
             self._filter_states.pop(col_key, None)
         else:
             self._filter_states[col_key] = filter_value
         self._apply_filter()
         self.request_layout()
         self.request_repaint()
-
 
     def clear_filter(self, col_key: str = None):
         """清除筛选条件"""
@@ -660,7 +622,6 @@ class VirtualTableFilterMixin:
         self._apply_filter()
         self.request_layout()
         self.request_repaint()
-
 
     def _apply_filter(self):
         """应用筛选，生成筛选后的行索引映射"""
@@ -677,7 +638,7 @@ class VirtualTableFilterMixin:
                     if c.key == col_key:
                         col = c
                         break
-                cell_value = row_data.get(col_key, '')
+                cell_value = row_data.get(col_key, "")
                 if col and col.filter_func:
                     if not col.filter_func(cell_value, filter_value):
                         match = False
@@ -690,7 +651,6 @@ class VirtualTableFilterMixin:
             if match:
                 self._filtered_indices.append(i)
 
-
     def get_filtered_count(self) -> int:
         """获取筛选后的行数"""
         if self._filtered_indices is not None:
@@ -698,8 +658,8 @@ class VirtualTableFilterMixin:
         return self._get_total_row_count()
 
 
-
 # ===== VirtualTablePaginationMixin =====
+
 
 class VirtualTablePaginationMixin:
     """分页 mixin for VirtualTable"""
@@ -708,16 +668,15 @@ class VirtualTablePaginationMixin:
     def pagination(self) -> Optional[Dict]:
         return self._pagination.copy() if self._pagination else None
 
-
     @pagination.setter
     def pagination(self, value):
         if value is None:
             self._pagination = None
         else:
             self._pagination = {
-                'per_page_count': value.get('per_page_count', 50),
-                'current_page': value.get('current_page', 1),
-                'total_count': value.get('total_count', None),
+                "per_page_count": value.get("per_page_count", 50),
+                "current_page": value.get("current_page", 1),
+                "total_count": value.get("total_count", None),
             }
         self.scroll_offset = 0
         self.request_layout()
@@ -733,22 +692,20 @@ class VirtualTablePaginationMixin:
         self.request_layout()
         self.request_repaint()
 
-
     def get_page_count(self) -> int:
         """获取总页数"""
         if self._pagination is None:
             return 1
-        total = self._pagination.get('total_count') or self._row_count
-        per_page = self._pagination['per_page_count']
+        total = self._pagination.get("total_count") or self._row_count
+        per_page = self._pagination["per_page_count"]
         return max(1, (total + per_page - 1) // per_page)
-
 
     def go_to_page(self, page: int):
         """跳转到指定页"""
         if self._pagination is None:
             return
         page = max(1, min(page, self.get_page_count()))
-        self._pagination['current_page'] = page
+        self._pagination["current_page"] = page
         self.scroll_offset = 0
         self._selected_keys.clear()
         self._selected_cells.clear()
@@ -758,8 +715,8 @@ class VirtualTablePaginationMixin:
     # ===== 单元格值访问 =====
 
 
-
 # ===== VirtualTableSelectionMixin =====
+
 
 class VirtualTableSelectionMixin:
     """选择 + checkbox mixin for VirtualTable"""
@@ -768,28 +725,23 @@ class VirtualTableSelectionMixin:
     def frozen_col_count(self) -> int:
         return self._frozen_col_count
 
-
     @frozen_col_count.setter
     def frozen_col_count(self, value: int):
         self._frozen_col_count = max(0, value)
         self.request_layout()
 
-
     @property
     def frozen_row_count(self) -> int:
         return self._frozen_row_count
-
 
     @frozen_row_count.setter
     def frozen_row_count(self, value: int):
         self._frozen_row_count = max(0, value)
         self.request_layout()
 
-
     @property
     def select_mode(self) -> TableSelectMode:
         return self._select_mode
-
 
     @select_mode.setter
     def select_mode(self, value: Union[TableSelectMode, str]):
@@ -798,11 +750,9 @@ class VirtualTableSelectionMixin:
         self._selected_cells.clear()
         self.request_repaint()
 
-
     @property
     def on_select(self) -> Optional[Callable]:
         return self._on_select
-
 
     def select_cell(self, row: int, col: int):
         """编程式选中单元格/行（row/col 为显示索引）"""
@@ -819,14 +769,13 @@ class VirtualTableSelectionMixin:
         self.request_repaint()
         self._fire_select_event()
 
-
     def select_cells(self, ranges: List[Dict]):
         """编程式范围选中"""
         if self._select_mode == TableSelectMode.NONE:
             return
         for r in ranges:
-            sr, er = r['start']['row'], r['end']['row']
-            sc, ec = r['start']['col'], r['end']['col']
+            sr, er = r["start"]["row"], r["end"]["row"]
+            sc, ec = r["start"]["col"], r["end"]["col"]
             for row in range(min(sr, er), max(sr, er) + 1):
                 data_idx = self._resolve_row_index(row)
                 key = self._get_row_key(data_idx)
@@ -840,14 +789,12 @@ class VirtualTableSelectionMixin:
         self.request_repaint()
         self._fire_select_event()
 
-
     def clear_selected(self):
         """清除所有选中"""
         self._selected_keys.clear()
         self._selected_cells.clear()
         self.request_repaint()
         self._fire_select_event()
-
 
     def get_selected_cells(self) -> List[Tuple[int, int]]:
         """获取选中的单元格列表（返回显示索引）"""
@@ -865,7 +812,6 @@ class VirtualTableSelectionMixin:
                         result.append((display_idx, col))
         return result
 
-
     def get_selected_rows(self) -> List[int]:
         """获取选中的行索引列表（返回显示索引）"""
         result = []
@@ -876,16 +822,14 @@ class VirtualTableSelectionMixin:
                 result.append(display_idx)
         return result
 
-
     def _fire_select_event(self):
         if self._on_select:
             if self._select_mode in (TableSelectMode.ROW, TableSelectMode.MULTI_ROW):
-                self._on_select({'rows': self.get_selected_rows(), 'keys': list(self._selected_keys)})
+                self._on_select({"rows": self.get_selected_rows(), "keys": list(self._selected_keys)})
             else:
-                self._on_select({'cells': self.get_selected_cells()})
+                self._on_select({"cells": self.get_selected_cells()})
 
     # ===== 分页 =====
-
 
     def _handle_selection(self, row_idx: int, col_idx: int):
         """处理选择逻辑（基于行 key）"""
@@ -911,13 +855,11 @@ class VirtualTableSelectionMixin:
 
     # ===== 单元格编辑 =====
 
-
     def get_visible_columns(self) -> List:
         """获取可见列列表"""
         return [col for col in self._columns if col.visible]
 
     # ===== 密度切换 =====
-
 
     def _is_cell_selected(self, row: int, col: int) -> bool:
         """判断单元格是否被选中"""
@@ -929,7 +871,6 @@ class VirtualTableSelectionMixin:
             return (key, col) in self._selected_cells
         return False
 
-
     def _get_checkbox_col_state(self, col: TableColumn) -> Tuple[int, int]:
         """获取 checkbox 列的选择状态（带缓存，O(1) 命中）
 
@@ -938,17 +879,16 @@ class VirtualTableSelectionMixin:
         """
         total = self._get_total_row_count()
         # 签名：数据行数 + 数据对象 id + 排序/筛选状态 + 分页偏移（任一变化则失效）
-        sig = (total, id(self._data),
-               len(self._filtered_indices) if self._filtered_indices is not None else -1,
-               len(self._sorted_indices) if self._sorted_indices is not None else -1,
-               self._get_page_offset())
-        if (self._checkbox_cache_signature != sig
-                or col.key not in self._checkbox_counts_cache):
+        sig = (
+            total,
+            id(self._data),
+            len(self._filtered_indices) if self._filtered_indices is not None else -1,
+            len(self._sorted_indices) if self._sorted_indices is not None else -1,
+            self._get_page_offset(),
+        )
+        if self._checkbox_cache_signature != sig or col.key not in self._checkbox_counts_cache:
             # 重算该列
-            checked = sum(
-                1 for i in range(total)
-                if (rd := self._get_row_data(i)) is not None and rd.get(col.key)
-            )
+            checked = sum(1 for i in range(total) if (rd := self._get_row_data(i)) is not None and rd.get(col.key))
             # 整体签名变化时清空全部列缓存
             if self._checkbox_cache_signature != sig:
                 self._checkbox_counts_cache.clear()
@@ -956,9 +896,15 @@ class VirtualTableSelectionMixin:
             self._checkbox_counts_cache[col.key] = (checked, total)
         return self._checkbox_counts_cache[col.key]
 
-
-    def _render_header_checkbox(self, context: IGraphicsContext, col: TableColumn,
-                                cx: float, header_y: float, col_width: float, row_height: float):
+    def _render_header_checkbox(
+        self,
+        context: IGraphicsContext,
+        col: TableColumn,
+        cx: float,
+        header_y: float,
+        col_width: float,
+        row_height: float,
+    ):
         """渲染表头全选复选框"""
         checked_count, total = self._get_checkbox_col_state(col)
         box_size = self._CHECKBOX_SIZE
@@ -972,32 +918,33 @@ class VirtualTableSelectionMixin:
 
         if checked_count == total and total > 0:
             # 全选：填充 + 勾选
-            context.draw_rectangle(
-                Rect(box_x, box_y, box_size, box_size),
-                fill_color=primary_color, radius=3
-            )
+            context.draw_rectangle(Rect(box_x, box_y, box_size, box_size), fill_color=primary_color, radius=3)
             # 勾选标记 (✓)
             check_font = Font(size=11, weight=700)
             check_rect = Rect(box_x, box_y, box_size, box_size)
             white = Color.from_tuple(Color.from_hex(DesignTokens.colors.bg_white).to_rgb())
-            context.draw_text('✓', check_rect, check_font, white)
+            context.draw_text("✓", check_rect, check_font, white)
         elif checked_count > 0:
             # 部分选中：填充 + 横线
-            context.draw_rectangle(
-                Rect(box_x, box_y, box_size, box_size),
-                fill_color=primary_color, radius=3
-            )
+            context.draw_rectangle(Rect(box_x, box_y, box_size, box_size), fill_color=primary_color, radius=3)
             mid_y = box_y + box_size / 2
-            context.draw_line(box_x + 4, mid_y, box_x + box_size - 4, mid_y,
-                              Color.from_tuple(Color.from_hex(DesignTokens.colors.bg_white).to_rgb()), 2)
+            context.draw_line(
+                box_x + 4,
+                mid_y,
+                box_x + box_size - 4,
+                mid_y,
+                Color.from_tuple(Color.from_hex(DesignTokens.colors.bg_white).to_rgb()),
+                2,
+            )
         else:
             # 全未选：边框
             context.draw_rectangle(
                 Rect(box_x, box_y, box_size, box_size),
                 fill_color=Color.from_tuple(Color.from_hex(DesignTokens.colors.bg_white).to_rgb()),
-                border_color=border_color, border_width=1, radius=3
+                border_color=border_color,
+                border_width=1,
+                radius=3,
             )
-
 
     def _toggle_checkbox_all(self, col: TableColumn):
         """表头 checkbox 点击：全选或全不选"""
@@ -1009,21 +956,21 @@ class VirtualTableSelectionMixin:
             if row_data is not None:
                 old_val = row_data.get(col.key, False)
                 if old_val != new_val:
-                    self.set_cell_value(
-                        self._columns.index(col), i, new_val
-                    )
+                    self.set_cell_value(self._columns.index(col), i, new_val)
                     data_idx = self._resolve_row_index(i)
-                    self._edit_history.append({
-                        'row_key': self._get_row_key(data_idx),
-                        'col_key': col.key,
-                        'old_value': old_val,
-                        'new_value': new_val,
-                    })
+                    self._edit_history.append(
+                        {
+                            "row_key": self._get_row_key(data_idx),
+                            "col_key": col.key,
+                            "old_value": old_val,
+                            "new_value": new_val,
+                        }
+                    )
         self.request_repaint()
 
 
-
 # ===== VirtualTableEditMixin =====
+
 
 class VirtualTableEditMixin:
     """编辑器 + 撤销重做 mixin for VirtualTable"""
@@ -1043,7 +990,6 @@ class VirtualTableEditMixin:
             return None
         return row_data.get(self._columns[col].key)
 
-
     def set_cell_value(self, col: int, row: int, value: Any):
         """设置指定单元格的值（仅 data 模式）"""
         if not self._data:
@@ -1055,12 +1001,10 @@ class VirtualTableEditMixin:
             self._data[real_index][col_key] = value
             self._invalidate_col_widths()
             # 增量更新 checkbox 计数缓存（避免全表重扫）
-            if (col_key in self._checkbox_counts_cache
-                    and bool(old_val) != bool(value)):
+            if col_key in self._checkbox_counts_cache and bool(old_val) != bool(value):
                 ck, tt = self._checkbox_counts_cache[col_key]
                 self._checkbox_counts_cache[col_key] = (ck + (1 if value else -1), tt)
             self.request_repaint()
-
 
     def scroll_to_cell(self, col: int, row: int):
         """滚动到指定单元格位置（支持动态行高）"""
@@ -1088,23 +1032,21 @@ class VirtualTableEditMixin:
 
     # ===== 事件处理 =====
 
-
     def _start_editing(self, row_idx: int, col_idx: int):
         """开始编辑单元格，创建对应的编辑器组件"""
         col = self._columns[col_idx]
         row_data = self._get_row_data(row_idx)
         if row_data is None:
             return
-        old_value = row_data.get(col.key, '')
+        old_value = row_data.get(col.key, "")
         self._editing_cell = (row_idx, col_idx)
-        self._editing_value = '' if old_value is None else str(old_value)
+        self._editing_value = "" if old_value is None else str(old_value)
         self._edit_error = None
         self._focused_cell = (row_idx, col_idx)
 
         # 根据列配置创建编辑器组件
         self._editor_component = self._create_editor_component(col, old_value)
         self.request_repaint()
-
 
     def _create_editor_component(self, col: TableColumn, old_value: Any):
         """根据列的 editor 类型创建对应的编辑器组件
@@ -1118,25 +1060,24 @@ class VirtualTableEditMixin:
         from ...form.input import Input
         from ...form.select import Select, SelectOption
 
-        editor_type = col.editor or 'text'
-        old_str = '' if old_value is None else str(old_value)
+        editor_type = col.editor or "text"
+        old_str = "" if old_value is None else str(old_value)
 
-        if editor_type == 'select' and col.filter_options:
+        if editor_type == "select" and col.filter_options:
             # 下拉选择编辑器
             options = []
             for opt in col.filter_options:
                 if isinstance(opt, (tuple, list)):
                     options.append(SelectOption(label=str(opt[0]), value=opt[1]))
                 elif isinstance(opt, dict):
-                    options.append(SelectOption(
-                        label=str(opt.get('label', opt.get('value', ''))),
-                        value=opt.get('value')
-                    ))
+                    options.append(
+                        SelectOption(label=str(opt.get("label", opt.get("value", ""))), value=opt.get("value"))
+                    )
                 else:
                     options.append(SelectOption(label=str(opt), value=opt))
 
             def on_select_change(value):
-                self._editing_value = '' if value is None else str(value)
+                self._editing_value = "" if value is None else str(value)
                 self._commit_edit()
 
             editor = Select(
@@ -1164,7 +1105,6 @@ class VirtualTableEditMixin:
             )
             return editor
 
-
     def _commit_edit(self):
         """提交编辑（校验并保存）"""
         if self._editing_cell is None:
@@ -1178,15 +1118,15 @@ class VirtualTableEditMixin:
 
         data_idx = self._resolve_row_index(row_idx)
         row_key = self._get_row_key(data_idx)
-        old_value = row_data.get(col.key, '')
+        old_value = row_data.get(col.key, "")
 
         # 类型转换
         new_value = self._editing_value
-        if col.editor == 'number':
+        if col.editor == "number":
             try:
-                new_value = float(new_value) if '.' in new_value else int(new_value)
+                new_value = float(new_value) if "." in new_value else int(new_value)
             except ValueError:
-                self._edit_error = '请输入有效数字'
+                self._edit_error = "请输入有效数字"
                 self.request_repaint()
                 return
 
@@ -1195,7 +1135,7 @@ class VirtualTableEditMixin:
             try:
                 result = col.validator(new_value, row_data, row_idx)
                 if result is False:
-                    self._edit_error = '校验失败'
+                    self._edit_error = "校验失败"
                     self.request_repaint()
                     return
                 elif isinstance(result, str):
@@ -1208,18 +1148,20 @@ class VirtualTableEditMixin:
                 return
 
         # 保存到历史栈（用于撤销）
-        self._edit_history.append({
-            'row_key': row_key,
-            'col_key': col.key,
-            'old_value': old_value,
-            'new_value': new_value,
-        })
+        self._edit_history.append(
+            {
+                "row_key": row_key,
+                "col_key": col.key,
+                "old_value": old_value,
+                "new_value": new_value,
+            }
+        )
         self._redo_history.clear()
 
         # 更新数据
         row_data[col.key] = new_value
         self._editing_cell = None
-        self._editing_value = ''
+        self._editing_value = ""
         self._edit_error = None
         self._editor_component = None
         self._invalidate_sort()
@@ -1229,70 +1171,69 @@ class VirtualTableEditMixin:
         if self._on_cell_edit:
             self._on_cell_edit(row_key, col.key, new_value, old_value, row_data)
 
-
     def _cancel_edit(self):
         """取消编辑"""
         self._editing_cell = None
-        self._editing_value = ''
+        self._editing_value = ""
         self._edit_error = None
         self._editor_component = None
         self.request_repaint()
-
 
     def undo_edit(self):
         """撤销上一次编辑"""
         if not self._edit_history:
             return
         action = self._edit_history.pop()
-        row_key = action['row_key']
-        col_key = action['col_key']
-        old_value = action['old_value']
-        new_value = action['new_value']
+        row_key = action["row_key"]
+        col_key = action["col_key"]
+        old_value = action["old_value"]
+        new_value = action["new_value"]
 
         data_idx = self._get_data_index_by_key(row_key)
         if 0 <= data_idx < len(self._data):
             current_value = self._data[data_idx].get(col_key)
             self._data[data_idx][col_key] = old_value
-            self._redo_history.append({
-                'row_key': row_key,
-                'col_key': col_key,
-                'old_value': old_value,
-                'new_value': current_value,
-            })
+            self._redo_history.append(
+                {
+                    "row_key": row_key,
+                    "col_key": col_key,
+                    "old_value": old_value,
+                    "new_value": current_value,
+                }
+            )
             self._invalidate_sort()
             self.request_repaint()
             if self._on_cell_edit:
                 self._on_cell_edit(row_key, col_key, old_value, new_value, self._data[data_idx])
-
 
     def redo_edit(self):
         """重做上一次撤销的编辑"""
         if not self._redo_history:
             return
         action = self._redo_history.pop()
-        row_key = action['row_key']
-        col_key = action['col_key']
-        old_value = action['old_value']
-        new_value = action['new_value']
+        row_key = action["row_key"]
+        col_key = action["col_key"]
+        old_value = action["old_value"]
+        new_value = action["new_value"]
 
         data_idx = self._get_data_index_by_key(row_key)
         if 0 <= data_idx < len(self._data):
             current_value = self._data[data_idx].get(col_key)
             self._data[data_idx][col_key] = new_value
-            self._edit_history.append({
-                'row_key': row_key,
-                'col_key': col_key,
-                'old_value': current_value,
-                'new_value': new_value,
-            })
+            self._edit_history.append(
+                {
+                    "row_key": row_key,
+                    "col_key": col_key,
+                    "old_value": current_value,
+                    "new_value": new_value,
+                }
+            )
             self._invalidate_sort()
             self.request_repaint()
             if self._on_cell_edit:
                 self._on_cell_edit(row_key, col_key, new_value, old_value, self._data[data_idx])
 
-
-    def _render_editor(self, context: IGraphicsContext, cx: float, row_y: float,
-                       col_width: float, row_height: float):
+    def _render_editor(self, context: IGraphicsContext, cx: float, row_y: float, col_width: float, row_height: float):
         """渲染单元格编辑器（使用现有 Input/Select 组件）"""
         if self._editing_cell is None:
             return
@@ -1305,8 +1246,7 @@ class VirtualTableEditMixin:
         primary_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
         border_color = Color.from_tuple(primary_rgb)
         context.draw_rectangle(
-            Rect(cx, row_y, col_width, row_height),
-            fill_color=None, border_color=border_color, border_width=2
+            Rect(cx, row_y, col_width, row_height), fill_color=None, border_color=border_color, border_width=2
         )
 
         # 使用编辑器组件渲染
@@ -1342,9 +1282,7 @@ class VirtualTableEditMixin:
 
     # ===== 键盘导航 =====
 
-
-    def _render_editor_overlay(self, context: IGraphicsContext, col_widths: List[float],
-                               offset_x: float = 0):
+    def _render_editor_overlay(self, context: IGraphicsContext, col_widths: List[float], offset_x: float = 0):
         """渲染编辑器覆盖层"""
         if self._editing_cell is None:
             return
@@ -1360,8 +1298,8 @@ class VirtualTableEditMixin:
         self._render_editor(context, cx, row_y, col_widths[col_idx], self._row_height)
 
 
-
 # ===== VirtualTableClipboardMixin =====
+
 
 class VirtualTableClipboardMixin:
     """剪贴板 + CSV mixin for VirtualTable"""
@@ -1376,9 +1314,9 @@ class VirtualTableClipboardMixin:
             for row_idx in rows:
                 row_data = self._get_row_data(row_idx)
                 if row_data:
-                    line = '\t'.join(str(row_data.get(col.key, '')) for col in self._columns)
+                    line = "\t".join(str(row_data.get(col.key, "")) for col in self._columns)
                     lines.append(line)
-            self._clipboard = '\n'.join(lines)
+            self._clipboard = "\n".join(lines)
         elif self._select_mode == TableSelectMode.CELL:
             cells = self.get_selected_cells()
             if not cells:
@@ -1388,36 +1326,35 @@ class VirtualTableClipboardMixin:
             line_parts = []
             for row, col in sorted(cells):
                 if current_row is not None and row != current_row:
-                    lines.append('\t'.join(line_parts))
+                    lines.append("\t".join(line_parts))
                     line_parts = []
                 current_row = row
                 row_data = self._get_row_data(row)
                 if row_data and col < len(self._columns):
-                    line_parts.append(str(row_data.get(self._columns[col].key, '')))
+                    line_parts.append(str(row_data.get(self._columns[col].key, "")))
             if line_parts:
-                lines.append('\t'.join(line_parts))
-            self._clipboard = '\n'.join(lines)
+                lines.append("\t".join(line_parts))
+            self._clipboard = "\n".join(lines)
         elif self._focused_cell is not None:
             row, col = self._focused_cell
             row_data = self._get_row_data(row)
             if row_data and col < len(self._columns):
-                self._clipboard = str(row_data.get(self._columns[col].key, ''))
+                self._clipboard = str(row_data.get(self._columns[col].key, ""))
         # 同步到系统剪贴板
         if self._clipboard:
             wm = self.get_window_manager()
-            if wm and hasattr(wm, 'set_clipboard_text'):
+            if wm and hasattr(wm, "set_clipboard_text"):
                 try:
                     wm.set_clipboard_text(self._clipboard)
                 except Exception as e:
                     logger.debug(f"系统剪贴板写入失败，使用内部缓存: {e}")
-
 
     def _paste_clipboard(self):
         """从剪贴板粘贴（优先读取系统剪贴板，回退到内部缓存）"""
         # 优先尝试系统剪贴板
         wm = self.get_window_manager()
         sys_text = None
-        if wm and hasattr(wm, 'get_clipboard_text'):
+        if wm and hasattr(wm, "get_clipboard_text"):
             try:
                 sys_text = wm.get_clipboard_text()
             except Exception as e:
@@ -1427,7 +1364,7 @@ class VirtualTableClipboardMixin:
         if not clipboard_text or self._focused_cell is None:
             return
         row, col = self._focused_cell
-        lines = clipboard_text.split('\n')
+        lines = clipboard_text.split("\n")
         for r_offset, line in enumerate(lines):
             target_row = row + r_offset
             if target_row >= self._get_total_row_count():
@@ -1435,7 +1372,7 @@ class VirtualTableClipboardMixin:
             row_data = self._get_row_data(target_row)
             if not row_data:
                 continue
-            cells = line.split('\t')
+            cells = line.split("\t")
             for c_offset, cell_value in enumerate(cells):
                 target_col = col + c_offset
                 if target_col >= len(self._columns):
@@ -1445,12 +1382,14 @@ class VirtualTableClipboardMixin:
                     data_idx = self._resolve_row_index(target_row)
                     row_key = self._get_row_key(data_idx)
                     old_value = row_data.get(col_def.key)
-                    self._edit_history.append({
-                        'row_key': row_key,
-                        'col_key': col_def.key,
-                        'old_value': old_value,
-                        'new_value': cell_value,
-                    })
+                    self._edit_history.append(
+                        {
+                            "row_key": row_key,
+                            "col_key": col_def.key,
+                            "old_value": old_value,
+                            "new_value": cell_value,
+                        }
+                    )
                     self._redo_history.clear()
                     row_data[col_def.key] = cell_value
                     if self._on_cell_edit:
@@ -1460,7 +1399,6 @@ class VirtualTableClipboardMixin:
 
     # ===== 数据导出 =====
 
-
     def export_csv(self, include_header: bool = True) -> str:
         """导出为 CSV 字符串"""
         lines = []
@@ -1469,7 +1407,7 @@ class VirtualTableClipboardMixin:
             for col in self._columns:
                 if col.visible:
                     headers.append(self._csv_escape(col.title))
-            lines.append(','.join(headers))
+            lines.append(",".join(headers))
 
         for row_idx in range(self._get_total_row_count()):
             row_data = self._get_row_data(row_idx)
@@ -1478,24 +1416,23 @@ class VirtualTableClipboardMixin:
             cells = []
             for col in self._columns:
                 if col.visible:
-                    value = row_data.get(col.key, '')
+                    value = row_data.get(col.key, "")
                     cells.append(self._csv_escape(str(value)))
-            lines.append(','.join(cells))
-        return '\n'.join(lines)
+            lines.append(",".join(cells))
+        return "\n".join(lines)
 
     @staticmethod
-
     def _csv_escape(value: str) -> str:
         """CSV 转义"""
-        if ',' in value or '"' in value or '\n' in value:
+        if "," in value or '"' in value or "\n" in value:
             return '"' + value.replace('"', '""') + '"'
         return value
 
     # ===== 列显示/隐藏 =====
 
 
-
 # ===== VirtualTableEventsMixin =====
+
 
 class VirtualTableEventsMixin:
     """事件处理 mixin for VirtualTable"""
@@ -1504,14 +1441,12 @@ class VirtualTableEventsMixin:
     def on_row_click(self) -> Optional[Callable]:
         return self._on_row_click
 
-
     @property
     def on_cell_click(self) -> Optional[Callable]:
         return self._on_cell_click
 
-
     def _handle_mouse_move(self, event):
-        if not hasattr(event, 'mouse') or not event.mouse:
+        if not hasattr(event, "mouse") or not event.mouse:
             return
         abs_x, abs_y = self.get_absolute_position()
         local_y = event.mouse.y - abs_y
@@ -1574,15 +1509,15 @@ class VirtualTableEventsMixin:
                 self._hide_tooltip()
             self.set_cursor(CursorType.ARROW)
 
-        if (self._hovered_row != old_hovered_row or
-                self._hovered_col != old_hovered_col or
-                self._hovered_divider != old_divider):
+        if (
+            self._hovered_row != old_hovered_row
+            or self._hovered_col != old_hovered_col
+            or self._hovered_divider != old_divider
+        ):
             self.request_repaint()
 
-
     def _handle_mouse_leave(self, event):
-        if (self._hovered_row != -1 or self._hovered_col != -1 or
-                self._hovered_divider is not None):
+        if self._hovered_row != -1 or self._hovered_col != -1 or self._hovered_divider is not None:
             self._hovered_row = -1
             self._hovered_col = -1
             self._hovered_divider = None
@@ -1590,9 +1525,8 @@ class VirtualTableEventsMixin:
             self._hide_tooltip()
             self.request_repaint()
 
-
     def _handle_mouse_down(self, event):
-        if not hasattr(event, 'mouse') or not event.mouse:
+        if not hasattr(event, "mouse") or not event.mouse:
             return
         abs_x, abs_y = self.get_absolute_position()
         local_y = event.mouse.y - abs_y
@@ -1660,12 +1594,14 @@ class VirtualTableEventsMixin:
                     self.set_cell_value(clicked_col, row_idx, new_val)
                     # 添加编辑历史（用于撤销/重做）
                     data_idx = self._resolve_row_index(row_idx)
-                    self._edit_history.append({
-                        'row_key': self._get_row_key(data_idx),
-                        'col_key': col.key,
-                        'old_value': current,
-                        'new_value': new_val,
-                    })
+                    self._edit_history.append(
+                        {
+                            "row_key": self._get_row_key(data_idx),
+                            "col_key": col.key,
+                            "old_value": current,
+                            "new_value": new_val,
+                        }
+                    )
                     self.request_repaint()
             elif cell_type == TableCellType.RADIO:
                 row_data = self._get_row_data(row_idx)
@@ -1677,14 +1613,15 @@ class VirtualTableEventsMixin:
                             rd[col.key] = False
                     self.set_cell_value(clicked_col, row_idx, True)
                     data_idx = self._resolve_row_index(row_idx)
-                    self._edit_history.append({
-                        'row_key': self._get_row_key(data_idx),
-                        'col_key': col.key,
-                        'old_value': False,
-                        'new_value': True,
-                    })
+                    self._edit_history.append(
+                        {
+                            "row_key": self._get_row_key(data_idx),
+                            "col_key": col.key,
+                            "old_value": False,
+                            "new_value": True,
+                        }
+                    )
                     self.request_repaint()
-
 
     def _handle_mouse_up(self, event):
         if self._resize_col_idx is not None:
@@ -1692,10 +1629,9 @@ class VirtualTableEventsMixin:
             self.set_cursor(CursorType.ARROW)
             self.request_repaint()
 
-
     def _handle_double_click(self, event):
         """双击进入编辑模式"""
-        if not hasattr(event, 'mouse') or not event.mouse:
+        if not hasattr(event, "mouse") or not event.mouse:
             return
         abs_x, abs_y = self.get_absolute_position()
         local_y = event.mouse.y - abs_y
@@ -1721,10 +1657,9 @@ class VirtualTableEventsMixin:
 
         self._start_editing(row_idx, clicked_col)
 
-
     def _handle_key_down(self, event):
         """键盘事件处理：编辑、导航、复制粘贴、撤销重做"""
-        if not hasattr(event, 'key') or not event.key:
+        if not hasattr(event, "key") or not event.key:
             return
 
         key = event.key.key_name.lower()
@@ -1736,16 +1671,16 @@ class VirtualTableEventsMixin:
             return
 
         # 全局快捷键
-        if ctrl and key == 'z':
+        if ctrl and key == "z":
             self.undo_edit()
             return
-        if ctrl and key in ('y', 'z') and event.key.shift:
+        if ctrl and key in ("y", "z") and event.key.shift:
             self.redo_edit()
             return
-        if ctrl and key == 'c':
+        if ctrl and key == "c":
             self._copy_selection()
             return
-        if ctrl and key == 'v':
+        if ctrl and key == "v":
             self._paste_clipboard()
             return
 
@@ -1753,17 +1688,16 @@ class VirtualTableEventsMixin:
         if self._keyboard_navigation_enabled and self._focused_cell is not None:
             self._handle_navigation_key(event, key)
 
-
     def _handle_edit_key(self, event, key: str, ctrl: bool):
         """编辑模式下的键盘处理 - 委托给编辑器组件处理"""
-        if key == 'enter':
+        if key == "enter":
             # 回车提交（Input 的 on_submit 会触发 _commit_edit）
-            if self._editor_component is not None and hasattr(self._editor_component, '_on_submit'):
+            if self._editor_component is not None and hasattr(self._editor_component, "_on_submit"):
                 # 先同步编辑器内的文本到 _editing_value
-                if hasattr(self._editor_component, 'text'):
+                if hasattr(self._editor_component, "text"):
                     self._editing_value = self._editor_component.text
             self._commit_edit()
-        elif key == 'escape':
+        elif key == "escape":
             self._cancel_edit()
         else:
             # 其他键盘事件委托给编辑器组件处理
@@ -1772,12 +1706,11 @@ class VirtualTableEventsMixin:
                     # 将事件转发给编辑器组件
                     self._editor_component.handle_event(event)
                     # 同步编辑器内的文本
-                    if hasattr(self._editor_component, 'text'):
+                    if hasattr(self._editor_component, "text"):
                         self._editing_value = self._editor_component.text
                 except Exception as e:
                     logger.debug(f"editor component key handling 失败: {e}")
             self.request_repaint()
-
 
     def _handle_navigation_key(self, event, key: str):
         """键盘导航：方向键移动焦点"""
@@ -1785,25 +1718,25 @@ class VirtualTableEventsMixin:
         total_rows = self._get_total_row_count()
         total_cols = len(self._columns)
 
-        if key in ('arrowup', 'up'):
+        if key in ("arrowup", "up"):
             row = max(0, row - 1)
-        elif key in ('arrowdown', 'down'):
+        elif key in ("arrowdown", "down"):
             row = min(total_rows - 1, row + 1)
-        elif key in ('arrowleft', 'left'):
+        elif key in ("arrowleft", "left"):
             col = max(0, col - 1)
-        elif key in ('arrowright', 'right'):
+        elif key in ("arrowright", "right"):
             col = min(total_cols - 1, col + 1)
-        elif key == 'enter':
+        elif key == "enter":
             # Enter 进入编辑
             if col < total_cols and self._columns[col].editable:
                 self._start_editing(row, col)
                 return
-        elif key == ' ' or key == 'space':
+        elif key == " " or key == "space":
             # Space 切换选择
             if self._select_mode in (TableSelectMode.ROW, TableSelectMode.MULTI_ROW):
                 self._handle_selection(row, col)
             return
-        elif key == 'f2':
+        elif key == "f2":
             # F2 进入编辑
             if col < total_cols and self._columns[col].editable:
                 self._start_editing(row, col)
@@ -1829,10 +1762,9 @@ class VirtualTableEventsMixin:
 
     # ===== 右键菜单 =====
 
-
     def _handle_right_click(self, event):
         """右键点击显示上下文菜单"""
-        if not hasattr(event, 'mouse') or not event.mouse:
+        if not hasattr(event, "mouse") or not event.mouse:
             return
         abs_x, abs_y = self.get_absolute_position()
         local_y = event.mouse.y - abs_y
@@ -1850,14 +1782,13 @@ class VirtualTableEventsMixin:
             return
 
         self._context_menu = {
-            'x': local_x,
-            'y': local_y,
-            'row_idx': row_idx,
-            'col_idx': clicked_col,
+            "x": local_x,
+            "y": local_y,
+            "row_idx": row_idx,
+            "col_idx": clicked_col,
         }
         self._focused_cell = (row_idx, max(0, clicked_col))
         self.request_repaint()
-
 
     def close_context_menu(self):
         """关闭右键菜单"""
@@ -1867,10 +1798,9 @@ class VirtualTableEventsMixin:
 
     # ===== 复制粘贴 =====
 
-
     def _handle_mouse_wheel(self, event):
-        if hasattr(event, 'mouse') and event.mouse:
-            delta = event.mouse.wheel_delta if hasattr(event.mouse, 'wheel_delta') else 0
+        if hasattr(event, "mouse") and event.mouse:
+            delta = event.mouse.wheel_delta if hasattr(event.mouse, "wheel_delta") else 0
             # Shift+滚轮 → 水平滚动
             shift_pressed = event.mouse.shift
 
@@ -1888,14 +1818,12 @@ class VirtualTableEventsMixin:
                 return True
         return False
 
-
     def _on_scrollbar_scroll(self, offset: int):
         self.scroll_offset = offset
         if self.scrollbar:
             self.scrollbar.notify_scroll_active()
         self.request_layout()
         self.request_repaint()
-
 
     def _on_h_scrollbar_scroll(self, offset: int):
         """水平滚动条回调"""
@@ -1906,7 +1834,6 @@ class VirtualTableEventsMixin:
         self.request_repaint()
 
     # ===== 布局 =====
-
 
     def find_component_at(self, x: float, y: float):
         if not self.visible or not self.contains_point(x, y):
@@ -1929,14 +1856,13 @@ class VirtualTableEventsMixin:
 
         return self
 
-
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()
-        return (abs_x <= window_mouse_x < abs_x + self.width and
-                abs_y <= window_mouse_y < abs_y + self.height)
+        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height
 
 
 # ===== VirtualTableRenderMixin =====
+
 
 class VirtualTableRenderMixin:
     """渲染入口 + 坐标缓存 + 布局 mixin for VirtualTable"""
@@ -1945,40 +1871,33 @@ class VirtualTableRenderMixin:
     def stripe(self) -> bool:
         return self._stripe
 
-
     @stripe.setter
     def stripe(self, value: bool):
         self._stripe = value
         self.request_repaint()
 
-
     @property
     def border(self) -> bool:
         return self._border
-
 
     @border.setter
     def border(self, value: bool):
         self._border = value
         self.request_repaint()
 
-
     @property
     def row_height(self) -> float:
         return self._row_height
-
 
     @row_height.setter
     def row_height(self, value: float):
         self._row_height = value
         self.request_layout()
 
-
     @property
     def effective_row_height_mode(self) -> str:
         """当前生效的行高策略：'fixed' | 'dynamic'"""
-        return 'dynamic' if self._row_height_func is not None else 'fixed'
-
+        return "dynamic" if self._row_height_func is not None else "fixed"
 
     def effective_row_height_at(self, row_idx: int) -> float:
         """获取指定行的生效行高（统一出口，封装 _get_row_height_at）
@@ -1989,22 +1908,18 @@ class VirtualTableRenderMixin:
             return self._get_row_height_at(row_idx)
         return self._row_height
 
-
     @property
     def header_height(self) -> float:
         return self._header_height
-
 
     @header_height.setter
     def header_height(self, value: float):
         self._header_height = value
         self.request_layout()
 
-
     @property
     def default_column_width(self) -> float:
         return self._default_column_width
-
 
     @default_column_width.setter
     def default_column_width(self, value: float):
@@ -2012,22 +1927,18 @@ class VirtualTableRenderMixin:
         self._invalidate_col_widths()
         self.request_layout()
 
-
     @property
     def tooltip_enabled(self) -> bool:
         return self._tooltip_enabled
-
 
     @tooltip_enabled.setter
     def tooltip_enabled(self, value: bool):
         self._tooltip_enabled = value
         self.request_repaint()
 
-
     @property
     def width_mode(self) -> TableWidthMode:
         return self._width_mode
-
 
     @width_mode.setter
     def width_mode(self, value: Union[TableWidthMode, str]):
@@ -2035,23 +1946,19 @@ class VirtualTableRenderMixin:
         self._invalidate_col_widths()
         self.request_layout()
 
-
     @property
     def summary(self):
         return self._summary_config
 
-
     @summary.setter
     def summary(self, value):
         self._summary_config = value
-        self._summary_height = (value or {}).get('height', self._row_height) if value else 0
+        self._summary_height = (value or {}).get("height", self._row_height) if value else 0
         self.request_layout()
-
 
     @property
     def header_groups(self):
         return self._header_groups
-
 
     @header_groups.setter
     def header_groups(self, value):
@@ -2059,18 +1966,15 @@ class VirtualTableRenderMixin:
         self._header_levels = self._calc_header_levels(value) if value else 1
         self.request_layout()
 
-
     @property
     def ellipsis(self) -> bool:
         return self._ellipsis
-
 
     @ellipsis.setter
     def ellipsis(self, value: bool):
         if self._ellipsis != value:
             self._ellipsis = value
             self.request_repaint()
-
 
     def _invalidate_col_widths(self):
         """标记列宽缓存失效（仅在影响宽度的输入变化时调用）
@@ -2079,12 +1983,13 @@ class VirtualTableRenderMixin:
         """
         self._col_widths_dirty = True
 
-
     def _get_col_widths(self, available_width: float) -> List[float]:
         # 缓存有效：未脏 + 可用宽度未变
-        if (self._col_widths_cache is not None
-                and not self._col_widths_dirty
-                and self._col_widths_input_w == available_width):
+        if (
+            self._col_widths_cache is not None
+            and not self._col_widths_dirty
+            and self._col_widths_input_w == available_width
+        ):
             return self._col_widths_cache
 
         if self._width_mode == TableWidthMode.ADAPTIVE:
@@ -2103,7 +2008,6 @@ class VirtualTableRenderMixin:
         self._col_widths_dirty = False
         self._col_widths_input_w = available_width
         return widths
-
 
     def _compute_fixed_widths(self, available_width: float) -> List[float]:
         """固定模式: 按列的 width_mode 计算, 剩余空间分配给 MIN 模式列"""
@@ -2150,15 +2054,17 @@ class VirtualTableRenderMixin:
                 widths[i] += extra
         elif not flexible_indices:
             # 没有弹性列时, 将剩余空间分配给未指定宽度的 FIXED 列
-            unspecified = [i for i, col in enumerate(self._columns)
-                           if col.width is None and col.width_mode == TableColumnWidthMode.FIXED]
+            unspecified = [
+                i
+                for i, col in enumerate(self._columns)
+                if col.width is None and col.width_mode == TableColumnWidthMode.FIXED
+            ]
             if unspecified and remaining > 0:
                 avg = remaining / len(unspecified)
                 for i in unspecified:
                     widths[i] += avg
 
         return widths
-
 
     def _compute_adaptive_widths(self, available_width: float) -> List[float]:
         """自适应模式: 按比例分配容器宽度"""
@@ -2178,7 +2084,6 @@ class VirtualTableRenderMixin:
             widths.append(available_width * w / total_weight)
         return widths
 
-
     def _compute_auto_widths(self, available_width: float) -> List[float]:
         """自动模式: 按内容计算宽度"""
         widths = []
@@ -2193,7 +2098,6 @@ class VirtualTableRenderMixin:
                 w = min(w, col.max_width)
             widths.append(w)
         return widths
-
 
     def _measure_text(self, text: str) -> float:
         """估算文本像素宽度（区分 ASCII / CJK / 数字）
@@ -2219,16 +2123,13 @@ class VirtualTableRenderMixin:
                 width += self._CJK_CHAR_W
         return width
 
-
     def _get_body_font(self) -> Font:
         """获取正文字体（缓存实例，主题变更时通过 _on_theme_change 刷新）"""
         if self._body_font_cache is None:
             self._body_font_cache = Font(size=DesignTokens.typography.FONT_SIZE_BASE)
         return self._body_font_cache
 
-
-    def _align_text_offset(self, align: 'TableColumnAlign',
-                           content_w: float, text_w: float) -> float:
+    def _align_text_offset(self, align: "TableColumnAlign", content_w: float, text_w: float) -> float:
         """计算文本在内容区内的 x 偏移量（按对齐方式）
 
         Args:
@@ -2245,7 +2146,6 @@ class VirtualTableRenderMixin:
             return max(0, content_w - text_w)
         else:
             return 0.0
-
 
     def _get_col_at(self, local_x: float) -> int:
         """根据相对坐标定位列索引（考虑水平滚动偏移）
@@ -2264,7 +2164,6 @@ class VirtualTableRenderMixin:
             cx += w
         return -1
 
-
     def _hit_test_col(self, local_x: float) -> int:
         """根据相对坐标定位列索引（_get_col_at 的语义别名，供事件处理使用）
 
@@ -2275,8 +2174,7 @@ class VirtualTableRenderMixin:
         """
         return self._get_col_at(local_x)
 
-
-    def _truncate_to_width(self, text: str, max_width: float, ellipsis: str = '…') -> str:
+    def _truncate_to_width(self, text: str, max_width: float, ellipsis: str = "…") -> str:
         """截断文本到指定宽度，超出加省略号"""
         if self._measure_text(text) <= max_width:
             return text
@@ -2284,21 +2182,23 @@ class VirtualTableRenderMixin:
         avail = max_width - ellipsis_w
         if avail <= 0:
             return ellipsis
-        result = ''
+        result = ""
         for ch in text:
             if self._measure_text(result + ch) > avail:
                 break
             result += ch
         return result + ellipsis
 
-
     def _estimate_content_width(self, col: TableColumn) -> float:
         """估算列内容所需宽度（列级缓存 + 分布式采样 + 真实字符宽度）"""
         # 内容签名：行数 + 数据对象 id + 排序/筛选状态
-        sig = (self._row_count, id(self._data),
-               len(self._filtered_indices) if self._filtered_indices is not None else -1,
-               len(self._sorted_indices) if self._sorted_indices is not None else -1,
-               self._get_page_offset())
+        sig = (
+            self._row_count,
+            id(self._data),
+            len(self._filtered_indices) if self._filtered_indices is not None else -1,
+            len(self._sorted_indices) if self._sorted_indices is not None else -1,
+            self._get_page_offset(),
+        )
         if self._col_content_sig == sig and col.key in self._col_content_width_cache:
             return self._col_content_width_cache[col.key]
 
@@ -2315,7 +2215,7 @@ class VirtualTableRenderMixin:
             for i in indices:
                 rd = self._get_row_data(i)
                 if rd:
-                    val_w = self._measure_text(str(rd.get(col.key, '')))
+                    val_w = self._measure_text(str(rd.get(col.key, "")))
                     if val_w > max_w:
                         max_w = val_w
 
@@ -2330,7 +2230,6 @@ class VirtualTableRenderMixin:
         return result
 
     # ===== 可见行范围 =====
-
 
     def _get_visible_row_range(self) -> Tuple[int, int]:
         total = self._get_total_row_count()
@@ -2353,7 +2252,6 @@ class VirtualTableRenderMixin:
         end_row = min(total - 1, start_row + visible_count)
 
         return (start_row, end_row)
-
 
     def _get_visible_row_range_dynamic(self, total: int, body_height: float) -> Tuple[int, int]:
         """动态行高模式下计算可见行范围"""
@@ -2395,11 +2293,9 @@ class VirtualTableRenderMixin:
         end_row = min(total - 1, end_row + self._overscan_count)
         return (start_row, end_row)
 
-
     def _ensure_row_heights_cache(self, total: int):
         """确保行高缓存已计算"""
-        if (self._row_heights_cache is not None and
-            len(self._row_heights_cache) == total):
+        if self._row_heights_cache is not None and len(self._row_heights_cache) == total:
             return
 
         heights = []
@@ -2420,7 +2316,6 @@ class VirtualTableRenderMixin:
 
         self._row_heights_cache = heights
         self._row_offsets_cache = offsets
-
 
     def _update_single_row_height(self, data_idx: int):
         """增量更新单行行高缓存（避免全量重建）"""
@@ -2448,7 +2343,6 @@ class VirtualTableRenderMixin:
         for i in range(data_idx + 1, len(self._row_offsets_cache)):
             self._row_offsets_cache[i] += diff
 
-
     def _get_row_height_at(self, row_idx: int) -> float:
         """获取指定行的实际高度"""
         if self._row_height_func is None:
@@ -2458,7 +2352,6 @@ class VirtualTableRenderMixin:
         if self._row_heights_cache and 0 <= row_idx < len(self._row_heights_cache):
             return self._row_heights_cache[row_idx]
         return self._row_height
-
 
     def _get_row_y_position(self, row_idx: int) -> float:
         """获取指定行的 Y 坐标（相对于表格内容顶部）"""
@@ -2470,12 +2363,10 @@ class VirtualTableRenderMixin:
             return self._row_offsets_cache[row_idx]
         return row_idx * self._row_height
 
-
     def _invalidate_row_heights(self):
         """使行高缓存失效"""
         self._row_heights_cache = None
         self._row_offsets_cache = None
-
 
     def _get_row_idx_at_y(self, local_y: float) -> int:
         """根据 Y 坐标（相对于表格左上角）获取行索引，支持动态行高"""
@@ -2498,7 +2389,6 @@ class VirtualTableRenderMixin:
             else:
                 hi = mid - 1
         return lo
-
 
     def _get_visible_col_range(self, col_widths: List[float]) -> Tuple[int, int]:
         """获取可见列范围（水平虚拟滚动）
@@ -2546,13 +2436,11 @@ class VirtualTableRenderMixin:
 
         return (start_col, end_col)
 
-
     def _get_h_scroll_offset(self) -> float:
         """获取当前水平滚动偏移量"""
         return self._h_scroll_offset if self._h_max_scroll > 0 else 0
 
     # ===== 排序 =====
-
 
     def _check_tooltip_needed(self, row_idx: int, local_x: float, local_y: float):
         """检查单元格内容是否超长需要显示 tooltip（带 per-cell throttle）"""
@@ -2565,9 +2453,7 @@ class VirtualTableRenderMixin:
         # 鼠标移动到新 cell 才计算
         self._do_check_tooltip(row_idx, local_x, local_y, col_idx)
 
-
-    def _do_check_tooltip(self, row_idx: int, local_x: float, local_y: float,
-                          col_idx: Optional[int] = None):
+    def _do_check_tooltip(self, row_idx: int, local_x: float, local_y: float, col_idx: Optional[int] = None):
         """实际执行 tooltip 检测"""
         if col_idx is None:
             col_idx = self._get_col_at(local_x)
@@ -2581,7 +2467,7 @@ class VirtualTableRenderMixin:
             self._hide_tooltip()
             return
 
-        value = row_data.get(col.key, '')
+        value = row_data.get(col.key, "")
         text = col.format_value(value, row_data, row_idx)
 
         # 使用缓存的字体实例 + 真实字符宽度估算
@@ -2594,14 +2480,14 @@ class VirtualTableRenderMixin:
         else:
             self._hide_tooltip()
 
-
     def _show_tooltip(self, text: str, local_x: float, local_y: float):
         """显示 Tooltip"""
         if self._cell_tooltip is None:
             try:
                 from ...feedback.tooltip import Tooltip
+
                 self._cell_tooltip = Tooltip(content=text, position=TooltipPosition.TOP)
-                if hasattr(self, 'add_child'):
+                if hasattr(self, "add_child"):
                     self.add_child(self._cell_tooltip)
             except Exception as e:
                 logger.debug(f"Tooltip 创建失败: {e}")
@@ -2610,12 +2496,11 @@ class VirtualTableRenderMixin:
             self._cell_tooltip.content = text
 
         # 定位 tooltip
-        if hasattr(self._cell_tooltip, 'x'):
+        if hasattr(self._cell_tooltip, "x"):
             self._cell_tooltip.x = local_x - 50
             self._cell_tooltip.y = local_y - 40
         self._cell_tooltip.visible = True
         self.request_repaint()
-
 
     def _hide_tooltip(self):
         """隐藏 Tooltip"""
@@ -2624,14 +2509,13 @@ class VirtualTableRenderMixin:
             self._tooltip_hovered_cell = None
             self.request_repaint()
 
-
     def _render_context_menu(self, context: IGraphicsContext):
         """渲染右键菜单"""
         if self._context_menu is None:
             return
 
-        menu_x = self._context_menu['x']
-        menu_y = self._context_menu['y']
+        menu_x = self._context_menu["x"]
+        menu_y = self._context_menu["y"]
         menu_width = self._MENU_WIDTH
         menu_height = 180
 
@@ -2640,25 +2524,27 @@ class VirtualTableRenderMixin:
         border_color = Color.from_tuple(Color.from_hex(DesignTokens.colors.border_lighter).to_rgb())
         context.draw_rectangle(
             Rect(menu_x, menu_y, menu_width, menu_height),
-            fill_color=bg_color, border_color=border_color, border_width=1, radius=4
+            fill_color=bg_color,
+            border_color=border_color,
+            border_width=1,
+            radius=4,
         )
 
         # 菜单项
         font = Font(size=12)
         text_color = Color.from_tuple(Color.from_hex(DesignTokens.colors.text_regular).to_rgb())
         items = [
-            ('复制 (Ctrl+C)', 'copy'),
-            ('粘贴 (Ctrl+V)', 'paste'),
-            ('编辑 (F2)', 'edit'),
-            ('撤销 (Ctrl+Z)', 'undo'),
-            ('重做 (Ctrl+Y)', 'redo'),
-            ('导出 CSV', 'export'),
+            ("复制 (Ctrl+C)", "copy"),
+            ("粘贴 (Ctrl+V)", "paste"),
+            ("编辑 (F2)", "edit"),
+            ("撤销 (Ctrl+Z)", "undo"),
+            ("重做 (Ctrl+Y)", "redo"),
+            ("导出 CSV", "export"),
         ]
         item_height = self._MENU_ITEM_HEIGHT
         for i, (label, action) in enumerate(items):
             item_y = menu_y + i * item_height
             context.draw_text(label, Rect(menu_x + 12, item_y + 6, menu_width - 24, 16), font, text_color)
-
 
     def set_column_visible(self, col_key: str, visible: bool):
         """设置列可见性"""
@@ -2670,7 +2556,6 @@ class VirtualTableRenderMixin:
                 self.request_repaint()
                 return
 
-
     def set_density(self, density: str):
         """切换表格密度
 
@@ -2681,9 +2566,9 @@ class VirtualTableRenderMixin:
                 - spacious: 行高 56, 表头高 60
         """
         presets = {
-            'compact': (28, 32),
-            'comfortable': (40, 44),
-            'spacious': (56, 60),
+            "compact": (28, 32),
+            "comfortable": (40, 44),
+            "spacious": (56, 60),
         }
         if density not in presets:
             return
@@ -2695,7 +2580,6 @@ class VirtualTableRenderMixin:
         self.request_repaint()
 
     # ===== 列宽持久化 =====
-
 
     def get_column_widths(self) -> Dict[str, float]:
         """获取当前所有列的宽度（用于持久化存储）
@@ -2711,7 +2595,6 @@ class VirtualTableRenderMixin:
                 result[col.key] = widths[i]
         return result
 
-
     def set_column_widths(self, widths: Dict[str, float]):
         """恢复列宽（从持久化存储加载）
 
@@ -2723,14 +2606,12 @@ class VirtualTableRenderMixin:
         self.request_layout()
         self.request_repaint()
 
-
     def reset_column_widths(self):
         """重置所有手动调整的列宽"""
         self._manual_widths.clear()
         self._invalidate_col_widths()
         self.request_layout()
         self.request_repaint()
-
 
     def get_column_order(self) -> List[str]:
         """获取当前列顺序（用于持久化存储）
@@ -2739,7 +2620,6 @@ class VirtualTableRenderMixin:
             List[col_key] 按当前显示顺序的列 key 列表
         """
         return [col.key for col in self._columns]
-
 
     def set_column_order(self, order: List[str]):
         """恢复列顺序（从持久化存储加载）
@@ -2761,12 +2641,15 @@ class VirtualTableRenderMixin:
 
     # ===== 列拖拽排序 =====
 
-
     def move_column(self, from_idx: int, to_idx: int):
         """移动列到新位置"""
-        if (from_idx < 0 or from_idx >= len(self._columns) or
-                to_idx < 0 or to_idx >= len(self._columns) or
-                from_idx == to_idx):
+        if (
+            from_idx < 0
+            or from_idx >= len(self._columns)
+            or to_idx < 0
+            or to_idx >= len(self._columns)
+            or from_idx == to_idx
+        ):
             return
         col = self._columns.pop(from_idx)
         self._columns.insert(to_idx, col)
@@ -2776,16 +2659,14 @@ class VirtualTableRenderMixin:
 
     # ===== 列筛选 =====
 
-
     def get_preferred_size(self) -> Tuple[float, float]:
         total = self._get_total_row_count()
         h = self._header_height + total * self._row_height
         w = sum(c.width or self._default_column_width for c in self._columns)
         # ADAPTIVE 模式：希望占满父容器宽度，返回 inf 由约束截断
         if self._width_mode == TableWidthMode.ADAPTIVE:
-            return (float('inf'), h)
+            return (float("inf"), h)
         return (max(w, 200), h)
-
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         pref_w, pref_h = self.get_preferred_size()
@@ -2825,22 +2706,21 @@ class VirtualTableRenderMixin:
         self._h_scroll_offset = max(0, min(self._h_scroll_offset, self._h_max_scroll))
 
         if self.scrollbar:
-            self.scrollbar.update_scroll_state(
-                self.scroll_offset, self.max_scroll, viewport_body_height, body_height)
+            self.scrollbar.update_scroll_state(self.scroll_offset, self.max_scroll, viewport_body_height, body_height)
             self.scrollbar.set_bounds_internal(
-                self.width - scrollbar_width, self._header_height, scrollbar_width, viewport_body_height)
+                self.width - scrollbar_width, self._header_height, scrollbar_width, viewport_body_height
+            )
 
         if self._h_scrollbar:
             self._h_scrollbar.update_scroll_state(
-                self._h_scroll_offset, self._h_max_scroll, viewport_width, total_cols_width)
-            self._h_scrollbar.set_bounds_internal(
-                0, self.height - scrollbar_height, viewport_width, scrollbar_height)
+                self._h_scroll_offset, self._h_max_scroll, viewport_width, total_cols_width
+            )
+            self._h_scrollbar.set_bounds_internal(0, self.height - scrollbar_height, viewport_width, scrollbar_height)
 
         # 预计算渲染坐标缓存（render 阶段查表，避免每帧累加）
         self._update_render_coord_cache()
 
         return (self.width, self.height)
-
 
     def _update_render_coord_cache(self):
         """预计算渲染坐标缓存（每帧 layout 后调用一次）
@@ -2848,9 +2728,15 @@ class VirtualTableRenderMixin:
         - `_col_abs_x_cache[i]`：第 i 列的绝对 x（已减水平滚动偏移）
         - `_row_abs_y_cache[i]`：第 i 行数据区的绝对 y（已减垂直滚动偏移）
         """
-        sig = (self.width, self.height, self.scroll_offset, self._h_scroll_offset,
-               self._get_total_row_count(), len(self._columns),
-               id(self._data))
+        sig = (
+            self.width,
+            self.height,
+            self.scroll_offset,
+            self._h_scroll_offset,
+            self._get_total_row_count(),
+            len(self._columns),
+            id(self._data),
+        )
         if self._coord_cache_sig == sig:
             return
         self._coord_cache_sig = sig
@@ -2876,7 +2762,6 @@ class VirtualTableRenderMixin:
 
     # ===== 渲染 =====
 
-
     def render(self, context: IGraphicsContext):
         col_widths = self._get_col_widths(self.width)
         h_offset = self._get_h_scroll_offset()
@@ -2890,13 +2775,9 @@ class VirtualTableRenderMixin:
             # 普通表头（应用水平偏移 + 可见列范围）
             context.save_clip()
             context.clip_rect(
-                self.x,
-                self.y,
-                self.width - (self.scrollbar.fixed_size if self.scrollbar else 0),
-                self._header_height
+                self.x, self.y, self.width - (self.scrollbar.fixed_size if self.scrollbar else 0), self._header_height
             )
-            self._render_header(context, col_widths, start_col=vis_start,
-                                end_col=vis_end + 1, offset_x=-h_offset)
+            self._render_header(context, col_widths, start_col=vis_start, end_col=vis_end + 1, offset_x=-h_offset)
             context.restore_clip()
 
             # 普通数据行（应用水平偏移 + 可见列范围）
@@ -2905,10 +2786,9 @@ class VirtualTableRenderMixin:
                 self.x,
                 self.y + self._header_height,
                 self.width - (self.scrollbar.fixed_size if self.scrollbar else 0),
-                self.height - self._header_height - (self._h_scrollbar.fixed_size if self._h_scrollbar else 0)
+                self.height - self._header_height - (self._h_scrollbar.fixed_size if self._h_scrollbar else 0),
             )
-            self._render_rows(context, col_widths, start_col=vis_start,
-                              end_col=vis_end + 1, offset_x=-h_offset)
+            self._render_rows(context, col_widths, start_col=vis_start, end_col=vis_end + 1, offset_x=-h_offset)
             # 渲染焦点单元格边框
             self._render_focus_cell(context, col_widths, offset_x=-h_offset)
             # 渲染编辑器
@@ -2938,14 +2818,17 @@ class VirtualTableRenderMixin:
         # 7. 右键菜单（最上层）
         self._render_context_menu(context)
 
-
-    def _render_summary(self, context: IGraphicsContext, col_widths: List[float],
-                        offset_x: float = 0):
+    def _render_summary(self, context: IGraphicsContext, col_widths: List[float], offset_x: float = 0):
         """渲染表尾汇总行"""
         if not self._summary_config:
             return
 
-        summary_y = self.y + self.height - self._summary_height - (self._h_scrollbar.fixed_size if self._h_scrollbar and self._h_max_scroll > 0 else 0)
+        summary_y = (
+            self.y
+            + self.height
+            - self._summary_height
+            - (self._h_scrollbar.fixed_size if self._h_scrollbar and self._h_max_scroll > 0 else 0)
+        )
         self._render_summary_background(context, summary_y)
 
         font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=700)
@@ -2953,8 +2836,8 @@ class VirtualTableRenderMixin:
         text_color = Color.from_tuple(text_rgb)
         border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
         border_color = Color.from_tuple(border_rgb)
-        cells_config = self._summary_config.get('cells', {})
-        auto_sum = self._summary_config.get('auto_sum', False)
+        cells_config = self._summary_config.get("cells", {})
+        auto_sum = self._summary_config.get("auto_sum", False)
 
         cx = self.x + offset_x
         for i, col in enumerate(self._columns):
@@ -2966,10 +2849,20 @@ class VirtualTableRenderMixin:
             cell_config = cells_config.get(col.key, {})
             cell_text = self._get_summary_cell_text(col, cell_config, auto_sum)
 
-            self._render_summary_cell(context, cell_text, cell_config, col.align,
-                                      cx, summary_y, col_widths[i], font, text_color, border_color, i)
+            self._render_summary_cell(
+                context,
+                cell_text,
+                cell_config,
+                col.align,
+                cx,
+                summary_y,
+                col_widths[i],
+                font,
+                text_color,
+                border_color,
+                i,
+            )
             cx += col_widths[i]
-
 
     def _render_summary_background(self, context: IGraphicsContext, summary_y: float):
         """绘制汇总行背景和顶部边框"""
@@ -2978,14 +2871,11 @@ class VirtualTableRenderMixin:
         context.draw_rectangle(summary_rect, fill_color=Color.from_tuple(bg_rgb))
 
         border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
-        context.draw_line(self.x, summary_y, self.x + self.width, summary_y,
-                          Color.from_tuple(border_rgb), 1)
+        context.draw_line(self.x, summary_y, self.x + self.width, summary_y, Color.from_tuple(border_rgb), 1)
 
-
-    def _get_summary_cell_text(self, col: TableColumn, cell_config: Dict,
-                               auto_sum: bool) -> str:
+    def _get_summary_cell_text(self, col: TableColumn, cell_config: Dict, auto_sum: bool) -> str:
         """获取汇总单元格文本（含自动求和）"""
-        text = cell_config.get('text', '')
+        text = cell_config.get("text", "")
         if auto_sum and not text:
             try:
                 values = []
@@ -3000,15 +2890,23 @@ class VirtualTableRenderMixin:
                 pass
         return text
 
-
-    def _render_summary_cell(self, context: IGraphicsContext, text: str,
-                             cell_config: Dict, col_align: 'TableColumnAlign',
-                             cx: float, summary_y: float, col_width: float,
-                             font: Font, text_color: Color, border_color: Color,
-                             col_idx: int):
+    def _render_summary_cell(
+        self,
+        context: IGraphicsContext,
+        text: str,
+        cell_config: Dict,
+        col_align: "TableColumnAlign",
+        cx: float,
+        summary_y: float,
+        col_width: float,
+        font: Font,
+        text_color: Color,
+        border_color: Color,
+        col_idx: int,
+    ):
         """渲染单个汇总单元格"""
         padding = 12
-        align = cell_config.get('align', col_align)
+        align = cell_config.get("align", col_align)
         content_w = col_width - padding * 2
         est_text_w = self._measure_text(text)
         text_offset = self._align_text_offset(align, content_w, est_text_w)
@@ -3018,23 +2916,20 @@ class VirtualTableRenderMixin:
             text_x,
             summary_y + (self._summary_height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
             max(1, content_w),
-            DesignTokens.typography.FONT_SIZE_BASE
+            DesignTokens.typography.FONT_SIZE_BASE,
         )
 
         actual_text_color = text_color
-        if 'color' in cell_config:
-            c = cell_config['color']
+        if "color" in cell_config:
+            c = cell_config["color"]
             actual_text_color = Color.from_hex(c) if isinstance(c, str) else Color.from_tuple(c)
 
         context.draw_text(str(text), cell_rect, font, actual_text_color)
 
         if col_idx > 0 and self._border:
-            context.draw_line(cx, summary_y, cx, summary_y + self._summary_height,
-                              border_color, 1)
+            context.draw_line(cx, summary_y, cx, summary_y + self._summary_height, border_color, 1)
 
-
-    def _render_focus_cell(self, context: IGraphicsContext, col_widths: List[float],
-                           offset_x: float = 0):
+    def _render_focus_cell(self, context: IGraphicsContext, col_widths: List[float], offset_x: float = 0):
         """渲染焦点单元格边框"""
         if self._focused_cell is None or self._editing_cell is not None:
             return
@@ -3054,9 +2949,10 @@ class VirtualTableRenderMixin:
         focus_color = Color(primary_rgb[0], primary_rgb[1], primary_rgb[2], 180)
         context.draw_rectangle(
             Rect(cx, row_y, col_widths[col_idx], self._row_height),
-            fill_color=None, border_color=focus_color, border_width=2
+            fill_color=None,
+            border_color=focus_color,
+            border_width=2,
         )
-
 
     def _render_frozen_cols(self, context: IGraphicsContext, col_widths: List[float]):
         """渲染带冻结列的表格"""
@@ -3064,12 +2960,7 @@ class VirtualTableRenderMixin:
 
         # --- 非冻结区域（可滚动） ---
         context.save_clip()
-        context.clip_rect(
-            self.x + frozen_width,
-            self.y,
-            self.width - frozen_width,
-            self.height
-        )
+        context.clip_rect(self.x + frozen_width, self.y, self.width - frozen_width, self.height)
         # 非冻结表头（offset_x=0，非冻结列从冻结宽度之后开始渲染）
         self._render_header(context, col_widths, start_col=self._frozen_col_count)
         # 非冻结数据行
@@ -3078,7 +2969,7 @@ class VirtualTableRenderMixin:
             self.x + frozen_width,
             self.y + self._header_height,
             self.width - frozen_width,
-            self.height - self._header_height
+            self.height - self._header_height,
         )
         self._render_rows(context, col_widths, start_col=self._frozen_col_count)
         context.restore_clip()
@@ -3099,12 +2990,7 @@ class VirtualTableRenderMixin:
         # 冻结列右侧分割线
         border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
         border_color = Color.from_tuple(border_rgb)
-        context.draw_line(
-            self.x + frozen_width, self.y,
-            self.x + frozen_width, self.y + self.height,
-            border_color, 2
-        )
-
+        context.draw_line(self.x + frozen_width, self.y, self.x + frozen_width, self.y + self.height, border_color, 2)
 
     def _calc_header_levels(self, groups: List[Dict]) -> int:
         """计算表头层级数"""
@@ -3112,16 +2998,21 @@ class VirtualTableRenderMixin:
             return 1
         max_level = 1
         for g in groups:
-            if 'groups' in g:
-                level = 1 + self._calc_header_levels(g['groups'])
+            if "groups" in g:
+                level = 1 + self._calc_header_levels(g["groups"])
             else:
                 level = 1
             max_level = max(max_level, level)
         return max_level
 
-
-    def _render_header(self, context: IGraphicsContext, col_widths: List[float],
-                       start_col: int = 0, end_col: int = None, offset_x: float = 0):
+    def _render_header(
+        self,
+        context: IGraphicsContext,
+        col_widths: List[float],
+        start_col: int = 0,
+        end_col: int = None,
+        offset_x: float = 0,
+    ):
         """渲染表头（支持多级分组和省略号）
 
         当 self._header_groups 有值时，渲染两级表头：
@@ -3153,14 +3044,15 @@ class VirtualTableRenderMixin:
             # 先绘制分组行背景（覆盖整个分组行区域，避免列标题渲染时溢出遮挡）
             context.draw_rectangle(
                 Rect(self.x + offset_x, self.y, self.width, level_height),
-                fill_color=Color.from_tuple(header_bg), border_width=0
+                fill_color=Color.from_tuple(header_bg),
+                border_width=0,
             )
 
             # 绘制分组标题（仅一次）
             cx = self.x + offset_x
             for group in self._header_groups:
-                cols = group.get('cols', [])
-                title = group.get('title', '')
+                cols = group.get("cols", [])
+                title = group.get("title", "")
                 col_indices = [col_key_to_idx.get(k, -1) for k in cols]
                 col_indices = [idx for idx in col_indices if idx >= 0]
                 if not col_indices:
@@ -3173,36 +3065,67 @@ class VirtualTableRenderMixin:
                     cx + 12,
                     group_row_y + (level_height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
                     span_width - 24,
-                    DesignTokens.typography.FONT_SIZE_BASE
+                    DesignTokens.typography.FONT_SIZE_BASE,
                 )
                 context.draw_text(title, cell_rect, font, text_color)
                 # 分组底部边框
-                context.draw_line(cx, group_row_y + level_height,
-                                  cx + span_width, group_row_y + level_height, border_color, 1)
+                context.draw_line(
+                    cx, group_row_y + level_height, cx + span_width, group_row_y + level_height, border_color, 1
+                )
                 # 分组右侧分割线
                 if self._border:
-                    context.draw_line(cx + span_width, group_row_y,
-                                      cx + span_width, group_row_y + level_height, border_color, 1)
+                    context.draw_line(
+                        cx + span_width, group_row_y, cx + span_width, group_row_y + level_height, border_color, 1
+                    )
                 cx += span_width
 
             # 下层：各列标题（在分组行之下，不会遮挡分组标题）
-            self._render_column_titles(context, col_widths, title_row_y, level_height, offset_x,
-                                       font, text_color, border_color, start_col, end_col)
+            self._render_column_titles(
+                context,
+                col_widths,
+                title_row_y,
+                level_height,
+                offset_x,
+                font,
+                text_color,
+                border_color,
+                start_col,
+                end_col,
+            )
         else:
             # 单层表头
-            self._render_column_titles(context, col_widths, self.y, self._header_height, offset_x,
-                                       font, text_color, border_color, start_col, end_col)
+            self._render_column_titles(
+                context,
+                col_widths,
+                self.y,
+                self._header_height,
+                offset_x,
+                font,
+                text_color,
+                border_color,
+                start_col,
+                end_col,
+            )
 
         # 表头底部横线
         header_bottom = self.y + self._header_height
-        context.draw_line(self.x + offset_x, header_bottom,
-                          self.x + offset_x + self.width, header_bottom, border_color, 1)
+        context.draw_line(
+            self.x + offset_x, header_bottom, self.x + offset_x + self.width, header_bottom, border_color, 1
+        )
 
-
-    def _render_column_titles(self, context: IGraphicsContext, col_widths: List[float],
-                              header_y: float, row_height: float, offset_x: float, font: Font,
-                              text_color: Color, border_color: Color,
-                              start_col: int = 0, end_col: int = None):
+    def _render_column_titles(
+        self,
+        context: IGraphicsContext,
+        col_widths: List[float],
+        header_y: float,
+        row_height: float,
+        offset_x: float,
+        font: Font,
+        text_color: Color,
+        border_color: Color,
+        start_col: int = 0,
+        end_col: int = None,
+    ):
         """渲染各列标题（支持省略号）"""
         if end_col is None:
             end_col = len(self._columns)
@@ -3220,8 +3143,7 @@ class VirtualTableRenderMixin:
             if not col.visible:
                 continue
 
-            self._render_single_col_title(context, col, cx, header_y, col_widths[i], row_height,
-                                          font, text_color)
+            self._render_single_col_title(context, col, cx, header_y, col_widths[i], row_height, font, text_color)
 
             # 列间垂直分割线
             if i > start_col and self._border:
@@ -3236,20 +3158,26 @@ class VirtualTableRenderMixin:
         if self._border and end_col == len(self._columns):
             context.draw_line(cx, header_y, cx, header_bottom, border_color, 1)
 
-
     def _get_title_text(self, col: TableColumn, col_width: float) -> str:
         """获取标题文本（如需省略号截断）"""
         title = col.title
         if self._ellipsis:
             max_chars = max(1, int((col_width - self._ELLIPSIS_PADDING) / 8))
             if len(title) > max_chars:
-                title = title[:max(1, max_chars - 2)] + '..'
+                title = title[: max(1, max_chars - 2)] + ".."
         return title
 
-
-    def _render_single_col_title(self, context: IGraphicsContext, col: TableColumn,
-                                 cx: float, header_y: float, col_width: float, row_height: float,
-                                 font: Font, text_color: Color):
+    def _render_single_col_title(
+        self,
+        context: IGraphicsContext,
+        col: TableColumn,
+        cx: float,
+        header_y: float,
+        col_width: float,
+        row_height: float,
+        font: Font,
+        text_color: Color,
+    ):
         """渲染单个列标题"""
         if col.cell_type == TableCellType.CHECKBOX:
             self._render_header_checkbox(context, col, cx, header_y, col_width, row_height)
@@ -3260,13 +3188,19 @@ class VirtualTableRenderMixin:
             cx + 12,
             header_y + (row_height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
             col_width - self._ELLIPSIS_PADDING,
-            DesignTokens.typography.FONT_SIZE_BASE
+            DesignTokens.typography.FONT_SIZE_BASE,
         )
         context.draw_text(title_text, cell_rect, font, text_color)
 
-
-    def _render_sort_indicator(self, context: IGraphicsContext, col: TableColumn,
-                               cx: float, col_width: float, header_y: float, row_height: float):
+    def _render_sort_indicator(
+        self,
+        context: IGraphicsContext,
+        col: TableColumn,
+        cx: float,
+        col_width: float,
+        header_y: float,
+        row_height: float,
+    ):
         """渲染列排序指示箭头"""
         sort_info = None
         for si, (sk, so) in enumerate(self._sort_states):
@@ -3282,10 +3216,9 @@ class VirtualTableRenderMixin:
         s = 3
 
         if sort_info is not None:
-            arrow_color = Color.from_tuple(
-                Color.from_hex(DesignTokens.colors.text_primary).to_rgb())
+            arrow_color = Color.from_tuple(Color.from_hex(DesignTokens.colors.text_primary).to_rgb())
             _, order = sort_info
-            if order == 'asc':
+            if order == "asc":
                 context.draw_line(arrow_x - s, arrow_y + s, arrow_x, arrow_y - s, arrow_color, 1.5)
                 context.draw_line(arrow_x, arrow_y - s, arrow_x + s, arrow_y + s, arrow_color, 1.5)
             else:
@@ -3294,22 +3227,22 @@ class VirtualTableRenderMixin:
 
             if self._multiple_sort and len(self._sort_states) > 1:
                 num_font = Font(size=10, weight=700)
-                context.draw_text(
-                    str(sort_info[0] + 1),
-                    Rect(arrow_x - 8, arrow_y - 10, 10, 10),
-                    num_font, arrow_color
-                )
+                context.draw_text(str(sort_info[0] + 1), Rect(arrow_x - 8, arrow_y - 10, 10, 10), num_font, arrow_color)
         else:
-            arrow_color = Color.from_tuple(
-                Color.from_hex(DesignTokens.colors.text_disabled).to_rgb())
+            arrow_color = Color.from_tuple(Color.from_hex(DesignTokens.colors.text_disabled).to_rgb())
             context.draw_line(arrow_x - s, arrow_y + s, arrow_x, arrow_y - s, arrow_color, 1.0)
             context.draw_line(arrow_x, arrow_y - s, arrow_x + s, arrow_y + s, arrow_color, 1.0)
             context.draw_line(arrow_x - s, arrow_y - s, arrow_x, arrow_y + s, arrow_color, 1.0)
             context.draw_line(arrow_x, arrow_y + s, arrow_x + s, arrow_y - s, arrow_color, 1.0)
 
-
-    def _render_rows(self, context: IGraphicsContext, col_widths: List[float],
-                     start_col: int = 0, end_col: int = None, offset_x: float = 0):
+    def _render_rows(
+        self,
+        context: IGraphicsContext,
+        col_widths: List[float],
+        start_col: int = 0,
+        end_col: int = None,
+        offset_x: float = 0,
+    ):
         """渲染数据行"""
         font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=400)
         text_rgb = Color.from_hex(DesignTokens.colors.text_regular).to_rgb()
@@ -3350,7 +3283,7 @@ class VirtualTableRenderMixin:
                 if not col.visible:
                     continue
 
-                cell_value = row_data.get(col.key, '')
+                cell_value = row_data.get(col.key, "")
                 cell_width = col_widths[i]
                 cell_height = row_h
 
@@ -3362,11 +3295,11 @@ class VirtualTableRenderMixin:
                     cell_rect = Rect(cx, row_y, cell_width, cell_height)
                     context.draw_rectangle(cell_rect, fill_color=sel_color)
 
-                self._render_cell(context, col, cell_value, cx, row_y, cell_width,
-                                  font, text_color, row_data, row_idx, cell_height)
+                self._render_cell(
+                    context, col, cell_value, cx, row_y, cell_width, font, text_color, row_data, row_idx, cell_height
+                )
 
                 cx += col_widths[i]
-
 
     def _render_row_background(self, context: IGraphicsContext, row_idx: int, row_rect: Rect):
         """渲染行背景（悬停、斑马纹、选中）"""
@@ -3377,15 +3310,13 @@ class VirtualTableRenderMixin:
             hover_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
             hover_color = Color(hover_rgb[0], hover_rgb[1], hover_rgb[2], 15)
             context.draw_rectangle(row_rect, fill_color=hover_color)
-        elif (self._select_mode in (TableSelectMode.ROW, TableSelectMode.MULTI_ROW)
-              and key in self._selected_keys):
+        elif self._select_mode in (TableSelectMode.ROW, TableSelectMode.MULTI_ROW) and key in self._selected_keys:
             sel_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
             sel_color = Color(sel_rgb[0], sel_rgb[1], sel_rgb[2], 20)
             context.draw_rectangle(row_rect, fill_color=sel_color)
         elif self._stripe and row_idx % 2 == 1:
             stripe_rgb = Color.from_hex(DesignTokens.colors.bg_page).to_rgb()
             context.draw_rectangle(row_rect, fill_color=Color.from_tuple(stripe_rgb))
-
 
     def _render_empty_tip(self, context: IGraphicsContext):
         """渲染空数据提示"""
@@ -3397,10 +3328,10 @@ class VirtualTableRenderMixin:
             text = self._empty_tip
             icon = None
         elif isinstance(self._empty_tip, dict):
-            text = self._empty_tip.get('text', '暂无数据')
-            icon = self._empty_tip.get('icon', None)
+            text = self._empty_tip.get("text", "暂无数据")
+            icon = self._empty_tip.get("icon", None)
         else:
-            text = '暂无数据'
+            text = "暂无数据"
             icon = None
 
         center_x = self.x + self.width / 2
@@ -3423,7 +3354,6 @@ class VirtualTableRenderMixin:
             text_rect = Rect(center_x - 100, center_y - 10, 200, 20)
             context.draw_text(text, text_rect, text_font, text_color)
 
-
     def _render_borders(self, context: IGraphicsContext, col_widths: List[float]):
         """渲染边框"""
         border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
@@ -3439,9 +3369,12 @@ class VirtualTableRenderMixin:
 
         # 表头分隔线
         context.draw_line(
-            self.x, self.y + self._header_height,
-            self.x + self.width, self.y + self._header_height,
-            border_color, 1,
+            self.x,
+            self.y + self._header_height,
+            self.x + self.width,
+            self.y + self._header_height,
+            border_color,
+            1,
         )
 
         body_top = self.y + self._header_height
@@ -3480,15 +3413,26 @@ class VirtualTableRenderMixin:
             context.draw_line(self.x, next_row_y, self.x + self.width, next_row_y, border_color, 1)
 
 
-
 # ===== VirtualTableCellsMixin =====
+
 
 class VirtualTableCellsMixin:
     """单元格类型渲染 mixin for VirtualTable"""
 
-    def _render_cell(self, context: IGraphicsContext, col: TableColumn, cell_value: Any,
-                     cx: float, row_y: float, col_width: float, font: Font, text_color: Color,
-                     row_data: Dict = None, row_idx: int = 0, cell_height: float = None):
+    def _render_cell(
+        self,
+        context: IGraphicsContext,
+        col: TableColumn,
+        cell_value: Any,
+        cx: float,
+        row_y: float,
+        col_width: float,
+        font: Font,
+        text_color: Color,
+        row_data: Dict = None,
+        row_idx: int = 0,
+        cell_height: float = None,
+    ):
         """按列类型渲染单元格
 
         Args:
@@ -3499,8 +3443,7 @@ class VirtualTableCellsMixin:
 
         # 条件格式化（在自定义渲染和类型渲染之前绘制背景/数据条）
         if col.conditional_format is not None:
-            self._render_conditional_format(context, col, cell_value, cx, row_y,
-                                            col_width, cell_height)
+            self._render_conditional_format(context, col, cell_value, cx, row_y, col_width, cell_height)
 
         # 优先使用自定义渲染
         if col.custom_render is not None:
@@ -3508,8 +3451,7 @@ class VirtualTableCellsMixin:
                 custom_component = col.custom_render(cell_value, row_data or {}, row_idx)
                 if custom_component is not None:
                     # 真正布局并渲染返回的 Component
-                    self._render_custom_component(context, custom_component,
-                                                  cx, row_y, col_width, cell_height)
+                    self._render_custom_component(context, custom_component, cx, row_y, col_width, cell_height)
                     return
             except Exception as e:
                 logger.warning(f"custom_render 失败 (row={row_idx}, col={col.key}): {e}", exc_info=True)
@@ -3529,21 +3471,27 @@ class VirtualTableCellsMixin:
         elif cell_type == TableCellType.RADIO:
             self._render_radio_cell(context, col, cell_value, cx, row_y, col_width, cell_height)
         elif cell_type == TableCellType.SEQUENCE:
-            self._render_sequence_cell(context, col, cell_value, cx, row_y,
-                                       col_width, font, text_color, row_idx)
+            self._render_sequence_cell(context, col, cell_value, cx, row_y, col_width, font, text_color, row_idx)
         elif cell_type == TableCellType.IMAGE:
             self._render_image_cell(context, col, cell_value, cx, row_y, col_width, cell_height)
         else:
-            self._render_text_cell(context, col, cell_value, cx, row_y,
-                                   col_width, font, text_color, row_data, row_idx, cell_height)
+            self._render_text_cell(
+                context, col, cell_value, cx, row_y, col_width, font, text_color, row_data, row_idx, cell_height
+            )
 
-
-    def _render_conditional_format(self, context: IGraphicsContext, col: TableColumn,
-                                   cell_value: Any, cx: float, row_y: float,
-                                   col_width: float, cell_height: float):
+    def _render_conditional_format(
+        self,
+        context: IGraphicsContext,
+        col: TableColumn,
+        cell_value: Any,
+        cx: float,
+        row_y: float,
+        col_width: float,
+        cell_height: float,
+    ):
         """渲染条件格式化（数据条/色阶/图标集）"""
         cfg = col.conditional_format
-        fmt_type = cfg.get('type', '')
+        fmt_type = cfg.get("type", "")
 
         # 尝试转换为数值
         try:
@@ -3551,33 +3499,38 @@ class VirtualTableCellsMixin:
         except (ValueError, TypeError):
             return
 
-        if fmt_type == 'data_bar':
+        if fmt_type == "data_bar":
             self._render_data_bar(context, num_value, cx, row_y, col_width, cell_height, cfg)
-        elif fmt_type == 'color_scale':
+        elif fmt_type == "color_scale":
             self._render_color_scale(context, num_value, cx, row_y, col_width, cell_height, cfg)
-        elif fmt_type == 'icon_set':
+        elif fmt_type == "icon_set":
             self._render_icon_set(context, num_value, cx, row_y, col_width, cell_height, cfg)
 
-
-    def _render_data_bar(self, context: IGraphicsContext, value: float,
-                         cx: float, row_y: float, col_width: float, cell_height: float,
-                         cfg: Dict):
+    def _render_data_bar(
+        self,
+        context: IGraphicsContext,
+        value: float,
+        cx: float,
+        row_y: float,
+        col_width: float,
+        cell_height: float,
+        cfg: Dict,
+    ):
         """数据条：在单元格内绘制比例条"""
-        min_val = cfg.get('min', 0)
-        max_val = cfg.get('max', 100)
+        min_val = cfg.get("min", 0)
+        max_val = cfg.get("max", 100)
         if max_val <= min_val:
             return
 
         ratio = max(0, min(1, (value - min_val) / (max_val - min_val)))
-        bar_color_str = cfg.get('color', '#4CAF50')
-        bg_color_str = cfg.get('bg_color', '#E0E0E0')
+        bar_color_str = cfg.get("color", "#4CAF50")
+        bg_color_str = cfg.get("bg_color", "#E0E0E0")
 
         bar_color = Color.from_hex(bar_color_str) if isinstance(bar_color_str, str) else Color.from_tuple(bar_color_str)
         bg_color = Color.from_hex(bg_color_str) if isinstance(bg_color_str, str) else Color.from_tuple(bg_color_str)
 
         padding = 4
-        bar_area = Rect(cx + padding, row_y + padding,
-                        col_width - padding * 2, cell_height - padding * 2)
+        bar_area = Rect(cx + padding, row_y + padding, col_width - padding * 2, cell_height - padding * 2)
         # 背景
         context.draw_rectangle(bar_area, fill_color=bg_color)
         # 数据条
@@ -3585,19 +3538,25 @@ class VirtualTableCellsMixin:
         bar_rect = Rect(bar_area.x, bar_area.y, bar_w, bar_area.height)
         context.draw_rectangle(bar_rect, fill_color=bar_color)
 
-
-    def _render_color_scale(self, context: IGraphicsContext, value: float,
-                            cx: float, row_y: float, col_width: float, cell_height: float,
-                            cfg: Dict):
+    def _render_color_scale(
+        self,
+        context: IGraphicsContext,
+        value: float,
+        cx: float,
+        row_y: float,
+        col_width: float,
+        cell_height: float,
+        cfg: Dict,
+    ):
         """色阶：根据数值在 min_color 和 max_color 之间插值背景色"""
-        min_val = cfg.get('min', 0)
-        max_val = cfg.get('max', 100)
+        min_val = cfg.get("min", 0)
+        max_val = cfg.get("max", 100)
         if max_val <= min_val:
             return
 
         ratio = max(0, min(1, (value - min_val) / (max_val - min_val)))
-        min_color_str = cfg.get('min_color', '#FF6B6B')
-        max_color_str = cfg.get('max_color', '#4CAF50')
+        min_color_str = cfg.get("min_color", "#FF6B6B")
+        max_color_str = cfg.get("max_color", "#4CAF50")
 
         min_color = Color.from_hex(min_color_str) if isinstance(min_color_str, str) else Color.from_tuple(min_color_str)
         max_color = Color.from_hex(max_color_str) if isinstance(max_color_str, str) else Color.from_tuple(max_color_str)
@@ -3611,18 +3570,24 @@ class VirtualTableCellsMixin:
         cell_rect = Rect(cx, row_y, col_width, cell_height)
         context.draw_rectangle(cell_rect, fill_color=interpolated)
 
-
-    def _render_icon_set(self, context: IGraphicsContext, value: float,
-                         cx: float, row_y: float, col_width: float, cell_height: float,
-                         cfg: Dict):
+    def _render_icon_set(
+        self,
+        context: IGraphicsContext,
+        value: float,
+        cx: float,
+        row_y: float,
+        col_width: float,
+        cell_height: float,
+        cfg: Dict,
+    ):
         """图标集：根据数值显示对应图标"""
-        icons = cfg.get('icons', [])
-        colors = cfg.get('colors', [])
+        icons = cfg.get("icons", [])
+        colors = cfg.get("colors", [])
         if not icons:
             return
 
         # 找到匹配的图标（阈值升序，找到最后一个 <= value 的）
-        matched_icon = icons[0][1] if icons else ''
+        matched_icon = icons[0][1] if icons else ""
         matched_color_idx = 0
         for i, (threshold, icon) in enumerate(icons):
             if value >= threshold:
@@ -3639,24 +3604,28 @@ class VirtualTableCellsMixin:
             icon_color = Color.from_hex(c) if isinstance(c, str) else Color.from_tuple(c)
 
         padding = 8
-        icon_rect = Rect(cx + padding, row_y + (cell_height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
-                         20, DesignTokens.typography.FONT_SIZE_BASE)
+        icon_rect = Rect(
+            cx + padding,
+            row_y + (cell_height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+            20,
+            DesignTokens.typography.FONT_SIZE_BASE,
+        )
         context.draw_text(matched_icon, icon_rect, font, icon_color)
 
-
-    def _render_custom_component(self, context: IGraphicsContext, component,
-                                 cx: float, row_y: float, col_width: float, row_height: float):
+    def _render_custom_component(
+        self, context: IGraphicsContext, component, cx: float, row_y: float, col_width: float, row_height: float
+    ):
         """布局并渲染 custom_render 返回的 Component"""
         if isinstance(component, str):
             self._render_custom_str(context, component, cx, row_y, col_width, row_height)
         elif isinstance(component, dict):
             self._render_custom_dict(context, component, cx, row_y, col_width, row_height)
-        elif hasattr(component, 'layout') and hasattr(component, 'render'):
+        elif hasattr(component, "layout") and hasattr(component, "render"):
             self._render_custom_component_obj(context, component, cx, row_y, col_width, row_height)
 
-
-    def _render_custom_str(self, context: IGraphicsContext, text: str,
-                           cx: float, row_y: float, col_width: float, row_height: float):
+    def _render_custom_str(
+        self, context: IGraphicsContext, text: str, cx: float, row_y: float, col_width: float, row_height: float
+    ):
         """渲染 custom_render 返回的字符串"""
         font = Font(size=DesignTokens.typography.FONT_SIZE_BASE)
         text_rgb = Color.from_hex(DesignTokens.colors.text_regular).to_rgb()
@@ -3665,18 +3634,18 @@ class VirtualTableCellsMixin:
             cx + padding,
             row_y + (row_height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
             max(1, col_width - padding * 2),
-            DesignTokens.typography.FONT_SIZE_BASE
+            DesignTokens.typography.FONT_SIZE_BASE,
         )
         context.draw_text(text, text_rect, font, Color.from_tuple(text_rgb))
 
-
-    def _render_custom_dict(self, context: IGraphicsContext, config: Dict,
-                            cx: float, row_y: float, col_width: float, row_height: float):
+    def _render_custom_dict(
+        self, context: IGraphicsContext, config: Dict, cx: float, row_y: float, col_width: float, row_height: float
+    ):
         """渲染 custom_render 返回的字典配置"""
-        text = str(config.get('text', ''))
-        color = config.get('color')
-        bg_color = config.get('bg_color')
-        align = config.get('align', 'left')
+        text = str(config.get("text", ""))
+        color = config.get("color")
+        bg_color = config.get("bg_color")
+        align = config.get("align", "left")
         padding = 12
 
         # 背景色
@@ -3692,9 +3661,9 @@ class VirtualTableCellsMixin:
         font = Font(size=DesignTokens.typography.FONT_SIZE_BASE)
         content_w = col_width - padding * 2
         est_w = self._measure_text(text)
-        if align == 'center':
+        if align == "center":
             offset = max(0, (content_w - est_w) / 2)
-        elif align == 'right':
+        elif align == "right":
             offset = max(0, content_w - est_w)
         else:
             offset = 0
@@ -3702,21 +3671,20 @@ class VirtualTableCellsMixin:
             cx + padding + offset,
             row_y + (row_height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
             max(1, content_w),
-            DesignTokens.typography.FONT_SIZE_BASE
+            DesignTokens.typography.FONT_SIZE_BASE,
         )
         context.draw_text(text, text_rect, font, text_color)
 
-
-    def _render_custom_component_obj(self, context: IGraphicsContext, component,
-                                     cx: float, row_y: float, col_width: float, row_height: float):
+    def _render_custom_component_obj(
+        self, context: IGraphicsContext, component, cx: float, row_y: float, col_width: float, row_height: float
+    ):
         """布局并渲染 custom_render 返回的 Component 实例"""
         # 设置位置并布局
         component.x = cx
         component.y = row_y
         try:
             constraints = BoxConstraints(
-                min_width=col_width, max_width=col_width,
-                min_height=row_height, max_height=row_height
+                min_width=col_width, max_width=col_width, min_height=row_height, max_height=row_height
             )
             component.layout(constraints)
         except Exception as e:
@@ -3730,11 +3698,20 @@ class VirtualTableCellsMixin:
             logger.warning(f"custom_component render 失败: {e}")
         context.restore_clip()
 
-
-    def _render_text_cell(self, context: IGraphicsContext, col: TableColumn, cell_value: Any,
-                          cx: float, row_y: float, col_width: float, font: Font,
-                          text_color: Color, row_data: Dict = None, row_idx: int = 0,
-                          cell_height: float = None):
+    def _render_text_cell(
+        self,
+        context: IGraphicsContext,
+        col: TableColumn,
+        cell_value: Any,
+        cx: float,
+        row_y: float,
+        col_width: float,
+        font: Font,
+        text_color: Color,
+        row_data: Dict = None,
+        row_idx: int = 0,
+        cell_height: float = None,
+    ):
         """渲染文本单元格"""
         if cell_height is None:
             cell_height = self._row_height
@@ -3746,8 +3723,8 @@ class VirtualTableCellsMixin:
         if col.custom_style is not None:
             try:
                 style = col.custom_style(cell_value, row_data or {}, row_idx)
-                if style and 'color' in style:
-                    c = style['color']
+                if style and "color" in style:
+                    c = style["color"]
                     if isinstance(c, str):
                         actual_text_color = Color.from_hex(c)
                     elif isinstance(c, (tuple, list)):
@@ -3763,7 +3740,7 @@ class VirtualTableCellsMixin:
         if self._ellipsis:
             max_chars = max(1, int(content_w / 8))
             if len(display_value) > max_chars:
-                display_value = display_value[:max(1, max_chars - 2)] + '..'
+                display_value = display_value[: max(1, max_chars - 2)] + ".."
                 truncated = True
 
         est_text_w = self._measure_text(display_value)
@@ -3779,18 +3756,26 @@ class VirtualTableCellsMixin:
             text_x,
             row_y + (cell_height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
             clip_w,
-            DesignTokens.typography.FONT_SIZE_BASE
+            DesignTokens.typography.FONT_SIZE_BASE,
         )
         context.save_clip()
         context.clip_rect(cx + padding, row_y, col_width - padding * 2, cell_height)
         context.draw_text(display_value, cell_rect, font, actual_text_color)
         context.restore_clip()
 
-
-    def _render_link_cell(self, context: IGraphicsContext, col: TableColumn, cell_value: Any,
-                          cx: float, row_y: float, col_width: float, font: Font, text_color: Color):
+    def _render_link_cell(
+        self,
+        context: IGraphicsContext,
+        col: TableColumn,
+        cell_value: Any,
+        cx: float,
+        row_y: float,
+        col_width: float,
+        font: Font,
+        text_color: Color,
+    ):
         """渲染链接单元格（蓝色下划线文本）"""
-        display_value = str(cell_value) if cell_value is not None else ''
+        display_value = str(cell_value) if cell_value is not None else ""
         if col.cell_format:
             display_value = col.cell_format(cell_value)
 
@@ -3811,7 +3796,7 @@ class VirtualTableCellsMixin:
             text_x,
             row_y + (self._row_height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
             clip_w,
-            DesignTokens.typography.FONT_SIZE_BASE
+            DesignTokens.typography.FONT_SIZE_BASE,
         )
         context.draw_text(display_value, cell_rect, font, link_color)
 
@@ -3819,9 +3804,16 @@ class VirtualTableCellsMixin:
         underline_y = row_y + (self._row_height + DesignTokens.typography.FONT_SIZE_BASE) / 2 + 1
         context.draw_line(text_x, underline_y, text_x + min(est_text_w, clip_w), underline_y, link_color, 1)
 
-
-    def _render_progress_cell(self, context: IGraphicsContext, col: TableColumn, cell_value: Any,
-                              cx: float, row_y: float, col_width: float, cell_height: float = None):
+    def _render_progress_cell(
+        self,
+        context: IGraphicsContext,
+        col: TableColumn,
+        cell_value: Any,
+        cx: float,
+        row_y: float,
+        col_width: float,
+        cell_height: float = None,
+    ):
         """渲染进度条单元格"""
         if cell_height is None:
             cell_height = self._row_height
@@ -3856,17 +3848,19 @@ class VirtualTableCellsMixin:
         text_rgb = Color.from_hex(DesignTokens.colors.text_regular).to_rgb()
         text_color = Color.from_tuple(text_rgb)
         pct_text = f"{progress * 100:.0f}%"
-        text_rect = Rect(
-            cx + padding,
-            row_y + (cell_height - 10) / 2 - 2,
-            bar_width,
-            10
-        )
+        text_rect = Rect(cx + padding, row_y + (cell_height - 10) / 2 - 2, bar_width, 10)
         context.draw_text(pct_text, text_rect, font, text_color)
 
-
-    def _render_checkbox_cell(self, context: IGraphicsContext, col: TableColumn, cell_value: Any,
-                              cx: float, row_y: float, col_width: float, cell_height: float = None):
+    def _render_checkbox_cell(
+        self,
+        context: IGraphicsContext,
+        col: TableColumn,
+        cell_value: Any,
+        cx: float,
+        row_y: float,
+        col_width: float,
+        cell_height: float = None,
+    ):
         """渲染复选框单元格"""
         if cell_height is None:
             cell_height = self._row_height
@@ -3881,10 +3875,7 @@ class VirtualTableCellsMixin:
         if checked:
             primary_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
             fill_color = Color.from_tuple(primary_rgb)
-            context.draw_rectangle(
-                Rect(box_x, box_y, box_size, box_size),
-                fill_color=fill_color, radius=3
-            )
+            context.draw_rectangle(Rect(box_x, box_y, box_size, box_size), fill_color=fill_color, radius=3)
             # 勾选标记（白色：主色背景上的勾选标记）
             white_color = Color.from_tuple(Color.from_hex(DesignTokens.colors.bg_white).to_rgb())
             s = 3
@@ -3895,12 +3886,22 @@ class VirtualTableCellsMixin:
         else:
             context.draw_rectangle(
                 Rect(box_x, box_y, box_size, box_size),
-                fill_color=None, border_color=border_color, border_width=1, radius=3
+                fill_color=None,
+                border_color=border_color,
+                border_width=1,
+                radius=3,
             )
 
-
-    def _render_radio_cell(self, context: IGraphicsContext, col: TableColumn, cell_value: Any,
-                           cx: float, row_y: float, col_width: float, cell_height: float = None):
+    def _render_radio_cell(
+        self,
+        context: IGraphicsContext,
+        col: TableColumn,
+        cell_value: Any,
+        cx: float,
+        row_y: float,
+        col_width: float,
+        cell_height: float = None,
+    ):
         """渲染单选框单元格"""
         if cell_height is None:
             cell_height = self._row_height
@@ -3914,8 +3915,7 @@ class VirtualTableCellsMixin:
 
         # 外圆
         context.draw_rectangle(
-            Rect(x, y, size, size),
-            fill_color=None, border_color=border_color, border_width=1, radius=size / 2
+            Rect(x, y, size, size), fill_color=None, border_color=border_color, border_width=1, radius=size / 2
         )
 
         if checked:
@@ -3923,15 +3923,24 @@ class VirtualTableCellsMixin:
             inner_size = size - 6
             context.draw_rectangle(
                 Rect(x + 3, y + 3, inner_size, inner_size),
-                fill_color=Color.from_tuple(primary_rgb), radius=inner_size / 2
+                fill_color=Color.from_tuple(primary_rgb),
+                radius=inner_size / 2,
             )
 
     # ===== 表头复选框 + 全选/全不选 =====
 
-
-    def _render_sequence_cell(self, context: IGraphicsContext, col: TableColumn, cell_value: Any,
-                              cx: float, row_y: float, col_width: float,
-                              font: Font, text_color: Color, row_idx: int):
+    def _render_sequence_cell(
+        self,
+        context: IGraphicsContext,
+        col: TableColumn,
+        cell_value: Any,
+        cx: float,
+        row_y: float,
+        col_width: float,
+        font: Font,
+        text_color: Color,
+        row_idx: int,
+    ):
         """渲染序号单元格（显示行号 1-based）"""
         seq = row_idx + 1
         display_value = str(seq)
@@ -3947,13 +3956,20 @@ class VirtualTableCellsMixin:
             text_x,
             row_y + (self._row_height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
             max(1, content_w),
-            DesignTokens.typography.FONT_SIZE_BASE
+            DesignTokens.typography.FONT_SIZE_BASE,
         )
         context.draw_text(display_value, cell_rect, font, text_color)
 
-
-    def _render_image_cell(self, context: IGraphicsContext, col: TableColumn, cell_value: Any,
-                           cx: float, row_y: float, col_width: float, cell_height: float = None):
+    def _render_image_cell(
+        self,
+        context: IGraphicsContext,
+        col: TableColumn,
+        cell_value: Any,
+        cx: float,
+        row_y: float,
+        col_width: float,
+        cell_height: float = None,
+    ):
         """渲染图片单元格（显示占位符或图片路径首字符）"""
         if cell_height is None:
             cell_height = self._row_height
@@ -3972,7 +3988,7 @@ class VirtualTableCellsMixin:
             fill_color=Color.from_tuple(bg_rgb),
             border_color=Color.from_tuple(border_rgb),
             border_width=1,
-            radius=4
+            radius=4,
         )
 
         # 如果有值, 显示首字符作为占位
@@ -3984,8 +4000,8 @@ class VirtualTableCellsMixin:
             context.draw_text(display, text_rect, font, Color.from_tuple(text_rgb))
 
 
-
 # ===== VirtualTable =====
+
 
 class VirtualTable(
     VirtualTableDataMixin,
@@ -4003,19 +4019,19 @@ class VirtualTable(
     """虚拟滚动数据表格组件 - VTable 风格"""
 
     # ===== 类级常量：字符宽度估算表（FONT_SIZE_BASE=14 时）=====
-    _ASCII_CHAR_W = 7.0   # 等宽字体下 ASCII 平均宽度
-    _CJK_CHAR_W = 14.0    # CJK 全角字符宽度
+    _ASCII_CHAR_W = 7.0  # 等宽字体下 ASCII 平均宽度
+    _CJK_CHAR_W = 14.0  # CJK 全角字符宽度
     _DIGIT_CHAR_W = 8.0
     # 单元格水平内边距（与渲染层 padding=12 对齐）
     _CELL_PADDING = 12.0
     # 省略号额外内边距（左右各 12px）
     _ELLIPSIS_PADDING = 24.0
     # ===== 布局常量（可被子类覆盖）=====
-    _CHECKBOX_SIZE = 16          # checkbox 边长
-    _MENU_ITEM_HEIGHT = 28       # 右键菜单项高度
-    _MENU_WIDTH = 160            # 右键菜单宽度
-    _WHEEL_STEP = 40             # 滚轮步长
-    _RESIZE_HIT_RADIUS = 4       # 列宽拖拽热区半径
+    _CHECKBOX_SIZE = 16  # checkbox 边长
+    _MENU_ITEM_HEIGHT = 28  # 右键菜单项高度
+    _MENU_WIDTH = 160  # 右键菜单宽度
+    _WHEEL_STEP = 40  # 滚轮步长
+    _RESIZE_HIT_RADIUS = 4  # 列宽拖拽热区半径
 
     def __init__(
         self,
@@ -4029,7 +4045,7 @@ class VirtualTable(
         row_height: float = 40,
         header_height: float = 44,
         default_column_width: float = 120,
-        row_key: str = '',
+        row_key: str = "",
         empty_tip: Union[str, Dict] = None,
         tooltip_enabled: bool = True,
         on_row_click: Callable[[int, Dict], None] = None,
@@ -4047,7 +4063,7 @@ class VirtualTable(
         row_height_func: Callable[[Dict, int], float] = None,
         header_groups: List[Dict] = None,
         ellipsis: bool = True,
-        **kwargs
+        **kwargs,
     ):
         """Initialize VirtualTable.
 
@@ -4098,7 +4114,7 @@ class VirtualTable(
         self._pagination = None
         self._sorted_indices = None  # 排序后的行索引映射
         self._summary_config = summary  # 表尾汇总配置
-        self._summary_height = (summary or {}).get('height', row_height) if summary else 0
+        self._summary_height = (summary or {}).get("height", row_height) if summary else 0
         self._row_height_func = row_height_func  # 动态行高函数
         self._row_heights_cache: Optional[List[float]] = None  # 行高缓存
         self._row_offsets_cache: Optional[List[float]] = None  # 行偏移量缓存
@@ -4124,7 +4140,7 @@ class VirtualTable(
 
         # VTable 新增属性
         self._default_column_width = default_column_width
-        self._row_key = row_key or ''
+        self._row_key = row_key or ""
         self._empty_tip = empty_tip
         self._tooltip_enabled = tooltip_enabled
         self._manual_widths: Dict[str, float] = {}  # 手动调整后的列宽 {col_key: width}
@@ -4139,11 +4155,11 @@ class VirtualTable(
 
         # 单元格编辑状态
         self._editing_cell: Optional[Tuple[int, int]] = None  # (row_idx, col_idx)
-        self._editing_value: str = ''
+        self._editing_value: str = ""
         self._editor_component = None  # 编辑器组件实例（Input/Select）
         self._edit_history: List[Dict] = []  # 撤销栈 [{'row_key', 'col_key', 'old_value', 'new_value'}]
         self._redo_history: List[Dict] = []  # 重做栈
-        self._on_cell_edit: Callable = kwargs.pop('on_cell_edit', None)
+        self._on_cell_edit: Callable = kwargs.pop("on_cell_edit", None)
         self._edit_error: Optional[str] = None  # 当前编辑校验错误信息
 
         # 键盘导航状态
@@ -4154,7 +4170,7 @@ class VirtualTable(
         self._key_index_cache: Dict[Any, int] = {}  # row_key -> data_index
 
         # Checkbox 状态缓存（用于增量更新优化）
-        self._checkbox_counts_cache: Dict = {'checked': 0, 'unchecked': 0, 'indeterminate': False}
+        self._checkbox_counts_cache: Dict = {"checked": 0, "unchecked": 0, "indeterminate": False}
         self._checkbox_cache_signature = None
 
         # 列拖拽排序状态
@@ -4173,12 +4189,8 @@ class VirtualTable(
         self._clipboard: Optional[str] = None
 
         # 从 kwargs 中提取 overscan_count，父类使用默认值 5，我们优先使用自己的默认值
-        user_overscan = kwargs.pop('overscan_count', None)
-        super().__init__(
-            scrollbar_mode=scrollbar_mode,
-            scroll_direction='vertical',
-            **kwargs
-        )
+        user_overscan = kwargs.pop("overscan_count", None)
+        super().__init__(scrollbar_mode=scrollbar_mode, scroll_direction="vertical", **kwargs)
         if user_overscan is not None:
             self._overscan_count = user_overscan
         else:
@@ -4187,9 +4199,7 @@ class VirtualTable(
         # 创建水平滚动条
         if self._enable_h_scroll and self._scrollbar_mode != ScrollbarMode.NEVER:
             self._h_scrollbar = Scrollbar(
-                orientation='horizontal',
-                mode=self._scrollbar_mode,
-                on_scroll=self._on_h_scrollbar_scroll
+                orientation="horizontal", mode=self._scrollbar_mode, on_scroll=self._on_h_scrollbar_scroll
             )
             self.add_child(self._h_scrollbar)
 
@@ -4230,6 +4240,3 @@ class VirtualTable(
         self.on(EventType.KEY_DOWN, self._handle_key_down)
 
     # ===== VTable 风格公开接口 =====
-
-
-

@@ -88,7 +88,7 @@ class Slider(Component):
         track_height: int = DEFAULT_TRACK_HEIGHT,
         thumb_size: int = DEFAULT_THUMB_SIZE,
         font_size: int = DEFAULT_FONT_SIZE,
-        **kwargs
+        **kwargs,
     ):
         """
         Args:
@@ -230,7 +230,7 @@ class Slider(Component):
         self.request_repaint()
 
     def _handle_mouse_down(self, event):
-        if not self.enabled or not hasattr(event, 'mouse') or not event.mouse:
+        if not self.enabled or not hasattr(event, "mouse") or not event.mouse:
             return
 
         abs_x, abs_y = self.get_absolute_position()
@@ -253,7 +253,7 @@ class Slider(Component):
     def _handle_mouse_move(self, event):
         if not self._dragging or not self.enabled:
             return
-        if not hasattr(event, 'mouse') or not event.mouse:
+        if not hasattr(event, "mouse") or not event.mouse:
             return
 
         abs_x, abs_y = self.get_absolute_position()
@@ -374,5 +374,4 @@ class Slider(Component):
         if not self.enabled and not self._dragging:
             return False
         abs_x, abs_y = self.get_absolute_position()
-        return (abs_x <= window_mouse_x < abs_x + self.width and
-                abs_y <= window_mouse_y < abs_y + self.height)
+        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height

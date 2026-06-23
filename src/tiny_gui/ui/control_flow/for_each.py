@@ -56,11 +56,12 @@ class ForEach(Component):
         self._render_fn = value
         self.request_layout()
 
-    def __init__(self,
-                 each=None,
-                 render: Callable[[Any], Component] = None,
-                 key: Callable[[Any], Any] = None,
-                 ):
+    def __init__(
+        self,
+        each=None,
+        render: Callable[[Any], Component] = None,
+        key: Callable[[Any], Any] = None,
+    ):
         """
         Args:
             each: 要渲染的列表数据（列表或 Signal/Computed getter）
@@ -92,7 +93,7 @@ class ForEach(Component):
             if (child := self._item_map.get(item_key)) is None:
                 child = self._render_fn(item)
                 child.parent = self
-                if self._is_mounted and hasattr(child, 'mount'):
+                if self._is_mounted and hasattr(child, "mount"):
                     child.mount()
 
             new_item_map[item_key] = child
@@ -105,7 +106,7 @@ class ForEach(Component):
 
         for key in removed_keys:
             child = self._item_map[key]
-            if hasattr(child, 'unmount'):
+            if hasattr(child, "unmount"):
                 child.unmount()
             if child in self._children:
                 self._children.remove(child)
@@ -122,7 +123,7 @@ class ForEach(Component):
 
     def unmount(self):
         for child in self._item_map.values():
-            if hasattr(child, 'unmount'):
+            if hasattr(child, "unmount"):
                 child.unmount()
 
         self._item_map.clear()
@@ -145,16 +146,15 @@ class ForEach(Component):
 
         for child in visible_children:
             child_constraints = BoxConstraints(
-                min_width=0,
-                max_width=constraints.max_width - 2 * self.padding,
-                min_height=0,
-                max_height=float('inf')
+                min_width=0, max_width=constraints.max_width - 2 * self.padding, min_height=0, max_height=float("inf")
             )
             child_width, child_height = child.layout(child_constraints)
 
-            if child_width == float('inf'):
-                child_width = int(constraints.max_width - 2 * self.padding) if constraints.max_width != float('inf') else 100
-            if child_height == float('inf'):
+            if child_width == float("inf"):
+                child_width = (
+                    int(constraints.max_width - 2 * self.padding) if constraints.max_width != float("inf") else 100
+                )
+            if child_height == float("inf"):
                 child_height = 100
 
             child_sizes.append((child_width, child_height))

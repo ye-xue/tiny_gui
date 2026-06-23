@@ -37,67 +37,67 @@ class Tag(Component):
 
     _TYPE_COLOR_MAP = {
         ComponentType.DEFAULT: {
-            'bg': DesignTokens.colors.bg_white,
-            'border': DesignTokens.colors.border_base,
-            'text': DesignTokens.colors.text_regular,
+            "bg": DesignTokens.colors.bg_white,
+            "border": DesignTokens.colors.border_base,
+            "text": DesignTokens.colors.text_regular,
         },
         ComponentType.PRIMARY: {
-            'bg': ColorTokens.BLUE_50,
-            'border': DesignTokens.colors.primary,
-            'text': DesignTokens.colors.primary,
+            "bg": ColorTokens.BLUE_50,
+            "border": DesignTokens.colors.primary,
+            "text": DesignTokens.colors.primary,
         },
         ComponentType.SUCCESS: {
-            'bg': DesignTokens.colors.success_bg,
-            'border': DesignTokens.colors.success,
-            'text': DesignTokens.colors.success,
+            "bg": DesignTokens.colors.success_bg,
+            "border": DesignTokens.colors.success,
+            "text": DesignTokens.colors.success,
         },
         ComponentType.WARNING: {
-            'bg': DesignTokens.colors.warning_bg,
-            'border': DesignTokens.colors.warning,
-            'text': DesignTokens.colors.warning,
+            "bg": DesignTokens.colors.warning_bg,
+            "border": DesignTokens.colors.warning,
+            "text": DesignTokens.colors.warning,
         },
         ComponentType.DANGER: {
-            'bg': DesignTokens.colors.danger_bg,
-            'border': DesignTokens.colors.danger,
-            'text': DesignTokens.colors.danger,
+            "bg": DesignTokens.colors.danger_bg,
+            "border": DesignTokens.colors.danger,
+            "text": DesignTokens.colors.danger,
         },
         ComponentType.INFO: {
-            'bg': DesignTokens.colors.info_bg,
-            'border': DesignTokens.colors.info,
-            'text': DesignTokens.colors.info,
+            "bg": DesignTokens.colors.info_bg,
+            "border": DesignTokens.colors.info,
+            "text": DesignTokens.colors.info,
         },
     }
 
     _TYPE_LIGHT_COLOR_MAP = {
         ComponentType.DEFAULT: {
-            'bg': DesignTokens.colors.bg_white,
-            'border': DesignTokens.colors.border_base,
-            'text': DesignTokens.colors.text_regular,
+            "bg": DesignTokens.colors.bg_white,
+            "border": DesignTokens.colors.border_base,
+            "text": DesignTokens.colors.text_regular,
         },
         ComponentType.PRIMARY: {
-            'bg': ColorTokens.BLUE_50,
-            'border': DesignTokens.colors.primary,
-            'text': DesignTokens.colors.primary,
+            "bg": ColorTokens.BLUE_50,
+            "border": DesignTokens.colors.primary,
+            "text": DesignTokens.colors.primary,
         },
         ComponentType.SUCCESS: {
-            'bg': DesignTokens.colors.success_bg,
-            'border': DesignTokens.colors.success,
-            'text': DesignTokens.colors.success,
+            "bg": DesignTokens.colors.success_bg,
+            "border": DesignTokens.colors.success,
+            "text": DesignTokens.colors.success,
         },
         ComponentType.WARNING: {
-            'bg': DesignTokens.colors.warning_bg,
-            'border': DesignTokens.colors.warning,
-            'text': DesignTokens.colors.warning,
+            "bg": DesignTokens.colors.warning_bg,
+            "border": DesignTokens.colors.warning,
+            "text": DesignTokens.colors.warning,
         },
         ComponentType.DANGER: {
-            'bg': DesignTokens.colors.danger_bg,
-            'border': DesignTokens.colors.danger,
-            'text': DesignTokens.colors.danger,
+            "bg": DesignTokens.colors.danger_bg,
+            "border": DesignTokens.colors.danger,
+            "text": DesignTokens.colors.danger,
         },
         ComponentType.INFO: {
-            'bg': DesignTokens.colors.info_bg,
-            'border': DesignTokens.colors.info,
-            'text': DesignTokens.colors.info,
+            "bg": DesignTokens.colors.info_bg,
+            "border": DesignTokens.colors.info,
+            "text": DesignTokens.colors.info,
         },
     }
 
@@ -149,7 +149,7 @@ class Tag(Component):
         padding_x: int = None,
         close_size: int = DEFAULT_CLOSE_SIZE,
         color: str = None,
-        **kwargs
+        **kwargs,
     ):
         """
         Args:
@@ -234,7 +234,7 @@ class Tag(Component):
         if self._color is not None:
             return self._color
         colors = self._get_colors()
-        return colors['text']
+        return colors["text"]
 
     @property
     def effective_height(self) -> int:
@@ -266,7 +266,7 @@ class Tag(Component):
         self.visible = False
 
     def _get_local_pos(self, event) -> Tuple[float, float]:
-        if hasattr(event, 'mouse') and event.mouse:
+        if hasattr(event, "mouse") and event.mouse:
             abs_x, abs_y = self.get_absolute_position()
             return (event.mouse.x - abs_x, event.mouse.y - abs_y)
         return (-1, -1)
@@ -305,7 +305,7 @@ class Tag(Component):
         font_size = self.effective_font_size
         padding_x = self.effective_padding_x
         char_count = len(self._text)
-        chinese_chars = sum(1 for c in self._text if '\u4e00' <= c <= '\u9fff')
+        chinese_chars = sum(1 for c in self._text if "\u4e00" <= c <= "\u9fff")
         other_chars = char_count - chinese_chars
         text_width = chinese_chars * font_size + other_chars * (font_size * 0.6)
         w = text_width + padding_x * 2
@@ -331,9 +331,9 @@ class Tag(Component):
 
     def render(self, context: IGraphicsContext):
         colors = self._get_colors()
-        bg_hex = colors['bg']
-        border_hex = colors['border']
-        text_hex = colors['text']
+        bg_hex = colors["bg"]
+        border_hex = colors["border"]
+        text_hex = colors["text"]
 
         font_size = self.effective_font_size
         padding_x = self.effective_padding_x
@@ -349,8 +349,11 @@ class Tag(Component):
 
         font = Font(size=font_size, weight=400)
         text_str = str(self._text)
-        text_width, text_height = context.measure_text(text_str, font) if hasattr(
-            context, 'measure_text') else (font_size * len(text_str), font_size)
+        text_width, text_height = (
+            context.measure_text(text_str, font)
+            if hasattr(context, "measure_text")
+            else (font_size * len(text_str), font_size)
+        )
 
         close_space = self._close_size + 4 if self._closable else 0
         available_width = self.width - padding_x * 2 - close_space
@@ -375,5 +378,4 @@ class Tag(Component):
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()
-        return (abs_x <= window_mouse_x < abs_x + self.width and
-                abs_y <= window_mouse_y < abs_y + self.height)
+        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height

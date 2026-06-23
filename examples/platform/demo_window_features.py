@@ -108,7 +108,9 @@ def demo_window_features():
                 ],
                 spacing=8,
             ),
-            Button(text="设置大小约束 (400,300)-(1000,700)", on_click=lambda: win.set_size_constraints(400, 300, 1000, 700)),
+            Button(
+                text="设置大小约束 (400,300)-(1000,700)", on_click=lambda: win.set_size_constraints(400, 300, 1000, 700)
+            ),
             Button(text="清除大小约束", on_click=lambda: win.clear_size_constraints()),
         ],
         spacing=8,

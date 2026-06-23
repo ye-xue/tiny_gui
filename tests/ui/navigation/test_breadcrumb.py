@@ -3,7 +3,6 @@ from tiny_gui.ui.navigation.breadcrumb import BreadcrumbItem
 
 
 class TestBreadcrumbItem:
-
     def test_default(self):
         item = BreadcrumbItem(text="首页")
         assert item.text == "首页"
@@ -15,7 +14,6 @@ class TestBreadcrumbItem:
 
 
 class TestBreadcrumb:
-
     def test_default(self):
         b = Breadcrumb()
         assert b.separator == "/"

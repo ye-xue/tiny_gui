@@ -12,26 +12,10 @@ def test_timer_with_priority():
 
     execution_order = []
 
-    timer_mgr.set_timer(
-        lambda: execution_order.append("LOW"),
-        interval_ms=10,
-        priority=TaskPriority.LOW
-    )
-    timer_mgr.set_timer(
-        lambda: execution_order.append("IMMEDIATE"),
-        interval_ms=10,
-        priority=TaskPriority.IMMEDIATE
-    )
-    timer_mgr.set_timer(
-        lambda: execution_order.append("NORMAL"),
-        interval_ms=10,
-        priority=TaskPriority.NORMAL
-    )
-    timer_mgr.set_timer(
-        lambda: execution_order.append("HIGH"),
-        interval_ms=10,
-        priority=TaskPriority.HIGH
-    )
+    timer_mgr.set_timer(lambda: execution_order.append("LOW"), interval_ms=10, priority=TaskPriority.LOW)
+    timer_mgr.set_timer(lambda: execution_order.append("IMMEDIATE"), interval_ms=10, priority=TaskPriority.IMMEDIATE)
+    timer_mgr.set_timer(lambda: execution_order.append("NORMAL"), interval_ms=10, priority=TaskPriority.NORMAL)
+    timer_mgr.set_timer(lambda: execution_order.append("HIGH"), interval_ms=10, priority=TaskPriority.HIGH)
 
     time.sleep(0.1)
     count = loop.process_events()
@@ -49,9 +33,7 @@ def test_interval_with_priority():
     execution_count = [0]
 
     timer_id = timer_mgr.set_interval(
-        lambda: execution_count.__setitem__(0, execution_count[0] + 1),
-        interval_ms=20,
-        priority=TaskPriority.HIGH
+        lambda: execution_count.__setitem__(0, execution_count[0] + 1), interval_ms=20, priority=TaskPriority.HIGH
     )
 
     for i in range(5):
@@ -73,10 +55,7 @@ def test_timer_without_priority():
 
     executed = [False]
 
-    timer_mgr.set_timer(
-        lambda: executed.__setitem__(0, True),
-        interval_ms=10
-    )
+    timer_mgr.set_timer(lambda: executed.__setitem__(0, True), interval_ms=10)
 
     time.sleep(0.05)
     count = loop.process_events()

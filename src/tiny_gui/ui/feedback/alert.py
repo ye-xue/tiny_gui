@@ -43,34 +43,34 @@ class Alert(Component):
 
     _TYPE_COLOR_MAP = {
         ComponentType.SUCCESS: {
-            'bg': DesignTokens.colors.success_bg,
-            'border': ColorTokens.SUCCESS_BORDER,
-            'title': DesignTokens.colors.success,
-            'icon': CheckCircle,
+            "bg": DesignTokens.colors.success_bg,
+            "border": ColorTokens.SUCCESS_BORDER,
+            "title": DesignTokens.colors.success,
+            "icon": CheckCircle,
         },
         ComponentType.WARNING: {
-            'bg': DesignTokens.colors.warning_bg,
-            'border': ColorTokens.WARNING_BORDER,
-            'title': DesignTokens.colors.warning,
-            'icon': ExclamationCircle,
+            "bg": DesignTokens.colors.warning_bg,
+            "border": ColorTokens.WARNING_BORDER,
+            "title": DesignTokens.colors.warning,
+            "icon": ExclamationCircle,
         },
         ComponentType.DANGER: {
-            'bg': DesignTokens.colors.danger_bg,
-            'border': ColorTokens.DANGER_BORDER,
-            'title': DesignTokens.colors.danger,
-            'icon': CloseCircle,
+            "bg": DesignTokens.colors.danger_bg,
+            "border": ColorTokens.DANGER_BORDER,
+            "title": DesignTokens.colors.danger,
+            "icon": CloseCircle,
         },
         ComponentType.INFO: {
-            'bg': DesignTokens.colors.info_bg,
-            'border': ColorTokens.INFO_BORDER,
-            'title': DesignTokens.colors.info,
-            'icon': InfoCircle,
+            "bg": DesignTokens.colors.info_bg,
+            "border": ColorTokens.INFO_BORDER,
+            "title": DesignTokens.colors.info,
+            "icon": InfoCircle,
         },
         ComponentType.DEFAULT: {
-            'bg': DesignTokens.colors.info_bg,
-            'border': ColorTokens.INFO_BORDER,
-            'title': DesignTokens.colors.info,
-            'icon': InfoCircle,
+            "bg": DesignTokens.colors.info_bg,
+            "border": ColorTokens.INFO_BORDER,
+            "title": DesignTokens.colors.info,
+            "icon": InfoCircle,
         },
     }
 
@@ -155,7 +155,7 @@ class Alert(Component):
         center: bool = False,
         on_close: Callable = None,
         color: str = None,
-        **kwargs
+        **kwargs,
     ):
         """
         Args:
@@ -186,8 +186,8 @@ class Alert(Component):
         colors = self._TYPE_COLOR_MAP.get(self._type, self._TYPE_COLOR_MAP[ComponentType.DEFAULT])
         if self._color is not None:
             colors = dict(colors)
-            colors['title'] = self._color
-            colors['icon'] = self._TYPE_COLOR_MAP.get(self._type, self._TYPE_COLOR_MAP[ComponentType.DEFAULT])['icon']
+            colors["title"] = self._color
+            colors["icon"] = self._TYPE_COLOR_MAP.get(self._type, self._TYPE_COLOR_MAP[ComponentType.DEFAULT])["icon"]
         return colors
 
     @property
@@ -195,7 +195,7 @@ class Alert(Component):
         if self._color is not None:
             return self._color
         colors = self._TYPE_COLOR_MAP.get(self._type, self._TYPE_COLOR_MAP[ComponentType.DEFAULT])
-        return colors['title']
+        return colors["title"]
 
     def _handle_close(self):
         self.visible = False
@@ -208,9 +208,9 @@ class Alert(Component):
         row_children = []
 
         if self._show_icon:
-            icon_fn = colors['icon']
+            icon_fn = colors["icon"]
             icon_size = DesignTokens.typography.FONT_SIZE_BASE
-            icon = icon_fn(size=icon_size, color=colors['title'])
+            icon = icon_fn(size=icon_size, color=colors["title"])
             row_children.append(icon)
             row_children.append(SizedBox(width=12))
 
@@ -238,8 +238,7 @@ class Alert(Component):
         row_children.append(Expanded(child=content_column))
 
         if self._closable:
-            close_btn = Close(size=14, color=DesignTokens.colors.text_secondary,
-                              on_click=self._handle_close)
+            close_btn = Close(size=14, color=DesignTokens.colors.text_secondary, on_click=self._handle_close)
             row_children.append(SizedBox(width=8))
             row_children.append(close_btn)
 
@@ -254,8 +253,8 @@ class Alert(Component):
         self._root = Container(
             child=content_row,
             padding=12,
-            color=colors['bg'],
-            border_color=colors['border'],
+            color=colors["bg"],
+            border_color=colors["border"],
             border_width=1,
             border_radius=DesignTokens.border_radius.RADIUS_SM,
         )
@@ -298,12 +297,11 @@ class Alert(Component):
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()
-        return (abs_x <= window_mouse_x < abs_x + self.width and
-                abs_y <= window_mouse_y < abs_y + self.height)
+        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height
 
     @property
     def is_mounted(self) -> bool:
-        return getattr(self, '_is_mounted', False)
+        return getattr(self, "_is_mounted", False)
 
     @is_mounted.setter
     def is_mounted(self, value: bool):

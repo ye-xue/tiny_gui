@@ -36,6 +36,7 @@ from .logger import logger
 
 class AnimationFrame:
     """动画帧数据"""
+
     def __init__(self, timestamp: float, delta_time: float):
         self.timestamp = timestamp
         self.delta_time = delta_time
@@ -106,7 +107,7 @@ class AnimationManager:
             return
         self._is_running = True
         self._last_frame_time = time.perf_counter()
-        if hasattr(self._window, 'request_repaint'):
+        if hasattr(self._window, "request_repaint"):
             self._window.request_repaint()
 
     def stop(self):
@@ -126,10 +127,7 @@ class AnimationManager:
         try:
             anim_start = time.perf_counter()
             applied_delta = min(delta_time, self._MAX_DELTA)
-            frame = AnimationFrame(
-                timestamp=time.perf_counter(),
-                delta_time=applied_delta
-            )
+            frame = AnimationFrame(timestamp=time.perf_counter(), delta_time=applied_delta)
             active = [a for a in self._animatables if a.is_animation_active()]
             for animatable in active:
                 try:
@@ -138,7 +136,7 @@ class AnimationManager:
                     logger.error("[AnimationManager] Error updating animation: %s", e)
             self._animatables = [a for a in self._animatables if a.is_animation_active()]
             anim_time = (time.perf_counter() - anim_start) * 1000
-            if self._window and hasattr(self._window, 'perf_stats'):
+            if self._window and hasattr(self._window, "perf_stats"):
                 self._window.perf_stats.record_animation_frame(anim_time, len(active))
             if not self._animatables:
                 self.stop()
@@ -222,31 +220,29 @@ class CubicBezierCurve(Curve):
         return self._sample_curve_y((low + high) / 2)
 
     def _sample_curve_x(self, t: float) -> float:
-        return ((1 - t) ** 3 * 0 +
-                3 * (1 - t) ** 2 * t * self._x1 +
-                3 * (1 - t) * t ** 2 * self._x2 +
-                t ** 3 * 1)
+        return (1 - t) ** 3 * 0 + 3 * (1 - t) ** 2 * t * self._x1 + 3 * (1 - t) * t**2 * self._x2 + t**3 * 1
 
     def _sample_curve_y(self, t: float) -> float:
-        return ((1 - t) ** 3 * 0 +
-                3 * (1 - t) ** 2 * t * self._y1 +
-                3 * (1 - t) * t ** 2 * self._y2 +
-                t ** 3 * 1)
+        return (1 - t) ** 3 * 0 + 3 * (1 - t) ** 2 * t * self._y1 + 3 * (1 - t) * t**2 * self._y2 + t**3 * 1
 
 
-Curves = type('Curves', (), {
-    'linear': LinearCurve(),
-    'ease_in': EaseInCurve(),
-    'ease_out': EaseOutCurve(),
-    'ease_in_out': EaseInOutCurve(),
-    'ease': CubicBezierCurve(0.25, 0.1, 0.25, 1.0),
-    'ease_in_cubic': CubicBezierCurve(0.55, 0.055, 0.675, 0.19),
-    'ease_out_cubic': CubicBezierCurve(0.215, 0.61, 0.355, 1.0),
-    'ease_in_out_cubic': CubicBezierCurve(0.645, 0.045, 0.355, 1.0),
-    'fast_out_slow_in': CubicBezierCurve(0.4, 0.0, 0.2, 1.0),
-    'decelerate': CubicBezierCurve(0.0, 0.0, 0.2, 1.0),
-    'accelerate': CubicBezierCurve(0.4, 0.0, 1.0, 1.0),
-})
+Curves = type(
+    "Curves",
+    (),
+    {
+        "linear": LinearCurve(),
+        "ease_in": EaseInCurve(),
+        "ease_out": EaseOutCurve(),
+        "ease_in_out": EaseInOutCurve(),
+        "ease": CubicBezierCurve(0.25, 0.1, 0.25, 1.0),
+        "ease_in_cubic": CubicBezierCurve(0.55, 0.055, 0.675, 0.19),
+        "ease_out_cubic": CubicBezierCurve(0.215, 0.61, 0.355, 1.0),
+        "ease_in_out_cubic": CubicBezierCurve(0.645, 0.045, 0.355, 1.0),
+        "fast_out_slow_in": CubicBezierCurve(0.4, 0.0, 0.2, 1.0),
+        "decelerate": CubicBezierCurve(0.0, 0.0, 0.2, 1.0),
+        "accelerate": CubicBezierCurve(0.4, 0.0, 1.0, 1.0),
+    },
+)
 
 
 # ==================== 补间动画 (Tween) ====================
@@ -273,7 +269,7 @@ class Tween:
         t = max(0, min(1, t))
         return self.begin + (self.end - self.begin) * t
 
-    def animate(self, parent: 'AnimationController') -> 'Animation':
+    def animate(self, parent: "AnimationController") -> "Animation":
         return Animation(self, parent)
 
 
@@ -284,6 +280,7 @@ class ColorTween(Tween):
     def _parse_color(c):
         """解析颜色为 RGB 元组，委托 Color.from_hex 统一处理。"""
         from .graphics import Color
+
         return Color.from_hex(c).to_rgb()
 
     def lerp(self, t: float):
@@ -529,7 +526,7 @@ class Animation:
 
     @property
     def is_completed(self) -> bool:
-        if hasattr(self._parent, 'is_completed'):
+        if hasattr(self._parent, "is_completed"):
             return self._parent.is_completed
         return False
 
@@ -592,14 +589,14 @@ class AnimationGroup(Animatable):
         self._active = False
         self._completed = True
         for a in self._animations:
-            if hasattr(a, 'stop'):
+            if hasattr(a, "stop"):
                 a.stop()
 
     def reset(self):
         self._active = False
         self._completed = False
         for a in self._animations:
-            if hasattr(a, 'reset'):
+            if hasattr(a, "reset"):
                 a.reset()
 
 
@@ -616,9 +613,9 @@ class ParallelAnimationGroup(AnimationGroup):
         self._active = True
         self._completed = False
         for a in self._animations:
-            if hasattr(a, 'forward'):
+            if hasattr(a, "forward"):
                 a.forward()
-            elif hasattr(a, 'start'):
+            elif hasattr(a, "start"):
                 a.start()
 
     def on_animation_frame(self, frame: AnimationFrame):
@@ -657,9 +654,9 @@ class SequentialAnimationGroup(AnimationGroup):
     def _start_current(self):
         if self._current_index < len(self._animations):
             a = self._animations[self._current_index]
-            if hasattr(a, 'forward'):
+            if hasattr(a, "forward"):
                 a.forward()
-            elif hasattr(a, 'start'):
+            elif hasattr(a, "start"):
                 a.start()
 
     def on_animation_frame(self, frame: AnimationFrame):
@@ -760,7 +757,7 @@ class TweenSequence:
         # 浮点精度兜底
         return self._items[-1][0].end
 
-    def animate(self, parent) -> 'Animation':
+    def animate(self, parent) -> "Animation":
         """绑定到动画源，返回 Animation 实例"""
         return Animation(self, parent)
 
@@ -793,5 +790,5 @@ class FlippedTweenSequence:
     def lerp(self, t: float):
         return TweenSequence(self._items).lerp(1.0 - t)
 
-    def animate(self, parent) -> 'Animation':
+    def animate(self, parent) -> "Animation":
         return Animation(self, parent)

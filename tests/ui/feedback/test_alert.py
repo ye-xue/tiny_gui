@@ -3,7 +3,6 @@ from tiny_gui.ui.enums import ComponentType
 
 
 class TestAlert:
-
     def test_default(self):
         a = Alert()
         assert a.title == ""

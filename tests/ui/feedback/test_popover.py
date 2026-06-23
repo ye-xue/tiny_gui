@@ -2,7 +2,6 @@ from tiny_gui.ui import Component, BoxConstraints, Popover, Button
 
 
 class TestPopover:
-
     def test_default(self):
         p = Popover()
         assert p.content == ""

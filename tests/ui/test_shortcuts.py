@@ -45,10 +45,25 @@ class _MockKeyEvent(KeyEventType):
     @staticmethod
     def _name_to_code(name):
         mapping = {
-            'S': 83, 's': 83, 'O': 79, 'o': 79, 'C': 67, 'c': 67,
-            'X': 88, 'x': 88, 'A': 65, 'a': 65, 'F': 70, 'f': 70,
-            'F1': 112, 'Delete': 46, 'Escape': 27, 'Enter': 13,
-            'Tab': 9, 'Space': 32, 'Backspace': 8,
+            "S": 83,
+            "s": 83,
+            "O": 79,
+            "o": 79,
+            "C": 67,
+            "c": 67,
+            "X": 88,
+            "x": 88,
+            "A": 65,
+            "a": 65,
+            "F": 70,
+            "f": 70,
+            "F1": 112,
+            "Delete": 46,
+            "Escape": 27,
+            "Enter": 13,
+            "Tab": 9,
+            "Space": 32,
+            "Backspace": 8,
         }
         # 数字键
         if name and len(name) == 1 and name.isdigit():
@@ -60,7 +75,6 @@ class _MockKeyEvent(KeyEventType):
 
 
 class TestShortcut:
-
     def test_structured_constructor(self):
         sc = Shortcut(ctrl=True, key="S")
         assert sc.ctrl is True
@@ -221,7 +235,6 @@ class TestShortcut:
 
 
 class TestShortcutsComponent:
-
     def test_default_state(self):
         s = Shortcuts()
         assert s._shortcuts == {}
@@ -250,8 +263,7 @@ class TestShortcutsComponent:
     def test_layout_passthrough(self):
         child = _MockChild(150, 80)
         s = Shortcuts(child=child)
-        constraints = BoxConstraints(min_width=0, max_width=300,
-                                      min_height=0, max_height=300)
+        constraints = BoxConstraints(min_width=0, max_width=300, min_height=0, max_height=300)
         s.layout(constraints)
         assert child.width == 150
         assert child.height == 80
@@ -348,7 +360,6 @@ class TestShortcutsComponent:
 
 
 class TestActionsComponent:
-
     def test_default_state(self):
         a = Actions()
         assert a._actions == {}
@@ -379,16 +390,14 @@ class TestActionsComponent:
     def test_layout_passthrough(self):
         child = _MockChild(120, 60)
         a = Actions(child=child)
-        constraints = BoxConstraints(min_width=0, max_width=400,
-                                      min_height=0, max_height=400)
+        constraints = BoxConstraints(min_width=0, max_width=400, min_height=0, max_height=400)
         a.layout(constraints)
         assert child.width == 120
         assert child.height == 60
 
 
 class _MockMouseData:
-    def __init__(self, button="left", ctrl=False, shift=False,
-                 wheel_delta=0, wheel_delta_horizontal=0):
+    def __init__(self, button="left", ctrl=False, shift=False, wheel_delta=0, wheel_delta_horizontal=0):
         self.button = button
         self.ctrl = ctrl
         self.shift = shift
@@ -397,10 +406,8 @@ class _MockMouseData:
 
 
 class _MockMouseEvent(MouseEventType):
-    def __init__(self, event_type=EventType.MOUSE_CLICK, button="left",
-                 ctrl=False, shift=False, wheel_delta=0):
-        mouse_data = MouseEvent(x=0, y=0, button=button, ctrl=ctrl, shift=shift,
-                                wheel_delta=wheel_delta)
+    def __init__(self, event_type=EventType.MOUSE_CLICK, button="left", ctrl=False, shift=False, wheel_delta=0):
+        mouse_data = MouseEvent(x=0, y=0, button=button, ctrl=ctrl, shift=shift, wheel_delta=wheel_delta)
         super().__init__(event_type, mouse_data)
         self._stopped = False
 
@@ -409,7 +416,6 @@ class _MockMouseEvent(MouseEventType):
 
 
 class TestShortcutMouse:
-
     def test_mouse_structured_constructor(self):
         sc = Shortcut(mouse="middle")
         assert sc.mouse == "middle"
@@ -574,7 +580,6 @@ class TestShortcutMouse:
 
 
 class TestShortcutsWithMouse:
-
     def test_mouse_click_triggers_action(self):
         actions_called = []
         child = _MockChild()

@@ -16,6 +16,7 @@ from ...theme import DesignTokens
 @dataclass
 class TabItem:
     """选项卡项"""
+
     label: str
     child: Component = None
     disabled: bool = False
@@ -24,9 +25,16 @@ class TabItem:
 class _TabTitle(Component):
     """Tab 标题组件 - 直接处理点击事件"""
 
-    def __init__(self, label: str, idx: int, tabs_ref: 'Tabs',
-                 disabled: bool = False, is_active: bool = False,
-                 font_size: int = 14, **kwargs):
+    def __init__(
+        self,
+        label: str,
+        idx: int,
+        tabs_ref: "Tabs",
+        disabled: bool = False,
+        is_active: bool = False,
+        font_size: int = 14,
+        **kwargs,
+    ):
         self._label = label
         self._idx = idx
         self._tabs_ref = tabs_ref
@@ -40,7 +48,7 @@ class _TabTitle(Component):
 
         # 设置光标
         if not disabled:
-            self.cursor = 'hand'
+            self.cursor = "hand"
 
     def _handle_click(self):
         if not self._disabled:
@@ -57,8 +65,8 @@ class _TabTitle(Component):
         return (max(w, 40), h)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        self.width = constraints.max_width if constraints.max_width != float('inf') else 100
-        self.height = constraints.max_height if constraints.max_height != float('inf') else 40
+        self.width = constraints.max_width if constraints.max_width != float("inf") else 100
+        self.height = constraints.max_height if constraints.max_height != float("inf") else 40
         self._tab_width = self.width
         return (self.width, self.height)
 
@@ -92,6 +100,7 @@ class _TabTitle(Component):
         text_y = self.y + (content_height - text_h) / 2
 
         from ...core import Font
+
         font = Font(size=self._font_size, weight=700 if self._is_active else 400)
         context.draw_text(
             self._label,
@@ -187,7 +196,7 @@ class Tabs(Component):
         tab_height: int = DEFAULT_TAB_HEIGHT,
         font_size: int = DEFAULT_FONT_SIZE,
         indicator_height: int = DEFAULT_INDICATOR_HEIGHT,
-        **kwargs
+        **kwargs,
     ):
         """
         Args:
@@ -242,7 +251,7 @@ class Tabs(Component):
 
         # 创建新的 tab titles
         for i, item in enumerate(self._items):
-            is_active = (i == self._active_index)
+            is_active = i == self._active_index
             title = _TabTitle(
                 label=item.label,
                 idx=i,
@@ -258,13 +267,13 @@ class Tabs(Component):
     def _update_child_visibility(self):
         for i, item in enumerate(self._items):
             if item.child:
-                item.child.visible = (i == self._active_index)
+                item.child.visible = i == self._active_index
 
     def get_preferred_size(self) -> Tuple[float, float]:
         return (300, self._tab_height + 100)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        self.width = constraints.max_width if constraints.max_width != float('inf') else max(constraints.min_width, 300)
+        self.width = constraints.max_width if constraints.max_width != float("inf") else max(constraints.min_width, 300)
 
         # 布局内容区域
         content_height = 0
@@ -282,7 +291,7 @@ class Tabs(Component):
                 content_height = child_h
 
         self.height = self._tab_height + max(content_height, 50)
-        if constraints.max_height != float('inf'):
+        if constraints.max_height != float("inf"):
             self.height = min(self.height, constraints.max_height)
         if constraints.min_height > self.height:
             self.height = constraints.min_height
@@ -312,9 +321,12 @@ class Tabs(Component):
         # 渲染底部横线
         border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
         context.draw_line(
-            self.x, self.y + self._tab_height,
-            self.x + self.width, self.y + self._tab_height,
-            Color.from_tuple(border_rgb), 1,
+            self.x,
+            self.y + self._tab_height,
+            self.x + self.width,
+            self.y + self._tab_height,
+            Color.from_tuple(border_rgb),
+            1,
         )
 
         # 渲染指示条
@@ -334,7 +346,7 @@ class Tabs(Component):
 
     def find_component_at(self, x, y):
         """tab bar 区域查找 _TabTitle，内容区域查找 active child
-        
+
         使用绝对坐标进行计算，避免滚动偏移导致的坐标错误。
         """
         # 先检查是否在组件内

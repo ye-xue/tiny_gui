@@ -81,7 +81,7 @@ class RadioGroup(Column):
     def _sync_children(self):
         for child in self._children:
             if isinstance(child, Radio):
-                child.checked = (child._value == self._group_value)
+                child.checked = child._value == self._group_value
 
     def _on_radio_select(self, radio_value):
         """由子 Radio 点击时调用"""
@@ -91,13 +91,13 @@ class RadioGroup(Column):
         super().add_child(child)
         if isinstance(child, Radio):
             if self._group_value is not None:
-                child.checked = (child._value == self._group_value)
+                child.checked = child._value == self._group_value
 
     def insert_child(self, index: int, child):
         super().insert_child(index, child)
         if isinstance(child, Radio):
             if self._group_value is not None:
-                child.checked = (child._value == self._group_value)
+                child.checked = child._value == self._group_value
 
 
 class Radio(Component):
@@ -163,7 +163,7 @@ class Radio(Component):
         color: str = None,
         dot_size: int = None,
         font_size: int = None,
-        **kwargs
+        **kwargs,
     ):
         """
         Args:
@@ -284,7 +284,7 @@ class Radio(Component):
         w = dot
         if self._label:
             char_count = len(self._label)
-            chinese_chars = sum(1 for c in self._label if '\u4e00' <= c <= '\u9fff')
+            chinese_chars = sum(1 for c in self._label if "\u4e00" <= c <= "\u9fff")
             other_chars = char_count - chinese_chars
             label_width = chinese_chars * fs + other_chars * (fs * 0.6) + 8
             w += DesignTokens.spacing.SPACING_2 + label_width
@@ -345,7 +345,7 @@ class Radio(Component):
             label_x = self.x + dot + DesignTokens.spacing.SPACING_2
             font = Font(size=fs, weight=400)
 
-            if hasattr(context, 'measure_text'):
+            if hasattr(context, "measure_text"):
                 text_width, text_height = context.measure_text(self._label, font)
             else:
                 text_width = self.width - dot - DesignTokens.spacing.SPACING_2
@@ -367,5 +367,4 @@ class Radio(Component):
         if not self.enabled:
             return False
         abs_x, abs_y = self.get_absolute_position()
-        return (abs_x <= window_mouse_x < abs_x + self.width and
-                abs_y <= window_mouse_y < abs_y + self.height)
+        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height

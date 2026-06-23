@@ -4,7 +4,6 @@ from tiny_gui.ui.enums import ComponentType
 
 
 class TestTimelineItem:
-
     def test_default(self):
         item = TimelineItem(title="事件")
         assert item.title == "事件"
@@ -26,7 +25,6 @@ class TestTimelineItem:
 
 
 class TestTimeline:
-
     def test_default(self):
         t = Timeline()
         assert t.show_timestamp is True

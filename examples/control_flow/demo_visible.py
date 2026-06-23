@@ -12,6 +12,7 @@ Visible 组件类似 Vue 的 v-show，通过 visible 属性控制子组件的显
   5. 运行时切换静态/响应式值 - when 属性支持动态切换
   6. Show vs Visible 选择指南
 """
+
 from tiny_gui.ui.control_flow import Visible, Show
 from tiny_gui.ui import Window, Column, Row, Text, Button, SizedBox, Divider, ListView
 from tiny_gui.core import create_signal, create_computed
@@ -42,17 +43,11 @@ def create_demo_window():
     btn_counter = create_computed(lambda: "隐藏 Show" if counter() > 0 else "显示 Show")
     counter_gt0 = create_computed(lambda: counter() > 0)
 
-    visible_counter_text = create_computed(
-        lambda: f"Visible 计数器: {visible_counter()} (隐藏后恢复仍保留)"
-    )
-    show_counter_text = create_computed(
-        lambda: f"Show 计数器: {show_counter()} (隐藏后重建会重置)"
-    )
+    visible_counter_text = create_computed(lambda: f"Visible 计数器: {visible_counter()} (隐藏后恢复仍保留)")
+    show_counter_text = create_computed(lambda: f"Show 计数器: {show_counter()} (隐藏后重建会重置)")
 
     btn_panel = create_computed(lambda: "隐藏面板" if panel_visible() else "显示面板")
-    btn_toggle_reactive = create_computed(
-        lambda: "切换为静态值" if use_reactive() else "切换为响应式值"
-    )
+    btn_toggle_reactive = create_computed(lambda: "切换为静态值" if use_reactive() else "切换为响应式值")
 
     # 运行时切换演示用的 Visible 组件，需在按钮回调中引用
     runtime_visible = Visible(
@@ -74,7 +69,6 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="类似 Vue 的 v-show，隐藏而非销毁，保留组件状态", type="info", font_size=14),
             SizedBox(height=30),
-
             Text(text="1  基础可见性控制", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="通过按钮切换 Visible 的 when 条件", type="info", font_size=12),
@@ -99,7 +93,6 @@ def create_demo_window():
                 child=Text(text="这段文字由 Visible 控制，隐藏时仍然存在", type="success", font_size=16),
             ),
             SizedBox(height=30),
-
             Text(text="2  保留组件状态 (与 Show 对比)", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="Visible 隐藏时保留状态，Show 隐藏时销毁状态", type="info", font_size=12),
@@ -145,7 +138,6 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="提示：先增加计数，再隐藏，再显示，观察计数是否保留", type="info", font_size=12),
             SizedBox(height=30),
-
             Text(text="3  多个子组件", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="Visible 可以同时控制多个子组件的可见性", type="info", font_size=12),
@@ -163,10 +155,9 @@ def create_demo_window():
                     Text(text="面板内容 - 第二行", type="success", font_size=16),
                     SizedBox(height=5),
                     Text(text="面板内容 - 第三行", type="warning", font_size=16),
-                ]
+                ],
             ),
             SizedBox(height=30),
-
             Text(text="4  频繁切换场景", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="Visible 适合频繁切换的场景，因为不需要重建组件", type="info", font_size=12),
@@ -184,7 +175,6 @@ def create_demo_window():
                 child=Text(text="这是一个提示信息，频繁显示/隐藏建议使用 Visible", type="warning", font_size=16),
             ),
             SizedBox(height=30),
-
             Text(text="5  运行时切换静态/响应式值", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="when 属性支持运行时在静态值与响应式值之间切换", type="info", font_size=12),
@@ -208,7 +198,6 @@ def create_demo_window():
             SizedBox(height=10),
             runtime_visible,
             SizedBox(height=30),
-
             Text(text="6  Show vs Visible 选择指南", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="Show (v-if): 条件为 false 时销毁组件，适合条件很少变化的场景", type="info", font_size=14),
@@ -228,7 +217,7 @@ def create_demo_window():
         height=1000,
         children=[
             ListView(padding=20, child=content),
-        ]
+        ],
     )
     return window
 

@@ -90,7 +90,7 @@ class Show(Component):
 
             self._rebind_reactive_props(child, template)
 
-            if self._is_mounted and hasattr(child, 'mount'):
+            if self._is_mounted and hasattr(child, "mount"):
                 child.mount()
 
             self._current_children.append(child)
@@ -103,7 +103,7 @@ class Show(Component):
             if i < len(template._children):
                 self._rebind_reactive_props(sub_child, template._children[i])
 
-        getter_map = getattr(template, '_reactive_getter_map', {})
+        getter_map = getattr(template, "_reactive_getter_map", {})
         if not getter_map:
             return
 
@@ -115,7 +115,7 @@ class Show(Component):
 
     def _destroy_children(self):
         for child in self._current_children:
-            if hasattr(child, 'unmount'):
+            if hasattr(child, "unmount"):
                 child.unmount()
             if child in self._children:
                 self._children.remove(child)
@@ -151,13 +151,15 @@ class Show(Component):
                     min_width=0,
                     max_width=constraints.max_width - 2 * self.padding,
                     min_height=0,
-                    max_height=float('inf')
+                    max_height=float("inf"),
                 )
                 child_width, child_height = child.layout(child_constraints)
 
-                if child_width == float('inf'):
-                    child_width = int(constraints.max_width - 2 * self.padding) if constraints.max_width != float('inf') else 100
-                if child_height == float('inf'):
+                if child_width == float("inf"):
+                    child_width = (
+                        int(constraints.max_width - 2 * self.padding) if constraints.max_width != float("inf") else 100
+                    )
+                if child_height == float("inf"):
                     child_height = 100
 
                 child_sizes.append((child_width, child_height))

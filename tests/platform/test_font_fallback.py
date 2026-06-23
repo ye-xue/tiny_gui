@@ -36,7 +36,6 @@ requires_windows = pytest.mark.skipif(
 
 
 class TestFontDataclass:
-
     def test_default_fallback_families_empty(self):
         font = Font()
         assert font.fallback_families == ()
@@ -79,7 +78,6 @@ class TestFontDataclass:
 
 
 class TestDefaultFallbackFamilies:
-
     def test_not_empty(self):
         assert len(DEFAULT_FALLBACK_FAMILIES) > 0
 
@@ -100,12 +98,12 @@ class TestDefaultFallbackFamilies:
 
     def test_from_main_package(self):
         from tiny_gui import DEFAULT_FALLBACK_FAMILIES as df
+
         assert df == DEFAULT_FALLBACK_FAMILIES
 
 
 @requires_windows
 class TestGetFallbackChain:
-
     def test_returns_default_when_empty(self):
         font = Font(family="Arial")
         chain = _get_fallback_chain(font)
@@ -127,13 +125,12 @@ class TestGetFallbackChain:
 
 @requires_windows
 class TestFontHasGlyph:
-
     def test_ascii_char_present(self):
         assert _font_has_glyph("Consolas", "A") is True
         assert _font_has_glyph("Microsoft YaHei", "A") is True
 
     def test_cjk_char_in_cjk_font(self):
-        assert _font_has_glyph("Microsoft YaHei", u"\u4e2d") is True
+        assert _font_has_glyph("Microsoft YaHei", "\u4e2d") is True
 
     def test_empty_char_returns_false(self):
         assert _font_has_glyph("Consolas", "") is False
@@ -168,7 +165,6 @@ class TestFontHasGlyph:
 
 @requires_windows
 class TestSplitTextByFont:
-
     def test_empty_text_returns_empty(self):
         font = Font(family="Consolas")
         result = _split_text_by_font("", font)
@@ -183,7 +179,7 @@ class TestSplitTextByFont:
 
     def test_pure_cjk_with_cjk_font(self):
         font = Font(family="Microsoft YaHei")
-        result = _split_text_by_font(u"\u4f60\u597d\u4e16\u754c", font)
+        result = _split_text_by_font("\u4f60\u597d\u4e16\u754c", font)
         assert len(result) == 1
         assert result[0][0] == "Microsoft YaHei"
 
@@ -195,7 +191,7 @@ class TestSplitTextByFont:
 
     def test_all_segments_concatenate_to_original(self):
         font = Font(family="Consolas")
-        text = u"Hello\u4f60\u597dWorld\u4e16\u754c123"
+        text = "Hello\u4f60\u597dWorld\u4e16\u754c123"
         result = _split_text_by_font(text, font)
         reconstructed = "".join(seg[1] for seg in result)
         assert reconstructed == text
@@ -230,6 +226,7 @@ class TestSplitTextByFont:
 @pytest.fixture(scope="module")
 def _d2d_renderer():
     from tiny_gui.platform.d2d_renderer import D2DRenderer, DIRECT2D_AVAILABLE
+
     if not DIRECT2D_AVAILABLE:
         pytest.skip("Direct2D 不可用")
     renderer = D2DRenderer()
@@ -239,7 +236,6 @@ def _d2d_renderer():
 
 @requires_windows
 class TestD2DMeasureText:
-
     def test_measure_ascii_text(self, _d2d_renderer):
         font = Font(family="Consolas", size=14)
         w, h = _d2d_renderer.measure_text("Hello", font)
@@ -254,7 +250,7 @@ class TestD2DMeasureText:
 
     def test_measure_mixed_text(self, _d2d_renderer):
         font = Font(family="Consolas", size=14)
-        w, h = _d2d_renderer.measure_text(u"Hello\u4f60\u597dWorld", font)
+        w, h = _d2d_renderer.measure_text("Hello\u4f60\u597dWorld", font)
         assert w > 0
         assert h > 0
 
@@ -265,9 +261,8 @@ class TestD2DMeasureText:
         assert w_double > w_single
 
     def test_measure_with_fallback_font(self, _d2d_renderer):
-        font = Font(family="Consolas", size=14,
-                     fallback_families=("Microsoft YaHei",))
-        w, h = _d2d_renderer.measure_text(u"Hello\u4f60\u597d", font)
+        font = Font(family="Consolas", size=14, fallback_families=("Microsoft YaHei",))
+        w, h = _d2d_renderer.measure_text("Hello\u4f60\u597d", font)
         assert w > 0
         assert h > 0
 
@@ -280,7 +275,6 @@ class TestD2DMeasureText:
 
 @requires_windows
 class TestEdgeCases:
-
     def test_very_long_text_measure(self, _d2d_renderer):
         font = Font(family="Consolas", size=14)
         long_text = "A" * 1000
@@ -290,7 +284,7 @@ class TestEdgeCases:
 
     def test_unicode_special_chars(self):
         font = Font(family="Consolas")
-        text = u"\u00A9\u00AE\u2122\u00B0\u00B1\u00BD"
+        text = "\u00a9\u00ae\u2122\u00b0\u00b1\u00bd"
         result = _split_text_by_font(text, font)
         reconstructed = "".join(seg[1] for seg in result)
         assert reconstructed == text
@@ -323,7 +317,6 @@ class TestEdgeCases:
 
 @requires_windows
 class TestCacheCleanup:
-
     def test_glyph_cache_can_be_cleared(self):
         _glyph_cache.clear()
         _font_has_glyph("Consolas", "A")

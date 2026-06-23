@@ -2,7 +2,6 @@ from tiny_gui.ui import Component, BoxConstraints, Modal, Text
 
 
 class TestModal:
-
     def test_default(self):
         m = Modal()
         assert m.visible is False

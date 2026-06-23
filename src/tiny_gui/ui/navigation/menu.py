@@ -22,10 +22,10 @@ class MenuItem:
         key: str,
         label: str,
         icon: str = "",
-        children: List['MenuItem'] = None,
+        children: List["MenuItem"] = None,
         disabled: bool = False,
         divided: bool = False,
-        **extra
+        **extra,
     ):
         self.key = key
         self.label = label
@@ -37,9 +37,16 @@ class MenuItem:
         self.extra = extra
 
     @classmethod
-    def from_dict(cls, data: dict, key_field: str = "key", label_field: str = "label",
-                  icon_field: str = "icon", children_field: str = "children",
-                  disabled_field: str = "disabled", divided_field: str = "divided") -> 'MenuItem':
+    def from_dict(
+        cls,
+        data: dict,
+        key_field: str = "key",
+        label_field: str = "label",
+        icon_field: str = "icon",
+        children_field: str = "children",
+        disabled_field: str = "disabled",
+        divided_field: str = "divided",
+    ) -> "MenuItem":
         known_fields = {key_field, label_field, icon_field, children_field, disabled_field, divided_field}
         extra = {k: v for k, v in data.items() if k not in known_fields}
 
@@ -47,14 +54,12 @@ class MenuItem:
         raw_children = data.get(children_field)
         if raw_children:
             children = [
-                cls.from_dict(
-                    child, key_field, label_field, icon_field, children_field, disabled_field, divided_field
-                )
+                cls.from_dict(child, key_field, label_field, icon_field, children_field, disabled_field, divided_field)
                 for child in raw_children
             ]
 
         raw_icon = data.get(icon_field, "")
-        if hasattr(raw_icon, '_text') and hasattr(raw_icon, 'icon_size'):
+        if hasattr(raw_icon, "_text") and hasattr(raw_icon, "icon_size"):
             icon = raw_icon
         elif raw_icon:
             icon = str(raw_icon)
@@ -68,13 +73,20 @@ class MenuItem:
             children=children,
             disabled=bool(data.get(disabled_field, False)),
             divided=bool(data.get(divided_field, False)),
-            **extra
+            **extra,
         )
 
     @classmethod
-    def from_list(cls, data_list: list, key_field: str = "key", label_field: str = "label",
-                  icon_field: str = "icon", children_field: str = "children",
-                  disabled_field: str = "disabled", divided_field: str = "divided") -> List['MenuItem']:
+    def from_list(
+        cls,
+        data_list: list,
+        key_field: str = "key",
+        label_field: str = "label",
+        icon_field: str = "icon",
+        children_field: str = "children",
+        disabled_field: str = "disabled",
+        divided_field: str = "divided",
+    ) -> List["MenuItem"]:
         return [
             cls.from_dict(item, key_field, label_field, icon_field, children_field, disabled_field, divided_field)
             for item in data_list
@@ -224,7 +236,7 @@ class Menu(Component):
         label: str = "",
         icon: str = "",
         key: str = "",
-        children: List['Menu'] = None,
+        children: List["Menu"] = None,
         items: List[MenuItem] = None,
         data: List[dict] = None,
         disabled: bool = False,
@@ -235,7 +247,7 @@ class Menu(Component):
         collapsed_width: float = 64,
         on_select: Callable[[str], None] = None,
         on_open_change: Callable[[str, bool], None] = None,
-        **kwargs
+        **kwargs,
     ):
         """
         Args:
@@ -300,7 +312,7 @@ class Menu(Component):
 
     def _flatten_visible_items(self, items: List[MenuItem] = None, depth: int = 0) -> List[Tuple[MenuItem, int]]:
         result = []
-        for item in (items or self._items):
+        for item in items or self._items:
             result.append((item, depth))
             if self._mode == MenuMode.INLINE and item.expanded and item.children:
                 result.extend(self._flatten_visible_items(item.children, depth + 1))
@@ -340,23 +352,24 @@ class Menu(Component):
     def _get_icon_display(icon) -> str:
         if not icon:
             return ""
-        if hasattr(icon, '_text') and hasattr(icon, '_path'):
-            return getattr(icon, '_text', "")
+        if hasattr(icon, "_text") and hasattr(icon, "_path"):
+            return getattr(icon, "_text", "")
         return str(icon)
 
-    def _render_menu_icon(self, context: IGraphicsContext, icon, x: float, y: float,
-                          w: float, h: float, font: Font, color: Color):
+    def _render_menu_icon(
+        self, context: IGraphicsContext, icon, x: float, y: float, w: float, h: float, font: Font, color: Color
+    ):
         if not icon:
             return
         if isinstance(icon, str):
             icon_rect = Rect(x, y, w, h)
             context.draw_text(icon, icon_rect, font, color)
-        elif hasattr(icon, '_text') and icon._text:
+        elif hasattr(icon, "_text") and icon._text:
             icon_rect = Rect(x, y, w, h)
             context.draw_text(icon._text, icon_rect, font, color)
-        elif hasattr(icon, '_parsed_paths') and icon._parsed_paths:
-            scale = w / getattr(icon, 'view_box_size', 24.0)
-            stroke_w = getattr(icon, '_stroke_width', None)
+        elif hasattr(icon, "_parsed_paths") and icon._parsed_paths:
+            scale = w / getattr(icon, "view_box_size", 24.0)
+            stroke_w = getattr(icon, "_stroke_width", None)
             if stroke_w is not None:
                 stroke = stroke_w * scale
             else:
@@ -370,14 +383,18 @@ class Menu(Component):
                 context.translate(x, y)
                 if scale != 1.0:
                     context.scale(scale, scale)
-                vb_x = getattr(icon, '_view_box_x', 0.0)
-                vb_y = getattr(icon, '_view_box_y', 0.0)
+                vb_x = getattr(icon, "_view_box_x", 0.0)
+                vb_y = getattr(icon, "_view_box_y", 0.0)
                 if vb_x != 0 or vb_y != 0:
                     context.translate(-vb_x, -vb_y)
-                context.draw_path(path_obj, fill_color=color, border_color=color,
-                                  border_width=stroke,
-                                  linecap=getattr(icon, '_stroke_linecap', 'round'),
-                                  linejoin=getattr(icon, '_stroke_linejoin', 'round'))
+                context.draw_path(
+                    path_obj,
+                    fill_color=color,
+                    border_color=color,
+                    border_width=stroke,
+                    linecap=getattr(icon, "_stroke_linecap", "round"),
+                    linejoin=getattr(icon, "_stroke_linejoin", "round"),
+                )
                 context.restore()
                 path_obj.dispose()
 
@@ -393,7 +410,7 @@ class Menu(Component):
         return None, None
 
     def _handle_mouse_move(self, event):
-        if not hasattr(event, 'mouse') or not event.mouse:
+        if not hasattr(event, "mouse") or not event.mouse:
             return
         abs_x, abs_y = self.get_absolute_position()
         local_x = event.mouse.x - abs_x
@@ -422,7 +439,7 @@ class Menu(Component):
             self.request_repaint()
 
     def _handle_mouse_down(self, event):
-        if not hasattr(event, 'mouse') or not event.mouse:
+        if not hasattr(event, "mouse") or not event.mouse:
             return
         abs_x, abs_y = self.get_absolute_position()
         local_x = event.mouse.x - abs_x
@@ -491,8 +508,9 @@ class Menu(Component):
         bg_rect = Rect(self.x, self.y, self.width, self.height)
         context.draw_rectangle(bg_rect, fill_color=Color.from_tuple(bg_rgb))
         # Element Plus: horizontal menu has bottom border
-        context.draw_line(self.x, self.y + self.height, self.x + self.width, self.y + self.height,
-                          Color.from_tuple(border_rgb), 1)
+        context.draw_line(
+            self.x, self.y + self.height, self.x + self.width, self.y + self.height, Color.from_tuple(border_rgb), 1
+        )
 
         item_w = self.width / max(len(self._items), 1)
         font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=400)
@@ -536,16 +554,26 @@ class Menu(Component):
                 label_w = len(item.label) * 7
                 total_w = icon_w + label_w + 4
                 start_x = ix + (item_w - total_w) / 2
-                self._render_menu_icon(context, item.icon,
-                                       start_x, iy + (self.height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
-                                       icon_w, DesignTokens.typography.FONT_SIZE_BASE,
-                                       active_font if is_active else font, color_obj)
+                self._render_menu_icon(
+                    context,
+                    item.icon,
+                    start_x,
+                    iy + (self.height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+                    icon_w,
+                    DesignTokens.typography.FONT_SIZE_BASE,
+                    active_font if is_active else font,
+                    color_obj,
+                )
                 text_x = start_x + icon_w + 4
             else:
                 text_x = ix + (item_w - len(item.label) * 7) / 2
 
-            text_rect = Rect(text_x, iy + (self.height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
-                             item_w - 8, DesignTokens.typography.FONT_SIZE_BASE)
+            text_rect = Rect(
+                text_x,
+                iy + (self.height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+                item_w - 8,
+                DesignTokens.typography.FONT_SIZE_BASE,
+            )
             context.draw_text(item.label, text_rect, active_font if is_active else font, color_obj)
 
     def _render_vertical(self, context: IGraphicsContext):
@@ -561,8 +589,9 @@ class Menu(Component):
         bg_rect = Rect(self.x, self.y, self.width, self.height)
         context.draw_rectangle(bg_rect, fill_color=Color.from_tuple(bg_rgb))
         # Element Plus: vertical menu has right border
-        context.draw_line(self.x + self.width, self.y, self.x + self.width, self.y + self.height,
-                          Color.from_tuple(border_rgb), 1)
+        context.draw_line(
+            self.x + self.width, self.y, self.x + self.width, self.y + self.height, Color.from_tuple(border_rgb), 1
+        )
 
         visible = self._flatten_visible_items()
         font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=400)
@@ -615,29 +644,46 @@ class Menu(Component):
                 use_font = font
 
             if self._collapsed and item.icon:
-                self._render_menu_icon(context, item.icon,
-                                       self.x + indent - 8,
-                                       iy + (item_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
-                                       16, DesignTokens.typography.FONT_SIZE_BASE,
-                                       use_font, color_obj)
+                self._render_menu_icon(
+                    context,
+                    item.icon,
+                    self.x + indent - 8,
+                    iy + (item_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+                    16,
+                    DesignTokens.typography.FONT_SIZE_BASE,
+                    use_font,
+                    color_obj,
+                )
             elif self._collapsed:
-                label_rect = Rect(self.x + indent - 4, iy + (item_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
-                                  8, DesignTokens.typography.FONT_SIZE_BASE)
+                label_rect = Rect(
+                    self.x + indent - 4,
+                    iy + (item_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+                    8,
+                    DesignTokens.typography.FONT_SIZE_BASE,
+                )
                 context.draw_text(item.label[0], label_rect, use_font, color_obj)
             else:
                 label_x = self.x + indent
                 if item.icon:
-                    self._render_menu_icon(context, item.icon,
-                                           label_x,
-                                           iy + (item_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
-                                           DesignTokens.typography.FONT_SIZE_BASE + 4,
-                                           DesignTokens.typography.FONT_SIZE_BASE,
-                                           use_font, color_obj)
+                    self._render_menu_icon(
+                        context,
+                        item.icon,
+                        label_x,
+                        iy + (item_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+                        DesignTokens.typography.FONT_SIZE_BASE + 4,
+                        DesignTokens.typography.FONT_SIZE_BASE,
+                        use_font,
+                        color_obj,
+                    )
                     label_x += DesignTokens.typography.FONT_SIZE_BASE + 8
                 elif depth > 0:
                     label_x += DesignTokens.typography.FONT_SIZE_BASE + 8
-                label_rect = Rect(label_x, iy + (item_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
-                                  self.x + self.width - label_x - 20, DesignTokens.typography.FONT_SIZE_BASE)
+                label_rect = Rect(
+                    label_x,
+                    iy + (item_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+                    self.x + self.width - label_x - 20,
+                    DesignTokens.typography.FONT_SIZE_BASE,
+                )
                 context.draw_text(item.label, label_rect, use_font, color_obj)
 
                 if item.children and self._mode == MenuMode.INLINE:
@@ -658,5 +704,4 @@ class Menu(Component):
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()
-        return (abs_x <= window_mouse_x < abs_x + self.width and
-                abs_y <= window_mouse_y < abs_y + self.height)
+        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height

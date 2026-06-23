@@ -6,6 +6,7 @@ from tiny_gui.platform.rendering import IGraphicsContext
 
 # ==================== Rect ====================
 
+
 def test_rect_creation():
     r = Rect(10, 20, 100, 50)
     assert r.x == 10
@@ -54,6 +55,7 @@ def test_rect_negative_coords():
 
 # ==================== Color ====================
 
+
 def test_color_creation():
     c = Color(64, 158, 255)
     assert c.r == 64
@@ -79,7 +81,7 @@ def test_color_from_rgba():
 
 
 def test_color_from_hex():
-    c = Color.from_hex('#409EFF')
+    c = Color.from_hex("#409EFF")
     assert c.r == 64
     assert c.g == 158
     assert c.b == 255
@@ -88,40 +90,40 @@ def test_color_from_hex():
 
 def test_color_from_hex_short():
     """#RGB 缩写格式"""
-    c = Color.from_hex('#fff')
+    c = Color.from_hex("#fff")
     assert (c.r, c.g, c.b, c.a) == (255, 255, 255, 255)
 
 
 def test_color_from_hex_with_alpha():
     """#RRGGBBAA 格式"""
-    c = Color.from_hex('#409EFF80')
+    c = Color.from_hex("#409EFF80")
     assert (c.r, c.g, c.b) == (64, 158, 255)
     assert c.a == 128
 
 
 def test_color_from_hex_rgb_func():
     """rgb(r,g,b) CSS 函数"""
-    c = Color.from_hex('rgb(64, 158, 255)')
+    c = Color.from_hex("rgb(64, 158, 255)")
     assert (c.r, c.g, c.b, c.a) == (64, 158, 255, 255)
 
 
 def test_color_from_hex_rgba_func():
     """rgba(r,g,b,a) CSS 函数"""
-    c = Color.from_hex('rgba(64, 158, 255, 100)')
+    c = Color.from_hex("rgba(64, 158, 255, 100)")
     assert (c.r, c.g, c.b) == (64, 158, 255)
     assert c.a == 100
 
 
 def test_color_from_hex_rgba_float_alpha():
     """rgba(r,g,b,a) 中 a 为 0.0-1.0 浮点（CSS 标准）"""
-    c = Color.from_hex('rgba(0, 0, 0, 0.5)')
+    c = Color.from_hex("rgba(0, 0, 0, 0.5)")
     assert (c.r, c.g, c.b) == (0, 0, 0)
     assert c.a == 128  # 0.5 * 255 ≈ 128
 
 
 def test_color_from_hex_no_prefix():
     """无 # 前缀"""
-    c = Color.from_hex('409EFF')
+    c = Color.from_hex("409EFF")
     assert (c.r, c.g, c.b) == (64, 158, 255)
 
 
@@ -134,12 +136,14 @@ def test_color_from_hex_passthrough_color():
 def test_color_from_hex_rejects_int():
     """int 等非字符串/元组输入应抛 ValueError（避免静默掩盖错误）"""
     import pytest
+
     with pytest.raises(ValueError):
         Color.from_hex(123)
 
 
 def test_color_from_hex_rejects_bad_tuple_length():
     import pytest
+
     with pytest.raises(ValueError):
         Color.from_hex((1, 2, 3, 4, 5))
 
@@ -151,7 +155,7 @@ def test_color_to_rgb():
 
 def test_color_to_hex():
     c = Color(64, 158, 255)
-    assert c.to_hex() == '#409eff'
+    assert c.to_hex() == "#409eff"
 
 
 def test_color_with_alpha():
@@ -208,6 +212,7 @@ def test_color_not_equals_non_color():
 
 # ==================== Font ====================
 
+
 def test_font_defaults():
     f = Font()
     assert f.family == "Microsoft YaHei"
@@ -237,6 +242,7 @@ def test_font_not_equals_non_font():
 
 # ==================== DEFAULT_FALLBACK_FAMILIES ====================
 
+
 def test_default_fallback_families():
     assert "Microsoft YaHei" in DEFAULT_FALLBACK_FAMILIES
     assert "Segoe UI Emoji" in DEFAULT_FALLBACK_FAMILIES
@@ -244,25 +250,28 @@ def test_default_fallback_families():
 
 # ==================== IGraphicsContext ====================
 
+
 def test_igraphics_context_is_abstract():
     """确保 IGraphicsContext 不能直接实例化"""
     import pytest
+
     with pytest.raises(TypeError):
         IGraphicsContext()
 
 
 # ==================== @final 装饰器测试 ====================
 
+
 def test_rect_is_final():
     """Rect 标记为 @final（类型检查器层面禁止继承）"""
-    assert getattr(Rect, '__final__', False) is True
+    assert getattr(Rect, "__final__", False) is True
 
 
 def test_color_is_final():
     """Color 标记为 @final"""
-    assert getattr(Color, '__final__', False) is True
+    assert getattr(Color, "__final__", False) is True
 
 
 def test_font_is_final():
     """Font 标记为 @final"""
-    assert getattr(Font, '__final__', False) is True
+    assert getattr(Font, "__final__", False) is True

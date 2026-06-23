@@ -173,8 +173,7 @@ class TestRuntimeBindingSwitch:
         text_comp.text = signal_b
         sub_count_after_switch = len(text_comp._reactive_subscriptions)
 
-        assert sub_count_after_switch == sub_count_after_init, \
-            "切换绑定后订阅数应保持不变（旧绑定清理 + 新绑定添加）"
+        assert sub_count_after_switch == sub_count_after_init, "切换绑定后订阅数应保持不变（旧绑定清理 + 新绑定添加）"
 
     def test_switch_signal_to_plain_cleans_effect(self):
         """从 Signal 切换到普通值时，effect 被正确清理"""
@@ -185,8 +184,7 @@ class TestRuntimeBindingSwitch:
         text_comp.text = "静态值"
         sub_count_after_cleanup = len(text_comp._reactive_subscriptions)
 
-        assert sub_count_after_cleanup == sub_count_with_binding - 1, \
-            "断开绑定后订阅数应减少 1"
+        assert sub_count_after_cleanup == sub_count_with_binding - 1, "断开绑定后订阅数应减少 1"
 
     def test_switch_plain_to_signal_adds_effect(self):
         """从普通值切换到 Signal 时，effect 被正确添加"""
@@ -197,8 +195,7 @@ class TestRuntimeBindingSwitch:
         text_comp.text = text_signal
         sub_count_after = len(text_comp._reactive_subscriptions)
 
-        assert sub_count_after == sub_count_before + 1, \
-            "建立绑定后订阅数应增加 1"
+        assert sub_count_after == sub_count_before + 1, "建立绑定后订阅数应增加 1"
 
     def test_switch_plain_to_plain_no_effect_change(self):
         """普通值切换到普通值，订阅数不变"""
@@ -208,8 +205,7 @@ class TestRuntimeBindingSwitch:
         text_comp.text = "B"
         sub_count_after = len(text_comp._reactive_subscriptions)
 
-        assert sub_count_after == sub_count_before, \
-            "普通值之间切换不应改变订阅数"
+        assert sub_count_after == sub_count_before, "普通值之间切换不应改变订阅数"
         assert "text" not in text_comp._reactive_binding_map
 
     def test_multiple_switches(self):
@@ -363,6 +359,7 @@ class TestNewPropSetters:
     def test_badge_color_signal(self):
         """Badge.color 支持 Signal"""
         from tiny_gui.ui.display.badge import Badge
+
         color_signal, set_color = create_signal("#409EFF")
         badge = Badge(color=color_signal, value=5)
         assert badge.color == "#409EFF"
@@ -372,6 +369,7 @@ class TestNewPropSetters:
     def test_badge_font_size_signal(self):
         """Badge.font_size 支持 Signal"""
         from tiny_gui.ui.display.badge import Badge
+
         size_signal, set_size = create_signal(12)
         badge = Badge(font_size=size_signal, value=5)
         assert badge.font_size == 12
@@ -381,6 +379,7 @@ class TestNewPropSetters:
     def test_input_padding_x_signal(self):
         """Input.padding_x 支持 Signal"""
         from tiny_gui.ui.form.input import Input
+
         pad_signal, set_pad = create_signal(10)
         inp = Input(padding_x=pad_signal)
         assert inp.padding_x == 10
@@ -390,6 +389,7 @@ class TestNewPropSetters:
     def test_input_font_size_signal(self):
         """Input.font_size 支持 Signal"""
         from tiny_gui.ui.form.input import Input
+
         size_signal, set_size = create_signal(14)
         inp = Input(font_size=size_signal)
         assert inp.font_size == 14
@@ -415,6 +415,7 @@ class TestNewPropSetters:
     def test_positioned_top_signal(self):
         """Positioned.top 支持 Signal"""
         from tiny_gui.ui.layouts.stack import Positioned
+
         top_signal, set_top = create_signal(20)
         pos = Positioned(top=top_signal)
         assert pos.top == 20
@@ -424,6 +425,7 @@ class TestNewPropSetters:
     def test_icon_color_signal(self):
         """Icon.color 支持 Signal"""
         from tiny_gui.ui.display.icon import Icon
+
         color_signal, set_color = create_signal("#409EFF")
         icon = Icon(color=color_signal)
         assert icon.color == "#409EFF"
@@ -433,6 +435,7 @@ class TestNewPropSetters:
     def test_loading_overlay_opacity_signal(self):
         """Loading.overlay_opacity 支持 Signal"""
         from tiny_gui.ui.feedback.loading import Loading
+
         opacity_signal, set_opacity = create_signal(0.3)
         loading = Loading(overlay_opacity=opacity_signal)
         assert loading.overlay_opacity == 0.3
@@ -442,6 +445,7 @@ class TestNewPropSetters:
     def test_avatar_color_signal(self):
         """Avatar.color 支持 Signal"""
         from tiny_gui.ui.display.avatar import Avatar
+
         color_signal, set_color = create_signal("#409EFF")
         avatar = Avatar(text="A", color=color_signal)
         assert avatar.color == "#409EFF"
@@ -451,6 +455,7 @@ class TestNewPropSetters:
     def test_tooltip_bg_color_signal(self):
         """Tooltip.bg_color 支持 Signal"""
         from tiny_gui.ui.feedback.tooltip import Tooltip
+
         color_signal, set_color = create_signal("#303133")
         tooltip = Tooltip(content="tip", color=color_signal)
         assert tooltip.bg_color == "#303133"

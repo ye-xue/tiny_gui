@@ -26,193 +26,205 @@ if TYPE_CHECKING:
 
 class IGraphicsContext(ABC):
     """图形上下文抽象接口
-    
+
     架构说明（Flutter风格）：
     - 所有坐标和尺寸参数都是逻辑像素
     - 实现层负责将逻辑像素转换为物理像素
     - 测量方法返回的也是逻辑像素
     """
-    
+
     @abstractmethod
     def clear(self, color: Color):
         """清空画布
-        
+
         Args:
             color: 背景颜色
         """
         pass
-    
+
     @abstractmethod
-    def draw_rectangle(self, rect: Rect, fill_color: Optional[Color] = None,
-                      border_color: Optional[Color] = None, border_width: float = 1.0,
-                      radius: float = 0.0, dash: bool = False):
+    def draw_rectangle(
+        self,
+        rect: Rect,
+        fill_color: Optional[Color] = None,
+        border_color: Optional[Color] = None,
+        border_width: float = 1.0,
+        radius: float = 0.0,
+        dash: bool = False,
+    ):
         """绘制矩形
-        
+
         Args:
             rect: 矩形区域（浮点数，逻辑像素）
             fill_color: 填充颜色（可选）
             border_color: 边框颜色（可选）
             border_width: 边框宽度（浮点数，逻辑像素，默认1.0）
             radius: 圆角半径（浮点数，逻辑像素，默认0.0表示直角）
-            
+
         Note:
             实现层负责将浮点数转换为平台所需的整数类型
         """
         pass
-    
+
     @abstractmethod
     def draw_text(self, text: str, rect: Rect, font: Font, color: Color):
         """绘制文本
-        
+
         Args:
             text: 文本内容
             rect: 文本区域（浮点数，逻辑像素）- 组件负责计算精确位置
             font: 字体样式
             color: 文本颜色
-            
+
         Note:
             - 组件负责计算文本的精确位置（包括水平和垂直对齐）
             - 渲染器只负责将文本绘制到指定的rect位置
             - 实现层负责将浮点数转换为平台所需的整数类型
         """
         pass
-    
+
     @abstractmethod
     def measure_text(self, text: str, font: Font) -> Tuple[int, int]:
         """测量文本尺寸
-        
+
         Args:
             text: 文本内容
             font: 字体样式
-            
+
         Returns:
             (width, height) 文本宽度和高度（逻辑像素）
         """
         pass
-    
+
     @abstractmethod
     def measure_text_cumulative(self, text: str, font: Font) -> list:
         """测量文本每个位置的累积宽度
-        
+
         Args:
             text: 文本内容
             font: 字体样式
-            
+
         Returns:
             列表，每个元素是该位置之前所有字符的总宽度（逻辑像素）
             例如：text="abc" 返回 [0, width_of_a, width_of_ab, width_of_abc]
         """
         pass
-    
+
     @abstractmethod
-    def draw_ellipse(self, rect: Rect, fill_color: Color, 
-                    border_color: Optional[Color] = None):
+    def draw_ellipse(self, rect: Rect, fill_color: Color, border_color: Optional[Color] = None):
         """绘制椭圆
-        
+
         Args:
             rect: 椭圆的外接矩形（浮点数，逻辑像素）
             fill_color: 填充颜色
             border_color: 边框颜色（可选，默认为填充色）
-            
+
         Note:
             实现层负责将浮点数转换为平台所需的整数类型
         """
         pass
-    
+
     @abstractmethod
-    def draw_arc(self, rect: Rect, start_angle: float, sweep_angle: float,
-                color: Color, width: float = 1.0):
+    def draw_arc(self, rect: Rect, start_angle: float, sweep_angle: float, color: Color, width: float = 1.0):
         """绘制弧线
-        
+
         Args:
             rect: 弧线所在椭圆的外接矩形（浮点数，逻辑像素）
             start_angle: 起始角度（度）
             sweep_angle: 扫过角度（度）
             color: 弧线颜色
             width: 线宽（浮点数，逻辑像素，默认1.0）
-            
+
         Note:
             实现层负责将浮点数转换为平台所需的整数类型
         """
         pass
-    
+
     @abstractmethod
-    def draw_line(self, x1: float, y1: float, x2: float, y2: float, 
-                 color: Color, width: float = 1.0):
+    def draw_line(self, x1: float, y1: float, x2: float, y2: float, color: Color, width: float = 1.0):
         """绘制直线
-        
+
         Args:
             x1, y1: 起点坐标（浮点数，逻辑像素）
             x2, y2: 终点坐标（浮点数，逻辑像素）
             color: 线条颜色
             width: 线宽（浮点数，逻辑像素，默认1.0）
-            
+
         Note:
             实现层负责将浮点数转换为平台所需的整数类型
         """
         pass
-    
+
     @abstractmethod
     def save(self):
         """保存当前绘图状态
-        
+
         包括：画笔、画刷、字体、变换等
         应与 restore() 成对使用
         """
         pass
-    
+
     @abstractmethod
     def restore(self):
         """恢复之前保存的绘图状态
-        
+
         应与 save() 成对使用
         """
         pass
-    
+
     @abstractmethod
     def save_clip(self):
         """保存当前裁剪区域"""
         pass
-    
+
     @abstractmethod
     def clip_rect(self, x: float, y: float, width: float, height: float):
         """设置裁剪矩形区域
-        
+
         Args:
             x, y: 左上角坐标（逻辑像素，浮点数）
             width, height: 宽高（逻辑像素，浮点数）
         """
         pass
-    
+
     @abstractmethod
     def restore_clip(self):
         """恢复之前保存的裁剪区域"""
         pass
-    
+
     @abstractmethod
-    def draw_polygon(self, points: list, fill_color: Optional[Color] = None,
-                    border_color: Optional[Color] = None, border_width: float = 1.0):
+    def draw_polygon(
+        self,
+        points: list,
+        fill_color: Optional[Color] = None,
+        border_color: Optional[Color] = None,
+        border_width: float = 1.0,
+    ):
         """绘制多边形
-        
+
         Args:
             points: 顶点列表，每个元素为 (x, y) 元组（浮点数，逻辑像素）
             fill_color: 填充颜色（可选）
             border_color: 边框颜色（可选）
             border_width: 边框宽度（浮点数，逻辑像素，默认1.0）
-            
+
         Note:
             实现层负责将浮点数转换为平台所需的整数类型
         """
         pass
-    
+
     @abstractmethod
-    def draw_bezier(self, start: Tuple[float, float], 
-                   control1: Tuple[float, float],
-                   control2: Tuple[float, float],
-                   end: Tuple[float, float],
-                   color: Color, width: float = 1.0):
+    def draw_bezier(
+        self,
+        start: Tuple[float, float],
+        control1: Tuple[float, float],
+        control2: Tuple[float, float],
+        end: Tuple[float, float],
+        color: Color,
+        width: float = 1.0,
+    ):
         """绘制三次贝塞尔曲线
-        
+
         Args:
             start: 起点坐标 (x, y)（浮点数，逻辑像素）
             control1: 第一个控制点 (x, y)（浮点数，逻辑像素）
@@ -220,103 +232,106 @@ class IGraphicsContext(ABC):
             end: 终点坐标 (x, y)（浮点数，逻辑像素）
             color: 曲线颜色
             width: 线宽（浮点数，逻辑像素，默认1.0）
-            
+
         Note:
             实现层负责将浮点数转换为平台所需的整数类型
         """
         pass
-    
+
     @abstractmethod
     def draw_image(self, image_data, rect: Rect, opacity: float = 1.0):
         """绘制图像
-        
+
         Args:
             image_data: 图像数据（平台特定格式，如文件路径、字节流等）
             rect: 绘制区域（浮点数，逻辑像素）
             opacity: 透明度（0.0-1.0，默认1.0完全不透明）
-            
+
         Note:
             实现层负责处理图像缩放和透明度
         """
         pass
-    
+
     @abstractmethod
-    def draw_gradient_rect(self, rect: Rect, 
-                          start_color: Color, end_color: Color,
-                          horizontal: bool = True,
-                          radius: float = 0.0):
+    def draw_gradient_rect(
+        self, rect: Rect, start_color: Color, end_color: Color, horizontal: bool = True, radius: float = 0.0
+    ):
         """绘制渐变矩形
-        
+
         Args:
             rect: 矩形区域（浮点数，逻辑像素）
             start_color: 起始颜色
             end_color: 结束颜色
             horizontal: True=水平渐变，False=垂直渐变（默认True）
             radius: 圆角半径（浮点数，逻辑像素，默认0.0表示直角）
-            
+
         Note:
             实现层负责创建渐变画刷
         """
         pass
-    
+
     @abstractmethod
-    def draw_radial_gradient(self, rect: Rect,
-                            center_color: Color, outer_color: Color,
-                            center_x_ratio: float = 0.5,
-                            center_y_ratio: float = 0.5):
+    def draw_radial_gradient(
+        self,
+        rect: Rect,
+        center_color: Color,
+        outer_color: Color,
+        center_x_ratio: float = 0.5,
+        center_y_ratio: float = 0.5,
+    ):
         """绘制径向渐变（椭圆渐变）
-        
+
         Args:
             rect: 矩形区域（浮点数，逻辑像素）
             center_color: 中心颜色
             outer_color: 外围颜色
             center_x_ratio: 中心点X比例 (0.0-1.0, 默认0.5居中)
             center_y_ratio: 中心点Y比例 (0.0-1.0, 默认0.5居中)
-            
+
         Note:
             实现层负责创建路径渐变画刷
         """
         pass
-    
+
     @abstractmethod
     def set_opacity(self, opacity: float):
         """设置全局透明度
-        
+
         Args:
             opacity: 透明度（0.0-1.0），1.0为完全不透明
-            
+
         Note:
             影响后续所有绘制操作，应与 save/restore 配合使用
         """
         pass
-    
+
     @abstractmethod
     def rotate(self, angle: float, center_x: float = 0.0, center_y: float = 0.0):
         """旋转坐标系
-        
+
         Args:
             angle: 旋转角度（度，顺时针为正）
             center_x: 旋转中心X坐标（浮点数，逻辑像素，默认为原点）
             center_y: 旋转中心Y坐标（浮点数，逻辑像素，默认为原点）
-            
+
         Note:
             应与 save/restore 配合使用，避免影响其他绘制
         """
         pass
-    
+
     @abstractmethod
     def translate(self, dx: float, dy: float):
         """平移坐标系
-        
+
         Args:
             dx: X方向偏移量（浮点数，逻辑像素）
             dy: Y方向偏移量（浮点数，逻辑像素）
-            
+
         Note:
             应与 save/restore 配合使用
         """
         pass
-    
+
     @abstractmethod
     def scale(self, sx: float, sy: float):
         """缩放坐标系
@@ -353,82 +368,87 @@ class IGraphicsContext(ABC):
             应与 save/restore 配合使用
         """
         pass
-    
+
     @abstractmethod
     def draw_blurred_rect(self, rect: Rect, blur_radius: float, color: Color):
         """绘制模糊矩形（高斯模糊效果）
-        
+
         Args:
             rect: 矩形区域（浮点数，逻辑像素）
             blur_radius: 模糊半径（逻辑像素，值越大越模糊）
             color: 模糊颜色
-            
+
         Note:
             - 用于实现阴影、毛玻璃等效果
             - 模糊半径建议范围：2.0-20.0
             - 较大的模糊半径可能影响性能
         """
         pass
-    
+
     @abstractmethod
-    def draw_glow_effect(self, center_x: float, center_y: float, 
-                        radius: float, glow_color: Color,
-                        intensity: float = 1.0):
+    def draw_glow_effect(
+        self, center_x: float, center_y: float, radius: float, glow_color: Color, intensity: float = 1.0
+    ):
         """绘制发光效果
-        
+
         Args:
             center_x: 发光中心X坐标（浮点数，逻辑像素）
             center_y: 发光中心Y坐标（浮点数，逻辑像素）
             radius: 发光半径（浮点数，逻辑像素）
             glow_color: 发光颜色
             intensity: 发光强度（0.0-1.0，默认1.0）
-            
+
         Note:
             - 用于实现按钮悬停光晕、焦点指示器等
             - 内部使用径向渐变实现
             - 应与 save/restore 配合使用
         """
         pass
-    
+
     @abstractmethod
-    def draw_shadow(self, rect: Rect, shadow_color: Color,
-                   offset_x: float = 2.0, offset_y: float = 2.0,
-                   blur_radius: float = 4.0):
+    def draw_shadow(
+        self, rect: Rect, shadow_color: Color, offset_x: float = 2.0, offset_y: float = 2.0, blur_radius: float = 4.0
+    ):
         """绘制阴影效果
-        
+
         Args:
             rect: 目标矩形区域（浮点数，逻辑像素）
             shadow_color: 阴影颜色（建议使用半透明黑色）
             offset_x: 阴影X偏移量（浮点数，逻辑像素，默认2.0）
             offset_y: 阴影Y偏移量（浮点数，逻辑像素，默认2.0）
             blur_radius: 阴影模糊半径（浮点数，逻辑像素，默认4.0）
-            
+
         Note:
             - 应在绘制实际内容之前调用
             - 阴影会自动应用模糊效果
             - 推荐使用 Color(r=0, g=0, b=0, a=60) 作为阴影颜色
         """
         pass
-    
+
     @abstractmethod
-    def create_path(self) -> 'Path':
+    def create_path(self) -> "Path":
         """创建路径对象
-        
+
         Returns:
             Path 对象，可用于构建复杂形状
-            
+
         Note:
             - 路径可以包含直线、曲线、弧线等
             - 路径可以用于绘制、填充、裁剪
             - 使用后需要调用 path.dispose() 释放资源
         """
         pass
-    
+
     @abstractmethod
-    def draw_path(self, path: 'Path', fill_color: Optional[Color] = None,
-                 border_color: Optional[Color] = None, border_width: float = 1.0,
-                 linecap: Literal["round", "flat", "square"] = "round",
-                 linejoin: Literal["round", "miter", "bevel"] = "round"):
+    def draw_path(
+        self,
+        path: "Path",
+        fill_color: Optional[Color] = None,
+        border_color: Optional[Color] = None,
+        border_width: float = 1.0,
+        linecap: Literal["round", "flat", "square"] = "round",
+        linejoin: Literal["round", "miter", "bevel"] = "round",
+    ):
         """绘制路径
 
         Args:
@@ -440,14 +460,14 @@ class IGraphicsContext(ABC):
             linejoin: 线连接样式 "round" / "miter" / "bevel"（默认 "round"）
         """
         pass
-    
+
     @abstractmethod
-    def clip_path(self, path: 'Path'):
+    def clip_path(self, path: "Path"):
         """使用路径进行裁剪
-        
+
         Args:
             path: Path 对象，定义裁剪区域
-            
+
         Note:
             - 应与 save_clip() / restore_clip() 配合使用
             - 支持任意形状的裁剪
@@ -477,7 +497,7 @@ class IGraphicsContext(ABC):
         """
         return False
 
-    def draw_bitmap_cache(self, cache_id, rect: 'Rect', opacity: float = 1.0) -> bool:
+    def draw_bitmap_cache(self, cache_id, rect: "Rect", opacity: float = 1.0) -> bool:
         """绘制缓存的位图
 
         Args:
@@ -499,85 +519,85 @@ class IGraphicsContext(ABC):
 
 class Path:
     """路径对象抽象类
-    
+
     用于构建复杂的矢量图形路径，支持：
     - 直线、曲线、弧线
     - 矩形、椭圆、多边形
     - 贝塞尔曲线
     - 路径组合（添加、减去、交集等）
     """
-    
+
     def __init__(self):
         """初始化路径"""
         pass
-    
+
     def move_to(self, x: float, y: float):
         """移动当前点到指定位置（不绘制）
-        
+
         Args:
             x, y: 目标坐标（逻辑像素）
         """
         pass
-    
+
     def line_to(self, x: float, y: float):
         """从当前点绘制直线到指定位置
-        
+
         Args:
             x, y: 终点坐标（逻辑像素）
         """
         pass
-    
+
     def arc_to(self, rect: Rect, start_angle: float, sweep_angle: float):
         """绘制弧线
-        
+
         Args:
             rect: 弧线所在椭圆的外接矩形
             start_angle: 起始角度（度）
             sweep_angle: 扫过角度（度）
         """
         pass
-    
-    def bezier_to(self, control1_x: float, control1_y: float,
-                 control2_x: float, control2_y: float,
-                 end_x: float, end_y: float):
+
+    def bezier_to(
+        self, control1_x: float, control1_y: float, control2_x: float, control2_y: float, end_x: float, end_y: float
+    ):
         """绘制三次贝塞尔曲线
-        
+
         Args:
             control1_x, control1_y: 第一个控制点
             control2_x, control2_y: 第二个控制点
             end_x, end_y: 终点坐标
         """
         pass
-    
+
     def add_rect(self, rect: Rect, radius: float = 0.0):
         """添加矩形到路径
-        
+
         Args:
             rect: 矩形区域
             radius: 圆角半径（默认0.0表示直角）
         """
         pass
-    
+
     def add_ellipse(self, rect: Rect):
         """添加椭圆到路径
-        
+
         Args:
             rect: 椭圆的外接矩形
         """
         pass
-    
+
     def add_polygon(self, points: list):
         """添加多边形到路径
-        
+
         Args:
             points: 顶点列表，每个元素为 (x, y) 元组
         """
         pass
-    
+
     def close(self):
         """闭合路径（连接当前点到起点）"""
         pass
-    
+
     def dispose(self):
         """释放路径资源"""
         pass
@@ -585,91 +605,91 @@ class Path:
 
 class IRenderer(ABC):
     """渲染器抽象接口
-    
+
     负责管理图形上下文和绘制流程。
     支持双缓冲、DPI缩放等高级特性。
     """
-    
+
     @abstractmethod
     def create_context(self, *args, **kwargs) -> IGraphicsContext:
         """创建图形上下文
-        
+
         Args:
             *args, **kwargs: 平台特定的参数
-            
+
         Returns:
             图形上下文对象
-            
+
         Note:
             Windows实现需要HDC，因此此方法可能抛出NotImplementedError
             建议使用 begin_paint() 代替
         """
         pass
-    
+
     @abstractmethod
     def begin_paint(self, window_handle) -> IGraphicsContext:
         """开始绘制
-        
+
         Args:
             window_handle: 窗口句柄（平台特定类型）
-            
+
         Returns:
             图形上下文对象
-            
+
         Note:
             Windows实现使用双缓冲，返回内存DC的上下文
         """
         pass
-    
+
     @abstractmethod
     def end_paint(self, window_handle, context: IGraphicsContext):
         """结束绘制
-        
+
         Args:
             window_handle: 窗口句柄
             context: 之前begin_paint返回的图形上下文
-            
+
         Note:
             Windows实现会将内存DC内容复制到屏幕DC
         """
         pass
-    
+
     @abstractmethod
     def invalidate(self, window_handle, rect: Optional[Rect] = None):
         """使区域无效，触发重绘
-        
+
         Args:
             window_handle: 窗口句柄
             rect: 需要重绘的区域（可选，None表示整个客户区）
         """
         pass
-    
+
     @abstractmethod
     def get_client_rect(self, window_handle) -> Rect:
         """获取客户区矩形
-        
+
         Args:
             window_handle: 窗口句柄
-            
+
         Returns:
             客户区矩形（逻辑像素）
         """
         pass
-    
+
     @abstractmethod
     def shutdown(self):
         """关闭渲染器，释放全局资源
-        
+
         Note:
             - 渲染器需要释放平台相关资源
             - 应在应用退出时调用
         """
         pass
-    
+
     @abstractmethod
     def get_performance_stats(self) -> dict:
         """获取渲染性能统计信息
-        
+
         Returns:
             包含性能指标的字典，例如：
             {
@@ -679,34 +699,34 @@ class IRenderer(ABC):
             }
         """
         pass
-    
+
     @abstractmethod
     def set_window_scale_factor(self, window_handle, scale: float):
         """
         设置指定窗口的自定义缩放因子
-        
+
         Args:
             window_handle: 窗口句柄
             scale: 缩放比例，1.0 为原始大小，>1.0 放大，<1.0 缩小
-            
+
         Note:
             - 此方法由 Window 调用，用于通知渲染层缩放比例变化
             - 渲染层应使用此缩放比例进行 逻辑像素→物理像素 的转换
         """
         pass
-    
+
     @abstractmethod
     def measure_text(self, text: str, font: Font) -> Tuple[float, float]:
         """
         测量文本尺寸（精确测量）
-        
+
         Args:
             text: 文本内容
             font: 字体样式
-            
+
         Returns:
             (width, height) 文本宽度和高度（逻辑像素）
-            
+
         Note:
             - 这是一个独立于绘制上下文的测量方法
             - 可以在布局阶段安全调用，不会干扰正常的绘制流程

@@ -8,10 +8,20 @@ Svg 组件功能演示 - 经典 Ghostscript Tiger SVG
 - Ctrl+= 放大 / Ctrl+- 缩小 / Ctrl+0 重置
 - Ctrl+滚轮 放大/缩小
 """
+
 import os
 from tiny_gui.ui import (
-    Window, Column, Row, Text, Svg, SizedBox, Icon, ListView,
-    Shortcut, Shortcuts, Actions,
+    Window,
+    Column,
+    Row,
+    Text,
+    Svg,
+    SizedBox,
+    Icon,
+    ListView,
+    Shortcut,
+    Shortcuts,
+    Actions,
 )
 from tiny_gui import create_signal
 
@@ -35,7 +45,7 @@ def _load_tiger_svg() -> str:
 def create_demo_window():
     tiger_svg = _load_tiger_svg()
 
-    scale_text, set_scale_text = create_signal('缩放: 1.0x')
+    scale_text, set_scale_text = create_signal("缩放: 1.0x")
 
     content = Column(
         children=[
@@ -50,38 +60,68 @@ def create_demo_window():
                 spacing=0,
             ),
             SizedBox(height=5),
-            Text(text="支持完整 SVG 渲染：viewBox、多路径、每路径 fill/stroke 样式、transform 变换", type="info", font_size=14),
+            Text(
+                text="支持完整 SVG 渲染：viewBox、多路径、每路径 fill/stroke 样式、transform 变换",
+                type="info",
+                font_size=14,
+            ),
             SizedBox(height=30),
-
             Text(text="1  简单 SVG 路径", font_size=18, bold=True),
             SizedBox(height=10),
             Row(
                 children=[
                     SizedBox(width=48, height=48, child=Svg(svg=_svg("M12 2L2 22h20L12 2z"), color="#1890ff")),
-                    SizedBox(width=48, height=48, child=Svg(svg='<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="#ff4d4f" stroke-width="2" stroke-linecap="round"/></svg>')),
-                    SizedBox(width=48, height=48, child=Svg(svg='<svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5" fill="none" stroke="#52c41a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>')),
-                    SizedBox(width=48, height=48, child=Svg(svg='<svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12" fill="none" stroke="#ff4d4f" stroke-width="2" stroke-linecap="round"/></svg>')),
+                    SizedBox(
+                        width=48,
+                        height=48,
+                        child=Svg(
+                            svg='<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="#ff4d4f" stroke-width="2" stroke-linecap="round"/></svg>'
+                        ),
+                    ),
+                    SizedBox(
+                        width=48,
+                        height=48,
+                        child=Svg(
+                            svg='<svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5" fill="none" stroke="#52c41a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+                        ),
+                    ),
+                    SizedBox(
+                        width=48,
+                        height=48,
+                        child=Svg(
+                            svg='<svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12" fill="none" stroke="#ff4d4f" stroke-width="2" stroke-linecap="round"/></svg>'
+                        ),
+                    ),
                 ],
                 spacing=16,
             ),
             SizedBox(height=30),
-
             Text(text="2  多路径 + 独立样式", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="每个 <path> 可从 <g> 继承不同的 fill/stroke 样式", type="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
-                    SizedBox(width=100, height=100, child=Svg(svg='''<svg viewBox="0 0 100 100">
+                    SizedBox(
+                        width=100,
+                        height=100,
+                        child=Svg(
+                            svg="""<svg viewBox="0 0 100 100">
                         <g fill="#ff6b6b" stroke="#c0392b" stroke-width="2">
                             <path d="M50 10 L90 90 L10 90 Z"/>
                         </g>
                         <g fill="#4ecdc4" stroke="#16a085" stroke-width="2">
                             <path d="M50 25 L75 75 L25 75 Z"/>
                         </g>
-                    </svg>''')),
+                    </svg>"""
+                        ),
+                    ),
                     SizedBox(width=20),
-                    SizedBox(width=100, height=100, child=Svg(svg='''<svg viewBox="0 0 100 100">
+                    SizedBox(
+                        width=100,
+                        height=100,
+                        child=Svg(
+                            svg="""<svg viewBox="0 0 100 100">
                         <g fill="none" stroke="#e74c3c" stroke-width="3">
                             <path d="M10 50 A40 40 0 0 1 90 50"/>
                         </g>
@@ -91,17 +131,19 @@ def create_demo_window():
                         <g fill="#f1c40f" stroke="#f39c12" stroke-width="2">
                             <path d="M50 30 L55 45 L70 45 L58 55 L62 70 L50 60 L38 70 L42 55 L30 45 L45 45 Z"/>
                         </g>
-                    </svg>''')),
+                    </svg>"""
+                        ),
+                    ),
                 ],
                 spacing=16,
             ),
             SizedBox(height=30),
-
             Text(text="3  经典 Ghostscript Tiger", font_size=18, bold=True),
             SizedBox(height=10),
             Text(
-                text="使用 <g transform=\"matrix(...)\"> 变换 + 每路径独立 fill/stroke 样式，共 200+ 路径",
-                type="info", font_size=12
+                text='使用 <g transform="matrix(...)"> 变换 + 每路径独立 fill/stroke 样式，共 200+ 路径',
+                type="info",
+                font_size=12,
             ),
             SizedBox(height=15),
             Row(
@@ -137,24 +179,24 @@ def create_demo_window():
     # 缩放操作
     def zoom_in():
         win.scale_factor = min(win.scale_factor * 1.2, 5.0)
-        set_scale_text(f'缩放: {win.scale_factor:.1f}x')
+        set_scale_text(f"缩放: {win.scale_factor:.1f}x")
 
     def zoom_out():
         win.scale_factor = max(win.scale_factor / 1.2, 0.2)
-        set_scale_text(f'缩放: {win.scale_factor:.1f}x')
+        set_scale_text(f"缩放: {win.scale_factor:.1f}x")
 
     def zoom_reset():
         win.scale_factor = 1.0
-        set_scale_text('缩放: 1.0x')
+        set_scale_text("缩放: 1.0x")
 
     # 使用快捷键系统绑定 Ctrl+= / Ctrl+- / Ctrl+0 / Ctrl+滚轮
     shortcuts = Shortcuts(
         shortcuts={
-            Shortcut(key="ctrl+="): 'zoom_in',
-            Shortcut(key="ctrl+-"): 'zoom_out',
-            Shortcut(key="ctrl+0"): 'zoom_reset',
-            Shortcut(ctrl=True, mouse="wheel_up"): 'zoom_in',
-            Shortcut(ctrl=True, mouse="wheel_down"): 'zoom_out',
+            Shortcut(key="ctrl+="): "zoom_in",
+            Shortcut(key="ctrl+-"): "zoom_out",
+            Shortcut(key="ctrl+0"): "zoom_reset",
+            Shortcut(ctrl=True, mouse="wheel_up"): "zoom_in",
+            Shortcut(ctrl=True, mouse="wheel_down"): "zoom_out",
         },
         child=ListView(
             child=content,
@@ -165,9 +207,9 @@ def create_demo_window():
 
     actions = Actions(
         actions={
-            'zoom_in': zoom_in,
-            'zoom_out': zoom_out,
-            'zoom_reset': zoom_reset,
+            "zoom_in": zoom_in,
+            "zoom_out": zoom_out,
+            "zoom_reset": zoom_reset,
         },
         child=shortcuts,
     )

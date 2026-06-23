@@ -17,9 +17,9 @@ from .visible import Visible
 from .disabled import Disabled
 
 __all__ = [
-    'Show',
-    'Match',
-    'ForEach',
-    'Visible',
-    'Disabled',
+    "Show",
+    "Match",
+    "ForEach",
+    "Visible",
+    "Disabled",
 ]

@@ -38,10 +38,7 @@ class TestDisabledBasic:
 
     def test_multiple_children(self):
         """支持多个子组件"""
-        d = Disabled(
-            disabled=True,
-            children=[Text(text="A"), Text(text="B")]
-        )
+        d = Disabled(disabled=True, children=[Text(text="A"), Text(text="B")])
         d.mount()
         assert len(d.children) == 2
         for child in d.children:
@@ -177,5 +174,6 @@ class TestDisabledOverlay:
     def test_mask_uses_bg_disabled_token(self):
         """遮罩颜色使用 bg_disabled 令牌"""
         from tiny_gui.theme import DesignTokens
+
         bg_disabled = DesignTokens.colors.bg_disabled
         assert bg_disabled is not None

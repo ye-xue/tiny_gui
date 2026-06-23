@@ -12,8 +12,12 @@ ListView 普通模式独立测试
 """
 
 from tiny_gui.ui import (
-    Component, BoxConstraints, ListView,
-    ScrollDirection, ScrollPhysics, ScrollbarMode,
+    Component,
+    BoxConstraints,
+    ListView,
+    ScrollDirection,
+    ScrollPhysics,
+    ScrollbarMode,
 )
 
 
@@ -177,8 +181,7 @@ class TestListViewShrinkWrap:
 
     def test_shrink_wrap_true_overflow_max_scroll_zero(self):
         items = [_FixedChild(100, 60) for _ in range(5)]
-        lv = ListView(children=items, spacing=0, padding=0, scrollbar_mode="never",
-                       shrink_wrap=True)
+        lv = ListView(children=items, spacing=0, padding=0, scrollbar_mode="never", shrink_wrap=True)
         lv.layout(BoxConstraints(0, 500, 0, 100))
         assert lv.max_scroll == 0
 
@@ -190,8 +193,7 @@ class TestListViewShrinkWrap:
 
     def test_shrink_wrap_true_unbounded_returns_content_height(self):
         items = [_FixedChild(100, 40) for _ in range(3)]
-        lv = ListView(children=items, spacing=10, padding=0, scrollbar_mode="never",
-                       shrink_wrap=True)
+        lv = ListView(children=items, spacing=10, padding=0, scrollbar_mode="never", shrink_wrap=True)
         w, h = lv.layout(BoxConstraints.expand())
         assert h == 3 * 40 + 2 * 10
 

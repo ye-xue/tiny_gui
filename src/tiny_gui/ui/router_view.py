@@ -94,7 +94,7 @@ class RouterView(Component):
         while node:
             if isinstance(node, RouterView):
                 return node.get_router()
-            if hasattr(node, '_router') and node._router is not None:
+            if hasattr(node, "_router") and node._router is not None:
                 return node._router
             node = node.parent
         return None
@@ -218,7 +218,11 @@ class RouterView(Component):
             self.current_component = None
 
         # 卸载旧组件
-        if old_component is not None and isinstance(old_component, Component) and old_component is not self.current_component:
+        if (
+            old_component is not None
+            and isinstance(old_component, Component)
+            and old_component is not self.current_component
+        ):
             old_component.unmount()
 
         # 连接新组件到组件树
@@ -249,8 +253,9 @@ class RouterView(Component):
                 merged_query.update(matched_record.query)
         return merged_params, merged_query
 
-    def _create_component(self, component_class, record: RouteRecord,
-                          merged_params: dict = None, merged_query: dict = None):
+    def _create_component(
+        self, component_class, record: RouteRecord, merged_params: dict = None, merged_query: dict = None
+    ):
         """创建组件实例"""
         router = self.get_router()
 
@@ -258,6 +263,7 @@ class RouterView(Component):
         if callable(component_class) and not isinstance(component_class, type):
             try:
                 import inspect
+
                 sig = inspect.signature(component_class)
                 params_dict = {**record.params, **record.query}
                 if merged_params:
@@ -269,8 +275,8 @@ class RouterView(Component):
                         if k in sig.parameters and k not in params_dict:
                             params_dict[k] = v
                 # 注入 router 参数
-                if router and 'router' in sig.parameters and 'router' not in params_dict:
-                    params_dict['router'] = router
+                if router and "router" in sig.parameters and "router" not in params_dict:
+                    params_dict["router"] = router
                 return component_class(**params_dict)
             except TypeError:
                 try:
@@ -281,6 +287,7 @@ class RouterView(Component):
         # 类
         if isinstance(component_class, type):
             import inspect
+
             try:
                 sig = inspect.signature(component_class.__init__)
                 params_dict = {}
@@ -304,8 +311,8 @@ class RouterView(Component):
                             params_dict[param_name] = param_value
 
                 # 注入 router 参数
-                if router and 'router' in sig.parameters and 'router' not in params_dict:
-                    params_dict['router'] = router
+                if router and "router" in sig.parameters and "router" not in params_dict:
+                    params_dict["router"] = router
 
                 return component_class(**params_dict)
             except Exception:
@@ -323,10 +330,10 @@ class RouterView(Component):
 
     def _register_component_events(self, component, window_manager):
         """递归注册组件事件"""
-        if hasattr(component, 'register_events') and callable(getattr(component, 'register_events')):
+        if hasattr(component, "register_events") and callable(getattr(component, "register_events")):
             component.register_events(window_manager)
 
-        if hasattr(component, 'children'):
+        if hasattr(component, "children"):
             for child in component.children:
                 self._register_component_events(child, window_manager)
 
@@ -395,7 +402,7 @@ class RouterView(Component):
 
     def render(self, context):
         """渲染当前路由的组件"""
-        if not hasattr(self, '_events_registered') or not self._events_registered:
+        if not hasattr(self, "_events_registered") or not self._events_registered:
             wm = self.get_window_manager()
             if wm and self.current_component:
                 self._register_component_events(self.current_component, wm)
@@ -405,7 +412,7 @@ class RouterView(Component):
             if isinstance(self.current_component, Component):
                 self.current_component.render(context)
             else:
-                if hasattr(self.current_component, 'render'):
+                if hasattr(self.current_component, "render"):
                     rendered = self.current_component.render()
                     if isinstance(rendered, Component):
                         rendered.set_bounds_internal(self.offset_x, self.offset_y, self.width, self.height)

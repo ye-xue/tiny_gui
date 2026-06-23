@@ -38,20 +38,20 @@ class Center(Component):
 
         child_constraints = BoxConstraints(
             min_width=0,
-            max_width=constraints.max_width if constraints.max_width != float('inf') else float('inf'),
+            max_width=constraints.max_width if constraints.max_width != float("inf") else float("inf"),
             min_height=0,
-            max_height=constraints.max_height if constraints.max_height != float('inf') else float('inf')
+            max_height=constraints.max_height if constraints.max_height != float("inf") else float("inf"),
         )
 
         child_w, child_h = child.layout(child_constraints)
 
-        if child_w == float('inf'):
-            child_w = constraints.max_width if constraints.max_width != float('inf') else 100
-        if child_h == float('inf'):
-            child_h = constraints.max_height if constraints.max_height != float('inf') else 50
+        if child_w == float("inf"):
+            child_w = constraints.max_width if constraints.max_width != float("inf") else 100
+        if child_h == float("inf"):
+            child_h = constraints.max_height if constraints.max_height != float("inf") else 50
 
-        available_w = constraints.max_width if constraints.max_width != float('inf') else child_w
-        available_h = constraints.max_height if constraints.max_height != float('inf') else child_h
+        available_w = constraints.max_width if constraints.max_width != float("inf") else child_w
+        available_h = constraints.max_height if constraints.max_height != float("inf") else child_h
 
         pos_x = max(0, (available_w - child_w) // 2)
         pos_y = max(0, (available_h - child_h) // 2)

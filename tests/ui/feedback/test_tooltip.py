@@ -2,7 +2,6 @@ from tiny_gui.ui import Component, BoxConstraints, Tooltip, Button
 
 
 class TestTooltip:
-
     def test_default(self):
         t = Tooltip()
         assert t.content == ""

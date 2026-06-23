@@ -12,7 +12,6 @@ class _MockWindow(MagicMock):
 
 
 class TestMessage:
-
     def test_default_state(self):
         msg = Message()
         assert msg.duration == 3000
@@ -182,8 +181,7 @@ class TestMessage:
 
     def test_layout_empty(self):
         msg = Message()
-        constraints = BoxConstraints(min_width=0, max_width=800,
-                                      min_height=0, max_height=600)
+        constraints = BoxConstraints(min_width=0, max_width=800, min_height=0, max_height=600)
         w, h = msg.layout(constraints)
         assert w == 0
         assert h == 0
@@ -191,8 +189,7 @@ class TestMessage:
     def test_layout_with_messages(self):
         msg = Message()
         msg.show("Test message")
-        constraints = BoxConstraints(min_width=0, max_width=800,
-                                      min_height=0, max_height=600)
+        constraints = BoxConstraints(min_width=0, max_width=800, min_height=0, max_height=600)
         w, h = msg.layout(constraints)
         assert w > 0
         assert h > 0

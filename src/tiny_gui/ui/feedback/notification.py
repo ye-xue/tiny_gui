@@ -100,7 +100,7 @@ class Notification(Component, Animatable):
         offset: float = 16,
         item_gap: float = 12,
         max_count: int = None,
-        **kwargs
+        **kwargs,
     ):
         """
         Args:
@@ -177,14 +177,14 @@ class Notification(Component, Animatable):
         if not self.is_animation_active():
             return
         win = self.get_root_window()
-        if win and hasattr(win, 'animation_manager'):
+        if win and hasattr(win, "animation_manager"):
             win.animation_manager.register(self)
 
     def _check_animation_unregister(self):
         if self.is_animation_active():
             return
         win = self.get_root_window()
-        if win and hasattr(win, 'animation_manager'):
+        if win and hasattr(win, "animation_manager"):
             win.animation_manager.unregister(self)
 
     def _check_auto_close(self):
@@ -207,7 +207,7 @@ class Notification(Component, Animatable):
         self._check_auto_close()
 
     def _handle_mouse_move(self, event):
-        if not hasattr(event, 'mouse') or not event.mouse:
+        if not hasattr(event, "mouse") or not event.mouse:
             return
         abs_x, abs_y = self.get_absolute_position()
         local_x = event.mouse.x - abs_x
@@ -317,8 +317,7 @@ class Notification(Component, Animatable):
         # Title: font-weight bold, font-size 16px, color text-primary
         font_title = Font(size=DesignTokens.typography.FONT_SIZE_MD, weight=700)
         title_rgb = Color.from_hex(DesignTokens.colors.text_primary).to_rgb()
-        title_rect = Rect(self.x + group_x, item_y + self._PADDING_TOP,
-                          group_w, self._ICON_SIZE)
+        title_rect = Rect(self.x + group_x, item_y + self._PADDING_TOP, group_w, self._ICON_SIZE)
         context.draw_text(item.title, title_rect, font_title, Color.from_tuple(title_rgb))
 
         # Content: font-size 14px, color text-regular, margin-top 6px
@@ -326,8 +325,7 @@ class Notification(Component, Animatable):
             font_msg = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=400)
             msg_rgb = Color.from_hex(DesignTokens.colors.text_regular).to_rgb()
             msg_y = item_y + self._PADDING_TOP + self._ICON_SIZE + 6
-            msg_rect = Rect(self.x + group_x, msg_y,
-                            group_w, 24)
+            msg_rect = Rect(self.x + group_x, msg_y, group_w, 24)
             context.draw_text(item.message, msg_rect, font_msg, Color.from_tuple(msg_rgb))
 
         # Element Plus: close button at top: 18px, right: 15px
@@ -344,5 +342,4 @@ class Notification(Component, Animatable):
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()
-        return (abs_x <= window_mouse_x < abs_x + self.width and
-                abs_y <= window_mouse_y < abs_y + self.height)
+        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height

@@ -3,7 +3,6 @@ from tiny_gui.ui.navigation.tabs import TabItem
 
 
 class TestTabItem:
-
     def test_default(self):
         item = TabItem(label="标签")
         assert item.label == "标签"
@@ -21,7 +20,6 @@ class TestTabItem:
 
 
 class TestTabs:
-
     def test_default(self):
         t = Tabs()
         assert t.active_index == 0

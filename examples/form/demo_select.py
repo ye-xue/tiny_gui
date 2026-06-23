@@ -4,6 +4,7 @@
 Select 下拉选择组件完整功能演示
 展示基础选择、禁用选项、占位文本、不同尺寸等效果
 """
+
 from tiny_gui.ui import Window, Column, Row, Text, Select, SelectOption, SizedBox, Divider, ListView
 
 
@@ -14,7 +15,6 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="展示基础选择、禁用选项、占位文本、不同尺寸等效果", type="info", font_size=14),
             SizedBox(height=30),
-
             Text(text="1  基础下拉选择", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="点击展开选项列表", type="info", font_size=12),
@@ -28,7 +28,6 @@ def create_demo_window():
                 placeholder="请选择一个选项",
             ),
             SizedBox(height=30),
-
             Text(text="2  简单列表选项", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="直接使用字符串列表", type="info", font_size=12),
@@ -38,7 +37,6 @@ def create_demo_window():
                 placeholder="请选择水果",
             ),
             SizedBox(height=30),
-
             Text(text="3  禁用选项", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="disabled=True 禁用指定选项", type="info", font_size=12),
@@ -53,7 +51,6 @@ def create_demo_window():
                 placeholder="请选择",
             ),
             SizedBox(height=30),
-
             Text(text="4  不同尺寸", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="使用 SizedBox 包裹实现不同尺寸", type="info", font_size=12),
@@ -99,7 +96,6 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-
             Text(text="5  实际应用场景", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="常见下拉选择场景", type="info", font_size=12),
@@ -123,23 +119,37 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-
             Text(text="6  可搜索过滤", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="filterable=True 启用输入文字过滤功能", type="info", font_size=12),
             SizedBox(height=15),
             Select(
                 options=[
-                    "北京", "上海", "广州", "深圳", "杭州",
-                    "南京", "成都", "武汉", "西安", "重庆",
-                    "长沙", "郑州", "苏州", "天津", "青岛",
-                    "大连", "厦门", "福州", "合肥", "昆明",
+                    "北京",
+                    "上海",
+                    "广州",
+                    "深圳",
+                    "杭州",
+                    "南京",
+                    "成都",
+                    "武汉",
+                    "西安",
+                    "重庆",
+                    "长沙",
+                    "郑州",
+                    "苏州",
+                    "天津",
+                    "青岛",
+                    "大连",
+                    "厦门",
+                    "福州",
+                    "合肥",
+                    "昆明",
                 ],
                 placeholder="输入关键字过滤城市...",
                 filterable=True,
             ),
             SizedBox(height=30),
-
             Text(text="7  禁用状态", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="enabled=False 禁用整个下拉选择器，无法点击展开", type="info", font_size=12),
@@ -168,7 +178,7 @@ def create_demo_window():
             ),
             SizedBox(height=30),
         ],
-        spacing=10
+        spacing=10,
     )
 
     window = Window(
@@ -177,7 +187,7 @@ def create_demo_window():
         height=920,
         children=[
             ListView(padding=20, child=content),
-        ]
+        ],
     )
     return window
 

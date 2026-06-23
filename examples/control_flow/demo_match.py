@@ -10,6 +10,7 @@ Match 组件类似 Vue 的 v-if/v-elif/v-else，根据多个条件选择一个�
   3. 成绩等级 - 四个分支 + else 默认分支
   4. else 默认分支
 """
+
 from tiny_gui.ui.control_flow import Match
 from tiny_gui.ui import Window, Column, Row, Text, Button, SizedBox, Divider, ListView
 from tiny_gui.core import create_signal, create_computed
@@ -48,6 +49,7 @@ def create_demo_window():
         def load():
             time.sleep(2)
             set_status("success" if random.random() > 0.3 else "error")
+
         threading.Thread(target=load, daemon=True).start()
 
     content = Column(
@@ -56,7 +58,6 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="类似 Vue 的 v-if/v-elif/v-else，多条件分支选择", type="info", font_size=14),
             SizedBox(height=30),
-
             Text(text="1  模拟加载状态", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="根据 loading/success/error 状态显示不同内容", type="info", font_size=12),
@@ -81,7 +82,6 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text=status_text, font_size=14, type="info"),
             SizedBox(height=30),
-
             Text(text="2  主题切换", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="根据选择的主题显示不同提示", type="info", font_size=12),
@@ -106,7 +106,6 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text=theme_text, font_size=14, type="info"),
             SizedBox(height=30),
-
             Text(text="3  成绩等级", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="四个分支 + else 默认分支", type="info", font_size=12),
@@ -119,7 +118,7 @@ def create_demo_window():
                     SizedBox(width=10),
                     Button(text="+10", on_click=lambda: set_score(min(100, score() + 10))),
                     SizedBox(width=10),
-                    Button(text="随机", on_click=lambda: set_score(__import__('random').randint(0, 100))),
+                    Button(text="随机", on_click=lambda: set_score(__import__("random").randint(0, 100))),
                 ]
             ),
             SizedBox(height=10),
@@ -133,7 +132,6 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-
             Text(text="4  else 默认分支", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="使用 None 作为条件表示 else 分支，当其他条件都不满足时显示", type="info", font_size=12),
@@ -155,7 +153,7 @@ def create_demo_window():
         height=900,
         children=[
             ListView(padding=20, child=content),
-        ]
+        ],
     )
 
     simulate_loading()

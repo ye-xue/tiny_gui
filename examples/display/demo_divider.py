@@ -4,6 +4,7 @@
 Divider 分割线组件完整功能演示
 展示水平分割线、垂直分割线、带文字分割线等效果
 """
+
 from tiny_gui.ui import Window, Column, Row, Text, Divider, Button, SizedBox, ListView
 from tiny_gui.ui.enums import DividerDirection
 
@@ -15,7 +16,6 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="展示水平分割线、垂直分割线、带文字分割线等效果", type="info", font_size=14),
             SizedBox(height=30),
-
             Text(text="1  基础分割线", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="默认的水平分割线", type="info", font_size=12),
@@ -26,7 +26,6 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="下方内容"),
             SizedBox(height=30),
-
             Text(text="2  带文字的分割线", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="通过 text 参数添加文字标签", type="info", font_size=12),
@@ -37,7 +36,6 @@ def create_demo_window():
             Divider(text="更多信息"),
             Text(text="第三部分内容"),
             SizedBox(height=30),
-
             Text(text="3  虚线分割线", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="dashed=True 显示虚线效果", type="info", font_size=12),
@@ -48,13 +46,14 @@ def create_demo_window():
             Divider(text="虚线带文字", dashed=True),
             Text(text="下方内容"),
             SizedBox(height=30),
-
             Text(text="4  垂直分割线", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="direction=VERTICAL 在 Row 中使用", type="info", font_size=12),
             SizedBox(height=15),
             Container(
-                padding=10, color="#F0F0F0", border_radius=4,
+                padding=10,
+                color="#F0F0F0",
+                border_radius=4,
                 child=Row(
                     children=[
                         Text(text="首页"),
@@ -68,52 +67,66 @@ def create_demo_window():
                 ),
             ),
             SizedBox(height=30),
-
             Text(text="5  垂直分割线带文字", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="垂直分割线支持 text 参数，文字竖直排列", type="info", font_size=12),
             SizedBox(height=15),
             Container(
-                padding=10, color="#F0F0F0", border_radius=4,
+                padding=10,
+                color="#F0F0F0",
+                border_radius=4,
                 child=Row(
                     children=[
-                        Column(children=[
-                            Text(text="菜单项 1"),
-                            Text(text="菜单项 2"),
-                            Text(text="菜单项 3"),
-                        ], spacing=6),
+                        Column(
+                            children=[
+                                Text(text="菜单项 1"),
+                                Text(text="菜单项 2"),
+                                Text(text="菜单项 3"),
+                            ],
+                            spacing=6,
+                        ),
                         Divider(direction=DividerDirection.VERTICAL, text="分割"),
-                        Column(children=[
-                            Text(text="选项 A"),
-                            Text(text="选项 B"),
-                            Text(text="选项 C"),
-                        ], spacing=6),
+                        Column(
+                            children=[
+                                Text(text="选项 A"),
+                                Text(text="选项 B"),
+                                Text(text="选项 C"),
+                            ],
+                            spacing=6,
+                        ),
                     ],
                     padding=0,
                 ),
             ),
             SizedBox(height=10),
             Container(
-                padding=10, color="#F0F0F0", border_radius=4,
+                padding=10,
+                color="#F0F0F0",
+                border_radius=4,
                 child=Row(
                     children=[
-                        Column(children=[
-                            Text(text="功能一"),
-                            Text(text="功能二"),
-                            Text(text="功能三"),
-                        ], spacing=6),
+                        Column(
+                            children=[
+                                Text(text="功能一"),
+                                Text(text="功能二"),
+                                Text(text="功能三"),
+                            ],
+                            spacing=6,
+                        ),
                         Divider(direction=DividerDirection.VERTICAL, text="间隔", dashed=True),
-                        Column(children=[
-                            Text(text="设置 1"),
-                            Text(text="设置 2"),
-                            Text(text="设置 3"),
-                        ], spacing=6),
+                        Column(
+                            children=[
+                                Text(text="设置 1"),
+                                Text(text="设置 2"),
+                                Text(text="设置 3"),
+                            ],
+                            spacing=6,
+                        ),
                     ],
                     padding=0,
                 ),
             ),
             SizedBox(height=30),
-
             Text(text="6  自定义分割线粗细", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="通过 line_width 控制粗细", type="info", font_size=12),
@@ -128,7 +141,7 @@ def create_demo_window():
             Divider(line_width=3),
             SizedBox(height=30),
         ],
-        spacing=10
+        spacing=10,
     )
 
     window = Window(
@@ -137,13 +150,14 @@ def create_demo_window():
         height=800,
         children=[
             ListView(padding=20, child=content),
-        ]
+        ],
     )
     return window
 
 
 def Container(padding, color=None, border_radius=0, child=None):
     from tiny_gui.ui import Container as C
+
     return C(padding=padding, color=color, border_radius=border_radius, child=child)
 
 

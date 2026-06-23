@@ -16,6 +16,7 @@ COM 调用说明：
 - vtable 是函数指针数组，按接口声明顺序排列
 - 调用约定：第一个参数是 this 指针（COM 对象自身）
 """
+
 import ctypes
 import math
 import struct
@@ -23,10 +24,25 @@ import sys
 import time
 from typing import Optional, Tuple, List, Literal, Final
 from ctypes import (
-    wintypes, windll, byref, Structure, c_float, c_int, c_void_p,
-    c_uint, c_bool, c_ulong, c_ulonglong, c_long, c_ushort, c_ubyte,
-    POINTER, cast as ctypes_cast, WINFUNCTYPE, CFUNCTYPE,
-    create_unicode_buffer
+    wintypes,
+    windll,
+    byref,
+    Structure,
+    c_float,
+    c_int,
+    c_void_p,
+    c_uint,
+    c_bool,
+    c_ulong,
+    c_ulonglong,
+    c_long,
+    c_ushort,
+    c_ubyte,
+    POINTER,
+    cast as ctypes_cast,
+    WINFUNCTYPE,
+    CFUNCTYPE,
+    create_unicode_buffer,
 )
 
 from ..core.logger import logger
@@ -42,14 +58,7 @@ _WIN81_PLUS = sys.getwindowsversion()[:2] >= (6, 3)
 # DWrite font weight 映射表（缓存 int→DWRITE_FONT_WEIGHT 转换）
 # key: font.weight, value: DWRITE_FONT_WEIGHT_xxx
 _DWRITE_WEIGHT_MAP = {
-    w: (
-        400 if w < 500 else
-        500 if w < 600 else
-        600 if w < 700 else
-        700 if w < 900 else
-        900
-    )
-    for w in range(0, 1001)
+    w: (400 if w < 500 else 500 if w < 600 else 600 if w < 700 else 700 if w < 900 else 900) for w in range(0, 1001)
 }
 
 # ==================== 文本测量缓存 ====================
@@ -92,18 +101,19 @@ DIRECT2D_AVAILABLE = D2D1_AVAILABLE and DWRITE_AVAILABLE
 
 # ==================== COM 基础设施 ====================
 
+
 class GUID(Structure):
     _fields_ = [
-        ('Data1', c_ulong),
-        ('Data2', c_ushort),
-        ('Data3', c_ushort),
-        ('Data4', c_ubyte * 8),
+        ("Data1", c_ulong),
+        ("Data2", c_ushort),
+        ("Data3", c_ushort),
+        ("Data4", c_ubyte * 8),
     ]
 
     @classmethod
     def from_string(cls, s):
-        s = s.strip('{}')
-        parts = s.split('-')
+        s = s.strip("{}")
+        parts = s.split("-")
         data1 = int(parts[0], 16)
         data2 = int(parts[1], 16)
         data3 = int(parts[2], 16)
@@ -112,8 +122,8 @@ class GUID(Structure):
         return cls(data1, data2, data3, data4_arr)
 
 
-IID_ID2D1Factory = GUID.from_string('{06152247-6f50-465a-9245-118bfd3b6007}')
-IID_IDWriteFactory = GUID.from_string('{b859ee5a-d838-4b5b-a2e8-1adc7d93db48}')
+IID_ID2D1Factory = GUID.from_string("{06152247-6f50-465a-9245-118bfd3b6007}")
+IID_IDWriteFactory = GUID.from_string("{b859ee5a-d838-4b5b-a2e8-1adc7d93db48}")
 
 if D2D1_AVAILABLE:
     d2d1.D2D1CreateFactory.argtypes = [c_uint, POINTER(GUID), c_void_p, POINTER(c_void_p)]
@@ -227,161 +237,170 @@ DWRITE_MEASURING_MODE_NATURAL: Final[int] = 0
 
 # ==================== Direct2D 结构体 ====================
 
+
 class D2D1_SIZE_U(Structure):
-    _fields_ = [('width', c_uint), ('height', c_uint)]
+    _fields_ = [("width", c_uint), ("height", c_uint)]
 
 
 class D2D1_SIZE_F(Structure):
-    _fields_ = [('width', c_float), ('height', c_float)]
+    _fields_ = [("width", c_float), ("height", c_float)]
 
 
 class D2D1_POINT_2F(Structure):
-    _fields_ = [('x', c_float), ('y', c_float)]
+    _fields_ = [("x", c_float), ("y", c_float)]
 
 
 class D2D1_RECT_F(Structure):
-    _fields_ = [('left', c_float), ('top', c_float), ('right', c_float), ('bottom', c_float)]
+    _fields_ = [("left", c_float), ("top", c_float), ("right", c_float), ("bottom", c_float)]
 
 
 class D2D1_COLOR_F(Structure):
-    _fields_ = [('r', c_float), ('g', c_float), ('b', c_float), ('a', c_float)]
+    _fields_ = [("r", c_float), ("g", c_float), ("b", c_float), ("a", c_float)]
 
 
 class D2D1_PIXEL_FORMAT(Structure):
-    _fields_ = [('format', c_uint), ('alphaMode', c_uint)]
+    _fields_ = [("format", c_uint), ("alphaMode", c_uint)]
 
 
 class D2D1_BITMAP_PROPERTIES(Structure):
     _fields_ = [
-        ('pixelFormat', D2D1_PIXEL_FORMAT),
-        ('dpiX', c_float),
-        ('dpiY', c_float),
+        ("pixelFormat", D2D1_PIXEL_FORMAT),
+        ("dpiX", c_float),
+        ("dpiY", c_float),
     ]
 
 
 class D2D1_RECT_U(Structure):
-    _fields_ = [('left', c_uint), ('top', c_uint), ('right', c_uint), ('bottom', c_uint)]
+    _fields_ = [("left", c_uint), ("top", c_uint), ("right", c_uint), ("bottom", c_uint)]
 
 
 class D2D1_RENDER_TARGET_PROPERTIES(Structure):
     _fields_ = [
-        ('type', c_uint),
-        ('pixelFormat', D2D1_PIXEL_FORMAT),
-        ('dpiX', c_float),
-        ('dpiY', c_float),
-        ('usage', c_uint),
-        ('minLevel', c_uint),
+        ("type", c_uint),
+        ("pixelFormat", D2D1_PIXEL_FORMAT),
+        ("dpiX", c_float),
+        ("dpiY", c_float),
+        ("usage", c_uint),
+        ("minLevel", c_uint),
     ]
 
 
 class D2D1_HWND_RENDER_TARGET_PROPERTIES(Structure):
     _fields_ = [
-        ('hwnd', wintypes.HWND),
-        ('pixelSize', D2D1_SIZE_U),
-        ('presentOptions', c_uint),
+        ("hwnd", wintypes.HWND),
+        ("pixelSize", D2D1_SIZE_U),
+        ("presentOptions", c_uint),
     ]
 
 
 class D2D1_MATRIX_3X2_F(Structure):
     _fields_ = [
-        ('_11', c_float), ('_12', c_float),
-        ('_21', c_float), ('_22', c_float),
-        ('_31', c_float), ('_32', c_float),
+        ("_11", c_float),
+        ("_12", c_float),
+        ("_21", c_float),
+        ("_22", c_float),
+        ("_31", c_float),
+        ("_32", c_float),
     ]
 
 
 class D2D1_GRADIENT_STOP(Structure):
-    _fields_ = [('position', c_float), ('color', D2D1_COLOR_F)]
+    _fields_ = [("position", c_float), ("color", D2D1_COLOR_F)]
 
 
 class D2D1_STROKE_STYLE_PROPERTIES(Structure):
     _fields_ = [
-        ('startCap', c_uint), ('endCap', c_uint), ('dashCap', c_uint),
-        ('lineJoin', c_uint), ('miterLimit', c_float),
-        ('dashStyle', c_uint), ('dashOffset', c_float),
+        ("startCap", c_uint),
+        ("endCap", c_uint),
+        ("dashCap", c_uint),
+        ("lineJoin", c_uint),
+        ("miterLimit", c_float),
+        ("dashStyle", c_uint),
+        ("dashOffset", c_float),
     ]
 
 
 class D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES(Structure):
-    _fields_ = [('startPoint', D2D1_POINT_2F), ('endPoint', D2D1_POINT_2F)]
+    _fields_ = [("startPoint", D2D1_POINT_2F), ("endPoint", D2D1_POINT_2F)]
 
 
 class D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES(Structure):
     _fields_ = [
-        ('center', D2D1_POINT_2F),
-        ('gradientOriginOffset', D2D1_POINT_2F),
-        ('radiusX', c_float),
-        ('radiusY', c_float),
+        ("center", D2D1_POINT_2F),
+        ("gradientOriginOffset", D2D1_POINT_2F),
+        ("radiusX", c_float),
+        ("radiusY", c_float),
     ]
 
 
 class D2D1_LAYER_PARAMETERS(Structure):
     _fields_ = [
-        ('contentBounds', D2D1_RECT_F),
-        ('geometricMask', c_void_p),
-        ('maskAntialiasMode', c_uint),
-        ('maskTransform', D2D1_MATRIX_3X2_F),
-        ('opacity', c_float),
-        ('opacityBrush', c_void_p),
-        ('layerOptions', c_uint),
+        ("contentBounds", D2D1_RECT_F),
+        ("geometricMask", c_void_p),
+        ("maskAntialiasMode", c_uint),
+        ("maskTransform", D2D1_MATRIX_3X2_F),
+        ("opacity", c_float),
+        ("opacityBrush", c_void_p),
+        ("layerOptions", c_uint),
     ]
 
 
 class D2D1_ARC_SEGMENT(Structure):
     _fields_ = [
-        ('point', D2D1_POINT_2F),
-        ('size', D2D1_SIZE_F),
-        ('rotationAngle', c_float),
-        ('sweepDirection', c_uint),
-        ('arcSize', c_uint),
+        ("point", D2D1_POINT_2F),
+        ("size", D2D1_SIZE_F),
+        ("rotationAngle", c_float),
+        ("sweepDirection", c_uint),
+        ("arcSize", c_uint),
     ]
 
 
 class D2D1_BEZIER_SEGMENT(Structure):
     _fields_ = [
-        ('point1', D2D1_POINT_2F),
-        ('point2', D2D1_POINT_2F),
-        ('point3', D2D1_POINT_2F),
+        ("point1", D2D1_POINT_2F),
+        ("point2", D2D1_POINT_2F),
+        ("point3", D2D1_POINT_2F),
     ]
 
 
 class DWRITE_TEXT_METRICS(Structure):
     _fields_ = [
-        ('left', c_float),
-        ('top', c_float),
-        ('width', c_float),
-        ('widthIncludingTrailingWhitespace', c_float),
-        ('height', c_float),
-        ('layoutWidth', c_float),
-        ('layoutHeight', c_float),
-        ('maxBidiReorderingDepth', c_uint),
-        ('lineCount', c_uint),
+        ("left", c_float),
+        ("top", c_float),
+        ("width", c_float),
+        ("widthIncludingTrailingWhitespace", c_float),
+        ("height", c_float),
+        ("layoutWidth", c_float),
+        ("layoutHeight", c_float),
+        ("maxBidiReorderingDepth", c_uint),
+        ("lineCount", c_uint),
     ]
 
 
 class DWRITE_LINE_METRICS(Structure):
     _fields_ = [
-        ('length', c_uint),
-        ('trailingWhitespaceLength', c_uint),
-        ('newlineLength', c_uint),
-        ('height', c_float),
-        ('baseline', c_float),
-        ('isTrimmed', c_int),
+        ("length", c_uint),
+        ("trailingWhitespaceLength", c_uint),
+        ("newlineLength", c_uint),
+        ("height", c_float),
+        ("baseline", c_float),
+        ("isTrimmed", c_int),
     ]
 
 
 class PAINTSTRUCT_D2D(Structure):
     _fields_ = [
-        ('hdc', wintypes.HDC),
-        ('fErase', wintypes.BOOL),
-        ('rcPaint', wintypes.RECT),
-        ('fRestore', wintypes.BOOL),
-        ('fIncUpdate', wintypes.BOOL),
-        ('rgbReserved', wintypes.BYTE * 32),
+        ("hdc", wintypes.HDC),
+        ("fErase", wintypes.BOOL),
+        ("rcPaint", wintypes.RECT),
+        ("fRestore", wintypes.BOOL),
+        ("fIncUpdate", wintypes.BOOL),
+        ("rgbReserved", wintypes.BYTE * 32),
     ]
 
 
 # ==================== COM vtable 偏移量 ====================
+
 
 class VTable:
     """COM 接口 vtable 偏移量定义
@@ -538,8 +557,8 @@ class VTable:
 
     class ID2D1HwndRenderTarget:
         CheckWindowState = 57
-        ResizeValue = 58      # Resize(UINT32, UINT32)
-        Resize = 59           # Resize(const D2D1_SIZE_U&)
+        ResizeValue = 58  # Resize(UINT32, UINT32)
+        Resize = 59  # Resize(const D2D1_SIZE_U&)
         GetHwnd = 60
 
     class IDWriteFactory:
@@ -644,9 +663,17 @@ def com_release(obj):
 def d2d_factory_create_hwnd_render_target(factory, rt_props, hwnd_props, /):
     rt = c_void_p()
     hr = _call_com(
-        factory, VTable.ID2D1Factory.CreateHwndRenderTarget,
-        [c_void_p, POINTER(D2D1_RENDER_TARGET_PROPERTIES), POINTER(D2D1_HWND_RENDER_TARGET_PROPERTIES), POINTER(c_void_p)],
-        byref(rt_props), byref(hwnd_props), byref(rt)
+        factory,
+        VTable.ID2D1Factory.CreateHwndRenderTarget,
+        [
+            c_void_p,
+            POINTER(D2D1_RENDER_TARGET_PROPERTIES),
+            POINTER(D2D1_HWND_RENDER_TARGET_PROPERTIES),
+            POINTER(c_void_p),
+        ],
+        byref(rt_props),
+        byref(hwnd_props),
+        byref(rt),
     )
     return hr, rt
 
@@ -655,78 +682,70 @@ def d2d_factory_create_dc_render_target(factory, rt_props, /):
     """Create a DC render target for GDI interop (works on Win7+)"""
     rt = c_void_p()
     hr = _call_com(
-        factory, VTable.ID2D1Factory.CreateDCRenderTarget,
+        factory,
+        VTable.ID2D1Factory.CreateDCRenderTarget,
         [c_void_p, POINTER(D2D1_RENDER_TARGET_PROPERTIES), POINTER(c_void_p)],
-        byref(rt_props), byref(rt)
+        byref(rt_props),
+        byref(rt),
     )
     return hr, rt
 
 
 def d2d_dc_rt_bind_dc(rt, hdc, rect, /):
     """Bind a DC render target to a GDI HDC for the given rect"""
-    return _call_com(rt, VTable.ID2D1DCRenderTarget.BindDC,
-                     [c_void_p, c_void_p, POINTER(wintypes.RECT)],
-                     hdc, byref(rect))
+    return _call_com(
+        rt, VTable.ID2D1DCRenderTarget.BindDC, [c_void_p, c_void_p, POINTER(wintypes.RECT)], hdc, byref(rect)
+    )
 
 
 def d2d_factory_create_path_geometry(factory, /):
     geo = c_void_p()
-    hr = _call_com(
-        factory, VTable.ID2D1Factory.CreatePathGeometry,
-        [c_void_p, POINTER(c_void_p)],
-        byref(geo)
-    )
+    hr = _call_com(factory, VTable.ID2D1Factory.CreatePathGeometry, [c_void_p, POINTER(c_void_p)], byref(geo))
     return hr, geo
 
 
 def d2d_factory_create_stroke_style(factory, props, dashes, dash_count, /):
     ss = c_void_p()
     hr = _call_com(
-        factory, VTable.ID2D1Factory.CreateStrokeStyle,
+        factory,
+        VTable.ID2D1Factory.CreateStrokeStyle,
         [c_void_p, POINTER(D2D1_STROKE_STYLE_PROPERTIES), POINTER(c_float), c_uint, POINTER(c_void_p)],
-        byref(props), dashes, dash_count, byref(ss)
+        byref(props),
+        dashes,
+        dash_count,
+        byref(ss),
     )
     return hr, ss
 
 
 def d2d_path_open(path_geo, /):
     sink = c_void_p()
-    hr = _call_com(
-        path_geo, VTable.ID2D1PathGeometry.Open,
-        [c_void_p, POINTER(c_void_p)],
-        byref(sink)
-    )
+    hr = _call_com(path_geo, VTable.ID2D1PathGeometry.Open, [c_void_p, POINTER(c_void_p)], byref(sink))
     return hr, sink
 
 
 def d2d_sink_set_fill_mode(sink, mode, /):
-    _call_com(sink, VTable.ID2D1SimplifiedGeometrySink.SetFillMode,
-              [c_void_p, c_uint], mode)
+    _call_com(sink, VTable.ID2D1SimplifiedGeometrySink.SetFillMode, [c_void_p, c_uint], mode)
 
 
 def d2d_sink_begin_figure(sink, point, begin, /):
-    _call_com(sink, VTable.ID2D1SimplifiedGeometrySink.BeginFigure,
-              [c_void_p, D2D1_POINT_2F, c_uint], point, begin)
+    _call_com(sink, VTable.ID2D1SimplifiedGeometrySink.BeginFigure, [c_void_p, D2D1_POINT_2F, c_uint], point, begin)
 
 
 def d2d_sink_end_figure(sink, end, /):
-    _call_com(sink, VTable.ID2D1SimplifiedGeometrySink.EndFigure,
-              [c_void_p, c_uint], end)
+    _call_com(sink, VTable.ID2D1SimplifiedGeometrySink.EndFigure, [c_void_p, c_uint], end)
 
 
 def d2d_sink_add_line(sink, point, /):
-    _call_com(sink, VTable.ID2D1GeometrySink.AddLine,
-              [c_void_p, D2D1_POINT_2F], point)
+    _call_com(sink, VTable.ID2D1GeometrySink.AddLine, [c_void_p, D2D1_POINT_2F], point)
 
 
 def d2d_sink_add_arc(sink, arc, /):
-    _call_com(sink, VTable.ID2D1GeometrySink.AddArc,
-              [c_void_p, POINTER(D2D1_ARC_SEGMENT)], byref(arc))
+    _call_com(sink, VTable.ID2D1GeometrySink.AddArc, [c_void_p, POINTER(D2D1_ARC_SEGMENT)], byref(arc))
 
 
 def d2d_sink_add_bezier(sink, bezier, /):
-    _call_com(sink, VTable.ID2D1GeometrySink.AddBezier,
-              [c_void_p, POINTER(D2D1_BEZIER_SEGMENT)], byref(bezier))
+    _call_com(sink, VTable.ID2D1GeometrySink.AddBezier, [c_void_p, POINTER(D2D1_BEZIER_SEGMENT)], byref(bezier))
 
 
 def d2d_sink_close(sink, /):
@@ -747,105 +766,152 @@ def d2d_rt_begin_draw(rt, /):
 def d2d_rt_end_draw(rt, /):
     tag1 = c_ulonglong()
     tag2 = c_ulonglong()
-    hr = _call_com(rt, VTable.ID2D1RenderTarget.EndDraw,
-                   [c_void_p, POINTER(c_ulonglong), POINTER(c_ulonglong)],
-                   byref(tag1), byref(tag2))
+    hr = _call_com(
+        rt,
+        VTable.ID2D1RenderTarget.EndDraw,
+        [c_void_p, POINTER(c_ulonglong), POINTER(c_ulonglong)],
+        byref(tag1),
+        byref(tag2),
+    )
     return hr
 
 
 def d2d_rt_clear(rt, color, /):
-    _call_com(rt, VTable.ID2D1RenderTarget.Clear,
-              [c_void_p, POINTER(D2D1_COLOR_F)], byref(color))
+    _call_com(rt, VTable.ID2D1RenderTarget.Clear, [c_void_p, POINTER(D2D1_COLOR_F)], byref(color))
 
 
 def d2d_rt_set_antialias_mode(rt, mode, /):
-    _call_com(rt, VTable.ID2D1RenderTarget.SetAntialiasMode,
-              [c_void_p, c_uint], mode)
+    _call_com(rt, VTable.ID2D1RenderTarget.SetAntialiasMode, [c_void_p, c_uint], mode)
 
 
 def d2d_rt_set_text_antialias_mode(rt, mode, /):
-    _call_com(rt, VTable.ID2D1RenderTarget.SetTextAntialiasMode,
-              [c_void_p, c_uint], mode)
+    _call_com(rt, VTable.ID2D1RenderTarget.SetTextAntialiasMode, [c_void_p, c_uint], mode)
 
 
 def d2d_rt_create_solid_brush(rt, color, /):
     brush = c_void_p()
-    hr = _call_com(rt, VTable.ID2D1RenderTarget.CreateSolidColorBrush,
-                   [c_void_p, POINTER(D2D1_COLOR_F), c_void_p, POINTER(c_void_p)],
-                   byref(color), None, byref(brush))
+    hr = _call_com(
+        rt,
+        VTable.ID2D1RenderTarget.CreateSolidColorBrush,
+        [c_void_p, POINTER(D2D1_COLOR_F), c_void_p, POINTER(c_void_p)],
+        byref(color),
+        None,
+        byref(brush),
+    )
     return hr, brush
 
 
 def d2d_rt_fill_rectangle(rt, rect, brush, /):
-    _call_com(rt, VTable.ID2D1RenderTarget.FillRectangle,
-              [c_void_p, POINTER(D2D1_RECT_F), c_void_p], byref(rect), brush)
+    _call_com(
+        rt, VTable.ID2D1RenderTarget.FillRectangle, [c_void_p, POINTER(D2D1_RECT_F), c_void_p], byref(rect), brush
+    )
 
 
 def d2d_rt_draw_rectangle(rt, rect, brush, stroke_width, stroke_style, /):
-    _call_com(rt, VTable.ID2D1RenderTarget.DrawRectangle,
-              [c_void_p, POINTER(D2D1_RECT_F), c_void_p, c_float, c_void_p],
-              byref(rect), brush, c_float(stroke_width), stroke_style)
+    _call_com(
+        rt,
+        VTable.ID2D1RenderTarget.DrawRectangle,
+        [c_void_p, POINTER(D2D1_RECT_F), c_void_p, c_float, c_void_p],
+        byref(rect),
+        brush,
+        c_float(stroke_width),
+        stroke_style,
+    )
 
 
 def d2d_rt_fill_geometry(rt, geometry, brush, transform, /):
-    _call_com(rt, VTable.ID2D1RenderTarget.FillGeometry,
-              [c_void_p, c_void_p, c_void_p, c_void_p],
-              geometry, brush, transform)
+    _call_com(
+        rt, VTable.ID2D1RenderTarget.FillGeometry, [c_void_p, c_void_p, c_void_p, c_void_p], geometry, brush, transform
+    )
 
 
 def d2d_rt_draw_geometry(rt, geometry, brush, stroke_width, stroke_style, /):
-    _call_com(rt, VTable.ID2D1RenderTarget.DrawGeometry,
-              [c_void_p, c_void_p, c_void_p, c_float, c_void_p],
-              geometry, brush, c_float(stroke_width), stroke_style)
+    _call_com(
+        rt,
+        VTable.ID2D1RenderTarget.DrawGeometry,
+        [c_void_p, c_void_p, c_void_p, c_float, c_void_p],
+        geometry,
+        brush,
+        c_float(stroke_width),
+        stroke_style,
+    )
 
 
 def d2d_rt_fill_ellipse(rt, center_x, center_y, radius_x, radius_y, brush, /):
     ellipse = D2D1_ELLIPSE(D2D1_POINT_2F(center_x, center_y), radius_x, radius_y)
-    _call_com(rt, VTable.ID2D1RenderTarget.FillEllipse,
-              [c_void_p, POINTER(D2D1_ELLIPSE), c_void_p], byref(ellipse), brush)
+    _call_com(
+        rt, VTable.ID2D1RenderTarget.FillEllipse, [c_void_p, POINTER(D2D1_ELLIPSE), c_void_p], byref(ellipse), brush
+    )
 
 
 def d2d_rt_draw_ellipse(rt, center_x, center_y, radius_x, radius_y, brush, stroke_width, stroke_style, /):
     ellipse = D2D1_ELLIPSE(D2D1_POINT_2F(center_x, center_y), radius_x, radius_y)
-    _call_com(rt, VTable.ID2D1RenderTarget.DrawEllipse,
-              [c_void_p, POINTER(D2D1_ELLIPSE), c_void_p, c_float, c_void_p],
-              byref(ellipse), brush, c_float(stroke_width), stroke_style)
+    _call_com(
+        rt,
+        VTable.ID2D1RenderTarget.DrawEllipse,
+        [c_void_p, POINTER(D2D1_ELLIPSE), c_void_p, c_float, c_void_p],
+        byref(ellipse),
+        brush,
+        c_float(stroke_width),
+        stroke_style,
+    )
 
 
 def d2d_rt_draw_line(rt, p0, p1, brush, stroke_width, stroke_style, /):
-    _call_com(rt, VTable.ID2D1RenderTarget.DrawLine,
-              [c_void_p, D2D1_POINT_2F, D2D1_POINT_2F, c_void_p, c_float, c_void_p],
-              p0, p1, brush, c_float(stroke_width), stroke_style)
+    _call_com(
+        rt,
+        VTable.ID2D1RenderTarget.DrawLine,
+        [c_void_p, D2D1_POINT_2F, D2D1_POINT_2F, c_void_p, c_float, c_void_p],
+        p0,
+        p1,
+        brush,
+        c_float(stroke_width),
+        stroke_style,
+    )
 
 
 def d2d_rt_draw_text(rt, text, text_len, text_format, rect, brush, options, measuring_mode, /):
     text_buf = create_unicode_buffer(text)
-    _call_com(rt, VTable.ID2D1RenderTarget.DrawText,
-              [c_void_p, c_void_p, c_uint, c_void_p, POINTER(D2D1_RECT_F), c_void_p, c_uint, c_uint],
-              text_buf, text_len, text_format, byref(rect), brush, options, measuring_mode)
+    _call_com(
+        rt,
+        VTable.ID2D1RenderTarget.DrawText,
+        [c_void_p, c_void_p, c_uint, c_void_p, POINTER(D2D1_RECT_F), c_void_p, c_uint, c_uint],
+        text_buf,
+        text_len,
+        text_format,
+        byref(rect),
+        brush,
+        options,
+        measuring_mode,
+    )
 
 
 def d2d_rt_draw_text_layout(rt, origin, text_layout, brush, options, /):
-    _call_com(rt, VTable.ID2D1RenderTarget.DrawTextLayout,
-              [c_void_p, D2D1_POINT_2F, c_void_p, c_void_p, c_uint],
-              origin, text_layout, brush, options)
+    _call_com(
+        rt,
+        VTable.ID2D1RenderTarget.DrawTextLayout,
+        [c_void_p, D2D1_POINT_2F, c_void_p, c_void_p, c_uint],
+        origin,
+        text_layout,
+        brush,
+        options,
+    )
 
 
 def d2d_rt_set_transform(rt, matrix, /):
-    _call_com(rt, VTable.ID2D1RenderTarget.SetTransform,
-              [c_void_p, POINTER(D2D1_MATRIX_3X2_F)], byref(matrix))
+    _call_com(rt, VTable.ID2D1RenderTarget.SetTransform, [c_void_p, POINTER(D2D1_MATRIX_3X2_F)], byref(matrix))
 
 
 def d2d_rt_get_transform(rt, /):
     matrix = D2D1_MATRIX_3X2_F()
-    _call_com(rt, VTable.ID2D1RenderTarget.GetTransform,
-              [c_void_p, POINTER(D2D1_MATRIX_3X2_F)], byref(matrix))
+    _call_com(rt, VTable.ID2D1RenderTarget.GetTransform, [c_void_p, POINTER(D2D1_MATRIX_3X2_F)], byref(matrix))
     return matrix
 
 
 def d2d_rt_push_clip(rt, rect, mode, /):
-    _call_com(rt, VTable.ID2D1RenderTarget.PushAxisAlignedClip,
-              [c_void_p, POINTER(D2D1_RECT_F), c_uint], byref(rect), mode)
+    _call_com(
+        rt, VTable.ID2D1RenderTarget.PushAxisAlignedClip, [c_void_p, POINTER(D2D1_RECT_F), c_uint], byref(rect), mode
+    )
 
 
 def d2d_rt_pop_clip(rt, /):
@@ -854,16 +920,24 @@ def d2d_rt_pop_clip(rt, /):
 
 def d2d_rt_create_layer(rt, size_ptr, /):
     layer = c_void_p()
-    _call_com(rt, VTable.ID2D1RenderTarget.CreateLayer,
-              [c_void_p, POINTER(D2D1_SIZE_F), POINTER(c_void_p)],
-              size_ptr, byref(layer))
+    _call_com(
+        rt,
+        VTable.ID2D1RenderTarget.CreateLayer,
+        [c_void_p, POINTER(D2D1_SIZE_F), POINTER(c_void_p)],
+        size_ptr,
+        byref(layer),
+    )
     return layer
 
 
 def d2d_rt_push_layer(rt, params, layer, /):
-    _call_com(rt, VTable.ID2D1RenderTarget.PushLayer,
-              [c_void_p, POINTER(D2D1_LAYER_PARAMETERS), c_void_p],
-              byref(params), layer)
+    _call_com(
+        rt,
+        VTable.ID2D1RenderTarget.PushLayer,
+        [c_void_p, POINTER(D2D1_LAYER_PARAMETERS), c_void_p],
+        byref(params),
+        layer,
+    )
 
 
 def d2d_rt_pop_layer(rt, /):
@@ -872,120 +946,175 @@ def d2d_rt_pop_layer(rt, /):
 
 def d2d_rt_create_bitmap(rt, width, height, pixel_data, pitch, props, /):
     bitmap = c_void_p()
-    hr = _call_com(rt, VTable.ID2D1RenderTarget.CreateBitmap,
-                   [c_void_p, D2D1_SIZE_U, c_void_p, c_uint, POINTER(D2D1_BITMAP_PROPERTIES), POINTER(c_void_p)],
-                   D2D1_SIZE_U(width, height), pixel_data, pitch, byref(props), byref(bitmap))
+    hr = _call_com(
+        rt,
+        VTable.ID2D1RenderTarget.CreateBitmap,
+        [c_void_p, D2D1_SIZE_U, c_void_p, c_uint, POINTER(D2D1_BITMAP_PROPERTIES), POINTER(c_void_p)],
+        D2D1_SIZE_U(width, height),
+        pixel_data,
+        pitch,
+        byref(props),
+        byref(bitmap),
+    )
     return hr, bitmap
 
 
 def d2d_rt_draw_bitmap(rt, bitmap, dst_rect, opacity, interp_mode, src_rect, /):
-    _call_com(rt, VTable.ID2D1RenderTarget.DrawBitmap,
-              [c_void_p, c_void_p, POINTER(D2D1_RECT_F), c_float, c_uint, POINTER(D2D1_RECT_F)],
-              bitmap, byref(dst_rect), c_float(opacity), interp_mode, byref(src_rect))
+    _call_com(
+        rt,
+        VTable.ID2D1RenderTarget.DrawBitmap,
+        [c_void_p, c_void_p, POINTER(D2D1_RECT_F), c_float, c_uint, POINTER(D2D1_RECT_F)],
+        bitmap,
+        byref(dst_rect),
+        c_float(opacity),
+        interp_mode,
+        byref(src_rect),
+    )
 
 
 def d2d_rt_create_compatible_render_target(rt, width, height, /):
     bitmap_rt = c_void_p()
     desired_size = D2D1_SIZE_F(width, height)
-    hr = _call_com(rt, VTable.ID2D1RenderTarget.CreateCompatibleRenderTarget,
-                   [c_void_p, POINTER(D2D1_SIZE_F), c_void_p, c_void_p, c_uint, POINTER(c_void_p)],
-                   byref(desired_size), None, None, 0, byref(bitmap_rt))
+    hr = _call_com(
+        rt,
+        VTable.ID2D1RenderTarget.CreateCompatibleRenderTarget,
+        [c_void_p, POINTER(D2D1_SIZE_F), c_void_p, c_void_p, c_uint, POINTER(c_void_p)],
+        byref(desired_size),
+        None,
+        None,
+        0,
+        byref(bitmap_rt),
+    )
     return hr, bitmap_rt
 
 
 def d2d_brt_get_bitmap(bitmap_rt, /):
     bitmap = c_void_p()
-    hr = _call_com(bitmap_rt, 57,
-                   [c_void_p, POINTER(c_void_p)],
-                   byref(bitmap))
+    hr = _call_com(bitmap_rt, 57, [c_void_p, POINTER(c_void_p)], byref(bitmap))
     return hr, bitmap
 
 
 def d2d_rt_set_dpi(rt, dpi_x, dpi_y, /):
-    _call_com(rt, VTable.ID2D1RenderTarget.SetDpi,
-              [c_void_p, c_float, c_float], c_float(dpi_x), c_float(dpi_y))
+    _call_com(rt, VTable.ID2D1RenderTarget.SetDpi, [c_void_p, c_float, c_float], c_float(dpi_x), c_float(dpi_y))
 
 
 def d2d_rt_resize(rt, size, /):
-    _call_com(rt, VTable.ID2D1HwndRenderTarget.Resize,
-              [c_void_p, POINTER(D2D1_SIZE_U)], byref(size))
+    _call_com(rt, VTable.ID2D1HwndRenderTarget.Resize, [c_void_p, POINTER(D2D1_SIZE_U)], byref(size))
 
 
 def d2d_rt_create_gradient_stop_collection(rt, stops, count, gamma, extend_mode, /):
     collection = c_void_p()
-    hr = _call_com(rt, VTable.ID2D1RenderTarget.CreateGradientStopCollection,
-                   [c_void_p, POINTER(D2D1_GRADIENT_STOP), c_uint, c_uint, c_uint, POINTER(c_void_p)],
-                   stops, count, gamma, extend_mode, byref(collection))
+    hr = _call_com(
+        rt,
+        VTable.ID2D1RenderTarget.CreateGradientStopCollection,
+        [c_void_p, POINTER(D2D1_GRADIENT_STOP), c_uint, c_uint, c_uint, POINTER(c_void_p)],
+        stops,
+        count,
+        gamma,
+        extend_mode,
+        byref(collection),
+    )
     return hr, collection
 
 
 def d2d_rt_create_linear_gradient_brush(rt, props, brush_props, stops, brush_out, /):
-    hr = _call_com(rt, VTable.ID2D1RenderTarget.CreateLinearGradientBrush,
-                   [c_void_p, POINTER(D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES), c_void_p, c_void_p, POINTER(c_void_p)],
-                   byref(props), brush_props, stops, byref(brush_out))
+    hr = _call_com(
+        rt,
+        VTable.ID2D1RenderTarget.CreateLinearGradientBrush,
+        [c_void_p, POINTER(D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES), c_void_p, c_void_p, POINTER(c_void_p)],
+        byref(props),
+        brush_props,
+        stops,
+        byref(brush_out),
+    )
     return hr
 
 
 def d2d_rt_create_radial_gradient_brush(rt, props, brush_props, stops, brush_out, /):
-    hr = _call_com(rt, VTable.ID2D1RenderTarget.CreateRadialGradientBrush,
-                   [c_void_p, POINTER(D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES), c_void_p, c_void_p, POINTER(c_void_p)],
-                   byref(props), brush_props, stops, byref(brush_out))
+    hr = _call_com(
+        rt,
+        VTable.ID2D1RenderTarget.CreateRadialGradientBrush,
+        [c_void_p, POINTER(D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES), c_void_p, c_void_p, POINTER(c_void_p)],
+        byref(props),
+        brush_props,
+        stops,
+        byref(brush_out),
+    )
     return hr
 
 
 def dw_factory_create_text_format(factory, family, collection, weight, style, stretch, size, locale, out, /):
     family_buf = create_unicode_buffer(family) if family else None
-    locale_buf = create_unicode_buffer(locale if locale else 'en-US')
-    hr = _call_com(factory, VTable.IDWriteFactory.CreateTextFormat,
-                   [c_void_p, c_void_p, c_void_p, c_uint, c_uint, c_uint, c_float, c_void_p, POINTER(c_void_p)],
-                   family_buf, collection, weight, style, stretch, c_float(size), locale_buf, byref(out))
+    locale_buf = create_unicode_buffer(locale if locale else "en-US")
+    hr = _call_com(
+        factory,
+        VTable.IDWriteFactory.CreateTextFormat,
+        [c_void_p, c_void_p, c_void_p, c_uint, c_uint, c_uint, c_float, c_void_p, POINTER(c_void_p)],
+        family_buf,
+        collection,
+        weight,
+        style,
+        stretch,
+        c_float(size),
+        locale_buf,
+        byref(out),
+    )
     return hr
 
 
 def dw_factory_create_text_layout(factory, text, length, format, max_width, max_height, out, /):
     text_buf = create_unicode_buffer(text)
-    hr = _call_com(factory, VTable.IDWriteFactory.CreateTextLayout,
-                   [c_void_p, c_void_p, c_uint, c_void_p, c_float, c_float, POINTER(c_void_p)],
-                   text_buf, length, format, c_float(max_width), c_float(max_height), byref(out))
+    hr = _call_com(
+        factory,
+        VTable.IDWriteFactory.CreateTextLayout,
+        [c_void_p, c_void_p, c_uint, c_void_p, c_float, c_float, POINTER(c_void_p)],
+        text_buf,
+        length,
+        format,
+        c_float(max_width),
+        c_float(max_height),
+        byref(out),
+    )
     return hr
 
 
 def dw_text_format_set_text_alignment(format_obj, alignment, /):
-    _call_com(format_obj, VTable.IDWriteTextFormat.SetTextAlignment,
-              [c_void_p, c_uint], alignment)
+    _call_com(format_obj, VTable.IDWriteTextFormat.SetTextAlignment, [c_void_p, c_uint], alignment)
 
 
 def dw_text_format_set_paragraph_alignment(format_obj, alignment, /):
-    _call_com(format_obj, VTable.IDWriteTextFormat.SetParagraphAlignment,
-              [c_void_p, c_uint], alignment)
+    _call_com(format_obj, VTable.IDWriteTextFormat.SetParagraphAlignment, [c_void_p, c_uint], alignment)
 
 
 def dw_text_format_set_word_wrapping(format_obj, wrapping, /):
-    _call_com(format_obj, VTable.IDWriteTextFormat.SetWordWrapping,
-              [c_void_p, c_uint], wrapping)
+    _call_com(format_obj, VTable.IDWriteTextFormat.SetWordWrapping, [c_void_p, c_uint], wrapping)
 
 
 def dw_text_layout_get_metrics(layout, /):
     metrics = DWRITE_TEXT_METRICS()
-    _call_com(layout, VTable.IDWriteTextLayout.GetMetrics,
-              [c_void_p, POINTER(DWRITE_TEXT_METRICS)], byref(metrics))
+    _call_com(layout, VTable.IDWriteTextLayout.GetMetrics, [c_void_p, POINTER(DWRITE_TEXT_METRICS)], byref(metrics))
     return metrics
 
 
 def dw_text_layout_get_line_metrics(layout, max_line_count=256, /):
     actual_count = c_uint()
     line_metrics = (DWRITE_LINE_METRICS * max_line_count)()
-    _call_com(layout, VTable.IDWriteTextLayout.GetLineMetrics,
-              [c_void_p, POINTER(DWRITE_LINE_METRICS), c_uint, POINTER(c_uint)],
-              line_metrics, max_line_count, byref(actual_count))
-    return list(line_metrics[:actual_count.value])
+    _call_com(
+        layout,
+        VTable.IDWriteTextLayout.GetLineMetrics,
+        [c_void_p, POINTER(DWRITE_LINE_METRICS), c_uint, POINTER(c_uint)],
+        line_metrics,
+        max_line_count,
+        byref(actual_count),
+    )
+    return list(line_metrics[: actual_count.value])
 
 
 class D2D1_ELLIPSE(Structure):
     _fields_ = [
-        ('point', D2D1_POINT_2F),
-        ('radiusX', c_float),
-        ('radiusY', c_float),
+        ("point", D2D1_POINT_2F),
+        ("radiusX", c_float),
+        ("radiusY", c_float),
     ]
 
 
@@ -1007,23 +1136,14 @@ def initialize_direct2d():
 
     try:
         factory = c_void_p()
-        hr = d2d1.D2D1CreateFactory(
-            D2D1_FACTORY_TYPE_SINGLE_THREADED,
-            byref(IID_ID2D1Factory),
-            None,
-            byref(factory)
-        )
+        hr = d2d1.D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, byref(IID_ID2D1Factory), None, byref(factory))
         if hr != 0:
             logger.error("[D2D] D2D1CreateFactory failed: 0x%08X", hr & 0xFFFFFFFF)
             return False
         _d2d_factory = factory
 
         dw_factory = c_void_p()
-        hr = dwrite.DWriteCreateFactory(
-            DWRITE_FACTORY_TYPE_SHARED,
-            byref(IID_IDWriteFactory),
-            byref(dw_factory)
-        )
+        hr = dwrite.DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, byref(IID_IDWriteFactory), byref(dw_factory))
         if hr != 0:
             logger.error("[D2D] DWriteCreateFactory failed: 0x%08X", hr & 0xFFFFFFFF)
             return False
@@ -1051,6 +1171,7 @@ def shutdown_direct2d():
 
 
 # ==================== Direct2D Path 实现 ====================
+
 
 class D2DPath(Path):
     """Direct2D 路径实现，使用 ID2D1PathGeometry"""
@@ -1083,7 +1204,9 @@ class D2DPath(Path):
 
     def move_to(self, x: float, y: float):
         if self._figure_open:
-            d2d_sink_end_figure(self._sink, D2D1_FIGURE_END_CLOSED if self._last_figure_closed else D2D1_FIGURE_END_OPEN)
+            d2d_sink_end_figure(
+                self._sink, D2D1_FIGURE_END_CLOSED if self._last_figure_closed else D2D1_FIGURE_END_OPEN
+            )
         self._current_x = x
         self._current_y = y
         d2d_sink_begin_figure(self._sink, D2D1_POINT_2F(x * self._scale, y * self._scale), D2D1_FIGURE_BEGIN_FILLED)
@@ -1121,27 +1244,27 @@ class D2DPath(Path):
         arc_sz = D2D1_ARC_SIZE_LARGE if abs(sweep_angle) > 180 else D2D1_ARC_SIZE_SMALL
 
         s = self._scale
-        d2d_sink_add_arc(self._sink, D2D1_ARC_SEGMENT(
-            D2D1_POINT_2F(end_x * s, end_y * s),
-            D2D1_SIZE_F(rx * s, ry * s),
-            0.0,
-            sweep_dir,
-            arc_sz
-        ))
+        d2d_sink_add_arc(
+            self._sink,
+            D2D1_ARC_SEGMENT(D2D1_POINT_2F(end_x * s, end_y * s), D2D1_SIZE_F(rx * s, ry * s), 0.0, sweep_dir, arc_sz),
+        )
         self._current_x = end_x
         self._current_y = end_y
 
-    def bezier_to(self, control1_x: float, control1_y: float,
-                 control2_x: float, control2_y: float,
-                 end_x: float, end_y: float):
+    def bezier_to(
+        self, control1_x: float, control1_y: float, control2_x: float, control2_y: float, end_x: float, end_y: float
+    ):
         if not self._figure_open:
             self.move_to(control1_x, control1_y)
         s = self._scale
-        d2d_sink_add_bezier(self._sink, D2D1_BEZIER_SEGMENT(
-            D2D1_POINT_2F(control1_x * s, control1_y * s),
-            D2D1_POINT_2F(control2_x * s, control2_y * s),
-            D2D1_POINT_2F(end_x * s, end_y * s),
-        ))
+        d2d_sink_add_bezier(
+            self._sink,
+            D2D1_BEZIER_SEGMENT(
+                D2D1_POINT_2F(control1_x * s, control1_y * s),
+                D2D1_POINT_2F(control2_x * s, control2_y * s),
+                D2D1_POINT_2F(end_x * s, end_y * s),
+            ),
+        )
         self._current_x = end_x
         self._current_y = end_y
 
@@ -1150,25 +1273,49 @@ class D2DPath(Path):
             self.move_to(rect.x + radius, rect.y)
             self.line_to(rect.x + rect.width - radius, rect.y)
             s = self._scale
-            d2d_sink_add_arc(self._sink, D2D1_ARC_SEGMENT(
-                D2D1_POINT_2F((rect.x + rect.width) * s, (rect.y + radius) * s),
-                D2D1_SIZE_F(radius * s, radius * s), 90.0,
-                D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL))
+            d2d_sink_add_arc(
+                self._sink,
+                D2D1_ARC_SEGMENT(
+                    D2D1_POINT_2F((rect.x + rect.width) * s, (rect.y + radius) * s),
+                    D2D1_SIZE_F(radius * s, radius * s),
+                    90.0,
+                    D2D1_SWEEP_DIRECTION_CLOCKWISE,
+                    D2D1_ARC_SIZE_SMALL,
+                ),
+            )
             self.line_to(rect.x + rect.width, rect.y + rect.height - radius)
-            d2d_sink_add_arc(self._sink, D2D1_ARC_SEGMENT(
-                D2D1_POINT_2F((rect.x + rect.width - radius) * s, (rect.y + rect.height) * s),
-                D2D1_SIZE_F(radius * s, radius * s), 90.0,
-                D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL))
+            d2d_sink_add_arc(
+                self._sink,
+                D2D1_ARC_SEGMENT(
+                    D2D1_POINT_2F((rect.x + rect.width - radius) * s, (rect.y + rect.height) * s),
+                    D2D1_SIZE_F(radius * s, radius * s),
+                    90.0,
+                    D2D1_SWEEP_DIRECTION_CLOCKWISE,
+                    D2D1_ARC_SIZE_SMALL,
+                ),
+            )
             self.line_to(rect.x + radius, rect.y + rect.height)
-            d2d_sink_add_arc(self._sink, D2D1_ARC_SEGMENT(
-                D2D1_POINT_2F(rect.x * s, (rect.y + rect.height - radius) * s),
-                D2D1_SIZE_F(radius * s, radius * s), 90.0,
-                D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL))
+            d2d_sink_add_arc(
+                self._sink,
+                D2D1_ARC_SEGMENT(
+                    D2D1_POINT_2F(rect.x * s, (rect.y + rect.height - radius) * s),
+                    D2D1_SIZE_F(radius * s, radius * s),
+                    90.0,
+                    D2D1_SWEEP_DIRECTION_CLOCKWISE,
+                    D2D1_ARC_SIZE_SMALL,
+                ),
+            )
             self.line_to(rect.x, rect.y + radius)
-            d2d_sink_add_arc(self._sink, D2D1_ARC_SEGMENT(
-                D2D1_POINT_2F((rect.x + radius) * s, rect.y * s),
-                D2D1_SIZE_F(radius * s, radius * s), 90.0,
-                D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL))
+            d2d_sink_add_arc(
+                self._sink,
+                D2D1_ARC_SEGMENT(
+                    D2D1_POINT_2F((rect.x + radius) * s, rect.y * s),
+                    D2D1_SIZE_F(radius * s, radius * s),
+                    90.0,
+                    D2D1_SWEEP_DIRECTION_CLOCKWISE,
+                    D2D1_ARC_SIZE_SMALL,
+                ),
+            )
         else:
             self.move_to(rect.x, rect.y)
             self.line_to(rect.x + rect.width, rect.y)
@@ -1181,14 +1328,26 @@ class D2DPath(Path):
         rx = rect.width / 2
         ry = rect.height / 2
         self.move_to(cx + rx, cy)
-        d2d_sink_add_arc(self._sink, D2D1_ARC_SEGMENT(
-            D2D1_POINT_2F(self._s(cx - rx), self._s(cy)),
-            D2D1_SIZE_F(self._s(rx), self._s(ry)), 180.0,
-            D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL))
-        d2d_sink_add_arc(self._sink, D2D1_ARC_SEGMENT(
-            D2D1_POINT_2F(self._s(cx + rx), self._s(cy)),
-            D2D1_SIZE_F(self._s(rx), self._s(ry)), 180.0,
-            D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL))
+        d2d_sink_add_arc(
+            self._sink,
+            D2D1_ARC_SEGMENT(
+                D2D1_POINT_2F(self._s(cx - rx), self._s(cy)),
+                D2D1_SIZE_F(self._s(rx), self._s(ry)),
+                180.0,
+                D2D1_SWEEP_DIRECTION_CLOCKWISE,
+                D2D1_ARC_SIZE_SMALL,
+            ),
+        )
+        d2d_sink_add_arc(
+            self._sink,
+            D2D1_ARC_SEGMENT(
+                D2D1_POINT_2F(self._s(cx + rx), self._s(cy)),
+                D2D1_SIZE_F(self._s(rx), self._s(ry)),
+                180.0,
+                D2D1_SWEEP_DIRECTION_CLOCKWISE,
+                D2D1_ARC_SIZE_SMALL,
+            ),
+        )
 
     def add_polygon(self, points: list):
         if not points:
@@ -1205,7 +1364,9 @@ class D2DPath(Path):
 
     def _finalize(self):
         if self._figure_open:
-            d2d_sink_end_figure(self._sink, D2D1_FIGURE_END_CLOSED if self._last_figure_closed else D2D1_FIGURE_END_OPEN)
+            d2d_sink_end_figure(
+                self._sink, D2D1_FIGURE_END_CLOSED if self._last_figure_closed else D2D1_FIGURE_END_OPEN
+            )
             self._figure_open = False
         if self._sink:
             d2d_sink_close(self._sink)
@@ -1228,9 +1389,10 @@ class D2DPath(Path):
 
 # ==================== Direct2D GraphicsContext 实现 ====================
 
+
 def _utf16_len(text: str) -> int:
     """返回文本的 UTF-16 代码单元数（DirectWrite 需要此值，不是 Python 的 len()）"""
-    return len(text.encode('utf-16-le')) // 2
+    return len(text.encode("utf-16-le")) // 2
 
 
 def _load_image_bytes(image_data):
@@ -1238,7 +1400,7 @@ def _load_image_bytes(image_data):
         return image_data
     if isinstance(image_data, str):
         try:
-            with open(image_data, 'rb') as f:
+            with open(image_data, "rb") as f:
                 return f.read()
         except Exception:
             return None
@@ -1247,23 +1409,23 @@ def _load_image_bytes(image_data):
 
 def _parse_bmp_to_bgra(bmp_bytes):
     if len(bmp_bytes) < 54:
-        return 0, 0, b''
-    if bmp_bytes[0:2] != b'BM':
-        return 0, 0, b''
+        return 0, 0, b""
+    if bmp_bytes[0:2] != b"BM":
+        return 0, 0, b""
 
-    data_offset = struct.unpack_from('<I', bmp_bytes, 10)[0]
-    header_size = struct.unpack_from('<I', bmp_bytes, 14)[0]
-    width = struct.unpack_from('<i', bmp_bytes, 18)[0]
-    height = abs(struct.unpack_from('<i', bmp_bytes, 22)[0])
-    top_down = struct.unpack_from('<i', bmp_bytes, 22)[0] < 0
-    bpp = struct.unpack_from('<H', bmp_bytes, 28)[0]
-    compression = struct.unpack_from('<I', bmp_bytes, 30)[0]
+    data_offset = struct.unpack_from("<I", bmp_bytes, 10)[0]
+    header_size = struct.unpack_from("<I", bmp_bytes, 14)[0]
+    width = struct.unpack_from("<i", bmp_bytes, 18)[0]
+    height = abs(struct.unpack_from("<i", bmp_bytes, 22)[0])
+    top_down = struct.unpack_from("<i", bmp_bytes, 22)[0] < 0
+    bpp = struct.unpack_from("<H", bmp_bytes, 28)[0]
+    compression = struct.unpack_from("<I", bmp_bytes, 30)[0]
 
     if compression != 0:
-        return width, height, b''
+        return width, height, b""
 
     row_size = ((width * bpp + 31) // 32) * 4
-    pixel_data = bmp_bytes[data_offset:data_offset + row_size * height]
+    pixel_data = bmp_bytes[data_offset : data_offset + row_size * height]
     bgra = bytearray()
 
     if bpp == 32:
@@ -1283,7 +1445,7 @@ def _parse_bmp_to_bgra(bmp_bytes):
                 b, g, r = pixel_data[off], pixel_data[off + 1], pixel_data[off + 2]
                 bgra.extend([b, g, r, 255])
     else:
-        return 0, 0, b''
+        return 0, 0, b""
 
     return width, height, bytes(bgra)
 
@@ -1291,10 +1453,16 @@ def _parse_bmp_to_bgra(bmp_bytes):
 class D2DGraphicsContext(IGraphicsContext):
     """Direct2D 图形上下文实现"""
 
-    def __init__(self, render_target, dpi_scale: float = 1.0,
-                 window_handle=None, width=0, height=0,
-                 custom_scale: float = 1.0,
-                 bitmap_cache: dict = None):
+    def __init__(
+        self,
+        render_target,
+        dpi_scale: float = 1.0,
+        window_handle=None,
+        width=0,
+        height=0,
+        custom_scale: float = 1.0,
+        bitmap_cache: dict = None,
+    ):
         self.render_target = render_target
         self.dpi_scale = dpi_scale
         self._custom_scale = custom_scale
@@ -1321,10 +1489,7 @@ class D2DGraphicsContext(IGraphicsContext):
 
     def _to_d2d_rect(self, rect) -> D2D1_RECT_F:
         s = self._scale
-        return D2D1_RECT_F(
-            rect.x * s, rect.y * s,
-            (rect.x + rect.width) * s, (rect.y + rect.height) * s
-        )
+        return D2D1_RECT_F(rect.x * s, rect.y * s, (rect.x + rect.width) * s, (rect.y + rect.height) * s)
 
     def _color_to_d2d(self, color: Color) -> D2D1_COLOR_F:
         effective_alpha = (color.a / 255.0) * self._global_opacity
@@ -1354,13 +1519,19 @@ class D2DGraphicsContext(IGraphicsContext):
 
         text_format = c_void_p()
         hr = dw_factory_create_text_format(
-            _dwrite_factory, family, None, weight, style,
-            DWRITE_FONT_STRETCH_NORMAL, font.size, '', text_format
+            _dwrite_factory, family, None, weight, style, DWRITE_FONT_STRETCH_NORMAL, font.size, "", text_format
         )
         if hr != 0:
             hr = dw_factory_create_text_format(
-                _dwrite_factory, 'Microsoft YaHei', None, weight, style,
-                DWRITE_FONT_STRETCH_NORMAL, font.size, '', text_format
+                _dwrite_factory,
+                "Microsoft YaHei",
+                None,
+                weight,
+                style,
+                DWRITE_FONT_STRETCH_NORMAL,
+                font.size,
+                "",
+                text_format,
             )
         if hr != 0:
             raise RuntimeError(f"CreateTextFormat failed: 0x{hr & 0xFFFFFFFF:08X}")
@@ -1382,8 +1553,12 @@ class D2DGraphicsContext(IGraphicsContext):
         mapping = {"round": D2D1_LINE_JOIN_ROUND, "miter": D2D1_LINE_JOIN_MITER, "bevel": D2D1_LINE_JOIN_BEVEL}
         return mapping.get(linejoin, D2D1_LINE_JOIN_ROUND)
 
-    def _get_stroke_style(self, linecap: Literal["round", "flat", "square"] = "round",
-                          linejoin: Literal["round", "miter", "bevel"] = "round", dash: bool = False):
+    def _get_stroke_style(
+        self,
+        linecap: Literal["round", "flat", "square"] = "round",
+        linejoin: Literal["round", "miter", "bevel"] = "round",
+        dash: bool = False,
+    ):
         cap = self._cap_style_to_d2d(linecap)
         join = self._join_style_to_d2d(linejoin)
         dash_style = D2D1_DASH_STYLE_DASH if dash else D2D1_DASH_STYLE_SOLID
@@ -1391,10 +1566,7 @@ class D2DGraphicsContext(IGraphicsContext):
         if (existing := self._cached_strokes.get(key)) is not None:
             return existing
 
-        props = D2D1_STROKE_STYLE_PROPERTIES(
-            cap, cap, cap,
-            join, 10.0, dash_style, 0.0
-        )
+        props = D2D1_STROKE_STYLE_PROPERTIES(cap, cap, cap, join, 10.0, dash_style, 0.0)
         hr, ss = d2d_factory_create_stroke_style(_d2d_factory, props, None, 0)
         if hr != 0:
             return None
@@ -1423,9 +1595,15 @@ class D2DGraphicsContext(IGraphicsContext):
         d2d_color = self._color_to_d2d(color)
         d2d_rt_clear(self.render_target, d2d_color)
 
-    def draw_rectangle(self, rect: Rect, fill_color: Optional[Color] = None,
-                      border_color: Optional[Color] = None, border_width: float = 1.0,
-                      radius: float = 0.0, dash: bool = False):
+    def draw_rectangle(
+        self,
+        rect: Rect,
+        fill_color: Optional[Color] = None,
+        border_color: Optional[Color] = None,
+        border_width: float = 1.0,
+        radius: float = 0.0,
+        dash: bool = False,
+    ):
         if not self.render_target:
             return
 
@@ -1439,8 +1617,7 @@ class D2DGraphicsContext(IGraphicsContext):
                     d2d_rt_fill_geometry(self.render_target, geometry, brush, None)
                 if border_color:
                     brush = self._get_solid_brush(border_color)
-                    d2d_rt_draw_geometry(self.render_target, geometry, brush,
-                                        self._s(border_width), stroke)
+                    d2d_rt_draw_geometry(self.render_target, geometry, brush, self._s(border_width), stroke)
             finally:
                 com_release(geometry)
         else:
@@ -1450,8 +1627,7 @@ class D2DGraphicsContext(IGraphicsContext):
                 d2d_rt_fill_rectangle(self.render_target, d2d_rect, brush)
             if border_color:
                 brush = self._get_solid_brush(border_color)
-                d2d_rt_draw_rectangle(self.render_target, d2d_rect, brush,
-                                     self._s(border_width), stroke)
+                d2d_rt_draw_rectangle(self.render_target, d2d_rect, brush, self._s(border_width), stroke)
 
     def draw_text(self, text: str, rect: Rect, font: Font, color: Color):
         """绘制文本（使用 DirectWrite TextLayout + DrawTextLayout，支持字体回退）"""
@@ -1466,9 +1642,7 @@ class D2DGraphicsContext(IGraphicsContext):
         max_x = (rect.x + rect.width) * s
         target_h = rect.height * s
 
-        scaled_font = Font(size=font.size * s,
-                          weight=font.weight, italic=font.italic,
-                          family=font.family)
+        scaled_font = Font(size=font.size * s, weight=font.weight, italic=font.italic, family=font.family)
 
         for seg_family, seg_text in segments:
             text_format = self._get_text_format(scaled_font, seg_family)
@@ -1478,8 +1652,7 @@ class D2DGraphicsContext(IGraphicsContext):
 
             text_layout = c_void_p()
             hr = dw_factory_create_text_layout(
-                _dwrite_factory, seg_text, _utf16_len(seg_text), text_format,
-                max_w, target_h, text_layout
+                _dwrite_factory, seg_text, _utf16_len(seg_text), text_format, max_w, target_h, text_layout
             )
             if hr != 0:
                 continue
@@ -1493,10 +1666,7 @@ class D2DGraphicsContext(IGraphicsContext):
 
                 text_options = D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT if _WIN81_PLUS else 0
                 d2d_rt_draw_text_layout(
-                    self.render_target,
-                    D2D1_POINT_2F(x, origin_y),
-                    text_layout, brush,
-                    text_options
+                    self.render_target, D2D1_POINT_2F(x, origin_y), text_layout, brush, text_options
                 )
             finally:
                 com_release(text_layout)
@@ -1510,8 +1680,7 @@ class D2DGraphicsContext(IGraphicsContext):
 
         text_layout = c_void_p()
         hr = dw_factory_create_text_layout(
-            _dwrite_factory, text, _utf16_len(text), text_format,
-            65536.0, 65536.0, text_layout
+            _dwrite_factory, text, _utf16_len(text), text_format, 65536.0, 65536.0, text_layout
         )
         if hr != 0:
             return (0.0, 0.0)
@@ -1557,7 +1726,7 @@ class D2DGraphicsContext(IGraphicsContext):
             return [0]
 
         # 查询全局缓存（key 加 '_cumul' 后缀区分）
-        key = _make_measure_key(text, font) + ('_cumul',)
+        key = _make_measure_key(text, font) + ("_cumul",)
         cached = _measure_cache.get(key)
         if cached is not None:
             return cached
@@ -1581,8 +1750,7 @@ class D2DGraphicsContext(IGraphicsContext):
         except Exception:
             return [0.0] * (len(text) + 1)
 
-    def draw_ellipse(self, rect: Rect, fill_color: Color,
-                    border_color: Optional[Color] = None):
+    def draw_ellipse(self, rect: Rect, fill_color: Color, border_color: Optional[Color] = None):
         if not self.render_target:
             return
         s = self._scale
@@ -1598,14 +1766,13 @@ class D2DGraphicsContext(IGraphicsContext):
             brush = self._get_solid_brush(border_color)
             d2d_rt_draw_ellipse(self.render_target, cx, cy, rx, ry, brush, 1.0, None)
 
-    def draw_arc(self, rect: Rect, start_angle: float, sweep_angle: float,
-                color: Color, width: float = 1.0):
+    def draw_arc(self, rect: Rect, start_angle: float, sweep_angle: float, color: Color, width: float = 1.0):
         if not self.render_target:
             return
         s = self._scale
         sw = rect.width * s
         sh = rect.height * s
-        cache_key = ('arc', round(sw, 1), round(sh, 1), round(sweep_angle, 1))
+        cache_key = ("arc", round(sw, 1), round(sh, 1), round(sweep_angle, 1))
         geometry = self._bitmap_cache.get(cache_key)
         if geometry is None:
             # 构建位置无关几何体：圆心在 (0, 0)，由 translate/rotate 定位
@@ -1628,26 +1795,23 @@ class D2DGraphicsContext(IGraphicsContext):
         self.rotate(start_angle, 0, 0)
         brush = self._get_solid_brush(color)
         stroke = self._get_round_stroke_style()
-        d2d_rt_draw_geometry(self.render_target, geometry, brush,
-                            self._s(width), stroke)
+        d2d_rt_draw_geometry(self.render_target, geometry, brush, self._s(width), stroke)
         self.restore()
 
-    def draw_line(self, x1: float, y1: float, x2: float, y2: float,
-                 color: Color, width: float = 1.0):
+    def draw_line(self, x1: float, y1: float, x2: float, y2: float, color: Color, width: float = 1.0):
         if not self.render_target:
             return
         s = self._scale
         brush = self._get_solid_brush(color)
         stroke = self._get_round_stroke_style()
-        d2d_rt_draw_line(self.render_target,
-                        D2D1_POINT_2F(x1 * s, y1 * s),
-                        D2D1_POINT_2F(x2 * s, y2 * s),
-                        brush, width * s, stroke)
+        d2d_rt_draw_line(
+            self.render_target, D2D1_POINT_2F(x1 * s, y1 * s), D2D1_POINT_2F(x2 * s, y2 * s), brush, width * s, stroke
+        )
 
     def save(self):
         state = {
-            'opacity': self._global_opacity,
-            'transform': d2d_rt_get_transform(self.render_target) if self.render_target else None,
+            "opacity": self._global_opacity,
+            "transform": d2d_rt_get_transform(self.render_target) if self.render_target else None,
         }
         self._state_stack.append(state)
 
@@ -1655,9 +1819,9 @@ class D2DGraphicsContext(IGraphicsContext):
         if not self._state_stack:
             return
         state = self._state_stack.pop()
-        self._global_opacity = state['opacity']
-        if self.render_target and state['transform']:
-            d2d_rt_set_transform(self.render_target, state['transform'])
+        self._global_opacity = state["opacity"]
+        if self.render_target and state["transform"]:
+            d2d_rt_set_transform(self.render_target, state["transform"])
 
     def save_clip(self):
         self.save()
@@ -1666,8 +1830,7 @@ class D2DGraphicsContext(IGraphicsContext):
         if not self.render_target:
             return
         s = self._scale
-        d2d_rect = D2D1_RECT_F(x * s, y * s,
-                               (x + width) * s, (y + height) * s)
+        d2d_rect = D2D1_RECT_F(x * s, y * s, (x + width) * s, (y + height) * s)
         d2d_rt_push_clip(self.render_target, d2d_rect, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE)
         self._clip_stack.append(True)
 
@@ -1683,8 +1846,13 @@ class D2DGraphicsContext(IGraphicsContext):
                 com_release(item)
         self.restore()
 
-    def draw_polygon(self, points: list, fill_color: Optional[Color] = None,
-                    border_color: Optional[Color] = None, border_width: float = 1.0):
+    def draw_polygon(
+        self,
+        points: list,
+        fill_color: Optional[Color] = None,
+        border_color: Optional[Color] = None,
+        border_width: float = 1.0,
+    ):
         if not self.render_target:
             return
         path = D2DPath(self._custom_scale)
@@ -1698,33 +1866,33 @@ class D2DGraphicsContext(IGraphicsContext):
             if border_color:
                 brush = self._get_solid_brush(border_color)
                 stroke = self._get_round_stroke_style()
-                d2d_rt_draw_geometry(self.render_target, path._geometry, brush,
-                                    self._s(border_width), stroke)
+                d2d_rt_draw_geometry(self.render_target, path._geometry, brush, self._s(border_width), stroke)
         finally:
             if path._geometry:
                 com_release(path._geometry)
             path._geometry = None
             path._disposed = True
 
-    def draw_bezier(self, start: Tuple[float, float],
-                   control1: Tuple[float, float],
-                   control2: Tuple[float, float],
-                   end: Tuple[float, float],
-                   color: Color, width: float = 1.0):
+    def draw_bezier(
+        self,
+        start: Tuple[float, float],
+        control1: Tuple[float, float],
+        control2: Tuple[float, float],
+        end: Tuple[float, float],
+        color: Color,
+        width: float = 1.0,
+    ):
         if not self.render_target:
             return
         path = D2DPath(self._custom_scale)
         path.move_to(start[0], start[1])
-        path.bezier_to(control1[0], control1[1],
-                      control2[0], control2[1],
-                      end[0], end[1])
+        path.bezier_to(control1[0], control1[1], control2[0], control2[1], end[0], end[1])
         path.close()
         path._finalize()
         try:
             brush = self._get_solid_brush(color)
             stroke = self._get_round_stroke_style()
-            d2d_rt_draw_geometry(self.render_target, path._geometry, brush,
-                                self._s(width), stroke)
+            d2d_rt_draw_geometry(self.render_target, path._geometry, brush, self._s(width), stroke)
         finally:
             if path._geometry:
                 com_release(path._geometry)
@@ -1753,17 +1921,15 @@ class D2DGraphicsContext(IGraphicsContext):
             try:
                 dst = self._to_d2d_rect(rect)
                 src = D2D1_RECT_F(0, 0, c_float(w), c_float(h))
-                d2d_rt_draw_bitmap(self.render_target, bitmap, dst, opacity,
-                                   D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, src)
+                d2d_rt_draw_bitmap(self.render_target, bitmap, dst, opacity, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, src)
             finally:
                 com_release(bitmap)
         except Exception:
             pass
 
-    def draw_gradient_rect(self, rect: Rect,
-                          start_color: Color, end_color: Color,
-                          horizontal: bool = True,
-                          radius: float = 0.0):
+    def draw_gradient_rect(
+        self, rect: Rect, start_color: Color, end_color: Color, horizontal: bool = True, radius: float = 0.0
+    ):
         if not self.render_target:
             return
 
@@ -1774,23 +1940,23 @@ class D2DGraphicsContext(IGraphicsContext):
         )
 
         hr, collection = d2d_rt_create_gradient_stop_collection(
-            self.render_target, stops, 2, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP)
+            self.render_target, stops, 2, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP
+        )
         if hr != 0:
             return
 
         try:
             if horizontal:
                 grad_props = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES(
-                    D2D1_POINT_2F(d2d_rect.left, d2d_rect.top),
-                    D2D1_POINT_2F(d2d_rect.right, d2d_rect.top))
+                    D2D1_POINT_2F(d2d_rect.left, d2d_rect.top), D2D1_POINT_2F(d2d_rect.right, d2d_rect.top)
+                )
             else:
                 grad_props = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES(
-                    D2D1_POINT_2F(d2d_rect.left, d2d_rect.top),
-                    D2D1_POINT_2F(d2d_rect.left, d2d_rect.bottom))
+                    D2D1_POINT_2F(d2d_rect.left, d2d_rect.top), D2D1_POINT_2F(d2d_rect.left, d2d_rect.bottom)
+                )
 
             brush = c_void_p()
-            hr = d2d_rt_create_linear_gradient_brush(
-                self.render_target, grad_props, None, collection, brush)
+            hr = d2d_rt_create_linear_gradient_brush(self.render_target, grad_props, None, collection, brush)
             if hr != 0:
                 com_release(collection)
                 return
@@ -1809,10 +1975,14 @@ class D2DGraphicsContext(IGraphicsContext):
         finally:
             com_release(collection)
 
-    def draw_radial_gradient(self, rect: Rect,
-                            center_color: Color, outer_color: Color,
-                            center_x_ratio: float = 0.5,
-                            center_y_ratio: float = 0.5):
+    def draw_radial_gradient(
+        self,
+        rect: Rect,
+        center_color: Color,
+        outer_color: Color,
+        center_x_ratio: float = 0.5,
+        center_y_ratio: float = 0.5,
+    ):
         if not self.render_target:
             return
 
@@ -1823,25 +1993,24 @@ class D2DGraphicsContext(IGraphicsContext):
         )
 
         hr, collection = d2d_rt_create_gradient_stop_collection(
-            self.render_target, stops, 2, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP)
+            self.render_target, stops, 2, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP
+        )
         if hr != 0:
             return
 
         try:
             center = D2D1_POINT_2F(
                 d2d_rect.left + (d2d_rect.right - d2d_rect.left) * center_x_ratio,
-                d2d_rect.top + (d2d_rect.bottom - d2d_rect.top) * center_y_ratio
+                d2d_rect.top + (d2d_rect.bottom - d2d_rect.top) * center_y_ratio,
             )
             radius_x = (d2d_rect.right - d2d_rect.left) / 2
             radius_y = (d2d_rect.bottom - d2d_rect.top) / 2
             radius = max(radius_x, radius_y)
 
-            grad_props = D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES(
-                center, D2D1_POINT_2F(0, 0), radius, radius)
+            grad_props = D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES(center, D2D1_POINT_2F(0, 0), radius, radius)
 
             brush = c_void_p()
-            hr = d2d_rt_create_radial_gradient_brush(
-                self.render_target, grad_props, None, collection, brush)
+            hr = d2d_rt_create_radial_gradient_brush(self.render_target, grad_props, None, collection, brush)
             if hr != 0:
                 com_release(collection)
                 return
@@ -1886,8 +2055,10 @@ class D2DGraphicsContext(IGraphicsContext):
         sy = dy * s
         m = d2d_rt_get_transform(self.render_target)
         matrix = D2D1_MATRIX_3X2_F(
-            m._11, m._12,
-            m._21, m._22,
+            m._11,
+            m._12,
+            m._21,
+            m._22,
             m._11 * sx + m._21 * sy + m._31,
             m._12 * sx + m._22 * sy + m._32,
         )
@@ -1898,9 +2069,12 @@ class D2DGraphicsContext(IGraphicsContext):
             return
         m = d2d_rt_get_transform(self.render_target)
         matrix = D2D1_MATRIX_3X2_F(
-            m._11 * sx, m._12 * sx,
-            m._21 * sy, m._22 * sy,
-            m._31, m._32,
+            m._11 * sx,
+            m._12 * sx,
+            m._21 * sy,
+            m._22 * sy,
+            m._31,
+            m._32,
         )
         d2d_rt_set_transform(self.render_target, matrix)
 
@@ -1935,34 +2109,39 @@ class D2DGraphicsContext(IGraphicsContext):
     def draw_blurred_rect(self, rect: Rect, blur_radius: float, color: Color):
         self.draw_shadow(rect, color, 0, 0, blur_radius)
 
-    def draw_glow_effect(self, center_x: float, center_y: float,
-                        radius: float, glow_color: Color,
-                        intensity: float = 1.0):
+    def draw_glow_effect(
+        self, center_x: float, center_y: float, radius: float, glow_color: Color, intensity: float = 1.0
+    ):
         glow_rect = Rect(center_x - radius, center_y - radius, radius * 2, radius * 2)
         outer_color = Color(glow_color.r, glow_color.g, glow_color.b, 0)
         center_a = int(glow_color.a * intensity * self._global_opacity)
         center_color = Color(glow_color.r, glow_color.g, glow_color.b, center_a)
         self.draw_radial_gradient(glow_rect, center_color, outer_color)
 
-    def draw_shadow(self, rect: Rect, shadow_color: Color,
-                   offset_x: float = 2.0, offset_y: float = 2.0,
-                   blur_radius: float = 4.0):
+    def draw_shadow(
+        self, rect: Rect, shadow_color: Color, offset_x: float = 2.0, offset_y: float = 2.0, blur_radius: float = 4.0
+    ):
         shadow_rect = Rect(
             rect.x + offset_x - blur_radius,
             rect.y + offset_y - blur_radius,
             rect.width + blur_radius * 2,
-            rect.height + blur_radius * 2
+            rect.height + blur_radius * 2,
         )
         outer_color = Color(shadow_color.r, shadow_color.g, shadow_color.b, 0)
         self.draw_radial_gradient(shadow_rect, shadow_color, outer_color)
 
-    def create_path(self) -> 'D2DPath':
+    def create_path(self) -> "D2DPath":
         return D2DPath(self._custom_scale)
 
-    def draw_path(self, path: 'Path', fill_color: Optional[Color] = None,
-                 border_color: Optional[Color] = None, border_width: float = 1.0,
-                 linecap: Literal["round", "flat", "square"] = "round",
-                 linejoin: Literal["round", "miter", "bevel"] = "round"):
+    def draw_path(
+        self,
+        path: "Path",
+        fill_color: Optional[Color] = None,
+        border_color: Optional[Color] = None,
+        border_width: float = 1.0,
+        linecap: Literal["round", "flat", "square"] = "round",
+        linejoin: Literal["round", "miter", "bevel"] = "round",
+    ):
         if not isinstance(path, D2DPath) or not self.render_target:
             return
 
@@ -1979,12 +2158,11 @@ class D2DGraphicsContext(IGraphicsContext):
             if border_color:
                 brush = self._get_solid_brush(border_color)
                 stroke = self._get_stroke_style(linecap, linejoin)
-                d2d_rt_draw_geometry(self.render_target, path._geometry, brush,
-                                    self._s(border_width), stroke)
+                d2d_rt_draw_geometry(self.render_target, path._geometry, brush, self._s(border_width), stroke)
         except Exception as e:
             logger.debug("[D2D] draw_path error: %s", e)
 
-    def clip_path(self, path: 'Path'):
+    def clip_path(self, path: "Path"):
         if not isinstance(path, D2DPath) or not self.render_target:
             return
         if path._sink:
@@ -1997,13 +2175,7 @@ class D2DGraphicsContext(IGraphicsContext):
         infinite = D2D1_RECT_F(-1e9, -1e9, 1e9, 1e9)
         identity = D2D1_MATRIX_3X2_F(1, 0, 0, 1, 0, 0)
         params = D2D1_LAYER_PARAMETERS(
-            infinite,
-            path._geometry,
-            D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
-            identity,
-            1.0,
-            None,
-            D2D1_LAYER_OPTIONS_NONE
+            infinite, path._geometry, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, identity, 1.0, None, D2D1_LAYER_OPTIONS_NONE
         )
         d2d_rt_push_layer(self.render_target, params, layer)
         self._clip_stack.append(layer)
@@ -2028,7 +2200,8 @@ class D2DGraphicsContext(IGraphicsContext):
                 d2d_rt_begin_draw(bitmap_rt)
                 d2d_rt_clear(bitmap_rt, D2D1_COLOR_F(0, 0, 0, 0))
                 cache_ctx = D2DGraphicsContext(
-                    bitmap_rt, dpi_scale=self.dpi_scale,
+                    bitmap_rt,
+                    dpi_scale=self.dpi_scale,
                     custom_scale=self._custom_scale,
                 )
                 draw_fn(cache_ctx)
@@ -2050,8 +2223,7 @@ class D2DGraphicsContext(IGraphicsContext):
         try:
             dst = self._to_d2d_rect(rect)
             src = D2D1_RECT_F(0, 0, c_float(1e9), c_float(1e9))
-            d2d_rt_draw_bitmap(self.render_target, bitmap, dst, opacity,
-                               D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, src)
+            d2d_rt_draw_bitmap(self.render_target, bitmap, dst, opacity, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, src)
             return True
         except Exception:
             return False
@@ -2077,6 +2249,7 @@ class D2DGraphicsContext(IGraphicsContext):
 
 
 # ==================== Direct2D Renderer 实现 ====================
+
 
 class D2DRenderer(IRenderer):
     """Direct2D 渲染器实现
@@ -2132,15 +2305,15 @@ class D2DRenderer(IRenderer):
         rt_props = D2D1_RENDER_TARGET_PROPERTIES(
             rt_type,
             D2D1_PIXEL_FORMAT(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_IGNORE),
-            actual_dpi, actual_dpi,
+            actual_dpi,
+            actual_dpi,
             0,
-            D2D1_FEATURE_LEVEL_DEFAULT
+            D2D1_FEATURE_LEVEL_DEFAULT,
         )
 
         hr, rt = d2d_factory_create_dc_render_target(_d2d_factory, rt_props)
         if hr != 0 and not software:
-            logger.warning("[D2D] DC hardware target failed (0x%08X), trying WARP",
-                          hr & 0xFFFFFFFF)
+            logger.warning("[D2D] DC hardware target failed (0x%08X), trying WARP", hr & 0xFFFFFFFF)
             rt_props.type = D2D1_RENDER_TARGET_TYPE_SOFTWARE
             hr, rt = d2d_factory_create_dc_render_target(_d2d_factory, rt_props)
         if hr != 0:
@@ -2163,8 +2336,7 @@ class D2DRenderer(IRenderer):
         if width <= 0 or height <= 0:
             user32.EndPaint(window_handle, byref(ps))
             self._paint_structs.pop(window_handle, None)
-            return D2DGraphicsContext(None, 1.0, window_handle, 0, 0,
-                                     bitmap_cache=self._bitmap_cache)
+            return D2DGraphicsContext(None, 1.0, window_handle, 0, 0, bitmap_cache=self._bitmap_cache)
 
         system_dpi_scale = self._get_system_dpi_scale(window_handle)
         custom_scale = self._window_scales.get(window_handle, 1.0)
@@ -2173,7 +2345,7 @@ class D2DRenderer(IRenderer):
         _current_key = (width, height, system_dpi_scale)
         last_key = self._last_size.get(window_handle)
         if last_key != _current_key:
-            if (rt := self._render_targets.pop(window_handle, None)):
+            if rt := self._render_targets.pop(window_handle, None):
                 com_release(rt)
             self._last_size[window_handle] = _current_key
 
@@ -2186,8 +2358,9 @@ class D2DRenderer(IRenderer):
                 logger.error("[D2D] Create render target failed: %s", e)
                 user32.EndPaint(window_handle, byref(ps))
                 self._paint_structs.pop(window_handle, None)
-                return D2DGraphicsContext(None, final_scale, window_handle, width, height,
-                                         bitmap_cache=self._bitmap_cache)
+                return D2DGraphicsContext(
+                    None, final_scale, window_handle, width, height, bitmap_cache=self._bitmap_cache
+                )
 
         rt = self._render_targets[window_handle]
 
@@ -2196,10 +2369,12 @@ class D2DRenderer(IRenderer):
             # BindDC 失败：释放当前 RT，切换渲染类型后重试
             current_sw = self._rt_software.get(window_handle, False)
             next_sw = not current_sw
-            logger.warning("[D2D] BindDC failed (0x%08X) with %s, trying %s",
-                          hr_bind & 0xFFFFFFFF,
-                          "WARP" if current_sw else "hardware",
-                          "hardware" if current_sw else "WARP")
+            logger.warning(
+                "[D2D] BindDC failed (0x%08X) with %s, trying %s",
+                hr_bind & 0xFFFFFFFF,
+                "WARP" if current_sw else "hardware",
+                "hardware" if current_sw else "WARP",
+            )
             try:
                 d2d_rt_end_draw(rt)
             except Exception:
@@ -2212,30 +2387,34 @@ class D2DRenderer(IRenderer):
                 rt = self._create_render_target(system_dpi_scale, software=next_sw)
                 hr_bind2 = d2d_dc_rt_bind_dc(rt, hdc, client_rect)
                 if hr_bind2 != 0:
-                    logger.error("[D2D] BindDC still failed (0x%08X) after switching render type",
-                                hr_bind2 & 0xFFFFFFFF)
+                    logger.error(
+                        "[D2D] BindDC still failed (0x%08X) after switching render type", hr_bind2 & 0xFFFFFFFF
+                    )
                     com_release(rt)
                     user32.EndPaint(window_handle, byref(ps))
                     self._paint_structs.pop(window_handle, None)
-                    return D2DGraphicsContext(None, final_scale, window_handle, width, height,
-                                             bitmap_cache=self._bitmap_cache)
+                    return D2DGraphicsContext(
+                        None, final_scale, window_handle, width, height, bitmap_cache=self._bitmap_cache
+                    )
                 # 切换成功，记录新的渲染类型
                 self._rt_software[window_handle] = next_sw
                 self._render_targets[window_handle] = rt
-                logger.info("[D2D] Switched to %s render target for window %s",
-                           "WARP" if next_sw else "hardware", window_handle)
+                logger.info(
+                    "[D2D] Switched to %s render target for window %s", "WARP" if next_sw else "hardware", window_handle
+                )
             except Exception as e:
                 logger.error("[D2D] Create render target failed after switching: %s", e)
                 user32.EndPaint(window_handle, byref(ps))
                 self._paint_structs.pop(window_handle, None)
-                return D2DGraphicsContext(None, final_scale, window_handle, width, height,
-                                         bitmap_cache=self._bitmap_cache)
+                return D2DGraphicsContext(
+                    None, final_scale, window_handle, width, height, bitmap_cache=self._bitmap_cache
+                )
 
         d2d_rt_begin_draw(rt)  # void, 不检查返回值；错误由 EndDraw 报告
 
-        return D2DGraphicsContext(rt, final_scale, window_handle, width, height,
-                                 custom_scale=custom_scale,
-                                 bitmap_cache=self._bitmap_cache)
+        return D2DGraphicsContext(
+            rt, final_scale, window_handle, width, height, custom_scale=custom_scale, bitmap_cache=self._bitmap_cache
+        )
 
     def end_paint(self, window_handle, context: IGraphicsContext):
         current_time = time.perf_counter()
@@ -2251,7 +2430,7 @@ class D2DRenderer(IRenderer):
                     err_code = hr & 0xFFFFFFFF
                     logger.warning("[D2D] EndDraw returned 0x%08X", err_code)
                     self._clear_bitmap_cache()
-                    if (rt := self._render_targets.pop(window_handle, None)):
+                    if rt := self._render_targets.pop(window_handle, None):
                         com_release(rt)
             except Exception as e:
                 logger.error("[D2D] EndDraw exception: %s", e)
@@ -2264,8 +2443,7 @@ class D2DRenderer(IRenderer):
 
     def invalidate(self, window_handle, rect: Optional[Rect] = None):
         if rect:
-            win_rect = wintypes.RECT(int(rect.left), int(rect.top),
-                                    int(rect.right), int(rect.bottom))
+            win_rect = wintypes.RECT(int(rect.left), int(rect.top), int(rect.right), int(rect.bottom))
             user32.InvalidateRect(window_handle, byref(win_rect), False)
         else:
             user32.InvalidateRect(window_handle, None, False)
@@ -2274,12 +2452,12 @@ class D2DRenderer(IRenderer):
     def get_client_rect(self, window_handle) -> Rect:
         win_rect = wintypes.RECT()
         user32.GetClientRect(window_handle, byref(win_rect))
-        return Rect(x=win_rect.left, y=win_rect.top,
-                   width=win_rect.right - win_rect.left,
-                   height=win_rect.bottom - win_rect.top)
+        return Rect(
+            x=win_rect.left, y=win_rect.top, width=win_rect.right - win_rect.left, height=win_rect.bottom - win_rect.top
+        )
 
     def cleanup(self, window_handle):
-        if (rt := self._render_targets.pop(window_handle, None)):
+        if rt := self._render_targets.pop(window_handle, None):
             com_release(rt)
         self._last_size.pop(window_handle, None)
         self._paint_structs.pop(window_handle, None)
@@ -2299,26 +2477,21 @@ class D2DRenderer(IRenderer):
                 user32.ReleaseDC(None, screen_hdc)
 
     def create_measure_context(self, window_handle) -> IGraphicsContext:
-        if (rt := self._render_targets.get(window_handle)):
+        if rt := self._render_targets.get(window_handle):
             system_dpi_scale = self._get_system_dpi_scale(window_handle)
             custom_scale = self._window_scales.get(window_handle, 1.0)
             final_scale = system_dpi_scale * custom_scale
-            return D2DGraphicsContext(rt, final_scale, window_handle, 0, 0,
-                                     custom_scale=custom_scale,
-                                     bitmap_cache=self._bitmap_cache)
-        return D2DGraphicsContext(None, 1.0, window_handle, 0, 0,
-                                 bitmap_cache=self._bitmap_cache)
+            return D2DGraphicsContext(
+                rt, final_scale, window_handle, 0, 0, custom_scale=custom_scale, bitmap_cache=self._bitmap_cache
+            )
+        return D2DGraphicsContext(None, 1.0, window_handle, 0, 0, bitmap_cache=self._bitmap_cache)
 
     def release_measure_context(self, window_handle, context: IGraphicsContext):
         if isinstance(context, D2DGraphicsContext):
             context.dispose()
 
     def get_performance_stats(self) -> dict:
-        return {
-            'fps': self._fps,
-            'frame_time_ms': self._last_frame_time * 1000,
-            'draw_calls': self._draw_calls
-        }
+        return {"fps": self._fps, "frame_time_ms": self._last_frame_time * 1000, "draw_calls": self._draw_calls}
 
     def shutdown(self):
         self._clear_bitmap_cache()
@@ -2362,13 +2535,27 @@ class D2DRenderer(IRenderer):
 
                 text_format = c_void_p()
                 hr = dw_factory_create_text_format(
-                    _dwrite_factory, seg_family, None, weight, style,
-                    DWRITE_FONT_STRETCH_NORMAL, float(font.size), '', text_format
+                    _dwrite_factory,
+                    seg_family,
+                    None,
+                    weight,
+                    style,
+                    DWRITE_FONT_STRETCH_NORMAL,
+                    float(font.size),
+                    "",
+                    text_format,
                 )
                 if hr != 0:
                     hr = dw_factory_create_text_format(
-                        _dwrite_factory, 'Microsoft YaHei', None, weight, style,
-                        DWRITE_FONT_STRETCH_NORMAL, float(font.size), '', text_format
+                        _dwrite_factory,
+                        "Microsoft YaHei",
+                        None,
+                        weight,
+                        style,
+                        DWRITE_FONT_STRETCH_NORMAL,
+                        float(font.size),
+                        "",
+                        text_format,
                     )
                 if hr != 0:
                     continue
@@ -2378,8 +2565,7 @@ class D2DRenderer(IRenderer):
 
                     text_layout = c_void_p()
                     hr = dw_factory_create_text_layout(
-                        _dwrite_factory, seg_text, _utf16_len(seg_text), text_format,
-                        65536.0, 65536.0, text_layout
+                        _dwrite_factory, seg_text, _utf16_len(seg_text), text_format, 65536.0, 65536.0, text_layout
                     )
                     if hr != 0:
                         continue

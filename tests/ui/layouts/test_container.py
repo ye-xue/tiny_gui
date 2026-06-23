@@ -230,80 +230,78 @@ class TestContainerAlignment:
 
     def test_align_center(self):
         child = _FixedChild(50, 30)
-        c = Container(child=child, width=200, height=150, padding=0, margin=0,
-                      alignment=ContainerAlignment.CENTER)
+        c = Container(child=child, width=200, height=150, padding=0, margin=0, alignment=ContainerAlignment.CENTER)
         c.layout(BoxConstraints(0, 500, 0, 500))
         assert child.offset_x == (200 - 50) // 2
         assert child.offset_y == (150 - 30) // 2
 
     def test_align_top_left(self):
         child = _FixedChild(50, 30)
-        c = Container(child=child, width=200, height=150, padding=0, margin=0,
-                      alignment=ContainerAlignment.TOP_LEFT)
+        c = Container(child=child, width=200, height=150, padding=0, margin=0, alignment=ContainerAlignment.TOP_LEFT)
         c.layout(BoxConstraints(0, 500, 0, 500))
         assert child.offset_x == 0
         assert child.offset_y == 0
 
     def test_align_top_right(self):
         child = _FixedChild(50, 30)
-        c = Container(child=child, width=200, height=150, padding=0, margin=0,
-                      alignment=ContainerAlignment.TOP_RIGHT)
+        c = Container(child=child, width=200, height=150, padding=0, margin=0, alignment=ContainerAlignment.TOP_RIGHT)
         c.layout(BoxConstraints(0, 500, 0, 500))
         assert child.offset_x == 200 - 50
         assert child.offset_y == 0
 
     def test_align_bottom_left(self):
         child = _FixedChild(50, 30)
-        c = Container(child=child, width=200, height=150, padding=0, margin=0,
-                      alignment=ContainerAlignment.BOTTOM_LEFT)
+        c = Container(child=child, width=200, height=150, padding=0, margin=0, alignment=ContainerAlignment.BOTTOM_LEFT)
         c.layout(BoxConstraints(0, 500, 0, 500))
         assert child.offset_x == 0
         assert child.offset_y == 150 - 30
 
     def test_align_bottom_right(self):
         child = _FixedChild(50, 30)
-        c = Container(child=child, width=200, height=150, padding=0, margin=0,
-                      alignment=ContainerAlignment.BOTTOM_RIGHT)
+        c = Container(
+            child=child, width=200, height=150, padding=0, margin=0, alignment=ContainerAlignment.BOTTOM_RIGHT
+        )
         c.layout(BoxConstraints(0, 500, 0, 500))
         assert child.offset_x == 200 - 50
         assert child.offset_y == 150 - 30
 
     def test_align_top_center(self):
         child = _FixedChild(50, 30)
-        c = Container(child=child, width=200, height=150, padding=0, margin=0,
-                      alignment=ContainerAlignment.TOP_CENTER)
+        c = Container(child=child, width=200, height=150, padding=0, margin=0, alignment=ContainerAlignment.TOP_CENTER)
         c.layout(BoxConstraints(0, 500, 0, 500))
         assert child.offset_x == (200 - 50) // 2
         assert child.offset_y == 0
 
     def test_align_center_left(self):
         child = _FixedChild(50, 30)
-        c = Container(child=child, width=200, height=150, padding=0, margin=0,
-                      alignment=ContainerAlignment.CENTER_LEFT)
+        c = Container(child=child, width=200, height=150, padding=0, margin=0, alignment=ContainerAlignment.CENTER_LEFT)
         c.layout(BoxConstraints(0, 500, 0, 500))
         assert child.offset_x == 0
         assert child.offset_y == (150 - 30) // 2
 
     def test_align_center_right(self):
         child = _FixedChild(50, 30)
-        c = Container(child=child, width=200, height=150, padding=0, margin=0,
-                      alignment=ContainerAlignment.CENTER_RIGHT)
+        c = Container(
+            child=child, width=200, height=150, padding=0, margin=0, alignment=ContainerAlignment.CENTER_RIGHT
+        )
         c.layout(BoxConstraints(0, 500, 0, 500))
         assert child.offset_x == 200 - 50
         assert child.offset_y == (150 - 30) // 2
 
     def test_align_bottom_center(self):
         child = _FixedChild(50, 30)
-        c = Container(child=child, width=200, height=150, padding=0, margin=0,
-                      alignment=ContainerAlignment.BOTTOM_CENTER)
+        c = Container(
+            child=child, width=200, height=150, padding=0, margin=0, alignment=ContainerAlignment.BOTTOM_CENTER
+        )
         c.layout(BoxConstraints(0, 500, 0, 500))
         assert child.offset_x == (200 - 50) // 2
         assert child.offset_y == 150 - 30
 
     def test_align_with_padding(self):
         child = _FixedChild(50, 30)
-        c = Container(child=child, width=200, height=150, padding=(10, 20, 30, 40),
-                      alignment=ContainerAlignment.TOP_LEFT)
+        c = Container(
+            child=child, width=200, height=150, padding=(10, 20, 30, 40), alignment=ContainerAlignment.TOP_LEFT
+        )
         c.layout(BoxConstraints(0, 500, 0, 500))
         assert child.offset_x == 10
         assert child.offset_y == 20

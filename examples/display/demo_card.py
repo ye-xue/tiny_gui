@@ -4,6 +4,7 @@
 Card 卡片组件完整功能演示
 展示标题、副标题、阴影、自定义内容等效果
 """
+
 from tiny_gui.ui import Window, Column, Row, Text, Card, Button, SizedBox, Divider, ListView, Container
 
 
@@ -14,7 +15,6 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="展示标题、阴影、自定义内容等效果", type="info", font_size=14),
             SizedBox(height=30),
-
             Text(text="1  基础卡片", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="带标题和内容的简单卡片", type="info", font_size=12),
@@ -24,7 +24,6 @@ def create_demo_window():
                 child=Text(text="这是卡片内容区域，可以放置任意组件"),
             ),
             SizedBox(height=30),
-
             Text(text="2  带副标题的卡片", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="通过 sub_header 添加副标题", type="info", font_size=12),
@@ -42,7 +41,6 @@ def create_demo_window():
                 ),
             ),
             SizedBox(height=30),
-
             Text(text="3  无阴影卡片", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="shadow=False 去除阴影效果", type="info", font_size=12),
@@ -63,7 +61,6 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-
             Text(text="4  卡片内容区域", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="卡片中可以放置任意组件", type="info", font_size=12),
@@ -105,7 +102,7 @@ def create_demo_window():
             ),
             SizedBox(height=30),
         ],
-        spacing=10
+        spacing=10,
     )
 
     window = Window(
@@ -114,7 +111,7 @@ def create_demo_window():
         height=700,
         children=[
             ListView(padding=20, child=content),
-        ]
+        ],
     )
     return window
 

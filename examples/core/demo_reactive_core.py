@@ -9,14 +9,18 @@ Part 2 — 响应式标识工具
 """
 
 from tiny_gui.core import (
-    create_signal, create_computed, create_effect,
-    is_reactive, get_reactive_type,
+    create_signal,
+    create_computed,
+    create_effect,
+    is_reactive,
+    get_reactive_type,
 )
 
 
 # ═══════════════════════════════════════════════════════════
 #  Part 1: SolidJS 风格响应式基础
 # ═══════════════════════════════════════════════════════════
+
 
 def example_1_basic_signal():
     print("=" * 60)
@@ -138,13 +142,9 @@ def example_6_conditional_logic():
 
     count, set_count = create_signal(5)
 
-    status = create_computed(lambda:
-        "even" if count() % 2 == 0 else "odd"
-    )
+    status = create_computed(lambda: "even" if count() % 2 == 0 else "odd")
 
-    description = create_computed(lambda:
-        f"{count()} is {status()}"
-    )
+    description = create_computed(lambda: f"{count()} is {status()}")
 
     print(f"{description()}")
 
@@ -190,6 +190,7 @@ def example_7_effect_cleanup():
 #  Part 2: 响应式标识工具
 # ═══════════════════════════════════════════════════════════
 
+
 def example_8_is_reactive():
     print("=" * 60)
     print("示例 8: is_reactive() 判断是否是响应式")
@@ -232,9 +233,9 @@ def example_9_get_reactive_type():
 
     for name, value in values:
         reactive_type = get_reactive_type(value)
-        if reactive_type == 'signal':
+        if reactive_type == "signal":
             print(f"   {name:20s} → Signal (可读写)")
-        elif reactive_type == 'computed':
+        elif reactive_type == "computed":
             print(f"   {name:20s} → Computed (只读计算)")
         else:
             print(f"   {name:20s} → 静态值")
@@ -256,7 +257,7 @@ def example_10_reactive_identifier_advanced():
 
     print()
     print("   实际应用场景：")
-    print("   def __init__(self, text=\"\", **kwargs):")
+    print('   def __init__(self, text="", **kwargs):')
     print("       if is_reactive(text):")
     print("           self._subscribe_to_reactive('text', text)")
     print("       else:")
@@ -267,6 +268,7 @@ def example_10_reactive_identifier_advanced():
 # ═══════════════════════════════════════════════════════════
 #  Main
 # ═══════════════════════════════════════════════════════════
+
 
 def main():
     print()

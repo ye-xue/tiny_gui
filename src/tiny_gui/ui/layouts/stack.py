@@ -14,10 +14,17 @@ class Positioned(Component):
     用于 Stack 的子组件，通过 top/left/right/bottom 精确定位子组件位置。
     """
 
-    def __init__(self, child: Component = None,
-                 top: int = None, left: int = None,
-                 right: int = None, bottom: int = None,
-                 width: int = None, height: int = None, key=None):
+    def __init__(
+        self,
+        child: Component = None,
+        top: int = None,
+        left: int = None,
+        right: int = None,
+        bottom: int = None,
+        width: int = None,
+        height: int = None,
+        key=None,
+    ):
         """初始化 Positioned
 
         Args:
@@ -123,7 +130,7 @@ class Positioned(Component):
             min_width=child_width if child_width > 0 else 0,
             max_width=child_width if child_width > 0 else constraints.max_width,
             min_height=child_height if child_height > 0 else 0,
-            max_height=child_height if child_height > 0 else constraints.max_height
+            max_height=child_height if child_height > 0 else constraints.max_height,
         )
 
         actual_w, actual_h = child.layout(child_constraints)
@@ -144,12 +151,15 @@ class Stack(Component):
     支持 Positioned 子组件进行精确定位，非 Positioned 子组件按 alignment 对齐。
     """
 
-    def __init__(self,
-                 children: List[Component] = None,
-                 alignment: Union[StackAlignment, str] = StackAlignment.TOP_LEFT,
-                 fit: Union[StackFit, str] = StackFit.LOOSE,
-                 clip_behavior: bool = False,
-                 child: Component = None, key=None):
+    def __init__(
+        self,
+        children: List[Component] = None,
+        alignment: Union[StackAlignment, str] = StackAlignment.TOP_LEFT,
+        fit: Union[StackFit, str] = StackFit.LOOSE,
+        clip_behavior: bool = False,
+        child: Component = None,
+        key=None,
+    ):
         """初始化 Stack
 
         Args:
@@ -220,16 +230,18 @@ class Stack(Component):
         # 根据 fit 决定非 Positioned 子组件的约束
         # LOOSE: 0..max (默认，子组件可保持自身尺寸)
         # EXPAND: tight 约束，子组件必须填满 Stack 尺寸
-        if self._fit == StackFit.EXPAND and constraints.max_width != float('inf') and constraints.max_height != float('inf'):
-            non_positioned_constraints = BoxConstraints.tight(
-                constraints.max_width, constraints.max_height
-            )
+        if (
+            self._fit == StackFit.EXPAND
+            and constraints.max_width != float("inf")
+            and constraints.max_height != float("inf")
+        ):
+            non_positioned_constraints = BoxConstraints.tight(constraints.max_width, constraints.max_height)
         else:
             non_positioned_constraints = BoxConstraints(
                 min_width=0,
-                max_width=constraints.max_width if constraints.max_width != float('inf') else float('inf'),
+                max_width=constraints.max_width if constraints.max_width != float("inf") else float("inf"),
                 min_height=0,
-                max_height=constraints.max_height if constraints.max_height != float('inf') else float('inf')
+                max_height=constraints.max_height if constraints.max_height != float("inf") else float("inf"),
             )
 
         for child in self._children:
@@ -245,9 +257,9 @@ class Stack(Component):
             stack_width = 0
             stack_height = 0
 
-        if constraints.max_width != float('inf'):
+        if constraints.max_width != float("inf"):
             stack_width = max(stack_width, constraints.max_width)
-        if constraints.max_height != float('inf'):
+        if constraints.max_height != float("inf"):
             stack_height = max(stack_height, constraints.max_height)
 
         for child in self._children:
@@ -255,9 +267,9 @@ class Stack(Component):
                 continue
             child_constraints = BoxConstraints(
                 min_width=0,
-                max_width=stack_width if stack_width > 0 else float('inf'),
+                max_width=stack_width if stack_width > 0 else float("inf"),
                 min_height=0,
-                max_height=stack_height if stack_height > 0 else float('inf')
+                max_height=stack_height if stack_height > 0 else float("inf"),
             )
             child_w, child_h = child.layout(child_constraints)
             child_pos_x = 0
@@ -280,8 +292,7 @@ class Stack(Component):
 
         return constraints.constrain(stack_width, stack_height)
 
-    def _resolve_alignment(self, child_w: float, child_h: float,
-                            stack_w: float, stack_h: float) -> Tuple[float, float]:
+    def _resolve_alignment(self, child_w: float, child_h: float, stack_w: float, stack_h: float) -> Tuple[float, float]:
         if self._alignment == StackAlignment.TOP_LEFT:
             ax, ay = 0, 0
         elif self._alignment == StackAlignment.TOP_CENTER:

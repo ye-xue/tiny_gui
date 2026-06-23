@@ -4,7 +4,20 @@
 Container 通用容器组件完整功能演示
 展示背景色、边框、圆角、内边距、固定尺寸等效果
 """
-from tiny_gui.ui import Window, Column, Row, Text, Container, Button, SizedBox, Divider, ListView, LinearGradient, RadialGradient
+
+from tiny_gui.ui import (
+    Window,
+    Column,
+    Row,
+    Text,
+    Container,
+    Button,
+    SizedBox,
+    Divider,
+    ListView,
+    LinearGradient,
+    RadialGradient,
+)
 from tiny_gui.ui.enums import ContainerAlignment
 from tiny_gui.ui.core import BoxConstraints
 
@@ -16,7 +29,6 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="展示背景色、边框、圆角、内边距等效果", type="info", font_size=14),
             SizedBox(height=30),
-
             Text(text="1  背景色", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="通过 color 设置背景颜色", type="info", font_size=12),
@@ -35,22 +47,26 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-
             Text(text="2  边框", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="border_color 和 border_width 控制边框", type="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
-                    Container(width=100, height=80, color="#F0F0F0", border_color="#409EFF", border_width=2, border_radius=4),
+                    Container(
+                        width=100, height=80, color="#F0F0F0", border_color="#409EFF", border_width=2, border_radius=4
+                    ),
                     SizedBox(width=15),
-                    Container(width=100, height=80, color="#F0F0F0", border_color="#67C23A", border_width=3, border_radius=4),
+                    Container(
+                        width=100, height=80, color="#F0F0F0", border_color="#67C23A", border_width=3, border_radius=4
+                    ),
                     SizedBox(width=15),
-                    Container(width=100, height=80, color="#F0F0F0", border_color="#E6A23C", border_width=1, border_radius=4),
+                    Container(
+                        width=100, height=80, color="#F0F0F0", border_color="#E6A23C", border_width=1, border_radius=4
+                    ),
                 ]
             ),
             SizedBox(height=30),
-
             Text(text="3  圆角", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="border_radius 控制圆角大小", type="info", font_size=12),
@@ -65,19 +81,21 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-
             Text(text="4  内边距", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="padding 控制容器内边距", type="info", font_size=12),
             SizedBox(height=15),
             Container(
-                padding=20, color="#F0F0F0", border_color="#DCDFE6", border_width=1, border_radius=4,
+                padding=20,
+                color="#F0F0F0",
+                border_color="#DCDFE6",
+                border_width=1,
+                border_radius=4,
                 child=Container(width=100, height=50, color="#409EFF", border_radius=4),
             ),
             SizedBox(height=5),
             Text(text="灰色容器 padding=20，内部蓝色方块", type="info", font_size=12),
             SizedBox(height=30),
-
             Text(text="5  子组件对齐", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="alignment 控制子组件在容器中的位置", type="info", font_size=12),
@@ -87,7 +105,12 @@ def create_demo_window():
                     Text(text="ContainerAlignment.CENTER（居中）", font_size=12),
                     SizedBox(height=5),
                     Container(
-                        width=300, height=80, color="#F0F0F0", border_color="#DCDFE6", border_width=1, border_radius=4,
+                        width=300,
+                        height=80,
+                        color="#F0F0F0",
+                        border_color="#DCDFE6",
+                        border_width=1,
+                        border_radius=4,
                         child=Container(width=60, height=40, color="#409EFF", border_radius=4),
                         alignment=ContainerAlignment.CENTER,
                     ),
@@ -95,7 +118,12 @@ def create_demo_window():
                     Text(text="ContainerAlignment.TOP_LEFT（左上）", font_size=12),
                     SizedBox(height=5),
                     Container(
-                        width=300, height=80, color="#F0F0F0", border_color="#DCDFE6", border_width=1, border_radius=4,
+                        width=300,
+                        height=80,
+                        color="#F0F0F0",
+                        border_color="#DCDFE6",
+                        border_width=1,
+                        border_radius=4,
                         child=Container(width=60, height=40, color="#67C23A", border_radius=4),
                         alignment=ContainerAlignment.TOP_LEFT,
                     ),
@@ -103,7 +131,12 @@ def create_demo_window():
                     Text(text="ContainerAlignment.BOTTOM_RIGHT（右下）", font_size=12),
                     SizedBox(height=5),
                     Container(
-                        width=300, height=80, color="#F0F0F0", border_color="#DCDFE6", border_width=1, border_radius=4,
+                        width=300,
+                        height=80,
+                        color="#F0F0F0",
+                        border_color="#DCDFE6",
+                        border_width=1,
+                        border_radius=4,
                         child=Container(width=60, height=40, color="#E6A23C", border_radius=4),
                         alignment=ContainerAlignment.BOTTOM_RIGHT,
                     ),
@@ -111,33 +144,42 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-
             Text(text="6  外边距 (margin)", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="margin 控制容器外边距，与 padding 不同，margin 在边框外侧留白", type="info", font_size=12),
             SizedBox(height=15),
             Container(
-                color="#E6E8EB", border_radius=4,
+                color="#E6E8EB",
+                border_radius=4,
                 child=Column(
                     children=[
                         Text(text="margin=0（无外边距）", font_size=12),
                         SizedBox(height=5),
                         Container(
-                            width=200, height=50, color="#409EFF", border_radius=4,
+                            width=200,
+                            height=50,
+                            color="#409EFF",
+                            border_radius=4,
                             margin=0,
                         ),
                         SizedBox(height=15),
                         Text(text="margin=20（四周20px外边距）", font_size=12),
                         SizedBox(height=5),
                         Container(
-                            width=200, height=50, color="#67C23A", border_radius=4,
+                            width=200,
+                            height=50,
+                            color="#67C23A",
+                            border_radius=4,
                             margin=20,
                         ),
                         SizedBox(height=15),
                         Text(text="margin=(40, 10, 10, 10)（上右下左分别设置）", font_size=12),
                         SizedBox(height=5),
                         Container(
-                            width=200, height=50, color="#E6A23C", border_radius=4,
+                            width=200,
+                            height=50,
+                            color="#E6A23C",
+                            border_radius=4,
                             margin=(40, 10, 10, 10),
                         ),
                     ],
@@ -145,25 +187,38 @@ def create_demo_window():
                 ),
             ),
             SizedBox(height=30),
-
             Text(text="7  固定尺寸", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="width/height 设置容器的固定宽高", type="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
-                    Container(width=100, height=60, color="#409EFF", border_radius=4,
-                             child=Text(text="100x60", font_size=11, type="primary")),
+                    Container(
+                        width=100,
+                        height=60,
+                        color="#409EFF",
+                        border_radius=4,
+                        child=Text(text="100x60", font_size=11, type="primary"),
+                    ),
                     SizedBox(width=10),
-                    Container(width=150, height=80, color="#67C23A", border_radius=4,
-                             child=Text(text="150x80", font_size=11, type="primary")),
+                    Container(
+                        width=150,
+                        height=80,
+                        color="#67C23A",
+                        border_radius=4,
+                        child=Text(text="150x80", font_size=11, type="primary"),
+                    ),
                     SizedBox(width=10),
-                    Container(width=80, height=120, color="#E6A23C", border_radius=4,
-                             child=Text(text="80x120", font_size=11, type="primary")),
+                    Container(
+                        width=80,
+                        height=120,
+                        color="#E6A23C",
+                        border_radius=4,
+                        child=Text(text="80x120", font_size=11, type="primary"),
+                    ),
                 ],
             ),
             SizedBox(height=30),
-
             # ===== 8. 渐变背景 =====
             Text(text="8  渐变背景 (gradient)", font_size=18, bold=True),
             SizedBox(height=10),
@@ -176,7 +231,9 @@ def create_demo_window():
                             Text(text="LinearGradient(水平)", font_size=12),
                             SizedBox(height=5),
                             Container(
-                                width=120, height=80, border_radius=8,
+                                width=120,
+                                height=80,
+                                border_radius=8,
                                 gradient=LinearGradient(
                                     colors=["#409EFF", "#67C23A"],
                                     horizontal=True,
@@ -184,7 +241,7 @@ def create_demo_window():
                             ),
                         ],
                         spacing=0,
-                        cross_axis_align='center',
+                        cross_axis_align="center",
                     ),
                     SizedBox(width=15),
                     Column(
@@ -192,7 +249,9 @@ def create_demo_window():
                             Text(text="LinearGradient(垂直)", font_size=12),
                             SizedBox(height=5),
                             Container(
-                                width=120, height=80, border_radius=8,
+                                width=120,
+                                height=80,
+                                border_radius=8,
                                 gradient=LinearGradient(
                                     colors=["#E6A23C", "#F56C6C"],
                                     horizontal=False,
@@ -200,7 +259,7 @@ def create_demo_window():
                             ),
                         ],
                         spacing=0,
-                        cross_axis_align='center',
+                        cross_axis_align="center",
                     ),
                     SizedBox(width=15),
                     Column(
@@ -208,7 +267,9 @@ def create_demo_window():
                             Text(text="RadialGradient", font_size=12),
                             SizedBox(height=5),
                             Container(
-                                width=120, height=80, border_radius=8,
+                                width=120,
+                                height=80,
+                                border_radius=8,
                                 gradient=RadialGradient(
                                     center_color="#409EFF",
                                     outer_color="#E6A23C",
@@ -216,12 +277,11 @@ def create_demo_window():
                             ),
                         ],
                         spacing=0,
-                        cross_axis_align='center',
+                        cross_axis_align="center",
                     ),
                 ],
             ),
             SizedBox(height=30),
-
             # ===== 9. 额外约束 =====
             Text(text="9  额外约束 (constraints)", font_size=18, bold=True),
             SizedBox(height=10),
@@ -234,13 +294,15 @@ def create_demo_window():
                             Text(text="无约束（自适应子组件）", font_size=12),
                             SizedBox(height=5),
                             Container(
-                                color="#F0F0F0", border_radius=8,
-                                border_color="#DCDFE6", border_width=1,
+                                color="#F0F0F0",
+                                border_radius=8,
+                                border_color="#DCDFE6",
+                                border_width=1,
                                 child=Container(width=200, height=50, color="#409EFF", border_radius=4),
                             ),
                         ],
                         spacing=0,
-                        cross_axis_align='center',
+                        cross_axis_align="center",
                     ),
                     SizedBox(width=15),
                     Column(
@@ -248,22 +310,28 @@ def create_demo_window():
                             Text(text="constraints=BoxConstraints(max_width=150)", font_size=12),
                             SizedBox(height=5),
                             Container(
-                                color="#F0F0F0", border_radius=8,
-                                border_color="#DCDFE6", border_width=1,
+                                color="#F0F0F0",
+                                border_radius=8,
+                                border_color="#DCDFE6",
+                                border_width=1,
                                 constraints=BoxConstraints(max_width=150),
                                 child=Container(width=200, height=50, color="#67C23A", border_radius=4),
                             ),
                         ],
                         spacing=0,
-                        cross_axis_align='center',
+                        cross_axis_align="center",
                     ),
                 ],
             ),
             SizedBox(height=5),
-            Text(text="左侧容器宽度自适应子组件（200px）；右侧容器受 max_width=150 约束，实际宽度被限制为 150px", type="info", font_size=12),
+            Text(
+                text="左侧容器宽度自适应子组件（200px）；右侧容器受 max_width=150 约束，实际宽度被限制为 150px",
+                type="info",
+                font_size=12,
+            ),
             SizedBox(height=30),
         ],
-        spacing=10
+        spacing=10,
     )
 
     window = Window(
@@ -272,7 +340,7 @@ def create_demo_window():
         height=1100,
         children=[
             ListView(padding=20, child=content),
-        ]
+        ],
     )
     return window
 

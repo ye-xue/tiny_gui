@@ -4,6 +4,7 @@
 Progress 进度条组件完整功能演示
 展示线性进度条、环形进度条、不确定进度、自定义颜色等效果
 """
+
 from tiny_gui.ui import Window, Column, Row, Text, Progress, SizedBox, Divider, ListView, Container
 
 
@@ -14,7 +15,6 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="展示线性进度条、环形进度条、自定义颜色等效果", type="info", font_size=14),
             SizedBox(height=30),
-
             Text(text="1  基础线性进度条", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="显示百分比进度", type="info", font_size=12),
@@ -39,7 +39,6 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-
             Text(text="2  带百分比文字的进度条", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="show_text=True 显示百分比文字", type="info", font_size=12),
@@ -55,7 +54,6 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-
             Text(text="3  不同尺寸的进度条", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="通过 bar_height 控制粗细", type="info", font_size=12),
@@ -74,7 +72,6 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-
             Text(text="4  自定义颜色", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="通过 color 和 track_color 自定义颜色", type="info", font_size=12),
@@ -92,7 +89,6 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-
             Text(text="5  环形进度条", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="circle=True 切换为环形模式", type="info", font_size=12),
@@ -109,7 +105,6 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-
             Text(text="6  环形进度条 - 不同尺寸和颜色", font_size=18, bold=True),
             SizedBox(height=10),
             SizedBox(height=15),
@@ -124,7 +119,7 @@ def create_demo_window():
             ),
             SizedBox(height=30),
         ],
-        spacing=10
+        spacing=10,
     )
 
     window = Window(
@@ -133,7 +128,7 @@ def create_demo_window():
         height=1000,
         children=[
             ListView(padding=20, child=content),
-        ]
+        ],
     )
     return window
 

@@ -29,7 +29,7 @@ class Window(Component):
     窗口组件
     """
 
-    _reactive_props = {'title', 'width', 'height', 'icon_path'}
+    _reactive_props = {"title", "width", "height", "icon_path"}
     # 显式标记：Window 为 True，用于替代 hasattr(x, 'focus_manager') 判别
     _is_window = True
 
@@ -68,22 +68,22 @@ class Window(Component):
         return bytes(data)
 
     # Manager type annotations (for IDE autocomplete when using get_root_window())
-    overlay_stack: 'OverlayStack'
-    focus_manager: 'FocusManager'
-    animation_manager: 'AnimationManager'
-    perf_stats: 'Optional[PerfStats]'
-    hwnd: 'Optional[Any]'
-    wm: 'Optional[Any]'
-    event_loop: 'Optional[Any]'
-    timer_manager: 'Optional[Any]'
-    
+    overlay_stack: "OverlayStack"
+    focus_manager: "FocusManager"
+    animation_manager: "AnimationManager"
+    perf_stats: "Optional[PerfStats]"
+    hwnd: "Optional[Any]"
+    wm: "Optional[Any]"
+    event_loop: "Optional[Any]"
+    timer_manager: "Optional[Any]"
+
     def __init__(
-        self, 
-        title: str = "Window", 
-        width: int = 800, 
-        height: int = 600, 
+        self,
+        title: str = "Window",
+        width: int = 800,
+        height: int = 600,
         child: Component = None,
-        children: list = None, 
+        children: list = None,
         icon_path: Optional[str] = None,
         on_resize: Optional[Callable] = None,
         on_ready: Optional[Callable] = None,
@@ -93,7 +93,8 @@ class Window(Component):
         tray_menu_items: Optional[List[TrayMenuItem]] = None,
         start_minimized: bool = False,
         title_bar: bool = True,
-        router=None):
+        router=None,
+    ):
         """
         Args:
             title: 窗口标题
@@ -120,7 +121,7 @@ class Window(Component):
         self._router = router
         # ✅ 初始化渲染器（Window 持有 renderer 实例，子组件通过 renderer 属性从 Window 获取）
         self._renderer = renderer if renderer is not None else PlatformRenderer()
-        
+
         super().__init__(
             key=key,
             title=title,
@@ -128,29 +129,30 @@ class Window(Component):
             height=height,
             icon_path=icon_path,
         )
-        
+
         # 初始化浮层栈
         self.overlay_stack = OverlayStack()
-        
+
         # ✅ 初始化焦点管理器
         self.focus_manager = FocusManager(window=self)
-        
+
         # ✅ 初始化动画管理器（窗口级别）
         from ..core.animation import AnimationManager
+
         self.animation_manager = AnimationManager(window=self)
-        
+
         # ✅ 帧调度绑定（参考 Flutter SchedulerBinding）
         self.scheduler = SchedulerBinding()
-        
+
         # ✅ 性能统计（延迟创建，仅在 enable_perf_stats=True 时初始化）
         self._enable_perf_stats = False
-        
+
         # ✅ 自定义缩放因子（1.0 为默认大小）
         self._scale_factor = 1.0
-        
+
         # ✅ 强制重测标记（用于缩放后强制重新测量文本）
         self._force_remeasure = False
-        
+
         # ✅ 帧调度标志（类似Flutter的_hasScheduledFrame）
         # 防止在当前帧未完成时重复调度下一帧
         self._frame_scheduled = False
@@ -165,35 +167,35 @@ class Window(Component):
         # _on_paint finally 中检查并补一帧 InvalidateRect
         self._pending_repaint = False
         self._pending_needs_layout = False
-        
+
         # ✅ 点击合成状态（用于生成 CLICK/DOUBLE_CLICK/TRIPLE_CLICK 事件）
         self._click_count = 0
         self._last_click_time = 0.0
         self._last_click_pos = (0, 0)
         self._last_click_button = None
         self._CLICK_INTERVAL = 0.5  # 双击/三击判定间隔（秒）
-        self._CLICK_DISTANCE = 5    # 同一位置判定距离（逻辑像素）
-        
+        self._CLICK_DISTANCE = 5  # 同一位置判定距离（逻辑像素）
+
         # ✅ 托盘功能
-        self._run_to_tray = run_to_tray           # 关闭时隐藏到托盘
-        self._tray_menu_items = tray_menu_items    # 自定义托盘菜单
-        self._start_minimized = start_minimized    # 启动时最小化到托盘
-        self._system = None                   # 托盘实例（懒初始化）
-        self._hidden_to_tray = False               # 是否已隐藏到托盘
-        self._autostart = None                     # 自启动实例（懒初始化）
-        
+        self._run_to_tray = run_to_tray  # 关闭时隐藏到托盘
+        self._tray_menu_items = tray_menu_items  # 自定义托盘菜单
+        self._start_minimized = start_minimized  # 启动时最小化到托盘
+        self._system = None  # 托盘实例（懒初始化）
+        self._hidden_to_tray = False  # 是否已隐藏到托盘
+        self._autostart = None  # 自启动实例（懒初始化）
+
         # ✅ 标题栏控制
-        self._title_bar = title_bar                # 标题栏是否可见
-        
+        self._title_bar = title_bar  # 标题栏是否可见
+
         # ✅ resize 回调（用户可通过 Window(on_resize=fn) 设置）
         self.on_resize: Optional[Callable] = on_resize
 
         # ✅ on_ready 回调（窗口创建完成后调用，可设置图标等）
         self._on_ready = on_ready
-        
+
         # ✅ MediaQuery 数据（懒初始化，首次访问时创建）
-        self._media_query_data: Optional['MediaQueryData'] = None
-        
+        self._media_query_data: Optional["MediaQueryData"] = None
+
         # 添加子组件并设置 parent 关系（支持单组件和多组件）
         if children:
             for c in children:
@@ -213,7 +215,7 @@ class Window(Component):
     @title.setter
     def title(self, value: str):
         self._title = value
-        if self.hwnd and hasattr(self, 'wm'):
+        if self.hwnd and hasattr(self, "wm"):
             self.wm.set_window_title(self.hwnd, value)
 
     @property
@@ -225,7 +227,7 @@ class Window(Component):
         if self._width == value:
             return
         self._width = value
-        if self.hwnd and hasattr(self, 'wm') and not getattr(self, '_skip_window_resize', False):
+        if self.hwnd and hasattr(self, "wm") and not getattr(self, "_skip_window_resize", False):
             self.wm.set_window_size(self.hwnd, int(value), int(self._height))
 
     @property
@@ -237,7 +239,7 @@ class Window(Component):
         if self._height == value:
             return
         self._height = value
-        if self.hwnd and hasattr(self, 'wm') and not getattr(self, '_skip_window_resize', False):
+        if self.hwnd and hasattr(self, "wm") and not getattr(self, "_skip_window_resize", False):
             self.wm.set_window_size(self.hwnd, int(self._width), int(value))
 
     @property
@@ -247,62 +249,62 @@ class Window(Component):
     @icon_path.setter
     def icon_path(self, value: Optional[str]):
         self._icon_path = value
-        if self.hwnd and hasattr(self, 'wm') and value:
+        if self.hwnd and hasattr(self, "wm") and value:
             self.wm.set_icon(self.hwnd, value)
 
     @property
     def scale_factor(self) -> float:
         """获取当前窗口的缩放因子"""
         return self._scale_factor
-    
+
     @scale_factor.setter
     def scale_factor(self, value: float):
         """设置窗口缩放因子并触发重绘
-        
+
         Args:
             value: 缩放比例，1.0 为原始大小，>1.0 放大，<1.0 缩小
         """
         if value <= 0:
             raise ValueError("scale_factor must be positive")
-        
+
         old_scale = self._scale_factor
         self._scale_factor = value
-        
+
         # 如果缩放因子发生变化，执行以下操作：
         if old_scale != value and self.hwnd:
             # ✅ 架构重构：通过标准接口通知各层
             # 1. 通知渲染层
             if self._renderer is not None:
                 self._renderer.set_window_scale_factor(self.hwnd, value)
-            
+
             # 2. 通知平台层
-            if hasattr(self, 'wm'):
+            if hasattr(self, "wm"):
                 self.wm.set_scale_factor(self.hwnd, value)
-            
+
             # 3. 递归清除所有子组件的测量缓存
             def clear_cache(comp):
-                if hasattr(comp, '_measured_size'):
+                if hasattr(comp, "_measured_size"):
                     comp._measured_size = None
-                if hasattr(comp, '_lines'):
+                if hasattr(comp, "_lines"):
                     comp._lines = []
-                for child in getattr(comp, 'children', []):
+                for child in getattr(comp, "children", []):
                     clear_cache(child)
-                for child in getattr(comp, 'children_list', []):
+                for child in getattr(comp, "children_list", []):
                     clear_cache(child)
-            
+
             clear_cache(self)
-            
+
             # 4. 【核心修复】立即更新窗口的逻辑尺寸
             # 获取当前的物理尺寸
-            if hasattr(self, 'wm'):
+            if hasattr(self, "wm"):
                 physical_w, physical_h = self.wm.get_window_size(self.hwnd)
                 dpi_scale = self.wm.get_dpi_scale(self.hwnd)
                 total_scale = dpi_scale * value
-                
+
                 # 计算新的逻辑尺寸
                 new_logical_w = int(physical_w / total_scale)
                 new_logical_h = int(physical_h / total_scale)
-                
+
                 # 只有当逻辑尺寸真正变化时才更新，避免无限循环
                 if self.width != new_logical_w or self.height != new_logical_h:
                     self._skip_window_resize = True
@@ -310,57 +312,59 @@ class Window(Component):
                     self.height = new_logical_h
                     self._skip_window_resize = False
                     # ✅ Flutter风格：不需要标记dirty，下一帧会自动重新布局
-            
+
             # 5. 设置强制重测标记
             self._force_remeasure = True
-            
+
             # 6. 触发重绘
             self.request_repaint()
 
     def run(self, enable_perf_stats: bool = False):
         """
         运行窗口应用
-        
+
         Args:
             enable_perf_stats: 是否启用性能统计输出（默认False）
         """
         # 创建窗口管理器
         self.wm = PlatformWindowManager()
-        
+
         # ✅ 每个窗口有自己独立的事件循环和定时器管理器
         from ..core import EventLoop, TimerManager
         from ..core.thread_context import _set_active_event_loop, _set_active_window
+
         self.event_loop = EventLoop()
         _set_active_event_loop(self.event_loop)
         _set_active_window(self)
         self.timer_manager = TimerManager()
-        
+
         # ✅ 设置定时器调度器，使用本窗口的事件循环
         self.timer_manager.set_scheduler(self.event_loop.post_event)
-        
+
         # ✅ 保存性能统计开关，仅在启用时创建统计实例
         self._enable_perf_stats = enable_perf_stats
         if enable_perf_stats:
             from ..core.perf_stats import PerfStats
+
             self.perf_stats = PerfStats()
-        
+
         # ✅ 创建窗口（使用逻辑像素大小，平台层负责 DPI 转换）
         self.hwnd = self.wm.create_window(
             self.title,
-            int(self.width),   # 逻辑像素
+            int(self.width),  # 逻辑像素
             int(self.height),  # 逻辑像素
-            icon_path=self.icon_path  # 传递图标路径
+            icon_path=self.icon_path,  # 传递图标路径
         )
-        
+
         # 注册根组件
         self.wm.register_root_component(self.hwnd, self)
-        
+
         # ✅ 注册所有子组件事件处理器
         self._register_all_events(self.wm)
-        
+
         # ✅ 触发组件挂载生命周期
         self.mount()
-        
+
         # ✅ 注意：不需要在这里调用_ensure_running()
         # register 会在窗口准备好后自动启动动画
 
@@ -368,8 +372,7 @@ class Window(Component):
         if not self.icon_path:
             if Window._default_icon_data is None:
                 Window._default_icon_data = Window._generate_default_icon(Window._default_icon_size)
-            self.wm.set_icon(self.hwnd, Window._default_icon_data,
-                             Window._default_icon_size, Window._default_icon_size)
+            self.wm.set_icon(self.hwnd, Window._default_icon_data, Window._default_icon_size, Window._default_icon_size)
 
         # ✅ 标题栏控制：如果构造时指定 title_bar=False，隐藏标题栏
         if not self._title_bar:
@@ -382,7 +385,7 @@ class Window(Component):
         # ✅ 调用 on_ready 回调（窗口和托盘已创建，可设置图标等）
         if self._on_ready:
             self._on_ready(self)
-        
+
         # ✅ 启动模式：根据 start_minimized 决定是否显示窗口
         if self._start_minimized and self._run_to_tray:
             # 启动时最小化到托盘，不显示窗口
@@ -391,84 +394,84 @@ class Window(Component):
         else:
             # 显示窗口
             self.wm.show_window(self.hwnd)
-        
+
         # ✅ 新架构：设置平台消息泵和唤醒函数，启动本窗口的事件循环
         message_pump, wake_func = self.wm.create_message_pump()
         self.event_loop.set_platform_message_pump(message_pump, wake_func)
         self.event_loop.run()
-        
+
         # 清理
         self.unmount()
-    
+
     def resize(self, width: int, height: int):
         """
         调整窗口大小（自动应用 DPI 缩放）
-        
+
         Args:
             width: 逻辑宽度（像素）
             height: 逻辑高度（像素）
         """
-        if not self.hwnd or not hasattr(self, 'wm'):
+        if not self.hwnd or not hasattr(self, "wm"):
             return
-        
+
         self._skip_window_resize = True
         self.width = width
         self.height = height
         self._skip_window_resize = False
         self.wm.set_window_size(self.hwnd, int(width), int(height))
-    
+
     def move_to(self, x: int, y: int):
         """
         移动窗口到指定位置（屏幕坐标）
-        
+
         Args:
             x: 新的 x 坐标（屏幕坐标）
             y: 新的 y 坐标（屏幕坐标）
         """
-        if not self.hwnd or not hasattr(self, 'wm'):
+        if not self.hwnd or not hasattr(self, "wm"):
             return
-        
+
         self.wm.set_window_position(self.hwnd, x, y)
-    
+
     def set_bounds(self, x: int, y: int, width: int, height: int):
         """
         同时设置窗口位置和大小
-        
+
         Args:
             x: 新的 x 坐标（屏幕坐标）
             y: 新的 y 坐标（屏幕坐标）
             width: 新的宽度（像素）
             height: 新的高度（像素）
         """
-        if not self.hwnd or not hasattr(self, 'wm'):
+        if not self.hwnd or not hasattr(self, "wm"):
             return
-        
+
         self._skip_window_resize = True
         self.width = width
         self.height = height
         self._skip_window_resize = False
         self.wm.set_window_bounds(self.hwnd, x, y, int(width), int(height))
-    
+
     def get_position(self) -> tuple:
         """
         获取窗口位置
-        
+
         Returns:
             (x, y) 元组，表示窗口的左上角坐标
         """
-        if not self.hwnd or not hasattr(self, 'wm'):
+        if not self.hwnd or not hasattr(self, "wm"):
             return (0, 0)
-        
+
         return self.wm.get_window_position(self.hwnd)
-    
+
     def get_cursor_position(self) -> tuple:
         """
         获取鼠标光标的全局屏幕坐标
-        
+
         Returns:
             (x, y) 元组
         """
-        if not hasattr(self, 'wm'):
+        if not hasattr(self, "wm"):
             return (0, 0)
         return self.wm.get_cursor_position()
 
@@ -496,18 +499,18 @@ class Window(Component):
         self.overlay_stack.pop(old_child)
         super().replace_child(old_child, new_child)
 
-    def find_component_at(self, x: int, y: int) -> Optional['Component']:
+    def find_component_at(self, x: int, y: int) -> Optional["Component"]:
         """
         查找包含指定坐标的子组件（Flutter Overlay 风格，顶层优先 + opaque 拦截）
-        
+
         核心逻辑：
         1. 先从 OverlayStack 顶层往下查找，遇到 opaque entry 停止穿透
         2. 如果 OverlayStack 未命中且无 opaque 拦截，再查找未注册的普通子组件
-        
+
         Args:
             x: X坐标（相对于窗口）
             y: Y坐标（相对于窗口）
-            
+
         Returns:
             找到的组件，如果没有则返回None
         """
@@ -516,16 +519,14 @@ class Window(Component):
 
         # Flutter Overlay 风格：先从 OverlayStack 顶层查找
         overlay_result = self.overlay_stack.find_component_at(
-            x, y,
-            lambda comp, cx, cy: comp.find_component_at(cx - comp.offset_x, cy - comp.offset_y)
+            x, y, lambda comp, cx, cy: comp.find_component_at(cx - comp.offset_x, cy - comp.offset_y)
         )
         if overlay_result is not None:
             return overlay_result
 
         # 检查是否有 opaque entry 拦截
         has_opaque_blocking = any(
-            entry.opaque and getattr(entry.component, 'visible', True)
-            for entry in self.overlay_stack.entries
+            entry.opaque and getattr(entry.component, "visible", True) for entry in self.overlay_stack.entries
         )
         if has_opaque_blocking:
             return None
@@ -533,8 +534,7 @@ class Window(Component):
         # 查找未注册到 OverlayStack 的普通子组件
         overlay_components = set(self.overlay_stack.get_render_list())
         unregistered_children = [
-            child for child in self.all_children
-            if child.visible and child not in overlay_components
+            child for child in self.all_children if child.visible and child not in overlay_components
         ]
 
         for child in reversed(unregistered_children):
@@ -547,44 +547,44 @@ class Window(Component):
                 return result
 
         return self
-    
+
     def _register_all_events(self, window_manager):
         """
         递归注册所有子组件事件处理器
-        
+
         Args:
             window_manager: 窗口管理器实例
         """
         # 如果当前组件有register_events方法，调用它
-        if hasattr(self, 'register_events') and callable(getattr(self, 'register_events')):
+        if hasattr(self, "register_events") and callable(getattr(self, "register_events")):
             self.register_events(window_manager)
-        
+
         # ✅ 使用all_children统一处理实际子组件和虚拟子组件
         for child in self.all_children:
-            if hasattr(child, '_register_all_events') and callable(getattr(child, '_register_all_events')):
+            if hasattr(child, "_register_all_events") and callable(getattr(child, "_register_all_events")):
                 child._register_all_events(window_manager)
-            elif hasattr(child, 'register_events') and callable(getattr(child, 'register_events')):
+            elif hasattr(child, "register_events") and callable(getattr(child, "register_events")):
                 child.register_events(window_manager)
-    
+
     def get_size(self) -> tuple:
         """
         获取窗口大小
-        
+
         Returns:
             (width, height) 元组，表示窗口的宽度和高度
         """
-        if not self.hwnd or not hasattr(self, 'wm'):
+        if not self.hwnd or not hasattr(self, "wm"):
             return (0, 0)
-        
+
         physical_width, physical_height = self.wm.get_window_size(self.hwnd)
-        
+
         # 转换为逻辑尺寸（考虑 DPI 缩放）
         dpi_scale = self.wm.get_dpi_scale(self.hwnd)
         logical_width = int(physical_width / dpi_scale)
         logical_height = int(physical_height / dpi_scale)
-        
+
         return (logical_width, logical_height)
-    
+
     def set_icon(self, icon, width: int = 0, height: int = 0) -> bool:
         """
         设置窗口图标（统一接口，内部自动判断类型）
@@ -602,7 +602,7 @@ class Window(Component):
         Returns:
             是否成功
         """
-        if not self.hwnd or not hasattr(self, 'wm'):
+        if not self.hwnd or not hasattr(self, "wm"):
             return False
 
         result = self.wm.set_icon(self.hwnd, icon, width, height)
@@ -618,191 +618,188 @@ class Window(Component):
                 self._system.set_tray_icon(icon, width, height)
 
         return result
-    
+
     def set_opacity(self, opacity: float) -> bool:
         """
         设置窗口透明度
-        
+
         Args:
             opacity: 透明度 (0.0-1.0)，1.0 为完全不透明
-            
+
         Returns:
             是否成功
         """
-        if not self.hwnd or not hasattr(self, 'wm'):
+        if not self.hwnd or not hasattr(self, "wm"):
             return False
         return self.wm.set_window_opacity(self.hwnd, opacity)
-    
+
     def get_opacity(self) -> float:
         """获取窗口透明度"""
-        if not self.hwnd or not hasattr(self, 'wm'):
+        if not self.hwnd or not hasattr(self, "wm"):
             return 1.0
         return self.wm.get_window_opacity(self.hwnd)
-    
+
     def set_topmost(self, topmost: bool = True):
         """设置窗口置顶"""
-        if self.hwnd and hasattr(self, 'wm'):
+        if self.hwnd and hasattr(self, "wm"):
             self.wm.set_window_topmost(self.hwnd, topmost)
-    
+
     def is_topmost(self) -> bool:
         """检查窗口是否置顶"""
-        if not self.hwnd or not hasattr(self, 'wm'):
+        if not self.hwnd or not hasattr(self, "wm"):
             return False
         return self.wm.is_window_topmost(self.hwnd)
-    
+
     def show_title_bar(self):
         """显示窗口标题栏"""
-        if self.hwnd and hasattr(self, 'wm'):
+        if self.hwnd and hasattr(self, "wm"):
             self.wm.set_title_bar_visible(self.hwnd, True)
-    
+
     def hide_title_bar(self):
         """隐藏窗口标题栏"""
-        if self.hwnd and hasattr(self, 'wm'):
+        if self.hwnd and hasattr(self, "wm"):
             self.wm.set_title_bar_visible(self.hwnd, False)
-    
+
     def toggle_title_bar(self):
         """切换窗口标题栏显示/隐藏"""
-        if self.hwnd and hasattr(self, 'wm'):
+        if self.hwnd and hasattr(self, "wm"):
             visible = self.wm.is_title_bar_visible(self.hwnd)
             self.wm.set_title_bar_visible(self.hwnd, not visible)
-    
+
     def is_title_bar_visible(self) -> bool:
         """检查窗口标题栏是否可见"""
-        if not self.hwnd or not hasattr(self, 'wm'):
+        if not self.hwnd or not hasattr(self, "wm"):
             return True
         return self.wm.is_title_bar_visible(self.hwnd)
-    
+
     def on_close(self, handler: Callable[[], bool]):
         """
         设置窗口关闭处理器
-        
+
         Args:
             handler: 关闭处理函数，返回 True 允许关闭，False 阻止关闭
         """
-        if self.hwnd and hasattr(self, 'wm'):
+        if self.hwnd and hasattr(self, "wm"):
             self.wm.set_close_handler(self.hwnd, handler)
-    
-    def set_size_constraints(self, min_width: int = 0, min_height: int = 0,
-                            max_width: int = 0, max_height: int = 0):
+
+    def set_size_constraints(self, min_width: int = 0, min_height: int = 0, max_width: int = 0, max_height: int = 0):
         """
         设置窗口大小约束
-        
+
         Args:
             min_width: 最小宽度
             min_height: 最小高度
             max_width: 最大宽度
             max_height: 最大高度
         """
-        if self.hwnd and hasattr(self, 'wm'):
-            self.wm.set_window_size_constraints(
-                self.hwnd, min_width, min_height, max_width, max_height
-            )
-    
+        if self.hwnd and hasattr(self, "wm"):
+            self.wm.set_window_size_constraints(self.hwnd, min_width, min_height, max_width, max_height)
+
     def clear_size_constraints(self):
         """清除窗口大小约束"""
-        if self.hwnd and hasattr(self, 'wm'):
+        if self.hwnd and hasattr(self, "wm"):
             self.wm.clear_window_size_constraints(self.hwnd)
-    
+
     def focus(self):
         """将焦点设置到窗口"""
-        if self.hwnd and hasattr(self, 'wm'):
+        if self.hwnd and hasattr(self, "wm"):
             self.wm.focus_window(self.hwnd)
-    
+
     def has_focus(self) -> bool:
         """检查窗口是否有焦点"""
-        if not self.hwnd or not hasattr(self, 'wm'):
+        if not self.hwnd or not hasattr(self, "wm"):
             return False
         return self.wm.has_focus(self.hwnd)
-    
+
     def minimize(self):
         """
         最小化窗口
         """
-        if self.hwnd and hasattr(self, 'wm'):
+        if self.hwnd and hasattr(self, "wm"):
             self.wm.minimize_window(self.hwnd)
-    
+
     def maximize(self):
         """
         最大化窗口
         """
-        if self.hwnd and hasattr(self, 'wm'):
+        if self.hwnd and hasattr(self, "wm"):
             self.wm.maximize_window(self.hwnd)
-    
+
     def restore(self):
         """
         恢复窗口（从最小化/最大化状态恢复）
         """
-        if self.hwnd and hasattr(self, 'wm'):
+        if self.hwnd and hasattr(self, "wm"):
             self.wm.restore_window(self.hwnd)
-    
+
     def is_visible(self) -> bool:
         """
         检查窗口是否可见
-        
+
         Returns:
             如果窗口可见返回 True，否则返回 False
         """
-        if self.hwnd and hasattr(self, 'wm'):
+        if self.hwnd and hasattr(self, "wm"):
             return self.wm.is_window_visible(self.hwnd)
         return False
-    
+
     def is_minimized(self) -> bool:
         """
         检查窗口是否最小化
-        
+
         Returns:
             如果窗口最小化返回 True，否则返回 False
         """
-        if self.hwnd and hasattr(self, 'wm'):
+        if self.hwnd and hasattr(self, "wm"):
             return self.wm.is_window_minimized(self.hwnd)
         return False
-    
+
     def is_maximized(self) -> bool:
         """
         检查窗口是否最大化
-        
+
         Returns:
             如果窗口最大化返回 True，否则返回 False
         """
-        if self.hwnd and hasattr(self, 'wm'):
+        if self.hwnd and hasattr(self, "wm"):
             return self.wm.is_window_maximized(self.hwnd)
         return False
-    
+
     def enter_fullscreen(self):
         """
         进入全屏模式
         """
-        if self.hwnd and hasattr(self, 'wm'):
+        if self.hwnd and hasattr(self, "wm"):
             self.wm.enter_fullscreen(self.hwnd)
-    
+
     def exit_fullscreen(self):
         """
         退出全屏模式
         """
-        if self.hwnd and hasattr(self, 'wm'):
+        if self.hwnd and hasattr(self, "wm"):
             self.wm.exit_fullscreen(self.hwnd)
-    
+
     def toggle_fullscreen(self):
         """
         切换全屏模式（如果全屏则退出，否则进入）
         """
-        if self.hwnd and hasattr(self, 'wm'):
+        if self.hwnd and hasattr(self, "wm"):
             if self.is_fullscreen():
                 self.exit_fullscreen()
             else:
                 self.enter_fullscreen()
-    
+
     def is_fullscreen(self) -> bool:
         """
         检查窗口是否处于全屏模式
-        
+
         Returns:
             如果窗口全屏返回 True，否则返回 False
         """
-        if self.hwnd and hasattr(self, 'wm'):
+        if self.hwnd and hasattr(self, "wm"):
             return self.wm.is_fullscreen(self.hwnd)
         return False
-    
+
     def _dispatch_event(self, event, target):
         """
         统一的事件分发方法，执行完整的三阶段事件流
@@ -828,7 +825,7 @@ class Window(Component):
 
         if not event.is_stopped:
             self._dispatch_bubbling(event, target)
-    
+
     def _dispatch_capturing(self, event, target):
         """
         捕获阶段：从 Window 向下传播到目标组件
@@ -862,7 +859,7 @@ class Window(Component):
                     component._capture_callbacks[event.type](event)
                 except Exception as e:
                     logger.error("Error in capture handler for %s: %s", type(component).__name__, e)
-    
+
     def _dispatch_bubbling(self, event, target):
         """
         冒泡阶段：从目标组件向上传播回 Window
@@ -895,16 +892,16 @@ class Window(Component):
 
     def _dispatch_key_event_to_tree(self, event):
         def _dispatch_recursive(component):
-            callbacks = getattr(component, '_event_callbacks', {})
+            callbacks = getattr(component, "_event_callbacks", {})
             if EventType.KEY_DOWN in callbacks:
                 try:
                     callbacks[EventType.KEY_DOWN](event)
                 except Exception as e:
                     logger.error("Error in key handler for %s: %s", type(component).__name__, e)
-                if getattr(event, 'is_stopped', False):
+                if getattr(event, "is_stopped", False):
                     return True
 
-            for child in getattr(component, '_children', []):
+            for child in getattr(component, "_children", []):
                 if _dispatch_recursive(child):
                     return True
 
@@ -917,26 +914,26 @@ class Window(Component):
     def handle_event(self, event):
         """
         重写事件处理方法，实现 Web 标准的三阶段事件流
-        
+
         事件流三个阶段：
         1. 捕获阶段（Capturing）：从 Window 向下传播到目标父组件
         2. 目标阶段（Target）：触发目标组件的事件
         3. 冒泡阶段（Bubbling）：从目标向上传播回 Window
-        
+
         Args:
             event: 事件对象
         """
         # ✅ 性能统计：记录事件处理开始时间
         event_start = time.perf_counter()
-        
+
         from ..platform.events import EventType, MouseEventType
-        
+
         # ✅ 对于鼠标事件，先查找目标组件
         if isinstance(event, MouseEventType):
             mouse_data = event.get_data()
             if mouse_data:
                 target = None
-                
+
                 # ✅ 检查是否有组件捕获了鼠标（所有鼠标事件类型均需检查）
                 mouse_capture = self.focus_manager.get_mouse_capture()
 
@@ -960,17 +957,17 @@ class Window(Component):
                     else:
                         # 查找鼠标位置下的组件
                         target = self.find_component_at(mouse_data.x, mouse_data.y)
-                
+
                 if target and target != self:
                     event.target = target
-                    
+
                     self._dispatch_event(event, target)
-                    
+
                     if event.type == EventType.MOUSE_UP and mouse_data.is_left_button:
                         self._synthesize_click_event(mouse_data, target)
-                    
+
                     return
-        
+
         # 处理窗口级别的事件
         if event.type == EventType.WINDOW_CLOSE:
             # ✅ 托盘模式：隐藏到托盘而不是关闭
@@ -982,26 +979,26 @@ class Window(Component):
             self.close()
             event.stop_propagation()
             return
-        
+
         elif event.type == EventType.WINDOW_DESTROY:
-            if hasattr(self, '_on_destroy'):
+            if hasattr(self, "_on_destroy"):
                 self._on_destroy()
             event.stop_propagation()
             return
-        
+
         elif event.type in (EventType.WINDOW_MINIMIZE, EventType.WINDOW_MAXIMIZE, EventType.WINDOW_RESTORE):
-            if hasattr(self, '_on_window_state_change'):
+            if hasattr(self, "_on_window_state_change"):
                 self._on_window_state_change(event.type)
             event.stop_propagation()
             return
-        
+
         elif event.type == EventType.PAINT:
             # 处理绘制事件
-            if self.hwnd and hasattr(self, '_on_paint'):
+            if self.hwnd and hasattr(self, "_on_paint"):
                 self._on_paint(self.hwnd)
             event.stop_propagation()
             return
-        
+
         elif event.type == EventType.KEY_DOWN:
             focused = self.focus_manager.get_focused()
             if focused:
@@ -1011,27 +1008,27 @@ class Window(Component):
                 self._dispatch_key_event_to_tree(event)
             event.stop_propagation()
             return
-        
+
         elif event.type == EventType.CHAR_INPUT:
             # 字符输入交给有焦点的组件
             focused_component = self.focus_manager.get_focused_component()
-            if focused_component and hasattr(focused_component, 'handle_char_input'):
+            if focused_component and hasattr(focused_component, "handle_char_input"):
                 if focused_component.handle_char_input(ord(event.key.char)):
                     event.stop_propagation()
                     return
-        
+
         elif event.type == EventType.IME_COMPOSITION_START:
             # IME 开始组合
             focused_component = self.focus_manager.get_focused_component()
-            if focused_component and hasattr(focused_component, '_handle_ime_composition'):
+            if focused_component and hasattr(focused_component, "_handle_ime_composition"):
                 focused_component._handle_ime_composition("")
                 event.stop_propagation()
                 return
-        
+
         elif event.type == EventType.IME_PREEDIT:
             # IME 预编辑文本变化
             focused_component = self.focus_manager.get_focused_component()
-            if focused_component and hasattr(focused_component, '_handle_ime_composition'):
+            if focused_component and hasattr(focused_component, "_handle_ime_composition"):
                 focused_component._handle_ime_composition(event.key.char)
                 event.stop_propagation()
                 return
@@ -1041,31 +1038,31 @@ class Window(Component):
             focused_component = self.focus_manager.get_focused_component()
             if focused_component:
                 if event.key.char:  # 有文本内容
-                    if hasattr(focused_component, '_handle_ime_composition_end'):
+                    if hasattr(focused_component, "_handle_ime_composition_end"):
                         focused_component._handle_ime_composition_end(event.key.char)
                 else:
-                    if hasattr(focused_component, '_handle_ime_end_composition'):
+                    if hasattr(focused_component, "_handle_ime_end_composition"):
                         focused_component._handle_ime_end_composition()
                 event.stop_propagation()
                 return
-        
+
         elif event.type == EventType.MOUSE_MOVE:
             target = event.target
-            if target and hasattr(self, 'handle_mouse_tracking'):
+            if target and hasattr(self, "handle_mouse_tracking"):
                 self.handle_mouse_tracking(event, target)
-        
+
         # ✅ 性能统计：记录事件处理耗时
         event_time = (time.perf_counter() - event_start) * 1000
-        if hasattr(self, 'perf_stats'):
+        if hasattr(self, "perf_stats"):
             self.perf_stats.record_event(str(event.type), event_time)
-    
+
     def handle_keyboard_event(self, event):
         """
         处理键盘事件（由平台层调用）
-        
+
         Args:
             event: 键盘事件对象
-            
+
         Returns:
             bool: 如果事件被处理返回 True，否则返回 False
         """
@@ -1075,48 +1072,48 @@ class Window(Component):
             self._dispatch_event(event, focused)
         else:
             self._dispatch_key_event_to_tree(event)
-        return getattr(event, 'is_stopped', False)
+        return getattr(event, "is_stopped", False)
 
     def handle_char_input(self, char_code: int) -> bool:
         """
         处理字符输入（由平台层调用）
-        
+
         Args:
             char_code: 字符代码
-            
+
         Returns:
             bool: 如果事件被处理返回 True，否则返回 False
         """
         # ✅ 查找当前有焦点的 Input 组件
         focused_component = self.focus_manager.get_focused_component()
-        
-        if focused_component and hasattr(focused_component, 'handle_char_input'):
+
+        if focused_component and hasattr(focused_component, "handle_char_input"):
             return focused_component.handle_char_input(char_code)
-        
+
         return False
 
     def handle_ime_composition(self, composition_text: str):
         """
         处理 IME 组合事件（由平台层调用）
-        
+
         Args:
             composition_text: 组合文本
         """
         focused_component = self.focus_manager.get_focused_component()
-        
-        if focused_component and hasattr(focused_component, '_handle_ime_composition'):
+
+        if focused_component and hasattr(focused_component, "_handle_ime_composition"):
             focused_component._handle_ime_composition(composition_text)
 
     def handle_ime_composition_end(self, final_text: str):
         """
         处理 IME 组合结束事件（由平台层调用）
-        
+
         Args:
             final_text: 最终文本
         """
         focused_component = self.focus_manager.get_focused_component()
-        
-        if focused_component and hasattr(focused_component, '_handle_ime_composition_end'):
+
+        if focused_component and hasattr(focused_component, "_handle_ime_composition_end"):
             focused_component._handle_ime_composition_end(final_text)
 
     def handle_ime_end_composition(self):
@@ -1124,15 +1121,15 @@ class Window(Component):
         处理 IME 结束组合事件（由平台层调用）
         """
         focused_component = self.focus_manager.get_focused_component()
-        
+
         if focused_component:
             # 重置 IME 状态
-            if hasattr(focused_component, '_ime_composition_text'):
+            if hasattr(focused_component, "_ime_composition_text"):
                 focused_component._ime_composition_text = ""
-            if hasattr(focused_component, '_ime_composing'):
+            if hasattr(focused_component, "_ime_composing"):
                 focused_component._ime_composing = False
             # 记录 IME 结束时间，用于阻止后续 WM_CHAR
-            if hasattr(focused_component, '_ime_end_time'):
+            if hasattr(focused_component, "_ime_end_time"):
                 focused_component._ime_end_time = time.time()
             # 触发重绘
             focused_component.request_repaint()
@@ -1140,11 +1137,11 @@ class Window(Component):
     def preprocess_mouse_event(self, event, target_component):
         """
         预处理鼠标事件（由平台层调用）
-        
+
         Args:
             event: 鼠标事件对象
             target_component: 通过坐标查找到的目标组件
-            
+
         Returns:
             tuple: (最终的目标组件, 是否应该跳过坐标转换)
         """
@@ -1155,47 +1152,48 @@ class Window(Component):
             is_captured = True
         else:
             is_captured = False
-        
+
         # ✅ 对于鼠标按下事件，清除所有焦点
         if event.type == EventType.MOUSE_DOWN:
             self.focus_manager.clear_focus()
-        
+
         return target_component, is_captured
 
     def handle_timer_event(self, timer_id: int):
         """
         处理定时器事件（由平台层调用）
-        
+
         Args:
             timer_id: 定时器 ID
-            
+
         Returns:
             bool: 如果事件被处理返回 True，否则返回 False
         """
+
         # ✅ 递归分发定时器事件到所有子组件
         def dispatch_to_component(component):
             # 如果组件有 on_timer 方法，调用它
-            if hasattr(component, 'on_timer') and callable(getattr(component, 'on_timer')):
+            if hasattr(component, "on_timer") and callable(getattr(component, "on_timer")):
                 try:
                     component.on_timer(timer_id)
                 except Exception as e:
                     logger.error("Timer callback error in %s: %s", type(component).__name__, e)
-            
+
             # 递归处理子组件
-            for child in getattr(component, 'children', []):
+            for child in getattr(component, "children", []):
                 dispatch_to_component(child)
-            
+
             # 处理 children_list（用于 ListView 等）
-            for child in getattr(component, 'children_list', []):
+            for child in getattr(component, "children_list", []):
                 dispatch_to_component(child)
-        
+
         dispatch_to_component(self)
         return True
 
     def _synthesize_click_event(self, mouse_data, target):
         """
         合成点击事件 - 在 MOUSE_UP 后判断是否生成 CLICK/DOUBLE_CLICK/TRIPLE_CLICK
-        
+
         逻辑（遵循 Web/Flutter 惯例）：
         1. MOUSE_CLICK 总是触发（无论点击速度多快）
         2. 同一按钮、同一位置（5px内）、间隔 < 500ms → 累加点击计数
@@ -1209,10 +1207,10 @@ class Window(Component):
         button = mouse_data.button
 
         is_same_click = (
-            button == self._last_click_button and
-            now - self._last_click_time < self._CLICK_INTERVAL and
-            abs(pos[0] - self._last_click_pos[0]) <= self._CLICK_DISTANCE and
-            abs(pos[1] - self._last_click_pos[1]) <= self._CLICK_DISTANCE
+            button == self._last_click_button
+            and now - self._last_click_time < self._CLICK_INTERVAL
+            and abs(pos[0] - self._last_click_pos[0]) <= self._CLICK_DISTANCE
+            and abs(pos[1] - self._last_click_pos[1]) <= self._CLICK_DISTANCE
         )
 
         if is_same_click:
@@ -1226,8 +1224,7 @@ class Window(Component):
 
         # 1. MOUSE_CLICK 总是触发（Web/Flutter 惯例）
         click_data = MouseEvent(
-            x=mouse_data.x, y=mouse_data.y, button=button,
-            click_count=1, shift=mouse_data.shift, ctrl=mouse_data.ctrl
+            x=mouse_data.x, y=mouse_data.y, button=button, click_count=1, shift=mouse_data.shift, ctrl=mouse_data.ctrl
         )
         click_event = MouseEventType(EventType.MOUSE_CLICK, click_data, source=self.hwnd)
         click_event.target = target
@@ -1236,8 +1233,12 @@ class Window(Component):
         # 2. 计数到达 2 时额外触发 DOUBLE_CLICK
         if self._click_count == 2:
             dbl_data = MouseEvent(
-                x=mouse_data.x, y=mouse_data.y, button=button,
-                click_count=2, shift=mouse_data.shift, ctrl=mouse_data.ctrl
+                x=mouse_data.x,
+                y=mouse_data.y,
+                button=button,
+                click_count=2,
+                shift=mouse_data.shift,
+                ctrl=mouse_data.ctrl,
             )
             dbl_event = MouseEventType(EventType.MOUSE_DOUBLE_CLICK, dbl_data, source=self.hwnd)
             dbl_event.target = target
@@ -1245,8 +1246,12 @@ class Window(Component):
         # 3. 计数到达 3+ 时额外触发 TRIPLE_CLICK 并重置计数
         elif self._click_count >= 3:
             tri_data = MouseEvent(
-                x=mouse_data.x, y=mouse_data.y, button=button,
-                click_count=3, shift=mouse_data.shift, ctrl=mouse_data.ctrl
+                x=mouse_data.x,
+                y=mouse_data.y,
+                button=button,
+                click_count=3,
+                shift=mouse_data.shift,
+                ctrl=mouse_data.ctrl,
             )
             tri_event = MouseEventType(EventType.MOUSE_TRIPLE_CLICK, tri_data, source=self.hwnd)
             tri_event.target = target
@@ -1256,73 +1261,65 @@ class Window(Component):
     def handle_mouse_tracking(self, event, current_component):
         """
         处理鼠标移入/移出追踪（由平台层调用）
-        
+
         MOUSE_ENTER / MOUSE_LEAVE 事件同样遵循三阶段事件流：
         1. 捕获阶段：从 Window 向下传播到目标组件
         2. 目标阶段：触发目标组件的事件回调
         3. 冒泡阶段：从目标组件向上传播回 Window
-        
+
         Args:
             event: 鼠标事件对象
             current_component: 当前鼠标下的组件
-            
+
         Returns:
             bool: 如果事件被处理返回 True，否则返回 False
         """
         from ..platform.events import EventType, MouseEventType, MouseEvent
-        
-        if not hasattr(self, '_mouse_tracking'):
-            self._mouse_tracking = {
-                "last_component": None,
-                "hovered_component": None,
-                "initialized": False
-            }
-        
+
+        if not hasattr(self, "_mouse_tracking"):
+            self._mouse_tracking = {"last_component": None, "hovered_component": None, "initialized": False}
+
         tracking = self._mouse_tracking
         last_component = tracking["last_component"]
         hovered_component = tracking["hovered_component"]
         is_initialized = tracking.get("initialized", False)
-        
+
         if not is_initialized:
             tracking["last_component"] = current_component
             tracking["hovered_component"] = None
             tracking["initialized"] = True
             return False
-        
+
         if current_component != last_component:
             if last_component:
                 leave_event = MouseEventType(
-                    EventType.MOUSE_LEAVE,
-                    MouseEvent(x=event.mouse.x, y=event.mouse.y),
-                    source=None
+                    EventType.MOUSE_LEAVE, MouseEvent(x=event.mouse.x, y=event.mouse.y), source=None
                 )
                 leave_event.target = last_component
                 self._dispatch_event(leave_event, last_component)
-            
+
             if current_component:
                 enter_event = MouseEventType(
-                    EventType.MOUSE_ENTER,
-                    MouseEvent(x=event.mouse.x, y=event.mouse.y),
-                    source=None
+                    EventType.MOUSE_ENTER, MouseEvent(x=event.mouse.x, y=event.mouse.y), source=None
                 )
                 enter_event.target = current_component
                 self._dispatch_event(enter_event, current_component)
                 tracking["hovered_component"] = current_component
-            
+
             tracking["last_component"] = current_component
-        
+
         return True
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         """
         Window 布局方法
-        
+
         Window 作为根组件，其尺寸由操作系统决定（窗口大小）。
         这个方法主要用于：
         1. 确保 Window 的尺寸符合约束
         2. 为子组件创建约束并布局它们
         3. 返回 Window 的实际尺寸
-        
+
         注意：
         - Window 的 width/height 通常由窗口管理器设置
         - 在实际渲染时，_on_paint() 会直接调用子组件的 layout()
@@ -1332,17 +1329,12 @@ class Window(Component):
         # 这里只需要确保它符合约束
         self.width = min(self.width, constraints.max_width)
         self.height = min(self.height, constraints.max_height)
-        
+
         # 如果有子组件，为它们创建约束并布局
         if self._children:
             # 为子组件创建约束（使用 Window 的完整尺寸）
-            child_constraints = BoxConstraints(
-                min_width=0,
-                max_width=self.width,
-                min_height=0,
-                max_height=self.height
-            )
-            
+            child_constraints = BoxConstraints(min_width=0, max_width=self.width, min_height=0, max_height=self.height)
+
             # 布局所有直接子组件
             for child in self._children:
                 if child.visible:
@@ -1350,12 +1342,12 @@ class Window(Component):
                     child_w, child_h = child.layout(child_constraints)
                     # 设置子组件位置为 (0, 0)
                     child.set_bounds_internal(0, 0, child_w, child_h)
-        
+
         return (self.width, self.height)
-    
+
     def _notify_resize(self, old_width: int, old_height: int, new_width: int, new_height: int):
         """通知组件层窗口尺寸变化
-        
+
         当窗口尺寸发生变化时：
         1. 调用 Window 自身的 on_resize 回调
         2. 递归通知所有子组件（调用 on_window_resize 钩子）
@@ -1367,38 +1359,38 @@ class Window(Component):
                 self.on_resize(new_width, new_height, old_width, old_height)
             except Exception as e:
                 logger.error("[Window] on_resize callback error: %s", e)
-        
+
         # 2. 递归通知所有子组件
         def _notify_component(comp):
-            if hasattr(comp, 'on_window_resize') and callable(comp.on_window_resize):
+            if hasattr(comp, "on_window_resize") and callable(comp.on_window_resize):
                 try:
                     comp.on_window_resize(new_width, new_height, old_width, old_height)
                 except Exception as e:
                     logger.error("[Window] on_window_resize error in %s: %s", type(comp).__name__, e)
-            for child in getattr(comp, 'all_children', comp._children):
+            for child in getattr(comp, "all_children", comp._children):
                 _notify_component(child)
-        
+
         for child in self._children:
             _notify_component(child)
-        
+
         # 3. 更新 MediaQueryData
-        if hasattr(self, '_media_query_data') and self._media_query_data is not None:
+        if hasattr(self, "_media_query_data") and self._media_query_data is not None:
             self._media_query_data.update(new_width, new_height)
-    
+
     def _on_paint(self, hwnd):
         """
         绘制事件 - Flutter 风格帧调度 + 布局系统
-        
+
         帧阶段（参考 Flutter SchedulerBinding）：
         1. TRANSIENT  — 动画 ticker 更新（pre-frame）
         2. PERSISTENT — 布局 + 绘制（build/layout/paint）
         3. POST_FRAME — 帧后回调（测量、清理）
         """
-        
-        if getattr(self, '_painting', False):
+
+        if getattr(self, "_painting", False):
             return
         self._painting = True
-        
+
         try:
             frame_start = time.perf_counter()
             timings = {}
@@ -1415,48 +1407,48 @@ class Window(Component):
             self.scheduler.handle_begin_frame(delta)
             # 再执行 AnimationManager 的帧处理
             has_active_animations = False
-            if hasattr(self, 'animation_manager'):
+            if hasattr(self, "animation_manager"):
                 has_active_animations = self.animation_manager._process_frame(delta)
-            
+
             # ── PERSISTENT 阶段：布局 + 绘制 ──────────────────
             self.scheduler.set_persistent_phase()
-            
+
             t0 = time.perf_counter()
             client_rect = self.renderer.get_client_rect(hwnd)
             dpi_scale = self.wm.get_dpi_scale(hwnd) if self.wm else 1.0
-            current_scale = getattr(self, '_scale_factor', 1.0)
+            current_scale = getattr(self, "_scale_factor", 1.0)
             total_scale = dpi_scale * current_scale
-            
+
             logical_width = int(client_rect.width / total_scale)
             logical_height = int(client_rect.height / total_scale)
-            
-            size_changed = (self.width != logical_width or self.height != logical_height)
+
+            size_changed = self.width != logical_width or self.height != logical_height
             old_width, old_height = self.width, self.height
-            
+
             if size_changed:
                 self._skip_window_resize = True
                 self.width = logical_width
                 self.height = logical_height
                 self._skip_window_resize = False
-                
+
                 # ✅ 窗口尺寸变化，需要重新布局
                 self._needs_layout = True
-                
+
                 # ✅ 通知组件层窗口尺寸变化
                 self._notify_resize(old_width, old_height, logical_width, logical_height)
-            
-            timings['get_window_size'] = (time.perf_counter() - t0) * 1000
-            
+
+            timings["get_window_size"] = (time.perf_counter() - t0) * 1000
+
             t0 = time.perf_counter()
             context = self.renderer.begin_paint(hwnd)
-            timings['begin_paint'] = (time.perf_counter() - t0) * 1000
-            
+            timings["begin_paint"] = (time.perf_counter() - t0) * 1000
+
             try:
                 t0 = time.perf_counter()
                 bg_color_rgb = Color.from_hex(DesignTokens.colors.bg_white).to_rgb()
                 context.clear(Color.from_rgb(*bg_color_rgb))
-                timings['clear_background'] = (time.perf_counter() - t0) * 1000
-                
+                timings["clear_background"] = (time.perf_counter() - t0) * 1000
+
                 # ✅ 仅在布局脏标记为 True 时执行布局计算
                 # request_layout() 会设置 _needs_layout=True
                 # request_repaint() 仅触发重绘，不设置此标记
@@ -1465,42 +1457,41 @@ class Window(Component):
                     window_constraints = BoxConstraints.tight(self.width, self.height)
                     self.layout(window_constraints)
                     self._needs_layout = False
-                    timings['layout'] = (time.perf_counter() - t0) * 1000
-                    
+                    timings["layout"] = (time.perf_counter() - t0) * 1000
+
                     self.update_absolute_position()
                 else:
-                    timings['layout'] = 0.0
-                
+                    timings["layout"] = 0.0
+
                 t0 = time.perf_counter()
                 # Flutter Overlay 风格：渲染顺序 = 普通子组件 + OverlayStack 栈顺序
                 overlay_components = set(self.overlay_stack.get_render_list())
                 unregistered_children = [
-                    child for child in self._children
-                    if child.visible and child not in overlay_components
+                    child for child in self._children if child.visible and child not in overlay_components
                 ]
                 overlay_render_list = self.overlay_stack.get_render_list()
                 render_list = unregistered_children + overlay_render_list
-                
+
                 render_count = 0
                 render_times = {}
-                
+
                 for child in render_list:
                     if child.visible:
                         comp_type = type(child).__name__
                         comp_start = time.perf_counter()
                         child.render(context)
                         comp_time = (time.perf_counter() - comp_start) * 1000
-                        
+
                         if comp_type not in render_times:
-                            render_times[comp_type] = {'count': 0, 'total': 0.0}
-                        render_times[comp_type]['count'] += 1
-                        render_times[comp_type]['total'] += comp_time
-                        
+                            render_times[comp_type] = {"count": 0, "total": 0.0}
+                        render_times[comp_type]["count"] += 1
+                        render_times[comp_type]["total"] += comp_time
+
                         render_count += 1
-                
+
                 total_render_time = (time.perf_counter() - t0) * 1000
-                timings['render_components'] = total_render_time
-                timings['render_count'] = render_count
+                timings["render_components"] = total_render_time
+                timings["render_count"] = render_count
             except Exception as e:
                 logger.error("Render exception: %s", e, exc_info=True)
                 try:
@@ -1511,22 +1502,22 @@ class Window(Component):
             finally:
                 t0 = time.perf_counter()
                 self.renderer.end_paint(hwnd, context)
-                timings['end_paint'] = (time.perf_counter() - t0) * 1000
-            
+                timings["end_paint"] = (time.perf_counter() - t0) * 1000
+
             if has_active_animations:
                 if not self._frame_scheduled:
                     self._frame_scheduled = True
                     self.wm.schedule_repaint(hwnd)
             else:
                 self._frame_scheduled = False
-                if hasattr(self.wm, 'stop_animation_timer'):
+                if hasattr(self.wm, "stop_animation_timer"):
                     self.wm.stop_animation_timer(hwnd)
-            
+
             frame_total = (time.perf_counter() - frame_start) * 1000
-            timings['total'] = frame_total
+            timings["total"] = frame_total
             self._last_frame_render_time = frame_total
-            
-            if hasattr(self, 'perf_stats'):
+
+            if hasattr(self, "perf_stats"):
                 self.perf_stats.record_render_frame(frame_total, timings, render_times if render_count > 0 else None)
                 self.perf_stats.print_frame_report(timings, render_times if render_count > 0 else None)
 
@@ -1540,119 +1531,120 @@ class Window(Component):
             if self._pending_repaint:
                 self._pending_repaint = False
                 self.wm.invalidate_rect(self.hwnd)
-    
+
     def _on_timer(self, timer_id: int):
         """✅ 定时器事件处理 - 转发给组件自己处理"""
+
         # 递归查找并通知有定时器的组件
         def notify_components(comp):
             # 调用组件的 on_timer 方法
-            if hasattr(comp, 'on_timer'):
+            if hasattr(comp, "on_timer"):
                 comp.on_timer(timer_id)
-            
+
             # 递归处理子组件
-            for c in getattr(comp, 'children', []):
+            for c in getattr(comp, "children", []):
                 notify_components(c)
-            for c in getattr(comp, 'children_list', []):
+            for c in getattr(comp, "children_list", []):
                 notify_components(c)
-        
+
         for child in self._children:
             if child.visible:
                 notify_components(child)
-    
+
     def close(self):
         """
         关闭窗口并清理所有相关资源
-        
+
         此方法会执行以下操作：
         1. 触发组件卸载生命周期
         2. 清理动画、焦点等管理器
         3. 销毁窗口句柄
         4. 退出事件循环
         """
-        if not self.hwnd or not hasattr(self, 'wm'):
+        if not self.hwnd or not hasattr(self, "wm"):
             return
-        
+
         # ✅ 清理托盘图标
         if self._system:
             self._system.cleanup()
             self._system = None
-        
+
         # ✅ 触发组件卸载生命周期
         self.unmount()
-        
+
         # ✅ 清理动画管理器
-        if hasattr(self, 'animation_manager'):
+        if hasattr(self, "animation_manager"):
             self.animation_manager.cleanup()
-        
+
         # ✅ 清理焦点管理器
         self.focus_manager.cleanup()
-        
+
         # ✅ 清理定时器管理器
-        if hasattr(self, 'timer_manager'):
+        if hasattr(self, "timer_manager"):
             self.timer_manager.clear_all_timers()
-        
+
         # ✅ 清理性能统计
-        if hasattr(self, 'perf_stats'):
+        if hasattr(self, "perf_stats"):
             self.perf_stats.reset()
 
         # 清理浮层栈
-        if hasattr(self, 'overlay_stack'):
+        if hasattr(self, "overlay_stack"):
             self.overlay_stack.clear()
 
         # ✅ 清理双缓冲资源
         if self._renderer is not None and self.hwnd:
             self._renderer.cleanup(self.hwnd)
-        
+
         # ✅ 调用子组件的unmount方法
         for child in self._children:
-            if hasattr(child, 'unmount'):
+            if hasattr(child, "unmount"):
                 child.unmount()
-        
+
         # ✅ 关闭渲染器，释放全局资源
         if self._renderer is not None:
             self._renderer.shutdown()
-        
+
         # ✅ 销毁窗口
         try:
             self.wm.destroy_window(self.hwnd)
         except Exception as e:
             logger.error("[WINDOW CLOSE] Error destroying window: %s", e)
-        
+
         # ✅ 发送退出消息（必须在销毁窗口后，确保消息泵能收到）
         try:
             self.wm.post_quit_message(0)
         except Exception as e:
             logger.error("[WINDOW CLOSE] Error posting quit message: %s", e)
-        
+
         # ✅ 停止事件循环（在发送WM_QUIT之后）
-        if hasattr(self, 'event_loop'):
+        if hasattr(self, "event_loop"):
             self.event_loop.stop()
-        
+
         # ✅ 重置窗口状态
         self.hwnd = None
-    
+
     def _on_destroy(self):
         """销毁事件"""
         # ✅ 打印性能报告（如果启用了性能统计）
-        if hasattr(self, 'perf_stats'):
+        if hasattr(self, "perf_stats"):
             self.perf_stats.print_full_report()
-        
+
         # ✅ 清理动画管理器
-        if hasattr(self, 'animation_manager'):
+        if hasattr(self, "animation_manager"):
             self.animation_manager.cleanup()
-        
+
         # ✅ 清理焦点管理器
         self.focus_manager.cleanup()
-        
+
         # 清理双缓冲资源
         if self._renderer is not None and self.hwnd:
             self._renderer.cleanup(self.hwnd)
-        
+
         # ✅ 调用组件的unmount方法（会自动触发生命周期和清理资源）
         for child in self._children:
-            if hasattr(child, 'unmount'):
+            if hasattr(child, "unmount"):
                 child.unmount()
-        
+
         # ✅ 关闭渲染器，释放全局资源（通过统一接口）
         if self._renderer is not None:
             self._renderer.shutdown()
@@ -1691,13 +1683,11 @@ class Window(Component):
 
         # 同步窗口的内存图标到托盘（当 icon_path 为 None 但窗口有默认图标时）
         if not self.icon_path and Window._default_icon_data:
-            self._system.set_tray_icon(Window._default_icon_data,
-                                       Window._default_icon_size,
-                                       Window._default_icon_size)
+            self._system.set_tray_icon(Window._default_icon_data, Window._default_icon_size, Window._default_icon_size)
 
     def hide_to_tray(self):
         """隐藏窗口到系统托盘"""
-        if not self.hwnd or not hasattr(self, 'wm'):
+        if not self.hwnd or not hasattr(self, "wm"):
             return
 
         if not self._system:
@@ -1708,7 +1698,7 @@ class Window(Component):
 
     def show_from_tray(self):
         """从系统托盘恢复窗口"""
-        if not self.hwnd or not hasattr(self, 'wm'):
+        if not self.hwnd or not hasattr(self, "wm"):
             return
 
         self.wm.show_window(self.hwnd)
@@ -1719,9 +1709,9 @@ class Window(Component):
         """检查窗口是否隐藏在托盘中"""
         return self._hidden_to_tray
 
-    def show_notification(self, title: str, message: str,
-                          icon: NotificationIcon = NotificationIcon.NONE,
-                          timeout_ms: int = 10000):
+    def show_notification(
+        self, title: str, message: str, icon: NotificationIcon = NotificationIcon.NONE, timeout_ms: int = 10000
+    ):
         """显示系统通知
 
         Args:
@@ -1741,6 +1731,7 @@ class Window(Component):
         """获取自启动实例（懒初始化）"""
         if self._autostart is None:
             from ..platform import PlatformAutoStart
+
             self._autostart = PlatformAutoStart()
         return self._autostart
 

@@ -11,30 +11,34 @@ import bisect
 from functools import lru_cache
 
 # Emoji 序列中优先使用的字体（跨平台通用）
-EMOJI_CAPABLE_FONTS = frozenset({
-    "Segoe UI Emoji", "Segoe UI Symbol",
-    "Apple Color Emoji", "Noto Color Emoji",
-})
+EMOJI_CAPABLE_FONTS = frozenset(
+    {
+        "Segoe UI Emoji",
+        "Segoe UI Symbol",
+        "Apple Color Emoji",
+        "Noto Color Emoji",
+    }
+)
 
 
 def is_emoji_base(cp: int) -> bool:
     """判断码点是否为 emoji 基础字符（可能后跟变体选择符/ZWJ/肤色修饰符）"""
     return (
-        (0x1F600 <= cp <= 0x1F64F) or   # Emoticons
-        (0x1F300 <= cp <= 0x1F5FF) or   # Misc Symbols and Pictographs
-        (0x1F680 <= cp <= 0x1F6FF) or   # Transport and Map
-        (0x1F900 <= cp <= 0x1F9FF) or   # Supplemental Symbols and Pictographs
-        (0x1FA00 <= cp <= 0x1FA6F) or   # Chess Symbols
-        (0x1FA70 <= cp <= 0x1FAFF) or   # Symbols and Pictographs Extended-A
-        (0x2600 <= cp <= 0x26FF) or     # Misc Symbols
-        (0x2700 <= cp <= 0x27BF) or     # Dingbats
-        (0x1F1E6 <= cp <= 0x1F1FF) or   # Regional Indicators
-        (0x00A9 <= cp <= 0x00AE) or     # (c) (r)
-        (0x203C <= cp <= 0x3299) or     # other emoji range
-        (0x1F000 <= cp <= 0x1F02F) or   # Mahjong Tiles
-        (0x1F0A0 <= cp <= 0x1F0FF) or   # Playing Cards
-        (0x1F100 <= cp <= 0x1F1AD) or   # Enclosed Alphanumeric Supplement
-        (0x1FA80 <= cp <= 0x1FAFF)      # Symbols Extended-A
+        (0x1F600 <= cp <= 0x1F64F)  # Emoticons
+        or (0x1F300 <= cp <= 0x1F5FF)  # Misc Symbols and Pictographs
+        or (0x1F680 <= cp <= 0x1F6FF)  # Transport and Map
+        or (0x1F900 <= cp <= 0x1F9FF)  # Supplemental Symbols and Pictographs
+        or (0x1FA00 <= cp <= 0x1FA6F)  # Chess Symbols
+        or (0x1FA70 <= cp <= 0x1FAFF)  # Symbols and Pictographs Extended-A
+        or (0x2600 <= cp <= 0x26FF)  # Misc Symbols
+        or (0x2700 <= cp <= 0x27BF)  # Dingbats
+        or (0x1F1E6 <= cp <= 0x1F1FF)  # Regional Indicators
+        or (0x00A9 <= cp <= 0x00AE)  # (c) (r)
+        or (0x203C <= cp <= 0x3299)  # other emoji range
+        or (0x1F000 <= cp <= 0x1F02F)  # Mahjong Tiles
+        or (0x1F0A0 <= cp <= 0x1F0FF)  # Playing Cards
+        or (0x1F100 <= cp <= 0x1F1AD)  # Enclosed Alphanumeric Supplement
+        or (0x1FA80 <= cp <= 0x1FAFF)  # Symbols Extended-A
     )
 
 
@@ -62,23 +66,23 @@ def split_into_clusters(text: str) -> list:
         cp = ord(text[i])
 
         # 1. Keycap sequence: <digit/#/*> + FE0F? + 20E3
-        if (0x0030 <= cp <= 0x0039 or cp in (0x0023, 0x002A)):
+        if 0x0030 <= cp <= 0x0039 or cp in (0x0023, 0x002A):
             if i + 2 < n and ord(text[i + 2]) == 0x20E3:
-                clusters.append(('emoji', text[i:i + 3]))
+                clusters.append(("emoji", text[i : i + 3]))
                 i += 3
                 continue
             elif i + 1 < n and ord(text[i + 1]) == 0x20E3:
-                clusters.append(('emoji', text[i:i + 2]))
+                clusters.append(("emoji", text[i : i + 2]))
                 i += 2
                 continue
 
         # 2. Flag sequence: regional_indicator + regional_indicator
         if 0x1F1E6 <= cp <= 0x1F1FF:
             if i + 1 < n and 0x1F1E6 <= ord(text[i + 1]) <= 0x1F1FF:
-                clusters.append(('emoji', text[i:i + 2]))
+                clusters.append(("emoji", text[i : i + 2]))
                 i += 2
                 continue
-            clusters.append(('emoji', text[i]))
+            clusters.append(("emoji", text[i]))
             i += 1
             continue
 
@@ -109,23 +113,23 @@ def split_into_clusters(text: str) -> list:
                     while i < n and ord(text[i]) in (0xFE0F, 0xFE0E):
                         i += 1
 
-            clusters.append(('emoji', text[start:i]))
+            clusters.append(("emoji", text[start:i]))
             continue
 
         # 4. Regular char followed by FE0F (request emoji presentation)
         if i + 1 < n and ord(text[i + 1]) == 0xFE0F:
-            clusters.append(('emoji', text[i:i + 2]))
+            clusters.append(("emoji", text[i : i + 2]))
             i += 2
             continue
 
         # 5. Isolated variation selector / ZWJ / combining enclosing keycap
         if cp in (0xFE0F, 0xFE0E, 0x200D, 0x20E3):
-            clusters.append(('text', text[i]))
+            clusters.append(("text", text[i]))
             i += 1
             continue
 
         # 6. Regular character
-        clusters.append(('text', text[i]))
+        clusters.append(("text", text[i]))
         i += 1
 
     return clusters

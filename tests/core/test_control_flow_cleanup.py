@@ -84,11 +84,7 @@ def test_foreach_cleanup():
         created_items.append(c)
         return c
 
-    foreach_comp = ForEach(
-        each=items,
-        render=render_item,
-        key=lambda item: item
-    )
+    foreach_comp = ForEach(each=items, render=render_item, key=lambda item: item)
 
     foreach_comp.mount()
 

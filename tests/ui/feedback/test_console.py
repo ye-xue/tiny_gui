@@ -7,6 +7,7 @@ from tiny_gui.ui import Component
 
 # ==================== ConsoleLine ====================
 
+
 def test_console_line_defaults():
     line = ConsoleLine(text="hello")
     assert line.text == "hello"
@@ -17,13 +18,7 @@ def test_console_line_defaults():
 
 
 def test_console_line_custom():
-    line = ConsoleLine(
-        text="warning",
-        type=ComponentType.WARNING,
-        color="#E6A23C",
-        bold=True,
-        font_size=16
-    )
+    line = ConsoleLine(text="warning", type=ComponentType.WARNING, color="#E6A23C", bold=True, font_size=16)
     assert line.text == "warning"
     assert line.type == ComponentType.WARNING
     assert line.color == "#E6A23C"
@@ -62,6 +57,7 @@ def test_console_line_effective_font_bold():
 
 
 # ==================== Console ====================
+
 
 def test_console_defaults():
     c = Console()
@@ -109,6 +105,7 @@ def test_console_is_component():
 
 
 # ==================== Layout ====================
+
 
 def test_console_get_preferred_size():
     c = Console()
