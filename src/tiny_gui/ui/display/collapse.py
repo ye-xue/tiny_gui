@@ -241,6 +241,7 @@ class Collapse(Component):
         icon.parent = self
         icon.layout(BoxConstraints.tight(arrow_s, arrow_s))
         icon.set_bounds_internal(arrow_x, arrow_y, arrow_s, arrow_s)
+        icon.update_absolute_position()
         icon.render(context)
 
         divider_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()

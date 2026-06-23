@@ -307,13 +307,19 @@ class Menu(Component):
         return result
 
     def _get_item_height(self) -> float:
-        return 40
+        return 56
+
+    def _get_sub_item_height(self) -> float:
+        return 50
 
     def _get_total_height(self) -> float:
         if self._mode == MenuMode.HORIZONTAL:
             return self._get_item_height()
         visible = self._flatten_visible_items()
-        return len(visible) * self._get_item_height()
+        total = 0
+        for item, depth in visible:
+            total += self._get_sub_item_height() if depth > 0 else self._get_item_height()
+        return total
 
     def _find_item_by_key(self, items: List[MenuItem], key: str) -> Optional[MenuItem]:
         for item in items:
@@ -375,6 +381,17 @@ class Menu(Component):
                 context.restore()
                 path_obj.dispose()
 
+    def _find_item_at_y(self, local_y: float):
+        """根据 y 坐标查找对应的菜单项（考虑子项不同高度）"""
+        visible = self._flatten_visible_items()
+        y_offset = 0
+        for item, depth in visible:
+            item_h = self._get_sub_item_height() if depth > 0 else self._get_item_height()
+            if y_offset <= local_y < y_offset + item_h:
+                return item, depth
+            y_offset += item_h
+        return None, None
+
     def _handle_mouse_move(self, event):
         if not hasattr(event, 'mouse') or not event.mouse:
             return
@@ -389,13 +406,9 @@ class Menu(Component):
             if 0 <= idx < len(self._items) and not self._items[idx].disabled:
                 found = self._items[idx].key
         else:
-            visible = self._flatten_visible_items()
-            item_h = self._get_item_height()
-            idx = int(local_y / item_h)
-            if 0 <= idx < len(visible):
-                item, _ = visible[idx]
-                if not item.disabled:
-                    found = item.key
+            item, depth = self._find_item_at_y(local_y)
+            if item and not item.disabled:
+                found = item.key
 
         if found != self._hovered_key:
             self._hovered_key = found
@@ -429,25 +442,21 @@ class Menu(Component):
                             self._on_select(item.key)
                         self.request_repaint()
         else:
-            visible = self._flatten_visible_items()
-            item_h = self._get_item_height()
-            idx = int(local_y / item_h)
-            if 0 <= idx < len(visible):
-                item, depth = visible[idx]
-                if item.disabled:
-                    return
+            item, depth = self._find_item_at_y(local_y)
+            if not item or item.disabled:
+                return
 
-                if item.children and self._mode == MenuMode.INLINE:
-                    item.expanded = not item.expanded
-                    if self._on_open_change:
-                        self._on_open_change(item.key, item.expanded)
-                    self.request_layout()
-                    self.request_repaint()
-                else:
-                    self._active_key = item.key
-                    if self._on_select:
-                        self._on_select(item.key)
-                    self.request_repaint()
+            if item.children and self._mode == MenuMode.INLINE:
+                item.expanded = not item.expanded
+                if self._on_open_change:
+                    self._on_open_change(item.key, item.expanded)
+                self.request_layout()
+                self.request_repaint()
+            else:
+                self._active_key = item.key
+                if self._on_select:
+                    self._on_select(item.key)
+                self.request_repaint()
 
     def get_preferred_size(self) -> Tuple[float, float]:
         if self._mode == MenuMode.HORIZONTAL:
@@ -455,7 +464,7 @@ class Menu(Component):
         elif self._collapsed:
             return (self._collapsed_width, self._get_total_height())
         else:
-            return (220, self._get_total_height())
+            return (240, self._get_total_height())
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         pref_w, pref_h = self.get_preferred_size()
@@ -473,15 +482,21 @@ class Menu(Component):
         bg_rgb = Color.from_hex(DesignTokens.colors.bg_white).to_rgb()
         border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
         primary_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
+        sel_rgb = Color.from_hex(DesignTokens.colors.selection_bg).to_rgb()
+        sel_alpha = DesignTokens.colors.selection_bg_alpha
+        active_bg = Color(sel_rgb[0], sel_rgb[1], sel_rgb[2], sel_alpha)
+        hover_bg_rgb = Color.from_hex(DesignTokens.colors.info_bg).to_rgb()
+        item_radius = DesignTokens.border_radius.RADIUS_SM
 
         bg_rect = Rect(self.x, self.y, self.width, self.height)
         context.draw_rectangle(bg_rect, fill_color=Color.from_tuple(bg_rgb))
-        context.draw_line(self.x, self.y + self.height - 1, self.x + self.width, self.y + self.height - 1,
+        # Element Plus: horizontal menu has bottom border
+        context.draw_line(self.x, self.y + self.height, self.x + self.width, self.y + self.height,
                           Color.from_tuple(border_rgb), 1)
 
         item_w = self.width / max(len(self._items), 1)
         font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=400)
-        active_font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=700)
+        active_font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=500)
 
         for i, item in enumerate(self._items):
             ix = self.x + i * item_w
@@ -489,16 +504,32 @@ class Menu(Component):
             is_active = item.key == self._active_key
             is_hovered = item.key == self._hovered_key
 
+            # Element Plus: active item has rounded selection_bg background + 2px bottom border
             if is_active:
-                indicator_rect = Rect(ix, iy + self.height - 3, item_w, 3)
+                active_rect = Rect(ix + 2, iy + 2, item_w - 4, self.height - 4)
+                context.draw_rectangle(active_rect, fill_color=active_bg, radius=item_radius)
+                indicator_rect = Rect(ix, iy + self.height - 2, item_w, 2)
                 context.draw_rectangle(indicator_rect, fill_color=Color.from_tuple(primary_rgb))
 
+            # Element Plus: hover uses info_bg background with rounded corners
             if is_hovered and not is_active:
-                hover_rect = Rect(ix, iy, item_w, self.height)
-                context.draw_rectangle(hover_rect, fill_color=Color(primary_rgb[0], primary_rgb[1], primary_rgb[2], 10))
+                hover_rect = Rect(ix + 2, iy + 2, item_w - 4, self.height - 4)
+                context.draw_rectangle(hover_rect, fill_color=Color.from_tuple(hover_bg_rgb), radius=item_radius)
 
-            text_rgb = Color.from_hex(DesignTokens.colors.text_primary if not item.disabled else DesignTokens.colors.text_secondary).to_rgb()
-            color_obj = Color.from_tuple(text_rgb)
+            # Element Plus: disabled uses opacity 0.25
+            if item.disabled:
+                text_rgb = Color.from_hex(DesignTokens.colors.text_primary).to_rgb()
+                color_obj = Color(text_rgb[0], text_rgb[1], text_rgb[2], 64)
+            elif is_active:
+                text_rgb = primary_rgb
+                color_obj = Color.from_tuple(text_rgb)
+            elif is_hovered:
+                # Element Plus: hover text color = primary
+                text_rgb = primary_rgb
+                color_obj = Color.from_tuple(text_rgb)
+            else:
+                text_rgb = Color.from_hex(DesignTokens.colors.text_regular).to_rgb()
+                color_obj = Color.from_tuple(text_rgb)
 
             if item.icon:
                 icon_w = DesignTokens.typography.FONT_SIZE_BASE + 4
@@ -521,37 +552,56 @@ class Menu(Component):
         bg_rgb = Color.from_hex(DesignTokens.colors.bg_white).to_rgb()
         border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
         primary_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
+        sel_rgb = Color.from_hex(DesignTokens.colors.selection_bg).to_rgb()
+        sel_alpha = DesignTokens.colors.selection_bg_alpha
+        active_bg = Color(sel_rgb[0], sel_rgb[1], sel_rgb[2], sel_alpha)
+        hover_bg_rgb = Color.from_hex(DesignTokens.colors.info_bg).to_rgb()
+        item_radius = DesignTokens.border_radius.RADIUS_SM
 
         bg_rect = Rect(self.x, self.y, self.width, self.height)
         context.draw_rectangle(bg_rect, fill_color=Color.from_tuple(bg_rgb))
-        context.draw_line(self.x + self.width - 1, self.y, self.x + self.width - 1, self.y + self.height,
+        # Element Plus: vertical menu has right border
+        context.draw_line(self.x + self.width, self.y, self.x + self.width, self.y + self.height,
                           Color.from_tuple(border_rgb), 1)
 
         visible = self._flatten_visible_items()
-        item_h = self._get_item_height()
         font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=400)
-        active_font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=700)
+        active_font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=500)
 
+        y_offset = 0
         for i, (item, depth) in enumerate(visible):
-            iy = self.y + i * item_h
+            item_h = self._get_sub_item_height() if depth > 0 else self._get_item_height()
+            iy = self.y + y_offset
             is_active = item.key == self._active_key
             is_ancestor_active = not is_active and self._is_ancestor_of_active(item)
             is_hovered = item.key == self._hovered_key
 
+            # Element Plus: active uses selection_bg with alpha + rounded corners
             if is_active:
-                indicator_rect = Rect(self.x, iy, 3, item_h)
-                context.draw_rectangle(indicator_rect, fill_color=Color.from_tuple(primary_rgb))
+                active_rect = Rect(self.x + 4, iy + 2, self.width - 8, item_h - 4)
+                context.draw_rectangle(active_rect, fill_color=active_bg, radius=item_radius)
+
+            # Element Plus: hover uses info_bg + rounded corners
+            if is_hovered and not is_active and not item.disabled:
+                hover_rect = Rect(self.x + 4, iy + 2, self.width - 8, item_h - 4)
+                context.draw_rectangle(hover_rect, fill_color=Color.from_tuple(hover_bg_rgb), radius=item_radius)
+
+            # Element Plus: disabled uses opacity 0.25
+            if item.disabled:
+                text_rgb = Color.from_hex(DesignTokens.colors.text_primary).to_rgb()
+                color_obj = Color(text_rgb[0], text_rgb[1], text_rgb[2], 64)
+            elif is_active:
                 text_rgb = primary_rgb
+                color_obj = Color.from_tuple(text_rgb)
             elif is_ancestor_active:
                 text_rgb = primary_rgb
-            elif is_hovered:
-                hover_rect = Rect(self.x, iy, self.width, item_h)
-                context.draw_rectangle(hover_rect, fill_color=Color(primary_rgb[0], primary_rgb[1], primary_rgb[2], 10))
-                text_rgb = Color.from_hex(DesignTokens.colors.text_primary).to_rgb()
+                color_obj = Color.from_tuple(text_rgb)
             else:
-                text_rgb = Color.from_hex(DesignTokens.colors.text_primary if not item.disabled else DesignTokens.colors.text_secondary).to_rgb()
+                text_rgb = Color.from_hex(DesignTokens.colors.text_regular).to_rgb()
+                color_obj = Color.from_tuple(text_rgb)
 
-            indent = depth * 20 + 16
+            # Element Plus: base-level-padding=20, level-padding=20
+            indent = depth * 20 + 20
             if self._collapsed:
                 indent = (self._collapsed_width - 16) / 2
 
@@ -569,11 +619,11 @@ class Menu(Component):
                                        self.x + indent - 8,
                                        iy + (item_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
                                        16, DesignTokens.typography.FONT_SIZE_BASE,
-                                       use_font, Color.from_tuple(text_rgb))
+                                       use_font, color_obj)
             elif self._collapsed:
                 label_rect = Rect(self.x + indent - 4, iy + (item_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
                                   8, DesignTokens.typography.FONT_SIZE_BASE)
-                context.draw_text(item.label[0], label_rect, use_font, Color.from_tuple(text_rgb))
+                context.draw_text(item.label[0], label_rect, use_font, color_obj)
             else:
                 label_x = self.x + indent
                 if item.icon:
@@ -582,18 +632,18 @@ class Menu(Component):
                                            iy + (item_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
                                            DesignTokens.typography.FONT_SIZE_BASE + 4,
                                            DesignTokens.typography.FONT_SIZE_BASE,
-                                           use_font, Color.from_tuple(text_rgb))
+                                           use_font, color_obj)
                     label_x += DesignTokens.typography.FONT_SIZE_BASE + 8
                 elif depth > 0:
                     label_x += DesignTokens.typography.FONT_SIZE_BASE + 8
                 label_rect = Rect(label_x, iy + (item_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
                                   self.x + self.width - label_x - 20, DesignTokens.typography.FONT_SIZE_BASE)
-                context.draw_text(item.label, label_rect, use_font, Color.from_tuple(text_rgb))
+                context.draw_text(item.label, label_rect, use_font, color_obj)
 
                 if item.children and self._mode == MenuMode.INLINE:
                     arrow_s = 12
                     arrow_x = self.width - 20
-                    arrow_y = i * item_h + (item_h - arrow_s) / 2
+                    arrow_y = y_offset + (item_h - arrow_s) / 2
                     if item.expanded:
                         icon = Down(size=arrow_s, color=DesignTokens.colors.text_secondary)
                     else:
@@ -601,7 +651,10 @@ class Menu(Component):
                     icon.parent = self
                     icon.layout(BoxConstraints.tight(arrow_s, arrow_s))
                     icon.set_bounds_internal(arrow_x, arrow_y, arrow_s, arrow_s)
+                    icon.update_absolute_position()
                     icon.render(context)
+
+            y_offset += item_h
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()

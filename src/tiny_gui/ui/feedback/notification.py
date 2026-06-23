@@ -1,6 +1,13 @@
 """
 Notification 通知提醒框组件
 在页面右上角显示通知消息
+
+Element Plus 设计风格：
+- 左侧类型图标（success/warning/error/info）
+- 中间标题+内容区域
+- 右上角关闭按钮
+- 圆角卡片 + 轻阴影
+- 边框使用 border-lighter
 """
 
 import time
@@ -13,6 +20,7 @@ from ...platform.cursor import CursorType
 from ...theme import DesignTokens
 from ..enums import ComponentType, MessageType, NotificationPosition
 from ...core.animation import Animatable
+from ..display.icons import CheckCircle, CloseCircle, ExclamationCircle, InfoCircle
 
 
 class NotificationItem:
@@ -48,11 +56,12 @@ class Notification(Component, Animatable):
     通知提醒框组件
 
     特性：
-    - 支持多种类型（success/warning/error/info）
+    - 支持多种类型（success/warning/error/info/primary）
     - 支持自动关闭
     - 支持手动关闭
     - 支持堆叠显示
-    - 右上角定位
+    - 支持四个角落定位
+    - Element Plus 设计风格：左侧图标 + 中间内容 + 右上关闭
 
     用法：
         notif = Notification()
@@ -66,6 +75,24 @@ class Notification(Component, Animatable):
         MessageType.ERROR: DesignTokens.colors.danger,
         MessageType.INFO: DesignTokens.colors.primary,
     }
+
+    _TYPE_ICON_MAP = {
+        MessageType.SUCCESS: CheckCircle,
+        MessageType.WARNING: ExclamationCircle,
+        MessageType.ERROR: CloseCircle,
+        MessageType.INFO: InfoCircle,
+    }
+
+    # Element Plus notification variables
+    _ICON_SIZE = 24
+    _PADDING_TOP = 14
+    _PADDING_RIGHT = 26
+    _PADDING_BOTTOM = 14
+    _PADDING_LEFT = 13
+    _ITEM_WIDTH = 330
+    _CLOSE_SIZE = 16
+    _GROUP_MARGIN_LEFT = 13
+    _GROUP_MARGIN_RIGHT = 26
 
     def __init__(
         self,
@@ -190,9 +217,11 @@ class Notification(Component, Animatable):
         found = -1
         for i, item in enumerate(self._items):
             item_h = self._get_item_height(item)
-            close_x = self.width - 30
-            close_y = y_offset + 10
-            if close_x <= local_x <= close_x + 20 and close_y <= local_y <= close_y + 20:
+            # Element Plus: close button at top: 18px, right: 15px
+            close_cx = self.width - 15
+            close_cy = y_offset + 18
+            half = self._CLOSE_SIZE / 2
+            if close_cx - half <= local_x <= close_cx + half and close_cy - half <= local_y <= close_cy + half:
                 found = i
                 break
             y_offset += item_h + self._item_gap
@@ -214,14 +243,16 @@ class Notification(Component, Animatable):
             self._hovered_close = -1
 
     def _get_item_height(self, item: NotificationItem) -> float:
-        h = 16 + DesignTokens.typography.FONT_SIZE_BASE + 8
+        # Element Plus: padding 14px top/bottom, icon size 24px
+        # Title line height = icon size (24px)
+        # Content margin-top 6px, line-height 24px
+        h = self._PADDING_TOP + self._ICON_SIZE + self._PADDING_BOTTOM
         if item.message:
-            h += DesignTokens.typography.FONT_SIZE_SM + 8
-        h += 16
+            h += 6 + 24  # content margin-top + line-height
         return h
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        w = 320
+        w = self._ITEM_WIDTH
         total_h = 0
         for i, item in enumerate(self._items):
             total_h += self._get_item_height(item)
@@ -247,46 +278,69 @@ class Notification(Component, Animatable):
         item_h = self._get_item_height(item)
         item_y = self.y + y_offset
 
-        shadow_color = Color.from_rgba(0, 0, 0, 15)
-        shadow_rect = Rect(self.x + 2, item_y + 2, self.width, item_h)
+        # Element Plus: shadow 0 2px 4px rgba(0,0,0,0.12)
+        shadow_color = Color(0, 0, 0, 31)
+        shadow_rect = Rect(self.x + 1, item_y + 2, self.width, item_h)
         context.draw_rectangle(shadow_rect, fill_color=shadow_color, radius=DesignTokens.border_radius.RADIUS_MD)
 
+        # Element Plus: bg-overlay, border-lighter, radius 8px
         bg_rgb = Color.from_hex(DesignTokens.colors.bg_white).to_rgb()
-        msg_type = self.convert_enum(item.type, MessageType)
-        color_hex = self._TYPE_COLOR_MAP.get(msg_type, DesignTokens.colors.primary)
-        color_rgb = Color.from_hex(color_hex).to_rgb()
+        border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
         item_rect = Rect(self.x, item_y, self.width, item_h)
         context.draw_rectangle(
             item_rect,
             fill_color=Color.from_tuple(bg_rgb),
-            border_color=Color.from_tuple(color_rgb),
+            border_color=Color.from_tuple(border_rgb),
             border_width=1,
             radius=DesignTokens.border_radius.RADIUS_MD,
         )
-        indicator_rect = Rect(self.x, item_y, 4, item_h)
-        context.draw_rectangle(indicator_rect, fill_color=Color.from_tuple(color_rgb),
-                               radius=2)
 
-        font_title = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=700)
+        # Element Plus: type icon on the left
+        msg_type = self.convert_enum(item.type, MessageType)
+        color_hex = self._TYPE_COLOR_MAP.get(msg_type, DesignTokens.colors.primary)
+        icon_class = self._TYPE_ICON_MAP.get(msg_type, InfoCircle)
+        icon_size = self._ICON_SIZE
+        icon_x = self._PADDING_LEFT
+        icon_y_center = y_offset + self._PADDING_TOP + icon_size / 2
+        icon = icon_class(size=icon_size, color=color_hex)
+        icon.parent = self
+        icon.layout(BoxConstraints.tight(icon_size, icon_size))
+        icon.set_bounds_internal(icon_x, icon_y_center - icon_size / 2, icon_size, icon_size)
+        icon.update_absolute_position()
+        icon.render(context)
+
+        # Element Plus: title and content group
+        group_x = self._PADDING_LEFT + icon_size + self._GROUP_MARGIN_LEFT
+        group_right = self._PADDING_RIGHT + self._CLOSE_SIZE
+        group_w = self.width - group_x - group_right
+
+        # Title: font-weight bold, font-size 16px, color text-primary
+        font_title = Font(size=DesignTokens.typography.FONT_SIZE_MD, weight=700)
         title_rgb = Color.from_hex(DesignTokens.colors.text_primary).to_rgb()
-        title_rect = Rect(self.x + 16, item_y + 14, self.width - 50, DesignTokens.typography.FONT_SIZE_BASE)
+        title_rect = Rect(self.x + group_x, item_y + self._PADDING_TOP,
+                          group_w, self._ICON_SIZE)
         context.draw_text(item.title, title_rect, font_title, Color.from_tuple(title_rgb))
 
+        # Content: font-size 14px, color text-regular, margin-top 6px
         if item.message:
-            font_msg = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=400)
+            font_msg = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=400)
             msg_rgb = Color.from_hex(DesignTokens.colors.text_regular).to_rgb()
-            msg_rect = Rect(self.x + 16, item_y + 14 + DesignTokens.typography.FONT_SIZE_BASE + 4,
-                            self.width - 32, DesignTokens.typography.FONT_SIZE_SM)
+            msg_y = item_y + self._PADDING_TOP + self._ICON_SIZE + 6
+            msg_rect = Rect(self.x + group_x, msg_y,
+                            group_w, 24)
             context.draw_text(item.message, msg_rect, font_msg, Color.from_tuple(msg_rgb))
 
-        close_x = self.x + self.width - 20
-        close_y = item_y + 20
-        close_color = Color.from_hex(DesignTokens.colors.text_secondary)
+        # Element Plus: close button at top: 18px, right: 15px
+        close_cx = self.x + self.width - 15
+        close_cy = item_y + 18
+        # Element Plus: close color = text-placeholder, hover = text-secondary
         if close_hovered:
-            close_color = Color.from_tuple(title_rgb)
-        s = 4
-        context.draw_line(close_x - s, close_y - s, close_x + s, close_y + s, close_color, 1.5)
-        context.draw_line(close_x + s, close_y - s, close_x - s, close_y + s, close_color, 1.5)
+            close_color = Color.from_hex(DesignTokens.colors.text_secondary)
+        else:
+            close_color = Color.from_hex(DesignTokens.colors.text_placeholder)
+        s = 5
+        context.draw_line(close_cx - s, close_cy - s, close_cx + s, close_cy + s, close_color, 1.5)
+        context.draw_line(close_cx + s, close_cy - s, close_cx - s, close_cy + s, close_color, 1.5)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()
