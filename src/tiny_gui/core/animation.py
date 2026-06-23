@@ -29,10 +29,9 @@
 """
 
 import time
-import logging
 from typing import List, Optional, Callable, Any
 
-logger = logging.getLogger('tiny_gui')
+from .logger import logger
 
 
 class AnimationFrame:

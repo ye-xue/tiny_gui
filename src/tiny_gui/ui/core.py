@@ -5,14 +5,12 @@ UI组件核心
 
 from typing import List, Optional, Tuple, Callable, Any, Dict, Union, Sequence
 from contextlib import contextmanager
-import logging
 
 from ..platform.rendering import IGraphicsContext
 from ..core import Rect, Color, Font
 from ..platform.events import Event, EventType
 from ..platform.cursor import CursorType
-
-logger = logging.getLogger('tiny_gui')
+from ..core.logger import logger
 
 
 # ── 线程局部窗口上下文 ────────────────────────────────────

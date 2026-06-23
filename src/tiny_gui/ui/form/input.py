@@ -3,7 +3,6 @@ Input 输入框组件
 支持多种类型(text/password/textarea)，支持中文输入法，支持主题参数自定义
 """
 
-import logging
 from typing import Callable, Any, Optional, Tuple, Union
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext
@@ -19,8 +18,7 @@ from ...platform.text_utils import (
 from ...theme import DesignTokens
 from ..enums import InputType
 from ...core.animation import AnimationController
-
-logger = logging.getLogger('tiny_gui')
+from ...core.logger import logger
 
 
 class Input(Component):

@@ -11,7 +11,6 @@ Windows 系统服务实现
 """
 
 import ctypes
-import logging
 import os
 import sys
 from ctypes import wintypes, windll, byref, Structure, c_int, c_uint, c_void_p, \
@@ -20,8 +19,7 @@ from ctypes import wintypes, windll, byref, Structure, c_int, c_uint, c_void_p, 
 from typing import Callable, List, Optional
 
 from .system import ISystem, TrayMenuItem, NotificationIcon, ActivationReason
-
-logger = logging.getLogger('tiny_gui')
+from ..core.logger import logger
 
 # ==================== Windows API 常量 ====================
 

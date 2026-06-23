@@ -32,11 +32,10 @@ SolidJS 风格的响应式数据系统
     cleanup = create_effect(lambda: print(f"Count: {count()}"))
 """
 
-import logging
 from typing import Any, Callable, List, Optional, Generic, TypeVar, Set, Tuple, Union
 from contextlib import contextmanager
 
-logger = logging.getLogger('tiny_gui')
+from .logger import logger
 
 T = TypeVar('T')
 

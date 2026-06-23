@@ -11,15 +11,13 @@ _VirtualScrollContainer 虚拟滚动容器基类
 - find_component_at 中 scrollbar 优先检查
 """
 
-import logging
 from typing import Optional, Tuple, Union
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext
 from ...platform.events import EventType
 from ..enums import ScrollPhysics, ScrollbarMode
 from .scrollbar import Scrollbar
-
-logger = logging.getLogger('tiny_gui')
+from ...core.logger import logger
 
 
 class _VirtualScrollContainer(Component):

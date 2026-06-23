@@ -2,7 +2,6 @@
 Button 组件 - 基于设计令牌系统
 """
 
-import logging
 from typing import List, Optional, Tuple, Callable, Any, Union
 import math
 from ..core import Component, BoxConstraints
@@ -12,8 +11,7 @@ from ...platform.events import Event, EventType
 from ...platform.cursor import CursorType
 from ...theme import DesignTokens
 from ..enums import ComponentType
-
-logger = logging.getLogger('tiny_gui')
+from ...core.logger import logger
 
 
 class Button(Component):

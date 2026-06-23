@@ -7,9 +7,8 @@ FocusManager - 统一的焦点管理器
 """
 
 from typing import Optional, Set
-import logging
 
-logger = logging.getLogger('tiny_gui')
+from .logger import logger
 
 
 class FocusManager:

@@ -2,7 +2,6 @@
 Text 组件
 """
 
-import logging
 from typing import List, Optional, Tuple, Callable, Any, Union
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext
@@ -11,8 +10,7 @@ from ...platform.events import Event, EventType
 from ...platform.text_utils import get_cluster_boundaries, snap_to_cluster_boundary
 from ...theme import DesignTokens
 from ..enums import ComponentType
-
-logger = logging.getLogger('tiny_gui')
+from ...core.logger import logger
 
 
 class Text(Component):

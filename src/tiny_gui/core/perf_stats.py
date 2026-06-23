@@ -1,6 +1,4 @@
-import logging
-
-logger = logging.getLogger('tiny_gui')
+from .logger import logger
 """
 性能统计工具 - 收集和分析各阶段的性能数据
 """

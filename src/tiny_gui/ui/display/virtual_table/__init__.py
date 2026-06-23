@@ -18,7 +18,6 @@ VirtualTable 虚拟滚动数据表格组件包
 设计参考: https://visactor.com/vtable
 """
 
-import logging
 from typing import Optional, Callable, List, Tuple, Union, Any, Dict, Set
 
 from ...core import Component, BoxConstraints
@@ -34,8 +33,7 @@ from ...enums import (
 )
 from ...layouts._virtual_scroll_container import _VirtualScrollContainer
 from ...layouts.scrollbar import Scrollbar
-
-logger = logging.getLogger('tiny_gui')
+from ....core.logger import logger
 
 
 # ===== TableColumn =====

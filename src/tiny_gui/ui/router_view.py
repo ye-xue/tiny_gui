@@ -5,13 +5,11 @@
 组件无需在构造函数中接收 router 参数，可通过 self.get_router() 按需获取。
 """
 
-import logging
 from typing import Any, Optional, Tuple
 from ..core import Router, RouteRecord
+from ..core.logger import logger
 from .core import Component, BoxConstraints
 from .layouts import Column
-
-logger = logging.getLogger('tiny_gui')
 
 
 class RouterView(Component):

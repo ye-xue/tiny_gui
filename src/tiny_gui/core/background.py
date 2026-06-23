@@ -1,10 +1,8 @@
-import logging
 import threading
 from typing import Callable, Optional, Any, TypeVar
 
 from .event_loop import EventLoop, TaskPriority
-
-logger = logging.getLogger('tiny_gui')
+from .logger import logger
 
 T = TypeVar('T')
 

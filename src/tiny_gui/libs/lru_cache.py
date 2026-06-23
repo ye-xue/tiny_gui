@@ -1,7 +1,7 @@
 from collections import OrderedDict
 from typing import Optional, Callable, TypeVar, Generic
 
-from ..logger import logger
+from ..core.logger import logger
 
 K = TypeVar('K')
 V = TypeVar('V')

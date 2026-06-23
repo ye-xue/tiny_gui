@@ -1,6 +1,4 @@
-import logging
-
-logger = logging.getLogger('tiny_gui')
+from .logger import logger
 """
 定时器管理器 - 跨平台实现
 

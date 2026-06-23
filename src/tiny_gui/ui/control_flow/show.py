@@ -6,6 +6,7 @@ Show 条件渲染组件
 from typing import List
 import copy
 from ..core import Component, BoxConstraints
+from ...core.logger import logger
 
 
 class Show(Component):
@@ -82,8 +83,7 @@ class Show(Component):
             try:
                 child = copy.deepcopy(template)
             except Exception:
-                import logging
-                logging.getLogger('tiny_gui').warning("[Show] 组件 deepcopy 失败，回退到共享同一实例（可能导致状态冲突）", exc_info=True)
+                logger.warning("[Show] 组件 deepcopy 失败，回退到共享同一实例（可能导致状态冲突）", exc_info=True)
                 child = template
 
             child.parent = self

@@ -8,15 +8,13 @@ Windows平台窗口管理器实现
 import ctypes
 import os
 import queue
-import logging
 import sys
 from ctypes import wintypes, windll, byref, Structure, c_int, c_uint, c_void_p, CFUNCTYPE, cast, c_wchar_p, POINTER, c_ushort, c_ulong, c_ubyte, c_long, sizeof, addressof
 from typing import Any, Callable, List, Optional
 
 from .windowing import IWindowManager
 from ..core import Rect
-
-logger = logging.getLogger('tiny_gui')
+from ..core.logger import logger
 from .events import Event, MouseEventType, KeyEventType, WindowEventType, PaintEvent, MouseEvent, KeyEvent, WindowEvent, EventType, ImePurpose
 from .cursor import CursorType
 

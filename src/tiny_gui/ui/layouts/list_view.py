@@ -3,14 +3,12 @@ ListView 布局组件 - 基于设计令牌系统
 普通列表布局，所有子组件都会被创建和布局
 """
 
-import logging
 from typing import List, Optional, Tuple, Union, Callable
 from ..core import Component, BoxConstraints
 from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
 from ..enums import ScrollDirection, ScrollPhysics, ScrollbarMode
-
-logger = logging.getLogger('tiny_gui')
+from ...core.logger import logger
 
 
 class ScrollController:

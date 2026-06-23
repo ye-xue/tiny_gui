@@ -22,11 +22,10 @@
     scheduler.handle_end_frame()          # → POST_FRAME 阶段
 """
 
-import logging
 from enum import IntEnum
 from typing import Callable, List
 
-logger = logging.getLogger('tiny_gui')
+from .logger import logger
 
 
 class SchedulerPhase(IntEnum):

@@ -8,14 +8,12 @@ Windows 开机自启动实现
 - macOS:   ~/Library/LaunchAgents/*.plist
 """
 
-import logging
 import os
 import sys
 from typing import Optional
 
 from .autostart import IAutoStart
-
-logger = logging.getLogger('tiny_gui')
+from ..core.logger import logger
 
 # 注册表路径
 _RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"

@@ -29,6 +29,7 @@
 - [Enum 使用规范](#enum-使用规范)
 - [响应式组件内部实现规范](#响应式组件内部实现规范)
 - [测试原则](#测试原则)
+- [日志使用规范](#日志使用规范)
 
 ---
 
@@ -1854,5 +1855,83 @@ python -m pytest
 1. **依赖隔离**：`uv run` 自动使用 `uv.lock` 锁定的依赖版本，避免全局环境差异
 2. **可复现性**：确保所有开发者在相同依赖下运行测试，消除"我这里能跑"的问题
 3. **一致性**：与 CI/CD 环境保持一致，CI 中也应使用 `uv run pytest`
+
+---
+
+## 日志使用规范
+
+### 必须使用统一 logger，禁止 print
+
+**核心原则：所有日志输出必须通过 `tiny_gui.core.logger` 提供的统一 `logger` 实例，禁止使用 `print`、`logging.getLogger(__name__)` 或自建日志器。**
+
+- **统一导入**：从 `core.logger` 导入 `logger`，导入路径根据当前模块层级使用正确的相对导入
+- **禁止 `print`**：调试输出、错误提示、运行时信息一律走 `logger`
+- **禁止自建 logger**：不得调用 `logging.getLogger()`、`logging.basicConfig()` 自行配置日志器
+- **禁止 `logging.warning/info/error` 等模块级函数**：这些会使用 root logger，绕过框架统一配置
+
+### 导入路径
+
+根据当前模块在 `src/tiny_gui/` 下的层级，使用对应的相对导入：
+
+| 模块位置 | 导入语句 |
+|:---|:---|
+| `core/*.py` | `from .logger import logger` |
+| `platform/*.py` | `from ..core.logger import logger` |
+| `theme/*.py` | `from ..core.logger import logger` |
+| `libs/*.py` | `from ..core.logger import logger` |
+| `ui/*.py` | `from ..core.logger import logger` |
+| `ui/display/*.py` | `from ...core.logger import logger` |
+| `ui/layouts/*.py` | `from ...core.logger import logger` |
+| `ui/feedback/*.py` | `from ...core.logger import logger` |
+| `ui/form/*.py` | `from ...core.logger import logger` |
+| `ui/control_flow/*.py` | `from ...core.logger import logger` |
+| `ui/navigation/*.py` | `from ...core.logger import logger` |
+| `ui/display/virtual_table/*.py` | `from ....core.logger import logger` |
+
+### 使用示例
+
+```python
+# ✅ 正确：导入统一 logger
+from ..core.logger import logger
+
+class Button(Component):
+    def on_click(self):
+        logger.info("Button clicked")
+        try:
+            self._do_something()
+        except ValueError as e:
+            logger.warning("Invalid value: %s", e)
+        except Exception as e:
+            logger.exception("Unexpected error in Button")  # 自动带堆栈
+
+# ❌ 错误：使用 print
+def on_click(self):
+    print("Button clicked")
+
+# ❌ 错误：自建 logger
+import logging
+logger = logging.getLogger(__name__)
+
+# ❌ 错误：使用模块级 logging 函数
+import logging
+logging.warning("something happened")
+```
+
+### 日志级别使用约定
+
+| 级别 | 适用场景 |
+|:---|:---|
+| `logger.debug` | 详细调试信息，仅开发时关心 |
+| `logger.info` | 关键流程节点，正常运行时可选关注 |
+| `logger.warning` | 可恢复的异常情况、降级行为、不推荐用法 |
+| `logger.error` | 影响功能的错误，但程序继续运行 |
+| `logger.exception` | 捕获异常时记录（自动附带堆栈），在 `except` 块中使用 |
+
+### 原因
+
+1. **统一配置**：`core/logger.py` 统一配置 handler、格式、级别，避免各模块自行配置导致输出混乱
+2. **可控性**：通过修改 `core/logger.py` 一处即可调整全局日志级别和输出目标
+3. **一致性**：所有日志输出格式统一 `[tiny_gui] LEVEL: message`，便于排查问题
+4. **可定位**：`print` 输出无法按级别过滤，无法关闭，无法定位来源模块
 
 ---

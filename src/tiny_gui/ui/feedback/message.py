@@ -5,13 +5,11 @@ Message - 消息提示组件
 每个消息可独立设置销毁时间和关闭按钮
 """
 
-import logging
 from typing import Optional, List, Union
 from ..core import Component, BoxConstraints
 from ...theme import DesignTokens
 from ..enums import MessageType, MessagePosition
-
-logger = logging.getLogger('tiny_gui')
+from ...core.logger import logger
 from ..display.icons import InfoCircle, CheckCircle, ExclamationCircle, CloseCircle, Close
 
 

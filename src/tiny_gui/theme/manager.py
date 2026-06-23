@@ -1,6 +1,4 @@
-import logging
-
-logger = logging.getLogger('tiny_gui')
+from ..core.logger import logger
 """
 主题管理系统 - Theme Manager
 支持多主题切换、自定义主题和深色模式

@@ -28,12 +28,10 @@ Actions   — 组件，提供 action 名称到回调的映射，支持沿组件�
     )
 """
 
-import logging
 from typing import Dict, Optional, Callable, Union
 from ..platform.events import EventType, KeyEventType, MouseEventType
 from .core import Component, BoxConstraints
-
-logger = logging.getLogger('tiny_gui')
+from ..core.logger import logger
 
 # 支持的鼠标按钮
 _MOUSE_BUTTONS = {"left", "right", "middle", "back", "forward"}

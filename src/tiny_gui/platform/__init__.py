@@ -15,9 +15,8 @@
 
 import os
 import sys
-import logging
 
-logger = logging.getLogger('tiny_gui')
+from ..core.logger import logger
 
 from .windowing import IWindowManager
 from .system import ISystem, TrayMenuItem, NotificationIcon, ActivationReason

@@ -1,6 +1,4 @@
-import logging
-
-logger = logging.getLogger('tiny_gui')
+from .logger import logger
 """
 路由系统 - 页面导航管理
 

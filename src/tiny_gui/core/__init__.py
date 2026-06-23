@@ -22,6 +22,7 @@ from .animation import (
 )
 from .scheduler import SchedulerBinding, SchedulerPhase
 from .perf_stats import PerfStats, get_perf_stats
+from .logger import logger
 from .background import run_in_background, BackgroundTask
 
 __all__ = [
@@ -104,6 +105,9 @@ __all__ = [
     'PerfStats',        # 性能统计数据收集器
     'get_perf_stats',   # 获取全局性能统计实例
     
+    # ✅ 日志
+    'logger',            # 统一日志实例
+
     # ✅ 后台任务
     'run_in_background', # 在后台线程执行耗时函数，结果回主线程
     'BackgroundTask',    # 后台任务句柄（取消/状态查询）

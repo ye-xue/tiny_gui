@@ -21,7 +21,6 @@ import math
 import struct
 import sys
 import time
-import logging
 from typing import Optional, Tuple, List, Literal, Final
 from ctypes import (
     wintypes, windll, byref, Structure, c_float, c_int, c_void_p,
@@ -30,7 +29,7 @@ from ctypes import (
     create_unicode_buffer
 )
 
-logger = logging.getLogger('tiny_gui')
+from ..core.logger import logger
 
 from .rendering import IRenderer, IGraphicsContext, Path
 from ..core import Rect, Color, Font, DEFAULT_FALLBACK_FAMILIES

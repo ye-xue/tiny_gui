@@ -11,7 +11,6 @@ UI组件系统（已重构）
 # Window 组件保留在此文件中，因为它与窗口管理紧密相关
 import sys
 import time
-import logging
 from typing import List, Optional, Tuple, Callable, Any
 from .core import Component, BoxConstraints
 from ..platform import PlatformRenderer, PlatformWindowManager
@@ -22,8 +21,7 @@ from ..platform.system import TrayMenuItem, NotificationIcon
 from ..theme import DesignTokens
 from ..core import OverlayStack, FocusManager
 from ..core.scheduler import SchedulerBinding, SchedulerPhase
-
-logger = logging.getLogger('tiny_gui')
+from ..core.logger import logger
 
 
 class Window(Component):

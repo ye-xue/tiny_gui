@@ -1,6 +1,4 @@
-import logging
-
-logger = logging.getLogger('tiny_gui')
+from .logger import logger
 """
 事件循环管理器 - 核心架构组件
 
