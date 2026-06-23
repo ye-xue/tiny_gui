@@ -1,5 +1,5 @@
 """
-Windows 系统托盘实现
+Windows 系统服务实现
 参考 Qt QSystemTrayIconSys 的设计：
 
 1. 创建隐藏消息窗口接收托盘事件
@@ -19,7 +19,7 @@ from ctypes import wintypes, windll, byref, Structure, c_int, c_uint, c_void_p, 
     create_unicode_buffer, memset, cast
 from typing import Callable, List, Optional
 
-from .system_tray import ISystemTray, TrayMenuItem, NotificationIcon, ActivationReason
+from .system import ISystem, TrayMenuItem, NotificationIcon, ActivationReason
 
 logger = logging.getLogger('tiny_gui')
 
@@ -88,6 +88,21 @@ IMAGE_ICON = 1
 
 # ChangeWindowMessageFilter
 MSGFLT_ALLOW = 1
+
+# MessageBox 标志
+MB_OK = 0x00000000
+MB_YESNO = 0x00000004
+MB_OKCANCEL = 0x00000001
+MB_YESNOCANCEL = 0x00000003
+MB_ICONERROR = 0x00000010
+MB_ICONWARNING = 0x00000030
+MB_ICONINFORMATION = 0x00000040
+MB_SETFOREGROUND = 0x00010000
+MB_TOPMOST = 0x00040000
+IDOK = 1
+IDYES = 6
+IDCANCEL = 2
+IDNO = 7
 
 # ==================== DLL ====================
 
@@ -218,8 +233,8 @@ def create_icon_from_bgra(data: bytes, width: int, height: int):
 WNDPROC = CFUNCTYPE(c_long, wintypes.HWND, c_uint, wintypes.WPARAM, wintypes.LPARAM)
 
 
-class WindowsSystemTray(ISystemTray):
-    """Windows 系统托盘实现
+class WindowsSystem(ISystem):
+    """Windows 系统服务实现
 
     参考 Qt 的 QSystemTrayIconSys 设计：
     - 创建隐藏窗口接收托盘回调消息
@@ -261,12 +276,12 @@ class WindowsSystemTray(ISystemTray):
         self._notify_icon_size = ctypes.sizeof(NOTIFYICONDATAW)
 
         # 注册 TaskbarCreated 消息（只需一次）
-        if not WindowsSystemTray._MYWM_TASKBARCREATED:
-            WindowsSystemTray._MYWM_TASKBARCREATED = user32.RegisterWindowMessageW("TaskbarCreated")
+        if not WindowsSystem._MYWM_TASKBARCREATED:
+            WindowsSystem._MYWM_TASKBARCREATED = user32.RegisterWindowMessageW("TaskbarCreated")
 
-    # ==================== ISystemTray 接口实现 ====================
+    # ==================== ISystem 接口实现 ====================
 
-    def show(self):
+    def show_tray(self):
         if self._visible:
             return
         self._create_message_window()
@@ -274,17 +289,17 @@ class WindowsSystemTray(ISystemTray):
         self._add_icon()
         self._visible = True
 
-    def hide(self):
+    def hide_tray(self):
         if not self._visible:
             return
         self._delete_icon()
         self._destroy_menu()
         self._visible = False
 
-    def is_visible(self) -> bool:
+    def is_tray_visible(self) -> bool:
         return self._visible
 
-    def set_icon(self, icon, width: int = 0, height: int = 0):
+    def set_tray_icon(self, icon, width: int = 0, height: int = 0):
         """设置托盘图标（统一接口）
 
         Args:
@@ -327,12 +342,12 @@ class WindowsSystemTray(ISystemTray):
         else:
             logger.warning("Unsupported icon type: %s", type(icon))
 
-    def set_tooltip(self, tooltip: str):
+    def set_tray_tooltip(self, tooltip: str):
         self._tooltip = tooltip
         if self._visible:
             self._modify_icon()
 
-    def set_menu_items(self, items: List[TrayMenuItem]):
+    def set_tray_menu(self, items: List[TrayMenuItem]):
         self._menu_items = items
         self._destroy_menu()
 
@@ -358,12 +373,24 @@ class WindowsSystemTray(ISystemTray):
 
         shell32.Shell_NotifyIconW(NIM_MODIFY, byref(tnd))
 
-    def is_available(self) -> bool:
+    def show_confirm(self, title: str, message: str,
+                     icon: NotificationIcon = NotificationIcon.NONE) -> bool:
+        """显示确认对话框（Windows MessageBoxW）"""
+        flags = MB_YESNO | MB_SETFOREGROUND | MB_TOPMOST
+        flags |= self._messagebox_icon_flag(icon)
+
+        result = user32.MessageBoxW(
+            self._hwnd if self._hwnd else 0,
+            message, title, flags
+        )
+        return result == IDYES
+
+    def is_tray_available(self) -> bool:
         # Windows 始终支持系统托盘
         return True
 
     def cleanup(self):
-        self.hide()
+        self.hide_tray()
         if self._hwnd:
             user32.DestroyWindow(self._hwnd)
             self._hwnd = None
@@ -712,3 +739,14 @@ class WindowsSystemTray(ISystemTray):
             NotificationIcon.CRITICAL: NIIF_ERROR,
         }
         return mapping.get(icon, NIIF_NONE)
+
+    @staticmethod
+    def _messagebox_icon_flag(icon: NotificationIcon) -> int:
+        """将 NotificationIcon 转换为 Windows MB_ICON* 标志"""
+        mapping = {
+            NotificationIcon.NONE: 0,
+            NotificationIcon.INFORMATION: MB_ICONINFORMATION,
+            NotificationIcon.WARNING: MB_ICONWARNING,
+            NotificationIcon.CRITICAL: MB_ICONERROR,
+        }
+        return mapping.get(icon, 0)

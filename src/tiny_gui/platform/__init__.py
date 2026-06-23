@@ -20,7 +20,7 @@ import logging
 logger = logging.getLogger('tiny_gui')
 
 from .windowing import IWindowManager
-from .system_tray import ISystemTray, TrayMenuItem, NotificationIcon, ActivationReason
+from .system import ISystem, TrayMenuItem, NotificationIcon, ActivationReason
 from .autostart import IAutoStart
 from .rendering import IRenderer, IGraphicsContext
 from .events import (
@@ -99,11 +99,11 @@ class _LazyRenderer:
 
 if sys.platform == 'win32':
     from .windows_window_manager import WindowsWindowManager
-    from .windows_system_tray import WindowsSystemTray
+    from .windows_system import WindowsSystem
     from .windows_autostart import WindowsAutoStart
 
     PlatformWindowManager = WindowsWindowManager
-    PlatformSystemTray = WindowsSystemTray
+    PlatformSystem = WindowsSystem
     PlatformAutoStart = WindowsAutoStart
     PlatformRenderer = _LazyRenderer
 else:
@@ -111,7 +111,7 @@ else:
 
 __all__ = [
     'IWindowManager',
-    'ISystemTray', 'TrayMenuItem', 'NotificationIcon', 'ActivationReason',
+    'ISystem', 'TrayMenuItem', 'NotificationIcon', 'ActivationReason',
     'IAutoStart',
     'IRenderer', 'IGraphicsContext',
 
@@ -122,7 +122,7 @@ __all__ = [
     'PaintEvent', 'CustomEvent',
 
     'PlatformWindowManager',
-    'PlatformSystemTray',
+    'PlatformSystem',
     'PlatformAutoStart',
     'PlatformRenderer',
 

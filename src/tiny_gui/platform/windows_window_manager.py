@@ -1306,7 +1306,7 @@ class WindowsWindowManager(IWindowManager):
     def _set_icon_from_data(self, window_handle: Any, data: bytes,
                                     width: int, height: int) -> bool:
         """从 BGRA 像素数据设置窗口图标"""
-        from .windows_system_tray import create_icon_from_bgra
+        from .windows_system import create_icon_from_bgra
 
         h_icon = create_icon_from_bgra(data, width, height)
         if not h_icon:

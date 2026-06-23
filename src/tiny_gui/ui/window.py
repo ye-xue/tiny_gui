@@ -18,7 +18,7 @@ from ..platform import PlatformRenderer, PlatformWindowManager
 from ..platform.rendering import IGraphicsContext
 from ..core import Rect, Color, Font
 from ..platform.events import Event, EventType
-from ..platform.system_tray import TrayMenuItem, NotificationIcon
+from ..platform.system import TrayMenuItem, NotificationIcon
 from ..theme import DesignTokens
 from ..core import OverlayStack, FocusManager
 from ..core.scheduler import SchedulerBinding, SchedulerPhase
@@ -180,7 +180,7 @@ class Window(Component):
         self._run_to_tray = run_to_tray           # 关闭时隐藏到托盘
         self._tray_menu_items = tray_menu_items    # 自定义托盘菜单
         self._start_minimized = start_minimized    # 启动时最小化到托盘
-        self._system_tray = None                   # 托盘实例（懒初始化）
+        self._system = None                   # 托盘实例（懒初始化）
         self._hidden_to_tray = False               # 是否已隐藏到托盘
         self._autostart = None                     # 自启动实例（懒初始化）
         
@@ -379,7 +379,7 @@ class Window(Component):
 
         # ✅ 托盘模式：启动时初始化托盘图标（在 on_ready 之前，确保 set_icon 能同步托盘）
         if self._run_to_tray:
-            self._init_system_tray()
+            self._init_system()
 
         # ✅ 调用 on_ready 回调（窗口和托盘已创建，可设置图标等）
         if self._on_ready:
@@ -616,8 +616,8 @@ class Window(Component):
                 self.icon_path = None
 
             # 同步更新托盘图标
-            if self._system_tray:
-                self._system_tray.set_icon(icon, width, height)
+            if self._system:
+                self._system.set_tray_icon(icon, width, height)
 
         return result
     
@@ -1575,9 +1575,9 @@ class Window(Component):
             return
         
         # ✅ 清理托盘图标
-        if self._system_tray:
-            self._system_tray.cleanup()
-            self._system_tray = None
+        if self._system:
+            self._system.cleanup()
+            self._system = None
         
         # ✅ 触发组件卸载生命周期
         self.unmount()
@@ -1660,21 +1660,21 @@ class Window(Component):
             self._renderer.shutdown()
 
         # ✅ 清理系统托盘图标
-        if self._system_tray:
-            self._system_tray.hide()
-            self._system_tray.cleanup()
-            self._system_tray = None
+        if self._system:
+            self._system.hide_tray()
+            self._system.cleanup()
+            self._system = None
 
         self.wm.post_quit_message(0)
 
     # ==================== 托盘功能 ====================
 
-    def _init_system_tray(self):
+    def _init_system(self):
         """初始化系统托盘图标（懒初始化）"""
-        if self._system_tray:
+        if self._system:
             return
 
-        from ..platform import PlatformSystemTray
+        from ..platform import PlatformSystem
 
         # 构建默认菜单
         menu_items = self._tray_menu_items or [
@@ -1683,17 +1683,17 @@ class Window(Component):
             TrayMenuItem(text="退出", callback=self.close),
         ]
 
-        self._system_tray = PlatformSystemTray(
+        self._system = PlatformSystem(
             tooltip=self.title,
             icon_path=self.icon_path,
             on_double_click=self.show_from_tray,
             menu_items=menu_items,
         )
-        self._system_tray.show()
+        self._system.show_tray()
 
         # 同步窗口的内存图标到托盘（当 icon_path 为 None 但窗口有默认图标时）
         if not self.icon_path and Window._default_icon_data:
-            self._system_tray.set_icon(Window._default_icon_data,
+            self._system.set_tray_icon(Window._default_icon_data,
                                        Window._default_icon_size,
                                        Window._default_icon_size)
 
@@ -1702,8 +1702,8 @@ class Window(Component):
         if not self.hwnd or not hasattr(self, 'wm'):
             return
 
-        if not self._system_tray:
-            self._init_system_tray()
+        if not self._system:
+            self._init_system()
 
         self.wm.hide_window(self.hwnd)
         self._hidden_to_tray = True
@@ -1732,10 +1732,10 @@ class Window(Component):
             icon: 通知图标类型
             timeout_ms: 显示时长（毫秒）
         """
-        if not self._system_tray:
-            self._init_system_tray()
+        if not self._system:
+            self._init_system()
 
-        self._system_tray.show_notification(title, message, icon, timeout_ms)
+        self._system.show_notification(title, message, icon, timeout_ms)
 
     # ==================== 自启动功能 ====================
 

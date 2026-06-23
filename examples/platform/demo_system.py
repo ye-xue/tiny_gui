@@ -18,7 +18,7 @@
 import struct
 import sys
 from tiny_gui import Window, Column, Row, Text, Button, create_signal
-from tiny_gui.platform.system_tray import TrayMenuItem, NotificationIcon
+from tiny_gui.platform.system import TrayMenuItem, NotificationIcon
 
 
 # ---- 状态信号 ----
@@ -158,6 +158,19 @@ def demo_system_tray():
     )
     set_icon_status_text("图标: 默认 (白底蓝L)")
 
+    # ---- 确认对话框 ----
+    def show_confirm_info():
+        result = win._system.show_confirm("确认操作", "这是一个信息确认框，是否继续？", NotificationIcon.INFORMATION)
+        set_tray_status_text(f"确认框结果: {'确认' if result else '取消'}")
+
+    def show_confirm_warning():
+        result = win._system.show_confirm("警告", "此操作有风险，是否继续？", NotificationIcon.WARNING)
+        set_tray_status_text(f"确认框结果: {'确认' if result else '取消'}")
+
+    def show_confirm_error():
+        result = win._system.show_confirm("严重错误", "数据可能丢失，是否继续？", NotificationIcon.CRITICAL)
+        set_tray_status_text(f"确认框结果: {'确认' if result else '取消'}")
+
     # ---- 更新自启动状态 ----
     def update_autostart_status():
         enabled = win.is_autostart_enabled()
@@ -242,8 +255,8 @@ def demo_system_tray():
             TrayMenuItem(separator=True),
             TrayMenuItem(text="退出", callback=win.close),
         ]
-        if win._system_tray:
-            win._system_tray.set_menu_items(menu_items)
+        if win._system:
+            win._system.set_tray_menu(menu_items)
 
     # ---- 构建界面 ----
     tray_section = Column(
@@ -297,6 +310,23 @@ def demo_system_tray():
         padding=16,
     )
 
+    confirm_section = Column(
+        children=[
+            Text("确认对话框", font_size=18, bold=True),
+            Text(tray_status_text, font_size=13),
+            Row(
+                children=[
+                    Button(text="信息确认", on_click=show_confirm_info),
+                    Button(text="警告确认", on_click=show_confirm_warning),
+                    Button(text="错误确认", on_click=show_confirm_error),
+                ],
+                spacing=8,
+            ),
+        ],
+        spacing=8,
+        padding=16,
+    )
+
     autostart_section = Column(
         children=[
             Text("开机自启动", font_size=18, bold=True),
@@ -332,6 +362,7 @@ def demo_system_tray():
             tray_section,
             icon_section,
             notification_section,
+            confirm_section,
             autostart_section,
             help_section,
         ],
@@ -346,13 +377,13 @@ def demo_system_tray():
     update_tray_status()
 
     # ---- 覆盖默认托盘菜单初始化，使用自定义菜单 ----
-    original_init = win._init_system_tray
+    original_init = win._init_system
 
     def custom_init_tray():
         original_init()
         update_tray_menu()
 
-    win._init_system_tray = custom_init_tray
+    win._init_system = custom_init_tray
 
     win.run()
 
