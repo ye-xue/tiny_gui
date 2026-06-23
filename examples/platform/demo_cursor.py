@@ -30,7 +30,6 @@ def main():
     btn_enabled = Button(
         text="[OK] 启用按钮（悬停显示手型）",
         type="primary",
-        height=40,
         enabled=True,
         on_click=toggle_button
     )
@@ -38,20 +37,17 @@ def main():
     btn_disabled = Button(
         text="[X] 禁用按钮（悬停显示禁止）",
         type="primary",
-        height=40,
         enabled=False
     )
 
     btn_toggle = Button(
         text="[!] 切换按钮状态",
         type="warning",
-        height=40,
         on_click=toggle_button
     )
 
     text_input = Input(
         placeholder="在这里输入文本（悬停显示 I型光标）",
-        height=40
     )
 
     ui = Column(
