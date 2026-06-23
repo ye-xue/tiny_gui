@@ -3,13 +3,12 @@ Progress 进度条组件
 操作进度反馈，支持线性和环形两种模式
 """
 
-import math
-from typing import Optional, Callable, Tuple, Union
-from ..core import Component, BoxConstraints
+from typing import Optional, Tuple
+
+from ...core import Color, Font, Rect
 from ...platform.rendering import IGraphicsContext
-from ...core import Rect, Color, Font
 from ...theme import DesignTokens
-from ..enums import ComponentType
+from ..core import BoxConstraints, Component
 
 
 class Progress(Component):

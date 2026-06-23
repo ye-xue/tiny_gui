@@ -14,7 +14,7 @@ def test_priority_ordering():
     loop.post_event(lambda: execution_order.append("HIGH"), TaskPriority.HIGH)
     loop.post_event(lambda: execution_order.append("IDLE"), TaskPriority.IDLE)
 
-    count = loop.process_events()
+    loop.process_events()
 
     expected_order = ["IMMEDIATE", "HIGH", "NORMAL", "LOW", "IDLE"]
     assert execution_order == expected_order, f"期望 {expected_order}, 实际 {execution_order}"
@@ -30,7 +30,7 @@ def test_fifo_within_same_priority():
     loop.post_event(lambda: execution_order.append(3), TaskPriority.NORMAL)
     loop.post_event(lambda: execution_order.append(4), TaskPriority.NORMAL)
 
-    count = loop.process_events()
+    loop.process_events()
 
     expected_order = [1, 2, 3, 4]
     assert execution_order == expected_order, f"期望 {expected_order}, 实际 {execution_order}"
@@ -47,7 +47,7 @@ def test_mixed_priority_and_fifo():
     loop.post_event(lambda: execution_order.append("H2"), TaskPriority.HIGH)
     loop.post_event(lambda: execution_order.append("I1"), TaskPriority.IMMEDIATE)
 
-    count = loop.process_events()
+    loop.process_events()
 
     expected_order = ["I1", "H1", "H2", "N1", "N2"]
     assert execution_order == expected_order, f"期望 {expected_order}, 实际 {execution_order}"
@@ -62,7 +62,7 @@ def test_default_priority():
     loop.post_event(lambda: execution_order.append("high"), TaskPriority.HIGH)
     loop.post_event(lambda: execution_order.append("low"), TaskPriority.LOW)
 
-    count = loop.process_events()
+    loop.process_events()
 
     expected_order = ["high", "default", "low"]
     assert execution_order == expected_order, f"期望 {expected_order}, 实际 {execution_order}"

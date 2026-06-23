@@ -4,14 +4,15 @@ DatePicker 日期选择器组件
 """
 
 import calendar
-from typing import Optional, Callable, Tuple, Union
-from ..core import Component, BoxConstraints
-from ...platform.rendering import IGraphicsContext
-from ...core import Rect, Color, Font
-from ...platform.events import Event, EventType
-from ...platform.cursor import CursorType
-from ...theme import DesignTokens
 import datetime
+from typing import Callable, Tuple
+
+from ...core import Color, Font, Rect
+from ...platform.cursor import CursorType
+from ...platform.events import EventType
+from ...platform.rendering import IGraphicsContext
+from ...theme import DesignTokens
+from ..core import BoxConstraints, Component
 
 
 class _DatePickerOverlay(Component):
@@ -408,7 +409,7 @@ class DatePicker(Component):
 
         primary_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
         text_rgb = Color.from_hex(DesignTokens.colors.text_primary).to_rgb()
-        other_rgb = Color.from_hex(DesignTokens.colors.text_secondary).to_rgb()
+        Color.from_hex(DesignTokens.colors.text_secondary).to_rgb()
         hover_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
 
         for row_i, week in enumerate(weeks):

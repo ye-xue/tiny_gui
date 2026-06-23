@@ -8,9 +8,10 @@ Flexible: 子组件可以在分配的空间内保持自身尺寸
 Expanded: 子组件必须填满分配的空间（Flexible + fit='fill'）
 """
 
-from typing import Optional, Tuple, Union
-from ..core import Component, BoxConstraints
+from typing import Tuple, Union
+
 from ...platform.rendering import IGraphicsContext
+from ..core import BoxConstraints, Component
 from ..enums import FlexFit
 
 

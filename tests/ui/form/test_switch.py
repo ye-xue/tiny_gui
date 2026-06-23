@@ -1,4 +1,4 @@
-from tiny_gui.ui import Component, BoxConstraints, Switch
+from tiny_gui.ui import BoxConstraints, Switch
 
 
 class TestSwitch:

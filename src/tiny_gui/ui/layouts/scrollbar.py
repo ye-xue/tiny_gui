@@ -4,12 +4,13 @@
 """
 
 import time
-from typing import Optional, Callable, Union
-from ..core import Component, BoxConstraints
+from typing import Callable, Optional, Union
+
+from ...core import Color, Rect
 from ...platform.rendering import IGraphicsContext
-from ...core import Rect, Color, Font
 from ...theme import DesignTokens
-from ..enums import ScrollDirection, ScrollbarMode
+from ..core import BoxConstraints, Component
+from ..enums import ScrollbarMode, ScrollDirection
 
 
 class Scrollbar(Component):

@@ -1,8 +1,8 @@
 """测试 Text 文本组件"""
 
 from unittest.mock import MagicMock
-import pytest
-from tiny_gui.ui import Component, BoxConstraints
+
+from tiny_gui.ui import BoxConstraints
 from tiny_gui.ui.display.text import Text
 from tiny_gui.ui.enums import ComponentType
 

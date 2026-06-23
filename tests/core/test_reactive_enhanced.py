@@ -2,7 +2,7 @@
 验证 create_signal, create_computed, create_effect 等功能
 """
 
-from tiny_gui.core import create_signal, create_computed, create_effect
+from tiny_gui.core import create_computed, create_effect, create_signal
 
 
 def test_signal_basic():

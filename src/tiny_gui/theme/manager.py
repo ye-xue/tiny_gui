@@ -1,5 +1,3 @@
-from ..core.logger import logger
-
 """
 主题管理系统 - Theme Manager
 支持多主题切换、自定义主题和深色模式
@@ -10,8 +8,10 @@ from ..core.logger import logger
 - 自定义主题（Custom Theme）
 """
 
-from typing import Dict, Optional, Callable, List
-from .tokens import DesignTokens, ColorTokens
+from typing import Callable, Dict, List, Optional
+
+from ..core.logger import logger
+from .tokens import ColorTokens
 
 
 class Theme:

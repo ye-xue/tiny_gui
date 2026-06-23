@@ -4,14 +4,15 @@ Transfer 穿梭框组件
 """
 
 from dataclasses import dataclass
-from typing import Optional, Callable, List, Tuple, Union, Any
-from ..core import Component, BoxConstraints
-from ...platform.rendering import IGraphicsContext
-from ...core import Rect, Color, Font
-from ...platform.events import Event, EventType
+from typing import Callable, List, Tuple
+
+from ...core import Color, Font, Rect
 from ...platform.cursor import CursorType
+from ...platform.events import EventType
+from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
-from ..display.icons import Right, Left
+from ..core import BoxConstraints, Component
+from ..display.icons import Left, Right
 
 
 @dataclass
@@ -228,7 +229,7 @@ class Transfer(Component):
         btn_w = 28
         btn_h = 28
         btn_cx = gap_center_x
-        btn_left = btn_cx - btn_w / 2
+        btn_cx - btn_w / 2
 
         btn_y_top = self.height / 2 - 32
         btn_y_bot = btn_y_top + 36
@@ -509,7 +510,7 @@ class Transfer(Component):
         btn_h = 28
 
         primary_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
-        border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
+        Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
         disabled_bg_rgb = Color.from_hex(DesignTokens.colors.bg_page).to_rgb()
 
         has_left = len(self._left_checked) > 0 and self.enabled

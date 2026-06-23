@@ -4,11 +4,12 @@
 
 import math
 from typing import Optional, Tuple
-from ..core import Component, BoxConstraints
-from ...platform.rendering import IGraphicsContext
-from ...core import Rect, Color, Font
+
+from ...core import Color, Rect
 from ...platform.events import EventType
+from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
+from ..core import BoxConstraints, Component
 from ._loading_base import _LoadingHitTestMixin
 
 

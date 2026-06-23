@@ -4,9 +4,13 @@
 """
 
 from abc import ABC, abstractmethod
-from typing import Any, List, Optional, Callable
+from typing import TYPE_CHECKING, Any, Callable, List, Optional
+
 from ..core import Rect
 from .events import ImePurpose
+
+if TYPE_CHECKING:
+    from .cursor import CursorType
 
 
 class IWindowManager(ABC):

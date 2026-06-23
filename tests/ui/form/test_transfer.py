@@ -1,4 +1,4 @@
-from tiny_gui.ui import Component, BoxConstraints, Transfer
+from tiny_gui.ui import BoxConstraints, Transfer
 from tiny_gui.ui.form.transfer import TransferItem
 
 

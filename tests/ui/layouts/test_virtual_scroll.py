@@ -3,14 +3,12 @@
 """
 
 from tiny_gui.ui import (
-    Component,
     BoxConstraints,
-    Text,
-    ScrollDirection,
+    Component,
     ScrollbarMode,
     ScrollPhysics,
+    VirtualTable,
 )
-from tiny_gui.ui import VirtualTable
 from tiny_gui.ui.display.virtual_table import TableColumn
 
 

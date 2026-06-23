@@ -16,16 +16,16 @@ Column 垂直布局组件独立测试
 """
 
 from tiny_gui.ui import (
-    Component,
     BoxConstraints,
     Column,
-    Flexible,
-    Expanded,
-    Spacer,
-    MainAxisAlignment,
+    Component,
     CrossAxisAlignment,
-    MainAxisSize,
+    Expanded,
     FlexFit,
+    Flexible,
+    MainAxisAlignment,
+    MainAxisSize,
+    Spacer,
 )
 
 

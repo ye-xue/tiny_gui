@@ -3,13 +3,13 @@ Timeline 时间线组件
 按时间顺序展示事件流
 """
 
-from typing import Optional, Callable, List, Tuple, Union
-from ..core import Component, BoxConstraints
+from typing import List, Tuple, Union
+
+from ...core import Color, Font, Rect
 from ...platform.rendering import IGraphicsContext
-from ...core import Rect, Color, Font
 from ...theme import DesignTokens
+from ..core import BoxConstraints, Component
 from ..enums import ComponentType
-from ..core import Component
 
 
 class TimelineItem:
@@ -130,7 +130,7 @@ class Timeline(Component):
         font_content = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=400)
         font_time = Font(size=DesignTokens.typography.FONT_SIZE_XS, weight=400)
 
-        primary_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
+        Color.from_hex(DesignTokens.colors.primary).to_rgb()
         border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
         title_rgb = Color.from_hex(DesignTokens.colors.text_primary).to_rgb()
         content_rgb = Color.from_hex(DesignTokens.colors.text_regular).to_rgb()

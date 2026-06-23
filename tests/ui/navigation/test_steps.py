@@ -1,6 +1,6 @@
-from tiny_gui.ui import Component, BoxConstraints, Steps
-from tiny_gui.ui.navigation.steps import StepItem
+from tiny_gui.ui import BoxConstraints, Steps
 from tiny_gui.ui.enums import StepsDirection
+from tiny_gui.ui.navigation.steps import StepItem
 
 
 class TestStepItem:

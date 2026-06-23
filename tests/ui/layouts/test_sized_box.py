@@ -13,7 +13,7 @@ SizedBox 固定尺寸容器独立测试
 9. 约束边界条件
 """
 
-from tiny_gui.ui import Component, BoxConstraints, SizedBox
+from tiny_gui.ui import BoxConstraints, Component, SizedBox
 
 
 class _FixedChild(Component):

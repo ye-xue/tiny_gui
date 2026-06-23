@@ -5,12 +5,13 @@ Message - 消息提示组件
 每个消息可独立设置销毁时间和关闭按钮
 """
 
-from typing import Optional, List, Union
-from ..core import Component, BoxConstraints
-from ...theme import DesignTokens
-from ..enums import MessageType, MessagePosition
+from typing import List, Optional, Union
+
 from ...core.logger import logger
-from ..display.icons import InfoCircle, CheckCircle, ExclamationCircle, CloseCircle, Close
+from ...theme import DesignTokens
+from ..core import BoxConstraints, Component
+from ..display.icons import CheckCircle, Close, CloseCircle, ExclamationCircle, InfoCircle
+from ..enums import MessagePosition, MessageType
 
 
 class Message(Component):
@@ -466,7 +467,7 @@ class Message(Component):
         if not self.active_messages:
             return
 
-        from ...core import Rect, Color
+        from ...core import Color, Rect
 
         border_radius = DesignTokens.border_radius.RADIUS_MESSAGE
 

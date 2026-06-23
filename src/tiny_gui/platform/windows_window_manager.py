@@ -10,42 +10,42 @@ import os
 import queue
 import sys
 from ctypes import (
-    wintypes,
-    windll,
-    byref,
-    Structure,
-    c_int,
-    c_uint,
-    c_void_p,
     CFUNCTYPE,
-    cast,
-    c_wchar_p,
     POINTER,
-    c_ushort,
-    c_ulong,
-    c_ubyte,
-    c_long,
-    sizeof,
+    Structure,
     addressof,
+    byref,
+    c_int,
+    c_long,
+    c_ubyte,
+    c_uint,
+    c_ulong,
+    c_ushort,
+    c_void_p,
+    c_wchar_p,
+    cast,
+    sizeof,
+    windll,
+    wintypes,
 )
 from typing import Any, Callable, List, Optional
 
-from .windowing import IWindowManager
 from ..core import Rect
 from ..core.logger import logger
+from .cursor import CursorType
 from .events import (
     Event,
-    MouseEventType,
-    KeyEventType,
-    WindowEventType,
-    PaintEvent,
-    MouseEvent,
-    KeyEvent,
-    WindowEvent,
     EventType,
     ImePurpose,
+    KeyEvent,
+    KeyEventType,
+    MouseEvent,
+    MouseEventType,
+    PaintEvent,
+    WindowEvent,
+    WindowEventType,
 )
-from .cursor import CursorType
+from .windowing import IWindowManager
 
 
 class OPENFILENAMEW(Structure):
@@ -592,7 +592,8 @@ class WindowsWindowManager(IWindowManager):
 
     def _apply_ime_position_sync(self, hwnd):
         """同步设置 IME 组合窗口和候选窗口位置，参考 Qt 方案"""
-        from ctypes.wintypes import POINT, RECT as WIN_RECT
+        from ctypes.wintypes import POINT
+        from ctypes.wintypes import RECT as WIN_RECT
 
         cached = self._ime_cursor_cache.get(hwnd)
         if not cached:
@@ -1026,7 +1027,6 @@ class WindowsWindowManager(IWindowManager):
             visible: True 显示标题栏，False 隐藏标题栏
         """
         # 窗口样式常量
-        WS_OVERLAPPED = 0x00000000
         WS_CAPTION = 0x00C00000
         WS_THICKFRAME = 0x00040000
         WS_SYSMENU = 0x00080000
@@ -1148,12 +1148,8 @@ class WindowsWindowManager(IWindowManager):
         if window_handle in self._size_constraints:
             del self._size_constraints[window_handle]
             logger.debug(
-                "Window size constraints set for window %s: min=%sx%s, max=%sx%s",
+                "Window size constraints cleared for window %s",
                 window_handle,
-                min_width,
-                min_height,
-                max_width,
-                max_height,
             )
 
     def focus_window(self, window_handle: Any):
@@ -1635,7 +1631,6 @@ class WindowsWindowManager(IWindowManager):
                    - message_pump: 消息泵函数，返回 bool 表示是否继续运行
                    - wake_func: 唤醒函数，用于唤醒阻塞的 GetMessageW
         """
-        wm = self  # 捕获self引用
 
         # ✅ 创建一个隐藏的窗口用于接收唤醒消息
         # 当需要唤醒时，向这个窗口发送一个自定义消息
@@ -1749,9 +1744,6 @@ class WindowsWindowManager(IWindowManager):
         Returns:
             是否成功
         """
-        import ctypes
-        from ctypes import c_wchar_p, c_size_t, c_void_p, c_int
-
         if not text:
             return False
 
@@ -1826,9 +1818,6 @@ class WindowsWindowManager(IWindowManager):
         Returns:
             剪贴板中的文本，失败返回空字符串
         """
-        import ctypes
-        from ctypes import c_wchar_p, c_size_t, c_void_p
-
         # 打开剪贴板
         if not user32.OpenClipboard(None):
             logger.error("Failed to open clipboard for reading")
@@ -2202,8 +2191,6 @@ class WindowsWindowManager(IWindowManager):
 
         # WM_KEYDOWN = 0x0100
         elif msg == 0x0100:
-            key_code = wparam
-
             # 检测 Shift 和 Ctrl 键状态
             shift_pressed = (windll.user32.GetKeyState(0x10) & 0x8000) != 0  # VK_SHIFT
             ctrl_pressed = (windll.user32.GetKeyState(0x11) & 0x8000) != 0  # VK_CONTROL
@@ -2231,7 +2218,7 @@ class WindowsWindowManager(IWindowManager):
 
                 if result > 0:
                     char = buf.value
-            except Exception as e:
+            except Exception:
                 # 如果转换失败，char 保持为 None
                 pass
 
@@ -2367,8 +2354,6 @@ class WindowsWindowManager(IWindowManager):
         elif msg == 0x010F:
             GCS_COMPSTR = 0x0008  # 组合中字符串
             GCS_RESULTSTR = 0x0800  # 最终结果字符串
-
-            import ctypes
 
             # 先检查 IME 是否被禁用
             if not self._ime_allowed.get(hwnd, True):

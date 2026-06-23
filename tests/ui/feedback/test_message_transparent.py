@@ -3,9 +3,9 @@
 """
 
 from tiny_gui.ui import Window
-from tiny_gui.ui.layouts import Column, Row, SizedBox
 from tiny_gui.ui.display import Button, Text
 from tiny_gui.ui.feedback import Message
+from tiny_gui.ui.layouts import Column, Row, SizedBox
 
 
 def test_message_transparent_container():

@@ -14,10 +14,10 @@
 以下每个测试对应修复中的一个关键环节，确保该环节不会退化。
 """
 
-from tiny_gui import create_signal, create_computed
+from tiny_gui import create_computed, create_signal
+from tiny_gui.ui import Column
 from tiny_gui.ui.control_flow import Show
 from tiny_gui.ui.display.text import Text
-from tiny_gui.ui import Column
 
 
 def test_show_reactive_prop_updates_after_hide_show_cycle():

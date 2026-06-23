@@ -3,9 +3,8 @@
 验证 batch 批量更新、untrack 取消追踪、循环依赖检测、异常回滚等
 """
 
-from tiny_gui import create_signal, create_computed, create_effect, is_reactive
+from tiny_gui import create_computed, create_effect, create_signal, is_reactive
 from tiny_gui.core.reactive import batch, untrack
-
 
 # ============================================================
 # batch 批量更新
@@ -143,7 +142,7 @@ def test_untrack_mixed():
 
     # 修改 b（untrack），不 trigger
     set_b(2)
-    assert len(tracked) == 1, f"b 变化不应触发"
+    assert len(tracked) == 1, "b 变化不应触发"
     assert len(untracked) == 1
 
 
@@ -259,7 +258,7 @@ def test_effect_exception_rollback():
             raise ValueError("effect error")
         values.append(b())
 
-    cleanup = create_effect(my_effect)
+    create_effect(my_effect)
 
     # 修改 b，验证 effect 被触发（依赖正常）
     values.clear()

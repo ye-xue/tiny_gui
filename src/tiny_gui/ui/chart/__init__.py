@@ -14,18 +14,18 @@
     Chart(type=ChartType.BUBBLE, datasets=[{"data": [{"x": 1, "y": 2, "r": 5}]}])
 """
 
-from .chart import (
-    Chart,
-    CHART_LINE,
-    CHART_BAR,
-    CHART_PIE,
-    CHART_DOUGHNUT,
-    CHART_RADAR,
-    CHART_POLAR_AREA,
-    CHART_SCATTER,
-    CHART_BUBBLE,
-)
 from ..enums import ChartType
+from .chart import (
+    CHART_BAR,
+    CHART_BUBBLE,
+    CHART_DOUGHNUT,
+    CHART_LINE,
+    CHART_PIE,
+    CHART_POLAR_AREA,
+    CHART_RADAR,
+    CHART_SCATTER,
+    Chart,
+)
 
 __all__ = [
     "Chart",

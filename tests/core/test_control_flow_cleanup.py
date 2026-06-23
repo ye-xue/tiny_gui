@@ -1,7 +1,7 @@
 """测试控制流组件在切换时是否正确清理子组件"""
 
-from tiny_gui import create_signal, create_computed, Component
-from tiny_gui.ui.control_flow import Show, Match, ForEach
+from tiny_gui import Component, create_computed, create_signal
+from tiny_gui.ui.control_flow import ForEach, Match, Show
 from tiny_gui.ui.display.text import Text
 
 

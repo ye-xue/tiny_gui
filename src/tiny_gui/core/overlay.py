@@ -11,7 +11,7 @@ Overlay 栈 - Flutter 风格的浮层管理系统
 - OverlayStack ≈ Flutter 的 Overlay（管理 OverlayEntry 列表）
 """
 
-from typing import List, Optional, Dict
+from typing import Dict, List, Optional
 
 
 class OverlayEntry:
@@ -113,7 +113,7 @@ class OverlayStack:
             index: 插入位置（None 追加到栈顶）
         """
         if entry._stack is not None and entry._stack is not self:
-            raise RuntimeError(f"OverlayEntry is already mounted to another stack")
+            raise RuntimeError("OverlayEntry is already mounted to another stack")
 
         # 如果已在本栈中，先移除再重新插入（避免重复）
         if entry._stack is self:

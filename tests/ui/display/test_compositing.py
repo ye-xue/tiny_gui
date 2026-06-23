@@ -1,9 +1,7 @@
 """测试合成层静态修饰组件"""
 
-import pytest
-from unittest.mock import MagicMock
-from tiny_gui.ui.core import Component, BoxConstraints
-from tiny_gui.ui.display.compositing import Opacity, Transform, ClipRect
+from tiny_gui.ui.core import BoxConstraints, Component
+from tiny_gui.ui.display.compositing import ClipRect, Opacity, Transform
 
 
 class _MockChild(Component):

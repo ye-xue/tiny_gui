@@ -1,7 +1,6 @@
 """测试 before_mount 生命周期钩子"""
 
-from tiny_gui.ui import Window, Column, Text
-from tiny_gui.core import create_signal
+from tiny_gui.ui import Text
 
 
 class _TestComponent(Text):

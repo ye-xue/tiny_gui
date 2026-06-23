@@ -1,4 +1,4 @@
-from tiny_gui.ui import Component, BoxConstraints, Drawer
+from tiny_gui.ui import BoxConstraints, Drawer
 from tiny_gui.ui.enums import DrawerDirection
 
 

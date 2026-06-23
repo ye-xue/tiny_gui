@@ -1,4 +1,4 @@
-from tiny_gui.ui import Component, BoxConstraints, Tabs, Text
+from tiny_gui.ui import BoxConstraints, Tabs, Text
 from tiny_gui.ui.navigation.tabs import TabItem
 
 

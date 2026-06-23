@@ -1,4 +1,4 @@
-from tiny_gui.ui import Component, BoxConstraints, Rate
+from tiny_gui.ui import BoxConstraints, Rate
 
 
 class TestRate:

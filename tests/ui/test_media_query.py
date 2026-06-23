@@ -1,10 +1,9 @@
 """测试 MediaQuery 响应式断点系统"""
 
-import pytest
 from unittest.mock import MagicMock
-from tiny_gui.ui.media_query import MediaQueryData, MediaQuery, LayoutBuilder
-from tiny_gui.ui.core import Component, BoxConstraints
-from tiny_gui.theme.tokens import BreakpointTokens
+
+from tiny_gui.ui.core import BoxConstraints, Component
+from tiny_gui.ui.media_query import LayoutBuilder, MediaQuery, MediaQueryData
 
 
 class _MockWindow(MagicMock):

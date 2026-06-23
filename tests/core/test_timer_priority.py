@@ -1,7 +1,8 @@
 """测试定时器管理器的优先级功能"""
 
 import time
-from tiny_gui.core import TimerManager, EventLoop, TaskPriority
+
+from tiny_gui.core import EventLoop, TaskPriority, TimerManager
 
 
 def test_timer_with_priority():
@@ -18,7 +19,7 @@ def test_timer_with_priority():
     timer_mgr.set_timer(lambda: execution_order.append("HIGH"), interval_ms=10, priority=TaskPriority.HIGH)
 
     time.sleep(0.1)
-    count = loop.process_events()
+    loop.process_events()
 
     expected_order = ["IMMEDIATE", "HIGH", "NORMAL", "LOW"]
     assert execution_order == expected_order, f"期望 {expected_order}, 实际 {execution_order}"
@@ -38,7 +39,7 @@ def test_interval_with_priority():
 
     for i in range(5):
         time.sleep(0.05)
-        count = loop.process_events()
+        loop.process_events()
         if execution_count[0] >= 3:
             break
 
@@ -58,6 +59,6 @@ def test_timer_without_priority():
     timer_mgr.set_timer(lambda: executed.__setitem__(0, True), interval_ms=10)
 
     time.sleep(0.05)
-    count = loop.process_events()
+    loop.process_events()
 
     assert executed[0], "定时器应该被执行"

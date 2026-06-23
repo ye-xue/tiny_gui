@@ -12,12 +12,12 @@ ListView 普通模式独立测试
 """
 
 from tiny_gui.ui import (
-    Component,
     BoxConstraints,
+    Component,
     ListView,
+    ScrollbarMode,
     ScrollDirection,
     ScrollPhysics,
-    ScrollbarMode,
 )
 
 

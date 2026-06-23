@@ -1,4 +1,4 @@
-from tiny_gui.ui import Component, BoxConstraints, Breadcrumb
+from tiny_gui.ui import BoxConstraints, Breadcrumb
 from tiny_gui.ui.navigation.breadcrumb import BreadcrumbItem
 
 

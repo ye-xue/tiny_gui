@@ -2,9 +2,10 @@
 Padding 布局组件
 """
 
-from typing import Optional, Tuple, Union
-from ..core import Component, BoxConstraints
+from typing import Tuple, Union
+
 from ...platform.rendering import IGraphicsContext
+from ..core import BoxConstraints, Component
 
 
 class Padding(Component):

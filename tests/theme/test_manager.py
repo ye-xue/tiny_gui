@@ -1,6 +1,7 @@
 """测试 ThemeManager 主题管理器"""
 
 import pytest
+
 from tiny_gui.theme.manager import Theme, ThemeManager
 
 

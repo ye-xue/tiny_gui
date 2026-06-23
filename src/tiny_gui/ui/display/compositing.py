@@ -12,10 +12,9 @@
     ClipRect(child=long_content)
 """
 
-from typing import Optional
-from ..core import Component, BoxConstraints
-from ...platform.rendering import IGraphicsContext
 from ...core import Rect
+from ...platform.rendering import IGraphicsContext
+from ..core import BoxConstraints, Component
 
 
 class Opacity(Component):

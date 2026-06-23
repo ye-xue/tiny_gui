@@ -1,9 +1,8 @@
 """测试 Console 组件"""
 
-from tiny_gui.ui.feedback.console import Console, ConsoleLine
-from tiny_gui.ui.enums import ComponentType
 from tiny_gui.ui import Component
-
+from tiny_gui.ui.enums import ComponentType
+from tiny_gui.ui.feedback.console import Console, ConsoleLine
 
 # ==================== ConsoleLine ====================
 

@@ -5,8 +5,9 @@ Align 对齐布局组件（Flutter Align）
 """
 
 from typing import Optional, Tuple, Union
-from ..core import Component, BoxConstraints
+
 from ...platform.rendering import IGraphicsContext
+from ..core import BoxConstraints, Component
 from ..enums import ContainerAlignment
 
 

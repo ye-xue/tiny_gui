@@ -22,35 +22,36 @@ import math
 import struct
 import sys
 import time
-from typing import Optional, Tuple, List, Literal, Final
 from ctypes import (
-    wintypes,
-    windll,
-    byref,
+    CFUNCTYPE,
+    POINTER,
+    WINFUNCTYPE,
     Structure,
+    byref,
+    c_bool,
     c_float,
     c_int,
-    c_void_p,
+    c_long,
+    c_ubyte,
     c_uint,
-    c_bool,
     c_ulong,
     c_ulonglong,
-    c_long,
     c_ushort,
-    c_ubyte,
-    POINTER,
-    cast as ctypes_cast,
-    WINFUNCTYPE,
-    CFUNCTYPE,
+    c_void_p,
     create_unicode_buffer,
+    windll,
+    wintypes,
 )
+from ctypes import (
+    cast as ctypes_cast,
+)
+from typing import Final, List, Literal, Optional, Tuple
 
+from ..core import DEFAULT_FALLBACK_FAMILIES, Color, Font, Rect
 from ..core.logger import logger
-
-from .rendering import IRenderer, IGraphicsContext, Path
-from ..core import Rect, Color, Font, DEFAULT_FALLBACK_FAMILIES
-from .windows_font_fallback import _split_text_by_font
 from ..libs.lru_cache import LruCache
+from .rendering import IGraphicsContext, IRenderer, Path
+from .windows_font_fallback import _split_text_by_font
 
 # ==================== 全局常量 ====================
 _WIN81_PLUS = sys.getwindowsversion()[:2] >= (6, 3)
@@ -1414,7 +1415,7 @@ def _parse_bmp_to_bgra(bmp_bytes):
         return 0, 0, b""
 
     data_offset = struct.unpack_from("<I", bmp_bytes, 10)[0]
-    header_size = struct.unpack_from("<I", bmp_bytes, 14)[0]
+    struct.unpack_from("<I", bmp_bytes, 14)[0]
     width = struct.unpack_from("<i", bmp_bytes, 18)[0]
     height = abs(struct.unpack_from("<i", bmp_bytes, 22)[0])
     top_down = struct.unpack_from("<i", bmp_bytes, 22)[0] < 0

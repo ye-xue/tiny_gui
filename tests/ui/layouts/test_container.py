@@ -13,7 +13,7 @@ Container 通用容器布局组件独立测试
 9. tuple 形式的 padding 和 margin
 """
 
-from tiny_gui.ui import Component, BoxConstraints, Container
+from tiny_gui.ui import BoxConstraints, Component, Container
 from tiny_gui.ui.enums import ContainerAlignment
 
 

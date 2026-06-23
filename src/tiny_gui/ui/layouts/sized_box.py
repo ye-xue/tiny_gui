@@ -2,9 +2,10 @@
 SizedBox 布局组件
 """
 
-from typing import List, Optional, Tuple
-from ..core import Component, BoxConstraints
+from typing import Tuple
+
 from ...platform.rendering import IGraphicsContext
+from ..core import BoxConstraints, Component
 
 
 class SizedBox(Component):

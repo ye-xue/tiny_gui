@@ -7,7 +7,8 @@
 - 返回 cleanup 函数，由调用方决定生命周期
 """
 
-from typing import Callable, Any
+from typing import Any, Callable
+
 from .reactive import create_effect, is_reactive
 
 

@@ -1,12 +1,11 @@
-from .logger import logger
-
 """
 性能统计工具 - 收集和分析各阶段的性能数据
 """
 
-import time
-from typing import Dict, List, Optional
 from collections import defaultdict
+from typing import Dict, Optional
+
+from .logger import logger
 
 
 class PerfStats:

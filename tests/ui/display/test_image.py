@@ -1,4 +1,4 @@
-from tiny_gui.ui import Component, BoxConstraints, Image
+from tiny_gui.ui import BoxConstraints, Image
 from tiny_gui.ui.enums import ImageFit
 
 

@@ -1,4 +1,4 @@
-from tiny_gui.ui import Component, BoxConstraints, Checkbox
+from tiny_gui.ui import BoxConstraints, Checkbox
 from tiny_gui.ui.enums import CheckState
 
 

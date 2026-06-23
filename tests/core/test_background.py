@@ -1,9 +1,10 @@
 """测试 run_in_background 和 BackgroundTask"""
 
-import time
 import threading
+import time
+
 from tiny_gui.core import EventLoop, TaskPriority
-from tiny_gui.core.background import run_in_background, BackgroundTask
+from tiny_gui.core.background import BackgroundTask, run_in_background
 
 
 def test_basic_success():

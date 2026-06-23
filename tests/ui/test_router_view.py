@@ -1,8 +1,7 @@
 """测试 RouterView 组件"""
 
-from tiny_gui import Router, RouteConfig
-from tiny_gui.ui import RouterView, Window, Component, BoxConstraints, Column, Text
-
+from tiny_gui import Router
+from tiny_gui.ui import BoxConstraints, Column, Component, RouterView, Text, Window
 
 # ==================== 测试用辅助组件 ====================
 
@@ -11,7 +10,7 @@ def _make_rv(router=None, **kwargs):
     """创建 RouterView，通过 Window 注入 router"""
     rv = RouterView(**kwargs)
     if router is not None:
-        win = Window(child=rv, router=router)
+        Window(child=rv, router=router)
     return rv
 
 
@@ -281,7 +280,7 @@ def test_get_router_from_window():
     router = Router()
     router.add_route("/", HomePage)
     rv = RouterView()
-    win = Window(child=rv, router=router)
+    Window(child=rv, router=router)
 
     assert rv._router is None  # 没有直接设置
     assert rv.get_router() is router  # 通过 Window 获取
@@ -294,7 +293,7 @@ def test_get_router_from_window_deep_hierarchy():
 
     rv = RouterView()
     col = Column(children=[rv])
-    win = Window(child=col, router=router)
+    Window(child=col, router=router)
 
     assert rv.get_router() is router
 
@@ -305,7 +304,7 @@ def test_get_router_window_takes_priority_over_none():
     router.add_route("/", HomePage)
 
     rv = RouterView()
-    win = Window(child=rv, router=router)
+    Window(child=rv, router=router)
 
     # rv._router is None, 但 get_router 沿父链找到 Window._router
     assert rv.get_router() is router
@@ -316,7 +315,7 @@ def test_get_router_window_takes_priority_over_none():
 
 def test_is_same_route_identical():
     """相同路径、参数、查询、组件类 → 判定为相同路由"""
-    from tiny_gui.core import RouteRecord, RouteConfig
+    from tiny_gui.core import RouteConfig, RouteRecord
 
     config = RouteConfig(path="/home", component=HomePage)
     r1 = RouteRecord(path="/home", params={}, query={}, config=config)
@@ -326,7 +325,7 @@ def test_is_same_route_identical():
 
 def test_is_same_route_different_path():
     """不同路径 → 不相同"""
-    from tiny_gui.core import RouteRecord, RouteConfig
+    from tiny_gui.core import RouteConfig, RouteRecord
 
     config = RouteConfig(path="/home", component=HomePage)
     r1 = RouteRecord(path="/home", params={}, query={}, config=config)
@@ -336,7 +335,7 @@ def test_is_same_route_different_path():
 
 def test_is_same_route_different_params():
     """不同参数 → 不相同"""
-    from tiny_gui.core import RouteRecord, RouteConfig
+    from tiny_gui.core import RouteConfig, RouteRecord
 
     config = RouteConfig(path="/user/:id", component=HomePage)
     r1 = RouteRecord(path="/user/1", params={"id": "1"}, query={}, config=config)
@@ -346,7 +345,7 @@ def test_is_same_route_different_params():
 
 def test_is_same_route_different_query():
     """不同查询参数 → 不相同"""
-    from tiny_gui.core import RouteRecord, RouteConfig
+    from tiny_gui.core import RouteConfig, RouteRecord
 
     config = RouteConfig(path="/search", component=HomePage)
     r1 = RouteRecord(path="/search", params={}, query={"q": "a"}, config=config)
@@ -356,7 +355,7 @@ def test_is_same_route_different_query():
 
 def test_is_same_route_different_component():
     """不同组件类 → 不相同"""
-    from tiny_gui.core import RouteRecord, RouteConfig
+    from tiny_gui.core import RouteConfig, RouteRecord
 
     c1 = RouteConfig(path="/page", component=HomePage)
     c2 = RouteConfig(path="/page", component=AboutPage)
@@ -413,7 +412,7 @@ def test_default_route_auto_navigates():
     router.add_route("/home", HomePage)
 
     rv = RouterView(default_route="/home")
-    win = Window(child=rv, router=router)
+    Window(child=rv, router=router)
 
     # 注册回调让 RouterView 跟随导航
     router.on_navigate(lambda r: rv.update_route(r))
@@ -434,7 +433,7 @@ def test_default_route_only_triggers_once():
     router.add_route("/about", AboutPage)
 
     rv = RouterView(default_route="/home")
-    win = Window(child=rv, router=router)
+    Window(child=rv, router=router)
     router.on_navigate(lambda r: rv.update_route(r))
 
     # 首次 layout → 自动导航到 /home
@@ -457,7 +456,7 @@ def test_default_route_none_no_auto_navigate():
     router.add_route("/home", HomePage)
 
     rv = RouterView()  # 无 default_route
-    win = Window(child=rv, router=router)
+    Window(child=rv, router=router)
 
     rv.layout(BoxConstraints(0, 800, 0, 600))
 

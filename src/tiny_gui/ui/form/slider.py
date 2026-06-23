@@ -4,13 +4,14 @@ Slider 滑块组件
 """
 
 import math
-from typing import Optional, Callable, Tuple, Union
-from ..core import Component, BoxConstraints
-from ...platform.rendering import IGraphicsContext
-from ...core import Rect, Color, Font
-from ...platform.events import Event, EventType
+from typing import Callable, Optional, Tuple, Union
+
+from ...core import Color, Font, Rect
 from ...platform.cursor import CursorType
+from ...platform.events import EventType
+from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
+from ..core import BoxConstraints, Component
 from ..enums import SliderStyle
 
 

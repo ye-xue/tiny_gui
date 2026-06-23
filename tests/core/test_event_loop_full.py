@@ -1,18 +1,17 @@
 """测试 EventLoop 生命周期 & 非优先级功能"""
 
-import pytest
-import time
 import threading
+
 from tiny_gui.core.event_loop import (
     EventLoop,
-    TaskPriority,
     PriorityTask,
+    TaskPriority,
 )
 from tiny_gui.core.thread_context import (
-    get_active_event_loop,
     _set_active_event_loop,
-    get_active_window,
     _set_active_window,
+    get_active_event_loop,
+    get_active_window,
 )
 
 
@@ -96,15 +95,23 @@ class TestEventLoopLifecycle:
 
     def test_platform_message_pump_set(self):
         loop = EventLoop()
-        pump = lambda: None
-        wake = lambda: None
+
+        def pump():
+            return None
+
+        def wake():
+            return None
+
         loop.set_platform_message_pump(pump, wake)
         assert loop._platform_message_pump is pump
         assert loop._platform_wake_func is wake
 
     def test_platform_message_pump_set_no_wake(self):
         loop = EventLoop()
-        pump = lambda: None
+
+        def pump():
+            return None
+
         loop.set_platform_message_pump(pump)
         assert loop._platform_message_pump is pump
         assert loop._platform_wake_func is None

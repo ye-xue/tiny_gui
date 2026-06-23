@@ -1,5 +1,4 @@
-from tiny_gui.ui import Component, BoxConstraints, Show, Match, ForEach, Visible, Text
-from tiny_gui.core import create_signal
+from tiny_gui.ui import BoxConstraints, ForEach, Match, Show, Text, Visible
 
 
 class TestShow:

@@ -4,11 +4,12 @@ Breadcrumb 面包屑导航组件
 """
 
 from dataclasses import dataclass
-from typing import Optional, Callable, List, Tuple, Union
-from ..core import Component, BoxConstraints
-from ..layouts import Row, Container
-from ..display import Text
+from typing import Callable, List, Tuple
+
 from ...theme import DesignTokens
+from ..core import BoxConstraints, Component
+from ..display import Text
+from ..layouts import Container, Row
 
 
 @dataclass

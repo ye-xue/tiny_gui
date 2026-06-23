@@ -1,4 +1,4 @@
-from tiny_gui.ui import Component, BoxConstraints, Popover, Button
+from tiny_gui.ui import BoxConstraints, Button, Popover
 
 
 class TestPopover:

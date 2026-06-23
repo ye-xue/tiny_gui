@@ -4,7 +4,8 @@ Visible 可见性控制组件
 """
 
 from typing import List
-from ..core import Component, BoxConstraints
+
+from ..core import BoxConstraints, Component
 
 
 class Visible(Component):

@@ -4,13 +4,13 @@ Tabs 选项卡组件
 """
 
 from dataclasses import dataclass
-from typing import Optional, Callable, List, Tuple, Union, Any
-from ..core import Component, BoxConstraints
-from ..display import Text
-from ..layouts import Container
-from ...platform.rendering import IGraphicsContext
+from typing import Callable, List, Optional, Tuple
+
 from ...core import Color, Rect
+from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
+from ..core import BoxConstraints, Component
+from ..display import Text
 
 
 @dataclass

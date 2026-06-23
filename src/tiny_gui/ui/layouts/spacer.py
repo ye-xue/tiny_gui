@@ -5,8 +5,9 @@ Spacer 弹性间距组件（Flutter Spacer）
 """
 
 from typing import Tuple
-from ..core import Component, BoxConstraints
+
 from ...platform.rendering import IGraphicsContext
+from ..core import BoxConstraints
 from .flexible import Expanded
 
 

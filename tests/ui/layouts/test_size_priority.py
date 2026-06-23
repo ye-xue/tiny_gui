@@ -16,22 +16,19 @@
 """
 
 from tiny_gui.ui import (
-    Component,
     BoxConstraints,
-    Column,
-    Row,
-    SizedBox,
-    Container,
-    Center,
-    Padding,
     Button,
-    Tag,
-    Text,
+    Center,
+    Column,
+    Component,
+    Container,
     Divider,
     DividerDirection,
-    MainAxisAlignment,
-    CrossAxisAlignment,
     MainAxisSize,
+    Row,
+    SizedBox,
+    Tag,
+    Text,
 )
 from tiny_gui.ui.enums import ContainerAlignment
 

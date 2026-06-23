@@ -1,14 +1,14 @@
 """测试 DesignTokens 设计令牌"""
 
-from tiny_gui.theme.tokens import (
-    ColorTokens,
-    TypographyTokens,
-    SpacingTokens,
-    BorderRadiusTokens,
-    SizeTokens,
-    DesignTokens,
-)
 from tiny_gui.core import Color
+from tiny_gui.theme.tokens import (
+    BorderRadiusTokens,
+    ColorTokens,
+    DesignTokens,
+    SizeTokens,
+    SpacingTokens,
+    TypographyTokens,
+)
 
 
 class TestColorTokens:

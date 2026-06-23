@@ -28,10 +28,11 @@ Actions   — 组件，提供 action 名称到回调的映射，支持沿组件�
     )
 """
 
-from typing import Dict, Optional, Callable, Union
-from ..platform.events import EventType, KeyEventType, MouseEventType
-from .core import Component, BoxConstraints
+from typing import Callable, Dict, Optional
+
 from ..core.logger import logger
+from ..platform.events import EventType, KeyEventType, MouseEventType
+from .core import BoxConstraints, Component
 
 # 支持的鼠标按钮
 _MOUSE_BUTTONS = {"left", "right", "middle", "back", "forward"}

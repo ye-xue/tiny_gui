@@ -1,9 +1,9 @@
 """测试 TimerManager 完整功能"""
 
-import pytest
 import time
-import threading
-from tiny_gui.core.timer_manager import TimerManager, timer_manager as global_tm
+
+from tiny_gui.core.timer_manager import TimerManager
+from tiny_gui.core.timer_manager import timer_manager as global_tm
 
 
 class TestTimerManager:

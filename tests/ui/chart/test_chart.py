@@ -4,20 +4,20 @@ Chart 组件完整参数测试
 """
 
 import pytest
-from tiny_gui.ui import (
-    Chart,
-    BoxConstraints,
-    ChartType,
-    CHART_LINE,
-    CHART_BAR,
-    CHART_PIE,
-    CHART_DOUGHNUT,
-    CHART_RADAR,
-    CHART_POLAR_AREA,
-    CHART_SCATTER,
-    CHART_BUBBLE,
-)
 
+from tiny_gui.ui import (
+    CHART_BAR,
+    CHART_BUBBLE,
+    CHART_DOUGHNUT,
+    CHART_LINE,
+    CHART_PIE,
+    CHART_POLAR_AREA,
+    CHART_RADAR,
+    CHART_SCATTER,
+    BoxConstraints,
+    Chart,
+    ChartType,
+)
 
 # ==================== 1. type — 8 种图表类型 ====================
 

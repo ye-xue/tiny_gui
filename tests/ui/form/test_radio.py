@@ -1,4 +1,4 @@
-from tiny_gui.ui import Component, BoxConstraints, Radio
+from tiny_gui.ui import BoxConstraints, Radio
 from tiny_gui.ui.form.radio import RadioGroup
 
 
@@ -156,7 +156,7 @@ class TestRadio:
     def test_in_radio_group_click_selects(self):
         r1 = Radio(label="A", value="a")
         r2 = Radio(label="B", value="b")
-        rg = RadioGroup(value="a", children=[r1, r2])
+        RadioGroup(value="a", children=[r1, r2])
 
         # simulate mouse up to select r2
         class _FakeEvent:

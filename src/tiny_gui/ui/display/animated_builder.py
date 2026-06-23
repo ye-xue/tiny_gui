@@ -16,10 +16,10 @@ AnimatedBuilder — 动画桥接组件
 """
 
 from typing import Callable, Optional
-from ..core import Component, BoxConstraints
-from ...platform.rendering import IGraphicsContext
+
 from ...core import Rect
-from ...core.animation import AnimationController, CurvedAnimation, Animation
+from ...platform.rendering import IGraphicsContext
+from ..core import BoxConstraints, Component
 
 
 class AnimatedBuilder(Component):

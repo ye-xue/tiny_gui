@@ -3,21 +3,23 @@ UI组件核心
 包含Component基类和BoxConstraints约束系统
 """
 
-from typing import List, Optional, Tuple, Callable, Any, Dict, Union, Sequence
 from contextlib import contextmanager
+from typing import TYPE_CHECKING, Callable, Optional, Sequence, Tuple, Union
 
-from ..platform.rendering import IGraphicsContext
-from ..core import Rect, Color, Font
-from ..platform.events import Event, EventType
-from ..platform.cursor import CursorType
 from ..core.logger import logger
+from ..platform.cursor import CursorType
+from ..platform.events import Event, EventType
+from ..platform.rendering import IGraphicsContext
+
+if TYPE_CHECKING:
+    from .window import Window
 
 
 # ── 线程局部窗口上下文 ────────────────────────────────────
 # 通过 thread_context 模块共享 _thread_local 存储
 # 每个窗口运行在独立线程中，各自拥有独立的 Window 引用
 
-from ..core.thread_context import _set_active_window, get_active_window  # noqa: E402
+from ..core.thread_context import get_active_window  # noqa: E402
 
 
 class BoxConstraints:
@@ -187,7 +189,6 @@ class Key:
 
     用法:
         Key('item_1')
-        Key.value('item_1')
         Text(text='A', key='item_a')
     """
 
@@ -198,12 +199,6 @@ class Key:
         """
         self._value = value
         self._key_type = "value"
-
-    @staticmethod
-    def value(value: str) -> "Key":
-        k = Key(value)
-        k._key_type = "value"
-        return k
 
     @property
     def value(self) -> Optional[str]:

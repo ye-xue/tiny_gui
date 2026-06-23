@@ -1,4 +1,4 @@
-from tiny_gui.ui import Component, BoxConstraints, Select
+from tiny_gui.ui import BoxConstraints, Select
 from tiny_gui.ui.form.select import SelectOption
 
 

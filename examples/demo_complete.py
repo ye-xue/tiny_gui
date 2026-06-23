@@ -225,7 +225,7 @@ class DashboardPage(Column):
                                                                 text="12,846", font_size=24, bold=True, type="primary"
                                                             ),
                                                             SizedBox(width=8),
-                                                            Tag(text="+12%", type="success", size="small"),
+                                                            Tag(text="+12%", type="success"),
                                                         ],
                                                     ),
                                                 ],
@@ -245,7 +245,7 @@ class DashboardPage(Column):
                                                         children=[
                                                             Text(text="3,421", font_size=24, bold=True, type="success"),
                                                             SizedBox(width=8),
-                                                            Tag(text="+5%", type="warning", size="small"),
+                                                            Tag(text="+5%", type="warning"),
                                                         ],
                                                     ),
                                                 ],
@@ -265,7 +265,7 @@ class DashboardPage(Column):
                                                         children=[
                                                             Text(text="42%", font_size=24, bold=True, type="warning"),
                                                             SizedBox(width=8),
-                                                            Tag(text="正常", type="success", size="small"),
+                                                            Tag(text="正常", type="success"),
                                                         ],
                                                     ),
                                                 ],
@@ -364,14 +364,12 @@ class DashboardPage(Column):
                                     Button(
                                         text="← 返回首页",
                                         type="default",
-                                        size="small",
                                         on_click=lambda: self._nav("/"),
                                     ),
                                     SizedBox(width=10),
                                     Button(
                                         text="🔄 刷新数据",
                                         type="primary",
-                                        size="small",
                                         on_click=self._refresh,
                                     ),
                                 ],
@@ -434,28 +432,24 @@ class UsersPage(Column):
                                 Button(
                                     text="➕ 添加用户",
                                     type="primary",
-                                    size="small",
                                     on_click=self._add_user,
                                 ),
                                 SizedBox(width=8),
                                 Button(
                                     text="🗑 删除最后一个",
                                     type="danger",
-                                    size="small",
                                     on_click=self._remove_last,
                                 ),
                                 SizedBox(width=8),
                                 Button(
                                     text="🔄 重置列表",
                                     type="warning",
-                                    size="small",
                                     on_click=self._reset_list,
                                 ),
                                 SizedBox(width=8),
                                 Button(
                                     text="← 返回首页",
                                     type="default",
-                                    size="small",
                                     on_click=lambda: self._nav("/"),
                                 ),
                             ],
@@ -694,14 +688,12 @@ class SettingsPage(Column):
                                     Button(
                                         text="← 返回首页",
                                         type="default",
-                                        size="small",
                                         on_click=lambda: self._nav("/"),
                                     ),
                                     SizedBox(width=10),
                                     Button(
                                         text="💾 保存设置",
                                         type="primary",
-                                        size="small",
                                         on_click=self._save_settings,
                                     ),
                                 ],
@@ -899,14 +891,12 @@ class AboutPage(Column):
                                     Button(
                                         text="← 返回首页",
                                         type="default",
-                                        size="small",
                                         on_click=lambda: self._nav("/"),
                                     ),
                                     SizedBox(width=10),
                                     Button(
                                         text="🌐 GitHub",
                                         type="primary",
-                                        size="small",
                                         on_click=self._open_github,
                                     ),
                                 ],

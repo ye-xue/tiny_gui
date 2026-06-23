@@ -11,18 +11,18 @@
     AnimatedContainer(width=200, height=100, color=(255,0,0), duration=0.5)
 """
 
-from typing import Optional, Tuple
-from ..core import Component, BoxConstraints
-from ...platform.rendering import IGraphicsContext
-from ...core import Rect, Color
+from typing import Tuple
+
+from ...core import Color, Rect
 from ...core.animation import (
     AnimationController,
+    ColorTween,
     CurvedAnimation,
-    Animation,
     Curves,
     Tween,
-    ColorTween,
 )
+from ...platform.rendering import IGraphicsContext
+from ..core import BoxConstraints, Component
 
 
 class _ImplicitAnimationBase(Component):

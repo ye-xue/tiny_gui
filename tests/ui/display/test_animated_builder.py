@@ -1,16 +1,15 @@
 """测试 AnimatedBuilder 动画桥接组件"""
 
-import pytest
 from unittest.mock import MagicMock
+
 from tiny_gui.core.animation import (
     AnimationController,
+    AnimationFrame,
     CurvedAnimation,
-    Animation,
     Curves,
     Tween,
-    AnimationFrame,
 )
-from tiny_gui.ui.core import Component, BoxConstraints
+from tiny_gui.ui.core import BoxConstraints, Component
 from tiny_gui.ui.display.animated_builder import AnimatedBuilder
 
 

@@ -1,7 +1,6 @@
 """测试 SimpleLoading 和 DotLoading 轻量加载指示器"""
 
-import pytest
-from tiny_gui.ui.feedback.simple_loading import SimpleLoading, DotLoading
+from tiny_gui.ui.feedback.simple_loading import DotLoading, SimpleLoading
 
 
 class TestSimpleLoading:

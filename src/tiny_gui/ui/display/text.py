@@ -2,15 +2,16 @@
 Text 组件
 """
 
-from typing import List, Optional, Tuple, Callable, Any, Union
-from ..core import Component, BoxConstraints
+from typing import Optional, Tuple, Union
+
+from ...core import Color, Font, Rect
+from ...core.logger import logger
+from ...platform.events import EventType
 from ...platform.rendering import IGraphicsContext
-from ...core import Rect, Color, Font
-from ...platform.events import Event, EventType
 from ...platform.text_utils import get_cluster_boundaries, snap_to_cluster_boundary
 from ...theme import DesignTokens
+from ..core import BoxConstraints, Component
 from ..enums import ComponentType
-from ...core.logger import logger
 
 
 class Text(Component):
@@ -860,7 +861,7 @@ class Text(Component):
     def render(self, context: IGraphicsContext):
         """渲染文本（支持选择高亮和多行）- 绘制参数由渲染层自动缩放"""
         # 获取文本值
-        text_str = str(self.text)
+        str(self.text)
 
         # ✅ 使用 effective_color 属性获取实际生效的颜色
         color_hex = self.effective_color

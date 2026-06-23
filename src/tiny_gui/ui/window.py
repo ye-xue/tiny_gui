@@ -11,17 +11,21 @@ UI组件系统（已重构）
 # Window 组件保留在此文件中，因为它与窗口管理紧密相关
 import sys
 import time
-from typing import List, Optional, Tuple, Callable, Any
-from .core import Component, BoxConstraints
-from ..platform import PlatformRenderer, PlatformWindowManager
-from ..platform.rendering import IGraphicsContext
-from ..core import Rect, Color, Font
-from ..platform.events import Event, EventType
-from ..platform.system import TrayMenuItem, NotificationIcon
-from ..theme import DesignTokens
-from ..core import OverlayStack, FocusManager
-from ..core.scheduler import SchedulerBinding, SchedulerPhase
+from typing import TYPE_CHECKING, Any, Callable, List, Optional, Tuple
+
+from ..core import Color, FocusManager, OverlayStack
 from ..core.logger import logger
+from ..core.scheduler import SchedulerBinding
+from ..platform import PlatformRenderer, PlatformWindowManager
+from ..platform.events import Event, EventType
+from ..platform.system import NotificationIcon, TrayMenuItem
+from ..theme import DesignTokens
+from .core import BoxConstraints, Component
+
+if TYPE_CHECKING:
+    from ..core.animation import AnimationManager
+    from ..core.perf_stats import PerfStats
+    from .media_query import MediaQueryData
 
 
 class Window(Component):
@@ -1200,7 +1204,7 @@ class Window(Component):
         3. 计数到达 2 时额外触发 MOUSE_DOUBLE_CLICK
         4. 计数到达 3+ 时额外触发 MOUSE_TRIPLE_CLICK 并重置
         """
-        from ..platform.events import MouseEventType, MouseEvent
+        from ..platform.events import MouseEvent, MouseEventType
 
         now = time.time()
         pos = (mouse_data.x, mouse_data.y)
@@ -1274,14 +1278,14 @@ class Window(Component):
         Returns:
             bool: 如果事件被处理返回 True，否则返回 False
         """
-        from ..platform.events import EventType, MouseEventType, MouseEvent
+        from ..platform.events import EventType, MouseEvent, MouseEventType
 
         if not hasattr(self, "_mouse_tracking"):
             self._mouse_tracking = {"last_component": None, "hovered_component": None, "initialized": False}
 
         tracking = self._mouse_tracking
         last_component = tracking["last_component"]
-        hovered_component = tracking["hovered_component"]
+        tracking["hovered_component"]
         is_initialized = tracking.get("initialized", False)
 
         if not is_initialized:

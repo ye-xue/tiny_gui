@@ -3,13 +3,15 @@ Icon 图标组件
 支持文本图标（emoji/unicode）和 SVG 图标（通过 Svg 子组件）
 """
 
-from typing import Optional, Tuple, List
-from ..core import Component, BoxConstraints
-from ...platform.rendering import IGraphicsContext
-from ...core import Rect, Color, Font
-from ...platform.events import Event, EventType
+from typing import List, Optional, Tuple
+
+from ...core import Color, Font, Rect
+from ...core.logger import logger
 from ...platform.cursor import CursorType
+from ...platform.events import EventType
+from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
+from ..core import BoxConstraints, Component
 from .svg import Svg
 
 
@@ -120,7 +122,7 @@ class Icon(Component):
         if getattr(self, "_text", None) != value:
             self._text = value
             if value and len(value) > 2:
-                logging.warning(
+                logger.warning(
                     f"Icon: text='{value}' 包含多个字符，建议使用单字符 emoji 或 SVG 图标。"
                     f"多文字图标会自动缩小字体以适配边界，但显示效果可能不佳。"
                 )

@@ -1,5 +1,5 @@
 import threading
-from typing import Callable, Optional, Any, TypeVar
+from typing import Any, Callable, Optional, TypeVar
 
 from .event_loop import EventLoop, TaskPriority
 from .logger import logger

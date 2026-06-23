@@ -1,7 +1,7 @@
 """测试响应式组件的生命周期管理和清理机制"""
 
 from tiny_gui import create_signal
-from tiny_gui.ui import Window, Column, Text, Button
+from tiny_gui.ui import Button, Column, Text, Window
 
 
 def test_reactive_cleanup():

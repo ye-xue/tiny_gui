@@ -17,23 +17,22 @@ import os
 import sys
 
 from ..core.logger import logger
-
-from .windowing import IWindowManager
-from .system import ISystem, TrayMenuItem, NotificationIcon, ActivationReason
 from .autostart import IAutoStart
-from .rendering import IRenderer, IGraphicsContext
 from .events import (
-    Event,
-    MouseEventType,
-    KeyEventType,
-    WindowEventType,
-    PaintEvent,
     CustomEvent,
-    MouseEvent,
-    KeyEvent,
-    WindowEvent,
+    Event,
     EventType,
+    KeyEvent,
+    KeyEventType,
+    MouseEvent,
+    MouseEventType,
+    PaintEvent,
+    WindowEvent,
+    WindowEventType,
 )
+from .rendering import IGraphicsContext, IRenderer
+from .system import ActivationReason, ISystem, NotificationIcon, TrayMenuItem
+from .windowing import IWindowManager
 
 _PlatformRendererClass = None
 
@@ -79,7 +78,7 @@ def _init_renderer():
     if _PlatformRendererClass is not None:
         return _PlatformRendererClass
 
-    from .d2d_renderer import D2DRenderer, DIRECT2D_AVAILABLE
+    from .d2d_renderer import DIRECT2D_AVAILABLE, D2DRenderer
 
     if DIRECT2D_AVAILABLE:
         _PlatformRendererClass = D2DRenderer
@@ -104,9 +103,9 @@ class _LazyRenderer:
 
 
 if sys.platform == "win32":
-    from .windows_window_manager import WindowsWindowManager
-    from .windows_system import WindowsSystem
     from .windows_autostart import WindowsAutoStart
+    from .windows_system import WindowsSystem
+    from .windows_window_manager import WindowsWindowManager
 
     PlatformWindowManager = WindowsWindowManager
     PlatformSystem = WindowsSystem

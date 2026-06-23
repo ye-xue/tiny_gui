@@ -3,11 +3,11 @@
 包含所有用于页面导航的UI组件
 """
 
-from .menu import Menu, MenuItem
 from .breadcrumb import Breadcrumb, BreadcrumbItem
-from .tabs import Tabs, TabItem
-from .steps import Steps, StepItem
+from .menu import Menu, MenuItem
 from .pagination import Pagination
+from .steps import StepItem, Steps
+from .tabs import TabItem, Tabs
 
 __all__ = [
     "Menu",

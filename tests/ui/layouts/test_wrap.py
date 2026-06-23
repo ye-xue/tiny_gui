@@ -14,14 +14,14 @@ Wrap 自动换行布局组件独立测试
 """
 
 from tiny_gui.ui import (
-    Component,
     BoxConstraints,
+    Component,
+    FlexFit,
+    RunAlignment,
     Wrap,
     WrapAlignment,
     WrapCrossAlignment,
-    RunAlignment,
     WrapDirection,
-    FlexFit,
 )
 from tiny_gui.ui.layouts.flexible import Flexible
 
@@ -197,7 +197,6 @@ class TestWrapAlignment:
         w = Wrap(children=[c1, c2, c3], spacing=0, alignment=WrapAlignment.SPACE_EVENLY)
         w.layout(BoxConstraints.tight(300, 500))
         # available = 210, gap = 210/4 = 52.5
-        import math
 
         assert c1.offset_x == int(52.5)
         assert c2.offset_x == int(52.5 * 2 + 30)

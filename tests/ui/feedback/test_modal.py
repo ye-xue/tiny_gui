@@ -1,4 +1,4 @@
-from tiny_gui.ui import Component, BoxConstraints, Modal, Text
+from tiny_gui.ui import BoxConstraints, Modal, Text
 
 
 class TestModal:

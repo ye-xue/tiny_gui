@@ -1,6 +1,6 @@
 """测试 Disabled 禁用包装组件"""
 
-from tiny_gui import create_signal, Disabled, Text, Button, Column, SizedBox
+from tiny_gui import Button, Column, Disabled, Text, create_signal
 from tiny_gui.ui.core import BoxConstraints
 
 
@@ -10,23 +10,23 @@ class TestDisabledBasic:
     def test_default(self):
         """默认 disabled=True"""
         d = Disabled()
-        assert d.disabled == True
+        assert d.disabled
 
     def test_disabled_true(self):
         """显式设置 disabled=True"""
         child = Text(text="内容")
         d = Disabled(disabled=True, child=child)
         d.mount()
-        assert d.disabled == True
-        assert child.enabled == False
+        assert d.disabled
+        assert not child.enabled
 
     def test_disabled_false(self):
         """设置 disabled=False"""
         child = Text(text="内容")
         d = Disabled(disabled=False, child=child)
         d.mount()
-        assert d.disabled == False
-        assert child.enabled == True
+        assert not d.disabled
+        assert child.enabled
 
     def test_children(self):
         """children 返回子组件"""
@@ -42,7 +42,7 @@ class TestDisabledBasic:
         d.mount()
         assert len(d.children) == 2
         for child in d.children:
-            assert child.enabled == False
+            assert not child.enabled
 
 
 class TestDisabledReactive:
@@ -55,16 +55,16 @@ class TestDisabledReactive:
         d = Disabled(disabled=is_disabled, child=child)
         d.mount()
 
-        assert d.disabled == True
-        assert child.enabled == False
+        assert d.disabled
+        assert not child.enabled
 
         set_disabled(False)
-        assert d.disabled == False
-        assert child.enabled == True
+        assert not d.disabled
+        assert child.enabled
 
         set_disabled(True)
-        assert d.disabled == True
-        assert child.enabled == False
+        assert d.disabled
+        assert not child.enabled
 
     def test_reactive_propagates_to_nested_children(self):
         """响应式更新传播到嵌套子组件"""
@@ -74,10 +74,10 @@ class TestDisabledReactive:
         d = Disabled(disabled=is_disabled, child=col)
         d.mount()
 
-        assert inner_btn.enabled == False
+        assert not inner_btn.enabled
 
         set_disabled(False)
-        assert inner_btn.enabled == True
+        assert inner_btn.enabled
 
     def test_static_value_not_reactive(self):
         """静态值不会响应式更新"""
@@ -85,8 +85,8 @@ class TestDisabledReactive:
         d.mount()
         # 直接修改 disabled property 仍然有效
         d.disabled = False
-        assert d.disabled == False
-        assert d.children[0].enabled == True
+        assert not d.disabled
+        assert d.children[0].enabled
 
 
 class TestDisabledProperty:
@@ -98,13 +98,13 @@ class TestDisabledProperty:
         d = Disabled(disabled=True, child=child)
         d.mount()
 
-        assert child.enabled == False
+        assert not child.enabled
 
         d.disabled = False
-        assert child.enabled == True
+        assert child.enabled
 
         d.disabled = True
-        assert child.enabled == False
+        assert not child.enabled
 
     def test_setter_no_change_skips(self):
         """相同值不重复触发"""
@@ -114,7 +114,7 @@ class TestDisabledProperty:
 
         # 相同值不应报错
         d.disabled = True
-        assert d.disabled == True
+        assert d.disabled
 
     def test_setter_propagates_to_nested(self):
         """修改 disabled property 传播到嵌套子组件"""
@@ -123,10 +123,10 @@ class TestDisabledProperty:
         d = Disabled(disabled=True, child=col)
         d.mount()
 
-        assert inner.enabled == False
+        assert not inner.enabled
 
         d.disabled = False
-        assert inner.enabled == True
+        assert inner.enabled
 
 
 class TestDisabledLayout:

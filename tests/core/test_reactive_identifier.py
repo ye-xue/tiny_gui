@@ -3,7 +3,7 @@
 验证 Signal 和 Computed getter 是否有正确的标识
 """
 
-from tiny_gui import create_signal, create_computed, is_reactive, get_reactive_type
+from tiny_gui import create_computed, create_signal, get_reactive_type, is_reactive
 
 
 def test_signal_identifier():
@@ -42,7 +42,6 @@ def test_non_reactive_values():
 
 def test_component_with_reactive_props():
     """测试组件中使用响应式标识"""
-    from tiny_gui.ui.display.text import Text
 
     count, set_count = create_signal(42)
     message = create_computed(lambda: f"Count is {count()}")

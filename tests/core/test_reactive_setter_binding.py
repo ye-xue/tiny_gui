@@ -4,10 +4,10 @@
 支持运行时动态切换绑定。
 """
 
-from tiny_gui import create_signal, create_computed, Component
-from tiny_gui.ui.display.text import Text
+from tiny_gui import create_computed, create_signal
 from tiny_gui.ui.display.button import Button
 from tiny_gui.ui.display.progress import Progress
+from tiny_gui.ui.display.text import Text
 from tiny_gui.ui.form.slider import Slider
 
 

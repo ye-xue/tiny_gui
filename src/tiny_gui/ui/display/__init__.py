@@ -3,37 +3,36 @@
 包含所有用于数据展示的UI组件（不包括表单组件和导航组件）
 """
 
+from .animated_builder import AnimatedBuilder
+from .avatar import Avatar
+from .badge import Badge
 from .button import Button
-from .text import Text
+from .card import Card
+from .carousel import Carousel
+from .collapse import Collapse, CollapseItem
+from .compositing import ClipRect, Opacity, Transform
 from .divider import Divider
-from .progress import Progress
-from .image import Image
 from .icon import Icon
-from .svg import Svg
 from .icons import *  # noqa: F401 F403
 from .icons import __all__ as _icon_names
-from .tag import Tag
-from .badge import Badge
-from .avatar import Avatar
-from .card import Card
-from .collapse import Collapse, CollapseItem
-from .virtual_table import TableColumn
-from .timeline import Timeline, TimelineItem
-from .tree import Tree, TreeNode
-from .carousel import Carousel
-from .transition import FadeTransition, ScaleTransition, SlideTransition
-from .animated_builder import AnimatedBuilder
-from .compositing import Opacity, Transform, ClipRect
+from .image import Image
 from .implicit_animations import (
-    AnimatedOpacity,
-    AnimatedPositioned,
-    AnimatedScale,
-    AnimatedContainer,
     AnimatedAlign,
+    AnimatedContainer,
+    AnimatedOpacity,
     AnimatedPadding,
+    AnimatedPositioned,
     AnimatedRotation,
+    AnimatedScale,
 )
-from .virtual_table import VirtualTable
+from .progress import Progress
+from .svg import Svg
+from .tag import Tag
+from .text import Text
+from .timeline import Timeline, TimelineItem
+from .transition import FadeTransition, ScaleTransition, SlideTransition
+from .tree import Tree, TreeNode
+from .virtual_table import TableColumn, VirtualTable
 
 __all__ = [
     "Button",

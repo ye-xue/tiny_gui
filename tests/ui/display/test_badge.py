@@ -1,5 +1,4 @@
-from tiny_gui.ui import Component, BoxConstraints, Badge, Text
-from tiny_gui.ui.enums import ComponentType
+from tiny_gui.ui import Badge, BoxConstraints, Text
 
 
 class TestBadge:

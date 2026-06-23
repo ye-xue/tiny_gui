@@ -13,12 +13,12 @@ Divider 组件 - 两阶段约束驱动布局（Flutter 风格）
 - text_padding：文字与线条之间的间距（类似 Ant Design 的 padding: 0 1em）
 """
 
-from typing import List, Optional, Tuple, Callable, Any, Union
-from ..core import Component, BoxConstraints
+from typing import Optional, Tuple, Union
+
+from ...core import Color, Font, Rect
 from ...platform.rendering import IGraphicsContext
-from ...core import Rect, Color, Font
-from ...platform.events import Event, EventType
 from ...theme import DesignTokens
+from ..core import BoxConstraints, Component
 from ..enums import DividerDirection
 
 

@@ -12,8 +12,8 @@ import os
 import sys
 from typing import Optional
 
-from .autostart import IAutoStart
 from ..core.logger import logger
+from .autostart import IAutoStart
 
 # 注册表路径
 _RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"

@@ -3,13 +3,14 @@ Tag 标签组件
 用于标记和分类，支持关闭、自定义颜色
 """
 
-from typing import Optional, Callable, Tuple, Union
-from ..core import Component, BoxConstraints
+from typing import Callable, Optional, Tuple, Union
+
+from ...core import Color, Font, Rect
+from ...platform.events import EventType
 from ...platform.rendering import IGraphicsContext
-from ...core import Rect, Color, Font
-from ...platform.events import Event, EventType
 from ...theme import DesignTokens
 from ...theme.tokens import ColorTokens
+from ..core import BoxConstraints, Component
 from ..enums import ComponentType
 from .icons import Close
 

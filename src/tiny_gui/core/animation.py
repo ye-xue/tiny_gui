@@ -29,7 +29,7 @@
 """
 
 import time
-from typing import List, Optional, Callable, Any
+from typing import Callable, List
 
 from .logger import logger
 

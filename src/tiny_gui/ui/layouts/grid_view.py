@@ -3,10 +3,10 @@ GridView 网格布局组件（Flutter GridView）
 """
 
 from typing import List, Optional, Tuple, Union
-from ..core import Component, BoxConstraints
-from ...platform.rendering import IGraphicsContext
-from ..enums import CrossAxisAlignment, MainAxisAlignment
 
+from ...platform.rendering import IGraphicsContext
+from ..core import BoxConstraints, Component
+from ..enums import CrossAxisAlignment, MainAxisAlignment
 
 _GRID_MAIN_ALIGNMENTS = {
     MainAxisAlignment.START,

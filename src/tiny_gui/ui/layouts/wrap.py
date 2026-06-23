@@ -5,10 +5,11 @@ Wrap 自动换行布局组件（Flutter Wrap）
 超出可用空间时自动换行/列。
 """
 
-from typing import List, Optional, Tuple, Union
-from ..core import Component, BoxConstraints
+from typing import List, Tuple, Union
+
 from ...platform.rendering import IGraphicsContext
-from ..enums import WrapAlignment, WrapCrossAlignment, RunAlignment, WrapDirection, FlexFit
+from ..core import BoxConstraints, Component
+from ..enums import RunAlignment, WrapAlignment, WrapCrossAlignment, WrapDirection
 from .flexible import Flexible
 
 INF = float("inf")

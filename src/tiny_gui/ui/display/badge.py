@@ -3,12 +3,12 @@ Badge 徽标组件
 出现在图标或文字右上角的徽标数字
 """
 
-from typing import Optional, Tuple, Union
-from ..core import Component, BoxConstraints
+from typing import Optional, Tuple
+
+from ...core import Color, Font, Rect
 from ...platform.rendering import IGraphicsContext
-from ...core import Rect, Color, Font
 from ...theme import DesignTokens
-from ..enums import ComponentType
+from ..core import BoxConstraints, Component
 
 
 class Badge(Component):

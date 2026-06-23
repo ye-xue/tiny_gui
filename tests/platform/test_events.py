@@ -3,22 +3,21 @@
 import pytest
 
 from tiny_gui.platform.events import (
+    CustomEvent,
     Event,
     EventType,
-    MouseEvent,
-    KeyEvent,
-    WindowEvent,
     FocusEvent,
-    ScrollEvent,
-    PaintEvent,
-    CustomEvent,
-    MouseEventType,
-    KeyEventType,
-    WindowEventType,
     FocusEventType,
+    KeyEvent,
+    KeyEventType,
+    MouseEvent,
+    MouseEventType,
+    PaintEvent,
+    ScrollEvent,
     ScrollEventType,
+    WindowEvent,
+    WindowEventType,
 )
-
 
 # ==================== EventType ====================
 
@@ -90,7 +89,6 @@ def test_mouse_event_creation():
 
 def test_mouse_event_immutable():
     me = MouseEvent(10, 20)
-    import pytest
 
     with pytest.raises(AttributeError):
         me.x = 999
@@ -139,7 +137,6 @@ def test_key_event_creation():
 
 def test_key_event_immutable():
     ke = KeyEvent(65)
-    import pytest
 
     with pytest.raises(AttributeError):
         ke.key_code = 999
@@ -182,7 +179,6 @@ def test_window_event_creation():
 
 def test_window_event_immutable():
     we = WindowEvent(800, 600)
-    import pytest
 
     with pytest.raises(AttributeError):
         we.width = 1024

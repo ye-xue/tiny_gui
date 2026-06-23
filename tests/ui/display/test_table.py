@@ -1,18 +1,19 @@
-from tiny_gui.ui import Component, BoxConstraints, Text
-from tiny_gui.ui.display.virtual_table import TableColumn, VirtualTable
-from tiny_gui.ui.enums import (
-    TableColumnAlign,
-    TableCellType,
-    TableWidthMode,
-    TableSelectMode,
-)
-from ._spy_context import SpyContext
 from tiny_gui.platform.events import (
-    MouseEvent,
-    MouseEventType,
     EventType,
     KeyEvent,
+    MouseEvent,
+    MouseEventType,
 )
+from tiny_gui.ui import BoxConstraints
+from tiny_gui.ui.display.virtual_table import TableColumn, VirtualTable
+from tiny_gui.ui.enums import (
+    TableCellType,
+    TableColumnAlign,
+    TableSelectMode,
+    TableWidthMode,
+)
+
+from ._spy_context import SpyContext
 
 
 class TestTableColumn:
@@ -50,7 +51,9 @@ class TestTableColumn:
         assert col.cell_type == TableCellType.CHECKBOX
 
     def test_cell_format(self):
-        fmt = lambda v: f"${v:.2f}"
+        def fmt(v):
+            return f"${v:.2f}"
+
         col = TableColumn(key="price", title="价格", cell_format=fmt)
         assert col.cell_format is fmt
 
@@ -421,7 +424,6 @@ class TestVirtualTable:
         t = VirtualTable(columns=[col], records=[{"score": 85}])
         t.layout(BoxConstraints(0, 500, 0, 500))
         # 验证条件格式化方法可被调用
-        from tiny_gui.core import Rect, Color, Font
 
         # 创建一个简单的 mock context
         class MockCtx:
@@ -491,7 +493,6 @@ class TestVirtualTable:
     def test_set_density(self):
         """密度切换"""
         t = self._make_table()
-        original_row_h = t._row_height
         t.set_density("compact")
         assert t._row_height == 28
         assert t._header_height == 32
@@ -722,7 +723,6 @@ class TestVirtualTableFrozenRowWarning:
 
     def test_frozen_row_count_silently_ignored(self):
         """frozen_row_count > 0 时应被置为 0 并发 warning"""
-        import logging
 
         cols = [TableColumn(key="c", title="C", width=80)]
         records = [{"c": i} for i in range(5)]
@@ -738,7 +738,7 @@ class TestVirtualTableFrozenRowWarning:
         @contextlib.contextmanager
         def ctx():
             logger = logging.getLogger("tiny_gui")
-            handler = logging.handlers.MemoryHandler(capacity=10) if hasattr(logging, "handlers") else None
+            logging.handlers.MemoryHandler(capacity=10) if hasattr(logging, "handlers") else None
             records = []
 
             class _ListHandler(logging.Handler):

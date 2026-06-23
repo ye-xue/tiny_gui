@@ -4,10 +4,11 @@ Avatar 头像组件
 """
 
 from typing import Optional, Tuple, Union
-from ..core import Component, BoxConstraints
+
+from ...core import Color, Font, Rect
 from ...platform.rendering import IGraphicsContext
-from ...core import Rect, Color, Font
 from ...theme import DesignTokens
+from ..core import BoxConstraints, Component
 
 
 class Avatar(Component):

@@ -4,13 +4,14 @@ Pagination 分页器组件
 """
 
 import math
-from typing import Optional, Callable, List, Tuple, Union
-from ..core import Component, BoxConstraints
-from ...platform.rendering import IGraphicsContext
-from ...core import Rect, Color, Font
-from ...platform.events import Event, EventType
+from typing import Callable, List, Tuple
+
+from ...core import Color, Font, Rect
 from ...platform.cursor import CursorType
+from ...platform.events import EventType
+from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
+from ..core import BoxConstraints, Component
 from ..display.icons import Left, Right
 
 

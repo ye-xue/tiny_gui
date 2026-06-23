@@ -4,13 +4,13 @@ Popover 气泡卡片组件
 """
 
 import time
-from typing import Optional, Callable, Tuple, Union
-from ..core import Component, BoxConstraints
+from typing import Callable, Tuple, Union
+
+from ...core import Color, Font, Rect
+from ...platform.events import EventType
 from ...platform.rendering import IGraphicsContext
-from ...core import Rect, Color, Font
-from ...platform.events import Event, EventType
-from ...platform.cursor import CursorType
 from ...theme import DesignTokens
+from ..core import BoxConstraints, Component
 from ..enums import PopoverPosition, TriggerMode
 
 

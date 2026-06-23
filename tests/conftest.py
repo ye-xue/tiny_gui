@@ -1,5 +1,5 @@
-import sys
 import os
+import sys
 
 _src_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src")
 _src_path = os.path.normpath(_src_path)

@@ -4,13 +4,13 @@ Modal 模态遮罩组件（组合式架构）
 作为 Dialog、Drawer 等覆盖层组件的基础
 """
 
-from typing import Optional, Callable, Tuple, Union
-from ..core import Component, BoxConstraints
+from typing import Callable, Tuple
+
+from ...core import Color, Rect
+from ...platform.events import EventType
 from ...platform.rendering import IGraphicsContext
-from ...core import Rect, Color
-from ...platform.events import Event, EventType
-from ...theme import DesignTokens
 from ...theme.tokens import ColorTokens
+from ..core import BoxConstraints, Component
 
 
 class Modal(Component):

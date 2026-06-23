@@ -19,15 +19,15 @@ GridView 网格布局组件独立测试
 import pytest
 
 from tiny_gui.ui import (
-    Component,
     BoxConstraints,
-    GridView,
-    CrossAxisAlignment,
-    MainAxisAlignment,
-    Container,
     Column,
-    Text,
+    Component,
+    Container,
+    CrossAxisAlignment,
+    GridView,
+    MainAxisAlignment,
     SizedBox,
+    Text,
 )
 
 

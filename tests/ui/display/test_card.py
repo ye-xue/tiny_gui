@@ -1,4 +1,4 @@
-from tiny_gui.ui import Component, BoxConstraints, Card, Text
+from tiny_gui.ui import BoxConstraints, Card, Text
 
 
 class TestCard:

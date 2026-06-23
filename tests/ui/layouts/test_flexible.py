@@ -13,15 +13,14 @@ Flexible / Expanded 弹性布局组件独立测试
 """
 
 from tiny_gui.ui import (
-    Component,
     BoxConstraints,
     Column,
-    Row,
-    Flexible,
+    Component,
     Expanded,
-    MainAxisAlignment,
-    MainAxisSize,
     FlexFit,
+    Flexible,
+    MainAxisSize,
+    Row,
 )
 
 

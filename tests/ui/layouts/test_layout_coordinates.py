@@ -11,32 +11,21 @@
 """
 
 from tiny_gui.ui import (
-    Component,
-    BoxConstraints,
-    Column,
-    Row,
-    SizedBox,
-    Container,
-    ListView,
-    Stack,
-    Positioned,
-    Flexible,
-    Expanded,
-    Wrap,
-    Spacer,
-    Center,
-    Padding,
     Align,
-    GridView,
-    MainAxisAlignment,
-    CrossAxisAlignment,
-    MainAxisSize,
-    StackFit,
-    StackAlignment,
-    WrapAlignment,
-    FlexFit,
+    BoxConstraints,
+    Center,
+    Column,
+    Component,
+    Container,
     ContainerAlignment,
+    CrossAxisAlignment,
+    ListView,
+    Padding,
+    Positioned,
+    Row,
     ScrollDirection,
+    SizedBox,
+    Stack,
 )
 
 
@@ -462,10 +451,10 @@ class TestHitTest:
         c.set_bounds_internal(200, 100, 100, 50)
         c._position_dirty = False
 
-        assert c.hit_test(200, 100) == True
-        assert c.hit_test(299, 149) == True
-        assert c.hit_test(199, 100) == False
-        assert c.hit_test(300, 100) == False
+        assert c.hit_test(200, 100)
+        assert c.hit_test(299, 149)
+        assert not c.hit_test(199, 100)
+        assert not c.hit_test(300, 100)
 
     def test_hit_test_nested(self):
         parent = _FixedChild(200, 100)
@@ -477,6 +466,6 @@ class TestHitTest:
 
         parent.update_absolute_position()
 
-        assert child.hit_test(50 + 10, 30 + 20) == True
-        assert child.hit_test(50 + 10 + 79, 30 + 20 + 39) == True
-        assert child.hit_test(50 + 10 - 1, 30 + 20) == False
+        assert child.hit_test(50 + 10, 30 + 20)
+        assert child.hit_test(50 + 10 + 79, 30 + 20 + 39)
+        assert not child.hit_test(50 + 10 - 1, 30 + 20)

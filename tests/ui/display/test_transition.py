@@ -1,16 +1,15 @@
 """测试过渡动画组件"""
 
-import pytest
 from unittest.mock import MagicMock
+
+import pytest
+
 from tiny_gui.core.animation import (
-    AnimationController,
-    CurvedAnimation,
     Animation,
-    Curves,
-    Tween,
+    AnimationController,
     AnimationFrame,
 )
-from tiny_gui.ui.core import Component, BoxConstraints
+from tiny_gui.ui.core import BoxConstraints, Component
 from tiny_gui.ui.display.transition import (
     FadeTransition,
     ScaleTransition,

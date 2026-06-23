@@ -16,12 +16,12 @@ platform/renderer.py中的具体Renderer类（简化兼容层）。
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Optional, Tuple, Literal, final, TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal, Optional, Tuple, final
 
 # 仅用于类型注解，运行时本模块不持有这些名字，外部无法
 # 通过 `from .rendering import Rect` 导入——必须从 core 导入。
 if TYPE_CHECKING:
-    from ..core.graphics import Rect, Color, Font, DEFAULT_FALLBACK_FAMILIES
+    from ..core.graphics import DEFAULT_FALLBACK_FAMILIES, Color, Font, Rect
 
 
 class IGraphicsContext(ABC):

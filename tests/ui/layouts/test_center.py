@@ -9,7 +9,7 @@ Center 居中布局组件独立测试
 5. 约束边界条件：tight constraints、min constraints、expand、超大子组件
 """
 
-from tiny_gui.ui import Component, BoxConstraints, Center
+from tiny_gui.ui import BoxConstraints, Center, Component
 
 
 class _FixedChild(Component):
@@ -91,7 +91,7 @@ class TestCenterCentering:
 
     def test_centers_nested_child(self):
         inner = _FixedChild(50, 30)
-        outer = _FixedChild(200, 100)
+        _FixedChild(200, 100)
         c = Center(child=inner)
         c.layout(BoxConstraints.tight(200, 100))
         assert inner.offset_x == (200 - 50) // 2

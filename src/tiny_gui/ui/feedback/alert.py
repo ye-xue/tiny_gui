@@ -3,14 +3,15 @@ Alert 警告横幅组件
 用于页面中展示重要的提示信息（组合式架构）
 """
 
-from typing import Optional, Callable, Tuple, Union
-from ..core import Component, BoxConstraints
-from ..layouts import Row, Column, Container, SizedBox, Expanded
-from ..display import Text
-from ..display.icons import CheckCircle, ExclamationCircle, CloseCircle, InfoCircle, Close
+from typing import Callable, Optional, Tuple, Union
+
 from ...theme import DesignTokens
 from ...theme.tokens import ColorTokens
+from ..core import BoxConstraints, Component
+from ..display import Text
+from ..display.icons import CheckCircle, Close, CloseCircle, ExclamationCircle, InfoCircle
 from ..enums import ComponentType
+from ..layouts import Column, Container, Expanded, Row, SizedBox
 
 
 class Alert(Component):

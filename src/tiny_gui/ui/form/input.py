@@ -3,22 +3,23 @@ Input 输入框组件
 支持多种类型(text/password/textarea)，支持中文输入法，支持主题参数自定义
 """
 
-from typing import Callable, Any, Optional, Tuple, Union
-from ..core import Component, BoxConstraints
-from ...platform.rendering import IGraphicsContext
-from ...core import Rect, Color, Font
-from ...platform.events import Event, EventType, ImePurpose
-from ...platform.cursor import CursorType
-from ...platform.text_utils import (
-    get_cluster_boundaries,
-    snap_to_cluster_boundary,
-    find_prev_cluster_boundary,
-    find_next_cluster_boundary,
-)
-from ...theme import DesignTokens
-from ..enums import InputType
+from typing import Callable, Optional, Tuple, Union
+
+from ...core import Color, Font, Rect
 from ...core.animation import AnimationController
 from ...core.logger import logger
+from ...platform.cursor import CursorType
+from ...platform.events import EventType, ImePurpose
+from ...platform.rendering import IGraphicsContext
+from ...platform.text_utils import (
+    find_next_cluster_boundary,
+    find_prev_cluster_boundary,
+    get_cluster_boundaries,
+    snap_to_cluster_boundary,
+)
+from ...theme import DesignTokens
+from ..core import BoxConstraints, Component
+from ..enums import InputType
 
 
 class Input(Component):
@@ -847,7 +848,6 @@ class Input(Component):
         key_name = key_data.key_name
         shift = key_data.shift
         ctrl = key_data.ctrl
-        character = key_data.character
 
         # 处理特殊键
         if key_name == "Backspace":
@@ -954,7 +954,7 @@ class Input(Component):
         if self.on_change:
             try:
                 self.on_change(new_text)
-            except Exception as e:
+            except Exception:
                 pass  # 静默处理回调错误
 
         # 标记布局为脏（因为文本长度改变）
@@ -1343,10 +1343,8 @@ class Input(Component):
         content_y = y - self._padding_y + self.scroll_offset_y
         visual_line_index = max(0, int(content_y // line_height))
 
-        context_found = False
         with self.measure_context() as context:
             if context is not None:
-                context_found = True
                 font = Font(size=self._font_size, weight=400)
                 wrapped_lines = self._get_wrapped_lines(full_text, visible_width, font, context)
 
@@ -1496,10 +1494,10 @@ class Input(Component):
         # ✅ 获取显示文本（密码模式下是圆点）
         """
         精确计算光标的 x 坐标（逻辑像素）
-            
+
         Args:
             context: 图形上下文（可选，用于精确测量）
-                
+
         Returns:
             光标的 x 坐标（相对于输入框，逻辑像素）
         """
@@ -1652,11 +1650,10 @@ class Input(Component):
         thumb_height = max(self._scrollbar.min_thumb_size, int(visible_height * visible_height / content_height))
         track_height = visible_height
 
-        thumb_y = 0
         if max_scroll_y > 0:
-            thumb_y = int(self.scroll_offset_y * (track_height - thumb_height) / max_scroll_y)
+            int(self.scroll_offset_y * (track_height - thumb_height) / max_scroll_y)
 
-        sb_x = self.width - self._scrollbar.fixed_size - 3
+        self.width - self._scrollbar.fixed_size - 3
         sb_y = self._padding_y
         sb_rel_y = rel_y - sb_y
 
@@ -1741,9 +1738,9 @@ class Input(Component):
             full_text = before + self._ime_composition_text + after
 
         if self.password and not self._show_password:
-            display_text = "●" * len(full_text)
+            "●" * len(full_text)
         else:
-            display_text = full_text
+            pass
 
         line_height = text_height + 2
         self._line_height = line_height

@@ -3,13 +3,13 @@ Drawer 抽屉面板组件
 从屏幕边缘滑出的面板
 """
 
-from typing import Optional, Callable, Tuple, Union
-from ..core import Component, BoxConstraints
+from typing import Callable, Tuple, Union
+
+from ...core import Color, Font, Rect
+from ...platform.events import EventType
 from ...platform.rendering import IGraphicsContext
-from ...core import Rect, Color, Font
-from ...platform.events import Event, EventType
-from ...platform.cursor import CursorType
 from ...theme import DesignTokens
+from ..core import BoxConstraints, Component
 from ..enums import DrawerDirection
 
 

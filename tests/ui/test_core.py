@@ -1,8 +1,8 @@
 """测试 Component 基类和 BoxConstraints"""
 
-from tiny_gui.ui import Component, BoxConstraints, Key
-from tiny_gui.ui.enums import ComponentType, ComponentSize
-from tiny_gui.platform.events import Event, EventType, CustomEvent
+from tiny_gui.platform.events import CustomEvent, Event, EventType
+from tiny_gui.ui import BoxConstraints, Component, Key
+from tiny_gui.ui.enums import ComponentType
 
 
 class SimpleComponent(Component):

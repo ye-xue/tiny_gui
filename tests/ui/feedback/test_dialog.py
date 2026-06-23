@@ -1,4 +1,4 @@
-from tiny_gui.ui import Component, BoxConstraints, Dialog
+from tiny_gui.ui import BoxConstraints, Dialog
 from tiny_gui.ui.enums import DialogType
 
 

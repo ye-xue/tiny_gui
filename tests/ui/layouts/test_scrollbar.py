@@ -1,9 +1,8 @@
 """测试 Scrollbar 滚动条组件"""
 
-import pytest
-from tiny_gui.ui import Component, BoxConstraints
+from tiny_gui.ui import BoxConstraints
+from tiny_gui.ui.enums import ScrollbarMode, ScrollDirection
 from tiny_gui.ui.layouts.scrollbar import Scrollbar
-from tiny_gui.ui.enums import ScrollDirection, ScrollbarMode
 
 
 class TestScrollbar:

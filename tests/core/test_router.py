@@ -11,16 +11,17 @@
 """
 
 import pytest
-from tiny_gui.core import Router, RouteRecord, RouteConfig
+
+from tiny_gui.core import RouteConfig, Router, RouteRecord
 from tiny_gui.ui import RouterView, Window
-from tiny_gui.ui.core import Component, BoxConstraints
+from tiny_gui.ui.core import BoxConstraints, Component
 
 
 def _make_rv(router=None, **kwargs):
     """创建 RouterView，通过 Window 注入 router"""
     rv = RouterView(**kwargs)
     if router is not None:
-        win = Window(child=rv, router=router)
+        Window(child=rv, router=router)
     return rv
 
 
@@ -1647,7 +1648,10 @@ class TestNavigateCallbacks:
         router.add_route("/about", BlankPage)
 
         records = []
-        cb = lambda r: records.append(r.path)
+
+        def cb(r):
+            return records.append(r.path)
+
         router.on_navigate(cb)
 
         router.push("/home")
@@ -1662,7 +1666,9 @@ class TestNavigateCallbacks:
         router = Router()
         router.add_route("/home", BlankPage)
 
-        cb = lambda r: None
+        def cb(r):
+            return None
+
         router.off_navigate(cb)  # 不应抛异常
 
     def test_off_navigate_one_of_multiple(self):
@@ -1671,8 +1677,13 @@ class TestNavigateCallbacks:
         router.add_route("/home", BlankPage)
 
         r1, r2 = [], []
-        cb1 = lambda r: r1.append(r.path)
-        cb2 = lambda r: r2.append(r.path)
+
+        def cb1(r):
+            return r1.append(r.path)
+
+        def cb2(r):
+            return r2.append(r.path)
+
         router.on_navigate(cb1)
         router.on_navigate(cb2)
 

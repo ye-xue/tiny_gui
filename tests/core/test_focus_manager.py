@@ -1,6 +1,5 @@
 """测试 FocusManager 焦点管理器"""
 
-import pytest
 from tiny_gui.core.focus_manager import FocusManager
 from tiny_gui.platform.events import EventType
 
@@ -219,7 +218,7 @@ class TestFocusManager:
         comp._event_callbacks[EventType.KEY_DOWN] = on_key
 
         event = _MockKeyboardEvent()
-        result = fm.dispatch_keyboard_event(event)
+        fm.dispatch_keyboard_event(event)
         assert comp._last_event is event
 
     def test_cleanup(self):

@@ -14,17 +14,16 @@
   - 支持浅色/深色/自定义主题
 """
 
-from .tokens import DesignTokens
-
 from .manager import (
     Theme,
     ThemeManager,
-    theme_manager,
-    get_theme_manager,
     get_current_theme,
+    get_theme_manager,
     set_theme,
+    theme_manager,
     toggle_dark_mode,
 )
+from .tokens import DesignTokens
 
 __all__ = [
     # 设计令牌（统一访问接口）

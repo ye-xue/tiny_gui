@@ -1,4 +1,4 @@
-from tiny_gui.ui import Component, BoxConstraints, Pagination
+from tiny_gui.ui import BoxConstraints, Pagination
 
 
 class TestPagination:

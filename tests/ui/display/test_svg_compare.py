@@ -5,10 +5,11 @@
 """
 
 import os
+
 import pytest
 
 try:
-    from svg.path import parse_path, Arc, Move, Line, CubicBezier, Close, QuadraticBezier
+    from svg.path import Arc, Close, CubicBezier, Line, Move, QuadraticBezier, parse_path
 
     HAS_SVG_PATH = True
 except ImportError:

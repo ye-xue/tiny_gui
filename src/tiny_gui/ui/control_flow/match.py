@@ -4,8 +4,9 @@ Match 多分支条件渲染组件
 """
 
 from typing import List
-from ..core import Component, BoxConstraints
+
 from ...core.reactive import create_effect, is_reactive
+from ..core import BoxConstraints, Component
 
 
 class Match(Component):

@@ -1,4 +1,4 @@
-from tiny_gui.ui import Component, BoxConstraints, Avatar, SizedBox
+from tiny_gui.ui import Avatar, BoxConstraints, SizedBox
 
 
 class TestAvatar:

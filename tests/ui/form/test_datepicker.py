@@ -1,4 +1,4 @@
-from tiny_gui.ui import Component, BoxConstraints, DatePicker
+from tiny_gui.ui import BoxConstraints, DatePicker
 
 
 class TestDatePicker:

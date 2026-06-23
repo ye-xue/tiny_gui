@@ -8,8 +8,8 @@
 """
 
 from abc import ABC, abstractmethod
-from typing import Optional, Any, Literal, final
 from enum import Enum, auto
+from typing import Any, Literal, Optional, final
 
 
 class EventType(Enum):

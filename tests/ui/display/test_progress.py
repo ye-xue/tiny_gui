@@ -1,4 +1,4 @@
-from tiny_gui.ui import Component, BoxConstraints, Progress
+from tiny_gui.ui import BoxConstraints, Progress
 
 
 class TestProgress:

@@ -3,14 +3,15 @@ Dialog 对话框组件
 基于 Modal 的模态对话框，支持多种类型和自定义内容
 """
 
-from typing import Optional, Callable, Tuple, Union, List
-from ..core import Component, BoxConstraints
+from typing import Callable, Tuple, Union
+
+from ...platform.events import EventType
 from ...platform.rendering import IGraphicsContext
-from ...platform.events import Event, EventType
 from ...theme import DesignTokens
-from ..enums import DialogType, ComponentType, MainAxisAlignment, MainAxisSize
+from ..core import BoxConstraints, Component
+from ..display.icons import CheckCircle, Close, CloseCircle, ExclamationCircle, InfoCircle, QuestionCircle
+from ..enums import ComponentType, DialogType, MainAxisAlignment, MainAxisSize
 from .modal import Modal
-from ..display.icons import InfoCircle, CheckCircle, ExclamationCircle, CloseCircle, QuestionCircle, Close
 
 
 class Dialog(Component):
@@ -255,9 +256,9 @@ class Dialog(Component):
         self.request_layout()
 
     def _build_dialog_content(self):
-        from ..layouts import Column, Row, SizedBox
-        from ..display import Text, Divider
+        from ..display import Divider, Text
         from ..display.button import Button
+        from ..layouts import Column, Row, SizedBox
         from ..layouts.container import Container
 
         children = []

@@ -6,8 +6,6 @@ FocusManager - 统一的焦点管理器
 焦点变化时自动发射 FOCUS_IN / FOCUS_OUT 事件。
 """
 
-from typing import Optional, Set
-
 from .logger import logger
 
 
@@ -89,7 +87,7 @@ class FocusManager:
             event_name: 'focus_in' 或 'focus_out'
             related_target: 焦点变化的另一端组件（FOCUS_IN 时为旧组件，FOCUS_OUT 时为新组件）
         """
-        from ..platform.events import EventType, FocusEventType, FocusEvent
+        from ..platform.events import EventType, FocusEvent, FocusEventType
 
         if event_name == "focus_in":
             event_type = EventType.FOCUS_IN

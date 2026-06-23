@@ -1,6 +1,6 @@
-from tiny_gui.ui.enums import ComponentType
-from tiny_gui.ui import Button, BoxConstraints
 from tiny_gui.theme import DesignTokens
+from tiny_gui.ui import BoxConstraints, Button
+from tiny_gui.ui.enums import ComponentType
 
 
 def test_button_default():

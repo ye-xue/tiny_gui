@@ -2,16 +2,16 @@
 Button 组件 - 基于设计令牌系统
 """
 
-from typing import List, Optional, Tuple, Callable, Any, Union
-import math
-from ..core import Component, BoxConstraints
-from ...platform.rendering import IGraphicsContext
-from ...core import Rect, Color, Font
-from ...platform.events import Event, EventType
-from ...platform.cursor import CursorType
-from ...theme import DesignTokens
-from ..enums import ComponentType
+from typing import Callable, Optional, Tuple, Union
+
+from ...core import Color, Font, Rect
 from ...core.logger import logger
+from ...platform.cursor import CursorType
+from ...platform.events import EventType
+from ...platform.rendering import IGraphicsContext
+from ...theme import DesignTokens
+from ..core import Component
+from ..enums import ComponentType
 
 
 class Button(Component):

@@ -4,12 +4,13 @@ Tooltip 文字提示组件
 """
 
 import time
-from typing import Optional, Callable, Tuple, Union
-from ..core import Component, BoxConstraints
+from typing import Optional, Tuple, Union
+
+from ...core import Color, Font, Rect
+from ...platform.events import EventType
 from ...platform.rendering import IGraphicsContext
-from ...core import Rect, Color, Font
-from ...platform.events import Event, EventType
 from ...theme import DesignTokens
+from ..core import BoxConstraints, Component
 from ..enums import TooltipPosition
 
 

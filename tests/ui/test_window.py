@@ -1,6 +1,6 @@
 """测试 Window 类"""
 
-from tiny_gui.ui import Window, Component, Column, Text
+from tiny_gui.ui import Text, Window
 
 
 def test_window_default_construction():

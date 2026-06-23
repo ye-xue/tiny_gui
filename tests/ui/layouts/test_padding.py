@@ -1,8 +1,6 @@
 """测试 Padding 内边距组件"""
 
-import pytest
-from tiny_gui.ui import Component, BoxConstraints, Padding
-from tiny_gui.ui.display.text import Text
+from tiny_gui.ui import BoxConstraints, Component, Padding
 
 
 class _FixedChild(Component):

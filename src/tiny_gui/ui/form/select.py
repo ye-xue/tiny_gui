@@ -3,18 +3,17 @@ Select 下拉选择组件（组合式架构）
 支持单选、搜索过滤、禁用状态
 """
 
-from typing import Optional, Callable, List, Tuple, Union, Any
-from ..core import Component, BoxConstraints
-from ..layouts import Row, Column, Container, SizedBox, Flexible, Expanded
-from ..display import Text
-from ..display.icons import Down, Up
-from ...platform.rendering import IGraphicsContext
-from ...core import Rect, Color, Font
-from ...platform.events import Event, EventType
+from typing import Any, Callable, List, Optional, Tuple, Union
+
 from ...platform.cursor import CursorType
+from ...platform.events import EventType
+from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
 from ...theme.tokens import ColorTokens
-from ..enums import ComponentType
+from ..core import BoxConstraints, Component
+from ..display import Text
+from ..display.icons import Down, Up
+from ..layouts import Column, Container, Expanded, Row, SizedBox
 
 
 class SelectOption:
@@ -177,7 +176,7 @@ class _SelectOverlay(Component):
                 )
                 option_widgets.append(opt_container)
 
-        from ..enums import MainAxisSize, CrossAxisAlignment
+        from ..enums import CrossAxisAlignment, MainAxisSize
 
         options_column = Column(
             children=option_widgets,
@@ -652,7 +651,7 @@ class Select(Component):
             return
 
         abs_x, abs_y = self.get_absolute_position()
-        local_x = event.mouse.x - abs_x
+        event.mouse.x - abs_x
         local_y = event.mouse.y - abs_y
 
         if self._dropdown_open:

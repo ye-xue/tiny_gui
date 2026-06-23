@@ -1,5 +1,3 @@
-from .logger import logger
-
 """
 定时器管理器 - 跨平台实现
 
@@ -11,9 +9,9 @@ from .logger import logger
 """
 
 import threading
-import time
-from typing import Dict, Callable, Optional
-from weakref import WeakValueDictionary
+from typing import Callable, Dict, Optional
+
+from .logger import logger
 
 
 class TimerManager:

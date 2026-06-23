@@ -2,10 +2,11 @@
 Container 布局组件
 """
 
-from typing import List, Optional, Tuple, Union
-from ..core import Component, BoxConstraints
+from typing import Optional, Tuple, Union
+
+from ...core import Color, Rect
 from ...platform.rendering import IGraphicsContext
-from ...core import Rect, Color
+from ..core import BoxConstraints, Component
 from ..enums import ContainerAlignment
 
 
@@ -361,7 +362,6 @@ class Container(Component):
 
     def _resolve_color(self, color_str):
         """将颜色字符串解析为 RGB 元组"""
-        from ...theme import DesignTokens
 
         if isinstance(color_str, str):
             return Color.from_hex(color_str).to_rgb()

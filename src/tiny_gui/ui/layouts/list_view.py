@@ -3,12 +3,12 @@ ListView 布局组件 - 基于设计令牌系统
 普通列表布局，所有子组件都会被创建和布局
 """
 
-from typing import List, Optional, Tuple, Union, Callable
-from ..core import Component, BoxConstraints
-from ...platform.rendering import IGraphicsContext
-from ...theme import DesignTokens
-from ..enums import ScrollDirection, ScrollPhysics, ScrollbarMode
+from typing import Callable, List, Optional, Tuple, Union
+
 from ...core.logger import logger
+from ...platform.rendering import IGraphicsContext
+from ..core import BoxConstraints, Component
+from ..enums import ScrollbarMode, ScrollDirection, ScrollPhysics
 
 
 class ScrollController:
@@ -280,7 +280,7 @@ class ListView(Component):
             current_y += child_height + self._spacing
 
         total_height = current_y - self._spacing + self._padding
-        total_width = max_child_width + 2 * self._padding + scrollbar_width
+        max_child_width + 2 * self._padding + scrollbar_width
 
         self._content_size = total_height
         if constraints.max_height != float("inf"):
@@ -417,7 +417,7 @@ class ListView(Component):
         self._emit_scroll_event()
 
     def _emit_scroll_event(self):
-        from ...platform.events import EventType, ScrollEventType, ScrollEvent
+        from ...platform.events import EventType, ScrollEvent, ScrollEventType
 
         direction = "vertical" if self._scroll_direction == ScrollDirection.VERTICAL else "horizontal"
         scroll_data = ScrollEvent(

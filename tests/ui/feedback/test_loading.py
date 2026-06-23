@@ -2,9 +2,8 @@
 测试 Spinner 子组件功能
 """
 
-from tiny_gui.ui.feedback.loading import Spinner
 from tiny_gui.ui.display.button import Button
-from tiny_gui.platform.events import EventType
+from tiny_gui.ui.feedback.loading import Spinner
 
 
 def test_spinner_without_child():

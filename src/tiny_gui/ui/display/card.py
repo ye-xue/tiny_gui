@@ -3,13 +3,15 @@ Card 卡片组件
 将信息聚合在卡片容器中展示（组合式架构）
 """
 
-from typing import Optional, Tuple, Union, List
-from ..core import Component, BoxConstraints
-from ..layouts import Column, Container
-from ..display import Text, Divider
+from typing import Tuple
+
+from ...core import Color, Rect
 from ...platform.rendering import IGraphicsContext
-from ...core import Rect, Color
 from ...theme import DesignTokens
+from ..core import BoxConstraints, Component
+from ..layouts import Column, Container
+from .divider import Divider
+from .text import Text
 
 
 class Card(Component):
@@ -184,7 +186,6 @@ class Card(Component):
         self._root.parent = self
 
     def _rebuild(self):
-        old_root = self._root
         self._build()
         if self.is_mounted:
             self.request_layout()

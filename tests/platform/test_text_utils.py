@@ -13,16 +13,15 @@
 import pytest
 
 from tiny_gui.platform.text_utils import (
-    is_emoji_base,
-    split_into_clusters,
-    get_cluster_boundaries,
-    snap_to_cluster_boundary,
-    find_prev_cluster_boundary,
-    find_next_cluster_boundary,
-    find_emoji_font,
     EMOJI_CAPABLE_FONTS,
+    find_emoji_font,
+    find_next_cluster_boundary,
+    find_prev_cluster_boundary,
+    get_cluster_boundaries,
+    is_emoji_base,
+    snap_to_cluster_boundary,
+    split_into_clusters,
 )
-
 
 # ==================== is_emoji_base ====================
 
@@ -283,7 +282,7 @@ class TestSplitIntoClusters:
 
     def test_multiple_emojis_with_text(self):
         # "Hi😀Bye🎉Ok" → 每个普通字符独立成簇
-        text = f"Hi\U0001f600Bye\U0001f389Ok"
+        text = "Hi\U0001f600Bye\U0001f389Ok"
         result = split_into_clusters(text)
         # 找到 emoji 簇
         emoji_indices = [i for i, (t, _) in enumerate(result) if t == "emoji"]
@@ -299,7 +298,7 @@ class TestSplitIntoClusters:
             "1\ufe0f\u20e3",
             "\U0001f1e8\U0001f1f3",
             "\U0001f468\u200d\U0001f469\u200d\U0001f467",
-            f"测试1\ufe0f\u20e3emoji\U0001f600结束",
+            "测试1\ufe0f\u20e3emoji\U0001f600结束",
             "A\ufe0fB",
         ]
         for text in texts:
@@ -336,7 +335,7 @@ class TestGetClusterBoundaries:
 
     def test_keycap_with_text(self):
         # "1️⃣AB" → [0, 3, 4, 5]
-        text = f"1\ufe0f\u20e3AB"
+        text = "1\ufe0f\u20e3AB"
         assert get_cluster_boundaries(text) == (0, 3, 4, 5)
 
     def test_flag_emoji(self):
@@ -351,7 +350,7 @@ class TestGetClusterBoundaries:
 
     def test_mixed_keycap_and_cjk(self):
         # "1️⃣你好" → [0, 3, 4, 5]
-        text = f"1\ufe0f\u20e3你好"
+        text = "1\ufe0f\u20e3你好"
         assert get_cluster_boundaries(text) == (0, 3, 4, 5)
 
     def test_multiple_emojis(self):
@@ -403,7 +402,7 @@ class TestSnapToClusterBoundary:
 
     def test_keycap_emoji_snap(self):
         # "1️⃣你好" boundaries: [0, 3, 4, 5]
-        text = f"1\ufe0f\u20e3你好"
+        text = "1\ufe0f\u20e3你好"
         boundaries = get_cluster_boundaries(text)
         # pos=1 (inside keycap) → snap to 0 or 3
         assert snap_to_cluster_boundary(1, boundaries) == 0
@@ -426,12 +425,12 @@ class TestFindPrevClusterBoundary:
 
     def test_inside_keycap(self):
         # "1️⃣A" → cursor at pos 2 (inside keycap) → prev boundary is 0
-        text = f"1\ufe0f\u20e3A"
+        text = "1\ufe0f\u20e3A"
         assert find_prev_cluster_boundary(text, 2) == 0
 
     def test_after_keycap(self):
         # "1️⃣A" → cursor at pos 3 (after keycap) → prev boundary is 0 (keycap start)
-        text = f"1\ufe0f\u20e3A"
+        text = "1\ufe0f\u20e3A"
         assert find_prev_cluster_boundary(text, 3) == 0
 
     def test_empty_text(self):
@@ -453,12 +452,12 @@ class TestFindNextClusterBoundary:
 
     def test_inside_keycap(self):
         # "A1️⃣B" → cursor at pos 1 (inside keycap) → next boundary is 4
-        text = f"A1\ufe0f\u20e3B"
+        text = "A1\ufe0f\u20e3B"
         assert find_next_cluster_boundary(text, 1) == 4
 
     def test_before_keycap(self):
         # "1️⃣A" → cursor at pos 0 → next boundary is 3
-        text = f"1\ufe0f\u20e3A"
+        text = "1\ufe0f\u20e3A"
         assert find_next_cluster_boundary(text, 0) == 3
 
     def test_empty_text(self):
@@ -514,7 +513,7 @@ class TestFindEmojiFont:
 class TestIntegrationScenarios:
     def test_cursor_navigation_through_keycap(self):
         """模拟光标在 keycap 文本中左右移动"""
-        text = f"A1\ufe0f\u20e3B"
+        text = "A1\ufe0f\u20e3B"
         # 光标在开头
         pos = 0
         # 右移一个簇 → 跳过 'A'
@@ -535,7 +534,7 @@ class TestIntegrationScenarios:
 
     def test_backspace_deletes_whole_keycap(self):
         """模拟退格删除整个 keycap"""
-        text = f"1\ufe0f\u20e3AB"
+        text = "1\ufe0f\u20e3AB"
         cursor = 3  # 光标在 keycap 之后
         prev = find_prev_cluster_boundary(text, cursor)
         assert prev == 0
@@ -545,7 +544,7 @@ class TestIntegrationScenarios:
 
     def test_delete_key_deletes_whole_keycap(self):
         """模拟 Delete 删除整个 keycap"""
-        text = f"A1\ufe0f\u20e3B"
+        text = "A1\ufe0f\u20e3B"
         cursor = 1  # 光标在 keycap 之前
         next_b = find_next_cluster_boundary(text, cursor)
         assert next_b == 4
@@ -555,7 +554,7 @@ class TestIntegrationScenarios:
 
     def test_selection_cannot_split_emoji(self):
         """选择范围不会落在 emoji 中间"""
-        text = f"1\ufe0f\u20e3你好"
+        text = "1\ufe0f\u20e3你好"
         boundaries = get_cluster_boundaries(text)
         # 模拟点击 pos=1 (keycap 内部)
         start = snap_to_cluster_boundary(1, boundaries)
@@ -584,7 +583,7 @@ class TestIntegrationScenarios:
     def test_real_world_text(self):
         """真实场景：demo_text.py 中的标题文本"""
         # "1️⃣  基础文本类型"
-        text = f"1\ufe0f\u20e3  基础文本类型"
+        text = "1\ufe0f\u20e3  基础文本类型"
         result = split_into_clusters(text)
         # 第一个簇是 keycap
         assert result[0][0] == "emoji"

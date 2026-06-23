@@ -1,6 +1,6 @@
 """测试独立的 bind() 函数和组件响应式绑定"""
 
-from tiny_gui import create_signal, Component
+from tiny_gui import Component, create_signal
 from tiny_gui.core.binding import bind
 from tiny_gui.ui.display.text import Text
 
@@ -8,7 +8,7 @@ from tiny_gui.ui.display.text import Text
 def test_bind_basic():
     count, set_count = create_signal(42)
     comp = Text(text="hello")
-    cleanup = bind(comp, text=count)
+    bind(comp, text=count)
 
     assert comp.text == 42
     set_count(99)
@@ -91,7 +91,7 @@ def test_bind_multiple_attrs():
     b, set_b = create_signal(200)
 
     comp = Text(text="", max_width=100)
-    cleanup = bind(comp, text=a, max_width=b)
+    bind(comp, text=a, max_width=b)
 
     assert comp.text == "Hello"
     assert comp.max_width == 200

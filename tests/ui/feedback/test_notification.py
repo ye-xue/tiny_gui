@@ -1,4 +1,4 @@
-from tiny_gui.ui import Component, BoxConstraints, Notification
+from tiny_gui.ui import BoxConstraints, Notification
 from tiny_gui.ui.enums import NotificationPosition
 
 

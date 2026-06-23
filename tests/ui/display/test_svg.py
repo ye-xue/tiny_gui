@@ -1,9 +1,8 @@
 """测试 Svg SVG 渲染组件"""
 
-import pytest
-from tiny_gui.ui.display.svg import Svg
-from tiny_gui.theme import DesignTokens
 from tiny_gui.core import Color
+from tiny_gui.theme import DesignTokens
+from tiny_gui.ui.display.svg import Svg
 
 
 def _svg(d, **attrs):

@@ -13,15 +13,14 @@ Spacer 弹性间距组件独立测试
 """
 
 from tiny_gui.ui import (
-    Component,
     BoxConstraints,
     Column,
-    Row,
-    Spacer,
+    Component,
     Expanded,
     Flexible,
-    MainAxisAlignment,
     MainAxisSize,
+    Row,
+    Spacer,
 )
 
 

@@ -3,11 +3,12 @@ Image 图片组件
 支持从文件路径或字节流加载图片，支持多种填充模式
 """
 
-from typing import Optional, Tuple, Union
-from ..core import Component, BoxConstraints
+from typing import Tuple, Union
+
+from ...core import Color, Rect
 from ...platform.rendering import IGraphicsContext
-from ...core import Rect, Color
 from ...theme import DesignTokens
+from ..core import BoxConstraints, Component
 from ..enums import ImageFit
 
 

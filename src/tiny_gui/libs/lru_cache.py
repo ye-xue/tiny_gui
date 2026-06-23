@@ -1,5 +1,5 @@
 from collections import OrderedDict
-from typing import Optional, Callable, TypeVar, Generic
+from typing import Callable, Generic, Optional, TypeVar
 
 from ..core.logger import logger
 

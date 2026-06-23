@@ -3,14 +3,15 @@ Rate 评分组件
 用于评分场景
 """
 
-from typing import Optional, Callable, Tuple, Union
 import builtins
-from ..core import Component, BoxConstraints
-from ...platform.rendering import IGraphicsContext
-from ...core import Rect, Color, Font
-from ...platform.events import Event, EventType
+from typing import Callable, Optional, Tuple
+
+from ...core import Color, Font, Rect
 from ...platform.cursor import CursorType
+from ...platform.events import EventType
+from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
+from ..core import BoxConstraints, Component
 
 
 class Rate(Component):

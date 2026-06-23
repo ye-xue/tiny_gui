@@ -3,10 +3,11 @@ Show 条件渲染组件
 类似 Vue 的 v-if
 """
 
-from typing import List
 import copy
-from ..core import Component, BoxConstraints
+from typing import List
+
 from ...core.logger import logger
+from ..core import BoxConstraints, Component
 
 
 class Show(Component):

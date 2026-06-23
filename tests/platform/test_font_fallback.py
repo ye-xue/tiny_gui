@@ -11,20 +11,21 @@
 8. 边界条件
 """
 
-import pytest
 import sys
 
-from tiny_gui.core import Font, DEFAULT_FALLBACK_FAMILIES
+import pytest
+
+from tiny_gui.core import DEFAULT_FALLBACK_FAMILIES, Font
 
 # 检测 Windows 专用模块是否可用
 _WINDOWS_FONT_FALLBACK_AVAILABLE = sys.platform == "win32"
 try:
     from tiny_gui.platform.windows_font_fallback import (
-        _get_fallback_chain,
-        _font_has_glyph,
-        _split_text_by_font,
-        _glyph_cache,
         _cleanup_glyph_cache,
+        _font_has_glyph,
+        _get_fallback_chain,
+        _glyph_cache,
+        _split_text_by_font,
     )
 except ImportError:
     _WINDOWS_FONT_FALLBACK_AVAILABLE = False
@@ -225,7 +226,7 @@ class TestSplitTextByFont:
 
 @pytest.fixture(scope="module")
 def _d2d_renderer():
-    from tiny_gui.platform.d2d_renderer import D2DRenderer, DIRECT2D_AVAILABLE
+    from tiny_gui.platform.d2d_renderer import DIRECT2D_AVAILABLE, D2DRenderer
 
     if not DIRECT2D_AVAILABLE:
         pytest.skip("Direct2D 不可用")

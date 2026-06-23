@@ -14,29 +14,29 @@ import ctypes
 import os
 import sys
 from ctypes import (
-    wintypes,
-    windll,
-    byref,
-    Structure,
-    c_int,
-    c_uint,
-    c_void_p,
     CFUNCTYPE,
-    c_wchar_p,
     POINTER,
-    c_ushort,
-    c_ulong,
-    c_ubyte,
+    Structure,
+    byref,
+    c_int,
     c_long,
-    sizeof,
+    c_ubyte,
+    c_uint,
+    c_ulong,
+    c_ushort,
+    c_void_p,
+    c_wchar_p,
+    cast,
     create_unicode_buffer,
     memset,
-    cast,
+    sizeof,
+    windll,
+    wintypes,
 )
 from typing import Callable, List, Optional
 
-from .system import ISystem, TrayMenuItem, NotificationIcon, ActivationReason
 from ..core.logger import logger
+from .system import ActivationReason, ISystem, NotificationIcon, TrayMenuItem
 
 # ==================== Windows API 常量 ====================
 
@@ -682,7 +682,7 @@ class WindowsSystem(ISystem):
         user32.SetForegroundWindow(self._hwnd)
 
         # 显示菜单
-        cmd = user32.TrackPopupMenu(self._h_menu, TPM_LEFTALIGN | TPM_RIGHTBUTTON, x, y, 0, self._hwnd, None)
+        user32.TrackPopupMenu(self._h_menu, TPM_LEFTALIGN | TPM_RIGHTBUTTON, x, y, 0, self._hwnd, None)
 
         # TrackPopupMenu 在非阻塞模式下返回 0
         # 命令通过 WM_COMMAND 消息发送到窗口过程

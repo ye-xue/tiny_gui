@@ -19,10 +19,11 @@ MediaQuery 上下文感知机制（Flutter MediaQuery）
     )
 """
 
-from typing import Optional, Callable, Tuple
-from .core import Component, BoxConstraints
+from typing import Callable, Optional, Tuple
+
 from ..platform.rendering import IGraphicsContext
 from ..theme.tokens import BreakpointTokens
+from .core import BoxConstraints, Component
 
 
 class MediaQueryData:

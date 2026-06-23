@@ -4,7 +4,7 @@
 记录所有 draw_* / clip_* 调用，便于测试断言渲染次数、文本内容、矩形位置等。
 """
 
-from typing import List, Dict, Any, Tuple, Optional
+from typing import Any, Dict, List, Tuple
 
 
 class SpyContext:

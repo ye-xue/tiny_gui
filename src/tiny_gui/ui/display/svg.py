@@ -5,11 +5,12 @@ Svg SVG 组件
 
 import math
 import re
-from typing import Optional, Tuple, List
-from ..core import Component, BoxConstraints
+from typing import List, Optional, Tuple
+
+from ...core import Color, Rect
 from ...platform.rendering import IGraphicsContext
-from ...core import Rect, Color
 from ...theme import DesignTokens
+from ..core import BoxConstraints, Component
 
 
 class Svg(Component):

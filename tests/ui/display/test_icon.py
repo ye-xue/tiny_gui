@@ -1,7 +1,6 @@
 """测试 Icon 图标组件"""
 
-import pytest
-from tiny_gui.ui import Component, BoxConstraints
+from tiny_gui.ui import BoxConstraints
 from tiny_gui.ui.display.icon import Icon
 from tiny_gui.ui.display.svg import Svg
 

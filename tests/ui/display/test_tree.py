@@ -1,4 +1,4 @@
-from tiny_gui.ui import Component, BoxConstraints, Tree, Text
+from tiny_gui.ui import BoxConstraints, Tree
 from tiny_gui.ui.display.tree import TreeNode
 
 

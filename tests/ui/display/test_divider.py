@@ -1,6 +1,6 @@
-from tiny_gui.ui import Component, BoxConstraints, Divider, Text, Row
-from tiny_gui.ui.enums import DividerDirection
 from tiny_gui.theme import DesignTokens
+from tiny_gui.ui import BoxConstraints, Divider, Row, Text
+from tiny_gui.ui.enums import DividerDirection
 
 
 class TestDivider:

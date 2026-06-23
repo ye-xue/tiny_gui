@@ -1,7 +1,7 @@
-from tiny_gui.ui import Component, BoxConstraints, Menu
-from tiny_gui.ui.navigation.menu import MenuItem
-from tiny_gui.ui.enums import MenuMode
+from tiny_gui.ui import BoxConstraints, Menu
 from tiny_gui.ui.display.icon import Icon
+from tiny_gui.ui.enums import MenuMode
+from tiny_gui.ui.navigation.menu import MenuItem
 
 
 class TestMenuItem:

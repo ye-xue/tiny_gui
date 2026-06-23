@@ -3,15 +3,16 @@ Tree 树形控件组件
 用于展示层级结构数据
 """
 
-from typing import Optional, Callable, List, Tuple, Union, Any
-from ..core import Component, BoxConstraints
-from ...platform.rendering import IGraphicsContext
-from ...core import Rect, Color, Font
-from ...platform.events import Event, EventType
+from typing import Callable, List, Tuple, Union
+
+from ...core import Color, Font, Rect
 from ...platform.cursor import CursorType
+from ...platform.events import EventType
+from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
+from ..core import BoxConstraints, Component
 from ..enums import ScrollbarMode
-from .icons import Right, Down
+from .icons import Down, Right
 
 
 class TreeNode:

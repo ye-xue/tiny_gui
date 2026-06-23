@@ -1,4 +1,4 @@
-from tiny_gui.ui import Input, BoxConstraints
+from tiny_gui.ui import BoxConstraints, Input
 from tiny_gui.ui.enums import InputType
 
 

@@ -1,26 +1,27 @@
 """测试 AnimationManager 动画管理器"""
 
-import pytest
 from unittest.mock import MagicMock
+
+import pytest
+
 from tiny_gui.core.animation import (
-    AnimationManager,
-    AnimationFrame,
     Animatable,
-    Curve,
-    LinearCurve,
-    EaseInCurve,
-    EaseOutCurve,
-    EaseInOutCurve,
-    CubicBezierCurve,
-    Curves,
-    Tween,
-    ColorTween,
-    AnimationController,
-    CurvedAnimation,
     Animation,
-    AnimationGroup,
+    AnimationController,
+    AnimationFrame,
+    AnimationManager,
+    ColorTween,
+    CubicBezierCurve,
+    Curve,
+    CurvedAnimation,
+    Curves,
+    EaseInCurve,
+    EaseInOutCurve,
+    EaseOutCurve,
+    LinearCurve,
     ParallelAnimationGroup,
     SequentialAnimationGroup,
+    Tween,
 )
 
 
@@ -301,7 +302,7 @@ class TestAnimationManager:
         for a in anims:
             assert a.frame_count == 1
 
-    def test_register_without_window_does_not_start(self):
+    def test_register_without_window_does_not_start_and_track(self):
         am = AnimationManager()
         anim = _MockAnimatable("test")
         am.register(anim)
@@ -731,7 +732,10 @@ class TestCurvedAnimation:
         ctrl = AnimationController(duration=1.0)
         curved = CurvedAnimation(ctrl, LinearCurve())
         called = []
-        cb = lambda: called.append(True)
+
+        def cb():
+            return called.append(True)
+
         curved.add_listener(cb)
         curved.remove_listener(cb)
         ctrl.forward()
@@ -788,7 +792,10 @@ class TestAnimation:
         curved = CurvedAnimation(ctrl, LinearCurve())
         anim = Tween(0.0, 100.0).animate(curved)
         called = []
-        cb = lambda: called.append(True)
+
+        def cb():
+            return called.append(True)
+
         anim.add_listener(cb)
         anim.remove_listener(cb)
         ctrl.forward()
@@ -1013,7 +1020,10 @@ def test_curved_animation_duplicate_listener():
     ctrl = AnimationController(duration=1.0)
     curved = CurvedAnimation(ctrl, LinearCurve())
     called = []
-    cb = lambda: called.append(True)
+
+    def cb():
+        return called.append(True)
+
     curved.add_listener(cb)
     curved.add_listener(cb)
     ctrl.forward()
@@ -1028,7 +1038,10 @@ def test_animation_duplicate_listener():
     curved = CurvedAnimation(ctrl, LinearCurve())
     anim = Tween(0.0, 100.0).animate(curved)
     called = []
-    cb = lambda: called.append(True)
+
+    def cb():
+        return called.append(True)
+
     anim.add_listener(cb)
     anim.add_listener(cb)
     ctrl.forward()

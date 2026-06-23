@@ -1,6 +1,6 @@
 """测试组件自动响应式订阅功能"""
 
-from tiny_gui import create_signal, create_computed, Component
+from tiny_gui import create_computed, create_signal
 from tiny_gui.ui.display.text import Text
 
 

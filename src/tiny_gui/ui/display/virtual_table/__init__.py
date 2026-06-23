@@ -18,28 +18,29 @@ VirtualTable 虚拟滚动数据表格组件包
 设计参考: https://visactor.com/vtable
 """
 
-from typing import Optional, Callable, List, Tuple, Union, Any, Dict, Set
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple, Union
 
-from ...core import Component, BoxConstraints
-from ....platform.rendering import IGraphicsContext
-from ....core import Rect, Color, Font
-from ....platform.events import EventType
+from ....core import Color, Font, Rect
+from ....core.logger import logger
 from ....platform.cursor import CursorType
+from ....platform.events import EventType
+from ....platform.rendering import IGraphicsContext
 from ....theme import DesignTokens
+from ...core import BoxConstraints, Component
 from ...enums import (
-    TableColumnAlign,
-    SortOrder,
     ScrollbarMode,
     TableCellType,
-    TableWidthMode,
-    TableSelectMode,
+    TableColumnAlign,
     TableColumnWidthMode,
+    TableSelectMode,
+    TableWidthMode,
     TooltipPosition,
+)
+from ...enums import (
+    SortOrder as SortOrder,
 )
 from ...layouts._virtual_scroll_container import _VirtualScrollContainer
 from ...layouts.scrollbar import Scrollbar
-from ....core.logger import logger
-
 
 # ===== TableColumn =====
 
@@ -3736,12 +3737,10 @@ class VirtualTableCellsMixin:
         content_w = col_width - padding * 2
 
         # 省略号处理：内容宽度不足时截断
-        truncated = False
         if self._ellipsis:
             max_chars = max(1, int(content_w / 8))
             if len(display_value) > max_chars:
                 display_value = display_value[: max(1, max_chars - 2)] + ".."
-                truncated = True
 
         est_text_w = self._measure_text(display_value)
 

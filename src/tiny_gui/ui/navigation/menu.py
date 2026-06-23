@@ -3,15 +3,16 @@ Menu 菜单组件
 为页面和功能提供导航的菜单
 """
 
-from typing import Optional, Callable, List, Tuple, Union, Any
-from ..core import Component, BoxConstraints
-from ...platform.rendering import IGraphicsContext
-from ...core import Rect, Color, Font
-from ...platform.events import Event, EventType
+from typing import Callable, List, Optional, Tuple, Union
+
+from ...core import Color, Font, Rect
 from ...platform.cursor import CursorType
+from ...platform.events import EventType
+from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
-from ..enums import MenuMode, ComponentType
-from ..display.icons import Right, Down
+from ..core import BoxConstraints, Component
+from ..display.icons import Down, Right
+from ..enums import MenuMode
 
 
 class MenuItem:

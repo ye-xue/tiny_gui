@@ -1,10 +1,10 @@
 """测试 Message 消息提示组件"""
 
-import pytest
 from unittest.mock import MagicMock
+
+from tiny_gui.ui.core import BoxConstraints
+from tiny_gui.ui.enums import MessagePosition, MessageType
 from tiny_gui.ui.feedback.message import Message
-from tiny_gui.ui.enums import MessageType, MessagePosition
-from tiny_gui.ui.core import Component, BoxConstraints
 
 
 class _MockWindow(MagicMock):
@@ -86,23 +86,23 @@ class TestMessage:
 
     def test_success_shortcut(self):
         msg = Message()
-        msg_id = msg.success("操作成功")
+        msg.success("操作成功")
         assert msg.active_messages[0]["type"] == MessageType.SUCCESS
         assert msg.active_messages[0]["content"] == "操作成功"
 
     def test_warning_shortcut(self):
         msg = Message()
-        msg_id = msg.warning("警告")
+        msg.warning("警告")
         assert msg.active_messages[0]["type"] == MessageType.WARNING
 
     def test_error_shortcut(self):
         msg = Message()
-        msg_id = msg.error("错误")
+        msg.error("错误")
         assert msg.active_messages[0]["type"] == MessageType.ERROR
 
     def test_info_shortcut(self):
         msg = Message()
-        msg_id = msg.info("信息")
+        msg.info("信息")
         assert msg.active_messages[0]["type"] == MessageType.INFO
 
     def test_show_increments_id(self):
@@ -135,8 +135,8 @@ class TestMessage:
     def test_pending_promoted_after_close(self):
         msg = Message(max_count=2)
         id1 = msg.show("First")
-        id2 = msg.show("Second")
-        id3 = msg.show("Third")
+        msg.show("Second")
+        msg.show("Third")
         assert len(msg.pending_messages) == 1
         msg.close(id1)
         assert len(msg.active_messages) == 2
@@ -234,7 +234,7 @@ class TestMessage:
     def test_close_then_next_pending_shown(self):
         msg = Message(max_count=1)
         active_id = msg.show("Active")
-        pending_id = msg.show("Pending")
+        msg.show("Pending")
         msg.close(active_id)
         assert len(msg.active_messages) == 1
         assert len(msg.pending_messages) == 0

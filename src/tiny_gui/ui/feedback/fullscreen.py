@@ -3,12 +3,13 @@ Fullscreen 全屏组件
 将子组件全屏显示在整个显示器上
 """
 
-from typing import Optional, Callable, Tuple
-from ..core import Component, BoxConstraints
+from typing import Callable, Tuple
+
+from ...core import Color, Rect
+from ...platform.events import EventType
 from ...platform.rendering import IGraphicsContext
-from ...core import Rect, Color
-from ...platform.events import Event, EventType
 from ...theme import DesignTokens
+from ..core import BoxConstraints, Component
 
 
 class Fullscreen(Component):

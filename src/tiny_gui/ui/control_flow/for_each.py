@@ -3,8 +3,9 @@ ForEach 列表渲染组件
 类似 Vue 的 v-for
 """
 
-from typing import Callable, List, Any
-from ..core import Component, BoxConstraints
+from typing import Any, Callable
+
+from ..core import BoxConstraints, Component
 
 
 class ForEach(Component):

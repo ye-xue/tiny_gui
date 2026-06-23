@@ -1,7 +1,7 @@
 from tiny_gui import create_signal
-from tiny_gui.ui import Component, BoxConstraints
-from tiny_gui.ui.feedback.fullscreen import Fullscreen
+from tiny_gui.ui import BoxConstraints
 from tiny_gui.ui.display.text import Text
+from tiny_gui.ui.feedback.fullscreen import Fullscreen
 
 
 class TestFullscreen:

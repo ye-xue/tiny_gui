@@ -1,10 +1,10 @@
 """测试键盘/鼠标快捷键绑定系统"""
 
-import pytest
 from unittest.mock import MagicMock
-from tiny_gui.ui.shortcuts import Shortcut, Shortcuts, Actions
-from tiny_gui.ui.core import Component, BoxConstraints
-from tiny_gui.platform.events import EventType, MouseEvent, MouseEventType, KeyEvent, KeyEventType
+
+from tiny_gui.platform.events import EventType, KeyEvent, KeyEventType, MouseEvent, MouseEventType
+from tiny_gui.ui.core import BoxConstraints, Component
+from tiny_gui.ui.shortcuts import Actions, Shortcut, Shortcuts
 
 
 class _MockChild(Component):
@@ -241,7 +241,7 @@ class TestShortcutsComponent:
         assert s._child is None
 
     def test_with_shortcuts_and_child(self):
-        child = _MockChild()
+        _MockChild()
         actions_called = []
         actions = Actions(actions={"save": lambda: actions_called.append(True)})
         s = Shortcuts(

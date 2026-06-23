@@ -13,11 +13,11 @@ Console 控制台组件
 
 from typing import List, Optional, Tuple, Union
 
-from ..core import Component, BoxConstraints
-from ...platform.rendering import IGraphicsContext
-from ...core import Rect, Color, Font
+from ...core import Color, Font, Rect
 from ...platform.events import EventType
+from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
+from ..core import BoxConstraints, Component
 from ..enums import ComponentType, ScrollbarMode, ScrollDirection
 
 

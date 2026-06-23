@@ -1,4 +1,4 @@
-from tiny_gui.ui import Component, BoxConstraints, Slider
+from tiny_gui.ui import BoxConstraints, Slider
 from tiny_gui.ui.enums import SliderStyle
 
 

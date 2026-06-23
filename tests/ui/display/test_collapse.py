@@ -1,4 +1,4 @@
-from tiny_gui.ui import Component, BoxConstraints, Collapse, Text
+from tiny_gui.ui import BoxConstraints, Collapse, Text
 from tiny_gui.ui.display.collapse import CollapseItem
 
 

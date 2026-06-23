@@ -16,18 +16,18 @@ Row 水平布局组件独立测试
 """
 
 from tiny_gui.ui import (
-    Component,
     BoxConstraints,
-    Row,
-    Text,
-    Flexible,
-    Expanded,
-    Spacer,
-    Divider,
-    MainAxisAlignment,
+    Component,
     CrossAxisAlignment,
-    MainAxisSize,
+    Divider,
+    Expanded,
     FlexFit,
+    Flexible,
+    MainAxisAlignment,
+    MainAxisSize,
+    Row,
+    Spacer,
+    Text,
 )
 from tiny_gui.ui.enums import DividerDirection
 

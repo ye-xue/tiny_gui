@@ -1,6 +1,5 @@
 """测试 PerfStats 性能统计收集器"""
 
-import pytest
 from tiny_gui.core.perf_stats import PerfStats
 
 

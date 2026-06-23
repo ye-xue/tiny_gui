@@ -1,5 +1,3 @@
-from .logger import logger
-
 """
 事件循环管理器 - 核心架构组件
 
@@ -9,11 +7,12 @@ from .logger import logger
 3. 支持事件优先级、批处理等高级功能
 """
 
-import queue
 import heapq
-from typing import Callable, Optional
-from threading import Lock
 from enum import IntEnum
+from threading import Lock
+from typing import Callable, Optional
+
+from .logger import logger
 
 
 class TaskPriority(IntEnum):
@@ -250,7 +249,7 @@ class EventLoop:
 
                 # 第2步：分批处理UI回调，防止长时间阻塞消息泵
                 while True:
-                    count = self.process_events()
+                    self.process_events()
                     # 如果还有待处理事件，主动唤醒消息泵继续处理
                     # 这样既能快速处理大量事件，又不会因为阻塞 GetMessageW 而卡顿
                     with self._lock:

@@ -1,6 +1,7 @@
 """测试 LRU 缓存"""
 
 import pytest
+
 from tiny_gui.libs.lru_cache import LruCache
 
 

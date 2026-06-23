@@ -4,14 +4,14 @@ Chart 图表组件
 """
 
 import math
-from typing import Optional, List, Tuple, Dict, Any, Union
+from typing import Any, Dict, List, Optional, Tuple, Union
 
-from ..core import Component, BoxConstraints
-from ...platform.rendering import IGraphicsContext
-from ...core import Rect, Color, Font
+from ...core import Color, Font, Rect
 from ...platform.events import EventType
+from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
 from ...theme.tokens import ColorTokens
+from ..core import BoxConstraints, Component
 from ..enums import ChartType
 from ..feedback.tooltip import Tooltip
 

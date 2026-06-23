@@ -1,22 +1,23 @@
 """测试隐式动画组件"""
 
-import pytest
 from unittest.mock import MagicMock
+
+import pytest
+
 from tiny_gui.core.animation import (
-    AnimationController,
-    CurvedAnimation,
     Animation,
+    AnimationController,
+    AnimationFrame,
+    CurvedAnimation,
     Curves,
     Tween,
-    ColorTween,
-    AnimationFrame,
 )
-from tiny_gui.ui.core import Component, BoxConstraints
+from tiny_gui.ui.core import BoxConstraints, Component
 from tiny_gui.ui.display.implicit_animations import (
+    AnimatedContainer,
     AnimatedOpacity,
     AnimatedPositioned,
     AnimatedScale,
-    AnimatedContainer,
 )
 
 

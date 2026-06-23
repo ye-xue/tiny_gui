@@ -1,5 +1,3 @@
-from .logger import logger
-
 """
 路由系统 - 页面导航管理
 
@@ -10,7 +8,9 @@ from .logger import logger
 - 历史记录管理
 """
 
-from typing import Dict, Callable, Any, Optional, List
+from typing import Any, Callable, Dict, List, Optional
+
+from .logger import logger
 
 
 class RouteConfig:

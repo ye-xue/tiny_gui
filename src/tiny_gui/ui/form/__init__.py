@@ -3,14 +3,14 @@
 包含所有用于数据输入的表单组件
 """
 
-from .input import Input
 from .checkbox import Checkbox
-from .radio import Radio, RadioGroup
-from .switch import Switch
-from .slider import Slider
-from .select import Select, SelectOption
 from .datepicker import DatePicker
+from .input import Input
+from .radio import Radio, RadioGroup
 from .rate import Rate
+from .select import Select, SelectOption
+from .slider import Slider
+from .switch import Switch
 from .transfer import Transfer, TransferItem
 
 __all__ = [

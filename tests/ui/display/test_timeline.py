@@ -1,4 +1,4 @@
-from tiny_gui.ui import Component, BoxConstraints, Timeline, Text
+from tiny_gui.ui import BoxConstraints, Timeline
 from tiny_gui.ui.display.timeline import TimelineItem
 from tiny_gui.ui.enums import ComponentType
 
