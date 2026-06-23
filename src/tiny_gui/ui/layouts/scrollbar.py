@@ -46,6 +46,10 @@ class Scrollbar(Component):
         self.orientation = orientation
         self._mode = ScrollbarMode.THUMB_ONLY
         self.mode = mode
+        self._scroll_offset = 0
+        self._max_scroll = 0
+        self._viewport_size = 0
+        self._content_size = 0
         self.scroll_offset = scroll_offset
         self.max_scroll = max_scroll
         self.viewport_size = viewport_size
@@ -100,8 +104,9 @@ class Scrollbar(Component):
 
     @scroll_offset.setter
     def scroll_offset(self, value):
-        self._scroll_offset = value
-        self.request_repaint()
+        if self._scroll_offset != value:
+            self._scroll_offset = value
+            self.request_repaint()
 
     @property
     def max_scroll(self):
@@ -109,8 +114,9 @@ class Scrollbar(Component):
 
     @max_scroll.setter
     def max_scroll(self, value):
-        self._max_scroll = value
-        self.request_repaint()
+        if self._max_scroll != value:
+            self._max_scroll = value
+            self.request_repaint()
 
     @property
     def viewport_size(self):
@@ -118,8 +124,9 @@ class Scrollbar(Component):
 
     @viewport_size.setter
     def viewport_size(self, value):
-        self._viewport_size = value
-        self.request_repaint()
+        if self._viewport_size != value:
+            self._viewport_size = value
+            self.request_repaint()
 
     @property
     def content_size(self):
@@ -127,8 +134,9 @@ class Scrollbar(Component):
 
     @content_size.setter
     def content_size(self, value):
-        self._content_size = value
-        self.request_repaint()
+        if self._content_size != value:
+            self._content_size = value
+            self.request_repaint()
 
     def _should_show_track(self) -> bool:
         if self._mode == ScrollbarMode.NEVER or self._mode == ScrollbarMode.THUMB_ONLY:
@@ -506,8 +514,3 @@ class Scrollbar(Component):
         self.saved_viewport_size = viewport_size
 
         self._update_thumb_rect()
-
-        if hasattr(self, 'mark_layout_dirty'):
-            self.request_layout()
-        if hasattr(self, 'mark_render_dirty'):
-            self.mark_render_dirty()
