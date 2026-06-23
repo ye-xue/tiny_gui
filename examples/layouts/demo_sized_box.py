@@ -103,7 +103,7 @@ def create_demo_window():
                     SizedBox(width=15),
                     SizedBox(
                         width=100, height=32,
-                        child=Button(text="100x32", size="small"),
+                        child=Button(text="100x32"),
                     ),
                     SizedBox(width=15),
                     SizedBox(

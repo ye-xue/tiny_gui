@@ -120,7 +120,7 @@ def create_demo_window():
             SizedBox(height=15),
             Stack(
                 children=[
-                    Button(text="消息", type="primary", width=120),
+                    Button(text="消息", type="primary"),
                     Positioned(
                         child=Container(width=16, height=16, color="#F56C6C", border_radius=8),
                         top=-4, right=-4,

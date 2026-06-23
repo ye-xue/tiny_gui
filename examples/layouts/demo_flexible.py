@@ -282,9 +282,9 @@ def create_demo_window():
                             border_width=1,
                         ),
                         Spacer(),
-                        Button(text="搜索", type="primary", size="small"),
+                        Button(text="搜索", type="primary"),
                         SizedBox(width=10),
-                        Button(text="重置", size="small"),
+                        Button(text="重置"),
                     ],
                 ),
             ),
@@ -301,9 +301,9 @@ def create_demo_window():
                 border_radius=4,
                 child=Row(
                     children=[
-                        Button(text="全选", size="small"),
+                        Button(text="全选"),
                         SizedBox(width=10),
-                        Button(text="删除", size="small", type="danger"),
+                        Button(text="删除", type="danger"),
                         Spacer(),
                         Button(text="确定", type="primary"),
                         SizedBox(width=10),
@@ -493,8 +493,8 @@ def create_demo_window():
                     children=[
                         Row(
                             children=[
-                                Button(text="搜索", type="primary", size="small"),
-                                Button(text="重置", size="small"),
+                                Button(text="搜索", type="primary"),
+                                Button(text="重置"),
                             ],
                             padding=0,
                             spacing=10,
