@@ -6,7 +6,6 @@ VirtualTable 虚拟滚动数据表格组件包
   - virtual_table_data_mixin.py
   - virtual_table_sort_mixin.py
   - virtual_table_filter_mixin.py
-  - virtual_table_pagination_mixin.py
   - virtual_table_selection_mixin.py
   - virtual_table_edit_mixin.py
   - virtual_table_clipboard_mixin.py
@@ -458,30 +457,10 @@ class VirtualTableDataMixin:
         return data_idx
 
     def _get_total_row_count(self) -> int:
-        """获取总行数（考虑筛选+分页）"""
-        # 筛选后的行数
+        """获取总行数（考虑筛选）"""
         if self._filtered_indices is not None:
-            count = len(self._filtered_indices)
-        else:
-            count = self._row_count
-
-        # 分页限制
-        if self._pagination is not None:
-            total = self._pagination.get("total_count") or count
-            per_page = self._pagination["per_page_count"]
-            page = self._pagination["current_page"]
-            start = (page - 1) * per_page
-            end = min(start + per_page, total)
-            return max(0, end - start)
-        return count
-
-    def _get_page_offset(self) -> int:
-        """获取当前分页的数据偏移量"""
-        if self._pagination is not None:
-            per_page = self._pagination["per_page_count"]
-            page = self._pagination["current_page"]
-            return (page - 1) * per_page
-        return 0
+            return len(self._filtered_indices)
+        return self._row_count
 
     # ===== 列宽计算 =====
 
@@ -541,6 +520,8 @@ class VirtualTableSortMixin:
 
         # 仅对 data 模式支持内置排序
         if not self._data:
+            if self._row_count > 0 and self._row_builder is not None:
+                logger.warning("排序在 row_builder 模式下不可用（数据按需构建，无法预排序）")
             self._sorted_indices = None
             return
 
@@ -627,6 +608,8 @@ class VirtualTableFilterMixin:
     def _apply_filter(self):
         """应用筛选，生成筛选后的行索引映射"""
         if not self._filter_states or not self._data:
+            if self._filter_states and self._row_count > 0 and self._row_builder is not None:
+                logger.warning("筛选在 row_builder 模式下不可用（数据按需构建，无法预筛选）")
             self._filtered_indices = None
             return
 
@@ -652,68 +635,14 @@ class VirtualTableFilterMixin:
             if match:
                 self._filtered_indices.append(i)
 
+        # 筛选改变了显示索引→数据索引的映射，行高缓存需失效
+        self._invalidate_row_heights()
+
     def get_filtered_count(self) -> int:
         """获取筛选后的行数"""
         if self._filtered_indices is not None:
             return len(self._filtered_indices)
         return self._get_total_row_count()
-
-
-# ===== VirtualTablePaginationMixin =====
-
-
-class VirtualTablePaginationMixin:
-    """分页 mixin for VirtualTable"""
-
-    @property
-    def pagination(self) -> Optional[Dict]:
-        return self._pagination.copy() if self._pagination else None
-
-    @pagination.setter
-    def pagination(self, value):
-        if value is None:
-            self._pagination = None
-        else:
-            self._pagination = {
-                "per_page_count": value.get("per_page_count", 50),
-                "current_page": value.get("current_page", 1),
-                "total_count": value.get("total_count", None),
-            }
-        self.scroll_offset = 0
-        self.request_layout()
-
-    # ===== 回调（只读 getter）=====
-
-    def update_pagination(self, pagination: Dict):
-        """更新分页配置"""
-        if self._pagination is None:
-            self._pagination = {}
-        self._pagination.update(pagination)
-        self.scroll_offset = 0
-        self.request_layout()
-        self.request_repaint()
-
-    def get_page_count(self) -> int:
-        """获取总页数"""
-        if self._pagination is None:
-            return 1
-        total = self._pagination.get("total_count") or self._row_count
-        per_page = self._pagination["per_page_count"]
-        return max(1, (total + per_page - 1) // per_page)
-
-    def go_to_page(self, page: int):
-        """跳转到指定页"""
-        if self._pagination is None:
-            return
-        page = max(1, min(page, self.get_page_count()))
-        self._pagination["current_page"] = page
-        self.scroll_offset = 0
-        self._selected_keys.clear()
-        self._selected_cells.clear()
-        self.request_layout()
-        self.request_repaint()
-
-    # ===== 单元格值访问 =====
 
 
 # ===== VirtualTableSelectionMixin =====
@@ -879,13 +808,12 @@ class VirtualTableSelectionMixin:
             (checked_count, total_count)
         """
         total = self._get_total_row_count()
-        # 签名：数据行数 + 数据对象 id + 排序/筛选状态 + 分页偏移（任一变化则失效）
+        # 签名：数据行数 + 数据对象 id + 排序/筛选状态（任一变化则失效）
         sig = (
             total,
             id(self._data),
             len(self._filtered_indices) if self._filtered_indices is not None else -1,
             len(self._sorted_indices) if self._sorted_indices is not None else -1,
-            self._get_page_offset(),
         )
         if self._checkbox_cache_signature != sig or col.key not in self._checkbox_counts_cache:
             # 重算该列
@@ -952,12 +880,13 @@ class VirtualTableSelectionMixin:
         checked_count, total = self._get_checkbox_col_state(col)
         # 如果全部选中则取消全选，否则全选
         new_val = checked_count < total
+        col_idx = self._columns.index(col)  # 循环外预计算，避免 O(n) 重复查找
         for i in range(self._get_total_row_count()):
             row_data = self._get_row_data(i)
             if row_data is not None:
                 old_val = row_data.get(col.key, False)
                 if old_val != new_val:
-                    self.set_cell_value(self._columns.index(col), i, new_val)
+                    self.set_cell_value(col_idx, i, new_val)
                     data_idx = self._resolve_row_index(i)
                     self._edit_history.append(
                         {
@@ -967,6 +896,7 @@ class VirtualTableSelectionMixin:
                             "new_value": new_val,
                         }
                     )
+        self._redo_history.clear()
         self.request_repaint()
 
 
@@ -997,10 +927,13 @@ class VirtualTableEditMixin:
             return
         real_index = self._resolve_row_index(row)
         if 0 <= real_index < len(self._data) and 0 <= col < len(self._columns):
-            col_key = self._columns[col].key
+            col_def = self._columns[col]
+            col_key = col_def.key
             old_val = self._data[real_index].get(col_key)
             self._data[real_index][col_key] = value
-            self._invalidate_col_widths()
+            # 仅 AUTO/MAX 模式列宽依赖内容，值变化时才失效列宽缓存
+            if col_def.width_mode in (TableColumnWidthMode.AUTO, TableColumnWidthMode.MAX):
+                self._invalidate_col_widths()
             # 增量更新 checkbox 计数缓存（避免全表重扫）
             if col_key in self._checkbox_counts_cache and bool(old_val) != bool(value):
                 ck, tt = self._checkbox_counts_cache[col_key]
@@ -1022,6 +955,9 @@ class VirtualTableEditMixin:
             row_h = self._row_height
 
         viewport_body_height = self.height - self._header_height - self._summary_height
+        # 与 layout 保持一致：有水平滚动条时减去其高度
+        if self._h_scrollbar and self._h_max_scroll > 0:
+            viewport_body_height -= self._h_scrollbar.fixed_size
         # 确保目标行完整可见
         if target_offset < self.scroll_offset:
             self.scroll_offset = target_offset
@@ -1295,8 +1231,9 @@ class VirtualTableEditMixin:
         for i in range(col_idx):
             cx += col_widths[i]
         row_y = self.y + self._header_height + self._get_row_y_position(row_idx) - self.scroll_offset
+        row_h = self._get_row_height_at(row_idx)
 
-        self._render_editor(context, cx, row_y, col_widths[col_idx], self._row_height)
+        self._render_editor(context, cx, row_y, col_widths[col_idx], row_h)
 
 
 # ===== VirtualTableClipboardMixin =====
@@ -1315,7 +1252,9 @@ class VirtualTableClipboardMixin:
             for row_idx in rows:
                 row_data = self._get_row_data(row_idx)
                 if row_data:
-                    line = "\t".join(str(row_data.get(col.key, "")) for col in self._columns)
+                    line = "\t".join(
+                        str(row_data.get(col.key, "")) for col in self._columns if col.visible
+                    )
                     lines.append(line)
             self._clipboard = "\n".join(lines)
         elif self._select_mode == TableSelectMode.CELL:
@@ -1593,7 +1532,7 @@ class VirtualTableEventsMixin:
                     current = row_data.get(col.key, False)
                     new_val = not current if isinstance(current, bool) else True
                     self.set_cell_value(clicked_col, row_idx, new_val)
-                    # 添加编辑历史（用于撤销/重做）
+                    # 添加编辑历史（用于撤销/重做），并清空 redo 栈
                     data_idx = self._resolve_row_index(row_idx)
                     self._edit_history.append(
                         {
@@ -1603,15 +1542,28 @@ class VirtualTableEventsMixin:
                             "new_value": new_val,
                         }
                     )
+                    self._redo_history.clear()
                     self.request_repaint()
             elif cell_type == TableCellType.RADIO:
                 row_data = self._get_row_data(row_idx)
                 if row_data is not None:
-                    # 同一列的 radio 互斥：清除同列其他行的选中
+                    # 同一列的 radio 互斥：清除同列其他行的选中（走 set_cell_value 以更新缓存）
                     for i in range(self._get_total_row_count()):
+                        if i == row_idx:
+                            continue
                         rd = self._get_row_data(i)
                         if rd is not None and rd.get(col.key):
-                            rd[col.key] = False
+                            old_val = rd[col.key]
+                            self.set_cell_value(clicked_col, i, False)
+                            cleared_data_idx = self._resolve_row_index(i)
+                            self._edit_history.append(
+                                {
+                                    "row_key": self._get_row_key(cleared_data_idx),
+                                    "col_key": col.key,
+                                    "old_value": old_val,
+                                    "new_value": False,
+                                }
+                            )
                     self.set_cell_value(clicked_col, row_idx, True)
                     data_idx = self._resolve_row_index(row_idx)
                     self._edit_history.append(
@@ -1622,6 +1574,7 @@ class VirtualTableEventsMixin:
                             "new_value": True,
                         }
                     )
+                    self._redo_history.clear()
                     self.request_repaint()
 
     def _handle_mouse_up(self, event):
@@ -1672,7 +1625,7 @@ class VirtualTableEventsMixin:
             return
 
         # 全局快捷键
-        if ctrl and key == "z":
+        if ctrl and key == "z" and not event.key.shift:
             self.undo_edit()
             return
         if ctrl and key in ("y", "z") and event.key.shift:
@@ -1724,9 +1677,9 @@ class VirtualTableEventsMixin:
         elif key in ("arrowdown", "down"):
             row = min(total_rows - 1, row + 1)
         elif key in ("arrowleft", "left"):
-            col = max(0, col - 1)
+            col = self._next_visible_col(col, -1)
         elif key in ("arrowright", "right"):
-            col = min(total_cols - 1, col + 1)
+            col = self._next_visible_col(col, 1)
         elif key == "enter":
             # Enter 进入编辑
             if col < total_cols and self._columns[col].editable:
@@ -1760,6 +1713,16 @@ class VirtualTableEventsMixin:
             self._fire_select_event()
 
         self.request_repaint()
+
+    def _next_visible_col(self, col: int, direction: int) -> int:
+        """从当前列沿 direction 方向查找下一个可见列（跳过隐藏列）"""
+        total = len(self._columns)
+        c = col + direction
+        while 0 <= c < total:
+            if self._columns[c].visible:
+                return c
+            c += direction
+        return col  # 未找到可见列，保持原位
 
     # ===== 右键菜单 =====
 
@@ -2005,6 +1968,11 @@ class VirtualTableRenderMixin:
             if col.key in self._manual_widths:
                 widths[i] = self._manual_widths[col.key]
 
+        # 隐藏列宽度置 0，使渲染循环统一用 cx += col_widths[i] 推进坐标
+        for i, col in enumerate(self._columns):
+            if not col.visible:
+                widths[i] = 0
+
         self._col_widths_cache = widths
         self._col_widths_dirty = False
         self._col_widths_input_w = available_width
@@ -2183,12 +2151,16 @@ class VirtualTableRenderMixin:
         avail = max_width - ellipsis_w
         if avail <= 0:
             return ellipsis
-        result = ""
+        # 增量累加字符宽度，避免 O(n²) 重复测量
+        result = []
+        cur_w = 0.0
         for ch in text:
-            if self._measure_text(result + ch) > avail:
+            ch_w = self._measure_text(ch)
+            if cur_w + ch_w > avail:
                 break
-            result += ch
-        return result + ellipsis
+            result.append(ch)
+            cur_w += ch_w
+        return "".join(result) + ellipsis
 
     def _estimate_content_width(self, col: TableColumn) -> float:
         """估算列内容所需宽度（列级缓存 + 分布式采样 + 真实字符宽度）"""
@@ -2198,7 +2170,6 @@ class VirtualTableRenderMixin:
             id(self._data),
             len(self._filtered_indices) if self._filtered_indices is not None else -1,
             len(self._sorted_indices) if self._sorted_indices is not None else -1,
-            self._get_page_offset(),
         )
         if self._col_content_sig == sig and col.key in self._col_content_width_cache:
             return self._col_content_width_cache[col.key]
@@ -2557,29 +2528,6 @@ class VirtualTableRenderMixin:
                 self.request_repaint()
                 return
 
-    def set_density(self, density: str):
-        """切换表格密度
-
-        Args:
-            density: 'compact' | 'comfortable' | 'spacious'
-                - compact: 行高 28, 表头高 32
-                - comfortable: 行高 40, 表头高 44（默认）
-                - spacious: 行高 56, 表头高 60
-        """
-        presets = {
-            "compact": (28, 32),
-            "comfortable": (40, 44),
-            "spacious": (56, 60),
-        }
-        if density not in presets:
-            return
-        row_h, header_h = presets[density]
-        self._row_height = row_h
-        self._header_height = header_h
-        self._invalidate_row_heights()
-        self.request_layout()
-        self.request_repaint()
-
     # ===== 列宽持久化 =====
 
     def get_column_widths(self) -> Dict[str, float]:
@@ -2718,48 +2666,7 @@ class VirtualTableRenderMixin:
             )
             self._h_scrollbar.set_bounds_internal(0, self.height - scrollbar_height, viewport_width, scrollbar_height)
 
-        # 预计算渲染坐标缓存（render 阶段查表，避免每帧累加）
-        self._update_render_coord_cache()
-
         return (self.width, self.height)
-
-    def _update_render_coord_cache(self):
-        """预计算渲染坐标缓存（每帧 layout 后调用一次）
-
-        - `_col_abs_x_cache[i]`：第 i 列的绝对 x（已减水平滚动偏移）
-        - `_row_abs_y_cache[i]`：第 i 行数据区的绝对 y（已减垂直滚动偏移）
-        """
-        sig = (
-            self.width,
-            self.height,
-            self.scroll_offset,
-            self._h_scroll_offset,
-            self._get_total_row_count(),
-            len(self._columns),
-            id(self._data),
-        )
-        if self._coord_cache_sig == sig:
-            return
-        self._coord_cache_sig = sig
-
-        # 列 x 缓存
-        col_widths = self._get_col_widths(self.width)
-        h_offset = self._get_h_scroll_offset()
-        self._col_abs_x_cache = []
-        cx = self.x - h_offset
-        for w in col_widths:
-            self._col_abs_x_cache.append(cx)
-            cx += w
-
-        # 行 y 缓存
-        total = self._get_total_row_count()
-        self._row_abs_y_cache = []
-        if self._row_height_func is not None:
-            self._ensure_row_heights_cache(total)
-        ry = self.y + self._header_height - self.scroll_offset
-        for i in range(total):
-            self._row_abs_y_cache.append(ry)
-            ry += self.effective_row_height_at(i)
 
     # ===== 渲染 =====
 
@@ -2845,6 +2752,7 @@ class VirtualTableRenderMixin:
             if i >= len(col_widths):
                 break
             if not col.visible:
+                cx += col_widths[i]
                 continue
 
             cell_config = cells_config.get(col.key, {})
@@ -2945,11 +2853,12 @@ class VirtualTableRenderMixin:
         for i in range(col_idx):
             cx += col_widths[i]
         row_y = self.y + self._header_height + self._get_row_y_position(row_idx) - self.scroll_offset
+        row_h = self._get_row_height_at(row_idx)
 
         primary_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
         focus_color = Color(primary_rgb[0], primary_rgb[1], primary_rgb[2], 180)
         context.draw_rectangle(
-            Rect(cx, row_y, col_widths[col_idx], self._row_height),
+            Rect(cx, row_y, col_widths[col_idx], row_h),
             fill_color=None,
             border_color=focus_color,
             border_width=2,
@@ -3142,6 +3051,7 @@ class VirtualTableRenderMixin:
 
             col = self._columns[i]
             if not col.visible:
+                cx += col_widths[i]
                 continue
 
             self._render_single_col_title(context, col, cx, header_y, col_widths[i], row_height, font, text_color)
@@ -3163,9 +3073,7 @@ class VirtualTableRenderMixin:
         """获取标题文本（如需省略号截断）"""
         title = col.title
         if self._ellipsis:
-            max_chars = max(1, int((col_width - self._ELLIPSIS_PADDING) / 8))
-            if len(title) > max_chars:
-                title = title[: max(1, max_chars - 2)] + ".."
+            title = self._truncate_to_width(title, col_width - self._ELLIPSIS_PADDING)
         return title
 
     def _render_single_col_title(
@@ -3282,6 +3190,7 @@ class VirtualTableRenderMixin:
 
                 col = self._columns[i]
                 if not col.visible:
+                    cx += col_widths[i]
                     continue
 
                 cell_value = row_data.get(col.key, "")
@@ -3464,7 +3373,7 @@ class VirtualTableCellsMixin:
         cell_type = col.cell_type
 
         if cell_type == TableCellType.LINK:
-            self._render_link_cell(context, col, cell_value, cx, row_y, col_width, font, text_color)
+            self._render_link_cell(context, col, cell_value, cx, row_y, col_width, font, text_color, cell_height)
         elif cell_type == TableCellType.PROGRESS:
             self._render_progress_cell(context, col, cell_value, cx, row_y, col_width, cell_height)
         elif cell_type == TableCellType.CHECKBOX:
@@ -3472,7 +3381,7 @@ class VirtualTableCellsMixin:
         elif cell_type == TableCellType.RADIO:
             self._render_radio_cell(context, col, cell_value, cx, row_y, col_width, cell_height)
         elif cell_type == TableCellType.SEQUENCE:
-            self._render_sequence_cell(context, col, cell_value, cx, row_y, col_width, font, text_color, row_idx)
+            self._render_sequence_cell(context, col, cell_value, cx, row_y, col_width, font, text_color, row_idx, cell_height)
         elif cell_type == TableCellType.IMAGE:
             self._render_image_cell(context, col, cell_value, cx, row_y, col_width, cell_height)
         else:
@@ -3736,11 +3645,9 @@ class VirtualTableCellsMixin:
         padding = 12
         content_w = col_width - padding * 2
 
-        # 省略号处理：内容宽度不足时截断
+        # 省略号处理：内容宽度不足时截断（使用真实字符宽度测量）
         if self._ellipsis:
-            max_chars = max(1, int(content_w / 8))
-            if len(display_value) > max_chars:
-                display_value = display_value[: max(1, max_chars - 2)] + ".."
+            display_value = self._truncate_to_width(display_value, content_w)
 
         est_text_w = self._measure_text(display_value)
 
@@ -3772,8 +3679,11 @@ class VirtualTableCellsMixin:
         col_width: float,
         font: Font,
         text_color: Color,
+        cell_height: float = None,
     ):
         """渲染链接单元格（蓝色下划线文本）"""
+        if cell_height is None:
+            cell_height = self._row_height
         display_value = str(cell_value) if cell_value is not None else ""
         if col.cell_format:
             display_value = col.cell_format(cell_value)
@@ -3783,6 +3693,11 @@ class VirtualTableCellsMixin:
 
         padding = 12
         content_w = col_width - padding * 2
+
+        # 省略号处理：内容宽度不足时截断
+        if self._ellipsis:
+            display_value = self._truncate_to_width(display_value, content_w)
+
         est_text_w = self._measure_text(display_value)
 
         text_offset = self._align_text_offset(col.align, content_w, est_text_w)
@@ -3793,14 +3708,14 @@ class VirtualTableCellsMixin:
 
         cell_rect = Rect(
             text_x,
-            row_y + (self._row_height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+            row_y + (cell_height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
             clip_w,
             DesignTokens.typography.FONT_SIZE_BASE,
         )
         context.draw_text(display_value, cell_rect, font, link_color)
 
         # 下划线
-        underline_y = row_y + (self._row_height + DesignTokens.typography.FONT_SIZE_BASE) / 2 + 1
+        underline_y = row_y + (cell_height + DesignTokens.typography.FONT_SIZE_BASE) / 2 + 1
         context.draw_line(text_x, underline_y, text_x + min(est_text_w, clip_w), underline_y, link_color, 1)
 
     def _render_progress_cell(
@@ -3939,8 +3854,11 @@ class VirtualTableCellsMixin:
         font: Font,
         text_color: Color,
         row_idx: int,
+        cell_height: float = None,
     ):
         """渲染序号单元格（显示行号 1-based）"""
+        if cell_height is None:
+            cell_height = self._row_height
         seq = row_idx + 1
         display_value = str(seq)
 
@@ -3953,7 +3871,7 @@ class VirtualTableCellsMixin:
         text_x = cx + padding + text_offset
         cell_rect = Rect(
             text_x,
-            row_y + (self._row_height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+            row_y + (cell_height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
             max(1, content_w),
             DesignTokens.typography.FONT_SIZE_BASE,
         )
@@ -4006,7 +3924,6 @@ class VirtualTable(
     VirtualTableDataMixin,
     VirtualTableSortMixin,
     VirtualTableFilterMixin,
-    VirtualTablePaginationMixin,
     VirtualTableSelectionMixin,
     VirtualTableEditMixin,
     VirtualTableClipboardMixin,
@@ -4057,7 +3974,6 @@ class VirtualTable(
         width_mode: Union[TableWidthMode, str] = TableWidthMode.FIXED,
         select_mode: Union[TableSelectMode, str] = TableSelectMode.NONE,
         multiple_sort: bool = False,
-        pagination: Dict = None,
         summary: Dict = None,
         row_height_func: Callable[[Dict, int], float] = None,
         header_groups: List[Dict] = None,
@@ -4090,7 +4006,6 @@ class VirtualTable(
             width_mode: 容器级列宽模式 fixed/adaptive/auto
             select_mode: 选择模式 none/cell/row/multi_row
             multiple_sort: 是否支持多列排序
-            pagination: 分页配置 {'per_page_count': int, 'current_page': int, 'total_count': int|None}
             summary: 表尾汇总配置 {'height': float, 'cells': {col_key: {'text': str, 'align': str, 'bg': str, 'color': str}}}
                      或 {'height': float, 'auto_sum': True} 自动求和数值列
             row_height_func: 动态行高计算函数 (row_data, row_idx) -> height，为 None 则使用固定行高
@@ -4110,7 +4025,6 @@ class VirtualTable(
         self._width_mode = self.convert_enum(width_mode, TableWidthMode)
         self._select_mode = self.convert_enum(select_mode, TableSelectMode)
         self._multiple_sort = multiple_sort
-        self._pagination = None
         self._sorted_indices = None  # 排序后的行索引映射
         self._summary_config = summary  # 表尾汇总配置
         self._summary_height = (summary or {}).get("height", row_height) if summary else 0
@@ -4128,9 +4042,6 @@ class VirtualTable(
         self._enable_h_scroll: bool = True  # 是否启用水平虚拟滚动
 
         # 渲染缓存
-        self._coord_cache_sig = None  # 坐标缓存签名
-        self._col_abs_x_cache: List[float] = []  # 列绝对 x 缓存
-        self._row_abs_y_cache: List[float] = []  # 行绝对 y 缓存
         self._body_font_cache = None  # 正文字体缓存
         self._col_widths_dirty: bool = True  # 列宽缓存是否脏
         self._col_widths_input_w: float = 0  # 列宽计算时的容器宽度
@@ -4169,7 +4080,8 @@ class VirtualTable(
         self._key_index_cache: Dict[Any, int] = {}  # row_key -> data_index
 
         # Checkbox 状态缓存（用于增量更新优化）
-        self._checkbox_counts_cache: Dict = {"checked": 0, "unchecked": 0, "indeterminate": False}
+        # 结构: Dict[col_key, Tuple[checked_count, total_count]]
+        self._checkbox_counts_cache: Dict[str, Tuple[int, int]] = {}
         self._checkbox_cache_signature = None
 
         # 列拖拽排序状态
@@ -4226,9 +4138,6 @@ class VirtualTable(
         self._on_sort = on_sort
         self._on_select = on_select
         self._on_cell_click = on_cell_click
-
-        if pagination is not None:
-            self.pagination = pagination
 
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)

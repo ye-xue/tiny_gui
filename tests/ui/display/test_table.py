@@ -78,7 +78,6 @@ class TestVirtualTable:
         assert t.frozen_row_count == 0
         assert t.width_mode == TableWidthMode.FIXED
         assert t.select_mode == TableSelectMode.NONE
-        assert t.pagination is None
 
     def test_frozen_col_count(self):
         t = self._make_table(frozen_col_count=1)
@@ -151,23 +150,6 @@ class TestVirtualTable:
         t._toggle_sort("score")  # asc
         t._toggle_sort("name")  # asc
         assert len(t.sort_state) == 2
-
-    def test_pagination(self):
-        t = self._make_table(pagination={"per_page_count": 2, "current_page": 1})
-        assert t.pagination is not None
-        assert t.pagination["per_page_count"] == 2
-        assert t.get_page_count() == 2  # 3 rows / 2 per page = 2 pages
-
-    def test_go_to_page(self):
-        t = self._make_table(pagination={"per_page_count": 2, "current_page": 1})
-        t.layout(BoxConstraints(0, 500, 0, 500))
-        t.go_to_page(2)
-        assert t.pagination["current_page"] == 2
-
-    def test_update_pagination(self):
-        t = self._make_table(pagination={"per_page_count": 2, "current_page": 1})
-        t.update_pagination({"current_page": 2})
-        assert t.pagination["current_page"] == 2
 
     def test_scroll_to_cell(self):
         t = self._make_table()
@@ -487,28 +469,6 @@ class TestVirtualTable:
         header_groups = [{"title": "一级", "groups": [{"title": "二级", "cols": ["a", "b"]}]}]
         t = self._make_table(header_groups=header_groups)
         assert t._header_levels == 2
-
-    # ===== 密度切换测试 =====
-
-    def test_set_density(self):
-        """密度切换"""
-        t = self._make_table()
-        t.set_density("compact")
-        assert t._row_height == 28
-        assert t._header_height == 32
-        t.set_density("spacious")
-        assert t._row_height == 56
-        assert t._header_height == 60
-        t.set_density("comfortable")
-        assert t._row_height == 40
-        assert t._header_height == 44
-
-    def test_set_density_invalid(self):
-        """无效密度不改变"""
-        t = self._make_table()
-        original = t._row_height
-        t.set_density("invalid")
-        assert t._row_height == original
 
     # ===== 列宽持久化测试 =====
 

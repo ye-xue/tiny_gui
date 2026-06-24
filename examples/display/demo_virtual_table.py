@@ -380,20 +380,6 @@ def create_demo_window():
         header_groups=header_groups,
     )
 
-    # 密度切换状态
-    density_info, set_density_info = create_signal("comfortable")
-
-    def switch_density(d):
-        table6.set_density(d)
-        # 双层表头需要调整高度
-        if d == "compact":
-            table6._header_height = 64
-        elif d == "spacious":
-            table6._header_height = 120
-        else:
-            table6._header_height = 80
-        set_density_info(d)
-
     # ===== 8. 水平滚动 + 动态行高 =====
     h_columns = [TableColumn(key=f"c{i}", title=f"第{i}列", width=100) for i in range(25)]
     h_data = []
@@ -519,20 +505,10 @@ def create_demo_window():
         on_row_click=row_click_handler,
         on_cell_click=cell_click_handler,
         on_sort=on_sort,
-        frozen_row_count=2,  # 冻结前2数据行
         multiple_sort=True,  # 多列排序
-        pagination={"per_page_count": 8, "current_page": 1, "total_count": 25},  # 分页
         scrollbar_mode="always",  # 滚动条始终显示
         ellipsis=True,  # 显式启用省略号
     )
-
-    # 分页状态
-    page_info, set_page_info = create_signal("第1页/共4页")
-
-    def go_page(p):
-        table10.go_to_page(p)
-        total_pages = table10.get_page_count()
-        set_page_info(f"第{p}页/共{total_pages}页")
 
     # ===== 11. row_count + row_builder 延迟构建 =====
     def lazy_row_builder(idx):
@@ -828,11 +804,11 @@ def create_demo_window():
             SizedBox(height=25),
             Divider(),
             SizedBox(height=10),
-            # ===== 6. 多级表头 + 密度切换 =====
-            Text(text="6  多级表头 + 密度切换", font_size=18, bold=True),
+            # ===== 6. 多级表头 =====
+            Text(text="6  多级表头", font_size=18, bold=True),
             SizedBox(height=8),
             Text(
-                text="header_groups 列分组表头 | set_density 切换 compact/comfortable/spacious",
+                text="header_groups 列分组表头",
                 type="info",
                 font_size=12,
             ),
@@ -844,19 +820,6 @@ def create_demo_window():
                 border_color="#DCDFE6",
                 border_width=1,
                 child=table6,
-            ),
-            SizedBox(height=6),
-            Row(
-                children=[
-                    Text(text="当前密度: ", font_size=12, bold=True),
-                    Text(text=density_info, font_size=12, type="info"),
-                    SizedBox(width=20),
-                    Button(text="紧凑", on_click=lambda: switch_density("compact")),
-                    SizedBox(width=8),
-                    Button(text="舒适", on_click=lambda: switch_density("comfortable")),
-                    SizedBox(width=8),
-                    Button(text="宽松", on_click=lambda: switch_density("spacious")),
-                ],
             ),
             SizedBox(height=25),
             Divider(),
@@ -963,11 +926,11 @@ def create_demo_window():
             SizedBox(height=25),
             Divider(),
             SizedBox(height=10),
-            # ===== 10. 分页 + 多列排序 + frozen_row + scrollbar_mode + on_click =====
-            Text(text="10  分页 + 多列排序 + 行冻结 + scrollbar_mode + on_click", font_size=18, bold=True),
+            # ===== 10. 多列排序 + scrollbar_mode + on_click =====
+            Text(text="10  多列排序 + scrollbar_mode + on_click", font_size=18, bold=True),
             SizedBox(height=8),
             Text(
-                text="pagination 分页 | multiple_sort 多列排序 | frozen_row_count 冻结行 | scrollbar_mode='always' | on_row_click/on_cell_click",
+                text="multiple_sort 多列排序 | scrollbar_mode='always' | on_row_click/on_cell_click",
                 type="info",
                 font_size=12,
             ),
@@ -983,22 +946,7 @@ def create_demo_window():
             SizedBox(height=6),
             Row(
                 children=[
-                    Text(text=page_info, font_size=12, type="info"),
-                    SizedBox(width=8),
                     Text(text=api_info, font_size=12, type="info"),
-                ],
-            ),
-            SizedBox(height=6),
-            Row(
-                children=[
-                    Button(text="上一页", on_click=lambda: go_page(max(1, table10.pagination["current_page"] - 1))),
-                    SizedBox(width=8),
-                    Button(
-                        text="下一页",
-                        on_click=lambda: go_page(min(table10.get_page_count(), table10.pagination["current_page"] + 1)),
-                    ),
-                    SizedBox(width=8),
-                    Button(text="第1页", on_click=lambda: go_page(1)),
                 ],
             ),
             SizedBox(height=25),
@@ -1030,7 +978,7 @@ def create_demo_window():
     return Window(
         title="VirtualTable VTable 风格演示",
         width=900,
-        height=1800,
+        height=1000,
         children=[
             ListView(padding=20, child=content),
         ],
@@ -1069,9 +1017,8 @@ if __name__ == "__main__":
     print("     - 条件格式化: 数据条/色阶/图标集")
     print("     - 表尾汇总 summary auto_sum")
     print()
-    print("  6. 多级表头 + 密度切换")
+    print("  6. 多级表头")
     print("     - header_groups 列分组表头")
-    print("     - set_density compact/comfortable/spacious")
     print()
     print("  7. 列拖拽排序 + 列显示隐藏 + 导出CSV")
     print("     - move_column 拖拽改变列顺序")
@@ -1086,10 +1033,8 @@ if __name__ == "__main__":
     print("     - custom_render 自定义单元格内容")
     print("     - frozen_col_count 冻结前列")
     print()
-    print("  10. 分页 + 多列排序 + 行冻结 + scrollbar_mode + on_click")
-    print("     - pagination 分页")
+    print("  10. 多列排序 + scrollbar_mode + on_click")
     print("     - multiple_sort 多列排序")
-    print("     - frozen_row_count 冻结行")
     print("     - scrollbar_mode='always'")
     print("     - on_row_click / on_cell_click")
     print()
