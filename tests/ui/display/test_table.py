@@ -168,9 +168,12 @@ class TestVirtualTable:
         t = self._make_table()
         t.layout(BoxConstraints(0, 500, 0, 500))
         widths = t._get_col_widths(500)
-        assert widths[0] == 60  # specified
-        assert widths[1] == 100  # specified
-        assert widths[2] == 80  # specified
+        # FIXED 模式下剩余空间按比例分配以占满容器宽度
+        # 原始比例 60:100:80 = 3:5:4, 总宽 240, 容器 500
+        assert abs(sum(widths) - 500) < 1
+        assert abs(widths[0] - 125) < 1  # 500 * 60/240
+        assert abs(widths[1] - 208.33) < 1  # 500 * 100/240
+        assert abs(widths[2] - 166.67) < 1  # 500 * 80/240
 
     def test_col_widths_adaptive(self):
         t = self._make_table(width_mode=TableWidthMode.ADAPTIVE)
@@ -483,10 +486,10 @@ class TestVirtualTable:
         t.set_column_widths({"id": 200})
         widths2 = t.get_column_widths()
         assert widths2["id"] == 200
-        # 重置
+        # 重置（占满宽度模式下按比例分配，id 原始 60/240 * 500 ≈ 125）
         t.reset_column_widths()
         widths3 = t.get_column_widths()
-        assert widths3["id"] == 60
+        assert abs(widths3["id"] - 125) < 1  # 500 * 60/240
 
     def test_column_order_persistence(self):
         """列顺序持久化"""

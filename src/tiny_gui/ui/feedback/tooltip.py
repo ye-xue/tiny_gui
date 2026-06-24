@@ -54,7 +54,15 @@ class Tooltip(Component):
     """
 
     DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_SM
-    DEFAULT_PADDING = 8
+    # 参考 Element Plus：padding 5px 11px（垂直/水平分离）
+    DEFAULT_PADDING_V = 5
+    DEFAULT_PADDING_H = 11
+    # 兼容旧 API：DEFAULT_PADDING 作为水平 padding 的回退
+    DEFAULT_PADDING = DEFAULT_PADDING_H
+    # 视口边距（防止 tooltip 紧贴窗口边缘）
+    VIEWPORT_MARGIN = 8
+    # 最小 tooltip 宽度（参考 Element Plus min-width: 10px，加上 padding）
+    MIN_WIDTH = 10
 
     @property
     def content(self) -> str:
@@ -91,7 +99,7 @@ class Tooltip(Component):
         color: str = None,
         text_color: str = None,
         font_size: int = DEFAULT_FONT_SIZE,
-        padding: int = DEFAULT_PADDING,
+        padding: int = None,
         **kwargs,
     ):
         """
@@ -103,7 +111,7 @@ class Tooltip(Component):
             color: 提示框背景色，None 使用默认值
             text_color: 提示文字颜色，None 使用默认值
             font_size: 字体大小
-            padding: 内边距
+            padding: 内边距（兼容旧 API，设置水平 padding；垂直 padding 固定为 5px）
         """
         super().__init__(**kwargs)
 
@@ -114,14 +122,16 @@ class Tooltip(Component):
         self.bg_color = color
         self.text_color = text_color
         self.font_size = font_size
-        self.padding = padding
+        # padding 兼容：None 时使用默认水平 padding 11px
+        self.padding = padding if padding is not None else self.DEFAULT_PADDING_H
 
         self._visible_tooltip = False
         self._hover_start_time = 0
         self._tooltip_width = 0
         self._tooltip_height = 0
         self._tooltip_lines = []
-        self._max_width = 300
+        # 最大宽度由视口动态决定（_measure_tooltip 时计算），不再硬编码
+        self._max_width = float("inf")
         self._show_timer_id = None
 
         self._overlay = None
@@ -164,11 +174,35 @@ class Tooltip(Component):
 
     @property
     def padding(self):
-        return self._tooltip_padding
+        """水平 padding（兼容旧 API）"""
+        return self._tooltip_padding_h
 
     @padding.setter
     def padding(self, value):
-        self._tooltip_padding = value
+        # 兼容旧 API：padding 同时设置水平和垂直（若调用方传入单值）
+        # 新行为：仅设置水平 padding，垂直 padding 保持默认 5px
+        self._tooltip_padding_h = value
+        self._tooltip_padding_v = self.DEFAULT_PADDING_V
+        self.request_layout()
+
+    @property
+    def padding_h(self):
+        """水平内边距"""
+        return self._tooltip_padding_h
+
+    @padding_h.setter
+    def padding_h(self, value):
+        self._tooltip_padding_h = value
+        self.request_layout()
+
+    @property
+    def padding_v(self):
+        """垂直内边距"""
+        return self._tooltip_padding_v
+
+    @padding_v.setter
+    def padding_v(self, value):
+        self._tooltip_padding_v = value
         self.request_layout()
 
     @property
@@ -271,7 +305,17 @@ class Tooltip(Component):
             self.request_repaint()
 
     @staticmethod
+    def _measure_text_width(text: str, font_size: float) -> float:
+        """估算文本宽度（中文字符 = font_size，其他字符 = font_size * 0.6）"""
+        if not text:
+            return 0.0
+        chinese_chars = sum(1 for c in text if "\u4e00" <= c <= "\u9fff")
+        other_chars = len(text) - chinese_chars
+        return chinese_chars * font_size + other_chars * (font_size * 0.6)
+
+    @staticmethod
     def _wrap_text(text: str, max_width: float, font_size: float):
+        """按最大宽度换行文本（逐字符累加，支持中英文混排）"""
         lines = []
         current_line = ""
         current_width = 0.0
@@ -292,37 +336,59 @@ class Tooltip(Component):
             lines.append(current_line)
         return lines if lines else [""]
 
+    def _get_viewport_max_width(self) -> float:
+        """获取视口允许的最大 tooltip 宽度（参考 Element Plus preventOverflow）"""
+        root = self.get_root_window()
+        if root and root.width > 0:
+            # 视口宽度 - 两侧边距
+            return max(self.MIN_WIDTH, root.width - self.VIEWPORT_MARGIN * 2)
+        # 无窗口上下文时回退到合理上限
+        return 400.0
+
     def _measure_tooltip(self):
-        padding = self._tooltip_padding
+        """测量 tooltip 尺寸（参考 Element Plus：内容驱动宽度 + 视口约束换行）
+
+        策略：
+        1. 先按内容自然宽度计算（不换行）
+        2. 若自然宽度 + padding 超过视口上限，则按视口上限换行
+        3. 宽度 = max(最长行宽度 + 水平padding*2, MIN_WIDTH)
+        """
+        padding_h = self._tooltip_padding_h
+        padding_v = self._tooltip_padding_v
         font_size = self._font_size
-        max_tw = self._max_width
-        content_width = max_tw - padding * 2
+        # 行高参考 Element Plus：line-height 20px @ font-size 12px ≈ 1.67
+        line_height = max(font_size * 1.5, font_size + 6)
+
+        # 视口允许的最大内容宽度（不含 padding）
+        viewport_max = self._get_viewport_max_width()
+        max_content_width = viewport_max - padding_h * 2
+        if max_content_width < 10:
+            max_content_width = 10
 
         raw_segments = self._content.split("\n")
         all_lines = []
         max_line_width = 0.0
 
         for segment in raw_segments:
-            chinese_chars = sum(1 for c in segment if "\u4e00" <= c <= "\u9fff")
-            other_chars = len(segment) - chinese_chars
-            segment_width = chinese_chars * font_size + other_chars * (font_size * 0.6)
+            segment_width = self._measure_text_width(segment, font_size)
 
-            if segment_width <= content_width:
+            if segment_width <= max_content_width:
+                # 内容宽度在视口范围内，保持原样（内容驱动宽度）
                 all_lines.append(segment)
                 max_line_width = max(max_line_width, segment_width)
             else:
-                wrapped = self._wrap_text(segment, content_width, font_size)
+                # 超出视口范围，按视口上限换行
+                wrapped = self._wrap_text(segment, max_content_width, font_size)
                 all_lines.extend(wrapped)
                 for wl in wrapped:
-                    wl_chinese = sum(1 for c in wl if "\u4e00" <= c <= "\u9fff")
-                    wl_other = len(wl) - wl_chinese
-                    wl_width = wl_chinese * font_size + wl_other * (font_size * 0.6)
+                    wl_width = self._measure_text_width(wl, font_size)
                     max_line_width = max(max_line_width, wl_width)
 
         self._tooltip_lines = all_lines if all_lines else [""]
-        self._tooltip_width = max_line_width + padding * 2
-        line_height = font_size + 4
-        self._tooltip_height = len(all_lines) * line_height + padding * 2
+        # tooltip 宽度 = 最长行宽度 + 水平 padding
+        self._tooltip_width = max(max_line_width + padding_h * 2, self.MIN_WIDTH)
+        # tooltip 高度 = 行数 * 行高 + 垂直 padding
+        self._tooltip_height = len(all_lines) * line_height + padding_v * 2
 
     def get_preferred_size(self) -> Tuple[float, float]:
         if self._child:
@@ -475,12 +541,13 @@ class Tooltip(Component):
 
         font = Font(size=self._font_size, weight=400)
         lines = self._tooltip_lines if self._tooltip_lines else [self._content]
-        line_height = self._font_size + 4
+        # 行高与 _measure_tooltip 保持一致
+        line_height = max(self._font_size * 1.5, self._font_size + 6)
         for i, line in enumerate(lines):
             text_rect = Rect(
-                tx + self._tooltip_padding,
-                ty + self._tooltip_padding + i * line_height,
-                tw - self._tooltip_padding * 2,
+                tx + self._tooltip_padding_h,
+                ty + self._tooltip_padding_v + i * line_height,
+                tw - self._tooltip_padding_h * 2,
                 self._font_size,
             )
             context.draw_text(line, text_rect, font, Color.from_tuple(text_rgb))

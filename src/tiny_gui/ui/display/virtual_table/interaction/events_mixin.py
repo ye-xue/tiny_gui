@@ -1,0 +1,493 @@
+"""事件处理 mixin for VirtualTable"""
+
+from typing import Callable, Optional
+
+from .....core.logger import logger
+from .....platform.cursor import CursorType
+from ....enums import TableCellType, TableSelectMode
+
+
+class VirtualTableEventsMixin:
+    """事件处理 mixin for VirtualTable"""
+
+    @property
+    def on_row_click(self) -> Optional[Callable]:
+        return self._on_row_click
+
+    @property
+    def on_cell_click(self) -> Optional[Callable]:
+        return self._on_cell_click
+
+    def _handle_mouse_move(self, event):
+        if not hasattr(event, "mouse") or not event.mouse:
+            return
+        abs_x, abs_y = self.get_absolute_position()
+        local_y = event.mouse.y - abs_y
+        local_x = event.mouse.x - abs_x
+
+        # 处理列宽拖拽调整
+        if self._resize_col_idx is not None:
+            delta = local_x - self._resize_start_x
+            new_width = max(40, self._resize_start_width + delta)
+            col_key = self._columns[self._resize_col_idx].key
+            self._manual_widths[col_key] = new_width
+            self._invalidate_col_widths()
+            self.request_layout()
+            self.request_repaint()
+            return
+
+        old_hovered_row = self._hovered_row
+        old_hovered_col = self._hovered_col
+        old_divider = self._hovered_divider
+
+        if local_y < self._header_height:
+            self._hovered_row = -1
+            # 检查表头列悬停和分割线悬停
+            col_widths = self._get_col_widths(self.width)
+            h_offset = self._get_h_scroll_offset()
+            cx = -h_offset  # 使用组件相对坐标（local_x 是组件相对坐标）
+            self._hovered_col = -1
+            self._hovered_divider = None
+
+            # 优先检查分割线（宽度 6 像素的检测区域）
+            for i, w in enumerate(col_widths):
+                divider_x = cx + w
+                if abs(local_x - divider_x) <= self._RESIZE_HIT_RADIUS and i < len(self._columns):
+                    col = self._columns[i]
+                    if col.resizeable:
+                        self._hovered_divider = i
+                        break
+                if cx <= local_x < cx + w:
+                    self._hovered_col = i
+                cx += w
+
+            # 设置光标
+            if self._hovered_divider is not None:
+                self.set_cursor(CursorType.SIZE_WE)
+            elif self._hovered_col >= 0:
+                self.set_cursor(CursorType.HAND)
+            else:
+                self.set_cursor(CursorType.ARROW)
+        else:
+            self._hovered_col = -1
+            self._hovered_divider = None
+            row_idx = self._get_row_idx_at_y(local_y)
+            total = self._get_total_row_count()
+            if 0 <= row_idx < total:
+                self._hovered_row = row_idx
+                # 检查是否需要显示 tooltip
+                self._check_tooltip_needed(row_idx, local_x, local_y)
+            else:
+                self._hovered_row = -1
+                self._hide_tooltip()
+            self.set_cursor(CursorType.ARROW)
+
+        if (
+            self._hovered_row != old_hovered_row
+            or self._hovered_col != old_hovered_col
+            or self._hovered_divider != old_divider
+        ):
+            self.request_repaint()
+
+    def _handle_mouse_leave(self, event):
+        if self._hovered_row != -1 or self._hovered_col != -1 or self._hovered_divider is not None:
+            self._hovered_row = -1
+            self._hovered_col = -1
+            self._hovered_divider = None
+            self.set_cursor(CursorType.ARROW)
+            self._hide_tooltip()
+            self.request_repaint()
+
+    def _handle_mouse_down(self, event):
+        if not hasattr(event, "mouse") or not event.mouse:
+            return
+        abs_x, abs_y = self.get_absolute_position()
+        local_y = event.mouse.y - abs_y
+        local_x = event.mouse.x - abs_x
+
+        # 关闭右键菜单（点击任意位置）
+        if self._context_menu is not None:
+            self.close_context_menu()
+
+        # 检查是否点击在分割线上（开始拖拽调整列宽）
+        if local_y < self._header_height and self._hovered_divider is not None:
+            col_idx = self._hovered_divider
+            col_widths = self._get_col_widths(self.width)
+            self._resize_col_idx = col_idx
+            self._resize_start_x = local_x
+            self._resize_start_width = col_widths[col_idx]
+            # 捕获鼠标，确保拖拽过程中（即使移出组件边界）仍能接收事件
+            window = self.get_root_window()
+            if window:
+                window.focus_manager.request_mouse_capture(self)
+            return
+
+        col_widths = self._get_col_widths(self.width)
+        clicked_col = self._hit_test_col(local_x)
+
+        if local_y < self._header_height:
+            # 表头点击 - 排序 或 全选复选框
+            if clicked_col >= 0 and clicked_col < len(self._columns):
+                col = self._columns[clicked_col]
+                if col.cell_type == TableCellType.CHECKBOX:
+                    self._toggle_checkbox_all(col)
+                    return
+                if col.sortable:
+                    self._toggle_sort(col.key)
+            return
+
+        row_idx = self._get_row_idx_at_y(local_y)
+        total = self._get_total_row_count()
+        if row_idx < 0 or row_idx >= total:
+            return
+
+        # 设置焦点单元格
+        if clicked_col >= 0:
+            self._focused_cell = (row_idx, clicked_col)
+
+        # 选择处理
+        if self._select_mode != TableSelectMode.NONE:
+            self._handle_selection(row_idx, clicked_col)
+
+        # 单元格点击回调
+        if clicked_col >= 0 and self._on_cell_click:
+            cell_value = self.get_cell_value(clicked_col, row_idx)
+            self._on_cell_click(row_idx, clicked_col, cell_value)
+
+        # 行点击回调
+        row_data = self._get_row_data(row_idx)
+        if row_data is not None and self._on_row_click:
+            self._on_row_click(row_idx, row_data)
+
+        # checkbox/radio 点击切换
+        if clicked_col >= 0:
+            col = self._columns[clicked_col]
+            cell_type = col.cell_type
+            if cell_type == TableCellType.CHECKBOX:
+                row_data = self._get_row_data(row_idx)
+                if row_data is not None:
+                    current = row_data.get(col.key, False)
+                    new_val = not current if isinstance(current, bool) else True
+                    self.set_cell_value(clicked_col, row_idx, new_val)
+                    # 添加编辑历史（用于撤销/重做），并清空 redo 栈
+                    data_idx = self._resolve_row_index(row_idx)
+                    self._edit_history.append(
+                        {
+                            "row_key": self._get_row_key(data_idx),
+                            "col_key": col.key,
+                            "old_value": current,
+                            "new_value": new_val,
+                        }
+                    )
+                    self._redo_history.clear()
+                    self.request_repaint()
+            elif cell_type == TableCellType.RADIO:
+                row_data = self._get_row_data(row_idx)
+                if row_data is not None:
+                    # 同一列的 radio 互斥：清除同列其他行的选中（走 set_cell_value 以更新缓存）
+                    for i in range(self._get_total_row_count()):
+                        if i == row_idx:
+                            continue
+                        rd = self._get_row_data(i)
+                        if rd is not None and rd.get(col.key):
+                            old_val = rd[col.key]
+                            self.set_cell_value(clicked_col, i, False)
+                            cleared_data_idx = self._resolve_row_index(i)
+                            self._edit_history.append(
+                                {
+                                    "row_key": self._get_row_key(cleared_data_idx),
+                                    "col_key": col.key,
+                                    "old_value": old_val,
+                                    "new_value": False,
+                                }
+                            )
+                    self.set_cell_value(clicked_col, row_idx, True)
+                    data_idx = self._resolve_row_index(row_idx)
+                    self._edit_history.append(
+                        {
+                            "row_key": self._get_row_key(data_idx),
+                            "col_key": col.key,
+                            "old_value": False,
+                            "new_value": True,
+                        }
+                    )
+                    self._redo_history.clear()
+                    self.request_repaint()
+
+    def _handle_mouse_up(self, event):
+        if self._resize_col_idx is not None:
+            self._resize_col_idx = None
+            self.set_cursor(CursorType.ARROW)
+            # 释放鼠标捕获
+            window = self.get_root_window()
+            if window:
+                window.focus_manager.release_mouse_capture(self)
+            self.request_repaint()
+
+    def _handle_double_click(self, event):
+        """双击进入编辑模式"""
+        if not hasattr(event, "mouse") or not event.mouse:
+            return
+        abs_x, abs_y = self.get_absolute_position()
+        local_y = event.mouse.y - abs_y
+        local_x = event.mouse.x - abs_x
+
+        if local_y < self._header_height:
+            return
+
+        # 使用统一的列命中方法（考虑水平滚动偏移，相对坐标基准）
+        clicked_col = self._hit_test_col(local_x)
+
+        if clicked_col < 0 or clicked_col >= len(self._columns):
+            return
+
+        col = self._columns[clicked_col]
+        if not col.editable:
+            return
+
+        row_idx = self._get_row_idx_at_y(local_y)
+        total = self._get_total_row_count()
+        if row_idx < 0 or row_idx >= total:
+            return
+
+        self._start_editing(row_idx, clicked_col)
+
+    def _handle_key_down(self, event):
+        """键盘事件处理：编辑、导航、复制粘贴、撤销重做"""
+        if not hasattr(event, "key") or not event.key:
+            return
+
+        key = event.key.key_name.lower()
+        ctrl = event.key.ctrl
+
+        # 编辑模式下的键盘处理
+        if self._editing_cell is not None:
+            self._handle_edit_key(event, key, ctrl)
+            return
+
+        # 全局快捷键
+        if ctrl and key == "z" and not event.key.shift:
+            self.undo_edit()
+            return
+        if ctrl and key in ("y", "z") and event.key.shift:
+            self.redo_edit()
+            return
+        if ctrl and key == "c":
+            self._copy_selection()
+            return
+        if ctrl and key == "v":
+            self._paste_clipboard()
+            return
+
+        # 键盘导航
+        if self._keyboard_navigation_enabled and self._focused_cell is not None:
+            self._handle_navigation_key(event, key)
+
+    def _handle_edit_key(self, event, key: str, ctrl: bool):
+        """编辑模式下的键盘处理 - 委托给编辑器组件处理"""
+        if key == "enter":
+            # 回车提交（Input 的 on_submit 会触发 _commit_edit）
+            if self._editor_component is not None and hasattr(self._editor_component, "_on_submit"):
+                # 先同步编辑器内的文本到 _editing_value
+                if hasattr(self._editor_component, "text"):
+                    self._editing_value = self._editor_component.text
+            self._commit_edit()
+        elif key == "escape":
+            self._cancel_edit()
+        else:
+            # 其他键盘事件委托给编辑器组件处理
+            if self._editor_component is not None:
+                try:
+                    # 将事件转发给编辑器组件
+                    self._editor_component.handle_event(event)
+                    # 同步编辑器内的文本
+                    if hasattr(self._editor_component, "text"):
+                        self._editing_value = self._editor_component.text
+                except Exception as e:
+                    logger.debug(f"editor component key handling 失败: {e}")
+            self.request_repaint()
+
+    def _handle_navigation_key(self, event, key: str):
+        """键盘导航：方向键移动焦点"""
+        row, col = self._focused_cell
+        total_rows = self._get_total_row_count()
+        total_cols = len(self._columns)
+
+        if key in ("arrowup", "up"):
+            row = max(0, row - 1)
+        elif key in ("arrowdown", "down"):
+            row = min(total_rows - 1, row + 1)
+        elif key in ("arrowleft", "left"):
+            col = self._next_visible_col(col, -1)
+        elif key in ("arrowright", "right"):
+            col = self._next_visible_col(col, 1)
+        elif key == "enter":
+            # Enter 进入编辑
+            if col < total_cols and self._columns[col].editable:
+                self._start_editing(row, col)
+                return
+        elif key == " " or key == "space":
+            # Space 切换选择
+            if self._select_mode in (TableSelectMode.ROW, TableSelectMode.MULTI_ROW):
+                self._handle_selection(row, col)
+            return
+        elif key == "f2":
+            # F2 进入编辑
+            if col < total_cols and self._columns[col].editable:
+                self._start_editing(row, col)
+            return
+        else:
+            return
+
+        self._focused_cell = (row, col)
+
+        # 滚动到焦点单元格
+        self.scroll_to_cell(col, row)
+
+        # 更新选择
+        if self._select_mode == TableSelectMode.ROW:
+            self._selected_keys.clear()
+            data_idx = self._resolve_row_index(row)
+            key_val = self._get_row_key(data_idx)
+            if key_val is not None:
+                self._selected_keys.add(key_val)
+            self._fire_select_event()
+
+        self.request_repaint()
+
+    def _next_visible_col(self, col: int, direction: int) -> int:
+        """从当前列沿 direction 方向查找下一个可见列（跳过隐藏列）"""
+        total = len(self._columns)
+        c = col + direction
+        while 0 <= c < total:
+            if self._columns[c].visible:
+                return c
+            c += direction
+        return col  # 未找到可见列，保持原位
+
+    # ===== 右键菜单 =====
+
+    def _handle_right_click(self, event):
+        """右键点击显示上下文菜单"""
+        if not hasattr(event, "mouse") or not event.mouse:
+            return
+        abs_x, abs_y = self.get_absolute_position()
+        local_y = event.mouse.y - abs_y
+        local_x = event.mouse.x - abs_x
+
+        if local_y < self._header_height:
+            return
+
+        # 使用统一的列命中方法（考虑水平滚动偏移，相对坐标基准）
+        clicked_col = self._hit_test_col(local_x)
+
+        row_idx = self._get_row_idx_at_y(local_y)
+        total = self._get_total_row_count()
+        if row_idx < 0 or row_idx >= total:
+            return
+
+        self._context_menu = {
+            "x": local_x,
+            "y": local_y,
+            "row_idx": row_idx,
+            "col_idx": clicked_col,
+        }
+        self._focused_cell = (row_idx, max(0, clicked_col))
+        self.request_repaint()
+
+    def close_context_menu(self):
+        """关闭右键菜单"""
+        if self._context_menu is not None:
+            self._context_menu = None
+            self.request_repaint()
+
+    # ===== 复制粘贴 =====
+
+    def _handle_mouse_wheel(self, event):
+        if hasattr(event, "mouse") and event.mouse:
+            delta = event.mouse.wheel_delta if hasattr(event.mouse, "wheel_delta") else 0
+            # Shift+滚轮 → 水平滚动
+            shift_pressed = event.mouse.shift
+
+            if delta != 0:
+                scroll_distance = int(delta / 120 * self._WHEEL_STEP)
+                if shift_pressed and self._h_max_scroll > 0:
+                    # 水平滚动
+                    new_offset = max(0, min(self._h_scroll_offset - scroll_distance, self._h_max_scroll))
+                    if new_offset == self._h_scroll_offset:
+                        # 已到边界，不阻止冒泡，让外层容器继续滚动
+                        return False
+                    self._h_scroll_offset = new_offset
+                else:
+                    # 垂直滚动
+                    new_offset = self.scroll_offset - scroll_distance
+                    # clamp 到有效范围
+                    new_offset = max(0, min(new_offset, self.max_scroll))
+                    if new_offset == self.scroll_offset:
+                        # 已到边界，不阻止冒泡，让外层容器继续滚动
+                        return False
+                    self.scroll_offset = new_offset
+                self._update_scroll_thumbs()
+                self.request_repaint()
+                event.stop_propagation()
+                return True
+        return False
+
+    def _update_scroll_thumbs(self):
+        """轻量级更新滚动条滑块位置（避免 request_layout 的开销）"""
+        if self.scrollbar:
+            sb_h = self._h_scrollbar.fixed_size if self._h_scrollbar and self._h_max_scroll > 0 else 0
+            viewport_body_height = self.height - self._header_height - sb_h - self._summary_height
+            self.scrollbar.update_scroll_state(
+                self.scroll_offset, self.max_scroll, viewport_body_height, self._content_size
+            )
+        if self._h_scrollbar and self._h_max_scroll > 0:
+            scrollbar_width = self.scrollbar.fixed_size if self.scrollbar else 0
+            viewport_width = self.width - scrollbar_width
+            col_widths = self._get_col_widths(self.width)
+            total_cols_width = sum(col_widths)
+            self._h_scrollbar.update_scroll_state(
+                self._h_scroll_offset, self._h_max_scroll, viewport_width, total_cols_width
+            )
+
+    def _on_scrollbar_scroll(self, offset: int):
+        self.scroll_offset = offset
+        if self.scrollbar:
+            self.scrollbar.notify_scroll_active()
+        self._update_scroll_thumbs()
+        self.request_repaint()
+
+    def _on_h_scrollbar_scroll(self, offset: int):
+        """水平滚动条回调"""
+        self._h_scroll_offset = offset
+        if self._h_scrollbar:
+            self._h_scrollbar.notify_scroll_active()
+        self._update_scroll_thumbs()
+        self.request_repaint()
+
+    # ===== 布局 =====
+
+    def find_component_at(self, x: float, y: float):
+        if not self.visible or not self.contains_point(x, y):
+            return None
+
+        if self.scrollbar and self.scrollbar.visible:
+            child_x = x - self.scrollbar.offset_x
+            child_y = y - self.scrollbar.offset_y
+            result = self.scrollbar.find_component_at(child_x, child_y)
+            if result:
+                return result
+
+        # 水平滚动条
+        if self._h_scrollbar and self._h_scrollbar.visible and self._h_max_scroll > 0:
+            child_x = x - self._h_scrollbar.offset_x
+            child_y = y - self._h_scrollbar.offset_y
+            result = self._h_scrollbar.find_component_at(child_x, child_y)
+            if result:
+                return result
+
+        return self
+
+    def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
+        abs_x, abs_y = self.get_absolute_position()
+        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height

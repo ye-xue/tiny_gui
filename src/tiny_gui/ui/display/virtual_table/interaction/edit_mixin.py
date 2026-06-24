@@ -1,0 +1,343 @@
+"""编辑器 + 撤销重做 mixin for VirtualTable"""
+
+from typing import Any, Callable, List, Optional
+
+from .....core import Font, Rect
+from .....core.logger import logger
+from .....platform.rendering import IGraphicsContext
+from .....theme import DesignTokens
+from ....core import BoxConstraints
+from ....enums import TableColumnWidthMode
+from ..column import TableColumn
+
+
+class VirtualTableEditMixin:
+    """编辑器 + 撤销重做 mixin for VirtualTable"""
+
+    @property
+    def on_cell_edit(self) -> Optional[Callable]:
+        return self._on_cell_edit
+
+    # ===== 可变配置 =====
+
+    def get_cell_value(self, col: int, row: int) -> Any:
+        """获取指定单元格的值"""
+        if col < 0 or col >= len(self._columns):
+            return None
+        row_data = self._get_row_data(row)
+        if row_data is None:
+            return None
+        return row_data.get(self._columns[col].key)
+
+    def set_cell_value(self, col: int, row: int, value: Any):
+        """设置指定单元格的值（仅 data 模式）"""
+        if not self._data:
+            return
+        real_index = self._resolve_row_index(row)
+        if 0 <= real_index < len(self._data) and 0 <= col < len(self._columns):
+            col_def = self._columns[col]
+            col_key = col_def.key
+            old_val = self._data[real_index].get(col_key)
+            self._data[real_index][col_key] = value
+            # 仅 AUTO/MAX 模式列宽依赖内容，值变化时才失效列宽缓存
+            if col_def.width_mode in (TableColumnWidthMode.AUTO, TableColumnWidthMode.MAX):
+                self._invalidate_col_widths()
+            # 增量更新 checkbox 计数缓存（避免全表重扫）
+            if col_key in self._checkbox_counts_cache and bool(old_val) != bool(value):
+                ck, tt = self._checkbox_counts_cache[col_key]
+                self._checkbox_counts_cache[col_key] = (ck + (1 if value else -1), tt)
+            self.request_repaint()
+
+    def scroll_to_cell(self, col: int, row: int):
+        """滚动到指定单元格位置（支持动态行高）"""
+        total = self._get_total_row_count()
+        if row < 0 or row >= total:
+            return
+        # 动态行高：用累积偏移
+        if self._row_height_func is not None:
+            self._ensure_row_heights_cache(total)
+            target_offset = self._get_row_y_position(row)
+            row_h = self._get_row_height_at(row)
+        else:
+            target_offset = row * self._row_height
+            row_h = self._row_height
+
+        viewport_body_height = self.height - self._header_height - self._summary_height
+        # 与 layout 保持一致：有水平滚动条时减去其高度
+        if self._h_scrollbar and self._h_max_scroll > 0:
+            viewport_body_height -= self._h_scrollbar.fixed_size
+        # 确保目标行完整可见
+        if target_offset < self.scroll_offset:
+            self.scroll_offset = target_offset
+        elif target_offset + row_h > self.scroll_offset + viewport_body_height:
+            self.scroll_offset = target_offset + row_h - viewport_body_height
+        self.scroll_offset = max(0, min(self.scroll_offset, self.max_scroll))
+        self.request_layout()
+        self.request_repaint()
+
+    # ===== 事件处理 =====
+
+    def _start_editing(self, row_idx: int, col_idx: int):
+        """开始编辑单元格，创建对应的编辑器组件"""
+        col = self._columns[col_idx]
+        row_data = self._get_row_data(row_idx)
+        if row_data is None:
+            return
+        old_value = row_data.get(col.key, "")
+        self._editing_cell = (row_idx, col_idx)
+        self._editing_value = "" if old_value is None else str(old_value)
+        self._edit_error = None
+        self._focused_cell = (row_idx, col_idx)
+
+        # 根据列配置创建编辑器组件
+        self._editor_component = self._create_editor_component(col, old_value)
+        self.request_repaint()
+
+    def _create_editor_component(self, col: TableColumn, old_value: Any):
+        """根据列的 editor 类型创建对应的编辑器组件
+
+        支持的 editor 类型:
+        - text: Input 文本输入框（默认）
+        - number: Input 文本输入框（数字校验）
+        - select: Select 下拉选择（需配合 filter_options）
+        - date: Input 文本输入框（日期字符串）
+        """
+        from ...form.input import Input
+        from ...form.select import Select, SelectOption
+
+        editor_type = col.editor or "text"
+        old_str = "" if old_value is None else str(old_value)
+
+        if editor_type == "select" and col.filter_options:
+            # 下拉选择编辑器
+            options = []
+            for opt in col.filter_options:
+                if isinstance(opt, (tuple, list)):
+                    options.append(SelectOption(label=str(opt[0]), value=opt[1]))
+                elif isinstance(opt, dict):
+                    options.append(
+                        SelectOption(label=str(opt.get("label", opt.get("value", ""))), value=opt.get("value"))
+                    )
+                else:
+                    options.append(SelectOption(label=str(opt), value=opt))
+
+            def on_select_change(value):
+                self._editing_value = "" if value is None else str(value)
+                self._commit_edit()
+
+            editor = Select(
+                options=options,
+                value=old_value,
+                on_change=on_select_change,
+                borderless=True,
+            )
+            return editor
+        else:
+            # 文本/数字/日期编辑器都使用 Input
+            def on_input_change(text):
+                self._editing_value = text
+                self._edit_error = None
+
+            def on_input_submit(text):
+                self._editing_value = text
+                self._commit_edit()
+
+            editor = Input(
+                text=old_str,
+                borderless=True,
+                on_change=on_input_change,
+                on_submit=on_input_submit,
+            )
+            return editor
+
+    def _commit_edit(self):
+        """提交编辑（校验并保存）"""
+        if self._editing_cell is None:
+            return
+        row_idx, col_idx = self._editing_cell
+        col = self._columns[col_idx]
+        row_data = self._get_row_data(row_idx)
+        if row_data is None:
+            self._cancel_edit()
+            return
+
+        data_idx = self._resolve_row_index(row_idx)
+        row_key = self._get_row_key(data_idx)
+        old_value = row_data.get(col.key, "")
+
+        # 类型转换
+        new_value = self._editing_value
+        if col.editor == "number":
+            try:
+                new_value = float(new_value) if "." in new_value else int(new_value)
+            except ValueError:
+                self._edit_error = "请输入有效数字"
+                self.request_repaint()
+                return
+
+        # 校验
+        if col.validator is not None:
+            try:
+                result = col.validator(new_value, row_data, row_idx)
+                if result is False:
+                    self._edit_error = "校验失败"
+                    self.request_repaint()
+                    return
+                elif isinstance(result, str):
+                    self._edit_error = result
+                    self.request_repaint()
+                    return
+            except Exception as e:
+                self._edit_error = str(e)
+                self.request_repaint()
+                return
+
+        # 保存到历史栈（用于撤销）
+        self._edit_history.append(
+            {
+                "row_key": row_key,
+                "col_key": col.key,
+                "old_value": old_value,
+                "new_value": new_value,
+            }
+        )
+        self._redo_history.clear()
+
+        # 更新数据
+        row_data[col.key] = new_value
+        self._editing_cell = None
+        self._editing_value = ""
+        self._edit_error = None
+        self._editor_component = None
+        self._invalidate_sort()
+        self.request_repaint()
+
+        # 触发回调
+        if self._on_cell_edit:
+            self._on_cell_edit(row_key, col.key, new_value, old_value, row_data)
+
+    def _cancel_edit(self):
+        """取消编辑"""
+        self._editing_cell = None
+        self._editing_value = ""
+        self._edit_error = None
+        self._editor_component = None
+        self.request_repaint()
+
+    def undo_edit(self):
+        """撤销上一次编辑"""
+        if not self._edit_history:
+            return
+        action = self._edit_history.pop()
+        row_key = action["row_key"]
+        col_key = action["col_key"]
+        old_value = action["old_value"]
+        new_value = action["new_value"]
+
+        data_idx = self._get_data_index_by_key(row_key)
+        if 0 <= data_idx < len(self._data):
+            current_value = self._data[data_idx].get(col_key)
+            self._data[data_idx][col_key] = old_value
+            self._redo_history.append(
+                {
+                    "row_key": row_key,
+                    "col_key": col_key,
+                    "old_value": old_value,
+                    "new_value": current_value,
+                }
+            )
+            self._invalidate_sort()
+            self.request_repaint()
+            if self._on_cell_edit:
+                self._on_cell_edit(row_key, col_key, old_value, new_value, self._data[data_idx])
+
+    def redo_edit(self):
+        """重做上一次撤销的编辑"""
+        if not self._redo_history:
+            return
+        action = self._redo_history.pop()
+        row_key = action["row_key"]
+        col_key = action["col_key"]
+        old_value = action["old_value"]
+        new_value = action["new_value"]
+
+        data_idx = self._get_data_index_by_key(row_key)
+        if 0 <= data_idx < len(self._data):
+            current_value = self._data[data_idx].get(col_key)
+            self._data[data_idx][col_key] = new_value
+            self._edit_history.append(
+                {
+                    "row_key": row_key,
+                    "col_key": col_key,
+                    "old_value": current_value,
+                    "new_value": new_value,
+                }
+            )
+            self._invalidate_sort()
+            self.request_repaint()
+            if self._on_cell_edit:
+                self._on_cell_edit(row_key, col_key, new_value, old_value, self._data[data_idx])
+
+    def _render_editor(self, context: IGraphicsContext, cx: float, row_y: float, col_width: float, row_height: float):
+        """渲染单元格编辑器（使用现有 Input/Select 组件）"""
+        if self._editing_cell is None:
+            return
+
+        # 编辑框背景
+        edit_bg = self._theme_color(DesignTokens.colors.bg_white)
+        context.draw_rectangle(Rect(cx, row_y, col_width, row_height), fill_color=edit_bg)
+
+        # 编辑框边框（蓝色聚焦）
+        border_color = self._theme_color(DesignTokens.colors.primary)
+        context.draw_rectangle(
+            Rect(cx, row_y, col_width, row_height), fill_color=None, border_color=border_color, border_width=2
+        )
+
+        # 使用编辑器组件渲染
+        if self._editor_component is not None:
+            # 设置位置和尺寸
+            self._editor_component.x = cx + 2
+            self._editor_component.y = row_y + 2
+            try:
+                constraints = BoxConstraints(
+                    min_width=max(1, col_width - 4),
+                    max_width=max(1, col_width - 4),
+                    min_height=max(1, row_height - 4),
+                    max_height=max(1, row_height - 4),
+                )
+                self._editor_component.layout(constraints)
+            except Exception as e:
+                logger.debug(f"editor component layout 失败: {e}")
+            # 裁剪区域
+            context.save_clip()
+            context.clip_rect(cx, row_y, col_width, row_height)
+            try:
+                self._editor_component.render(context)
+            except Exception as e:
+                logger.debug(f"editor component render 失败: {e}")
+            context.restore_clip()
+
+        # 校验错误提示
+        if self._edit_error:
+            error_font = Font(size=10)
+            error_color = self._theme_color(DesignTokens.colors.danger)
+            error_rect = Rect(cx + 2, row_y + row_height - 12, col_width - 4, 10)
+            context.draw_text(self._edit_error, error_rect, error_font, error_color)
+
+    # ===== 键盘导航 =====
+
+    def _render_editor_overlay(self, context: IGraphicsContext, col_widths: List[float], offset_x: float = 0):
+        """渲染编辑器覆盖层"""
+        if self._editing_cell is None:
+            return
+        row_idx, col_idx = self._editing_cell
+        if col_idx < 0 or col_idx >= len(col_widths):
+            return
+
+        cx = self.x + offset_x
+        for i in range(col_idx):
+            cx += col_widths[i]
+        row_y = self.y + self._header_height + self._get_row_y_position(row_idx) - self.scroll_offset
+        row_h = self._get_row_height_at(row_idx)
+
+        self._render_editor(context, cx, row_y, col_widths[col_idx], row_h)
