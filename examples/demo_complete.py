@@ -963,6 +963,7 @@ def create_app():
         active_key="/",
         on_select=lambda key: router.push(key),
     )
+    router.bind_active_key(menu)
 
     menu_container = Container(
         child=Padding(padding=8, child=menu),

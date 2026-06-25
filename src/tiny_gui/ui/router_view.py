@@ -228,6 +228,8 @@ class RouterView(Component):
         # 连接新组件到组件树
         if self.current_component and isinstance(self.current_component, Component):
             self.current_component.parent = self
+            if self._is_mounted:
+                self.current_component.mount()
 
         # 注册事件
         wm = self.get_window_manager()
