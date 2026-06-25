@@ -171,6 +171,7 @@ class TestFormatValue:
 
     def test_field_format_exception_propagates(self):
         """field_format 抛非 TypeError 异常时应传播"""
+
         def bad_fmt(v, row, idx):
             raise ValueError("bad")
 

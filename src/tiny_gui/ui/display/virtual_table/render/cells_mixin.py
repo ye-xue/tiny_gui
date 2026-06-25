@@ -66,7 +66,9 @@ class VirtualTableCellsMixin:
         elif cell_type == TableCellType.RADIO:
             self._render_radio_cell(context, col, cell_value, cx, row_y, col_width, cell_height)
         elif cell_type == TableCellType.SEQUENCE:
-            self._render_sequence_cell(context, col, cell_value, cx, row_y, col_width, font, text_color, row_idx, cell_height)
+            self._render_sequence_cell(
+                context, col, cell_value, cx, row_y, col_width, font, text_color, row_idx, cell_height
+            )
         elif cell_type == TableCellType.IMAGE:
             self._render_image_cell(context, col, cell_value, cx, row_y, col_width, cell_height)
         else:
@@ -597,5 +599,3 @@ class VirtualTableCellsMixin:
             text_color = self._theme_color(DesignTokens.colors.text_secondary)
             text_rect = Rect(img_x, img_y + (img_size - 10) / 2, img_size, 10)
             context.draw_text(display, text_rect, font, text_color)
-
-

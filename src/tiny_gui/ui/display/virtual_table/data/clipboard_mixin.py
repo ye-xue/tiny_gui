@@ -26,9 +26,7 @@ class VirtualTableClipboardMixin:
             for row_idx in rows:
                 row_data = self._get_row_data(row_idx)
                 if row_data:
-                    line = "\t".join(
-                        str(row_data.get(col.key, "")) for col in self._columns if col.visible
-                    )
+                    line = "\t".join(str(row_data.get(col.key, "")) for col in self._columns if col.visible)
                     lines.append(line)
             self._clipboard = "\n".join(lines)
         elif self._select_mode == TableSelectMode.CELL:

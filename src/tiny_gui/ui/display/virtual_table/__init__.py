@@ -35,8 +35,10 @@ from ...layouts.scrollbar import Scrollbar
 
 # 列定义从 column.py 导入，保持 `from .virtual_table import TableColumn` 向后兼容
 from .column import TableColumn  # noqa: F401
+
 # 主题色/文本测量缓存 Mixin（P0 性能优化）
 from .render.theme_cache import ThemeCacheMixin  # noqa: F401
+
 # 数据层 Mixin（数据 CRUD / 排序 / 筛选 / 剪贴板）从 data 包导入
 from .data import (  # noqa: F401
     VirtualTableDataMixin,
@@ -226,7 +228,12 @@ class VirtualTable(
         self._text_measure_cache: Dict[Tuple[str, int], float] = {}  # (text, font_size) -> width
         self._measure_context: Optional[IGraphicsContext] = None  # 测量用 context（render 阶段注入）
         self._cell_nodes: Dict[Tuple[int, int], "_CellNode"] = {}  # 单元格节点池 (row, col) -> node
-        self._last_visible_range: Tuple[int, int, int, int] = (-1, -1, -1, -1)  # 上次可见范围 (start_row, end_row, start_col, end_col)
+        self._last_visible_range: Tuple[int, int, int, int] = (
+            -1,
+            -1,
+            -1,
+            -1,
+        )  # 上次可见范围 (start_row, end_row, start_col, end_col)
 
         # VTable 新增属性
         self._default_column_width = default_column_width

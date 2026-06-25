@@ -56,10 +56,7 @@ class TestModuleImport:
         assert VirtualTableDataMixin.__module__ == "tiny_gui.ui.display.virtual_table.data.data_mixin"
         assert VirtualTableSortMixin.__module__ == "tiny_gui.ui.display.virtual_table.data.sort_mixin"
         assert VirtualTableFilterMixin.__module__ == "tiny_gui.ui.display.virtual_table.data.filter_mixin"
-        assert (
-            VirtualTableClipboardMixin.__module__
-            == "tiny_gui.ui.display.virtual_table.data.clipboard_mixin"
-        )
+        assert VirtualTableClipboardMixin.__module__ == "tiny_gui.ui.display.virtual_table.data.clipboard_mixin"
 
 
 class TestSortKeySafe:

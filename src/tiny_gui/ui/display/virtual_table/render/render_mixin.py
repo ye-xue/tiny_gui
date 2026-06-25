@@ -7,7 +7,14 @@ from .....core.logger import logger
 from .....platform.rendering import IGraphicsContext
 from .....theme import DesignTokens
 from ....core import BoxConstraints
-from ....enums import TableCellType, TableColumnAlign, TableColumnWidthMode, TableSelectMode, TableWidthMode, TooltipPosition
+from ....enums import (
+    TableCellType,
+    TableColumnAlign,
+    TableColumnWidthMode,
+    TableSelectMode,
+    TableWidthMode,
+    TooltipPosition,
+)
 from ..column import TableColumn
 
 
@@ -651,9 +658,7 @@ class VirtualTableRenderMixin:
         # 判断是否需要 tooltip：
         # 1. 显示文本宽度超出列宽（被截断）
         # 2. 或原始值与显示文本不同（format_value 做了截断/转换）
-        needs_tooltip = text_width > col_width - 16 or (
-            text != display_text and display_text.endswith("...")
-        )
+        needs_tooltip = text_width > col_width - 16 or (text != display_text and display_text.endswith("..."))
 
         if needs_tooltip:
             # 计算单元格中心 x 和顶部 y（参考 VTable：tooltip 显示在单元格上方）
@@ -1590,5 +1595,3 @@ class VirtualTableRenderMixin:
             if next_row_y > body_bottom:
                 break
             context.draw_line(self.x, next_row_y, self.x + self.width, next_row_y, border_color, 1)
-
-

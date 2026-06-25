@@ -108,7 +108,7 @@ class VirtualTableEventsMixin:
             return
 
         # 编辑模式下，点击编辑器区域由 Input 自身处理
-        if self._editing_cell is not None and getattr(event, 'target', None) is self._editor_component:
+        if self._editing_cell is not None and getattr(event, "target", None) is self._editor_component:
             return
 
         abs_x, abs_y = self.get_absolute_position()
