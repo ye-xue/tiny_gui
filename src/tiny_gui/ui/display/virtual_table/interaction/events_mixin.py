@@ -106,6 +106,11 @@ class VirtualTableEventsMixin:
     def _handle_mouse_down(self, event):
         if not hasattr(event, "mouse") or not event.mouse:
             return
+
+        # 编辑模式下，点击编辑器区域由 Input 自身处理
+        if self._editing_cell is not None and getattr(event, 'target', None) is self._editor_component:
+            return
+
         abs_x, abs_y = self.get_absolute_position()
         local_y = event.mouse.y - abs_y
         local_x = event.mouse.x - abs_x
@@ -289,28 +294,13 @@ class VirtualTableEventsMixin:
             self._handle_navigation_key(event, key)
 
     def _handle_edit_key(self, event, key: str, ctrl: bool):
-        """编辑模式下的键盘处理 - 委托给编辑器组件处理"""
-        if key == "enter":
-            # 回车提交（Input 的 on_submit 会触发 _commit_edit）
-            if self._editor_component is not None and hasattr(self._editor_component, "_on_submit"):
-                # 先同步编辑器内的文本到 _editing_value
-                if hasattr(self._editor_component, "text"):
-                    self._editing_value = self._editor_component.text
-            self._commit_edit()
-        elif key == "escape":
+        """编辑模式下的键盘处理 - 编辑器通过焦点自然接收事件"""
+        if key == "escape":
             self._cancel_edit()
-        else:
-            # 其他键盘事件委托给编辑器组件处理
-            if self._editor_component is not None:
-                try:
-                    # 将事件转发给编辑器组件
-                    self._editor_component.handle_event(event)
-                    # 同步编辑器内的文本
-                    if hasattr(self._editor_component, "text"):
-                        self._editing_value = self._editor_component.text
-                except Exception as e:
-                    logger.debug(f"editor component key handling 失败: {e}")
-            self.request_repaint()
+        elif key == "enter":
+            # 回车提交（Input 的 on_submit 已触发 _commit_edit，此处防御）
+            self._commit_edit()
+        # 其他键由焦点 Input 自然接收，无需手动转发
 
     def _handle_navigation_key(self, event, key: str):
         """键盘导航：方向键移动焦点"""
@@ -506,6 +496,11 @@ class VirtualTableEventsMixin:
             result = self._h_scrollbar.find_component_at(child_x, child_y)
             if result:
                 return result
+
+        # 编辑模式下，编辑器组件的点击事件由 Input 自身处理（光标定位等）
+        if self._editing_cell is not None and self._editor_component is not None:
+            if self._editor_component.contains_point(x + self.x, y + self.y):
+                return self._editor_component
 
         return self
 

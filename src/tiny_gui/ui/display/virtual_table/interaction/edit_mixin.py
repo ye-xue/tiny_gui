@@ -91,6 +91,14 @@ class VirtualTableEditMixin:
 
         # 根据列配置创建编辑器组件
         self._editor_component = self._create_editor_component(col, old_value)
+        # 将编辑器加入组件树（自然接收键盘/鼠标事件）并请求焦点
+        if self._editor_component is not None:
+            self._editor_component.parent = self
+            self._children.append(self._editor_component)
+            window = self.get_root_window()
+            if window:
+                window.focus_manager.register(self._editor_component)
+                window.focus_manager.request_focus(self._editor_component)
         self.request_repaint()
 
     def _create_editor_component(self, col: TableColumn, old_value: Any):
@@ -102,8 +110,8 @@ class VirtualTableEditMixin:
         - select: Select 下拉选择（需配合 filter_options）
         - date: Input 文本输入框（日期字符串）
         """
-        from ...form.input import Input
-        from ...form.select import Select, SelectOption
+        from ....form.input import Input
+        from ....form.select import Select, SelectOption
 
         editor_type = col.editor or "text"
         old_str = "" if old_value is None else str(old_value)
@@ -203,6 +211,15 @@ class VirtualTableEditMixin:
         )
         self._redo_history.clear()
 
+        # 从组件树移除编辑器并清除焦点
+        if self._editor_component is not None:
+            if self._editor_component in self._children:
+                self._children.remove(self._editor_component)
+            self._editor_component.parent = None
+            window = self.get_root_window()
+            if window and window.focus_manager.get_focused() is self._editor_component:
+                window.focus_manager.clear_focus()
+
         # 更新数据
         row_data[col.key] = new_value
         self._editing_cell = None
@@ -218,11 +235,46 @@ class VirtualTableEditMixin:
 
     def _cancel_edit(self):
         """取消编辑"""
+        # 从组件树移除编辑器并清除焦点
+        if self._editor_component is not None:
+            if self._editor_component in self._children:
+                self._children.remove(self._editor_component)
+            self._editor_component.parent = None
+            window = self.get_root_window()
+            if window and window.focus_manager.get_focused() is self._editor_component:
+                window.focus_manager.clear_focus()
         self._editing_cell = None
         self._editing_value = ""
         self._edit_error = None
         self._editor_component = None
         self.request_repaint()
+
+    # ===== 字符输入转发（编辑模式下） =====
+
+    def handle_char_input(self, char_code: int) -> bool:
+        """处理字符输入：编辑模式下转发给编辑器组件"""
+        if self._editing_cell is not None and self._editor_component is not None:
+            if hasattr(self._editor_component, "handle_char_input"):
+                return self._editor_component.handle_char_input(char_code)
+        return False
+
+    def _handle_ime_composition(self, text: str):
+        """IME 组合文本变化：编辑模式下转发给编辑器组件"""
+        if self._editing_cell is not None and self._editor_component is not None:
+            if hasattr(self._editor_component, "_handle_ime_composition"):
+                self._editor_component._handle_ime_composition(text)
+
+    def _handle_ime_composition_end(self, text: str):
+        """IME 组合结束：编辑模式下转发给编辑器组件"""
+        if self._editing_cell is not None and self._editor_component is not None:
+            if hasattr(self._editor_component, "_handle_ime_composition_end"):
+                self._editor_component._handle_ime_composition_end(text)
+
+    def _handle_ime_end_composition(self):
+        """IME 组合取消：编辑模式下转发给编辑器组件"""
+        if self._editing_cell is not None and self._editor_component is not None:
+            if hasattr(self._editor_component, "_handle_ime_end_composition"):
+                self._editor_component._handle_ime_end_composition()
 
     def undo_edit(self):
         """撤销上一次编辑"""
