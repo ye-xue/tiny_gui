@@ -112,8 +112,8 @@ class VirtualTable(
     _DIGIT_CHAR_W = 8.0
     # 单元格水平内边距（与渲染层 padding=12 对齐）
     _CELL_PADDING = 12.0
-    # 省略号额外内边距（左右各 12px）
-    _ELLIPSIS_PADDING = 24.0
+    # 省略号额外内边距（左右各 16px，右方留空间给排序指示器）
+    _ELLIPSIS_PADDING = 32.0
     # ===== 布局常量（可被子类覆盖）=====
     _CHECKBOX_SIZE = 16  # checkbox 边长
     _MENU_ITEM_HEIGHT = 28  # 右键菜单项高度
@@ -242,6 +242,7 @@ class VirtualTable(
         # Tooltip
         self._cell_tooltip = None
         self._tooltip_hovered_cell: Optional[Tuple[int, int]] = None
+        self._header_tooltip_col: int = -1  # header tooltip 当前显示的列，-1 表示隐藏
 
         # 单元格编辑状态
         self._editing_cell: Optional[Tuple[int, int]] = None  # (row_idx, col_idx)

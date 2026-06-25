@@ -55,3 +55,35 @@ class TestTooltip:
         w, h = t.layout(constraints)
         assert w == 0
         assert h == 0
+
+    def test_manual_line_breaks(self):
+        t = Tooltip(content="第一行\n第二行\n第三行")
+        t._font_size = 14
+        t._tooltip_padding_h = 11
+        t._tooltip_padding_v = 5
+        t._measure_tooltip()
+        assert len(t._tooltip_lines) == 3
+        assert t._tooltip_lines[0] == "第一行"
+        assert t._tooltip_lines[1] == "第二行"
+        assert t._tooltip_lines[2] == "第三行"
+
+    def test_manual_line_breaks_blank_line(self):
+        t = Tooltip(content="第一行\n\n第三行")
+        t._font_size = 14
+        t._tooltip_padding_h = 11
+        t._tooltip_padding_v = 5
+        t._measure_tooltip()
+        assert len(t._tooltip_lines) == 3
+        assert t._tooltip_lines[0] == "第一行"
+        assert t._tooltip_lines[1] == ""
+        assert t._tooltip_lines[2] == "第三行"
+
+    def test_manual_line_breaks_crlf(self):
+        t = Tooltip(content="第一行\r\n第二行")
+        t._font_size = 14
+        t._tooltip_padding_h = 11
+        t._tooltip_padding_v = 5
+        t._measure_tooltip()
+        assert len(t._tooltip_lines) == 2
+        assert t._tooltip_lines[0] == "第一行"
+        assert t._tooltip_lines[1] == "第二行"

@@ -365,7 +365,7 @@ class Tooltip(Component):
         if max_content_width < 10:
             max_content_width = 10
 
-        raw_segments = self._content.split("\n")
+        raw_segments = self._content.replace("\r\n", "\n").split("\n")
         all_lines = []
         max_line_width = 0.0
 

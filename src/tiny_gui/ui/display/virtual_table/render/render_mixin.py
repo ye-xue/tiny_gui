@@ -696,6 +696,39 @@ class VirtualTableRenderMixin:
             self._tooltip_hovered_cell = None
             self.request_repaint()
 
+    def _check_header_tooltip_needed(self, local_x: float):
+        """检查表头标题是否需要显示 tooltip（被截断时）"""
+        if not self._tooltip_enabled:
+            return
+        col_idx = self._get_col_at(local_x)
+        if col_idx < 0 or col_idx >= len(self._columns):
+            self._hide_header_tooltip()
+            return
+        col = self._columns[col_idx]
+        col_widths = self._get_col_widths(self.width)
+        col_width = col_widths[col_idx] if col_idx < len(col_widths) else 0
+        title = col.title
+        truncated = self._get_title_text(col, col_width)
+        # 标题与被截断后的文本不同 → 需要 tooltip
+        if title != truncated:
+            if self._header_tooltip_col != col_idx:
+                h_offset = self._get_h_scroll_offset()
+                cx = -h_offset
+                for i in range(col_idx):
+                    cx += col_widths[i]
+                cell_center_x = cx + col_width / 2
+                cell_top_y = 0  # 表头顶部
+                self._show_tooltip(title, cell_center_x, cell_top_y)
+                self._header_tooltip_col = col_idx
+        else:
+            self._hide_header_tooltip()
+
+    def _hide_header_tooltip(self):
+        """隐藏表头 tooltip"""
+        if self._header_tooltip_col >= 0:
+            self._header_tooltip_col = -1
+            self._hide_tooltip()
+
     def _render_context_menu(self, context: IGraphicsContext):
         """渲染右键菜单"""
         if self._context_menu is None:
@@ -1325,7 +1358,7 @@ class VirtualTableRenderMixin:
         header_y: float,
         row_height: float,
     ):
-        """渲染列排序指示箭头"""
+        """渲染列排序指示器（上下三角）"""
         sort_info = None
         for si, (sk, so) in enumerate(self._sort_states):
             if sk == col.key:
@@ -1335,29 +1368,52 @@ class VirtualTableRenderMixin:
         if not col.sortable:
             return
 
-        arrow_x = cx + col_width - 18
-        arrow_y = header_y + row_height / 2
-        s = 3
+        # 三角形定位（列右侧）
+        rect_w = 16
+        rect_h = 16
+        rect_x = cx + col_width - rect_w - 4
+        rect_y = header_y + (row_height - rect_h) / 2
+        center_x = rect_x + rect_w / 2
 
-        if sort_info is not None:
-            arrow_color = self._theme_color(DesignTokens.colors.text_primary)
-            _, order = sort_info
-            if order == "asc":
-                context.draw_line(arrow_x - s, arrow_y + s, arrow_x, arrow_y - s, arrow_color, 1.5)
-                context.draw_line(arrow_x, arrow_y - s, arrow_x + s, arrow_y + s, arrow_color, 1.5)
-            else:
-                context.draw_line(arrow_x - s, arrow_y - s, arrow_x, arrow_y + s, arrow_color, 1.5)
-                context.draw_line(arrow_x, arrow_y + s, arrow_x + s, arrow_y - s, arrow_color, 1.5)
+        # 三角形颜色
+        is_sorted = sort_info is not None
+        order = sort_info[1] if is_sorted else ""
+        primary = self._theme_color(DesignTokens.colors.primary)
+        disabled = self._theme_color(DesignTokens.colors.text_disabled)
+        up_color = primary if is_sorted and order == "asc" else disabled
+        down_color = primary if is_sorted and order == "desc" else disabled
 
-            if self._multiple_sort and len(self._sort_states) > 1:
-                num_font = Font(size=10, weight=700)
-                context.draw_text(str(sort_info[0] + 1), Rect(arrow_x - 8, arrow_y - 10, 10, 10), num_font, arrow_color)
-        else:
-            arrow_color = self._theme_color(DesignTokens.colors.text_disabled)
-            context.draw_line(arrow_x - s, arrow_y + s, arrow_x, arrow_y - s, arrow_color, 1.0)
-            context.draw_line(arrow_x, arrow_y - s, arrow_x + s, arrow_y + s, arrow_color, 1.0)
-            context.draw_line(arrow_x - s, arrow_y - s, arrow_x, arrow_y + s, arrow_color, 1.0)
-            context.draw_line(arrow_x, arrow_y + s, arrow_x + s, arrow_y - s, arrow_color, 1.0)
+        t = 3  # 三角形半宽
+
+        # 上三角（填充路径）
+        up_y = rect_y + rect_h * 0.3
+        path = context.create_path()
+        path.move_to(center_x, up_y - t)
+        path.line_to(center_x - t, up_y)
+        path.line_to(center_x + t, up_y)
+        path.close()
+        context.draw_path(path, fill_color=up_color)
+        path.dispose()
+
+        # 下三角（填充路径）
+        down_y = rect_y + rect_h * 0.7
+        path = context.create_path()
+        path.move_to(center_x - t, down_y)
+        path.line_to(center_x + t, down_y)
+        path.line_to(center_x, down_y + t)
+        path.close()
+        context.draw_path(path, fill_color=down_color)
+        path.dispose()
+
+        # 多列排序序号
+        if self._multiple_sort and is_sorted and len(self._sort_states) > 1:
+            num_font = Font(size=9, weight=700)
+            context.draw_text(
+                str(sort_info[0] + 1),
+                Rect(rect_x + rect_w + 2, rect_y + (rect_h - 9) / 2, 8, 9),
+                num_font,
+                primary,
+            )
 
     def _render_rows(
         self,

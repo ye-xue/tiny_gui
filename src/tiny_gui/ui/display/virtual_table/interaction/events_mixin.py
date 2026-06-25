@@ -68,6 +68,10 @@ class VirtualTableEventsMixin:
                 self.set_cursor(CursorType.HAND)
             else:
                 self.set_cursor(CursorType.ARROW)
+
+            # 表头 tooltip：检查标题省略号 tooltip（由 _check_header_tooltip_needed 管理显示/隐藏生命周期）
+            self._tooltip_hovered_cell = None  # 进入表头区域，清除数据单元格 tooltip 缓存
+            self._check_header_tooltip_needed(local_x)
         else:
             self._hovered_col = -1
             self._hovered_divider = None
@@ -96,6 +100,7 @@ class VirtualTableEventsMixin:
             self._hovered_divider = None
             self.set_cursor(CursorType.ARROW)
             self._hide_tooltip()
+            self._hide_header_tooltip()
             self.request_repaint()
 
     def _handle_mouse_down(self, event):
@@ -405,32 +410,48 @@ class VirtualTableEventsMixin:
 
     def _handle_mouse_wheel(self, event):
         if hasattr(event, "mouse") and event.mouse:
-            delta = event.mouse.wheel_delta if hasattr(event.mouse, "wheel_delta") else 0
-            # Shift+滚轮 → 水平滚动
+            delta = getattr(event.mouse, "wheel_delta", 0)
+            h_delta = getattr(event.mouse, "wheel_delta_horizontal", 0)
             shift_pressed = event.mouse.shift
 
-            if delta != 0:
-                scroll_distance = int(delta / 120 * self._WHEEL_STEP)
-                if shift_pressed and self._h_max_scroll > 0:
-                    # 水平滚动
-                    new_offset = max(0, min(self._h_scroll_offset - scroll_distance, self._h_max_scroll))
-                    if new_offset == self._h_scroll_offset:
-                        # 已到边界，不阻止冒泡，让外层容器继续滚动
-                        return False
-                    self._h_scroll_offset = new_offset
-                else:
-                    # 垂直滚动
-                    new_offset = self.scroll_offset - scroll_distance
-                    # clamp 到有效范围
-                    new_offset = max(0, min(new_offset, self.max_scroll))
-                    if new_offset == self.scroll_offset:
-                        # 已到边界，不阻止冒泡，让外层容器继续滚动
-                        return False
-                    self.scroll_offset = new_offset
-                self._update_scroll_thumbs()
-                self.request_repaint()
-                event.stop_propagation()
-                return True
+            if delta != 0 or h_delta != 0:
+                changed = False
+
+                # 1. 垂直滚轮（或 Shift+垂直 → 水平滚动）
+                if delta != 0:
+                    scroll_distance = int(delta / 120 * self._WHEEL_STEP)
+                    if shift_pressed and self._h_max_scroll > 0:
+                        new_offset = max(0, min(self._h_scroll_offset - scroll_distance, self._h_max_scroll))
+                        if new_offset != self._h_scroll_offset:
+                            self._h_scroll_offset = new_offset
+                            changed = True
+                    else:
+                        new_offset = max(0, min(self.scroll_offset - scroll_distance, self.max_scroll))
+                        if new_offset != self.scroll_offset:
+                            self.scroll_offset = new_offset
+                            changed = True
+
+                # 2. 水平滚轮（或 Shift+水平 → 垂直滚动）
+                if h_delta != 0:
+                    h_scroll_distance = int(h_delta / 120 * self._WHEEL_STEP)
+                    if shift_pressed and self.max_scroll > 0:
+                        # Shift+水平滚轮 → 垂直滚动
+                        new_offset = max(0, min(self.scroll_offset + h_scroll_distance, self.max_scroll))
+                        if new_offset != self.scroll_offset:
+                            self.scroll_offset = new_offset
+                            changed = True
+                    elif self._h_max_scroll > 0:
+                        # 纯水平滚动（tilt wheel / 触控板水平手势）
+                        new_offset = max(0, min(self._h_scroll_offset + h_scroll_distance, self._h_max_scroll))
+                        if new_offset != self._h_scroll_offset:
+                            self._h_scroll_offset = new_offset
+                            changed = True
+
+                if changed:
+                    self._update_scroll_thumbs()
+                    self.request_repaint()
+                    event.stop_propagation()
+                    return True
         return False
 
     def _update_scroll_thumbs(self):
