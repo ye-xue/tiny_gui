@@ -28,6 +28,23 @@ from .animation import (
 from .background import BackgroundTask, run_in_background
 from .binding import bind
 from .event_loop import EventLoop, PriorityTask, TaskPriority
+from .events import (
+    CustomEvent,
+    Event,
+    EventType,
+    FocusEvent,
+    FocusEventType,
+    ImePurpose,
+    KeyEvent,
+    KeyEventType,
+    MouseEvent,
+    MouseEventType,
+    PaintEvent,
+    ScrollEvent,
+    ScrollEventType,
+    WindowEvent,
+    WindowEventType,
+)
 from .focus_manager import FocusManager
 from .graphics import DEFAULT_FALLBACK_FAMILIES, Color, Font, Rect
 from .logger import logger
@@ -102,6 +119,22 @@ __all__ = [
     # ✅ 性能统计
     "PerfStats",  # 性能统计数据收集器
     "get_perf_stats",  # 获取全局性能统计实例
+    # ✅ 事件系统核心类型
+    "EventType",  # 事件类型枚举
+    "Event",  # 事件基类
+    "MouseEvent",  # 鼠标事件数据
+    "KeyEvent",  # 键盘事件数据
+    "WindowEvent",  # 窗口事件数据
+    "FocusEvent",  # 焦点事件数据
+    "ScrollEvent",  # 滚动事件数据
+    "MouseEventType",  # 鼠标事件
+    "KeyEventType",  # 键盘事件
+    "WindowEventType",  # 窗口事件
+    "FocusEventType",  # 焦点事件
+    "ScrollEventType",  # 滚动事件
+    "PaintEvent",  # 绘制事件
+    "CustomEvent",  # 自定义事件
+    "ImePurpose",  # IME 输入目的枚举
     # ✅ 日志
     "logger",  # 统一日志实例
     # ✅ 后台任务

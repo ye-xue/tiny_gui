@@ -137,7 +137,7 @@ class ListView(Component):
         if child is not None:
             self.add_child(child)
 
-        from ...platform.events import EventType
+        from ...core.events import EventType
 
         self.on(EventType.MOUSE_WHEEL, self._handle_mouse_wheel_event)
 
@@ -417,7 +417,7 @@ class ListView(Component):
         self._emit_scroll_event()
 
     def _emit_scroll_event(self):
-        from ...platform.events import EventType, ScrollEvent, ScrollEventType
+        from ...core.events import EventType, ScrollEvent, ScrollEventType
 
         direction = "vertical" if self._scroll_direction == ScrollDirection.VERTICAL else "horizontal"
         scroll_data = ScrollEvent(
@@ -484,7 +484,7 @@ class ListView(Component):
         return self
 
     def _handle_mouse_wheel_event(self, event):
-        from ...platform.events import MouseEventType
+        from ...core.events import MouseEventType
 
         if not isinstance(event, MouseEventType):
             return

@@ -17,7 +17,7 @@ from ..core import Color, FocusManager, OverlayStack
 from ..core.logger import logger
 from ..core.scheduler import SchedulerBinding
 from ..platform import PlatformRenderer, PlatformWindowManager
-from ..platform.events import Event, EventType
+from ..core.events import Event, EventType
 from ..platform.system import NotificationIcon, TrayMenuItem
 from ..theme import DesignTokens
 from .core import BoxConstraints, Component
@@ -930,7 +930,7 @@ class Window(Component):
         # ✅ 性能统计：记录事件处理开始时间
         event_start = time.perf_counter()
 
-        from ..platform.events import EventType, MouseEventType
+        from ..core.events import EventType, MouseEventType
 
         # ✅ 对于鼠标事件，先查找目标组件
         if isinstance(event, MouseEventType):
@@ -1204,7 +1204,7 @@ class Window(Component):
         3. 计数到达 2 时额外触发 MOUSE_DOUBLE_CLICK
         4. 计数到达 3+ 时额外触发 MOUSE_TRIPLE_CLICK 并重置
         """
-        from ..platform.events import MouseEvent, MouseEventType
+        from ..core.events import MouseEvent, MouseEventType
 
         now = time.time()
         pos = (mouse_data.x, mouse_data.y)
@@ -1278,7 +1278,7 @@ class Window(Component):
         Returns:
             bool: 如果事件被处理返回 True，否则返回 False
         """
-        from ..platform.events import EventType, MouseEvent, MouseEventType
+        from ..core.events import EventType, MouseEvent, MouseEventType
 
         if not hasattr(self, "_mouse_tracking"):
             self._mouse_tracking = {"last_component": None, "hovered_component": None, "initialized": False}

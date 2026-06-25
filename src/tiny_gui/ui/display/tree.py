@@ -7,7 +7,7 @@ from typing import Callable, List, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...platform.cursor import CursorType
-from ...platform.events import EventType
+from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
 from ..core import BoxConstraints, Component
@@ -289,7 +289,7 @@ class Tree(Component):
         return self
 
     def _handle_mouse_wheel_event(self, event):
-        from ...platform.events import MouseEventType
+        from ...core.events import MouseEventType
 
         if not isinstance(event, MouseEventType):
             return

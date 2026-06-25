@@ -7,7 +7,7 @@ import math
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
-from ...platform.events import EventType
+from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
 from ...theme.tokens import ColorTokens

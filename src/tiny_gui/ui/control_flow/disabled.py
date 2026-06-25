@@ -20,7 +20,7 @@ from typing import List
 
 from ...core import Color, Rect
 from ...platform.cursor import CursorType
-from ...platform.events import EventType
+from ...core.events import EventType
 from ...theme import DesignTokens
 from ..core import BoxConstraints, Component
 

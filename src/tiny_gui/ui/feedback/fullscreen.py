@@ -6,7 +6,7 @@ Fullscreen 全屏组件
 from typing import Callable, Tuple
 
 from ...core import Color, Rect
-from ...platform.events import EventType
+from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
 from ..core import BoxConstraints, Component

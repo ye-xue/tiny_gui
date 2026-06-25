@@ -16,9 +16,7 @@
 import os
 import sys
 
-from ..core.logger import logger
-from .autostart import IAutoStart
-from .events import (
+from ..core.events import (
     CustomEvent,
     Event,
     EventType,
@@ -30,6 +28,8 @@ from .events import (
     WindowEvent,
     WindowEventType,
 )
+from ..core.logger import logger
+from .autostart import IAutoStart
 from .rendering import IGraphicsContext, IRenderer
 from .system import ActivationReason, ISystem, NotificationIcon, TrayMenuItem
 from .windowing import IWindowManager

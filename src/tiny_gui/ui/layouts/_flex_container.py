@@ -259,8 +259,8 @@ class _FlexContainer(Component):
                 max_child_cross = max(max_child_cross, child_cross)
                 flex_main += child_main
 
-            if self._main_axis_size == MainAxisSize.MIN:
-                total_main_with_spacing = non_flex_main + flex_main + self.spacing * total_gaps + 2 * self.padding
+            # 无界父容器下，无论 MIN/MAX，flex 子组件的自然尺寸都必须计入
+            total_main_with_spacing = non_flex_main + flex_main + self.spacing * total_gaps + 2 * self.padding
 
         # ---- 计算最终尺寸 ----
         if has_flex and main_max != INF:

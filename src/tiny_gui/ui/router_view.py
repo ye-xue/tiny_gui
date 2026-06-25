@@ -389,10 +389,25 @@ class RouterView(Component):
 
         self._sync_record()
 
-        if self.current_component and isinstance(self.current_component, Component):
-            child_w, child_h = self.current_component.layout(constraints)
-            self.current_component.set_bounds_internal(0, 0, child_w, child_h)
-            self.width, self.height = constraints.constrain(child_w, child_h)
+        if self.current_component:
+            if isinstance(self.current_component, Component):
+                child = self.current_component
+            elif hasattr(self.current_component, "render"):
+                rendered = self.current_component.render()
+                if isinstance(rendered, Component):
+                    child = rendered
+                    self.current_component = rendered
+                else:
+                    child = None
+            else:
+                child = None
+
+            if child is not None:
+                child_w, child_h = child.layout(constraints)
+                child.set_bounds_internal(0, 0, child_w, child_h)
+                self.width, self.height = constraints.constrain(child_w, child_h)
+            else:
+                self.width, self.height = constraints.constrain(0, 0)
         else:
             self.width, self.height = constraints.constrain(0, 0)
 
@@ -408,15 +423,8 @@ class RouterView(Component):
                 self._register_component_events(self.current_component, wm)
                 self._events_registered = True
 
-        if self.current_component:
-            if isinstance(self.current_component, Component):
-                self.current_component.render(context)
-            else:
-                if hasattr(self.current_component, "render"):
-                    rendered = self.current_component.render()
-                    if isinstance(rendered, Component):
-                        rendered.set_bounds_internal(self.offset_x, self.offset_y, self.width, self.height)
-                        rendered.render(context)
+        if self.current_component and isinstance(self.current_component, Component):
+            self.current_component.render(context)
 
     # ---- 尺寸 ----
 

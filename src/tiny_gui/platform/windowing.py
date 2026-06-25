@@ -7,7 +7,7 @@ from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Any, Callable, List, Optional
 
 from ..core import Rect
-from .events import ImePurpose
+from ..core.events import ImePurpose
 
 if TYPE_CHECKING:
     from .cursor import CursorType

@@ -77,7 +77,7 @@ class Scrollbar(Component):
         self._opacity = 1.0
         self._auto_hide_timer_id = None
 
-        from ...platform.events import EventType
+        from ...core.events import EventType
 
         self.on(EventType.MOUSE_DOWN, self._on_mouse_down)
         self.on(EventType.MOUSE_UP, self._on_mouse_up)
@@ -323,7 +323,7 @@ class Scrollbar(Component):
         return 0 <= local_x < self.width and 0 <= local_y < self.height
 
     def _on_mouse_down(self, event):
-        from ...platform.events import MouseEventType
+        from ...core.events import MouseEventType
 
         if not isinstance(event, MouseEventType):
             return
@@ -365,7 +365,7 @@ class Scrollbar(Component):
             event.stop_propagation()
 
     def _on_mouse_up(self, event):
-        from ...platform.events import MouseEventType
+        from ...core.events import MouseEventType
 
         if not isinstance(event, MouseEventType):
             return
@@ -378,7 +378,7 @@ class Scrollbar(Component):
             event.stop_propagation()
 
     def _on_mouse_move(self, event):
-        from ...platform.events import MouseEventType
+        from ...core.events import MouseEventType
 
         if not isinstance(event, MouseEventType):
             return
@@ -449,7 +449,7 @@ class Scrollbar(Component):
             self.request_repaint()
 
     def _on_mouse_wheel(self, event):
-        from ...platform.events import MouseEventType
+        from ...core.events import MouseEventType
 
         if not isinstance(event, MouseEventType):
             return

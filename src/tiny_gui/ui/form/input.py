@@ -9,7 +9,7 @@ from ...core import Color, Font, Rect
 from ...core.animation import AnimationController
 from ...core.logger import logger
 from ...platform.cursor import CursorType
-from ...platform.events import EventType, ImePurpose
+from ...core.events import EventType, ImePurpose
 from ...platform.rendering import IGraphicsContext
 from ...platform.text_utils import (
     find_next_cluster_boundary,

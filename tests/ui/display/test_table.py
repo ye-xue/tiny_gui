@@ -1,4 +1,4 @@
-from tiny_gui.platform.events import (
+from tiny_gui.core.events import (
     EventType,
     KeyEvent,
     MouseEvent,

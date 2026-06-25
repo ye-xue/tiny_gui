@@ -4,7 +4,7 @@
 """
 
 from tiny_gui import Window, Column, Row, Text, Button, ListView, create_signal
-from tiny_gui.platform.events import EventType
+from tiny_gui.core.events import EventType
 
 
 # ---- 状态信号 ----

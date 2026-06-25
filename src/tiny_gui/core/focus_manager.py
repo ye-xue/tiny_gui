@@ -87,7 +87,7 @@ class FocusManager:
             event_name: 'focus_in' 或 'focus_out'
             related_target: 焦点变化的另一端组件（FOCUS_IN 时为旧组件，FOCUS_OUT 时为新组件）
         """
-        from ..platform.events import EventType, FocusEvent, FocusEventType
+        from .events import EventType, FocusEvent, FocusEventType
 
         if event_name == "focus_in":
             event_type = EventType.FOCUS_IN

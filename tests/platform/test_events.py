@@ -2,7 +2,7 @@
 
 import pytest
 
-from tiny_gui.platform.events import (
+from tiny_gui.core.events import (
     CustomEvent,
     Event,
     EventType,

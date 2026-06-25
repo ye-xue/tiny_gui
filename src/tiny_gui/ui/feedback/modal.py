@@ -7,7 +7,7 @@ Modal 模态遮罩组件（组合式架构）
 from typing import Callable, Tuple
 
 from ...core import Color, Rect
-from ...platform.events import EventType
+from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme.tokens import ColorTokens
 from ..core import BoxConstraints, Component

@@ -9,7 +9,7 @@ Spinner / SimpleLoading / DotLoading 都遵循相同的事件拦截约定：
 """
 
 from ...platform.cursor import CursorType
-from ...platform.events import EventType
+from ...core.events import EventType
 
 
 class _LoadingHitTestMixin:

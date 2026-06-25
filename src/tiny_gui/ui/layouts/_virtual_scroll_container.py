@@ -13,7 +13,7 @@ _VirtualScrollContainer 虚拟滚动容器基类
 
 from typing import Union
 
-from ...platform.events import EventType
+from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ..core import Component
 from ..enums import ScrollbarMode, ScrollPhysics
@@ -119,7 +119,7 @@ class _VirtualScrollContainer(Component):
         self.request_repaint()
 
     def _handle_mouse_wheel_event(self, event):
-        from ...platform.events import MouseEventType
+        from ...core.events import MouseEventType
 
         if not isinstance(event, MouseEventType):
             return

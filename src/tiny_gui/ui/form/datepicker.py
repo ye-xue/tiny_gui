@@ -9,7 +9,7 @@ from typing import Callable, Tuple
 
 from ...core import Color, Font, Rect
 from ...platform.cursor import CursorType
-from ...platform.events import EventType
+from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
 from ..core import BoxConstraints, Component

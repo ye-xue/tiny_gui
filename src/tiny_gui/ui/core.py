@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Callable, Optional, Sequence, Tuple, Union
 
 from ..core.logger import logger
 from ..platform.cursor import CursorType
-from ..platform.events import Event, EventType
+from ..core.events import Event, EventType
 from ..platform.rendering import IGraphicsContext
 
 if TYPE_CHECKING:

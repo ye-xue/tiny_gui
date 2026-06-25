@@ -2,7 +2,7 @@
 
 from unittest.mock import MagicMock
 
-from tiny_gui.platform.events import EventType, KeyEvent, KeyEventType, MouseEvent, MouseEventType
+from tiny_gui.core.events import EventType, KeyEvent, KeyEventType, MouseEvent, MouseEventType
 from tiny_gui.ui.core import BoxConstraints, Component
 from tiny_gui.ui.shortcuts import Actions, Shortcut, Shortcuts
 

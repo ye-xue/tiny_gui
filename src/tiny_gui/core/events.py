@@ -1,6 +1,6 @@
 """
-事件系统抽象接口
-定义平台无关的事件数据结构，各平台实现具体细节
+事件系统核心类型定义
+定义平台无关的事件数据结构和类型枚举
 
 注意：本模块仅提供事件数据结构和类型定义。
 事件处理通过组件的 handle_event() 方法实现冒泡机制，
@@ -159,7 +159,6 @@ class KeyEvent:
     @property
     def key_name(self) -> str:
         """获取按键名称（如 'A', 'Enter', 'Backspace' 等）"""
-        # 常见虚拟键码映射
         key_names = {
             8: "Backspace",
             9: "Tab",
@@ -180,8 +179,7 @@ class KeyEvent:
             40: "ArrowDown",
             45: "Insert",
             46: "Delete",
-            91: "Meta",  # Windows键
-            # 小键盘
+            91: "Meta",
             96: "Numpad0",
             97: "Numpad1",
             98: "Numpad2",
@@ -192,23 +190,22 @@ class KeyEvent:
             103: "Numpad7",
             104: "Numpad8",
             105: "Numpad9",
-            106: "NumpadMultiply",  # *
-            107: "NumpadAdd",  # +
-            109: "NumpadSubtract",  # -
-            110: "NumpadDecimal",  # .
-            111: "NumpadDivide",  # /
-            # OEM 符号键
-            186: ";",  # VK_OEM_1
-            187: "=",  # VK_OEM_PLUS
-            188: ",",  # VK_OEM_COMMA
-            189: "-",  # VK_OEM_MINUS
-            190: ".",  # VK_OEM_PERIOD
-            191: "/",  # VK_OEM_2
-            192: "`",  # VK_OEM_3
-            219: "[",  # VK_OEM_4
-            220: "\\",  # VK_OEM_5
-            221: "]",  # VK_OEM_6
-            222: "'",  # VK_OEM_7
+            106: "NumpadMultiply",
+            107: "NumpadAdd",
+            109: "NumpadSubtract",
+            110: "NumpadDecimal",
+            111: "NumpadDivide",
+            186: ";",
+            187: "=",
+            188: ",",
+            189: "-",
+            190: ".",
+            191: "/",
+            192: "`",
+            219: "[",
+            220: "\\",
+            221: "]",
+            222: "'",
             112: "F1",
             113: "F2",
             114: "F3",
@@ -226,13 +223,11 @@ class KeyEvent:
         if self.key_code in key_names:
             return key_names[self.key_code]
 
-        # 对于字母和数字键，直接返回对应字符
-        if 65 <= self.key_code <= 90:  # A-Z
+        if 65 <= self.key_code <= 90:
             return chr(self.key_code)
-        elif 48 <= self.key_code <= 57:  # 0-9
+        elif 48 <= self.key_code <= 57:
             return chr(self.key_code)
 
-        # 其他情况返回未知
         return f"Key_{self.key_code}"
 
     @property
@@ -241,21 +236,16 @@ class KeyEvent:
         if self.char:
             return self.char
 
-        # 只有标准的可打印ASCII字符才返回character
-        # 排除功能键、方向键等特殊键
-        # 字母 A-Z (65-90), 数字 0-9 (48-57), 常见符号 (32-47, 58-64, 91-96, 123-126)
-        # 但要排除方向键(37-40)、Insert(45)、Delete(46)等
         if (
-            65 <= self.key_code <= 90  # A-Z
-            or 48 <= self.key_code <= 57  # 0-9
-            or (32 <= self.key_code <= 47 and self.key_code not in [37, 38, 39, 40])  # 空格和符号，排除方向键
-            or 58 <= self.key_code <= 64  # 符号
-            or 91 <= self.key_code <= 96  # 符号
+            65 <= self.key_code <= 90
+            or 48 <= self.key_code <= 57
+            or (32 <= self.key_code <= 47 and self.key_code not in [37, 38, 39, 40])
+            or 58 <= self.key_code <= 64
+            or 91 <= self.key_code <= 96
             or 123 <= self.key_code <= 126
-        ):  # 符号
+        ):
             char = chr(self.key_code)
-            # 如果按下Shift，转换为大写（针对字母）
-            if self.shift and 97 <= self.key_code <= 122:  # a-z
+            if self.shift and 97 <= self.key_code <= 122:
                 return char.upper()
             return char
 
@@ -263,10 +253,7 @@ class KeyEvent:
 
 
 class WindowEvent:
-    """窗口事件数据（不可变）
-
-    注意：此类是冻结的（frozen），创建后不能修改任何字段。
-    """
+    """窗口事件数据（不可变）"""
 
     __slots__ = ("width", "height", "x", "y")
 
@@ -290,10 +277,7 @@ class WindowEvent:
 
 
 class FocusEvent:
-    """焦点事件数据（不可变）
-
-    当组件获得或失去焦点时携带的数据。
-    """
+    """焦点事件数据（不可变）"""
 
     __slots__ = ("component", "related_target")
 
@@ -309,10 +293,7 @@ class FocusEvent:
 
 
 class ScrollEvent:
-    """滚动事件数据（不可变）
-
-    当可滚动组件的内容发生滚动时携带的数据。
-    """
+    """滚动事件数据（不可变）"""
 
     __slots__ = ("scroll_offset", "max_scroll", "viewport_size", "content_size", "direction")
 
@@ -469,7 +450,7 @@ class CustomEvent(Event):
 
 
 class ImePurpose(Enum):
-    """IME 输入目的枚举，与 winit 的 ImePurpose 保持一致"""
+    """IME 输入目的枚举"""
 
     NORMAL = "normal"
     PASSWORD = "password"

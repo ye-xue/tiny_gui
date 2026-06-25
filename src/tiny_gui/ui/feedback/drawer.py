@@ -6,7 +6,7 @@ Drawer 抽屉面板组件
 from typing import Callable, Tuple, Union
 
 from ...core import Color, Font, Rect
-from ...platform.events import EventType
+from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
 from ..core import BoxConstraints, Component

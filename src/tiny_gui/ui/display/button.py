@@ -7,7 +7,7 @@ from typing import Callable, Optional, Tuple, Union
 from ...core import Color, Font, Rect
 from ...core.logger import logger
 from ...platform.cursor import CursorType
-from ...platform.events import EventType
+from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
 from ..core import Component

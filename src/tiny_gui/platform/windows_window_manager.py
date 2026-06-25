@@ -31,9 +31,7 @@ from ctypes import (
 from typing import Any, Callable, List, Optional
 
 from ..core import Rect
-from ..core.logger import logger
-from .cursor import CursorType
-from .events import (
+from ..core.events import (
     Event,
     EventType,
     ImePurpose,
@@ -45,6 +43,8 @@ from .events import (
     WindowEvent,
     WindowEventType,
 )
+from ..core.logger import logger
+from .cursor import CursorType
 from .windowing import IWindowManager
 
 
