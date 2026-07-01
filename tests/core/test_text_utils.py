@@ -12,7 +12,7 @@
 
 import pytest
 
-from tiny_gui.platform.text_utils import (
+from tiny_gui.core.text_utils import (
     EMOJI_CAPABLE_FONTS,
     find_emoji_font,
     find_next_cluster_boundary,
