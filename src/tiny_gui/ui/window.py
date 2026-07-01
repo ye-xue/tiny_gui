@@ -18,7 +18,7 @@ from ..core.logger import logger
 from ..core.scheduler import SchedulerBinding
 from ..platform import PlatformRenderer, PlatformWindowManager
 from ..core.events import Event, EventType
-from ..platform.system import NotificationIcon, TrayMenuItem
+from ..platform.system import TrayMenuItem
 from ..theme import DesignTokens
 from .core import BoxConstraints, Component
 
@@ -184,7 +184,7 @@ class Window(Component):
         self._run_to_tray = run_to_tray  # 关闭时隐藏到托盘
         self._tray_menu_items = tray_menu_items  # 自定义托盘菜单
         self._start_minimized = start_minimized  # 启动时最小化到托盘
-        self._system = None  # 系统服务实例（懒初始化，统一入口：托盘/通知/自启动）
+        self._system = None  # 全局 system 单例的引用（_init_system 时获取，便于内部同步状态）
         self._hidden_to_tray = False  # 是否已隐藏到托盘
 
         # ✅ 标题栏控制
@@ -1567,9 +1567,9 @@ class Window(Component):
         if not self.hwnd or not hasattr(self, "wm"):
             return
 
-        # ✅ 清理托盘图标
+        # ✅ 隐藏托盘图标（单例生命周期由 platform 模块管理，不在此销毁）
         if self._system:
-            self._system.cleanup()
+            self._system.hide_tray()
             self._system = None
 
         # ✅ 触发组件卸载生命周期
@@ -1652,22 +1652,38 @@ class Window(Component):
         if self._renderer is not None:
             self._renderer.shutdown()
 
-        # ✅ 清理系统托盘图标
+        # ✅ 清理全局 system 单例（程序退出路径）
         if self._system:
-            self._system.hide_tray()
-            self._system.cleanup()
+            from ..platform import shutdown_system
+
             self._system = None
+            shutdown_system()
 
         self.wm.post_quit_message(0)
 
     # ==================== 托盘功能 ====================
 
     def _init_system(self):
-        """初始化系统服务实例（懒初始化，统一入口：托盘/通知/自启动）"""
+        """配置全局 system 单例的托盘参数并显示托盘图标
+
+        system 单例由 platform.get_system() 管理，生命周期独立于 Window。
+        本方法仅负责把当前 Window 的状态（标题/图标/菜单/双击回调/宿主窗口）同步到单例。
+        """
         if self._system:
             return
 
-        from ..platform import PlatformSystem
+        from ..platform import get_system
+
+        system = get_system()
+        self._system = system
+
+        # 配置宿主窗口（用于文件对话框父窗口）
+        if self.hwnd:
+            system.set_owner_window(self.hwnd)
+
+        # 配置托盘参数
+        system.set_tray_tooltip(self.title)
+        system.set_tray_double_click_callback(self.show_from_tray)
 
         # 构建默认菜单
         menu_items = self._tray_menu_items or [
@@ -1675,18 +1691,15 @@ class Window(Component):
             TrayMenuItem(separator=True),
             TrayMenuItem(text="退出", callback=self.close),
         ]
+        system.set_tray_menu(menu_items)
 
-        self._system = PlatformSystem(
-            tooltip=self.title,
-            icon_path=self.icon_path,
-            on_double_click=self.show_from_tray,
-            menu_items=menu_items,
-        )
-        self._system.show_tray()
+        # 配置图标
+        if self.icon_path:
+            system.set_tray_icon(self.icon_path)
+        elif Window._default_icon_data:
+            system.set_tray_icon(Window._default_icon_data, Window._default_icon_size, Window._default_icon_size)
 
-        # 同步窗口的内存图标到托盘（当 icon_path 为 None 但窗口有默认图标时）
-        if not self.icon_path and Window._default_icon_data:
-            self._system.set_tray_icon(Window._default_icon_data, Window._default_icon_size, Window._default_icon_size)
+        system.show_tray()
 
     def hide_to_tray(self):
         """隐藏窗口到系统托盘"""
@@ -1712,87 +1725,11 @@ class Window(Component):
         """检查窗口是否隐藏在托盘中"""
         return self._hidden_to_tray
 
-    def show_notification(
-        self, title: str, message: str, icon: NotificationIcon = NotificationIcon.NONE, timeout_ms: int = 10000
-    ):
-        """显示系统通知
-
-        Args:
-            title: 通知标题
-            message: 通知内容
-            icon: 通知图标类型
-            timeout_ms: 显示时长（毫秒）
-        """
-        if not self._system:
-            self._init_system()
-
-        self._system.show_notification(title, message, icon, timeout_ms)
-
-    # ==================== 自启动功能（通过统一系统服务）====================
-
-    def enable_autostart(self, name: str = "", args: str = "--minimized") -> bool:
-        """启用开机自启动
-
-        Args:
-            name: 应用名称（默认使用窗口标题）
-            args: 启动参数（默认 "--minimized"）
-
-        Returns:
-            是否成功
-        """
-        if not self._system:
-            self._init_system()
-
-        app_name = name or self.title
-        exec_path = sys.executable
-        # 如果是通过 python 运行脚本，需要加上脚本路径
-        if sys.argv and sys.argv[0]:
-            script_path = sys.argv[0]
-            args = f'"{script_path}" {args}'
-
-        return self._system.enable_autostart(app_name, exec_path, args)
-
-    def disable_autostart(self, name: str = "") -> bool:
-        """禁用开机自启动
-
-        Args:
-            name: 应用名称（默认使用窗口标题）
-
-        Returns:
-            是否成功
-        """
-        if not self._system:
-            self._init_system()
-
-        app_name = name or self.title
-        return self._system.disable_autostart(app_name)
-
-    def is_autostart_enabled(self, name: str = "") -> bool:
-        """检查是否已启用开机自启动
-
-        Args:
-            name: 应用名称（默认使用窗口标题）
-
-        Returns:
-            是否已启用
-        """
-        if not self._system:
-            self._init_system()
-
-        app_name = name or self.title
-        return self._system.is_autostart_enabled(app_name)
-
-    def get_autostart_exec_path(self, name: str = "") -> str:
-        """获取已注册的自启动执行路径
-
-        Args:
-            name: 应用名称（默认使用窗口标题）
-
-        Returns:
-            执行路径，未注册时返回空字符串
-        """
-        if not self._system:
-            self._init_system()
-
-        app_name = name or self.title
-        return self._system.get_autostart_exec_path(app_name)
+    # ==================== 系统服务（已迁移至全局单例）====================
+    # 托盘通知、自启动、文件对话框、剪贴板等功能请直接使用全局单例：
+    #     from tiny_gui.platform import get_system
+    #     get_system().show_notification(...)
+    #     get_system().show_confirm(...)
+    #     get_system().enable_autostart(...)
+    #     get_system().open_file_dialog(...)
+    #     get_system().set_clipboard_text(...)

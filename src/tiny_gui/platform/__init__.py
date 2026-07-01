@@ -112,6 +112,63 @@ if sys.platform == "win32":
 else:
     raise NotImplementedError(f"Platform {sys.platform} is not supported yet")
 
+
+# ==================== System 全局单例工厂 ====================
+
+_system_instance = None
+
+
+def init_system(**kwargs) -> "ISystem":
+    """显式初始化全局 system 单例（带配置）
+
+    在创建窗口前调用以自定义托盘参数（tooltip/icon_path/on_double_click/menu_items 等）。
+    若单例已存在，则返回现有实例并忽略 kwargs（配置需通过 setter 修改）。
+
+    Args:
+        **kwargs: 传递给 PlatformSystem 构造函数的参数
+
+    Returns:
+        全局 system 单例
+
+    Example:
+        from tiny_gui.platform import init_system
+        init_system(tooltip="MyApp", icon_path="icon.ico")
+    """
+    global _system_instance
+    if _system_instance is None:
+        _system_instance = PlatformSystem(**kwargs)
+        logger.info("Global system instance initialized")
+    return _system_instance
+
+
+def get_system() -> "ISystem":
+    """获取全局 system 单例
+
+    若未通过 init_system() 初始化，则用默认参数自动创建。
+
+    Returns:
+        全局 system 单例
+    """
+    global _system_instance
+    if _system_instance is None:
+        _system_instance = PlatformSystem()
+        logger.info("Global system instance auto-initialized with defaults")
+    return _system_instance
+
+
+def shutdown_system():
+    """清理全局 system 单例（程序退出时调用）
+
+    会调用单例的 cleanup()，移除托盘图标、销毁隐藏窗口等。
+    自启动注册表项不会被清理，如需移除请显式调用 disable_autostart()。
+    """
+    global _system_instance
+    if _system_instance is not None:
+        _system_instance.cleanup()
+        _system_instance = None
+        logger.info("Global system instance shutdown")
+
+
 __all__ = [
     "IWindowManager",
     "ISystem",
@@ -135,4 +192,7 @@ __all__ = [
     "PlatformRenderer",
     "set_renderer_backend",
     "get_renderer_backend",
+    "init_system",
+    "get_system",
+    "shutdown_system",
 ]

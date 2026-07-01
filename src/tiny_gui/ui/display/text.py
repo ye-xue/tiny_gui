@@ -778,13 +778,13 @@ class Text(Component):
         selected_text = text_str[start:end]
 
         if selected_text:
-            wm = self.get_window_manager()
-            if wm:
-                result = wm.set_clipboard_text(selected_text)
-                if result:
-                    logger.info("Text 已复制到剪贴板: %r", selected_text)
-                else:
-                    logger.warning("Text 复制到剪贴板失败")
+            from ...platform import get_system
+
+            result = get_system().set_clipboard_text(selected_text)
+            if result:
+                logger.info("Text 已复制到剪贴板: %r", selected_text)
+            else:
+                logger.warning("Text 复制到剪贴板失败")
 
     def _select_all(self):
         """全选文本"""

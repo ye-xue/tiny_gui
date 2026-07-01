@@ -54,23 +54,23 @@ class VirtualTableClipboardMixin:
                 self._clipboard = str(row_data.get(self._columns[col].key, ""))
         # 同步到系统剪贴板
         if self._clipboard:
-            wm = self.get_window_manager()
-            if wm and hasattr(wm, "set_clipboard_text"):
-                try:
-                    wm.set_clipboard_text(self._clipboard)
-                except Exception as e:
-                    logger.debug(f"系统剪贴板写入失败，使用内部缓存: {e}")
+            from .....platform import get_system
+
+            try:
+                get_system().set_clipboard_text(self._clipboard)
+            except Exception as e:
+                logger.debug(f"系统剪贴板写入失败，使用内部缓存: {e}")
 
     def _paste_clipboard(self):
         """从剪贴板粘贴（优先读取系统剪贴板，回退到内部缓存）"""
         # 优先尝试系统剪贴板
-        wm = self.get_window_manager()
+        from .....platform import get_system
+
         sys_text = None
-        if wm and hasattr(wm, "get_clipboard_text"):
-            try:
-                sys_text = wm.get_clipboard_text()
-            except Exception as e:
-                logger.debug(f"系统剪贴板读取失败: {e}")
+        try:
+            sys_text = get_system().get_clipboard_text()
+        except Exception as e:
+            logger.debug(f"系统剪贴板读取失败: {e}")
         # 系统剪贴板有内容则使用，否则回退到内部缓存
         clipboard_text = sys_text if sys_text else self._clipboard
         if not clipboard_text or self._focused_cell is None:

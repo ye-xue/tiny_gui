@@ -1277,9 +1277,9 @@ class Input(Component):
         selected_text = text_str[start:end]
 
         if selected_text:
-            wm = self.get_window_manager()
-            if wm:
-                wm.set_clipboard_text(selected_text)
+            from ...platform import get_system
+
+            get_system().set_clipboard_text(selected_text)
 
     def _paste_from_clipboard(self):
         """从剪贴板粘贴文本"""
@@ -1287,12 +1287,10 @@ class Input(Component):
         if self.readonly:
             return
 
-        wm = self.get_window_manager()
-        if not wm:
-            return
+        from ...platform import get_system
 
         # 获取剪贴板文本
-        text = wm.get_clipboard_text()
+        text = get_system().get_clipboard_text()
         if not text:
             return
 

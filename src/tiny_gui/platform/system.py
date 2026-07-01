@@ -56,16 +56,17 @@ class ISystem(ABC):
     - 托盘图标管理（show_tray / hide_tray / set_tray_icon 等）
     - 通知与对话框（show_notification / show_confirm）
     - 开机自启动（enable_autostart / disable_autostart 等）
+    - 文件对话框（open_file_dialog / save_file_dialog / open_folder_dialog）
+    - 剪贴板（set_clipboard_text / get_clipboard_text）
 
-    使用方式：
-        system = PlatformSystem(
-            tooltip="My App",
-            icon_path="icon.ico",
-            on_double_click=show_window,
-            menu_items=[...]
-        )
-        system.show_tray()
-        system.enable_autostart("MyApp", "/path/to/app.exe", "--minimized")
+    由于一个程序通常只需一个系统服务实例，推荐使用 platform.get_system() 获取全局单例：
+        from ..platform import get_system
+        system = get_system()
+        system.show_notification("标题", "内容")
+        path = system.open_file_dialog(title="打开")
+        system.set_clipboard_text("hello")
+
+    也可通过 platform.init_system(...) 显式初始化单例并配置托盘参数。
     """
 
     @abstractmethod
@@ -203,6 +204,113 @@ class ISystem(ABC):
 
         Returns:
             执行路径，未注册时返回空字符串
+        """
+        pass
+
+    # ==================== 托盘回调配置（单例场景）====================
+
+    @abstractmethod
+    def set_tray_double_click_callback(self, callback: Optional[Callable[[], None]]):
+        """设置托盘双击回调（运行时配置，用于全局单例场景）
+
+        Args:
+            callback: 双击回调函数，None 表示取消
+        """
+        pass
+
+    @abstractmethod
+    def set_tray_activate_callback(self, callback: Optional[Callable[[ActivationReason], None]]):
+        """设置托盘激活回调（运行时配置）
+
+        Args:
+            callback: 激活回调函数，参数为激活原因，None 表示取消
+        """
+        pass
+
+    @abstractmethod
+    def set_owner_window(self, window_handle):
+        """设置宿主窗口句柄（用于文件对话框等的父窗口）
+
+        Args:
+            window_handle: 平台原生窗口句柄（Windows 为 HWND），None 表示无宿主
+        """
+        pass
+
+    # ==================== 文件对话框 ====================
+
+    @abstractmethod
+    def open_file_dialog(
+        self, title: str = "打开文件", filters: list = None, initial_dir: str = "", multi_select: bool = False
+    ):
+        """打开文件选择对话框
+
+        Args:
+            title: 对话框标题
+            filters: 文件过滤器列表，如 [("文本文件", "*.txt"), ("所有文件", "*.*")]
+            initial_dir: 初始目录
+            multi_select: 是否允许多选，默认 False
+
+        Returns:
+            单选时返回文件路径 str，多选时返回路径列表 List[str]，取消返回 None
+        """
+        pass
+
+    @abstractmethod
+    def save_file_dialog(
+        self,
+        title: str = "保存文件",
+        filters: list = None,
+        initial_dir: str = "",
+        default_extension: str = "",
+        default_filename: str = "",
+    ) -> Optional[str]:
+        """打开保存文件对话框
+
+        Args:
+            title: 对话框标题
+            filters: 文件过滤器列表
+            initial_dir: 初始目录
+            default_extension: 默认扩展名（不含点），如 "txt"
+            default_filename: 默认文件名
+
+        Returns:
+            保存路径，取消返回 None
+        """
+        pass
+
+    @abstractmethod
+    def open_folder_dialog(self, title: str = "选择文件夹", initial_dir: str = "") -> Optional[str]:
+        """打开文件夹选择对话框
+
+        Args:
+            title: 对话框标题
+            initial_dir: 初始目录
+
+        Returns:
+            选中文件夹的完整路径，取消返回 None
+        """
+        pass
+
+    # ==================== 剪贴板 ====================
+
+    @abstractmethod
+    def set_clipboard_text(self, text: str) -> bool:
+        """复制文本到剪贴板
+
+        Args:
+            text: 要复制的文本
+
+        Returns:
+            是否成功
+        """
+        pass
+
+    @abstractmethod
+    def get_clipboard_text(self) -> str:
+        """从剪贴板获取文本
+
+        Returns:
+            剪贴板中的文本，失败返回空字符串
         """
         pass
 

@@ -545,9 +545,9 @@ class Console(Component):
         end = max(self.selection_start, self.selection_end)
         selected_text = flat_text[start:end]
         if selected_text:
-            wm = self.get_window_manager()
-            if wm:
-                wm.set_clipboard_text(selected_text)
+            from ...platform import get_system
+
+            get_system().set_clipboard_text(selected_text)
 
     def get_preferred_size(self) -> Tuple[float, float]:
         return (300.0, 200.0)
