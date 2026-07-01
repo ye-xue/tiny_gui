@@ -161,15 +161,15 @@ def demo_system_tray():
 
     # ---- 确认对话框 ----
     def show_confirm_info():
-        result = win._system.dialogs.show_confirm("确认操作", "这是一个信息确认框，是否继续？", NotificationIcon.INFORMATION)
+        result = win.system.dialogs.show_confirm("确认操作", "这是一个信息确认框，是否继续？", NotificationIcon.INFORMATION)
         set_tray_status_text(f"确认框结果: {'确认' if result else '取消'}")
 
     def show_confirm_warning():
-        result = win._system.dialogs.show_confirm("警告", "此操作有风险，是否继续？", NotificationIcon.WARNING)
+        result = win.system.dialogs.show_confirm("警告", "此操作有风险，是否继续？", NotificationIcon.WARNING)
         set_tray_status_text(f"确认框结果: {'确认' if result else '取消'}")
 
     def show_confirm_error():
-        result = win._system.dialogs.show_confirm("严重错误", "数据可能丢失，是否继续？", NotificationIcon.CRITICAL)
+        result = win.system.dialogs.show_confirm("严重错误", "数据可能丢失，是否继续？", NotificationIcon.CRITICAL)
         set_tray_status_text(f"确认框结果: {'确认' if result else '取消'}")
 
     # ---- 自启动控制 ----
@@ -178,11 +178,11 @@ def demo_system_tray():
         args = "--minimized"
         if sys.argv and sys.argv[0]:
             args = f'"{sys.argv[0]}" {args}'
-        return win._system.autostart.enable(win.title, sys.executable, args)
+        return win.system.autostart.enable(win.title, sys.executable, args)
 
     # ---- 更新自启动状态 ----
     def update_autostart_status():
-        enabled = win._system.autostart.is_enabled(win.title)
+        enabled = win.system.autostart.is_enabled(win.title)
         set_autostart_text(f"开机自启: {'已启用' if enabled else '未启用'}")
 
     # ---- 更新托盘状态 ----
@@ -194,21 +194,21 @@ def demo_system_tray():
     def send_info_notification():
         count = notification_count() + 1
         set_notification_count(count)
-        win._system.tray.show_notification(
+        win.system.tray.show_notification(
             title="系统通知",
             message=f"这是一条信息通知 (第{count}条)",
             icon=NotificationIcon.INFORMATION,
         )
 
     def send_warning_notification():
-        win._system.tray.show_notification(
+        win.system.tray.show_notification(
             title="警告通知",
             message="这是一条警告通知",
             icon=NotificationIcon.WARNING,
         )
 
     def send_error_notification():
-        win._system.tray.show_notification(
+        win.system.tray.show_notification(
             title="错误通知",
             message="这是一条错误通知",
             icon=NotificationIcon.CRITICAL,
@@ -216,8 +216,8 @@ def demo_system_tray():
 
     # ---- 自启动控制 ----
     def toggle_autostart():
-        if win._system.autostart.is_enabled(win.title):
-            win._system.autostart.disable(win.title)
+        if win.system.autostart.is_enabled(win.title):
+            win.system.autostart.disable(win.title)
         else:
             enable_autostart()
         update_autostart_status()
@@ -241,7 +241,7 @@ def demo_system_tray():
     # ---- 动态更新托盘菜单 ----
     def update_tray_menu():
         """根据当前状态更新托盘右键菜单"""
-        is_enabled = win._system.autostart.is_enabled(win.title)
+        is_enabled = win.system.autostart.is_enabled(win.title)
         is_hidden = win.is_hidden_to_tray()
 
         menu_items = [
@@ -264,8 +264,8 @@ def demo_system_tray():
             TrayMenuItem(separator=True),
             TrayMenuItem(text="退出", callback=win.close),
         ]
-        if win._system:
-            win._system.tray.set_menu(menu_items)
+        if win.system:
+            win.system.tray.set_menu(menu_items)
 
     # ---- 构建界面 ----
     tray_section = Column(
@@ -349,7 +349,7 @@ def demo_system_tray():
                     ),
                     Button(
                         text="禁用自启动",
-                        on_click=lambda: (win._system.autostart.disable(win.title), update_autostart_status(), update_tray_menu()),
+                        on_click=lambda: (win.system.autostart.disable(win.title), update_autostart_status(), update_tray_menu()),
                     ),
                 ],
                 spacing=8,
@@ -387,15 +387,15 @@ def demo_system_tray():
 
     win.add_child(content)
 
-    # ---- 初始化状态 ----
-    update_autostart_status()
-    update_tray_status()
-
     # ---- 覆盖默认托盘菜单初始化，使用自定义菜单 ----
+    # 注意：_init_system 在 win.run() 内部才被调用，此时 win.system 才可用，
+    # 因此依赖 system 的状态更新（autostart / tray_menu）必须放在 custom_init_tray 中。
     original_init = win._init_system
 
     def custom_init_tray():
         original_init()
+        update_autostart_status()
+        update_tray_status()
         update_tray_menu()
 
     win._init_system = custom_init_tray

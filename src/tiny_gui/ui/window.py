@@ -212,6 +212,15 @@ class Window(Component):
         return self._renderer
 
     @property
+    def system(self):
+        """对外暴露的全局 system 单例引用（只读）。
+
+        外部代码应通过 ``window.system`` 访问系统功能，不要直接使用
+        ``window._system`` 等私有属性。内部状态由 ``_init_system`` 维护。
+        """
+        return self._system
+
+    @property
     def title(self) -> str:
         return self._title
 
