@@ -1,9 +1,10 @@
 """
 平台抽象层
 支持不同操作系统的后端实现
-提供两大核心能力的抽象接口：
+提供三大核心能力的抽象接口：
 1. 窗口管理 (IWindowManager)
 2. 渲染系统 (IRenderer)
+3. 系统服务 (ISystem)：托盘、通知、对话框、开机自启动的统一入口
 
 渲染后端：
 - 使用 Direct2D 渲染器（硬件加速，高性能）
@@ -29,7 +30,6 @@ from ..core.events import (
     WindowEventType,
 )
 from ..core.logger import logger
-from .autostart import IAutoStart
 from .rendering import IGraphicsContext, IRenderer
 from .system import ActivationReason, ISystem, NotificationIcon, TrayMenuItem
 from .windowing import IWindowManager
@@ -103,13 +103,11 @@ class _LazyRenderer:
 
 
 if sys.platform == "win32":
-    from .windows_autostart import WindowsAutoStart
     from .windows_system import WindowsSystem
     from .windows_window_manager import WindowsWindowManager
 
     PlatformWindowManager = WindowsWindowManager
     PlatformSystem = WindowsSystem
-    PlatformAutoStart = WindowsAutoStart
     PlatformRenderer = _LazyRenderer
 else:
     raise NotImplementedError(f"Platform {sys.platform} is not supported yet")
@@ -120,7 +118,6 @@ __all__ = [
     "TrayMenuItem",
     "NotificationIcon",
     "ActivationReason",
-    "IAutoStart",
     "IRenderer",
     "IGraphicsContext",
     "Event",
@@ -135,7 +132,6 @@ __all__ = [
     "CustomEvent",
     "PlatformWindowManager",
     "PlatformSystem",
-    "PlatformAutoStart",
     "PlatformRenderer",
     "set_renderer_backend",
     "get_renderer_backend",

@@ -2,7 +2,7 @@
 Windows GDI 字体回退 (Font Fallback) 工具
 使用 GDI API 检测字体字形支持，实现跨字体的智能文本分段
 
-跨平台的文本簇处理函数已移至 text_utils.py
+跨平台的文本簇处理函数位于 core/text_utils.py
 """
 
 import ctypes
@@ -10,7 +10,7 @@ from ctypes import byref, c_void_p, windll, wintypes
 from functools import lru_cache
 
 from ..core import DEFAULT_FALLBACK_FAMILIES, Font
-from .text_utils import (
+from ..core.text_utils import (
     find_emoji_font,
     get_cluster_boundaries,
     snap_to_cluster_boundary,

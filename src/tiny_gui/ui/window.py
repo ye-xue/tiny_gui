@@ -184,9 +184,8 @@ class Window(Component):
         self._run_to_tray = run_to_tray  # 关闭时隐藏到托盘
         self._tray_menu_items = tray_menu_items  # 自定义托盘菜单
         self._start_minimized = start_minimized  # 启动时最小化到托盘
-        self._system = None  # 托盘实例（懒初始化）
+        self._system = None  # 系统服务实例（懒初始化，统一入口：托盘/通知/自启动）
         self._hidden_to_tray = False  # 是否已隐藏到托盘
-        self._autostart = None  # 自启动实例（懒初始化）
 
         # ✅ 标题栏控制
         self._title_bar = title_bar  # 标题栏是否可见
@@ -1664,7 +1663,7 @@ class Window(Component):
     # ==================== 托盘功能 ====================
 
     def _init_system(self):
-        """初始化系统托盘图标（懒初始化）"""
+        """初始化系统服务实例（懒初始化，统一入口：托盘/通知/自启动）"""
         if self._system:
             return
 
@@ -1729,15 +1728,7 @@ class Window(Component):
 
         self._system.show_notification(title, message, icon, timeout_ms)
 
-    # ==================== 自启动功能 ====================
-
-    def _get_autostart(self):
-        """获取自启动实例（懒初始化）"""
-        if self._autostart is None:
-            from ..platform import PlatformAutoStart
-
-            self._autostart = PlatformAutoStart()
-        return self._autostart
+    # ==================== 自启动功能（通过统一系统服务）====================
 
     def enable_autostart(self, name: str = "", args: str = "--minimized") -> bool:
         """启用开机自启动
@@ -1749,6 +1740,9 @@ class Window(Component):
         Returns:
             是否成功
         """
+        if not self._system:
+            self._init_system()
+
         app_name = name or self.title
         exec_path = sys.executable
         # 如果是通过 python 运行脚本，需要加上脚本路径
@@ -1756,7 +1750,7 @@ class Window(Component):
             script_path = sys.argv[0]
             args = f'"{script_path}" {args}'
 
-        return self._get_autostart().enable(app_name, exec_path, args)
+        return self._system.enable_autostart(app_name, exec_path, args)
 
     def disable_autostart(self, name: str = "") -> bool:
         """禁用开机自启动
@@ -1767,8 +1761,11 @@ class Window(Component):
         Returns:
             是否成功
         """
+        if not self._system:
+            self._init_system()
+
         app_name = name or self.title
-        return self._get_autostart().disable(app_name)
+        return self._system.disable_autostart(app_name)
 
     def is_autostart_enabled(self, name: str = "") -> bool:
         """检查是否已启用开机自启动
@@ -1779,5 +1776,23 @@ class Window(Component):
         Returns:
             是否已启用
         """
+        if not self._system:
+            self._init_system()
+
         app_name = name or self.title
-        return self._get_autostart().is_enabled(app_name)
+        return self._system.is_autostart_enabled(app_name)
+
+    def get_autostart_exec_path(self, name: str = "") -> str:
+        """获取已注册的自启动执行路径
+
+        Args:
+            name: 应用名称（默认使用窗口标题）
+
+        Returns:
+            执行路径，未注册时返回空字符串
+        """
+        if not self._system:
+            self._init_system()
+
+        app_name = name or self.title
+        return self._system.get_autostart_exec_path(app_name)

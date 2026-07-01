@@ -11,7 +11,7 @@ from ...core.logger import logger
 from ...platform.cursor import CursorType
 from ...core.events import EventType, ImePurpose
 from ...platform.rendering import IGraphicsContext
-from ...platform.text_utils import (
+from ...core.text_utils import (
     find_next_cluster_boundary,
     find_prev_cluster_boundary,
     get_cluster_boundaries,

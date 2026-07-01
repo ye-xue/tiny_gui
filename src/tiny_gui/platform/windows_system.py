@@ -8,6 +8,10 @@ Windows 系统服务实现
 4. 处理 TaskbarCreated 消息（Explorer 重启后恢复图标）
 5. 使用 ChangeWindowMessageFilterEx 允许 UIPI 消息通过
 6. 双击时忽略第二次鼠标释放（ignoreNextMouseRelease）
+
+本模块同时包含开机自启动实现（WindowsAutoStart），通过注册表
+HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run 实现，
+作为 WindowsSystem 的内部组合组件，对外通过 ISystem 统一暴露。
 """
 
 import ctypes
@@ -261,6 +265,116 @@ def create_icon_from_bgra(data: bytes, width: int, height: int):
 WNDPROC = CFUNCTYPE(c_long, wintypes.HWND, c_uint, wintypes.WPARAM, wintypes.LPARAM)
 
 
+# ==================== 开机自启动实现 ====================
+
+# 注册表路径
+_RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+
+
+class WindowsAutoStart:
+    """Windows 开机自启动实现（内部类）
+
+    使用注册表 HKCU\\...\\Run 键，无需管理员权限。
+    跨平台对照：Linux ~/.config/autostart/*.desktop / macOS ~/Library/LaunchAgents/*.plist
+
+    本类为 WindowsSystem 的内部组合组件，通过 ISystem 对外暴露统一 API。
+    """
+
+    def enable(self, name: str, exec_path: str, args: str = "") -> bool:
+        """启用开机自启动
+
+        在注册表中添加:
+            HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run
+                name = "exec_path args"
+        """
+        try:
+            import winreg
+
+            # 确保路径使用绝对路径
+            exec_path = os.path.abspath(exec_path)
+
+            # 构建注册表值（路径加引号防止空格问题）
+            value = f'"{exec_path}"'
+            if args:
+                value += f" {args}"
+
+            key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY, 0, winreg.KEY_SET_VALUE)
+
+            try:
+                winreg.SetValueEx(key, name, 0, winreg.REG_SZ, value)
+                logger.info("AutoStart enabled: %s = %s", name, value)
+                return True
+            finally:
+                winreg.CloseKey(key)
+
+        except Exception as e:
+            logger.error("Failed to enable autostart '%s': %s", name, e)
+            return False
+
+    def disable(self, name: str) -> bool:
+        """禁用开机自启动"""
+        try:
+            import winreg
+
+            key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY, 0, winreg.KEY_SET_VALUE)
+
+            try:
+                winreg.DeleteValue(key, name)
+                logger.info("AutoStart disabled: %s", name)
+                return True
+            finally:
+                winreg.CloseKey(key)
+
+        except FileNotFoundError:
+            # 值不存在，视为已禁用
+            return True
+        except Exception as e:
+            logger.error("Failed to disable autostart '%s': %s", name, e)
+            return False
+
+    def is_enabled(self, name: str) -> bool:
+        """检查是否已启用开机自启动"""
+        try:
+            import winreg
+
+            key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY, 0, winreg.KEY_READ)
+
+            try:
+                value, _ = winreg.QueryValueEx(key, name)
+                return True
+            except FileNotFoundError:
+                return False
+            finally:
+                winreg.CloseKey(key)
+
+        except Exception as e:
+            logger.error("Failed to check autostart '%s': %s", name, e)
+            return False
+
+    def get_exec_path(self, name: str) -> str:
+        """获取已注册的执行路径"""
+        try:
+            import winreg
+
+            key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY, 0, winreg.KEY_READ)
+
+            try:
+                value, _ = winreg.QueryValueEx(key, name)
+                # 解析引号包裹的路径
+                if value.startswith('"'):
+                    end = value.find('"', 1)
+                    if end > 0:
+                        return value[1:end]
+                return value.split()[0] if value else ""
+            except FileNotFoundError:
+                return ""
+            finally:
+                winreg.CloseKey(key)
+
+        except Exception:
+            return ""
+
+
 class WindowsSystem(ISystem):
     """Windows 系统服务实现
 
@@ -308,6 +422,9 @@ class WindowsSystem(ISystem):
         # 注册 TaskbarCreated 消息（只需一次）
         if not WindowsSystem._MYWM_TASKBARCREATED:
             WindowsSystem._MYWM_TASKBARCREATED = user32.RegisterWindowMessageW("TaskbarCreated")
+
+        # ★ 组合自启动实现（无状态服务，无需 cleanup）
+        self._autostart = WindowsAutoStart()
 
     # ==================== ISystem 接口实现 ====================
 
@@ -414,6 +531,22 @@ class WindowsSystem(ISystem):
     def is_tray_available(self) -> bool:
         # Windows 始终支持系统托盘
         return True
+
+    # ==================== 开机自启动（转发至组合实例）====================
+
+    def enable_autostart(self, name: str, exec_path: str, args: str = "") -> bool:
+        return self._autostart.enable(name, exec_path, args)
+
+    def disable_autostart(self, name: str) -> bool:
+        return self._autostart.disable(name)
+
+    def is_autostart_enabled(self, name: str) -> bool:
+        return self._autostart.is_enabled(name)
+
+    def get_autostart_exec_path(self, name: str) -> str:
+        return self._autostart.get_exec_path(name)
+
+    # ==================== 资源管理 ====================
 
     def cleanup(self):
         self.hide_tray()

@@ -8,7 +8,7 @@ from ...core import Color, Font, Rect
 from ...core.logger import logger
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
-from ...platform.text_utils import get_cluster_boundaries, snap_to_cluster_boundary
+from ...core.text_utils import get_cluster_boundaries, snap_to_cluster_boundary
 from ...theme import DesignTokens
 from ..core import BoxConstraints, Component
 from ..enums import ComponentType
