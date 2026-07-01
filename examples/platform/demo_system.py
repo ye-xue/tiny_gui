@@ -388,17 +388,19 @@ def demo_system_tray():
     win.add_child(content)
 
     # ---- 覆盖默认托盘菜单初始化，使用自定义菜单 ----
-    # 注意：_init_system 在 win.run() 内部才被调用，此时 win.system 才可用，
-    # 因此依赖 system 的状态更新（autostart / tray_menu）必须放在 custom_init_tray 中。
+    # 注意：覆盖须在首次访问 win.system 之前设置，因为 system property
+    # 会在 _system 为 None 时自动调用 _init_system（即此处的 custom_init_tray）。
     original_init = win._init_system
 
     def custom_init_tray():
         original_init()
-        update_autostart_status()
-        update_tray_status()
         update_tray_menu()
 
     win._init_system = custom_init_tray
+
+    # ---- 初始化状态（首次访问 win.system 会自动触发 _init_system）----
+    update_autostart_status()
+    update_tray_status()
 
     win.run()
 
