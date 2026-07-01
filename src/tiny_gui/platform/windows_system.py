@@ -9,9 +9,14 @@ Windows 系统服务实现
 5. 使用 ChangeWindowMessageFilterEx 允许 UIPI 消息通过
 6. 双击时忽略第二次鼠标释放（ignoreNextMouseRelease）
 
-本模块同时包含开机自启动实现（WindowsAutoStart），通过注册表
-HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run 实现，
-作为 WindowsSystem 的内部组合组件，对外通过 ISystem 统一暴露。
+本模块采用组合门面模式，将系统服务拆分为多个职责清晰的子模块：
+- WindowsSystemTray：托盘图标 + 气泡通知
+- WindowsClipboard：剪贴板读写
+- WindowsSystemDialogs：文件对话框 + 确认对话框
+- WindowsAutoStart：开机自启动（通过注册表
+  HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run 实现，无需管理员权限）
+
+WindowsSystem 作为门面类聚合上述子模块，对外通过 ISystem 统一暴露。
 """
 
 import ctypes
@@ -40,7 +45,16 @@ from ctypes import (
 from typing import Callable, List, Optional
 
 from ..core.logger import logger
-from .system import ActivationReason, ISystem, NotificationIcon, TrayMenuItem
+from .system import (
+    ActivationReason,
+    IAutostart,
+    IClipboard,
+    ISystem,
+    ISystemDialogs,
+    ISystemTray,
+    NotificationIcon,
+    TrayMenuItem,
+)
 
 # ==================== Windows API 常量 ====================
 
@@ -365,7 +379,7 @@ user32.SetClipboardData.restype = c_void_p
 _RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 
 
-class WindowsAutoStart:
+class WindowsAutoStart(IAutostart):
     """Windows 开机自启动实现（内部类）
 
     使用注册表 HKCU\\...\\Run 键，无需管理员权限。
@@ -469,8 +483,11 @@ class WindowsAutoStart:
             return ""
 
 
-class WindowsSystem(ISystem):
-    """Windows 系统服务实现
+# ==================== 托盘 + 气泡通知实现 ====================
+
+
+class WindowsSystemTray(ISystemTray):
+    """Windows 托盘子系统实现
 
     参考 Qt 的 QSystemTrayIconSys 设计：
     - 创建隐藏窗口接收托盘回调消息
@@ -505,7 +522,6 @@ class WindowsSystem(ISystem):
         self._notify_icon_id = 0  # 托盘图标 ID
         self._wnd_proc_ref = None  # 防止 GC 回收窗口过程
         self._h_menu = None  # 右键菜单句柄
-        self._owner_hwnd = None  # 宿主窗口句柄（用于文件对话框父窗口）
 
         # ★ 参考 Qt: 忽略双击后的第二次鼠标释放
         self._ignore_next_mouse_release = False
@@ -515,15 +531,12 @@ class WindowsSystem(ISystem):
         self._notify_icon_size = ctypes.sizeof(NOTIFYICONDATAW)
 
         # 注册 TaskbarCreated 消息（只需一次）
-        if not WindowsSystem._MYWM_TASKBARCREATED:
-            WindowsSystem._MYWM_TASKBARCREATED = user32.RegisterWindowMessageW("TaskbarCreated")
+        if not WindowsSystemTray._MYWM_TASKBARCREATED:
+            WindowsSystemTray._MYWM_TASKBARCREATED = user32.RegisterWindowMessageW("TaskbarCreated")
 
-        # ★ 组合自启动实现（无状态服务，无需 cleanup）
-        self._autostart = WindowsAutoStart()
+    # ==================== ISystemTray 接口实现 ====================
 
-    # ==================== ISystem 接口实现 ====================
-
-    def show_tray(self):
+    def show(self):
         if self._visible:
             return
         self._create_message_window()
@@ -531,17 +544,17 @@ class WindowsSystem(ISystem):
         self._add_icon()
         self._visible = True
 
-    def hide_tray(self):
+    def hide(self):
         if not self._visible:
             return
         self._delete_icon()
         self._destroy_menu()
         self._visible = False
 
-    def is_tray_visible(self) -> bool:
+    def is_visible(self) -> bool:
         return self._visible
 
-    def set_tray_icon(self, icon, width: int = 0, height: int = 0):
+    def set_icon(self, icon, width: int = 0, height: int = 0):
         """设置托盘图标（统一接口）
 
         Args:
@@ -584,12 +597,12 @@ class WindowsSystem(ISystem):
         else:
             logger.warning("Unsupported icon type: %s", type(icon))
 
-    def set_tray_tooltip(self, tooltip: str):
+    def set_tooltip(self, tooltip: str):
         self._tooltip = tooltip
         if self._visible:
             self._modify_icon()
 
-    def set_tray_menu(self, items: List[TrayMenuItem]):
+    def set_menu(self, items: List[TrayMenuItem]):
         self._menu_items = items
         self._destroy_menu()
 
@@ -615,310 +628,22 @@ class WindowsSystem(ISystem):
 
         shell32.Shell_NotifyIconW(NIM_MODIFY, byref(tnd))
 
-    def show_confirm(self, title: str, message: str, icon: NotificationIcon = NotificationIcon.NONE) -> bool:
-        """显示确认对话框（Windows MessageBoxW）"""
-        flags = MB_YESNO | MB_SETFOREGROUND | MB_TOPMOST
-        flags |= self._messagebox_icon_flag(icon)
-
-        result = user32.MessageBoxW(self._hwnd if self._hwnd else 0, message, title, flags)
-        return result == IDYES
-
-    def is_tray_available(self) -> bool:
+    def is_available(self) -> bool:
         # Windows 始终支持系统托盘
         return True
 
-    # ==================== 开机自启动（转发至组合实例）====================
-
-    def enable_autostart(self, name: str, exec_path: str, args: str = "") -> bool:
-        return self._autostart.enable(name, exec_path, args)
-
-    def disable_autostart(self, name: str) -> bool:
-        return self._autostart.disable(name)
-
-    def is_autostart_enabled(self, name: str) -> bool:
-        return self._autostart.is_enabled(name)
-
-    def get_autostart_exec_path(self, name: str) -> str:
-        return self._autostart.get_exec_path(name)
-
     # ==================== 托盘回调配置（单例场景）====================
 
-    def set_tray_double_click_callback(self, callback: Optional[Callable[[], None]]):
+    def set_double_click_callback(self, callback: Optional[Callable[[], None]]):
         self._on_double_click = callback
 
-    def set_tray_activate_callback(self, callback: Optional[Callable[[ActivationReason], None]]):
+    def set_activate_callback(self, callback: Optional[Callable[[ActivationReason], None]]):
         self._on_activate = callback
-
-    def set_owner_window(self, window_handle):
-        self._owner_hwnd = window_handle
-
-    # ==================== 文件对话框 ====================
-
-    def open_file_dialog(
-        self, title: str = "打开文件", filters: list = None, initial_dir: str = "", multi_select: bool = False
-    ):
-        return self._show_file_dialog(
-            title=title, filters=filters, initial_dir=initial_dir, multi_select=multi_select, save_mode=False
-        )
-
-    def save_file_dialog(
-        self,
-        title: str = "保存文件",
-        filters: list = None,
-        initial_dir: str = "",
-        default_extension: str = "",
-        default_filename: str = "",
-    ) -> Optional[str]:
-        return self._show_file_dialog(
-            title=title,
-            filters=filters,
-            initial_dir=initial_dir,
-            multi_select=False,
-            save_mode=True,
-            default_extension=default_extension,
-            default_filename=default_filename,
-        )
-
-    def open_folder_dialog(self, title: str = "选择文件夹", initial_dir: str = "") -> Optional[str]:
-        """打开文件夹选择对话框（使用现代 IFileOpenDialog API）"""
-        try:
-            ole32 = windll.ole32
-            shell32 = windll.shell32
-
-            hr = ole32.CoInitializeEx(None, 0x2)
-            com_initialized = hr == 0
-
-            try:
-                pfd = c_void_p()
-                hr = ole32.CoCreateInstance(
-                    byref(CLSID_FileOpenDialog), None, CLSCTX_INPROC_SERVER, byref(IID_IFileOpenDialog), byref(pfd)
-                )
-                if hr < 0:
-                    logger.error("Folder dialog error: CoCreateInstance failed 0x%08X", hr)
-                    return None
-
-                vtbl = cast(pfd, POINTER(POINTER(IFileOpenDialogVtbl))).contents.contents
-
-                options = FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM
-                vtbl.SetOptions(pfd, options)
-
-                vtbl.SetTitle(pfd, title)
-
-                if initial_dir:
-                    ppsi = c_void_p()
-                    hr = shell32.SHCreateItemFromParsingName(initial_dir, None, byref(IID_IShellItem), byref(ppsi))
-                    if hr >= 0 and ppsi:
-                        vtbl.SetFolder(pfd, ppsi)
-                        psi_vtbl = cast(ppsi, POINTER(POINTER(IShellItemVtbl))).contents.contents
-                        psi_vtbl.Release(ppsi)
-
-                hr = vtbl.Show(pfd, self._owner_hwnd if self._owner_hwnd else None)
-                if hr < 0:
-                    vtbl.Release(pfd)
-                    return None
-
-                ppsi_result = c_void_p()
-                hr = vtbl.GetResult(pfd, byref(ppsi_result))
-                vtbl.Release(pfd)
-
-                if hr < 0 or not ppsi_result:
-                    return None
-
-                psi_vtbl = cast(ppsi_result, POINTER(POINTER(IShellItemVtbl))).contents.contents
-                psz_path = c_wchar_p()
-                hr = psi_vtbl.GetDisplayName(ppsi_result, SIGDN_FILESYSPATH, byref(psz_path))
-                result = psz_path.value if hr >= 0 and psz_path else None
-                if psz_path:
-                    ole32.CoTaskMemFree(psz_path)
-                psi_vtbl.Release(ppsi_result)
-                return result
-
-            finally:
-                if com_initialized:
-                    ole32.CoUninitialize()
-
-        except Exception as e:
-            logger.error("Folder dialog error: %s", e)
-            return None
-
-    def _show_file_dialog(
-        self,
-        title: str,
-        filters: list,
-        initial_dir: str,
-        multi_select: bool,
-        save_mode: bool,
-        default_extension: str = "",
-        default_filename: str = "",
-    ):
-        try:
-            buf_size = 65536 if multi_select else 260
-            file_buf = create_unicode_buffer(buf_size)
-            if default_filename:
-                file_buf.value = default_filename
-
-            ofn = OPENFILENAMEW()
-            ofn.lStructSize = sizeof(OPENFILENAMEW)
-            ofn.hwndOwner = self._owner_hwnd if self._owner_hwnd else None
-
-            # lpstrFilter uses embedded nulls as Win32 separator, so we must
-            # use a buffer instead of a Python string to avoid ctypes
-            # "embedded null character" error.
-            filter_buf = None
-            if filters:
-                filter_str = ""
-                for desc, pattern in filters:
-                    filter_str += f"{desc}\0{pattern}\0"
-                filter_str += "\0"
-                filter_buf = create_unicode_buffer(filter_str)
-                ofn.lpstrFilter = cast(filter_buf, c_wchar_p)
-            else:
-                ofn.lpstrFilter = None
-
-            ofn.nFilterIndex = 1
-            ofn.lpstrFile = cast(file_buf, c_wchar_p)
-            ofn.nMaxFile = buf_size
-            ofn.lpstrFileTitle = None
-            ofn.nMaxFileTitle = 0
-            ofn.lpstrInitialDir = initial_dir if initial_dir else None
-            ofn.lpstrTitle = title
-            ofn.lpstrDefExt = default_extension if default_extension else None
-
-            flags = 0x00080000
-            flags |= 0x00002000
-            flags |= 0x00001000
-            if multi_select:
-                flags |= 0x00000200
-            ofn.Flags = flags
-
-            comdlg32 = windll.comdlg32
-            if save_mode:
-                result = comdlg32.GetSaveFileNameW(byref(ofn))
-            else:
-                result = comdlg32.GetOpenFileNameW(byref(ofn))
-
-            if not result:
-                err = ctypes.windll.comdlg32.CommDlgExtendedError()
-                if err == 0:
-                    return None
-                logger.error("File dialog error: %s", err)
-                return None
-
-            if multi_select:
-                return self._parse_multi_select_result(file_buf, buf_size)
-            else:
-                return file_buf.value
-
-        except Exception as e:
-            logger.error("File dialog error: %s", e)
-            return None
-
-    def _parse_multi_select_result(self, file_buf, buf_size: int) -> List[str]:
-        raw = file_buf[:]
-        dir_end = raw.find("\0")
-        if dir_end <= 0:
-            return []
-        directory = raw[:dir_end]
-        rest = raw[dir_end + 1 :]
-        double_null = rest.find("\0\0")
-        if double_null >= 0:
-            rest = rest[:double_null]
-        filenames = [f for f in rest.split("\0") if f]
-        if not filenames:
-            return [directory]
-        return [f"{directory}\\{f}" for f in filenames]
-
-    # ==================== 剪贴板 ====================
-
-    def set_clipboard_text(self, text: str) -> bool:
-        """复制文本到剪贴板"""
-        if not text:
-            return False
-
-        if not user32.OpenClipboard(None):
-            logger.error("Failed to open clipboard")
-            return False
-
-        try:
-            user32.EmptyClipboard()
-
-            # GHND = GMEM_MOVEABLE (0x0002) | GMEM_ZEROINIT (0x0040)
-            text_bytes = (text + "\0").encode("utf-16-le")
-            size = len(text_bytes)
-
-            h_mem = windll.kernel32.GlobalAlloc(0x0042, size)
-            if not h_mem:
-                logger.debug("[CLIPBOARD] Failed to allocate global memory, size=%s", size)
-                return False
-
-            ptr = windll.kernel32.GlobalLock(c_void_p(h_mem))
-            if not ptr:
-                logger.debug("[CLIPBOARD] Failed to lock global memory")
-                windll.kernel32.GlobalFree(h_mem)
-                return False
-
-            try:
-                ctypes.memmove(ptr, text_bytes, size)
-            finally:
-                windll.kernel32.GlobalUnlock(c_void_p(h_mem))
-
-            # CF_UNICODETEXT = 13
-            result = user32.SetClipboardData(13, c_void_p(h_mem))
-            if not result:
-                logger.debug("[CLIPBOARD] Failed to set clipboard data")
-                windll.kernel32.GlobalFree(c_void_p(h_mem))
-                return False
-
-            return True
-        except Exception as e:
-            logger.exception("Clipboard error: %s", e)
-            return False
-        finally:
-            user32.CloseClipboard()
-
-    def get_clipboard_text(self) -> str:
-        """从剪贴板获取文本"""
-        if not user32.OpenClipboard(None):
-            logger.error("Failed to open clipboard for reading")
-            return ""
-
-        try:
-            # CF_UNICODETEXT = 13, CF_TEXT = 1
-            if not user32.IsClipboardFormatAvailable(13):
-                if user32.IsClipboardFormatAvailable(1):
-                    h_mem = user32.GetClipboardData(1)
-                    if h_mem:
-                        ptr = windll.kernel32.GlobalLock(h_mem)
-                        if ptr:
-                            try:
-                                text_bytes = ctypes.string_at(ptr)
-                                return text_bytes.decode("gbk", errors="ignore")
-                            finally:
-                                windll.kernel32.GlobalUnlock(h_mem)
-                return ""
-
-            h_mem = user32.GetClipboardData(13)
-            if not h_mem:
-                return ""
-
-            ptr = windll.kernel32.GlobalLock(c_void_p(h_mem))
-            if not ptr:
-                return ""
-
-            try:
-                return ctypes.wstring_at(ptr)
-            finally:
-                windll.kernel32.GlobalUnlock(c_void_p(h_mem))
-        except Exception as e:
-            logger.error("Error reading clipboard: %s", e)
-            return ""
-        finally:
-            user32.CloseClipboard()
 
     # ==================== 资源管理 ====================
 
     def cleanup(self):
-        self.hide_tray()
+        self.hide()
         if self._hwnd:
             user32.DestroyWindow(self._hwnd)
             self._hwnd = None
@@ -951,7 +676,7 @@ class WindowsSystem(ISystem):
             ]
 
         h_instance = kernel32.GetModuleHandleW(None)
-        class_name = f"TinyGUI_TrayMsgWnd_{id(self)}"
+        class_name = f"TinyGUI_TrayMsgWND_{id(self)}"
 
         # 创建窗口过程
         self._wnd_proc_ref = WNDPROC(self._wnd_proc)
@@ -1254,6 +979,295 @@ class WindowsSystem(ISystem):
         }
         return mapping.get(icon, NIIF_NONE)
 
+
+# ==================== 剪贴板实现 ====================
+
+
+class WindowsClipboard(IClipboard):
+    """Windows 剪贴板实现（无状态）"""
+
+    def set_text(self, text: str) -> bool:
+        """复制文本到剪贴板"""
+        if not text:
+            return False
+
+        if not user32.OpenClipboard(None):
+            logger.error("Failed to open clipboard")
+            return False
+
+        try:
+            user32.EmptyClipboard()
+
+            # GHGD = GMEM_MOVEABLE (0x0002) | GMEM_ZEROINIT (0x0040)
+            text_bytes = (text + "\0").encode("utf-16-le")
+            size = len(text_bytes)
+
+            h_mem = windll.kernel32.GlobalAlloc(0x0042, size)
+            if not h_mem:
+                logger.debug("[CLIPBOARD] Failed to allocate global memory, size=%s", size)
+                return False
+
+            ptr = windll.kernel32.GlobalLock(c_void_p(h_mem))
+            if not ptr:
+                logger.debug("[CLIPBOARD] Failed to lock global memory")
+                windll.kernel32.GlobalFree(h_mem)
+                return False
+
+            try:
+                ctypes.memmove(ptr, text_bytes, size)
+            finally:
+                windll.kernel32.GlobalUnlock(c_void_p(h_mem))
+
+            # CF_UNICODETEXT = 13
+            result = user32.SetClipboardData(13, c_void_p(h_mem))
+            if not result:
+                logger.debug("[CLIPBOARD] Failed to set clipboard data")
+                windll.kernel32.GlobalFree(c_void_p(h_mem))
+                return False
+
+            return True
+        except Exception as e:
+            logger.exception("Clipboard error: %s", e)
+            return False
+        finally:
+            user32.CloseClipboard()
+
+    def get_text(self) -> str:
+        """从剪贴板获取文本"""
+        if not user32.OpenClipboard(None):
+            logger.error("Failed to open clipboard for reading")
+            return ""
+
+        try:
+            # CF_UNICODETEXT = 13, CF_TEXT = 1
+            if not user32.IsClipboardFormatAvailable(13):
+                if user32.IsClipboardFormatAvailable(1):
+                    h_mem = user32.GetClipboardData(1)
+                    if h_mem:
+                        ptr = windll.kernel32.GlobalLock(h_mem)
+                        if ptr:
+                            try:
+                                text_bytes = ctypes.string_at(ptr)
+                                return text_bytes.decode("gbk", errors="ignore")
+                            finally:
+                                windll.kernel32.GlobalUnlock(h_mem)
+                return ""
+
+            h_mem = user32.GetClipboardData(13)
+            if not h_mem:
+                return ""
+
+            ptr = windll.kernel32.GlobalLock(c_void_p(h_mem))
+            if not ptr:
+                return ""
+
+            try:
+                return ctypes.wstring_at(ptr)
+            finally:
+                windll.kernel32.GlobalUnlock(c_void_p(h_mem))
+        except Exception as e:
+            logger.error("Error reading clipboard: %s", e)
+            return ""
+        finally:
+            user32.CloseClipboard()
+
+
+# ==================== 系统对话框实现 ====================
+
+
+class WindowsSystemDialogs(ISystemDialogs):
+    """Windows 系统对话框实现（文件对话框 + 确认对话框，均为模态）"""
+
+    def __init__(self):
+        self._owner_hwnd = None  # 宿主窗口句柄（用于文件对话框父窗口）
+
+    def set_owner_window(self, window_handle):
+        self._owner_hwnd = window_handle
+
+    def show_confirm(self, title: str, message: str, icon: NotificationIcon = NotificationIcon.NONE) -> bool:
+        """显示确认对话框（Windows MessageBoxW）"""
+        flags = MB_YESNO | MB_SETFOREGROUND | MB_TOPMOST
+        flags |= self._messagebox_icon_flag(icon)
+
+        result = user32.MessageBoxW(self._owner_hwnd if self._owner_hwnd else 0, message, title, flags)
+        return result == IDYES
+
+    # ==================== 文件对话框 ====================
+
+    def open_file(
+        self, title: str = "打开文件", filters: list = None, initial_dir: str = "", multi_select: bool = False
+    ):
+        return self._show_file_dialog(
+            title=title, filters=filters, initial_dir=initial_dir, multi_select=multi_select, save_mode=False
+        )
+
+    def save_file(
+        self,
+        title: str = "保存文件",
+        filters: list = None,
+        initial_dir: str = "",
+        default_extension: str = "",
+        default_filename: str = "",
+    ) -> Optional[str]:
+        return self._show_file_dialog(
+            title=title,
+            filters=filters,
+            initial_dir=initial_dir,
+            multi_select=False,
+            save_mode=True,
+            default_extension=default_extension,
+            default_filename=default_filename,
+        )
+
+    def open_folder(self, title: str = "选择文件夹", initial_dir: str = "") -> Optional[str]:
+        """打开文件夹选择对话框（使用现代 IFileOpenDialog API）"""
+        try:
+            ole32 = windll.ole32
+            shell32 = windll.shell32
+
+            hr = ole32.CoInitializeEx(None, 0x2)
+            com_initialized = hr == 0
+
+            try:
+                pfd = c_void_p()
+                hr = ole32.CoCreateInstance(
+                    byref(CLSID_FileOpenDialog), None, CLSCTX_INPROC_SERVER, byref(IID_IFileOpenDialog), byref(pfd)
+                )
+                if hr < 0:
+                    logger.error("Folder dialog error: CoCreateInstance failed 0x%08X", hr)
+                    return None
+
+                vtbl = cast(pfd, POINTER(POINTER(IFileOpenDialogVtbl))).contents.contents
+
+                options = FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM
+                vtbl.SetOptions(pfd, options)
+
+                vtbl.SetTitle(pfd, title)
+
+                if initial_dir:
+                    ppsi = c_void_p()
+                    hr = shell32.SHCreateItemFromParsingName(initial_dir, None, byref(IID_IShellItem), byref(ppsi))
+                    if hr >= 0 and ppsi:
+                        vtbl.SetFolder(pfd, ppsi)
+                        psi_vtbl = cast(ppsi, POINTER(POINTER(IShellItemVtbl))).contents.contents
+                        psi_vtbl.Release(ppsi)
+
+                hr = vtbl.Show(pfd, self._owner_hwnd if self._owner_hwnd else None)
+                if hr < 0:
+                    vtbl.Release(pfd)
+                    return None
+
+                ppsi_result = c_void_p()
+                hr = vtbl.GetResult(pfd, byref(ppsi_result))
+                vtbl.Release(pfd)
+
+                if hr < 0 or not ppsi_result:
+                    return None
+
+                psi_vtbl = cast(ppsi_result, POINTER(POINTER(IShellItemVtbl))).contents.contents
+                psz_path = c_wchar_p()
+                hr = psi_vtbl.GetDisplayName(ppsi_result, SIGDN_FILESYSPATH, byref(psz_path))
+                result = psz_path.value if hr >= 0 and psz_path else None
+                if psz_path:
+                    ole32.CoTaskMemFree(psz_path)
+                psi_vtbl.Release(ppsi_result)
+                return result
+
+            finally:
+                if com_initialized:
+                    ole32.CoUninitialize()
+
+        except Exception as e:
+            logger.error("Folder dialog error: %s", e)
+            return None
+
+    def _show_file_dialog(
+        self,
+        title: str,
+        filters: list,
+        initial_dir: str,
+        multi_select: bool,
+        save_mode: bool,
+        default_extension: str = "",
+        default_filename: str = "",
+    ):
+        try:
+            buf_size = 65536 if multi_select else 260
+            file_buf = create_unicode_buffer(buf_size)
+            if default_filename:
+                file_buf.value = default_filename
+
+            ofn = OPENFILENAMEW()
+            ofn.lStructSize = sizeof(OPENFILENAMEW)
+            ofn.hwndOwner = self._owner_hwnd if self._owner_hwnd else None
+
+            # lpstrFilter uses embedded nulls as Win32 separator, so we must
+            # use a buffer instead of a Python string to avoid ctypes
+            # "embedded null character" error.
+            filter_buf = None
+            if filters:
+                filter_str = ""
+                for desc, pattern in filters:
+                    filter_str += f"{desc}\0{pattern}\0"
+                filter_str += "\0"
+                filter_buf = create_unicode_buffer(filter_str)
+                ofn.lpstrFilter = cast(filter_buf, c_wchar_p)
+            else:
+                ofn.lpstrFilter = None
+
+            ofn.nFilterIndex = 1
+            ofn.lpstrFile = cast(file_buf, c_wchar_p)
+            ofn.nMaxFile = buf_size
+            ofn.lpstrFileTitle = None
+            ofn.nMaxFileTitle = 0
+            ofn.lpstrInitialDir = initial_dir if initial_dir else None
+            ofn.lpstrTitle = title
+            ofn.lpstrDefExt = default_extension if default_extension else None
+
+            flags = 0x00080000
+            flags |= 0x00002000
+            flags |= 0x00001000
+            if multi_select:
+                flags |= 0x00000200
+            ofn.Flags = flags
+
+            comdlg32 = windll.comdlg32
+            if save_mode:
+                result = comdlg32.GetSaveFileNameW(byref(ofn))
+            else:
+                result = comdlg32.GetOpenFileNameW(byref(ofn))
+
+            if not result:
+                err = ctypes.windll.comdlg32.CommDlgExtendedError()
+                if err == 0:
+                    return None
+                logger.error("File dialog error: %s", err)
+                return None
+
+            if multi_select:
+                return self._parse_multi_select_result(file_buf, buf_size)
+            else:
+                return file_buf.value
+
+        except Exception as e:
+            logger.error("File dialog error: %s", e)
+            return None
+
+    def _parse_multi_select_result(self, file_buf, buf_size: int) -> List[str]:
+        raw = file_buf[:]
+        dir_end = raw.find("\0")
+        if dir_end <= 0:
+            return []
+        directory = raw[:dir_end]
+        rest = raw[dir_end + 1 :]
+        double_null = rest.find("\0\0")
+        if double_null >= 0:
+            rest = rest[:double_null]
+        filenames = [f for f in rest.split("\0") if f]
+        if not filenames:
+            return [directory]
+        return [f"{directory}\\{f}" for f in filenames]
+
     @staticmethod
     def _messagebox_icon_flag(icon: NotificationIcon) -> int:
         """将 NotificationIcon 转换为 Windows MB_ICON* 标志"""
@@ -1264,3 +1278,52 @@ class WindowsSystem(ISystem):
             NotificationIcon.CRITICAL: MB_ICONERROR,
         }
         return mapping.get(icon, 0)
+
+
+# ==================== 系统服务门面 ====================
+
+
+class WindowsSystem(ISystem):
+    """Windows 系统服务门面（组合多个子模块）
+
+    作为 Windows 平台系统服务的统一入口，通过子模块属性访问各职责功能：
+        system = WindowsSystem(...)
+        system.tray.show()                  # 托盘
+        system.tray.show_notification(...)  # 气泡通知
+        system.clipboard.set_text(...)      # 剪贴板
+        system.dialogs.open_file(...)       # 文件对话框
+        system.dialogs.show_confirm(...)    # 确认对话框
+        system.autostart.enable(...)        # 自启动
+    """
+
+    def __init__(
+        self,
+        tooltip: str = "",
+        icon_path: Optional[str] = None,
+        on_double_click: Optional[Callable[[], None]] = None,
+        on_activate: Optional[Callable[[ActivationReason], None]] = None,
+        menu_items: Optional[List[TrayMenuItem]] = None,
+    ):
+        self._tray = WindowsSystemTray(tooltip, icon_path, on_double_click, on_activate, menu_items)
+        self._clipboard = WindowsClipboard()
+        self._dialogs = WindowsSystemDialogs()
+        self._autostart = WindowsAutoStart()
+
+    @property
+    def tray(self) -> ISystemTray:
+        return self._tray
+
+    @property
+    def clipboard(self) -> IClipboard:
+        return self._clipboard
+
+    @property
+    def dialogs(self) -> ISystemDialogs:
+        return self._dialogs
+
+    @property
+    def autostart(self) -> IAutostart:
+        return self._autostart
+
+    def cleanup(self):
+        self._tray.cleanup()

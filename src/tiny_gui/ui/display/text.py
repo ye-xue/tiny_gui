@@ -780,7 +780,7 @@ class Text(Component):
         if selected_text:
             from ...platform import get_system
 
-            result = get_system().set_clipboard_text(selected_text)
+            result = get_system().clipboard.set_text(selected_text)
             if result:
                 logger.info("Text 已复制到剪贴板: %r", selected_text)
             else:

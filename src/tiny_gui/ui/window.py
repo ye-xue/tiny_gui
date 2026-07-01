@@ -618,7 +618,7 @@ class Window(Component):
 
             # 同步更新托盘图标
             if self._system:
-                self._system.set_tray_icon(icon, width, height)
+                self._system.tray.set_icon(icon, width, height)
 
         return result
 
@@ -1569,7 +1569,7 @@ class Window(Component):
 
         # ✅ 隐藏托盘图标（单例生命周期由 platform 模块管理，不在此销毁）
         if self._system:
-            self._system.hide_tray()
+            self._system.tray.hide()
             self._system = None
 
         # ✅ 触发组件卸载生命周期
@@ -1679,11 +1679,11 @@ class Window(Component):
 
         # 配置宿主窗口（用于文件对话框父窗口）
         if self.hwnd:
-            system.set_owner_window(self.hwnd)
+            system.dialogs.set_owner_window(self.hwnd)
 
         # 配置托盘参数
-        system.set_tray_tooltip(self.title)
-        system.set_tray_double_click_callback(self.show_from_tray)
+        system.tray.set_tooltip(self.title)
+        system.tray.set_double_click_callback(self.show_from_tray)
 
         # 构建默认菜单
         menu_items = self._tray_menu_items or [
@@ -1691,15 +1691,15 @@ class Window(Component):
             TrayMenuItem(separator=True),
             TrayMenuItem(text="退出", callback=self.close),
         ]
-        system.set_tray_menu(menu_items)
+        system.tray.set_menu(menu_items)
 
         # 配置图标
         if self.icon_path:
-            system.set_tray_icon(self.icon_path)
+            system.tray.set_icon(self.icon_path)
         elif Window._default_icon_data:
-            system.set_tray_icon(Window._default_icon_data, Window._default_icon_size, Window._default_icon_size)
+            system.tray.set_icon(Window._default_icon_data, Window._default_icon_size, Window._default_icon_size)
 
-        system.show_tray()
+        system.tray.show()
 
     def hide_to_tray(self):
         """隐藏窗口到系统托盘"""
@@ -1728,8 +1728,8 @@ class Window(Component):
     # ==================== 系统服务（已迁移至全局单例）====================
     # 托盘通知、自启动、文件对话框、剪贴板等功能请直接使用全局单例：
     #     from tiny_gui.platform import get_system
-    #     get_system().show_notification(...)
-    #     get_system().show_confirm(...)
-    #     get_system().enable_autostart(...)
-    #     get_system().open_file_dialog(...)
-    #     get_system().set_clipboard_text(...)
+    #     get_system().tray.show_notification(...)
+    #     get_system().dialogs.show_confirm(...)
+    #     get_system().autostart.enable(...)
+    #     get_system().dialogs.open_file(...)
+    #     get_system().clipboard.set_text(...)

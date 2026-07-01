@@ -1279,7 +1279,7 @@ class Input(Component):
         if selected_text:
             from ...platform import get_system
 
-            get_system().set_clipboard_text(selected_text)
+            get_system().clipboard.set_text(selected_text)
 
     def _paste_from_clipboard(self):
         """从剪贴板粘贴文本"""
@@ -1290,7 +1290,7 @@ class Input(Component):
         from ...platform import get_system
 
         # 获取剪贴板文本
-        text = get_system().get_clipboard_text()
+        text = get_system().clipboard.get_text()
         if not text:
             return
 

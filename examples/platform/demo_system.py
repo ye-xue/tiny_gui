@@ -161,20 +161,28 @@ def demo_system_tray():
 
     # ---- 确认对话框 ----
     def show_confirm_info():
-        result = win._system.show_confirm("确认操作", "这是一个信息确认框，是否继续？", NotificationIcon.INFORMATION)
+        result = win._system.dialogs.show_confirm("确认操作", "这是一个信息确认框，是否继续？", NotificationIcon.INFORMATION)
         set_tray_status_text(f"确认框结果: {'确认' if result else '取消'}")
 
     def show_confirm_warning():
-        result = win._system.show_confirm("警告", "此操作有风险，是否继续？", NotificationIcon.WARNING)
+        result = win._system.dialogs.show_confirm("警告", "此操作有风险，是否继续？", NotificationIcon.WARNING)
         set_tray_status_text(f"确认框结果: {'确认' if result else '取消'}")
 
     def show_confirm_error():
-        result = win._system.show_confirm("严重错误", "数据可能丢失，是否继续？", NotificationIcon.CRITICAL)
+        result = win._system.dialogs.show_confirm("严重错误", "数据可能丢失，是否继续？", NotificationIcon.CRITICAL)
         set_tray_status_text(f"确认框结果: {'确认' if result else '取消'}")
+
+    # ---- 自启动控制 ----
+    def enable_autostart():
+        """启用开机自启动（封装脚本路径处理逻辑）"""
+        args = "--minimized"
+        if sys.argv and sys.argv[0]:
+            args = f'"{sys.argv[0]}" {args}'
+        return win._system.autostart.enable(win.title, sys.executable, args)
 
     # ---- 更新自启动状态 ----
     def update_autostart_status():
-        enabled = win.is_autostart_enabled()
+        enabled = win._system.autostart.is_enabled(win.title)
         set_autostart_text(f"开机自启: {'已启用' if enabled else '未启用'}")
 
     # ---- 更新托盘状态 ----
@@ -186,21 +194,21 @@ def demo_system_tray():
     def send_info_notification():
         count = notification_count() + 1
         set_notification_count(count)
-        win.show_notification(
+        win._system.tray.show_notification(
             title="系统通知",
             message=f"这是一条信息通知 (第{count}条)",
             icon=NotificationIcon.INFORMATION,
         )
 
     def send_warning_notification():
-        win.show_notification(
+        win._system.tray.show_notification(
             title="警告通知",
             message="这是一条警告通知",
             icon=NotificationIcon.WARNING,
         )
 
     def send_error_notification():
-        win.show_notification(
+        win._system.tray.show_notification(
             title="错误通知",
             message="这是一条错误通知",
             icon=NotificationIcon.CRITICAL,
@@ -208,10 +216,10 @@ def demo_system_tray():
 
     # ---- 自启动控制 ----
     def toggle_autostart():
-        if win.is_autostart_enabled():
-            win.disable_autostart()
+        if win._system.autostart.is_enabled(win.title):
+            win._system.autostart.disable(win.title)
         else:
-            win.enable_autostart()
+            enable_autostart()
         update_autostart_status()
 
     # ---- 内存图标切换 ----
@@ -233,7 +241,7 @@ def demo_system_tray():
     # ---- 动态更新托盘菜单 ----
     def update_tray_menu():
         """根据当前状态更新托盘右键菜单"""
-        is_enabled = win.is_autostart_enabled()
+        is_enabled = win._system.autostart.is_enabled(win.title)
         is_hidden = win.is_hidden_to_tray()
 
         menu_items = [
@@ -257,7 +265,7 @@ def demo_system_tray():
             TrayMenuItem(text="退出", callback=win.close),
         ]
         if win._system:
-            win._system.set_tray_menu(menu_items)
+            win._system.tray.set_menu(menu_items)
 
     # ---- 构建界面 ----
     tray_section = Column(
@@ -337,11 +345,11 @@ def demo_system_tray():
                 children=[
                     Button(
                         text="启用自启动",
-                        on_click=lambda: (win.enable_autostart(), update_autostart_status(), update_tray_menu()),
+                        on_click=lambda: (enable_autostart(), update_autostart_status(), update_tray_menu()),
                     ),
                     Button(
                         text="禁用自启动",
-                        on_click=lambda: (win.disable_autostart(), update_autostart_status(), update_tray_menu()),
+                        on_click=lambda: (win._system.autostart.disable(win.title), update_autostart_status(), update_tray_menu()),
                     ),
                 ],
                 spacing=8,

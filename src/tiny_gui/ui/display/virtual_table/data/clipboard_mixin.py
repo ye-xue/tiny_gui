@@ -57,7 +57,7 @@ class VirtualTableClipboardMixin:
             from .....platform import get_system
 
             try:
-                get_system().set_clipboard_text(self._clipboard)
+                get_system().clipboard.set_text(self._clipboard)
             except Exception as e:
                 logger.debug(f"系统剪贴板写入失败，使用内部缓存: {e}")
 
@@ -68,7 +68,7 @@ class VirtualTableClipboardMixin:
 
         sys_text = None
         try:
-            sys_text = get_system().get_clipboard_text()
+            sys_text = get_system().clipboard.get_text()
         except Exception as e:
             logger.debug(f"系统剪贴板读取失败: {e}")
         # 系统剪贴板有内容则使用，否则回退到内部缓存

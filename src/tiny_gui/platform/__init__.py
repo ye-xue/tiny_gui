@@ -103,6 +103,7 @@ class _LazyRenderer:
 
 
 if sys.platform == "win32":
+    from .system import IAutostart, IClipboard, ISystemDialogs, ISystemTray
     from .windows_system import WindowsSystem
     from .windows_window_manager import WindowsWindowManager
 
@@ -172,6 +173,10 @@ def shutdown_system():
 __all__ = [
     "IWindowManager",
     "ISystem",
+    "ISystemTray",
+    "IClipboard",
+    "ISystemDialogs",
+    "IAutostart",
     "TrayMenuItem",
     "NotificationIcon",
     "ActivationReason",

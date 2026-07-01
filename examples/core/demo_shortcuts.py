@@ -93,7 +93,7 @@ def create_demo_window():
         _log("[Ctrl+O] 打开文件对话框", ComponentType.PRIMARY)
         from tiny_gui.platform import get_system
 
-        path = get_system().open_file_dialog(title="打开文件")
+        path = get_system().dialogs.open_file(title="打开文件")
         if path:
             _log(f"[Ctrl+O] 选择了文件: {path}", ComponentType.SUCCESS)
             set_result_text(f"选择了文件: {path}")
@@ -105,7 +105,7 @@ def create_demo_window():
         _log("[Ctrl+D] 打开文件夹对话框", ComponentType.PRIMARY)
         from tiny_gui.platform import get_system
 
-        path = get_system().open_folder_dialog(title="选择文件夹")
+        path = get_system().dialogs.open_folder(title="选择文件夹")
         if path:
             _log(f"[Ctrl+D] 选择了文件夹: {path}", ComponentType.SUCCESS)
             set_result_text(f"选择了文件夹: {path}")
@@ -117,7 +117,7 @@ def create_demo_window():
         _log("[Ctrl+Shift+S] 另存为", ComponentType.PRIMARY)
         from tiny_gui.platform import get_system
 
-        path = get_system().save_file_dialog(title="保存文件")
+        path = get_system().dialogs.save_file(title="保存文件")
         if path:
             _log(f"[Ctrl+Shift+S] 保存到: {path}", ComponentType.SUCCESS)
             set_result_text(f"保存到: {path}")
@@ -130,7 +130,7 @@ def create_demo_window():
         _log("[按钮] 打开文件", ComponentType.PRIMARY)
         from tiny_gui.platform import get_system
 
-        path = get_system().open_file_dialog(title="打开文件")
+        path = get_system().dialogs.open_file(title="打开文件")
         if path:
             _log(f"[按钮] 选择了文件: {path}", ComponentType.SUCCESS)
             set_result_text(f"选择了文件: {path}")
@@ -142,7 +142,7 @@ def create_demo_window():
         _log("[按钮] 多文件选择", ComponentType.PRIMARY)
         from tiny_gui.platform import get_system
 
-        paths = get_system().open_file_dialog(title="选择多个文件", multi_select=True)
+        paths = get_system().dialogs.open_file(title="选择多个文件", multi_select=True)
         if paths:
             _log(f"[按钮] 选择了 {len(paths)} 个文件", ComponentType.SUCCESS)
             for p in paths:
@@ -156,7 +156,7 @@ def create_demo_window():
         _log("[按钮] 选择文件夹", ComponentType.PRIMARY)
         from tiny_gui.platform import get_system
 
-        path = get_system().open_folder_dialog(title="选择文件夹")
+        path = get_system().dialogs.open_folder(title="选择文件夹")
         if path:
             _log(f"[按钮] 选择了文件夹: {path}", ComponentType.SUCCESS)
             set_result_text(f"选择了文件夹: {path}")
@@ -168,7 +168,7 @@ def create_demo_window():
         _log("[按钮] 保存文件", ComponentType.PRIMARY)
         from tiny_gui.platform import get_system
 
-        path = get_system().save_file_dialog(title="保存文件")
+        path = get_system().dialogs.save_file(title="保存文件")
         if path:
             _log(f"[按钮] 保存到: {path}", ComponentType.SUCCESS)
             set_result_text(f"保存到: {path}")

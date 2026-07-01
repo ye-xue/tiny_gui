@@ -547,7 +547,7 @@ class Console(Component):
         if selected_text:
             from ...platform import get_system
 
-            get_system().set_clipboard_text(selected_text)
+            get_system().clipboard.set_text(selected_text)
 
     def get_preferred_size(self) -> Tuple[float, float]:
         return (300.0, 200.0)

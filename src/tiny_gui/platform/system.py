@@ -1,11 +1,12 @@
 """
 系统服务抽象接口
-定义平台无关的系统服务统一 API（托盘、通知、对话框、自启动等）
+定义平台无关的系统服务统一 API（托盘、通知、对话框、剪贴板、自启动等）
 
-本接口作为系统服务的统一入口，聚合多个子系统功能：
-- 托盘图标管理
-- 通知与对话框
-- 开机自启动
+采用组合门面模式：ISystem 作为统一入口，内部聚合多个职责清晰的子模块：
+- ISystemTray：托盘图标 + 气泡通知（通知依赖托盘的隐藏消息窗口，故合并）
+- IClipboard：剪贴板读写
+- ISystemDialogs：文件对话框 + 确认对话框（模态对话框）
+- IAutostart：开机自启动
 
 跨平台实现对照：
 - Windows: Shell_NotifyIconW + 隐藏消息窗口 + MessageBox + 注册表 Run 键
@@ -49,214 +50,120 @@ class TrayMenuItem:
     checked: bool = False
 
 
-class ISystem(ABC):
-    """系统服务统一抽象接口
+# ==================== 子模块抽象接口 ====================
 
-    作为系统服务的统一入口，聚合以下功能：
-    - 托盘图标管理（show_tray / hide_tray / set_tray_icon 等）
-    - 通知与对话框（show_notification / show_confirm）
-    - 开机自启动（enable_autostart / disable_autostart 等）
-    - 文件对话框（open_file_dialog / save_file_dialog / open_folder_dialog）
-    - 剪贴板（set_clipboard_text / get_clipboard_text）
 
-    由于一个程序通常只需一个系统服务实例，推荐使用 platform.get_system() 获取全局单例：
-        from ..platform import get_system
-        system = get_system()
-        system.show_notification("标题", "内容")
-        path = system.open_file_dialog(title="打开")
-        system.set_clipboard_text("hello")
+class ISystemTray(ABC):
+    """托盘子系统抽象接口
 
-    也可通过 platform.init_system(...) 显式初始化单例并配置托盘参数。
+    聚合托盘图标管理与气泡通知（气泡通知复用托盘的隐藏消息窗口与 NOTIFYICONDATAW 结构）。
+    托盘是有状态的可视化资源，需显式 show()/hide() 控制生命周期。
     """
 
     @abstractmethod
-    def show_tray(self):
+    def show(self):
         """显示托盘图标"""
         pass
 
     @abstractmethod
-    def hide_tray(self):
+    def hide(self):
         """隐藏托盘图标"""
         pass
 
     @abstractmethod
-    def is_tray_visible(self) -> bool:
-        """检查托盘图标是否可见"""
+    def is_visible(self) -> bool:
+        """托盘图标是否已显示"""
         pass
 
     @abstractmethod
-    def set_tray_icon(self, icon, width: int = 0, height: int = 0):
+    def is_available(self) -> bool:
+        """当前平台/环境是否支持托盘"""
+        pass
+
+    @abstractmethod
+    def set_icon(self, icon, width: int = 0, height: int = 0):
         """设置托盘图标
 
-        支持多种输入类型（内部自动判断）：
-        - str: 图标文件路径（.ico 文件）
-        - bytes: BGRA 格式像素数据（需指定 width/height）
-        - 平台原生句柄: Windows HICON / Linux GdkPixbuf / macOS NSImage
-
         Args:
-            icon: 图标来源（路径字符串 / BGRA 字节数据 / 平台句柄）
-            width: 图标宽度（仅 bytes 类型需要，0表示自动检测）
-            height: 图标高度（仅 bytes 类型需要，0表示自动检测）
+            icon: str=文件路径 / bytes=BGRA像素数据 / int=HICON句柄
+            width: 图标宽度（仅 bytes 类型需要）
+            height: 图标高度（仅 bytes 类型需要）
         """
         pass
 
     @abstractmethod
-    def set_tray_tooltip(self, tooltip: str):
-        """设置托盘提示文本
-
-        Args:
-            tooltip: 提示文本
-        """
+    def set_tooltip(self, tooltip: str):
+        """设置托盘提示文本"""
         pass
 
     @abstractmethod
-    def set_tray_menu(self, items: List[TrayMenuItem]):
-        """设置托盘右键菜单项
+    def set_menu(self, items: List[TrayMenuItem]):
+        """设置右键菜单项"""
+        pass
 
-        Args:
-            items: 菜单项列表
-        """
+    @abstractmethod
+    def set_double_click_callback(self, callback: Optional[Callable[[], None]]):
+        """设置双击回调"""
+        pass
+
+    @abstractmethod
+    def set_activate_callback(self, callback: Optional[Callable[[ActivationReason], None]]):
+        """设置激活回调（参数为激活原因）"""
         pass
 
     @abstractmethod
     def show_notification(
         self, title: str, message: str, icon: NotificationIcon = NotificationIcon.NONE, timeout_ms: int = 10000
     ):
-        """显示气泡通知
+        """显示气泡通知（依赖托盘窗口）"""
+        pass
 
-        Args:
-            title: 通知标题
-            message: 通知内容
-            icon: 通知图标类型
-            timeout_ms: 显示时长（毫秒）
-        """
+    @abstractmethod
+    def cleanup(self):
+        """清理托盘资源（销毁图标、菜单、隐藏窗口）"""
+        pass
+
+
+class IClipboard(ABC):
+    """剪贴板抽象接口（无状态）"""
+
+    @abstractmethod
+    def set_text(self, text: str) -> bool:
+        """复制文本到剪贴板，返回是否成功"""
+        pass
+
+    @abstractmethod
+    def get_text(self) -> str:
+        """从剪贴板获取文本，失败返回空字符串"""
+        pass
+
+
+class ISystemDialogs(ABC):
+    """系统对话框抽象接口（文件对话框 + 确认对话框，均为模态）"""
+
+    @abstractmethod
+    def set_owner_window(self, window_handle):
+        """设置宿主窗口句柄（作为模态对话框的父窗口）"""
         pass
 
     @abstractmethod
     def show_confirm(self, title: str, message: str, icon: NotificationIcon = NotificationIcon.NONE) -> bool:
-        """显示确认对话框
-
-        Args:
-            title: 对话框标题
-            message: 对话框内容
-            icon: 对话框图标类型
-
-        Returns:
-            True 表示用户确认，False 表示用户取消
-        """
+        """显示确认对话框，返回用户是否确认"""
         pass
 
     @abstractmethod
-    def is_tray_available(self) -> bool:
-        """检查系统是否支持托盘图标
-
-        Returns:
-            True 表示系统支持托盘
-        """
-        pass
-
-    # ==================== 开机自启动 ====================
-
-    @abstractmethod
-    def enable_autostart(self, name: str, exec_path: str, args: str = "") -> bool:
-        """启用开机自启动
-
-        Args:
-            name: 应用名称（用作注册表键名/文件名，需唯一）
-            exec_path: 可执行文件路径
-            args: 启动参数（如 "--minimized"）
-
-        Returns:
-            是否成功
-        """
-        pass
-
-    @abstractmethod
-    def disable_autostart(self, name: str) -> bool:
-        """禁用开机自启动
-
-        Args:
-            name: 应用名称
-
-        Returns:
-            是否成功
-        """
-        pass
-
-    @abstractmethod
-    def is_autostart_enabled(self, name: str) -> bool:
-        """检查是否已启用开机自启动
-
-        Args:
-            name: 应用名称
-
-        Returns:
-            是否已启用
-        """
-        pass
-
-    @abstractmethod
-    def get_autostart_exec_path(self, name: str) -> str:
-        """获取已注册的执行路径
-
-        Args:
-            name: 应用名称
-
-        Returns:
-            执行路径，未注册时返回空字符串
-        """
-        pass
-
-    # ==================== 托盘回调配置（单例场景）====================
-
-    @abstractmethod
-    def set_tray_double_click_callback(self, callback: Optional[Callable[[], None]]):
-        """设置托盘双击回调（运行时配置，用于全局单例场景）
-
-        Args:
-            callback: 双击回调函数，None 表示取消
-        """
-        pass
-
-    @abstractmethod
-    def set_tray_activate_callback(self, callback: Optional[Callable[[ActivationReason], None]]):
-        """设置托盘激活回调（运行时配置）
-
-        Args:
-            callback: 激活回调函数，参数为激活原因，None 表示取消
-        """
-        pass
-
-    @abstractmethod
-    def set_owner_window(self, window_handle):
-        """设置宿主窗口句柄（用于文件对话框等的父窗口）
-
-        Args:
-            window_handle: 平台原生窗口句柄（Windows 为 HWND），None 表示无宿主
-        """
-        pass
-
-    # ==================== 文件对话框 ====================
-
-    @abstractmethod
-    def open_file_dialog(
+    def open_file(
         self, title: str = "打开文件", filters: list = None, initial_dir: str = "", multi_select: bool = False
     ):
         """打开文件选择对话框
 
-        Args:
-            title: 对话框标题
-            filters: 文件过滤器列表，如 [("文本文件", "*.txt"), ("所有文件", "*.*")]
-            initial_dir: 初始目录
-            multi_select: 是否允许多选，默认 False
-
         Returns:
-            单选时返回文件路径 str，多选时返回路径列表 List[str]，取消返回 None
+            单选返回路径 str，多选返回 List[str]，取消返回 None
         """
         pass
 
     @abstractmethod
-    def save_file_dialog(
+    def save_file(
         self,
         title: str = "保存文件",
         filters: list = None,
@@ -264,63 +171,83 @@ class ISystem(ABC):
         default_extension: str = "",
         default_filename: str = "",
     ) -> Optional[str]:
-        """打开保存文件对话框
-
-        Args:
-            title: 对话框标题
-            filters: 文件过滤器列表
-            initial_dir: 初始目录
-            default_extension: 默认扩展名（不含点），如 "txt"
-            default_filename: 默认文件名
-
-        Returns:
-            保存路径，取消返回 None
-        """
+        """打开保存文件对话框，取消返回 None"""
         pass
 
     @abstractmethod
-    def open_folder_dialog(self, title: str = "选择文件夹", initial_dir: str = "") -> Optional[str]:
-        """打开文件夹选择对话框
-
-        Args:
-            title: 对话框标题
-            initial_dir: 初始目录
-
-        Returns:
-            选中文件夹的完整路径，取消返回 None
-        """
+    def open_folder(self, title: str = "选择文件夹", initial_dir: str = "") -> Optional[str]:
+        """打开文件夹选择对话框，取消返回 None"""
         pass
 
-    # ==================== 剪贴板 ====================
+
+class IAutostart(ABC):
+    """开机自启动抽象接口"""
 
     @abstractmethod
-    def set_clipboard_text(self, text: str) -> bool:
-        """复制文本到剪贴板
-
-        Args:
-            text: 要复制的文本
-
-        Returns:
-            是否成功
-        """
+    def enable(self, name: str, exec_path: str, args: str = "") -> bool:
+        """启用自启动"""
         pass
 
     @abstractmethod
-    def get_clipboard_text(self) -> str:
-        """从剪贴板获取文本
-
-        Returns:
-            剪贴板中的文本，失败返回空字符串
-        """
+    def disable(self, name: str) -> bool:
+        """禁用自启动"""
         pass
 
-    # ==================== 资源管理 ====================
+    @abstractmethod
+    def is_enabled(self, name: str) -> bool:
+        """是否已启用自启动"""
+        pass
+
+    @abstractmethod
+    def get_exec_path(self, name: str) -> str:
+        """获取已注册的执行路径，未注册返回空字符串"""
+        pass
+
+
+# ==================== 系统服务门面 ====================
+
+
+class ISystem(ABC):
+    """系统服务门面（组合多个子模块）
+
+    作为系统服务的统一入口，通过子模块属性访问各职责功能：
+        system = get_system()
+        system.tray.show()                  # 托盘
+        system.tray.show_notification(...)  # 气泡通知
+        system.clipboard.set_text(...)      # 剪贴板
+        system.dialogs.open_file(...)       # 文件对话框
+        system.dialogs.show_confirm(...)    # 确认对话框
+        system.autostart.enable(...)        # 自启动
+
+    一个程序通常只需一个实例，推荐使用 platform.get_system() 获取全局单例，
+    或 platform.init_system(...) 显式初始化并配置托盘参数。
+    """
+
+    @property
+    @abstractmethod
+    def tray(self) -> ISystemTray:
+        """托盘子系统（含气泡通知）"""
+        pass
+
+    @property
+    @abstractmethod
+    def clipboard(self) -> IClipboard:
+        """剪贴板"""
+        pass
+
+    @property
+    @abstractmethod
+    def dialogs(self) -> ISystemDialogs:
+        """系统对话框（文件对话框 + 确认对话框）"""
+        pass
+
+    @property
+    @abstractmethod
+    def autostart(self) -> IAutostart:
+        """开机自启动"""
+        pass
 
     @abstractmethod
     def cleanup(self):
-        """清理资源（移除图标、销毁窗口等）
-
-        注意：自启动注册表项不属于本实例资源，不会被清理。
-        如需移除自启动项，请显式调用 disable_autostart()。
-        """
+        """清理所有子模块资源（程序退出时由 shutdown_system() 调用）"""
         pass
