@@ -26,7 +26,6 @@ from tiny_gui import Window, Column, Row, Text, Button, ListView, Input, create_
 from tiny_gui.core.events import EventType, ImePurpose
 from tiny_gui.platform.cursor import CursorType
 
-
 # ---- 状态信号 ----
 pos_text, set_pos_text = create_signal("位置: --")
 size_text, set_size_text = create_signal("大小: --")
@@ -196,8 +195,10 @@ def demo_window_features():
             Row(
                 children=[
                     Button(text="刷新信息", on_click=lambda: update_info()),
-                    Button(text="强制重绘(invalidate_rect)", on_click=lambda: (win.wm.invalidate_rect(win.hwnd), set_status("已调用 invalidate_rect"))),
-                    Button(text="立即更新(update_window)", on_click=lambda: (win.wm.update_window(win.hwnd), set_status("已调用 update_window"))),
+                    Button(text="强制重绘(invalidate_rect)",
+                           on_click=lambda: (win.wm.invalidate_rect(win.hwnd), set_status("已调用 invalidate_rect"))),
+                    Button(text="立即更新(update_window)",
+                           on_click=lambda: (win.wm.update_window(win.hwnd), set_status("已调用 update_window"))),
                 ],
                 spacing=8,
             ),
@@ -218,7 +219,9 @@ def demo_window_features():
             Row(
                 children=[
                     Button(text="修改标题", on_click=change_title),
-                    Button(text="恢复默认标题", on_click=lambda: (setattr(win, "title", "Platform Window Features Demo"), update_info(), set_status("标题已恢复"))),
+                    Button(text="恢复默认标题",
+                           on_click=lambda: (setattr(win, "title", "Platform Window Features Demo"), update_info(),
+                                             set_status("标题已恢复"))),
                 ],
                 spacing=8,
             ),
@@ -318,7 +321,8 @@ def demo_window_features():
         win.wm.hide_window(win.hwnd)
         update_info()
         # 1 秒后自动恢复
-        win.timer_manager.set_timer(lambda: (win.wm.show_window(win.hwnd), win.focus(), update_info(), set_status("窗口已自动恢复显示")), 1000)
+        win.timer_manager.set_timer(
+            lambda: (win.wm.show_window(win.hwnd), win.focus(), update_info(), set_status("窗口已自动恢复显示")), 1000)
 
     display_section = Column(
         children=[
@@ -326,7 +330,8 @@ def demo_window_features():
             Row(
                 children=[
                     Button(text="隐藏 1 秒后自动显示", on_click=hide_then_show),
-                    Button(text="show_window", on_click=lambda: (win.wm.show_window(win.hwnd), update_info(), set_status("已调用 show_window"))),
+                    Button(text="show_window", on_click=lambda: (win.wm.show_window(win.hwnd), update_info(),
+                                                                 set_status("已调用 show_window"))),
                 ],
                 spacing=8,
             ),
@@ -341,9 +346,12 @@ def demo_window_features():
             Text("标题栏控制（set/is_title_bar_visible）", font_size=18, bold=True),
             Row(
                 children=[
-                    Button(text="显示标题栏", on_click=lambda: (win.show_title_bar(), update_info(), set_status("标题栏已显示"))),
-                    Button(text="隐藏标题栏", on_click=lambda: (win.hide_title_bar(), update_info(), set_status("标题栏已隐藏"))),
-                    Button(text="切换标题栏", on_click=lambda: (win.toggle_title_bar(), update_info(), set_status("标题栏已切换"))),
+                    Button(text="显示标题栏",
+                           on_click=lambda: (win.show_title_bar(), update_info(), set_status("标题栏已显示"))),
+                    Button(text="隐藏标题栏",
+                           on_click=lambda: (win.hide_title_bar(), update_info(), set_status("标题栏已隐藏"))),
+                    Button(text="切换标题栏",
+                           on_click=lambda: (win.toggle_title_bar(), update_info(), set_status("标题栏已切换"))),
                 ],
                 spacing=8,
             ),
@@ -358,7 +366,8 @@ def demo_window_features():
             Text("焦点控制（focus_window / has_focus）", font_size=18, bold=True),
             Row(
                 children=[
-                    Button(text="请求焦点", on_click=lambda: (win.focus(), update_info(), set_status("已调用 focus_window"))),
+                    Button(text="请求焦点",
+                           on_click=lambda: (win.focus(), update_info(), set_status("已调用 focus_window"))),
                     Button(text="查询焦点状态", on_click=lambda: set_status(f"has_focus = {win.has_focus()}")),
                 ],
                 spacing=8,
@@ -374,8 +383,10 @@ def demo_window_features():
             Text("外观控制（set_window_opacity / set_window_topmost）", font_size=18, bold=True),
             Row(
                 children=[
-                    Button(text="置顶 ON", on_click=lambda: (win.set_topmost(True), update_info(), set_status("已置顶"))),
-                    Button(text="置顶 OFF", on_click=lambda: (win.set_topmost(False), update_info(), set_status("已取消置顶"))),
+                    Button(text="置顶 ON",
+                           on_click=lambda: (win.set_topmost(True), update_info(), set_status("已置顶"))),
+                    Button(text="置顶 OFF",
+                           on_click=lambda: (win.set_topmost(False), update_info(), set_status("已取消置顶"))),
                 ],
                 spacing=8,
             ),
@@ -393,38 +404,40 @@ def demo_window_features():
     )
 
     # ==================== 11. 鼠标光标（set_cursor） ====================
-    def make_cursor_btn(cursor_type: CursorType):
-        return Button(
-            text=cursor_type.value,
-            on_click=lambda: (win.wm.set_cursor(win.hwnd, cursor_type), set_status(f"已设置光标: {cursor_type.value}")),
-        )
+    def make_cursor_text(cursor_type: CursorType):
+        text = Text( text=cursor_type.value)
+        text.on(EventType.MOUSE_ENTER, callback=lambda e: (win.wm.set_cursor(win.hwnd, cursor_type),
+                                                           set_status(f"已设置光标: {cursor_type.value}")))
+        text.on(EventType.MOUSE_LEAVE, callback=lambda e: (win.wm.set_cursor(win.hwnd, CursorType.ARROW),
+                                                           set_status("已恢复光标")))
+        return text
 
     cursor_section = Column(
         children=[
             Text("鼠标光标（set_cursor）", font_size=18, bold=True),
             Row(
                 children=[
-                    make_cursor_btn(CursorType.ARROW),
-                    make_cursor_btn(CursorType.IBEAM),
-                    make_cursor_btn(CursorType.HAND),
-                    make_cursor_btn(CursorType.WAIT),
+                    make_cursor_text(CursorType.ARROW),
+                    make_cursor_text(CursorType.IBEAM),
+                    make_cursor_text(CursorType.HAND),
+                    make_cursor_text(CursorType.WAIT),
                 ],
                 spacing=8,
             ),
             Row(
                 children=[
-                    make_cursor_btn(CursorType.CROSS),
-                    make_cursor_btn(CursorType.NO),
-                    make_cursor_btn(CursorType.MOVE),
+                    make_cursor_text(CursorType.CROSS),
+                    make_cursor_text(CursorType.NO),
+                    make_cursor_text(CursorType.MOVE),
                 ],
                 spacing=8,
             ),
             Row(
                 children=[
-                    make_cursor_btn(CursorType.SIZE_NS),
-                    make_cursor_btn(CursorType.SIZE_WE),
-                    make_cursor_btn(CursorType.SIZE_NWSE),
-                    make_cursor_btn(CursorType.SIZE_NESW),
+                    make_cursor_text(CursorType.SIZE_NS),
+                    make_cursor_text(CursorType.SIZE_WE),
+                    make_cursor_text(CursorType.SIZE_NWSE),
+                    make_cursor_text(CursorType.SIZE_NESW),
                 ],
                 spacing=8,
             ),
@@ -497,7 +510,10 @@ def demo_window_features():
             Row(
                 children=[
                     Button(text="切换图标颜色", on_click=change_icon),
-                    Button(text="恢复默认 L 图标", on_click=lambda: (win.set_icon(Window._generate_default_icon(Window._default_icon_size), Window._default_icon_size, Window._default_icon_size), set_status("已恢复默认图标"))),
+                    Button(text="恢复默认 L 图标", on_click=lambda: (
+                        win.set_icon(Window._generate_default_icon(Window._default_icon_size),
+                                     Window._default_icon_size, Window._default_icon_size),
+                        set_status("已恢复默认图标"))),
                 ],
                 spacing=8,
             ),
