@@ -119,33 +119,11 @@ else:
 _system_instance = None
 
 
-def init_system(**kwargs) -> "ISystem":
-    """显式初始化全局 system 单例（带配置）
-
-    在创建窗口前调用以自定义托盘参数（tooltip/icon_path/on_double_click/menu_items 等）。
-    若单例已存在，则返回现有实例并忽略 kwargs（配置需通过 setter 修改）。
-
-    Args:
-        **kwargs: 传递给 PlatformSystem 构造函数的参数
-
-    Returns:
-        全局 system 单例
-
-    Example:
-        from tiny_gui.platform import init_system
-        init_system(tooltip="MyApp", icon_path="icon.ico")
-    """
-    global _system_instance
-    if _system_instance is None:
-        _system_instance = PlatformSystem(**kwargs)
-        logger.info("Global system instance initialized")
-    return _system_instance
-
-
 def get_system() -> "ISystem":
-    """获取全局 system 单例
+    """获取全局 system 单例（懒初始化）
 
-    若未通过 init_system() 初始化，则用默认参数自动创建。
+    首次调用时以默认参数自动创建。托盘为按需配置的可视化资源，
+    调用方在需要时通过 system.tray.init(...) 配置参数后再 show()。
 
     Returns:
         全局 system 单例
@@ -153,7 +131,7 @@ def get_system() -> "ISystem":
     global _system_instance
     if _system_instance is None:
         _system_instance = PlatformSystem()
-        logger.info("Global system instance auto-initialized with defaults")
+        logger.info("Global system instance auto-initialized")
     return _system_instance
 
 
@@ -197,7 +175,6 @@ __all__ = [
     "PlatformRenderer",
     "set_renderer_backend",
     "get_renderer_backend",
-    "init_system",
     "get_system",
     "shutdown_system",
 ]

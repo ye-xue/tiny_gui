@@ -502,19 +502,12 @@ class WindowsSystemTray(ISystemTray):
     # TaskbarCreated 消息（动态注册，所有实例共享）
     _MYWM_TASKBARCREATED = 0
 
-    def __init__(
-        self,
-        tooltip: str = "",
-        icon_path: Optional[str] = None,
-        on_double_click: Optional[Callable[[], None]] = None,
-        on_activate: Optional[Callable[[ActivationReason], None]] = None,
-        menu_items: Optional[List[TrayMenuItem]] = None,
-    ):
-        self._tooltip = tooltip
-        self._icon_path = icon_path
-        self._on_double_click = on_double_click
-        self._on_activate = on_activate
-        self._menu_items = menu_items or []
+    def __init__(self):
+        self._tooltip = ""
+        self._icon_path = None
+        self._on_double_click = None
+        self._on_activate = None
+        self._menu_items = []
 
         self._hwnd = None  # 隐藏消息窗口句柄
         self._h_icon = None  # 图标句柄
@@ -535,6 +528,30 @@ class WindowsSystemTray(ISystemTray):
             WindowsSystemTray._MYWM_TASKBARCREATED = user32.RegisterWindowMessageW("TaskbarCreated")
 
     # ==================== ISystemTray 接口实现 ====================
+
+    def init(
+        self,
+        tooltip: str = "",
+        icon=None,
+        icon_width: int = 0,
+        icon_height: int = 0,
+        on_double_click: Optional[Callable[[], None]] = None,
+        on_activate: Optional[Callable[[ActivationReason], None]] = None,
+        menu_items: Optional[List[TrayMenuItem]] = None,
+    ):
+        """一次性配置托盘参数（应在 show() 之前调用）
+
+        等价于依次调用 set_tooltip / set_icon / set_double_click_callback /
+        set_activate_callback / set_menu，便于绑定方一次完成配置。
+        """
+        self._tooltip = tooltip
+        self._on_double_click = on_double_click
+        self._on_activate = on_activate
+        self._menu_items = menu_items or []
+        # set_icon 内部会处理不同类型并更新 _icon_path / _h_icon
+        if icon is not None:
+            self.set_icon(icon, icon_width, icon_height)
+        # 菜单句柄在下次显示时按 _menu_items 重建，此处无需额外处理
 
     def show(self):
         if self._visible:
@@ -1287,24 +1304,21 @@ class WindowsSystem(ISystem):
     """Windows 系统服务门面（组合多个子模块）
 
     作为 Windows 平台系统服务的统一入口，通过子模块属性访问各职责功能：
-        system = WindowsSystem(...)
+        system = WindowsSystem()
         system.tray.show()                  # 托盘
         system.tray.show_notification(...)  # 气泡通知
         system.clipboard.set_text(...)      # 剪贴板
         system.dialogs.open_file(...)       # 文件对话框
         system.dialogs.show_confirm(...)    # 确认对话框
         system.autostart.enable(...)        # 自启动
+
+    托盘为按需配置的可视化资源：构造时不接受任何参数，调用方在需要托盘时
+    通过 ISystemTray.init(...) 一次性配置参数（或通过各 setter 增量修改），
+    再调用 show() 显示。
     """
 
-    def __init__(
-        self,
-        tooltip: str = "",
-        icon_path: Optional[str] = None,
-        on_double_click: Optional[Callable[[], None]] = None,
-        on_activate: Optional[Callable[[ActivationReason], None]] = None,
-        menu_items: Optional[List[TrayMenuItem]] = None,
-    ):
-        self._tray = WindowsSystemTray(tooltip, icon_path, on_double_click, on_activate, menu_items)
+    def __init__(self):
+        self._tray = WindowsSystemTray()
         self._clipboard = WindowsClipboard()
         self._dialogs = WindowsSystemDialogs()
         self._autostart = WindowsAutoStart()

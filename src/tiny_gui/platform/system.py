@@ -58,7 +58,37 @@ class ISystemTray(ABC):
 
     聚合托盘图标管理与气泡通知（气泡通知复用托盘的隐藏消息窗口与 NOTIFYICONDATAW 结构）。
     托盘是有状态的可视化资源，需显式 show()/hide() 控制生命周期。
+
+    典型用法：构造无参 → 调用 init(...) 一次性配置 → 调用 show() 显示。
+    也可通过各 setter 在 show() 前后增量修改单项配置。
     """
+
+    @abstractmethod
+    def init(
+        self,
+        tooltip: str = "",
+        icon=None,
+        icon_width: int = 0,
+        icon_height: int = 0,
+        on_double_click: Optional[Callable[[], None]] = None,
+        on_activate: Optional[Callable[[ActivationReason], None]] = None,
+        menu_items: Optional[List[TrayMenuItem]] = None,
+    ):
+        """一次性配置托盘参数（应在 show() 之前调用）
+
+        等价于依次调用 set_tooltip / set_icon / set_double_click_callback /
+        set_activate_callback / set_menu，便于绑定方一次完成配置。
+
+        Args:
+            tooltip: 提示文本
+            icon: 图标（str=路径 / bytes=BGRA / int=HICON）
+            icon_width: 图标宽度（仅 bytes 类型需要）
+            icon_height: 图标高度（仅 bytes 类型需要）
+            on_double_click: 双击回调
+            on_activate: 激活回调（参数为激活原因）
+            menu_items: 右键菜单项列表
+        """
+        pass
 
     @abstractmethod
     def show(self):
@@ -219,8 +249,9 @@ class ISystem(ABC):
         system.dialogs.show_confirm(...)    # 确认对话框
         system.autostart.enable(...)        # 自启动
 
-    一个程序通常只需一个实例，推荐使用 platform.get_system() 获取全局单例，
-    或 platform.init_system(...) 显式初始化并配置托盘参数。
+    一个程序通常只需一个实例，推荐使用 platform.get_system() 获取全局单例。
+    托盘为按需配置的可视化资源：调用方在需要时通过 ISystemTray.init(...) 一次性
+    配置参数（或通过各 setter 增量修改），再调用 show() 显示。
     """
 
     @property

@@ -3,7 +3,7 @@
 展示 Window 组件的托盘和自启动功能
 
 功能演示：
-1. 关闭窗口时隐藏到托盘（run_to_tray=True）
+1. 关闭窗口时隐藏到托盘（通过 win.bind_tray() 绑定）
 2. 双击托盘图标恢复窗口
 3. 右键托盘菜单（显示窗口/发送通知/开机自启/退出）
 4. 气泡通知
@@ -148,14 +148,11 @@ def demo_system_tray():
     # 检查是否以最小化模式启动
     start_minimized = "--minimized" in sys.argv
 
-    # ★ 关闭时隐藏到托盘，支持 --minimized 启动参数
-    # 默认图标已内嵌在 Window 中（白底蓝L），无需手动设置
+    # ★ 默认图标已内嵌在 Window 中（白底蓝L），无需手动设置
     win = Window(
         title="System Tray Demo",
         width=500,
         height=550,
-        run_to_tray=True,  # 关闭时隐藏到托盘
-        start_minimized=start_minimized,  # 启动时最小化到托盘
     )
     set_icon_status_text("图标: 默认 (白底蓝L)")
 
@@ -387,20 +384,15 @@ def demo_system_tray():
 
     win.add_child(content)
 
-    # ---- 覆盖默认托盘菜单初始化，使用自定义菜单 ----
-    # 注意：覆盖须在首次访问 win.system 之前设置，因为 system property
-    # 会在 _system 为 None 时自动调用 _init_system（即此处的 custom_init_tray）。
-    original_init = win._init_system
+    # ---- 绑定托盘（启用关闭窗口到托盘流程）----
+    # bind_tray 一次性配置 tooltip/icon/菜单/回调并显示托盘图标。
+    # start_minimized=True 时窗口不显示，仅托盘可见。
+    win.bind_tray(start_minimized=start_minimized)
 
-    def custom_init_tray():
-        original_init()
-        update_tray_menu()
-
-    win._init_system = custom_init_tray
-
-    # ---- 初始化状态（首次访问 win.system 会自动触发 _init_system）----
+    # ---- 初始化状态并替换为自定义动态菜单 ----
     update_autostart_status()
     update_tray_status()
+    update_tray_menu()
 
     win.run()
 

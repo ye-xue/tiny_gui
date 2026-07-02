@@ -18,7 +18,7 @@ from ..core.logger import logger
 from ..core.scheduler import SchedulerBinding
 from ..platform import PlatformRenderer, PlatformWindowManager
 from ..core.events import Event, EventType
-from ..platform.system import TrayMenuItem
+from ..platform.system import ActivationReason, TrayMenuItem
 from ..theme import DesignTokens
 from .core import BoxConstraints, Component
 
@@ -93,9 +93,6 @@ class Window(Component):
         on_ready: Optional[Callable] = None,
         renderer=None,
         key=None,
-        run_to_tray: bool = False,
-        tray_menu_items: Optional[List[TrayMenuItem]] = None,
-        start_minimized: bool = False,
         title_bar: bool = True,
         router=None,
     ):
@@ -111,11 +108,12 @@ class Window(Component):
             on_ready: 窗口创建完成时的回调，接收 window 实例
             renderer: 平台渲染器实例（None 使用默认渲染器）
             key: 组件标识键
-            run_to_tray: 关闭时是否隐藏到系统托盘
-            tray_menu_items: 托盘右键菜单项列表（None 使用默认菜单）
-            start_minimized: 启动时是否最小化到托盘（需 run_to_tray=True）
             title_bar: 是否显示窗口标题栏
             router: Router 实例，子组件可通过 get_router() 获取
+
+        Note:
+            托盘功能请通过 ``bind_tray()`` 方法绑定：绑定后关闭窗口将隐藏到托盘
+            而非退出程序。``bind_tray()`` 应在 ``run()`` 之前调用。
         """
         self.hwnd = None
         self._children = []
@@ -180,11 +178,10 @@ class Window(Component):
         self._CLICK_INTERVAL = 0.5  # 双击/三击判定间隔（秒）
         self._CLICK_DISTANCE = 5  # 同一位置判定距离（逻辑像素）
 
-        # ✅ 托盘功能
-        self._run_to_tray = run_to_tray  # 关闭时隐藏到托盘
-        self._tray_menu_items = tray_menu_items  # 自定义托盘菜单
-        self._start_minimized = start_minimized  # 启动时最小化到托盘
-        self._system = None  # 全局 system 单例的引用（_init_system 时获取，便于内部同步状态）
+        # ✅ 托盘功能（通过 bind_tray() 绑定后启用）
+        self._tray_bound = False  # 是否已绑定托盘（绑定后关闭窗口隐藏到托盘）
+        self._start_minimized = False  # 启动时是否最小化到托盘（由 bind_tray 设置）
+        self._system = None  # 全局 system 单例的引用（bind_tray 时获取，便于内部同步状态）
         self._hidden_to_tray = False  # 是否已隐藏到托盘
 
         # ✅ 标题栏控制
@@ -215,11 +212,13 @@ class Window(Component):
     def system(self):
         """对外暴露的全局 system 单例引用（懒初始化）。
 
-        首次访问时若 ``_system`` 为 None，会自动调用 ``_init_system()``
-        完成托盘/宿主窗口等配置，外部代码无需单独初始化。
+        仅获取单例本身，不会自动配置托盘。如需启用关闭窗口到托盘的流程，
+        请显式调用 ``bind_tray()``。
         """
         if self._system is None:
-            self._init_system()
+            from ..platform import get_system
+
+            self._system = get_system()
         return self._system
 
     @property
@@ -392,16 +391,16 @@ class Window(Component):
         if not self._title_bar:
             self.wm.set_title_bar_visible(self.hwnd, False)
 
-        # ✅ 托盘模式：启动时初始化托盘图标（在 on_ready 之前，确保 set_icon 能同步托盘）
-        if self._run_to_tray:
-            self._init_system()
+        # ✅ 托盘模式：若已 bind_tray，同步对话框宿主窗口（tray 本身已在 bind_tray 中配置并 show）
+        if self._tray_bound and self._system and self.hwnd:
+            self._system.dialogs.set_owner_window(self.hwnd)
 
         # ✅ 调用 on_ready 回调（窗口和托盘已创建，可设置图标等）
         if self._on_ready:
             self._on_ready(self)
 
         # ✅ 启动模式：根据 start_minimized 决定是否显示窗口
-        if self._start_minimized and self._run_to_tray:
+        if self._tray_bound and self._start_minimized:
             # 启动时最小化到托盘，不显示窗口
             self._hidden_to_tray = True
             # 窗口已创建但未 show_window，保持隐藏状态
@@ -628,7 +627,7 @@ class Window(Component):
                 self.icon_path = None
 
             # 同步更新托盘图标
-            if self._system:
+            if self._tray_bound and self._system:
                 self._system.tray.set_icon(icon, width, height)
 
         return result
@@ -985,7 +984,7 @@ class Window(Component):
         # 处理窗口级别的事件
         if event.type == EventType.WINDOW_CLOSE:
             # ✅ 托盘模式：隐藏到托盘而不是关闭
-            if self._run_to_tray:
+            if self._tray_bound:
                 self.hide_to_tray()
                 event.stop_propagation()
                 return
@@ -1579,8 +1578,9 @@ class Window(Component):
             return
 
         # ✅ 隐藏托盘图标（单例生命周期由 platform 模块管理，不在此销毁）
-        if self._system:
+        if self._tray_bound and self._system:
             self._system.tray.hide()
+            self._tray_bound = False
             self._system = None
 
         # ✅ 触发组件卸载生命周期
@@ -1674,52 +1674,86 @@ class Window(Component):
 
     # ==================== 托盘功能 ====================
 
-    def _init_system(self):
-        """配置全局 system 单例的托盘参数并显示托盘图标
+    def bind_tray(
+        self,
+        tooltip: Optional[str] = None,
+        icon=None,
+        icon_width: int = 0,
+        icon_height: int = 0,
+        on_double_click: Optional[Callable[[], None]] = None,
+        on_activate: Optional[Callable[[ActivationReason], None]] = None,
+        menu_items: Optional[List[TrayMenuItem]] = None,
+        start_minimized: bool = False,
+    ):
+        """绑定系统托盘，启用「关闭窗口隐藏到托盘」流程
 
-        system 单例由 platform.get_system() 管理，生命周期独立于 Window。
-        本方法仅负责把当前 Window 的状态（标题/图标/菜单/双击回调/宿主窗口）同步到单例。
+        应在 ``run()`` 之前调用。绑定后：
+        - 关闭窗口（WINDOW_CLOSE 事件）将隐藏到托盘而非退出程序
+        - 托盘图标立即显示（除非 start_minimized，此时窗口隐藏、托盘可见）
+        - 双击托盘图标默认恢复窗口（on_double_click 为 None 时）
+
+        Args:
+            tooltip: 托盘提示文本（None 使用窗口标题）
+            icon: 托盘图标（None 使用窗口图标或默认图标）
+                  支持 str=路径 / bytes=BGRA 像素 / int=HICON
+            icon_width: 图标宽度（仅 bytes 类型需要）
+            icon_height: 图标高度（仅 bytes 类型需要）
+            on_double_click: 双击回调（None 使用 show_from_tray）
+            on_activate: 激活回调（参数为 ActivationReason）
+            menu_items: 右键菜单项列表（None 使用默认菜单：显示主窗口/退出）
+            start_minimized: 启动时是否最小化到托盘（窗口不显示，仅托盘可见）
         """
-        if self._system:
-            return
-
         from ..platform import get_system
 
         system = get_system()
         self._system = system
+        self._tray_bound = True
+        self._start_minimized = start_minimized
 
-        # 配置宿主窗口（用于文件对话框父窗口）
+        # 解析默认值
+        if tooltip is None:
+            tooltip = self.title
+
+        if icon is None:
+            if self.icon_path:
+                icon = self.icon_path
+            elif Window._default_icon_data:
+                icon = Window._default_icon_data
+                icon_width = icon_width or Window._default_icon_size
+                icon_height = icon_height or Window._default_icon_size
+
+        if menu_items is None:
+            menu_items = [
+                TrayMenuItem(text="显示主窗口", callback=self.show_from_tray),
+                TrayMenuItem(separator=True),
+                TrayMenuItem(text="退出", callback=self.close),
+            ]
+
+        if on_double_click is None:
+            on_double_click = self.show_from_tray
+
+        # 一次性配置托盘并显示
+        system.tray.init(
+            tooltip=tooltip,
+            icon=icon,
+            icon_width=icon_width,
+            icon_height=icon_height,
+            on_double_click=on_double_click,
+            on_activate=on_activate,
+            menu_items=menu_items,
+        )
+        system.tray.show()
+
+        # 若窗口已创建（如 on_ready 中调用 bind_tray），同步对话框宿主
         if self.hwnd:
             system.dialogs.set_owner_window(self.hwnd)
-
-        # 配置托盘参数
-        system.tray.set_tooltip(self.title)
-        system.tray.set_double_click_callback(self.show_from_tray)
-
-        # 构建默认菜单
-        menu_items = self._tray_menu_items or [
-            TrayMenuItem(text="显示主窗口", callback=self.show_from_tray),
-            TrayMenuItem(separator=True),
-            TrayMenuItem(text="退出", callback=self.close),
-        ]
-        system.tray.set_menu(menu_items)
-
-        # 配置图标
-        if self.icon_path:
-            system.tray.set_icon(self.icon_path)
-        elif Window._default_icon_data:
-            system.tray.set_icon(Window._default_icon_data, Window._default_icon_size, Window._default_icon_size)
-
-        system.tray.show()
 
     def hide_to_tray(self):
         """隐藏窗口到系统托盘"""
         if not self.hwnd or not hasattr(self, "wm"):
             return
 
-        if not self._system:
-            self._init_system()
-
+        # 托盘已由 bind_tray 配置并显示，此处仅隐藏窗口
         self.wm.hide_window(self.hwnd)
         self._hidden_to_tray = True
 
