@@ -17,11 +17,13 @@ from ctypes import (
     byref,
     c_int,
     c_long,
+    c_short,
     c_ubyte,
     c_uint,
     c_ulong,
     c_ushort,
     c_void_p,
+    c_wchar,
     c_wchar_p,
     cast,
     sizeof,
@@ -32,11 +34,17 @@ from typing import Any, Callable, List, Optional
 
 from ..core import Rect
 from ..core.events import (
+    DpiChangedEvent,
+    DpiChangedEventType,
+    DropFilesEvent,
+    DropFilesEventType,
     Event,
     EventType,
     ImePurpose,
     KeyEvent,
     KeyEventType,
+    MonitorChangedEvent,
+    MonitorChangedEventType,
     MouseEvent,
     MouseEventType,
     PaintEvent,
@@ -45,7 +53,7 @@ from ..core.events import (
 )
 from ..core.logger import logger
 from .cursor import CursorType
-from .windowing import IWindowManager
+from .windowing import IWindowManager, MonitorInfo, WindowState
 
 
 # ==================== Windows API常量定义 ====================
@@ -85,6 +93,40 @@ WS_EX_LAYERED = 0x00080000
 LWA_ALPHA = 0x00000002
 LWA_COLORKEY = 0x00000001
 
+# === 拖放 ===
+WM_DROPFILES = 0x0233
+
+# === DPI 变化 ===
+WM_DPICHANGED = 0x02E0
+
+# === 应用前后台 / 窗口焦点 ===
+WM_ACTIVATEAPP = 0x001C
+WM_ACTIVATE = 0x0006
+WM_DESTROY = 0x0002
+
+# === 系统设置变化 ===
+WM_SETTINGCHANGE = 0x001A
+
+# === 非客户区命中测试 ===
+WM_NCHITTEST = 0x0084
+HTCLIENT = 1
+HTCAPTION = 2
+WM_NCLBUTTONDOWN = 0xA1
+
+# === SetWindowPos 标志 ===
+SWP_NOZORDER = 0x0004
+SWP_NOACTIVATE = 0x0010
+
+# === RegisterHotKey 修饰键 ===
+MOD_ALT = 0x0001
+MOD_CONTROL = 0x0002
+MOD_SHIFT = 0x0004
+MOD_WIN = 0x0008
+MOD_NOREPEAT = 0x4000
+
+# === WM_HOTKEY ===
+WM_HOTKEY = 0x0312
+
 
 # ==================== Windows结构体定义 ====================
 
@@ -122,6 +164,31 @@ class WNDCLASSEXW(Structure):
         ("lpszMenuName", c_wchar_p),
         ("lpszClassName", c_wchar_p),
         ("hIconSm", c_void_p),
+    ]
+
+
+class MONITORINFOEXW(Structure):
+    """显示器信息结构（Unicode 版本）"""
+
+    _fields_ = [
+        ("cbSize", wintypes.DWORD),
+        ("rcMonitor", wintypes.RECT),
+        ("rcWork", wintypes.RECT),
+        ("dwFlags", wintypes.DWORD),
+        ("szDevice", c_wchar * 32),
+    ]
+
+
+class WINDOWPLACEMENT(Structure):
+    """窗口位置与状态结构"""
+
+    _fields_ = [
+        ("length", wintypes.UINT),
+        ("flags", wintypes.UINT),
+        ("showCmd", wintypes.UINT),
+        ("ptMinPosition", wintypes.POINT),
+        ("ptMaxPosition", wintypes.POINT),
+        ("rcNormalPosition", wintypes.RECT),
     ]
 
 
@@ -176,8 +243,75 @@ user32.GetWindowRect.restype = wintypes.BOOL
 user32.GetClientRect.argtypes = [wintypes.HWND, ctypes.c_void_p]
 user32.GetClientRect.restype = wintypes.BOOL
 
+# shell32 用于拖放（DragAcceptFiles / DragQueryFileW / DragQueryPointW / DragFinish）
+shell32 = windll.shell32
+shell32.DragAcceptFiles.argtypes = [wintypes.HWND, wintypes.BOOL]
+shell32.DragAcceptFiles.restype = None
+shell32.DragQueryFileW.argtypes = [c_void_p, c_uint, c_wchar_p, c_uint]
+shell32.DragQueryFileW.restype = c_uint
+# DragQueryPoint 无 W/A 变体（坐标为 int，非字符串）
+shell32.DragQueryPoint.argtypes = [c_void_p, c_void_p]
+shell32.DragQueryPoint.restype = wintypes.BOOL
+shell32.DragFinish.argtypes = [c_void_p]
+shell32.DragFinish.restype = None
+
+# 显示器枚举与查询
+user32.EnumDisplayMonitors.argtypes = [c_void_p, c_void_p, c_void_p, wintypes.LPARAM]
+user32.EnumDisplayMonitors.restype = wintypes.BOOL
+user32.GetMonitorInfoW.argtypes = [c_void_p, c_void_p]
+user32.GetMonitorInfoW.restype = wintypes.BOOL
+# MonitorFromWindow 已是 stdcall 函数，无 argtypes 也能用；显式声明提高 64 位稳定性
+user32.MonitorFromWindow.argtypes = [wintypes.HWND, wintypes.DWORD]
+user32.MonitorFromWindow.restype = c_void_p
+
+# GetDpiForMonitor（Win8.1+，shcore 可用时设置）
+if shcore is not None:
+    try:
+        shcore.GetDpiForMonitor.argtypes = [
+            c_void_p,        # HMONITOR
+            ctypes.c_int,    # MONITOR_DPI_TYPE (MDT_EFFECTIVE_DPI=0)
+            ctypes.POINTER(c_uint),  # dpiX
+            ctypes.POINTER(c_uint),  # dpiY
+        ]
+        shcore.GetDpiForMonitor.restype = ctypes.c_long  # HRESULT
+    except (AttributeError, OSError):
+        pass
+
+# 窗口状态持久化
+user32.GetWindowPlacement.argtypes = [wintypes.HWND, c_void_p]
+user32.GetWindowPlacement.restype = wintypes.BOOL
+user32.SetWindowPlacement.argtypes = [wintypes.HWND, c_void_p]
+user32.SetWindowPlacement.restype = wintypes.BOOL
+
+# 全局光标控制
+user32.SetCursorPos.argtypes = [ctypes.c_int, ctypes.c_int]
+user32.SetCursorPos.restype = wintypes.BOOL
+user32.ShowCursor.argtypes = [wintypes.BOOL]
+user32.ShowCursor.restype = ctypes.c_int
+user32.ClipCursor.argtypes = [c_void_p]
+user32.ClipCursor.restype = wintypes.BOOL
+
+# 全局快捷键
+user32.RegisterHotKey.argtypes = [wintypes.HWND, ctypes.c_int, wintypes.UINT, wintypes.UINT]
+user32.RegisterHotKey.restype = wintypes.BOOL
+user32.UnregisterHotKey.argtypes = [wintypes.HWND, ctypes.c_int]
+user32.UnregisterHotKey.restype = wintypes.BOOL
+
+# SendMessageW 用于 start_window_drag
+user32.SendMessageW.argtypes = [wintypes.HWND, c_uint, wintypes.WPARAM, wintypes.LPARAM]
+user32.SendMessageW.restype = ctypes.c_long
+user32.ReleaseCapture.argtypes = []
+user32.ReleaseCapture.restype = wintypes.BOOL
+user32.ScreenToClient.argtypes = [wintypes.HWND, c_void_p]
+user32.ScreenToClient.restype = wintypes.BOOL
+
 # 定义窗口过程函数类型
 WNDPROC = CFUNCTYPE(ctypes.c_long, wintypes.HWND, c_uint, wintypes.WPARAM, wintypes.LPARAM)
+
+# 显示器枚举回调类型
+MONITORENUMPROC = CFUNCTYPE(
+    wintypes.BOOL, c_void_p, c_void_p, ctypes.POINTER(wintypes.RECT), wintypes.LPARAM
+)
 
 
 class WindowsWindowManager(IWindowManager):
@@ -210,6 +344,12 @@ class WindowsWindowManager(IWindowManager):
 
         # ✅ 标题栏可见性追踪 {hwnd: bool}
         self._title_bar_visible = {}
+
+        # ✅ 多屏 / DPI / 拖拽 / 拖放状态追踪
+        self._drag_regions = {}        # {hwnd: List[Rect]} 可拖拽区域（逻辑像素，客户区坐标）
+        self._file_drop_enabled = {}   # {hwnd: bool}
+        self._current_dpi = {}         # {hwnd: int} 当前 DPI（用于检测变化）
+        self._last_monitor = {}       # {hwnd: HMONITOR} 上次所在显示器（用于跨屏检测）
 
         # ✅ 注意：不再在 __init__ 中设置全局定时器调度器
         # 每个窗口应该在 Window.run() 中设置自己的定时器管理器
@@ -982,6 +1122,188 @@ class WindowsWindowManager(IWindowManager):
             logger.error("Error checking title bar visibility: %s", e)
             return True
 
+    # === 显示器管理 ===
+
+    def get_monitors(self) -> List[MonitorInfo]:
+        """枚举所有显示器
+
+        通过 EnumDisplayMonitors + GetMonitorInfoW 获取所有显示器的信息，
+        并补充 Per-Monitor DPI 与刷新率。
+
+        Returns:
+            显示器信息列表（主显示器可能不在首位）
+        """
+        monitors: List[MonitorInfo] = []
+
+        def _enum_proc(hmon, hdc, lprect, lparam):
+            info = self._build_monitor_info(hmon)
+            if info is not None:
+                monitors.append(info)
+            return 1  # 继续枚举
+
+        # ✅ 关键：将 CFUNCTYPE 实例赋值给局部变量 cb，防止枚举过程中被 GC
+        cb = MONITORENUMPROC(_enum_proc)
+        user32.EnumDisplayMonitors(None, None, cb, 0)
+        return monitors
+
+    def get_monitor_info(self, monitor_handle: Any) -> Optional[MonitorInfo]:
+        """获取指定显示器信息"""
+        if not monitor_handle:
+            return None
+        return self._build_monitor_info(monitor_handle)
+
+    def get_window_monitor(self, window_handle: Any) -> Optional[MonitorInfo]:
+        """获取窗口所在显示器"""
+        if not window_handle:
+            return None
+        hmon = user32.MonitorFromWindow(window_handle, MONITOR_DEFAULTTONEAREST)
+        if not hmon:
+            return None
+        return self._build_monitor_info(hmon)
+
+    def move_window_to_monitor(self, window_handle: Any, monitor_handle: Any) -> bool:
+        """将窗口移动到指定显示器
+
+        保持窗口在源工作区的相对位置比例，迁移到目标工作区的对应位置。
+        若目标显示器 DPI 不同，由系统发送 WM_DPICHANGED 触发重布局。
+        """
+        if not window_handle or not monitor_handle:
+            return False
+        target = self._build_monitor_info(monitor_handle)
+        if target is None:
+            return False
+
+        # 源工作区相对位置比例迁移到目标工作区
+        src = self.get_window_monitor(window_handle)
+        cur_rect = wintypes.RECT()
+        user32.GetWindowRect(window_handle, byref(cur_rect))
+        cur_w = max(1, cur_rect.right - cur_rect.left)
+        cur_h = max(1, cur_rect.bottom - cur_rect.top)
+
+        if src and src.work_rect.width > 0 and src.work_rect.height > 0:
+            rel_x = (cur_rect.left - src.work_rect.x) / src.work_rect.width
+            rel_y = (cur_rect.top - src.work_rect.y) / src.work_rect.height
+            new_x = int(target.work_rect.x + rel_x * target.work_rect.width)
+            new_y = int(target.work_rect.y + rel_y * target.work_rect.height)
+        else:
+            new_x = target.work_rect.x
+            new_y = target.work_rect.y
+
+        # 确保不超出目标工作区
+        new_x = max(target.work_rect.x, min(new_x, target.work_rect.right - cur_w))
+        new_y = max(target.work_rect.y, min(new_y, target.work_rect.bottom - cur_h))
+
+        user32.SetWindowPos(
+            window_handle,
+            None,
+            new_x,
+            new_y,
+            cur_w,
+            cur_h,
+            SWP_NOZORDER | SWP_NOACTIVATE,
+        )
+        self._last_monitor[window_handle] = monitor_handle
+        return True
+
+    def _build_monitor_info(self, hmon) -> Optional[MonitorInfo]:
+        """从 HMONITOR 构造 MonitorInfo（含 DPI / 主屏标志 / 设备名 / 刷新率）"""
+        if not hmon:
+            return None
+
+        mi = MONITORINFOEXW()
+        mi.cbSize = sizeof(MONITORINFOEXW)
+        if not user32.GetMonitorInfoW(hmon, byref(mi)):
+            return None
+
+        # MONITORINFOF_PRIMARY = 1
+        is_primary = (mi.dwFlags & 1) != 0
+        monitor_rect = Rect(
+            mi.rcMonitor.left,
+            mi.rcMonitor.top,
+            mi.rcMonitor.right,
+            mi.rcMonitor.bottom,
+        )
+        work_rect = Rect(
+            mi.rcWork.left,
+            mi.rcWork.top,
+            mi.rcWork.right,
+            mi.rcWork.bottom,
+        )
+
+        # DPI（shcore 可用则查 Per-Monitor DPI）
+        dpi_scale = 1.0
+        if shcore is not None:
+            dpi_x = c_uint(0)
+            dpi_y = c_uint(0)
+            # MDT_EFFECTIVE_DPI = 0
+            try:
+                if shcore.GetDpiForMonitor(hmon, 0, byref(dpi_x), byref(dpi_y)) == 0:
+                    dpi_scale = dpi_x.value / 96.0
+            except Exception:
+                logger.debug("GetDpiForMonitor failed", exc_info=True)
+
+        # 刷新率
+        refresh_rate = self._get_monitor_refresh_rate(mi.szDevice)
+
+        return MonitorInfo(
+            handle=hmon,
+            name=mi.szDevice,
+            is_primary=is_primary,
+            work_rect=work_rect,
+            monitor_rect=monitor_rect,
+            dpi_scale=dpi_scale,
+            refresh_rate=refresh_rate,
+        )
+
+    def _get_monitor_refresh_rate(self, device_name: str) -> int:
+        """通过 EnumDisplaySettingsW 获取指定设备刷新率
+
+        Args:
+            device_name: 设备名（如 \\\\.\\DISPLAY1），空字符串表示主显示器
+
+        Returns:
+            刷新率（Hz），失败返回 60
+        """
+        try:
+
+            class DEVMODE(Structure):
+                _fields_ = [
+                    ("dmDeviceName", c_wchar * 32),
+                    ("dmSpecVersion", wintypes.WORD),
+                    ("dmDriverVersion", wintypes.WORD),
+                    ("dmSize", wintypes.WORD),
+                    ("dmDriverExtra", wintypes.WORD),
+                    ("dmFields", wintypes.DWORD),
+                    ("dmPosition", c_long * 2),
+                    ("dmDisplayOrientation", wintypes.DWORD),
+                    ("dmDisplayFixedOutput", wintypes.DWORD),
+                    ("dmColor", c_short),
+                    ("dmDuplex", c_short),
+                    ("dmYResolution", c_short),
+                    ("dmTTOption", c_short),
+                    ("dmCollate", c_short),
+                    ("dmFormName", c_wchar * 32),
+                    ("dmLogPixels", wintypes.WORD),
+                    ("dmBitsPerPel", wintypes.DWORD),
+                    ("dmPelsWidth", wintypes.DWORD),
+                    ("dmPelsHeight", wintypes.DWORD),
+                    ("dmDisplayFlags", wintypes.DWORD),
+                    ("dmDisplayFrequency", wintypes.DWORD),
+                ]
+
+            dev_mode = DEVMODE()
+            dev_mode.dmSize = sizeof(DEVMODE)
+
+            # ENUM_CURRENT_SETTINGS = -1
+            result = windll.user32.EnumDisplaySettingsW(
+                device_name if device_name else None, -1, byref(dev_mode)
+            )
+            if result and dev_mode.dmDisplayFrequency > 0:
+                return int(dev_mode.dmDisplayFrequency)
+        except Exception as e:
+            logger.warning("Failed to get monitor refresh rate: %s", e)
+        return 60
+
     def set_close_handler(self, window_handle: Any, handler: Callable[[], bool]):
         """
         设置窗口关闭处理器
@@ -1053,6 +1375,140 @@ class WindowsWindowManager(IWindowManager):
                 "Window size constraints cleared for window %s",
                 window_handle,
             )
+
+    # === 无边框拖拽 ===
+
+    def start_window_drag(self, window_handle: Any):
+        """启动无边框窗口拖拽
+
+        通过 ReleaseCapture + SendMessage(WM_NCLBUTTONDOWN, HTCAPTION) 实现，
+        调用后由系统接管鼠标拖拽流程，窗口跟随鼠标移动。
+        应在自定义标题栏组件的 MOUSE_DOWN 事件中调用。
+        """
+        if not window_handle:
+            return
+        user32.ReleaseCapture()
+        user32.SendMessageW(window_handle, WM_NCLBUTTONDOWN, HTCAPTION, 0)
+
+    def set_drag_region(self, window_handle: Any, rects: List[Rect]):
+        """设置可拖拽区域
+
+        在指定矩形区域内，WM_NCHITTEST 返回 HTCAPTION，使窗口可被拖动。
+        通常用于无边框窗口的自定义标题栏。
+
+        Args:
+            window_handle: 窗口句柄
+            rects: 可拖拽矩形列表（逻辑像素，客户区坐标）
+        """
+        self._drag_regions[window_handle] = list(rects) if rects else []
+
+    def clear_drag_region(self, window_handle: Any):
+        """清除可拖拽区域"""
+        self._drag_regions.pop(window_handle, None)
+
+    # === 窗口状态持久化 ===
+
+    def save_window_state(self, window_handle: Any) -> Optional[WindowState]:
+        """保存窗口状态快照
+
+        包含位置、尺寸、最大化/最小化状态，可用于应用退出时持久化。
+
+        Args:
+            window_handle: 窗口句柄
+
+        Returns:
+            窗口状态快照，失败返回 None
+        """
+        if not window_handle:
+            return None
+        wp = WINDOWPLACEMENT()
+        wp.length = sizeof(WINDOWPLACEMENT)
+        if not user32.GetWindowPlacement(window_handle, byref(wp)):
+            return None
+        r = wp.rcNormalPosition
+        return WindowState(
+            x=r.left,
+            y=r.top,
+            width=r.right - r.left,
+            height=r.bottom - r.top,
+            show_state=int(wp.showCmd),
+            flags=int(wp.flags),
+        )
+
+    def restore_window_state(self, window_handle: Any, state: WindowState) -> bool:
+        """恢复窗口状态
+
+        Args:
+            window_handle: 窗口句柄
+            state: save_window_state 返回的状态快照
+
+        Returns:
+            恢复成功返回 True，失败返回 False
+        """
+        if not window_handle or state is None:
+            return False
+        wp = WINDOWPLACEMENT()
+        wp.length = sizeof(WINDOWPLACEMENT)
+        wp.showCmd = state.show_state if state.show_state else 1  # SW_RESTORE=1
+        wp.flags = state.flags
+        wp.rcNormalPosition = wintypes.RECT(
+            state.x,
+            state.y,
+            state.x + state.width,
+            state.y + state.height,
+        )
+        return bool(user32.SetWindowPlacement(window_handle, byref(wp)))
+
+    # === 全局光标控制 ===
+
+    def set_cursor_position(self, x: int, y: int):
+        """设置全局光标位置
+
+        Args:
+            x: 屏幕横坐标（物理像素）
+            y: 屏幕纵坐标（物理像素）
+        """
+        user32.SetCursorPos(int(x), int(y))
+
+    def set_cursor_visible(self, visible: bool):
+        """设置光标全局可见性
+
+        内部使用计数器，多次调用会累积。窗口失焦时应主动恢复可见。
+
+        Args:
+            visible: True 显示光标，False 隐藏光标
+        """
+        user32.ShowCursor(bool(visible))
+
+    def clip_cursor(self, rect: Optional[Rect] = None):
+        """裁剪光标到指定矩形
+
+        Args:
+            rect: 裁剪矩形（物理像素，屏幕坐标），None 解除裁剪
+        """
+        if rect is None:
+            user32.ClipCursor(None)
+        else:
+            r = wintypes.RECT(
+                int(rect.x), int(rect.y), int(rect.right), int(rect.bottom)
+            )
+            user32.ClipCursor(byref(r))
+
+    # === 拖放 ===
+
+    def enable_file_drop(self, window_handle: Any, enabled: bool = True):
+        """启用或禁用文件拖放
+
+        启用后，从外部拖入文件会触发 DROP_FILES 事件。
+
+        Args:
+            window_handle: 窗口句柄
+            enabled: True 启用，False 禁用
+        """
+        if not window_handle:
+            return
+        shell32.DragAcceptFiles(window_handle, bool(enabled))
+        self._file_drop_enabled[window_handle] = bool(enabled)
 
     def focus_window(self, window_handle: Any):
         """
@@ -1790,8 +2246,111 @@ class WindowsWindowManager(IWindowManager):
         elif msg == 0x010E:
             return None  # 继续派发事件给组件
 
+        # === WM_NCHITTEST - 非客户区命中测试（无边框窗口拖拽）===
+        elif msg == WM_NCHITTEST:
+            # 仅当窗口设置了拖拽区域时拦截
+            regions = self._drag_regions.get(hwnd)
+            if regions:
+                # lparam 为屏幕坐标，转客户区坐标
+                screen_x = lparam & 0xFFFF
+                screen_y = (lparam >> 16) & 0xFFFF
+                # 处理符号扩展（多屏负坐标）
+                if screen_x > 32767:
+                    screen_x -= 65536
+                if screen_y > 32767:
+                    screen_y -= 65536
+                pt = wintypes.POINT(screen_x, screen_y)
+                user32.ScreenToClient(hwnd, byref(pt))
+                total_scale = self.get_total_scale(hwnd)
+                lx = round(pt.x / total_scale)
+                ly = round(pt.y / total_scale)
+                for r in regions:
+                    if r.x <= lx < r.right and r.y <= ly < r.bottom:
+                        return HTCAPTION  # 命中可拖拽区域
+                return HTCLIENT  # 客户区其他位置
+            # 无拖拽区域：交给默认处理
+            return None
+
+        # === WM_DPICHANGED - DPI 变化（应用系统建议的新矩形）===
+        elif msg == WM_DPICHANGED:
+            # wparam 低字 = 新 x DPI，高字 = 新 y DPI
+            new_dpi_x = wparam & 0xFFFF
+            new_dpi_y = (wparam >> 16) & 0xFFFF
+            new_dpi = new_dpi_x if new_dpi_x else new_dpi_y
+            old_dpi = self._current_dpi.get(hwnd, 96)
+            # lparam 指向建议的新窗口矩形（物理像素）
+            suggested = ctypes.cast(lparam, ctypes.POINTER(wintypes.RECT)).contents
+            user32.SetWindowPos(
+                hwnd,
+                None,
+                suggested.left,
+                suggested.top,
+                suggested.right - suggested.left,
+                suggested.bottom - suggested.top,
+                SWP_NOZORDER | SWP_NOACTIVATE,
+            )
+            self._current_dpi[hwnd] = new_dpi
+            scale = new_dpi / 96.0
+            # 投递 DPI_CHANGED 事件通知 UI 重布局
+            event = DpiChangedEventType(
+                EventType.DPI_CHANGED,
+                DpiChangedEvent(old_dpi=old_dpi, new_dpi=new_dpi, scale=scale),
+                source=hwnd,
+            )
+            self._post_window_event(hwnd, event)
+            return 0  # 已处理（应用了建议矩形）
+
+        # === WM_SETTINGCHANGE - 系统设置变化（转发到 ISystemTheme）===
+        elif msg == WM_SETTINGCHANGE:
+            # 延迟导入避免循环引用
+            try:
+                from . import get_system
+
+                system = get_system()
+                theme = system.theme
+                theme._on_setting_change(wparam, lparam)
+            except Exception:
+                logger.debug("WM_SETTINGCHANGE forward failed", exc_info=True)
+            return None  # 继续让默认处理
+
         # 其他消息不在此处理
         return None
+
+    def _post_window_event(self, hwnd, event):
+        """将 Event 投递到窗口的事件循环（异步入队）
+
+        供 _handle_special_message 中需同步处理但又需投递事件的消息使用
+        （如 WM_DPICHANGED 已应用建议矩形后通知 UI 重布局）。
+        复用 _create_window_proc 中的入队逻辑。
+        """
+        root = self._root_components.get(hwnd)
+        if root and hasattr(root, "event_loop"):
+            root.event_loop.post_event(lambda e=event, r=root: r.handle_event(e))
+
+    def _check_monitor_changed(self, hwnd):
+        """检查窗口是否跨屏移动，变化时投递 MONITOR_CHANGED 事件
+
+        在 WM_MOVE / WM_SIZE(SIZE_RESTORED) 中调用。
+        首次记录不触发事件，仅初始化 _last_monitor。
+        """
+        if not hwnd:
+            return
+        hmon = user32.MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST)
+        if not hmon:
+            return
+        last = self._last_monitor.get(hwnd)
+        if last is None:
+            # 首次记录，不触发事件
+            self._last_monitor[hwnd] = hmon
+            return
+        if hmon != last:
+            self._last_monitor[hwnd] = hmon
+            event = MonitorChangedEventType(
+                EventType.MONITOR_CHANGED,
+                MonitorChangedEvent(monitor_handle=hmon, reason="window_moved"),
+                source=hwnd,
+            )
+            self._post_window_event(hwnd, event)
 
     def _create_window_proc(self):
         """
@@ -2025,21 +2584,37 @@ class WindowsWindowManager(IWindowManager):
 
         # WM_SIZE = 0x0005
         # wparam: SIZE_RESTORED=0, SIZE_MINIMIZED=1, SIZE_MAXIMIZED=2, SIZE_MAXSHOW=4, SIZE_MAXHIDE=6
+        # ✅ 修复：物理像素 → 逻辑像素（与鼠标事件坐标保持一致）
         elif msg == 0x0005:
-            width = lparam & 0xFFFF
-            height = (lparam >> 16) & 0xFFFF
+            width_physical = lparam & 0xFFFF
+            height_physical = (lparam >> 16) & 0xFFFF
+            width = round(width_physical / total_scale)
+            height = round(height_physical / total_scale)
             size_type = wparam & 0xFFFF
             if size_type == 1:
-                return WindowEventType(EventType.WINDOW_MINIMIZE, WindowEvent(width=width, height=height), source=hwnd)
+                return WindowEventType(
+                    EventType.WINDOW_MINIMIZE, WindowEvent(width=width, height=height), source=hwnd
+                )
             elif size_type == 2:
-                return WindowEventType(EventType.WINDOW_MAXIMIZE, WindowEvent(width=width, height=height), source=hwnd)
+                return WindowEventType(
+                    EventType.WINDOW_MAXIMIZE, WindowEvent(width=width, height=height), source=hwnd
+                )
             else:
-                return WindowEventType(EventType.WINDOW_RESTORE, WindowEvent(width=width, height=height), source=hwnd)
+                # SIZE_RESTORED：普通调整大小（或从最大化/最小化恢复）
+                # 同步检查跨屏变化
+                self._check_monitor_changed(hwnd)
+                return WindowEventType(
+                    EventType.WINDOW_RESIZE, WindowEvent(width=width, height=height), source=hwnd
+                )
 
         # WM_MOVE = 0x0003
+        # ✅ 修复：物理像素 → 逻辑像素 + 跨屏检测
         elif msg == 0x0003:
-            x = lparam & 0xFFFF
-            y = (lparam >> 16) & 0xFFFF
+            x_physical = lparam & 0xFFFF
+            y_physical = (lparam >> 16) & 0xFFFF
+            x = round(x_physical / total_scale)
+            y = round(y_physical / total_scale)
+            self._check_monitor_changed(hwnd)
             return WindowEventType(EventType.WINDOW_MOVE, WindowEvent(x=x, y=y), source=hwnd)
 
         # WM_MOUSEWHEEL = 0x020A - 鼠标滚轮
@@ -2164,6 +2739,58 @@ class WindowsWindowManager(IWindowManager):
         # WM_IME_ENDCOMPOSITION = 0x010E - IME 结束组合
         elif msg == 0x010E:
             return KeyEventType(EventType.IME_COMPOSITION_END, KeyEvent(key_code=0, char=""), source=hwnd)
+
+        # === WM_DROPFILES - 文件拖放 ===
+        elif msg == WM_DROPFILES:
+            hdrop = wparam  # HDROP 句柄
+            # 查询文件数量（0xFFFFFFFF 表示查询总数）
+            file_count = shell32.DragQueryFileW(hdrop, 0xFFFFFFFF, None, 0)
+            files = []
+            for i in range(file_count):
+                # 先查长度（不含 NULL）
+                length = shell32.DragQueryFileW(hdrop, i, None, 0)
+                buf = ctypes.create_unicode_buffer(length + 1)
+                shell32.DragQueryFileW(hdrop, i, buf, length + 1)
+                files.append(buf.value)
+            # 查询拖放点（客户区坐标，物理像素）
+            pt = wintypes.POINT()
+            shell32.DragQueryPoint(hdrop, byref(pt))
+            shell32.DragFinish(hdrop)
+            # 转逻辑像素
+            lx = round(pt.x / total_scale)
+            ly = round(pt.y / total_scale)
+            return DropFilesEventType(
+                EventType.DROP_FILES,
+                DropFilesEvent(files=files, x=lx, y=ly),
+                source=hwnd,
+            )
+
+        # === WM_ACTIVATEAPP - 应用前后台切换 ===
+        elif msg == WM_ACTIVATEAPP:
+            # wparam: TRUE = 即将进入前台, FALSE = 即将进入后台
+            is_foreground = bool(wparam)
+            if is_foreground:
+                return WindowEventType(EventType.APP_FOREGROUND, WindowEvent(), source=hwnd)
+            else:
+                return WindowEventType(EventType.APP_BACKGROUND, WindowEvent(), source=hwnd)
+
+        # === WM_ACTIVATE - 窗口激活/失活 ===
+        elif msg == WM_ACTIVATE:
+            # 低字: WA_INACTIVE=0 / WA_ACTIVE=1 / WA_CLICKACTIVE=2
+            activate_state = wparam & 0xFFFF
+            if activate_state == 0:
+                return WindowEventType(EventType.WINDOW_BLUR, WindowEvent(), source=hwnd)
+            else:
+                return WindowEventType(EventType.WINDOW_FOCUS, WindowEvent(), source=hwnd)
+
+        # === WM_DESTROY - 窗口销毁 ===
+        elif msg == WM_DESTROY:
+            # 清理本窗口的状态字典
+            self._drag_regions.pop(hwnd, None)
+            self._file_drop_enabled.pop(hwnd, None)
+            self._current_dpi.pop(hwnd, None)
+            self._last_monitor.pop(hwnd, None)
+            return WindowEventType(EventType.WINDOW_DESTROY, WindowEvent(), source=hwnd)
 
         return None
 

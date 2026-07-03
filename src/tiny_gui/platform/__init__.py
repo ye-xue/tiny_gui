@@ -19,10 +19,16 @@ import sys
 
 from ..core.events import (
     CustomEvent,
+    DpiChangedEvent,
+    DpiChangedEventType,
+    DropFilesEvent,
+    DropFilesEventType,
     Event,
     EventType,
     KeyEvent,
     KeyEventType,
+    MonitorChangedEvent,
+    MonitorChangedEventType,
     MouseEvent,
     MouseEventType,
     PaintEvent,
@@ -31,8 +37,23 @@ from ..core.events import (
 )
 from ..core.logger import logger
 from .rendering import IGraphicsContext, IRenderer
-from .system import ActivationReason, ISystem, NotificationIcon, TrayMenuItem
-from .windowing import IWindowManager
+from .system import (
+    ActivationReason,
+    ClipboardData,
+    HotkeySpec,
+    IAutostart,
+    IClipboard,
+    IHotkeys,
+    ISystem,
+    ISystemDialogs,
+    ISystemTheme,
+    ISystemTray,
+    NotificationIcon,
+    SystemThemeEvent,
+    SystemThemeInfo,
+    TrayMenuItem,
+)
+from .windowing import IWindowManager, MonitorInfo, WindowState
 
 _PlatformRendererClass = None
 
@@ -103,7 +124,6 @@ class _LazyRenderer:
 
 
 if sys.platform == "win32":
-    from .system import IAutostart, IClipboard, ISystemDialogs, ISystemTray
     from .windows_system import WindowsSystem
     from .windows_window_manager import WindowsWindowManager
 
@@ -155,11 +175,19 @@ __all__ = [
     "IClipboard",
     "ISystemDialogs",
     "IAutostart",
+    "IHotkeys",
+    "ISystemTheme",
     "TrayMenuItem",
     "NotificationIcon",
     "ActivationReason",
+    "ClipboardData",
+    "HotkeySpec",
+    "SystemThemeEvent",
+    "SystemThemeInfo",
     "IRenderer",
     "IGraphicsContext",
+    "MonitorInfo",
+    "WindowState",
     "Event",
     "MouseEvent",
     "KeyEvent",
@@ -170,6 +198,12 @@ __all__ = [
     "WindowEventType",
     "PaintEvent",
     "CustomEvent",
+    "DropFilesEvent",
+    "DropFilesEventType",
+    "DpiChangedEvent",
+    "DpiChangedEventType",
+    "MonitorChangedEvent",
+    "MonitorChangedEventType",
     "PlatformWindowManager",
     "PlatformSystem",
     "PlatformRenderer",

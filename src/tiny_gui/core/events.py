@@ -9,7 +9,7 @@
 
 from abc import ABC, abstractmethod
 from enum import Enum, auto
-from typing import Any, Literal, Optional, final
+from typing import Any, List, Literal, Optional, final
 
 
 class EventType(Enum):
@@ -53,6 +53,17 @@ class EventType(Enum):
     WINDOW_MINIMIZE = auto()
     WINDOW_MAXIMIZE = auto()
     WINDOW_RESTORE = auto()
+
+    # 应用前后台事件
+    APP_FOREGROUND = auto()
+    APP_BACKGROUND = auto()
+
+    # 显示器/DPI 事件
+    MONITOR_CHANGED = auto()
+    DPI_CHANGED = auto()
+
+    # 拖放事件
+    DROP_FILES = auto()
 
     # 绘制事件
     PAINT = auto()
@@ -318,6 +329,69 @@ class ScrollEvent:
         raise AttributeError("ScrollEvent is immutable")
 
 
+class DropFilesEvent:
+    """文件拖放事件数据（不可变）
+
+    x/y 为客户区逻辑像素坐标，files 为拖入文件的绝对路径列表。
+    """
+
+    __slots__ = ("files", "x", "y")
+
+    def __init__(self, files: Optional[List[str]] = None, x: int = 0, y: int = 0):
+        object.__setattr__(self, "files", list(files) if files is not None else [])
+        object.__setattr__(self, "x", x)
+        object.__setattr__(self, "y", y)
+
+    def __setattr__(self, name, value):
+        raise AttributeError("DropFilesEvent is immutable")
+
+    def __delattr__(self, name):
+        raise AttributeError("DropFilesEvent is immutable")
+
+
+class DpiChangedEvent:
+    """DPI 变化事件数据（不可变）
+
+    由 WM_DPICHANGED 触发，old_dpi 为变化前 DPI，new_dpi 为变化后 DPI，
+    scale 为新 DPI 相对 96 的缩放比（new_dpi / 96.0）。
+    建议的新窗口矩形已在窗口过程中同步应用，事件仅用于通知 UI 层重布局。
+    """
+
+    __slots__ = ("old_dpi", "new_dpi", "scale")
+
+    def __init__(self, old_dpi: int, new_dpi: int, scale: float):
+        object.__setattr__(self, "old_dpi", old_dpi)
+        object.__setattr__(self, "new_dpi", new_dpi)
+        object.__setattr__(self, "scale", scale)
+
+    def __setattr__(self, name, value):
+        raise AttributeError("DpiChangedEvent is immutable")
+
+    def __delattr__(self, name):
+        raise AttributeError("DpiChangedEvent is immutable")
+
+
+class MonitorChangedEvent:
+    """显示器变化事件数据（不可变）
+
+    reason 取值：
+    - "window_moved": 窗口被移动到不同的显示器
+    - "display_change": 系统显示器配置发生变化（WM_DISPLAYCHANGE）
+    """
+
+    __slots__ = ("monitor_handle", "reason")
+
+    def __init__(self, monitor_handle: Any = None, reason: str = "window_moved"):
+        object.__setattr__(self, "monitor_handle", monitor_handle)
+        object.__setattr__(self, "reason", reason)
+
+    def __setattr__(self, name, value):
+        raise AttributeError("MonitorChangedEvent is immutable")
+
+    def __delattr__(self, name):
+        raise AttributeError("MonitorChangedEvent is immutable")
+
+
 class Event(ABC):
     """事件基类"""
 
@@ -425,6 +499,39 @@ class ScrollEventType(Event):
 
     def get_data(self) -> ScrollEvent:
         return self.scroll
+
+
+class DropFilesEventType(Event):
+    """文件拖放事件"""
+
+    def __init__(self, event_type: EventType, drop_data: DropFilesEvent, source=None):
+        super().__init__(event_type, source)
+        self.drop = drop_data
+
+    def get_data(self) -> DropFilesEvent:
+        return self.drop
+
+
+class DpiChangedEventType(Event):
+    """DPI 变化事件"""
+
+    def __init__(self, event_type: EventType, dpi_data: DpiChangedEvent, source=None):
+        super().__init__(event_type, source)
+        self.dpi = dpi_data
+
+    def get_data(self) -> DpiChangedEvent:
+        return self.dpi
+
+
+class MonitorChangedEventType(Event):
+    """显示器变化事件"""
+
+    def __init__(self, event_type: EventType, monitor_data: MonitorChangedEvent, source=None):
+        super().__init__(event_type, source)
+        self.monitor = monitor_data
+
+    def get_data(self) -> MonitorChangedEvent:
+        return self.monitor
 
 
 class PaintEvent(Event):

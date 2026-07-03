@@ -1,23 +1,31 @@
 """
 系统服务抽象接口
-定义平台无关的系统服务统一 API（托盘、通知、对话框、剪贴板、自启动等）
+定义平台无关的系统服务统一 API（托盘、通知、对话框、剪贴板、自启动、全局快捷键、系统主题等）
 
 采用组合门面模式：ISystem 作为统一入口，内部聚合多个职责清晰的子模块：
 - ISystemTray：托盘图标 + 气泡通知（通知依赖托盘的隐藏消息窗口，故合并）
-- IClipboard：剪贴板读写
+- IClipboard：剪贴板读写（文本 + 富内容：图像/文件/HTML）
 - ISystemDialogs：文件对话框 + 确认对话框（模态对话框）
 - IAutostart：开机自启动
+- IHotkeys：全局快捷键（系统级热键，不依赖窗口焦点）
+- ISystemTheme：系统主题（暗黑模式、强调色、变化通知）
 
 跨平台实现对照：
-- Windows: Shell_NotifyIconW + 隐藏消息窗口 + MessageBox + 注册表 Run 键
-- Linux:   StatusNotifierItem (D-Bus) + ~/.config/autostart/*.desktop
-- macOS:   NSStatusItem + ~/Library/LaunchAgents/*.plist
+- Windows: Shell_NotifyIconW + 隐藏消息窗口 + MessageBox + 注册表 Run 键 +
+           RegisterHotKey + 隐藏消息窗口 + 注册表主题读取
+- Linux:   StatusNotifierItem (D-Bus) + ~/.config/autostart/*.desktop +
+           X11 GlobalKey + dbus 主题属性
+- macOS:   NSStatusItem + ~/Library/LaunchAgents/*.plist +
+           Carbon RegisterEventHotKey + NSUserDefaults 主题
 """
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from enum import Enum, auto
-from typing import Callable, List, Optional
+from typing import TYPE_CHECKING, Callable, List, Optional
+
+if TYPE_CHECKING:
+    from ..core.graphics import Color
 
 
 class NotificationIcon(Enum):
@@ -154,8 +162,44 @@ class ISystemTray(ABC):
         pass
 
 
+class ClipboardData:
+    """剪贴板富内容（值类型）
+
+    承载多种格式的剪贴板数据。各字段独立可选：
+    - text：纯文本
+    - image_bgra / image_width / image_height：BGRA 像素数据
+    - files：文件路径列表
+    - html：HTML 片段
+
+    可同时承载多种格式（如同时写入 text + html），由 set_rich 一次性提交。
+    """
+
+    __slots__ = ("text", "image_bgra", "image_width", "image_height", "files", "html")
+
+    def __init__(
+        self,
+        text: Optional[str] = None,
+        image_bgra: Optional[bytes] = None,
+        image_width: int = 0,
+        image_height: int = 0,
+        files: Optional[List[str]] = None,
+        html: Optional[str] = None,
+    ):
+        self.text = text
+        self.image_bgra = image_bgra
+        self.image_width = image_width
+        self.image_height = image_height
+        self.files = list(files) if files is not None else None
+        self.html = html
+
+
 class IClipboard(ABC):
-    """剪贴板抽象接口（无状态）"""
+    """剪贴板抽象接口（无状态）
+
+    提供 set_text/get_text 兼容旧接口，并提供富内容 API：
+    set_rich/get_rich（多格式批量）、set_image/get_image（图像）、
+    set_files/get_files（文件列表）、set_html/get_html（HTML）。
+    """
 
     @abstractmethod
     def set_text(self, text: str) -> bool:
@@ -165,6 +209,108 @@ class IClipboard(ABC):
     @abstractmethod
     def get_text(self) -> str:
         """从剪贴板获取文本，失败返回空字符串"""
+        pass
+
+    @abstractmethod
+    def set_rich(self, data: ClipboardData) -> bool:
+        """批量写入富内容
+
+        同时写入 ClipboardData 中所有非空字段对应的格式，便于跨应用粘贴时
+        优先匹配最丰富的格式。
+
+        Args:
+            data: 剪贴板富内容数据
+
+        Returns:
+            至少一种格式写入成功返回 True，全部失败返回 False
+        """
+        pass
+
+    @abstractmethod
+    def get_rich(self) -> ClipboardData:
+        """读取富内容
+
+        按可用格式填充 ClipboardData 各字段。无任何可用格式时返回默认实例
+        （所有字段为 None）。
+
+        Returns:
+            ClipboardData 实例
+        """
+        pass
+
+    @abstractmethod
+    def set_image(self, bgra_data: bytes, width: int, height: int) -> bool:
+        """写入 BGRA 图像
+
+        Args:
+            bgra_data: BGRA 像素数据（从上到下，行序与显示一致）
+            width: 图像宽度（像素）
+            height: 图像高度（像素）
+
+        Returns:
+            写入成功返回 True，失败返回 False
+        """
+        pass
+
+    @abstractmethod
+    def get_image(self) -> Optional[tuple]:
+        """读取图像
+
+        Returns:
+            (bgra_bytes, width, height) 元组，无图像时返回 None
+        """
+        pass
+
+    @abstractmethod
+    def set_files(self, files: List[str]) -> bool:
+        """写入文件列表
+
+        Args:
+            files: 文件绝对路径列表
+
+        Returns:
+            写入成功返回 True，失败返回 False
+        """
+        pass
+
+    @abstractmethod
+    def get_files(self) -> List[str]:
+        """读取文件列表
+
+        Returns:
+            文件路径列表，无文件返回空列表
+        """
+        pass
+
+    @abstractmethod
+    def set_html(self, html: str, text: str = "") -> bool:
+        """写入 HTML 片段
+
+        Args:
+            html: HTML 片段
+            text: 纯文本回退（同时写入 CF_TEXT，便于不支持 HTML 的应用）
+
+        Returns:
+            写入成功返回 True，失败返回 False
+        """
+        pass
+
+    @abstractmethod
+    def get_html(self) -> Optional[str]:
+        """读取 HTML 片段
+
+        Returns:
+            HTML 字符串，无 HTML 返回 None
+        """
+        pass
+
+    @abstractmethod
+    def clear(self) -> bool:
+        """清空剪贴板所有格式
+
+        Returns:
+            清空成功返回 True，失败返回 False
+        """
         pass
 
 
@@ -234,6 +380,164 @@ class IAutostart(ABC):
         pass
 
 
+# ==================== 全局快捷键 ====================
+
+
+@dataclass
+class HotkeySpec:
+    """快捷键规格（值类型）
+
+    modifiers 为 MOD_ALT/MOD_CONTROL/MOD_SHIFT/MOD_WIN 的位掩码或。
+    """
+
+    id: int                                              # 应用层分配的唯一 ID
+    modifiers: int                                       # 修饰键位掩码
+    vk: int                                              # 虚拟键码（平台特定）
+    callback: Optional[Callable[[], None]] = None       # 触发回调
+
+
+class IHotkeys(ABC):
+    """全局快捷键抽象接口
+
+    全局快捷键不依赖窗口焦点，按下组合键即可触发回调。
+    实现需创建隐藏消息窗口接收平台热键消息（Windows: WM_HOTKEY），
+    并按 id 路由到注册的回调。
+
+    注意：全局快捷键是系统级资源，可能被其他应用占用导致注册失败。
+    """
+
+    @abstractmethod
+    def register(
+        self, hotkey_id: int, modifiers: int, vk: int, callback: Callable[[], None]
+    ) -> bool:
+        """注册全局快捷键
+
+        Args:
+            hotkey_id: 应用层分配的唯一 ID（用于后续 unregister）
+            modifiers: 修饰键位掩码（MOD_ALT/MOD_CONTROL/MOD_SHIFT/MOD_WIN 的或）
+            vk: 虚拟键码
+            callback: 触发时的回调函数
+
+        Returns:
+            注册成功返回 True，已被占用或失败返回 False
+        """
+        pass
+
+    @abstractmethod
+    def unregister(self, hotkey_id: int) -> bool:
+        """注销全局快捷键
+
+        Args:
+            hotkey_id: register 时分配的 ID
+
+        Returns:
+            注销成功返回 True，ID 未注册返回 False
+        """
+        pass
+
+    @abstractmethod
+    def unregister_all(self):
+        """注销所有已注册的全局快捷键"""
+        pass
+
+    @abstractmethod
+    def is_registered(self, hotkey_id: int) -> bool:
+        """检查指定 ID 的快捷键是否已注册
+
+        Args:
+            hotkey_id: register 时分配的 ID
+
+        Returns:
+            已注册返回 True，否则返回 False
+        """
+        pass
+
+
+# ==================== 系统主题 ====================
+
+
+class SystemThemeEvent(Enum):
+    """系统主题变化类型"""
+
+    DARK_MODE_CHANGED = auto()       # 暗黑/浅色模式切换
+    ACCENT_COLOR_CHANGED = auto()    # 强调色变化
+
+
+@dataclass
+class SystemThemeInfo:
+    """系统主题信息（值类型）
+
+    is_dark_mode 表示系统当前是否为暗黑模式。
+    accent_color 为系统强调色（RGB），不可用时为 None。
+    """
+
+    is_dark_mode: bool
+    accent_color: Optional["Color"] = None
+
+
+class ISystemTheme(ABC):
+    """系统主题抽象接口
+
+    提供系统暗黑模式、强调色查询，以及变化通知。
+    变化通知依赖应用主窗口接收 WM_SETTINGCHANGE（Windows）等系统消息，
+    由 IWindowManager 转发到 _on_setting_change 方法。
+
+    无窗口场景下，调用方可定期调用 get_theme_info 主动轮询。
+    """
+
+    @abstractmethod
+    def get_theme_info(self) -> SystemThemeInfo:
+        """获取当前系统主题信息
+
+        Returns:
+            SystemThemeInfo 实例
+        """
+        pass
+
+    @abstractmethod
+    def is_dark_mode(self) -> bool:
+        """是否暗黑模式
+
+        Returns:
+            True 表示当前为暗黑模式
+        """
+        pass
+
+    @abstractmethod
+    def get_accent_color(self) -> Optional["Color"]:
+        """获取系统强调色
+
+        Returns:
+            强调色 Color 实例，不可用时返回 None
+        """
+        pass
+
+    @abstractmethod
+    def set_theme_change_callback(
+        self, callback: Optional[Callable[[SystemThemeEvent, SystemThemeInfo], None]]
+    ):
+        """设置主题变化回调
+
+        Args:
+            callback: 主题变化时调用，参数为 (事件类型, 新主题信息)；
+                      传入 None 取消回调
+        """
+        pass
+
+    def _on_setting_change(self, wparam, lparam):
+        """由 IWindowManager 在收到系统设置变化消息时转发调用
+
+        平台层应实现此方法检查 lparam 指向的区域名，若为主题相关变化
+        （如 Windows 的 "ImmersiveColorSet"），重新查询主题并与缓存对比，
+        变化时调用 set_theme_change_callback 设置的回调。
+
+        Args:
+            wparam: 平台特定的设置变化 action（Windows: SystemParametersInfoAction）
+            lparam: 平台特定的附加数据（Windows: 指向区域名字符串）
+        """
+        pass
+
+
 # ==================== 系统服务门面 ====================
 
 
@@ -245,9 +549,12 @@ class ISystem(ABC):
         system.tray.show()                  # 托盘
         system.tray.show_notification(...)  # 气泡通知
         system.clipboard.set_text(...)      # 剪贴板
+        system.clipboard.set_image(...)     # 富剪贴板（图像/文件/HTML）
         system.dialogs.open_file(...)       # 文件对话框
         system.dialogs.show_confirm(...)    # 确认对话框
         system.autostart.enable(...)        # 自启动
+        system.hotkeys.register(...)        # 全局快捷键
+        system.theme.is_dark_mode()         # 系统主题
 
     一个程序通常只需一个实例，推荐使用 platform.get_system() 获取全局单例。
     托盘为按需配置的可视化资源：调用方在需要时通过 ISystemTray.init(...) 一次性
@@ -276,6 +583,18 @@ class ISystem(ABC):
     @abstractmethod
     def autostart(self) -> IAutostart:
         """开机自启动"""
+        pass
+
+    @property
+    @abstractmethod
+    def hotkeys(self) -> IHotkeys:
+        """全局快捷键"""
+        pass
+
+    @property
+    @abstractmethod
+    def theme(self) -> ISystemTheme:
+        """系统主题"""
         pass
 
     @abstractmethod

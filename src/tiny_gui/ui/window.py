@@ -91,6 +91,16 @@ class Window(Component):
         icon_path: Optional[str] = None,
         on_resize: Optional[Callable] = None,
         on_ready: Optional[Callable] = None,
+        # ✅ 平台层事件回调（默认 None，赋值即启用；签名见 handle_event 各分支注释）
+        on_drop_files: Optional[Callable] = None,
+        on_dpi_changed: Optional[Callable] = None,
+        on_monitor_changed: Optional[Callable] = None,
+        on_app_foreground: Optional[Callable] = None,
+        on_app_background: Optional[Callable] = None,
+        on_window_focus: Optional[Callable] = None,
+        on_window_blur: Optional[Callable] = None,
+        on_window_move: Optional[Callable] = None,
+        on_window_destroy: Optional[Callable] = None,
         renderer=None,
         key=None,
         title_bar: bool = True,
@@ -106,6 +116,19 @@ class Window(Component):
             icon_path: 窗口图标文件路径（None 使用默认图标）
             on_resize: 窗口尺寸变化时的回调，接收 (new_w, new_h, old_w, old_h)
             on_ready: 窗口创建完成时的回调，接收 window 实例
+            on_drop_files: 文件拖放回调，签名 (files: List[str], x: int, y: int)
+                x/y 为客户区逻辑像素坐标
+            on_dpi_changed: DPI 变化回调，签名 (old_dpi: int, new_dpi: int, scale: float)
+                scale = new_dpi / 96.0；触发后会自动标记重布局
+            on_monitor_changed: 显示器变化回调，签名 (monitor_handle, reason: str)
+                reason ∈ {"window_moved", "display_change"}；
+                handle 可通过 wm.get_monitor_info(handle) 查询详情
+            on_app_foreground: 应用进入前台回调（无参）
+            on_app_background: 应用进入后台回调（无参）
+            on_window_focus: 窗口获得焦点回调（无参）
+            on_window_blur: 窗口失去焦点回调（无参）
+            on_window_move: 窗口移动回调，签名 (x: int, y: int) 逻辑像素客户区坐标
+            on_window_destroy: 窗口销毁回调（无参，在内部清理后调用）
             renderer: 平台渲染器实例（None 使用默认渲染器）
             key: 组件标识键
             title_bar: 是否显示窗口标题栏
@@ -189,6 +212,17 @@ class Window(Component):
 
         # ✅ resize 回调（用户可通过 Window(on_resize=fn) 设置）
         self.on_resize: Optional[Callable] = on_resize
+
+        # ✅ 平台层事件回调（赋值即启用；签名见 handle_event 各分支注释）
+        self.on_drop_files: Optional[Callable] = on_drop_files
+        self.on_dpi_changed: Optional[Callable] = on_dpi_changed
+        self.on_monitor_changed: Optional[Callable] = on_monitor_changed
+        self.on_app_foreground: Optional[Callable] = on_app_foreground
+        self.on_app_background: Optional[Callable] = on_app_background
+        self.on_window_focus: Optional[Callable] = on_window_focus
+        self.on_window_blur: Optional[Callable] = on_window_blur
+        self.on_window_move: Optional[Callable] = on_window_move
+        self.on_window_destroy: Optional[Callable] = on_window_destroy
 
         # ✅ on_ready 回调（窗口创建完成后调用，可设置图标等）
         self._on_ready = on_ready
@@ -996,12 +1030,81 @@ class Window(Component):
         elif event.type == EventType.WINDOW_DESTROY:
             if hasattr(self, "_on_destroy"):
                 self._on_destroy()
+            if self.on_window_destroy:
+                # ✅ 用户销毁回调（在内部清理之后调用）
+                self.on_window_destroy()
             event.stop_propagation()
             return
 
         elif event.type in (EventType.WINDOW_MINIMIZE, EventType.WINDOW_MAXIMIZE, EventType.WINDOW_RESTORE):
             if hasattr(self, "_on_window_state_change"):
                 self._on_window_state_change(event.type)
+            event.stop_propagation()
+            return
+
+        elif event.type == EventType.WINDOW_MOVE:
+            data = event.get_data() if hasattr(event, "get_data") else None
+            if data and self.on_window_move:
+                # 回调签名：(x: int, y: int) 逻辑像素客户区坐标
+                self.on_window_move(data.x, data.y)
+            event.stop_propagation()
+            return
+
+        elif event.type == EventType.DROP_FILES:
+            data = event.get_data()
+            if data and self.on_drop_files:
+                # 回调签名：(files: List[str], x: int, y: int) 客户区逻辑像素坐标
+                self.on_drop_files(data.files, data.x, data.y)
+            event.stop_propagation()
+            return
+
+        elif event.type == EventType.DPI_CHANGED:
+            data = event.get_data()
+            if data:
+                # ✅ DPI 变化：标记重布局 + 强制重测文本（缓存测量失效）
+                self._needs_layout = True
+                self._force_remeasure = True
+                # 通知渲染器更新 DPI 缓存（若渲染器支持）
+                if self._renderer is not None and hasattr(self._renderer, "_on_dpi_changed"):
+                    self._renderer._on_dpi_changed(data.new_dpi)
+                if self.on_dpi_changed:
+                    # 回调签名：(old_dpi: int, new_dpi: int, scale: float)
+                    self.on_dpi_changed(data.old_dpi, data.new_dpi, data.scale)
+                # 触发重绘（布局会在下一帧 _on_paint 中重算）
+                self.request_repaint()
+            event.stop_propagation()
+            return
+
+        elif event.type == EventType.MONITOR_CHANGED:
+            data = event.get_data()
+            if data and self.on_monitor_changed:
+                # 回调签名：(monitor_handle, reason: str)
+                # reason ∈ {"window_moved", "display_change"}
+                self.on_monitor_changed(data.monitor_handle, data.reason)
+            event.stop_propagation()
+            return
+
+        elif event.type == EventType.APP_FOREGROUND:
+            if self.on_app_foreground:
+                self.on_app_foreground()
+            event.stop_propagation()
+            return
+
+        elif event.type == EventType.APP_BACKGROUND:
+            if self.on_app_background:
+                self.on_app_background()
+            event.stop_propagation()
+            return
+
+        elif event.type == EventType.WINDOW_FOCUS:
+            if self.on_window_focus:
+                self.on_window_focus()
+            event.stop_propagation()
+            return
+
+        elif event.type == EventType.WINDOW_BLUR:
+            if self.on_window_blur:
+                self.on_window_blur()
             event.stop_propagation()
             return
 

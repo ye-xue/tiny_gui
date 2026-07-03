@@ -30,6 +30,10 @@ from .binding import bind
 from .event_loop import EventLoop, PriorityTask, TaskPriority
 from .events import (
     CustomEvent,
+    DpiChangedEvent,
+    DpiChangedEventType,
+    DropFilesEvent,
+    DropFilesEventType,
     Event,
     EventType,
     FocusEvent,
@@ -37,6 +41,8 @@ from .events import (
     ImePurpose,
     KeyEvent,
     KeyEventType,
+    MonitorChangedEvent,
+    MonitorChangedEventType,
     MouseEvent,
     MouseEventType,
     PaintEvent,
@@ -132,6 +138,12 @@ __all__ = [
     "WindowEventType",  # 窗口事件
     "FocusEventType",  # 焦点事件
     "ScrollEventType",  # 滚动事件
+    "DropFilesEventType",  # 文件拖放事件
+    "DpiChangedEventType",  # DPI 变化事件
+    "MonitorChangedEventType",  # 显示器变化事件
+    "DropFilesEvent",  # 文件拖放事件数据
+    "DpiChangedEvent",  # DPI 变化事件数据
+    "MonitorChangedEvent",  # 显示器变化事件数据
     "PaintEvent",  # 绘制事件
     "CustomEvent",  # 自定义事件
     "ImePurpose",  # IME 输入目的枚举

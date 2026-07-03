@@ -4,6 +4,7 @@
 """
 
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Callable, List, Optional
 
 from ..core import Rect
@@ -11,6 +12,37 @@ from ..core.events import ImePurpose
 
 if TYPE_CHECKING:
     from .cursor import CursorType
+
+
+@dataclass
+class MonitorInfo:
+    """显示器信息（值类型）
+
+    所有坐标和尺寸均为物理像素。调用方需要时自行除以 dpi_scale 转换为逻辑像素。
+    """
+
+    handle: Any                # HMONITOR（平台特定句柄）
+    name: str                  # 设备名，如 \\.\DISPLAY1
+    is_primary: bool           # 是否主显示器
+    work_rect: Rect            # 工作区（不含任务栏），物理像素
+    monitor_rect: Rect         # 完整屏幕矩形，物理像素
+    dpi_scale: float = 1.0     # DPI 缩放比（1.0 = 96 DPI）
+    refresh_rate: int = 60     # 刷新率（Hz）
+
+
+@dataclass
+class WindowState:
+    """窗口状态快照（用于持久化）
+
+    show_state 取值参考 Win32 ShowWindow：SW_RESTORE=1, SW_MINIMIZE=6, SW_MAXIMIZE=3。
+    """
+
+    x: int
+    y: int
+    width: int
+    height: int
+    show_state: int = 1        # SW_RESTORE=1, SW_MINIMIZE=6, SW_MAXIMIZE=3
+    flags: int = 0             # 平台特定标志位（Win32 WINDOWPLACEMENT.flags）
 
 
 class IWindowManager(ABC):
@@ -719,5 +751,160 @@ class IWindowManager(ABC):
 
         Returns:
             如果标题栏可见返回 True，否则返回 False
+        """
+        pass
+
+    # === 显示器管理 ===
+    @abstractmethod
+    def get_monitors(self) -> List[MonitorInfo]:
+        """枚举所有显示器
+
+        Returns:
+            显示器信息列表（主显示器可能不在首位）
+        """
+        pass
+
+    @abstractmethod
+    def get_monitor_info(self, monitor_handle: Any) -> Optional[MonitorInfo]:
+        """获取指定显示器信息
+
+        Args:
+            monitor_handle: 显示器句柄（来自 MonitorInfo.handle 或 get_window_monitor）
+
+        Returns:
+            显示器信息，handle 无效时返回 None
+        """
+        pass
+
+    @abstractmethod
+    def get_window_monitor(self, window_handle: Any) -> Optional[MonitorInfo]:
+        """获取窗口所在显示器
+
+        Args:
+            window_handle: 窗口句柄
+
+        Returns:
+            窗口所在显示器信息，失败返回 None
+        """
+        pass
+
+    @abstractmethod
+    def move_window_to_monitor(self, window_handle: Any, monitor_handle: Any) -> bool:
+        """将窗口移动到指定显示器
+
+        保持窗口在源工作区的相对位置比例，迁移到目标工作区的对应位置。
+        若目标显示器 DPI 不同，由系统发送 WM_DPICHANGED 触发重布局。
+
+        Args:
+            window_handle: 窗口句柄
+            monitor_handle: 目标显示器句柄
+
+        Returns:
+            移动成功返回 True，handle 无效返回 False
+        """
+        pass
+
+    # === 无边框拖拽 ===
+    @abstractmethod
+    def start_window_drag(self, window_handle: Any):
+        """启动无边框窗口拖拽
+
+        通过 ReleaseCapture + SendMessage(WM_NCLBUTTONDOWN, HTCAPTION) 实现，
+        调用后由系统接管鼠标拖拽流程，窗口跟随鼠标移动。
+        应在自定义标题栏组件的 MOUSE_DOWN 事件中调用。
+        """
+        pass
+
+    @abstractmethod
+    def set_drag_region(self, window_handle: Any, rects: List[Rect]):
+        """设置可拖拽区域
+
+        在指定矩形区域内，WM_NCHITTEST 返回 HTCAPTION，使窗口可被拖动。
+        通常用于无边框窗口的自定义标题栏。
+
+        Args:
+            window_handle: 窗口句柄
+            rects: 可拖拽矩形列表（逻辑像素，客户区坐标）
+        """
+        pass
+
+    @abstractmethod
+    def clear_drag_region(self, window_handle: Any):
+        """清除可拖拽区域
+
+        Args:
+            window_handle: 窗口句柄
+        """
+        pass
+
+    # === 窗口状态持久化 ===
+    @abstractmethod
+    def save_window_state(self, window_handle: Any) -> Optional[WindowState]:
+        """保存窗口状态快照
+
+        包含位置、尺寸、最大化/最小化状态，可用于应用退出时持久化。
+
+        Args:
+            window_handle: 窗口句柄
+
+        Returns:
+            窗口状态快照，失败返回 None
+        """
+        pass
+
+    @abstractmethod
+    def restore_window_state(self, window_handle: Any, state: WindowState) -> bool:
+        """恢复窗口状态
+
+        Args:
+            window_handle: 窗口句柄
+            state: save_window_state 返回的状态快照
+
+        Returns:
+            恢复成功返回 True，失败返回 False
+        """
+        pass
+
+    # === 全局光标控制 ===
+    @abstractmethod
+    def set_cursor_position(self, x: int, y: int):
+        """设置全局光标位置
+
+        Args:
+            x: 屏幕横坐标（物理像素）
+            y: 屏幕纵坐标（物理像素）
+        """
+        pass
+
+    @abstractmethod
+    def set_cursor_visible(self, visible: bool):
+        """设置光标全局可见性
+
+        内部使用计数器，多次调用会累积。窗口失焦时应主动恢复可见。
+
+        Args:
+            visible: True 显示光标，False 隐藏光标
+        """
+        pass
+
+    @abstractmethod
+    def clip_cursor(self, rect: Optional[Rect] = None):
+        """裁剪光标到指定矩形
+
+        Args:
+            rect: 裁剪矩形（物理像素，屏幕坐标），None 解除裁剪
+        """
+        pass
+
+    # === 拖放 ===
+    @abstractmethod
+    def enable_file_drop(self, window_handle: Any, enabled: bool = True):
+        """启用或禁用文件拖放
+
+        启用后，从外部拖入文件会触发 DROP_FILES 事件。
+
+        Args:
+            window_handle: 窗口句柄
+            enabled: True 启用，False 禁用
         """
         pass
