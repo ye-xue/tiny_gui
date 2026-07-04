@@ -172,6 +172,11 @@ class Window(Component):
         # ✅ 性能统计（延迟创建，仅在 enable_perf_stats=True 时初始化）
         self._enable_perf_stats = False
 
+        # ✅ 背景色缓存：避免每帧重复 from_hex 解析与 Color.from_rgb 构造。
+        # DesignTokens.colors.bg_white 在主题切换时变化，按 hex 字符串比对失效。
+        self._cached_bg_hex: Optional[str] = None
+        self._cached_bg_color: Optional[Color] = None
+
         # ✅ 自定义缩放因子（1.0 为默认大小）
         self._scale_factor = 1.0
 
@@ -1493,6 +1498,14 @@ class Window(Component):
         if hasattr(self, "_media_query_data") and self._media_query_data is not None:
             self._media_query_data.update(new_width, new_height)
 
+    def _get_bg_color(self) -> Color:
+        """获取背景色 Color 对象（按 hex 字符串缓存，主题切换时自动失效）"""
+        bg_hex = DesignTokens.colors.bg_white
+        if self._cached_bg_hex != bg_hex:
+            self._cached_bg_hex = bg_hex
+            self._cached_bg_color = Color.from_hex(bg_hex)
+        return self._cached_bg_color
+
     def _on_paint(self, hwnd):
         """
         绘制事件 - Flutter 风格帧调度 + 布局系统
@@ -1501,19 +1514,25 @@ class Window(Component):
         1. TRANSIENT  — 动画 ticker 更新（pre-frame）
         2. PERSISTENT — 布局 + 绘制（build/layout/paint）
         3. POST_FRAME — 帧后回调（测量、清理）
+
+        性能说明：time.perf_counter 与 timings/render_times 收集仅在
+        _enable_perf_stats=True 时进行，避免每帧 8+ 次 perf_counter 调用
+        和字典操作的热点开销。
         """
 
         if getattr(self, "_painting", False):
             return
         self._painting = True
 
-        try:
-            frame_start = time.perf_counter()
-            timings = {}
-            render_count = 0
-            render_times = {}
+        enable_perf = self._enable_perf_stats
+        frame_start = time.perf_counter() if enable_perf else 0.0
+        timings: dict = {} if enable_perf else None
+        render_times: dict = {} if enable_perf else None
+        render_count = 0
 
+        try:
             # ── TRANSIENT 阶段：动画 ticker 更新 ──────────────
+            # 注意：这里的 perf_counter 用于动画 delta 计算，不能用 perf_stats 开关门控
             now = time.perf_counter()
             last = self.animation_manager._last_frame_time
             delta = now - last if last > 0 else 0.016
@@ -1529,7 +1548,8 @@ class Window(Component):
             # ── PERSISTENT 阶段：布局 + 绘制 ──────────────────
             self.scheduler.set_persistent_phase()
 
-            t0 = time.perf_counter()
+            if enable_perf:
+                t0 = time.perf_counter()
             client_rect = self.renderer.get_client_rect(hwnd)
             dpi_scale = self.wm.get_dpi_scale(hwnd) if self.wm else 1.0
             current_scale = getattr(self, "_scale_factor", 1.0)
@@ -1553,33 +1573,39 @@ class Window(Component):
                 # ✅ 通知组件层窗口尺寸变化
                 self._notify_resize(old_width, old_height, logical_width, logical_height)
 
-            timings["get_window_size"] = (time.perf_counter() - t0) * 1000
-
-            t0 = time.perf_counter()
+            if enable_perf:
+                timings["get_window_size"] = (time.perf_counter() - t0) * 1000
+                t0 = time.perf_counter()
             context = self.renderer.begin_paint(hwnd)
-            timings["begin_paint"] = (time.perf_counter() - t0) * 1000
+            if enable_perf:
+                timings["begin_paint"] = (time.perf_counter() - t0) * 1000
 
             try:
-                t0 = time.perf_counter()
-                bg_color_rgb = Color.from_hex(DesignTokens.colors.bg_white).to_rgb()
-                context.clear(Color.from_rgb(*bg_color_rgb))
-                timings["clear_background"] = (time.perf_counter() - t0) * 1000
+                if enable_perf:
+                    t0 = time.perf_counter()
+                # 背景色：使用缓存的 Color 对象，避免每帧 from_hex + from_rgb 构造
+                context.clear(self._get_bg_color())
+                if enable_perf:
+                    timings["clear_background"] = (time.perf_counter() - t0) * 1000
 
                 # ✅ 仅在布局脏标记为 True 时执行布局计算
                 # request_layout() 会设置 _needs_layout=True
                 # request_repaint() 仅触发重绘，不设置此标记
                 if self._needs_layout:
-                    t0 = time.perf_counter()
+                    if enable_perf:
+                        t0 = time.perf_counter()
                     window_constraints = BoxConstraints.tight(self.width, self.height)
                     self.layout(window_constraints)
                     self._needs_layout = False
-                    timings["layout"] = (time.perf_counter() - t0) * 1000
+                    if enable_perf:
+                        timings["layout"] = (time.perf_counter() - t0) * 1000
 
                     self.update_absolute_position()
-                else:
+                elif enable_perf:
                     timings["layout"] = 0.0
 
-                t0 = time.perf_counter()
+                if enable_perf:
+                    t0 = time.perf_counter()
                 # Flutter Overlay 风格：渲染顺序 = 普通子组件 + OverlayStack 栈顺序
                 overlay_components = set(self.overlay_stack.get_render_list())
                 unregistered_children = [
@@ -1588,37 +1614,37 @@ class Window(Component):
                 overlay_render_list = self.overlay_stack.get_render_list()
                 render_list = unregistered_children + overlay_render_list
 
-                render_count = 0
-                render_times = {}
-
                 for child in render_list:
                     if child.visible:
-                        comp_type = type(child).__name__
-                        comp_start = time.perf_counter()
+                        if enable_perf:
+                            comp_type = type(child).__name__
+                            comp_start = time.perf_counter()
                         child.render(context)
-                        comp_time = (time.perf_counter() - comp_start) * 1000
-
-                        if comp_type not in render_times:
-                            render_times[comp_type] = {"count": 0, "total": 0.0}
-                        render_times[comp_type]["count"] += 1
-                        render_times[comp_type]["total"] += comp_time
+                        if enable_perf:
+                            comp_time = (time.perf_counter() - comp_start) * 1000
+                            if comp_type not in render_times:
+                                render_times[comp_type] = {"count": 0, "total": 0.0}
+                            render_times[comp_type]["count"] += 1
+                            render_times[comp_type]["total"] += comp_time
 
                         render_count += 1
 
-                total_render_time = (time.perf_counter() - t0) * 1000
-                timings["render_components"] = total_render_time
-                timings["render_count"] = render_count
+                if enable_perf:
+                    total_render_time = (time.perf_counter() - t0) * 1000
+                    timings["render_components"] = total_render_time
+                    timings["render_count"] = render_count
             except Exception as e:
                 logger.error("Render exception: %s", e, exc_info=True)
                 try:
-                    bg_color_rgb = Color.from_hex(DesignTokens.colors.bg_white).to_rgb()
-                    context.clear(Color.from_rgb(*bg_color_rgb))
+                    context.clear(self._get_bg_color())
                 except Exception:
                     logger.error("[Window] 渲染异常后恢复背景失败", exc_info=True)
             finally:
-                t0 = time.perf_counter()
+                if enable_perf:
+                    t0 = time.perf_counter()
                 self.renderer.end_paint(hwnd, context)
-                timings["end_paint"] = (time.perf_counter() - t0) * 1000
+                if enable_perf:
+                    timings["end_paint"] = (time.perf_counter() - t0) * 1000
 
             if has_active_animations:
                 if not self._frame_scheduled:
@@ -1629,13 +1655,16 @@ class Window(Component):
                 if hasattr(self.wm, "stop_animation_timer"):
                     self.wm.stop_animation_timer(hwnd)
 
-            frame_total = (time.perf_counter() - frame_start) * 1000
-            timings["total"] = frame_total
-            self._last_frame_render_time = frame_total
+            if enable_perf:
+                frame_total = (time.perf_counter() - frame_start) * 1000
+                timings["total"] = frame_total
+                self._last_frame_render_time = frame_total
 
-            if hasattr(self, "perf_stats"):
-                self.perf_stats.record_render_frame(frame_total, timings, render_times if render_count > 0 else None)
-                self.perf_stats.print_frame_report(timings, render_times if render_count > 0 else None)
+                if hasattr(self, "perf_stats"):
+                    self.perf_stats.record_render_frame(
+                        frame_total, timings, render_times if render_count > 0 else None
+                    )
+                    self.perf_stats.print_frame_report(timings, render_times if render_count > 0 else None)
 
             # ── POST_FRAME 阶段：帧后回调 ────────────────────
             self.scheduler.handle_end_frame()

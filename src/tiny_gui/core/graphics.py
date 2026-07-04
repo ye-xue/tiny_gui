@@ -15,7 +15,13 @@
 platform/rendering.py 仍会 re-export 这些类型以保持向后兼容。
 """
 
-from typing import Tuple, final
+from typing import Dict, Tuple, final
+
+# ==================== Color 解析缓存 ====================
+# 缓存 hex 字符串 → Color 的映射，避免每帧重复解析相同的主题色。
+# Color 是不可变值对象（lighten/darken/with_alpha 都返回新实例），
+# 因此缓存共享是安全的。
+_hex_color_cache: Dict[str, "Color"] = {}
 
 
 @final
@@ -78,13 +84,14 @@ class Color:
 
     __final__ = True
 
-    __slots__ = ("r", "g", "b", "a")
+    __slots__ = ("r", "g", "b", "a", "_rgb")
 
     def __init__(self, r: int, g: int, b: int, a: int = 255):
         self.r = r  # 0-255
         self.g = g  # 0-255
         self.b = b  # 0-255
         self.a = a  # 透明度 0-255
+        self._rgb: "Tuple[int, int, int] | None" = None
 
     def __eq__(self, other):
         if not isinstance(other, Color):
@@ -111,6 +118,9 @@ class Color:
 
         支持 '#RGB'/'#RRGGBB'/'#RRGGBBAA' 十六进制，以及 'rgb()'/'rgba()' CSS 函数。
         也接受 Color（原样返回）和 3/4 元组。
+
+        字符串输入的结果会被缓存：相同 hex 字符串返回同一个 Color 实例，
+        避免每帧重复解析相同的主题色。Color 是不可变值对象，缓存共享安全。
         """
         if isinstance(hex, Color):
             return hex
@@ -124,6 +134,11 @@ class Color:
         # 避免把任意数字静默转成颜色（掩盖调用方错误）。
         if not isinstance(hex, str):
             raise ValueError(f"Unsupported color format: {hex!r}")
+
+        # 查询缓存（字符串 key）
+        cached = _hex_color_cache.get(hex)
+        if cached is not None:
+            return cached
 
         s = hex.strip()
 
@@ -141,37 +156,54 @@ class Color:
             inner = s[4:-1]
             parts = [p.strip() for p in inner.split(",")]
             if len(parts) == 3:
-                return cls(int(parts[0]), int(parts[1]), int(parts[2]), 255)
-            if len(parts) == 4:
-                return cls(int(parts[0]), int(parts[1]), int(parts[2]), _parse_alpha(parts[3]))
-            raise ValueError(f"Invalid rgb() color: {hex}")
+                result = cls(int(parts[0]), int(parts[1]), int(parts[2]), 255)
+            elif len(parts) == 4:
+                result = cls(int(parts[0]), int(parts[1]), int(parts[2]), _parse_alpha(parts[3]))
+            else:
+                raise ValueError(f"Invalid rgb() color: {hex}")
+            _hex_color_cache[hex] = result
+            return result
         if low.startswith("rgba(") and s.endswith(")"):
             inner = s[5:-1]
             parts = [p.strip() for p in inner.split(",")]
-            if len(parts) == 4:
-                return cls(int(parts[0]), int(parts[1]), int(parts[2]), _parse_alpha(parts[3]))
-            raise ValueError(f"Invalid rgba() color: {hex}")
+            if len(parts) != 4:
+                raise ValueError(f"Invalid rgba() color: {hex}")
+            result = cls(int(parts[0]), int(parts[1]), int(parts[2]), _parse_alpha(parts[3]))
+            _hex_color_cache[hex] = result
+            return result
 
         # 十六进制：可选 '#' 前缀，支持 3/6/8 位
         h = s.lstrip("#")
         if len(h) == 3:
             h = "".join(c * 2 for c in h)
         if len(h) == 6:
-            return cls(int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), 255)
-        if len(h) == 8:
-            return cls(int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), int(h[6:8], 16))
-        raise ValueError(f"Unsupported color format: {hex}")
+            result = cls(int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), 255)
+        elif len(h) == 8:
+            result = cls(int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), int(h[6:8], 16))
+        else:
+            raise ValueError(f"Unsupported color format: {hex}")
+        _hex_color_cache[hex] = result
+        return result
 
     @classmethod
     def from_tuple(cls, rgb: Tuple[int, int, int]) -> "Color":
         return cls(rgb[0], rgb[1], rgb[2], 255)
 
     def to_tuple(self) -> Tuple[int, int, int]:
-        return (self.r, self.g, self.b)
+        """返回 RGB 元组（不含 alpha）。结果缓存在实例上。"""
+        rgb = self._rgb
+        if rgb is None:
+            rgb = (self.r, self.g, self.b)
+            self._rgb = rgb
+        return rgb
 
     def to_rgb(self) -> Tuple[int, int, int]:
-        """返回 RGB 元组（不含 alpha）。与 to_tuple 等价，语义更清晰。"""
-        return (self.r, self.g, self.b)
+        """返回 RGB 元组（不含 alpha）。与 to_tuple 等价，语义更清晰。结果缓存在实例上。"""
+        rgb = self._rgb
+        if rgb is None:
+            rgb = (self.r, self.g, self.b)
+            self._rgb = rgb
+        return rgb
 
     def to_hex(self) -> str:
         """返回 '#RRGGBB' 十六进制字符串（忽略 alpha）。"""
@@ -198,6 +230,15 @@ class Color:
             int(self.b * factor),
             self.a,
         )
+
+
+def clear_color_cache() -> None:
+    """清空 Color.from_hex 的全局缓存。
+
+    主要供测试使用：测试中可能修改了 DesignTokens 的颜色值，
+    调用此函数可确保后续 from_hex 调用重新解析。
+    """
+    _hex_color_cache.clear()
 
 
 # 默认字体回退链：中文字体 → Emoji 字体 → 符号字体 → 通用字体

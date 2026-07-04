@@ -52,7 +52,7 @@ from .events import (
     WindowEventType,
 )
 from .focus_manager import FocusManager
-from .graphics import DEFAULT_FALLBACK_FAMILIES, Color, Font, Rect
+from .graphics import DEFAULT_FALLBACK_FAMILIES, Color, Font, Rect, clear_color_cache
 from .logger import logger
 from .overlay import OverlayEntry, OverlayStack
 from .perf_stats import PerfStats, get_perf_stats

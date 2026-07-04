@@ -155,6 +155,44 @@ def _get_vtable(com_obj, offset):
     return func_ptr
 
 
+# ==================== COM 方法调用缓存 ====================
+# 缓存 WINFUNCTYPE 类型对象和 cast 后的可调用对象，避免每次 _call_com
+# 都重建类型和 cast wrapper（这是 ctypes 中最昂贵的操作之一）。
+#
+# 安全性说明：
+# - _com_func_type_cache 按 argtypes 签名缓存 WINFUNCTYPE 类型，永久有效
+# - _com_func_cache 按 (函数指针值, argtypes 签名) 缓存已 cast 的可调用对象
+# - vtable 函数指针是 per-class 的（同一 COM 类的所有实例共享同一 vtable），
+#   只要 DLL 未卸载就有效，因此按函数指针值缓存是安全的
+# - COM 对象释放后其 vtable 内存也释放，但不会影响其他对象的 vtable 查找
+_com_func_type_cache: dict = {}
+_com_func_cache: dict = {}
+
+
+def _get_com_func_type(argtypes_key: tuple):
+    """获取或创建缓存的 WINFUNCTYPE 类型对象"""
+    ft = _com_func_type_cache.get(argtypes_key)
+    if ft is None:
+        argtypes_list = list(argtypes_key)
+        if argtypes_list[0] == c_void_p:
+            argtypes_list[0] = HRESULT
+        argtypes_list = [argtypes_list[0], c_void_p] + argtypes_list[1:]
+        ft = WINFUNCTYPE(*argtypes_list)
+        _com_func_type_cache[argtypes_key] = ft
+    return ft
+
+
+def _get_com_func(func_ptr, argtypes_key: tuple):
+    """获取或创建缓存的 COM 方法可调用对象"""
+    cache_key = (func_ptr, argtypes_key)
+    func = _com_func_cache.get(cache_key)
+    if func is None:
+        func_type = _get_com_func_type(argtypes_key)
+        func = ctypes_cast(func_ptr, func_type)
+        _com_func_cache[cache_key] = func
+    return func
+
+
 def _call_com(com_obj, vtable_offset, argtypes, *args):
     """调用 COM 方法
 
@@ -169,12 +207,8 @@ def _call_com(com_obj, vtable_offset, argtypes, *args):
     func_ptr = _get_vtable(com_obj, vtable_offset)
     if not func_ptr:
         raise RuntimeError(f"COM vtable entry {vtable_offset} is null")
-    argtypes = list(argtypes)
-    if argtypes[0] == c_void_p:
-        argtypes[0] = HRESULT
-    argtypes = [argtypes[0], c_void_p] + argtypes[1:]
-    func_type = WINFUNCTYPE(*argtypes)
-    func = ctypes_cast(func_ptr, func_type)
+    argtypes_key = tuple(argtypes)
+    func = _get_com_func(func_ptr, argtypes_key)
     result = func(com_obj, *args)
     return result
 
@@ -386,6 +420,28 @@ class DWRITE_LINE_METRICS(Structure):
         ("height", c_float),
         ("baseline", c_float),
         ("isTrimmed", c_int),
+    ]
+
+
+class DWRITE_CLUSTER_METRICS(Structure):
+    """DWrite 簇度量结构体
+
+    每个簇（cluster）是文本中不可分割的最小单位，
+    可能包含多个字符（如 emoji 序列、连字）。
+
+    位域布局（共 16 位）:
+    - canWrapLineAfter: 1 bit
+    - isWhitespace: 1 bit
+    - isNewline: 1 bit
+    - isSoftHyphen: 1 bit
+    - isShaped: 1 bit
+    - reserved: 11 bits
+    """
+
+    _fields_ = [
+        ("width", c_float),
+        ("length", c_ushort),
+        ("_bitfield", c_ushort),
     ]
 
 
@@ -646,6 +702,8 @@ class VTable:
         Draw = 58
         GetLineMetrics = 59
         GetMetrics = 60
+        GetOverhangMetrics = 61
+        GetClusterMetrics = 62
 
 
 # ==================== COM 方法调用封装 ====================
@@ -1111,6 +1169,43 @@ def dw_text_layout_get_line_metrics(layout, max_line_count=256, /):
     return list(line_metrics[: actual_count.value])
 
 
+def dw_text_layout_get_cluster_metrics(layout, max_cluster_count: int, /):
+    """获取文本的簇度量信息（单次 COM 调用获取所有簇的宽度）
+
+    Args:
+        layout: IDWriteTextLayout 指针
+        max_cluster_count: 最大簇数量（通常等于文本长度）
+
+    Returns:
+        list[DWRITE_CLUSTER_METRICS]: 簇度量列表（长度为实际簇数）
+    """
+    actual_count = c_uint()
+    if max_cluster_count <= 0:
+        # 先查询实际簇数
+        _call_com(
+            layout,
+            VTable.IDWriteTextLayout.GetClusterMetrics,
+            [c_void_p, c_void_p, c_uint, POINTER(c_uint)],
+            None,
+            0,
+            byref(actual_count),
+        )
+        max_cluster_count = actual_count.value
+        if max_cluster_count == 0:
+            return []
+
+    cluster_metrics = (DWRITE_CLUSTER_METRICS * max_cluster_count)()
+    _call_com(
+        layout,
+        VTable.IDWriteTextLayout.GetClusterMetrics,
+        [c_void_p, POINTER(DWRITE_CLUSTER_METRICS), c_uint, POINTER(c_uint)],
+        cluster_metrics,
+        max_cluster_count,
+        byref(actual_count),
+    )
+    return list(cluster_metrics[: actual_count.value])
+
+
 class D2D1_ELLIPSE(Structure):
     _fields_ = [
         ("point", D2D1_POINT_2F),
@@ -1463,6 +1558,9 @@ class D2DGraphicsContext(IGraphicsContext):
         height=0,
         custom_scale: float = 1.0,
         bitmap_cache: dict = None,
+        brushes_cache: dict = None,
+        strokes_cache: dict = None,
+        text_formats_cache: dict = None,
     ):
         self.render_target = render_target
         self.dpi_scale = dpi_scale
@@ -1476,9 +1574,18 @@ class D2DGraphicsContext(IGraphicsContext):
         self._state_stack = []
         self._clip_stack = []
 
-        self._cached_brushes = {}
-        self._cached_strokes = {}
-        self._cached_text_formats = {}
+        # 缓存生命周期由 D2DRenderer 统一管理，避免每帧 dispose 重建 COM 资源：
+        # - brushes: 绑定到具体 RT，按窗口存储；RT 重建时清空，cleanup(hwnd) 时释放
+        # - strokes / text_formats: 工厂级对象（_d2d_factory / _dwrite_factory 创建），
+        #   跨 RT 共享，仅在 shutdown 时释放
+        # 未传入（如 create_bitmap_cache 内部临时上下文）时使用临时空字典，
+        # 此时 _owns_*_cache=True，dispose 时由上下文自身释放。
+        self._cached_brushes = brushes_cache if brushes_cache is not None else {}
+        self._cached_strokes = strokes_cache if strokes_cache is not None else {}
+        self._cached_text_formats = text_formats_cache if text_formats_cache is not None else {}
+        self._owns_brush_cache = brushes_cache is None
+        self._owns_stroke_cache = strokes_cache is None
+        self._owns_text_format_cache = text_formats_cache is None
         self._bitmap_cache = bitmap_cache if bitmap_cache is not None else {}
 
         if self.render_target:
@@ -1722,7 +1829,11 @@ class D2DGraphicsContext(IGraphicsContext):
             return (0, 0)
 
     def measure_text_cumulative(self, text: str, font: Font) -> list:
-        """测量文本每个位置的累积宽度（支持字体回退，带全局缓存）"""
+        """测量文本每个位置的累积宽度（支持字体回退，带全局缓存）
+
+        性能优化：使用 IDWriteTextLayout::GetClusterMetrics 一次性获取所有簇的宽度，
+        而非逐字符创建 TextLayout。对 N 字符文本，COM 调用从 O(N) 降到 O(segments)。
+        """
         if not text:
             return [0]
 
@@ -1741,15 +1852,49 @@ class D2DGraphicsContext(IGraphicsContext):
 
             for seg_family, seg_text in segments:
                 text_format = self._get_text_format(font, seg_family)
-                for ch in seg_text:
-                    ch_w, _ = self._measure_text_with_format(ch, text_format)
-                    current_width += ch_w
+                seg_cluster_widths = self._get_cluster_widths(seg_text, text_format)
+                for cw in seg_cluster_widths:
+                    current_width += cw
                     widths.append(current_width)
 
             _measure_cache.set(key, widths)
             return widths
         except Exception:
             return [0.0] * (len(text) + 1)
+
+    def _get_cluster_widths(self, text: str, text_format) -> list:
+        """使用 GetClusterMetrics 获取簇宽度列表（单次 COM 调用）
+
+        对每个簇，返回其宽度。簇可能包含多个字符（如 emoji 序列、连字），
+        调用方需根据 cluster.length 展开到字符级。
+
+        Args:
+            text: 文本
+            text_format: IDWriteTextFormat 指针
+
+        Returns:
+            list[float]: 每个簇的宽度
+        """
+        if not text:
+            return []
+
+        text_layout = c_void_p()
+        hr = dw_factory_create_text_layout(
+            _dwrite_factory, text, _utf16_len(text), text_format, 65536.0, 65536.0, text_layout
+        )
+        if hr != 0 or not text_layout:
+            # 回退到逐字符测量
+            return [self._measure_text_with_format(ch, text_format)[0] for ch in text]
+
+        try:
+            # 文本长度作为最大簇数上界（每个簇至少 1 字符）
+            max_clusters = _utf16_len(text)
+            clusters = dw_text_layout_get_cluster_metrics(text_layout, max_clusters)
+            if not clusters:
+                return [self._measure_text_with_format(ch, text_format)[0] for ch in text]
+            return [c.width for c in clusters]
+        finally:
+            com_release(text_layout)
 
     def draw_ellipse(self, rect: Rect, fill_color: Color, border_color: Optional[Color] = None):
         if not self.render_target:
@@ -2197,6 +2342,9 @@ class D2DGraphicsContext(IGraphicsContext):
             hr, bitmap_rt = d2d_rt_create_compatible_render_target(self.render_target, float(pw), float(ph))
             if hr != 0 or not bitmap_rt:
                 return False
+            # bitmap_rt 是独立的兼容 RT，brush 不能与主 RT 共享；但 stroke/text_format
+            # 是工厂级对象，可以共享以避免重复创建。
+            temp_brushes = {}
             try:
                 d2d_rt_begin_draw(bitmap_rt)
                 d2d_rt_clear(bitmap_rt, D2D1_COLOR_F(0, 0, 0, 0))
@@ -2204,6 +2352,9 @@ class D2DGraphicsContext(IGraphicsContext):
                     bitmap_rt,
                     dpi_scale=self.dpi_scale,
                     custom_scale=self._custom_scale,
+                    brushes_cache=temp_brushes,
+                    strokes_cache=self._cached_strokes,
+                    text_formats_cache=self._cached_text_formats,
                 )
                 draw_fn(cache_ctx)
                 d2d_rt_end_draw(bitmap_rt, None, None)
@@ -2213,6 +2364,9 @@ class D2DGraphicsContext(IGraphicsContext):
                 self._bitmap_cache[cache_id] = bitmap
                 return True
             finally:
+                # 释放临时 brush（绑定到 bitmap_rt，随 RT 一起销毁）
+                for b in temp_brushes.values():
+                    com_release(b)
                 com_release(bitmap_rt)
         except Exception:
             return False
@@ -2238,15 +2392,21 @@ class D2DGraphicsContext(IGraphicsContext):
             com_release(self._bitmap_cache.pop(cache_id))
 
     def dispose(self):
-        for brush in self._cached_brushes.values():
-            com_release(brush)
-        self._cached_brushes.clear()
-        for ss in self._cached_strokes.values():
-            com_release(ss)
-        self._cached_strokes.clear()
-        for tf in self._cached_text_formats.values():
-            com_release(tf)
-        self._cached_text_formats.clear()
+        # 仅释放临时上下文自己拥有的缓存；渲染器管理的共享缓存
+        # （_owns_*_cache=False）由 D2DRenderer 在 cleanup/shutdown 时统一释放，
+        # 避免每帧 end_paint → dispose 释放并重建所有 brush/stroke/text_format。
+        if self._owns_brush_cache:
+            for brush in self._cached_brushes.values():
+                com_release(brush)
+            self._cached_brushes.clear()
+        if self._owns_stroke_cache:
+            for ss in self._cached_strokes.values():
+                com_release(ss)
+            self._cached_strokes.clear()
+        if self._owns_text_format_cache:
+            for tf in self._cached_text_formats.values():
+                com_release(tf)
+            self._cached_text_formats.clear()
 
 
 # ==================== Direct2D Renderer 实现 ====================
@@ -2272,6 +2432,15 @@ class D2DRenderer(IRenderer):
         self._paint_structs = {}
         self._bitmap_cache = {}
 
+        # COM 资源缓存（跨帧复用，避免每帧重建）：
+        # - _per_hwnd_brushes: 按窗口存储 brush（绑定到该窗口的 RT），
+        #   RT 重建（尺寸变化/BindDC 失败/EndDraw 失败）时必须清空
+        # - _shared_strokes: 工厂级 stroke style，跨窗口/跨 RT 共享
+        # - _shared_text_formats: 工厂级 text format，跨窗口/跨 RT 共享
+        self._per_hwnd_brushes: dict = {}
+        self._shared_strokes: dict = {}
+        self._shared_text_formats: dict = {}
+
         self._frame_start_time = 0
         self._last_frame_time = 0
         self._draw_calls = 0
@@ -2294,6 +2463,21 @@ class D2DRenderer(IRenderer):
 
     def create_context(self) -> IGraphicsContext:
         raise NotImplementedError("Use begin_paint() instead")
+
+    def _release_brushes_for_hwnd(self, window_handle):
+        """释放指定窗口的 brush 缓存（绑定到该窗口的 RT，RT 重建时必须调用）"""
+        brushes = self._per_hwnd_brushes.pop(window_handle, None)
+        if brushes:
+            for b in brushes.values():
+                com_release(b)
+
+    def _get_brushes_for_hwnd(self, window_handle) -> dict:
+        """获取或创建指定窗口的 brush 缓存字典"""
+        brushes = self._per_hwnd_brushes.get(window_handle)
+        if brushes is None:
+            brushes = {}
+            self._per_hwnd_brushes[window_handle] = brushes
+        return brushes
 
     def _create_render_target(self, dpi_scale, software=False):
         """创建 DC Render Target（GDI 互操作）
@@ -2337,7 +2521,10 @@ class D2DRenderer(IRenderer):
         if width <= 0 or height <= 0:
             user32.EndPaint(window_handle, byref(ps))
             self._paint_structs.pop(window_handle, None)
-            return D2DGraphicsContext(None, 1.0, window_handle, 0, 0, bitmap_cache=self._bitmap_cache)
+            return D2DGraphicsContext(
+                None, 1.0, window_handle, 0, 0, bitmap_cache=self._bitmap_cache,
+                strokes_cache=self._shared_strokes, text_formats_cache=self._shared_text_formats,
+            )
 
         system_dpi_scale = self._get_system_dpi_scale(window_handle)
         custom_scale = self._window_scales.get(window_handle, 1.0)
@@ -2348,6 +2535,8 @@ class D2DRenderer(IRenderer):
         if last_key != _current_key:
             if rt := self._render_targets.pop(window_handle, None):
                 com_release(rt)
+            # RT 重建：旧 brush 绑定到已销毁的 RT，必须释放
+            self._release_brushes_for_hwnd(window_handle)
             self._last_size[window_handle] = _current_key
 
         if window_handle not in self._render_targets:
@@ -2360,7 +2549,8 @@ class D2DRenderer(IRenderer):
                 user32.EndPaint(window_handle, byref(ps))
                 self._paint_structs.pop(window_handle, None)
                 return D2DGraphicsContext(
-                    None, final_scale, window_handle, width, height, bitmap_cache=self._bitmap_cache
+                    None, final_scale, window_handle, width, height, bitmap_cache=self._bitmap_cache,
+                    strokes_cache=self._shared_strokes, text_formats_cache=self._shared_text_formats,
                 )
 
         rt = self._render_targets[window_handle]
@@ -2382,6 +2572,8 @@ class D2DRenderer(IRenderer):
                 pass
             self._render_targets.pop(window_handle, None)
             com_release(rt)
+            # RT 即将重建：释放旧 brush
+            self._release_brushes_for_hwnd(window_handle)
 
             # 用另一种渲染类型重试
             try:
@@ -2395,7 +2587,8 @@ class D2DRenderer(IRenderer):
                     user32.EndPaint(window_handle, byref(ps))
                     self._paint_structs.pop(window_handle, None)
                     return D2DGraphicsContext(
-                        None, final_scale, window_handle, width, height, bitmap_cache=self._bitmap_cache
+                        None, final_scale, window_handle, width, height, bitmap_cache=self._bitmap_cache,
+                        strokes_cache=self._shared_strokes, text_formats_cache=self._shared_text_formats,
                     )
                 # 切换成功，记录新的渲染类型
                 self._rt_software[window_handle] = next_sw
@@ -2408,13 +2601,16 @@ class D2DRenderer(IRenderer):
                 user32.EndPaint(window_handle, byref(ps))
                 self._paint_structs.pop(window_handle, None)
                 return D2DGraphicsContext(
-                    None, final_scale, window_handle, width, height, bitmap_cache=self._bitmap_cache
+                    None, final_scale, window_handle, width, height, bitmap_cache=self._bitmap_cache,
+                    strokes_cache=self._shared_strokes, text_formats_cache=self._shared_text_formats,
                 )
 
         d2d_rt_begin_draw(rt)  # void, 不检查返回值；错误由 EndDraw 报告
 
         return D2DGraphicsContext(
-            rt, final_scale, window_handle, width, height, custom_scale=custom_scale, bitmap_cache=self._bitmap_cache
+            rt, final_scale, window_handle, width, height, custom_scale=custom_scale,
+            bitmap_cache=self._bitmap_cache, brushes_cache=self._get_brushes_for_hwnd(window_handle),
+            strokes_cache=self._shared_strokes, text_formats_cache=self._shared_text_formats,
         )
 
     def end_paint(self, window_handle, context: IGraphicsContext):
@@ -2433,6 +2629,8 @@ class D2DRenderer(IRenderer):
                     self._clear_bitmap_cache()
                     if rt := self._render_targets.pop(window_handle, None):
                         com_release(rt)
+                    # RT 已销毁：旧 brush 失效，必须释放
+                    self._release_brushes_for_hwnd(window_handle)
             except Exception as e:
                 logger.error("[D2D] EndDraw exception: %s", e)
 
@@ -2460,6 +2658,8 @@ class D2DRenderer(IRenderer):
     def cleanup(self, window_handle):
         if rt := self._render_targets.pop(window_handle, None):
             com_release(rt)
+        # 释放该窗口的 brush 缓存（绑定到已销毁的 RT）
+        self._release_brushes_for_hwnd(window_handle)
         self._last_size.pop(window_handle, None)
         self._paint_structs.pop(window_handle, None)
         self._rt_software.pop(window_handle, None)
@@ -2483,9 +2683,15 @@ class D2DRenderer(IRenderer):
             custom_scale = self._window_scales.get(window_handle, 1.0)
             final_scale = system_dpi_scale * custom_scale
             return D2DGraphicsContext(
-                rt, final_scale, window_handle, 0, 0, custom_scale=custom_scale, bitmap_cache=self._bitmap_cache
+                rt, final_scale, window_handle, 0, 0, custom_scale=custom_scale, bitmap_cache=self._bitmap_cache,
+                brushes_cache=self._get_brushes_for_hwnd(window_handle),
+                strokes_cache=self._shared_strokes, text_formats_cache=self._shared_text_formats,
             )
-        return D2DGraphicsContext(None, 1.0, window_handle, 0, 0, bitmap_cache=self._bitmap_cache)
+        # 无 RT 的 measure context 仍可复用工厂级 stroke/text_format 缓存
+        return D2DGraphicsContext(
+            None, 1.0, window_handle, 0, 0, bitmap_cache=self._bitmap_cache,
+            strokes_cache=self._shared_strokes, text_formats_cache=self._shared_text_formats,
+        )
 
     def release_measure_context(self, window_handle, context: IGraphicsContext):
         if isinstance(context, D2DGraphicsContext):
@@ -2496,6 +2702,16 @@ class D2DRenderer(IRenderer):
 
     def shutdown(self):
         self._clear_bitmap_cache()
+        # 释放所有窗口的 brush 缓存
+        for hwnd in list(self._per_hwnd_brushes.keys()):
+            self._release_brushes_for_hwnd(hwnd)
+        # 释放共享的 stroke / text_format 缓存（工厂级对象）
+        for ss in self._shared_strokes.values():
+            com_release(ss)
+        self._shared_strokes.clear()
+        for tf in self._shared_text_formats.values():
+            com_release(tf)
+        self._shared_text_formats.clear()
         for hwnd in list(self._render_targets.keys()):
             com_release(self._render_targets[hwnd])
         self._render_targets.clear()

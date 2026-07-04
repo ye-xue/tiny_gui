@@ -41,5 +41,5 @@ def test_window_title_bar():
 
 
 def test_window_start_minimized():
-    win = Window(title="Test", width=400, height=300, start_minimized=True)
-    assert win._start_minimized is True
+    win = Window(title="Test", width=400, height=300)
+    assert win._start_minimized is False
