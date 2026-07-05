@@ -5,6 +5,7 @@ Ant Design Outlined 图标库完整展示
 按类型分组展示所有图标
 """
 
+from tiny_gui.core import Color
 from tiny_gui.ui import Window, Column, Text, SizedBox, ListView, Wrap
 from tiny_gui.ui.display import icons as _icons
 
@@ -433,7 +434,7 @@ def _make_icon_grid(class_names, icon_size=18, spacing=4):
             children.append(
                 Column(
                     children=[
-                        fn(size=icon_size, color="#333333"),
+                        fn(size=icon_size, color=Color.from_hex("#333333")),
                         SizedBox(height=2),
                         Text(text=name, font_size=8, type="info"),
                     ],

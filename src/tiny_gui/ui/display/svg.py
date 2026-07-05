@@ -42,7 +42,7 @@ class Svg(Component):
     _EPSILON = 1e-10
     DEFAULT_VIEW_BOX = 24.0
 
-    def __init__(self, svg: str = "", color: str = DesignTokens.colors.text_regular, **kwargs):
+    def __init__(self, svg: str = "", color: Color = DesignTokens.colors.text_regular, **kwargs):
         """
         Args:
             svg: SVG 内容字符串
@@ -85,13 +85,14 @@ class Svg(Component):
         self.request_repaint()
 
     @property
-    def color(self) -> str:
+    def color(self) -> Color:
         return self._color
 
     @color.setter
     def color(self, value):
-        if getattr(self, "_color", None) != value:
-            self._color = value
+        new_color = value
+        if getattr(self, "_color", None) != new_color:
+            self._color = new_color
             self.request_repaint()
 
     @property
@@ -148,15 +149,17 @@ class Svg(Component):
     def _cache_id(self) -> tuple:
         return ("svg_bmp", self._svg, self.width, self.height, self._color)
 
-    def _resolve_color(self, color_str: Optional[str], default_color: Color) -> Optional[Color]:
-        """解析颜色字符串为 Color 对象，None 表示使用默认色，'none' 表示不绘制"""
+    def _resolve_color(self, color_str, default_color: Color) -> Optional[Color]:
+        """解析颜色字符串为 Color 对象，None 表示使用默认色，'none' 表示不绘制
+
+        color_str 可为 str / Color / tuple，Color.from_hex 已对 Color 做了 passthrough 优化。
+        """
         if color_str is None:
             return default_color
-        if color_str.lower() == "none":
+        if isinstance(color_str, str) and color_str.lower() == "none":
             return None
         try:
-            rgb = Color.from_hex(color_str).to_rgb()
-            return Color.from_tuple(rgb)
+            return Color.from_hex(color_str)
         except Exception:
             return default_color
 
@@ -170,9 +173,8 @@ class Svg(Component):
         parsed_paths = self._preparse_paths()
         widget = self
 
-        # 默认颜色
-        default_rgb = Color.from_hex(self._color).to_rgb()
-        default_color = Color.from_tuple(default_rgb)
+        # 默认颜色（self._color 已是 Color 实例，无需再做 Color.from_hex/to_rgb/from_tuple 往返）
+        default_color = self._color
 
         def _draw_to_cache(ctx: IGraphicsContext):
             widget._draw_all_paths(ctx, parsed_paths, default_color, offset_x=0, offset_y=0)

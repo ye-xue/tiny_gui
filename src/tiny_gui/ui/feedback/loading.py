@@ -48,7 +48,7 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
 
     def __init__(
         self,
-        color: str = None,
+        color: Optional[Color] = None,
         line_width: int = 2,
         size: int = None,
         child: Component = None,
@@ -88,12 +88,12 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
         self.loading = loading
 
     @property
-    def color(self) -> str:
+    def color(self) -> Color:
         return self._color
 
     @color.setter
-    def color(self, value: str):
-        self._color = value
+    def color(self, value: Optional[Color]):
+        self._color = value if value is not None else DesignTokens.colors.primary
         self.request_repaint()
 
     @property
@@ -221,9 +221,8 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
         """绘制旋转弧线（几何体由 D2D 层缓存，start_angle 由平台旋转处理）"""
         half = display_size / 2
         circle_rect = Rect(center_x - half, center_y - half, display_size, display_size)
-        color_rgb = Color.from_hex(self._color).to_rgb()
-        color = Color(*color_rgb)
-        context.draw_arc(circle_rect, self._animation_frame, 240, color=color, width=self._line_width)
+        # ✅ self._color 已是 Color 实例，无需每帧 Color.from_hex 转换
+        context.draw_arc(circle_rect, self._animation_frame, 240, color=self._color, width=self._line_width)
 
     def render(self, context: IGraphicsContext):
         if self._child:
@@ -263,7 +262,7 @@ class Loading(Spinner):
         self,
         child: Component = None,
         loading: bool = True,
-        color: str = None,
+        color: Optional[Color] = None,
         line_width: int = 2,
         size: int = None,
         overlay_opacity: float = 0.5,

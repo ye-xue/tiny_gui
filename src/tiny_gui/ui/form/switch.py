@@ -60,8 +60,8 @@ class Switch(Component):
         inactive_text: str = "",
         on_change: Callable[[bool], None] = None,
         enabled: bool = True,
-        active_color: str = DesignTokens.colors.primary,
-        inactive_color: str = DesignTokens.colors.border_base,
+        active_color: Color = DesignTokens.colors.primary,
+        inactive_color: Color = DesignTokens.colors.border_base,
         thumb_size: int = DEFAULT_THUMB_SIZE,
         font_size: int = DEFAULT_FONT_SIZE,
         **kwargs,
@@ -119,20 +119,20 @@ class Switch(Component):
         self.request_repaint()
 
     @property
-    def active_color(self) -> str:
+    def active_color(self) -> Color:
         return self._active_color
 
     @active_color.setter
-    def active_color(self, val: str):
+    def active_color(self, val: Color):
         self._active_color = val
         self.request_repaint()
 
     @property
-    def inactive_color(self) -> str:
+    def inactive_color(self) -> Color:
         return self._inactive_color
 
     @inactive_color.setter
-    def inactive_color(self, val: str):
+    def inactive_color(self, val: Color):
         self._inactive_color = val
         self.request_repaint()
 
@@ -231,31 +231,39 @@ class Switch(Component):
         thumb = self._thumb_size
         track_y = self.y + (self.height - sh) / 2
 
+        # ✅ DesignTokens.colors.X 已是 Color 实例；self._active_color / self._inactive_color 已归一化
+        white = Color(255, 255, 255)
         if not self.enabled:
             if self._value:
-                track_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
-                track_rgb = tuple(int(c * 0.5) for c in track_rgb)
+                # 半透明 primary（×0.5）
+                p = DesignTokens.colors.primary
+                track_color = Color(p.r // 2, p.g // 2, p.b // 2)
             else:
-                track_rgb = Color.from_hex(DesignTokens.colors.border_disabled).to_rgb()
-            thumb_rgb = (255, 255, 255)
+                track_color = DesignTokens.colors.border_disabled
+            thumb_fill = white
         elif self._value:
             if self._hovered:
-                base_rgb = Color.from_hex(self._active_color).to_rgb()
-                track_rgb = tuple(min(255, int(c * 1.1)) for c in base_rgb)
+                # hover 时 active_color ×1.1（cap 255）
+                ac = self._active_color
+                track_color = Color(
+                    min(255, int(ac.r * 1.1)),
+                    min(255, int(ac.g * 1.1)),
+                    min(255, int(ac.b * 1.1)),
+                )
             else:
-                track_rgb = Color.from_hex(self._active_color).to_rgb()
-            thumb_rgb = (255, 255, 255)
+                track_color = self._active_color
+            thumb_fill = white
         else:
             if self._hovered:
-                track_rgb = Color.from_hex(DesignTokens.colors.border_base).to_rgb()
+                track_color = DesignTokens.colors.border_base
             else:
-                track_rgb = Color.from_hex(self._inactive_color).to_rgb()
-            thumb_rgb = (255, 255, 255)
+                track_color = self._inactive_color
+            thumb_fill = white
 
         track_rect = Rect(self.x, track_y, sw, sh)
         context.draw_rectangle(
             track_rect,
-            fill_color=Color.from_tuple(track_rgb),
+            fill_color=track_color,
             border_color=None,
             radius=sh / 2,
         )
@@ -270,7 +278,7 @@ class Switch(Component):
         thumb_rect = Rect(thumb_x, thumb_y, thumb, thumb)
         context.draw_rectangle(
             thumb_rect,
-            fill_color=Color.from_tuple(thumb_rgb),
+            fill_color=thumb_fill,
             border_color=None,
             radius=thumb / 2,
         )
@@ -278,8 +286,6 @@ class Switch(Component):
         inner_text = self._active_text if self._value else self._inactive_text
         if inner_text:
             font = Font(size=max(9, self._font_size - 4), weight=400)
-            text_rgb = (255, 255, 255)
-            text_color = Color.from_tuple(text_rgb)
             tw, th = (
                 context.measure_text(inner_text, font)
                 if hasattr(context, "measure_text")
@@ -293,18 +299,16 @@ class Switch(Component):
                 text_x = self.x + padding + thumb + (available_width - tw) / 2
             text_y = track_y + (sh - th) / 2
             text_rect = Rect(text_x, text_y, tw, th)
-            context.draw_text(inner_text, text_rect, font, text_color)
+            context.draw_text(inner_text, text_rect, font, white)
 
         if self._label:
             label_x = self.x + sw + DesignTokens.spacing.SPACING_2
             font = Font(size=self._font_size, weight=400)
 
             if not self.enabled:
-                text_color_hex = DesignTokens.colors.text_disabled
+                text_color = DesignTokens.colors.text_disabled
             else:
-                text_color_hex = DesignTokens.colors.text_regular
-            text_rgb = Color.from_hex(text_color_hex).to_rgb()
-            text_color = Color.from_tuple(text_rgb)
+                text_color = DesignTokens.colors.text_regular
 
             tw, th = (
                 context.measure_text(self._label, font)

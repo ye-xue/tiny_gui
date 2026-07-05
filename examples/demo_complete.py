@@ -14,7 +14,7 @@
 所有导航和操作变化实时输出到底部控制台。
 """
 
-from tiny_gui.core import Router
+from tiny_gui.core import Color, Router
 from tiny_gui.ui import (
     Window,
     Column,
@@ -46,9 +46,9 @@ from tiny_gui.ui import (
 from tiny_gui.ui.enums import MenuMode, ComponentType, ScrollbarMode
 
 
-_SUCCESS_COLOR = "#67C23A"
-_PRIMARY_COLOR = "#409EFF"
-_WARNING_COLOR = "#E6A23C"
+_SUCCESS_COLOR = Color.from_hex("#67C23A")
+_PRIMARY_COLOR = Color.from_hex("#409EFF")
+_WARNING_COLOR = Color.from_hex("#E6A23C")
 _DANGER_COLOR = "#F56C6C"
 _INFO_COLOR = "#909399"
 
@@ -64,7 +64,7 @@ def create_console():
         max_lines=500,
         selectable=True,
         scrollbar_mode=ScrollbarMode.THUMB_ONLY,
-        bg_color="#1E1E1E",
+        bg_color=Color.from_hex("#1E1E1E"),
         border_radius=4,
     )
 

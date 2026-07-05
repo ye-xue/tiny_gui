@@ -1,5 +1,6 @@
 """测试 Icon 图标组件"""
 
+from tiny_gui.core import Color
 from tiny_gui.ui import BoxConstraints
 from tiny_gui.ui.display.icon import Icon
 from tiny_gui.ui.display.svg import Svg
@@ -109,10 +110,10 @@ class TestIcon:
 
     def test_color_syncs_to_svg_widget(self):
         """测试颜色同步到 Svg 子组件"""
-        i = Icon(svg=_svg("M12 2z"), size=24, color="#ff0000")
-        assert i._get_svg_widget().color == "#ff0000"
-        i.color = "#00ff00"
-        assert i._get_svg_widget().color == "#00ff00"
+        i = Icon(svg=_svg("M12 2z"), size=24, color=Color.from_hex("#ff0000"))
+        assert i._get_svg_widget().color == Color.from_hex("#ff0000")
+        i.color = Color.from_hex("#00ff00")
+        assert i._get_svg_widget().color == Color.from_hex("#00ff00")
 
 
 class TestIconPropertyReactivity:
@@ -123,10 +124,10 @@ class TestIconPropertyReactivity:
         assert i.icon_size == 32
 
     def test_set_color(self):
-        i = Icon(color="#ff0000")
-        assert i.color == "#ff0000"
-        i.color = "#00ff00"
-        assert i.color == "#00ff00"
+        i = Icon(color=Color.from_hex("#ff0000"))
+        assert i.color == Color.from_hex("#ff0000")
+        i.color = Color.from_hex("#00ff00")
+        assert i.color == Color.from_hex("#00ff00")
 
     def test_default_color(self):
         i = Icon()
@@ -150,20 +151,20 @@ class TestIconPropertyReactivity:
 
 class TestIconCacheId:
     def test_cache_id_text_icon(self):
-        i = Icon(text="X", size=16, color="#333")
+        i = Icon(text="X", size=16, color=Color.from_hex("#333"))
         cid = i._cache_id()
         assert isinstance(cid, tuple)
         assert cid[0] == "bmp"
         assert cid[2] == 16
-        assert "#333" in str(cid)
+        assert Color.from_hex("#333") in cid
 
     def test_cache_id_svg_icon(self):
-        i = Icon(svg=_svg("M12 2z"), size=24, color="#1890ff")
+        i = Icon(svg=_svg("M12 2z"), size=24, color=Color.from_hex("#1890ff"))
         cid = i._cache_id()
         assert isinstance(cid, tuple)
         assert cid[0] == "bmp"
         assert cid[2] == 24
-        assert "#1890ff" in str(cid)
+        assert Color.from_hex("#1890ff") in cid
 
     def test_cache_id_different_size_different(self):
         i1 = Icon(svg=_svg("M12 2z"), size=16, color="#333")

@@ -5,6 +5,7 @@ Select 下拉选择组件（组合式架构）
 
 from typing import Any, Callable, List, Optional, Tuple, Union
 
+from ...core import Color
 from ...platform.cursor import CursorType
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
@@ -422,7 +423,7 @@ class Select(Component):
         placeholder: str = "请选择",
         on_change: Callable[[Any], None] = None,
         enabled: bool = True,
-        color: str = DesignTokens.colors.primary,
+        color: Color = DesignTokens.colors.primary,
         filterable: bool = False,
         font_size: int = DEFAULT_FONT_SIZE,
         item_height: int = DEFAULT_ITEM_HEIGHT,
@@ -517,11 +518,11 @@ class Select(Component):
         self.request_layout()
 
     @property
-    def color(self) -> str:
+    def color(self) -> Color:
         return self._color
 
     @color.setter
-    def color(self, val: str):
+    def color(self, val: Color):
         self._color = val
         self.request_repaint()
 

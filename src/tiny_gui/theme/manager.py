@@ -8,8 +8,9 @@
 - 自定义主题（Custom Theme）
 """
 
-from typing import Callable, Dict, List, Optional
+from typing import Callable, Dict, List, Optional, Union
 
+from ..core import Color
 from ..core.logger import logger
 from .tokens import ColorTokens
 
@@ -19,14 +20,15 @@ class Theme:
     主题类 - 封装一个完整的主题配置
 
     每个主题包含一套完整的设计令牌值。
+    colors 字典统一存储 Color 实例。
     """
 
     def __init__(self, name: str, is_dark: bool = False):
         self.name = name
         self.is_dark = is_dark
 
-        # 颜色映射（可以被覆盖）
-        self.colors: Dict[str, str] = {}
+        # 颜色映射（Color 实例，可以被覆盖）
+        self.colors: Dict[str, Color] = {}
 
         # 初始化默认颜色
         self._init_default_colors()
@@ -34,35 +36,35 @@ class Theme:
     def _init_default_colors(self):
         """初始化默认颜色（基于设计令牌）"""
         if self.is_dark:
-            # 深色主题颜色
+            # 深色主题颜色（Color.from_hex 内部缓存，相同十六进制返回同一实例）
             self.colors = {
-                "primary": "#409EFF",
-                "success": "#67C23A",
-                "warning": "#E6A23C",
-                "danger": "#F56C6C",
-                "info": "#909399",
+                "primary": Color.from_hex("#409EFF"),
+                "success": Color.from_hex("#67C23A"),
+                "warning": Color.from_hex("#E6A23C"),
+                "danger": Color.from_hex("#F56C6C"),
+                "info": Color.from_hex("#909399"),
                 # 文本色（深色主题需要调整）
-                "text_primary": "#E5EAF3",
-                "text_regular": "#CFD3DC",
-                "text_secondary": "#A3A6AD",
-                "text_placeholder": "#8D9095",
-                "text_disabled": "#5D5D5D",
-                "text_placeholder_disabled": "#4A4A4A",
+                "text_primary": Color.from_hex("#E5EAF3"),
+                "text_regular": Color.from_hex("#CFD3DC"),
+                "text_secondary": Color.from_hex("#A3A6AD"),
+                "text_placeholder": Color.from_hex("#8D9095"),
+                "text_disabled": Color.from_hex("#5D5D5D"),
+                "text_placeholder_disabled": Color.from_hex("#4A4A4A"),
                 # 背景色（深色主题）
-                "bg_white": "#141414",
-                "bg_page": "#0A0A0A",
-                "bg_overlay": "#1D1E1F",
-                "bg_disabled": "#1D1E1F",
+                "bg_white": Color.from_hex("#141414"),
+                "bg_page": Color.from_hex("#0A0A0A"),
+                "bg_overlay": Color.from_hex("#1D1E1F"),
+                "bg_disabled": Color.from_hex("#1D1E1F"),
                 # 边框色（深色主题）
-                "border_base": "#4C4D4F",
-                "border_light": "#414243",
-                "border_lighter": "#363637",
-                "border_disabled": "#414243",
+                "border_base": Color.from_hex("#4C4D4F"),
+                "border_light": Color.from_hex("#414243"),
+                "border_lighter": Color.from_hex("#363637"),
+                "border_disabled": Color.from_hex("#414243"),
                 # 遮罩色（深色主题）
-                "mask_disabled": "rgba(0, 0, 0, 0.5)",
+                "mask_disabled": Color.from_hex("rgba(0, 0, 0, 0.5)"),
             }
         else:
-            # 浅色主题颜色（使用设计令牌）
+            # 浅色主题颜色（使用设计令牌，已是 Color 实例）
             self.colors = {
                 "primary": ColorTokens.BLUE_500,
                 "success": ColorTokens.GREEN_500,
@@ -90,16 +92,19 @@ class Theme:
                 "mask_disabled": ColorTokens.MASK_DISABLED,
             }
 
-    def get_color(self, color_name: str) -> str:
-        """获取颜色值"""
+    def get_color(self, color_name: str) -> Color:
+        """获取颜色值（Color 实例）"""
         return self.colors.get(color_name, ColorTokens.TEXT_PRIMARY)
 
-    def set_color(self, color_name: str, color_value: str):
-        """设置颜色值（用于自定义主题）"""
-        self.colors[color_name] = color_value
+    def set_color(self, color_name: str, color_value: Union[str, Color, tuple, list]):
+        """设置颜色值（用于自定义主题）
 
-    def to_dict(self) -> Dict[str, str]:
-        """导出主题为字典"""
+        接受 Color / str / tuple，内部统一归一化为 Color 实例。
+        """
+        self.colors[color_name] = Color.from_hex(color_value)
+
+    def to_dict(self) -> Dict[str, Color]:
+        """导出主题为字典（Color 实例）"""
         return self.colors.copy()
 
 
@@ -179,7 +184,7 @@ class ThemeManager:
             raise RuntimeError("No theme is currently set")
         return self.current_theme
 
-    def get_color(self, color_name: str) -> str:
+    def get_color(self, color_name: str) -> Color:
         """
         获取当前主题的颜色值
 
@@ -187,11 +192,16 @@ class ThemeManager:
             color_name: 颜色名称
 
         Returns:
-            颜色值（十六进制字符串）
+            颜色值（Color 实例）
         """
         return self.current_theme.get_color(color_name)
 
-    def create_custom_theme(self, name: str, base_theme: str = "light", overrides: Dict[str, str] = None) -> Theme:
+    def create_custom_theme(
+        self,
+        name: str,
+        base_theme: str = "light",
+        overrides: Dict[str, Union[str, Color, tuple, list]] = None,
+    ) -> Theme:
         """
         创建自定义主题
 

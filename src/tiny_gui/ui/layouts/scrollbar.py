@@ -260,7 +260,7 @@ class Scrollbar(Component):
             thumb_y = 0
             self.thumb_rect = Rect(thumb_x, thumb_y, thumb_width, self.fixed_size)
 
-    def _get_thumb_color_hex(self) -> str:
+    def _get_thumb_color(self) -> Color:
         info_color = DesignTokens.colors.info
         if self.is_dragging:
             return DesignTokens.colors.get_darker_color(info_color)
@@ -269,7 +269,7 @@ class Scrollbar(Component):
         else:
             return info_color
 
-    def _get_track_color_hex(self) -> str:
+    def _get_track_color(self) -> Color:
         return DesignTokens.colors.info_bg
 
     def render(self, context: IGraphicsContext):
@@ -290,27 +290,33 @@ class Scrollbar(Component):
             return
 
         if self._should_show_track():
-            track_color_hex = self._get_track_color_hex()
-            track_rgb = Color.from_hex(track_color_hex).to_rgb()
+            track_color = self._get_track_color()
             if opacity < 1.0:
-                track_rgb = tuple(int(c * opacity + 255 * (1 - opacity)) for c in track_rgb)
+                # opacity 减小时向白色混合，模拟淡出效果
+                track_color = Color(
+                    int(track_color.r * opacity + 255 * (1 - opacity)),
+                    int(track_color.g * opacity + 255 * (1 - opacity)),
+                    int(track_color.b * opacity + 255 * (1 - opacity)),
+                )
 
             track_rect = Rect(self.x, self.y, self.width, self.height)
-            context.draw_rectangle(track_rect, fill_color=Color.from_tuple(track_rgb), border_color=None, radius=6)
+            context.draw_rectangle(track_rect, fill_color=track_color, border_color=None, radius=6)
 
-        thumb_color_hex = self._get_thumb_color_hex()
-        thumb_rgb = Color.from_hex(thumb_color_hex).to_rgb()
-
+        thumb_color = self._get_thumb_color()
         if opacity < 1.0:
-            bg_rgb = Color.from_hex(DesignTokens.colors.bg_white).to_rgb()
-            thumb_rgb = tuple(int(c * opacity + bg * (1 - opacity)) for c, bg in zip(thumb_rgb, bg_rgb))
+            # opacity 减小时向背景色混合，模拟淡出效果
+            bg = DesignTokens.colors.bg_white
+            thumb_color = Color(
+                int(thumb_color.r * opacity + bg.r * (1 - opacity)),
+                int(thumb_color.g * opacity + bg.g * (1 - opacity)),
+                int(thumb_color.b * opacity + bg.b * (1 - opacity)),
+            )
 
         thumb_abs_rect = Rect(
             self.x + self.thumb_rect.x, self.y + self.thumb_rect.y, self.thumb_rect.width, self.thumb_rect.height
         )
-
         context.draw_rectangle(
-            thumb_abs_rect, fill_color=Color.from_tuple(thumb_rgb), border_color=None, radius=self.fixed_size // 2
+            thumb_abs_rect, fill_color=thumb_color, border_color=None, radius=self.fixed_size // 2
         )
 
     def _hit_test_thumb(self, local_x: float, local_y: float) -> bool:

@@ -24,16 +24,27 @@ from ..enums import ComponentType, ScrollbarMode, ScrollDirection
 class ConsoleLine:
     """控制台中的一行内容"""
 
+    # type → 主题色映射（type 派生时的回退源），值已为 Color 实例
+    _TYPE_COLOR_MAP = {
+        ComponentType.DEFAULT: DesignTokens.colors.text_regular,
+        ComponentType.PRIMARY: DesignTokens.colors.primary,
+        ComponentType.SUCCESS: DesignTokens.colors.success,
+        ComponentType.WARNING: DesignTokens.colors.warning,
+        ComponentType.DANGER: DesignTokens.colors.danger,
+        ComponentType.INFO: DesignTokens.colors.info,
+    }
+
     def __init__(
         self,
         text: str,
         type: Optional[ComponentType] = None,
-        color: Optional[str] = None,
+        color: Optional[Color] = None,
         bold: bool = False,
         font_size: int = DesignTokens.typography.FONT_SIZE_SM,
     ):
         self.text = text
         self.type = type
+        # color 为 Color 实例（None 表示按 type 派生）
         self.color = color
         self.bold = bold
         self.font_size = font_size
@@ -43,20 +54,19 @@ class ConsoleLine:
         return str(self.text) if self.text else ""
 
     @property
-    def effective_color_hex(self) -> str:
-        if self.color:
+    def effective_color(self) -> Color:
+        """最终生效的颜色：用户 color 优先于 type 派生值，回退到 text_regular"""
+        if self.color is not None:
             return self.color
-        if self.type:
-            color_map = {
-                ComponentType.DEFAULT: DesignTokens.colors.text_regular,
-                ComponentType.PRIMARY: DesignTokens.colors.primary,
-                ComponentType.SUCCESS: DesignTokens.colors.success,
-                ComponentType.WARNING: DesignTokens.colors.warning,
-                ComponentType.DANGER: DesignTokens.colors.danger,
-                ComponentType.INFO: DesignTokens.colors.info,
-            }
-            return color_map.get(self.type, DesignTokens.colors.text_regular)
+        if self.type is not None:
+            return self._TYPE_COLOR_MAP.get(self.type, DesignTokens.colors.text_regular)
         return DesignTokens.colors.text_regular
+
+    # 向后兼容：保留 effective_color_hex 名称（部分测试/外部代码可能引用）
+    @property
+    def effective_color_hex(self) -> Color:
+        """已废弃别名，返回 Color 实例（不再是 hex 字符串）"""
+        return self.effective_color
 
     @property
     def effective_font(self) -> Font:
@@ -115,7 +125,7 @@ class Console(Component):
         font_size: int = DesignTokens.typography.FONT_SIZE_SM,
         selectable: bool = True,
         scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
-        bg_color: str = DesignTokens.colors.bg_overlay,
+        bg_color: Color = DesignTokens.colors.bg_overlay,
         border_radius: float = 0.0,
         key=None,
     ):
@@ -221,7 +231,7 @@ class Console(Component):
         self._selectable = value
 
     @property
-    def bg_color(self):
+    def bg_color(self) -> Color:
         return self._bg_color
 
     @bg_color.setter
@@ -242,7 +252,7 @@ class Console(Component):
         self,
         text: str = "",
         type: Union[ComponentType, str] = None,
-        color: str = None,
+        color: Optional[Color] = None,
         bold: bool = False,
         font_size: int = None,
     ):
@@ -724,11 +734,10 @@ class Console(Component):
 
         # 绘制带圆角的背景（覆盖全宽，包括滚动条区域）
         if self.border_radius > 0:
-            bg_rgb = Color.from_hex(self.bg_color).to_rgb()
             bg_rect = Rect(abs_x, abs_y, viewport_w, viewport_h)
             context.draw_rectangle(
                 bg_rect,
-                fill_color=Color.from_tuple(bg_rgb),
+                fill_color=self.bg_color,
                 border_color=None,
                 radius=self.border_radius,
             )
@@ -748,8 +757,8 @@ class Console(Component):
             if not text:
                 continue
             font = wl.line.effective_font
-            color_rgb = Color.from_hex(wl.line.effective_color_hex).to_rgb()
-            color_obj = Color.from_tuple(color_rgb)
+            # effective_color 现在直接返回 Color 实例
+            color_obj = wl.line.effective_color
             text_rect = Rect(abs_x + wl.x, abs_y + wl.y, content_w - wl.x, wl.height)
             context.draw_text(text, text_rect, font, color_obj)
 
@@ -766,13 +775,7 @@ class Console(Component):
         if start >= len(flat_text) or end <= 0:
             return
 
-        sel_color_rgb = Color.from_hex(DesignTokens.colors.selection_bg).to_rgb()
-        sel_color = Color(
-            sel_color_rgb[0],
-            sel_color_rgb[1],
-            sel_color_rgb[2],
-            DesignTokens.colors.selection_bg_alpha,
-        )
+        sel_color = DesignTokens.colors.selection_bg.with_alpha(DesignTokens.colors.selection_bg_alpha)
 
         for wl in self._layout_lines:
             text = wl.segment_text

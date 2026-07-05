@@ -310,11 +310,11 @@ class Carousel(Component):
             is_hovered = i == self._hovered_indicator
 
             if is_active:
-                dot_color = Color.from_hex(DesignTokens.colors.white)
+                dot_color = DesignTokens.colors.white
                 dot_size = dot_size_active
             else:
                 alpha = 200 if is_hovered else 120
-                dot_color = Color.from_hex(DesignTokens.colors.white).with_alpha(alpha)
+                dot_color = DesignTokens.colors.white.with_alpha(alpha)
                 dot_size = dot_size_inactive
 
             cx = start_x + i * (dot_size_active + gap) + dot_size_active / 2

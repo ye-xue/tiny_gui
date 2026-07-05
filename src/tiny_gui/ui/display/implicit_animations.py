@@ -326,7 +326,7 @@ class AnimatedContainer(_ImplicitAnimationBase):
         self,
         width: float = 100,
         height: float = 100,
-        color: Tuple[int, int, int] = (200, 200, 200),
+        color: Color = Color(200, 200, 200),
         duration: float = 0.3,
         curve=None,
         child: Component = None,
@@ -336,7 +336,7 @@ class AnimatedContainer(_ImplicitAnimationBase):
         Args:
             width: 目标宽度
             height: 目标高度
-            color: 目标颜色（RGB 元组）
+            color: 目标颜色，接受 Color / str / tuple
             duration: 动画持续时间（秒）
             curve: 缓动曲线（None 使用 ease_out）
             child: 子组件
@@ -398,19 +398,20 @@ class AnimatedContainer(_ImplicitAnimationBase):
         self._start_animation()
 
     @property
-    def color(self) -> Tuple[int, int, int]:
+    def color(self) -> Color:
         return self._target_color
 
     @color.setter
-    def color(self, value: Tuple[int, int, int]):
+    def color(self, value: Color):
         if not hasattr(self, "_color_anim"):
             self._target_color = value
             return
-        if value == self._target_color:
+        new_color = value
+        if new_color == self._target_color:
             return
         current = self._color_anim.value
-        self._target_color = value
-        self._color_anim = ColorTween(current, value).animate(self._curved)
+        self._target_color = new_color
+        self._color_anim = ColorTween(current, new_color).animate(self._curved)
         self._color_anim.add_listener(self._on_animation_changed)
         self._start_animation()
 
@@ -441,10 +442,11 @@ class AnimatedContainer(_ImplicitAnimationBase):
         self._layout_flag = False
 
     def render(self, ctx: IGraphicsContext, bg_rect: Rect = None):
-        color_hex = self._color_anim.value
+        # _color_anim.value 现在直接返回 Color 实例
+        color = self._color_anim.value
         w = self._width_anim.value
         h = self._height_anim.value
-        ctx.draw_rectangle(Rect(self.x, self.y, w, h), fill_color=Color.from_hex(color_hex))
+        ctx.draw_rectangle(Rect(self.x, self.y, w, h), fill_color=color)
         if self._child:
             self._child.render(ctx)
 

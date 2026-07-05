@@ -2,6 +2,7 @@
 
 import pytest
 
+from tiny_gui.core import Color
 from tiny_gui.theme.manager import Theme, ThemeManager
 
 
@@ -21,7 +22,7 @@ class TestTheme:
     def test_get_color(self):
         theme = Theme("light")
         color = theme.get_color("primary")
-        assert color == "#409EFF"
+        assert color == Color.from_hex("#409EFF")
 
     def test_get_color_nonexistent(self):
         theme = Theme("light")
@@ -31,19 +32,19 @@ class TestTheme:
     def test_set_color(self):
         theme = Theme("light")
         theme.set_color("primary", "#FF0000")
-        assert theme.get_color("primary") == "#FF0000"
+        assert theme.get_color("primary") == Color.from_hex("#FF0000")
 
     def test_set_custom_color(self):
         theme = Theme("light")
         theme.set_color("custom_color", "#123456")
-        assert theme.get_color("custom_color") == "#123456"
+        assert theme.get_color("custom_color") == Color.from_hex("#123456")
 
     def test_to_dict(self):
         theme = Theme("light")
         d = theme.to_dict()
         assert isinstance(d, dict)
         assert len(d) > 0
-        assert d["primary"] == "#409EFF"
+        assert d["primary"] == Color.from_hex("#409EFF")
 
     def test_dark_theme_colors_different(self):
         light = Theme("light")
@@ -53,11 +54,11 @@ class TestTheme:
 
     def test_light_theme_values(self):
         theme = Theme("light")
-        assert theme.get_color("primary") == "#409EFF"
-        assert theme.get_color("success") == "#67C23A"
-        assert theme.get_color("warning") == "#E6A23C"
-        assert theme.get_color("danger") == "#F56C6C"
-        assert theme.get_color("info") == "#909399"
+        assert theme.get_color("primary") == Color.from_hex("#409EFF")
+        assert theme.get_color("success") == Color.from_hex("#67C23A")
+        assert theme.get_color("warning") == Color.from_hex("#E6A23C")
+        assert theme.get_color("danger") == Color.from_hex("#F56C6C")
+        assert theme.get_color("info") == Color.from_hex("#909399")
 
 
 class TestThemeManager:
@@ -104,7 +105,7 @@ class TestThemeManager:
     def test_get_color(self):
         tm = ThemeManager()
         color = tm.get_color("primary")
-        assert color == "#409EFF"
+        assert color == Color.from_hex("#409EFF")
 
     def test_get_color_after_theme_switch(self):
         tm = ThemeManager()
@@ -130,8 +131,8 @@ class TestThemeManager:
     def test_create_custom_theme_with_overrides(self):
         tm = ThemeManager()
         custom = tm.create_custom_theme("red_theme", base_theme="light", overrides={"primary": "#FF0000"})
-        assert custom.get_color("primary") == "#FF0000"
-        assert custom.get_color("success") == "#67C23A"
+        assert custom.get_color("primary") == Color.from_hex("#FF0000")
+        assert custom.get_color("success") == Color.from_hex("#67C23A")
 
     def test_theme_change_listener(self):
         tm = ThemeManager()

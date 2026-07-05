@@ -336,11 +336,11 @@ class VirtualTableEditMixin:
             return
 
         # 编辑框背景
-        edit_bg = self._theme_color(DesignTokens.colors.bg_white)
+        edit_bg = DesignTokens.colors.bg_white
         context.draw_rectangle(Rect(cx, row_y, col_width, row_height), fill_color=edit_bg)
 
         # 编辑框边框（蓝色聚焦）
-        border_color = self._theme_color(DesignTokens.colors.primary)
+        border_color = DesignTokens.colors.primary
         context.draw_rectangle(
             Rect(cx, row_y, col_width, row_height), fill_color=None, border_color=border_color, border_width=2
         )
@@ -372,7 +372,7 @@ class VirtualTableEditMixin:
         # 校验错误提示
         if self._edit_error:
             error_font = Font(size=10)
-            error_color = self._theme_color(DesignTokens.colors.danger)
+            error_color = DesignTokens.colors.danger
             error_rect = Rect(cx + 2, row_y + row_height - 12, col_width - 4, 10)
             context.draw_text(self._edit_error, error_rect, error_font, error_color)
 

@@ -73,7 +73,7 @@ class Badge(Component):
         dot: bool = False,
         hidden: bool = False,
         child: Component = None,
-        color: str = DesignTokens.colors.danger,
+        color: Color = DesignTokens.colors.danger,
         font_size: int = DEFAULT_FONT_SIZE,
         **kwargs,
     ):
@@ -84,7 +84,7 @@ class Badge(Component):
             dot: 是否显示为小红点模式
             hidden: 是否隐藏徽标
             child: 子组件
-            color: 徽标颜色
+            color: 徽标颜色，接受 Color / str / tuple
             font_size: 字体大小
         """
         super().__init__(**kwargs)
@@ -102,11 +102,11 @@ class Badge(Component):
             self._children.append(self._child)
 
     @property
-    def color(self) -> str:
+    def color(self) -> Color:
         return self._color
 
     @color.setter
-    def color(self, val: str):
+    def color(self, val):
         self._color = val
         self.request_repaint()
 
@@ -120,8 +120,8 @@ class Badge(Component):
         self.request_repaint()
 
     @property
-    def effective_color(self) -> str:
-        return self._color
+    def effective_color(self) -> Color:
+        return self._color if self._color is not None else DesignTokens.colors.danger
 
     def _get_display_text(self) -> str:
         if self._dot:
@@ -160,8 +160,7 @@ class Badge(Component):
             self._render_badge(context)
 
     def _render_badge(self, context: IGraphicsContext):
-        badge_rgb = Color.from_hex(self.effective_color).to_rgb()
-        badge_color = Color.from_tuple(badge_rgb)
+        badge_color = self.effective_color
 
         if self._dot:
             dot_size = 8
@@ -195,7 +194,7 @@ class Badge(Component):
                 border_color=None,
             )
 
-            text_color = Color.from_hex(DesignTokens.colors.white)
+            text_color = DesignTokens.colors.white
             text_rect = Rect(cx + (badge_w - tw) / 2, cy + (badge_h - th) / 2, tw, th)
             context.draw_text(text, text_rect, font, text_color)
 

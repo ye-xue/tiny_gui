@@ -360,12 +360,17 @@ class Container(Component):
         self.width, self.height = constraints.constrain(container_width, container_height)
         return (self.width, self.height)
 
-    def _resolve_color(self, color_str):
-        """将颜色字符串解析为 RGB 元组"""
+    def _resolve_color(self, color) -> Color:
+        """将颜色值归一化为 Color 实例。
 
-        if isinstance(color_str, str):
-            return Color.from_hex(color_str).to_rgb()
-        return color_str
+        接受 Color / str / tuple，统一通过 Color.from_hex 处理：
+        - Color 输入直接返回（from_hex 对 Color 是 passthrough）
+        - str/tuple 输入解析为 Color（命中全局解析缓存）
+        这样渲染层始终拿到 Color 实例，消除 to_rgb/from_tuple 往返转换。
+        """
+        if isinstance(color, Color):
+            return color
+        return Color.from_hex(color)
 
     def render(self, context: IGraphicsContext):
         render_x = self.x + self.margin_left
@@ -380,10 +385,8 @@ class Container(Component):
             if isinstance(self._gradient, LinearGradient):
                 colors = self._gradient.colors
                 if len(colors) >= 2:
-                    start_rgb = self._resolve_color(colors[0])
-                    end_rgb = self._resolve_color(colors[-1])
-                    start_color = Color.from_tuple(start_rgb)
-                    end_color = Color.from_tuple(end_rgb)
+                    start_color = self._resolve_color(colors[0])
+                    end_color = self._resolve_color(colors[-1])
                     context.draw_gradient_rect(
                         rect,
                         start_color=start_color,
@@ -393,10 +396,8 @@ class Container(Component):
                     )
             elif isinstance(self._gradient, RadialGradient):
                 if self._gradient.center_color and self._gradient.outer_color:
-                    center_rgb = self._resolve_color(self._gradient.center_color)
-                    outer_rgb = self._resolve_color(self._gradient.outer_color)
-                    center_color = Color.from_tuple(center_rgb)
-                    outer_color = Color.from_tuple(outer_rgb)
+                    center_color = self._resolve_color(self._gradient.center_color)
+                    outer_color = self._resolve_color(self._gradient.outer_color)
                     context.draw_radial_gradient(
                         rect,
                         center_color=center_color,
@@ -405,15 +406,11 @@ class Container(Component):
                         center_y_ratio=self._gradient.center_y_ratio,
                     )
         elif self.bg_color:
-            bg_rgb = self._resolve_color(self.bg_color)
-            fill_color = Color.from_tuple(bg_rgb)
-
+            fill_color = self._resolve_color(self.bg_color)
             context.draw_rectangle(rect, fill_color=fill_color, border_color=None, radius=self.border_radius)
 
         if self.border_width > 0 and self.border_color:
-            border_rgb = self._resolve_color(self.border_color)
-            border_col = Color.from_tuple(border_rgb)
-
+            border_col = self._resolve_color(self.border_color)
             context.draw_rectangle(
                 rect,
                 fill_color=None,

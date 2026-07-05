@@ -285,11 +285,12 @@ class Pagination(Component):
 
     def _render_total(self, context: IGraphicsContext):
         font = Font(size=self._font_size, weight=400)
-        text_rgb = Color.from_hex(DesignTokens.colors.text_regular).to_rgb()
+        # ✅ DesignTokens.colors.X 已是 Color 实例，直接使用
+        text_color = DesignTokens.colors.text_regular
         text = f"共 {self._total} 条"
         tw = self._measure_text_width(text, self._font_size)
         text_rect = Rect(self.x, self.y + 4, tw, self._font_size)
-        context.draw_text(text, text_rect, font, Color.from_tuple(text_rgb))
+        context.draw_text(text, text_rect, font, text_color)
 
     def _measure_text(self, text: str, font_size: int, font_weight: int = 400) -> Tuple[float, float]:
         """使用平台渲染器精确测量文本宽高，返回 (width, height)"""
@@ -326,6 +327,14 @@ class Pagination(Component):
         font = Font(size=self._font_size, weight=400)
         active_font = Font(size=self._font_size, weight=700)
 
+        # ✅ DesignTokens.colors.X 已是 Color 实例，渲染层直接使用
+        primary_color = DesignTokens.colors.primary
+        white_color = DesignTokens.colors.white
+        transparent = Color(0, 0, 0, 0)
+        border_default = DesignTokens.colors.border_lighter
+        text_primary_tok = DesignTokens.colors.text_primary
+        text_secondary_tok = DesignTokens.colors.text_secondary
+
         for i, (key, rx, ry, rw, rh) in enumerate(rects):
             rx_abs = abs_x + offset_x + rx
             ry_abs = abs_y + ry
@@ -336,26 +345,20 @@ class Pagination(Component):
             )
 
             if is_active:
-                bg_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
-                bg_color = Color.from_tuple(bg_rgb)
-                text_color = Color.from_hex(DesignTokens.colors.white)
+                bg_color = primary_color
+                text_color = white_color
                 btn_font = active_font
             elif is_hovered and not is_disabled:
-                bg_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
-                bg_color = Color.from_rgba(bg_rgb[0], bg_rgb[1], bg_rgb[2], 60)
-                border_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
-                text_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
-                text_color = Color.from_tuple(text_rgb)
+                bg_color = primary_color.with_alpha(60)
+                text_color = primary_color
                 btn_font = font
             elif is_disabled:
-                bg_color = Color.from_rgba(0, 0, 0, 0)
-                text_rgb = Color.from_hex(DesignTokens.colors.text_secondary).to_rgb()
-                text_color = Color.from_tuple(text_rgb)
+                bg_color = transparent
+                text_color = text_secondary_tok
                 btn_font = font
             else:
-                bg_color = Color.from_rgba(0, 0, 0, 0)
-                text_rgb = Color.from_hex(DesignTokens.colors.text_primary).to_rgb()
-                text_color = Color.from_tuple(text_rgb)
+                bg_color = transparent
+                text_color = text_primary_tok
                 btn_font = font
 
             btn_rect = Rect(rx_abs, ry_abs, rw, rh)
@@ -365,11 +368,10 @@ class Pagination(Component):
                 border_color = None
                 border_width = 1
             elif is_hovered and not is_disabled:
-                border_color = Color.from_tuple(border_rgb)
+                border_color = primary_color
                 border_width = 1
             else:
-                border_rgb_def = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
-                border_color = Color.from_tuple(border_rgb_def)
+                border_color = border_default
                 border_width = 1
 
             context.draw_rectangle(

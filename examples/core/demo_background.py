@@ -19,6 +19,7 @@ import time
 import random
 import math
 from tiny_gui import create_signal, create_computed, run_in_background, BackgroundTask, TaskPriority
+from tiny_gui.core import Color
 from tiny_gui.ui import (
     Window,
     Column,
@@ -303,7 +304,7 @@ def create_demo_window():
                         cross_axis_align="center",
                     ),
                     SizedBox(height=4),
-                    Progress(value=progress2, color="#409EFF"),
+                    Progress(value=progress2, color=Color.from_hex("#409EFF")),
                     SizedBox(height=12),
                     Row(
                         spacing=12,
@@ -445,7 +446,7 @@ def create_demo_window():
                                 cross_axis_align="center",
                             ),
                             SizedBox(height=4),
-                            Progress(value=cpu_progress, color="#E6A23C"),
+                            Progress(value=cpu_progress, color=Color.from_hex("#E6A23C")),
                             SizedBox(height=8),
                             Text(text=cpu_result, font_size=12),
                             SizedBox(height=10),
@@ -482,7 +483,7 @@ def create_demo_window():
                                         children=[
                                             Text(text="Spinner", font_size=10),
                                             SizedBox(height=4),
-                                            SizedBox(width=24, height=24, child=Spinner(color="#409EFF")),
+                                            SizedBox(width=24, height=24, child=Spinner(color=Color.from_hex("#409EFF"))),
                                         ],
                                         spacing=0,
                                         cross_axis_align="center",
@@ -491,7 +492,7 @@ def create_demo_window():
                                         children=[
                                             Text(text="Simple", font_size=10),
                                             SizedBox(height=4),
-                                            SizedBox(width=24, height=24, child=SimpleLoading(color="#67C23A")),
+                                            SizedBox(width=24, height=24, child=SimpleLoading(color=Color.from_hex("#67C23A"))),
                                         ],
                                         spacing=0,
                                         cross_axis_align="center",
@@ -500,7 +501,7 @@ def create_demo_window():
                                         children=[
                                             Text(text="Dot", font_size=10),
                                             SizedBox(height=4),
-                                            SizedBox(width=48, height=16, child=DotLoading(color="#E6A23C")),
+                                            SizedBox(width=48, height=16, child=DotLoading(color=Color.from_hex("#E6A23C"))),
                                         ],
                                         spacing=0,
                                         cross_axis_align="center",

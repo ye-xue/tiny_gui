@@ -201,7 +201,7 @@ class NewImplicitDemo(Column):
             child=AnimatedContainer(
                 width=60,
                 height=30,
-                color=(64, 158, 255),
+                color=Color(64, 158, 255),
                 duration=0.5,
             ),
         )
@@ -213,7 +213,7 @@ class NewImplicitDemo(Column):
             child=AnimatedContainer(
                 width=120,
                 height=30,
-                color=(103, 194, 58),
+                color=Color(103, 194, 58),
                 duration=0.5,
             ),
         )
@@ -225,7 +225,7 @@ class NewImplicitDemo(Column):
             child=AnimatedContainer(
                 width=60,
                 height=60,
-                color=(230, 162, 60),
+                color=Color(230, 162, 60),
                 duration=0.5,
             ),
         )

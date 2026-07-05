@@ -69,8 +69,8 @@ class Avatar(Component):
         self,
         text: str = "",
         src: Union[str, bytes] = None,
-        color: str = None,
-        text_color: str = None,
+        color: Optional[Color] = None,
+        text_color: Optional[Color] = None,
         circle: bool = True,
         size: int = DEFAULT_SIZE,
         font_size: int = None,
@@ -80,8 +80,8 @@ class Avatar(Component):
         Args:
             text: 显示的文字（取首字作为头像内容）
             src: 图片路径或字节流（None 表示使用文字模式）
-            color: 背景颜色（None 时使用主题主色）
-            text_color: 文字颜色（None 时使用白色）
+            color: 背景颜色（None 时使用主题主色），接受 Color / str / tuple
+            text_color: 文字颜色（None 时使用白色），接受 Color / str / tuple
             circle: 是否为圆形
             size: 头像尺寸
             font_size: 字体大小（None 时使用默认 FONT_SIZE_BASE）
@@ -106,32 +106,32 @@ class Avatar(Component):
         self.request_repaint()
 
     @property
-    def color(self) -> Optional[str]:
+    def color(self) -> Optional[Color]:
         return self._color
 
     @color.setter
-    def color(self, value: Optional[str]):
+    def color(self, value):
         self._color = value
         self.request_repaint()
 
     @property
-    def effective_color(self) -> str:
+    def effective_color(self) -> Color:
         """最终生效的背景色（用户值优先于默认主色）。"""
         if self._color is not None:
             return self._color
         return self.DEFAULT_COLOR
 
     @property
-    def text_color(self) -> Optional[str]:
+    def text_color(self) -> Optional[Color]:
         return self._text_color
 
     @text_color.setter
-    def text_color(self, value: Optional[str]):
+    def text_color(self, value):
         self._text_color = value
         self.request_repaint()
 
     @property
-    def effective_text_color(self) -> str:
+    def effective_text_color(self) -> Color:
         """最终生效的文字色（用户值优先于默认白色）。"""
         if self._text_color is not None:
             return self._text_color
@@ -188,7 +188,7 @@ class Avatar(Component):
             avatar_rect = Rect(self.x, self.y, s, s)
             context.draw_rectangle(
                 avatar_rect,
-                fill_color=Color.from_hex(self.effective_color),
+                fill_color=self.effective_color,
                 border_color=None,
                 radius=radius,
             )
@@ -197,7 +197,7 @@ class Avatar(Component):
                 display_char = self._text[0] if self._text else ""
                 font_size = self.effective_font_size
                 font = Font(size=font_size, weight=700)
-                text_color = Color.from_hex(self.effective_text_color)
+                text_color = self.effective_text_color
 
                 tw, th = (
                     context.measure_text(display_char, font)

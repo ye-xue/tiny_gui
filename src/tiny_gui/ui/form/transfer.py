@@ -370,19 +370,16 @@ class Transfer(Component):
         panel_w_size = (self.width - 44) / 2
         panel_list_h = self.height - header_h
 
-        bg_rgb = Color.from_hex(
-            DesignTokens.colors.bg_page if not self.enabled else DesignTokens.colors.bg_white
-        ).to_rgb()
-        border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
-        header_bg_rgb = Color.from_hex(
-            DesignTokens.colors.bg_page if not self.enabled else DesignTokens.colors.bg_page
-        ).to_rgb()
+        # ✅ DesignTokens.colors.X 已是 Color 实例，直接使用
+        bg_color = DesignTokens.colors.bg_page if not self.enabled else DesignTokens.colors.bg_white
+        border_color = DesignTokens.colors.border_lighter
+        header_bg_color = DesignTokens.colors.bg_page
 
         panel_rect = Rect(px, self.y, panel_w_size, self.height)
         context.draw_rectangle(
             panel_rect,
-            fill_color=Color.from_tuple(bg_rgb),
-            border_color=Color.from_tuple(border_rgb),
+            fill_color=bg_color,
+            border_color=border_color,
             border_width=1,
             radius=DesignTokens.border_radius.RADIUS_SM,
         )
@@ -390,16 +387,16 @@ class Transfer(Component):
         header_rect = Rect(px, self.y, panel_w_size, header_h)
         context.draw_rectangle(
             header_rect,
-            fill_color=Color.from_tuple(header_bg_rgb),
+            fill_color=header_bg_color,
             border_color=None,
             radius=0,
         )
 
         font_header = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=600)
-        title_rgb = Color.from_hex(DesignTokens.colors.text_primary).to_rgb()
+        title_color = DesignTokens.colors.text_primary
         header_text = f"{title} ({len(checked)}/{len(items)})"
         title_rect = Rect(px + 12, self.y + 8, panel_w_size - 24, DesignTokens.typography.FONT_SIZE_SM)
-        context.draw_text(header_text, title_rect, font_header, Color.from_tuple(title_rgb))
+        context.draw_text(header_text, title_rect, font_header, title_color)
 
         context.save_clip()
         list_clip_x = px + 1
@@ -414,9 +411,10 @@ class Transfer(Component):
         last_visible = min(len(items), last_visible)
 
         font_item = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=400)
-        primary_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
-        text_rgb = Color.from_hex(DesignTokens.colors.text_regular).to_rgb()
-        disabled_rgb = Color.from_hex(DesignTokens.colors.text_secondary).to_rgb()
+        primary_color = DesignTokens.colors.primary
+        text_color = DesignTokens.colors.text_regular
+        disabled_color = DesignTokens.colors.text_secondary
+        sel_bg_color = primary_color.with_alpha(15)
 
         for i in range(first_visible, last_visible):
             item = items[i]
@@ -424,9 +422,7 @@ class Transfer(Component):
 
             if item.key in checked:
                 sel_rect = Rect(px, item_y, panel_w_size, item_h)
-                context.draw_rectangle(
-                    sel_rect, fill_color=Color.from_rgba(primary_rgb[0], primary_rgb[1], primary_rgb[2], 15)
-                )
+                context.draw_rectangle(sel_rect, fill_color=sel_bg_color)
 
             check_size = 14
             check_x = px + 10
@@ -434,11 +430,11 @@ class Transfer(Component):
 
             if item.key in checked:
                 check_rect = Rect(check_x, check_y, check_size, check_size)
-                context.draw_rectangle(check_rect, fill_color=Color.from_tuple(primary_rgb), radius=2)
+                context.draw_rectangle(check_rect, fill_color=primary_color, radius=2)
                 s = 3
                 cx = check_x + check_size / 2
                 cy = check_y + check_size / 2
-                check_color = Color.from_hex(DesignTokens.colors.white)
+                check_color = DesignTokens.colors.white
                 context.draw_line(cx - s, cy, cx - 1, cy + s, check_color, 1.5)
                 context.draw_line(cx - 1, cy + s, cx + s, cy - s, check_color, 1.5)
             else:
@@ -446,12 +442,12 @@ class Transfer(Component):
                 context.draw_rectangle(
                     check_rect,
                     fill_color=None,
-                    border_color=Color.from_tuple(border_rgb),
+                    border_color=border_color,
                     border_width=1,
                     radius=2,
                 )
 
-            item_color = Color.from_tuple(disabled_rgb if item.disabled else text_rgb)
+            item_color = disabled_color if item.disabled else text_color
             label_rect = Rect(
                 px + 30,
                 item_y + (item_h - DesignTokens.typography.FONT_SIZE_SM) / 2,
@@ -493,25 +489,22 @@ class Transfer(Component):
         thumb_ratio = scroll_offset / max_scroll if max_scroll > 0 else 0
         thumb_y = sb_y + (sb_h - thumb_h) * thumb_ratio
 
-        track_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
+        # ✅ DesignTokens.colors.X 已是 Color 实例，用 with_alpha 生成半透明色
+        track_color = DesignTokens.colors.border_lighter.with_alpha(40)
         track_rect = Rect(sb_x + (scrollbar_w - 2) / 2, sb_y, 2, sb_h)
-        context.draw_rectangle(
-            track_rect, fill_color=Color.from_rgba(track_rgb[0], track_rgb[1], track_rgb[2], 40), radius=1
-        )
+        context.draw_rectangle(track_rect, fill_color=track_color, radius=1)
 
-        thumb_rgb = Color.from_hex(DesignTokens.colors.text_secondary).to_rgb()
+        thumb_color = DesignTokens.colors.text_secondary.with_alpha(120)
         thumb_rect = Rect(sb_x, thumb_y, scrollbar_w, thumb_h)
-        context.draw_rectangle(
-            thumb_rect, fill_color=Color.from_rgba(thumb_rgb[0], thumb_rgb[1], thumb_rgb[2], 120), radius=3
-        )
+        context.draw_rectangle(thumb_rect, fill_color=thumb_color, radius=3)
 
     def _render_buttons(self, context: IGraphicsContext, panel_w: float):
         btn_w = 28
         btn_h = 28
 
-        primary_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
-        Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
-        disabled_bg_rgb = Color.from_hex(DesignTokens.colors.bg_page).to_rgb()
+        # ✅ DesignTokens.colors.X 已是 Color 实例，直接使用
+        primary_color = DesignTokens.colors.primary
+        disabled_bg_color = DesignTokens.colors.bg_page
 
         has_left = len(self._left_checked) > 0 and self.enabled
         has_right = len(self._right_checked) > 0 and self.enabled
@@ -528,10 +521,10 @@ class Transfer(Component):
             bx = gap_center_x - btn_w / 2
 
             if active:
-                bg_color = Color.from_tuple(primary_rgb)
+                bg_color = primary_color
                 icon_color = DesignTokens.colors.bg_white
             else:
-                bg_color = Color.from_tuple(disabled_bg_rgb)
+                bg_color = disabled_bg_color
                 icon_color = DesignTokens.colors.text_secondary
 
             btn_rect = Rect(bx, by, btn_w, btn_h)

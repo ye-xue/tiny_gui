@@ -5,6 +5,7 @@ Badge 徽标组件完整功能演示
 展示数字徽标、小红点、自定义颜色等效果
 """
 
+from tiny_gui.core import Color
 from tiny_gui.ui import Window, Column, Row, Text, Badge, Button, SizedBox, Divider, ListView
 
 
@@ -73,11 +74,11 @@ def create_demo_window():
             SizedBox(height=15),
             Row(
                 children=[
-                    Badge(value=5, color="#409EFF", child=Button(text="蓝色", type="primary", plain=True)),
+                    Badge(value=5, color=Color.from_hex("#409EFF"), child=Button(text="蓝色", type="primary", plain=True)),
                     SizedBox(width=30),
-                    Badge(value=5, color="#67C23A", child=Button(text="绿色", type="success", plain=True)),
+                    Badge(value=5, color=Color.from_hex("#67C23A"), child=Button(text="绿色", type="success", plain=True)),
                     SizedBox(width=30),
-                    Badge(value=5, color="#E6A23C", child=Button(text="橙色", type="warning", plain=True)),
+                    Badge(value=5, color=Color.from_hex("#E6A23C"), child=Button(text="橙色", type="warning", plain=True)),
                 ]
             ),
             SizedBox(height=30),

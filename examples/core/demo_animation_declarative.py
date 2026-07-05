@@ -99,7 +99,7 @@ class ImplicitAnimDemo(Column):
         self._anim_container = AnimatedContainer(
             width=100,
             height=40,
-            color=(64, 158, 255),
+            color=Color(64, 158, 255),
             duration=0.5,
             child=Text("Container", font_size=10, bold=True),
         )
@@ -119,11 +119,11 @@ class ImplicitAnimDemo(Column):
         if self._anim_container.width < 120:
             self._anim_container.width = 200
             self._anim_container.height = 60
-            self._anim_container.color = (230, 162, 60)
+            self._anim_container.color = Color(230, 162, 60)
         else:
             self._anim_container.width = 100
             self._anim_container.height = 40
-            self._anim_container.color = (64, 158, 255)
+            self._anim_container.color = Color(64, 158, 255)
 
     def get_preferred_size(self):
         return (450, 220)

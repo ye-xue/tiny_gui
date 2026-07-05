@@ -497,20 +497,20 @@ class Menu(Component):
             self._render_vertical(context)
 
     def _render_horizontal(self, context: IGraphicsContext):
-        bg_rgb = Color.from_hex(DesignTokens.colors.bg_white).to_rgb()
-        border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
-        primary_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
-        sel_rgb = Color.from_hex(DesignTokens.colors.selection_bg).to_rgb()
+        # ✅ DesignTokens.colors.X 已是 Color 实例，渲染层直接使用
+        bg_color = DesignTokens.colors.bg_white
+        border_color = DesignTokens.colors.border_lighter
+        primary_color = DesignTokens.colors.primary
         sel_alpha = DesignTokens.colors.selection_bg_alpha
-        active_bg = Color(sel_rgb[0], sel_rgb[1], sel_rgb[2], sel_alpha)
-        hover_bg_rgb = Color.from_hex(DesignTokens.colors.info_bg).to_rgb()
+        active_bg = DesignTokens.colors.selection_bg.with_alpha(sel_alpha)
+        hover_bg = DesignTokens.colors.info_bg
         item_radius = DesignTokens.border_radius.RADIUS_SM
 
         bg_rect = Rect(self.x, self.y, self.width, self.height)
-        context.draw_rectangle(bg_rect, fill_color=Color.from_tuple(bg_rgb))
+        context.draw_rectangle(bg_rect, fill_color=bg_color)
         # Element Plus: horizontal menu has bottom border
         context.draw_line(
-            self.x, self.y + self.height, self.x + self.width, self.y + self.height, Color.from_tuple(border_rgb), 1
+            self.x, self.y + self.height, self.x + self.width, self.y + self.height, border_color, 1
         )
 
         item_w = self.width / max(len(self._items), 1)
@@ -528,27 +528,23 @@ class Menu(Component):
                 active_rect = Rect(ix + 2, iy + 2, item_w - 4, self.height - 4)
                 context.draw_rectangle(active_rect, fill_color=active_bg, radius=item_radius)
                 indicator_rect = Rect(ix, iy + self.height - 2, item_w, 2)
-                context.draw_rectangle(indicator_rect, fill_color=Color.from_tuple(primary_rgb))
+                context.draw_rectangle(indicator_rect, fill_color=primary_color)
 
             # Element Plus: hover uses info_bg background with rounded corners
             if is_hovered and not is_active:
                 hover_rect = Rect(ix + 2, iy + 2, item_w - 4, self.height - 4)
-                context.draw_rectangle(hover_rect, fill_color=Color.from_tuple(hover_bg_rgb), radius=item_radius)
+                context.draw_rectangle(hover_rect, fill_color=hover_bg, radius=item_radius)
 
             # Element Plus: disabled uses opacity 0.25
             if item.disabled:
-                text_rgb = Color.from_hex(DesignTokens.colors.text_primary).to_rgb()
-                color_obj = Color(text_rgb[0], text_rgb[1], text_rgb[2], 64)
+                color_obj = DesignTokens.colors.text_primary.with_alpha(64)
             elif is_active:
-                text_rgb = primary_rgb
-                color_obj = Color.from_tuple(text_rgb)
+                color_obj = primary_color
             elif is_hovered:
                 # Element Plus: hover text color = primary
-                text_rgb = primary_rgb
-                color_obj = Color.from_tuple(text_rgb)
+                color_obj = primary_color
             else:
-                text_rgb = Color.from_hex(DesignTokens.colors.text_regular).to_rgb()
-                color_obj = Color.from_tuple(text_rgb)
+                color_obj = DesignTokens.colors.text_regular
 
             if item.icon:
                 icon_w = DesignTokens.typography.FONT_SIZE_BASE + 4
@@ -578,20 +574,20 @@ class Menu(Component):
             context.draw_text(item.label, text_rect, active_font if is_active else font, color_obj)
 
     def _render_vertical(self, context: IGraphicsContext):
-        bg_rgb = Color.from_hex(DesignTokens.colors.bg_white).to_rgb()
-        border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
-        primary_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
-        sel_rgb = Color.from_hex(DesignTokens.colors.selection_bg).to_rgb()
+        # ✅ DesignTokens.colors.X 已是 Color 实例，渲染层直接使用
+        bg_color = DesignTokens.colors.bg_white
+        border_color = DesignTokens.colors.border_lighter
+        primary_color = DesignTokens.colors.primary
         sel_alpha = DesignTokens.colors.selection_bg_alpha
-        active_bg = Color(sel_rgb[0], sel_rgb[1], sel_rgb[2], sel_alpha)
-        hover_bg_rgb = Color.from_hex(DesignTokens.colors.info_bg).to_rgb()
+        active_bg = DesignTokens.colors.selection_bg.with_alpha(sel_alpha)
+        hover_bg = DesignTokens.colors.info_bg
         item_radius = DesignTokens.border_radius.RADIUS_SM
 
         bg_rect = Rect(self.x, self.y, self.width, self.height)
-        context.draw_rectangle(bg_rect, fill_color=Color.from_tuple(bg_rgb))
+        context.draw_rectangle(bg_rect, fill_color=bg_color)
         # Element Plus: vertical menu has right border
         context.draw_line(
-            self.x + self.width, self.y, self.x + self.width, self.y + self.height, Color.from_tuple(border_rgb), 1
+            self.x + self.width, self.y, self.x + self.width, self.y + self.height, border_color, 1
         )
 
         visible = self._flatten_visible_items()
@@ -614,21 +610,17 @@ class Menu(Component):
             # Element Plus: hover uses info_bg + rounded corners
             if is_hovered and not is_active and not item.disabled:
                 hover_rect = Rect(self.x + 4, iy + 2, self.width - 8, item_h - 4)
-                context.draw_rectangle(hover_rect, fill_color=Color.from_tuple(hover_bg_rgb), radius=item_radius)
+                context.draw_rectangle(hover_rect, fill_color=hover_bg, radius=item_radius)
 
             # Element Plus: disabled uses opacity 0.25
             if item.disabled:
-                text_rgb = Color.from_hex(DesignTokens.colors.text_primary).to_rgb()
-                color_obj = Color(text_rgb[0], text_rgb[1], text_rgb[2], 64)
+                color_obj = DesignTokens.colors.text_primary.with_alpha(64)
             elif is_active:
-                text_rgb = primary_rgb
-                color_obj = Color.from_tuple(text_rgb)
+                color_obj = primary_color
             elif is_ancestor_active:
-                text_rgb = primary_rgb
-                color_obj = Color.from_tuple(text_rgb)
+                color_obj = primary_color
             else:
-                text_rgb = Color.from_hex(DesignTokens.colors.text_regular).to_rgb()
-                color_obj = Color.from_tuple(text_rgb)
+                color_obj = DesignTokens.colors.text_regular
 
             # Element Plus: base-level-padding=20, level-padding=20
             indent = depth * 20 + 20
@@ -636,8 +628,7 @@ class Menu(Component):
                 indent = (self._collapsed_width - 16) / 2
 
             if item.divided and i > 0:
-                divider_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
-                context.draw_line(self.x + 8, iy, self.x + self.width - 8, iy, Color.from_tuple(divider_rgb), 1)
+                context.draw_line(self.x + 8, iy, self.x + self.width - 8, iy, border_color, 1)
 
             if is_active:
                 use_font = active_font

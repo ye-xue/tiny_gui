@@ -10,6 +10,7 @@ Svg 组件功能演示 - 经典 Ghostscript Tiger SVG
 """
 
 import os
+from tiny_gui.core import Color
 from tiny_gui.ui import (
     Window,
     Column,
@@ -53,9 +54,9 @@ def create_demo_window():
                 children=[
                     Text(text="Svg 组件演示", font_size=24, bold=True),
                     SizedBox(width=20),
-                    Text(scale_text, font_size=14, color="#999"),
+                    Text(scale_text, font_size=14, color=Color.from_hex("#999")),
                     SizedBox(width=10),
-                    Text(text="Ctrl+=/-/0 缩放 | Ctrl+滚轮缩放", font_size=12, color="#bbb"),
+                    Text(text="Ctrl+=/-/0 缩放 | Ctrl+滚轮缩放", font_size=12, color=Color.from_hex("#bbb")),
                 ],
                 spacing=0,
             ),
@@ -70,7 +71,7 @@ def create_demo_window():
             SizedBox(height=10),
             Row(
                 children=[
-                    SizedBox(width=48, height=48, child=Svg(svg=_svg("M12 2L2 22h20L12 2z"), color="#1890ff")),
+                    SizedBox(width=48, height=48, child=Svg(svg=_svg("M12 2L2 22h20L12 2z"), color=Color.from_hex("#1890ff"))),
                     SizedBox(
                         width=48,
                         height=48,
@@ -162,9 +163,9 @@ def create_demo_window():
                             SizedBox(height=15),
                             Text(text="作为 Icon 子组件：", font_size=14, bold=True),
                             SizedBox(height=8),
-                            Icon(svg=tiger_svg, size=48, color="#ff7d00"),
+                            Icon(svg=tiger_svg, size=48, color=Color.from_hex("#ff7d00")),
                             SizedBox(height=8),
-                            Text(text="Icon(svg=tiger_svg, size=48)", font_size=11, color="#999"),
+                            Text(text="Icon(svg=tiger_svg, size=48)", font_size=11, color=Color.from_hex("#999")),
                         ],
                         spacing=4,
                     ),

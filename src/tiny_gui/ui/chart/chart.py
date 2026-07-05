@@ -15,17 +15,17 @@ from ..core import BoxConstraints, Component
 from ..enums import ChartType
 from ..feedback.tooltip import Tooltip
 
-DEFAULT_COLORS = [
+DEFAULT_COLORS: List[Color] = [
     DesignTokens.colors.primary,  # #409EFF - 品牌蓝
     DesignTokens.colors.success,  # #67C23A - 成功绿
     DesignTokens.colors.warning,  # #E6A23C - 警告橙
     DesignTokens.colors.danger,  # #F56C6C - 危险红
     DesignTokens.colors.info,  # #909399 - 信息灰
-    "#9B59B6",
-    "#1ABC9C",
-    "#E74C3C",
-    "#3498DB",
-    "#2ECC71",
+    Color.from_hex("#9B59B6"),
+    Color.from_hex("#1ABC9C"),
+    Color.from_hex("#E74C3C"),
+    Color.from_hex("#3498DB"),
+    Color.from_hex("#2ECC71"),
 ]
 
 CHART_LINE = ChartType.LINE
@@ -87,12 +87,13 @@ class Chart(Component):
         self.request_repaint()
 
     @property
-    def colors(self) -> List[str]:
+    def colors(self) -> List[Color]:
         return self._colors
 
     @colors.setter
-    def colors(self, val: List[str]):
-        self._colors = val or list(DEFAULT_COLORS)
+    def colors(self, val: Optional[List[Color]]):
+        # 仅接受 Color 实例列表；None 使用默认配色
+        self._colors = list(DEFAULT_COLORS) if val is None else list(val)
         self.request_repaint()
 
     @property
@@ -186,11 +187,12 @@ class Chart(Component):
         self.request_repaint()
 
     @property
-    def grid_color(self) -> str:
+    def grid_color(self) -> Color:
         return self._grid_color
 
     @grid_color.setter
-    def grid_color(self, val: str):
+    def grid_color(self, val: Color):
+        # 仅接受 Color 实例
         self._grid_color = val
         self.request_repaint()
 
@@ -240,12 +242,13 @@ class Chart(Component):
         self.request_layout()
 
     @property
-    def background_color(self) -> str:
+    def background_color(self) -> Optional[Color]:
         return self._background_color
 
     @background_color.setter
-    def background_color(self, val: str):
-        self._background_color = val or ""
+    def background_color(self, val: Optional[Color]):
+        # 仅接受 Color 实例；None 表示无背景
+        self._background_color = val
         self.request_repaint()
 
     @property
@@ -281,7 +284,7 @@ class Chart(Component):
         data: Optional[List] = None,
         datasets: Optional[List[Dict[str, Any]]] = None,
         labels: Optional[List[str]] = None,
-        colors: Optional[List[str]] = None,
+        colors: Optional[List[Color]] = None,
         fill: bool = False,
         smooth: bool = False,
         show_dots: bool = True,
@@ -292,13 +295,13 @@ class Chart(Component):
         line_width: float = 2.0,
         bar_radius: float = 2.0,
         inner_radius_ratio: float = 0.5,
-        grid_color: str = ColorTokens.BORDER_LIGHTER,
+        grid_color: Color = ColorTokens.BORDER_LIGHTER,
         reference_lines: Optional[List[Dict[str, Any]]] = None,
         tooltip: bool = True,
         legend: bool = True,
         title: str = "",
         subtitle: str = "",
-        background_color: str = "",
+        background_color: Optional[Color] = None,
         stacked: bool = False,
         index_axis: str = "x",
         scales: Optional[Dict[str, Any]] = None,
@@ -392,7 +395,7 @@ class Chart(Component):
     def _get_series_data(self) -> List[List[float]]:
         return [ds.get("data", []) for ds in self._datasets]
 
-    def _get_series_color(self, index: int) -> str:
+    def _get_series_color(self, index: int) -> Color:
         if index < len(self._datasets):
             ds_color = self._datasets[index].get("color")
             if ds_color:
@@ -404,23 +407,23 @@ class Chart(Component):
             return self._datasets[index].get("label", "")
         return ""
 
-    def _get_point_color(self, series_index: int, point_index: int) -> Optional[str]:
+    def _get_point_color(self, series_index: int, point_index: int) -> Optional[Color]:
         if series_index < len(self._datasets):
             point_colors = self._datasets[series_index].get("point_colors", [])
             if point_index < len(point_colors) and point_colors[point_index]:
                 return point_colors[point_index]
         return None
 
-    def _get_bar_color(self, series_index: int, group_index: int) -> Optional[str]:
+    def _get_bar_color(self, series_index: int, group_index: int) -> Optional[Color]:
         if series_index < len(self._datasets):
             bar_colors = self._datasets[series_index].get("bar_colors", [])
             if group_index < len(bar_colors) and bar_colors[group_index]:
                 return bar_colors[group_index]
         return None
 
-    def _get_slice_color(self, slice_index: int) -> str:
+    def _get_slice_color(self, slice_index: int) -> Color:
         if self._datasets:
-            slice_colors = self._datasets[0].get("slice_colors", [])
+            slice_colors = self._datasets[0].get("slice_color", [])
             if slice_index < len(slice_colors) and slice_colors[slice_index]:
                 return slice_colors[slice_index]
         return self._colors[slice_index % len(self._colors)]
@@ -691,10 +694,9 @@ class Chart(Component):
         self._cached_bubble_points.clear()
 
         # 绘制背景色
-        if self._background_color:
-            bg_rgb = Color.from_hex(self._background_color).to_rgb()
-            bg_color = Color(bg_rgb[0], bg_rgb[1], bg_rgb[2], 255)
-            context.draw_rectangle(Rect(self.x, self.y, self.width, self.height), fill_color=bg_color, radius=4)
+        if self._background_color is not None:
+            # ✅ self._background_color 已是 Color 实例
+            context.draw_rectangle(Rect(self.x, self.y, self.width, self.height), fill_color=self._background_color, radius=4)
 
         if self._type in (ChartType.PIE, ChartType.DOUGHNUT):
             self._render_pie(context)
@@ -752,10 +754,11 @@ class Chart(Component):
             total_w += w
         start_x = self.x + (self.width - total_w) / 2
         y = self.y + self.height - self._legend_offset() + 4
-        text_color = Color.from_hex(DesignTokens.colors.text_secondary)
+        # ✅ DesignTokens.colors.X 已是 Color 实例，直接使用
+        text_color = DesignTokens.colors.text_secondary
         x = start_x
-        for i, (label, color_hex) in enumerate(items):
-            color = Color.from_hex(color_hex)
+        for i, (label, color) in enumerate(items):
+            # ✅ color 已是 Color 实例（来自 _get_series_color / _get_slice_color）
             context.draw_rectangle(Rect(x, y, box_size, box_size), fill_color=color, radius=2)
             tw, th = context.measure_text(label, font) if hasattr(context, "measure_text") else (len(label) * 7, 11)
             context.draw_text(label, Rect(x + box_size + gap, y - 1, tw, th), font, text_color)
@@ -765,7 +768,8 @@ class Chart(Component):
 
     def _render_subtitle(self, context):
         font = Font(size=11, weight=400)
-        text_color = Color.from_hex(DesignTokens.colors.text_secondary)
+        # ✅ DesignTokens.colors.X 已是 Color 实例，直接使用
+        text_color = DesignTokens.colors.text_secondary
         tw, th = (
             context.measure_text(self._subtitle, font)
             if hasattr(context, "measure_text")
@@ -778,7 +782,8 @@ class Chart(Component):
 
     def _render_title(self, context):
         font = Font(size=14, weight=700)
-        text_color = Color.from_hex(DesignTokens.colors.text_primary)
+        # ✅ DesignTokens.colors.X 已是 Color 实例，直接使用
+        text_color = DesignTokens.colors.text_primary
         tw, th = (
             context.measure_text(self._title, font) if hasattr(context, "measure_text") else (len(self._title) * 9, 14)
         )
@@ -810,16 +815,15 @@ class Chart(Component):
         for ref in self._reference_lines:
             self._render_reference_line(context, ref, plot_x, plot_y, plot_w, plot_h, min_val, val_range)
         for si, series in enumerate(series_list):
-            color_hex = self._get_series_color(si)
-            line_rgb = Color.from_hex(color_hex).to_rgb()
-            line_color = Color.from_tuple(line_rgb)
+            # ✅ _get_series_color 已返回 Color 实例
+            line_color = self._get_series_color(si)
             if len(series) < 1:
                 continue
             points = self._calc_points(series, plot_x, plot_y, plot_w, plot_h, min_val, val_range, num_points)
             for pi, (px, py) in enumerate(points):
                 self._cached_points[(si, pi)] = (px, py)
             if self._fill and len(points) >= 2:
-                fill_color = Color(line_rgb[0], line_rgb[1], line_rgb[2], 50)
+                fill_color = line_color.with_alpha(50)
                 path = context.create_path()
                 path.move_to(points[0][0], plot_y + plot_h)
                 if self._smooth and len(points) >= 3:
@@ -852,7 +856,8 @@ class Chart(Component):
                         )
             if self._show_values:
                 val_font = Font(size=9, weight=400)
-                axis_text_rgb = Color.from_hex(DesignTokens.colors.text_secondary).to_rgb()
+                # ✅ DesignTokens.colors.X 已是 Color 实例
+                axis_text_color = DesignTokens.colors.text_secondary
                 for pi, (px, py) in enumerate(points):
                     val = series[pi]
                     val_text = f"{val:.0f}" if val == int(val) else f"{val:.1f}"
@@ -862,20 +867,19 @@ class Chart(Component):
                         else (len(val_text) * 6, 9)
                     )
                     context.draw_text(
-                        val_text, Rect(px - tw / 2, py - th - 4, tw, th), val_font, Color.from_tuple(axis_text_rgb)
+                        val_text, Rect(px - tw / 2, py - th - 4, tw, th), val_font, axis_text_color
                     )
             if self._show_dots:
                 dot_r = max(2, self._line_width + 1)
-                bg_rgb = Color.from_hex(DesignTokens.colors.bg_white).to_rgb()
+                bg_color = DesignTokens.colors.bg_white
                 for pi, (px, py) in enumerate(points):
-                    pt_color_hex = self._get_point_color(si, pi)
-                    pt_color = Color.from_hex(pt_color_hex) if pt_color_hex else line_color
+                    pt_color = self._get_point_color(si, pi) or line_color
                     is_hovered = self._hover_point == (si, pi)
                     r = dot_r + 3 if is_hovered else dot_r
                     context.draw_ellipse(Rect(px - r, py - r, r * 2, r * 2), pt_color)
                     inner_r = max(1, r - 1.5)
                     context.draw_ellipse(
-                        Rect(px - inner_r, py - inner_r, inner_r * 2, inner_r * 2), Color.from_tuple(bg_rgb)
+                        Rect(px - inner_r, py - inner_r, inner_r * 2, inner_r * 2), bg_color
                     )
 
     # ==================== 控制线 ====================
@@ -888,7 +892,8 @@ class Chart(Component):
         ref_width = ref.get("width", 1.5)
         ratio = (ref_val - min_val) / val_range
         y_pos = plot_y + plot_h - ratio * plot_h
-        ref_line_color = Color.from_hex(ref_color)
+        # ref_color 应为 Color 实例（默认 ColorTokens.RED_500）
+        ref_line_color = ref_color
         if ref_style == "dashed":
             x = plot_x
             while x < plot_x + plot_w:
@@ -992,13 +997,8 @@ class Chart(Component):
                 if gi >= len(series):
                     continue
                 val = series[gi]
-                bar_color_hex = self._get_bar_color(si, gi)
-                bar_rgb = (
-                    Color.from_hex(bar_color_hex).to_rgb()
-                    if bar_color_hex
-                    else Color.from_hex(self._get_series_color(si)).to_rgb()
-                )
-                bar_color = Color.from_tuple(bar_rgb)
+                # ✅ _get_bar_color / _get_series_color 已返回 Color 实例
+                bar_color = self._get_bar_color(si, gi) or self._get_series_color(si)
                 if horizontal:
                     bar_y = (
                         plot_y + gi * group_height + group_padding / 2 + si * (bar_h + bar_h * 0.11)
@@ -1025,7 +1025,12 @@ class Chart(Component):
                         bar_rect = Rect(bar_x, zero_y, bar_w, bar_top_y - zero_y)
                 is_hovered = self._hover_bar == (si, gi)
                 if is_hovered:
-                    hover_color = Color(min(255, bar_rgb[0] + 30), min(255, bar_rgb[1] + 30), min(255, bar_rgb[2] + 30))
+                    # 通道加亮（保留原 +30 行为）
+                    hover_color = Color(
+                        min(255, bar_color.r + 30),
+                        min(255, bar_color.g + 30),
+                        min(255, bar_color.b + 30),
+                    )
                     context.draw_rectangle(bar_rect, fill_color=hover_color, radius=self._bar_radius)
                 else:
                     context.draw_rectangle(bar_rect, fill_color=bar_color, radius=self._bar_radius)
@@ -1070,13 +1075,8 @@ class Chart(Component):
                 if gi >= len(series):
                     continue
                 val = series[gi]
-                bar_color_hex = self._get_bar_color(si, gi)
-                bar_rgb = (
-                    Color.from_hex(bar_color_hex).to_rgb()
-                    if bar_color_hex
-                    else Color.from_hex(self._get_series_color(si)).to_rgb()
-                )
-                bar_color = Color.from_tuple(bar_rgb)
+                # ✅ _get_bar_color / _get_series_color 已返回 Color 实例
+                bar_color = self._get_bar_color(si, gi) or self._get_series_color(si)
                 if val >= 0:
                     bar_top_y = pos_base_y - (val / val_range) * plot_h
                     bar_rect = Rect(bar_x, bar_top_y, bar_width, pos_base_y - bar_top_y)
@@ -1087,7 +1087,12 @@ class Chart(Component):
                     neg_base_y = bar_bottom_y
                 is_hovered = self._hover_bar == (si, gi)
                 if is_hovered:
-                    hover_color = Color(min(255, bar_rgb[0] + 30), min(255, bar_rgb[1] + 30), min(255, bar_rgb[2] + 30))
+                    # 通道加亮（保留原 +30 行为）
+                    hover_color = Color(
+                        min(255, bar_color.r + 30),
+                        min(255, bar_color.g + 30),
+                        min(255, bar_color.b + 30),
+                    )
                     context.draw_rectangle(bar_rect, fill_color=hover_color, radius=self._bar_radius)
                 else:
                     context.draw_rectangle(bar_rect, fill_color=bar_color, radius=self._bar_radius)
@@ -1096,7 +1101,8 @@ class Chart(Component):
                     self._render_bar_value(context, val, bar_rect, False)
 
     def _render_bar_value(self, context, val, bar_rect, horizontal):
-        axis_text_rgb = Color.from_hex(DesignTokens.colors.text_secondary).to_rgb()
+        # ✅ DesignTokens.colors.X 已是 Color 实例，直接使用
+        axis_text_color = DesignTokens.colors.text_secondary
         val_text = f"{val:.0f}" if val == int(val) else f"{val:.1f}"
         val_font = Font(size=9, weight=400)
         tw, th = (
@@ -1108,7 +1114,7 @@ class Chart(Component):
         else:
             val_y = bar_rect.y - th - 2 if val >= 0 else bar_rect.y + bar_rect.height + 2
             val_rect = Rect(bar_rect.x + bar_rect.width / 2 - tw / 2, val_y, tw, th)
-        context.draw_text(val_text, val_rect, val_font, Color.from_tuple(axis_text_rgb))
+        context.draw_text(val_text, val_rect, val_font, axis_text_color)
 
     # ==================== 饼图 ====================
 
@@ -1135,9 +1141,8 @@ class Chart(Component):
                 continue
             sweep = (val / total) * 360
             self._cached_pie_slices[i] = (start_angle, sweep)
-            color_hex = self._get_slice_color(i)
-            slice_rgb = Color.from_hex(color_hex).to_rgb()
-            slice_color = Color.from_tuple(slice_rgb)
+            # ✅ _get_slice_color 已返回 Color 实例
+            slice_color = self._get_slice_color(i)
             is_hovered = self._hover_slice == i
             offset = 6 if is_hovered else 0
             mid_rad = math.radians(start_angle + sweep / 2)
@@ -1166,7 +1171,7 @@ class Chart(Component):
                         if hasattr(context, "measure_text")
                         else (len(label_text) * 7, 10)
                     )
-                    brightness = slice_rgb[0] * 0.299 + slice_rgb[1] * 0.587 + slice_rgb[2] * 0.114
+                    brightness = slice_color.r * 0.299 + slice_color.g * 0.587 + slice_color.b * 0.114
                     text_color = Color(255, 255, 255) if brightness < 150 else Color(51, 51, 51)
                     context.draw_text(label_text, Rect(lx - tw / 2, ly - th / 2, tw, th), label_font, text_color)
             if self._show_values:
@@ -1180,14 +1185,14 @@ class Chart(Component):
                 val_mid_rad = math.radians(start_angle + sweep / 2)
                 vx = draw_cx + radius * 0.85 * math.cos(val_mid_rad)
                 vy = draw_cy + radius * 0.85 * math.sin(val_mid_rad)
-                brightness = slice_rgb[0] * 0.299 + slice_rgb[1] * 0.587 + slice_rgb[2] * 0.114
+                brightness = slice_color.r * 0.299 + slice_color.g * 0.587 + slice_color.b * 0.114
                 val_text_color = Color(255, 255, 255) if brightness < 150 else Color(51, 51, 51)
                 context.draw_text(val_text, Rect(vx - tw / 2, vy - th / 2, tw, th), val_font, val_text_color)
             start_angle += sweep
         if is_doughnut:
             inner_r = radius * self._inner_radius_ratio
-            bg_rgb = Color.from_hex(DesignTokens.colors.bg_white).to_rgb()
-            context.draw_ellipse(Rect(cx - inner_r, cy - inner_r, inner_r * 2, inner_r * 2), Color.from_tuple(bg_rgb))
+            # ✅ DesignTokens.colors.bg_white 已是 Color 实例
+            context.draw_ellipse(Rect(cx - inner_r, cy - inner_r, inner_r * 2, inner_r * 2), DesignTokens.colors.bg_white)
 
     # ==================== 雷达图 ====================
 
@@ -1211,8 +1216,9 @@ class Chart(Component):
         radius = min(plot_w, plot_h) / 2 - 30
         if radius <= 0:
             return
-        grid_color = Color.from_hex(self._grid_color)
-        axis_text_color = Color.from_hex(DesignTokens.colors.text_secondary)
+        # ✅ self._grid_color / DesignTokens.colors.X 已是 Color 实例
+        grid_color = self._grid_color
+        axis_text_color = DesignTokens.colors.text_secondary
         # 同心多边形网格
         num_rings = 5
         for ring in range(1, num_rings + 1):
@@ -1245,9 +1251,8 @@ class Chart(Component):
             context.draw_text(label, Rect(lx - tw / 2, ly - th / 2, tw, th), label_font, axis_text_color)
         # 数据系列
         for si, series in enumerate(series_list):
-            color_hex = self._get_series_color(si)
-            line_rgb = Color.from_hex(color_hex).to_rgb()
-            line_color = Color.from_tuple(line_rgb)
+            # ✅ _get_series_color 已返回 Color 实例
+            line_color = self._get_series_color(si)
             points = []
             for j in range(min(num_axes, len(series))):
                 angle = math.radians(-90 + j * 360 / num_axes)
@@ -1257,7 +1262,7 @@ class Chart(Component):
                 points.append((px, py))
                 self._cached_radar_points[(si, j)] = (px, py)
             if len(points) >= 3:
-                fill_color = Color(line_rgb[0], line_rgb[1], line_rgb[2], 40)
+                fill_color = line_color.with_alpha(40)
                 path = context.create_path()
                 path.move_to(points[0][0], points[0][1])
                 for px, py in points[1:]:
@@ -1266,20 +1271,20 @@ class Chart(Component):
                 context.draw_path(path, fill_color=fill_color, border_color=line_color, border_width=self._line_width)
             if self._show_dots:
                 dot_r = max(2, self._line_width + 1)
-                bg_rgb = Color.from_hex(DesignTokens.colors.bg_white).to_rgb()
+                bg_color = DesignTokens.colors.bg_white
                 for pi, (px, py) in enumerate(points):
-                    pt_color_hex = self._get_point_color(si, pi)
-                    pt_color = Color.from_hex(pt_color_hex) if pt_color_hex else line_color
+                    pt_color = self._get_point_color(si, pi) or line_color
                     is_hovered = self._hover_point == (si, pi)
                     r = dot_r + 3 if is_hovered else dot_r
                     context.draw_ellipse(Rect(px - r, py - r, r * 2, r * 2), pt_color)
                     inner_r = max(1, r - 1.5)
                     context.draw_ellipse(
-                        Rect(px - inner_r, py - inner_r, inner_r * 2, inner_r * 2), Color.from_tuple(bg_rgb)
+                        Rect(px - inner_r, py - inner_r, inner_r * 2, inner_r * 2), bg_color
                     )
             if self._show_values:
                 val_font = Font(size=9, weight=400)
-                axis_text_rgb = Color.from_hex(DesignTokens.colors.text_secondary).to_rgb()
+                # ✅ DesignTokens.colors.X 已是 Color 实例
+                axis_text_color = DesignTokens.colors.text_secondary
                 for j in range(min(num_axes, len(series))):
                     px, py = self._cached_radar_points.get((si, j), (0, 0))
                     val = series[j]
@@ -1290,7 +1295,7 @@ class Chart(Component):
                         else (len(val_text) * 6, 9)
                     )
                     context.draw_text(
-                        val_text, Rect(px - tw / 2, py - th - 4, tw, th), val_font, Color.from_tuple(axis_text_rgb)
+                        val_text, Rect(px - tw / 2, py - th - 4, tw, th), val_font, axis_text_color
                     )
 
     # ==================== 极地图 ====================
@@ -1311,7 +1316,8 @@ class Chart(Component):
         radius = min(plot_w, plot_h) / 2 - 20
         if radius <= 0:
             return
-        grid_color = Color.from_hex(self._grid_color)
+        # ✅ self._grid_color 已是 Color 实例
+        grid_color = self._grid_color
         # 同心圆网格
         for ring in range(1, 6):
             r = radius * ring / 5
@@ -1325,9 +1331,9 @@ class Chart(Component):
                 continue
             sweep = 360 / len(data)
             self._cached_pie_slices[i] = (start_angle, sweep)
-            color_hex = self._get_slice_color(i)
-            slice_rgb = Color.from_hex(color_hex).to_rgb()
-            slice_color = Color(slice_rgb[0], slice_rgb[1], slice_rgb[2], 180)
+            # ✅ _get_slice_color 已返回 Color 实例
+            slice_base_color = self._get_slice_color(i)
+            slice_color = slice_base_color.with_alpha(180)
             r = radius * (val / max_val) if max_val > 0 else 0
             is_hovered = self._hover_slice == i
             offset = 4 if is_hovered else 0
@@ -1338,7 +1344,7 @@ class Chart(Component):
             path.move_to(draw_cx, draw_cy)
             path.arc_to(Rect(draw_cx - r, draw_cy - r, r * 2, r * 2), start_angle, sweep)
             path.close()
-            context.draw_path(path, fill_color=slice_color, border_color=Color.from_tuple(slice_rgb), border_width=1.0)
+            context.draw_path(path, fill_color=slice_color, border_color=slice_base_color, border_width=1.0)
             if self._show_labels and i < len(self._labels):
                 mid_rad = math.radians(start_angle + sweep / 2)
                 lx = draw_cx + r * 0.6 * math.cos(mid_rad)
@@ -1349,7 +1355,7 @@ class Chart(Component):
                     if hasattr(context, "measure_text")
                     else (len(self._labels[i]) * 7, 10)
                 )
-                brightness = slice_rgb[0] * 0.299 + slice_rgb[1] * 0.587 + slice_rgb[2] * 0.114
+                brightness = slice_base_color.r * 0.299 + slice_base_color.g * 0.587 + slice_base_color.b * 0.114
                 text_color = Color(255, 255, 255) if brightness < 150 else Color(51, 51, 51)
                 context.draw_text(self._labels[i], Rect(lx - tw / 2, ly - th / 2, tw, th), label_font, text_color)
             if self._show_values:
@@ -1363,7 +1369,7 @@ class Chart(Component):
                 mid_rad = math.radians(start_angle + sweep / 2)
                 vx = draw_cx + r * 0.8 * math.cos(mid_rad)
                 vy = draw_cy + r * 0.8 * math.sin(mid_rad)
-                brightness = slice_rgb[0] * 0.299 + slice_rgb[1] * 0.587 + slice_rgb[2] * 0.114
+                brightness = slice_base_color.r * 0.299 + slice_base_color.g * 0.587 + slice_base_color.b * 0.114
                 val_text_color = Color(255, 255, 255) if brightness < 150 else Color(51, 51, 51)
                 context.draw_text(val_text, Rect(vx - tw / 2, vy - th / 2, tw, th), val_font, val_text_color)
             start_angle += sweep
@@ -1411,9 +1417,8 @@ class Chart(Component):
         y_range = y_max - y_min if y_max != y_min else 1
         self._draw_xy_axes(context, plot_x, plot_y, plot_w, plot_h, x_min, x_max, y_min, y_max, x_ticks, y_ticks)
         for si, xy_data in enumerate(xy_data_list):
-            color_hex = self._get_series_color(si)
-            pt_rgb = Color.from_hex(color_hex).to_rgb()
-            pt_color = Color.from_tuple(pt_rgb)
+            # ✅ _get_series_color 已返回 Color 实例
+            pt_color = self._get_series_color(si)
             for pi, pt in enumerate(xy_data):
                 if not isinstance(pt, dict):
                     continue
@@ -1426,7 +1431,8 @@ class Chart(Component):
                 context.draw_ellipse(Rect(px - dot_r, py - dot_r, dot_r * 2, dot_r * 2), pt_color)
                 if self._show_values:
                     val_font = Font(size=9, weight=400)
-                    axis_text_rgb = Color.from_hex(DesignTokens.colors.text_secondary).to_rgb()
+                    # ✅ DesignTokens.colors.X 已是 Color 实例
+                    axis_text_color = DesignTokens.colors.text_secondary
                     val_text = f"({x_val}, {y_val})"
                     tw, th = (
                         context.measure_text(val_text, val_font)
@@ -1434,7 +1440,7 @@ class Chart(Component):
                         else (len(val_text) * 6, 9)
                     )
                     context.draw_text(
-                        val_text, Rect(px - tw / 2, py - th - 4, tw, th), val_font, Color.from_tuple(axis_text_rgb)
+                        val_text, Rect(px - tw / 2, py - th - 4, tw, th), val_font, axis_text_color
                     )
 
     # ==================== 气泡图 ====================
@@ -1483,9 +1489,9 @@ class Chart(Component):
         max_r = max(all_r) if all_r else 1
         max_pixel_r = min(plot_w, plot_h) * 0.08
         for si, xy_data in enumerate(xy_data_list):
-            color_hex = self._get_series_color(si)
-            pt_rgb = Color.from_hex(color_hex).to_rgb()
-            pt_color = Color(pt_rgb[0], pt_rgb[1], pt_rgb[2], 180)
+            # ✅ _get_series_color 已返回 Color 实例
+            base_color = self._get_series_color(si)
+            pt_color = base_color.with_alpha(180)
             for pi, pt in enumerate(xy_data):
                 if not isinstance(pt, dict):
                     continue
@@ -1496,15 +1502,20 @@ class Chart(Component):
                 self._cached_bubble_points[(si, pi)] = (px, py, pixel_r)
                 is_hovered = self._hover_point == (si, pi)
                 if is_hovered:
+                    # 通道加亮 + alpha=200（保留原行为）
                     hover_color = Color(
-                        min(255, pt_rgb[0] + 30), min(255, pt_rgb[1] + 30), min(255, pt_rgb[2] + 30), 200
+                        min(255, base_color.r + 30),
+                        min(255, base_color.g + 30),
+                        min(255, base_color.b + 30),
+                        200,
                     )
                     context.draw_ellipse(Rect(px - pixel_r, py - pixel_r, pixel_r * 2, pixel_r * 2), hover_color)
                 else:
                     context.draw_ellipse(Rect(px - pixel_r, py - pixel_r, pixel_r * 2, pixel_r * 2), pt_color)
                 if self._show_values:
                     val_font = Font(size=9, weight=400)
-                    axis_text_rgb = Color.from_hex(DesignTokens.colors.text_secondary).to_rgb()
+                    # ✅ DesignTokens.colors.X 已是 Color 实例
+                    axis_text_color = DesignTokens.colors.text_secondary
                     val_text = f"({x_val}, {y_val})"
                     tw, th = (
                         context.measure_text(val_text, val_font)
@@ -1515,7 +1526,7 @@ class Chart(Component):
                         val_text,
                         Rect(px - tw / 2, py - pixel_r - th - 2, tw, th),
                         val_font,
-                        Color.from_tuple(axis_text_rgb),
+                        axis_text_color,
                     )
 
     # ==================== 工具方法 ====================
@@ -1619,8 +1630,9 @@ class Chart(Component):
         return points
 
     def _draw_axes(self, context, plot_x, plot_y, plot_w, plot_h, min_val, max_val, ticks, num_points):
-        grid_color = Color.from_hex(self._grid_color)
-        axis_text_color = Color.from_hex(DesignTokens.colors.text_secondary)
+        # ✅ self._grid_color / DesignTokens.colors.X 已是 Color 实例
+        grid_color = self._grid_color
+        axis_text_color = DesignTokens.colors.text_secondary
         axis_font = Font(size=10, weight=400)
         val_range = max_val - min_val if max_val != min_val else 1
         for tick in ticks:
@@ -1643,8 +1655,9 @@ class Chart(Component):
             context.draw_text(label, Rect(x_pos - tw / 2, plot_y + plot_h + 5, tw, th), axis_font, axis_text_color)
 
     def _draw_axes_horizontal(self, context, plot_x, plot_y, plot_w, plot_h, min_val, max_val, ticks, num_groups):
-        grid_color = Color.from_hex(self._grid_color)
-        axis_text_color = Color.from_hex(DesignTokens.colors.text_secondary)
+        # ✅ self._grid_color / DesignTokens.colors.X 已是 Color 实例
+        grid_color = self._grid_color
+        axis_text_color = DesignTokens.colors.text_secondary
         axis_font = Font(size=10, weight=400)
         val_range = max_val - min_val if max_val != min_val else 1
         # X轴刻度（值轴）
@@ -1670,8 +1683,9 @@ class Chart(Component):
             context.draw_text(label, Rect(plot_x - tw - 5, y_pos - th / 2, tw, th), axis_font, axis_text_color)
 
     def _draw_xy_axes(self, context, plot_x, plot_y, plot_w, plot_h, x_min, x_max, y_min, y_max, x_ticks, y_ticks):
-        grid_color = Color.from_hex(self._grid_color)
-        axis_text_color = Color.from_hex(DesignTokens.colors.text_secondary)
+        # ✅ self._grid_color / DesignTokens.colors.X 已是 Color 实例
+        grid_color = self._grid_color
+        axis_text_color = DesignTokens.colors.text_secondary
         axis_font = Font(size=10, weight=400)
         x_range = x_max - x_min if x_max != x_min else 1
         y_range = y_max - y_min if y_max != y_min else 1

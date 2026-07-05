@@ -5,6 +5,7 @@ Avatar 头像组件完整功能演示
 展示文字头像、尺寸、圆形/方形等效果
 """
 
+from tiny_gui.core import Color
 from tiny_gui.ui import Window, Column, Row, Text, Avatar, SizedBox, Divider, ListView
 
 
@@ -23,13 +24,13 @@ def create_demo_window():
                 children=[
                     Avatar(text="张三"),
                     SizedBox(width=15),
-                    Avatar(text="李四", color="#67C23A"),
+                    Avatar(text="李四", color=Color.from_hex("#67C23A")),
                     SizedBox(width=15),
-                    Avatar(text="王五", color="#E6A23C"),
+                    Avatar(text="王五", color=Color.from_hex("#E6A23C")),
                     SizedBox(width=15),
-                    Avatar(text="赵六", color="#F56C6C"),
+                    Avatar(text="赵六", color=Color.from_hex("#F56C6C")),
                     SizedBox(width=15),
-                    Avatar(text="孙七", color="#909399"),
+                    Avatar(text="孙七", color=Color.from_hex("#909399")),
                 ]
             ),
             SizedBox(height=30),
@@ -55,11 +56,11 @@ def create_demo_window():
                 children=[
                     Avatar(text="方", circle=False),
                     SizedBox(width=15),
-                    Avatar(text="形", color="#67C23A", circle=False),
+                    Avatar(text="形", color=Color.from_hex("#67C23A"), circle=False),
                     SizedBox(width=15),
-                    Avatar(text="头", color="#E6A23C", circle=False),
+                    Avatar(text="头", color=Color.from_hex("#E6A23C"), circle=False),
                     SizedBox(width=15),
-                    Avatar(text="像", color="#F56C6C", circle=False),
+                    Avatar(text="像", color=Color.from_hex("#F56C6C"), circle=False),
                 ]
             ),
             SizedBox(height=30),
@@ -69,13 +70,13 @@ def create_demo_window():
             SizedBox(height=15),
             Row(
                 children=[
-                    Avatar(text="红", color="#F56C6C", text_color="#ffffff"),
+                    Avatar(text="红", color=Color.from_hex("#F56C6C"), text_color=Color.from_hex("#ffffff")),
                     SizedBox(width=15),
-                    Avatar(text="蓝", color="#409EFF", text_color="#ffffff"),
+                    Avatar(text="蓝", color=Color.from_hex("#409EFF"), text_color=Color.from_hex("#ffffff")),
                     SizedBox(width=15),
-                    Avatar(text="绿", color="#67C23A", text_color="#ffffff"),
+                    Avatar(text="绿", color=Color.from_hex("#67C23A"), text_color=Color.from_hex("#ffffff")),
                     SizedBox(width=15),
-                    Avatar(text="紫", color="#9B59B6", text_color="#ffffff"),
+                    Avatar(text="紫", color=Color.from_hex("#9B59B6"), text_color=Color.from_hex("#ffffff")),
                 ]
             ),
             SizedBox(height=30),
@@ -85,17 +86,17 @@ def create_demo_window():
             SizedBox(height=15),
             Row(
                 children=[
-                    Avatar(text="U", color="#409EFF", size=32),
+                    Avatar(text="U", color=Color.from_hex("#409EFF"), size=32),
                     SizedBox(width=10),
-                    Avatar(text="S", color="#67C23A", circle=False, size=32),
+                    Avatar(text="S", color=Color.from_hex("#67C23A"), circle=False, size=32),
                     SizedBox(width=10),
-                    Avatar(text="E", color="#E6A23C"),
+                    Avatar(text="E", color=Color.from_hex("#E6A23C")),
                     SizedBox(width=10),
-                    Avatar(text="R", color="#F56C6C", circle=False),
+                    Avatar(text="R", color=Color.from_hex("#F56C6C"), circle=False),
                     SizedBox(width=10),
-                    Avatar(text="小", color="#909399", size=48),
+                    Avatar(text="小", color=Color.from_hex("#909399"), size=48),
                     SizedBox(width=10),
-                    Avatar(text="大", color="#9B59B6", circle=False, size=48),
+                    Avatar(text="大", color=Color.from_hex("#9B59B6"), circle=False, size=48),
                 ]
             ),
             SizedBox(height=30),

@@ -294,16 +294,15 @@ class DatePicker(Component):
     def _render_input(self, context: IGraphicsContext):
         abs_x, abs_y = self.get_absolute_position()
         input_h = self.INPUT_H
-        bg_rgb = Color.from_hex(
-            DesignTokens.colors.bg_disabled if not self.enabled else DesignTokens.colors.bg_white
-        ).to_rgb()
-        border_rgb = Color.from_hex(DesignTokens.colors.border_disabled).to_rgb()
+        # ✅ DesignTokens.colors.X 已是 Color 实例，直接使用
+        bg_color = DesignTokens.colors.bg_disabled if not self.enabled else DesignTokens.colors.bg_white
+        border_color = DesignTokens.colors.border_disabled
 
         input_rect = Rect(abs_x, abs_y, self.width, input_h)
         context.draw_rectangle(
             input_rect,
-            fill_color=Color.from_tuple(bg_rgb),
-            border_color=Color.from_tuple(border_rgb),
+            fill_color=bg_color,
+            border_color=border_color,
             border_width=1,
             radius=DesignTokens.border_radius.RADIUS_SM,
         )
@@ -311,16 +310,14 @@ class DatePicker(Component):
         font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=400)
         if self._selected_date:
             text = self._selected_date.strftime("%Y-%m-%d")
-            text_rgb = Color.from_hex(
-                DesignTokens.colors.text_disabled if not self.enabled else DesignTokens.colors.text_primary
-            ).to_rgb()
+            text_color = DesignTokens.colors.text_disabled if not self.enabled else DesignTokens.colors.text_primary
         else:
             text = self._placeholder
-            text_rgb = Color.from_hex(
+            text_color = (
                 DesignTokens.colors.text_placeholder_disabled
                 if not self.enabled
                 else DesignTokens.colors.text_secondary
-            ).to_rgb()
+            )
 
         text_rect = Rect(
             abs_x + 10,
@@ -328,20 +325,20 @@ class DatePicker(Component):
             self.width - 30,
             DesignTokens.typography.FONT_SIZE_BASE,
         )
-        context.draw_text(text, text_rect, font, Color.from_tuple(text_rgb))
+        context.draw_text(text, text_rect, font, text_color)
 
     def _render_panel(self, context: IGraphicsContext):
         abs_x, abs_y = self.get_absolute_position()
         panel_y = abs_y + self._get_panel_offset()
         panel_h = self.PANEL_H
-        bg_rgb = Color.from_hex(DesignTokens.colors.bg_white).to_rgb()
-        border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
+        bg_color = DesignTokens.colors.bg_white
+        border_color = DesignTokens.colors.border_lighter
 
         panel_rect = Rect(abs_x, panel_y, self.width, panel_h)
         context.draw_rectangle(
             panel_rect,
-            fill_color=Color.from_tuple(bg_rgb),
-            border_color=Color.from_tuple(border_rgb),
+            fill_color=bg_color,
+            border_color=border_color,
             border_width=1,
             radius=DesignTokens.border_radius.RADIUS_SM,
         )
@@ -352,53 +349,53 @@ class DatePicker(Component):
 
     def _render_header(self, context: IGraphicsContext, abs_x: float, y: float):
         font = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=600)
-        text_rgb = Color.from_hex(DesignTokens.colors.text_primary).to_rgb()
-        arrow_rgb = Color.from_hex(DesignTokens.colors.text_regular).to_rgb()
+        text_color = DesignTokens.colors.text_primary
+        arrow_color = DesignTokens.colors.text_regular
 
         title = f"{self._view_year}年{self._view_month:02d}月"
         title_rect = Rect(
             abs_x + (self.width - len(title) * 7) / 2, y + 6, len(title) * 7, DesignTokens.typography.FONT_SIZE_SM
         )
-        context.draw_text(title, title_rect, font, Color.from_tuple(text_rgb))
+        context.draw_text(title, title_rect, font, text_color)
 
         nav_y = y + 10
         s = 4
 
         # << prev year
         cx = abs_x + 4
-        context.draw_line(cx + s, nav_y - s, cx, nav_y, Color.from_tuple(arrow_rgb), 1.5)
-        context.draw_line(cx, nav_y, cx + s, nav_y + s, Color.from_tuple(arrow_rgb), 1.5)
+        context.draw_line(cx + s, nav_y - s, cx, nav_y, arrow_color, 1.5)
+        context.draw_line(cx, nav_y, cx + s, nav_y + s, arrow_color, 1.5)
         cx = abs_x + 10
-        context.draw_line(cx + s, nav_y - s, cx, nav_y, Color.from_tuple(arrow_rgb), 1.5)
-        context.draw_line(cx, nav_y, cx + s, nav_y + s, Color.from_tuple(arrow_rgb), 1.5)
+        context.draw_line(cx + s, nav_y - s, cx, nav_y, arrow_color, 1.5)
+        context.draw_line(cx, nav_y, cx + s, nav_y + s, arrow_color, 1.5)
 
         # < prev month
         cx = abs_x + 27
-        context.draw_line(cx + s, nav_y - s, cx, nav_y, Color.from_tuple(arrow_rgb), 1.5)
-        context.draw_line(cx, nav_y, cx + s, nav_y + s, Color.from_tuple(arrow_rgb), 1.5)
+        context.draw_line(cx + s, nav_y - s, cx, nav_y, arrow_color, 1.5)
+        context.draw_line(cx, nav_y, cx + s, nav_y + s, arrow_color, 1.5)
 
         # > next month
         cx = abs_x + self.width - 27
-        context.draw_line(cx - s, nav_y - s, cx, nav_y, Color.from_tuple(arrow_rgb), 1.5)
-        context.draw_line(cx, nav_y, cx - s, nav_y + s, Color.from_tuple(arrow_rgb), 1.5)
+        context.draw_line(cx - s, nav_y - s, cx, nav_y, arrow_color, 1.5)
+        context.draw_line(cx, nav_y, cx - s, nav_y + s, arrow_color, 1.5)
 
         # >> next year
         cx = abs_x + self.width - 10
-        context.draw_line(cx - s, nav_y - s, cx, nav_y, Color.from_tuple(arrow_rgb), 1.5)
-        context.draw_line(cx, nav_y, cx - s, nav_y + s, Color.from_tuple(arrow_rgb), 1.5)
+        context.draw_line(cx - s, nav_y - s, cx, nav_y, arrow_color, 1.5)
+        context.draw_line(cx, nav_y, cx - s, nav_y + s, arrow_color, 1.5)
         cx = abs_x + self.width - 4
-        context.draw_line(cx - s, nav_y - s, cx, nav_y, Color.from_tuple(arrow_rgb), 1.5)
-        context.draw_line(cx, nav_y, cx - s, nav_y + s, Color.from_tuple(arrow_rgb), 1.5)
+        context.draw_line(cx - s, nav_y - s, cx, nav_y, arrow_color, 1.5)
+        context.draw_line(cx, nav_y, cx - s, nav_y + s, arrow_color, 1.5)
 
     def _render_weekdays(self, context: IGraphicsContext, abs_x: float, y: float):
         font = Font(size=DesignTokens.typography.FONT_SIZE_XS, weight=400)
-        text_rgb = Color.from_hex(DesignTokens.colors.text_secondary).to_rgb()
+        text_color = DesignTokens.colors.text_secondary
         weekdays = ["日", "一", "二", "三", "四", "五", "六"]
         col_w = self.width / 7
 
         for i, day in enumerate(weekdays):
             cell_rect = Rect(abs_x + i * col_w + (col_w - 7) / 2, y + 4, 14, DesignTokens.typography.FONT_SIZE_XS)
-            context.draw_text(day, cell_rect, font, Color.from_tuple(text_rgb))
+            context.draw_text(day, cell_rect, font, text_color)
 
     def _render_days(self, context: IGraphicsContext, abs_x: float, y: float):
         weeks = self._get_month_days()
@@ -407,10 +404,9 @@ class DatePicker(Component):
         font = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=400)
         active_font = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=700)
 
-        primary_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
-        text_rgb = Color.from_hex(DesignTokens.colors.text_primary).to_rgb()
-        Color.from_hex(DesignTokens.colors.text_secondary).to_rgb()
-        hover_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
+        primary_color = DesignTokens.colors.primary
+        text_color = DesignTokens.colors.text_primary
+        hover_color = DesignTokens.colors.primary.with_alpha(40)
 
         for row_i, week in enumerate(weeks):
             for col_i, day in enumerate(week):
@@ -437,26 +433,26 @@ class DatePicker(Component):
 
                 if is_selected:
                     sel_rect = Rect(cell_cx - 12, cell_cy - 12, 24, 24)
-                    context.draw_ellipse(sel_rect, fill_color=Color.from_tuple(primary_rgb))
+                    context.draw_ellipse(sel_rect, fill_color=primary_color)
                     day_text = str(day)
                     tw, th = context.measure_text(day_text, active_font)
                     day_rect = Rect(cell_cx - tw / 2, cell_cy - th / 2, tw, th)
-                    context.draw_text(day_text, day_rect, active_font, Color.from_hex(DesignTokens.colors.white))
+                    context.draw_text(day_text, day_rect, active_font, DesignTokens.colors.white)
                 elif is_today:
                     today_rect = Rect(cell_cx - 12, cell_cy - 12, 24, 24)
-                    context.draw_ellipse(today_rect, fill_color=None, border_color=Color.from_tuple(primary_rgb))
+                    context.draw_ellipse(today_rect, fill_color=None, border_color=primary_color)
                     day_text = str(day)
                     tw, th = context.measure_text(day_text, active_font)
                     day_rect = Rect(cell_cx - tw / 2, cell_cy - th / 2, tw, th)
-                    context.draw_text(day_text, day_rect, active_font, Color.from_tuple(primary_rgb))
+                    context.draw_text(day_text, day_rect, active_font, primary_color)
                 else:
                     if is_hovered:
                         hover_rect = Rect(cell_cx - 12, cell_cy - 12, 24, 24)
-                        context.draw_ellipse(hover_rect, fill_color=Color(hover_rgb[0], hover_rgb[1], hover_rgb[2], 40))
+                        context.draw_ellipse(hover_rect, fill_color=hover_color)
                     day_text = str(day)
                     tw, th = context.measure_text(day_text, font)
                     day_rect = Rect(cell_cx - tw / 2, cell_cy - th / 2, tw, th)
-                    context.draw_text(day_text, day_rect, font, Color.from_tuple(text_rgb))
+                    context.draw_text(day_text, day_rect, font, text_color)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()

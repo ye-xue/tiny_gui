@@ -85,7 +85,7 @@ class Slider(Component):
         show_value: bool = False,
         style: Union[SliderStyle, str] = SliderStyle.DEFAULT,
         enabled: bool = True,
-        color: str = DesignTokens.colors.primary,
+        color: Color = DesignTokens.colors.primary,
         track_height: int = DEFAULT_TRACK_HEIGHT,
         thumb_size: int = DEFAULT_THUMB_SIZE,
         font_size: int = DEFAULT_FONT_SIZE,
@@ -159,11 +159,11 @@ class Slider(Component):
         self.request_layout()
 
     @property
-    def color(self) -> str:
+    def color(self) -> Color:
         return self._color
 
     @color.setter
-    def color(self, value: str):
+    def color(self, value: Color):
         self._color = value
         self.request_repaint()
 
@@ -296,24 +296,26 @@ class Slider(Component):
         thumb_y = self.y + self.height / 2
         thumb = self._thumb_size
 
+        # ✅ DesignTokens.colors.X 已是 Color 实例；self._color 已归一化为 Color
+        white = Color(255, 255, 255)
         if not self.enabled:
-            track_bg_rgb = Color.from_hex(DesignTokens.colors.border_disabled).to_rgb()
-            track_fill_rgb = Color.from_hex(DesignTokens.colors.border_disabled).to_rgb()
-            thumb_rgb = Color.from_hex(DesignTokens.colors.text_disabled).to_rgb()
+            track_bg_color = DesignTokens.colors.border_disabled
+            track_fill_color = DesignTokens.colors.border_disabled
+            thumb_fill = DesignTokens.colors.text_disabled
         else:
-            track_bg_rgb = Color.from_hex(DesignTokens.colors.bg_page).to_rgb()
-            track_fill_rgb = Color.from_hex(self._color).to_rgb()
+            track_bg_color = DesignTokens.colors.bg_page
+            track_fill_color = self._color
             if self._hovered or self._dragging:
-                thumb_rgb = Color.from_hex(self._color).to_rgb()
+                thumb_fill = self._color
             else:
-                thumb_rgb = (255, 255, 255)
+                thumb_fill = white
 
         track_radius = self._track_height / 2
 
         bg_track = Rect(track_rect.x, track_rect.y, track_rect.width, track_rect.height)
         context.draw_rectangle(
             bg_track,
-            fill_color=Color.from_tuple(track_bg_rgb),
+            fill_color=track_bg_color,
             border_color=None,
             radius=track_radius,
         )
@@ -332,7 +334,7 @@ class Slider(Component):
                     )
                     context.draw_rectangle(
                         bg_track,
-                        fill_color=Color.from_tuple(track_fill_rgb),
+                        fill_color=track_fill_color,
                         border_color=None,
                         radius=track_radius,
                     )
@@ -342,12 +344,11 @@ class Slider(Component):
         thumb_radius = thumb / 2
 
         thumb_rect = Rect(thumb_x - thumb / 2, thumb_y - thumb / 2, thumb, thumb)
-        thumb_fill = Color.from_tuple(thumb_rgb)
         if self.enabled and not self._dragging and not self._hovered:
             context.draw_rectangle(
                 thumb_rect,
                 fill_color=thumb_fill,
-                border_color=Color.from_hex(self._color),
+                border_color=self._color,
                 border_width=2,
                 radius=thumb_radius,
             )
@@ -362,9 +363,7 @@ class Slider(Component):
         if self._show_value:
             val_text = f"{self._value:.0f}" if self._step >= 1 else f"{self._value:.1f}"
             font = Font(size=self._font_size, weight=400)
-            text_color_hex = DesignTokens.colors.text_regular
-            text_rgb = Color.from_hex(text_color_hex).to_rgb()
-            text_color = Color.from_tuple(text_rgb)
+            text_color = DesignTokens.colors.text_regular
 
             val_x = self.x + self.width + DesignTokens.spacing.SPACING_2
             val_y = self.y + (self.height - self._font_size) / 2

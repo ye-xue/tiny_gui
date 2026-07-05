@@ -76,7 +76,7 @@ class Image(Component):
         self.request_repaint()
 
     @property
-    def placeholder_color(self):
+    def placeholder_color(self) -> Color:
         return self._placeholder_color
 
     @placeholder_color.setter
@@ -92,7 +92,7 @@ class Image(Component):
         fit: Union[ImageFit, str] = ImageFit.CONTAIN,
         opacity: float = 1.0,
         radius: float = 0,
-        placeholder_color: str = DesignTokens.colors.bg_page,
+        placeholder_color: Color = DesignTokens.colors.bg_page,
         **kwargs,
     ):
         """
@@ -185,11 +185,10 @@ class Image(Component):
 
     def _render_placeholder(self, context: IGraphicsContext):
         rect = Rect(self.x, self.y, self.width, self.height)
-        rgb = Color.from_hex(self._placeholder_color).to_rgb()
         context.draw_rectangle(
             rect,
-            fill_color=Color.from_tuple(rgb),
-            border_color=Color.from_hex(DesignTokens.colors.border_lighter),
+            fill_color=self._placeholder_color,
+            border_color=DesignTokens.colors.border_lighter,
             border_width=1,
             radius=self._radius,
         )

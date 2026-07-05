@@ -1,3 +1,4 @@
+from tiny_gui.core import Color
 from tiny_gui.theme import DesignTokens
 from tiny_gui.ui import BoxConstraints, Button
 from tiny_gui.ui.enums import ComponentType
@@ -133,6 +134,6 @@ def test_button_color_override():
     btn_primary = Button(text="x", type=ComponentType.PRIMARY)
     assert btn_primary.effective_color == DesignTokens.colors.primary
 
-    btn_override = Button(text="x", type=ComponentType.PRIMARY, color="#123456")
-    assert btn_override.color == "#123456"
-    assert btn_override.effective_color == "#123456"
+    btn_override = Button(text="x", type=ComponentType.PRIMARY, color=Color.from_hex("#123456"))
+    assert btn_override.color == Color.from_hex("#123456")
+    assert btn_override.effective_color == Color.from_hex("#123456")

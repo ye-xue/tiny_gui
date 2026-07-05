@@ -201,9 +201,9 @@ class VirtualTableSelectionMixin:
         box_x = cx + (col_width - box_size) / 2
         box_y = header_y + (row_height - box_size) / 2
 
-        border_color = self._theme_color(DesignTokens.colors.border_lighter)
-        primary_color = self._theme_color(DesignTokens.colors.primary)
-        white_color = self._theme_color(DesignTokens.colors.bg_white)
+        border_color = DesignTokens.colors.border_lighter
+        primary_color = DesignTokens.colors.primary
+        white_color = DesignTokens.colors.bg_white
 
         if checked_count == total and total > 0:
             # 全选：填充 + 勾选

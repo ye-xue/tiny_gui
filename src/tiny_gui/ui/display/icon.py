@@ -43,7 +43,12 @@ class Icon(Component):
     """
 
     def __init__(
-        self, text: str = "", svg: str = "", size: float = 16, color: str = DesignTokens.colors.text_regular, **kwargs
+        self,
+        text: str = "",
+        svg: str = "",
+        size: float = 16,
+        color: Color = DesignTokens.colors.text_regular,
+        **kwargs,
     ):
         """
         Args:
@@ -154,16 +159,17 @@ class Icon(Component):
             self.request_layout()
 
     @property
-    def color(self) -> str:
+    def color(self) -> Color:
         return self._color
 
     @color.setter
     def color(self, value):
-        if getattr(self, "_color", None) != value:
-            self._color = value
+        new_color = value
+        if getattr(self, "_color", None) != new_color:
+            self._color = new_color
             w = self._get_svg_widget()
             if w:
-                w.color = value
+                w.color = new_color
             self.request_repaint()
 
     # ==================== SVG 委托属性 ====================
@@ -235,8 +241,7 @@ class Icon(Component):
 
     def render(self, context: IGraphicsContext):
         if self._text:
-            color_obj = Color.from_hex(self._color)
-            self._render_text_icon(context, color_obj)
+            self._render_text_icon(context, self._color)
         else:
             # 渲染 Svg 子组件
             for child in self._children:

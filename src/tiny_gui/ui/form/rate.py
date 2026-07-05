@@ -76,8 +76,8 @@ class Rate(Component):
         allow_half: bool = False,
         readonly: bool = False,
         enabled: bool = True,
-        color: str = DesignTokens.colors.rate,
-        void_color: str = DesignTokens.colors.border_lighter,
+        color: Color = DesignTokens.colors.rate,
+        void_color: Color = DesignTokens.colors.border_lighter,
         icon: str = "★",
         on_change: Callable[[float], None] = None,
         star_size: int = DEFAULT_STAR_SIZE,
@@ -130,11 +130,11 @@ class Rate(Component):
         self.request_layout()
 
     @property
-    def color(self) -> str:
+    def color(self) -> Color:
         return self._color
 
     @color.setter
-    def color(self, val: str):
+    def color(self, val: Color):
         self._color = val
         self.request_repaint()
 
@@ -157,11 +157,11 @@ class Rate(Component):
         self.request_layout()
 
     @property
-    def void_color(self) -> str:
+    def void_color(self) -> Color:
         return self._void_color
 
     @void_color.setter
-    def void_color(self, value: str):
+    def void_color(self, value: Color):
         self._void_color = value
         self.request_repaint()
 
@@ -246,12 +246,13 @@ class Rate(Component):
         )
         step_w = self._star_size + self._gap
 
-        active_color = Color.from_hex(self._color)
-        void_color = Color.from_hex(self._void_color)
-
-        if not self.enabled:
-            active_color = Color.from_hex(DesignTokens.colors.text_disabled)
-            void_color = Color.from_hex(DesignTokens.colors.border_lighter)
+        # ✅ self._color / self._void_color 已是 Color 实例
+        if self.enabled:
+            active_color = self._color
+            void_color = self._void_color
+        else:
+            active_color = DesignTokens.colors.text_disabled
+            void_color = DesignTokens.colors.border_lighter
 
         font = Font(size=self._star_size, weight=400)
 

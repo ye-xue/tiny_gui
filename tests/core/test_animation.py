@@ -4,6 +4,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from tiny_gui.core import Color
 from tiny_gui.core.animation import (
     Animatable,
     Animation,
@@ -409,14 +410,14 @@ class TestTween:
 
     def test_color_tween(self):
         t = ColorTween("#000000", "#ffffff")
-        assert t.lerp(0) == "#000000"
-        assert t.lerp(1) == "#ffffff"
+        assert t.lerp(0) == Color.from_hex("#000000")
+        assert t.lerp(1) == Color.from_hex("#ffffff")
         mid = t.lerp(0.5)
-        assert mid == "#7f7f7f"
+        assert mid == Color.from_hex("#7f7f7f")
 
     def test_color_tween_tuple(self):
         t = ColorTween((0, 0, 0), (255, 255, 255))
-        assert t.lerp(0.5) == "#7f7f7f"
+        assert t.lerp(0.5) == Color.from_hex("#7f7f7f")
 
 
 # ==================== 动画控制器测试 ====================
@@ -827,7 +828,7 @@ class TestAnimation:
         ctrl.forward()
         frame = AnimationFrame(timestamp=0, delta_time=0.5)
         ctrl.on_animation_frame(frame)
-        assert anim.value == "#7f7f7f"
+        assert anim.value == Color.from_hex("#7f7f7f")
 
 
 # ==================== 补充：AnimationController 边界测试 ====================

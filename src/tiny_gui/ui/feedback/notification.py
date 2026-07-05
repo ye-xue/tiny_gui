@@ -285,13 +285,12 @@ class Notification(Component, Animatable):
         context.draw_rectangle(shadow_rect, fill_color=shadow_color, radius=DesignTokens.border_radius.RADIUS_MD)
 
         # Element Plus: bg-overlay, border-lighter, radius 8px
-        bg_rgb = Color.from_hex(DesignTokens.colors.bg_white).to_rgb()
-        border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
+        # ✅ DesignTokens.colors.X 已是 Color 实例，直接使用
         item_rect = Rect(self.x, item_y, self.width, item_h)
         context.draw_rectangle(
             item_rect,
-            fill_color=Color.from_tuple(bg_rgb),
-            border_color=Color.from_tuple(border_rgb),
+            fill_color=DesignTokens.colors.bg_white,
+            border_color=DesignTokens.colors.border_lighter,
             border_width=1,
             radius=DesignTokens.border_radius.RADIUS_MD,
         )
@@ -317,26 +316,24 @@ class Notification(Component, Animatable):
 
         # Title: font-weight bold, font-size 16px, color text-primary
         font_title = Font(size=DesignTokens.typography.FONT_SIZE_MD, weight=700)
-        title_rgb = Color.from_hex(DesignTokens.colors.text_primary).to_rgb()
         title_rect = Rect(self.x + group_x, item_y + self._PADDING_TOP, group_w, self._ICON_SIZE)
-        context.draw_text(item.title, title_rect, font_title, Color.from_tuple(title_rgb))
+        context.draw_text(item.title, title_rect, font_title, DesignTokens.colors.text_primary)
 
         # Content: font-size 14px, color text-regular, margin-top 6px
         if item.message:
             font_msg = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=400)
-            msg_rgb = Color.from_hex(DesignTokens.colors.text_regular).to_rgb()
             msg_y = item_y + self._PADDING_TOP + self._ICON_SIZE + 6
             msg_rect = Rect(self.x + group_x, msg_y, group_w, 24)
-            context.draw_text(item.message, msg_rect, font_msg, Color.from_tuple(msg_rgb))
+            context.draw_text(item.message, msg_rect, font_msg, DesignTokens.colors.text_regular)
 
         # Element Plus: close button at top: 18px, right: 15px
         close_cx = self.x + self.width - 15
         close_cy = item_y + 18
         # Element Plus: close color = text-placeholder, hover = text-secondary
         if close_hovered:
-            close_color = Color.from_hex(DesignTokens.colors.text_secondary)
+            close_color = DesignTokens.colors.text_secondary
         else:
-            close_color = Color.from_hex(DesignTokens.colors.text_placeholder)
+            close_color = DesignTokens.colors.text_placeholder
         s = 5
         context.draw_line(close_cx - s, close_cy - s, close_cx + s, close_cy + s, close_color, 1.5)
         context.draw_line(close_cx + s, close_cy - s, close_cx - s, close_cy + s, close_color, 1.5)

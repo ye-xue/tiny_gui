@@ -5,6 +5,7 @@
 展示 Spinner、SimpleLoading、DotLoading 的独立使用、包裹子组件、不同尺寸等效果
 """
 
+from tiny_gui.core import Color
 from tiny_gui.ui import (
     Window,
     Column,
@@ -107,13 +108,13 @@ def create_demo_window():
             SizedBox(height=15),
             Row(
                 children=[
-                    Spinner(size=30, color="#409EFF"),
+                    Spinner(size=30, color=Color.from_hex("#409EFF")),
                     SizedBox(width=20),
-                    Spinner(size=30, color="#67C23A"),
+                    Spinner(size=30, color=Color.from_hex("#67C23A")),
                     SizedBox(width=20),
-                    Spinner(size=30, color="#E6A23C"),
+                    Spinner(size=30, color=Color.from_hex("#E6A23C")),
                     SizedBox(width=20),
-                    Spinner(size=30, color="#F56C6C"),
+                    Spinner(size=30, color=Color.from_hex("#F56C6C")),
                 ]
             ),
             SizedBox(height=30),
@@ -208,7 +209,7 @@ def create_demo_window():
                             SizedBox(height=4),
                             Text(text="旋转圆弧", font_size=11, type="info"),
                             SizedBox(height=8),
-                            Spinner(size=30, color="#409EFF"),
+                            Spinner(size=30, color=Color.from_hex("#409EFF")),
                         ],
                         spacing=0,
                         cross_axis_align="center",
@@ -220,7 +221,7 @@ def create_demo_window():
                             SizedBox(height=4),
                             Text(text="闪烁方块", font_size=11, type="info"),
                             SizedBox(height=8),
-                            SimpleLoading(size=30, color="#67C23A"),
+                            SimpleLoading(size=30, color=Color.from_hex("#67C23A")),
                         ],
                         spacing=0,
                         cross_axis_align="center",
@@ -232,7 +233,7 @@ def create_demo_window():
                             SizedBox(height=4),
                             Text(text="点阵闪烁", font_size=11, type="info"),
                             SizedBox(height=8),
-                            DotLoading(size=48, color="#E6A23C"),
+                            DotLoading(size=48, color=Color.from_hex("#E6A23C")),
                         ],
                         spacing=0,
                         cross_axis_align="center",
@@ -250,11 +251,11 @@ def create_demo_window():
                             SizedBox(height=5),
                             Row(
                                 children=[
-                                    Spinner(size=20, color="#409EFF"),
+                                    Spinner(size=20, color=Color.from_hex("#409EFF")),
                                     SizedBox(width=8),
-                                    Spinner(size=20, color="#67C23A"),
+                                    Spinner(size=20, color=Color.from_hex("#67C23A")),
                                     SizedBox(width=8),
-                                    Spinner(size=20, color="#F56C6C"),
+                                    Spinner(size=20, color=Color.from_hex("#F56C6C")),
                                 ]
                             ),
                         ],
@@ -268,11 +269,11 @@ def create_demo_window():
                             SizedBox(height=5),
                             Row(
                                 children=[
-                                    SimpleLoading(size=20, color="#409EFF"),
+                                    SimpleLoading(size=20, color=Color.from_hex("#409EFF")),
                                     SizedBox(width=8),
-                                    SimpleLoading(size=20, color="#67C23A"),
+                                    SimpleLoading(size=20, color=Color.from_hex("#67C23A")),
                                     SizedBox(width=8),
-                                    SimpleLoading(size=20, color="#F56C6C"),
+                                    SimpleLoading(size=20, color=Color.from_hex("#F56C6C")),
                                 ]
                             ),
                         ],
@@ -286,11 +287,11 @@ def create_demo_window():
                             SizedBox(height=5),
                             Row(
                                 children=[
-                                    DotLoading(size=48, color="#409EFF"),
+                                    DotLoading(size=48, color=Color.from_hex("#409EFF")),
                                     SizedBox(width=8),
-                                    DotLoading(size=48, color="#67C23A"),
+                                    DotLoading(size=48, color=Color.from_hex("#67C23A")),
                                     SizedBox(width=8),
-                                    DotLoading(size=48, color="#F56C6C"),
+                                    DotLoading(size=48, color=Color.from_hex("#F56C6C")),
                                 ]
                             ),
                         ],
@@ -363,7 +364,7 @@ def create_demo_window():
                             DotLoading(
                                 child=Button(text="提交", type="primary"),
                                 loading=True,
-                                color="#E6A23C",
+                                color=Color.from_hex("#E6A23C"),
                                 size=40,
                             ),
                         ],
@@ -377,7 +378,7 @@ def create_demo_window():
                             DotLoading(
                                 child=Button(text="提交", type="primary"),
                                 loading=False,
-                                color="#E6A23C",
+                                color=Color.from_hex("#E6A23C"),
                                 size=40,
                             ),
                         ],
@@ -392,7 +393,7 @@ def create_demo_window():
                                 child=Button(text="提交", type="primary"),
                                 loading=True,
                                 overlay_opacity=0.7,
-                                color="#E6A23C",
+                                color=Color.from_hex("#E6A23C"),
                                 size=40,
                             ),
                         ],

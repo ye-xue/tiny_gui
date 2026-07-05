@@ -13,22 +13,22 @@ from tiny_gui.theme.tokens import (
 
 class TestColorTokens:
     def test_brand_colors_exist(self):
-        assert ColorTokens.BLUE_500 == "#409EFF"
-        assert ColorTokens.GREEN_500 == "#67C23A"
-        assert ColorTokens.ORANGE_500 == "#E6A23C"
-        assert ColorTokens.RED_500 == "#F56C6C"
-        assert ColorTokens.GRAY_500 == "#909399"
+        assert ColorTokens.BLUE_500 == Color.from_hex("#409EFF")
+        assert ColorTokens.GREEN_500 == Color.from_hex("#67C23A")
+        assert ColorTokens.ORANGE_500 == Color.from_hex("#E6A23C")
+        assert ColorTokens.RED_500 == Color.from_hex("#F56C6C")
+        assert ColorTokens.GRAY_500 == Color.from_hex("#909399")
 
     def test_neutral_colors_exist(self):
-        assert ColorTokens.TEXT_PRIMARY == "#303133"
-        assert ColorTokens.BG_WHITE == "#FFFFFF"
-        assert ColorTokens.BORDER_BASE == "#DCDFE6"
+        assert ColorTokens.TEXT_PRIMARY == Color.from_hex("#303133")
+        assert ColorTokens.BG_WHITE == Color.from_hex("#FFFFFF")
+        assert ColorTokens.BORDER_BASE == Color.from_hex("#DCDFE6")
 
     def test_state_colors_exist(self):
-        assert ColorTokens.SUCCESS_COLOR == "#67C23A"
-        assert ColorTokens.WARNING_COLOR == "#E6A23C"
-        assert ColorTokens.DANGER_COLOR == "#F56C6C"
-        assert ColorTokens.INFO_COLOR == "#909399"
+        assert ColorTokens.SUCCESS_COLOR == Color.from_hex("#67C23A")
+        assert ColorTokens.WARNING_COLOR == Color.from_hex("#E6A23C")
+        assert ColorTokens.DANGER_COLOR == Color.from_hex("#F56C6C")
+        assert ColorTokens.INFO_COLOR == Color.from_hex("#909399")
 
     def test_to_rgb_from_hex(self):
         r, g, b = Color.from_hex("#409EFF").to_rgb()
@@ -54,8 +54,8 @@ class TestColorTokens:
 
     def test_pure_color_tokens(self):
         """纯色与评分色令牌（v0.4.2 新增）"""
-        assert ColorTokens.BLACK == "#000000"
-        assert ColorTokens.RATE_COLOR == "#F7BA2A"
+        assert ColorTokens.BLACK == Color.from_hex("#000000")
+        assert ColorTokens.RATE_COLOR == Color.from_hex("#F7BA2A")
 
     def test_to_rgb_handles_rgba_func(self):
         """to_rgb 委托 Color.from_hex，支持 rgba() 格式"""
@@ -78,66 +78,66 @@ class TestDesignTokensColorDelegation:
         assert Color.from_hex("#FFF").to_rgb() == (255, 255, 255)
 
     def test_colors_black_and_rate(self):
-        assert DesignTokens.colors.black == "#000000"
-        assert DesignTokens.colors.rate == "#F7BA2A"
+        assert DesignTokens.colors.black == Color.from_hex("#000000")
+        assert DesignTokens.colors.rate == Color.from_hex("#F7BA2A")
 
     def test_get_lighter_color_delegates_color_lighten(self):
         from tiny_gui.core import Color
 
-        expected = Color.from_hex("#409EFF").lighten(DesignTokens.colors.HOVER_LIGHTEN_FACTOR).to_hex()
+        expected = Color.from_hex("#409EFF").lighten(DesignTokens.colors.HOVER_LIGHTEN_FACTOR)
         assert DesignTokens.colors.get_lighter_color("#409EFF") == expected
 
     def test_get_darker_color_delegates_color_darken(self):
         from tiny_gui.core import Color
 
-        expected = Color.from_hex("#409EFF").darken(DesignTokens.colors.PRESSED_DARKEN_FACTOR).to_hex()
+        expected = Color.from_hex("#409EFF").darken(DesignTokens.colors.PRESSED_DARKEN_FACTOR)
         assert DesignTokens.colors.get_darker_color("#409EFF") == expected
 
     def test_all_shades_blue(self):
-        assert ColorTokens.BLUE_50 == "#ECF5FF"
-        assert ColorTokens.BLUE_100 == "#D9ECFF"
-        assert ColorTokens.BLUE_200 == "#C6E2FF"
-        assert ColorTokens.BLUE_300 == "#B3D8FF"
-        assert ColorTokens.BLUE_400 == "#A0CFFF"
-        assert ColorTokens.BLUE_500 == "#409EFF"
-        assert ColorTokens.BLUE_600 == "#337ECC"
-        assert ColorTokens.BLUE_700 == "#265F99"
-        assert ColorTokens.BLUE_800 == "#1A4066"
-        assert ColorTokens.BLUE_900 == "#0D2033"
+        assert ColorTokens.BLUE_50 == Color.from_hex("#ECF5FF")
+        assert ColorTokens.BLUE_100 == Color.from_hex("#D9ECFF")
+        assert ColorTokens.BLUE_200 == Color.from_hex("#C6E2FF")
+        assert ColorTokens.BLUE_300 == Color.from_hex("#B3D8FF")
+        assert ColorTokens.BLUE_400 == Color.from_hex("#A0CFFF")
+        assert ColorTokens.BLUE_500 == Color.from_hex("#409EFF")
+        assert ColorTokens.BLUE_600 == Color.from_hex("#337ECC")
+        assert ColorTokens.BLUE_700 == Color.from_hex("#265F99")
+        assert ColorTokens.BLUE_800 == Color.from_hex("#1A4066")
+        assert ColorTokens.BLUE_900 == Color.from_hex("#0D2033")
 
     def test_border_colors(self):
-        assert ColorTokens.BORDER_BASE == "#DCDFE6"
-        assert ColorTokens.BORDER_LIGHT == "#E4E7ED"
-        assert ColorTokens.BORDER_LIGHTER == "#EBEEF5"
-        assert ColorTokens.BORDER_EXTRA_LIGHT == "#F2F6FC"
+        assert ColorTokens.BORDER_BASE == Color.from_hex("#DCDFE6")
+        assert ColorTokens.BORDER_LIGHT == Color.from_hex("#E4E7ED")
+        assert ColorTokens.BORDER_LIGHTER == Color.from_hex("#EBEEF5")
+        assert ColorTokens.BORDER_EXTRA_LIGHT == Color.from_hex("#F2F6FC")
 
     def test_fill_colors(self):
-        assert ColorTokens.FILL_BASE == "#F0F2F5"
-        assert ColorTokens.FILL_LIGHT == "#F5F7FA"
-        assert ColorTokens.FILL_LIGHTER == "#FAFAFA"
-        assert ColorTokens.FILL_DARK == "#DCDFE6"
+        assert ColorTokens.FILL_BASE == Color.from_hex("#F0F2F5")
+        assert ColorTokens.FILL_LIGHT == Color.from_hex("#F5F7FA")
+        assert ColorTokens.FILL_LIGHTER == Color.from_hex("#FAFAFA")
+        assert ColorTokens.FILL_DARK == Color.from_hex("#DCDFE6")
 
     def test_mask_colors(self):
-        assert ColorTokens.MASK_LIGHT == "rgba(255, 255, 255, 0.5)"
-        assert ColorTokens.MASK_DARK_LIGHT == "rgba(0, 0, 0, 0.3)"
-        assert ColorTokens.MASK_DARK_MEDIUM == "rgba(0, 0, 0, 0.5)"
-        assert ColorTokens.MASK_DARK_HEAVY == "rgba(0, 0, 0, 0.7)"
+        assert ColorTokens.MASK_LIGHT == Color.from_hex("rgba(255, 255, 255, 0.5)")
+        assert ColorTokens.MASK_DARK_LIGHT == Color.from_hex("rgba(0, 0, 0, 0.3)")
+        assert ColorTokens.MASK_DARK_MEDIUM == Color.from_hex("rgba(0, 0, 0, 0.5)")
+        assert ColorTokens.MASK_DARK_HEAVY == Color.from_hex("rgba(0, 0, 0, 0.7)")
 
     def test_selection_bg(self):
-        assert ColorTokens.SELECTION_BG == "#409EFF"
+        assert ColorTokens.SELECTION_BG == Color.from_hex("#409EFF")
         assert ColorTokens.SELECTION_BG_ALPHA == 80
 
     def test_state_bg_colors(self):
-        assert ColorTokens.SUCCESS_BG == "#F0F9EB"
-        assert ColorTokens.WARNING_BG == "#FDF6EC"
-        assert ColorTokens.DANGER_BG == "#FEF0F0"
-        assert ColorTokens.INFO_BG == "#F4F4F5"
+        assert ColorTokens.SUCCESS_BG == Color.from_hex("#F0F9EB")
+        assert ColorTokens.WARNING_BG == Color.from_hex("#FDF6EC")
+        assert ColorTokens.DANGER_BG == Color.from_hex("#FEF0F0")
+        assert ColorTokens.INFO_BG == Color.from_hex("#F4F4F5")
 
     def test_state_border_colors(self):
-        assert ColorTokens.SUCCESS_BORDER == "#E1F3D8"
-        assert ColorTokens.WARNING_BORDER == "#FAECD8"
-        assert ColorTokens.DANGER_BORDER == "#FDE2E2"
-        assert ColorTokens.INFO_BORDER == "#E9E9EB"
+        assert ColorTokens.SUCCESS_BORDER == Color.from_hex("#E1F3D8")
+        assert ColorTokens.WARNING_BORDER == Color.from_hex("#FAECD8")
+        assert ColorTokens.DANGER_BORDER == Color.from_hex("#FDE2E2")
+        assert ColorTokens.INFO_BORDER == Color.from_hex("#E9E9EB")
 
 
 class TestTypographyTokens:

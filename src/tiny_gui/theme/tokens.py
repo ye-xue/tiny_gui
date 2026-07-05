@@ -4,8 +4,14 @@
 
 设计令牌是设计系统的最小单位，用于确保设计的一致性和可维护性。
 参考：https://element-plus.org/zh-CN/guide/design.html
+
+颜色令牌统一存储为 Color 实例（而非十六进制字符串）：
+- 渲染层直接消费 Color，避免每帧 Color.from_hex 解析开销
+- Color.from_hex 内部缓存保证同一十六进制字符串解析出的 Color 是同一实例
+- 组件 color 参数同时接受 Color / str / tuple，内部按需归一化
 """
 
+from ..core import Color
 
 # ==================== 颜色系统 (Color System) ====================
 
@@ -14,109 +20,113 @@ class ColorTokens:
     """
     颜色令牌 - 按功能分类
 
+    所有颜色常量均为 Color 实例。Color.from_hex 内部带字符串缓存，
+    相同十六进制字符串返回同一个 Color 实例，因此令牌定义时重复调用
+    Color.from_hex 不会有额外内存/性能成本。
+
     Element Plus 使用 HSL 色彩模型，通过调整色相、饱和度、亮度来生成配色方案。
     """
 
     # ==================== 品牌色 (Brand Colors) ====================
     # 主色调：蓝色系
-    BLUE_50 = "#ECF5FF"  # 最浅
-    BLUE_100 = "#D9ECFF"
-    BLUE_200 = "#C6E2FF"
-    BLUE_300 = "#B3D8FF"
-    BLUE_400 = "#A0CFFF"
-    BLUE_500 = "#409EFF"  # 主色
-    BLUE_600 = "#337ECC"
-    BLUE_700 = "#265F99"
-    BLUE_800 = "#1A4066"
-    BLUE_900 = "#0D2033"  # 最深
+    BLUE_50 = Color.from_hex("#ECF5FF")  # 最浅
+    BLUE_100 = Color.from_hex("#D9ECFF")
+    BLUE_200 = Color.from_hex("#C6E2FF")
+    BLUE_300 = Color.from_hex("#B3D8FF")
+    BLUE_400 = Color.from_hex("#A0CFFF")
+    BLUE_500 = Color.from_hex("#409EFF")  # 主色
+    BLUE_600 = Color.from_hex("#337ECC")
+    BLUE_700 = Color.from_hex("#265F99")
+    BLUE_800 = Color.from_hex("#1A4066")
+    BLUE_900 = Color.from_hex("#0D2033")  # 最深
 
     # 绿色系
-    GREEN_50 = "#F0F9EB"
-    GREEN_500 = "#67C23A"  # 成功
+    GREEN_50 = Color.from_hex("#F0F9EB")
+    GREEN_500 = Color.from_hex("#67C23A")  # 成功
 
     # 橙色系
-    ORANGE_50 = "#FDF6EC"
-    ORANGE_500 = "#E6A23C"  # 警告
+    ORANGE_50 = Color.from_hex("#FDF6EC")
+    ORANGE_500 = Color.from_hex("#E6A23C")  # 警告
 
     # 红色系
-    RED_50 = "#FEF0F0"
-    RED_500 = "#F56C6C"  # 危险
+    RED_50 = Color.from_hex("#FEF0F0")
+    RED_500 = Color.from_hex("#F56C6C")  # 危险
 
     # 灰色系
-    GRAY_50 = "#F4F4F5"
-    GRAY_500 = "#909399"  # 信息
+    GRAY_50 = Color.from_hex("#F4F4F5")
+    GRAY_500 = Color.from_hex("#909399")  # 信息
 
     # ==================== 中性色 (Neutral Colors) ====================
     # 文本色
-    TEXT_PRIMARY = "#303133"  # 主要文本
-    TEXT_REGULAR = "#606266"  # 常规文本
-    TEXT_SECONDARY = "#909399"  # 次要文本
-    TEXT_PLACEHOLDER = "#C0C4CC"  # 占位符文本
-    TEXT_DISABLED = "#DCDFE6"  # 禁用文本
-    TEXT_PLACEHOLDER_DISABLED = "#E4E7ED"  # 禁用占位符文本（比禁用文本更浅）
+    TEXT_PRIMARY = Color.from_hex("#303133")  # 主要文本
+    TEXT_REGULAR = Color.from_hex("#606266")  # 常规文本
+    TEXT_SECONDARY = Color.from_hex("#909399")  # 次要文本
+    TEXT_PLACEHOLDER = Color.from_hex("#C0C4CC")  # 占位符文本
+    TEXT_DISABLED = Color.from_hex("#DCDFE6")  # 禁用文本
+    TEXT_PLACEHOLDER_DISABLED = Color.from_hex("#E4E7ED")  # 禁用占位符文本（比禁用文本更浅）
 
     # 边框色
-    BORDER_BASE = "#DCDFE6"
-    BORDER_LIGHT = "#E4E7ED"
-    BORDER_LIGHTER = "#EBEEF5"
-    BORDER_EXTRA_LIGHT = "#F2F6FC"
-    BORDER_DISABLED = "#E4E7ED"  # 禁用边框
+    BORDER_BASE = Color.from_hex("#DCDFE6")
+    BORDER_LIGHT = Color.from_hex("#E4E7ED")
+    BORDER_LIGHTER = Color.from_hex("#EBEEF5")
+    BORDER_EXTRA_LIGHT = Color.from_hex("#F2F6FC")
+    BORDER_DISABLED = Color.from_hex("#E4E7ED")  # 禁用边框
 
     # 背景色
-    BG_WHITE = "#FFFFFF"
-    BG_PAGE = "#F5F7FA"
-    BG_OVERLAY = "#F2F3F5"
-    BG_DISABLED = "#FAFAFA"  # 禁用背景
+    BG_WHITE = Color.from_hex("#FFFFFF")
+    BG_PAGE = Color.from_hex("#F5F7FA")
+    BG_OVERLAY = Color.from_hex("#F2F3F5")
+    BG_DISABLED = Color.from_hex("#FAFAFA")  # 禁用背景
 
     # 填充色
-    FILL_BASE = "#F0F2F5"
-    FILL_LIGHT = "#F5F7FA"
-    FILL_LIGHTER = "#FAFAFA"
-    FILL_DARK = "#DCDFE6"
+    FILL_BASE = Color.from_hex("#F0F2F5")
+    FILL_LIGHT = Color.from_hex("#F5F7FA")
+    FILL_LIGHTER = Color.from_hex("#FAFAFA")
+    FILL_DARK = Color.from_hex("#DCDFE6")
 
     # 选择背景色
-    SELECTION_BG = "#409EFF"  # 选择背景色（蓝色）
-    SELECTION_BG_ALPHA = 80  # 选择背景透明度
+    SELECTION_BG = Color.from_hex("#409EFF")  # 选择背景色（蓝色）
+    SELECTION_BG_ALPHA = 80  # 选择背景透明度（alpha 通道值，非颜色）
 
     # ==================== 状态色 (State Colors) ====================
     # 成功状态
-    SUCCESS_COLOR = "#67C23A"
-    SUCCESS_BG = "#F0F9EB"
-    SUCCESS_BORDER = "#E1F3D8"
+    SUCCESS_COLOR = Color.from_hex("#67C23A")
+    SUCCESS_BG = Color.from_hex("#F0F9EB")
+    SUCCESS_BORDER = Color.from_hex("#E1F3D8")
 
     # 警告状态
-    WARNING_COLOR = "#E6A23C"
-    WARNING_BG = "#FDF6EC"
-    WARNING_BORDER = "#FAECD8"
+    WARNING_COLOR = Color.from_hex("#E6A23C")
+    WARNING_BG = Color.from_hex("#FDF6EC")
+    WARNING_BORDER = Color.from_hex("#FAECD8")
 
     # 危险状态
-    DANGER_COLOR = "#F56C6C"
-    DANGER_BG = "#FEF0F0"
-    DANGER_BORDER = "#FDE2E2"
+    DANGER_COLOR = Color.from_hex("#F56C6C")
+    DANGER_BG = Color.from_hex("#FEF0F0")
+    DANGER_BORDER = Color.from_hex("#FDE2E2")
 
     # 信息状态
-    INFO_COLOR = "#909399"
-    INFO_BG = "#F4F4F5"
-    INFO_BORDER = "#E9E9EB"
+    INFO_COLOR = Color.from_hex("#909399")
+    INFO_BG = Color.from_hex("#F4F4F5")
+    INFO_BORDER = Color.from_hex("#E9E9EB")
 
     # ==================== 遮罩色 (Overlay Colors) ====================
-    MASK_EXTRA_LIGHT = "rgba(255, 255, 255, 0.3)"
-    MASK_LIGHT = "rgba(255, 255, 255, 0.5)"
-    MASK_MEDIUM = "rgba(255, 255, 255, 0.7)"
-    MASK_HEAVY = "rgba(255, 255, 255, 0.9)"
+    MASK_EXTRA_LIGHT = Color.from_hex("rgba(255, 255, 255, 0.3)")
+    MASK_LIGHT = Color.from_hex("rgba(255, 255, 255, 0.5)")
+    MASK_MEDIUM = Color.from_hex("rgba(255, 255, 255, 0.7)")
+    MASK_HEAVY = Color.from_hex("rgba(255, 255, 255, 0.9)")
 
     # 深色遮罩
-    MASK_DARK_LIGHT = "rgba(0, 0, 0, 0.3)"
-    MASK_DARK_MEDIUM = "rgba(0, 0, 0, 0.5)"
-    MASK_DARK_HEAVY = "rgba(0, 0, 0, 0.7)"
+    MASK_DARK_LIGHT = Color.from_hex("rgba(0, 0, 0, 0.3)")
+    MASK_DARK_MEDIUM = Color.from_hex("rgba(0, 0, 0, 0.5)")
+    MASK_DARK_HEAVY = Color.from_hex("rgba(0, 0, 0, 0.7)")
 
     # 禁用遮罩
-    MASK_DISABLED = "rgba(255, 255, 255, 0.5)"
+    MASK_DISABLED = Color.from_hex("rgba(255, 255, 255, 0.5)")
 
     # ==================== 纯色 (Pure Colors) ====================
-    BLACK = "#000000"
+    BLACK = Color.from_hex("#000000")
     # 评分星色（Element Plus 标准）
-    RATE_COLOR = "#F7BA2A"
+    RATE_COLOR = Color.from_hex("#F7BA2A")
 
 
 # ==================== 字体系统 (Typography System) ====================
@@ -384,15 +394,14 @@ class ColorAccessor:
     """
     颜色访问器 - 显式声明所有颜色属性
 
-    根据当前主题自动返回对应的颜色值，支持浅色/深色主题切换。
+    根据当前主题自动返回对应的颜色值（Color 实例），支持浅色/深色主题切换。
     所有属性都显式声明，IDE和AI可以完整识别。
 
     使用示例：
-        primary = DesignTokens.colors.primary
-        text_color = DesignTokens.colors.text_primary
-        rgb = Color.from_hex('#409EFF').to_rgb()
-        lighter = DesignTokens.colors.get_lighter_color(primary)  # 获取变亮版本
-        darker = DesignTokens.colors.get_darker_color(primary)    # 获取变暗版本
+        primary = DesignTokens.colors.primary        # Color 实例，可直接传给渲染器
+        text_color = DesignTokens.colors.text_primary # Color 实例
+        lighter = DesignTokens.colors.get_lighter_color(primary)  # 获取变亮版本（Color）
+        darker = DesignTokens.colors.get_darker_color(primary)     # 获取变暗版本（Color）
     """
 
     # ==================== 颜色变化因子 (Color Variation Factors) ====================
@@ -400,196 +409,192 @@ class ColorAccessor:
     HOVER_LIGHTEN_FACTOR = 1.1  # 悬停状态 - 变亮 10%
     PRESSED_DARKEN_FACTOR = 0.8  # 按下状态 - 变暗 20%
 
-    def _get_color(self, name: str) -> str:
-        """内部方法：从主题管理器获取颜色"""
+    def _get_color(self, name: str) -> Color:
+        """内部方法：从主题管理器获取颜色（Color 实例）"""
         from .manager import theme_manager
 
         return theme_manager.get_color(name)
 
     # ==================== 品牌色 ====================
     @property
-    def primary(self) -> str:
+    def primary(self) -> Color:
         """主色"""
         return self._get_color("primary")
 
     @property
-    def success(self) -> str:
+    def success(self) -> Color:
         """成功色"""
         return self._get_color("success")
 
     @property
-    def warning(self) -> str:
+    def warning(self) -> Color:
         """警告色"""
         return self._get_color("warning")
 
     @property
-    def danger(self) -> str:
+    def danger(self) -> Color:
         """危险色"""
         return self._get_color("danger")
 
     @property
-    def info(self) -> str:
+    def info(self) -> Color:
         """信息色"""
         return self._get_color("info")
 
     # ==================== 文本色 ====================
     @property
-    def text_primary(self) -> str:
+    def text_primary(self) -> Color:
         """主要文本颜色"""
         return self._get_color("text_primary")
 
     @property
-    def text_regular(self) -> str:
+    def text_regular(self) -> Color:
         """常规文本颜色"""
         return self._get_color("text_regular")
 
     @property
-    def text_secondary(self) -> str:
+    def text_secondary(self) -> Color:
         """次要文本颜色"""
         return self._get_color("text_secondary")
 
     @property
-    def text_placeholder(self) -> str:
+    def text_placeholder(self) -> Color:
         """占位符文本颜色"""
         return self._get_color("text_placeholder")
 
     @property
-    def text_disabled(self) -> str:
+    def text_disabled(self) -> Color:
         """禁用文本颜色"""
         return self._get_color("text_disabled")
 
     @property
-    def text_placeholder_disabled(self) -> str:
+    def text_placeholder_disabled(self) -> Color:
         """禁用占位符文本颜色"""
         return self._get_color("text_placeholder_disabled")
 
     # ==================== 背景色 ====================
     @property
-    def bg_white(self) -> str:
+    def bg_white(self) -> Color:
         """白色背景"""
         return self._get_color("bg_white")
 
     @property
-    def bg_page(self) -> str:
+    def bg_page(self) -> Color:
         """页面背景"""
         return self._get_color("bg_page")
 
     @property
-    def bg_overlay(self) -> str:
+    def bg_overlay(self) -> Color:
         """遮罩背景"""
         return self._get_color("bg_overlay")
 
     @property
-    def bg_disabled(self) -> str:
+    def bg_disabled(self) -> Color:
         """禁用背景"""
         return self._get_color("bg_disabled")
 
     # ==================== 边框色 ====================
     @property
-    def border_base(self) -> str:
+    def border_base(self) -> Color:
         """基础边框颜色"""
         return self._get_color("border_base")
 
     @property
-    def border_light(self) -> str:
+    def border_light(self) -> Color:
         """浅色边框"""
         return self._get_color("border_light")
 
     @property
-    def border_lighter(self) -> str:
+    def border_lighter(self) -> Color:
         """更浅的边框"""
         return self._get_color("border_lighter")
 
     @property
-    def border_disabled(self) -> str:
+    def border_disabled(self) -> Color:
         """禁用边框"""
         return self._get_color("border_disabled")
 
     # ==================== 遮罩色 ====================
     @property
-    def mask_disabled(self) -> str:
+    def mask_disabled(self) -> Color:
         """禁用遮罩色"""
         return self._get_color("mask_disabled")
 
     # ==================== 状态背景色 ====================
     @property
-    def success_bg(self) -> str:
+    def success_bg(self) -> Color:
         """成功状态背景"""
         return ColorTokens.SUCCESS_BG
 
     @property
-    def warning_bg(self) -> str:
+    def warning_bg(self) -> Color:
         """警告状态背景"""
         return ColorTokens.WARNING_BG
 
     @property
-    def danger_bg(self) -> str:
+    def danger_bg(self) -> Color:
         """危险状态背景"""
         return ColorTokens.DANGER_BG
 
     @property
-    def info_bg(self) -> str:
+    def info_bg(self) -> Color:
         """信息状态背景"""
         return ColorTokens.INFO_BG
 
     # ==================== 选择色 ====================
     @property
-    def selection_bg(self) -> str:
+    def selection_bg(self) -> Color:
         """文本选择背景色"""
         return ColorTokens.SELECTION_BG
 
     @property
     def selection_bg_alpha(self) -> int:
-        """文本选择背景透明度"""
+        """文本选择背景透明度（alpha 通道值，非颜色）"""
         return ColorTokens.SELECTION_BG_ALPHA
 
     # ==================== 其他 ====================
     @property
-    def white(self) -> str:
+    def white(self) -> Color:
         """纯白色（固定值）"""
         return ColorTokens.BG_WHITE
 
     @property
-    def black(self) -> str:
+    def black(self) -> Color:
         """纯黑色（固定值）"""
         return ColorTokens.BLACK
 
     @property
-    def rate(self) -> str:
+    def rate(self) -> Color:
         """评分星色（固定值，Element Plus 标准）"""
         return ColorTokens.RATE_COLOR
 
-    def get_lighter_color(self, color_hex: str, factor: float = None) -> str:
+    def get_lighter_color(self, color, factor: float = None) -> Color:
         """获取颜色的变亮版本（用于悬停状态等），委托 Color.lighten。
 
         Args:
-            color_hex: 十六进制颜色值
+            color: 颜色值，接受 Color / str / tuple，内部统一通过 Color.from_hex 归一化
             factor: 变亮因子（>1），默认使用 HOVER_LIGHTEN_FACTOR
 
         Returns:
-            浅色版本的十六进制颜色值
+            变亮后的 Color 实例
         """
-        from ..core.graphics import Color
-
         if factor is None:
             factor = self.HOVER_LIGHTEN_FACTOR
-        return Color.from_hex(color_hex).lighten(factor).to_hex()
+        return Color.from_hex(color).lighten(factor)
 
-    def get_darker_color(self, color_hex: str, factor: float = None) -> str:
+    def get_darker_color(self, color, factor: float = None) -> Color:
         """获取颜色的变暗版本（用于按下状态等），委托 Color.darken。
 
         Args:
-            color_hex: 十六进制颜色值
+            color: 颜色值，接受 Color / str / tuple，内部统一通过 Color.from_hex 归一化
             factor: 变暗因子（0-1），默认使用 PRESSED_DARKEN_FACTOR
 
         Returns:
-            深色版本的十六进制颜色值
+            变暗后的 Color 实例
         """
-        from ..core.graphics import Color
-
         if factor is None:
             factor = self.PRESSED_DARKEN_FACTOR
-        return Color.from_hex(color_hex).darken(factor).to_hex()
+        return Color.from_hex(color).darken(factor)
 
 
 # ==================== 设计令牌导出 ====================

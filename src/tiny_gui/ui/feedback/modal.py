@@ -4,7 +4,7 @@ Modal 模态遮罩组件（组合式架构）
 作为 Dialog、Drawer 等覆盖层组件的基础
 """
 
-from typing import Callable, Tuple
+from typing import Callable, Optional, Tuple
 
 from ...core import Color, Rect
 from ...core.events import EventType
@@ -44,7 +44,7 @@ class Modal(Component):
         self,
         child: Component = None,
         close_on_click: bool = False,
-        mask_color: str = ColorTokens.BLACK,
+        mask_color: Color = ColorTokens.BLACK,
         mask_opacity: float = None,
         on_close: Callable = None,
         on_open: Callable = None,
@@ -116,12 +116,12 @@ class Modal(Component):
         self.request_repaint()
 
     @property
-    def mask_color(self) -> str:
+    def mask_color(self) -> Color:
         return self._mask_color
 
     @mask_color.setter
-    def mask_color(self, value: str):
-        self._mask_color = value
+    def mask_color(self, value: Optional[Color]):
+        self._mask_color = value if value is not None else Color.from_hex(ColorTokens.BLACK)
         self.request_repaint()
 
     def show(self):
@@ -194,10 +194,10 @@ class Modal(Component):
         if not self._visible:
             return
 
-        mask_rgb = Color.from_hex(self._mask_color).to_rgb()
         mask_alpha = int(self._mask_opacity * 255)
         mask_rect = Rect(0, 0, self.width, self.height)
-        mask_color = Color(mask_rgb[0], mask_rgb[1], mask_rgb[2], mask_alpha)
+        # ✅ self._mask_color 已是 Color，用 with_alpha 生成带透明度的新 Color
+        mask_color = self._mask_color.with_alpha(mask_alpha)
         context.draw_rectangle(mask_rect, fill_color=mask_color)
 
         if self._child and self._child in self._children and self._child.visible:

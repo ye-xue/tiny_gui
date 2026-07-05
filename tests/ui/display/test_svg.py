@@ -697,13 +697,13 @@ class TestSvgColorProperty:
         assert w.color == DesignTokens.colors.text_regular
 
     def test_custom_color(self):
-        w = Svg(svg=_svg("M12 2z"), color="#ff0000")
-        assert w.color == "#ff0000"
+        w = Svg(svg=_svg("M12 2z"), color=Color.from_hex("#ff0000"))
+        assert w.color == Color.from_hex("#ff0000")
 
     def test_color_setter_triggers_repaint(self):
         w = Svg(svg=_svg("M12 2z"))
-        w.color = "#00ff00"
-        assert w.color == "#00ff00"
+        w.color = Color.from_hex("#00ff00")
+        assert w.color == Color.from_hex("#00ff00")
 
     def test_resolve_color_none_uses_default(self):
         from tiny_gui.core import Color

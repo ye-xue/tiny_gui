@@ -483,12 +483,11 @@ class Message(Component):
                 MessageType.INFO: DesignTokens.colors.info_bg,
             }
 
-            bg_color_hex = color_map.get(msg_type, color_map[MessageType.INFO])
+            bg_color = color_map.get(msg_type, color_map[MessageType.INFO])
 
             bg_rect = Rect(msg["_msg_offset_x"], msg["_msg_offset_y"], msg["_msg_width"], msg["_msg_height"])
 
-            bg_rgb = Color.from_hex(bg_color_hex).to_rgb()
-            bg_color = Color.from_tuple(bg_rgb)
+            # color_map 中已是 Color 实例，直接使用，避免每帧 Color.from_hex 解析
             context.draw_rectangle(bg_rect, fill_color=bg_color, radius=border_radius)
 
             for comp in msg["_parts"].values():

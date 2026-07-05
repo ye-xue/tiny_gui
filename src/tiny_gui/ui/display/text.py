@@ -90,7 +90,7 @@ class Text(Component):
             self._selectable = value
 
     @property
-    def color(self):
+    def color(self) -> Optional[Color]:
         return self._color
 
     @color.setter
@@ -99,9 +99,9 @@ class Text(Component):
         self.request_repaint()
 
     @property
-    def effective_color(self):
+    def effective_color(self) -> Color:
         """获取实际生效的颜色：自定义颜色优先，否则根据 type 从主题获取"""
-        if self._color:
+        if self._color is not None:
             return self._color
         color_map = {
             ComponentType.DEFAULT: DesignTokens.colors.text_regular,
@@ -122,7 +122,7 @@ class Text(Component):
         max_width: Optional[int] = None,
         wrap: bool = False,
         selectable: bool = True,
-        color: str = None,
+        color: Optional[Color] = None,
         key=None,
     ):
         """
@@ -863,13 +863,11 @@ class Text(Component):
         # 获取文本值
         str(self.text)
 
-        # ✅ 使用 effective_color 属性获取实际生效的颜色
-        color_hex = self.effective_color
+        # ✅ effective_color 现在直接返回 Color 实例
+        color_obj = self.effective_color
 
         # ✅ 直接使用逻辑像素，渲染层自动缩放
         font = Font(size=self._font_size, weight=700 if self.bold else 400)
-        color_rgb = Color.from_hex(color_hex).to_rgb()
-        color_obj = Color.from_tuple(color_rgb)
 
         # ✅ 仿照 Flutter：文本渲染不添加硬编码的 padding
         # padding 应该由外部容器（如 Container、SizedBox）控制
@@ -881,11 +879,8 @@ class Text(Component):
             start = min(self.selection_start, self.selection_end)
             end = max(self.selection_start, self.selection_end)
 
-            # ✅ 使用主题配置的选择背景色
-            sel_color_rgb = Color.from_hex(DesignTokens.colors.selection_bg).to_rgb()
-            sel_color = Color(
-                sel_color_rgb[0], sel_color_rgb[1], sel_color_rgb[2], DesignTokens.colors.selection_bg_alpha
-            )
+            # ✅ 使用主题配置的选择背景色（带 alpha）
+            sel_color = DesignTokens.colors.selection_bg.with_alpha(DesignTokens.colors.selection_bg_alpha)
 
             # ✅ 按行计算选择区域，每行绘制一个统一矩形
             current_y = self.y + padding_y

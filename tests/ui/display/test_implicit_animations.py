@@ -4,6 +4,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from tiny_gui.core import Color
 from tiny_gui.core.animation import (
     Animation,
     AnimationController,
@@ -388,10 +389,10 @@ class TestAnimatedScale:
 
 class TestAnimatedContainer:
     def test_default_state(self):
-        ac = AnimatedContainer(width=100, height=80, color=(200, 200, 200), duration=0.3)
+        ac = AnimatedContainer(width=100, height=80, color=Color(200, 200, 200), duration=0.3)
         assert ac.width == 100
         assert ac.height == 80
-        assert ac.color == (200, 200, 200)
+        assert ac.color == Color(200, 200, 200)
         assert ac._duration == 0.3
 
     def test_width_setter_no_change(self):
@@ -429,10 +430,10 @@ class TestAnimatedContainer:
         assert ac._color_anim is original
 
     def test_color_setter_creates_new_animation(self):
-        ac = AnimatedContainer(width=100, height=80, color=(255, 0, 0))
+        ac = AnimatedContainer(width=100, height=80, color=Color(255, 0, 0))
         ac._controller._elapsed = ac._controller._duration
-        ac.color = (0, 0, 255)
-        assert ac._target_color == (0, 0, 255)
+        ac.color = Color(0, 0, 255)
+        assert ac._target_color == Color(0, 0, 255)
 
     def test_width_value_updates_with_frame_linear(self):
         ac = AnimatedContainer(width=100, height=80, duration=0.5, curve=Curves.linear)
@@ -456,7 +457,7 @@ class TestAnimatedContainer:
         ac.color = (255, 255, 255)
         frame = AnimationFrame(timestamp=0, delta_time=0.25)
         ac._controller.on_animation_frame(frame)
-        assert ac._color_anim.value == "#7f7f7f"
+        assert ac._color_anim.value == Color.from_hex("#7f7f7f")
 
     def test_multiple_properties_animate_simultaneously(self):
         ac = AnimatedContainer(width=100, height=80, color=(0, 0, 0), duration=0.5, curve=Curves.linear)
@@ -468,7 +469,7 @@ class TestAnimatedContainer:
         ac._controller.on_animation_frame(frame)
         assert ac._width_anim.value == pytest.approx(150)
         assert ac._height_anim.value == pytest.approx(120)
-        assert ac._color_anim.value == "#7f7f7f"
+        assert ac._color_anim.value == Color.from_hex("#7f7f7f")
 
     def test_mount_registers(self):
         root = _MockRoot()

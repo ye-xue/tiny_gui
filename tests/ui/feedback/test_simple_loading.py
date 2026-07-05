@@ -1,5 +1,6 @@
 """测试 SimpleLoading 和 DotLoading 轻量加载指示器"""
 
+from tiny_gui.core import Color
 from tiny_gui.ui.feedback.simple_loading import DotLoading, SimpleLoading
 
 
@@ -14,8 +15,8 @@ class TestSimpleLoading:
         assert sl._animation_active is False
 
     def test_custom_color(self):
-        sl = SimpleLoading(color="#FF0000")
-        assert sl.color == "#FF0000"
+        sl = SimpleLoading(color=Color.from_hex("#FF0000"))
+        assert sl.color == Color.from_hex("#FF0000")
 
     def test_get_preferred_size(self):
         sl = SimpleLoading()
@@ -75,8 +76,8 @@ class TestDotLoading:
         assert dl.dot_count == 5
 
     def test_custom_color(self):
-        dl = DotLoading(color="#00FF00")
-        assert dl.color == "#00FF00"
+        dl = DotLoading(color=Color.from_hex("#00FF00"))
+        assert dl.color == Color.from_hex("#00FF00")
 
     def test_get_preferred_size(self):
         dl = DotLoading(dot_count=3)

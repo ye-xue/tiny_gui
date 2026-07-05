@@ -51,7 +51,7 @@ class VirtualTableCellsMixin:
             except Exception as e:
                 logger.warning(f"custom_render 失败 (row={row_idx}, col={col.key}): {e}", exc_info=True)
                 # 降级显示占位
-                error_color = self._theme_color(DesignTokens.colors.danger)
+                error_color = DesignTokens.colors.danger
                 context.draw_text("[渲染错误]", Rect(cx + 8, row_y, col_width - 16, cell_height), font, error_color)
                 return
 
@@ -123,8 +123,9 @@ class VirtualTableCellsMixin:
         bar_color_str = cfg.get("color", "#4CAF50")
         bg_color_str = cfg.get("bg_color", "#E0E0E0")
 
-        bar_color = Color.from_hex(bar_color_str) if isinstance(bar_color_str, str) else Color.from_tuple(bar_color_str)
-        bg_color = Color.from_hex(bg_color_str) if isinstance(bg_color_str, str) else Color.from_tuple(bg_color_str)
+        # 用户配置项（str / tuple / Color），统一走 Color.from_hex 归一化
+        bar_color = Color.from_hex(bar_color_str)
+        bg_color = Color.from_hex(bg_color_str)
 
         padding = 4
         bar_area = Rect(cx + padding, row_y + padding, col_width - padding * 2, cell_height - padding * 2)
@@ -155,8 +156,9 @@ class VirtualTableCellsMixin:
         min_color_str = cfg.get("min_color", "#FF6B6B")
         max_color_str = cfg.get("max_color", "#4CAF50")
 
-        min_color = Color.from_hex(min_color_str) if isinstance(min_color_str, str) else Color.from_tuple(min_color_str)
-        max_color = Color.from_hex(max_color_str) if isinstance(max_color_str, str) else Color.from_tuple(max_color_str)
+        # 用户配置项（str / tuple / Color），统一走 Color.from_hex 归一化
+        min_color = Color.from_hex(min_color_str)
+        max_color = Color.from_hex(max_color_str)
 
         # 线性插值
         r = int(min_color.r + (max_color.r - min_color.r) * ratio)
@@ -195,10 +197,10 @@ class VirtualTableCellsMixin:
 
         # 绘制图标（在单元格左侧）
         font = Font(size=DesignTokens.typography.FONT_SIZE_BASE)
-        icon_color = self._theme_color(DesignTokens.colors.text_regular)
+        icon_color = DesignTokens.colors.text_regular
         if matched_color_idx < len(colors):
-            c = colors[matched_color_idx]
-            icon_color = Color.from_hex(c) if isinstance(c, str) else Color.from_tuple(c)
+            # 用户配置项（str / tuple / Color）
+            icon_color = Color.from_hex(colors[matched_color_idx])
 
         padding = 8
         icon_rect = Rect(
@@ -225,7 +227,7 @@ class VirtualTableCellsMixin:
     ):
         """渲染 custom_render 返回的字符串"""
         font = Font(size=DesignTokens.typography.FONT_SIZE_BASE)
-        text_color = self._theme_color(DesignTokens.colors.text_regular)
+        text_color = DesignTokens.colors.text_regular
         padding = 12
         text_rect = Rect(
             cx + padding,
@@ -247,13 +249,15 @@ class VirtualTableCellsMixin:
 
         # 背景色
         if bg_color:
-            bg = Color.from_hex(bg_color) if isinstance(bg_color, str) else Color.from_tuple(bg_color)
+            # 用户配置项（str / tuple / Color）
+            bg = Color.from_hex(bg_color)
             context.draw_rectangle(Rect(cx, row_y, col_width, row_height), fill_color=bg)
 
         # 文本
-        text_color = self._theme_color(DesignTokens.colors.text_regular)
+        text_color = DesignTokens.colors.text_regular
         if color:
-            text_color = Color.from_hex(color) if isinstance(color, str) else Color.from_tuple(color)
+            # 用户配置项（str / tuple / Color）
+            text_color = Color.from_hex(color)
 
         font = Font(size=DesignTokens.typography.FONT_SIZE_BASE)
         content_w = col_width - padding * 2
@@ -321,11 +325,8 @@ class VirtualTableCellsMixin:
             try:
                 style = col.custom_style(cell_value, row_data or {}, row_idx)
                 if style and "color" in style:
-                    c = style["color"]
-                    if isinstance(c, str):
-                        actual_text_color = Color.from_hex(c)
-                    elif isinstance(c, (tuple, list)):
-                        actual_text_color = Color.from_tuple(c)
+                    # 用户回调返回的颜色（str / tuple / list / Color），统一走 Color.from_hex
+                    actual_text_color = Color.from_hex(style["color"])
             except Exception:
                 pass
 
@@ -375,7 +376,7 @@ class VirtualTableCellsMixin:
         if col.cell_format:
             display_value = col.cell_format(cell_value)
 
-        link_color = self._theme_color(DesignTokens.colors.primary)
+        link_color = DesignTokens.colors.primary
 
         padding = 12
         content_w = col_width - padding * 2
@@ -434,20 +435,20 @@ class VirtualTableCellsMixin:
         bar_width = col_width - padding * 2
 
         # 背景条
-        bg_color = self._theme_color(DesignTokens.colors.bg_page)
+        bg_color = DesignTokens.colors.bg_page
         bg_rect = Rect(cx + padding, bar_y, bar_width, bar_height)
         context.draw_rectangle(bg_rect, fill_color=bg_color, radius=4)
 
         # 进度条
         if progress > 0:
-            primary_color = self._theme_color(DesignTokens.colors.primary)
+            primary_color = DesignTokens.colors.primary
             fill_width = max(4, bar_width * progress)
             fill_rect = Rect(cx + padding, bar_y, fill_width, bar_height)
             context.draw_rectangle(fill_rect, fill_color=primary_color, radius=4)
 
         # 百分比文本（绘制在进度条上方，垂直居中）
         font = Font(size=font_size, weight=400)
-        text_color = self._theme_color(DesignTokens.colors.text_regular)
+        text_color = DesignTokens.colors.text_regular
         pct_text = f"{progress * 100:.0f}%"
         text_rect = Rect(cx + padding, bar_y + (bar_height - font_size) / 2, bar_width, font_size)
         context.draw_text(pct_text, text_rect, font, text_color)
@@ -470,13 +471,13 @@ class VirtualTableCellsMixin:
         box_x = cx + (col_width - box_size) / 2
         box_y = row_y + (cell_height - box_size) / 2
 
-        border_color = self._theme_color(DesignTokens.colors.border_lighter)
+        border_color = DesignTokens.colors.border_lighter
 
         if checked:
-            primary_color = self._theme_color(DesignTokens.colors.primary)
+            primary_color = DesignTokens.colors.primary
             context.draw_rectangle(Rect(box_x, box_y, box_size, box_size), fill_color=primary_color, radius=3)
             # 勾选标记（白色：主色背景上的勾选标记）
-            white_color = self._theme_color(DesignTokens.colors.bg_white)
+            white_color = DesignTokens.colors.bg_white
             s = 3
             mid_x = box_x + box_size / 2
             mid_y = box_y + box_size / 2
@@ -509,7 +510,7 @@ class VirtualTableCellsMixin:
         x = cx + (col_width - size) / 2
         y = row_y + (cell_height - size) / 2
 
-        border_color = self._theme_color(DesignTokens.colors.border_lighter)
+        border_color = DesignTokens.colors.border_lighter
 
         # 外圆
         context.draw_rectangle(
@@ -517,7 +518,7 @@ class VirtualTableCellsMixin:
         )
 
         if checked:
-            primary_color = self._theme_color(DesignTokens.colors.primary)
+            primary_color = DesignTokens.colors.primary
             inner_size = size - 6
             context.draw_rectangle(
                 Rect(x + 3, y + 3, inner_size, inner_size),
@@ -580,8 +581,8 @@ class VirtualTableCellsMixin:
         img_x = cx + (col_width - img_size) / 2
         img_y = row_y + (cell_height - img_size) / 2
 
-        bg_color = self._theme_color(DesignTokens.colors.bg_page)
-        border_color = self._theme_color(DesignTokens.colors.border_lighter)
+        bg_color = DesignTokens.colors.bg_page
+        border_color = DesignTokens.colors.border_lighter
 
         # 绘制占位背景
         context.draw_rectangle(
@@ -596,6 +597,6 @@ class VirtualTableCellsMixin:
         if cell_value:
             display = str(cell_value)[:2]
             font = Font(size=10, weight=400)
-            text_color = self._theme_color(DesignTokens.colors.text_secondary)
+            text_color = DesignTokens.colors.text_secondary
             text_rect = Rect(img_x, img_y + (img_size - 10) / 2, img_size, 10)
             context.draw_text(display, text_rect, font, text_color)

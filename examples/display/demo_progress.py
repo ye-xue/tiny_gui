@@ -5,6 +5,7 @@ Progress 进度条组件完整功能演示
 展示线性进度条、环形进度条、不确定进度、自定义颜色等效果
 """
 
+from tiny_gui.core import Color
 from tiny_gui.ui import Window, Column, Row, Text, Progress, SizedBox, Divider, ListView, Container
 
 
@@ -78,13 +79,13 @@ def create_demo_window():
             SizedBox(height=15),
             Column(
                 children=[
-                    Progress(value=60, color="#409EFF", show_text=True),
+                    Progress(value=60, color=Color.from_hex("#409EFF"), show_text=True),
                     SizedBox(height=10),
-                    Progress(value=60, color="#67C23A", show_text=True),
+                    Progress(value=60, color=Color.from_hex("#67C23A"), show_text=True),
                     SizedBox(height=10),
-                    Progress(value=60, color="#E6A23C", show_text=True),
+                    Progress(value=60, color=Color.from_hex("#E6A23C"), show_text=True),
                     SizedBox(height=10),
-                    Progress(value=60, color="#F56C6C", show_text=True),
+                    Progress(value=60, color=Color.from_hex("#F56C6C"), show_text=True),
                 ],
                 spacing=5,
             ),
@@ -110,11 +111,11 @@ def create_demo_window():
             SizedBox(height=15),
             Row(
                 children=[
-                    Progress(value=60, circle=True, show_text=True, circle_size=60, color="#409EFF"),
+                    Progress(value=60, circle=True, show_text=True, circle_size=60, color=Color.from_hex("#409EFF")),
                     SizedBox(width=20),
-                    Progress(value=60, circle=True, show_text=True, color="#67C23A"),
+                    Progress(value=60, circle=True, show_text=True, color=Color.from_hex("#67C23A")),
                     SizedBox(width=20),
-                    Progress(value=60, circle=True, show_text=True, circle_size=100, color="#E6A23C"),
+                    Progress(value=60, circle=True, show_text=True, circle_size=100, color=Color.from_hex("#E6A23C")),
                 ]
             ),
             SizedBox(height=30),

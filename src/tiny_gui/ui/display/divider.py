@@ -34,7 +34,7 @@ class Divider(Component):
         margin_vertical: int = None,
         margin_horizontal: int = None,
         text_padding: int = None,
-        line_color: str = None,
+        line_color: Optional[Color] = None,
         **kwargs,
     ):
         """
@@ -138,11 +138,11 @@ class Divider(Component):
         self.request_layout()
 
     @property
-    def custom_line_color(self) -> Optional[str]:
+    def custom_line_color(self) -> Optional[Color]:
         return self._custom_line_color
 
     @custom_line_color.setter
-    def custom_line_color(self, value: Optional[str]):
+    def custom_line_color(self, value):
         self._custom_line_color = value
         self.request_repaint()
 
@@ -194,11 +194,7 @@ class Divider(Component):
 
     def render(self, context: IGraphicsContext):
         """渲染分割线"""
-        if self.custom_line_color:
-            line_color_rgb = Color.from_hex(self.custom_line_color).to_rgb()
-        else:
-            line_color_rgb = Color.from_hex(DesignTokens.colors.border_base).to_rgb()
-        line_color = Color.from_tuple(line_color_rgb)
+        line_color = self.custom_line_color if self.custom_line_color is not None else DesignTokens.colors.border_base
 
         if self._direction == DividerDirection.HORIZONTAL:
             self._render_horizontal(context, line_color)
@@ -262,8 +258,7 @@ class Divider(Component):
                     context.draw_rectangle(rect, fill_color=line_color)
 
             # 绘制文字
-            text_color_rgb = Color.from_hex(DesignTokens.colors.text_regular).to_rgb()
-            text_color = Color.from_tuple(text_color_rgb)
+            text_color = DesignTokens.colors.text_regular
 
             text_x = int(self.x + left_width + text_gap)
             text_y = int(center_y - text_height // 2)
@@ -344,8 +339,7 @@ class Divider(Component):
                     context.draw_rectangle(rect, fill_color=line_color)
 
             # 绘制竖直排列的文字
-            text_color_rgb = Color.from_hex(DesignTokens.colors.text_regular).to_rgb()
-            text_color = Color.from_tuple(text_color_rgb)
+            text_color = DesignTokens.colors.text_regular
 
             text_start_y = int(self.y + top_height + text_gap)
             for i, ch in enumerate(self.text):

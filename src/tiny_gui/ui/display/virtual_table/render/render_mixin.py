@@ -293,6 +293,8 @@ class VirtualTableRenderMixin:
         return width
 
     # ===== P0 性能优化：主题色缓存 + 精确文本测量 =====
+    # 主题色访问已切到 DesignTokens.colors.X（直接返回缓存 Color 实例），
+    # 仅用户配置中提供的字符串/元组颜色仍走 _theme_color / Color.from_hex。
     # 以下方法实现已抽到 render/theme_cache.py 的 ThemeCacheMixin 中：
     #   _theme_color / _theme_rgb / _theme_color_alpha
     #   _get_body_font / _set_measure_context / _measure_text_precise
@@ -745,8 +747,8 @@ class VirtualTableRenderMixin:
         menu_height = 180
 
         # 菜单背景
-        bg_color = self._theme_color(DesignTokens.colors.bg_white)
-        border_color = self._theme_color(DesignTokens.colors.border_lighter)
+        bg_color = DesignTokens.colors.bg_white
+        border_color = DesignTokens.colors.border_lighter
         context.draw_rectangle(
             Rect(menu_x, menu_y, menu_width, menu_height),
             fill_color=bg_color,
@@ -757,7 +759,7 @@ class VirtualTableRenderMixin:
 
         # 菜单项
         font = Font(size=12)
-        text_color = self._theme_color(DesignTokens.colors.text_regular)
+        text_color = DesignTokens.colors.text_regular
         items = [
             ("复制 (Ctrl+C)", "copy"),
             ("粘贴 (Ctrl+V)", "paste"),
@@ -995,8 +997,8 @@ class VirtualTableRenderMixin:
         self._render_summary_background(context, summary_y)
 
         font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=700)
-        text_color = self._theme_color(DesignTokens.colors.text_primary)
-        border_color = self._theme_color(DesignTokens.colors.border_lighter)
+        text_color = DesignTokens.colors.text_primary
+        border_color = DesignTokens.colors.border_lighter
         cells_config = self._summary_config.get("cells", {})
         auto_sum = self._summary_config.get("auto_sum", False)
 
@@ -1029,10 +1031,10 @@ class VirtualTableRenderMixin:
     def _render_summary_background(self, context: IGraphicsContext, summary_y: float):
         """绘制汇总行背景和顶部边框"""
         summary_rect = Rect(self.x, summary_y, self.width, self._summary_height)
-        bg_color = self._theme_color(DesignTokens.colors.bg_page)
+        bg_color = DesignTokens.colors.bg_page
         context.draw_rectangle(summary_rect, fill_color=bg_color)
 
-        border_color = self._theme_color(DesignTokens.colors.border_lighter)
+        border_color = DesignTokens.colors.border_lighter
         context.draw_line(self.x, summary_y, self.x + self.width, summary_y, border_color, 1)
 
     def _get_summary_cell_text(self, col: TableColumn, cell_config: Dict, auto_sum: bool) -> str:
@@ -1083,8 +1085,8 @@ class VirtualTableRenderMixin:
 
         actual_text_color = text_color
         if "color" in cell_config:
-            c = cell_config["color"]
-            actual_text_color = Color.from_hex(c) if isinstance(c, str) else Color.from_tuple(c)
+            # 用户在 summary 配置中提供的颜色（str / tuple / Color）
+            actual_text_color = Color.from_hex(cell_config["color"])
 
         context.draw_text(str(text), cell_rect, font, actual_text_color)
 
@@ -1108,8 +1110,8 @@ class VirtualTableRenderMixin:
         row_y = self.y + self._header_height + self._get_row_y_position(row_idx) - self.scroll_offset
         row_h = self._get_row_height_at(row_idx)
 
-        primary_color = self._theme_color(DesignTokens.colors.primary)
-        focus_color = Color(primary_color.r, primary_color.g, primary_color.b, 180)
+        primary_color = DesignTokens.colors.primary
+        focus_color = primary_color.with_alpha(180)
         context.draw_rectangle(
             Rect(cx, row_y, col_widths[col_idx], row_h),
             fill_color=None,
@@ -1151,7 +1153,7 @@ class VirtualTableRenderMixin:
         context.restore_clip()
 
         # 冻结列右侧分割线
-        border_color = self._theme_color(DesignTokens.colors.border_lighter)
+        border_color = DesignTokens.colors.border_lighter
         context.draw_line(self.x + frozen_width, self.y, self.x + frozen_width, self.y + self.height, border_color, 2)
 
     def _calc_header_levels(self, groups: List[Dict]) -> int:
@@ -1181,7 +1183,7 @@ class VirtualTableRenderMixin:
         - 上层：分组标题
         - 下层：各列标题
         """
-        header_bg_color = self._theme_color(DesignTokens.colors.bg_page)
+        header_bg_color = DesignTokens.colors.bg_page
         # 表头背景宽度需覆盖所有列（水平滚动时背景应填充所有列区域）
         total_cols_width = sum(col_widths)
         header_bg_width = max(self.width, total_cols_width)
@@ -1189,8 +1191,8 @@ class VirtualTableRenderMixin:
         context.draw_rectangle(header_rect, fill_color=header_bg_color)
 
         font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=700)
-        text_color = self._theme_color(DesignTokens.colors.text_primary)
-        border_color = self._theme_color(DesignTokens.colors.border_lighter)
+        text_color = DesignTokens.colors.text_primary
+        border_color = DesignTokens.colors.border_lighter
 
         if end_col is None:
             end_col = len(self._columns)
@@ -1383,8 +1385,8 @@ class VirtualTableRenderMixin:
         # 三角形颜色
         is_sorted = sort_info is not None
         order = sort_info[1] if is_sorted else ""
-        primary = self._theme_color(DesignTokens.colors.primary)
-        disabled = self._theme_color(DesignTokens.colors.text_disabled)
+        primary = DesignTokens.colors.primary
+        disabled = DesignTokens.colors.text_disabled
         up_color = primary if is_sorted and order == "asc" else disabled
         down_color = primary if is_sorted and order == "desc" else disabled
 
@@ -1430,7 +1432,7 @@ class VirtualTableRenderMixin:
     ):
         """渲染数据行（P0 优化：缓存 Font/Color，避免每帧重复创建）"""
         font = self._get_body_font()
-        text_color = self._theme_color(DesignTokens.colors.text_regular)
+        text_color = DesignTokens.colors.text_regular
 
         start_row, end_row = self._get_visible_row_range()
         total = self._get_total_row_count()
@@ -1443,7 +1445,7 @@ class VirtualTableRenderMixin:
         row_bg_width = max(self.width, total_content_w)
 
         # 预解析选中高亮色（循环外计算）
-        sel_color_alpha30 = self._theme_color_alpha(DesignTokens.colors.primary, 30)
+        sel_color_alpha30 = DesignTokens.colors.primary.with_alpha(30)
 
         for row_idx in range(start_row, end_row + 1):
             if row_idx >= total:
@@ -1495,13 +1497,13 @@ class VirtualTableRenderMixin:
         key = self._get_row_key(data_idx)
 
         if row_idx == self._hovered_row:
-            hover_color = self._theme_color_alpha(DesignTokens.colors.primary, 15)
+            hover_color = DesignTokens.colors.primary.with_alpha(15)
             context.draw_rectangle(row_rect, fill_color=hover_color)
         elif self._select_mode in (TableSelectMode.ROW, TableSelectMode.MULTI_ROW) and key in self._selected_keys:
-            sel_color = self._theme_color_alpha(DesignTokens.colors.primary, 20)
+            sel_color = DesignTokens.colors.primary.with_alpha(20)
             context.draw_rectangle(row_rect, fill_color=sel_color)
         elif self._stripe and row_idx % 2 == 1:
-            stripe_color = self._theme_color(DesignTokens.colors.bg_page)
+            stripe_color = DesignTokens.colors.bg_page
             context.draw_rectangle(row_rect, fill_color=stripe_color)
 
     def _render_empty_tip(self, context: IGraphicsContext):
@@ -1523,7 +1525,7 @@ class VirtualTableRenderMixin:
         center_x = self.x + self.width / 2
         center_y = self.y + self.height / 2
 
-        text_color = self._theme_color(DesignTokens.colors.text_secondary)
+        text_color = DesignTokens.colors.text_secondary
 
         # 渲染图标和文本（整体垂直居中）
         if icon:
@@ -1541,7 +1543,7 @@ class VirtualTableRenderMixin:
 
     def _render_borders(self, context: IGraphicsContext, col_widths: List[float]):
         """渲染边框"""
-        border_color = self._theme_color(DesignTokens.colors.border_lighter)
+        border_color = DesignTokens.colors.border_lighter
 
         # 外边框
         context.draw_rectangle(

@@ -29,7 +29,7 @@ from tiny_gui.ui import (
     Actions,
 )
 from tiny_gui.ui.enums import ComponentType, ScrollbarMode
-from tiny_gui.core import create_signal
+from tiny_gui.core import Color, create_signal
 
 
 _console = None
@@ -49,7 +49,7 @@ def create_demo_window():
         max_lines=200,
         selectable=True,
         scrollbar_mode=ScrollbarMode.THUMB_ONLY,
-        bg_color="#1E1E1E",
+        bg_color=Color.from_hex("#1E1E1E"),
         border_radius=4,
     )
     _console.write(text="按下快捷键试试...", type=ComponentType.INFO)

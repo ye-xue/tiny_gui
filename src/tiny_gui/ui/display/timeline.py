@@ -130,40 +130,39 @@ class Timeline(Component):
         font_content = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=400)
         font_time = Font(size=DesignTokens.typography.FONT_SIZE_XS, weight=400)
 
-        Color.from_hex(DesignTokens.colors.primary).to_rgb()
-        border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
-        title_rgb = Color.from_hex(DesignTokens.colors.text_primary).to_rgb()
-        content_rgb = Color.from_hex(DesignTokens.colors.text_regular).to_rgb()
-        time_rgb = Color.from_hex(DesignTokens.colors.text_secondary).to_rgb()
+        # ✅ DesignTokens.colors.X 现在直接返回 Color 实例，无需 to_rgb/from_tuple 往返
+        border_color = DesignTokens.colors.border_lighter
+        title_color = DesignTokens.colors.text_primary
+        content_color = DesignTokens.colors.text_regular
+        time_color = DesignTokens.colors.text_secondary
 
         for i, item in enumerate(self._items):
             item_type = self.convert_enum(item.type, ComponentType)
-            dot_color_hex = self._TYPE_COLOR_MAP.get(item_type, DesignTokens.colors.primary)
-            dot_rgb = Color.from_hex(dot_color_hex).to_rgb()
-            dot_color = Color.from_tuple(dot_rgb)
+            # _TYPE_COLOR_MAP 的值已经是 Color 实例
+            dot_color = self._TYPE_COLOR_MAP.get(item_type, DesignTokens.colors.primary)
 
             dot_rect = Rect(line_x - dot_r, y + 2, dot_r * 2, dot_r * 2)
             context.draw_ellipse(dot_rect, fill_color=dot_color)
 
             if i < len(self._items) - 1:
                 item_h = self._get_item_height(item) + 8
-                context.draw_line(line_x, y + dot_r * 2 + 2, line_x, y + item_h, Color.from_tuple(border_rgb), 2)
+                context.draw_line(line_x, y + dot_r * 2 + 2, line_x, y + item_h, border_color, 2)
 
             content_x = line_x + dot_r + 12
             content_w = self.width - left_margin - dot_r - 12
 
             title_rect = Rect(content_x, y, content_w, DesignTokens.typography.FONT_SIZE_BASE)
-            context.draw_text(item.title, title_rect, font_title, Color.from_tuple(title_rgb))
+            context.draw_text(item.title, title_rect, font_title, title_color)
             y += DesignTokens.typography.FONT_SIZE_BASE + 4
 
             if item.content:
                 content_rect = Rect(content_x, y, content_w, DesignTokens.typography.FONT_SIZE_SM)
-                context.draw_text(item.content, content_rect, font_content, Color.from_tuple(content_rgb))
+                context.draw_text(item.content, content_rect, font_content, content_color)
                 y += DesignTokens.typography.FONT_SIZE_SM + 4
 
             if self._show_timestamp and item.timestamp:
                 time_rect = Rect(content_x, y, content_w, DesignTokens.typography.FONT_SIZE_XS)
-                context.draw_text(item.timestamp, time_rect, font_time, Color.from_tuple(time_rgb))
+                context.draw_text(item.timestamp, time_rect, font_time, time_color)
                 y += DesignTokens.typography.FONT_SIZE_XS + 4
 
             y += 8

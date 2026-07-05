@@ -172,9 +172,9 @@ class Window(Component):
         # ✅ 性能统计（延迟创建，仅在 enable_perf_stats=True 时初始化）
         self._enable_perf_stats = False
 
-        # ✅ 背景色缓存：避免每帧重复 from_hex 解析与 Color.from_rgb 构造。
-        # DesignTokens.colors.bg_white 在主题切换时变化，按 hex 字符串比对失效。
-        self._cached_bg_hex: Optional[str] = None
+        # ✅ 背景色缓存：避免每帧重复构造。
+        # DesignTokens.colors.bg_white 在主题切换时返回新 Color 实例，按 Color 相等性比对失效。
+        self._cached_bg_color_source: Optional[Color] = None
         self._cached_bg_color: Optional[Color] = None
 
         # ✅ 自定义缩放因子（1.0 为默认大小）
@@ -1499,11 +1499,12 @@ class Window(Component):
             self._media_query_data.update(new_width, new_height)
 
     def _get_bg_color(self) -> Color:
-        """获取背景色 Color 对象（按 hex 字符串缓存，主题切换时自动失效）"""
-        bg_hex = DesignTokens.colors.bg_white
-        if self._cached_bg_hex != bg_hex:
-            self._cached_bg_hex = bg_hex
-            self._cached_bg_color = Color.from_hex(bg_hex)
+        """获取背景色 Color 对象（按 Color 相等性缓存，主题切换时自动失效）"""
+        # ✅ DesignTokens.colors.bg_white 已是 Color 实例，无需 Color.from_hex 转换
+        bg_color = DesignTokens.colors.bg_white
+        if self._cached_bg_color_source != bg_color:
+            self._cached_bg_color_source = bg_color
+            self._cached_bg_color = bg_color
         return self._cached_bg_color
 
     def _on_paint(self, hwnd):

@@ -1,5 +1,6 @@
 """测试 Console 组件"""
 
+from tiny_gui.core import Color
 from tiny_gui.ui import Component
 from tiny_gui.ui.enums import ComponentType
 from tiny_gui.ui.feedback.console import Console, ConsoleLine
@@ -17,10 +18,10 @@ def test_console_line_defaults():
 
 
 def test_console_line_custom():
-    line = ConsoleLine(text="warning", type=ComponentType.WARNING, color="#E6A23C", bold=True, font_size=16)
+    line = ConsoleLine(text="warning", type=ComponentType.WARNING, color=Color.from_hex("#E6A23C"), bold=True, font_size=16)
     assert line.text == "warning"
     assert line.type == ComponentType.WARNING
-    assert line.color == "#E6A23C"
+    assert line.color == Color.from_hex("#E6A23C")
     assert line.bold is True
     assert line.font_size == 16
 
@@ -32,8 +33,8 @@ def test_console_line_effective_color_default():
 
 
 def test_console_line_effective_color_custom():
-    line = ConsoleLine(text="test", color="#FF0000")
-    assert line.effective_color_hex == "#FF0000"
+    line = ConsoleLine(text="test", color=Color.from_hex("#FF0000"))
+    assert line.effective_color_hex == Color.from_hex("#FF0000")
 
 
 def test_console_line_effective_color_from_type():

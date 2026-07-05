@@ -38,7 +38,7 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
 
     def __init__(
         self,
-        color: str = DesignTokens.colors.primary,
+        color: Color = DesignTokens.colors.primary,
         size: int = None,
         child: Component = None,
         loading: bool = False,
@@ -76,7 +76,7 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
         self.loading = loading
 
     @property
-    def color(self):
+    def color(self) -> Color:
         return self._color
 
     @color.setter
@@ -185,10 +185,8 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
         if not self.visible:
             return
 
-        if isinstance(self.color, str):
-            color_rgb = Color.from_hex(self.color).to_rgb()
-        else:
-            color_rgb = self.color
+        # ✅ self.color 现在直接为 Color 实例
+        color = self._color
 
         if self._child:
             self._child.render(context)
@@ -206,7 +204,7 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
             center_y = abs_y + self.height / 2
             radius = display_size / 2
 
-            fill_color = Color(color_rgb[0], color_rgb[1], color_rgb[2], int(255 * self._opacity))
+            fill_color = Color(color.r, color.g, color.b, int(255 * self._opacity))
 
             rect = Rect(center_x - radius, center_y - radius, display_size, display_size)
             context.draw_rectangle(rect, fill_color=fill_color, border_color=None, radius=display_size / 2)
@@ -216,7 +214,7 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
             size = min(self.width, self.height) * self._scale
             radius = size / 2
 
-            fill_color = Color(color_rgb[0], color_rgb[1], color_rgb[2], int(255 * self._opacity))
+            fill_color = Color(color.r, color.g, color.b, int(255 * self._opacity))
 
             rect = Rect(center_x - radius, center_y - radius, size, size)
             context.draw_rectangle(rect, fill_color=fill_color, border_color=None, radius=size / 2)
@@ -243,7 +241,7 @@ class DotLoading(_LoadingHitTestMixin, Component):
 
     def __init__(
         self,
-        color: str = DesignTokens.colors.primary,
+        color: Color = DesignTokens.colors.primary,
         dot_count: int = 3,
         size: int = None,
         child: Component = None,
@@ -283,6 +281,15 @@ class DotLoading(_LoadingHitTestMixin, Component):
         self.on([EventType.MOUSE_ENTER, EventType.MOUSE_LEAVE], lambda e: self._handle_cursor(e))
 
         self.loading = loading
+
+    @property
+    def color(self) -> Color:
+        return self._color
+
+    @color.setter
+    def color(self, value):
+        self._color = value
+        self.request_repaint()
 
     @property
     def child(self) -> Optional[Component]:
@@ -391,7 +398,7 @@ class DotLoading(_LoadingHitTestMixin, Component):
     def is_animation_active(self) -> bool:
         return self._animation_active and self.visible
 
-    def _draw_dots(self, context, abs_x, abs_y, area_w, area_h, color_rgb):
+    def _draw_dots(self, context, abs_x, abs_y, area_w, area_h, color: Color):
         spacing = area_w / self.dot_count
 
         for i in range(self.dot_count):
@@ -405,7 +412,7 @@ class DotLoading(_LoadingHitTestMixin, Component):
             dot_y = abs_y + (area_h - dot_size) / 2
 
             rect = Rect(dot_x, dot_y, dot_size, dot_size)
-            fill_color = Color(color_rgb[0], color_rgb[1], color_rgb[2], int(255 * opacity))
+            fill_color = Color(color.r, color.g, color.b, int(255 * opacity))
 
             context.draw_rectangle(rect, fill_color=fill_color, border_color=None, radius=dot_radius)
 
@@ -413,10 +420,8 @@ class DotLoading(_LoadingHitTestMixin, Component):
         if not self.visible:
             return
 
-        if isinstance(self.color, str):
-            color_rgb = Color.from_hex(self.color).to_rgb()
-        else:
-            color_rgb = self.color
+        # ✅ self.color 现在直接为 Color 实例
+        color = self._color
 
         if self._child:
             self._child.render(context)
@@ -433,6 +438,6 @@ class DotLoading(_LoadingHitTestMixin, Component):
             area_h = self.dot_size * 2
             dots_x = abs_x + (self.width - area_w) / 2
             dots_y = abs_y + (self.height - area_h) / 2
-            self._draw_dots(context, dots_x, dots_y, area_w, area_h, color_rgb)
+            self._draw_dots(context, dots_x, dots_y, area_w, area_h, color)
         elif not self._child:
-            self._draw_dots(context, self.x, self.y, self.width, self.height, color_rgb)
+            self._draw_dots(context, self.x, self.y, self.width, self.height, color)

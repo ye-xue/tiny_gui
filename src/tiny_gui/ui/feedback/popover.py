@@ -264,11 +264,12 @@ class Popover(Component):
             px = max(margin, min(px, max_x))
             py = max(margin, min(py, max_y))
 
-        bg_rgb = Color.from_hex(DesignTokens.colors.bg_white).to_rgb()
-        border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
-        text_rgb = Color.from_hex(DesignTokens.colors.text_regular).to_rgb()
-        title_rgb = Color.from_hex(DesignTokens.colors.text_primary).to_rgb()
-        divider_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
+        # ✅ DesignTokens.colors.X 已是 Color 实例，直接使用
+        bg_color = DesignTokens.colors.bg_white
+        border_color = DesignTokens.colors.border_lighter
+        text_color = DesignTokens.colors.text_regular
+        title_color_tok = DesignTokens.colors.text_primary
+        divider_color = DesignTokens.colors.border_lighter
 
         arrow_size = 6
         child_cx = abs_x + self.width / 2
@@ -340,7 +341,7 @@ class Popover(Component):
         path.close()
 
         context.draw_path(
-            path, fill_color=Color.from_tuple(bg_rgb), border_color=Color.from_tuple(border_rgb), border_width=1.0
+            path, fill_color=bg_color, border_color=border_color, border_width=1.0
         )
 
         path.dispose()
@@ -351,22 +352,20 @@ class Popover(Component):
 
         if self._title:
             title_font = Font(size=DesignTokens.typography.FONT_SIZE_MD, weight=700)
-            title_color = Color.from_tuple(title_rgb)
             title_rect = Rect(px + padding, y_cursor, pw - padding * 2, DesignTokens.typography.FONT_SIZE_MD)
-            context.draw_text(self._title, title_rect, title_font, title_color)
+            context.draw_text(self._title, title_rect, title_font, title_color_tok)
             y_cursor += DesignTokens.typography.FONT_SIZE_MD + 8
 
             context.draw_line(
-                px + padding, y_cursor - 4, px + pw - padding, y_cursor - 4, Color.from_tuple(divider_rgb), 1
+                px + padding, y_cursor - 4, px + pw - padding, y_cursor - 4, divider_color, 1
             )
 
         content_font = Font(size=content_font_size, weight=400)
-        content_color = Color.from_tuple(text_rgb)
         lines = self._wrap_text(self._content, pw - padding * 2, content_font_size)
         line_height = content_font_size + 4
         for line in lines:
             line_rect = Rect(px + padding, y_cursor, pw - padding * 2, line_height)
-            context.draw_text(line, line_rect, content_font, content_color)
+            context.draw_text(line, line_rect, content_font, text_color)
             y_cursor += line_height
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:

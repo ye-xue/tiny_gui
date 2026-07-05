@@ -5,6 +5,7 @@
 """
 
 from tiny_gui import create_computed, create_signal
+from tiny_gui.core import Color
 from tiny_gui.ui.display.button import Button
 from tiny_gui.ui.display.progress import Progress
 from tiny_gui.ui.display.text import Text
@@ -264,12 +265,12 @@ class TestComponentSpecificBinding:
 
     def test_progress_color_signal(self):
         """Progress.color 支持 Signal"""
-        color_signal, set_color = create_signal("#409EFF")
+        color_signal, set_color = create_signal(Color.from_hex("#409EFF"))
         progress = Progress(color=color_signal)
 
-        assert progress.color == "#409EFF"
-        set_color("#67C23A")
-        assert progress.color == "#67C23A"
+        assert progress.color == Color.from_hex("#409EFF")
+        set_color(Color.from_hex("#67C23A"))
+        assert progress.color == Color.from_hex("#67C23A")
 
     def test_slider_value_signal(self):
         """Slider.value 支持 Signal"""
@@ -302,11 +303,11 @@ class TestNewPropSetters:
 
     def test_progress_track_color_signal(self):
         """Progress.track_color 支持 Signal"""
-        color_signal, set_color = create_signal("#E6A23C")
+        color_signal, set_color = create_signal(Color.from_hex("#E6A23C"))
         progress = Progress(track_color=color_signal)
-        assert progress.track_color == "#E6A23C"
-        set_color("#67C23A")
-        assert progress.track_color == "#67C23A"
+        assert progress.track_color == Color.from_hex("#E6A23C")
+        set_color(Color.from_hex("#67C23A"))
+        assert progress.track_color == Color.from_hex("#67C23A")
 
     def test_progress_stroke_width_signal(self):
         """Progress.stroke_width 支持 Signal"""
@@ -360,11 +361,11 @@ class TestNewPropSetters:
         """Badge.color 支持 Signal"""
         from tiny_gui.ui.display.badge import Badge
 
-        color_signal, set_color = create_signal("#409EFF")
+        color_signal, set_color = create_signal(Color.from_hex("#409EFF"))
         badge = Badge(color=color_signal, value=5)
-        assert badge.color == "#409EFF"
-        set_color("#E6A23C")
-        assert badge.color == "#E6A23C"
+        assert badge.color == Color.from_hex("#409EFF")
+        set_color(Color.from_hex("#E6A23C"))
+        assert badge.color == Color.from_hex("#E6A23C")
 
     def test_badge_font_size_signal(self):
         """Badge.font_size 支持 Signal"""
@@ -426,11 +427,11 @@ class TestNewPropSetters:
         """Icon.color 支持 Signal"""
         from tiny_gui.ui.display.icon import Icon
 
-        color_signal, set_color = create_signal("#409EFF")
+        color_signal, set_color = create_signal(Color.from_hex("#409EFF"))
         icon = Icon(color=color_signal)
-        assert icon.color == "#409EFF"
-        set_color("#67C23A")
-        assert icon.color == "#67C23A"
+        assert icon.color == Color.from_hex("#409EFF")
+        set_color(Color.from_hex("#67C23A"))
+        assert icon.color == Color.from_hex("#67C23A")
 
     def test_loading_overlay_opacity_signal(self):
         """Loading.overlay_opacity 支持 Signal"""
@@ -446,21 +447,21 @@ class TestNewPropSetters:
         """Avatar.color 支持 Signal"""
         from tiny_gui.ui.display.avatar import Avatar
 
-        color_signal, set_color = create_signal("#409EFF")
+        color_signal, set_color = create_signal(Color.from_hex("#409EFF"))
         avatar = Avatar(text="A", color=color_signal)
-        assert avatar.color == "#409EFF"
-        set_color("#E6A23C")
-        assert avatar.color == "#E6A23C"
+        assert avatar.color == Color.from_hex("#409EFF")
+        set_color(Color.from_hex("#E6A23C"))
+        assert avatar.color == Color.from_hex("#E6A23C")
 
     def test_tooltip_bg_color_signal(self):
         """Tooltip.bg_color 支持 Signal"""
         from tiny_gui.ui.feedback.tooltip import Tooltip
 
-        color_signal, set_color = create_signal("#303133")
+        color_signal, set_color = create_signal(Color.from_hex("#303133"))
         tooltip = Tooltip(content="tip", color=color_signal)
-        assert tooltip.bg_color == "#303133"
-        set_color("#409EFF")
-        assert tooltip.bg_color == "#409EFF"
+        assert tooltip.bg_color == Color.from_hex("#303133")
+        set_color(Color.from_hex("#409EFF"))
+        assert tooltip.bg_color == Color.from_hex("#409EFF")
 
     def test_runtime_binding_cleanup_on_unmount(self):
         """运行时创建的绑定在卸载时也被清理"""

@@ -80,7 +80,7 @@ class Checkbox(Component):
         indeterminate: bool = False,
         on_change: Callable[[bool], None] = None,
         enabled: bool = True,
-        color: str = DesignTokens.colors.primary,
+        color: Color = DesignTokens.colors.primary,
         box_size: int = DEFAULT_BOX_SIZE,
         font_size: int = DEFAULT_FONT_SIZE,
         **kwargs,
@@ -127,11 +127,11 @@ class Checkbox(Component):
         self.request_repaint()
 
     @property
-    def color(self) -> str:
+    def color(self) -> Color:
         return self._color
 
     @color.setter
-    def color(self, value: str):
+    def color(self, value: Color):
         self._color = value
         self.request_repaint()
 
@@ -209,38 +209,37 @@ class Checkbox(Component):
             DesignTokens.border_radius.RADIUS_SMALL if hasattr(DesignTokens.border_radius, "RADIUS_SMALL") else 2
         )
 
+        # ✅ DesignTokens.colors.X 已是 Color 实例；self._color 已归一化为 Color
+        white = Color(255, 255, 255)
         if not self.enabled:
-            bg_rgb = Color.from_hex(DesignTokens.colors.bg_disabled).to_rgb()
-            border_rgb = Color.from_hex(DesignTokens.colors.border_disabled).to_rgb()
-            check_rgb = Color.from_hex(DesignTokens.colors.text_disabled).to_rgb()
+            bg_color = DesignTokens.colors.bg_disabled
+            border_color = DesignTokens.colors.border_disabled
+            check_color = DesignTokens.colors.text_disabled
         elif self._check_state == CheckState.CHECKED:
-            bg_rgb = Color.from_hex(self._color).to_rgb()
-            border_rgb = Color.from_hex(self._color).to_rgb()
-            check_rgb = (255, 255, 255)
+            bg_color = self._color
+            border_color = self._color
+            check_color = white
         elif self._check_state == CheckState.INDETERMINATE:
-            bg_rgb = Color.from_hex(self._color).to_rgb()
-            border_rgb = Color.from_hex(self._color).to_rgb()
-            check_rgb = (255, 255, 255)
+            bg_color = self._color
+            border_color = self._color
+            check_color = white
         else:
-            if self._hovered:
-                border_rgb = Color.from_hex(self._color).to_rgb()
-            else:
-                border_rgb = Color.from_hex(DesignTokens.colors.border_base).to_rgb()
-            bg_rgb = Color.from_hex(DesignTokens.colors.bg_white).to_rgb()
-            check_rgb = Color.from_hex(self._color).to_rgb()
+            border_color = self._color if self._hovered else DesignTokens.colors.border_base
+            bg_color = DesignTokens.colors.bg_white
+            check_color = self._color
 
         context.draw_rectangle(
             box_rect,
-            fill_color=Color.from_tuple(bg_rgb),
-            border_color=Color.from_tuple(border_rgb),
+            fill_color=bg_color,
+            border_color=border_color,
             border_width=1,
             radius=border_radius,
         )
 
         if self._check_state == CheckState.CHECKED:
-            self._draw_checkmark(context, box_rect, check_rgb)
+            self._draw_checkmark(context, box_rect, check_color)
         elif self._check_state == CheckState.INDETERMINATE:
-            self._draw_indeterminate(context, box_rect, check_rgb)
+            self._draw_indeterminate(context, box_rect, check_color)
 
         if self._label:
             font = Font(size=self._font_size, weight=400)
@@ -250,16 +249,14 @@ class Checkbox(Component):
             label_y = self.y + (self.height - text_height) / 2
 
             if not self.enabled:
-                text_color_hex = DesignTokens.colors.text_disabled
+                text_color = DesignTokens.colors.text_disabled
             else:
-                text_color_hex = DesignTokens.colors.text_regular
-            text_rgb = Color.from_hex(text_color_hex).to_rgb()
-            text_color = Color.from_tuple(text_rgb)
+                text_color = DesignTokens.colors.text_regular
 
             label_rect = Rect(label_x, label_y, self.width - box - DesignTokens.spacing.SPACING_2, text_height)
             context.draw_text(self._label, label_rect, font, text_color)
 
-    def _draw_checkmark(self, context: IGraphicsContext, box_rect: Rect, color_rgb: tuple):
+    def _draw_checkmark(self, context: IGraphicsContext, box_rect: Rect, color: Color):
         """绘制勾选标记"""
         cx = box_rect.x + box_rect.width / 2
         cy = box_rect.y + box_rect.height / 2
@@ -272,17 +269,15 @@ class Checkbox(Component):
         x3 = cx + s
         y3 = cy - s * 0.7
 
-        color = Color.from_tuple(color_rgb)
         context.draw_line(x1, y1, x2, y2, color, 2)
         context.draw_line(x2, y2, x3, y3, color, 2)
 
-    def _draw_indeterminate(self, context: IGraphicsContext, box_rect: Rect, color_rgb: tuple):
+    def _draw_indeterminate(self, context: IGraphicsContext, box_rect: Rect, color: Color):
         """绘制半选标记（横线）"""
         cx = box_rect.x + box_rect.width / 2
         cy = box_rect.y + box_rect.height / 2
         s = box_rect.width * 0.3
 
-        color = Color.from_tuple(color_rgb)
         context.draw_line(cx - s, cy, cx + s, cy, color, 2)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:

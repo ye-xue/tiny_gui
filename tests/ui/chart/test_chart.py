@@ -5,6 +5,7 @@ Chart 组件完整参数测试
 
 import pytest
 
+from tiny_gui.core import Color
 from tiny_gui.ui import (
     CHART_BAR,
     CHART_BUBBLE,
@@ -195,25 +196,25 @@ class TestColors:
     def test_default(self):
         c = Chart()
         assert len(c.colors) > 0
-        assert c.colors[0].startswith("#")
+        assert isinstance(c.colors[0], Color)
 
     def test_custom(self):
-        c = Chart(colors=["#FF0000", "#00FF00", "#0000FF"])
-        assert c.colors == ["#FF0000", "#00FF00", "#0000FF"]
+        c = Chart(colors=[Color.from_hex("#FF0000"), Color.from_hex("#00FF00"), Color.from_hex("#0000FF")])
+        assert c.colors == [Color.from_hex("#FF0000"), Color.from_hex("#00FF00"), Color.from_hex("#0000FF")]
 
     def test_setter(self):
         c = Chart()
-        c.colors = ["#111", "#222"]
-        assert c.colors == ["#111", "#222"]
+        c.colors = [Color.from_hex("#111"), Color.from_hex("#222")]
+        assert c.colors == [Color.from_hex("#111"), Color.from_hex("#222")]
 
     def test_none_resets_default(self):
-        c = Chart(colors=["#AAA"])
+        c = Chart(colors=[Color.from_hex("#AAA")])
         c.colors = None
         assert len(c.colors) > 0
 
     def test_single_color(self):
-        c = Chart(colors=["#409EFF"])
-        assert c.colors == ["#409EFF"]
+        c = Chart(colors=[Color.from_hex("#409EFF")])
+        assert c.colors == [Color.from_hex("#409EFF")]
 
 
 # ==================== 6. fill — 填充 ====================
@@ -408,15 +409,15 @@ class TestInnerRadiusRatio:
 
 class TestGridColor:
     def test_default(self):
-        assert Chart().grid_color == "#EBEEF5"
+        assert Chart().grid_color == Color.from_hex("#EBEEF5")
 
     def test_custom(self):
-        assert Chart(grid_color="#FF0000").grid_color == "#FF0000"
+        assert Chart(grid_color=Color.from_hex("#FF0000")).grid_color == Color.from_hex("#FF0000")
 
     def test_setter(self):
         c = Chart()
-        c.grid_color = "#000000"
-        assert c.grid_color == "#000000"
+        c.grid_color = Color.from_hex("#000000")
+        assert c.grid_color == Color.from_hex("#000000")
 
 
 # ==================== 17. reference_lines — 参考线 ====================
@@ -577,27 +578,27 @@ class TestTitle:
 
 class TestBackgroundColor:
     def test_default(self):
-        assert Chart().background_color == ""
+        assert Chart().background_color is None
 
     def test_set(self):
-        assert Chart(background_color="#F5F7FA").background_color == "#F5F7FA"
+        assert Chart(background_color=Color.from_hex("#F5F7FA")).background_color == Color.from_hex("#F5F7FA")
 
     def test_setter(self):
         c = Chart()
-        c.background_color = "#FFF3E0"
-        assert c.background_color == "#FFF3E0"
+        c.background_color = Color.from_hex("#FFF3E0")
+        assert c.background_color == Color.from_hex("#FFF3E0")
 
     def test_empty(self):
-        c = Chart(background_color="")
-        assert c.background_color == ""
+        c = Chart(background_color=None)
+        assert c.background_color is None
 
     def test_line_with_bg(self):
-        c = Chart(type="line", data=[10, 20], background_color="#F0F0F0")
-        assert c.background_color == "#F0F0F0"
+        c = Chart(type="line", data=[10, 20], background_color=Color.from_hex("#F0F0F0"))
+        assert c.background_color == Color.from_hex("#F0F0F0")
 
     def test_pie_with_bg(self):
-        c = Chart(type="pie", data=[10, 20], background_color="#FFE0B2")
-        assert c.background_color == "#FFE0B2"
+        c = Chart(type="pie", data=[10, 20], background_color=Color.from_hex("#FFE0B2"))
+        assert c.background_color == Color.from_hex("#FFE0B2")
 
 
 # ==================== 21. stacked — 堆叠柱状图 ====================
@@ -702,13 +703,13 @@ class TestDatasetPointColors:
         assert c._get_point_color(0, 0) is None
 
     def test_custom(self):
-        c = Chart(datasets=[{"data": [10, 20, 30], "point_colors": [None, "#F00", None]}])
-        assert c._get_point_color(0, 1) == "#F00"
+        c = Chart(datasets=[{"data": [10, 20, 30], "point_colors": [None, Color.from_hex("#F00"), None]}])
+        assert c._get_point_color(0, 1) == Color.from_hex("#F00")
         assert c._get_point_color(0, 0) is None
         assert c._get_point_color(0, 2) is None
 
     def test_out_of_range(self):
-        c = Chart(datasets=[{"data": [10], "point_colors": ["#F00"]}])
+        c = Chart(datasets=[{"data": [10], "point_colors": [Color.from_hex("#F00")]}])
         assert c._get_point_color(0, 99) is None
 
     def test_empty_list(self):
@@ -716,9 +717,9 @@ class TestDatasetPointColors:
         assert c._get_point_color(0, 0) is None
 
     def test_all_custom(self):
-        c = Chart(datasets=[{"data": [1, 2, 3], "point_colors": ["#A", "#B", "#C"]}])
-        assert c._get_point_color(0, 0) == "#A"
-        assert c._get_point_color(0, 1) == "#B"
+        c = Chart(datasets=[{"data": [1, 2, 3], "point_colors": [Color.from_hex("#AAAAAA"), Color.from_hex("#BBBBBB"), Color.from_hex("#CCCCCC")]}])
+        assert c._get_point_color(0, 0) == Color.from_hex("#AAAAAA")
+        assert c._get_point_color(0, 1) == Color.from_hex("#BBBBBB")
 
 
 class TestDatasetBarColors:
@@ -727,35 +728,35 @@ class TestDatasetBarColors:
         assert c._get_bar_color(0, 0) is None
 
     def test_custom(self):
-        c = Chart(type="bar", datasets=[{"data": [10, 20], "bar_colors": [None, "#F00"]}])
-        assert c._get_bar_color(0, 1) == "#F00"
+        c = Chart(type="bar", datasets=[{"data": [10, 20], "bar_colors": [None, Color.from_hex("#F00")]}])
+        assert c._get_bar_color(0, 1) == Color.from_hex("#F00")
 
     def test_out_of_range(self):
-        c = Chart(type="bar", datasets=[{"data": [10], "bar_colors": ["#F00"]}])
+        c = Chart(type="bar", datasets=[{"data": [10], "bar_colors": [Color.from_hex("#F00")]}])
         assert c._get_bar_color(0, 99) is None
 
 
 class TestDatasetSliceColors:
     def test_all_custom(self):
-        c = Chart(type="pie", datasets=[{"data": [1, 2, 3], "slice_colors": ["#A", "#B", "#C"]}])
-        assert c._get_slice_color(0) == "#A"
-        assert c._get_slice_color(1) == "#B"
-        assert c._get_slice_color(2) == "#C"
+        c = Chart(type="pie", datasets=[{"data": [1, 2, 3], "slice_color": [Color.from_hex("#AAAAAA"), Color.from_hex("#BBBBBB"), Color.from_hex("#CCCCCC")]}])
+        assert c._get_slice_color(0) == Color.from_hex("#AAAAAA")
+        assert c._get_slice_color(1) == Color.from_hex("#BBBBBB")
+        assert c._get_slice_color(2) == Color.from_hex("#CCCCCC")
 
     def test_fallback(self):
-        """无 slice_colors 时回退到 colors 色板"""
+        """无 slice_color 时回退到 colors 色板"""
         c = Chart(type="pie", data=[10, 20, 30])
         color = c._get_slice_color(0)
-        assert color.startswith("#")
+        assert isinstance(color, Color)
 
     def test_empty_slice_colors(self):
-        c = Chart(type="pie", datasets=[{"data": [10], "slice_colors": []}])
-        assert c._get_slice_color(0).startswith("#")
+        c = Chart(type="pie", datasets=[{"data": [10], "slice_color": []}])
+        assert isinstance(c._get_slice_color(0), Color)
 
     def test_some_custom(self):
-        c = Chart(type="pie", datasets=[{"data": [10, 20], "slice_colors": [None, "#F00"]}])
-        assert c._get_slice_color(0).startswith("#")  # fallback
-        assert c._get_slice_color(1) == "#F00"
+        c = Chart(type="pie", datasets=[{"data": [10, 20], "slice_color": [None, Color.from_hex("#F00")]}])
+        assert isinstance(c._get_slice_color(0), Color)  # fallback
+        assert c._get_slice_color(1) == Color.from_hex("#F00")
 
 
 # ==================== 内部方法 ====================
@@ -777,15 +778,15 @@ class TestInternalMethods:
     def test_get_series_color_default(self):
         c = Chart(data=[10, 20])
         color = c._get_series_color(0)
-        assert color.startswith("#")
+        assert isinstance(color, Color)
 
     def test_get_series_color_custom(self):
-        c = Chart(datasets=[{"data": [10], "color": "#FF0000"}])
-        assert c._get_series_color(0) == "#FF0000"
+        c = Chart(datasets=[{"data": [10], "color": Color.from_hex("#FF0000")}])
+        assert c._get_series_color(0) == Color.from_hex("#FF0000")
 
     def test_get_series_color_cycle(self):
-        c = Chart(colors=["#A", "#B"], datasets=[{"data": [1]}, {"data": [2]}, {"data": [3]}])
-        assert c._get_series_color(2) == "#A"  # 循环
+        c = Chart(colors=[Color.from_hex("#AAAAAA"), Color.from_hex("#BBBBBB")], datasets=[{"data": [1]}, {"data": [2]}, {"data": [3]}])
+        assert c._get_series_color(2) == Color.from_hex("#AAAAAA")  # 循环
 
     def test_get_series_name(self):
         c = Chart(datasets=[{"label": "收入", "data": [10]}])
@@ -1044,12 +1045,12 @@ class TestEdgeCases:
                 {
                     "label": "系列1",
                     "data": [10, 20, 30, 40, 50],
-                    "color": "#409EFF",
-                    "point_colors": [None, "#F56C6C", None, None, "#67C23A"],
+                    "color": Color.from_hex("#409EFF"),
+                    "point_colors": [None, Color.from_hex("#F56C6C"), None, None, Color.from_hex("#67C23A")],
                 },
             ],
             labels=["A", "B", "C", "D", "E"],
-            colors=["#FF0000", "#00FF00", "#0000FF"],
+            colors=[Color.from_hex("#FF0000"), Color.from_hex("#00FF00"), Color.from_hex("#0000FF")],
             fill=True,
             smooth=True,
             show_dots=True,
@@ -1060,12 +1061,12 @@ class TestEdgeCases:
             line_width=2.5,
             bar_radius=3.0,
             inner_radius_ratio=0.6,
-            grid_color="#DDDDDD",
+            grid_color=Color.from_hex("#DDDDDD"),
             reference_lines=[{"value": 30, "label": "avg", "color": "#E6A23C", "style": "dashed"}],
             tooltip=True,
             legend=True,
             subtitle="Test Chart",
-            background_color="#F5F7FA",
+            background_color=Color.from_hex("#F5F7FA"),
             stacked=False,
             index_axis="x",
             scales={"y": {"min": 0, "max": 100}},
@@ -1074,7 +1075,7 @@ class TestEdgeCases:
         assert c.fill is True
         assert c.line_width == 2.5
         assert c.subtitle == "Test Chart"
-        assert c.background_color == "#F5F7FA"
+        assert c.background_color == Color.from_hex("#F5F7FA")
 
     def test_empty_chart_no_error(self):
         """纯空 Chart 不应报错"""

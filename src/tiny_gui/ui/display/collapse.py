@@ -213,24 +213,24 @@ class Collapse(Component):
 
         is_hovered = index == self._hovered_index
 
+        # ✅ DesignTokens.colors.X 现在直接返回 Color 实例，无需 to_rgb/from_tuple 往返
         if item.disabled:
-            bg_rgb = Color.from_hex(DesignTokens.colors.bg_disabled).to_rgb()
-            text_rgb = Color.from_hex(DesignTokens.colors.text_disabled).to_rgb()
+            bg_color = DesignTokens.colors.bg_disabled
+            text_color = DesignTokens.colors.text_disabled
         elif is_hovered:
-            bg_rgb = Color.from_hex(DesignTokens.colors.bg_page).to_rgb()
-            text_rgb = Color.from_hex(DesignTokens.colors.text_primary).to_rgb()
+            bg_color = DesignTokens.colors.bg_page
+            text_color = DesignTokens.colors.text_primary
         else:
-            bg_rgb = Color.from_hex(DesignTokens.colors.bg_white).to_rgb()
-            text_rgb = Color.from_hex(DesignTokens.colors.text_primary).to_rgb()
+            bg_color = DesignTokens.colors.bg_white
+            text_color = DesignTokens.colors.text_primary
 
         context.draw_rectangle(
             header_rect,
-            fill_color=Color.from_tuple(bg_rgb),
+            fill_color=bg_color,
             border_color=None,
         )
 
         font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=600)
-        text_color = Color.from_tuple(text_rgb)
         text_rect = Rect(
             self.x + 16,
             header_y + (header_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
@@ -252,13 +252,12 @@ class Collapse(Component):
         icon.update_absolute_position()
         icon.render(context)
 
-        divider_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
         context.draw_line(
             self.x,
             header_y + header_h,
             self.x + self.width,
             header_y + header_h,
-            Color.from_tuple(divider_rgb),
+            DesignTokens.colors.border_lighter,
             1,
         )
 

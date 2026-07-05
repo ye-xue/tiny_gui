@@ -274,23 +274,42 @@ class Tween:
 
 
 class ColorTween(Tween):
-    """颜色补间（RGB 分量分别插值）"""
+    """颜色补间（RGB 分量分别插值，返回 Color 实例）
+
+    begin/end 接受 Color / str / tuple，构造时一次性归一化为 Color，
+    lerp 不再重复解析字符串，直接读取通道值插值。
+    """
+
+    def __init__(self, begin, end):
+        # 构造时归一化为 Color，避免每帧 lerp 重复 Color.from_hex 解析
+        from .graphics import Color
+
+        self._begin_color = Color.from_hex(begin)
+        self._end_color = Color.from_hex(end)
+        super().__init__(self._begin_color, self._end_color)
 
     @staticmethod
     def _parse_color(c):
-        """解析颜色为 RGB 元组，委托 Color.from_hex 统一处理。"""
+        """解析颜色为 RGB 元组，委托 Color.from_hex 统一处理。
+
+        保留以兼容历史调用方（测试中可能直接调用）。
+        """
         from .graphics import Color
 
         return Color.from_hex(c).to_rgb()
 
     def lerp(self, t: float):
         t = max(0, min(1, t))
-        begin_rgb = self._parse_color(self.begin)
-        end_rgb = self._parse_color(self.end)
-        r = int(begin_rgb[0] + (end_rgb[0] - begin_rgb[0]) * t)
-        g = int(begin_rgb[1] + (end_rgb[1] - begin_rgb[1]) * t)
-        b = int(begin_rgb[2] + (end_rgb[2] - begin_rgb[2]) * t)
-        return f"#{r:02x}{g:02x}{b:02x}"
+        b = self._begin_color
+        e = self._end_color
+        r = int(b.r + (e.r - b.r) * t)
+        g = int(b.g + (e.g - b.g) * t)
+        blue = int(b.b + (e.b - b.b) * t)
+        # alpha 同样插值，保证 rgba 起止也能平滑过渡
+        a = int(b.a + (e.a - b.a) * t)
+        from .graphics import Color
+
+        return Color(r, g, blue, a)
 
 
 # ==================== 动画控制器 (AnimationController) ====================

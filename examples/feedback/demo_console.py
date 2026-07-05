@@ -5,6 +5,7 @@ Console 控制台组件完整功能演示
 展示不同格式文字写入、选择复制、滚动条、自动滚动等效果
 """
 
+from tiny_gui.core import Color
 from tiny_gui.ui import Window, Column, Row, Text, Button, SizedBox, Divider, Container, Console
 from tiny_gui.ui.enums import ComponentType, ScrollbarMode
 from tiny_gui.core.timer_manager import timer_manager
@@ -15,7 +16,7 @@ def create_demo_window():
         max_lines=500,
         selectable=True,
         scrollbar_mode=ScrollbarMode.THUMB_ONLY,
-        bg_color="#1E1E1E",
+        bg_color=Color.from_hex("#1E1E1E"),
         border_radius=4,
     )
 
@@ -24,7 +25,7 @@ def create_demo_window():
     def do_auto_write():
         auto_writing_state["count"] += 1
         idx = auto_writing_state["count"]
-        colors = ["#409EFF", "#67C23A", "#E6A23C", "#F56C6C", "#909399", "#FF6B9D", "#00D4AA"]
+        colors = [Color.from_hex("#409EFF"), Color.from_hex("#67C23A"), Color.from_hex("#E6A23C"), Color.from_hex("#F56C6C"), Color.from_hex("#909399"), Color.from_hex("#FF6B9D"), Color.from_hex("#00D4AA")]
         color = colors[idx % len(colors)]
         console.write(
             text=f"[{idx}] 这是第 {idx} 条自动写入的日志消息，颜色随机变化，支持选择复制和滚动查看",
@@ -74,7 +75,7 @@ def create_demo_window():
         console.write(text="[PRIMARY] 正在加载配置...", type=ComponentType.PRIMARY, bold=True)
 
     def write_custom_color_log():
-        console.write(text="[CUSTOM] 自定义紫色文字", color="#9B59B6", bold=True, font_size=15)
+        console.write(text="[CUSTOM] 自定义紫色文字", color=Color.from_hex("#9B59B6"), bold=True, font_size=15)
 
     def write_mixed_batch():
         console.write(text="─── 批量写入开始 ───", type=ComponentType.INFO, bold=True)

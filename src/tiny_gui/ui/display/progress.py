@@ -50,8 +50,8 @@ class Progress(Component):
         indeterminate: bool = False,
         circle: bool = False,
         show_text: bool = False,
-        color: str = None,
-        track_color: str = None,
+        color: Optional[Color] = None,
+        track_color: Optional[Color] = None,
         stroke_width: int = None,
         bar_height: int = None,
         circle_size: int = None,
@@ -125,20 +125,20 @@ class Progress(Component):
         self.request_repaint()
 
     @property
-    def color(self) -> Optional[str]:
+    def color(self) -> Optional[Color]:
         return self._color
 
     @color.setter
-    def color(self, val: Optional[str]):
+    def color(self, val):
         self._color = val
         self.request_repaint()
 
     @property
-    def track_color(self) -> Optional[str]:
+    def track_color(self) -> Optional[Color]:
         return self._track_color
 
     @track_color.setter
-    def track_color(self, val: Optional[str]):
+    def track_color(self, val):
         self._track_color = val
         self.request_repaint()
 
@@ -179,14 +179,14 @@ class Progress(Component):
         self.request_repaint()
 
     @property
-    def effective_color(self) -> str:
+    def effective_color(self) -> Color:
         """最终生效的进度条颜色（用户值优先于默认主色）。"""
         if self._color is not None:
             return self._color
         return self.DEFAULT_COLOR
 
     @property
-    def effective_track_color(self) -> str:
+    def effective_track_color(self) -> Color:
         """最终生效的轨道颜色（用户值优先于默认值）。"""
         if self._track_color is not None:
             return self._track_color
@@ -279,7 +279,7 @@ class Progress(Component):
         r = bar_h / 2
         context.draw_rectangle(
             track_rect,
-            fill_color=Color.from_hex(self.effective_track_color),
+            fill_color=self.effective_track_color,
             border_color=None,
             radius=r,
         )
@@ -290,7 +290,7 @@ class Progress(Component):
             fill_rect = Rect(self.x + offset, bar_y, bar_width, bar_h)
             context.draw_rectangle(
                 fill_rect,
-                fill_color=Color.from_hex(self.effective_color),
+                fill_color=self.effective_color,
                 border_color=None,
                 radius=r,
             )
@@ -301,7 +301,7 @@ class Progress(Component):
                 fill_rect = Rect(self.x, bar_y, fill_width, bar_h)
                 context.draw_rectangle(
                     fill_rect,
-                    fill_color=Color.from_hex(self.effective_color),
+                    fill_color=self.effective_color,
                     border_color=None,
                     radius=r,
                 )
@@ -309,7 +309,7 @@ class Progress(Component):
         if self._show_text and not self._indeterminate:
             pct_text = f"{self.percentage:.0f}%"
             font = Font(size=self.effective_font_size, weight=400)
-            text_color = Color.from_hex(DesignTokens.colors.text_regular)
+            text_color = DesignTokens.colors.text_regular
 
             tw, th = (
                 context.measure_text(pct_text, font)
@@ -331,7 +331,7 @@ class Progress(Component):
         track_rect = Rect(self.x, self.y, size, size)
         context.draw_ellipse(
             track_rect,
-            fill_color=Color.from_hex(self.effective_track_color),
+            fill_color=self.effective_track_color,
         )
 
         if not self._indeterminate:
@@ -344,14 +344,14 @@ class Progress(Component):
                 arc_rect,
                 start_angle,
                 sweep_angle,
-                Color.from_hex(self.effective_color),
+                self.effective_color,
                 stroke,
             )
 
         if self._show_text and not self._indeterminate:
             pct_text = f"{self.percentage:.0f}%"
             font = Font(size=max(10, size // 5), weight=700)
-            text_color = Color.from_hex(DesignTokens.colors.text_regular)
+            text_color = DesignTokens.colors.text_regular
 
             tw, th = (
                 context.measure_text(pct_text, font)

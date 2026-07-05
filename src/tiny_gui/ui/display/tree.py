@@ -219,10 +219,13 @@ class Tree(Component):
         visible = self._flatten_visible_nodes()
         font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=400)
 
-        primary_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
-        text_rgb = Color.from_hex(DesignTokens.colors.text_primary).to_rgb()
-        text_secondary_rgb = Color.from_hex(DesignTokens.colors.text_disabled).to_rgb()
-        hover_bg_rgb = Color.from_hex(DesignTokens.colors.bg_page).to_rgb()
+        # ✅ DesignTokens.colors.X 现在直接返回 Color 实例，无需 to_rgb/from_tuple 往返
+        primary_color = DesignTokens.colors.primary
+        text_color = DesignTokens.colors.text_primary
+        text_secondary_color = DesignTokens.colors.text_disabled
+        hover_bg_color = DesignTokens.colors.bg_page
+        # 选中态：primary + alpha=20
+        selected_bg_color = primary_color.with_alpha(20)
 
         context.save_clip()
         context.clip_rect(self.x, self.y, self.width, self.height)
@@ -238,10 +241,10 @@ class Tree(Component):
 
             if node.selected:
                 sel_rect = Rect(self.x, row_y, self.width, self._row_height)
-                context.draw_rectangle(sel_rect, fill_color=Color(primary_rgb[0], primary_rgb[1], primary_rgb[2], 20))
+                context.draw_rectangle(sel_rect, fill_color=selected_bg_color)
             elif node == self._hovered_node:
                 hov_rect = Rect(self.x, row_y, self.width, self._row_height)
-                context.draw_rectangle(hov_rect, fill_color=Color.from_tuple(hover_bg_rgb))
+                context.draw_rectangle(hov_rect, fill_color=hover_bg_color)
 
             indent_x = self.x + depth * self._indent
 
@@ -262,8 +265,8 @@ class Tree(Component):
             else:
                 text_x = indent_x + 20
 
-            label_color = Color.from_tuple(
-                primary_rgb if node.selected else (text_secondary_rgb if node.disabled else text_rgb)
+            label_color = (
+                primary_color if node.selected else (text_secondary_color if node.disabled else text_color)
             )
             _, text_height = context.measure_text(node.label, font)
             text_y = row_y + (self._row_height - text_height) / 2

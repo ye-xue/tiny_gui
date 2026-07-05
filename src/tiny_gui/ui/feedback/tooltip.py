@@ -96,8 +96,8 @@ class Tooltip(Component):
         child: Component = None,
         position: Union[TooltipPosition, str] = TooltipPosition.TOP,
         delay: float = 0.3,
-        color: str = None,
-        text_color: str = None,
+        color: Optional[Color] = None,
+        text_color: Optional[Color] = None,
         font_size: int = DEFAULT_FONT_SIZE,
         padding: int = None,
         **kwargs,
@@ -146,20 +146,20 @@ class Tooltip(Component):
             self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
 
     @property
-    def bg_color(self) -> Optional[str]:
+    def bg_color(self) -> Optional[Color]:
         return self._bg_color
 
     @bg_color.setter
-    def bg_color(self, val: Optional[str]):
+    def bg_color(self, val):
         self._bg_color = val
         self.request_repaint()
 
     @property
-    def text_color(self) -> Optional[str]:
+    def text_color(self) -> Optional[Color]:
         return self._text_color
 
     @text_color.setter
-    def text_color(self, val: Optional[str]):
+    def text_color(self, val):
         self._text_color = val
         self.request_repaint()
 
@@ -206,16 +206,16 @@ class Tooltip(Component):
         self.request_layout()
 
     @property
-    def effective_color(self) -> str:
+    def effective_color(self) -> Color:
         if self._bg_color is not None:
             return self._bg_color
-        return "#303133"
+        return DesignTokens.colors.text_primary
 
     @property
-    def effective_text_color(self) -> str:
+    def effective_text_color(self) -> Color:
         if self._text_color is not None:
             return self._text_color
-        return "#ffffff"
+        return DesignTokens.colors.white
 
     def show(self, x: float = None, y: float = None):
         """手动显示 Tooltip（重复调用时更新位置，不重复注册）
@@ -467,8 +467,9 @@ class Tooltip(Component):
             tx = max(margin, min(tx, max_x))
             ty = max(margin, min(ty, max_y))
 
-        bg_rgb = Color.from_hex(self.effective_color).to_rgb()
-        text_rgb = Color.from_hex(self.effective_text_color).to_rgb()
+        # ✅ effective_color / effective_text_color 现在直接返回 Color 实例
+        bg_color = self.effective_color
+        text_color = self.effective_text_color
 
         arrow_size = 6
         radius = 4
@@ -536,7 +537,7 @@ class Tooltip(Component):
             path.line_to(tx, tip_y - arrow_size)
 
         path.close()
-        context.draw_path(path, fill_color=Color.from_tuple(bg_rgb))
+        context.draw_path(path, fill_color=bg_color)
         path.dispose()
 
         font = Font(size=self._font_size, weight=400)
@@ -550,7 +551,7 @@ class Tooltip(Component):
                 tw - self._tooltip_padding_h * 2,
                 self._font_size,
             )
-            context.draw_text(line, text_rect, font, Color.from_tuple(text_rgb))
+            context.draw_text(line, text_rect, font, text_color)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()

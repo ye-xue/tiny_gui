@@ -251,23 +251,21 @@ class Drawer(Component):
             dw = self.width
             dh = self._panel_height
 
-        bg_rgb = Color.from_hex(DesignTokens.colors.bg_white).to_rgb()
+        # ✅ DesignTokens.colors.X 现在直接返回 Color 实例，无需 to_rgb/from_tuple 往返
         drawer_rect = Rect(dx, dy, dw, dh)
         context.draw_rectangle(
             drawer_rect,
-            fill_color=Color.from_tuple(bg_rgb),
+            fill_color=DesignTokens.colors.bg_white,
             border_color=None,
             radius=0,
         )
 
         if self._title:
             font = Font(size=DesignTokens.typography.FONT_SIZE_MD, weight=700)
-            text_rgb = Color.from_hex(DesignTokens.colors.text_primary).to_rgb()
             title_rect = Rect(dx + 16, dy + 14, dw - 32, DesignTokens.typography.FONT_SIZE_MD)
-            context.draw_text(self._title, title_rect, font, Color.from_tuple(text_rgb))
+            context.draw_text(self._title, title_rect, font, DesignTokens.colors.text_primary)
 
-            divider_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
-            context.draw_line(dx, dy + 44, dx + dw, dy + 44, Color.from_tuple(divider_rgb), 1)
+            context.draw_line(dx, dy + 44, dx + dw, dy + 44, DesignTokens.colors.border_lighter, 1)
 
         if self._child and self._child.visible:
             self._child.render(context)

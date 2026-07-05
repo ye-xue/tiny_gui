@@ -210,10 +210,11 @@ class Steps(Component):
         font_title = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=600)
         font_desc = Font(size=DesignTokens.typography.FONT_SIZE_XS, weight=400)
 
-        primary_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
-        wait_rgb = Color.from_hex(DesignTokens.colors.text_secondary).to_rgb()
-        white_rgb = (255, 255, 255)
-        border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
+        # ✅ DesignTokens.colors.X 已是 Color 实例，直接使用
+        primary_color = DesignTokens.colors.primary
+        wait_color = DesignTokens.colors.text_secondary
+        white_color = Color(255, 255, 255)
+        border_color = DesignTokens.colors.border_lighter
 
         for i, item in enumerate(self._items):
             status = self._get_step_status(i)
@@ -221,22 +222,22 @@ class Steps(Component):
             cy = self.y + circle_r + 4
 
             if status == "finished":
-                circle_color = Color.from_tuple(primary_rgb)
-                num_color = Color.from_tuple(white_rgb)
+                circle_color = primary_color
+                num_color = white_color
             elif status == "active":
-                circle_color = Color.from_tuple(primary_rgb)
-                num_color = Color.from_tuple(white_rgb)
+                circle_color = primary_color
+                num_color = white_color
             else:
-                circle_color = Color.from_tuple(border_rgb)
-                num_color = Color.from_tuple(wait_rgb)
+                circle_color = border_color
+                num_color = wait_color
 
             circle_rect = Rect(cx - circle_r, cy - circle_r, circle_r * 2, circle_r * 2)
             context.draw_ellipse(circle_rect, fill_color=circle_color)
 
             if status == "finished":
                 check_s = 4
-                context.draw_line(cx - check_s, cy, cx - 1, cy + check_s, Color.from_tuple(white_rgb), 2)
-                context.draw_line(cx - 1, cy + check_s, cx + check_s, cy - check_s, Color.from_tuple(white_rgb), 2)
+                context.draw_line(cx - check_s, cy, cx - 1, cy + check_s, white_color, 2)
+                context.draw_line(cx - 1, cy + check_s, cx + check_s, cy - check_s, white_color, 2)
             else:
                 num_text = str(i + 1)
                 num_rect = Rect(
@@ -244,7 +245,7 @@ class Steps(Component):
                 )
                 context.draw_text(num_text, num_rect, font_num, num_color)
 
-            title_color = Color.from_tuple(primary_rgb if status != "waiting" else wait_rgb)
+            title_color = primary_color if status != "waiting" else wait_color
             title_w, title_h = context.measure_text(item.title, font_title)
             title_rect = Rect(cx - title_w / 2, cy + circle_r + 6, title_w, title_h)
             context.draw_text(item.title, title_rect, font_title, title_color)
@@ -252,13 +253,13 @@ class Steps(Component):
             if item.description:
                 desc_w, desc_h = context.measure_text(item.description, font_desc)
                 desc_rect = Rect(cx - desc_w / 2, cy + circle_r + 6 + title_h + 2, desc_w, desc_h)
-                context.draw_text(item.description, desc_rect, font_desc, Color.from_tuple(wait_rgb))
+                context.draw_text(item.description, desc_rect, font_desc, wait_color)
 
             if i < n - 1:
                 line_y = cy
                 line_start = cx + circle_r + 4
                 line_end = self.x + step_w * (i + 1) + step_w / 2 - circle_r - 4
-                line_color = Color.from_tuple(primary_rgb if status == "finished" else border_rgb)
+                line_color = primary_color if status == "finished" else border_color
                 context.draw_line(line_start, line_y, line_end, line_y, line_color, 2)
 
     def _render_vertical(self, context: IGraphicsContext):
@@ -271,10 +272,11 @@ class Steps(Component):
         font_title = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=600)
         font_desc = Font(size=DesignTokens.typography.FONT_SIZE_XS, weight=400)
 
-        primary_rgb = Color.from_hex(DesignTokens.colors.primary).to_rgb()
-        wait_rgb = Color.from_hex(DesignTokens.colors.text_secondary).to_rgb()
-        white_rgb = (255, 255, 255)
-        border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
+        # ✅ DesignTokens.colors.X 已是 Color 实例，直接使用
+        primary_color = DesignTokens.colors.primary
+        wait_color = DesignTokens.colors.text_secondary
+        white_color = Color(255, 255, 255)
+        border_color = DesignTokens.colors.border_lighter
 
         for i, item in enumerate(self._items):
             status = self._get_step_status(i)
@@ -282,22 +284,22 @@ class Steps(Component):
             cy = self.y + step_h * i + circle_r + 4
 
             if status == "finished":
-                circle_color = Color.from_tuple(primary_rgb)
-                num_color = Color.from_tuple(white_rgb)
+                circle_color = primary_color
+                num_color = white_color
             elif status == "active":
-                circle_color = Color.from_tuple(primary_rgb)
-                num_color = Color.from_tuple(white_rgb)
+                circle_color = primary_color
+                num_color = white_color
             else:
-                circle_color = Color.from_tuple(border_rgb)
-                num_color = Color.from_tuple(wait_rgb)
+                circle_color = border_color
+                num_color = wait_color
 
             circle_rect = Rect(cx - circle_r, cy - circle_r, circle_r * 2, circle_r * 2)
             context.draw_ellipse(circle_rect, fill_color=circle_color)
 
             if status == "finished":
                 check_s = 4
-                context.draw_line(cx - check_s, cy, cx - 1, cy + check_s, Color.from_tuple(white_rgb), 2)
-                context.draw_line(cx - 1, cy + check_s, cx + check_s, cy - check_s, Color.from_tuple(white_rgb), 2)
+                context.draw_line(cx - check_s, cy, cx - 1, cy + check_s, white_color, 2)
+                context.draw_line(cx - 1, cy + check_s, cx + check_s, cy - check_s, white_color, 2)
             else:
                 num_text = str(i + 1)
                 num_rect = Rect(
@@ -305,7 +307,7 @@ class Steps(Component):
                 )
                 context.draw_text(num_text, num_rect, font_num, num_color)
 
-            title_color = Color.from_tuple(primary_rgb if status != "waiting" else wait_rgb)
+            title_color = primary_color if status != "waiting" else wait_color
             title_w, title_h = context.measure_text(item.title, font_title)
             title_rect = Rect(cx + circle_r + 10, cy - title_h / 2 - 2, title_w, title_h)
             context.draw_text(item.title, title_rect, font_title, title_color)
@@ -313,13 +315,13 @@ class Steps(Component):
             if item.description:
                 desc_w, desc_h = context.measure_text(item.description, font_desc)
                 desc_rect = Rect(cx + circle_r + 10, cy + title_h / 2 + 2, desc_w, desc_h)
-                context.draw_text(item.description, desc_rect, font_desc, Color.from_tuple(wait_rgb))
+                context.draw_text(item.description, desc_rect, font_desc, wait_color)
 
             if i < n - 1:
                 line_x = cx
                 line_start = cy + circle_r + 4
                 line_end = self.y + step_h * (i + 1) + circle_r + 4 - circle_r - 4
-                line_color = Color.from_tuple(primary_rgb if status == "finished" else border_rgb)
+                line_color = primary_color if status == "finished" else border_color
                 context.draw_line(line_x, line_start, line_x, line_end, line_color, 2)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:

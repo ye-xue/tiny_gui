@@ -3,7 +3,7 @@ Fullscreen 全屏组件
 将子组件全屏显示在整个显示器上
 """
 
-from typing import Callable, Tuple
+from typing import Callable, Optional, Tuple
 
 from ...core import Color, Rect
 from ...core.events import EventType
@@ -43,7 +43,7 @@ class Fullscreen(Component):
         child: Component = None,
         active=False,
         close_on_esc: bool = True,
-        background_color: str = None,
+        background_color: Optional[Color] = None,
         on_enter: Callable = None,
         on_exit: Callable = None,
         **kwargs,
@@ -64,7 +64,9 @@ class Fullscreen(Component):
 
         self._child = child
         self._close_on_esc = close_on_esc
-        self._background_color = background_color if background_color is not None else DesignTokens.colors.bg_page
+        self._background_color = (
+            background_color if background_color is not None else DesignTokens.colors.bg_page
+        )
         self._on_enter = on_enter
         self._on_exit = on_exit
 
@@ -107,6 +109,15 @@ class Fullscreen(Component):
             if self._on_exit:
                 self._on_exit()
         self.request_layout()
+
+    @property
+    def background_color(self) -> Color:
+        return self._background_color
+
+    @background_color.setter
+    def background_color(self, value: Optional[Color]):
+        self._background_color = value if value is not None else DesignTokens.colors.bg_page
+        self.request_repaint()
 
     @property
     def visible(self) -> bool:
@@ -175,9 +186,9 @@ class Fullscreen(Component):
         if not self._active:
             return
 
-        bg_color = Color.from_hex(self._background_color)
+        # ✅ self._background_color 已是 Color 实例
         bg_rect = Rect(0, 0, self.width, self.height)
-        context.draw_rectangle(bg_rect, fill_color=bg_color)
+        context.draw_rectangle(bg_rect, fill_color=self._background_color)
 
         if self._child and self._child in self._children and self._child.visible:
             self._child.render(context)

@@ -16,7 +16,7 @@ Disabled 禁用包装组件
     Disabled(disabled=is_disabled, child=Button(text="按钮"))
 """
 
-from typing import List
+from typing import List, Optional
 
 from ...core import Color, Rect
 from ...platform.cursor import CursorType
@@ -49,7 +49,7 @@ class Disabled(Component):
         disabled: bool = True,
         child: Component = None,
         children: List[Component] = None,
-        mask_color: str = DesignTokens.colors.bg_disabled,
+        mask_color: Color = DesignTokens.colors.bg_disabled,
         mask_opacity: float = 0.05,
         key=None,
     ):
@@ -66,6 +66,7 @@ class Disabled(Component):
         self._hovered = False
         self.padding = 0
         self.spacing = 0
+        # Color 实例直接持有，渲染层无需再做 Color.from_hex 转换
         self._mask_color = mask_color
         self._mask_opacity = mask_opacity
 
@@ -111,11 +112,11 @@ class Disabled(Component):
         self.request_repaint()
 
     @property
-    def mask_color(self) -> str:
+    def mask_color(self) -> Color:
         return self._mask_color
 
     @mask_color.setter
-    def mask_color(self, value: str):
+    def mask_color(self, value: Color):
         if self._mask_color == value:
             return
         self._mask_color = value
@@ -231,8 +232,8 @@ class Disabled(Component):
         # 禁用时绘制半透明遮罩
         if self._disabled and self.width > 0 and self.height > 0:
             overlay_rect = Rect(self.x, self.y, self.width, self.height)
-            mask_rgb = Color.from_hex(self.mask_color).to_rgb()
-            overlay_color = Color.from_rgba(*mask_rgb, int(self.mask_opacity * 255))
+            # ✅ self._mask_color 已是 Color 实例，用 with_alpha 生成带透明度的遮罩
+            overlay_color = self._mask_color.with_alpha(int(self.mask_opacity * 255))
             context.draw_rectangle(
                 overlay_rect,
                 fill_color=overlay_color,

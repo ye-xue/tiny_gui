@@ -42,7 +42,7 @@ class RadioGroup(Column):
         on_change: Callable = None,
         dot_size: int = None,
         font_size: int = None,
-        color: str = None,
+        color: Optional[Color] = None,
         spacing: int = 8,
         children: List[Component] = None,
         main_axis_align: Union[MainAxisAlignment, str] = MainAxisAlignment.START,
@@ -161,7 +161,7 @@ class Radio(Component):
         checked: bool = False,
         on_change: Callable[[bool], None] = None,
         enabled: bool = True,
-        color: str = None,
+        color: Optional[Color] = None,
         dot_size: int = None,
         font_size: int = None,
         **kwargs,
@@ -180,6 +180,7 @@ class Radio(Component):
         self._hovered = False
         self._pressed = False
         self._on_change = on_change
+        # 在 super().__init__ 之前赋值，需直接处理
         self._color = color
         self._dot_size = dot_size
         self._font_size = font_size
@@ -212,7 +213,7 @@ class Radio(Component):
         return self.DEFAULT_FONT_SIZE
 
     @property
-    def effective_color(self) -> str:
+    def effective_color(self) -> Color:
         if self._color is not None:
             return self._color
         if isinstance(self.parent, RadioGroup) and self.parent._group_color is not None:
@@ -238,11 +239,11 @@ class Radio(Component):
         self.request_layout()
 
     @property
-    def color(self) -> Optional[str]:
+    def color(self) -> Optional[Color]:
         return self._color
 
     @color.setter
-    def color(self, value: Optional[str]):
+    def color(self, value: Optional[Color]):
         self._color = value
         self.request_repaint()
 
@@ -300,34 +301,32 @@ class Radio(Component):
 
     def render(self, context: IGraphicsContext):
         dot = self.effective_dot_size
-        color_hex = self.effective_color
+        color = self.effective_color
         fs = self.effective_font_size
 
         dot_y = (self.height - dot) / 2
         cx = self.x + dot / 2
         cy = self.y + dot_y + dot / 2
 
+        # ✅ DesignTokens.colors.X 已是 Color 实例；effective_color 已归一化为 Color
         if not self.enabled:
-            border_rgb = Color.from_hex(DesignTokens.colors.border_disabled).to_rgb()
-            fill_rgb = Color.from_hex(DesignTokens.colors.bg_disabled).to_rgb()
-            inner_rgb = Color.from_hex(DesignTokens.colors.text_disabled).to_rgb()
+            border_color = DesignTokens.colors.border_disabled
+            fill_color = DesignTokens.colors.bg_disabled
+            inner_color = DesignTokens.colors.text_disabled
         elif self._checked:
-            border_rgb = Color.from_hex(color_hex).to_rgb()
-            fill_rgb = Color.from_hex(DesignTokens.colors.bg_white).to_rgb()
-            inner_rgb = Color.from_hex(color_hex).to_rgb()
+            border_color = color
+            fill_color = DesignTokens.colors.bg_white
+            inner_color = color
         else:
-            if self._hovered:
-                border_rgb = Color.from_hex(color_hex).to_rgb()
-            else:
-                border_rgb = Color.from_hex(DesignTokens.colors.border_base).to_rgb()
-            fill_rgb = Color.from_hex(DesignTokens.colors.bg_white).to_rgb()
-            inner_rgb = Color.from_hex(color_hex).to_rgb()
+            border_color = color if self._hovered else DesignTokens.colors.border_base
+            fill_color = DesignTokens.colors.bg_white
+            inner_color = color
 
         outer_rect = Rect(self.x, self.y + dot_y, dot, dot)
         context.draw_rectangle(
             outer_rect,
-            fill_color=Color.from_tuple(fill_rgb),
-            border_color=Color.from_tuple(border_rgb),
+            fill_color=fill_color,
+            border_color=border_color,
             border_width=1,
             radius=dot / 2,
         )
@@ -337,7 +336,7 @@ class Radio(Component):
             inner_rect = Rect(cx - inner_size / 2, cy - inner_size / 2, inner_size, inner_size)
             context.draw_rectangle(
                 inner_rect,
-                fill_color=Color.from_tuple(inner_rgb),
+                fill_color=inner_color,
                 border_color=None,
                 radius=inner_size / 2,
             )
@@ -355,11 +354,9 @@ class Radio(Component):
             label_y = self.y + (self.height - text_height) / 2
 
             if not self.enabled:
-                text_color_hex = DesignTokens.colors.text_disabled
+                text_color = DesignTokens.colors.text_disabled
             else:
-                text_color_hex = DesignTokens.colors.text_regular
-            text_rgb = Color.from_hex(text_color_hex).to_rgb()
-            text_color = Color.from_tuple(text_rgb)
+                text_color = DesignTokens.colors.text_regular
 
             label_rect = Rect(label_x, label_y, text_width, text_height)
             context.draw_text(self._label, label_rect, font, text_color)

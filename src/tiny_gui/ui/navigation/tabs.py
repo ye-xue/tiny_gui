@@ -79,11 +79,10 @@ class _TabTitle(Component):
         indicator_height = self._tabs_ref._indicator_height
         content_height = tab_height - indicator_height
 
-        # 渲染背景
-        bg_rgb = Color.from_hex(DesignTokens.colors.bg_white).to_rgb()
+        # ✅ DesignTokens.colors.X 已是 Color 实例，直接使用
         context.draw_rectangle(
             Rect(self.x, self.y, self.width, tab_height),
-            fill_color=Color.from_tuple(bg_rgb),
+            fill_color=DesignTokens.colors.bg_white,
         )
 
         # 渲染文字（居中）
@@ -94,7 +93,6 @@ class _TabTitle(Component):
         else:
             color = DesignTokens.colors.text_primary
 
-        text_rgb = Color.from_hex(color).to_rgb()
         text_w, text_h = self.get_preferred_size()
         text_x = self.x + (self.width - text_w) / 2
         text_y = self.y + (content_height - text_h) / 2
@@ -106,7 +104,7 @@ class _TabTitle(Component):
             self._label,
             Rect(text_x, text_y, text_w, text_h),
             font,
-            Color.from_tuple(text_rgb),
+            color,
         )
 
 
@@ -151,11 +149,11 @@ class Tabs(Component):
         self.request_layout()
 
     @property
-    def color(self) -> str:
+    def color(self) -> Color:
         return self._color
 
     @color.setter
-    def color(self, value: str):
+    def color(self, value: Color):
         self._color = value
         self.request_layout()
 
@@ -192,7 +190,7 @@ class Tabs(Component):
         items: List[TabItem] = None,
         active_index: int = 0,
         on_change: Callable[[int], None] = None,
-        color: str = DesignTokens.colors.primary,
+        color: Color = DesignTokens.colors.primary,
         tab_height: int = DEFAULT_TAB_HEIGHT,
         font_size: int = DEFAULT_FONT_SIZE,
         indicator_height: int = DEFAULT_INDICATOR_HEIGHT,
@@ -318,24 +316,22 @@ class Tabs(Component):
         for title in self._tab_titles:
             title.render(context)
 
-        # 渲染底部横线
-        border_rgb = Color.from_hex(DesignTokens.colors.border_lighter).to_rgb()
+        # 渲染底部横线（DesignTokens.colors.border_lighter 已是 Color 实例）
         context.draw_line(
             self.x,
             self.y + self._tab_height,
             self.x + self.width,
             self.y + self._tab_height,
-            Color.from_tuple(border_rgb),
+            DesignTokens.colors.border_lighter,
             1,
         )
 
-        # 渲染指示条
+        # 渲染指示条（self._color 已归一化为 Color 实例）
         indicator_x = self.x + self._active_index * tab_width
         indicator_y = self.y + self._tab_height - self._indicator_height
-        indicator_rgb = Color.from_hex(self._color).to_rgb()
         context.draw_rectangle(
             Rect(indicator_x, indicator_y, tab_width, self._indicator_height),
-            fill_color=Color.from_tuple(indicator_rgb),
+            fill_color=self._color,
         )
 
         # 渲染内容区域

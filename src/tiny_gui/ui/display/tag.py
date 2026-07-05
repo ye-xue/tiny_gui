@@ -149,7 +149,7 @@ class Tag(Component):
         font_size: int = None,
         padding_x: int = None,
         close_size: int = DEFAULT_CLOSE_SIZE,
-        color: str = None,
+        color: Optional[Color] = None,
         **kwargs,
     ):
         """
@@ -195,11 +195,11 @@ class Tag(Component):
         self.request_repaint()
 
     @property
-    def color(self) -> Optional[str]:
+    def color(self) -> Optional[Color]:
         return self._color
 
     @color.setter
-    def color(self, val: Optional[str]):
+    def color(self, val):
         self._color = val
         self.request_repaint()
 
@@ -231,7 +231,7 @@ class Tag(Component):
         self.request_layout()
 
     @property
-    def effective_color(self) -> str:
+    def effective_color(self) -> Color:
         if self._color is not None:
             return self._color
         colors = self._get_colors()
@@ -332,9 +332,9 @@ class Tag(Component):
 
     def render(self, context: IGraphicsContext):
         colors = self._get_colors()
-        bg_hex = colors["bg"]
-        border_hex = colors["border"]
-        text_hex = colors["text"]
+        bg_color = colors["bg"]
+        border_color = colors["border"]
+        text_color = self.effective_color  # 用户 color 优先于 type 派生 text 色
 
         font_size = self.effective_font_size
         padding_x = self.effective_padding_x
@@ -342,8 +342,8 @@ class Tag(Component):
         tag_rect = Rect(self.x, self.y, self.width, self.height)
         context.draw_rectangle(
             tag_rect,
-            fill_color=Color.from_hex(bg_hex),
-            border_color=Color.from_hex(border_hex),
+            fill_color=bg_color,
+            border_color=border_color,
             border_width=1,
             radius=0,
         )
@@ -361,7 +361,7 @@ class Tag(Component):
         text_x = self.x + padding_x + (available_width - text_width) // 2
         text_y = self.y + (self.height - text_height) // 2
         text_rect = Rect(text_x, text_y, text_width, text_height)
-        context.draw_text(text_str, text_rect, font, Color.from_hex(text_hex))
+        context.draw_text(text_str, text_rect, font, text_color)
 
         if self._closable:
             if self._close_icon:
@@ -369,12 +369,11 @@ class Tag(Component):
                     close_alpha = 0.75
                 else:
                     close_alpha = 0.55
-                text_rgb = Color.from_hex(text_hex).to_rgb()
-                r = int(text_rgb[0] + (255 - text_rgb[0]) * (1 - close_alpha))
-                g = int(text_rgb[1] + (255 - text_rgb[1]) * (1 - close_alpha))
-                b = int(text_rgb[2] + (255 - text_rgb[2]) * (1 - close_alpha))
-                close_color_hex = "#{:02x}{:02x}{:02x}".format(r, g, b)
-                self._close_icon.color = close_color_hex
+                # ✅ 直接基于 Color 通道构造悬停态颜色，避免 hex 中转
+                r = int(text_color.r + (255 - text_color.r) * (1 - close_alpha))
+                g = int(text_color.g + (255 - text_color.g) * (1 - close_alpha))
+                b = int(text_color.b + (255 - text_color.b) * (1 - close_alpha))
+                self._close_icon.color = Color(r, g, b)
                 self._close_icon.render(context)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
