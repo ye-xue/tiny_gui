@@ -10,11 +10,12 @@
 显式动画需要手动管理 `AnimationController`、实现 `Animatable` 接口。
 
 ```python
-from tiny_gui.core.animation import AnimationController, Curves, Tween
+from tiny_gui.core.animation import AnimationController, CurvedAnimation, Curves, Tween
 
 class Spinner(Component, Animatable):
     def __init__(self):
-        self.controller = AnimationController(duration=1.0, curve=Curves.linear)
+        self.controller = AnimationController(duration=1.0)
+        self.curved = CurvedAnimation(self.controller, Curves.linear)
         self.controller.repeat(times=0, auto_reverse=False)
 
     def on_mount(self):
@@ -31,7 +32,7 @@ class Spinner(Component, Animatable):
         self.request_repaint()
 
     def render(self, ctx):
-        progress = self.controller.value
+        progress = self.curved.value
         angle = progress * 360
 ```
 

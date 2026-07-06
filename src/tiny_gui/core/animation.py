@@ -70,6 +70,11 @@ class AnimationManager:
     - 窗口关闭时自动停止
     """
 
+    # 帧间隔 delta 钳制上限（约 66ms，对应 15 FPS）。
+    # 当窗口拖拽、挂起恢复或长任务导致单帧 delta 超过此值时，动画只前进 _MAX_DELTA
+    # 而非真实经过时间——即卡顿期间动画"暂停"而非"追上"。
+    # 这防止了动画大跳跃（如 1 秒未渲染后动画直接跳到结束），但代价是卡顿后动画会
+    # 比预期稍慢完成。如需"追上"策略，可调大此值或移除钳制。
     _MAX_DELTA = 1.0 / 15
 
     def __init__(self, window=None):
@@ -85,8 +90,27 @@ class AnimationManager:
         self._window = window
 
     def register(self, animatable: Animatable):
+        # 防御双重推进：若 animatable 已属于某个已注册的 AnimationGroup，
+        # 由 group 统一推进，跳过单独注册（否则每帧被推进两次，动画速度翻倍）
+        owning_group = getattr(animatable, "_owning_group", None)
+        if owning_group is not None and owning_group in self._animatables:
+            logger.warning(
+                "[AnimationManager] %r 已属于已注册的 AnimationGroup，跳过单独注册以避免双重推进",
+                animatable,
+            )
+            return
         if animatable not in self._animatables:
             self._animatables.append(animatable)
+            # 若注册的是 AnimationGroup，移除其已被单独注册的子控制器，
+            # 避免子控制器同时被 group 和 manager 推进
+            if isinstance(animatable, AnimationGroup):
+                for child in animatable._animations:
+                    if child in self._animatables:
+                        self._animatables.remove(child)
+                        logger.warning(
+                            "[AnimationManager] %r 已由所属 AnimationGroup 接管推进，移除单独注册",
+                            child,
+                        )
             if self._window:
                 self._ensure_running()
 
@@ -288,16 +312,6 @@ class ColorTween(Tween):
         self._end_color = Color.from_hex(end)
         super().__init__(self._begin_color, self._end_color)
 
-    @staticmethod
-    def _parse_color(c):
-        """解析颜色为 RGB 元组，委托 Color.from_hex 统一处理。
-
-        保留以兼容历史调用方（测试中可能直接调用）。
-        """
-        from .graphics import Color
-
-        return Color.from_hex(c).to_rgb()
-
     def lerp(self, t: float):
         t = max(0, min(1, t))
         b = self._begin_color
@@ -321,6 +335,13 @@ class AnimationController(Animatable):
 
     实现了 Animatable 接口，可直接注册到 AnimationManager。
     value 返回原始线性进度（不应用曲线），曲线通过 CurvedAnimation 单独应用。
+
+    状态语义：
+        is_running    — 动画正在推进（forward/reverse 后、未结束前为 True）
+        is_completed  — 动画不再活跃（自然完成或被 stop() 停止均为 True）
+        注意：stop() 不会触发 on_end 回调，on_end 仅在动画自然结束时触发。
+        若需区分"自然完成"与"手动停止"，应在 stop() 前自行记录状态，
+        或使用 on_end 回调判断（仅自然完成会调用）。
 
     用法：
         controller = AnimationController(duration=0.3)
@@ -372,6 +393,10 @@ class AnimationController(Animatable):
 
     @property
     def is_completed(self) -> bool:
+        """动画是否不再活跃（自然完成或被 stop() 停止均为 True）。
+
+        注意：stop() 不会触发 on_end 回调，仅自然完成时触发。
+        """
         return self._completed
 
     @property
@@ -425,6 +450,11 @@ class AnimationController(Animatable):
         self._auto_reverse = auto_reverse
 
     def stop(self):
+        """停止动画。标记为不再活跃（is_completed=True），但不触发 on_end 回调。
+
+        与自然完成的区别：自然结束时 on_end 会被调用；stop() 不会。
+        若需在停止时执行清理，调用方应自行处理。
+        """
         self._active = False
         self._completed = True
 
@@ -585,13 +615,26 @@ class AnimationGroup(Animatable):
         self._animations = list(animations) if animations else []
         self._active = False
         self._completed = False
+        for a in self._animations:
+            self._mark_owned(a)
 
     def add(self, animatable: Animatable):
         self._animations.append(animatable)
+        self._mark_owned(animatable)
 
     def remove(self, animatable: Animatable):
         if animatable in self._animations:
             self._animations.remove(animatable)
+            self._unmark_owned(animatable)
+
+    def _mark_owned(self, animatable: Animatable):
+        """标记子动画由本组管理，防止被 AnimationManager 单独注册导致双重推进"""
+        if hasattr(animatable, "__dict__"):
+            animatable._owning_group = self
+
+    def _unmark_owned(self, animatable: Animatable):
+        if hasattr(animatable, "__dict__") and getattr(animatable, "_owning_group", None) is self:
+            animatable._owning_group = None
 
     @property
     def animations(self):
@@ -805,9 +848,11 @@ class FlippedTweenSequence:
         self._total_weight = sum(w for _, w in items)
         if self._total_weight <= 0:
             raise ValueError("Total weight must be positive")
+        # 缓存 TweenSequence 实例，避免每次 lerp 重新构造（动画期间每帧调用）
+        self._seq = TweenSequence(items)
 
     def lerp(self, t: float):
-        return TweenSequence(self._items).lerp(1.0 - t)
+        return self._seq.lerp(1.0 - t)
 
     def animate(self, parent) -> "Animation":
         return Animation(self, parent)

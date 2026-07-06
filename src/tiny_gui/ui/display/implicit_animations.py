@@ -150,11 +150,10 @@ class AnimatedOpacity(_ImplicitAnimationBase):
             return
         current = self._opacity_anim.value
         self._target_opacity = value
+        self._opacity_anim.dispose()
         self._opacity_anim = Tween(current, value).animate(self._curved)
         self._opacity_anim.add_listener(self._on_animation_changed)
-        self._controller.reset()
-        self._controller.forward()
-        self._ensure_animation_registered()
+        self._start_animation()
 
     def render(self, ctx: IGraphicsContext, bg_rect: Rect = None):
         if not self._child:
@@ -213,6 +212,7 @@ class AnimatedPositioned(_ImplicitAnimationBase):
             return
         current = self._left_anim.value
         self._target_left = value
+        self._left_anim.dispose()
         self._left_anim = Tween(current, value).animate(self._curved)
         self._left_anim.add_listener(self._on_animation_changed)
         self._start_animation()
@@ -230,6 +230,7 @@ class AnimatedPositioned(_ImplicitAnimationBase):
             return
         current = self._top_anim.value
         self._target_top = value
+        self._top_anim.dispose()
         self._top_anim = Tween(current, value).animate(self._curved)
         self._top_anim.add_listener(self._on_animation_changed)
         self._start_animation()
@@ -288,11 +289,10 @@ class AnimatedScale(_ImplicitAnimationBase):
             return
         current = self._scale_anim.value
         self._target_scale = value
+        self._scale_anim.dispose()
         self._scale_anim = Tween(current, value).animate(self._curved)
         self._scale_anim.add_listener(self._on_animation_changed)
-        self._controller.reset()
-        self._controller.forward()
-        self._ensure_animation_registered()
+        self._start_animation()
 
     def render(self, ctx: IGraphicsContext, bg_rect: Rect = None):
         if not self._child:
@@ -374,6 +374,7 @@ class AnimatedContainer(_ImplicitAnimationBase):
             return
         current = self._width_anim.value
         self._target_width = value
+        self._width_anim.dispose()
         self._width_anim = Tween(current, value).animate(self._curved)
         self._width_anim.add_listener(self._on_animation_changed)
         self._start_animation()
@@ -393,6 +394,7 @@ class AnimatedContainer(_ImplicitAnimationBase):
             return
         current = self._height_anim.value
         self._target_height = value
+        self._height_anim.dispose()
         self._height_anim = Tween(current, value).animate(self._curved)
         self._height_anim.add_listener(self._on_animation_changed)
         self._start_animation()
@@ -411,6 +413,7 @@ class AnimatedContainer(_ImplicitAnimationBase):
             return
         current = self._color_anim.value
         self._target_color = new_color
+        self._color_anim.dispose()
         self._color_anim = ColorTween(current, new_color).animate(self._curved)
         self._color_anim.add_listener(self._on_animation_changed)
         self._start_animation()
@@ -503,6 +506,8 @@ class AnimatedAlign(_ImplicitAnimationBase):
         current_x = self._x_anim.value
         current_y = self._y_anim.value
         self._target_alignment = value
+        self._x_anim.dispose()
+        self._y_anim.dispose()
         self._x_anim = Tween(current_x, value[0]).animate(self._curved)
         self._y_anim = Tween(current_y, value[1]).animate(self._curved)
         self._x_anim.add_listener(self._on_animation_changed)
@@ -587,10 +592,18 @@ class AnimatedPadding(_ImplicitAnimationBase):
         if value == self._target_padding:
             return
         self._target_padding = value
-        self._left_anim = Tween(self._left_anim.value, value[0]).animate(self._curved)
-        self._top_anim = Tween(self._top_anim.value, value[1]).animate(self._curved)
-        self._right_anim = Tween(self._right_anim.value, value[2]).animate(self._curved)
-        self._bottom_anim = Tween(self._bottom_anim.value, value[3]).animate(self._curved)
+        cur_left = self._left_anim.value
+        cur_top = self._top_anim.value
+        cur_right = self._right_anim.value
+        cur_bottom = self._bottom_anim.value
+        self._left_anim.dispose()
+        self._top_anim.dispose()
+        self._right_anim.dispose()
+        self._bottom_anim.dispose()
+        self._left_anim = Tween(cur_left, value[0]).animate(self._curved)
+        self._top_anim = Tween(cur_top, value[1]).animate(self._curved)
+        self._right_anim = Tween(cur_right, value[2]).animate(self._curved)
+        self._bottom_anim = Tween(cur_bottom, value[3]).animate(self._curved)
         for anim in self._anim_listeners:
             anim.add_listener(self._on_animation_changed)
         self._start_animation()
@@ -659,6 +672,7 @@ class AnimatedRotation(_ImplicitAnimationBase):
             return
         current = self._turns_anim.value
         self._target_turns = value
+        self._turns_anim.dispose()
         self._turns_anim = Tween(current, value).animate(self._curved)
         self._turns_anim.add_listener(self._on_animation_changed)
         self._start_animation()

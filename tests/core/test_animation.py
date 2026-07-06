@@ -318,6 +318,31 @@ class TestAnimationManager:
         assert window._repaint_count == 1
         assert am._is_running is True
 
+    def test_register_group_removes_already_registered_children(self):
+        """注册 AnimationGroup 时，自动移除已被单独注册的子控制器，避免双重推进"""
+        am = AnimationManager()
+        c1 = AnimationController(duration=1.0)
+        c2 = AnimationController(duration=1.0)
+        am.register(c1)
+        am.register(c2)
+        assert c1 in am._animatables and c2 in am._animatables
+        group = ParallelAnimationGroup([c1, c2])
+        am.register(group)
+        # 子控制器应被移除，只保留 group
+        assert c1 not in am._animatables
+        assert c2 not in am._animatables
+        assert group in am._animatables
+
+    def test_register_child_of_registered_group_is_rejected(self):
+        """已注册 group 后，单独注册其子控制器应被拒绝"""
+        am = AnimationManager()
+        c1 = AnimationController(duration=1.0)
+        group = ParallelAnimationGroup([c1])
+        am.register(group)
+        am.register(c1)  # 应被跳过
+        assert am._animatables.count(c1) == 0
+        assert group in am._animatables
+
 
 # ==================== 缓动曲线测试 ====================
 
@@ -941,13 +966,13 @@ def test_cubic_bezier_custom_params():
 
 
 def test_color_tween_invalid_format():
-    """ColorTween 不支持的颜色格式抛出 ValueError
+    """ColorTween 构造时不支持的颜色格式抛出 ValueError
 
     注：from_hex 现在统一支持 '#RGB'/'#RRGGBB'/rgba()/元组，所以这些不再抛错。
     仅非字符串、非元组/列表的输入（如裸 int）抛 ValueError。
     """
     with pytest.raises(ValueError):
-        ColorTween._parse_color(123)
+        ColorTween(123, "#ffffff")
 
 
 # ==================== 补充：AnimationManager perf / 异常隔离测试 ====================
