@@ -60,27 +60,31 @@ class TestModuleImport:
 
 
 class TestSortKeySafe:
-    """_sort_key_safe 排序安全包装器"""
+    """_sort_key_safe 排序安全包装器
+
+    返回元组 (类型优先级, 排序键)：
+    - None -> (2, "")  排最后
+    - 数字 -> (0, float(val))  按数值大小排序
+    - 字符串 -> (1, str(val))  按字典序排序
+    """
 
     def test_none_sorts_last(self):
-        """None 应排到最后（返回最大 unicode 字符）"""
-        assert _sort_key_safe(None) == "\uffff"
+        """None 应排到最后（返回 (2, '')，优先级最低）"""
+        assert _sort_key_safe(None) == (2, "")
 
-    def test_string_passthrough(self):
-        assert _sort_key_safe("hello") == "hello"
+    def test_string_returns_dict_order(self):
+        """字符串返回 (1, str)，按字典序排序"""
+        assert _sort_key_safe("hello") == (1, "hello")
 
-    def test_int_zero_padded(self):
-        """整数应零填充到 20 位，保证字符串排序与数值排序一致"""
+    def test_int_numeric_sort(self):
+        """整数返回 (0, float)，按数值大小排序"""
         result = _sort_key_safe(5)
-        assert result == "00000000000000000005"
-        assert len(result) == 20
+        assert result == (0, 5.0)
 
-    def test_float_zero_padded(self):
-        """浮点数也应零填充，保证字符串排序与数值排序一致"""
+    def test_float_numeric_sort(self):
+        """浮点数返回 (0, float)，按数值大小排序"""
         result = _sort_key_safe(3.14)
-        # zfill(20) 确保长度至少 20，且以零开头
-        assert len(result) >= 20
-        assert result.endswith("3.14")
+        assert result == (0, 3.14)
         # 验证浮点数排序正确性
         values = [3.14, 1.5, 2.7]
         sorted_values = sorted(values, key=_sort_key_safe)
@@ -98,18 +102,24 @@ class TestSortKeySafe:
         sorted_values = sorted(values, key=_sort_key_safe)
         assert sorted_values == [1, 2, 3, None, None]
 
-    def test_negative_int_documented_limitation(self):
-        """已知限制：_sort_key_safe 对负数的字符串排序不保证数值顺序
-
-        str(-10).zfill(20) = "-0000000000000000010"
-        str(-1).zfill(20)  = "-0000000000000000001"
-        字符串比较 "-0000000000000000001" < "-0000000000000000010"，导致 -1 < -10（错误）。
-        这是原有代码的已知限制，非拆分引入。此测试仅记录该行为。
-        """
+    def test_negative_int_numeric_order(self):
+        """负数按数值顺序排序（修复了原 zfill 方案的已知限制）"""
+        # 原 zfill 方案下 -1 字典序小于 -10（错误），新方案按数值排序正确
         result_neg1 = _sort_key_safe(-1)
         result_neg10 = _sort_key_safe(-10)
-        # 记录当前行为：负数字符串排序不等于数值排序
-        assert result_neg1 < result_neg10  # 字符串序：-1 排在 -10 前（非数值序）
+        assert result_neg10 < result_neg1  # -10 < -1（数值序）
+        # 完整负数排序验证
+        values = [-1, -10, -5, -100, -2]
+        sorted_values = sorted(values, key=_sort_key_safe)
+        assert sorted_values == [-100, -10, -5, -2, -1]
+
+    def test_mixed_types_no_type_error(self):
+        """混合类型（数字、字符串、None）排序不抛 TypeError"""
+        values = [3, "apple", None, 1, "banana", None, 2]
+        # 应成功排序，不抛 TypeError
+        sorted_values = sorted(values, key=_sort_key_safe)
+        # 数字(0,*) < 字符串(1,*) < None(2,*)
+        assert sorted_values == [1, 2, 3, "apple", "banana", None, None]
 
 
 class TestCsvEscape:

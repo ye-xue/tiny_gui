@@ -736,6 +736,17 @@ class VirtualTableRenderMixin:
             self._header_tooltip_col = -1
             self._hide_tooltip()
 
+    def _get_context_menu_items(self) -> List[Tuple[str, str]]:
+        """右键菜单项列表 (label, action)"""
+        return [
+            ("复制 (Ctrl+C)", "copy"),
+            ("粘贴 (Ctrl+V)", "paste"),
+            ("编辑 (F2)", "edit"),
+            ("撤销 (Ctrl+Z)", "undo"),
+            ("重做 (Ctrl+Y)", "redo"),
+            ("导出 CSV", "export"),
+        ]
+
     def _render_context_menu(self, context: IGraphicsContext):
         """渲染右键菜单"""
         if self._context_menu is None:
@@ -744,7 +755,8 @@ class VirtualTableRenderMixin:
         menu_x = self._context_menu["x"]
         menu_y = self._context_menu["y"]
         menu_width = self._MENU_WIDTH
-        menu_height = 180
+        items = self._get_context_menu_items()
+        menu_height = self._MENU_ITEM_HEIGHT * len(items)
 
         # 菜单背景
         bg_color = DesignTokens.colors.bg_white
@@ -760,17 +772,16 @@ class VirtualTableRenderMixin:
         # 菜单项
         font = Font(size=12)
         text_color = DesignTokens.colors.text_regular
-        items = [
-            ("复制 (Ctrl+C)", "copy"),
-            ("粘贴 (Ctrl+V)", "paste"),
-            ("编辑 (F2)", "edit"),
-            ("撤销 (Ctrl+Z)", "undo"),
-            ("重做 (Ctrl+Y)", "redo"),
-            ("导出 CSV", "export"),
-        ]
-        item_height = self._MENU_ITEM_HEIGHT
-        for i, (label, action) in enumerate(items):
-            item_y = menu_y + i * item_height
+        hovered = self._context_menu.get("hovered_idx", -1)
+        for i, (label, _action) in enumerate(items):
+            item_y = menu_y + i * self._MENU_ITEM_HEIGHT
+            # 悬停高亮
+            if i == hovered:
+                hover_color = DesignTokens.colors.primary.with_alpha(20)
+                context.draw_rectangle(
+                    Rect(menu_x, item_y, menu_width, self._MENU_ITEM_HEIGHT),
+                    fill_color=hover_color,
+                )
             context.draw_text(label, Rect(menu_x + 12, item_y + 6, menu_width - 24, 16), font, text_color)
 
     def set_column_visible(self, col_key: str, visible: bool):
@@ -865,7 +876,13 @@ class VirtualTableRenderMixin:
 
     def get_preferred_size(self) -> Tuple[float, float]:
         total = self._get_total_row_count()
-        h = self._header_height + total * self._row_height
+        # 动态行高模式：使用缓存的实际行高求和
+        if self._row_height_func is not None:
+            self._ensure_row_heights_cache(total)
+            body_height = sum(self._row_heights_cache) if self._row_heights_cache else total * self._row_height
+        else:
+            body_height = total * self._row_height
+        h = self._header_height + body_height
         # 所有模式都希望占满父容器宽度，返回 inf 由约束截断
         # 列宽分配由 _get_col_widths 根据实际 self.width 处理：
         #   - MIN 列吸收剩余空间
@@ -1122,12 +1139,24 @@ class VirtualTableRenderMixin:
     def _render_frozen_cols(self, context: IGraphicsContext, col_widths: List[float]):
         """渲染带冻结列的表格"""
         frozen_width = sum(col_widths[i] for i in range(min(self._frozen_col_count, len(col_widths))))
+        h_offset = self._get_h_scroll_offset()
+        # 非冻结区域可见列范围（含 overscan 缓冲），仅对非冻结列虚拟化
+        vis_start, vis_end = self._get_visible_col_range(col_widths)
+        # 限定到非冻结列范围
+        non_frozen_start = max(self._frozen_col_count, vis_start)
+        non_frozen_end = max(self._frozen_col_count - 1, vis_end)
 
         # --- 非冻结区域（可滚动） ---
         context.save_clip()
         context.clip_rect(self.x + frozen_width, self.y, self.width - frozen_width, self.height)
-        # 非冻结表头（offset_x=0，非冻结列从冻结宽度之后开始渲染）
-        self._render_header(context, col_widths, start_col=self._frozen_col_count)
+        # 非冻结表头：应用水平偏移 + 可见列范围
+        self._render_header(
+            context,
+            col_widths,
+            start_col=non_frozen_start,
+            end_col=non_frozen_end + 1,
+            offset_x=-h_offset,
+        )
         # 非冻结数据行
         context.save_clip()
         context.clip_rect(
@@ -1136,7 +1165,16 @@ class VirtualTableRenderMixin:
             self.width - frozen_width,
             self.height - self._header_height,
         )
-        self._render_rows(context, col_widths, start_col=self._frozen_col_count)
+        self._render_rows(
+            context,
+            col_widths,
+            start_col=non_frozen_start,
+            end_col=non_frozen_end + 1,
+            offset_x=-h_offset,
+        )
+        # 渲染焦点单元格与编辑器（仅非冻结区域）
+        self._render_focus_cell(context, col_widths, offset_x=-h_offset)
+        self._render_editor_overlay(context, col_widths, offset_x=-h_offset)
         context.restore_clip()
         context.restore_clip()
 
@@ -1479,9 +1517,9 @@ class VirtualTableRenderMixin:
                 cell_width = col_widths[i]
                 cell_height = row_h
 
-                # 选中高亮
-                is_selected = self._is_cell_selected(row_idx, i)
-                if is_selected:
+                # 选中高亮：仅 CELL 模式绘制单元格级高亮
+                # ROW/MULTI_ROW 模式已由 _render_row_background 绘制整行选中背景，此处跳过避免双重绘制
+                if self._select_mode == TableSelectMode.CELL and self._is_cell_selected(row_idx, i):
                     cell_rect = Rect(cx, row_y, cell_width, cell_height)
                     context.draw_rectangle(cell_rect, fill_color=sel_color_alpha30)
 

@@ -337,7 +337,8 @@ class VirtualTableCellsMixin:
         if self._ellipsis:
             display_value = self._truncate_to_width(display_value, content_w)
 
-        est_text_w = self._measure_text(display_value)
+        # 对齐计算使用与截断一致的精确测量，避免估算与实际渲染宽度不匹配
+        est_text_w = self._measure_text_precise(display_value, font)
 
         text_offset = self._align_text_offset(col.align, content_w, est_text_w)
 

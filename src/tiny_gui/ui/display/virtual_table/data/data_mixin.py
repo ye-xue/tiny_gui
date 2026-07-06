@@ -13,6 +13,7 @@
 from typing import Any, Callable, Dict, List, Optional, Union
 
 from .....core.logger import logger
+from ....enums import TableColumnWidthMode
 
 
 class VirtualTableDataMixin:
@@ -177,6 +178,13 @@ class VirtualTableDataMixin:
         data_idx = self._get_data_index_by_key(key)
         if 0 <= data_idx < len(self._data):
             self._data[data_idx].update(new_data)
+            # 若存在 AUTO/MAX 模式列，内容变化可能影响列宽估算，需失效列宽缓存
+            if any(
+                c.width_mode in (TableColumnWidthMode.AUTO, TableColumnWidthMode.MAX)
+                and c.key in new_data
+                for c in self._columns
+            ):
+                self._invalidate_col_widths()
             self._invalidate_sort()
             self._update_single_row_height(data_idx)  # 增量更新行高缓存
             self.request_repaint()

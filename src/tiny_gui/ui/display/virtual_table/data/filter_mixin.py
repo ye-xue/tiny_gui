@@ -45,15 +45,14 @@ class VirtualTableFilterMixin:
             self._filtered_indices = None
             return
 
+        # 预构建 col_key -> col_def 映射，避免每行 O(n) 列查找
+        col_map = {c.key: c for c in self._columns}
+
         self._filtered_indices = []
         for i, row_data in enumerate(self._data):
             match = True
             for col_key, filter_value in self._filter_states.items():
-                col = None
-                for c in self._columns:
-                    if c.key == col_key:
-                        col = c
-                        break
+                col = col_map.get(col_key)
                 cell_value = row_data.get(col_key, "")
                 if col and col.filter_func:
                     if not col.filter_func(cell_value, filter_value):

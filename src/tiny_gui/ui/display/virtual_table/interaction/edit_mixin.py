@@ -1,6 +1,6 @@
 """编辑器 + 撤销重做 mixin for VirtualTable"""
 
-from typing import Any, Callable, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from .....core import Font, Rect
 from .....core.logger import logger
@@ -29,8 +29,12 @@ class VirtualTableEditMixin:
             return None
         return row_data.get(self._columns[col].key)
 
-    def set_cell_value(self, col: int, row: int, value: Any):
-        """设置指定单元格的值（仅 data 模式）"""
+    def set_cell_value(self, col: int, row: int, value: Any, _suppress_repaint: bool = False):
+        """设置指定单元格的值（仅 data 模式）
+
+        Args:
+            _suppress_repaint: 内部参数，批量写入时设为 True 抑制单次重绘，由调用方统一请求
+        """
         if not self._data:
             return
         real_index = self._resolve_row_index(row)
@@ -46,7 +50,8 @@ class VirtualTableEditMixin:
             if col_key in self._checkbox_counts_cache and bool(old_val) != bool(value):
                 ck, tt = self._checkbox_counts_cache[col_key]
                 self._checkbox_counts_cache[col_key] = (ck + (1 if value else -1), tt)
-            self.request_repaint()
+            if not _suppress_repaint:
+                self.request_repaint()
 
     def scroll_to_cell(self, col: int, row: int):
         """滚动到指定单元格位置（支持动态行高）"""
@@ -158,6 +163,35 @@ class VirtualTableEditMixin:
             )
             return editor
 
+    def _validate_cell_input(self, col: TableColumn, raw_value: Any, row_data: Dict, row_idx: int) -> Tuple[bool, Any, Optional[str]]:
+        """校验并转换单元格输入值
+
+        Returns:
+            (ok, converted_value, error_message)
+            - ok=True 时 converted_value 为转换后的值，error_message 为 None
+            - ok=False 时 converted_value 为 None，error_message 为错误提示
+        """
+        # 类型转换
+        new_value = raw_value
+        if col.editor == "number" and isinstance(raw_value, str):
+            try:
+                new_value = float(raw_value) if "." in raw_value else int(raw_value)
+            except ValueError:
+                return (False, None, "请输入有效数字")
+
+        # 校验
+        if col.validator is not None:
+            try:
+                result = col.validator(new_value, row_data, row_idx)
+                if result is False:
+                    return (False, None, "校验失败")
+                elif isinstance(result, str):
+                    return (False, None, result)
+            except Exception as e:
+                return (False, None, str(e))
+
+        return (True, new_value, None)
+
     def _commit_edit(self):
         """提交编辑（校验并保存）"""
         if self._editing_cell is None:
@@ -173,32 +207,12 @@ class VirtualTableEditMixin:
         row_key = self._get_row_key(data_idx)
         old_value = row_data.get(col.key, "")
 
-        # 类型转换
-        new_value = self._editing_value
-        if col.editor == "number":
-            try:
-                new_value = float(new_value) if "." in new_value else int(new_value)
-            except ValueError:
-                self._edit_error = "请输入有效数字"
-                self.request_repaint()
-                return
-
-        # 校验
-        if col.validator is not None:
-            try:
-                result = col.validator(new_value, row_data, row_idx)
-                if result is False:
-                    self._edit_error = "校验失败"
-                    self.request_repaint()
-                    return
-                elif isinstance(result, str):
-                    self._edit_error = result
-                    self.request_repaint()
-                    return
-            except Exception as e:
-                self._edit_error = str(e)
-                self.request_repaint()
-                return
+        # 类型转换 + 校验（复用统一入口）
+        ok, new_value, err = self._validate_cell_input(col, self._editing_value, row_data, row_idx)
+        if not ok:
+            self._edit_error = err
+            self.request_repaint()
+            return
 
         # 保存到历史栈（用于撤销）
         self._edit_history.append(
@@ -277,58 +291,62 @@ class VirtualTableEditMixin:
                 self._editor_component._handle_ime_end_composition()
 
     def undo_edit(self):
-        """撤销上一次编辑"""
+        """撤销上一次编辑（支持批量动作）"""
         if not self._edit_history:
             return
         action = self._edit_history.pop()
-        row_key = action["row_key"]
-        col_key = action["col_key"]
-        old_value = action["old_value"]
-        new_value = action["new_value"]
-
-        data_idx = self._get_data_index_by_key(row_key)
-        if 0 <= data_idx < len(self._data):
-            current_value = self._data[data_idx].get(col_key)
-            self._data[data_idx][col_key] = old_value
-            self._redo_history.append(
-                {
-                    "row_key": row_key,
-                    "col_key": col_key,
-                    "old_value": old_value,
-                    "new_value": current_value,
-                }
-            )
+        entries = action.get("batch") or [action]  # 统一为列表处理
+        redo_entries = []
+        any_changed = False
+        for entry in entries:
+            row_key = entry["row_key"]
+            col_key = entry["col_key"]
+            old_value = entry["old_value"]
+            new_value = entry["new_value"]
+            data_idx = self._get_data_index_by_key(row_key)
+            if 0 <= data_idx < len(self._data):
+                current_value = self._data[data_idx].get(col_key)
+                self._data[data_idx][col_key] = old_value
+                redo_entries.append(
+                    {"row_key": row_key, "col_key": col_key, "old_value": old_value, "new_value": current_value}
+                )
+                any_changed = True
+                if self._on_cell_edit:
+                    self._on_cell_edit(row_key, col_key, old_value, new_value, self._data[data_idx])
+        if redo_entries:
+            self._redo_history.append({"batch": redo_entries})
+        if any_changed:
             self._invalidate_sort()
             self.request_repaint()
-            if self._on_cell_edit:
-                self._on_cell_edit(row_key, col_key, old_value, new_value, self._data[data_idx])
 
     def redo_edit(self):
-        """重做上一次撤销的编辑"""
+        """重做上一次撤销的编辑（支持批量动作）"""
         if not self._redo_history:
             return
         action = self._redo_history.pop()
-        row_key = action["row_key"]
-        col_key = action["col_key"]
-        old_value = action["old_value"]
-        new_value = action["new_value"]
-
-        data_idx = self._get_data_index_by_key(row_key)
-        if 0 <= data_idx < len(self._data):
-            current_value = self._data[data_idx].get(col_key)
-            self._data[data_idx][col_key] = new_value
-            self._edit_history.append(
-                {
-                    "row_key": row_key,
-                    "col_key": col_key,
-                    "old_value": current_value,
-                    "new_value": new_value,
-                }
-            )
+        entries = action.get("batch") or [action]
+        undo_entries = []
+        any_changed = False
+        for entry in entries:
+            row_key = entry["row_key"]
+            col_key = entry["col_key"]
+            old_value = entry["old_value"]
+            new_value = entry["new_value"]
+            data_idx = self._get_data_index_by_key(row_key)
+            if 0 <= data_idx < len(self._data):
+                current_value = self._data[data_idx].get(col_key)
+                self._data[data_idx][col_key] = new_value
+                undo_entries.append(
+                    {"row_key": row_key, "col_key": col_key, "old_value": current_value, "new_value": new_value}
+                )
+                any_changed = True
+                if self._on_cell_edit:
+                    self._on_cell_edit(row_key, col_key, new_value, old_value, self._data[data_idx])
+        if undo_entries:
+            self._edit_history.append({"batch": undo_entries})
+        if any_changed:
             self._invalidate_sort()
             self.request_repaint()
-            if self._on_cell_edit:
-                self._on_cell_edit(row_key, col_key, new_value, old_value, self._data[data_idx])
 
     def _render_editor(self, context: IGraphicsContext, cx: float, row_y: float, col_width: float, row_height: float):
         """渲染单元格编辑器（使用现有 Input/Select 组件）"""

@@ -10,7 +10,7 @@
 """
 
 from .....core.logger import logger
-from ....enums import TableSelectMode
+from ....enums import TableColumnWidthMode, TableSelectMode
 
 
 class VirtualTableClipboardMixin:
@@ -77,6 +77,10 @@ class VirtualTableClipboardMixin:
             return
         row, col = self._focused_cell
         lines = clipboard_text.split("\n")
+        # 批量写入时通过 set_cell_value 走完整路径（类型转换、缓存更新），
+        # 校验失败则跳过该单元格。批量操作只请求一次 repaint。
+        any_changed = False
+        need_col_width_invalidate = False
         for r_offset, line in enumerate(lines):
             target_row = row + r_offset
             if target_row >= self._get_total_row_count():
@@ -90,24 +94,36 @@ class VirtualTableClipboardMixin:
                 if target_col >= len(self._columns):
                     break
                 col_def = self._columns[target_col]
-                if col_def.editable:
-                    data_idx = self._resolve_row_index(target_row)
-                    row_key = self._get_row_key(data_idx)
-                    old_value = row_data.get(col_def.key)
-                    self._edit_history.append(
-                        {
-                            "row_key": row_key,
-                            "col_key": col_def.key,
-                            "old_value": old_value,
-                            "new_value": cell_value,
-                        }
-                    )
-                    self._redo_history.clear()
-                    row_data[col_def.key] = cell_value
-                    if self._on_cell_edit:
-                        self._on_cell_edit(row_key, col_def.key, cell_value, old_value, row_data)
-        self._invalidate_sort()
-        self.request_repaint()
+                if not col_def.editable:
+                    continue
+                data_idx = self._resolve_row_index(target_row)
+                row_key = self._get_row_key(data_idx)
+                old_value = row_data.get(col_def.key)
+                # 校验 + 类型转换（复用编辑器逻辑）
+                ok, converted_value, _err = self._validate_cell_input(col_def, cell_value, row_data, target_row)
+                if not ok:
+                    continue
+                # 记录撤销历史
+                self._edit_history.append(
+                    {
+                        "row_key": row_key,
+                        "col_key": col_def.key,
+                        "old_value": old_value,
+                        "new_value": converted_value,
+                    }
+                )
+                self._redo_history.clear()
+                # 走 set_cell_value 以更新 checkbox 计数缓存、列宽缓存等
+                # 批量写入时抑制单次重绘，由外层统一请求一次
+                self.set_cell_value(target_col, target_row, converted_value, _suppress_repaint=True)
+                any_changed = True
+                if col_def.width_mode in (TableColumnWidthMode.AUTO, TableColumnWidthMode.MAX):
+                    need_col_width_invalidate = True
+        if need_col_width_invalidate:
+            self._invalidate_col_widths()
+        if any_changed:
+            self._invalidate_sort()
+            self.request_repaint()
 
     # ===== 数据导出 =====
 

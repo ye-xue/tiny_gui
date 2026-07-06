@@ -15,13 +15,22 @@ from typing import Dict, List, Optional
 from .....core.logger import logger
 
 
-def _sort_key_safe(val) -> str:
-    """排序安全包装器，处理 None 和空值"""
+def _sort_key_safe(val):
+    """排序安全包装器，处理 None、数字、字符串的混合类型比较
+
+    返回元组 (类型优先级, 排序键)，利用 Python 元组比较保证：
+    - None 始终排在最后
+    - 数字按数值大小排序
+    - 字符串按字典序排序
+    - 不同类型间不抛 TypeError
+    """
     if val is None:
-        return "\uffff"  # 最大 unicode 字符，使 None 排最后
+        return (2, "")  # None 排最后
+    if isinstance(val, bool):
+        return (0, float(val))
     if isinstance(val, (int, float)):
-        return str(val).zfill(20)
-    return str(val)
+        return (0, float(val))  # 数字同类型优先级，按数值排序
+    return (1, str(val))  # 字符串次优先级，按字典序
 
 
 class VirtualTableSortMixin:
@@ -75,14 +84,12 @@ class VirtualTableSortMixin:
         n = len(self._data)
         self._sorted_indices = list(range(n))
 
+        # 预构建 col_key -> col_def 映射，避免每行 O(n) 列查找
+        col_map = {c.key: c for c in self._columns}
+
         # 多列排序：从最后一个排序条件开始（优先级最低），逐层排序
         for sort_key, sort_order in reversed(self._sort_states):
-            col_def = None
-            for c in self._columns:
-                if c.key == sort_key:
-                    col_def = c
-                    break
-
+            col_def = col_map.get(sort_key)
             reverse = sort_order == "desc"
 
             # 支持自定义排序函数：sortable 为 callable（且非 bool）时用作 sort key

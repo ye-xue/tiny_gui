@@ -25,6 +25,13 @@ class VirtualTableEventsMixin:
         local_y = event.mouse.y - abs_y
         local_x = event.mouse.x - abs_x
 
+        # 右键菜单悬停高亮
+        if self._context_menu is not None:
+            new_hovered = self._get_context_menu_item_at_y(local_y) if self._hit_test_context_menu(local_x, local_y) else -1
+            if self._context_menu.get("hovered_idx", -1) != new_hovered:
+                self._context_menu["hovered_idx"] = new_hovered
+                self.request_repaint()
+
         # 处理列宽拖拽调整
         if self._resize_col_idx is not None:
             delta = local_x - self._resize_start_x
@@ -115,8 +122,11 @@ class VirtualTableEventsMixin:
         local_y = event.mouse.y - abs_y
         local_x = event.mouse.x - abs_x
 
-        # 关闭右键菜单（点击任意位置）
+        # 右键菜单处理：点击落在菜单内则执行对应 action，否则关闭
         if self._context_menu is not None:
+            if self._hit_test_context_menu(local_x, local_y):
+                self._activate_context_menu(local_x, local_y)
+                return
             self.close_context_menu()
 
         # 检查是否点击在分割线上（开始拖拽调整列宽）
@@ -194,16 +204,17 @@ class VirtualTableEventsMixin:
             elif cell_type == TableCellType.RADIO:
                 row_data = self._get_row_data(row_idx)
                 if row_data is not None:
-                    # 同一列的 radio 互斥：清除同列其他行的选中（走 set_cell_value 以更新缓存）
+                    # 同一列的 radio 互斥：清除同列其他行的选中（作为单个原子编辑动作记录）
+                    batch_entries = []
                     for i in range(self._get_total_row_count()):
                         if i == row_idx:
                             continue
                         rd = self._get_row_data(i)
                         if rd is not None and rd.get(col.key):
                             old_val = rd[col.key]
-                            self.set_cell_value(clicked_col, i, False)
+                            self.set_cell_value(clicked_col, i, False, _suppress_repaint=True)
                             cleared_data_idx = self._resolve_row_index(i)
-                            self._edit_history.append(
+                            batch_entries.append(
                                 {
                                     "row_key": self._get_row_key(cleared_data_idx),
                                     "col_key": col.key,
@@ -211,9 +222,9 @@ class VirtualTableEventsMixin:
                                     "new_value": False,
                                 }
                             )
-                    self.set_cell_value(clicked_col, row_idx, True)
+                    self.set_cell_value(clicked_col, row_idx, True, _suppress_repaint=True)
                     data_idx = self._resolve_row_index(row_idx)
-                    self._edit_history.append(
+                    batch_entries.append(
                         {
                             "row_key": self._get_row_key(data_idx),
                             "col_key": col.key,
@@ -221,7 +232,9 @@ class VirtualTableEventsMixin:
                             "new_value": True,
                         }
                     )
-                    self._redo_history.clear()
+                    if batch_entries:
+                        self._edit_history.append({"batch": batch_entries})
+                        self._redo_history.clear()
                     self.request_repaint()
 
     def _handle_mouse_up(self, event):
@@ -395,6 +408,61 @@ class VirtualTableEventsMixin:
         if self._context_menu is not None:
             self._context_menu = None
             self.request_repaint()
+
+    def _hit_test_context_menu(self, local_x: float, local_y: float) -> bool:
+        """检测点击是否落在右键菜单区域内"""
+        if self._context_menu is None:
+            return False
+        menu_x = self._context_menu["x"]
+        menu_y = self._context_menu["y"]
+        items = self._get_context_menu_items()
+        menu_height = self._MENU_ITEM_HEIGHT * len(items)
+        return (
+            menu_x <= local_x < menu_x + self._MENU_WIDTH
+            and menu_y <= local_y < menu_y + menu_height
+        )
+
+    def _get_context_menu_item_at_y(self, local_y: float) -> int:
+        """获取 local_y 命中的菜单项索引（未命中返回 -1）"""
+        if self._context_menu is None:
+            return -1
+        menu_y = self._context_menu["y"]
+        items = self._get_context_menu_items()
+        menu_height = self._MENU_ITEM_HEIGHT * len(items)
+        if not (menu_y <= local_y < menu_y + menu_height):
+            return -1
+        return int((local_y - menu_y) / self._MENU_ITEM_HEIGHT)
+
+    def _activate_context_menu(self, local_x: float, local_y: float):
+        """执行右键菜单项对应的 action"""
+        idx = self._get_context_menu_item_at_y(local_y)
+        if idx < 0:
+            return
+        items = self._get_context_menu_items()
+        if idx >= len(items):
+            return
+        action = items[idx][1]
+        # action 执行前关闭菜单
+        self.close_context_menu()
+        self._execute_context_menu_action(action)
+
+    def _execute_context_menu_action(self, action: str):
+        """执行右键菜单 action"""
+        if action == "copy":
+            self._copy_selection()
+        elif action == "paste":
+            self._paste_clipboard()
+        elif action == "edit":
+            if self._focused_cell is not None:
+                row, col = self._focused_cell
+                if 0 <= col < len(self._columns) and self._columns[col].editable:
+                    self._start_editing(row, col)
+        elif action == "undo":
+            self.undo_edit()
+        elif action == "redo":
+            self.redo_edit()
+        elif action == "export":
+            self.export_csv()
 
     # ===== 复制粘贴 =====
 

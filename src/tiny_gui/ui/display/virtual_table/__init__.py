@@ -65,10 +65,10 @@ from .render import (  # noqa: F401
 
 
 class _CellNode:
-    """单元格渲染节点（场景树叶子节点）
+    """单元格渲染节点（场景树叶子节点）[TODO: 增量渲染基础设施，尚未接入 render 路径]
 
-    缓存单元格的渲染产物，滚动时复用避免重复计算。
-    采用"内容签名 + 脏标记"策略：签名不变则复用，变更则重算。
+    预留用于缓存单元格的渲染产物，滚动时复用避免重复计算。
+    设计采用"内容签名 + 脏标记"策略：签名不变则复用，变更则重算。
     """
 
     __slots__ = (
@@ -265,21 +265,21 @@ class VirtualTable(
         self._keyboard_navigation_enabled: bool = True
 
         # Key 索引缓存
-        self._key_index_cache: Dict[Any, int] = {}  # row_key -> data_index
+        self._key_index_cache: Optional[Dict[Any, int]] = None  # row_key -> data_index（懒构建）
 
         # Checkbox 状态缓存（用于增量更新优化）
         # 结构: Dict[col_key, Tuple[checked_count, total_count]]
         self._checkbox_counts_cache: Dict[str, Tuple[int, int]] = {}
         self._checkbox_cache_signature = None
 
-        # 列拖拽排序状态
+        # 列拖拽排序状态 [TODO: 列拖拽排序功能未实现]
         self._dragging_col_idx: Optional[int] = None
         self._drag_over_col_idx: Optional[int] = None
 
         # 筛选状态
         self._filter_states: Dict[str, Any] = {}  # {col_key: filter_value}
         self._filtered_indices: Optional[List[int]] = None  # 筛选后的行索引映射
-        self._filter_panel_open: Optional[int] = None  # 打开筛选面板的列索引
+        self._filter_panel_open: Optional[int] = None  # [TODO: 筛选面板 UI 未实现] 打开筛选面板的列索引
 
         # 右键菜单状态
         self._context_menu: Optional[Dict] = None  # {'x', 'y', 'row_idx', 'col_idx'}

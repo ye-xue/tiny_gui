@@ -27,6 +27,11 @@ class VirtualTableSelectionMixin:
 
     @frozen_row_count.setter
     def frozen_row_count(self, value: int):
+        if value > 0:
+            from .....core.logger import logger
+
+            logger.warning("frozen_row_count 暂未实现，已自动置为 0")
+            value = 0
         self._frozen_row_count = max(0, value)
         self.request_layout()
 
@@ -237,19 +242,20 @@ class VirtualTableSelectionMixin:
             )
 
     def _toggle_checkbox_all(self, col: TableColumn):
-        """表头 checkbox 点击：全选或全不选"""
+        """表头 checkbox 点击：全选或全不选（作为单个原子编辑动作记录）"""
         checked_count, total = self._get_checkbox_col_state(col)
         # 如果全部选中则取消全选，否则全选
         new_val = checked_count < total
         col_idx = self._columns.index(col)  # 循环外预计算，避免 O(n) 重复查找
+        batch_entries = []
         for i in range(self._get_total_row_count()):
             row_data = self._get_row_data(i)
             if row_data is not None:
                 old_val = row_data.get(col.key, False)
                 if old_val != new_val:
-                    self.set_cell_value(col_idx, i, new_val)
+                    self.set_cell_value(col_idx, i, new_val, _suppress_repaint=True)
                     data_idx = self._resolve_row_index(i)
-                    self._edit_history.append(
+                    batch_entries.append(
                         {
                             "row_key": self._get_row_key(data_idx),
                             "col_key": col.key,
@@ -257,5 +263,7 @@ class VirtualTableSelectionMixin:
                             "new_value": new_val,
                         }
                     )
-        self._redo_history.clear()
+        if batch_entries:
+            self._edit_history.append({"batch": batch_entries})
+            self._redo_history.clear()
         self.request_repaint()
