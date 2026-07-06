@@ -191,9 +191,9 @@ def create_demo_window():
             SizedBox(height=15),
             Container(
                 padding=15,
-                color="#F5F7FA",
+                color=Color.from_hex("#F5F7FA"),
                 border_radius=8,
-                border_color="#DCDFE6",
+                border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
                 child=Column(
                     children=[
@@ -203,7 +203,7 @@ def create_demo_window():
                             children=[
                                 Container(
                                     padding=6,
-                                    color="#409EFF",
+                                    color=Color.from_hex("#409EFF"),
                                     border_radius=4,
                                     child=Text(text="Ctrl+S", font_size=12, type="primary"),
                                 ),
@@ -216,7 +216,7 @@ def create_demo_window():
                             children=[
                                 Container(
                                     padding=6,
-                                    color="#67C23A",
+                                    color=Color.from_hex("#67C23A"),
                                     border_radius=4,
                                     child=Text(text="Ctrl+Z", font_size=12, type="primary"),
                                 ),
@@ -229,7 +229,7 @@ def create_demo_window():
                             children=[
                                 Container(
                                     padding=6,
-                                    color="#E6A23C",
+                                    color=Color.from_hex("#E6A23C"),
                                     border_radius=4,
                                     child=Text(text="Ctrl+Y", font_size=12, type="primary"),
                                 ),
@@ -242,7 +242,7 @@ def create_demo_window():
                             children=[
                                 Container(
                                     padding=6,
-                                    color="#F56C6C",
+                                    color=Color.from_hex("#F56C6C"),
                                     border_radius=4,
                                     child=Text(text="Escape", font_size=12, type="primary"),
                                 ),
@@ -255,7 +255,7 @@ def create_demo_window():
                             children=[
                                 Container(
                                     padding=6,
-                                    color="#909399",
+                                    color=Color.from_hex("#909399"),
                                     border_radius=4,
                                     child=Text(text="Delete", font_size=12, type="primary"),
                                 ),
@@ -275,9 +275,9 @@ def create_demo_window():
             SizedBox(height=15),
             Container(
                 padding=15,
-                color="#FAFAFA",
+                color=Color.from_hex("#FAFAFA"),
                 border_radius=8,
-                border_color="#DCDFE6",
+                border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
                 child=Column(
                     children=[
@@ -308,9 +308,9 @@ def create_demo_window():
             SizedBox(height=15),
             Container(
                 padding=15,
-                color="#FAFAFA",
+                color=Color.from_hex("#FAFAFA"),
                 border_radius=8,
-                border_color="#DCDFE6",
+                border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
                 child=Column(
                     children=[
@@ -326,7 +326,7 @@ def create_demo_window():
                             children=[
                                 Container(
                                     padding=6,
-                                    color="#409EFF",
+                                    color=Color.from_hex("#409EFF"),
                                     border_radius=4,
                                     child=Text(text="Ctrl+C", font_size=11, type="primary"),
                                 ),
@@ -335,7 +335,7 @@ def create_demo_window():
                                 SizedBox(width=15),
                                 Container(
                                     padding=6,
-                                    color="#67C23A",
+                                    color=Color.from_hex("#67C23A"),
                                     border_radius=4,
                                     child=Text(text="Ctrl+V", font_size=11, type="primary"),
                                 ),
@@ -344,7 +344,7 @@ def create_demo_window():
                                 SizedBox(width=15),
                                 Container(
                                     padding=6,
-                                    color="#E6A23C",
+                                    color=Color.from_hex("#E6A23C"),
                                     border_radius=4,
                                     child=Text(text="Ctrl+S", font_size=11, type="primary"),
                                 ),
@@ -364,9 +364,9 @@ def create_demo_window():
             SizedBox(height=15),
             Container(
                 padding=15,
-                color="#F5F7FA",
+                color=Color.from_hex("#F5F7FA"),
                 border_radius=8,
-                border_color="#DCDFE6",
+                border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
                 child=Column(
                     children=[
@@ -401,15 +401,15 @@ def create_demo_window():
             SizedBox(height=10),
             Container(
                 padding=15,
-                color="#FAFAFA",
+                color=Color.from_hex("#FAFAFA"),
                 border_radius=8,
-                border_color="#DCDFE6",
+                border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
                 child=Column(
                     children=[
                         Row(
                             children=[
-                                Container(width=12, height=12, color="#409EFF", border_radius=2),
+                                Container(width=12, height=12, color=Color.from_hex("#409EFF"), border_radius=2),
                                 SizedBox(width=8),
                                 Text(text="Shortcut(ctrl, shift, alt, key)  → 快捷键定义", font_size=13),
                             ]
@@ -417,7 +417,7 @@ def create_demo_window():
                         SizedBox(height=6),
                         Row(
                             children=[
-                                Container(width=12, height=12, color="#67C23A", border_radius=2),
+                                Container(width=12, height=12, color=Color.from_hex("#67C23A"), border_radius=2),
                                 SizedBox(width=8),
                                 Text(text="Shortcuts(shortcuts, child)         → 快捷键绑定", font_size=13),
                             ]
@@ -425,7 +425,7 @@ def create_demo_window():
                         SizedBox(height=6),
                         Row(
                             children=[
-                                Container(width=12, height=12, color="#E6A23C", border_radius=2),
+                                Container(width=12, height=12, color=Color.from_hex("#E6A23C"), border_radius=2),
                                 SizedBox(width=8),
                                 Text(text="Actions(actions, child)              → Action 回调映射", font_size=13),
                             ]

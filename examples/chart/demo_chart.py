@@ -583,7 +583,7 @@ def demo():
                 children=[
                     Column(
                         children=[
-                            Text(text='grid_color="#EBEEF5" (默认)', **HINT),
+                            Text(text='grid_color=Color.from_hex("#EBEEF5") (默认)', **HINT),
                             Chart(
                                 type=CHART_LINE,
                                 data=[20, 40, 30, 50],
@@ -596,7 +596,7 @@ def demo():
                     SizedBox(width=20),
                     Column(
                         children=[
-                            Text(text='grid_color="#E6A23C"', **HINT),
+                            Text(text='grid_color=Color.from_hex("#E6A23C")', **HINT),
                             Chart(
                                 type=CHART_LINE,
                                 data=[20, 40, 30, 50],
@@ -976,7 +976,7 @@ def demo():
                     SizedBox(width=20),
                     Column(
                         children=[
-                            Text(text='background_color="#F5F7FA"', **HINT),
+                            Text(text='background_color=Color.from_hex("#F5F7FA")', **HINT),
                             Chart(
                                 type=CHART_LINE,
                                 data=[20, 40, 30, 50],
@@ -989,7 +989,7 @@ def demo():
                 ]
             ),
             SizedBox(height=15),
-            Text(text='background_color="#FFF3E0" — 饼图背景', **HINT),
+            Text(text='background_color=Color.from_hex("#FFF3E0") — 饼图背景', **HINT),
             Chart(
                 type=CHART_PIE,
                 data=[35, 25, 20, 12, 8],

@@ -9,6 +9,7 @@ Align 对齐布局组件完整演示
 3. 实际应用 - 页面居中布局
 """
 
+from tiny_gui.core import Color
 from tiny_gui.ui import (
     Window,
     Column,
@@ -32,13 +33,13 @@ def _make_align_demo(alignment: str, label: str):
             Container(
                 width=130,
                 height=80,
-                color="#F5F7FA",
+                color=Color.from_hex("#F5F7FA"),
                 border_radius=4,
-                border_color="#DCDFE6",
+                border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
                 child=Align(
                     alignment=alignment,
-                    child=Container(width=40, height=25, color="#409EFF", border_radius=4),
+                    child=Container(width=40, height=25, color=Color.from_hex("#409EFF"), border_radius=4),
                 ),
             ),
         ],
@@ -111,13 +112,13 @@ def create_demo_window():
                             Container(
                                 width=200,
                                 height=100,
-                                color="#F5F7FA",
+                                color=Color.from_hex("#F5F7FA"),
                                 border_radius=4,
-                                border_color="#DCDFE6",
+                                border_color=Color.from_hex("#DCDFE6"),
                                 border_width=1,
                                 child=Align(
                                     alignment="center",
-                                    child=Container(width=60, height=30, color="#409EFF", border_radius=4),
+                                    child=Container(width=60, height=30, color=Color.from_hex("#409EFF"), border_radius=4),
                                 ),
                             ),
                         ],
@@ -131,12 +132,12 @@ def create_demo_window():
                             Container(
                                 width=200,
                                 height=100,
-                                color="#F5F7FA",
+                                color=Color.from_hex("#F5F7FA"),
                                 border_radius=4,
-                                border_color="#DCDFE6",
+                                border_color=Color.from_hex("#DCDFE6"),
                                 border_width=1,
                                 alignment=ContainerAlignment.CENTER,
-                                child=Container(width=60, height=30, color="#67C23A", border_radius=4),
+                                child=Container(width=60, height=30, color=Color.from_hex("#67C23A"), border_radius=4),
                             ),
                         ],
                         spacing=0,
@@ -157,17 +158,17 @@ def create_demo_window():
             Container(
                 width=500,
                 height=200,
-                color="#F0F0F0",
+                color=Color.from_hex("#F0F0F0"),
                 border_radius=8,
-                border_color="#DCDFE6",
+                border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
                 child=Align(
                     alignment="center",
                     child=Container(
                         padding=20,
-                        color="#FFFFFF",
+                        color=Color.from_hex("#FFFFFF"),
                         border_radius=8,
-                        border_color="#DCDFE6",
+                        border_color=Color.from_hex("#DCDFE6"),
                         border_width=1,
                         alignment=ContainerAlignment.TOP_LEFT,
                         child=Column(
@@ -188,16 +189,16 @@ def create_demo_window():
             Container(
                 width=500,
                 height=120,
-                color="#F0F0F0",
+                color=Color.from_hex("#F0F0F0"),
                 border_radius=8,
-                border_color="#DCDFE6",
+                border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
                 padding=10,
                 child=Align(
                     alignment="bottom_right",
                     child=Container(
                         padding=8,
-                        color="#409EFF",
+                        color=Color.from_hex("#409EFF"),
                         border_radius=4,
                         alignment=ContainerAlignment.TOP_LEFT,
                         child=Text(text="下一步", font_size=13, type="primary"),
@@ -211,9 +212,9 @@ def create_demo_window():
             Container(
                 width=500,
                 height=100,
-                color="#F0F0F0",
+                color=Color.from_hex("#F0F0F0"),
                 border_radius=8,
-                border_color="#DCDFE6",
+                border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
                 child=Column(
                     children=[
@@ -221,7 +222,7 @@ def create_demo_window():
                             alignment="top_left",
                             child=Container(
                                 padding=8,
-                                color="#67C23A",
+                                color=Color.from_hex("#67C23A"),
                                 border_radius=4,
                                 alignment=ContainerAlignment.TOP_LEFT,
                                 child=Text(text="标题", font_size=14, bold=True, type="primary"),
@@ -232,7 +233,7 @@ def create_demo_window():
                                 alignment="bottom_right",
                                 child=Container(
                                     padding=6,
-                                    color="#E6A23C",
+                                    color=Color.from_hex("#E6A23C"),
                                     border_radius=4,
                                     alignment=ContainerAlignment.TOP_LEFT,
                                     child=Text(text="在线", font_size=12, type="primary"),
@@ -257,15 +258,15 @@ def create_demo_window():
                             Text(text="width_factor=1.5，height_factor=1.5", font_size=11),
                             SizedBox(height=5),
                             Container(
-                                color="#F0F0F0",
+                                color=Color.from_hex("#F0F0F0"),
                                 border_radius=4,
-                                border_color="#DCDFE6",
+                                border_color=Color.from_hex("#DCDFE6"),
                                 border_width=1,
                                 child=Align(
                                     alignment="center",
                                     width_factor=1.5,
                                     height_factor=1.5,
-                                    child=Container(width=80, height=40, color="#409EFF", border_radius=4),
+                                    child=Container(width=80, height=40, color=Color.from_hex("#409EFF"), border_radius=4),
                                 ),
                             ),
                             SizedBox(height=5),
@@ -280,14 +281,14 @@ def create_demo_window():
                             Text(text="width_factor=2，height_factor=1", font_size=11),
                             SizedBox(height=5),
                             Container(
-                                color="#F0F0F0",
+                                color=Color.from_hex("#F0F0F0"),
                                 border_radius=4,
-                                border_color="#DCDFE6",
+                                border_color=Color.from_hex("#DCDFE6"),
                                 border_width=1,
                                 child=Align(
                                     alignment="center",
                                     width_factor=2,
-                                    child=Container(width=80, height=40, color="#67C23A", border_radius=4),
+                                    child=Container(width=80, height=40, color=Color.from_hex("#67C23A"), border_radius=4),
                                 ),
                             ),
                             SizedBox(height=5),

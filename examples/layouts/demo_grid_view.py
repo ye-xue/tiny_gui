@@ -24,15 +24,16 @@ from tiny_gui.ui import (
     Divider,
     ListView,
 )
+from tiny_gui.core import Color
 
 
 def _make_card(title, desc, color):
     """创建一个示例卡片"""
     return Container(
         padding=15,
-        color="#FFFFFF",
+        color=Color.from_hex("#FFFFFF"),
         border_radius=8,
-        border_color="#DCDFE6",
+        border_color=Color.from_hex("#DCDFE6"),
         border_width=1,
         child=Column(
             children=[
@@ -61,7 +62,7 @@ def _make_color_block(color, height=60):
         height=height,
         color=color,
         border_radius=4,
-        border_color="#DCDFE6",
+        border_color=Color.from_hex("#DCDFE6"),
         border_width=1,
     )
 
@@ -81,15 +82,15 @@ def create_demo_window():
             Container(
                 width=500,
                 padding=10,
-                color="#F5F7FA",
+                color=Color.from_hex("#F5F7FA"),
                 border_radius=8,
                 child=GridView(
                     columns=2,
                     spacing=10,
                     run_spacing=10,
                     children=[
-                        _make_color_block("#ECF5FF", 50),
-                        _make_color_block("#F0F9EB", 50),
+                        _make_color_block(Color.from_hex("#ECF5FF"), 50),
+                        _make_color_block(Color.from_hex("#F0F9EB"), 50),
                     ],
                 ),
             ),
@@ -99,19 +100,19 @@ def create_demo_window():
             Container(
                 width=500,
                 padding=10,
-                color="#F5F7FA",
+                color=Color.from_hex("#F5F7FA"),
                 border_radius=8,
                 child=GridView(
                     columns=3,
                     spacing=10,
                     run_spacing=10,
                     children=[
-                        _make_color_block("#ECF5FF", 50),
-                        _make_color_block("#F0F9EB", 50),
-                        _make_color_block("#FDF6EC", 50),
-                        _make_color_block("#FEF0F0", 50),
-                        _make_color_block("#F4F4F5", 50),
-                        _make_color_block("#ECF5FF", 50),
+                        _make_color_block(Color.from_hex("#ECF5FF"), 50),
+                        _make_color_block(Color.from_hex("#F0F9EB"), 50),
+                        _make_color_block(Color.from_hex("#FDF6EC"), 50),
+                        _make_color_block(Color.from_hex("#FEF0F0"), 50),
+                        _make_color_block(Color.from_hex("#F4F4F5"), 50),
+                        _make_color_block(Color.from_hex("#ECF5FF"), 50),
                     ],
                 ),
             ),
@@ -121,21 +122,21 @@ def create_demo_window():
             Container(
                 width=500,
                 padding=10,
-                color="#F5F7FA",
+                color=Color.from_hex("#F5F7FA"),
                 border_radius=8,
                 child=GridView(
                     columns=4,
                     spacing=8,
                     run_spacing=8,
                     children=[
-                        _make_color_block("#409EFF", 40),
-                        _make_color_block("#67C23A", 40),
-                        _make_color_block("#E6A23C", 40),
-                        _make_color_block("#F56C6C", 40),
-                        _make_color_block("#909399", 40),
-                        _make_color_block("#409EFF", 40),
-                        _make_color_block("#67C23A", 40),
-                        _make_color_block("#E6A23C", 40),
+                        _make_color_block(Color.from_hex("#409EFF"), 40),
+                        _make_color_block(Color.from_hex("#67C23A"), 40),
+                        _make_color_block(Color.from_hex("#E6A23C"), 40),
+                        _make_color_block(Color.from_hex("#F56C6C"), 40),
+                        _make_color_block(Color.from_hex("#909399"), 40),
+                        _make_color_block(Color.from_hex("#409EFF"), 40),
+                        _make_color_block(Color.from_hex("#67C23A"), 40),
+                        _make_color_block(Color.from_hex("#E6A23C"), 40),
                     ],
                 ),
             ),
@@ -152,7 +153,7 @@ def create_demo_window():
             Container(
                 width=500,
                 padding=10,
-                color="#F5F7FA",
+                color=Color.from_hex("#F5F7FA"),
                 border_radius=8,
                 child=GridView(
                     max_cross_axis_extent=200,
@@ -162,15 +163,15 @@ def create_demo_window():
                         _make_card(f"卡片 {i + 1}", f"第{i + 1}项", c)
                         for i, c in enumerate(
                             [
-                                "#409EFF",
-                                "#67C23A",
-                                "#E6A23C",
-                                "#F56C6C",
-                                "#909399",
-                                "#409EFF",
-                                "#67C23A",
-                                "#E6A23C",
-                                "#F56C6C",
+                                Color.from_hex("#409EFF"),
+                                Color.from_hex("#67C23A"),
+                                Color.from_hex("#E6A23C"),
+                                Color.from_hex("#F56C6C"),
+                                Color.from_hex("#909399"),
+                                Color.from_hex("#409EFF"),
+                                Color.from_hex("#67C23A"),
+                                Color.from_hex("#E6A23C"),
+                                Color.from_hex("#F56C6C"),
                             ]
                         )
                     ],
@@ -182,7 +183,7 @@ def create_demo_window():
             Container(
                 width=500,
                 padding=10,
-                color="#F5F7FA",
+                color=Color.from_hex("#F5F7FA"),
                 border_radius=8,
                 child=GridView(
                     max_cross_axis_extent=120,
@@ -191,16 +192,16 @@ def create_demo_window():
                     children=[
                         _make_color_block(c, 50)
                         for c in [
-                            "#409EFF",
-                            "#67C23A",
-                            "#E6A23C",
-                            "#F56C6C",
-                            "#909399",
-                            "#409EFF",
-                            "#67C23A",
-                            "#E6A23C",
-                            "#F56C6C",
-                            "#909399",
+                            Color.from_hex("#409EFF"),
+                            Color.from_hex("#67C23A"),
+                            Color.from_hex("#E6A23C"),
+                            Color.from_hex("#F56C6C"),
+                            Color.from_hex("#909399"),
+                            Color.from_hex("#409EFF"),
+                            Color.from_hex("#67C23A"),
+                            Color.from_hex("#E6A23C"),
+                            Color.from_hex("#F56C6C"),
+                            Color.from_hex("#909399"),
                         ]
                     ],
                 ),
@@ -214,7 +215,7 @@ def create_demo_window():
             Container(
                 width=500,
                 padding=10,
-                color="#F5F7FA",
+                color=Color.from_hex("#F5F7FA"),
                 border_radius=8,
                 child=GridView(
                     columns=4,
@@ -223,14 +224,14 @@ def create_demo_window():
                     children=[
                         _make_color_block(c, 40)
                         for c in [
-                            "#409EFF",
-                            "#67C23A",
-                            "#E6A23C",
-                            "#F56C6C",
-                            "#909399",
-                            "#409EFF",
-                            "#67C23A",
-                            "#E6A23C",
+                            Color.from_hex("#409EFF"),
+                            Color.from_hex("#67C23A"),
+                            Color.from_hex("#E6A23C"),
+                            Color.from_hex("#F56C6C"),
+                            Color.from_hex("#909399"),
+                            Color.from_hex("#409EFF"),
+                            Color.from_hex("#67C23A"),
+                            Color.from_hex("#E6A23C"),
                         ]
                     ],
                 ),
@@ -241,7 +242,7 @@ def create_demo_window():
             Container(
                 width=500,
                 padding=10,
-                color="#F5F7FA",
+                color=Color.from_hex("#F5F7FA"),
                 border_radius=8,
                 child=GridView(
                     columns=3,
@@ -249,7 +250,7 @@ def create_demo_window():
                     run_spacing=16,
                     children=[
                         _make_color_block(c, 50)
-                        for c in ["#409EFF", "#67C23A", "#E6A23C", "#F56C6C", "#909399", "#409EFF"]
+                        for c in [Color.from_hex("#409EFF"), Color.from_hex("#67C23A"), Color.from_hex("#E6A23C"), Color.from_hex("#F56C6C"), Color.from_hex("#909399"), Color.from_hex("#409EFF")]
                     ],
                 ),
             ),
@@ -266,7 +267,7 @@ def create_demo_window():
                     Container(
                         width=500,
                         padding=10,
-                        color="#F5F7FA",
+                        color=Color.from_hex("#F5F7FA"),
                         border_radius=8,
                         child=GridView(
                             columns=3,
@@ -274,10 +275,10 @@ def create_demo_window():
                             run_spacing=10,
                             main_axis_align="start",
                             children=[
-                                Container(width=60, height=40, color="#409EFF", border_radius=4),
-                                Container(width=60, height=40, color="#67C23A", border_radius=4),
-                                Container(width=60, height=40, color="#E6A23C", border_radius=4),
-                                Container(width=60, height=40, color="#F56C6C", border_radius=4),
+                                Container(width=60, height=40, color=Color.from_hex("#409EFF"), border_radius=4),
+                                Container(width=60, height=40, color=Color.from_hex("#67C23A"), border_radius=4),
+                                Container(width=60, height=40, color=Color.from_hex("#E6A23C"), border_radius=4),
+                                Container(width=60, height=40, color=Color.from_hex("#F56C6C"), border_radius=4),
                             ],
                         ),
                     ),
@@ -287,7 +288,7 @@ def create_demo_window():
                     Container(
                         width=500,
                         padding=10,
-                        color="#F5F7FA",
+                        color=Color.from_hex("#F5F7FA"),
                         border_radius=8,
                         child=GridView(
                             columns=3,
@@ -295,10 +296,10 @@ def create_demo_window():
                             run_spacing=10,
                             main_axis_align="center",
                             children=[
-                                Container(width=60, height=40, color="#409EFF", border_radius=4),
-                                Container(width=60, height=40, color="#67C23A", border_radius=4),
-                                Container(width=60, height=40, color="#E6A23C", border_radius=4),
-                                Container(width=60, height=40, color="#F56C6C", border_radius=4),
+                                Container(width=60, height=40, color=Color.from_hex("#409EFF"), border_radius=4),
+                                Container(width=60, height=40, color=Color.from_hex("#67C23A"), border_radius=4),
+                                Container(width=60, height=40, color=Color.from_hex("#E6A23C"), border_radius=4),
+                                Container(width=60, height=40, color=Color.from_hex("#F56C6C"), border_radius=4),
                             ],
                         ),
                     ),
@@ -308,7 +309,7 @@ def create_demo_window():
                     Container(
                         width=500,
                         padding=10,
-                        color="#F5F7FA",
+                        color=Color.from_hex("#F5F7FA"),
                         border_radius=8,
                         child=GridView(
                             columns=3,
@@ -316,10 +317,10 @@ def create_demo_window():
                             run_spacing=10,
                             main_axis_align="end",
                             children=[
-                                Container(width=60, height=40, color="#409EFF", border_radius=4),
-                                Container(width=60, height=40, color="#67C23A", border_radius=4),
-                                Container(width=60, height=40, color="#E6A23C", border_radius=4),
-                                Container(width=60, height=40, color="#F56C6C", border_radius=4),
+                                Container(width=60, height=40, color=Color.from_hex("#409EFF"), border_radius=4),
+                                Container(width=60, height=40, color=Color.from_hex("#67C23A"), border_radius=4),
+                                Container(width=60, height=40, color=Color.from_hex("#E6A23C"), border_radius=4),
+                                Container(width=60, height=40, color=Color.from_hex("#F56C6C"), border_radius=4),
                             ],
                         ),
                     ),
@@ -335,7 +336,7 @@ def create_demo_window():
             Container(
                 width=500,
                 padding=10,
-                color="#F5F7FA",
+                color=Color.from_hex("#F5F7FA"),
                 border_radius=8,
                 child=GridView(
                     columns=3,
@@ -345,25 +346,25 @@ def create_demo_window():
                     children=[
                         Container(
                             height=40,
-                            color="#ECF5FF",
+                            color=Color.from_hex("#ECF5FF"),
                             border_radius=4,
-                            border_color="#B3D8FF",
+                            border_color=Color.from_hex("#B3D8FF"),
                             border_width=1,
                             child=Text(text="h=40", font_size=11, type="primary"),
                         ),
                         Container(
                             height=60,
-                            color="#F0F9EB",
+                            color=Color.from_hex("#F0F9EB"),
                             border_radius=4,
-                            border_color="#C2E7B0",
+                            border_color=Color.from_hex("#C2E7B0"),
                             border_width=1,
                             child=Text(text="h=60", font_size=11, type="success"),
                         ),
                         Container(
                             height=30,
-                            color="#FDF6EC",
+                            color=Color.from_hex("#FDF6EC"),
                             border_radius=4,
-                            border_color="#F5DAB1",
+                            border_color=Color.from_hex("#F5DAB1"),
                             border_width=1,
                             child=Text(text="h=30", font_size=11, type="warning"),
                         ),
@@ -376,7 +377,7 @@ def create_demo_window():
             Container(
                 width=500,
                 padding=10,
-                color="#F5F7FA",
+                color=Color.from_hex("#F5F7FA"),
                 border_radius=8,
                 child=GridView(
                     columns=3,
@@ -386,49 +387,49 @@ def create_demo_window():
                     children=[
                         Container(
                             height=40,
-                            color="#ECF5FF",
+                            color=Color.from_hex("#ECF5FF"),
                             border_radius=4,
-                            border_color="#B3D8FF",
+                            border_color=Color.from_hex("#B3D8FF"),
                             border_width=1,
                             child=Text(text="h=40", font_size=11, type="primary"),
                         ),
                         Container(
                             height=60,
-                            color="#F0F9EB",
+                            color=Color.from_hex("#F0F9EB"),
                             border_radius=4,
-                            border_color="#C2E7B0",
+                            border_color=Color.from_hex("#C2E7B0"),
                             border_width=1,
                             child=Text(text="h=60", font_size=11, type="success"),
                         ),
                         Container(
                             height=30,
-                            color="#FDF6EC",
+                            color=Color.from_hex("#FDF6EC"),
                             border_radius=4,
-                            border_color="#F5DAB1",
+                            border_color=Color.from_hex("#F5DAB1"),
                             border_width=1,
                             child=Text(text="h=30", font_size=11, type="warning"),
                         ),
                         Container(
                             height=50,
-                            color="#FEF0F0",
+                            color=Color.from_hex("#FEF0F0"),
                             border_radius=4,
-                            border_color="#FDE2E2",
+                            border_color=Color.from_hex("#FDE2E2"),
                             border_width=1,
                             child=Text(text="h=50", font_size=11, type="danger"),
                         ),
                         Container(
                             height=35,
-                            color="#F4F4F5",
+                            color=Color.from_hex("#F4F4F5"),
                             border_radius=4,
-                            border_color="#D3D4D6",
+                            border_color=Color.from_hex("#D3D4D6"),
                             border_width=1,
                             child=Text(text="h=35", font_size=11),
                         ),
                         Container(
                             height=55,
-                            color="#ECF5FF",
+                            color=Color.from_hex("#ECF5FF"),
                             border_radius=4,
-                            border_color="#B3D8FF",
+                            border_color=Color.from_hex("#B3D8FF"),
                             border_width=1,
                             child=Text(text="h=55", font_size=11, type="primary"),
                         ),
@@ -441,7 +442,7 @@ def create_demo_window():
             Container(
                 width=500,
                 padding=10,
-                color="#F5F7FA",
+                color=Color.from_hex("#F5F7FA"),
                 border_radius=8,
                 child=GridView(
                     columns=3,
@@ -451,25 +452,25 @@ def create_demo_window():
                     children=[
                         Container(
                             height=40,
-                            color="#ECF5FF",
+                            color=Color.from_hex("#ECF5FF"),
                             border_radius=4,
-                            border_color="#B3D8FF",
+                            border_color=Color.from_hex("#B3D8FF"),
                             border_width=1,
                             child=Text(text="h=40", font_size=11, type="primary"),
                         ),
                         Container(
                             height=60,
-                            color="#F0F9EB",
+                            color=Color.from_hex("#F0F9EB"),
                             border_radius=4,
-                            border_color="#C2E7B0",
+                            border_color=Color.from_hex("#C2E7B0"),
                             border_width=1,
                             child=Text(text="h=60", font_size=11, type="success"),
                         ),
                         Container(
                             height=30,
-                            color="#FDF6EC",
+                            color=Color.from_hex("#FDF6EC"),
                             border_radius=4,
-                            border_color="#F5DAB1",
+                            border_color=Color.from_hex("#F5DAB1"),
                             border_width=1,
                             child=Text(text="h=30", font_size=11, type="warning"),
                         ),
@@ -482,7 +483,7 @@ def create_demo_window():
             Container(
                 width=500,
                 padding=10,
-                color="#F5F7FA",
+                color=Color.from_hex("#F5F7FA"),
                 border_radius=8,
                 child=GridView(
                     columns=3,
@@ -491,23 +492,23 @@ def create_demo_window():
                     cross_axis_align="stretch",
                     children=[
                         Container(
-                            color="#ECF5FF",
+                            color=Color.from_hex("#ECF5FF"),
                             border_radius=4,
-                            border_color="#B3D8FF",
+                            border_color=Color.from_hex("#B3D8FF"),
                             border_width=1,
                             child=Text(text="stretch 1", font_size=11, type="primary"),
                         ),
                         Container(
-                            color="#F0F9EB",
+                            color=Color.from_hex("#F0F9EB"),
                             border_radius=4,
-                            border_color="#C2E7B0",
+                            border_color=Color.from_hex("#C2E7B0"),
                             border_width=1,
                             child=Text(text="stretch 2", font_size=11, type="success"),
                         ),
                         Container(
-                            color="#FDF6EC",
+                            color=Color.from_hex("#FDF6EC"),
                             border_radius=4,
-                            border_color="#F5DAB1",
+                            border_color=Color.from_hex("#F5DAB1"),
                             border_width=1,
                             child=Text(text="stretch 3", font_size=11, type="warning"),
                         ),
@@ -523,7 +524,7 @@ def create_demo_window():
             LayoutBuilder(
                 builder=lambda constraints: Container(
                     padding=10,
-                    color="#F5F7FA",
+                    color=Color.from_hex("#F5F7FA"),
                     border_radius=8,
                     child=GridView(
                         max_cross_axis_extent=180 if _resolve_width(constraints) >= 600 else 130,
@@ -533,14 +534,14 @@ def create_demo_window():
                             _make_card(f"响应式 {i + 1}", "拖拽窗口", c)
                             for i, c in enumerate(
                                 [
-                                    "#409EFF",
-                                    "#67C23A",
-                                    "#E6A23C",
-                                    "#F56C6C",
-                                    "#909399",
-                                    "#409EFF",
-                                    "#67C23A",
-                                    "#E6A23C",
+                                    Color.from_hex("#409EFF"),
+                                    Color.from_hex("#67C23A"),
+                                    Color.from_hex("#E6A23C"),
+                                    Color.from_hex("#F56C6C"),
+                                    Color.from_hex("#909399"),
+                                    Color.from_hex("#409EFF"),
+                                    Color.from_hex("#67C23A"),
+                                    Color.from_hex("#E6A23C"),
                                 ]
                             )
                         ],
@@ -556,7 +557,7 @@ def create_demo_window():
             Container(
                 width=500,
                 padding=10,
-                color="#F5F7FA",
+                color=Color.from_hex("#F5F7FA"),
                 border_radius=8,
                 child=GridView(
                     max_cross_axis_extent=160,
@@ -568,7 +569,7 @@ def create_demo_window():
                             ["概览与统计", "增删改查", "订单与物流", "图表与报表", "配置与权限", "通知与提醒"][i],
                             c,
                         )
-                        for i, c in enumerate(["#409EFF", "#67C23A", "#E6A23C", "#F56C6C", "#909399", "#409EFF"])
+                        for i, c in enumerate([Color.from_hex("#409EFF"), Color.from_hex("#67C23A"), Color.from_hex("#E6A23C"), Color.from_hex("#F56C6C"), Color.from_hex("#909399"), Color.from_hex("#409EFF")])
                     ],
                 ),
             ),
@@ -578,15 +579,15 @@ def create_demo_window():
             SizedBox(height=10),
             Container(
                 padding=15,
-                color="#FAFAFA",
+                color=Color.from_hex("#FAFAFA"),
                 border_radius=8,
-                border_color="#DCDFE6",
+                border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
                 child=Column(
                     children=[
                         Row(
                             children=[
-                                Container(width=12, height=12, color="#409EFF", border_radius=2),
+                                Container(width=12, height=12, color=Color.from_hex("#409EFF"), border_radius=2),
                                 SizedBox(width=8),
                                 Text(text="columns=N                    → 固定 N 列", font_size=13),
                             ]
@@ -594,7 +595,7 @@ def create_demo_window():
                         SizedBox(height=6),
                         Row(
                             children=[
-                                Container(width=12, height=12, color="#67C23A", border_radius=2),
+                                Container(width=12, height=12, color=Color.from_hex("#67C23A"), border_radius=2),
                                 SizedBox(width=8),
                                 Text(text="max_cross_axis_extent  → 自适应列数", font_size=13),
                             ]
@@ -602,7 +603,7 @@ def create_demo_window():
                         SizedBox(height=6),
                         Row(
                             children=[
-                                Container(width=12, height=12, color="#E6A23C", border_radius=2),
+                                Container(width=12, height=12, color=Color.from_hex("#E6A23C"), border_radius=2),
                                 SizedBox(width=8),
                                 Text(text="spacing / run_spacing   → 水平/垂直间距", font_size=13),
                             ]
@@ -610,7 +611,7 @@ def create_demo_window():
                         SizedBox(height=6),
                         Row(
                             children=[
-                                Container(width=12, height=12, color="#F56C6C", border_radius=2),
+                                Container(width=12, height=12, color=Color.from_hex("#F56C6C"), border_radius=2),
                                 SizedBox(width=8),
                                 Text(text="cross_axis_align           → 垂直对齐 (start/center/end)", font_size=13),
                             ]

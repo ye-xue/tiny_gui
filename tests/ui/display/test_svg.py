@@ -26,13 +26,13 @@ class TestSvgBasic:
         assert w.view_box_y == 0.0
 
     def test_svg_single_path(self):
-        w = Svg(svg=_svg("M12 2L2 22h20L12 2z"), color="#666")
+        w = Svg(svg=_svg("M12 2L2 22h20L12 2z"), color=Color.from_hex("#666"))
         assert len(w.paths) == 1
         assert w.paths[0] == "M12 2L2 22h20L12 2z"
 
     def test_svg_multi_path(self):
         svg = '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z"/><path d="M12 6a1 1 0 0 0-1 1v6a1 1 0 0 0 2 0V7a1 1 0 0 0-1-1z"/></svg>'
-        w = Svg(svg=svg, color="#1890ff")
+        w = Svg(svg=svg, color=Color.from_hex("#1890ff"))
         assert len(w.paths) == 2
 
     def test_svg_view_box(self):

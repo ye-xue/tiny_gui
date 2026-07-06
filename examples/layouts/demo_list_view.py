@@ -13,6 +13,7 @@ ListView 列表布局组件完整功能演示
 """
 
 from tiny_gui.ui import Window, Column, Row, Text, ListView, Container, Button, SizedBox, Expanded, Divider
+from tiny_gui.core import Color
 from tiny_gui.ui.enums import ScrollDirection, ScrollbarMode, ScrollPhysics
 
 
@@ -36,22 +37,22 @@ def create_demo_window():
             SizedBox(height=15),
             Container(
                 height=250,
-                color="#F0F0F0",
+                color=Color.from_hex("#F0F0F0"),
                 border_radius=4,
-                border_color="#DCDFE6",
+                border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
                 child=ListView(
                     padding=10,
                     children=[
-                        Container(height=40, color="#409EFF", border_radius=4, child=CenterText("第 1 项")),
+                        Container(height=40, color=Color.from_hex("#409EFF"), border_radius=4, child=CenterText("第 1 项")),
                         SizedBox(height=8),
-                        Container(height=40, color="#67C23A", border_radius=4, child=CenterText("第 2 项")),
+                        Container(height=40, color=Color.from_hex("#67C23A"), border_radius=4, child=CenterText("第 2 项")),
                         SizedBox(height=8),
-                        Container(height=40, color="#E6A23C", border_radius=4, child=CenterText("第 3 项")),
+                        Container(height=40, color=Color.from_hex("#E6A23C"), border_radius=4, child=CenterText("第 3 项")),
                         SizedBox(height=8),
-                        Container(height=40, color="#409EFF", border_radius=4, child=CenterText("第 4 项")),
+                        Container(height=40, color=Color.from_hex("#409EFF"), border_radius=4, child=CenterText("第 4 项")),
                         SizedBox(height=8),
-                        Container(height=40, color="#67C23A", border_radius=4, child=CenterText("第 5 项")),
+                        Container(height=40, color=Color.from_hex("#67C23A"), border_radius=4, child=CenterText("第 5 项")),
                     ],
                 ),
             ),
@@ -72,15 +73,15 @@ def create_demo_window():
                             Container(
                                 height=150,
                                 width=200,
-                                color="#F0F0F0",
+                                color=Color.from_hex("#F0F0F0"),
                                 border_radius=4,
-                                border_color="#DCDFE6",
+                                border_color=Color.from_hex("#DCDFE6"),
                                 border_width=1,
                                 child=ListView(
                                     padding=10,
                                     children=[
                                         Container(
-                                            height=40, color="#E6A23C", border_radius=4, child=CenterText(f"项 {_ + 1}")
+                                            height=40, color=Color.from_hex("#E6A23C"), border_radius=4, child=CenterText(f"项 {_ + 1}")
                                         )
                                         for _ in range(5)
                                     ],
@@ -98,15 +99,15 @@ def create_demo_window():
                             Container(
                                 height=150,
                                 width=200,
-                                color="#F0F0F0",
+                                color=Color.from_hex("#F0F0F0"),
                                 border_radius=4,
-                                border_color="#DCDFE6",
+                                border_color=Color.from_hex("#DCDFE6"),
                                 border_width=1,
                                 child=ListView(
                                     padding=10,
                                     children=[
                                         Container(
-                                            height=40, color="#409EFF", border_radius=4, child=CenterText(f"项 {_ + 1}")
+                                            height=40, color=Color.from_hex("#409EFF"), border_radius=4, child=CenterText(f"项 {_ + 1}")
                                         )
                                         for _ in range(5)
                                     ],
@@ -133,22 +134,22 @@ def create_demo_window():
                             Container(
                                 height=180,
                                 width=200,
-                                color="#F0F0F0",
+                                color=Color.from_hex("#F0F0F0"),
                                 border_radius=4,
-                                border_color="#DCDFE6",
+                                border_color=Color.from_hex("#DCDFE6"),
                                 border_width=1,
                                 child=ListView(
                                     padding=10,
                                     spacing=0,
                                     children=[
                                         Container(
-                                            height=40, color="#409EFF", border_radius=4, child=CenterText("无间距")
+                                            height=40, color=Color.from_hex("#409EFF"), border_radius=4, child=CenterText("无间距")
                                         ),
                                         Container(
-                                            height=40, color="#67C23A", border_radius=4, child=CenterText("无间距")
+                                            height=40, color=Color.from_hex("#67C23A"), border_radius=4, child=CenterText("无间距")
                                         ),
                                         Container(
-                                            height=40, color="#E6A23C", border_radius=4, child=CenterText("无间距")
+                                            height=40, color=Color.from_hex("#E6A23C"), border_radius=4, child=CenterText("无间距")
                                         ),
                                     ],
                                 ),
@@ -164,22 +165,22 @@ def create_demo_window():
                             Container(
                                 height=180,
                                 width=200,
-                                color="#F0F0F0",
+                                color=Color.from_hex("#F0F0F0"),
                                 border_radius=4,
-                                border_color="#DCDFE6",
+                                border_color=Color.from_hex("#DCDFE6"),
                                 border_width=1,
                                 child=ListView(
                                     padding=10,
                                     spacing=10,
                                     children=[
                                         Container(
-                                            height=40, color="#409EFF", border_radius=4, child=CenterText("间距10")
+                                            height=40, color=Color.from_hex("#409EFF"), border_radius=4, child=CenterText("间距10")
                                         ),
                                         Container(
-                                            height=40, color="#67C23A", border_radius=4, child=CenterText("间距10")
+                                            height=40, color=Color.from_hex("#67C23A"), border_radius=4, child=CenterText("间距10")
                                         ),
                                         Container(
-                                            height=40, color="#E6A23C", border_radius=4, child=CenterText("间距10")
+                                            height=40, color=Color.from_hex("#E6A23C"), border_radius=4, child=CenterText("间距10")
                                         ),
                                     ],
                                 ),
@@ -204,22 +205,22 @@ def create_demo_window():
                             Container(
                                 height=150,
                                 width=200,
-                                color="#F0F0F0",
+                                color=Color.from_hex("#F0F0F0"),
                                 border_radius=4,
-                                border_color="#DCDFE6",
+                                border_color=Color.from_hex("#DCDFE6"),
                                 border_width=1,
                                 child=ListView(
                                     padding=0,
                                     spacing=5,
                                     children=[
                                         Container(
-                                            height=35, color="#409EFF", border_radius=4, child=CenterText("无内边距")
+                                            height=35, color=Color.from_hex("#409EFF"), border_radius=4, child=CenterText("无内边距")
                                         ),
                                         Container(
-                                            height=35, color="#67C23A", border_radius=4, child=CenterText("无内边距")
+                                            height=35, color=Color.from_hex("#67C23A"), border_radius=4, child=CenterText("无内边距")
                                         ),
                                         Container(
-                                            height=35, color="#E6A23C", border_radius=4, child=CenterText("无内边距")
+                                            height=35, color=Color.from_hex("#E6A23C"), border_radius=4, child=CenterText("无内边距")
                                         ),
                                     ],
                                 ),
@@ -235,22 +236,22 @@ def create_demo_window():
                             Container(
                                 height=150,
                                 width=200,
-                                color="#F0F0F0",
+                                color=Color.from_hex("#F0F0F0"),
                                 border_radius=4,
-                                border_color="#DCDFE6",
+                                border_color=Color.from_hex("#DCDFE6"),
                                 border_width=1,
                                 child=ListView(
                                     padding=20,
                                     spacing=5,
                                     children=[
                                         Container(
-                                            height=35, color="#409EFF", border_radius=4, child=CenterText("内边距20")
+                                            height=35, color=Color.from_hex("#409EFF"), border_radius=4, child=CenterText("内边距20")
                                         ),
                                         Container(
-                                            height=35, color="#67C23A", border_radius=4, child=CenterText("内边距20")
+                                            height=35, color=Color.from_hex("#67C23A"), border_radius=4, child=CenterText("内边距20")
                                         ),
                                         Container(
-                                            height=35, color="#E6A23C", border_radius=4, child=CenterText("内边距20")
+                                            height=35, color=Color.from_hex("#E6A23C"), border_radius=4, child=CenterText("内边距20")
                                         ),
                                     ],
                                 ),
@@ -279,9 +280,9 @@ def create_demo_window():
                             Container(
                                 height=100,
                                 width=220,
-                                color="#F0F0F0",
+                                color=Color.from_hex("#F0F0F0"),
                                 border_radius=4,
-                                border_color="#DCDFE6",
+                                border_color=Color.from_hex("#DCDFE6"),
                                 border_width=1,
                                 child=ListView(
                                     padding=10,
@@ -289,7 +290,7 @@ def create_demo_window():
                                     shrink_wrap=False,
                                     children=[
                                         Container(
-                                            height=30, color="#409EFF", border_radius=4, child=CenterText(f"项 {_ + 1}")
+                                            height=30, color=Color.from_hex("#409EFF"), border_radius=4, child=CenterText(f"项 {_ + 1}")
                                         )
                                         for _ in range(8)
                                     ],
@@ -309,9 +310,9 @@ def create_demo_window():
                             Container(
                                 height=100,
                                 width=220,
-                                color="#F0F0F0",
+                                color=Color.from_hex("#F0F0F0"),
                                 border_radius=4,
-                                border_color="#DCDFE6",
+                                border_color=Color.from_hex("#DCDFE6"),
                                 border_width=1,
                                 child=ListView(
                                     padding=10,
@@ -319,7 +320,7 @@ def create_demo_window():
                                     shrink_wrap=True,
                                     children=[
                                         Container(
-                                            height=30, color="#67C23A", border_radius=4, child=CenterText(f"项 {_ + 1}")
+                                            height=30, color=Color.from_hex("#67C23A"), border_radius=4, child=CenterText(f"项 {_ + 1}")
                                         )
                                         for _ in range(8)
                                     ],
@@ -341,22 +342,22 @@ def create_demo_window():
             SizedBox(height=15),
             Container(
                 height=80,
-                color="#F0F0F0",
+                color=Color.from_hex("#F0F0F0"),
                 border_radius=4,
-                border_color="#DCDFE6",
+                border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
                 child=ListView(
                     padding=10,
                     spacing=10,
                     scroll_direction=ScrollDirection.HORIZONTAL,
                     children=[
-                        Container(width=100, height=50, color="#409EFF", border_radius=4, child=CenterText("卡片 1")),
-                        Container(width=100, height=50, color="#67C23A", border_radius=4, child=CenterText("卡片 2")),
-                        Container(width=100, height=50, color="#E6A23C", border_radius=4, child=CenterText("卡片 3")),
-                        Container(width=100, height=50, color="#F56C6C", border_radius=4, child=CenterText("卡片 4")),
-                        Container(width=100, height=50, color="#909399", border_radius=4, child=CenterText("卡片 5")),
-                        Container(width=100, height=50, color="#409EFF", border_radius=4, child=CenterText("卡片 6")),
-                        Container(width=100, height=50, color="#67C23A", border_radius=4, child=CenterText("卡片 7")),
+                        Container(width=100, height=50, color=Color.from_hex("#409EFF"), border_radius=4, child=CenterText("卡片 1")),
+                        Container(width=100, height=50, color=Color.from_hex("#67C23A"), border_radius=4, child=CenterText("卡片 2")),
+                        Container(width=100, height=50, color=Color.from_hex("#E6A23C"), border_radius=4, child=CenterText("卡片 3")),
+                        Container(width=100, height=50, color=Color.from_hex("#F56C6C"), border_radius=4, child=CenterText("卡片 4")),
+                        Container(width=100, height=50, color=Color.from_hex("#909399"), border_radius=4, child=CenterText("卡片 5")),
+                        Container(width=100, height=50, color=Color.from_hex("#409EFF"), border_radius=4, child=CenterText("卡片 6")),
+                        Container(width=100, height=50, color=Color.from_hex("#67C23A"), border_radius=4, child=CenterText("卡片 7")),
                     ],
                 ),
             ),
@@ -371,16 +372,16 @@ def create_demo_window():
             Container(
                 height=150,
                 width=400,
-                color="#F0F0F0",
+                color=Color.from_hex("#F0F0F0"),
                 border_radius=4,
-                border_color="#DCDFE6",
+                border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
                 child=ListView(
                     padding=10,
                     spacing=5,
                     physics=ScrollPhysics.CLAMPING,
                     children=[
-                        Container(height=35, color="#409EFF", border_radius=4, child=CenterText(f"Clamping {_ + 1}"))
+                        Container(height=35, color=Color.from_hex("#409EFF"), border_radius=4, child=CenterText(f"Clamping {_ + 1}"))
                         for _ in range(5)
                     ],
                 ),

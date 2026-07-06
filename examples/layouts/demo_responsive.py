@@ -26,7 +26,7 @@ from tiny_gui.ui import (
     MediaQueryData,
     LayoutBuilder,
 )
-from tiny_gui.core import create_signal
+from tiny_gui.core import create_signal, Color
 
 
 def create_demo_window():
@@ -48,9 +48,9 @@ def create_demo_window():
     # ===== 区域1: 尺寸信息面板 =====
     info_panel = Container(
         padding=15,
-        color="#F0F9EB",
+        color=Color.from_hex("#F0F9EB"),
         border_radius=8,
-        border_color="#E1F3D8",
+        border_color=Color.from_hex("#E1F3D8"),
         border_width=1,
         child=Column(
             children=[
@@ -97,9 +97,9 @@ def create_demo_window():
                         child=Container(
                             height=120,
                             padding=15,
-                            color="#ECF5FF",
+                            color=Color.from_hex("#ECF5FF"),
                             border_radius=8,
-                            border_color="#B3D8FF",
+                            border_color=Color.from_hex("#B3D8FF"),
                             border_width=1,
                             child=Column(
                                 children=[
@@ -118,9 +118,9 @@ def create_demo_window():
                         child=Container(
                             height=120,
                             padding=15,
-                            color="#F0F9EB",
+                            color=Color.from_hex("#F0F9EB"),
                             border_radius=8,
-                            border_color="#C2E7B0",
+                            border_color=Color.from_hex("#C2E7B0"),
                             border_width=1,
                             child=Column(
                                 children=[
@@ -139,9 +139,9 @@ def create_demo_window():
                         child=Container(
                             height=120,
                             padding=15,
-                            color="#FDF6EC",
+                            color=Color.from_hex("#FDF6EC"),
                             border_radius=8,
-                            border_color="#F5DAB1",
+                            border_color=Color.from_hex("#F5DAB1"),
                             border_width=1,
                             child=Column(
                                 children=[
@@ -167,9 +167,9 @@ def create_demo_window():
                                 child=Container(
                                     height=100,
                                     padding=15,
-                                    color="#ECF5FF",
+                                    color=Color.from_hex("#ECF5FF"),
                                     border_radius=8,
-                                    border_color="#B3D8FF",
+                                    border_color=Color.from_hex("#B3D8FF"),
                                     border_width=1,
                                     child=Column(
                                         children=[
@@ -186,9 +186,9 @@ def create_demo_window():
                                 child=Container(
                                     height=100,
                                     padding=15,
-                                    color="#F0F9EB",
+                                    color=Color.from_hex("#F0F9EB"),
                                     border_radius=8,
-                                    border_color="#C2E7B0",
+                                    border_color=Color.from_hex("#C2E7B0"),
                                     border_width=1,
                                     child=Column(
                                         children=[
@@ -206,9 +206,9 @@ def create_demo_window():
                     Container(
                         height=80,
                         padding=15,
-                        color="#FDF6EC",
+                        color=Color.from_hex("#FDF6EC"),
                         border_radius=8,
-                        border_color="#F5DAB1",
+                        border_color=Color.from_hex("#F5DAB1"),
                         border_width=1,
                         child=Text(text="第三列独占一行", font_size=14, bold=True, type="warning"),
                     ),
@@ -222,9 +222,9 @@ def create_demo_window():
                     Container(
                         height=80,
                         padding=15,
-                        color="#ECF5FF",
+                        color=Color.from_hex("#ECF5FF"),
                         border_radius=8,
-                        border_color="#B3D8FF",
+                        border_color=Color.from_hex("#B3D8FF"),
                         border_width=1,
                         child=Column(
                             children=[
@@ -239,9 +239,9 @@ def create_demo_window():
                     Container(
                         height=80,
                         padding=15,
-                        color="#F0F9EB",
+                        color=Color.from_hex("#F0F9EB"),
                         border_radius=8,
-                        border_color="#C2E7B0",
+                        border_color=Color.from_hex("#C2E7B0"),
                         border_width=1,
                         child=Text(text="每列独占一行", font_size=14, bold=True, type="success"),
                     ),
@@ -249,9 +249,9 @@ def create_demo_window():
                     Container(
                         height=80,
                         padding=15,
-                        color="#FDF6EC",
+                        color=Color.from_hex("#FDF6EC"),
                         border_radius=8,
-                        border_color="#F5DAB1",
+                        border_color=Color.from_hex("#F5DAB1"),
                         border_width=1,
                         child=Text(text="拖拽窗口观察变化", font_size=14, bold=True, type="warning"),
                     ),
@@ -290,9 +290,9 @@ def create_demo_window():
                 children=[
                     Container(
                         padding=8,
-                        color="#FDF6EC",
+                        color=Color.from_hex("#FDF6EC"),
                         border_radius=4,
-                        border_color="#FAECD8",
+                        border_color=Color.from_hex("#FAECD8"),
                         border_width=1,
                         child=Row(
                             children=[
@@ -304,9 +304,9 @@ def create_demo_window():
                     SizedBox(width=15),
                     Container(
                         padding=8,
-                        color="#FEF0F0",
+                        color=Color.from_hex("#FEF0F0"),
                         border_radius=4,
-                        border_color="#FDE2E2",
+                        border_color=Color.from_hex("#FDE2E2"),
                         border_width=1,
                         child=Text(text="拖拽窗口 → 自动更新", font_size=13, type="danger"),
                     ),
@@ -346,13 +346,13 @@ def create_demo_window():
             SizedBox(height=10),
             Container(
                 padding=12,
-                color="#F5F7FA",
+                color=Color.from_hex("#F5F7FA"),
                 border_radius=8,
                 child=Column(
                     children=[
                         Row(
                             children=[
-                                Container(width=16, height=16, color="#F56C6C", border_radius=2),
+                                Container(width=16, height=16, color=Color.from_hex("#F56C6C"), border_radius=2),
                                 SizedBox(width=8),
                                 Text(text="xs  < 768px   Mobile", font_size=13),
                             ]
@@ -360,7 +360,7 @@ def create_demo_window():
                         SizedBox(height=6),
                         Row(
                             children=[
-                                Container(width=16, height=16, color="#E6A23C", border_radius=2),
+                                Container(width=16, height=16, color=Color.from_hex("#E6A23C"), border_radius=2),
                                 SizedBox(width=8),
                                 Text(text="sm  768~992px  Tablet Portrait", font_size=13),
                             ]
@@ -368,7 +368,7 @@ def create_demo_window():
                         SizedBox(height=6),
                         Row(
                             children=[
-                                Container(width=16, height=16, color="#409EFF", border_radius=2),
+                                Container(width=16, height=16, color=Color.from_hex("#409EFF"), border_radius=2),
                                 SizedBox(width=8),
                                 Text(text="md  992~1200px Desktop", font_size=13),
                             ]
@@ -376,7 +376,7 @@ def create_demo_window():
                         SizedBox(height=6),
                         Row(
                             children=[
-                                Container(width=16, height=16, color="#67C23A", border_radius=2),
+                                Container(width=16, height=16, color=Color.from_hex("#67C23A"), border_radius=2),
                                 SizedBox(width=8),
                                 Text(text="lg/xl  >= 1200px  Large Desktop", font_size=13),
                             ]

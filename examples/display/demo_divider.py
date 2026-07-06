@@ -7,6 +7,7 @@ Divider 分割线组件完整功能演示
 
 from tiny_gui.ui import Window, Column, Row, Text, Divider, Button, SizedBox, ListView
 from tiny_gui.ui.enums import DividerDirection
+from tiny_gui.core import Color
 
 
 def create_demo_window():
@@ -52,7 +53,7 @@ def create_demo_window():
             SizedBox(height=15),
             Container(
                 padding=10,
-                color="#F0F0F0",
+                color=Color.from_hex("#F0F0F0"),
                 border_radius=4,
                 child=Row(
                     children=[
@@ -73,7 +74,7 @@ def create_demo_window():
             SizedBox(height=15),
             Container(
                 padding=10,
-                color="#F0F0F0",
+                color=Color.from_hex("#F0F0F0"),
                 border_radius=4,
                 child=Row(
                     children=[
@@ -101,7 +102,7 @@ def create_demo_window():
             SizedBox(height=10),
             Container(
                 padding=10,
-                color="#F0F0F0",
+                color=Color.from_hex("#F0F0F0"),
                 border_radius=4,
                 child=Row(
                     children=[

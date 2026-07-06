@@ -6,6 +6,7 @@ Row 水平布局组件完整功能演示
 """
 
 from tiny_gui.ui import Window, Column, Row, Text, Button, SizedBox, Container, Divider, ListView
+from tiny_gui.core import Color
 from tiny_gui.ui.enums import MainAxisAlignment, CrossAxisAlignment, MainAxisSize, ContainerAlignment
 
 
@@ -19,9 +20,9 @@ def _make_row_demo(label: str, **row_kwargs):
     children = row_kwargs.pop(
         "children",
         [
-            _make_block(50, 30, "#409EFF"),
-            _make_block(50, 30, "#67C23A"),
-            _make_block(50, 30, "#E6A23C"),
+            _make_block(50, 30, Color.from_hex("#409EFF")),
+            _make_block(50, 30, Color.from_hex("#67C23A")),
+            _make_block(50, 30, Color.from_hex("#E6A23C")),
         ],
     )
     return Column(
@@ -30,7 +31,7 @@ def _make_row_demo(label: str, **row_kwargs):
             SizedBox(height=5),
             Container(
                 padding=10,
-                color="#F0F0F0",
+                color=Color.from_hex("#F0F0F0"),
                 border_radius=4,
                 child=Row(
                     children=children,
@@ -57,13 +58,13 @@ def create_demo_window():
             SizedBox(height=15),
             Container(
                 padding=10,
-                color="#F0F0F0",
+                color=Color.from_hex("#F0F0F0"),
                 border_radius=4,
                 child=Row(
                     children=[
-                        _make_block(60, 40, "#409EFF"),
-                        _make_block(80, 40, "#67C23A"),
-                        _make_block(60, 40, "#E6A23C"),
+                        _make_block(60, 40, Color.from_hex("#409EFF")),
+                        _make_block(80, 40, Color.from_hex("#67C23A")),
+                        _make_block(60, 40, Color.from_hex("#E6A23C")),
                     ],
                 ),
             ),
@@ -110,13 +111,13 @@ def create_demo_window():
                     SizedBox(height=5),
                     Container(
                         padding=10,
-                        color="#F0F0F0",
+                        color=Color.from_hex("#F0F0F0"),
                         border_radius=4,
                         child=Row(
                             children=[
-                                _make_block(50, 50, "#409EFF"),
-                                _make_block(50, 30, "#67C23A"),
-                                _make_block(50, 40, "#E6A23C"),
+                                _make_block(50, 50, Color.from_hex("#409EFF")),
+                                _make_block(50, 30, Color.from_hex("#67C23A")),
+                                _make_block(50, 40, Color.from_hex("#E6A23C")),
                             ],
                             cross_axis_align=CrossAxisAlignment.START,
                         ),
@@ -126,13 +127,13 @@ def create_demo_window():
                     SizedBox(height=5),
                     Container(
                         padding=10,
-                        color="#F0F0F0",
+                        color=Color.from_hex("#F0F0F0"),
                         border_radius=4,
                         child=Row(
                             children=[
-                                _make_block(50, 50, "#409EFF"),
-                                _make_block(50, 30, "#67C23A"),
-                                _make_block(50, 40, "#E6A23C"),
+                                _make_block(50, 50, Color.from_hex("#409EFF")),
+                                _make_block(50, 30, Color.from_hex("#67C23A")),
+                                _make_block(50, 40, Color.from_hex("#E6A23C")),
                             ],
                             cross_axis_align=CrossAxisAlignment.CENTER,
                         ),
@@ -142,13 +143,13 @@ def create_demo_window():
                     SizedBox(height=5),
                     Container(
                         padding=10,
-                        color="#F0F0F0",
+                        color=Color.from_hex("#F0F0F0"),
                         border_radius=4,
                         child=Row(
                             children=[
-                                _make_block(50, 50, "#409EFF"),
-                                _make_block(50, 30, "#67C23A"),
-                                _make_block(50, 40, "#E6A23C"),
+                                _make_block(50, 50, Color.from_hex("#409EFF")),
+                                _make_block(50, 30, Color.from_hex("#67C23A")),
+                                _make_block(50, 40, Color.from_hex("#E6A23C")),
                             ],
                             cross_axis_align=CrossAxisAlignment.END,
                         ),
@@ -158,13 +159,13 @@ def create_demo_window():
                     SizedBox(height=5),
                     Container(
                         padding=10,
-                        color="#F0F0F0",
+                        color=Color.from_hex("#F0F0F0"),
                         border_radius=4,
                         child=Row(
                             children=[
-                                _make_block(50, 30, "#409EFF"),
-                                _make_block(50, 20, "#67C23A"),
-                                _make_block(50, 25, "#E6A23C"),
+                                _make_block(50, 30, Color.from_hex("#409EFF")),
+                                _make_block(50, 20, Color.from_hex("#67C23A")),
+                                _make_block(50, 25, Color.from_hex("#E6A23C")),
                             ],
                             cross_axis_align=CrossAxisAlignment.STRETCH,
                         ),
@@ -184,18 +185,18 @@ def create_demo_window():
                     SizedBox(height=5),
                     Container(
                         padding=10,
-                        color="#F0F0F0",
+                        color=Color.from_hex("#F0F0F0"),
                         border_radius=4,
                         alignment=ContainerAlignment.TOP_LEFT,
                         child=Container(
-                            color="#E8F4FD",
+                            color=Color.from_hex("#E8F4FD"),
                             border_radius=4,
                             alignment=ContainerAlignment.TOP_LEFT,
                             child=Row(
                                 children=[
-                                    _make_block(50, 30, "#409EFF"),
-                                    _make_block(50, 30, "#67C23A"),
-                                    _make_block(50, 30, "#E6A23C"),
+                                    _make_block(50, 30, Color.from_hex("#409EFF")),
+                                    _make_block(50, 30, Color.from_hex("#67C23A")),
+                                    _make_block(50, 30, Color.from_hex("#E6A23C")),
                                 ],
                                 main_axis_size=MainAxisSize.MAX,
                                 main_axis_align=MainAxisAlignment.CENTER,
@@ -207,18 +208,18 @@ def create_demo_window():
                     SizedBox(height=5),
                     Container(
                         padding=10,
-                        color="#F0F0F0",
+                        color=Color.from_hex("#F0F0F0"),
                         border_radius=4,
                         alignment=ContainerAlignment.TOP_LEFT,
                         child=Container(
-                            color="#E8F4FD",
+                            color=Color.from_hex("#E8F4FD"),
                             border_radius=4,
                             alignment=ContainerAlignment.TOP_LEFT,
                             child=Row(
                                 children=[
-                                    _make_block(50, 30, "#409EFF"),
-                                    _make_block(50, 30, "#67C23A"),
-                                    _make_block(50, 30, "#E6A23C"),
+                                    _make_block(50, 30, Color.from_hex("#409EFF")),
+                                    _make_block(50, 30, Color.from_hex("#67C23A")),
+                                    _make_block(50, 30, Color.from_hex("#E6A23C")),
                                 ],
                                 main_axis_size=MainAxisSize.MIN,
                                 main_axis_align=MainAxisAlignment.START,
@@ -246,14 +247,14 @@ def create_demo_window():
                     SizedBox(height=5),
                     Container(
                         padding=10,
-                        color="#F0F0F0",
+                        color=Color.from_hex("#F0F0F0"),
                         border_radius=4,
                         child=Row(
                             children=[
-                                _make_block(40, 30, "#409EFF"),
-                                _make_block(40, 30, "#67C23A"),
-                                _make_block(40, 30, "#E6A23C"),
-                                _make_block(40, 30, "#F56C6C"),
+                                _make_block(40, 30, Color.from_hex("#409EFF")),
+                                _make_block(40, 30, Color.from_hex("#67C23A")),
+                                _make_block(40, 30, Color.from_hex("#E6A23C")),
+                                _make_block(40, 30, Color.from_hex("#F56C6C")),
                             ],
                             spacing=0,
                         ),
@@ -263,14 +264,14 @@ def create_demo_window():
                     SizedBox(height=5),
                     Container(
                         padding=10,
-                        color="#F0F0F0",
+                        color=Color.from_hex("#F0F0F0"),
                         border_radius=4,
                         child=Row(
                             children=[
-                                _make_block(40, 30, "#409EFF"),
-                                _make_block(40, 30, "#67C23A"),
-                                _make_block(40, 30, "#E6A23C"),
-                                _make_block(40, 30, "#F56C6C"),
+                                _make_block(40, 30, Color.from_hex("#409EFF")),
+                                _make_block(40, 30, Color.from_hex("#67C23A")),
+                                _make_block(40, 30, Color.from_hex("#E6A23C")),
+                                _make_block(40, 30, Color.from_hex("#F56C6C")),
                             ],
                             spacing=10,
                         ),
@@ -280,14 +281,14 @@ def create_demo_window():
                     SizedBox(height=5),
                     Container(
                         padding=10,
-                        color="#F0F0F0",
+                        color=Color.from_hex("#F0F0F0"),
                         border_radius=4,
                         child=Row(
                             children=[
-                                _make_block(40, 30, "#409EFF"),
-                                _make_block(40, 30, "#67C23A"),
-                                _make_block(40, 30, "#E6A23C"),
-                                _make_block(40, 30, "#F56C6C"),
+                                _make_block(40, 30, Color.from_hex("#409EFF")),
+                                _make_block(40, 30, Color.from_hex("#67C23A")),
+                                _make_block(40, 30, Color.from_hex("#E6A23C")),
+                                _make_block(40, 30, Color.from_hex("#F56C6C")),
                             ],
                             spacing=30,
                         ),
@@ -306,13 +307,13 @@ def create_demo_window():
                     Text(text="padding=0（无内边距）", font_size=12),
                     SizedBox(height=5),
                     Container(
-                        color="#E8E8E8",
+                        color=Color.from_hex("#E8E8E8"),
                         border_radius=4,
                         child=Row(
                             children=[
-                                _make_block(40, 30, "#409EFF"),
-                                _make_block(40, 30, "#67C23A"),
-                                _make_block(40, 30, "#E6A23C"),
+                                _make_block(40, 30, Color.from_hex("#409EFF")),
+                                _make_block(40, 30, Color.from_hex("#67C23A")),
+                                _make_block(40, 30, Color.from_hex("#E6A23C")),
                             ],
                             padding=0,
                         ),
@@ -321,13 +322,13 @@ def create_demo_window():
                     Text(text="padding=10（默认内边距）", font_size=12),
                     SizedBox(height=5),
                     Container(
-                        color="#E8E8E8",
+                        color=Color.from_hex("#E8E8E8"),
                         border_radius=4,
                         child=Row(
                             children=[
-                                _make_block(40, 30, "#409EFF"),
-                                _make_block(40, 30, "#67C23A"),
-                                _make_block(40, 30, "#E6A23C"),
+                                _make_block(40, 30, Color.from_hex("#409EFF")),
+                                _make_block(40, 30, Color.from_hex("#67C23A")),
+                                _make_block(40, 30, Color.from_hex("#E6A23C")),
                             ],
                             padding=10,
                         ),
@@ -336,13 +337,13 @@ def create_demo_window():
                     Text(text="padding=30（大内边距）", font_size=12),
                     SizedBox(height=5),
                     Container(
-                        color="#E8E8E8",
+                        color=Color.from_hex("#E8E8E8"),
                         border_radius=4,
                         child=Row(
                             children=[
-                                _make_block(40, 30, "#409EFF"),
-                                _make_block(40, 30, "#67C23A"),
-                                _make_block(40, 30, "#E6A23C"),
+                                _make_block(40, 30, Color.from_hex("#409EFF")),
+                                _make_block(40, 30, Color.from_hex("#67C23A")),
+                                _make_block(40, 30, Color.from_hex("#E6A23C")),
                             ],
                             padding=30,
                         ),
@@ -357,9 +358,9 @@ def create_demo_window():
             SizedBox(height=15),
             Container(
                 padding=15,
-                color="#FAFAFA",
+                color=Color.from_hex("#FAFAFA"),
                 border_radius=8,
-                border_color="#DCDFE6",
+                border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
                 child=Column(
                     spacing=10,
@@ -368,7 +369,7 @@ def create_demo_window():
                         SizedBox(height=5),
                         Container(
                             padding=8,
-                            color="#F5F7FA",
+                            color=Color.from_hex("#F5F7FA"),
                             border_radius=4,
                             child=Row(
                                 children=[
@@ -381,7 +382,7 @@ def create_demo_window():
                         ),
                         Container(
                             padding=8,
-                            color="#F5F7FA",
+                            color=Color.from_hex("#F5F7FA"),
                             border_radius=4,
                             child=Row(
                                 children=[
@@ -393,7 +394,7 @@ def create_demo_window():
                         ),
                         Container(
                             padding=8,
-                            color="#F5F7FA",
+                            color=Color.from_hex("#F5F7FA"),
                             border_radius=4,
                             child=Row(
                                 children=[

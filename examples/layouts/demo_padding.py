@@ -6,6 +6,7 @@ Padding 内边距容器组件完整功能演示
 """
 
 from tiny_gui.ui import Window, Column, Row, Text, Padding, Container, Button, SizedBox, Divider, ListView
+from tiny_gui.core import Color
 
 
 def create_demo_window():
@@ -20,13 +21,13 @@ def create_demo_window():
             Text(text="padding=int 四边统一边距", type="info", font_size=12),
             SizedBox(height=15),
             Container(
-                color="#F0F0F0",
-                border_color="#DCDFE6",
+                color=Color.from_hex("#F0F0F0"),
+                border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
                 border_radius=4,
                 child=Padding(
                     padding=20,
-                    child=Container(width=200, height=80, color="#409EFF", border_radius=4),
+                    child=Container(width=200, height=80, color=Color.from_hex("#409EFF"), border_radius=4),
                 ),
             ),
             SizedBox(height=5),
@@ -37,13 +38,13 @@ def create_demo_window():
             Text(text="padding=(left, top, right, bottom) 分别设置", type="info", font_size=12),
             SizedBox(height=15),
             Container(
-                color="#F0F0F0",
-                border_color="#DCDFE6",
+                color=Color.from_hex("#F0F0F0"),
+                border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
                 border_radius=4,
                 child=Padding(
                     padding=(10, 20, 30, 40),
-                    child=Container(width=200, height=60, color="#67C23A", border_radius=4),
+                    child=Container(width=200, height=60, color=Color.from_hex("#67C23A"), border_radius=4),
                 ),
             ),
             SizedBox(height=5),
@@ -60,13 +61,13 @@ def create_demo_window():
                             Text(text="padding=5", font_size=12),
                             SizedBox(height=5),
                             Container(
-                                color="#F0F0F0",
-                                border_color="#DCDFE6",
+                                color=Color.from_hex("#F0F0F0"),
+                                border_color=Color.from_hex("#DCDFE6"),
                                 border_width=1,
                                 border_radius=4,
                                 child=Padding(
                                     padding=5,
-                                    child=Container(width=60, height=40, color="#409EFF", border_radius=4),
+                                    child=Container(width=60, height=40, color=Color.from_hex("#409EFF"), border_radius=4),
                                 ),
                             ),
                         ],
@@ -79,13 +80,13 @@ def create_demo_window():
                             Text(text="padding=15", font_size=12),
                             SizedBox(height=5),
                             Container(
-                                color="#F0F0F0",
-                                border_color="#DCDFE6",
+                                color=Color.from_hex("#F0F0F0"),
+                                border_color=Color.from_hex("#DCDFE6"),
                                 border_width=1,
                                 border_radius=4,
                                 child=Padding(
                                     padding=15,
-                                    child=Container(width=60, height=40, color="#67C23A", border_radius=4),
+                                    child=Container(width=60, height=40, color=Color.from_hex("#67C23A"), border_radius=4),
                                 ),
                             ),
                         ],
@@ -98,13 +99,13 @@ def create_demo_window():
                             Text(text="padding=25", font_size=12),
                             SizedBox(height=5),
                             Container(
-                                color="#F0F0F0",
-                                border_color="#DCDFE6",
+                                color=Color.from_hex("#F0F0F0"),
+                                border_color=Color.from_hex("#DCDFE6"),
                                 border_width=1,
                                 border_radius=4,
                                 child=Padding(
                                     padding=25,
-                                    child=Container(width=60, height=40, color="#E6A23C", border_radius=4),
+                                    child=Container(width=60, height=40, color=Color.from_hex("#E6A23C"), border_radius=4),
                                 ),
                             ),
                         ],
@@ -121,15 +122,15 @@ def create_demo_window():
             Padding(
                 padding=15,
                 child=Container(
-                    color="#F0F0F0",
-                    border_color="#DCDFE6",
+                    color=Color.from_hex("#F0F0F0"),
+                    border_color=Color.from_hex("#DCDFE6"),
                     border_width=1,
                     border_radius=4,
                     child=Padding(
                         padding=15,
                         child=Container(
-                            color="#E8F4FD",
-                            border_color="#409EFF",
+                            color=Color.from_hex("#E8F4FD"),
+                            border_color=Color.from_hex("#409EFF"),
                             border_width=1,
                             border_radius=4,
                             child=Padding(

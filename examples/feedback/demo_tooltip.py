@@ -7,6 +7,7 @@ Tooltip 文字提示组件完整功能演示
 
 from tiny_gui.ui import Window, Column, Row, Text, Tooltip, Button, SizedBox, Divider, ListView
 from tiny_gui.ui.enums import TooltipPosition
+from tiny_gui.core import Color
 
 
 def create_demo_window():
@@ -154,7 +155,7 @@ def create_demo_window():
                     Container(
                         width=80,
                         height=80,
-                        color="#409EFF",
+                        color=Color.from_hex("#409EFF"),
                         border_radius=8,
                         child=Center(
                             child=Tooltip(
@@ -168,7 +169,7 @@ def create_demo_window():
                     Container(
                         width=80,
                         height=80,
-                        color="#67C23A",
+                        color=Color.from_hex("#67C23A"),
                         border_radius=8,
                         child=Center(
                             child=Tooltip(
@@ -233,7 +234,7 @@ def Center(child=None):
 def ContainerDemo(children=None):
     from tiny_gui.ui import Container as C, Row as R
 
-    return C(padding=10, color="#F0F0F0", border_radius=4, child=R(children=children))
+    return C(padding=10, color=Color.from_hex("#F0F0F0"), border_radius=4, child=R(children=children))
 
 
 if __name__ == "__main__":

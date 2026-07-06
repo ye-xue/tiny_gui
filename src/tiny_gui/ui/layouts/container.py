@@ -2,7 +2,7 @@
 Container 布局组件
 """
 
-from typing import Optional, Tuple, Union
+from typing import List, Optional, Tuple, Union
 
 from ...core import Color, Rect
 from ...platform.rendering import IGraphicsContext
@@ -14,11 +14,11 @@ class LinearGradient:
     """线性渐变
 
     Args:
-        colors: 渐变颜色列表，如 ['red', 'blue'] 或 ['#FF0000', '#0000FF']
+        colors: 渐变颜色列表（Color 对象），如 [Color(255,0,0), Color(0,0,255)]
         horizontal: True 为水平渐变，False 为垂直渐变
     """
 
-    def __init__(self, colors: list = None, horizontal: bool = True):
+    def __init__(self, colors: Optional[List[Color]] = None, horizontal: bool = True):
         self.colors = colors or []
         self.horizontal = horizontal
 
@@ -27,16 +27,16 @@ class RadialGradient:
     """径向渐变
 
     Args:
-        center_color: 中心颜色
-        outer_color: 外围颜色
+        center_color: 中心颜色（Color 对象）
+        outer_color: 外围颜色（Color 对象）
         center_x_ratio: 中心 X 位置比例 (0~1)
         center_y_ratio: 中心 Y 位置比例 (0~1)
     """
 
     def __init__(
         self,
-        center_color: str = None,
-        outer_color: str = None,
+        center_color: Optional[Color] = None,
+        outer_color: Optional[Color] = None,
         center_x_ratio: float = 0.5,
         center_y_ratio: float = 0.5,
     ):
@@ -60,8 +60,8 @@ class Container(Component):
         height: int = None,
         padding: int = 0,
         margin: int = 0,
-        color: str = None,
-        border_color: str = None,
+        color: Optional[Color] = None,
+        border_color: Optional[Color] = None,
         border_width: int = 0,
         border_radius: int = 0,
         alignment: Union[ContainerAlignment, str, None] = None,
@@ -78,8 +78,8 @@ class Container(Component):
             height: 固定高度，为 None 时自适应。
             padding: 内边距。传入 int 表示四边均匀，传入 tuple (left,top,right,bottom) 分别指定。
             margin: 外边距。传入 int 表示四边均匀，传入 tuple (left,top,right,bottom) 分别指定。
-            color: 背景颜色。
-            border_color: 边框颜色。
+            color: 背景颜色（Color 对象）。
+            border_color: 边框颜色（Color 对象）。
             border_width: 边框宽度。
             border_radius: 边框圆角半径。
             alignment: 子组件对齐方式。
@@ -360,18 +360,6 @@ class Container(Component):
         self.width, self.height = constraints.constrain(container_width, container_height)
         return (self.width, self.height)
 
-    def _resolve_color(self, color) -> Color:
-        """将颜色值归一化为 Color 实例。
-
-        接受 Color / str / tuple，统一通过 Color.from_hex 处理：
-        - Color 输入直接返回（from_hex 对 Color 是 passthrough）
-        - str/tuple 输入解析为 Color（命中全局解析缓存）
-        这样渲染层始终拿到 Color 实例，消除 to_rgb/from_tuple 往返转换。
-        """
-        if isinstance(color, Color):
-            return color
-        return Color.from_hex(color)
-
     def render(self, context: IGraphicsContext):
         render_x = self.x + self.margin_left
         render_y = self.y + self.margin_top
@@ -385,36 +373,30 @@ class Container(Component):
             if isinstance(self._gradient, LinearGradient):
                 colors = self._gradient.colors
                 if len(colors) >= 2:
-                    start_color = self._resolve_color(colors[0])
-                    end_color = self._resolve_color(colors[-1])
                     context.draw_gradient_rect(
                         rect,
-                        start_color=start_color,
-                        end_color=end_color,
+                        start_color=colors[0],
+                        end_color=colors[-1],
                         horizontal=self._gradient.horizontal,
                         radius=self.border_radius,
                     )
             elif isinstance(self._gradient, RadialGradient):
                 if self._gradient.center_color and self._gradient.outer_color:
-                    center_color = self._resolve_color(self._gradient.center_color)
-                    outer_color = self._resolve_color(self._gradient.outer_color)
                     context.draw_radial_gradient(
                         rect,
-                        center_color=center_color,
-                        outer_color=outer_color,
+                        center_color=self._gradient.center_color,
+                        outer_color=self._gradient.outer_color,
                         center_x_ratio=self._gradient.center_x_ratio,
                         center_y_ratio=self._gradient.center_y_ratio,
                     )
         elif self.bg_color:
-            fill_color = self._resolve_color(self.bg_color)
-            context.draw_rectangle(rect, fill_color=fill_color, border_color=None, radius=self.border_radius)
+            context.draw_rectangle(rect, fill_color=self.bg_color, border_color=None, radius=self.border_radius)
 
         if self.border_width > 0 and self.border_color:
-            border_col = self._resolve_color(self.border_color)
             context.draw_rectangle(
                 rect,
                 fill_color=None,
-                border_color=border_col,
+                border_color=self.border_color,
                 border_width=self.border_width,
                 radius=self.border_radius,
             )

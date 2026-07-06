@@ -129,7 +129,7 @@ def create_demo_window():
                             Text(text="opacity=0.3", font_size=12),
                             SizedBox(height=5),
                             Spinner(
-                                child=Container(width=80, height=60, color="#409EFF", border_radius=4),
+                                child=Container(width=80, height=60, color=Color.from_hex("#409EFF"), border_radius=4),
                                 loading=True,
                                 overlay_opacity=0.3,
                             ),
@@ -143,7 +143,7 @@ def create_demo_window():
                             Text(text="opacity=0.5", font_size=12),
                             SizedBox(height=5),
                             Spinner(
-                                child=Container(width=80, height=60, color="#409EFF", border_radius=4),
+                                child=Container(width=80, height=60, color=Color.from_hex("#409EFF"), border_radius=4),
                                 loading=True,
                                 overlay_opacity=0.5,
                             ),
@@ -157,7 +157,7 @@ def create_demo_window():
                             Text(text="opacity=0.8", font_size=12),
                             SizedBox(height=5),
                             Spinner(
-                                child=Container(width=80, height=60, color="#409EFF", border_radius=4),
+                                child=Container(width=80, height=60, color=Color.from_hex("#409EFF"), border_radius=4),
                                 loading=True,
                                 overlay_opacity=0.8,
                             ),
@@ -316,7 +316,7 @@ def create_demo_window():
                             Text(text="加载中：", font_size=12),
                             SizedBox(height=8),
                             SimpleLoading(
-                                child=Container(width=80, height=60, color="#67C23A", border_radius=4),
+                                child=Container(width=80, height=60, color=Color.from_hex("#67C23A"), border_radius=4),
                                 loading=True,
                                 size=20,
                             ),
@@ -329,7 +329,7 @@ def create_demo_window():
                             Text(text="正常状态：", font_size=12),
                             SizedBox(height=8),
                             SimpleLoading(
-                                child=Container(width=80, height=60, color="#67C23A", border_radius=4),
+                                child=Container(width=80, height=60, color=Color.from_hex("#67C23A"), border_radius=4),
                                 loading=False,
                                 size=20,
                             ),
@@ -342,7 +342,7 @@ def create_demo_window():
                             Text(text="opacity=0.3：", font_size=12),
                             SizedBox(height=8),
                             SimpleLoading(
-                                child=Container(width=80, height=60, color="#67C23A", border_radius=4),
+                                child=Container(width=80, height=60, color=Color.from_hex("#67C23A"), border_radius=4),
                                 loading=True,
                                 overlay_opacity=0.3,
                                 size=20,

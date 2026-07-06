@@ -43,6 +43,7 @@ from tiny_gui.ui.enums import (
     TableSelectMode,
     TableColumnWidthMode,
 )
+from tiny_gui.core import Color
 
 
 def create_demo_window():
@@ -422,13 +423,6 @@ def create_demo_window():
     # 自定义渲染示例：返回一个带颜色的 Text 组件
     def custom_score_render(value, row_data, row_idx):
         """自定义渲染分数单元格"""
-        score = int(value) if value else 0
-        if score >= 90:
-            color = "#67C23A"
-        elif score < 60:
-            color = "#F56C6C"
-        else:
-            color = "#303133"
         return f"[{value}分]"  # 返回字符串，会被绘制为文本
 
     custom_columns = [
@@ -671,9 +665,9 @@ def create_demo_window():
             SizedBox(height=10),
             Container(
                 height=280,
-                color="#FFFFFF",
+                color=Color.from_hex("#FFFFFF"),
                 border_radius=8,
-                border_color="#DCDFE6",
+                border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
                 child=table1,
             ),
@@ -711,9 +705,9 @@ def create_demo_window():
             SizedBox(height=10),
             Container(
                 height=200,
-                color="#FFFFFF",
+                color=Color.from_hex("#FFFFFF"),
                 border_radius=8,
-                border_color="#DCDFE6",
+                border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
                 child=table2,
             ),
@@ -731,9 +725,9 @@ def create_demo_window():
             SizedBox(height=10),
             Container(
                 height=220,
-                color="#FFFFFF",
+                color=Color.from_hex("#FFFFFF"),
                 border_radius=8,
-                border_color="#DCDFE6",
+                border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
                 child=table3,
             ),
@@ -769,9 +763,9 @@ def create_demo_window():
             SizedBox(height=10),
             Container(
                 height=180,
-                color="#FFFFFF",
+                color=Color.from_hex("#FFFFFF"),
                 border_radius=8,
-                border_color="#DCDFE6",
+                border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
                 child=table4,
             ),
@@ -795,9 +789,9 @@ def create_demo_window():
             SizedBox(height=10),
             Container(
                 height=260,
-                color="#FFFFFF",
+                color=Color.from_hex("#FFFFFF"),
                 border_radius=8,
-                border_color="#DCDFE6",
+                border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
                 child=table5,
             ),
@@ -815,9 +809,9 @@ def create_demo_window():
             SizedBox(height=10),
             Container(
                 height=240,
-                color="#FFFFFF",
+                color=Color.from_hex("#FFFFFF"),
                 border_radius=8,
-                border_color="#DCDFE6",
+                border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
                 child=table6,
             ),
@@ -831,9 +825,9 @@ def create_demo_window():
             SizedBox(height=10),
             Container(
                 height=240,
-                color="#FFFFFF",
+                color=Color.from_hex("#FFFFFF"),
                 border_radius=8,
-                border_color="#DCDFE6",
+                border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
                 child=table8,
             ),
@@ -889,9 +883,9 @@ def create_demo_window():
             SizedBox(height=10),
             Container(
                 height=300,
-                color="#FFFFFF",
+                color=Color.from_hex("#FFFFFF"),
                 border_radius=8,
-                border_color="#DCDFE6",
+                border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
                 child=table7,
             ),
@@ -911,9 +905,9 @@ def create_demo_window():
             SizedBox(height=10),
             Container(
                 height=220,
-                color="#FFFFFF",
+                color=Color.from_hex("#FFFFFF"),
                 border_radius=8,
-                border_color="#DCDFE6",
+                border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
                 child=table9,
             ),
@@ -937,9 +931,9 @@ def create_demo_window():
             SizedBox(height=10),
             Container(
                 height=200,
-                color="#FFFFFF",
+                color=Color.from_hex("#FFFFFF"),
                 border_radius=8,
-                border_color="#DCDFE6",
+                border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
                 child=table10,
             ),
@@ -963,9 +957,9 @@ def create_demo_window():
             SizedBox(height=10),
             Container(
                 height=220,
-                color="#FFFFFF",
+                color=Color.from_hex("#FFFFFF"),
                 border_radius=8,
-                border_color="#DCDFE6",
+                border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
                 child=table11,
             ),

@@ -9,6 +9,7 @@ Center 居中布局示例
 3. Center 嵌套 Center
 """
 
+from tiny_gui.core import Color
 from tiny_gui.ui import Window, Column, Row, Text, Button, SizedBox, Container, Center, ListView
 
 
@@ -26,12 +27,12 @@ def create_demo_window():
             Container(
                 width=600,
                 height=120,
-                color="#F0F0F0",
+                color=Color.from_hex("#F0F0F0"),
                 border_radius=8,
-                border_color="#DCDFE6",
+                border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
                 child=Center(
-                    child=Container(width=200, height=60, color="#409EFF", border_radius=8),
+                    child=Container(width=200, height=60, color=Color.from_hex("#409EFF"), border_radius=8),
                 ),
             ),
             SizedBox(height=10),
@@ -44,9 +45,9 @@ def create_demo_window():
             Container(
                 width=600,
                 height=80,
-                color="#F0F0F0",
+                color=Color.from_hex("#F0F0F0"),
                 border_radius=8,
-                border_color="#DCDFE6",
+                border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
                 child=Center(
                     child=Button(text="居中按钮", type="primary"),
@@ -58,9 +59,9 @@ def create_demo_window():
             Container(
                 width=600,
                 height=80,
-                color="#F0F0F0",
+                color=Color.from_hex("#F0F0F0"),
                 border_radius=8,
-                border_color="#DCDFE6",
+                border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
                 child=Center(
                     child=Text(text="这段文字在容器中水平和垂直居中", font_size=16),
@@ -72,9 +73,9 @@ def create_demo_window():
             Container(
                 width=600,
                 height=150,
-                color="#F0F0F0",
+                color=Color.from_hex("#F0F0F0"),
                 border_radius=8,
-                border_color="#DCDFE6",
+                border_color=Color.from_hex("#DCDFE6"),
                 border_width=1,
                 child=Center(
                     child=Column(
@@ -99,17 +100,17 @@ def create_demo_window():
             SizedBox(height=15),
             Container(
                 padding=10,
-                color="#F0F0F0",
+                color=Color.from_hex("#F0F0F0"),
                 border_radius=4,
                 child=Row(
                     children=[
-                        Container(width=80, height=60, color="#409EFF", border_radius=4),
+                        Container(width=80, height=60, color=Color.from_hex("#409EFF"), border_radius=4),
                         SizedBox(width=10),
                         Center(
-                            child=Container(width=100, height=40, color="#67C23A", border_radius=4),
+                            child=Container(width=100, height=40, color=Color.from_hex("#67C23A"), border_radius=4),
                         ),
                         SizedBox(width=10),
-                        Container(width=80, height=60, color="#E6A23C", border_radius=4),
+                        Container(width=80, height=60, color=Color.from_hex("#E6A23C"), border_radius=4),
                     ],
                 ),
             ),

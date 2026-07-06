@@ -6,6 +6,7 @@ SizedBox 固定尺寸容器组件完整功能演示
 """
 
 from tiny_gui.ui import Window, Column, Row, Text, SizedBox, Button, Container, Divider, ListView
+from tiny_gui.core import Color
 
 
 def create_demo_window():
@@ -21,11 +22,11 @@ def create_demo_window():
             SizedBox(height=15),
             Row(
                 children=[
-                    Container(color="#409EFF", border_radius=4, child=SizedBox(width=60, height=60)),
+                    Container(color=Color.from_hex("#409EFF"), border_radius=4, child=SizedBox(width=60, height=60)),
                     SizedBox(width=15),
-                    Container(color="#67C23A", border_radius=4, child=SizedBox(width=80, height=50)),
+                    Container(color=Color.from_hex("#67C23A"), border_radius=4, child=SizedBox(width=80, height=50)),
                     SizedBox(width=15),
-                    Container(color="#E6A23C", border_radius=4, child=SizedBox(width=100, height=40)),
+                    Container(color=Color.from_hex("#E6A23C"), border_radius=4, child=SizedBox(width=100, height=40)),
                 ]
             ),
             SizedBox(height=30),
@@ -35,11 +36,11 @@ def create_demo_window():
             SizedBox(height=15),
             Row(
                 children=[
-                    Container(width=50, height=50, color="#409EFF", border_radius=4),
+                    Container(width=50, height=50, color=Color.from_hex("#409EFF"), border_radius=4),
                     SizedBox(width=30),
-                    Container(width=50, height=50, color="#67C23A", border_radius=4),
+                    Container(width=50, height=50, color=Color.from_hex("#67C23A"), border_radius=4),
                     SizedBox(width=30),
-                    Container(width=50, height=50, color="#E6A23C", border_radius=4),
+                    Container(width=50, height=50, color=Color.from_hex("#E6A23C"), border_radius=4),
                 ]
             ),
             SizedBox(height=5),
@@ -47,11 +48,11 @@ def create_demo_window():
             SizedBox(height=15),
             Column(
                 children=[
-                    Container(width=200, height=40, color="#409EFF", border_radius=4),
+                    Container(width=200, height=40, color=Color.from_hex("#409EFF"), border_radius=4),
                     SizedBox(height=20),
-                    Container(width=200, height=40, color="#67C23A", border_radius=4),
+                    Container(width=200, height=40, color=Color.from_hex("#67C23A"), border_radius=4),
                     SizedBox(height=20),
-                    Container(width=200, height=40, color="#E6A23C", border_radius=4),
+                    Container(width=200, height=40, color=Color.from_hex("#E6A23C"), border_radius=4),
                 ],
                 spacing=0,
             ),
@@ -67,19 +68,19 @@ def create_demo_window():
                     SizedBox(
                         width=120,
                         height=80,
-                        child=Container(color="#409EFF", border_radius=4, child=CenterText("120x80")),
+                        child=Container(color=Color.from_hex("#409EFF"), border_radius=4, child=CenterText("120x80")),
                     ),
                     SizedBox(width=15),
                     SizedBox(
                         width=80,
                         height=80,
-                        child=Container(color="#67C23A", border_radius=4, child=CenterText("80x80")),
+                        child=Container(color=Color.from_hex("#67C23A"), border_radius=4, child=CenterText("80x80")),
                     ),
                     SizedBox(width=15),
                     SizedBox(
                         width=100,
                         height=100,
-                        child=Container(color="#E6A23C", border_radius=4, child=CenterText("100x100")),
+                        child=Container(color=Color.from_hex("#E6A23C"), border_radius=4, child=CenterText("100x100")),
                     ),
                 ]
             ),
@@ -120,14 +121,14 @@ def create_demo_window():
                     SizedBox(height=8),
                     SizedBox(
                         width=300,
-                        child=Container(height=40, color="#409EFF", border_radius=4),
+                        child=Container(height=40, color=Color.from_hex("#409EFF"), border_radius=4),
                     ),
                     SizedBox(height=15),
                     Text(text="仅固定高度：SizedBox(height=60)"),
                     SizedBox(height=8),
                     SizedBox(
                         height=60,
-                        child=Container(width=200, color="#67C23A", border_radius=4),
+                        child=Container(width=200, color=Color.from_hex("#67C23A"), border_radius=4),
                     ),
                 ],
                 spacing=5,

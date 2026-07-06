@@ -86,7 +86,7 @@ def test_console_write_with_type():
 
 def test_console_write_color():
     c = Console()
-    c.write("colored", color="#FF0000")
+    c.write("colored", color=Color.from_hex("#FF0000"))
     assert len(c.lines) == 1
 
 

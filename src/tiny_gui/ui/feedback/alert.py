@@ -5,6 +5,7 @@ Alert 警告横幅组件
 
 from typing import Callable, Optional, Tuple, Union
 
+from ...core import Color
 from ...theme import DesignTokens
 from ...theme.tokens import ColorTokens
 from ..core import BoxConstraints, Component
@@ -138,11 +139,11 @@ class Alert(Component):
         self.request_layout()
 
     @property
-    def color(self) -> Optional[str]:
+    def color(self) -> Optional[Color]:
         return self._color
 
     @color.setter
-    def color(self, value: Optional[str]):
+    def color(self, value: Optional[Color]):
         self._color = value
         self.request_repaint()
 
@@ -155,7 +156,7 @@ class Alert(Component):
         show_icon: bool = True,
         center: bool = False,
         on_close: Callable = None,
-        color: str = None,
+        color: Optional[Color] = None,
         **kwargs,
     ):
         """
@@ -167,7 +168,7 @@ class Alert(Component):
             show_icon: 是否显示图标
             center: 是否居中显示
             on_close: 关闭回调，None 表示无回调
-            color: 自定义图标/标题颜色，None 使用 type 默认颜色
+            color: 自定义图标/标题颜色（Color 对象），None 使用 type 默认颜色
         """
         self._root = None
         self._type = self.convert_enum(type, ComponentType)
@@ -192,7 +193,7 @@ class Alert(Component):
         return colors
 
     @property
-    def effective_color(self) -> str:
+    def effective_color(self) -> Color:
         if self._color is not None:
             return self._color
         colors = self._TYPE_COLOR_MAP.get(self._type, self._TYPE_COLOR_MAP[ComponentType.DEFAULT])

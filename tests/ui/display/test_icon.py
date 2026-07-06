@@ -25,13 +25,13 @@ class TestIcon:
         assert i.view_box_size == 24.0
 
     def test_text_icon(self):
-        i = Icon(text="🏠", size=32, color="#1890ff")
+        i = Icon(text="🏠", size=32, color=Color.from_hex("#1890ff"))
         assert i.text == "🏠"
         assert i.paths == []
         assert i.icon_size == 32
 
     def test_svg_shortcut_creates_svg_widget(self):
-        i = Icon(svg=_svg("M12 2L2 22h20L12 2z"), size=20, color="#666")
+        i = Icon(svg=_svg("M12 2L2 22h20L12 2z"), size=20, color=Color.from_hex("#666"))
         assert i.text == ""
         assert len(i.paths) == 1
         assert i.paths[0] == "M12 2L2 22h20L12 2z"
@@ -42,7 +42,7 @@ class TestIcon:
 
     def test_svg_multi_path(self):
         svg = '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z"/><path d="M12 6a1 1 0 0 0-1 1v6a1 1 0 0 0 2 0V7a1 1 0 0 0-1-1z"/></svg>'
-        i = Icon(svg=svg, size=24, color="#1890ff")
+        i = Icon(svg=svg, size=24, color=Color.from_hex("#1890ff"))
         assert len(i.paths) == 2
 
     def test_svg_view_box(self):
@@ -94,7 +94,7 @@ class TestIcon:
 
     def test_svg_widget_child(self):
         """测试通过子组件方式使用 Svg"""
-        svg_widget = Svg(svg=_svg("M12 2L2 22h20L12 2z"), color="#666")
+        svg_widget = Svg(svg=_svg("M12 2L2 22h20L12 2z"), color=Color.from_hex("#666"))
         i = Icon(size=24)
         i.add_child(svg_widget)
         w = i._get_svg_widget()
@@ -167,21 +167,21 @@ class TestIconCacheId:
         assert Color.from_hex("#1890ff") in cid
 
     def test_cache_id_different_size_different(self):
-        i1 = Icon(svg=_svg("M12 2z"), size=16, color="#333")
-        i2 = Icon(svg=_svg("M12 2z"), size=24, color="#333")
+        i1 = Icon(svg=_svg("M12 2z"), size=16, color=Color.from_hex("#333"))
+        i2 = Icon(svg=_svg("M12 2z"), size=24, color=Color.from_hex("#333"))
         assert i1._cache_id() != i2._cache_id()
 
     def test_cache_id_different_color_different(self):
-        i1 = Icon(svg=_svg("M12 2z"), size=16, color="#333")
-        i2 = Icon(svg=_svg("M12 2z"), size=16, color="#666")
+        i1 = Icon(svg=_svg("M12 2z"), size=16, color=Color.from_hex("#333"))
+        i2 = Icon(svg=_svg("M12 2z"), size=16, color=Color.from_hex("#666"))
         assert i1._cache_id() != i2._cache_id()
 
     def test_cache_id_different_svg_different(self):
-        i1 = Icon(svg=_svg("M12 2z"), size=16, color="#333")
-        i2 = Icon(svg=_svg("M0 0L10 10z"), size=16, color="#333")
+        i1 = Icon(svg=_svg("M12 2z"), size=16, color=Color.from_hex("#333"))
+        i2 = Icon(svg=_svg("M0 0L10 10z"), size=16, color=Color.from_hex("#333"))
         assert i1._cache_id() != i2._cache_id()
 
     def test_cache_id_same_params_same(self):
-        i1 = Icon(svg=_svg("M12 2z"), size=16, color="#333")
-        i2 = Icon(svg=_svg("M12 2z"), size=16, color="#333")
+        i1 = Icon(svg=_svg("M12 2z"), size=16, color=Color.from_hex("#333"))
+        i2 = Icon(svg=_svg("M12 2z"), size=16, color=Color.from_hex("#333"))
         assert i1._cache_id() == i2._cache_id()

@@ -8,6 +8,7 @@ Image 图片组件完整功能演示
 import struct
 from tiny_gui.ui import Window, Column, Row, Text, Image, SizedBox, Divider, ListView, Container
 from tiny_gui.ui.enums import ImageFit
+from tiny_gui.core import Color
 
 
 def create_demo_window():
@@ -26,9 +27,9 @@ def create_demo_window():
                     Container(
                         width=150,
                         height=150,
-                        color="#F0F0F0",
+                        color=Color.from_hex("#F0F0F0"),
                         border_radius=8,
-                        border_color="#DCDFE6",
+                        border_color=Color.from_hex("#DCDFE6"),
                         border_width=1,
                         child=Center(child=Text(text="图片占位\n150x150", type="info", font_size=12)),
                     ),
@@ -36,9 +37,9 @@ def create_demo_window():
                     Container(
                         width=200,
                         height=150,
-                        color="#F0F0F0",
+                        color=Color.from_hex("#F0F0F0"),
                         border_radius=8,
-                        border_color="#DCDFE6",
+                        border_color=Color.from_hex("#DCDFE6"),
                         border_width=1,
                         child=Center(child=Text(text="图片占位\n200x150", type="info", font_size=12)),
                     ),
@@ -54,9 +55,9 @@ def create_demo_window():
                     Container(
                         width=150,
                         height=150,
-                        color="#F0F0F0",
+                        color=Color.from_hex("#F0F0F0"),
                         border_radius=8,
-                        border_color="#DCDFE6",
+                        border_color=Color.from_hex("#DCDFE6"),
                         border_width=1,
                         child=Center(child=Text(text="fill 模式", type="info", font_size=12)),
                     ),
@@ -64,9 +65,9 @@ def create_demo_window():
                     Container(
                         width=150,
                         height=150,
-                        color="#F0F0F0",
+                        color=Color.from_hex("#F0F0F0"),
                         border_radius=8,
-                        border_color="#DCDFE6",
+                        border_color=Color.from_hex("#DCDFE6"),
                         border_width=1,
                         child=Center(child=Text(text="contain 模式", type="info", font_size=12)),
                     ),
@@ -74,9 +75,9 @@ def create_demo_window():
                     Container(
                         width=150,
                         height=150,
-                        color="#F0F0F0",
+                        color=Color.from_hex("#F0F0F0"),
                         border_radius=8,
-                        border_color="#DCDFE6",
+                        border_color=Color.from_hex("#DCDFE6"),
                         border_width=1,
                         child=Center(child=Text(text="cover 模式", type="info", font_size=12)),
                     ),
@@ -94,9 +95,9 @@ def create_demo_window():
                     Container(
                         width=150,
                         height=150,
-                        color="#F0F0F0",
+                        color=Color.from_hex("#F0F0F0"),
                         border_radius=75,
-                        border_color="#DCDFE6",
+                        border_color=Color.from_hex("#DCDFE6"),
                         border_width=1,
                         child=Center(child=Text(text="圆形\nradius=75", type="info", font_size=12)),
                     ),
@@ -104,9 +105,9 @@ def create_demo_window():
                     Container(
                         width=150,
                         height=150,
-                        color="#F0F0F0",
+                        color=Color.from_hex("#F0F0F0"),
                         border_radius=16,
-                        border_color="#DCDFE6",
+                        border_color=Color.from_hex("#DCDFE6"),
                         border_width=1,
                         child=Center(child=Text(text="圆角\nradius=16", type="info", font_size=12)),
                     ),
@@ -114,9 +115,9 @@ def create_demo_window():
                     Container(
                         width=150,
                         height=150,
-                        color="#F0F0F0",
+                        color=Color.from_hex("#F0F0F0"),
                         border_radius=4,
-                        border_color="#DCDFE6",
+                        border_color=Color.from_hex("#DCDFE6"),
                         border_width=1,
                         child=Center(child=Text(text="小圆角\nradius=4", type="info", font_size=12)),
                     ),
@@ -132,9 +133,9 @@ def create_demo_window():
                     Container(
                         width=120,
                         height=120,
-                        color="#F0F0F0",
+                        color=Color.from_hex("#F0F0F0"),
                         border_radius=8,
-                        border_color="#DCDFE6",
+                        border_color=Color.from_hex("#DCDFE6"),
                         border_width=1,
                         child=Center(child=Text(text="opacity=1.0", type="info", font_size=12)),
                     ),
@@ -142,9 +143,9 @@ def create_demo_window():
                     Container(
                         width=120,
                         height=120,
-                        color="#F0F0F0",
+                        color=Color.from_hex("#F0F0F0"),
                         border_radius=8,
-                        border_color="#DCDFE6",
+                        border_color=Color.from_hex("#DCDFE6"),
                         border_width=1,
                         child=Center(child=Text(text="opacity=0.7", type="info", font_size=12)),
                     ),
@@ -152,9 +153,9 @@ def create_demo_window():
                     Container(
                         width=120,
                         height=120,
-                        color="#F0F0F0",
+                        color=Color.from_hex("#F0F0F0"),
                         border_radius=8,
-                        border_color="#DCDFE6",
+                        border_color=Color.from_hex("#DCDFE6"),
                         border_width=1,
                         child=Center(child=Text(text="opacity=0.4", type="info", font_size=12)),
                     ),

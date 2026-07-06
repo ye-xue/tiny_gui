@@ -6,6 +6,7 @@ Modal 模态遮罩组件完整功能演示
 """
 
 from tiny_gui.ui import Window, Column, Row, Text, Modal, Button, SizedBox, Divider, ListView, Container
+from tiny_gui.core import Color
 
 
 def create_demo_window():
@@ -13,7 +14,7 @@ def create_demo_window():
         child=Container(
             width=300,
             height=200,
-            color="#ffffff",
+            color=Color.from_hex("#ffffff"),
             border_radius=8,
             child=Column(
                 children=[
@@ -35,7 +36,7 @@ def create_demo_window():
         child=Container(
             width=300,
             height=150,
-            color="#ffffff",
+            color=Color.from_hex("#ffffff"),
             border_radius=8,
             child=Column(
                 children=[
@@ -57,7 +58,7 @@ def create_demo_window():
         child=Container(
             width=300,
             height=150,
-            color="#ffffff",
+            color=Color.from_hex("#ffffff"),
             border_radius=8,
             child=Column(
                 children=[

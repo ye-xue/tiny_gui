@@ -261,7 +261,7 @@ class Console(Component):
         Args:
             text: 文字内容
             type: 组件类型（对应预设颜色）
-            color: 十六进制颜色值（如 '#FF0000'），优先级高于 type
+            color: 颜色值（Color 对象），优先级高于 type
             bold: 是否粗体
             font_size: 字体大小，None 使用默认值
         """

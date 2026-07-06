@@ -11,6 +11,7 @@ Stack + Positioned 堆叠布局示例
 """
 
 from tiny_gui.ui import Window, Column, Row, Text, Button, SizedBox, Stack, Positioned, Container, Divider, ListView
+from tiny_gui.core import Color
 from tiny_gui.ui.enums import StackFit
 
 
@@ -25,9 +26,9 @@ def create_demo_window():
             SizedBox(height=10),
             Stack(
                 children=[
-                    Container(width=200, height=200, color="#409EFF", border_radius=8),
-                    Container(width=150, height=150, color="#67C23A", border_radius=8),
-                    Container(width=100, height=100, color="#E6A23C", border_radius=8),
+                    Container(width=200, height=200, color=Color.from_hex("#409EFF"), border_radius=8),
+                    Container(width=150, height=150, color=Color.from_hex("#67C23A"), border_radius=8),
+                    Container(width=100, height=100, color=Color.from_hex("#E6A23C"), border_radius=8),
                 ],
                 alignment="center",
             ),
@@ -39,25 +40,25 @@ def create_demo_window():
             Stack(
                 children=[
                     Container(
-                        width=300, height=200, color="#F0F0F0", border_radius=8, border_color="#DCDFE6", border_width=1
+                        width=300, height=200, color=Color.from_hex("#F0F0F0"), border_radius=8, border_color=Color.from_hex("#DCDFE6"), border_width=1
                     ),
                     Positioned(
-                        child=Container(width=60, height=60, color="#409EFF", border_radius=4),
+                        child=Container(width=60, height=60, color=Color.from_hex("#409EFF"), border_radius=4),
                         top=10,
                         left=10,
                     ),
                     Positioned(
-                        child=Container(width=60, height=60, color="#67C23A", border_radius=4),
+                        child=Container(width=60, height=60, color=Color.from_hex("#67C23A"), border_radius=4),
                         top=10,
                         right=10,
                     ),
                     Positioned(
-                        child=Container(width=60, height=60, color="#E6A23C", border_radius=4),
+                        child=Container(width=60, height=60, color=Color.from_hex("#E6A23C"), border_radius=4),
                         bottom=10,
                         left=10,
                     ),
                     Positioned(
-                        child=Container(width=60, height=60, color="#F56C6C", border_radius=4),
+                        child=Container(width=60, height=60, color=Color.from_hex("#F56C6C"), border_radius=4),
                         bottom=10,
                         right=10,
                     ),
@@ -65,7 +66,7 @@ def create_demo_window():
                         child=Container(
                             width=80,
                             height=40,
-                            color="#909399",
+                            color=Color.from_hex("#909399"),
                             border_radius=4,
                             child=Text(text="居中", font_size=14, type="primary"),
                         ),
@@ -125,7 +126,7 @@ def create_demo_window():
                 children=[
                     Button(text="消息", type="primary"),
                     Positioned(
-                        child=Container(width=16, height=16, color="#F56C6C", border_radius=8),
+                        child=Container(width=16, height=16, color=Color.from_hex("#F56C6C"), border_radius=8),
                         top=-4,
                         right=-4,
                     ),
@@ -141,7 +142,7 @@ def create_demo_window():
                     Positioned(
                         child=Container(
                             padding=8,
-                            color="#303133",
+                            color=Color.from_hex("#303133"),
                             border_radius=4,
                             child=Text(text="Tooltip 提示文字", font_size=12, type="primary"),
                         ),
@@ -166,13 +167,13 @@ def create_demo_window():
                             Container(
                                 width=200,
                                 height=120,
-                                color="#F0F0F0",
+                                color=Color.from_hex("#F0F0F0"),
                                 border_radius=4,
-                                border_color="#DCDFE6",
+                                border_color=Color.from_hex("#DCDFE6"),
                                 border_width=1,
                                 child=Stack(
                                     children=[
-                                        Container(width=60, height=40, color="#409EFF", border_radius=4),
+                                        Container(width=60, height=40, color=Color.from_hex("#409EFF"), border_radius=4),
                                     ],
                                     fit=StackFit.LOOSE,
                                     alignment="center",
@@ -191,13 +192,13 @@ def create_demo_window():
                             Container(
                                 width=200,
                                 height=120,
-                                color="#F0F0F0",
+                                color=Color.from_hex("#F0F0F0"),
                                 border_radius=4,
-                                border_color="#DCDFE6",
+                                border_color=Color.from_hex("#DCDFE6"),
                                 border_width=1,
                                 child=Stack(
                                     children=[
-                                        Container(color="#67C23A", border_radius=4),
+                                        Container(color=Color.from_hex("#67C23A"), border_radius=4),
                                     ],
                                     fit=StackFit.EXPAND,
                                     alignment="center",
@@ -225,14 +226,14 @@ def create_demo_window():
                             Container(
                                 width=150,
                                 height=80,
-                                color="#F0F0F0",
+                                color=Color.from_hex("#F0F0F0"),
                                 border_radius=4,
-                                border_color="#DCDFE6",
+                                border_color=Color.from_hex("#DCDFE6"),
                                 border_width=1,
                                 child=Stack(
                                     children=[
                                         Positioned(
-                                            child=Container(width=80, height=80, color="#409EFF", border_radius=4),
+                                            child=Container(width=80, height=80, color=Color.from_hex("#409EFF"), border_radius=4),
                                             top=0,
                                             left=100,
                                         ),
@@ -253,14 +254,14 @@ def create_demo_window():
                             Container(
                                 width=150,
                                 height=80,
-                                color="#F0F0F0",
+                                color=Color.from_hex("#F0F0F0"),
                                 border_radius=4,
-                                border_color="#DCDFE6",
+                                border_color=Color.from_hex("#DCDFE6"),
                                 border_width=1,
                                 child=Stack(
                                     children=[
                                         Positioned(
-                                            child=Container(width=80, height=80, color="#67C23A", border_radius=4),
+                                            child=Container(width=80, height=80, color=Color.from_hex("#67C23A"), border_radius=4),
                                             top=0,
                                             left=100,
                                         ),
@@ -284,11 +285,11 @@ def create_demo_window():
             Stack(
                 children=[
                     Container(
-                        width=300, height=150, color="#F0F0F0", border_radius=8, border_color="#DCDFE6", border_width=1
+                        width=300, height=150, color=Color.from_hex("#F0F0F0"), border_radius=8, border_color=Color.from_hex("#DCDFE6"), border_width=1
                     ),
                     Positioned(
                         child=Container(
-                            color="#409EFF",
+                            color=Color.from_hex("#409EFF"),
                             border_radius=4,
                             child=Text(text="w=100 h=40", font_size=11, type="primary"),
                         ),
@@ -299,7 +300,7 @@ def create_demo_window():
                     ),
                     Positioned(
                         child=Container(
-                            color="#67C23A",
+                            color=Color.from_hex("#67C23A"),
                             border_radius=4,
                             child=Text(text="w=150 h=50", font_size=11, type="primary"),
                         ),
@@ -310,7 +311,7 @@ def create_demo_window():
                     ),
                     Positioned(
                         child=Container(
-                            color="#E6A23C", border_radius=4, child=Text(text="w=80 h=30", font_size=11, type="primary")
+                            color=Color.from_hex("#E6A23C"), border_radius=4, child=Text(text="w=80 h=30", font_size=11, type="primary")
                         ),
                         bottom=10,
                         right=10,
@@ -335,8 +336,8 @@ def create_demo_window():
 def _make_alignment_demo(alignment: str):
     return Stack(
         children=[
-            Container(width=120, height=80, color="#ECF5FF", border_color="#DCDFE6", border_width=1, border_radius=4),
-            Container(width=30, height=20, color="#409EFF", border_radius=2),
+            Container(width=120, height=80, color=Color.from_hex("#ECF5FF"), border_color=Color.from_hex("#DCDFE6"), border_width=1, border_radius=4),
+            Container(width=30, height=20, color=Color.from_hex("#409EFF"), border_radius=2),
         ],
         alignment=alignment,
     )

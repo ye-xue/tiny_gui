@@ -6,6 +6,7 @@ Spacer 弹性间距组件完整功能演示
 """
 
 from tiny_gui.ui import Window, Column, Row, Text, Spacer, Container, Button, SizedBox, Divider, ListView
+from tiny_gui.core import Color
 
 
 def create_demo_window():
@@ -21,13 +22,13 @@ def create_demo_window():
             SizedBox(height=15),
             Container(
                 padding=10,
-                color="#F0F0F0",
+                color=Color.from_hex("#F0F0F0"),
                 border_radius=4,
                 child=Row(
                     children=[
-                        Container(width=60, height=40, color="#409EFF", border_radius=4),
+                        Container(width=60, height=40, color=Color.from_hex("#409EFF"), border_radius=4),
                         Spacer(),
-                        Container(width=80, height=40, color="#67C23A", border_radius=4),
+                        Container(width=80, height=40, color=Color.from_hex("#67C23A"), border_radius=4),
                     ],
                 ),
             ),
@@ -40,15 +41,15 @@ def create_demo_window():
             SizedBox(height=15),
             Container(
                 padding=10,
-                color="#F0F0F0",
+                color=Color.from_hex("#F0F0F0"),
                 border_radius=4,
                 child=Row(
                     children=[
-                        Container(width=50, height=40, color="#409EFF", border_radius=4),
+                        Container(width=50, height=40, color=Color.from_hex("#409EFF"), border_radius=4),
                         Spacer(flex=1),
-                        Container(width=50, height=40, color="#67C23A", border_radius=4),
+                        Container(width=50, height=40, color=Color.from_hex("#67C23A"), border_radius=4),
                         Spacer(flex=2),
-                        Container(width=50, height=40, color="#E6A23C", border_radius=4),
+                        Container(width=50, height=40, color=Color.from_hex("#E6A23C"), border_radius=4),
                     ],
                 ),
             ),
@@ -62,15 +63,15 @@ def create_demo_window():
             Container(
                 height=200,
                 padding=10,
-                color="#F0F0F0",
+                color=Color.from_hex("#F0F0F0"),
                 border_radius=4,
                 child=Column(
                     children=[
-                        Container(height=40, color="#409EFF", border_radius=4),
+                        Container(height=40, color=Color.from_hex("#409EFF"), border_radius=4),
                         Spacer(),
-                        Container(height=40, color="#67C23A", border_radius=4),
+                        Container(height=40, color=Color.from_hex("#67C23A"), border_radius=4),
                         Spacer(flex=2),
-                        Container(height=40, color="#E6A23C", border_radius=4),
+                        Container(height=40, color=Color.from_hex("#E6A23C"), border_radius=4),
                     ],
                     main_axis_size="max",
                 ),
@@ -84,17 +85,17 @@ def create_demo_window():
             SizedBox(height=15),
             Container(
                 padding=10,
-                color="#F0F0F0",
+                color=Color.from_hex("#F0F0F0"),
                 border_radius=4,
                 child=Row(
                     children=[
-                        Container(width=40, height=40, color="#409EFF", border_radius=4),
+                        Container(width=40, height=40, color=Color.from_hex("#409EFF"), border_radius=4),
                         SizedBox(width=10),
-                        Container(width=40, height=40, color="#409EFF", border_radius=4),
+                        Container(width=40, height=40, color=Color.from_hex("#409EFF"), border_radius=4),
                         Spacer(),
-                        Container(width=60, height=40, color="#F56C6C", border_radius=4),
+                        Container(width=60, height=40, color=Color.from_hex("#F56C6C"), border_radius=4),
                         SizedBox(width=10),
-                        Container(width=60, height=40, color="#67C23A", border_radius=4),
+                        Container(width=60, height=40, color=Color.from_hex("#67C23A"), border_radius=4),
                     ],
                 ),
             ),
@@ -108,15 +109,15 @@ def create_demo_window():
             SizedBox(height=15),
             Container(
                 padding=10,
-                color="#F0F0F0",
+                color=Color.from_hex("#F0F0F0"),
                 border_radius=4,
                 child=Row(
                     children=[
-                        Container(width=50, height=40, color="#409EFF", border_radius=4),
+                        Container(width=50, height=40, color=Color.from_hex("#409EFF"), border_radius=4),
                         Spacer(min_size=30),
-                        Container(width=50, height=40, color="#67C23A", border_radius=4),
+                        Container(width=50, height=40, color=Color.from_hex("#67C23A"), border_radius=4),
                         Spacer(min_size=30),
-                        Container(width=50, height=40, color="#E6A23C", border_radius=4),
+                        Container(width=50, height=40, color=Color.from_hex("#E6A23C"), border_radius=4),
                     ],
                 ),
             ),
