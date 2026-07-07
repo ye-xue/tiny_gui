@@ -1985,9 +1985,10 @@ class WindowsWindowManager(IWindowManager):
         ✅ 新架构：平台层提供消息泵和唤醒函数，主循环在核心层
 
         Returns:
-            tuple: (message_pump, wake_func)
+            tuple: (message_pump, wake_func, drain_func)
                    - message_pump: 消息泵函数，返回 bool 表示是否继续运行
                    - wake_func: 唤醒函数，用于唤醒阻塞的 GetMessageW
+                   - drain_func: 非阻塞排空函数，使用 PeekMessageW 批量获取消息
         """
 
         # ✅ 创建一个隐藏的窗口用于接收唤醒消息
@@ -2086,7 +2087,32 @@ class WindowsWindowManager(IWindowManager):
 
             return True
 
-        return message_pump, wake_func
+        def drain_func() -> bool:
+            """
+            非阻塞排空函数 - 使用 PeekMessageW 批量获取并分发所有待处理消息
+
+            ✅ 用于事件循环 inner loop：在 UI 回调批次之间快速排空平台消息，
+            避免 wake_func + GetMessageW 的两次内核切换开销。
+
+            Returns:
+                是否处理了任何消息
+            """
+            if wake_hwnd is None:
+                create_wake_window()
+
+            msg = wintypes.MSG()
+            processed = 0
+            # PM_REMOVE = 1：取出并移除消息
+            while user32.PeekMessageW(byref(msg), None, 0, 0, 1):
+                if msg.message == WM_WAKEUP:
+                    # 忽略唤醒消息（已无阻塞的 GetMessageW 需要唤醒）
+                    continue
+                user32.TranslateMessage(byref(msg))
+                user32.DispatchMessageW(byref(msg))
+                processed += 1
+            return processed > 0
+
+        return message_pump, wake_func, drain_func
 
     def post_quit_message(self, code: int = 0):
         """发送退出消息"""

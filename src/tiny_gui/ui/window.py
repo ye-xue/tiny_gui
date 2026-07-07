@@ -157,6 +157,10 @@ class Window(Component):
 
         # 初始化浮层栈
         self.overlay_stack = OverlayStack()
+        # find_component_at 缓存：按 overlay_stack.version 失效，避免每次 mousemove 重建集合
+        self._overlay_cache_version: int = -1
+        self._overlay_set_cache: set = set()
+        self._overlay_has_opaque: bool = False
 
         # ✅ 初始化焦点管理器
         self.focus_manager = FocusManager(window=self)
@@ -448,8 +452,8 @@ class Window(Component):
             self.wm.show_window(self.hwnd)
 
         # ✅ 新架构：设置平台消息泵和唤醒函数，启动本窗口的事件循环
-        message_pump, wake_func = self.wm.create_message_pump()
-        self.event_loop.set_platform_message_pump(message_pump, wake_func)
+        message_pump, wake_func, drain_func = self.wm.create_message_pump()
+        self.event_loop.set_platform_message_pump(message_pump, wake_func, drain_func)
         self.event_loop.run()
 
         # 清理
@@ -559,6 +563,9 @@ class Window(Component):
         1. 先从 OverlayStack 顶层往下查找，遇到 opaque entry 停止穿透
         2. 如果 OverlayStack 未命中且无 opaque 拦截，再查找未注册的普通子组件
 
+        性能优化：OverlayStack 的 render_list 集合和 opaque 拦截标志按 version 缓存，
+        避免每次鼠标移动都重建 set / 复制 entries 列表。
+
         Args:
             x: X坐标（相对于窗口）
             y: Y坐标（相对于窗口）
@@ -576,21 +583,23 @@ class Window(Component):
         if overlay_result is not None:
             return overlay_result
 
+        # 按 overlay_stack.version 缓存派生数据，避免每次 mousemove 重建
+        if self._overlay_cache_version != self.overlay_stack.version:
+            self._overlay_cache_version = self.overlay_stack.version
+            self._overlay_set_cache = set(self.overlay_stack.get_render_list())
+            self._overlay_has_opaque = any(
+                entry.opaque and getattr(entry.component, "visible", True)
+                for entry in self.overlay_stack._entries
+            )
+
         # 检查是否有 opaque entry 拦截
-        has_opaque_blocking = any(
-            entry.opaque and getattr(entry.component, "visible", True) for entry in self.overlay_stack.entries
-        )
-        if has_opaque_blocking:
+        if self._overlay_has_opaque:
             return None
 
         # 查找未注册到 OverlayStack 的普通子组件
-        overlay_components = set(self.overlay_stack.get_render_list())
-        unregistered_children = [
-            child for child in self.all_children if child.visible and child not in overlay_components
-        ]
-
-        for child in reversed(unregistered_children):
-            if not child.visible:
+        overlay_components = self._overlay_set_cache
+        for child in reversed(self._children):
+            if not child.visible or child in overlay_components:
                 continue
             child_x = x - child.offset_x
             child_y = y - child.offset_y

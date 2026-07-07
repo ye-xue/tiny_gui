@@ -13,6 +13,7 @@
 import pytest
 
 from tiny_gui.core import Color, Font
+from tiny_gui.libs.lru_cache import LruCache
 from tiny_gui.ui.display.virtual_table.render.theme_cache import ThemeCacheMixin
 
 
@@ -39,7 +40,7 @@ class _Host(ThemeCacheMixin):
     def __init__(self):
         self._theme_color_cache = {}
         self._theme_rgb_cache = {}
-        self._text_measure_cache = {}
+        self._text_measure_cache = LruCache(max_size=2000)
         self._measure_context = None
         self._body_font_cache = None
 
@@ -236,24 +237,23 @@ class TestMeasureTextPrecise:
 
 
 class TestCacheLimitProtection:
-    def test_cache_clears_when_exceeding_limit(self, host):
-        """超过 2000 条上限时清空缓存
+    def test_cache_lru_eviction_when_exceeding_limit(self, host):
+        """超过 2000 条上限时使用 LRU 淘汰最旧条目（而非全量清空）
 
-        实现逻辑：if len > 2000: clear()，然后添加新条目。
-        所以 len=2001 时下一次调用触发清空。
+        LruCache 在 set() 时自动淘汰最久未使用的条目，避免全量清空引起的缓存抖动。
         """
         ctx = _FakeMeasureContext(default_width=50)
         host._set_measure_context(ctx)
         font = Font(size=14)
-        # 填充 2001 条（第 2001 次调用时 len=2000，不触发 >2000，添加后变 2001）
+        # 填充 2001 条：LruCache(max_size=2000) 会在第 2001 次 set 时淘汰 text_0
         for i in range(2001):
             host._measure_text_precise(f"text_{i}", font)
-        assert len(host._text_measure_cache) == 2001
-        # 第 2002 次调用：len=2001 > 2000，触发清空，然后添加 1 条
-        host._measure_text_precise("trigger_clear", font)
-        # 清空后只有新条目
-        assert len(host._text_measure_cache) == 1
-        assert ("trigger_clear", 14) in host._text_measure_cache
+        # 缓存大小受 max_size 限制
+        assert len(host._text_measure_cache) == 2000
+        # 最旧的 text_0 被淘汰
+        assert ("text_0", 14) not in host._text_measure_cache
+        # 最新的 text_2000 仍在缓存中
+        assert ("text_2000", 14) in host._text_measure_cache
 
 
 # ===== 缓存失效 =====

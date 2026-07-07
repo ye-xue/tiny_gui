@@ -280,7 +280,6 @@ class ListView(Component):
             current_y += child_height + self._spacing
 
         total_height = current_y - self._spacing + self._padding
-        max_child_width + 2 * self._padding + scrollbar_width
 
         self._content_size = total_height
         if constraints.max_height != float("inf"):

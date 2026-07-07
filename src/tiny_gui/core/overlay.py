@@ -103,6 +103,17 @@ class OverlayStack:
 
     def __init__(self):
         self._entries: List[OverlayEntry] = []
+        # 版本号：每次结构变更时自增，供外部缓存失效检测使用
+        self._version: int = 0
+
+    def _bump_version(self):
+        """结构变更后调用，使外部缓存的派生数据（如 render_list 集合）失效"""
+        self._version += 1
+
+    @property
+    def version(self) -> int:
+        """当前结构版本号（任何插入/移除/重排都会让它变化）"""
+        return self._version
 
     def insert(self, entry: OverlayEntry, index: int = None):
         """
@@ -125,18 +136,21 @@ class OverlayStack:
             self._entries.append(entry)
 
         entry._stack = self
+        self._bump_version()
 
     def insert_above(self, entry: OverlayEntry, below_entry: OverlayEntry):
         """将 entry 插入到 below_entry 的上方"""
         idx = self._entries.index(below_entry)
         self._entries.insert(idx + 1, entry)
         entry._stack = self
+        self._bump_version()
 
     def insert_below(self, entry: OverlayEntry, above_entry: OverlayEntry):
         """将 entry 插入到 above_entry 的下方"""
         idx = self._entries.index(above_entry)
         self._entries.insert(idx, entry)
         entry._stack = self
+        self._bump_version()
 
     def remove(self, entry: OverlayEntry):
         """
@@ -148,6 +162,7 @@ class OverlayStack:
         if entry in self._entries:
             self._entries.remove(entry)
             entry._stack = None
+            self._bump_version()
         else:
             raise RuntimeError(f"OverlayEntry({entry}) not found in this stack")
 
@@ -266,6 +281,7 @@ class OverlayStack:
         if entry is not None:
             self._entries.remove(entry)
             self._entries.append(entry)
+            self._bump_version()
 
     def move_to_back(self, component):
         """将组件移到栈底"""
@@ -273,6 +289,7 @@ class OverlayStack:
         if entry is not None:
             self._entries.remove(entry)
             self._entries.insert(0, entry)
+            self._bump_version()
 
     def reorder(self, component, new_index: int):
         """将组件移到指定位置"""
@@ -280,6 +297,7 @@ class OverlayStack:
         if entry is not None:
             self._entries.remove(entry)
             self._entries.insert(new_index, entry)
+            self._bump_version()
 
     def push(
         self,
@@ -331,6 +349,7 @@ class OverlayStack:
         for entry in self._entries:
             entry._stack = None
         self._entries.clear()
+        self._bump_version()
 
     @property
     def entry_count(self) -> int:

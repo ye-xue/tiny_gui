@@ -353,10 +353,16 @@ class VirtualTableCellsMixin:
             clip_w,
             DesignTokens.typography.FONT_SIZE_BASE,
         )
-        context.save_clip()
-        context.clip_rect(cx + padding, row_y, col_width - padding * 2, cell_height)
-        context.draw_text(display_value, cell_rect, font, actual_text_color)
-        context.restore_clip()
+        # 性能优化：文本完全在内容区时跳过 clip（避免每单元格 PushAxisAlignedClip/Pop）
+        # 仅在文本宽度可能溢出时才设置裁剪：有截断或对齐方式不为 LEFT 时文本起点可能超出右边界
+        needs_clip = self._ellipsis or est_text_w > content_w or col.align != TableColumnAlign.LEFT
+        if needs_clip:
+            context.save_clip()
+            context.clip_rect(cx + padding, row_y, col_width - padding * 2, cell_height)
+            context.draw_text(display_value, cell_rect, font, actual_text_color)
+            context.restore_clip()
+        else:
+            context.draw_text(display_value, cell_rect, font, actual_text_color)
 
     def _render_link_cell(
         self,

@@ -1561,6 +1561,7 @@ class D2DGraphicsContext(IGraphicsContext):
         brushes_cache: dict = None,
         strokes_cache: dict = None,
         text_formats_cache: dict = None,
+        text_layouts_cache: "Optional[LruCache]" = None,
     ):
         self.render_target = render_target
         self.dpi_scale = dpi_scale
@@ -1576,16 +1577,22 @@ class D2DGraphicsContext(IGraphicsContext):
 
         # 缓存生命周期由 D2DRenderer 统一管理，避免每帧 dispose 重建 COM 资源：
         # - brushes: 绑定到具体 RT，按窗口存储；RT 重建时清空，cleanup(hwnd) 时释放
-        # - strokes / text_formats: 工厂级对象（_d2d_factory / _dwrite_factory 创建），
-        #   跨 RT 共享，仅在 shutdown 时释放
+        # - strokes / text_formats / text_layouts: 工厂级对象
+        #   （_d2d_factory / _dwrite_factory 创建），跨 RT 共享，仅在 shutdown 时释放
         # 未传入（如 create_bitmap_cache 内部临时上下文）时使用临时空字典，
         # 此时 _owns_*_cache=True，dispose 时由上下文自身释放。
         self._cached_brushes = brushes_cache if brushes_cache is not None else {}
         self._cached_strokes = strokes_cache if strokes_cache is not None else {}
         self._cached_text_formats = text_formats_cache if text_formats_cache is not None else {}
+        # IDWriteTextLayout 也是 factory-bound（由 IDWriteFactory.CreateTextLayout 创建），
+        # 不绑定到具体 RT，可跨 RT 共享。缓存以 LRU 限制内存占用。
+        self._cached_text_layouts = text_layouts_cache if text_layouts_cache is not None else LruCache(
+            max_size=1024, on_evict=com_release
+        )
         self._owns_brush_cache = brushes_cache is None
         self._owns_stroke_cache = strokes_cache is None
         self._owns_text_format_cache = text_formats_cache is None
+        self._owns_text_layout_cache = text_layouts_cache is None
         self._bitmap_cache = bitmap_cache if bitmap_cache is not None else {}
 
         if self.render_target:
@@ -1738,7 +1745,12 @@ class D2DGraphicsContext(IGraphicsContext):
                 d2d_rt_draw_rectangle(self.render_target, d2d_rect, brush, self._s(border_width), stroke)
 
     def draw_text(self, text: str, rect: Rect, font: Font, color: Color):
-        """绘制文本（使用 DirectWrite TextLayout + DrawTextLayout，支持字体回退）"""
+        """绘制文本（使用 DirectWrite TextLayout + DrawTextLayout，支持字体回退）
+
+        性能优化：IDWriteTextLayout 是 factory-bound 对象，创建开销较大（涉及文本分析、
+        字形分簇等）。此处按 (text, family, size, weight, italic, max_w, max_h) 缓存
+        TextLayout，命中后直接 DrawTextLayout，避免每帧重复创建/释放 COM 对象。
+        """
         if not text or not self.render_target:
             return
 
@@ -1751,6 +1763,7 @@ class D2DGraphicsContext(IGraphicsContext):
         target_h = rect.height * s
 
         scaled_font = Font(size=font.size * s, weight=font.weight, italic=font.italic, family=font.family)
+        text_options = D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT if _WIN81_PLUS else 0
 
         for seg_family, seg_text in segments:
             text_format = self._get_text_format(scaled_font, seg_family)
@@ -1758,26 +1771,39 @@ class D2DGraphicsContext(IGraphicsContext):
             if max_w <= 0:
                 break
 
-            text_layout = c_void_p()
-            hr = dw_factory_create_text_layout(
-                _dwrite_factory, seg_text, _utf16_len(seg_text), text_format, max_w, target_h, text_layout
+            # 缓存 key：max_w/max_h 取整以提升命中率（亚像素差异对布局无影响）
+            max_w_int = int(max_w)
+            max_h_int = int(target_h)
+            cache_key = (
+                seg_text,
+                seg_family,
+                scaled_font.size,
+                scaled_font.weight,
+                scaled_font.italic,
+                max_w_int,
+                max_h_int,
             )
-            if hr != 0:
-                continue
 
-            try:
-                metrics = dw_text_layout_get_metrics(text_layout)
-                layout_w = metrics.widthIncludingTrailingWhitespace
-                layout_h = metrics.height
-
-                origin_y = rect.top * s + (target_h - layout_h) / 2.0
-
-                text_options = D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT if _WIN81_PLUS else 0
-                d2d_rt_draw_text_layout(
-                    self.render_target, D2D1_POINT_2F(x, origin_y), text_layout, brush, text_options
+            text_layout = self._cached_text_layouts.get(cache_key)
+            if text_layout is None:
+                new_layout = c_void_p()
+                hr = dw_factory_create_text_layout(
+                    _dwrite_factory, seg_text, _utf16_len(seg_text), text_format, max_w, target_h, new_layout
                 )
-            finally:
-                com_release(text_layout)
+                if hr != 0:
+                    continue
+                self._cached_text_layouts.set(cache_key, new_layout)
+                text_layout = new_layout
+
+            metrics = dw_text_layout_get_metrics(text_layout)
+            layout_w = metrics.widthIncludingTrailingWhitespace
+            layout_h = metrics.height
+
+            origin_y = rect.top * s + (target_h - layout_h) / 2.0
+
+            d2d_rt_draw_text_layout(
+                self.render_target, D2D1_POINT_2F(x, origin_y), text_layout, brush, text_options
+            )
 
             x += layout_w
 
@@ -2355,6 +2381,7 @@ class D2DGraphicsContext(IGraphicsContext):
                     brushes_cache=temp_brushes,
                     strokes_cache=self._cached_strokes,
                     text_formats_cache=self._cached_text_formats,
+                    text_layouts_cache=self._cached_text_layouts,
                 )
                 draw_fn(cache_ctx)
                 d2d_rt_end_draw(bitmap_rt, None, None)
@@ -2407,6 +2434,8 @@ class D2DGraphicsContext(IGraphicsContext):
             for tf in self._cached_text_formats.values():
                 com_release(tf)
             self._cached_text_formats.clear()
+        if self._owns_text_layout_cache:
+            self._cached_text_layouts.clear()
 
 
 # ==================== Direct2D Renderer 实现 ====================
@@ -2437,9 +2466,12 @@ class D2DRenderer(IRenderer):
         #   RT 重建（尺寸变化/BindDC 失败/EndDraw 失败）时必须清空
         # - _shared_strokes: 工厂级 stroke style，跨窗口/跨 RT 共享
         # - _shared_text_formats: 工厂级 text format，跨窗口/跨 RT 共享
+        # - _shared_text_layouts: 工厂级 text layout，跨窗口/跨 RT 共享
+        #   LRU 限制条目数，淘汰时调用 com_release 释放
         self._per_hwnd_brushes: dict = {}
         self._shared_strokes: dict = {}
         self._shared_text_formats: dict = {}
+        self._shared_text_layouts: LruCache = LruCache(max_size=1024, on_evict=com_release)
 
         self._frame_start_time = 0
         self._last_frame_time = 0
@@ -2524,6 +2556,7 @@ class D2DRenderer(IRenderer):
             return D2DGraphicsContext(
                 None, 1.0, window_handle, 0, 0, bitmap_cache=self._bitmap_cache,
                 strokes_cache=self._shared_strokes, text_formats_cache=self._shared_text_formats,
+                text_layouts_cache=self._shared_text_layouts,
             )
 
         system_dpi_scale = self._get_system_dpi_scale(window_handle)
@@ -2551,6 +2584,7 @@ class D2DRenderer(IRenderer):
                 return D2DGraphicsContext(
                     None, final_scale, window_handle, width, height, bitmap_cache=self._bitmap_cache,
                     strokes_cache=self._shared_strokes, text_formats_cache=self._shared_text_formats,
+                text_layouts_cache=self._shared_text_layouts,
                 )
 
         rt = self._render_targets[window_handle]
@@ -2589,6 +2623,7 @@ class D2DRenderer(IRenderer):
                     return D2DGraphicsContext(
                         None, final_scale, window_handle, width, height, bitmap_cache=self._bitmap_cache,
                         strokes_cache=self._shared_strokes, text_formats_cache=self._shared_text_formats,
+                text_layouts_cache=self._shared_text_layouts,
                     )
                 # 切换成功，记录新的渲染类型
                 self._rt_software[window_handle] = next_sw
@@ -2603,6 +2638,7 @@ class D2DRenderer(IRenderer):
                 return D2DGraphicsContext(
                     None, final_scale, window_handle, width, height, bitmap_cache=self._bitmap_cache,
                     strokes_cache=self._shared_strokes, text_formats_cache=self._shared_text_formats,
+                text_layouts_cache=self._shared_text_layouts,
                 )
 
         d2d_rt_begin_draw(rt)  # void, 不检查返回值；错误由 EndDraw 报告
@@ -2686,6 +2722,7 @@ class D2DRenderer(IRenderer):
                 rt, final_scale, window_handle, 0, 0, custom_scale=custom_scale, bitmap_cache=self._bitmap_cache,
                 brushes_cache=self._get_brushes_for_hwnd(window_handle),
                 strokes_cache=self._shared_strokes, text_formats_cache=self._shared_text_formats,
+                text_layouts_cache=self._shared_text_layouts,
             )
         # 无 RT 的 measure context 仍可复用工厂级 stroke/text_format 缓存
         return D2DGraphicsContext(
@@ -2705,13 +2742,15 @@ class D2DRenderer(IRenderer):
         # 释放所有窗口的 brush 缓存
         for hwnd in list(self._per_hwnd_brushes.keys()):
             self._release_brushes_for_hwnd(hwnd)
-        # 释放共享的 stroke / text_format 缓存（工厂级对象）
+        # 释放共享的 stroke / text_format / text_layout 缓存（工厂级对象）
         for ss in self._shared_strokes.values():
             com_release(ss)
         self._shared_strokes.clear()
         for tf in self._shared_text_formats.values():
             com_release(tf)
         self._shared_text_formats.clear()
+        # LruCache.clear() 会调用 on_evict(com_release) 释放每个 TextLayout
+        self._shared_text_layouts.clear()
         for hwnd in list(self._render_targets.keys()):
             com_release(self._render_targets[hwnd])
         self._render_targets.clear()

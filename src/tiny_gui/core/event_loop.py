@@ -92,6 +92,11 @@ class EventLoop:
         # 当有新事件提交时，调用此函数唤醒阻塞的平台消息泵
         self._platform_wake_func: Optional[Callable] = None
 
+        # ✅ 平台层提供的非阻塞排空函数
+        # 使用 PeekMessage 批量获取待处理消息，用于 inner loop 批次间快速排空
+        # 避免在已知有事件待处理时仍走 wake_func + GetMessageW 的内核切换路径
+        self._platform_drain_func: Optional[Callable] = None
+
     def start(self):
         """启动事件循环"""
         with self._lock:
@@ -192,7 +197,12 @@ class EventLoop:
         with self._lock:
             self._task_queue.clear()
 
-    def set_platform_message_pump(self, pump_func: Callable, wake_func: Optional[Callable] = None):
+    def set_platform_message_pump(
+        self,
+        pump_func: Callable,
+        wake_func: Optional[Callable] = None,
+        drain_func: Optional[Callable] = None,
+    ):
         """
         设置平台层的消息泵函数和唤醒函数
 
@@ -201,6 +211,9 @@ class EventLoop:
                       返回 True 表示继续运行，False 表示退出
             wake_func: 可选的唤醒函数，用于唤醒阻塞的消息泵
                       当有新事件提交时会被调用
+            drain_func: 可选的非阻塞排空函数，签名 () -> bool
+                       使用 PeekMessage 批量获取待处理消息，返回是否处理了消息
+                       用于 run() inner loop 批次间快速排空，避免 wake+GetMessageW 开销
 
         这个函数由平台层提供，负责：
         1. 等待平台消息（可以阻塞）
@@ -211,9 +224,14 @@ class EventLoop:
         wake_func 的作用：
         - 当定时器或其他组件事件提交时，唤醒阻塞的 GetMessageW
         - 这样可以在不修改核心层的情况下实现高效的唤醒机制
+
+        drain_func 的作用：
+        - 在 run() inner loop 处理 UI 回发批次之间，非阻塞排空平台消息
+        - 替代旧方案中 wake_func + message_pump 的两次内核切换路径
         """
         self._platform_message_pump = pump_func
         self._platform_wake_func = wake_func
+        self._platform_drain_func = drain_func
 
     def run(self):
         """
@@ -250,16 +268,24 @@ class EventLoop:
                 # 第2步：分批处理UI回调，防止长时间阻塞消息泵
                 while True:
                     self.process_events()
-                    # 如果还有待处理事件，主动唤醒消息泵继续处理
+                    # 如果还有待处理事件，排空平台消息后继续下一批
                     # 这样既能快速处理大量事件，又不会因为阻塞 GetMessageW 而卡顿
                     with self._lock:
                         has_pending = bool(self._task_queue)
                     if not has_pending:
                         break
-                    if self._platform_wake_func:
-                        self._platform_wake_func()
-                    # 处理完唤醒消息后继续下一批
-                    self._platform_message_pump()
+                    # ✅ 优先使用非阻塞 drain_func（PeekMessage）排空平台消息
+                    # 避免 wake_func + GetMessageW 的两次内核切换开销
+                    if self._platform_drain_func:
+                        try:
+                            self._platform_drain_func()
+                        except Exception as e:
+                            logger.error("[EVENT LOOP] Drain function error: %s", e)
+                    else:
+                        # 回退路径：旧方案 wake_func + message_pump
+                        if self._platform_wake_func:
+                            self._platform_wake_func()
+                        self._platform_message_pump()
         finally:
             with self._lock:
                 self._running = False

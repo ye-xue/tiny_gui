@@ -198,6 +198,21 @@ class SignalNode:
         """立即通知所有订阅者"""
         all_owners = list(self._owned)
 
+        # 快速路径：如果所有订阅者都是 EffectNode（无 ComputedNode 中间层），
+        # 直接执行，跳过 _collect_effects 的递归收集 + set 分配。
+        # 这覆盖了动画等高频场景（signal → effect 直接订阅）。
+        has_computed = False
+        for owner in all_owners:
+            if isinstance(owner, ComputedNode):
+                has_computed = True
+                break
+
+        if not has_computed:
+            for effect in all_owners:
+                effect.execute()
+            return
+
+        # 慢速路径：有 ComputedNode 中间层，需要递归收集
         # 第一阶段：标记所有 ComputedNode 为脏（递归传播）
         for owner in all_owners:
             if isinstance(owner, ComputedNode):

@@ -6,7 +6,7 @@ P0 性能优化：避免每帧重复 Color.from_hex 解析、to_rgb 转换、Fon
 从原 __init__.py 拆分而来。该 Mixin 假设宿主类（VirtualTable）已初始化以下属性：
   - self._theme_color_cache: Dict[str, Color]
   - self._theme_rgb_cache: Dict[str, Tuple[int, int, int]]
-  - self._text_measure_cache: Dict[Tuple[str, int], float]
+  - self._text_measure_cache: LruCache[Tuple[str, int], float]
   - self._measure_context: Optional[IGraphicsContext]
   - self._body_font_cache: Optional[Font]
   - self._ASCII_CHAR_W / self._CJK_CHAR_W: float  （估算用字符宽度常量）
@@ -18,6 +18,7 @@ P0 性能优化：避免每帧重复 Color.from_hex 解析、to_rgb 转换、Fon
 from typing import Dict, Optional, Tuple
 
 from .....core import Color, Font
+from .....libs.lru_cache import LruCache
 from .....platform.rendering import IGraphicsContext
 
 
@@ -77,6 +78,7 @@ class ThemeCacheMixin:
         """精确测量文本宽度（优先用 context.measure_text，带缓存）
 
         render 阶段有 context 可用；layout/event 阶段无 context 时回退到估算。
+        缓存使用 LRU 淘汰策略，避免超限时全量清空引起的缓存抖动。
         """
         if not text:
             return 0.0
@@ -90,10 +92,7 @@ class ThemeCacheMixin:
             try:
                 w, _h = self._measure_context.measure_text(text, font)
                 w = float(w)
-                # 缓存上限保护：避免无限增长（LRU 简化版，超过阈值清空）
-                if len(self._text_measure_cache) > 2000:
-                    self._text_measure_cache.clear()
-                self._text_measure_cache[cache_key] = w
+                self._text_measure_cache.set(cache_key, w)
                 return w
             except Exception:
                 pass

@@ -437,7 +437,11 @@ class Component:
         Returns:
             完整的子组件列表
         """
-        return self._children + self.virtual_children
+        # 性能优化：virtual_children 为空时避免 list 拼接分配
+        virtual = self.virtual_children
+        if not virtual:
+            return self._children.copy()
+        return self._children + virtual
 
     def get_window_manager(self):
         """
@@ -627,22 +631,27 @@ class Component:
 
     def set_bounds_internal(self, offset_x: float, offset_y: float, width: float, height: float):
         """内部设置位置和大小（不触发脏标记，用于布局引擎，使用浮点数坐标）"""
+        # 若 offset 变化，标记 dirty 以确保 update_absolute_position 重新计算并传播到子组件
+        offset_changed = (self.offset_x != offset_x or self.offset_y != offset_y)
+
         self.offset_x = offset_x
         self.offset_y = offset_y
         self.width = width
         self.height = height
 
         if self.parent:
-            if not self.parent._position_dirty:
-                self.x = self.parent.x + offset_x
-                self.y = self.parent.y + offset_y
-                self._position_dirty = False
-            else:
+            # 总是基于父级当前 x/y 同步计算（可能为旧值，update_absolute_position 会修正）
+            self.x = self.parent.x + offset_x
+            self.y = self.parent.y + offset_y
+            # dirty 条件：自身 offset 变化，或父级位置待重算
+            # 注意：不在此处清除 _position_dirty，否则布局期间被标记脏的子树会被跳过
+            if offset_changed or self.parent._position_dirty:
                 self._position_dirty = True
         else:
             self.x = offset_x
             self.y = offset_y
-            self._position_dirty = False
+            if offset_changed:
+                self._position_dirty = True
 
     def request_layout(self):
         """
@@ -1089,7 +1098,15 @@ class Component:
         if not self.visible or not self.contains_point(x, y):
             return None
 
-        for child in reversed(self.all_children):
+        # 性能优化：避免每次 mousemove 都拼接 all_children 列表。
+        # 大多数组件 virtual_children 为空，直接遍历 _children 即可。
+        virtual = self.virtual_children
+        if virtual:
+            children = self._children + virtual
+        else:
+            children = self._children
+
+        for child in reversed(children):
             child_x = x - child.offset_x
             child_y = y - child.offset_y
             result = child.find_component_at(child_x, child_y)
@@ -1141,7 +1158,16 @@ class Component:
 
         在布局完成后调用，确保所有组件的绝对坐标都是最新的。
         通常由Window或根容器在布局阶段结束后调用。
+
+        性能优化：利用 _position_dirty 剪枝，跳过位置未变的整个子树。
+        set_bounds_internal 在 offset 变化时标记 dirty，确保变更不会被跳过。
+        若自身位置变化，强制标记子组件 dirty（子组件的绝对坐标依赖父坐标）。
         """
+        if not self._position_dirty:
+            return  # 位置已正确，跳过整个子树
+
+        old_x, old_y = self.x, self.y
+
         if self.parent:
             scroll_offset_x, scroll_offset_y = self.parent.get_child_offset()
             self.x = self.parent.x + self.offset_x + scroll_offset_x
@@ -1152,8 +1178,24 @@ class Component:
 
         self._position_dirty = False
 
-        for child in self.all_children:
+        # 若位置变化，强制子组件重算（set_bounds_internal 可能已将它们标记为非脏，
+        # 但那是基于旧的父坐标）
+        position_changed = (self.x != old_x or self.y != old_y)
+        if position_changed:
+            virtual = self.virtual_children
+            for child in self._children:
+                child._position_dirty = True
+            if virtual:
+                for child in virtual:
+                    child._position_dirty = True
+
+        # 递归到子组件（子组件通过自身的 _position_dirty 剪枝）
+        virtual = self.virtual_children
+        for child in self._children:
             child.update_absolute_position()
+        if virtual:
+            for child in virtual:
+                child.update_absolute_position()
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         """

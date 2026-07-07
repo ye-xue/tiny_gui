@@ -348,7 +348,12 @@ class VirtualTableRenderMixin:
         return self._get_col_at(local_x)
 
     def _truncate_to_width(self, text: str, max_width: float, ellipsis: str = "…") -> str:
-        """截断文本到指定宽度，超出加省略号（优先使用精确测量）"""
+        """截断文本到指定宽度，超出加省略号（优先使用精确测量）
+
+        性能优化：优先使用 measure_text_cumulative 一次性获取所有字符累积宽度
+        （单次 COM 调用 via GetClusterMetrics），然后二分查找截断点。
+        回退到 O(log N) 次前缀测量（无 context 时用估算）。
+        """
         font = self._get_body_font()
         if self._measure_text_precise(text, font) <= max_width:
             return text
@@ -356,16 +361,41 @@ class VirtualTableRenderMixin:
         avail = max_width - ellipsis_w
         if avail <= 0:
             return ellipsis
-        # 增量累加字符宽度，避免 O(n²) 重复测量
-        result = []
-        cur_w = 0.0
-        for ch in text:
-            ch_w = self._measure_text_precise(ch, font)
-            if cur_w + ch_w > avail:
-                break
-            result.append(ch)
-            cur_w += ch_w
-        return "".join(result) + ellipsis
+
+        # 优先：measure_text_cumulative 一次 COM 调用获取所有累积宽度，二分查找截断点
+        ctx = self._measure_context
+        if ctx is not None:
+            try:
+                cum_widths = ctx.measure_text_cumulative(text, font)
+                n = len(cum_widths)
+                if n > 1:
+                    # 二分查找最大的 i 使得 cum_widths[i] <= avail
+                    lo, hi = 0, n - 1
+                    while lo < hi:
+                        mid = (lo + hi + 1) // 2
+                        if cum_widths[mid] <= avail:
+                            lo = mid
+                        else:
+                            hi = mid - 1
+                    if lo == 0:
+                        return ellipsis
+                    # lo 是字符/簇索引；对多字符簇（emoji 等）可能不精确但不影响显示
+                    if lo <= len(text):
+                        return text[:lo] + ellipsis
+            except Exception:
+                pass  # 回退到下方二分查找
+
+        # 回退：二分查找最长前缀，O(log N) 次测量替代 O(N) 逐字符累加
+        lo, hi = 0, len(text)
+        while lo < hi:
+            mid = (lo + hi + 1) // 2
+            if self._measure_text_precise(text[:mid], font) <= avail:
+                lo = mid
+            else:
+                hi = mid - 1
+        if lo == 0:
+            return ellipsis
+        return text[:lo] + ellipsis
 
     def _estimate_content_width(self, col: TableColumn) -> float:
         """估算列内容所需宽度（列级缓存 + 分布式采样 + 真实字符宽度）"""
@@ -455,18 +485,21 @@ class VirtualTableRenderMixin:
         # 添加 overscan 缓冲区
         start_row = max(0, start_row - self._overscan_count)
 
-        # 找到结束行（累加高度直到超过视口）
-        end_row = start_row
-        cum_height = 0
+        # 二分查找结束行：第一个 top >= viewport_bottom 的行，其前一行即为最后一个可见行
+        # offsets[i] = 第 i 行的顶部 y 坐标，offsets[total] = 最后一行底部
         viewport_bottom = scroll + body_height
-        for i in range(start_row, total):
-            if offsets and i < len(offsets) and offsets[i] >= viewport_bottom:
-                end_row = i
-                break
-            cum_height += heights[i] if heights and i < len(heights) else self._row_height
-            end_row = i
-            if cum_height > body_height + self._row_height * 2:
-                break
+        end_row = total - 1  # 默认所有行可见
+        if offsets:
+            lo, hi = 0, len(offsets) - 1
+            while lo < hi:
+                mid = (lo + hi) // 2
+                if offsets[mid] < viewport_bottom:
+                    lo = mid + 1
+                else:
+                    hi = mid
+            # lo 是第一个 offsets[lo] >= viewport_bottom 的索引
+            # row lo-1 是顶部仍在视口内的最后一行
+            end_row = max(0, lo - 1)
 
         end_row = min(total - 1, end_row + self._overscan_count)
         return (start_row, end_row)

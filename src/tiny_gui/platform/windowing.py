@@ -249,20 +249,24 @@ class IWindowManager(ABC):
         ✅ 新架构：平台层提供消息泵和唤醒函数，主循环在核心层
 
         Returns:
-            tuple: (message_pump, wake_func)
+            tuple: (message_pump, wake_func, drain_func)
                    - message_pump: Callable[[], bool] - 消息泵函数
                      返回 True 表示继续运行，False 表示退出
                    - wake_func: Callable[[], None] - 唤醒函数
                      当有新事件提交时被调用，用于唤醒阻塞的消息泵
+                   - drain_func: Callable[[], bool] - 非阻塞排空函数
+                     使用 PeekMessage 批量获取待处理消息，返回是否处理了消息
+                     用于事件循环 inner loop 批次间快速排空
 
         职责：
         - message_pump: 等待并分发平台消息
         - wake_func: 唤醒阻塞的消息泵（可选，如果消息泵不阻塞则可为None）
+        - drain_func: 非阻塞排空待处理消息（可选，None 时回退到 wake+message_pump）
 
         Example:
             >>> wm = PlatformWindowManager()
-            >>> message_pump, wake_func = wm.create_message_pump()
-            >>> event_loop.set_platform_message_pump(message_pump, wake_func)
+            >>> message_pump, wake_func, drain_func = wm.create_message_pump()
+            >>> event_loop.set_platform_message_pump(message_pump, wake_func, drain_func)
             >>> event_loop.run()
         """
         pass
