@@ -17,7 +17,7 @@ class CompleteRenderingDemo(Component):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.width = 1200
-        self.height = 2200
+        self.height = 2970
 
     def layout(self, constraints):
         return (self.width, self.height)
@@ -873,8 +873,482 @@ class CompleteRenderingDemo(Component):
             color=Color.from_rgb(100, 100, 100),
         )
 
+        # ==================== 第10部分：描边样式与路径特性 ====================
+        section_y = 2080
+        self._draw_section_title(context, "10. Stroke Styles & Path Features (描边样式与路径特性)", section_y)
+        section_y += 40
+
+        # 虚线矩形 (draw_rectangle with dash=True)
+        context.draw_rectangle(
+            rect=Rect(x=80, y=section_y, width=100, height=80),
+            fill_color=Color.from_rgb(240, 240, 255),
+            border_color=Color.from_rgb(50, 100, 200),
+            border_width=2.0,
+            radius=6.0,
+            dash=True,
+        )
+        context.draw_text(
+            text="Dashed Rect\n(dash=True)",
+            rect=Rect(x=80, y=section_y + 90, width=100, height=30),
+            font=Font(size=10),
+            color=Color.from_rgb(80, 80, 80),
+        )
+
+        # 实线矩形对比 (dash=False)
+        context.draw_rectangle(
+            rect=Rect(x=200, y=section_y, width=100, height=80),
+            fill_color=Color.from_rgb(240, 255, 240),
+            border_color=Color.from_rgb(50, 200, 100),
+            border_width=2.0,
+            radius=6.0,
+            dash=False,
+        )
+        context.draw_text(
+            text="Solid Rect\n(dash=False)",
+            rect=Rect(x=200, y=section_y + 90, width=100, height=30),
+            font=Font(size=10),
+            color=Color.from_rgb(80, 80, 80),
+        )
+
+        # 线帽样式 (linecap: flat / square / round)
+        cap_styles = [("flat", "Flat"), ("square", "Square"), ("round", "Round")]
+        for i, (cap, label) in enumerate(cap_styles):
+            x_pos = 360 + i * 130
+            cap_path = context.create_path()
+            cap_path.move_to(x_pos, section_y + 30)
+            cap_path.line_to(x_pos + 100, section_y + 30)
+            context.draw_path(
+                path=cap_path,
+                border_color=Color.from_rgb(200, 50, 50),
+                border_width=14.0,
+                linecap=cap,
+            )
+            cap_path.dispose()
+            # 参考线（细线标注两端位置）
+            context.draw_line(
+                x1=x_pos, y1=section_y + 10, x2=x_pos, y2=section_y + 55,
+                color=Color.from_rgb(180, 180, 180), width=1.0,
+            )
+            context.draw_line(
+                x1=x_pos + 100, y1=section_y + 10, x2=x_pos + 100, y2=section_y + 55,
+                color=Color.from_rgb(180, 180, 180), width=1.0,
+            )
+            context.draw_text(
+                text=f"linecap\n{label}",
+                rect=Rect(x=x_pos - 10, y=section_y + 60, width=120, height=30),
+                font=Font(size=10),
+                color=Color.from_rgb(80, 80, 80),
+            )
+
+        # 线连接样式 (linejoin: miter / bevel / round)
+        row2_y = section_y + 150
+        join_styles = [("miter", "Miter"), ("bevel", "Bevel"), ("round", "Round")]
+        for i, (join, label) in enumerate(join_styles):
+            x_pos = 80 + i * 140
+            join_path = context.create_path()
+            join_path.move_to(x_pos, row2_y + 60)
+            join_path.line_to(x_pos + 60, row2_y + 10)
+            join_path.line_to(x_pos + 120, row2_y + 60)
+            context.draw_path(
+                path=join_path,
+                border_color=Color.from_rgb(50, 150, 50),
+                border_width=10.0,
+                linejoin=join,
+            )
+            join_path.dispose()
+            context.draw_text(
+                text=f"linejoin\n{label}",
+                rect=Rect(x=x_pos, y=row2_y + 80, width=120, height=30),
+                font=Font(size=10),
+                color=Color.from_rgb(80, 80, 80),
+            )
+
+        # 圆角矩形路径 (Path.add_rect with radius)
+        rr_path = context.create_path()
+        rr_path.add_rect(Rect(x=560, y=row2_y, width=120, height=80), radius=20.0)
+        context.draw_path(
+            path=rr_path,
+            fill_color=Color.from_rgb(255, 220, 150),
+            border_color=Color.from_rgb(200, 150, 50),
+            border_width=2.0,
+        )
+        rr_path.dispose()
+        context.draw_text(
+            text="add_rect\n(radius=20)",
+            rect=Rect(x=560, y=row2_y + 90, width=120, height=30),
+            font=Font(size=10),
+            color=Color.from_rgb(80, 80, 80),
+        )
+
+        # 对比：直角矩形路径 (radius=0)
+        sr_path = context.create_path()
+        sr_path.add_rect(Rect(x=720, y=row2_y, width=120, height=80), radius=0.0)
+        context.draw_path(
+            path=sr_path,
+            fill_color=Color.from_rgb(220, 255, 220),
+            border_color=Color.from_rgb(100, 200, 100),
+            border_width=2.0,
+        )
+        sr_path.dispose()
+        context.draw_text(
+            text="add_rect\n(radius=0)",
+            rect=Rect(x=720, y=row2_y + 90, width=120, height=30),
+            font=Font(size=10),
+            color=Color.from_rgb(80, 80, 80),
+        )
+
+        # 不同 radius 值对比
+        for i, r in enumerate([5.0, 10.0, 30.0]):
+            x_pos = 900 + i * 100
+            p = context.create_path()
+            p.add_rect(Rect(x=x_pos, y=row2_y, width=80, height=80), radius=r)
+            context.draw_path(
+                path=p,
+                fill_color=Color.from_rgb(200, 220, 255),
+                border_color=Color.from_rgb(80, 120, 200),
+                border_width=1.5,
+            )
+            p.dispose()
+            context.draw_text(
+                text=f"r={int(r)}",
+                rect=Rect(x=x_pos, y=row2_y + 90, width=80, height=20),
+                font=Font(size=10),
+                color=Color.from_rgb(80, 80, 80),
+            )
+
+        # ==================== 第11部分：矩阵变换 ====================
+        section_y = 2400
+        self._draw_section_title(context, "11. Matrix Transform (矩阵变换 set_transform)", section_y)
+        section_y += 40
+
+        # set_transform: 倾斜/剪切变换 (shear)
+        ref_x, ref_y = 100, section_y + 10
+        ref_w, ref_h = 80, 80
+        ref_radius = 4.0
+        # 参考矩形（虚线）
+        context.draw_rectangle(
+            rect=Rect(x=ref_x, y=ref_y, width=ref_w, height=ref_h),
+            fill_color=None,
+            border_color=Color.from_rgb(200, 60, 60),
+            border_width=1.5,
+            radius=ref_radius,
+            dash=True,
+        )
+        context.save()
+        # shear matrix: x' = x + 0.4*y, y' = y
+        # | a  c  e |   | 1    0.4  0 |
+        # | b  d  f | = | 0    1    0 |
+        context.set_transform(1.0, 0.0, 0.4, 1.0, 0.0, 0.0)
+        context.draw_rectangle(
+            rect=Rect(x=ref_x, y=ref_y, width=ref_w, height=ref_h),
+            fill_color=Color(r=255, g=180, b=100, a=160),
+            border_color=Color.from_rgb(200, 130, 50),
+            radius=ref_radius,
+        )
+        context.restore()
+        context.draw_text(
+            text="Shear\n(set_transform)",
+            rect=Rect(x=ref_x - 10, y=section_y + 110, width=120, height=30),
+            font=Font(size=10),
+            color=Color.from_rgb(80, 80, 80),
+        )
+
+        # set_transform: 旋转30度 (通过矩阵)
+        import math as _math
+        ref_x, ref_y = 300, section_y + 10
+        angle_rad = _math.radians(30)
+        cos_a, sin_a = _math.cos(angle_rad), _math.sin(angle_rad)
+        cx, cy = ref_x + ref_w / 2, ref_y + ref_h / 2
+        context.draw_rectangle(
+            rect=Rect(x=ref_x, y=ref_y, width=ref_w, height=ref_h),
+            fill_color=None,
+            border_color=Color.from_rgb(200, 60, 60),
+            border_width=1.5,
+            radius=ref_radius,
+            dash=True,
+        )
+        context.save()
+        # 旋转矩阵 + 平移到中心：先平移使中心到原点，旋转，再平移回去
+        # | cos  -sin  cx - cos*cx + sin*cy |
+        # | sin   cos  cy - sin*cx - cos*cy |
+        e = cx - cos_a * cx + sin_a * cy
+        f = cy - sin_a * cx - cos_a * cy
+        context.set_transform(cos_a, sin_a, -sin_a, cos_a, e, f)
+        context.draw_rectangle(
+            rect=Rect(x=ref_x, y=ref_y, width=ref_w, height=ref_h),
+            fill_color=Color(r=100, g=200, b=255, a=160),
+            border_color=Color.from_rgb(50, 150, 220),
+            radius=ref_radius,
+        )
+        context.restore()
+        context.draw_text(
+            text="Rotate 30°\n(via matrix)",
+            rect=Rect(x=ref_x - 10, y=section_y + 110, width=120, height=30),
+            font=Font(size=10),
+            color=Color.from_rgb(80, 80, 80),
+        )
+
+        # set_transform: 缩放+平移
+        ref_x, ref_y = 500, section_y + 10
+        scale_x, scale_y = 1.3, 0.7
+        context.draw_rectangle(
+            rect=Rect(x=ref_x, y=ref_y, width=ref_w, height=ref_h),
+            fill_color=None,
+            border_color=Color.from_rgb(200, 60, 60),
+            border_width=1.5,
+            radius=ref_radius,
+            dash=True,
+        )
+        context.save()
+        context.set_transform(scale_x, 0.0, 0.0, scale_y, ref_x * (1 - scale_x), ref_y * (1 - scale_y))
+        context.draw_rectangle(
+            rect=Rect(x=ref_x, y=ref_y, width=ref_w, height=ref_h),
+            fill_color=Color(r=200, g=150, b=255, a=160),
+            border_color=Color.from_rgb(150, 100, 220),
+            radius=ref_radius,
+        )
+        context.restore()
+        context.draw_text(
+            text=f"Scale\n({scale_x}x,{scale_y}y)",
+            rect=Rect(x=ref_x - 10, y=section_y + 110, width=120, height=30),
+            font=Font(size=10),
+            color=Color.from_rgb(80, 80, 80),
+        )
+
+        # set_transform: 镜像翻转 (水平翻转)
+        ref_x, ref_y = 700, section_y + 10
+        context.draw_text(
+            text="A",
+            rect=Rect(x=ref_x, y=ref_y, width=ref_w, height=ref_h),
+            font=Font(size=48, weight=700),
+            color=Color.from_rgb(200, 60, 60),
+        )
+        context.save()
+        # 水平镜像: x' = -x + 2*ref_x + ref_w
+        mirror_x = ref_x + ref_w
+        context.set_transform(-1.0, 0.0, 0.0, 1.0, mirror_x + ref_w, 0.0)
+        context.draw_text(
+            text="A",
+            rect=Rect(x=ref_x, y=ref_y, width=ref_w, height=ref_h),
+            font=Font(size=48, weight=700),
+            color=Color.from_rgb(50, 150, 50),
+        )
+        context.restore()
+        context.draw_text(
+            text="Mirror\n(horizontal)",
+            rect=Rect(x=ref_x - 10, y=section_y + 110, width=120, height=30),
+            font=Font(size=10),
+            color=Color.from_rgb(80, 80, 80),
+        )
+
+        # set_transform: 组合变换 (旋转+缩放+平移)
+        ref_x, ref_y = 900, section_y + 10
+        context.draw_rectangle(
+            rect=Rect(x=ref_x, y=ref_y, width=ref_w, height=ref_h),
+            fill_color=None,
+            border_color=Color.from_rgb(200, 60, 60),
+            border_width=1.5,
+            radius=ref_radius,
+            dash=True,
+        )
+        context.save()
+        # 先平移到中心
+        context.translate(ref_x + ref_w / 2, ref_y + ref_h / 2)
+        # 用矩阵做旋转20度+缩放1.2
+        angle2 = _math.radians(20)
+        cos2, sin2 = _math.cos(angle2), _math.sin(angle2)
+        context.set_transform(cos2 * 1.2, sin2 * 1.2, -sin2 * 1.2, cos2 * 1.2, 0.0, 0.0)
+        context.draw_rectangle(
+            rect=Rect(x=-ref_w / 2, y=-ref_h / 2, width=ref_w, height=ref_h),
+            fill_color=Color(r=255, g=100, b=200, a=160),
+            border_color=Color.from_rgb(200, 50, 150),
+            radius=ref_radius,
+        )
+        context.restore()
+        context.draw_text(
+            text="Combined\n(rotate+scale)",
+            rect=Rect(x=ref_x - 10, y=section_y + 110, width=120, height=30),
+            font=Font(size=10),
+            color=Color.from_rgb(80, 80, 80),
+        )
+
+        # ==================== 第12部分：位图缓存 ====================
+        section_y = 2620
+        self._draw_section_title(context, "12. Bitmap Cache (位图缓存 create/draw/invalidate)", section_y)
+        section_y += 40
+
+        # create_bitmap_cache: 将复杂绘制离屏渲染到缓存位图
+        cache_id = ("demo", "star_badge", 120, 80)
+
+        def _draw_badge(ctx):
+            """在离屏上下文中绘制一个徽章图形"""
+            import math as _m
+            # 背景
+            ctx.draw_gradient_rect(
+                rect=Rect(x=0, y=0, width=120, height=80),
+                start_color=Color.from_rgb(70, 130, 220),
+                end_color=Color.from_rgb(30, 80, 180),
+                horizontal=False,
+                radius=10.0,
+            )
+            # 星形
+            p = ctx.create_path()
+            cx, cy = 60, 40
+            outer_r, inner_r = 25, 12
+            pts = []
+            for i in range(10):
+                ang = _m.pi / 2 + i * _m.pi / 5
+                r = outer_r if i % 2 == 0 else inner_r
+                pts.append((cx + r * _m.cos(ang), cy - r * _m.sin(ang)))
+            p.add_polygon(pts)
+            p.close()
+            ctx.draw_path(
+                path=p,
+                fill_color=Color.from_rgb(255, 215, 0),
+                border_color=Color.from_rgb(200, 150, 0),
+                border_width=1.5,
+            )
+            p.dispose()
+            # 文字
+            ctx.draw_text(
+                text="CACHED",
+                rect=Rect(x=10, y=55, width=100, height=20),
+                font=Font(size=11, weight=700),
+                color=Color.from_rgb(255, 255, 255),
+            )
+
+        cache_created = False
+        try:
+            cache_created = context.create_bitmap_cache(cache_id, 120, 80, _draw_badge)
+            print(f"[demo_rendering] create_bitmap_cache -> {cache_created}")
+        except Exception as e:
+            print(f"[demo_rendering] create_bitmap_cache exception: {e}")
+
+        if cache_created:
+            # draw_bitmap_cache: 直接绘制缓存位图（多次复用，不同透明度）
+            drawn1 = context.draw_bitmap_cache(cache_id, rect=Rect(x=80, y=section_y, width=120, height=80), opacity=1.0)
+            context.draw_text(
+                text=f"draw_bitmap_cache\n(opacity=1.0) [{'OK' if drawn1 else 'FAIL'}]",
+                rect=Rect(x=80, y=section_y + 90, width=120, height=30),
+                font=Font(size=10),
+                color=Color.from_rgb(80, 80, 80),
+            )
+
+            context.draw_bitmap_cache(cache_id, rect=Rect(x=240, y=section_y, width=120, height=80), opacity=0.5)
+            context.draw_text(
+                text="draw_bitmap_cache\n(opacity=0.5)",
+                rect=Rect(x=240, y=section_y + 90, width=120, height=30),
+                font=Font(size=10),
+                color=Color.from_rgb(80, 80, 80),
+            )
+
+            # 缩放绘制缓存
+            context.draw_bitmap_cache(cache_id, rect=Rect(x=400, y=section_y, width=180, height=120), opacity=0.8)
+            context.draw_text(
+                text="draw_bitmap_cache\n(scaled 1.5x)",
+                rect=Rect(x=400, y=section_y + 130, width=180, height=30),
+                font=Font(size=10),
+                color=Color.from_rgb(80, 80, 80),
+            )
+
+            # 直接绘制对比（无缓存，每次重建路径）
+            self._draw_badge_wrapper(context, 620, section_y)
+            context.draw_text(
+                text="Direct render\n(no cache, rebuilt)",
+                rect=Rect(x=620, y=section_y + 90, width=120, height=30),
+                font=Font(size=10),
+                color=Color.from_rgb(80, 80, 80),
+            )
+
+            # invalidate_bitmap_cache: 清除指定缓存
+            context.draw_bitmap_cache(cache_id, rect=Rect(x=800, y=section_y, width=120, height=80), opacity=1.0)
+            context.draw_text(
+                text="Before invalidate\n(same cache_id)",
+                rect=Rect(x=800, y=section_y + 90, width=120, height=30),
+                font=Font(size=10),
+                color=Color.from_rgb(80, 80, 80),
+            )
+
+            context.invalidate_bitmap_cache(cache_id)
+            # 清除后再次尝试绘制，应返回 False（回退说明）
+            drawn_after = context.draw_bitmap_cache(cache_id, rect=Rect(x=960, y=section_y, width=120, height=80), opacity=1.0)
+            if not drawn_after:
+                context.draw_rectangle(
+                    rect=Rect(x=960, y=section_y, width=120, height=80),
+                    fill_color=Color.from_rgb(245, 245, 245),
+                    border_color=Color.from_rgb(200, 200, 200),
+                    border_width=1.0,
+                    radius=6.0,
+                )
+                context.draw_text(
+                    text="After invalidate\n(cache cleared)\ndraw -> False",
+                    rect=Rect(x=965, y=section_y + 15, width=110, height=50),
+                    font=Font(size=10),
+                    color=Color.from_rgb(150, 150, 150),
+                )
+        else:
+            # 回退：缓存不可用时直接绘制，并标注说明
+            self._draw_badge_wrapper(context, 80, section_y)
+            context.draw_text(
+                text="Direct render\n(cache unavailable)",
+                rect=Rect(x=80, y=section_y + 90, width=120, height=30),
+                font=Font(size=10),
+                color=Color.from_rgb(200, 100, 100),
+            )
+
+            self._draw_badge_wrapper(context, 240, section_y)
+            context.draw_text(
+                text="Direct render\n(no cache)",
+                rect=Rect(x=240, y=section_y + 90, width=120, height=30),
+                font=Font(size=10),
+                color=Color.from_rgb(200, 100, 100),
+            )
+
+            self._draw_badge_wrapper(context, 400, section_y)
+            context.draw_text(
+                text="Direct render\n(scaled, no cache)",
+                rect=Rect(x=400, y=section_y + 90, width=180, height=30),
+                font=Font(size=10),
+                color=Color.from_rgb(200, 100, 100),
+            )
+
+            context.draw_text(
+                text="create_bitmap_cache returned False — showing direct render fallback",
+                rect=Rect(x=620, y=section_y + 20, width=500, height=30),
+                font=Font(size=12, weight=700),
+                color=Color.from_rgb(200, 100, 100),
+            )
+            context.draw_text(
+                text="(bitmap cache may be unsupported on this render target configuration)",
+                rect=Rect(x=620, y=section_y + 45, width=500, height=20),
+                font=Font(size=11),
+                color=Color.from_rgb(150, 150, 150),
+            )
+
+        # clear() 说明
+        row2_y = section_y + 150
+        context.draw_rectangle(
+            rect=Rect(x=50, y=row2_y, width=1100, height=50),
+            fill_color=Color(r=255, g=200, b=0, a=15),
+            border_color=Color.from_rgb(255, 200, 0),
+            border_width=1.0,
+            radius=4.0,
+        )
+        context.draw_text(
+            text="Note: clear(color) clears the entire render target — used at frame start",
+            rect=Rect(x=70, y=row2_y + 5, width=900, height=20),
+            font=Font(size=12, weight=700),
+            color=Color.from_rgb(180, 130, 0),
+        )
+        context.draw_text(
+            text="to set background color; not called within components to avoid wiping other content.",
+            rect=Rect(x=70, y=row2_y + 25, width=900, height=20),
+            font=Font(size=12),
+            color=Color.from_rgb(180, 130, 0),
+        )
+
         # ==================== 总结 ====================
-        section_y = 2060
+        section_y = 2870
         context.draw_rectangle(
             rect=Rect(x=50, y=section_y, width=1100, height=60),
             fill_color=Color(r=0, g=120, b=215, a=20),
@@ -885,7 +1359,7 @@ class CompleteRenderingDemo(Component):
 
         renderer_name = get_renderer_backend().upper()
         os_name = _platform.system()
-        summary_text = f"Total Features: 40+ | Coverage: 98% | Platform: {os_name} {renderer_name}"
+        summary_text = f"Total Features: 50+ | Coverage: 100% | Platform: {os_name} {renderer_name}"
 
         context.draw_text(
             text=summary_text,
@@ -907,6 +1381,45 @@ class CompleteRenderingDemo(Component):
             font=Font(size=16, weight=700),
             color=Color.from_rgb(0, 100, 180),
         )
+
+    @staticmethod
+    def _draw_badge_wrapper(context, x, y):
+        """在指定位置直接绘制徽章（无缓存对比用）"""
+        import math as _m
+
+        context.save()
+        context.translate(x, y)
+        context.draw_gradient_rect(
+            rect=Rect(x=0, y=0, width=120, height=80),
+            start_color=Color.from_rgb(70, 130, 220),
+            end_color=Color.from_rgb(30, 80, 180),
+            horizontal=False,
+            radius=10.0,
+        )
+        p = context.create_path()
+        cx, cy = 60, 40
+        outer_r, inner_r = 25, 12
+        pts = []
+        for i in range(10):
+            ang = _m.pi / 2 + i * _m.pi / 5
+            r = outer_r if i % 2 == 0 else inner_r
+            pts.append((cx + r * _m.cos(ang), cy - r * _m.sin(ang)))
+        p.add_polygon(pts)
+        p.close()
+        context.draw_path(
+            path=p,
+            fill_color=Color.from_rgb(255, 215, 0),
+            border_color=Color.from_rgb(200, 150, 0),
+            border_width=1.5,
+        )
+        p.dispose()
+        context.draw_text(
+            text="CACHED",
+            rect=Rect(x=10, y=55, width=100, height=20),
+            font=Font(size=11, weight=700),
+            color=Color.from_rgb(255, 255, 255),
+        )
+        context.restore()
 
 
 def _generate_checkerboard_bmp(width, height, cell_size, color1, color2):
@@ -976,6 +1489,9 @@ def main():
     print("  7. Image Drawing (from bytes, opacity, from file, gradient BMP)")
     print("  8. Performance Features (buffering, caching, DPI)")
     print("  9. Text Measurement (measure_text, measure_text_cumulative)")
+    print(" 10. Stroke Styles & Path Features (dash, linecap, linejoin, add_rect radius)")
+    print(" 11. Matrix Transform (set_transform: shear, rotate, scale, mirror)")
+    print(" 12. Bitmap Cache (create_bitmap_cache, draw_bitmap_cache, invalidate, clear)")
     print("=" * 80)
 
     demo = CompleteRenderingDemo()

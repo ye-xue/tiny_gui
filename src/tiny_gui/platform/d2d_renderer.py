@@ -2384,7 +2384,7 @@ class D2DGraphicsContext(IGraphicsContext):
                     text_layouts_cache=self._cached_text_layouts,
                 )
                 draw_fn(cache_ctx)
-                d2d_rt_end_draw(bitmap_rt, None, None)
+                d2d_rt_end_draw(bitmap_rt)
                 hr, bitmap = d2d_brt_get_bitmap(bitmap_rt)
                 if hr != 0 or not bitmap:
                     return False
