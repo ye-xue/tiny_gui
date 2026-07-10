@@ -22,6 +22,7 @@ Positioned:
 
 from tiny_gui.ui import (
     BoxConstraints,
+    Column,
     Component,
     Positioned,
     Stack,
@@ -312,3 +313,101 @@ class TestPositionedLayout:
         assert p1.offset_y == 20
         assert c2.offset_x == (300 - 100) // 2
         assert c2.offset_y == (200 - 50) // 2
+
+
+# ==================== Stack Positioned 重定位后深层子组件位置同步 ====================
+
+
+class TestStackPositionSync:
+    """Stack 中 Positioned 重定位后深层子组件绝对位置同步的回归测试
+
+    回归场景：当容器（Stack）重新定位其子组件（Positioned，改变其 offset）时，
+    Positioned 的孙组件（Column 内的 box1/box2）会得到 stale 的绝对位置。
+    根因：布局期间 Positioned.layout() 先运行 child.layout()（即 Column.layout，
+    在此期间 box1/box2 被 set_bounds_internal 基于 Column 的旧位置定位），
+    之后才运行 child.set_bounds_internal()（更新 Column 自身位置）。
+    首帧后根节点 _position_dirty=False，update_absolute_position()（不带 force）
+    在根节点提前返回，永远到达不了位置 stale 的深层子组件。
+    force=True 强制遍历整棵子树以修正该问题。
+    """
+
+    def _make_tree(self, left=10, top=10):
+        """构建 root → Stack → Positioned(left, top) → Column([box1, box2]) 结构"""
+        box1 = _FixedChild(100, 60, "box1")
+        box2 = _FixedChild(100, 60, "box2")
+        col = Column(
+            children=[box1, box2],
+            cross_axis_align="start",
+            main_axis_align="start",
+            spacing=0,
+        )
+        pos_child = Positioned(left=left, top=top, child=col)
+        s = Stack(children=[pos_child])
+        # root 作为根组件，模拟 Window 角色
+        root = Component()
+        root.add_child(s)
+        return root, s, pos_child, col, box1, box2
+
+    def _layout_root(self, root, constraints):
+        """模拟 Window.layout + Window._on_paint 的布局流程"""
+        for child in root._children:
+            if child.visible:
+                cw, ch = child.layout(constraints)
+                child.set_bounds_internal(0, 0, cw, ch)
+
+    def test_first_frame_positions_correct(self):
+        """首帧布局后，深层子组件绝对位置正确"""
+        root, s, pos_child, col, box1, box2 = self._make_tree(left=10, top=10)
+        constraints = BoxConstraints.tight(200, 200)
+        self._layout_root(root, constraints)
+        root.update_absolute_position(force=True)
+
+        # root(0,0) → Stack(0,0) → Positioned(10,10) → Column(10,10) → box1(10,10)
+        assert box1.x == 10
+        assert box1.y == 10
+
+    def test_reposition_stale_without_force(self):
+        """Positioned 重定位后不带 force 时深层子组件位置 stale（BUG 复现）"""
+        root, s, pos_child, col, box1, box2 = self._make_tree(left=10, top=10)
+        constraints = BoxConstraints.tight(200, 200)
+
+        # 首帧
+        self._layout_root(root, constraints)
+        root.update_absolute_position(force=True)
+        assert box1.x == 10
+
+        # 重定位 Positioned
+        pos_child.left = 30
+        pos_child.top = 30
+        self._layout_root(root, constraints)
+
+        # layout 后：pos_child.offset_x=30, pos_child.x = Stack.x(0) + 30 = 30
+        # 但 box1 在 Column.layout 期间基于 Column 旧 x(10) 定位 → box1.x=10 (stale)
+        assert pos_child.x == 30  # Positioned 自身位置已由 set_bounds_internal 更新
+        assert box1.x == 10  # stale: 基于 Column 旧 x=10
+
+        # 不带 force：根节点 clean → 提前返回 → 深层子组件不更新
+        root.update_absolute_position()
+        assert box1.x == 10  # 仍 stale
+
+    def test_reposition_fixed_with_force(self):
+        """Positioned 重定位后带 force=True 时深层子组件位置正确同步（修复验证）"""
+        root, s, pos_child, col, box1, box2 = self._make_tree(left=10, top=10)
+        constraints = BoxConstraints.tight(200, 200)
+
+        # 首帧
+        self._layout_root(root, constraints)
+        root.update_absolute_position(force=True)
+
+        # 重定位 Positioned
+        pos_child.left = 30
+        pos_child.top = 30
+        self._layout_root(root, constraints)
+        assert box1.x == 10  # layout 后 stale
+
+        # 带 force=True：强制遍历整棵树 → 深层子组件正确同步
+        root.update_absolute_position(force=True)
+        assert box1.x == 30  # 正确：Positioned.x(30) + box1.offset(0) = 30
+        assert box1.y == 30  # 正确：Positioned.y(30) + box1.offset(0) = 30
+        assert box2.x == 30  # 正确：Positioned.x(30) + box2.offset(0) = 30
+        assert box2.y == 90  # 正确：Positioned.y(30) + box2.offset(0, 60) = 90

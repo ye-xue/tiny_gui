@@ -28,11 +28,11 @@ class _TrackComponent(Component):
         self.height = self._fixed_height
         return (self.width, self.height)
 
-    def update_absolute_position(self):
-        # 仅在真正进入计算时计数（dirty 时才计算）
+    def update_absolute_position(self, force: bool = False):
+        # 仅在真正进入计算时计数（dirty 或 force 时才计算）
         was_dirty = self._position_dirty
-        super().update_absolute_position()
-        if was_dirty:
+        super().update_absolute_position(force=force)
+        if was_dirty or force:
             self._update_count += 1
 
     @property
@@ -223,6 +223,113 @@ class TestUpdateAbsolutePositionPruning:
         # root 未 dirty，直接返回，不递归
         assert c1.update_count == 1
         assert c2.update_count == 1
+
+    def test_force_traverses_clean_root_to_dirty_deep_descendant(self):
+        """根节点 clean 但深层后代位置 stale 时，force=True 必须遍历到深层后代
+
+        这是路由切换/滚动重叠两个 bug 的根因回归测试。
+        布局顺序为 parent.layout → child.set_bounds_internal → parent.set_bounds_internal，
+        因此 child 的 y 基于 parent 的旧 y 计算；parent.set_bounds_internal 随后更新 parent.y，
+        但 child._position_dirty 仍为 False（child.set_bounds_internal 运行时 parent 还未 dirty）。
+        首帧后 Window._position_dirty=False，update_absolute_position() 在根节点提前返回，
+        无法到达位置 stale 的深层子组件。force=True 强制遍历修复之。
+        """
+        root = _TrackComponent("root")
+        mid = _TrackComponent("mid")
+        leaf = _TrackComponent("leaf")
+        mid.parent = root
+        leaf.parent = mid
+        root.add_child(mid)
+        mid.add_child(leaf)
+
+        # 首帧布局并同步位置：root(0,0) → mid(0,0) → leaf(0,0)
+        root.set_bounds_internal(0, 0, 100, 100)
+        mid.set_bounds_internal(0, 0, 100, 50)
+        leaf.set_bounds_internal(0, 0, 50, 20)
+        root.update_absolute_position(force=True)
+        assert leaf.x == 0 and leaf.y == 0
+
+        # 模拟第二帧（滚动/路由切换后）：
+        # 1. root 不变（clean，首帧后状态）
+        root._position_dirty = False
+        mid._position_dirty = False
+        # 2. mid.layout 先运行 → leaf.set_bounds_internal 用 mid 的旧 y(0) 定位 leaf
+        leaf.set_bounds_internal(0, 0, 50, 20)  # offset 未变，mid._position_dirty=False → leaf clean
+        assert leaf._position_dirty is False
+        assert leaf.y == 0  # 基于 mid 旧 y(0)
+        # 3. mid.set_bounds_internal 后运行，mid.y 更新为新值 50
+        mid.set_bounds_internal(0, 50, 100, 50)  # offset_changed → mid._position_dirty=True
+        assert mid.y == 50
+        # 此时 leaf.y 仍为 0（stale），但 leaf._position_dirty=False
+        assert leaf.y == 0
+
+        # 不带 force：root clean → 提前返回，leaf 不会被更新（BUG）
+        root.update_absolute_position()
+        assert leaf.y == 0  # 仍是 stale 值
+
+        # 带 force=True：强制遍历整棵树，leaf.y 基于 mid 新 y(50) 重算
+        root.update_absolute_position(force=True)
+        assert leaf.y == 50  # 正确值
+
+    def test_layout_ordering_child_positioned_before_parent_set_bounds(self):
+        """布局顺序导致子组件位置 stale 的机制测试
+
+        Flutter 风格布局顺序为：
+          parent.layout → child.layout → child.set_bounds_internal → parent.set_bounds_internal
+
+        因此 child.set_bounds_internal 执行时 parent 的 x/y 仍是旧值，
+        child.x = parent.x(旧) + offset → stale。
+        随后 parent.set_bounds_internal 更新 parent.x，但 child.x 不会自动跟随。
+        这是路由切换和滚动重叠两个 bug 的共同机制根因。
+        """
+        root = _TrackComponent("root")
+        mid = _TrackComponent("mid")
+        leaf = _TrackComponent("leaf")
+        mid.parent = root
+        leaf.parent = mid
+        root.add_child(mid)
+        mid.add_child(leaf)
+
+        # 首帧：root(0,0) → mid(0,0) → leaf(0,0)
+        root.set_bounds_internal(0, 0, 100, 100)
+        mid.set_bounds_internal(10, 10, 80, 80)
+        leaf.set_bounds_internal(5, 5, 50, 20)
+        root.update_absolute_position(force=True)
+        assert mid.x == 10 and mid.y == 10
+        assert leaf.x == 15 and leaf.y == 15  # mid(10,10) + leaf offset(5,5)
+
+        # 第二帧：模拟布局顺序
+        root._position_dirty = False
+        mid._position_dirty = False
+        leaf._position_dirty = False
+
+        # 1. mid.layout 运行 → leaf.set_bounds_internal 先执行（mid.x 仍是旧值 10）
+        leaf.set_bounds_internal(5, 5, 50, 20)  # offset 未变, mid._position_dirty=False → leaf clean
+        assert leaf.x == 15  # = mid.x(旧=10) + 5，基于旧 mid.x
+        assert leaf._position_dirty is False
+
+        # 2. mid.set_bounds_internal 后执行，mid.x 更新为新值 20
+        mid.set_bounds_internal(20, 20, 80, 80)  # offset_changed → mid._position_dirty=True
+        assert mid.x == 20  # = root.x(0) + 20
+        # 但 leaf.x 仍为 15（基于旧 mid.x=10），且 leaf._position_dirty=False
+        assert leaf.x == 15  # stale
+        assert leaf._position_dirty is False
+
+        # 不带 force：root clean → 提前返回 → leaf.x 不更新
+        root.update_absolute_position()
+        assert leaf.x == 15  # 仍 stale
+
+        # 带 force=True：leaf.x 基于 mid 新 x(20) 重算
+        root.update_absolute_position(force=True)
+        assert leaf.x == 25  # = mid.x(20) + 5 = 25，正确
+
+    def test_update_absolute_position_has_force_parameter(self):
+        """update_absolute_position 必须接受 force 参数（防止参数被移除导致回归）"""
+        import inspect
+
+        sig = inspect.signature(Component.update_absolute_position)
+        assert "force" in sig.parameters
+        assert sig.parameters["force"].default is False
 
 
 # ==================== find_component_at 与 virtual_children ====================

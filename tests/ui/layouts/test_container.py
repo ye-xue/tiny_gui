@@ -13,7 +13,7 @@ Container 通用容器布局组件独立测试
 9. tuple 形式的 padding 和 margin
 """
 
-from tiny_gui.ui import BoxConstraints, Component, Container
+from tiny_gui.ui import BoxConstraints, Column, Component, Container
 from tiny_gui.ui.enums import ContainerAlignment
 
 
@@ -337,3 +337,97 @@ class TestContainerConstraints:
         c.layout(BoxConstraints.tight(100, 100))
         assert child.width <= 100 - 60
         assert child.height <= 100 - 60
+
+
+class TestContainerAlignmentPositionSync:
+    """Container 对齐方式变化后深层子组件绝对位置同步测试
+
+    回归 Container.alignment 变化时的位置同步 bug：
+    布局期间 child.layout() 先于 child.set_bounds_internal() 运行，导致孙组件基于
+    child 旧位置定位 → stale。首帧后 root._position_dirty=False，
+    update_absolute_position()（不带 force）在根节点提前返回，无法到达 stale 孙组件。
+    布局树：root → Container(width=200, height=200, alignment=X) → Column → [box1, box2]
+    """
+
+    def _make_tree(self, alignment=ContainerAlignment.CENTER):
+        """构建 root → Container(200x200, alignment) → Column([box1, box2]) 结构"""
+        box1 = _FixedChild(100, 60, "box1")
+        box2 = _FixedChild(100, 60, "box2")
+        col = Column(
+            children=[box1, box2],
+            cross_axis_align="start",
+            main_axis_align="start",
+            spacing=0,
+            main_axis_size="min",
+        )
+        container = Container(
+            child=col, width=200, height=200, padding=0, margin=0, alignment=alignment
+        )
+        # root 作为根组件，模拟 Window 角色
+        root = Component()
+        root.add_child(container)
+        return root, container, col, box1, box2
+
+    def _layout_root(self, root, constraints):
+        """模拟 Window 布局流程：遍历 root._children，先 layout 再 set_bounds_internal"""
+        for child in root._children:
+            if child.visible:
+                cw, ch = child.layout(constraints)
+                child.set_bounds_internal(0, 0, cw, ch)
+
+    def test_first_frame_positions_correct(self):
+        """首帧布局后，深层子组件绝对位置正确"""
+        root, container, col, box1, box2 = self._make_tree(ContainerAlignment.CENTER)
+        constraints = BoxConstraints.tight(200, 200)
+        self._layout_root(root, constraints)
+        root.update_absolute_position(force=True)
+
+        # Container(0,0) → Column(50,40) → box1(50,40), box2(50,100)
+        assert box1.x == 50
+        assert box1.y == 40
+        assert box2.x == 50
+        assert box2.y == 100
+
+    def test_alignment_change_stale_without_force(self):
+        """对齐方式变化后不带 force 时深层子组件位置 stale（BUG 复现）"""
+        root, container, col, box1, box2 = self._make_tree(ContainerAlignment.CENTER)
+        constraints = BoxConstraints.tight(200, 200)
+
+        # 首帧
+        self._layout_root(root, constraints)
+        root.update_absolute_position(force=True)
+
+        # 切换对齐方式（触发 request_layout）
+        container.alignment = ContainerAlignment.BOTTOM_RIGHT
+        self._layout_root(root, constraints)
+
+        # layout 后：col.x = 100（Column 自身由 set_bounds_internal 更新）
+        assert col.x == 100
+        # 但 box1.x 仍为 50（stale：基于 Column 旧 x=50）
+        assert box1.x == 50
+
+        # 不带 force：根节点 clean → 提前返回 → 深层子组件不更新
+        root.update_absolute_position()
+        assert box1.x == 50  # 仍 stale
+
+    def test_alignment_change_fixed_with_force(self):
+        """对齐方式变化后带 force=True 时深层子组件位置正确同步（修复验证）"""
+        root, container, col, box1, box2 = self._make_tree(ContainerAlignment.CENTER)
+        constraints = BoxConstraints.tight(200, 200)
+
+        # 首帧
+        self._layout_root(root, constraints)
+        root.update_absolute_position(force=True)
+
+        # 切换对齐方式
+        container.alignment = ContainerAlignment.BOTTOM_RIGHT
+        self._layout_root(root, constraints)
+
+        # 带 force=True：强制遍历整棵树 → 深层子组件正确同步
+        root.update_absolute_position(force=True)
+        # Column(100,80) + box1(0,0) = (100,80)
+        assert box1.x == 100
+        assert box1.y == 80
+        # Column(100,80) + box2(0,60) = (100,140)
+        assert box2.x == 100
+        assert box2.y == 140

@@ -1,7 +1,7 @@
 """测试 RouterView 组件"""
 
 from tiny_gui import Router
-from tiny_gui.ui import BoxConstraints, Column, Component, RouterView, Text, Window
+from tiny_gui.ui import BoxConstraints, Column, Component, Padding, RouterView, SizedBox, Text, Window
 
 # ==================== 测试用辅助组件 ====================
 
@@ -528,3 +528,110 @@ def test_create_component_function_factory_with_router():
     rv.update_route()
 
     assert created_with.get("router") is router
+
+
+# ==================== 路由切换后子组件绝对位置同步 ====================
+
+
+class _FixedBox(Component):
+    """固定尺寸组件，避免依赖字体测量"""
+
+    def __init__(self, w=100, h=50):
+        super().__init__()
+        self._w = w
+        self._h = h
+
+    def get_preferred_size(self):
+        return (self._w, self._h)
+
+    def layout(self, constraints):
+        self.width = self._w
+        self.height = self._h
+        return (self.width, self.height)
+
+
+class _PageA(Column):
+    def __init__(self):
+        super().__init__(children=[_FixedBox()], cross_axis_align="start", main_axis_align="start")
+
+
+class _PageB(Column):
+    def __init__(self):
+        super().__init__(children=[_FixedBox()], cross_axis_align="start", main_axis_align="start")
+
+
+class TestRouteSwitchPositionSync:
+    """路由切换后子组件绝对位置同步测试
+
+    回归 demo_complete.py 中切换路由时组件布局错乱的问题。
+    根因：新页面组件创建时 x/y=0，其子组件在 layout 期间基于 page 的初始 x/y 定位，
+    随后 page.set_bounds_internal 更新 page.x/y，但子组件位置 stale。
+    首帧后根节点 _position_dirty=False，update_absolute_position() 提前返回无法到达深层子组件。
+    """
+
+    def _make_tree(self):
+        router = Router()
+        router.add_route("/a", _PageA)
+        router.add_route("/b", _PageB)
+        rv = RouterView()
+        # Padding 将 RouterView 偏移到 (50, 50)，使新页面子组件的 stale 位置与正确位置产生差异
+        root = Padding(padding=50, child=rv)
+        Window(child=root, router=router)
+        router.on_navigate(lambda r: rv.update_route(r))
+        return root, rv, router
+
+    def test_first_frame_positions_correct(self):
+        """首帧布局后，页面子组件绝对位置正确"""
+        root, rv, router = self._make_tree()
+        router.push("/a")
+        root.layout(BoxConstraints(0, 400, 0, 300))
+        root.update_absolute_position(force=True)
+
+        page = rv.current_component
+        box = page._children[0]
+        # root(0,0) → Padding offset(50,50) → page(50,50) → box(50,50)
+        assert box.x == 50
+        assert box.y == 50
+
+    def test_route_switch_stale_without_force(self):
+        """路由切换后不带 force 时深层子组件位置 stale（BUG 复现）"""
+        root, rv, router = self._make_tree()
+        constraints = BoxConstraints(0, 400, 0, 300)
+
+        # 首帧
+        router.push("/a")
+        root.layout(constraints)
+        root.update_absolute_position(force=True)
+        assert rv.current_component._children[0].x == 50
+
+        # 切换路由
+        router.push("/b")
+        root.layout(constraints)
+        # 新页面 _PageB 刚创建，box 在 layout 中基于 page 初始 x=0 定位 → box.x=0 (stale)
+        new_box = rv.current_component._children[0]
+        assert new_box.x == 0  # stale: 基于 page 初始 x=0
+
+        # 不带 force：根节点 clean → 提前返回 → box.x 不更新
+        root.update_absolute_position()
+        assert new_box.x == 0  # 仍 stale
+
+    def test_route_switch_fixed_with_force(self):
+        """路由切换后带 force=True 时深层子组件位置正确同步（修复验证）"""
+        root, rv, router = self._make_tree()
+        constraints = BoxConstraints(0, 400, 0, 300)
+
+        # 首帧
+        router.push("/a")
+        root.layout(constraints)
+        root.update_absolute_position(force=True)
+
+        # 切换路由
+        router.push("/b")
+        root.layout(constraints)
+        new_box = rv.current_component._children[0]
+        assert new_box.x == 0  # layout 后仍 stale
+
+        # 带 force=True：强制遍历整棵树 → box.x 正确同步
+        root.update_absolute_position(force=True)
+        assert new_box.x == 50  # 正确：page.x(50) + box.offset(0) = 50
+        assert new_box.y == 50

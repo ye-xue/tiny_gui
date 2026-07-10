@@ -1152,7 +1152,7 @@ class Component:
         """
         return (0, 0)
 
-    def update_absolute_position(self):
+    def update_absolute_position(self, force: bool = False):
         """
         强制更新绝对坐标缓存
 
@@ -1162,8 +1162,14 @@ class Component:
         性能优化：利用 _position_dirty 剪枝，跳过位置未变的整个子树。
         set_bounds_internal 在 offset 变化时标记 dirty，确保变更不会被跳过。
         若自身位置变化，强制标记子组件 dirty（子组件的绝对坐标依赖父坐标）。
+
+        Args:
+            force: 强制遍历整个子树。布局后根节点调用时应传 True，因为布局过程中
+                set_bounds_internal 的 dirty 标记时机无法覆盖所有情况（例如子组件
+                offset 未变但其父组件位置变化的场景），强制遍历可确保整棵树的绝对
+                坐标与最新布局一致。targeted 调用（如滚动）可保持 False 以利用剪枝。
         """
-        if not self._position_dirty:
+        if not force and not self._position_dirty:
             return  # 位置已正确，跳过整个子树
 
         old_x, old_y = self.x, self.y
@@ -1192,10 +1198,10 @@ class Component:
         # 递归到子组件（子组件通过自身的 _position_dirty 剪枝）
         virtual = self.virtual_children
         for child in self._children:
-            child.update_absolute_position()
+            child.update_absolute_position(force=force)
         if virtual:
             for child in virtual:
-                child.update_absolute_position()
+                child.update_absolute_position(force=force)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         """

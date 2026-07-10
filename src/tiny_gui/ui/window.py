@@ -1610,7 +1610,10 @@ class Window(Component):
                     if enable_perf:
                         timings["layout"] = (time.perf_counter() - t0) * 1000
 
-                    self.update_absolute_position()
+                    # 布局后强制遍历整棵树，确保深层子组件的绝对坐标同步更新。
+                    # 布局过程中 set_bounds_internal 的 dirty 标记无法覆盖所有情况
+                    # （例如子组件 offset 未变但父组件位置变化），必须强制遍历。
+                    self.update_absolute_position(force=True)
                 elif enable_perf:
                     timings["layout"] = 0.0
 

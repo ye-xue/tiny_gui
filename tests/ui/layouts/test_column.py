@@ -25,6 +25,7 @@ from tiny_gui.ui import (
     Flexible,
     MainAxisAlignment,
     MainAxisSize,
+    SizedBox,
     Spacer,
 )
 
@@ -668,3 +669,87 @@ class TestColumnEdgeCases:
         col.layout(BoxConstraints(0, 500, 0, float("inf")))
         assert col.height == 30
         assert col.width == 100
+
+
+class TestColumnSpacingPositionSync:
+    """Column spacing 变化后孙组件绝对位置同步测试
+
+    回归布局位置同步 bug：当 Column 因 spacing 变化重新排列子组件时，
+    子组件（inner_column）自身的 offset 会通过 _set_child_bounds 更新，
+    但其孙组件（box1/box2）在 inner_column.layout() 期间基于 inner_column
+    的旧位置定位 → stale。首帧后根节点 _position_dirty=False，
+    update_absolute_position() 不带 force 在根节点提前返回，
+    无法到达深层 stale 的孙组件。
+
+    树结构: root_column → [SizedBox(100x50), inner_column([box1, box2])]
+    """
+
+    def _make_tree(self):
+        box1 = _FixedChild(100, 60, "box1")
+        box2 = _FixedChild(100, 60, "box2")
+        inner_column = Column(
+            children=[box1, box2],
+            spacing=0,
+            cross_axis_align="start",
+            main_axis_align="start",
+        )
+        root_column = Column(
+            children=[SizedBox(width=100, height=50), inner_column],
+            spacing=0,
+            cross_axis_align="start",
+            main_axis_align="start",
+        )
+        return root_column, inner_column, box1, box2
+
+    def test_first_frame_positions_correct(self):
+        """首帧布局后，孙组件绝对位置正确"""
+        root_column, inner_col, box1, box2 = self._make_tree()
+        constraints = BoxConstraints.tight(200, 300)
+        root_column.layout(constraints)
+        root_column.update_absolute_position(force=True)
+
+        # spacing=0: SizedBox(高50) → inner_column 在 y=50
+        # box1 在 inner_column.y + 0 = 50, box2 在 inner_column.y + 60 = 110
+        assert box1.y == 50
+        assert box2.y == 110
+
+    def test_spacing_change_stale_without_force(self):
+        """spacing 变化后不带 force 时孙组件位置 stale（BUG 复现）"""
+        root_column, inner_col, box1, box2 = self._make_tree()
+        constraints = BoxConstraints.tight(200, 300)
+
+        # 首帧
+        root_column.layout(constraints)
+        root_column.update_absolute_position(force=True)
+        assert box1.y == 50
+
+        # 改 spacing 并重新布局
+        root_column.spacing = 10
+        root_column.layout(constraints)
+        # inner_column 自身位置已更新到 y=60（50 + 10 spacing）
+        assert inner_col.y == 60
+        # 但 box1 在 inner_column.layout() 期间基于 inner_column 旧 y=50 定位 → stale
+        assert box1.y == 50
+
+        # 不带 force：根节点 clean → 提前返回 → box1.y 不更新
+        root_column.update_absolute_position()
+        assert box1.y == 50  # 仍 stale
+
+    def test_spacing_change_fixed_with_force(self):
+        """spacing 变化后带 force=True 时孙组件位置正确同步（修复验证）"""
+        root_column, inner_col, box1, box2 = self._make_tree()
+        constraints = BoxConstraints.tight(200, 300)
+
+        # 首帧
+        root_column.layout(constraints)
+        root_column.update_absolute_position(force=True)
+
+        # 改 spacing 并重新布局
+        root_column.spacing = 10
+        root_column.layout(constraints)
+        assert box1.y == 50  # layout 后仍 stale
+
+        # 带 force=True：强制遍历整棵树 → box1.y 正确同步
+        root_column.update_absolute_position(force=True)
+        assert box1.y == 60  # 正确：inner_column.y(60) + box1 偏移 0
+        assert box2.y == 120  # 正确：inner_column.y(60) + box2 偏移 60

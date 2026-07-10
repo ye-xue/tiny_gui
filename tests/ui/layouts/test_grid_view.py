@@ -420,3 +420,94 @@ class TestGridViewCardHeightWithInf:
 def cell_width(child, gv, available):
     total_spacing = gv.spacing * (gv.columns - 1) if gv.columns > 1 else 0
     return max(0, (available - total_spacing) / gv.columns)
+
+
+class TestGridViewPositionSync:
+    """回归测试：GridView 重新定位子组件后，孙组件的绝对位置可能过期。
+
+    Bug：当 GridView 在布局中改变子组件（Column）的 offset 时，
+    Column 的孙组件（box1/box2）会基于 Column 的旧位置计算绝对坐标，
+    因为 child.layout() 先于 child.set_bounds_internal() 执行。
+    首帧后 root._position_dirty 为 False，update_absolute_position()
+    不带 force=True 时会在 root 处提前返回，无法到达过期的孙组件。
+    """
+
+    @staticmethod
+    def _layout_root(root, constraints):
+        cw, ch = constraints.max_width, constraints.max_height
+        for child in root._children:
+            child.layout(constraints)
+            child.set_bounds_internal(0, 0, cw, ch)
+
+    @staticmethod
+    def _build_tree(columns=2):
+        box1 = _FixedChild(100, 60, "box1")
+        box2 = _FixedChild(100, 60, "box2")
+        col = Column(
+            children=[box1, box2],
+            spacing=0,
+            cross_axis_align="start",
+            main_axis_align="start",
+        )
+        grid_view = GridView(
+            children=[
+                _FixedChild(100, 60),
+                col,
+                _FixedChild(100, 60),
+                _FixedChild(100, 60),
+            ],
+            columns=columns,
+            spacing=0,
+            run_spacing=0,
+            cross_axis_align="start",
+            main_axis_align="start",
+        )
+        root = Component()
+        root.add_child(grid_view)
+        return root, grid_view, col, box1, box2
+
+    def test_first_frame_positions_correct(self):
+        constraints = BoxConstraints.tight(200, 300)
+        root, grid_view, col, box1, box2 = self._build_tree(columns=2)
+        self._layout_root(root, constraints)
+        root.update_absolute_position(force=True)
+        # col 在第二列第一行：(100, 0)；box1 在 col 内 offset (0, 0)
+        assert box1.x == 100
+        assert box1.y == 0
+
+    def test_columns_change_stale_without_force(self):
+        constraints = BoxConstraints.tight(200, 300)
+        root, grid_view, col, box1, box2 = self._build_tree(columns=2)
+        self._layout_root(root, constraints)
+        root.update_absolute_position(force=True)
+
+        # 改为 1 列：col 移到第二行 (0, 60)
+        grid_view.columns = 1
+        self._layout_root(root, constraints)
+
+        # col 自身位置已更新
+        assert col.x == 0
+        assert col.y == 60
+        # box1 基于旧的 col.x=100 计算，仍是过期的
+        assert box1.x == 100
+        # 不带 force 时 root._position_dirty=False，提前返回，孙组件仍过期
+        root.update_absolute_position()
+        assert box1.x == 100
+
+    def test_columns_change_fixed_with_force(self):
+        constraints = BoxConstraints.tight(200, 300)
+        root, grid_view, col, box1, box2 = self._build_tree(columns=2)
+        self._layout_root(root, constraints)
+        root.update_absolute_position(force=True)
+
+        grid_view.columns = 1
+        self._layout_root(root, constraints)
+
+        # force=True 强制遍历整棵树，修正过期的孙组件位置
+        root.update_absolute_position(force=True)
+        # col 在 (0, 60)；box1 offset (0, 0) → (0, 60)
+        assert box1.x == 0
+        assert box1.y == 60
+        # box2 offset (0, 60) → (0, 120)
+        assert box2.x == 0
+        assert box2.y == 120

@@ -9,10 +9,12 @@ ListView 普通模式独立测试
 5. scrollbar 模式
 6. 枚举 setter
 7. 边界条件
+8. 滚动后深层子组件绝对位置同步（回归 demo_icons.py 重叠 bug）
 """
 
 from tiny_gui.ui import (
     BoxConstraints,
+    Column,
     Component,
     ListView,
     ScrollbarMode,
@@ -234,3 +236,161 @@ class TestListViewEdgeCases:
         lv.scroll_offset = 50
         lv.layout(BoxConstraints(0, 500, 0, 100))
         assert c1.offset_y < 0
+
+
+# ==================== 滚动后深层子组件绝对位置同步 ====================
+
+
+class TestScrollDeepPositionSync:
+    """滚动后深层子组件绝对位置同步测试
+
+    回归 demo_icons.py 中滚动鼠标滚轮时内容重叠的问题。
+    根因：ListView 滚动后 Column.set_bounds_internal 更新 Column.offset_y，
+    但 Column 的子组件在 Column.layout 期间已基于 Column 旧 y 定位（layout 顺序：
+    child.layout → child.set_bounds_internal → parent.set_bounds_internal）。
+    首帧后根节点 _position_dirty=False，update_absolute_position() 提前返回，
+    无法到达位置 stale 的深层子组件。force=True 强制遍历修复之。
+    """
+
+    def _make_tree(self):
+        """构建 root → ListView → Column → [box1, box2] 结构"""
+        box1 = _FixedChild(100, 60, "box1")
+        box2 = _FixedChild(100, 60, "box2")
+        col = Column(children=[box1, box2], cross_axis_align="start", main_axis_align="start", spacing=0)
+        lv = ListView(children=[col], spacing=0, padding=0, scrollbar_mode="never")
+        # root 作为根组件，模拟 Window 角色
+        root = Component()
+        root.add_child(lv)
+        return root, lv, col, box1, box2
+
+    def _layout_root(self, root, constraints):
+        """模拟 Window.layout + Window._on_paint 的布局流程"""
+        for child in root._children:
+            if child.visible:
+                cw, ch = child.layout(constraints)
+                child.set_bounds_internal(0, 0, cw, ch)
+
+    def test_first_frame_positions_correct(self):
+        """首帧布局后，深层子组件绝对位置正确"""
+        root, lv, col, box1, box2 = self._make_tree()
+        constraints = BoxConstraints(0, 400, 0, 200)
+        self._layout_root(root, constraints)
+        root.update_absolute_position(force=True)
+
+        # root(0,0) → lv(0,0) → col(0,0) → box1(0,0), box2(0,60)
+        assert box1.x == 0 and box1.y == 0
+        assert box2.x == 0 and box2.y == 60
+
+    def test_scroll_stale_without_force(self):
+        """滚动后不带 force 时深层子组件位置 stale（BUG 复现）"""
+        root, lv, col, box1, box2 = self._make_tree()
+        constraints = BoxConstraints(0, 400, 0, 200)
+
+        # 首帧
+        self._layout_root(root, constraints)
+        root.update_absolute_position(force=True)
+        assert box1.y == 0
+        assert box2.y == 60
+
+        # 滚动
+        lv.scroll_offset = 50
+        self._layout_root(root, constraints)
+        # layout 后：col.offset_y = 0 - 50 = -50, col.y = lv.y(0) + (-50) = -50
+        # 但 box1/box2 在 col.layout 期间基于 col 旧 y(0) 定位 → box1.y=0, box2.y=60 (stale)
+        assert col.y == -50  # col 自身已更新
+        assert box1.y == 0  # stale: 基于 col 旧 y(0)
+        assert box2.y == 60  # stale: 基于 col 旧 y(0)
+
+        # 不带 force：根节点 clean → 提前返回 → 深层子组件不更新
+        root.update_absolute_position()
+        assert box1.y == 0  # 仍 stale
+        assert box2.y == 60  # 仍 stale
+
+    def test_scroll_fixed_with_force(self):
+        """滚动后带 force=True 时深层子组件位置正确同步（修复验证）"""
+        root, lv, col, box1, box2 = self._make_tree()
+        constraints = BoxConstraints(0, 400, 0, 200)
+
+        # 首帧
+        self._layout_root(root, constraints)
+        root.update_absolute_position(force=True)
+
+        # 滚动
+        lv.scroll_offset = 50
+        self._layout_root(root, constraints)
+        assert box1.y == 0  # layout 后 stale
+
+        # 带 force=True：强制遍历整棵树 → 深层子组件正确同步
+        root.update_absolute_position(force=True)
+        assert box1.y == -50  # 正确：col.y(-50) + box1.offset(0) = -50
+        assert box2.y == 10  # 正确：col.y(-50) + box2.offset(60) = 10
+
+
+class TestHorizontalScrollDeepPositionSync:
+    """水平滚动后深层子组件绝对位置同步测试
+
+    回归水平 ListView 滚动时内容重叠的问题，与垂直滚动共享同一根因。
+    布局顺序：child.layout → child.set_bounds_internal → parent.set_bounds_internal，
+    导致 child 的子组件（孙组件）基于 child 旧 x 定位 → stale。
+    """
+
+    def _make_tree(self):
+        """构建 root → ListView(水平) → Column → [box1, box2] 结构"""
+        box1 = _FixedChild(100, 60, "box1")
+        box2 = _FixedChild(100, 60, "box2")
+        col = Column(children=[box1, box2], cross_axis_align="start", main_axis_align="start", spacing=0)
+        lv = ListView(
+            children=[col], spacing=0, padding=0, scrollbar_mode="never",
+            scroll_direction="horizontal",
+        )
+        root = Component()
+        root.add_child(lv)
+        return root, lv, col, box1, box2
+
+    def _layout_root(self, root, constraints):
+        for child in root._children:
+            if child.visible:
+                cw, ch = child.layout(constraints)
+                child.set_bounds_internal(0, 0, cw, ch)
+
+    def test_horizontal_scroll_stale_without_force(self):
+        """水平滚动后不带 force 时深层子组件 x 位置 stale（BUG 复现）"""
+        root, lv, col, box1, box2 = self._make_tree()
+        constraints = BoxConstraints(0, 200, 0, 100)
+
+        # 首帧
+        self._layout_root(root, constraints)
+        root.update_absolute_position(force=True)
+        assert box1.x == 0
+        assert box2.x == 0  # Column 交叉轴 START，box2.x = col.x + 0
+
+        # 水平滚动
+        lv.scroll_offset = 50
+        self._layout_root(root, constraints)
+        # layout 后：col.offset_x = 0 - 50 = -50, col.x = lv.x(0) + (-50) = -50
+        # 但 box1/box2 在 col.layout 期间基于 col 旧 x(0) 定位 → stale
+        assert col.x == -50
+        assert box1.x == 0  # stale: 基于 col 旧 x(0)
+
+        # 不带 force：根节点 clean → 提前返回
+        root.update_absolute_position()
+        assert box1.x == 0  # 仍 stale
+
+    def test_horizontal_scroll_fixed_with_force(self):
+        """水平滚动后带 force=True 时深层子组件 x 位置正确同步（修复验证）"""
+        root, lv, col, box1, box2 = self._make_tree()
+        constraints = BoxConstraints(0, 200, 0, 100)
+
+        # 首帧
+        self._layout_root(root, constraints)
+        root.update_absolute_position(force=True)
+
+        # 水平滚动
+        lv.scroll_offset = 50
+        self._layout_root(root, constraints)
+        assert box1.x == 0  # layout 后 stale
+
+        # 带 force=True
+        root.update_absolute_position(force=True)
+        assert box1.x == -50  # 正确：col.x(-50) + box1.offset(0)
+        assert box2.x == -50  # 正确：col.x(-50) + box2.offset(0)
