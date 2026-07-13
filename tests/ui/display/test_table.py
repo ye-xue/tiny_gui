@@ -1074,3 +1074,117 @@ class TestVirtualTablePerformance:
         # 50 列 × 20 行 = 1000，水平虚拟化应远小于此
         assert text_count < 500, f"水平虚拟化未生效：{text_count} 次绘制"
         assert elapsed < 1.0, f"render 耗时 {elapsed:.2f}s 过长"
+
+
+class TestScrollbarFlicker:
+    """滚动条闪烁修复测试
+
+    验证两个修复点：
+    1. h-scrollbar 出现时扩展表格高度，避免挤压 body 视口导致 v-scrollbar 级联出现
+    2. 溢出量极小（<= 2px）时容差机制使滚动条不显示，避免过渡点附近振荡闪烁
+
+    默认参数: row_height=40, header_height=44
+    3 列共 240px, 3 行 body=120, pref_h=164
+    """
+
+    def _make_table(self, **kwargs):
+        """3 列共 240px 宽，3 行 row_height=40 header_height=44，body=120 pref_h=164"""
+        columns = [
+            TableColumn(key="id", title="ID", width=60),
+            TableColumn(key="name", title="姓名", width=100),
+            TableColumn(key="score", title="分数", width=80),
+        ]
+        data = [
+            {"id": "1", "name": "张三", "score": "85"},
+            {"id": "2", "name": "李四", "score": "92"},
+            {"id": "3", "name": "王五", "score": "78"},
+        ]
+        return VirtualTable(columns=columns, records=data, **kwargs)
+
+    def test_no_scrollbar_when_content_fits(self):
+        """内容不溢出时两个滚动条都不显示"""
+        t = self._make_table()
+        # 列宽 240 == 视口 240, body 120 == 视口 120
+        t.layout(BoxConstraints(0, 240, 0, 500))
+        assert t._h_max_scroll == 0
+        assert t.max_scroll == 0
+        assert t.height == 164  # header(44) + body(120)
+
+    def test_h_scrollbar_extends_table_height(self):
+        """h-scrollbar 出现时表格高度扩展，不挤压 body 视口"""
+        t = self._make_table()
+        # 列宽 240 > 视口 230, h_max_scroll = 10 > 容差 2
+        t.layout(BoxConstraints(0, 230, 0, 500))
+        assert t._h_max_scroll > 0
+        # 表格高度 = pref_h(164) + h_sb(8) = 172, body 视口仍为 120
+        assert t.height == 172
+        # body 视口 = 172 - 44(header) - 8(h_sb) = 120 = body_height → 无 v-scrollbar
+        assert t.max_scroll == 0
+
+    def test_no_cascading_v_scrollbar_from_h_scrollbar(self):
+        """h-scrollbar 不应因级联效应触发 v-scrollbar"""
+        t = self._make_table()
+        # 列宽 240 >> 视口 200, h_max_scroll = 40
+        t.layout(BoxConstraints(0, 200, 0, 500))
+        assert t._h_max_scroll > 0
+        assert t.max_scroll == 0  # 关键：v-scrollbar 不出现
+        assert t.height == 172  # 高度扩展
+
+    def test_h_scrollbar_tolerance(self):
+        """水平溢出 <= 2px 时容差使 h-scrollbar 不显示"""
+        t = self._make_table()
+        # 列宽 240, 视口 238, h_max_scroll = 2 → 容差内 → 0
+        t.layout(BoxConstraints(0, 238, 0, 500))
+        assert t._h_max_scroll == 0
+        assert t.height == 164  # 无 h-scrollbar, 无高度扩展
+
+    def test_v_scrollbar_tolerance(self):
+        """垂直溢出 <= 2px 时容差使 v-scrollbar 不显示"""
+        t = self._make_table()
+        # body=120, 限制高度=163 → viewport_body=119, max_scroll=1 → 容差内 → 0
+        t.layout(BoxConstraints(0, 500, 0, 163))
+        assert t.max_scroll == 0
+        assert t._h_max_scroll == 0
+
+    def test_h_scrollbar_constrained_height_fallback(self):
+        """高度受限无法扩展时，h-scrollbar 挤压 body 视口，v-scrollbar 正常出现"""
+        t = self._make_table()
+        # 列宽 240 > 视口 200, h_max_scroll = 40
+        # 高度限制 164 = pref_h, 无法扩展 → h_sb 挤压 body
+        # viewport_body = 164 - 44 - 8 = 112, max_scroll = 120 - 112 = 8 > 2 → v-scrollbar 出现
+        t.layout(BoxConstraints(0, 200, 0, 164))
+        assert t._h_max_scroll > 0
+        assert t.max_scroll > 0  # v-scrollbar 出现（回退行为）
+
+    def test_stable_across_transition_point(self):
+        """过渡点附近宽度变化时滚动条状态单调过渡（无闪烁）"""
+        t = self._make_table()
+        # 从宽到窄扫描过渡点 240
+        for w in [242, 241, 240, 239, 238, 237, 230, 220]:
+            t.layout(BoxConstraints(0, w, 0, 500))
+            if w >= 240:
+                # 列宽扩展填满 → 无 h-scrollbar
+                assert t._h_max_scroll == 0, f"width={w}: 不应有 h-scrollbar"
+                assert t.height == 164, f"width={w}: 高度不应变化"
+            elif w >= 238:
+                # 溢出 1-2px → 容差内 → 无 h-scrollbar
+                assert t._h_max_scroll == 0, f"width={w}: 容差内不应有 h-scrollbar"
+            else:
+                # 溢出 > 2px → h-scrollbar 显示, 高度扩展
+                assert t._h_max_scroll > 0, f"width={w}: 应有 h-scrollbar"
+                assert t.height == 172, f"width={w}: 应扩展高度"
+            # v-scrollbar 始终不出现（高度已扩展）
+            assert t.max_scroll == 0, f"width={w}: 不应有 v-scrollbar"
+
+    def test_many_rows_no_v_scrollbar_with_h_scrollbar(self):
+        """多行数据：仅因 h-scrollbar 不应触发 v-scrollbar"""
+        cols = [TableColumn(key=f"c{i}", title=f"C{i}", width=100) for i in range(5)]
+        records = [{f"c{i}": f"v{i}" for i in range(5)} for _ in range(20)]
+        t = VirtualTable(columns=cols, records=records, row_height=40, header_height=44)
+        # 5 列 * 100 = 500, 视口 400 → h_max_scroll = 100
+        # body = 20 * 40 = 800, pref_h = 44 + 800 = 844
+        t.layout(BoxConstraints(0, 400, 0, 1000))
+        assert t._h_max_scroll > 0
+        # 高度 = 844 + 8 = 852, viewport_body = 852 - 44 - 8 = 800 = body → 无 v-scrollbar
+        assert t.max_scroll == 0
+        assert t.height == 852

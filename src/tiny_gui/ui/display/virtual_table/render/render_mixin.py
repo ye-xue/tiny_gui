@@ -328,7 +328,7 @@ class VirtualTableRenderMixin:
         Returns:
             列索引，未命中返回 -1
         """
-        col_widths = self._get_col_widths(self.width)
+        col_widths = self._get_col_widths(self.width - self._v_scrollbar_width)
         h_offset = self._get_h_scroll_offset()
         cx = -h_offset
         for i, w in enumerate(col_widths):
@@ -444,7 +444,7 @@ class VirtualTableRenderMixin:
         if total == 0:
             return (0, 0)
 
-        body_height = self.height - self._header_height - self._summary_height
+        body_height = self.height - self._header_height - self._summary_height - self._h_scrollbar_height
         if body_height <= 0:
             return (0, 0)
 
@@ -615,7 +615,7 @@ class VirtualTableRenderMixin:
             return (0, len(col_widths) - 1)
 
         h_offset = self._h_scroll_offset
-        viewport_width = self.width - (self.scrollbar.fixed_size if self.scrollbar else 0)
+        viewport_width = self.width - self._v_scrollbar_width
 
         # 找到起始列（累加列宽直到超过滚动偏移量）
         start_col = 0
@@ -650,6 +650,16 @@ class VirtualTableRenderMixin:
     def _get_h_scroll_offset(self) -> float:
         """获取当前水平滚动偏移量"""
         return self._h_scroll_offset if self._h_max_scroll > 0 else 0
+
+    @property
+    def _v_scrollbar_width(self) -> float:
+        """当前垂直滚动条实际占用的宽度（内容不超过视口时为 0）"""
+        return self.scrollbar.fixed_size if (self.scrollbar and self.max_scroll > 0) else 0
+
+    @property
+    def _h_scrollbar_height(self) -> float:
+        """当前水平滚动条实际占用的高度（内容不超过视口时为 0）"""
+        return self._h_scrollbar.fixed_size if (self._h_scrollbar and self._h_max_scroll > 0) else 0
 
     # ===== 排序 =====
 
@@ -687,7 +697,7 @@ class VirtualTableRenderMixin:
         # 使用精确文本测量（render 阶段有 context，event 阶段回退估算）
         # 检测显示文本是否被截断（宽度超出列宽）
         text_width = self._measure_text_precise(display_text, self._get_body_font())
-        col_widths = self._get_col_widths(self.width)
+        col_widths = self._get_col_widths(self.width - self._v_scrollbar_width)
         col_width = col_widths[col_idx] if col_idx < len(col_widths) else 0
 
         # 判断是否需要 tooltip：
@@ -745,7 +755,7 @@ class VirtualTableRenderMixin:
             self._hide_header_tooltip()
             return
         col = self._columns[col_idx]
-        col_widths = self._get_col_widths(self.width)
+        col_widths = self._get_col_widths(self.width - self._v_scrollbar_width)
         col_width = col_widths[col_idx] if col_idx < len(col_widths) else 0
         title = col.title
         truncated = self._get_title_text(col, col_width)
@@ -836,7 +846,7 @@ class VirtualTableRenderMixin:
             Dict[col_key, width] 包含手动调整后的列宽
         """
         # 始终通过 _get_col_widths 获取（内部处理 dirty 检查）
-        widths = self._get_col_widths(self.width)
+        widths = self._get_col_widths(self.width - self._v_scrollbar_width)
         result = {}
         for i, col in enumerate(self._columns):
             if i < len(widths):
@@ -925,14 +935,6 @@ class VirtualTableRenderMixin:
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         pref_w, pref_h = self.get_preferred_size()
 
-        scrollbar_width = 0
-        if self.scrollbar:
-            scrollbar_width = self.scrollbar.fixed_size
-
-        scrollbar_height = 0
-        if self._h_scrollbar:
-            scrollbar_height = self._h_scrollbar.fixed_size
-
         self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
         self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
 
@@ -947,29 +949,57 @@ class VirtualTableRenderMixin:
         else:
             body_height = total * self._row_height
         self._content_size = body_height
-        viewport_body_height = self.height - self._header_height - scrollbar_height - self._summary_height
-        self.max_scroll = max(0, body_height - viewport_body_height)
-        self.scroll_offset = max(0, min(self.scroll_offset, self.max_scroll))
 
-        # 水平滚动计算
-        col_widths = self._get_col_widths(self.width)
-        total_cols_width = sum(col_widths)
-        viewport_width = self.width - scrollbar_width
-        # 仅当内容宽度超过视口宽度时启用水平滚动
-        self._h_max_scroll = max(0, total_cols_width - viewport_width)
+        # 迭代计算滚动条需求：内容不超过视口时不显示对应滚动条。
+        # 垂直/水平滚动条会互相占用空间，列宽分配也依赖可用宽度，需迭代至稳定。
+        # 当水平滚动条出现时，扩展表格高度为其腾出空间，避免挤压 body 视口
+        # 导致垂直滚动条因 h-scrollbar 占位而误触发（cascading effect）。
+        # 容差（_SCROLL_EPS）：溢出量极小（<= 2px）时视为不溢出，
+        # 避免窗口拖动在过渡点附近因 1-2px 振荡导致滚动条闪烁。
+        _SCROLL_EPS = 2
+        v_sb_size = self.scrollbar.fixed_size if self.scrollbar else 0
+        h_sb_size = self._h_scrollbar.fixed_size if self._h_scrollbar else 0
+        scrollbar_width = 0
+        scrollbar_height = 0
+        col_widths = []
+        total_cols_width = 0
+        for _ in range(3):
+            viewport_body_height = self.height - self._header_height - scrollbar_height - self._summary_height
+            self.max_scroll = max(0, body_height - viewport_body_height)
+            if self.max_scroll <= _SCROLL_EPS:
+                self.max_scroll = 0
+            # 先根据垂直滚动需求确定 scrollbar_width，再用扣除后的可用宽度计算列宽
+            scrollbar_width = v_sb_size if self.max_scroll > 0 else 0
+            viewport_width = self.width - scrollbar_width
+            col_widths = self._get_col_widths(viewport_width)
+            total_cols_width = sum(col_widths)
+            self._h_max_scroll = max(0, total_cols_width - viewport_width)
+            if self._h_max_scroll <= _SCROLL_EPS:
+                self._h_max_scroll = 0
+            scrollbar_height = h_sb_size if self._h_max_scroll > 0 else 0
+            # h-scrollbar 出现时扩展表格高度（pref_h + h_sb），使其不挤压 body 视口；
+            # 受 constraints.max_height 约束（无法扩展时回退为挤压 body，与旧行为一致）
+            target_height = pref_h + scrollbar_height
+            self.height = max(constraints.min_height, min(target_height, constraints.max_height))
+
+        self.scroll_offset = max(0, min(self.scroll_offset, self.max_scroll))
         self._h_scroll_offset = max(0, min(self._h_scroll_offset, self._h_max_scroll))
 
         if self.scrollbar:
             self.scrollbar.update_scroll_state(self.scroll_offset, self.max_scroll, viewport_body_height, body_height)
-            self.scrollbar.set_bounds_internal(
-                self.width - scrollbar_width, self._header_height, scrollbar_width, viewport_body_height
-            )
+            if self.max_scroll > 0:
+                self.scrollbar.set_bounds_internal(
+                    self.width - scrollbar_width, self._header_height, scrollbar_width, viewport_body_height
+                )
 
         if self._h_scrollbar:
             self._h_scrollbar.update_scroll_state(
                 self._h_scroll_offset, self._h_max_scroll, viewport_width, total_cols_width
             )
-            self._h_scrollbar.set_bounds_internal(0, self.height - scrollbar_height, viewport_width, scrollbar_height)
+            if self._h_max_scroll > 0:
+                self._h_scrollbar.set_bounds_internal(
+                    0, self.height - scrollbar_height, viewport_width, scrollbar_height
+                )
 
         return (self.width, self.height)
 
@@ -978,10 +1008,14 @@ class VirtualTableRenderMixin:
     def render(self, context: IGraphicsContext):
         # P0 优化：注入渲染上下文供精确文本测量使用
         self._set_measure_context(context)
-        col_widths = self._get_col_widths(self.width)
+        col_widths = self._get_col_widths(self.width - self._v_scrollbar_width)
         h_offset = self._get_h_scroll_offset()
         # 水平虚拟化：仅渲染可见列范围（含 overscan 缓冲）
         vis_start, vis_end = self._get_visible_col_range(col_widths)
+
+        # 实际可见的滚动条尺寸（内容不超过视口时不显示对应滚动条）
+        v_sb_w = self._v_scrollbar_width
+        h_sb_h = self._h_scrollbar_height
 
         # 1. 渲染冻结列区域（如果有）
         if self._frozen_col_count > 0:
@@ -989,9 +1023,7 @@ class VirtualTableRenderMixin:
         else:
             # 普通表头（应用水平偏移 + 可见列范围）
             context.save_clip()
-            context.clip_rect(
-                self.x, self.y, self.width - (self.scrollbar.fixed_size if self.scrollbar else 0), self._header_height
-            )
+            context.clip_rect(self.x, self.y, self.width - v_sb_w, self._header_height)
             self._render_header(context, col_widths, start_col=vis_start, end_col=vis_end + 1, offset_x=-h_offset)
             context.restore_clip()
 
@@ -1000,8 +1032,8 @@ class VirtualTableRenderMixin:
             context.clip_rect(
                 self.x,
                 self.y + self._header_height,
-                self.width - (self.scrollbar.fixed_size if self.scrollbar else 0),
-                self.height - self._header_height - (self._h_scrollbar.fixed_size if self._h_scrollbar else 0),
+                self.width - v_sb_w,
+                self.height - self._header_height - h_sb_h,
             )
             self._render_rows(context, col_widths, start_col=vis_start, end_col=vis_end + 1, offset_x=-h_offset)
             # 渲染焦点单元格边框
@@ -1022,8 +1054,8 @@ class VirtualTableRenderMixin:
         if self._border:
             self._render_borders(context, col_widths)
 
-        # 5. 垂直滚动条
-        if self.scrollbar and self.scrollbar.visible:
+        # 5. 垂直滚动条（内容不超过视口时不显示）
+        if self.scrollbar and self.scrollbar.visible and self.max_scroll > 0:
             self.scrollbar.render(context)
 
         # 6. 水平滚动条

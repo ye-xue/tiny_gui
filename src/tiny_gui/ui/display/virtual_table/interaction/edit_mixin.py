@@ -67,10 +67,7 @@ class VirtualTableEditMixin:
             target_offset = row * self._row_height
             row_h = self._row_height
 
-        viewport_body_height = self.height - self._header_height - self._summary_height
-        # 与 layout 保持一致：有水平滚动条时减去其高度
-        if self._h_scrollbar and self._h_max_scroll > 0:
-            viewport_body_height -= self._h_scrollbar.fixed_size
+        viewport_body_height = self.height - self._header_height - self._summary_height - self._h_scrollbar_height
         # 确保目标行完整可见
         if target_offset < self.scroll_offset:
             self.scroll_offset = target_offset

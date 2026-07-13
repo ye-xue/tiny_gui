@@ -50,7 +50,7 @@ class VirtualTableEventsMixin:
         if local_y < self._header_height:
             self._hovered_row = -1
             # 检查表头列悬停和分割线悬停
-            col_widths = self._get_col_widths(self.width)
+            col_widths = self._get_col_widths(self.width - self._v_scrollbar_width)
             h_offset = self._get_h_scroll_offset()
             cx = -h_offset  # 使用组件相对坐标（local_x 是组件相对坐标）
             self._hovered_col = -1
@@ -132,7 +132,7 @@ class VirtualTableEventsMixin:
         # 检查是否点击在分割线上（开始拖拽调整列宽）
         if local_y < self._header_height and self._hovered_divider is not None:
             col_idx = self._hovered_divider
-            col_widths = self._get_col_widths(self.width)
+            col_widths = self._get_col_widths(self.width - self._v_scrollbar_width)
             self._resize_col_idx = col_idx
             self._resize_start_x = local_x
             self._resize_start_width = col_widths[col_idx]
@@ -142,7 +142,7 @@ class VirtualTableEventsMixin:
                 window.focus_manager.request_mouse_capture(self)
             return
 
-        col_widths = self._get_col_widths(self.width)
+        col_widths = self._get_col_widths(self.width - self._v_scrollbar_width)
         clicked_col = self._hit_test_col(local_x)
 
         if local_y < self._header_height:
@@ -514,16 +514,14 @@ class VirtualTableEventsMixin:
 
     def _update_scroll_thumbs(self):
         """轻量级更新滚动条滑块位置（避免 request_layout 的开销）"""
-        if self.scrollbar:
-            sb_h = self._h_scrollbar.fixed_size if self._h_scrollbar and self._h_max_scroll > 0 else 0
-            viewport_body_height = self.height - self._header_height - sb_h - self._summary_height
+        if self.scrollbar and self.max_scroll > 0:
+            viewport_body_height = self.height - self._header_height - self._h_scrollbar_height - self._summary_height
             self.scrollbar.update_scroll_state(
                 self.scroll_offset, self.max_scroll, viewport_body_height, self._content_size
             )
         if self._h_scrollbar and self._h_max_scroll > 0:
-            scrollbar_width = self.scrollbar.fixed_size if self.scrollbar else 0
-            viewport_width = self.width - scrollbar_width
-            col_widths = self._get_col_widths(self.width)
+            viewport_width = self.width - self._v_scrollbar_width
+            col_widths = self._get_col_widths(viewport_width)
             total_cols_width = sum(col_widths)
             self._h_scrollbar.update_scroll_state(
                 self._h_scroll_offset, self._h_max_scroll, viewport_width, total_cols_width
@@ -550,7 +548,7 @@ class VirtualTableEventsMixin:
         if not self.visible or not self.contains_point(x, y):
             return None
 
-        if self.scrollbar and self.scrollbar.visible:
+        if self.scrollbar and self.scrollbar.visible and self.max_scroll > 0:
             child_x = x - self.scrollbar.offset_x
             child_y = y - self.scrollbar.offset_y
             result = self.scrollbar.find_component_at(child_x, child_y)
