@@ -499,7 +499,6 @@ class Menu(Component):
     def _render_horizontal(self, context: IGraphicsContext):
         # ✅ DesignTokens.colors.X 已是 Color 实例，渲染层直接使用
         bg_color = DesignTokens.colors.bg_white
-        border_color = DesignTokens.colors.border_lighter
         primary_color = DesignTokens.colors.primary
         sel_alpha = DesignTokens.colors.selection_bg_alpha
         active_bg = DesignTokens.colors.selection_bg.with_alpha(sel_alpha)
@@ -508,10 +507,6 @@ class Menu(Component):
 
         bg_rect = Rect(self.x, self.y, self.width, self.height)
         context.draw_rectangle(bg_rect, fill_color=bg_color)
-        # Element Plus: horizontal menu has bottom border
-        context.draw_line(
-            self.x, self.y + self.height, self.x + self.width, self.y + self.height, border_color, 1
-        )
 
         item_w = self.width / max(len(self._items), 1)
         font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=400)
@@ -576,7 +571,6 @@ class Menu(Component):
     def _render_vertical(self, context: IGraphicsContext):
         # ✅ DesignTokens.colors.X 已是 Color 实例，渲染层直接使用
         bg_color = DesignTokens.colors.bg_white
-        border_color = DesignTokens.colors.border_lighter
         primary_color = DesignTokens.colors.primary
         sel_alpha = DesignTokens.colors.selection_bg_alpha
         active_bg = DesignTokens.colors.selection_bg.with_alpha(sel_alpha)
@@ -585,10 +579,6 @@ class Menu(Component):
 
         bg_rect = Rect(self.x, self.y, self.width, self.height)
         context.draw_rectangle(bg_rect, fill_color=bg_color)
-        # Element Plus: vertical menu has right border
-        context.draw_line(
-            self.x + self.width, self.y, self.x + self.width, self.y + self.height, border_color, 1
-        )
 
         visible = self._flatten_visible_items()
         font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=400)
@@ -626,9 +616,6 @@ class Menu(Component):
             indent = depth * 20 + 20
             if self._collapsed:
                 indent = (self._collapsed_width - 16) / 2
-
-            if item.divided and i > 0:
-                context.draw_line(self.x + 8, iy, self.x + self.width - 8, iy, border_color, 1)
 
             if is_active:
                 use_font = active_font
