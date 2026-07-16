@@ -256,7 +256,7 @@ class Dialog(Component):
         self.request_layout()
 
     def _build_dialog_content(self):
-        from ..display import Divider, Text
+        from ..display import Text
         from ..display.button import Button
         from ..layouts import Column, Row, SizedBox
         from ..layouts.container import Container
@@ -305,8 +305,6 @@ class Dialog(Component):
             children.append(content_text)
 
         children.append(SizedBox(height=DesignTokens.spacing.SPACING_4))
-        children.append(Divider())
-        children.append(SizedBox(height=DesignTokens.spacing.SPACING_3))
 
         footer_children = []
 
