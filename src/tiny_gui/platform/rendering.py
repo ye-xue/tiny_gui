@@ -516,6 +516,21 @@ class IGraphicsContext(ABC):
     def invalidate_bitmap_cache(self, cache_id=None):
         pass
 
+    @abstractmethod
+    def dispose(self):
+        """释放图形上下文自有的资源
+
+        释放该上下文独占持有的画刷、画笔、字体格式等缓存资源。
+        由渲染器管理的共享缓存（跨窗口/跨帧复用）不受此方法影响，
+        由渲染器在 cleanup/shutdown 时统一释放。
+
+        Note:
+            - 临时上下文（如测量上下文）使用后必须调用此方法
+            - begin_paint 返回的上下文由 end_paint 内部管理，无需手动调用
+            - 调用后不应再使用该上下文进行任何绘制操作
+        """
+        pass
+
 
 class Path:
     """路径对象抽象类
@@ -677,6 +692,22 @@ class IRenderer(ABC):
         pass
 
     @abstractmethod
+    def cleanup(self, window_handle):
+        """清理指定窗口的渲染资源
+
+        释放与该窗口绑定的渲染目标、画刷缓存、绘制状态等资源。
+        应在窗口销毁或渲染目标需要重建时调用。
+
+        Args:
+            window_handle: 窗口句柄
+
+        Note:
+            - 此方法为窗口级别的资源清理，不影响其他窗口
+            - 与 shutdown() 的区别：shutdown 清理全局资源，cleanup 仅清理指定窗口
+        """
+        pass
+
+    @abstractmethod
     def shutdown(self):
         """关闭渲染器，释放全局资源
 
@@ -732,5 +763,41 @@ class IRenderer(ABC):
             - 可以在布局阶段安全调用，不会干扰正常的绘制流程
             - 实现层可以使用离屏 Graphics、缓存或其他优化策略
             - 组件不需要关心具体实现细节
+        """
+        pass
+
+    @abstractmethod
+    def create_measure_context(self, window_handle) -> IGraphicsContext:
+        """创建用于布局阶段文本测量的图形上下文
+
+        返回一个可在绘制流程之外使用的上下文，供组件在 layout 阶段
+        进行精确文本测量。实现层应复用窗口渲染目标或提供离屏上下文。
+
+        Args:
+            window_handle: 窗口句柄
+
+        Returns:
+            图形上下文对象，可用于 measure_text / measure_text_cumulative
+
+        Note:
+            - 使用完毕后必须调用 release_measure_context 释放
+            - 此上下文不应用于绘制操作，仅用于测量
+            - 实现层可复用窗口 RT，避免重复创建开销
+        """
+        pass
+
+    @abstractmethod
+    def release_measure_context(self, window_handle, context: IGraphicsContext):
+        """释放测量上下文
+
+        释放由 create_measure_context 创建的上下文资源。
+
+        Args:
+            window_handle: 窗口句柄
+            context: create_measure_context 返回的上下文对象
+
+        Note:
+            - 与 create_measure_context 必须成对调用
+            - 调用后不应再使用该上下文
         """
         pass
