@@ -13,14 +13,17 @@ from ctypes import (
     CFUNCTYPE,
     POINTER,
     Structure,
+    WINFUNCTYPE,
     addressof,
     byref,
     c_int,
     c_long,
+    c_longlong,
     c_short,
     c_ubyte,
     c_uint,
     c_ulong,
+    c_ulonglong,
     c_ushort,
     c_void_p,
     c_wchar,
@@ -53,7 +56,7 @@ from ..core.events import (
 )
 from ..core.logger import logger
 from .cursor import CursorType
-from .windowing import IWindowManager, MonitorInfo, WindowState
+from .windowing import IWindowManager, MonitorInfo, TaskbarProgressState, WindowState
 
 
 # ==================== Windows API常量定义 ====================
@@ -127,6 +130,27 @@ MOD_NOREPEAT = 0x4000
 # === WM_HOTKEY ===
 WM_HOTKEY = 0x0312
 
+# === 任务栏进度状态标志 (ITaskbarList3::SetProgressState) ===
+TBPF_NOPROGRESS = 0x00000000
+TBPF_INDETERMINATE = 0x00000001
+TBPF_NORMAL = 0x00000002
+TBPF_ERROR = 0x00000004
+TBPF_PAUSED = 0x00000008
+
+# === FlashWindowEx 标志 ===
+FLASHW_STOP = 0x00000000
+FLASHW_CAPTION = 0x00000001
+FLASHW_TRAY = 0x00000002
+FLASHW_ALL = FLASHW_CAPTION | FLASHW_TRAY
+FLASHW_TIMER = 0x00000004
+FLASHW_TIMERNOFG = 0x0000000C  # 持续闪烁直到窗口获得焦点
+
+# === COM 相关常量 ===
+CLSCTX_INPROC_SERVER = 0x1
+COINIT_APARTMENTTHREADED = 0x2
+S_OK = 0
+S_FALSE = 1
+
 
 # ==================== Windows结构体定义 ====================
 
@@ -192,11 +216,84 @@ class WINDOWPLACEMENT(Structure):
     ]
 
 
+class FLASHWINFO(Structure):
+    """FlashWindowEx 参数结构"""
+
+    _fields_ = [
+        ("cbSize", c_uint),
+        ("hwnd", c_void_p),
+        ("dwFlags", c_uint),
+        ("uCount", c_uint),
+        ("dwTimeout", c_uint),
+    ]
+
+
+# ==================== COM 接口结构定义 ====================
+
+
+class _GUID(Structure):
+    """Windows GUID/CLSID/IID"""
+
+    _fields_ = [
+        ("Data1", c_ulong),
+        ("Data2", c_ushort),
+        ("Data3", c_ushort),
+        ("Data4", c_ubyte * 8),
+    ]
+
+
+# CLSID/IID 常量
+CLSID_TaskbarList = _GUID(0x56FDF344, 0xFD6D, 0x11D0, (0x95, 0x8A, 0x00, 0x60, 0x97, 0xC9, 0xA0, 0x90))
+IID_ITaskbarList3 = _GUID(0xEA1AFB91, 0x9E28, 0x4B86, (0x90, 0xE9, 0x9E, 0x9F, 0x8A, 0x5E, 0xEF, 0xAF))
+
+
+# --- COM 接口 vtable 定义 ---
+# 每个 COM 接口的第一个字段是指向 vtable 的指针，vtable 中按声明顺序排列虚函数指针。
+
+
+class ITaskbarList3Vtbl(Structure):
+    """ITaskbarList3 vtable（含 IUnknown + ITaskbarList + ITaskbarList2 + ITaskbarList3）"""
+
+    _fields_ = [
+        # IUnknown
+        ("QueryInterface", c_void_p),
+        ("AddRef", c_void_p),
+        ("Release", c_void_p),
+        # ITaskbarList
+        ("HrInit", c_void_p),
+        ("AddTab", c_void_p),
+        ("DeleteTab", c_void_p),
+        ("ActivateTab", c_void_p),
+        ("SetActiveAlt", c_void_p),
+        # ITaskbarList2
+        ("MarkFullscreenWindow", c_void_p),
+        # ITaskbarList3
+        ("SetProgressValue", c_void_p),
+        ("SetProgressState", c_void_p),
+        ("RegisterTab", c_void_p),
+        ("UnregisterTab", c_void_p),
+        ("SetTabOrder", c_void_p),
+        ("SetTabOrderActivate", c_void_p),
+        ("SetTabActive", c_void_p),
+        ("ThumbBarAddButtons", c_void_p),
+        ("ThumbBarSetImageList", c_void_p),
+        ("SetOverlayIcon", c_void_p),
+        ("SetThumbnailTooltip", c_void_p),
+        ("SetThumbnailClip", c_void_p),
+    ]
+
+
+class ITaskbarList3(Structure):
+    _fields_ = [("lpVtbl", POINTER(ITaskbarList3Vtbl))]
+
+
 # ==================== Windows DLL加载 ====================
 
 user32 = windll.user32
 gdi32 = windll.gdi32
 kernel32 = windll.kernel32
+ole32 = windll.ole32
+shell32 = windll.shell32
 try:
     shcore = windll.shcore
 except (FileNotFoundError, OSError):
@@ -206,6 +303,16 @@ except (FileNotFoundError, OSError):
 kernel32.GlobalAlloc.restype = c_void_p
 kernel32.GlobalLock.restype = c_void_p
 kernel32.GetLastError.restype = wintypes.DWORD
+
+# COM 相关函数签名
+ole32.CoInitializeEx.argtypes = [c_void_p, c_uint]
+ole32.CoInitializeEx.restype = c_long  # HRESULT
+ole32.CoCreateInstance.argtypes = [c_void_p, c_void_p, c_uint, c_void_p, POINTER(c_void_p)]
+ole32.CoCreateInstance.restype = c_long  # HRESULT
+
+# FlashWindowEx 函数签名
+user32.FlashWindowEx.argtypes = [POINTER(FLASHWINFO)]
+user32.FlashWindowEx.restype = wintypes.BOOL
 
 # ✅ 设置 SetWindowPos 的 argtypes/restype（64位兼容）
 user32.SetWindowPos.argtypes = [
@@ -244,7 +351,6 @@ user32.GetClientRect.argtypes = [wintypes.HWND, ctypes.c_void_p]
 user32.GetClientRect.restype = wintypes.BOOL
 
 # shell32 用于拖放（DragAcceptFiles / DragQueryFileW / DragQueryPointW / DragFinish）
-shell32 = windll.shell32
 shell32.DragAcceptFiles.argtypes = [wintypes.HWND, wintypes.BOOL]
 shell32.DragAcceptFiles.restype = None
 shell32.DragQueryFileW.argtypes = [c_void_p, c_uint, c_wchar_p, c_uint]
@@ -320,6 +426,15 @@ class WindowsWindowManager(IWindowManager):
     def __init__(self):
         # 设置 DPI 感知（必须在创建窗口之前调用）
         self._setup_dpi_awareness()
+
+        # 初始化 COM（任务栏进度与跳转列表需要 COM 支持）
+        # 忽略已初始化的返回值，沿用现有初始化即可
+        try:
+            ole32.CoInitializeEx(None, COINIT_APARTMENTTHREADED)
+        except OSError as e:
+            logger.warning("CoInitializeEx failed: %s", e)
+
+        self._taskbar_list = None  # 缓存 ITaskbarList3 COM 实例指针
 
         self._window_procs = {}  # 存储每个窗口的WNDPROC引用，防止GC
         self._class_names = set()  # 已注册的窗口类名
@@ -1697,6 +1812,131 @@ class WindowsWindowManager(IWindowManager):
 
         user32.SendMessageW(window_handle, 0x0080, 1, handle)  # ICON_BIG
         user32.SendMessageW(window_handle, 0x0080, 0, handle)  # ICON_SMALL
+        return True
+
+    # ==================== 任务栏状态控制 ====================
+
+    @staticmethod
+    def _release_com(ptr: Any) -> None:
+        """调用 COM 对象的 Release 方法（IUnknown vtable 索引 2）"""
+        if not ptr:
+            return
+        try:
+            # 读取对象第一个字段（vtable 指针），再读取 vtable 索引 2（Release）
+            vt_ptr = cast(ptr, POINTER(POINTER(c_void_p)))[0]
+            release_ptr = cast(vt_ptr, POINTER(c_void_p))[2]
+            release_func = WINFUNCTYPE(c_ulong, c_void_p)(release_ptr)
+            release_func(ptr)
+        except Exception as e:
+            logger.warning("COM Release failed: %s", e)
+
+    def _get_taskbar_list(self) -> Any:
+        """获取或创建 ITaskbarList3 COM 实例（带缓存）"""
+        if self._taskbar_list is not None:
+            return self._taskbar_list
+
+        ptr = c_void_p()
+        hr = ole32.CoCreateInstance(
+            byref(CLSID_TaskbarList), None, CLSCTX_INPROC_SERVER, byref(IID_ITaskbarList3), byref(ptr)
+        )
+        if hr != S_OK or not ptr:
+            logger.error("CoCreateInstance(ITaskbarList3) failed: 0x%08X", hr & 0xFFFFFFFF)
+            return None
+
+        # 调用 HrInit 初始化（ITaskbarList vtable 索引 3）
+        interface = cast(ptr, POINTER(ITaskbarList3)).contents
+        vt = interface.lpVtbl.contents
+        hr_init = WINFUNCTYPE(c_long, c_void_p)(vt.HrInit)
+        hr = hr_init(ptr)
+        if hr != S_OK:
+            logger.error("ITaskbarList3::HrInit failed: 0x%08X", hr & 0xFFFFFFFF)
+            self._release_com(ptr)
+            return None
+
+        self._taskbar_list = ptr
+        return ptr
+
+    def set_taskbar_progress(self, window_handle: Any, current: int, total: int) -> bool:
+        """在任务栏按钮上显示进度"""
+        if total <= 0:
+            return False
+        taskbar = self._get_taskbar_list()
+        if taskbar is None:
+            return False
+
+        interface = cast(taskbar, POINTER(ITaskbarList3)).contents
+        vt = interface.lpVtbl.contents
+        # HRESULT SetProgressValue(HWND, ULONGLONG completed, ULONGLONG total)
+        set_progress = WINFUNCTYPE(c_long, c_void_p, c_void_p, c_ulonglong, c_ulonglong)(vt.SetProgressValue)
+        hr = set_progress(taskbar, window_handle, int(current), int(total))
+        if hr != S_OK:
+            logger.error("SetProgressValue failed: 0x%08X", hr & 0xFFFFFFFF)
+            return False
+        return True
+
+    def set_taskbar_progress_state(self, window_handle: Any, state: TaskbarProgressState) -> bool:
+        """设置任务栏进度状态（颜色/动画）"""
+        state_map = {
+            TaskbarProgressState.NONE: TBPF_NOPROGRESS,
+            TaskbarProgressState.NORMAL: TBPF_NORMAL,
+            TaskbarProgressState.PAUSED: TBPF_PAUSED,
+            TaskbarProgressState.ERROR: TBPF_ERROR,
+            TaskbarProgressState.INDETERMINATE: TBPF_INDETERMINATE,
+        }
+        flag = state_map.get(state)
+        if flag is None:
+            logger.warning("Unknown TaskbarProgressState: %s", state)
+            return False
+
+        taskbar = self._get_taskbar_list()
+        if taskbar is None:
+            return False
+
+        interface = cast(taskbar, POINTER(ITaskbarList3)).contents
+        vt = interface.lpVtbl.contents
+        # HRESULT SetProgressState(HWND, TBPFLAG)
+        set_state = WINFUNCTYPE(c_long, c_void_p, c_void_p, c_uint)(vt.SetProgressState)
+        hr = set_state(taskbar, window_handle, flag)
+        if hr != S_OK:
+            logger.error("SetProgressState failed: 0x%08X", hr & 0xFFFFFFFF)
+            return False
+        return True
+
+    def clear_taskbar_progress(self, window_handle: Any) -> bool:
+        """清除任务栏进度显示"""
+        return self.set_taskbar_progress_state(window_handle, TaskbarProgressState.NONE)
+
+    def flash_taskbar(self, window_handle: Any, count: int = 3, timeout_ms: int = 0) -> bool:
+        """闪烁任务栏按钮以请求用户注意"""
+        fwi = FLASHWINFO()
+        fwi.cbSize = sizeof(FLASHWINFO)
+        fwi.hwnd = window_handle
+        if count == 0:
+            # 持续闪烁直到调用 stop_flash_taskbar（FLASHW_TIMER）
+            fwi.dwFlags = FLASHW_ALL | FLASHW_TIMER
+        else:
+            # 闪烁指定次数（uCount 控制，无需 TIMER）
+            fwi.dwFlags = FLASHW_ALL
+        fwi.uCount = count
+        fwi.dwTimeout = timeout_ms
+        return bool(user32.FlashWindowEx(byref(fwi)))
+
+    def stop_flash_taskbar(self, window_handle: Any) -> bool:
+        """停止任务栏闪烁"""
+        fwi = FLASHWINFO()
+        fwi.cbSize = sizeof(FLASHWINFO)
+        fwi.hwnd = window_handle
+        fwi.dwFlags = FLASHW_STOP
+        fwi.uCount = 0
+        fwi.dwTimeout = 0
+        return bool(user32.FlashWindowEx(byref(fwi)))
+
+    def supports_taskbar_progress(self, window_handle: Any) -> bool:
+        """Windows 7+ 支持任务栏进度"""
+        return True
+
+    def supports_taskbar_flash(self, window_handle: Any) -> bool:
+        """Windows 支持任务栏闪烁"""
         return True
 
     def get_window_title(self, window_handle: Any) -> str:

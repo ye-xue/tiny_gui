@@ -19,12 +19,14 @@
           get_cursor_position、is_mouse_button_pressed
   - 显示器/缩放：get_refresh_rate、set/get_scale_factor
   - IME：set_ime_allowed/purpose/cursor_area（通过输入框联动演示）
+  - 任务栏：set_taskbar_progress/state、clear_taskbar_progress、flash/stop_flash_taskbar
   - 重绘调度：invalidate_rect/schedule_repaint/update_window（通过 request_repaint 间接触发）
 """
 
 from tiny_gui import Window, Column, Row, Text, Button, ListView, Input, create_signal
 from tiny_gui.core.events import EventType, ImePurpose
 from tiny_gui.platform.cursor import CursorType
+from tiny_gui.platform.windowing import TaskbarProgressState
 
 # ---- 状态信号 ----
 pos_text, set_pos_text = create_signal("位置: --")
@@ -42,6 +44,9 @@ scale_text, set_scale_text = create_signal("缩放: 1.00")
 cursor_pos_text, set_cursor_pos_text = create_signal("光标: --")
 mouse_btn_text, set_mouse_btn_text = create_signal("鼠标按键: --")
 client_rect_text, set_client_rect_text = create_signal("客户区: --")
+taskbar_progress_text, set_taskbar_progress_text = create_signal("任务栏进度: 0 / 100")
+taskbar_state_text, set_taskbar_state_text = create_signal("任务栏进度状态: 已清除")
+taskbar_flash_text, set_taskbar_flash_text = create_signal("任务栏闪烁: 停止")
 status_text, set_status_text = create_signal("就绪")
 
 
@@ -522,7 +527,139 @@ def demo_window_features():
         padding=16,
     )
 
-    # ==================== 14. IME 控制（通过输入框联动） ====================
+    # ==================== 14. 任务栏进度（set_taskbar_progress / state / clear） ====================
+    _tb_progress_value = [0]
+    _tb_progress_timer = [None]
+
+    def _tb_update_progress():
+        v = _tb_progress_value[0]
+        set_taskbar_progress_text(f"任务栏进度: {v} / 100")
+        ok = win.wm.set_taskbar_progress(win.hwnd, v, 100)
+        if not ok:
+            set_status("set_taskbar_progress 失败")
+
+    def on_tb_start_progress():
+        _tb_progress_value[0] = 0
+        win.wm.set_taskbar_progress_state(win.hwnd, TaskbarProgressState.NORMAL)
+        set_taskbar_state_text("任务栏进度状态: 正常")
+        _tb_update_progress()
+        set_status("任务栏进度开始")
+
+        # 停止已有定时器
+        if _tb_progress_timer[0] is not None:
+            win.timer_manager.kill_timer(_tb_progress_timer[0])
+
+        # 模拟进度推进（每 100ms 增加 5）
+        def tick():
+            _tb_progress_value[0] += 5
+            if _tb_progress_value[0] >= 100:
+                _tb_progress_value[0] = 100
+                _tb_update_progress()
+                set_status("任务栏进度完成")
+                if _tb_progress_timer[0] is not None:
+                    win.timer_manager.kill_timer(_tb_progress_timer[0])
+                    _tb_progress_timer[0] = None
+                return
+            _tb_update_progress()
+
+        _tb_progress_timer[0] = win.timer_manager.set_interval(tick, 100)
+
+    def on_tb_pause_progress():
+        win.wm.set_taskbar_progress_state(win.hwnd, TaskbarProgressState.PAUSED)
+        set_taskbar_state_text("任务栏进度状态: 暂停")
+        set_status("任务栏进度暂停")
+
+    def on_tb_error_progress():
+        win.wm.set_taskbar_progress_state(win.hwnd, TaskbarProgressState.ERROR)
+        set_taskbar_state_text("任务栏进度状态: 错误")
+        set_status("任务栏进度错误")
+
+    def on_tb_indeterminate():
+        win.wm.set_taskbar_progress_state(win.hwnd, TaskbarProgressState.INDETERMINATE)
+        set_taskbar_state_text("任务栏进度状态: 不确定")
+        set_status("任务栏进度不确定")
+
+    def on_tb_clear_progress():
+        win.wm.clear_taskbar_progress(win.hwnd)
+        _tb_progress_value[0] = 0
+        set_taskbar_progress_text("任务栏进度: 0 / 100")
+        set_taskbar_state_text("任务栏进度状态: 已清除")
+        set_status("任务栏进度已清除")
+
+    taskbar_progress_section = Column(
+        children=[
+            Text("任务栏进度（set_taskbar_progress / state / clear）", font_size=18, bold=True),
+            Row(
+                children=[
+                    Button(text="开始进度", on_click=lambda: on_tb_start_progress()),
+                    Button(text="暂停", on_click=lambda: on_tb_pause_progress()),
+                    Button(text="错误", on_click=lambda: on_tb_error_progress()),
+                    Button(text="不确定", on_click=lambda: on_tb_indeterminate()),
+                    Button(text="清除", on_click=lambda: on_tb_clear_progress()),
+                ],
+                spacing=8,
+            ),
+            Text(taskbar_progress_text, font_size=13),
+            Text(taskbar_state_text, font_size=13),
+        ],
+        spacing=8,
+        padding=16,
+    )
+
+    # ==================== 15. 任务栏闪烁（flash_taskbar / stop_flash_taskbar） ====================
+    # 持续闪烁模式标志（用 list 容器以便闭包内修改）
+    # FLASHW_TIMER 不会因窗口获焦自动停止，需在 WINDOW_FOCUS 事件中手动调用 stop
+    _continuous_flash_active = [False]
+
+    def on_tb_flash_3():
+        ok = win.wm.flash_taskbar(win.hwnd, count=3)
+        _continuous_flash_active[0] = False
+        set_taskbar_flash_text(f"任务栏闪烁: {'3次' if ok else '失败'}")
+        set_status(f"闪烁 3 次: {'成功' if ok else '失败'}")
+
+    def on_tb_flash_continuous():
+        ok = win.wm.flash_taskbar(win.hwnd, count=0)
+        _continuous_flash_active[0] = True
+        set_taskbar_flash_text("任务栏闪烁: 持续(获焦自动停止)")
+        set_status(f"持续闪烁: {'成功' if ok else '失败'}")
+
+    def on_tb_stop_flash():
+        ok = win.wm.stop_flash_taskbar(win.hwnd)
+        _continuous_flash_active[0] = False
+        set_taskbar_flash_text("任务栏闪烁: 停止")
+        set_status(f"停止闪烁: {'成功' if ok else '失败'}")
+
+    def on_win_focus():
+        # 持续闪烁模式下，窗口获焦时自动停止闪烁
+        # （点击按钮时窗口已在前台不会触发此事件，仅失焦后再获焦才会触发）
+        if _continuous_flash_active[0]:
+            win.wm.stop_flash_taskbar(win.hwnd)
+            _continuous_flash_active[0] = False
+            set_taskbar_flash_text("任务栏闪烁: 停止(已获焦)")
+            set_status("持续闪烁因窗口获焦自动停止")
+
+    # 通过实例属性设置回调（WINDOW_FOCUS 在 handle_event 中提前 return，
+    # 不会进入 _dispatch_event，因此 win.on() 注册的监听器不会被调用）
+    win.on_window_focus = on_win_focus
+
+    taskbar_flash_section = Column(
+        children=[
+            Text("任务栏闪烁（flash_taskbar / stop_flash_taskbar）", font_size=18, bold=True),
+            Row(
+                children=[
+                    Button(text="闪烁 3 次", on_click=lambda: on_tb_flash_3()),
+                    Button(text="持续闪烁", on_click=lambda: on_tb_flash_continuous()),
+                    Button(text="停止", on_click=lambda: on_tb_stop_flash()),
+                ],
+                spacing=8,
+            ),
+            Text(taskbar_flash_text, font_size=13),
+        ],
+        spacing=8,
+        padding=16,
+    )
+
+    # ==================== 16. IME 控制（通过输入框联动） ====================
     ime_input = Input(placeholder="聚焦此输入框演示 IME（set_ime_allowed/purpose/cursor_area）")
 
     def set_ime(purpose: ImePurpose):
@@ -621,6 +758,8 @@ def demo_window_features():
             cursor_section,
             scale_section,
             icon_section,
+            taskbar_progress_section,
+            taskbar_flash_section,
             ime_section,
             close_section,
             control_section,

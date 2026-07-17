@@ -5,6 +5,7 @@
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from enum import Enum
 from typing import TYPE_CHECKING, Any, Callable, List, Optional
 
 from ..core import Rect
@@ -12,6 +13,16 @@ from ..core.events import ImePurpose
 
 if TYPE_CHECKING:
     from .cursor import CursorType
+
+
+class TaskbarProgressState(Enum):
+    """任务栏进度状态"""
+
+    NONE = 0  # 无进度（清除显示）
+    NORMAL = 1  # 正常（绿色）
+    PAUSED = 2  # 暂停（黄色）
+    ERROR = 3  # 错误（红色）
+    INDETERMINATE = 4  # 不确定（滚动动画）
 
 
 @dataclass
@@ -581,6 +592,82 @@ class IWindowManager(ABC):
         Returns:
             设置成功返回 True，失败返回 False
         """
+        pass
+
+    # === 任务栏状态控制 ===
+    @abstractmethod
+    def set_taskbar_progress(self, window_handle: Any, current: int, total: int) -> bool:
+        """在任务栏按钮上显示进度
+
+        Args:
+            window_handle: 窗口句柄
+            current: 当前进度值（>=0）
+            total: 总进度值（>0，current/total 为进度比例）
+
+        Returns:
+            平台支持且设置成功返回 True，不支持返回 False
+        """
+        pass
+
+    @abstractmethod
+    def set_taskbar_progress_state(self, window_handle: Any, state: TaskbarProgressState) -> bool:
+        """设置任务栏进度状态（颜色/动画）
+
+        Args:
+            window_handle: 窗口句柄
+            state: 进度状态
+
+        Returns:
+            平台支持且设置成功返回 True，不支持返回 False
+        """
+        pass
+
+    @abstractmethod
+    def clear_taskbar_progress(self, window_handle: Any) -> bool:
+        """清除任务栏进度显示
+
+        Args:
+            window_handle: 窗口句柄
+
+        Returns:
+            平台支持且清除成功返回 True
+        """
+        pass
+
+    @abstractmethod
+    def flash_taskbar(self, window_handle: Any, count: int = 3, timeout_ms: int = 0) -> bool:
+        """闪烁任务栏按钮以请求用户注意
+
+        Args:
+            window_handle: 窗口句柄
+            count: 闪烁次数（0 表示持续到窗口获得焦点为止）
+            timeout_ms: 闪烁持续时间（ms），0 表示使用系统默认
+
+        Returns:
+            平台支持且触发成功返回 True
+        """
+        pass
+
+    @abstractmethod
+    def stop_flash_taskbar(self, window_handle: Any) -> bool:
+        """停止任务栏闪烁
+
+        Args:
+            window_handle: 窗口句柄
+
+        Returns:
+            平台支持且停止成功返回 True
+        """
+        pass
+
+    @abstractmethod
+    def supports_taskbar_progress(self, window_handle: Any) -> bool:
+        """当前平台/窗口是否支持任务栏进度显示"""
+        pass
+
+    @abstractmethod
+    def supports_taskbar_flash(self, window_handle: Any) -> bool:
+        """当前平台/窗口是否支持任务栏闪烁"""
         pass
 
     # === 窗口位置和大小查询 ===
