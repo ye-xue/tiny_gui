@@ -13,11 +13,11 @@ import sys
 import time
 from typing import TYPE_CHECKING, Any, Callable, List, Optional, Tuple
 
-from ..core import Color, FocusManager, OverlayStack
+from ..core import Color, FocusManager, OverlayStack, Rect
 from ..core.logger import logger
 from ..core.scheduler import SchedulerBinding
-from ..platform import PlatformRenderer, PlatformWindowManager
-from ..core.events import Event, EventType
+from ..platform import PlatformRenderer, PlatformWindowManager, TaskbarProgressState
+from ..core.events import Event, EventType, ImePurpose
 from ..platform.system import ActivationReason, TrayMenuItem
 from ..theme import DesignTokens
 from .core import BoxConstraints, Component
@@ -743,6 +743,11 @@ class Window(Component):
         if self.hwnd and hasattr(self, "wm"):
             self.wm.set_close_handler(self.hwnd, handler)
 
+    def remove_close_handler(self):
+        """移除窗口关闭处理器（恢复默认关闭行为）"""
+        if self.hwnd and hasattr(self, "wm"):
+            self.wm.remove_close_handler(self.hwnd)
+
     def set_size_constraints(self, min_width: int = 0, min_height: int = 0, max_width: int = 0, max_height: int = 0):
         """
         设置窗口大小约束
@@ -792,6 +797,16 @@ class Window(Component):
         """
         if self.hwnd and hasattr(self, "wm"):
             self.wm.restore_window(self.hwnd)
+
+    def show(self):
+        """显示窗口（使其可见）"""
+        if self.hwnd and hasattr(self, "wm"):
+            self.wm.show_window(self.hwnd)
+
+    def hide(self):
+        """隐藏窗口（不可见但仍存在）"""
+        if self.hwnd and hasattr(self, "wm"):
+            self.wm.hide_window(self.hwnd)
 
     def is_visible(self) -> bool:
         """
@@ -860,6 +875,160 @@ class Window(Component):
         if self.hwnd and hasattr(self, "wm"):
             return self.wm.is_fullscreen(self.hwnd)
         return False
+
+    # ==================== 任务栏状态控制 ====================
+    # 这些方法是 IWindowManager 任务栏接口的薄包装，
+    # 内部自动传入 self.hwnd，避免调用方重复传递窗口句柄。
+
+    def set_taskbar_progress(self, current: int, total: int) -> bool:
+        """
+        在任务栏按钮上显示进度
+
+        Args:
+            current: 当前进度值（>=0）
+            total: 总进度值（>0，current/total 为进度比例）
+
+        Returns:
+            平台支持且设置成功返回 True，不支持返回 False
+        """
+        if self.hwnd and hasattr(self, "wm"):
+            return self.wm.set_taskbar_progress(self.hwnd, current, total)
+        return False
+
+    def set_taskbar_progress_state(self, state: TaskbarProgressState) -> bool:
+        """
+        设置任务栏进度状态（颜色/动画）
+
+        Args:
+            state: 进度状态
+
+        Returns:
+            平台支持且设置成功返回 True，不支持返回 False
+        """
+        if self.hwnd and hasattr(self, "wm"):
+            return self.wm.set_taskbar_progress_state(self.hwnd, state)
+        return False
+
+    def clear_taskbar_progress(self) -> bool:
+        """
+        清除任务栏进度显示
+
+        Returns:
+            平台支持且清除成功返回 True
+        """
+        if self.hwnd and hasattr(self, "wm"):
+            return self.wm.clear_taskbar_progress(self.hwnd)
+        return False
+
+    def flash_taskbar(self, count: int = 3, timeout_ms: int = 0) -> bool:
+        """
+        闪烁任务栏按钮以请求用户注意
+
+        Args:
+            count: 闪烁次数（0 表示持续到窗口获得焦点为止）
+            timeout_ms: 闪烁持续时间（ms），0 表示使用系统默认
+
+        Returns:
+            平台支持且触发成功返回 True
+        """
+        if self.hwnd and hasattr(self, "wm"):
+            return self.wm.flash_taskbar(self.hwnd, count, timeout_ms)
+        return False
+
+    def stop_flash_taskbar(self) -> bool:
+        """
+        停止任务栏闪烁
+
+        Returns:
+            平台支持且停止成功返回 True
+        """
+        if self.hwnd and hasattr(self, "wm"):
+            return self.wm.stop_flash_taskbar(self.hwnd)
+        return False
+
+    def supports_taskbar_progress(self) -> bool:
+        """当前平台/窗口是否支持任务栏进度显示"""
+        if self.hwnd and hasattr(self, "wm"):
+            return self.wm.supports_taskbar_progress(self.hwnd)
+        return False
+
+    def supports_taskbar_flash(self) -> bool:
+        """当前平台/窗口是否支持任务栏闪烁"""
+        if self.hwnd and hasattr(self, "wm"):
+            return self.wm.supports_taskbar_flash(self.hwnd)
+        return False
+
+    # ==================== 绘制与刷新 ====================
+    def invalidate(self, rect: Optional[Rect] = None):
+        """
+        使窗口指定区域无效化，触发异步重绘
+
+        Args:
+            rect: 需要重绘的区域（逻辑像素），None 表示整个客户区
+        """
+        if self.hwnd and hasattr(self, "wm"):
+            self.wm.invalidate_rect(self.hwnd, rect)
+
+    def update(self):
+        """立即更新窗口（同步发送 WM_PAINT，绕过异步队列）"""
+        if self.hwnd and hasattr(self, "wm"):
+            self.wm.update_window(self.hwnd)
+
+    def get_client_rect(self) -> Optional[Rect]:
+        """
+        获取窗口客户区矩形（逻辑像素）
+
+        Returns:
+            客户区 Rect，未就绪返回 None
+        """
+        if self.hwnd and hasattr(self, "wm"):
+            return self.wm.get_client_rect(self.hwnd)
+        return None
+
+    def get_refresh_rate(self) -> int:
+        """
+        获取窗口所在显示器的刷新率
+
+        Returns:
+            刷新率（Hz），未就绪返回 0
+        """
+        if self.hwnd and hasattr(self, "wm"):
+            return self.wm.get_refresh_rate(self.hwnd)
+        return 0
+
+    # ==================== IME 输入法控制 ====================
+    def set_ime_allowed(self, allowed: bool):
+        """
+        启用/禁用 IME 输入法
+
+        Args:
+            allowed: True 启用，False 禁用
+        """
+        if self.hwnd and hasattr(self, "wm"):
+            self.wm.set_ime_allowed(self.hwnd, allowed)
+
+    def set_ime_purpose(self, purpose: ImePurpose):
+        """
+        设置 IME 输入用途（影响候选词行为）
+
+        Args:
+            purpose: 输入用途（ImePurpose 枚举）
+        """
+        if self.hwnd and hasattr(self, "wm"):
+            self.wm.set_ime_purpose(self.hwnd, purpose)
+
+    def set_ime_cursor_area(self, x: float, y: float, width: float, height: float):
+        """
+        设置 IME 候选窗口位置（基于组件的插入符位置）
+
+        Args:
+            x: 候选窗口左上角 x（逻辑像素）
+            y: 候选窗口左上角 y（逻辑像素）
+            width: 候选窗口宽度
+            height: 候选窗口高度
+        """
+        if self.hwnd and hasattr(self, "wm"):
+            self.wm.set_ime_cursor_area(self.hwnd, x, y, width, height)
 
     def _dispatch_event(self, event, target):
         """

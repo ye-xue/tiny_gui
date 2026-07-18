@@ -90,12 +90,12 @@ def demo_window_features():
 
         # 刷新率 / 缩放
         if hasattr(win, "wm") and win.hwnd:
-            set_refresh_rate_text(f"刷新率: {win.wm.get_refresh_rate(win.hwnd)} Hz")
+            set_refresh_rate_text(f"刷新率: {win.get_refresh_rate()} Hz")
             set_scale_text(f"缩放: {win.scale_factor:.2f}")
 
             # 客户区矩形（get_client_rect）
             try:
-                cr = win.wm.get_client_rect(win.hwnd)
+                cr = win.get_client_rect()
                 set_client_rect_text(f"客户区: {int(cr.width)} x {int(cr.height)} @ (0,0)")
             except Exception as e:
                 set_client_rect_text(f"客户区: <{e}>")
@@ -201,9 +201,9 @@ def demo_window_features():
                 children=[
                     Button(text="刷新信息", on_click=lambda: update_info()),
                     Button(text="强制重绘(invalidate_rect)",
-                           on_click=lambda: (win.wm.invalidate_rect(win.hwnd), set_status("已调用 invalidate_rect"))),
+                           on_click=lambda: (win.invalidate(), set_status("已调用 invalidate_rect"))),
                     Button(text="立即更新(update_window)",
-                           on_click=lambda: (win.wm.update_window(win.hwnd), set_status("已调用 update_window"))),
+                           on_click=lambda: (win.update(), set_status("已调用 update_window"))),
                 ],
                 spacing=8,
             ),
@@ -323,11 +323,11 @@ def demo_window_features():
         if not hasattr(win, "wm") or not win.hwnd:
             return
         set_status("窗口将隐藏 1 秒后自动显示")
-        win.wm.hide_window(win.hwnd)
+        win.hide()
         update_info()
         # 1 秒后自动恢复
         win.timer_manager.set_timer(
-            lambda: (win.wm.show_window(win.hwnd), win.focus(), update_info(), set_status("窗口已自动恢复显示")), 1000)
+            lambda: (win.show(), win.focus(), update_info(), set_status("窗口已自动恢复显示")), 1000)
 
     display_section = Column(
         children=[
@@ -335,7 +335,7 @@ def demo_window_features():
             Row(
                 children=[
                     Button(text="隐藏 1 秒后自动显示", on_click=hide_then_show),
-                    Button(text="show_window", on_click=lambda: (win.wm.show_window(win.hwnd), update_info(),
+                    Button(text="show_window", on_click=lambda: (win.show(), update_info(),
                                                                  set_status("已调用 show_window"))),
                 ],
                 spacing=8,
@@ -411,9 +411,9 @@ def demo_window_features():
     # ==================== 11. 鼠标光标（set_cursor） ====================
     def make_cursor_text(cursor_type: CursorType):
         text = Text( text=cursor_type.value)
-        text.on(EventType.MOUSE_ENTER, callback=lambda e: (win.wm.set_cursor(win.hwnd, cursor_type),
+        text.on(EventType.MOUSE_ENTER, callback=lambda e: (win.set_cursor(cursor_type),
                                                            set_status(f"已设置光标: {cursor_type.value}")))
-        text.on(EventType.MOUSE_LEAVE, callback=lambda e: (win.wm.set_cursor(win.hwnd, CursorType.ARROW),
+        text.on(EventType.MOUSE_LEAVE, callback=lambda e: (win.set_cursor(CursorType.ARROW),
                                                            set_status("已恢复光标")))
         return text
 
@@ -534,13 +534,13 @@ def demo_window_features():
     def _tb_update_progress():
         v = _tb_progress_value[0]
         set_taskbar_progress_text(f"任务栏进度: {v} / 100")
-        ok = win.wm.set_taskbar_progress(win.hwnd, v, 100)
+        ok = win.set_taskbar_progress(v, 100)
         if not ok:
             set_status("set_taskbar_progress 失败")
 
     def on_tb_start_progress():
         _tb_progress_value[0] = 0
-        win.wm.set_taskbar_progress_state(win.hwnd, TaskbarProgressState.NORMAL)
+        win.set_taskbar_progress_state(TaskbarProgressState.NORMAL)
         set_taskbar_state_text("任务栏进度状态: 正常")
         _tb_update_progress()
         set_status("任务栏进度开始")
@@ -565,22 +565,22 @@ def demo_window_features():
         _tb_progress_timer[0] = win.timer_manager.set_interval(tick, 100)
 
     def on_tb_pause_progress():
-        win.wm.set_taskbar_progress_state(win.hwnd, TaskbarProgressState.PAUSED)
+        win.set_taskbar_progress_state(TaskbarProgressState.PAUSED)
         set_taskbar_state_text("任务栏进度状态: 暂停")
         set_status("任务栏进度暂停")
 
     def on_tb_error_progress():
-        win.wm.set_taskbar_progress_state(win.hwnd, TaskbarProgressState.ERROR)
+        win.set_taskbar_progress_state(TaskbarProgressState.ERROR)
         set_taskbar_state_text("任务栏进度状态: 错误")
         set_status("任务栏进度错误")
 
     def on_tb_indeterminate():
-        win.wm.set_taskbar_progress_state(win.hwnd, TaskbarProgressState.INDETERMINATE)
+        win.set_taskbar_progress_state(TaskbarProgressState.INDETERMINATE)
         set_taskbar_state_text("任务栏进度状态: 不确定")
         set_status("任务栏进度不确定")
 
     def on_tb_clear_progress():
-        win.wm.clear_taskbar_progress(win.hwnd)
+        win.clear_taskbar_progress()
         _tb_progress_value[0] = 0
         set_taskbar_progress_text("任务栏进度: 0 / 100")
         set_taskbar_state_text("任务栏进度状态: 已清除")
@@ -612,19 +612,19 @@ def demo_window_features():
     _continuous_flash_active = [False]
 
     def on_tb_flash_3():
-        ok = win.wm.flash_taskbar(win.hwnd, count=3)
+        ok = win.flash_taskbar(count=3)
         _continuous_flash_active[0] = False
         set_taskbar_flash_text(f"任务栏闪烁: {'3次' if ok else '失败'}")
         set_status(f"闪烁 3 次: {'成功' if ok else '失败'}")
 
     def on_tb_flash_continuous():
-        ok = win.wm.flash_taskbar(win.hwnd, count=0)
+        ok = win.flash_taskbar(count=0)
         _continuous_flash_active[0] = True
         set_taskbar_flash_text("任务栏闪烁: 持续(获焦自动停止)")
         set_status(f"持续闪烁: {'成功' if ok else '失败'}")
 
     def on_tb_stop_flash():
-        ok = win.wm.stop_flash_taskbar(win.hwnd)
+        ok = win.stop_flash_taskbar()
         _continuous_flash_active[0] = False
         set_taskbar_flash_text("任务栏闪烁: 停止")
         set_status(f"停止闪烁: {'成功' if ok else '失败'}")
@@ -633,7 +633,7 @@ def demo_window_features():
         # 持续闪烁模式下，窗口获焦时自动停止闪烁
         # （点击按钮时窗口已在前台不会触发此事件，仅失焦后再获焦才会触发）
         if _continuous_flash_active[0]:
-            win.wm.stop_flash_taskbar(win.hwnd)
+            win.stop_flash_taskbar()
             _continuous_flash_active[0] = False
             set_taskbar_flash_text("任务栏闪烁: 停止(已获焦)")
             set_status("持续闪烁因窗口获焦自动停止")
@@ -665,16 +665,16 @@ def demo_window_features():
     def set_ime(purpose: ImePurpose):
         if not hasattr(win, "wm") or not win.hwnd:
             return
-        win.wm.set_ime_allowed(win.hwnd, True)
-        win.wm.set_ime_purpose(win.hwnd, purpose)
+        win.set_ime_allowed(True)
+        win.set_ime_purpose(purpose)
         # 设置 IME 光标区域到输入框附近
-        win.wm.set_ime_cursor_area(win.hwnd, ime_input.offset_x, ime_input.offset_y + 30, 100, 20)
+        win.set_ime_cursor_area(ime_input.offset_x, ime_input.offset_y + 30, 100, 20)
         set_status(f"IME 已启用，purpose={purpose.value}")
 
     def disable_ime():
         if not hasattr(win, "wm") or not win.hwnd:
             return
-        win.wm.set_ime_allowed(win.hwnd, False)
+        win.set_ime_allowed(False)
         set_status("IME 已禁用")
 
     ime_section = Column(
@@ -712,7 +712,7 @@ def demo_window_features():
     def disable_close_guard():
         _close_guard["enabled"] = False
         if hasattr(win, "wm") and win.hwnd:
-            win.wm.remove_close_handler(win.hwnd)
+            win.remove_close_handler()
         set_status("已移除关闭拦截：可正常关闭")
 
     close_section = Column(

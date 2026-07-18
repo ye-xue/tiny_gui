@@ -53,7 +53,7 @@ from .system import (
     SystemThemeInfo,
     TrayMenuItem,
 )
-from .windowing import IWindowManager, MonitorInfo, WindowState
+from .windowing import IWindowManager, MonitorInfo, TaskbarProgressState, WindowState
 
 _PlatformRendererClass = None
 
