@@ -1247,9 +1247,6 @@ class Window(Component):
                 # ✅ DPI 变化：标记重布局 + 强制重测文本（缓存测量失效）
                 self._needs_layout = True
                 self._force_remeasure = True
-                # 通知渲染器更新 DPI 缓存（若渲染器支持）
-                if self._renderer is not None and hasattr(self._renderer, "_on_dpi_changed"):
-                    self._renderer._on_dpi_changed(data.new_dpi)
                 if self.on_dpi_changed:
                     # 回调签名：(old_dpi: int, new_dpi: int, scale: float)
                     self.on_dpi_changed(data.old_dpi, data.new_dpi, data.scale)

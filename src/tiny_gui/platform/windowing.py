@@ -60,19 +60,59 @@ class IWindowManager(ABC):
     """窗口管理抽象接口"""
 
     @abstractmethod
-    def create_window(self, title: str, width: int, height: int, x: int = 100, y: int = 100) -> Any:
+    def create_window(
+        self,
+        title: str,
+        width: int,
+        height: int,
+        x: int = 100,
+        y: int = 100,
+        icon_path: Optional[str] = None,
+    ) -> Any:
         """
-        创建窗口
+        创建窗口（初始不可见，需要调用 show_window 显示）
 
         Args:
             title: 窗口标题
-            width: 窗口宽度
-            height: 窗口高度
-            x: 窗口X坐标
-            y: 窗口Y坐标
+            width: 窗口宽度（逻辑像素）
+            height: 窗口高度（逻辑像素）
+            x: 窗口X坐标（屏幕坐标，默认 100）
+            y: 窗口Y坐标（屏幕坐标，默认 100）
+            icon_path: 窗口图标文件路径（可选，平台可支持 .ico 等格式）
 
         Returns:
             窗口句柄（平台特定类型）
+        """
+        pass
+
+    @abstractmethod
+    def register_root_component(self, window_handle: Any, component: Any):
+        """
+        注册窗口的根组件
+
+        平台层在收到需要分发给根组件的事件（鼠标、键盘、绘制等）时，
+        通过此映射找到对应的根组件并调用其事件处理方法。
+
+        Args:
+            window_handle: 窗口句柄
+            component: 根组件（通常是 Window 对象）
+        """
+        pass
+
+    @abstractmethod
+    def get_dpi_scale(self, window_handle: Any = None) -> float:
+        """
+        获取系统 DPI 缩放比例（不含自定义缩放因子）
+
+        用于逻辑像素 ↔ 物理像素 之间的转换：
+            physical = logical * dpi_scale * custom_scale
+
+        Args:
+            window_handle: 窗口句柄（可选），用于 Per-Monitor DPI 查询；
+                           None 时返回系统级 DPI 缩放
+
+        Returns:
+            DPI 缩放比例（1.0 = 96 DPI, 1.25 = 120 DPI, 1.5 = 144 DPI, 2.0 = 192 DPI）
         """
         pass
 
