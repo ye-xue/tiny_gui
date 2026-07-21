@@ -35,8 +35,8 @@ from ctypes import (
 )
 from typing import Any, Callable, List, Optional
 
-from ..core import Rect
-from ..core.events import (
+from ...core import Rect
+from ...core.events import (
     DpiChangedEvent,
     DpiChangedEventType,
     DropFilesEvent,
@@ -54,9 +54,8 @@ from ..core.events import (
     WindowEvent,
     WindowEventType,
 )
-from ..core.logger import logger
-from .cursor import CursorType
-from .windowing import IWindowManager, MonitorInfo, TaskbarProgressState, WindowState
+from ...core.logger import logger
+from ..window import CursorType, MonitorInfo, TaskbarProgressState, WindowState
 
 
 # ==================== Windows API常量定义 ====================
@@ -420,8 +419,16 @@ MONITORENUMPROC = CFUNCTYPE(
 )
 
 
-class WindowsWindowManager(IWindowManager):
-    """Windows窗口管理器实现，支持事件冒泡和高 DPI"""
+class WindowsWindowManager:
+    """Windows 窗口管理器具体实现
+
+    重构后不再继承抽象基类 IWindowManager（已移除）。本类作为 Win32 后端，
+    被 WindowsWindow 委托调用——所有每窗口方法均以 hwnd 为首参。
+    进程级方法（create_message_pump/post_quit_message/get_cursor_position 等）
+    由 WindowsSystem 委托调用。
+
+    支持事件冒泡和高 DPI。
+    """
 
     def __init__(self):
         # 设置 DPI 感知（必须在创建窗口之前调用）
@@ -1794,7 +1801,7 @@ class WindowsWindowManager(IWindowManager):
 
     def _set_icon_from_data(self, window_handle: Any, data: bytes, width: int, height: int) -> bool:
         """从 BGRA 像素数据设置窗口图标"""
-        from .windows_system import create_icon_from_bgra
+        from .system import create_icon_from_bgra
 
         h_icon = create_icon_from_bgra(data, width, height)
         if not h_icon:
@@ -2570,7 +2577,7 @@ class WindowsWindowManager(IWindowManager):
         elif msg == WM_SETTINGCHANGE:
             # 延迟导入避免循环引用
             try:
-                from . import get_system
+                from .. import get_system
 
                 system = get_system()
                 theme = system.theme

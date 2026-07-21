@@ -1,0 +1,727 @@
+"""
+每窗口的平台抽象接口
+
+IWindow 是绑定到具体窗口句柄的抽象接口。每个实例都对应一个具体窗口，
+方法中不再需要传入 window_handle 参数。
+
+本模块同时定义窗口相关的平台无关数据类型：
+- CursorType：鼠标光标形状枚举（IWindow.set_cursor 的参数类型）
+- TaskbarProgressState：任务栏进度状态枚举
+- MonitorInfo：显示器信息
+- WindowState：窗口状态快照（用于持久化）
+
+进程级方法（消息循环/显示器枚举/全局光标等）见 ISystem（system.py）。
+
+对应的 Windows 平台实现见 windows/window.py，该实现为薄包装器，
+委托 WindowsWindowManager（具体类）的每窗口方法。
+"""
+
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
+from enum import Enum
+from typing import Any, Callable, List, Optional
+
+from ..core import Rect
+from ..core.events import ImePurpose
+
+
+# ==================== 窗口相关数据类型 ====================
+
+
+class CursorType(Enum):
+    """鼠标光标类型枚举
+
+    用于在组件中设置不同的鼠标光标形状，提升用户体验。
+    作为 IWindow.set_cursor 的参数类型。
+    """
+
+    # 基本光标
+    ARROW = "arrow"  # 箭头（默认）
+    IBEAM = "ibeam"  # 文本输入（I型光标）
+    HAND = "hand"  # 手型（链接/按钮）
+    WAIT = "wait"  # 等待（沙漏/转圈）
+    CROSS = "cross"  # 十字光标
+    NO = "no"  # 禁止（圆圈斜杠）
+
+    # 调整大小光标
+    SIZE_NS = "size_ns"  # 南北调整大小（垂直）
+    SIZE_WE = "size_we"  # 东西调整大小（水平）
+    SIZE_NWSE = "size_nwse"  # 西北-东南调整大小（对角线）
+    SIZE_NESW = "size_nesw"  # 东北-西南调整大小（对角线）
+
+    # 移动光标
+    MOVE = "move"  # 移动（四向箭头）
+
+    def __str__(self):
+        return self.value
+
+
+class TaskbarProgressState(Enum):
+    """任务栏进度状态"""
+
+    NONE = 0  # 无进度（清除显示）
+    NORMAL = 1  # 正常（绿色）
+    PAUSED = 2  # 暂停（黄色）
+    ERROR = 3  # 错误（红色）
+    INDETERMINATE = 4  # 不确定（滚动动画）
+
+
+@dataclass
+class MonitorInfo:
+    """显示器信息（值类型）
+
+    所有坐标和尺寸均为物理像素。调用方需要时自行除以 dpi_scale 转换为逻辑像素。
+    """
+
+    handle: Any                # HMONITOR（平台特定句柄）
+    name: str                  # 设备名，如 \\.\DISPLAY1
+    is_primary: bool           # 是否主显示器
+    work_rect: Rect            # 工作区（不含任务栏），物理像素
+    monitor_rect: Rect         # 完整屏幕矩形，物理像素
+    dpi_scale: float = 1.0     # DPI 缩放比（1.0 = 96 DPI）
+    refresh_rate: int = 60     # 刷新率（Hz）
+
+
+@dataclass
+class WindowState:
+    """窗口状态快照（用于持久化）
+
+    show_state 取值参考 Win32 ShowWindow：SW_RESTORE=1, SW_MINIMIZE=6, SW_MAXIMIZE=3。
+    """
+
+    x: int
+    y: int
+    width: int
+    height: int
+    show_state: int = 1        # SW_RESTORE=1, SW_MINIMIZE=6, SW_MAXIMIZE=3
+    flags: int = 0             # 平台特定标志位（Win32 WINDOWPLACEMENT.flags）
+
+
+class IWindow(ABC):
+    """每窗口的平台抽象接口
+
+    实例在构造时已绑定窗口句柄，方法中不再需要 window_handle 参数。
+    对应原 IWindowManager 中带 window_handle/hwnd 参数的每窗口方法（已移除，
+    由 IWindow 接管）。
+    """
+
+    @property
+    @abstractmethod
+    def handle(self) -> Any:
+        """返回窗口句柄（平台特定类型）"""
+        pass
+
+    # === 窗口生命周期 ===
+
+    @abstractmethod
+    def show(self):
+        """显示窗口"""
+        pass
+
+    @abstractmethod
+    def hide(self):
+        """隐藏窗口"""
+        pass
+
+    @abstractmethod
+    def destroy(self):
+        """销毁窗口"""
+        pass
+
+    @abstractmethod
+    def register_root_component(self, component: Any):
+        """注册窗口的根组件
+
+        平台层在收到需要分发给根组件的事件（鼠标、键盘、绘制等）时，
+        通过此映射找到对应的根组件并调用其事件处理方法。
+
+        Args:
+            component: 根组件（通常是 Window 对象）
+        """
+        pass
+
+    # === 标题/位置/尺寸 ===
+
+    @abstractmethod
+    def set_title(self, title: str):
+        """设置窗口标题
+
+        Args:
+            title: 新标题
+        """
+        pass
+
+    @abstractmethod
+    def get_title(self) -> str:
+        """获取窗口标题
+
+        Returns:
+            窗口标题
+        """
+        pass
+
+    @abstractmethod
+    def set_position(self, x: int, y: int):
+        """设置窗口位置
+
+        Args:
+            x: X坐标
+            y: Y坐标
+        """
+        pass
+
+    @abstractmethod
+    def set_size(self, width: int, height: int):
+        """设置窗口大小
+
+        Args:
+            width: 宽度
+            height: 高度
+        """
+        pass
+
+    @abstractmethod
+    def get_position(self) -> tuple:
+        """获取窗口位置
+
+        Returns:
+            (x, y) 元组，表示窗口左上角坐标
+        """
+        pass
+
+    @abstractmethod
+    def get_size(self) -> tuple:
+        """获取窗口大小
+
+        Returns:
+            (width, height) 元组，表示窗口宽度和高度
+        """
+        pass
+
+    @abstractmethod
+    def set_bounds(self, x: int, y: int, width: int, height: int):
+        """同时设置窗口位置和大小
+
+        Args:
+            x: X坐标
+            y: Y坐标
+            width: 宽度
+            height: 高度
+        """
+        pass
+
+    @abstractmethod
+    def get_client_rect(self) -> Rect:
+        """获取客户区矩形
+
+        Returns:
+            客户区矩形
+        """
+        pass
+
+    # === 绘制 ===
+
+    @abstractmethod
+    def invalidate_rect(self, rect: Optional[Rect] = None):
+        """使区域无效，触发重绘
+
+        Args:
+            rect: 需要重绘的区域，None表示整个窗口
+        """
+        pass
+
+    @abstractmethod
+    def update(self):
+        """强制立即更新窗口（发送 WM_PAINT 并等待完成）
+
+        用于在布局变化后立即刷新，确保后续输入事件能命中正确的组件边界。
+        """
+        pass
+
+    @abstractmethod
+    def schedule_repaint(self):
+        """调度下一帧重绘（模拟Flutter的scheduleFrame机制）
+
+        Flutter的scheduleFrame()核心设计：
+        1. 不立即重绘，而是向系统请求下一个VSync信号
+        2. VSync到来时才执行动画+渲染
+        3. _hasScheduledFrame防止重复请求
+
+        本实现用SetTimer模拟VSync：
+        - 根据显示器实际刷新率计算帧间隔
+        - WM_TIMER是最低优先级消息，用户事件优先处理
+        - One-shot设计：触发后KillTimer，在_on_paint中按需重新调度
+        """
+        pass
+
+    @abstractmethod
+    def stop_animation_timer(self):
+        """停止动画定时器（动画结束时调用，类似Flutter取消scheduleFrame）
+
+        当没有活跃动画时，应调用此方法停止定时器，
+        避免不必要的定时器消息占用资源。
+        """
+        pass
+
+    # === DPI/缩放 ===
+
+    @abstractmethod
+    def get_dpi_scale(self) -> float:
+        """获取系统 DPI 缩放比例（不含自定义缩放因子）
+
+        用于逻辑像素 ↔ 物理像素 之间的转换：
+            physical = logical * dpi_scale * custom_scale
+
+        Returns:
+            DPI 缩放比例（1.0 = 96 DPI, 1.25 = 120 DPI, 1.5 = 144 DPI, 2.0 = 192 DPI）
+        """
+        pass
+
+    @abstractmethod
+    def get_monitor_refresh_rate(self) -> int:
+        """获取窗口所在显示器的刷新率(Hz)
+
+        用于计算动画帧间隔，适配不同刷新率的显示器。
+        60Hz→16ms, 120Hz→8ms, 144Hz→7ms
+
+        Returns:
+            刷新率(Hz)，如60, 120, 144等
+        """
+        pass
+
+    @abstractmethod
+    def get_refresh_rate(self) -> int:
+        """获取屏幕刷新率
+
+        Returns:
+            刷新率（Hz），例如 60、120、144 等。失败时返回默认值 60
+        """
+        pass
+
+    @abstractmethod
+    def set_scale_factor(self, scale: float):
+        """设置自定义缩放因子
+
+        Args:
+            scale: 缩放比例，1.0 为原始大小，>1.0 放大，<1.0 缩小
+
+        Note:
+            - 此方法由 Window 调用，用于通知平台层缩放比例变化
+            - 平台层应使用此缩放比例进行 物理像素→逻辑像素 的转换
+        """
+        pass
+
+    @abstractmethod
+    def get_scale_factor(self) -> float:
+        """获取自定义缩放因子
+
+        Returns:
+            缩放比例，默认 1.0
+        """
+        pass
+
+    # === IME ===
+
+    @abstractmethod
+    def set_ime_cursor_area(self, x: float, y: float, width: float, height: float):
+        """设置 IME 光标区域，与 winit 的 set_ime_cursor_area 接口保持一致
+
+        Args:
+            x: 光标区域左上角 x（客户区坐标，逻辑像素）
+            y: 光标区域左上角 y（客户区坐标，逻辑像素）
+            width: 光标区域宽度（逻辑像素）
+            height: 光标区域高度（逻辑像素）
+        """
+        pass
+
+    @abstractmethod
+    def set_ime_allowed(self, allowed: bool):
+        """启用或禁用 IME 输入，与 winit 的 set_ime_allowed 接口保持一致
+
+        Args:
+            allowed: True 启用 IME，False 禁用 IME
+        """
+        pass
+
+    @abstractmethod
+    def set_ime_purpose(self, purpose: ImePurpose):
+        """设置 IME 输入目的，与 winit 的 set_ime_purpose 接口保持一致
+
+        Args:
+            purpose: IME 输入目的（NORMAL / PASSWORD / TERMINAL）
+        """
+        pass
+
+    # === 窗口状态 ===
+
+    @abstractmethod
+    def minimize(self):
+        """最小化窗口"""
+        pass
+
+    @abstractmethod
+    def maximize(self):
+        """最大化窗口"""
+        pass
+
+    @abstractmethod
+    def restore(self):
+        """恢复窗口（从最小化/最大化状态恢复）"""
+        pass
+
+    @abstractmethod
+    def is_visible(self) -> bool:
+        """检查窗口是否可见
+
+        Returns:
+            如果窗口可见返回 True，否则返回 False
+        """
+        pass
+
+    @abstractmethod
+    def is_minimized(self) -> bool:
+        """检查窗口是否最小化
+
+        Returns:
+            如果窗口最小化返回 True，否则返回 False
+        """
+        pass
+
+    @abstractmethod
+    def is_maximized(self) -> bool:
+        """检查窗口是否最大化
+
+        Returns:
+            如果窗口最大化返回 True，否则返回 False
+        """
+        pass
+
+    @abstractmethod
+    def enter_fullscreen(self):
+        """进入全屏模式"""
+        pass
+
+    @abstractmethod
+    def exit_fullscreen(self):
+        """退出全屏模式"""
+        pass
+
+    @abstractmethod
+    def is_fullscreen(self) -> bool:
+        """检查窗口是否处于全屏模式
+
+        Returns:
+            如果窗口全屏返回 True，否则返回 False
+        """
+        pass
+
+    # === 透明度/置顶 ===
+
+    @abstractmethod
+    def set_opacity(self, opacity: float) -> bool:
+        """设置窗口透明度
+
+        Args:
+            opacity: 透明度值 (0.0-1.0)，0.0完全透明，1.0完全不透明
+
+        Returns:
+            设置成功返回 True，失败返回 False
+        """
+        pass
+
+    @abstractmethod
+    def get_opacity(self) -> float:
+        """获取窗口透明度
+
+        Returns:
+            透明度值 (0.0-1.0)
+        """
+        pass
+
+    @abstractmethod
+    def set_topmost(self, topmost: bool = True):
+        """设置窗口置顶
+
+        Args:
+            topmost: True 置顶，False 取消置顶
+        """
+        pass
+
+    @abstractmethod
+    def is_topmost(self) -> bool:
+        """检查窗口是否置顶
+
+        Returns:
+            如果窗口置顶返回 True，否则返回 False
+        """
+        pass
+
+    # === 关闭/约束/焦点 ===
+
+    @abstractmethod
+    def set_close_handler(self, handler: Callable[[], bool]):
+        """设置窗口关闭处理器
+
+        Args:
+            handler: 关闭处理函数，返回 True 允许关闭，False 阻止关闭
+        """
+        pass
+
+    @abstractmethod
+    def remove_close_handler(self):
+        """移除窗口关闭处理器"""
+        pass
+
+    @abstractmethod
+    def set_size_constraints(
+        self, min_width: int = 0, min_height: int = 0, max_width: int = 0, max_height: int = 0
+    ):
+        """设置窗口大小约束
+
+        Args:
+            min_width: 最小宽度（0表示无限制）
+            min_height: 最小高度（0表示无限制）
+            max_width: 最大宽度（0表示无限制）
+            max_height: 最大高度（0表示无限制）
+        """
+        pass
+
+    @abstractmethod
+    def clear_size_constraints(self):
+        """清除窗口大小约束"""
+        pass
+
+    @abstractmethod
+    def focus(self):
+        """将焦点设置到窗口"""
+        pass
+
+    @abstractmethod
+    def has_focus(self) -> bool:
+        """检查窗口是否有焦点
+
+        Returns:
+            如果窗口有焦点返回 True，否则返回 False
+        """
+        pass
+
+    # === 图标 ===
+
+    @abstractmethod
+    def set_icon(self, icon, width: int = 0, height: int = 0) -> bool:
+        """设置窗口图标（统一接口，内部自动判断类型）
+
+        支持多种输入类型：
+        - str: 图标文件路径（.ico格式）
+        - bytes/bytearray: BGRA 格式像素数据（需指定 width/height）
+        - 平台原生句柄: Windows HICON 等
+
+        Args:
+            icon: 图标来源（路径字符串 / BGRA 字节数据 / 平台句柄）
+            width: 图标宽度（仅 bytes 类型需要）
+            height: 图标高度（仅 bytes 类型需要）
+
+        Returns:
+            设置成功返回 True，失败返回 False
+        """
+        pass
+
+    # === 任务栏 ===
+
+    @abstractmethod
+    def set_taskbar_progress(self, current: int, total: int) -> bool:
+        """在任务栏按钮上显示进度
+
+        Args:
+            current: 当前进度值（>=0）
+            total: 总进度值（>0，current/total 为进度比例）
+
+        Returns:
+            平台支持且设置成功返回 True，不支持返回 False
+        """
+        pass
+
+    @abstractmethod
+    def set_taskbar_progress_state(self, state: TaskbarProgressState) -> bool:
+        """设置任务栏进度状态（颜色/动画）
+
+        Args:
+            state: 进度状态
+
+        Returns:
+            平台支持且设置成功返回 True，不支持返回 False
+        """
+        pass
+
+    @abstractmethod
+    def clear_taskbar_progress(self) -> bool:
+        """清除任务栏进度显示
+
+        Returns:
+            平台支持且清除成功返回 True
+        """
+        pass
+
+    @abstractmethod
+    def flash_taskbar(self, count: int = 3, timeout_ms: int = 0) -> bool:
+        """闪烁任务栏按钮以请求用户注意
+
+        Args:
+            count: 闪烁次数（0 表示持续到窗口获得焦点为止）
+            timeout_ms: 闪烁持续时间（ms），0 表示使用系统默认
+
+        Returns:
+            平台支持且触发成功返回 True
+        """
+        pass
+
+    @abstractmethod
+    def stop_flash_taskbar(self) -> bool:
+        """停止任务栏闪烁
+
+        Returns:
+            平台支持且停止成功返回 True
+        """
+        pass
+
+    @abstractmethod
+    def supports_taskbar_progress(self) -> bool:
+        """当前平台/窗口是否支持任务栏进度显示"""
+        pass
+
+    @abstractmethod
+    def supports_taskbar_flash(self) -> bool:
+        """当前平台/窗口是否支持任务栏闪烁"""
+        pass
+
+    # === 标题栏 ===
+
+    @abstractmethod
+    def set_title_bar_visible(self, visible: bool):
+        """设置窗口标题栏是否可见
+
+        Args:
+            visible: True 显示标题栏，False 隐藏标题栏
+        """
+        pass
+
+    @abstractmethod
+    def is_title_bar_visible(self) -> bool:
+        """检查窗口标题栏是否可见
+
+        Returns:
+            如果标题栏可见返回 True，否则返回 False
+        """
+        pass
+
+    # === 鼠标/光标 ===
+
+    @abstractmethod
+    def capture_mouse(self):
+        """捕获鼠标输入
+
+        当组件需要跟踪鼠标拖拽等操作时，即使鼠标移出组件范围也能接收事件。
+        """
+        pass
+
+    @abstractmethod
+    def set_cursor(self, cursor_type: CursorType):
+        """设置鼠标光标形状
+
+        Args:
+            cursor_type: 光标类型（CursorType 枚举）
+        """
+        pass
+
+    # === 显示器 ===
+
+    @abstractmethod
+    def get_monitor(self) -> Optional[MonitorInfo]:
+        """获取窗口所在显示器
+
+        Returns:
+            窗口所在显示器信息，失败返回 None
+        """
+        pass
+
+    @abstractmethod
+    def move_to_monitor(self, monitor_handle: Any) -> bool:
+        """将窗口移动到指定显示器
+
+        保持窗口在源工作区的相对位置比例，迁移到目标工作区的对应位置。
+        若目标显示器 DPI 不同，由系统发送 WM_DPICHANGED 触发重布局。
+
+        Args:
+            monitor_handle: 目标显示器句柄
+
+        Returns:
+            移动成功返回 True，handle 无效返回 False
+        """
+        pass
+
+    # === 拖拽 ===
+
+    @abstractmethod
+    def start_drag(self):
+        """启动无边框窗口拖拽
+
+        通过 ReleaseCapture + SendMessage(WM_NCLBUTTONDOWN, HTCAPTION) 实现，
+        调用后由系统接管鼠标拖拽流程，窗口跟随鼠标移动。
+        应在自定义标题栏组件的 MOUSE_DOWN 事件中调用。
+        """
+        pass
+
+    @abstractmethod
+    def set_drag_region(self, rects: List[Rect]):
+        """设置可拖拽区域
+
+        在指定矩形区域内，WM_NCHITTEST 返回 HTCAPTION，使窗口可被拖动。
+        通常用于无边框窗口的自定义标题栏。
+
+        Args:
+            rects: 可拖拽矩形列表（逻辑像素，客户区坐标）
+        """
+        pass
+
+    @abstractmethod
+    def clear_drag_region(self):
+        """清除可拖拽区域"""
+        pass
+
+    # === 状态持久化 ===
+
+    @abstractmethod
+    def save_state(self) -> Optional[WindowState]:
+        """保存窗口状态快照
+
+        包含位置、尺寸、最大化/最小化状态，可用于应用退出时持久化。
+
+        Returns:
+            窗口状态快照，失败返回 None
+        """
+        pass
+
+    @abstractmethod
+    def restore_state(self, state: WindowState) -> bool:
+        """恢复窗口状态
+
+        Args:
+            state: save_state 返回的状态快照
+
+        Returns:
+            恢复成功返回 True，失败返回 False
+        """
+        pass
+
+    # === 拖放 ===
+
+    @abstractmethod
+    def enable_file_drop(self, enabled: bool = True):
+        """启用或禁用文件拖放
+
+        启用后，从外部拖入文件会触发 DROP_FILES 事件。
+
+        Args:
+            enabled: True 启用，False 禁用
+        """
+        pass

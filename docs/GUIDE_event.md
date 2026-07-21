@@ -103,7 +103,7 @@ Spinner 组件在 loading 时通过重写 `find_component_at`（hit-testing 层�
 ```python
 from tiny_gui.ui import Spinner, Button
 from tiny_gui.platform.events import EventType
-from tiny_gui.platform.cursor import CursorType
+from tiny_gui.platform.window import CursorType
 
 class Spinner(Component):
     def __init__(self, child=None, loading=False, **kwargs):

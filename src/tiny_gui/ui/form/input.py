@@ -8,7 +8,7 @@ from typing import Callable, Optional, Tuple, Union
 from ...core import Color, Font, Rect
 from ...core.animation import AnimationController
 from ...core.logger import logger
-from ...platform.cursor import CursorType
+from ...platform.window import CursorType
 from ...core.events import EventType, ImePurpose
 from ...platform.rendering import IGraphicsContext
 from ...core.text_utils import (

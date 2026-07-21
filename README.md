@@ -3,7 +3,7 @@
 > 基于 Element Plus 风格的现代化 Python GUI 框架  
 > **版本：** 0.4.2 | **更新日期：** 2026-06-14
 
-> ⚠️ **平台支持：** 当前仅支持 **Windows 7+**（使用 Direct2D 硬件加速渲染）。平台抽象层（`IWindowManager` / `IRenderer`）已就绪，但暂无 macOS / Linux 后端实现。详见 [平台支持现状](#-平台支持现状)。
+> ⚠️ **平台支持：** 当前仅支持 **Windows 7+**（使用 Direct2D 硬件加速渲染）。平台抽象层（`ISystem` / `IWindow` / `IRenderer`）已就绪，但暂无 macOS / Linux 后端实现。详见 [平台支持现状](#-平台支持现状)。
 
 ## ✨ 核心特性
 
@@ -20,7 +20,7 @@
 - 📊 **Z 轴分层管理** - 统一的组件堆叠层级，渲染与事件一致
 - 🧭 **路由系统** - 页面导航、参数传递、路由守卫、历史记录
 - 🔄 **后台任务** - Web Worker 风格，后台执行耗时操作，结果安全回主线程
-- 🪟 **平台抽象层** - `IWindowManager` / `IRenderer` 接口解耦，便于扩展其他平台
+- 🪟 **平台抽象层** - `ISystem` / `IWindow` / `IRenderer` 接口解耦，便于扩展其他平台
 
 ---
 
@@ -914,7 +914,7 @@ Tiny GUI 的平台层通过抽象接口解耦，但**当前仅有 Windows 后端
 | 平台 | 状态 | 渲染后端 | 说明 |
 |------|------|----------|------|
 | **Windows 7+** | ✅ 完整支持 | Direct2D（硬件加速） | 主开发与测试平台，所有功能可用 |
-| **macOS** | ❌ 未实现 | — | 抽象层 `IRenderer` / `IWindowManager` 已就绪，待实现 Core Graphics 后端 |
+| **macOS** | ❌ 未实现 | — | 抽象层 `IRenderer` / `ISystem` / `IWindow` 已就绪，待实现 Core Graphics 后端 |
 | **Linux** | ❌ 未实现 | — | 抽象层已就绪，待实现 Cairo / X11 后端 |
 
 ### 抽象层设计
@@ -922,17 +922,19 @@ Tiny GUI 的平台层通过抽象接口解耦，但**当前仅有 Windows 后端
 平台无关代码位于 `core/`、`theme/`、`ui/`，通过以下接口与平台层交互：
 
 - [`IRenderer`](src/tiny_gui/platform/rendering.py) - 渲染抽象（绘制矩形/文本/路径/图片等）
-- [`IWindowManager`](src/tiny_gui/platform/window_manager.py) - 窗口管理抽象（创建/事件循环/输入）
+- [`ISystem`](src/tiny_gui/platform/system.py) - 进程级系统抽象（系统服务 + 消息循环/显示器/全局光标）
+- [`IWindow`](src/tiny_gui/platform/window.py) - 每窗口抽象（创建/事件循环/输入）
 
-新增平台后端只需实现这两个接口并注册，无需改动 `ui/` 层组件代码。非 Windows 平台在导入时将抛出 `NotImplementedError`（见 [platform/__init__.py](src/tiny_gui/platform/__init__.py)）。
+新增平台后端只需实现这三个接口并注册，无需改动 `ui/` 层组件代码。非 Windows 平台在导入时将抛出 `NotImplementedError`（见 [platform/__init__.py](src/tiny_gui/platform/__init__.py)）。
 
 ### 扩展路线
 
 如需支持新平台，主要工作集中在 `platform/` 目录：
 
 1. 实现 `IRenderer` 子类（对应平台的 2D 绘图 API）
-2. 实现 `IWindowManager` 子类（对应平台的窗口与事件系统）
-3. 在 `platform/__init__.py` 的平台分发逻辑中注册新后端
+2. 实现 `ISystem` 子类（对应平台的系统服务 + 进程级窗口方法）
+3. 实现 `IWindow` 子类（对应平台的每窗口方法）
+4. 在 `platform/__init__.py` 的平台分发逻辑中注册新后端
 
 ---
 

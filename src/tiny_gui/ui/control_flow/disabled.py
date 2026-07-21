@@ -19,7 +19,7 @@ Disabled 禁用包装组件
 from typing import List, Optional
 
 from ...core import Color, Rect
-from ...platform.cursor import CursorType
+from ...platform.window import CursorType
 from ...core.events import EventType
 from ...theme import DesignTokens
 from ..core import BoxConstraints, Component

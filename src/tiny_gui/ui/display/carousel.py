@@ -7,7 +7,7 @@ import time
 from typing import Callable, List, Tuple
 
 from ...core import Color, Rect
-from ...platform.cursor import CursorType
+from ...platform.window import CursorType
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens

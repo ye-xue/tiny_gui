@@ -9,8 +9,8 @@ import ctypes
 from ctypes import byref, c_void_p, windll, wintypes
 from functools import lru_cache
 
-from ..core import DEFAULT_FALLBACK_FAMILIES, Font
-from ..core.text_utils import (
+from ...core import DEFAULT_FALLBACK_FAMILIES, Font
+from ...core.text_utils import (
     find_emoji_font,
     get_cluster_boundaries,
     snap_to_cluster_boundary,

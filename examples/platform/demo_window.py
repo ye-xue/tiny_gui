@@ -1,12 +1,12 @@
 """
 平台窗口功能演示
-展示 IWindowManager 接口提供的全部窗口控制功能
+展示 IWindow 接口提供的全部窗口控制功能
 
-按 IWindowManager 抽象方法分组演示：
-  - 创建/销毁/显示/隐藏：create_window(由 run 自动)、destroy_window(由 close 自动)、show/hide_window
-  - 标题：set/get_window_title
-  - 位置/大小：set_window_position、set_window_size、set_window_bounds、get_window_position/size、get_client_rect
-  - 状态：minimize/maximize/restore、is_window_minimized/maximized/visible
+按 IWindow 抽象方法分组演示：
+  - 创建/销毁/显示/隐藏：create_window(由 run 自动)、destroy(由 close 自动)、show/hide
+  - 标题：set/get_title
+  - 位置/大小：set_position、set_size、set_bounds、get_position/size、get_client_rect
+  - 状态：minimize/maximize/restore、is_minimized/maximized/visible
   - 全屏：enter/exit/is_fullscreen
   - 透明度：set/get_window_opacity
   - 置顶：set/is_window_topmost
@@ -25,8 +25,7 @@
 
 from tiny_gui import Window, Column, Row, Text, Button, ListView, Input, create_signal
 from tiny_gui.core.events import EventType, ImePurpose
-from tiny_gui.platform.cursor import CursorType
-from tiny_gui.platform.windowing import TaskbarProgressState
+from tiny_gui.platform.window import CursorType, TaskbarProgressState
 
 # ---- 状态信号 ----
 pos_text, set_pos_text = create_signal("位置: --")

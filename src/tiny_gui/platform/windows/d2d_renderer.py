@@ -47,11 +47,11 @@ from ctypes import (
 )
 from typing import Final, List, Literal, Optional, Tuple
 
-from ..core import DEFAULT_FALLBACK_FAMILIES, Color, Font, Rect
-from ..core.logger import logger
-from ..libs.lru_cache import LruCache
-from .rendering import IGraphicsContext, IRenderer, Path
-from .windows_font_fallback import _split_text_by_font
+from ...core import DEFAULT_FALLBACK_FAMILIES, Color, Font, Rect
+from ...core.logger import logger
+from ...libs.lru_cache import LruCache
+from ..rendering import IGraphicsContext, IRenderer, Path
+from .font_fallback import _split_text_by_font
 
 # ==================== 全局常量 ====================
 _WIN81_PLUS = sys.getwindowsversion()[:2] >= (6, 3)

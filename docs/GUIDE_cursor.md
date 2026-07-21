@@ -8,7 +8,7 @@
 
 ### 支持的光标类型
 
-使用 `CursorType` 枚举定义所有光标类型（位于 `platform/cursor.py`）：
+使用 `CursorType` 枚举定义所有光标类型（位于 `platform/window.py`）：
 
 | 枚举值 | 使用场景 |
 |--------|---------|
@@ -26,25 +26,23 @@
 
 ## 架构设计
 
-### 1. 平台层抽象 (IWindowManager)
+### 1. 平台层抽象 (IWindow)
 
-在 `platform/windowing.py` 中定义抽象接口：
+在 `platform/window.py` 中定义抽象接口：
 
 ```python
-from .cursor import CursorType
-
 @abstractmethod
-def set_cursor(self, window_handle: Any, cursor_type: CursorType):
+def set_cursor(self, cursor_type: CursorType):
     """设置鼠标光标形状"""
     pass
 ```
 
 ### 2. Windows 平台实现
 
-在 `platform/windows_window_manager.py` 中实现：
+在 `platform/windows/window_manager.py` 中实现：
 
 ```python
-from .cursor import CursorType
+from ..window import CursorType
 
 def set_cursor(self, window_handle: Any, cursor_type: CursorType):
     # Windows 光标常量映射
@@ -74,7 +72,7 @@ def set_cursor(self, window_handle: Any, cursor_type: CursorType):
 在 `ui/core.py` 的 Component 类中添加便捷方法：
 
 ```python
-from ..platform.cursor import CursorType
+from ..platform.window import CursorType
 
 def set_cursor(self, cursor_type: CursorType):
     """设置鼠标光标形状"""
@@ -88,7 +86,7 @@ def set_cursor(self, cursor_type: CursorType):
 #### Button 组件
 
 ```python
-from ...platform.cursor import CursorType
+from ...platform.window import CursorType
 
 def _handle_mouse_enter(self, event):
     """处理鼠标移入事件"""
@@ -111,7 +109,7 @@ def _handle_mouse_leave(self, event):
 #### Input 组件
 
 ```python
-from ...platform.cursor import CursorType
+from ...platform.window import CursorType
 
 def _handle_mouse_enter(self, event):
     """处理鼠标移入事件"""
@@ -152,7 +150,7 @@ window.run()
 ### 手动设置光标
 
 ```python
-from tiny_gui.platform.cursor import CursorType
+from tiny_gui.platform.window import CursorType
 
 class CustomComponent(Component):
     def _handle_mouse_enter(self, event):
@@ -182,8 +180,8 @@ python tests/test_cursor.py
 
 ### 1. 平台无关设计
 
-- 抽象接口定义在 `IWindowManager`
-- 具体实现在各平台的 WindowManager 中
+- 抽象接口定义在 `IWindow`
+- 具体实现在各平台的 PlatformWindow 中（委托 WindowsWindowManager 等后端）
 - 未来可以轻松扩展到其他平台（macOS、Linux）
 
 ### 2. 自动管理
@@ -213,13 +211,11 @@ python tests/test_cursor.py
 
 ## 相关文件
 
-- `src/tiny_gui/platform/cursor.py` - CursorType 枚举定义
-- `src/tiny_gui/platform/windowing.py` - 抽象接口定义
-- `src/tiny_gui/platform/windows_window_manager.py` - Windows 实现
+- `src/tiny_gui/platform/window.py` - CursorType 枚举定义与抽象接口
+- `src/tiny_gui/platform/windows/window_manager.py` - Windows 实现
 - `src/tiny_gui/ui/core.py` - Component 基类辅助方法
 - `src/tiny_gui/ui/display/button.py` - Button 组件集成
 - `src/tiny_gui/ui/form/input.py` - Input 组件集成
-- `tests/test_cursor.py` - 测试文件
 
 ## 未来扩展
 

@@ -15,7 +15,7 @@ from typing import Callable, List, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...core.animation import Animatable
-from ...platform.cursor import CursorType
+from ...platform.window import CursorType
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens

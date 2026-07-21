@@ -1,14 +1,18 @@
 """
-系统服务抽象接口
-定义平台无关的系统服务统一 API（托盘、通知、对话框、剪贴板、自启动、全局快捷键、系统主题等）
+系统服务抽象接口（进程单例）
 
-采用组合门面模式：ISystem 作为统一入口，内部聚合多个职责清晰的子模块：
-- ISystemTray：托盘图标 + 气泡通知（通知依赖托盘的隐藏消息窗口，故合并）
-- IClipboard：剪贴板读写（文本 + 富内容：图像/文件/HTML）
-- ISystemDialogs：文件对话框 + 确认对话框（模态对话框）
-- IAutostart：开机自启动
-- IHotkeys：全局快捷键（系统级热键，不依赖窗口焦点）
-- ISystemTheme：系统主题（暗黑模式、强调色、变化通知）
+ISystem 作为平台层的统一入口，组合：
+1. 系统服务子模块（托盘/剪贴板/对话框/自启动/热键/主题）
+2. 进程级窗口方法（消息循环/窗口类注册/显示器枚举/全局光标/全局鼠标）
+
+设计动机：
+- 系统服务与进程级窗口方法都是进程单例，合并避免心智负担
+- WM_SETTINGCHANGE 等系统消息需要跨单例转发（WindowManager → System.theme），
+  合并后变为同对象内部调用
+- 托盘/热键的隐藏消息窗口与 WindowManager 的窗口类注册可共享进程级资源
+
+每窗口 API 见 IWindow（window.py），由 WindowsWindow 委托 WindowsWindowManager
+的每窗口方法实现。
 
 跨平台实现对照：
 - Windows: Shell_NotifyIconW + 隐藏消息窗口 + MessageBox + 注册表 Run 键 +
@@ -22,7 +26,10 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from enum import Enum, auto
-from typing import TYPE_CHECKING, Callable, List, Optional
+from typing import TYPE_CHECKING, Any, Callable, List, Optional
+
+from ..core import Rect
+from .window import MonitorInfo
 
 if TYPE_CHECKING:
     from ..core.graphics import Color
@@ -480,7 +487,7 @@ class ISystemTheme(ABC):
 
     提供系统暗黑模式、强调色查询，以及变化通知。
     变化通知依赖应用主窗口接收 WM_SETTINGCHANGE（Windows）等系统消息，
-    由 IWindowManager 转发到 _on_setting_change 方法。
+    由 WindowsWindowManager 转发到 _on_setting_change 方法。
 
     无窗口场景下，调用方可定期调用 get_theme_info 主动轮询。
     """
@@ -525,7 +532,7 @@ class ISystemTheme(ABC):
         pass
 
     def _on_setting_change(self, wparam, lparam):
-        """由 IWindowManager 在收到系统设置变化消息时转发调用
+        """由 WindowsWindowManager 在收到系统设置变化消息时转发调用
 
         平台层应实现此方法检查 lparam 指向的区域名，若为主题相关变化
         （如 Windows 的 "ImmersiveColorSet"），重新查询主题并与缓存对比，
@@ -542,21 +549,24 @@ class ISystemTheme(ABC):
 
 
 class ISystem(ABC):
-    """系统服务门面（组合多个子模块）
+    """系统服务门面（进程单例）
 
-    作为系统服务的统一入口，通过子模块属性访问各职责功能：
+    作为平台层的统一入口，组合：
+    1. 系统服务子模块（tray/clipboard/dialogs/autostart/hotkeys/theme）
+    2. 进程级窗口方法（消息循环/窗口类注册/显示器枚举/全局光标/全局鼠标）
+
+    典型用法：
         system = get_system()
-        system.tray.show()                  # 托盘
-        system.tray.show_notification(...)  # 气泡通知
-        system.clipboard.set_text(...)      # 剪贴板
-        system.clipboard.set_image(...)     # 富剪贴板（图像/文件/HTML）
-        system.dialogs.open_file(...)       # 文件对话框
-        system.dialogs.show_confirm(...)    # 确认对话框
-        system.autostart.enable(...)        # 自启动
-        system.hotkeys.register(...)        # 全局快捷键
-        system.theme.is_dark_mode()         # 系统主题
+        system.tray.show()                       # 托盘（子模块）
+        system.clipboard.set_text(...)           # 剪贴板（子模块）
+        system.dialogs.open_file(...)            # 对话框（子模块）
+        system.hotkeys.register(...)             # 全局快捷键（子模块）
+        system.theme.is_dark_mode()              # 系统主题（子模块）
+        system.get_monitors()                    # 显示器枚举（进程级窗口方法）
+        system.set_cursor_visible(False)         # 全局光标（进程级窗口方法）
+        system.post_quit_message(0)              # 退出消息循环（进程级窗口方法）
 
-    一个程序通常只需一个实例，推荐使用 platform.get_system() 获取全局单例。
+    一个程序只需一个实例，推荐使用 platform.get_system() 获取全局单例。
     托盘为按需配置的可视化资源：调用方在需要时通过 ISystemTray.init(...) 一次性
     配置参数（或通过各 setter 增量修改），再调用 show() 显示。
     """
@@ -600,4 +610,135 @@ class ISystem(ABC):
     @abstractmethod
     def cleanup(self):
         """清理所有子模块资源（程序退出时由 shutdown_system() 调用）"""
+        pass
+
+    # === 窗口类与消息循环（进程级）===
+
+    @abstractmethod
+    def register_window_class(self, class_name: str, window_proc: Callable) -> bool:
+        """注册窗口类
+
+        Args:
+            class_name: 窗口类名
+            window_proc: 窗口过程函数
+
+        Returns:
+            是否注册成功
+        """
+        pass
+
+    @abstractmethod
+    def create_message_pump(self) -> tuple:
+        """创建平台消息泵函数和唤醒函数
+
+        Returns:
+            tuple: (message_pump, wake_func, drain_func)
+        """
+        pass
+
+    @abstractmethod
+    def post_quit_message(self, code: int = 0):
+        """发送退出消息
+
+        Args:
+            code: 退出代码
+        """
+        pass
+
+    @abstractmethod
+    def default_window_proc(self, window_handle: Any, msg: int, wparam: int, lparam: int) -> int:
+        """调用默认窗口过程
+
+        Args:
+            window_handle: 窗口句柄
+            msg: 消息ID
+            wparam: 消息参数
+            lparam: 消息参数
+
+        Returns:
+            处理结果
+        """
+        pass
+
+    # === 显示器查询（进程级）===
+
+    @abstractmethod
+    def get_monitors(self) -> List[MonitorInfo]:
+        """枚举所有显示器
+
+        Returns:
+            显示器信息列表（主显示器可能不在首位）
+        """
+        pass
+
+    @abstractmethod
+    def get_monitor_info(self, monitor_handle: Any) -> Optional[MonitorInfo]:
+        """获取指定显示器信息
+
+        Args:
+            monitor_handle: 显示器句柄
+
+        Returns:
+            显示器信息，handle 无效时返回 None
+        """
+        pass
+
+    # === 全局光标（进程级）===
+
+    @abstractmethod
+    def get_cursor_position(self) -> tuple:
+        """获取鼠标光标的全局屏幕坐标
+
+        Returns:
+            (x, y) 元组，表示光标在屏幕上的坐标
+        """
+        pass
+
+    @abstractmethod
+    def set_cursor_position(self, x: int, y: int):
+        """设置全局光标位置
+
+        Args:
+            x: 屏幕横坐标（物理像素）
+            y: 屏幕纵坐标（物理像素）
+        """
+        pass
+
+    @abstractmethod
+    def set_cursor_visible(self, visible: bool):
+        """设置光标全局可见性
+
+        内部使用计数器，多次调用会累积。窗口失焦时应主动恢复可见。
+
+        Args:
+            visible: True 显示光标，False 隐藏光标
+        """
+        pass
+
+    @abstractmethod
+    def clip_cursor(self, rect: Optional[Rect] = None):
+        """裁剪光标到指定矩形
+
+        Args:
+            rect: 裁剪矩形（物理像素，屏幕坐标），None 解除裁剪
+        """
+        pass
+
+    # === 全局鼠标（进程级）===
+
+    @abstractmethod
+    def is_mouse_button_pressed(self, button: str = "left") -> bool:
+        """检查鼠标按键是否处于按下状态（全局检测，不限于本窗口）
+
+        Args:
+            button: 按键名称，支持 'left', 'right', 'middle'
+
+        Returns:
+            True 表示按键当前按下中
+        """
+        pass
+
+    @abstractmethod
+    def release_mouse_capture(self):
+        """释放鼠标捕获，恢复正常的鼠标事件分发。"""
         pass

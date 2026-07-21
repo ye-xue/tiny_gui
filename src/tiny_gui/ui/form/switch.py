@@ -6,7 +6,7 @@ Switch 开关组件
 from typing import Callable, Optional, Tuple
 
 from ...core import Color, Font, Rect
-from ...platform.cursor import CursorType
+from ...platform.window import CursorType
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens

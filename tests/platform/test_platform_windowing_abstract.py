@@ -1,20 +1,18 @@
-"""测试平台抽象层扩展接口
+"""测试平台层数据类型
 
-覆盖 Phase 1 抽象层新增的数据类与抽象方法：
-- MonitorInfo / WindowState 数据类字段
-- IWindowManager 的 13 个新抽象方法（确保具体平台实现必须实现）
-- 抽象方法签名（通过 ABCMeta 强制：未实现完整抽象方法的子类无法实例化）
+重构后 IWindowManager 抽象基类已移除（进程级方法合并到 ISystem，
+每窗口方法拆分到 IWindow）。本测试文件仅保留数据类型测试：
+- MonitorInfo：显示器信息
+- WindowState：窗口状态快照（用于持久化）
+
+ISystem / IWindow 的抽象方法存在性由各自模块的测试覆盖。
 """
 
-import inspect
 from dataclasses import fields as dataclass_fields
-from typing import Any, List, Optional
-
-import pytest
+import inspect
 
 from tiny_gui.core import Rect
-from tiny_gui.platform import IWindowManager, MonitorInfo, WindowState
-from tiny_gui.platform.windowing import IWindowManager as IWM
+from tiny_gui.platform import MonitorInfo, WindowState
 
 
 # ==================== MonitorInfo 数据类 ====================
@@ -107,79 +105,3 @@ def test_window_state_construction_with_show_state():
     """show_state 字段应支持显式传入"""
     ws = WindowState(x=0, y=0, width=100, height=100, show_state=3)  # SW_MAXIMIZE=3
     assert ws.show_state == 3
-
-
-# ==================== IWindowManager 抽象方法存在性 ====================
-
-
-def _abstract_method_names(cls) -> set:
-    """收集所有 @abstractmethod 装饰的方法名"""
-    result = set()
-    for name, val in vars(cls).items():
-        if callable(val) and getattr(val, "__isabstractmethod__", False):
-            result.add(name)
-    # 父类的抽象方法也会被继承
-    for base in cls.__mro__[1:]:
-        if hasattr(base, "__abstractmethods__"):
-            result |= set(getattr(base, "__abstractmethods__", set()))
-    return result
-
-
-def test_iwindow_manager_is_abstract():
-    """IWindowManager 不能直接实例化"""
-    with pytest.raises(TypeError):
-        IWM()
-
-
-def test_iwindow_manager_has_monitor_enumeration_methods():
-    abs_methods = _abstract_method_names(IWM)
-    for name in ["get_monitors", "get_monitor_info", "get_window_monitor", "move_window_to_monitor"]:
-        assert name in abs_methods, f"missing abstract method: {name}"
-
-
-def test_iwindow_manager_has_drag_methods():
-    abs_methods = _abstract_method_names(IWM)
-    for name in ["start_window_drag", "set_drag_region", "clear_drag_region"]:
-        assert name in abs_methods, f"missing abstract method: {name}"
-
-
-def test_iwindow_manager_has_window_state_persistence_methods():
-    abs_methods = _abstract_method_names(IWM)
-    for name in ["save_window_state", "restore_window_state"]:
-        assert name in abs_methods, f"missing abstract method: {name}"
-
-
-def test_iwindow_manager_has_cursor_methods():
-    abs_methods = _abstract_method_names(IWM)
-    for name in ["set_cursor_position", "set_cursor_visible", "clip_cursor"]:
-        assert name in abs_methods, f"missing abstract method: {name}"
-
-
-def test_iwindow_manager_has_enable_file_drop_method():
-    abs_methods = _abstract_method_names(IWM)
-    assert "enable_file_drop" in abs_methods
-
-
-def test_incomplete_concrete_implementation_cannot_instantiate():
-    """未实现所有抽象方法的子类不能实例化"""
-
-    class PartialImpl(IWM):
-        # 仅实现部分方法
-        def get_monitors(self):
-            return []
-
-    with pytest.raises(TypeError):
-        PartialImpl()
-
-
-def test_complete_concrete_implementation_can_instantiate():
-    """实现全部抽象方法的子类可以实例化
-
-    ABCMeta 在类创建时计算 __abstractmethods__，事后 setattr 不会更新该集合。
-    因此用 namespace dict 在类创建时一并定义所有方法。
-    """
-
-    namespace = {name: lambda self, *a, **kw: None for name in IWM.__abstractmethods__}
-    FullImpl = type("FullImpl", (IWM,), namespace)
-    impl = FullImpl()
-    assert impl is not None

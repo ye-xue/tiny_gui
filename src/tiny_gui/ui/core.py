@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from typing import TYPE_CHECKING, Callable, Optional, Sequence, Tuple, Union
 
 from ..core.logger import logger
-from ..platform.cursor import CursorType
+from ..platform.window import CursorType
 from ..core.events import Event, EventType
 from ..platform.rendering import IGraphicsContext
 

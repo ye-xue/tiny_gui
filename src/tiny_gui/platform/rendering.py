@@ -2,9 +2,7 @@
 渲染系统抽象接口
 定义平台无关的渲染API，各平台实现具体细节
 
-注意：此文件定义了理想的抽象层，但目前组件系统使用的是
-platform/renderer.py中的具体Renderer类（简化兼容层）。
-未来可以重构组件系统以使用这些抽象接口，实现真正的跨平台支持。
+具体实现见 d2d_renderer.py（Windows Direct2D 后端）。
 
 架构说明：
     纯值类型（Rect、Color、Font、DEFAULT_FALLBACK_FAMILIES）定义在

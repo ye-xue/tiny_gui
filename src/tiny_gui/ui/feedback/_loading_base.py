@@ -8,7 +8,7 @@ Spinner / SimpleLoading / DotLoading 都遵循相同的事件拦截约定：
 提取此 mixin 以消除三个组件中逐字重复的 ``find_component_at`` / ``_handle_cursor``。
 """
 
-from ...platform.cursor import CursorType
+from ...platform.window import CursorType
 from ...core.events import EventType
 
 

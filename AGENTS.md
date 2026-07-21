@@ -412,10 +412,10 @@ def layout(self, constraints):
 ### 7. 平台无关性目标
 
 虽然目前主要实现为 Windows 平台，但架构设计需为跨平台预留空间：
-- **抽象接口**：平台功能（如窗口管理、渲染）必须通过 `IWindowManager`, `IGraphicsContext` 等接口定义。
+- **抽象接口**：平台功能（如窗口管理、渲染）必须通过 `ISystem`/`IWindow`, `IGraphicsContext` 等接口定义。
 - **逻辑下沉**：复杂的 UI 交互逻辑（如输入法处理、拖拽选择）应尽量在组件层或窗口层实现，而非绑定在特定平台的消息处理中。
 
-> **现状说明**：当前仅 Windows（Direct2D）后端可用。非 Windows 平台在 `platform/__init__.py` 导入时即抛出 `NotImplementedError`，避免运行时才暴露不兼容。新增平台后端需实现 `IRenderer` / `IWindowManager` 并在平台分发逻辑中注册。
+> **现状说明**：当前仅 Windows（Direct2D）后端可用。非 Windows 平台在 `platform/__init__.py` 导入时即抛出 `NotImplementedError`，避免运行时才暴露不兼容。新增平台后端需实现 `ISystem`/`IWindow`/`IRenderer` 并在平台分发逻辑中注册。
 
 ### 8. 帧调度与动画系统
 
@@ -1448,7 +1448,7 @@ theme/ (tokens, manager)                                          ← 主题层�
     ↑
 platform/rendering.py (IGraphicsContext, IRenderer, Path)         ← 平台抽象层
     ↑
-platform/d2d_renderer.py, platform/windows_*.py                   ← 平台实现层
+platform/windows/ (d2d_renderer.py, system.py, window.py, ...)    ← 平台实现层
     ↑
 ui/ (所有组件)                                                    ← UI 层，从 core 导入值类型，从 platform 导入接口
 ```
@@ -1488,7 +1488,7 @@ from ..platform.rendering import IGraphicsContext, Rect, Color, Font
 |:---|:---|:---|:---|
 | `core/` 内部 | `from .graphics import Rect, Color, Font` | 不允许导入 platform | `core/animation.py` 的 `ColorTween` |
 | `theme/` | `from ..core import Color` | 不允许导入 platform | `theme/tokens.py` 的 `get_lighter_color` |
-| `platform/` 内部 | `from ..core import Rect, Color, Font` | `from .rendering import IGraphicsContext` | `platform/d2d_renderer.py`, `platform/windows_window_manager.py` |
+| `platform/` 内部 | `from ..core import Rect, Color, Font` | `from .rendering import IGraphicsContext` | `platform/windows/d2d_renderer.py`, `platform/windows/window_manager.py` |
 | `ui/` 二级目录（`ui/core.py`） | `from ..core import Rect, Color, Font` | `from ..platform.rendering import IGraphicsContext` | `ui/core.py`, `ui/window.py` |
 | `ui/` 三级目录（`ui/display/button.py`） | `from ...core import Rect, Color, Font` | `from ...platform.rendering import IGraphicsContext` | `ui/display/button.py` |
 | `ui/` 四级目录（`ui/display/virtual_table/`） | `from ....core import Rect, Color, Font` | `from ....platform.rendering import IGraphicsContext` | `ui/display/virtual_table/__init__.py` |

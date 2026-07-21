@@ -2,9 +2,23 @@
 平台抽象层
 支持不同操作系统的后端实现
 提供三大核心能力的抽象接口：
-1. 窗口管理 (IWindowManager)
-2. 渲染系统 (IRenderer)
-3. 系统服务 (ISystem)：托盘、通知、对话框、开机自启动的统一入口
+1. 系统服务 (ISystem)：进程级单例，合并系统服务子模块（托盘/剪贴板/对话框/
+   自启动/热键/主题）与进程级窗口方法（消息循环/显示器枚举/全局光标/全局鼠标）
+2. 每窗口抽象 (IWindow)：绑定具体窗口句柄，方法无需传 hwnd
+3. 渲染系统 (IRenderer/IGraphicsContext)：Direct2D 硬件加速
+
+目录结构：
+- 本目录（platform/）：平台无关的抽象接口与数据类型
+    - system.py / window.py / rendering.py
+- windows/ 子包：Windows 平台的具体实现
+    - system.py（WindowsSystem）、window.py（WindowsWindow）、
+      window_manager.py（WindowsWindowManager）、d2d_renderer.py、font_fallback.py
+
+Windows 后端：
+- WindowsSystem 实现 ISystem（聚合系统服务子模块 + 委托活跃 WindowManager 的
+  进程级窗口方法）
+- WindowsWindow 实现 IWindow（委托 WindowsWindowManager 的每窗口方法）
+- WindowsWindowManager 为具体类，作为 Win32 后端被上述两者委托
 
 渲染后端：
 - 使用 Direct2D 渲染器（硬件加速，高性能）
@@ -53,7 +67,10 @@ from .system import (
     SystemThemeInfo,
     TrayMenuItem,
 )
-from .windowing import IWindowManager, MonitorInfo, TaskbarProgressState, WindowState
+from .window import CursorType, IWindow, MonitorInfo, TaskbarProgressState, WindowState
+
+# 向后兼容别名：旧名 IPlatformWindow → 新名 IWindow
+IPlatformWindow = IWindow
 
 _PlatformRendererClass = None
 
@@ -99,7 +116,7 @@ def _init_renderer():
     if _PlatformRendererClass is not None:
         return _PlatformRendererClass
 
-    from .d2d_renderer import DIRECT2D_AVAILABLE, D2DRenderer
+    from .windows.d2d_renderer import DIRECT2D_AVAILABLE, D2DRenderer
 
     if DIRECT2D_AVAILABLE:
         _PlatformRendererClass = D2DRenderer
@@ -124,12 +141,14 @@ class _LazyRenderer:
 
 
 if sys.platform == "win32":
-    from .windows_system import WindowsSystem
-    from .windows_window_manager import WindowsWindowManager
+    from .windows import WindowsSystem, WindowsWindow, WindowsWindowManager
 
     PlatformWindowManager = WindowsWindowManager
+    PlatformWindow = WindowsWindow
     PlatformSystem = WindowsSystem
     PlatformRenderer = _LazyRenderer
+    # 向后兼容别名：旧名 WindowsPlatformWindow → 新名 WindowsWindow
+    WindowsPlatformWindow = WindowsWindow
 else:
     raise NotImplementedError(f"Platform {sys.platform} is not supported yet")
 
@@ -141,6 +160,9 @@ _system_instance = None
 
 def get_system() -> "ISystem":
     """获取全局 system 单例（懒初始化）
+
+    合并 ISystem 的全部子模块（托盘/剪贴板/对话框/自启动/热键/主题）
+    与进程级窗口方法（消息循环/显示器枚举/全局光标/全局鼠标）。
 
     首次调用时以默认参数自动创建。托盘为按需配置的可视化资源，
     调用方在需要时通过 system.tray.init(...) 配置参数后再 show()。
@@ -168,8 +190,28 @@ def shutdown_system():
         logger.info("Global system instance shutdown")
 
 
+# ==================== 向后兼容别名 ====================
+# get_platform / shutdown_platform 保留为 get_system / shutdown_system 的别名，
+# 行为完全一致（返回同一个单例）。新代码请使用 get_system / shutdown_system。
+
+
+def get_platform() -> "ISystem":
+    """[别名] 获取全局 system 单例，等价于 get_system()
+
+    Returns:
+        全局 system 单例
+    """
+    return get_system()
+
+
+def shutdown_platform():
+    """[别名] 清理全局 system 单例，等价于 shutdown_system()"""
+    shutdown_system()
+
+
 __all__ = [
-    "IWindowManager",
+    "IWindow",
+    "IPlatformWindow",  # 向后兼容别名 → IWindow
     "ISystem",
     "ISystemTray",
     "IClipboard",
@@ -184,6 +226,7 @@ __all__ = [
     "HotkeySpec",
     "SystemThemeEvent",
     "SystemThemeInfo",
+    "CursorType",
     "IRenderer",
     "IGraphicsContext",
     "MonitorInfo",
@@ -205,10 +248,17 @@ __all__ = [
     "MonitorChangedEvent",
     "MonitorChangedEventType",
     "PlatformWindowManager",
+    "PlatformWindow",
     "PlatformSystem",
     "PlatformRenderer",
+    "WindowsSystem",
+    "WindowsWindow",
+    "WindowsWindowManager",
+    "WindowsPlatformWindow",  # 向后兼容别名 → WindowsWindow
     "set_renderer_backend",
     "get_renderer_backend",
     "get_system",
     "shutdown_system",
+    "get_platform",
+    "shutdown_platform",
 ]

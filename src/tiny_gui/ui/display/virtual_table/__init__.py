@@ -13,7 +13,7 @@ from typing import Any, Callable, Dict, List, Optional, Set, Tuple, Union
 
 from ....core import Color, Font, Rect
 from ....core.logger import logger
-from ....platform.cursor import CursorType
+from ....platform.window import CursorType
 from ....core.events import EventType
 from ....libs.lru_cache import LruCache
 from ....platform.rendering import IGraphicsContext

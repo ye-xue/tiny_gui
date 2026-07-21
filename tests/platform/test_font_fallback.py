@@ -20,7 +20,7 @@ from tiny_gui.core import DEFAULT_FALLBACK_FAMILIES, Font
 # 检测 Windows 专用模块是否可用
 _WINDOWS_FONT_FALLBACK_AVAILABLE = sys.platform == "win32"
 try:
-    from tiny_gui.platform.windows_font_fallback import (
+    from tiny_gui.platform.windows.font_fallback import (
         _cleanup_glyph_cache,
         _font_has_glyph,
         _get_fallback_chain,
@@ -226,7 +226,7 @@ class TestSplitTextByFont:
 
 @pytest.fixture(scope="module")
 def _d2d_renderer():
-    from tiny_gui.platform.d2d_renderer import DIRECT2D_AVAILABLE, D2DRenderer
+    from tiny_gui.platform.windows.d2d_renderer import DIRECT2D_AVAILABLE, D2DRenderer
 
     if not DIRECT2D_AVAILABLE:
         pytest.skip("Direct2D 不可用")

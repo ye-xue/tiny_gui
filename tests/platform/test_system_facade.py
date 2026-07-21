@@ -210,7 +210,7 @@ class TestSystemFactory:
 
 @pytest.fixture
 def autostart():
-    from tiny_gui.platform.windows_system import WindowsAutoStart
+    from tiny_gui.platform.windows.system import WindowsAutoStart
 
     return WindowsAutoStart()
 
@@ -316,42 +316,42 @@ class TestWindowsSystemFacadeSubmodules:
     """WindowsSystem 应通过属性暴露全部 6 个子模块"""
 
     def test_exposes_tray(self):
-        from tiny_gui.platform.windows_system import WindowsSystem, WindowsSystemTray
+        from tiny_gui.platform.windows.system import WindowsSystem, WindowsSystemTray
 
         s = WindowsSystem()
         assert isinstance(s.tray, ISystemTray)
         assert isinstance(s.tray, WindowsSystemTray)
 
     def test_exposes_clipboard(self):
-        from tiny_gui.platform.windows_system import WindowsSystem, WindowsClipboard
+        from tiny_gui.platform.windows.system import WindowsSystem, WindowsClipboard
 
         s = WindowsSystem()
         assert isinstance(s.clipboard, IClipboard)
         assert isinstance(s.clipboard, WindowsClipboard)
 
     def test_exposes_dialogs(self):
-        from tiny_gui.platform.windows_system import WindowsSystem, WindowsSystemDialogs
+        from tiny_gui.platform.windows.system import WindowsSystem, WindowsSystemDialogs
 
         s = WindowsSystem()
         assert isinstance(s.dialogs, ISystemDialogs)
         assert isinstance(s.dialogs, WindowsSystemDialogs)
 
     def test_exposes_autostart(self):
-        from tiny_gui.platform.windows_system import WindowsSystem, WindowsAutoStart
+        from tiny_gui.platform.windows.system import WindowsSystem, WindowsAutoStart
 
         s = WindowsSystem()
         assert isinstance(s.autostart, IAutostart)
         assert isinstance(s.autostart, WindowsAutoStart)
 
     def test_exposes_hotkeys(self):
-        from tiny_gui.platform.windows_system import WindowsSystem, WindowsHotkeys
+        from tiny_gui.platform.windows.system import WindowsSystem, WindowsHotkeys
 
         s = WindowsSystem()
         assert isinstance(s.hotkeys, IHotkeys)
         assert isinstance(s.hotkeys, WindowsHotkeys)
 
     def test_exposes_theme(self):
-        from tiny_gui.platform.windows_system import WindowsSystem, WindowsSystemTheme
+        from tiny_gui.platform.windows.system import WindowsSystem, WindowsSystemTheme
 
         s = WindowsSystem()
         assert isinstance(s.theme, ISystemTheme)
@@ -359,7 +359,7 @@ class TestWindowsSystemFacadeSubmodules:
 
     def test_submodule_instances_are_stable(self):
         """同一 system 实例多次访问应返回同一子模块实例"""
-        from tiny_gui.platform.windows_system import WindowsSystem
+        from tiny_gui.platform.windows.system import WindowsSystem
 
         s = WindowsSystem()
         assert s.tray is s.tray
@@ -367,7 +367,7 @@ class TestWindowsSystemFacadeSubmodules:
         assert s.clipboard is s.clipboard
 
     def test_cleanup_does_not_raise(self):
-        from tiny_gui.platform.windows_system import WindowsSystem
+        from tiny_gui.platform.windows.system import WindowsSystem
 
         s = WindowsSystem()
         s.cleanup()
