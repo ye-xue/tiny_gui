@@ -922,7 +922,7 @@ Tiny GUI 的平台层通过抽象接口解耦，但**当前仅有 Windows 后端
 平台无关代码位于 `core/`、`theme/`、`ui/`，通过以下接口与平台层交互：
 
 - [`IRenderer`](src/tiny_gui/platform/rendering.py) - 渲染抽象（绘制矩形/文本/路径/图片等）
-- [`ISystem`](src/tiny_gui/platform/system.py) - 进程级系统抽象（系统服务 + 消息循环/显示器/全局光标）
+- [`ISystem`](src/tiny_gui/platform/system.py) - 进程级系统服务抽象（托盘/剪贴板/对话框/自启动/热键/主题）
 - [`IWindow`](src/tiny_gui/platform/window.py) - 每窗口抽象（创建/事件循环/输入）
 
 新增平台后端只需实现这三个接口并注册，无需改动 `ui/` 层组件代码。非 Windows 平台在导入时将抛出 `NotImplementedError`（见 [platform/__init__.py](src/tiny_gui/platform/__init__.py)）。
@@ -932,7 +932,7 @@ Tiny GUI 的平台层通过抽象接口解耦，但**当前仅有 Windows 后端
 如需支持新平台，主要工作集中在 `platform/` 目录：
 
 1. 实现 `IRenderer` 子类（对应平台的 2D 绘图 API）
-2. 实现 `ISystem` 子类（对应平台的系统服务 + 进程级窗口方法）
+2. 实现 `ISystem` 子类（对应平台的系统服务：托盘/剪贴板/对话框/自启动/热键/主题）
 3. 实现 `IWindow` 子类（对应平台的每窗口方法）
 4. 在 `platform/__init__.py` 的平台分发逻辑中注册新后端
 
