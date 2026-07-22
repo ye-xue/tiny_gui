@@ -2033,7 +2033,6 @@ class WindowsSystem(ISystem):
         system.dialogs.open_file(...)            # 对话框（子模块）
         system.hotkeys.register(...)             # 全局快捷键（子模块）
         system.theme.is_dark_mode()              # 系统主题（子模块）
-        system.register_window_manager(wm)      # 注册活跃 WindowManager（单窗口契约）
 
     系统服务子模块在构造时初始化，行为不变。
 
@@ -2049,9 +2048,6 @@ class WindowsSystem(ISystem):
         self._autostart = WindowsAutoStart()
         self._hotkeys = WindowsHotkeys()
         self._theme = WindowsSystemTheme()
-        # 活跃的 WindowManager（由 Window.run 注册 / Window._on_destroy 注销）
-        # 单窗口设计：直接持有引用,进程级窗口方法委托到此实例
-        self._active_wm: Optional["WindowsWindowManager"] = None
 
     @property
     def tray(self) -> ISystemTray:
@@ -2080,16 +2076,5 @@ class WindowsSystem(ISystem):
     def cleanup(self):
         self._tray.cleanup()
         self._hotkeys.cleanup()
-
-    # === WindowManager 注册（由 Window.run / Window.cleanup 调用）===
-
-    def register_window_manager(self, wm: "WindowsWindowManager") -> None:
-        """注册活跃的 WindowManager（由 Window.run 调用）
-
-        单窗口设计：直接持有引用。托盘序列切换场景下,
-        新 Window.run 注册时旧的已通过 _on_destroy 注销。
-        """
-        self._active_wm = wm
-        logger.debug("WindowManager registered to system")
 
 

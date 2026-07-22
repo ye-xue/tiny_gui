@@ -10,7 +10,8 @@ IWindow 是绑定到具体窗口句柄的抽象接口。每个实例都对应一
 - MonitorInfo：显示器信息
 - WindowState：窗口状态快照（用于持久化）
 
-进程级方法（消息循环/显示器枚举/全局光标等）见 ISystem（system.py）。
+进程级方法（消息循环/显示器枚举/全局光标等）由 WindowManager 提供，
+Window 通过 self.wm 直接调用（单窗口设计，不经 ISystem 委托）。
 
 对应的 Windows 平台实现见 windows/window.py，该实现为薄包装器，
 委托 WindowsWindowManager（具体类）的每窗口方法。

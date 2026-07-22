@@ -519,7 +519,7 @@ class IGraphicsContext(ABC):
         """释放图形上下文自有的资源
 
         释放该上下文独占持有的画刷、画笔、字体格式等缓存资源。
-        由渲染器管理的共享缓存（跨窗口/跨帧复用）不受此方法影响，
+        由渲染器管理的共享缓存（跨帧复用）不受此方法影响，
         由渲染器在 cleanup/shutdown 时统一释放。
 
         Note:
@@ -700,7 +700,7 @@ class IRenderer(ABC):
             window_handle: 窗口句柄
 
         Note:
-            - 此方法为窗口级别的资源清理，不影响其他窗口
+            - 此方法为窗口级别的资源清理
             - 与 shutdown() 的区别：shutdown 清理全局资源，cleanup 仅清理指定窗口
         """
         pass

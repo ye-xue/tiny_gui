@@ -1,14 +1,15 @@
 """
 系统服务抽象接口（进程单例）
 
-ISystem 作为平台层的统一入口，组合：
-1. 系统服务子模块（托盘/剪贴板/对话框/自启动/热键/主题）
-2. 进程级窗口方法（消息循环/窗口类注册/显示器枚举/全局光标/全局鼠标）
+ISystem 作为平台层的统一入口，组合系统服务子模块：
+托盘/剪贴板/对话框/自启动/热键/主题。
+
+进程级窗口方法（消息循环/显示器枚举/全局光标等）不经 ISystem 委托，
+由 Window 通过自身持有的 WindowManager 直接调用（见 platform/window.py）。
 
 设计动机：
-- 系统服务与进程级窗口方法都是进程单例，合并避免心智负担
-- WM_SETTINGCHANGE 等系统消息需要跨单例转发（WindowManager → System.theme），
-  合并后变为同对象内部调用
+- 各系统服务都是进程单例，合并为单一门面避免心智负担
+- WM_SETTINGCHANGE 等系统消息由 WindowManager 转发到 System.theme
 - 托盘/热键的隐藏消息窗口与 WindowManager 的窗口类注册可共享进程级资源
 
 每窗口 API 见 IWindow（window.py），由 WindowsWindow 委托 WindowsWindowManager
@@ -30,7 +31,6 @@ from typing import TYPE_CHECKING, Any, Callable, List, Optional
 
 if TYPE_CHECKING:
     from ..core.graphics import Color
-    from . import PlatformWindowManager
 
 
 class NotificationIcon(Enum):
@@ -548,7 +548,6 @@ class ISystem(ABC):
         system.dialogs.open_file(...)            # 对话框（子模块）
         system.hotkeys.register(...)             # 全局快捷键（子模块）
         system.theme.is_dark_mode()              # 系统主题（子模块）
-        system.register_window_manager(wm)      # 注册活跃 WindowManager（单窗口契约）
 
     一个程序只需一个实例，推荐使用 platform.get_system() 获取全局单例。
     托盘为按需配置的可视化资源：调用方在需要时通过 ISystemTray.init(...) 一次性
@@ -594,17 +593,4 @@ class ISystem(ABC):
     @abstractmethod
     def cleanup(self):
         """清理所有子模块资源（程序退出时由 shutdown_system() 调用）"""
-        pass
-
-    # === WindowManager 注册（单窗口契约）===
-    # Window.run 调用 register_window_manager 设置活跃引用。
-    # 单窗口设计：进程退出时由 shutdown_system() 隐式清理,无需 unregister。
-
-    @abstractmethod
-    def register_window_manager(self, wm: "PlatformWindowManager") -> None:
-        """注册活跃的 WindowManager（由 Window.run 调用）
-
-        单窗口设计：直接持有引用。托盘场景为同一窗口实例的 hide/show,
-        不创建新窗口;真正销毁时进程也即将 shutdown,无需显式 unregister。
-        """
         pass

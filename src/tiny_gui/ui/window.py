@@ -385,11 +385,6 @@ class Window(Component):
         # 创建窗口管理器
         self.wm = PlatformWindowManager()
 
-        # 注册到全局 system 单例（用于进程级窗口方法委托）
-        from ..platform import get_system
-
-        get_system().register_window_manager(self.wm)
-
         # ✅ 每个窗口有自己独立的事件循环和定时器管理器
         from ..core import EventLoop, TimerManager
         from ..core.thread_context import _set_active_event_loop, _set_active_window
