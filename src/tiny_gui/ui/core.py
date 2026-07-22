@@ -481,14 +481,14 @@ class Component:
         获取所属的 Window 实例
 
         ✅ 优化：三层查找策略（按优先级）
-        1. 线程局部缓存 (_active_window) — 最快，O(1)，多窗口线程安全
+        1. 线程局部缓存 (_active_window) — 最快，O(1)，多线程安全
         2. 组件实例缓存 (_root_window) — 已找到过的直接返回
         3. 父链递归查找 — 首次调用时沿树向上查找并缓存
 
         Returns:
             Window 实例，如果找不到则返回 None
         """
-        # ✅ 第1层：线程局部活跃窗口（多窗口线程安全，O(1)）
+        # ✅ 第1层：线程局部活跃窗口（多线程安全，O(1)）
         if (active := get_active_window()) is not None:
             return active
 

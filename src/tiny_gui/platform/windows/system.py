@@ -44,7 +44,6 @@ from ctypes import (
 )
 from typing import Any, Callable, List, Optional
 
-from ...core import Rect
 from ...core.logger import logger
 from ..system import (
     ActivationReason,
@@ -62,7 +61,6 @@ from ..system import (
     SystemThemeInfo,
     TrayMenuItem,
 )
-from ..window import MonitorInfo
 
 # ==================== Windows API 常量 ====================
 
@@ -2024,9 +2022,9 @@ class WindowsSystemTheme(ISystemTheme):
 class WindowsSystem(ISystem):
     """Windows 系统服务门面（进程单例）
 
-    作为 Windows 平台的统一入口，组合：
-    1. 系统服务子模块（tray/clipboard/dialogs/autostart/hotkeys/theme）
-    2. 进程级窗口方法（消息循环/窗口类注册/显示器枚举/全局光标/全局鼠标）
+    作为 Windows 平台的统一入口，组合系统服务子模块（tray/clipboard/dialogs/
+    autostart/hotkeys/theme）。进程级窗口方法（消息循环/显示器/光标等）
+    由 Window 通过自身持有的 WindowManager 直接调用,不经 system 委托。
 
     典型用法：
         system = WindowsSystem()
@@ -2035,11 +2033,8 @@ class WindowsSystem(ISystem):
         system.dialogs.open_file(...)            # 对话框（子模块）
         system.hotkeys.register(...)             # 全局快捷键（子模块）
         system.theme.is_dark_mode()              # 系统主题（子模块）
-        system.get_monitors()                    # 显示器枚举（进程级窗口方法）
-        system.set_cursor_visible(False)         # 全局光标（进程级窗口方法）
-        system.post_quit_message(0)              # 退出消息循环（进程级窗口方法）
+        system.register_window_manager(wm)      # 注册活跃 WindowManager（单窗口契约）
 
-    进程级窗口方法委托到活跃的 WindowsWindowManager（由 Window 注册）。
     系统服务子模块在构造时初始化，行为不变。
 
     托盘为按需配置的可视化资源：构造时不接受任何参数，调用方在需要托盘时
@@ -2054,8 +2049,8 @@ class WindowsSystem(ISystem):
         self._autostart = WindowsAutoStart()
         self._hotkeys = WindowsHotkeys()
         self._theme = WindowsSystemTheme()
-        # 活跃的 WindowManager（由 Window.__init__ 注册）
-        # 用于委托进程级窗口方法
+        # 活跃的 WindowManager（由 Window.run 注册 / Window._on_destroy 注销）
+        # 单窗口设计：直接持有引用,进程级窗口方法委托到此实例
         self._active_wm: Optional["WindowsWindowManager"] = None
 
     @property
@@ -2086,62 +2081,15 @@ class WindowsSystem(ISystem):
         self._tray.cleanup()
         self._hotkeys.cleanup()
 
-    # === WindowManager 注册（由 Window.__init__ / Window.cleanup 调用）===
+    # === WindowManager 注册（由 Window.run / Window.cleanup 调用）===
 
-    def _register_window_manager(self, wm: "WindowsWindowManager") -> None:
-        """注册活跃的 WindowManager（由 Window.__init__ 调用）
+    def register_window_manager(self, wm: "WindowsWindowManager") -> None:
+        """注册活跃的 WindowManager（由 Window.run 调用）
 
-        首个 WindowManager 注册后作为进程级方法的委托目标。
-        后续 Window 创建的 WindowManager 不覆盖已注册的实例
-        （进程级方法不依赖具体哪个窗口，首个即可）。
+        单窗口设计：直接持有引用。托盘序列切换场景下,
+        新 Window.run 注册时旧的已通过 _on_destroy 注销。
         """
-        if self._active_wm is None:
-            self._active_wm = wm
-            logger.debug("Active WindowManager registered to system")
+        self._active_wm = wm
+        logger.debug("WindowManager registered to system")
 
-    def _unregister_window_manager(self, wm: "WindowsWindowManager") -> None:
-        """注销 WindowManager（由 Window.cleanup 调用）
 
-        仅当注销的是当前活跃实例时才清空，避免被后续 Window 的 wm 覆盖后误清。
-        """
-        if self._active_wm is wm:
-            self._active_wm = None
-
-    # === 委托进程级窗口方法到 _active_wm ===
-
-    def register_window_class(self, class_name: str, window_proc: Callable) -> bool:
-        return self._active_wm.register_window_class(class_name, window_proc)
-
-    def create_message_pump(self) -> tuple:
-        return self._active_wm.create_message_pump()
-
-    def post_quit_message(self, code: int = 0):
-        if self._active_wm is not None:
-            self._active_wm.post_quit_message(code)
-
-    def default_window_proc(self, window_handle: Any, msg: int, wparam: int, lparam: int) -> int:
-        return self._active_wm.default_window_proc(window_handle, msg, wparam, lparam)
-
-    def get_monitors(self) -> List[MonitorInfo]:
-        return self._active_wm.get_monitors()
-
-    def get_monitor_info(self, monitor_handle: Any) -> Optional[MonitorInfo]:
-        return self._active_wm.get_monitor_info(monitor_handle)
-
-    def get_cursor_position(self) -> tuple:
-        return self._active_wm.get_cursor_position()
-
-    def set_cursor_position(self, x: int, y: int):
-        self._active_wm.set_cursor_position(x, y)
-
-    def set_cursor_visible(self, visible: bool):
-        self._active_wm.set_cursor_visible(visible)
-
-    def clip_cursor(self, rect: Optional[Rect] = None):
-        self._active_wm.clip_cursor(rect)
-
-    def is_mouse_button_pressed(self, button: str = "left") -> bool:
-        return self._active_wm.is_mouse_button_pressed(button)
-
-    def release_mouse_capture(self):
-        self._active_wm.release_mouse_capture()

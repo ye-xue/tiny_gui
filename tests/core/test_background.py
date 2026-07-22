@@ -206,7 +206,7 @@ def test_priority():
 
 
 def test_custom_event_loop():
-    """自定义事件循环：多窗口场景"""
+    """自定义事件循环：多线程场景"""
     loop_a = EventLoop()
     loop_b = EventLoop()
     results_a = []

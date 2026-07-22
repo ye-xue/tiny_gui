@@ -4,7 +4,6 @@
 """
 
 from tiny_gui.core import Rect, Color, Font
-from tiny_gui.platform import get_renderer_backend
 from tiny_gui.ui import ListView, Container
 from tiny_gui import Window, Component
 import struct
@@ -1357,7 +1356,7 @@ class CompleteRenderingDemo(Component):
             radius=8.0,
         )
 
-        renderer_name = get_renderer_backend().upper()
+        renderer_name = "D2D"
         os_name = _platform.system()
         summary_text = f"Total Features: 50+ | Coverage: 100% | Platform: {os_name} {renderer_name}"
 

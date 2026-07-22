@@ -103,7 +103,7 @@ def run_in_background(
         on_complete: 成功回调，在主线程执行，接收 fn 的返回值
         on_error: 错误回调，在主线程执行，接收异常对象
         event_loop: 目标事件循环。None 时使用全局 event_loop。
-                    在多窗口场景中应传入窗口自己的 event_loop
+                    在多线程场景中应传入窗口自己的 event_loop
         priority: 回调在事件循环中的优先级，默认 NORMAL
         pass_task: 是否将 BackgroundTask 传递给 fn，用于支持取消检查
         daemon: 后台线程是否为守护线程（默认 True，主程序退出时自动结束）
@@ -144,7 +144,7 @@ def run_in_background(
         # 用户点击取消按钮时
         task.cancel()
 
-    多窗口场景：
+    多线程场景：
         # 传入窗口自己的事件循环
         run_in_background(
             fn=fetch_data,

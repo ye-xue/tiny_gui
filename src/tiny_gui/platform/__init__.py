@@ -28,7 +28,6 @@ Windows 后端：
 转换为事件对象并触发组件的事件处理流程。
 """
 
-import os
 import sys
 
 from ..core.events import (
@@ -72,72 +71,22 @@ from .window import CursorType, IWindow, MonitorInfo, TaskbarProgressState, Wind
 # 向后兼容别名：旧名 IPlatformWindow → 新名 IWindow
 IPlatformWindow = IWindow
 
-_PlatformRendererClass = None
-
-
-def set_renderer_backend(backend: str):
-    """
-    设置渲染后端（已弃用）
-
-    当前仅支持 Direct2D 渲染器，此函数保留仅为向后兼容。
-
-    Args:
-        backend: 渲染后端名称，仅支持 'd2d' 或 'direct2d'
-
-    Note:
-        此函数在 GDI+ 后端移除后保留仅为兼容性。
-    """
-    global _PlatformRendererClass
-
-    if _PlatformRendererClass is not None:
-        logger.warning("Renderer already initialized, cannot switch backend")
-        return
-
-    backend = backend.lower().strip()
-    if backend in ("d2d", "direct2d"):
-        logger.info("Renderer backend set to Direct2D")
-    else:
-        logger.warning("Unknown renderer backend '%s', using Direct2D", backend)
-
-
-def get_renderer_backend() -> str:
-    """
-    获取当前渲染后端名称
-
-    Returns:
-        'd2d'
-    """
-    return "d2d"
-
-
-def _init_renderer():
-    global _PlatformRendererClass
-
-    if _PlatformRendererClass is not None:
-        return _PlatformRendererClass
-
-    from .windows.d2d_renderer import DIRECT2D_AVAILABLE, D2DRenderer
-
-    if DIRECT2D_AVAILABLE:
-        _PlatformRendererClass = D2DRenderer
-        logger.info("Using Direct2D renderer (hardware acceleration)")
-        return _PlatformRendererClass
-    else:
-        raise RuntimeError(
-            "Direct2D is not available on this system. tiny_gui requires Direct2D (Windows 7+ with Platform Update)."
-        )
-
 
 class _LazyRenderer:
     """延迟加载的渲染器代理
 
-    在首次实例化时才加载 Direct2D 渲染器，
+    在首次实例化时才加载 Direct2D 渲染器并检查可用性，
     允许用户在 import 后、创建 Window 前进行配置。
     """
 
     def __new__(cls, *args, **kwargs):
-        actual_cls = _init_renderer()
-        return actual_cls(*args, **kwargs)
+        from .windows.d2d_renderer import DIRECT2D_AVAILABLE, D2DRenderer
+
+        if not DIRECT2D_AVAILABLE:
+            raise RuntimeError(
+                "Direct2D is not available on this system. tiny_gui requires Direct2D (Windows 7+ with Platform Update)."
+            )
+        return D2DRenderer(*args, **kwargs)
 
 
 if sys.platform == "win32":
@@ -255,8 +204,6 @@ __all__ = [
     "WindowsWindow",
     "WindowsWindowManager",
     "WindowsPlatformWindow",  # 向后兼容别名 → WindowsWindow
-    "set_renderer_backend",
-    "get_renderer_backend",
     "get_system",
     "shutdown_system",
     "get_platform",

@@ -2573,9 +2573,11 @@ class WindowsWindowManager:
             self._post_window_event(hwnd, event)
             return 0  # 已处理（应用了建议矩形）
 
-        # === WM_SETTINGCHANGE - 系统设置变化（转发到 ISystemTheme）===
+        # === WM_SETTINGCHANGE - 系统设置变化（转发到 WindowsSystemTheme）===
         elif msg == WM_SETTINGCHANGE:
             # 延迟导入避免循环引用
+            # 注意：_on_setting_change 是 WindowsSystemTheme 的平台特定方法，
+            # 不在 ISystemTheme 抽象层定义（抽象层不持有平台消息概念）
             try:
                 from .. import get_system
 

@@ -810,7 +810,7 @@ task = run_in_background(
 )
 task.cancel()  # 请求取消
 
-# 多窗口场景：指定事件循环
+# 多线程场景：指定事件循环
 run_in_background(
     fn=fetch_data,
     on_complete=update_ui,

@@ -388,7 +388,7 @@ class Window(Component):
         # 注册到全局 system 单例（用于进程级窗口方法委托）
         from ..platform import get_system
 
-        get_system()._register_window_manager(self.wm)
+        get_system().register_window_manager(self.wm)
 
         # ✅ 每个窗口有自己独立的事件循环和定时器管理器
         from ..core import EventLoop, TimerManager
@@ -1985,15 +1985,9 @@ class Window(Component):
         if self._renderer is not None:
             self._renderer.shutdown()
 
-        # ✅ 清理全局 system 单例（程序退出路径）
+        # ✅ 清理全局 system 单例（单窗口：直接 shutdown,无需 unregister）
         if self._system:
-            from ..platform import get_system, shutdown_system
-
-            # 注销本 Window 的 wm（若仍为活跃实例）
-            try:
-                get_system()._unregister_window_manager(self.wm)
-            except Exception:
-                pass
+            from ..platform import shutdown_system
 
             self._system = None
             shutdown_system()
