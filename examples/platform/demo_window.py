@@ -25,6 +25,7 @@
 
 from tiny_gui import Window, Column, Row, Text, Button, ListView, Input, create_signal
 from tiny_gui.core.events import EventType, ImePurpose
+from tiny_gui.platform import get_system
 from tiny_gui.platform.window import CursorType, TaskbarProgressState
 
 # ---- 状态信号 ----
@@ -88,7 +89,7 @@ def demo_window_features():
         set_title_bar_text(f"标题栏: {'可见' if win.is_title_bar_visible() else '隐藏'}")
 
         # 刷新率 / 缩放
-        if hasattr(win, "wm") and win.hwnd:
+        if win.hwnd:
             set_refresh_rate_text(f"刷新率: {win.get_refresh_rate()} Hz")
             set_scale_text(f"缩放: {win.scale_factor:.2f}")
 
@@ -103,18 +104,18 @@ def demo_window_features():
         cx, cy = win.get_cursor_position()
         set_cursor_pos_text(f"光标: ({cx}, {cy})")
 
-        if hasattr(win, "wm"):
-            left = win.wm.is_mouse_button_pressed("left")
-            right = win.wm.is_mouse_button_pressed("right")
-            middle = win.wm.is_mouse_button_pressed("middle")
-            parts = []
-            if left:
-                parts.append("左")
-            if right:
-                parts.append("右")
-            if middle:
-                parts.append("中")
-            set_mouse_btn_text(f"鼠标按键: {'+'.join(parts) if parts else '无'}")
+        sys = get_system()
+        left = sys.is_mouse_button_pressed("left")
+        right = sys.is_mouse_button_pressed("right")
+        middle = sys.is_mouse_button_pressed("middle")
+        parts = []
+        if left:
+            parts.append("左")
+        if right:
+            parts.append("右")
+        if middle:
+            parts.append("中")
+        set_mouse_btn_text(f"鼠标按键: {'+'.join(parts) if parts else '无'}")
 
     # -- 跟随鼠标功能（演示 capture_mouse/release_mouse_capture + get_cursor_position）--
     _drag_start_cursor = (0, 0)
@@ -162,18 +163,18 @@ def demo_window_features():
         # 仅更新光标与按键信号，不阻止事件传播
         cx, cy = win.get_cursor_position()
         set_cursor_pos_text(f"光标: ({cx}, {cy})")
-        if hasattr(win, "wm"):
-            left = win.wm.is_mouse_button_pressed("left")
-            right = win.wm.is_mouse_button_pressed("right")
-            middle = win.wm.is_mouse_button_pressed("middle")
-            parts = []
-            if left:
-                parts.append("左")
-            if right:
-                parts.append("右")
-            if middle:
-                parts.append("中")
-            set_mouse_btn_text(f"鼠标按键: {'+'.join(parts) if parts else '无'}")
+        sys = get_system()
+        left = sys.is_mouse_button_pressed("left")
+        right = sys.is_mouse_button_pressed("right")
+        middle = sys.is_mouse_button_pressed("middle")
+        parts = []
+        if left:
+            parts.append("左")
+        if right:
+            parts.append("右")
+        if middle:
+            parts.append("中")
+        set_mouse_btn_text(f"鼠标按键: {'+'.join(parts) if parts else '无'}")
 
     win.on(EventType.MOUSE_MOVE, on_win_mouse_move)
 
@@ -319,7 +320,7 @@ def demo_window_features():
 
     # ==================== 7. 显示控制（show/hide_window + is_window_visible） ====================
     def hide_then_show():
-        if not hasattr(win, "wm") or not win.hwnd:
+        if not win.hwnd:
             return
         set_status("窗口将隐藏 1 秒后自动显示")
         win.hide()
@@ -662,7 +663,7 @@ def demo_window_features():
     ime_input = Input(placeholder="聚焦此输入框演示 IME（set_ime_allowed/purpose/cursor_area）")
 
     def set_ime(purpose: ImePurpose):
-        if not hasattr(win, "wm") or not win.hwnd:
+        if not win.hwnd:
             return
         win.set_ime_allowed(True)
         win.set_ime_purpose(purpose)
@@ -671,7 +672,7 @@ def demo_window_features():
         set_status(f"IME 已启用，purpose={purpose.value}")
 
     def disable_ime():
-        if not hasattr(win, "wm") or not win.hwnd:
+        if not win.hwnd:
             return
         win.set_ime_allowed(False)
         set_status("IME 已禁用")
@@ -710,7 +711,7 @@ def demo_window_features():
 
     def disable_close_guard():
         _close_guard["enabled"] = False
-        if hasattr(win, "wm") and win.hwnd:
+        if win.hwnd:
             win.remove_close_handler()
         set_status("已移除关闭拦截：可正常关闭")
 

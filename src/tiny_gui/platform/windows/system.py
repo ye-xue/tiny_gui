@@ -61,6 +61,8 @@ from ..system import (
     SystemThemeInfo,
     TrayMenuItem,
 )
+from ..window import MonitorInfo
+from .window import _get_window_manager
 
 # ==================== Windows API 常量 ====================
 
@@ -1992,7 +1994,7 @@ class WindowsSystemTheme(ISystemTheme):
         self._callback = callback
 
     def _on_setting_change(self, wparam, lparam):
-        """由 WindowsWindowManager 在收到 WM_SETTINGCHANGE 时转发
+        """由 WindowsWindow 在收到 WM_SETTINGCHANGE 时转发
 
         检查 lparam 指向的区域名，若为 "ImmersiveColorSet"（主题变化），
         重新查询主题并与缓存对比，变化时调用回调。
@@ -2023,8 +2025,9 @@ class WindowsSystem(ISystem):
     """Windows 系统服务门面（进程单例）
 
     作为 Windows 平台的统一入口，组合系统服务子模块（tray/clipboard/dialogs/
-    autostart/hotkeys/theme）。进程级窗口方法（消息循环/显示器/光标等）
-    由 Window 通过自身持有的 WindowManager 直接调用,不经 system 委托。
+    autostart/hotkeys/theme），并提供窗口无关的进程级方法（显示器枚举/全局光标/
+    全局鼠标），委托给 WindowsWindowManager 单例实现。窗口相关的进程级方法
+    （消息循环/退出消息）见 IWindow，由 WindowsWindow 实现。
 
     典型用法：
         system = WindowsSystem()
@@ -2033,6 +2036,8 @@ class WindowsSystem(ISystem):
         system.dialogs.open_file(...)            # 对话框（子模块）
         system.hotkeys.register(...)             # 全局快捷键（子模块）
         system.theme.is_dark_mode()              # 系统主题（子模块）
+        system.get_monitors()                    # 显示器枚举（进程级）
+        system.get_cursor_position()             # 全局光标（进程级）
 
     系统服务子模块在构造时初始化，行为不变。
 
@@ -2048,6 +2053,8 @@ class WindowsSystem(ISystem):
         self._autostart = WindowsAutoStart()
         self._hotkeys = WindowsHotkeys()
         self._theme = WindowsSystemTheme()
+        # 进程级窗口无关方法（显示器/光标）委托给 WindowsWindowManager 单例
+        self._wm = _get_window_manager()
 
     @property
     def tray(self) -> ISystemTray:
@@ -2072,6 +2079,24 @@ class WindowsSystem(ISystem):
     @property
     def theme(self) -> ISystemTheme:
         return self._theme
+
+    # === 进程级窗口无关方法 ===
+
+    def get_cursor_position(self) -> tuple:
+        """获取鼠标光标的全局屏幕坐标（不依赖窗口焦点）"""
+        return self._wm.get_cursor_position()
+
+    def is_mouse_button_pressed(self, button: str = "left") -> bool:
+        """检查鼠标按键是否处于按下状态（全局检测，不限于本窗口）"""
+        return self._wm.is_mouse_button_pressed(button)
+
+    def get_monitors(self) -> List[MonitorInfo]:
+        """枚举所有显示器"""
+        return self._wm.get_monitors()
+
+    def get_monitor_info(self, monitor_handle: Any) -> Optional[MonitorInfo]:
+        """查询指定显示器信息"""
+        return self._wm.get_monitor_info(monitor_handle)
 
     def cleanup(self):
         self._tray.cleanup()

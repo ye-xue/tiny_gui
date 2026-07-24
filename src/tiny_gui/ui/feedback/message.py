@@ -549,10 +549,10 @@ class Message(Component):
         return None
 
     def get_window_manager(self):
-        """从父组件链获取窗口管理器"""
+        """从父组件链获取平台窗口实例（IWindow）"""
         parent = self.parent
         while parent:
-            if hasattr(parent, "wm"):
-                return parent.wm
+            if getattr(parent, "_is_window", False):
+                return getattr(parent, "_platform_window", None)
             parent = getattr(parent, "parent", None)
         return None

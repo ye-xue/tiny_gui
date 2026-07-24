@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Any, Callable, List, Optional, Tuple
 from ..core import Color, FocusManager, OverlayStack, Rect
 from ..core.logger import logger
 from ..core.scheduler import SchedulerBinding
-from ..platform import PlatformRenderer, PlatformWindow, PlatformWindowManager, TaskbarProgressState
+from ..platform import CursorType, PlatformRenderer, PlatformWindow, TaskbarProgressState, get_system
 from ..core.events import Event, EventType, ImePurpose
 from ..platform.system import ActivationReason, TrayMenuItem
 from ..theme import DesignTokens
@@ -77,7 +77,6 @@ class Window(Component):
     animation_manager: "AnimationManager"
     perf_stats: "Optional[PerfStats]"
     hwnd: "Optional[Any]"
-    wm: "Optional[Any]"
     _platform_window: "Optional[Any]"
     event_loop: "Optional[Any]"
     timer_manager: "Optional[Any]"
@@ -123,7 +122,7 @@ class Window(Component):
                 scale = new_dpi / 96.0；触发后会自动标记重布局
             on_monitor_changed: 显示器变化回调，签名 (monitor_handle, reason: str)
                 reason ∈ {"window_moved", "display_change"}；
-                handle 可通过 wm.get_monitor_info(handle) 查询详情
+                handle 可通过 get_system().get_monitor_info(handle) 查询详情
             on_app_foreground: 应用进入前台回调（无参）
             on_app_background: 应用进入后台回调（无参）
             on_window_focus: 窗口获得焦点回调（无参）
@@ -382,9 +381,6 @@ class Window(Component):
         Args:
             enable_perf_stats: 是否启用性能统计输出（默认False）
         """
-        # 创建窗口管理器
-        self.wm = PlatformWindowManager()
-
         # ✅ 每个窗口有自己独立的事件循环和定时器管理器
         from ..core import EventLoop, TimerManager
         from ..core.thread_context import _set_active_event_loop, _set_active_window
@@ -404,22 +400,20 @@ class Window(Component):
 
             self.perf_stats = PerfStats()
 
-        # ✅ 创建窗口（使用逻辑像素大小，平台层负责 DPI 转换）
-        self.hwnd = self.wm.create_window(
+        # ✅ 创建平台窗口（构造即建窗，使用逻辑像素大小，平台层负责 DPI 转换）
+        self._platform_window = PlatformWindow(
             self.title,
             int(self.width),  # 逻辑像素
             int(self.height),  # 逻辑像素
             icon_path=self.icon_path,  # 传递图标路径
         )
-
-        # ✅ 创建每窗口平台抽象（绑定 hwnd + wm，后续 per-window 调用走此对象）
-        self._platform_window = PlatformWindow(self.hwnd, self.wm)
+        self.hwnd = self._platform_window.handle
 
         # 注册根组件
         self._platform_window.register_root_component(self)
 
         # ✅ 注册所有子组件事件处理器
-        self._register_all_events(self.wm)
+        self._register_all_events(self._platform_window)
 
         # ✅ 触发组件挂载生命周期
         self.mount()
@@ -455,7 +449,7 @@ class Window(Component):
             self._platform_window.show()
 
         # ✅ 新架构：设置平台消息泵和唤醒函数，启动本窗口的事件循环
-        message_pump, wake_func, drain_func = self.wm.create_message_pump()
+        message_pump, wake_func, drain_func = self._platform_window.create_message_pump()
         self.event_loop.set_platform_message_pump(message_pump, wake_func, drain_func)
         self.event_loop.run()
 
@@ -530,9 +524,9 @@ class Window(Component):
         Returns:
             (x, y) 元组
         """
-        if not hasattr(self, "wm"):
+        if not hasattr(self, "_platform_window"):
             return (0, 0)
-        return self.wm.get_cursor_position()
+        return get_system().get_cursor_position()
 
     def add_child(self, child: Component):
         """添加子组件"""
@@ -976,6 +970,15 @@ class Window(Component):
         """立即更新窗口（同步发送 WM_PAINT，绕过异步队列）"""
         if self._platform_window is not None:
             self._platform_window.update()
+
+    def set_cursor(self, cursor_type: CursorType):
+        """设置窗口鼠标光标
+
+        Args:
+            cursor_type: 光标类型（CursorType 枚举）
+        """
+        if self._platform_window is not None:
+            self._platform_window.set_cursor(cursor_type)
 
     def get_client_rect(self) -> Optional[Rect]:
         """
@@ -1942,7 +1945,7 @@ class Window(Component):
 
         # ✅ 发送退出消息（必须在销毁窗口后，确保消息泵能收到）
         try:
-            self.wm.post_quit_message(0)
+            self._platform_window.post_quit_message(0)
         except Exception as e:
             logger.error("[WINDOW CLOSE] Error posting quit message: %s", e)
 
@@ -1987,7 +1990,9 @@ class Window(Component):
             self._system = None
             shutdown_system()
 
-        self.wm.post_quit_message(0)
+        # ✅ 守卫：close 流程可能已将 _platform_window 置 None（DESTROY 事件异步处理）
+        if self._platform_window is not None:
+            self._platform_window.post_quit_message(0)
 
     # ==================== 托盘功能 ====================
 

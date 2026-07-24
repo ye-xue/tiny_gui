@@ -3,17 +3,18 @@
 
 ISystem 作为平台层的统一入口，组合系统服务子模块：
 托盘/剪贴板/对话框/自启动/热键/主题。
+另含窗口无关的进程级方法（显示器枚举/全局光标/全局鼠标）。
 
-进程级窗口方法（消息循环/显示器枚举/全局光标等）不经 ISystem 委托，
-由 Window 通过自身持有的 WindowManager 直接调用（见 platform/window.py）。
+窗口相关的进程级方法（消息循环/退出消息）见 IWindow（platform/window.py），
+由 Window 通过自身持有的 PlatformWindow 调用。
 
 设计动机：
 - 各系统服务都是进程单例，合并为单一门面避免心智负担
-- WM_SETTINGCHANGE 等系统消息由 WindowManager 转发到 System.theme
+- WM_SETTINGCHANGE 等系统消息由 WindowsWindow 转发到 System.theme
 - 托盘/热键的隐藏消息窗口与 WindowManager 的窗口类注册可共享进程级资源
 
-每窗口 API 见 IWindow（window.py），由 WindowsWindow 委托 WindowsWindowManager
-的每窗口方法实现。
+每窗口 API 见 IWindow（window.py），Windows 平台由 WindowsWindow 直接调用
+Win32 API 实现；WindowsSystem 的进程级窗口无关方法委托 WindowsWindowManager。
 
 跨平台实现对照：
 - Windows: Shell_NotifyIconW + 隐藏消息窗口 + MessageBox + 注册表 Run 键 +
@@ -28,6 +29,8 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from enum import Enum, auto
 from typing import TYPE_CHECKING, Any, Callable, List, Optional
+
+from .window import MonitorInfo
 
 if TYPE_CHECKING:
     from ..core.graphics import Color
@@ -588,6 +591,50 @@ class ISystem(ABC):
     @abstractmethod
     def theme(self) -> ISystemTheme:
         """系统主题"""
+        pass
+
+    # === 进程级窗口无关方法 ===
+
+    @abstractmethod
+    def get_cursor_position(self) -> tuple:
+        """获取鼠标光标的全局屏幕坐标（不依赖窗口焦点）
+
+        Returns:
+            (x, y) 元组，表示光标在屏幕上的坐标
+        """
+        pass
+
+    @abstractmethod
+    def is_mouse_button_pressed(self, button: str = "left") -> bool:
+        """检查鼠标按键是否处于按下状态（全局检测，不限于本窗口）
+
+        Args:
+            button: 按键名称，支持 'left', 'right', 'middle'
+
+        Returns:
+            True 表示按键当前按下中
+        """
+        pass
+
+    @abstractmethod
+    def get_monitors(self) -> List[MonitorInfo]:
+        """枚举所有显示器
+
+        Returns:
+            显示器信息列表
+        """
+        pass
+
+    @abstractmethod
+    def get_monitor_info(self, monitor_handle: Any) -> Optional[MonitorInfo]:
+        """查询指定显示器信息
+
+        Args:
+            monitor_handle: 显示器句柄（平台特定类型）
+
+        Returns:
+            显示器信息，handle 无效返回 None
+        """
         pass
 
     @abstractmethod

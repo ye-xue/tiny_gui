@@ -1,10 +1,13 @@
 """
-Windows 平台实现层
+Windows 平台实现层（内部，不对外暴露；UI 层通过 platform 包的 Platform* 别名使用）
 
 本包包含 Windows 平台的具体实现：
-- system.py：WindowsSystem（ISystem 实现，系统服务 + 进程级窗口方法）
-- window.py：WindowsWindow（IWindow 实现，每窗口方法委托 WindowManager）
-- window_manager.py：WindowsWindowManager（Win32 后端具体实现）
+- system.py：WindowsSystem（ISystem 实现，聚合系统服务子模块 + 委托 WindowManager
+  的进程级窗口无关方法：显示器/光标）
+- window.py：WindowsWindow（IWindow 实现，构造即建窗，直接调用 Win32 API，
+  持有全部每窗口状态；含 create_message_pump/post_quit_message）
+- window_manager.py：WindowsWindowManager（内部助手：窗口类注册、WndProc 路由、
+  共享 COM 资源、进程级显示器/光标方法）
 - d2d_renderer.py：D2DRenderer（Direct2D 渲染器）
 - font_fallback.py：Windows 字体回退（DirectWrite 系统字体集）
 

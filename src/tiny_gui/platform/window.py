@@ -2,7 +2,9 @@
 每窗口的平台抽象接口
 
 IWindow 是绑定到具体窗口句柄的抽象接口。每个实例都对应一个具体窗口，
-方法中不再需要传入 window_handle 参数。
+方法中不再需要传入 window_handle 参数。除每窗口操作外，IWindow 还包含
+窗口相关的进程级方法（create_message_pump / post_quit_message），用于驱动
+本窗口的事件循环。
 
 本模块同时定义窗口相关的平台无关数据类型：
 - CursorType：鼠标光标形状枚举（IWindow.set_cursor 的参数类型）
@@ -10,11 +12,11 @@ IWindow 是绑定到具体窗口句柄的抽象接口。每个实例都对应一
 - MonitorInfo：显示器信息
 - WindowState：窗口状态快照（用于持久化）
 
-进程级方法（消息循环/显示器枚举/全局光标等）由 WindowManager 提供，
-Window 通过 self.wm 直接调用（单窗口设计，不经 ISystem 委托）。
+窗口无关的进程级方法（显示器枚举/全局光标/全局鼠标）由 ISystem 提供。
 
-对应的 Windows 平台实现见 windows/window.py，该实现为薄包装器，
-委托 WindowsWindowManager（具体类）的每窗口方法。
+对应的 Windows 平台实现见 windows/window.py：WindowsWindow 直接调用 Win32 API，
+持有全部每窗口状态；WindowsWindowManager 仅作内部助手（窗口类注册/WndProc 路由/
+共享 COM），不对外暴露。
 """
 
 from abc import ABC, abstractmethod
@@ -724,5 +726,30 @@ class IWindow(ABC):
 
         Args:
             enabled: True 启用，False 禁用
+        """
+        pass
+
+    # === 事件循环 ===
+
+    @abstractmethod
+    def create_message_pump(self):
+        """创建平台消息泵函数和唤醒函数
+
+        驱动本窗口的事件循环。返回的三个函数由核心层 EventLoop 调用：
+        - message_pump: 阻塞获取并分发下一条平台消息，返回 False 表示收到退出消息
+        - wake_func: 唤醒阻塞的消息获取（用于定时器回调提交后唤醒）
+        - drain_func: 非阻塞排空所有待处理消息（事件循环 inner loop 批量处理）
+
+        Returns:
+            tuple: (message_pump, wake_func, drain_func)
+        """
+        pass
+
+    @abstractmethod
+    def post_quit_message(self, code: int = 0):
+        """投递退出消息，结束本窗口事件循环
+
+        Args:
+            code: 退出码，默认 0
         """
         pass

@@ -4,7 +4,7 @@
 
 注意：本模块仅提供事件数据结构和类型定义。
 事件处理通过组件的 handle_event() 方法实现冒泡机制，
-由 WindowsWindowManager 负责消息转换和事件分发。
+由 WindowsWindow 负责 Windows 消息转换和事件投递。
 """
 
 from abc import ABC, abstractmethod

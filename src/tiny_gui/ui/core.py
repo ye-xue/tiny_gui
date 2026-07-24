@@ -445,15 +445,19 @@ class Component:
 
     def get_window_manager(self):
         """
-        获取窗口管理器（通过父组件链查找）
+        获取平台窗口实例（通过父组件链查找）
+
+        架构重构后：Window 不再持有 `wm`（WindowsWindowManager 已作为内部助手
+        不对外暴露）。本方法返回根 Window 持有的 ``_platform_window``（IWindow 实现），
+        供需要直接与平台窗口交互的组件使用（如 router_view 注册事件）。
 
         Returns:
-            窗口管理器实例，如果找不到则返回 None
+            平台窗口实例（IWindow），如果找不到则返回 None
         """
         parent = self.parent
         while parent:
-            if hasattr(parent, "wm"):
-                return parent.wm
+            if getattr(parent, "_is_window", False):
+                return getattr(parent, "_platform_window", None)
             parent = parent.parent
         return None
 
@@ -578,12 +582,9 @@ class Component:
                 - CursorType.NO: 禁止（圆圈斜杠）
                 - CursorType.MOVE: 移动（四向箭头）
         """
-        wm = self.get_window_manager()
-        if not wm:
-            return
-
-        if (root := self.get_root_window()) and hasattr(root, "hwnd"):
-            wm.set_cursor(root.hwnd, cursor_type)
+        root = self.get_root_window()
+        if root and hasattr(root, "set_cursor"):
+            root.set_cursor(cursor_type)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         """
@@ -665,13 +666,13 @@ class Component:
         # ✅ 未挂载的组件（如 __init__ 阶段）不应触发重绘，避免无限循环
         if not getattr(self, "_is_mounted", False):
             return
-        if (window := self.get_root_window()) and hasattr(window, "wm") and hasattr(window, "hwnd") and window.hwnd:
+        if (window := self.get_root_window()) and getattr(window, "hwnd", None):
             if getattr(window, "_painting", False):
                 window._pending_repaint = True
                 window._pending_needs_layout = True
                 return
             window._needs_layout = True
-            window.wm.invalidate_rect(window.hwnd)
+            window.invalidate()
 
     def request_repaint(self):
         """
@@ -691,12 +692,12 @@ class Component:
         # ✅ 未挂载的组件（如 __init__ 阶段）不应触发重绘，避免无限循环
         if not getattr(self, "_is_mounted", False):
             return
-        if (window := self.get_root_window()) and hasattr(window, "wm") and window.hwnd:
+        if (window := self.get_root_window()) and getattr(window, "hwnd", None):
             if getattr(window, "_painting", False):
                 window._pending_repaint = True
                 return
             # 仅请求重绘，不设置 _needs_layout，避免不必要的布局计算
-            window.wm.invalidate_rect(window.hwnd)
+            window.invalidate()
 
     def on_timer(self, timer_id: int):
         """

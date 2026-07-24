@@ -56,17 +56,6 @@ def create_demo_window():
 
     result_text, set_result_text = create_signal("等待操作...")
 
-    def _get_wm():
-        return None
-
-    def _find_wm(widget):
-        parent = widget.parent if hasattr(widget, "parent") else None
-        while parent:
-            if hasattr(parent, "wm"):
-                return parent.wm
-            parent = parent.parent
-        return None
-
     # ===== Action 回调 =====
     def on_save():
         _log("[Ctrl+S] 保存文件", ComponentType.PRIMARY)
