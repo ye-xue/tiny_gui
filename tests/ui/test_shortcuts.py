@@ -2,7 +2,7 @@
 
 from unittest.mock import MagicMock
 
-from tiny_gui.core.events import EventType, KeyEvent, KeyEventType, MouseEvent, MouseEventType
+from tiny_gui.core.events import EventType, KeyEvent, KeyInputEvent, MouseEvent, MouseInputEvent
 from tiny_gui.ui.core import BoxConstraints, Component
 from tiny_gui.ui.shortcuts import Actions, Shortcut, Shortcuts
 
@@ -34,7 +34,7 @@ class _MockKeyData:
         self.alt = alt
 
 
-class _MockKeyEvent(KeyEventType):
+class _MockKeyEvent(KeyInputEvent):
     def __init__(self, key_name="", ctrl=False, shift=False, alt=False):
         # 根据按键名反推 key_code，让 key_name 属性正确工作
         key_code = self._name_to_code(key_name)
@@ -405,7 +405,7 @@ class _MockMouseData:
         self.wheel_delta_horizontal = wheel_delta_horizontal
 
 
-class _MockMouseEvent(MouseEventType):
+class _MockMouseEvent(MouseInputEvent):
     def __init__(self, event_type=EventType.MOUSE_CLICK, button="left", ctrl=False, shift=False, wheel_delta=0):
         mouse_data = MouseEvent(x=0, y=0, button=button, ctrl=ctrl, shift=shift, wheel_delta=wheel_delta)
         super().__init__(event_type, mouse_data)

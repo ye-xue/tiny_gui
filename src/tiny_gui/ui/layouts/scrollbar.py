@@ -329,9 +329,9 @@ class Scrollbar(Component):
         return 0 <= local_x < self.width and 0 <= local_y < self.height
 
     def _on_mouse_down(self, event):
-        from ...core.events import MouseEventType
+        from ...core.events import MouseInputEvent
 
-        if not isinstance(event, MouseEventType):
+        if not isinstance(event, MouseInputEvent):
             return
 
         if self._mode == ScrollbarMode.NEVER:
@@ -371,9 +371,9 @@ class Scrollbar(Component):
             event.stop_propagation()
 
     def _on_mouse_up(self, event):
-        from ...core.events import MouseEventType
+        from ...core.events import MouseInputEvent
 
-        if not isinstance(event, MouseEventType):
+        if not isinstance(event, MouseInputEvent):
             return
 
         if self.is_dragging:
@@ -384,9 +384,9 @@ class Scrollbar(Component):
             event.stop_propagation()
 
     def _on_mouse_move(self, event):
-        from ...core.events import MouseEventType
+        from ...core.events import MouseInputEvent
 
-        if not isinstance(event, MouseEventType):
+        if not isinstance(event, MouseInputEvent):
             return
 
         if self._mode == ScrollbarMode.NEVER:
@@ -455,9 +455,9 @@ class Scrollbar(Component):
             self.request_repaint()
 
     def _on_mouse_wheel(self, event):
-        from ...core.events import MouseEventType
+        from ...core.events import MouseInputEvent
 
-        if not isinstance(event, MouseEventType):
+        if not isinstance(event, MouseInputEvent):
             return
 
         if self._mode == ScrollbarMode.NEVER:

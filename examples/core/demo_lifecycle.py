@@ -26,7 +26,9 @@ class TimerComponent(Text):
     def on_mount(self):
         print(f"[TimerComponent] Mounted - 启动定时器")
 
-        from tiny_gui.core import timer_manager
+        window = self.get_root_window()
+        if window is None:
+            return
 
         def on_tick():
             self.counter += 1
@@ -34,17 +36,17 @@ class TimerComponent(Text):
             self.request_repaint()
 
             if self._is_mounted:
-                self._timer_id = timer_manager.set_timer(on_tick, 1000)
+                self._timer_id = window.timer_manager.set_timer(on_tick, 1000)
 
-        self._timer_id = timer_manager.set_timer(on_tick, 1000)
+        self._timer_id = window.timer_manager.set_timer(on_tick, 1000)
 
     def on_unmount(self):
         print(f"[TimerComponent] Unmounted - 停止定时器 (counter={self.counter})")
 
         if self._timer_id:
-            from tiny_gui.core import timer_manager
-
-            timer_manager.kill_timer(self._timer_id)
+            window = self.get_root_window()
+            if window is not None:
+                window.timer_manager.kill_timer(self._timer_id)
             self._timer_id = None
 
 

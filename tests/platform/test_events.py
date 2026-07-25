@@ -7,16 +7,16 @@ from tiny_gui.core.events import (
     Event,
     EventType,
     FocusEvent,
-    FocusEventType,
+    FocusInputEvent,
     KeyEvent,
-    KeyEventType,
+    KeyInputEvent,
     MouseEvent,
-    MouseEventType,
+    MouseInputEvent,
     PaintEvent,
     ScrollEvent,
-    ScrollEventType,
+    ScrollInputEvent,
     WindowEvent,
-    WindowEventType,
+    WindowInputEvent,
 )
 
 # ==================== EventType ====================
@@ -237,7 +237,7 @@ def test_custom_event():
 
 def test_mouse_event_type():
     mouse = MouseEvent(100, 200)
-    event = MouseEventType(EventType.MOUSE_DOWN, mouse)
+    event = MouseInputEvent(EventType.MOUSE_DOWN, mouse)
     assert event.type == EventType.MOUSE_DOWN
     assert event.mouse.x == 100
     assert event.mouse.y == 200
@@ -246,7 +246,7 @@ def test_mouse_event_type():
 
 def test_key_event_type():
     key = KeyEvent(65, "A")
-    event = KeyEventType(EventType.KEY_DOWN, key)
+    event = KeyInputEvent(EventType.KEY_DOWN, key)
     assert event.type == EventType.KEY_DOWN
     assert event.key.key_code == 65
     assert event.get_data() is key
@@ -254,7 +254,7 @@ def test_key_event_type():
 
 def test_window_event_type():
     win = WindowEvent(800, 600)
-    event = WindowEventType(EventType.WINDOW_RESIZE, win)
+    event = WindowInputEvent(EventType.WINDOW_RESIZE, win)
     assert event.type == EventType.WINDOW_RESIZE
     assert event.window.width == 800
     assert event.get_data() is win
@@ -262,7 +262,7 @@ def test_window_event_type():
 
 def test_focus_event_type():
     focus = FocusEvent("old_comp")
-    event = FocusEventType(EventType.FOCUS_IN, focus)
+    event = FocusInputEvent(EventType.FOCUS_IN, focus)
     assert event.type == EventType.FOCUS_IN
     assert event.focus.component == "old_comp"
     assert event.get_data() is focus
@@ -270,7 +270,7 @@ def test_focus_event_type():
 
 def test_scroll_event_type():
     scroll = ScrollEvent(scroll_offset=50.0)
-    event = ScrollEventType(EventType.SCROLL, scroll)
+    event = ScrollInputEvent(EventType.SCROLL, scroll)
     assert event.type == EventType.SCROLL
     assert event.scroll.scroll_offset == 50.0
     assert event.get_data() is scroll

@@ -22,15 +22,19 @@ class TimerManager:
     支持定时器的创建、取消和管理。
 
     使用示例：
-        from tiny_gui.core import timer_manager
+        # 通常通过 window.timer_manager 使用（Window 已实例化并配置好调度器）。
+        # 独立使用时需自行实例化并 set_scheduler() 将回调投递到主线程事件循环，
+        # 否则回调会在 threading.Timer 后台线程直接执行，访问 UI 不安全。
+        from tiny_gui.core import TimerManager
 
-        # 创建定时器
+        timer_manager = TimerManager()
+        timer_manager.set_scheduler(event_loop.post_event)
+
         timer_id = timer_manager.set_timer(
             callback=my_callback,
             interval_ms=3000
         )
 
-        # 取消定时器
         timer_manager.kill_timer(timer_id)
     """
 
@@ -222,5 +226,7 @@ class TimerManager:
         return timer_id
 
 
-# 全局单例
-timer_manager = TimerManager()
+# 注意：不再提供模块级全局单例。
+# TimerManager 必须由 Window（或显式使用者）实例化并调用 set_scheduler()
+# 将回调投递到主线程事件循环。导出全局单例会导致回调在后台线程直接执行
+# （set_scheduler 从未被调用），访问 UI 不安全。

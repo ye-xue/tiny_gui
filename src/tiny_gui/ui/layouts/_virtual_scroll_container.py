@@ -119,9 +119,9 @@ class _VirtualScrollContainer(Component):
         self.request_repaint()
 
     def _handle_mouse_wheel_event(self, event):
-        from ...core.events import MouseEventType
+        from ...core.events import MouseInputEvent
 
-        if not isinstance(event, MouseEventType):
+        if not isinstance(event, MouseInputEvent):
             return
 
         mouse_data = event.get_data()

@@ -31,7 +31,7 @@ Actions   — 组件，提供 action 名称到回调的映射，支持沿组件�
 from typing import Callable, Dict, Optional
 
 from ..core.logger import logger
-from ..core.events import EventType, KeyEventType, MouseEventType
+from ..core.events import EventType, KeyInputEvent, MouseInputEvent
 from .core import BoxConstraints, Component
 
 # 支持的鼠标按钮
@@ -190,8 +190,8 @@ class Shortcut:
         """匹配事件
 
         自动区分键盘事件和鼠标事件：
-        - 键盘快捷键匹配 KeyEventType
-        - 鼠标快捷键匹配 MouseEventType
+        - 键盘快捷键匹配 KeyInputEvent
+        - 鼠标快捷键匹配 MouseInputEvent
         """
         if self.is_mouse_shortcut:
             return self._matches_mouse(event)
@@ -200,7 +200,7 @@ class Shortcut:
 
     def _matches_key(self, event) -> bool:
         """匹配键盘事件"""
-        if not isinstance(event, KeyEventType):
+        if not isinstance(event, KeyInputEvent):
             return False
         if not hasattr(event, "key") or not event.key:
             return False
@@ -218,7 +218,7 @@ class Shortcut:
 
     def _matches_mouse(self, event) -> bool:
         """匹配鼠标事件"""
-        if not isinstance(event, MouseEventType):
+        if not isinstance(event, MouseInputEvent):
             return False
         if not hasattr(event, "mouse") or not event.mouse:
             return False

@@ -94,9 +94,7 @@ def create_demo_window():
                 current = progress2()
                 if current < 95:
                     set_progress2(current + 1)
-                from tiny_gui.core import timer_manager
-
-                timer_manager.set_timer(update_progress, 100)
+                window.timer_manager.set_timer(update_progress, 100)
 
         update_progress()
 
@@ -233,9 +231,7 @@ def create_demo_window():
                 cur = cpu_progress()
                 if cur < 95:
                     set_cpu_progress(cur + 0.7)
-                from tiny_gui.core import timer_manager
-
-                timer_manager.set_timer(update_cpu_progress, 100)
+                window.timer_manager.set_timer(update_cpu_progress, 100)
 
         update_cpu_progress()
 

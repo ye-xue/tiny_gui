@@ -102,8 +102,8 @@ def run_in_background(
             否则签名为 fn() -> result
         on_complete: 成功回调，在主线程执行，接收 fn 的返回值
         on_error: 错误回调，在主线程执行，接收异常对象
-        event_loop: 目标事件循环。None 时使用全局 event_loop。
-                    在多线程场景中应传入窗口自己的 event_loop
+        event_loop: 目标事件循环。必须显式传入（通常为 window.event_loop），
+                    否则 on_complete/on_error 回调无法投递到主线程执行
         priority: 回调在事件循环中的优先级，默认 NORMAL
         pass_task: 是否将 BackgroundTask 传递给 fn，用于支持取消检查
         daemon: 后台线程是否为守护线程（默认 True，主程序退出时自动结束）
@@ -152,11 +152,12 @@ def run_in_background(
             event_loop=self.event_loop
         )
     """
-    from .thread_context import get_active_event_loop
-
-    loop = event_loop or get_active_event_loop()
+    loop = event_loop
     if loop is None:
-        loop = EventLoop()
+        raise RuntimeError(
+            "no event_loop available; pass event_loop= explicitly "
+            "(typically window.event_loop)"
+        )
     task = BackgroundTask()
 
     def _make_deliver_result(cb, res, ev_loop, prio):

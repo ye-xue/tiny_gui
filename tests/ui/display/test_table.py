@@ -2,7 +2,7 @@ from tiny_gui.core.events import (
     EventType,
     KeyEvent,
     MouseEvent,
-    MouseEventType,
+    MouseInputEvent,
 )
 from tiny_gui.ui import BoxConstraints
 from tiny_gui.ui.display.virtual_table import TableColumn, VirtualTable
@@ -847,7 +847,7 @@ class TestVirtualTableEvents:
         mouse = MouseEvent(
             x=x, y=y, button=button, click_count=click_count, wheel_delta=wheel_delta, shift=shift, ctrl=ctrl
         )
-        evt = MouseEventType(EventType.MOUSE_DOWN, mouse)
+        evt = MouseInputEvent(EventType.MOUSE_DOWN, mouse)
         return evt
 
     def test_mouse_down_on_header_toggles_sort(self):
@@ -899,7 +899,7 @@ class TestVirtualTableEvents:
         t._h_max_scroll = 1000
         t._h_scroll_offset = 0
         mouse = MouseEvent(x=200, y=150, wheel_delta=-120, shift=True)
-        evt = MouseEventType(EventType.MOUSE_WHEEL, mouse)
+        evt = MouseInputEvent(EventType.MOUSE_WHEEL, mouse)
         initial_h = t._h_scroll_offset
         t._handle_mouse_wheel(evt)
         assert t._h_scroll_offset != initial_h, "Shift+滚轮应改变水平偏移"

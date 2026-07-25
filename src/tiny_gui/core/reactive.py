@@ -32,12 +32,18 @@ SolidJS 风格的响应式数据系统
     cleanup = create_effect(lambda: print(f"Count: {count()}"))
 """
 
+import threading
 from contextlib import contextmanager
 from typing import Any, Callable, Generic, List, Optional, Set, Tuple, TypeVar, Union
 
 from .logger import logger
 
 T = TypeVar("T")
+
+# 响应式系统依赖模块级全局状态（_current_owner / _batch_depth / _batched_signals），
+# 仅限主线程使用——后台线程读取 signal getter 会污染 _current_owner 导致依赖追踪错乱。
+# 模块加载时记录主线程，运行时断言把隐性约束变显性。
+_main_thread = threading.current_thread()
 
 
 # 全局依赖追踪上下文
@@ -168,6 +174,7 @@ class SignalNode:
 
     def get_value(self) -> T:
         """获取值（在 Owner 上下文中调用时会建立依赖）"""
+        assert threading.current_thread() is _main_thread, "reactive system is main-thread only"
         if _current_owner is not None:
             _current_owner.add_source(self)
         return self._value
@@ -302,6 +309,7 @@ class ComputedNode(Owner, Generic[T]):
 
     def get_value(self) -> T:
         """获取值（在 Owner 上下文中调用时会建立依赖）"""
+        assert threading.current_thread() is _main_thread, "reactive system is main-thread only"
         if _current_owner is not None:
             _current_owner.add_source(self)
 
@@ -311,6 +319,7 @@ class ComputedNode(Owner, Generic[T]):
 
     def _recompute(self):
         """重新计算值，并建立依赖关系"""
+        assert threading.current_thread() is _main_thread, "reactive system is main-thread only"
         if self._computing:
             raise RuntimeError(
                 "检测到循环依赖：Computed 在计算过程中再次访问自身。请检查 computed 之间是否存在循环引用。"
@@ -420,6 +429,7 @@ class EffectNode(Owner):
     def execute(self):
         """执行副作用函数"""
         global _current_owner
+        assert threading.current_thread() is _main_thread, "reactive system is main-thread only"
 
         # 备份旧的依赖
         old_sources = self._sources.copy()

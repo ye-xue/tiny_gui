@@ -46,21 +46,21 @@ from typing import Any, Callable, List, Optional
 from ...core import Rect
 from ...core.events import (
     DpiChangedEvent,
-    DpiChangedEventType,
+    DpiChangedInputEvent,
     DropFilesEvent,
-    DropFilesEventType,
+    DropFilesInputEvent,
     Event,
     EventType,
     ImePurpose,
     KeyEvent,
-    KeyEventType,
+    KeyInputEvent,
     MonitorChangedEvent,
-    MonitorChangedEventType,
+    MonitorChangedInputEvent,
     MouseEvent,
-    MouseEventType,
+    MouseInputEvent,
     PaintEvent,
     WindowEvent,
-    WindowEventType,
+    WindowInputEvent,
 )
 from ...core.logger import logger
 from ..window import CursorType, MonitorInfo, TaskbarProgressState, WindowState

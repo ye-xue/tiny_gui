@@ -15,13 +15,14 @@
 platform/rendering.py 仍会 re-export 这些类型以保持向后兼容。
 """
 
-from typing import Dict, Tuple, final
+from functools import lru_cache
+from typing import Tuple, final
 
-# ==================== Color 解析缓存 ====================
-# 缓存 hex 字符串 → Color 的映射，避免每帧重复解析相同的主题色。
-# Color 是不可变值对象（lighten/darken/with_alpha 都返回新实例），
-# 因此缓存共享是安全的。
-_hex_color_cache: Dict[str, "Color"] = {}
+# ==================== Color 字符串解析缓存 ====================
+# 缓存颜色字符串 → Color 的映射，避免每帧重复解析相同的主题色。
+# Color 是不可变值对象（lighten/darken/with_alpha 都返回新实例），缓存共享安全。
+# 使用 lru_cache(maxsize=512) 自动 LRU 淘汰，防止用户按数据动态生成颜色字符串
+# （如 f"#{r:02x}{g:02x}{b:02x}"）导致缓存单调增长。与 text_utils 的缓存策略一致。
 
 
 @final
@@ -135,55 +136,8 @@ class Color:
         if not isinstance(hex, str):
             raise ValueError(f"Unsupported color format: {hex!r}")
 
-        # 查询缓存（字符串 key）
-        cached = _hex_color_cache.get(hex)
-        if cached is not None:
-            return cached
-
-        s = hex.strip()
-
-        # rgb(r,g,b) / rgba(r,g,b,a)
-        low = s.lower()
-
-        def _parse_alpha(p):
-            """解析 rgba 的 alpha 通道：int 直接返回；float（0.0-1.0）按比例转 0-255。"""
-            f = float(p)
-            if f <= 1.0 and "." in p:
-                return int(round(f * 255))
-            return int(f)
-
-        if low.startswith("rgb(") and s.endswith(")"):
-            inner = s[4:-1]
-            parts = [p.strip() for p in inner.split(",")]
-            if len(parts) == 3:
-                result = cls(int(parts[0]), int(parts[1]), int(parts[2]), 255)
-            elif len(parts) == 4:
-                result = cls(int(parts[0]), int(parts[1]), int(parts[2]), _parse_alpha(parts[3]))
-            else:
-                raise ValueError(f"Invalid rgb() color: {hex}")
-            _hex_color_cache[hex] = result
-            return result
-        if low.startswith("rgba(") and s.endswith(")"):
-            inner = s[5:-1]
-            parts = [p.strip() for p in inner.split(",")]
-            if len(parts) != 4:
-                raise ValueError(f"Invalid rgba() color: {hex}")
-            result = cls(int(parts[0]), int(parts[1]), int(parts[2]), _parse_alpha(parts[3]))
-            _hex_color_cache[hex] = result
-            return result
-
-        # 十六进制：可选 '#' 前缀，支持 3/6/8 位
-        h = s.lstrip("#")
-        if len(h) == 3:
-            h = "".join(c * 2 for c in h)
-        if len(h) == 6:
-            result = cls(int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), 255)
-        elif len(h) == 8:
-            result = cls(int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), int(h[6:8], 16))
-        else:
-            raise ValueError(f"Unsupported color format: {hex}")
-        _hex_color_cache[hex] = result
-        return result
+        # 字符串解析走 LRU 缓存（_parse_color_string）
+        return _parse_color_string(hex)
 
     @classmethod
     def from_tuple(cls, rgb: Tuple[int, int, int]) -> "Color":
@@ -232,13 +186,56 @@ class Color:
         )
 
 
+@lru_cache(maxsize=512)
+def _parse_color_string(raw: str) -> "Color":
+    """解析颜色字符串为 Color（LRU 缓存，最多 512 项）。
+
+    支持 '#RGB'/'#RRGGBB'/'#RRGGBBAA' 十六进制，以及 'rgb()'/'rgba()' CSS 函数。
+    由 Color.from_hex 在剔除 Color/元组/非字符串输入后调用，因此这里只处理字符串。
+    """
+    s = raw.strip()
+    low = s.lower()
+
+    def _parse_alpha(p: str) -> int:
+        """解析 rgba 的 alpha 通道：int 直接返回；float（0.0-1.0）按比例转 0-255。"""
+        f = float(p)
+        if f <= 1.0 and "." in p:
+            return int(round(f * 255))
+        return int(f)
+
+    if low.startswith("rgb(") and s.endswith(")"):
+        inner = s[4:-1]
+        parts = [p.strip() for p in inner.split(",")]
+        if len(parts) == 3:
+            return Color(int(parts[0]), int(parts[1]), int(parts[2]), 255)
+        if len(parts) == 4:
+            return Color(int(parts[0]), int(parts[1]), int(parts[2]), _parse_alpha(parts[3]))
+        raise ValueError(f"Invalid rgb() color: {raw}")
+    if low.startswith("rgba(") and s.endswith(")"):
+        inner = s[5:-1]
+        parts = [p.strip() for p in inner.split(",")]
+        if len(parts) != 4:
+            raise ValueError(f"Invalid rgba() color: {raw}")
+        return Color(int(parts[0]), int(parts[1]), int(parts[2]), _parse_alpha(parts[3]))
+
+    # 十六进制：可选 '#' 前缀，支持 3/6/8 位
+    h = s.lstrip("#")
+    if len(h) == 3:
+        h = "".join(c * 2 for c in h)
+    if len(h) == 6:
+        return Color(int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), 255)
+    if len(h) == 8:
+        return Color(int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), int(h[6:8], 16))
+    raise ValueError(f"Unsupported color format: {raw}")
+
+
 def clear_color_cache() -> None:
-    """清空 Color.from_hex 的全局缓存。
+    """清空 Color.from_hex 的字符串解析缓存。
 
     主要供测试使用：测试中可能修改了 DesignTokens 的颜色值，
     调用此函数可确保后续 from_hex 调用重新解析。
     """
-    _hex_color_cache.clear()
+    _parse_color_string.cache_clear()
 
 
 # 默认字体回退链：中文字体 → Emoji 字体 → 符号字体 → 通用字体

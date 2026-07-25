@@ -99,6 +99,11 @@ class OverlayStack:
     1. 渲染顺序 = 列表顺序（index 0 最底层，index -1 最顶层）
     2. 事件命中从顶层开始，遇到 opaque=True 的 entry 停止穿透
     3. insert 默认追加到栈顶（最上层），也可指定位置
+
+    线程安全：
+        Not thread-safe, main-thread only. 本类全程无锁，假设只在主线程访问。
+        后台线程若需操作浮层，应通过 EventLoop.post_event 将操作投递到主线程执行
+        （run_in_background 的 on_complete/on_error 回调已走此路径）。
     """
 
     def __init__(self):

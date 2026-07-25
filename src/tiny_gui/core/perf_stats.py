@@ -303,10 +303,6 @@ class PerfStats:
         self.animation_stats["active_animations"] = 0
 
 
-# 全局性能统计实例（每个窗口可以有自己独立的实例）
-_global_perf_stats = PerfStats()
-
-
-def get_perf_stats() -> PerfStats:
-    """获取全局性能统计实例"""
-    return _global_perf_stats
+# 注意：不再提供模块级全局单例 get_perf_stats()。
+# PerfStats 由 Window 在 enable_perf_stats=True 时实例化（self.perf_stats）。
+# 每个窗口拥有独立的统计实例，避免多窗口数据混淆。

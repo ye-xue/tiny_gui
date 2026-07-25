@@ -31,35 +31,35 @@ from .event_loop import EventLoop, PriorityTask, TaskPriority
 from .events import (
     CustomEvent,
     DpiChangedEvent,
-    DpiChangedEventType,
+    DpiChangedInputEvent,
     DropFilesEvent,
-    DropFilesEventType,
+    DropFilesInputEvent,
     Event,
     EventType,
     FocusEvent,
-    FocusEventType,
+    FocusInputEvent,
     ImePurpose,
     KeyEvent,
-    KeyEventType,
+    KeyInputEvent,
     MonitorChangedEvent,
-    MonitorChangedEventType,
+    MonitorChangedInputEvent,
     MouseEvent,
-    MouseEventType,
+    MouseInputEvent,
     PaintEvent,
     ScrollEvent,
-    ScrollEventType,
+    ScrollInputEvent,
     WindowEvent,
-    WindowEventType,
+    WindowInputEvent,
 )
 from .focus_manager import FocusManager
 from .graphics import DEFAULT_FALLBACK_FAMILIES, Color, Font, Rect, clear_color_cache
 from .logger import logger
 from .overlay import OverlayEntry, OverlayStack
-from .perf_stats import PerfStats, get_perf_stats
+from .perf_stats import PerfStats
 from .reactive import batch, create_computed, create_effect, create_signal, get_reactive_type, is_reactive, untrack
 from .router import RouteConfig, Router, RouteRecord
 from .scheduler import SchedulerBinding, SchedulerPhase
-from .timer_manager import TimerManager, timer_manager
+from .timer_manager import TimerManager
 
 __all__ = [
     # ✅ 图形基础类型（平台无关的纯值类型，统一资源）
@@ -90,7 +90,6 @@ __all__ = [
     "OverlayStack",
     # 定时器管理
     "TimerManager",
-    "timer_manager",
     # ✅ 事件循环（统一消息处理）
     "EventLoop",
     # ✅ 任务优先级
@@ -124,7 +123,6 @@ __all__ = [
     "SchedulerPhase",  # 帧阶段枚举（IDLE/TRANSIENT/PERSISTENT/POST_FRAME）
     # ✅ 性能统计
     "PerfStats",  # 性能统计数据收集器
-    "get_perf_stats",  # 获取全局性能统计实例
     # ✅ 事件系统核心类型
     "EventType",  # 事件类型枚举
     "Event",  # 事件基类
@@ -133,14 +131,14 @@ __all__ = [
     "WindowEvent",  # 窗口事件数据
     "FocusEvent",  # 焦点事件数据
     "ScrollEvent",  # 滚动事件数据
-    "MouseEventType",  # 鼠标事件
-    "KeyEventType",  # 键盘事件
-    "WindowEventType",  # 窗口事件
-    "FocusEventType",  # 焦点事件
-    "ScrollEventType",  # 滚动事件
-    "DropFilesEventType",  # 文件拖放事件
-    "DpiChangedEventType",  # DPI 变化事件
-    "MonitorChangedEventType",  # 显示器变化事件
+    "MouseInputEvent",  # 鼠标事件
+    "KeyInputEvent",  # 键盘事件
+    "WindowInputEvent",  # 窗口事件
+    "FocusInputEvent",  # 焦点事件
+    "ScrollInputEvent",  # 滚动事件
+    "DropFilesInputEvent",  # 文件拖放事件
+    "DpiChangedInputEvent",  # DPI 变化事件
+    "MonitorChangedInputEvent",  # 显示器变化事件
     "DropFilesEvent",  # 文件拖放事件数据
     "DpiChangedEvent",  # DPI 变化事件数据
     "MonitorChangedEvent",  # 显示器变化事件数据

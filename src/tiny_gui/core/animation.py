@@ -79,6 +79,7 @@ class AnimationManager:
 
     def __init__(self, window=None):
         self._window = window
+        self._scheduler = None  # 由 start() 时从 window.scheduler 获取
         self._animatables: List[Animatable] = []
         self._target_fps = 60
         self._frame_interval = 1.0 / self._target_fps
@@ -129,10 +130,26 @@ class AnimationManager:
             return
         if not self._window:
             return
+        # 延迟获取 scheduler（避免 __init__ 时 window.scheduler 尚未创建）
+        self._scheduler = getattr(self._window, "scheduler", None)
         self._is_running = True
         self._last_frame_time = time.perf_counter()
+        # 注册 transient callback，由 SchedulerBinding 在 TRANSIENT 阶段调用
+        if self._scheduler is not None:
+            self._scheduler.add_transient_callback(self._on_transient_tick)
         if hasattr(self._window, "request_repaint"):
             self._window.request_repaint()
+
+    def _on_transient_tick(self, delta: float):
+        """SchedulerBinding transient callback —— 每帧由 Scheduler 在 TRANSIENT 阶段调用。
+
+        对齐 Flutter TickerProvider 模式：动画 ticker 注册为 transient callback，
+        由 SchedulerBinding.handle_begin_frame 统一驱动帧阶段。
+        transient callback 执行后自动清空，需在回调中重新注册以持续接收帧。
+        """
+        still_active = self._process_frame(delta)
+        if still_active and self._scheduler is not None:
+            self._scheduler.add_transient_callback(self._on_transient_tick)
 
     def stop(self):
         self._is_running = False

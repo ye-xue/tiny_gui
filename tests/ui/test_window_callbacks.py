@@ -14,15 +14,15 @@ import pytest
 
 from tiny_gui.core.events import (
     DpiChangedEvent,
-    DpiChangedEventType,
+    DpiChangedInputEvent,
     DropFilesEvent,
-    DropFilesEventType,
+    DropFilesInputEvent,
     Event,
     EventType,
     MonitorChangedEvent,
-    MonitorChangedEventType,
+    MonitorChangedInputEvent,
     WindowEvent,
-    WindowEventType,
+    WindowInputEvent,
 )
 from tiny_gui.ui import Text, Window
 
@@ -124,7 +124,7 @@ def test_handle_event_drop_files_invokes_callback(monkeypatch):
     win.on_drop_files = lambda files, x, y: received.append((files, x, y))
 
     data = DropFilesEvent(files=[r"C:\a.txt", r"D:\b.png"], x=42, y=88)
-    ev = DropFilesEventType(EventType.DROP_FILES, data)
+    ev = DropFilesInputEvent(EventType.DROP_FILES, data)
     win.handle_event(ev)
 
     assert received == [([r"C:\a.txt", r"D:\b.png"], 42, 88)]
@@ -133,7 +133,7 @@ def test_handle_event_drop_files_invokes_callback(monkeypatch):
 
 def test_handle_event_drop_files_no_callback_does_not_raise(monkeypatch):
     win = _make_window_no_hwnd(monkeypatch)
-    ev = DropFilesEventType(EventType.DROP_FILES, DropFilesEvent(["a"], 1, 2))
+    ev = DropFilesInputEvent(EventType.DROP_FILES, DropFilesEvent(["a"], 1, 2))
     # 不应抛异常
     win.handle_event(ev)
     assert ev.is_stopped is True
@@ -150,7 +150,7 @@ def test_handle_event_dpi_changed_invokes_callback_and_marks_relayout(monkeypatc
     win._force_remeasure = False
 
     data = DpiChangedEvent(old_dpi=96, new_dpi=192, scale=2.0)
-    ev = DpiChangedEventType(EventType.DPI_CHANGED, data)
+    ev = DpiChangedInputEvent(EventType.DPI_CHANGED, data)
     win.handle_event(ev)
 
     assert received == [(96, 192, 2.0)]
@@ -168,7 +168,7 @@ def test_handle_event_monitor_changed_invokes_callback(monkeypatch):
 
     handle = 0x1234
     data = MonitorChangedEvent(monitor_handle=handle, reason="window_moved")
-    ev = MonitorChangedEventType(EventType.MONITOR_CHANGED, data)
+    ev = MonitorChangedInputEvent(EventType.MONITOR_CHANGED, data)
     win.handle_event(ev)
 
     assert received == [(handle, "window_moved")]
@@ -222,7 +222,7 @@ def test_handle_event_window_move_invokes_callback(monkeypatch):
     win.on_window_move = lambda x, y: received.append((x, y))
 
     data = WindowEvent(x=100, y=200)
-    ev = WindowEventType(EventType.WINDOW_MOVE, data)
+    ev = WindowInputEvent(EventType.WINDOW_MOVE, data)
     win.handle_event(ev)
     assert received == [(100, 200)]
     assert ev.is_stopped is True
@@ -238,7 +238,7 @@ def test_handle_event_window_destroy_invokes_callback(monkeypatch):
     win.on_window_destroy = lambda: called.append("user")
 
     # 直接构造事件并处理
-    ev = WindowEventType(EventType.WINDOW_DESTROY, WindowEvent())
+    ev = WindowInputEvent(EventType.WINDOW_DESTROY, WindowEvent())
     win.handle_event(ev)
 
     assert "user" in called
@@ -253,7 +253,7 @@ def test_handle_event_window_destroy_calls_on_destroy_first(monkeypatch):
     win._on_destroy = lambda: order.append("internal")
     win.on_window_destroy = lambda: order.append("user")
 
-    ev = WindowEventType(EventType.WINDOW_DESTROY, WindowEvent())
+    ev = WindowInputEvent(EventType.WINDOW_DESTROY, WindowEvent())
     win.handle_event(ev)
 
     assert order == ["internal", "user"]
@@ -269,7 +269,7 @@ def test_drop_files_callback_signature(monkeypatch):
     win = _make_window_no_hwnd(monkeypatch)
     win.on_drop_files = lambda files, x, y: captured.update(files=files, x=x, y=y)
 
-    ev = DropFilesEventType(EventType.DROP_FILES, DropFilesEvent(["a"], 1, 2))
+    ev = DropFilesInputEvent(EventType.DROP_FILES, DropFilesEvent(["a"], 1, 2))
     win.handle_event(ev)
 
     assert captured == {"files": ["a"], "x": 1, "y": 2}
@@ -284,7 +284,7 @@ def test_dpi_changed_callback_signature(monkeypatch):
         old=old_dpi, new=new_dpi, scale=scale
     )
 
-    ev = DpiChangedEventType(EventType.DPI_CHANGED, DpiChangedEvent(96, 192, 2.0))
+    ev = DpiChangedInputEvent(EventType.DPI_CHANGED, DpiChangedEvent(96, 192, 2.0))
     win.handle_event(ev)
 
     assert captured == {"old": 96, "new": 192, "scale": 2.0}
@@ -299,7 +299,7 @@ def test_monitor_changed_callback_signature(monkeypatch):
         handle=monitor_handle, reason=reason
     )
 
-    ev = MonitorChangedEventType(EventType.MONITOR_CHANGED, MonitorChangedEvent(0xAB, "display_change"))
+    ev = MonitorChangedInputEvent(EventType.MONITOR_CHANGED, MonitorChangedEvent(0xAB, "display_change"))
     win.handle_event(ev)
 
     assert captured == {"handle": 0xAB, "reason": "display_change"}
@@ -312,7 +312,7 @@ def test_window_move_callback_signature(monkeypatch):
     win = _make_window_no_hwnd(monkeypatch)
     win.on_window_move = lambda x, y: captured.update(x=x, y=y)
 
-    ev = WindowEventType(EventType.WINDOW_MOVE, WindowEvent(x=5, y=10))
+    ev = WindowInputEvent(EventType.WINDOW_MOVE, WindowEvent(x=5, y=10))
     win.handle_event(ev)
 
     assert captured == {"x": 5, "y": 10}
@@ -340,15 +340,15 @@ def test_no_callback_does_not_raise_for_any_new_event(monkeypatch):
     monkeypatch.setattr(win, "_on_destroy", lambda: None, raising=False)
 
     events = [
-        DropFilesEventType(EventType.DROP_FILES, DropFilesEvent(["a"], 1, 2)),
-        DpiChangedEventType(EventType.DPI_CHANGED, DpiChangedEvent(96, 192, 2.0)),
-        MonitorChangedEventType(EventType.MONITOR_CHANGED, MonitorChangedEvent(0x1, "window_moved")),
+        DropFilesInputEvent(EventType.DROP_FILES, DropFilesEvent(["a"], 1, 2)),
+        DpiChangedInputEvent(EventType.DPI_CHANGED, DpiChangedEvent(96, 192, 2.0)),
+        MonitorChangedInputEvent(EventType.MONITOR_CHANGED, MonitorChangedEvent(0x1, "window_moved")),
         _make_simple_event(EventType.APP_FOREGROUND),
         _make_simple_event(EventType.APP_BACKGROUND),
         _make_simple_event(EventType.WINDOW_FOCUS),
         _make_simple_event(EventType.WINDOW_BLUR),
-        WindowEventType(EventType.WINDOW_MOVE, WindowEvent(x=1, y=2)),
-        WindowEventType(EventType.WINDOW_DESTROY, WindowEvent()),
+        WindowInputEvent(EventType.WINDOW_MOVE, WindowEvent(x=1, y=2)),
+        WindowInputEvent(EventType.WINDOW_DESTROY, WindowEvent()),
     ]
     for ev in events:
         # 不应抛异常

@@ -446,7 +446,7 @@ class Event(ABC):
         return self._stopped
 
 
-class MouseEventType(Event):
+class MouseInputEvent(Event):
     """鼠标事件"""
 
     def __init__(self, event_type: EventType, mouse_data: MouseEvent, source=None):
@@ -457,7 +457,7 @@ class MouseEventType(Event):
         return self.mouse
 
 
-class KeyEventType(Event):
+class KeyInputEvent(Event):
     """键盘事件"""
 
     def __init__(self, event_type: EventType, key_data: KeyEvent, source=None):
@@ -468,7 +468,7 @@ class KeyEventType(Event):
         return self.key
 
 
-class WindowEventType(Event):
+class WindowInputEvent(Event):
     """窗口事件"""
 
     def __init__(self, event_type: EventType, window_data: WindowEvent, source=None):
@@ -479,7 +479,7 @@ class WindowEventType(Event):
         return self.window
 
 
-class FocusEventType(Event):
+class FocusInputEvent(Event):
     """焦点事件"""
 
     def __init__(self, event_type: EventType, focus_data: FocusEvent, source=None):
@@ -490,7 +490,7 @@ class FocusEventType(Event):
         return self.focus
 
 
-class ScrollEventType(Event):
+class ScrollInputEvent(Event):
     """滚动事件"""
 
     def __init__(self, event_type: EventType, scroll_data: ScrollEvent, source=None):
@@ -501,7 +501,7 @@ class ScrollEventType(Event):
         return self.scroll
 
 
-class DropFilesEventType(Event):
+class DropFilesInputEvent(Event):
     """文件拖放事件"""
 
     def __init__(self, event_type: EventType, drop_data: DropFilesEvent, source=None):
@@ -512,7 +512,7 @@ class DropFilesEventType(Event):
         return self.drop
 
 
-class DpiChangedEventType(Event):
+class DpiChangedInputEvent(Event):
     """DPI 变化事件"""
 
     def __init__(self, event_type: EventType, dpi_data: DpiChangedEvent, source=None):
@@ -523,7 +523,7 @@ class DpiChangedEventType(Event):
         return self.dpi
 
 
-class MonitorChangedEventType(Event):
+class MonitorChangedInputEvent(Event):
     """显示器变化事件"""
 
     def __init__(self, event_type: EventType, monitor_data: MonitorChangedEvent, source=None):

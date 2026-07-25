@@ -1,16 +1,16 @@
 """测试性能优化相关的缓存机制
 
 覆盖提交 badd37c / e2a0081 中未测试的缓存优化：
-- Color.from_hex 全局字符串→Color 缓存（_hex_color_cache）
+- Color.from_hex 字符串→Color LRU 缓存（_parse_color_string，maxsize=512）
 - Color 实例 _rgb slot 缓存（to_tuple / to_rgb）
-- clear_color_cache 清空全局缓存
+- clear_color_cache 清空字符串解析缓存
 - OverlayStack 版本号缓存（version 属性 + _bump_version）
 - 响应式 effect 快速路径（signal → effect 直接订阅跳过递归收集）
 """
 
 import pytest
 
-from tiny_gui.core.graphics import Color, _hex_color_cache, clear_color_cache
+from tiny_gui.core.graphics import Color, _parse_color_string, clear_color_cache
 from tiny_gui.core.overlay import OverlayEntry, OverlayStack
 from tiny_gui.core.reactive import create_computed, create_effect, create_signal
 
@@ -38,15 +38,15 @@ class TestColorHexCache:
         assert c1 is not c2
 
     def test_cache_populated_after_call(self):
-        assert "#409EFF" not in _hex_color_cache
+        assert _parse_color_string.cache_info().currsize == 0
         Color.from_hex("#409EFF")
-        assert "#409EFF" in _hex_color_cache
+        assert _parse_color_string.cache_info().currsize >= 1
 
     def test_clear_color_cache_empties_cache(self):
         Color.from_hex("#409EFF")
-        assert len(_hex_color_cache) > 0
+        assert _parse_color_string.cache_info().currsize > 0
         clear_color_cache()
-        assert len(_hex_color_cache) == 0
+        assert _parse_color_string.cache_info().currsize == 0
 
     def test_clear_color_cache_forces_reparse(self):
         """清空缓存后再次解析应返回新实例"""
@@ -86,8 +86,7 @@ class TestColorHexCache:
         original = Color(1, 2, 3)
         result = Color.from_hex(original)
         assert result is original
-        assert "Color" not in _hex_color_cache
-        assert len(_hex_color_cache) == 0
+        assert _parse_color_string.cache_info().currsize == 0
 
 
 # ==================== Color _rgb slot 缓存 ====================

@@ -383,11 +383,8 @@ class Window(Component):
         """
         # ✅ 每个窗口有自己独立的事件循环和定时器管理器
         from ..core import EventLoop, TimerManager
-        from ..core.thread_context import _set_active_event_loop, _set_active_window
 
         self.event_loop = EventLoop()
-        _set_active_event_loop(self.event_loop)
-        _set_active_window(self)
         self.timer_manager = TimerManager()
 
         # ✅ 设置定时器调度器，使用本窗口的事件循环
@@ -1162,10 +1159,10 @@ class Window(Component):
         # ✅ 性能统计：记录事件处理开始时间
         event_start = time.perf_counter()
 
-        from ..core.events import EventType, MouseEventType
+        from ..core.events import EventType, MouseInputEvent
 
         # ✅ 对于鼠标事件，先查找目标组件
-        if isinstance(event, MouseEventType):
+        if isinstance(event, MouseInputEvent):
             mouse_data = event.get_data()
             if mouse_data:
                 target = None
@@ -1502,7 +1499,7 @@ class Window(Component):
         3. 计数到达 2 时额外触发 MOUSE_DOUBLE_CLICK
         4. 计数到达 3+ 时额外触发 MOUSE_TRIPLE_CLICK 并重置
         """
-        from ..core.events import MouseEvent, MouseEventType
+        from ..core.events import MouseEvent, MouseInputEvent
 
         now = time.time()
         pos = (mouse_data.x, mouse_data.y)
@@ -1528,7 +1525,7 @@ class Window(Component):
         click_data = MouseEvent(
             x=mouse_data.x, y=mouse_data.y, button=button, click_count=1, shift=mouse_data.shift, ctrl=mouse_data.ctrl
         )
-        click_event = MouseEventType(EventType.MOUSE_CLICK, click_data, source=self.hwnd)
+        click_event = MouseInputEvent(EventType.MOUSE_CLICK, click_data, source=self.hwnd)
         click_event.target = target
         self._dispatch_event(click_event, target)
 
@@ -1542,7 +1539,7 @@ class Window(Component):
                 shift=mouse_data.shift,
                 ctrl=mouse_data.ctrl,
             )
-            dbl_event = MouseEventType(EventType.MOUSE_DOUBLE_CLICK, dbl_data, source=self.hwnd)
+            dbl_event = MouseInputEvent(EventType.MOUSE_DOUBLE_CLICK, dbl_data, source=self.hwnd)
             dbl_event.target = target
             self._dispatch_event(dbl_event, target)
         # 3. 计数到达 3+ 时额外触发 TRIPLE_CLICK 并重置计数
@@ -1555,7 +1552,7 @@ class Window(Component):
                 shift=mouse_data.shift,
                 ctrl=mouse_data.ctrl,
             )
-            tri_event = MouseEventType(EventType.MOUSE_TRIPLE_CLICK, tri_data, source=self.hwnd)
+            tri_event = MouseInputEvent(EventType.MOUSE_TRIPLE_CLICK, tri_data, source=self.hwnd)
             tri_event.target = target
             self._dispatch_event(tri_event, target)
             self._click_count = 0
@@ -1576,7 +1573,7 @@ class Window(Component):
         Returns:
             bool: 如果事件被处理返回 True，否则返回 False
         """
-        from ..core.events import EventType, MouseEvent, MouseEventType
+        from ..core.events import EventType, MouseEvent, MouseInputEvent
 
         if not hasattr(self, "_mouse_tracking"):
             self._mouse_tracking = {"last_component": None, "hovered_component": None, "initialized": False}
@@ -1594,14 +1591,14 @@ class Window(Component):
 
         if current_component != last_component:
             if last_component:
-                leave_event = MouseEventType(
+                leave_event = MouseInputEvent(
                     EventType.MOUSE_LEAVE, MouseEvent(x=event.mouse.x, y=event.mouse.y), source=None
                 )
                 leave_event.target = last_component
                 self._dispatch_event(leave_event, last_component)
 
             if current_component:
-                enter_event = MouseEventType(
+                enter_event = MouseInputEvent(
                     EventType.MOUSE_ENTER, MouseEvent(x=event.mouse.x, y=event.mouse.y), source=None
                 )
                 enter_event.target = current_component
@@ -1720,12 +1717,15 @@ class Window(Component):
             delta = now - last if last > 0 else 0.016
             self.animation_manager._last_frame_time = now
 
-            # 先执行外部注册的 transient 回调
+            # TRANSIENT 阶段：执行 transient 回调。
+            # AnimationManager 已注册为 transient callback（对齐 Flutter TickerProvider），
+            # 其 _process_frame 由 handle_begin_frame → _on_transient_tick 间接调用，
+            # 不再在此直接调用 animation_manager._process_frame。
             self.scheduler.handle_begin_frame(delta)
-            # 再执行 AnimationManager 的帧处理
-            has_active_animations = False
-            if hasattr(self, "animation_manager"):
-                has_active_animations = self.animation_manager._process_frame(delta)
+            has_active_animations = (
+                hasattr(self, "animation_manager")
+                and self.animation_manager.has_active_animations()
+            )
 
             # ── PERSISTENT 阶段：布局 + 绘制 ──────────────────
             self.scheduler.set_persistent_phase()

@@ -16,15 +16,15 @@ import pytest
 
 from tiny_gui.core.events import (
     DpiChangedEvent,
-    DpiChangedEventType,
+    DpiChangedInputEvent,
     DropFilesEvent,
-    DropFilesEventType,
+    DropFilesInputEvent,
     Event,
     EventType,
     MonitorChangedEvent,
-    MonitorChangedEventType,
+    MonitorChangedInputEvent,
     WindowEvent,
-    WindowEventType,
+    WindowInputEvent,
 )
 
 
@@ -182,7 +182,7 @@ def test_monitor_changed_event_has_slots():
 
 def test_drop_files_event_type_wrapper():
     data = DropFilesEvent(["a.txt"], 50, 60)
-    ev = DropFilesEventType(EventType.DROP_FILES, data)
+    ev = DropFilesInputEvent(EventType.DROP_FILES, data)
     assert ev.type == EventType.DROP_FILES
     assert ev.drop is data
     assert ev.get_data() is data
@@ -190,7 +190,7 @@ def test_drop_files_event_type_wrapper():
 
 def test_dpi_changed_event_type_wrapper():
     data = DpiChangedEvent(96, 192, 2.0)
-    ev = DpiChangedEventType(EventType.DPI_CHANGED, data)
+    ev = DpiChangedInputEvent(EventType.DPI_CHANGED, data)
     assert ev.type == EventType.DPI_CHANGED
     assert ev.dpi is data
     assert ev.get_data() is data
@@ -198,7 +198,7 @@ def test_dpi_changed_event_type_wrapper():
 
 def test_monitor_changed_event_type_wrapper():
     data = MonitorChangedEvent(0x1, "window_moved")
-    ev = MonitorChangedEventType(EventType.MONITOR_CHANGED, data)
+    ev = MonitorChangedInputEvent(EventType.MONITOR_CHANGED, data)
     assert ev.type == EventType.MONITOR_CHANGED
     assert ev.monitor is data
     assert ev.get_data() is data
@@ -206,18 +206,18 @@ def test_monitor_changed_event_type_wrapper():
 
 def test_event_wrapper_inherits_event():
     """所有 *EventType 包装类都是 Event 的子类（事件流可统一处理）"""
-    assert issubclass(DropFilesEventType, Event)
-    assert issubclass(DpiChangedEventType, Event)
-    assert issubclass(MonitorChangedEventType, Event)
+    assert issubclass(DropFilesInputEvent, Event)
+    assert issubclass(DpiChangedInputEvent, Event)
+    assert issubclass(MonitorChangedInputEvent, Event)
 
 
-# ==================== 与 WindowEventType 一致性 ====================
+# ==================== 与 WindowInputEvent 一致性 ====================
 
 
 def test_window_move_event_via_existing_wrapper():
     """WM_MOVE 复用现有 WindowEvent 数据类（包含 x/y 字段）"""
     win = WindowEvent(x=100, y=200)
-    ev = WindowEventType(EventType.WINDOW_MOVE, win)
+    ev = WindowInputEvent(EventType.WINDOW_MOVE, win)
     assert ev.type == EventType.WINDOW_MOVE
     assert ev.window.x == 100
     assert ev.window.y == 200
@@ -227,5 +227,5 @@ def test_window_move_event_via_existing_wrapper():
 def test_window_destroy_event_via_existing_wrapper():
     """WINDOW_DESTROY 复用 WindowEvent（无 width/height/x/y 数据，仅作信号）"""
     win = WindowEvent()
-    ev = WindowEventType(EventType.WINDOW_DESTROY, win)
+    ev = WindowInputEvent(EventType.WINDOW_DESTROY, win)
     assert ev.type == EventType.WINDOW_DESTROY

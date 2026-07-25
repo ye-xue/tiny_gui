@@ -159,21 +159,23 @@ event_loop.post_event(
 #### 2. 定时器中使用优先级
 
 ```python
-from tiny_gui.core import timer_manager, TaskPriority
+from tiny_gui.core import TaskPriority
 
-# 高优先级定时器
-timer_manager.set_timer(
-    callback=lambda: update_animation(),
-    interval_ms=16,  # ~60fps
-    priority=TaskPriority.HIGH
-)
+# 在窗口/组件上下文中通过 window.timer_manager 访问定时器管理器
+def setup_timers(window):
+    # 高优先级定时器
+    window.timer_manager.set_timer(
+        callback=lambda: update_animation(),
+        interval_ms=16,  # ~60fps
+        priority=TaskPriority.HIGH
+    )
 
-# 低优先级重复定时器
-timer_manager.set_interval(
-    callback=lambda: check_for_updates(),
-    interval_ms=5000,
-    priority=TaskPriority.LOW
-)
+    # 低优先级重复定时器
+    window.timer_manager.set_interval(
+        callback=lambda: check_for_updates(),
+        interval_ms=5000,
+        priority=TaskPriority.LOW
+    )
 ```
 
 ### 执行规则

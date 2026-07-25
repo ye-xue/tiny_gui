@@ -15,12 +15,6 @@ if TYPE_CHECKING:
     from .window import Window
 
 
-# ── 进程级窗口上下文 ────────────────────────────────────
-# 单窗口架构：整个进程只有一个活跃窗口，通过模块变量 O(1) 查找
-
-from ..core.thread_context import get_active_window  # noqa: E402
-
-
 class BoxConstraints:
     """盒模型约束（Flutter 风格）"""
 
@@ -480,20 +474,14 @@ class Component:
 
     def get_root_window(self) -> "Window":
         """
-        获取所属的 Window 实例
+        获取所属的 Window 实例（父链递归查找）
 
-        两层查找策略（按优先级）：
-        1. 进程级活跃窗口 (模块变量) — 最快，O(1)，单窗口下总是命中
-        2. 父链递归查找 — 仅在 run() 前的组件构造期使用
+        单窗口架构下，组件通过父链找到所属 Window。
+        run() 前的构造期（尚未挂载到树中）可能返回 None。
 
         Returns:
             Window 实例，如果找不到则返回 None
         """
-        # ✅ 第1层：进程级活跃窗口（O(1)）
-        if (active := get_active_window()) is not None:
-            return active
-
-        # ✅ 第2层：父链递归查找（仅 run() 前的构造期走这条路径）
         if getattr(self, "_is_window", False):
             return self
 

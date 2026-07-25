@@ -725,7 +725,7 @@ class Text(Component):
         处理键盘按下事件 - 支持 Ctrl+C 复制和 Ctrl+A 全选
 
         Args:
-            event: 键盘事件 (KeyEventType)
+            event: 键盘事件 (KeyInputEvent)
         """
         if not self.selectable:
             return

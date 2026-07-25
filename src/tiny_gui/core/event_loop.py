@@ -168,8 +168,6 @@ class EventLoop:
                 task.callback()
                 count += 1
                 self._processed_count += 1
-            except IndexError:
-                break
             except Exception as e:
                 logger.error("[EVENT LOOP] Error processing event: %s", e)
 
@@ -228,6 +226,40 @@ class EventLoop:
         drain_func 的作用：
         - 在 run() inner loop 处理 UI 回发批次之间，非阻塞排空平台消息
         - 替代旧方案中 wake_func + message_pump 的两次内核切换路径
+
+        消息泵调用时机（状态图）：
+
+            run() 主循环
+              │
+              ▼
+            ┌──────────────────────────────────────────┐
+            │ 1. pump_func()  ← 阻塞（GetMessageW 风格） │
+            │    返回 False → 退出主循环                  │
+            └─────────────────┬────────────────────────┘
+                              ▼
+            ┌──────────────────────────────────────────┐
+            │ 2. process_events() ← 执行 UI 回发队列      │
+            └─────────────────┬────────────────────────┘
+                              ▼
+                     队列仍有 pending？
+                    ╱                     ╲
+                  是                       否
+                  ▼                         ▼
+            ┌───────────────┐         回到 1. pump_func()
+            │ 3. drain_func │         （阻塞等待下一条消息）
+            │   () ← 非阻塞  │
+            │   (PeekMessage)│
+            └───────┬───────┘
+                    ▼
+            回到 2. process_events()
+
+            无 drain_func 时，回退路径：wake_func() + pump_func()
+            （两次内核切换，效率较低，仅在平台未提供 drain_func 时使用）
+
+        说明：
+        - pump_func 在主循环每轮调用一次；inner loop 回退路径会再调一次
+        - drain_func 仅在 inner loop 批次间调用，每批至多一次
+        - wake_func 仅在无 drain_func 的回退路径调用，用于打断 pump_func 的阻塞
         """
         self._platform_message_pump = pump_func
         self._platform_wake_func = wake_func

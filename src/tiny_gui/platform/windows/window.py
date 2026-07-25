@@ -33,20 +33,20 @@ from typing import Any, Callable, List, Optional
 from ...core import Rect
 from ...core.events import (
     DpiChangedEvent,
-    DpiChangedEventType,
+    DpiChangedInputEvent,
     DropFilesEvent,
-    DropFilesEventType,
+    DropFilesInputEvent,
     Event,
     EventType,
     ImePurpose,
     KeyEvent,
-    KeyEventType,
+    KeyInputEvent,
     MonitorChangedEvent,
-    MonitorChangedEventType,
+    MonitorChangedInputEvent,
     MouseEvent,
-    MouseEventType,
+    MouseInputEvent,
     WindowEvent,
-    WindowEventType,
+    WindowInputEvent,
 )
 from ...core.logger import logger
 from ..window import CursorType, IWindow, MonitorInfo, TaskbarProgressState, WindowState
@@ -1883,7 +1883,7 @@ class WindowsWindow(IWindow):
             self._current_dpi = new_dpi
             scale = new_dpi / 96.0
             # 投递 DPI_CHANGED 事件通知 UI 重布局
-            event = DpiChangedEventType(
+            event = DpiChangedInputEvent(
                 EventType.DPI_CHANGED,
                 DpiChangedEvent(old_dpi=old_dpi, new_dpi=new_dpi, scale=scale),
                 source=self._hwnd,
@@ -1938,7 +1938,7 @@ class WindowsWindow(IWindow):
             return
         if hmon != last:
             self._last_monitor = hmon
-            event = MonitorChangedEventType(
+            event = MonitorChangedInputEvent(
                 EventType.MONITOR_CHANGED,
                 MonitorChangedEvent(monitor_handle=hmon, reason="window_moved"),
                 source=self._hwnd,
@@ -1958,7 +1958,7 @@ class WindowsWindow(IWindow):
         # ✅ WM_CLOSE = 0x0010 - 窗口关闭消息（用户点击标题栏X按钮）
         # 转换为 WINDOW_CLOSE 事件，让 Window 层决定如何处理
         elif msg == 0x0010:
-            return WindowEventType(EventType.WINDOW_CLOSE, WindowEvent(), source=self._hwnd)
+            return WindowInputEvent(EventType.WINDOW_CLOSE, WindowEvent(), source=self._hwnd)
 
         # WM_LBUTTONDOWN = 0x0201
         if msg == 0x0201:
@@ -1970,7 +1970,7 @@ class WindowsWindow(IWindow):
             # 检测 Shift 和 Ctrl 键状态
             shift_pressed = (windll.user32.GetKeyState(0x10) & 0x8000) != 0  # VK_SHIFT
             ctrl_pressed = (windll.user32.GetKeyState(0x11) & 0x8000) != 0  # VK_CONTROL
-            return MouseEventType(
+            return MouseInputEvent(
                 EventType.MOUSE_DOWN,
                 MouseEvent(x=x, y=y, button="left", shift=shift_pressed, ctrl=ctrl_pressed),
                 source=self._hwnd,
@@ -1985,7 +1985,7 @@ class WindowsWindow(IWindow):
             y = round(y_physical / total_scale)
             shift_pressed = (windll.user32.GetKeyState(0x10) & 0x8000) != 0
             ctrl_pressed = (windll.user32.GetKeyState(0x11) & 0x8000) != 0
-            return MouseEventType(
+            return MouseInputEvent(
                 EventType.MOUSE_UP,
                 MouseEvent(x=x, y=y, button="left", shift=shift_pressed, ctrl=ctrl_pressed),
                 source=self._hwnd,
@@ -2001,7 +2001,7 @@ class WindowsWindow(IWindow):
             y = round(y_physical / total_scale)
             shift_pressed = (windll.user32.GetKeyState(0x10) & 0x8000) != 0
             ctrl_pressed = (windll.user32.GetKeyState(0x11) & 0x8000) != 0
-            return MouseEventType(
+            return MouseInputEvent(
                 EventType.MOUSE_DOWN,
                 MouseEvent(x=x, y=y, button="left", shift=shift_pressed, ctrl=ctrl_pressed),
                 source=self._hwnd,
@@ -2016,7 +2016,7 @@ class WindowsWindow(IWindow):
             y = round(y_physical / total_scale)
             shift_pressed = (windll.user32.GetKeyState(0x10) & 0x8000) != 0
             ctrl_pressed = (windll.user32.GetKeyState(0x11) & 0x8000) != 0
-            return MouseEventType(
+            return MouseInputEvent(
                 EventType.MOUSE_DOWN,
                 MouseEvent(x=x, y=y, button="right", shift=shift_pressed, ctrl=ctrl_pressed),
                 source=self._hwnd,
@@ -2030,7 +2030,7 @@ class WindowsWindow(IWindow):
             y = round(y_physical / total_scale)
             shift_pressed = (windll.user32.GetKeyState(0x10) & 0x8000) != 0
             ctrl_pressed = (windll.user32.GetKeyState(0x11) & 0x8000) != 0
-            return MouseEventType(
+            return MouseInputEvent(
                 EventType.MOUSE_UP,
                 MouseEvent(x=x, y=y, button="right", shift=shift_pressed, ctrl=ctrl_pressed),
                 source=self._hwnd,
@@ -2051,7 +2051,7 @@ class WindowsWindow(IWindow):
                 windll.user32.ScreenToClient(self._hwnd, ctypes.byref(pt))
                 x = round(pt.x / total_scale)
                 y = round(pt.y / total_scale)
-                return MouseEventType(EventType.CONTEXT_MENU, MouseEvent(x=x, y=y, button="right"), source=self._hwnd)
+                return MouseInputEvent(EventType.CONTEXT_MENU, MouseEvent(x=x, y=y, button="right"), source=self._hwnd)
 
         # WM_MOUSEMOVE = 0x0200
         elif msg == 0x0200:
@@ -2060,7 +2060,7 @@ class WindowsWindow(IWindow):
             # ✅ 将物理像素转换为逻辑像素（使用总缩放比例）
             x = round(x_physical / total_scale)
             y = round(y_physical / total_scale)
-            return MouseEventType(EventType.MOUSE_MOVE, MouseEvent(x=x, y=y), source=self._hwnd)
+            return MouseInputEvent(EventType.MOUSE_MOVE, MouseEvent(x=x, y=y), source=self._hwnd)
 
         # WM_KEYDOWN = 0x0100
         elif msg == 0x0100:
@@ -2096,7 +2096,7 @@ class WindowsWindow(IWindow):
                 pass
 
             # ✅ 创建键盘事件，包含字符信息
-            return KeyEventType(
+            return KeyInputEvent(
                 EventType.KEY_DOWN,
                 KeyEvent(key_code=wparam, char=char, shift=shift_pressed, ctrl=ctrl_pressed, alt=alt_pressed),
                 source=self._hwnd,
@@ -2104,7 +2104,7 @@ class WindowsWindow(IWindow):
 
         # WM_KEYUP = 0x0101
         elif msg == 0x0101:
-            return KeyEventType(EventType.KEY_UP, KeyEvent(key_code=wparam), source=self._hwnd)
+            return KeyInputEvent(EventType.KEY_UP, KeyEvent(key_code=wparam), source=self._hwnd)
 
         # WM_CHAR = 0x0102 - 字符输入（包括中文、数字、字母等）
         elif msg == 0x0102:
@@ -2129,7 +2129,7 @@ class WindowsWindow(IWindow):
 
             # 创建字符输入事件
             char = chr(char_code)
-            return KeyEventType(EventType.CHAR_INPUT, KeyEvent(key_code=char_code, char=char), source=self._hwnd)
+            return KeyInputEvent(EventType.CHAR_INPUT, KeyEvent(key_code=char_code, char=char), source=self._hwnd)
 
         # WM_SIZE = 0x0005
         # wparam: SIZE_RESTORED=0, SIZE_MINIMIZED=1, SIZE_MAXIMIZED=2, SIZE_MAXSHOW=4, SIZE_MAXHIDE=6
@@ -2141,18 +2141,18 @@ class WindowsWindow(IWindow):
             height = round(height_physical / total_scale)
             size_type = wparam & 0xFFFF
             if size_type == 1:
-                return WindowEventType(
+                return WindowInputEvent(
                     EventType.WINDOW_MINIMIZE, WindowEvent(width=width, height=height), source=self._hwnd
                 )
             elif size_type == 2:
-                return WindowEventType(
+                return WindowInputEvent(
                     EventType.WINDOW_MAXIMIZE, WindowEvent(width=width, height=height), source=self._hwnd
                 )
             else:
                 # SIZE_RESTORED：普通调整大小（或从最大化/最小化恢复）
                 # 同步检查跨屏变化
                 self._check_monitor_changed()
-                return WindowEventType(
+                return WindowInputEvent(
                     EventType.WINDOW_RESIZE, WindowEvent(width=width, height=height), source=self._hwnd
                 )
 
@@ -2164,7 +2164,7 @@ class WindowsWindow(IWindow):
             x = round(x_physical / total_scale)
             y = round(y_physical / total_scale)
             self._check_monitor_changed()
-            return WindowEventType(EventType.WINDOW_MOVE, WindowEvent(x=x, y=y), source=self._hwnd)
+            return WindowInputEvent(EventType.WINDOW_MOVE, WindowEvent(x=x, y=y), source=self._hwnd)
 
         # WM_MOUSEWHEEL = 0x020A - 鼠标滚轮
         elif msg == 0x020A:
@@ -2195,7 +2195,7 @@ class WindowsWindow(IWindow):
             ctrl_pressed = (windll.user32.GetKeyState(0x11) & 0x8000) != 0
             shift_pressed = (windll.user32.GetKeyState(0x10) & 0x8000) != 0
 
-            return MouseEventType(
+            return MouseInputEvent(
                 EventType.MOUSE_WHEEL,
                 MouseEvent(x=logical_x, y=logical_y, wheel_delta=delta, ctrl=ctrl_pressed, shift=shift_pressed),
                 source=self._hwnd,
@@ -2230,7 +2230,7 @@ class WindowsWindow(IWindow):
             ctrl_pressed = (windll.user32.GetKeyState(0x11) & 0x8000) != 0
             shift_pressed = (windll.user32.GetKeyState(0x10) & 0x8000) != 0
 
-            return MouseEventType(
+            return MouseInputEvent(
                 EventType.MOUSE_WHEEL,
                 MouseEvent(
                     x=logical_x, y=logical_y, wheel_delta_horizontal=delta, ctrl=ctrl_pressed, shift=shift_pressed
@@ -2262,7 +2262,7 @@ class WindowsWindow(IWindow):
                         windll.imm32.ImmGetCompositionStringW(himc, GCS_COMPSTR, buffer, str_len)
                         preedit_text = buffer.value
 
-                    return KeyEventType(EventType.IME_PREEDIT, KeyEvent(key_code=0, char=preedit_text), source=self._hwnd)
+                    return KeyInputEvent(EventType.IME_PREEDIT, KeyEvent(key_code=0, char=preedit_text), source=self._hwnd)
 
                 # 处理最终结果字符串
                 if lparam & GCS_RESULTSTR:
@@ -2273,7 +2273,7 @@ class WindowsWindow(IWindow):
 
                         ime_text = buffer.value
                         if ime_text:
-                            return KeyEventType(
+                            return KeyInputEvent(
                                 EventType.IME_COMPOSITION_END, KeyEvent(key_code=0, char=ime_text), source=self._hwnd
                             )
             finally:
@@ -2283,11 +2283,11 @@ class WindowsWindow(IWindow):
 
         # WM_IME_STARTCOMPOSITION = 0x010D - IME 开始组合
         elif msg == 0x010D:
-            return KeyEventType(EventType.IME_COMPOSITION_START, KeyEvent(key_code=0, char=""), source=self._hwnd)
+            return KeyInputEvent(EventType.IME_COMPOSITION_START, KeyEvent(key_code=0, char=""), source=self._hwnd)
 
         # WM_IME_ENDCOMPOSITION = 0x010E - IME 结束组合
         elif msg == 0x010E:
-            return KeyEventType(EventType.IME_COMPOSITION_END, KeyEvent(key_code=0, char=""), source=self._hwnd)
+            return KeyInputEvent(EventType.IME_COMPOSITION_END, KeyEvent(key_code=0, char=""), source=self._hwnd)
 
         # === WM_DROPFILES - 文件拖放 ===
         elif msg == WM_DROPFILES:
@@ -2308,7 +2308,7 @@ class WindowsWindow(IWindow):
             # 转逻辑像素
             lx = round(pt.x / total_scale)
             ly = round(pt.y / total_scale)
-            return DropFilesEventType(
+            return DropFilesInputEvent(
                 EventType.DROP_FILES,
                 DropFilesEvent(files=files, x=lx, y=ly),
                 source=self._hwnd,
@@ -2319,18 +2319,18 @@ class WindowsWindow(IWindow):
             # wparam: TRUE = 即将进入前台, FALSE = 即将进入后台
             is_foreground = bool(wparam)
             if is_foreground:
-                return WindowEventType(EventType.APP_FOREGROUND, WindowEvent(), source=self._hwnd)
+                return WindowInputEvent(EventType.APP_FOREGROUND, WindowEvent(), source=self._hwnd)
             else:
-                return WindowEventType(EventType.APP_BACKGROUND, WindowEvent(), source=self._hwnd)
+                return WindowInputEvent(EventType.APP_BACKGROUND, WindowEvent(), source=self._hwnd)
 
         # === WM_ACTIVATE - 窗口激活/失活 ===
         elif msg == WM_ACTIVATE:
             # 低字: WA_INACTIVE=0 / WA_ACTIVE=1 / WA_CLICKACTIVE=2
             activate_state = wparam & 0xFFFF
             if activate_state == 0:
-                return WindowEventType(EventType.WINDOW_BLUR, WindowEvent(), source=self._hwnd)
+                return WindowInputEvent(EventType.WINDOW_BLUR, WindowEvent(), source=self._hwnd)
             else:
-                return WindowEventType(EventType.WINDOW_FOCUS, WindowEvent(), source=self._hwnd)
+                return WindowInputEvent(EventType.WINDOW_FOCUS, WindowEvent(), source=self._hwnd)
 
         # === WM_DESTROY - 窗口销毁 ===
         elif msg == WM_DESTROY:
@@ -2340,6 +2340,6 @@ class WindowsWindow(IWindow):
             self._current_dpi = 96
             self._last_monitor = None
             self._wm._unregister_window(self._hwnd)
-            return WindowEventType(EventType.WINDOW_DESTROY, WindowEvent(), source=self._hwnd)
+            return WindowInputEvent(EventType.WINDOW_DESTROY, WindowEvent(), source=self._hwnd)
 
         return None

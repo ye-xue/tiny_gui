@@ -3,7 +3,6 @@
 import time
 
 from tiny_gui.core.timer_manager import TimerManager
-from tiny_gui.core.timer_manager import timer_manager as global_tm
 
 
 class TestTimerManager:
@@ -139,7 +138,3 @@ class TestTimerManager:
         tm.kill_timer(id1)
         tm.kill_timer(id2)
         assert id2 > id1
-
-    def test_global_instance_exists(self):
-        assert global_tm is not None
-        assert isinstance(global_tm, TimerManager)

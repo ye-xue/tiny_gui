@@ -3,6 +3,8 @@
 import threading
 import time
 
+import pytest
+
 from tiny_gui.core import EventLoop, TaskPriority
 from tiny_gui.core.background import BackgroundTask, run_in_background
 
@@ -133,7 +135,8 @@ def test_pass_task():
 
 def test_no_callbacks():
     """无回调：fn 执行完毕，不报错"""
-    task = run_in_background(fn=lambda: "hello")
+    loop = EventLoop()
+    task = run_in_background(fn=lambda: "hello", event_loop=loop)
 
     time.sleep(0.1)
 
@@ -143,11 +146,12 @@ def test_no_callbacks():
 
 def test_no_on_error():
     """无 on_error：异常被记录但不崩溃"""
+    loop = EventLoop()
 
     def bad_fn():
         raise RuntimeError("boom")
 
-    task = run_in_background(fn=bad_fn)
+    task = run_in_background(fn=bad_fn, event_loop=loop)
 
     time.sleep(0.1)
 
@@ -157,7 +161,8 @@ def test_no_on_error():
 
 def test_result_access_before_complete():
     """未完成时访问 result 应抛异常"""
-    task = run_in_background(fn=lambda: time.sleep(5))
+    loop = EventLoop()
+    task = run_in_background(fn=lambda: time.sleep(5), event_loop=loop)
 
     try:
         _ = task.result
@@ -170,12 +175,13 @@ def test_result_access_before_complete():
 
 def test_is_done():
     """is_done 属性：完成后为 True"""
-    task = run_in_background(fn=lambda: 1)
+    loop = EventLoop()
+    task = run_in_background(fn=lambda: 1, event_loop=loop)
     time.sleep(0.1)
     assert task.is_done is True
     assert task.state == BackgroundTask.COMPLETED
 
-    task2 = run_in_background(fn=lambda: 1 / 0)
+    task2 = run_in_background(fn=lambda: 1 / 0, event_loop=loop)
     time.sleep(0.1)
     assert task2.is_done is True
     assert task2.state == BackgroundTask.FAILED
@@ -235,11 +241,12 @@ def test_custom_event_loop():
 
 def test_daemon_thread():
     """守护线程：默认为 daemon=True"""
-    task = run_in_background(fn=lambda: time.sleep(10))
+    loop = EventLoop()
+    task = run_in_background(fn=lambda: time.sleep(10), event_loop=loop)
     assert task._thread.daemon is True
     task.cancel()
 
-    task2 = run_in_background(fn=lambda: time.sleep(10), daemon=False)
+    task2 = run_in_background(fn=lambda: time.sleep(10), daemon=False, event_loop=loop)
     assert task2._thread.daemon is False
     task2.cancel()
 
@@ -311,7 +318,8 @@ def test_cancel_idempotent_on_cancelled():
 
 def test_error_property_before_failure():
     """未失败时 task.error 返回 None"""
-    task = run_in_background(fn=lambda: time.sleep(5))
+    loop = EventLoop()
+    task = run_in_background(fn=lambda: time.sleep(5), event_loop=loop)
     assert task.error is None
     task.cancel()
 
@@ -377,19 +385,15 @@ def test_on_error_callback_throws():
     loop.process_events()
 
 
-def test_fallback_to_global_event_loop():
-    """无 event_loop 且无 active loop 时自动创建新 EventLoop"""
-    results = []
+def test_no_event_loop_raises():
+    """无 event_loop 时应 raise RuntimeError，而非静默兜底创建空 EventLoop。
 
-    task = run_in_background(
-        fn=lambda: "fallback",
-        on_complete=lambda r: results.append(r),
-    )
-
-    time.sleep(0.1)
-    assert task.state == BackgroundTask.COMPLETED
-    # 内部自动创建了新的 EventLoop，回调会通过它投递
-    # 但无法从外部访问该 EventLoop，所以只验证任务完成即可
+    旧实现会新建一个没有平台消息泵的 EventLoop，导致 on_complete/on_error
+    回调被 post_event 到一个永远不会被 process 的队列，静默丢失。
+    现在改为显式报错，把隐性约束变显性。
+    """
+    with pytest.raises(RuntimeError, match="no event_loop available"):
+        run_in_background(fn=lambda: "fallback")
 
 
 def test_pass_task_with_exception():
@@ -418,6 +422,7 @@ def test_pass_task_with_exception():
 
 def test_thread_attribute_exists():
     """_thread 属性为 threading.Thread 实例"""
-    task = run_in_background(fn=lambda: 42)
+    loop = EventLoop()
+    task = run_in_background(fn=lambda: 42, event_loop=loop)
     assert isinstance(task._thread, threading.Thread)
     task._thread.join(timeout=0.5)

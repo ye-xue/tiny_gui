@@ -206,15 +206,14 @@ class Router:
             )
         raise TypeError(f"Invalid child route format: {type(child)}")
 
-    def push(self, path: str, query: Dict[str, str] = None):
-        """
-        导航到指定路径
+    def _resolve_matched_routes(
+        self, path: str, query: Optional[Dict[str, str]] = None
+    ) -> Optional[List[RouteRecord]]:
+        """解析路径为匹配链，未匹配时使用 fallback。
 
-        Args:
-            path: 目标路径，如 '/home' 或 '/user/123'
-            query: 查询参数字典
+        Returns:
+            匹配链列表，或 None（无匹配且无 fallback）。
         """
-        # 解析路径和查询参数
         if "?" in path:
             path_part, query_string = path.split("?", 1)
             parsed_query = self._parse_query_string(query_string)
@@ -224,12 +223,10 @@ class Router:
             path_part = path
             parsed_query = query or {}
 
-        # 匹配路由（嵌套匹配）
         matched_routes = self._match_routes(path_part, parsed_query)
-
         if not matched_routes:
             if self._fallback_component:
-                matched_routes = [
+                return [
                     RouteRecord(
                         path=path_part,
                         params={},
@@ -237,10 +234,22 @@ class Router:
                         config=RouteConfig(path=path_part, component=self._fallback_component),
                     )
                 ]
-            else:
-                logger.warning("[Router] Warning: No match for path '%s'", path_part)
-                return False
+            return None
+        return matched_routes
 
+    def _execute_navigation(
+        self, matched_routes: List[RouteRecord], add_to_history: bool
+    ) -> bool:
+        """执行导航的公共流程：守卫检查 + 状态更新 + 回调触发。
+
+        Args:
+            matched_routes: 目标匹配链
+            add_to_history: 是否将当前匹配链保存到历史（push=True, replace/back=False）
+
+        Returns:
+            True 如果导航成功，False 如果被守卫拒绝。
+            失败时不修改任何状态（_matched_routes / _history 保持原样）。
+        """
         # 执行离开前守卫（最外层当前路由）
         if self._current_route and self._current_route.config:
             before_leave = self._current_route.config.before_leave
@@ -254,8 +263,8 @@ class Router:
                 if not record.config.before_enter(record, self._current_route):
                     return False
 
-        # 保存当前匹配链到历史
-        if self._matched_routes:
+        # 守卫通过后才更新状态：保存当前匹配链到历史
+        if add_to_history and self._matched_routes:
             self._history.append(self._matched_routes)
 
         # 更新当前匹配链
@@ -266,6 +275,22 @@ class Router:
         for callback in self._on_navigate_callbacks:
             callback(self._current_route)
 
+        return True
+
+    def push(self, path: str, query: Dict[str, str] = None):
+        """
+        导航到指定路径
+
+        Args:
+            path: 目标路径，如 '/home' 或 '/user/123'
+            query: 查询参数字典
+        """
+        matched_routes = self._resolve_matched_routes(path, query)
+        if matched_routes is None:
+            logger.warning("[Router] Warning: No match for path '%s'", path.split("?")[0])
+            return False
+        if not self._execute_navigation(matched_routes, add_to_history=True):
+            return False
         logger.debug("[Router] Navigated to: %s", path)
         return True
 
@@ -276,26 +301,10 @@ class Router:
             return False
 
         previous_matched = self._history.pop()
-
-        # 执行离开前守卫
-        if self._current_route and self._current_route.config:
-            before_leave = self._current_route.config.before_leave
-            if before_leave:
-                if not before_leave(self._current_route, previous_matched[-1]):
-                    return False
-
-        # 执行进入前守卫
-        for record in previous_matched:
-            if record.config and record.config.before_enter:
-                if not record.config.before_enter(record, self._current_route):
-                    return False
-
-        self._matched_routes = previous_matched
-        self._current_route = previous_matched[-1]
-
-        for callback in self._on_navigate_callbacks:
-            callback(self._current_route)
-
+        # back 不保存当前到历史；守卫失败时把弹出的历史放回去，避免历史丢失
+        if not self._execute_navigation(previous_matched, add_to_history=False):
+            self._history.append(previous_matched)
+            return False
         logger.debug("[Router] Go back")
         return True
 
@@ -307,52 +316,12 @@ class Router:
             path: 目标路径
             query: 查询参数
         """
-        # 解析路径
-        if "?" in path:
-            path_part, query_string = path.split("?", 1)
-            parsed_query = self._parse_query_string(query_string)
-            if query:
-                parsed_query.update(query)
-        else:
-            path_part = path
-            parsed_query = query or {}
-
-        # 匹配路由
-        matched_routes = self._match_routes(path_part, parsed_query)
-
-        if not matched_routes:
-            if self._fallback_component:
-                matched_routes = [
-                    RouteRecord(
-                        path=path_part,
-                        params={},
-                        query=parsed_query,
-                        config=RouteConfig(path=path_part, component=self._fallback_component),
-                    )
-                ]
-            else:
-                logger.warning("[Router] Warning: No match for path '%s'", path_part)
-                return False
-
-        # 执行守卫
-        if self._current_route and self._current_route.config:
-            before_leave = self._current_route.config.before_leave
-            if before_leave:
-                if not before_leave(self._current_route, matched_routes[0]):
-                    return False
-
-        for record in matched_routes:
-            if record.config and record.config.before_enter:
-                if not record.config.before_enter(record, self._current_route):
-                    return False
-
-        # 直接替换，不添加到历史
-        self._matched_routes = matched_routes
-        self._current_route = matched_routes[-1]
-
-        for callback in self._on_navigate_callbacks:
-            callback(self._current_route)
-
+        matched_routes = self._resolve_matched_routes(path, query)
+        if matched_routes is None:
+            logger.warning("[Router] Warning: No match for path '%s'", path.split("?")[0])
+            return False
+        if not self._execute_navigation(matched_routes, add_to_history=False):
+            return False
         logger.debug("[Router] Replaced to: %s", path)
         return True
 

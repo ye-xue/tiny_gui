@@ -87,7 +87,7 @@ class FocusManager:
             event_name: 'focus_in' 或 'focus_out'
             related_target: 焦点变化的另一端组件（FOCUS_IN 时为旧组件，FOCUS_OUT 时为新组件）
         """
-        from .events import EventType, FocusEvent, FocusEventType
+        from .events import EventType, FocusEvent, FocusInputEvent
 
         if event_name == "focus_in":
             event_type = EventType.FOCUS_IN
@@ -97,14 +97,15 @@ class FocusManager:
             return
 
         focus_data = FocusEvent(component=component, related_target=related_target)
-        event = FocusEventType(event_type, focus_data)
+        event = FocusInputEvent(event_type, focus_data)
         event.target = component
         event.current_target = component
 
-        callbacks = getattr(component, "_event_callbacks", {})
-        if event.type in callbacks:
+        # 通过组件的 handle_event 协议派发，而非直接读私有属性 _event_callbacks。
+        # 组件若未实现 handle_event（或未注册对应回调），事件被静默忽略。
+        if hasattr(component, "handle_event"):
             try:
-                callbacks[event.type](event)
+                component.handle_event(event)
             except Exception as e:
                 logger.error("Error in focus handler for %s: %s", type(component).__name__, e)
 
@@ -151,13 +152,16 @@ class FocusManager:
         if self._focused_component:
             event.target = self._focused_component
             event.current_target = self._focused_component
-            callbacks = getattr(self._focused_component, "_event_callbacks", {})
-            event_type = getattr(event, "type", None)
-            if event_type and event_type in callbacks:
+            # 通过组件的 handle_event 协议派发键盘事件
+            if hasattr(self._focused_component, "handle_event"):
                 try:
-                    callbacks[event_type](event)
+                    self._focused_component.handle_event(event)
                 except Exception as e:
-                    logger.error("Error in keyboard handler for %s: %s", type(self._focused_component).__name__, e)
+                    logger.error(
+                        "Error in keyboard handler for %s: %s",
+                        type(self._focused_component).__name__,
+                        e,
+                    )
             return getattr(event, "is_stopped", False)
         return False
 

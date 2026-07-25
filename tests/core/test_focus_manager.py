@@ -26,10 +26,13 @@ class _MockComponent:
 
     def handle_event(self, event):
         self._last_event = event
-        if "focus_in" in str(type(event).__name__).lower():
+        if event.type == EventType.FOCUS_IN:
             self._focus_in_count += 1
-        elif "focus_out" in str(type(event).__name__).lower():
+        elif event.type == EventType.FOCUS_OUT:
             self._focus_out_count += 1
+        # 模拟真实组件基类的 handle_event：派发到 _event_callbacks
+        if event.type in self._event_callbacks:
+            self._event_callbacks[event.type](event)
 
 
 class TestFocusManager:

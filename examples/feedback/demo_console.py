@@ -8,7 +8,6 @@ Console 控制台组件完整功能演示
 from tiny_gui.core import Color
 from tiny_gui.ui import Window, Column, Row, Text, Button, SizedBox, Divider, Container, Console
 from tiny_gui.ui.enums import ComponentType, ScrollbarMode
-from tiny_gui.core.timer_manager import timer_manager
 
 
 def create_demo_window():
@@ -43,12 +42,12 @@ def create_demo_window():
             if not auto_writing_state["running"]:
                 return
             do_auto_write()
-            auto_writing_state["timer_id"] = timer_manager.set_timer(
+            auto_writing_state["timer_id"] = window.timer_manager.set_timer(
                 callback=schedule_next,
                 interval_ms=200,
             )
 
-        auto_writing_state["timer_id"] = timer_manager.set_timer(
+        auto_writing_state["timer_id"] = window.timer_manager.set_timer(
             callback=schedule_next,
             interval_ms=500,
         )
@@ -56,7 +55,7 @@ def create_demo_window():
     def stop_auto_write():
         auto_writing_state["running"] = False
         if auto_writing_state["timer_id"]:
-            timer_manager.kill_timer(auto_writing_state["timer_id"])
+            window.timer_manager.kill_timer(auto_writing_state["timer_id"])
             auto_writing_state["timer_id"] = None
 
     def write_success_log():
