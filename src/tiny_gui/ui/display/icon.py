@@ -287,9 +287,7 @@ class Icon(Component):
             return False
         abs_x = self.x
         abs_y = self.y
-        window = self._root_window
-        if window is None and self.parent:
-            window = self.parent._root_window
+        window = self.get_root_window()
         if window:
             abs_x = self.abs_x
             abs_y = self.abs_y

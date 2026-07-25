@@ -221,15 +221,6 @@ class _SelectOverlay(Component):
         self._dropdown_panel.set_bounds_internal(dropdown_x, dropdown_y, dropdown_w, dropdown_h)
         self._dropdown_panel.update_absolute_position()
 
-        if root:
-            self._root_window = root
-            self._propagate_root_window(self._dropdown_panel, root)
-
-    def _propagate_root_window(self, component, root):
-        component._root_window = root
-        for child in component.all_children:
-            self._propagate_root_window(child, root)
-
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         root = self._select.get_root_window()
         if root:
@@ -572,9 +563,6 @@ class Select(Component):
     def _ensure_overlay(self):
         if not hasattr(self, "_overlay"):
             self._overlay = _SelectOverlay(self)
-        root = self.get_root_window()
-        if root:
-            self._overlay._root_window = root
 
     def _rebuild_overlay(self):
         self._ensure_overlay()

@@ -15,9 +15,8 @@ if TYPE_CHECKING:
     from .window import Window
 
 
-# ── 线程局部窗口上下文 ────────────────────────────────────
-# 通过 thread_context 模块共享 _thread_local 存储
-# 每个窗口运行在独立线程中，各自拥有独立的 Window 引用
+# ── 进程级窗口上下文 ────────────────────────────────────
+# 单窗口架构：整个进程只有一个活跃窗口，通过模块变量 O(1) 查找
 
 from ..core.thread_context import get_active_window  # noqa: E402
 
@@ -315,7 +314,6 @@ class Component:
         self._reactive_binding_map = {}
         self._reactive_getter_map = {}
 
-        self._root_window = None
         self.parent = None
 
         self.offset_x: float = 0
@@ -484,37 +482,27 @@ class Component:
         """
         获取所属的 Window 实例
 
-        ✅ 优化：三层查找策略（按优先级）
-        1. 线程局部缓存 (_active_window) — 最快，O(1)，多线程安全
-        2. 组件实例缓存 (_root_window) — 已找到过的直接返回
-        3. 父链递归查找 — 首次调用时沿树向上查找并缓存
+        两层查找策略（按优先级）：
+        1. 进程级活跃窗口 (模块变量) — 最快，O(1)，单窗口下总是命中
+        2. 父链递归查找 — 仅在 run() 前的组件构造期使用
 
         Returns:
             Window 实例，如果找不到则返回 None
         """
-        # ✅ 第1层：线程局部活跃窗口（多线程安全，O(1)）
+        # ✅ 第1层：进程级活跃窗口（O(1)）
         if (active := get_active_window()) is not None:
             return active
 
-        # ✅ 第2层：组件实例缓存
-        if getattr(self, "_root_window", None) is not None:
-            return self._root_window
-
-        # 如果自己就是 window，直接返回
+        # ✅ 第2层：父链递归查找（仅 run() 前的构造期走这条路径）
         if getattr(self, "_is_window", False):
-            self._root_window = self
             return self
 
-        # ✅ 第3层：递归查找并缓存
         parent = getattr(self, "parent", None)
         while parent:
             if getattr(parent, "_is_window", False):
-                self._root_window = parent
                 return parent
             parent = getattr(parent, "parent", None)
 
-        # 没找到，缓存None
-        self._root_window = None
         return None
 
     def request_focus(self):
@@ -1223,7 +1211,6 @@ class Component:
 
     def add_child(self, child: "Component"):
         child.parent = self
-        child._root_window = None
         self._children.append(child)
 
     def remove_child(self, child: "Component"):
@@ -1232,21 +1219,19 @@ class Component:
                 child.unmount()
             self._children.remove(child)
             child.parent = None
-            child._root_window = None
 
     def clear_children(self):
         """
         清空所有子组件
 
-        ✅ 会正确清理每个子组件的生命周期、parent引用和缓存
+        ✅ 会正确清理每个子组件的生命周期和 parent 引用
         """
         for child in self._children:
             # ✅ 如果子组件已挂载，先调用unmount生命周期
             if hasattr(child, "unmount") and getattr(child, "_is_mounted", False):
                 child.unmount()
-            # 清理parent引用和缓存
+            # 清理parent引用
             child.parent = None
-            child._root_window = None
         self._children.clear()
 
     def insert_child(self, index: int, child: "Component"):
@@ -1258,7 +1243,6 @@ class Component:
             child: 要插入的子组件
         """
         child.parent = self
-        child._root_window = None
         self._children.insert(index, child)
 
     def remove_child_at(self, index: int) -> "Component":
@@ -1276,7 +1260,6 @@ class Component:
             child.unmount()
         del self._children[index]
         child.parent = None
-        child._root_window = None
         return child
 
     def replace_child(self, old_child: "Component", new_child: "Component"):
@@ -1291,10 +1274,8 @@ class Component:
         if hasattr(old_child, "unmount") and getattr(old_child, "_is_mounted", False):
             old_child.unmount()
         old_child.parent = None
-        old_child._root_window = None
 
         new_child.parent = self
-        new_child._root_window = None
         self._children[index] = new_child
 
     def swap_children(self, i: int, j: int):
@@ -1306,16 +1287,6 @@ class Component:
             j: 第二个子组件的索引（支持负数索引）
         """
         self._children[i], self._children[j] = self._children[j], self._children[i]
-
-    def _clear_root_window_cache(self):
-        """
-        递归清除当前组件及所有子组件的根窗口缓存
-
-        当组件树结构发生重大变化时调用（如窗口关闭、组件重新挂载等）
-        """
-        self._root_window = None
-        for child in self._children:
-            child._clear_root_window_cache()
 
 
 Component._wrap_own_properties()

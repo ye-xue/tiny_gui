@@ -97,8 +97,6 @@ class FadeTransition(Component):
         pass
 
     def _ensure_animation_registered(self):
-        if not hasattr(self, "_root_window"):
-            return
         window = self.get_root_window()
         if window and hasattr(window, "animation_manager"):
             window.animation_manager.register(self._controller)
@@ -219,8 +217,6 @@ class ScaleTransition(Component):
         pass
 
     def _ensure_animation_registered(self):
-        if not hasattr(self, "_root_window"):
-            return
         window = self.get_root_window()
         if window and hasattr(window, "animation_manager"):
             window.animation_manager.register(self._controller)
@@ -351,8 +347,6 @@ class SlideTransition(Component):
         pass
 
     def _ensure_animation_registered(self):
-        if not hasattr(self, "_root_window"):
-            return
         window = self.get_root_window()
         if window and hasattr(window, "animation_manager"):
             window.animation_manager.register(self._controller)

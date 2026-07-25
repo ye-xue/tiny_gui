@@ -55,10 +55,10 @@ class Drawer(Component):
         return self._drawer_visible
 
     @visible.setter
-    def visible(self, value: bool):
+    def visible(self, value):
         if hasattr(self, "_drawer_visible") and self._drawer_visible != value:
             self._drawer_visible = value
-            if hasattr(self, "_root_window"):
+            if self.get_root_window() is not None:
                 self.request_layout()
         elif not hasattr(self, "_drawer_visible"):
             self._drawer_visible = value

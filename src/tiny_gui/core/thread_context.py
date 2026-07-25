@@ -1,38 +1,40 @@
 """
-线程局部上下文 — 每个线程独立的活跃事件循环和窗口
+进程级上下文 — 活跃事件循环和窗口
 
-解决多线程场景下的竞态问题：
-  - 每个窗口运行在独立线程中，各自拥有独立的 event_loop 和 Window
-  - 子线程无法继承父线程的 local 值（这是正确的行为，子线程不需要）
-  - run_in_background() 在调用线程上捕获 event_loop，子线程只使用已捕获的引用
+单窗口架构下，整个进程只有一个活跃窗口和一个事件循环。
+使用模块变量存储，O(1) 查找，无需 threading.local 的线程隔离开销。
+
+run_in_background() 的子线程不通过此模块查找窗口/事件循环，
+而是在调用线程上捕获引用，子线程只使用已捕获的引用。
 """
-
-import threading
-
-_thread_local = threading.local()
-
 
 # ── 事件循环 ──────────────────────────────────────────────
 
+_active_event_loop = None
+
 
 def _set_active_event_loop(loop):
-    """设置当前线程的活跃事件循环"""
-    _thread_local.event_loop = loop
+    """设置当前进程的活跃事件循环"""
+    global _active_event_loop
+    _active_event_loop = loop
 
 
 def get_active_event_loop():
-    """获取当前线程的活跃事件循环（线程安全）"""
-    return getattr(_thread_local, "event_loop", None)
+    """获取当前进程的活跃事件循环"""
+    return _active_event_loop
 
 
 # ── 窗口 ──────────────────────────────────────────────────
 
+_active_window = None
+
 
 def _set_active_window(window):
-    """设置当前线程的活跃窗口"""
-    _thread_local.window = window
+    """设置当前进程的活跃窗口"""
+    global _active_window
+    _active_window = window
 
 
 def get_active_window():
-    """获取当前线程的活跃窗口（线程安全）"""
-    return getattr(_thread_local, "window", None)
+    """获取当前进程的活跃窗口"""
+    return _active_window
