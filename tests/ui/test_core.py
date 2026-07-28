@@ -592,16 +592,6 @@ def test_request_layout_no_window():
     c.request_layout()  # should not raise
 
 
-# ==================== get_child_offset default ====================
-
-
-def test_get_child_offset_default():
-    c = SimpleComponent()
-    ox, oy = c.get_child_offset()
-    assert ox == 0
-    assert oy == 0
-
-
 # ==================== convenience callback registration ====================
 
 

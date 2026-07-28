@@ -407,6 +407,11 @@ class Event(ABC):
         self._event_phase = Event.AT_TARGET
         self._handled = False
         self._stopped = False
+        # 系统传入的窗口客户区坐标（逻辑像素）。
+        # 对于非空间事件（Key/Focus/Scroll/Paint/Custom 等）保持默认 0.0，
+        # 空间事件（Mouse/DropFiles）由子类在构造时填充。
+        self.raw_x: float = 0.0
+        self.raw_y: float = 0.0
 
     @abstractmethod
     def get_data(self) -> Any:
@@ -428,6 +433,30 @@ class Event(ABC):
     @current_target.setter
     def current_target(self, component):
         self._current_target = component
+
+    @property
+    def local_x(self) -> float:
+        """相对于 current_target 的局部 X 坐标（raw_x - current_target.x）。
+
+        在事件捕获/目标/冒泡三阶段中，随 current_target 切换自动反映
+        当前组件的局部坐标系，无需 handler 自行减法。current_target 为
+        None 时退化为 raw_x（相对窗口根）。
+
+        注意：依赖 current_target.x/y 已是最新绝对坐标。事件分发发生在
+        paint 之后，布局通常已稳定，与 hit_test 的既有约束一致。
+        """
+        ct = self._current_target
+        if ct is None:
+            return self.raw_x
+        return self.raw_x - ct.x
+
+    @property
+    def local_y(self) -> float:
+        """相对于 current_target 的局部 Y 坐标（raw_y - current_target.y）。"""
+        ct = self._current_target
+        if ct is None:
+            return self.raw_y
+        return self.raw_y - ct.y
 
     @property
     def event_phase(self) -> int:
@@ -452,6 +481,10 @@ class MouseInputEvent(Event):
     def __init__(self, event_type: EventType, mouse_data: MouseEvent, source=None):
         super().__init__(event_type, source)
         self.mouse = mouse_data
+        # 同步填充窗口坐标，便于 handler 直接通过 event.raw_x / event.local_x 访问，
+        # 无需 event.mouse.x 再做窗口坐标到本地的换算。
+        self.raw_x = float(mouse_data.x)
+        self.raw_y = float(mouse_data.y)
 
     def get_data(self) -> MouseEvent:
         return self.mouse
@@ -507,6 +540,9 @@ class DropFilesInputEvent(Event):
     def __init__(self, event_type: EventType, drop_data: DropFilesEvent, source=None):
         super().__init__(event_type, source)
         self.drop = drop_data
+        # DropFilesEvent.x/y 也是窗口客户区坐标，同步暴露为 raw_x/raw_y
+        self.raw_x = float(drop_data.x)
+        self.raw_y = float(drop_data.y)
 
     def get_data(self) -> DropFilesEvent:
         return self.drop

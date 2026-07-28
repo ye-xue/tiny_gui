@@ -229,7 +229,10 @@ class TestListViewEdgeCases:
         w, h = lv.layout(BoxConstraints.expand())
         assert h == 30 + 40
 
-    def test_get_child_offset_scroll(self):
+    def test_scroll_bakes_offset_into_child_offset_y(self):
+        # scroll_offset 不再通过 get_child_offset() 暴露；ListView.layout 会把它
+        # 烤进子组件的 offset_y（current_y - scroll_offset），从而 update_absolute_position
+        # 走 parent.x + offset_x 路径即可得到正确的绝对坐标。
         c1 = _FixedChild(100, 200)
         lv = ListView(children=[c1], spacing=0, padding=0, scrollbar_mode="never")
         lv.layout(BoxConstraints(0, 500, 0, 100))

@@ -5,7 +5,8 @@
 1. set_bounds_internal 正确设置 offset_x/offset_y 和 x/y
 2. update_absolute_position 正确递归计算绝对坐标
 3. 嵌套组件的绝对坐标正确累加
-4. 滚动容器的 get_child_offset 正确影响子组件绝对坐标
+4. 滚动容器将 scroll_offset 烤进子组件的 offset_y，update_absolute_position
+   通过 parent.x + offset_x 直接得到正确的绝对坐标
 5. 各布局组件（Column, Row, Stack, Center, Padding, Align, SizedBox, Container, Wrap, GridView）
    正确设置子组件的 offset_x/offset_y
 """
@@ -432,17 +433,6 @@ class TestListViewScrollCoordinates:
 
         assert c1.offset_y == -20
         assert c2.offset_y == 40 - 20
-
-
-class TestGetChildOffset:
-    def test_default_returns_zero(self):
-        c = _FixedChild(100, 50)
-        assert c.get_child_offset() == (0, 0)
-
-    def test_list_view_returns_zero(self):
-        lv = ListView(scroll_direction=ScrollDirection.VERTICAL)
-        lv.scroll_offset = 30
-        assert lv.get_child_offset() == (0, 0)
 
 
 class TestHitTest:

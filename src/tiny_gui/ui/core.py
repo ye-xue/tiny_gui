@@ -1120,15 +1120,6 @@ class Component:
 
         return (abs_x, abs_y)
 
-    def get_child_offset(self):
-        """
-        返回子组件的布局偏移量（用于滚动容器等场景）
-
-        默认返回 (0, 0)，可滚动容器可重写此方法返回滚动偏移。
-        update_absolute_position() 会将此偏移量加到子组件的绝对坐标上。
-        """
-        return (0, 0)
-
     def update_absolute_position(self, force: bool = False):
         """
         强制更新绝对坐标缓存
@@ -1139,6 +1130,9 @@ class Component:
         性能优化：利用 _position_dirty 剪枝，跳过位置未变的整个子树。
         set_bounds_internal 在 offset 变化时标记 dirty，确保变更不会被跳过。
         若自身位置变化，强制标记子组件 dirty（子组件的绝对坐标依赖父坐标）。
+
+        注意：滚动容器的偏移已在 set_bounds_internal 时烤进子组件的 offset，
+        此处直接用 `parent.x + offset_x` 即可，无需额外的滚动偏移修正。
 
         Args:
             force: 强制遍历整个子树。布局后根节点调用时应传 True，因为布局过程中
@@ -1152,9 +1146,8 @@ class Component:
         old_x, old_y = self.x, self.y
 
         if self.parent:
-            scroll_offset_x, scroll_offset_y = self.parent.get_child_offset()
-            self.x = self.parent.x + self.offset_x + scroll_offset_x
-            self.y = self.parent.y + self.offset_y + scroll_offset_y
+            self.x = self.parent.x + self.offset_x
+            self.y = self.parent.y + self.offset_y
         else:
             self.x = self.offset_x
             self.y = self.offset_y
