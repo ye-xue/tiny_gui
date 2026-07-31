@@ -17,3 +17,68 @@ def _reset_current_window():
     set_current_window(None)
     yield
     set_current_window(None)
+
+
+# ==================== 无头（Headless）测试后端 fixtures ====================
+#
+# 提供 ``headless_runner`` 与 ``headless_window`` 两个 pytest fixture，方便测试代码
+# 在无 GUI 环境下驱动 ``Window`` 渲染与事件。底层使用 ``tiny_gui.platform.headless``
+# 子包（纯 Python 桩实现，不依赖 Direct2D / Win32 / X11）。
+#
+# 用法::
+#
+#     def test_something(headless_runner):
+#         win = Window(title="T", width=400, height=300, child=Text("hi"))
+#         runner = headless_runner(win)
+#         ctx = runner.pump_frame()
+#         assert "hi" in ctx.texts()
+#
+
+
+@pytest.fixture
+def headless_runner():
+    """工厂 fixture：返回一个 ``_make(window, **kwargs) -> HeadlessRunner`` 闭包。
+
+    调用方传入待测试的 ``Window`` 实例，fixture 自动 ``setup()``；测试结束后自动
+    ``teardown()``，恢复原 renderer / platform_window。
+
+    用法::
+
+        def test_x(headless_runner):
+            win = Window(title="T", width=400, height=300, child=Text("hi"))
+            runner = headless_runner(win)
+            ctx = runner.pump_frame()
+            ...
+    """
+    from tiny_gui.platform.headless import HeadlessRunner
+
+    holder = {}
+
+    def _make(window, **kwargs):
+        runner = HeadlessRunner(window, **kwargs)
+        runner.setup()
+        holder["runner"] = runner
+        return runner
+
+    yield _make
+
+    runner = holder.get("runner")
+    if runner is not None:
+        runner.teardown()
+
+
+@pytest.fixture
+def headless_window():
+    """便捷 fixture：创建一个最小 ``Window`` 并注入 HeadlessRunner。
+
+    yield ``(win, runner)`` 元组，窗口尺寸 400x300，无子组件（测试可在 pump_frame 前
+    通过 ``win.add_child(...)`` 动态添加）。测试结束自动 teardown。
+    """
+    from tiny_gui.platform.headless import HeadlessRunner
+    from tiny_gui.ui import Window
+
+    win = Window(title="Test", width=400, height=300)
+    runner = HeadlessRunner(win)
+    runner.setup()
+    yield win, runner
+    runner.teardown()
