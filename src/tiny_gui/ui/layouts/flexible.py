@@ -33,7 +33,7 @@ class Flexible(Component):
         """
         super().__init__(key=key)
         self.flex = flex
-        self._fit = self.convert_enum(fit, FlexFit)
+        self.fit = fit
         if child:
             self.add_child(child)
 

@@ -57,20 +57,23 @@ class Show(Component):
             children: 多个子组件模板列表
             key: 组件标识键
         """
+        # setter 依赖的前置字段：when setter 有 `if self._when == value` 判断，需前置初始化
         self._when = True
+
+        super().__init__(key=key)
+
+        # 纯内部状态（无 property）
         self.children_template = []
         self._current_children = []
         self.padding = 0
         self.spacing = 0
-
-        super().__init__(key=key)
 
         if child:
             self.children_template.append(child)
         if children:
             self.children_template.extend(children)
 
-        # 通过 property setter 赋值，触发响应式绑定
+        # property 参数走 setter，触发响应式绑定
         self.when = when
 
     def _sync_visibility(self, should_show):
@@ -104,15 +107,17 @@ class Show(Component):
             if i < len(template._children):
                 self._rebind_reactive_props(sub_child, template._children[i])
 
-        getter_map = getattr(template, "_reactive_getter_map", {})
-        if not getter_map:
+        bindings = getattr(template, "_reactive_bindings", {})
+        if not bindings:
             return
 
-        child._reactive_subscriptions.clear()
-        child._reactive_binding_map.clear()
+        # 清理 child 上的旧绑定
+        for binding in child._reactive_bindings.values():
+            binding.cleanup()
+        child._reactive_bindings.clear()
 
-        for prop_name, getter in getter_map.items():
-            setattr(child, prop_name, getter)
+        for prop_name, binding in bindings.items():
+            setattr(child, prop_name, binding.getter)
 
     def _destroy_children(self):
         for child in self._current_children:

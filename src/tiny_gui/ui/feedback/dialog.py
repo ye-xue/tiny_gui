@@ -11,10 +11,11 @@ from ...theme import DesignTokens
 from ..core import BoxConstraints, Component
 from ..display.icons import CheckCircle, Close, CloseCircle, ExclamationCircle, InfoCircle, QuestionCircle
 from ..enums import ComponentType, DialogType, MainAxisAlignment, MainAxisSize
+from ._overlay_base import _OverlayComponentBase
 from .modal import Modal
 
 
-class Dialog(Component):
+class Dialog(_OverlayComponentBase):
     """
     对话框组件 - 基于 Modal 的模态对话框
 
@@ -40,6 +41,9 @@ class Dialog(Component):
         dialog.show()
 
     """
+
+    # Dialog 通过内部 Modal 间接注册到 OverlayStack，自身不注册
+    _overlay_layer_name = None
 
     _TYPE_ICON_MAP = {
         DialogType.INFO: InfoCircle,
@@ -92,16 +96,18 @@ class Dialog(Component):
             confirm_text: 确认按钮文字
             cancel_text: 取消按钮文字
         """
-        super().__init__(**kwargs)
-
-        # _modal 必须在 visible 赋值前初始化，因为 visible 的 getter/setter 会访问 _modal
+        # visible getter/setter 访问 self._modal，必须前置初始化
         self._modal = None
 
+        super().__init__(**kwargs)
+
+        # 例外：type/title/content/show_close_button/dialog_width/confirm_text/cancel_text 的 setter
+        # 均触发 _build_dialog_content()（依赖 _type/_title/_show_close_button 等字段已初始化），
+        # 且访问 self.visible（依赖 _modal）。init 阶段直接赋私有字段，末尾统一调用一次 _build_dialog_content()。
         actual_type = dialog_type if dialog_type is not None else type
-        # _type 必须在 title/content 赋值前初始化，因为它们的 setter 会调用 _build_dialog_content()
         self._type = self.convert_enum(actual_type, DialogType)
-        self._title = ""
-        self._content = ""
+        self._title = title
+        self._content = content
         self._show_close_button = show_close_button
         self._close_on_click_mask = close_on_click_mask
         self._close_on_esc = close_on_esc
@@ -113,12 +119,11 @@ class Dialog(Component):
         self._on_cancel = on_cancel
         self._on_close = on_close
 
-        self.title = title
-        self.content = content
-        self.visible = False
-
         self._dialog_container = None
         self._dialog_body = None
+
+        # property 参数走 setter（visible setter 依赖 _modal，已前置）
+        self.visible = False
 
         self._build_dialog_content()
 
@@ -153,10 +158,13 @@ class Dialog(Component):
 
     @visible.setter
     def visible(self, value):
+        if self._visible == value and not (self._modal and self._modal.visible != value):
+            return
         self._visible = value
         if self._modal:
             self._modal.visible = value
-        self.request_layout()
+        if getattr(self, "_is_mounted", False):
+            self.request_layout()
 
     @property
     def title(self) -> str:
@@ -370,18 +378,23 @@ class Dialog(Component):
         )
 
     def show(self):
-        self._modal.show()
-        self.request_layout()
+        """显示对话框（代理到内部 Modal）。"""
+        if self._modal:
+            self._modal.show()
+        self._visible = True
+        if getattr(self, "_is_mounted", False):
+            self.request_layout()
 
     def hide(self):
-        self._modal.hide()
-        self.request_layout()
-
-    def close(self):
-        self.hide()
+        """隐藏对话框（代理到内部 Modal）。"""
+        if self._modal:
+            self._modal.hide()
+        self._visible = False
+        if getattr(self, "_is_mounted", False):
+            self.request_layout()
 
     def is_open(self) -> bool:
-        return self._modal.is_open()
+        return self._modal.is_open() if self._modal else self._visible
 
     def _handle_confirm(self):
         if self._on_confirm:
@@ -411,15 +424,8 @@ class Dialog(Component):
                 event.stop_propagation()
 
     @property
-    def children(self):
-        return [self._modal] if self._modal else []
-
-    @children.setter
-    def children(self, value):
-        pass
-
-    @property
     def virtual_children(self):
+        """Dialog 的虚拟子组件为内部 Modal（通过 all_children 参与树遍历）。"""
         return [self._modal] if self._modal else []
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:

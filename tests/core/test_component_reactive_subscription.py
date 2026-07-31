@@ -50,10 +50,10 @@ def test_component_cleanup():
     text_signal, set_text = create_signal("测试文本")
     text_comp = Text(text=text_signal)
 
-    assert len(text_comp._reactive_subscriptions) > 0
+    assert len(text_comp._reactive_bindings) > 0
 
     text_comp.unmount()
-    assert len(text_comp._reactive_subscriptions) == 0
+    assert len(text_comp._reactive_bindings) == 0
 
     old_value = text_comp.text
     set_text("新文本")

@@ -268,14 +268,18 @@ class Menu(Component):
             on_open_change: 展开/折叠子菜单的回调，接收 key 和展开状态
             **kwargs: 基类 Component 参数（如 key, id, on_click 等）
         """
+        super().__init__(**kwargs)
+
+        # 纯内部状态（无 property）
         self._hovered_key = None
         self._menu_key = key
         self._on_select = on_select
         self._on_open_change = on_open_change
 
-        super().__init__(**kwargs)
-
+        # _children 覆盖基类实例属性（组合式子组件管理，与基类 _children 冲突故直接赋值）
         self._children = list(children) if children else []
+
+        # property 参数走 setter
         self.label = label
         self.icon = icon
         self.disabled = disabled

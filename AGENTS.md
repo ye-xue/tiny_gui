@@ -1015,6 +1015,59 @@ class Rate(Component):
         self.size = size
 ```
 
+#### 构造器三阶段模板（统一赋值风格）
+
+所有组件的 `__init__` 必须遵循三阶段模板，消除"直接赋私有字段 vs 走 setter"混用、super 前后赋值时机不一致等问题。
+
+```python
+class Foo(Component):
+    def __init__(self, prop_a=..., prop_b=..., internal_x=..., **kwargs):
+        # ── 阶段 1：setter 依赖的前置字段（仅限无 property 的内部状态）
+        # 必须注释说明"哪个 setter 依赖它"
+        self._internal_dep = internal_x  # prop_a setter 访问 self._internal_dep
+
+        # ── 阶段 2：基类初始化（注册 _reactive_bindings 等基础设施）
+        super().__init__(**kwargs)
+
+        # ── 阶段 3：property 参数走 setter + 非 property 内部状态直接赋私有字段
+        self.prop_a = prop_a          # ✅ 走 setter
+        self.prop_b = prop_b          # ✅ 走 setter
+        self._pressed = False         # ✅ 非 property 内部状态
+        self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
+```
+
+**规则**：
+
+1. **property 参数一律走 setter**（`self.xxx = xxx`），禁止直接赋 `self._xxx`
+   - 例外见下文"允许直接赋私有字段的场景"
+2. **非 property 内部状态直接赋私有字段**（`self._pressed = False`、`self._hovered = False`）
+3. **super 前只允许赋"setter 依赖的前置字段"**，必须用注释说明依赖关系（如 Dialog 的 `self._modal = None`，因为 `visible` getter 访问 `self._modal`）
+4. **super 后统一赋值**：property 参数走 setter，内部状态直接赋私有字段，二者可混排但建议 property 在前
+5. **赋值顺序遵循依赖关系**：如 Dialog 必须先 `_type` 后 `title`（`title` setter 调用 `_build_dialog_content` 依赖 `_type`）
+
+**允许直接赋私有字段的场景**（违反规则 1 的合法例外）：
+
+- **setter 有条件判断且 init 阶段条件不满足**：如 `Tabs.active_index` 检查 `0 <= idx < len(self._items)`，items 为空时 setter 拒绝
+- **与 Python 内建同名**：`max`/`min`/`type`/`id` 等不应作为 property 名
+- **与基类实例属性冲突**：如 `Button.height` 与 `Component.height`（布局结果实例属性）冲突，应改用基类提供的 `preferred_width`/`preferred_height`，无对应 property 时才直接赋私有字段并注释冲突原因
+- **纯内部状态无 property**：如 `_pressed`/`_hovered`/`_drag_start_pos`
+
+**禁止的做法**：
+
+```python
+# ❌ property 参数直接赋私有字段（无合法理由）
+self._color = color        # 应改为 self.color = color
+self._text = text          # 应改为 self.text = text
+
+# ❌ super 前赋值无合法理由（非 setter 依赖）
+self._pressed = False      # 应移到 super 之后
+super().__init__(**kwargs)
+
+# ❌ 同一构造器内混用两种风格且无注释说明
+self.text = text           # 走 setter
+self._color = color        # 直接赋私有字段（应统一为 self.color = color）
+```
+
 ### 12. Property 定义规范
 
 组件必须为所有 `__init__` 参数提供对应的 property getter/setter，确保外部可以通过 `obj.prop` 访问。
@@ -1046,40 +1099,75 @@ def font_size(self) -> int:
     return self._SIZE_CONFIG[self._size]['font_size']
 ```
 
-### 13. 反馈组件的 visible 代理模式
+### 13. 浮层组件基类 _OverlayComponentBase
 
-Dialog、Drawer 等反馈组件内部持有 Modal/面板状态，需要将基类的 `visible` property 代理到内部状态：
+Modal、Dialog、Drawer、Message、Notification、Fullscreen 等浮层组件统一继承 `_OverlayComponentBase`（位于 `ui/feedback/_overlay_base.py`），由基类管理以下共性：
+
+#### 基类提供的功能
+
+1. **OverlayStack 自动注册/注销**：子类通过类属性 `_overlay_layer_name` 声明语义层级（如 `"modal"`/`"message"`/`"notification"`/`"fullscreen"`），`on_mount`/`on_unmount` 自动注册/注销到所属 Window 的 OverlayStack。`None` 表示不注册（如 Dialog 通过内部 Modal 间接注册、Drawer 作为普通子组件渲染）。
+
+2. **show/hide/close/toggle/is_open 语义**：基于基类 `visible` 属性，提供标准方法 + `_on_show`/`_on_hide` 扩展钩子。
+
+3. **visible 代理**：直接复用 `Component.visible`（`_visible` + `request_layout`）。`request_layout` 内部已有 `_is_mounted` 守卫，初始化阶段调用是安全的 no-op，**无需 `hasattr` 检查**。
 
 #### 模式
 
 ```python
-class Drawer(Component):
-    def __init__(self, ...):
+class Modal(_OverlayComponentBase):
+    _overlay_layer_name = "modal"  # 注册到 OverlayStack 的 modal 层级
+
+    def __init__(self, ..., on_open=None, on_close=None):
+        self._on_open = on_open
+        self._on_close = on_close
         super().__init__(**kwargs)
-        self._drawer_visible = False  # 内部状态
+        self._visible = False  # Modal 默认不可见
 
-    @property
-    def visible(self) -> bool:
-        """代理：返回内部面板的可见状态"""
-        return self._drawer_visible
+    def _on_show(self):
+        if self._on_open:
+            self._on_open()
 
-    @visible.setter
-    def visible(self, value: bool):
-        """代理：同步到内部状态，避免初始化阶段调用 request_repaint"""
-        if hasattr(self, '_drawer_visible') and self._drawer_visible != value:
-            self._drawer_visible = value
-            if hasattr(self, '_root_window'):
-                self.request_repaint()
-        elif not hasattr(self, '_drawer_visible'):
-            self._drawer_visible = value
+    def _on_hide(self):
+        if self._on_close:
+            self._on_close()
 ```
+
+#### 子类可重写
+
+- **`visible` getter/setter**：代理到内部子组件状态（如 Dialog → `self._modal.visible`）
+- **`show()` / `hide()`**：自定义显示/隐藏逻辑（如 Dialog 代理到 `self._modal.show()`）
+- **`show()` 签名**：Message 重写 `show(content, type, duration, closable)` 为"显示一条消息"
 
 #### 关键点
 
-- **基类 `__init__` 中会执行 `self.visible = True`**，此时子类的 `_drawer_visible` 等内部状态可能还未初始化
-- **setter 中必须用 `hasattr` 检查**避免 `AttributeError`
-- **setter 中必须检查 `_root_window` 是否存在**避免在初始化阶段调用 `request_repaint()` 失败
-- **`show()`/`hide()`/`close()` 方法**是语义化的操作入口，内部修改内部状态
+- **`request_layout`/`request_repaint` 已有 `_is_mounted` 守卫**，初始化阶段调用是安全的 no-op，不再需要 `hasattr(self, '_root_window')` 检查
+- **`_on_show`/`_on_hide` 钩子**替代在 `show()`/`hide()` 中直接调用回调，保持基类方法的一致性
+- **property 赋值必须在 `super().__init__()` 之后**：`_wrap_property_setter` 包装后的 setter 需要 `_reactive_bindings` 已初始化
+
+#### 单窗口架构：get_root_window O(1) 查找
+
+单窗口架构下，`Window.__init__` 通过 `set_current_window(self)` 注册全局引用。`Component.get_root_window()` 优先返回 `_current_window`（O(1)），回退到父链遍历（兼容多窗口或测试场景）。
+
+```python
+# ui/core.py
+_current_window = None
+
+def set_current_window(window):
+    global _current_window
+    _current_window = window
+
+# Component.get_root_window() 优先使用 _current_window
+```
+
+测试中通过 `conftest.py` 的 autouse fixture 在每个测试前后清理 `_current_window`，避免测试间泄漏。
+
+#### 响应式状态统一管理
+
+组件的响应式属性绑定统一存储在 `_reactive_bindings: Dict[str, ReactiveBinding]` 中（取代原先的 `_reactive_binding_map` + `_reactive_subscriptions` + `_reactive_getter_map` 三个数据结构）。`ReactiveBinding` 是 dataclass，包含 `cleanup` 和 `getter` 两个字段。`create_effect` 创建的副作用清理函数存储在 `_effect_cleanups` 列表中。
+
+#### 组件首选尺寸：preferred_width / preferred_height
+
+基类 `Component` 预留 `preferred_width`/`preferred_height` property（默认 `None` 表示自适应）。所有需要指定固定宽高的组件（SizedBox、Container、Positioned 等）统一使用此属性，不再各自定义 `fixed_width`/`fixed_height`。
 
 ### 14. 数据节点类的 children 默认值规范
 

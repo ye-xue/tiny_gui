@@ -11,9 +11,10 @@ from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
 from ..core import BoxConstraints, Component
 from ..enums import DrawerDirection
+from ._overlay_base import _OverlayComponentBase
 
 
-class Drawer(Component):
+class Drawer(_OverlayComponentBase):
     """
     抽屉面板组件
 
@@ -36,6 +37,9 @@ class Drawer(Component):
 
     """
 
+    # Drawer 作为普通子组件渲染（不注册到 OverlayStack）
+    _overlay_layer_name = None
+
     DEFAULT_PANEL_SIZE = 300
 
     @property
@@ -49,29 +53,6 @@ class Drawer(Component):
         if self._direction in (DrawerDirection.TOP, DrawerDirection.BOTTOM):
             return min(self.height, self.DEFAULT_PANEL_SIZE)
         return self.height
-
-    @property
-    def visible(self) -> bool:
-        return self._drawer_visible
-
-    @visible.setter
-    def visible(self, value):
-        if hasattr(self, "_drawer_visible") and self._drawer_visible != value:
-            self._drawer_visible = value
-            if self.get_root_window() is not None:
-                self.request_layout()
-        elif not hasattr(self, "_drawer_visible"):
-            self._drawer_visible = value
-
-    @property
-    def drawer_visible(self) -> bool:
-        return self._drawer_visible
-
-    @drawer_visible.setter
-    def drawer_visible(self, value: bool):
-        if self._drawer_visible != value:
-            self._drawer_visible = value
-            self.request_layout()
 
     @property
     def direction(self) -> DrawerDirection:
@@ -128,18 +109,20 @@ class Drawer(Component):
             on_close: 关闭回调
             on_open: 打开回调
         """
-        self._drawer_visible = False
+        super().__init__(**kwargs)
+
+        # 纯内部状态（无 property）
         self._child = child
         self._on_close = on_close
         self._on_open = on_open
 
-        super().__init__(**kwargs)
-
+        # property 参数走 setter
+        # Drawer 默认不可见（覆盖基类 _visible = True）
+        self.visible = False
         self.title = title
         self.direction = direction
         self.show_mask = show_mask
         self.close_on_mask = close_on_mask
-        self.visible = False
 
         if self._child:
             self._child.parent = self
@@ -147,26 +130,16 @@ class Drawer(Component):
 
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
 
-    def show(self):
-        self._drawer_visible = True
+    def _on_show(self):
         if self._on_open:
             self._on_open()
-        self.request_layout()
 
-    def hide(self):
-        self._drawer_visible = False
+    def _on_hide(self):
         if self._on_close:
             self._on_close()
-        self.request_repaint()
-
-    def close(self):
-        self.hide()
-
-    def is_open(self) -> bool:
-        return self._drawer_visible
 
     def _handle_mouse_down(self, event):
-        if not self._drawer_visible or not hasattr(event, "mouse") or not event.mouse:
+        if not self._visible or not hasattr(event, "mouse") or not event.mouse:
             return
         abs_x, abs_y = self.get_absolute_position()
         local_x = event.mouse.x - abs_x
@@ -191,7 +164,7 @@ class Drawer(Component):
         self.width = constraints.max_width if constraints.max_width != float("inf") else 800
         self.height = constraints.max_height if constraints.max_height != float("inf") else 600
 
-        if self._child and self._drawer_visible:
+        if self._child and self._visible:
             content_pad_h = 12
             title_area_h = 48
 
@@ -223,7 +196,7 @@ class Drawer(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        if not self._drawer_visible:
+        if not self._visible:
             return
 
         if self._show_mask:
@@ -271,7 +244,7 @@ class Drawer(Component):
             self._child.render(context)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
-        if not self._drawer_visible:
+        if not self._visible:
             return False
         abs_x, abs_y = self.get_absolute_position()
         return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height

@@ -61,7 +61,7 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
         if child:
             child.parent = self
 
-        self._overlay_opacity = overlay_opacity
+        self.overlay_opacity = overlay_opacity
 
         self._loading = False
 
@@ -268,7 +268,7 @@ class DotLoading(_LoadingHitTestMixin, Component):
         if child:
             child.parent = self
 
-        self._overlay_opacity = overlay_opacity
+        self.overlay_opacity = overlay_opacity
 
         self._loading = False
 

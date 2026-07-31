@@ -62,22 +62,28 @@ class Disabled(Component):
             mask_opacity: 遮罩透明度（0.0 ~ 1.0）
             key: 组件标识键
         """
+        # setter 依赖的前置字段：disabled/mask_color/mask_opacity setter 有 `if self._xxx == value` 判断，需前置初始化默认值
         self._disabled = True
+        self._mask_color = DesignTokens.colors.bg_disabled
+        self._mask_opacity = 0.05
+
+        super().__init__(key=key)
+
+        # 纯内部状态（无 property）
         self._hovered = False
         self.padding = 0
         self.spacing = 0
-        # Color 实例直接持有，渲染层无需再做 Color.from_hex 转换
-        self._mask_color = mask_color
-        self._mask_opacity = mask_opacity
-
-        super().__init__(key=key)
 
         if child:
             self._children.append(child)
         if children:
             self._children.extend(children)
 
-        # 通过 property setter 赋值，触发响应式绑定和子组件状态更新
+        # property 参数走 setter，触发响应式绑定和子组件状态更新
+        # Color 实例直接持有，渲染层无需再做 Color.from_hex 转换
+        self.mask_color = mask_color
+        # mask_opacity setter 有 max/min 钳制，必须走 setter
+        self.mask_opacity = mask_opacity
         self.disabled = disabled
 
         # ✅ 在捕获阶段拦截鼠标事件：禁用时阻止事件传播到子组件，并统一管理光标

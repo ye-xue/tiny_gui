@@ -26,24 +26,6 @@ class SizedBox(Component):
         SizedBox(width=10)   # 水平间距
     """
 
-    @property
-    def fixed_width(self):
-        return self._fixed_width
-
-    @fixed_width.setter
-    def fixed_width(self, value):
-        self._fixed_width = value
-        self.request_layout()
-
-    @property
-    def fixed_height(self):
-        return self._fixed_height
-
-    @fixed_height.setter
-    def fixed_height(self, value):
-        self._fixed_height = value
-        self.request_layout()
-
     def __init__(self, width: int = None, height: int = None, child: Component = None, key=None):
         """
         Args:
@@ -52,8 +34,8 @@ class SizedBox(Component):
             child: 子组件
         """
         super().__init__(key=key)
-        self.fixed_width = width
-        self.fixed_height = height
+        self.preferred_width = width
+        self.preferred_height = height
         if child:
             self.add_child(child)
 
@@ -61,38 +43,38 @@ class SizedBox(Component):
         """返回固定尺寸或子组件尺寸"""
         if self._children:
             child_w, child_h = self._children[0].get_preferred_size()
-            width = self.fixed_width if self.fixed_width is not None else child_w
-            height = self.fixed_height if self.fixed_height is not None else child_h
+            width = self.preferred_width if self.preferred_width is not None else child_w
+            height = self.preferred_height if self.preferred_height is not None else child_h
             return (width, height)
         else:
             # 没有子组件时，使用固定尺寸或默认值
-            return (self.fixed_width or 0, self.fixed_height or 0)
+            return (self.preferred_width or 0, self.preferred_height or 0)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[int, int]:
         """SizedBox 布局：应用固定尺寸约束"""
         if not self._children:
-            width = self.fixed_width if self.fixed_width is not None else 0
-            height = self.fixed_height if self.fixed_height is not None else 0
+            width = self.preferred_width if self.preferred_width is not None else 0
+            height = self.preferred_height if self.preferred_height is not None else 0
             self.width, self.height = constraints.constrain(width, height)
             return (self.width, self.height)
 
         child = self._children[0]
 
-        if self.fixed_width is not None and self.fixed_height is not None:
-            child_constraints = BoxConstraints.tight(self.fixed_width, self.fixed_height)
-        elif self.fixed_width is not None:
+        if self.preferred_width is not None and self.preferred_height is not None:
+            child_constraints = BoxConstraints.tight(self.preferred_width, self.preferred_height)
+        elif self.preferred_width is not None:
             child_constraints = BoxConstraints(
-                min_width=self.fixed_width,
-                max_width=self.fixed_width,
+                min_width=self.preferred_width,
+                max_width=self.preferred_width,
                 min_height=constraints.min_height,
                 max_height=constraints.max_height,
             )
-        elif self.fixed_height is not None:
+        elif self.preferred_height is not None:
             child_constraints = BoxConstraints(
                 min_width=constraints.min_width,
                 max_width=constraints.max_width,
-                min_height=self.fixed_height,
-                max_height=self.fixed_height,
+                min_height=self.preferred_height,
+                max_height=self.preferred_height,
             )
         else:
             child_constraints = constraints
@@ -101,8 +83,8 @@ class SizedBox(Component):
 
         child.set_bounds_internal(0, 0, child_width, child_height)
 
-        final_width = self.fixed_width if self.fixed_width is not None else child_width
-        final_height = self.fixed_height if self.fixed_height is not None else child_height
+        final_width = self.preferred_width if self.preferred_width is not None else child_width
+        final_height = self.preferred_height if self.preferred_height is not None else child_height
 
         self.width, self.height = constraints.constrain(final_width, final_height)
         return (self.width, self.height)

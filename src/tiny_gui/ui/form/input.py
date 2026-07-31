@@ -248,21 +248,20 @@ class Input(Component):
             on_submit: 回车提交回调函数
             borderless: 是否无边框
         """
-        # 必须在 super() 前完成的计算
-        self._input_type = self.convert_enum(input_type, InputType)
-        self.password = self._input_type == InputType.PASSWORD
-        self.multiline = self._input_type == InputType.TEXTAREA
+        super().__init__(**kwargs)
 
-        # 非响应式内部状态
+        # 纯内部状态（无 property）
         self._resize_dragging = False
         self._resize_start_height = 0
         self._resize_start_mouse_y = 0
         self._resize_height = None
         self.on_change = on_change
         self.on_submit = on_submit
+        # password/multiline 是 input_type setter 维护的派生标志，先给默认值
+        self.password = False
+        self.multiline = False
 
-        super().__init__(**kwargs)
-
+        # property 参数走 setter
         self.enabled = enabled
         self.readonly = readonly
         self.placeholder = placeholder
@@ -274,7 +273,7 @@ class Input(Component):
         self.password_toggle = password_toggle
         self.borderless = borderless
         self.text = text
-        self.input_type = input_type
+        self.input_type = input_type  # setter 会同步设置 password/multiline
         self.padding_x = padding_x
         self.padding_y = padding_y
         self.font_size = font_size

@@ -137,15 +137,19 @@ class Text(Component):
             color: 自定义文本颜色（None 表示根据 type 从主题获取）
             key: 组件标识
         """
+        # selectable setter 有 `if self._selectable != value` 判断，必须前置初始化
+        self._selectable = True
+
         super().__init__(key=key)
 
+        # 纯内部状态（无 property）
         self._measured_size = None
         self._lines = []
         self._line_prefix_sums = [0]
-        self._selectable = True
+
+        # property 参数走 setter
         self.selectable = selectable
         self.color = color
-
         self.text = text
         self.type = type
         self.font_size = font_size

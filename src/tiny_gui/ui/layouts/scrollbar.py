@@ -45,15 +45,19 @@ class Scrollbar(Component):
             on_scroll: 滚动回调函数，接收新的滚动偏移量
             key: 组件的可选标识 key
         """
-        super().__init__(key=key)
+        # setter 有 `if self._xxx != value` 判断，必须前置初始化默认值
         self._orientation = ScrollDirection.VERTICAL
-        self.orientation = orientation
         self._mode = ScrollbarMode.THUMB_ONLY
-        self.mode = mode
         self._scroll_offset = 0
         self._max_scroll = 0
         self._viewport_size = 0
         self._content_size = 0
+
+        super().__init__(key=key)
+
+        # property 参数走 setter
+        self.orientation = orientation
+        self.mode = mode
         self.scroll_offset = scroll_offset
         self.max_scroll = max_scroll
         self.viewport_size = viewport_size

@@ -112,6 +112,9 @@ class Popover(Component):
             on_show: 显示回调
             on_hide: 隐藏回调
         """
+        super().__init__(**kwargs)
+
+        # 纯内部状态（无 property）
         self._popover_visible = False
         self._hovered = False
         self._hover_start_time = 0
@@ -119,8 +122,7 @@ class Popover(Component):
         self._on_show = on_show
         self._on_hide = on_hide
 
-        super().__init__(**kwargs)
-
+        # property 参数走 setter
         self.title = title
         self.content = content
         self.position = position

@@ -77,6 +77,12 @@ class Tree(Component):
         scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
         **kwargs,
     ):
+        # scrollbar_mode setter 访问 self.scrollbar，必须前置初始化
+        self.scrollbar = None
+
+        super().__init__(**kwargs)
+
+        # 纯内部状态（无 property）
         self._hovered_node = None
         self.scroll_offset = 0
         self.max_scroll = 0
@@ -84,10 +90,8 @@ class Tree(Component):
         self._on_select = on_select
         self._on_expand = on_expand
         self._row_height = 28
-        self.scrollbar = None
 
-        super().__init__(**kwargs)
-
+        # property 参数走 setter
         self.nodes = nodes
         self.indent = indent
         self.scrollbar_mode = scrollbar_mode

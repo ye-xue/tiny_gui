@@ -25,8 +25,8 @@ def test_reactive_subscription_cleanup():
 
     text_comp.unmount()
 
-    if hasattr(text_comp, "_reactive_subscriptions"):
-        assert len(text_comp._reactive_subscriptions) == 0, "响应式订阅应被清理"
+    if hasattr(text_comp, "_reactive_bindings"):
+        assert len(text_comp._reactive_bindings) == 0, "响应式订阅应被清理"
 
     set_count(2)
     assert text_comp.text == 1, "unmount 后不应再更新"

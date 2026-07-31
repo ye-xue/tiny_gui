@@ -39,23 +39,23 @@ class TestSizedBoxBasic:
 
     def test_fixed_width_height(self):
         box = SizedBox(width=200, height=100)
-        assert box.fixed_width == 200
-        assert box.fixed_height == 100
+        assert box.preferred_width == 200
+        assert box.preferred_height == 100
 
     def test_width_only(self):
         box = SizedBox(width=150)
-        assert box.fixed_width == 150
-        assert box.fixed_height is None
+        assert box.preferred_width == 150
+        assert box.preferred_height is None
 
     def test_height_only(self):
         box = SizedBox(height=80)
-        assert box.fixed_width is None
-        assert box.fixed_height == 80
+        assert box.preferred_width is None
+        assert box.preferred_height == 80
 
     def test_no_dimensions(self):
         box = SizedBox()
-        assert box.fixed_width is None
-        assert box.fixed_height is None
+        assert box.preferred_width is None
+        assert box.preferred_height is None
 
     def test_preferred_size_no_child_no_fixed(self):
         box = SizedBox()

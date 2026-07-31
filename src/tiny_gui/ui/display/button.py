@@ -84,8 +84,8 @@ class Button(Component):
     @property
     def effective_height(self) -> int:
         """最终生效的按钮高度（用户值优先于默认值，遵循 §17）。"""
-        if self._height is not None:
-            return self._height
+        if self.preferred_height is not None:
+            return self.preferred_height
         return self.DEFAULT_HEIGHT
 
     @property
@@ -180,18 +180,19 @@ class Button(Component):
             color: 主色覆盖（None 时按 type 派生）
             on_click: 点击回调函数
         """
+        super().__init__(on_click=on_click, **kwargs)
+
+        # 纯内部状态（无 property）
         self._pressed = False
         self._hovered = False
 
-        super().__init__(on_click=on_click, **kwargs)
-
+        # property 参数走 setter（init 阶段 request_repaint/request_layout 有 _is_mounted 守卫，是 no-op）
         self.text = text
         self.type = type
         self.enabled = enabled
-        # 直接赋值私有字段（绕过 setter 避免 init 阶段 request_repaint）
-        self._color = color
-        # §17: height 与基类 Component.height（实例属性）冲突，直接赋值私有字段
-        self._height = height
+        self.color = color
+        # 使用基类 preferred_height 统一尺寸管理（替代与 Component.height 实例属性冲突的 _height）
+        self.preferred_height = height
         self.padding_x = padding_x
         self.font_size = font_size
         self.border_radius = border_radius

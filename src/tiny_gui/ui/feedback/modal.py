@@ -11,9 +11,10 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme.tokens import ColorTokens
 from ..core import BoxConstraints, Component
+from ._overlay_base import _OverlayComponentBase
 
 
-class Modal(Component):
+class Modal(_OverlayComponentBase):
     """
     模态遮罩组件
 
@@ -31,7 +32,7 @@ class Modal(Component):
     - 支持点击遮罩关闭（可配置）
     - 支持自定义遮罩颜色和透明度
     - 支持 on_click_mask 回调，由调用方控制关闭行为
-    - 注册到 Overlay 栈的 modal 层级
+    - 注册到 Overlay 栈的 modal 层级（由 _OverlayComponentBase 自动管理）
 
     用法：
         modal = Modal(child=MyContent())
@@ -39,6 +40,8 @@ class Modal(Component):
         modal.hide()
 
     """
+
+    _overlay_layer_name = "modal"
 
     def __init__(
         self,
@@ -63,40 +66,32 @@ class Modal(Component):
         """
         super().__init__(**kwargs)
 
-        self._visible = False
-        self._close_on_click = close_on_click
-        self._mask_opacity = mask_opacity if mask_opacity is not None else 0.5
+        # 纯内部状态（无 property）
         self._child = child
-        self.mask_color = mask_color
         self._on_close = on_close
         self._on_open = on_open
         self._on_click_mask = on_click_mask
+
+        # property 参数走 setter
+        # Modal 默认不可见（覆盖基类 _visible = True）
+        self.visible = False
+        self.close_on_click = close_on_click
+        # mask_opacity setter 有 max/min 钳制，传参时处理 None 默认值
+        self.mask_opacity = mask_opacity if mask_opacity is not None else 0.5
+        self.mask_color = mask_color
 
         if child:
             self.add_child(child)
 
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
 
-    def on_mount(self):
-        """挂载时注册到 Window 的 OverlayStack。"""
-        super().on_mount()
-        if (root := self.get_root_window()) is not None:
-            root.overlay_stack.push(self, layer_name="modal")
+    def _on_show(self):
+        if self._on_open:
+            self._on_open()
 
-    def on_unmount(self):
-        """卸载时从 Window 的 OverlayStack 注销。"""
-        if (root := self.get_root_window()) is not None:
-            root.overlay_stack.pop(self)
-        super().on_unmount()
-
-    @property
-    def visible(self) -> bool:
-        return self._visible
-
-    @visible.setter
-    def visible(self, value: bool):
-        self._visible = value
-        self.request_layout()
+    def _on_hide(self):
+        if self._on_close:
+            self._on_close()
 
     @property
     def close_on_click(self) -> bool:
@@ -123,30 +118,6 @@ class Modal(Component):
     def mask_color(self, value: Optional[Color]):
         self._mask_color = value if value is not None else Color.from_hex(ColorTokens.BLACK)
         self.request_repaint()
-
-    def show(self):
-        self._visible = True
-        if self._on_open:
-            self._on_open()
-        self.request_layout()
-
-    def hide(self):
-        self._visible = False
-        if self._on_close:
-            self._on_close()
-        self.request_layout()
-
-    def close(self):
-        self.hide()
-
-    def is_open(self) -> bool:
-        return self._visible
-
-    def toggle(self):
-        if self._visible:
-            self.hide()
-        else:
-            self.show()
 
     def _handle_mouse_down(self, event):
         if not self._close_on_click:

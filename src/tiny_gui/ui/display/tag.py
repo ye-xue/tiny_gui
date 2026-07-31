@@ -164,15 +164,19 @@ class Tag(Component):
             close_size: 关闭按钮大小
             color: 自定义文字颜色（None 使用 type 派生颜色）
         """
-        self._on_close = on_close
-        self._close_rect = (0, 0, 0, 0)
-        self._close_pressed = False
-        self._close_hovered = False
+        # closable setter 访问 self._close_icon，必须前置初始化
         self._close_icon = None
 
         super().__init__(**kwargs)
 
-        self._close_size = close_size
+        # 纯内部状态（无 property）
+        self._on_close = on_close
+        self._close_rect = (0, 0, 0, 0)
+        self._close_pressed = False
+        self._close_hovered = False
+
+        # property 参数走 setter（close_size 必须先于 closable：closable setter 依赖 _close_size）
+        self.close_size = close_size
         self.text = text
         self.type = type
         self.closable = closable

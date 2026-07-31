@@ -106,17 +106,21 @@ class Slider(Component):
             thumb_size: 滑块尺寸
             font_size: 值显示字体大小
         """
-        self._dragging = False
-        self._hovered = False
-        self._on_change = on_change
-
-        super().__init__(**kwargs)
-
-        self.enabled = enabled
+        # setter 依赖的前置字段：min_val/max_val/step/value setter 调用 _clamp_value，依赖这四个字段
         self._value = 0
         self._min_val = 0
         self._max_val = 100
         self._step = 1
+
+        super().__init__(**kwargs)
+
+        # 纯内部状态（无 property）
+        self._dragging = False
+        self._hovered = False
+        self._on_change = on_change
+
+        # property 参数走 setter
+        self.enabled = enabled
         self.min_val = min_val
         self.max_val = max_val
         self.step = step

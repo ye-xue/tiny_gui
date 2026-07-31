@@ -20,7 +20,7 @@ from ..platform import CursorType, PlatformRenderer, PlatformWindow, TaskbarProg
 from ..core.events import Event, EventType, ImePurpose
 from ..platform.system import ActivationReason, TrayMenuItem
 from ..theme import DesignTokens
-from .core import BoxConstraints, Component
+from .core import BoxConstraints, Component, set_current_window
 
 if TYPE_CHECKING:
     from ..core.animation import AnimationManager
@@ -147,6 +147,9 @@ class Window(Component):
         self._router = router
         # ✅ 初始化渲染器（Window 持有 renderer 实例，子组件通过 renderer 属性从 Window 获取）
         self._renderer = renderer if renderer is not None else PlatformRenderer()
+
+        # ✅ 单窗口架构：注册为当前窗口，使所有组件的 get_root_window() 能 O(1) 查找到本实例
+        set_current_window(self)
 
         super().__init__(
             key=key,

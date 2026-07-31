@@ -85,59 +85,59 @@ def test_show_computed_prop_updates_after_hide_show_cycle():
 
 def test_reactive_getter_map_records_getter_on_bind():
     """
-    【基础机制测试】设置响应式属性时，_reactive_getter_map 应记录原始 getter
+    【基础机制测试】设置响应式属性时，_reactive_bindings 应记录原始 getter
 
     为什么需要这个测试：
-      _reactive_getter_map 是修复的核心数据结构。Show 重建子组件时，
-      需要从模板的 _reactive_getter_map 中读取原始 getter，才能在新子组件上
+      _reactive_bindings 是修复的核心数据结构。Show 重建子组件时，
+      需要从模板的 _reactive_bindings 中读取原始 getter，才能在新子组件上
       重新调用 setattr(child, prop_name, getter) 建立绑定。
-      如果 _reactive_getter_map 没有正确记录 getter，_rebind_reactive_props
+      如果 _reactive_bindings 没有正确记录 getter，_rebind_reactive_props
       就无法工作。
     """
     sig, set_sig = create_signal("hello")
     comp = Text(text=sig)
 
-    assert "text" in comp._reactive_getter_map, "响应式属性应被记录到 getter_map"
-    assert comp._reactive_getter_map["text"] is sig, "应记录原始 getter 函数"
+    assert "text" in comp._reactive_bindings, "响应式属性应被记录到 _reactive_bindings"
+    assert comp._reactive_bindings["text"].getter is sig, "应记录原始 getter 函数"
 
 
 def test_reactive_getter_map_cleared_on_static_set():
     """
-    【基础机制测试】设置普通值时，_reactive_getter_map 应清除对应条目
+    【基础机制测试】设置普通值时，_reactive_bindings 应清除对应条目
 
     为什么需要这个测试：
-      当属性从响应式值切换为普通值时，_reactive_getter_map 必须清除对应条目。
+      当属性从响应式值切换为普通值时，_reactive_bindings 必须清除对应条目。
       否则 _rebind_reactive_props 会错误地在新组件上重新绑定一个
       已经不再是响应式的属性，导致不可预期的行为。
     """
     sig, set_sig = create_signal("hello")
     comp = Text(text=sig)
 
-    assert "text" in comp._reactive_getter_map
+    assert "text" in comp._reactive_bindings
 
     comp.text = "static value"
 
-    assert "text" not in comp._reactive_getter_map, "设置为普通值后，getter_map 中不应再保留该属性的 getter"
+    assert "text" not in comp._reactive_bindings, "设置为普通值后，_reactive_bindings 中不应再保留该属性的 getter"
     assert comp.text == "static value"
 
 
 def test_reactive_getter_map_multiple_props():
     """
-    【基础机制测试】多个响应式属性应全部记录在 _reactive_getter_map
+    【基础机制测试】多个响应式属性应全部记录在 _reactive_bindings
 
     为什么需要这个测试：
       一个组件可能同时有多个响应式属性（如 text 和 max_width）。
-      _rebind_reactive_props 需要遍历 _reactive_getter_map 重新绑定所有属性，
+      _rebind_reactive_props 需要遍历 _reactive_bindings 重新绑定所有属性，
       如果只记录了部分属性，其他属性的响应式绑定就会丢失。
     """
     text_sig, set_text = create_signal("hello")
     width_sig, set_width = create_signal(200)
     comp = Text(text=text_sig, max_width=width_sig)
 
-    assert "text" in comp._reactive_getter_map
-    assert "max_width" in comp._reactive_getter_map
-    assert comp._reactive_getter_map["text"] is text_sig
-    assert comp._reactive_getter_map["max_width"] is width_sig
+    assert "text" in comp._reactive_bindings
+    assert "max_width" in comp._reactive_bindings
+    assert comp._reactive_bindings["text"].getter is text_sig
+    assert comp._reactive_bindings["max_width"].getter is width_sig
 
 
 def test_rebind_reactive_props_after_deepcopy():
@@ -146,10 +146,10 @@ def test_rebind_reactive_props_after_deepcopy():
 
     为什么需要这个测试：
       _rebind_reactive_props 是修复的关键方法。deepcopy 后的新组件
-      _reactive_binding_map 中存的是模板的旧 effect 闭包（指向模板组件），
+      _reactive_bindings 中存的是模板的旧 effect 闭包（指向模板组件），
       信号变化时只会更新模板，不会更新新组件。_rebind_reactive_props 的职责是：
       1. 清除新组件的无效绑定
-      2. 根据模板的 _reactive_getter_map 重新 setattr，触发 wrapped_setter
+      2. 根据模板的 _reactive_bindings 重新 setattr，触发 wrapped_setter
          重新调用 bind() 创建绑定到新组件的 effect
       此测试直接验证这个方法的行为。
     """
@@ -240,7 +240,7 @@ def test_show_multiple_hide_show_cycles():
         assert child.text == f"Count: {i * 10}", f"第 {i} 次隐藏/显示后响应式绑定应正常"
 
     final_child = show_comp._current_children[0]
-    assert len(final_child._reactive_subscriptions) <= 2, "多次重建后不应出现 effect 堆积"
+    assert len(final_child._reactive_bindings) <= 2, "多次重建后不应出现 effect 堆积"
 
 
 def test_show_static_prop_unaffected_by_rebind():

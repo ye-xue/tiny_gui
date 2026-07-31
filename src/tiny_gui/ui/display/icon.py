@@ -57,11 +57,15 @@ class Icon(Component):
             size: 图标大小
             color: 图标颜色
         """
+        # color/text setter 通过 _get_svg_widget 访问 self._svg_widget，必须前置初始化
+        self._svg_widget = None
+
         super().__init__(**kwargs)
 
+        # 纯内部状态（无 property）
         self._pressed = False
-        self._svg_widget = None  # 提前初始化，避免属性 setter 访问时出错
 
+        # property 参数走 setter
         self.text = text
         self.icon_size = size
         self.color = color

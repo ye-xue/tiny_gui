@@ -68,13 +68,15 @@ class Collapse(Component):
             accordion: 是否为手风琴模式（同时只展开一个）
             on_change: 展开/折叠回调，接收面板索引和展开状态
         """
-        self._hovered_index = -1
-
         super().__init__(**kwargs)
 
-        self._items = items or []
-        self.accordion = accordion
+        # 纯内部状态（无 property）
+        self._hovered_index = -1
         self._on_change = on_change
+
+        # property 参数走 setter
+        self.items = items or []
+        self.accordion = accordion
 
         for item in self._items:
             if item.child:

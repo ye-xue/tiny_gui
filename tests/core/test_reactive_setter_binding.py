@@ -21,7 +21,7 @@ class TestAutoSetterBinding:
         text_comp = Text(text=text_signal)
 
         assert text_comp.text == "Hello"
-        assert "text" in text_comp._reactive_binding_map
+        assert "text" in text_comp._reactive_bindings
 
         set_text("World")
         assert text_comp.text == "World"
@@ -31,17 +31,17 @@ class TestAutoSetterBinding:
         text_comp = Text(text="Hello")
 
         assert text_comp.text == "Hello"
-        assert "text" not in text_comp._reactive_binding_map
+        assert "text" not in text_comp._reactive_bindings
 
     def test_direct_setattr_with_signal(self):
         """直接 self.xxx = signal_getter 自动创建绑定"""
         text_signal, set_text = create_signal("初始")
         text_comp = Text(text="静态")
-        assert "text" not in text_comp._reactive_binding_map
+        assert "text" not in text_comp._reactive_bindings
 
         text_comp.text = text_signal
         assert text_comp.text == "初始"
-        assert "text" in text_comp._reactive_binding_map
+        assert "text" in text_comp._reactive_bindings
 
         set_text("更新")
         assert text_comp.text == "更新"
@@ -51,7 +51,7 @@ class TestAutoSetterBinding:
         text_comp = Text(text="初始")
         text_comp.text = "新值"
         assert text_comp.text == "新值"
-        assert "text" not in text_comp._reactive_binding_map
+        assert "text" not in text_comp._reactive_bindings
 
     def test_font_size_signal_binding(self):
         """Text.font_size 支持 Signal 绑定"""
@@ -131,11 +131,11 @@ class TestRuntimeBindingSwitch:
         text_comp = Text(text=text_signal)
 
         assert text_comp.text == "响应式"
-        assert "text" in text_comp._reactive_binding_map
+        assert "text" in text_comp._reactive_bindings
 
         text_comp.text = "静态值"
         assert text_comp.text == "静态值"
-        assert "text" not in text_comp._reactive_binding_map
+        assert "text" not in text_comp._reactive_bindings
 
         set_text("不应该更新")
         assert text_comp.text == "静态值", "Signal 变化不应影响已断开绑定的组件"
@@ -143,12 +143,12 @@ class TestRuntimeBindingSwitch:
     def test_switch_plain_to_signal(self):
         """普通值切换到响应式，建立绑定"""
         text_comp = Text(text="静态")
-        assert "text" not in text_comp._reactive_binding_map
+        assert "text" not in text_comp._reactive_bindings
 
         text_signal, set_text = create_signal("响应式")
         text_comp.text = text_signal
         assert text_comp.text == "响应式"
-        assert "text" in text_comp._reactive_binding_map
+        assert "text" in text_comp._reactive_bindings
 
         set_text("更新")
         assert text_comp.text == "更新"
@@ -157,11 +157,11 @@ class TestRuntimeBindingSwitch:
         """普通值切换到普通值，不建立绑定"""
         text_comp = Text(text="A")
         assert text_comp.text == "A"
-        assert "text" not in text_comp._reactive_binding_map
+        assert "text" not in text_comp._reactive_bindings
 
         text_comp.text = "B"
         assert text_comp.text == "B"
-        assert "text" not in text_comp._reactive_binding_map
+        assert "text" not in text_comp._reactive_bindings
 
     def test_switch_signal_to_signal_cleans_old_effect(self):
         """切换 Signal 时，旧的 effect 被正确清理"""
@@ -169,10 +169,10 @@ class TestRuntimeBindingSwitch:
         signal_b, set_b = create_signal("B")
 
         text_comp = Text(text=signal_a)
-        sub_count_after_init = len(text_comp._reactive_subscriptions)
+        sub_count_after_init = len(text_comp._reactive_bindings)
 
         text_comp.text = signal_b
-        sub_count_after_switch = len(text_comp._reactive_subscriptions)
+        sub_count_after_switch = len(text_comp._reactive_bindings)
 
         assert sub_count_after_switch == sub_count_after_init, "切换绑定后订阅数应保持不变（旧绑定清理 + 新绑定添加）"
 
@@ -181,33 +181,33 @@ class TestRuntimeBindingSwitch:
         text_signal, set_text = create_signal("响应式")
         text_comp = Text(text=text_signal)
 
-        sub_count_with_binding = len(text_comp._reactive_subscriptions)
+        sub_count_with_binding = len(text_comp._reactive_bindings)
         text_comp.text = "静态值"
-        sub_count_after_cleanup = len(text_comp._reactive_subscriptions)
+        sub_count_after_cleanup = len(text_comp._reactive_bindings)
 
         assert sub_count_after_cleanup == sub_count_with_binding - 1, "断开绑定后订阅数应减少 1"
 
     def test_switch_plain_to_signal_adds_effect(self):
         """从普通值切换到 Signal 时，effect 被正确添加"""
         text_comp = Text(text="静态")
-        sub_count_before = len(text_comp._reactive_subscriptions)
+        sub_count_before = len(text_comp._reactive_bindings)
 
         text_signal, set_text = create_signal("响应式")
         text_comp.text = text_signal
-        sub_count_after = len(text_comp._reactive_subscriptions)
+        sub_count_after = len(text_comp._reactive_bindings)
 
         assert sub_count_after == sub_count_before + 1, "建立绑定后订阅数应增加 1"
 
     def test_switch_plain_to_plain_no_effect_change(self):
         """普通值切换到普通值，订阅数不变"""
         text_comp = Text(text="A")
-        sub_count_before = len(text_comp._reactive_subscriptions)
+        sub_count_before = len(text_comp._reactive_bindings)
 
         text_comp.text = "B"
-        sub_count_after = len(text_comp._reactive_subscriptions)
+        sub_count_after = len(text_comp._reactive_bindings)
 
         assert sub_count_after == sub_count_before, "普通值之间切换不应改变订阅数"
-        assert "text" not in text_comp._reactive_binding_map
+        assert "text" not in text_comp._reactive_bindings
 
     def test_multiple_switches(self):
         """多次切换绑定（遍历所有切换类型），状态始终正确"""
@@ -291,11 +291,11 @@ class TestCleanupOnUnmount:
         bold_signal, set_bold = create_signal(False)
 
         text_comp = Text(text=text_signal, bold=bold_signal)
-        assert len(text_comp._reactive_subscriptions) > 0
+        assert len(text_comp._reactive_bindings) > 0
 
         text_comp.unmount()
-        assert len(text_comp._reactive_subscriptions) == 0
-        assert len(text_comp._reactive_binding_map) == 0
+        assert len(text_comp._reactive_bindings) == 0
+        assert len(text_comp._reactive_bindings) == 0
 
 
 class TestNewPropSetters:
@@ -469,8 +469,8 @@ class TestNewPropSetters:
 
         text_signal, set_text = create_signal("动态")
         text_comp.text = text_signal
-        assert "text" in text_comp._reactive_binding_map
+        assert "text" in text_comp._reactive_bindings
 
         text_comp.unmount()
-        assert len(text_comp._reactive_subscriptions) == 0
-        assert len(text_comp._reactive_binding_map) == 0
+        assert len(text_comp._reactive_bindings) == 0
+        assert len(text_comp._reactive_bindings) == 0

@@ -106,14 +106,14 @@ def test_reactive_subscription_cleanup():
 
     text_comp = Text(text=text_signal, font_size=16)
 
-    subscription_count = len(text_comp._reactive_subscriptions)
+    subscription_count = len(text_comp._reactive_bindings)
     assert subscription_count > 0, "应该有响应式订阅"
 
     set_text("更新后的文本")
     assert text_comp.text == "更新后的文本", "组件应该响应 Signal 变化"
 
     text_comp.unmount()
-    assert len(text_comp._reactive_subscriptions) == 0, "订阅应该被清理"
+    assert len(text_comp._reactive_bindings) == 0, "订阅应该被清理"
 
     old_value = text_comp.text
     set_text("新的文本")

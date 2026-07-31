@@ -106,9 +106,9 @@ class Align(Component):
         key=None,
     ):
         super().__init__(key=key)
-        self._alignment_obj = self._resolve_alignment(alignment)
-        self._width_factor = width_factor
-        self._height_factor = height_factor
+        self.alignment = alignment
+        self.width_factor = width_factor
+        self.height_factor = height_factor
         if child:
             self.add_child(child)
 

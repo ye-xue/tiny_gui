@@ -432,12 +432,9 @@ class Select(Component):
             font_size: 字体大小
             item_height: 选项行高
         """
-        self._hovered = False
-        self._pressed = False
+        # setter 依赖的前置字段：value/options/placeholder/enabled setter 调用 _rebuild_trigger，依赖以下子组件引用与状态
         self._dropdown_open = False
-        self._hovered_index = -1
         self._selected_label = ""
-        self._on_change = on_change
         self._filter_text = ""
         self._filter_input = None
         self._trigger = None
@@ -446,15 +443,21 @@ class Select(Component):
         self._arrow_up = None
         self._trigger_text = None
         self._options = []
-        self._placeholder = placeholder
-        self._font_size = font_size
 
         super().__init__(**kwargs)
 
+        # 纯内部状态（无 property）
+        self._hovered = False
+        self._pressed = False
+        self._hovered_index = -1
+        self._on_change = on_change
+
+        # property 参数走 setter（font_size/placeholder 需在 options/value 之前，_rebuild_trigger 依赖）
+        self.font_size = font_size
+        self.placeholder = placeholder
         self.enabled = enabled
         self.options = options
         self.value = value
-        self.placeholder = placeholder
         self.color = color
         self.item_height = item_height
         self.filterable = filterable

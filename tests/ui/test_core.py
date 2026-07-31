@@ -424,10 +424,10 @@ def test_mount_only_once():
 
 def test_unmount_cleans_subscriptions():
     c = SimpleComponent()
-    c._reactive_subscriptions.append(lambda: None)
-    assert len(c._reactive_subscriptions) == 1
+    c._effect_cleanups.append(lambda: None)
+    assert len(c._effect_cleanups) == 1
     c.unmount()
-    assert len(c._reactive_subscriptions) == 0
+    assert len(c._effect_cleanups) == 0
 
 
 def test_unmount_not_mounted():

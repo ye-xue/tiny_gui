@@ -31,17 +31,22 @@ class _VirtualScrollContainer(Component):
         overscan_count: int = 5,
         key=None,
     ):
-        super().__init__(key=key)
-        self._physics = self.convert_enum(physics, ScrollPhysics)
-        self._scrollbar_mode = self.convert_enum(scrollbar_mode, ScrollbarMode)
-        self._scroll_direction = scroll_direction
-        self._overscan_count = overscan_count
+        # scrollbar_mode setter 访问 self.scrollbar，必须前置初始化
+        self.scrollbar = None
 
+        super().__init__(key=key)
+
+        # 纯内部状态（scroll_direction 为 str，无 property）
         self.scroll_offset = 0
         self.max_scroll = 0
         self._content_size = 0
+        self._scroll_direction = scroll_direction
 
-        self.scrollbar = None
+        # property 参数走 setter
+        self.physics = physics
+        self.scrollbar_mode = scrollbar_mode
+        self.overscan_count = overscan_count
+
         if self._scrollbar_mode != ScrollbarMode.NEVER:
             self.scrollbar = Scrollbar(
                 orientation=self._scroll_direction, mode=self._scrollbar_mode, on_scroll=self._on_scrollbar_scroll

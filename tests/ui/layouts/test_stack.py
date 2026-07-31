@@ -212,8 +212,8 @@ class TestPositionedBasic:
         assert p.left is None
         assert p.right is None
         assert p.bottom is None
-        assert p.fixed_width is None
-        assert p.fixed_height is None
+        assert p.preferred_width is None
+        assert p.preferred_height is None
 
     def test_top_left(self):
         p = Positioned(top=10, left=20)
@@ -227,8 +227,8 @@ class TestPositionedBasic:
 
     def test_fixed_size(self):
         p = Positioned(width=100, height=50)
-        assert p.fixed_width == 100
-        assert p.fixed_height == 50
+        assert p.preferred_width == 100
+        assert p.preferred_height == 50
 
     def test_preferred_size_no_child(self):
         p = Positioned()

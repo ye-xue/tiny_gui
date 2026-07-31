@@ -170,6 +170,10 @@ class Alert(Component):
             on_close: 关闭回调，None 表示无回调
             color: 自定义图标/标题颜色（Color 对象），None 使用 type 默认颜色
         """
+        super().__init__(**kwargs)
+
+        # 例外：type/closable/show_icon 的 setter 均触发 _rebuild()（依赖多字段已初始化）。
+        # init 阶段直接赋私有字段，末尾统一调用一次 _rebuild()。
         self._root = None
         self._type = self.convert_enum(type, ComponentType)
         self._color = color
@@ -179,8 +183,6 @@ class Alert(Component):
         self._closable = closable
         self._show_icon = show_icon
         self._center = center
-
-        super().__init__(**kwargs)
 
         self._rebuild()
 

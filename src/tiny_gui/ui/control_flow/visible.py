@@ -39,18 +39,21 @@ class Visible(Component):
             children: 多个子组件列表
             key: 组件标识键
         """
+        # setter 依赖的前置字段：when setter 有 `if self._when == value` 判断，需前置初始化
         self._when = True
-        self.padding = 0
-        self.spacing = 0
 
         super().__init__(key=key)
+
+        # 纯内部状态（无 property）
+        self.padding = 0
+        self.spacing = 0
 
         if child:
             self._children.append(child)
         if children:
             self._children.extend(children)
 
-        # 通过 property setter 赋值，触发响应式绑定和子组件状态同步
+        # property 参数走 setter，触发响应式绑定和子组件状态同步
         self.when = when
 
     @property

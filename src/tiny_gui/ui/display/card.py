@@ -123,6 +123,9 @@ class Card(Component):
         """
         super().__init__(**kwargs)
 
+        # 例外：header/sub_header/padding/header_padding/border_radius 的 setter
+        # 均触发 _rebuild() → _build()，而 _build 依赖所有字段已初始化。
+        # init 阶段直接赋私有字段，末尾统一调用一次 _build()，避免重复重建及字段未初始化报错。
         self._root = None
         self._header = header
         self._sub_header = sub_header

@@ -89,8 +89,8 @@ class Container(Component):
             **kwargs: 其他基类参数。
         """
         super().__init__(key=key, **kwargs)
-        self.fixed_width = width
-        self.fixed_height = height
+        self.preferred_width = width
+        self.preferred_height = height
         self.padding = padding
         self.margin = margin
         self.bg_color = color
@@ -103,24 +103,6 @@ class Container(Component):
 
         if child:
             self.add_child(child)
-
-    @property
-    def fixed_width(self):
-        return self._fixed_width
-
-    @fixed_width.setter
-    def fixed_width(self, value):
-        self._fixed_width = value
-        self.request_layout()
-
-    @property
-    def fixed_height(self):
-        return self._fixed_height
-
-    @fixed_height.setter
-    def fixed_height(self, value):
-        self._fixed_height = value
-        self.request_layout()
 
     @property
     def padding(self):
@@ -226,8 +208,8 @@ class Container(Component):
 
     def get_preferred_size(self) -> Tuple[int, int]:
         if not self._children:
-            width = self.fixed_width or 0
-            height = self.fixed_height or 0
+            width = self.preferred_width or 0
+            height = self.preferred_height or 0
             return (
                 width + self.padding_left + self.padding_right + self.margin_left + self.margin_right,
                 height + self.padding_top + self.padding_bottom + self.margin_top + self.margin_bottom,
@@ -238,10 +220,10 @@ class Container(Component):
         total_width = child_w + self.padding_left + self.padding_right
         total_height = child_h + self.padding_top + self.padding_bottom
 
-        if self.fixed_width is not None:
-            total_width = max(total_width, self.fixed_width)
-        if self.fixed_height is not None:
-            total_height = max(total_height, self.fixed_height)
+        if self.preferred_width is not None:
+            total_width = max(total_width, self.preferred_width)
+        if self.preferred_height is not None:
+            total_height = max(total_height, self.preferred_height)
 
         total_width += self.margin_left + self.margin_right
         total_height += self.margin_top + self.margin_bottom
@@ -253,8 +235,8 @@ class Container(Component):
         constraints = self._apply_extra_constraints(constraints)
 
         if not self._children:
-            width = self.fixed_width if self.fixed_width is not None else constraints.max_width
-            height = self.fixed_height if self.fixed_height is not None else constraints.max_height
+            width = self.preferred_width if self.preferred_width is not None else constraints.max_width
+            height = self.preferred_height if self.preferred_height is not None else constraints.max_height
             if width == float("inf"):
                 width = 0
             if height == float("inf"):
@@ -270,10 +252,10 @@ class Container(Component):
         content_width = available_width - self.padding_left - self.padding_right
         content_height = available_height - self.padding_top - self.padding_bottom
 
-        if self.fixed_width is not None:
-            content_width = min(content_width, self.fixed_width - self.padding_left - self.padding_right)
-        if self.fixed_height is not None:
-            content_height = min(content_height, self.fixed_height - self.padding_top - self.padding_bottom)
+        if self.preferred_width is not None:
+            content_width = min(content_width, self.preferred_width - self.padding_left - self.padding_right)
+        if self.preferred_height is not None:
+            content_height = min(content_height, self.preferred_height - self.padding_top - self.padding_bottom)
 
         # Flutter: Container 有 alignment 时给子组件 loose 约束（子组件保持自身尺寸，在容器内对齐）
         # 无 alignment 时：固定尺寸维度给 tight 约束（填满），非固定维度给 loose 约束（shrink-wrap）
@@ -281,9 +263,9 @@ class Container(Component):
             child_min_width = 0
             child_min_height = 0
         else:
-            child_min_width = content_width if (content_width != float("inf") and self.fixed_width is not None) else 0
+            child_min_width = content_width if (content_width != float("inf") and self.preferred_width is not None) else 0
             child_min_height = (
-                content_height if (content_height != float("inf") and self.fixed_height is not None) else 0
+                content_height if (content_height != float("inf") and self.preferred_height is not None) else 0
             )
 
         child_constraints = BoxConstraints(
@@ -298,15 +280,15 @@ class Container(Component):
         # 计算实际内容区域尺寸
         if self._alignment is not None:
             # 有 alignment：内容区域取子组件和容器的较大值
-            actual_content_width = max(child_width, content_width if self.fixed_width else child_width)
-            actual_content_height = max(child_height, content_height if self.fixed_height else child_height)
+            actual_content_width = max(child_width, content_width if self.preferred_width else child_width)
+            actual_content_height = max(child_height, content_height if self.preferred_height else child_height)
         else:
             # 无 alignment：子组件填满内容区域，内容区域尺寸即为容器内容尺寸
-            if self.fixed_width is not None:
+            if self.preferred_width is not None:
                 actual_content_width = content_width
             else:
                 actual_content_width = max(child_width, content_width if content_width != float("inf") else child_width)
-            if self.fixed_height is not None:
+            if self.preferred_height is not None:
                 actual_content_height = content_height
             else:
                 actual_content_height = child_height
@@ -352,10 +334,10 @@ class Container(Component):
             actual_content_height + self.padding_top + self.padding_bottom + self.margin_top + self.margin_bottom
         )
 
-        if self.fixed_width is not None:
-            container_width = self.fixed_width + self.margin_left + self.margin_right
-        if self.fixed_height is not None:
-            container_height = self.fixed_height + self.margin_top + self.margin_bottom
+        if self.preferred_width is not None:
+            container_width = self.preferred_width + self.margin_left + self.margin_right
+        if self.preferred_height is not None:
+            container_height = self.preferred_height + self.margin_top + self.margin_bottom
 
         self.width, self.height = constraints.constrain(container_width, container_height)
         return (self.width, self.height)

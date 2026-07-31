@@ -79,12 +79,14 @@ class Switch(Component):
             thumb_size: 滑块尺寸
             font_size: 标签字体大小
         """
+        super().__init__(**kwargs)
+
+        # 纯内部状态（无 property）
         self._hovered = False
         self._pressed = False
         self._on_change = on_change
 
-        super().__init__(**kwargs)
-
+        # property 参数走 setter
         self.enabled = enabled
         self.value = value
         self.label = label

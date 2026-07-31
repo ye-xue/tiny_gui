@@ -56,15 +56,16 @@ class Match(Component):
                    - Signal/Computed getter: 响应式值
                    - None: else 分支
         """
+        super().__init__(key=key)
+
+        # 纯内部状态（无 property）
         self._cases = []
         self._current_children = []
         self._cleanup_fn = None
         self.padding = 0
         self.spacing = 0
 
-        super().__init__(key=key)
-
-        # 通过 property setter 赋值
+        # property 参数走 setter
         self.cases = cases
 
     def _evaluate(self):

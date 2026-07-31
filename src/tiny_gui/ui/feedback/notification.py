@@ -22,6 +22,7 @@ from ...theme import DesignTokens
 from ..core import BoxConstraints, Component
 from ..display.icons import CheckCircle, CloseCircle, ExclamationCircle, InfoCircle
 from ..enums import MessageType, NotificationPosition
+from ._overlay_base import _OverlayComponentBase
 
 
 class NotificationItem:
@@ -52,7 +53,7 @@ class NotificationItem:
         self._type = Component.convert_enum(value, MessageType)
 
 
-class Notification(Component, Animatable):
+class Notification(_OverlayComponentBase, Animatable):
     """
     通知提醒框组件
 
@@ -69,6 +70,9 @@ class Notification(Component, Animatable):
         notif.add_item(NotificationItem(title="成功", message="操作完成", type=MessageType.SUCCESS))
 
     """
+
+    # 注册到 OverlayStack 的 notification 层级（由 _OverlayComponentBase 自动管理）
+    _overlay_layer_name = "notification"
 
     _TYPE_COLOR_MAP = {
         MessageType.SUCCESS: DesignTokens.colors.success,
@@ -110,11 +114,13 @@ class Notification(Component, Animatable):
             item_gap: 通知项之间的间距
             max_count: 最大显示数量，None 表示不限制
         """
+        super().__init__(**kwargs)
+
+        # 纯内部状态（无 property）
         self._hovered_close = -1
         self._items: List[NotificationItem] = []
 
-        super().__init__(**kwargs)
-
+        # property 参数走 setter
         self.offset = offset
         self.item_gap = item_gap
         self.max_count = max_count

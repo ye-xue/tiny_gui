@@ -10,9 +10,10 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
 from ..core import BoxConstraints, Component
+from ._overlay_base import _OverlayComponentBase
 
 
-class Fullscreen(Component):
+class Fullscreen(_OverlayComponentBase):
     """
     全屏组件
 
@@ -23,7 +24,7 @@ class Fullscreen(Component):
     - 子组件填充整个屏幕（无遮罩层）
     - 自动管理窗口全屏状态
     - 支持 ESC 键退出
-    - 注册到最高 Z 轴层级，确保覆盖所有内容
+    - 注册到最高 Z 轴层级（由 _OverlayComponentBase 自动管理 OverlayStack 注册）
     - 支持响应式绑定（active / visible 均可接收 Signal getter）
 
     用法：
@@ -37,6 +38,8 @@ class Fullscreen(Component):
         fs = Fullscreen(child=content, active=active)
         set_active(True)  # 自动进入全屏
     """
+
+    _overlay_layer_name = "fullscreen"
 
     def __init__(
         self,
@@ -78,18 +81,6 @@ class Fullscreen(Component):
 
         # active 参数 — _wrap_property_setter 自动处理响应式绑定
         self.active = active
-
-    def on_mount(self):
-        """挂载时注册到 Window 的 OverlayStack。"""
-        super().on_mount()
-        if (root := self.get_root_window()) is not None:
-            root.overlay_stack.push(self, layer_name="fullscreen")
-
-    def on_unmount(self):
-        """卸载时从 Window 的 OverlayStack 注销。"""
-        if (root := self.get_root_window()) is not None:
-            root.overlay_stack.pop(self)
-        super().on_unmount()
 
     @property
     def active(self) -> bool:

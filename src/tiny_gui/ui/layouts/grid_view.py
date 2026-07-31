@@ -54,8 +54,8 @@ class GridView(Component):
             key: 组件的可选标识 key
         """
         super().__init__(key=key)
-        self._columns = max(1, columns)
-        self._max_cross_axis_extent = max_cross_axis_extent
+        self.columns = columns
+        self.max_cross_axis_extent = max_cross_axis_extent
         self.spacing = spacing
         self.run_spacing = run_spacing
         self.main_axis_align = main_axis_align

@@ -67,9 +67,9 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
         """
         super().__init__(key=key)
 
-        self._color = color if color is not None else DesignTokens.colors.primary
+        self.color = color  # setter 自动处理 None → primary
         self.line_width = line_width
-        self._size = size if size is not None else self.DEFAULT_SIZE
+        self.size = size if size is not None else self.DEFAULT_SIZE  # setter 不处理 None，传参处理
 
         self._child = child
         if child:

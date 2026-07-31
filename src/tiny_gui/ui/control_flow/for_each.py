@@ -69,16 +69,18 @@ class ForEach(Component):
             render: 列表项渲染函数，接收单个项并返回 Component
             key: key 生成函数，用于复用已存在的子组件
         """
+        super().__init__()
+
+        # 纯内部状态（无 property）
         self._each = []
+        # render property 与基类 render(self, context) 方法同名冲突，直接赋私有字段（例外）
         self._render_fn = render
         self._key_fn = key
         self._item_map = {}
         self.padding = 0
         self.spacing = 0
 
-        super().__init__()
-
-        # 通过 property setter 赋值，触发响应式绑定
+        # property 参数走 setter，触发响应式绑定
         if each is not None:
             self.each = each
 

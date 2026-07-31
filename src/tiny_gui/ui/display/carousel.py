@@ -114,13 +114,14 @@ class Carousel(Component):
             show_indicators: 是否显示指示器
             on_change: 切换回调，接收当前索引参数
         """
+        super().__init__(**kwargs)
+
+        # 纯内部状态（无 property）
         self._hovered_arrow = None
         self._hovered_indicator = -1
         self._last_auto_time = 0
         self._arrow_left = Left(size=24, color=DesignTokens.colors.white)
         self._arrow_right = Right(size=24, color=DesignTokens.colors.white)
-
-        super().__init__(**kwargs)
 
         self.items = items or []
         self._children.append(self._arrow_left)

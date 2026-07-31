@@ -12,9 +12,10 @@ from ...theme import DesignTokens
 from ..core import BoxConstraints, Component
 from ..display.icons import CheckCircle, Close, CloseCircle, ExclamationCircle, InfoCircle
 from ..enums import MessagePosition, MessageType
+from ._overlay_base import _OverlayComponentBase
 
 
-class Message(Component):
+class Message(_OverlayComponentBase):
     """
     消息提示组件
 
@@ -42,6 +43,9 @@ class Message(Component):
 
     """
 
+    # 注册到 OverlayStack 的 message 层级（由 _OverlayComponentBase 自动管理）
+    _overlay_layer_name = "message"
+
     def __init__(
         self,
         duration: int = 3000,
@@ -60,6 +64,9 @@ class Message(Component):
             closable: 是否显示关闭按钮
         """
 
+        super().__init__(**kwargs)
+
+        # 纯内部状态（无 property）
         self.active_messages: List[dict] = []
         self.pending_messages: List[dict] = []
         self._cached_message_components: List[Component] = []
@@ -67,26 +74,12 @@ class Message(Component):
         self._message_id_counter = 0
         self._layout_dirty = False
 
-        super().__init__(**kwargs)
-
+        # property 参数走 setter
         self.duration = duration
         self.max_count = max_count
         self.spacing = spacing
         self.closable = closable
-
         self.position = position
-
-    def on_mount(self):
-        """挂载时注册到 Window 的 OverlayStack。"""
-        super().on_mount()
-        if (root := self.get_root_window()) is not None:
-            root.overlay_stack.push(self, layer_name="message")
-
-    def on_unmount(self):
-        """卸载时从 Window 的 OverlayStack 注销。"""
-        if (root := self.get_root_window()) is not None:
-            root.overlay_stack.pop(self)
-        super().on_unmount()
 
     @property
     def position(self) -> MessagePosition:

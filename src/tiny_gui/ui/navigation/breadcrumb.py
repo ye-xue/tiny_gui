@@ -81,13 +81,17 @@ class Breadcrumb(Component):
             on_navigate: 点击可导航项时的回调，接收 path
             **kwargs: 基类 Component 参数（如 key, id, on_click 等）
         """
-        self._on_navigate = on_navigate
-        self._root = None
+        # setter 依赖的前置字段：items/separator setter 调用 _rebuild，_rebuild 同时依赖 _items 与 _separator（循环依赖，故前置直接赋值）
         self._items = items or []
         self._separator = separator
+        self._root = None
 
         super().__init__(**kwargs)
 
+        # 纯内部状态（无 property）
+        self._on_navigate = on_navigate
+
+        # 初次重建（_items/_separator/_root 已就绪）
         self._rebuild()
 
     def _rebuild(self):

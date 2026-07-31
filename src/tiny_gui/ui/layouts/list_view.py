@@ -109,20 +109,26 @@ class ListView(Component):
         children: List[Component] = None,
         key=None,
     ):
-        super().__init__(key=key)
-        self._spacing = spacing
-        self._padding = padding
-        self._scroll_direction = self.convert_enum(scroll_direction, ScrollDirection)
-        self._physics = self.convert_enum(physics, ScrollPhysics)
-        self._scrollbar_mode = self.convert_enum(scrollbar_mode, ScrollbarMode)
-        self._shrink_wrap = shrink_wrap
-        self._controller = controller
+        # scrollbar_mode setter 访问 self.scrollbar，controller setter 访问 self._controller，必须前置初始化
+        self.scrollbar = None
+        self._controller = None
 
+        super().__init__(key=key)
+
+        # 纯内部状态（无 property）
         self.scroll_offset = 0
         self.max_scroll = 0
         self._content_size = 0
 
-        self.scrollbar = None
+        # property 参数走 setter（controller setter 自动 _attach，无需末尾重复 _attach）
+        self.spacing = spacing
+        self.padding = padding
+        self.scroll_direction = scroll_direction
+        self.physics = physics
+        self.scrollbar_mode = scrollbar_mode
+        self.shrink_wrap = shrink_wrap
+        self.controller = controller
+
         if self._scrollbar_mode != ScrollbarMode.NEVER:
             from .scrollbar import Scrollbar
 
@@ -140,9 +146,6 @@ class ListView(Component):
         from ...core.events import EventType
 
         self.on(EventType.MOUSE_WHEEL, self._handle_mouse_wheel_event)
-
-        if self._controller is not None:
-            self._controller._attach(self)
 
     @property
     def scroll_direction(self) -> ScrollDirection:

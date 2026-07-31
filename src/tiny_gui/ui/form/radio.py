@@ -177,16 +177,17 @@ class Radio(Component):
             dot_size: 圆形指示器尺寸（None 时从 RadioGroup 或默认值继承）
             font_size: 标签字体大小（None 时从 RadioGroup 或默认值继承）
         """
+        super().__init__(enabled=enabled, **kwargs)
+
+        # 纯内部状态（无 property）
         self._hovered = False
         self._pressed = False
         self._on_change = on_change
-        # 在 super().__init__ 之前赋值，需直接处理
-        self._color = color
-        self._dot_size = dot_size
-        self._font_size = font_size
 
-        super().__init__(enabled=enabled, **kwargs)
-
+        # property 参数走 setter
+        self.color = color
+        self.dot_size = dot_size
+        self.font_size = font_size
         self.value = value or label
         self.checked = checked
         self.label = label

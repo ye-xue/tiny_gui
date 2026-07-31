@@ -207,16 +207,19 @@ class Tabs(Component):
             indicator_height: 底部指示条高度
             **kwargs: 基类 Component 参数（如 key, id, on_click 等）
         """
+        super().__init__(**kwargs)
+
+        # 纯内部状态（无 property）
         self._on_change = on_change
         self._active_index = 0
         self._items = items or []
-        self._color = color
-        self._tab_height = tab_height
-        self._font_size = font_size
-        self._indicator_height = indicator_height
         self._tab_titles: List[_TabTitle] = []
 
-        super().__init__(**kwargs)
+        # property 参数走 setter（color/tab_height/font_size/indicator_height 需在 _rebuild_tab_titles 之前赋值）
+        self.color = color
+        self.tab_height = tab_height
+        self.font_size = font_size
+        self.indicator_height = indicator_height
 
         self._rebuild_tab_titles()
         self.active_index = active_index

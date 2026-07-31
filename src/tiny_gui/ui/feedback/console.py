@@ -139,11 +139,17 @@ class Console(Component):
             border_radius: 圆角半径
         """
         super().__init__(key=key)
+        # scrollbar_mode setter 访问 self.scrollbar，必须先初始化
+        self.scrollbar = None
+
+        # 纯内部状态
         self._lines: List[ConsoleLine] = []
+
+        # property 参数走 setter
         self.max_lines = max_lines
         self.font_size = font_size
         self.selectable = selectable
-        self._scrollbar_mode = self.convert_enum(scrollbar_mode, ScrollbarMode)
+        self.scrollbar_mode = scrollbar_mode
         self.bg_color = bg_color
         self.border_radius = border_radius
 

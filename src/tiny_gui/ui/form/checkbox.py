@@ -96,12 +96,14 @@ class Checkbox(Component):
             box_size: 复选框方框尺寸
             font_size: 标签字体大小
         """
+        super().__init__(**kwargs)
+
+        # 纯内部状态（无 property）
         self._hovered = False
         self._pressed = False
         self._on_change = on_change
 
-        super().__init__(**kwargs)
-
+        # property 参数走 setter
         if indeterminate:
             self.check_state = "indeterminate"
         else:
@@ -109,7 +111,7 @@ class Checkbox(Component):
         self.label = label
         self.enabled = enabled
         self.color = color
-        self._box_size = box_size
+        self.box_size = box_size
         self.font_size = font_size
 
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)

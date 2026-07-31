@@ -40,8 +40,8 @@ class TestContainerBasic:
 
     def test_default_attributes(self):
         c = Container()
-        assert c.fixed_width is None
-        assert c.fixed_height is None
+        assert c.preferred_width is None
+        assert c.preferred_height is None
         assert c.padding_left == 0
         assert c.padding_top == 0
         assert c.padding_right == 0
@@ -54,8 +54,8 @@ class TestContainerBasic:
 
     def test_fixed_width_height(self):
         c = Container(width=200, height=150)
-        assert c.fixed_width == 200
-        assert c.fixed_height == 150
+        assert c.preferred_width == 200
+        assert c.preferred_height == 150
 
     def test_alignment_enum(self):
         c = Container(alignment=ContainerAlignment.TOP_LEFT)

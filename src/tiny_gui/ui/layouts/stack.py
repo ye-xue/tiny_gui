@@ -43,8 +43,8 @@ class Positioned(Component):
         self.left = left
         self.right = right
         self.bottom = bottom
-        self.fixed_width = width
-        self.fixed_height = height
+        self.preferred_width = width
+        self.preferred_height = height
         if child:
             self.add_child(child)
 
@@ -84,24 +84,6 @@ class Positioned(Component):
         self._bottom = value
         self.request_layout()
 
-    @property
-    def fixed_width(self) -> Optional[int]:
-        return self._fixed_width
-
-    @fixed_width.setter
-    def fixed_width(self, value: Optional[int]):
-        self._fixed_width = value
-        self.request_layout()
-
-    @property
-    def fixed_height(self) -> Optional[int]:
-        return self._fixed_height
-
-    @fixed_height.setter
-    def fixed_height(self, value: Optional[int]):
-        self._fixed_height = value
-        self.request_layout()
-
     def get_preferred_size(self) -> Tuple[int, int]:
         if self._children:
             return self._children[0].get_preferred_size()
@@ -117,13 +99,13 @@ class Positioned(Component):
         child_width = 0
         child_height = 0
 
-        if self.fixed_width is not None:
-            child_width = self.fixed_width
+        if self.preferred_width is not None:
+            child_width = self.preferred_width
         elif self.left is not None and self.right is not None:
             child_width = constraints.max_width - self.left - self.right
 
-        if self.fixed_height is not None:
-            child_height = self.fixed_height
+        if self.preferred_height is not None:
+            child_height = self.preferred_height
         elif self.top is not None and self.bottom is not None:
             child_height = constraints.max_height - self.top - self.bottom
 

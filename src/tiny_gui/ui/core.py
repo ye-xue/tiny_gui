@@ -4,7 +4,8 @@ UI组件核心
 """
 
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, Callable, Optional, Sequence, Tuple, Union
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Callable, Dict, Optional, Sequence, Tuple, Union
 
 from ..core.logger import logger
 from ..platform.window import CursorType
@@ -13,6 +14,24 @@ from ..platform.rendering import IGraphicsContext
 
 if TYPE_CHECKING:
     from .window import Window
+
+
+# ==================== 单窗口架构：当前窗口全局引用 ====================
+# 单窗口架构下，组件无需每次遍历父链查找 Window，直接 O(1) 返回全局引用。
+# Window.__init__ 时通过 set_current_window() 注册自身。
+# get_root_window() 优先使用此引用，回退到父链遍历（兼容多窗口或测试场景）。
+_current_window: "Optional[Window]" = None
+
+
+def set_current_window(window: "Optional[Window]") -> None:
+    """注册当前窗口实例（由 Window.__init__ 调用）。"""
+    global _current_window
+    _current_window = window
+
+
+def get_current_window() -> "Optional[Window]":
+    """获取当前窗口实例（单窗口架构下 O(1)）。"""
+    return _current_window
 
 
 class BoxConstraints:
@@ -209,6 +228,22 @@ class Key:
         return f"Key({self._value!r})"
 
 
+@dataclass
+class ReactiveBinding:
+    """响应式属性绑定的统一记录。
+
+    将原先分散在 ``_reactive_binding_map`` / ``_reactive_subscriptions`` /
+    ``_reactive_getter_map`` 三个数据结构中的同一逻辑关切合并为单一 dict 的值类型。
+
+    Attributes:
+        cleanup: 解绑时调用的清理函数（由 ``bind()`` 返回）。
+        getter: 响应式值的 getter 函数（Signal/Computed getter），用于重建绑定。
+    """
+
+    cleanup: Callable[[], None]
+    getter: Callable[[], object]
+
+
 def _wrap_property_setter(cls, prop_name, prop_obj):
     original_fset = prop_obj.fset
 
@@ -219,26 +254,20 @@ def _wrap_property_setter(cls, prop_name, prop_obj):
         from ..core.reactive import is_reactive
 
         if is_reactive(value):
-            if (old_cleanup := self._reactive_binding_map.pop(prop_name, None)) is not None:
-                old_cleanup()
-                if old_cleanup in self._reactive_subscriptions:
-                    self._reactive_subscriptions.remove(old_cleanup)
+            # 清理旧绑定（如果存在）
+            if (old := self._reactive_bindings.pop(prop_name, None)) is not None:
+                old.cleanup()
 
             from ..core.binding import bind
 
             cleanup = bind(self, **{prop_name: value})
-            self._reactive_binding_map[prop_name] = cleanup
-            self._reactive_subscriptions.append(cleanup)
-            self._reactive_getter_map[prop_name] = value
+            self._reactive_bindings[prop_name] = ReactiveBinding(cleanup=cleanup, getter=value)
         else:
-            if prop_name in self._reactive_binding_map:
-                if (old_cleanup := self._reactive_binding_map.pop(prop_name, None)) is not None:
-                    old_cleanup()
-                    if old_cleanup in self._reactive_subscriptions:
-                        self._reactive_subscriptions.remove(old_cleanup)
+            # 非响应式值：清理可能存在的旧绑定后直接赋值
+            if (old := self._reactive_bindings.pop(prop_name, None)) is not None:
+                old.cleanup()
 
             original_fset(self, value)
-            self._reactive_getter_map.pop(prop_name, None)
 
     wrapped_setter._is_reactive_wrapped = True
     wrapped_setter._original_fset = original_fset
@@ -304,9 +333,10 @@ class Component:
                 - on_focus: 获得焦点事件回调
                 - on_blur: 失去焦点事件回调
         """
-        self._reactive_subscriptions = []
-        self._reactive_binding_map = {}
-        self._reactive_getter_map = {}
+        # 响应式属性绑定：{prop_name: ReactiveBinding(cleanup, getter)}
+        self._reactive_bindings: Dict[str, ReactiveBinding] = {}
+        # 生命周期副作用清理函数列表（由 create_effect 创建，非属性绑定）
+        self._effect_cleanups: list = []
 
         self.parent = None
 
@@ -316,6 +346,9 @@ class Component:
         self.height: float = 0
         self._visible = True
         self._enabled = True
+        # 首选尺寸：None 表示自适应（由子组件/约束决定），数值表示固定尺寸
+        self._preferred_width: Optional[float] = None
+        self._preferred_height: Optional[float] = None
         self._children = []
 
         self.x: float = 0
@@ -384,6 +417,36 @@ class Component:
             return
         self._enabled = value
         self.request_repaint()
+
+    @property
+    def preferred_width(self) -> Optional[float]:
+        """首选宽度（None 表示自适应，由子组件/约束决定）。
+
+        所有需要指定固定宽度的组件（SizedBox/Container/Positioned 等）
+        统一通过此属性设置，避免各组件自定义 fixed_width 模式。
+        """
+        return self._preferred_width
+
+    @preferred_width.setter
+    def preferred_width(self, value: Optional[float]):
+        if self._preferred_width != value:
+            self._preferred_width = value
+            self.request_layout()
+
+    @property
+    def preferred_height(self) -> Optional[float]:
+        """首选高度（None 表示自适应，由子组件/约束决定）。
+
+        所有需要指定固定高度的组件（SizedBox/Container/Positioned 等）
+        统一通过此属性设置，避免各组件自定义 fixed_height 模式。
+        """
+        return self._preferred_height
+
+    @preferred_height.setter
+    def preferred_height(self, value: Optional[float]):
+        if self._preferred_height != value:
+            self._preferred_height = value
+            self.request_layout()
 
     @property
     def key(self) -> Optional["Key"]:
@@ -474,10 +537,10 @@ class Component:
 
     def get_root_window(self) -> "Window":
         """
-        获取所属的 Window 实例（父链递归查找）
+        获取所属的 Window 实例
 
-        单窗口架构下，组件通过父链找到所属 Window。
-        run() 前的构造期（尚未挂载到树中）可能返回 None。
+        单窗口架构下优先返回全局 ``_current_window`` 引用（O(1)），
+        回退到父链遍历（兼容多窗口或测试场景中组件尚未注册的情况）。
 
         Returns:
             Window 实例，如果找不到则返回 None
@@ -485,6 +548,11 @@ class Component:
         if getattr(self, "_is_window", False):
             return self
 
+        # 单窗口架构：优先使用全局引用
+        if _current_window is not None:
+            return _current_window
+
+        # 回退到父链遍历
         parent = getattr(self, "parent", None)
         while parent:
             if getattr(parent, "_is_window", False):
@@ -863,13 +931,20 @@ class Component:
                 fm.unregister(self)
 
         # 2. 清理响应式订阅（始终执行，无论是否挂载）
-        for subscription in self._reactive_subscriptions:
+        # 属性绑定清理
+        for binding in self._reactive_bindings.values():
             try:
-                subscription()
+                binding.cleanup()
             except Exception as e:
-                logger.warning("Error cleaning up reactive subscription: %s", e)
-        self._reactive_subscriptions.clear()
-        self._reactive_binding_map.clear()
+                logger.warning("Error cleaning up reactive binding: %s", e)
+        self._reactive_bindings.clear()
+        # 生命周期副作用清理
+        for cleanup in self._effect_cleanups:
+            try:
+                cleanup()
+            except Exception as e:
+                logger.warning("Error cleaning up effect: %s", e)
+        self._effect_cleanups.clear()
 
         # 3. 停止动画/定时器（始终执行）
         if hasattr(self, "_stop_animation"):
@@ -900,7 +975,7 @@ class Component:
         from ..core import create_effect
 
         cleanup = create_effect(fn)
-        self._reactive_subscriptions.append(cleanup)
+        self._effect_cleanups.append(cleanup)
         return cleanup
 
     def handle_event(self, event: Event):
