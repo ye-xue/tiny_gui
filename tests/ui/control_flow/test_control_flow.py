@@ -1,6 +1,7 @@
 """测试控制流组件支持普通值和响应式值"""
 
-from tiny_gui import Text, create_computed, create_signal
+from tiny_gui import create_computed, create_signal
+from tiny_gui.ui import Text
 from tiny_gui.ui.control_flow import ForEach, Match, Show, Visible
 
 

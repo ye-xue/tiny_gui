@@ -97,8 +97,8 @@ class TestDefaultFallbackFamilies:
     def test_contains_fallback_sans(self):
         assert "Arial" in DEFAULT_FALLBACK_FAMILIES
 
-    def test_from_main_package(self):
-        from tiny_gui import DEFAULT_FALLBACK_FAMILIES as df
+    def test_from_core(self):
+        from tiny_gui.core import DEFAULT_FALLBACK_FAMILIES as df
 
         assert df == DEFAULT_FALLBACK_FAMILIES
 

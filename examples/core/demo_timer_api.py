@@ -4,7 +4,7 @@
 展示如何使用 set_timer 和 set_interval
 """
 
-from tiny_gui import Window, Column, Text, Button, timer_manager
+from tiny_gui import Button, Column, Text, Window
 
 
 class TimerDemoComponent(Column):
@@ -32,13 +32,19 @@ class TimerDemoComponent(Column):
         """组件挂载时启动定时器"""
         print("[TimerDemo] Mounted")
 
+        window = self.get_root_window()
+        if window is None:
+            return
+
         # 一次性定时器（3秒后执行）
         print("[TimerDemo] Setting one-shot timer (3 seconds)...")
-        timer_manager.set_timer(callback=self._on_one_shot_timer, interval_ms=3000)
+        window.timer_manager.set_timer(callback=self._on_one_shot_timer, interval_ms=3000)
 
         # 重复定时器（每秒执行一次）
         print("[TimerDemo] Setting interval timer (1 second)...")
-        self.interval_timer_id = timer_manager.set_interval(callback=self._on_interval_timer, interval_ms=1000)
+        self.interval_timer_id = window.timer_manager.set_interval(
+            callback=self._on_interval_timer, interval_ms=1000
+        )
 
     def _on_one_shot_timer(self):
         """一次性定时器回调"""
@@ -56,7 +62,9 @@ class TimerDemoComponent(Column):
     def _on_cancel_click(self, event=None):
         """取消按钮点击"""
         if self.interval_timer_id:
-            timer_manager.kill_timer(self.interval_timer_id)
+            window = self.get_root_window()
+            if window is not None:
+                window.timer_manager.kill_timer(self.interval_timer_id)
             self.interval_timer_id = None
             self.interval_text.text = f"重复定时器: 已取消 (共 {self.interval_count} 次)"
             self.cancel_btn.text = "已取消"
@@ -66,7 +74,10 @@ class TimerDemoComponent(Column):
         """组件卸载时清理定时器"""
         print(f"[TimerDemo] Unmounting (interval count: {self.interval_count})")
         if self.interval_timer_id:
-            timer_manager.kill_timer(self.interval_timer_id)
+            window = self.get_root_window()
+            if window is not None:
+                window.timer_manager.kill_timer(self.interval_timer_id)
+            self.interval_timer_id = None
             print("[TimerDemo] Interval timer cancelled")
 
     def get_preferred_size(self):

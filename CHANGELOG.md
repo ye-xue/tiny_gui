@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.5.1 - 顶层导出白名单瘦身
+
+> ⚠️ **破坏性变更**：顶层 `tiny_gui` 的导出从 256 个收缩为精选白名单（27 个），其余功能请从对应子模块导入。
+
+- **顶层导出瘦身**：`src/tiny_gui/__init__.py` 不再聚合各子模块的全部 `__all__`，改为显式白名单
+  - 保留：响应式 API（`create_signal`/`create_computed`/`create_effect`）、后台任务（`run_in_background`/`BackgroundTask`/`TaskPriority`）、路由（`Router`/`RouterView`）及常用组件（`Window`/`Component`/`Column`/`Row`/`Container`/`Stack`/`Center`/`Padding`/`SizedBox`/`Expanded`/`ListView`/`Text`/`Button`/`Input`/`Checkbox`/`Dialog`/`Message`/`Show`/`ForEach`）
+  - 迁移：完整组件与枚举 → `tiny_gui.ui`；主题令牌 → `tiny_gui.theme`；事件/动画/Overlay/定时器等核心功能 → `tiny_gui.core`；平台抽象 → `tiny_gui.platform`
+- **修复 demo_timer_api.py**：顶层不提供 `timer_manager` 全局单例，示例改为通过 `window.timer_manager` 访问
+- **修复 demo_lifecycle.py / demo_virtual_table.py / 相关测试**：非白名单名字改用子模块导入
+- **README 补充「导入约定」小节**：明确各导入入口与白名单规则；生命周期示例改用 `window.timer_manager`
+
 ## v0.4.2 - 颜色系统统一与规范补全
 
 - **Color 类统一**：颜色转换逻辑统一到 `platform/rendering.Color`，`DesignTokens` 只定义颜色值不负责转换

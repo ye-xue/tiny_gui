@@ -1,6 +1,8 @@
 """测试 Disabled 禁用包装组件"""
 
-from tiny_gui import Button, Column, Disabled, Text, create_signal
+from tiny_gui import create_signal
+from tiny_gui.ui import Button, Column, Text
+from tiny_gui.ui.control_flow import Disabled
 from tiny_gui.ui.core import BoxConstraints
 
 

@@ -6,9 +6,9 @@
 2. 响应式系统与生命周期的自动集成（create_effect 自动清理）
 """
 
-from tiny_gui import DesignTokens
-from tiny_gui.ui import Window, Column, Row, SizedBox, Text, Button, Show
-from tiny_gui.core import create_signal, create_computed
+from tiny_gui.core import create_computed, create_signal
+from tiny_gui.theme import DesignTokens
+from tiny_gui.ui import Button, Column, Row, Show, SizedBox, Text, Window
 
 
 class TimerComponent(Text):
@@ -24,7 +24,7 @@ class TimerComponent(Text):
         self._timer_id = None
 
     def on_mount(self):
-        print(f"[TimerComponent] Mounted - 启动定时器")
+        print("[TimerComponent] Mounted - 启动定时器")
 
         window = self.get_root_window()
         if window is None:
@@ -63,7 +63,7 @@ class ConnectionComponent(Text):
         self.data_loaded = False
 
     def before_mount(self):
-        print(f"[ConnectionComponent] Before Mount - 预加载数据...")
+        print("[ConnectionComponent] Before Mount - 预加载数据...")
 
         import threading
 
@@ -72,13 +72,13 @@ class ConnectionComponent(Text):
 
             time.sleep(0.5)
             self.data_loaded = True
-            print(f"[ConnectionComponent] 数据预加载完成！")
+            print("[ConnectionComponent] 数据预加载完成！")
 
         thread = threading.Thread(target=preload, daemon=True)
         thread.start()
 
     def on_mount(self):
-        print(f"[ConnectionComponent] Mounted - 建立连接...")
+        print("[ConnectionComponent] Mounted - 建立连接...")
 
         import threading
 
@@ -93,17 +93,17 @@ class ConnectionComponent(Text):
             self.text = "Status: Connected ✓"
             self.type = "success"
             self.request_repaint()
-            print(f"[ConnectionComponent] 连接成功！")
+            print("[ConnectionComponent] 连接成功！")
 
         thread = threading.Thread(target=connect, daemon=True)
         thread.start()
 
     def on_unmount(self):
-        print(f"[ConnectionComponent] Unmounted - 断开连接")
+        print("[ConnectionComponent] Unmounted - 断开连接")
 
         if self.connected:
             self.connected = False
-            print(f"[ConnectionComponent] 连接已断开")
+            print("[ConnectionComponent] 连接已断开")
 
 
 class EffectCounterComponent(Column):
@@ -144,7 +144,7 @@ class EffectCounterComponent(Column):
         return (self.width, self.height)
 
     def render(self, context):
-        from tiny_gui.core import Rect, Color
+        from tiny_gui.core import Color, Rect
 
         bg_color = Color.from_hex(DesignTokens.colors.bg_page)
         border_color = Color.from_hex(DesignTokens.colors.border_base)

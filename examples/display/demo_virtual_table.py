@@ -23,27 +23,24 @@ VirtualTable 虚拟滚动表格 VTable 风格完整演示
 """
 
 from tiny_gui import (
-    Window,
-    Column,
-    Row,
-    Text,
-    SizedBox,
-    Container,
-    Divider,
     Button,
-    VirtualTable,
+    Column,
     ListView,
+    Row,
+    SizedBox,
+    Text,
+    Window,
     create_signal,
 )
+from tiny_gui.core import Color
+from tiny_gui.ui import Container, Divider, VirtualTable
 from tiny_gui.ui.display.virtual_table import TableColumn
 from tiny_gui.ui.enums import (
-    TableColumnAlign,
     TableCellType,
-    TableWidthMode,
-    TableSelectMode,
+    TableColumnAlign,
     TableColumnWidthMode,
+    TableSelectMode,
 )
-from tiny_gui.core import Color
 
 
 def create_demo_window():

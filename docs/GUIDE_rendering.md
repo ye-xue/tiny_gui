@@ -681,7 +681,7 @@ Loading 组件已经内置了刷新率自适应功能，会自动根据显示器
 
 **使用示例：**
 ```python
-from tiny_gui import Loading
+from tiny_gui.ui import Loading
 
 # Loading 组件会自动检测刷新率并调整动画
 loading = Loading(

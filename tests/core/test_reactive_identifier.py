@@ -3,7 +3,8 @@
 验证 Signal 和 Computed getter 是否有正确的标识
 """
 
-from tiny_gui import create_computed, create_signal, get_reactive_type, is_reactive
+from tiny_gui import create_computed, create_signal
+from tiny_gui.core import get_reactive_type, is_reactive
 
 
 def test_signal_identifier():

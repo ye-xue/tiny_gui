@@ -17,20 +17,74 @@
 
 不使用第三方库，直接调用Windows API
 支持响应式更新、自动布局、Flutter风格布局
+
+导入约定:
+- 顶层 tiny_gui 只导出精选 API（响应式/后台任务/路由 + 常用组件）
+- 完整组件与枚举: from tiny_gui.ui import ...
+- 主题令牌: from tiny_gui.theme import ...
+- 功能/内部 API: from tiny_gui.core import ...
 """
 
-# 顶层公开 API 通过聚合各子模块的 __all__ 自动生成。
-# 新增组件时只需在对应子模块的 __init__.py 中导出，顶层无需修改。
-from .core import *
-from .platform import *
-from .theme import *
-from .ui import *
-
-from .core import __all__ as _core_all
-from .platform import __all__ as _platform_all
-from .theme import __all__ as _theme_all
-from .ui import __all__ as _ui_all
-
-__all__ = sorted(
-    set(_core_all) | set(_platform_all) | set(_theme_all) | set(_ui_all)
+from .core import BackgroundTask, Router, TaskPriority, create_computed, create_effect, create_signal, run_in_background
+from .ui import (
+    Button,
+    Center,
+    Checkbox,
+    Column,
+    Component,
+    Container,
+    Dialog,
+    Expanded,
+    ForEach,
+    Input,
+    ListView,
+    Message,
+    Padding,
+    RouterView,
+    Row,
+    Show,
+    SizedBox,
+    Stack,
+    Text,
+    Window,
 )
+
+__all__ = [
+    # 响应式系统
+    "create_signal",
+    "create_computed",
+    "create_effect",
+    # 后台任务
+    "run_in_background",
+    "BackgroundTask",
+    "TaskPriority",
+    # 路由系统
+    "Router",
+    # 核心组件
+    "Window",
+    "Component",
+    # 布局组件
+    "Column",
+    "Row",
+    "Container",
+    "Stack",
+    "Center",
+    "Padding",
+    "SizedBox",
+    "Expanded",
+    "ListView",
+    # 展示组件
+    "Text",
+    "Button",
+    # 表单组件
+    "Input",
+    "Checkbox",
+    # 反馈组件
+    "Dialog",
+    "Message",
+    # 控制流组件
+    "Show",
+    "ForEach",
+    # 路由视图
+    "RouterView",
+]

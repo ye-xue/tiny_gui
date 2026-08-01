@@ -3,7 +3,8 @@
 验证 batch 批量更新、untrack 取消追踪、循环依赖检测、异常回滚等
 """
 
-from tiny_gui import create_computed, create_effect, create_signal, is_reactive
+from tiny_gui import create_computed, create_effect, create_signal
+from tiny_gui.core import is_reactive
 from tiny_gui.core.reactive import batch, untrack
 
 # ============================================================

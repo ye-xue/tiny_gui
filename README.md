@@ -1,7 +1,7 @@
 # Tiny GUI
 
 > 基于 Element Plus 风格的现代化 Python GUI 框架  
-> **版本：** 0.4.2 | **更新日期：** 2026-06-14
+> **版本：** 0.5.1 | **更新日期：** 2026-08-01
 
 > ⚠️ **平台支持：** 当前仅支持 **Windows 7+**（使用 Direct2D 硬件加速渲染）。平台抽象层（`ISystem` / `IWindow` / `IRenderer`）已就绪，但暂无 macOS / Linux 后端实现。详见 [平台支持现状](#-平台支持现状)。
 
@@ -131,6 +131,20 @@ window = Window(
 
 window.run()
 ```
+
+### 导入约定
+
+顶层 `tiny_gui` **只导出精选 API**（响应式 / 后台任务 / 路由 + 常用组件），其余功能请从对应子模块导入：
+
+| 入口 | 内容 | 示例 |
+|------|------|------|
+| `from tiny_gui import ...` | 精选 API：`create_signal` / `create_computed` / `create_effect`、`run_in_background` / `BackgroundTask` / `TaskPriority`、`Router`，以及常用组件（`Window` / `Component` / `Column` / `Row` / `Container` / `Stack` / `Center` / `Padding` / `SizedBox` / `Expanded` / `ListView` / `Text` / `Button` / `Input` / `Checkbox` / `Dialog` / `Message` / `Show` / `ForEach` / `RouterView`） | `from tiny_gui import create_signal` |
+| `from tiny_gui.ui import ...` | **完整组件库与枚举**（Tag、Badge、Slider、Select、Tabs、Table、Tree 等全部组件） | `from tiny_gui.ui import Select, ComponentSize` |
+| `from tiny_gui.core import ...` | 核心功能（事件、动画、Overlay、定时器、焦点管理等） | `from tiny_gui.core import Router, OverlayStack` |
+| `from tiny_gui.theme import ...` | 主题令牌与主题管理 | `from tiny_gui.theme import DesignTokens` |
+| `from tiny_gui.platform import ...` | 平台抽象接口（`ISystem` / `IWindow` / `IRenderer`） | `from tiny_gui.platform import ISystem` |
+
+> 💡 组件内部的定时器/动画资源统一通过所属窗口访问：`window.timer_manager.set_timer(...)`，顶层不提供全局单例。
 
 ---
 
@@ -456,7 +470,6 @@ Tiny GUI 提供三阶段生命周期管理：
 
 ```python
 from tiny_gui.ui import Window, Column, Text
-from tiny_gui.core import timer_manager
 
 class TimerComponent(Text):
     def __init__(self, **kwargs):
@@ -470,24 +483,24 @@ class TimerComponent(Text):
     
     def on_mount(self):
         """挂载后：启动定时器/建立连接"""
+        window = self.get_root_window()
+        if window is None:
+            return
+
         def on_tick():
             self.counter += 1
             self.text = f"Timer: {self.counter}"
             self.request_repaint()
         
-        self._timer_id = timer_manager.set_timer(on_tick, 1000)
+        self._timer_id = window.timer_manager.set_timer(on_tick, 1000)
     
     def on_unmount(self):
         """卸载前：清理资源"""
         if self._timer_id:
-            timer_manager.kill_timer(self._timer_id)
+            window = self.get_root_window()
+            if window is not None:
+                window.timer_manager.kill_timer(self._timer_id)
             self._timer_id = None
-
-window = Window(
-    title="生命周期示例",
-    child=TimerComponent()
-)
-window.run()  # 自动调用 mount/cleanup
 ```
 
 **生命周期顺序：**
