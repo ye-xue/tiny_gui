@@ -152,7 +152,9 @@ class _FlexContainer(Component):
     # ---- layout ----
 
     def layout(self, constraints: BoxConstraints) -> Tuple[int, int]:
-        if not self._children:
+        # 忽略隐藏的子组件：布局与间距只针对可见元素计算
+        children = [c for c in self._children if c.visible]
+        if not children:
             self.width, self.height = constraints.constrain(0, 0)
             return (self.width, self.height)
 
@@ -163,7 +165,7 @@ class _FlexContainer(Component):
         flex_children = []
         non_flex_indices = []
         flex_indices = []
-        for i, child in enumerate(self._children):
+        for i, child in enumerate(children):
             if self._is_flexible(child):
                 flex_children.append(child)
                 flex_indices.append(i)
@@ -171,7 +173,7 @@ class _FlexContainer(Component):
                 non_flex_indices.append(i)
 
         has_flex = len(flex_children) > 0
-        child_sizes = [None] * len(self._children)
+        child_sizes = [None] * len(children)
 
         # 交叉轴可用空间（减去 padding）
         available_cross = cross_max - 2 * self.padding
@@ -183,7 +185,7 @@ class _FlexContainer(Component):
 
         # ---- Phase 1: 布局非 flex 子组件 ----
         for i in non_flex_indices:
-            child = self._children[i]
+            child = children[i]
             child_constraints = self._make_constraints(
                 main_min=0,
                 main_max=INF,
@@ -201,7 +203,7 @@ class _FlexContainer(Component):
             max_child_cross = max(max_child_cross, child_cross)
 
         # ---- Phase 2: 布局 flex 子组件 ----
-        total_gaps = len(self._children) - 1
+        total_gaps = len(children) - 1
         total_main_with_spacing = non_flex_main + self.spacing * total_gaps + 2 * self.padding
 
         # STRETCH 时，flex 子组件的交叉轴也应收紧（填满可用空间）
@@ -242,7 +244,7 @@ class _FlexContainer(Component):
             # 无约束：flex 子组件自由布局
             flex_main = 0
             for fi in flex_indices:
-                child = self._children[fi]
+                child = children[fi]
                 child_constraints = self._make_constraints(
                     main_min=0,
                     main_max=INF,
@@ -281,9 +283,9 @@ class _FlexContainer(Component):
         tight_cross = max_child_cross
         need_phase2 = tight_cross < available_cross
         if need_phase2:
-            for i in range(len(self._children)):
-                if child_sizes[i] is not None and not self._is_flexible(self._children[i]):
-                    child = self._children[i]
+            for i in range(len(children)):
+                if child_sizes[i] is not None and not self._is_flexible(children[i]):
+                    child = children[i]
                     cross_min = tight_cross if self._cross_axis_align == CrossAxisAlignment.STRETCH else 0
                     child_constraints = self._make_constraints(
                         main_min=0,
@@ -325,12 +327,12 @@ class _FlexContainer(Component):
         elif is_space_align:
             if available_space > 0:
                 if main_align == MainAxisAlignment.SPACE_BETWEEN:
-                    gap = available_space / (len(self._children) - 1) if len(self._children) > 1 else 0
+                    gap = available_space / (len(children) - 1) if len(children) > 1 else 0
                 elif main_align == MainAxisAlignment.SPACE_AROUND:
-                    gap = available_space / len(self._children)
+                    gap = available_space / len(children)
                     current_main = self.padding + gap / 2
                 else:  # SPACE_EVENLY
-                    gap = available_space / (len(self._children) + 1)
+                    gap = available_space / (len(children) + 1)
                     current_main = self.padding + gap
 
         # 计算可用交叉轴空间（考虑约束收紧）
@@ -341,7 +343,7 @@ class _FlexContainer(Component):
         avail_cross = constrained_cross - 2 * self.padding
 
         cross_align = self._cross_axis_align
-        for i, child in enumerate(self._children):
+        for i, child in enumerate(children):
             child_main, child_cross = child_sizes[i]
 
             # 交叉轴位置与尺寸（基于实际可用空间，而非 max_child_cross）
@@ -358,7 +360,7 @@ class _FlexContainer(Component):
             self._set_child_bounds(child, current_main, child_cross_pos, child_main, child_cross)
 
             # 推进主轴位置
-            if i < len(self._children) - 1:
+            if i < len(children) - 1:
                 extra = gap if (is_space_align and available_space > 0) else self.spacing
             else:
                 extra = 0

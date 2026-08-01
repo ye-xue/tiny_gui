@@ -26,12 +26,13 @@ class Center(Component):
             self.add_child(child)
 
     def get_preferred_size(self) -> Tuple[int, int]:
-        if self._children:
+        if self._children and self._children[0].visible:
             return self._children[0].get_preferred_size()
         return (0, 0)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[int, int]:
-        if not self._children:
+        if not self._children or not self._children[0].visible:
+            # 子组件隐藏时收缩为 0 尺寸
             result = constraints.constrain(0, 0)
             return result
 

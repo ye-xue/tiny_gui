@@ -397,3 +397,36 @@ class TestHorizontalScrollDeepPositionSync:
         root.update_absolute_position(force=True)
         assert box1.x == -50  # 正确：col.x(-50) + box1.offset(0)
         assert box2.x == -50  # 正确：col.x(-50) + box2.offset(0)
+
+
+class TestListViewHiddenChildren:
+    """ListView 忽略隐藏子组件：不占滚动内容高度、不计入间距"""
+
+    def test_hidden_child_does_not_occupy_space(self):
+        c1 = _FixedChild(100, 50)
+        hidden = _FixedChild(100, 50)
+        c2 = _FixedChild(100, 50)
+        hidden.visible = False
+        lv = ListView(children=[c1, hidden, c2], spacing=10, padding=0, scrollbar_mode="never")
+        lv.layout(BoxConstraints(0, 300, 0, 500))
+        assert c2.offset_y == 50 + 10
+        assert lv._content_size == 50 + 10 + 50
+
+    def test_all_hidden_collapses_to_padding(self):
+        hidden1 = _FixedChild(100, 50)
+        hidden2 = _FixedChild(100, 50)
+        hidden1.visible = False
+        hidden2.visible = False
+        lv = ListView(children=[hidden1, hidden2], spacing=10, padding=10, scrollbar_mode="never")
+        lv.layout(BoxConstraints(0, 300, 0, 500))
+        assert lv._content_size == 20
+
+    def test_preferred_size_ignores_hidden(self):
+        c1 = _FixedChild(100, 50)
+        hidden = _FixedChild(100, 200)
+        c2 = _FixedChild(100, 50)
+        hidden.visible = False
+        lv = ListView(children=[c1, hidden, c2], spacing=10, padding=0, scrollbar_mode="never")
+        pw, ph = lv.get_preferred_size()
+        assert pw == 100
+        assert ph == 50 + 10 + 50

@@ -431,3 +431,25 @@ class TestContainerAlignmentPositionSync:
         # Column(100,80) + box2(0,60) = (100,140)
         assert box2.x == 100
         assert box2.y == 140
+
+
+class TestContainerHiddenChild:
+    """Container 子组件隐藏时收缩为无子组件状态"""
+
+    def test_hidden_child_same_as_no_child(self):
+        child = _FixedChild(100, 50)
+        hidden = _FixedChild(100, 50)
+        hidden.visible = False
+        c_empty = Container(width=60, height=40)
+        c_hidden = Container(width=60, height=40, child=hidden)
+        w1, h1 = c_empty.layout(BoxConstraints(0, 500, 0, 500))
+        w2, h2 = c_hidden.layout(BoxConstraints(0, 500, 0, 500))
+        assert (w2, h2) == (w1, h1) == (60, 40)
+
+    def test_hidden_child_keeps_preferred_size(self):
+        hidden = _FixedChild(100, 50)
+        hidden.visible = False
+        c = Container(width=60, height=40, child=hidden)
+        pw, ph = c.get_preferred_size()
+        assert pw == 60
+        assert ph == 40

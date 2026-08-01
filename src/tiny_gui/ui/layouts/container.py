@@ -207,7 +207,7 @@ class Container(Component):
         return constraints.enforce(self._extra_constraints)
 
     def get_preferred_size(self) -> Tuple[int, int]:
-        if not self._children:
+        if not self._children or not self._children[0].visible:
             width = self.preferred_width or 0
             height = self.preferred_height or 0
             return (
@@ -234,7 +234,8 @@ class Container(Component):
         # 应用额外约束
         constraints = self._apply_extra_constraints(constraints)
 
-        if not self._children:
+        if not self._children or not self._children[0].visible:
+            # 子组件隐藏时视为空容器：保留自身 preferred/margin/padding 尺寸
             width = self.preferred_width if self.preferred_width is not None else constraints.max_width
             height = self.preferred_height if self.preferred_height is not None else constraints.max_height
             if width == float("inf"):

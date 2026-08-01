@@ -1,4 +1,4 @@
-from tiny_gui.ui import BoxConstraints, ForEach, Match, Show, Text, Visible
+from tiny_gui.ui import BoxConstraints, Column, ForEach, MainAxisSize, Match, Show, Text, Visible
 
 
 class TestShow:
@@ -35,6 +35,45 @@ class TestShow:
         w, h = s.layout(constraints)
         assert w >= 0
         assert h >= 0
+
+    def test_invisible_when_false(self):
+        child = Text(text="隐藏内容")
+        s = Show(when=False, child=child)
+        s.mount()
+        assert s.visible is False
+
+    def test_visible_when_true(self):
+        child = Text(text="显示内容")
+        s = Show(when=True, child=child)
+        s.mount()
+        assert s.visible is True
+
+    def test_toggle_restores_visibility(self):
+        child = Text(text="内容")
+        s = Show(when=False, child=child)
+        s.mount()
+        assert s.visible is False
+        s.when = True
+        assert s.visible is True
+        assert len(s.virtual_children) > 0
+        s.when = False
+        assert s.visible is False
+        assert len(s.virtual_children) == 0
+
+    def test_switching_shows_keep_position(self):
+        # 模拟动态内容切换 demo：隐藏的 Show 不占位，切换后内容位置一致
+        show_a = Show(when=True, child=Text(text="内容 A"))
+        show_b = Show(when=False, child=Text(text="内容 B"))
+        col = Column(children=[show_a, show_b], spacing=10, main_axis_size=MainAxisSize.MIN)
+        show_a.mount()
+        show_b.mount()
+        col.layout(BoxConstraints(0, 500, 0, 500))
+        y_a = show_a.virtual_children[0].offset_y
+        show_a.when = False
+        show_b.when = True
+        col.layout(BoxConstraints(0, 500, 0, 500))
+        y_b = show_b.virtual_children[0].offset_y
+        assert y_a == y_b
 
 
 class TestVisible:

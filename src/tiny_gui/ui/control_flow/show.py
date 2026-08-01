@@ -77,10 +77,14 @@ class Show(Component):
         self.when = when
 
     def _sync_visibility(self, should_show):
-        if should_show and not self._current_children:
-            self._create_children()
-        elif not should_show and self._current_children:
-            self._destroy_children()
+        if should_show:
+            if not self._current_children:
+                self._create_children()
+            self.visible = True
+        else:
+            if self._current_children:
+                self._destroy_children()
+            self.visible = False
 
     def _create_children(self):
         for template in self.children_template:

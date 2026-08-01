@@ -514,3 +514,49 @@ class TestWrapPositionSync:
         # box2 offset (0, 60) → (0, 90)
         assert box2.x == 0
         assert box2.y == 90
+
+
+class TestWrapHiddenChildren:
+    """Wrap 忽略隐藏子组件：不参与分行与 spacing"""
+
+    def test_hidden_child_not_in_row(self):
+        c1 = _FixedChild(100, 50)
+        hidden = _FixedChild(100, 50)
+        c2 = _FixedChild(100, 50)
+        hidden.visible = False
+        wrap = Wrap(children=[c1, hidden, c2], spacing=10, run_spacing=10)
+        w, h = wrap.layout(BoxConstraints(0, 500, 0, 500))
+        assert w == 100 + 10 + 100
+        assert h == 50
+        assert c2.offset_x == 110
+
+    def test_hidden_child_does_not_trigger_wrap(self):
+        c1 = _FixedChild(100, 50)
+        hidden = _FixedChild(100, 50)
+        c2 = _FixedChild(100, 50)
+        hidden.visible = False
+        wrap = Wrap(children=[c1, hidden, c2], spacing=10, run_spacing=10)
+        w, h = wrap.layout(BoxConstraints(0, 150, 0, 500))
+        assert w <= 150
+        assert h == 50 + 10 + 50  # 2 行：c1 / c2
+        assert c2.offset_y == 60
+
+    def test_all_hidden_collapses_to_zero(self):
+        hidden1 = _FixedChild(100, 50)
+        hidden2 = _FixedChild(100, 50)
+        hidden1.visible = False
+        hidden2.visible = False
+        wrap = Wrap(children=[hidden1, hidden2], spacing=10)
+        w, h = wrap.layout(BoxConstraints(0, 500, 0, 500))
+        assert w == 0
+        assert h == 0
+
+    def test_preferred_size_ignores_hidden(self):
+        c1 = _FixedChild(100, 50)
+        hidden = _FixedChild(200, 100)
+        c2 = _FixedChild(100, 50)
+        hidden.visible = False
+        wrap = Wrap(children=[c1, hidden, c2], spacing=10)
+        pw, ph = wrap.get_preferred_size()
+        assert pw == 100 + 10 + 100
+        assert ph == 50

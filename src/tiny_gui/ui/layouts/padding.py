@@ -57,13 +57,14 @@ class Padding(Component):
         return self.padding_top + self.padding_bottom
 
     def get_preferred_size(self) -> Tuple[int, int]:
-        if self._children:
+        if self._children and self._children[0].visible:
             child_w, child_h = self._children[0].get_preferred_size()
             return (child_w + self.padding_horizontal, child_h + self.padding_vertical)
         return (self.padding_horizontal, self.padding_vertical)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[int, int]:
-        if not self._children:
+        if not self._children or not self._children[0].visible:
+            # 子组件隐藏时视为空容器：仅保留自身内边距
             width = max(constraints.min_width, min(self.padding_horizontal, constraints.max_width))
             height = max(constraints.min_height, min(self.padding_vertical, constraints.max_height))
             return constraints.constrain(width, height)

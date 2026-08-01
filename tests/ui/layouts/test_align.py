@@ -266,3 +266,16 @@ class TestAlignEdgeCases:
         assert h == 50
         assert child.offset_x == 0
         assert child.offset_y == 0
+
+
+class TestAlignHiddenChild:
+    """Align 子组件隐藏时收缩为 0"""
+
+    def test_hidden_child_collapses_to_zero(self):
+        hidden = _FixedChild(100, 50)
+        hidden.visible = False
+        a = Align(child=hidden, alignment=ContainerAlignment.CENTER)
+        w, h = a.layout(BoxConstraints(0, 500, 0, 500))
+        assert w == 0
+        assert h == 0
+        assert a.get_preferred_size() == (0, 0)

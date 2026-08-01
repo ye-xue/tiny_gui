@@ -215,13 +215,15 @@ class ListView(Component):
         self.request_layout()
 
     def get_preferred_size(self) -> Tuple[int, int]:
-        if not self._children:
+        # 忽略隐藏的子组件：只对可见元素计算尺寸
+        children = [c for c in self._children if c.visible]
+        if not children:
             return (0, 0)
 
         if self._scroll_direction == ScrollDirection.VERTICAL:
             max_width = 0
             total_height = 0
-            for child in self._children:
+            for child in children:
                 if child == self.scrollbar:
                     continue
                 w, h = child.get_preferred_size()
@@ -232,7 +234,7 @@ class ListView(Component):
         else:
             max_height = 0
             total_width = 0
-            for child in self._children:
+            for child in children:
                 if child == self.scrollbar:
                     continue
                 w, h = child.get_preferred_size()
@@ -255,6 +257,7 @@ class ListView(Component):
     def _layout_vertical(self, constraints: BoxConstraints) -> Tuple[int, int]:
         current_y = self._padding
         max_child_width = 0
+        visible_count = 0
 
         scrollbar_width = 0
         if self.scrollbar:
@@ -264,6 +267,9 @@ class ListView(Component):
 
         for child in self._children:
             if child == self.scrollbar:
+                continue
+            # 忽略隐藏的子组件：不占位、不计入间距
+            if not child.visible:
                 continue
 
             child_constraints = BoxConstraints(
@@ -281,8 +287,12 @@ class ListView(Component):
 
             max_child_width = max(max_child_width, child_width)
             current_y += child_height + self._spacing
+            visible_count += 1
 
-        total_height = current_y - self._spacing + self._padding
+        if visible_count > 0:
+            total_height = current_y - self._spacing + self._padding
+        else:
+            total_height = 2 * self._padding
 
         self._content_size = total_height
         if constraints.max_height != float("inf"):
@@ -317,6 +327,7 @@ class ListView(Component):
     def _layout_horizontal(self, constraints: BoxConstraints) -> Tuple[int, int]:
         current_x = self._padding
         max_child_height = 0
+        visible_count = 0
 
         scrollbar_reserve_height = 0
         if self.scrollbar:
@@ -324,6 +335,9 @@ class ListView(Component):
 
         for child in self._children:
             if child == self.scrollbar:
+                continue
+            # 忽略隐藏的子组件：不占位、不计入间距
+            if not child.visible:
                 continue
 
             child_constraints = BoxConstraints(
@@ -344,8 +358,12 @@ class ListView(Component):
 
             max_child_height = max(max_child_height, child_height)
             current_x += child_width + self._spacing
+            visible_count += 1
 
-        total_width = current_x - self._spacing + self._padding
+        if visible_count > 0:
+            total_width = current_x - self._spacing + self._padding
+        else:
+            total_width = 2 * self._padding
         total_height = max_child_height + 2 * self._padding
 
         self._content_size = total_width

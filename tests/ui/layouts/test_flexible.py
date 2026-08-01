@@ -541,3 +541,23 @@ class TestFlexibleSpacing:
 
         f1_child = f1.children[0]
         assert h == 10 * 2 + 30 + 10 + f1_child.height
+
+
+class TestFlexibleHiddenChild:
+    """Flexible/Expanded 内部子组件隐藏：有界约束保留分配空间，无界约束收缩为 0"""
+
+    def test_expanded_keeps_allocated_space(self):
+        child = _FixedChild(50, 50)
+        child.visible = False
+        hidden = Expanded(child=child)
+        w, h = hidden.layout(BoxConstraints(0, 270, 0, 100))
+        assert w == 270  # 有界约束：保留父容器分配的空间（Expanded 占位不随内容变化）
+        assert h == 100
+
+    def test_flexible_collapses_when_unbounded(self):
+        child = _FixedChild(50, 50)
+        child.visible = False
+        hidden = Flexible(child=child)
+        w, h = hidden.layout(BoxConstraints(0, float("inf"), 0, float("inf")))
+        assert w == 0  # 无界约束：收缩为 0
+        assert h == 0

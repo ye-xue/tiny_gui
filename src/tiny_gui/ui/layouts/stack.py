@@ -195,7 +195,7 @@ class Stack(Component):
         max_w = 0
         max_h = 0
         for child in self._children:
-            if isinstance(child, Positioned):
+            if isinstance(child, Positioned) or not child.visible:
                 continue
             w, h = child.get_preferred_size()
             max_w = max(max_w, w)
@@ -204,8 +204,10 @@ class Stack(Component):
         return (max_w or 100, max_h or 100)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[int, int]:
-        if not self._children:
+        # 忽略隐藏的子组件：只对可见元素计算尺寸与位置
+        if not any(c.visible for c in self._children):
             result = constraints.constrain(0, 0)
+            self.width, self.height = result
             return result
 
         non_positioned_sizes = []
@@ -228,7 +230,7 @@ class Stack(Component):
             )
 
         for child in self._children:
-            if isinstance(child, Positioned):
+            if isinstance(child, Positioned) or not child.visible:
                 continue
             child_w, child_h = child.layout(non_positioned_constraints)
             non_positioned_sizes.append((child, child_w, child_h))
@@ -246,7 +248,7 @@ class Stack(Component):
             stack_height = max(stack_height, constraints.max_height)
 
         for child in self._children:
-            if not isinstance(child, Positioned):
+            if not isinstance(child, Positioned) or not child.visible:
                 continue
             child_constraints = BoxConstraints(
                 min_width=0,

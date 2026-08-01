@@ -155,7 +155,7 @@ class Align(Component):
         self.request_layout()
 
     def get_preferred_size(self) -> Tuple[int, int]:
-        if not self._children:
+        if not self._children or not self._children[0].visible:
             return (0, 0)
 
         child_w, child_h = self._children[0].get_preferred_size()
@@ -166,7 +166,8 @@ class Align(Component):
         return (int(w), int(h))
 
     def layout(self, constraints: BoxConstraints) -> Tuple[int, int]:
-        if not self._children:
+        if not self._children or not self._children[0].visible:
+            # 子组件隐藏时收缩为 0 尺寸
             self.width, self.height = constraints.constrain(0, 0)
             return (self.width, self.height)
 

@@ -54,7 +54,7 @@ class Flexible(Component):
         self._fit = self.convert_enum(value, FlexFit)
 
     def get_preferred_size(self) -> Tuple[int, int]:
-        if self._children:
+        if self._children and self._children[0].visible:
             return self._children[0].get_preferred_size()
         return (0, 0)
 
@@ -64,6 +64,15 @@ class Flexible(Component):
             return result
 
         child = self._children[0]
+
+        if not child.visible:
+            # 子组件隐藏：有界约束下保留父容器分配的空间（Flutter Expanded 占位不随内容变化），
+            # 无界约束下收缩为 0
+            width = constraints.max_width if constraints.max_width != float("inf") else 0
+            height = constraints.max_height if constraints.max_height != float("inf") else 0
+            result = constraints.constrain(width, height)
+            self.width, self.height = result
+            return result
 
         # fit=FILL 时，主轴保持 tight（已由 Row/Column 传入），交叉轴保持宽松
         # Row 传入的约束：width=alloc_main (tight), height=0..available (loose)

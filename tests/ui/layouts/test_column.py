@@ -753,3 +753,37 @@ class TestColumnSpacingPositionSync:
         root_column.update_absolute_position(force=True)
         assert box1.y == 60  # 正确：inner_column.y(60) + box1 偏移 0
         assert box2.y == 120  # 正确：inner_column.y(60) + box2 偏移 60
+
+
+class TestColumnHiddenChildren:
+    """Column 忽略隐藏子组件：spacing 只按可见元素计算"""
+
+    def test_hidden_middle_child_does_not_occupy_space(self):
+        c1 = _FixedChild(50, 30, "c1")
+        hidden = _FixedChild(50, 50, "hidden")
+        c2 = _FixedChild(50, 30, "c2")
+        hidden.visible = False
+        col = Column(children=[c1, hidden, c2], spacing=10, padding=0, main_axis_size=MainAxisSize.MIN)
+        w, h = col.layout(BoxConstraints(0, 500, 0, 500))
+        assert h == 30 + 10 + 30
+        assert c2.offset_y == 30 + 10
+
+    def test_all_hidden_collapses_to_zero(self):
+        hidden1 = _FixedChild(50, 30)
+        hidden2 = _FixedChild(50, 30)
+        hidden1.visible = False
+        hidden2.visible = False
+        col = Column(children=[hidden1, hidden2], spacing=10)
+        w, h = col.layout(BoxConstraints(0, 500, 0, 500))
+        assert w == 0
+        assert h == 0
+
+    def test_preferred_size_ignores_hidden(self):
+        c1 = _FixedChild(100, 30)
+        hidden = _FixedChild(200, 50)
+        c2 = _FixedChild(50, 40)
+        hidden.visible = False
+        col = Column(children=[c1, hidden, c2], spacing=10, padding=5)
+        pw, ph = col.get_preferred_size()
+        assert pw == 100 + 10
+        assert ph == 30 + 10 + 40 + 10

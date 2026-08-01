@@ -19,13 +19,14 @@ class Column(_FlexContainer):
     _default_cross_axis_align = CrossAxisAlignment.CENTER
 
     def get_preferred_size(self) -> Tuple[int, int]:
-        if not self._children:
+        children = [c for c in self._children if c.visible]
+        if not children:
             return (0, 0)
 
         max_width = 0
         total_height = 0
 
-        for child in self._children:
+        for child in children:
             w, h = child.get_preferred_size()
             max_width = max(max_width, w)
             total_height += h + self.spacing

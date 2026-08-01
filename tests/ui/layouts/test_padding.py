@@ -121,3 +121,16 @@ class TestPadding:
         w, h = p.layout(constraints)
         assert h <= 200
         assert child.height <= 200 - 40
+
+
+class TestPaddingHiddenChild:
+    """Padding 子组件隐藏时仅保留自身内边距"""
+
+    def test_hidden_child_keeps_padding(self):
+        hidden = _FixedChild(100, 50)
+        hidden.visible = False
+        p = Padding(padding=20, child=hidden)
+        w, h = p.layout(BoxConstraints(0, 500, 0, 500))
+        assert w == 40
+        assert h == 40
+        assert p.get_preferred_size() == (40, 40)

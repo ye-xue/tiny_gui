@@ -140,16 +140,18 @@ class GridView(Component):
         return self._columns
 
     def get_preferred_size(self) -> Tuple[int, int]:
-        if not self._children:
+        # 忽略隐藏的子组件：只对可见元素计算尺寸
+        children = [c for c in self._children if c.visible]
+        if not children:
             return (0, 0)
 
         cols = self._columns
-        n = len(self._children)
+        n = len(children)
         rows = (n + cols - 1) // cols
 
         max_cell_w = 0
         max_cell_h = 0
-        for child in self._children:
+        for child in children:
             w, h = child.get_preferred_size()
             max_cell_w = max(max_cell_w, w)
             max_cell_h = max(max_cell_h, h)
@@ -159,7 +161,9 @@ class GridView(Component):
         return (total_w, total_h)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[int, int]:
-        if not self._children:
+        # 忽略隐藏的子组件：隐藏项移出网格流，后续项紧凑重排
+        children = [c for c in self._children if c.visible]
+        if not children:
             self.width, self.height = constraints.constrain(0, 0)
             return (self.width, self.height)
 
@@ -176,7 +180,7 @@ class GridView(Component):
         cell_constraints = BoxConstraints(min_width=0, max_width=cell_width, min_height=0, max_height=float("inf"))
 
         row_heights = []
-        n = len(self._children)
+        n = len(children)
         rows = (n + columns - 1) // columns
 
         for row_idx in range(rows):
@@ -184,7 +188,7 @@ class GridView(Component):
             for col_idx in range(columns):
                 child_idx = row_idx * columns + col_idx
                 if child_idx < n:
-                    child = self._children[child_idx]
+                    child = children[child_idx]
                     _, child_h = child.layout(cell_constraints)
                     if child_h == float("inf"):
                         child_h = 50
@@ -202,7 +206,7 @@ class GridView(Component):
             for col_idx in range(columns):
                 child_idx = row_idx * columns + col_idx
                 if child_idx < n:
-                    child = self._children[child_idx]
+                    child = children[child_idx]
                     child_h = row_heights[row_idx]
 
                     actual_child_w, actual_child_h = child.width, child.height

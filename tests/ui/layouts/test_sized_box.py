@@ -201,3 +201,23 @@ class TestSizedBoxConstraints:
         w, h = box.layout(BoxConstraints(200, 500, 100, 500))
         assert w >= 200
         assert h >= 100
+
+
+class TestSizedBoxHiddenChild:
+    """SizedBox 子组件隐藏时保留固定尺寸，未设定维度收缩为 0"""
+
+    def test_hidden_child_keeps_fixed_size(self):
+        hidden = _FixedChild(50, 30)
+        hidden.visible = False
+        box = SizedBox(width=200, height=100, child=hidden)
+        w, h = box.layout(BoxConstraints(0, 500, 0, 500))
+        assert w == 200
+        assert h == 100
+
+    def test_hidden_child_unset_dimension_collapses(self):
+        hidden = _FixedChild(50, 30)
+        hidden.visible = False
+        box = SizedBox(width=200, child=hidden)
+        w, h = box.layout(BoxConstraints(0, 500, 0, 500))
+        assert w == 200
+        assert h == 0

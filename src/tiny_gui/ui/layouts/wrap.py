@@ -115,13 +115,14 @@ class Wrap(Component):
         return isinstance(child, Flexible)
 
     def get_preferred_size(self) -> Tuple[int, int]:
-        if not self._children:
+        children = [c for c in self._children if c.visible]
+        if not children:
             return (0, 0)
 
         is_horizontal = self._direction == WrapDirection.HORIZONTAL
         total_main = 0
         max_cross = 0
-        for child in self._children:
+        for child in children:
             w, h = child.get_preferred_size()
             main, cross = (w, h) if is_horizontal else (h, w)
             total_main += main + self.spacing
@@ -133,39 +134,41 @@ class Wrap(Component):
             return (max_cross, total_main)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[int, int]:
-        if not self._children:
+        # 忽略隐藏的子组件：布局与间距只针对可见元素计算
+        children = [c for c in self._children if c.visible]
+        if not children:
             self.width, self.height = constraints.constrain(0, 0)
             return (self.width, self.height)
 
         is_horizontal = self._direction == WrapDirection.HORIZONTAL
 
         if is_horizontal:
-            return self._layout_horizontal(constraints)
+            return self._layout_horizontal(constraints, children)
         else:
-            return self._layout_vertical(constraints)
+            return self._layout_vertical(constraints, children)
 
     # ============================================================
     # 水平方向布局（从左到右，超出宽度换行）
     # ============================================================
 
-    def _layout_horizontal(self, constraints: BoxConstraints) -> Tuple[int, int]:
+    def _layout_horizontal(self, constraints: BoxConstraints, children) -> Tuple[int, int]:
         available_width = constraints.max_width
         if available_width == INF:
             available_width = 10000
 
         # Phase 1: 测量非 flex 子组件，收集 flex 子组件
-        child_sizes = [None] * len(self._children)
+        child_sizes = [None] * len(children)
         flex_indices = []
         non_flex_indices = []
 
-        for i, child in enumerate(self._children):
+        for i, child in enumerate(children):
             if self._is_flexible(child):
                 flex_indices.append(i)
             else:
                 non_flex_indices.append(i)
 
         for i in non_flex_indices:
-            child = self._children[i]
+            child = children[i]
             child_constraints = BoxConstraints(
                 min_width=0,
                 max_width=available_width,
@@ -181,7 +184,7 @@ class Wrap(Component):
 
         # 测量 flex 子组件的内在尺寸
         for i in flex_indices:
-            child = self._children[i]
+            child = children[i]
             inner = child._children[0] if child._children else None
             if inner:
                 inner_w, inner_h = inner.get_preferred_size()
@@ -194,13 +197,13 @@ class Wrap(Component):
             child_sizes[i] = (inner_w, inner_h)
 
         # Phase 2: 分行
-        rows = self._split_rows_horizontal(child_sizes, available_width)
+        rows = self._split_rows_horizontal(child_sizes, available_width, children)
 
         # Phase 3: 为每行中的 flex 子组件分配空间
-        self._layout_flex_in_rows(rows, child_sizes, available_width)
+        self._layout_flex_in_rows(rows, child_sizes, available_width, children)
 
         # Phase 4: 计算总尺寸
-        total_height, max_row_width = self._calc_total_size_h(rows, child_sizes)
+        total_height, max_row_width = self._calc_total_size_h(rows, child_sizes, children)
 
         final_width = max(max_row_width, 0)
         final_height = max(total_height, 0)
@@ -208,18 +211,18 @@ class Wrap(Component):
         final_width, final_height = self.width, self.height
 
         # Phase 5: 定位
-        self._position_horizontal(rows, child_sizes, final_width, final_height)
+        self._position_horizontal(rows, child_sizes, final_width, final_height, children)
 
         return (self.width, self.height)
 
-    def _split_rows_horizontal(self, child_sizes, available_width):
+    def _split_rows_horizontal(self, child_sizes, available_width, children):
         """水平方向分行"""
         rows = []
         current_row_indices = []
         current_row_width = 0
         current_row_max_h = 0
 
-        for i, child in enumerate(self._children):
+        for i, child in enumerate(children):
             child_w, child_h = child_sizes[i]
             is_flex = self._is_flexible(child)
 
@@ -241,7 +244,7 @@ class Wrap(Component):
 
             if not is_flex:
                 if len(current_row_indices) > 1:
-                    prev_non_flex = any(not self._is_flexible(self._children[j]) for j in current_row_indices[:-1])
+                    prev_non_flex = any(not self._is_flexible(children[j]) for j in current_row_indices[:-1])
                     if prev_non_flex:
                         current_row_width += self.spacing
                 current_row_width += child_w
@@ -253,7 +256,7 @@ class Wrap(Component):
 
         return rows
 
-    def _layout_flex_in_rows(self, rows, child_sizes, available_width):
+    def _layout_flex_in_rows(self, rows, child_sizes, available_width, children):
         """为每行中的 flex 子组件分配空间"""
         for row_idx, (row_indices, row_h) in enumerate(rows):
             non_flex_width = 0
@@ -262,7 +265,7 @@ class Wrap(Component):
             prev_was_non_flex = False
 
             for i in row_indices:
-                child = self._children[i]
+                child = children[i]
                 if self._is_flexible(child):
                     row_flex_indices.append(i)
                     prev_was_non_flex = False
@@ -275,10 +278,10 @@ class Wrap(Component):
             if row_flex_indices:
                 spacing_width = self.spacing * non_flex_gaps
                 remaining_width = max(0, available_width - non_flex_width - spacing_width)
-                total_flex = sum(self._children[i].flex for i in row_flex_indices)
+                total_flex = sum(children[i].flex for i in row_flex_indices)
 
                 for i in row_flex_indices:
-                    flex_child = self._children[i]
+                    flex_child = children[i]
                     alloc_w = int(remaining_width * flex_child.flex / total_flex) if total_flex > 0 else 0
 
                     child_constraints = BoxConstraints(
@@ -297,7 +300,7 @@ class Wrap(Component):
                 new_row_h = max(child_sizes[i][1] for i in row_indices)
                 rows[row_idx] = (row_indices, new_row_h)
 
-    def _calc_total_size_h(self, rows, child_sizes):
+    def _calc_total_size_h(self, rows, child_sizes, children):
         """计算水平方向总尺寸"""
         total_height = 0
         max_row_width = 0
@@ -308,7 +311,7 @@ class Wrap(Component):
             row_w = 0
             prev_non_flex = False
             for i in row_indices:
-                child = self._children[i]
+                child = children[i]
                 if self._is_flexible(child):
                     row_w += child_sizes[i][0]
                     prev_non_flex = False
@@ -321,7 +324,7 @@ class Wrap(Component):
 
         return total_height, max_row_width
 
-    def _position_horizontal(self, rows, child_sizes, final_width, final_height):
+    def _position_horizontal(self, rows, child_sizes, final_width, final_height, children):
         """水平方向定位子组件"""
         cross_align = self._cross_axis_align
 
@@ -337,7 +340,7 @@ class Wrap(Component):
 
         current_y = run_offset
         for row_idx, (row_indices, row_h) in enumerate(rows):
-            row_items = [(self._children[i], child_sizes[i][0], child_sizes[i][1]) for i in row_indices]
+            row_items = [(children[i], child_sizes[i][0], child_sizes[i][1]) for i in row_indices]
 
             row_total_w = self._calc_row_total_w(row_items)
 
@@ -394,7 +397,7 @@ class Wrap(Component):
     # 垂直方向布局（从上到下，超出高度换列）
     # ============================================================
 
-    def _layout_vertical(self, constraints: BoxConstraints) -> Tuple[int, int]:
+    def _layout_vertical(self, constraints: BoxConstraints, children) -> Tuple[int, int]:
         available_height = constraints.max_height
         if available_height == INF:
             available_height = 10000
@@ -404,18 +407,18 @@ class Wrap(Component):
             available_width = 10000
 
         # Phase 1: 测量非 flex 子组件
-        child_sizes = [None] * len(self._children)
+        child_sizes = [None] * len(children)
         flex_indices = []
         non_flex_indices = []
 
-        for i, child in enumerate(self._children):
+        for i, child in enumerate(children):
             if self._is_flexible(child):
                 flex_indices.append(i)
             else:
                 non_flex_indices.append(i)
 
         for i in non_flex_indices:
-            child = self._children[i]
+            child = children[i]
             child_constraints = BoxConstraints(
                 min_width=0,
                 max_width=available_width,
@@ -430,7 +433,7 @@ class Wrap(Component):
             child_sizes[i] = (child_w, child_h)
 
         for i in flex_indices:
-            child = self._children[i]
+            child = children[i]
             inner = child._children[0] if child._children else None
             if inner:
                 inner_w, inner_h = inner.get_preferred_size()
@@ -443,13 +446,13 @@ class Wrap(Component):
             child_sizes[i] = (inner_w, inner_h)
 
         # Phase 2: 分列
-        cols = self._split_cols_vertical(child_sizes, available_height)
+        cols = self._split_cols_vertical(child_sizes, available_height, children)
 
         # Phase 3: 为每列中的 flex 子组件分配空间
-        self._layout_flex_in_cols(cols, child_sizes, available_height)
+        self._layout_flex_in_cols(cols, child_sizes, available_height, children)
 
         # Phase 4: 计算总尺寸
-        total_width, max_col_height = self._calc_total_size_vertical(cols, child_sizes)
+        total_width, max_col_height = self._calc_total_size_vertical(cols, child_sizes, children)
 
         final_width = max(total_width, 0)
         final_height = max(max_col_height, 0)
@@ -457,18 +460,18 @@ class Wrap(Component):
         final_width, final_height = self.width, self.height
 
         # Phase 5: 定位
-        self._position_vertical(cols, child_sizes, final_width, final_height)
+        self._position_vertical(cols, child_sizes, final_width, final_height, children)
 
         return (self.width, self.height)
 
-    def _split_cols_vertical(self, child_sizes, available_height):
+    def _split_cols_vertical(self, child_sizes, available_height, children):
         """垂直方向分列"""
         cols = []
         current_col_indices = []
         current_col_height = 0
         current_col_max_w = 0
 
-        for i, child in enumerate(self._children):
+        for i, child in enumerate(children):
             child_w, child_h = child_sizes[i]
             is_flex = self._is_flexible(child)
 
@@ -490,7 +493,7 @@ class Wrap(Component):
 
             if not is_flex:
                 if len(current_col_indices) > 1:
-                    prev_non_flex = any(not self._is_flexible(self._children[j]) for j in current_col_indices[:-1])
+                    prev_non_flex = any(not self._is_flexible(children[j]) for j in current_col_indices[:-1])
                     if prev_non_flex:
                         current_col_height += self.spacing
                 current_col_height += child_h
@@ -502,7 +505,7 @@ class Wrap(Component):
 
         return cols
 
-    def _layout_flex_in_cols(self, cols, child_sizes, available_height):
+    def _layout_flex_in_cols(self, cols, child_sizes, available_height, children):
         """为每列中的 flex 子组件分配空间"""
         for col_idx, (col_indices, col_w) in enumerate(cols):
             non_flex_height = 0
@@ -511,7 +514,7 @@ class Wrap(Component):
             prev_was_non_flex = False
 
             for i in col_indices:
-                child = self._children[i]
+                child = children[i]
                 if self._is_flexible(child):
                     col_flex_indices.append(i)
                     prev_was_non_flex = False
@@ -524,10 +527,10 @@ class Wrap(Component):
             if col_flex_indices:
                 spacing_height = self.spacing * non_flex_gaps
                 remaining_height = max(0, available_height - non_flex_height - spacing_height)
-                total_flex = sum(self._children[i].flex for i in col_flex_indices)
+                total_flex = sum(children[i].flex for i in col_flex_indices)
 
                 for i in col_flex_indices:
-                    flex_child = self._children[i]
+                    flex_child = children[i]
                     alloc_h = int(remaining_height * flex_child.flex / total_flex) if total_flex > 0 else 0
 
                     child_constraints = BoxConstraints(
@@ -546,7 +549,7 @@ class Wrap(Component):
                 new_col_w = max(child_sizes[i][0] for i in col_indices)
                 cols[col_idx] = (col_indices, new_col_w)
 
-    def _calc_total_size_vertical(self, cols, child_sizes):
+    def _calc_total_size_vertical(self, cols, child_sizes, children):
         """计算垂直方向总尺寸"""
         total_width = 0
         max_col_height = 0
@@ -557,7 +560,7 @@ class Wrap(Component):
             col_h = 0
             prev_non_flex = False
             for i in col_indices:
-                child = self._children[i]
+                child = children[i]
                 if self._is_flexible(child):
                     col_h += child_sizes[i][1]
                     prev_non_flex = False
@@ -570,7 +573,7 @@ class Wrap(Component):
 
         return total_width, max_col_height
 
-    def _position_vertical(self, cols, child_sizes, final_width, final_height):
+    def _position_vertical(self, cols, child_sizes, final_width, final_height, children):
         """垂直方向定位子组件"""
         cross_align = self._cross_axis_align
 
@@ -586,7 +589,7 @@ class Wrap(Component):
 
         current_x = run_offset
         for col_idx, (col_indices, col_w) in enumerate(cols):
-            col_items = [(self._children[i], child_sizes[i][0], child_sizes[i][1]) for i in col_indices]
+            col_items = [(children[i], child_sizes[i][0], child_sizes[i][1]) for i in col_indices]
 
             col_total_h = self._calc_col_total_h(col_items)
 

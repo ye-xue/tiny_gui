@@ -41,18 +41,19 @@ class SizedBox(Component):
 
     def get_preferred_size(self) -> Tuple[int, int]:
         """返回固定尺寸或子组件尺寸"""
-        if self._children:
+        if self._children and self._children[0].visible:
             child_w, child_h = self._children[0].get_preferred_size()
             width = self.preferred_width if self.preferred_width is not None else child_w
             height = self.preferred_height if self.preferred_height is not None else child_h
             return (width, height)
         else:
-            # 没有子组件时，使用固定尺寸或默认值
+            # 没有子组件（或子组件隐藏）时，使用固定尺寸或默认值
             return (self.preferred_width or 0, self.preferred_height or 0)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[int, int]:
         """SizedBox 布局：应用固定尺寸约束"""
-        if not self._children:
+        if not self._children or not self._children[0].visible:
+            # 子组件隐藏时：保留固定尺寸，未设定维度收缩为 0
             width = self.preferred_width if self.preferred_width is not None else 0
             height = self.preferred_height if self.preferred_height is not None else 0
             self.width, self.height = constraints.constrain(width, height)

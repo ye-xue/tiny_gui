@@ -705,3 +705,77 @@ class TestRowSpacingPositionSync:
         root_row.update_absolute_position(force=True)
         assert box1.x == 60  # 正确：inner_column.x(60) + box1 偏移 0
         assert box2.x == 60  # 正确：inner_column.x(60) + box2 偏移 0
+
+
+class TestRowHiddenChildren:
+    """Row 忽略隐藏子组件：spacing 只按可见元素计算"""
+
+    def test_hidden_middle_child_does_not_occupy_space(self):
+        c1 = _FixedChild(30, 50, "c1")
+        hidden = _FixedChild(50, 50, "hidden")
+        c2 = _FixedChild(30, 50, "c2")
+        hidden.visible = False
+        row = Row(children=[c1, hidden, c2], spacing=10, padding=0, main_axis_size=MainAxisSize.MIN)
+        w, h = row.layout(BoxConstraints(0, 500, 0, 500))
+        assert w == 30 + 10 + 30
+        assert c2.offset_x == 30 + 10
+
+    def test_hidden_first_child(self):
+        hidden = _FixedChild(50, 50, "hidden")
+        c1 = _FixedChild(30, 50, "c1")
+        c2 = _FixedChild(30, 50, "c2")
+        hidden.visible = False
+        row = Row(children=[hidden, c1, c2], spacing=10, padding=0, main_axis_size=MainAxisSize.MIN)
+        w, h = row.layout(BoxConstraints(0, 500, 0, 500))
+        assert w == 30 + 10 + 30
+        assert c1.offset_x == 0
+
+    def test_space_between_ignores_hidden_children(self):
+        c1 = _FixedChild(30, 30)
+        hidden = _FixedChild(50, 30)
+        c2 = _FixedChild(30, 30)
+        hidden.visible = False
+        row = Row(
+            children=[c1, hidden, c2],
+            spacing=0,
+            padding=0,
+            main_axis_align=MainAxisAlignment.SPACE_BETWEEN,
+            main_axis_size=MainAxisSize.MAX,
+        )
+        row.layout(BoxConstraints(0, 300, 0, 100))
+        assert c2.offset_x == 30 + 240  # gap = 240 / 1（仅 2 个可见项）
+
+    def test_all_hidden_collapses_to_zero(self):
+        hidden1 = _FixedChild(30, 50)
+        hidden2 = _FixedChild(30, 50)
+        hidden1.visible = False
+        hidden2.visible = False
+        row = Row(children=[hidden1, hidden2], spacing=10)
+        w, h = row.layout(BoxConstraints(0, 500, 0, 500))
+        assert w == 0
+        assert h == 0
+
+    def test_preferred_size_ignores_hidden(self):
+        c1 = _FixedChild(100, 30)
+        hidden = _FixedChild(200, 50)
+        c2 = _FixedChild(50, 40)
+        hidden.visible = False
+        row = Row(children=[c1, hidden, c2], spacing=10, padding=5)
+        pw, ph = row.get_preferred_size()
+        assert pw == 100 + 10 + 50 + 10
+        assert ph == 40 + 10
+
+    def test_preferred_size_all_hidden(self):
+        hidden = _FixedChild(50, 50)
+        hidden.visible = False
+        row = Row(children=[hidden])
+        assert row.get_preferred_size() == (0, 0)
+
+    def test_hidden_flexible_releases_space(self):
+        c1 = _FixedChild(30, 50)
+        f1 = _FlexFill(child_w=50, child_h=50, flex=1)
+        hidden_flex = _FlexFill(child_w=50, child_h=50, flex=1)
+        hidden_flex.visible = False
+        row = Row(children=[c1, f1, hidden_flex], spacing=0, padding=0, main_axis_size=MainAxisSize.MAX)
+        row.layout(BoxConstraints(0, 300, 0, 100))
+        assert f1.width == 300 - 30  # 剩余空间只分配给可见的 flex 子组件

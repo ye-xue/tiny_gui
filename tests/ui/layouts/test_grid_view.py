@@ -511,3 +511,43 @@ class TestGridViewPositionSync:
         # box2 offset (0, 60) → (0, 120)
         assert box2.x == 0
         assert box2.y == 120
+
+
+class TestGridViewHiddenChildren:
+    """GridView 忽略隐藏子组件：隐藏项移出网格流，后续项紧凑重排"""
+
+    def test_hidden_child_removed_from_grid_flow(self):
+        c1 = _FixedChild(50, 50)
+        hidden = _FixedChild(50, 50)
+        c2 = _FixedChild(50, 50)
+        c3 = _FixedChild(50, 50)
+        c4 = _FixedChild(50, 50)
+        hidden.visible = False
+        grid = GridView(children=[c1, hidden, c2, c3, c4], columns=2, spacing=10, run_spacing=10)
+        w, h = grid.layout(BoxConstraints(0, 150, 0, 500))
+        cell_width = (150 - 10) / 2
+        assert c2.offset_x == cell_width + 10
+        assert c3.offset_y == 50 + 10  # 紧凑重排：c3 上移补位
+        assert c4.offset_x == cell_width + 10
+        assert h == 50 + 10 + 50  # 2 行而非 3 行
+
+    def test_all_hidden_collapses_to_zero(self):
+        hidden1 = _FixedChild(50, 50)
+        hidden2 = _FixedChild(50, 50)
+        hidden1.visible = False
+        hidden2.visible = False
+        grid = GridView(children=[hidden1, hidden2], columns=2)
+        w, h = grid.layout(BoxConstraints(0, 150, 0, 500))
+        assert w == 0
+        assert h == 0
+
+    def test_preferred_size_ignores_hidden(self):
+        c1 = _FixedChild(50, 50)
+        hidden = _FixedChild(50, 50)
+        c2 = _FixedChild(50, 50)
+        c3 = _FixedChild(50, 50)
+        hidden.visible = False
+        grid = GridView(children=[c1, hidden, c2, c3], columns=2, spacing=10, run_spacing=10)
+        pw, ph = grid.get_preferred_size()
+        assert pw == 50 * 2 + 10
+        assert ph == 50 * 2 + 10

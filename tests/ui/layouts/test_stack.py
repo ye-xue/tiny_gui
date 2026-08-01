@@ -411,3 +411,45 @@ class TestStackPositionSync:
         assert box1.y == 30  # 正确：Positioned.y(30) + box1.offset(0) = 30
         assert box2.x == 30  # 正确：Positioned.x(30) + box2.offset(0) = 30
         assert box2.y == 90  # 正确：Positioned.y(30) + box2.offset(0, 60) = 90
+
+
+class TestStackHiddenChildren:
+    """Stack 忽略隐藏子组件：不参与尺寸计算"""
+
+    def test_hidden_child_does_not_affect_size(self):
+        c1 = _FixedChild(100, 50)
+        hidden = _FixedChild(200, 100)
+        c2 = _FixedChild(50, 40)
+        hidden.visible = False
+        s = Stack(children=[c1, hidden, c2])
+        w, h = s.layout(BoxConstraints(0, float("inf"), 0, float("inf")))
+        assert w == 100
+        assert h == 50
+
+    def test_hidden_positioned_child_skipped(self):
+        c1 = _FixedChild(100, 50)
+        hidden = Positioned(top=0, left=0, child=_FixedChild(200, 100))
+        hidden.visible = False
+        s = Stack(children=[c1, hidden])
+        w, h = s.layout(BoxConstraints(0, float("inf"), 0, float("inf")))
+        assert w == 100
+        assert h == 50
+
+    def test_all_hidden_collapses_to_zero(self):
+        hidden1 = _FixedChild(100, 50)
+        hidden2 = _FixedChild(100, 50)
+        hidden1.visible = False
+        hidden2.visible = False
+        s = Stack(children=[hidden1, hidden2])
+        w, h = s.layout(BoxConstraints(0, 500, 0, 500))
+        assert w == 0
+        assert h == 0
+
+    def test_preferred_size_ignores_hidden(self):
+        c1 = _FixedChild(100, 50)
+        hidden = _FixedChild(300, 200)
+        hidden.visible = False
+        s = Stack(children=[c1, hidden])
+        pw, ph = s.get_preferred_size()
+        assert pw == 100
+        assert ph == 50
