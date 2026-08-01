@@ -27,6 +27,7 @@ from .animation import (
 )
 from .background import BackgroundTask, run_in_background
 from .binding import bind
+from .current_window import get_current_window, set_current_window
 from .event_loop import EventLoop, PriorityTask, TaskPriority
 from .events import (
     CustomEvent,
@@ -150,4 +151,7 @@ __all__ = [
     # ✅ 后台任务
     "run_in_background",  # 在后台线程执行耗时函数，结果回主线程
     "BackgroundTask",  # 后台任务句柄（取消/状态查询）
+    # ✅ 单窗口架构：当前窗口全局引用
+    "set_current_window",  # 注册当前窗口实例（Window.__init__ 调用）
+    "get_current_window",  # 获取当前窗口实例（O(1)）
 ]

@@ -7,31 +7,14 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Callable, Dict, Optional, Sequence, Tuple, Union
 
-from ..core.logger import logger
-from ..platform.window import CursorType
+from ..core.current_window import get_current_window
 from ..core.events import Event, EventType
+from ..core.logger import logger
 from ..platform.rendering import IGraphicsContext
+from ..platform.window import CursorType
 
 if TYPE_CHECKING:
     from .window import Window
-
-
-# ==================== 单窗口架构：当前窗口全局引用 ====================
-# 单窗口架构下，组件无需每次遍历父链查找 Window，直接 O(1) 返回全局引用。
-# Window.__init__ 时通过 set_current_window() 注册自身。
-# get_root_window() 优先使用此引用，回退到父链遍历（兼容多窗口或测试场景）。
-_current_window: "Optional[Window]" = None
-
-
-def set_current_window(window: "Optional[Window]") -> None:
-    """注册当前窗口实例（由 Window.__init__ 调用）。"""
-    global _current_window
-    _current_window = window
-
-
-def get_current_window() -> "Optional[Window]":
-    """获取当前窗口实例（单窗口架构下 O(1)）。"""
-    return _current_window
 
 
 class BoxConstraints:
@@ -539,7 +522,7 @@ class Component:
         """
         获取所属的 Window 实例
 
-        单窗口架构下优先返回全局 ``_current_window`` 引用（O(1)），
+        单窗口架构下优先返回全局 ``get_current_window()`` 引用（O(1)），
         回退到父链遍历（兼容多窗口或测试场景中组件尚未注册的情况）。
 
         Returns:
@@ -549,8 +532,8 @@ class Component:
             return self
 
         # 单窗口架构：优先使用全局引用
-        if _current_window is not None:
-            return _current_window
+        if get_current_window() is not None:
+            return get_current_window()
 
         # 回退到父链遍历
         parent = getattr(self, "parent", None)

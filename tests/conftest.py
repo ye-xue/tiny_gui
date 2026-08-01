@@ -12,7 +12,7 @@ if _src_path not in sys.path:
 @pytest.fixture(autouse=True)
 def _reset_current_window():
     """每个测试前后清理单窗口全局引用，避免测试间泄漏。"""
-    from tiny_gui.ui.core import set_current_window
+    from tiny_gui.core import set_current_window
 
     set_current_window(None)
     yield

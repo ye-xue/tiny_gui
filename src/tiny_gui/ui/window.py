@@ -13,14 +13,14 @@ import sys
 import time
 from typing import TYPE_CHECKING, Any, Callable, List, Optional, Tuple
 
-from ..core import Color, FocusManager, OverlayStack, Rect
+from ..core import Color, EventLoop, FocusManager, OverlayStack, Rect, TimerManager, set_current_window
 from ..core.logger import logger
 from ..core.scheduler import SchedulerBinding
 from ..platform import CursorType, PlatformRenderer, PlatformWindow, TaskbarProgressState, get_system
 from ..core.events import Event, EventType, ImePurpose
 from ..platform.system import ActivationReason, TrayMenuItem
 from ..theme import DesignTokens
-from .core import BoxConstraints, Component, set_current_window
+from .core import BoxConstraints, Component
 
 if TYPE_CHECKING:
     from ..core.animation import AnimationManager
@@ -176,6 +176,12 @@ class Window(Component):
 
         # ✅ 帧调度绑定（参考 Flutter SchedulerBinding）
         self.scheduler = SchedulerBinding()
+
+        # ✅ 事件循环与定时器管理器（构造即创建，run() 只负责启动）
+        # 创建时立即生效：run_in_background 等核心 API 在窗口构建后即可投递任务
+        self.event_loop = EventLoop()
+        self.timer_manager = TimerManager()
+        self.timer_manager.set_scheduler(self.event_loop.post_event)
 
         # ✅ 性能统计（延迟创建，仅在 enable_perf_stats=True 时初始化）
         self._enable_perf_stats = False
@@ -385,13 +391,7 @@ class Window(Component):
             enable_perf_stats: 是否启用性能统计输出（默认False）
         """
         # ✅ 每个窗口有自己独立的事件循环和定时器管理器
-        from ..core import EventLoop, TimerManager
-
-        self.event_loop = EventLoop()
-        self.timer_manager = TimerManager()
-
-        # ✅ 设置定时器调度器，使用本窗口的事件循环
-        self.timer_manager.set_scheduler(self.event_loop.post_event)
+        # （EventLoop / TimerManager 已在 __init__ 中创建，此处仅启动）
 
         # ✅ 保存性能统计开关，仅在启用时创建统计实例
         self._enable_perf_stats = enable_perf_stats

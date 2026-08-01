@@ -11,9 +11,12 @@ Match 组件类似 Vue 的 v-if/v-elif/v-else，根据多个条件选择一个�
   4. else 默认分支
 """
 
+import random
+import time
+
+from tiny_gui.core import create_computed, create_signal, run_in_background
+from tiny_gui.ui import Button, Column, ListView, Row, SizedBox, Text, Window
 from tiny_gui.ui.control_flow import Match
-from tiny_gui.ui import Window, Column, Row, Text, Button, SizedBox, Divider, ListView
-from tiny_gui.core import create_signal, create_computed
 
 
 def create_demo_window():
@@ -42,15 +45,15 @@ def create_demo_window():
 
     def simulate_loading():
         set_status("loading")
-        import threading
-        import time
-        import random
 
         def load():
             time.sleep(2)
-            set_status("success" if random.random() > 0.3 else "error")
+            return "success" if random.random() > 0.3 else "error"
 
-        threading.Thread(target=load, daemon=True).start()
+        run_in_background(
+            fn=load,
+            on_complete=set_status,
+        )
 
     content = Column(
         children=[

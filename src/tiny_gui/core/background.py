@@ -102,8 +102,9 @@ def run_in_background(
             否则签名为 fn() -> result
         on_complete: 成功回调，在主线程执行，接收 fn 的返回值
         on_error: 错误回调，在主线程执行，接收异常对象
-        event_loop: 目标事件循环。必须显式传入（通常为 window.event_loop），
-                    否则 on_complete/on_error 回调无法投递到主线程执行
+        event_loop: 目标事件循环。None 时默认使用当前 Window 的 event_loop
+                    （单窗口架构，见 core.current_window）。尚未创建 Window 时
+                    必须显式传入
         priority: 回调在事件循环中的优先级，默认 NORMAL
         pass_task: 是否将 BackgroundTask 传递给 fn，用于支持取消检查
         daemon: 后台线程是否为守护线程（默认 True，主程序退出时自动结束）
@@ -145,7 +146,7 @@ def run_in_background(
         task.cancel()
 
     多线程场景：
-        # 传入窗口自己的事件循环
+        # 多窗口/自定义事件循环：显式传入
         run_in_background(
             fn=fetch_data,
             on_complete=update_ui,
@@ -154,9 +155,16 @@ def run_in_background(
     """
     loop = event_loop
     if loop is None:
+        # ✅ 单窗口架构：默认使用当前 Window 的 event_loop
+        from .current_window import get_current_window
+
+        window = get_current_window()
+        if window is not None:
+            loop = getattr(window, "event_loop", None)
+    if loop is None:
         raise RuntimeError(
             "no event_loop available; pass event_loop= explicitly "
-            "(typically window.event_loop)"
+            "or create a Window first (its event_loop is used by default)"
         )
     task = BackgroundTask()
 

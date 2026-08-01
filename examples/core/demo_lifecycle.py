@@ -6,7 +6,7 @@
 2. 响应式系统与生命周期的自动集成（create_effect 自动清理）
 """
 
-from tiny_gui.core import create_computed, create_signal
+from tiny_gui.core import create_computed, create_signal, run_in_background
 from tiny_gui.theme import DesignTokens
 from tiny_gui.ui import Button, Column, Row, Show, SizedBox, Text, Window
 
@@ -80,8 +80,6 @@ class ConnectionComponent(Text):
     def on_mount(self):
         print("[ConnectionComponent] Mounted - 建立连接...")
 
-        import threading
-
         def connect():
             import time
 
@@ -89,14 +87,19 @@ class ConnectionComponent(Text):
                 time.sleep(0.1)
 
             time.sleep(0.5)
-            self.connected = True
-            self.text = "Status: Connected ✓"
-            self.type = "success"
-            self.request_repaint()
-            print("[ConnectionComponent] 连接成功！")
+            return True
 
-        thread = threading.Thread(target=connect, daemon=True)
-        thread.start()
+        run_in_background(
+            fn=connect,
+            on_complete=lambda _: self._on_connected(),
+        )
+
+    def _on_connected(self):
+        self.connected = True
+        self.text = "Status: Connected ✓"
+        self.type = "success"
+        self.request_repaint()
+        print("[ConnectionComponent] 连接成功！")
 
     def on_unmount(self):
         print("[ConnectionComponent] Unmounted - 断开连接")

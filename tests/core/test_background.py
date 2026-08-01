@@ -5,7 +5,7 @@ import time
 
 import pytest
 
-from tiny_gui.core import EventLoop, TaskPriority
+from tiny_gui.core import EventLoop, TaskPriority, set_current_window
 from tiny_gui.core.background import BackgroundTask, run_in_background
 
 
@@ -386,7 +386,7 @@ def test_on_error_callback_throws():
 
 
 def test_no_event_loop_raises():
-    """无 event_loop 时应 raise RuntimeError，而非静默兜底创建空 EventLoop。
+    """无 event_loop 且无当前 Window 时应 raise RuntimeError，而非静默兜底创建空 EventLoop。
 
     旧实现会新建一个没有平台消息泵的 EventLoop，导致 on_complete/on_error
     回调被 post_event 到一个永远不会被 process 的队列，静默丢失。
@@ -394,6 +394,30 @@ def test_no_event_loop_raises():
     """
     with pytest.raises(RuntimeError, match="no event_loop available"):
         run_in_background(fn=lambda: "fallback")
+
+
+def test_default_event_loop_uses_current_window():
+    """单窗口架构：不传 event_loop 时默认使用当前 Window 的 event_loop。"""
+    loop = EventLoop()
+    results = []
+
+    class FakeWindow:
+        event_loop = loop
+
+    set_current_window(FakeWindow())
+    try:
+        task = run_in_background(
+            fn=lambda: "ok",
+            on_complete=lambda r: results.append(r),
+        )
+    finally:
+        set_current_window(None)
+
+    time.sleep(0.1)
+    assert task.state == BackgroundTask.COMPLETED
+
+    loop.process_events()
+    assert results == ["ok"]
 
 
 def test_pass_task_with_exception():

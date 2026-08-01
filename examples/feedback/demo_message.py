@@ -5,7 +5,8 @@ Message 消息提示组件完整功能演示
 展示成功/警告/错误/信息四种类型、自动消失、自定义时长、关闭按钮、手动关闭等效果
 """
 
-from tiny_gui.ui import Window, Column, Row, Text, Message, Button, SizedBox, Divider, ListView
+from tiny_gui.core import run_in_background
+from tiny_gui.ui import Button, Column, Divider, ListView, Message, Row, SizedBox, Text, Window
 from tiny_gui.ui.enums import MessageType
 
 
@@ -16,17 +17,12 @@ def create_demo_window():
         """测试手动关闭消息：显示10秒但在2秒后通过代码关闭"""
         msg_id = msg.info("这条消息将在2秒后被代码手动关闭", duration=10000, closable=True)
 
-        import threading
+        import time
 
-        def auto_close():
-            import time
-
-            time.sleep(2)
-            msg.close(msg_id)
-
-        thread = threading.Thread(target=auto_close)
-        thread.daemon = True
-        thread.start()
+        run_in_background(
+            fn=lambda: time.sleep(2),
+            on_complete=lambda _: msg.close(msg_id),
+        )
 
     content = Column(
         children=[
