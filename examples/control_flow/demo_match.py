@@ -77,9 +77,9 @@ def create_demo_window():
             SizedBox(height=10),
             Match(
                 cases=[
-                    (is_loading, [Text(text="加载中，请稍候...", type="info", font_size=18)]),
-                    (is_success, [Text(text="加载成功！", type="success", font_size=18)]),
-                    (is_error, [Text(text="加载失败，请重试", type="danger", font_size=18)]),
+                    (is_loading, lambda: Text(text="加载中，请稍候...", type="info", font_size=18)),
+                    (is_success, lambda: Text(text="加载成功！", type="success", font_size=18)),
+                    (is_error, lambda: Text(text="加载失败，请重试", type="danger", font_size=18)),
                 ]
             ),
             SizedBox(height=10),
@@ -101,9 +101,9 @@ def create_demo_window():
             SizedBox(height=10),
             Match(
                 cases=[
-                    (is_light, [Text(text="浅色模式 - 适合明亮环境", type="info", font_size=16)]),
-                    (is_dark, [Text(text="深色模式 - 适合暗光环境", type="success", font_size=16)]),
-                    (is_auto, [Text(text="自动模式 - 跟随系统设置", type="warning", font_size=16)]),
+                    (is_light, lambda: Text(text="浅色模式 - 适合明亮环境", type="info", font_size=16)),
+                    (is_dark, lambda: Text(text="深色模式 - 适合暗光环境", type="success", font_size=16)),
+                    (is_auto, lambda: Text(text="自动模式 - 跟随系统设置", type="warning", font_size=16)),
                 ]
             ),
             SizedBox(height=10),
@@ -127,11 +127,11 @@ def create_demo_window():
             SizedBox(height=10),
             Match(
                 cases=[
-                    (is_excellent, [Text(text="优秀 (>=90)", type="success", font_size=18, bold=True)]),
-                    (is_good, [Text(text="良好 (80-89)", type="primary", font_size=18, bold=True)]),
-                    (is_pass, [Text(text="及格 (60-79)", type="warning", font_size=18, bold=True)]),
-                    (is_low, [Text(text="不及格 (<60)", type="danger", font_size=18, bold=True)]),
-                    (None, [Text(text="未知等级", type="info", font_size=18)]),
+                    (is_excellent, lambda: Text(text="优秀 (>=90)", type="success", font_size=18, bold=True)),
+                    (is_good, lambda: Text(text="良好 (80-89)", type="primary", font_size=18, bold=True)),
+                    (is_pass, lambda: Text(text="及格 (60-79)", type="warning", font_size=18, bold=True)),
+                    (is_low, lambda: Text(text="不及格 (<60)", type="danger", font_size=18, bold=True)),
+                    (None, lambda: Text(text="未知等级", type="info", font_size=18)),
                 ]
             ),
             SizedBox(height=30),
@@ -141,9 +141,9 @@ def create_demo_window():
             SizedBox(height=15),
             Match(
                 cases=[
-                    (is_perfect, [Text(text="满分！太厉害了！", type="success", font_size=18, bold=True)]),
-                    (is_zero, [Text(text="零分...需要努力！", type="danger", font_size=18, bold=True)]),
-                    (None, [Text(text="既不是满分也不是零分", type="info", font_size=16)]),
+                    (is_perfect, lambda: Text(text="满分！太厉害了！", type="success", font_size=18, bold=True)),
+                    (is_zero, lambda: Text(text="零分...需要努力！", type="danger", font_size=18, bold=True)),
+                    (None, lambda: Text(text="既不是满分也不是零分", type="info", font_size=16)),
                 ]
             ),
         ],

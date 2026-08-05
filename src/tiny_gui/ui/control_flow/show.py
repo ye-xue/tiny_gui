@@ -3,10 +3,8 @@ Show 条件渲染组件
 类似 Vue 的 v-if
 """
 
-import copy
-from typing import List
+from typing import Callable
 
-from ...core.logger import logger
 from ..core import BoxConstraints, Component
 
 
@@ -15,25 +13,43 @@ class Show(Component):
     条件渲染组件 - 类似 Vue 的 v-if
 
     根据条件动态显示/隐藏子组件。
-    当条件变化时，会自动添加/移除子组件。
+    当条件变化时，会自动创建/销毁子组件。
+
+    采用 builder 模式：传入构造函数（而非预构造实例），
+    条件为 true 时调用 builder 构造新实例，避免 deepcopy 与响应式重绑。
+    这与 ForEach 的 render=lambda 风格一致，是 Python 中"默认插槽"的等价表达。
+
+    builder 只返回**单个 Component**——Show 是控制流组件，不承担布局职责，
+    layout 直接把父约束透传给子组件。若需条件性显示多个子组件，
+    请用 Column/Row 包裹后返回。
 
     支持两种用法：
-    1. 普通布尔值：Show(when=True, child=Text(...))
-    2. 响应式信号：Show(when=count_signal, child=Text(...))  # Signal getter
+    1. 普通布尔值：Show(when=True, builder=lambda: Text(...))
+    2. 响应式信号：Show(when=count_signal, builder=lambda: Text(...))  # Signal getter
 
     when 是 property，传入 Signal getter 时基类自动绑定响应式。
 
     使用示例：
         # 普通值
-        Show(when=True, child=Text(text="始终显示"))
+        Show(when=True, builder=lambda: Text(text="始终显示"))
 
         # 响应式值
         show_details, set_show = create_signal(False)
         Show(
             when=show_details,  # 直接传入 Signal getter
-            children=[
-                Text(text="详细信息")
-            ]
+            builder=lambda: Text(text="详细信息"),
+        )
+
+        # 多个子组件：用 Column 包裹
+        Show(
+            when=show_details,
+            builder=lambda: Column(
+                children=[
+                    Text(text="第一条"),
+                    Text(text="第二条"),
+                ],
+                spacing=5,
+            ),
         )
     """
 
@@ -49,12 +65,19 @@ class Show(Component):
         if self._is_mounted:
             self._sync_visibility(bool(value))
 
-    def __init__(self, when: bool = True, child: Component = None, children: List[Component] = None, key=None):
+    def __init__(
+        self,
+        when: bool = True,
+        builder: Callable[[], Component] = None,
+        key=None,
+    ):
         """
         Args:
             when: 显示条件（布尔值或 Signal/Computed getter）
-            child: 单个子组件模板
-            children: 多个子组件模板列表
+            builder: 子组件构造函数，条件为 true 时调用以生成**单个**子组件。
+                     builder 闭包内捕获的 Signal getter 每次调用都会重新求值，
+                     因此响应式天然生效，无需 deepcopy 与重绑。
+                     若需多个子组件，请在 builder 内用 Column/Row 包裹。
             key: 组件标识键
         """
         # setter 依赖的前置字段：when setter 有 `if self._when == value` 判断，需前置初始化
@@ -63,15 +86,10 @@ class Show(Component):
         super().__init__(key=key)
 
         # 纯内部状态（无 property）
-        self.children_template = []
+        # _current_children 最多只持有一个元素（builder 返回单个 Component），
+        # 保留 list 命名以与基类 children 机制一致。
+        self._builder = builder
         self._current_children = []
-        self.padding = 0
-        self.spacing = 0
-
-        if child:
-            self.children_template.append(child)
-        if children:
-            self.children_template.extend(children)
 
         # property 参数走 setter，触发响应式绑定
         self.when = when
@@ -79,51 +97,34 @@ class Show(Component):
     def _sync_visibility(self, should_show):
         if should_show:
             if not self._current_children:
-                self._create_children()
+                self._create_child()
             self.visible = True
         else:
             if self._current_children:
-                self._destroy_children()
+                self._destroy_child()
             self.visible = False
 
-    def _create_children(self):
-        for template in self.children_template:
-            try:
-                child = copy.deepcopy(template)
-            except Exception:
-                logger.warning("[Show] 组件 deepcopy 失败，回退到共享同一实例（可能导致状态冲突）", exc_info=True)
-                child = template
+    def _create_child(self):
+        if not self._builder:
+            return
 
-            child.parent = self
+        child = self._builder()
+        if not isinstance(child, Component):
+            raise TypeError(
+                f"Show 的 builder 必须返回 Component 实例，实际返回: {type(child).__name__}"
+            )
 
-            self._rebind_reactive_props(child, template)
+        child.parent = self
 
-            if self._is_mounted and hasattr(child, "mount"):
-                child.mount()
+        if self._is_mounted and hasattr(child, "mount"):
+            child.mount()
 
-            self._current_children.append(child)
-            self._children.append(child)
+        self._current_children.append(child)
+        self._children.append(child)
 
         self.request_layout()
 
-    def _rebind_reactive_props(self, child, template):
-        for i, sub_child in enumerate(child._children):
-            if i < len(template._children):
-                self._rebind_reactive_props(sub_child, template._children[i])
-
-        bindings = getattr(template, "_reactive_bindings", {})
-        if not bindings:
-            return
-
-        # 清理 child 上的旧绑定
-        for binding in child._reactive_bindings.values():
-            binding.cleanup()
-        child._reactive_bindings.clear()
-
-        for prop_name, binding in bindings.items():
-            setattr(child, prop_name, binding.getter)
-
-    def _destroy_children(self):
+    def _destroy_child(self):
         for child in self._current_children:
             if hasattr(child, "unmount"):
                 child.unmount()
@@ -140,7 +141,7 @@ class Show(Component):
         self._sync_visibility(bool(self._when))
 
     def unmount(self):
-        self._destroy_children()
+        self._destroy_child()
         super().unmount()
 
     @property
@@ -148,46 +149,25 @@ class Show(Component):
         return self._current_children
 
     def layout(self, constraints):
+        # Show 是控制流组件，不承担布局职责：直接把父约束透传给子组件，
+        # 子组件尺寸即为 Show 尺寸。_current_children 最多一个元素。
         if not self._current_children:
             return constraints.constrain(0, 0)
 
-        child_sizes = []
-        total_children_height = 0
-        max_child_width = 0
+        child = self._current_children[0]
+        if not child.visible:
+            return constraints.constrain(0, 0)
 
-        for child in self._current_children:
-            if child.visible:
-                child_constraints = BoxConstraints(
-                    min_width=0,
-                    max_width=constraints.max_width - 2 * self.padding,
-                    min_height=0,
-                    max_height=float("inf"),
-                )
-                child_width, child_height = child.layout(child_constraints)
+        child_w, child_h = child.layout(constraints)
 
-                if child_width == float("inf"):
-                    child_width = (
-                        int(constraints.max_width - 2 * self.padding) if constraints.max_width != float("inf") else 100
-                    )
-                if child_height == float("inf"):
-                    child_height = 100
+        if child_w == float("inf"):
+            child_w = int(constraints.max_width) if constraints.max_width != float("inf") else 100
+        if child_h == float("inf"):
+            child_h = 100
 
-                child_sizes.append((child_width, child_height))
-                total_children_height += child_height
-                max_child_width = max(max_child_width, child_width)
+        child.set_bounds_internal(0, 0, child_w, child_h)
 
-        total_height = total_children_height + self.spacing * (len(self._current_children) - 1) + 2 * self.padding
-
-        current_y = self.padding
-        for i, child in enumerate(self._current_children):
-            if child.visible:
-                child_width, child_height = child_sizes[i]
-                child_x = self.padding
-
-                child.set_bounds_internal(child_x, current_y, child_width, child_height)
-                current_y += child_height + self.spacing
-
-        return constraints.constrain(max_child_width + 2 * self.padding, total_height)
+        return constraints.constrain(child_w, child_h)
 
     def render(self, context):
         for child in self._current_children:

@@ -129,7 +129,7 @@ def create_demo_window():
             ),
             Show(
                 when=counter_gt0,
-                child=Text(
+                builder=lambda: Text(
                     text=show_counter_text,
                     type="warning",
                     font_size=16,

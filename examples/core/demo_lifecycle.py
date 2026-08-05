@@ -215,7 +215,7 @@ def main():
                                 font_size=14,
                                 type="success",
                             ),
-                            Show(when=show_timer, child=TimerComponent(font_size=14, type="primary")),
+                            Show(when=show_timer, builder=lambda: TimerComponent(font_size=14, type="primary")),
                             SizedBox(height=10),
                             Text(
                                 text=create_computed(
@@ -224,7 +224,7 @@ def main():
                                 font_size=14,
                                 type="success",
                             ),
-                            Show(when=show_connection, child=ConnectionComponent(font_size=14)),
+                            Show(when=show_connection, builder=lambda: ConnectionComponent(font_size=14)),
                             SizedBox(height=10),
                             Text(
                                 text=create_computed(
@@ -233,7 +233,7 @@ def main():
                                 font_size=14,
                                 type="success",
                             ),
-                            Show(when=show_effect, child=effect_comp),
+                            Show(when=show_effect, builder=lambda: effect_comp),
                         ],
                         padding=20,
                     ),

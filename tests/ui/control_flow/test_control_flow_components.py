@@ -7,20 +7,17 @@ class TestShow:
         assert s.virtual_children == [] or s.virtual_children is not None
 
     def test_with_child_when_true(self):
-        child = Text(text="显示内容")
-        s = Show(when=True, child=child)
+        s = Show(when=True, builder=lambda: Text(text="显示内容"))
         s.mount()
         assert len(s.virtual_children) > 0
 
     def test_with_child_when_false(self):
-        child = Text(text="隐藏内容")
-        s = Show(when=False, child=child)
+        s = Show(when=False, builder=lambda: Text(text="隐藏内容"))
         s.mount()
         assert len(s.virtual_children) == 0
 
     def test_layout_when_visible(self):
-        child = Text(text="显示内容")
-        s = Show(when=True, child=child)
+        s = Show(when=True, builder=lambda: Text(text="显示内容"))
         s.mount()
         constraints = BoxConstraints(0, 500, 0, 500)
         w, h = s.layout(constraints)
@@ -28,8 +25,7 @@ class TestShow:
         assert h >= 0
 
     def test_layout_when_hidden(self):
-        child = Text(text="隐藏内容")
-        s = Show(when=False, child=child)
+        s = Show(when=False, builder=lambda: Text(text="隐藏内容"))
         s.mount()
         constraints = BoxConstraints(0, 500, 0, 500)
         w, h = s.layout(constraints)
@@ -37,20 +33,17 @@ class TestShow:
         assert h >= 0
 
     def test_invisible_when_false(self):
-        child = Text(text="隐藏内容")
-        s = Show(when=False, child=child)
+        s = Show(when=False, builder=lambda: Text(text="隐藏内容"))
         s.mount()
         assert s.visible is False
 
     def test_visible_when_true(self):
-        child = Text(text="显示内容")
-        s = Show(when=True, child=child)
+        s = Show(when=True, builder=lambda: Text(text="显示内容"))
         s.mount()
         assert s.visible is True
 
     def test_toggle_restores_visibility(self):
-        child = Text(text="内容")
-        s = Show(when=False, child=child)
+        s = Show(when=False, builder=lambda: Text(text="内容"))
         s.mount()
         assert s.visible is False
         s.when = True
@@ -62,8 +55,8 @@ class TestShow:
 
     def test_switching_shows_keep_position(self):
         # 模拟动态内容切换 demo：隐藏的 Show 不占位，切换后内容位置一致
-        show_a = Show(when=True, child=Text(text="内容 A"))
-        show_b = Show(when=False, child=Text(text="内容 B"))
+        show_a = Show(when=True, builder=lambda: Text(text="内容 A"))
+        show_b = Show(when=False, builder=lambda: Text(text="内容 B"))
         col = Column(children=[show_a, show_b], spacing=10, main_axis_size=MainAxisSize.MIN)
         show_a.mount()
         show_b.mount()
@@ -111,9 +104,9 @@ class TestMatch:
     def test_first_matching_case(self):
         m = Match(
             cases=[
-                (False, [Text(text="条件1")]),
-                (True, [Text(text="条件2")]),
-                (True, [Text(text="条件3")]),
+                (False, lambda: Text(text="条件1")),
+                (True, lambda: Text(text="条件2")),
+                (True, lambda: Text(text="条件3")),
             ]
         )
         m.mount()
@@ -122,8 +115,8 @@ class TestMatch:
     def test_else_case(self):
         m = Match(
             cases=[
-                (False, [Text(text="条件1")]),
-                (None, [Text(text="默认")]),
+                (False, lambda: Text(text="条件1")),
+                (None, lambda: Text(text="默认")),
             ]
         )
         m.mount()
@@ -132,8 +125,8 @@ class TestMatch:
     def test_no_match(self):
         m = Match(
             cases=[
-                (False, [Text(text="条件1")]),
-                (False, [Text(text="条件2")]),
+                (False, lambda: Text(text="条件1")),
+                (False, lambda: Text(text="条件2")),
             ]
         )
         m.mount()

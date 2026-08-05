@@ -66,7 +66,7 @@ def create_demo_window():
             SizedBox(height=10),
             Show(
                 when=show_flag,
-                child=Text(text="这是被 Show 控制的内容，条件为 true 时显示", type="success", font_size=16),
+                builder=lambda: Text(text="这是被 Show 控制的内容，条件为 true 时显示", type="success", font_size=16),
             ),
             SizedBox(height=30),
             Text(text="2  响应式条件渲染", font_size=18, bold=True),
@@ -85,7 +85,7 @@ def create_demo_window():
             SizedBox(height=10),
             Show(
                 when=count_gt0,
-                child=Text(
+                builder=lambda: Text(
                     text=count_gt0_text,
                     type="warning",
                     font_size=16,
@@ -93,11 +93,11 @@ def create_demo_window():
             ),
             Show(
                 when=count_gte5,
-                child=Text(text="计数已达到 5 以上！", type="danger", font_size=16),
+                builder=lambda: Text(text="计数已达到 5 以上！", type="danger", font_size=16),
             ),
             Show(
                 when=count_eq0,
-                child=Text(text="计数为 0，请点击 +1 增加", type="info", font_size=16),
+                builder=lambda: Text(text="计数为 0，请点击 +1 增加", type="info", font_size=16),
             ),
             SizedBox(height=30),
             Text(text="3  多个子组件", font_size=18, bold=True),
@@ -111,13 +111,15 @@ def create_demo_window():
             SizedBox(height=10),
             Show(
                 when=show_details,
-                children=[
-                    Text(text="第一条详细信息", type="success", font_size=16),
-                    SizedBox(height=5),
-                    Text(text="第二条详细信息", type="info", font_size=16),
-                    SizedBox(height=5),
-                    Text(text="第三条详细信息", type="warning", font_size=16),
-                ],
+                builder=lambda: Column(
+                    children=[
+                        Text(text="第一条详细信息", type="success", font_size=16),
+                        SizedBox(height=5),
+                        Text(text="第二条详细信息", type="info", font_size=16),
+                        SizedBox(height=5),
+                        Text(text="第三条详细信息", type="warning", font_size=16),
+                    ],
+                ),
             ),
             SizedBox(height=30),
             Text(text="4  嵌套 Show", font_size=18, bold=True),
@@ -140,14 +142,16 @@ def create_demo_window():
             SizedBox(height=10),
             Show(
                 when=show_nested,
-                children=[
-                    Text(text="外层 Show 内容", type="info", font_size=16),
-                    SizedBox(height=5),
-                    Show(
-                        when=inner_flag,
-                        child=Text(text="内层 Show 内容（需要外层和内层都为 true）", type="success", font_size=14),
-                    ),
-                ],
+                builder=lambda: Column(
+                    children=[
+                        Text(text="外层 Show 内容", type="info", font_size=16),
+                        SizedBox(height=5),
+                        Show(
+                            when=inner_flag,
+                            builder=lambda: Text(text="内层 Show 内容（需要外层和内层都为 true）", type="success", font_size=14),
+                        ),
+                    ],
+                ),
             ),
             SizedBox(height=30),
             Text(text="5  动态内容切换", font_size=18, bold=True),
@@ -164,11 +168,11 @@ def create_demo_window():
             SizedBox(height=10),
             Show(
                 when=toggle_text,
-                child=Text(text="内容 A - 这是第一段内容", type="primary", font_size=18, bold=True),
+                builder=lambda: Text(text="内容 A - 这是第一段内容", type="primary", font_size=18, bold=True),
             ),
             Show(
                 when=not_toggle,
-                child=Text(text="内容 B - 这是第二段内容", type="danger", font_size=18, bold=True),
+                builder=lambda: Text(text="内容 B - 这是第二段内容", type="danger", font_size=18, bold=True),
             ),
         ],
         spacing=10,

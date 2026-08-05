@@ -30,8 +30,14 @@ def test_show_cleanup():
     """测试 Show 组件切换时的清理"""
     show_flag, set_show = create_signal(True)
 
+    # builder 模式：每次显示都调用 builder 构造新实例。
+    # 这里用闭包持有固定实例，便于测试跟踪其 cleanup/unmount 计数。
     child = _TestComponent(name="Child1")
-    show_comp = Show(when=show_flag, child=child)
+
+    def build_child():
+        return child
+
+    show_comp = Show(when=show_flag, builder=build_child)
 
     show_comp.mount()
     mounted_child = show_comp._current_children[0] if show_comp._current_children else None
@@ -56,9 +62,9 @@ def test_match_cleanup():
 
     match_comp = Match(
         cases=[
-            (create_computed(lambda: status() == "A"), [case_a]),
-            (create_computed(lambda: status() == "B"), [case_b]),
-            (None, [case_default]),
+            (create_computed(lambda: status() == "A"), lambda: case_a),
+            (create_computed(lambda: status() == "B"), lambda: case_b),
+            (None, lambda: case_default),
         ]
     )
 
