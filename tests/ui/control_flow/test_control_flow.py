@@ -249,6 +249,85 @@ def test_foreach_runtime_switch():
 
 
 # ============================================================
+# ForEach 数据更新重渲染测试
+# （不可变更新：key 相同但 item 引用变化 → 重渲染该项）
+# ============================================================
+
+
+def test_foreach_rerenders_item_when_replaced():
+    """【核心】key 相同但 item 被替换为新对象时，应重新渲染该项
+
+    对应 demo 场景：render 直接读取 item 字段（如 item['done']），
+    更新数据时返回新 dict（不可变更新），ForEach 自动重渲染该项。
+    """
+    todos, set_todos = create_signal(
+        [
+            {"id": 1, "text": "A", "done": False},
+            {"id": 2, "text": "B", "done": False},
+        ]
+    )
+
+    f = ForEach(
+        each=todos,
+        key=lambda item: item["id"],
+        render=lambda item: Text(text=f"{'✓' if item['done'] else '○'} {item['text']}"),
+    )
+    f.mount()
+
+    assert f.children[0].text == "○ A"
+    assert f.children[1].text == "○ B"
+
+    # 不可变更新：id=1 替换为新 dict，id=2 保持原引用
+    set_todos([{**t, "done": True} if t["id"] == 1 else t for t in todos()])
+
+    assert f.children[0].text == "✓ A", "数据更新后该项应重新渲染"
+    assert f.children[1].text == "○ B", "引用未变的项应保持原显示"
+
+
+def test_foreach_rerenders_all_when_all_replaced():
+    """所有 item 都被替换为新对象时，应全部重新渲染"""
+    items, set_items = create_signal([{"id": 1, "name": "A"}, {"id": 2, "name": "B"}])
+
+    f = ForEach(
+        each=items,
+        key=lambda item: item["id"],
+        render=lambda item: Text(text=item["name"]),
+    )
+    f.mount()
+
+    set_items([{"id": 1, "name": "A1"}, {"id": 2, "name": "B1"}])
+
+    assert f.children[0].text == "A1"
+    assert f.children[1].text == "B1"
+
+
+def test_foreach_reuses_child_when_reference_unchanged():
+    """key 相同且 item 引用未变时，应复用同一子组件实例（保留状态）"""
+    items, set_items = create_signal([{"id": 1, "name": "A"}, {"id": 2, "name": "B"}])
+
+    created = []
+
+    def render_item(item):
+        c = Text(text=item["name"])
+        created.append(c)
+        return c
+
+    f = ForEach(each=items, key=lambda item: item["id"], render=render_item)
+    f.mount()
+    original_children = f.children.copy()
+    assert len(created) == 2
+
+    # 仅替换 id=2，id=1 引用未变
+    set_items([items()[0], {**items()[1], "name": "B2"}])
+
+    assert f.children[0] is original_children[0], "引用未变的项应复用原实例"
+    assert f.children[1] is not original_children[1], "引用变化的项应重建"
+    assert len(created) == 3, "应只创建 1 个新实例"
+    assert f.children[0].text == "A"
+    assert f.children[1].text == "B2"
+
+
+# ============================================================
 # Show builder 模式回归测试
 # （原 test_show_reactive_rebind.py 迁移：deepcopy/rebind 机制已移除，
 #   builder 模式下每次显示都重新调用 builder，响应式天然生效）

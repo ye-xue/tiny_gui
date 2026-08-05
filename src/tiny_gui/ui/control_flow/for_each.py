@@ -15,6 +15,15 @@ class ForEach(Component):
     根据列表数据动态渲染子组件。
     支持 key 函数用于复用已存在的子组件（类似 Vue 的 :key）。
 
+    复用策略（Vue 风格）：
+    - key 相同且 item 引用未变（同一对象）→ 复用子组件，保留状态
+    - key 相同但 item 是新对象（数据已更新）→ 重新调用 render 替换子组件
+    - key 新增 → 创建子组件
+    - key 移除 → 卸载子组件
+
+    因此 render 函数可直接读取 item 字段渲染（无需手动 create_computed），
+    只要修改 item 时返回新对象即可触发该项重渲染（不可变更新模式）。
+
     支持两种用法：
     1. 普通列表：ForEach(each=["A", "B"], render=lambda item: Text(text=item))
     2. 响应式信号：ForEach(each=items_signal, render=lambda item: Text(text=item))
@@ -77,6 +86,7 @@ class ForEach(Component):
         self._render_fn = render
         self._key_fn = key
         self._item_map = {}
+        self._item_source_map = {}
         self.padding = 0
         self.spacing = 0
 
@@ -85,21 +95,38 @@ class ForEach(Component):
             self.each = each
 
     def _rebuild_children(self, items):
-        """根据列表数据重建子组件，使用 key 复用已存在的子组件"""
+        """根据列表数据重建子组件，使用 key + 引用相等性决定复用或重渲染
+
+        - key 相同且 item 引用未变（is）→ 复用子组件，保留状态
+        - key 相同但 item 是新对象 → 卸载旧子组件并重新调用 render
+        - key 新增 → 创建子组件
+        - key 移除 → 卸载子组件
+        """
         new_item_map = {}
+        new_source_map = {}
         new_children = []
 
         for item in items:
             item_key = self._key_fn(item) if self._key_fn else id(item)
+            existing_child = self._item_map.get(item_key)
+            existing_source = self._item_source_map.get(item_key)
 
-            # key-based 复用：已存在的子组件不重新创建
-            if (child := self._item_map.get(item_key)) is None:
+            if existing_child is not None and existing_source is item:
+                # 引用未变：复用子组件，保留状态（类似 Vue 复用同一 VNODE）
+                child = existing_child
+            else:
+                # 新增或数据更新：卸载旧子组件并重新渲染
+                if existing_child is not None:
+                    if hasattr(existing_child, "unmount"):
+                        existing_child.unmount()
+
                 child = self._render_fn(item)
                 child.parent = self
                 if self._is_mounted and hasattr(child, "mount"):
                     child.mount()
 
             new_item_map[item_key] = child
+            new_source_map[item_key] = item
             new_children.append(child)
 
         # 卸载已移除的子组件
@@ -111,10 +138,9 @@ class ForEach(Component):
             child = self._item_map[key]
             if hasattr(child, "unmount"):
                 child.unmount()
-            if child in self._children:
-                self._children.remove(child)
 
         self._item_map = new_item_map
+        self._item_source_map = new_source_map
         self._children = new_children
 
         self.request_layout()
@@ -130,6 +156,7 @@ class ForEach(Component):
                 child.unmount()
 
         self._item_map.clear()
+        self._item_source_map.clear()
         self._children.clear()
         super().unmount()
 

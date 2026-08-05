@@ -4,6 +4,10 @@ ForEach 列表渲染组件完整功能演示
 ForEach 组件类似 Vue 的 v-for，根据响应式列表动态渲染子组件。
 支持 key 函数用于优化，列表变化时自动更新 UI。
 
+render 函数可直接读取 item 字段渲染（无需手动 create_computed）：
+修改 item 时返回新对象（如 {**t, "done": True}）即触发该项重渲染，
+引用未变的项复用子组件保留状态。
+
 演示内容：
   1. 基础列表渲染 - 静态列表
   2. 响应式列表 - 动态增删
@@ -37,14 +41,14 @@ def create_demo_window():
     )
     filter_type, set_filter_type = create_signal("all")
 
+    filters = {
+        "all": lambda item: True,
+        "active": lambda item: not item["done"],
+        "completed": lambda item: item["done"],
+    }
+
     filtered_items = create_computed(
-        lambda: [
-            item
-            for item in items()
-            if filter_type() == "all"
-            or (filter_type() == "active" and not item["done"])
-            or (filter_type() == "completed" and item["done"])
-        ]
+        lambda: [item for item in items() if filters[filter_type()](item)]
     )
 
     fruits_count = create_computed(lambda: f"共 {len(fruits())} 个水果")
@@ -54,13 +58,10 @@ def create_demo_window():
     )
 
     def add_fruit():
-        fruit_list = ["Durian", "Elderberry", "Fig", "Grape", "Honeydew"]
+        fruit_pool = ["Durian", "Elderberry", "Fig", "Grape", "Honeydew"]
         current = fruits()
-        for f in fruit_list:
-            if f not in current:
-                set_fruits(current + [f])
-                return
-        set_fruits(current + ["Fruit " + str(len(current) + 1)])
+        remaining = [f for f in fruit_pool if f not in current]
+        set_fruits(current + [remaining[0] if remaining else f"Fruit {len(current) + 1}"])
 
     def remove_last_fruit():
         current = fruits()
@@ -71,11 +72,11 @@ def create_demo_window():
         new_id = max([t["id"] for t in todos()], default=0) + 1
         set_todos(todos() + [{"id": new_id, "text": f"新任务 {new_id}", "done": False}])
 
-    def toggle_todo(todo_id):
-        set_todos([{**t, "done": not t["done"]} if t["id"] == todo_id else t for t in todos()])
+    def toggle_todo(todo):
+        set_todos([{**t, "done": not t["done"]} if t is todo else t for t in todos()])
 
-    def remove_todo(todo_id):
-        set_todos([t for t in todos() if t["id"] != todo_id])
+    def remove_todo(todo):
+        set_todos([t for t in todos() if t is not todo])
 
     def remove_completed():
         set_todos([t for t in todos() if not t["done"]])
@@ -83,25 +84,6 @@ def create_demo_window():
     def add_item():
         new_id = max([i["id"] for i in items()], default=0) + 1
         set_items(items() + [{"id": new_id, "name": f"Item {new_id}", "done": False}])
-
-    def toggle_item(item_id):
-        set_items([{**i, "done": not i["done"]} if i["id"] == item_id else i for i in items()])
-
-    def todo_item_text(item_id):
-        return create_computed(
-            lambda iid=item_id: (
-                f"{'✓' if next((t['done'] for t in todos() if t['id'] == iid), False) else '○'} "
-                f"{next((t['text'] for t in todos() if t['id'] == iid), '')}"
-            )
-        )
-
-    def filtered_item_text(item_id):
-        return create_computed(
-            lambda iid=item_id: (
-                f"{'✓' if next((i['done'] for i in items() if i['id'] == iid), False) else '○'} "
-                f"{next((i['name'] for i in items() if i['id'] == iid), '')}"
-            )
-        )
 
     content = Column(
         children=[
@@ -131,7 +113,7 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="2  Todo 列表", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="完整的增删改交互，key 函数确保列表更新正确", type="info", font_size=12),
+            Text(text="完整的增删改交互，render 直接读取 item 字段，数据更新自动重渲染", type="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -147,19 +129,19 @@ def create_demo_window():
                 render=lambda item: Row(
                     children=[
                         Text(
-                            text=todo_item_text(item["id"]),
+                            text=f"{'✓' if item['done'] else '○'} {item['text']}",
                             font_size=16,
                         ),
                         SizedBox(width=10),
                         Button(
                             text="切换",
-                            on_click=lambda: toggle_todo(item["id"]),
+                            on_click=lambda: toggle_todo(item),
                         ),
                         SizedBox(width=5),
                         Button(
                             text="删除",
                             type="danger",
-                            on_click=lambda: remove_todo(item["id"]),
+                            on_click=lambda: remove_todo(item),
                         ),
                     ]
                 ),
@@ -187,7 +169,7 @@ def create_demo_window():
                 each=filtered_items,
                 key=lambda item: item["id"],
                 render=lambda item: Text(
-                    text=filtered_item_text(item["id"]),
+                    text=f"{'✓' if item['done'] else '○'} {item['name']}",
                     font_size=16,
                 ),
             ),

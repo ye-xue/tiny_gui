@@ -106,6 +106,31 @@ def test_foreach_cleanup():
     assert len(foreach_comp.children) == 0, "应该没有子组件"
 
 
+def test_foreach_rerender_unmounts_old_child():
+    """数据更新重渲染时，被替换的旧子组件应正确卸载清理"""
+    items, set_items = create_signal([{"id": 1, "name": "A"}, {"id": 2, "name": "B"}])
+
+    created = []
+
+    def render_item(item):
+        c = _TestComponent(name=item["name"])
+        created.append(c)
+        return c
+
+    f = ForEach(each=items, key=lambda item: item["id"], render=render_item)
+    f.mount()
+
+    old_first = created[0]
+    second = created[1]
+
+    # 替换 id=1（新对象），id=2 引用未变
+    set_items([{**items()[0], "name": "A1"}, items()[1]])
+
+    assert old_first.cleanup_count == 1, "被替换的旧子组件应卸载清理 1 次"
+    assert second.cleanup_count == 0, "引用未变的子组件不应被卸载"
+    assert len(created) == 3, "应只创建 1 个新实例"
+
+
 def test_reactive_subscription_cleanup():
     """测试响应式订阅在组件清理时是否正确取消"""
     text_signal, set_text = create_signal("初始文本")
