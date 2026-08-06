@@ -198,6 +198,32 @@ class TestTransform:
         assert child.render_calls == 1
         assert any(op[0] == "rotate" for op in ctx.operations)
 
+    def test_render_rotate_center_at_origin_when_unpositioned(self):
+        # 未定位时（self.x=self.y=0），旋转中心 = 本地中心 (w/2, h/2)
+        child = _MockChild()
+        tr = Transform(rotation=45, child=child)
+        tr._intrinsic_size = (100, 60)
+        ctx = _MockGraphicsContext()
+        tr.render(ctx)
+        rotate_ops = [op for op in ctx.operations if op[0] == "rotate"]
+        assert len(rotate_ops) == 1
+        assert rotate_ops[0] == ("rotate", 45, 50, 30)
+
+    def test_render_rotate_center_uses_window_position(self):
+        # 关键回归：子组件以绝对窗口坐标绘制，旋转中心必须用窗口坐标，
+        # 即 (self.x + w/2, self.y + h/2)，否则枢轴会落在窗口左上角附近
+        child = _MockChild()
+        tr = Transform(rotation=30, child=child)
+        tr._intrinsic_size = (110, 44)
+        tr.x = 250
+        tr.y = 300
+        ctx = _MockGraphicsContext()
+        tr.render(ctx)
+        rotate_ops = [op for op in ctx.operations if op[0] == "rotate"]
+        assert len(rotate_ops) == 1
+        # 中心 = (250 + 55, 300 + 22)
+        assert rotate_ops[0] == ("rotate", 30, 305, 322)
+
     def test_render_scale_only(self):
         child = _MockChild()
         tr = Transform(scale_x=1.5, scale_y=2.0, child=child)
@@ -206,6 +232,25 @@ class TestTransform:
         tr.render(ctx)
         assert child.render_calls == 1
         assert ("scale", 1.5, 2.0) in ctx.operations
+
+    def test_render_scale_center_uses_window_position(self):
+        # 缩放同样需围绕组件窗口坐标中心，否则会以窗口原点为枢轴飞出
+        child = _MockChild()
+        tr = Transform(scale_x=1.3, scale_y=1.3, child=child)
+        tr._intrinsic_size = (110, 44)
+        tr.x = 250
+        tr.y = 300
+        ctx = _MockGraphicsContext()
+        tr.render(ctx)
+        ops = ctx.operations
+        # 期望序列：translate(cx,cy) → scale → translate(-cx,-cy)
+        # cx = 250 + 55 = 305, cy = 300 + 22 = 322
+        assert ("translate", 305, 322) in ops
+        assert ("scale", 1.3, 1.3) in ops
+        assert ("translate", -305, -322) in ops
+        scale_idx = ops.index(("scale", 1.3, 1.3))
+        assert ops[scale_idx - 1] == ("translate", 305, 322)
+        assert ops[scale_idx + 1] == ("translate", -305, -322)
 
     def test_render_combined_transform(self):
         child = _MockChild()

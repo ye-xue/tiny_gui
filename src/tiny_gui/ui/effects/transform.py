@@ -84,16 +84,25 @@ class Transform(Component):
 
         ctx.save()
 
+        # 子组件以绝对窗口坐标绘制（self.x / self.y 是绝对坐标，见
+        # Component.set_bounds_internal），因此变换中心也必须用窗口坐标，
+        # 否则旋转/缩放会以靠近窗口左上角的点为枢轴，而非组件自身中心。
+        # 取组件中心在窗口坐标系下的绝对位置作为变换枢轴。
+        w, h = self._intrinsic_size
+        cx = self.x + w / 2
+        cy = self.y + h / 2
+
         if self.dx != 0 or self.dy != 0:
             ctx.translate(self.dx, self.dy)
 
         if self.rotation != 0:
-            cx = self._intrinsic_size[0] / 2
-            cy = self._intrinsic_size[1] / 2
             ctx.rotate(self.rotation, cx, cy)
 
         if self.scale_x != 1.0 or self.scale_y != 1.0:
+            # 围绕组件中心缩放：translate(cx,cy) → scale → translate(-cx,-cy)
+            ctx.translate(cx, cy)
             ctx.scale(self.scale_x, self.scale_y)
+            ctx.translate(-cx, -cy)
 
         self._child.render(ctx)
         ctx.restore()
