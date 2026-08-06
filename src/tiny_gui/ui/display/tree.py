@@ -220,6 +220,10 @@ class Tree(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
+        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
+
         visible = self._flatten_visible_nodes()
         font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=400)
 
@@ -232,25 +236,25 @@ class Tree(Component):
         selected_bg_color = primary_color.with_alpha(20)
 
         context.save_clip()
-        context.clip_rect(self.x, self.y, self.width, self.height)
+        context.clip_rect(0, 0, self.width, self.height)
 
         for i, (node, depth) in enumerate(visible):
-            row_y = self.y + i * self._row_height - self.scroll_offset
+            row_y = i * self._row_height - self.scroll_offset
 
             # 跳过不可见行
-            if row_y + self._row_height < self.y:
+            if row_y + self._row_height < 0:
                 continue
-            if row_y > self.y + self.height:
+            if row_y > self.height:
                 break
 
             if node.selected:
-                sel_rect = Rect(self.x, row_y, self.width, self._row_height)
+                sel_rect = Rect(0, row_y, self.width, self._row_height)
                 context.draw_rectangle(sel_rect, fill_color=selected_bg_color)
             elif node == self._hovered_node:
-                hov_rect = Rect(self.x, row_y, self.width, self._row_height)
+                hov_rect = Rect(0, row_y, self.width, self._row_height)
                 context.draw_rectangle(hov_rect, fill_color=hover_bg_color)
 
-            indent_x = self.x + depth * self._indent
+            indent_x = depth * self._indent
 
             if node.children:
                 arrow_s = 12
@@ -274,13 +278,15 @@ class Tree(Component):
             )
             _, text_height = context.measure_text(node.label, font)
             text_y = row_y + (self._row_height - text_height) / 2
-            label_rect = Rect(text_x, text_y, self.width - text_x + self.x, text_height)
+            label_rect = Rect(text_x, text_y, self.width - text_x, text_height)
             context.draw_text(node.label, label_rect, font, label_color)
 
         context.restore_clip()
 
         if self.scrollbar and self.scrollbar.visible:
             self.scrollbar.render(context)
+
+        context.restore()
 
     def find_component_at(self, x: float, y: float):
         if not self.visible or not self.contains_point(x, y):

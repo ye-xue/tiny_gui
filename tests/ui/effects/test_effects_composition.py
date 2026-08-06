@@ -128,8 +128,13 @@ class TestEffectsCompositionRender:
         assert "save" not in ctx.operations
         assert ("set_opacity", 0.0) not in ctx.operations
 
-    def test_full_opacity_skips_opacity_layer_save(self):
-        """opacity=1.0 时 Opacity 层直接 passthrough，不 save/restore（Transform 层仍 save）"""
+    def test_full_opacity_still_translates_offset(self):
+        """opacity=1.0 时 Opacity 层仍 save/translate(offset)/restore 定位子组件
+
+        局部坐标模型下，opacity=1 不再 passthrough——必须 save+translate(offset)+restore
+        才能把子组件放到正确位置（与 test_compositing.test_render_opacity_one_passthrough
+        对齐）。但 1.0 不应调用 set_opacity。
+        """
         child = _MockChild()
         comp = Opacity(opacity=1.0, child=Transform(dx=8, dy=8, child=child))
         comp.layout(BoxConstraints(0, 200, 0, 200))
@@ -137,10 +142,59 @@ class TestEffectsCompositionRender:
         comp.render(ctx)
 
         assert child.render_calls == 1
-        # 仅 Transform 层 save/restore，Opacity 层 passthrough
-        assert ctx.operations.count("save") == 1
-        assert ctx.operations.count("restore") == 1
+        # Opacity 层 + Transform 层各一对 save/restore
+        assert ctx.operations.count("save") == 2
+        assert ctx.operations.count("restore") == 2
+        # opacity=1 不应设置透明度
         assert ("set_opacity", 1.0) not in ctx.operations
+        # Transform 的 dx/dy 仍应用
+        assert ("translate", 8, 8) in ctx.operations
+
+    def test_nested_offset_translate_precedes_effect_translate(self):
+        """嵌套时 offset-translate（定位）先于效果 translate（dx/dy）应用
+
+        把复合组件布局到非零 offset，验证：
+        - 外层 Opacity 的 offset-translate 出现在 Transform 的 dx/dy translate 之前
+        - 二者都在 child.render 之前
+        - 旋转/缩放 pivot 仍是局部中心，不受 offset 影响
+        """
+        child = _MockChild()
+        inner = Transform(dx=10, dy=10, child=child)
+        comp = Opacity(opacity=0.5, child=inner)
+        comp.layout(BoxConstraints(0, 200, 0, 200))
+        # 模拟外层被布局到非零位置
+        comp.offset_x, comp.offset_y = 70, 90
+        inner.offset_x, inner.offset_y = 0, 0  # Opacity.layout 把 child 放在 (0,0)
+        ctx = _MockCtx()
+        comp.render(ctx)
+
+        ops = ctx.operations
+        offset_t = ("translate", 70, 90)
+        effect_t = ("translate", 10, 10)
+        assert offset_t in ops
+        assert effect_t in ops
+        assert ops.index(offset_t) < ops.index(effect_t)
+        assert ("set_opacity", 0.5) in ops
+        assert ops.index(offset_t) < ops.index(("set_opacity", 0.5))
+
+    def test_cliprect_uses_local_rect_when_positioned(self):
+        """ClipRect 位于非零位置时，裁剪框仍是局部 (0,0,w,h)，offset 通过 translate 应用"""
+        child = _MockChild()
+        comp = ClipRect(child=Opacity(opacity=0.4, child=child))
+        comp.layout(BoxConstraints(0, 200, 0, 200))
+        comp.offset_x, comp.offset_y = 30, 40
+        comp.width, comp.height = 100, 60
+        ctx = _MockCtx()
+        comp.render(ctx)
+
+        # 裁剪框为局部 (0,0,100,60)，不是绝对 (30,40,100,60)
+        assert ("clip_rect", 0, 0, 100, 60) in ctx.operations
+        assert ("clip_rect", 30, 40, 100, 60) not in ctx.operations
+        # offset 通过 translate 应用，且在 clip 之前
+        assert ("translate", 30, 40) in ctx.operations
+        assert ctx.operations.index(("translate", 30, 40)) < ctx.operations.index(
+            ("clip_rect", 0, 0, 100, 60)
+        )
 
 
 class TestEffectsCompositionLayout:

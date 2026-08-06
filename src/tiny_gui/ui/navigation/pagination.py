@@ -279,9 +279,13 @@ class Pagination(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
+        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
         if self._show_total:
             self._render_total(context)
         self._render_pagers(context)
+        context.restore()
 
     def _render_total(self, context: IGraphicsContext):
         font = Font(size=self._font_size, weight=400)
@@ -289,7 +293,7 @@ class Pagination(Component):
         text_color = DesignTokens.colors.text_regular
         text = f"共 {self._total} 条"
         tw = self._measure_text_width(text, self._font_size)
-        text_rect = Rect(self.x, self.y + 4, tw, self._font_size)
+        text_rect = Rect(0, 4, tw, self._font_size)
         context.draw_text(text, text_rect, font, text_color)
 
     def _measure_text(self, text: str, font_size: int, font_weight: int = 400) -> Tuple[float, float]:
@@ -321,8 +325,6 @@ class Pagination(Component):
     def _render_pagers(self, context: IGraphicsContext):
         rects = self._get_pager_rects()
         offset_x = self._get_offset_x()
-        abs_x = self.x
-        abs_y = self.y
 
         font = Font(size=self._font_size, weight=400)
         active_font = Font(size=self._font_size, weight=700)
@@ -336,8 +338,8 @@ class Pagination(Component):
         text_secondary_tok = DesignTokens.colors.text_secondary
 
         for i, (key, rx, ry, rw, rh) in enumerate(rects):
-            rx_abs = abs_x + offset_x + rx
-            ry_abs = abs_y + ry
+            rx_abs = offset_x + rx
+            ry_abs = ry
             is_active = isinstance(key, int) and key == self._current
             is_hovered = i == self._hovered_pager
             is_disabled = (key == "prev" and self._current <= 1) or (

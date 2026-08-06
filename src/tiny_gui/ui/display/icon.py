@@ -244,6 +244,9 @@ class Icon(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
+        # 局部坐标模型：translate 到自身相对父级的位置
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
         if self._text:
             self._render_text_icon(context, self._color)
         else:
@@ -251,6 +254,7 @@ class Icon(Component):
             for child in self._children:
                 if isinstance(child, Svg):
                     child.render(context)
+        context.restore()
 
     def _render_text_icon(self, context: IGraphicsContext, color: Color):
         font_size = int(self._icon_size)
@@ -262,10 +266,10 @@ class Icon(Component):
             font_size = max(6, int(font_size * self.width / text_w))
             font = Font(size=font_size, weight=400)
 
-        # 垂直居中
+        # 垂直居中（局部坐标：原点即组件左上角）
         actual_h = font_size
         y_offset = (self.height - actual_h) / 2
-        rect = Rect(self.x, self.y + y_offset, self.width, actual_h)
+        rect = Rect(0, y_offset, self.width, actual_h)
         context.draw_text(self._text, rect, font, color)
 
     # ==================== 兼容方法（委托给 Svg）====================

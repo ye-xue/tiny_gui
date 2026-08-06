@@ -392,15 +392,14 @@ class Input(Component):
             self._on_blur_internal()
 
     def _apply_ime_settings(self):
-        """应用 IME 设置到窗口管理器"""
+        """应用 IME 设置到窗口（UI Window 已提供 set_ime_allowed / set_ime_purpose）"""
         window = self.get_root_window()
-        if window and hasattr(window, "wm"):
-            wm = window.wm
-            hwnd = window.hwnd
-            if hasattr(wm, "set_ime_allowed"):
-                wm.set_ime_allowed(hwnd, self._ime_allowed)
-            if hasattr(wm, "set_ime_purpose"):
-                wm.set_ime_purpose(hwnd, self._ime_purpose)
+        if not window:
+            return
+        if hasattr(window, "set_ime_allowed"):
+            window.set_ime_allowed(self._ime_allowed)
+        if hasattr(window, "set_ime_purpose"):
+            window.set_ime_purpose(self._ime_purpose)
 
     def _get_visible_text_segment(
         self, context, text: str, scroll_offset: float, visible_width: float, return_start_index: bool = False
@@ -819,9 +818,9 @@ class Input(Component):
                 max_scroll_y = max(0, content_height - visible_height)
                 if max_scroll_y > 0:
                     self._auto_scroll_to_cursor = False
-                    self.scroll_offset_y = max(
-                        0, min(max_scroll_y, self.scroll_offset_y - delta * self._font_size // 2)
-                    )
+                    # 归一化滚轮步进（±120/格 → 2 行字高/格），避免一步滚到顶/底
+                    scroll_step = int(delta / 120 * (self._font_size * 2))
+                    self.scroll_offset_y = max(0, min(max_scroll_y, self.scroll_offset_y - scroll_step))
                     if self._scrollbar:
                         self._scrollbar.notify_scroll_active()
                     self.request_repaint()
@@ -1586,9 +1585,13 @@ class Input(Component):
                 _, text_height = context.measure_text("A", font)
 
                 if self.multiline:
-                    line_index, _ = self._get_cursor_line_and_col()
+                    # 使用视觉行号（与文本渲染一致）：换行后内容行号 ≠ 视觉行号
+                    visible_width = max(1, self.width - self._padding_x * 2)
+                    full_text = self._get_text()
+                    wrapped_lines = self._get_wrapped_lines(full_text, visible_width, font, context)
+                    visual_idx, _ = self._get_cursor_visual_line_col(wrapped_lines)
                     line_height = text_height + 2
-                    area_y = abs_y + self._padding_y + line_index * line_height - self.scroll_offset_y
+                    area_y = abs_y + self._padding_y + visual_idx * line_height - self.scroll_offset_y
                     area_h = line_height
                 else:
                     vertical_offset = max(0, (self.height - text_height) // 2)
@@ -1598,9 +1601,10 @@ class Input(Component):
                 area_x = cursor_screen_x
                 area_w = max(2.0, text_height * 0.6)
 
-                wm = root.wm
-                if hasattr(wm, "set_ime_cursor_area"):
-                    wm.set_ime_cursor_area(hwnd, area_x, area_y, area_w, area_h)
+                # UI Window 已提供 set_ime_cursor_area（转发到平台层），
+                # 传入窗口客户区逻辑坐标
+                if hasattr(root, "set_ime_cursor_area"):
+                    root.set_ime_cursor_area(area_x, area_y, area_w, area_h)
             finally:
                 renderer.release_measure_context(hwnd, context)
         except Exception:
@@ -1647,14 +1651,14 @@ class Input(Component):
         thumb_height = max(self._scrollbar.min_thumb_size, int(visible_height * visible_height / content_height))
         track_height = visible_height
 
-        if max_scroll_y > 0:
-            int(self.scroll_offset_y * (track_height - thumb_height) / max_scroll_y)
-
-        self.width - self._scrollbar.fixed_size - 3
         sb_y = self._padding_y
         sb_rel_y = rel_y - sb_y
 
-        if 0 <= sb_rel_y < thumb_height:
+        # 滑块实际渲染位置（与 Scrollbar._update_thumb_rect 一致），
+        # 滚动后滑块不在轨道顶部，须用真实 thumb_y 判定抓取
+        thumb_y = int(self.scroll_offset_y * (track_height - thumb_height) / max_scroll_y) if max_scroll_y > 0 else 0
+
+        if thumb_y <= sb_rel_y < thumb_y + thumb_height:
             self._is_scrollbar_dragging = True
             window = self.get_root_window()
             if window:
@@ -1788,25 +1792,25 @@ class Input(Component):
             )
             if "\n" in self.placeholder:
                 placeholder_wrapped = self._get_wrapped_lines(self.placeholder, visible_width, font, context)
-                draw_x = self.x + self._padding_x
+                draw_x = self._padding_x
                 for i, pw_line in enumerate(placeholder_wrapped):
-                    line_y = self.y + self._padding_y + i * line_height - self.scroll_offset_y
-                    if line_y + line_height <= self.y:
+                    line_y = self._padding_y + i * line_height - self.scroll_offset_y
+                    if line_y + line_height <= 0:
                         continue
-                    if line_y >= self.y + self.height:
+                    if line_y >= self.height:
                         continue
                     line_rect = Rect(draw_x, line_y, visible_width, text_height)
                     context.draw_text(pw_line["text"], line_rect, font, placeholder_color)
             else:
-                placeholder_rect = Rect(self.x + self._padding_x, self.y + self._padding_y, visible_width, text_height)
+                placeholder_rect = Rect(self._padding_x, self._padding_y, visible_width, text_height)
                 context.draw_text(self.placeholder, placeholder_rect, font, placeholder_color)
         else:
-            draw_x = self.x + self._padding_x
+            draw_x = self._padding_x
             for i, wrapped_line in enumerate(wrapped_lines):
-                line_y = self.y + self._padding_y + i * line_height - self.scroll_offset_y
-                if line_y + line_height <= self.y:
+                line_y = self._padding_y + i * line_height - self.scroll_offset_y
+                if line_y + line_height <= 0:
                     continue
-                if line_y >= self.y + self.height:
+                if line_y >= self.height:
                     continue
 
                 line_text = wrapped_line["text"]
@@ -1826,9 +1830,9 @@ class Input(Component):
                             else:
                                 before_width = len(before_sel) * 10
                                 sel_width = len(sel_text) * 10
-                            sel_x = self.x + self._padding_x + before_width
-                            clip_left = self.x + self._padding_x
-                            clip_right = self.x + self.width - self._padding_x
+                            sel_x = self._padding_x + before_width
+                            clip_left = self._padding_x
+                            clip_right = self.width - self._padding_x
                             visible_sel_x = max(sel_x, clip_left)
                             visible_sel_w = min(sel_x + sel_width, clip_right) - visible_sel_x
                             if visible_sel_w > 0:
@@ -1851,11 +1855,11 @@ class Input(Component):
             else:
                 cursor_width = len(text_before_cursor) * 10
 
-            cursor_x = self.x + self._padding_x + cursor_width
-            cursor_y = self.y + self._padding_y + visual_line_idx * line_height - self.scroll_offset_y
+            cursor_x = self._padding_x + cursor_width
+            cursor_y = self._padding_y + visual_line_idx * line_height - self.scroll_offset_y
 
-            clip_left = self.x + self._padding_x
-            clip_right = self.x + self.width - self._padding_x
+            clip_left = self._padding_x
+            clip_right = self.width - self._padding_x
             cursor_x = max(clip_left, min(cursor_x, clip_right - 2))
 
             cursor_rect = Rect(cursor_x, cursor_y, 2, line_height)
@@ -1877,10 +1881,14 @@ class Input(Component):
 
     def render(self, context: IGraphicsContext):
         """渲染输入框 - 全部使用逻辑像素，渲染层自动转换"""
-
+        # IME/光标可见性计算依赖绝对坐标，需在 translate 之前执行
         if self.focused:
             self._ensure_cursor_visible(context)
             self._set_ime_window_position()
+
+        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
 
         if self.readonly or not self.enabled:
             # ✅ DesignTokens.colors.X 已是 Color 实例，直接使用
@@ -1892,7 +1900,7 @@ class Input(Component):
             border_color = DesignTokens.colors.primary if self.focused else DesignTokens.colors.border_base
             text_color_name = "text_primary"
 
-        rect = Rect(self.x, self.y, self.width, self.height)
+        rect = Rect(0, 0, self.width, self.height)
 
         context.draw_rectangle(
             rect,
@@ -1903,7 +1911,7 @@ class Input(Component):
         )
 
         context.save_clip()
-        context.clip_rect(self.x + self._padding_x, self.y, max(0, self.width - self._padding_x * 2), self.height)
+        context.clip_rect(self._padding_x, 0, max(0, self.width - self._padding_x * 2), self.height)
 
         font = Font(size=self._font_size, weight=400)
         try:
@@ -1924,6 +1932,7 @@ class Input(Component):
                 self._draw_toggle_button(context)
             if self.resizable:
                 self._draw_resize_handle(context)
+            context.restore()
             return
 
         visible_text = ""
@@ -1950,7 +1959,7 @@ class Input(Component):
                             context, display_placeholder, 0, visible_width, return_start_index=True
                         )
 
-                text_rect = Rect(self.x + self._padding_x, self.y + vertical_offset, visible_width, text_height)
+                text_rect = Rect(self._padding_x, vertical_offset, visible_width, text_height)
                 context.draw_text(display_placeholder, text_rect, font, placeholder_color)
         else:
             full_text = self._get_text()
@@ -2010,11 +2019,11 @@ class Input(Component):
                     sel_start_offset_x = sel_start_in_visible * char_width
                     sel_width = len(visible_sel_text) * char_width
 
-                sel_x = self.x + self._padding_x + sel_start_offset_x
-                sel_y = self.y + vertical_offset
+                sel_x = self._padding_x + sel_start_offset_x
+                sel_y = vertical_offset
 
-                clip_left = self.x + self._padding_x
-                clip_right = self.x + self.width - self._padding_x
+                clip_left = self._padding_x
+                clip_right = self.width - self._padding_x
 
                 visible_sel_x = max(sel_x, clip_left)
                 visible_sel_width = min(sel_x + sel_width, clip_right) - visible_sel_x
@@ -2034,7 +2043,7 @@ class Input(Component):
             }
             text_color = text_color_map.get(text_color_name, DesignTokens.colors.text_primary)
 
-            text_rect = Rect(self.x + self._padding_x, self.y + vertical_offset, visible_width, text_height)
+            text_rect = Rect(self._padding_x, vertical_offset, visible_width, text_height)
 
             context.draw_text(visible_text, text_rect, font, text_color)
 
@@ -2050,11 +2059,11 @@ class Input(Component):
                 else:
                     cursor_offset_x = len(visible_text_before_cursor) * 10
 
-                cursor_x = self.x + self._padding_x + cursor_offset_x
-                cursor_y = self.y + vertical_offset
+                cursor_x = self._padding_x + cursor_offset_x
+                cursor_y = vertical_offset
 
-                clip_left = self.x + self._padding_x
-                clip_right = self.x + self.width - self._padding_x
+                clip_left = self._padding_x
+                clip_right = self.width - self._padding_x
                 cursor_x = max(clip_left, min(cursor_x, clip_right - 2))
 
                 cursor_width = 2
@@ -2077,11 +2086,13 @@ class Input(Component):
         if self.multiline and self.resizable:
             self._draw_resize_handle(context)
 
+        context.restore()
+
     def _draw_clear_button(self, context):
         btn_size = self._btn_size()
         margin = self._btn_margin()
-        btn_x = self.x + self.width - margin - btn_size
-        btn_y = self.y + (self.height - btn_size) // 2
+        btn_x = self.width - margin - btn_size
+        btn_y = (self.height - btn_size) // 2
 
         if self._clear_btn_hovered:
             # ✅ DesignTokens.colors.X 已是 Color 实例，用 with_alpha 生成悬停色
@@ -2100,10 +2111,10 @@ class Input(Component):
         btn_size = self._btn_size()
         margin = self._btn_margin()
         if self.clearable and self._get_text():
-            btn_x = self.x + self.width - margin * 2 - btn_size * 2
+            btn_x = self.width - margin * 2 - btn_size * 2
         else:
-            btn_x = self.x + self.width - margin - btn_size
-        btn_y = self.y + (self.height - btn_size) // 2
+            btn_x = self.width - margin - btn_size
+        btn_y = (self.height - btn_size) // 2
 
         if self._toggle_btn_hovered:
             # ✅ DesignTokens.colors.X 已是 Color 实例，用 with_alpha 生成悬停色
@@ -2149,8 +2160,8 @@ class Input(Component):
 
     def _draw_resize_handle(self, context):
         sz = self.RESIZE_HANDLE_SIZE
-        rx = self.x + self.width - sz
-        ry = self.y + self.height - sz
+        rx = self.width - sz
+        ry = self.height - sz
         handle_color = Color(60, 60, 60, 220) if self._resize_handle_hovered else Color(100, 100, 100, 180)
         margin = 2
         sz -= margin * 2

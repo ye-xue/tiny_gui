@@ -195,10 +195,14 @@ class Steps(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
+        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
         if self._direction == StepsDirection.HORIZONTAL:
             self._render_horizontal(context)
         else:
             self._render_vertical(context)
+        context.restore()
 
     def _render_horizontal(self, context: IGraphicsContext):
         n = len(self._items)
@@ -218,8 +222,8 @@ class Steps(Component):
 
         for i, item in enumerate(self._items):
             status = self._get_step_status(i)
-            cx = self.x + step_w * i + step_w / 2
-            cy = self.y + circle_r + 4
+            cx = step_w * i + step_w / 2
+            cy = circle_r + 4
 
             if status == "finished":
                 circle_color = primary_color
@@ -258,7 +262,7 @@ class Steps(Component):
             if i < n - 1:
                 line_y = cy
                 line_start = cx + circle_r + 4
-                line_end = self.x + step_w * (i + 1) + step_w / 2 - circle_r - 4
+                line_end = step_w * (i + 1) + step_w / 2 - circle_r - 4
                 line_color = primary_color if status == "finished" else border_color
                 context.draw_line(line_start, line_y, line_end, line_y, line_color, 2)
 
@@ -280,8 +284,8 @@ class Steps(Component):
 
         for i, item in enumerate(self._items):
             status = self._get_step_status(i)
-            cx = self.x + circle_r + 4
-            cy = self.y + step_h * i + circle_r + 4
+            cx = circle_r + 4
+            cy = step_h * i + circle_r + 4
 
             if status == "finished":
                 circle_color = primary_color
@@ -320,7 +324,7 @@ class Steps(Component):
             if i < n - 1:
                 line_x = cx
                 line_start = cy + circle_r + 4
-                line_end = self.y + step_h * (i + 1) + circle_r + 4 - circle_r - 4
+                line_end = step_h * (i + 1) + circle_r + 4 - circle_r - 4
                 line_color = primary_color if status == "finished" else border_color
                 context.draw_line(line_x, line_start, line_x, line_end, line_color, 2)
 

@@ -153,19 +153,23 @@ class Badge(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
+        # 局部坐标模型：translate 到自身相对父级的位置
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
         if self._child and self._child.visible:
             self._child.render(context)
 
         if not self._hidden and (self._dot or self._value > 0):
             self._render_badge(context)
+        context.restore()
 
     def _render_badge(self, context: IGraphicsContext):
         badge_color = self.effective_color
 
         if self._dot:
             dot_size = 8
-            cx = self.x + self.width - dot_size / 2
-            cy = self.y + dot_size / 2
+            cx = self.width - dot_size / 2
+            cy = dot_size / 2
             dot_rect = Rect(cx - dot_size / 2, cy - dot_size / 2, dot_size, dot_size)
             context.draw_ellipse(
                 dot_rect,
@@ -184,8 +188,8 @@ class Badge(Component):
             badge_h = max(th + 4, self._font_size + 4)
             badge_w = max(tw + 8, badge_h)
 
-            cx = self.x + self.width - badge_w / 2
-            cy = self.y - badge_h / 2 + 2
+            cx = self.width - badge_w / 2
+            cy = -badge_h / 2 + 2
 
             badge_rect = Rect(cx, cy, badge_w, badge_h)
             context.draw_ellipse(

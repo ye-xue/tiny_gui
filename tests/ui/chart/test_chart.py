@@ -3,9 +3,14 @@ Chart 组件完整参数测试
 覆盖全部 23 个构造参数 + datasets 子参数 + 所有 setter + 边界条件
 """
 
+import math
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+
 import pytest
 
 from tiny_gui.core import Color
+from tiny_gui.core.events import EventType, MouseInputEvent
 from tiny_gui.ui import (
     CHART_BAR,
     CHART_BUBBLE,
@@ -1030,6 +1035,43 @@ class TestEvents:
         assert c._hover_point is None
         assert c._hover_bar is None
         assert c._hover_slice is None
+
+    @staticmethod
+    def _make_measure_ctx():
+        """构造可渲染 Chart 的图形上下文 mock"""
+        ctx = MagicMock()
+        ctx.measure_text = lambda text, font: (len(str(text)) * 7, 12)
+        ctx.create_path.return_value = MagicMock()
+        return ctx
+
+    def _make_mouse_move(self, x: float, y: float) -> MouseInputEvent:
+        return MouseInputEvent(EventType.MOUSE_MOVE, SimpleNamespace(x=x, y=y))
+
+    def test_tooltip_hit_local_coordinate(self):
+        """局部坐标迁移后：鼠标位于数据点（窗口坐标）时 tooltip 应命中
+
+        回归：渲染缓存 _cached_* 为局部坐标，_on_mouse_move 必须先把窗口坐标
+        转为局部坐标做命中测试，并用绝对坐标调用 Tooltip.show。
+        """
+        c = Chart(data=[10, 35, 20, 45], labels=["A", "B", "C", "D"])
+        c.layout(BoxConstraints(min_width=0, max_width=600, min_height=0, max_height=300))
+        c.offset_x = 120.0
+        c.offset_y = 80.0
+
+        c.render(self._make_measure_ctx())
+        assert len(c._cached_points) > 0
+
+        (si, pi), (px, py) = list(c._cached_points.items())[0]
+        abs_x, abs_y = c.get_absolute_position()
+
+        # 鼠标落在数据点上（窗口绝对坐标）
+        c._on_mouse_move(self._make_mouse_move(abs_x + px, abs_y + py))
+        assert c._tooltip_visible, "鼠标在数据点上应命中 tooltip"
+        assert c._tooltip_text
+
+        # 鼠标远离数据点应隐藏
+        c._on_mouse_move(self._make_mouse_move(abs_x - 200, abs_y - 200))
+        assert not c._tooltip_visible, "鼠标远离数据点应隐藏 tooltip"
 
 
 # ==================== 边界条件 ====================

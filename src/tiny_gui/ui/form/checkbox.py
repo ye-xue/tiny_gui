@@ -203,9 +203,14 @@ class Checkbox(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
+        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
+
         box = self._box_size
         box_y = (self.height - box) / 2
-        box_rect = Rect(self.x, self.y + box_y, box, box)
+        # 局部坐标：方框原点为 (0, box_y)
+        box_rect = Rect(0, box_y, box, box)
 
         border_radius = (
             DesignTokens.border_radius.RADIUS_SMALL if hasattr(DesignTokens.border_radius, "RADIUS_SMALL") else 2
@@ -247,8 +252,9 @@ class Checkbox(Component):
             font = Font(size=self._font_size, weight=400)
             _, text_height = context.measure_text(self._label, font)
 
-            label_x = self.x + box + DesignTokens.spacing.SPACING_2
-            label_y = self.y + (self.height - text_height) / 2
+            # 局部坐标：label 起始 x = box + spacing，y 居中
+            label_x = box + DesignTokens.spacing.SPACING_2
+            label_y = (self.height - text_height) / 2
 
             if not self.enabled:
                 text_color = DesignTokens.colors.text_disabled
@@ -257,6 +263,8 @@ class Checkbox(Component):
 
             label_rect = Rect(label_x, label_y, self.width - box - DesignTokens.spacing.SPACING_2, text_height)
             context.draw_text(self._label, label_rect, font, text_color)
+
+        context.restore()
 
     def _draw_checkmark(self, context: IGraphicsContext, box_rect: Rect, color: Color):
         """绘制勾选标记"""

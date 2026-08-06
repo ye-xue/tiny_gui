@@ -77,6 +77,19 @@ class SpyContext:
     def restore(self):
         self._record("restore")
 
+    # ===== 坐标变换（局部坐标模型：记录但不实际变换，测试只关心传给 draw_* 的矩形） =====
+    def translate(self, dx, dy):
+        self._record("translate", dx=dx, dy=dy)
+
+    def rotate(self, angle, cx=0, cy=0):
+        self._record("rotate", angle=angle, cx=cx, cy=cy)
+
+    def scale(self, sx, sy):
+        self._record("scale", sx=sx, sy=sy)
+
+    def set_opacity(self, opacity):
+        self._record("set_opacity", opacity=opacity)
+
     def save_clip(self):
         self._record("save_clip")
 

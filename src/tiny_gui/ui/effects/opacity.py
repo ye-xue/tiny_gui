@@ -7,7 +7,6 @@ Opacity 静态透明度包装器
     Opacity(opacity=0.4, child=Button(text="已禁用"))
 """
 
-from ...core import Rect
 from ...platform.rendering import IGraphicsContext
 from ..core import BoxConstraints, Component
 
@@ -64,14 +63,13 @@ class Opacity(Component):
             self._child.set_bounds_internal(0, 0, child_w, child_h)
         return self._intrinsic_size
 
-    def render(self, ctx: IGraphicsContext, bg_rect: Rect = None):
+    def render(self, ctx: IGraphicsContext):
         if not self._child or self.opacity <= 0:
-            return
-        if self.opacity >= 1.0:
-            self._child.render(ctx)
             return
 
         ctx.save()
-        ctx.set_opacity(self.opacity)
+        ctx.translate(self.offset_x, self.offset_y)
+        if self.opacity < 1.0:
+            ctx.set_opacity(self.opacity)
         self._child.render(ctx)
         ctx.restore()

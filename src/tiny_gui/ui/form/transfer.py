@@ -338,15 +338,19 @@ class Transfer(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
+        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
+
         panel_w = (self.width - 44) / 2
         side = "left"
         self._render_panel(
-            context, self.x, self._get_left_items(), self._titles[0], self._left_checked, self._scroll_offset_left, side
+            context, 0, self._get_left_items(), self._titles[0], self._left_checked, self._scroll_offset_left, side
         )
         side = "right"
         self._render_panel(
             context,
-            self.x + panel_w + 44,
+            panel_w + 44,
             self._get_right_items(),
             self._titles[1],
             self._right_checked,
@@ -354,6 +358,7 @@ class Transfer(Component):
             side,
         )
         self._render_buttons(context, panel_w)
+        context.restore()
 
     def _render_panel(
         self,
@@ -375,7 +380,7 @@ class Transfer(Component):
         border_color = DesignTokens.colors.border_lighter
         header_bg_color = DesignTokens.colors.bg_page
 
-        panel_rect = Rect(px, self.y, panel_w_size, self.height)
+        panel_rect = Rect(px, 0, panel_w_size, self.height)
         context.draw_rectangle(
             panel_rect,
             fill_color=bg_color,
@@ -384,7 +389,7 @@ class Transfer(Component):
             radius=DesignTokens.border_radius.RADIUS_SM,
         )
 
-        header_rect = Rect(px, self.y, panel_w_size, header_h)
+        header_rect = Rect(px, 0, panel_w_size, header_h)
         context.draw_rectangle(
             header_rect,
             fill_color=header_bg_color,
@@ -395,12 +400,12 @@ class Transfer(Component):
         font_header = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=600)
         title_color = DesignTokens.colors.text_primary
         header_text = f"{title} ({len(checked)}/{len(items)})"
-        title_rect = Rect(px + 12, self.y + 8, panel_w_size - 24, DesignTokens.typography.FONT_SIZE_SM)
+        title_rect = Rect(px + 12, 8, panel_w_size - 24, DesignTokens.typography.FONT_SIZE_SM)
         context.draw_text(header_text, title_rect, font_header, title_color)
 
         context.save_clip()
         list_clip_x = px + 1
-        list_clip_y = self.y + header_h
+        list_clip_y = header_h
         list_clip_w = panel_w_size - 2
         list_clip_h = panel_list_h
         context.clip_rect(list_clip_x, list_clip_y, list_clip_w, list_clip_h)
@@ -418,7 +423,7 @@ class Transfer(Component):
 
         for i in range(first_visible, last_visible):
             item = items[i]
-            item_y = self.y + header_h + i * item_h - scroll_offset
+            item_y = header_h + i * item_h - scroll_offset
 
             if item.key in checked:
                 sel_rect = Rect(px, item_y, panel_w_size, item_h)
@@ -478,7 +483,7 @@ class Transfer(Component):
         scrollbar_w = 6
         scrollbar_margin = 2
         sb_x = px + panel_w_size - scrollbar_w - scrollbar_margin
-        sb_y = self.y + header_h + 2
+        sb_y = header_h + 2
         sb_h = panel_list_h - 4
 
         max_scroll = max(0, content_h - panel_list_h)
@@ -509,7 +514,7 @@ class Transfer(Component):
         has_left = len(self._left_checked) > 0 and self.enabled
         has_right = len(self._right_checked) > 0 and self.enabled
 
-        gap_center_x = self.x + panel_w + 22
+        gap_center_x = panel_w + 22
 
         for i, (active, icon_class) in enumerate(
             [
@@ -517,7 +522,7 @@ class Transfer(Component):
                 (has_right, Left),
             ]
         ):
-            by = self.y + self.height / 2 - 32 + i * 36
+            by = self.height / 2 - 32 + i * 36
             bx = gap_center_x - btn_w / 2
 
             if active:

@@ -109,5 +109,10 @@ class AnimatedBuilder(Component):
             self._child.set_bounds_internal(0, 0, child_w, child_h)
         return self._intrinsic_size
 
-    def render(self, ctx: IGraphicsContext, bg_rect: Rect = None):
+    def render(self, ctx: IGraphicsContext):
+        # 局部坐标模型：translate 到自身相对父级的位置
+        # builder 在局部坐标系下绘制；child（如有）已通过 set_bounds_internal 定位
+        ctx.save()
+        ctx.translate(self.offset_x, self.offset_y)
         self._builder(ctx, self._child)
+        ctx.restore()

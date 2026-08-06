@@ -122,7 +122,11 @@ class TestOpacity:
         ctx = _MockGraphicsContext()
         op.render(ctx)
         assert child.render_calls == 1
-        assert "save" not in ctx.operations
+        # 局部坐标模型：opacity=1 仍需 save/translate(offset)/restore 来定位子组件
+        assert ctx.operations[0] == "save"
+        assert ctx.operations[-1] == "restore"
+        # opacity=1 不应设置透明度
+        assert not any(o[0] == "set_opacity" for o in ctx.operations if isinstance(o, tuple))
 
     def test_render_opacity_partial(self):
         child = _MockChild()
@@ -130,7 +134,9 @@ class TestOpacity:
         ctx = _MockGraphicsContext()
         op.render(ctx)
         assert child.render_calls == 1
-        assert ctx.operations[:2] == ["save", ("set_opacity", 0.4)]
+        # save → translate(offset) → set_opacity → child → restore
+        assert ctx.operations[0] == "save"
+        assert ("set_opacity", 0.4) in ctx.operations
         assert ctx.operations[-1] == "restore"
 
 
@@ -198,8 +204,9 @@ class TestTransform:
         assert child.render_calls == 1
         assert any(op[0] == "rotate" for op in ctx.operations)
 
-    def test_render_rotate_center_at_origin_when_unpositioned(self):
-        # 未定位时（self.x=self.y=0），旋转中心 = 本地中心 (w/2, h/2)
+    def test_render_rotate_center_is_local(self):
+        # 局部坐标模型：旋转枢轴始终为组件局部中心 (w/2, h/2)，
+        # 与绝对窗口坐标 (self.x/self.y) 无关 —— 这是 Transform bug 的根治验证。
         child = _MockChild()
         tr = Transform(rotation=45, child=child)
         tr._intrinsic_size = (100, 60)
@@ -207,22 +214,29 @@ class TestTransform:
         tr.render(ctx)
         rotate_ops = [op for op in ctx.operations if op[0] == "rotate"]
         assert len(rotate_ops) == 1
+        # 局部中心 (50, 30)，与 self.x/self.y 无关
         assert rotate_ops[0] == ("rotate", 45, 50, 30)
 
-    def test_render_rotate_center_uses_window_position(self):
-        # 关键回归：子组件以绝对窗口坐标绘制，旋转中心必须用窗口坐标，
-        # 即 (self.x + w/2, self.y + h/2)，否则枢轴会落在窗口左上角附近
+    def test_render_rotate_center_independent_of_position(self):
+        # 关键回归：即便组件位于非零位置，旋转枢轴仍是局部中心 (55, 22)，
+        # 而非窗口坐标 (self.x+55, self.y+22)。原 bug 会把枢轴落在窗口左上角附近。
         child = _MockChild()
         tr = Transform(rotation=30, child=child)
         tr._intrinsic_size = (110, 44)
+        # 模拟组件被布局到非零位置：offset（相对父级）与绝对坐标都设非零
+        tr.offset_x = 250
+        tr.offset_y = 300
         tr.x = 250
         tr.y = 300
         ctx = _MockGraphicsContext()
         tr.render(ctx)
         rotate_ops = [op for op in ctx.operations if op[0] == "rotate"]
         assert len(rotate_ops) == 1
-        # 中心 = (250 + 55, 300 + 22)
-        assert rotate_ops[0] == ("rotate", 30, 305, 322)
+        # 局部枢轴 (55, 22) —— 不受 tr.x/tr.y 影响
+        assert rotate_ops[0] == ("rotate", 30, 55, 22)
+        # offset-translate 出现在 rotate 之前
+        assert ("translate", 250, 300) in ctx.operations
+        assert ctx.operations.index(("translate", 250, 300)) < ctx.operations.index(rotate_ops[0])
 
     def test_render_scale_only(self):
         child = _MockChild()
@@ -233,24 +247,29 @@ class TestTransform:
         assert child.render_calls == 1
         assert ("scale", 1.5, 2.0) in ctx.operations
 
-    def test_render_scale_center_uses_window_position(self):
-        # 缩放同样需围绕组件窗口坐标中心，否则会以窗口原点为枢轴飞出
+    def test_render_scale_center_is_local(self):
+        # 缩放枢轴同样是局部中心 (w/2, h/2)，与组件绝对位置无关。
+        # 围绕中心缩放序列：translate(cx,cy) → scale → translate(-cx,-cy)
         child = _MockChild()
         tr = Transform(scale_x=1.3, scale_y=1.3, child=child)
         tr._intrinsic_size = (110, 44)
+        tr.offset_x = 250
+        tr.offset_y = 300
         tr.x = 250
         tr.y = 300
         ctx = _MockGraphicsContext()
         tr.render(ctx)
         ops = ctx.operations
-        # 期望序列：translate(cx,cy) → scale → translate(-cx,-cy)
-        # cx = 250 + 55 = 305, cy = 300 + 22 = 322
-        assert ("translate", 305, 322) in ops
+        # 局部中心 cx=55, cy=22（不受 tr.x/tr.y 影响）
+        assert ("translate", 55, 22) in ops
         assert ("scale", 1.3, 1.3) in ops
-        assert ("translate", -305, -322) in ops
+        assert ("translate", -55, -22) in ops
         scale_idx = ops.index(("scale", 1.3, 1.3))
-        assert ops[scale_idx - 1] == ("translate", 305, 322)
-        assert ops[scale_idx + 1] == ("translate", -305, -322)
+        assert ops[scale_idx - 1] == ("translate", 55, 22)
+        assert ops[scale_idx + 1] == ("translate", -55, -22)
+        # offset-translate 也存在，且在缩放序列之前
+        assert ("translate", 250, 300) in ops
+        assert ops.index(("translate", 250, 300)) < scale_idx - 1
 
     def test_render_combined_transform(self):
         child = _MockChild()
@@ -269,7 +288,9 @@ class TestTransform:
         ctx = _MockGraphicsContext()
         tr.render(ctx)
         assert child.render_calls == 1
-        assert ctx.operations == ["save", "restore"]
+        # 局部坐标模型：始终 save → translate(offset) → [无变换] → restore
+        # offset 默认 (0,0)，translate(0,0) 仍被记录
+        assert ctx.operations == ["save", ("translate", 0, 0), "restore"]
 
 
 class TestClipRect:
@@ -314,6 +335,26 @@ class TestClipRect:
         ctx = _MockGraphicsContext()
         cr.render(ctx)
         assert child.render_calls == 1
-        assert ctx.operations[0] == "save_clip"
-        assert ctx.operations[1] == ("clip_rect", 0, 0, 100, 60)
-        assert ctx.operations[-1] == "restore_clip"
+        # 局部坐标模型：save → translate(offset) → save_clip → clip_rect(0,0,w,h) → ... → restore_clip → restore
+        assert ctx.operations[0] == "save"
+        assert ctx.operations[-1] == "restore"
+        # 裁剪框为局部 (0, 0, w, h)，与组件绝对位置无关
+        assert ("clip_rect", 0, 0, 100, 60) in ctx.operations
+        assert "save_clip" in ctx.operations
+        assert "restore_clip" in ctx.operations
+
+    def test_render_clips_uses_local_rect_independent_of_position(self):
+        # 关键回归：即便 ClipRect 位于非零位置，裁剪框仍是局部 (0, 0, w, h)，
+        # 而非 (self.x, self.y, w, h)。原绝对坐标约定下会裁到错误位置。
+        child = _MockChild()
+        cr = ClipRect(child=child)
+        cr.offset_x, cr.offset_y = 30, 40
+        cr.x, cr.y = 30, 40
+        cr.width, cr.height = 100, 60
+        cr._intrinsic_size = (100, 60)
+        ctx = _MockGraphicsContext()
+        cr.render(ctx)
+        # 裁剪框仍是局部 (0,0,100,60)，offset 通过 translate 应用
+        assert ("clip_rect", 0, 0, 100, 60) in ctx.operations
+        assert ("clip_rect", 30, 40, 100, 60) not in ctx.operations
+        assert ("translate", 30, 40) in ctx.operations

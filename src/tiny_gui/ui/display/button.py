@@ -316,6 +316,9 @@ class Button(Component):
 
     def render(self, context: IGraphicsContext):
         """渲染按钮 - 全部使用逻辑像素，渲染层自动转换"""
+        # 局部坐标模型：translate 到自身相对父级的位置
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
         # ✅ §17: 通过 effective_color 统一获取主题色（用户 color 优先于 type 派生）
         # effective_color 现在直接返回 Color 实例，渲染层无需再做 Color.from_hex 转换
         theme_color = self.effective_color
@@ -419,8 +422,8 @@ class Button(Component):
                 )
                 border_color = theme_color if self.type != ComponentType.DEFAULT else DesignTokens.colors.border_base
 
-        # 创建矩形
-        rect = Rect(self.x, self.y, self.width, self.height)
+        # 创建矩形（局部坐标：原点即组件左上角）
+        rect = Rect(0, 0, self.width, self.height)
 
         # ✅ 绘制按钮背景（仅当有背景色时）
         if bg_color is not None:
@@ -455,8 +458,10 @@ class Button(Component):
             else (font_size * len(text_str), font_size)
         )
 
-        # ✅ 绘制文本（居中）
-        text_x = self.x + (self.width - text_width) // 2
-        text_y = self.y + (self.height - text_height) // 2
+        # ✅ 绘制文本（居中，局部坐标）
+        text_x = (self.width - text_width) // 2
+        text_y = (self.height - text_height) // 2
         text_rect = Rect(text_x, text_y, text_width, text_height)
         context.draw_text(text_str, text_rect, font, text_color)
+
+        context.restore()

@@ -164,6 +164,9 @@ class Avatar(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
+        # 局部坐标模型：translate 到自身相对父级的位置
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
         s = min(self.width, self.height)
         radius = s / 2 if self._circle else DesignTokens.border_radius.RADIUS_SM
 
@@ -171,21 +174,23 @@ class Avatar(Component):
             if self._circle:
                 context.save_clip()
                 path = context.create_path()
-                cx = self.x + s / 2
-                cy = self.y + s / 2
+                # 局部坐标：圆心即 (s/2, s/2)
+                cx = s / 2
+                cy = s / 2
                 r = s / 2
                 path.move_to(cx + r, cy)
                 path.arc_to(Rect(cx - r, cy - r, 2 * r, 2 * r), 0, 360)
                 path.close()
                 context.clip_path(path)
-                img_rect = Rect(self.x, self.y, s, s)
+                img_rect = Rect(0, 0, s, s)
                 context.draw_image(self._src, img_rect)
                 context.restore_clip()
             else:
-                img_rect = Rect(self.x, self.y, s, s)
+                img_rect = Rect(0, 0, s, s)
                 context.draw_image(self._src, img_rect)
         else:
-            avatar_rect = Rect(self.x, self.y, s, s)
+            # 局部坐标：背景框原点为 (0, 0)
+            avatar_rect = Rect(0, 0, s, s)
             context.draw_rectangle(
                 avatar_rect,
                 fill_color=self.effective_color,
@@ -204,8 +209,11 @@ class Avatar(Component):
                     if hasattr(context, "measure_text")
                     else (font_size * 0.6, font_size)
                 )
-                text_rect = Rect(self.x + (s - tw) / 2, self.y + (s - th) / 2, tw, th)
+                # 局部坐标：文字居中于 (s/2, s/2)
+                text_rect = Rect((s - tw) / 2, (s - th) / 2, tw, th)
                 context.draw_text(display_char, text_rect, font, text_color)
+
+        context.restore()
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()

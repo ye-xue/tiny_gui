@@ -728,10 +728,12 @@ class Console(Component):
             flat_offset += len(line.display_text) + 1
 
     def render(self, context: IGraphicsContext):
+        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
+
         self._renderer_cache = context
 
-        abs_x = self.x
-        abs_y = self.y
         viewport_w = self.width
         viewport_h = self.height
         sb_width = self.scrollbar.fixed_size if self.scrollbar else 0
@@ -740,7 +742,7 @@ class Console(Component):
 
         # 绘制带圆角的背景（覆盖全宽，包括滚动条区域）
         if self.border_radius > 0:
-            bg_rect = Rect(abs_x, abs_y, viewport_w, viewport_h)
+            bg_rect = Rect(0, 0, viewport_w, viewport_h)
             context.draw_rectangle(
                 bg_rect,
                 fill_color=self.bg_color,
@@ -748,15 +750,14 @@ class Console(Component):
                 radius=self.border_radius,
             )
 
-        context.save()
         context.save_clip()
-        context.clip_rect(abs_x, abs_y, content_w, viewport_h)
+        context.clip_rect(0, 0, content_w, viewport_h)
 
         if not self._layout_lines:
             self._build_layout_lines()
 
         if self.has_selection() and self.selectable:
-            self._render_selection(context, abs_x, abs_y)
+            self._render_selection(context)
 
         for wl in self._layout_lines:
             text = wl.segment_text
@@ -765,16 +766,17 @@ class Console(Component):
             font = wl.line.effective_font
             # effective_color 现在直接返回 Color 实例
             color_obj = wl.line.effective_color
-            text_rect = Rect(abs_x + wl.x, abs_y + wl.y, content_w - wl.x, wl.height)
+            text_rect = Rect(wl.x, wl.y, content_w - wl.x, wl.height)
             context.draw_text(text, text_rect, font, color_obj)
 
         context.restore_clip()
-        context.restore()
 
         if self.scrollbar and self.scrollbar.visible:
             self.scrollbar.render(context)
 
-    def _render_selection(self, context: IGraphicsContext, abs_x: float, abs_y: float):
+        context.restore()
+
+    def _render_selection(self, context: IGraphicsContext):
         flat_text = self._get_flat_text()
         start = min(self.selection_start, self.selection_end)
         end = max(self.selection_start, self.selection_end)
@@ -804,5 +806,5 @@ class Console(Component):
             sel_end_x = context.measure_text(prefix_end, font)[0] if prefix_end else 0
             sel_width = sel_end_x - sel_start_x
 
-            sel_rect = Rect(abs_x + wl.x + sel_start_x, abs_y + wl.y, sel_width, wl.height)
+            sel_rect = Rect(wl.x + sel_start_x, wl.y, sel_width, wl.height)
             context.draw_rectangle(sel_rect, fill_color=sel_color)

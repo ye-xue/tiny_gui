@@ -266,16 +266,21 @@ class Progress(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
+        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
         if self._circle:
             self._render_circle(context)
         else:
             self._render_bar(context)
+        context.restore()
 
     def _render_bar(self, context: IGraphicsContext):
         bar_h = self.effective_bar_height
-        bar_y = self.y + (self.height - bar_h) / 2
+        # 局部坐标：原点 (0,0) 已由 render() 的 translate 应用
+        bar_y = (self.height - bar_h) / 2
 
-        track_rect = Rect(self.x, bar_y, self.width, bar_h)
+        track_rect = Rect(0, bar_y, self.width, bar_h)
         r = bar_h / 2
         context.draw_rectangle(
             track_rect,
@@ -287,7 +292,7 @@ class Progress(Component):
         if self._indeterminate:
             bar_width = self.width * 0.3
             offset = self._anim_offset % (self.width + bar_width) - bar_width
-            fill_rect = Rect(self.x + offset, bar_y, bar_width, bar_h)
+            fill_rect = Rect(offset, bar_y, bar_width, bar_h)
             context.draw_rectangle(
                 fill_rect,
                 fill_color=self.effective_color,
@@ -298,7 +303,7 @@ class Progress(Component):
             pct = self.percentage / 100
             fill_width = max(0, self.width * pct)
             if fill_width > 0:
-                fill_rect = Rect(self.x, bar_y, fill_width, bar_h)
+                fill_rect = Rect(0, bar_y, fill_width, bar_h)
                 context.draw_rectangle(
                     fill_rect,
                     fill_color=self.effective_color,
@@ -316,19 +321,20 @@ class Progress(Component):
                 if hasattr(context, "measure_text")
                 else (len(pct_text) * 8, self.effective_font_size)
             )
-            text_x = self.x + self.width + DesignTokens.spacing.SPACING_2
-            text_y = self.y + (self.height - th) / 2
+            text_x = self.width + DesignTokens.spacing.SPACING_2
+            text_y = (self.height - th) / 2
             text_rect = Rect(text_x, text_y, tw, th)
             context.draw_text(pct_text, text_rect, font, text_color)
 
     def _render_circle(self, context: IGraphicsContext):
         size = self.effective_circle_size
         stroke = self._stroke_width or max(4, size // 10)
-        cx = self.x + size / 2
-        cy = self.y + size / 2
+        # 局部坐标：圆心即 (size/2, size/2)
+        cx = size / 2
+        cy = size / 2
         radius = (size - stroke) / 2
 
-        track_rect = Rect(self.x, self.y, size, size)
+        track_rect = Rect(0, 0, size, size)
         context.draw_ellipse(
             track_rect,
             fill_color=self.effective_track_color,

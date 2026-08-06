@@ -241,6 +241,10 @@ class Rate(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
+        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
+
         active_val = (
             self._value if self._readonly else (self._hovered_value if self._hovered_value >= 0 else self._value)
         )
@@ -257,8 +261,9 @@ class Rate(Component):
         font = Font(size=self._star_size, weight=400)
 
         for i in range(self._max):
-            star_x = self.x + i * step_w
-            star_y = self.y
+            # 局部坐标：星星起始 x = i*step_w，y = 0
+            star_x = i * step_w
+            star_y = 0
 
             if i < int(active_val):
                 star_rect = Rect(star_x, star_y, self._star_size, self._star_size)
@@ -275,6 +280,8 @@ class Rate(Component):
             else:
                 star_rect = Rect(star_x, star_y, self._star_size, self._star_size)
                 context.draw_text(self._icon, star_rect, font, void_color)
+
+        context.restore()
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()

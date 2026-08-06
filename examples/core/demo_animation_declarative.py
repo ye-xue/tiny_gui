@@ -61,15 +61,19 @@ class _ColorBox(Column):
         return (self._w, self._h)
 
     def render(self, ctx, bg_rect=None):
+        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
+        ctx.save()
+        ctx.translate(self.offset_x, self.offset_y)
         c = _hex_color(self._box_color)
-        ctx.draw_rectangle(Rect(self.x, self.y, self._w, self._h), fill_color=c)
+        ctx.draw_rectangle(Rect(0, 0, self._w, self._h), fill_color=c)
         font = Font("Segoe UI", self._font_size, weight=700)
         ctx.draw_text(
             self._box_text,
-            Rect(self.x + 5, self.y + 10, self._w - 10, 22),
+            Rect(5, 10, self._w - 10, 22),
             font=font,
             color=Color.from_rgb(255, 255, 255),
         )
+        ctx.restore()
 
 
 # ═══════════════════════════════════════════════════════════
@@ -343,6 +347,10 @@ class CompositingDemo(Column):
         return self._intrinsic_size
 
     def render(self, ctx, bg_rect=None):
+        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
+        ctx.save()
+        ctx.translate(self.offset_x, self.offset_y)
+
         for child in [self._opacity_box, self._transform_box]:
             if child.visible:
                 child.render(ctx)
@@ -354,11 +362,14 @@ class CompositingDemo(Column):
                 clip_w = int(130 * clip_progress)
                 if clip_w >= 1:
                     ctx.save_clip()
-                    ctx.clip_rect(clip_child.x, clip_child.y, clip_w, 45)
+                    # 局部坐标：裁剪位置用 clip_child 相对本组件的偏移
+                    ctx.clip_rect(clip_child.offset_x, clip_child.offset_y, clip_w, 45)
                     clip_child.render(ctx)
                     ctx.restore_clip()
             else:
                 clip_child.render(ctx)
+
+        ctx.restore()
 
 
 # ═══════════════════════════════════════════════════════════

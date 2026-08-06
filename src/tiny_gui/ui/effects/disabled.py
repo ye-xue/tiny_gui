@@ -230,14 +230,16 @@ class Disabled(Component):
         return constraints.constrain(max_child_width + 2 * self.padding, total_height)
 
     def render(self, context):
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
         # 渲染子组件
         for child in self._children:
             if child.visible:
                 child.render(context)
 
-        # 禁用时绘制半透明遮罩
+        # 禁用时绘制半透明遮罩（局部坐标，原点即组件左上角）
         if self._disabled and self.width > 0 and self.height > 0:
-            overlay_rect = Rect(self.x, self.y, self.width, self.height)
+            overlay_rect = Rect(0, 0, self.width, self.height)
             # ✅ self._mask_color 已是 Color 实例，用 with_alpha 生成带透明度的遮罩
             overlay_color = self._mask_color.with_alpha(int(self.mask_opacity * 255))
             context.draw_rectangle(
@@ -247,3 +249,4 @@ class Disabled(Component):
                 border_width=0,
                 radius=0,
             )
+        context.restore()

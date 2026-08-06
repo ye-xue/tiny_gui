@@ -460,16 +460,20 @@ class ListView(Component):
             self._controller._notify_listeners()
 
     def render(self, context: IGraphicsContext):
+        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
+
         context.save_clip()
-        context.clip_rect(self.x, self.y, self.width, self.height)
+        context.clip_rect(0, 0, self.width, self.height)
 
         for child in self._children:
             if child.visible and child != self.scrollbar:
                 if self._scroll_direction == ScrollDirection.VERTICAL:
-                    if child.y + child.height < self.y or child.y > self.y + self.height:
+                    if child.offset_y + child.height < 0 or child.offset_y > self.height:
                         continue
                 else:
-                    if child.x + child.width < self.x or child.x > self.x + self.width:
+                    if child.offset_x + child.width < 0 or child.offset_x > self.width:
                         continue
 
                 child.render(context)
@@ -478,6 +482,8 @@ class ListView(Component):
 
         if self.scrollbar and self.scrollbar.visible:
             self.scrollbar.render(context)
+
+        context.restore()
 
     def find_component_at(self, x: float, y: float):
         if not self.visible or not self.contains_point(x, y):

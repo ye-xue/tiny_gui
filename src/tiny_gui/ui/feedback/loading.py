@@ -225,25 +225,28 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
         context.draw_arc(circle_rect, self._animation_frame, 240, color=self._color, width=self._line_width)
 
     def render(self, context: IGraphicsContext):
+        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
+
         if self._child:
             self._child.render(context)
 
         if self._loading and self._child:
-            abs_x = self.x
-            abs_y = self.y
-
-            overlay_rect = Rect(abs_x, abs_y, self.width, self.height)
+            overlay_rect = Rect(0, 0, self.width, self.height)
             overlay_color = Color(255, 255, 255, int(255 * self._overlay_opacity))
             context.draw_rectangle(overlay_rect, overlay_color)
 
-            center_x = abs_x + self.width / 2
-            center_y = abs_y + self.height / 2
+            center_x = self.width / 2
+            center_y = self.height / 2
             self._render_spinner(context, center_x, center_y, self._size)
         elif not self._child:
-            center_x = self.x + self.width / 2
-            center_y = self.y + self.height / 2
+            center_x = self.width / 2
+            center_y = self.height / 2
             display_size = min(self.width, self.height)
             self._render_spinner(context, center_x, center_y, display_size)
+
+        context.restore()
 
 
 class Loading(Spinner):

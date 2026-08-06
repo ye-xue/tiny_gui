@@ -362,9 +362,6 @@ class VirtualTableEditMixin:
 
         # 使用编辑器组件渲染
         if self._editor_component is not None:
-            # 设置位置和尺寸
-            self._editor_component.x = cx + 2
-            self._editor_component.y = row_y + 2
             try:
                 constraints = BoxConstraints(
                     min_width=max(1, col_width - 4),
@@ -375,6 +372,10 @@ class VirtualTableEditMixin:
                 self._editor_component.layout(constraints)
             except Exception as e:
                 logger.debug(f"editor component layout 失败: {e}")
+            # 局部坐标模型：set_bounds_internal 设置相对表格的偏移（渲染时组件自行 translate）
+            self._editor_component.set_bounds_internal(
+                cx + 2, row_y + 2, self._editor_component.width, self._editor_component.height
+            )
             # 裁剪区域
             context.save_clip()
             context.clip_rect(cx, row_y, col_width, row_height)
@@ -401,10 +402,10 @@ class VirtualTableEditMixin:
         if col_idx < 0 or col_idx >= len(col_widths):
             return
 
-        cx = self.x + offset_x
+        cx = offset_x
         for i in range(col_idx):
             cx += col_widths[i]
-        row_y = self.y + self._header_height + self._get_row_y_position(row_idx) - self.scroll_offset
+        row_y = self._get_row_y_position(row_idx) - self.scroll_offset
         row_h = self._get_row_height_at(row_idx)
 
         self._render_editor(context, cx, row_y, col_widths[col_idx], row_h)

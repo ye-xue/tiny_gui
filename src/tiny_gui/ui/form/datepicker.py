@@ -289,16 +289,19 @@ class DatePicker(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
+        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
         self._render_input(context)
+        context.restore()
 
     def _render_input(self, context: IGraphicsContext):
-        abs_x, abs_y = self.get_absolute_position()
         input_h = self.INPUT_H
         # ✅ DesignTokens.colors.X 已是 Color 实例，直接使用
         bg_color = DesignTokens.colors.bg_disabled if not self.enabled else DesignTokens.colors.bg_white
         border_color = DesignTokens.colors.border_disabled
 
-        input_rect = Rect(abs_x, abs_y, self.width, input_h)
+        input_rect = Rect(0, 0, self.width, input_h)
         context.draw_rectangle(
             input_rect,
             fill_color=bg_color,
@@ -320,21 +323,25 @@ class DatePicker(Component):
             )
 
         text_rect = Rect(
-            abs_x + 10,
-            abs_y + (input_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+            10,
+            (input_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
             self.width - 30,
             DesignTokens.typography.FONT_SIZE_BASE,
         )
         context.draw_text(text, text_rect, font, text_color)
 
     def _render_panel(self, context: IGraphicsContext):
+        # 面板由全屏 overlay 渲染，原点定位到 DatePicker 的输入框位置
         abs_x, abs_y = self.get_absolute_position()
         panel_y = abs_y + self._get_panel_offset()
         panel_h = self.PANEL_H
         bg_color = DesignTokens.colors.bg_white
         border_color = DesignTokens.colors.border_lighter
 
-        panel_rect = Rect(abs_x, panel_y, self.width, panel_h)
+        context.save()
+        context.translate(abs_x, panel_y)
+
+        panel_rect = Rect(0, 0, self.width, panel_h)
         context.draw_rectangle(
             panel_rect,
             fill_color=bg_color,
@@ -343,18 +350,19 @@ class DatePicker(Component):
             radius=DesignTokens.border_radius.RADIUS_SM,
         )
 
-        self._render_header(context, abs_x, panel_y)
-        self._render_weekdays(context, abs_x, panel_y + 32)
-        self._render_days(context, abs_x, panel_y + 32 + 24)
+        self._render_header(context, 0, 0)
+        self._render_weekdays(context, 0, 32)
+        self._render_days(context, 0, 32 + 24)
+        context.restore()
 
-    def _render_header(self, context: IGraphicsContext, abs_x: float, y: float):
+    def _render_header(self, context: IGraphicsContext, x: float, y: float):
         font = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=600)
         text_color = DesignTokens.colors.text_primary
         arrow_color = DesignTokens.colors.text_regular
 
         title = f"{self._view_year}年{self._view_month:02d}月"
         title_rect = Rect(
-            abs_x + (self.width - len(title) * 7) / 2, y + 6, len(title) * 7, DesignTokens.typography.FONT_SIZE_SM
+            x + (self.width - len(title) * 7) / 2, y + 6, len(title) * 7, DesignTokens.typography.FONT_SIZE_SM
         )
         context.draw_text(title, title_rect, font, text_color)
 
@@ -362,42 +370,42 @@ class DatePicker(Component):
         s = 4
 
         # << prev year
-        cx = abs_x + 4
+        cx = x + 4
         context.draw_line(cx + s, nav_y - s, cx, nav_y, arrow_color, 1.5)
         context.draw_line(cx, nav_y, cx + s, nav_y + s, arrow_color, 1.5)
-        cx = abs_x + 10
+        cx = x + 10
         context.draw_line(cx + s, nav_y - s, cx, nav_y, arrow_color, 1.5)
         context.draw_line(cx, nav_y, cx + s, nav_y + s, arrow_color, 1.5)
 
         # < prev month
-        cx = abs_x + 27
+        cx = x + 27
         context.draw_line(cx + s, nav_y - s, cx, nav_y, arrow_color, 1.5)
         context.draw_line(cx, nav_y, cx + s, nav_y + s, arrow_color, 1.5)
 
         # > next month
-        cx = abs_x + self.width - 27
+        cx = x + self.width - 27
         context.draw_line(cx - s, nav_y - s, cx, nav_y, arrow_color, 1.5)
         context.draw_line(cx, nav_y, cx - s, nav_y + s, arrow_color, 1.5)
 
         # >> next year
-        cx = abs_x + self.width - 10
+        cx = x + self.width - 10
         context.draw_line(cx - s, nav_y - s, cx, nav_y, arrow_color, 1.5)
         context.draw_line(cx, nav_y, cx - s, nav_y + s, arrow_color, 1.5)
-        cx = abs_x + self.width - 4
+        cx = x + self.width - 4
         context.draw_line(cx - s, nav_y - s, cx, nav_y, arrow_color, 1.5)
         context.draw_line(cx, nav_y, cx - s, nav_y + s, arrow_color, 1.5)
 
-    def _render_weekdays(self, context: IGraphicsContext, abs_x: float, y: float):
+    def _render_weekdays(self, context: IGraphicsContext, x: float, y: float):
         font = Font(size=DesignTokens.typography.FONT_SIZE_XS, weight=400)
         text_color = DesignTokens.colors.text_secondary
         weekdays = ["日", "一", "二", "三", "四", "五", "六"]
         col_w = self.width / 7
 
         for i, day in enumerate(weekdays):
-            cell_rect = Rect(abs_x + i * col_w + (col_w - 7) / 2, y + 4, 14, DesignTokens.typography.FONT_SIZE_XS)
+            cell_rect = Rect(x + i * col_w + (col_w - 7) / 2, y + 4, 14, DesignTokens.typography.FONT_SIZE_XS)
             context.draw_text(day, cell_rect, font, text_color)
 
-    def _render_days(self, context: IGraphicsContext, abs_x: float, y: float):
+    def _render_days(self, context: IGraphicsContext, x: float, y: float):
         weeks = self._get_month_days()
         col_w = self.width / 7
         day_h = 28
@@ -413,7 +421,7 @@ class DatePicker(Component):
                 if day == 0:
                     continue
 
-                cell_x = abs_x + col_i * col_w
+                cell_x = x + col_i * col_w
                 cell_y = y + row_i * day_h
                 cell_cx = cell_x + col_w / 2
                 cell_cy = cell_y + day_h / 2

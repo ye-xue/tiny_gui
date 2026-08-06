@@ -83,9 +83,13 @@ class Flexible(Component):
         return constraints.constrain(child_w, child_h)
 
     def render(self, context: IGraphicsContext):
+        # 局部坐标模型：translate 到自身相对父级的位置，子组件在局部坐标渲染
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
         for child in self._children:
             if child.visible:
                 child.render(context)
+        context.restore()
 
 
 class Expanded(Flexible):

@@ -25,13 +25,9 @@ from tiny_gui.core.animation import (
 from tiny_gui.core import Rect, Color, Font
 
 
-def _hex_color(hex_str: str) -> Color:
-    hex_str = hex_str.lstrip("#")
-    return Color.from_rgb(
-        int(hex_str[0:2], 16),
-        int(hex_str[2:4], 16),
-        int(hex_str[4:6], 16),
-    )
+def _hex_color(hex_str) -> Color:
+    # Color.from_hex 同时接受 hex 字符串与 Color 对象（ColorTween 插值结果为 Color）
+    return Color.from_hex(hex_str)
 
 
 # ═══════════════════════════════════════════════════════════
@@ -88,17 +84,21 @@ class AnimatedBox(Column):
         return (450, 90)
 
     def render(self, ctx, bg_rect=None):
+        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
+        ctx.save()
+        ctx.translate(self.offset_x, self.offset_y)
         x = self._x_anim.value
         color = self._color_anim.value
         progress = self._curved.value
 
         c = _hex_color(color)
-        rect = Rect(self.x + x, self.y + 10, 60, 60)
+        rect = Rect(x, 10, 60, 60)
         ctx.draw_rectangle(rect, fill_color=c)
 
         font = Font("Segoe UI", 11)
-        label_rect = Rect(self.x + 10, self.y + 30, 200, 20)
+        label_rect = Rect(10, 30, 200, 20)
         ctx.draw_text(f"{self._label} ({progress:.2f})", label_rect, font=font, color=Color.from_rgb(80, 80, 80))
+        ctx.restore()
 
 
 # ═══════════════════════════════════════════════════════════
@@ -176,27 +176,31 @@ class GroupDemo(Column):
         return (450, 150)
 
     def render(self, ctx, bg_rect=None):
+        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
+        ctx.save()
+        ctx.translate(self.offset_x, self.offset_y)
         colors = ["#409eff", "#67c23a", "#e6a23c"]
         labels = ["EaseOut", "EaseIn", "EaseInOut"]
-        y_base = self.y + 10
+        y_base = 10
 
         font = Font("Segoe UI", 11)
         mode_label = "并行 (Parallel)" if self._mode == "parallel" else "顺序 (Sequential)"
-        ctx.draw_text(mode_label, Rect(self.x + 20, self.y - 5, 200, 20), font=font, color=Color.from_rgb(80, 80, 80))
+        ctx.draw_text(mode_label, Rect(20, -5, 200, 20), font=font, color=Color.from_rgb(80, 80, 80))
 
         curved_list = self._curved_list if self._mode == "parallel" else self._seq_curved
         for i, curved in enumerate(curved_list):
             progress = curved.value
             w = int(60 + 300 * progress)
             c = _hex_color(colors[i])
-            rect = Rect(self.x + 20, y_base + i * 35, w, 22)
+            rect = Rect(20, y_base + i * 35, w, 22)
             ctx.draw_rectangle(rect, fill_color=c)
             ctx.draw_text(
                 labels[i],
-                Rect(self.x + 25, y_base + i * 35 + 2, 80, 18),
+                Rect(25, y_base + i * 35 + 2, 80, 18),
                 font=Font("Segoe UI", 10),
                 color=Color.from_rgb(255, 255, 255),
             )
+        ctx.restore()
 
 
 # ═══════════════════════════════════════════════════════════

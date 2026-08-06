@@ -253,7 +253,7 @@ def demo_11_auto_subscription_cleanup():
     counter_text = Text(text=counter, font_size=18)
 
     print(f"初始计数: {counter_text.text}")
-    print(f"订阅数量: {len(counter_text._reactive_subscriptions)}")
+    print(f"订阅数量: {len(counter_text._reactive_bindings)}")
 
     set_counter(1)
     set_counter(2)
@@ -261,7 +261,7 @@ def demo_11_auto_subscription_cleanup():
 
     print("\n清理组件...")
     counter_text.unmount()
-    print(f"清理后订阅数量: {len(counter_text._reactive_subscriptions)}")
+    print(f"清理后订阅数量: {len(counter_text._reactive_bindings)}")
 
     set_counter(999)
     print(f"Signal 更新为 999，但组件值保持: {counter_text.text}")

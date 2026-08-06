@@ -122,9 +122,13 @@ class Positioned(Component):
         return constraints.constrain(actual_w, actual_h)
 
     def render(self, context: IGraphicsContext):
+        # 局部坐标模型：translate 到自身相对父级的位置，子组件在局部坐标渲染
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
         for child in self._children:
             if child.visible:
                 child.render(context)
+        context.restore()
 
 
 class Stack(Component):
@@ -303,9 +307,14 @@ class Stack(Component):
         return (max(0, x), max(0, y))
 
     def render(self, context: IGraphicsContext):
+        # 局部坐标模型：translate 到自身相对父级的位置
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
+
         if self.clip_behavior:
             context.save_clip()
-            context.clip_rect(self.x, self.y, self.width, self.height)
+            # 裁剪框为局部 (0, 0, w, h)，offset 已通过 translate 应用
+            context.clip_rect(0, 0, self.width, self.height)
 
         for child in self._children:
             if child.visible:
@@ -313,3 +322,5 @@ class Stack(Component):
 
         if self.clip_behavior:
             context.restore_clip()
+
+        context.restore()

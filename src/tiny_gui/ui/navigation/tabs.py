@@ -75,13 +75,17 @@ class _TabTitle(Component):
         if n == 0:
             return
 
+        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
+
         tab_height = self._tabs_ref._tab_height
         indicator_height = self._tabs_ref._indicator_height
         content_height = tab_height - indicator_height
 
         # ✅ DesignTokens.colors.X 已是 Color 实例，直接使用
         context.draw_rectangle(
-            Rect(self.x, self.y, self.width, tab_height),
+            Rect(0, 0, self.width, tab_height),
             fill_color=DesignTokens.colors.bg_white,
         )
 
@@ -94,8 +98,8 @@ class _TabTitle(Component):
             color = DesignTokens.colors.text_primary
 
         text_w, text_h = self.get_preferred_size()
-        text_x = self.x + (self.width - text_w) / 2
-        text_y = self.y + (content_height - text_h) / 2
+        text_x = (self.width - text_w) / 2
+        text_y = (content_height - text_h) / 2
 
         from ...core import Font
 
@@ -106,6 +110,8 @@ class _TabTitle(Component):
             font,
             color,
         )
+
+        context.restore()
 
 
 class Tabs(Component):
@@ -313,6 +319,10 @@ class Tabs(Component):
         if n == 0:
             return
 
+        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
+
         tab_width = self.width / n
 
         # 渲染 tab 标题
@@ -321,17 +331,17 @@ class Tabs(Component):
 
         # 渲染底部横线（DesignTokens.colors.border_lighter 已是 Color 实例）
         context.draw_line(
-            self.x,
-            self.y + self._tab_height,
-            self.x + self.width,
-            self.y + self._tab_height,
+            0,
+            self._tab_height,
+            self.width,
+            self._tab_height,
             DesignTokens.colors.border_lighter,
             1,
         )
 
         # 渲染指示条（self._color 已归一化为 Color 实例）
-        indicator_x = self.x + self._active_index * tab_width
-        indicator_y = self.y + self._tab_height - self._indicator_height
+        indicator_x = self._active_index * tab_width
+        indicator_y = self._tab_height - self._indicator_height
         context.draw_rectangle(
             Rect(indicator_x, indicator_y, tab_width, self._indicator_height),
             fill_color=self._color,
@@ -343,27 +353,23 @@ class Tabs(Component):
             if active_child and active_child.visible:
                 active_child.render(context)
 
+        context.restore()
+
     def find_component_at(self, x, y):
         """tab bar 区域查找 _TabTitle，内容区域查找 active child
 
-        使用绝对坐标进行计算，避免滚动偏移导致的坐标错误。
+        使用局部坐标：x/y 为相对 Tabs 原点的坐标。
         """
         # 先检查是否在组件内
         if not self.contains_point(x, y):
             return None
 
-        # 计算点击位置的绝对坐标
-        abs_x = self.x + x
-        abs_y = self.y + y
-
-        # tab bar 区域：检查绝对坐标是否在 tab bar 的绝对范围内
-        if self.y <= abs_y < self.y + self._tab_height:
+        # tab bar 区域：局部 y 在 tab bar 高度内
+        if 0 <= y < self._tab_height:
             n = len(self._items)
             if n > 0:
                 tab_width = self.width / n
-                # 计算点击位置在 Tabs 宽度内的相对位置
-                rel_x = abs_x - self.x
-                idx = int(rel_x / tab_width)
+                idx = int(x / tab_width)
                 if 0 <= idx < len(self._tab_titles):
                     title = self._tab_titles[idx]
                     return title
@@ -373,8 +379,8 @@ class Tabs(Component):
         if self._items and 0 <= self._active_index < len(self._items):
             active_child = self._items[self._active_index].child
             if active_child and active_child.visible:
-                child_x = abs_x - active_child.x
-                child_y = abs_y - active_child.y
+                child_x = x - active_child.offset_x
+                child_y = y - active_child.offset_y
                 result = active_child.find_component_at(child_x, child_y)
                 if result:
                     return result

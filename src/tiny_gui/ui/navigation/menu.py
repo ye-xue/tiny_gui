@@ -495,10 +495,14 @@ class Menu(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
+        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
         if self._mode == MenuMode.HORIZONTAL:
             self._render_horizontal(context)
         else:
             self._render_vertical(context)
+        context.restore()
 
     def _render_horizontal(self, context: IGraphicsContext):
         # ✅ DesignTokens.colors.X 已是 Color 实例，渲染层直接使用
@@ -509,7 +513,7 @@ class Menu(Component):
         hover_bg = DesignTokens.colors.info_bg
         item_radius = DesignTokens.border_radius.RADIUS_SM
 
-        bg_rect = Rect(self.x, self.y, self.width, self.height)
+        bg_rect = Rect(0, 0, self.width, self.height)
         context.draw_rectangle(bg_rect, fill_color=bg_color)
 
         item_w = self.width / max(len(self._items), 1)
@@ -517,8 +521,8 @@ class Menu(Component):
         active_font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=500)
 
         for i, item in enumerate(self._items):
-            ix = self.x + i * item_w
-            iy = self.y
+            ix = i * item_w
+            iy = 0
             is_active = item.key == self._active_key
             is_hovered = item.key == self._hovered_key
 
@@ -581,7 +585,7 @@ class Menu(Component):
         hover_bg = DesignTokens.colors.info_bg
         item_radius = DesignTokens.border_radius.RADIUS_SM
 
-        bg_rect = Rect(self.x, self.y, self.width, self.height)
+        bg_rect = Rect(0, 0, self.width, self.height)
         context.draw_rectangle(bg_rect, fill_color=bg_color)
 
         visible = self._flatten_visible_items()
@@ -591,19 +595,19 @@ class Menu(Component):
         y_offset = 0
         for i, (item, depth) in enumerate(visible):
             item_h = self._get_sub_item_height() if depth > 0 else self._get_item_height()
-            iy = self.y + y_offset
+            iy = y_offset
             is_active = item.key == self._active_key
             is_ancestor_active = not is_active and self._is_ancestor_of_active(item)
             is_hovered = item.key == self._hovered_key
 
             # Element Plus: active uses selection_bg with alpha + rounded corners
             if is_active:
-                active_rect = Rect(self.x + 4, iy + 2, self.width - 8, item_h - 4)
+                active_rect = Rect(4, iy + 2, self.width - 8, item_h - 4)
                 context.draw_rectangle(active_rect, fill_color=active_bg, radius=item_radius)
 
             # Element Plus: hover uses info_bg + rounded corners
             if is_hovered and not is_active and not item.disabled:
-                hover_rect = Rect(self.x + 4, iy + 2, self.width - 8, item_h - 4)
+                hover_rect = Rect(4, iy + 2, self.width - 8, item_h - 4)
                 context.draw_rectangle(hover_rect, fill_color=hover_bg, radius=item_radius)
 
             # Element Plus: disabled uses opacity 0.25
@@ -630,7 +634,7 @@ class Menu(Component):
                 self._render_menu_icon(
                     context,
                     item.icon,
-                    self.x + indent - 8,
+                    indent - 8,
                     iy + (item_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
                     16,
                     DesignTokens.typography.FONT_SIZE_BASE,
@@ -639,14 +643,14 @@ class Menu(Component):
                 )
             elif self._collapsed:
                 label_rect = Rect(
-                    self.x + indent - 4,
+                    indent - 4,
                     iy + (item_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
                     8,
                     DesignTokens.typography.FONT_SIZE_BASE,
                 )
                 context.draw_text(item.label[0], label_rect, use_font, color_obj)
             else:
-                label_x = self.x + indent
+                label_x = indent
                 if item.icon:
                     self._render_menu_icon(
                         context,
@@ -664,7 +668,7 @@ class Menu(Component):
                 label_rect = Rect(
                     label_x,
                     iy + (item_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
-                    self.x + self.width - label_x - 20,
+                    self.width - label_x - 20,
                     DesignTokens.typography.FONT_SIZE_BASE,
                 )
                 context.draw_text(item.label, label_rect, use_font, color_obj)

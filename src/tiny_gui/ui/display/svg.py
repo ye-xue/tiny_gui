@@ -144,7 +144,11 @@ class Svg(Component):
     def render(self, context: IGraphicsContext):
         if not self._path_data:
             return
+        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
         self._render_paths(context)
+        context.restore()
 
     def _cache_id(self) -> tuple:
         return ("svg_bmp", self._svg, self.width, self.height, self._color)
@@ -165,7 +169,8 @@ class Svg(Component):
 
     def _render_paths(self, context: IGraphicsContext):
         cache_id = self._cache_id()
-        rect = Rect(self.x, self.y, self.width, self.height)
+        # 局部坐标：位图缓存目标矩形原点为 (0,0)
+        rect = Rect(0, 0, self.width, self.height)
 
         if context.draw_bitmap_cache(cache_id, rect):
             return
@@ -182,7 +187,8 @@ class Svg(Component):
         if context.create_bitmap_cache(cache_id, self.width, self.height, _draw_to_cache):
             context.draw_bitmap_cache(cache_id, rect)
         else:
-            self._draw_all_paths(context, parsed_paths, default_color, offset_x=self.x, offset_y=self.y)
+            # 局部坐标：offset 已由 render() 的 translate 应用，此处传 0
+            self._draw_all_paths(context, parsed_paths, default_color, offset_x=0, offset_y=0)
 
     def _draw_all_paths(
         self,

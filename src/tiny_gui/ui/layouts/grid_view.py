@@ -235,6 +235,10 @@ class GridView(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
+        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
         for child in self._children:
             if child.visible:
                 child.render(context)
+        context.restore()

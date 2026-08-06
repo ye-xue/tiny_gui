@@ -878,6 +878,10 @@ class Text(Component):
         padding_x = 0
         padding_y = 0
 
+        # 局部坐标模型：translate 到自身相对父级的位置，文本用局部坐标绘制
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
+
         # ✅ 绘制选择背景：按行合并为统一的矩形，避免重叠
         if self.has_selection() and self.selectable:
             start = min(self.selection_start, self.selection_end)
@@ -887,7 +891,7 @@ class Text(Component):
             sel_color = DesignTokens.colors.selection_bg.with_alpha(DesignTokens.colors.selection_bg_alpha)
 
             # ✅ 按行计算选择区域，每行绘制一个统一矩形
-            current_y = self.y + padding_y
+            current_y = padding_y
             char_index = 0
 
             for line_idx, line in enumerate(self._lines):
@@ -916,9 +920,8 @@ class Text(Component):
                     sel_end_x = context.measure_text(prefix_end, font)[0] if prefix_end else 0
                     sel_width = sel_end_x - sel_start_x
 
-                    # 绘制统一的选择背景矩形
-                    # 使用绝对坐标 self.x 和 current_y
-                    sel_rect = Rect(self.x + padding_x + sel_start_x, current_y, sel_width, line_height)
+                    # 绘制统一的选择背景矩形（局部坐标：原点即组件左上角）
+                    sel_rect = Rect(padding_x + sel_start_x, current_y, sel_width, line_height)
 
                     context.draw_rectangle(sel_rect, fill_color=sel_color)
 
@@ -926,17 +929,19 @@ class Text(Component):
                 current_y += line_height
 
         # ✅ 渲染多行文本 - 使用整行绘制保证字距调整
-        current_y = self.y + padding_y
+        current_y = padding_y
         for line_idx, line in enumerate(self._lines):
             if line:  # 非空行才绘制文本
                 # 先测量行高，确保 rect 高度正确（D2D 渲染器会居中文本）
                 _, line_height = context.measure_text(line, font)
 
-                # 使用绝对坐标 self.x
-                line_rect = Rect(self.x + padding_x, current_y, self.width - padding_x * 2, line_height)
+                # 局部坐标：原点即组件左上角
+                line_rect = Rect(padding_x, current_y, self.width - padding_x * 2, line_height)
 
                 context.draw_text(line, line_rect, font, color_obj)
             else:  # 空行，使用默认行高
                 line_height = self._font_size + 8
 
             current_y += line_height
+
+        context.restore()

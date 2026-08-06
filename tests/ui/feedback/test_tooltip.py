@@ -87,3 +87,73 @@ class TestTooltip:
         assert len(t._tooltip_lines) == 2
         assert t._tooltip_lines[0] == "第一行"
         assert t._tooltip_lines[1] == "第二行"
+
+
+class TestTooltipRenderLocalCoordinates:
+    """局部坐标模型回归：Tooltip.render 必须 translate(offset) 到自身位置
+
+    否则触发子组件（Button，offset 相对 Tooltip 为 0,0）会丢失 Tooltip 所在层的位置偏移。
+    """
+
+    def test_render_translates_offset(self):
+        from unittest.mock import MagicMock
+
+        t = Tooltip(content="提示文字", child=Button(text="悬停"))
+        t.offset_x = 30.0
+        t.offset_y = 40.0
+        t.layout(BoxConstraints(0, 500, 0, 500))
+
+        ctx = MagicMock()
+        ctx.measure_text = lambda text, font: (len(str(text)) * 7, 12)
+        t.render(ctx)
+
+        assert any(
+            args == (30.0, 40.0) for args, _ in ctx.translate.call_args_list
+        ), "Tooltip.render 必须 translate(offset_x, offset_y)"
+
+
+class TestTooltipHoverOverlay:
+    """局部坐标模型回归：HOVER 触发的气泡必须经由 overlay（窗口原点绝对坐标）渲染
+
+    若内联在已 translate 的树上下文中绘制，气泡绝对坐标会叠加祖先偏移导致错位。
+    """
+
+    def test_hover_show_pushes_overlay(self):
+        from unittest.mock import MagicMock
+
+        root = MagicMock()
+        root.width = 800
+        root.height = 600
+
+        t = Tooltip(content="悬停提示", child=Button(text="悬停"))
+        t._is_mounted = True
+        t.mount()
+        t.get_root_window = lambda: root
+
+        t._hover_start_time = 1.0
+        t._delay = 0.0
+        t._on_show_timer()
+
+        assert t._visible_tooltip is True
+        assert t._overlay is not None
+        root.overlay_stack.push.assert_called_with(t._overlay, layer_name="tooltip")
+
+    def test_hover_leave_pops_overlay(self):
+        from unittest.mock import MagicMock
+
+        root = MagicMock()
+        root.width = 800
+        root.height = 600
+
+        t = Tooltip(content="悬停提示", child=Button(text="悬停"))
+        t._is_mounted = True
+        t.mount()
+        t.get_root_window = lambda: root
+
+        t._hover_start_time = 1.0
+        t._delay = 0.0
+        t._on_show_timer()
+        t._handle_mouse_leave(MagicMock())
+
+        assert t._visible_tooltip is False
+        root.overlay_stack.pop.assert_called_with(t._overlay)

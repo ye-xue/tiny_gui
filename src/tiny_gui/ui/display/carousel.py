@@ -275,7 +275,12 @@ class Carousel(Component):
         if not self._items:
             return
 
+        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
+
         current = self._items[self._current_index]
+        # current 已通过 set_bounds_internal(0,0,...) 定位
         if current.visible:
             current.render(context)
 
@@ -284,6 +289,8 @@ class Carousel(Component):
 
         if self._show_indicators and self._items:
             self._render_indicators(context)
+
+        context.restore()
 
     def _render_arrows(self, context: IGraphicsContext):
         left_color = (
@@ -299,12 +306,13 @@ class Carousel(Component):
 
     def _render_indicators(self, context: IGraphicsContext):
         n = len(self._items)
-        indicator_y = self.y + self.height - 16
+        # 局部坐标：原点 (0,0) 已由 render() 的 translate 应用
+        indicator_y = self.height - 16
         dot_size_active = 10
         dot_size_inactive = 6
         gap = 8
         total_w = n * dot_size_active + (n - 1) * gap
-        start_x = self.x + (self.width - total_w) / 2
+        start_x = (self.width - total_w) / 2
 
         for i in range(n):
             is_active = i == self._current_index

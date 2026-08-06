@@ -174,17 +174,19 @@ class Image(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
+        # 局部坐标模型：translate 到自身相对父级的位置
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
         if not self._src:
             self._render_placeholder(context)
-            return
-
-        if self._radius > 0:
+        elif self._radius > 0:
             self._render_with_radius(context)
         else:
             self._render_image(context)
+        context.restore()
 
     def _render_placeholder(self, context: IGraphicsContext):
-        rect = Rect(self.x, self.y, self.width, self.height)
+        rect = Rect(0, 0, self.width, self.height)
         context.draw_rectangle(
             rect,
             fill_color=self._placeholder_color,
@@ -194,14 +196,14 @@ class Image(Component):
         )
 
     def _render_image(self, context: IGraphicsContext):
-        rect = Rect(self.x, self.y, self.width, self.height)
+        rect = Rect(0, 0, self.width, self.height)
         context.draw_image(self._src, rect, opacity=self._opacity)
 
     def _render_with_radius(self, context: IGraphicsContext):
         context.save_clip()
         path = context.create_path()
         r = self._radius
-        x, y, w, h = self.x, self.y, self.width, self.height
+        x, y, w, h = 0, 0, self.width, self.height
 
         path.move_to(x + r, y)
         path.line_to(x + w - r, y)
@@ -215,7 +217,7 @@ class Image(Component):
         path.close()
 
         context.clip_path(path)
-        rect = Rect(self.x, self.y, self.width, self.height)
+        rect = Rect(0, 0, self.width, self.height)
         context.draw_image(self._src, rect, opacity=self._opacity)
         context.restore_clip()
 

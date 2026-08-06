@@ -129,6 +129,9 @@ class Visible(Component):
         return constraints.constrain(max_child_width + 2 * self.padding, total_height)
 
     def render(self, context):
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
         for child in self._children:
             if child.visible:
                 child.render(context)
+        context.restore()

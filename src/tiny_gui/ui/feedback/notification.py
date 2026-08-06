@@ -274,25 +274,29 @@ class Notification(_OverlayComponentBase, Animatable):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
+        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
         y_offset = 0
         for i, item in enumerate(self._items):
             if not item.visible:
                 continue
             self._render_item(context, item, y_offset, i == self._hovered_close)
             y_offset += self._get_item_height(item) + self._item_gap
+        context.restore()
 
     def _render_item(self, context: IGraphicsContext, item: NotificationItem, y_offset: float, close_hovered: bool):
         item_h = self._get_item_height(item)
-        item_y = self.y + y_offset
+        item_y = y_offset
 
         # Element Plus: shadow 0 2px 4px rgba(0,0,0,0.12)
         shadow_color = Color(0, 0, 0, 31)
-        shadow_rect = Rect(self.x + 1, item_y + 2, self.width, item_h)
+        shadow_rect = Rect(1, item_y + 2, self.width, item_h)
         context.draw_rectangle(shadow_rect, fill_color=shadow_color, radius=DesignTokens.border_radius.RADIUS_MD)
 
         # Element Plus: bg-overlay, border-lighter, radius 8px
         # ✅ DesignTokens.colors.X 已是 Color 实例，直接使用
-        item_rect = Rect(self.x, item_y, self.width, item_h)
+        item_rect = Rect(0, item_y, self.width, item_h)
         context.draw_rectangle(
             item_rect,
             fill_color=DesignTokens.colors.bg_white,
@@ -322,18 +326,18 @@ class Notification(_OverlayComponentBase, Animatable):
 
         # Title: font-weight bold, font-size 16px, color text-primary
         font_title = Font(size=DesignTokens.typography.FONT_SIZE_MD, weight=700)
-        title_rect = Rect(self.x + group_x, item_y + self._PADDING_TOP, group_w, self._ICON_SIZE)
+        title_rect = Rect(group_x, item_y + self._PADDING_TOP, group_w, self._ICON_SIZE)
         context.draw_text(item.title, title_rect, font_title, DesignTokens.colors.text_primary)
 
         # Content: font-size 14px, color text-regular, margin-top 6px
         if item.message:
             font_msg = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=400)
             msg_y = item_y + self._PADDING_TOP + self._ICON_SIZE + 6
-            msg_rect = Rect(self.x + group_x, msg_y, group_w, 24)
+            msg_rect = Rect(group_x, msg_y, group_w, 24)
             context.draw_text(item.message, msg_rect, font_msg, DesignTokens.colors.text_regular)
 
         # Element Plus: close button at top: 18px, right: 15px
-        close_cx = self.x + self.width - 15
+        close_cx = self.width - 15
         close_cy = item_y + 18
         # Element Plus: close color = text-placeholder, hover = text-secondary
         if close_hovered:

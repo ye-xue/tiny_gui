@@ -335,6 +335,9 @@ class Tag(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
+        # 局部坐标模型：translate 到自身相对父级的位置
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
         colors = self._get_colors()
         bg_color = colors["bg"]
         border_color = colors["border"]
@@ -343,7 +346,7 @@ class Tag(Component):
         font_size = self.effective_font_size
         padding_x = self.effective_padding_x
 
-        tag_rect = Rect(self.x, self.y, self.width, self.height)
+        tag_rect = Rect(0, 0, self.width, self.height)
         context.draw_rectangle(
             tag_rect,
             fill_color=bg_color,
@@ -362,8 +365,8 @@ class Tag(Component):
 
         close_space = self._close_size + 4 if self._closable else 0
         available_width = self.width - padding_x * 2 - close_space
-        text_x = self.x + padding_x + (available_width - text_width) // 2
-        text_y = self.y + (self.height - text_height) // 2
+        text_x = padding_x + (available_width - text_width) // 2
+        text_y = (self.height - text_height) // 2
         text_rect = Rect(text_x, text_y, text_width, text_height)
         context.draw_text(text_str, text_rect, font, text_color)
 
@@ -379,6 +382,8 @@ class Tag(Component):
                 b = int(text_color.b + (255 - text_color.b) * (1 - close_alpha))
                 self._close_icon.color = Color(r, g, b)
                 self._close_icon.render(context)
+
+        context.restore()
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()

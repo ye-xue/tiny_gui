@@ -128,7 +128,7 @@ class FadeTransition(Component):
             self._child.set_bounds_internal(0, 0, child_w, child_h)
         return self._intrinsic_size
 
-    def render(self, ctx: IGraphicsContext, bg_rect: Rect = None):
+    def render(self, ctx: IGraphicsContext):
         if not self._child:
             return
 
@@ -136,9 +136,13 @@ class FadeTransition(Component):
         if opacity <= 0:
             return
 
+        # 局部坐标模型：translate 到自身相对父级的位置
+        ctx.save()
+        ctx.translate(self.offset_x, self.offset_y)
         ctx.save()
         ctx.set_opacity(opacity)
-        self._child.render(ctx, bg_rect)
+        self._child.render(ctx)
+        ctx.restore()
         ctx.restore()
 
 
@@ -248,7 +252,7 @@ class ScaleTransition(Component):
             self._child.set_bounds_internal(0, 0, child_w, child_h)
         return self._intrinsic_size
 
-    def render(self, ctx: IGraphicsContext, bg_rect: Rect = None):
+    def render(self, ctx: IGraphicsContext):
         if not self._child:
             return
 
@@ -257,14 +261,19 @@ class ScaleTransition(Component):
             return
 
         w, h = self._intrinsic_size
-        cx = self.x + w / 2
-        cy = self.y + h / 2
+        # 局部坐标：缩放 pivot 为组件局部中心 (w/2, h/2)
+        cx = w / 2
+        cy = h / 2
 
+        # 局部坐标模型：translate 到自身相对父级的位置
+        ctx.save()
+        ctx.translate(self.offset_x, self.offset_y)
         ctx.save()
         ctx.translate(cx, cy)
         ctx.scale(scale, scale)
         ctx.translate(-cx, -cy)
-        self._child.render(ctx, bg_rect)
+        self._child.render(ctx)
+        ctx.restore()
         ctx.restore()
 
 
@@ -378,7 +387,7 @@ class SlideTransition(Component):
             self._child.set_bounds_internal(0, 0, child_w, child_h)
         return self._intrinsic_size
 
-    def render(self, ctx: IGraphicsContext, bg_rect: Rect = None):
+    def render(self, ctx: IGraphicsContext):
         if not self._child:
             return
 
@@ -394,7 +403,11 @@ class SlideTransition(Component):
         }
         dx, dy = offsets.get(self._direction, (0, 0))
 
+        # 局部坐标模型：translate 到自身相对父级的位置
+        ctx.save()
+        ctx.translate(self.offset_x, self.offset_y)
         ctx.save()
         ctx.translate(dx, dy)
-        self._child.render(ctx, bg_rect)
+        self._child.render(ctx)
+        ctx.restore()
         ctx.restore()

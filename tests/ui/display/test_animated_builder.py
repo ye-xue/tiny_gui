@@ -104,7 +104,8 @@ class TestAnimatedBuilder:
             builder_calls.append(True)
 
         ab = AnimatedBuilder(animation=ctrl, builder=builder)
-        ab.render(None)
+        # 局部坐标模型：render 需要 ctx 做 save/translate/restore
+        ab.render(MagicMock())
         assert len(builder_calls) == 1
 
     def test_builder_receives_child(self):
@@ -116,7 +117,7 @@ class TestAnimatedBuilder:
             received_child.append(c)
 
         ab = AnimatedBuilder(animation=ctrl, builder=builder, child=child)
-        ab.render(None)
+        ab.render(MagicMock())
         assert received_child[0] is child
 
     def test_builder_receives_none_child_when_no_child(self):
@@ -127,7 +128,7 @@ class TestAnimatedBuilder:
             received_child.append(c)
 
         ab = AnimatedBuilder(animation=ctrl, builder=builder)
-        ab.render(None)
+        ab.render(MagicMock())
         assert received_child[0] is None
 
     def test_get_preferred_size_from_child(self):

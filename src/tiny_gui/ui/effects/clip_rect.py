@@ -7,7 +7,6 @@ ClipRect 静态裁剪包装器
     ClipRect(child=long_scrollable_content)
 """
 
-from ...core import Rect
 from ...platform.rendering import IGraphicsContext
 from ..core import BoxConstraints, Component
 
@@ -53,11 +52,14 @@ class ClipRect(Component):
             self._child.set_bounds_internal(0, 0, child_w, child_h)
         return self._intrinsic_size
 
-    def render(self, ctx: IGraphicsContext, bg_rect: Rect = None):
+    def render(self, ctx: IGraphicsContext):
         if not self._child:
             return
 
+        ctx.save()
+        ctx.translate(self.offset_x, self.offset_y)
         ctx.save_clip()
-        ctx.clip_rect(self.x, self.y, self.width, self.height)
+        ctx.clip_rect(0, 0, self.width, self.height)
         self._child.render(ctx)
         ctx.restore_clip()
+        ctx.restore()

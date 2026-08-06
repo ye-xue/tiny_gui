@@ -301,13 +301,18 @@ class Radio(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
+        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
+
         dot = self.effective_dot_size
         color = self.effective_color
         fs = self.effective_font_size
 
         dot_y = (self.height - dot) / 2
-        cx = self.x + dot / 2
-        cy = self.y + dot_y + dot / 2
+        # 局部坐标：圆心为 (dot/2, dot_y + dot/2)
+        cx = dot / 2
+        cy = dot_y + dot / 2
 
         # ✅ DesignTokens.colors.X 已是 Color 实例；effective_color 已归一化为 Color
         if not self.enabled:
@@ -323,7 +328,8 @@ class Radio(Component):
             fill_color = DesignTokens.colors.bg_white
             inner_color = color
 
-        outer_rect = Rect(self.x, self.y + dot_y, dot, dot)
+        # 局部坐标：外框原点为 (0, dot_y)
+        outer_rect = Rect(0, dot_y, dot, dot)
         context.draw_rectangle(
             outer_rect,
             fill_color=fill_color,
@@ -343,7 +349,8 @@ class Radio(Component):
             )
 
         if self._label:
-            label_x = self.x + dot + DesignTokens.spacing.SPACING_2
+            # 局部坐标：label 起始 x = dot + spacing
+            label_x = dot + DesignTokens.spacing.SPACING_2
             font = Font(size=fs, weight=400)
 
             if hasattr(context, "measure_text"):
@@ -352,7 +359,7 @@ class Radio(Component):
                 text_width = self.width - dot - DesignTokens.spacing.SPACING_2
                 text_height = fs
 
-            label_y = self.y + (self.height - text_height) / 2
+            label_y = (self.height - text_height) / 2
 
             if not self.enabled:
                 text_color = DesignTokens.colors.text_disabled
@@ -361,6 +368,8 @@ class Radio(Component):
 
             label_rect = Rect(label_x, label_y, text_width, text_height)
             context.draw_text(self._label, label_rect, font, text_color)
+
+        context.restore()
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         if not self.enabled:

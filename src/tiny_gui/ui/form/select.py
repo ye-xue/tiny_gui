@@ -762,8 +762,13 @@ class Select(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
+        # 局部坐标模型：translate 到自身相对父级的位置
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
         if self._trigger:
+            # _trigger 已通过 set_bounds_internal(0,0,...) 定位
             self._trigger.render(context)
+        context.restore()
 
     def find_component_at(self, x: float, y: float):
         if not self.visible or not self.contains_point(x, y):

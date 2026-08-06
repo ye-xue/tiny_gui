@@ -33,13 +33,9 @@ from tiny_gui.ui.display.implicit_animations import (
 from tiny_gui.core import Rect, Color, Font
 
 
-def _hex_color(hex_str: str) -> Color:
-    hex_str = hex_str.lstrip("#")
-    return Color.from_rgb(
-        int(hex_str[0:2], 16),
-        int(hex_str[2:4], 16),
-        int(hex_str[4:6], 16),
-    )
+def _hex_color(hex_str) -> Color:
+    # Color.from_hex 同时接受 hex 字符串与 Color 对象（ColorTween 序列插值结果为 Color）
+    return Color.from_hex(hex_str)
 
 
 # ═══════════════════════════════════════════════════════════
@@ -130,14 +126,17 @@ class TweenSequenceDemo(Column):
         return (450, 120)
 
     def render(self, ctx, bg_rect=None):
+        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
+        ctx.save()
+        ctx.translate(self.offset_x, self.offset_y)
         progress = self._curved.value
         value = self._seq_anim.value
         flipped_value = self._flipped_anim.value
         color = self._color_anim.value
 
         # 正向序列条
-        bar_x = self.x + 20
-        bar_y = self.y + 10
+        bar_x = 20
+        bar_y = 10
         bar_w = 400
         bar_h = 25
 
@@ -178,6 +177,8 @@ class TweenSequenceDemo(Column):
             font=font,
             color=Color.from_rgb(120, 120, 120),
         )
+
+        ctx.restore()
 
 
 # ═══════════════════════════════════════════════════════════
@@ -285,23 +286,26 @@ class NewImplicitDemo(Column):
         return self._intrinsic_size
 
     def render(self, ctx, bg_rect=None):
+        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
+        ctx.save()
+        ctx.translate(self.offset_x, self.offset_y)
         font = Font("Segoe UI", 9)
         # 标签
         ctx.draw_text(
             "AnimatedAlign: alignment 切换 (0,0) ↔ (1,1)",
-            Rect(self.x + 20, self.y, 300, 12),
+            Rect(20, 0, 300, 12),
             font=font,
             color=Color.from_rgb(120, 120, 120),
         )
         ctx.draw_text(
             "AnimatedPadding: padding 切换 (5,5,5,5) ↔ (30,20,30,20)",
-            Rect(self.x + 20, self.y + 80, 300, 12),
+            Rect(20, 80, 300, 12),
             font=font,
             color=Color.from_rgb(120, 120, 120),
         )
         ctx.draw_text(
             "AnimatedRotation: turns 切换 0 ↔ 0.25 (90°)",
-            Rect(self.x + 20, self.y + 170, 300, 12),
+            Rect(20, 170, 300, 12),
             font=font,
             color=Color.from_rgb(120, 120, 120),
         )
@@ -309,6 +313,7 @@ class NewImplicitDemo(Column):
         for child in self._children:
             if child.visible:
                 child.render(ctx)
+        ctx.restore()
 
 
 # ═══════════════════════════════════════════════════════════

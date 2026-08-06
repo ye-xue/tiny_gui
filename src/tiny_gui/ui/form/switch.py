@@ -228,10 +228,15 @@ class Switch(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
+        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
+
         sw = self._get_effective_switch_width()
         sh = self.DEFAULT_HEIGHT
         thumb = self._thumb_size
-        track_y = self.y + (self.height - sh) / 2
+        # 局部坐标：track 起始 y 居中
+        track_y = (self.height - sh) / 2
 
         # ✅ DesignTokens.colors.X 已是 Color 实例；self._active_color / self._inactive_color 已归一化
         white = Color(255, 255, 255)
@@ -262,7 +267,8 @@ class Switch(Component):
                 track_color = self._inactive_color
             thumb_fill = white
 
-        track_rect = Rect(self.x, track_y, sw, sh)
+        # 局部坐标：track 原点为 (0, track_y)
+        track_rect = Rect(0, track_y, sw, sh)
         context.draw_rectangle(
             track_rect,
             fill_color=track_color,
@@ -272,9 +278,9 @@ class Switch(Component):
 
         padding = (sh - thumb) / 2
         if self._value:
-            thumb_x = self.x + sw - thumb - padding
+            thumb_x = sw - thumb - padding
         else:
-            thumb_x = self.x + padding
+            thumb_x = padding
         thumb_y = track_y + padding
 
         thumb_rect = Rect(thumb_x, thumb_y, thumb, thumb)
@@ -296,15 +302,16 @@ class Switch(Component):
 
             available_width = sw - thumb - padding * 2
             if self._value:
-                text_x = self.x + padding + (available_width - tw) / 2
+                text_x = padding + (available_width - tw) / 2
             else:
-                text_x = self.x + padding + thumb + (available_width - tw) / 2
+                text_x = padding + thumb + (available_width - tw) / 2
             text_y = track_y + (sh - th) / 2
             text_rect = Rect(text_x, text_y, tw, th)
             context.draw_text(inner_text, text_rect, font, white)
 
         if self._label:
-            label_x = self.x + sw + DesignTokens.spacing.SPACING_2
+            # 局部坐标：label 起始 x = sw + spacing
+            label_x = sw + DesignTokens.spacing.SPACING_2
             font = Font(size=self._font_size, weight=400)
 
             if not self.enabled:
@@ -317,9 +324,11 @@ class Switch(Component):
                 if hasattr(context, "measure_text")
                 else (len(self._label) * self._font_size * 0.6, self._font_size)
             )
-            label_y = self.y + (self.height - th) / 2
+            label_y = (self.height - th) / 2
             label_rect = Rect(label_x, label_y, self.width - sw - DesignTokens.spacing.SPACING_2, th)
             context.draw_text(self._label, label_rect, font, text_color)
+
+        context.restore()
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         if not self.enabled:

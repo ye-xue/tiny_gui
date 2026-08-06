@@ -155,16 +155,20 @@ class AnimatedOpacity(_ImplicitAnimationBase):
         self._opacity_anim.add_listener(self._on_animation_changed)
         self._start_animation()
 
-    def render(self, ctx: IGraphicsContext, bg_rect: Rect = None):
+    def render(self, ctx: IGraphicsContext):
         if not self._child:
             return
         opacity = self._opacity_anim.value
         if opacity <= 0:
             return
 
+        # 局部坐标模型：translate 到自身相对父级的位置
+        ctx.save()
+        ctx.translate(self.offset_x, self.offset_y)
         ctx.save()
         ctx.set_opacity(opacity)
         self._child.render(ctx)
+        ctx.restore()
         ctx.restore()
 
 
@@ -235,19 +239,23 @@ class AnimatedPositioned(_ImplicitAnimationBase):
         self._top_anim.add_listener(self._on_animation_changed)
         self._start_animation()
 
-    def render(self, ctx: IGraphicsContext, bg_rect: Rect = None):
+    def render(self, ctx: IGraphicsContext):
         if not self._child:
             return
         dx = self._left_anim.value
         dy = self._top_anim.value
 
-        if dx == 0 and dy == 0:
-            self._child.render(ctx)
-        else:
+        # 局部坐标模型：translate 到自身相对父级的位置
+        ctx.save()
+        ctx.translate(self.offset_x, self.offset_y)
+        if dx != 0 or dy != 0:
             ctx.save()
             ctx.translate(dx, dy)
             self._child.render(ctx)
             ctx.restore()
+        else:
+            self._child.render(ctx)
+        ctx.restore()
 
 
 class AnimatedScale(_ImplicitAnimationBase):
@@ -294,7 +302,7 @@ class AnimatedScale(_ImplicitAnimationBase):
         self._scale_anim.add_listener(self._on_animation_changed)
         self._start_animation()
 
-    def render(self, ctx: IGraphicsContext, bg_rect: Rect = None):
+    def render(self, ctx: IGraphicsContext):
         if not self._child:
             return
         scale = self._scale_anim.value
@@ -302,13 +310,18 @@ class AnimatedScale(_ImplicitAnimationBase):
             return
 
         w, h = self._intrinsic_size
-        cx = self.x + w / 2
-        cy = self.y + h / 2
+        # 局部坐标：缩放 pivot 为组件局部中心 (w/2, h/2)
+        cx = w / 2
+        cy = h / 2
+        # 局部坐标模型：translate 到自身相对父级的位置
+        ctx.save()
+        ctx.translate(self.offset_x, self.offset_y)
         ctx.save()
         ctx.translate(cx, cy)
         ctx.scale(scale, scale)
         ctx.translate(-cx, -cy)
         self._child.render(ctx)
+        ctx.restore()
         ctx.restore()
 
 
@@ -444,14 +457,18 @@ class AnimatedContainer(_ImplicitAnimationBase):
         super().set_bounds_internal(offset_x, offset_y, width, height)
         self._layout_flag = False
 
-    def render(self, ctx: IGraphicsContext, bg_rect: Rect = None):
+    def render(self, ctx: IGraphicsContext):
         # _color_anim.value 现在直接返回 Color 实例
         color = self._color_anim.value
         w = self._width_anim.value
         h = self._height_anim.value
-        ctx.draw_rectangle(Rect(self.x, self.y, w, h), fill_color=color)
+        # 局部坐标模型：translate 到自身相对父级的位置，矩形原点为 (0,0)
+        ctx.save()
+        ctx.translate(self.offset_x, self.offset_y)
+        ctx.draw_rectangle(Rect(0, 0, w, h), fill_color=color)
         if self._child:
             self._child.render(ctx)
+        ctx.restore()
 
 
 class AnimatedAlign(_ImplicitAnimationBase):
@@ -535,9 +552,13 @@ class AnimatedAlign(_ImplicitAnimationBase):
             self._child.set_bounds_internal(offset_x, offset_y, child_w, child_h)
         return self._intrinsic_size
 
-    def render(self, ctx: IGraphicsContext, bg_rect: Rect = None):
+    def render(self, ctx: IGraphicsContext):
+        # 局部坐标模型：translate 到自身相对父级的位置
+        ctx.save()
+        ctx.translate(self.offset_x, self.offset_y)
         if self._child:
             self._child.render(ctx)
+        ctx.restore()
 
 
 class AnimatedPadding(_ImplicitAnimationBase):
@@ -627,9 +648,13 @@ class AnimatedPadding(_ImplicitAnimationBase):
             self._child.set_bounds_internal(left, top, child_w, child_h)
         return self._intrinsic_size
 
-    def render(self, ctx: IGraphicsContext, bg_rect: Rect = None):
+    def render(self, ctx: IGraphicsContext):
+        # 局部坐标模型：translate 到自身相对父级的位置
+        ctx.save()
+        ctx.translate(self.offset_x, self.offset_y)
         if self._child:
             self._child.render(ctx)
+        ctx.restore()
 
 
 class AnimatedRotation(_ImplicitAnimationBase):
@@ -677,21 +702,25 @@ class AnimatedRotation(_ImplicitAnimationBase):
         self._turns_anim.add_listener(self._on_animation_changed)
         self._start_animation()
 
-    def render(self, ctx: IGraphicsContext, bg_rect: Rect = None):
+    def render(self, ctx: IGraphicsContext):
         if not self._child:
             return
         turns = self._turns_anim.value
+
+        # 局部坐标模型：translate 到自身相对父级的位置
+        ctx.save()
+        ctx.translate(self.offset_x, self.offset_y)
         if turns == 0:
             self._child.render(ctx)
-            return
-
-        w, h = self._intrinsic_size
-        cx = self.x + w / 2
-        cy = self.y + h / 2
-
-        ctx.save()
-        ctx.translate(cx, cy)
-        ctx.rotate(turns * 360)
-        ctx.translate(-cx, -cy)
-        self._child.render(ctx)
+        else:
+            w, h = self._intrinsic_size
+            # 局部坐标：旋转 pivot 为组件局部中心 (w/2, h/2)
+            cx = w / 2
+            cy = h / 2
+            ctx.save()
+            ctx.translate(cx, cy)
+            ctx.rotate(turns * 360)
+            ctx.translate(-cx, -cy)
+            self._child.render(ctx)
+            ctx.restore()
         ctx.restore()

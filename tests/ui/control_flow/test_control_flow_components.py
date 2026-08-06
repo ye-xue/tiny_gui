@@ -1,3 +1,5 @@
+from unittest.mock import MagicMock
+
 from tiny_gui.ui import BoxConstraints, Column, ForEach, MainAxisSize, Match, Show, Text, Visible
 
 
@@ -155,3 +157,51 @@ class TestForEach:
         w, h = f.layout(constraints)
         assert w >= 0
         assert h >= 0
+
+
+class TestRenderLocalCoordinates:
+    """局部坐标模型回归：控制流组件 render 必须 translate(offset) 到自身位置
+
+    否则子组件（各自 translate 相对偏移）会丢失控制流组件所在层的位置偏移。
+    """
+
+    @staticmethod
+    def _make_ctx():
+        ctx = MagicMock()
+        ctx.measure_text = lambda text, font: (len(str(text)) * 7, 12)
+        ctx.create_path.return_value = MagicMock()
+        return ctx
+
+    @staticmethod
+    def _has_translate(ctx, x, y):
+        return any(args == (x, y) for args, _ in ctx.translate.call_args_list)
+
+    def test_show_translates_offset(self):
+        s = Show(when=True, builder=lambda: Text(text="内容"))
+        s.mount()
+        s.offset_x = 30.0
+        s.offset_y = 40.0
+        s.layout(BoxConstraints(0, 500, 0, 500))
+        ctx = self._make_ctx()
+        s.render(ctx)
+        assert self._has_translate(ctx, 30.0, 40.0), "Show.render 必须 translate(offset_x, offset_y)"
+
+    def test_for_each_translates_offset(self):
+        f = ForEach(each=["A", "B"], render=lambda item: Text(text=item))
+        f.mount()
+        f.offset_x = 30.0
+        f.offset_y = 40.0
+        f.layout(BoxConstraints(0, 500, 0, 500))
+        ctx = self._make_ctx()
+        f.render(ctx)
+        assert self._has_translate(ctx, 30.0, 40.0), "ForEach.render 必须 translate(offset_x, offset_y)"
+
+    def test_match_translates_offset(self):
+        m = Match(cases=[(True, lambda: Text(text="分支"))])
+        m.mount()
+        m.offset_x = 30.0
+        m.offset_y = 40.0
+        m.layout(BoxConstraints(0, 500, 0, 500))
+        ctx = self._make_ctx()
+        m.render(ctx)
+        assert self._has_translate(ctx, 30.0, 40.0), "Match.render 必须 translate(offset_x, offset_y)"

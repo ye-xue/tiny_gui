@@ -293,6 +293,10 @@ class Scrollbar(Component):
         if opacity <= 0.0:
             return
 
+        # 局部坐标模型：translate 到自身相对父级的位置，轨道/滑块用局部坐标绘制
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
+
         if self._should_show_track():
             track_color = self._get_track_color()
             if opacity < 1.0:
@@ -303,7 +307,7 @@ class Scrollbar(Component):
                     int(track_color.b * opacity + 255 * (1 - opacity)),
                 )
 
-            track_rect = Rect(self.x, self.y, self.width, self.height)
+            track_rect = Rect(0, 0, self.width, self.height)
             context.draw_rectangle(track_rect, fill_color=track_color, border_color=None, radius=6)
 
         thumb_color = self._get_thumb_color()
@@ -316,12 +320,15 @@ class Scrollbar(Component):
                 int(thumb_color.b * opacity + bg.b * (1 - opacity)),
             )
 
-        thumb_abs_rect = Rect(
-            self.x + self.thumb_rect.x, self.y + self.thumb_rect.y, self.thumb_rect.width, self.thumb_rect.height
+        # 滑块用局部坐标：thumb_rect 已是相对滚动条原点的偏移
+        thumb_render_rect = Rect(
+            self.thumb_rect.x, self.thumb_rect.y, self.thumb_rect.width, self.thumb_rect.height
         )
         context.draw_rectangle(
-            thumb_abs_rect, fill_color=thumb_color, border_color=None, radius=self.fixed_size // 2
+            thumb_render_rect, fill_color=thumb_color, border_color=None, radius=self.fixed_size // 2
         )
+
+        context.restore()
 
     def _hit_test_thumb(self, local_x: float, local_y: float) -> bool:
         return (

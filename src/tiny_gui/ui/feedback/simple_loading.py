@@ -185,6 +185,10 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
         if not self.visible:
             return
 
+        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
+
         # ✅ self.color 现在直接为 Color 实例
         color = self._color
 
@@ -192,16 +196,13 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
             self._child.render(context)
 
         if self._loading and self._child:
-            abs_x = self.x
-            abs_y = self.y
-
-            overlay_rect = Rect(abs_x, abs_y, self.width, self.height)
+            overlay_rect = Rect(0, 0, self.width, self.height)
             overlay_color = Color(255, 255, 255, int(255 * self._overlay_opacity))
             context.draw_rectangle(overlay_rect, overlay_color)
 
             display_size = self._size * self._scale
-            center_x = abs_x + self.width / 2
-            center_y = abs_y + self.height / 2
+            center_x = self.width / 2
+            center_y = self.height / 2
             radius = display_size / 2
 
             fill_color = Color(color.r, color.g, color.b, int(255 * self._opacity))
@@ -209,8 +210,8 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
             rect = Rect(center_x - radius, center_y - radius, display_size, display_size)
             context.draw_rectangle(rect, fill_color=fill_color, border_color=None, radius=display_size / 2)
         elif not self._child:
-            center_x = self.x + self.width / 2
-            center_y = self.y + self.height / 2
+            center_x = self.width / 2
+            center_y = self.height / 2
             size = min(self.width, self.height) * self._scale
             radius = size / 2
 
@@ -218,6 +219,8 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
 
             rect = Rect(center_x - radius, center_y - radius, size, size)
             context.draw_rectangle(rect, fill_color=fill_color, border_color=None, radius=size / 2)
+
+        context.restore()
 
 
 class DotLoading(_LoadingHitTestMixin, Component):
@@ -420,6 +423,10 @@ class DotLoading(_LoadingHitTestMixin, Component):
         if not self.visible:
             return
 
+        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
+
         # ✅ self.color 现在直接为 Color 实例
         color = self._color
 
@@ -427,17 +434,16 @@ class DotLoading(_LoadingHitTestMixin, Component):
             self._child.render(context)
 
         if self._loading and self._child:
-            abs_x = self.x
-            abs_y = self.y
-
-            overlay_rect = Rect(abs_x, abs_y, self.width, self.height)
+            overlay_rect = Rect(0, 0, self.width, self.height)
             overlay_color = Color(255, 255, 255, int(255 * self._overlay_opacity))
             context.draw_rectangle(overlay_rect, overlay_color)
 
             area_w = self._size
             area_h = self.dot_size * 2
-            dots_x = abs_x + (self.width - area_w) / 2
-            dots_y = abs_y + (self.height - area_h) / 2
+            dots_x = (self.width - area_w) / 2
+            dots_y = (self.height - area_h) / 2
             self._draw_dots(context, dots_x, dots_y, area_w, area_h, color)
         elif not self._child:
-            self._draw_dots(context, self.x, self.y, self.width, self.height, color)
+            self._draw_dots(context, 0, 0, self.width, self.height, color)
+
+        context.restore()

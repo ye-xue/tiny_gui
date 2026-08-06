@@ -199,28 +199,32 @@ class Drawer(_OverlayComponentBase):
         if not self._visible:
             return
 
+        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
+
         if self._show_mask:
-            mask_rect = Rect(self.x, self.y, self.width, self.height)
+            mask_rect = Rect(0, 0, self.width, self.height)
             context.draw_rectangle(mask_rect, fill_color=Color.from_rgba(0, 0, 0, 80))
 
         if self._direction == DrawerDirection.RIGHT:
-            dx = self.x + self.width - self._panel_width
-            dy = self.y
+            dx = self.width - self._panel_width
+            dy = 0
             dw = self._panel_width
             dh = self.height
         elif self._direction == DrawerDirection.LEFT:
-            dx = self.x
-            dy = self.y
+            dx = 0
+            dy = 0
             dw = self._panel_width
             dh = self.height
         elif self._direction == DrawerDirection.BOTTOM:
-            dx = self.x
-            dy = self.y + self.height - self._panel_height
+            dx = 0
+            dy = self.height - self._panel_height
             dw = self.width
             dh = self._panel_height
         else:
-            dx = self.x
-            dy = self.y
+            dx = 0
+            dy = 0
             dw = self.width
             dh = self._panel_height
 
@@ -242,6 +246,8 @@ class Drawer(_OverlayComponentBase):
 
         if self._child and self._child.visible:
             self._child.render(context)
+
+        context.restore()
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         if not self._visible:

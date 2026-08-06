@@ -1006,6 +1006,10 @@ class VirtualTableRenderMixin:
     # ===== 渲染 =====
 
     def render(self, context: IGraphicsContext):
+        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
+
         # P0 优化：注入渲染上下文供精确文本测量使用
         self._set_measure_context(context)
         col_widths = self._get_col_widths(self.width - self._v_scrollbar_width)
@@ -1023,15 +1027,15 @@ class VirtualTableRenderMixin:
         else:
             # 普通表头（应用水平偏移 + 可见列范围）
             context.save_clip()
-            context.clip_rect(self.x, self.y, self.width - v_sb_w, self._header_height)
+            context.clip_rect(0, 0, self.width - v_sb_w, self._header_height)
             self._render_header(context, col_widths, start_col=vis_start, end_col=vis_end + 1, offset_x=-h_offset)
             context.restore_clip()
 
             # 普通数据行（应用水平偏移 + 可见列范围）
             context.save_clip()
             context.clip_rect(
-                self.x,
-                self.y + self._header_height,
+                0,
+                self._header_height,
                 self.width - v_sb_w,
                 self.height - self._header_height - h_sb_h,
             )
@@ -1065,13 +1069,15 @@ class VirtualTableRenderMixin:
         # 7. 右键菜单（最上层）
         self._render_context_menu(context)
 
+        context.restore()
+
     def _render_summary(self, context: IGraphicsContext, col_widths: List[float], offset_x: float = 0):
         """渲染表尾汇总行"""
         if not self._summary_config:
             return
 
         summary_y = (
-            self.y
+            0
             + self.height
             - self._summary_height
             - (self._h_scrollbar.fixed_size if self._h_scrollbar and self._h_max_scroll > 0 else 0)
@@ -1084,7 +1090,7 @@ class VirtualTableRenderMixin:
         cells_config = self._summary_config.get("cells", {})
         auto_sum = self._summary_config.get("auto_sum", False)
 
-        cx = self.x + offset_x
+        cx = offset_x
         for i, col in enumerate(self._columns):
             if i >= len(col_widths):
                 break
@@ -1112,12 +1118,12 @@ class VirtualTableRenderMixin:
 
     def _render_summary_background(self, context: IGraphicsContext, summary_y: float):
         """绘制汇总行背景和顶部边框"""
-        summary_rect = Rect(self.x, summary_y, self.width, self._summary_height)
+        summary_rect = Rect(0, summary_y, self.width, self._summary_height)
         bg_color = DesignTokens.colors.bg_page
         context.draw_rectangle(summary_rect, fill_color=bg_color)
 
         border_color = DesignTokens.colors.border_lighter
-        context.draw_line(self.x, summary_y, self.x + self.width, summary_y, border_color, 1)
+        context.draw_line(0, summary_y, self.width, summary_y, border_color, 1)
 
     def _get_summary_cell_text(self, col: TableColumn, cell_config: Dict, auto_sum: bool) -> str:
         """获取汇总单元格文本（含自动求和）"""
@@ -1186,10 +1192,10 @@ class VirtualTableRenderMixin:
         if row_idx < 0 or row_idx >= total:
             return
 
-        cx = self.x + offset_x
+        cx = offset_x
         for i in range(col_idx):
             cx += col_widths[i]
-        row_y = self.y + self._header_height + self._get_row_y_position(row_idx) - self.scroll_offset
+        row_y = self._get_row_y_position(row_idx) - self.scroll_offset
         row_h = self._get_row_height_at(row_idx)
 
         primary_color = DesignTokens.colors.primary
@@ -1213,7 +1219,7 @@ class VirtualTableRenderMixin:
 
         # --- 非冻结区域（可滚动） ---
         context.save_clip()
-        context.clip_rect(self.x + frozen_width, self.y, self.width - frozen_width, self.height)
+        context.clip_rect(frozen_width, 0, self.width - frozen_width, self.height)
         # 非冻结表头：应用水平偏移 + 可见列范围
         self._render_header(
             context,
@@ -1225,8 +1231,8 @@ class VirtualTableRenderMixin:
         # 非冻结数据行
         context.save_clip()
         context.clip_rect(
-            self.x + frozen_width,
-            self.y + self._header_height,
+            frozen_width,
+            self._header_height,
             self.width - frozen_width,
             self.height - self._header_height,
         )
@@ -1245,19 +1251,19 @@ class VirtualTableRenderMixin:
 
         # --- 冻结区域（不随水平滚动） ---
         context.save_clip()
-        context.clip_rect(self.x, self.y, frozen_width, self.height)
+        context.clip_rect(0, 0, frozen_width, self.height)
         # 冻结列表头
         self._render_header(context, col_widths, end_col=self._frozen_col_count)
         # 冻结列数据行
         context.save_clip()
-        context.clip_rect(self.x, self.y + self._header_height, frozen_width, self.height - self._header_height)
+        context.clip_rect(0, self._header_height, frozen_width, self.height - self._header_height)
         self._render_rows(context, col_widths, end_col=self._frozen_col_count)
         context.restore_clip()
         context.restore_clip()
 
         # 冻结列右侧分割线
         border_color = DesignTokens.colors.border_lighter
-        context.draw_line(self.x + frozen_width, self.y, self.x + frozen_width, self.y + self.height, border_color, 2)
+        context.draw_line(frozen_width, 0, frozen_width, self.height, border_color, 2)
 
     def _calc_header_levels(self, groups: List[Dict]) -> int:
         """计算表头层级数"""
@@ -1290,7 +1296,7 @@ class VirtualTableRenderMixin:
         # 表头背景宽度需覆盖所有列（水平滚动时背景应填充所有列区域）
         total_cols_width = sum(col_widths)
         header_bg_width = max(self.width, total_cols_width)
-        header_rect = Rect(self.x + offset_x, self.y, header_bg_width, self._header_height)
+        header_rect = Rect(offset_x, 0, header_bg_width, self._header_height)
         context.draw_rectangle(header_rect, fill_color=header_bg_color)
 
         font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=700)
@@ -1304,20 +1310,20 @@ class VirtualTableRenderMixin:
         if use_groups:
             # 两级表头：分组行 + 列标题行
             level_height = self._header_height / 2
-            group_row_y = self.y
-            title_row_y = self.y + level_height
+            group_row_y = 0
+            title_row_y = 0 + level_height
             # 构建列 key -> 索引映射
             col_key_to_idx = {col.key: i for i, col in enumerate(self._columns)}
 
             # 先绘制分组行背景（覆盖整个分组行区域，避免列标题渲染时溢出遮挡）
             context.draw_rectangle(
-                Rect(self.x + offset_x, self.y, header_bg_width, level_height),
+                Rect(offset_x, 0, header_bg_width, level_height),
                 fill_color=header_bg_color,
                 border_width=0,
             )
 
             # 绘制分组标题（仅一次）
-            cx = self.x + offset_x
+            cx = offset_x
             for group in self._header_groups:
                 cols = group.get("cols", [])
                 title = group.get("title", "")
@@ -1365,7 +1371,7 @@ class VirtualTableRenderMixin:
             self._render_column_titles(
                 context,
                 col_widths,
-                self.y,
+                0,
                 self._header_height,
                 offset_x,
                 font,
@@ -1376,9 +1382,9 @@ class VirtualTableRenderMixin:
             )
 
         # 表头底部横线
-        header_bottom = self.y + self._header_height
+        header_bottom = self._header_height
         context.draw_line(
-            self.x + offset_x, header_bottom, self.x + offset_x + self.width, header_bottom, border_color, 1
+            offset_x, header_bottom, offset_x + self.width, header_bottom, border_color, 1
         )
 
     def _render_column_titles(
@@ -1399,7 +1405,7 @@ class VirtualTableRenderMixin:
             end_col = len(self._columns)
         header_bottom = header_y + row_height
 
-        cx = self.x + offset_x
+        cx = offset_x
         for i in range(len(col_widths)):
             if i < start_col:
                 cx += col_widths[i]
@@ -1557,15 +1563,15 @@ class VirtualTableRenderMixin:
             if row_data is None:
                 continue
 
-            row_y = self.y + self._header_height + self._get_row_y_position(row_idx) - self.scroll_offset
+            row_y = self._get_row_y_position(row_idx) - self.scroll_offset
             row_h = self._get_row_height_at(row_idx)
-            row_rect = Rect(self.x + offset_x, row_y, row_bg_width, row_h)
+            row_rect = Rect(offset_x, row_y, row_bg_width, row_h)
 
             # 行背景
             self._render_row_background(context, row_idx, row_rect)
 
             # 渲染每个单元格
-            cx = self.x + offset_x
+            cx = offset_x
             for i in range(len(col_widths)):
                 if i < start_col:
                     cx += col_widths[i]
@@ -1625,8 +1631,8 @@ class VirtualTableRenderMixin:
             text = "暂无数据"
             icon = None
 
-        center_x = self.x + self.width / 2
-        center_y = self.y + self.height / 2
+        center_x = self.width / 2
+        center_y = self.height / 2
 
         text_color = DesignTokens.colors.text_secondary
 
@@ -1650,7 +1656,7 @@ class VirtualTableRenderMixin:
 
         # 外边框
         context.draw_rectangle(
-            Rect(self.x, self.y, self.width, self.height),
+            Rect(0, 0, self.width, self.height),
             fill_color=None,
             border_color=border_color,
             border_width=1,
@@ -1658,16 +1664,16 @@ class VirtualTableRenderMixin:
 
         # 表头分隔线
         context.draw_line(
-            self.x,
-            self.y + self._header_height,
-            self.x + self.width,
-            self.y + self._header_height,
+            0,
+            self._header_height,
+            self.width,
+            self._header_height,
             border_color,
             1,
         )
 
-        body_top = self.y + self._header_height
-        body_bottom = self.y + self.height
+        body_top = self._header_height
+        body_bottom = self.height
 
         # 数据为空时不绘制列分割线和行分割线
         if self._get_total_row_count() == 0:
@@ -1675,16 +1681,16 @@ class VirtualTableRenderMixin:
 
         # 列分隔线（应用水平偏移，与表头/行对齐）
         h_offset = self._get_h_scroll_offset()
-        cx = self.x - h_offset
+        cx = -h_offset
         for i in range(len(col_widths) - 1):
             cx += col_widths[i]
             if self._frozen_col_count > 0 and i == self._frozen_col_count - 1:
                 continue
             # 裁剪到可视区域
             line_x = cx
-            if line_x < self.x:
+            if line_x < 0:
                 continue
-            if line_x > self.x + self.width:
+            if line_x > self.width:
                 break
             context.draw_line(line_x, body_top, line_x, body_bottom, border_color, 1)
 
@@ -1699,4 +1705,4 @@ class VirtualTableRenderMixin:
                 continue
             if next_row_y > body_bottom:
                 break
-            context.draw_line(self.x, next_row_y, self.x + self.width, next_row_y, border_color, 1)
+            context.draw_line(0, next_row_y, self.width, next_row_y, border_color, 1)

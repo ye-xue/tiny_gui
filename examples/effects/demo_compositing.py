@@ -35,13 +35,17 @@ class _ColorBox(Column):
         return (self._w, self._h)
 
     def render(self, ctx, bg_rect=None):
-        ctx.draw_rectangle(Rect(self.x, self.y, self._w, self._h), fill_color=self._box_color)
+        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
+        ctx.save()
+        ctx.translate(self.offset_x, self.offset_y)
+        ctx.draw_rectangle(Rect(0, 0, self._w, self._h), fill_color=self._box_color)
         ctx.draw_text(
             self._box_text,
-            Rect(self.x + 6, self.y + 12, self._w - 12, 22),
+            Rect(6, 12, self._w - 12, 22),
             font=Font("Segoe UI", self._font_size, weight=700),
             color=Color.from_rgb(255, 255, 255),
         )
+        ctx.restore()
 
 
 def create_demo_window():

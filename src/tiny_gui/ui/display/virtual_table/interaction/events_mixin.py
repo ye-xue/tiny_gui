@@ -565,7 +565,10 @@ class VirtualTableEventsMixin:
 
         # 编辑模式下，编辑器组件的点击事件由 Input 自身处理（光标定位等）
         if self._editing_cell is not None and self._editor_component is not None:
-            if self._editor_component.contains_point(x + self.x, y + self.y):
+            # contains_point 使用局部坐标：转换到编辑器组件的局部坐标系
+            editor_x = x - self._editor_component.offset_x
+            editor_y = y - self._editor_component.offset_y
+            if self._editor_component.contains_point(editor_x, editor_y):
                 return self._editor_component
 
         return self

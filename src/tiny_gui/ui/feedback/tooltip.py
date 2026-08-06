@@ -287,6 +287,13 @@ class Tooltip(Component):
         if elapsed >= self._delay and not self._visible_tooltip:
             self._visible_tooltip = True
             self._measure_tooltip()
+            # 局部坐标模型：气泡以窗口绝对坐标绘制，必须经由 overlay
+            # （窗口原点渲染），而非内联在已 translate 的树上下文中
+            root = self.get_root_window()
+            if root:
+                if self._overlay is None:
+                    self._overlay = _TooltipOverlay(self)
+                root.overlay_stack.push(self._overlay, layer_name="tooltip")
             self.request_repaint()
         self._show_timer_id = None
 
@@ -302,6 +309,9 @@ class Tooltip(Component):
         self._cancel_show_timer()
         if self._visible_tooltip:
             self._visible_tooltip = False
+            root = self.get_root_window()
+            if root and self._overlay is not None:
+                root.overlay_stack.pop(self._overlay)
             self.request_repaint()
 
     @staticmethod
@@ -414,7 +424,11 @@ class Tooltip(Component):
 
     def render(self, context: IGraphicsContext):
         if self._child and self._child.visible:
+            # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
+            context.save()
+            context.translate(self.offset_x, self.offset_y)
             self._child.render(context)
+            context.restore()
 
         if self._overlay is None and self._visible_tooltip and self._content:
             self._render_tooltip(context)

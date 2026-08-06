@@ -440,8 +440,10 @@ class Chart(Component):
         if not self._tooltip:
             return
         mouse_data = event.get_data()
-        mx = mouse_data.x
-        my = mouse_data.y
+        # 鼠标事件坐标为窗口绝对坐标；命中测试与 _cached_* 均为局部坐标
+        abs_x, abs_y = self.get_absolute_position()
+        mx = mouse_data.x - abs_x
+        my = mouse_data.y - abs_y
 
         if self._type in (ChartType.PIE, ChartType.DOUGHNUT):
             self._hit_test_pie(mx, my)
@@ -460,7 +462,8 @@ class Chart(Component):
 
         if self._tooltip_visible and self._tooltip_text:
             self._chart_tooltip.content = self._tooltip_text
-            self._chart_tooltip.show(self._tooltip_x, self._tooltip_y)
+            # Tooltip.show 需要窗口绝对坐标：局部 tooltip 位置 + 组件绝对偏移
+            self._chart_tooltip.show(abs_x + self._tooltip_x, abs_y + self._tooltip_y)
         elif not self._tooltip_visible and self._chart_tooltip._visible_tooltip:
             self._chart_tooltip.hide()
 
@@ -686,6 +689,10 @@ class Chart(Component):
     # ==================== 渲染入口 ====================
 
     def render(self, context: IGraphicsContext):
+        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
+
         self._cached_points.clear()
         self._cached_bars.clear()
         self._cached_pie_slices.clear()
@@ -696,7 +703,7 @@ class Chart(Component):
         # 绘制背景色
         if self._background_color is not None:
             # ✅ self._background_color 已是 Color 实例
-            context.draw_rectangle(Rect(self.x, self.y, self.width, self.height), fill_color=self._background_color, radius=4)
+            context.draw_rectangle(Rect(0, 0, self.width, self.height), fill_color=self._background_color, radius=4)
 
         if self._type in (ChartType.PIE, ChartType.DOUGHNUT):
             self._render_pie(context)
@@ -719,6 +726,8 @@ class Chart(Component):
             self._render_title(context)
         if self._subtitle:
             self._render_subtitle(context)
+
+        context.restore()
 
     # ==================== Tooltip ====================
 
@@ -752,8 +761,8 @@ class Chart(Component):
             w = box_size + gap + tw + item_gap
             item_widths.append(w)
             total_w += w
-        start_x = self.x + (self.width - total_w) / 2
-        y = self.y + self.height - self._legend_offset() + 4
+        start_x = (self.width - total_w) / 2
+        y = self.height - self._legend_offset() + 4
         # ✅ DesignTokens.colors.X 已是 Color 实例，直接使用
         text_color = DesignTokens.colors.text_secondary
         x = start_x
@@ -775,8 +784,8 @@ class Chart(Component):
             if hasattr(context, "measure_text")
             else (len(self._subtitle) * 7, 11)
         )
-        y = self.y + self._title_offset() + 4
-        context.draw_text(self._subtitle, Rect(self.x + (self.width - tw) / 2, y, tw, th), font, text_color)
+        y = self._title_offset() + 4
+        context.draw_text(self._subtitle, Rect((self.width - tw) / 2, y, tw, th), font, text_color)
 
     # ==================== 标题 ====================
 
@@ -787,7 +796,7 @@ class Chart(Component):
         tw, th = (
             context.measure_text(self._title, font) if hasattr(context, "measure_text") else (len(self._title) * 9, 14)
         )
-        context.draw_text(self._title, Rect(self.x + (self.width - tw) / 2, self.y + 4, tw, th), font, text_color)
+        context.draw_text(self._title, Rect((self.width - tw) / 2, 4, tw, th), font, text_color)
 
     # ==================== 折线图 ====================
 
@@ -1581,8 +1590,8 @@ class Chart(Component):
         else:
             left_extra = 0
         return (
-            self.x + left_extra,
-            self.y + top_extra,
+            left_extra,
+            top_extra,
             self.width - left_extra - right_margin,
             self.height - top_extra - bottom_extra,
         )

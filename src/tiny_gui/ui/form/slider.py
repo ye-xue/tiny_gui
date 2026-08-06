@@ -199,17 +199,19 @@ class Slider(Component):
         self.request_layout()
 
     def _get_track_rect(self) -> Rect:
+        # 局部坐标：原点 (0,0) 已由 render() 的 translate 应用
         padding = self._thumb_size / 2
-        track_y = self.y + (self.height - self._track_height) / 2
-        return Rect(self.x + padding, track_y, self.width - self._thumb_size, self._track_height)
+        track_y = (self.height - self._track_height) / 2
+        return Rect(padding, track_y, self.width - self._thumb_size, self._track_height)
 
     def _get_thumb_x(self) -> float:
         if self._max_val == self._min_val:
             ratio = 0
         else:
             ratio = (self._value - self._min_val) / (self._max_val - self._min_val)
+        # 局部坐标：thumb x 基于 padding
         padding = self._thumb_size / 2
-        return self.x + padding + ratio * (self.width - self._thumb_size)
+        return padding + ratio * (self.width - self._thumb_size)
 
     def _value_from_x(self, mouse_x: float) -> float:
         padding = self._thumb_size / 2
@@ -295,9 +297,14 @@ class Slider(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
+        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
+
         track_rect = self._get_track_rect()
         thumb_x = self._get_thumb_x()
-        thumb_y = self.y + self.height / 2
+        # 局部坐标：thumb y 居中
+        thumb_y = self.height / 2
         thumb = self._thumb_size
 
         # ✅ DesignTokens.colors.X 已是 Color 实例；self._color 已归一化为 Color
@@ -369,10 +376,13 @@ class Slider(Component):
             font = Font(size=self._font_size, weight=400)
             text_color = DesignTokens.colors.text_regular
 
-            val_x = self.x + self.width + DesignTokens.spacing.SPACING_2
-            val_y = self.y + (self.height - self._font_size) / 2
+            # 局部坐标：值文本 x = width + spacing，y 居中
+            val_x = self.width + DesignTokens.spacing.SPACING_2
+            val_y = (self.height - self._font_size) / 2
             val_rect = Rect(val_x, val_y, 40, self._font_size)
             context.draw_text(val_text, val_rect, font, text_color)
+
+        context.restore()
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         if not self.enabled and not self._dragging:

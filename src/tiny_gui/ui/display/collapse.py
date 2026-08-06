@@ -197,6 +197,10 @@ class Collapse(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
+        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
+
         header_h = self._get_header_height()
         y_offset = 0
 
@@ -204,14 +208,18 @@ class Collapse(Component):
             self._render_header(context, i, item, y_offset, header_h)
             y_offset += header_h
             if item.expanded and item.child and item.child.visible:
+                # child 已通过 set_bounds_internal(0, y_offset+header_h,...) 定位
                 item.child.render(context)
                 y_offset += item.child.height
+
+        context.restore()
 
     def _render_header(
         self, context: IGraphicsContext, index: int, item: CollapseItem, y_offset: float, header_h: float
     ):
-        header_y = self.y + y_offset
-        header_rect = Rect(self.x, header_y, self.width, header_h)
+        # 局部坐标：原点 (0,0) 已由 render() 的 translate 应用
+        header_y = y_offset
+        header_rect = Rect(0, header_y, self.width, header_h)
 
         is_hovered = index == self._hovered_index
 
@@ -234,7 +242,7 @@ class Collapse(Component):
 
         font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=600)
         text_rect = Rect(
-            self.x + 16,
+            16,
             header_y + (header_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
             self.width - 40,
             DesignTokens.typography.FONT_SIZE_BASE,
@@ -255,9 +263,9 @@ class Collapse(Component):
         icon.render(context)
 
         context.draw_line(
-            self.x,
+            0,
             header_y + header_h,
-            self.x + self.width,
+            self.width,
             header_y + header_h,
             DesignTokens.colors.border_lighter,
             1,

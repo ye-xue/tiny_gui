@@ -10,7 +10,6 @@ Transform 静态变换包装器
     Transform(scale_x=1.5, scale_y=1.5, child=image)
 """
 
-from ...core import Rect
 from ...platform.rendering import IGraphicsContext
 from ..core import BoxConstraints, Component
 
@@ -78,19 +77,18 @@ class Transform(Component):
             self._child.set_bounds_internal(0, 0, child_w, child_h)
         return self._intrinsic_size
 
-    def render(self, ctx: IGraphicsContext, bg_rect: Rect = None):
+    def render(self, ctx: IGraphicsContext):
         if not self._child:
             return
 
         ctx.save()
+        # 局部坐标模型：先把原点移到自身相对父级的位置，后续 pivot 用局部坐标。
+        ctx.translate(self.offset_x, self.offset_y)
 
-        # 子组件以绝对窗口坐标绘制（self.x / self.y 是绝对坐标，见
-        # Component.set_bounds_internal），因此变换中心也必须用窗口坐标，
-        # 否则旋转/缩放会以靠近窗口左上角的点为枢轴，而非组件自身中心。
-        # 取组件中心在窗口坐标系下的绝对位置作为变换枢轴。
+        # 变换枢轴为组件局部中心 (w/2, h/2)，不依赖绝对窗口坐标。
         w, h = self._intrinsic_size
-        cx = self.x + w / 2
-        cy = self.y + h / 2
+        cx = w / 2
+        cy = h / 2
 
         if self.dx != 0 or self.dy != 0:
             ctx.translate(self.dx, self.dy)

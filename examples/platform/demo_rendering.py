@@ -24,7 +24,7 @@ class CompleteRenderingDemo(Component):
     def render(self, context):
         """渲染所有功能演示"""
         context.save()
-        context.translate(self.x, self.y)
+        context.translate(self.offset_x, self.offset_y)
 
         # ==================== 标题 ====================
         context.draw_text(

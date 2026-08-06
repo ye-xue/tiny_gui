@@ -344,8 +344,12 @@ class Container(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        render_x = self.x + self.margin_left
-        render_y = self.y + self.margin_top
+        # 局部坐标模型：translate 到自身相对父级的位置
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
+        # 背景框起点为局部 (margin_left, margin_top)，offset 已通过 translate 应用
+        render_x = self.margin_left
+        render_y = self.margin_top
         render_width = self.width - self.margin_left - self.margin_right
         render_height = self.height - self.margin_top - self.margin_bottom
 
@@ -387,3 +391,5 @@ class Container(Component):
         for child in self._children:
             if child.visible:
                 child.render(context)
+
+        context.restore()
