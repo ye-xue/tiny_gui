@@ -189,7 +189,8 @@ class TestTransform:
     def test_render_translate_only(self):
         child = _MockChild()
         tr = Transform(dx=15, dy=25, child=child)
-        tr._intrinsic_size = (50, 50)
+        tr.width = 50
+        tr.height = 50
         ctx = _MockGraphicsContext()
         tr.render(ctx)
         assert child.render_calls == 1
@@ -198,7 +199,8 @@ class TestTransform:
     def test_render_rotate_only(self):
         child = _MockChild()
         tr = Transform(rotation=90, child=child)
-        tr._intrinsic_size = (100, 60)
+        tr.width = 100
+        tr.height = 60
         ctx = _MockGraphicsContext()
         tr.render(ctx)
         assert child.render_calls == 1
@@ -209,7 +211,8 @@ class TestTransform:
         # 与绝对窗口坐标 (self.x/self.y) 无关 —— 这是 Transform bug 的根治验证。
         child = _MockChild()
         tr = Transform(rotation=45, child=child)
-        tr._intrinsic_size = (100, 60)
+        tr.width = 100
+        tr.height = 60
         ctx = _MockGraphicsContext()
         tr.render(ctx)
         rotate_ops = [op for op in ctx.operations if op[0] == "rotate"]
@@ -222,7 +225,8 @@ class TestTransform:
         # 而非窗口坐标 (self.x+55, self.y+22)。原 bug 会把枢轴落在窗口左上角附近。
         child = _MockChild()
         tr = Transform(rotation=30, child=child)
-        tr._intrinsic_size = (110, 44)
+        tr.width = 110
+        tr.height = 44
         # 模拟组件被布局到非零位置：offset（相对父级）与绝对坐标都设非零
         tr.offset_x = 250
         tr.offset_y = 300
@@ -241,7 +245,8 @@ class TestTransform:
     def test_render_scale_only(self):
         child = _MockChild()
         tr = Transform(scale_x=1.5, scale_y=2.0, child=child)
-        tr._intrinsic_size = (50, 50)
+        tr.width = 50
+        tr.height = 50
         ctx = _MockGraphicsContext()
         tr.render(ctx)
         assert child.render_calls == 1
@@ -252,7 +257,8 @@ class TestTransform:
         # 围绕中心缩放序列：translate(cx,cy) → scale → translate(-cx,-cy)
         child = _MockChild()
         tr = Transform(scale_x=1.3, scale_y=1.3, child=child)
-        tr._intrinsic_size = (110, 44)
+        tr.width = 110
+        tr.height = 44
         tr.offset_x = 250
         tr.offset_y = 300
         tr.x = 250
@@ -274,7 +280,8 @@ class TestTransform:
     def test_render_combined_transform(self):
         child = _MockChild()
         tr = Transform(dx=10, dy=20, rotation=30, scale_x=1.2, scale_y=1.2, child=child)
-        tr._intrinsic_size = (100, 100)
+        tr.width = 100
+        tr.height = 100
         ctx = _MockGraphicsContext()
         tr.render(ctx)
         assert child.render_calls == 1
@@ -284,7 +291,8 @@ class TestTransform:
     def test_render_no_transform_passthrough(self):
         child = _MockChild()
         tr = Transform(child=child)
-        tr._intrinsic_size = (50, 50)
+        tr.width = 50
+        tr.height = 50
         ctx = _MockGraphicsContext()
         tr.render(ctx)
         assert child.render_calls == 1
@@ -331,7 +339,8 @@ class TestClipRect:
         cr = ClipRect(child=child)
         cr.x, cr.y = 0, 0
         cr.width, cr.height = 100, 60
-        cr._intrinsic_size = (100, 60)
+        cr.width = 100
+        cr.height = 60
         ctx = _MockGraphicsContext()
         cr.render(ctx)
         assert child.render_calls == 1
@@ -351,7 +360,8 @@ class TestClipRect:
         cr.offset_x, cr.offset_y = 30, 40
         cr.x, cr.y = 30, 40
         cr.width, cr.height = 100, 60
-        cr._intrinsic_size = (100, 60)
+        cr.width = 100
+        cr.height = 60
         ctx = _MockGraphicsContext()
         cr.render(ctx)
         # 裁剪框仍是局部 (0,0,100,60)，offset 通过 translate 应用

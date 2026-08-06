@@ -290,13 +290,8 @@ class Icon(Component):
 
     # ==================== 命中测试 ====================
 
-    def hit_test(self, x: float, y: float) -> bool:
+    def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         if not self._visible:
             return False
-        abs_x = self.x
-        abs_y = self.y
-        window = self.get_root_window()
-        if window:
-            abs_x = self.abs_x
-            abs_y = self.abs_y
-        return abs_x <= x < abs_x + self.width and abs_y <= y < abs_y + self.height
+        abs_x, abs_y = self.get_absolute_position()
+        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height

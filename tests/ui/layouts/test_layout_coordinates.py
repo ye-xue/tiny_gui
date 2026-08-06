@@ -53,6 +53,8 @@ class TestSetBoundsInternal:
         c = _FixedChild(100, 50)
         c.layout(BoxConstraints(0, 500, 0, 500))
         c.set_bounds_internal(10, 20, 100, 50)
+        # x/y 为惰性缓存：由 update_absolute_position 从 offset 链计算
+        c.update_absolute_position()
         assert c.offset_x == 10
         assert c.offset_y == 20
         assert c.x == 10
@@ -64,9 +66,11 @@ class TestSetBoundsInternal:
         parent.set_bounds_internal(50, 30, 200, 100)
 
         child = _FixedChild(80, 40)
-        child.parent = parent
+        parent.add_child(child)
         child.layout(BoxConstraints(0, 200, 0, 100))
         child.set_bounds_internal(10, 20, 80, 40)
+
+        parent.update_absolute_position()
 
         assert child.offset_x == 10
         assert child.offset_y == 20
@@ -80,7 +84,7 @@ class TestUpdateAbsolutePosition:
         parent.set_bounds_internal(100, 50, 200, 100)
 
         child = _FixedChild(80, 40)
-        child.parent = parent
+        parent.add_child(child)
         child.set_bounds_internal(10, 20, 80, 40)
 
         parent.update_absolute_position()
@@ -95,11 +99,11 @@ class TestUpdateAbsolutePosition:
         root.set_bounds_internal(10, 20, 400, 300)
 
         mid = _FixedChild(200, 150)
-        mid.parent = root
+        root.add_child(mid)
         mid.set_bounds_internal(30, 40, 200, 150)
 
         leaf = _FixedChild(80, 40)
-        leaf.parent = mid
+        mid.add_child(leaf)
         leaf.set_bounds_internal(5, 10, 80, 40)
 
         root.update_absolute_position()
@@ -116,7 +120,7 @@ class TestUpdateAbsolutePosition:
         root.set_bounds_internal(10, 20, 400, 300)
 
         child = _FixedChild(80, 40)
-        child.parent = root
+        root.add_child(child)
         child.set_bounds_internal(30, 40, 80, 40)
 
         root.update_absolute_position()
@@ -439,7 +443,7 @@ class TestHitTest:
     def test_hit_test_with_absolute_coordinates(self):
         c = _FixedChild(100, 50)
         c.set_bounds_internal(200, 100, 100, 50)
-        c._position_dirty = False
+        c.update_absolute_position()
 
         assert c.hit_test(200, 100)
         assert c.hit_test(299, 149)

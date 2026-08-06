@@ -83,10 +83,8 @@ class TestIcon:
 
     def test_hit_test(self):
         i = Icon(size=32)
-        i.x = 10
-        i.y = 10
-        i.width = 32
-        i.height = 32
+        # 通过 set_bounds_internal 布局到 (10, 10)，绝对坐标由 offset 链惰性计算
+        i.set_bounds_internal(10, 10, 32, 32)
         assert i.hit_test(10, 10) is True
         assert i.hit_test(41, 41) is True
         assert i.hit_test(42, 42) is False

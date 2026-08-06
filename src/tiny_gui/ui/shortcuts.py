@@ -326,10 +326,8 @@ class Shortcuts(Component):
         if self._child:
             child_w, child_h = self._child.layout(constraints)
             self._child.set_bounds_internal(0, 0, child_w, child_h)
-            self._intrinsic_size = (child_w, child_h)
             self.width, self.height = child_w, child_h
             return (child_w, child_h)
-        self._intrinsic_size = (0, 0)
         self.width, self.height = 0, 0
         return (0, 0)
 
@@ -400,10 +398,8 @@ class Actions(Component):
         if self._child:
             child_w, child_h = self._child.layout(constraints)
             self._child.set_bounds_internal(0, 0, child_w, child_h)
-            self._intrinsic_size = (child_w, child_h)
             self.width, self.height = child_w, child_h
             return (child_w, child_h)
-        self._intrinsic_size = (0, 0)
         self.width, self.height = 0, 0
         return (0, 0)
 

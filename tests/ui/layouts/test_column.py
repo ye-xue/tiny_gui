@@ -726,8 +726,8 @@ class TestColumnSpacingPositionSync:
         # 改 spacing 并重新布局
         root_column.spacing = 10
         root_column.layout(constraints)
-        # inner_column 自身位置已更新到 y=60（50 + 10 spacing）
-        assert inner_col.y == 60
+        # x/y 为惰性缓存：layout 后未触发更新 → inner_col.y 仍为旧缓存 50
+        assert inner_col.y == 50
         # 但 box1 在 inner_column.layout() 期间基于 inner_column 旧 y=50 定位 → stale
         assert box1.y == 50
 

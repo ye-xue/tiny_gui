@@ -298,9 +298,9 @@ class TestScrollDeepPositionSync:
         # 滚动
         lv.scroll_offset = 50
         self._layout_root(root, constraints)
-        # layout 后：col.offset_y = 0 - 50 = -50, col.y = lv.y(0) + (-50) = -50
-        # 但 box1/box2 在 col.layout 期间基于 col 旧 y(0) 定位 → box1.y=0, box2.y=60 (stale)
-        assert col.y == -50  # col 自身已更新
+        # x/y 为惰性缓存：layout 后未触发更新 → col.y 仍为旧缓存 0
+        # （col.offset_y 已更新为 -50，但绝对坐标需 update_absolute_position 重算）
+        assert col.y == 0
         assert box1.y == 0  # stale: 基于 col 旧 y(0)
         assert box2.y == 60  # stale: 基于 col 旧 y(0)
 
@@ -370,9 +370,8 @@ class TestHorizontalScrollDeepPositionSync:
         # 水平滚动
         lv.scroll_offset = 50
         self._layout_root(root, constraints)
-        # layout 后：col.offset_x = 0 - 50 = -50, col.x = lv.x(0) + (-50) = -50
-        # 但 box1/box2 在 col.layout 期间基于 col 旧 x(0) 定位 → stale
-        assert col.x == -50
+        # x/y 为惰性缓存：layout 后未触发更新 → col.x 仍为旧缓存 0
+        assert col.x == 0
         assert box1.x == 0  # stale: 基于 col 旧 x(0)
 
         # 不带 force：根节点 clean → 提前返回

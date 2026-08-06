@@ -96,18 +96,17 @@ class AnimatedBuilder(Component):
 
     def layout(self, constraints: BoxConstraints):
         pw, ph = self.get_preferred_size()
-        self._intrinsic_size = constraints.constrain(pw, ph)
-        self.width, self.height = self._intrinsic_size
+        self.width, self.height = constraints.constrain(pw, ph)
         if self._child:
             child_constraints = BoxConstraints(
                 min_width=0,
-                max_width=self._intrinsic_size[0],
+                max_width=self.width,
                 min_height=0,
-                max_height=self._intrinsic_size[1],
+                max_height=self.height,
             )
             child_w, child_h = self._child.layout(child_constraints)
             self._child.set_bounds_internal(0, 0, child_w, child_h)
-        return self._intrinsic_size
+        return (self.width, self.height)
 
     def render(self, ctx: IGraphicsContext):
         # 局部坐标模型：translate 到自身相对父级的位置

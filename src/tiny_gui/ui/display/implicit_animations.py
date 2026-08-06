@@ -99,18 +99,17 @@ class _ImplicitAnimationBase(Component):
 
     def layout(self, constraints: BoxConstraints):
         pw, ph = self.get_preferred_size()
-        self._intrinsic_size = constraints.constrain(pw, ph)
-        self.width, self.height = self._intrinsic_size
+        self.width, self.height = constraints.constrain(pw, ph)
         if self._child:
             child_constraints = BoxConstraints(
                 min_width=0,
-                max_width=self._intrinsic_size[0],
+                max_width=self.width,
                 min_height=0,
-                max_height=self._intrinsic_size[1],
+                max_height=self.height,
             )
             child_w, child_h = self._child.layout(child_constraints)
             self._child.set_bounds_internal(0, 0, child_w, child_h)
-        return self._intrinsic_size
+        return (self.width, self.height)
 
 
 class AnimatedOpacity(_ImplicitAnimationBase):
@@ -309,7 +308,7 @@ class AnimatedScale(_ImplicitAnimationBase):
         if scale <= 0:
             return
 
-        w, h = self._intrinsic_size
+        w, h = self.width, self.height
         # 局部坐标：缩放 pivot 为组件局部中心 (w/2, h/2)
         cx = w / 2
         cy = h / 2
@@ -437,20 +436,19 @@ class AnimatedContainer(_ImplicitAnimationBase):
     def layout(self, constraints: BoxConstraints):
         w = self._width_anim.value
         h = self._height_anim.value
-        self._intrinsic_size = constraints.constrain(w, h)
         self._layout_flag = True
-        self.width, self.height = self._intrinsic_size
+        self.width, self.height = constraints.constrain(w, h)
         self._layout_flag = False
         if self._child:
             child_constraints = BoxConstraints(
                 min_width=0,
-                max_width=self._intrinsic_size[0],
+                max_width=self.width,
                 min_height=0,
-                max_height=self._intrinsic_size[1],
+                max_height=self.height,
             )
             child_w, child_h = self._child.layout(child_constraints)
             self._child.set_bounds_internal(0, 0, child_w, child_h)
-        return self._intrinsic_size
+        return (self.width, self.height)
 
     def set_bounds_internal(self, offset_x: float, offset_y: float, width: float, height: float):
         self._layout_flag = True
@@ -534,23 +532,22 @@ class AnimatedAlign(_ImplicitAnimationBase):
     def layout(self, constraints: BoxConstraints):
         # AnimatedAlign 应填满可用空间（与 Align 行为一致），
         # 而非收缩到子组件尺寸，否则偏移量始终为 0
-        self._intrinsic_size = (constraints.max_width, constraints.max_height)
-        self.width, self.height = self._intrinsic_size
+        self.width, self.height = constraints.max_width, constraints.max_height
         if self._child:
             child_constraints = BoxConstraints(
                 min_width=0,
-                max_width=self._intrinsic_size[0],
+                max_width=self.width,
                 min_height=0,
-                max_height=self._intrinsic_size[1],
+                max_height=self.height,
             )
             child_w, child_h = self._child.layout(child_constraints)
             # 根据 alignment 计算子组件偏移
             ax = self._x_anim.value
             ay = self._y_anim.value
-            offset_x = (self._intrinsic_size[0] - child_w) * ax
-            offset_y = (self._intrinsic_size[1] - child_h) * ay
+            offset_x = (self.width - child_w) * ax
+            offset_y = (self.height - child_h) * ay
             self._child.set_bounds_internal(offset_x, offset_y, child_w, child_h)
-        return self._intrinsic_size
+        return (self.width, self.height)
 
     def render(self, ctx: IGraphicsContext):
         # 局部坐标模型：translate 到自身相对父级的位置
@@ -631,8 +628,7 @@ class AnimatedPadding(_ImplicitAnimationBase):
 
     def layout(self, constraints: BoxConstraints):
         pw, ph = self.get_preferred_size()
-        self._intrinsic_size = constraints.constrain(pw, ph)
-        self.width, self.height = self._intrinsic_size
+        self.width, self.height = constraints.constrain(pw, ph)
         if self._child:
             left = self._left_anim.value
             top = self._top_anim.value
@@ -640,13 +636,13 @@ class AnimatedPadding(_ImplicitAnimationBase):
             bottom = self._bottom_anim.value
             child_constraints = BoxConstraints(
                 min_width=0,
-                max_width=max(0, self._intrinsic_size[0] - left - right),
+                max_width=max(0, self.width - left - right),
                 min_height=0,
-                max_height=max(0, self._intrinsic_size[1] - top - bottom),
+                max_height=max(0, self.height - top - bottom),
             )
             child_w, child_h = self._child.layout(child_constraints)
             self._child.set_bounds_internal(left, top, child_w, child_h)
-        return self._intrinsic_size
+        return (self.width, self.height)
 
     def render(self, ctx: IGraphicsContext):
         # 局部坐标模型：translate 到自身相对父级的位置
@@ -713,7 +709,7 @@ class AnimatedRotation(_ImplicitAnimationBase):
         if turns == 0:
             self._child.render(ctx)
         else:
-            w, h = self._intrinsic_size
+            w, h = self.width, self.height
             # 局部坐标：旋转 pivot 为组件局部中心 (w/2, h/2)
             cx = w / 2
             cy = h / 2

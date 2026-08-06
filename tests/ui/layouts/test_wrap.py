@@ -488,9 +488,9 @@ class TestWrapPositionSync:
         wrap.spacing = 100
         self._layout_root(root, constraints)
 
-        # col 自身位置已更新
-        assert col.x == 0
-        assert col.y == 30
+        # layout 后未触发更新：col.x/y 仍为旧缓存 (50, 0)
+        assert col.x == 50
+        assert col.y == 0
         # box1 基于旧的 col.x=50 计算，仍是过期的
         assert box1.x == 50
         # 不带 force 时 root._position_dirty=False，提前返回，孙组件仍过期

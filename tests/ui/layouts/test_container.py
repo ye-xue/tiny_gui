@@ -401,8 +401,8 @@ class TestContainerAlignmentPositionSync:
         container.alignment = ContainerAlignment.BOTTOM_RIGHT
         self._layout_root(root, constraints)
 
-        # layout 后：col.x = 100（Column 自身由 set_bounds_internal 更新）
-        assert col.x == 100
+        # layout 后未触发更新：col.x 仍为旧缓存 50（stale）
+        assert col.x == 50
         # 但 box1.x 仍为 50（stale：基于 Column 旧 x=50）
         assert box1.x == 50
 

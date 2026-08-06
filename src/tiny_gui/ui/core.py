@@ -658,8 +658,13 @@ class Component:
         return (self.width, self.height)
 
     def set_bounds_internal(self, offset_x: float, offset_y: float, width: float, height: float):
-        """内部设置位置和大小（不触发脏标记，用于布局引擎，使用浮点数坐标）"""
-        # 若 offset 变化，标记 dirty 以确保 update_absolute_position 重新计算并传播到子组件
+        """内部设置位置和大小（不触发脏标记，用于布局引擎，使用浮点数坐标）。
+
+        渲染采用局部坐标模型（render 内 translate(offset_x, offset_y)），
+        此处无需同步绝对坐标；仅当 offset 变化或父级位置待重算时标记
+        _position_dirty，由 get_absolute_position / update_absolute_position
+        惰性重算 x/y。
+        """
         offset_changed = (self.offset_x != offset_x or self.offset_y != offset_y)
 
         self.offset_x = offset_x
@@ -667,19 +672,8 @@ class Component:
         self.width = width
         self.height = height
 
-        if self.parent:
-            # 总是基于父级当前 x/y 同步计算（可能为旧值，update_absolute_position 会修正）
-            self.x = self.parent.x + offset_x
-            self.y = self.parent.y + offset_y
-            # dirty 条件：自身 offset 变化，或父级位置待重算
-            # 注意：不在此处清除 _position_dirty，否则布局期间被标记脏的子树会被跳过
-            if offset_changed or self.parent._position_dirty:
-                self._position_dirty = True
-        else:
-            self.x = offset_x
-            self.y = offset_y
-            if offset_changed:
-                self._position_dirty = True
+        if offset_changed or (self.parent and self.parent._position_dirty):
+            self._position_dirty = True
 
     def request_layout(self):
         """

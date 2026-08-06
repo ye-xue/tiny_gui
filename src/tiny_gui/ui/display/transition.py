@@ -115,18 +115,17 @@ class FadeTransition(Component):
 
     def layout(self, constraints: BoxConstraints):
         pw, ph = self.get_preferred_size()
-        self._intrinsic_size = constraints.constrain(pw, ph)
-        self.width, self.height = self._intrinsic_size
+        self.width, self.height = constraints.constrain(pw, ph)
         if self._child:
             child_constraints = BoxConstraints(
                 min_width=0,
-                max_width=self._intrinsic_size[0],
+                max_width=self.width,
                 min_height=0,
-                max_height=self._intrinsic_size[1],
+                max_height=self.height,
             )
             child_w, child_h = self._child.layout(child_constraints)
             self._child.set_bounds_internal(0, 0, child_w, child_h)
-        return self._intrinsic_size
+        return (self.width, self.height)
 
     def render(self, ctx: IGraphicsContext):
         if not self._child:
@@ -239,18 +238,17 @@ class ScaleTransition(Component):
 
     def layout(self, constraints: BoxConstraints):
         pw, ph = self.get_preferred_size()
-        self._intrinsic_size = constraints.constrain(pw, ph)
-        self.width, self.height = self._intrinsic_size
+        self.width, self.height = constraints.constrain(pw, ph)
         if self._child:
             child_constraints = BoxConstraints(
                 min_width=0,
-                max_width=self._intrinsic_size[0],
+                max_width=self.width,
                 min_height=0,
-                max_height=self._intrinsic_size[1],
+                max_height=self.height,
             )
             child_w, child_h = self._child.layout(child_constraints)
             self._child.set_bounds_internal(0, 0, child_w, child_h)
-        return self._intrinsic_size
+        return (self.width, self.height)
 
     def render(self, ctx: IGraphicsContext):
         if not self._child:
@@ -260,7 +258,7 @@ class ScaleTransition(Component):
         if scale <= 0:
             return
 
-        w, h = self._intrinsic_size
+        w, h = self.width, self.height
         # 局部坐标：缩放 pivot 为组件局部中心 (w/2, h/2)
         cx = w / 2
         cy = h / 2
@@ -374,18 +372,17 @@ class SlideTransition(Component):
 
     def layout(self, constraints: BoxConstraints):
         pw, ph = self.get_preferred_size()
-        self._intrinsic_size = constraints.constrain(pw, ph)
-        self.width, self.height = self._intrinsic_size
+        self.width, self.height = constraints.constrain(pw, ph)
         if self._child:
             child_constraints = BoxConstraints(
                 min_width=0,
-                max_width=self._intrinsic_size[0],
+                max_width=self.width,
                 min_height=0,
-                max_height=self._intrinsic_size[1],
+                max_height=self.height,
             )
             child_w, child_h = self._child.layout(child_constraints)
             self._child.set_bounds_internal(0, 0, child_w, child_h)
-        return self._intrinsic_size
+        return (self.width, self.height)
 
     def render(self, ctx: IGraphicsContext):
         if not self._child:
@@ -393,7 +390,7 @@ class SlideTransition(Component):
 
         progress = self._progress.value
 
-        w, h = self._intrinsic_size
+        w, h = self.width, self.height
 
         offsets = {
             "left": (-w * (1 - progress), 0),

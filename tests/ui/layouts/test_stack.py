@@ -381,10 +381,10 @@ class TestStackPositionSync:
         pos_child.top = 30
         self._layout_root(root, constraints)
 
-        # layout 后：pos_child.offset_x=30, pos_child.x = Stack.x(0) + 30 = 30
-        # 但 box1 在 Column.layout 期间基于 Column 旧 x(10) 定位 → box1.x=10 (stale)
-        assert pos_child.x == 30  # Positioned 自身位置已由 set_bounds_internal 更新
-        assert box1.x == 10  # stale: 基于 Column 旧 x=10
+        # layout 后未触发更新：pos_child.x 仍为旧缓存 10（stale）
+        assert pos_child.x == 10
+        # box1.x 同样 stale（基于 Column 旧 x=10）
+        assert box1.x == 10
 
         # 不带 force：根节点 clean → 提前返回 → 深层子组件不更新
         root.update_absolute_position()

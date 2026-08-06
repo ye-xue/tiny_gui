@@ -252,6 +252,8 @@ def test_set_bounds_internal_updates_absolute():
     parent.set_bounds_internal(0, 0, 200, 100)
     parent.add_child(child)
     child.set_bounds_internal(10, 20, 50, 30)
+    # x/y 为惰性缓存：由 update_absolute_position 从 offset 链计算
+    parent.update_absolute_position()
     assert child.x == 10
     assert child.y == 20
 

@@ -228,11 +228,10 @@ class TestUpdateAbsolutePositionPruning:
         """根节点 clean 但深层后代位置 stale 时，force=True 必须遍历到深层后代
 
         这是路由切换/滚动重叠两个 bug 的根因回归测试。
-        布局顺序为 parent.layout → child.set_bounds_internal → parent.set_bounds_internal，
-        因此 child 的 y 基于 parent 的旧 y 计算；parent.set_bounds_internal 随后更新 parent.y，
-        但 child._position_dirty 仍为 False（child.set_bounds_internal 运行时 parent 还未 dirty）。
-        首帧后 Window._position_dirty=False，update_absolute_position() 在根节点提前返回，
-        无法到达位置 stale 的深层子组件。force=True 强制遍历修复之。
+        x/y 为惰性缓存：set_bounds_internal 仅写 offset 并标记 dirty，
+        绝对坐标需由 update_absolute_position 整树重算。当根节点 clean 时
+        （首帧 force 遍历后），不带 force 的 update_absolute_position() 提前返回，
+        无法到达 offset 已变化但未被标记的深层子组件。force=True 强制遍历修复之。
         """
         root = _TrackComponent("root")
         mid = _TrackComponent("mid")
@@ -257,10 +256,10 @@ class TestUpdateAbsolutePositionPruning:
         leaf.set_bounds_internal(0, 0, 50, 20)  # offset 未变，mid._position_dirty=False → leaf clean
         assert leaf._position_dirty is False
         assert leaf.y == 0  # 基于 mid 旧 y(0)
-        # 3. mid.set_bounds_internal 后运行，mid.y 更新为新值 50
+        # 3. mid.set_bounds_internal 后运行，offset 更新为 50，但 x/y 惰性缓存未触发更新
         mid.set_bounds_internal(0, 50, 100, 50)  # offset_changed → mid._position_dirty=True
-        assert mid.y == 50
-        # 此时 leaf.y 仍为 0（stale），但 leaf._position_dirty=False
+        assert mid.y == 0  # 未触发更新，仍为旧缓存
+        # 此时 leaf.y 仍为 0（stale），且 leaf._position_dirty=False
         assert leaf.y == 0
 
         # 不带 force：root clean → 提前返回，leaf 不会被更新（BUG）
@@ -277,9 +276,9 @@ class TestUpdateAbsolutePositionPruning:
         Flutter 风格布局顺序为：
           parent.layout → child.layout → child.set_bounds_internal → parent.set_bounds_internal
 
-        因此 child.set_bounds_internal 执行时 parent 的 x/y 仍是旧值，
-        child.x = parent.x(旧) + offset → stale。
-        随后 parent.set_bounds_internal 更新 parent.x，但 child.x 不会自动跟随。
+        x/y 为惰性缓存：set_bounds_internal 仅写 offset 并标记 dirty。
+        当子组件 offset 未变化而父组件 offset 变化时，子组件不会自动标记 dirty，
+        其绝对坐标不会跟随父组件更新 —— 必须由 force=True 的整树遍历重算。
         这是路由切换和滚动重叠两个 bug 的共同机制根因。
         """
         root = _TrackComponent("root")
@@ -308,9 +307,9 @@ class TestUpdateAbsolutePositionPruning:
         assert leaf.x == 15  # = mid.x(旧=10) + 5，基于旧 mid.x
         assert leaf._position_dirty is False
 
-        # 2. mid.set_bounds_internal 后执行，mid.x 更新为新值 20
+        # 2. mid.set_bounds_internal 后执行，offset 更新为 20，但 x/y 惰性缓存未触发更新
         mid.set_bounds_internal(20, 20, 80, 80)  # offset_changed → mid._position_dirty=True
-        assert mid.x == 20  # = root.x(0) + 20
+        assert mid.x == 10  # 未触发更新，仍为旧缓存 10
         # 但 leaf.x 仍为 15（基于旧 mid.x=10），且 leaf._position_dirty=False
         assert leaf.x == 15  # stale
         assert leaf._position_dirty is False
