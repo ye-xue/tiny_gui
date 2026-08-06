@@ -10,7 +10,6 @@ from .button import Button
 from .card import Card
 from .carousel import Carousel
 from .collapse import Collapse, CollapseItem
-from .compositing import ClipRect, Opacity, Transform
 from .divider import Divider
 from .icon import Icon
 from .icons import *  # noqa: F401 F403
@@ -58,9 +57,6 @@ __all__ = [
     "ScaleTransition",
     "SlideTransition",
     "AnimatedBuilder",
-    "Opacity",
-    "Transform",
-    "ClipRect",
     "AnimatedOpacity",
     "AnimatedPositioned",
     "AnimatedScale",

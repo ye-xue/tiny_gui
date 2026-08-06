@@ -78,7 +78,7 @@ self.text = text
 
 ### 例外：控制流组件
 
-`Match` / `Show` / `Visible` / `ForEach` 的子组件列表随响应式条件增删重建，使用 `create_effect` 是正确的（AGENTS.md §4 明确豁免）。
+`Match` / `Show` / `ForEach` 的子组件列表随响应式条件增删重建，使用 `create_effect` 是正确的（AGENTS.md §4 明确豁免）。
 
 ### 组件内 `create_effect` 的两种场景
 

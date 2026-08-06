@@ -212,7 +212,7 @@ class CounterComponent(Column):
         self.create_effect(lambda: self._on_count_change())
 ```
 
-**例外：控制流组件（Match / Show / Visible / ForEach）**
+**例外：控制流组件（Match / Show / ForEach）**
 
 控制流组件的直接子组件列表随响应式条件变化而**增删重建**，这是框架级的行为，不属于普通组件的属性绑定范畴。这些组件的响应式子组件重建使用 `create_effect` 是正确的。它们也使用 `self._is_reactive` 标记自身状态，这是合理的框架内部实现。
 
@@ -1504,7 +1504,7 @@ def layout(self, constraints: BoxConstraints):
 |:---|:---|
 | `ui/feedback/loading.py` | `Spinner` |
 | `ui/feedback/simple_loading.py` | `SimpleLoading`, `DotLoading` |
-| `ui/display/compositing.py` | `Opacity`, `Transform`, `ClipRect` |
+| `ui/effects/opacity.py`, `ui/effects/transform.py`, `ui/effects/clip_rect.py` | `Opacity`, `Transform`, `ClipRect` |
 | `ui/display/transition.py` | `FadeTransition`, `ScaleTransition`, `SlideTransition` |
 | `ui/display/implicit_animations.py` | `AnimatedOpacity`, `AnimatedPositioned`, `AnimatedScale`, `AnimatedContainer` |
 | `ui/display/animated_builder.py` | `AnimatedBuilder` |
@@ -1907,9 +1907,10 @@ def render(self, context):
 - 布局组件：Column, Row, ListView, Wrap, Stack, GridView, Align, Padding, Center, SizedBox, Flexible, Scrollbar
 - 显示组件：Card, Badge, Collapse, Carousel, Tree, Table, Timeline
 - 反馈组件：Tooltip, Popover, Alert, Loading, Notification, Drawer, Console
-- 控制流组件：Match, Show, Visible, ForEach
+- 控制流组件：Match, Show, ForEach
 - 导航组件：Tabs, Menu, Breadcrumb, Pagination, Steps
-- 动画组件：AnimatedOpacity, AnimatedPositioned, AnimatedScale, AnimatedContainer, FadeTransition, ScaleTransition, SlideTransition, Opacity, Transform, ClipRect
+- 动画组件：AnimatedOpacity, AnimatedPositioned, AnimatedScale, AnimatedContainer, FadeTransition, ScaleTransition, SlideTransition
+- 效果组件（包装器）：Opacity, Transform, ClipRect, Visible, Disabled
 - 其他组件：Shortcuts, Actions, MediaQuery, RouterView
 
 ---

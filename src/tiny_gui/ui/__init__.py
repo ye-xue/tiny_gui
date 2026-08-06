@@ -26,7 +26,8 @@ from .chart import (
     Chart,
     ChartType,
 )
-from .control_flow import Disabled, ForEach, Match, Show, Visible
+from .control_flow import ForEach, Match, Show
+from .effects import ClipRect, Disabled, Opacity, Transform, Visible
 from .core import BoxConstraints, Component, Key
 from .display import (
     AnimatedBuilder,
@@ -39,14 +40,12 @@ from .display import (
     Button,
     Card,
     Carousel,
-    ClipRect,
     Collapse,
     CollapseItem,
     Divider,
     FadeTransition,
     Icon,
     Image,
-    Opacity,
     Progress,
     ScaleTransition,
     SlideTransition,
@@ -56,7 +55,6 @@ from .display import (
     Text,
     Timeline,
     TimelineItem,
-    Transform,
     Tree,
     TreeNode,
     VirtualTable,
@@ -271,9 +269,6 @@ __all__ = [
     "ScaleTransition",
     "SlideTransition",
     "AnimatedBuilder",
-    "Opacity",
-    "Transform",
-    "ClipRect",
     "AnimatedOpacity",
     "AnimatedPositioned",
     "AnimatedScale",
@@ -312,6 +307,10 @@ __all__ = [
     "Show",
     "Match",
     "ForEach",
+    # 效果组件（包装器：不改变子组件树，仅修改渲染/行为）
+    "Opacity",
+    "Transform",
+    "ClipRect",
     "Visible",
     "Disabled",
     # 图表组件

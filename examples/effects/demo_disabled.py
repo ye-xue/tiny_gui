@@ -12,7 +12,7 @@ Disabled 组件将子组件包裹在禁用状态中：
   3. 包裹不同类型的组件
 """
 
-from tiny_gui.ui.control_flow import Disabled
+from tiny_gui.ui.effects import Disabled
 from tiny_gui.ui import Window, Column, Row, Text, Button, SizedBox, Divider, ListView, Input
 from tiny_gui.core import create_signal, create_computed
 

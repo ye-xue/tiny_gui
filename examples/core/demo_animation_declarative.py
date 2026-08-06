@@ -35,7 +35,7 @@ from tiny_gui.ui.display.implicit_animations import (
     AnimatedContainer,
 )
 from tiny_gui.ui.display.transition import FadeTransition, ScaleTransition, SlideTransition
-from tiny_gui.ui.display.compositing import Opacity, Transform, ClipRect
+from tiny_gui.ui.effects import Opacity, Transform, ClipRect
 from tiny_gui.core import Rect, Color, Font
 
 
