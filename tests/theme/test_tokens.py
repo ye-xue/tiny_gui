@@ -46,6 +46,16 @@ class TestColorTokens:
         result = Color.from_hex((100, 200, 50)).to_rgb()
         assert result == (100, 200, 50)
 
+    def test_from_hex_accepts_color_object(self):
+        """回归：ColorTween 插值结果是 Color 对象，from_hex 应原样返回
+
+        此前 demo 自行实现 hex 解析，ColorTween 结果（Color）传入时
+        ``lstrip("#")`` 崩溃。框架入口 from_hex 必须兼容 Color 输入。
+        """
+        color = Color.from_hex("#409EFF")
+        assert Color.from_hex(color) is color
+        assert Color.from_hex(color) == color
+
     def test_to_rgb_raises_on_invalid(self):
         import pytest
 

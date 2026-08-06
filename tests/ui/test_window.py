@@ -43,3 +43,43 @@ def test_window_title_bar():
 def test_window_start_minimized():
     win = Window(title="Test", width=400, height=300)
     assert win._start_minimized is False
+
+
+class TestWindowStateForwarding:
+    """Window 窗口状态方法必须转发到平台窗口（minimize/maximize/restore/is_*）"""
+
+    @staticmethod
+    def _make_window():
+        from unittest.mock import MagicMock
+
+        win = Window(title="Test", width=400, height=300)
+        win._platform_window = MagicMock()
+        return win
+
+    def test_maximize_forwards(self):
+        win = self._make_window()
+        win.maximize()
+        win._platform_window.maximize.assert_called_once()
+
+    def test_minimize_forwards(self):
+        win = self._make_window()
+        win.minimize()
+        win._platform_window.minimize.assert_called_once()
+
+    def test_restore_forwards(self):
+        win = self._make_window()
+        win.restore()
+        win._platform_window.restore.assert_called_once()
+
+    def test_is_maximized_forwards(self):
+        win = self._make_window()
+        win._platform_window.is_maximized.return_value = True
+        assert win.is_maximized() is True
+        win._platform_window.is_maximized.assert_called_once()
+
+    def test_no_platform_window_no_crash(self):
+        win = Window(title="Test", width=400, height=300)  # _platform_window 为 None
+        win.maximize()
+        win.minimize()
+        win.restore()
+        assert win.is_maximized() is False
