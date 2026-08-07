@@ -73,6 +73,8 @@ from .window_manager import (
     TBPF_NORMAL,
     TBPF_NOPROGRESS,
     TBPF_PAUSED,
+    TME_LEAVE,
+    TRACKMOUSEEVENT,
     CW_USEDEFAULT,
     GWL_EXSTYLE,
     GWL_STYLE,
@@ -170,6 +172,7 @@ class WindowsWindow(IWindow):
         self._file_drop_enabled = False
         self._current_dpi = dpi  # 当前 DPI（用于检测变化）
         self._last_monitor = None  # HMONITOR 上次所在显示器
+        self._tracking_mouse_leave = False  # WM_MOUSELEAVE 追踪是否已武装（TME_LEAVE 一次性）
 
         # 【关键】不使用 WS_VISIBLE，避免窗口创建后立即接收事件
         style = WS_OVERLAPPEDWINDOW  # | WS_VISIBLE
@@ -1333,6 +1336,22 @@ class WindowsWindow(IWindow):
         """
         user32.ReleaseCapture()
 
+    def _arm_mouse_leave_tracking(self):
+        """武装 WM_MOUSELEAVE 追踪（TME_LEAVE 为一次性，需在每次离开后重新武装）"""
+        if self._tracking_mouse_leave:
+            return
+        self._tracking_mouse_leave = True
+        try:
+            tme = TRACKMOUSEEVENT()
+            tme.cbSize = sizeof(TRACKMOUSEEVENT)
+            tme.dwFlags = TME_LEAVE
+            tme.hwndTrack = self._hwnd
+            tme.dwHoverTime = 0
+            user32.TrackMouseEvent(byref(tme))
+        except Exception as e:
+            logger.debug("TrackMouseEvent failed: %s", e)
+            self._tracking_mouse_leave = False
+
     def set_cursor(self, cursor_type: CursorType):
         """设置鼠标光标形状
 
@@ -1736,6 +1755,27 @@ class WindowsWindow(IWindow):
                     root._on_timer(wparam)
             return 0
 
+        # === WM_MOUSELEAVE = 0x02A3 - 鼠标离开客户区 ===
+        # 由 TrackMouseEvent(TME_LEAVE) 触发，通知 UI 层清理悬停状态。
+        elif msg == 0x02A3:
+            self._tracking_mouse_leave = False
+            root = self._root_component
+            if root and hasattr(root, "handle_mouse_leave"):
+                if hasattr(root, "event_loop"):
+                    root.event_loop.post_event(lambda r=root: r.handle_mouse_leave())
+            return 0
+
+        # === WM_CAPTURECHANGED = 0x0215 - 鼠标捕获转移 ===
+        # 捕获被系统/其他窗口夺走（如 Alt+Tab）时清理逻辑捕获状态，
+        # 避免后续鼠标事件被错误路由给已结束拖拽的组件。
+        elif msg == 0x0215:
+            if lparam != self._hwnd:
+                root = self._root_component
+                if root and hasattr(root, "handle_capture_lost"):
+                    if hasattr(root, "event_loop"):
+                        root.event_loop.post_event(lambda r=root: r.handle_capture_lost())
+            return None  # 继续默认处理
+
         # WM_ERASEBKGND = 0x0014 - 背景擦除消息
         # 告诉 Windows 我们自己处理背景，避免闪烁
         if msg == 0x0014:
@@ -2060,6 +2100,8 @@ class WindowsWindow(IWindow):
             # ✅ 将物理像素转换为逻辑像素（使用总缩放比例）
             x = round(x_physical / total_scale)
             y = round(y_physical / total_scale)
+            # ✅ 武装 WM_MOUSELEAVE 追踪：鼠标移出客户区时通知 UI 清理悬停状态
+            self._arm_mouse_leave_tracking()
             return MouseInputEvent(EventType.MOUSE_MOVE, MouseEvent(x=x, y=y), source=self._hwnd)
 
         # WM_KEYDOWN = 0x0100

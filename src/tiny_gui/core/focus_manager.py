@@ -17,11 +17,14 @@ class FocusManager:
     支持键盘事件分发到焦点组件。
     """
 
-    def __init__(self, window=None):
+    def __init__(self, window=None, capture_hook=None):
         self._focused_component = None
         self._mouse_capture_component = None
         self._focusable_components = set()
         self._window = window
+        # 鼠标捕获生命周期钩子：request_mouse_capture 传 True，release 传 False。
+        # 由 Window 注入，用于打通平台层 SetCapture/ReleaseCapture（拖拽出窗口仍能收到事件）。
+        self._capture_hook = capture_hook
 
     def register(self, component):
         """
@@ -125,10 +128,18 @@ class FocusManager:
         """
         请求鼠标捕获 - 用于拖拽等需要持续接收鼠标事件的场景
 
+        同时通过 ``capture_hook`` 通知平台层执行 SetCapture，
+        保证鼠标移出窗口后仍能收到 MOUSE_MOVE / MOUSE_UP。
+
         Args:
             component: 请求捕获鼠标的组件
         """
         self._mouse_capture_component = component
+        if self._capture_hook is not None:
+            try:
+                self._capture_hook(True)
+            except Exception as e:
+                logger.error("Mouse capture hook error: %s", e)
 
     def release_mouse_capture(self, component=None):
         """
@@ -139,6 +150,11 @@ class FocusManager:
         """
         if component is None or self._mouse_capture_component is component:
             self._mouse_capture_component = None
+            if self._capture_hook is not None:
+                try:
+                    self._capture_hook(False)
+                except Exception as e:
+                    logger.error("Mouse capture hook error: %s", e)
 
     def get_mouse_capture(self):
         """获取当前捕获鼠标的组件"""

@@ -418,6 +418,22 @@ user32.ReleaseCapture.restype = wintypes.BOOL
 user32.ScreenToClient.argtypes = [wintypes.HWND, c_void_p]
 user32.ScreenToClient.restype = wintypes.BOOL
 
+# === TrackMouseEvent（WM_MOUSELEAVE 鼠标离开客户区追踪）===
+TME_LEAVE = 0x00000002
+
+
+class TRACKMOUSEEVENT(Structure):
+    _fields_ = [
+        ("cbSize", ctypes.c_uint),
+        ("dwFlags", ctypes.c_uint),
+        ("hwndTrack", wintypes.HWND),
+        ("dwHoverTime", ctypes.c_uint),
+    ]
+
+
+user32.TrackMouseEvent.argtypes = [ctypes.POINTER(TRACKMOUSEEVENT)]
+user32.TrackMouseEvent.restype = wintypes.BOOL
+
 # 定义窗口过程函数类型
 WNDPROC = CFUNCTYPE(ctypes.c_long, wintypes.HWND, c_uint, wintypes.WPARAM, wintypes.LPARAM)
 

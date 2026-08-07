@@ -628,6 +628,14 @@ class IWindow(ABC):
         pass
 
     @abstractmethod
+    def release_mouse_capture(self):
+        """释放鼠标捕获
+
+        恢复正常的鼠标事件分发。
+        """
+        pass
+
+    @abstractmethod
     def set_cursor(self, cursor_type: CursorType):
         """设置鼠标光标形状
 

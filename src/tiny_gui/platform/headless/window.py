@@ -365,6 +365,9 @@ class HeadlessWindow(IWindow):
     def capture_mouse(self):
         self._record("capture_mouse")
 
+    def release_mouse_capture(self):
+        self._record("release_mouse_capture")
+
     def set_cursor(self, cursor_type: CursorType):
         self._cursor = cursor_type
         self._record("set_cursor", cursor=cursor_type)

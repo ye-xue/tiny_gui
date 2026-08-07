@@ -713,7 +713,14 @@ self.on([EventType.MOUSE_DOWN, ...], lambda e: e.stop_propagation(), capture=Tru
 
 **关键规则：**
 - 任何阶段调用 `event.stop_propagation()` 都会停止后续所有传播
-- **MOUSE_ENTER / MOUSE_LEAVE 也遵循三阶段**
+- **MOUSE_ENTER / MOUSE_LEAVE 沿公共祖先链分发，且不冒泡**（对齐 DOM `mouseenter`/`mouseleave`）：
+  从 A 移到 B 时，对旧路径公共祖先之外的组件（叶子优先）派发 LEAVE，对新路径公共祖先之外的组件（根优先）派发 ENTER；
+  父容器在子组件间移动不会收到 LEAVE/ENTER 回声，悬停状态不抖动；鼠标移出窗口（WM_MOUSELEAVE）时沿悬停路径逐层派发 LEAVE
+- **CLICK 仅在按下/释放命中同一目标时合成**（在 A 上按下拖到 B 上释放、空白按下后按钮上释放均不产生 CLICK）；
+  双击计数按目标隔离
+- **逻辑鼠标捕获与平台层联动**：`request_mouse_capture()` 自动同步平台 SetCapture（拖拽出窗口仍能收到事件），
+  WM_CAPTURECHANGED（如 Alt+Tab）自动清理逻辑捕获
+- **同一组件同一事件类型可注册多个监听器**：`on()` 追加不覆盖（与 Web `addEventListener` 一致），`off(type, callback)` 移除单个
 - **拦截子组件交互应使用 `find_component_at`（hit-testing 层面）**，而非 `on(capture=True)`
 - `on()` 注册的回调在目标阶段和冒泡阶段都会触发，与 Web `addEventListener` 行为一致
 

@@ -173,11 +173,22 @@ window.on(EventType.KEY_DOWN, lambda e: handle_global_shortcut(e), capture=True)
 
 ## 注意事项
 
-1. **MOUSE_ENTER / MOUSE_LEAVE 也遵循三阶段**：鼠标移入/移出事件同样经过捕获→目标→冒泡流程
+1. **MOUSE_ENTER / MOUSE_LEAVE 沿公共祖先链分发且不冒泡**：合成的悬停事件
+   只执行捕获→目标阶段（对齐 DOM `mouseenter`/`mouseleave`）。鼠标从 A 移到 B 时，
+   对"旧路径公共祖先之外"的组件（叶子优先）派发 LEAVE，对"新路径公共祖先之外"
+   的组件（根优先）派发 ENTER。因此父容器在子组件之间移动时不会收到 LEAVE/ENTER
+   回声，悬停状态不会抖动；只有真正进出其边界时才收到事件
 2. **stop_propagation 是不可逆的**：一旦调用，事件不会继续传播到后续阶段
 3. **捕获阶段优先级最高**：如果需要在事件到达目标之前拦截，必须使用 `capture=True`
 4. **冒泡阶段不改变已处理的事件**：即使目标组件已处理事件，冒泡仍会继续，除非显式调用 `stop_propagation()`
 5. **拦截子组件交互应使用 hit-testing（`find_component_at`）**：Loading 遮罩、Modal 蒙层、禁用区域等场景，应在 `find_component_at` 中返回自身，使事件根本不会到达子组件
+6. **同一组件同一事件类型可注册多个监听器**：`on()` 按注册顺序追加，互不覆盖
+   （与 DOM `addEventListener` 一致）；`off(type)` 移除全部，`off(type, callback)` 移除单个
+7. **CLICK 仅在按下/释放命中同一目标时合成**：在 A 上按下拖到 B 上释放、
+   或空白处按下后在按钮上释放，均不产生 CLICK；双击计数也按目标隔离
+8. **鼠标捕获与平台层联动**：`focus_manager.request_mouse_capture()` 自动同步
+   SetCapture，拖拽出窗口仍能收到 MOUSE_MOVE / MOUSE_UP；系统夺走捕获
+   （如 Alt+Tab，WM_CAPTURECHANGED）时自动清理逻辑捕获状态
 
 ## 相关文件
 

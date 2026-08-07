@@ -450,11 +450,13 @@ class ListView(Component):
         event = ScrollInputEvent(EventType.SCROLL, scroll_data)
         event.target = self
         event.current_target = self
-        if event.type in self._event_callbacks:
-            try:
-                self._event_callbacks[event.type](event)
-            except Exception as e:
-                logger.error("ListView 事件回调处理异常: %s", e, exc_info=True)
+        callbacks = self._event_callbacks.get(event.type)
+        if callbacks:
+            for cb in list(callbacks):
+                try:
+                    cb(event)
+                except Exception as e:
+                    logger.error("ListView 事件回调处理异常: %s", e, exc_info=True)
 
         if self._controller is not None:
             self._controller._notify_listeners()

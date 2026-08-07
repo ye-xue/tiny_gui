@@ -991,15 +991,13 @@ class Component:
         event.current_target = self
 
         if event.event_phase == Event.CAPTURING_PHASE:
-            if event.type in self._capture_callbacks:
-                try:
-                    self._capture_callbacks[event.type](event)
-                except Exception as e:
-                    logger.error("Error in capture handler for %s: %s", type(self).__name__, e)
+            callbacks = self._capture_callbacks.get(event.type)
         else:
-            if event.type in self._event_callbacks:
+            callbacks = self._event_callbacks.get(event.type)
+        if callbacks:
+            for cb in list(callbacks):
                 try:
-                    self._event_callbacks[event.type](event)
+                    cb(event)
                 except Exception as e:
                     logger.error("Error in event handler for %s: %s", type(self).__name__, e)
 
@@ -1090,10 +1088,12 @@ class Component:
         capture: bool = False,
     ):
         """
-        注册事件监听器（与 Web addEventListener 行为一致）
+        注册事件监听器（与 Web addEventListener 行为一致，支持同一事件多个监听器）
 
         默认注册的回调在目标阶段（AT_TARGET）和冒泡阶段（BUBBLING_PHASE）都会被调用。
         设置 capture=True 时，回调只在捕获阶段（CAPTURING_PHASE）被调用。
+
+        同一组件对同一事件类型可以注册多个回调，按注册顺序依次触发，互不覆盖。
 
         Args:
             event_type: 事件类型，支持单个类型或类型序列
@@ -1107,40 +1107,48 @@ class Component:
 
             # 捕获阶段
             component.on(EventType.MOUSE_DOWN, self._on_click_capture, capture=True)
-        """
-        if capture:
-            if isinstance(event_type, Sequence):
-                for et in event_type:
-                    self._capture_callbacks[et] = callback
-            else:
-                self._capture_callbacks[event_type] = callback
-        else:
-            if isinstance(event_type, Sequence):
-                for et in event_type:
-                    self._event_callbacks[et] = callback
-            else:
-                self._event_callbacks[event_type] = callback
 
-    def off(self, event_type: Union["EventType", Sequence["EventType"]], capture: bool = False):
+            # 同一事件多个监听器（不会互相覆盖）
+            component.on(EventType.MOUSE_DOWN, handler_a)
+            component.on(EventType.MOUSE_DOWN, handler_b)
+        """
+        target = self._capture_callbacks if capture else self._event_callbacks
+        if isinstance(event_type, Sequence):
+            for et in event_type:
+                target.setdefault(et, []).append(callback)
+        else:
+            target.setdefault(event_type, []).append(callback)
+
+    def off(self, event_type: Union["EventType", Sequence["EventType"]], callback: Callable = None, capture: bool = False):
         """
         移除事件监听器
 
         Args:
             event_type: 事件类型，支持单个类型或类型序列
+            callback: 要移除的特定回调；None 时移除该事件类型的全部回调
             capture: 是否移除捕获阶段的监听器（默认 False）
         """
-        if capture:
-            if isinstance(event_type, Sequence):
-                for et in event_type:
-                    self._capture_callbacks.pop(et, None)
-            else:
-                self._capture_callbacks.pop(event_type, None)
+        target = self._capture_callbacks if capture else self._event_callbacks
+        if isinstance(event_type, Sequence):
+            for et in event_type:
+                self._off_single(target, et, callback)
         else:
-            if isinstance(event_type, Sequence):
-                for et in event_type:
-                    self._event_callbacks.pop(et, None)
-            else:
-                self._event_callbacks.pop(event_type, None)
+            self._off_single(target, event_type, callback)
+
+    @staticmethod
+    def _off_single(target: dict, event_type: "EventType", callback: Callable = None):
+        if callback is None:
+            target.pop(event_type, None)
+            return
+        callbacks = target.get(event_type)
+        if not callbacks:
+            return
+        try:
+            callbacks.remove(callback)
+        except ValueError:
+            pass
+        if not callbacks:
+            target.pop(event_type, None)
 
     def find_component_at(self, x: float, y: float) -> Optional["Component"]:
         if not self.visible or not self.contains_point(x, y):
