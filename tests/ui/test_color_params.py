@@ -176,6 +176,70 @@ class TestContainerColor:
         assert c1.gradient.horizontal is True
         assert c2.gradient.horizontal is False
 
+    def test_gradient_multicolor_keeps_all_colors(self):
+        colors = [Color.from_hex("#F00"), Color.from_hex("#0F0"), Color.from_hex("#00F")]
+        grad = LinearGradient(colors=colors)
+        assert grad.colors == colors
+        assert len(grad.colors) == 3
+
+    def test_gradient_angle_param(self):
+        grad = LinearGradient(
+            colors=[Color.from_hex("#FFF"), Color.from_hex("#000")],
+            horizontal=False,
+            angle=45.0,
+        )
+        assert grad.angle == 45.0
+        assert grad.horizontal is False
+
+    def test_gradient_angle_default_is_none(self):
+        grad = LinearGradient(colors=[Color.from_hex("#FFF"), Color.from_hex("#000")])
+        assert grad.angle is None
+
+    def test_multi_color_gradient_render_passes_all_colors(self, headless_runner):
+        from tiny_gui.ui import Window
+
+        colors = [Color.from_hex("#FF0000"), Color.from_hex("#00FF00"), Color.from_hex("#0000FF")]
+        win = Window(
+            width=300,
+            height=200,
+            child=Container(
+                width=200,
+                height=100,
+                gradient=LinearGradient(colors=colors, angle=45.0),
+            ),
+        )
+        runner = headless_runner(win)
+        ctx = runner.pump_frame()
+        calls = ctx.find_calls("draw_gradient_rect")
+        assert calls
+        call = calls[0]
+        assert call["colors"] == colors
+        assert call["angle"] == 45.0
+
+    def test_radial_gradient_render_passes_center_outer(self, headless_runner):
+        from tiny_gui.ui import Window
+        from tiny_gui.ui.layouts import RadialGradient
+
+        center = Color.from_hex("#FFF8E1")
+        outer = Color.from_hex("#FF9800")
+        win = Window(
+            width=300,
+            height=200,
+            child=Container(
+                width=200,
+                height=100,
+                gradient=RadialGradient(center_color=center, outer_color=outer, center_x_ratio=0.25),
+            ),
+        )
+        runner = headless_runner(win)
+        ctx = runner.pump_frame()
+        calls = ctx.find_calls("draw_radial_gradient")
+        assert calls
+        call = calls[0]
+        assert call["center_color"] == center
+        assert call["outer_color"] == outer
+        assert call["center_x_ratio"] == 0.25
+
 
 # ==================== 表单组件颜色参数 ====================
 

@@ -252,7 +252,14 @@ class IGraphicsContext(ABC):
 
     @abstractmethod
     def draw_gradient_rect(
-        self, rect: Rect, start_color: Color, end_color: Color, horizontal: bool = True, radius: float = 0.0
+        self,
+        rect: Rect,
+        start_color: Color = None,
+        end_color: Color = None,
+        horizontal: bool = True,
+        radius: float = 0.0,
+        colors: Optional[list] = None,
+        angle: Optional[float] = None,
     ):
         """绘制渐变矩形
 
@@ -260,8 +267,11 @@ class IGraphicsContext(ABC):
             rect: 矩形区域（浮点数，逻辑像素）
             start_color: 起始颜色
             end_color: 结束颜色
-            horizontal: True=水平渐变，False=垂直渐变（默认True）
+            horizontal: True=水平渐变，False=竖直渐变（默认True）
             radius: 圆角半径（浮点数，逻辑像素，默认0.0表示直角）
+            colors: 多色渐变 stop 列表（Color 对象），提供时覆盖 start_color/end_color，
+                各 stop 在渐变轴上等距分布
+            angle: 渐变方向角度（度数，0=水平向右，90=垂直向下），优先于 horizontal
 
         Note:
             实现层负责创建渐变画刷

@@ -76,6 +76,19 @@ class TestGraphicsContextRecording:
         ctx.draw_gradient_rect(Rect(0, 0, 100, 50), Color(0, 0, 0), Color(255, 255, 255))
         assert ctx.method_count("draw_gradient_rect") == 1
 
+    def test_draw_gradient_rect_records_multi_color_and_angle(self):
+        ctx = HeadlessGraphicsContext()
+        colors = [Color(255, 0, 0), Color(0, 255, 0), Color(0, 0, 255)]
+        ctx.draw_gradient_rect(
+            Rect(0, 0, 120, 80), colors=colors, angle=45.0, radius=4.0
+        )
+        call = ctx.find_calls("draw_gradient_rect")[0]
+        assert call["colors"] is colors
+        assert call["angle"] == 45.0
+        assert call["start_color"] is None
+        assert call["end_color"] is None
+        assert call["radius"] == 4.0
+
     def test_draw_radial_gradient_recorded(self):
         ctx = HeadlessGraphicsContext()
         ctx.draw_radial_gradient(Rect(0, 0, 100, 100), Color(255, 0, 0), Color(0, 0, 255))

@@ -165,6 +165,22 @@ context.draw_gradient_rect(
 )
 ```
 
+### 绘制多色渐变 / 任意角度渐变
+```python
+# 多色渐变：colors 各 stop 等距分布（中间颜色不再被丢弃）
+context.draw_gradient_rect(
+    rect=Rect(x=0, y=0, width=120, height=80),
+    colors=[Color.from_rgb(245, 108, 108), Color.from_rgb(230, 162, 60), Color.from_rgb(103, 194, 58)]
+)
+
+# 任意角度渐变：angle 度数（0=水平向右，90=垂直向下），优先于 horizontal
+context.draw_gradient_rect(
+    rect=Rect(x=0, y=0, width=120, height=80),
+    colors=[Color.from_rgb(64, 158, 255), Color.from_rgb(245, 108, 108)],
+    angle=45.0
+)
+```
+
 ### 绘制旋转图标
 ```python
 context.save()

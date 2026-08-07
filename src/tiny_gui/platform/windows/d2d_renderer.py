@@ -2100,32 +2100,65 @@ class D2DGraphicsContext(IGraphicsContext):
             pass
 
     def draw_gradient_rect(
-        self, rect: Rect, start_color: Color, end_color: Color, horizontal: bool = True, radius: float = 0.0
+        self,
+        rect: Rect,
+        start_color: Color = None,
+        end_color: Color = None,
+        horizontal: bool = True,
+        radius: float = 0.0,
+        colors: Optional[List[Color]] = None,
+        angle: Optional[float] = None,
     ):
         if not self.render_target:
             return
 
         d2d_rect = self._to_d2d_rect(rect)
-        stops = (D2D1_GRADIENT_STOP * 2)(
-            D2D1_GRADIENT_STOP(0.0, self._color_to_d2d(start_color)),
-            D2D1_GRADIENT_STOP(1.0, self._color_to_d2d(end_color)),
-        )
+
+        if colors is not None and len(colors) >= 2:
+            n = len(colors)
+            stop_list = [
+                D2D1_GRADIENT_STOP(i / (n - 1), self._color_to_d2d(c)) for i, c in enumerate(colors)
+            ]
+            stops = (D2D1_GRADIENT_STOP * n)(*stop_list)
+            stop_count = n
+        else:
+            stops = (D2D1_GRADIENT_STOP * 2)(
+                D2D1_GRADIENT_STOP(0.0, self._color_to_d2d(start_color)),
+                D2D1_GRADIENT_STOP(1.0, self._color_to_d2d(end_color)),
+            )
+            stop_count = 2
 
         hr, collection = d2d_rt_create_gradient_stop_collection(
-            self.render_target, stops, 2, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP
+            self.render_target, stops, stop_count, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP
         )
         if hr != 0:
             return
 
         try:
-            if horizontal:
-                grad_props = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES(
-                    D2D1_POINT_2F(d2d_rect.left, d2d_rect.top), D2D1_POINT_2F(d2d_rect.right, d2d_rect.top)
-                )
+            if angle is not None:
+                cx = (d2d_rect.left + d2d_rect.right) / 2
+                cy = (d2d_rect.top + d2d_rect.bottom) / 2
+                half_w = (d2d_rect.right - d2d_rect.left) / 2
+                half_h = (d2d_rect.bottom - d2d_rect.top) / 2
+                theta = math.radians(angle)
+                ux, uy = math.cos(theta), math.sin(theta)
+                projections = [
+                    px * ux + py * uy
+                    for px, py in ((-half_w, -half_h), (half_w, -half_h), (-half_w, half_h), (half_w, half_h))
+                ]
+                lo, hi = min(projections), max(projections)
+                start_point = (cx + ux * lo, cy + uy * lo)
+                end_point = (cx + ux * hi, cy + uy * hi)
+            elif horizontal:
+                start_point = (d2d_rect.left, d2d_rect.top)
+                end_point = (d2d_rect.right, d2d_rect.top)
             else:
-                grad_props = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES(
-                    D2D1_POINT_2F(d2d_rect.left, d2d_rect.top), D2D1_POINT_2F(d2d_rect.left, d2d_rect.bottom)
-                )
+                start_point = (d2d_rect.left, d2d_rect.top)
+                end_point = (d2d_rect.left, d2d_rect.bottom)
+
+            grad_props = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES(
+                D2D1_POINT_2F(*start_point), D2D1_POINT_2F(*end_point)
+            )
 
             brush = c_void_p()
             hr = d2d_rt_create_linear_gradient_brush(self.render_target, grad_props, None, collection, brush)

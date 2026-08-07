@@ -223,7 +223,7 @@ def create_demo_window():
             # ===== 8. 渐变背景 =====
             Text(text="8  渐变背景 (gradient)", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="LinearGradient 水平/垂直渐变，RadialGradient 径向渐变", type="info", font_size=12),
+            Text(text="LinearGradient 水平/垂直/多色/任意角度渐变，RadialGradient 径向渐变", type="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -274,6 +274,50 @@ def create_demo_window():
                                 gradient=RadialGradient(
                                     center_color=Color.from_hex("#409EFF"),
                                     outer_color=Color.from_hex("#E6A23C"),
+                                ),
+                            ),
+                        ],
+                        spacing=0,
+                        cross_axis_align="center",
+                    ),
+                ],
+            ),
+            SizedBox(height=15),
+            Row(
+                children=[
+                    Column(
+                        children=[
+                            Text(text="LinearGradient(多色)", font_size=12),
+                            SizedBox(height=5),
+                            Container(
+                                width=120,
+                                height=80,
+                                border_radius=8,
+                                gradient=LinearGradient(
+                                    colors=[
+                                        Color.from_hex("#F56C6C"),
+                                        Color.from_hex("#E6A23C"),
+                                        Color.from_hex("#67C23A"),
+                                    ],
+                                    horizontal=True,
+                                ),
+                            ),
+                        ],
+                        spacing=0,
+                        cross_axis_align="center",
+                    ),
+                    SizedBox(width=15),
+                    Column(
+                        children=[
+                            Text(text="LinearGradient(45°斜向)", font_size=12),
+                            SizedBox(height=5),
+                            Container(
+                                width=120,
+                                height=80,
+                                border_radius=8,
+                                gradient=LinearGradient(
+                                    colors=[Color.from_hex("#409EFF"), Color.from_hex("#F56C6C")],
+                                    angle=45.0,
                                 ),
                             ),
                         ],

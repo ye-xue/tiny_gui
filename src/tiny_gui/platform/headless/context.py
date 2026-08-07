@@ -225,7 +225,14 @@ class HeadlessGraphicsContext(IGraphicsContext):
         self._record("draw_image", image=image_data, rect=rect, opacity=opacity)
 
     def draw_gradient_rect(
-        self, rect, start_color, end_color, horizontal: bool = True, radius: float = 0.0
+        self,
+        rect,
+        start_color=None,
+        end_color=None,
+        horizontal: bool = True,
+        radius: float = 0.0,
+        colors=None,
+        angle: float = None,
     ):
         self._record(
             "draw_gradient_rect",
@@ -234,6 +241,8 @@ class HeadlessGraphicsContext(IGraphicsContext):
             end_color=end_color,
             horizontal=horizontal,
             radius=radius,
+            colors=colors,
+            angle=angle,
         )
 
     def draw_radial_gradient(

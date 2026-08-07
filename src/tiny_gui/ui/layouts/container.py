@@ -14,13 +14,21 @@ class LinearGradient:
     """线性渐变
 
     Args:
-        colors: 渐变颜色列表（Color 对象），如 [Color(255,0,0), Color(0,0,255)]
-        horizontal: True 为水平渐变，False 为垂直渐变
+        colors: 渐变颜色列表（Color 对象），如 [Color(255,0,0), Color(0,0,255)]，
+            支持 2 个及以上颜色，中间颜色等距分布
+        horizontal: True 为水平渐变，False 为竖直渐变
+        angle: 渐变方向角度（度数，0=水平向右，90=竖直向下），优先于 horizontal
     """
 
-    def __init__(self, colors: Optional[List[Color]] = None, horizontal: bool = True):
+    def __init__(
+        self,
+        colors: Optional[List[Color]] = None,
+        horizontal: bool = True,
+        angle: Optional[float] = None,
+    ):
         self.colors = colors or []
         self.horizontal = horizontal
+        self.angle = angle
 
 
 class RadialGradient:
@@ -363,6 +371,8 @@ class Container(Component):
                         end_color=colors[-1],
                         horizontal=self._gradient.horizontal,
                         radius=self.border_radius,
+                        colors=colors,
+                        angle=self._gradient.angle,
                     )
             elif isinstance(self._gradient, RadialGradient):
                 if self._gradient.center_color and self._gradient.outer_color:
