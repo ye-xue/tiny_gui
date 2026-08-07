@@ -236,13 +236,8 @@ class Popover(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        if not self._child or not self._child.visible:
-            return
-        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
-        context.save()
-        context.translate(self.offset_x, self.offset_y)
-        self._child.render(context)
-        context.restore()
+        if self._child:
+            self._child.paint(context)
 
     def _render_popover(self, context: IGraphicsContext):
         pw, ph = self._get_popover_size()

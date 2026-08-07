@@ -280,9 +280,6 @@ class VirtualTableCellsMixin:
         self, context: IGraphicsContext, component, cx: float, row_y: float, col_width: float, row_height: float
     ):
         """布局并渲染 custom_render 返回的 Component 实例"""
-        # 设置位置并布局
-        component.x = cx
-        component.y = row_y
         try:
             constraints = BoxConstraints(
                 min_width=col_width, max_width=col_width, min_height=row_height, max_height=row_height
@@ -290,11 +287,13 @@ class VirtualTableCellsMixin:
             component.layout(constraints)
         except Exception as e:
             logger.warning(f"custom_component layout 失败: {e}")
+        # 表格局部坐标：offset 即单元格位置，paint() 负责 translate 定位
+        component.set_bounds_internal(cx, row_y, component.width, component.height)
         # 设置裁剪区域防止单元格内容溢出
         context.save_clip()
         context.clip_rect(cx, row_y, col_width, row_height)
         try:
-            component.render(context)
+            component.paint(context)
         except Exception as e:
             logger.warning(f"custom_component render 失败: {e}")
         context.restore_clip()

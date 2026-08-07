@@ -67,19 +67,19 @@ class TestEffectsCompositionRender:
     """渲染流程测试：验证嵌套时各层效果都被应用"""
 
     def test_opacity_wrapping_transform(self):
-        """Opacity 套 Transform：set_opacity 与 translate 都应被调用，save/restore 各两层"""
+        """Opacity 套 Transform：set_opacity 与 translate 都应被调用，save/restore 各三层"""
         child = _MockChild()
         comp = Opacity(opacity=0.5, child=Transform(dx=10, dy=10, child=child))
         comp.layout(BoxConstraints(0, 200, 0, 200))
         ctx = _MockCtx()
-        comp.render(ctx)
+        comp.paint(ctx)
 
         assert child.render_calls == 1
         assert ("set_opacity", 0.5) in ctx.operations
         assert ("translate", 10, 10) in ctx.operations
-        # Opacity 层 save/restore + Transform 层 save/restore
-        assert ctx.operations.count("save") == 2
-        assert ctx.operations.count("restore") == 2
+        # paint 框架层 + Transform 层 + 叶子 child.paint 各一对 save/restore
+        assert ctx.operations.count("save") == 3
+        assert ctx.operations.count("restore") == 3
 
     def test_cliprect_wrapping_opacity(self):
         """ClipRect 套 Opacity：clip 与 set_opacity 都应被调用"""
@@ -88,7 +88,7 @@ class TestEffectsCompositionRender:
         comp.x, comp.y = 0, 0
         comp.layout(BoxConstraints(0, 200, 0, 200))
         ctx = _MockCtx()
-        comp.render(ctx)
+        comp.paint(ctx)
 
         assert child.render_calls == 1
         assert "save_clip" in ctx.operations
@@ -107,7 +107,7 @@ class TestEffectsCompositionRender:
         comp.x, comp.y = 0, 0
         comp.layout(BoxConstraints(0, 200, 0, 200))
         ctx = _MockCtx()
-        comp.render(ctx)
+        comp.paint(ctx)
 
         assert child.render_calls == 1
         assert "save_clip" in ctx.operations
@@ -121,11 +121,13 @@ class TestEffectsCompositionRender:
         comp = Opacity(opacity=0.0, child=Transform(dx=10, dy=10, child=child))
         comp.layout(BoxConstraints(0, 200, 0, 200))
         ctx = _MockCtx()
-        comp.render(ctx)
+        comp.paint(ctx)
 
         assert child.render_calls == 0
-        # Opacity.render 在 opacity<=0 时直接 return，不 save
-        assert "save" not in ctx.operations
+        # paint() 框架层会 save/restore 定位；Opacity.render 在 opacity<=0 时直接 return，
+        # 不产生额外 save，也不调用 set_opacity
+        assert ctx.operations.count("save") == 1
+        assert ctx.operations.count("restore") == 1
         assert ("set_opacity", 0.0) not in ctx.operations
 
     def test_full_opacity_still_translates_offset(self):
@@ -139,12 +141,12 @@ class TestEffectsCompositionRender:
         comp = Opacity(opacity=1.0, child=Transform(dx=8, dy=8, child=child))
         comp.layout(BoxConstraints(0, 200, 0, 200))
         ctx = _MockCtx()
-        comp.render(ctx)
+        comp.paint(ctx)
 
         assert child.render_calls == 1
-        # Opacity 层 + Transform 层各一对 save/restore
-        assert ctx.operations.count("save") == 2
-        assert ctx.operations.count("restore") == 2
+        # paint 框架层 + Transform 层 + 叶子 child.paint 各一对 save/restore
+        assert ctx.operations.count("save") == 3
+        assert ctx.operations.count("restore") == 3
         # opacity=1 不应设置透明度
         assert ("set_opacity", 1.0) not in ctx.operations
         # Transform 的 dx/dy 仍应用
@@ -166,7 +168,7 @@ class TestEffectsCompositionRender:
         comp.offset_x, comp.offset_y = 70, 90
         inner.offset_x, inner.offset_y = 0, 0  # Opacity.layout 把 child 放在 (0,0)
         ctx = _MockCtx()
-        comp.render(ctx)
+        comp.paint(ctx)
 
         ops = ctx.operations
         offset_t = ("translate", 70, 90)
@@ -185,7 +187,7 @@ class TestEffectsCompositionRender:
         comp.offset_x, comp.offset_y = 30, 40
         comp.width, comp.height = 100, 60
         ctx = _MockCtx()
-        comp.render(ctx)
+        comp.paint(ctx)
 
         # 裁剪框为局部 (0,0,100,60)，不是绝对 (30,40,100,60)
         assert ("clip_rect", 0, 0, 100, 60) in ctx.operations
@@ -255,7 +257,7 @@ class TestEffectsRenderWithStrictChild:
         child = _StrictChild()
         comp = Opacity(opacity=0.5, child=child)
         comp.layout(BoxConstraints(0, 200, 0, 200))
-        comp.render(_MockCtx())
+        comp.paint(_MockCtx())
         assert child.render_calls == 1
 
     def test_opacity_full_renders_strict_child(self):
@@ -263,14 +265,14 @@ class TestEffectsRenderWithStrictChild:
         child = _StrictChild()
         comp = Opacity(opacity=1.0, child=child)
         comp.layout(BoxConstraints(0, 200, 0, 200))
-        comp.render(_MockCtx())
+        comp.paint(_MockCtx())
         assert child.render_calls == 1
 
     def test_transform_renders_strict_child(self):
         child = _StrictChild()
         comp = Transform(dx=5, dy=5, child=child)
         comp.layout(BoxConstraints(0, 200, 0, 200))
-        comp.render(_MockCtx())
+        comp.paint(_MockCtx())
         assert child.render_calls == 1
 
     def test_cliprect_renders_strict_child(self):
@@ -278,5 +280,5 @@ class TestEffectsRenderWithStrictChild:
         comp = ClipRect(child=child)
         comp.x, comp.y = 0, 0
         comp.layout(BoxConstraints(0, 200, 0, 200))
-        comp.render(_MockCtx())
+        comp.paint(_MockCtx())
         assert child.render_calls == 1

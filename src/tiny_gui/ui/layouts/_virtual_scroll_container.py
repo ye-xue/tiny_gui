@@ -141,7 +141,7 @@ class _VirtualScrollContainer(Component):
     def _render_with_clip(self, context: IGraphicsContext, render_items):
         """统一的 clip-rect 渲染惯用法：裁剪 → 遍历可见项 → 恢复 → 渲染 scrollbar。
 
-        调用方必须已通过 translate(self.offset_x, self.offset_y) 进入局部坐标系。
+        由 paint() 完成 translate(offset_x, offset_y) 后调用，处于局部坐标系。
         """
         context.save_clip()
         context.clip_rect(0, 0, self.width, self.height)
@@ -151,12 +151,12 @@ class _VirtualScrollContainer(Component):
                 continue
             if item.offset_y + item.height < 0 or item.offset_y > self.height:
                 continue
-            item.render(context)
+            item.paint(context)
 
         context.restore_clip()
 
         if self.scrollbar and self.scrollbar.visible:
-            self.scrollbar.render(context)
+            self.scrollbar.paint(context)
 
     def _find_component_at_with_scrollbar(self, x: float, y: float, hit_items):
         """统一的 find_component_at：scrollbar 优先 → 遍历可见项 → 回退 self。"""

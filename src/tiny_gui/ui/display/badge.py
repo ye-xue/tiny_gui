@@ -153,15 +153,11 @@ class Badge(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        # 局部坐标模型：translate 到自身相对父级的位置
-        context.save()
-        context.translate(self.offset_x, self.offset_y)
-        if self._child and self._child.visible:
-            self._child.render(context)
+        if self._child:
+            self._child.paint(context)
 
         if not self._hidden and (self._dot or self._value > 0):
             self._render_badge(context)
-        context.restore()
 
     def _render_badge(self, context: IGraphicsContext):
         badge_color = self.effective_color

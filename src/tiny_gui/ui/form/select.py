@@ -114,11 +114,6 @@ class _SelectOverlay(Component):
 
         self.width = root.width
         self.height = root.height
-        self.x = 0
-        self.y = 0
-        self.offset_x = 0
-        self.offset_y = 0
-        self._position_dirty = False
 
         visible_options = select._get_visible_options()
         option_widgets = []
@@ -232,7 +227,7 @@ class _SelectOverlay(Component):
         if not self._select._dropdown_open:
             return
         if self._dropdown_panel:
-            self._dropdown_panel.render(context)
+            self._dropdown_panel.paint(context)
 
     def find_component_at(self, x: float, y: float):
         if not self._select._dropdown_open:
@@ -642,9 +637,7 @@ class Select(Component):
         if not hasattr(event, "mouse") or not event.mouse:
             return
 
-        abs_x, abs_y = self.get_absolute_position()
-        event.mouse.x - abs_x
-        local_y = event.mouse.y - abs_y
+        local_y = event.local_y
 
         if self._dropdown_open:
             if 0 <= local_y < self.DEFAULT_HEIGHT:
@@ -762,13 +755,9 @@ class Select(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        # 局部坐标模型：translate 到自身相对父级的位置
-        context.save()
-        context.translate(self.offset_x, self.offset_y)
         if self._trigger:
             # _trigger 已通过 set_bounds_internal(0,0,...) 定位
-            self._trigger.render(context)
-        context.restore()
+            self._trigger.paint(context)
 
     def find_component_at(self, x: float, y: float):
         if not self.visible or not self.contains_point(x, y):

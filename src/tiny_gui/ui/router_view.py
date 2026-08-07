@@ -426,7 +426,7 @@ class RouterView(Component):
                 self._events_registered = True
 
         if self.current_component and isinstance(self.current_component, Component):
-            self.current_component.render(context)
+            self.current_component.paint(context)
 
     # ---- 尺寸 ----
 

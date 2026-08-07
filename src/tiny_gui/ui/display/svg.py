@@ -144,11 +144,7 @@ class Svg(Component):
     def render(self, context: IGraphicsContext):
         if not self._path_data:
             return
-        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
-        context.save()
-        context.translate(self.offset_x, self.offset_y)
         self._render_paths(context)
-        context.restore()
 
     def _cache_id(self) -> tuple:
         return ("svg_bmp", self._svg, self.width, self.height, self._color)

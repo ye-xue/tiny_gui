@@ -164,9 +164,6 @@ class Avatar(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        # 局部坐标模型：translate 到自身相对父级的位置
-        context.save()
-        context.translate(self.offset_x, self.offset_y)
         s = min(self.width, self.height)
         radius = s / 2 if self._circle else DesignTokens.border_radius.RADIUS_SM
 
@@ -212,8 +209,6 @@ class Avatar(Component):
                 # 局部坐标：文字居中于 (s/2, s/2)
                 text_rect = Rect((s - tw) / 2, (s - th) / 2, tw, th)
                 context.draw_text(display_char, text_rect, font, text_color)
-
-        context.restore()
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()

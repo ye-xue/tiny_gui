@@ -216,9 +216,7 @@ class Notification(_OverlayComponentBase, Animatable):
     def _handle_mouse_move(self, event):
         if not hasattr(event, "mouse") or not event.mouse:
             return
-        abs_x, abs_y = self.get_absolute_position()
-        local_x = event.mouse.x - abs_x
-        local_y = event.mouse.y - abs_y
+        local_x, local_y = event.local_x, event.local_y
 
         y_offset = 0
         found = -1
@@ -274,16 +272,12 @@ class Notification(_OverlayComponentBase, Animatable):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
-        context.save()
-        context.translate(self.offset_x, self.offset_y)
         y_offset = 0
         for i, item in enumerate(self._items):
             if not item.visible:
                 continue
             self._render_item(context, item, y_offset, i == self._hovered_close)
             y_offset += self._get_item_height(item) + self._item_gap
-        context.restore()
 
     def _render_item(self, context: IGraphicsContext, item: NotificationItem, y_offset: float, close_hovered: bool):
         item_h = self._get_item_height(item)
@@ -317,7 +311,7 @@ class Notification(_OverlayComponentBase, Animatable):
         icon.layout(BoxConstraints.tight(icon_size, icon_size))
         icon.set_bounds_internal(icon_x, icon_y_center - icon_size / 2, icon_size, icon_size)
         icon.update_absolute_position()
-        icon.render(context)
+        icon.paint(context)
 
         # Element Plus: title and content group
         group_x = self._PADDING_LEFT + icon_size + self._GROUP_MARGIN_LEFT

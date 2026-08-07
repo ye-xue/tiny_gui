@@ -135,13 +135,9 @@ class FadeTransition(Component):
         if opacity <= 0:
             return
 
-        # 局部坐标模型：translate 到自身相对父级的位置
-        ctx.save()
-        ctx.translate(self.offset_x, self.offset_y)
         ctx.save()
         ctx.set_opacity(opacity)
-        self._child.render(ctx)
-        ctx.restore()
+        self._child.paint(ctx)
         ctx.restore()
 
 
@@ -263,15 +259,11 @@ class ScaleTransition(Component):
         cx = w / 2
         cy = h / 2
 
-        # 局部坐标模型：translate 到自身相对父级的位置
-        ctx.save()
-        ctx.translate(self.offset_x, self.offset_y)
         ctx.save()
         ctx.translate(cx, cy)
         ctx.scale(scale, scale)
         ctx.translate(-cx, -cy)
-        self._child.render(ctx)
-        ctx.restore()
+        self._child.paint(ctx)
         ctx.restore()
 
 
@@ -400,11 +392,7 @@ class SlideTransition(Component):
         }
         dx, dy = offsets.get(self._direction, (0, 0))
 
-        # 局部坐标模型：translate 到自身相对父级的位置
-        ctx.save()
-        ctx.translate(self.offset_x, self.offset_y)
         ctx.save()
         ctx.translate(dx, dy)
-        self._child.render(ctx)
-        ctx.restore()
+        self._child.paint(ctx)
         ctx.restore()

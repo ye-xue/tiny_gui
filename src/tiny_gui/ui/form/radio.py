@@ -301,10 +301,6 @@ class Radio(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
-        context.save()
-        context.translate(self.offset_x, self.offset_y)
-
         dot = self.effective_dot_size
         color = self.effective_color
         fs = self.effective_font_size
@@ -368,8 +364,6 @@ class Radio(Component):
 
             label_rect = Rect(label_x, label_y, text_width, text_height)
             context.draw_text(self._label, label_rect, font, text_color)
-
-        context.restore()
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         if not self.enabled:

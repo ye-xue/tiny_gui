@@ -127,9 +127,7 @@ class Modal(_OverlayComponentBase):
         if not hasattr(event, "mouse") or not event.mouse:
             return
 
-        abs_x, abs_y = self.get_absolute_position()
-        local_x = event.mouse.x - abs_x
-        local_y = event.mouse.y - abs_y
+        local_x, local_y = event.local_x, event.local_y
 
         if self._child and self._child.contains_point(local_x - self._child.offset_x, local_y - self._child.offset_y):
             event.stop_propagation()
@@ -171,8 +169,8 @@ class Modal(_OverlayComponentBase):
         mask_color = self._mask_color.with_alpha(mask_alpha)
         context.draw_rectangle(mask_rect, fill_color=mask_color)
 
-        if self._child and self._child in self._children and self._child.visible:
-            self._child.render(context)
+        if self._child and self._child in self._children:
+            self._child.paint(context)
 
     def find_component_at(self, x: float, y: float):
         if not self._visible:

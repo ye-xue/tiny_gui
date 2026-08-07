@@ -219,9 +219,7 @@ class Pagination(Component):
     def _handle_mouse_move(self, event):
         if not hasattr(event, "mouse") or not event.mouse:
             return
-        abs_x, abs_y = self.get_absolute_position()
-        local_x = event.mouse.x - abs_x
-        local_y = event.mouse.y - abs_y
+        local_x, local_y = event.local_x, event.local_y
         offset_x = self._get_offset_x()
         rects = self._get_pager_rects()
         found = -1
@@ -248,9 +246,7 @@ class Pagination(Component):
     def _handle_mouse_down(self, event):
         if not hasattr(event, "mouse") or not event.mouse:
             return
-        abs_x, abs_y = self.get_absolute_position()
-        local_x = event.mouse.x - abs_x
-        local_y = event.mouse.y - abs_y
+        local_x, local_y = event.local_x, event.local_y
         offset_x = self._get_offset_x()
         rects = self._get_pager_rects()
         for key, rx, ry, rw, rh in rects:
@@ -279,13 +275,9 @@ class Pagination(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
-        context.save()
-        context.translate(self.offset_x, self.offset_y)
         if self._show_total:
             self._render_total(context)
         self._render_pagers(context)
-        context.restore()
 
     def _render_total(self, context: IGraphicsContext):
         font = Font(size=self._font_size, weight=400)
@@ -405,7 +397,7 @@ class Pagination(Component):
                 icon.layout(BoxConstraints.tight(arrow_s, arrow_s))
                 icon.set_bounds_internal(arrow_x, arrow_y, arrow_s, arrow_s)
                 icon.update_absolute_position()
-                icon.render(context)
+                icon.paint(context)
             else:
                 if isinstance(key, str):
                     label = "..."

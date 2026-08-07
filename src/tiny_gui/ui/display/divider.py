@@ -194,18 +194,12 @@ class Divider(Component):
 
     def render(self, context: IGraphicsContext):
         """渲染分割线"""
-        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
-        context.save()
-        context.translate(self.offset_x, self.offset_y)
-
         line_color = self.custom_line_color if self.custom_line_color is not None else DesignTokens.colors.border_base
 
         if self._direction == DividerDirection.HORIZONTAL:
             self._render_horizontal(context, line_color)
         else:
             self._render_vertical(context, line_color)
-
-        context.restore()
 
     def _render_horizontal(self, context: IGraphicsContext, line_color: Color):
         """渲染水平分割线

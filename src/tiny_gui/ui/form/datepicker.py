@@ -158,9 +158,7 @@ class DatePicker(Component):
             return
         if not hasattr(event, "mouse") or not event.mouse:
             return
-        abs_x, abs_y = self.get_absolute_position()
-        local_x = event.mouse.x - abs_x
-        local_y = event.mouse.y - abs_y
+        local_x, local_y = event.local_x, event.local_y
 
         if not self._panel_visible:
             if 0 <= local_x < self.width and 0 <= local_y < self.INPUT_H:
@@ -211,9 +209,7 @@ class DatePicker(Component):
     def _handle_mouse_move(self, event):
         if not self._panel_visible or not hasattr(event, "mouse") or not event.mouse:
             return
-        abs_x, abs_y = self.get_absolute_position()
-        local_x = event.mouse.x - abs_x
-        local_y = event.mouse.y - abs_y
+        local_x, local_y = event.local_x, event.local_y
 
         if local_x < 0 or local_x >= self.width:
             self._hovered_cell = None
@@ -289,11 +285,7 @@ class DatePicker(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
-        context.save()
-        context.translate(self.offset_x, self.offset_y)
         self._render_input(context)
-        context.restore()
 
     def _render_input(self, context: IGraphicsContext):
         input_h = self.INPUT_H

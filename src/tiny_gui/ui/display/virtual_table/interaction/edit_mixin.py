@@ -380,7 +380,7 @@ class VirtualTableEditMixin:
             context.save_clip()
             context.clip_rect(cx, row_y, col_width, row_height)
             try:
-                self._editor_component.render(context)
+                self._editor_component.paint(context)
             except Exception as e:
                 logger.debug(f"editor component render 失败: {e}")
             context.restore_clip()

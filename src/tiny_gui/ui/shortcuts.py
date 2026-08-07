@@ -332,8 +332,8 @@ class Shortcuts(Component):
         return (0, 0)
 
     def render(self, ctx):
-        if self._child and self._child.visible:
-            self._child.render(ctx)
+        if self._child:
+            self._child.paint(ctx)
 
     def _handle_event(self, event):
         """统一处理键盘和鼠标事件"""
@@ -404,5 +404,5 @@ class Actions(Component):
         return (0, 0)
 
     def render(self, ctx):
-        if self._child and self._child.visible:
-            self._child.render(ctx)
+        if self._child:
+            self._child.paint(ctx)

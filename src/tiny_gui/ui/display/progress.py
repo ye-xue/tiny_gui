@@ -266,14 +266,10 @@ class Progress(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
-        context.save()
-        context.translate(self.offset_x, self.offset_y)
         if self._circle:
             self._render_circle(context)
         else:
             self._render_bar(context)
-        context.restore()
 
     def _render_bar(self, context: IGraphicsContext):
         bar_h = self.effective_bar_height

@@ -293,11 +293,7 @@ class Alert(Component):
     def render(self, context):
         if not self._root:
             return
-        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
-        context.save()
-        context.translate(self.offset_x, self.offset_y)
-        self._root.render(context)
-        context.restore()
+        self._root.paint(context)
 
     def find_component_at(self, x, y):
         if not self._root:

@@ -509,8 +509,7 @@ class Input(Component):
                 button = event.mouse.button if hasattr(event.mouse, "button") else "left"
                 shift = event.mouse.shift if hasattr(event.mouse, "shift") else False
 
-                rel_x = event.mouse.x - self.x
-                rel_y = event.mouse.y - self.y
+                rel_x, rel_y = event.local_x, event.local_y
 
                 if button == "left":
                     if self.clearable and self._get_text() and self._hit_clear_button(rel_x, rel_y):
@@ -578,9 +577,7 @@ class Input(Component):
 
     def _handle_mouse_move(self, event):
         if hasattr(event, "mouse") and event.mouse:
-            abs_x, abs_y = self.get_absolute_position()
-            rel_x = event.mouse.x - abs_x
-            rel_y = event.mouse.y - abs_y
+            rel_x, rel_y = event.local_x, event.local_y
 
             clear_hovered = self.clearable and self._get_text() and self._hit_clear_button(rel_x, rel_y)
             toggle_hovered = self.password_toggle and self.password and self._hit_toggle_button(rel_x, rel_y)
@@ -620,9 +617,7 @@ class Input(Component):
             return
 
         if hasattr(event, "mouse") and event.mouse:
-            abs_x, abs_y = self.get_absolute_position()
-            rel_x = event.mouse.x - abs_x
-            rel_y = event.mouse.y - abs_y
+            rel_x, rel_y = event.local_x, event.local_y
 
             scroll_speed = 5
             auto_scrolled = False
@@ -789,9 +784,7 @@ class Input(Component):
         mouse_data = event.get_data()
         if not mouse_data:
             return
-        abs_x, abs_y = self.get_absolute_position()
-        rel_x = mouse_data.x - abs_x
-        rel_y = mouse_data.y - abs_y
+        rel_x, rel_y = event.local_x, event.local_y
         new_pos = self._get_cursor_pos_from_xy(rel_x, rel_y)
         self._select_word_at(new_pos)
         window = self.get_root_window()
@@ -1682,8 +1675,7 @@ class Input(Component):
         if not hasattr(event, "mouse") or not event.mouse:
             return
 
-        abs_x, abs_y = self.get_absolute_position()
-        rel_y = event.mouse.y - abs_y
+        rel_y = event.local_y
 
         content_height = self._get_content_height()
         visible_height = max(self._font_size, self.height - self._padding_y * 2)
@@ -1872,7 +1864,7 @@ class Input(Component):
         scrollbar_y = self._padding_y
         scrollbar_height = self.height - self._padding_y * 2
         self._scrollbar.set_bounds_internal(scrollbar_x, scrollbar_y, scrollbar_width, scrollbar_height)
-        self._scrollbar.render(context)
+        self._scrollbar.paint(context)
 
     def find_component_at(self, x: float, y: float):
         if not self.visible or not self.contains_point(x, y):
@@ -1885,10 +1877,6 @@ class Input(Component):
         if self.focused:
             self._ensure_cursor_visible(context)
             self._set_ime_window_position()
-
-        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
-        context.save()
-        context.translate(self.offset_x, self.offset_y)
 
         if self.readonly or not self.enabled:
             # ✅ DesignTokens.colors.X 已是 Color 实例，直接使用
@@ -1932,7 +1920,6 @@ class Input(Component):
                 self._draw_toggle_button(context)
             if self.resizable:
                 self._draw_resize_handle(context)
-            context.restore()
             return
 
         visible_text = ""
@@ -2085,8 +2072,6 @@ class Input(Component):
 
         if self.multiline and self.resizable:
             self._draw_resize_handle(context)
-
-        context.restore()
 
     def _draw_clear_button(self, context):
         btn_size = self._btn_size()

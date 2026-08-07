@@ -119,11 +119,20 @@ class TestFullscreen:
         class MockContext:
             rendered = False
 
+            def save(self):
+                pass
+
+            def translate(self, dx, dy):
+                pass
+
+            def restore(self):
+                pass
+
             def draw_text(self, *a, **kw):
                 self.rendered = True
 
         ctx = MockContext()
-        fs.render(ctx)
+        fs.paint(ctx)
         # 未激活时不应调用 child.render
         assert ctx.rendered is False
 

@@ -75,10 +75,6 @@ class _TabTitle(Component):
         if n == 0:
             return
 
-        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
-        context.save()
-        context.translate(self.offset_x, self.offset_y)
-
         tab_height = self._tabs_ref._tab_height
         indicator_height = self._tabs_ref._indicator_height
         content_height = tab_height - indicator_height
@@ -110,8 +106,6 @@ class _TabTitle(Component):
             font,
             color,
         )
-
-        context.restore()
 
 
 class Tabs(Component):
@@ -319,15 +313,11 @@ class Tabs(Component):
         if n == 0:
             return
 
-        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
-        context.save()
-        context.translate(self.offset_x, self.offset_y)
-
         tab_width = self.width / n
 
         # 渲染 tab 标题
         for title in self._tab_titles:
-            title.render(context)
+            title.paint(context)
 
         # 渲染底部横线（DesignTokens.colors.border_lighter 已是 Color 实例）
         context.draw_line(
@@ -350,10 +340,8 @@ class Tabs(Component):
         # 渲染内容区域
         if self._items and 0 <= self._active_index < len(self._items):
             active_child = self._items[self._active_index].child
-            if active_child and active_child.visible:
-                active_child.render(context)
-
-        context.restore()
+            if active_child:
+                active_child.paint(context)
 
     def find_component_at(self, x, y):
         """tab bar 区域查找 _TabTitle，内容区域查找 active child

@@ -220,10 +220,6 @@ class Card(Component):
         if not self._root:
             return
 
-        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
-        context.save()
-        context.translate(self.offset_x, self.offset_y)
-
         if self._shadow:
             shadow_color = Color.from_rgba(0, 0, 0, 20)
             # 局部坐标：阴影偏移 (2, 2)
@@ -235,9 +231,7 @@ class Card(Component):
                 radius=self._border_radius,
             )
 
-        # _root 已通过 set_bounds_internal(0,0,...) 定位，自身会 translate(0,0)
-        self._root.render(context)
-        context.restore()
+        self._root.paint(context)
 
     def find_component_at(self, x, y):
         if not self._root:

@@ -1050,27 +1050,32 @@ class TestEvents:
     def test_tooltip_hit_local_coordinate(self):
         """局部坐标迁移后：鼠标位于数据点（窗口坐标）时 tooltip 应命中
 
-        回归：渲染缓存 _cached_* 为局部坐标，_on_mouse_move 必须先把窗口坐标
-        转为局部坐标做命中测试，并用绝对坐标调用 Tooltip.show。
+        回归：渲染缓存 _cached_* 为局部坐标，_on_mouse_move 依赖
+        event.local_x/local_y（经 current_target 换算）。直接调用 handler
+        时需模拟分发系统设置 current_target（真实分发由 window 完成）。
         """
         c = Chart(data=[10, 35, 20, 45], labels=["A", "B", "C", "D"])
         c.layout(BoxConstraints(min_width=0, max_width=600, min_height=0, max_height=300))
         c.offset_x = 120.0
         c.offset_y = 80.0
 
-        c.render(self._make_measure_ctx())
+        c.paint(self._make_measure_ctx())
         assert len(c._cached_points) > 0
 
         (si, pi), (px, py) = list(c._cached_points.items())[0]
         abs_x, abs_y = c.get_absolute_position()
 
+        def dispatch(evt: MouseInputEvent) -> MouseInputEvent:
+            evt.current_target = c  # 模拟 _dispatch_event 目标阶段
+            return evt
+
         # 鼠标落在数据点上（窗口绝对坐标）
-        c._on_mouse_move(self._make_mouse_move(abs_x + px, abs_y + py))
+        c._on_mouse_move(dispatch(self._make_mouse_move(abs_x + px, abs_y + py)))
         assert c._tooltip_visible, "鼠标在数据点上应命中 tooltip"
         assert c._tooltip_text
 
         # 鼠标远离数据点应隐藏
-        c._on_mouse_move(self._make_mouse_move(abs_x - 200, abs_y - 200))
+        c._on_mouse_move(dispatch(self._make_mouse_move(abs_x - 200, abs_y - 200)))
         assert not c._tooltip_visible, "鼠标远离数据点应隐藏 tooltip"
 
 

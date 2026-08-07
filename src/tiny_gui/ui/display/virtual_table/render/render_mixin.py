@@ -1006,10 +1006,6 @@ class VirtualTableRenderMixin:
     # ===== 渲染 =====
 
     def render(self, context: IGraphicsContext):
-        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
-        context.save()
-        context.translate(self.offset_x, self.offset_y)
-
         # P0 优化：注入渲染上下文供精确文本测量使用
         self._set_measure_context(context)
         col_widths = self._get_col_widths(self.width - self._v_scrollbar_width)
@@ -1060,16 +1056,14 @@ class VirtualTableRenderMixin:
 
         # 5. 垂直滚动条（内容不超过视口时不显示）
         if self.scrollbar and self.scrollbar.visible and self.max_scroll > 0:
-            self.scrollbar.render(context)
+            self.scrollbar.paint(context)
 
         # 6. 水平滚动条
         if self._h_scrollbar and self._h_scrollbar.visible and self._h_max_scroll > 0:
-            self._h_scrollbar.render(context)
+            self._h_scrollbar.paint(context)
 
         # 7. 右键菜单（最上层）
         self._render_context_menu(context)
-
-        context.restore()
 
     def _render_summary(self, context: IGraphicsContext, col_widths: List[float], offset_x: float = 0):
         """渲染表尾汇总行"""

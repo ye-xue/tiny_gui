@@ -200,8 +200,7 @@ class Rate(Component):
     def _handle_mouse_move(self, event):
         if not self.enabled or not hasattr(event, "mouse") or not event.mouse:
             return
-        abs_x, abs_y = self.get_absolute_position()
-        local_x = event.mouse.x - abs_x
+        local_x = event.local_x
         new_val = self._value_from_x(local_x)
         if new_val != self._hovered_value:
             self._hovered_value = new_val
@@ -220,8 +219,7 @@ class Rate(Component):
     def _handle_mouse_down(self, event):
         if not self.enabled or not hasattr(event, "mouse") or not event.mouse:
             return
-        abs_x, abs_y = self.get_absolute_position()
-        local_x = event.mouse.x - abs_x
+        local_x = event.local_x
         new_val = self._value_from_x(local_x)
         if new_val != self._value:
             self._value = new_val
@@ -241,10 +239,6 @@ class Rate(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
-        context.save()
-        context.translate(self.offset_x, self.offset_y)
-
         active_val = (
             self._value if self._readonly else (self._hovered_value if self._hovered_value >= 0 else self._value)
         )
@@ -280,8 +274,6 @@ class Rate(Component):
             else:
                 star_rect = Rect(star_x, star_y, self._star_size, self._star_size)
                 context.draw_text(self._icon, star_rect, font, void_color)
-
-        context.restore()
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()

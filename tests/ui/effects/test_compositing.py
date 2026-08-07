@@ -107,20 +107,20 @@ class TestOpacity:
     def test_render_no_child(self):
         op = Opacity(opacity=0.5)
         ctx = _MockGraphicsContext()
-        op.render(ctx)
+        op.paint(ctx)
 
     def test_render_opacity_zero_skips_child(self):
         child = _MockChild()
         op = Opacity(opacity=0.0, child=child)
         ctx = _MockGraphicsContext()
-        op.render(ctx)
+        op.paint(ctx)
         assert child.render_calls == 0
 
     def test_render_opacity_one_passthrough(self):
         child = _MockChild()
         op = Opacity(opacity=1.0, child=child)
         ctx = _MockGraphicsContext()
-        op.render(ctx)
+        op.paint(ctx)
         assert child.render_calls == 1
         # 局部坐标模型：opacity=1 仍需 save/translate(offset)/restore 来定位子组件
         assert ctx.operations[0] == "save"
@@ -132,7 +132,7 @@ class TestOpacity:
         child = _MockChild()
         op = Opacity(opacity=0.4, child=child)
         ctx = _MockGraphicsContext()
-        op.render(ctx)
+        op.paint(ctx)
         assert child.render_calls == 1
         # save → translate(offset) → set_opacity → child → restore
         assert ctx.operations[0] == "save"
@@ -184,7 +184,7 @@ class TestTransform:
     def test_render_no_child(self):
         tr = Transform(dx=10, dy=10)
         ctx = _MockGraphicsContext()
-        tr.render(ctx)
+        tr.paint(ctx)
 
     def test_render_translate_only(self):
         child = _MockChild()
@@ -192,7 +192,7 @@ class TestTransform:
         tr.width = 50
         tr.height = 50
         ctx = _MockGraphicsContext()
-        tr.render(ctx)
+        tr.paint(ctx)
         assert child.render_calls == 1
         assert ("translate", 15, 25) in ctx.operations
 
@@ -202,7 +202,7 @@ class TestTransform:
         tr.width = 100
         tr.height = 60
         ctx = _MockGraphicsContext()
-        tr.render(ctx)
+        tr.paint(ctx)
         assert child.render_calls == 1
         assert any(op[0] == "rotate" for op in ctx.operations)
 
@@ -214,7 +214,7 @@ class TestTransform:
         tr.width = 100
         tr.height = 60
         ctx = _MockGraphicsContext()
-        tr.render(ctx)
+        tr.paint(ctx)
         rotate_ops = [op for op in ctx.operations if op[0] == "rotate"]
         assert len(rotate_ops) == 1
         # 局部中心 (50, 30)，与 self.x/self.y 无关
@@ -233,7 +233,7 @@ class TestTransform:
         tr.x = 250
         tr.y = 300
         ctx = _MockGraphicsContext()
-        tr.render(ctx)
+        tr.paint(ctx)
         rotate_ops = [op for op in ctx.operations if op[0] == "rotate"]
         assert len(rotate_ops) == 1
         # 局部枢轴 (55, 22) —— 不受 tr.x/tr.y 影响
@@ -248,7 +248,7 @@ class TestTransform:
         tr.width = 50
         tr.height = 50
         ctx = _MockGraphicsContext()
-        tr.render(ctx)
+        tr.paint(ctx)
         assert child.render_calls == 1
         assert ("scale", 1.5, 2.0) in ctx.operations
 
@@ -264,7 +264,7 @@ class TestTransform:
         tr.x = 250
         tr.y = 300
         ctx = _MockGraphicsContext()
-        tr.render(ctx)
+        tr.paint(ctx)
         ops = ctx.operations
         # 局部中心 cx=55, cy=22（不受 tr.x/tr.y 影响）
         assert ("translate", 55, 22) in ops
@@ -283,7 +283,7 @@ class TestTransform:
         tr.width = 100
         tr.height = 100
         ctx = _MockGraphicsContext()
-        tr.render(ctx)
+        tr.paint(ctx)
         assert child.render_calls == 1
         assert ctx.operations[0] == "save"
         assert ctx.operations[-1] == "restore"
@@ -294,11 +294,19 @@ class TestTransform:
         tr.width = 50
         tr.height = 50
         ctx = _MockGraphicsContext()
-        tr.render(ctx)
+        tr.paint(ctx)
         assert child.render_calls == 1
-        # 局部坐标模型：始终 save → translate(offset) → [无变换] → restore
-        # offset 默认 (0,0)，translate(0,0) 仍被记录
-        assert ctx.operations == ["save", ("translate", 0, 0), "restore"]
+        # 局部坐标模型：paint → save → translate(offset) → render(无变换) → child.paint → restore
+        # offset 默认 (0,0)：tr.paint 与 child.paint 各记录一次 translate(0,0)，共两次
+        assert ctx.operations.count("save") == 2
+        assert ctx.operations.count("restore") == 2
+        assert ctx.operations.count(("translate", 0, 0)) == 2
+        # 无任何旋转/缩放/效果平移（除两次 offset translate(0,0) 外无其他平移）
+        assert not any(op[0] in ("rotate", "scale") for op in ctx.operations if isinstance(op, tuple))
+        assert not any(
+            isinstance(op, tuple) and op[0] == "translate" and op != ("translate", 0, 0)
+            for op in ctx.operations
+        )
 
 
 class TestClipRect:
@@ -332,7 +340,7 @@ class TestClipRect:
     def test_render_no_child(self):
         cr = ClipRect()
         ctx = _MockGraphicsContext()
-        cr.render(ctx)
+        cr.paint(ctx)
 
     def test_render_clips_and_renders_child(self):
         child = _MockChild()
@@ -342,7 +350,7 @@ class TestClipRect:
         cr.width = 100
         cr.height = 60
         ctx = _MockGraphicsContext()
-        cr.render(ctx)
+        cr.paint(ctx)
         assert child.render_calls == 1
         # 局部坐标模型：save → translate(offset) → save_clip → clip_rect(0,0,w,h) → ... → restore_clip → restore
         assert ctx.operations[0] == "save"
@@ -363,7 +371,7 @@ class TestClipRect:
         cr.width = 100
         cr.height = 60
         ctx = _MockGraphicsContext()
-        cr.render(ctx)
+        cr.paint(ctx)
         # 裁剪框仍是局部 (0,0,100,60)，offset 通过 translate 应用
         assert ("clip_rect", 0, 0, 100, 60) in ctx.operations
         assert ("clip_rect", 30, 40, 100, 60) not in ctx.operations

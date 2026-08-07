@@ -101,8 +101,7 @@ class Collapse(Component):
     def _handle_mouse_move(self, event):
         if not hasattr(event, "mouse") or not event.mouse:
             return
-        abs_x, abs_y = self.get_absolute_position()
-        local_y = event.mouse.y - abs_y
+        local_y = event.local_y
         header_h = self._get_header_height()
         idx = -1
         y_offset = 0
@@ -130,8 +129,7 @@ class Collapse(Component):
     def _handle_mouse_down(self, event):
         if not hasattr(event, "mouse") or not event.mouse:
             return
-        abs_x, abs_y = self.get_absolute_position()
-        local_y = event.mouse.y - abs_y
+        local_y = event.local_y
         header_h = self._get_header_height()
         y_offset = 0
         for i, item in enumerate(self._items):
@@ -197,10 +195,6 @@ class Collapse(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
-        context.save()
-        context.translate(self.offset_x, self.offset_y)
-
         header_h = self._get_header_height()
         y_offset = 0
 
@@ -209,10 +203,8 @@ class Collapse(Component):
             y_offset += header_h
             if item.expanded and item.child and item.child.visible:
                 # child 已通过 set_bounds_internal(0, y_offset+header_h,...) 定位
-                item.child.render(context)
+                item.child.paint(context)
                 y_offset += item.child.height
-
-        context.restore()
 
     def _render_header(
         self, context: IGraphicsContext, index: int, item: CollapseItem, y_offset: float, header_h: float
@@ -260,7 +252,7 @@ class Collapse(Component):
         icon.layout(BoxConstraints.tight(arrow_s, arrow_s))
         icon.set_bounds_internal(arrow_x, arrow_y, arrow_s, arrow_s)
         icon.update_absolute_position()
-        icon.render(context)
+        icon.paint(context)
 
         context.draw_line(
             0,

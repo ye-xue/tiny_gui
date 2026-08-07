@@ -174,16 +174,12 @@ class Image(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        # 局部坐标模型：translate 到自身相对父级的位置
-        context.save()
-        context.translate(self.offset_x, self.offset_y)
         if not self._src:
             self._render_placeholder(context)
         elif self._radius > 0:
             self._render_with_radius(context)
         else:
             self._render_image(context)
-        context.restore()
 
     def _render_placeholder(self, context: IGraphicsContext):
         rect = Rect(0, 0, self.width, self.height)

@@ -347,13 +347,10 @@ class CompositingDemo(Column):
         return self._intrinsic_size
 
     def render(self, ctx, bg_rect=None):
-        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
-        ctx.save()
-        ctx.translate(self.offset_x, self.offset_y)
-
+        # 局部坐标模型：paint() 框架层已 translate 到自身位置，render 只绘制局部坐标
         for child in [self._opacity_box, self._transform_box]:
             if child.visible:
-                child.render(ctx)
+                child.paint(ctx)
 
         clip_progress = self._clip_anim.value
         clip_child = self._clip_box
@@ -364,12 +361,10 @@ class CompositingDemo(Column):
                     ctx.save_clip()
                     # 局部坐标：裁剪位置用 clip_child 相对本组件的偏移
                     ctx.clip_rect(clip_child.offset_x, clip_child.offset_y, clip_w, 45)
-                    clip_child.render(ctx)
+                    clip_child.paint(ctx)
                     ctx.restore_clip()
             else:
-                clip_child.render(ctx)
-
-        ctx.restore()
+                clip_child.paint(ctx)
 
 
 # ═══════════════════════════════════════════════════════════

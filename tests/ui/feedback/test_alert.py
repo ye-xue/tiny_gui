@@ -38,7 +38,7 @@ class TestAlert:
 
 
 class TestAlertRenderLocalCoordinates:
-    """局部坐标模型回归：Alert.render 必须 translate(offset) 到自身位置
+    """局部坐标模型回归：Alert.paint 必须 translate(offset) 到自身位置
 
     否则 _root（Container，offset 相对 Alert 为 0,0）会丢失 Alert 所在层的位置偏移。
     """
@@ -53,8 +53,8 @@ class TestAlertRenderLocalCoordinates:
 
         ctx = MagicMock()
         ctx.measure_text = lambda text, font: (len(str(text)) * 7, 12)
-        alert.render(ctx)
+        alert.paint(ctx)
 
         assert any(
             args == (30.0, 40.0) for args, _ in ctx.translate.call_args_list
-        ), "Alert.render 必须 translate(offset_x, offset_y)"
+        ), "Alert.paint 必须 translate(offset_x, offset_y)"

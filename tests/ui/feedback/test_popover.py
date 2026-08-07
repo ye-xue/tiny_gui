@@ -25,7 +25,7 @@ class TestPopover:
 
 
 class TestPopoverRenderLocalCoordinates:
-    """局部坐标模型回归：Popover.render 必须 translate(offset) 到自身位置
+    """局部坐标模型回归：Popover.paint 必须 translate(offset) 到自身位置
 
     否则触发子组件（Button，offset 相对 Popover 为 0,0）会丢失 Popover 所在层的位置偏移。
     """
@@ -40,8 +40,8 @@ class TestPopoverRenderLocalCoordinates:
 
         ctx = MagicMock()
         ctx.measure_text = lambda text, font: (len(str(text)) * 7, 12)
-        p.render(ctx)
+        p.paint(ctx)
 
         assert any(
             args == (30.0, 40.0) for args, _ in ctx.translate.call_args_list
-        ), "Popover.render 必须 translate(offset_x, offset_y)"
+        ), "Popover.paint 必须 translate(offset_x, offset_y)"

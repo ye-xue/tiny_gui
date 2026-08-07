@@ -629,9 +629,7 @@ class Text(Component):
 
         if self.hit_test(event.mouse.x, event.mouse.y):
             try:
-                abs_x, abs_y = self.get_absolute_position()
-                rel_x = event.mouse.x - abs_x
-                rel_y = event.mouse.y - abs_y
+                rel_x, rel_y = event.local_x, event.local_y
                 button = event.mouse.button if hasattr(event.mouse, "button") else "left"
 
                 if button == "right":
@@ -667,9 +665,7 @@ class Text(Component):
 
         if hasattr(event, "mouse") and event.mouse:
             # ✅ 始终将窗口坐标转换为相对于组件的坐标
-            abs_x, abs_y = self.get_absolute_position()
-            rel_x = event.mouse.x - abs_x
-            rel_y = event.mouse.y - abs_y
+            rel_x, rel_y = event.local_x, event.local_y
 
             # 计算当前光标位置（支持多行）
             current_pos = self._get_cursor_pos_from_xy(rel_x, rel_y)
@@ -708,9 +704,7 @@ class Text(Component):
         mouse_data = event.get_data()
         if not mouse_data:
             return
-        abs_x, abs_y = self.get_absolute_position()
-        rel_x = mouse_data.x - abs_x
-        rel_y = mouse_data.y - abs_y
+        rel_x, rel_y = event.local_x, event.local_y
         new_pos = self._get_cursor_pos_from_xy(rel_x, rel_y)
         self._select_word_at(new_pos)
         self.request_focus()
@@ -878,10 +872,6 @@ class Text(Component):
         padding_x = 0
         padding_y = 0
 
-        # 局部坐标模型：translate 到自身相对父级的位置，文本用局部坐标绘制
-        context.save()
-        context.translate(self.offset_x, self.offset_y)
-
         # ✅ 绘制选择背景：按行合并为统一的矩形，避免重叠
         if self.has_selection() and self.selectable:
             start = min(self.selection_start, self.selection_end)
@@ -943,5 +933,3 @@ class Text(Component):
                 line_height = self._font_size + 8
 
             current_y += line_height
-
-        context.restore()

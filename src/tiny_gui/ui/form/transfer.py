@@ -154,9 +154,7 @@ class Transfer(Component):
             return
         if not hasattr(event, "mouse") or not event.mouse:
             return
-        abs_x, abs_y = self.get_absolute_position()
-        local_x = event.mouse.x - abs_x
-        local_y = event.mouse.y - abs_y
+        local_x, local_y = event.local_x, event.local_y
 
         panel_w = (self.width - 44) / 2
         header_h = self._HEADER_H
@@ -217,9 +215,7 @@ class Transfer(Component):
             return
         if not hasattr(event, "mouse") or not event.mouse:
             return
-        abs_x, abs_y = self.get_absolute_position()
-        local_x = event.mouse.x - abs_x
-        local_y = event.mouse.y - abs_y
+        local_x, local_y = event.local_x, event.local_y
 
         panel_w = (self.width - 44) / 2
         header_h = self._HEADER_H
@@ -286,9 +282,7 @@ class Transfer(Component):
             return
         if not hasattr(event, "mouse") or not event.mouse:
             return
-        abs_x, abs_y = self.get_absolute_position()
-        local_x = event.mouse.x - abs_x
-        local_y = event.mouse.y - abs_y
+        local_x, local_y = event.local_x, event.local_y
 
         panel_w = (self.width - 44) / 2
         header_h = self._HEADER_H
@@ -338,10 +332,6 @@ class Transfer(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
-        context.save()
-        context.translate(self.offset_x, self.offset_y)
-
         panel_w = (self.width - 44) / 2
         side = "left"
         self._render_panel(
@@ -358,7 +348,6 @@ class Transfer(Component):
             side,
         )
         self._render_buttons(context, panel_w)
-        context.restore()
 
     def _render_panel(
         self,
@@ -548,7 +537,7 @@ class Transfer(Component):
             icon.layout(BoxConstraints.tight(arrow_s, arrow_s))
             icon.set_bounds_internal(arrow_x, arrow_y, arrow_s, arrow_s)
             icon.update_absolute_position()
-            icon.render(context)
+            icon.paint(context)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()

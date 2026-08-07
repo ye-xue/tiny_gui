@@ -181,8 +181,8 @@ class Fullscreen(_OverlayComponentBase):
         bg_rect = Rect(0, 0, self.width, self.height)
         context.draw_rectangle(bg_rect, fill_color=self._background_color)
 
-        if self._child and self._child in self._children and self._child.visible:
-            self._child.render(context)
+        if self._child and self._child in self._children:
+            self._child.paint(context)
 
     def find_component_at(self, x: float, y: float):
         if not self._active:

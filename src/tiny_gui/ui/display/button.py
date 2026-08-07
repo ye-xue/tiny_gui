@@ -316,9 +316,6 @@ class Button(Component):
 
     def render(self, context: IGraphicsContext):
         """渲染按钮 - 全部使用逻辑像素，渲染层自动转换"""
-        # 局部坐标模型：translate 到自身相对父级的位置
-        context.save()
-        context.translate(self.offset_x, self.offset_y)
         # ✅ §17: 通过 effective_color 统一获取主题色（用户 color 优先于 type 派生）
         # effective_color 现在直接返回 Color 实例，渲染层无需再做 Color.from_hex 转换
         theme_color = self.effective_color
@@ -463,5 +460,3 @@ class Button(Component):
         text_y = (self.height - text_height) // 2
         text_rect = Rect(text_x, text_y, text_width, text_height)
         context.draw_text(text_str, text_rect, font, text_color)
-
-        context.restore()

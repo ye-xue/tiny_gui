@@ -447,7 +447,7 @@ class Dialog(_OverlayComponentBase):
         if not self._modal.is_open():
             return
 
-        self._modal.render(context)
+        self._modal.paint(context)
 
     def find_component_at(self, x: float, y: float):
         if not self._modal.is_open():

@@ -160,9 +160,7 @@ class Carousel(Component):
     def _handle_mouse_move(self, event):
         if not hasattr(event, "mouse") or not event.mouse:
             return
-        abs_x, abs_y = self.get_absolute_position()
-        local_x = event.mouse.x - abs_x
-        local_y = event.mouse.y - abs_y
+        local_x, local_y = event.local_x, event.local_y
 
         old_arrow = self._hovered_arrow
         self._hovered_arrow = None
@@ -275,22 +273,15 @@ class Carousel(Component):
         if not self._items:
             return
 
-        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
-        context.save()
-        context.translate(self.offset_x, self.offset_y)
-
         current = self._items[self._current_index]
         # current 已通过 set_bounds_internal(0,0,...) 定位
-        if current.visible:
-            current.render(context)
+        current.paint(context)
 
         if self._show_arrows and self._items:
             self._render_arrows(context)
 
         if self._show_indicators and self._items:
             self._render_indicators(context)
-
-        context.restore()
 
     def _render_arrows(self, context: IGraphicsContext):
         left_color = (
@@ -301,8 +292,8 @@ class Carousel(Component):
         )
         self._arrow_left.color = left_color
         self._arrow_right.color = right_color
-        self._arrow_left.render(context)
-        self._arrow_right.render(context)
+        self._arrow_left.paint(context)
+        self._arrow_right.paint(context)
 
     def _render_indicators(self, context: IGraphicsContext):
         n = len(self._items)

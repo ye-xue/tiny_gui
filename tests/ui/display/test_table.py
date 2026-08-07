@@ -417,7 +417,7 @@ class TestVirtualTable:
 
         ctx = MockCtx()
         try:
-            t.render(ctx)
+            t.paint(ctx)
         except Exception:
             pass  # 渲染可能因 mock 不完整而部分失败，只要配置正确即可
 
@@ -440,7 +440,7 @@ class TestVirtualTable:
 
         ctx = MockCtx()
         try:
-            t.render(ctx)
+            t.paint(ctx)
         except Exception:
             pass
 
@@ -530,7 +530,7 @@ class TestVirtualTableRender:
         """固定行高：draw_text 调用次数 ≈ 可见行 × 可见列（不应渲染全部行）"""
         t = self._make_table(rows=1000, cols=3, width=400, height=300)
         ctx = SpyContext()
-        t.render(ctx)
+        t.paint(ctx)
         # 表头 3 + 数据行可见数（约 (300-header)/row_height × 3）
         text_count = ctx.method_count("draw_text")
         # 1000 行全渲染会 > 1000，可见应远小于此
@@ -542,7 +542,7 @@ class TestVirtualTableRender:
         """渲染文本应包含列标题"""
         t = self._make_table(rows=5, cols=2, width=400, height=300)
         ctx = SpyContext()
-        t.render(ctx)
+        t.paint(ctx)
         texts = ctx.texts()
         assert "列0" in texts
         assert "列1" in texts
@@ -555,7 +555,7 @@ class TestVirtualTableRender:
         t._h_max_scroll = 1000
         t._h_scroll_offset = 0
         ctx = SpyContext()
-        t.render(ctx)
+        t.paint(ctx)
         text_count = ctx.method_count("draw_text")
         # 50 列 × 20 行 = 1000 + 表头 50，全渲染会 > 1000
         # 可见列约 5-7（含 overscan），可见行约 10-15
@@ -565,13 +565,13 @@ class TestVirtualTableRender:
         """滚动后渲染的文本内容应变化"""
         t = self._make_table(rows=100, cols=1, width=400, height=300)
         ctx1 = SpyContext()
-        t.render(ctx1)
+        t.paint(ctx1)
         texts_before = set(ctx1.texts())
         # 滚动到较远位置
         t.scroll_offset = 500
         t.layout(BoxConstraints.tight(400, 300))
         ctx2 = SpyContext()
-        t.render(ctx2)
+        t.paint(ctx2)
         texts_after = set(ctx2.texts())
         # 滚动后可见行内容应不同（排除表头）
         data_before = {t for t in texts_before if t.startswith("r")}
@@ -582,7 +582,7 @@ class TestVirtualTableRender:
         """渲染应使用 clip_rect 限制绘制区域"""
         t = self._make_table(rows=10, cols=3, width=400, height=300)
         ctx = SpyContext()
-        t.render(ctx)
+        t.paint(ctx)
         assert ctx.method_count("clip_rect") >= 1, "未使用 clip_rect"
         assert ctx.method_count("save_clip") >= 1, "未使用 save_clip"
         assert ctx.method_count("restore_clip") >= 1, "未使用 restore_clip"
@@ -593,7 +593,7 @@ class TestVirtualTableRender:
         t = VirtualTable(columns=columns, records=[])
         t.layout(BoxConstraints.tight(400, 300))
         ctx = SpyContext()
-        t.render(ctx)
+        t.paint(ctx)
         # 应有 draw_text 调用（提示或表头）
         assert ctx.method_count("draw_text") >= 1
 
@@ -677,7 +677,7 @@ class TestVirtualTableOverscan:
         t = VirtualTable(columns=cols, records=records, overscan_count=0)
         t.layout(BoxConstraints.tight(400, 300))
         ctx = SpyContext()
-        t.render(ctx)
+        t.paint(ctx)
         assert ctx.method_count("draw_text") >= 1
 
 
@@ -812,7 +812,7 @@ class TestVirtualTableExtras:
 
         ctx = MockCtx()
         try:
-            t.render(ctx)
+            t.paint(ctx)
         except Exception:
             pass
 
@@ -827,7 +827,7 @@ class TestVirtualTableExtras:
 
         ctx = MockCtx()
         try:
-            t.render(ctx)
+            t.paint(ctx)
         except Exception:
             pass
 
@@ -1034,7 +1034,7 @@ class TestVirtualTablePerformance:
         t.layout(BoxConstraints.tight(800, 600))
         ctx = SpyContext()
         start = time.perf_counter()
-        t.render(ctx)
+        t.paint(ctx)
         elapsed = time.perf_counter() - start
         text_count = ctx.method_count("draw_text")
         assert text_count < 100, f"render 绘制 {text_count} 次文本，虚拟化未生效"
@@ -1068,7 +1068,7 @@ class TestVirtualTablePerformance:
         t._h_scroll_offset = 1000
         ctx = SpyContext()
         start = time.perf_counter()
-        t.render(ctx)
+        t.paint(ctx)
         elapsed = time.perf_counter() - start
         text_count = ctx.method_count("draw_text")
         # 50 列 × 20 行 = 1000，水平虚拟化应远小于此

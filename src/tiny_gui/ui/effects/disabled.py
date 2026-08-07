@@ -230,12 +230,9 @@ class Disabled(Component):
         return constraints.constrain(max_child_width + 2 * self.padding, total_height)
 
     def render(self, context):
-        context.save()
-        context.translate(self.offset_x, self.offset_y)
         # 渲染子组件
         for child in self._children:
-            if child.visible:
-                child.render(context)
+            child.paint(context)
 
         # 禁用时绘制半透明遮罩（局部坐标，原点即组件左上角）
         if self._disabled and self.width > 0 and self.height > 0:
@@ -249,4 +246,3 @@ class Disabled(Component):
                 border_width=0,
                 radius=0,
             )
-        context.restore()

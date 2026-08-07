@@ -293,10 +293,7 @@ class Scrollbar(Component):
         if opacity <= 0.0:
             return
 
-        # 局部坐标模型：translate 到自身相对父级的位置，轨道/滑块用局部坐标绘制
-        context.save()
-        context.translate(self.offset_x, self.offset_y)
-
+        # 轨道/滑块用局部坐标绘制
         if self._should_show_track():
             track_color = self._get_track_color()
             if opacity < 1.0:
@@ -328,8 +325,6 @@ class Scrollbar(Component):
             thumb_render_rect, fill_color=thumb_color, border_color=None, radius=self.fixed_size // 2
         )
 
-        context.restore()
-
     def _hit_test_thumb(self, local_x: float, local_y: float) -> bool:
         return (
             self.thumb_rect.x <= local_x < self.thumb_rect.x + self.thumb_rect.width
@@ -352,8 +347,6 @@ class Scrollbar(Component):
         if not mouse_data:
             return
 
-        self.get_absolute_position()
-
         if not self.is_dragging:
             if not self.hit_test(mouse_data.x, mouse_data.y):
                 if self.track_hovered:
@@ -361,8 +354,7 @@ class Scrollbar(Component):
                     self.request_repaint()
                 return
 
-        local_x = mouse_data.x - self.x
-        local_y = mouse_data.y - self.y
+        local_x, local_y = event.local_x, event.local_y
         thumb_hit = self._hit_test_thumb(local_x, local_y)
         track_hit = self._hit_test_track(local_x, local_y)
 
@@ -407,10 +399,7 @@ class Scrollbar(Component):
         if not mouse_data:
             return
 
-        self.get_absolute_position()
-
-        local_x = mouse_data.x - self.x
-        local_y = mouse_data.y - self.y
+        local_x, local_y = event.local_x, event.local_y
         thumb_hit = self._hit_test_thumb(local_x, local_y)
         track_hit = self._hit_test_track(local_x, local_y)
 

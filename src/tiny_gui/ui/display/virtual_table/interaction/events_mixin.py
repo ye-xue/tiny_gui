@@ -21,9 +21,7 @@ class VirtualTableEventsMixin:
     def _handle_mouse_move(self, event):
         if not hasattr(event, "mouse") or not event.mouse:
             return
-        abs_x, abs_y = self.get_absolute_position()
-        local_y = event.mouse.y - abs_y
-        local_x = event.mouse.x - abs_x
+        local_x, local_y = event.local_x, event.local_y
 
         # 右键菜单悬停高亮
         if self._context_menu is not None:
@@ -118,9 +116,7 @@ class VirtualTableEventsMixin:
         if self._editing_cell is not None and getattr(event, "target", None) is self._editor_component:
             return
 
-        abs_x, abs_y = self.get_absolute_position()
-        local_y = event.mouse.y - abs_y
-        local_x = event.mouse.x - abs_x
+        local_x, local_y = event.local_x, event.local_y
 
         # 右键菜单处理：点击落在菜单内则执行对应 action，否则关闭
         if self._context_menu is not None:
@@ -251,9 +247,7 @@ class VirtualTableEventsMixin:
         """双击进入编辑模式"""
         if not hasattr(event, "mouse") or not event.mouse:
             return
-        abs_x, abs_y = self.get_absolute_position()
-        local_y = event.mouse.y - abs_y
-        local_x = event.mouse.x - abs_x
+        local_x, local_y = event.local_x, event.local_y
 
         if local_y < self._header_height:
             return
@@ -379,9 +373,7 @@ class VirtualTableEventsMixin:
         """右键点击显示上下文菜单"""
         if not hasattr(event, "mouse") or not event.mouse:
             return
-        abs_x, abs_y = self.get_absolute_position()
-        local_y = event.mouse.y - abs_y
-        local_x = event.mouse.x - abs_x
+        local_x, local_y = event.local_x, event.local_y
 
         if local_y < self._header_height:
             return

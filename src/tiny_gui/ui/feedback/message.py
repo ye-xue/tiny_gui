@@ -484,7 +484,7 @@ class Message(_OverlayComponentBase):
             context.draw_rectangle(bg_rect, fill_color=bg_color, radius=border_radius)
 
             for comp in msg["_parts"].values():
-                comp.render(context)
+                comp.paint(context)
 
     def find_component_at(self, x: int, y: int) -> Optional["Component"]:
         """

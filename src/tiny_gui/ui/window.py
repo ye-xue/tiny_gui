@@ -1807,7 +1807,7 @@ class Window(Component):
                         if enable_perf:
                             comp_type = type(child).__name__
                             comp_start = time.perf_counter()
-                        child.render(context)
+                        child.paint(context)
                         if enable_perf:
                             comp_time = (time.perf_counter() - comp_start) * 1000
                             if comp_type not in render_times:

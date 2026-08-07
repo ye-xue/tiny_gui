@@ -272,8 +272,7 @@ class Tag(Component):
 
     def _get_local_pos(self, event) -> Tuple[float, float]:
         if hasattr(event, "mouse") and event.mouse:
-            abs_x, abs_y = self.get_absolute_position()
-            return (event.mouse.x - abs_x, event.mouse.y - abs_y)
+            return (event.local_x, event.local_y)
         return (-1, -1)
 
     def _is_in_close_area(self, local_x: float, local_y: float) -> bool:
@@ -335,9 +334,6 @@ class Tag(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        # 局部坐标模型：translate 到自身相对父级的位置
-        context.save()
-        context.translate(self.offset_x, self.offset_y)
         colors = self._get_colors()
         bg_color = colors["bg"]
         border_color = colors["border"]
@@ -381,9 +377,7 @@ class Tag(Component):
                 g = int(text_color.g + (255 - text_color.g) * (1 - close_alpha))
                 b = int(text_color.b + (255 - text_color.b) * (1 - close_alpha))
                 self._close_icon.color = Color(r, g, b)
-                self._close_icon.render(context)
-
-        context.restore()
+                self._close_icon.paint(context)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()

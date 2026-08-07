@@ -7,6 +7,8 @@ Opacity 静态透明度包装器
     Opacity(opacity=0.4, child=Button(text="已禁用"))
 """
 
+from typing import Optional
+
 from ...platform.rendering import IGraphicsContext
 from ..core import BoxConstraints, Component
 
@@ -66,9 +68,15 @@ class Opacity(Component):
         if not self._child or self.opacity <= 0:
             return
 
-        ctx.save()
-        ctx.translate(self.offset_x, self.offset_y)
         if self.opacity < 1.0:
             ctx.set_opacity(self.opacity)
-        self._child.render(ctx)
-        ctx.restore()
+        self._child.paint(ctx)
+
+    def find_component_at(self, x: float, y: float) -> Optional[Component]:
+        """透明度为 0 的组件不可见也不可命中（与 render 跳过子树一致）。
+
+        命中点相对 Opacity 的局部坐标，随子组件自身尺寸传递。
+        """
+        if not self.visible or self.opacity <= 0:
+            return None
+        return super().find_component_at(x, y)

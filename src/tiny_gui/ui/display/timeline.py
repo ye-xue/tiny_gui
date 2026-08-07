@@ -121,10 +121,6 @@ class Timeline(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
-        context.save()
-        context.translate(self.offset_x, self.offset_y)
-
         dot_r = 6
         left_margin = 20
         # 局部坐标：line_x 即 left_margin，y 起始为 0
@@ -171,8 +167,6 @@ class Timeline(Component):
                 y += DesignTokens.typography.FONT_SIZE_XS + 4
 
             y += 8
-
-        context.restore()
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()

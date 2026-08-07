@@ -160,7 +160,7 @@ class TestForEach:
 
 
 class TestRenderLocalCoordinates:
-    """局部坐标模型回归：控制流组件 render 必须 translate(offset) 到自身位置
+    """局部坐标模型回归：控制流组件 paint 必须 translate(offset) 到自身位置
 
     否则子组件（各自 translate 相对偏移）会丢失控制流组件所在层的位置偏移。
     """
@@ -183,8 +183,8 @@ class TestRenderLocalCoordinates:
         s.offset_y = 40.0
         s.layout(BoxConstraints(0, 500, 0, 500))
         ctx = self._make_ctx()
-        s.render(ctx)
-        assert self._has_translate(ctx, 30.0, 40.0), "Show.render 必须 translate(offset_x, offset_y)"
+        s.paint(ctx)
+        assert self._has_translate(ctx, 30.0, 40.0), "Show.paint 必须 translate(offset_x, offset_y)"
 
     def test_for_each_translates_offset(self):
         f = ForEach(each=["A", "B"], render=lambda item: Text(text=item))
@@ -193,8 +193,8 @@ class TestRenderLocalCoordinates:
         f.offset_y = 40.0
         f.layout(BoxConstraints(0, 500, 0, 500))
         ctx = self._make_ctx()
-        f.render(ctx)
-        assert self._has_translate(ctx, 30.0, 40.0), "ForEach.render 必须 translate(offset_x, offset_y)"
+        f.paint(ctx)
+        assert self._has_translate(ctx, 30.0, 40.0), "ForEach.paint 必须 translate(offset_x, offset_y)"
 
     def test_match_translates_offset(self):
         m = Match(cases=[(True, lambda: Text(text="分支"))])
@@ -203,5 +203,5 @@ class TestRenderLocalCoordinates:
         m.offset_y = 40.0
         m.layout(BoxConstraints(0, 500, 0, 500))
         ctx = self._make_ctx()
-        m.render(ctx)
-        assert self._has_translate(ctx, 30.0, 40.0), "Match.render 必须 translate(offset_x, offset_y)"
+        m.paint(ctx)
+        assert self._has_translate(ctx, 30.0, 40.0), "Match.paint 必须 translate(offset_x, offset_y)"

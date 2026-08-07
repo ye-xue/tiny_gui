@@ -442,8 +442,7 @@ class Chart(Component):
         mouse_data = event.get_data()
         # 鼠标事件坐标为窗口绝对坐标；命中测试与 _cached_* 均为局部坐标
         abs_x, abs_y = self.get_absolute_position()
-        mx = mouse_data.x - abs_x
-        my = mouse_data.y - abs_y
+        mx, my = event.local_x, event.local_y
 
         if self._type in (ChartType.PIE, ChartType.DOUGHNUT):
             self._hit_test_pie(mx, my)
@@ -689,10 +688,6 @@ class Chart(Component):
     # ==================== 渲染入口 ====================
 
     def render(self, context: IGraphicsContext):
-        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
-        context.save()
-        context.translate(self.offset_x, self.offset_y)
-
         self._cached_points.clear()
         self._cached_bars.clear()
         self._cached_pie_slices.clear()
@@ -726,8 +721,6 @@ class Chart(Component):
             self._render_title(context)
         if self._subtitle:
             self._render_subtitle(context)
-
-        context.restore()
 
     # ==================== Tooltip ====================
 

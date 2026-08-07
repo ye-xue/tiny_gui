@@ -423,12 +423,8 @@ class Tooltip(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        if self._child and self._child.visible:
-            # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
-            context.save()
-            context.translate(self.offset_x, self.offset_y)
-            self._child.render(context)
-            context.restore()
+        if self._child:
+            self._child.paint(context)
 
         if self._overlay is None and self._visible_tooltip and self._content:
             self._render_tooltip(context)

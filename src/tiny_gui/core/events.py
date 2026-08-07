@@ -436,27 +436,29 @@ class Event(ABC):
 
     @property
     def local_x(self) -> float:
-        """相对于 current_target 的局部 X 坐标（raw_x - current_target.x）。
+        """相对于 current_target 的局部 X 坐标（raw_x - current_target 的绝对 X）。
 
         在事件捕获/目标/冒泡三阶段中，随 current_target 切换自动反映
         当前组件的局部坐标系，无需 handler 自行减法。current_target 为
         None 时退化为 raw_x（相对窗口根）。
 
-        注意：依赖 current_target.x/y 已是最新绝对坐标。事件分发发生在
-        paint 之后，布局通常已稳定，与 hit_test 的既有约束一致。
+        绝对坐标经 get_absolute_position() 按需刷新，不依赖可能过期的
+        惰性缓存 x/y。
         """
         ct = self._current_target
         if ct is None:
             return self.raw_x
-        return self.raw_x - ct.x
+        abs_x, _ = ct.get_absolute_position()
+        return self.raw_x - abs_x
 
     @property
     def local_y(self) -> float:
-        """相对于 current_target 的局部 Y 坐标（raw_y - current_target.y）。"""
+        """相对于 current_target 的局部 Y 坐标（raw_y - current_target 的绝对 Y）。"""
         ct = self._current_target
         if ct is None:
             return self.raw_y
-        return self.raw_y - ct.y
+        _, abs_y = ct.get_absolute_position()
+        return self.raw_y - abs_y
 
     @property
     def event_phase(self) -> int:

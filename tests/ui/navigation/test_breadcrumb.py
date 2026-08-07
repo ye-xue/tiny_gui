@@ -44,7 +44,7 @@ class TestBreadcrumb:
 
 
 class TestBreadcrumbRenderLocalCoordinates:
-    """局部坐标模型回归：Breadcrumb.render 必须 translate(offset) 到自身位置"""
+    """局部坐标模型回归：Breadcrumb.paint 必须 translate(offset) 到自身位置"""
 
     def test_render_translates_offset(self):
         from unittest.mock import MagicMock
@@ -60,8 +60,8 @@ class TestBreadcrumbRenderLocalCoordinates:
 
         ctx = MagicMock()
         ctx.measure_text = lambda text, font: (len(str(text)) * 7, 12)
-        b.render(ctx)
+        b.paint(ctx)
 
         assert any(
             args == (30.0, 40.0) for args, _ in ctx.translate.call_args_list
-        ), "Breadcrumb.render 必须 translate(offset_x, offset_y)"
+        ), "Breadcrumb.paint 必须 translate(offset_x, offset_y)"

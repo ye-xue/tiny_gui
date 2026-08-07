@@ -240,8 +240,7 @@ class Slider(Component):
         if not self.enabled or not hasattr(event, "mouse") or not event.mouse:
             return
 
-        abs_x, abs_y = self.get_absolute_position()
-        local_x = event.mouse.x - abs_x
+        local_x = event.local_x
 
         new_val = self._value_from_x(local_x)
         new_val = self._clamp_value(new_val)
@@ -263,8 +262,7 @@ class Slider(Component):
         if not hasattr(event, "mouse") or not event.mouse:
             return
 
-        abs_x, abs_y = self.get_absolute_position()
-        local_x = event.mouse.x - abs_x
+        local_x = event.local_x
 
         new_val = self._value_from_x(local_x)
         new_val = self._clamp_value(new_val)
@@ -297,10 +295,6 @@ class Slider(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
-        context.save()
-        context.translate(self.offset_x, self.offset_y)
-
         track_rect = self._get_track_rect()
         thumb_x = self._get_thumb_x()
         # 局部坐标：thumb y 居中
@@ -381,8 +375,6 @@ class Slider(Component):
             val_y = (self.height - self._font_size) / 2
             val_rect = Rect(val_x, val_y, 40, self._font_size)
             context.draw_text(val_text, val_rect, font, text_color)
-
-        context.restore()
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         if not self.enabled and not self._dragging:

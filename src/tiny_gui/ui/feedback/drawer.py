@@ -141,9 +141,7 @@ class Drawer(_OverlayComponentBase):
     def _handle_mouse_down(self, event):
         if not self._visible or not hasattr(event, "mouse") or not event.mouse:
             return
-        abs_x, abs_y = self.get_absolute_position()
-        local_x = event.mouse.x - abs_x
-        local_y = event.mouse.y - abs_y
+        local_x, local_y = event.local_x, event.local_y
 
         if self._direction == DrawerDirection.RIGHT:
             drawer_x = self.width - self._panel_width
@@ -199,10 +197,6 @@ class Drawer(_OverlayComponentBase):
         if not self._visible:
             return
 
-        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
-        context.save()
-        context.translate(self.offset_x, self.offset_y)
-
         if self._show_mask:
             mask_rect = Rect(0, 0, self.width, self.height)
             context.draw_rectangle(mask_rect, fill_color=Color.from_rgba(0, 0, 0, 80))
@@ -244,10 +238,8 @@ class Drawer(_OverlayComponentBase):
 
             context.draw_line(dx, dy + 44, dx + dw, dy + 44, DesignTokens.colors.border_lighter, 1)
 
-        if self._child and self._child.visible:
-            self._child.render(context)
-
-        context.restore()
+        if self._child:
+            self._child.paint(context)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         if not self._visible:

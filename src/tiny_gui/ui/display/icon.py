@@ -244,17 +244,13 @@ class Icon(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        # 局部坐标模型：translate 到自身相对父级的位置
-        context.save()
-        context.translate(self.offset_x, self.offset_y)
         if self._text:
             self._render_text_icon(context, self._color)
         else:
             # 渲染 Svg 子组件
             for child in self._children:
                 if isinstance(child, Svg):
-                    child.render(context)
-        context.restore()
+                    child.paint(context)
 
     def _render_text_icon(self, context: IGraphicsContext, color: Color):
         font_size = int(self._icon_size)

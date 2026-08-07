@@ -7,6 +7,8 @@ ClipRect 静态裁剪包装器
     ClipRect(child=long_scrollable_content)
 """
 
+from typing import Optional
+
 from ...platform.rendering import IGraphicsContext
 from ..core import BoxConstraints, Component
 
@@ -55,10 +57,20 @@ class ClipRect(Component):
         if not self._child:
             return
 
-        ctx.save()
-        ctx.translate(self.offset_x, self.offset_y)
         ctx.save_clip()
         ctx.clip_rect(0, 0, self.width, self.height)
-        self._child.render(ctx)
+        self._child.paint(ctx)
         ctx.restore_clip()
-        ctx.restore()
+
+    def find_component_at(self, x: float, y: float) -> Optional[Component]:
+        """命中限制在裁剪矩形内（自身局部 (0,0,w,h)），裁剪区外不命中。
+
+        与 render 的 clip_rect 语义一致：被裁剪掉的渲染内容同样不可命中。
+        """
+        if not self.visible or not self.contains_point(x, y):
+            return None
+        if not self._child:
+            return self
+        child = self._child
+        result = child.find_component_at(x - child.offset_x, y - child.offset_y)
+        return result or self

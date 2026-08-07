@@ -120,8 +120,7 @@ class Tree(Component):
     def _handle_mouse_move(self, event):
         if not hasattr(event, "mouse") or not event.mouse:
             return
-        abs_x, abs_y = self.get_absolute_position()
-        local_y = event.mouse.y - abs_y
+        local_y = event.local_y
         visible = self._flatten_visible_nodes()
         idx = int((local_y + self.scroll_offset) / self._row_height)
         found = None
@@ -143,9 +142,7 @@ class Tree(Component):
     def _handle_mouse_down(self, event):
         if not hasattr(event, "mouse") or not event.mouse:
             return
-        abs_x, abs_y = self.get_absolute_position()
-        local_x = event.mouse.x - abs_x
-        local_y = event.mouse.y - abs_y
+        local_x, local_y = event.local_x, event.local_y
         visible = self._flatten_visible_nodes()
         idx = int((local_y + self.scroll_offset) / self._row_height)
         if 0 <= idx < len(visible):
@@ -220,10 +217,6 @@ class Tree(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
-        context.save()
-        context.translate(self.offset_x, self.offset_y)
-
         visible = self._flatten_visible_nodes()
         font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=400)
 
@@ -268,7 +261,7 @@ class Tree(Component):
                 icon.layout(BoxConstraints.tight(arrow_s, arrow_s))
                 icon.set_bounds_internal(arrow_x, arrow_y, arrow_s, arrow_s)
                 icon.update_absolute_position()
-                icon.render(context)
+                icon.paint(context)
                 text_x = indent_x + 20
             else:
                 text_x = indent_x + 20
@@ -284,9 +277,7 @@ class Tree(Component):
         context.restore_clip()
 
         if self.scrollbar and self.scrollbar.visible:
-            self.scrollbar.render(context)
-
-        context.restore()
+            self.scrollbar.paint(context)
 
     def find_component_at(self, x: float, y: float):
         if not self.visible or not self.contains_point(x, y):

@@ -10,6 +10,9 @@ Transform 静态变换包装器
     Transform(scale_x=1.5, scale_y=1.5, child=image)
 """
 
+import math
+from typing import Optional
+
 from ...platform.rendering import IGraphicsContext
 from ..core import BoxConstraints, Component
 
@@ -80,10 +83,6 @@ class Transform(Component):
         if not self._child:
             return
 
-        ctx.save()
-        # 局部坐标模型：先把原点移到自身相对父级的位置，后续 pivot 用局部坐标。
-        ctx.translate(self.offset_x, self.offset_y)
-
         # 变换枢轴为组件局部中心 (w/2, h/2)，不依赖绝对窗口坐标。
         w, h = self.width, self.height
         cx = w / 2
@@ -101,5 +100,54 @@ class Transform(Component):
             ctx.scale(self.scale_x, self.scale_y)
             ctx.translate(-cx, -cy)
 
-        self._child.render(ctx)
-        ctx.restore()
+        self._child.paint(ctx)
+
+    def find_component_at(self, x: float, y: float) -> Optional[Component]:
+        """命中测试考虑渲染变换：把命中点逆变换到子组件局部坐标再递归。
+
+        render 的变换序列为 p' = S(R(T(p)))（平移 → 旋转 → 缩放），
+        此处做镜像逆变换 p = T⁻¹(R⁻¹(S⁻¹(p'))) 后再判定子组件，
+        保证视觉位置与可点击区域一致。
+
+        Args:
+            x: 相对 Transform 的局部 X 坐标
+            y: 相对 Transform 的局部 Y 坐标
+
+        Returns:
+            命中的子组件；未命中子组件但落在 Transform 范围内时返回自身
+        """
+        if not self.visible or not self.contains_point(x, y):
+            return None
+        if not self._child:
+            return self
+
+        w, h = self.width, self.height
+        cx, cy = w / 2, h / 2
+
+        px, py = x, y
+
+        # 1. 逆缩放（围绕局部中心缩放 1/sx, 1/sy）
+        sx, sy = self.scale_x, self.scale_y
+        if sx == 0 or sy == 0:
+            # 缩放到零：子组件在视觉上不可见，仅 Transform 自身可被命中
+            return self
+        if sx != 1.0 or sy != 1.0:
+            px = cx + (px - cx) / sx
+            py = cy + (py - cy) / sy
+
+        # 2. 逆旋转（围绕局部中心旋转 -rotation）
+        if self.rotation != 0:
+            rad = math.radians(-self.rotation)
+            cos_r = math.cos(rad)
+            sin_r = math.sin(rad)
+            dxp, dyp = px - cx, py - cy
+            px = cx + dxp * cos_r - dyp * sin_r
+            py = cy + dxp * sin_r + dyp * cos_r
+
+        # 3. 逆平移
+        px -= self.dx
+        py -= self.dy
+
+        child = self._child
+        result = child.find_component_at(px - child.offset_x, py - child.offset_y)
+        return result or self

@@ -116,9 +116,7 @@ class Steps(Component):
     def _handle_mouse_move(self, event):
         if not hasattr(event, "mouse") or not event.mouse:
             return
-        abs_x, abs_y = self.get_absolute_position()
-        local_x = event.mouse.x - abs_x
-        local_y = event.mouse.y - abs_y
+        local_x, local_y = event.local_x, event.local_y
         step_w = self.width / max(len(self._items), 1) if self._direction == StepsDirection.HORIZONTAL else self.width
         step_h = 80 if self._direction == StepsDirection.VERTICAL else self.height
         found = -1
@@ -144,9 +142,7 @@ class Steps(Component):
     def _handle_mouse_down(self, event):
         if not hasattr(event, "mouse") or not event.mouse:
             return
-        abs_x, abs_y = self.get_absolute_position()
-        local_x = event.mouse.x - abs_x
-        local_y = event.mouse.y - abs_y
+        local_x, local_y = event.local_x, event.local_y
         if self._direction == StepsDirection.HORIZONTAL:
             step_w = self.width / max(len(self._items), 1)
             idx = int(local_x / step_w)
@@ -195,14 +191,10 @@ class Steps(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
-        context.save()
-        context.translate(self.offset_x, self.offset_y)
         if self._direction == StepsDirection.HORIZONTAL:
             self._render_horizontal(context)
         else:
             self._render_vertical(context)
-        context.restore()
 
     def _render_horizontal(self, context: IGraphicsContext):
         n = len(self._items)

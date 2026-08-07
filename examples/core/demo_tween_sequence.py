@@ -286,9 +286,7 @@ class NewImplicitDemo(Column):
         return self._intrinsic_size
 
     def render(self, ctx, bg_rect=None):
-        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
-        ctx.save()
-        ctx.translate(self.offset_x, self.offset_y)
+        # 局部坐标模型：paint() 框架层已 translate 到自身位置，render 只绘制局部坐标
         font = Font("Segoe UI", 9)
         # 标签
         ctx.draw_text(
@@ -312,8 +310,7 @@ class NewImplicitDemo(Column):
 
         for child in self._children:
             if child.visible:
-                child.render(ctx)
-        ctx.restore()
+                child.paint(ctx)
 
 
 # ═══════════════════════════════════════════════════════════

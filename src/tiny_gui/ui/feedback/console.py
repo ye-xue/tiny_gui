@@ -728,10 +728,6 @@ class Console(Component):
             flat_offset += len(line.display_text) + 1
 
     def render(self, context: IGraphicsContext):
-        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
-        context.save()
-        context.translate(self.offset_x, self.offset_y)
-
         self._renderer_cache = context
 
         viewport_w = self.width
@@ -772,9 +768,7 @@ class Console(Component):
         context.restore_clip()
 
         if self.scrollbar and self.scrollbar.visible:
-            self.scrollbar.render(context)
-
-        context.restore()
+            self.scrollbar.paint(context)
 
     def _render_selection(self, context: IGraphicsContext):
         flat_text = self._get_flat_text()

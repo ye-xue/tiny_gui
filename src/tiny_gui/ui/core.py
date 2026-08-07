@@ -733,8 +733,27 @@ class Component:
         pass
 
     def render(self, context: IGraphicsContext):
-        """渲染组件 - 子类实现"""
+        """渲染组件 - 子类实现
+
+        局部坐标模型：render 在组件自身坐标系（左上角为原点）内绘制，
+        框架会在调用前通过 paint() 完成 translate(offset_x, offset_y) 定位，
+        组件内不得再做坐标平移（效果组件叠加的变换除外）。
+        """
         pass
+
+    def paint(self, context: IGraphicsContext):
+        """框架级绘制入口：负责组件定位，render 只绘制局部坐标。
+
+        渲染的唯一入口：save → translate(offset_x, offset_y) → render → restore。
+        Window 与所有容器通过 child.paint() 递归绘制；可见性检查统一收敛于此。
+        效果组件如需叠加变换，在 render 内完成即可（paint 的 restore 会兜底清除）。
+        """
+        if not self.visible:
+            return
+        context.save()
+        context.translate(self.offset_x, self.offset_y)
+        self.render(context)
+        context.restore()
 
     # ==================== 生命周期方法 ====================
 
