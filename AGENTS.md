@@ -2014,7 +2014,7 @@ def render(self, context):
 - 控制流组件：Match, Show, ForEach
 - 导航组件：Tabs, Menu, Breadcrumb, Pagination, Steps
 - 动画组件：AnimatedOpacity, AnimatedPositioned, AnimatedScale, AnimatedContainer, FadeTransition, ScaleTransition, SlideTransition
-- 效果组件（包装器）：Opacity, Transform, ClipRect, Visible, Disabled
+- 效果组件（包装器）：Opacity, Transform, ClipRect, ClipPath, Shadow, Border, Background, Visible, Disabled
 - 其他组件：Shortcuts, Actions, MediaQuery, RouterView
 
 ---

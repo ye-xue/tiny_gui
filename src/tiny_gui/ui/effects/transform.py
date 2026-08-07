@@ -43,12 +43,19 @@ class Transform(Component):
         """
         Args:
             child: 子组件
-            dx: X 轴偏移量
-            dy: Y 轴偏移量
-            rotation: 旋转角度（度）
-            scale_x: X 轴缩放比例
-            scale_y: Y 轴缩放比例
+            dx: X 轴偏移量（支持 Signal/Computed getter）
+            dy: Y 轴偏移量（支持 Signal/Computed getter）
+            rotation: 旋转角度（度，支持 Signal/Computed getter）
+            scale_x: X 轴缩放比例（支持 Signal/Computed getter）
+            scale_y: Y 轴缩放比例（支持 Signal/Computed getter）
         """
+        # property setter 依赖的前置字段
+        self._dx = 0.0
+        self._dy = 0.0
+        self._rotation = 0.0
+        self._scale_x = 1.0
+        self._scale_y = 1.0
+
         super().__init__(**kwargs)
         self.dx = dx
         self.dy = dy
@@ -59,6 +66,61 @@ class Transform(Component):
         if self._child:
             self._child.parent = self
             self._children.append(self._child)
+
+    @property
+    def dx(self) -> float:
+        return self._dx
+
+    @dx.setter
+    def dx(self, value: float):
+        if self._dx == value:
+            return
+        self._dx = value
+        self.request_repaint()
+
+    @property
+    def dy(self) -> float:
+        return self._dy
+
+    @dy.setter
+    def dy(self, value: float):
+        if self._dy == value:
+            return
+        self._dy = value
+        self.request_repaint()
+
+    @property
+    def rotation(self) -> float:
+        return self._rotation
+
+    @rotation.setter
+    def rotation(self, value: float):
+        if self._rotation == value:
+            return
+        self._rotation = value
+        self.request_repaint()
+
+    @property
+    def scale_x(self) -> float:
+        return self._scale_x
+
+    @scale_x.setter
+    def scale_x(self, value: float):
+        if self._scale_x == value:
+            return
+        self._scale_x = value
+        self.request_repaint()
+
+    @property
+    def scale_y(self) -> float:
+        return self._scale_y
+
+    @scale_y.setter
+    def scale_y(self, value: float):
+        if self._scale_y == value:
+            return
+        self._scale_y = value
+        self.request_repaint()
 
     def get_preferred_size(self):
         if self._child:
