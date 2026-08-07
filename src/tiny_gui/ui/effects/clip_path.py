@@ -39,21 +39,35 @@ class ClipPath(_SingleChildEffectBase):
             builder: 路径构建回调，签名 (ctx, path)，在渲染时构建裁剪路径
             child: 子组件
         """
+        # property setter 依赖的前置字段
+        self._builder = None
+
         super().__init__(child=child, **kwargs)
-        self._builder = builder
+        self.builder = builder
+
+    @property
+    def builder(self) -> Optional[Callable]:
+        return self._builder
+
+    @builder.setter
+    def builder(self, value: Optional[Callable]):
+        if self._builder == value:
+            return
+        self._builder = value
+        self.request_repaint()
 
     def render(self, ctx: IGraphicsContext):
         if not self._child:
             return
 
-        if not self._builder:
+        if not self.builder:
             # 未提供 builder 时退化为普通容器，子组件照常渲染（无裁剪）
             self._child.paint(ctx)
             return
 
         path = ctx.create_path()
         try:
-            self._builder(ctx, path)
+            self.builder(ctx, path)
             ctx.save_clip()
             ctx.clip_path(path)
             self._child.paint(ctx)

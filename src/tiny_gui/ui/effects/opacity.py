@@ -29,7 +29,10 @@ class Opacity(Component):
 
     @opacity.setter
     def opacity(self, value):
-        self._opacity = max(0.0, min(1.0, value))
+        clamped = max(0.0, min(1.0, value))
+        if self._opacity == clamped:
+            return
+        self._opacity = clamped
         self.request_repaint()
 
     def __init__(self, opacity: float = 1.0, child: Component = None, **kwargs):
@@ -38,6 +41,9 @@ class Opacity(Component):
             opacity: 透明度值（0.0 ~ 1.0）
             child: 子组件
         """
+        # property setter 依赖的前置字段
+        self._opacity = 1.0
+
         super().__init__(**kwargs)
         self.opacity = opacity
         self._child = child
