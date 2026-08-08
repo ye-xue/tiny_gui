@@ -7,15 +7,13 @@ from typing import List, Optional, Tuple
 
 from ...core import Color, Font, Rect
 from ...core.logger import logger
-from ...platform.window import CursorType
-from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
-from ..core import BoxConstraints, Component
+from ..core import BoxConstraints, Component, _PressableMixin
 from .svg import Svg
 
 
-class Icon(Component):
+class Icon(_PressableMixin, Component):
     """
     图标组件
 
@@ -62,8 +60,8 @@ class Icon(Component):
 
         super().__init__(**kwargs)
 
-        # 纯内部状态（无 property）
-        self._pressed = False
+        # 注册悬停/按下交互（点击行为由 CLICK 事件 / on_click 处理）
+        self._setup_pressable()
 
         # property 参数走 setter
         self.text = text
@@ -77,12 +75,6 @@ class Icon(Component):
         else:
             self._svg_widget = None
 
-        if self.on_click:
-            self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
-            self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
-            self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
-            self.on(EventType.MOUSE_UP, self._handle_mouse_up)
-
     # ==================== 内部辅助 ====================
 
     def _get_svg_widget(self) -> Optional[Svg]:
@@ -93,32 +85,6 @@ class Icon(Component):
             if isinstance(child, Svg):
                 return child
         return None
-
-    # ==================== 事件处理 ====================
-
-    def _handle_mouse_enter(self, event):
-        self.set_cursor(CursorType.HAND)
-        self.request_repaint()
-
-    def _handle_mouse_leave(self, event):
-        self._pressed = False
-        self.set_cursor(CursorType.ARROW)
-        self.request_repaint()
-
-    def _handle_mouse_down(self, event):
-        if hasattr(event, "mouse") and event.mouse:
-            if self.hit_test(event.mouse.x, event.mouse.y):
-                self._pressed = True
-                self.request_repaint()
-
-    def _handle_mouse_up(self, event):
-        if hasattr(event, "mouse") and event.mouse:
-            if self.hit_test(event.mouse.x, event.mouse.y) and self._pressed:
-                self._pressed = False
-                self.request_repaint()
-            elif self._pressed:
-                self._pressed = False
-                self.request_repaint()
 
     # ==================== 属性 ====================
 

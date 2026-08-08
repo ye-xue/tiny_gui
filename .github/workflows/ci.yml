@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.11", "3.12"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        run: uv sync --group dev
+
+      - name: Lint (ruff)
+        run: uv run ruff check src
+
+      - name: Tests
+        # Windows 平台测试（tests/platform）在非 Windows 上自动跳过（skipif 门控）；
+        # headless 后端（阶段0.1）使核心/UI 测试在无 Direct2D 环境可运行。
+        run: uv run pytest -q
+
+      # 注：mypy 存量错误过多（2800+），暂未纳入 CI；待后续分批修复后启用。
+      # - name: Type check (mypy)
+      #   run: uv run mypy src

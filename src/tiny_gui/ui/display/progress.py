@@ -260,10 +260,7 @@ class Progress(Component):
             return (w, h)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        pref_w, pref_h = self.get_preferred_size()
-        self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
-        self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
-        return (self.width, self.height)
+        return self._apply_preferred_size(constraints)
 
     def render(self, context: IGraphicsContext):
         if self._circle:

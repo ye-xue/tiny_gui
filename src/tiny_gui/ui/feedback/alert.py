@@ -8,14 +8,14 @@ from typing import Callable, Optional, Tuple, Union
 from ...core import Color
 from ...theme import DesignTokens
 from ...theme.tokens import ColorTokens
-from ..core import BoxConstraints, Component
+from ..core import BoxConstraints, Component, _RootDelegateHitTestMixin
 from ..display import Text
 from ..display.icons import CheckCircle, Close, CloseCircle, ExclamationCircle, InfoCircle
 from ..enums import ComponentType
 from ..layouts import Column, Container, Expanded, Row, SizedBox
 
 
-class Alert(Component):
+class Alert(_RootDelegateHitTestMixin, Component):
     """
     警告横幅组件
 
@@ -294,15 +294,6 @@ class Alert(Component):
         if not self._root:
             return
         self._root.paint(context)
-
-    def find_component_at(self, x, y):
-        if not self._root:
-            return None
-        return self._root.find_component_at(x, y)
-
-    def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
-        abs_x, abs_y = self.get_absolute_position()
-        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height
 
     @property
     def is_mounted(self) -> bool:

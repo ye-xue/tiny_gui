@@ -7,9 +7,11 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Callable, Dict, Optional, Sequence, Tuple, Union
 
+from ..core.binding import bind
 from ..core.current_window import get_current_window
 from ..core.events import Event, EventType
 from ..core.logger import logger
+from ..core.reactive import is_reactive
 from ..platform.rendering import IGraphicsContext
 from ..platform.window import CursorType
 
@@ -234,14 +236,10 @@ def _wrap_property_setter(cls, prop_name, prop_obj):
         return
 
     def wrapped_setter(self, value):
-        from ..core.reactive import is_reactive
-
         if is_reactive(value):
             # 清理旧绑定（如果存在）
             if (old := self._reactive_bindings.pop(prop_name, None)) is not None:
                 old.cleanup()
-
-            from ..core.binding import bind
 
             cleanup = bind(self, **{prop_name: value})
             self._reactive_bindings[prop_name] = ReactiveBinding(cleanup=cleanup, getter=value)
@@ -257,6 +255,91 @@ def _wrap_property_setter(cls, prop_name, prop_obj):
 
     new_prop = property(prop_obj.fget, wrapped_setter, prop_obj.fdel, prop_obj.__doc__)
     setattr(cls, prop_name, new_prop)
+
+
+class _RootDelegateHitTestMixin:
+    """包装根组件（``_root``）的命中委托 mixin。
+
+    Alert / Card 等"全部内容包装在 ``_root`` 子组件中"的组件共用：
+    - ``find_component_at`` 直接委托 ``_root``（无 ``_root`` 时不可命中）
+    - ``hit_test`` 基于绝对坐标矩形判定
+
+    要求宿主类提供 ``_root`` 属性。
+    """
+
+    def find_component_at(self, x, y):
+        if not self._root:
+            return None
+        return self._root.find_component_at(x, y)
+
+    def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
+        abs_x, abs_y = self.get_absolute_position()
+        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height
+
+
+class _PressableMixin:
+    """可点击组件交互 mixin（统一悬停/按下状态与光标反馈）。
+
+    标准语义（对齐 Web/Flutter 惯例，消除各组件间的手写漂移）：
+    - MOUSE_ENTER：enabled → ``_hovered=True`` + HAND 光标；disabled → NO 光标
+    - MOUSE_LEAVE：重置 ``_hovered``/``_pressed`` + ARROW 光标
+    - MOUSE_DOWN：命中（hit_test）且 enabled → ``_pressed=True``
+    - MOUSE_UP：命中且 enabled 且 ``_pressed`` → 调用 ``_on_press_activated()``；随后重置 ``_pressed``
+
+    宿主类需在 ``__init__`` 中调用 ``_setup_pressable()``（注册事件 + 初始化状态），
+    并通过覆写 ``_on_press_activated()`` 实现点击行为。
+    """
+
+    def _setup_pressable(self, clear_focus_on_activate: bool = False):
+        """注册按压交互事件并初始化状态（在 ``__init__`` 中调用）。
+
+        Args:
+            clear_focus_on_activate: 点击激活时是否清除窗口焦点（如 Button）
+        """
+        self._clear_focus_on_activate = clear_focus_on_activate
+        self._hovered = False
+        self._pressed = False
+        self.on(EventType.MOUSE_ENTER, self._handle_press_enter)
+        self.on(EventType.MOUSE_LEAVE, self._handle_press_leave)
+        self.on(EventType.MOUSE_DOWN, self._handle_press_down)
+        self.on(EventType.MOUSE_UP, self._handle_press_up)
+
+    def _handle_press_enter(self, event):
+        if self.enabled:
+            self._hovered = True
+            self.set_cursor(CursorType.HAND)
+            self.request_repaint()
+        else:
+            self.set_cursor(CursorType.NO)
+
+    def _handle_press_leave(self, event):
+        self._hovered = False
+        self._pressed = False
+        self.set_cursor(CursorType.ARROW)
+        self.request_repaint()
+
+    def _handle_press_down(self, event):
+        if not self.enabled or not hasattr(event, "mouse") or not event.mouse:
+            return
+        if self.hit_test(event.mouse.x, event.mouse.y):
+            self._pressed = True
+            self.request_repaint()
+
+    def _handle_press_up(self, event):
+        if not hasattr(event, "mouse") or not event.mouse:
+            return
+        if self.hit_test(event.mouse.x, event.mouse.y) and self.enabled and self._pressed:
+            if self._clear_focus_on_activate:
+                window = self.get_root_window()
+                if window is not None:
+                    window.focus_manager.clear_focus()
+            self._on_press_activated()
+        self._pressed = False
+        self.request_repaint()
+
+    def _on_press_activated(self):
+        """点击激活钩子：子类覆写实现具体行为（默认空实现）。"""
+        pass
 
 
 class Component:
@@ -556,7 +639,7 @@ class Component:
         Window 作为根节点会重写此属性返回自身持有的 renderer。
         """
         if (window := self.get_root_window()) is not None:
-            return window._renderer
+            return window.renderer
         return None
 
     @contextmanager
@@ -655,6 +738,31 @@ class Component:
         default_width = 100.0
         default_height = 30.0
         self.width, self.height = constraints.constrain(default_width, default_height)
+        return (self.width, self.height)
+
+    def _apply_preferred_size(self, constraints: BoxConstraints, round_result: bool = False) -> Tuple[float, float]:
+        """叶子组件通用布局样板：在约束范围内钳制首选尺寸并返回。
+
+        等价于：::
+
+            pref_w, pref_h = self.get_preferred_size()
+            self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
+            self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
+            return (self.width, self.height)
+
+        Args:
+            constraints: 父级传递的约束
+            round_result: 是否将结果截断为 int（部分组件保持整数尺寸）
+
+        Returns:
+            (width, height) - 钳制后的实际尺寸
+        """
+        pref_w, pref_h = self.get_preferred_size()
+        w = max(constraints.min_width, min(pref_w, constraints.max_width))
+        h = max(constraints.min_height, min(pref_h, constraints.max_height))
+        if round_result:
+            w, h = int(w), int(h)
+        self.width, self.height = w, h
         return (self.width, self.height)
 
     def set_bounds_internal(self, offset_x: float, offset_y: float, width: float, height: float):

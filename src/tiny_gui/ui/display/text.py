@@ -5,10 +5,15 @@ Text 组件
 from typing import Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
-from ...core.logger import logger
 from ...core.events import EventType
+from ...core.logger import logger
+from ...core.text_utils import (
+    estimate_text_width,
+    get_cluster_boundaries,
+    select_word_range,
+    snap_to_cluster_boundary,
+)
 from ...platform.rendering import IGraphicsContext
-from ...core.text_utils import get_cluster_boundaries, snap_to_cluster_boundary
 from ...theme import DesignTokens
 from ..core import BoxConstraints, Component
 from ..enums import ComponentType
@@ -103,15 +108,9 @@ class Text(Component):
         """获取实际生效的颜色：自定义颜色优先，否则根据 type 从主题获取"""
         if self._color is not None:
             return self._color
-        color_map = {
-            ComponentType.DEFAULT: DesignTokens.colors.text_regular,
-            ComponentType.PRIMARY: DesignTokens.colors.primary,
-            ComponentType.SUCCESS: DesignTokens.colors.success,
-            ComponentType.WARNING: DesignTokens.colors.warning,
-            ComponentType.DANGER: DesignTokens.colors.danger,
-            ComponentType.INFO: DesignTokens.colors.info,
-        }
-        return color_map.get(self.type, DesignTokens.colors.text_regular)
+        if self.type == ComponentType.DEFAULT:
+            return DesignTokens.colors.text_regular
+        return DesignTokens.colors.get_type_color(self.type.value)
 
     def __init__(
         self,
@@ -210,62 +209,64 @@ class Text(Component):
         padding_y = 0
 
         # 尝试获取根窗口的渲染器进行精确测量
-        window = self.get_root_window()
-        if window and hasattr(window, "renderer") and window.hwnd:
-            try:
-                # 计算最大可用宽度（考虑 padding）
-                max_content_width = (
-                    constraints.max_width - padding_x * 2 if constraints.max_width != float("inf") else float("inf")
-                )
-
-                # 如果需要换行且有宽度限制，进行分行处理
-                if self.wrap and max_content_width != float("inf"):
-                    # 使用渲染器的 measure_text 进行分行
-                    self._lines = self._wrap_text_with_renderer(window.renderer, text_str, max_content_width)
-                    self._update_line_prefix_sums()
-
-                    # 测量每一行的宽度，取最大值
-                    max_line_width = 0
-                    for line in self._lines:
-                        if line:
-                            line_width, line_height = window.renderer.measure_text(line, self._get_font())
-                            max_line_width = max(max_line_width, line_width)
-
-                    measured_width = max_line_width + padding_x * 2
-                    # 计算总高度：所有行的高度之和
-                    measured_height = (
-                        sum(
-                            window.renderer.measure_text(line, self._get_font())[1] if line else self._font_size + 8
-                            for line in self._lines
-                        )
-                        + padding_y * 2
+        with self.measure_context() as renderer:
+            if renderer:
+                try:
+                    # 计算最大可用宽度（考虑 padding）
+                    max_content_width = (
+                        constraints.max_width - padding_x * 2
+                        if constraints.max_width != float("inf")
+                        else float("inf")
                     )
-                else:
+
+                    # 如果需要换行且有宽度限制，进行分行处理
+                    if self.wrap and max_content_width != float("inf"):
+                        # 使用渲染器的 measure_text 进行分行
+                        self._lines = self._wrap_text_with_renderer(renderer, text_str, max_content_width)
+                        self._update_line_prefix_sums()
+
+                        # 测量每一行的宽度，取最大值
+                        max_line_width = 0
+                        for line in self._lines:
+                            if line:
+                                line_width, line_height = renderer.measure_text(line, self._get_font())
+                                max_line_width = max(max_line_width, line_width)
+
+                        measured_width = max_line_width + padding_x * 2
+                        # 计算总高度：所有行的高度之和
+                        measured_height = (
+                            sum(
+                                renderer.measure_text(line, self._get_font())[1] if line else self._font_size + 8
+                                for line in self._lines
+                            )
+                            + padding_y * 2
+                        )
+                    else:
+                        self._lines = text_str.split("\n")
+                        self._update_line_prefix_sums()
+                        max_line_width = 0
+                        total_height = 0
+                        for line in self._lines:
+                            if line:
+                                lw, lh = renderer.measure_text(line, self._get_font())
+                                max_line_width = max(max_line_width, lw)
+                                total_height += lh
+                            else:
+                                total_height += self._font_size + 8
+                        measured_width = max_line_width + padding_x * 2
+                        measured_height = total_height + padding_y * 2
+
+                except Exception as e:
+                    # 如果测量失败，使用估算值作为回退
+                    logger.warning("Text 文本测量失败，回退到估算值: %s", e, exc_info=True)
+                    measured_width, measured_height = self._get_estimated_size()
                     self._lines = text_str.split("\n")
                     self._update_line_prefix_sums()
-                    max_line_width = 0
-                    total_height = 0
-                    for line in self._lines:
-                        if line:
-                            lw, lh = window.renderer.measure_text(line, self._get_font())
-                            max_line_width = max(max_line_width, lw)
-                            total_height += lh
-                        else:
-                            total_height += self._font_size + 8
-                    measured_width = max_line_width + padding_x * 2
-                    measured_height = total_height + padding_y * 2
-
-            except Exception as e:
-                # 如果测量失败，使用估算值作为回退
-                logger.warning("Text 文本测量失败，回退到估算值: %s", e, exc_info=True)
+            else:
+                # 没有窗口或渲染器，使用估算值
                 measured_width, measured_height = self._get_estimated_size()
                 self._lines = text_str.split("\n")
                 self._update_line_prefix_sums()
-        else:
-            # 没有窗口或渲染器，使用估算值
-            measured_width, measured_height = self._get_estimated_size()
-            self._lines = text_str.split("\n")
-            self._update_line_prefix_sums()
 
         # 根据约束调整尺寸
         final_width = (
@@ -297,9 +298,7 @@ class Text(Component):
         """
         text_str = str(self.text)
 
-        chinese_chars = sum(1 for c in text_str if "\u4e00" <= c <= "\u9fff")
-        other_chars = len(text_str) - chinese_chars
-        estimated_width = chinese_chars * self._font_size + other_chars * (self._font_size * 0.6)
+        estimated_width = estimate_text_width(text_str, self._font_size)
         width = max(self._font_size, estimated_width)
         height = self._font_size + 6
 
@@ -407,9 +406,7 @@ class Text(Component):
 
         text_str = str(self.text)
 
-        chinese_chars = sum(1 for c in text_str if "\u4e00" <= c <= "\u9fff")
-        other_chars = len(text_str) - chinese_chars
-        estimated_width = chinese_chars * self._font_size + other_chars * (self._font_size * 0.6)
+        estimated_width = estimate_text_width(text_str, self._font_size)
         width = max(self._font_size, estimated_width)
         height = self._font_size + 6
         return (float(width), float(height))
@@ -840,15 +837,8 @@ class Text(Component):
             self.request_repaint()
             return
 
-        # 向左查找单词边界（以空格、标点为分隔）
-        start = pos_in_line
-        while start > 0 and not line_text[start - 1].isspace() and line_text[start - 1] not in ".,;:!?()[]{}":
-            start -= 1
-
-        # 向右查找单词边界
-        end = pos_in_line
-        while end < len(line_text) and not line_text[end].isspace() and line_text[end] not in ".,;:!?()[]{}":
-            end += 1
+        # 在该行内查找单词边界（空白 + 标点，与 text_utils.select_word_range 一致）
+        start, end = select_word_range(line_text, pos_in_line)
 
         # 设置选择范围（转换为全局索引，并对齐到簇边界）
         boundaries = get_cluster_boundaries(text_str)

@@ -6,15 +6,14 @@ Checkbox 复选框组件
 from typing import Callable, Tuple, Union
 
 from ...core import Color, Font, Rect
-from ...platform.window import CursorType
-from ...core.events import EventType
+from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
-from ..core import BoxConstraints, Component
+from ..core import BoxConstraints, Component, _PressableMixin
 from ..enums import CheckState
 
 
-class Checkbox(Component):
+class Checkbox(_PressableMixin, Component):
     """
     复选框组件
 
@@ -98,9 +97,8 @@ class Checkbox(Component):
         """
         super().__init__(**kwargs)
 
-        # 纯内部状态（无 property）
-        self._hovered = False
-        self._pressed = False
+        # 注册悬停/按下交互（点击激活 → _toggle）
+        self._setup_pressable()
         self._on_change = on_change
 
         # property 参数走 setter
@@ -114,10 +112,9 @@ class Checkbox(Component):
         self.box_size = box_size
         self.font_size = font_size
 
-        self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
-        self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
-        self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
-        self.on(EventType.MOUSE_UP, self._handle_mouse_up)
+    def _on_press_activated(self):
+        """点击激活：切换选中状态并触发回调。"""
+        self._toggle()
 
     @property
     def font_size(self) -> int:
@@ -146,31 +143,6 @@ class Checkbox(Component):
         self._box_size = value
         self.request_layout()
 
-    def _handle_mouse_enter(self, event):
-        if self.enabled:
-            self._hovered = True
-            self.set_cursor(CursorType.HAND)
-            self.request_repaint()
-        else:
-            self.set_cursor(CursorType.NO)
-
-    def _handle_mouse_leave(self, event):
-        self._hovered = False
-        self._pressed = False
-        self.set_cursor(CursorType.ARROW)
-        self.request_repaint()
-
-    def _handle_mouse_down(self, event):
-        if self.enabled:
-            self._pressed = True
-            self.request_repaint()
-
-    def _handle_mouse_up(self, event):
-        if self.enabled and self._pressed:
-            self._pressed = False
-            self._toggle()
-            self.request_repaint()
-
     def _toggle(self):
         if self._check_state == CheckState.UNCHECKED:
             self._check_state = CheckState.CHECKED
@@ -188,19 +160,13 @@ class Checkbox(Component):
 
         w = box
         if self._label:
-            char_count = len(self._label)
-            chinese_chars = sum(1 for c in self._label if "\u4e00" <= c <= "\u9fff")
-            other_chars = char_count - chinese_chars
-            label_width = chinese_chars * self._font_size + other_chars * (self._font_size * 0.6) + 8
+            label_width = estimate_text_width(self._label, self._font_size) + 8
             w += DesignTokens.spacing.SPACING_2 + label_width
 
         return (w, h)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        pref_w, pref_h = self.get_preferred_size()
-        self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
-        self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
-        return (self.width, self.height)
+        return self._apply_preferred_size(constraints)
 
     def render(self, context: IGraphicsContext):
         box = self._box_size

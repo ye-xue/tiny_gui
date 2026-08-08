@@ -6,9 +6,9 @@ Menu 菜单组件
 from typing import Callable, List, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
-from ...platform.window import CursorType
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
+from ...platform.window import CursorType
 from ...theme import DesignTokens
 from ..core import BoxConstraints, Component
 from ..display.icons import Down, Right
@@ -485,10 +485,7 @@ class Menu(Component):
             return (240, self._get_total_height())
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        pref_w, pref_h = self.get_preferred_size()
-        self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
-        self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
-        return (self.width, self.height)
+        return self._apply_preferred_size(constraints)
 
     def render(self, context: IGraphicsContext):
         if self._mode == MenuMode.HORIZONTAL:

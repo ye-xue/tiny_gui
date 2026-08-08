@@ -20,8 +20,8 @@ import sys
 from ctypes import (
     CFUNCTYPE,
     POINTER,
-    Structure,
     WINFUNCTYPE,
+    Structure,
     addressof,
     byref,
     c_int,
@@ -64,7 +64,6 @@ from ...core.events import (
 )
 from ...core.logger import logger
 from ..window import CursorType, MonitorInfo, TaskbarProgressState, WindowState
-
 
 # ==================== Windows API常量定义 ====================
 

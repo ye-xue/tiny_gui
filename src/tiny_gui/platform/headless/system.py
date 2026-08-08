@@ -13,7 +13,7 @@
 from typing import Any, Callable, List, Optional
 
 from ...core.events import ImePurpose  # noqa: F401  (保持导入稳定)
-from ...core.graphics import Color
+from ...core.graphics import Color, Rect
 from ..system import (
     ActivationReason,
     ClipboardData,
@@ -31,7 +31,6 @@ from ..system import (
     TrayMenuItem,
 )
 from ..window import MonitorInfo
-from ...core.graphics import Rect
 
 
 class HeadlessTray(ISystemTray):

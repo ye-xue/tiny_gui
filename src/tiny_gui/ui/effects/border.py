@@ -7,7 +7,6 @@ Border 描边包装组件
     Border(color=DesignTokens.colors.primary, width=1.5, radius=4, child=box)
 """
 
-from typing import Optional
 
 from ...core import Color, Rect
 from ...platform.rendering import IGraphicsContext

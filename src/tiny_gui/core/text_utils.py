@@ -135,6 +135,60 @@ def split_into_clusters(text: str) -> list:
     return clusters
 
 
+def is_cjk_char(ch: str) -> bool:
+    """判断字符是否为 CJK 统一表意文字（\u4e00-\u9fff）。"""
+    return "\u4e00" <= ch <= "\u9fff"
+
+
+# 单词边界标点（与 Text 组件选词语义一致：空白 + 标点视为词边界）
+WORD_BREAK_CHARS = ".,;:!?()[]{}"
+
+
+def is_word_char(ch: str) -> bool:
+    """判断字符是否为单词组成部分（空白与标点为词边界）。"""
+    return not ch.isspace() and ch not in WORD_BREAK_CHARS
+
+
+def select_word_range(text: str, pos: int) -> tuple:
+    """返回 ``pos`` 所在单词的 ``[start, end)`` 范围。
+
+    词边界语义统一为「空白 + 标点」（``WORD_BREAK_CHARS``），
+    供 Text / Input / Console 等组件的双击选词复用。
+
+    Args:
+        text: 全文
+        pos: 位置索引（越界时返回空范围）
+
+    Returns:
+        (start, end) 闭开区间；``pos`` 越界返回 ``(pos, pos)``
+    """
+    if not text or pos < 0 or pos > len(text):
+        return (pos, pos)
+
+    start = pos
+    while start > 0 and is_word_char(text[start - 1]):
+        start -= 1
+
+    end = pos
+    while end < len(text) and is_word_char(text[end]):
+        end += 1
+
+    return (start, end)
+
+
+def estimate_text_width(text: str, font_size: float, cjk_ratio: float = 0.6) -> float:
+    """估算文本显示宽度（无渲染器可用时的降级方案）。
+
+    中文（CJK）字符按全角宽度计 ``font_size``，其他字符按
+    ``font_size * cjk_ratio`` 计。
+    """
+    if not text:
+        return 0.0
+    chinese_chars = sum(1 for c in text if is_cjk_char(c))
+    other_chars = len(text) - chinese_chars
+    return chinese_chars * font_size + other_chars * (font_size * cjk_ratio)
+
+
 @lru_cache(maxsize=256)
 def get_cluster_boundaries(text: str) -> tuple:
     """返回文本的有效光标位置列表（在字形簇边界上）。

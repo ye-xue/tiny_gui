@@ -6,11 +6,10 @@ Radio 单选按钮组件
 from typing import Callable, List, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
-from ...platform.window import CursorType
-from ...core.events import EventType
+from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
-from ..core import BoxConstraints, Component
+from ..core import BoxConstraints, Component, _PressableMixin
 from ..enums import CrossAxisAlignment, MainAxisAlignment, MainAxisSize
 from ..layouts.column import Column
 
@@ -101,7 +100,7 @@ class RadioGroup(Column):
                 child.checked = child._value == self._group_value
 
 
-class Radio(Component):
+class Radio(_PressableMixin, Component):
     """
     单选按钮组件
 
@@ -179,9 +178,8 @@ class Radio(Component):
         """
         super().__init__(enabled=enabled, **kwargs)
 
-        # 纯内部状态（无 property）
-        self._hovered = False
-        self._pressed = False
+        # 注册悬停/按下交互（点击激活 → 选中）
+        self._setup_pressable()
         self._on_change = on_change
 
         # property 参数走 setter
@@ -192,10 +190,15 @@ class Radio(Component):
         self.checked = checked
         self.label = label
 
-        self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
-        self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
-        self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
-        self.on(EventType.MOUSE_UP, self._handle_mouse_up)
+    def _on_press_activated(self):
+        """点击激活：选中自身（已选中时无操作）。"""
+        if not self._checked:
+            self._checked = True
+            parent = self.parent
+            if isinstance(parent, RadioGroup):
+                parent._on_radio_select(self._value)
+            if self._on_change:
+                self._on_change(True)
 
     @property
     def effective_dot_size(self) -> int:
@@ -248,37 +251,6 @@ class Radio(Component):
         self._color = value
         self.request_repaint()
 
-    def _handle_mouse_enter(self, event):
-        if self.enabled:
-            self._hovered = True
-            self.set_cursor(CursorType.HAND)
-            self.request_repaint()
-        else:
-            self.set_cursor(CursorType.NO)
-
-    def _handle_mouse_leave(self, event):
-        self._hovered = False
-        self._pressed = False
-        self.set_cursor(CursorType.ARROW)
-        self.request_repaint()
-
-    def _handle_mouse_down(self, event):
-        if self.enabled:
-            self._pressed = True
-            self.request_repaint()
-
-    def _handle_mouse_up(self, event):
-        if self.enabled and self._pressed:
-            self._pressed = False
-            if not self._checked:
-                self._checked = True
-                parent = self.parent
-                if isinstance(parent, RadioGroup):
-                    parent._on_radio_select(self._value)
-                if self._on_change:
-                    self._on_change(True)
-            self.request_repaint()
-
     def get_preferred_size(self) -> Tuple[float, float]:
         dot = self.effective_dot_size
         fs = self.effective_font_size
@@ -286,19 +258,13 @@ class Radio(Component):
 
         w = dot
         if self._label:
-            char_count = len(self._label)
-            chinese_chars = sum(1 for c in self._label if "\u4e00" <= c <= "\u9fff")
-            other_chars = char_count - chinese_chars
-            label_width = chinese_chars * fs + other_chars * (fs * 0.6) + 8
+            label_width = estimate_text_width(self._label, fs) + 8
             w += DesignTokens.spacing.SPACING_2 + label_width
 
         return (w, h)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        pref_w, pref_h = self.get_preferred_size()
-        self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
-        self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
-        return (self.width, self.height)
+        return self._apply_preferred_size(constraints)
 
     def render(self, context: IGraphicsContext):
         dot = self.effective_dot_size

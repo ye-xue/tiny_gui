@@ -8,13 +8,13 @@ from typing import Tuple
 from ...core import Color, Rect
 from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
-from ..core import BoxConstraints, Component
+from ..core import BoxConstraints, Component, _RootDelegateHitTestMixin
 from ..layouts import Column, Container
 from .divider import Divider
 from .text import Text
 
 
-class Card(Component):
+class Card(_RootDelegateHitTestMixin, Component):
     """
     卡片组件
 
@@ -232,15 +232,6 @@ class Card(Component):
             )
 
         self._root.paint(context)
-
-    def find_component_at(self, x, y):
-        if not self._root:
-            return None
-        return self._root.find_component_at(x, y)
-
-    def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
-        abs_x, abs_y = self.get_absolute_position()
-        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.height
 
     @property
     def is_mounted(self) -> bool:

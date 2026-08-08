@@ -5,7 +5,7 @@ Show 条件渲染组件
 
 from typing import Callable
 
-from ..core import BoxConstraints, Component
+from ..core import Component
 
 
 class Show(Component):

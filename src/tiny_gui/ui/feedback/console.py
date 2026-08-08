@@ -15,6 +15,7 @@ from typing import List, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
+from ...core.text_utils import select_word_range
 from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
 from ..core import BoxConstraints, Component
@@ -23,16 +24,6 @@ from ..enums import ComponentType, ScrollbarMode, ScrollDirection
 
 class ConsoleLine:
     """控制台中的一行内容"""
-
-    # type → 主题色映射（type 派生时的回退源），值已为 Color 实例
-    _TYPE_COLOR_MAP = {
-        ComponentType.DEFAULT: DesignTokens.colors.text_regular,
-        ComponentType.PRIMARY: DesignTokens.colors.primary,
-        ComponentType.SUCCESS: DesignTokens.colors.success,
-        ComponentType.WARNING: DesignTokens.colors.warning,
-        ComponentType.DANGER: DesignTokens.colors.danger,
-        ComponentType.INFO: DesignTokens.colors.info,
-    }
 
     def __init__(
         self,
@@ -59,7 +50,7 @@ class ConsoleLine:
         if self.color is not None:
             return self.color
         if self.type is not None:
-            return self._TYPE_COLOR_MAP.get(self.type, DesignTokens.colors.text_regular)
+            return DesignTokens.colors.get_type_color(self.type.value)
         return DesignTokens.colors.text_regular
 
     # 向后兼容：保留 effective_color_hex 名称（部分测试/外部代码可能引用）
@@ -109,15 +100,6 @@ class Console(Component):
     - 长行自动换行，支持 \\n 手动换行
 
     """
-
-    _SIZE_CONFIG = {
-        ComponentType.DEFAULT: DesignTokens.colors.text_regular,
-        ComponentType.PRIMARY: DesignTokens.colors.primary,
-        ComponentType.SUCCESS: DesignTokens.colors.success,
-        ComponentType.WARNING: DesignTokens.colors.warning,
-        ComponentType.DANGER: DesignTokens.colors.danger,
-        ComponentType.INFO: DesignTokens.colors.info,
-    }
 
     def __init__(
         self,
@@ -500,12 +482,8 @@ class Console(Component):
         lx, ly = self._point_global_to_local(event.mouse.x, event.mouse.y)
         pos = self._get_char_index_from_xy(lx, ly)
         flat_text = self._get_flat_text()
-        start = pos
-        end = pos
-        while start > 0 and flat_text[start - 1].isalnum():
-            start -= 1
-        while end < len(flat_text) and flat_text[end].isalnum():
-            end += 1
+        # 单词边界语义与 Text 一致（空白 + 标点）
+        start, end = select_word_range(flat_text, pos)
         self.selection_start = start
         self.selection_end = end
         self.request_repaint()

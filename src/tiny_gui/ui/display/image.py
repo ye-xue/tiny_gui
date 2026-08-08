@@ -162,9 +162,7 @@ class Image(Component):
                 self.width = self._natural_width
                 self.height = self._natural_height
         else:
-            pref_w, pref_h = self.get_preferred_size()
-            self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
-            self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
+            self._apply_preferred_size(constraints)
 
         if constraints.min_width > self.width:
             self.width = constraints.min_width

@@ -6,10 +6,10 @@ Collapse 折叠面板组件
 from dataclasses import dataclass
 from typing import Callable, List, Tuple
 
-from ...core import Color, Font, Rect
-from ...platform.window import CursorType
+from ...core import Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
+from ...platform.window import CursorType
 from ...theme import DesignTokens
 from ..core import BoxConstraints, Component
 from .icons import Down, Right
