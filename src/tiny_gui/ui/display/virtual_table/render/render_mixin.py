@@ -467,6 +467,7 @@ class VirtualTableRenderMixin:
 
         # 二分查找起始行
         offsets = self._row_offsets_cache
+        heights = self._row_heights_cache
 
         # 找到第一个 offset >= scroll_offset 的行
         scroll = self.scroll_offset

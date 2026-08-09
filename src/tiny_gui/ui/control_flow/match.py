@@ -6,7 +6,7 @@ Match 多分支条件渲染组件
 from typing import Callable, List, Tuple
 
 from ...core.reactive import create_effect, is_reactive
-from ..core import Component
+from ..core import BoxConstraints, Component
 
 # 单个分支：(condition, builder)
 #   - condition: bool | Signal/Computed getter | None（None 表示 else 分支）

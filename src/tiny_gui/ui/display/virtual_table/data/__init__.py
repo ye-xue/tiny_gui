@@ -11,10 +11,10 @@
   - clipboard_mixin.py: VirtualTableClipboardMixin（剪贴板 + CSV 导出）
 """
 
-from .clipboard_mixin import VirtualTableClipboardMixin
 from .data_mixin import VirtualTableDataMixin
-from .filter_mixin import VirtualTableFilterMixin
 from .sort_mixin import VirtualTableSortMixin, _sort_key_safe
+from .filter_mixin import VirtualTableFilterMixin
+from .clipboard_mixin import VirtualTableClipboardMixin
 
 __all__ = [
     "VirtualTableDataMixin",

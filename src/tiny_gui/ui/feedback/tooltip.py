@@ -8,7 +8,6 @@ from typing import Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
-from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
 from ..core import BoxConstraints, Component
@@ -318,7 +317,11 @@ class Tooltip(Component):
     @staticmethod
     def _measure_text_width(text: str, font_size: float) -> float:
         """估算文本宽度（中文字符 = font_size，其他字符 = font_size * 0.6）"""
-        return estimate_text_width(text, font_size)
+        if not text:
+            return 0.0
+        chinese_chars = sum(1 for c in text if "\u4e00" <= c <= "\u9fff")
+        other_chars = len(text) - chinese_chars
+        return chinese_chars * font_size + other_chars * (font_size * 0.6)
 
     @staticmethod
     def _wrap_text(text: str, max_width: float, font_size: float):

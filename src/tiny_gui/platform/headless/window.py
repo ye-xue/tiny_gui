@@ -15,9 +15,9 @@
 from typing import Any, Callable, List, Optional
 
 from ...core.events import ImePurpose
-from ...core.graphics import Rect
 from ..rendering import IGraphicsContext, IRenderer  # noqa: F401  (类型注解用)
 from ..window import CursorType, IWindow, MonitorInfo, TaskbarProgressState, WindowState
+from ...core.graphics import Rect
 
 
 class HeadlessWindow(IWindow):

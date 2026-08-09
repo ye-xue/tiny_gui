@@ -5,10 +5,10 @@ Tree 树形控件组件
 
 from typing import Callable, List, Tuple, Union
 
-from ...core import Font, Rect
+from ...core import Color, Font, Rect
+from ...platform.window import CursorType
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
-from ...platform.window import CursorType
 from ...theme import DesignTokens
 from ..core import BoxConstraints, Component
 from ..enums import ScrollbarMode
@@ -196,11 +196,14 @@ class Tree(Component):
         return (200, total_height)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        pref_w, pref_h = self.get_preferred_size()
+
         scrollbar_width = 0
         if self.scrollbar:
             scrollbar_width = self.scrollbar.fixed_size
 
-        self._apply_preferred_size(constraints)
+        self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
+        self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
 
         total_height = len(self._flatten_visible_nodes()) * self._row_height
         self._content_size = total_height

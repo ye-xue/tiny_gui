@@ -34,30 +34,6 @@ from typing import Optional
 from ..core import Component
 
 
-class _FullScreenHitTestMixin:
-    """整屏浮层命中测试 mixin。
-
-    Modal / Fullscreen 等"可见时拦截整屏点击"的浮层组件共用：
-    子组件优先命中，回退自身（遮罩层拦截穿透）。
-
-    要求宿主类提供 ``visible``（Modal 为基类 ``_visible``，
-    Fullscreen 代理到 ``_active``，两者语义等价）。
-    """
-
-    def find_component_at(self, x: float, y: float):
-        if not self.visible:
-            return None
-
-        if self._child and self._child in self._children:
-            child_x = x - self._child.offset_x
-            child_y = y - self._child.offset_y
-            result = self._child.find_component_at(child_x, child_y)
-            if result:
-                return result
-
-        return self
-
-
 class _OverlayComponentBase(Component):
     """浮层组件基类
 

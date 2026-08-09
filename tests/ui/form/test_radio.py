@@ -1,4 +1,3 @@
-from tiny_gui.core.events import EventType, MouseEvent, MouseInputEvent
 from tiny_gui.ui import BoxConstraints, Radio
 from tiny_gui.ui.form.radio import RadioGroup
 
@@ -159,18 +158,13 @@ class TestRadio:
         r2 = Radio(label="B", value="b")
         RadioGroup(value="a", children=[r1, r2])
 
-        # 布局以设置尺寸，使 hit_test 通过
-        constraints = BoxConstraints(0, 500, 0, 500)
-        r1.layout(constraints)
-        r2.layout(constraints)
-
         # simulate mouse up to select r2
-        evt = MouseInputEvent(
-            EventType.MOUSE_UP,
-            MouseEvent(x=5, y=5, button="left"),
-            source=None,
-        )
+        class _FakeEvent:
+            def stop_propagation(self):
+                pass
+
+        evt = _FakeEvent()
         r2._pressed = True
-        r2._handle_press_up(evt)
+        r2._handle_mouse_up(evt)
         assert r1.checked is False
         assert r2.checked is True

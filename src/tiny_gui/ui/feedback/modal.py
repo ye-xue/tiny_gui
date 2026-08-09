@@ -11,10 +11,10 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme.tokens import ColorTokens
 from ..core import BoxConstraints, Component
-from ._overlay_base import _FullScreenHitTestMixin, _OverlayComponentBase
+from ._overlay_base import _OverlayComponentBase
 
 
-class Modal(_FullScreenHitTestMixin, _OverlayComponentBase):
+class Modal(_OverlayComponentBase):
     """
     模态遮罩组件
 
@@ -171,6 +171,19 @@ class Modal(_FullScreenHitTestMixin, _OverlayComponentBase):
 
         if self._child and self._child in self._children:
             self._child.paint(context)
+
+    def find_component_at(self, x: float, y: float):
+        if not self._visible:
+            return None
+
+        if self._child and self._child in self._children:
+            child_x = x - self._child.offset_x
+            child_y = y - self._child.offset_y
+            result = self._child.find_component_at(child_x, child_y)
+            if result:
+                return result
+
+        return self
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         if not self._visible:

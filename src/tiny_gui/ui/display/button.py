@@ -6,14 +6,15 @@ from typing import Callable, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...core.logger import logger
-from ...core.text_utils import estimate_text_width
+from ...platform.window import CursorType
+from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
-from ..core import Component, _PressableMixin
+from ..core import Component
 from ..enums import ComponentType
 
 
-class Button(_PressableMixin, Component):
+class Button(Component):
     """按钮组件 - Element Plus风格（普通按钮）"""
 
     DEFAULT_HEIGHT = DesignTokens.size.HEIGHT_DEFAULT
@@ -181,8 +182,9 @@ class Button(_PressableMixin, Component):
         """
         super().__init__(on_click=on_click, **kwargs)
 
-        # 注册悬停/按下交互（点击视觉反馈 + 光标管理）
-        self._setup_pressable(clear_focus_on_activate=True)
+        # 纯内部状态（无 property）
+        self._pressed = False
+        self._hovered = False
 
         # property 参数走 setter（init 阶段 request_repaint/request_layout 有 _is_mounted 守卫，是 no-op）
         self.text = text
@@ -198,9 +200,57 @@ class Button(_PressableMixin, Component):
         self.round = round
         self.plain = plain
 
-    def _on_press_activated(self):
-        """点击激活：按钮的点击行为由 CLICK 事件（on_click）处理，此处无需额外动作。"""
-        pass
+        # 注册鼠标移入事件
+        self.on(EventType.MOUSE_ENTER, lambda e: self._handle_mouse_enter(e))
+        # 注册鼠标移出事件
+        self.on(EventType.MOUSE_LEAVE, lambda e: self._handle_mouse_leave(e))
+
+        # 注册点击视觉反馈
+        if self.on_click:
+            self.on(EventType.MOUSE_DOWN, lambda e: self._handle_mouse_down(e))
+            self.on(EventType.MOUSE_UP, lambda e: self._handle_mouse_up(e))
+
+    def _handle_mouse_enter(self, event):
+        """处理鼠标移入事件"""
+        if self.enabled:
+            # ✅ 启用状态：显示手型光标
+            self._hovered = True
+            self.set_cursor(CursorType.HAND)
+            self.request_repaint()
+        else:
+            # ✅ 禁用状态：显示禁止光标
+            self.set_cursor(CursorType.NO)
+
+    def _handle_mouse_leave(self, event):
+        """处理鼠标移出事件"""
+        self._hovered = False
+        self._pressed = False
+        self.set_cursor(CursorType.ARROW)  # 恢复默认箭头光标
+        self.request_repaint()
+
+    def _handle_mouse_down(self, event):
+        """处理鼠标按下事件"""
+        if hasattr(event, "mouse") and event.mouse:
+            if self.hit_test(event.mouse.x, event.mouse.y) and self.enabled:
+                self._pressed = True
+                self.request_repaint()
+
+    def _handle_mouse_up(self, event):
+        """处理鼠标释放事件"""
+        if hasattr(event, "mouse") and event.mouse:
+            # ✅ 使用 hit_test 进行命中测试（使用窗口坐标）
+            if self.hit_test(event.mouse.x, event.mouse.y) and self.enabled and self._pressed:
+                # ✅ 点击按钮时清除焦点
+                window = self.get_root_window()
+                if window is not None:
+                    window.focus_manager.clear_focus()
+
+                self._pressed = False
+                self.request_repaint()
+            elif self._pressed:
+                # 鼠标在按钮外释放，也清除 pressed
+                self._pressed = False
+                self.request_repaint()
 
     def get_preferred_size(self) -> Tuple[int, int]:
         text_width = self._measure_text_width()
@@ -228,16 +278,18 @@ class Button(_PressableMixin, Component):
             return 0
 
         font_size = self.effective_font_size
-        try:
-            with self.measure_context() as context:
-                if context:
-                    font = Font(size=font_size, weight=400)
-                    measured_width, _ = context.measure_text(text_str, font)
-                    return int(measured_width)
-        except Exception:
-            logger.warning("Button 文本测量失败，回退到估算", exc_info=True)
+        window = self.get_root_window()
+        if window and hasattr(window, "renderer") and window.hwnd:
+            try:
+                font = Font(size=font_size, weight=400)
+                measured_width, _ = window.renderer.measure_text(text_str, font)
+                return int(measured_width)
+            except Exception:
+                logger.warning("Button 文本测量失败，回退到估算", exc_info=True)
 
-        return int(estimate_text_width(text_str, font_size))
+        chinese_chars = sum(1 for c in text_str if "\u4e00" <= c <= "\u9fff")
+        other_chars = len(text_str) - chinese_chars
+        return int(chinese_chars * font_size + other_chars * (font_size * 0.6))
 
     def layout(self, constraints) -> Tuple[int, int]:
         """
@@ -249,7 +301,19 @@ class Button(_PressableMixin, Component):
         Returns:
             (width, height) - 按钮的实际尺寸
         """
-        return self._apply_preferred_size(constraints, round_result=True)
+        # 获取首选大小（基于内容和最小宽度）
+        pref_width, pref_height = self.get_preferred_size()
+
+        # ✅ 关键修复：按钮宽度取首选宽度和约束最小宽度的最大值
+        # 但不超过约束最大宽度
+        final_width = max(constraints.min_width, min(pref_width, constraints.max_width))
+        final_height = max(constraints.min_height, min(pref_height, constraints.max_height))
+
+        self.width = int(final_width)
+        self.height = int(final_height)
+
+        return (self.width, self.height)
+
     def render(self, context: IGraphicsContext):
         """渲染按钮 - 全部使用逻辑像素，渲染层自动转换"""
         # ✅ §17: 通过 effective_color 统一获取主题色（用户 color 优先于 type 派生）

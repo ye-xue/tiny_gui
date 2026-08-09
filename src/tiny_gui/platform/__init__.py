@@ -96,32 +96,7 @@ if sys.platform == "win32":
     PlatformSystem = WindowsSystem
     PlatformRenderer = _LazyRenderer
 else:
-    # 非 Windows：允许框架导入（headless 测试 / CI 环境需要），
-    # 仅在真正实例化平台对象时抛出 NotImplementedError。
-    def _raise_unsupported_platform(name: str):
-        raise NotImplementedError(f"Platform {sys.platform} is not supported yet ({name})")
-
-    def PlatformRenderer(*args, **kwargs):
-        """占位实现：非 Windows 平台上实例化渲染器时抛出 NotImplementedError。"""
-        _raise_unsupported_platform("renderer")
-
-    class PlatformWindow:
-        """占位实现：非 Windows 平台上创建平台窗口时抛出 NotImplementedError。"""
-
-        def __init__(self, *args, **kwargs):
-            _raise_unsupported_platform("window")
-
-    class PlatformSystem:
-        """占位实现：非 Windows 平台上创建系统服务时抛出 NotImplementedError。"""
-
-        def __init__(self, *args, **kwargs):
-            _raise_unsupported_platform("system")
-
-    class PlatformWindowManager:
-        """占位实现：非 Windows 平台上创建窗口管理器时抛出 NotImplementedError。"""
-
-        def __init__(self, *args, **kwargs):
-            _raise_unsupported_platform("window manager")
+    raise NotImplementedError(f"Platform {sys.platform} is not supported yet")
 
 
 # ==================== System 全局单例工厂 ====================

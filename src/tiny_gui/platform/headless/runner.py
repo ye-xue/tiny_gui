@@ -173,8 +173,9 @@ class HeadlessRunner:
         except Exception:
             pass
 
-        # 恢复 backup（可能为 None，表示窗口初始未指定渲染器，惰性创建）
-        win._renderer = self._original_renderer
+        # 恢复 backup
+        if self._original_renderer is not None:
+            win._renderer = self._original_renderer
         win._platform_window = self._original_platform_window
         win.hwnd = self._original_hwnd
 

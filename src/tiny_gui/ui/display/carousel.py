@@ -6,10 +6,10 @@ Carousel 轮播图组件
 import time
 from typing import Callable, List, Tuple
 
-from ...core import Rect
+from ...core import Color, Rect
+from ...platform.window import CursorType
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
-from ...platform.window import CursorType
 from ...theme import DesignTokens
 from ..core import BoxConstraints, Component
 from .icons import Left, Right
@@ -249,7 +249,9 @@ class Carousel(Component):
         return (400, 200)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        self._apply_preferred_size(constraints)
+        pref_w, pref_h = self.get_preferred_size()
+        self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
+        self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
 
         if self._items:
             current = self._items[self._current_index]

@@ -60,10 +60,14 @@ class Timeline(Component):
         ])
     """
 
-    def _get_type_color(self, item_type: ComponentType) -> Color:
-        if item_type == ComponentType.DEFAULT:
-            return DesignTokens.colors.text_secondary
-        return DesignTokens.colors.get_type_color(item_type.value)
+    _TYPE_COLOR_MAP = {
+        ComponentType.PRIMARY: DesignTokens.colors.primary,
+        ComponentType.SUCCESS: DesignTokens.colors.success,
+        ComponentType.WARNING: DesignTokens.colors.warning,
+        ComponentType.DANGER: DesignTokens.colors.danger,
+        ComponentType.INFO: DesignTokens.colors.info,
+        ComponentType.DEFAULT: DesignTokens.colors.text_secondary,
+    }
 
     def __init__(self, items: List[TimelineItem] = None, show_timestamp: bool = True, **kwargs):
         """
@@ -111,7 +115,10 @@ class Timeline(Component):
         return (300, total_h)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        return self._apply_preferred_size(constraints)
+        pref_w, pref_h = self.get_preferred_size()
+        self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
+        self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
+        return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
         dot_r = 6
@@ -132,7 +139,8 @@ class Timeline(Component):
 
         for i, item in enumerate(self._items):
             item_type = self.convert_enum(item.type, ComponentType)
-            dot_color = self._get_type_color(item_type)
+            # _TYPE_COLOR_MAP 的值已经是 Color 实例
+            dot_color = self._TYPE_COLOR_MAP.get(item_type, DesignTokens.colors.primary)
 
             dot_rect = Rect(line_x - dot_r, y + 2, dot_r * 2, dot_r * 2)
             context.draw_ellipse(dot_rect, fill_color=dot_color)

@@ -27,6 +27,7 @@ from typing import Any, Callable, List, Optional
 from ..core import Rect
 from ..core.events import ImePurpose
 
+
 # ==================== 窗口相关数据类型 ====================
 
 

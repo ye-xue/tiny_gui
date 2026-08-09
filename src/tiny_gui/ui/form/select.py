@@ -6,9 +6,9 @@ Select 下拉选择组件（组合式架构）
 from typing import Any, Callable, List, Optional, Tuple, Union
 
 from ...core import Color
+from ...platform.window import CursorType
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
-from ...platform.window import CursorType
 from ...theme import DesignTokens
 from ...theme.tokens import ColorTokens
 from ..core import BoxConstraints, Component
@@ -443,6 +443,7 @@ class Select(Component):
 
         # 纯内部状态（无 property）
         self._hovered = False
+        self._pressed = False
         self._hovered_index = -1
         self._on_change = on_change
 
@@ -645,6 +646,7 @@ class Select(Component):
             if 0 <= local_y < self.DEFAULT_HEIGHT:
                 self._open_dropdown()
 
+        self._pressed = True
         self.request_repaint()
 
     def _handle_key_down(self, event):
@@ -741,7 +743,9 @@ class Select(Component):
         return (160, self.DEFAULT_HEIGHT)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        self._apply_preferred_size(constraints)
+        pref_w, pref_h = self.get_preferred_size()
+        self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
+        self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
 
         if self._trigger:
             trigger_constraints = BoxConstraints.tight(self.width, self.DEFAULT_HEIGHT)

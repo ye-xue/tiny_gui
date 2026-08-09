@@ -6,7 +6,7 @@ Popover 气泡卡片组件
 import time
 from typing import Callable, Tuple, Union
 
-from ...core import Font, Rect
+from ...core import Color, Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens

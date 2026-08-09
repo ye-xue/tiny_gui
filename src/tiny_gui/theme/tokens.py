@@ -441,27 +441,6 @@ class ColorAccessor:
         """信息色"""
         return self._get_color("info")
 
-    def get_type_color(self, type_name: str) -> Color:
-        """按组件类型名返回标准主题主色。
-
-        仅覆盖语义主题色（primary/success/warning/danger/info）。
-        "default" 等特殊类型的回退色由组件自行决定（各组件语义不同）。
-
-        Args:
-            type_name: ComponentType 的字符串值，如 "primary"、"success"
-
-        Returns:
-            主题色 Color 实例；未知类型名回退 text_regular
-        """
-        mapping = {
-            "primary": self.primary,
-            "success": self.success,
-            "warning": self.warning,
-            "danger": self.danger,
-            "info": self.info,
-        }
-        return mapping.get(type_name, self.text_regular)
-
     # ==================== 文本色 ====================
     @property
     def text_primary(self) -> Color:
