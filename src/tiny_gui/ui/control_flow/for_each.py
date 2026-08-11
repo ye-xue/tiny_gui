@@ -3,6 +3,8 @@ ForEach 列表渲染组件
 类似 Vue 的 v-for
 """
 
+import inspect
+
 from typing import Any, Callable
 
 from ..core import BoxConstraints, Component
@@ -16,33 +18,39 @@ class ForEach(Component):
     支持 key 函数用于复用已存在的子组件（类似 Vue 的 :key）。
 
     复用策略（Vue 风格）：
-    - key 相同且 item 引用未变（同一对象）→ 复用子组件，保留状态
-    - key 相同但 item 是新对象（数据已更新）→ 重新调用 render 替换子组件
+    - key 相同、item 引用未变且 index 未变（同一对象、位置不变）→ 复用子组件，保留状态
+    - key 相同但 item 是新对象（数据已更新）→ 重新调用 builder 替换子组件
+    - builder 接收 index 时，列表移动导致 index 变化 → 重建该项，保证序号渲染正确
     - key 新增 → 创建子组件
     - key 移除 → 卸载子组件
 
-    因此 render 函数可直接读取 item 字段渲染（无需手动 create_computed），
+    因此 builder 函数可直接读取 item 字段渲染（无需手动 create_computed），
     只要修改 item 时返回新对象即可触发该项重渲染（不可变更新模式）。
 
-    支持两种用法：
-    1. 普通列表：ForEach(each=["A", "B"], render=lambda item: Text(text=item))
-    2. 响应式信号：ForEach(each=items_signal, render=lambda item: Text(text=item))
+    支持三种数据源：
+    1. 普通列表：ForEach(each=["A", "B"], builder=lambda item: Text(text=item))
+    2. 响应式信号：ForEach(each=items_signal, builder=lambda item: Text(text=item))
+    3. 响应式列表：ForEach(each=todos, builder=lambda item: Text(text=item["text"]))
+       （create_reactive_list 返回的命令式列表，增删改自动触发 UI 更新）
 
-    each 是 property，传入 Signal getter 时基类自动绑定响应式。
+    each 是 property，传入响应式数据源时基类自动绑定。
+
+    空列表占位：使用 Show 组件控制（如 Show(when=lambda: len(todos) == 0, ...)），
+    ForEach 自身只负责列表渲染。
 
     使用示例：
         # 普通列表
         ForEach(
             each=["Apple", "Banana"],
-            render=lambda item: Text(text=item)
+            builder=lambda item: Text(text=item)
         )
 
-        # 响应式列表
-        items, set_items = create_signal(["Apple", "Banana"])
+        # 响应式列表（推荐：命令式增删改）
+        todos = create_reactive_list([{"id": 1, "text": "学习", "done": False}])
         ForEach(
-            each=items,  # 直接传入 Signal getter
-            render=lambda item: Text(text=item),
-            key=lambda item: item  # 可选，用于复用优化
+            each=todos,  # 直接传入 create_reactive_list 的返回值
+            builder=lambda item, index: Text(text=f"{index + 1}. {item['text']}"),
+            key=lambda item: item["id"],  # 可选，用于复用优化
         )
     """
 
@@ -58,35 +66,40 @@ class ForEach(Component):
             self._rebuild_children(items)
 
     @property
-    def render(self):
-        return self._render_fn
+    def builder(self):
+        return self._builder
 
-    @render.setter
-    def render(self, value):
-        self._render_fn = value
-        self.request_layout()
+    @builder.setter
+    def builder(self, value):
+        self._builder = value
+        if self._is_mounted:
+            # 渲染函数已变化：销毁全部子组件后重建（复用逻辑会误判为"引用未变"）
+            self._destroy_all_children()
+            self._rebuild_children(self._each)
+        else:
+            self.request_layout()
 
     def __init__(
         self,
         each=None,
-        render: Callable[[Any], Component] = None,
+        builder: Callable[[Any, int], Component] = None,
         key: Callable[[Any], Any] = None,
     ):
         """
         Args:
-            each: 要渲染的列表数据（列表或 Signal/Computed getter）
-            render: 列表项渲染函数，接收单个项并返回 Component
+            each: 要渲染的列表数据（列表、Signal/Computed getter 或 create_reactive_list 的返回值）
+            builder: 列表项渲染函数，接收单个项（以及可选的 index）并返回 Component
             key: key 生成函数，用于复用已存在的子组件
         """
         super().__init__()
 
         # 纯内部状态（无 property）
         self._each = []
-        # render property 与基类 render(self, context) 方法同名冲突，直接赋私有字段（例外）
-        self._render_fn = render
+        self._builder = builder
         self._key_fn = key
         self._item_map = {}
         self._item_source_map = {}
+        self._item_index_map = {}
         self.padding = 0
         self.spacing = 0
 
@@ -94,39 +107,57 @@ class ForEach(Component):
         if each is not None:
             self.each = each
 
-    def _rebuild_children(self, items):
-        """根据列表数据重建子组件，使用 key + 引用相等性决定复用或重渲染
+    def _builder_accepts_index(self) -> bool:
+        """检测 builder 是否接收第二个参数 index"""
+        if not self._builder:
+            return False
+        try:
+            return len(inspect.signature(self._builder).parameters) >= 2
+        except (TypeError, ValueError):
+            return False
 
-        - key 相同且 item 引用未变（is）→ 复用子组件，保留状态
-        - key 相同但 item 是新对象 → 卸载旧子组件并重新调用 render
+    def _rebuild_children(self, items):
+        """根据列表数据重建子组件，使用 key + 引用相等性 + index 决定复用或重渲染
+
+        - key 相同、item 引用未变（is）且 index 未变 → 复用子组件，保留状态
+        - key 相同但 item 是新对象 → 卸载旧子组件并重新调用 builder
+        - builder 使用 index 且 index 变化（列表移动）→ 重建该项，保证序号正确
         - key 新增 → 创建子组件
         - key 移除 → 卸载子组件
         """
+        accepts_index = self._builder_accepts_index()
+
         new_item_map = {}
         new_source_map = {}
+        new_index_map = {}
         new_children = []
 
-        for item in items:
+        for index, item in enumerate(items):
             item_key = self._key_fn(item) if self._key_fn else id(item)
             existing_child = self._item_map.get(item_key)
             existing_source = self._item_source_map.get(item_key)
+            existing_index = self._item_index_map.get(item_key)
 
-            if existing_child is not None and existing_source is item:
-                # 引用未变：复用子组件，保留状态（类似 Vue 复用同一 VNODE）
+            if (
+                existing_child is not None
+                and existing_source is item
+                and (not accepts_index or existing_index == index)
+            ):
+                # 引用与位置均未变：复用子组件，保留状态（类似 Vue 复用同一 VNODE）
                 child = existing_child
             else:
                 # 新增或数据更新：卸载旧子组件并重新渲染
-                if existing_child is not None:
-                    if hasattr(existing_child, "unmount"):
-                        existing_child.unmount()
+                if existing_child is not None and hasattr(existing_child, "unmount"):
+                    existing_child.unmount()
 
-                child = self._render_fn(item)
+                child = self._builder(item, index) if accepts_index else self._builder(item)
                 child.parent = self
                 if self._is_mounted and hasattr(child, "mount"):
                     child.mount()
 
             new_item_map[item_key] = child
             new_source_map[item_key] = item
+            new_index_map[item_key] = index
             new_children.append(child)
 
         # 卸载已移除的子组件
@@ -141,9 +172,21 @@ class ForEach(Component):
 
         self._item_map = new_item_map
         self._item_source_map = new_source_map
+        self._item_index_map = new_index_map
         self._children = new_children
 
         self.request_layout()
+
+    def _destroy_all_children(self):
+        """销毁全部子组件，用于渲染函数变化时的强制重建"""
+        for child in self._item_map.values():
+            if hasattr(child, "unmount"):
+                child.unmount()
+
+        self._item_map.clear()
+        self._item_source_map.clear()
+        self._item_index_map.clear()
+        self._children.clear()
 
     def mount(self):
         super().mount()
@@ -157,6 +200,7 @@ class ForEach(Component):
 
         self._item_map.clear()
         self._item_source_map.clear()
+        self._item_index_map.clear()
         self._children.clear()
         super().unmount()
 
@@ -165,7 +209,8 @@ class ForEach(Component):
         return self._children
 
     def layout(self, constraints):
-        visible_children = [child for child in self._children if child.visible]
+        children = self.virtual_children
+        visible_children = [child for child in children if child.visible]
 
         if not visible_children:
             return constraints.constrain(0, 0)
@@ -204,5 +249,5 @@ class ForEach(Component):
         return constraints.constrain(max_child_width + 2 * self.padding, total_height)
 
     def render(self, context):
-        for child in self._children:
+        for child in self.virtual_children:
             child.paint(context)

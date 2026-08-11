@@ -20,14 +20,31 @@ cleanup = create_effect(lambda: print(f"count={count()}"))
 cleanup()  # 停止监听
 ```
 
+### 响应式列表（命令式增删改）
+
+```python
+from tiny_gui.core import create_reactive_list
+
+todos = create_reactive_list([{"id": 1, "text": "学习", "done": False}])
+
+# ✅ list 原生命令式接口，自动触发 UI 更新
+todos.append(...)                              # 追加
+todos.remove(item)                             # 移除
+todos[todos.index(item)] = {...}               # 单项更新（下标赋值）
+todos.pop() / todos.insert(i, x) / todos.clear() / todos.extend(...) / todos.sort(key=...)
+
+# ✅ 可调用（返回当前列表快照），可直接作为 ForEach(each=todos) / 组件属性绑定
+ForEach(each=todos, builder=lambda item: Text(text=item["text"]))
+```
+
 ### 访问与修改
 
-| 操作 | signal | computed | effect |
-|------|--------|----------|--------|
-| 读值 | `count()` | `double()` | — |
-| 写值 | `set_count(10)` / `set_count(lambda c: c+1)` | 只读 | — |
-| 立即执行 | — | 懒（首次访问才计算） | 是（创建即执行一次） |
-| 清理 | — | 自动随依赖 | 调用返回的 `cleanup()` |
+| 操作 | signal | computed | reactive_list | effect |
+|------|--------|----------|---------------|--------|
+| 读值 | `count()` | `double()` | `todos()` / `len(todos)` / `todos[i]` | — |
+| 写值 | `set_count(10)` / `set_count.update(...)` | 只读 | `todos.append(...)` / `todos[i] = x` | — |
+| 立即执行 | — | 懒（首次访问才计算） | — | 是（创建即执行一次） |
+| 清理 | — | 自动随依赖 | — | 调用返回的 `cleanup()` |
 
 ---
 

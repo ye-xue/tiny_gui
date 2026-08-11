@@ -25,7 +25,17 @@
 - 功能/内部 API: from tiny_gui.core import ...
 """
 
-from .core import BackgroundTask, Router, TaskPriority, create_computed, create_effect, create_signal, run_in_background
+from .core import (
+    BackgroundTask,
+    ReactiveList,
+    Router,
+    TaskPriority,
+    create_computed,
+    create_effect,
+    create_reactive_list,
+    create_signal,
+    run_in_background,
+)
 from .ui import (
     Button,
     Center,
@@ -54,6 +64,8 @@ __all__ = [
     "create_signal",
     "create_computed",
     "create_effect",
+    "create_reactive_list",
+    "ReactiveList",
     # 后台任务
     "run_in_background",
     "BackgroundTask",

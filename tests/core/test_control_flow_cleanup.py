@@ -90,7 +90,7 @@ def test_foreach_cleanup():
         created_items.append(c)
         return c
 
-    foreach_comp = ForEach(each=items, render=render_item, key=lambda item: item)
+    foreach_comp = ForEach(each=items, builder=render_item, key=lambda item: item)
 
     foreach_comp.mount()
 
@@ -117,7 +117,7 @@ def test_foreach_rerender_unmounts_old_child():
         created.append(c)
         return c
 
-    f = ForEach(each=items, key=lambda item: item["id"], render=render_item)
+    f = ForEach(each=items, key=lambda item: item["id"], builder=render_item)
     f.mount()
 
     old_first = created[0]

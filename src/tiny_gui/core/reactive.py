@@ -743,6 +743,162 @@ def get_reactive_type(value: Any) -> Optional[str]:
     return getattr(value, "_reactive_type", None)
 
 
+class ReactiveList(Generic[T]):
+    """
+    响应式列表容器 - 命令式 API，接口与 Python list 保持一致
+
+    内部由 SignalNode 持有列表，所有变异方法构造新列表后通知订阅者，
+    与框架的不可变更新模型天然兼容（signal 对就地修改不可感知）。
+
+    实例可调用（返回当前列表快照），并带 _is_reactive_getter 标记，
+    可直接作为 ForEach 的 each / 组件属性等响应式数据源。
+
+    使用示例：
+        todos = create_reactive_list([{"id": 1, "text": "学习", "done": False}])
+
+        # 读取（在 Computed/Effect 中自动追踪依赖）
+        len(todos)          # 1
+        todos[0]            # {"id": 1, ...}
+        todos()             # 当前列表快照
+
+        # 写入（list 原生命令式接口，自动触发 UI 更新）
+        todos.append({"id": 2, "text": "编码", "done": False})
+        todos.remove(todo)
+        todos[0] = {...}    # 单项更新（list 下标赋值语义，支持切片）
+        todos.pop()
+        todos.insert(0, item)
+        todos.clear()
+
+        # ForEach 直接绑定
+        ForEach(each=todos, builder=lambda item: Text(text=item["text"]))
+    """
+
+    _is_reactive_getter = True
+    _reactive_type = "signal"
+
+    def __init__(self, initial: Optional[Iterable[T]] = None):
+        self._node: SignalNode = SignalNode(list(initial) if initial is not None else [])
+
+    # ── 响应式读取 ──
+    def __call__(self) -> List[T]:
+        """返回当前列表快照（响应式读取，效果中调用建立依赖）"""
+        return self._node.get_value()
+
+    @property
+    def length(self) -> int:
+        """当前列表长度（与 len(list) 等价）"""
+        return len(self._node.get_value())
+
+    # ── list 兼容读取接口 ──
+    def __len__(self) -> int:
+        return len(self._node.get_value())
+
+    def __iter__(self):
+        return iter(self._node.get_value())
+
+    def __getitem__(self, index):
+        return self._node.get_value()[index]
+
+    def __contains__(self, item) -> bool:
+        return item in self._node.get_value()
+
+    def index(self, item, start: int = 0, stop: Optional[int] = None) -> int:
+        """返回第一个匹配项的索引（list.index 语义，使用 == 比较）；不存在抛 ValueError"""
+        items = self._node.get_value()
+        if stop is None:
+            return items.index(item, start)
+        return items.index(item, start, stop)
+
+    def count(self, item) -> int:
+        """返回匹配项的数量（list.count 语义）"""
+        return self._node.get_value().count(item)
+
+    # ── list 兼容写入接口（构造新列表 → set_value 触发通知）──
+    def __setitem__(self, index, item):
+        """单项更新：todos[i] = new_item（list 下标赋值语义，支持切片）"""
+        items = list(self._node.get_value())
+        items[index] = item
+        self._node.set_value(items)
+
+    def append(self, item):
+        """追加一项（list.append 语义）"""
+        items = list(self._node.get_value())
+        items.append(item)
+        self._node.set_value(items)
+
+    def extend(self, items: Iterable[T]):
+        """追加多项（list.extend 语义）"""
+        new_items = list(self._node.get_value())
+        new_items.extend(items)
+        self._node.set_value(new_items)
+
+    def insert(self, index: int, item):
+        """在指定索引处插入一项（list.insert 语义）"""
+        items = list(self._node.get_value())
+        items.insert(index, item)
+        self._node.set_value(items)
+
+    def pop(self, index: int = -1):
+        """移除并返回指定索引处的项（默认末尾，list.pop 语义）；越界抛 IndexError"""
+        items = list(self._node.get_value())
+        item = items.pop(index)
+        self._node.set_value(items)
+        return item
+
+    def remove(self, item):
+        """移除第一个匹配项（list.remove 语义）；不存在抛 ValueError"""
+        items = list(self._node.get_value())
+        items.remove(item)
+        self._node.set_value(items)
+
+    def clear(self):
+        """清空列表（list.clear 语义）"""
+        if self._node.get_value():
+            self._node.set_value([])
+
+    def sort(self, *, key=None, reverse: bool = False):
+        """就地排序（list.sort 语义，会触发通知）"""
+        items = list(self._node.get_value())
+        items.sort(key=key, reverse=reverse)
+        self._node.set_value(items)
+
+    def reverse(self):
+        """就地反转（list.reverse 语义，会触发通知）"""
+        items = list(self._node.get_value())
+        items.reverse()
+        self._node.set_value(items)
+
+
+def create_reactive_list(initial: Optional[Iterable[T]] = None) -> ReactiveList[T]:
+    """
+    创建响应式列表 - 命令式 API，接口与 Python list 保持一致
+
+    返回 ReactiveList 实例：
+    - 可调用（list() 返回当前列表快照），可直接作为 ForEach(each=list) 等响应式数据源
+    - 写入接口与 list 原生一致：append / remove / pop / insert / clear / extend / sort / reverse
+    - 单项更新用下标赋值：list[i] = new_item（list 语义，支持切片）
+    - 读取接口（len / list[i] / index / in）在 Computed/Effect 中自动追踪依赖
+
+    使用示例：
+        todos = create_reactive_list([{"id": 1, "text": "学习", "done": False}])
+
+        # 增删改查（自动触发 UI 更新）
+        todos.append({"id": 2, "text": "编码", "done": False})
+        todos.remove(todo)
+        todos[todos.index(todo)] = {**todo, "done": True}
+
+        # ForEach 直接绑定
+        ForEach(each=todos, builder=lambda item: Text(text=item["text"]))
+
+    Args:
+        initial: 初始列表（可迭代），默认为空列表
+
+    Returns:
+        ReactiveList 实例
+    """
+    return ReactiveList(initial)
+
+
 __all__ = [
     "create_signal",
     "create_computed",
@@ -750,6 +906,9 @@ __all__ = [
     "batch",
     "is_reactive",  # ✅ 新增：判断是否是响应式
     "get_reactive_type",  # ✅ 新增：获取响应式类型
+    # 响应式列表
+    "ReactiveList",  # 响应式列表容器（list 兼容命令式 API）
+    "create_reactive_list",  # 创建响应式列表
     # 工具函数
     "untrack",
 ]

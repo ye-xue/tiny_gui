@@ -141,17 +141,17 @@ class TestForEach:
         assert f.virtual_children is not None
 
     def test_with_list(self):
-        f = ForEach(each=["A", "B", "C"], render=lambda item: Text(text=item))
+        f = ForEach(each=["A", "B", "C"], builder=lambda item: Text(text=item))
         f.mount()
         assert len(f.virtual_children) == 3
 
     def test_empty_list(self):
-        f = ForEach(each=[], render=lambda item: Text(text=item))
+        f = ForEach(each=[], builder=lambda item: Text(text=item))
         f.mount()
         assert len(f.virtual_children) == 0
 
     def test_layout(self):
-        f = ForEach(each=["A", "B"], render=lambda item: Text(text=item))
+        f = ForEach(each=["A", "B"], builder=lambda item: Text(text=item))
         f.mount()
         constraints = BoxConstraints(0, 500, 0, 500)
         w, h = f.layout(constraints)
@@ -187,7 +187,7 @@ class TestRenderLocalCoordinates:
         assert self._has_translate(ctx, 30.0, 40.0), "Show.paint 必须 translate(offset_x, offset_y)"
 
     def test_for_each_translates_offset(self):
-        f = ForEach(each=["A", "B"], render=lambda item: Text(text=item))
+        f = ForEach(each=["A", "B"], builder=lambda item: Text(text=item))
         f.mount()
         f.offset_x = 30.0
         f.offset_y = 40.0

@@ -9,7 +9,7 @@
 包含：
 - Show: 条件渲染组件（类似 v-if），builder 模式
 - Match: 多分支条件渲染组件（类似 v-if/v-elif/v-else），builder 模式
-- ForEach: 列表渲染组件（类似 v-for），render 回调
+- ForEach: 列表渲染组件（类似 v-for），builder 模式
 
 注意：Visible / Disabled 已迁移至 tiny_gui.ui.effects 模块，
 它们是"效果包装组件"（始终持有子组件，仅修改渲染/行为），

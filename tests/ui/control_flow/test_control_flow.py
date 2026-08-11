@@ -2,7 +2,7 @@
 
 import pytest
 
-from tiny_gui import create_computed, create_signal
+from tiny_gui import create_computed, create_reactive_list, create_signal
 from tiny_gui.ui import Column, Text
 from tiny_gui.ui.control_flow import ForEach, Match, Show
 
@@ -148,7 +148,7 @@ def test_foreach_with_list():
     """测试 ForEach 组件使用普通列表"""
     f = ForEach(
         each=["A", "B", "C"],
-        render=lambda item: Text(text=item),
+        builder=lambda item: Text(text=item),
     )
     f.mount()
     assert len(f.children) == 3, "应该有3个子组件"
@@ -160,7 +160,7 @@ def test_foreach_with_reactive():
 
     f = ForEach(
         each=items,
-        render=lambda item: Text(text=item),
+        builder=lambda item: Text(text=item),
         key=lambda item: item,
     )
     f.mount()
@@ -173,11 +173,43 @@ def test_foreach_with_reactive():
     assert len(f.children) == 1, "移除项后应有1个子组件"
 
 
+def test_foreach_with_reactive_list():
+    """测试 ForEach 组件使用 create_reactive_list（命令式增删改）"""
+    todos = create_reactive_list(
+        [{"id": 1, "text": "A", "done": False}, {"id": 2, "text": "B", "done": True}]
+    )
+
+    f = ForEach(
+        each=todos,
+        key=lambda item: item["id"],
+        builder=lambda item: Text(text=f"{'✓' if item['done'] else '○'} {item['text']}"),
+    )
+    f.mount()
+    assert len(f.children) == 2, "初始应有2个子组件"
+
+    # 命令式追加
+    todos.append({"id": 3, "text": "C", "done": False})
+    assert len(f.children) == 3, "append 后应有3个子组件"
+    assert f.children[2].text == "○ C"
+
+    # 命令式单项更新（下标赋值）
+    todos[0] = {**todos[0], "done": True}
+    assert f.children[0].text == "✓ A", "下标赋值更新后该项应重新渲染"
+
+    # 命令式移除
+    todos.remove({"id": 2, "text": "B", "done": True})
+    assert len(f.children) == 2, "remove 后应有2个子组件"
+
+    # 命令式清空
+    todos.clear()
+    assert len(f.children) == 0, "clear 后应无子组件"
+
+
 def test_foreach_runtime_switch():
     """测试 ForEach 运行时在静态列表与响应式列表之间切换"""
     f = ForEach(
         each=["A", "B"],
-        render=lambda item: Text(text=item),
+        builder=lambda item: Text(text=item),
         key=lambda item: item,
     )
     f.mount()
@@ -196,6 +228,29 @@ def test_foreach_runtime_switch():
     f.each = ["1", "2"]
     assert len(f.children) == 2, "切换回静态列表应生效"
     assert f.children[0].text == "1"
+
+
+def test_foreach_runtime_change_builder():
+    """运行时修改 builder 应触发子组件重建（回归：render property 曾为死代码）"""
+    f = ForEach(
+        each=["A", "B"],
+        builder=lambda item: Text(text=item),
+    )
+    f.mount()
+    assert f.children[0].text == "A"
+
+    f.builder = lambda item: Text(text=f"[{item}]")
+    assert f.children[0].text == "[A]", "修改 builder 后应重建所有子组件"
+    assert f.children[1].text == "[B]"
+
+    # 列表清空后恢复
+    f.each = []
+    assert len(f.children) == 0
+
+    # 恢复列表渲染
+    f.each = ["A", "B"]
+    f.builder = lambda item: Text(text=item)
+    assert [c.text for c in f.children] == ["A", "B"], "修改 builder 后应恢复列表渲染"
 
 
 # ============================================================
@@ -220,7 +275,7 @@ def test_foreach_rerenders_item_when_replaced():
     f = ForEach(
         each=todos,
         key=lambda item: item["id"],
-        render=lambda item: Text(text=f"{'✓' if item['done'] else '○'} {item['text']}"),
+        builder=lambda item: Text(text=f"{'✓' if item['done'] else '○'} {item['text']}"),
     )
     f.mount()
 
@@ -241,7 +296,7 @@ def test_foreach_rerenders_all_when_all_replaced():
     f = ForEach(
         each=items,
         key=lambda item: item["id"],
-        render=lambda item: Text(text=item["name"]),
+        builder=lambda item: Text(text=item["name"]),
     )
     f.mount()
 
@@ -262,7 +317,7 @@ def test_foreach_reuses_child_when_reference_unchanged():
         created.append(c)
         return c
 
-    f = ForEach(each=items, key=lambda item: item["id"], render=render_item)
+    f = ForEach(each=items, key=lambda item: item["id"], builder=render_item)
     f.mount()
     original_children = f.children.copy()
     assert len(created) == 2
@@ -275,6 +330,122 @@ def test_foreach_reuses_child_when_reference_unchanged():
     assert len(created) == 3, "应只创建 1 个新实例"
     assert f.children[0].text == "A"
     assert f.children[1].text == "B2"
+
+
+# ============================================================
+# ForEach index 支持测试
+# ============================================================
+
+
+def test_foreach_builder_with_index():
+    """builder 接收第二个参数 index 时，应传入正确的下标"""
+    f = ForEach(
+        each=["A", "B", "C"],
+        builder=lambda item, index: Text(text=f"{index}:{item}"),
+    )
+    f.mount()
+    assert [c.text for c in f.children] == ["0:A", "1:B", "2:C"]
+
+
+def test_foreach_builder_with_index_rerenders_on_move():
+    """builder 使用 index 时，列表移动导致 index 变化应重建该项（保证序号正确）"""
+    items, set_items = create_signal(["A", "B", "C"])
+
+    created = []
+
+    def render_item(item, index):
+        c = Text(text=f"{index}:{item}")
+        created.append((item, index))
+        return c
+
+    f = ForEach(each=items, builder=render_item)
+    f.mount()
+    assert len(created) == 3
+    assert [c.text for c in f.children] == ["0:A", "1:B", "2:C"]
+
+    # B 移到最前面：A 的 index 0→1（引用未变但 index 变化）→ 应重建
+    set_items(["B", "A", "C"])
+
+    assert [c.text for c in f.children] == ["0:B", "1:A", "2:C"], "index 变化后序号应正确"
+    assert len(created) == 5, "index 变化的项应重建（A、B 各重建一次，C 位置不变复用）"
+
+
+def test_foreach_builder_without_index_reuses_on_move():
+    """builder 不使用 index 时，列表移动仅引用未变应复用子组件（不重建）"""
+    items, set_items = create_signal(["A", "B", "C"])
+
+    created = []
+
+    def render_item(item):
+        c = Text(text=item)
+        created.append(c)
+        return c
+
+    f = ForEach(each=items, builder=render_item)
+    f.mount()
+    original = f.children.copy()
+    assert len(created) == 3
+
+    set_items(["B", "A", "C"])
+
+    assert len(created) == 3, "不使用 index 时移动不应创建新实例"
+    assert f.children[0] is original[1], "应复用原 B 实例"
+    assert f.children[1] is original[0], "应复用原 A 实例"
+
+
+# ============================================================
+# ForEach 空状态占位测试（使用 Show 组件控制）
+# ============================================================
+
+
+def test_foreach_empty_state_with_show():
+    """空列表时可用 Show 组件控制占位显示（when 用 Computed）"""
+    items, set_items = create_signal([])
+    is_empty = create_computed(lambda: len(items()) == 0)
+
+    f = ForEach(each=items, builder=lambda item: Text(text=item))
+    f.mount()
+
+    s = Show(
+        when=is_empty,
+        builder=lambda: Text(text="暂无数据"),
+    )
+    s.mount()
+    assert len(s._current_children) == 1, "列表为空时 Show 应显示占位"
+    assert s._current_children[0].text == "暂无数据"
+
+    set_items(["A", "B"])
+    assert len(s._current_children) == 0, "列表非空时 Show 应隐藏占位"
+    assert len(f.children) == 2, "ForEach 应渲染列表项"
+
+    set_items([])
+    assert len(s._current_children) == 1, "列表再次为空时 Show 应重新显示占位"
+
+
+def test_foreach_empty_state_with_reactive_list():
+    """配合 create_reactive_list 使用 Show 控制空状态"""
+    todos = create_reactive_list([{"id": 1, "text": "A", "done": False}])
+    is_empty = create_computed(lambda: len(todos) == 0)
+
+    f = ForEach(
+        each=todos,
+        builder=lambda item: Text(text=item["text"]),
+    )
+    f.mount()
+
+    s = Show(
+        when=is_empty,
+        builder=lambda: Text(text="暂无任务"),
+    )
+    s.mount()
+    assert len(s._current_children) == 0, "列表非空时不应显示占位"
+
+    todos.remove(todos[0])
+    assert len(s._current_children) == 1, "列表清空后应显示占位"
+    assert s._current_children[0].text == "暂无任务"
+
+    todos.append({"id": 2, "text": "B", "done": False})
+    assert len(s._current_children) == 0, "添加数据后应隐藏占位"
 
 
 # ============================================================

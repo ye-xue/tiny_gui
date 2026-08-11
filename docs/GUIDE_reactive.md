@@ -343,6 +343,34 @@ cleanup()
 
 ---
 
+## 响应式列表
+
+列表型数据推荐使用 `create_reactive_list`：命令式增删改（接口与 Python list 一致），自动触发 UI 更新，无需手动构造新列表。
+
+```python
+from tiny_gui.core import create_reactive_list
+from tiny_gui.ui import ForEach, Text
+
+todos = create_reactive_list([{"id": 1, "text": "学习", "done": False}])
+
+# ✅ 命令式增删改，自动触发 ForEach 更新
+todos.append({"id": 2, "text": "编码", "done": False})
+todos.remove(todo)
+todos[todos.index(todo)] = {**todo, "done": True}   # 单项更新
+todos.clear()
+
+# ✅ 可调用（返回当前列表快照），读取接口在 Computed/Effect 中自动追踪依赖
+active_count = create_computed(lambda: sum(1 for t in todos if t["done"]))
+print(len(todos), todos[0])
+
+# ✅ 直接绑定 ForEach
+ForEach(each=todos, builder=lambda item: Text(text=item["text"]))
+```
+
+> 对比 `create_signal`：`set_todos(todos() + [new_todo])`（构造新列表）vs `todos.append(new_todo)`（命令式）。二者底层一致（都是替换为新列表对象），ReactiveList 只是把"构造新列表"封装进方法内部。
+
+---
+
 ## 完整示例
 
 ### 待办事项应用

@@ -138,7 +138,7 @@ window.run()
 
 | 入口 | 内容 | 示例 |
 |------|------|------|
-| `from tiny_gui import ...` | 精选 API：`create_signal` / `create_computed` / `create_effect`、`run_in_background` / `BackgroundTask` / `TaskPriority`、`Router`，以及常用组件（`Window` / `Component` / `Column` / `Row` / `Container` / `Stack` / `Center` / `Padding` / `SizedBox` / `Expanded` / `ListView` / `Text` / `Button` / `Input` / `Checkbox` / `Dialog` / `Message` / `Show` / `ForEach` / `RouterView`） | `from tiny_gui import create_signal` |
+| `from tiny_gui import ...` | 精选 API：`create_signal` / `create_computed` / `create_effect` / `create_reactive_list` / `ReactiveList`、`run_in_background` / `BackgroundTask` / `TaskPriority`、`Router`，以及常用组件（`Window` / `Component` / `Column` / `Row` / `Container` / `Stack` / `Center` / `Padding` / `SizedBox` / `Expanded` / `ListView` / `Text` / `Button` / `Input` / `Checkbox` / `Dialog` / `Message` / `Show` / `ForEach` / `RouterView`） | `from tiny_gui import create_signal` |
 | `from tiny_gui.ui import ...` | **完整组件库与枚举**（Tag、Badge、Slider、Select、Tabs、Table、Tree 等全部组件） | `from tiny_gui.ui import Select, ComponentSize` |
 | `from tiny_gui.core import ...` | 核心功能（事件、动画、Overlay、定时器、焦点管理等） | `from tiny_gui.core import Router, OverlayStack` |
 | `from tiny_gui.theme import ...` | 主题令牌与主题管理 | `from tiny_gui.theme import DesignTokens` |
@@ -204,9 +204,11 @@ window.run()
 
 | 组件 | 用途 | 示例 |
 |------|------|------|
-| ForEach | 循环渲染 | `ForEach(data=list, builder=func)` |
-| Show | 条件渲染 | `Show(condition=bool, child=...)` |
-| Match | 多分支 | `Match(value=x, cases={...})` |
+| ForEach | 循环渲染 | `ForEach(each=todos, builder=lambda item: Text(text=item))` |
+| Show | 条件渲染 | `Show(when=flag, builder=lambda: Text(text="内容"))` |
+| Match | 多分支 | `Match(cases=[(cond, builder), ...])` |
+
+> 💡 配合 `create_reactive_list` 使用：`todos.append(...)` / `todos.remove(...)` / `todos[i] = {...}`，命令式增删改自动触发 ForEach 更新。
 
 ---
 
@@ -397,6 +399,26 @@ set_count(2)  # 输出: Count changed to: 2
 # 清理 effect（停止监听）
 cleanup()
 set_count(3)  # 不会输出
+```
+
+#### create_reactive_list - 响应式列表（命令式增删改）
+
+```python
+from tiny_gui import create_reactive_list, ForEach
+from tiny_gui.ui import Text
+
+todos = create_reactive_list([
+    {"id": 1, "text": "学习", "done": False},
+])
+
+# ✅ 命令式 API，接口与 Python list 一致，自动触发 UI 更新
+todos.append({"id": 2, "text": "编码", "done": False})   # 追加
+todos.remove(todo)                                        # 移除
+todos[todos.index(todo)] = {**todo, "done": True}         # 单项更新（下标赋值）
+todos.pop() / todos.insert(0, item) / todos.clear()       # 其他 list 方法同样可用
+
+# ✅ 直接绑定 ForEach（无需手动构造新列表）
+ForEach(each=todos, builder=lambda item: Text(text=item["text"]))
 ```
 
 #### 链式计算属性
