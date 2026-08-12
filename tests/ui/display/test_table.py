@@ -306,6 +306,25 @@ class TestVirtualTable:
         assert len(t.records) == 0
         assert t.row_count == 0
 
+    def test_reactive_list_slice_replace_syncs(self):
+        """数据源切片赋值（整表替换）后表格自动同步，且订阅保持存活"""
+        from tiny_gui.core import create_reactive_list
+
+        source = create_reactive_list(
+            [{"id": "1", "name": "张三", "score": "85"}, {"id": "2", "name": "李四", "score": "92"}]
+        )
+        t = self._make_table(row_key="id")
+        t.records = source
+
+        source[:] = [{"id": "9", "name": "新A", "score": "99"}, {"id": "10", "name": "新B", "score": "88"}]
+        assert len(t.records) == 2
+        assert t.records[0]["name"] == "新A"
+        assert t.records[1]["name"] == "新B"
+
+        source.append({"id": "11", "name": "追加", "score": "77"})
+        assert len(t.records) == 3, "切片替换后订阅应保持存活"
+        assert t.records[-1]["name"] == "追加"
+
     def test_reactive_list_scroll_preserved(self):
         """数据源增量变更不应重置滚动位置"""
         from tiny_gui.core import create_reactive_list

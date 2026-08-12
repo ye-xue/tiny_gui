@@ -15,6 +15,7 @@ append / remove / 下标赋值 / clear 等），表格不再提供 CRUD 方法�
 
 from typing import Any, Callable, Dict, List, Optional, Union
 
+from .....core.logger import logger
 from .....core.reactive import ReactiveList
 
 
@@ -174,6 +175,12 @@ class VirtualTableDataMixin:
 
     def _set_data(self, value: Union[List[Dict], ReactiveList]):
         """统一的数据设置入口（普通 list / 整表替换）"""
+        if self._data_source is not None:
+            logger.warning(
+                "records/data 赋普通 list 会切断响应式数据源订阅，此后数据源的 "
+                "append/insert/remove/下标赋值/clear 将不再同步到表格；"
+                "如需整表替换且保持响应式，请使用切片赋值：records[:] = new_list"
+            )
         self._unsubscribe_data_source()
         self._data = value or []
         self._row_count = len(self._data)

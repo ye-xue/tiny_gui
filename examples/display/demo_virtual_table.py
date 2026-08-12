@@ -8,7 +8,7 @@ VirtualTable 虚拟滚动表格 VTable 风格完整演示
 演示内容：
 1. 基础特性 - 列类型系统(text/link/progress/checkbox/radio/sequence/image) + 冻结列 + 排序
 2. 列宽模式 - fixed/auto/min/max + 手动拖拽调整列宽
-3. VTable 风格 API - set_records/append_records/insert_record/delete_records/update_record
+3. 响应式数据源 API - create_reactive_list + list 接口（extend/insert/remove/下标赋值/切片替换/clear）
 4. 行键与选择 - row_key + get_select_records/get_select_keys/get_record_by_key
 5. 提示与空数据 - tooltip(超长省略提示) + empty_tip(空数据提示)
 6. 自定义渲染 - field_format + custom_style + custom_render
@@ -80,7 +80,7 @@ def create_demo_window():
 
     # ===== 状态信号 =====
     select_info, set_select_info = create_signal("未选择")
-    api_info, set_api_info = create_signal("点击按钮调用 VTable 风格 API")
+    api_info, set_api_info = create_signal("点击按钮调用响应式数据源 API")
     sort_info, set_sort_info = create_signal("未排序")
 
     # ===== 自定义样式回调 =====
@@ -224,7 +224,7 @@ def create_demo_window():
         tooltip_enabled=True,
     )
 
-    # ===== 3. VTable API 演示（create_reactive_list 数据源）=====
+    # ===== 3. 响应式数据源 API 演示（create_reactive_list）=====
     api_columns = [
         TableColumn(key="seq", title="序号", width=60, align=TableColumnAlign.CENTER, cell_type=TableCellType.SEQUENCE),
         TableColumn(key="id", title="ID", width=70, align=TableColumnAlign.CENTER),
@@ -233,7 +233,7 @@ def create_demo_window():
         TableColumn(key="city", title="城市", width=80),
     ]
 
-    # 响应式数据源：增删改用 list 接口（append/remove/下标赋值/clear），表格自动刷新
+    # 响应式数据源：增删改用 list 接口（append/remove/下标赋值/切片替换/clear），表格自动刷新
     table3_records = create_reactive_list(data[:20].copy())
 
     table3 = VirtualTable(
@@ -625,10 +625,10 @@ def create_demo_window():
             set_api_info(f"records[0] = {{...}}: name={table3_records[0]['name']}, age={table3_records[0]['age']}")
 
     def set_records_demo():
-        # 整表替换：records 属性赋值（普通 list）
+        # 整表替换：切片赋值（保持响应式数据源，后续 list 操作仍生效）
         new_data = [{"id": 2000 + i, "name": f"重置{i}", "age": 20 + i, "city": "杭州"} for i in range(5)]
-        table3.records = new_data
-        set_api_info(f"records = [...]: 重置为 {len(new_data)} 条")
+        table3_records[:] = new_data
+        set_api_info(f"records[:] = [...]: 重置为 {len(new_data)} 条")
 
     def clear_demo():
         table3_records.clear()  # list 接口：clear
@@ -716,11 +716,11 @@ def create_demo_window():
             SizedBox(height=25),
             Divider(),
             SizedBox(height=10),
-            # ===== 3. VTable API =====
-            Text(text="3  VTable 风格 API", font_size=18, bold=True),
+            # ===== 3. 响应式数据源 API =====
+            Text(text="3  响应式数据源 API（list 接口）", font_size=18, bold=True),
             SizedBox(height=8),
             Text(
-                text="set_records / append_records / insert_record / delete_records / update_record / clear",
+                text="extend 追加 / insert 插入 / remove 删除 / 下标赋值更新 / 切片替换 / clear 清空",
                 type="info",
                 font_size=12,
             ),
@@ -750,7 +750,7 @@ def create_demo_window():
                     SizedBox(width=8),
                     Button(text="update首条", on_click=update_record_demo),
                     SizedBox(width=8),
-                    Button(text="set_records", on_click=set_records_demo),
+                    Button(text="切片替换", on_click=set_records_demo),
                     SizedBox(width=8),
                     Button(text="clear", on_click=clear_demo),
                 ],
@@ -999,9 +999,9 @@ if __name__ == "__main__":
     print("     - width_mode: auto/min/max/fixed")
     print("     - 拖动标题分割线调整列宽")
     print()
-    print("  3. VTable 风格 API")
-    print("     - set_records / append_records / insert_record")
-    print("     - delete_records / update_record / clear")
+    print("  3. 响应式数据源 API")
+    print("     - extend / insert / remove / 下标赋值")
+    print("     - 切片替换 / clear")
     print("     - get_select_records / get_select_keys / get_record_by_key")
     print()
     print("  4. 空数据提示")
