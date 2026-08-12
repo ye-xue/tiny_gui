@@ -410,7 +410,7 @@ class VirtualTableEditMixin:
         cx = offset_x
         for i in range(col_idx):
             cx += col_widths[i]
-        row_y = self._get_row_y_position(row_idx) - self.scroll_offset
+        row_y = self._header_height + self._get_row_y_position(row_idx) - self.scroll_offset
         row_h = self._get_row_height_at(row_idx)
 
         self._render_editor(context, cx, row_y, col_widths[col_idx], row_h)

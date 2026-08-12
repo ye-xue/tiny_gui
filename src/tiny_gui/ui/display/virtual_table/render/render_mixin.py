@@ -1189,7 +1189,7 @@ class VirtualTableRenderMixin:
         cx = offset_x
         for i in range(col_idx):
             cx += col_widths[i]
-        row_y = self._get_row_y_position(row_idx) - self.scroll_offset
+        row_y = self._header_height + self._get_row_y_position(row_idx) - self.scroll_offset
         row_h = self._get_row_height_at(row_idx)
 
         primary_color = DesignTokens.colors.primary
@@ -1557,7 +1557,7 @@ class VirtualTableRenderMixin:
             if row_data is None:
                 continue
 
-            row_y = self._get_row_y_position(row_idx) - self.scroll_offset
+            row_y = self._header_height + self._get_row_y_position(row_idx) - self.scroll_offset
             row_h = self._get_row_height_at(row_idx)
             row_rect = Rect(offset_x, row_y, row_bg_width, row_h)
 

@@ -451,6 +451,80 @@ class TestCellNode:
 
 
 # ============================================================================
+# _render_rows 行 y 坐标（回归：d6cd51a 局部坐标重构丢失 + _header_height）
+# ============================================================================
+
+
+class _RecordingContext:
+    """记录 draw_rectangle 调用的最小 mock 渲染上下文"""
+
+    def __init__(self):
+        self.rects = []
+
+    def save_clip(self):
+        pass
+
+    def restore_clip(self):
+        pass
+
+    def clip_rect(self, x, y, w, h):
+        pass
+
+    def draw_rectangle(self, rect, **kwargs):
+        self.rects.append(rect)
+
+    def draw_text(self, text, rect, font, color):
+        pass
+
+
+class TestRenderRowsYOffset:
+    """回归测试：行背景/单元格的 y 必须包含表头偏移，与边框和命中测试一致"""
+
+    def test_row_background_y_starts_below_header(self):
+        """第 0 行悬停背景 y == header_height（而非 0）"""
+        t = _make_table(header_height=44, row_height=40)
+        t.stripe = False
+        t._hovered_row = 0
+        t.scroll_offset = 0
+        ctx = _RecordingContext()
+        col_widths = t._get_col_widths(t.width - t._v_scrollbar_width)
+        t._render_rows(ctx, col_widths)
+        assert ctx.rects, "应绘制行背景"
+        row_rect = ctx.rects[0]
+        assert row_rect.y == pytest.approx(44)
+        assert row_rect.height == pytest.approx(40)
+
+    def test_row_background_y_with_scroll_offset(self):
+        """滚动后行 y = header_height + 行偏移 - scroll_offset"""
+        t = _make_table(header_height=44, row_height=40)
+        t.stripe = False
+        t._hovered_row = 2
+        t.scroll_offset = 80
+        ctx = _RecordingContext()
+        col_widths = t._get_col_widths(t.width - t._v_scrollbar_width)
+        t._render_rows(ctx, col_widths)
+        assert ctx.rects, "应绘制行背景"
+        row_rect = ctx.rects[0]
+        # y = 44 + 2*40 - 80 = 44
+        assert row_rect.y == pytest.approx(44)
+        assert row_rect.height == pytest.approx(40)
+
+    def test_row_background_y_matches_hit_test(self):
+        """渲染 y 与 _get_row_idx_at_y 命中测试互为逆运算（无错位）"""
+        t = _make_table(header_height=44, row_height=40)
+        t.stripe = False
+        t._hovered_row = 1
+        t.scroll_offset = 0
+        ctx = _RecordingContext()
+        col_widths = t._get_col_widths(t.width - t._v_scrollbar_width)
+        t._render_rows(ctx, col_widths)
+        row_rect = ctx.rects[0]
+        # 行 1 渲染范围 [84, 124)，中心点 y=104 命中测试应返回行 1
+        hit_row = t._get_row_idx_at_y(row_rect.y + row_rect.height / 2)
+        assert hit_row == 1
+
+
+# ============================================================================
 # Mixin 类结构
 # ============================================================================
 
