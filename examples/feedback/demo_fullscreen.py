@@ -7,7 +7,7 @@ Fullscreen 全屏组件完整功能演示
 
 from tiny_gui.ui import Window, Column, Row, Text, Button, SizedBox, ListView
 from tiny_gui.ui.feedback.fullscreen import Fullscreen
-from tiny_gui import create_signal
+from tiny_gui import create_signal, create_computed
 
 
 def create_demo_window():
@@ -27,12 +27,13 @@ def create_demo_window():
 
     # ---- 2. 响应式绑定 ----
     active, set_active = create_signal(False)
+    active_text = create_computed(lambda: f"全屏状态: {'激活' if active() else '未激活'}")
     reactive_fs = Fullscreen(
         child=Column(
             children=[
                 Text(text="响应式全屏", font_size=32, bold=True),
                 SizedBox(height=20),
-                Text(text=lambda: f"全屏状态: {'激活' if active() else '未激活'}"),
+                Text(text=active_text),
                 SizedBox(height=30),
                 Button(text="退出全屏", type="primary", on_click=lambda: set_active(False)),
             ],
