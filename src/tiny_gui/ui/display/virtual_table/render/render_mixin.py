@@ -1412,7 +1412,9 @@ class VirtualTableRenderMixin:
                 cx += col_widths[i]
                 continue
 
-            self._render_single_col_title(context, col, cx, header_y, col_widths[i], row_height, font, text_color)
+            self._render_single_col_title(
+                context, col, cx, header_y, col_widths[i], row_height, font, text_color, i
+            )
 
             # 列间垂直分割线
             if i > start_col and self._border:
@@ -1444,8 +1446,21 @@ class VirtualTableRenderMixin:
         row_height: float,
         font: Font,
         text_color: Color,
+        col_idx: int = -1,
     ):
         """渲染单个列标题"""
+        # 拖拽中的列高亮提示
+        if self._dragging_col_idx == col_idx:
+            hl_color = DesignTokens.colors.primary.with_alpha(18)
+            context.draw_rectangle(Rect(cx, header_y, col_width, row_height), fill_color=hl_color)
+            context.draw_rectangle(
+                Rect(cx, header_y, col_width, row_height),
+                fill_color=None,
+                border_color=DesignTokens.colors.primary,
+                border_width=1,
+                radius=2,
+            )
+
         if col.cell_type == TableCellType.CHECKBOX:
             self._render_header_checkbox(context, col, cx, header_y, col_width, row_height)
             return
@@ -1667,7 +1682,8 @@ class VirtualTableRenderMixin:
         )
 
         body_top = self._header_height
-        body_bottom = self.height
+        # 扣除表尾汇总行与水平滚动条占用的高度，防止行/列分隔线画进汇总行区域
+        body_bottom = self.height - self._summary_height - self._h_scrollbar_height
 
         # 数据为空时不绘制列分割线和行分割线
         if self._get_total_row_count() == 0:

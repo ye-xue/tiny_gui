@@ -403,11 +403,14 @@ def create_demo_window():
 
     # ===== 7. 列拖拽 + 列显示隐藏 + CSV (独立表格，不复用 table3) =====
     drag_columns = [
-        TableColumn(key="seq", title="序号", width=60, align=TableColumnAlign.CENTER, cell_type=TableCellType.SEQUENCE),
-        TableColumn(key="id", title="ID", width=70, align=TableColumnAlign.CENTER),
-        TableColumn(key="name", title="姓名", width=80),
-        TableColumn(key="age", title="年龄", width=60, align=TableColumnAlign.CENTER),
-        TableColumn(key="city", title="城市", width=80),
+        TableColumn(
+            key="seq", title="序号", width=60, align=TableColumnAlign.CENTER, cell_type=TableCellType.SEQUENCE,
+            draggable=True,
+        ),
+        TableColumn(key="id", title="ID", width=70, align=TableColumnAlign.CENTER, draggable=True),
+        TableColumn(key="name", title="姓名", width=80, draggable=True),
+        TableColumn(key="age", title="年龄", width=60, align=TableColumnAlign.CENTER, draggable=True),
+        TableColumn(key="city", title="城市", width=80, draggable=True),
     ]
 
     table8 = VirtualTable(
@@ -847,7 +850,7 @@ def create_demo_window():
                     ),
                     SizedBox(width=8),
                     Button(
-                        text="姓名列移到最前", on_click=lambda: (table8.move_column(1, 0), set_api_info("列已移动"))
+                        text="姓名列移到最前", on_click=lambda: (table8.move_column(2, 0), set_api_info("列已移动"))
                     ),
                     SizedBox(width=8),
                     Button(

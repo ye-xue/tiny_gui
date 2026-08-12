@@ -41,6 +41,30 @@ class VirtualTableEventsMixin:
             self.request_repaint()
             return
 
+        # 处理列拖拽排序：拖动中实时将列移动到光标命中的位置
+        if self._dragging_col_idx is not None:
+            target = self._hit_test_col(local_x)
+            if 0 <= target < len(self._columns) and target != self._dragging_col_idx:
+                self.move_column(self._dragging_col_idx, target)
+                self._dragging_col_idx = target
+            return
+
+        # 按下未确认：位移超过阈值则进入拖拽模式，并立即执行首次重排
+        if self._drag_pending_col is not None:
+            if (
+                abs(local_x - self._drag_start_x) > self._DRAG_THRESHOLD
+                or abs(local_y - self._drag_start_y) > self._DRAG_THRESHOLD
+            ):
+                self._dragging_col_idx = self._drag_pending_col
+                self._drag_pending_col = None
+                self.set_cursor(CursorType.MOVE)
+                target = self._hit_test_col(local_x)
+                if 0 <= target < len(self._columns) and target != self._dragging_col_idx:
+                    self.move_column(self._dragging_col_idx, target)
+                    self._dragging_col_idx = target
+                self.request_repaint()
+                return
+
         old_hovered_row = self._hovered_row
         old_hovered_col = self._hovered_col
         old_divider = self._hovered_divider
@@ -99,6 +123,12 @@ class VirtualTableEventsMixin:
             self.request_repaint()
 
     def _handle_mouse_leave(self, event):
+        # 未确认的拖拽在移出组件时取消（拖拽中的状态由鼠标捕获继续驱动）
+        if self._drag_pending_col is not None:
+            self._drag_pending_col = None
+            window = self.get_root_window()
+            if window:
+                window.focus_manager.release_mouse_capture(self)
         if self._hovered_row != -1 or self._hovered_col != -1 or self._hovered_divider is not None:
             self._hovered_row = -1
             self._hovered_col = -1
@@ -142,11 +172,21 @@ class VirtualTableEventsMixin:
         clicked_col = self._hit_test_col(local_x)
 
         if local_y < self._header_height:
-            # 表头点击 - 排序 或 全选复选框
+            # 表头点击 - 排序 / 全选复选框 / 列拖拽
             if clicked_col >= 0 and clicked_col < len(self._columns):
                 col = self._columns[clicked_col]
                 if col.cell_type == TableCellType.CHECKBOX:
                     self._toggle_checkbox_all(col)
+                    return
+                if col.draggable:
+                    # 拖拽与排序延迟判定：按下仅记录起点并捕获鼠标，
+                    # 移动超过阈值进入拖拽，否则 mouse up 时视为点击触发排序
+                    self._drag_pending_col = clicked_col
+                    self._drag_start_x = local_x
+                    self._drag_start_y = local_y
+                    window = self.get_root_window()
+                    if window:
+                        window.focus_manager.request_mouse_capture(self)
                     return
                 if col.sortable:
                     self._toggle_sort(col.key)
@@ -242,6 +282,28 @@ class VirtualTableEventsMixin:
             if window:
                 window.focus_manager.release_mouse_capture(self)
             self.request_repaint()
+
+        # 列拖拽结束（拖拽过程中已实时重排）
+        if self._dragging_col_idx is not None:
+            self._dragging_col_idx = None
+            self.set_cursor(CursorType.ARROW)
+            window = self.get_root_window()
+            if window:
+                window.focus_manager.release_mouse_capture(self)
+            self.request_repaint()
+            return
+
+        # 按下后未发生拖拽 → 普通点击，触发列排序
+        if self._drag_pending_col is not None:
+            pending = self._drag_pending_col
+            self._drag_pending_col = None
+            window = self.get_root_window()
+            if window:
+                window.focus_manager.release_mouse_capture(self)
+            col = self._columns[pending]
+            if col.sortable:
+                self._toggle_sort(col.key)
+            return
 
     def _handle_double_click(self, event):
         """双击进入编辑模式"""

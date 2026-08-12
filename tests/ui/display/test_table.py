@@ -1094,6 +1094,127 @@ class TestVirtualTableEvents:
         assert t._context_menu is None or isinstance(t._context_menu, dict)
 
 
+class TestVirtualTableColumnDrag:
+    """列拖拽排序交互测试"""
+
+    def _make_draggable_table(self, rows=10, cols=3):
+        columns = [
+            TableColumn(key=f"c{i}", title=f"列{i}", width=100, sortable=True, draggable=True) for i in range(cols)
+        ]
+        data = [{f"c{i}": f"r{j}c{i}" for i in range(cols)} for j in range(rows)]
+        t = VirtualTable(columns=columns, records=data)
+        t.layout(BoxConstraints.tight(400, 300))
+        return t
+
+    def test_mouse_down_on_draggable_header_does_not_sort_immediately(self):
+        """draggable 表头按下不应立即触发排序（等待拖拽判定）"""
+        t = self._make_draggable_table()
+        evt = MouseInputEvent(EventType.MOUSE_DOWN, MouseEvent(x=50, y=22))  # 第 0 列表头中心
+        t._handle_mouse_down(evt)
+        assert t._drag_pending_col == 0, "按下应记录 pending 拖拽列"
+        assert t._dragging_col_idx is None
+        assert len(t.sort_state) == 0, "按下不应立即排序"
+
+    def test_small_move_within_threshold_stays_pending(self):
+        """位移未超过阈值不应进入拖拽"""
+        t = self._make_draggable_table()
+        t._handle_mouse_down(MouseInputEvent(EventType.MOUSE_DOWN, MouseEvent(x=50, y=22)))
+        t._handle_mouse_move(MouseInputEvent(EventType.MOUSE_MOVE, MouseEvent(x=52, y=22)))  # 位移 2px < 4
+        assert t._dragging_col_idx is None
+        assert t._drag_pending_col == 0
+
+    def test_drag_past_threshold_reorders_live(self):
+        """拖拽超过阈值后实时重排列顺序"""
+        t = self._make_draggable_table()
+        t._handle_mouse_down(MouseInputEvent(EventType.MOUSE_DOWN, MouseEvent(x=50, y=22)))
+        # 移到第 1 列位置：位移 100px 超过阈值，且命中列变为 1
+        t._handle_mouse_move(MouseInputEvent(EventType.MOUSE_MOVE, MouseEvent(x=150, y=22)))
+        assert t._dragging_col_idx == 1, "拖拽应移动到命中列"
+        assert t.get_column_order() == ["c1", "c0", "c2"], "列顺序应实时更新"
+
+    def test_mouse_up_finishes_drag_keeps_order(self):
+        """释放鼠标结束拖拽，列顺序保持不变，状态清理"""
+        t = self._make_draggable_table()
+        t._handle_mouse_down(MouseInputEvent(EventType.MOUSE_DOWN, MouseEvent(x=50, y=22)))
+        t._handle_mouse_move(MouseInputEvent(EventType.MOUSE_MOVE, MouseEvent(x=150, y=22)))
+        t._handle_mouse_up(MouseInputEvent(EventType.MOUSE_UP, MouseEvent(x=150, y=22)))
+        assert t.get_column_order() == ["c1", "c0", "c2"]
+        assert t._dragging_col_idx is None
+        assert t._drag_pending_col is None
+        assert len(t.sort_state) == 0, "拖拽不应触发排序"
+
+    def test_click_without_drag_toggles_sort(self):
+        """draggable 列未拖拽的普通点击仍触发排序"""
+        t = self._make_draggable_table()
+        t._handle_mouse_down(MouseInputEvent(EventType.MOUSE_DOWN, MouseEvent(x=50, y=22)))
+        t._handle_mouse_up(MouseInputEvent(EventType.MOUSE_UP, MouseEvent(x=50, y=22)))
+        assert len(t.sort_state) == 1, "普通点击应触发排序"
+        assert t.sort_state[0]["field"] == "c0"
+        assert t._drag_pending_col is None
+
+    def test_non_draggable_column_sorts_on_mouse_down(self):
+        """非 draggable 列保持原有行为：按下即排序"""
+        columns = [TableColumn(key=f"c{i}", title=f"列{i}", width=100, sortable=True) for i in range(3)]
+        t = VirtualTable(columns=columns, records=[{"c0": 0, "c1": 1, "c2": 2}])
+        t.layout(BoxConstraints.tight(400, 300))
+        evt = MouseInputEvent(EventType.MOUSE_DOWN, MouseEvent(x=50, y=22))
+        t._handle_mouse_down(evt)
+        assert t._drag_pending_col is None
+        assert len(t.sort_state) == 1, "非 draggable 列按下应排序"
+
+
+class TestVirtualTableSummaryBorders:
+    """表尾汇总行边框回归测试：滚动时行分隔线不得画进汇总行区域"""
+
+    def _make_summary_table(self):
+        columns = [
+            TableColumn(key=f"c{i}", title=f"列{i}", width=100) for i in range(3)
+        ]
+        data = [{f"c{i}": i for i in range(3)} for _ in range(50)]
+        t = VirtualTable(
+            columns=columns,
+            records=data,
+            row_height=40,
+            header_height=44,
+            summary={"height": 40, "auto_sum": True},
+        )
+        t.layout(BoxConstraints.tight(400, 400))
+        return t
+
+    def test_no_horizontal_border_inside_summary_area(self):
+        """滚动中间位置时，汇总行区域内不得出现横向行分隔线"""
+        t = self._make_summary_table()
+        t.scroll_offset = 400  # 滚动 10 行（中间位置，复现原 bug 的场景）
+        ctx = SpyContext()
+        col_widths = t._get_col_widths(t.width - t._v_scrollbar_width)
+        t._render_borders(ctx, col_widths)
+
+        summary_top = t.height - t._summary_height  # 360
+        for call in ctx.calls:
+            if call["method"] != "draw_line":
+                continue
+            # 横向行分隔线：x1==0 且 x2==width
+            if call["x1"] == 0 and call["x2"] == t.width:
+                assert call["y1"] <= summary_top, (
+                    f"行分隔线 y={call['y1']} 不应进入汇总行区域（{summary_top} 以下）"
+                )
+
+    def test_vertical_borders_stop_at_summary_top(self):
+        """列分隔线应止于汇总行顶部，不穿透汇总行"""
+        t = self._make_summary_table()
+        t.scroll_offset = 400
+        ctx = SpyContext()
+        col_widths = t._get_col_widths(t.width - t._v_scrollbar_width)
+        t._render_borders(ctx, col_widths)
+
+        summary_top = t.height - t._summary_height
+        for call in ctx.calls:
+            if call["method"] != "draw_line":
+                continue
+            if call["x1"] == call["x2"]:  # 垂直列分隔线
+                assert call["y2"] <= summary_top, f"列分隔线不应超过汇总行顶部 {summary_top}"
+
+
 class TestVirtualTableEditIntegration:
     """编辑器集成测试（TODO #31）"""
 

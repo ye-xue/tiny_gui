@@ -123,6 +123,7 @@ class VirtualTable(
     _MENU_WIDTH = 160  # 右键菜单宽度
     _WHEEL_STEP = 40  # 滚轮步长
     _RESIZE_HIT_RADIUS = 4  # 列宽拖拽热区半径
+    _DRAG_THRESHOLD = 4  # 列拖拽触发位移阈值（超过才判定为拖拽，否则视为点击排序）
 
     def __init__(
         self,
@@ -274,9 +275,11 @@ class VirtualTable(
         self._checkbox_counts_cache: Dict[str, Tuple[int, int]] = {}
         self._checkbox_cache_signature = None
 
-        # 列拖拽排序状态 [TODO: 列拖拽排序功能未实现]
-        self._dragging_col_idx: Optional[int] = None
-        self._drag_over_col_idx: Optional[int] = None
+        # 列拖拽排序状态
+        self._dragging_col_idx: Optional[int] = None  # 正在拖拽的列索引
+        self._drag_pending_col: Optional[int] = None  # 按下未确认的列索引（移动超过阈值才进入拖拽）
+        self._drag_start_x: float = 0  # 拖拽按下起点 x
+        self._drag_start_y: float = 0  # 拖拽按下起点 y
 
         # 筛选状态
         self._filter_states: Dict[str, Any] = {}  # {col_key: filter_value}
