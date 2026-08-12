@@ -269,6 +269,13 @@ DWRITE_WORD_WRAPPING_WRAP: Final[int] = 0
 DWRITE_WORD_WRAPPING_NO_WRAP: Final[int] = 1
 DWRITE_MEASURING_MODE_NATURAL: Final[int] = 0
 
+# Direct2D 错误码（EndDraw 返回值，unsigned 形式）
+# D2DERR_RECREATE_TARGET：底层表面变化（窗口缩放/DPI 变化），需重建 RT 后重绘
+# D2DERR_WRONG_RESOURCE_DOMAIN：资源（bitmap/brush）绑定到已重建的 RT 域，需重建 RT 并重绘
+# 两者均为窗口调整尺寸期间的预期状态，不视为错误
+D2DERR_RECREATE_TARGET: Final[int] = 0x8899000C
+D2DERR_WRONG_RESOURCE_DOMAIN: Final[int] = 0x88990015
+
 
 # ==================== Direct2D 结构体 ====================
 
@@ -2603,6 +2610,9 @@ class D2DRenderer(IRenderer):
                 com_release(rt)
             # RT 重建：旧 brush 绑定到已销毁的 RT，必须释放
             self._release_brushes_for_hwnd(window_handle)
+            # RT 重建：位图缓存绑定到旧 RT 的资源域，绘制到新 RT 会报
+            # D2DERR_WRONG_RESOURCE_DOMAIN (0x88990015)，必须一并清空
+            self._clear_bitmap_cache()
             self._last_size[window_handle] = _current_key
 
         if window_handle not in self._render_targets:
@@ -2639,8 +2649,9 @@ class D2DRenderer(IRenderer):
                 pass
             self._render_targets.pop(window_handle, None)
             com_release(rt)
-            # RT 即将重建：释放旧 brush
+            # RT 即将重建：释放旧 brush 与位图缓存（绑定到旧 RT 的资源域）
             self._release_brushes_for_hwnd(window_handle)
+            self._clear_bitmap_cache()
 
             # 用另一种渲染类型重试
             try:
@@ -2694,12 +2705,22 @@ class D2DRenderer(IRenderer):
                 hr = d2d_rt_end_draw(context.render_target)
                 if hr != 0:
                     err_code = hr & 0xFFFFFFFF
-                    logger.warning("[D2D] EndDraw returned 0x%08X", err_code)
+                    # 先恢复：RT/brush/位图缓存均绑定到失效的表面，必须重建
                     self._clear_bitmap_cache()
                     if rt := self._render_targets.pop(window_handle, None):
                         com_release(rt)
                     # RT 已销毁：旧 brush 失效，必须释放
                     self._release_brushes_for_hwnd(window_handle)
+
+                    if err_code in (D2DERR_RECREATE_TARGET, D2DERR_WRONG_RESOURCE_DOMAIN):
+                        # 窗口缩放/DPI 变化期间的预期状态：RT 表面已更换，
+                        # 重建后立即重绘即可恢复，无需告警刷屏
+                        logger.debug("[D2D] EndDraw returned 0x%08X (expected during resize), recreating RT", err_code)
+                        # 异步标记脏区域（不用 UpdateWindow，避免 paint 期间重入 WM_PAINT），
+                        # 下一帧用新 RT 重绘
+                        user32.InvalidateRect(window_handle, None, False)
+                    else:
+                        logger.warning("[D2D] EndDraw returned 0x%08X", err_code)
             except Exception as e:
                 logger.error("[D2D] EndDraw exception: %s", e)
 
