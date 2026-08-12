@@ -2,6 +2,7 @@
 
 from unittest.mock import MagicMock
 
+from tiny_gui.core.text_utils import get_cluster_boundaries, split_into_clusters
 from tiny_gui.ui import BoxConstraints
 from tiny_gui.ui.display.text import Text
 from tiny_gui.ui.enums import ComponentType
@@ -309,3 +310,111 @@ class TestWrapText:
                 w, _ = fake_measure(line, None)
                 assert w <= 50, f"行 '{line}' 宽度 {w} 超出 50"
         assert len(lines) > 1, "超长单词应被拆分为多行"
+
+
+class FakeMeasureContext:
+    """模拟渲染器测量上下文：measure_text_cumulative 返回值可配置"""
+
+    def __init__(self, cumulative_fn):
+        self._cumulative_fn = cumulative_fn
+
+    def create_measure_context(self, hwnd):
+        return self
+
+    def release_measure_context(self, hwnd, context):
+        pass
+
+    def measure_text(self, text, font):
+        w = sum(20 if ord(ch) > 127 else 10 for ch in text)
+        return (w, 16)
+
+    def measure_text_cumulative(self, text, font):
+        return self._cumulative_fn(text)
+
+
+class FakeWindow:
+    """模拟根窗口：只提供 measure_context 所需的最小接口"""
+
+    def __init__(self, ctx):
+        self.hwnd = 1
+        self.renderer = ctx
+
+
+class TestCursorPosWithEmoji:
+    """光标定位回归测试：含多码点 emoji 簇的文本不应崩溃，且对齐簇边界"""
+
+    TEXT = "1\ufe0f\u20e3  基础文本类型"
+    # 簇边界（码点索引）：keycap(0~3) + 空格 + 空格 + 6 汉字
+    BOUNDARIES = tuple(get_cluster_boundaries(TEXT))
+
+    @staticmethod
+    def _per_char_widths(text):
+        # 契约要求的形态：每字符一个累积宽度，长度 = len(text) + 1
+        widths = [0.0]
+        for ch in text:
+            widths.append(widths[-1] + (20 if ord(ch) > 127 else 10))
+        return widths
+
+    @staticmethod
+    def _cluster_widths(text):
+        # 修复前的 D2D 形态：每簇一个累积宽度（短于字符数），曾导致 IndexError
+        widths = [0.0]
+        for _, cluster_text in split_into_clusters(text):
+            widths.append(widths[-1] + sum(20 if ord(ch) > 127 else 10 for ch in cluster_text))
+        return widths
+
+    def _make_text(self):
+        t = Text(text=self.TEXT, font_size=14)
+        t.layout(BoxConstraints(0, 1000, 0, 1000))  # 初始化 _lines / _line_prefix_sums
+        return t
+
+    def _attach(self, t, cumulative_fn):
+        t.get_root_window = lambda: FakeWindow(FakeMeasureContext(cumulative_fn))
+
+    def test_no_crash_with_cluster_level_widths(self):
+        """回归：簇级宽度（短列表）拖选到文本末尾不应抛 IndexError"""
+        t = self._make_text()
+        self._attach(t, self._cluster_widths)
+        # 模拟从开头拖选到文本右侧任意位置（用户报告的场景）
+        for x in (0, 50, 100, 150, 190, 200, 1000):
+            pos = t._get_cursor_pos_from_xy(x, 5)
+            assert pos in self.BOUNDARIES, f"x={x} 返回 {pos} 不在簇边界 {self.BOUNDARIES}"
+
+    def test_cursor_snaps_to_cluster_boundaries(self):
+        """逐字符宽度下光标位置对齐到簇边界（keycap 不可被拆分）"""
+        t = self._make_text()
+        self._attach(t, self._per_char_widths)
+
+        assert t._get_cursor_pos_from_xy(0, 5) == 0  # 文本开头
+        assert t._get_cursor_pos_from_xy(5, 5) == 0  # keycap 内前半 → 簇开头
+        assert t._get_cursor_pos_from_xy(45, 5) == 3  # keycap 内后半 → 簇结尾
+        assert t._get_cursor_pos_from_xy(55, 5) == 4  # 第一个空格
+        assert t._get_cursor_pos_from_xy(65, 5) == 5  # 第二个空格
+        assert t._get_cursor_pos_from_xy(1000, 5) == len(self.TEXT)  # 文本末尾
+
+    def test_mouse_drag_does_not_crash(self):
+        """模拟拖拽选择事件流（mouse_down → 拖到文本末尾 → mouse_up），不应抛异常"""
+        from tiny_gui.core.events import EventType, MouseEvent, MouseInputEvent
+        from tiny_gui.core.focus_manager import FocusManager
+
+        t = self._make_text()
+        window = FakeWindow(FakeMeasureContext(self._cluster_widths))
+        window.focus_manager = FocusManager(window=window)
+        t.get_root_window = lambda: window
+
+        down = MouseInputEvent(EventType.MOUSE_DOWN, MouseEvent(x=5, y=5))
+        down.current_target = t
+        t._handle_mouse_down(down)
+        assert t._is_dragging
+
+        # 拖到文本末尾右侧（修复前此处抛 IndexError）
+        move = MouseInputEvent(EventType.MOUSE_MOVE, MouseEvent(x=1000, y=5))
+        move.current_target = t
+        t._handle_mouse_move(move)
+        assert t.has_selection()
+        assert t.selection_end == len(self.TEXT)
+
+        up = MouseInputEvent(EventType.MOUSE_UP, MouseEvent(x=1000, y=5))
+        up.current_target = t
+        t._handle_mouse_up(up)
+        assert not t._is_dragging

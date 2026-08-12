@@ -157,6 +157,56 @@ def get_cluster_boundaries(text: str) -> tuple:
     return tuple(boundaries)
 
 
+def expand_cluster_widths(text: str, cluster_metrics: list) -> list:
+    """将每簇 (width, utf16_length) 展开为字符级累积宽度列表。
+
+    渲染层（如 DirectWrite 的 GetClusterMetrics）返回的是每簇一个宽度，
+    而 measure_text_cumulative 的契约要求每字符一个累积宽度（长度 = len(text) + 1）。
+    本函数完成簇 → 字符级的展开。
+
+    Args:
+        text: 原始文本（与该批簇度量对应的完整文本）
+        cluster_metrics: 每簇 (width, utf16_length) 元组列表。
+            utf16_length 为 UTF-16 单元数（DWrite 口径），可能跨越代理对，
+            需转换为 Python 码点计数后展开。
+
+    Returns:
+        累积宽度列表，长度恒为 len(text) + 1。
+        簇的宽度增量只加在该簇的最后一个码点上，簇内其余位置沿用前一宽度，
+        保证宽度单调，且光标落在簇边界上精确、中间位置可被 snap 修正。
+
+    示例::
+
+        # "1️⃣" = 3 码点 1 簇，宽度 20
+        expand_cluster_widths("1️⃣", [(20, 3)])  → [0, 0, 0, 20]
+    """
+    widths = [0.0]
+    current = 0.0
+    py_idx = 0
+    utf16_pos = 0
+    n = len(text)
+
+    for cw, utf16_len in cluster_metrics:
+        current += cw
+        cluster_utf16_end = utf16_pos + utf16_len
+        # 计算该簇覆盖的码点数量（处理代理对：UTF-16 单元数 ≠ 码点数）
+        cluster_char_count = 0
+        while py_idx < n and utf16_pos < cluster_utf16_end:
+            utf16_pos += 2 if ord(text[py_idx]) > 0xFFFF else 1
+            py_idx += 1
+            cluster_char_count += 1
+        if cluster_char_count > 0:
+            # 前 cluster_char_count-1 个位置沿用前一宽度，最后 1 个位置累加宽度
+            widths.extend([widths[-1]] * (cluster_char_count - 1))
+            widths.append(current)
+
+    # 防御：簇度量异常导致展开不足时，用最后一个宽度补齐到 len(text) + 1
+    while len(widths) < n + 1:
+        widths.append(widths[-1])
+
+    return widths
+
+
 def snap_to_cluster_boundary(pos: int, boundaries: tuple) -> int:
     """将光标位置对齐到最近的簇边界。
 

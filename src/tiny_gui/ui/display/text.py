@@ -599,10 +599,12 @@ class Text(Component):
                     if not widths:
                         widths = [0.0] * (len(clicked_line) + 1)
                     global_pos = self._line_prefix_sums[clicked_line_idx + 1]
+                    max_width_idx = len(widths) - 1
                     for i in range(len(clicked_line) + 1):
-                        width = widths[i]
-                        if i < len(clicked_line):
-                            next_width = widths[i + 1]
+                        # 防御：测量实现返回簇级宽度（短于字符数）时钳制索引，避免越界
+                        width = widths[i] if i < len(widths) else widths[max_width_idx]
+                        if i + 1 < len(clicked_line):
+                            next_width = widths[i + 1] if i + 1 < len(widths) else widths[max_width_idx]
                         else:
                             next_width = width + 10
 

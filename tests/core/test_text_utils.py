@@ -14,6 +14,7 @@ import pytest
 
 from tiny_gui.core.text_utils import (
     EMOJI_CAPABLE_FONTS,
+    expand_cluster_widths,
     find_emoji_font,
     find_next_cluster_boundary,
     find_prev_cluster_boundary,
@@ -408,6 +409,74 @@ class TestSnapToClusterBoundary:
         assert snap_to_cluster_boundary(1, boundaries) == 0
         # pos=2 (inside keycap) → snap to 3
         assert snap_to_cluster_boundary(2, boundaries) == 3
+
+
+# ==================== expand_cluster_widths ====================
+
+
+class TestExpandClusterWidths:
+    """簇级 (width, utf16_length) → 字符级累积宽度展开"""
+
+    def test_ascii_identity(self):
+        # 每个字符一个簇：等价于逐字符累积
+        result = expand_cluster_widths("abc", [(10, 1), (20, 1), (30, 1)])
+        assert result == [0.0, 10.0, 30.0, 60.0]
+        assert len(result) == len("abc") + 1
+
+    def test_keycap_cluster_expands_to_code_points(self):
+        # "1️⃣" = 3 码点（'1' + FE0F + 20E3），1 簇，宽度 25
+        text = "1\ufe0f\u20e3"
+        result = expand_cluster_widths(text, [(25.0, 3)])
+        # 宽度增量只加在簇的最后一个码点上，簇内位置沿用 0
+        assert result == [0.0, 0.0, 0.0, 25.0]
+        assert len(result) == 4
+
+    def test_keycap_in_line(self):
+        # "1️⃣A" → 簇边界 [0, 3, 4]，keycap 宽 25，A 宽 10
+        text = "1\ufe0f\u20e3A"
+        result = expand_cluster_widths(text, [(25.0, 3), (10.0, 1)])
+        assert result == [0.0, 0.0, 0.0, 25.0, 35.0]
+
+    def test_surrogate_pair_utf16_length(self):
+        # 旗帜 emoji 🇨🇳 = 2 码点、4 个 UTF-16 单元，1 簇宽 20
+        text = "\U0001f1e8\U0001f1f3"
+        result = expand_cluster_widths(text, [(20.0, 4)])
+        # DWrite length 按 UTF-16 单元计（4），但展开后只有 2 个码点位置
+        assert result == [0.0, 0.0, 20.0]
+        assert len(result) == len(text) + 1
+
+    def test_surrogate_pair_followed_by_char(self):
+        text = "\U0001f1e8\U0001f1f3A"
+        result = expand_cluster_widths(text, [(20.0, 4), (10.0, 1)])
+        assert result == [0.0, 0.0, 20.0, 30.0]
+
+    def test_real_world_text(self):
+        # 真实场景："1️⃣  基础文本类型"
+        text = "1\ufe0f\u20e3  基础文本类型"
+        # 与 get_cluster_boundaries 的簇划分一致：keycap + 空格 + 空格 + 6 个汉字
+        metrics = [(20.0, 3), (5.0, 1), (5.0, 1)]
+        metrics += [(10.0, 1)] * 6
+        result = expand_cluster_widths(text, metrics)
+        assert len(result) == len(text) + 1
+        # keycap 簇内位置沿用 0，簇尾累计 20
+        assert result[0:4] == [0.0, 0.0, 0.0, 20.0]
+        # 末尾累积到总宽
+        assert result[-1] == 20.0 + 5.0 + 5.0 + 10.0 * 6
+
+    def test_short_metrics_padded(self):
+        # 防御：度量缺失时用最后一个宽度补齐，长度仍为 len(text) + 1
+        result = expand_cluster_widths("abcd", [(10.0, 1)])
+        assert result == [0.0, 10.0, 10.0, 10.0, 10.0]
+        assert len(result) == 5
+
+    def test_empty_text(self):
+        assert expand_cluster_widths("", []) == [0.0]
+
+    def test_widths_monotonic(self):
+        # 展开结果必须单调不减（光标定位依赖该性质）
+        text = "1\ufe0f\u20e3A"
+        result = expand_cluster_widths(text, [(25.0, 3), (10.0, 1)])
+        assert all(result[i] <= result[i + 1] for i in range(len(result) - 1))
 
 
 # ==================== find_prev/next_cluster_boundary ====================

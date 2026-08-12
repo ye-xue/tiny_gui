@@ -1350,8 +1350,11 @@ class Input(Component):
                 else:
                     raw_pos = wl["char_end"]
                     widths = context.measure_text_cumulative(line_text, font)
+                    last_width_idx = len(widths) - 1
                     for char_index in range(len(line_text)):
-                        char_mid = (widths[char_index] + widths[char_index + 1]) / 2
+                        char_start = widths[char_index] if char_index < len(widths) else widths[last_width_idx]
+                        char_end = widths[char_index + 1] if char_index + 1 < len(widths) else widths[last_width_idx]
+                        char_mid = (char_start + char_end) / 2
                         if click_offset < char_mid:
                             raw_pos = wl["char_start"] + char_index
                             break
@@ -1405,9 +1408,10 @@ class Input(Component):
 
                 # 遍历每个字符位置，找到点击位置落在哪个字符内部
                 raw_pos = len(text_str)
+                last_width_idx = len(widths) - 1
                 for i in range(len(text_str)):
-                    char_start = widths[i]
-                    char_end = widths[i + 1]
+                    char_start = widths[i] if i < len(widths) else widths[last_width_idx]
+                    char_end = widths[i + 1] if i + 1 < len(widths) else widths[last_width_idx]
                     char_mid = (char_start + char_end) / 2
 
                     if click_offset < char_start:

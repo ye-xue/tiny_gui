@@ -49,6 +49,7 @@ from typing import Final, List, Literal, Optional, Tuple
 
 from ...core import DEFAULT_FALLBACK_FAMILIES, Color, Font, Rect
 from ...core.logger import logger
+from ...core.text_utils import expand_cluster_widths
 from ...libs.lru_cache import LruCache
 from ..rendering import IGraphicsContext, IRenderer, Path
 from .font_fallback import _split_text_by_font
@@ -1865,7 +1866,8 @@ class D2DGraphicsContext(IGraphicsContext):
         """测量文本每个位置的累积宽度（支持字体回退，带全局缓存）
 
         性能优化：使用 IDWriteTextLayout::GetClusterMetrics 一次性获取所有簇的宽度，
-        而非逐字符创建 TextLayout。对 N 字符文本，COM 调用从 O(N) 降到 O(segments)。
+        再经 expand_cluster_widths 展开为字符级累积宽度（长度 = len(text) + 1）。
+        对 N 字符文本，COM 调用从 O(N) 降到 O(segments)。
         """
         if not text:
             return [0]
@@ -1877,7 +1879,7 @@ class D2DGraphicsContext(IGraphicsContext):
             return cached
 
         try:
-            # 按字体回退链拆分文本
+            # 按字体回退链拆分文本（不拆分簇，段内簇度量与段文本一一对应）
             segments = _split_text_by_font(text, font)
 
             widths = [0.0]
@@ -1885,10 +1887,17 @@ class D2DGraphicsContext(IGraphicsContext):
 
             for seg_family, seg_text in segments:
                 text_format = self._get_text_format(font, seg_family)
-                seg_cluster_widths = self._get_cluster_widths(seg_text, text_format)
-                for cw in seg_cluster_widths:
-                    current_width += cw
-                    widths.append(current_width)
+                seg_cluster_metrics = self._get_cluster_widths(seg_text, text_format)
+                seg_widths = expand_cluster_widths(seg_text, seg_cluster_metrics)
+                base = widths[-1]
+                # seg_widths[0] 恒为 0（段起点），与 base 重复，跳过
+                for w in seg_widths[1:]:
+                    widths.append(base + w)
+                current_width = widths[-1]
+
+            # 防御：展开结果异常时补齐到 len(text) + 1
+            while len(widths) < len(text) + 1:
+                widths.append(current_width)
 
             _measure_cache.set(key, widths)
             return widths
@@ -1896,17 +1905,17 @@ class D2DGraphicsContext(IGraphicsContext):
             return [0.0] * (len(text) + 1)
 
     def _get_cluster_widths(self, text: str, text_format) -> list:
-        """使用 GetClusterMetrics 获取簇宽度列表（单次 COM 调用）
+        """使用 GetClusterMetrics 获取簇度量列表（单次 COM 调用）
 
-        对每个簇，返回其宽度。簇可能包含多个字符（如 emoji 序列、连字），
-        调用方需根据 cluster.length 展开到字符级。
+        对每个簇，返回 (width, length) 元组。length 为该簇覆盖的 UTF-16 单元数，
+        由调用方（expand_cluster_widths）展开到字符级。
 
         Args:
             text: 文本
             text_format: IDWriteTextFormat 指针
 
         Returns:
-            list[float]: 每个簇的宽度
+            list[tuple[float, int]]: 每个簇的 (宽度, UTF-16 长度)
         """
         if not text:
             return []
@@ -1917,15 +1926,15 @@ class D2DGraphicsContext(IGraphicsContext):
         )
         if hr != 0 or not text_layout:
             # 回退到逐字符测量
-            return [self._measure_text_with_format(ch, text_format)[0] for ch in text]
+            return [(self._measure_text_with_format(ch, text_format)[0], _utf16_len(ch)) for ch in text]
 
         try:
             # 文本长度作为最大簇数上界（每个簇至少 1 字符）
             max_clusters = _utf16_len(text)
             clusters = dw_text_layout_get_cluster_metrics(text_layout, max_clusters)
             if not clusters:
-                return [self._measure_text_with_format(ch, text_format)[0] for ch in text]
-            return [c.width for c in clusters]
+                return [(self._measure_text_with_format(ch, text_format)[0], _utf16_len(ch)) for ch in text]
+            return [(c.width, c.length) for c in clusters]
         finally:
             com_release(text_layout)
 
