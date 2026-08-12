@@ -80,13 +80,18 @@ class AnimatedBox(Column):
             if not window.animation_manager._is_running:
                 window.animation_manager.start()
 
+    def layout(self, constraints):
+        # 无子组件的 Column 会返回 (0,0)，必须自行布局：首选尺寸受约束钳制
+        pref_w, pref_h = self.get_preferred_size()
+        self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
+        self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
+        return (self.width, self.height)
+
     def get_preferred_size(self):
         return (450, 90)
 
-    def render(self, ctx, bg_rect=None):
-        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
-        ctx.save()
-        ctx.translate(self.offset_x, self.offset_y)
+    def render(self, ctx):
+        # 局部坐标模型：paint() 已 translate 到自身位置，render 只绘制局部 (0,0)
         x = self._x_anim.value
         color = self._color_anim.value
         progress = self._curved.value
@@ -98,7 +103,6 @@ class AnimatedBox(Column):
         font = Font("Segoe UI", 11)
         label_rect = Rect(10, 30, 200, 20)
         ctx.draw_text(f"{self._label} ({progress:.2f})", label_rect, font=font, color=Color.from_rgb(80, 80, 80))
-        ctx.restore()
 
 
 # ═══════════════════════════════════════════════════════════
@@ -172,13 +176,18 @@ class GroupDemo(Column):
             if not window.animation_manager._is_running:
                 window.animation_manager.start()
 
+    def layout(self, constraints):
+        # 无子组件的 Column 会返回 (0,0)，必须自行布局：首选尺寸受约束钳制
+        pref_w, pref_h = self.get_preferred_size()
+        self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
+        self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
+        return (self.width, self.height)
+
     def get_preferred_size(self):
         return (450, 150)
 
-    def render(self, ctx, bg_rect=None):
-        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
-        ctx.save()
-        ctx.translate(self.offset_x, self.offset_y)
+    def render(self, ctx):
+        # 局部坐标模型：paint() 已 translate 到自身位置，render 只绘制局部 (0,0)
         colors = ["#409eff", "#67c23a", "#e6a23c"]
         labels = ["EaseOut", "EaseIn", "EaseInOut"]
         y_base = 10
@@ -200,7 +209,6 @@ class GroupDemo(Column):
                 font=Font("Segoe UI", 10),
                 color=Color.from_rgb(255, 255, 255),
             )
-        ctx.restore()
 
 
 # ═══════════════════════════════════════════════════════════

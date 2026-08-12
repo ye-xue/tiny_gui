@@ -122,13 +122,18 @@ class TweenSequenceDemo(Column):
             if not window.animation_manager._is_running:
                 window.animation_manager.start()
 
+    def layout(self, constraints):
+        # 无子组件的 Column 会返回 (0,0)，必须自行布局：首选尺寸受约束钳制
+        pref_w, pref_h = self.get_preferred_size()
+        self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
+        self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
+        return (self.width, self.height)
+
     def get_preferred_size(self):
         return (450, 120)
 
-    def render(self, ctx, bg_rect=None):
-        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
-        ctx.save()
-        ctx.translate(self.offset_x, self.offset_y)
+    def render(self, ctx):
+        # 局部坐标模型：paint() 已 translate 到自身位置，render 只绘制局部 (0,0)
         progress = self._curved.value
         value = self._seq_anim.value
         flipped_value = self._flipped_anim.value
@@ -177,8 +182,6 @@ class TweenSequenceDemo(Column):
             font=font,
             color=Color.from_rgb(120, 120, 120),
         )
-
-        ctx.restore()
 
 
 # ═══════════════════════════════════════════════════════════

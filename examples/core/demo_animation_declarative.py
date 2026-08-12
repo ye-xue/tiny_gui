@@ -60,10 +60,8 @@ class _ColorBox(Column):
     def get_preferred_size(self):
         return (self._w, self._h)
 
-    def render(self, ctx, bg_rect=None):
-        # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
-        ctx.save()
-        ctx.translate(self.offset_x, self.offset_y)
+    def render(self, ctx):
+        # 局部坐标模型：paint() 已 translate 到自身位置，render 只绘制局部 (0,0)
         c = _hex_color(self._box_color)
         ctx.draw_rectangle(Rect(0, 0, self._w, self._h), fill_color=c)
         font = Font("Segoe UI", self._font_size, weight=700)
@@ -73,7 +71,6 @@ class _ColorBox(Column):
             font=font,
             color=Color.from_rgb(255, 255, 255),
         )
-        ctx.restore()
 
 
 # ═══════════════════════════════════════════════════════════
