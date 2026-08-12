@@ -199,58 +199,185 @@ class TestVirtualTable:
         assert len(t.records) == 3
         assert t.records[0]["name"] == "张三"
 
-    def test_set_records(self):
-        """set_records 替换全部数据"""
+    def test_records_setter_replaces_all(self):
+        """records 赋值（普通 list）替换全部数据"""
         t = self._make_table()
-        t.set_records([{"id": "9", "name": "新", "score": "100"}])
+        t.records = [{"id": "9", "name": "新", "score": "100"}]
         assert len(t.records) == 1
         assert t.records[0]["name"] == "新"
 
-    def test_clear(self):
-        """clear 清空所有数据"""
+    def test_records_setter_empty_clears(self):
+        """records 赋空列表清空数据"""
         t = self._make_table()
-        t.clear()
+        t.records = []
         assert len(t.records) == 0
         assert t.row_count == 0
 
-    def test_append_records(self):
-        """append_records 追加数据到末尾"""
+    def test_reactive_list_constructor(self):
+        """构造器接受 create_reactive_list 作为数据源"""
+        from tiny_gui.core import create_reactive_list
+
+        source = create_reactive_list(
+            [{"id": "1", "name": "张三", "score": "85"}, {"id": "2", "name": "李四", "score": "92"}]
+        )
+        t = VirtualTable(
+            columns=[
+                TableColumn(key="id", title="ID", width=60),
+                TableColumn(key="name", title="姓名", width=100),
+            ],
+            records=source,
+            row_key="id",
+        )
+        assert len(t.records) == 2
+        assert t.records[0]["name"] == "张三"
+
+    def test_reactive_list_append_syncs(self):
+        """数据源 append 后表格自动同步"""
+        from tiny_gui.core import create_reactive_list
+
+        source = create_reactive_list(
+            [{"id": "1", "name": "张三", "score": "85"}, {"id": "2", "name": "李四", "score": "92"}]
+        )
         t = self._make_table()
-        t.append_records([{"id": "4", "name": "赵六", "score": "88"}])
-        assert len(t.records) == 4
-        assert t.records[-1]["name"] == "赵六"
-
-    def test_append_single_record(self):
-        """append_records 支持单条字典"""
-        t = self._make_table()
-        t.append_records({"id": "4", "name": "赵六", "score": "88"})
-        assert len(t.records) == 4
-
-    def test_insert_record(self):
-        """insert_record 在指定位置插入"""
-        t = self._make_table()
-        t.insert_record(1, {"id": "4", "name": "插入", "score": "50"})
-        assert len(t.records) == 4
-        assert t.records[1]["name"] == "插入"
-
-    def test_delete_records_by_key(self):
-        """delete_records 按 row_key 删除"""
-        t = self._make_table(row_key="id")
-        t.delete_records(["1", "3"])
-        assert len(t.records) == 1
-        assert t.records[0]["id"] == "2"
-
-    def test_delete_records_single_key(self):
-        """delete_records 支持单个 key"""
-        t = self._make_table(row_key="id")
-        t.delete_records("2")
+        t.records = source
         assert len(t.records) == 2
 
-    def test_update_record(self):
-        """update_record 更新指定 key 的记录"""
+        source.append({"id": "4", "name": "赵六", "score": "88"})
+        assert len(t.records) == 3, "append 后表格应自动同步"
+        assert t.records[-1]["name"] == "赵六"
+
+    def test_reactive_list_remove_syncs(self):
+        """数据源 remove 后表格自动同步"""
+        from tiny_gui.core import create_reactive_list
+
+        source = create_reactive_list(
+            [
+                {"id": "1", "name": "张三", "score": "85"},
+                {"id": "2", "name": "李四", "score": "92"},
+                {"id": "3", "name": "王五", "score": "78"},
+            ]
+        )
         t = self._make_table(row_key="id")
-        t.update_record("2", {"name": "更新后"})
+        t.records = source
+        assert len(t.records) == 3
+
+        source.remove({"id": "2", "name": "李四", "score": "92"})
+        assert len(t.records) == 2
+        assert t.records[0]["id"] == "1"
+
+    def test_reactive_list_setitem_syncs(self):
+        """数据源下标赋值（整行替换）后表格自动同步"""
+        from tiny_gui.core import create_reactive_list
+
+        source = create_reactive_list(
+            [{"id": "1", "name": "张三", "score": "85"}, {"id": "2", "name": "李四", "score": "92"}]
+        )
+        t = self._make_table(row_key="id")
+        t.records = source
+
+        source[1] = {**source[1], "name": "更新后"}
         assert t.records[1]["name"] == "更新后"
+
+    def test_reactive_list_insert_syncs(self):
+        """数据源 insert 后表格自动同步"""
+        from tiny_gui.core import create_reactive_list
+
+        source = create_reactive_list(
+            [{"id": "1", "name": "张三", "score": "85"}, {"id": "2", "name": "李四", "score": "92"}]
+        )
+        t = self._make_table()
+        t.records = source
+
+        source.insert(1, {"id": "4", "name": "插入", "score": "50"})
+        assert len(t.records) == 3
+        assert t.records[1]["name"] == "插入"
+
+    def test_reactive_list_clear_syncs(self):
+        """数据源 clear 后表格自动清空"""
+        from tiny_gui.core import create_reactive_list
+
+        source = create_reactive_list(
+            [{"id": "1", "name": "张三", "score": "85"}, {"id": "2", "name": "李四", "score": "92"}]
+        )
+        t = self._make_table()
+        t.records = source
+
+        source.clear()
+        assert len(t.records) == 0
+        assert t.row_count == 0
+
+    def test_reactive_list_scroll_preserved(self):
+        """数据源增量变更不应重置滚动位置"""
+        from tiny_gui.core import create_reactive_list
+
+        source = create_reactive_list([{"id": str(i), "name": f"n{i}", "score": str(i)} for i in range(50)])
+        t = VirtualTable(
+            columns=[
+                TableColumn(key="id", title="ID", width=60),
+                TableColumn(key="name", title="姓名", width=100),
+            ],
+            records=source,
+        )
+        t.layout(BoxConstraints(0, 500, 0, 500))
+        t.scroll_offset = 200
+
+        source.append({"id": "99", "name": "新", "score": "99"})
+        assert t.scroll_offset == 200, "增量 append 不应重置滚动"
+
+        source[0] = {"id": "0", "name": "改", "score": "0"}
+        assert t.scroll_offset == 200, "增量 update 不应重置滚动"
+
+    def test_reactive_list_runtime_switch_to_plain(self):
+        """运行时从数据源切换回普通 list 应注销订阅"""
+        from tiny_gui.core import create_reactive_list
+
+        source = create_reactive_list(
+            [{"id": "1", "name": "张三", "score": "85"}, {"id": "2", "name": "李四", "score": "92"}]
+        )
+        t = self._make_table()
+        t.records = source
+        assert len(t.records) == 2
+
+        t.records = [{"id": "9", "name": "新", "score": "100"}]
+        assert len(t.records) == 1
+
+        source.append({"id": "4", "name": "赵六", "score": "88"})
+        assert len(t.records) == 1, "切回普通 list 后不应再响应数据源变化"
+
+    def test_reactive_list_unmount_unsubscribes(self):
+        """卸载后数据源变更不应再同步表格"""
+        from tiny_gui.core import create_reactive_list
+
+        source = create_reactive_list(
+            [{"id": "1", "name": "张三", "score": "85"}, {"id": "2", "name": "李四", "score": "92"}]
+        )
+        t = self._make_table()
+        t.records = source
+        t.mount()
+
+        before = t._row_count
+        t.unmount()
+        source.append({"id": "4", "name": "赵六", "score": "88"})
+        assert t._row_count == before, "卸载后不应再同步"
+
+    def test_reactive_list_prunes_selection(self):
+        """数据源删除行后，选中状态应自动修剪"""
+        from tiny_gui.core import create_reactive_list
+
+        source = create_reactive_list(
+            [{"id": "1", "name": "张三", "score": "85"}, {"id": "2", "name": "李四", "score": "92"}]
+        )
+        t = self._make_table(row_key="id", select_mode=TableSelectMode.MULTI_ROW)
+        t.records = source
+        t.layout(BoxConstraints(0, 500, 0, 500))
+        t.select_cell(0, 0)  # 选中 id='1'
+        t.select_cell(1, 0)  # 选中 id='2'
+        assert len(t.get_select_keys()) == 2
+
+        source.remove({"id": "1", "name": "张三", "score": "85"})
+        keys = t.get_select_keys()
+        assert "2" in keys
+        assert "1" not in keys, "被删除行的选中状态应被修剪"
 
     def test_get_record_by_key(self):
         """get_record_by_key 获取指定 key 的记录"""
@@ -292,13 +419,6 @@ class TestVirtualTable:
         assert record is not None
         assert record["name"] == "张三"
 
-    def test_delete_records_index_mode(self):
-        """row_key 为空时按索引删除"""
-        t = self._make_table()  # row_key 默认为空
-        t.delete_records([0])  # 删除索引 0
-        assert len(t.records) == 2
-        assert t.records[0]["name"] == "李四"
-
     def test_default_column_width(self):
         """default_column_width 属性"""
         t = self._make_table(default_column_width=100)
@@ -327,14 +447,24 @@ class TestVirtualTable:
         assert t.row_key == "name"
 
     def test_delete_updates_selection(self):
-        """删除记录后更新选中状态"""
+        """数据源删除行后更新选中状态"""
+        from tiny_gui.core import create_reactive_list
+
+        source = create_reactive_list(
+            [
+                {"id": "1", "name": "张三", "score": "85"},
+                {"id": "2", "name": "李四", "score": "92"},
+                {"id": "3", "name": "王五", "score": "78"},
+            ]
+        )
         t = self._make_table(row_key="id", select_mode=TableSelectMode.MULTI_ROW)
+        t.records = source
         t.layout(BoxConstraints(0, 500, 0, 500))
         t.select_cell(0, 0)  # 选中 id='1'
         t.select_cell(1, 0)  # 选中 id='2'
         assert len(t.get_select_keys()) == 2
-        # 删除 id='1'
-        t.delete_records(["1"])
+        # 数据源删除 id='1'
+        source.remove({"id": "1", "name": "张三", "score": "85"})
         # id='2' 应该仍然被选中
         keys = t.get_select_keys()
         assert "2" in keys
@@ -1041,17 +1171,21 @@ class TestVirtualTablePerformance:
         assert elapsed < 1.0, f"render 耗时 {elapsed:.2f}s 过长"
 
     def test_delete_100_of_10k_fast(self):
-        """批量删除 100 行应快速完成（验证 #02 key 索引）"""
+        """批量删除 100 行应快速完成（数据源 remove + 同步）"""
         import time
+
+        from tiny_gui.core import create_reactive_list
 
         cols = [TableColumn(key="id", title="ID", width=80)]
         records = [{"id": f"r{j}"} for j in range(10000)]
-        t = VirtualTable(columns=cols, records=records, row_key="id")
+        source = create_reactive_list(records)
+        t = VirtualTable(columns=cols, records=source, row_key="id")
         t.layout(BoxConstraints.tight(400, 600))
-        # 批量删除 100 行（一次性传入 keys 列表）
-        keys_to_delete = [f"r{i}" for i in range(100)]
+        # 批量删除 100 行（list 语义：逐个 remove）
+        keys_to_delete = {f"r{i}" for i in range(100)}
         start = time.perf_counter()
-        t.delete_records(keys_to_delete)
+        for record in [r for r in source if r["id"] in keys_to_delete]:
+            source.remove(record)
         elapsed = time.perf_counter() - start
         assert elapsed < 2.0, f"删除 100 行耗时 {elapsed:.2f}s 过长"
         assert t._get_total_row_count() == 9900

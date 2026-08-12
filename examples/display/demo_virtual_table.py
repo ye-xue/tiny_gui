@@ -32,7 +32,7 @@ from tiny_gui import (
     Window,
     create_signal,
 )
-from tiny_gui.core import Color
+from tiny_gui.core import Color, create_reactive_list
 from tiny_gui.ui import Container, Divider, VirtualTable
 from tiny_gui.ui.display.virtual_table import TableColumn
 from tiny_gui.ui.enums import (
@@ -224,7 +224,7 @@ def create_demo_window():
         tooltip_enabled=True,
     )
 
-    # ===== 3. VTable API 演示 =====
+    # ===== 3. VTable API 演示（create_reactive_list 数据源）=====
     api_columns = [
         TableColumn(key="seq", title="序号", width=60, align=TableColumnAlign.CENTER, cell_type=TableCellType.SEQUENCE),
         TableColumn(key="id", title="ID", width=70, align=TableColumnAlign.CENTER),
@@ -233,9 +233,12 @@ def create_demo_window():
         TableColumn(key="city", title="城市", width=80),
     ]
 
+    # 响应式数据源：增删改用 list 接口（append/remove/下标赋值/clear），表格自动刷新
+    table3_records = create_reactive_list(data[:20].copy())
+
     table3 = VirtualTable(
         columns=api_columns,
-        records=data[:20].copy(),
+        records=table3_records,
         row_key="id",
         stripe=True,
         border=True,
@@ -247,12 +250,14 @@ def create_demo_window():
     )
 
     # ===== 4. 空数据提示演示 =====
+    table4_records = create_reactive_list([])
+
     table4 = VirtualTable(
         columns=[
             TableColumn(key="id", title="ID", width=70, align=TableColumnAlign.CENTER),
             TableColumn(key="name", title="姓名", width=120),
         ],
-        records=[],
+        records=table4_records,
         row_key="id",
         stripe=True,
         border=True,
@@ -584,8 +589,8 @@ def create_demo_window():
                 "description": "新追加的员工B",
             },
         ]
-        table3.append_records(new_records)
-        set_api_info(f"append_records: 追加 2 条, 当前共 {len(table3.records)} 条")
+        table3_records.extend(new_records)  # list 接口：extend 追加多条
+        set_api_info(f"extend: 追加 2 条, 当前共 {len(table3_records)} 条")
 
     def insert_record_demo():
         new_record = {
@@ -603,39 +608,39 @@ def create_demo_window():
             "avatar": "IN",
             "description": "插入到位置2的员工",
         }
-        table3.insert_record(2, new_record)
-        set_api_info(f"insert_record(2, ...): 已插入, 当前共 {len(table3.records)} 条")
+        table3_records.insert(2, new_record)  # list 接口：insert
+        set_api_info(f"insert(2, ...): 已插入, 当前共 {len(table3_records)} 条")
 
     def delete_records_demo():
-        # 删除前2条记录
-        if len(table3.records) >= 2:
-            keys = [table3.records[0].get("id"), table3.records[1].get("id")]
-            table3.delete_records(keys)
-            set_api_info(f"delete_records({keys}): 已删除 2 条, 剩余 {len(table3.records)} 条")
+        # 删除前2条记录（list 接口：remove）
+        if len(table3_records) >= 2:
+            for record in list(table3_records[:2]):
+                table3_records.remove(record)
+            set_api_info(f"remove: 已删除 2 条, 剩余 {len(table3_records)} 条")
 
     def update_record_demo():
-        if table3.records:
-            key = table3.records[0].get("id")
-            table3.update_record(key, {"name": "已更新", "age": 99})
-            record = table3.get_record_by_key(key)
-            set_api_info(f"update_record({key}, ...): name={record.get('name')}, age={record.get('age')}")
+        if table3_records:
+            # list 接口：下标赋值（整行替换，配合不可变更新模式）
+            table3_records[0] = {**table3_records[0], "name": "已更新", "age": 99}
+            set_api_info(f"records[0] = {{...}}: name={table3_records[0]['name']}, age={table3_records[0]['age']}")
 
     def set_records_demo():
+        # 整表替换：records 属性赋值（普通 list）
         new_data = [{"id": 2000 + i, "name": f"重置{i}", "age": 20 + i, "city": "杭州"} for i in range(5)]
-        table3.set_records(new_data)
-        set_api_info(f"set_records: 重置为 {len(new_data)} 条")
+        table3.records = new_data
+        set_api_info(f"records = [...]: 重置为 {len(new_data)} 条")
 
     def clear_demo():
-        table3.clear()
+        table3_records.clear()  # list 接口：clear
         set_api_info("clear(): 已清空所有数据")
 
     def add_to_empty_table():
-        if not table4.records:
+        if not table4_records:
             new_data = [{"id": 3000 + i, "name": f"数据{i + 1}"} for i in range(3)]
-            table4.set_records(new_data)
+            table4_records.extend(new_data)
             set_api_info(f"空表已添加 {len(new_data)} 条数据")
         else:
-            table4.clear()
+            table4_records.clear()
             set_api_info("已清空, 可再次添加")
 
     # ===== 构建界面 =====
@@ -862,7 +867,7 @@ def create_demo_window():
                     SizedBox(width=8),
                     Button(
                         text="重置数据",
-                        on_click=lambda: (table8.set_records(data[:20].copy()), set_api_info("数据已重置")),
+                        on_click=lambda: (setattr(table8, "records", data[:20].copy()), set_api_info("数据已重置")),
                     ),
                 ],
             ),

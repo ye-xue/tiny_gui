@@ -778,6 +778,7 @@ class ReactiveList(Generic[T]):
 
     def __init__(self, initial: Optional[Iterable[T]] = None):
         self._node: SignalNode = SignalNode(list(initial) if initial is not None else [])
+        self._change_listeners: List[Callable[["ReactiveList"], None]] = []
 
     # ── 响应式读取 ──
     def __call__(self) -> List[T]:
@@ -819,30 +820,35 @@ class ReactiveList(Generic[T]):
         items = list(self._node.get_value())
         items[index] = item
         self._node.set_value(items)
+        self._emit_change()
 
     def append(self, item):
         """追加一项（list.append 语义）"""
         items = list(self._node.get_value())
         items.append(item)
         self._node.set_value(items)
+        self._emit_change()
 
     def extend(self, items: Iterable[T]):
         """追加多项（list.extend 语义）"""
         new_items = list(self._node.get_value())
         new_items.extend(items)
         self._node.set_value(new_items)
+        self._emit_change()
 
     def insert(self, index: int, item):
         """在指定索引处插入一项（list.insert 语义）"""
         items = list(self._node.get_value())
         items.insert(index, item)
         self._node.set_value(items)
+        self._emit_change()
 
     def pop(self, index: int = -1):
         """移除并返回指定索引处的项（默认末尾，list.pop 语义）；越界抛 IndexError"""
         items = list(self._node.get_value())
         item = items.pop(index)
         self._node.set_value(items)
+        self._emit_change()
         return item
 
     def remove(self, item):
@@ -850,23 +856,51 @@ class ReactiveList(Generic[T]):
         items = list(self._node.get_value())
         items.remove(item)
         self._node.set_value(items)
+        self._emit_change()
 
     def clear(self):
         """清空列表（list.clear 语义）"""
         if self._node.get_value():
             self._node.set_value([])
+            self._emit_change()
 
     def sort(self, *, key=None, reverse: bool = False):
         """就地排序（list.sort 语义，会触发通知）"""
         items = list(self._node.get_value())
         items.sort(key=key, reverse=reverse)
         self._node.set_value(items)
+        self._emit_change()
 
     def reverse(self):
         """就地反转（list.reverse 语义，会触发通知）"""
         items = list(self._node.get_value())
         items.reverse()
         self._node.set_value(items)
+        self._emit_change()
+
+    # ── 变更事件订阅（供组件精确同步，如 VirtualTable 增量更新）──
+    def on_change(self, callback: Callable[["ReactiveList"], None]) -> Callable[[], None]:
+        """注册变更回调（每次变异方法执行后触发），返回注销函数
+
+        与 signal 通知的区别：不经过 == 去重，每次变异都会回调，
+        且不依赖 effect/依赖追踪。适合需要精确感知"数据变了"的消费方
+        （如 VirtualTable 的增量重绘）。
+
+        使用示例：
+            cleanup = todos.on_change(lambda _: print("data changed"))
+            todos.append(x)   # 触发回调
+            cleanup()         # 注销
+        """
+        self._change_listeners.append(callback)
+        return lambda: self._remove_listener(callback)
+
+    def _remove_listener(self, callback: Callable) -> None:
+        if callback in self._change_listeners:
+            self._change_listeners.remove(callback)
+
+    def _emit_change(self) -> None:
+        for callback in list(self._change_listeners):
+            callback(self)
 
 
 def create_reactive_list(initial: Optional[Iterable[T]] = None) -> ReactiveList[T]:

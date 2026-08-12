@@ -299,7 +299,7 @@ class TestCheckboxColStateCache:
         _, total = t._get_checkbox_col_state(col)
         assert total == 3
 
-        t.append_records({"id": "4", "active": False, "name": "赵六"})
+        t.records = t.records + [{"id": "4", "active": False, "name": "赵六"}]
         _, total2 = t._get_checkbox_col_state(col)
         assert total2 == 4
 

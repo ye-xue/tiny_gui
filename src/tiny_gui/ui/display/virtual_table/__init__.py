@@ -159,8 +159,8 @@ class VirtualTable(
 
         Args:
             columns: 列定义列表（TableColumn 列表）
-            records: 数据行列表（字典列表），VTable 风格参数
-            data: 数据行列表，兼容旧版（与 records 等效，records 优先）
+            records: 数据行（普通 dict 列表 / create_reactive_list / Signal getter）
+            data: 兼容旧版别名（与 records 等效，records 优先）
             row_count: 数据行总数，与 records/data 二选一（延迟构建模式）
             row_builder: 行数据构建器，接收索引返回字典
             stripe: 是否显示斑马纹
@@ -283,6 +283,10 @@ class VirtualTable(
         self._filtered_indices: Optional[List[int]] = None  # 筛选后的行索引映射
         self._filter_panel_open: Optional[int] = None  # [TODO: 筛选面板 UI 未实现] 打开筛选面板的列索引
 
+        # 响应式数据源（create_reactive_list）
+        self._data_source = None  # ReactiveList 实例
+        self._data_source_cleanup = None  # on_change 注销函数
+
         # 右键菜单状态
         self._context_menu: Optional[Dict] = None  # {'x', 'y', 'row_idx', 'col_idx'}
 
@@ -306,11 +310,13 @@ class VirtualTable(
 
         self.columns = columns or []
 
-        # 数据初始化: records 优先, 其次 row_count + row_builder
+        # 数据初始化: records/data 优先（支持 ReactiveList / Signal getter / 普通 list），
+        # 其次 row_count + row_builder 懒构建模式
+        self._row_count = 0  # _set_data_source/_sync_from_source 依赖，先初始化
         if records is not None:
-            self._data = records
-            self._row_count = len(records)
-            self._row_builder = None
+            self.records = records
+        elif data is not None:
+            self.data = data
         elif row_count is not None:
             self._data = []
             self._row_count = row_count
@@ -337,5 +343,10 @@ class VirtualTable(
         self.on(EventType.CONTEXT_MENU, self._handle_right_click)
         self.on(EventType.KEY_DOWN, self._handle_key_down)
         self.on(EventType.MOUSE_WHEEL, self._handle_mouse_wheel)
+
+    def unmount(self):
+        """卸载时注销响应式数据源订阅"""
+        self._unsubscribe_data_source()
+        super().unmount()
 
     # ===== VTable 风格公开接口 =====

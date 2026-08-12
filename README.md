@@ -161,6 +161,11 @@ window.run()
 | Avatar | 头像 | `Avatar(text="A", size=40)` |
 | Divider | 分割线 | `Divider(text="标题")` |
 | Progress | 进度条 | `Progress(value=50)` |
+| VirtualTable | 虚拟化表格 | `VirtualTable(columns=cols, records=todos, row_key="id")` |
+
+> 💡 表格数据调整统一走响应式数据源（`create_reactive_list` 的 list 接口）：
+> `todos.append(x)` / `todos.remove(x)` / `todos[i] = {...}` / `todos.clear()`，表格自动增量刷新；
+> 整表替换用 `table.records = new_list`。与 ForEach 数据源完全一致。
 
 ### 表单组件 (form/)
 

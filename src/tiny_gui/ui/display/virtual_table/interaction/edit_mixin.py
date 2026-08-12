@@ -50,6 +50,8 @@ class VirtualTableEditMixin:
             if col_key in self._checkbox_counts_cache and bool(old_val) != bool(value):
                 ck, tt = self._checkbox_counts_cache[col_key]
                 self._checkbox_counts_cache[col_key] = (ck + (1 if value else -1), tt)
+            # 值变化可能影响筛选匹配，重算筛选映射
+            self._apply_filter()
             if not _suppress_repaint:
                 self.request_repaint()
 
@@ -238,6 +240,7 @@ class VirtualTableEditMixin:
         self._edit_error = None
         self._editor_component = None
         self._invalidate_sort()
+        self._apply_filter()  # 值变化可能影响筛选匹配
         self.request_repaint()
 
         # 触发回调
@@ -314,6 +317,7 @@ class VirtualTableEditMixin:
             self._redo_history.append({"batch": redo_entries})
         if any_changed:
             self._invalidate_sort()
+            self._apply_filter()  # 值变化可能影响筛选匹配
             self.request_repaint()
 
     def redo_edit(self):
@@ -343,6 +347,7 @@ class VirtualTableEditMixin:
             self._edit_history.append({"batch": undo_entries})
         if any_changed:
             self._invalidate_sort()
+            self._apply_filter()  # 值变化可能影响筛选匹配
             self.request_repaint()
 
     def _render_editor(self, context: IGraphicsContext, cx: float, row_y: float, col_width: float, row_height: float):

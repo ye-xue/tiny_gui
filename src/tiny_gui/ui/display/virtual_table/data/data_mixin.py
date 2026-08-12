@@ -1,10 +1,13 @@
-"""VirtualTable 数据 CRUD + key 索引 Mixin
+"""VirtualTable 数据访问 + key 索引 Mixin
 
 从原 __init__.py 拆分而来。负责：
 - records/data 属性访问与 setter
-- 数据增删改查（append/insert/delete/update）
+- 响应式数据源（create_reactive_list）增量同步
 - row_key 索引懒构建与失效
 - 显示行索引 → 数据行索引映射（筛选+排序）
+
+数据调整统一走响应式数据源（ReactiveList 的 list 兼容接口：
+append / remove / 下标赋值 / clear 等），表格不再提供 CRUD 方法。
 
 参考 VTable 的 DataSource/CachedDataSource：数据层管理原始数据，
 排序/筛选通过索引映射实现，不修改原始数据顺序。
@@ -12,20 +15,19 @@
 
 from typing import Any, Callable, Dict, List, Optional, Union
 
-from .....core.logger import logger
-from ....enums import TableColumnWidthMode
+from .....core.reactive import ReactiveList
 
 
 class VirtualTableDataMixin:
-    """数据 CRUD + key 索引 mixin for VirtualTable"""
+    """数据访问 + key 索引 mixin for VirtualTable"""
 
     @property
     def records(self) -> List[Dict]:
-        """当前表全部数据"""
+        """当前表全部数据（普通 list）"""
         return self._data
 
     @records.setter
-    def records(self, value: List[Dict]):
+    def records(self, value: Union[List[Dict], ReactiveList]):
         self._set_data(value)
 
     @property
@@ -34,7 +36,7 @@ class VirtualTableDataMixin:
         return self._data
 
     @data.setter
-    def data(self, value: List[Dict]):
+    def data(self, value: Union[List[Dict], ReactiveList]):
         self._set_data(value)
 
     @property
@@ -96,125 +98,83 @@ class VirtualTableDataMixin:
         self._invalidate_row_heights()
         self.request_layout()
 
-    def set_records(self, records: List[Dict]):
-        """设置表格数据（替换全部记录）"""
-        self._set_data(records)
+    # ===== 响应式数据源（create_reactive_list）=====
 
-    def clear(self):
-        """清除所有数据"""
-        self._set_data([])
-        self._selected_keys.clear()
-        self._selected_cells.clear()
-        self._sort_states.clear()
-        self._sorted_indices = None
-        self.scroll_offset = 0
-        self.request_layout()
-        self.request_repaint()
+    def _handle_reactive_list_bind(self, prop_name: str, value: ReactiveList):
+        """组件层 ReactiveList 专用绑定 hook：records/data 走增量数据源"""
+        if prop_name in ("records", "data"):
+            self._set_data_source(value)
 
-    def append_records(self, records: Union[Dict, List[Dict]]):
-        """追加数据到末尾"""
-        if not self._data and self._row_builder is not None:
-            logger.warning("append_records 不适用于 row_count + row_builder 模式")
+    def _set_data_source(self, source: ReactiveList):
+        """设置响应式数据源：注册增量订阅 + 首次同步
+
+        数据调整统一通过 ReactiveList 的 list 兼容接口
+        （append / remove / 下标赋值 / clear 等），表格自动增量刷新。
+        """
+        self._unsubscribe_data_source()
+        self._data_source = source
+        self._row_builder = None
+        if source is not None:
+            self._data_source_cleanup = source.on_change(lambda _source: self._sync_from_source())
+        self._sync_from_source()
+
+    def _unsubscribe_data_source(self):
+        """注销数据源订阅（切换/卸载时调用）"""
+        if self._data_source_cleanup is not None:
+            self._data_source_cleanup()
+            self._data_source_cleanup = None
+        self._data_source = None
+
+    def _sync_from_source(self):
+        """数据源变更后的增量同步
+
+        - 引用级更新（无列表复制），不重置滚动位置
+        - 行数变化触发 relayout（滚动范围更新），否则仅 repaint
+        - 列宽缓存依赖签名 (row_count, id(list)) 自愈，无需手动失效
+        - 修剪已失效的选中状态
+        """
+        if self._data_source is None:
             return
-        if isinstance(records, dict):
-            records = [records]
-        self._data.extend(records)
+
+        old_count = self._row_count
+        self._data = self._data_source()
         self._row_count = len(self._data)
-        self._invalidate_sort()
         self._invalidate_key_index()
-        self.request_layout()
-        self.request_repaint()
-
-    def insert_record(self, index: int, records: Union[Dict, List[Dict]]):
-        """在指定位置插入数据"""
-        if not self._data and self._row_builder is not None:
-            logger.warning("insert_record 不适用于 row_count + row_builder 模式")
-            return
-        if isinstance(records, dict):
-            records = [records]
-        index = max(0, min(index, len(self._data)))
-        self._data[index:index] = records
-        self._row_count = len(self._data)
         self._invalidate_sort()
-        self._invalidate_key_index()
-        self.request_layout()
-        self.request_repaint()
+        self._apply_filter()  # 数据变化后重筛（修复筛选索引漂移）
+        self._prune_selected_state()
 
-    def delete_records(self, keys: Union[Any, List[Any]]):
-        """删除指定 key 对应的记录"""
-        if not self._data and self._row_builder is not None:
-            logger.warning("delete_records 不适用于 row_count + row_builder 模式")
-            return
-        if not isinstance(keys, list):
-            keys = [keys]
-        keys_set = set(keys)
-
-        # 保存当前选中的 key
-        selected_keys = set(self.get_select_keys())
-
-        if self._row_key:
-            self._data = [row for row in self._data if row.get(self._row_key) not in keys_set]
+        if self._row_count != old_count:
+            self.request_layout()
         else:
-            # key 为索引，需要重建
-            self._data = [row for i, row in enumerate(self._data) if i not in keys_set]
-
-        self._row_count = len(self._data)
-        self._invalidate_key_index()
-
-        # 更新选中状态
-        self._selected_keys.clear()
-        for key in selected_keys:
-            new_idx = self._get_data_index_by_key(key)
-            if new_idx >= 0:
-                self._selected_keys.add(key)
-
-        self._invalidate_sort()
-        self.scroll_offset = 0
-        self.request_layout()
-        self.request_repaint()
-
-    def update_record(self, key: Any, new_data: Dict):
-        """更新指定 key 对应的记录"""
-        data_idx = self._get_data_index_by_key(key)
-        if 0 <= data_idx < len(self._data):
-            self._data[data_idx].update(new_data)
-            # 若存在 AUTO/MAX 模式列，内容变化可能影响列宽估算，需失效列宽缓存
-            if any(
-                c.width_mode in (TableColumnWidthMode.AUTO, TableColumnWidthMode.MAX)
-                and c.key in new_data
-                for c in self._columns
-            ):
-                self._invalidate_col_widths()
-            self._invalidate_sort()
-            self._update_single_row_height(data_idx)  # 增量更新行高缓存
             self.request_repaint()
-        else:
-            logger.warning(f"update_record: 未找到 key={key} 对应的记录")
 
-    def get_record_by_key(self, key: Any) -> Optional[Dict]:
-        """获取指定 key 对应的记录"""
-        data_idx = self._get_data_index_by_key(key)
-        if 0 <= data_idx < len(self._data):
-            return self._data[data_idx]
-        return None
-
-    def get_select_records(self) -> List[Dict]:
-        """获取选择的记录列表"""
-        result = []
-        for key in self._selected_keys:
-            record = self.get_record_by_key(key)
-            if record is not None:
-                result.append(record)
-        return result
-
-    def get_select_keys(self) -> List[Any]:
-        """获取选择行对应的键列表"""
-        return list(self._selected_keys)
+    def _prune_selected_state(self):
+        """修剪已不存在的选中行/单元格（数据源删除行后）"""
+        if self._selected_keys:
+            if self._row_key:
+                self._selected_keys = {
+                    key for key in self._selected_keys if self._get_data_index_by_key(key) >= 0
+                }
+            else:
+                self._selected_keys = {key for key in self._selected_keys if 0 <= key < len(self._data)}
+        if self._selected_cells:
+            if self._row_key:
+                self._selected_cells = {
+                    (key, col)
+                    for key, col in self._selected_cells
+                    if self._get_data_index_by_key(key) >= 0
+                }
+            else:
+                self._selected_cells = {
+                    (key, col) for key, col in self._selected_cells if 0 <= key < len(self._data)
+                }
 
     # ===== 数据访问 =====
 
-    def _set_data(self, value: List[Dict]):
-        """统一的数据设置入口"""
+    def _set_data(self, value: Union[List[Dict], ReactiveList]):
+        """统一的数据设置入口（普通 list / 整表替换）"""
+        self._unsubscribe_data_source()
         self._data = value or []
         self._row_count = len(self._data)
         self._row_builder = None
@@ -223,6 +183,7 @@ class VirtualTableDataMixin:
         self._invalidate_sort()
         self._invalidate_col_widths()  # 数据变化可能影响 AUTO/MAX 列宽估算
         self._invalidate_key_index()
+        self._apply_filter()  # 数据变化后重筛（修复筛选索引漂移）
         self.scroll_offset = 0
         self.request_layout()
 
@@ -300,3 +261,23 @@ class VirtualTableDataMixin:
         if self._filtered_indices is not None:
             return len(self._filtered_indices)
         return self._row_count
+
+    def get_record_by_key(self, key: Any) -> Optional[Dict]:
+        """获取指定 key 对应的记录"""
+        data_idx = self._get_data_index_by_key(key)
+        if 0 <= data_idx < len(self._data):
+            return self._data[data_idx]
+        return None
+
+    def get_select_records(self) -> List[Dict]:
+        """获取选择的记录列表"""
+        result = []
+        for key in self._selected_keys:
+            record = self.get_record_by_key(key)
+            if record is not None:
+                result.append(record)
+        return result
+
+    def get_select_keys(self) -> List[Any]:
+        """获取选择行对应的键列表"""
+        return list(self._selected_keys)
