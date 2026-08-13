@@ -9,6 +9,7 @@ from typing import Callable, List, Tuple
 from ...core import Color, Font, Rect
 from ...platform.window import CursorType
 from ...core.events import EventType
+from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
 from ..core import BoxConstraints, Component
@@ -290,17 +291,15 @@ class Pagination(Component):
 
     def _measure_text(self, text: str, font_size: int, font_weight: int = 400) -> Tuple[float, float]:
         """使用平台渲染器精确测量文本宽高，返回 (width, height)"""
-        window = self.get_root_window()
-        if window and hasattr(window, "renderer") and window.hwnd:
-            try:
-                font = Font(size=font_size, weight=font_weight)
-                measured_width, measured_height = window.renderer.measure_text(text, font)
-                return (measured_width, measured_height)
-            except Exception:
-                pass
-        chinese_chars = sum(1 for c in text if "\u4e00" <= c <= "\u9fff")
-        other_chars = len(text) - chinese_chars
-        width = int(chinese_chars * font_size + other_chars * (font_size * 0.6))
+        with self.measure_context() as mctx:
+            if mctx:
+                try:
+                    font = Font(size=font_size, weight=font_weight)
+                    measured_width, measured_height = mctx.measure_text(text, font)
+                    return (measured_width, measured_height)
+                except Exception:
+                    pass
+        width = int(estimate_text_width(text, font_size))
         return (width, font_size)
 
     def _measure_text_width(self, text: str, font_size: int) -> float:

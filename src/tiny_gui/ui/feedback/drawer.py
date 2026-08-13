@@ -5,7 +5,7 @@ Drawer 抽屉面板组件
 
 from typing import Callable, Tuple, Union
 
-from ...core import Color, Font, Rect
+from ...core import Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
@@ -199,7 +199,7 @@ class Drawer(_OverlayComponentBase):
 
         if self._show_mask:
             mask_rect = Rect(0, 0, self.width, self.height)
-            context.draw_rectangle(mask_rect, fill_color=Color.from_rgba(0, 0, 0, 80))
+            context.draw_rectangle(mask_rect, fill_color=DesignTokens.colors.black.with_alpha(80))
 
         if self._direction == DrawerDirection.RIGHT:
             dx = self.width - self._panel_width

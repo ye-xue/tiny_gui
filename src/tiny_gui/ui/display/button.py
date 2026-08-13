@@ -6,6 +6,7 @@ from typing import Callable, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...core.logger import logger
+from ...core.text_utils import estimate_text_width
 from ...platform.window import CursorType
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
@@ -278,18 +279,16 @@ class Button(Component):
             return 0
 
         font_size = self.effective_font_size
-        window = self.get_root_window()
-        if window and hasattr(window, "renderer") and window.hwnd:
-            try:
-                font = Font(size=font_size, weight=400)
-                measured_width, _ = window.renderer.measure_text(text_str, font)
-                return int(measured_width)
-            except Exception:
-                logger.warning("Button 文本测量失败，回退到估算", exc_info=True)
+        with self.measure_context() as mctx:
+            if mctx:
+                try:
+                    font = Font(size=font_size, weight=400)
+                    measured_width, _ = mctx.measure_text(text_str, font)
+                    return int(measured_width)
+                except Exception:
+                    logger.warning("Button 文本测量失败，回退到估算", exc_info=True)
 
-        chinese_chars = sum(1 for c in text_str if "\u4e00" <= c <= "\u9fff")
-        other_chars = len(text_str) - chinese_chars
-        return int(chinese_chars * font_size + other_chars * (font_size * 0.6))
+        return int(estimate_text_width(text_str, font_size))
 
     def layout(self, constraints) -> Tuple[int, int]:
         """

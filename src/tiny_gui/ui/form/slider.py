@@ -302,7 +302,7 @@ class Slider(Component):
         thumb = self._thumb_size
 
         # ✅ DesignTokens.colors.X 已是 Color 实例；self._color 已归一化为 Color
-        white = Color(255, 255, 255)
+        white = DesignTokens.colors.white
         if not self.enabled:
             track_bg_color = DesignTokens.colors.border_disabled
             track_fill_color = DesignTokens.colors.border_disabled

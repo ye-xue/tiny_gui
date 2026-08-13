@@ -128,6 +128,19 @@ class ColorTokens:
     # 评分星色（Element Plus 标准）
     RATE_COLOR = Color.from_hex("#F7BA2A")
 
+    # ==================== 组件扩展色 (Component Extension Colors) ====================
+    # 图表调色板扩展色（Chart.js 风格，与品牌色区分）
+    CHART_PURPLE = Color.from_hex("#9B59B6")
+    CHART_TEAL = Color.from_hex("#1ABC9C")
+    CHART_RED = Color.from_hex("#E74C3C")
+    CHART_BLUE = Color.from_hex("#3498DB")
+    CHART_GREEN = Color.from_hex("#2ECC71")
+    # 输入框拖拽手柄
+    RESIZE_HANDLE = Color.from_rgba(100, 100, 100, 180)
+    RESIZE_HANDLE_HOVERED = Color.from_rgba(60, 60, 60, 220)
+    # AnimatedContainer 默认占位背景
+    BG_PLACEHOLDER = Color.from_hex("#C8C8C8")
+
 
 # ==================== 字体系统 (Typography System) ====================
 

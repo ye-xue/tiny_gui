@@ -1,7 +1,7 @@
 # Tiny GUI
 
 > 基于 Element Plus 风格的现代化 Python GUI 框架  
-> **版本：** 0.5.1 | **更新日期：** 2026-08-01
+> **版本：** 0.6.0 | **更新日期：** 2026-08-13
 
 > ⚠️ **平台支持：** 当前仅支持 **Windows 7+**（使用 Direct2D 硬件加速渲染）。平台抽象层（`ISystem` / `IWindow` / `IRenderer`）已就绪，但暂无 macOS / Linux 后端实现。详见 [平台支持现状](#-平台支持现状)。
 
@@ -98,7 +98,7 @@ python examples/demo_complete.py
 | 目录 | 内容 | 代表示例 |
 |------|------|----------|
 | `examples/core/` | 响应式、生命周期、路由、动画、定时器、后台任务、快捷键 | `demo_reactive_core.py`, `demo_router.py`, `demo_lifecycle.py` |
-| `examples/display/` | Button、Text、Tag、Badge、Avatar、Card、Table、Tree、Carousel、Svg 等 | `demo_button.py`, `demo_text.py`, `demo_svg.py` |
+| `examples/display/` | Button、Text、Tag、Badge、Avatar、Card、VirtualTable、Tree、Carousel、Svg 等 | `demo_button.py`, `demo_text.py`, `demo_svg.py` |
 | `examples/form/` | Input、Checkbox、Radio、Select、Slider、Switch、DatePicker、Rate、Transfer | `demo_input.py`, `demo_select.py` |
 | `examples/layouts/` | Column、Row、Stack、Container、Padding、SizedBox、GridView、ListView、Wrap 等 | `demo_column.py`, `demo_stack.py` |
 | `examples/feedback/` | Dialog、Message、Notification、Tooltip、Popover、Drawer、Modal、Loading、Alert | `demo_dialog.py`, `demo_message.py` |
@@ -139,7 +139,7 @@ window.run()
 | 入口 | 内容 | 示例 |
 |------|------|------|
 | `from tiny_gui import ...` | 精选 API：`create_signal` / `create_computed` / `create_effect` / `create_reactive_list` / `ReactiveList`、`run_in_background` / `BackgroundTask` / `TaskPriority`、`Router`，以及常用组件（`Window` / `Component` / `Column` / `Row` / `Container` / `Stack` / `Center` / `Padding` / `SizedBox` / `Expanded` / `ListView` / `Text` / `Button` / `Input` / `Checkbox` / `Dialog` / `Message` / `Show` / `ForEach` / `RouterView`） | `from tiny_gui import create_signal` |
-| `from tiny_gui.ui import ...` | **完整组件库与枚举**（Tag、Badge、Slider、Select、Tabs、Table、Tree 等全部组件） | `from tiny_gui.ui import Select, ComponentSize` |
+| `from tiny_gui.ui import ...` | **完整组件库与枚举**（Tag、Badge、Slider、Select、Tabs、VirtualTable、Tree 等全部组件） | `from tiny_gui.ui import Select, ComponentSize` |
 | `from tiny_gui.core import ...` | 核心功能（事件、动画、Overlay、定时器、焦点管理等） | `from tiny_gui.core import Router, OverlayStack` |
 | `from tiny_gui.theme import ...` | 主题令牌与主题管理 | `from tiny_gui.theme import DesignTokens` |
 | `from tiny_gui.platform import ...` | 平台抽象接口（`ISystem` / `IWindow` / `IRenderer`） | `from tiny_gui.platform import ISystem` |
@@ -156,11 +156,19 @@ window.run()
 |------|------|------|
 | Button | 按钮 | `Button(text="点击", type="primary")` |
 | Text | 文本 | `Text(text="Hello", font_size=14)` |
-| Tag | 标签 | `Tag(text="标签", type="success")` |
+| Tag | 标签 | `Tag(text="标签", type="success", closable=True)` |
 | Badge | 徽章 | `Badge(count=5)` |
 | Avatar | 头像 | `Avatar(text="A", size=40)` |
 | Divider | 分割线 | `Divider(text="标题")` |
 | Progress | 进度条 | `Progress(value=50)` |
+| Icon | 图标 | `Icon(text="🏠", size=24)` |
+| Svg | SVG 图形 | `Svg(svg='<svg viewBox="0 0 24 24">...</svg>', color="#333")` |
+| Image | 图片 | `Image(src="logo.png", width=100)` |
+| Card | 卡片 | `Card(header="标题", child=Text(text="内容"))` |
+| Carousel | 轮播 | `Carousel(items=[...], autoplay=True)` |
+| Collapse | 折叠面板 | `Collapse(items=[CollapseItem(title="面板")])` |
+| Timeline | 时间线 | `Timeline(items=[TimelineItem(title="创建", timestamp="2026-08-01")])` |
+| Tree | 树形控件 | `Tree(nodes=[TreeNode(label="节点")])` |
 | VirtualTable | 虚拟化表格 | `VirtualTable(columns=cols, records=todos, row_key="id")` |
 
 > 💡 表格数据调整统一走响应式数据源（`create_reactive_list` 的 list 接口）：
@@ -176,6 +184,10 @@ window.run()
 | Radio | 单选框 | `Radio(label="选项", value="a")` |
 | Slider | 滑块 | `Slider(value=50, on_change=func)` |
 | Switch | 开关 | `Switch(checked=True)` |
+| Select | 下拉选择 | `Select(options=["苹果", "香蕉"], on_change=func)` |
+| Rate | 评分 | `Rate(value=3, max_count=5)` |
+| DatePicker | 日期选择 | `DatePicker(value="2024-06-15", on_change=func)` |
+| Transfer | 穿梭框 | `Transfer(data=[TransferItem(key="1", label="项")])` |
 
 ### 布局组件 (layouts/)
 
@@ -188,6 +200,7 @@ window.run()
 | GridView | 网格布局 | `GridView(children=[...], columns=3)` |
 | Wrap | 换行布局 | `Wrap(children=[...], spacing=10)` |
 | ListView | 列表视图 | `ListView(children=[...])` |
+| Scrollbar | 滚动条 | `Scrollbar(orientation="vertical")` |
 | Center | 居中 | `Center(child=...)` |
 | Align | 对齐 | `Align(child=..., alignment="center")` |
 | Padding | 内边距 | `Padding(child=..., padding=20)` |
@@ -200,10 +213,46 @@ window.run()
 |------|------|------|
 | Dialog | 对话框 | `Dialog(title="确认", content="...")` |
 | Message | 消息提示 | `Message().success("成功")` |
-| Notification | 通知 | `Notification().info("消息")` |
-| Tooltip | 文字提示 | `Tooltip(target=btn, content="提示")` |
+| Notification | 通知 | `Notification().add_item(NotificationItem(title="成功", message="操作完成", type=MessageType.SUCCESS))` |
+| Tooltip | 文字提示 | `Tooltip(content="提示", child=Button(text="悬停查看"))` |
+| Popover | 气泡卡片 | `Popover(title="标题", content="内容", child=Button(text="点击查看"))` |
+| Modal | 模态框 | `Modal(child=Text(text="内容"))` |
+| Drawer | 抽屉 | `Drawer(title="标题", child=Text(text="内容"))` |
+| Alert | 警告提示 | `Alert(title="提示", message="内容", type="warning")` |
 | Loading | 加载包装 | `Loading(loading=True, child=Button(...))` |
 | Spinner | 旋转加载 | `Spinner(size=20)` |
+| Fullscreen | 全屏覆盖 | `Fullscreen(child=Text(text="内容"))` |
+| Console | 控制台 | `Console().info("日志")` |
+
+### 导航组件 (navigation/)
+
+| 组件 | 用途 | 示例 |
+|------|------|------|
+| Tabs | 选项卡 | `Tabs(items=[TabItem(label="标签1", child=...)], active_index=0, on_change=func)` |
+| Menu | 菜单 | `Menu(items=[MenuItem(key="home", label="首页")], mode="inline", on_select=func)` |
+| Breadcrumb | 面包屑 | `Breadcrumb(items=[BreadcrumbItem(text="首页", path="/")])` |
+| Pagination | 分页 | `Pagination(total=100, page_size=10, current=1, on_change=func)` |
+| Steps | 步骤条 | `Steps(items=[StepItem(title="第一步")], current=0)` |
+
+### 图表组件 (chart/)
+
+| 组件 | 用途 | 示例 |
+|------|------|------|
+| Chart | 图表（折线/柱状/饼图等） | `Chart(type="line", data=[...], labels=[...])` |
+
+### 效果组件 (effects/)
+
+| 组件 | 用途 | 示例 |
+|------|------|------|
+| Opacity | 透明度 | `Opacity(opacity=0.5, child=...)` |
+| Transform | 变换（位移/旋转/缩放） | `Transform(dx=10, rotation=45, child=...)` |
+| ClipRect | 矩形裁剪 | `ClipRect(child=...)` |
+| ClipPath | 路径裁剪 | `ClipPath(builder=func, child=...)` |
+| Shadow | 阴影 | `Shadow(offset_x=2, offset_y=2, blur_radius=4, child=...)` |
+| Border | 描边 | `Border(color=..., border_width=2, child=...)` |
+| Background | 背景 | `Background(color=..., radius=8, child=...)` |
+| Visible | 显隐 | `Visible(when=flag, child=...)` |
+| Disabled | 禁用 | `Disabled(disabled=True, child=...)` |
 
 ### 控制流组件
 
@@ -892,7 +941,7 @@ tiny_gui/
 │       └── router_view.py # 路由视图组件
 ├── examples/              # 示例代码（按模块分类）
 │   ├── core/             # 响应式、生命周期、路由、动画、后台任务、快捷键
-│   ├── display/          # Button、Text、Tag、Table、Tree、Carousel、Svg 等
+│   ├── display/          # Button、Text、Tag、VirtualTable、Tree、Carousel、Svg 等
 │   ├── form/             # Input、Checkbox、Radio、Select、Slider、Switch 等
 │   ├── layouts/          # Column、Row、Stack、Container、GridView、ListView 等
 │   ├── feedback/         # Dialog、Message、Notification、Tooltip、Drawer 等

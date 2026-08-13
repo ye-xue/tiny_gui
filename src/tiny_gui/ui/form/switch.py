@@ -8,6 +8,7 @@ from typing import Callable, Optional, Tuple
 from ...core import Color, Font, Rect
 from ...platform.window import CursorType
 from ...core.events import EventType
+from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
 from ..core import BoxConstraints, Component
@@ -184,9 +185,7 @@ class Switch(Component):
             self.request_repaint()
 
     def _estimate_text_width(self, text: str, font_size: int) -> float:
-        chinese_chars = sum(1 for c in text if "\u4e00" <= c <= "\u9fff")
-        other_chars = len(text) - chinese_chars
-        return chinese_chars * font_size + other_chars * (font_size * 0.6)
+        return estimate_text_width(text, font_size)
 
     def _calculate_inner_text_switch_width(self) -> float:
         if not self._active_text and not self._inactive_text:
@@ -235,7 +234,7 @@ class Switch(Component):
         track_y = (self.height - sh) / 2
 
         # ✅ DesignTokens.colors.X 已是 Color 实例；self._active_color / self._inactive_color 已归一化
-        white = Color(255, 255, 255)
+        white = DesignTokens.colors.white
         if not self.enabled:
             if self._value:
                 # 半透明 primary（×0.5）

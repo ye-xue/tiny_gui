@@ -21,11 +21,11 @@ DEFAULT_COLORS: List[Color] = [
     DesignTokens.colors.warning,  # #E6A23C - 警告橙
     DesignTokens.colors.danger,  # #F56C6C - 危险红
     DesignTokens.colors.info,  # #909399 - 信息灰
-    Color.from_hex("#9B59B6"),
-    Color.from_hex("#1ABC9C"),
-    Color.from_hex("#E74C3C"),
-    Color.from_hex("#3498DB"),
-    Color.from_hex("#2ECC71"),
+    ColorTokens.CHART_PURPLE,
+    ColorTokens.CHART_TEAL,
+    ColorTokens.CHART_RED,
+    ColorTokens.CHART_BLUE,
+    ColorTokens.CHART_GREEN,
 ]
 
 CHART_LINE = ChartType.LINE
@@ -1174,7 +1174,7 @@ class Chart(Component):
                         else (len(label_text) * 7, 10)
                     )
                     brightness = slice_color.r * 0.299 + slice_color.g * 0.587 + slice_color.b * 0.114
-                    text_color = Color(255, 255, 255) if brightness < 150 else Color(51, 51, 51)
+                    text_color = DesignTokens.colors.white if brightness < 150 else ColorTokens.TEXT_PRIMARY
                     context.draw_text(label_text, Rect(lx - tw / 2, ly - th / 2, tw, th), label_font, text_color)
             if self._show_values:
                 val_text = f"{val:.0f}" if val == int(val) else f"{val:.1f}"
@@ -1188,7 +1188,7 @@ class Chart(Component):
                 vx = draw_cx + radius * 0.85 * math.cos(val_mid_rad)
                 vy = draw_cy + radius * 0.85 * math.sin(val_mid_rad)
                 brightness = slice_color.r * 0.299 + slice_color.g * 0.587 + slice_color.b * 0.114
-                val_text_color = Color(255, 255, 255) if brightness < 150 else Color(51, 51, 51)
+                val_text_color = DesignTokens.colors.white if brightness < 150 else ColorTokens.TEXT_PRIMARY
                 context.draw_text(val_text, Rect(vx - tw / 2, vy - th / 2, tw, th), val_font, val_text_color)
             start_angle += sweep
         if is_doughnut:
@@ -1358,7 +1358,7 @@ class Chart(Component):
                     else (len(self._labels[i]) * 7, 10)
                 )
                 brightness = slice_base_color.r * 0.299 + slice_base_color.g * 0.587 + slice_base_color.b * 0.114
-                text_color = Color(255, 255, 255) if brightness < 150 else Color(51, 51, 51)
+                text_color = DesignTokens.colors.white if brightness < 150 else ColorTokens.TEXT_PRIMARY
                 context.draw_text(self._labels[i], Rect(lx - tw / 2, ly - th / 2, tw, th), label_font, text_color)
             if self._show_values:
                 val_text = f"{val:.0f}" if val == int(val) else f"{val:.1f}"
@@ -1372,7 +1372,7 @@ class Chart(Component):
                 vx = draw_cx + r * 0.8 * math.cos(mid_rad)
                 vy = draw_cy + r * 0.8 * math.sin(mid_rad)
                 brightness = slice_base_color.r * 0.299 + slice_base_color.g * 0.587 + slice_base_color.b * 0.114
-                val_text_color = Color(255, 255, 255) if brightness < 150 else Color(51, 51, 51)
+                val_text_color = DesignTokens.colors.white if brightness < 150 else ColorTokens.TEXT_PRIMARY
                 context.draw_text(val_text, Rect(vx - tw / 2, vy - th / 2, tw, th), val_font, val_text_color)
             start_angle += sweep
 

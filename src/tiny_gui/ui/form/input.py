@@ -5,7 +5,7 @@ Input 输入框组件
 
 from typing import Callable, Optional, Tuple, Union
 
-from ...core import Color, Font, Rect
+from ...core import Font, Rect
 from ...core.animation import AnimationController
 from ...core.logger import logger
 from ...platform.window import CursorType
@@ -18,6 +18,7 @@ from ...core.text_utils import (
     snap_to_cluster_boundary,
 )
 from ...theme import DesignTokens
+from ...theme.tokens import ColorTokens
 from ..core import BoxConstraints, Component
 from ..enums import InputType
 
@@ -995,10 +996,8 @@ class Input(Component):
             char = chr(char_code)
             self._insert_char(char)
 
-            # 设置 IME 窗口位置
-            window = self.get_root_window()
-            if window and hasattr(window, "hwnd"):
-                self._set_ime_window_position()
+            # 设置 IME 窗口位置（内部有窗口/句柄守卫）
+            self._set_ime_window_position()
 
             self.request_repaint()
             return True
@@ -1562,18 +1561,17 @@ class Input(Component):
 
     def _set_ime_window_position(self):
         """设置 IME 光标区域"""
+        root = self.get_root_window()
+        if not root:
+            return
+
         try:
-            root = self.get_root_window()
-            if not root or not hasattr(root, "hwnd") or not hasattr(root, "renderer"):
-                return
-
-            hwnd = root.hwnd
-            renderer = root.renderer
-
             abs_x, abs_y = self.get_absolute_position()
 
-            context = renderer.create_measure_context(hwnd)
-            try:
+            with self.measure_context() as context:
+                if not context:
+                    return
+
                 cursor_relative_x = self._get_cursor_x_position(context)
 
                 cursor_screen_x = abs_x + cursor_relative_x - self.scroll_offset_x
@@ -1602,8 +1600,6 @@ class Input(Component):
                 # 传入窗口客户区逻辑坐标
                 if hasattr(root, "set_ime_cursor_area"):
                     root.set_ime_cursor_area(area_x, area_y, area_w, area_h)
-            finally:
-                renderer.release_measure_context(hwnd, context)
         except Exception:
             pass
 
@@ -1859,7 +1855,7 @@ class Input(Component):
             cursor_x = max(clip_left, min(cursor_x, clip_right - 2))
 
             cursor_rect = Rect(cursor_x, cursor_y, 2, line_height)
-            cursor_color = Color.from_hex(DesignTokens.colors.primary)
+            cursor_color = DesignTokens.colors.primary
             context.draw_rectangle(cursor_rect, fill_color=cursor_color)
 
     def _render_scrollbar(self, context):
@@ -2151,7 +2147,7 @@ class Input(Component):
         sz = self.RESIZE_HANDLE_SIZE
         rx = self.width - sz
         ry = self.height - sz
-        handle_color = Color(60, 60, 60, 220) if self._resize_handle_hovered else Color(100, 100, 100, 180)
+        handle_color = ColorTokens.RESIZE_HANDLE_HOVERED if self._resize_handle_hovered else ColorTokens.RESIZE_HANDLE
         margin = 2
         sz -= margin * 2
         x0 = rx + margin

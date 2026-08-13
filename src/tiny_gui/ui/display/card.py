@@ -5,7 +5,7 @@ Card 卡片组件
 
 from typing import Tuple
 
-from ...core import Color, Rect
+from ...core import Rect
 from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
 from ..core import BoxConstraints, Component
@@ -221,7 +221,7 @@ class Card(Component):
             return
 
         if self._shadow:
-            shadow_color = Color.from_rgba(0, 0, 0, 20)
+            shadow_color = DesignTokens.colors.black.with_alpha(20)
             # 局部坐标：阴影偏移 (2, 2)
             shadow_rect = Rect(2, 2, self.width, self.height)
             context.draw_rectangle(

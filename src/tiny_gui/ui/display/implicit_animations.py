@@ -22,6 +22,7 @@ from ...core.animation import (
     Tween,
 )
 from ...platform.rendering import IGraphicsContext
+from ...theme.tokens import ColorTokens
 from ..core import BoxConstraints, Component
 
 
@@ -326,7 +327,7 @@ class AnimatedContainer(_ImplicitAnimationBase):
         self,
         width: float = 100,
         height: float = 100,
-        color: Color = Color(200, 200, 200),
+        color: Color = ColorTokens.BG_PLACEHOLDER,
         duration: float = 0.3,
         curve=None,
         child: Component = None,

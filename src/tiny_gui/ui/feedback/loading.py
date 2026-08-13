@@ -230,7 +230,7 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
 
         if self._loading and self._child:
             overlay_rect = Rect(0, 0, self.width, self.height)
-            overlay_color = Color(255, 255, 255, int(255 * self._overlay_opacity))
+            overlay_color = DesignTokens.colors.white.with_alpha(int(255 * self._overlay_opacity))
             context.draw_rectangle(overlay_rect, overlay_color)
 
             center_x = self.width / 2

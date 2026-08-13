@@ -284,15 +284,6 @@ class Message(_OverlayComponentBase):
                 self._cached_message_components.extend(self._create_message_component(next_msg))
                 self.request_layout()
 
-    def _get_parent_window_hwnd(self):
-        """从父组件链获取窗口句柄"""
-        parent = self.parent
-        while parent:
-            if hasattr(parent, "hwnd") and parent.hwnd:
-                return parent.hwnd
-            parent = getattr(parent, "parent", None)
-        return None
-
     def _handle_close_click(self, msg: dict):
         """处理关闭按钮点击事件"""
         self._close_message(msg)

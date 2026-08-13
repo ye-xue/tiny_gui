@@ -6,7 +6,7 @@ Steps 步骤条组件
 from dataclasses import dataclass
 from typing import Callable, List, Tuple, Union
 
-from ...core import Color, Font, Rect
+from ...core import Font, Rect
 from ...platform.window import CursorType
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
@@ -209,7 +209,7 @@ class Steps(Component):
         # ✅ DesignTokens.colors.X 已是 Color 实例，直接使用
         primary_color = DesignTokens.colors.primary
         wait_color = DesignTokens.colors.text_secondary
-        white_color = Color(255, 255, 255)
+        white_color = DesignTokens.colors.white
         border_color = DesignTokens.colors.border_lighter
 
         for i, item in enumerate(self._items):
@@ -271,7 +271,7 @@ class Steps(Component):
         # ✅ DesignTokens.colors.X 已是 Color 实例，直接使用
         primary_color = DesignTokens.colors.primary
         wait_color = DesignTokens.colors.text_secondary
-        white_color = Color(255, 255, 255)
+        white_color = DesignTokens.colors.white
         border_color = DesignTokens.colors.border_lighter
 
         for i, item in enumerate(self._items):

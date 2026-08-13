@@ -13,7 +13,7 @@ Element Plus 设计风格：
 import time
 from typing import Callable, List, Tuple, Union
 
-from ...core import Color, Font, Rect
+from ...core import Font, Rect
 from ...core.animation import Animatable
 from ...platform.window import CursorType
 from ...core.events import EventType
@@ -284,7 +284,7 @@ class Notification(_OverlayComponentBase, Animatable):
         item_y = y_offset
 
         # Element Plus: shadow 0 2px 4px rgba(0,0,0,0.12)
-        shadow_color = Color(0, 0, 0, 31)
+        shadow_color = DesignTokens.colors.black.with_alpha(31)
         shadow_rect = Rect(1, item_y + 2, self.width, item_h)
         context.draw_rectangle(shadow_rect, fill_color=shadow_color, radius=DesignTokens.border_radius.RADIUS_MD)
 

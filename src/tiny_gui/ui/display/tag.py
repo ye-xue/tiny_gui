@@ -7,6 +7,7 @@ from typing import Callable, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
+from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
 from ...theme.tokens import ColorTokens
@@ -129,7 +130,7 @@ class Tag(Component):
         self._closable = value
         if value:
             if not self._close_icon:
-                self._close_icon = Close(size=self._close_size, color="#999")
+                self._close_icon = Close(size=self._close_size, color=DesignTokens.colors.text_secondary)
                 self._close_icon.parent = self
                 self._children.append(self._close_icon)
         else:
@@ -308,10 +309,7 @@ class Tag(Component):
     def get_preferred_size(self) -> Tuple[float, float]:
         font_size = self.effective_font_size
         padding_x = self.effective_padding_x
-        char_count = len(self._text)
-        chinese_chars = sum(1 for c in self._text if "\u4e00" <= c <= "\u9fff")
-        other_chars = char_count - chinese_chars
-        text_width = chinese_chars * font_size + other_chars * (font_size * 0.6)
+        text_width = estimate_text_width(self._text, font_size)
         w = text_width + padding_x * 2
         if self._closable:
             w += self._close_size + 4

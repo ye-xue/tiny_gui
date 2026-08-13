@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.6.0 - 响应式列表与渲染流程重构
+
+> ⚠️ **破坏性变更**：Match/Show 改为仅支持 builder 模式（延迟创建）；窗口事件分发与渲染坐标体系调整，依赖旧内部 API 的代码需适配。
+
+- **响应式列表**：新增 `create_reactive_list` 响应式数据源，ForEach 与 VirtualTable 统一对外接口
+  - ForEach 直接响应 list 的增删改操作（`append`/`remove`/下标赋值/`clear`，类似 Vue 的 v-for）
+  - VirtualTable 数据修改统一走响应式 list 接口，自动增量刷新；整表替换用 `records = new_list`
+- **响应式系统重构**：批处理、所有者树、安全性
+- **Window 重构**：事件/平台/框架逻辑集中到 Window，重新设计事件分发、鼠标跟踪、点击合成与输入法路由；窗口句柄与渲染职责收敛
+- **渲染流程重构**：组件全面改为局部坐标 (0,0) 渲染，引入宽度/高度与懒加载绝对位置缓存，支持效果组件叠加
+- **效果组件**：新增 `effects/` 分类（Opacity、Transform、ClipRect、ClipPath、Shadow、Border、Background、Visible、Disabled），调整 Transform/ClipPath 构造函数
+- **控制流组件**：Match/Show 改为 builder 模式（延迟创建）；ForEach 重构对齐 v-for 语义
+- **多色渐变**：Container 支持多色渐变颜色列表
+- **图表拆分**：Chart 拆分公共/渲染 mixin，调整测量 API
+- **修复**：Text 多码点（emoji 序列）选择错误、调整窗口大小时 d2d 后端异常、虚拟表格多项问题、条件组件隐藏后仍参与布局、事件传播相关问题
+- **其他**：`run_in_background` 默认使用单窗口 event_loop；全屏示例改为响应式
+
 ## v0.5.1 - 顶层导出白名单瘦身
 
 > ⚠️ **破坏性变更**：顶层 `tiny_gui` 的导出从 256 个收缩为精选白名单（27 个），其余功能请从对应子模块导入。

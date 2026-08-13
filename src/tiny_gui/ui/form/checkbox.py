@@ -213,7 +213,7 @@ class Checkbox(Component):
         )
 
         # ✅ DesignTokens.colors.X 已是 Color 实例；self._color 已归一化为 Color
-        white = Color(255, 255, 255)
+        white = DesignTokens.colors.white
         if not self.enabled:
             bg_color = DesignTokens.colors.bg_disabled
             border_color = DesignTokens.colors.border_disabled

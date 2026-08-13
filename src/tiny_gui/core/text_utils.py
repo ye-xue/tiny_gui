@@ -21,6 +21,27 @@ EMOJI_CAPABLE_FONTS = frozenset(
 )
 
 
+def estimate_text_width(text: str, font_size: float, cjk_ratio: float = 0.6) -> float:
+    """估算文本显示宽度（无渲染器可用时的降级方案）。
+
+    中文（CJK）字符按全角宽度 ``font_size``，其他字符按
+    ``font_size * cjk_ratio`` 计。
+
+    Args:
+        text: 文本内容
+        font_size: 字号（逻辑像素）
+        cjk_ratio: CJK 之外字符的宽度比例（默认 0.6）
+
+    Returns:
+        估算宽度（逻辑像素）
+    """
+    if not text:
+        return 0.0
+    chinese_chars = sum(1 for c in text if "\u4e00" <= c <= "\u9fff")
+    other_chars = len(text) - chinese_chars
+    return chinese_chars * font_size + other_chars * (font_size * cjk_ratio)
+
+
 def is_emoji_base(cp: int) -> bool:
     """判断码点是否为 emoji 基础字符（可能后跟变体选择符/ZWJ/肤色修饰符）"""
     return (

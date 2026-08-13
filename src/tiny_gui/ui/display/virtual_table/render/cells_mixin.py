@@ -120,12 +120,8 @@ class VirtualTableCellsMixin:
             return
 
         ratio = max(0, min(1, (value - min_val) / (max_val - min_val)))
-        bar_color_str = cfg.get("color", "#4CAF50")
-        bg_color_str = cfg.get("bg_color", "#E0E0E0")
-
-        # 用户配置项（str / tuple / Color），统一走 Color.from_hex 归一化
-        bar_color = Color.from_hex(bar_color_str)
-        bg_color = Color.from_hex(bg_color_str)
+        bar_color = Color.from_hex(cfg.get("color", DesignTokens.colors.success))
+        bg_color = Color.from_hex(cfg.get("bg_color", DesignTokens.colors.border_light))
 
         padding = 4
         bar_area = Rect(cx + padding, row_y + padding, col_width - padding * 2, cell_height - padding * 2)
@@ -153,12 +149,8 @@ class VirtualTableCellsMixin:
             return
 
         ratio = max(0, min(1, (value - min_val) / (max_val - min_val)))
-        min_color_str = cfg.get("min_color", "#FF6B6B")
-        max_color_str = cfg.get("max_color", "#4CAF50")
-
-        # 用户配置项（str / tuple / Color），统一走 Color.from_hex 归一化
-        min_color = Color.from_hex(min_color_str)
-        max_color = Color.from_hex(max_color_str)
+        min_color = Color.from_hex(cfg.get("min_color", DesignTokens.colors.danger))
+        max_color = Color.from_hex(cfg.get("max_color", DesignTokens.colors.success))
 
         # 线性插值
         r = int(min_color.r + (max_color.r - min_color.r) * ratio)
