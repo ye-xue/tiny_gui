@@ -8,6 +8,8 @@ Background 背景填充包装组件
 """
 
 
+from typing import Optional
+
 from ...core import Color, Rect
 from ...platform.rendering import IGraphicsContext
 from ..core import Component
@@ -34,10 +36,10 @@ class Background(_SingleChildEffectBase):
 
     def __init__(
         self,
-        child: Component = None,
-        color: Color = None,
+        child: Optional[Component] = None,
+        color: Optional[Color] = None,
         radius: float = 0.0,
-        border_color: Color = None,
+        border_color: Optional[Color] = None,
         border_width: float = 0.0,
         **kwargs,
     ):
@@ -62,11 +64,11 @@ class Background(_SingleChildEffectBase):
         self.border_width = border_width
 
     @property
-    def background_color(self) -> Color:
+    def background_color(self) -> Optional[Color]:
         return self._background_color
 
     @background_color.setter
-    def background_color(self, value: Color):
+    def background_color(self, value: Optional[Color]):
         if self._background_color == value:
             return
         self._background_color = value
@@ -84,11 +86,11 @@ class Background(_SingleChildEffectBase):
         self.request_repaint()
 
     @property
-    def border_color(self) -> Color:
+    def border_color(self) -> Optional[Color]:
         return self._border_color
 
     @border_color.setter
-    def border_color(self, value: Color):
+    def border_color(self, value: Optional[Color]):
         if self._border_color == value:
             return
         self._border_color = value

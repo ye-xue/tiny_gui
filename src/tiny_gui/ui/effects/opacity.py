@@ -23,6 +23,8 @@ class Opacity(Component):
         Opacity(opacity=0.4, child=Button(text="已禁用"))
     """
 
+    _opacity: float
+
     @property
     def opacity(self):
         return self._opacity
@@ -35,7 +37,7 @@ class Opacity(Component):
         self._opacity = clamped
         self.request_repaint()
 
-    def __init__(self, opacity: float = 1.0, child: Component = None, **kwargs):
+    def __init__(self, opacity: float = 1.0, child: Optional[Component] = None, **kwargs):
         """
         Args:
             opacity: 透明度值（0.0 ~ 1.0）

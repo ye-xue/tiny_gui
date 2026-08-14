@@ -33,7 +33,7 @@ class ClipPath(_SingleChildEffectBase):
         child: 子组件
     """
 
-    def __init__(self, builder: Callable = None, child: Component = None, **kwargs):
+    def __init__(self, builder: Optional[Callable] = None, child: Optional[Component] = None, **kwargs):
         """
         Args:
             builder: 路径构建回调，签名 (ctx, path)，在渲染时构建裁剪路径

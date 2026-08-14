@@ -4,7 +4,7 @@ ForEach 列表渲染组件
 """
 
 import inspect
-from typing import Any, Callable
+from typing import Any, Callable, Dict, Optional
 
 from ..core import BoxConstraints, Component
 
@@ -81,8 +81,8 @@ class ForEach(Component):
     def __init__(
         self,
         each=None,
-        builder: Callable[[Any, int], Component] = None,
-        key: Callable[[Any], Any] = None,
+        builder: Optional[Callable[[Any, int], Component]] = None,
+        key: Optional[Callable[[Any], Any]] = None,
     ):
         """
         Args:
@@ -96,9 +96,9 @@ class ForEach(Component):
         self._each = []
         self._builder = builder
         self._key_fn = key
-        self._item_map = {}
-        self._item_source_map = {}
-        self._item_index_map = {}
+        self._item_map: Dict[Any, Component] = {}
+        self._item_source_map: Dict[Any, Any] = {}
+        self._item_index_map: Dict[Any, int] = {}
         self.padding = 0
         self.spacing = 0
 
@@ -132,7 +132,7 @@ class ForEach(Component):
         new_children = []
 
         for index, item in enumerate(items):
-            item_key = self._key_fn(item) if self._key_fn else id(item)
+            item_key = self._key_fn(item) if self._key_fn is not None else id(item)
             existing_child = self._item_map.get(item_key)
             existing_source = self._item_source_map.get(item_key)
             existing_index = self._item_index_map.get(item_key)

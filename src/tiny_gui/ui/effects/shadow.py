@@ -8,6 +8,8 @@ Shadow 阴影包装组件
 """
 
 
+from typing import Optional
+
 from ...core import Color, Rect
 from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
@@ -35,8 +37,8 @@ class Shadow(_SingleChildEffectBase):
 
     def __init__(
         self,
-        child: Component = None,
-        color: Color = None,
+        child: Optional[Component] = None,
+        color: Optional[Color] = None,
         offset_x: float = 0.0,
         offset_y: float = 0.0,
         blur_radius: float = 4.0,

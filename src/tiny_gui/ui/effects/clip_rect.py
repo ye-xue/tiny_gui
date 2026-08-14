@@ -23,7 +23,7 @@ class ClipRect(Component):
         ClipRect(child=long_scrollable_content)
     """
 
-    def __init__(self, child: Component = None, **kwargs):
+    def __init__(self, child: Optional[Component] = None, **kwargs):
         """
         Args:
             child: 子组件

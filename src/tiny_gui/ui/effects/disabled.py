@@ -16,7 +16,7 @@ Disabled 禁用包装组件
     Disabled(disabled=is_disabled, child=Button(text="按钮"))
 """
 
-from typing import List
+from typing import List, Optional
 
 from ...core import Color, Rect
 from ...core.events import EventType
@@ -47,8 +47,8 @@ class Disabled(Component):
     def __init__(
         self,
         disabled: bool = True,
-        child: Component = None,
-        children: List[Component] = None,
+        child: Optional[Component] = None,
+        children: Optional[List[Component]] = None,
         mask_color: Color = DesignTokens.colors.bg_disabled,
         mask_opacity: float = 0.05,
         key=None,

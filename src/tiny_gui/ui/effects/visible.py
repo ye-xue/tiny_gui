@@ -3,7 +3,7 @@ Visible 可见性控制组件
 通过 visible 属性控制子组件的显示/隐藏
 """
 
-from typing import List
+from typing import List, Optional
 
 from ..core import BoxConstraints, Component
 
@@ -28,8 +28,8 @@ class Visible(Component):
     def __init__(
         self,
         when: bool = True,
-        child: Component = None,
-        children: List[Component] = None,
+        child: Optional[Component] = None,
+        children: Optional[List[Component]] = None,
         key=None,
     ):
         """

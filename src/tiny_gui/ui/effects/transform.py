@@ -32,7 +32,7 @@ class Transform(Component):
 
     def __init__(
         self,
-        child: Component = None,
+        child: Optional[Component] = None,
         dx: float = 0.0,
         dy: float = 0.0,
         rotation: float = 0.0,

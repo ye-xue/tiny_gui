@@ -69,7 +69,7 @@ ignore_errors = true
 # 收敛策略：按目录逐块摘除 override → 修复该目录全部错误 → 验证后提交。
 # 里程碑：M1 core/theme 全绿（已完成）→ M2 ui 层全部摘除 → M3 platform 层摘除。
 [[tool.mypy.overrides]]
-module = ["tiny_gui.ui.chart.*", "tiny_gui.ui.control_flow.*", "tiny_gui.ui.effects.*"]
+module = ["tiny_gui.ui.chart.*"]
 ignore_errors = true
 
 [[tool.mypy.overrides]]

@@ -8,6 +8,8 @@ Border 描边包装组件
 """
 
 
+from typing import Optional
+
 from ...core import Color, Rect
 from ...platform.rendering import IGraphicsContext
 from ..core import Component
@@ -32,8 +34,8 @@ class Border(_SingleChildEffectBase):
 
     def __init__(
         self,
-        child: Component = None,
-        color: Color = None,
+        child: Optional[Component] = None,
+        color: Optional[Color] = None,
         border_width: float = 1.0,
         radius: float = 0.0,
         **kwargs,
@@ -56,11 +58,11 @@ class Border(_SingleChildEffectBase):
         self.radius = radius
 
     @property
-    def border_color(self) -> Color:
+    def border_color(self) -> Optional[Color]:
         return self._border_color
 
     @border_color.setter
-    def border_color(self, value: Color):
+    def border_color(self, value: Optional[Color]):
         if self._border_color == value:
             return
         self._border_color = value

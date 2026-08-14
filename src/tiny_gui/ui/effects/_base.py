@@ -5,6 +5,8 @@
 子组件定位到局部 (0,0)。渲染与命中测试由子类实现。
 """
 
+from typing import Optional
+
 from ..core import BoxConstraints, Component
 
 
@@ -16,7 +18,7 @@ class _SingleChildEffectBase(Component):
     - 子组件通过 set_bounds_internal(0, 0, ...) 定位到局部原点
     """
 
-    def __init__(self, child: Component = None, **kwargs):
+    def __init__(self, child: Optional[Component] = None, **kwargs):
         super().__init__(**kwargs)
         self._child = child
         if child:

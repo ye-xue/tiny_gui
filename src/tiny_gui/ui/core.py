@@ -667,6 +667,15 @@ class Component:
         self.width, self.height = constraints.constrain(default_width, default_height)
         return (self.width, self.height)
 
+    def get_preferred_size(self) -> Tuple[float, float]:
+        """返回组件首选尺寸（(宽度, 高度)，未指定时返回 (0, 0) 表示自适应）。
+
+        父组件在布局时调用子组件的 get_preferred_size() 获取其首选尺寸，
+        再结合约束决定最终尺寸（Flutter 约束驱动模型的"尺寸向上传递"）。
+        默认返回 (0, 0)；需要指定固有尺寸的组件（Button、Input 等）应重写此方法。
+        """
+        return (0.0, 0.0)
+
     def set_bounds_internal(self, offset_x: float, offset_y: float, width: float, height: float):
         """内部设置位置和大小（不触发脏标记，用于布局引擎，使用浮点数坐标）。
 

@@ -3,7 +3,7 @@ Match 多分支条件渲染组件
 类似 Vue 的 v-if/v-elif/v-else
 """
 
-from typing import Callable, List, Tuple
+from typing import Callable, List, Optional, Tuple
 
 from ...core.reactive import create_effect, is_reactive
 from ..core import Component
@@ -55,12 +55,12 @@ class Match(Component):
         return self._cases
 
     @cases.setter
-    def cases(self, value):
+    def cases(self, value: Optional[List[MatchCase]]):
         self._cases = value or []
         if self._is_mounted:
             self._rebuild_subscription()
 
-    def __init__(self, cases: List[MatchCase] = None, key=None):
+    def __init__(self, cases: Optional[List[MatchCase]] = None, key=None):
         """
         Args:
             cases: 列表，每个元素是 (condition, builder) 元组
@@ -76,11 +76,11 @@ class Match(Component):
         super().__init__(key=key)
 
         # 纯内部状态（无 property）
-        self._cases: List[MatchCase] = []
+        self._cases = []
         # _current_children 最多只持有一个元素（builder 返回单个 Component），
         # 保留 list 命名以与基类 children 机制一致。
-        self._current_children = []
-        self._cleanup_fn = None
+        self._current_children: List[Component] = []
+        self._cleanup_fn: Optional[Callable[[], None]] = None
 
         # property 参数走 setter
         self.cases = cases

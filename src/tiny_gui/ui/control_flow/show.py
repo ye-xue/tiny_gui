@@ -3,7 +3,7 @@ Show 条件渲染组件
 类似 Vue 的 v-if
 """
 
-from typing import Callable
+from typing import Callable, List, Optional
 
 from ..core import Component
 
@@ -53,6 +53,8 @@ class Show(Component):
         )
     """
 
+    _when: bool
+
     @property
     def when(self):
         return self._when
@@ -68,7 +70,7 @@ class Show(Component):
     def __init__(
         self,
         when: bool = True,
-        builder: Callable[[], Component] = None,
+        builder: Optional[Callable[[], Component]] = None,
         key=None,
     ):
         """
@@ -89,7 +91,7 @@ class Show(Component):
         # _current_children 最多只持有一个元素（builder 返回单个 Component），
         # 保留 list 命名以与基类 children 机制一致。
         self._builder = builder
-        self._current_children = []
+        self._current_children: List[Component] = []
 
         # property 参数走 setter，触发响应式绑定
         self.when = when
@@ -105,7 +107,7 @@ class Show(Component):
             self.visible = False
 
     def _create_child(self):
-        if not self._builder:
+        if self._builder is None:
             return
 
         child = self._builder()
