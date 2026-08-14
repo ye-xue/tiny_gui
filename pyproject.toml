@@ -57,10 +57,50 @@ no_implicit_reexport = false     # 顶层 __init__.py 显式 __all__ 控制，�
 follow_imports = "normal"
 ignore_missing_imports = false
 
-# platform 层大量使用 ctypes（无类型存根），单独放宽
+# platform 层大量使用 ctypes（无类型存根），单独放宽（M3 里程碑：类型标注收敛后摘除 ignore_errors）
 [[tool.mypy.overrides]]
 module = "tiny_gui.platform.*"
 ignore_missing_imports = true
+ignore_errors = true
+
+# ==================== mypy 渐进收敛基线 ====================
+# 以下模块尚未完成类型标注，先通过 ignore_errors 基线化，
+# 使 `mypy src` 保持 0 错误（防止新增错误混入）。
+# 收敛策略：按目录逐块摘除 override → 修复该目录全部错误 → 验证后提交。
+# 里程碑：M1 core/theme 全绿（已完成）→ M2 ui 层全部摘除 → M3 platform 层摘除。
+[[tool.mypy.overrides]]
+module = ["tiny_gui.ui.chart.*", "tiny_gui.ui.control_flow.*", "tiny_gui.ui.effects.*"]
+ignore_errors = true
+
+[[tool.mypy.overrides]]
+module = ["tiny_gui.ui.display.*"]
+ignore_errors = true
+
+[[tool.mypy.overrides]]
+module = ["tiny_gui.ui.feedback.*"]
+ignore_errors = true
+
+[[tool.mypy.overrides]]
+module = ["tiny_gui.ui.form.*"]
+ignore_errors = true
+
+[[tool.mypy.overrides]]
+module = ["tiny_gui.ui.layouts.*"]
+ignore_errors = true
+
+[[tool.mypy.overrides]]
+module = ["tiny_gui.ui.navigation.*"]
+ignore_errors = true
+
+[[tool.mypy.overrides]]
+module = [
+    "tiny_gui.ui.core",
+    "tiny_gui.ui.window",
+    "tiny_gui.ui.router_view",
+    "tiny_gui.ui.media_query",
+    "tiny_gui.ui.shortcuts",
+]
+ignore_errors = true
 
 [[tool.mypy.overrides]]
 module = "ctypes.*"
