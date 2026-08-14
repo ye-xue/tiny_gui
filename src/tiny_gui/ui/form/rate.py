@@ -33,6 +33,8 @@ class Rate(Component):
     DEFAULT_STAR_SIZE = 22
     DEFAULT_GAP = 6
 
+    _value: float
+
     @property
     def value(self) -> float:
         return self._value
@@ -79,7 +81,7 @@ class Rate(Component):
         color: Color = DesignTokens.colors.rate,
         void_color: Color = DesignTokens.colors.border_lighter,
         icon: str = "★",
-        on_change: Callable[[float], None] = None,
+        on_change: Optional[Callable[[float], None]] = None,
         star_size: int = DEFAULT_STAR_SIZE,
         gap: int = DEFAULT_GAP,
         **kwargs,
@@ -98,7 +100,7 @@ class Rate(Component):
             star_size: 星星尺寸
             gap: 星星间距
         """
-        self._hovered_value = -1
+        self._hovered_value: float = -1
         self._on_change = on_change
 
         super().__init__(**kwargs)
@@ -175,7 +177,7 @@ class Rate(Component):
         self.request_repaint()
 
     def _value_from_x(self, local_x: float) -> float:
-        step_w = self._star_size + self._gap
+        step_w = (self._star_size or self.DEFAULT_STAR_SIZE) + (self._gap or self.DEFAULT_GAP)
         for i in range(self._max):
             star_x = i * step_w
             if local_x < star_x + step_w:
@@ -223,14 +225,14 @@ class Rate(Component):
         new_val = self._value_from_x(local_x)
         if new_val != self._value:
             self._value = new_val
-            if self._on_change:
+            if self._on_change is not None:
                 self._on_change(new_val)
             self.request_repaint()
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        step_w = self._star_size + self._gap
-        w = self._max * step_w - self._gap
-        return (w, self._star_size)
+        step_w = (self._star_size or self.DEFAULT_STAR_SIZE) + (self._gap or self.DEFAULT_GAP)
+        w = self._max * step_w - (self._gap or self.DEFAULT_GAP)
+        return (w, float(self._star_size or self.DEFAULT_STAR_SIZE))
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         pref_w, pref_h = self.get_preferred_size()
@@ -242,7 +244,8 @@ class Rate(Component):
         active_val = (
             self._value if self._readonly else (self._hovered_value if self._hovered_value >= 0 else self._value)
         )
-        step_w = self._star_size + self._gap
+        step_w = (self._star_size or self.DEFAULT_STAR_SIZE) + (self._gap or self.DEFAULT_GAP)
+        star_size = self._star_size or self.DEFAULT_STAR_SIZE
 
         # ✅ self._color / self._void_color 已是 Color 实例
         if self.enabled:
@@ -252,7 +255,7 @@ class Rate(Component):
             active_color = DesignTokens.colors.text_disabled
             void_color = DesignTokens.colors.border_lighter
 
-        font = Font(size=self._star_size, weight=400)
+        font = Font(size=star_size, weight=400)
 
         for i in range(self._max):
             # 局部坐标：星星起始 x = i*step_w，y = 0
@@ -260,19 +263,19 @@ class Rate(Component):
             star_y = 0
 
             if i < int(active_val):
-                star_rect = Rect(star_x, star_y, self._star_size, self._star_size)
+                star_rect = Rect(star_x, star_y, star_size, star_size)
                 context.draw_text(self._icon, star_rect, font, active_color)
             elif i == int(active_val) and active_val > int(active_val) and self._allow_half:
-                half_w = self._star_size / 2
-                star_rect = Rect(star_x, star_y, self._star_size, self._star_size)
+                half_w = star_size / 2
+                star_rect = Rect(star_x, star_y, star_size, star_size)
                 context.draw_text(self._icon, star_rect, font, void_color)
 
                 context.save_clip()
-                context.clip_rect(star_x, star_y, half_w, self._star_size)
+                context.clip_rect(star_x, star_y, half_w, star_size)
                 context.draw_text(self._icon, star_rect, font, active_color)
                 context.restore_clip()
             else:
-                star_rect = Rect(star_x, star_y, self._star_size, self._star_size)
+                star_rect = Rect(star_x, star_y, star_size, star_size)
                 context.draw_text(self._icon, star_rect, font, void_color)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:

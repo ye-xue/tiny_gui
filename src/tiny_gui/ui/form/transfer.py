@@ -4,7 +4,7 @@ Transfer 穿梭框组件
 """
 
 from dataclasses import dataclass
-from typing import Callable, List, Tuple
+from typing import Callable, List, Optional, Set, Tuple
 
 from ...core import Font, Rect
 from ...core.events import EventType
@@ -71,10 +71,10 @@ class Transfer(Component):
 
     def __init__(
         self,
-        data: List[TransferItem] = None,
-        value: List[str] = None,
+        data: Optional[List[TransferItem]] = None,
+        value: Optional[List[str]] = None,
         titles: Tuple[str, str] = ("列表1", "列表2"),
-        on_change: Callable[[List[str]], None] = None,
+        on_change: Optional[Callable[[List[str]], None]] = None,
         enabled: bool = True,
         **kwargs,
     ):
@@ -86,22 +86,22 @@ class Transfer(Component):
             on_change: 选中值变化回调，参数为当前选中键列表
             enabled: 是否启用
         """
-        self._left_checked = set()
-        self._right_checked = set()
-        self._hovered_item = None
+        self._left_checked: Set[str] = set()
+        self._right_checked: Set[str] = set()
+        self._hovered_item: Optional[Tuple[str, int]] = None
         self._titles = titles
         self._on_change = on_change
 
-        self._scroll_offset_left = 0
-        self._scroll_offset_right = 0
-        self._scrollbar_dragging = None
-        self._scrollbar_drag_start = 0
+        self._scroll_offset_left: float = 0
+        self._scroll_offset_right: float = 0
+        self._scrollbar_dragging: Optional[str] = None
+        self._scrollbar_drag_start: float = 0
 
         super().__init__(**kwargs)
 
         self.enabled = enabled
-        self.data = data
-        self.value = value
+        self.data = data or []
+        self.value = value or []
 
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
@@ -205,7 +205,7 @@ class Transfer(Component):
             self.request_repaint()
 
     def _handle_mouse_leave(self, event):
-        if self._hovered_item:
+        if self._hovered_item is not None:
             self._hovered_item = None
             self.set_cursor(CursorType.ARROW)
             self.request_repaint()
@@ -308,7 +308,7 @@ class Transfer(Component):
         if self._left_checked:
             self._value.extend(self._left_checked)
             self._left_checked.clear()
-            if self._on_change:
+            if self._on_change is not None:
                 self._on_change(self.value)
             self.request_repaint()
 
@@ -316,7 +316,7 @@ class Transfer(Component):
         if self._right_checked:
             self._value = [v for v in self._value if v not in self._right_checked]
             self._right_checked.clear()
-            if self._on_change:
+            if self._on_change is not None:
                 self._on_change(self.value)
             self.request_repaint()
 

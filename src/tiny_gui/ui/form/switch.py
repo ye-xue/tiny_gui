@@ -59,7 +59,7 @@ class Switch(Component):
         label: str = "",
         active_text: str = "",
         inactive_text: str = "",
-        on_change: Callable[[bool], None] = None,
+        on_change: Optional[Callable[[bool], None]] = None,
         enabled: bool = True,
         active_color: Color = DesignTokens.colors.primary,
         inactive_color: Color = DesignTokens.colors.border_base,
@@ -180,7 +180,7 @@ class Switch(Component):
         if self.enabled and self._pressed:
             self._pressed = False
             self._value = not self._value
-            if self._on_change:
+            if self._on_change is not None:
                 self._on_change(self._value)
             self.request_repaint()
 
@@ -191,18 +191,18 @@ class Switch(Component):
         if not self._active_text and not self._inactive_text:
             return 0
 
-        inner_font_size = max(9, self._font_size - 4)
+        inner_font_size = max(9, (self._font_size or self.DEFAULT_FONT_SIZE) - 4)
         max_text = max(self._active_text, self._inactive_text, key=len)
         text_w = self._estimate_text_width(max_text, inner_font_size)
 
-        thumb = self._thumb_size
+        thumb = self._thumb_size or self.DEFAULT_THUMB_SIZE
         sh = self.DEFAULT_HEIGHT
         padding = (sh - thumb) / 2
         min_sw = padding * 2 + thumb + text_w + 8
         return min_sw
 
     def _get_effective_switch_width(self) -> float:
-        sw = self.DEFAULT_WIDTH
+        sw: float = self.DEFAULT_WIDTH
         inner_sw = self._calculate_inner_text_switch_width()
         if inner_sw > sw:
             sw = inner_sw
@@ -211,14 +211,14 @@ class Switch(Component):
     def get_preferred_size(self) -> Tuple[float, float]:
         sw = self._get_effective_switch_width()
         sh = self.DEFAULT_HEIGHT
-        h = max(sh, self._font_size + 4)
+        h = max(sh, (self._font_size or self.DEFAULT_FONT_SIZE) + 4)
 
         w = sw
         if self._label:
-            label_width = self._estimate_text_width(self._label, self._font_size) + 8
+            label_width = self._estimate_text_width(self._label, self._font_size or self.DEFAULT_FONT_SIZE) + 8
             w += DesignTokens.spacing.SPACING_2 + label_width
 
-        return (w, h)
+        return (w, float(h))
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         pref_w, pref_h = self.get_preferred_size()
@@ -229,7 +229,7 @@ class Switch(Component):
     def render(self, context: IGraphicsContext):
         sw = self._get_effective_switch_width()
         sh = self.DEFAULT_HEIGHT
-        thumb = self._thumb_size
+        thumb = self._thumb_size or self.DEFAULT_THUMB_SIZE
         # 局部坐标：track 起始 y 居中
         track_y = (self.height - sh) / 2
 
@@ -288,11 +288,14 @@ class Switch(Component):
 
         inner_text = self._active_text if self._value else self._inactive_text
         if inner_text:
-            font = Font(size=max(9, self._font_size - 4), weight=400)
+            inner_font_size = max(9, (self._font_size or self.DEFAULT_FONT_SIZE) - 4)
+            font = Font(size=inner_font_size, weight=400)
+            tw: float
+            th: float
             tw, th = (
                 context.measure_text(inner_text, font)
                 if hasattr(context, "measure_text")
-                else (len(inner_text) * 6, self._font_size - 4)
+                else (len(inner_text) * 6.0, float(inner_font_size))
             )
 
             available_width = sw - thumb - padding * 2
@@ -307,7 +310,7 @@ class Switch(Component):
         if self._label:
             # 局部坐标：label 起始 x = sw + spacing
             label_x = sw + DesignTokens.spacing.SPACING_2
-            font = Font(size=self._font_size, weight=400)
+            font = Font(size=self._font_size or self.DEFAULT_FONT_SIZE, weight=400)
 
             if not self.enabled:
                 text_color = DesignTokens.colors.text_disabled
@@ -317,7 +320,10 @@ class Switch(Component):
             tw, th = (
                 context.measure_text(self._label, font)
                 if hasattr(context, "measure_text")
-                else (len(self._label) * self._font_size * 0.6, self._font_size)
+                else (
+                    len(self._label) * (self._font_size or self.DEFAULT_FONT_SIZE) * 0.6,
+                    float(self._font_size or self.DEFAULT_FONT_SIZE),
+                )
             )
             label_y = (self.height - th) / 2
             label_rect = Rect(label_x, label_y, self.width - sw - DesignTokens.spacing.SPACING_2, th)

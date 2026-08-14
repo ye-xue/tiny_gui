@@ -39,15 +39,15 @@ class RadioGroup(Column):
     def __init__(
         self,
         value=None,
-        on_change: Callable = None,
-        dot_size: int = None,
-        font_size: int = None,
+        on_change: Optional[Callable] = None,
+        dot_size: Optional[int] = None,
+        font_size: Optional[int] = None,
         color: Optional[Color] = None,
         spacing: int = 8,
-        children: List[Component] = None,
+        children: Optional[List[Component]] = None,
         main_axis_align: Union[MainAxisAlignment, str] = MainAxisAlignment.START,
-        cross_axis_align: Union[CrossAxisAlignment, str] = None,
-        main_axis_size: Union[MainAxisSize, str] = None,
+        cross_axis_align: Optional[Union[CrossAxisAlignment, str]] = None,
+        main_axis_size: Optional[Union[MainAxisSize, str]] = None,
         padding: int = 0,
         key=None,
     ):
@@ -76,7 +76,7 @@ class RadioGroup(Column):
         if self._group_value != val:
             self._group_value = val
             self._sync_children()
-            if self._on_change:
+            if self._on_change is not None:
                 self._on_change(val)
 
     def _sync_children(self):
@@ -157,13 +157,13 @@ class Radio(Component):
     def __init__(
         self,
         label: str = "",
-        value: str = None,
+        value: Optional[str] = None,
         checked: bool = False,
-        on_change: Callable[[bool], None] = None,
+        on_change: Optional[Callable[[bool], None]] = None,
         enabled: bool = True,
         color: Optional[Color] = None,
-        dot_size: int = None,
-        font_size: int = None,
+        dot_size: Optional[int] = None,
+        font_size: Optional[int] = None,
         **kwargs,
     ):
         """
@@ -275,16 +275,16 @@ class Radio(Component):
                 parent = self.parent
                 if isinstance(parent, RadioGroup):
                     parent._on_radio_select(self._value)
-                if self._on_change:
+                if self._on_change is not None:
                     self._on_change(True)
             self.request_repaint()
 
     def get_preferred_size(self) -> Tuple[float, float]:
         dot = self.effective_dot_size
         fs = self.effective_font_size
-        h = max(dot, fs + 4)
+        h: float = max(dot, fs + 4)
 
-        w = dot
+        w: float = dot
         if self._label:
             char_count = len(self._label)
             chinese_chars = sum(1 for c in self._label if "\u4e00" <= c <= "\u9fff")
@@ -292,7 +292,7 @@ class Radio(Component):
             label_width = chinese_chars * fs + other_chars * (fs * 0.6) + 8
             w += DesignTokens.spacing.SPACING_2 + label_width
 
-        return (w, h)
+        return (float(w), float(h))
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         pref_w, pref_h = self.get_preferred_size()
@@ -349,11 +349,13 @@ class Radio(Component):
             label_x = dot + DesignTokens.spacing.SPACING_2
             font = Font(size=fs, weight=400)
 
+            text_width: float
+            text_height: float
             if hasattr(context, "measure_text"):
                 text_width, text_height = context.measure_text(self._label, font)
             else:
                 text_width = self.width - dot - DesignTokens.spacing.SPACING_2
-                text_height = fs
+                text_height = float(fs)
 
             label_y = (self.height - text_height) / 2
 

@@ -58,7 +58,7 @@ class _SelectOverlay(Component):
     def __init__(self, select: "Select"):
         super().__init__()
         self._select = select
-        self._dropdown_panel = None
+        self._dropdown_panel: Optional[Container] = None
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
@@ -82,7 +82,8 @@ class _SelectOverlay(Component):
 
         visible_options = select._get_visible_options()
         max_visible = select.max_visible_items
-        idx = int(rel_y // select._item_height)
+        item_height = select._item_height or Select.DEFAULT_ITEM_HEIGHT
+        idx = int(rel_y // item_height)
         if 0 <= idx < min(len(visible_options), max_visible):
             return visible_options[idx], idx
         return None, -1
@@ -116,18 +117,20 @@ class _SelectOverlay(Component):
         self.height = root.height
 
         visible_options = select._get_visible_options()
-        option_widgets = []
+        option_widgets: List[Component] = []
+        font_size = select._font_size or Select.DEFAULT_FONT_SIZE
+        item_height = select._item_height or Select.DEFAULT_ITEM_HEIGHT
 
         if select._filterable and select._filter_text and len(visible_options) == 0:
             no_result = Container(
                 child=Text(
                     text="无匹配结果",
-                    font_size=select._font_size,
+                    font_size=font_size,
                     type="info",
                     selectable=False,
                 ),
-                width=dropdown_w,
-                height=select._item_height,
+                width=int(dropdown_w),
+                height=item_height,
                 color=None,
                 alignment="center_left",
                 padding=10,
@@ -157,15 +160,15 @@ class _SelectOverlay(Component):
 
                 opt_text = Text(
                     text=opt.label,
-                    font_size=select._font_size,
+                    font_size=font_size,
                     type=text_type,
                     bold=is_selected,
                     selectable=False,
                 )
                 opt_container = Container(
                     child=opt_text,
-                    width=dropdown_w,
-                    height=select._item_height,
+                    width=int(dropdown_w),
+                    height=item_height,
                     color=bg_color,
                     alignment="center_left",
                     padding=(10, 0, 10, 0),
@@ -182,7 +185,7 @@ class _SelectOverlay(Component):
             cross_axis_align=CrossAxisAlignment.STRETCH,
         )
 
-        dropdown_children = []
+        dropdown_children: List[Component] = []
         if select._filterable and select._filter_input:
             dropdown_children.append(select._filter_input)
         dropdown_children.append(options_column)
@@ -198,8 +201,8 @@ class _SelectOverlay(Component):
                 main_axis_size=MainAxisSize.MIN,
                 cross_axis_align=CrossAxisAlignment.STRETCH,
             ),
-            width=dropdown_w,
-            height=dropdown_h,
+            width=int(dropdown_w),
+            height=int(dropdown_h),
             color=DesignTokens.colors.bg_white,
             border_color=DesignTokens.colors.border_lighter
             if not self._select.enabled
@@ -404,10 +407,10 @@ class Select(Component):
 
     def __init__(
         self,
-        options: List[Union[SelectOption, str, tuple]] = None,
+        options: Optional[List[Union[SelectOption, str, tuple]]] = None,
         value: Any = None,
         placeholder: str = "请选择",
-        on_change: Callable[[Any], None] = None,
+        on_change: Optional[Callable[[Any], None]] = None,
         enabled: bool = True,
         color: Color = DesignTokens.colors.primary,
         filterable: bool = False,
@@ -451,7 +454,7 @@ class Select(Component):
         self.font_size = font_size
         self.placeholder = placeholder
         self.enabled = enabled
-        self.options = options
+        self._options = self._normalize_options(options) if options is not None else []
         self.value = value
         self.color = color
         self.item_height = item_height
@@ -536,11 +539,11 @@ class Select(Component):
 
     def _get_filter_height(self) -> float:
         if not self._filterable:
-            return 0
+            return 0.0
         if self._filter_input:
             _, pref_h = self._filter_input.get_preferred_size()
-            return pref_h
-        return self._item_height
+            return float(pref_h)
+        return float(self._item_height or self.DEFAULT_ITEM_HEIGHT)
 
     def _get_dropdown_height(self) -> float:
         filter_h = self._get_filter_height()
@@ -548,7 +551,7 @@ class Select(Component):
         visible = min(len(visible_options), self.max_visible_items)
         if self._filterable and self._filter_text and len(visible_options) == 0:
             visible = 1
-        return filter_h + visible * self._item_height
+        return filter_h + visible * (self._item_height or self.DEFAULT_ITEM_HEIGHT)
 
     def _get_dropdown_offset(self) -> float:
         root = self.get_root_window()
@@ -579,7 +582,7 @@ class Select(Component):
 
         self._trigger_text = Text(
             text=display_text,
-            font_size=self._font_size,
+            font_size=self._font_size or self.DEFAULT_FONT_SIZE,
             type=text_type,
             selectable=False,
             color=text_color,

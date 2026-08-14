@@ -81,7 +81,7 @@ class Slider(Component):
         min_val: float = 0,
         max_val: float = 100,
         step: float = 1,
-        on_change: Callable[[float], None] = None,
+        on_change: Optional[Callable[[float], None]] = None,
         show_value: bool = False,
         style: Union[SliderStyle, str] = SliderStyle.DEFAULT,
         enabled: bool = True,
@@ -125,7 +125,7 @@ class Slider(Component):
         self.max_val = max_val
         self.step = step
         self.show_value = show_value
-        self.style = style
+        self.style = self.convert_enum(style, SliderStyle)
         self.value = value
         self.color = color
         self.thumb_size = thumb_size
@@ -200,26 +200,30 @@ class Slider(Component):
 
     def _get_track_rect(self) -> Rect:
         # 局部坐标：原点 (0,0) 已由 render() 的 translate 应用
-        padding = self._thumb_size / 2
-        track_y = (self.height - self._track_height) / 2
-        return Rect(padding, track_y, self.width - self._thumb_size, self._track_height)
+        thumb_size = self._thumb_size or self.DEFAULT_THUMB_SIZE
+        track_height = self._track_height or self.DEFAULT_TRACK_HEIGHT
+        padding = thumb_size / 2
+        track_y = (self.height - track_height) / 2
+        return Rect(padding, track_y, self.width - thumb_size, track_height)
 
     def _get_thumb_x(self) -> float:
         if self._max_val == self._min_val:
-            ratio = 0
+            ratio = 0.0
         else:
             ratio = (self._value - self._min_val) / (self._max_val - self._min_val)
         # 局部坐标：thumb x 基于 padding
-        padding = self._thumb_size / 2
-        return padding + ratio * (self.width - self._thumb_size)
+        thumb_size = self._thumb_size or self.DEFAULT_THUMB_SIZE
+        padding = thumb_size / 2
+        return padding + ratio * (self.width - thumb_size)
 
     def _value_from_x(self, mouse_x: float) -> float:
-        padding = self._thumb_size / 2
-        track_width = self.width - self._thumb_size
+        thumb_size = self._thumb_size or self.DEFAULT_THUMB_SIZE
+        padding = thumb_size / 2
+        track_width = self.width - thumb_size
         if track_width <= 0:
             return self._min_val
         ratio = (mouse_x - padding) / track_width
-        ratio = max(0, min(1, ratio))
+        ratio = max(0.0, min(1.0, ratio))
         return self._min_val + ratio * (self._max_val - self._min_val)
 
     def _handle_mouse_enter(self, event):
@@ -247,7 +251,7 @@ class Slider(Component):
 
         if new_val != self._value:
             self._value = new_val
-            if self._on_change:
+            if self._on_change is not None:
                 self._on_change(self._value)
 
         self._dragging = True
@@ -269,7 +273,7 @@ class Slider(Component):
 
         if new_val != self._value:
             self._value = new_val
-            if self._on_change:
+            if self._on_change is not None:
                 self._on_change(self._value)
             self.request_repaint()
 
@@ -299,7 +303,9 @@ class Slider(Component):
         thumb_x = self._get_thumb_x()
         # 局部坐标：thumb y 居中
         thumb_y = self.height / 2
-        thumb = self._thumb_size
+        thumb = self._thumb_size or self.DEFAULT_THUMB_SIZE
+        track_height = self._track_height or self.DEFAULT_TRACK_HEIGHT
+        font_size = self._font_size or self.DEFAULT_FONT_SIZE
 
         # ✅ DesignTokens.colors.X 已是 Color 实例；self._color 已归一化为 Color
         white = DesignTokens.colors.white
@@ -315,7 +321,7 @@ class Slider(Component):
             else:
                 thumb_fill = white
 
-        track_radius = self._track_height / 2
+        track_radius = track_height / 2
 
         bg_track = Rect(track_rect.x, track_rect.y, track_rect.width, track_rect.height)
         context.draw_rectangle(
@@ -367,13 +373,13 @@ class Slider(Component):
 
         if self._show_value:
             val_text = f"{self._value:.0f}" if self._step >= 1 else f"{self._value:.1f}"
-            font = Font(size=self._font_size, weight=400)
+            font = Font(size=font_size, weight=400)
             text_color = DesignTokens.colors.text_regular
 
             # 局部坐标：值文本 x = width + spacing，y 居中
             val_x = self.width + DesignTokens.spacing.SPACING_2
-            val_y = (self.height - self._font_size) / 2
-            val_rect = Rect(val_x, val_y, 40, self._font_size)
+            val_y = (self.height - font_size) / 2
+            val_rect = Rect(val_x, val_y, 40, font_size)
             context.draw_text(val_text, val_rect, font, text_color)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:

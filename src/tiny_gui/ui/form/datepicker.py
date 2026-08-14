@@ -5,7 +5,7 @@ DatePicker 日期选择器组件
 
 import calendar
 import datetime
-from typing import Callable, Tuple
+from typing import Callable, Optional, Tuple
 
 from ...core import Font, Rect
 from ...core.events import EventType
@@ -49,6 +49,8 @@ class DatePicker(Component):
         DatePicker(value="2024-06-15", on_change=lambda d: print(d))
     """
 
+    _selected_date: Optional[datetime.date]
+
     @property
     def value(self) -> str:
         if self._selected_date:
@@ -72,7 +74,7 @@ class DatePicker(Component):
         self,
         value: str = "",
         placeholder: str = "选择日期",
-        on_change: Callable[[str], None] = None,
+        on_change: Optional[Callable[[str], None]] = None,
         enabled: bool = True,
         **kwargs,
     ):
@@ -203,7 +205,7 @@ class DatePicker(Component):
             if day > 0:
                 self._selected_date = datetime.date(self._view_year, self._view_month, day)
                 self._hide_panel()
-                if self._on_change:
+                if self._on_change is not None:
                     self._on_change(self.value)
 
     def _handle_mouse_move(self, event):
@@ -440,7 +442,9 @@ class DatePicker(Component):
                     context.draw_text(day_text, day_rect, active_font, DesignTokens.colors.white)
                 elif is_today:
                     today_rect = Rect(cell_cx - 12, cell_cy - 12, 24, 24)
-                    context.draw_ellipse(today_rect, fill_color=None, border_color=primary_color)
+                    context.draw_ellipse(
+                        today_rect, fill_color=primary_color.with_alpha(40), border_color=primary_color
+                    )
                     day_text = str(day)
                     tw, th = context.measure_text(day_text, active_font)
                     day_rect = Rect(cell_cx - tw / 2, cell_cy - th / 2, tw, th)

@@ -3,7 +3,7 @@ Checkbox 复选框组件
 支持选中/未选中/半选状态，支持自定义标签
 """
 
-from typing import Callable, Tuple, Union
+from typing import Callable, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
@@ -78,7 +78,7 @@ class Checkbox(Component):
         label: str = "",
         checked: bool = False,
         indeterminate: bool = False,
-        on_change: Callable[[bool], None] = None,
+        on_change: Optional[Callable[[bool], None]] = None,
         enabled: bool = True,
         color: Color = DesignTokens.colors.primary,
         box_size: int = DEFAULT_BOX_SIZE,
@@ -105,7 +105,7 @@ class Checkbox(Component):
 
         # property 参数走 setter
         if indeterminate:
-            self.check_state = "indeterminate"
+            self.check_state = self.convert_enum("indeterminate", CheckState)
         else:
             self.checked = checked
         self.label = label
@@ -179,14 +179,14 @@ class Checkbox(Component):
         elif self._check_state == CheckState.INDETERMINATE:
             self._check_state = CheckState.CHECKED
 
-        if self._on_change:
+        if self._on_change is not None:
             self._on_change(self.checked)
 
     def get_preferred_size(self) -> Tuple[float, float]:
         box = self._box_size
-        h = max(box, self._font_size + 4)
+        h: float = max(box, self._font_size + 4)
 
-        w = box
+        w: float = box
         if self._label:
             char_count = len(self._label)
             chinese_chars = sum(1 for c in self._label if "\u4e00" <= c <= "\u9fff")
@@ -194,7 +194,7 @@ class Checkbox(Component):
             label_width = chinese_chars * self._font_size + other_chars * (self._font_size * 0.6) + 8
             w += DesignTokens.spacing.SPACING_2 + label_width
 
-        return (w, h)
+        return (float(w), float(h))
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         pref_w, pref_h = self.get_preferred_size()
