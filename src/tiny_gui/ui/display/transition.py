@@ -11,7 +11,6 @@ Transition 过渡动画组件
     SlideTransition(visible=True, direction='left', duration=0.3, child=Text(text="Hello"))
 """
 
-from ...core import Rect
 from ...core.animation import (
     AnimationController,
     CurvedAnimation,

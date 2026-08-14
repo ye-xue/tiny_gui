@@ -7,9 +7,9 @@ import math
 from typing import Callable, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
-from ...platform.window import CursorType
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
+from ...platform.window import CursorType
 from ...theme import DesignTokens
 from ..core import BoxConstraints, Component
 from ..enums import SliderStyle

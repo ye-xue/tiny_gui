@@ -15,10 +15,9 @@ P0 性能优化：避免每帧重复 Color.from_hex 解析、to_rgb 转换、Fon
 文本测量结果按 (text, font_size) 缓存，避免重复调用底层 measure_text。
 """
 
-from typing import Dict, Optional, Tuple
+from typing import Tuple
 
 from .....core import Color, Font
-from .....libs.lru_cache import LruCache
 from .....platform.rendering import IGraphicsContext
 
 

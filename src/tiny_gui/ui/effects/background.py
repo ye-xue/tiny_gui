@@ -7,7 +7,6 @@ Background 背景填充包装组件
     Background(color=DesignTokens.colors.bg_white, radius=4, child=box)
 """
 
-from typing import Optional
 
 from ...core import Color, Rect
 from ...platform.rendering import IGraphicsContext

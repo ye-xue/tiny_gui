@@ -6,10 +6,10 @@ Icon 图标组件
 from typing import List, Optional, Tuple
 
 from ...core import Color, Font, Rect
-from ...core.logger import logger
-from ...platform.window import CursorType
 from ...core.events import EventType
+from ...core.logger import logger
 from ...platform.rendering import IGraphicsContext
+from ...platform.window import CursorType
 from ...theme import DesignTokens
 from ..core import BoxConstraints, Component
 from .svg import Svg

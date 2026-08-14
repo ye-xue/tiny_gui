@@ -7,7 +7,6 @@ Shadow 阴影包装组件
     Shadow(offset_x=2, offset_y=2, blur_radius=4, color=Color(0, 0, 0, 60), child=box)
 """
 
-from typing import Optional
 
 from ...core import Color, Rect
 from ...platform.rendering import IGraphicsContext

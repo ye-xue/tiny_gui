@@ -16,11 +16,11 @@ Disabled 禁用包装组件
     Disabled(disabled=is_disabled, child=Button(text="按钮"))
 """
 
-from typing import List, Optional
+from typing import List
 
 from ...core import Color, Rect
-from ...platform.window import CursorType
 from ...core.events import EventType
+from ...platform.window import CursorType
 from ...theme import DesignTokens
 from ..core import BoxConstraints, Component
 

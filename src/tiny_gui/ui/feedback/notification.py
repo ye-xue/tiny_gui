@@ -15,9 +15,9 @@ from typing import Callable, List, Tuple, Union
 
 from ...core import Font, Rect
 from ...core.animation import Animatable
-from ...platform.window import CursorType
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
+from ...platform.window import CursorType
 from ...theme import DesignTokens
 from ..core import BoxConstraints, Component
 from ..display.icons import CheckCircle, CloseCircle, ExclamationCircle, InfoCircle

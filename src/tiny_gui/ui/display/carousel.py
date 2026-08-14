@@ -6,10 +6,10 @@ Carousel 轮播图组件
 import time
 from typing import Callable, List, Tuple
 
-from ...core import Color, Rect
-from ...platform.window import CursorType
+from ...core import Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
+from ...platform.window import CursorType
 from ...theme import DesignTokens
 from ..core import BoxConstraints, Component
 from .icons import Left, Right

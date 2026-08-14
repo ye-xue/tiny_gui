@@ -6,9 +6,9 @@ Select 下拉选择组件（组合式架构）
 from typing import Any, Callable, List, Optional, Tuple, Union
 
 from ...core import Color
-from ...platform.window import CursorType
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
+from ...platform.window import CursorType
 from ...theme import DesignTokens
 from ...theme.tokens import ColorTokens
 from ..core import BoxConstraints, Component

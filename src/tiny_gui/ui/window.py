@@ -9,15 +9,14 @@ UI组件系统（已重构）
 """
 
 # Window 组件保留在此文件中，因为它与窗口管理紧密相关
-import sys
 import time
 from typing import TYPE_CHECKING, Any, Callable, List, Optional, Tuple
 
 from ..core import Color, EventLoop, FocusManager, OverlayStack, Rect, TimerManager, set_current_window
+from ..core.events import Event, EventType, ImePurpose
 from ..core.logger import logger
 from ..core.scheduler import SchedulerBinding
 from ..platform import CursorType, PlatformRenderer, PlatformWindow, TaskbarProgressState, get_system
-from ..core.events import Event, EventType, ImePurpose
 from ..platform.system import ActivationReason, TrayMenuItem
 from ..theme import DesignTokens
 from .core import BoxConstraints, Component
@@ -1588,7 +1587,7 @@ class Window(Component):
         Returns:
             bool: 如果事件被处理返回 True，否则返回 False
         """
-        from ..core.events import EventType, MouseEvent, MouseInputEvent
+        from ..core.events import EventType, MouseEvent
 
         if not hasattr(self, "_mouse_tracking"):
             self._mouse_tracking = {"last_component": None, "initialized": False}

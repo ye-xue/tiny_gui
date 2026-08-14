@@ -7,10 +7,10 @@ import calendar
 import datetime
 from typing import Callable, Tuple
 
-from ...core import Color, Font, Rect
-from ...platform.window import CursorType
+from ...core import Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
+from ...platform.window import CursorType
 from ...theme import DesignTokens
 from ..core import BoxConstraints, Component
 

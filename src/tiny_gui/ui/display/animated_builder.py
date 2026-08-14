@@ -17,7 +17,6 @@ AnimatedBuilder — 动画桥接组件
 
 from typing import Callable, Optional
 
-from ...core import Rect
 from ...platform.rendering import IGraphicsContext
 from ..core import BoxConstraints, Component
 

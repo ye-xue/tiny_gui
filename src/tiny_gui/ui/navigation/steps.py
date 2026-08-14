@@ -7,9 +7,9 @@ from dataclasses import dataclass
 from typing import Callable, List, Tuple, Union
 
 from ...core import Font, Rect
-from ...platform.window import CursorType
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
+from ...platform.window import CursorType
 from ...theme import DesignTokens
 from ..core import BoxConstraints, Component
 from ..enums import StepsDirection

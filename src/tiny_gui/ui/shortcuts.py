@@ -30,8 +30,8 @@ Actions   — 组件，提供 action 名称到回调的映射，支持沿组件�
 
 from typing import Callable, Dict, Optional
 
-from ..core.logger import logger
 from ..core.events import EventType, KeyInputEvent, MouseInputEvent
+from ..core.logger import logger
 from .core import BoxConstraints, Component
 
 # 支持的鼠标按钮

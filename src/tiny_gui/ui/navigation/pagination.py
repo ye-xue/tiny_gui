@@ -7,10 +7,10 @@ import math
 from typing import Callable, List, Tuple
 
 from ...core import Color, Font, Rect
-from ...platform.window import CursorType
 from ...core.events import EventType
 from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
+from ...platform.window import CursorType
 from ...theme import DesignTokens
 from ..core import BoxConstraints, Component
 from ..display.icons import Left, Right

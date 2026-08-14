@@ -7,16 +7,16 @@ from typing import Callable, Optional, Tuple, Union
 
 from ...core import Font, Rect
 from ...core.animation import AnimationController
-from ...core.logger import logger
-from ...platform.window import CursorType
 from ...core.events import EventType, ImePurpose
-from ...platform.rendering import IGraphicsContext
+from ...core.logger import logger
 from ...core.text_utils import (
     find_next_cluster_boundary,
     find_prev_cluster_boundary,
     get_cluster_boundaries,
     snap_to_cluster_boundary,
 )
+from ...platform.rendering import IGraphicsContext
+from ...platform.window import CursorType
 from ...theme import DesignTokens
 from ...theme.tokens import ColorTokens
 from ..core import BoxConstraints, Component

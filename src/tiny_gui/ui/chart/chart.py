@@ -439,7 +439,6 @@ class Chart(Component):
     def _on_mouse_move(self, event):
         if not self._tooltip:
             return
-        mouse_data = event.get_data()
         # 鼠标事件坐标为窗口绝对坐标；命中测试与 _cached_* 均为局部坐标
         abs_x, abs_y = self.get_absolute_position()
         mx, my = event.local_x, event.local_y

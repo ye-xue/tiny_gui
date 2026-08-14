@@ -451,7 +451,7 @@ class Message(_OverlayComponentBase):
         if not self.active_messages:
             return
 
-        from ...core import Color, Rect
+        from ...core import Rect
 
         border_radius = DesignTokens.border_radius.RADIUS_MESSAGE
 

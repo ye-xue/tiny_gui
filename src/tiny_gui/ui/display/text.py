@@ -5,10 +5,10 @@ Text 组件
 from typing import Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
-from ...core.logger import logger
 from ...core.events import EventType
-from ...platform.rendering import IGraphicsContext
+from ...core.logger import logger
 from ...core.text_utils import estimate_text_width, get_cluster_boundaries, snap_to_cluster_boundary
+from ...platform.rendering import IGraphicsContext
 from ...theme import DesignTokens
 from ..core import BoxConstraints, Component
 from ..enums import ComponentType

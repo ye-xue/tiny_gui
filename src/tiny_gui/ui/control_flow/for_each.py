@@ -4,7 +4,6 @@ ForEach 列表渲染组件
 """
 
 import inspect
-
 from typing import Any, Callable
 
 from ..core import BoxConstraints, Component

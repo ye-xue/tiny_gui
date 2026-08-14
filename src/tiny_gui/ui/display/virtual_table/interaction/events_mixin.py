@@ -2,7 +2,6 @@
 
 from typing import Callable, Optional
 
-from .....core.logger import logger
 from .....platform.window import CursorType
 from ....enums import TableCellType, TableSelectMode
 

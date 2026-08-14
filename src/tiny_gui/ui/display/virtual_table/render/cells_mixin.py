@@ -1,13 +1,13 @@
 """单元格渲染 mixin for VirtualTable"""
 
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict
 
 from .....core import Color, Font, Rect
 from .....core.logger import logger
 from .....platform.rendering import IGraphicsContext
 from .....theme import DesignTokens
 from ....core import BoxConstraints
-from ....enums import TableCellType, TableColumnAlign, TableColumnWidthMode, TableWidthMode, TooltipPosition
+from ....enums import TableCellType, TableColumnAlign
 from ..column import TableColumn
 
 

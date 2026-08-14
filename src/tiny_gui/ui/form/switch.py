@@ -6,10 +6,10 @@ Switch 开关组件
 from typing import Callable, Optional, Tuple
 
 from ...core import Color, Font, Rect
-from ...platform.window import CursorType
 from ...core.events import EventType
 from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
+from ...platform.window import CursorType
 from ...theme import DesignTokens
 from ..core import BoxConstraints, Component
 
