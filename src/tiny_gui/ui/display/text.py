@@ -27,7 +27,7 @@ class Text(Component):
     def text(self, value):
         self._text = value
         # ✅ 清除测量缓存和分行缓存，确保下次重新测量
-        self._measured_size = None
+        self._measured_size: Optional[Tuple[float, float]] = None
         self._lines = []
         self._line_prefix_sums = [0]
         self.request_layout()  # ← 已包含 request_repaint()
@@ -89,12 +89,14 @@ class Text(Component):
         if self._selectable != value:
             self._selectable = value
 
+    _selectable: bool
+
     @property
     def color(self) -> Optional[Color]:
         return self._color
 
     @color.setter
-    def color(self, value):
+    def color(self, value: Optional[Color]):
         self._color = value
         self.request_repaint()
 
@@ -225,17 +227,17 @@ class Text(Component):
                         self._update_line_prefix_sums()
 
                         # 测量每一行的宽度，取最大值
-                        max_line_width = 0
+                        max_line_width = 0.0
                         for line in self._lines:
                             if line:
                                 line_width, line_height = renderer.measure_text(line, self._get_font())
-                                max_line_width = max(max_line_width, line_width)
+                                max_line_width = max(max_line_width, float(line_width))
 
                         measured_width = max_line_width + padding_x * 2
                         # 计算总高度：所有行的高度之和
                         measured_height = (
                             sum(
-                                renderer.measure_text(line, self._get_font())[1] if line else self._font_size + 8
+                                float(renderer.measure_text(line, self._get_font())[1]) if line else self._font_size + 8
                                 for line in self._lines
                             )
                             + padding_y * 2
@@ -243,13 +245,13 @@ class Text(Component):
                     else:
                         self._lines = text_str.split("\n")
                         self._update_line_prefix_sums()
-                        max_line_width = 0
-                        total_height = 0
+                        max_line_width = 0.0
+                        total_height = 0.0
                         for line in self._lines:
                             if line:
                                 lw, lh = renderer.measure_text(line, self._get_font())
-                                max_line_width = max(max_line_width, lw)
-                                total_height += lh
+                                max_line_width = max(max_line_width, float(lw))
+                                total_height += float(lh)
                             else:
                                 total_height += self._font_size + 8
                         measured_width = max_line_width + padding_x * 2
@@ -408,6 +410,7 @@ class Text(Component):
         estimated_width = estimate_text_width(text_str, self._font_size)
         width = max(self._font_size, estimated_width)
         height = self._font_size + 6
+
         return (float(width), float(height))
 
     def _update_line_prefix_sums(self):
@@ -619,7 +622,7 @@ class Text(Component):
 
         # ✅ 将光标位置对齐到字形簇边界，避免落在 emoji 序列中间
         boundaries = get_cluster_boundaries(text_str)
-        return snap_to_cluster_boundary(global_pos, boundaries)
+        return snap_to_cluster_boundary(int(global_pos), boundaries)
 
     def _handle_mouse_down(self, event):
         if not self.selectable or not hasattr(event, "mouse") or not event.mouse:

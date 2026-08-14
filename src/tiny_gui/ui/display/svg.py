@@ -5,7 +5,7 @@ Svg SVG 组件
 
 import math
 import re
-from typing import List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, cast
 
 from ...core import Color, Rect
 from ...platform.rendering import IGraphicsContext
@@ -41,6 +41,8 @@ class Svg(Component):
 
     _EPSILON = 1e-10
     DEFAULT_VIEW_BOX = 24.0
+
+    _preparsed_cache: Optional[List[List[Tuple[Any, ...]]]]
 
     def __init__(self, svg: str = "", color: Color = DesignTokens.colors.text_regular, **kwargs):
         """
@@ -89,7 +91,7 @@ class Svg(Component):
         return self._color
 
     @color.setter
-    def color(self, value):
+    def color(self, value: Color):
         new_color = value
         if getattr(self, "_color", None) != new_color:
             self._color = new_color
@@ -98,23 +100,23 @@ class Svg(Component):
     @property
     def paths(self) -> List[str]:
         """返回所有路径的 d 属性"""
-        return [p["d"] for p in self._path_data]
+        return [str(p["d"]) for p in self._path_data]
 
     @property
     def view_box_width(self) -> float:
-        return self._view_box_width
+        return float(self._view_box_width)
 
     @property
     def view_box_height(self) -> float:
-        return self._view_box_height
+        return float(self._view_box_height)
 
     @property
     def view_box_x(self) -> float:
-        return self._view_box_x
+        return float(self._view_box_x)
 
     @property
     def view_box_y(self) -> float:
-        return self._view_box_y
+        return float(self._view_box_y)
 
     def get_preferred_size(self) -> Tuple[float, float]:
         return (self._view_box_width, self._view_box_height)
@@ -213,7 +215,7 @@ class Svg(Component):
             Svg._replay_commands(path_obj, commands)
 
             fill_color = self._resolve_color(path_info.get("fill"), default_color)
-            stroke_color = self._resolve_color(path_info.get("stroke"), None)
+            stroke_color = self._resolve_color(path_info.get("stroke"), None)  # type: ignore[arg-type]
             transforms = path_info.get("transforms", [])
             # stroke-width 使用 SVG 原始值，不需要手动缩放
             # 因为 D2D 的 world transform（viewBox 缩放 + SVG 变换）会自动缩放 stroke width
@@ -244,8 +246,8 @@ class Svg(Component):
                 fill_color=fill_color,
                 border_color=stroke_color,
                 border_width=stroke,
-                linecap=linecap,
-                linejoin=linejoin,
+                linecap=cast("str", linecap),  # type: ignore[arg-type]
+                linejoin=cast("str", linejoin),  # type: ignore[arg-type]
             )
             context.restore()
             path_obj.dispose()
@@ -253,9 +255,9 @@ class Svg(Component):
     # ==================== SVG 解析 ====================
 
     @staticmethod
-    def _parse_style_attr(style_str: str) -> dict:
+    def _parse_style_attr(style_str: str) -> Dict[str, Any]:
         """解析 SVG style 属性字符串为字典"""
-        result = {}
+        result: Dict[str, Any] = {}
         if not style_str:
             return result
         for part in style_str.split(";"):
@@ -500,8 +502,8 @@ class Svg(Component):
 
         # 解析每个 <path> 的样式，包括继承父级 <g> 的样式
         # 策略：按顺序扫描，维护当前样式栈和变换栈
-        parent_styles = []  # 样式栈
-        parent_transforms = []  # 变换栈
+        parent_styles: List[Dict[str, Any]] = []  # 样式栈
+        parent_transforms: List[Optional[str]] = []  # 变换栈
 
         # 扫描所有开始标签和结束标签
         tag_pattern = re.compile(
@@ -732,11 +734,11 @@ class Svg(Component):
 
     # ==================== 路径预解析 ====================
 
-    def _preparse_paths(self) -> List[List[Tuple]]:
+    def _preparse_paths(self) -> List[List[Tuple[Any, ...]]]:
         if self._preparsed_cache is not None:
             return self._preparsed_cache
 
-        parsed = []
+        parsed: List[List[Tuple[Any, ...]]] = []
         for path_info in self._path_data:
             path_data = path_info.get("d", "")
             if not path_data.strip():

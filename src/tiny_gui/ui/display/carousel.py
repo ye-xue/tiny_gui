@@ -4,7 +4,7 @@ Carousel 轮播图组件
 """
 
 import time
-from typing import Callable, List, Tuple
+from typing import Callable, List, Optional, Tuple
 
 from ...core import Rect
 from ...core.events import EventType
@@ -37,6 +37,8 @@ class Carousel(Component):
             interval=3000,
         )
     """
+
+    _current_index: int
 
     @property
     def current_index(self) -> int:
@@ -95,13 +97,13 @@ class Carousel(Component):
 
     def __init__(
         self,
-        items: List[Component] = None,
+        items: Optional[List[Component]] = None,
         current_index: int = 0,
         autoplay: bool = True,
         interval: float = 3000,
         show_arrows: bool = True,
         show_indicators: bool = True,
-        on_change: Callable[[int], None] = None,
+        on_change: Optional[Callable[[int], None]] = None,
         **kwargs,
     ):
         """
@@ -117,9 +119,9 @@ class Carousel(Component):
         super().__init__(**kwargs)
 
         # 纯内部状态（无 property）
-        self._hovered_arrow = None
+        self._hovered_arrow: Optional[str] = None
         self._hovered_indicator = -1
-        self._last_auto_time = 0
+        self._last_auto_time: float = 0
         self._arrow_left = Left(size=24, color=DesignTokens.colors.white)
         self._arrow_right = Right(size=24, color=DesignTokens.colors.white)
 
@@ -148,13 +150,15 @@ class Carousel(Component):
         super().mount()
         if self._autoplay and self._items:
             window = self.get_root_window()
-            if window and hasattr(window, "animation_manager"):
-                window.animation_manager.register(self)
+            animation_manager = getattr(window, "animation_manager", None)
+            if window is not None and animation_manager is not None:
+                animation_manager.register(self)
 
     def unmount(self):
         window = self.get_root_window()
-        if window and hasattr(window, "animation_manager"):
-            window.animation_manager.unregister(self)
+        animation_manager = getattr(window, "animation_manager", None)
+        if window is not None and animation_manager is not None:
+            animation_manager.unregister(self)
         super().unmount()
 
     def _handle_mouse_move(self, event):
@@ -219,7 +223,7 @@ class Carousel(Component):
         if new_idx != self._current_index:
             self._current_index = new_idx
             self._last_auto_time = time.time() * 1000
-            if self._on_change:
+            if self._on_change is not None:
                 self._on_change(new_idx)
             self.request_layout()
 

@@ -3,7 +3,7 @@ Card 卡片组件
 将信息聚合在卡片容器中展示（组合式架构）
 """
 
-from typing import Tuple
+from typing import List, Optional, Tuple
 
 from ...core import Rect
 from ...platform.rendering import IGraphicsContext
@@ -104,7 +104,7 @@ class Card(Component):
         self,
         header: str = "",
         sub_header: str = "",
-        child: Component = None,
+        child: Optional[Component] = None,
         shadow: bool = True,
         padding: int = DesignTokens.spacing.SPACING_4,
         header_padding: int = DesignTokens.spacing.SPACING_4,
@@ -126,7 +126,7 @@ class Card(Component):
         # 例外：header/sub_header/padding/header_padding/border_radius 的 setter
         # 均触发 _rebuild() → _build()，而 _build 依赖所有字段已初始化。
         # init 阶段直接赋私有字段，末尾统一调用一次 _build()，避免重复重建及字段未初始化报错。
-        self._root = None
+        self._root: Optional[Container] = None
         self._header = header
         self._sub_header = sub_header
         self._shadow = shadow
@@ -138,10 +138,10 @@ class Card(Component):
         self._build()
 
     def _build(self):
-        column_children = []
+        column_children: List[Component] = []
 
         if self._header or self._sub_header:
-            header_texts = []
+            header_texts: List[Component] = []
             if self._header:
                 header_text = Text(
                     text=self._header,

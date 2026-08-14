@@ -310,7 +310,7 @@ class Tween:
         t = max(0, min(1, t))
         return self.begin + (self.end - self.begin) * t
 
-    def animate(self, parent: "AnimationController") -> "Animation":
+    def animate(self, parent: Any) -> "Animation":
         return Animation(self, parent)
 
 

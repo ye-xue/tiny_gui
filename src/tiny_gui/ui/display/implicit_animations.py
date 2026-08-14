@@ -11,14 +11,14 @@
     AnimatedContainer(width=200, height=100, color=(255,0,0), duration=0.5)
 """
 
-from typing import Tuple
+from typing import Optional, Tuple
 
 from ...core import Color, Rect
 from ...core.animation import (
     AnimationController,
     ColorTween,
     CurvedAnimation,
-    Curves,
+    EaseOutCurve,
     Tween,
 )
 from ...platform.rendering import IGraphicsContext
@@ -38,10 +38,10 @@ class _ImplicitAnimationBase(Component):
     Flutter 的隐式动画装饰器行为一致（仅 AnimatedContainer 重写）。
     """
 
-    def __init__(self, duration: float = 0.3, curve=None, child: Component = None, **kwargs):
+    def __init__(self, duration: float = 0.3, curve=None, child: Optional[Component] = None, **kwargs):
         super().__init__(**kwargs)
         self._duration = duration
-        self._curve = curve if curve else Curves.ease_out
+        self._curve = curve if curve else EaseOutCurve()
         self._child = child
         self._registered = False
 
@@ -123,7 +123,7 @@ class AnimatedOpacity(_ImplicitAnimationBase):
         AnimatedOpacity(opacity=0.5, duration=0.3, child=box)
     """
 
-    def __init__(self, opacity: float = 1.0, duration: float = 0.3, curve=None, child: Component = None, **kwargs):
+    def __init__(self, opacity: float = 1.0, duration: float = 0.3, curve=None, child: Optional[Component] = None, **kwargs):
         """
         Args:
             opacity: 目标透明度（0.0 ~ 1.0）
@@ -179,7 +179,7 @@ class AnimatedPositioned(_ImplicitAnimationBase):
     """
 
     def __init__(
-        self, left: float = 0.0, top: float = 0.0, duration: float = 0.3, curve=None, child: Component = None, **kwargs
+        self, left: float = 0.0, top: float = 0.0, duration: float = 0.3, curve=None, child: Optional[Component] = None, **kwargs
     ):
         """
         Args:
@@ -260,7 +260,7 @@ class AnimatedScale(_ImplicitAnimationBase):
         AnimatedScale(scale=1.5, duration=0.3, child=box)
     """
 
-    def __init__(self, scale: float = 1.0, duration: float = 0.3, curve=None, child: Component = None, **kwargs):
+    def __init__(self, scale: float = 1.0, duration: float = 0.3, curve=None, child: Optional[Component] = None, **kwargs):
         """
         Args:
             scale: 目标缩放比例
@@ -330,7 +330,7 @@ class AnimatedContainer(_ImplicitAnimationBase):
         color: Color = ColorTokens.BG_PLACEHOLDER,
         duration: float = 0.3,
         curve=None,
-        child: Component = None,
+        child: Optional[Component] = None,
         **kwargs,
     ):
         """
@@ -471,7 +471,7 @@ class AnimatedAlign(_ImplicitAnimationBase):
         alignment: Tuple[float, float] = (0.0, 0.0),
         duration: float = 0.3,
         curve=None,
-        child: Component = None,
+        child: Optional[Component] = None,
         **kwargs,
     ):
         """
@@ -556,7 +556,7 @@ class AnimatedPadding(_ImplicitAnimationBase):
         padding: Tuple[float, float, float, float] = (0, 0, 0, 0),
         duration: float = 0.3,
         curve=None,
-        child: Component = None,
+        child: Optional[Component] = None,
         **kwargs,
     ):
         """
@@ -642,7 +642,7 @@ class AnimatedRotation(_ImplicitAnimationBase):
         AnimatedRotation(turns=0.25, duration=0.3, child=box)  # 旋转 90°
     """
 
-    def __init__(self, turns: float = 0.0, duration: float = 0.3, curve=None, child: Component = None, **kwargs):
+    def __init__(self, turns: float = 0.0, duration: float = 0.3, curve=None, child: Optional[Component] = None, **kwargs):
         """
         Args:
             turns: 目标旋转圈数（1.0 = 360°）

@@ -52,10 +52,10 @@ class Progress(Component):
         show_text: bool = False,
         color: Optional[Color] = None,
         track_color: Optional[Color] = None,
-        stroke_width: int = None,
-        bar_height: int = None,
-        circle_size: int = None,
-        font_size: int = None,
+        stroke_width: Optional[int] = None,
+        bar_height: Optional[int] = None,
+        circle_size: Optional[int] = None,
+        font_size: Optional[int] = None,
         **kwargs,
     ):
         """
@@ -129,7 +129,7 @@ class Progress(Component):
         return self._color
 
     @color.setter
-    def color(self, val):
+    def color(self, val: Optional[Color]):
         self._color = val
         self.request_repaint()
 
@@ -138,7 +138,7 @@ class Progress(Component):
         return self._track_color
 
     @track_color.setter
-    def track_color(self, val):
+    def track_color(self, val: Optional[Color]):
         self._track_color = val
         self.request_repaint()
 
@@ -226,16 +226,18 @@ class Progress(Component):
 
     def _start_animation(self):
         window = self.get_root_window()
-        if window and hasattr(window, "animation_manager"):
+        animation_manager = getattr(window, "animation_manager", None)
+        if window is not None and animation_manager is not None:
             self._animation_active = True
-            window.animation_manager.register(self)
+            animation_manager.register(self)
 
     def _stop_animation(self):
         if self._animation_active:
             self._animation_active = False
             window = self.get_root_window()
-            if window and hasattr(window, "animation_manager"):
-                window.animation_manager.unregister(self)
+            animation_manager = getattr(window, "animation_manager", None)
+            if window is not None and animation_manager is not None:
+                animation_manager.unregister(self)
 
     def on_animation_frame(self, frame):
         if not self._animation_active:

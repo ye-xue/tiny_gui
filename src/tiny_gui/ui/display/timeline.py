@@ -3,7 +3,7 @@ Timeline 时间线组件
 按时间顺序展示事件流
 """
 
-from typing import List, Tuple, Union
+from typing import List, Optional, Tuple, Union
 
 from ...core import Font, Rect
 from ...platform.rendering import IGraphicsContext
@@ -69,7 +69,7 @@ class Timeline(Component):
         ComponentType.DEFAULT: DesignTokens.colors.text_secondary,
     }
 
-    def __init__(self, items: List[TimelineItem] = None, show_timestamp: bool = True, **kwargs):
+    def __init__(self, items: Optional[List[TimelineItem]] = None, show_timestamp: bool = True, **kwargs):
         """
         Args:
             items: 时间线项列表（TimelineItem 列表）
@@ -77,7 +77,7 @@ class Timeline(Component):
         """
         super().__init__(**kwargs)
 
-        self.items = items
+        self.items = items or []
         self.show_timestamp = show_timestamp
 
     @property
@@ -107,12 +107,12 @@ class Timeline(Component):
         return max(h, 50)
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        total_h = 0
+        total_h = 0.0
         for i, item in enumerate(self._items):
             total_h += self._get_item_height(item)
             if i < len(self._items) - 1:
                 total_h += 8
-        return (300, total_h)
+        return (300.0, total_h)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         pref_w, pref_h = self.get_preferred_size()

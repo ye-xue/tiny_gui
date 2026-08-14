@@ -55,7 +55,7 @@ class Button(Component):
         return self._padding_x
 
     @padding_x.setter
-    def padding_x(self, value):
+    def padding_x(self, value: Optional[int]):
         self._padding_x = value
         self.request_layout()
 
@@ -63,7 +63,7 @@ class Button(Component):
     def effective_padding_x(self) -> int:
         """最终生效的水平内边距（用户值优先于默认值）。"""
         if self._padding_x is not None:
-            return self._padding_x
+            return int(self._padding_x)
         return self.DEFAULT_PADDING_X
 
     @property
@@ -71,7 +71,7 @@ class Button(Component):
         return self._font_size
 
     @font_size.setter
-    def font_size(self, value):
+    def font_size(self, value: Optional[int]):
         self._font_size = value
         self.request_layout()
 
@@ -79,14 +79,14 @@ class Button(Component):
     def effective_font_size(self) -> int:
         """最终生效的字体大小（用户值优先于默认值）。"""
         if self._font_size is not None:
-            return self._font_size
+            return int(self._font_size)
         return self.DEFAULT_FONT_SIZE
 
     @property
     def effective_height(self) -> int:
         """最终生效的按钮高度（用户值优先于默认值，遵循 §17）。"""
         if self.preferred_height is not None:
-            return self.preferred_height
+            return int(self.preferred_height)
         return self.DEFAULT_HEIGHT
 
     @property
@@ -95,7 +95,7 @@ class Button(Component):
         return self._color
 
     @color.setter
-    def color(self, value):
+    def color(self, value: Optional[Color]):
         self._color = value
         self.request_repaint()
 
@@ -158,12 +158,12 @@ class Button(Component):
         only_text: bool = False,
         round: bool = False,
         plain: bool = False,
-        padding_x: int = None,
-        font_size: int = None,
-        height: int = None,
+        padding_x: Optional[int] = None,
+        font_size: Optional[int] = None,
+        height: Optional[int] = None,
         border_radius: int = DesignTokens.border_radius.RADIUS_BUTTON,
         color: Optional[Color] = None,
-        on_click: Callable = None,
+        on_click: Optional[Callable] = None,
         **kwargs,
     ):
         """
@@ -189,7 +189,7 @@ class Button(Component):
 
         # property 参数走 setter（init 阶段 request_repaint/request_layout 有 _is_mounted 守卫，是 no-op）
         self.text = text
-        self.type = type
+        self.type = self.convert_enum(type, ComponentType)
         self.enabled = enabled
         self.color = color
         # 使用基类 preferred_height 统一尺寸管理（替代与 Component.height 实例属性冲突的 _height）

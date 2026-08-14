@@ -3,7 +3,7 @@ Image 图片组件
 支持从文件路径或字节流加载图片，支持多种填充模式
 """
 
-from typing import Tuple, Union
+from typing import Optional, Tuple, Union
 
 from ...core import Color, Rect
 from ...platform.rendering import IGraphicsContext
@@ -80,15 +80,15 @@ class Image(Component):
         return self._placeholder_color
 
     @placeholder_color.setter
-    def placeholder_color(self, value):
+    def placeholder_color(self, value: Color):
         self._placeholder_color = value
         self.request_repaint()
 
     def __init__(
         self,
-        src: Union[str, bytes] = None,
-        width: float = None,
-        height: float = None,
+        src: Optional[Union[str, bytes]] = None,
+        width: Optional[float] = None,
+        height: Optional[float] = None,
         fit: Union[ImageFit, str] = ImageFit.CONTAIN,
         opacity: float = 1.0,
         radius: float = 0,
@@ -108,7 +108,7 @@ class Image(Component):
         super().__init__(**kwargs)
 
         self.src = src
-        self.fit = fit
+        self.fit = self.convert_enum(fit, ImageFit)
         self.opacity = opacity
         self.radius = radius
         self.placeholder_color = placeholder_color

@@ -30,10 +30,10 @@ class Divider(Component):
         text: str = "",
         direction: Union[DividerDirection, str] = DividerDirection.HORIZONTAL,
         dashed: bool = False,
-        line_width: int = None,
-        margin_vertical: int = None,
-        margin_horizontal: int = None,
-        text_padding: int = None,
+        line_width: Optional[int] = None,
+        margin_vertical: Optional[int] = None,
+        margin_horizontal: Optional[int] = None,
+        text_padding: Optional[int] = None,
         line_color: Optional[Color] = None,
         **kwargs,
     ):
@@ -52,12 +52,12 @@ class Divider(Component):
 
         self.text = text
         self.dashed = dashed
-        self.direction = direction
-        self.line_width = line_width
-        self.margin_vertical = margin_vertical
-        self.margin_horizontal = margin_horizontal
-        self.text_padding = text_padding
-        self.custom_line_color = line_color
+        self.direction = self.convert_enum(direction, DividerDirection)
+        self._line_width = line_width
+        self._margin_vertical = margin_vertical
+        self._margin_horizontal = margin_horizontal
+        self._text_padding = text_padding
+        self._custom_line_color = line_color
 
     @property
     def text(self) -> str:
@@ -142,11 +142,11 @@ class Divider(Component):
         return self._custom_line_color
 
     @custom_line_color.setter
-    def custom_line_color(self, value):
+    def custom_line_color(self, value: Optional[Color]):
         self._custom_line_color = value
         self.request_repaint()
 
-    def get_preferred_size(self) -> Tuple[int, int]:
+    def get_preferred_size(self) -> Tuple[float, float]:
         """分割线首选大小 - 将 margin 和内容尺寸纳入计算"""
         if self._direction == DividerDirection.HORIZONTAL:
             # 水平分割线：宽度自适应，高度 = margin + 内容 + margin
@@ -157,7 +157,7 @@ class Divider(Component):
                 font_height = DesignTokens.typography.FONT_SIZE_XS
                 content_height = self.text_padding * 2 + font_height
             height = margin * 2 + content_height
-            return (200, height)
+            return (200.0, float(height))
         else:
             # 垂直分割线：宽度 = margin + 内容 + margin，高度由父容器约束决定
             margin = self.margin_horizontal
@@ -171,7 +171,7 @@ class Divider(Component):
                 char_height = font_size  # 近似字符高度
                 min_height = self.text_padding * 2 + len(self.text) * char_height
             width = margin * 2 + content_width
-            return (width, min_height)
+            return (float(width), float(min_height))
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         pref_w, pref_h = self.get_preferred_size()

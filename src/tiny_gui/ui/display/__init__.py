@@ -26,7 +26,7 @@ from .implicit_animations import (
 )
 from .progress import Progress
 from .svg import Svg
-from .tag import Tag
+from .tag import Tag  # type: ignore[assignment]  # 组件 Tag 覆盖 icons 中的 Tag 图标（同名冲突，按组件语义导出）
 from .text import Text
 from .timeline import Timeline, TimelineItem
 from .transition import FadeTransition, ScaleTransition, SlideTransition

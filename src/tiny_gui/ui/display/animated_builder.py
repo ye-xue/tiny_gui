@@ -43,7 +43,7 @@ class AnimatedBuilder(Component):
         self,
         animation,
         builder: Callable[[IGraphicsContext, Optional[Component]], None],
-        child: Component = None,
+        child: Optional[Component] = None,
         **kwargs,
     ):
         """

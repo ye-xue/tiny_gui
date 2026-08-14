@@ -11,10 +11,12 @@ Transition 过渡动画组件
     SlideTransition(visible=True, direction='left', duration=0.3, child=Text(text="Hello"))
 """
 
+from typing import Optional
+
 from ...core.animation import (
     AnimationController,
     CurvedAnimation,
-    Curves,
+    EaseOutCurve,
     Tween,
 )
 from ...platform.rendering import IGraphicsContext
@@ -54,7 +56,7 @@ class FadeTransition(Component):
         self._duration = value
         self._controller.duration = value
 
-    def __init__(self, visible: bool = True, duration: float = 0.3, child: Component = None, **kwargs):
+    def __init__(self, visible: bool = True, duration: float = 0.3, child: Optional[Component] = None, **kwargs):
         """
         Args:
             visible: 是否可见（控制动画方向）
@@ -67,7 +69,7 @@ class FadeTransition(Component):
         self._registered = False
 
         self._controller = AnimationController(duration=duration)
-        self._curved = CurvedAnimation(self._controller, Curves.ease_out)
+        self._curved = CurvedAnimation(self._controller, EaseOutCurve())
         self._opacity = Tween(0.0, 1.0).animate(self._curved)
 
         super().__init__(**kwargs)
@@ -173,7 +175,7 @@ class ScaleTransition(Component):
         self._duration = value
         self._controller.duration = value
 
-    def __init__(self, visible: bool = True, duration: float = 0.3, child: Component = None, **kwargs):
+    def __init__(self, visible: bool = True, duration: float = 0.3, child: Optional[Component] = None, **kwargs):
         """
         Args:
             visible: 是否可见（控制动画方向）
@@ -186,7 +188,7 @@ class ScaleTransition(Component):
         self._registered = False
 
         self._controller = AnimationController(duration=duration)
-        self._curved = CurvedAnimation(self._controller, Curves.ease_out)
+        self._curved = CurvedAnimation(self._controller, EaseOutCurve())
         self._scale = Tween(0.0, 1.0).animate(self._curved)
 
         super().__init__(**kwargs)
@@ -300,7 +302,7 @@ class SlideTransition(Component):
         self._controller.duration = value
 
     def __init__(
-        self, visible: bool = True, direction: str = "left", duration: float = 0.3, child: Component = None, **kwargs
+        self, visible: bool = True, direction: str = "left", duration: float = 0.3, child: Optional[Component] = None, **kwargs
     ):
         """
         Args:
@@ -316,7 +318,7 @@ class SlideTransition(Component):
         self._registered = False
 
         self._controller = AnimationController(duration=duration)
-        self._curved = CurvedAnimation(self._controller, Curves.ease_out)
+        self._curved = CurvedAnimation(self._controller, EaseOutCurve())
         self._progress = Tween(0.0, 1.0).animate(self._curved)
 
         super().__init__(**kwargs)

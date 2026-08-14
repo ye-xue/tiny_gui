@@ -3,7 +3,7 @@ Icon 图标组件
 支持文本图标（emoji/unicode）和 SVG 图标（通过 Svg 子组件）
 """
 
-from typing import List, Optional, Tuple
+from typing import List, Optional, Tuple, cast
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
@@ -58,7 +58,7 @@ class Icon(Component):
             color: 图标颜色
         """
         # color/text setter 通过 _get_svg_widget 访问 self._svg_widget，必须前置初始化
-        self._svg_widget = None
+        self._svg_widget: Optional[Svg] = None
 
         super().__init__(**kwargs)
 
@@ -93,7 +93,6 @@ class Icon(Component):
             if isinstance(child, Svg):
                 return child
         return None
-
     # ==================== 事件处理 ====================
 
     def _handle_mouse_enter(self, event):
@@ -124,7 +123,7 @@ class Icon(Component):
 
     @property
     def text(self) -> str:
-        return self._text
+        return str(self._text)
 
     @text.setter
     def text(self, value):
@@ -141,7 +140,6 @@ class Icon(Component):
     def svg(self) -> str:
         w = self._get_svg_widget()
         return w.svg if w else ""
-
     @svg.setter
     def svg(self, value):
         w = self._get_svg_widget()
@@ -164,7 +162,7 @@ class Icon(Component):
 
     @property
     def color(self) -> Color:
-        return self._color
+        return cast(Color, self._color)
 
     @color.setter
     def color(self, value):

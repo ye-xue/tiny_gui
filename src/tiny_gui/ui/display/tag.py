@@ -3,7 +3,7 @@ Tag 标签组件
 用于标记和分类，支持关闭、自定义颜色
 """
 
-from typing import Callable, Optional, Tuple, Union
+from typing import Callable, Optional, Tuple, Union, cast
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
@@ -13,6 +13,7 @@ from ...theme import DesignTokens
 from ...theme.tokens import ColorTokens
 from ..core import BoxConstraints, Component
 from ..enums import ComponentType
+from .icon import Icon
 from .icons import Close
 
 
@@ -36,6 +37,8 @@ class Tag(Component):
     DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_BASE
     DEFAULT_PADDING_X = 8
     DEFAULT_CLOSE_SIZE = 14
+
+    _close_icon: Optional[Icon]
 
     _TYPE_COLOR_MAP = {
         ComponentType.DEFAULT: {
@@ -145,10 +148,10 @@ class Tag(Component):
         text: str = "",
         type: Union[ComponentType, str] = ComponentType.DEFAULT,
         closable: bool = False,
-        on_close: Callable = None,
+        on_close: Optional[Callable] = None,
         light: bool = False,
-        font_size: int = None,
-        padding_x: int = None,
+        font_size: Optional[int] = None,
+        padding_x: Optional[int] = None,
         close_size: int = DEFAULT_CLOSE_SIZE,
         color: Optional[Color] = None,
         **kwargs,
@@ -172,14 +175,14 @@ class Tag(Component):
 
         # 纯内部状态（无 property）
         self._on_close = on_close
-        self._close_rect = (0, 0, 0, 0)
+        self._close_rect: Tuple[float, float, float, float] = (0, 0, 0, 0)
         self._close_pressed = False
         self._close_hovered = False
 
         # property 参数走 setter（close_size 必须先于 closable：closable setter 依赖 _close_size）
         self.close_size = close_size
         self.text = text
-        self.type = type
+        self.type = self.convert_enum(type, ComponentType)
         self.closable = closable
         self.light = light
         self.font_size = font_size
@@ -204,7 +207,7 @@ class Tag(Component):
         return self._color
 
     @color.setter
-    def color(self, val):
+    def color(self, val: Optional[Color]):
         self._color = val
         self.request_repaint()
 
@@ -240,7 +243,7 @@ class Tag(Component):
         if self._color is not None:
             return self._color
         colors = self._get_colors()
-        return colors["text"]
+        return cast(Color, colors["text"])
 
     @property
     def effective_height(self) -> int:
@@ -251,14 +254,14 @@ class Tag(Component):
     def effective_font_size(self) -> int:
         """最终生效的字体大小（用户值优先于默认值）。"""
         if self._font_size is not None:
-            return self._font_size
+            return int(self._font_size)
         return self.DEFAULT_FONT_SIZE
 
     @property
     def effective_padding_x(self) -> int:
         """最终生效的水平内边距（用户值优先于默认值）。"""
         if self._padding_x is not None:
-            return self._padding_x
+            return int(self._padding_x)
         return self.DEFAULT_PADDING_X
 
     def _get_colors(self) -> dict:
@@ -267,7 +270,7 @@ class Tag(Component):
         return self._TYPE_COLOR_MAP.get(self._type, self._TYPE_COLOR_MAP[ComponentType.DEFAULT])
 
     def _handle_close(self):
-        if self._on_close:
+        if self._on_close is not None:
             self._on_close()
         self.visible = False
 

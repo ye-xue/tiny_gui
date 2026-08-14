@@ -68,12 +68,12 @@ class Avatar(Component):
     def __init__(
         self,
         text: str = "",
-        src: Union[str, bytes] = None,
+        src: Optional[Union[str, bytes]] = None,
         color: Optional[Color] = None,
         text_color: Optional[Color] = None,
         circle: bool = True,
         size: int = DEFAULT_SIZE,
-        font_size: int = None,
+        font_size: Optional[int] = None,
         **kwargs,
     ):
         """
@@ -110,7 +110,7 @@ class Avatar(Component):
         return self._color
 
     @color.setter
-    def color(self, value):
+    def color(self, value: Optional[Color]):
         self._color = value
         self.request_repaint()
 
@@ -126,7 +126,7 @@ class Avatar(Component):
         return self._text_color
 
     @text_color.setter
-    def text_color(self, value):
+    def text_color(self, value: Optional[Color]):
         self._text_color = value
         self.request_repaint()
 

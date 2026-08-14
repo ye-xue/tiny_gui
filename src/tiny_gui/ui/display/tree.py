@@ -3,7 +3,7 @@ Tree 树形控件组件
 用于展示层级结构数据
 """
 
-from typing import Callable, List, Tuple, Union
+from typing import Callable, List, Optional, Tuple, Union
 
 from ...core import Font, Rect
 from ...core.events import EventType
@@ -18,7 +18,7 @@ from .icons import Down, Right
 class TreeNode:
     """树节点"""
 
-    def __init__(self, label: str, key: str = None, children: List["TreeNode"] = None, disabled: bool = False):
+    def __init__(self, label: str, key: Optional[str] = None, children: Optional[List["TreeNode"]] = None, disabled: bool = False):
         self.label = label
         self.key = key or label
         self.children = children
@@ -46,7 +46,7 @@ class Tree(Component):
     @nodes.setter
     def nodes(self, value: List[TreeNode]):
         self._nodes = value or []
-        self.scroll_offset = 0
+        self.scroll_offset: float = 0
         self.request_layout()
 
     @property
@@ -70,10 +70,10 @@ class Tree(Component):
 
     def __init__(
         self,
-        nodes: List[TreeNode] = None,
+        nodes: Optional[List[TreeNode]] = None,
         indent: float = 20,
-        on_select: Callable[[TreeNode], None] = None,
-        on_expand: Callable[[TreeNode], None] = None,
+        on_select: Optional[Callable[[TreeNode], None]] = None,
+        on_expand: Optional[Callable[[TreeNode], None]] = None,
         scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
         **kwargs,
     ):
@@ -83,18 +83,18 @@ class Tree(Component):
         super().__init__(**kwargs)
 
         # 纯内部状态（无 property）
-        self._hovered_node = None
+        self._hovered_node: Optional[TreeNode] = None
         self.scroll_offset = 0
-        self.max_scroll = 0
-        self._content_size = 0
+        self.max_scroll: float = 0
+        self._content_size: float = 0
         self._on_select = on_select
         self._on_expand = on_expand
         self._row_height = 28
 
         # property 参数走 setter
-        self.nodes = nodes
+        self.nodes = nodes or []
         self.indent = indent
-        self.scrollbar_mode = scrollbar_mode
+        self.scrollbar_mode = self.convert_enum(scrollbar_mode, ScrollbarMode)
 
         if self._scrollbar_mode != ScrollbarMode.NEVER:
             from ..layouts.scrollbar import Scrollbar
@@ -109,7 +109,7 @@ class Tree(Component):
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self.on(EventType.MOUSE_WHEEL, self._handle_mouse_wheel_event)
 
-    def _flatten_visible_nodes(self, nodes: List[TreeNode] = None, depth: int = 0) -> List[Tuple[TreeNode, int]]:
+    def _flatten_visible_nodes(self, nodes: Optional[List[TreeNode]] = None, depth: int = 0) -> List[Tuple[TreeNode, int]]:
         result = []
         for node in nodes or self._nodes:
             result.append((node, depth))
@@ -153,14 +153,14 @@ class Tree(Component):
             arrow_x = depth * self._indent
             if node.children and arrow_x <= local_x < arrow_x + 20:
                 node.expanded = not node.expanded
-                if self._on_expand:
+                if self._on_expand is not None:
                     self._on_expand(node)
                 self.request_layout()
             else:
                 for n, _ in visible:
                     n.selected = False
                 node.selected = True
-                if self._on_select:
+                if self._on_select is not None:
                     self._on_select(node)
                 self.request_repaint()
 
@@ -174,7 +174,7 @@ class Tree(Component):
 
                 if self.scrollbar:
                     self.scrollbar.update_scroll_state(
-                        self.scroll_offset, self.max_scroll, self.height, self._content_size
+                        int(self.scroll_offset), int(self.max_scroll), int(self.height), int(self._content_size)
                     )
                     self.scrollbar.notify_scroll_active()
 
@@ -207,11 +207,13 @@ class Tree(Component):
 
         total_height = len(self._flatten_visible_nodes()) * self._row_height
         self._content_size = total_height
-        self.max_scroll = max(0, total_height - self.height)
-        self.scroll_offset = max(0, min(self.scroll_offset, self.max_scroll))
+        self.max_scroll = max(0.0, total_height - self.height)
+        self.scroll_offset = max(0.0, min(self.scroll_offset, self.max_scroll))
 
         if self.scrollbar:
-            self.scrollbar.update_scroll_state(self.scroll_offset, self.max_scroll, self.height, total_height)
+            self.scrollbar.update_scroll_state(
+                int(self.scroll_offset), int(self.max_scroll), int(self.height), int(total_height)
+            )
             self.scrollbar.set_bounds_internal(self.width - scrollbar_width, 0, scrollbar_width, self.height)
 
         return (self.width, self.height)
@@ -298,11 +300,7 @@ class Tree(Component):
         if not isinstance(event, MouseInputEvent):
             return
 
-        mouse_data = event.get_data()
-        if not mouse_data:
-            return
-
-        if self.hit_test(mouse_data.x, mouse_data.y):
+        if self.hit_test(event.mouse.x, event.mouse.y):
             self._handle_mouse_wheel(event)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:

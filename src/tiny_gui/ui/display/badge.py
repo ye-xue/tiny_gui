@@ -72,7 +72,7 @@ class Badge(Component):
         max: int = 99,
         dot: bool = False,
         hidden: bool = False,
-        child: Component = None,
+        child: Optional[Component] = None,
         color: Color = DesignTokens.colors.danger,
         font_size: int = DEFAULT_FONT_SIZE,
         **kwargs,
@@ -106,7 +106,7 @@ class Badge(Component):
         return self._color
 
     @color.setter
-    def color(self, val):
+    def color(self, val: Color):
         self._color = val
         self.request_repaint()
 
@@ -174,14 +174,15 @@ class Badge(Component):
             )
         else:
             text = self._get_display_text()
-            font = Font(size=self._font_size, weight=700)
+            font_size = self._font_size or self.DEFAULT_FONT_SIZE
+            font = Font(size=font_size, weight=700)
 
             tw, th = (
                 context.measure_text(text, font)
                 if hasattr(context, "measure_text")
-                else (len(text) * 7, self._font_size)
+                else (len(text) * 7, font_size)
             )
-            badge_h = max(th + 4, self._font_size + 4)
+            badge_h = max(th + 4, font_size + 4)
             badge_w = max(tw + 8, badge_h)
 
             cx = self.width - badge_w / 2

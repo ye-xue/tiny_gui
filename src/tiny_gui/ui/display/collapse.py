@@ -4,7 +4,7 @@ Collapse 折叠面板组件
 """
 
 from dataclasses import dataclass
-from typing import Callable, List, Tuple
+from typing import Callable, List, Optional, Tuple
 
 from ...core import Font, Rect
 from ...core.events import EventType
@@ -20,7 +20,7 @@ class CollapseItem:
     """折叠面板项"""
 
     title: str
-    child: Component = None
+    child: Optional[Component] = None
     disabled: bool = False
     expanded: bool = False
 
@@ -57,9 +57,9 @@ class Collapse(Component):
 
     def __init__(
         self,
-        items: List[CollapseItem] = None,
+        items: Optional[List[CollapseItem]] = None,
         accordion: bool = False,
-        on_change: Callable[[int, bool], None] = None,
+        on_change: Optional[Callable[[int, bool], None]] = None,
         **kwargs,
     ):
         """
@@ -104,7 +104,7 @@ class Collapse(Component):
         local_y = event.local_y
         header_h = self._get_header_height()
         idx = -1
-        y_offset = 0
+        y_offset = 0.0
         for i, item in enumerate(self._items):
             if y_offset <= local_y < y_offset + header_h:
                 idx = i
@@ -131,7 +131,7 @@ class Collapse(Component):
             return
         local_y = event.local_y
         header_h = self._get_header_height()
-        y_offset = 0
+        y_offset = 0.0
         for i, item in enumerate(self._items):
             if y_offset <= local_y < y_offset + header_h:
                 if not item.disabled:
@@ -143,7 +143,7 @@ class Collapse(Component):
                         item.expanded = True
                     else:
                         item.expanded = not item.expanded
-                    if self._on_change:
+                    if self._on_change is not None:
                         self._on_change(i, item.expanded)
                     self.request_layout()
                 break
@@ -154,7 +154,7 @@ class Collapse(Component):
     def get_preferred_size(self) -> Tuple[float, float]:
         header_h = self._get_header_height()
         total_h = header_h * len(self._items)
-        max_w = 300
+        max_w = 300.0
         for item in self._items:
             if item.expanded and item.child:
                 child_w, child_h = item.child.get_preferred_size()
@@ -164,8 +164,8 @@ class Collapse(Component):
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         header_h = self._get_header_height()
-        total_h = 0
-        max_child_w = 0
+        total_h = 0.0
+        max_child_w = 0.0
 
         for item in self._items:
             total_h += header_h
@@ -184,7 +184,7 @@ class Collapse(Component):
         self.width = max(constraints.min_width, min(max(max_child_w, 300), constraints.max_width))
         self.height = max(constraints.min_height, min(total_h, constraints.max_height))
 
-        y_offset = 0
+        y_offset = 0.0
         for item in self._items:
             if item.expanded and item.child:
                 item.child.set_bounds_internal(0, y_offset + header_h, item.child.width, item.child.height)
@@ -196,7 +196,7 @@ class Collapse(Component):
 
     def render(self, context: IGraphicsContext):
         header_h = self._get_header_height()
-        y_offset = 0
+        y_offset = 0.0
 
         for i, item in enumerate(self._items):
             self._render_header(context, i, item, y_offset, header_h)
