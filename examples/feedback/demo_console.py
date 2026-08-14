@@ -6,7 +6,7 @@ Console 控制台组件完整功能演示
 """
 
 from tiny_gui.core import Color
-from tiny_gui.ui import Window, Column, Row, Text, Button, SizedBox, Divider, Container, Console
+from tiny_gui.ui import Button, Column, Console, Container, Divider, Row, SizedBox, Text, Window
 from tiny_gui.ui.enums import ComponentType, ScrollbarMode
 
 

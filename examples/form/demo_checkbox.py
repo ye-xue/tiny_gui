@@ -5,8 +5,7 @@ Checkbox 复选框组件完整功能演示
 展示选中/未选中、半选状态、禁用、自定义标签等效果
 """
 
-from tiny_gui.ui import Window, Column, Row, Text, Checkbox, SizedBox, Divider, ListView
-from tiny_gui.ui.enums import CheckState
+from tiny_gui.ui import Checkbox, Column, ListView, SizedBox, Text, Window
 
 
 def create_demo_window():

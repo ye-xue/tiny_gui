@@ -5,7 +5,7 @@ Select 下拉选择组件完整功能演示
 展示基础选择、禁用选项、占位文本、不同尺寸等效果
 """
 
-from tiny_gui.ui import Window, Column, Row, Text, Select, SelectOption, SizedBox, Divider, ListView
+from tiny_gui.ui import Column, ListView, Row, Select, SelectOption, SizedBox, Text, Window
 
 
 def create_demo_window():

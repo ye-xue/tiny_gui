@@ -7,20 +7,18 @@ Container 通用容器组件完整功能演示
 
 from tiny_gui.core import Color
 from tiny_gui.ui import (
-    Window,
     Column,
-    Row,
-    Text,
     Container,
-    Button,
-    SizedBox,
-    Divider,
-    ListView,
     LinearGradient,
+    ListView,
     RadialGradient,
+    Row,
+    SizedBox,
+    Text,
+    Window,
 )
-from tiny_gui.ui.enums import ContainerAlignment
 from tiny_gui.ui.core import BoxConstraints
+from tiny_gui.ui.enums import ContainerAlignment
 
 
 def create_demo_window():

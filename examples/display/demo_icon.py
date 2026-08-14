@@ -5,8 +5,8 @@ Icon 图标组件功能演示
 """
 
 from tiny_gui.core import Color
-from tiny_gui.ui import Window, Column, Row, Text, Icon, SizedBox, ListView
-from tiny_gui.ui.display.icons import Home, Search, User, Heart, Star, Setting, Bell, Mail
+from tiny_gui.ui import Column, Icon, ListView, Row, SizedBox, Text, Window
+from tiny_gui.ui.display.icons import Bell, Heart, Home, Mail, Search, Setting, Star, User
 
 
 def _svg(d, **attrs):

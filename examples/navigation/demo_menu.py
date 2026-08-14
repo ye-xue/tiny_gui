@@ -5,7 +5,7 @@ Menu 菜单组件完整功能演示
 展示垂直/水平/内联模式、多级嵌套、图标、Menu嵌套Menu等效果
 """
 
-from tiny_gui.ui import Window, Column, Text, Menu, MenuItem, SizedBox, Divider, ListView
+from tiny_gui.ui import Column, ListView, Menu, MenuItem, SizedBox, Text, Window
 from tiny_gui.ui.enums import MenuMode
 
 

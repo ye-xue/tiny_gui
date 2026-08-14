@@ -6,7 +6,7 @@ Avatar 头像组件完整功能演示
 """
 
 from tiny_gui.core import Color
-from tiny_gui.ui import Window, Column, Row, Text, Avatar, SizedBox, Divider, ListView
+from tiny_gui.ui import Avatar, Column, ListView, Row, SizedBox, Text, Window
 
 
 def create_demo_window():

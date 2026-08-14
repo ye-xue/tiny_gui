@@ -13,21 +13,20 @@ Wrap 自动换行布局完整演示
 7. 实际应用 - 响应式标签栏 / 博客标签
 """
 
+from tiny_gui.core import Color
 from tiny_gui.ui import (
-    Window,
     Column,
-    Row,
-    Text,
-    SizedBox,
     Container,
-    Wrap,
+    Divider,
     Expanded,
     Flexible,
-    Divider,
     ListView,
+    SizedBox,
+    Text,
+    Window,
+    Wrap,
 )
-from tiny_gui.ui.enums import WrapDirection, RunAlignment
-from tiny_gui.core import Color
+from tiny_gui.ui.enums import RunAlignment, WrapDirection
 
 
 def _make_tag(text: str, color: str):

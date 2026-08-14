@@ -5,23 +5,21 @@ Column 垂直布局组件完整功能演示
 展示垂直排列、主轴对齐、交叉轴对齐、间距等效果
 """
 
-from tiny_gui.ui import (
-    Window,
-    Column,
-    Row,
-    Text,
-    Button,
-    SizedBox,
-    Container,
-    Divider,
-    ListView,
-)
 from tiny_gui.core import Color
+from tiny_gui.ui import (
+    Column,
+    Container,
+    ListView,
+    Row,
+    SizedBox,
+    Text,
+    Window,
+)
 from tiny_gui.ui.enums import (
-    MainAxisAlignment,
-    CrossAxisAlignment,
-    MainAxisSize,
     ContainerAlignment,
+    CrossAxisAlignment,
+    MainAxisAlignment,
+    MainAxisSize,
 )
 
 

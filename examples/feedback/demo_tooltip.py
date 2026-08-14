@@ -5,9 +5,9 @@ Tooltip 文字提示组件完整功能演示
 展示四个方向弹出、自定义内容、延迟显示、手动模式等效果
 """
 
-from tiny_gui.ui import Window, Column, Row, Text, Tooltip, Button, SizedBox, Divider, ListView
-from tiny_gui.ui.enums import TooltipPosition
 from tiny_gui.core import Color
+from tiny_gui.ui import Button, Column, ListView, Row, SizedBox, Text, Tooltip, Window
+from tiny_gui.ui.enums import TooltipPosition
 
 
 def create_demo_window():
@@ -232,7 +232,8 @@ def Center(child=None):
 
 
 def ContainerDemo(children=None):
-    from tiny_gui.ui import Container as C, Row as R
+    from tiny_gui.ui import Container as C
+    from tiny_gui.ui import Row as R
 
     return C(padding=10, color=Color.from_hex("#F0F0F0"), border_radius=4, child=R(children=children))
 

@@ -23,7 +23,7 @@
   - 重绘调度：invalidate_rect/schedule_repaint/update_window（通过 request_repaint 间接触发）
 """
 
-from tiny_gui import Window, Column, Row, Text, Button, ListView, Input, create_signal
+from tiny_gui import Button, Column, Input, ListView, Row, Text, Window, create_signal
 from tiny_gui.core.events import EventType, ImePurpose
 from tiny_gui.platform import get_system
 from tiny_gui.platform.window import CursorType, TaskbarProgressState

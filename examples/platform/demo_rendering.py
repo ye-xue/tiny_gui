@@ -3,11 +3,12 @@
 展示 tiny_gui 渲染系统支持的所有绘图功能
 """
 
-from tiny_gui.core import Rect, Color, Font
-from tiny_gui.ui import ListView, Container
-from tiny_gui import Window, Component
-import struct
 import platform as _platform
+import struct
+
+from tiny_gui import Component, Window
+from tiny_gui.core import Color, Font, Rect
+from tiny_gui.ui import ListView
 
 
 class CompleteRenderingDemo(Component):

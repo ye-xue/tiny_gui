@@ -5,7 +5,7 @@ Notification 通知提醒框组件完整功能演示
 展示四种类型、标题描述、自动关闭等效果
 """
 
-from tiny_gui.ui import Window, Column, Row, Text, Notification, NotificationItem, Button, SizedBox, Divider, ListView
+from tiny_gui.ui import Button, Column, ListView, Notification, NotificationItem, Row, SizedBox, Text, Window
 from tiny_gui.ui.enums import MessageType
 
 

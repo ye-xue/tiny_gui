@@ -10,9 +10,9 @@ Opacity / Transform / ClipRect 静态效果包装器演示
   3. ClipRect 裁剪 - 将超出边界的内容裁剪到容器内
 """
 
-from tiny_gui.ui.effects import ClipRect, Opacity, Transform
-from tiny_gui.ui import Button, Column, ListView, Row, SizedBox, Text, Window
 from tiny_gui.core import Color, Font, Rect, create_computed, create_signal
+from tiny_gui.ui import Button, Column, ListView, Row, SizedBox, Text, Window
+from tiny_gui.ui.effects import ClipRect, Opacity, Transform
 
 
 def _hex_color(hex_str: str) -> Color:

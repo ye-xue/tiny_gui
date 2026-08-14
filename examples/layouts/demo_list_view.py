@@ -12,9 +12,9 @@ ListView 列表布局组件完整功能演示
 6. 滚动物理效果 - physics
 """
 
-from tiny_gui.ui import Window, Column, Row, Text, ListView, Container, Button, SizedBox, Expanded, Divider
 from tiny_gui.core import Color
-from tiny_gui.ui.enums import ScrollDirection, ScrollbarMode, ScrollPhysics
+from tiny_gui.ui import Column, Container, ListView, Row, SizedBox, Text, Window
+from tiny_gui.ui.enums import ScrollbarMode, ScrollDirection, ScrollPhysics
 
 
 def CenterText(text):

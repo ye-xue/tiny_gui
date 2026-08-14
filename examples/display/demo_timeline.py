@@ -5,7 +5,7 @@ Timeline 时间线组件完整功能演示
 展示基础时间线、自定义类型、时间戳等效果
 """
 
-from tiny_gui.ui import Window, Column, Row, Text, Timeline, TimelineItem, SizedBox, Divider, ListView
+from tiny_gui.ui import Column, ListView, SizedBox, Text, Timeline, TimelineItem, Window
 from tiny_gui.ui.enums import ComponentType
 
 

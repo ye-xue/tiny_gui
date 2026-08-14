@@ -5,8 +5,8 @@ Modal 模态遮罩组件完整功能演示
 展示全屏遮罩、点击关闭、自定义内容等效果
 """
 
-from tiny_gui.ui import Window, Column, Row, Text, Modal, Button, SizedBox, Divider, ListView, Container
 from tiny_gui.core import Color
+from tiny_gui.ui import Button, Column, Container, ListView, Modal, SizedBox, Text, Window
 
 
 def create_demo_window():

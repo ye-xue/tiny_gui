@@ -5,7 +5,7 @@ Drawer 抽屉面板组件完整功能演示
 展示四个方向滑出、标题、自定义内容等效果
 """
 
-from tiny_gui.ui import Window, Column, Row, Text, Drawer, Button, SizedBox, Divider, ListView
+from tiny_gui.ui import Button, Column, Drawer, ListView, Row, SizedBox, Text, Window
 from tiny_gui.ui.enums import DrawerDirection
 
 

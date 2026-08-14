@@ -12,17 +12,17 @@ Part 2 — AnimationGroup 动画组
   - SequentialAnimationGroup：动画依次播放
 """
 
-from tiny_gui import Window, Column, Row, Text, Button, SizedBox
+from tiny_gui import Button, Column, Row, SizedBox, Text, Window
+from tiny_gui.core import Color, Font, Rect
 from tiny_gui.core.animation import (
     AnimationController,
+    ColorTween,
     CurvedAnimation,
     Curves,
-    Tween,
-    ColorTween,
     ParallelAnimationGroup,
     SequentialAnimationGroup,
+    Tween,
 )
-from tiny_gui.core import Rect, Color, Font
 
 
 def _hex_color(hex_str) -> Color:

@@ -5,8 +5,8 @@ Scrollbar 滚动条组件完整功能演示
 展示所有滚动条模式（ALWAYS / AUTO / HOVER / THUMB_ONLY / NEVER）和方向（垂直/水平）
 """
 
-from tiny_gui.ui import Window, Column, Row, Text, SizedBox, Divider, ListView, Container
-from tiny_gui.ui.enums import ScrollbarMode, ScrollDirection
+from tiny_gui.ui import Column, Container, Divider, ListView, Row, SizedBox, Text, Window
+from tiny_gui.ui.enums import ScrollbarMode
 
 
 def create_test_items(count=30):

@@ -5,8 +5,8 @@ SizedBox 固定尺寸容器组件完整功能演示
 展示固定尺寸、间距使用、包裹子组件等效果
 """
 
-from tiny_gui.ui import Window, Column, Row, Text, SizedBox, Button, Container, Divider, ListView
 from tiny_gui.core import Color
+from tiny_gui.ui import Button, Column, Container, ListView, Row, SizedBox, Text, Window
 
 
 def create_demo_window():

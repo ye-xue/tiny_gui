@@ -6,7 +6,7 @@ Progress 进度条组件完整功能演示
 """
 
 from tiny_gui.core import Color
-from tiny_gui.ui import Window, Column, Row, Text, Progress, SizedBox, Divider, ListView, Container
+from tiny_gui.ui import Column, ListView, Progress, Row, SizedBox, Text, Window
 
 
 def create_demo_window():

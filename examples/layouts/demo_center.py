@@ -10,7 +10,7 @@ Center 居中布局示例
 """
 
 from tiny_gui.core import Color
-from tiny_gui.ui import Window, Column, Row, Text, Button, SizedBox, Container, Center, ListView
+from tiny_gui.ui import Button, Center, Column, Container, ListView, Row, SizedBox, Text, Window
 
 
 def create_demo_window():

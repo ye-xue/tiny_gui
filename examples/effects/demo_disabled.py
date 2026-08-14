@@ -12,9 +12,9 @@ Disabled 组件将子组件包裹在禁用状态中：
   3. 包裹不同类型的组件
 """
 
+from tiny_gui.core import create_computed, create_signal
+from tiny_gui.ui import Button, Column, Input, ListView, Row, SizedBox, Text, Window
 from tiny_gui.ui.effects import Disabled
-from tiny_gui.ui import Window, Column, Row, Text, Button, SizedBox, Divider, ListView, Input
-from tiny_gui.core import create_signal, create_computed
 
 
 def create_demo_window():

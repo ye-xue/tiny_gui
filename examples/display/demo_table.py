@@ -5,7 +5,7 @@ VirtualTable 入门演示
 展示基础表格、斑马纹、边框等效果
 """
 
-from tiny_gui.ui import Window, Column, Row, Text, VirtualTable, TableColumn, SizedBox, Divider, ListView
+from tiny_gui.ui import Column, ListView, SizedBox, TableColumn, Text, VirtualTable, Window
 from tiny_gui.ui.enums import TableColumnAlign
 
 

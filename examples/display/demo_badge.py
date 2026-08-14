@@ -6,7 +6,7 @@ Badge 徽标组件完整功能演示
 """
 
 from tiny_gui.core import Color
-from tiny_gui.ui import Window, Column, Row, Text, Badge, Button, SizedBox, Divider, ListView
+from tiny_gui.ui import Badge, Button, Column, ListView, Row, SizedBox, Text, Window
 
 
 def create_demo_window():

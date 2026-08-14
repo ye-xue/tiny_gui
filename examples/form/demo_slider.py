@@ -5,7 +5,7 @@ Slider 滑块组件完整功能演示
 展示基础滑块、范围、步长、禁用、自定义颜色等效果
 """
 
-from tiny_gui.ui import Window, Column, Row, Text, Slider, SizedBox, Divider, ListView
+from tiny_gui.ui import Column, ListView, SizedBox, Slider, Text, Window
 
 
 def create_demo_window():

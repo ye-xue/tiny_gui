@@ -5,7 +5,7 @@ Card 卡片组件完整功能演示
 展示标题、副标题、阴影、自定义内容等效果
 """
 
-from tiny_gui.ui import Window, Column, Row, Text, Card, Button, SizedBox, Divider, ListView, Container
+from tiny_gui.ui import Button, Card, Column, ListView, Row, SizedBox, Text, Window
 
 
 def create_demo_window():

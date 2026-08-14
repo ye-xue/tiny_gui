@@ -5,7 +5,7 @@ Tag 标签组件完整功能演示
 展示多种类型、尺寸、可关闭、自定义颜色等效果
 """
 
-from tiny_gui.ui import Window, Column, Row, Text, Tag, SizedBox, Divider, ListView
+from tiny_gui.ui import Column, ListView, Row, SizedBox, Tag, Text, Window
 from tiny_gui.ui.enums import ComponentType
 
 

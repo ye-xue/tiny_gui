@@ -5,7 +5,7 @@ Popover 气泡卡片组件完整功能演示
 展示点击/悬停触发、四个方向弹出、标题内容等效果
 """
 
-from tiny_gui.ui import Window, Column, Row, Text, Popover, Button, SizedBox, Divider, ListView
+from tiny_gui.ui import Button, Column, ListView, Popover, Row, SizedBox, Text, Window
 from tiny_gui.ui.enums import PopoverPosition, TriggerMode
 
 

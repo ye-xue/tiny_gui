@@ -12,9 +12,9 @@ Show 组件类似 Vue 的 v-if，根据条件动态显示/隐藏子组件。
   5. 动态内容切换
 """
 
+from tiny_gui.core import create_computed, create_signal
+from tiny_gui.ui import Button, Column, ListView, Row, SizedBox, Text, Window
 from tiny_gui.ui.control_flow import Show
-from tiny_gui.ui import Window, Column, Row, Text, Button, SizedBox, Divider, ListView
-from tiny_gui.core import create_signal, create_computed
 
 
 def create_demo_window():

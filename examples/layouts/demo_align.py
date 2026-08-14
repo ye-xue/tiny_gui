@@ -11,15 +11,15 @@ Align 对齐布局组件完整演示
 
 from tiny_gui.core import Color
 from tiny_gui.ui import (
-    Window,
-    Column,
-    Row,
-    Text,
-    SizedBox,
-    Container,
     Align,
+    Column,
+    Container,
     Expanded,
     ListView,
+    Row,
+    SizedBox,
+    Text,
+    Window,
 )
 from tiny_gui.ui.enums import ContainerAlignment
 

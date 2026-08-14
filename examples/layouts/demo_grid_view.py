@@ -12,19 +12,18 @@ GridView 网格布局完整演示
 6. 实际应用 - 卡片网格
 """
 
+from tiny_gui.core import Color
 from tiny_gui.ui import (
-    Window,
     Column,
-    Row,
-    Text,
-    SizedBox,
     Container,
     GridView,
     LayoutBuilder,
-    Divider,
     ListView,
+    Row,
+    SizedBox,
+    Text,
+    Window,
 )
-from tiny_gui.core import Color
 
 
 def _make_card(title, desc, color):

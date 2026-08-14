@@ -11,11 +11,10 @@ Part 3 — 窗口演示
   完整的计数器窗口示例
 """
 
-from tiny_gui import create_signal, create_computed
+from tiny_gui import create_computed, create_signal
 from tiny_gui.core.binding import bind
+from tiny_gui.ui import Button, Column, Window
 from tiny_gui.ui.display.text import Text
-from tiny_gui.ui import Window, Column, Button
-
 
 # ═══════════════════════════════════════════════════════════
 #  Part 1: bind() 显式绑定 API
@@ -120,7 +119,7 @@ def demo_5_multi_bind():
     b, set_b = create_signal(18)
 
     comp = Text(text="", font_size=10)
-    cleanup = bind(comp, text=a, font_size=b)
+    bind(comp, text=a, font_size=b)
 
     print(f"初始: text='{comp.text}' font_size={comp.font_size}")
 
@@ -193,7 +192,7 @@ def demo_8_auto_subscription_multiple():
     set_name("李四")
     set_age(30)
 
-    print(f"\n更新后:")
+    print("\n更新后:")
     print(f"标题: {title_text.text}")
     print(f"姓名: {name_text.text}")
     print(f"年龄: {age_text.text}")
@@ -237,7 +236,7 @@ def demo_10_auto_subscription_mixed():
 
     set_dynamic("响应式文本已更新")
 
-    print(f"\n更新后:")
+    print("\n更新后:")
     print(f"响应式文本: {text1.text}")
     print(f"静态文本: {text2.text} (保持不变)")
     print()

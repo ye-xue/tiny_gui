@@ -15,11 +15,10 @@
   python demo_system_tray.py --minimized  # 启动后最小化到托盘
 """
 
-import struct
 import sys
-from tiny_gui import Window, Column, Row, Text, Button, create_signal
-from tiny_gui.platform.system import TrayMenuItem, NotificationIcon
 
+from tiny_gui import Button, Column, Row, Text, Window, create_signal
+from tiny_gui.platform.system import NotificationIcon, TrayMenuItem
 
 # ---- 状态信号 ----
 autostart_text, set_autostart_text = create_signal("开机自启: 检查中...")

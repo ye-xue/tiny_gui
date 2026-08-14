@@ -10,21 +10,22 @@ Svg 组件功能演示 - 经典 Ghostscript Tiger SVG
 """
 
 import os
+
+from tiny_gui import create_signal
 from tiny_gui.core import Color
 from tiny_gui.ui import (
-    Window,
+    Actions,
     Column,
-    Row,
-    Text,
-    Svg,
-    SizedBox,
     Icon,
     ListView,
+    Row,
     Shortcut,
     Shortcuts,
-    Actions,
+    SizedBox,
+    Svg,
+    Text,
+    Window,
 )
-from tiny_gui import create_signal
 
 
 def _svg(d, **attrs):

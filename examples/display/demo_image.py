@@ -6,9 +6,10 @@ Image 图片组件完整功能演示
 """
 
 import struct
-from tiny_gui.ui import Window, Column, Row, Text, Image, SizedBox, Divider, ListView, Container
-from tiny_gui.ui.enums import ImageFit
+
 from tiny_gui.core import Color
+from tiny_gui.ui import Column, Container, Image, ListView, Row, SizedBox, Text, Window
+from tiny_gui.ui.enums import ImageFit
 
 
 def create_demo_window():

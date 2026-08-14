@@ -13,24 +13,24 @@ Part 2 — 新隐式动画组件
   - AnimatedRotation：旋转动画
 """
 
-from tiny_gui import Window, Column, Row, Text, Button, SizedBox
-from tiny_gui.ui.core import BoxConstraints
+from tiny_gui import Button, Column, SizedBox, Text, Window
+from tiny_gui.core import Color, Font, Rect
 from tiny_gui.core.animation import (
     AnimationController,
+    ColorTween,
     CurvedAnimation,
     Curves,
-    Tween,
-    ColorTween,
-    TweenSequence,
     FlippedTweenSequence,
+    Tween,
+    TweenSequence,
 )
+from tiny_gui.ui.core import BoxConstraints
 from tiny_gui.ui.display.implicit_animations import (
     AnimatedAlign,
+    AnimatedContainer,
     AnimatedPadding,
     AnimatedRotation,
-    AnimatedContainer,
 )
-from tiny_gui.core import Rect, Color, Font
 
 
 def _hex_color(hex_str) -> Color:

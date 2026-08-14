@@ -5,7 +5,7 @@ Dialog 对话框组件完整功能演示
 展示多种类型、自定义内容、确认/取消等效果
 """
 
-from tiny_gui.ui import Window, Column, Row, Text, Dialog, Button, SizedBox, Divider, ListView
+from tiny_gui.ui import Button, Column, Dialog, ListView, Row, SizedBox, Text, Window
 from tiny_gui.ui.enums import DialogType
 
 

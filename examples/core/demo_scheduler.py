@@ -17,7 +17,7 @@ Part 3 — Post-frame 回调
   帧结束后获取组件尺寸等一次性任务
 """
 
-from tiny_gui.core.scheduler import SchedulerBinding, SchedulerPhase
+from tiny_gui.core.scheduler import SchedulerBinding
 
 
 def main():

@@ -20,23 +20,23 @@ Part 3 — Compositing 合成层动画
   - ClipRect：水平揭示 0% → 100%
 """
 
-from tiny_gui import Window, Column, Row, Text, Button, SizedBox, ListView
-from tiny_gui.ui.core import BoxConstraints
+from tiny_gui import Button, Column, ListView, SizedBox, Text, Window
+from tiny_gui.core import Color, Font, Rect
 from tiny_gui.core.animation import (
     AnimationController,
     CurvedAnimation,
     Curves,
     Tween,
 )
+from tiny_gui.ui.core import BoxConstraints
 from tiny_gui.ui.display.implicit_animations import (
+    AnimatedContainer,
     AnimatedOpacity,
     AnimatedPositioned,
     AnimatedScale,
-    AnimatedContainer,
 )
 from tiny_gui.ui.display.transition import FadeTransition, ScaleTransition, SlideTransition
-from tiny_gui.ui.effects import Opacity, Transform, ClipRect
-from tiny_gui.core import Rect, Color, Font
+from tiny_gui.ui.effects import ClipRect, Opacity, Transform
 
 
 def _hex_color(hex_str: str) -> Color:

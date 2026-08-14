@@ -5,9 +5,9 @@ Divider 分割线组件完整功能演示
 展示水平分割线、垂直分割线、带文字分割线等效果
 """
 
-from tiny_gui.ui import Window, Column, Row, Text, Divider, Button, SizedBox, ListView
-from tiny_gui.ui.enums import DividerDirection
 from tiny_gui.core import Color
+from tiny_gui.ui import Column, Divider, ListView, Row, SizedBox, Text, Window
+from tiny_gui.ui.enums import DividerDirection
 
 
 def create_demo_window():

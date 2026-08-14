@@ -5,8 +5,8 @@ Padding 内边距容器组件完整功能演示
 展示统一内边距、分别设置四边、嵌套使用等效果
 """
 
-from tiny_gui.ui import Window, Column, Row, Text, Padding, Container, Button, SizedBox, Divider, ListView
 from tiny_gui.core import Color
+from tiny_gui.ui import Column, Container, ListView, Padding, Row, SizedBox, Text, Window
 
 
 def create_demo_window():

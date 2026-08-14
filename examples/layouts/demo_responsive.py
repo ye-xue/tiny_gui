@@ -10,23 +10,19 @@
 4. on_window_resize 钩子 - 组件级 resize 通知
 """
 
+from tiny_gui.core import Color, create_signal
 from tiny_gui.ui import (
-    Window,
     Column,
-    Row,
-    Text,
-    Button,
-    SizedBox,
     Container,
     Expanded,
-    Spacer,
-    Divider,
-    ListView,
-    MediaQuery,
-    MediaQueryData,
     LayoutBuilder,
+    ListView,
+    MediaQueryData,
+    Row,
+    SizedBox,
+    Text,
+    Window,
 )
-from tiny_gui.core import create_signal, Color
 
 
 def create_demo_window():

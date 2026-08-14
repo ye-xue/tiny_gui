@@ -5,22 +5,21 @@
 展示 Spinner、SimpleLoading、DotLoading 的独立使用、包裹子组件、不同尺寸等效果
 """
 
+from tiny_gui import create_computed, create_signal
 from tiny_gui.core import Color
 from tiny_gui.ui import (
-    Window,
-    Column,
-    Row,
-    Text,
-    Spinner,
     Button,
-    SizedBox,
-    Divider,
-    ListView,
+    Column,
     Container,
-    SimpleLoading,
     DotLoading,
+    ListView,
+    Row,
+    SimpleLoading,
+    SizedBox,
+    Spinner,
+    Text,
+    Window,
 )
-from tiny_gui import create_signal, create_computed
 
 
 def create_demo_window():

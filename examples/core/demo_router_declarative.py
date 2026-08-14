@@ -14,23 +14,21 @@
 """
 
 from tiny_gui.core import Router, RouteRecord
+from tiny_gui.theme import DesignTokens
 from tiny_gui.ui import (
-    Window,
-    Column,
-    Row,
-    Text,
     Button,
+    Column,
     Container,
-    Expanded,
-    Padding,
     Divider,
-    SizedBox,
-    RouterView,
+    Expanded,
     Menu,
+    RouterView,
+    Row,
+    SizedBox,
+    Text,
+    Window,
 )
 from tiny_gui.ui.enums import MenuMode
-from tiny_gui.theme import DesignTokens
-
 
 # ==================== 页面组件 ====================
 

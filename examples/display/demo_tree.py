@@ -5,7 +5,7 @@ Tree 树形控件组件完整功能演示
 展示基础树、展开折叠、节点选中等效果
 """
 
-from tiny_gui.ui import Window, Column, Row, Text, Tree, TreeNode, SizedBox, Divider, ListView
+from tiny_gui.ui import Column, ListView, SizedBox, Text, Tree, TreeNode, Window
 
 
 def create_demo_window():

@@ -15,9 +15,7 @@
 # 添加src目录到路径
 
 from tiny_gui.core import Router, RouteRecord
-from tiny_gui.ui import Window, Column, Row, Text, Button, Container, Expanded, Padding, Divider, SizedBox, RouterView
-from tiny_gui.theme import DesignTokens
-
+from tiny_gui.ui import Button, Column, Container, Divider, RouterView, Row, SizedBox, Text, Window
 
 # ==================== 页面组件定义 ====================
 
@@ -243,7 +241,7 @@ class UserNestedProfilePage(Column):
                 SizedBox(height=12),
                 Text(text=f"  姓名: User{id}", font_size=14),
                 Text(text=f"  邮箱: user{id}@example.com", font_size=14),
-                Text(text=f"  简介: 这是嵌套路由的子页面", font_size=14),
+                Text(text="  简介: 这是嵌套路由的子页面", font_size=14),
                 SizedBox(height=8),
                 Text(text="(此页面由嵌套 RouterView 渲染，depth=1)", font_size=10),
             ],

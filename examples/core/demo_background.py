@@ -15,25 +15,25 @@
 - UI 更新通过 on_complete 回调在主线程执行
 """
 
-import time
-import random
 import math
-from tiny_gui import create_signal, create_computed, run_in_background, BackgroundTask, TaskPriority
+import random
+import time
+
+from tiny_gui import BackgroundTask, create_computed, create_signal, run_in_background
 from tiny_gui.core import Color
 from tiny_gui.ui import (
-    Window,
-    Column,
-    Row,
-    Text,
     Button,
-    SizedBox,
+    Column,
     Divider,
-    ListView,
-    Container,
-    Spinner,
-    Progress,
-    SimpleLoading,
     DotLoading,
+    ListView,
+    Progress,
+    Row,
+    SimpleLoading,
+    SizedBox,
+    Spinner,
+    Text,
+    Window,
 )
 from tiny_gui.ui.enums import ComponentType
 

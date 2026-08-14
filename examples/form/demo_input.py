@@ -8,8 +8,8 @@ Input 输入框组件完整功能演示
 
 # 添加src目录到路径
 
-from tiny_gui.ui import Window, Column, Row, Text, Input, SizedBox, Divider, ListView, Button
-from tiny_gui.core import create_signal, create_computed
+from tiny_gui.core import create_computed, create_signal
+from tiny_gui.ui import Button, Column, Divider, Input, ListView, Row, SizedBox, Text, Window
 
 
 def create_demo_window():

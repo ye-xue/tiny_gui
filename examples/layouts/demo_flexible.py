@@ -13,18 +13,18 @@ Flexible + Expanded + Spacer 弹性布局示例
 
 from tiny_gui.core import Color
 from tiny_gui.ui import (
-    Window,
-    Column,
-    Row,
-    Text,
     Button,
-    SizedBox,
+    Column,
     Container,
+    Divider,
     Expanded,
     Flexible,
-    Spacer,
-    Divider,
     ListView,
+    Row,
+    SizedBox,
+    Spacer,
+    Text,
+    Window,
 )
 
 

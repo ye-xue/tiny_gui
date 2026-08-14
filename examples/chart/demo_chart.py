@@ -7,24 +7,22 @@ Chart 图表组件完整参数演示
 
 from tiny_gui.core import Color
 from tiny_gui.ui import (
-    Window,
+    CHART_BAR,
+    CHART_BUBBLE,
+    CHART_DOUGHNUT,
+    CHART_LINE,
+    CHART_PIE,
+    CHART_POLAR_AREA,
+    CHART_RADAR,
+    CHART_SCATTER,
+    Chart,
     Column,
-    Row,
-    Text,
-    SizedBox,
     Divider,
     ListView,
-    Container,
-    Chart,
-    ChartType,
-    CHART_LINE,
-    CHART_BAR,
-    CHART_PIE,
-    CHART_DOUGHNUT,
-    CHART_RADAR,
-    CHART_POLAR_AREA,
-    CHART_SCATTER,
-    CHART_BUBBLE,
+    Row,
+    SizedBox,
+    Text,
+    Window,
 )
 
 SECTION = {"font_size": 18, "bold": True}

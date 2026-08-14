@@ -13,10 +13,10 @@ Visible 组件类似 Vue 的 v-show，通过 visible 属性控制子组件的显
   6. Show vs Visible 选择指南
 """
 
+from tiny_gui.core import create_computed, create_signal
+from tiny_gui.ui import Button, Column, ListView, Row, SizedBox, Text, Window
 from tiny_gui.ui.control_flow import Show
 from tiny_gui.ui.effects import Visible
-from tiny_gui.ui import Window, Column, Row, Text, Button, SizedBox, Divider, ListView
-from tiny_gui.core import create_signal, create_computed
 
 
 def create_demo_window():

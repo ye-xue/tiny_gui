@@ -5,8 +5,8 @@ Carousel 轮播图组件完整功能演示
 展示自动播放、指示器、切换箭头等效果
 """
 
-from tiny_gui.ui import Window, Column, Row, Text, Carousel, Container, SizedBox, Divider, ListView
 from tiny_gui.core import Color
+from tiny_gui.ui import Carousel, Column, Container, ListView, SizedBox, Text, Window
 
 
 def create_demo_window():

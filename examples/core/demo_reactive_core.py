@@ -9,13 +9,12 @@ Part 2 — 响应式标识工具
 """
 
 from tiny_gui.core import (
-    create_signal,
     create_computed,
     create_effect,
-    is_reactive,
+    create_signal,
     get_reactive_type,
+    is_reactive,
 )
-
 
 # ═══════════════════════════════════════════════════════════
 #  Part 1: SolidJS 风格响应式基础
@@ -55,7 +54,7 @@ def example_2_computed():
     print(f"message: {message()}")
 
     set_count(10)
-    print(f"\n修改后:")
+    print("\n修改后:")
     print(f"count: {count()}")
     print(f"double: {double()}")
     print(f"message: {message()}")
@@ -105,7 +104,7 @@ def example_4_chained_computed():
     print(f"message: {message()}")
 
     set_count(3)
-    print(f"\n修改后:")
+    print("\n修改后:")
     print(f"count: {count()}")
     print(f"double: {double()}")
     print(f"quadruple: {quadruple()}")

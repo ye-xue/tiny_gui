@@ -5,7 +5,7 @@ Alert 警告横幅组件完整功能演示
 展示成功/警告/危险/信息四种类型、标题描述、可关闭等效果
 """
 
-from tiny_gui.ui import Window, Column, Row, Text, Alert, SizedBox, Divider, ListView
+from tiny_gui.ui import Alert, Column, ListView, SizedBox, Text, Window
 from tiny_gui.ui.enums import ComponentType
 
 

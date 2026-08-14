@@ -6,7 +6,7 @@ Ant Design Outlined 图标库完整展示
 """
 
 from tiny_gui.core import Color
-from tiny_gui.ui import Window, Column, Text, SizedBox, ListView, Wrap
+from tiny_gui.ui import Column, ListView, SizedBox, Text, Window, Wrap
 from tiny_gui.ui.display import icons as _icons
 
 DIRECTIONAL = [

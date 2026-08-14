@@ -13,24 +13,23 @@ Shortcut / Shortcuts / Actions 快捷键系统完整演示
 Shortcuts 沿组件树向上查找 Actions 执行回调
 """
 
+from tiny_gui.core import Color, create_signal
 from tiny_gui.ui import (
-    Window,
-    Column,
-    Row,
-    Text,
-    SizedBox,
-    Container,
+    Actions,
     Button,
+    Column,
+    Console,
+    Container,
     Divider,
     ListView,
-    Console,
+    Row,
     Shortcut,
     Shortcuts,
-    Actions,
+    SizedBox,
+    Text,
+    Window,
 )
 from tiny_gui.ui.enums import ComponentType, ScrollbarMode
-from tiny_gui.core import Color, create_signal
-
 
 _console = None
 _window = None

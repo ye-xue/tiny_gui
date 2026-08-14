@@ -8,8 +8,8 @@ Button 组件完整功能演示
 
 # 添加src目录到路径
 
-from tiny_gui.ui import Window, Column, Row, Text, Button, SizedBox, Divider, ListView
 from tiny_gui.theme import DesignTokens
+from tiny_gui.ui import Button, Column, ListView, Row, SizedBox, Text, Window
 
 
 def create_demo_window():

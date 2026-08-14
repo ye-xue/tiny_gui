@@ -5,8 +5,8 @@ Spacer 弹性间距组件完整功能演示
 展示在 Row/Column 中占据弹性空间、flex 比例等效果
 """
 
-from tiny_gui.ui import Window, Column, Row, Text, Spacer, Container, Button, SizedBox, Divider, ListView
 from tiny_gui.core import Color
+from tiny_gui.ui import Column, Container, ListView, Row, SizedBox, Spacer, Text, Window
 
 
 def create_demo_window():
