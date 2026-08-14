@@ -261,7 +261,7 @@ class Owner:
         pass
 
 
-class SignalNode:
+class SignalNode(Generic[T]):
     """
     信号节点 - SolidJS 风格的信号内部实现
 
@@ -340,7 +340,8 @@ class SignalNode:
             if not has_computed:
                 # 快速路径
                 for effect in all_owners:
-                    _safe_execute(effect)
+                    if isinstance(effect, EffectNode):
+                        _safe_execute(effect)
             else:
                 # 慢速路径：有 ComputedNode 中间层，需要递归收集
                 # 第一阶段：标记所有 ComputedNode 为脏（递归传播）
@@ -564,7 +565,7 @@ class EffectNode(Owner):
         cleanup()  # 停止监听
     """
 
-    def __init__(self, fn: Callable[[], None]):
+    def __init__(self, fn: Callable[[], Optional[Callable[[], None]]]):
         super().__init__()
         self._fn = fn
         self._cleanup_fn: Optional[Callable[[], None]] = None
@@ -777,7 +778,7 @@ class ReactiveList(Generic[T]):
     _reactive_type = "signal"
 
     def __init__(self, initial: Optional[Iterable[T]] = None):
-        self._node: SignalNode = SignalNode(list(initial) if initial is not None else [])
+        self._node: SignalNode[List[T]] = SignalNode(list(initial) if initial is not None else [])
         self._change_listeners: List[Callable[["ReactiveList"], None]] = []
 
     # ── 响应式读取 ──

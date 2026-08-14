@@ -10,7 +10,7 @@
 import heapq
 from enum import IntEnum
 from threading import Lock
-from typing import Callable, Optional
+from typing import Callable, Dict, Optional
 
 from .logger import logger
 
@@ -57,8 +57,10 @@ class PriorityTask:
             return self.priority < other.priority
         return self.sequence < other.sequence
 
-    def __eq__(self, other: "PriorityTask") -> bool:
+    def __eq__(self, other: object) -> bool:
         """相等运算符"""
+        if not isinstance(other, PriorityTask):
+            return NotImplemented
         return self.priority == other.priority and self.sequence == other.sequence
 
 
@@ -178,7 +180,7 @@ class EventLoop:
         with self._lock:
             queue_size = len(self._task_queue)
             # 统计各优先级的任务数量
-            priority_counts = {}
+            priority_counts: Dict[str, int] = {}
             for task in self._task_queue:
                 priority_name = TaskPriority(task.priority).name
                 priority_counts[priority_name] = priority_counts.get(priority_name, 0) + 1

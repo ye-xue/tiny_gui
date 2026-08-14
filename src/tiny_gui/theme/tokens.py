@@ -11,6 +11,8 @@
 - 组件 color 参数同时接受 Color / str / tuple，内部按需归一化
 """
 
+from typing import Optional
+
 from ..core import Color
 
 # ==================== 颜色系统 (Color System) ====================
@@ -581,7 +583,7 @@ class ColorAccessor:
         """评分星色（固定值，Element Plus 标准）"""
         return ColorTokens.RATE_COLOR
 
-    def get_lighter_color(self, color, factor: float = None) -> Color:
+    def get_lighter_color(self, color, factor: Optional[float] = None) -> Color:
         """获取颜色的变亮版本（用于悬停状态等），委托 Color.lighten。
 
         Args:
@@ -595,7 +597,7 @@ class ColorAccessor:
             factor = self.HOVER_LIGHTEN_FACTOR
         return Color.from_hex(color).lighten(factor)
 
-    def get_darker_color(self, color, factor: float = None) -> Color:
+    def get_darker_color(self, color, factor: Optional[float] = None) -> Color:
         """获取颜色的变暗版本（用于按下状态等），委托 Color.darken。
 
         Args:

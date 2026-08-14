@@ -194,13 +194,14 @@ class ThemeManager:
         Returns:
             颜色值（Color 实例）
         """
+        assert self.current_theme is not None, "No theme is currently set"
         return self.current_theme.get_color(color_name)
 
     def create_custom_theme(
         self,
         name: str,
         base_theme: str = "light",
-        overrides: Dict[str, Union[str, Color, tuple, list]] = None,
+        overrides: Optional[Dict[str, Union[str, Color, tuple, list]]] = None,
     ) -> Theme:
         """
         创建自定义主题
@@ -246,6 +247,8 @@ class ThemeManager:
 
     def toggle_dark_mode(self):
         """切换深色/浅色模式"""
+        if self.current_theme is None:
+            raise RuntimeError("No theme is currently set")
         if self.current_theme.is_dark:
             self.set_theme("light")
         else:
@@ -253,6 +256,8 @@ class ThemeManager:
 
     def is_dark_mode(self) -> bool:
         """检查是否为深色模式"""
+        if self.current_theme is None:
+            raise RuntimeError("No theme is currently set")
         return self.current_theme.is_dark
 
     def list_themes(self) -> list:

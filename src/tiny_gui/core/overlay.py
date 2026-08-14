@@ -11,7 +11,7 @@ Overlay 栈 - Flutter 风格的浮层管理系统
 - OverlayStack ≈ Flutter 的 Overlay（管理 OverlayEntry 列表）
 """
 
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 
 class OverlayEntry:
@@ -44,8 +44,8 @@ class OverlayEntry:
     def __init__(
         self,
         component,
-        opaque: bool = None,
-        layer_name: str = None,
+        opaque: Optional[bool] = None,
+        layer_name: Optional[str] = None,
     ):
         """
         Args:
@@ -120,7 +120,7 @@ class OverlayStack:
         """当前结构版本号（任何插入/移除/重排都会让它变化）"""
         return self._version
 
-    def insert(self, entry: OverlayEntry, index: int = None):
+    def insert(self, entry: OverlayEntry, index: Optional[int] = None):
         """
         插入浮层条目到栈中
 
@@ -200,7 +200,7 @@ class OverlayStack:
         """
         return [entry.component for entry in self._entries]
 
-    def hit_test(self, x: float, y: float, component_hit_test_fn) -> Optional:
+    def hit_test(self, x: float, y: float, component_hit_test_fn) -> Optional[Any]:
         """
         从顶层到底层进行事件命中测试，遇到 opaque entry 停止穿透
 
@@ -228,7 +228,7 @@ class OverlayStack:
 
         return None
 
-    def find_component_at(self, x: float, y: float, component_find_fn) -> Optional:
+    def find_component_at(self, x: float, y: float, component_find_fn) -> Optional[Any]:
         """
         从顶层到底层查找包含坐标的组件，遇到 opaque entry 停止穿透
 
@@ -308,9 +308,9 @@ class OverlayStack:
         self,
         component,
         *,
-        layer_name: str = None,
-        opaque: bool = None,
-        index: int = None,
+        layer_name: Optional[str] = None,
+        opaque: Optional[bool] = None,
+        index: Optional[int] = None,
     ):
         """
         将组件推入浮层栈（便捷方法）

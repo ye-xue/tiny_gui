@@ -29,7 +29,7 @@
 """
 
 import time
-from typing import Callable, List
+from typing import Any, Callable, List
 
 from .logger import logger
 
@@ -579,7 +579,7 @@ class Animation:
         print(animated_x.value)  # 自动插值后的值
     """
 
-    def __init__(self, tween: Tween, parent):
+    def __init__(self, tween: Any, parent: Any):
         self._tween = tween
         self._parent = parent
         self._listeners: List[Callable[[], None]] = []
@@ -593,7 +593,7 @@ class Animation:
     @property
     def is_completed(self) -> bool:
         if hasattr(self._parent, "is_completed"):
-            return self._parent.is_completed
+            return bool(self._parent.is_completed)
         return False
 
     def add_listener(self, callback: Callable[[], None]):
@@ -647,11 +647,11 @@ class AnimationGroup(Animatable):
     def _mark_owned(self, animatable: Animatable):
         """标记子动画由本组管理，防止被 AnimationManager 单独注册导致双重推进"""
         if hasattr(animatable, "__dict__"):
-            animatable._owning_group = self
+            setattr(animatable, "_owning_group", self)
 
     def _unmark_owned(self, animatable: Animatable):
         if hasattr(animatable, "__dict__") and getattr(animatable, "_owning_group", None) is self:
-            animatable._owning_group = None
+            setattr(animatable, "_owning_group", None)
 
     @property
     def animations(self):

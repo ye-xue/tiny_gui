@@ -9,7 +9,7 @@
 """
 
 import threading
-from typing import Callable, Dict, Optional
+from typing import Callable, Dict, List, Optional
 
 from .logger import logger
 
@@ -202,7 +202,7 @@ class TimerManager:
             # 停止定时器
             timer_manager.kill_timer(timer_id)
         """
-        timer_id_holder = [None]
+        timer_id_holder: List[Optional[int]] = [None]
 
         def wrapper():
             try:

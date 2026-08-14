@@ -9,6 +9,7 @@
 
 import bisect
 from functools import lru_cache
+from typing import List, Tuple
 
 # Emoji 序列中优先使用的字体（跨平台通用）
 EMOJI_CAPABLE_FONTS = frozenset(
@@ -63,7 +64,7 @@ def is_emoji_base(cp: int) -> bool:
     )
 
 
-def split_into_clusters(text: str) -> list:
+def split_into_clusters(text: str) -> List[Tuple[str, str]]:
     """将文本拆分为字形簇，保持 emoji 序列的完整性。
 
     返回 (cluster_type, cluster_text) 元组列表，
@@ -157,7 +158,7 @@ def split_into_clusters(text: str) -> list:
 
 
 @lru_cache(maxsize=256)
-def get_cluster_boundaries(text: str) -> tuple:
+def get_cluster_boundaries(text: str) -> Tuple[int, ...]:
     """返回文本的有效光标位置列表（在字形簇边界上）。
 
     用于文本选择：光标只能落在簇边界，不能落在 emoji 序列中间。
@@ -228,7 +229,7 @@ def expand_cluster_widths(text: str, cluster_metrics: list) -> list:
     return widths
 
 
-def snap_to_cluster_boundary(pos: int, boundaries: tuple) -> int:
+def snap_to_cluster_boundary(pos: int, boundaries: Tuple[int, ...]) -> int:
     """将光标位置对齐到最近的簇边界。
 
     Args:
@@ -292,7 +293,7 @@ def find_next_cluster_boundary(text: str, pos: int) -> int:
 
 
 @lru_cache(maxsize=64)
-def find_emoji_font(fallback_chain: tuple, primary_family: str) -> str:
+def find_emoji_font(fallback_chain: Tuple[str, ...], primary_family: str) -> str:
     """从回退链中查找 emoji 优先字体"""
     for fb_family in fallback_chain:
         if fb_family in EMOJI_CAPABLE_FONTS:

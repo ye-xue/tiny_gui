@@ -3,7 +3,7 @@
 """
 
 from collections import defaultdict
-from typing import Dict, Optional
+from typing import Any, DefaultDict, Dict, Optional
 
 from .logger import logger
 
@@ -13,7 +13,7 @@ class PerfStats:
 
     def __init__(self, print_interval: int = 20):
         # 渲染统计
-        self.render_stats = {
+        self.render_stats: Dict[str, Any] = {
             "frame_count": 0,
             "total_time": 0.0,
             "min_time": float("inf"),
@@ -22,7 +22,7 @@ class PerfStats:
         }
 
         # 布局统计
-        self.layout_stats = {
+        self.layout_stats: Dict[str, Any] = {
             "layout_count": 0,
             "total_time": 0.0,
             "min_time": float("inf"),
@@ -31,17 +31,17 @@ class PerfStats:
         }
 
         # 事件处理统计
-        self.event_stats = {
+        self.event_stats: Dict[str, Any] = {
             "event_count": 0,
             "total_time": 0.0,
             "by_type": defaultdict(lambda: {"count": 0, "total_time": 0.0}),
         }
 
         # 动画统计
-        self.animation_stats = {"frame_count": 0, "total_time": 0.0, "active_animations": 0}
+        self.animation_stats: Dict[str, Any] = {"frame_count": 0, "total_time": 0.0, "active_animations": 0}
 
         # 组件渲染统计（按类型）
-        self._component_stats = defaultdict(lambda: {"count": 0, "total": 0.0})
+        self._component_stats: DefaultDict[str, Dict[str, float]] = defaultdict(lambda: {"count": 0, "total": 0.0})
 
         # 帧统计输出控制
         self._print_interval = print_interval

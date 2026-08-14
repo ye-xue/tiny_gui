@@ -84,6 +84,15 @@ class MouseEvent:
 
     __slots__ = ("x", "y", "button", "click_count", "wheel_delta", "wheel_delta_horizontal", "shift", "ctrl")
 
+    x: int
+    y: int
+    button: Literal["left", "right", "middle"]
+    click_count: int
+    wheel_delta: int
+    wheel_delta_horizontal: int
+    shift: bool
+    ctrl: bool
+
     def __init__(
         self,
         x: int,
@@ -143,6 +152,12 @@ class KeyEvent:
     __final__ = True
 
     __slots__ = ("key_code", "char", "ctrl", "shift", "alt")
+
+    key_code: int
+    char: Optional[str]
+    ctrl: bool
+    shift: bool
+    alt: bool
 
     def __init__(
         self, key_code: int, char: Optional[str] = None, ctrl: bool = False, shift: bool = False, alt: bool = False
@@ -268,6 +283,11 @@ class WindowEvent:
 
     __slots__ = ("width", "height", "x", "y")
 
+    width: Optional[int]
+    height: Optional[int]
+    x: Optional[int]
+    y: Optional[int]
+
     def __init__(
         self,
         width: Optional[int] = None,
@@ -292,6 +312,9 @@ class FocusEvent:
 
     __slots__ = ("component", "related_target")
 
+    component: Any
+    related_target: Any
+
     def __init__(self, component: Any = None, related_target: Any = None):
         object.__setattr__(self, "component", component)
         object.__setattr__(self, "related_target", related_target)
@@ -307,6 +330,12 @@ class ScrollEvent:
     """滚动事件数据（不可变）"""
 
     __slots__ = ("scroll_offset", "max_scroll", "viewport_size", "content_size", "direction")
+
+    scroll_offset: float
+    max_scroll: float
+    viewport_size: float
+    content_size: float
+    direction: str
 
     def __init__(
         self,
@@ -337,6 +366,10 @@ class DropFilesEvent:
 
     __slots__ = ("files", "x", "y")
 
+    files: List[str]
+    x: int
+    y: int
+
     def __init__(self, files: Optional[List[str]] = None, x: int = 0, y: int = 0):
         object.__setattr__(self, "files", list(files) if files is not None else [])
         object.__setattr__(self, "x", x)
@@ -358,6 +391,10 @@ class DpiChangedEvent:
     """
 
     __slots__ = ("old_dpi", "new_dpi", "scale")
+
+    old_dpi: int
+    new_dpi: int
+    scale: float
 
     def __init__(self, old_dpi: int, new_dpi: int, scale: float):
         object.__setattr__(self, "old_dpi", old_dpi)
@@ -381,6 +418,9 @@ class MonitorChangedEvent:
 
     __slots__ = ("monitor_handle", "reason")
 
+    monitor_handle: Any
+    reason: str
+
     def __init__(self, monitor_handle: Any = None, reason: str = "window_moved"):
         object.__setattr__(self, "monitor_handle", monitor_handle)
         object.__setattr__(self, "reason", reason)
@@ -403,7 +443,7 @@ class Event(ABC):
         self.type = event_type
         self.source = source
         self.target = target
-        self._current_target = None
+        self._current_target: Any = None
         self._event_phase = Event.AT_TARGET
         self._handled = False
         self._stopped = False
@@ -449,7 +489,7 @@ class Event(ABC):
         if ct is None:
             return self.raw_x
         abs_x, _ = ct.get_absolute_position()
-        return self.raw_x - abs_x
+        return self.raw_x - float(abs_x)
 
     @property
     def local_y(self) -> float:
@@ -458,7 +498,7 @@ class Event(ABC):
         if ct is None:
             return self.raw_y
         _, abs_y = ct.get_absolute_position()
-        return self.raw_y - abs_y
+        return self.raw_y - float(abs_y)
 
     @property
     def event_phase(self) -> int:

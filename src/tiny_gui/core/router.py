@@ -21,10 +21,10 @@ class RouteConfig:
         path: str,
         component: Any,
         name: str = "",
-        meta: Dict[str, Any] = None,
+        meta: Optional[Dict[str, Any]] = None,
         before_enter: Optional[Callable] = None,
         before_leave: Optional[Callable] = None,
-        children: List["RouteConfig"] = None,
+        children: Optional[List["RouteConfig"]] = None,
     ):
         self.path = path  # 路由路径，如 '/home', '/user/:id'
         self.component = component  # 组件类或组件实例
@@ -41,10 +41,10 @@ class RouteRecord:
     def __init__(
         self,
         path: str,
-        params: Dict[str, str] = None,
-        query: Dict[str, str] = None,
+        params: Optional[Dict[str, str]] = None,
+        query: Optional[Dict[str, str]] = None,
         config: Optional[RouteConfig] = None,
-        children: List["RouteRecord"] = None,
+        children: Optional[List["RouteRecord"]] = None,
     ):
         self.path = path  # 实际完整路径
         self.params = params if params is not None else {}  # 路由参数
@@ -77,7 +77,7 @@ class Router:
         router.push('/home')
     """
 
-    def __init__(self, routes: List[Any] = None, initial: str = None, fallback: Any = None):
+    def __init__(self, routes: Optional[List[Any]] = None, initial: Optional[str] = None, fallback: Any = None):
         """
         Args:
             routes: 路由配置列表，每项可以是：
@@ -107,10 +107,10 @@ class Router:
         path: str,
         component: Any,
         name: str = "",
-        meta: Dict[str, Any] = None,
+        meta: Optional[Dict[str, Any]] = None,
         before_enter: Optional[Callable] = None,
         before_leave: Optional[Callable] = None,
-        children: List[Any] = None,
+        children: Optional[List[Any]] = None,
     ):
         """
         添加路由
@@ -277,7 +277,7 @@ class Router:
 
         return True
 
-    def push(self, path: str, query: Dict[str, str] = None):
+    def push(self, path: str, query: Optional[Dict[str, str]] = None) -> bool:
         """
         导航到指定路径
 
@@ -294,7 +294,7 @@ class Router:
         logger.debug("[Router] Navigated to: %s", path)
         return True
 
-    def back(self):
+    def back(self) -> bool:
         """返回上一页"""
         if not self._history:
             logger.debug("[Router] No history to go back")
@@ -308,7 +308,7 @@ class Router:
         logger.debug("[Router] Go back")
         return True
 
-    def replace(self, path: str, query: Dict[str, str] = None):
+    def replace(self, path: str, query: Optional[Dict[str, str]] = None) -> bool:
         """
         替换当前路由（不添加到历史）
 
@@ -362,7 +362,7 @@ class Router:
         """清空历史记录"""
         self._history.clear()
 
-    def push_by_name(self, name: str, params: Dict[str, str] = None, query: Dict[str, str] = None):
+    def push_by_name(self, name: str, params: Optional[Dict[str, str]] = None, query: Optional[Dict[str, str]] = None) -> bool:
         """
         通过路由名称导航
 
@@ -548,7 +548,7 @@ class Router:
         Returns:
             查询参数字典
         """
-        params = {}
+        params: Dict[str, str] = {}
         if not query_string:
             return params
 

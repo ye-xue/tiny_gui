@@ -16,7 +16,7 @@ platform/rendering.py 仍会 re-export 这些类型以保持向后兼容。
 """
 
 from functools import lru_cache
-from typing import Tuple, final
+from typing import Any, List, Tuple, Union, final
 
 # ==================== Color 字符串解析缓存 ====================
 # 缓存颜色字符串 → Color 的映射，避免每帧重复解析相同的主题色。
@@ -114,7 +114,7 @@ class Color:
         return cls(r, g, b, a)
 
     @classmethod
-    def from_hex(cls, hex: str) -> "Color":
+    def from_hex(cls, hex: Union[str, "Color", Tuple[Any, ...], List[Any]]) -> "Color":
         """从字符串解析颜色。
 
         支持 '#RGB'/'#RRGGBB'/'#RRGGBBAA' 十六进制，以及 'rgb()'/'rgba()' CSS 函数。
