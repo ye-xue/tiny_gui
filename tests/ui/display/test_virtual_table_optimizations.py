@@ -10,7 +10,6 @@
 - 动态行高 get_preferred_size
 """
 
-import pytest
 
 from tiny_gui.ui import BoxConstraints
 from tiny_gui.ui.display.virtual_table import TableColumn, VirtualTable

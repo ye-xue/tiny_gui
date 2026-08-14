@@ -1,7 +1,7 @@
 """测试 FocusManager 焦点管理器"""
 
-from tiny_gui.core.focus_manager import FocusManager
 from tiny_gui.core.events import EventType
+from tiny_gui.core.focus_manager import FocusManager
 
 
 class _MockComponent:

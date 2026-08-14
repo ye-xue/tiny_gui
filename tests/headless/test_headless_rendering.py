@@ -17,7 +17,6 @@ import pytest
 from tiny_gui.core import Color, Font, Rect
 from tiny_gui.platform.headless import HeadlessGraphicsContext, HeadlessPath, HeadlessRenderer
 
-
 # ==================== HeadlessGraphicsContext 基础记录 ====================
 
 

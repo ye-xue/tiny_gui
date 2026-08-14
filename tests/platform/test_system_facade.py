@@ -14,6 +14,7 @@ from unittest import mock
 
 import pytest
 
+import tiny_gui.platform as platform_mod
 from tiny_gui.platform import (
     ActivationReason,
     ClipboardData,
@@ -32,7 +33,6 @@ from tiny_gui.platform import (
     get_system,
     shutdown_system,
 )
-import tiny_gui.platform as platform_mod
 
 pytestmark = pytest.mark.skipif(
     sys.platform != "win32",
@@ -323,7 +323,7 @@ class TestWindowsSystemFacadeSubmodules:
         assert isinstance(s.tray, WindowsSystemTray)
 
     def test_exposes_clipboard(self):
-        from tiny_gui.platform.windows.system import WindowsSystem, WindowsClipboard
+        from tiny_gui.platform.windows.system import WindowsClipboard, WindowsSystem
 
         s = WindowsSystem()
         assert isinstance(s.clipboard, IClipboard)
@@ -337,14 +337,14 @@ class TestWindowsSystemFacadeSubmodules:
         assert isinstance(s.dialogs, WindowsSystemDialogs)
 
     def test_exposes_autostart(self):
-        from tiny_gui.platform.windows.system import WindowsSystem, WindowsAutoStart
+        from tiny_gui.platform.windows.system import WindowsAutoStart, WindowsSystem
 
         s = WindowsSystem()
         assert isinstance(s.autostart, IAutostart)
         assert isinstance(s.autostart, WindowsAutoStart)
 
     def test_exposes_hotkeys(self):
-        from tiny_gui.platform.windows.system import WindowsSystem, WindowsHotkeys
+        from tiny_gui.platform.windows.system import WindowsHotkeys, WindowsSystem
 
         s = WindowsSystem()
         assert isinstance(s.hotkeys, IHotkeys)
@@ -388,7 +388,9 @@ class TestValueTypes:
         assert item.checked is False
 
     def test_tray_menu_item_construction(self):
-        cb = lambda: None
+        def cb():
+            return None
+
         item = TrayMenuItem(text="退出", callback=cb, separator=False, enabled=False, checked=True)
         assert item.text == "退出"
         assert item.callback is cb
@@ -412,7 +414,9 @@ class TestValueTypes:
         assert d.files == ["a.txt", "b.txt"]
 
     def test_hotkey_spec_construction(self):
-        cb = lambda: None
+        def cb():
+            return None
+
         hk = HotkeySpec(id=1, modifiers=2, vk=0x78, callback=cb)
         assert hk.id == 1
         assert hk.modifiers == 2

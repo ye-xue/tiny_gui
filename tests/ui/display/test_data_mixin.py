@@ -10,7 +10,6 @@
 此处聚焦拆分后的模块独立性与纯函数逻辑。
 """
 
-import pytest
 
 from tiny_gui.ui.display.virtual_table.data import (
     VirtualTableClipboardMixin,
@@ -30,6 +29,8 @@ from tiny_gui.ui.display.virtual_table.data.filter_mixin import (
 )
 from tiny_gui.ui.display.virtual_table.data.sort_mixin import (
     VirtualTableSortMixin as SortDirect,
+)
+from tiny_gui.ui.display.virtual_table.data.sort_mixin import (
     _sort_key_safe as _sort_key_direct,
 )
 

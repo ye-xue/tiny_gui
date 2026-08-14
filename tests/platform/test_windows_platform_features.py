@@ -114,8 +114,6 @@ def test_clipboard_get_text_internal_does_not_close_clipboard(clipboard):
     通过间接方式验证：在 OpenClipboard 块中调用 _get_text_internal，
     紧接着应仍能成功 GetClipboardData（说明剪贴板仍打开）。
     """
-    import ctypes
-    from ctypes import wintypes, byref
 
     from tiny_gui.platform.windows.system import user32
 
@@ -280,7 +278,6 @@ def test_get_monitors_returns_non_empty_list():
 
 def test_get_monitors_returns_monitor_info_objects():
     from tiny_gui.platform.window import MonitorInfo
-
     from tiny_gui.platform.windows.window_manager import WindowsWindowManager
 
     w = WindowsWindowManager()

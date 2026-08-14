@@ -7,9 +7,7 @@
 - find_component_at 包含 virtual_children
 """
 
-import pytest
 
-from tiny_gui.ui import BoxConstraints, Container, Text
 from tiny_gui.ui.core import Component
 
 

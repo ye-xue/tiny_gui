@@ -8,17 +8,15 @@
 - _resolve_color 已移除（Container 直接存储 Color，不做字符串转换）
 """
 
-import pytest
 
 from tiny_gui.core import Color
 from tiny_gui.theme import DesignTokens
 from tiny_gui.theme.tokens import ColorTokens
-from tiny_gui.ui import BoxConstraints, Container
+from tiny_gui.ui import Container
 from tiny_gui.ui.enums import ComponentType
 from tiny_gui.ui.feedback import Alert
 from tiny_gui.ui.form import Checkbox, Radio, Rate, Slider, Switch
 from tiny_gui.ui.layouts import LinearGradient
-
 
 # ==================== Alert 颜色参数 ====================
 

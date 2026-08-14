@@ -7,7 +7,6 @@
 - start_minimized 标记由 bind_tray 设置
 """
 
-import sys
 from unittest import mock
 
 import pytest
@@ -128,7 +127,10 @@ class TestWindowBindTray:
 
     def test_bind_tray_explicit_double_click_callback(self, reset_system_singleton):
         win = Window(title="MyApp", width=100, height=100)
-        cb = lambda: None
+
+        def cb():
+            return None
+
         with mock.patch("tiny_gui.platform.get_system") as get_sys:
             system_mock = get_sys.return_value
             system_mock.tray = mock.MagicMock()

@@ -3,7 +3,6 @@ Chart 组件完整参数测试
 覆盖全部 23 个构造参数 + datasets 子参数 + 所有 setter + 边界条件
 """
 
-import math
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 

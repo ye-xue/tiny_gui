@@ -22,7 +22,6 @@ from tiny_gui.core.events import EventType
 from tiny_gui.platform.headless import HeadlessRunner
 from tiny_gui.ui import Button, Input, Text, Window
 
-
 # ==================== 测试辅助 ====================
 
 

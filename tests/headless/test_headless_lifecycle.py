@@ -16,7 +16,6 @@ from tiny_gui.platform.headless import HeadlessRenderer, HeadlessRunner, Headles
 from tiny_gui.ui import Component, SizedBox, Text, Window
 from tiny_gui.ui.core import BoxConstraints
 
-
 # ==================== 测试辅助：生命周期追踪组件 ====================
 
 
@@ -48,7 +47,7 @@ class TestLifecycleHooks:
     def test_before_mount_then_on_mount_on_setup(self, headless_runner):
         tracker = LifecycleTracker()
         win = Window(title="T", width=400, height=300, child=tracker)
-        runner = headless_runner(win)
+        headless_runner(win)
         # setup 调用 win.mount()，应触发 before_mount + on_mount
         assert "before_mount" in tracker.events
         assert "on_mount" in tracker.events
@@ -78,7 +77,7 @@ class TestLifecycleHooks:
         """重复 mount 不应重复触发钩子。"""
         tracker = LifecycleTracker()
         win = Window(title="T", width=400, height=300, child=tracker)
-        runner = headless_runner(win)
+        headless_runner(win)
         count_before = len([e for e in tracker.events if e == "on_mount"])
         win.mount()  # 再 mount 一次
         count_after = len([e for e in tracker.events if e == "on_mount"])
@@ -94,7 +93,7 @@ class TestRecursiveLifecycle:
         child = LifecycleTracker()
         parent.add_child(child)
         win = Window(title="T", width=400, height=300, child=parent)
-        runner = headless_runner(win)
+        headless_runner(win)
         # 两者都应已 mount
         assert parent._is_mounted is True
         assert child._is_mounted is True
@@ -272,7 +271,7 @@ class TestContextManagerLifecycle:
     def test_context_manager_setup_teardown_pair(self):
         tracker = LifecycleTracker()
         win = Window(title="T", width=400, height=300, child=tracker)
-        with HeadlessRunner(win) as runner:
+        with HeadlessRunner(win):
             assert tracker._is_mounted is True
             assert "on_mount" in tracker.events
         assert tracker._is_mounted is False
@@ -303,6 +302,6 @@ class TestFixtureLifecycle:
         win = Window(title="T", width=400, height=300, child=Text("hi"))
         tracker = LifecycleTracker()
         win.add_child(tracker)
-        runner = headless_runner(win)
+        headless_runner(win)
         assert tracker._is_mounted is True
         # fixture 退出后由 finalizer teardown——此处仅验证 setup 状态

@@ -16,15 +16,13 @@ from typing import List, Optional
 
 import pytest
 
-from tiny_gui.ui.enums import (
-    TableColumnAlign,
-    TableColumnWidthMode,
-    TableWidthMode,
-)
 from tiny_gui.ui.display.virtual_table import TableColumn, VirtualTable
 from tiny_gui.ui.display.virtual_table.render import (
     VirtualTableCellsMixin,
     VirtualTableRenderMixin,
+)
+from tiny_gui.ui.enums import (
+    TableColumnAlign,
 )
 
 

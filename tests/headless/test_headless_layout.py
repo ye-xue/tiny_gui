@@ -11,7 +11,6 @@
 - ``resize()`` 后重新布局
 """
 
-import pytest
 
 from tiny_gui.ui import (
     BoxConstraints,
@@ -25,7 +24,6 @@ from tiny_gui.ui import (
     Window,
 )
 from tiny_gui.ui.core import Component
-
 
 # ==================== BoxConstraints ====================
 
@@ -76,11 +74,11 @@ class TestBoxConstraints:
 
     def test_loosen(self):
         c = BoxConstraints.tight(50, 60)
-        l = c.loosen()
-        assert l.min_width == 0
-        assert l.min_height == 0
-        assert l.max_width == 50
-        assert l.max_height == 60
+        loose = c.loosen()
+        assert loose.min_width == 0
+        assert loose.min_height == 0
+        assert loose.max_width == 50
+        assert loose.max_height == 60
 
     def test_is_tight_true(self):
         assert BoxConstraints.tight(10, 20).is_tight()

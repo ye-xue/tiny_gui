@@ -2,8 +2,8 @@
 
 from tiny_gui import create_signal
 from tiny_gui.ui import Button, Column, Text
-from tiny_gui.ui.effects import Disabled
 from tiny_gui.ui.core import BoxConstraints
+from tiny_gui.ui.effects import Disabled
 
 
 class TestDisabledBasic:

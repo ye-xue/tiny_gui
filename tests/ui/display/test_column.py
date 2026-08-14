@@ -194,13 +194,19 @@ class TestColumnWidthConstraints:
 
     def test_sortable_callable(self):
         """sortable 可以是可调用对象（自定义排序）"""
-        cmp = lambda a, b: 0
+
+        def cmp(a, b):
+            return 0
+
         col = TableColumn(key="x", title="X", sortable=cmp)
         assert col.sortable is cmp
 
     def test_all_edit_params(self):
         """编辑相关参数"""
-        validator = lambda v, row, idx: True
+
+        def validator(v, row, idx):
+            return True
+
         col = TableColumn(
             key="x",
             title="X",
@@ -215,7 +221,10 @@ class TestColumnWidthConstraints:
     def test_filter_params(self):
         """筛选相关参数"""
         opts = [{"label": "A", "value": "a"}]
-        func = lambda val, filter_val: val == filter_val
+
+        def func(val, filter_val):
+            return val == filter_val
+
         col = TableColumn(
             key="x",
             title="X",

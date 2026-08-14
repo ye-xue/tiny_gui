@@ -9,7 +9,6 @@
 此处聚焦拆分后的模块独立性与无需 GUI 环境的纯逻辑。
 """
 
-import pytest
 
 from tiny_gui.ui.display.virtual_table.interaction import (
     VirtualTableEditMixin,

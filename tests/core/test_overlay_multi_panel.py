@@ -13,7 +13,6 @@ OverlayStack 是推荐的替代方案。
   - 结构变更触发 version 自增,供外部缓存失效检测
 """
 
-import pytest
 
 from tiny_gui.core.overlay import OverlayStack
 

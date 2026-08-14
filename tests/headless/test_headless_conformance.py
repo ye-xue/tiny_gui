@@ -5,7 +5,6 @@
 即以此机制为断言基础，并额外校验 ``issubclass`` 关系，确保类型契约明确。
 """
 
-import pytest
 
 from tiny_gui.platform.headless import (
     HeadlessAutostart,
@@ -31,7 +30,6 @@ from tiny_gui.platform.system import (
     ISystemTray,
 )
 from tiny_gui.platform.window import IWindow
-
 
 # ==================== ABC 子类关系 ====================
 

@@ -14,11 +14,9 @@
 ``method_count()``）以及组件自身状态。
 """
 
-import pytest
 
 from tiny_gui.ui import (
     Button,
-    Center,
     Checkbox,
     Column,
     Container,
@@ -30,7 +28,6 @@ from tiny_gui.ui import (
     Text,
     Window,
 )
-
 
 # ==================== Button ====================
 

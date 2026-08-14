@@ -1,7 +1,7 @@
 """测试 RouterView 组件"""
 
 from tiny_gui import Router
-from tiny_gui.ui import BoxConstraints, Column, Component, Padding, RouterView, SizedBox, Text, Window
+from tiny_gui.ui import BoxConstraints, Column, Component, Padding, RouterView, Text, Window
 
 # ==================== 测试用辅助组件 ====================
 

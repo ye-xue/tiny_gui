@@ -235,7 +235,6 @@ class TestInputTextareaScrollbar:
         text = "\n".join([f"第{i}行内容" for i in range(30)])
         inp = self._make_textarea(text, height=100)
         content_h = 30 * 16
-        visible_h = max(14, 100 - 5 * 2)
         inp._get_content_height = lambda: content_h
         inp.scroll_offset_y = 0
 

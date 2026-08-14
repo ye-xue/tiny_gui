@@ -437,7 +437,6 @@ class TestContainerHiddenChild:
     """Container 子组件隐藏时收缩为无子组件状态"""
 
     def test_hidden_child_same_as_no_child(self):
-        child = _FixedChild(100, 50)
         hidden = _FixedChild(100, 50)
         hidden.visible = False
         c_empty = Container(width=60, height=40)

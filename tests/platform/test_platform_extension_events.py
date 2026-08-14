@@ -27,7 +27,6 @@ from tiny_gui.core.events import (
     WindowInputEvent,
 )
 
-
 # ==================== EventType 枚举值存在性 ====================
 
 

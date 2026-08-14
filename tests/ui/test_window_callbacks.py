@@ -8,9 +8,7 @@
 - WINDOW_DESTROY 调用 _on_destroy 后再调用 on_window_destroy
 """
 
-from typing import List, Optional
-
-import pytest
+from typing import List
 
 from tiny_gui.core.events import (
     DpiChangedEvent,
@@ -24,8 +22,7 @@ from tiny_gui.core.events import (
     WindowEvent,
     WindowInputEvent,
 )
-from tiny_gui.ui import Text, Window
-
+from tiny_gui.ui import Window
 
 # ==================== 测试用具体事件类 ====================
 
