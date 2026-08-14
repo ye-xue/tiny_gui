@@ -3,7 +3,7 @@ Alert 警告横幅组件
 用于页面中展示重要的提示信息（组合式架构）
 """
 
-from typing import Callable, Optional, Tuple, Union
+from typing import Callable, List, Optional, Tuple, Union, cast
 
 from ...core import Color
 from ...theme import DesignTokens
@@ -155,7 +155,7 @@ class Alert(Component):
         closable: bool = False,
         show_icon: bool = True,
         center: bool = False,
-        on_close: Callable = None,
+        on_close: Optional[Callable] = None,
         color: Optional[Color] = None,
         **kwargs,
     ):
@@ -174,7 +174,7 @@ class Alert(Component):
 
         # 例外：type/closable/show_icon 的 setter 均触发 _rebuild()（依赖多字段已初始化）。
         # init 阶段直接赋私有字段，末尾统一调用一次 _rebuild()。
-        self._root = None
+        self._root: Optional[Container] = None
         self._type = self.convert_enum(type, ComponentType)
         self._color = color
         self._on_close = on_close
@@ -199,17 +199,17 @@ class Alert(Component):
         if self._color is not None:
             return self._color
         colors = self._TYPE_COLOR_MAP.get(self._type, self._TYPE_COLOR_MAP[ComponentType.DEFAULT])
-        return colors["title"]
+        return cast(Color, colors["title"])
 
     def _handle_close(self):
         self.visible = False
-        if self._on_close:
+        if self._on_close is not None:
             self._on_close()
 
     def _rebuild(self):
         colors = self._get_colors()
 
-        row_children = []
+        row_children: List[Component] = []
 
         if self._show_icon:
             icon_fn = colors["icon"]
@@ -218,7 +218,7 @@ class Alert(Component):
             row_children.append(icon)
             row_children.append(SizedBox(width=12))
 
-        column_children = []
+        column_children: List[Component] = []
         if self._title:
             title_text = Text(
                 text=self._title,
@@ -275,7 +275,7 @@ class Alert(Component):
         if self._message:
             h += DesignTokens.typography.FONT_SIZE_SM + 4
         h += 12
-        return (400, max(h, 36))
+        return (400, float(max(h, 36)))
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         if not self._root:

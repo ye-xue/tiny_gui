@@ -45,13 +45,13 @@ class Modal(_OverlayComponentBase):
 
     def __init__(
         self,
-        child: Component = None,
+        child: Optional[Component] = None,
         close_on_click: bool = False,
         mask_color: Color = ColorTokens.BLACK,
-        mask_opacity: float = None,
-        on_close: Callable = None,
-        on_open: Callable = None,
-        on_click_mask: Callable = None,
+        mask_opacity: Optional[float] = None,
+        on_close: Optional[Callable] = None,
+        on_open: Optional[Callable] = None,
+        on_click_mask: Optional[Callable] = None,
         **kwargs,
     ):
         """
@@ -86,11 +86,11 @@ class Modal(_OverlayComponentBase):
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
 
     def _on_show(self):
-        if self._on_open:
+        if self._on_open is not None:
             self._on_open()
 
     def _on_hide(self):
-        if self._on_close:
+        if self._on_close is not None:
             self._on_close()
 
     @property
@@ -133,7 +133,7 @@ class Modal(_OverlayComponentBase):
             event.stop_propagation()
             return
 
-        if self._on_click_mask:
+        if self._on_click_mask is not None:
             self._on_click_mask()
         else:
             self.hide()

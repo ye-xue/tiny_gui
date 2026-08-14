@@ -73,10 +73,6 @@ module = ["tiny_gui.ui.display.*"]
 ignore_errors = true
 
 [[tool.mypy.overrides]]
-module = ["tiny_gui.ui.feedback.*"]
-ignore_errors = true
-
-[[tool.mypy.overrides]]
 module = ["tiny_gui.ui.form.*"]
 ignore_errors = true
 

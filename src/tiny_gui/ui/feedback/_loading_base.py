@@ -8,6 +8,8 @@ Spinner / SimpleLoading / DotLoading 都遵循相同的事件拦截约定：
 提取此 mixin 以消除三个组件中逐字重复的 ``find_component_at`` / ``_handle_cursor``。
 """
 
+from typing import Any
+
 from ...core.events import EventType
 from ...platform.window import CursorType
 
@@ -22,23 +24,25 @@ class _LoadingHitTestMixin:
     """
 
     def find_component_at(self, x: float, y: float):
-        if not self.visible or not self.contains_point(x, y):
+        host: Any = self
+        if not host.visible or not host.contains_point(x, y):
             return None
 
-        if self._loading and self._child:
-            return self
+        if host._loading and host._child:
+            return host
 
-        if self._child:
-            child_x = x - self._child.offset_x
-            child_y = y - self._child.offset_y
-            result = self._child.find_component_at(child_x, child_y)
+        if host._child:
+            child_x = x - host._child.offset_x
+            child_y = y - host._child.offset_y
+            result = host._child.find_component_at(child_x, child_y)
             if result:
                 return result
 
-        return self
+        return host
 
     def _handle_cursor(self, event):
+        host: Any = self
         if event.type == EventType.MOUSE_LEAVE:
-            self.set_cursor(CursorType.ARROW)
-        elif self._loading or (not self._child and self._animation_active):
-            self.set_cursor(CursorType.WAIT)
+            host.set_cursor(CursorType.ARROW)
+        elif host._loading or (not host._child and host._animation_active):
+            host.set_cursor(CursorType.WAIT)

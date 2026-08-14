@@ -11,7 +11,7 @@ Console 控制台组件
 - 单行过长时自动换行，支持 \\n 手动换行
 """
 
-from typing import List, Optional, Tuple, Union
+from typing import Any, List, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
@@ -149,7 +149,7 @@ class Console(Component):
         self.max_lines = max_lines
         self.font_size = font_size
         self.selectable = selectable
-        self.scrollbar_mode = scrollbar_mode
+        self.scrollbar_mode = self.convert_enum(scrollbar_mode, ScrollbarMode)
         self.bg_color = bg_color
         self.border_radius = border_radius
 
@@ -157,9 +157,9 @@ class Console(Component):
         self.padding_y = 4
         self.line_spacing = 2
 
-        self.scroll_offset = 0
-        self.max_scroll = 0
-        self._content_height = 0
+        self.scroll_offset: float = 0
+        self.max_scroll: float = 0
+        self._content_height: float = 0
 
         self._auto_scroll = True
         self._user_scrolled = False
@@ -171,7 +171,7 @@ class Console(Component):
         self._layout_lines: List[_WrappedLine] = []
         self._line_flat_offsets: List[int] = []
 
-        self._renderer_cache = None
+        self._renderer_cache: Any = None
 
         self.scrollbar = None
         if self._scrollbar_mode != ScrollbarMode.NEVER:
@@ -212,11 +212,11 @@ class Console(Component):
             self.scrollbar.mode = self._scrollbar_mode
 
     @property
-    def max_lines(self) -> int:
+    def max_lines(self) -> Optional[int]:
         return self._max_lines
 
     @max_lines.setter
-    def max_lines(self, value: int):
+    def max_lines(self, value: Optional[int]):
         self._max_lines = value
 
     @property
@@ -241,26 +241,26 @@ class Console(Component):
         return self._bg_color
 
     @bg_color.setter
-    def bg_color(self, value):
+    def bg_color(self, value: Color):
         self._bg_color = value
         self.request_repaint()
 
     @property
-    def border_radius(self) -> int:
+    def border_radius(self) -> float:
         return self._border_radius
 
     @border_radius.setter
-    def border_radius(self, value: int):
+    def border_radius(self, value: float):
         self._border_radius = value
         self.request_repaint()
 
     def write(
         self,
         text: str = "",
-        type: Union[ComponentType, str] = None,
+        type: Optional[Union[ComponentType, str]] = None,
         color: Optional[Color] = None,
         bold: bool = False,
-        font_size: int = None,
+        font_size: Optional[int] = None,
     ):
         """写入一行文字
 
@@ -289,27 +289,27 @@ class Console(Component):
             self._selection_clear()
         self.request_layout()
 
-    def default(self, text: str = "", bold: bool = False, font_size: int = None):
+    def default(self, text: str = "", bold: bool = False, font_size: Optional[int] = None):
         """快捷写入 DEFAULT 类型文字"""
         self.write(text=text, type=ComponentType.DEFAULT, bold=bold, font_size=font_size)
 
-    def primary(self, text: str = "", bold: bool = False, font_size: int = None):
+    def primary(self, text: str = "", bold: bool = False, font_size: Optional[int] = None):
         """快捷写入 PRIMARY 类型文字"""
         self.write(text=text, type=ComponentType.PRIMARY, bold=bold, font_size=font_size)
 
-    def success(self, text: str = "", bold: bool = False, font_size: int = None):
+    def success(self, text: str = "", bold: bool = False, font_size: Optional[int] = None):
         """快捷写入 SUCCESS 类型文字"""
         self.write(text=text, type=ComponentType.SUCCESS, bold=bold, font_size=font_size)
 
-    def warning(self, text: str = "", bold: bool = False, font_size: int = None):
+    def warning(self, text: str = "", bold: bool = False, font_size: Optional[int] = None):
         """快捷写入 WARNING 类型文字"""
         self.write(text=text, type=ComponentType.WARNING, bold=bold, font_size=font_size)
 
-    def danger(self, text: str = "", bold: bool = False, font_size: int = None):
+    def danger(self, text: str = "", bold: bool = False, font_size: Optional[int] = None):
         """快捷写入 DANGER 类型文字"""
         self.write(text=text, type=ComponentType.DANGER, bold=bold, font_size=font_size)
 
-    def info(self, text: str = "", bold: bool = False, font_size: int = None):
+    def info(self, text: str = "", bold: bool = False, font_size: Optional[int] = None):
         """快捷写入 INFO 类型文字"""
         self.write(text=text, type=ComponentType.INFO, bold=bold, font_size=font_size)
 
@@ -352,8 +352,9 @@ class Console(Component):
         if self._renderer_cache:
             return self._renderer_cache
         window = self.get_root_window()
-        if window and hasattr(window, "renderer"):
-            self._renderer_cache = window.renderer
+        renderer = getattr(window, "renderer", None)
+        if window is not None and renderer is not None:
+            self._renderer_cache = renderer
             return self._renderer_cache
         return None
 
@@ -389,10 +390,10 @@ class Console(Component):
         if self.scrollbar:
             viewport_height = self.height - self.padding_y * 2 if self.height > 0 else 100
             self.scrollbar.update_scroll_state(
-                self.scroll_offset,
-                self.max_scroll,
-                max(1, viewport_height),
-                max(1, self._content_height),
+                int(self.scroll_offset),
+                int(self.max_scroll),
+                max(1, int(viewport_height)),
+                max(1, int(self._content_height)),
             )
 
     def _hit_test_event(self, event) -> bool:
@@ -582,7 +583,7 @@ class Console(Component):
         self._content_height = self._calculate_content_height()
 
         viewport_h = height - self.padding_y * 2
-        self.max_scroll = max(0, self._content_height - viewport_h)
+        self.max_scroll = max(0.0, self._content_height - viewport_h)
 
         if self.max_scroll <= 0:
             self.scroll_offset = 0
@@ -597,10 +598,10 @@ class Console(Component):
 
         if self.scrollbar:
             self.scrollbar.update_scroll_state(
-                self.scroll_offset,
-                self.max_scroll,
-                max(1, viewport_h),
-                max(1, self._content_height),
+                int(self.scroll_offset),
+                int(self.max_scroll),
+                max(1, int(viewport_h)),
+                max(1, int(self._content_height)),
             )
             sb_x = width - scrollbar_width - 2
             sb_y = self.padding_y

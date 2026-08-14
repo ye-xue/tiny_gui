@@ -3,7 +3,7 @@ Drawer 抽屉面板组件
 从屏幕边缘滑出的面板
 """
 
-from typing import Callable, Tuple, Union
+from typing import Callable, Optional, Tuple, Union
 
 from ...core import Font, Rect
 from ...core.events import EventType
@@ -91,12 +91,12 @@ class Drawer(_OverlayComponentBase):
     def __init__(
         self,
         title: str = "",
-        child: Component = None,
+        child: Optional[Component] = None,
         direction: Union[DrawerDirection, str] = DrawerDirection.RIGHT,
         show_mask: bool = True,
         close_on_mask: bool = True,
-        on_close: Callable = None,
-        on_open: Callable = None,
+        on_close: Optional[Callable] = None,
+        on_open: Optional[Callable] = None,
         **kwargs,
     ):
         """
@@ -120,7 +120,7 @@ class Drawer(_OverlayComponentBase):
         # Drawer 默认不可见（覆盖基类 _visible = True）
         self.visible = False
         self.title = title
-        self.direction = direction
+        self.direction = self.convert_enum(direction, DrawerDirection)
         self.show_mask = show_mask
         self.close_on_mask = close_on_mask
 
@@ -131,11 +131,11 @@ class Drawer(_OverlayComponentBase):
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
 
     def _on_show(self):
-        if self._on_open:
+        if self._on_open is not None:
             self._on_open()
 
     def _on_hide(self):
-        if self._on_close:
+        if self._on_close is not None:
             self._on_close()
 
     def _handle_mouse_down(self, event):
@@ -202,8 +202,8 @@ class Drawer(_OverlayComponentBase):
             context.draw_rectangle(mask_rect, fill_color=DesignTokens.colors.black.with_alpha(80))
 
         if self._direction == DrawerDirection.RIGHT:
-            dx = self.width - self._panel_width
-            dy = 0
+            dx: float = self.width - self._panel_width
+            dy: float = 0
             dw = self._panel_width
             dh = self.height
         elif self._direction == DrawerDirection.LEFT:

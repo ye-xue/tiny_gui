@@ -3,7 +3,7 @@ Dialog 对话框组件
 基于 Modal 的模态对话框，支持多种类型和自定义内容
 """
 
-from typing import Callable, Tuple, Union
+from typing import Callable, List, Optional, Tuple, Union
 
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
@@ -65,16 +65,16 @@ class Dialog(_OverlayComponentBase):
         self,
         title: str = "",
         content: str = "",
-        child: Component = None,
+        child: Optional[Component] = None,
         type: Union[DialogType, str] = DialogType.INFO,
-        dialog_type: Union[DialogType, str] = None,
+        dialog_type: Optional[Union[DialogType, str]] = None,
         close_on_click_mask: bool = False,
         close_on_esc: bool = True,
         show_close_button: bool = True,
         width: int = 420,
-        on_confirm: Callable = None,
-        on_cancel: Callable = None,
-        on_close: Callable = None,
+        on_confirm: Optional[Callable] = None,
+        on_cancel: Optional[Callable] = None,
+        on_close: Optional[Callable] = None,
         confirm_text: str = "确定",
         cancel_text: str = "取消",
         **kwargs,
@@ -97,7 +97,7 @@ class Dialog(_OverlayComponentBase):
             cancel_text: 取消按钮文字
         """
         # visible getter/setter 访问 self._modal，必须前置初始化
-        self._modal = None
+        self._modal: Optional[Modal] = None
 
         super().__init__(**kwargs)
 
@@ -138,7 +138,7 @@ class Dialog(_OverlayComponentBase):
         self._type = self.convert_enum(value, DialogType)
         was_visible = self.visible
         self._build_dialog_content()
-        if was_visible:
+        if was_visible and self._modal is not None:
             self._modal.show()
         self.request_layout()
 
@@ -175,7 +175,7 @@ class Dialog(_OverlayComponentBase):
         self._title = value
         was_visible = self.visible
         self._build_dialog_content()
-        if was_visible:
+        if was_visible and self._modal is not None:
             self._modal.show()
         self.request_layout()
 
@@ -188,7 +188,7 @@ class Dialog(_OverlayComponentBase):
         self._content = value
         was_visible = self.visible
         self._build_dialog_content()
-        if was_visible:
+        if was_visible and self._modal is not None:
             self._modal.show()
         self.request_layout()
 
@@ -220,7 +220,7 @@ class Dialog(_OverlayComponentBase):
         self._show_close_button = value
         was_visible = self.visible
         self._build_dialog_content()
-        if was_visible:
+        if was_visible and self._modal is not None:
             self._modal.show()
         self.request_layout()
 
@@ -233,7 +233,7 @@ class Dialog(_OverlayComponentBase):
         self._dialog_width = value
         was_visible = self.visible
         self._build_dialog_content()
-        if was_visible:
+        if was_visible and self._modal is not None:
             self._modal.show()
         self.request_layout()
 
@@ -246,7 +246,7 @@ class Dialog(_OverlayComponentBase):
         self._confirm_text = value
         was_visible = self.visible
         self._build_dialog_content()
-        if was_visible:
+        if was_visible and self._modal is not None:
             self._modal.show()
         self.request_layout()
 
@@ -259,7 +259,7 @@ class Dialog(_OverlayComponentBase):
         self._cancel_text = value
         was_visible = self.visible
         self._build_dialog_content()
-        if was_visible:
+        if was_visible and self._modal is not None:
             self._modal.show()
         self.request_layout()
 
@@ -269,9 +269,9 @@ class Dialog(_OverlayComponentBase):
         from ..layouts import Column, Row, SizedBox
         from ..layouts.container import Container
 
-        children = []
+        children: List[Component] = []
 
-        header_children = []
+        header_children: List[Component] = []
         icon_fn = self._TYPE_ICON_MAP.get(self._type)
         if icon_fn:
             color_type = self._TYPE_COLOR_MAP.get(self._type, "info")
@@ -314,7 +314,7 @@ class Dialog(_OverlayComponentBase):
 
         children.append(SizedBox(height=DesignTokens.spacing.SPACING_4))
 
-        footer_children = []
+        footer_children: List[Component] = []
 
         if self._type == DialogType.CONFIRM or self._on_cancel:
             footer_children.append(
@@ -409,7 +409,7 @@ class Dialog(_OverlayComponentBase):
     def _handle_close(self):
         if self._on_close:
             self._on_close()
-        if self._modal.is_open():
+        if self._modal is not None and self._modal.is_open():
             self.hide()
 
     def _handle_mask_click(self):
@@ -429,10 +429,10 @@ class Dialog(_OverlayComponentBase):
         return [self._modal] if self._modal else []
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        if not self._modal.is_open():
+        if self._modal is None or not self._modal.is_open():
             self.width = 0
             self.height = 0
-            return (0, 0)
+            return (0.0, 0.0)
 
         self.width = constraints.max_width
         self.height = constraints.max_height
@@ -444,17 +444,17 @@ class Dialog(_OverlayComponentBase):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        if not self._modal.is_open():
+        if self._modal is None or not self._modal.is_open():
             return
 
         self._modal.paint(context)
 
     def find_component_at(self, x: float, y: float):
-        if not self._modal.is_open():
+        if self._modal is None or not self._modal.is_open():
             return None
         return self._modal.find_component_at(x, y)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
-        if not self._modal.is_open():
+        if self._modal is None or not self._modal.is_open():
             return False
-        return self._modal.hit_test(window_mouse_x, window_mouse_y)
+        return bool(self._modal.hit_test(window_mouse_x, window_mouse_y))

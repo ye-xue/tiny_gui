@@ -50,8 +50,8 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
         self,
         color: Optional[Color] = None,
         line_width: int = 2,
-        size: int = None,
-        child: Component = None,
+        size: Optional[int] = None,
+        child: Optional[Component] = None,
         loading: bool = False,
         overlay_opacity: float = 0.5,
         key=None,
@@ -67,7 +67,7 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
         """
         super().__init__(key=key)
 
-        self.color = color  # setter 自动处理 None → primary
+        self.color = color if color is not None else DesignTokens.colors.primary  # setter 自动处理 None → primary
         self.line_width = line_width
         self.size = size if size is not None else self.DEFAULT_SIZE  # setter 不处理 None，传参处理
 
@@ -79,7 +79,7 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
 
         self._loading = False
 
-        self._animation_frame = 0
+        self._animation_frame: float = 0
         self._animation_active = False
         self._rotation_speed = 360.0
 
@@ -97,7 +97,7 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
         self.request_repaint()
 
     @property
-    def animation_frame(self) -> int:
+    def animation_frame(self) -> float:
         return self._animation_frame
 
     # ✅ 新增：loading 属性
@@ -169,9 +169,10 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
             return
 
         window = self.get_root_window()
-        if window and hasattr(window, "animation_manager"):
+        animation_manager = getattr(window, "animation_manager", None)
+        if window is not None and animation_manager is not None:
             self._animation_active = True
-            window.animation_manager.register(self)
+            animation_manager.register(self)
 
     def _stop_animation(self):
         """停止动画"""
@@ -180,8 +181,9 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
 
         self._animation_active = False
         window = self.get_root_window()
-        if window and hasattr(window, "animation_manager"):
-            window.animation_manager.unregister(self)
+        animation_manager = getattr(window, "animation_manager", None)
+        if window is not None and animation_manager is not None:
+            animation_manager.unregister(self)
 
     def is_animation_active(self) -> bool:
         """实现 Animatable 接口"""
@@ -192,12 +194,12 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
             return
         delta_degrees = self._rotation_speed * frame.delta_time
         self._animation_frame = (self._animation_frame - delta_degrees) % 360
-        # 不需要 request_repaint：AnimationManager 帧循环已通过 schedule_repaint 驱动持续重绘
 
-    def get_preferred_size(self) -> Tuple[int, int]:
+    def get_preferred_size(self) -> Tuple[float, float]:
         if self._child:
-            return self._child.get_preferred_size()
-        return (self._size, self._size)
+            child_w, child_h = self._child.get_preferred_size()
+            return (float(child_w), float(child_h))
+        return (float(self._size), float(self._size))
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         if self._child:
@@ -257,11 +259,11 @@ class Loading(Spinner):
 
     def __init__(
         self,
-        child: Component = None,
+        child: Optional[Component] = None,
         loading: bool = True,
         color: Optional[Color] = None,
         line_width: int = 2,
-        size: int = None,
+        size: Optional[int] = None,
         overlay_opacity: float = 0.5,
         key=None,
     ):

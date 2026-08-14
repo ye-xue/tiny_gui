@@ -4,7 +4,7 @@ Popover 气泡卡片组件
 """
 
 import time
-from typing import Callable, Tuple, Union
+from typing import Callable, Optional, Tuple, Union
 
 from ...core import Font, Rect
 from ...core.events import EventType
@@ -89,16 +89,18 @@ class Popover(Component):
             self._popover_visible = value
             self.request_repaint()
 
+    _popover_visible: bool
+
     def __init__(
         self,
         title: str = "",
         content: str = "",
-        child: Component = None,
+        child: Optional[Component] = None,
         position: Union[PopoverPosition, str] = PopoverPosition.BOTTOM,
         trigger: Union[TriggerMode, str] = TriggerMode.CLICK,
         width: float = 200,
-        on_show: Callable = None,
-        on_hide: Callable = None,
+        on_show: Optional[Callable] = None,
+        on_hide: Optional[Callable] = None,
         **kwargs,
     ):
         """
@@ -117,7 +119,7 @@ class Popover(Component):
         # 纯内部状态（无 property）
         self._popover_visible = False
         self._hovered = False
-        self._hover_start_time = 0
+        self._hover_start_time: float = 0
         self._child = child
         self._on_show = on_show
         self._on_hide = on_hide
@@ -125,8 +127,8 @@ class Popover(Component):
         # property 参数走 setter
         self.title = title
         self.content = content
-        self.position = position
-        self.trigger = trigger
+        self.position = self.convert_enum(position, PopoverPosition)
+        self.trigger = self.convert_enum(trigger, TriggerMode)
         self._popover_width = width
 
         if self._child:
@@ -142,7 +144,6 @@ class Popover(Component):
         if self._trigger == TriggerMode.HOVER:
             self._hover_start_time = time.time()
             self._show_popover()
-
     def _handle_mouse_leave(self, event):
         self._hovered = False
         if self._trigger == TriggerMode.HOVER:
@@ -163,7 +164,7 @@ class Popover(Component):
                 if not hasattr(self, "_overlay"):
                     self._overlay = _PopoverOverlay(self)
                 root.overlay_stack.push(self._overlay, layer_name="popover")
-            if self._on_show:
+            if self._on_show is not None:
                 self._on_show()
             self.request_repaint()
 
@@ -173,7 +174,7 @@ class Popover(Component):
             root = self.get_root_window()
             if root and hasattr(self, "_overlay"):
                 root.overlay_stack.pop(self._overlay)
-            if self._on_hide:
+            if self._on_hide is not None:
                 self._on_hide()
             self.request_repaint()
 
@@ -215,8 +216,9 @@ class Popover(Component):
 
     def get_preferred_size(self) -> Tuple[float, float]:
         if self._child:
-            return self._child.get_preferred_size()
-        return (0, 0)
+            child_w, child_h = self._child.get_preferred_size()
+            return (float(child_w), float(child_h))
+        return (0.0, 0.0)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         if self._child:

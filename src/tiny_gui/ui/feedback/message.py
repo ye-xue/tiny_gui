@@ -5,7 +5,7 @@ Message - 消息提示组件
 每个消息可独立设置销毁时间和关闭按钮
 """
 
-from typing import List, Optional, Union
+from typing import List, Optional, Tuple, Union
 
 from ...core.logger import logger
 from ...theme import DesignTokens
@@ -79,7 +79,7 @@ class Message(_OverlayComponentBase):
         self.max_count = max_count
         self.spacing = spacing
         self.closable = closable
-        self.position = position
+        self.position = self.convert_enum(position, MessagePosition)
 
     @property
     def position(self) -> MessagePosition:
@@ -142,12 +142,13 @@ class Message(_OverlayComponentBase):
         self._default_closable = value
         self.request_repaint()
 
-    def show(
+    # Message 重写 show() 为"显示一条消息"（签名与基类不同，属 §13 文档允许的语义重定义）
+    def show(  # type: ignore[override]
         self,
         content: str,
         type: Union[MessageType, str] = MessageType.INFO,
-        duration: int = None,
-        closable: bool = None,
+        duration: Optional[int] = None,
+        closable: Optional[bool] = None,
     ) -> int:
         """
         显示消息
@@ -190,7 +191,7 @@ class Message(_OverlayComponentBase):
 
         return message_id
 
-    def close(self, message_id: int):
+    def close(self, message_id: int):  # type: ignore[override]
         """
         手动关闭指定消息
 
@@ -209,49 +210,30 @@ class Message(_OverlayComponentBase):
                 self.pending_messages.remove(msg)
                 return
 
-    def success(self, content: str, duration: int = None, closable: bool = None) -> int:
+    def success(self, content: str, duration: Optional[int] = None, closable: Optional[bool] = None) -> int:
         """显示成功消息"""
         return self.show(content, type=MessageType.SUCCESS, duration=duration, closable=closable)
 
-    def warning(self, content: str, duration: int = None, closable: bool = None) -> int:
+    def warning(self, content: str, duration: Optional[int] = None, closable: Optional[bool] = None) -> int:
         """显示警告消息"""
         return self.show(content, type=MessageType.WARNING, duration=duration, closable=closable)
 
-    def error(self, content: str, duration: int = None, closable: bool = None) -> int:
+    def error(self, content: str, duration: Optional[int] = None, closable: Optional[bool] = None) -> int:
         """显示错误消息"""
         return self.show(content, type=MessageType.ERROR, duration=duration, closable=closable)
 
-    def info(self, content: str, duration: int = None, closable: bool = None) -> int:
+    def info(self, content: str, duration: Optional[int] = None, closable: Optional[bool] = None) -> int:
         """显示信息消息"""
         return self.show(content, type=MessageType.INFO, duration=duration, closable=closable)
-
-    def _show_next(self):
-        """显示下一条消息"""
-        if not self.messages:
-            self.current_message = None
-            self._cached_message_component = None
-            self._stop_auto_close_timer()
-            self.request_layout()
-            return
-
-        self.current_message = self.messages.pop(0)
-
-        # 创建消息组件并缓存
-        self._create_message_component()
-        self.request_layout()
-
-        # 启动自动关闭定时器
-        self._start_auto_close_timer()
 
     def _start_auto_close_timer(self, msg: dict):
         """为指定消息启动自动关闭定时器"""
         # ✅ 从根窗口获取定时器管理器
         window = self.get_root_window()
-        if not window or not hasattr(window, "timer_manager"):
+        timer_manager = getattr(window, "timer_manager", None)
+        if window is None or timer_manager is None:
             logger.warning("Message: 根窗口中未找到 timer_manager")
             return
-
-        timer_manager = window.timer_manager
 
         # ✅ 使用窗口级别的定时器管理器
         def on_timeout():
@@ -264,8 +246,9 @@ class Message(_OverlayComponentBase):
         """停止指定消息的自动关闭定时器"""
         # ✅ 从根窗口获取定时器管理器
         window = self.get_root_window()
-        if window and hasattr(window, "timer_manager") and msg["timer_id"]:
-            window.timer_manager.kill_timer(msg["timer_id"])
+        timer_manager = getattr(window, "timer_manager", None)
+        if window is not None and timer_manager is not None and msg["timer_id"]:
+            timer_manager.kill_timer(msg["timer_id"])
             msg["timer_id"] = None
 
     def _close_message(self, msg: dict):
@@ -357,18 +340,18 @@ class Message(_OverlayComponentBase):
         """返回所有子组件（包括实际子组件和虚拟子组件）"""
         return self.children + self.virtual_children
 
-    def get_preferred_size(self, constraints: BoxConstraints = None) -> tuple:
+    def get_preferred_size(self, constraints: Optional[BoxConstraints] = None) -> Tuple[float, float]:
         """计算首选尺寸"""
         if not self.active_messages:
-            return (0, 0)
+            return (0.0, 0.0)
 
         children = self.children
         if not children:
-            return (0, 0)
+            return (0.0, 0.0)
 
         # 找到最宽的消息
-        max_width = 0
-        total_height = 0
+        max_width = 0.0
+        total_height = 0.0
 
         for child in children:
             pref_w, pref_h = child.get_preferred_size()
@@ -477,7 +460,7 @@ class Message(_OverlayComponentBase):
             for comp in msg["_parts"].values():
                 comp.paint(context)
 
-    def find_component_at(self, x: int, y: int) -> Optional["Component"]:
+    def find_component_at(self, x: float, y: float) -> Optional["Component"]:
         """
         消息组件的查找组件
 
@@ -523,12 +506,13 @@ class Message(_OverlayComponentBase):
         # 子组件都没匹配，返回None（不返回self，让事件穿透到下层）
         return None
 
-    def hit_test(self, x: float, y: float) -> Optional["Component"]:
+    def hit_test(self, x: float, y: float) -> Optional["Component"]:  # type: ignore[override]
         """
         消息组件的命中测试
 
         Message组件是透明容器，不阻挡任何事件。
-        让子组件自己处理hit_test。
+        让子组件自己处理hit_test。故意返回 None（非 False），
+        与基类的 bool 签名不同——事件系统按真值消费，None 语义更明确。
         """
         return None
 

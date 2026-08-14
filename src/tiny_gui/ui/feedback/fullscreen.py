@@ -43,12 +43,12 @@ class Fullscreen(_OverlayComponentBase):
 
     def __init__(
         self,
-        child: Component = None,
+        child: Optional[Component] = None,
         active=False,
         close_on_esc: bool = True,
         background_color: Optional[Color] = None,
-        on_enter: Callable = None,
-        on_exit: Callable = None,
+        on_enter: Optional[Callable] = None,
+        on_exit: Optional[Callable] = None,
         **kwargs,
     ):
         """
@@ -93,11 +93,11 @@ class Fullscreen(_OverlayComponentBase):
         self._active = bool(value)
         if self._active:
             self._do_enter_fullscreen()
-            if self._on_enter:
+            if self._on_enter is not None:
                 self._on_enter()
         else:
             self._do_exit_fullscreen()
-            if self._on_exit:
+            if self._on_exit is not None:
                 self._on_exit()
         self.request_layout()
 

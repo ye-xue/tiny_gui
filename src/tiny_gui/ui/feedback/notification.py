@@ -11,7 +11,7 @@ Element Plus 设计风格：
 """
 
 import time
-from typing import Callable, List, Tuple, Union
+from typing import Callable, List, Optional, Tuple, Union
 
 from ...core import Font, Rect
 from ...core.animation import Animatable
@@ -34,7 +34,7 @@ class NotificationItem:
         message: str = "",
         type: Union[MessageType, str] = MessageType.INFO,
         duration: float = 0,
-        on_close: Callable = None,
+        on_close: Optional[Callable] = None,
     ):
         self.title = title
         self.message = message
@@ -104,7 +104,7 @@ class Notification(_OverlayComponentBase, Animatable):
         position: Union[NotificationPosition, str] = NotificationPosition.TOP_RIGHT,
         offset: float = 16,
         item_gap: float = 12,
-        max_count: int = None,
+        max_count: Optional[int] = None,
         **kwargs,
     ):
         """
@@ -124,7 +124,7 @@ class Notification(_OverlayComponentBase, Animatable):
         self.offset = offset
         self.item_gap = item_gap
         self.max_count = max_count
-        self.position = position
+        self.position = self.convert_enum(position, NotificationPosition)
 
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
@@ -258,7 +258,7 @@ class Notification(_OverlayComponentBase, Animatable):
 
     def get_preferred_size(self) -> Tuple[float, float]:
         w = self._ITEM_WIDTH
-        total_h = 0
+        total_h = 0.0
         for i, item in enumerate(self._items):
             total_h += self._get_item_height(item)
             if i < len(self._items) - 1:

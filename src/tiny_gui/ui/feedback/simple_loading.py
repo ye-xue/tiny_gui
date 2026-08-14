@@ -39,8 +39,8 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
     def __init__(
         self,
         color: Color = DesignTokens.colors.primary,
-        size: int = None,
-        child: Component = None,
+        size: Optional[int] = None,
+        child: Optional[Component] = None,
         loading: bool = False,
         overlay_opacity: float = 0.5,
         key=None,
@@ -80,7 +80,7 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
         return self._color
 
     @color.setter
-    def color(self, value):
+    def color(self, value: Color):
         self._color = value
         self.request_repaint()
 
@@ -136,22 +136,25 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
         if self._animation_active:
             return
         window = self.get_root_window()
-        if window and hasattr(window, "animation_manager"):
+        animation_manager = getattr(window, "animation_manager", None)
+        if window is not None and animation_manager is not None:
             self._animation_active = True
-            window.animation_manager.register(self)
+            animation_manager.register(self)
 
     def _stop_animation(self):
         if not self._animation_active:
             return
         self._animation_active = False
         window = self.get_root_window()
-        if window and hasattr(window, "animation_manager"):
-            window.animation_manager.unregister(self)
+        animation_manager = getattr(window, "animation_manager", None)
+        if window is not None and animation_manager is not None:
+            animation_manager.unregister(self)
 
-    def get_preferred_size(self) -> Tuple[int, int]:
+    def get_preferred_size(self) -> Tuple[float, float]:
         if self._child:
-            return self._child.get_preferred_size()
-        return (self._size, self._size)
+            child_w, child_h = self._child.get_preferred_size()
+            return (float(child_w), float(child_h))
+        return (float(self._size), float(self._size))
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         if self._child:
@@ -240,8 +243,8 @@ class DotLoading(_LoadingHitTestMixin, Component):
         self,
         color: Color = DesignTokens.colors.primary,
         dot_count: int = 3,
-        size: int = None,
-        child: Component = None,
+        size: Optional[int] = None,
+        child: Optional[Component] = None,
         loading: bool = False,
         overlay_opacity: float = 0.5,
         key=None,
@@ -284,7 +287,7 @@ class DotLoading(_LoadingHitTestMixin, Component):
         return self._color
 
     @color.setter
-    def color(self, value):
+    def color(self, value: Color):
         self._color = value
         self.request_repaint()
 
@@ -350,22 +353,25 @@ class DotLoading(_LoadingHitTestMixin, Component):
         if self._animation_active:
             return
         window = self.get_root_window()
-        if window and hasattr(window, "animation_manager"):
+        animation_manager = getattr(window, "animation_manager", None)
+        if window is not None and animation_manager is not None:
             self._animation_active = True
-            window.animation_manager.register(self)
+            animation_manager.register(self)
 
     def _stop_animation(self):
         if not self._animation_active:
             return
         self._animation_active = False
         window = self.get_root_window()
-        if window and hasattr(window, "animation_manager"):
-            window.animation_manager.unregister(self)
+        animation_manager = getattr(window, "animation_manager", None)
+        if window is not None and animation_manager is not None:
+            animation_manager.unregister(self)
 
-    def get_preferred_size(self) -> Tuple[int, int]:
+    def get_preferred_size(self) -> Tuple[float, float]:
         if self._child:
-            return self._child.get_preferred_size()
-        return (self._size, self.dot_size * 2)
+            child_w, child_h = self._child.get_preferred_size()
+            return (float(child_w), float(child_h))
+        return (float(self._size), float(self.dot_size * 2))
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         if self._child:

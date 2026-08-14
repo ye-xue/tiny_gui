@@ -4,7 +4,7 @@ Tooltip 文字提示组件
 """
 
 import time
-from typing import Optional, Tuple, Union
+from typing import List, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
@@ -65,6 +65,8 @@ class Tooltip(Component):
     # 最小 tooltip 宽度（参考 Element Plus min-width: 10px，加上 padding）
     MIN_WIDTH = 10
 
+    _visible_tooltip: bool
+
     @property
     def content(self) -> str:
         return self._content
@@ -94,13 +96,13 @@ class Tooltip(Component):
     def __init__(
         self,
         content: str = "",
-        child: Component = None,
+        child: Optional[Component] = None,
         position: Union[TooltipPosition, str] = TooltipPosition.TOP,
         delay: float = 0.3,
         color: Optional[Color] = None,
         text_color: Optional[Color] = None,
         font_size: int = DEFAULT_FONT_SIZE,
-        padding: int = None,
+        padding: Optional[int] = None,
         **kwargs,
     ):
         """
@@ -117,7 +119,7 @@ class Tooltip(Component):
         super().__init__(**kwargs)
 
         self.content = content
-        self.position = position
+        self.position = self.convert_enum(position, TooltipPosition)
         self.delay = delay
         self._child = child
         self.bg_color = color
@@ -127,17 +129,17 @@ class Tooltip(Component):
         self.padding = padding if padding is not None else self.DEFAULT_PADDING_H
 
         self._visible_tooltip = False
-        self._hover_start_time = 0
-        self._tooltip_width = 0
-        self._tooltip_height = 0
-        self._tooltip_lines = []
+        self._hover_start_time: float = 0
+        self._tooltip_width: float = 0
+        self._tooltip_height: float = 0
+        self._tooltip_lines: List[str] = []
         # 最大宽度由视口动态决定（_measure_tooltip 时计算），不再硬编码
         self._max_width = float("inf")
-        self._show_timer_id = None
+        self._show_timer_id: Optional[int] = None
 
-        self._overlay = None
-        self._arrow_target_x = None
-        self._arrow_target_y = None
+        self._overlay: Optional[_TooltipOverlay] = None
+        self._arrow_target_x: Optional[float] = None
+        self._arrow_target_y: Optional[float] = None
 
         if self._child:
             self._child.parent = self
@@ -151,7 +153,7 @@ class Tooltip(Component):
         return self._bg_color
 
     @bg_color.setter
-    def bg_color(self, val):
+    def bg_color(self, val: Optional[Color]):
         self._bg_color = val
         self.request_repaint()
 
@@ -160,7 +162,7 @@ class Tooltip(Component):
         return self._text_color
 
     @text_color.setter
-    def text_color(self, val):
+    def text_color(self, val: Optional[Color]):
         self._text_color = val
         self.request_repaint()
 
@@ -218,7 +220,7 @@ class Tooltip(Component):
             return self._text_color
         return DesignTokens.colors.white
 
-    def show(self, x: float = None, y: float = None):
+    def show(self, x: Optional[float] = None, y: Optional[float] = None):
         """手动显示 Tooltip（重复调用时更新位置，不重复注册）
 
         Args:
@@ -269,17 +271,15 @@ class Tooltip(Component):
     def _handle_mouse_enter(self, event):
         self._hover_start_time = time.time()
         self._schedule_show()
-
     def _schedule_show(self):
         if self._visible_tooltip or not self._content:
             return
 
         window = self.get_root_window()
-        if not window or not hasattr(window, "timer_manager"):
-            return
-
-        delay_ms = int(self._delay * 1000)
-        self._show_timer_id = window.timer_manager.set_timer(self._on_show_timer, delay_ms)
+        timer_manager = getattr(window, "timer_manager", None)
+        if window is not None and timer_manager is not None:
+            delay_ms = int(self._delay * 1000)
+            self._show_timer_id = timer_manager.set_timer(self._on_show_timer, delay_ms)
 
     def _on_show_timer(self):
         if self._hover_start_time == 0:
@@ -301,8 +301,9 @@ class Tooltip(Component):
     def _cancel_show_timer(self):
         if self._show_timer_id is not None:
             window = self.get_root_window()
-            if window and hasattr(window, "timer_manager"):
-                window.timer_manager.kill_timer(self._show_timer_id)
+            timer_manager = getattr(window, "timer_manager", None)
+            if window is not None and timer_manager is not None:
+                timer_manager.kill_timer(self._show_timer_id)
             self._show_timer_id = None
 
     def _handle_mouse_leave(self, event):
@@ -362,7 +363,7 @@ class Tooltip(Component):
         """
         padding_h = self._tooltip_padding_h
         padding_v = self._tooltip_padding_v
-        font_size = self._font_size
+        font_size = self._font_size or self.DEFAULT_FONT_SIZE
         # 行高参考 Element Plus：line-height 20px @ font-size 12px ≈ 1.67
         line_height = max(font_size * 1.5, font_size + 6)
 
@@ -547,16 +548,17 @@ class Tooltip(Component):
         context.draw_path(path, fill_color=bg_color)
         path.dispose()
 
-        font = Font(size=self._font_size, weight=400)
+        font = Font(size=self._font_size or self.DEFAULT_FONT_SIZE, weight=400)
         lines = self._tooltip_lines if self._tooltip_lines else [self._content]
         # 行高与 _measure_tooltip 保持一致
-        line_height = max(self._font_size * 1.5, self._font_size + 6)
+        font_size = self._font_size or self.DEFAULT_FONT_SIZE
+        line_height = max(font_size * 1.5, font_size + 6)
         for i, line in enumerate(lines):
             text_rect = Rect(
                 tx + self._tooltip_padding_h,
                 ty + self._tooltip_padding_v + i * line_height,
                 tw - self._tooltip_padding_h * 2,
-                self._font_size,
+                font_size,
             )
             context.draw_text(line, text_rect, font, text_color)
 
