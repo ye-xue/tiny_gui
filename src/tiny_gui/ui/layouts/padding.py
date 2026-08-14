@@ -2,7 +2,7 @@
 Padding 布局组件
 """
 
-from typing import Tuple, Union
+from typing import Optional, Tuple, Union
 
 from ...platform.rendering import IGraphicsContext
 from ..core import BoxConstraints, Component
@@ -18,7 +18,7 @@ class Padding(Component):
         Padding(padding=(10, 20, 10, 20), child=Button(text="按钮"))
     """
 
-    def __init__(self, padding: Union[int, Tuple[int, int, int, int]] = 0, child: Component = None, key=None):
+    def __init__(self, padding: Union[int, Tuple[int, int, int, int]] = 0, child: Optional[Component] = None, key=None):
         """初始化 Padding。
 
         Args:
@@ -28,7 +28,7 @@ class Padding(Component):
         """
         super().__init__(key=key)
 
-        self.padding = padding
+        self.padding = padding  # type: ignore[assignment]
 
         if child:
             self.add_child(child)
@@ -56,13 +56,13 @@ class Padding(Component):
     def padding_vertical(self) -> int:
         return self.padding_top + self.padding_bottom
 
-    def get_preferred_size(self) -> Tuple[int, int]:
+    def get_preferred_size(self) -> Tuple[float, float]:
         if self._children and self._children[0].visible:
             child_w, child_h = self._children[0].get_preferred_size()
             return (child_w + self.padding_horizontal, child_h + self.padding_vertical)
         return (self.padding_horizontal, self.padding_vertical)
 
-    def layout(self, constraints: BoxConstraints) -> Tuple[int, int]:
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         if not self._children or not self._children[0].visible:
             # 子组件隐藏时视为空容器：仅保留自身内边距
             width = max(constraints.min_width, min(self.padding_horizontal, constraints.max_width))

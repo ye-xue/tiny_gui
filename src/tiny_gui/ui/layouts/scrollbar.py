@@ -56,8 +56,8 @@ class Scrollbar(Component):
         super().__init__(key=key)
 
         # property 参数走 setter
-        self.orientation = orientation
-        self.mode = mode
+        self.orientation = self.convert_enum(orientation, ScrollDirection)
+        self.mode = self.convert_enum(mode, ScrollbarMode)
         self.scroll_offset = scroll_offset
         self.max_scroll = max_scroll
         self.viewport_size = viewport_size
@@ -66,10 +66,10 @@ class Scrollbar(Component):
 
         self.thumb_rect = Rect(0, 0, 0, 0)
         self.is_dragging = False
-        self.drag_start_offset = 0
-        self.drag_start_pos = 0
+        self.drag_start_offset: float = 0
+        self.drag_start_pos: float = 0
 
-        self.saved_viewport_size = 0
+        self.saved_viewport_size: float = 0
 
         self.fixed_size = 8
         self.min_thumb_size = 20
@@ -79,7 +79,7 @@ class Scrollbar(Component):
         self._auto_visible = False
         self._last_scroll_time = 0.0
         self._opacity = 1.0
-        self._auto_hide_timer_id = None
+        self._auto_hide_timer_id: Optional[int] = None
 
         from ...core.events import EventType
 
@@ -172,14 +172,16 @@ class Scrollbar(Component):
         if self._auto_hide_timer_id is not None:
             return
         window = self.get_root_window()
-        if window and hasattr(window, "timer_manager"):
-            self._auto_hide_timer_id = window.timer_manager.set_interval(self._on_auto_hide_timer, 50)
+        timer_manager = getattr(window, "timer_manager", None)
+        if window is not None and timer_manager is not None:
+            self._auto_hide_timer_id = timer_manager.set_interval(self._on_auto_hide_timer, 50)
 
     def _stop_auto_hide_timer(self):
         if self._auto_hide_timer_id is not None:
             window = self.get_root_window()
-            if window and hasattr(window, "timer_manager"):
-                window.timer_manager.kill_timer(self._auto_hide_timer_id)
+            timer_manager = getattr(window, "timer_manager", None)
+            if window is not None and timer_manager is not None:
+                timer_manager.kill_timer(self._auto_hide_timer_id)
             self._auto_hide_timer_id = None
 
     def _on_auto_hide_timer(self):
@@ -236,7 +238,7 @@ class Scrollbar(Component):
         if self._orientation == ScrollDirection.VERTICAL:
             track_height = self.saved_viewport_size if self.saved_viewport_size > 0 else self.height
             thumb_height_ratio = self.viewport_size / self.content_size
-            thumb_height = max(self.min_thumb_size, int(track_height * thumb_height_ratio))
+            thumb_height: float = max(self.min_thumb_size, int(track_height * thumb_height_ratio))
             thumb_height = min(thumb_height, track_height)
 
             if self.max_scroll > 0:
@@ -251,7 +253,7 @@ class Scrollbar(Component):
         else:
             track_width = self.saved_viewport_size if self.saved_viewport_size > 0 else self.width
             thumb_width_ratio = self.viewport_size / self.content_size
-            thumb_width = max(self.min_thumb_size, int(track_width * thumb_width_ratio))
+            thumb_width: float = max(self.min_thumb_size, int(track_width * thumb_width_ratio))
             thumb_width = min(thumb_width, track_width)
 
             if self.max_scroll > 0:
@@ -343,12 +345,8 @@ class Scrollbar(Component):
         if self._mode == ScrollbarMode.NEVER:
             return
 
-        mouse_data = event.get_data()
-        if not mouse_data:
-            return
-
         if not self.is_dragging:
-            if not self.hit_test(mouse_data.x, mouse_data.y):
+            if not self.hit_test(event.mouse.x, event.mouse.y):
                 if self.track_hovered:
                     self.track_hovered = False
                     self.request_repaint()
@@ -395,10 +393,6 @@ class Scrollbar(Component):
         if self._mode == ScrollbarMode.NEVER:
             return
 
-        mouse_data = event.get_data()
-        if not mouse_data:
-            return
-
         local_x, local_y = event.local_x, event.local_y
         thumb_hit = self._hit_test_thumb(local_x, local_y)
         track_hit = self._hit_test_track(local_x, local_y)
@@ -412,7 +406,7 @@ class Scrollbar(Component):
                 if available_track > 0 and self.max_scroll > 0:
                     delta = local_y - self.drag_start_pos
                     scroll_ratio = delta / available_track
-                    new_offset = self.drag_start_offset + int(scroll_ratio * self.max_scroll)
+                    new_offset = int(self.drag_start_offset + scroll_ratio * self.max_scroll)
                     new_offset = max(0, min(new_offset, self.max_scroll))
 
                     if new_offset != self.scroll_offset:
@@ -428,7 +422,7 @@ class Scrollbar(Component):
                 if available_track > 0 and self.max_scroll > 0:
                     delta = local_x - self.drag_start_pos
                     scroll_ratio = delta / available_track
-                    new_offset = self.drag_start_offset + int(scroll_ratio * self.max_scroll)
+                    new_offset = int(self.drag_start_offset + scroll_ratio * self.max_scroll)
                     new_offset = max(0, min(new_offset, self.max_scroll))
 
                     if self.on_scroll:
@@ -464,8 +458,6 @@ class Scrollbar(Component):
             return
 
         mouse_data = event.get_data()
-        if not mouse_data:
-            return
 
         if self.max_scroll > 0:
             delta = mouse_data.wheel_delta if hasattr(mouse_data, "wheel_delta") else 0
@@ -486,7 +478,7 @@ class Scrollbar(Component):
                     self.request_repaint()
                 event.stop_propagation()
 
-    def _scroll_to_position(self, x: int, y: int):
+    def _scroll_to_position(self, x: float, y: float):
         if self._orientation == ScrollDirection.VERTICAL:
             track_height = (
                 self.saved_viewport_size if self.saved_viewport_size > 0 else self.height

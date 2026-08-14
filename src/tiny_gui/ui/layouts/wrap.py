@@ -5,7 +5,7 @@ Wrap 自动换行布局组件（Flutter Wrap）
 超出可用空间时自动换行/列。
 """
 
-from typing import List, Tuple, Union
+from typing import List, Optional, Tuple, Union
 
 from ...platform.rendering import IGraphicsContext
 from ..core import BoxConstraints, Component
@@ -32,23 +32,23 @@ class Wrap(Component):
 
     def __init__(
         self,
-        children: List[Component] = None,
+        children: Optional[List[Component]] = None,
         direction: Union[WrapDirection, str] = WrapDirection.HORIZONTAL,
         spacing: int = 0,
         run_spacing: int = 0,
         alignment: Union[WrapAlignment, str] = WrapAlignment.START,
         run_alignment: Union[RunAlignment, str] = RunAlignment.START,
         cross_axis_align: Union[WrapCrossAlignment, str] = WrapCrossAlignment.START,
-        child: Component = None,
+        child: Optional[Component] = None,
         key=None,
     ):
         super().__init__(key=key)
-        self.direction = direction
+        self.direction = self.convert_enum(direction, WrapDirection)
         self.spacing = spacing
         self.run_spacing = run_spacing
-        self.alignment = alignment
-        self.run_alignment = run_alignment
-        self.cross_axis_align = cross_axis_align
+        self.alignment = self.convert_enum(alignment, WrapAlignment)
+        self.run_alignment = self.convert_enum(run_alignment, RunAlignment)
+        self.cross_axis_align = self.convert_enum(cross_axis_align, WrapCrossAlignment)
 
         if children:
             for c in children:
@@ -114,14 +114,14 @@ class Wrap(Component):
     def _is_flexible(child: Component) -> bool:
         return isinstance(child, Flexible)
 
-    def get_preferred_size(self) -> Tuple[int, int]:
+    def get_preferred_size(self) -> Tuple[float, float]:
         children = [c for c in self._children if c.visible]
         if not children:
-            return (0, 0)
+            return (0.0, 0.0)
 
         is_horizontal = self._direction == WrapDirection.HORIZONTAL
-        total_main = 0
-        max_cross = 0
+        total_main = 0.0
+        max_cross = 0.0
         for child in children:
             w, h = child.get_preferred_size()
             main, cross = (w, h) if is_horizontal else (h, w)
@@ -133,7 +133,7 @@ class Wrap(Component):
         else:
             return (max_cross, total_main)
 
-    def layout(self, constraints: BoxConstraints) -> Tuple[int, int]:
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         # 忽略隐藏的子组件：布局与间距只针对可见元素计算
         children = [c for c in self._children if c.visible]
         if not children:
@@ -151,13 +151,13 @@ class Wrap(Component):
     # 水平方向布局（从左到右，超出宽度换行）
     # ============================================================
 
-    def _layout_horizontal(self, constraints: BoxConstraints, children) -> Tuple[int, int]:
+    def _layout_horizontal(self, constraints: BoxConstraints, children) -> Tuple[float, float]:
         available_width = constraints.max_width
         if available_width == INF:
             available_width = 10000
 
         # Phase 1: 测量非 flex 子组件，收集 flex 子组件
-        child_sizes = [None] * len(children)
+        child_sizes: List[Optional[Tuple[float, float]]] = [None] * len(children)
         flex_indices = []
         non_flex_indices = []
 
@@ -218,9 +218,9 @@ class Wrap(Component):
     def _split_rows_horizontal(self, child_sizes, available_width, children):
         """水平方向分行"""
         rows = []
-        current_row_indices = []
-        current_row_width = 0
-        current_row_max_h = 0
+        current_row_indices: List[int] = []
+        current_row_width = 0.0
+        current_row_max_h = 0.0
 
         for i, child in enumerate(children):
             child_w, child_h = child_sizes[i]
@@ -397,7 +397,7 @@ class Wrap(Component):
     # 垂直方向布局（从上到下，超出高度换列）
     # ============================================================
 
-    def _layout_vertical(self, constraints: BoxConstraints, children) -> Tuple[int, int]:
+    def _layout_vertical(self, constraints: BoxConstraints, children) -> Tuple[float, float]:
         available_height = constraints.max_height
         if available_height == INF:
             available_height = 10000
@@ -407,7 +407,7 @@ class Wrap(Component):
             available_width = 10000
 
         # Phase 1: 测量非 flex 子组件
-        child_sizes = [None] * len(children)
+        child_sizes: List[Optional[Tuple[float, float]]] = [None] * len(children)
         flex_indices = []
         non_flex_indices = []
 
@@ -467,9 +467,9 @@ class Wrap(Component):
     def _split_cols_vertical(self, child_sizes, available_height, children):
         """垂直方向分列"""
         cols = []
-        current_col_indices = []
-        current_col_height = 0
-        current_col_max_w = 0
+        current_col_indices: List[int] = []
+        current_col_height = 0.0
+        current_col_max_w = 0.0
 
         for i, child in enumerate(children):
             child_w, child_h = child_sizes[i]

@@ -5,7 +5,7 @@ Flex 布局基类 - Column / Row 的公共逻辑
 Column 和 Row 只需指定方向即可复用全部布局逻辑。
 """
 
-from typing import List, Tuple, Union
+from typing import List, Optional, Tuple, Union
 
 from ...platform.rendering import IGraphicsContext
 from ..core import BoxConstraints, Component
@@ -42,13 +42,13 @@ class _FlexContainer(Component):
 
     def __init__(
         self,
-        children: List[Component] = None,
+        children: Optional[List[Component]] = None,
         main_axis_align: Union[MainAxisAlignment, str] = MainAxisAlignment.START,
-        cross_axis_align: Union[CrossAxisAlignment, str] = None,
-        main_axis_size: Union[MainAxisSize, str] = None,
+        cross_axis_align: Union[CrossAxisAlignment, str, None] = None,
+        main_axis_size: Union[MainAxisSize, str, None] = None,
         spacing: int = 0,
         padding: int = 0,
-        child: Component = None,
+        child: Optional[Component] = None,
         key=None,
     ):
         """初始化 _FlexContainer
@@ -64,9 +64,15 @@ class _FlexContainer(Component):
             key: 组件的可选标识 key
         """
         super().__init__(key=key)
-        self.main_axis_align = main_axis_align
-        self.cross_axis_align = cross_axis_align if cross_axis_align is not None else self._default_cross_axis_align
-        self.main_axis_size = main_axis_size if main_axis_size is not None else self._default_main_axis_size
+        self.main_axis_align = self.convert_enum(main_axis_align, MainAxisAlignment)
+        self.cross_axis_align = (
+            self.convert_enum(cross_axis_align, CrossAxisAlignment)
+            if cross_axis_align is not None
+            else self._default_cross_axis_align
+        )
+        self.main_axis_size = (
+            self.convert_enum(main_axis_size, MainAxisSize) if main_axis_size is not None else self._default_main_axis_size
+        )
         self.spacing = spacing
         self.padding = padding
 
@@ -151,7 +157,7 @@ class _FlexContainer(Component):
 
     # ---- layout ----
 
-    def layout(self, constraints: BoxConstraints) -> Tuple[int, int]:
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         # 忽略隐藏的子组件：布局与间距只针对可见元素计算
         children = [c for c in self._children if c.visible]
         if not children:
@@ -173,7 +179,7 @@ class _FlexContainer(Component):
                 non_flex_indices.append(i)
 
         has_flex = len(flex_children) > 0
-        child_sizes = [None] * len(children)
+        child_sizes: List[Optional[Tuple[float, float]]] = [None] * len(children)
 
         # 交叉轴可用空间（减去 padding）
         available_cross = cross_max - 2 * self.padding
@@ -295,7 +301,9 @@ class _FlexContainer(Component):
                     )
                     w, h = child.layout(child_constraints)
                     child_main, child_cross = self._to_main_cross(w, h)
-                    child_main = _safe_int(child_main, child_sizes[i][0])
+                    prev_size = child_sizes[i]
+                    prev_main = prev_size[0] if prev_size is not None else 0
+                    child_main = _safe_int(child_main, prev_main)
                     child_cross = _safe_int(child_cross, tight_cross)
                     child_sizes[i] = (child_main, child_cross)
 
@@ -316,7 +324,7 @@ class _FlexContainer(Component):
         else:
             actual_main = max(constraints.min_height, min(final_main, constraints.max_height))
 
-        current_main = self.padding
+        current_main: float = self.padding
         available_space = actual_main - 2 * self.padding - total_all_main
         gap = self.spacing  # 默认间距
 
@@ -344,7 +352,10 @@ class _FlexContainer(Component):
 
         cross_align = self._cross_axis_align
         for i, child in enumerate(children):
-            child_main, child_cross = child_sizes[i]
+            child_size = child_sizes[i]
+            if child_size is None:
+                continue
+            child_main, child_cross = child_size
 
             # 交叉轴位置与尺寸（基于实际可用空间，而非 max_child_cross）
             if cross_align == CrossAxisAlignment.CENTER:

@@ -30,14 +30,14 @@ class GridView(Component):
 
     def __init__(
         self,
-        children: List[Component] = None,
+        children: Optional[List[Component]] = None,
         columns: int = 3,
         max_cross_axis_extent: Optional[int] = None,
         spacing: int = 10,
         run_spacing: int = 10,
         main_axis_align: Union[MainAxisAlignment, str] = MainAxisAlignment.START,
         cross_axis_align: Union[CrossAxisAlignment, str] = CrossAxisAlignment.START,
-        child: Component = None,
+        child: Optional[Component] = None,
         key=None,
     ):
         """初始化 GridView
@@ -58,8 +58,8 @@ class GridView(Component):
         self.max_cross_axis_extent = max_cross_axis_extent
         self.spacing = spacing
         self.run_spacing = run_spacing
-        self.main_axis_align = main_axis_align
-        self.cross_axis_align = cross_axis_align
+        self.main_axis_align = self.convert_enum(main_axis_align, MainAxisAlignment)
+        self.cross_axis_align = self.convert_enum(cross_axis_align, CrossAxisAlignment)
 
         if children:
             for c in children:
@@ -139,18 +139,18 @@ class GridView(Component):
             return max(1, cols)
         return self._columns
 
-    def get_preferred_size(self) -> Tuple[int, int]:
+    def get_preferred_size(self) -> Tuple[float, float]:
         # 忽略隐藏的子组件：只对可见元素计算尺寸
         children = [c for c in self._children if c.visible]
         if not children:
-            return (0, 0)
+            return (0.0, 0.0)
 
         cols = self._columns
         n = len(children)
         rows = (n + cols - 1) // cols
 
-        max_cell_w = 0
-        max_cell_h = 0
+        max_cell_w = 0.0
+        max_cell_h = 0.0
         for child in children:
             w, h = child.get_preferred_size()
             max_cell_w = max(max_cell_w, w)
@@ -160,7 +160,7 @@ class GridView(Component):
         total_h = max_cell_h * rows + self.run_spacing * (rows - 1)
         return (total_w, total_h)
 
-    def layout(self, constraints: BoxConstraints) -> Tuple[int, int]:
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         # 忽略隐藏的子组件：隐藏项移出网格流，后续项紧凑重排
         children = [c for c in self._children if c.visible]
         if not children:

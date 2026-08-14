@@ -63,9 +63,9 @@ class Container(Component):
 
     def __init__(
         self,
-        child: Component = None,
-        width: int = None,
-        height: int = None,
+        child: Optional[Component] = None,
+        width: Optional[int] = None,
+        height: Optional[int] = None,
         padding: int = 0,
         margin: int = 0,
         color: Optional[Color] = None,
@@ -73,8 +73,8 @@ class Container(Component):
         border_width: int = 0,
         border_radius: int = 0,
         alignment: Union[ContainerAlignment, str, None] = None,
-        constraints: BoxConstraints = None,
-        gradient: Union[LinearGradient, RadialGradient] = None,
+        constraints: Optional[BoxConstraints] = None,
+        gradient: Optional[Union[LinearGradient, RadialGradient]] = None,
         key=None,
         **kwargs,
     ):
@@ -105,7 +105,7 @@ class Container(Component):
         self.border_color = border_color
         self.border_width = border_width
         self.border_radius = border_radius
-        self.alignment = alignment
+        self.alignment = self.convert_enum(alignment, ContainerAlignment) if alignment is not None else None
         self._extra_constraints = constraints
         self._gradient = gradient
 
@@ -214,7 +214,7 @@ class Container(Component):
             return constraints
         return constraints.enforce(self._extra_constraints)
 
-    def get_preferred_size(self) -> Tuple[int, int]:
+    def get_preferred_size(self) -> Tuple[float, float]:
         if not self._children or not self._children[0].visible:
             width = self.preferred_width or 0
             height = self.preferred_height or 0
@@ -238,7 +238,7 @@ class Container(Component):
 
         return (total_width, total_height)
 
-    def layout(self, constraints: BoxConstraints) -> Tuple[int, int]:
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         # 应用额外约束
         constraints = self._apply_extra_constraints(constraints)
 
@@ -269,12 +269,12 @@ class Container(Component):
         # Flutter: Container 有 alignment 时给子组件 loose 约束（子组件保持自身尺寸，在容器内对齐）
         # 无 alignment 时：固定尺寸维度给 tight 约束（填满），非固定维度给 loose 约束（shrink-wrap）
         if self._alignment is not None:
-            child_min_width = 0
-            child_min_height = 0
+            child_min_width = 0.0
+            child_min_height = 0.0
         else:
-            child_min_width = content_width if (content_width != float("inf") and self.preferred_width is not None) else 0
+            child_min_width = content_width if (content_width != float("inf") and self.preferred_width is not None) else 0.0
             child_min_height = (
-                content_height if (content_height != float("inf") and self.preferred_height is not None) else 0
+                content_height if (content_height != float("inf") and self.preferred_height is not None) else 0.0
             )
 
         child_constraints = BoxConstraints(

@@ -2,7 +2,7 @@
 SizedBox 布局组件
 """
 
-from typing import Tuple
+from typing import Optional, Tuple
 
 from ...platform.rendering import IGraphicsContext
 from ..core import BoxConstraints, Component
@@ -26,7 +26,7 @@ class SizedBox(Component):
         SizedBox(width=10)   # 水平间距
     """
 
-    def __init__(self, width: int = None, height: int = None, child: Component = None, key=None):
+    def __init__(self, width: Optional[int] = None, height: Optional[int] = None, child: Optional[Component] = None, key=None):
         """
         Args:
             width: 固定宽度（None 表示自适应）
@@ -39,7 +39,7 @@ class SizedBox(Component):
         if child:
             self.add_child(child)
 
-    def get_preferred_size(self) -> Tuple[int, int]:
+    def get_preferred_size(self) -> Tuple[float, float]:
         """返回固定尺寸或子组件尺寸"""
         if self._children and self._children[0].visible:
             child_w, child_h = self._children[0].get_preferred_size()
@@ -50,7 +50,7 @@ class SizedBox(Component):
             # 没有子组件（或子组件隐藏）时，使用固定尺寸或默认值
             return (self.preferred_width or 0, self.preferred_height or 0)
 
-    def layout(self, constraints: BoxConstraints) -> Tuple[int, int]:
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         """SizedBox 布局：应用固定尺寸约束"""
         if not self._children or not self._children[0].visible:
             # 子组件隐藏时：保留固定尺寸，未设定维度收缩为 0

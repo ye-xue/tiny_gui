@@ -45,10 +45,10 @@ class Spacer(Expanded):
         super().__init__(flex=flex, key=key)
         self.min_size = min_size
 
-    def get_preferred_size(self) -> Tuple[int, int]:
-        return (0, 0)
+    def get_preferred_size(self) -> Tuple[float, float]:
+        return (0.0, 0.0)
 
-    def layout(self, constraints: BoxConstraints) -> Tuple[int, int]:
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         width = max(0, constraints.min_width if constraints.min_width != float("inf") else 0)
         height = max(0, constraints.min_height if constraints.min_height != float("inf") else 0)
         result = constraints.constrain(width, height)

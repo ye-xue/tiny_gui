@@ -49,15 +49,15 @@ class Alignment:
         return f"Alignment({self.x}, {self.y})"
 
     # 预设常量
-    TOP_LEFT = None
-    TOP_CENTER = None
-    TOP_RIGHT = None
-    CENTER_LEFT = None
-    CENTER = None
-    CENTER_RIGHT = None
-    BOTTOM_LEFT = None
-    BOTTOM_CENTER = None
-    BOTTOM_RIGHT = None
+    TOP_LEFT: "Alignment" = None  # type: ignore[assignment]
+    TOP_CENTER: "Alignment" = None  # type: ignore[assignment]
+    TOP_RIGHT: "Alignment" = None  # type: ignore[assignment]
+    CENTER_LEFT: "Alignment" = None  # type: ignore[assignment]
+    CENTER: "Alignment" = None  # type: ignore[assignment]
+    CENTER_RIGHT: "Alignment" = None  # type: ignore[assignment]
+    BOTTOM_LEFT: "Alignment" = None  # type: ignore[assignment]
+    BOTTOM_CENTER: "Alignment" = None  # type: ignore[assignment]
+    BOTTOM_RIGHT: "Alignment" = None  # type: ignore[assignment]
 
 
 # 初始化预设常量
@@ -99,14 +99,14 @@ class Align(Component):
 
     def __init__(
         self,
-        child: Component = None,
+        child: Optional[Component] = None,
         alignment: Union[Alignment, ContainerAlignment, str] = Alignment.CENTER,
-        width_factor: float = None,
-        height_factor: float = None,
+        width_factor: Optional[float] = None,
+        height_factor: Optional[float] = None,
         key=None,
     ):
         super().__init__(key=key)
-        self.alignment = alignment
+        self.alignment = self._resolve_alignment(alignment)
         self.width_factor = width_factor
         self.height_factor = height_factor
         if child:
@@ -154,18 +154,18 @@ class Align(Component):
         self._height_factor = value
         self.request_layout()
 
-    def get_preferred_size(self) -> Tuple[int, int]:
+    def get_preferred_size(self) -> Tuple[float, float]:
         if not self._children or not self._children[0].visible:
-            return (0, 0)
+            return (0.0, 0.0)
 
         child_w, child_h = self._children[0].get_preferred_size()
 
         w = child_w * self._width_factor if self._width_factor is not None else child_w
         h = child_h * self._height_factor if self._height_factor is not None else child_h
 
-        return (int(w), int(h))
+        return (w, h)
 
-    def layout(self, constraints: BoxConstraints) -> Tuple[int, int]:
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         if not self._children or not self._children[0].visible:
             # 子组件隐藏时收缩为 0 尺寸
             self.width, self.height = constraints.constrain(0, 0)

@@ -8,7 +8,7 @@ Flexible: 子组件可以在分配的空间内保持自身尺寸
 Expanded: 子组件必须填满分配的空间（Flexible + fit='fill'）
 """
 
-from typing import Tuple, Union
+from typing import Optional, Tuple, Union
 
 from ...platform.rendering import IGraphicsContext
 from ..core import BoxConstraints, Component
@@ -22,7 +22,7 @@ class Flexible(Component):
     fit='loose' 时，子组件可以在分配的空间内保持自身尺寸（不强制填满）。
     """
 
-    def __init__(self, child: Component = None, flex: int = 1, fit: Union[FlexFit, str] = FlexFit.LOOSE, key=None):
+    def __init__(self, child: Optional[Component] = None, flex: int = 1, fit: Union[FlexFit, str] = FlexFit.LOOSE, key=None):
         """初始化 Flexible。
 
         Args:
@@ -33,7 +33,7 @@ class Flexible(Component):
         """
         super().__init__(key=key)
         self.flex = flex
-        self.fit = fit
+        self.fit = self.convert_enum(fit, FlexFit)
         if child:
             self.add_child(child)
 
@@ -53,12 +53,13 @@ class Flexible(Component):
     def fit(self, value: Union[FlexFit, str]):
         self._fit = self.convert_enum(value, FlexFit)
 
-    def get_preferred_size(self) -> Tuple[int, int]:
+    def get_preferred_size(self) -> Tuple[float, float]:
         if self._children and self._children[0].visible:
-            return self._children[0].get_preferred_size()
-        return (0, 0)
+            child_w, child_h = self._children[0].get_preferred_size()
+            return (float(child_w), float(child_h))
+        return (0.0, 0.0)
 
-    def layout(self, constraints: BoxConstraints) -> Tuple[int, int]:
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         if not self._children:
             result = constraints.constrain(0, 0)
             return result
@@ -94,7 +95,7 @@ class Expanded(Flexible):
     子组件会被强制拉伸以填满分配的空间。
     """
 
-    def __init__(self, child: Component = None, flex: int = 1, key=None):
+    def __init__(self, child: Optional[Component] = None, flex: int = 1, key=None):
         """初始化 Expanded。
 
         Args:

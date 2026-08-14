@@ -43,8 +43,8 @@ class _VirtualScrollContainer(Component):
         self._scroll_direction = scroll_direction
 
         # property 参数走 setter
-        self.physics = physics
-        self.scrollbar_mode = scrollbar_mode
+        self.physics = self.convert_enum(physics, ScrollPhysics)
+        self.scrollbar_mode = self.convert_enum(scrollbar_mode, ScrollbarMode)
         self.overscan_count = overscan_count
 
         if self._scrollbar_mode != ScrollbarMode.NEVER:
@@ -92,7 +92,9 @@ class _VirtualScrollContainer(Component):
 
     def _handle_mouse_wheel(self, event):
         if hasattr(event, "mouse") and event.mouse:
-            if self._scroll_direction == "vertical" or self._scroll_direction.name == "VERTICAL":
+            if self._scroll_direction == "vertical" or (
+                hasattr(self._scroll_direction, "name") and self._scroll_direction.name == "VERTICAL"
+            ):
                 delta = event.mouse.wheel_delta if hasattr(event.mouse, "wheel_delta") else 0
             else:
                 delta = event.mouse.wheel_delta_horizontal if hasattr(event.mouse, "wheel_delta_horizontal") else 0
@@ -129,11 +131,7 @@ class _VirtualScrollContainer(Component):
         if not isinstance(event, MouseInputEvent):
             return
 
-        mouse_data = event.get_data()
-        if not mouse_data:
-            return
-
-        if self.hit_test(mouse_data.x, mouse_data.y):
+        if self.hit_test(event.mouse.x, event.mouse.y):
             self._handle_mouse_wheel(event)
 
     # ===== 渲染辅助 =====

@@ -17,13 +17,13 @@ class Positioned(Component):
 
     def __init__(
         self,
-        child: Component = None,
-        top: int = None,
-        left: int = None,
-        right: int = None,
-        bottom: int = None,
-        width: int = None,
-        height: int = None,
+        child: Optional[Component] = None,
+        top: Optional[int] = None,
+        left: Optional[int] = None,
+        right: Optional[int] = None,
+        bottom: Optional[int] = None,
+        width: Optional[int] = None,
+        height: Optional[int] = None,
         key=None,
     ):
         """初始化 Positioned
@@ -84,20 +84,21 @@ class Positioned(Component):
         self._bottom = value
         self.request_layout()
 
-    def get_preferred_size(self) -> Tuple[int, int]:
+    def get_preferred_size(self) -> Tuple[float, float]:
         if self._children:
-            return self._children[0].get_preferred_size()
-        return (0, 0)
+            child_w, child_h = self._children[0].get_preferred_size()
+            return (float(child_w), float(child_h))
+        return (0.0, 0.0)
 
-    def layout(self, constraints: BoxConstraints) -> Tuple[int, int]:
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         if not self._children:
             result = constraints.constrain(0, 0)
             return result
 
         child = self._children[0]
 
-        child_width = 0
-        child_height = 0
+        child_width: float = 0
+        child_height: float = 0
 
         if self.preferred_width is not None:
             child_width = self.preferred_width
@@ -135,11 +136,11 @@ class Stack(Component):
 
     def __init__(
         self,
-        children: List[Component] = None,
+        children: Optional[List[Component]] = None,
         alignment: Union[StackAlignment, str] = StackAlignment.TOP_LEFT,
         fit: Union[StackFit, str] = StackFit.LOOSE,
         clip_behavior: bool = False,
-        child: Component = None,
+        child: Optional[Component] = None,
         key=None,
     ):
         """初始化 Stack
@@ -153,8 +154,8 @@ class Stack(Component):
             key: 组件的可选标识 key
         """
         super().__init__(key=key)
-        self.alignment = alignment
-        self.fit = fit
+        self.alignment = self.convert_enum(alignment, StackAlignment)
+        self.fit = self.convert_enum(fit, StackFit)
         self.clip_behavior = clip_behavior
 
         if children:
@@ -187,12 +188,12 @@ class Stack(Component):
     def clip_behavior(self, value):
         self._clip_behavior = value
 
-    def get_preferred_size(self) -> Tuple[int, int]:
+    def get_preferred_size(self) -> Tuple[float, float]:
         if not self._children:
-            return (0, 0)
+            return (0.0, 0.0)
 
-        max_w = 0
-        max_h = 0
+        max_w = 0.0
+        max_h = 0.0
         for child in self._children:
             if isinstance(child, Positioned) or not child.visible:
                 continue
@@ -202,7 +203,7 @@ class Stack(Component):
 
         return (max_w or 100, max_h or 100)
 
-    def layout(self, constraints: BoxConstraints) -> Tuple[int, int]:
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         # 忽略隐藏的子组件：只对可见元素计算尺寸与位置
         if not any(c.visible for c in self._children):
             result = constraints.constrain(0, 0)
@@ -210,6 +211,8 @@ class Stack(Component):
             return result
 
         non_positioned_sizes = []
+        stack_width = 0.0
+        stack_height = 0.0
 
         # 根据 fit 决定非 Positioned 子组件的约束
         # LOOSE: 0..max (默认，子组件可保持自身尺寸)
@@ -237,9 +240,6 @@ class Stack(Component):
         if non_positioned_sizes:
             stack_width = max(w for _, w, _ in non_positioned_sizes)
             stack_height = max(h for _, _, h in non_positioned_sizes)
-        else:
-            stack_width = 0
-            stack_height = 0
 
         if constraints.max_width != float("inf"):
             stack_width = max(stack_width, constraints.max_width)
@@ -278,25 +278,23 @@ class Stack(Component):
 
     def _resolve_alignment(self, child_w: float, child_h: float, stack_w: float, stack_h: float) -> Tuple[float, float]:
         if self._alignment == StackAlignment.TOP_LEFT:
-            ax, ay = 0, 0
+            ax, ay = 0.0, 0.0
         elif self._alignment == StackAlignment.TOP_CENTER:
-            ax, ay = 0.5, 0
+            ax, ay = 0.5, 0.0
         elif self._alignment == StackAlignment.TOP_RIGHT:
-            ax, ay = 1, 0
+            ax, ay = 1.0, 0.0
         elif self._alignment == StackAlignment.CENTER_LEFT:
-            ax, ay = 0, 0.5
+            ax, ay = 0.0, 0.5
         elif self._alignment == StackAlignment.CENTER:
             ax, ay = 0.5, 0.5
         elif self._alignment == StackAlignment.CENTER_RIGHT:
-            ax, ay = 1, 0.5
+            ax, ay = 1.0, 0.5
         elif self._alignment == StackAlignment.BOTTOM_LEFT:
-            ax, ay = 0, 1
+            ax, ay = 0.0, 1.0
         elif self._alignment == StackAlignment.BOTTOM_CENTER:
-            ax, ay = 0.5, 1
+            ax, ay = 0.5, 1.0
         elif self._alignment == StackAlignment.BOTTOM_RIGHT:
-            ax, ay = 1, 1
-        else:
-            ax, ay = 0, 0
+            ax, ay = 1.0, 1.0
         x = int((stack_w - child_w) * ax)
         y = int((stack_h - child_h) * ay)
         return (max(0, x), max(0, y))

@@ -57,7 +57,7 @@ class ScrollController:
     def jump_to(self, offset: float):
         if self._list_view is None:
             return
-        self._list_view.scroll_offset = max(0, min(offset, self._list_view.max_scroll))
+        self._list_view.scroll_offset = max(0.0, min(offset, self._list_view.max_scroll))
         self._list_view.request_layout()
         self._list_view.request_repaint()
         self._notify_listeners()
@@ -104,9 +104,9 @@ class ListView(Component):
         physics: Union[ScrollPhysics, str] = ScrollPhysics.CLAMPING,
         scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
         shrink_wrap: bool = False,
-        controller: ScrollController = None,
-        child: Component = None,
-        children: List[Component] = None,
+        controller: Optional[ScrollController] = None,
+        child: Optional[Component] = None,
+        children: Optional[List[Component]] = None,
         key=None,
     ):
         # scrollbar_mode setter 访问 self.scrollbar，controller setter 访问 self._controller，必须前置初始化
@@ -116,16 +116,16 @@ class ListView(Component):
         super().__init__(key=key)
 
         # 纯内部状态（无 property）
-        self.scroll_offset = 0
-        self.max_scroll = 0
-        self._content_size = 0
+        self.scroll_offset: float = 0
+        self.max_scroll: float = 0
+        self._content_size: float = 0
 
         # property 参数走 setter（controller setter 自动 _attach，无需末尾重复 _attach）
         self.spacing = spacing
         self.padding = padding
-        self.scroll_direction = scroll_direction
-        self.physics = physics
-        self.scrollbar_mode = scrollbar_mode
+        self.scroll_direction = self.convert_enum(scroll_direction, ScrollDirection)
+        self.physics = self.convert_enum(physics, ScrollPhysics)
+        self.scrollbar_mode = self.convert_enum(scrollbar_mode, ScrollbarMode)
         self.shrink_wrap = shrink_wrap
         self.controller = controller
 
@@ -214,15 +214,15 @@ class ListView(Component):
             self._controller._attach(self)
         self.request_layout()
 
-    def get_preferred_size(self) -> Tuple[int, int]:
+    def get_preferred_size(self) -> Tuple[float, float]:
         # 忽略隐藏的子组件：只对可见元素计算尺寸
         children = [c for c in self._children if c.visible]
         if not children:
-            return (0, 0)
+            return (0.0, 0.0)
 
         if self._scroll_direction == ScrollDirection.VERTICAL:
-            max_width = 0
-            total_height = 0
+            max_width = 0.0
+            total_height = 0.0
             for child in children:
                 if child == self.scrollbar:
                     continue
@@ -232,8 +232,8 @@ class ListView(Component):
             total_height += self._padding * 2 - self._spacing
             return (max_width + self._padding * 2, total_height)
         else:
-            max_height = 0
-            total_width = 0
+            max_height = 0.0
+            total_width = 0.0
             for child in children:
                 if child == self.scrollbar:
                     continue
@@ -243,7 +243,7 @@ class ListView(Component):
             total_width += self._padding * 2 - self._spacing
             return (total_width, max_height + self._padding * 2)
 
-    def layout(self, constraints: BoxConstraints) -> Tuple[int, int]:
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         if not self._children:
             result = constraints.constrain(0, 0)
             self.width, self.height = result
@@ -254,9 +254,9 @@ class ListView(Component):
         else:
             return self._layout_horizontal(constraints)
 
-    def _layout_vertical(self, constraints: BoxConstraints) -> Tuple[int, int]:
+    def _layout_vertical(self, constraints: BoxConstraints) -> Tuple[float, float]:
         current_y = self._padding
-        max_child_width = 0
+        max_child_width = 0.0
         visible_count = 0
 
         scrollbar_width = 0
@@ -324,7 +324,7 @@ class ListView(Component):
         self.width, self.height = result
         return result
 
-    def _layout_horizontal(self, constraints: BoxConstraints) -> Tuple[int, int]:
+    def _layout_horizontal(self, constraints: BoxConstraints) -> Tuple[float, float]:
         current_x = self._padding
         max_child_height = 0
         visible_count = 0
@@ -374,7 +374,7 @@ class ListView(Component):
             self.max_scroll = 0
             self.scroll_offset = 0
         else:
-            self.max_scroll = max(0, total_width - viewport_width)
+            self.max_scroll = max(0.0, total_width - viewport_width)
 
         if not self._shrink_wrap and self._physics == ScrollPhysics.CLAMPING:
             self.scroll_offset = max(0, min(self.scroll_offset, self.max_scroll))
@@ -511,9 +511,5 @@ class ListView(Component):
         if not isinstance(event, MouseInputEvent):
             return
 
-        mouse_data = event.get_data()
-        if not mouse_data:
-            return
-
-        if self.hit_test(mouse_data.x, mouse_data.y):
+        if self.hit_test(event.mouse.x, event.mouse.y):
             self._handle_mouse_wheel(event)
