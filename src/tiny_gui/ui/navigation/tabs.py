@@ -18,7 +18,7 @@ class TabItem:
     """选项卡项"""
 
     label: str
-    child: Component = None
+    child: Optional[Component] = None
     disabled: bool = False
 
 
@@ -41,7 +41,7 @@ class _TabTitle(Component):
         self._disabled = disabled
         self._is_active = is_active
         self._font_size = font_size
-        self._tab_width = 0
+        self._tab_width: float = 0
 
         # 注册点击回调
         super().__init__(on_click=self._handle_click, **kwargs)
@@ -75,8 +75,8 @@ class _TabTitle(Component):
         if n == 0:
             return
 
-        tab_height = self._tabs_ref._tab_height
-        indicator_height = self._tabs_ref._indicator_height
+        tab_height = self._tabs_ref._tab_height or Tabs.DEFAULT_TAB_HEIGHT
+        indicator_height = self._tabs_ref._indicator_height or Tabs.DEFAULT_INDICATOR_HEIGHT
         content_height = tab_height - indicator_height
 
         # ✅ DesignTokens.colors.X 已是 Color 实例，直接使用
@@ -121,6 +121,8 @@ class Tabs(Component):
     DEFAULT_TAB_HEIGHT = 40
     DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_BASE
     DEFAULT_INDICATOR_HEIGHT = 3
+
+    _active_index: int
 
     @property
     def active_index(self) -> int:
@@ -187,9 +189,9 @@ class Tabs(Component):
 
     def __init__(
         self,
-        items: List[TabItem] = None,
+        items: Optional[List[TabItem]] = None,
         active_index: int = 0,
-        on_change: Callable[[int], None] = None,
+        on_change: Optional[Callable[[int], None]] = None,
         color: Color = DesignTokens.colors.primary,
         tab_height: int = DEFAULT_TAB_HEIGHT,
         font_size: int = DEFAULT_FONT_SIZE,
@@ -259,7 +261,7 @@ class Tabs(Component):
                 tabs_ref=self,
                 disabled=item.disabled,
                 is_active=is_active,
-                font_size=self._font_size,
+                font_size=self._font_size or self.DEFAULT_FONT_SIZE,
             )
             self._tab_titles.append(title)
             self._children.append(title)
@@ -271,13 +273,15 @@ class Tabs(Component):
                 item.child.visible = i == self._active_index
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        return (300, self._tab_height + 100)
+        return (300, (self._tab_height or self.DEFAULT_TAB_HEIGHT) + 100)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         self.width = constraints.max_width if constraints.max_width != float("inf") else max(constraints.min_width, 300)
 
+        tab_height = self._tab_height or self.DEFAULT_TAB_HEIGHT
+
         # 布局内容区域
-        content_height = 0
+        content_height = 0.0
         if self._items and 0 <= self._active_index < len(self._items):
             active_child = self._items[self._active_index].child
             if active_child:
@@ -285,13 +289,13 @@ class Tabs(Component):
                     min_width=0,
                     max_width=self.width,
                     min_height=0,
-                    max_height=constraints.max_height - self._tab_height,
+                    max_height=constraints.max_height - tab_height,
                 )
                 child_w, child_h = active_child.layout(content_constraints)
-                active_child.set_bounds_internal(0, self._tab_height, child_w, child_h)
+                active_child.set_bounds_internal(0, tab_height, child_w, child_h)
                 content_height = child_h
 
-        self.height = self._tab_height + max(content_height, 50)
+        self.height = tab_height + max(content_height, 50)
         if constraints.max_height != float("inf"):
             self.height = min(self.height, constraints.max_height)
         if constraints.min_height > self.height:
@@ -302,9 +306,9 @@ class Tabs(Component):
         if n > 0:
             tab_width = self.width / n
             for i, title in enumerate(self._tab_titles):
-                title_constraints = BoxConstraints.tight(tab_width, self._tab_height)
+                title_constraints = BoxConstraints.tight(tab_width, tab_height)
                 title.layout(title_constraints)
-                title.set_bounds_internal(i * tab_width, 0, tab_width, self._tab_height)
+                title.set_bounds_internal(i * tab_width, 0, tab_width, tab_height)
 
         return (self.width, self.height)
 
@@ -320,20 +324,22 @@ class Tabs(Component):
             title.paint(context)
 
         # 渲染底部横线（DesignTokens.colors.border_lighter 已是 Color 实例）
+        tab_height = self._tab_height or self.DEFAULT_TAB_HEIGHT
+        indicator_height = self._indicator_height or self.DEFAULT_INDICATOR_HEIGHT
         context.draw_line(
             0,
-            self._tab_height,
+            tab_height,
             self.width,
-            self._tab_height,
+            tab_height,
             DesignTokens.colors.border_lighter,
             1,
         )
 
         # 渲染指示条（self._color 已归一化为 Color 实例）
         indicator_x = self._active_index * tab_width
-        indicator_y = self._tab_height - self._indicator_height
+        indicator_y = tab_height - indicator_height
         context.draw_rectangle(
-            Rect(indicator_x, indicator_y, tab_width, self._indicator_height),
+            Rect(indicator_x, indicator_y, tab_width, indicator_height),
             fill_color=self._color,
         )
 
@@ -353,7 +359,7 @@ class Tabs(Component):
             return None
 
         # tab bar 区域：局部 y 在 tab bar 高度内
-        if 0 <= y < self._tab_height:
+        if 0 <= y < (self._tab_height or self.DEFAULT_TAB_HEIGHT):
             n = len(self._items)
             if n > 0:
                 tab_width = self.width / n

@@ -4,7 +4,7 @@ Steps 步骤条组件
 """
 
 from dataclasses import dataclass
-from typing import Callable, List, Tuple, Union
+from typing import Callable, List, Optional, Tuple, Union
 
 from ...core import Font, Rect
 from ...core.events import EventType
@@ -78,10 +78,10 @@ class Steps(Component):
 
     def __init__(
         self,
-        items: List[StepItem] = None,
+        items: Optional[List[StepItem]] = None,
         current: int = 0,
         direction: Union[StepsDirection, str] = StepsDirection.HORIZONTAL,
-        on_change: Callable[[int], None] = None,
+        on_change: Optional[Callable[[int], None]] = None,
         **kwargs,
     ):
         """
@@ -99,7 +99,7 @@ class Steps(Component):
         super().__init__(**kwargs)
 
         self.current = current
-        self.direction = direction
+        self.direction = self.convert_enum(direction, StepsDirection)
 
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)

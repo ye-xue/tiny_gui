@@ -4,7 +4,7 @@ Breadcrumb 面包屑导航组件
 """
 
 from dataclasses import dataclass
-from typing import Callable, List, Tuple
+from typing import Callable, List, Optional, Tuple
 
 from ...theme import DesignTokens
 from ..core import BoxConstraints, Component
@@ -17,7 +17,7 @@ class BreadcrumbItem:
     """面包屑项"""
 
     text: str
-    path: str = None
+    path: Optional[str] = None
 
 
 class Breadcrumb(Component):
@@ -69,9 +69,9 @@ class Breadcrumb(Component):
 
     def __init__(
         self,
-        items: List[BreadcrumbItem] = None,
+        items: Optional[List[BreadcrumbItem]] = None,
         separator: str = "/",
-        on_navigate: Callable[[str], None] = None,
+        on_navigate: Optional[Callable[[str], None]] = None,
         **kwargs,
     ):
         """
@@ -84,7 +84,7 @@ class Breadcrumb(Component):
         # setter 依赖的前置字段：items/separator setter 调用 _rebuild，_rebuild 同时依赖 _items 与 _separator（循环依赖，故前置直接赋值）
         self._items = items or []
         self._separator = separator
-        self._root = None
+        self._root: Optional[Row] = None
 
         super().__init__(**kwargs)
 
@@ -95,7 +95,7 @@ class Breadcrumb(Component):
         self._rebuild()
 
     def _rebuild(self):
-        row_children = []
+        row_children: List[Component] = []
 
         for i, item in enumerate(self._items):
             is_last = i == len(self._items) - 1
@@ -115,7 +115,7 @@ class Breadcrumb(Component):
                 )
                 clickable = Container(
                     child=nav_text,
-                    on_click=lambda p=item.path: self._on_navigate(p) if self._on_navigate else None,
+                    on_click=lambda p=item.path: self._on_navigate(p) if self._on_navigate is not None else None,
                 )
                 row_children.append(clickable)
 

@@ -23,7 +23,7 @@ class MenuItem:
         key: str,
         label: str,
         icon: str = "",
-        children: List["MenuItem"] = None,
+        children: Optional[List["MenuItem"]] = None,
         disabled: bool = False,
         divided: bool = False,
         **extra,
@@ -200,7 +200,7 @@ class Menu(Component):
 
     @property
     def data(self):
-        return self._data
+        return self._items
 
     @data.setter
     def data(self, value):
@@ -224,11 +224,11 @@ class Menu(Component):
         self._divided = value
 
     @property
-    def collapsed_width(self) -> int:
+    def collapsed_width(self) -> float:
         return self._collapsed_width
 
     @collapsed_width.setter
-    def collapsed_width(self, value: int):
+    def collapsed_width(self, value: float):
         self._collapsed_width = value
         self.request_layout()
 
@@ -237,17 +237,17 @@ class Menu(Component):
         label: str = "",
         icon: str = "",
         key: str = "",
-        children: List["Menu"] = None,
-        items: List[MenuItem] = None,
-        data: List[dict] = None,
+        children: Optional[List["Menu"]] = None,
+        items: Optional[List[MenuItem]] = None,
+        data: Optional[List[dict]] = None,
         disabled: bool = False,
         divided: bool = False,
         mode: Union[MenuMode, str] = MenuMode.VERTICAL,
         active_key: str = "",
         collapsed: bool = False,
         collapsed_width: float = 64,
-        on_select: Callable[[str], None] = None,
-        on_open_change: Callable[[str, bool], None] = None,
+        on_select: Optional[Callable[[str], None]] = None,
+        on_open_change: Optional[Callable[[str, bool], None]] = None,
         **kwargs,
     ):
         """
@@ -271,7 +271,7 @@ class Menu(Component):
         super().__init__(**kwargs)
 
         # 纯内部状态（无 property）
-        self._hovered_key = None
+        self._hovered_key: Optional[str] = None
         self._menu_key = key
         self._on_select = on_select
         self._on_open_change = on_open_change
@@ -285,7 +285,7 @@ class Menu(Component):
         self.disabled = disabled
         self.divided = divided
         self.collapsed_width = collapsed_width
-        self.mode = mode
+        self.mode = self.convert_enum(mode, MenuMode)
         self.active_key = active_key
         self.collapsed = collapsed
 
@@ -315,7 +315,7 @@ class Menu(Component):
             divided=self._divided,
         )
 
-    def _flatten_visible_items(self, items: List[MenuItem] = None, depth: int = 0) -> List[Tuple[MenuItem, int]]:
+    def _flatten_visible_items(self, items: Optional[List[MenuItem]] = None, depth: int = 0) -> List[Tuple[MenuItem, int]]:
         result = []
         for item in items or self._items:
             result.append((item, depth))
@@ -333,7 +333,7 @@ class Menu(Component):
         if self._mode == MenuMode.HORIZONTAL:
             return self._get_item_height()
         visible = self._flatten_visible_items()
-        total = 0
+        total = 0.0
         for item, depth in visible:
             total += self._get_sub_item_height() if depth > 0 else self._get_item_height()
         return total
@@ -406,7 +406,7 @@ class Menu(Component):
     def _find_item_at_y(self, local_y: float):
         """根据 y 坐标查找对应的菜单项（考虑子项不同高度）"""
         visible = self._flatten_visible_items()
-        y_offset = 0
+        y_offset = 0.0
         for item, depth in visible:
             item_h = self._get_sub_item_height() if depth > 0 else self._get_item_height()
             if y_offset <= local_y < y_offset + item_h:
@@ -436,7 +436,7 @@ class Menu(Component):
             self.request_repaint()
 
     def _handle_mouse_leave(self, event):
-        if self._hovered_key:
+        if self._hovered_key is not None:
             self._hovered_key = None
             self.set_cursor(CursorType.ARROW)
             self.request_repaint()
@@ -584,7 +584,7 @@ class Menu(Component):
         font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=400)
         active_font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=500)
 
-        y_offset = 0
+        y_offset = 0.0
         for i, (item, depth) in enumerate(visible):
             item_h = self._get_sub_item_height() if depth > 0 else self._get_item_height()
             iy = y_offset
@@ -613,7 +613,7 @@ class Menu(Component):
                 color_obj = DesignTokens.colors.text_regular
 
             # Element Plus: base-level-padding=20, level-padding=20
-            indent = depth * 20 + 20
+            indent: float = depth * 20 + 20
             if self._collapsed:
                 indent = (self._collapsed_width - 16) / 2
 

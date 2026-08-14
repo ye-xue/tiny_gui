@@ -4,7 +4,7 @@ Pagination 分页器组件
 """
 
 import math
-from typing import Callable, List, Tuple
+from typing import Callable, List, Optional, Tuple
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
@@ -119,7 +119,7 @@ class Pagination(Component):
         total: int = 0,
         page_size: int = 10,
         current: int = 1,
-        on_change: Callable[[int], None] = None,
+        on_change: Optional[Callable[[int], None]] = None,
         show_total: bool = True,
         pager_count: int = 7,
         btn_size: int = DEFAULT_BTN_SIZE,
@@ -173,10 +173,10 @@ class Pagination(Component):
 
         pagers = [1]
         if start > 2:
-            pagers.append("prev_ellipsis")
+            pagers.append("prev_ellipsis")  # type: ignore[arg-type]
         pagers.extend(range(start, end + 1))
         if end < total_pages - 1:
-            pagers.append("next_ellipsis")
+            pagers.append("next_ellipsis")  # type: ignore[arg-type]
         if total_pages > 1:
             pagers.append(total_pages)
         return pagers
