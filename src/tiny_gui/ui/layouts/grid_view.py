@@ -184,7 +184,7 @@ class GridView(Component):
         rows = (n + columns - 1) // columns
 
         for row_idx in range(rows):
-            max_h = 0
+            max_h = 0.0
             for col_idx in range(columns):
                 child_idx = row_idx * columns + col_idx
                 if child_idx < n:

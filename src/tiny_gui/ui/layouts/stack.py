@@ -256,8 +256,8 @@ class Stack(Component):
                 max_height=stack_height if stack_height > 0 else float("inf"),
             )
             child_w, child_h = child.layout(child_constraints)
-            child_pos_x = 0
-            child_pos_y = 0
+            child_pos_x = 0.0
+            child_pos_y = 0.0
 
             if child.left is not None:
                 child_pos_x = child.left

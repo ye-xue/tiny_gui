@@ -255,7 +255,7 @@ class ListView(Component):
             return self._layout_horizontal(constraints)
 
     def _layout_vertical(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        current_y = self._padding
+        current_y = float(self._padding)
         max_child_width = 0.0
         visible_count = 0
 
@@ -298,7 +298,7 @@ class ListView(Component):
         if constraints.max_height != float("inf"):
             viewport_height = int(constraints.max_height)
         else:
-            viewport_height = total_height
+            viewport_height = int(total_height)
 
         if constraints.max_width != float("inf"):
             viewport_width = int(constraints.max_width)
@@ -306,11 +306,11 @@ class ListView(Component):
             viewport_width = int(max_child_width + 2 * self._padding)
 
         if self._shrink_wrap:
-            viewport_height = total_height
-            self.max_scroll = 0
-            self.scroll_offset = 0
+            viewport_height = int(total_height)
+            self.max_scroll = 0.0
+            self.scroll_offset = 0.0
         else:
-            self.max_scroll = max(0, total_height - viewport_height)
+            self.max_scroll = max(0.0, total_height - viewport_height)
 
         if not self._shrink_wrap and self._physics == ScrollPhysics.CLAMPING:
             self.scroll_offset = max(0, min(self.scroll_offset, self.max_scroll))
@@ -325,11 +325,11 @@ class ListView(Component):
         return result
 
     def _layout_horizontal(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        current_x = self._padding
-        max_child_height = 0
+        current_x = float(self._padding)
+        max_child_height = 0.0
         visible_count = 0
 
-        scrollbar_reserve_height = 0
+        scrollbar_reserve_height = 0.0
         if self.scrollbar:
             scrollbar_reserve_height = self.scrollbar.fixed_size
 
@@ -371,7 +371,7 @@ class ListView(Component):
 
         if self._shrink_wrap:
             viewport_width = total_width
-            self.max_scroll = 0
+            self.max_scroll = 0.0
             self.scroll_offset = 0
         else:
             self.max_scroll = max(0.0, total_width - viewport_width)

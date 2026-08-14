@@ -146,14 +146,16 @@ class MediaQuery:
         if window is None:
             return MediaQueryData()
 
-        if not hasattr(window, "_media_query_data") or window._media_query_data is None:
+        data = getattr(window, "_media_query_data", None)
+        if data is None:
             # 懒初始化
-            window._media_query_data = MediaQueryData(
-                width=window.width,
-                height=window.height,
+            data = MediaQueryData(
+                width=int(window.width),
+                height=int(window.height),
             )
+            window._media_query_data = data
 
-        return window._media_query_data
+        return data
 
 
 class LayoutBuilder(Component):
@@ -172,7 +174,7 @@ class LayoutBuilder(Component):
         )
     """
 
-    def __init__(self, builder: Callable[[BoxConstraints], Component] = None, key=None):
+    def __init__(self, builder: Optional[Callable[[BoxConstraints], Component]] = None, key=None):
         """初始化布局构建器。
 
         Args:
@@ -181,16 +183,16 @@ class LayoutBuilder(Component):
         """
         super().__init__(key=key)
         self._builder = builder
-        self._last_constraints = None
-        self._built_child = None
+        self._last_constraints: Optional[Tuple[float, float, float, float]] = None
+        self._built_child: Optional[Component] = None
 
     def get_preferred_size(self) -> Tuple[float, float]:
         if self._built_child:
             return self._built_child.get_preferred_size()
-        return (100, 50)
+        return (100.0, 50.0)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        if not self._builder:
+        if self._builder is None:
             self.width, self.height = constraints.constrain(0, 0)
             return (self.width, self.height)
 

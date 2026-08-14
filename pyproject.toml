@@ -75,16 +75,6 @@ module = ["tiny_gui.ui.display.virtual_table.*"]
 ignore_errors = true
 
 [[tool.mypy.overrides]]
-module = [
-    "tiny_gui.ui.core",
-    "tiny_gui.ui.window",
-    "tiny_gui.ui.router_view",
-    "tiny_gui.ui.media_query",
-    "tiny_gui.ui.shortcuts",
-]
-ignore_errors = true
-
-[[tool.mypy.overrides]]
 module = "ctypes.*"
 ignore_missing_imports = true
 

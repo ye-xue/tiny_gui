@@ -296,7 +296,7 @@ class Shortcuts(Component):
     def shortcuts(self, value):
         self._shortcuts = value or {}
 
-    def __init__(self, shortcuts: Dict[Shortcut, str] = None, child: Component = None, key=None):
+    def __init__(self, shortcuts: Optional[Dict[Shortcut, str]] = None, child: Optional[Component] = None, key=None):
         """初始化快捷键绑定组件。
 
         Args:
@@ -374,7 +374,7 @@ class Actions(Component):
     def actions(self, value):
         self._actions = value or {}
 
-    def __init__(self, actions: Dict[str, Callable] = None, child: Component = None, key=None):
+    def __init__(self, actions: Optional[Dict[str, Callable]] = None, child: Optional[Component] = None, key=None):
         """初始化 Action 映射组件。
 
         Args:

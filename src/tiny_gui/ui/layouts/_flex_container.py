@@ -220,16 +220,16 @@ class _FlexContainer(Component):
         if has_flex and main_max != INF:
             # 有约束：按比例分配剩余空间
             remaining = max(0, main_max - total_main_with_spacing)
-            total_flex = sum(c.flex for c in flex_children)
+            total_flex = sum(int(getattr(c, "flex", 1)) for c in flex_children)
             allocated = []
             for fc in flex_children:
-                alloc = int(remaining * fc.flex / total_flex) if total_flex > 0 else 0
+                alloc = int(remaining * int(getattr(fc, "flex", 1)) / total_flex) if total_flex > 0 else 0
                 allocated.append(alloc)
 
             for idx, fc in enumerate(flex_children):
                 alloc_main = allocated[idx]
                 child_constraints = self._make_constraints(
-                    main_min=alloc_main if fc.fit == FlexFit.FILL else 0,
+                    main_min=alloc_main if getattr(fc, "fit", None) == FlexFit.FILL else 0,
                     main_max=alloc_main,
                     cross_min=stretch_cross_min,
                     cross_max=available_cross,

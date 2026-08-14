@@ -6,7 +6,7 @@ UI组件核心
 from contextlib import contextmanager
 from dataclasses import dataclass
 from enum import Enum
-from typing import TYPE_CHECKING, Callable, Dict, Optional, Sequence, Tuple, Type, TypeVar, Union
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence, Set, Tuple, Type, TypeVar, Union, cast
 
 from ..core.current_window import get_current_window
 from ..core.events import Event, EventType
@@ -101,7 +101,7 @@ class BoxConstraints:
 
     # ---- 约束变换方法 ----
 
-    def tighten(self, width: float = None, height: float = None) -> "BoxConstraints":
+    def tighten(self, width: Optional[float] = None, height: Optional[float] = None) -> "BoxConstraints":
         """将约束收紧为严格约束
 
         传入的值会同时设为 min 和 max，使该轴变为 tight。
@@ -190,7 +190,7 @@ class Key:
         Text(text='A', key='item_a')
     """
 
-    def __init__(self, value: str = None):
+    def __init__(self, value: Optional[str] = None):
         """
         Args:
             value: 键值（None 表示未设置）
@@ -231,7 +231,7 @@ class ReactiveBinding:
 
 
 def _wrap_property_setter(cls, prop_name, prop_obj):
-    original_fset = prop_obj.fset
+    original_fset: Callable[[Any, Any], None] = prop_obj.fset
 
     if getattr(original_fset, "_is_reactive_wrapped", False):
         return
@@ -265,8 +265,8 @@ def _wrap_property_setter(cls, prop_name, prop_obj):
 
             original_fset(self, value)
 
-    wrapped_setter._is_reactive_wrapped = True
-    wrapped_setter._original_fset = original_fset
+    setattr(wrapped_setter, "_is_reactive_wrapped", True)
+    setattr(wrapped_setter, "_original_fset", original_fset)
 
     new_prop = property(prop_obj.fget, wrapped_setter, prop_obj.fdel, prop_obj.__doc__)
     setattr(cls, prop_name, new_prop)
@@ -277,7 +277,7 @@ class Component:
     组件基类 - Flutter 风格布局系统
     """
 
-    _reactive_props = set()
+    _reactive_props: Set[str] = set()
     # 显式标记：Window 子类重写为 True，用于替代 hasattr(x, 'focus_manager') 判别
     _is_window = False
 
@@ -345,7 +345,7 @@ class Component:
         # 首选尺寸：None 表示自适应（由子组件/约束决定），数值表示固定尺寸
         self._preferred_width: Optional[float] = None
         self._preferred_height: Optional[float] = None
-        self._children = []
+        self._children: List["Component"] = []
 
         self.x: float = 0
         self.y: float = 0
@@ -468,7 +468,7 @@ class Component:
         return self._children.copy()
 
     @property
-    def virtual_children(self) -> list:
+    def virtual_children(self) -> List["Component"]:
         """
         获取虚拟子组件列表（可被子类重写）
 
@@ -481,7 +481,7 @@ class Component:
         return []
 
     @property
-    def all_children(self) -> list:
+    def all_children(self) -> List["Component"]:
         """
         获取所有子组件（包括实际子组件和虚拟子组件）
 
@@ -531,7 +531,7 @@ class Component:
             node = node.parent
         return None
 
-    def get_root_window(self) -> "Window":
+    def get_root_window(self) -> "Optional[Window]":
         """
         获取所属的 Window 实例
 
@@ -542,7 +542,7 @@ class Component:
             Window 实例，如果找不到则返回 None
         """
         if getattr(self, "_is_window", False):
-            return self
+            return cast("Window", self)
 
         # 单窗口架构：优先使用全局引用
         if get_current_window() is not None:
@@ -552,7 +552,7 @@ class Component:
         parent = getattr(self, "parent", None)
         while parent:
             if getattr(parent, "_is_window", False):
-                return parent
+                return cast("Window", parent)
             parent = getattr(parent, "parent", None)
 
         return None
@@ -971,7 +971,7 @@ class Component:
             except Exception as e:
                 logger.warning("Error stopping animation: %s", e)
 
-    def create_effect(self, fn) -> callable:
+    def create_effect(self, fn) -> Callable[[], None]:
         """
         ✅ 在组件内创建副作用，自动绑定到组件生命周期
 
@@ -1141,7 +1141,7 @@ class Component:
         else:
             target.setdefault(event_type, []).append(callback)
 
-    def off(self, event_type: Union["EventType", Sequence["EventType"]], callback: Callable = None, capture: bool = False):
+    def off(self, event_type: Union["EventType", Sequence["EventType"]], callback: Optional[Callable] = None, capture: bool = False):
         """
         移除事件监听器
 
@@ -1158,7 +1158,7 @@ class Component:
             self._off_single(target, event_type, callback)
 
     @staticmethod
-    def _off_single(target: dict, event_type: "EventType", callback: Callable = None):
+    def _off_single(target: dict, event_type: "EventType", callback: Optional[Callable] = None):
         if callback is None:
             target.pop(event_type, None)
             return

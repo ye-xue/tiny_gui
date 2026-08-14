@@ -197,8 +197,8 @@ class Disabled(Component):
             return constraints.constrain(0, 0)
 
         child_sizes = []
-        total_children_height = 0
-        max_child_width = 0
+        total_children_height = 0.0
+        max_child_width = 0.0
 
         for child in visible_children:
             child_constraints = BoxConstraints(
@@ -219,10 +219,10 @@ class Disabled(Component):
 
         total_height = total_children_height + self.spacing * (len(visible_children) - 1) + 2 * self.padding
 
-        current_y = self.padding
+        current_y = float(self.padding)
         for i, child in enumerate(visible_children):
             child_width, child_height = child_sizes[i]
-            child_x = self.padding
+            child_x = float(self.padding)
 
             child.set_bounds_internal(child_x, current_y, child_width, child_height)
             current_y += child_height + self.spacing

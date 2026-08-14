@@ -5,9 +5,9 @@
 组件无需在构造函数中接收 router 参数，可通过 self.get_router() 按需获取。
 """
 
-from typing import Optional, Tuple
+from typing import Any, Dict, Optional, Tuple, cast
 
-from ..core import RouteRecord
+from ..core import Router, RouteRecord
 from ..core.logger import logger
 from .core import BoxConstraints, Component
 
@@ -58,7 +58,7 @@ class RouterView(Component):
                 ])
     """
 
-    def __init__(self, default_route: str = None, key=None):
+    def __init__(self, default_route: Optional[str] = None, key=None):
         """
         创建路由视图
 
@@ -67,16 +67,16 @@ class RouterView(Component):
             key: 组件标识键
         """
         super().__init__(key=key)
-        self._router = None  # 不再通过构造参数设置，沿父链自动获取
+        self._router: Optional[Router] = None  # 不再通过构造参数设置，沿父链自动获取
         self._default_route = default_route
-        self.current_component = None
-        self.current_route = None
+        self.current_component: Optional[Component] = None
+        self.current_route: Optional[RouteRecord] = None
         self._events_registered = False
         self._auto_bound = False  # 是否已自动绑定 router 回调
 
     # ---- router 获取 ----
 
-    def get_router(self):
+    def get_router(self) -> Optional[Router]:
         """
         获取路由器：沿父链查找 RouterView 或 Window
 
@@ -94,8 +94,9 @@ class RouterView(Component):
         while node:
             if isinstance(node, RouterView):
                 return node.get_router()
-            if hasattr(node, "_router") and node._router is not None:
-                return node._router
+            node_router = getattr(node, "_router", None)
+            if node_router is not None:
+                return cast(Router, node_router)
             node = node.parent
         return None
 
@@ -152,7 +153,7 @@ class RouterView(Component):
 
     # ---- 导航更新 ----
 
-    def update_route(self, route_record: RouteRecord = None):
+    def update_route(self, route_record: Optional[RouteRecord] = None):
         """
         接收导航通知，根据深度选择对应的匹配记录来更新内部组件
 
@@ -246,8 +247,8 @@ class RouterView(Component):
         Returns:
             (merged_params, merged_query) 元组
         """
-        merged_params = {}
-        merged_query = {}
+        merged_params: Dict[str, Any] = {}
+        merged_query: Dict[str, Any] = {}
         router = self.get_router()
         if router:
             for matched_record in router.get_matched_routes():
@@ -256,7 +257,7 @@ class RouterView(Component):
         return merged_params, merged_query
 
     def _create_component(
-        self, component_class, record: RouteRecord, merged_params: dict = None, merged_query: dict = None
+        self, component_class, record: RouteRecord, merged_params: Optional[dict] = None, merged_query: Optional[dict] = None
     ):
         """创建组件实例"""
         router = self.get_router()
@@ -267,7 +268,7 @@ class RouterView(Component):
                 import inspect
 
                 sig = inspect.signature(component_class)
-                params_dict = {**record.params, **record.query}
+                params_dict: Dict[str, Any] = {**record.params, **record.query}
                 if merged_params:
                     for k, v in merged_params.items():
                         if k in sig.parameters and k not in params_dict:
@@ -291,7 +292,7 @@ class RouterView(Component):
             import inspect
 
             try:
-                sig = inspect.signature(component_class.__init__)
+                sig = inspect.signature(component_class.__init__)  # type: ignore[misc]
                 params_dict = {}
 
                 for param_name, param_value in record.params.items():
@@ -391,25 +392,14 @@ class RouterView(Component):
 
         self._sync_record()
 
-        if self.current_component:
-            if isinstance(self.current_component, Component):
-                child = self.current_component
-            elif hasattr(self.current_component, "render"):
-                rendered = self.current_component.render()
-                if isinstance(rendered, Component):
-                    child = rendered
-                    self.current_component = rendered
-                else:
-                    child = None
-            else:
-                child = None
+        child: Optional[Component] = None
+        if isinstance(self.current_component, Component):
+            child = self.current_component
 
-            if child is not None:
-                child_w, child_h = child.layout(constraints)
-                child.set_bounds_internal(0, 0, child_w, child_h)
-                self.width, self.height = constraints.constrain(child_w, child_h)
-            else:
-                self.width, self.height = constraints.constrain(0, 0)
+        if child is not None:
+            child_w, child_h = child.layout(constraints)
+            child.set_bounds_internal(0, 0, child_w, child_h)
+            self.width, self.height = constraints.constrain(child_w, child_h)
         else:
             self.width, self.height = constraints.constrain(0, 0)
 

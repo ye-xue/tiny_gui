@@ -303,15 +303,15 @@ class Container(Component):
                 actual_content_height = child_height
 
         if self._alignment == ContainerAlignment.TOP_LEFT:
-            child_x, child_y = 0, 0
+            child_x, child_y = 0.0, 0.0
         elif self._alignment == ContainerAlignment.TOP_CENTER:
             child_x = (actual_content_width - child_width) // 2
-            child_y = 0
+            child_y = 0.0
         elif self._alignment == ContainerAlignment.TOP_RIGHT:
             child_x = actual_content_width - child_width
-            child_y = 0
+            child_y = 0.0
         elif self._alignment == ContainerAlignment.CENTER_LEFT:
-            child_x = 0
+            child_x = 0.0
             child_y = (actual_content_height - child_height) // 2
         elif self._alignment == ContainerAlignment.CENTER:
             child_x = (actual_content_width - child_width) // 2
@@ -320,7 +320,7 @@ class Container(Component):
             child_x = actual_content_width - child_width
             child_y = (actual_content_height - child_height) // 2
         elif self._alignment == ContainerAlignment.BOTTOM_LEFT:
-            child_x = 0
+            child_x = 0.0
             child_y = actual_content_height - child_height
         elif self._alignment == ContainerAlignment.BOTTOM_CENTER:
             child_x = (actual_content_width - child_width) // 2

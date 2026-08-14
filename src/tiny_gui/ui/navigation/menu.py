@@ -294,7 +294,7 @@ class Menu(Component):
         elif data is not None:
             self._items = MenuItem.from_list(data)
         elif self._children:
-            self._items = [c._to_menu_item() for c in self._children]
+            self._items = [c._to_menu_item() for c in self._children if isinstance(c, Menu)]
         else:
             self._items = []
 
@@ -305,7 +305,7 @@ class Menu(Component):
     def _to_menu_item(self) -> MenuItem:
         child_items = None
         if self._children:
-            child_items = [c._to_menu_item() for c in self._children]
+            child_items = [c._to_menu_item() for c in self._children if isinstance(c, Menu)]
         return MenuItem(
             key=self._menu_key,
             label=self._label,

@@ -555,7 +555,10 @@ class Text(Component):
                 # 计算全局字符索引
                 global_pos = sum(len(line) for line in self._lines[:line_idx]) + pos_in_line
             else:
-                renderer = self.get_root_window().renderer
+                root_window = self.get_root_window()
+                if root_window is None:
+                    return -1
+                renderer = root_window.renderer
 
                 # ✅ 使用渲染器的离屏测量方法，避免频繁创建和销毁上下文
                 font = Font(size=self._font_size, weight=700 if self.bold else 400)

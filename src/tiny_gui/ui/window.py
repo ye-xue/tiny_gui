@@ -24,6 +24,7 @@ from .core import BoxConstraints, Component
 if TYPE_CHECKING:
     from ..core.animation import AnimationManager
     from ..core.perf_stats import PerfStats
+    from ..platform.system import ISystem
     from .media_query import MediaQueryData
 
 
@@ -77,16 +78,16 @@ class Window(Component):
     perf_stats: "Optional[PerfStats]"
     hwnd: "Optional[Any]"
     _platform_window: "Optional[Any]"
-    event_loop: "Optional[Any]"
-    timer_manager: "Optional[Any]"
+    event_loop: "Any"
+    timer_manager: "Any"
 
     def __init__(
         self,
         title: str = "Window",
         width: int = 800,
         height: int = 600,
-        child: Component = None,
-        children: list = None,
+        child: Optional[Component] = None,
+        children: Optional[list] = None,
         icon_path: Optional[str] = None,
         on_resize: Optional[Callable] = None,
         on_ready: Optional[Callable] = None,
@@ -145,7 +146,7 @@ class Window(Component):
         self._height = 0
         self._router = router
         # ✅ 初始化渲染器（Window 持有 renderer 实例，子组件通过 renderer 属性从 Window 获取）
-        self._renderer = renderer if renderer is not None else PlatformRenderer()
+        self._renderer: Any = renderer if renderer is not None else PlatformRenderer()
 
         # ✅ 单窗口架构：注册为当前窗口，使所有组件的 get_root_window() 能 O(1) 查找到本实例
         set_current_window(self)
@@ -227,7 +228,7 @@ class Window(Component):
         # ✅ 托盘功能（通过 bind_tray() 绑定后启用）
         self._tray_bound = False  # 是否已绑定托盘（绑定后关闭窗口隐藏到托盘）
         self._start_minimized = False  # 启动时是否最小化到托盘（由 bind_tray 设置）
-        self._system = None  # 全局 system 单例的引用（bind_tray 时获取，便于内部同步状态）
+        self._system: Optional["ISystem"] = None  # 全局 system 单例的引用（bind_tray 时获取，便于内部同步状态）
         self._hidden_to_tray = False  # 是否已隐藏到托盘
 
         # ✅ 标题栏控制
@@ -288,29 +289,31 @@ class Window(Component):
         if self._platform_window is not None:
             self._platform_window.set_title(value)
 
-    @property
+    @property  # type: ignore[override]
     def width(self) -> int:
         return self._width
 
     @width.setter
-    def width(self, value: int):
-        if self._width == value:
+    def width(self, value: float):
+        int_value = int(value)
+        if self._width == int_value:
             return
-        self._width = value
+        self._width = int_value
         if self._platform_window is not None and not getattr(self, "_skip_window_resize", False):
-            self._platform_window.set_size(int(value), int(self._height))
+            self._platform_window.set_size(int_value, int(self._height))
 
-    @property
+    @property  # type: ignore[override]
     def height(self) -> int:
         return self._height
 
     @height.setter
-    def height(self, value: int):
-        if self._height == value:
+    def height(self, value: float):
+        int_value = int(value)
+        if self._height == int_value:
             return
-        self._height = value
+        self._height = int_value
         if self._platform_window is not None and not getattr(self, "_skip_window_resize", False):
-            self._platform_window.set_size(int(self._width), int(value))
+            self._platform_window.set_size(int(self._width), int_value)
 
     @property
     def icon_path(self) -> Optional[str]:
@@ -345,7 +348,9 @@ class Window(Component):
             # ✅ 架构重构：通过标准接口通知各层
             # 1. 通知渲染层
             if self._renderer is not None:
-                self._renderer.set_window_scale_factor(self.hwnd, value)
+                renderer = self._renderer
+                if hasattr(renderer, "set_window_scale_factor"):
+                    renderer.set_window_scale_factor(self.hwnd, value)
 
             # 2. 通知平台层
             self._platform_window.set_scale_factor(value)
@@ -453,7 +458,10 @@ class Window(Component):
             self._platform_window.show()
 
         # ✅ 新架构：设置平台消息泵和唤醒函数，启动本窗口的事件循环
-        message_pump, wake_func, drain_func = self._platform_window.create_message_pump()
+        platform_window = self._platform_window
+        if platform_window is None:
+            raise RuntimeError("Platform window was not created")
+        message_pump, wake_func, drain_func = platform_window.create_message_pump()
         self.event_loop.set_platform_message_pump(message_pump, wake_func, drain_func)
         self.event_loop.run()
 
@@ -519,7 +527,7 @@ class Window(Component):
         if self._platform_window is None:
             return (0, 0)
 
-        return self._platform_window.get_position()
+        return self._platform_window.get_position()  # type: ignore[no-any-return]
 
     def get_cursor_position(self) -> tuple:
         """
@@ -556,7 +564,7 @@ class Window(Component):
         self.overlay_stack.pop(old_child)
         super().replace_child(old_child, new_child)
 
-    def find_component_at(self, x: int, y: int) -> Optional["Component"]:
+    def find_component_at(self, x: float, y: float) -> Optional["Component"]:
         """
         查找包含指定坐标的子组件（Flutter Overlay 风格，顶层优先 + opaque 拦截）
 
@@ -582,7 +590,7 @@ class Window(Component):
             x, y, lambda comp, cx, cy: comp.find_component_at(cx - comp.offset_x, cy - comp.offset_y)
         )
         if overlay_result is not None:
-            return overlay_result
+            return overlay_result  # type: ignore[no-any-return]
 
         # 按 overlay_stack.version 缓存派生数据，避免每次 mousemove 重建
         if self._overlay_cache_version != self.overlay_stack.version:
@@ -679,7 +687,7 @@ class Window(Component):
             if self._tray_bound and self._system:
                 self._system.tray.set_icon(icon, width, height)
 
-        return result
+        return result  # type: ignore[no-any-return]
 
     def set_opacity(self, opacity: float) -> bool:
         """
@@ -693,13 +701,13 @@ class Window(Component):
         """
         if self._platform_window is None:
             return False
-        return self._platform_window.set_opacity(opacity)
+        return self._platform_window.set_opacity(opacity)  # type: ignore[no-any-return]
 
     def get_opacity(self) -> float:
         """获取窗口透明度"""
         if self._platform_window is None:
             return 1.0
-        return self._platform_window.get_opacity()
+        return self._platform_window.get_opacity()  # type: ignore[no-any-return]
 
     def set_topmost(self, topmost: bool = True):
         """设置窗口置顶"""
@@ -710,7 +718,7 @@ class Window(Component):
         """检查窗口是否置顶"""
         if self._platform_window is None:
             return False
-        return self._platform_window.is_topmost()
+        return self._platform_window.is_topmost()  # type: ignore[no-any-return]
 
     def show_title_bar(self):
         """显示窗口标题栏"""
@@ -732,7 +740,7 @@ class Window(Component):
         """检查窗口标题栏是否可见"""
         if self._platform_window is None:
             return True
-        return self._platform_window.is_title_bar_visible()
+        return self._platform_window.is_title_bar_visible()  # type: ignore[no-any-return]
 
     def on_close(self, handler: Callable[[], bool]):
         """
@@ -776,7 +784,7 @@ class Window(Component):
         """检查窗口是否有焦点"""
         if self._platform_window is None:
             return False
-        return self._platform_window.has_focus()
+        return self._platform_window.has_focus()  # type: ignore[no-any-return]
 
     def minimize(self):
         """
@@ -818,7 +826,7 @@ class Window(Component):
         """
         if self._platform_window is None:
             return False
-        return self._platform_window.is_visible()
+        return self._platform_window.is_visible()  # type: ignore[no-any-return]
 
     def is_minimized(self) -> bool:
         """
@@ -829,7 +837,7 @@ class Window(Component):
         """
         if self._platform_window is None:
             return False
-        return self._platform_window.is_minimized()
+        return self._platform_window.is_minimized()  # type: ignore[no-any-return]
 
     def is_maximized(self) -> bool:
         """
@@ -840,7 +848,7 @@ class Window(Component):
         """
         if self._platform_window is None:
             return False
-        return self._platform_window.is_maximized()
+        return self._platform_window.is_maximized()  # type: ignore[no-any-return]
 
     def enter_fullscreen(self):
         """
@@ -875,7 +883,7 @@ class Window(Component):
         """
         if self._platform_window is None:
             return False
-        return self._platform_window.is_fullscreen()
+        return self._platform_window.is_fullscreen()  # type: ignore[no-any-return]
 
     # ==================== 任务栏状态控制 ====================
     # 这些方法是 IWindow 任务栏接口的薄包装，
@@ -894,7 +902,7 @@ class Window(Component):
         """
         if self._platform_window is None:
             return False
-        return self._platform_window.set_taskbar_progress(current, total)
+        return self._platform_window.set_taskbar_progress(current, total)  # type: ignore[no-any-return]
 
     def set_taskbar_progress_state(self, state: TaskbarProgressState) -> bool:
         """
@@ -908,7 +916,7 @@ class Window(Component):
         """
         if self._platform_window is None:
             return False
-        return self._platform_window.set_taskbar_progress_state(state)
+        return self._platform_window.set_taskbar_progress_state(state)  # type: ignore[no-any-return]
 
     def clear_taskbar_progress(self) -> bool:
         """
@@ -919,7 +927,7 @@ class Window(Component):
         """
         if self._platform_window is None:
             return False
-        return self._platform_window.clear_taskbar_progress()
+        return self._platform_window.clear_taskbar_progress()  # type: ignore[no-any-return]
 
     def flash_taskbar(self, count: int = 3, timeout_ms: int = 0) -> bool:
         """
@@ -934,7 +942,7 @@ class Window(Component):
         """
         if self._platform_window is None:
             return False
-        return self._platform_window.flash_taskbar(count, timeout_ms)
+        return self._platform_window.flash_taskbar(count, timeout_ms)  # type: ignore[no-any-return]
 
     def stop_flash_taskbar(self) -> bool:
         """
@@ -945,19 +953,19 @@ class Window(Component):
         """
         if self._platform_window is None:
             return False
-        return self._platform_window.stop_flash_taskbar()
+        return self._platform_window.stop_flash_taskbar()  # type: ignore[no-any-return]
 
     def supports_taskbar_progress(self) -> bool:
         """当前平台/窗口是否支持任务栏进度显示"""
         if self._platform_window is None:
             return False
-        return self._platform_window.supports_taskbar_progress()
+        return self._platform_window.supports_taskbar_progress()  # type: ignore[no-any-return]
 
     def supports_taskbar_flash(self) -> bool:
         """当前平台/窗口是否支持任务栏闪烁"""
         if self._platform_window is None:
             return False
-        return self._platform_window.supports_taskbar_flash()
+        return self._platform_window.supports_taskbar_flash()  # type: ignore[no-any-return]
 
     # ==================== 绘制与刷新 ====================
     def invalidate(self, rect: Optional[Rect] = None):
@@ -992,7 +1000,7 @@ class Window(Component):
             客户区 Rect，未就绪返回 None
         """
         if self._platform_window is not None:
-            return self._platform_window.get_client_rect()
+            return self._platform_window.get_client_rect()  # type: ignore[no-any-return]
         return None
 
     def get_refresh_rate(self) -> int:
@@ -1003,7 +1011,7 @@ class Window(Component):
             刷新率（Hz），未就绪返回 0
         """
         if self._platform_window is not None:
-            return self._platform_window.get_refresh_rate()
+            return self._platform_window.get_refresh_rate()  # type: ignore[no-any-return]
         return 0
 
     # ==================== IME 输入法控制 ====================
@@ -1373,8 +1381,9 @@ class Window(Component):
 
         # ✅ 性能统计：记录事件处理耗时
         event_time = (time.perf_counter() - event_start) * 1000
-        if hasattr(self, "perf_stats"):
-            self.perf_stats.record_event(str(event.type), event_time)
+        perf_stats = getattr(self, "perf_stats", None)
+        if perf_stats is not None:
+            perf_stats.record_event(str(event.type), event_time)
 
     def handle_keyboard_event(self, event):
         """
@@ -1408,7 +1417,7 @@ class Window(Component):
         focused_component = self.focus_manager.get_focused_component()
 
         if focused_component and hasattr(focused_component, "handle_char_input"):
-            return focused_component.handle_char_input(char_code)
+            return focused_component.handle_char_input(char_code)  # type: ignore[no-any-return]
 
         return False
 
@@ -1725,8 +1734,8 @@ class Window(Component):
         """
         # Window 的尺寸通常已经由窗口管理器设置
         # 这里只需要确保它符合约束
-        self.width = min(self.width, constraints.max_width)
-        self.height = min(self.height, constraints.max_height)
+        self.width = int(min(float(self.width), constraints.max_width))
+        self.height = int(min(float(self.height), constraints.max_height))
 
         # 如果有子组件，为它们创建约束并布局
         if self._children:
@@ -1782,6 +1791,8 @@ class Window(Component):
         if self._cached_bg_color_source != bg_color:
             self._cached_bg_color_source = bg_color
             self._cached_bg_color = bg_color
+        if self._cached_bg_color is None:
+            return bg_color
         return self._cached_bg_color
 
     def _on_paint(self, hwnd):
@@ -1804,8 +1815,8 @@ class Window(Component):
 
         enable_perf = self._enable_perf_stats
         frame_start = time.perf_counter() if enable_perf else 0.0
-        timings: dict = {} if enable_perf else None
-        render_times: dict = {} if enable_perf else None
+        timings: dict = {} if enable_perf else None  # type: ignore[assignment]
+        render_times: dict = {} if enable_perf else None  # type: ignore[assignment]
         render_count = 0
 
         try:
@@ -1852,7 +1863,7 @@ class Window(Component):
                 self._needs_layout = True
 
                 # ✅ 通知组件层窗口尺寸变化
-                self._notify_resize(old_width, old_height, logical_width, logical_height)
+                self._notify_resize(int(old_width), int(old_height), int(logical_width), int(logical_height))
 
             if enable_perf:
                 timings["get_window_size"] = (time.perf_counter() - t0) * 1000
@@ -1945,11 +1956,12 @@ class Window(Component):
                 timings["total"] = frame_total
                 self._last_frame_render_time = frame_total
 
-                if hasattr(self, "perf_stats"):
-                    self.perf_stats.record_render_frame(
+                perf_stats = getattr(self, "perf_stats", None)
+                if perf_stats is not None:
+                    perf_stats.record_render_frame(
                         frame_total, timings, render_times if render_count > 0 else None
                     )
-                    self.perf_stats.print_frame_report(timings, render_times if render_count > 0 else None)
+                    perf_stats.print_frame_report(timings, render_times if render_count > 0 else None)
 
             # ── POST_FRAME 阶段：帧后回调 ────────────────────
             self.scheduler.handle_end_frame()
@@ -2012,12 +2024,14 @@ class Window(Component):
         self.focus_manager.cleanup()
 
         # ✅ 清理定时器管理器
-        if hasattr(self, "timer_manager"):
-            self.timer_manager.clear_all_timers()
+        timer_manager = getattr(self, "timer_manager", None)
+        if timer_manager is not None:
+            timer_manager.clear_all_timers()
 
         # ✅ 清理性能统计
-        if hasattr(self, "perf_stats"):
-            self.perf_stats.reset()
+        perf_stats = getattr(self, "perf_stats", None)
+        if perf_stats is not None:
+            perf_stats.reset()
 
         # 清理浮层栈
         if hasattr(self, "overlay_stack"):
@@ -2049,8 +2063,9 @@ class Window(Component):
             logger.error("[WINDOW CLOSE] Error posting quit message: %s", e)
 
         # ✅ 停止事件循环（在发送WM_QUIT之后）
-        if hasattr(self, "event_loop"):
-            self.event_loop.stop()
+        event_loop = getattr(self, "event_loop", None)
+        if event_loop is not None:
+            event_loop.stop()
 
         # ✅ 重置窗口状态
         self.hwnd = None
@@ -2059,8 +2074,9 @@ class Window(Component):
     def _on_destroy(self):
         """销毁事件"""
         # ✅ 打印性能报告（如果启用了性能统计）
-        if hasattr(self, "perf_stats"):
-            self.perf_stats.print_full_report()
+        perf_stats = getattr(self, "perf_stats", None)
+        if perf_stats is not None:
+            perf_stats.print_full_report()
 
         # ✅ 清理动画管理器
         if hasattr(self, "animation_manager"):
