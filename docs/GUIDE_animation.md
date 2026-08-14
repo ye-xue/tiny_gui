@@ -40,50 +40,71 @@ class Spinner(Component, Animatable):
 
 ## 2. 隐式动画使用示例
 
-隐式动画只需修改组件属性，动画自动触发，子组件对动画零感知。
+隐式动画只需修改组件属性（或调用 `update()`），动画自动触发，子组件对动画零感知。
+统一由 `AnimatedProps` 组件实现：包裹任意组件，逐帧把目标属性写入子组件。
 
 ```python
-from tiny_gui.ui.display.implicit_animations import (
-    AnimatedOpacity, AnimatedPositioned, AnimatedScale, AnimatedContainer,
-)
+from tiny_gui.core import Color
+from tiny_gui.ui.display.animated_props import AnimatedProps
+from tiny_gui.ui.effects import Opacity, Transform
+from tiny_gui.ui.layouts.align import Alignment, Align
 
-anim_opacity = AnimatedOpacity(
+# 透明度动画：构造 kwargs 为初始快照，update() 触发动画
+anim_opacity = AnimatedProps(
     opacity=1.0, duration=0.5,
-    child=Text("Hello"),
+    child=Opacity(child=Text("Hello")),
 )
-anim_opacity.opacity = 0.3
+anim_opacity.update(opacity=0.3)
 
-anim_position = AnimatedPositioned(
-    left=0, top=0, duration=0.5,
-    child=Text("World"),
+# 位移动画（Transform dx/dy）
+anim_position = AnimatedProps(
+    dx=0, dy=0, duration=0.5,
+    child=Transform(child=Text("World")),
 )
-anim_position.left = 80
+anim_position.update(dx=80)
 
-anim_scale = AnimatedScale(
-    scale=1.0, duration=0.5,
-    child=Text("Scale"),
+# 缩放动画（Transform scale_x/scale_y）
+anim_scale = AnimatedProps(
+    scale_x=1.0, scale_y=1.0, duration=0.5,
+    child=Transform(child=Text("Scale")),
 )
-anim_scale.scale = 1.5
+anim_scale.update(scale_x=1.5, scale_y=1.5)
 
-anim_container = AnimatedContainer(
-    width=100, height=40, color=(64, 158, 255), duration=0.5,
-    child=Text("Container"),
+# 尺寸/颜色动画（Container preferred_width/height + bg_color）
+anim_container = AnimatedProps(
+    preferred_width=100, preferred_height=40,
+    bg_color=Color(64, 158, 255), duration=0.5,
+    child=Container(width=100, height=40, bg_color=Color(64, 158, 255), child=Text("Container")),
 )
-anim_container.width = 200
-anim_container.height = 60
-anim_container.color = (230, 162, 60)
+anim_container.update(preferred_width=200, preferred_height=60, bg_color=Color(230, 162, 60))
+
+# 对齐动画（Align.alignment，Alignment 逐分量插值）
+anim_align = AnimatedProps(
+    alignment=Alignment(-1.0, -1.0), duration=0.5,
+    child=Align(alignment=Alignment(-1.0, -1.0), child=box),
+)
+anim_align.update(alignment=Alignment(1.0, 1.0))
 ```
+
+**支持的目标值类型：**
+
+| 目标值 | 插值方式 | 典型属性 |
+|:---|:---|:---|
+| 数值 | `Tween` | `opacity`, `rotation`, `scale_x/y`, `dx/dy`, `reveal`, `preferred_width/height` |
+| `Color` / 颜色字符串 / rgb 元组 | `ColorTween` | `bg_color`, `border_color`, `shadow_color` |
+| 数值元组 | 逐分量 | `padding`, `margin` |
+| `Alignment(x, y)` | 逐分量 | `Align.alignment` |
 
 ---
 
 ## 3. 隐式动画内部工作原理
 
 ```
-属性 setter 被调用（如 anim.opacity = 0.3）
+AnimatedProps.update(opacity=0.3)
        ↓
-比较新旧值，不同则：
-  1. 获取当前动画插值作为 Tween.begin
-  2. 新属性值作为 Tween.end
+比较新旧目标值，不同则：
+  1. 获取当前动画插值作为 Tween.begin（未在动画中的属性取子组件当前值）
+  2. 新目标值作为 Tween.end
   3. 创建新 Tween，绑定到 CurvedAnimation
   4. AnimationController.reset() + forward()
   5. AnimationManager 接管帧调度
@@ -91,21 +112,25 @@ anim_container.color = (230, 162, 60)
 每帧 AnimationManager._process_frame(delta)：
   → AnimationController 推进进度
   → Tween 计算当前插值
-  → _on_animation_changed() 回调
+  → controller 通知 _on_animation_changed()（每帧无条件通知）
        ↓
 ┌──────────────────────────────────────────────┐
 │ _on_animation_changed():                     │
 │                                              │
-│  AnimatedOpacity    → request_repaint()      │
-│  AnimatedPositioned → request_repaint()      │
-│  AnimatedScale      → request_repaint()      │
-│  AnimatedContainer  → request_layout()  ← ！ │
+│  逐属性 setattr(child, name, anim.value)     │
+│  失效由子组件 setter 自行处理：               │
+│    Opacity/Transform  → request_repaint()    │
+│    Container/Align/Padding → request_layout()│
 │                                              │
-│  只有尺寸变化才需要重新布局子组件              │
+│  动画期间持续重绘由 AnimationManager          │
+│  帧循环驱动，无需手动 request_repaint         │
 └──────────────────────────────────────────────┘
-       ↓
-render() 使用 _xxx_anim.value（当前帧插值）绘制
 ```
+
+关键点：
+- listener 挂在 **controller** 上（每帧无条件通知），而非各 Animation——Animation 仅值变化时通知，完成帧可能因缓存值相同而静默，导致终值不写入子组件
+- 子组件属性就是当前动画值（单状态语义），`find_component_at` 命中测试天然一致，无需读取插值
+- 动画作用于"配置型"属性（`preferred_width` 等），布局引擎在下一帧按新配置重新布局，无需 `_layout_flag` 保护
 
 ---
 
@@ -127,9 +152,9 @@ render() 使用 _xxx_anim.value（当前帧插值）绘制
 
 | 概念 | Flutter | tiny_gui |
 |------|---------|----------|
-| 动画触发 | `didUpdateWidget` 比较新旧属性 | property setter 比较新旧值 |
-| 值插值 | `Tween` / `ColorTween` | `Tween` / `ColorTween` |
-| 每帧更新 | `setState` → `build` → `layout` | `request_layout()` / `request_repaint()` |
+| 动画触发 | `didUpdateWidget` 比较新旧属性 | `AnimatedProps.update()` 比较新旧目标 |
+| 值插值 | `Tween` / `ColorTween` / `AlignmentTween` | `Tween` / `ColorTween` / 元组·Alignment 逐分量 |
+| 每帧更新 | `setState` → `build` → `layout` | 逐帧 `setattr` 子组件属性，setter 自行失效 |
 | 子组件感知 | 零感知 | 零感知 |
-| 布局期间防触发 | Widget 不可变，重建时自然区分 | `_layout_flag` 标记 |
+| 布局期间防触发 | Widget 不可变，重建时自然区分 | 动画作用于配置属性（`preferred_width`），天然无冲突 |
 | 容器尺寸动画 | `Container` 用新约束 rebuild | `request_layout()` 重新布局子组件 |

@@ -89,6 +89,10 @@ python examples/control_flow/demo_match.py
 # 后台任务演示（run_in_background）⭐
 python examples/core/demo_background.py
 
+# 动画演示（推荐）⭐
+python examples/core/demo_animation_declarative.py  # 声明式：AnimatedProps 隐式动画 + 过渡 + 合成层
+python examples/core/demo_animation_explicit.py     # 显式：AnimationController + 动画组 + TweenSequence
+
 # 综合示例（多组件集成）
 python examples/demo_complete.py
 ```

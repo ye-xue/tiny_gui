@@ -36,7 +36,7 @@ class AnimatedBuilder(Component):
         )
 
     注意：builder 在渲染阶段调用，不应在其中修改组件布局属性（offset_x/y、width/height 等）。
-    位置/尺寸动画应使用 AnimatedPositioned / AnimatedContainer 等布局动画组件。
+    位置/尺寸动画应使用 AnimatedProps 逐帧更新组件属性。
     """
 
     def __init__(

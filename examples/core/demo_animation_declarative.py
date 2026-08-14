@@ -1,42 +1,35 @@
 """
 声明式动画演示
 
-Part 1 — Implicit Animation 隐式动画
-  属性变化时自动执行动画：
-  - AnimatedOpacity：透明度动画
-  - AnimatedPositioned：位置动画
-  - AnimatedScale：缩放动画
-  - AnimatedContainer：尺寸/颜色动画
+Part 1 — AnimatedProps 属性驱动隐式动画
+  包裹效果/容器组件，属性目标变化时自动执行动画：
+  - opacity：透明度动画
+  - dx/dy：位移动画
+  - scale_x/scale_y：缩放动画
+  - preferred_width/preferred_height/bg_color：尺寸/颜色动画
+  - Align.alignment：对齐位置动画
+  - Padding.padding：内边距动画
+  - Transform.rotation：旋转动画
 
 Part 2 — Transition 过渡动画
   - FadeTransition：淡入淡出
   - ScaleTransition：缩放出现/消失
   - SlideTransition：滑动出现/消失（left/right/top/bottom）
 
-Part 3 — Compositing 合成层动画
-  Opacity / Transform / ClipRect 配合 AnimationController 驱动：
+Part 3 — 合成层动画
+  统一使用 AnimatedProps 包裹效果组件：
   - Opacity：透明度呼吸 0.2 ↔ 1.0
   - Transform：旋转 0° → 360°
-  - ClipRect：水平揭示 0% → 100%
+  - ClipRect：水平揭示（reveal）
 """
 
-from tiny_gui import Button, Column, ListView, SizedBox, Text, Window
+from tiny_gui import Button, Column, Container, ListView, Padding, SizedBox, Text, Window
 from tiny_gui.core import Color, Font, Rect
-from tiny_gui.core.animation import (
-    AnimationController,
-    CurvedAnimation,
-    Curves,
-    Tween,
-)
 from tiny_gui.ui.core import BoxConstraints
-from tiny_gui.ui.display.implicit_animations import (
-    AnimatedContainer,
-    AnimatedOpacity,
-    AnimatedPositioned,
-    AnimatedScale,
-)
+from tiny_gui.ui.display.animated_props import AnimatedProps
 from tiny_gui.ui.display.transition import FadeTransition, ScaleTransition, SlideTransition
 from tiny_gui.ui.effects import ClipRect, Opacity, Transform
+from tiny_gui.ui.layouts.align import Align, Alignment
 
 
 def _hex_color(hex_str: str) -> Color:
@@ -74,63 +67,124 @@ class _ColorBox(Column):
 
 
 # ═══════════════════════════════════════════════════════════
-#  Part 1: Implicit Animation 隐式动画
+#  Part 1: AnimatedProps 属性驱动隐式动画
 # ═══════════════════════════════════════════════════════════
 
 
 class ImplicitAnimDemo(Column):
     def __init__(self):
         super().__init__()
-        self._anim_opacity = AnimatedOpacity(
+        self._anim_opacity = AnimatedProps(
             opacity=1.0,
             duration=0.5,
-            child=_ColorBox("#409eff", "Opacity"),
+            child=Opacity(child=_ColorBox("#409eff", "Opacity")),
         )
-        self._anim_position = AnimatedPositioned(
-            left=0,
-            top=0,
+        self._anim_position = AnimatedProps(
+            dx=0,
+            dy=0,
             duration=0.5,
-            child=_ColorBox("#67c23a", "Position"),
+            child=Transform(child=_ColorBox("#67c23a", "Position")),
         )
-        self._anim_scale = AnimatedScale(
-            scale=1.0,
+        self._anim_scale = AnimatedProps(
+            scale_x=1.0,
+            scale_y=1.0,
             duration=0.5,
-            child=_ColorBox("#e6a23c", "Scale"),
+            child=Transform(child=_ColorBox("#e6a23c", "Scale")),
         )
-        self._anim_container = AnimatedContainer(
-            width=100,
-            height=40,
-            color=Color(64, 158, 255),
+        self._anim_container = AnimatedProps(
+            preferred_width=100,
+            preferred_height=40,
+            bg_color=Color(64, 158, 255),
             duration=0.5,
-            child=Text("Container", font_size=10, bold=True),
+            child=Container(
+                width=100,
+                height=40,
+                bg_color=Color(64, 158, 255),
+                alignment="center",
+                child=Text("Container", font_size=10, bold=True),
+            ),
+        )
+        self._anim_align = AnimatedProps(
+            alignment=Alignment(-1.0, -1.0),
+            duration=0.5,
+            child=Align(
+                alignment=Alignment(-1.0, -1.0),
+                child=Container(width=60, height=30, bg_color=Color(64, 158, 255)),
+            ),
+        )
+        self._anim_padding = AnimatedProps(
+            padding=(5, 5, 5, 5),
+            duration=0.5,
+            child=Padding(
+                padding=(5, 5, 5, 5),
+                child=Container(width=120, height=30, bg_color=Color(103, 194, 58)),
+            ),
+        )
+        self._anim_rotation = AnimatedProps(
+            rotation=0,
+            duration=0.5,
+            child=Transform(
+                rotation=0,
+                child=Container(width=40, height=40, bg_color=Color(230, 162, 60)),
+            ),
         )
         self._children = [
             self._anim_opacity,
             self._anim_position,
             self._anim_scale,
             self._anim_container,
+            self._anim_align,
+            self._anim_padding,
+            self._anim_rotation,
         ]
         for c in self._children:
             c.parent = self
 
     def toggle_animations(self):
-        self._anim_opacity.opacity = 0.3 if self._anim_opacity.opacity > 0.5 else 1.0
-        self._anim_position.left = 80 if self._anim_position.left < 40 else 0
-        self._anim_scale.scale = 1.5 if self._anim_scale.scale < 1.2 else 1.0
-        if self._anim_container.width < 120:
-            self._anim_container.width = 200
-            self._anim_container.height = 60
-            self._anim_container.color = Color(230, 162, 60)
+        opacity_target = self._anim_opacity.targets["opacity"]
+        self._anim_opacity.update(opacity=0.3 if opacity_target > 0.5 else 1.0)
+
+        dx_target = self._anim_position.targets["dx"]
+        self._anim_position.update(dx=80 if dx_target < 40 else 0)
+
+        scale_target = self._anim_scale.targets["scale_x"]
+        self._anim_scale.update(
+            scale_x=1.5 if scale_target < 1.2 else 1.0,
+            scale_y=1.5 if scale_target < 1.2 else 1.0,
+        )
+
+        width_target = self._anim_container.targets["preferred_width"]
+        if width_target < 120:
+            self._anim_container.update(
+                preferred_width=200,
+                preferred_height=60,
+                bg_color=Color(230, 162, 60),
+            )
         else:
-            self._anim_container.width = 100
-            self._anim_container.height = 40
-            self._anim_container.color = Color(64, 158, 255)
+            self._anim_container.update(
+                preferred_width=100,
+                preferred_height=40,
+                bg_color=Color(64, 158, 255),
+            )
+
+        align_target = self._anim_align.targets["alignment"]
+        self._anim_align.update(
+            alignment=Alignment(1.0, 1.0) if align_target == Alignment(-1.0, -1.0) else Alignment(-1.0, -1.0)
+        )
+
+        padding_target = self._anim_padding.targets["padding"]
+        self._anim_padding.update(
+            padding=(30, 20, 30, 20) if padding_target == (5, 5, 5, 5) else (5, 5, 5, 5)
+        )
+
+        rotation_target = self._anim_rotation.targets["rotation"]
+        self._anim_rotation.update(rotation=90 if rotation_target == 0 else 0)
 
     def get_preferred_size(self):
-        return (450, 220)
+        return (450, 360)
 
     def layout(self, constraints):
-        self._intrinsic_size = (450, 220)
+        self._intrinsic_size = (450, 360)
         self.width, self.height = self._intrinsic_size
         y = 10
         for child in self._children:
@@ -138,10 +192,10 @@ class ImplicitAnimDemo(Column):
                 min_width=0,
                 max_width=200,
                 min_height=0,
-                max_height=60,
+                max_height=50,
             )
             child.layout(child_constraints)
-            child.set_bounds_internal(20, y, 200, 60)
+            child.set_bounds_internal(20, y, 200, 50)
             y += 50
         return self._intrinsic_size
 
@@ -237,7 +291,7 @@ class TransitionDemo(Column):
 
 
 # ═══════════════════════════════════════════════════════════
-#  Part 3: Compositing 合成层动画
+#  Part 3: 合成层动画 — AnimatedProps 包裹效果组件
 # ═══════════════════════════════════════════════════════════
 
 
@@ -246,83 +300,36 @@ class CompositingDemo(Column):
         super().__init__()
         self._animating = False
 
-        self._opacity_ctrl = AnimationController(duration=1.2)
-        self._opacity_curved = CurvedAnimation(self._opacity_ctrl, Curves.ease_in_out)
-        self._opacity_anim = Tween(0.2, 1.0).animate(self._opacity_curved)
-        self._opacity_box = Opacity(
+        self._opacity_anim = AnimatedProps(
             opacity=0.2,
-            child=_ColorBox("#409eff", "Opacity", width=130, height=45),
+            duration=1.2,
+            child=Opacity(opacity=0.2, child=_ColorBox("#409eff", "Opacity", width=130, height=45)),
         )
-
-        self._transform_ctrl = AnimationController(duration=2.0)
-        self._transform_curved = CurvedAnimation(self._transform_ctrl, Curves.ease_in_out)
-        self._rotation_anim = Tween(0.0, 360.0).animate(self._transform_curved)
-        self._transform_box = Transform(
+        self._transform_anim = AnimatedProps(
             rotation=0,
-            child=_ColorBox("#67c23a", "Transform", width=130, height=45),
+            duration=2.0,
+            child=Transform(rotation=0, child=_ColorBox("#67c23a", "Transform", width=130, height=45)),
+        )
+        self._clip_anim = AnimatedProps(
+            reveal=1.0,
+            duration=1.0,
+            child=ClipRect(reveal=1.0, child=_ColorBox("#e6a23c", "ClipRect", width=130, height=45)),
         )
 
-        self._clip_ctrl = AnimationController(duration=1.0)
-        self._clip_curved = CurvedAnimation(self._clip_ctrl, Curves.ease_out)
-        self._clip_anim = Tween(0.0, 1.0).animate(self._clip_curved)
-        self._clip_inner = _ColorBox("#e6a23c", "ClipRect", width=130, height=45)
-        self._clip_box = ClipRect(child=self._clip_inner)
-
-        self._children = [self._opacity_box, self._transform_box, self._clip_box]
+        self._children = [self._opacity_anim, self._transform_anim, self._clip_anim]
         for c in self._children:
             c.parent = self
 
-    def mount(self):
-        super().mount()
-        window = self.get_root_window()
-        if window and hasattr(window, "animation_manager"):
-            window.animation_manager.register(self._opacity_ctrl)
-            window.animation_manager.register(self._transform_ctrl)
-            window.animation_manager.register(self._clip_ctrl)
-        self._opacity_anim.add_listener(self._on_animation_changed)
-        self._rotation_anim.add_listener(self._on_animation_changed)
-        self._clip_anim.add_listener(self._on_animation_changed)
-        self._opacity_ctrl.forward()
-        self._transform_ctrl.forward()
-        self._clip_ctrl.forward()
-        self._animating = True
-
-    def unmount(self):
-        self._opacity_anim.remove_listener(self._on_animation_changed)
-        self._rotation_anim.remove_listener(self._on_animation_changed)
-        self._clip_anim.remove_listener(self._on_animation_changed)
-        window = self.get_root_window()
-        if window and hasattr(window, "animation_manager"):
-            window.animation_manager.unregister(self._opacity_ctrl)
-            window.animation_manager.unregister(self._transform_ctrl)
-            window.animation_manager.unregister(self._clip_ctrl)
-        super().unmount()
-
-    def _on_animation_changed(self):
-        self._opacity_box.opacity = self._opacity_anim.value
-        self._transform_box.rotation = self._rotation_anim.value
-        self.request_repaint()
-
     def toggle(self):
         if self._animating:
-            self._opacity_ctrl.reverse()
-            self._transform_ctrl.reverse()
-            self._clip_ctrl.reverse()
+            self._opacity_anim.update(opacity=0.2)
+            self._transform_anim.update(rotation=0)
+            self._clip_anim.update(reveal=1.0)
         else:
-            self._opacity_ctrl.forward()
-            self._transform_ctrl.forward()
-            self._clip_ctrl.forward()
+            self._opacity_anim.update(opacity=1.0)
+            self._transform_anim.update(rotation=360)
+            self._clip_anim.update(reveal=0.0)
         self._animating = not self._animating
-        self._ensure_running()
-
-    def _ensure_running(self):
-        window = self.get_root_window()
-        if window and hasattr(window, "animation_manager"):
-            window.animation_manager.register(self._opacity_ctrl)
-            window.animation_manager.register(self._transform_ctrl)
-            window.animation_manager.register(self._clip_ctrl)
-            if not window.animation_manager._is_running:
-                window.animation_manager.start()
 
     def get_preferred_size(self):
         return (450, 170)
@@ -344,24 +351,7 @@ class CompositingDemo(Column):
         return self._intrinsic_size
 
     def render(self, ctx, bg_rect=None):
-        # 局部坐标模型：paint() 框架层已 translate 到自身位置，render 只绘制局部坐标
-        for child in [self._opacity_box, self._transform_box]:
-            if child.visible:
-                child.paint(ctx)
-
-        clip_progress = self._clip_anim.value
-        clip_child = self._clip_box
-        if clip_child.visible:
-            if clip_progress < 1.0:
-                clip_w = int(130 * clip_progress)
-                if clip_w >= 1:
-                    ctx.save_clip()
-                    # 局部坐标：裁剪位置用 clip_child 相对本组件的偏移
-                    ctx.clip_rect(clip_child.offset_x, clip_child.offset_y, clip_w, 45)
-                    clip_child.paint(ctx)
-                    ctx.restore_clip()
-            else:
-                clip_child.paint(ctx)
+        super().render(ctx)
 
 
 # ═══════════════════════════════════════════════════════════
@@ -374,13 +364,14 @@ def main():
     print("声明式动画演示")
     print("=" * 60)
     print()
-    print("Part 1: Implicit Animation — 属性变化时自动动画")
+    print("Part 1: AnimatedProps — 属性目标变化时自动动画")
+    print("  透明度 / 位移 / 缩放 / 尺寸颜色 / 对齐 / 内边距 / 旋转")
     print("  点击「切换属性」触发属性变化")
     print()
     print("Part 2: Transition — 过渡动画（淡入淡出/缩放/滑动）")
     print("  点击「显示 / 隐藏」切换")
     print()
-    print("Part 3: Compositing — 合成层动画（透明度/旋转/裁剪）")
+    print("Part 3: 合成层动画 — AnimatedProps 包裹效果组件")
     print("  点击「播放 / 反转」切换动画方向")
     print()
 
@@ -415,7 +406,7 @@ def main():
 
     content = Column(
         children=[
-            Text(text="Part 1: Implicit Animation 隐式动画", font_size=14, bold=True),
+            Text(text="Part 1: AnimatedProps 隐式动画", font_size=14, bold=True),
             SizedBox(height=5),
             btn_implicit,
             implicit_demo,
@@ -425,7 +416,7 @@ def main():
             btn_transition,
             transition_demo,
             SizedBox(height=20),
-            Text(text="Part 3: Compositing 合成层动画", font_size=14, bold=True),
+            Text(text="Part 3: 合成层动画", font_size=14, bold=True),
             SizedBox(height=5),
             btn_compositing,
             compositing_demo,

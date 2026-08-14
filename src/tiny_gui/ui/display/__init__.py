@@ -4,6 +4,7 @@
 """
 
 from .animated_builder import AnimatedBuilder
+from .animated_props import AnimatedProps
 from .avatar import Avatar
 from .badge import Badge
 from .button import Button
@@ -15,15 +16,6 @@ from .icon import Icon
 from .icons import *  # noqa: F401 F403
 from .icons import __all__ as _icon_names
 from .image import Image
-from .implicit_animations import (
-    AnimatedAlign,
-    AnimatedContainer,
-    AnimatedOpacity,
-    AnimatedPadding,
-    AnimatedPositioned,
-    AnimatedRotation,
-    AnimatedScale,
-)
 from .progress import Progress
 from .svg import Svg
 from .tag import Tag  # type: ignore[assignment]  # 组件 Tag 覆盖 icons 中的 Tag 图标（同名冲突，按组件语义导出）
@@ -57,12 +49,6 @@ __all__ = [
     "ScaleTransition",
     "SlideTransition",
     "AnimatedBuilder",
-    "AnimatedOpacity",
-    "AnimatedPositioned",
-    "AnimatedScale",
-    "AnimatedContainer",
-    "AnimatedAlign",
-    "AnimatedPadding",
-    "AnimatedRotation",
+    "AnimatedProps",
     "VirtualTable",
 ] + list(_icon_names)

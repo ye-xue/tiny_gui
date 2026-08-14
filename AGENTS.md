@@ -350,17 +350,6 @@ def set_bounds_internal(self, offset_x, offset_y, width, height):
 2. 组件无法被 SizedBox 等容器强制约束
 3. 嵌套布局中的尺寸不一致
 
-**唯一例外：AnimatedContainer 的 `_layout_flag` 保护**
-
-AnimatedContainer 重写 `set_bounds_internal` 仅为了设置 `_layout_flag`，防止 `width`/`height` setter 触发动画，不修改尺寸参数：
-
-```python
-def set_bounds_internal(self, offset_x, offset_y, width, height):
-    self._layout_flag = True
-    super().set_bounds_internal(offset_x, offset_y, width, height)
-    self._layout_flag = False
-```
-
 **用户设定的 `width`/`height` 如何生效？**
 
 用户设定的尺寸通过 `effective_xxx` 属性在 `get_preferred_size()` 中返回，然后在 `layout()` 中参与约束计算：
@@ -394,7 +383,7 @@ def layout(self, constraints):
 - 直接在 `layout()` 中根据约束和内容计算尺寸，设置 `self.width` 和 `self.height`
 - Flex 容器必须执行 Phase 2 re-layout（跳过 Flexible 子组件）
 - 使用 `set_bounds_internal()` 设置子组件位置和尺寸
-- 子组件不得重写 `set_bounds_internal()` 来修改父组件给定的尺寸（AnimatedContainer 的 `_layout_flag` 保护除外）
+- 子组件不得重写 `set_bounds_internal()` 来修改父组件给定的尺寸
 - 用户设定的 `width`/`height` 通过 `effective_xxx` 属性在 `get_preferred_size()` 中返回
 - 详细布局流程请参阅 `docs/GUIDE_layout.md`
 
@@ -538,78 +527,124 @@ Tween (补间)
 
 隐式动画是 Flutter 风格的核心动画模式：**属性变化时自动执行动画过渡，子组件对动画零感知**。
 
-与显式动画（需手动管理 `AnimationController`、实现 `Animatable` 接口）不同，隐式动画只需修改组件属性，动画自动触发。
+与显式动画（需手动管理 `AnimationController`、实现 `Animatable` 接口）不同，隐式动画只需修改组件属性（或调用 `update()`），动画自动触发。
 
-##### 8.6.1 可用组件
+##### 8.6.1 统一范式：`AnimatedProps` 属性驱动
 
-| 组件 | 动画属性 | 内部机制 | 帧回调 |
-|------|---------|---------|--------|
-| `AnimatedOpacity` | `opacity` (0.0~1.0) | `Tween` 插值透明度 | `request_repaint()` |
-| `AnimatedPositioned` | `left`, `top` | `Tween` 插值位移 | `request_repaint()` |
-| `AnimatedScale` | `scale` | `Tween` 插值缩放 | `request_repaint()` |
-| `AnimatedContainer` | `width`, `height`, `color` | `Tween` + `ColorTween` | `request_layout()` |
+**`AnimatedProps` 是唯一的属性驱动隐式动画组件**（`ui/display/animated_props.py`）。它包裹任意组件（效果组件或其他组件），把目标属性 kwargs 逐帧写入子组件，子组件对动画零感知：
 
-##### 8.6.2 设计原则
+```python
+from tiny_gui.ui.display.animated_props import AnimatedProps
 
-**原则 1：子组件零感知**
+# 初始目标 kwargs 为快照（直接赋值，不触发动画）
+anim = AnimatedProps(
+    opacity=0.2, rotation=360,              # 目标属性：数值 / Color / 颜色字符串 / 数值元组 / Alignment
+    duration=1.2, curve=Curves.ease_in_out,
+    child=Opacity(opacity=1.0, child=box),
+)
 
-子组件不需要实现任何动画接口、不需要持有 `AnimationController`、不需要知道自己在被动画化。动画完全由父级 `Animated*` 组件负责。
+# 目标变化 → 从当前插值自动 tween 到新目标
+anim.update(opacity=0.8, rotation=0)
+```
+
+**支持的目标值类型与 Tween 对应：**
+
+| 目标值类型 | Tween | 典型属性 |
+|:---|:---|:---|
+| 数值（int/float） | `Tween` | `opacity`, `rotation`, `scale_x/y`, `dx/dy`, `reveal`, `preferred_width/height` |
+| `Color` / 十六进制字符串 / rgb 元组 | `ColorTween` | `bg_color`, `border_color`, `shadow_color` |
+| 数值元组 | 逐分量插值 | `padding`, `margin` |
+| `Alignment(x, y)` | 逐分量插值 | `Align.alignment` |
+
+**关键规则：**
+
+1. **子组件零感知**：子组件不需要实现任何动画接口、不需要持有 `AnimationController`、不需要知道自己在被动画化。动画完全由父级 `AnimatedProps` 组件负责。
+2. **失效职责在子组件**：`AnimatedProps` 逐帧 `setattr` 子组件属性，不调用 `request_repaint`/`request_layout`——由子组件 property setter 自行失效（效果组件 `request_repaint`、布局组件 `request_layout`），符合组件自治原则。动画期间的持续重绘由 AnimationManager 帧循环驱动。
+3. **属性校验**：目标属性必须在子组件上存在（`hasattr`），目标值类型必须可插值，否则构造或 `update()` 时抛 `ValueError`（防拼写错误静默失败）。
+4. **快照不触发动画**：构造时 kwargs 直接赋给子组件（初始状态）；只有 `update()` 才启动动画。
+5. **响应式组合**：`AnimatedProps` 不处理响应式绑定；用户可在自己的 `create_effect` 中调用 `update()` 响应信号变化。
+6. **命中测试零改动**：子组件属性就是当前动画值（单状态语义），`find_component_at` 无需读取插值。
 
 ```python
 # ✅ 正确：子组件是普通组件，对动画一无所知
-AnimatedOpacity(opacity=0.5, child=Text("Hello"))
+AnimatedProps(opacity=0.5, child=Opacity(child=Text("Hello")))
 
 # ❌ 错误：不要在子组件中写动画逻辑
 class MyAnimatedText(Text, Animatable):  # 不需要这样
     ...
 ```
 
-**原则 2：`request_repaint()` vs `request_layout()` 的选择**
+##### 8.6.2 与效果组件配合（合成层动画）
 
-| 动画类型 | 回调 | 原因 |
-|---------|------|------|
-| 透明度、位移、缩放 | `request_repaint()` | 只影响渲染变换，子组件布局不变 |
-| 尺寸变化 | `request_layout()` | 子组件需要新的布局约束，必须重新 layout |
-
-这是与 Flutter 行为一致的关键设计：Flutter 的 `AnimatedContainer` 在 `build()` 中用新尺寸创建 `Container`，子 widget 自然拿到新约束重新 layout。我们用 `request_layout()` 达到同样效果。
-
-**原则 3：`_layout_flag` 防止布局期间误触发动画**
-
-`AnimatedContainer` 的 `width`/`height` 是 Python property。框架在 `layout()` 和 `set_bounds_internal()` 中也会设置这些属性，但不应触发动画。通过 `_layout_flag` 标记区分：
+效果组件（`Opacity`/`Transform`/`ClipRect`/`Shadow`/`Border`/`Background`）保持纯静态，由 `AnimatedProps` 包裹驱动：
 
 ```python
-# layout() 中：只更新目标值，不触发动画
-self._layout_flag = True
-self.width, self.height = self._intrinsic_size
-self._layout_flag = False
+# 透明度呼吸：0.2 ↔ 1.0
+fade = AnimatedProps(opacity=0.2, duration=1.2, child=Opacity(opacity=0.2, child=box))
+fade.update(opacity=1.0)
 
-# 用户代码中：触发动画
-anim_container.width = 200  # _layout_flag=False → 创建 Tween → 启动动画
+# 旋转：0° → 360°（Transform 旋转枢轴为局部中心）
+spin = AnimatedProps(rotation=360, duration=2.0, child=Transform(rotation=0, child=box))
+
+# ClipRect 水平揭示：新增 reveal 属性（0.0~1.0，默认 1.0 完全显示）
+reveal = AnimatedProps(reveal=0.0, duration=1.0, child=ClipRect(reveal=1.0, child=content))
+reveal.update(reveal=1.0)
 ```
 
-**原则 4：`set_bounds_internal` 仅设置 `_layout_flag`，不修改尺寸**
+> `ClipRect.reveal` 是唯一为此新增的可动画属性：`render` 的裁剪宽度与 `find_component_at` 的命中范围均按揭示比例收窄，动画期间天然一致。
 
-`AnimatedContainer` 重写 `set_bounds_internal` 仅为了设置 `_layout_flag`，防止 `width`/`height` setter 触发动画。尺寸参数直接传递给父类，不做任何修改：
+##### 8.6.3 布局动画
+
+`AnimatedProps` 逐帧赋布局属性同样生效——布局组件 setter 自带 `request_layout()`，动画帧循环驱动每帧重新布局：
 
 ```python
-def set_bounds_internal(self, x, y, width, height):
-    self._layout_flag = True
-    super().set_bounds_internal(x, y, width, height)
-    self._layout_flag = False
+# 尺寸/背景色动画：Container 用基类 preferred_width/height 与 bg_color
+box = AnimatedProps(
+    preferred_width=200, preferred_height=60, bg_color=Color(230, 162, 60),
+    duration=0.5,
+    child=Container(width=100, height=40, bg_color=Color(64, 158, 255), child=Text("Box")),
+)
+
+# 对齐动画：Align 的 alignment 属性
+align = AnimatedProps(
+    alignment=Alignment(1.0, 1.0), duration=0.5,
+    child=Align(alignment=Alignment(-1.0, -1.0), child=box),
+)
+
+# 内边距动画：Padding 的 padding 属性
+pad = AnimatedProps(
+    padding=(30, 20, 30, 20), duration=0.5,
+    child=Padding(padding=(5, 5, 5, 5), child=content),
+)
 ```
 
-**原则 5：`render()` 使用动画插值而非目标值**
+**注意**：动画应作用于"配置型"属性（`preferred_width`/`preferred_height` 等），而非布局引擎写入的 `width`/`height`。配置属性变化触发 `request_layout()`，布局引擎在下一帧按新配置重新布局——不需要任何 `_layout_flag` 之类的保护机制。
 
-绘制时必须使用 `_xxx_anim.value`（当前帧插值），而非 `self.width`/`self.height`（property 返回目标终值）。否则动画会瞬间跳到终点，没有平滑过渡。
+##### 8.6.4 内部原理
 
-```python
-# ✅ 正确：使用动画当前帧插值
-w = self._width_anim.value
-ctx.draw_rectangle(Rect(self.x, self.y, w, h), ...)
-
-# ❌ 错误：使用目标终值，动画无过渡
-ctx.draw_rectangle(Rect(self.x, self.y, self.width, self.height), ...)
 ```
+AnimatedProps.update(opacity=0.8)
+       ↓
+  属性变化？ target == 当前目标 → no-op
+       ↓
+  每属性：Tween(当前插值, 新目标).animate(curved)   ← 从当前值续接
+       ↓
+  controller.reset() + forward() + AnimationManager.register
+       ↓
+┌──────────────────────────────────────────────────────────┐
+│ Window._on_paint()                                       │
+│   1. AnimationManager._process_frame(delta)              │
+│      → controller.on_animation_frame()                   │
+│      → controller 通知 AnimatedProps._on_animation_changed│
+│        → 逐属性 setattr(child, name, anim.value)         │
+│          → 子组件 setter 自行 request_repaint/layout      │
+│   2. Layout → Paint                                     │
+└──────────────────────────────────────────────────────────┘
+```
+
+- listener 挂在 **controller** 上（每帧无条件通知），而非各 Animation（Animation 仅值变化时通知，完成帧可能因缓存值相同而静默）
+- 多属性共享单个 controller：任一属性 `update()` 会重启所有进行中的属性动画（与历史 AnimatedContainer 行为一致）
+- 帧循环驱动重绘，`_on_animation_changed` 无需调用 `request_repaint`
 
 ### 9. 事件处理
 
@@ -1513,8 +1548,7 @@ def layout(self, constraints: BoxConstraints):
 | `ui/feedback/simple_loading.py` | `SimpleLoading`, `DotLoading` |
 | `ui/effects/opacity.py`, `ui/effects/transform.py`, `ui/effects/clip_rect.py` | `Opacity`, `Transform`, `ClipRect` |
 | `ui/display/transition.py` | `FadeTransition`, `ScaleTransition`, `SlideTransition` |
-| `ui/display/implicit_animations.py` | `AnimatedOpacity`, `AnimatedPositioned`, `AnimatedScale`, `AnimatedContainer` |
-| `ui/display/animated_builder.py` | `AnimatedBuilder` |
+| `ui/display/animated_props.py`, `ui/display/animated_builder.py` | `AnimatedProps`, `AnimatedBuilder` |
 
 #### 检查方法
 
@@ -2020,7 +2054,7 @@ def render(self, context):
 - 反馈组件：Tooltip, Popover, Alert, Loading, Notification, Drawer, Console
 - 控制流组件：Match, Show, ForEach
 - 导航组件：Tabs, Menu, Breadcrumb, Pagination, Steps
-- 动画组件：AnimatedOpacity, AnimatedPositioned, AnimatedScale, AnimatedContainer, FadeTransition, ScaleTransition, SlideTransition
+- 动画组件：AnimatedProps, AnimatedBuilder, FadeTransition, ScaleTransition, SlideTransition
 - 效果组件（包装器）：Opacity, Transform, ClipRect, ClipPath, Shadow, Border, Background, Visible, Disabled
 - 其他组件：Shortcuts, Actions, MediaQuery, RouterView
 

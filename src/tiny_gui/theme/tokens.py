@@ -140,7 +140,7 @@ class ColorTokens:
     # 输入框拖拽手柄
     RESIZE_HANDLE = Color.from_rgba(100, 100, 100, 180)
     RESIZE_HANDLE_HOVERED = Color.from_rgba(60, 60, 60, 220)
-    # AnimatedContainer 默认占位背景
+    # 占位背景色（示例/容器默认背景）
     BG_PLACEHOLDER = Color.from_hex("#C8C8C8")
 
 

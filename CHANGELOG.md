@@ -1,5 +1,29 @@
 # Changelog
 
+## v0.6.1 - 统一隐式动画为 AnimatedProps
+
+> ⚠️ **破坏性变更**：移除全部 7 个 `Animated*` 隐式动画组件（`AnimatedOpacity`、`AnimatedPositioned`、`AnimatedScale`、`AnimatedRotation`、`AnimatedContainer`、`AnimatedAlign`、`AnimatedPadding`），统一由新的 `AnimatedProps` 属性驱动动画组件替代。
+
+- **新增 `AnimatedProps`**（`ui/display/animated_props.py`）：属性 kwargs 糖衣式隐式动画组件，包裹任意组件（效果组件或其他组件），逐帧把插值写入子组件属性
+  - 构造 kwargs 为初始快照（不触发动画），`update(**targets)` 从当前插值动画到新目标
+  - 支持数值（`Tween`）、Color/颜色字符串（`ColorTween`）、数值元组、`Alignment`（逐分量插值）
+  - 失效由子组件 setter 自行处理（`request_repaint`/`request_layout`），组件自治
+  - 命中测试零改动：子组件属性即当前动画值（单状态语义）
+- **`ClipRect` 新增 `reveal` 属性**（0.0~1.0 水平揭示），render 与命中测试同步按揭示比例收窄，配合 `AnimatedProps` 实现揭示动画
+- **Demo 更新**：`demo_animation_declarative.py`（Part 1/3）、`demo_tween_sequence.py`（Part 2）改为 `AnimatedProps` 写法；Part 3 合成层动画从手动 controller/tween/listener 接线（约 80 行）简化为纯属性更新（约 10 行）
+- **示例整合**：动画示例按"声明式/显式"两条线整合——`demo_tween_sequence.py` 并入 `demo_animation_declarative.py`（Align/Padding/Rotation 隐式动画）与 `demo_animation_explicit.py`（TweenSequence 多段补间），删除该文件
+- **迁移对照**：
+  | 旧组件 | 新写法 |
+  |:---|:---|
+  | `AnimatedOpacity(opacity=...)` | `AnimatedProps(opacity=..., child=Opacity(...))` |
+  | `AnimatedPositioned(left/top=...)` | `AnimatedProps(dx/dy=..., child=Transform(...))` |
+  | `AnimatedScale(scale=...)` | `AnimatedProps(scale_x/scale_y=..., child=Transform(...))` |
+  | `AnimatedRotation(turns=...)` | `AnimatedProps(rotation=turns*360, child=Transform(...))` |
+  | `AnimatedContainer(width/height/color=...)` | `AnimatedProps(preferred_width/preferred_height/bg_color=..., child=Container(...))` |
+  | `AnimatedAlign(alignment=...)` | `AnimatedProps(alignment=Alignment(x,y), child=Align(...))` |
+  | `AnimatedPadding(padding=...)` | `AnimatedProps(padding=..., child=Padding(...))` |
+- **文档**：AGENTS.md §5 移除 `_layout_flag` 例外条款、§8.6 重写为 AnimatedProps 范式；docs/GUIDE_animation.md 同步更新
+
 ## v0.6.0 - 响应式列表与渲染流程重构
 
 > ⚠️ **破坏性变更**：Match/Show 改为仅支持 builder 模式（延迟创建）；窗口事件分发与渲染坐标体系调整，依赖旧内部 API 的代码需适配。

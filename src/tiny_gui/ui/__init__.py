@@ -30,10 +30,7 @@ from .control_flow import ForEach, Match, Show
 from .core import BoxConstraints, Component, Key
 from .display import (
     AnimatedBuilder,
-    AnimatedContainer,
-    AnimatedOpacity,
-    AnimatedPositioned,
-    AnimatedScale,
+    AnimatedProps,
     Avatar,
     Badge,
     Button,
@@ -269,10 +266,7 @@ __all__ = [
     "ScaleTransition",
     "SlideTransition",
     "AnimatedBuilder",
-    "AnimatedOpacity",
-    "AnimatedPositioned",
-    "AnimatedScale",
-    "AnimatedContainer",
+    "AnimatedProps",
     "VirtualTable",
     # 导航组件
     "Menu",
