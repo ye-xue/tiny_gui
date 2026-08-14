@@ -4,7 +4,7 @@ Chart 图表组件
 """
 
 import math
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Tuple, Union, cast
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
@@ -337,12 +337,12 @@ class Chart(Component):
             **kwargs: 基类 Component 参数（如 key, id, on_click 等）
         """
         super().__init__(**kwargs)
-        self.type = type
+        self.type = self.convert_enum(type, ChartType)
         self._datasets = []
-        self.datasets = datasets
+        self.datasets = datasets or []
         self.data = data
-        self.labels = labels
-        self.colors = colors
+        self.labels = labels or []
+        self.colors = colors if colors is not None else DEFAULT_COLORS
         self.fill = fill
         self.smooth = smooth
         self.show_dots = show_dots
@@ -354,7 +354,7 @@ class Chart(Component):
         self.bar_radius = bar_radius
         self.inner_radius_ratio = inner_radius_ratio
         self.grid_color = grid_color
-        self.reference_lines = reference_lines
+        self.reference_lines = reference_lines or []
         self.tooltip = tooltip
         self.legend = legend
         self.title = title
@@ -362,26 +362,26 @@ class Chart(Component):
         self.background_color = background_color
         self.stacked = stacked
         self.index_axis = index_axis
-        self.scales = scales
+        self.scales = scales or {}
         self._rebuild_datasets()
 
-        self._hover_point = None
-        self._hover_bar = None
-        self._hover_slice = None
+        self._hover_point: Optional[Tuple[int, int]] = None
+        self._hover_bar: Optional[Tuple[int, int]] = None
+        self._hover_slice: Optional[int] = None
         self._tooltip_text = ""
-        self._tooltip_x = 0
-        self._tooltip_y = 0
+        self._tooltip_x: float = 0
+        self._tooltip_y: float = 0
         self._tooltip_visible = False
 
         self._chart_tooltip = Tooltip()
         self._chart_tooltip.parent = self
 
-        self._cached_points = {}
-        self._cached_bars = {}
-        self._cached_pie_slices = {}
-        self._cached_radar_points = {}
-        self._cached_scatter_points = {}
-        self._cached_bubble_points = {}
+        self._cached_points: Dict[Tuple[int, int], Tuple[float, float]] = {}
+        self._cached_bars: Dict[Tuple[int, int], Tuple[float, float, float, float]] = {}
+        self._cached_pie_slices: Dict[int, Tuple[float, float]] = {}
+        self._cached_radar_points: Dict[Tuple[int, int], Tuple[float, float]] = {}
+        self._cached_scatter_points: Dict[Tuple[int, int], Tuple[float, float]] = {}
+        self._cached_bubble_points: Dict[Tuple[int, int], Tuple[float, float, float]] = {}
 
         self.on(EventType.MOUSE_MOVE, self._on_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._on_mouse_leave)
@@ -399,40 +399,40 @@ class Chart(Component):
         if index < len(self._datasets):
             ds_color = self._datasets[index].get("color")
             if ds_color:
-                return ds_color
+                return cast(Color, ds_color)
         return self._colors[index % len(self._colors)]
 
     def _get_series_name(self, index: int) -> str:
         if index < len(self._datasets):
-            return self._datasets[index].get("label", "")
+            return str(self._datasets[index].get("label", ""))
         return ""
 
     def _get_point_color(self, series_index: int, point_index: int) -> Optional[Color]:
         if series_index < len(self._datasets):
             point_colors = self._datasets[series_index].get("point_colors", [])
             if point_index < len(point_colors) and point_colors[point_index]:
-                return point_colors[point_index]
+                return cast(Color, point_colors[point_index])
         return None
 
     def _get_bar_color(self, series_index: int, group_index: int) -> Optional[Color]:
         if series_index < len(self._datasets):
             bar_colors = self._datasets[series_index].get("bar_colors", [])
             if group_index < len(bar_colors) and bar_colors[group_index]:
-                return bar_colors[group_index]
+                return cast(Color, bar_colors[group_index])
         return None
 
     def _get_slice_color(self, slice_index: int) -> Color:
         if self._datasets:
             slice_colors = self._datasets[0].get("slice_color", [])
             if slice_index < len(slice_colors) and slice_colors[slice_index]:
-                return slice_colors[slice_index]
+                return cast(Color, slice_colors[slice_index])
         return self._colors[slice_index % len(self._colors)]
 
-    def _get_xy_data(self) -> List[List[Dict]]:
+    def _get_xy_data(self) -> List[List[Any]]:
         return [ds.get("data", []) for ds in self._datasets]
 
     def _get_scale_config(self, axis: str) -> Dict[str, Any]:
-        return self._scales.get(axis, {})
+        return cast(Dict[str, Any], self._scales.get(axis, {}))
 
     # ==================== 鼠标事件 ====================
 
@@ -475,7 +475,7 @@ class Chart(Component):
             self.request_repaint()
 
     def _hit_test_line(self, local_x, local_y):
-        hit_radius = 12
+        hit_radius = 12.0
         best = None
         best_dist = hit_radius
         for (si, pi), (px, py) in self._cached_points.items():
@@ -498,8 +498,8 @@ class Chart(Component):
                 parts.append(f"{label}: {val}")
                 self._tooltip_text = "\n".join(parts)
                 px, py = self._cached_points[(si, pi)]
-                self._tooltip_x = px
-                self._tooltip_y = py
+                self._tooltip_x = float(px)
+                self._tooltip_y = float(py)
                 self._tooltip_visible = True
         else:
             self._tooltip_visible = False
@@ -527,8 +527,8 @@ class Chart(Component):
                 parts.append(f"{label}: {val}")
                 self._tooltip_text = "\n".join(parts)
                 bx, by, bw, bh = self._cached_bars[(si, gi)]
-                self._tooltip_x = bx + bw / 2
-                self._tooltip_y = by
+                self._tooltip_x = float(bx + bw / 2)
+                self._tooltip_y = float(by)
                 self._tooltip_visible = True
         else:
             self._tooltip_visible = False
@@ -568,8 +568,8 @@ class Chart(Component):
                 label = self._labels[best] if best < len(self._labels) else f"#{best + 1}"
                 pct = (val / total) * 100
                 self._tooltip_text = f"{label}: {val} ({pct:.1f}%)"
-                self._tooltip_x = cx
-                self._tooltip_y = cy
+                self._tooltip_x = float(cx)
+                self._tooltip_y = float(cy)
                 self._tooltip_visible = True
         else:
             self._tooltip_visible = False
@@ -577,7 +577,7 @@ class Chart(Component):
             self.request_repaint()
 
     def _hit_test_radar(self, local_x, local_y):
-        hit_radius = 12
+        hit_radius = 12.0
         best = None
         best_dist = hit_radius
         for (si, pi), (px, py) in self._cached_radar_points.items():
@@ -600,8 +600,8 @@ class Chart(Component):
                 parts.append(f"{label}: {val}")
                 self._tooltip_text = "\n".join(parts)
                 px, py = self._cached_radar_points[(si, pi)]
-                self._tooltip_x = px
-                self._tooltip_y = py
+                self._tooltip_x = float(px)
+                self._tooltip_y = float(py)
                 self._tooltip_visible = True
         else:
             self._tooltip_visible = False
@@ -612,7 +612,7 @@ class Chart(Component):
         self._hit_test_pie(local_x, local_y)
 
     def _hit_test_scatter(self, local_x, local_y):
-        hit_radius = 12
+        hit_radius = 12.0
         best = None
         best_dist = hit_radius
         for (si, pi), (px, py) in self._cached_scatter_points.items():
@@ -634,8 +634,8 @@ class Chart(Component):
                 parts.append(f"x: {pt.get('x', 0)}, y: {pt.get('y', 0)}")
                 self._tooltip_text = "\n".join(parts)
                 px, py = self._cached_scatter_points[(si, pi)]
-                self._tooltip_x = px
-                self._tooltip_y = py
+                self._tooltip_x = float(px)
+                self._tooltip_y = float(py)
                 self._tooltip_visible = True
         else:
             self._tooltip_visible = False
@@ -663,8 +663,8 @@ class Chart(Component):
                 parts.append(f"x: {pt.get('x', 0)}, y: {pt.get('y', 0)}, r: {pt.get('r', 0)}")
                 self._tooltip_text = "\n".join(parts)
                 px, py, _ = self._cached_bubble_points[(si, pi)]
-                self._tooltip_x = px
-                self._tooltip_y = py
+                self._tooltip_x = float(px)
+                self._tooltip_y = float(py)
                 self._tooltip_visible = True
         else:
             self._tooltip_visible = False
@@ -1325,7 +1325,7 @@ class Chart(Component):
             context.draw_ellipse(
                 Rect(cx - r, cy - r, r * 2, r * 2), fill_color=Color(0, 0, 0, 0), border_color=grid_color
             )
-        start_angle = -90
+        start_angle = -90.0
         self._cached_pie_slices.clear()
         for i, val in enumerate(data):
             if val <= 0:

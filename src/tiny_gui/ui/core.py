@@ -5,7 +5,8 @@ UI组件核心
 
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Callable, Dict, Optional, Sequence, Tuple, Union
+from enum import Enum
+from typing import TYPE_CHECKING, Callable, Dict, Optional, Sequence, Tuple, Type, TypeVar, Union
 
 from ..core.current_window import get_current_window
 from ..core.events import Event, EventType
@@ -15,6 +16,8 @@ from ..platform.window import CursorType
 
 if TYPE_CHECKING:
     from .window import Window
+
+E = TypeVar("E", bound=Enum)
 
 
 class BoxConstraints:
@@ -844,7 +847,7 @@ class Component:
         pass
 
     @staticmethod
-    def convert_enum(value, enum_class):
+    def convert_enum(value, enum_class: Type[E]) -> E:
         """
         通用的 Enum 转换方法
 
