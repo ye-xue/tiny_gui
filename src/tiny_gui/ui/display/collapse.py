@@ -3,10 +3,11 @@ Collapse 折叠面板组件
 通过折叠/展开内容区域来节省空间
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Callable, List, Optional, Tuple
 
 from ...core import Font, Rect
+from ...core.animation import AnimationController, CurvedAnimation, EaseOutCurve
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
@@ -23,6 +24,9 @@ class CollapseItem:
     child: Optional[Component] = None
     disabled: bool = False
     expanded: bool = False
+    # 展开动画进度（0~1，由 Collapse 驱动，不属于用户配置）
+    _progress: float = field(default=0.0, init=False, repr=False)
+    _anim_from: float = field(default=0.0, init=False, repr=False)
 
 
 class Collapse(Component):
@@ -74,6 +78,13 @@ class Collapse(Component):
         self._hovered_index = -1
         self._on_change = on_change
 
+        # 展开/收起动画（单 controller，进度 0→1 映射到各 item）
+        self._anim_ctrl = AnimationController(duration=0.3)
+        self._anim_curved = CurvedAnimation(self._anim_ctrl, EaseOutCurve())
+        # 初始置为已完成，避免首帧误触发动画
+        self._anim_ctrl._elapsed = self._anim_ctrl._duration
+        self._anim_ctrl.add_listener(self._on_anim_changed)
+
         # property 参数走 setter
         self.items = items or []
         self.accordion = accordion
@@ -93,7 +104,39 @@ class Collapse(Component):
     @items.setter
     def items(self, value: List[CollapseItem]):
         self._items = value
+        for item in self._items:
+            item._progress = 1.0 if item.expanded else 0.0
+            item._anim_from = item._progress
         self.request_layout()
+
+    def _start_toggle_anim(self):
+        """展开/收起切换动画；无动画环境时直接跳变。"""
+        window = self.get_root_window()
+        am = getattr(window, "animation_manager", None) if window else None
+        if am is None:
+            for item in self._items:
+                item._progress = 1.0 if item.expanded else 0.0
+            return
+        for item in self._items:
+            item._anim_from = item._progress
+        self._anim_ctrl.reset()
+        self._anim_ctrl.forward()
+        am.register(self._anim_ctrl)
+
+    def _on_anim_changed(self):
+        v = self._anim_curved.value
+        for item in self._items:
+            target = 1.0 if item.expanded else 0.0
+            item._progress = item._anim_from + (target - item._anim_from) * v
+        self.request_layout()
+
+    def on_unmount(self):
+        self._anim_ctrl.stop()
+        window = self.get_root_window()
+        am = getattr(window, "animation_manager", None) if window else None
+        if am is not None:
+            am.unregister(self._anim_ctrl)
+        super().on_unmount()
 
     def _get_header_height(self) -> float:
         return 40
@@ -110,8 +153,8 @@ class Collapse(Component):
                 idx = i
                 break
             y_offset += header_h
-            if item.expanded and item.child:
-                y_offset += item.child.get_preferred_size()[1]
+            if item.child:
+                y_offset += item.child.get_preferred_size()[1] * item._progress
         if idx != self._hovered_index:
             self._hovered_index = idx
             if idx >= 0 and not self._items[idx].disabled:
@@ -145,20 +188,20 @@ class Collapse(Component):
                         item.expanded = not item.expanded
                     if self._on_change is not None:
                         self._on_change(i, item.expanded)
-                    self.request_layout()
+                    self._start_toggle_anim()
                 break
             y_offset += header_h
-            if item.expanded and item.child:
-                y_offset += item.child.get_preferred_size()[1]
+            if item.child:
+                y_offset += item.child.get_preferred_size()[1] * item._progress
 
     def get_preferred_size(self) -> Tuple[float, float]:
         header_h = self._get_header_height()
         total_h = header_h * len(self._items)
         max_w = 300.0
         for item in self._items:
-            if item.expanded and item.child:
+            if item.child:
                 child_w, child_h = item.child.get_preferred_size()
-                total_h += child_h
+                total_h += child_h * item._progress
                 max_w = max(max_w, child_w)
         return (max_w, total_h)
 
@@ -169,7 +212,7 @@ class Collapse(Component):
 
         for item in self._items:
             total_h += header_h
-            if item.expanded and item.child:
+            if item.child:
                 child_constraints = BoxConstraints(
                     min_width=0,
                     max_width=constraints.max_width,
@@ -178,7 +221,7 @@ class Collapse(Component):
                 )
                 child_w, child_h = item.child.layout(child_constraints)
                 item.child.set_bounds_internal(0, total_h, child_w, child_h)
-                total_h += child_h
+                total_h += child_h * item._progress
                 max_child_w = max(max_child_w, child_w)
 
         self.width = max(constraints.min_width, min(max(max_child_w, 300), constraints.max_width))
@@ -186,9 +229,9 @@ class Collapse(Component):
 
         y_offset = 0.0
         for item in self._items:
-            if item.expanded and item.child:
+            if item.child:
                 item.child.set_bounds_internal(0, y_offset + header_h, item.child.width, item.child.height)
-                y_offset += header_h + item.child.height
+                y_offset += header_h + item.child.height * item._progress
             else:
                 y_offset += header_h
 
@@ -201,10 +244,14 @@ class Collapse(Component):
         for i, item in enumerate(self._items):
             self._render_header(context, i, item, y_offset, header_h)
             y_offset += header_h
-            if item.expanded and item.child and item.child.visible:
-                # child 已通过 set_bounds_internal(0, y_offset+header_h,...) 定位
+            if item.child and item._progress > 0 and item.child.visible:
+                # 展开动画：内容区按 progress 高度裁剪揭示
+                child_h = item.child.height
+                context.save_clip()
+                context.clip_rect(0, y_offset, self.width, child_h * item._progress)
                 item.child.paint(context)
-                y_offset += item.child.height
+                context.restore_clip()
+                y_offset += child_h * item._progress
 
     def _render_header(
         self, context: IGraphicsContext, index: int, item: CollapseItem, y_offset: float, header_h: float

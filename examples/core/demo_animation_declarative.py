@@ -23,7 +23,7 @@ Part 3 — 合成层动画
   - ClipRect：水平揭示（reveal）
 """
 
-from tiny_gui import Button, Column, Container, ListView, Padding, SizedBox, Text, Window
+from tiny_gui import Button, Column, Container, ListView, Padding, Row, SizedBox, Text, Window
 from tiny_gui.core import Color, Font, Rect
 from tiny_gui.ui.core import BoxConstraints
 from tiny_gui.ui.display.animated_props import AnimatedProps
@@ -300,10 +300,13 @@ class CompositingDemo(Column):
         super().__init__()
         self._animating = False
 
+        # Opacity 无限呼吸：repeat=0 + auto_reverse（挂载即自动播放）
         self._opacity_anim = AnimatedProps(
             opacity=0.2,
             duration=1.2,
-            child=Opacity(opacity=0.2, child=_ColorBox("#409eff", "Opacity", width=130, height=45)),
+            repeat=0,
+            auto_reverse=True,
+            child=Opacity(opacity=1.0, child=_ColorBox("#409eff", "Opacity", width=130, height=45)),
         )
         self._transform_anim = AnimatedProps(
             rotation=0,
@@ -322,14 +325,15 @@ class CompositingDemo(Column):
 
     def toggle(self):
         if self._animating:
-            self._opacity_anim.update(opacity=0.2)
             self._transform_anim.update(rotation=0)
             self._clip_anim.update(reveal=1.0)
         else:
-            self._opacity_anim.update(opacity=1.0)
             self._transform_anim.update(rotation=360)
             self._clip_anim.update(reveal=0.0)
         self._animating = not self._animating
+
+    def stop_breath(self):
+        self._opacity_anim.stop()
 
     def get_preferred_size(self):
         return (450, 170)
@@ -372,7 +376,7 @@ def main():
     print("  点击「显示 / 隐藏」切换")
     print()
     print("Part 3: 合成层动画 — AnimatedProps 包裹效果组件")
-    print("  点击「播放 / 反转」切换动画方向")
+    print("  Opacity 自动呼吸（repeat 循环）；按钮触发 Transform 旋转 / ClipRect 揭示")
     print()
 
     implicit_demo = ImplicitAnimDemo()
@@ -396,12 +400,20 @@ def main():
         on_click=lambda: transition_demo.toggle(),
     )
     btn_compositing = Button(
-        text="播放 / 反转",
+        text="旋转 / 揭示",
         type="primary",
         height=24,
         font_size=12,
         padding_x=8,
         on_click=lambda: compositing_demo.toggle(),
+    )
+    btn_stop = Button(
+        text="停止呼吸",
+        type="danger",
+        height=24,
+        font_size=12,
+        padding_x=8,
+        on_click=lambda: compositing_demo.stop_breath(),
     )
 
     content = Column(
@@ -418,7 +430,7 @@ def main():
             SizedBox(height=20),
             Text(text="Part 3: 合成层动画", font_size=14, bold=True),
             SizedBox(height=5),
-            btn_compositing,
+            Row(children=[btn_compositing, btn_stop], spacing=8),
             compositing_demo,
         ],
         spacing=10,

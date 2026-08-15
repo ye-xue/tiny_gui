@@ -14,13 +14,18 @@ AnimatedProps — 属性驱动隐式动画组件
     )
     anim.update(opacity=0.8, rotation=0)        # 从当前插值动画到新目标
 
+触发时机：
+    - 默认：构造 kwargs 为初始快照；update() 手动触发动画
+    - animate_on_mount=True：挂载时从子组件初值动画到目标（播放一次）
+    - repeat 非 None：挂载即启动循环（隐含 animate_on_mount）——
+      repeat=0 无限循环 / repeat=N 重复 N 次；auto_reverse=True 往返（呼吸）
+
 支持的目标值类型：
     - 数值（int/float）→ Tween
     - Color / 十六进制颜色字符串 / rgb 元组 → ColorTween
     - 数值 tuple/list → 逐分量 Tween（如 alignment、padding）
 
 说明：
-    - 构造时的目标 kwargs 为初始快照，直接赋给子组件，不触发动画
     - update() 对目标变化的属性，从当前插值重建 Tween 并启动动画
     - 动画期间 AnimationManager 帧循环驱动持续重绘，无需手动 request_repaint
 """
@@ -69,6 +74,13 @@ class AnimatedProps(Component):
     用法：
         AnimatedProps(opacity=0.5, duration=0.3, child=box)
         anim.update(opacity=0.9)   # 动画过渡到新目标
+
+        # 挂载时播放一次（fade-in）
+        AnimatedProps(opacity=0.0, duration=0.5, animate_on_mount=True, child=box)
+
+        # 无限呼吸（往返循环）
+        AnimatedProps(opacity=0.2, duration=1.2, repeat=0, auto_reverse=True,
+                      child=Opacity(opacity=1.0, child=box))
     """
 
     def __init__(
@@ -76,6 +88,10 @@ class AnimatedProps(Component):
         child: Optional[Component] = None,
         duration: float = 0.3,
         curve=None,
+        animate_on_mount: bool = False,
+        repeat: Optional[int] = None,
+        auto_reverse: bool = False,
+        keep_repeat_on_update: bool = True,
         **kwargs,
     ):
         """
@@ -83,6 +99,14 @@ class AnimatedProps(Component):
             child: 被动画的子组件（动画目标属性写入到它身上）
             duration: 动画持续时间（秒）
             curve: 缓动曲线（None 使用 ease_out）
+            animate_on_mount: 挂载时从子组件初值动画到目标值（播放一次）。
+                为 False 时构造 kwargs 直接快照到子组件。
+            repeat: 动画到达目标后的循环次数 —— None 不循环 / 0 无限循环 /
+                N 重复 N 次。非 None 时隐含挂载启动（无需再设 animate_on_mount）。
+            auto_reverse: 循环时是否往返播放（True 呼吸效果 / False 从头重播）。
+                仅配合 repeat 使用。
+            keep_repeat_on_update: update() 重启动画时是否保留循环配置
+                （默认 True 持续循环；设为 False 则本次更新后不再循环）。
             **kwargs: 目标属性 —— 键为 child 上的属性名，值为动画目标
                 （数值 / Color / 颜色字符串 / rgb 元组 / 数值元组）。
                 id / key / on_* 视为基类参数，其余全部视为动画目标属性。
@@ -96,12 +120,23 @@ class AnimatedProps(Component):
         self._targets: Dict[str, Any] = {}
         self._anim_map: Dict[str, Animation] = {}
         self._registered = False
+        # repeat 非 None 隐含挂载启动（循环需要 begin = 子组件初值）
+        self._animate_on_mount = animate_on_mount or repeat is not None
+        self._repeat = repeat
+        self._auto_reverse = auto_reverse
+        self._keep_repeat_on_update = keep_repeat_on_update
+        # 挂载动画的 begin 值（构造时子组件初值）
+        self._mount_begins: Dict[str, Any] = {}
 
         if child is not None:
             for name, value in targets.items():
                 self._validate_target(name, value)
                 self._make_tween(name, value, value)  # 构造时即校验目标类型
-                setattr(child, name, value)
+                if self._animate_on_mount:
+                    # 挂载动画：子组件保持初值（begin），mount 时动画到目标
+                    self._mount_begins[name] = getattr(child, name)
+                else:
+                    setattr(child, name, value)
                 self._targets[name] = value
         elif targets:
             raise ValueError("AnimatedProps 的动画目标属性需要非 None 的 child")
@@ -116,6 +151,8 @@ class AnimatedProps(Component):
         self._curved = CurvedAnimation(self._controller, self._curve)
         # 初始置为已完成，避免首帧误触发动画
         self._controller._elapsed = self._controller._duration
+        if repeat is not None:
+            self._controller.repeat(times=repeat, auto_reverse=auto_reverse)
         # listener 挂在 controller 上（每帧无条件通知），而非各 Animation
         # （Animation 仅值变化时通知，完成帧可能因缓存值相同而静默）
         self._controller.add_listener(self._on_animation_changed)
@@ -139,6 +176,11 @@ class AnimatedProps(Component):
     def targets(self) -> Dict[str, Any]:
         """当前目标值（只读视图，修改请调用 update()）。"""
         return dict(self._targets)
+
+    @property
+    def is_animating(self) -> bool:
+        """是否有进行中的动画（含循环播放）。"""
+        return self._controller.is_animation_active()
 
     # ==================== 动画目标管理 ====================
 
@@ -177,9 +219,25 @@ class AnimatedProps(Component):
             changed = True
 
         if changed:
-            self._controller.reset()
-            self._controller.forward()
-            self._ensure_animation_registered()
+            if not self._keep_repeat_on_update:
+                # 清除循环配置：本次动画播完后不再循环
+                # （AnimationController 无公开"取消循环"API，直接操作内部标志）
+                self._controller._repeat_enabled = False
+                self._controller._auto_reverse = False
+                self._controller._max_repeats = 0
+            self._start_animation()
+
+    def stop(self):
+        """停止动画推进（循环停止），子组件保留当前插值。
+
+        AnimationManager 会随 is_animation_active() 变为 False 自动清理帧循环。
+        """
+        self._controller.stop()
+
+    def _start_animation(self):
+        self._controller.reset()
+        self._controller.forward()
+        self._ensure_animation_registered()
 
     def _validate_target(self, name: str, value: Any):
         if self._child is None or not hasattr(self._child, name):
@@ -230,6 +288,17 @@ class AnimatedProps(Component):
     def mount(self):
         super().mount()
         self._ensure_animation_registered()
+        if self._animate_on_mount and self._mount_begins and not self._anim_map:
+            # 挂载动画：从构造时记录的初值动画到目标值（多属性共享 controller）
+            for name, begin in self._mount_begins.items():
+                end = self._targets[name]
+                if begin == end:
+                    continue  # 初值即目标，无需动画
+                tween = self._make_tween(name, begin, end)
+                anim = tween.animate(self._curved)
+                self._anim_map[name] = anim
+            if self._anim_map:
+                self._start_animation()
 
     def unmount(self):
         self._controller.remove_listener(self._on_animation_changed)

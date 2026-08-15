@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.6.2 - 帧调度修复与定时任务统一
+
+- **修复动画帧调度双通道自激循环（CPU 100% 卡顿）**：`Window._on_paint` 帧末的 `_pending_repaint` 不再在 `_frame_scheduled=True`（动画帧循环中）时立即 `invalidate_rect`——此前"16ms WM_TIMER + 帧末立即 invalidate"双通道使帧间隔坍缩为渲染耗时，无限动画（如 `repeat=0` 呼吸）时帧率失控导致 CPU 100%
+- **定时任务统一走 `timer_manager`**（原借用动画帧循环，空闲持续 60fps 渲染）：
+  - Carousel 自动轮播：帧循环每帧检查时间 → `set_interval` 定时切换
+  - Input 光标闪烁：无限 `AnimationController.repeat` → `set_interval(350ms)` 切换可见性
+  - Notification 自动关闭：帧循环轮询到期 → 每条消息一次性 `set_timer`
+  - Scrollbar 自动隐藏：50ms 轮询 → 延迟一次性 timer + 淡出 interval（~0.4s）
+- **浮层进出场动画（走动画系统）**：
+  - Modal：淡入淡出（0.25s）
+  - Drawer：按方向滑入/滑出 + 遮罩淡入淡出（0.3s）
+  - Message：每条消息淡入 + 从上方滑入（0.3s）
+  - Collapse：展开/收起内容区高度揭示动画（0.3s，ClipRect 裁剪 + 布局插值）
+  - 无动画环境（未挂载/测试）时自动降级为直接跳变，行为向后兼容
+- **测试**：新增 25 个用例（帧调度、timer 驱动、浮层动画、Collapse 进度），全量 3992 通过
+
 ## v0.6.1 - 统一隐式动画为 AnimatedProps
 
 > ⚠️ **破坏性变更**：移除全部 7 个 `Animated*` 隐式动画组件（`AnimatedOpacity`、`AnimatedPositioned`、`AnimatedScale`、`AnimatedRotation`、`AnimatedContainer`、`AnimatedAlign`、`AnimatedPadding`），统一由新的 `AnimatedProps` 属性驱动动画组件替代。
@@ -7,6 +23,7 @@
 - **新增 `AnimatedProps`**（`ui/display/animated_props.py`）：属性 kwargs 糖衣式隐式动画组件，包裹任意组件（效果组件或其他组件），逐帧把插值写入子组件属性
   - 构造 kwargs 为初始快照（不触发动画），`update(**targets)` 从当前插值动画到新目标
   - 支持数值（`Tween`）、Color/颜色字符串（`ColorTween`）、数值元组、`Alignment`（逐分量插值）
+  - **触发时机**：`animate_on_mount` 挂载播放一次；`repeat`/`auto_reverse` 循环或往返呼吸（repeat 非 None 隐含挂载启动）；`keep_repeat_on_update` 控制 update 是否保留循环；`stop()` 停止推进
   - 失效由子组件 setter 自行处理（`request_repaint`/`request_layout`），组件自治
   - 命中测试零改动：子组件属性即当前动画值（单状态语义）
 - **`ClipRect` 新增 `reveal` 属性**（0.0~1.0 水平揭示），render 与命中测试同步按揭示比例收窄，配合 `AnimatedProps` 实现揭示动画

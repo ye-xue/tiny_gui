@@ -1972,7 +1972,12 @@ class Window(Component):
                 self._pending_needs_layout = False
             if self._pending_repaint:
                 self._pending_repaint = False
-                if self._platform_window is not None:
+                # 动画帧循环中（_frame_scheduled=True）：下一帧已由 schedule_repaint 的
+                # WM_TIMER 排定，此处再立即 invalidate 会形成"渲染完立即下一帧"的
+                # 双通道自激循环——帧间隔坍缩为渲染耗时，导致 CPU 100% 与界面卡顿。
+                # 动画结束帧（stop_animation_timer 后 _frame_scheduled=False）与
+                # 非动画场景照常 invalidate，保证终值/交互变更能渲染。
+                if not self._frame_scheduled and self._platform_window is not None:
                     self._platform_window.invalidate_rect()
 
     def _on_timer(self, timer_id: int):

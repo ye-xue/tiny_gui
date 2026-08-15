@@ -7,6 +7,7 @@ Modal 模态遮罩组件（组合式架构）
 from typing import Callable, Optional, Tuple
 
 from ...core import Color, Rect
+from ...core.animation import AnimationController, CurvedAnimation, EaseOutCurve, Tween
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme.tokens import ColorTokens
@@ -32,6 +33,7 @@ class Modal(_OverlayComponentBase):
     - 支持点击遮罩关闭（可配置）
     - 支持自定义遮罩颜色和透明度
     - 支持 on_click_mask 回调，由调用方控制关闭行为
+    - 显示/隐藏淡入淡出过渡动画（无动画环境时直接跳变）
     - 注册到 Overlay 栈的 modal 层级（由 _OverlayComponentBase 自动管理）
 
     用法：
@@ -72,6 +74,14 @@ class Modal(_OverlayComponentBase):
         self._on_open = on_open
         self._on_click_mask = on_click_mask
 
+        # 淡入淡出动画（单 controller，进度 0→1）
+        self._anim_ctrl = AnimationController(duration=0.25)
+        self._anim_curved = CurvedAnimation(self._anim_ctrl, EaseOutCurve())
+        self._anim_tween = Tween(0.0, 1.0).animate(self._anim_curved)
+        # 初始置为已完成（进度 1），避免首帧误触发动画
+        self._anim_ctrl._elapsed = self._anim_ctrl._duration
+        self._anim_ctrl.add_listener(self._on_anim_changed)
+
         # property 参数走 setter
         # Modal 默认不可见（覆盖基类 _visible = True）
         self.visible = False
@@ -84,6 +94,66 @@ class Modal(_OverlayComponentBase):
             self.add_child(child)
 
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
+
+    @property
+    def visible(self) -> bool:
+        """动画淡出期间仍视为可见（保证淡出帧渲染与事件拦截）。"""
+        if self._visible:
+            return True
+        return self._anim_ctrl.is_animation_active()
+
+    @visible.setter
+    def visible(self, value: bool):
+        if self._visible == value:
+            return
+        self._visible = value
+        self.request_layout()
+
+    def show(self):
+        """显示浮层（淡入动画；无动画环境时直接显示）。"""
+        if self._visible:
+            return
+        self._visible = True
+        self.request_layout()
+        self._on_show()
+        self._start_anim(forward=True)
+
+    def hide(self):
+        """隐藏浮层（淡出动画；无动画环境时直接隐藏）。"""
+        if not self._visible:
+            return
+        self._visible = False
+        self.request_layout()
+        self._on_hide()
+        self._start_anim(forward=False)
+
+    def _start_anim(self, forward: bool):
+        window = self.get_root_window()
+        am = getattr(window, "animation_manager", None) if window else None
+        if am is None:
+            # 无动画环境（测试/未挂载）：直接跳变到目标进度
+            self._anim_ctrl._active = False
+            self._anim_ctrl._completed = True
+            self._anim_ctrl._elapsed = self._anim_ctrl._duration if forward else 0.0
+            return
+        if forward:
+            self._anim_ctrl.reset()
+            self._anim_ctrl.forward()
+        else:
+            self._anim_ctrl.reverse()
+        am.register(self._anim_ctrl)
+
+    def _on_anim_changed(self):
+        # 帧循环已驱动持续重绘，无需 request_repaint
+        pass
+
+    def on_unmount(self):
+        self._anim_ctrl.stop()
+        window = self.get_root_window()
+        am = getattr(window, "animation_manager", None) if window else None
+        if am is not None:
+            am.unregister(self._anim_ctrl)
+        super().on_unmount()
 
     def _on_show(self):
         if self._on_open is not None:
@@ -140,7 +210,7 @@ class Modal(_OverlayComponentBase):
         event.stop_propagation()
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
-        if not self._visible:
+        if not self.visible:
             self.width = 0
             self.height = 0
             return (0, 0)
@@ -160,20 +230,26 @@ class Modal(_OverlayComponentBase):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        if not self._visible:
+        if not self.visible:
             return
 
-        mask_alpha = int(self._mask_opacity * 255)
+        progress = self._anim_tween.value
+        if progress <= 0:
+            return
+
+        mask_alpha = int(self._mask_opacity * 255 * progress)
         mask_rect = Rect(0, 0, self.width, self.height)
         # ✅ self._mask_color 已是 Color，用 with_alpha 生成带透明度的新 Color
         mask_color = self._mask_color.with_alpha(mask_alpha)
         context.draw_rectangle(mask_rect, fill_color=mask_color)
 
         if self._child and self._child in self._children:
+            if progress < 1.0:
+                context.set_opacity(progress)
             self._child.paint(context)
 
     def find_component_at(self, x: float, y: float):
-        if not self._visible:
+        if not self.visible:
             return None
 
         if self._child and self._child in self._children:
@@ -186,6 +262,6 @@ class Modal(_OverlayComponentBase):
         return self
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
-        if not self._visible:
+        if not self.visible:
             return False
         return True

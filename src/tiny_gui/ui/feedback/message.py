@@ -7,6 +7,7 @@ Message - 消息提示组件
 
 from typing import List, Optional, Tuple, Union
 
+from ...core.animation import AnimationController, CurvedAnimation, EaseOutCurve
 from ...core.logger import logger
 from ...theme import DesignTokens
 from ..core import BoxConstraints, Component
@@ -177,6 +178,7 @@ class Message(_OverlayComponentBase):
             "closable": closable if closable is not None else self.closable,
             "timer_id": None,
             "hwnd": None,
+            "_anim_ctrl": None,
         }
 
         # max_count=0 表示无限制，直接显示
@@ -184,6 +186,7 @@ class Message(_OverlayComponentBase):
         if self.max_count == 0 or len(self.active_messages) < self.max_count:
             self.active_messages.append(msg)
             self._cached_message_components.extend(self._create_message_component(msg))
+            self._start_msg_anim(msg)
             self.request_layout()
         else:
             # 否则加入等待队列
@@ -256,6 +259,7 @@ class Message(_OverlayComponentBase):
 
         if msg in self.active_messages:
             self.active_messages.remove(msg)
+            self._stop_msg_anim(msg)
             for comp in msg.get("_parts", {}).values():
                 if comp in self._cached_message_components:
                     self._cached_message_components.remove(comp)
@@ -265,7 +269,41 @@ class Message(_OverlayComponentBase):
                 next_msg = self.pending_messages.pop(0)
                 self.active_messages.append(next_msg)
                 self._cached_message_components.extend(self._create_message_component(next_msg))
+                self._start_msg_anim(next_msg)
                 self.request_layout()
+
+    def _start_msg_anim(self, msg: dict):
+        """消息入场动画：淡入 + 从上方滑入（无动画环境时直接显示）。"""
+        if msg["_anim_ctrl"] is not None:
+            return
+        window = self.get_root_window()
+        am = getattr(window, "animation_manager", None) if window else None
+        if am is None:
+            return
+        ctrl = AnimationController(duration=0.3)
+        curved = CurvedAnimation(ctrl, EaseOutCurve())
+        msg["_anim_ctrl"] = ctrl
+        msg["_anim_curved"] = curved
+        ctrl.reset()
+        ctrl.forward()
+        am.register(ctrl)
+
+    def _stop_msg_anim(self, msg: dict):
+        ctrl = msg.get("_anim_ctrl")
+        if ctrl is None:
+            return
+        window = self.get_root_window()
+        am = getattr(window, "animation_manager", None) if window else None
+        if am is not None:
+            am.unregister(ctrl)
+        msg["_anim_ctrl"] = None
+
+    def _msg_anim_progress(self, msg: dict) -> float:
+        """当前消息的入场动画进度（无动画环境时为 1.0 完成态）。"""
+        curved = msg.get("_anim_curved")
+        if curved is None:
+            return 1.0
+        return float(curved.value)
 
     def _handle_close_click(self, msg: dict):
         """处理关闭按钮点击事件"""
@@ -452,13 +490,25 @@ class Message(_OverlayComponentBase):
 
             bg_color = color_map.get(msg_type, color_map[MessageType.INFO])
 
-            bg_rect = Rect(msg["_msg_offset_x"], msg["_msg_offset_y"], msg["_msg_width"], msg["_msg_height"])
+            # 入场动画：淡入 + 从上方滑入（progress 0→1）
+            progress = self._msg_anim_progress(msg)
+            if progress <= 0:
+                continue
+            slide_y = -24 * (1 - progress)
 
+            bg_rect = Rect(msg["_msg_offset_x"], msg["_msg_offset_y"] + slide_y, msg["_msg_width"], msg["_msg_height"])
+
+            if progress < 1.0:
+                context.save()
+                context.translate(0, slide_y)
+                context.set_opacity(progress)
             # color_map 中已是 Color 实例，直接使用，避免每帧 Color.from_hex 解析
             context.draw_rectangle(bg_rect, fill_color=bg_color, radius=border_radius)
 
             for comp in msg["_parts"].values():
                 comp.paint(context)
+            if progress < 1.0:
+                context.restore()
 
     def find_component_at(self, x: float, y: float) -> Optional["Component"]:
         """

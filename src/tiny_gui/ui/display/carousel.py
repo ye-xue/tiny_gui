@@ -3,7 +3,6 @@ Carousel 轮播图组件
 在有限空间内循环播放同一类型的图片/内容
 """
 
-import time
 from typing import Callable, List, Optional, Tuple
 
 from ...core import Rect
@@ -39,6 +38,7 @@ class Carousel(Component):
     """
 
     _current_index: int
+    _autoplay: bool
 
     @property
     def current_index(self) -> int:
@@ -58,7 +58,13 @@ class Carousel(Component):
 
     @autoplay.setter
     def autoplay(self, value: bool):
+        if self._autoplay == value:
+            return
         self._autoplay = value
+        if value:
+            self._start_autoplay()
+        else:
+            self._stop_autoplay()
 
     @property
     def interval(self) -> float:
@@ -67,6 +73,10 @@ class Carousel(Component):
     @interval.setter
     def interval(self, value: float):
         self._interval = value
+        if self._autoplay_timer_id is not None:
+            # 间隔变化时重启定时器
+            self._stop_autoplay()
+            self._start_autoplay()
 
     @property
     def show_arrows(self) -> bool:
@@ -121,7 +131,8 @@ class Carousel(Component):
         # 纯内部状态（无 property）
         self._hovered_arrow: Optional[str] = None
         self._hovered_indicator = -1
-        self._last_auto_time: float = 0
+        self._autoplay = False
+        self._autoplay_timer_id: Optional[int] = None
         self._arrow_left = Left(size=24, color=DesignTokens.colors.white)
         self._arrow_right = Right(size=24, color=DesignTokens.colors.white)
 
@@ -136,7 +147,6 @@ class Carousel(Component):
         self.show_arrows = show_arrows
         self.show_indicators = show_indicators
         self._on_change = on_change
-        self._last_auto_time = time.time() * 1000
 
         for item in self._items:
             item.parent = self
@@ -148,18 +158,36 @@ class Carousel(Component):
 
     def mount(self):
         super().mount()
-        if self._autoplay and self._items:
-            window = self.get_root_window()
-            animation_manager = getattr(window, "animation_manager", None)
-            if window is not None and animation_manager is not None:
-                animation_manager.register(self)
+        self._start_autoplay()
 
     def unmount(self):
-        window = self.get_root_window()
-        animation_manager = getattr(window, "animation_manager", None)
-        if window is not None and animation_manager is not None:
-            animation_manager.unregister(self)
+        self._stop_autoplay()
         super().unmount()
+
+    def _start_autoplay(self):
+        """启动自动轮播定时器（非动画帧循环，空闲零渲染）。"""
+        if not (self._autoplay and len(self._items) >= 2):
+            return
+        if self._autoplay_timer_id is not None:
+            return
+        window = self.get_root_window()
+        timer_manager = getattr(window, "timer_manager", None)
+        if window is not None and timer_manager is not None:
+            self._autoplay_timer_id = timer_manager.set_interval(
+                self._on_autoplay_tick, int(self._interval)
+            )
+
+    def _stop_autoplay(self):
+        if self._autoplay_timer_id is None:
+            return
+        window = self.get_root_window()
+        timer_manager = getattr(window, "timer_manager", None)
+        if window is not None and timer_manager is not None:
+            timer_manager.kill_timer(self._autoplay_timer_id)
+        self._autoplay_timer_id = None
+
+    def _on_autoplay_tick(self):
+        self.next()
 
     def _handle_mouse_move(self, event):
         if not hasattr(event, "mouse") or not event.mouse:
@@ -222,7 +250,6 @@ class Carousel(Component):
         new_idx = index % n
         if new_idx != self._current_index:
             self._current_index = new_idx
-            self._last_auto_time = time.time() * 1000
             if self._on_change is not None:
                 self._on_change(new_idx)
             self.request_layout()
@@ -238,16 +265,6 @@ class Carousel(Component):
         if n == 0:
             return
         self._go_to((self._current_index - 1) % n)
-
-    def is_animation_active(self) -> bool:
-        return self._autoplay and len(self._items) > 1
-
-    def on_animation_frame(self, frame):
-        if self._autoplay and len(self._items) > 1:
-            now = time.time() * 1000
-            if now - self._last_auto_time >= self._interval:
-                self.next()
-                self._last_auto_time = now
 
     def get_preferred_size(self) -> Tuple[float, float]:
         return (400, 200)

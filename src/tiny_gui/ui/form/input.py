@@ -6,7 +6,6 @@ Input 输入框组件
 from typing import Callable, Optional, Tuple, Union
 
 from ...core import Font, Rect
-from ...core.animation import AnimationController
 from ...core.events import EventType, ImePurpose
 from ...core.logger import logger
 from ...core.text_utils import (
@@ -30,6 +29,9 @@ class Input(Component):
     DEFAULT_PADDING_X = DesignTokens.spacing.SPACING_3
     DEFAULT_PADDING_Y = DesignTokens.spacing.SPACING_2
     DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_BASE
+    # 光标闪烁周期（毫秒，timer 驱动）
+    _BLINK_INTERVAL_MS = 350
+    _blink_timer_id: Optional[int]
 
     @property
     def text(self) -> str:
@@ -295,9 +297,7 @@ class Input(Component):
 
         self.cursor_pos = len(str(self.text))
         self.cursor_visible = True
-        self._cursor_anim = AnimationController(duration=0.7)
-        self._cursor_anim.repeat(times=0)
-        self._cursor_anim.add_listener(self._on_cursor_blink_frame)
+        self._blink_timer_id = None
 
         self.selection_start = -1
         self.selection_end = -1
@@ -1614,22 +1614,29 @@ class Input(Component):
             pass
 
     def _start_cursor_blink(self):
+        """启动光标闪烁定时器（timer 驱动，非动画帧循环，空闲零渲染）。"""
+        if self._blink_timer_id is not None:
+            return
         self.cursor_visible = True
         window = self.get_root_window()
-        if window and hasattr(window, "animation_manager"):
-            window.animation_manager.register(self._cursor_anim)
-        self._cursor_anim.reset()
-        self._cursor_anim.forward()
+        timer_manager = getattr(window, "timer_manager", None)
+        if window is not None and timer_manager is not None:
+            self._blink_timer_id = timer_manager.set_interval(self._on_blink_tick, self._BLINK_INTERVAL_MS)
+        self.request_repaint()
 
     def _stop_cursor_blink(self):
-        self._cursor_anim.stop()
+        if self._blink_timer_id is None:
+            return
+        window = self.get_root_window()
+        timer_manager = getattr(window, "timer_manager", None)
+        if window is not None and timer_manager is not None:
+            timer_manager.kill_timer(self._blink_timer_id)
+        self._blink_timer_id = None
         self.cursor_visible = False
 
-    def _on_cursor_blink_frame(self):
-        new_visible = self._cursor_anim.value <= 0.5
-        if new_visible != self.cursor_visible:
-            self.cursor_visible = new_visible
-            self.request_repaint()
+    def _on_blink_tick(self):
+        self.cursor_visible = not self.cursor_visible
+        self.request_repaint()
 
     def _on_scrollbar_scroll(self, offset: int):
         self.scroll_offset_y = offset

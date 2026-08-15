@@ -95,6 +95,27 @@ anim_align.update(alignment=Alignment(1.0, 1.0))
 | 数值元组 | 逐分量 | `padding`, `margin` |
 | `Alignment(x, y)` | 逐分量 | `Align.alignment` |
 
+**触发时机：**
+
+| 参数 | 默认 | 说明 |
+|:---|:---|:---|
+| `animate_on_mount` | `False` | 挂载时从子组件初值动画到目标（播放一次）；`False` 时构造 kwargs 直接快照 |
+| `repeat` | `None` | 循环次数：`None` 不循环 / `0` 无限 / `N` 重复 N 次。非 `None` 时隐含挂载启动 |
+| `auto_reverse` | `False` | 循环时往返（呼吸）；仅配合 `repeat` |
+| `keep_repeat_on_update` | `True` | `update()` 时是否保留循环配置 |
+
+```python
+# 挂载播放一次（fade-in）
+fade_in = AnimatedProps(opacity=0.0, duration=0.5, animate_on_mount=True, child=box)
+
+# 无限呼吸：挂载即播放，1.0 ↔ 0.2 往返
+breath = AnimatedProps(
+    opacity=0.2, duration=1.2, repeat=0, auto_reverse=True,
+    child=Opacity(opacity=1.0, child=box),
+)
+breath.stop()  # 停止呼吸，保留当前值
+```
+
 ---
 
 ## 3. 隐式动画内部工作原理

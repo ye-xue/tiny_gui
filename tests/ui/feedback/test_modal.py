@@ -1,4 +1,21 @@
+from unittest.mock import MagicMock
+
+from tiny_gui.core.animation import AnimationFrame
 from tiny_gui.ui import BoxConstraints, Modal, Text
+
+
+class _MockRoot:
+    _is_window = True
+
+    def __init__(self):
+        self.animation_manager = MagicMock()
+        self.timer_manager = MagicMock()
+        self.focus_manager = MagicMock()
+        self.wm = MagicMock()
+        self.hwnd = 12345
+
+    def __bool__(self):
+        return True
 
 
 class TestModal:
@@ -28,3 +45,47 @@ class TestModal:
         w, h = m.layout(constraints)
         assert w >= 0
         assert h >= 0
+
+    def test_show_starts_fade_in_animation(self):
+        root = _MockRoot()
+        m = Modal(mask_opacity=0.5)
+        m.parent = root
+        m.show()
+        assert m._anim_ctrl.is_running is True
+        assert root.animation_manager.register.called
+        assert m.visible is True
+
+    def test_hide_starts_fade_out_animation(self):
+        root = _MockRoot()
+        m = Modal()
+        m.parent = root
+        m.show()
+        m.hide()
+        assert m._anim_ctrl.is_animation_active() is True  # 淡出中仍视为可见
+        assert m.visible is True
+        # 无窗口环境时直接跳变隐藏
+        m2 = Modal()
+        m2.show()
+        m2.hide()
+        assert m2.visible is False
+
+    def test_render_uses_interpolated_opacity(self):
+        root = _MockRoot()
+        m = Modal(mask_opacity=0.5, child=Text(text="内容"))
+        m.parent = root
+        m.show()
+        m._anim_ctrl.on_animation_frame(AnimationFrame(timestamp=0, delta_time=0.125))
+        progress = m._anim_tween.value
+        assert 0 < progress < 1
+        ctx = MagicMock()
+        m.width, m.height = 500, 400
+        m.render(ctx)
+        ctx.set_opacity.assert_called_once_with(progress)
+
+    def test_render_completed_full_opacity(self):
+        m = Modal(mask_opacity=0.5, child=Text(text="内容"))
+        m.show()
+        ctx = MagicMock()
+        m.width, m.height = 500, 400
+        m.render(ctx)
+        ctx.set_opacity.assert_not_called()

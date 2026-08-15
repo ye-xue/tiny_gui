@@ -14,7 +14,6 @@ import time
 from typing import Callable, List, Optional, Tuple, Union
 
 from ...core import Font, Rect
-from ...core.animation import Animatable
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
@@ -43,6 +42,8 @@ class NotificationItem:
         self.on_close = on_close
         self.create_time = time.time()
         self.visible = True
+        # 自动关闭定时器 id（duration > 0 时由 add_item 调度）
+        self.timer_id: Optional[int] = None
 
     @property
     def type(self) -> MessageType:
@@ -53,7 +54,7 @@ class NotificationItem:
         self._type = Component.convert_enum(value, MessageType)
 
 
-class Notification(_OverlayComponentBase, Animatable):
+class Notification(_OverlayComponentBase):
     """
     通知提醒框组件
 
@@ -169,49 +170,34 @@ class Notification(_OverlayComponentBase, Animatable):
     def add_item(self, item: NotificationItem):
         self._items.append(item)
         self.request_layout()
-        self._ensure_animation_registered()
+        if item.duration > 0:
+            self._schedule_auto_close(item)
 
     def remove_item(self, index: int):
         if 0 <= index < len(self._items):
             item = self._items[index]
+            if item.timer_id is not None:
+                window = self.get_root_window()
+                timer_manager = getattr(window, "timer_manager", None)
+                if timer_manager is not None:
+                    timer_manager.kill_timer(item.timer_id)
+                item.timer_id = None
             if item.on_close:
                 item.on_close()
             self._items.pop(index)
             self.request_layout()
-            self._check_animation_unregister()
 
-    def _ensure_animation_registered(self):
-        if not self.is_animation_active():
+    def _schedule_auto_close(self, item: NotificationItem):
+        """自动关闭用一次性 timer 驱动（非动画帧循环，空闲零渲染）。"""
+        if item.timer_id is not None:
             return
-        win = self.get_root_window()
-        if win and hasattr(win, "animation_manager"):
-            win.animation_manager.register(self)
-
-    def _check_animation_unregister(self):
-        if self.is_animation_active():
-            return
-        win = self.get_root_window()
-        if win and hasattr(win, "animation_manager"):
-            win.animation_manager.unregister(self)
-
-    def _check_auto_close(self):
-        now = time.time()
-        changed = False
-        for item in self._items[:]:
-            if item.duration > 0 and now - item.create_time >= item.duration:
-                if item.on_close:
-                    item.on_close()
-                self._items.remove(item)
-                changed = True
-        if changed:
-            self.request_layout()
-            self._check_animation_unregister()
-
-    def is_animation_active(self) -> bool:
-        return any(item.duration > 0 for item in self._items)
-
-    def on_animation_frame(self, frame):
-        self._check_auto_close()
+        window = self.get_root_window()
+        timer_manager = getattr(window, "timer_manager", None)
+        if window is not None and timer_manager is not None:
+            def on_timeout(it=item):
+                if it in self._items:
+                    self.remove_item(self._items.index(it))
+            item.timer_id = timer_manager.set_timer(on_timeout, int(item.duration * 1000))
 
     def _handle_mouse_move(self, event):
         if not hasattr(event, "mouse") or not event.mouse:

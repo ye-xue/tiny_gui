@@ -80,6 +80,7 @@ class Scrollbar(Component):
         self._last_scroll_time = 0.0
         self._opacity = 1.0
         self._auto_hide_timer_id: Optional[int] = None
+        self._fade_timer_id: Optional[int] = None
 
         from ...core.events import EventType
 
@@ -169,12 +170,15 @@ class Scrollbar(Component):
         return False
 
     def _start_auto_hide_timer(self):
-        if self._auto_hide_timer_id is not None:
+        if self._auto_hide_timer_id is not None or self._fade_timer_id is not None:
             return
         window = self.get_root_window()
         timer_manager = getattr(window, "timer_manager", None)
         if window is not None and timer_manager is not None:
-            self._auto_hide_timer_id = timer_manager.set_interval(self._on_auto_hide_timer, 50)
+            # 一次性 timer：延迟 AUTO_HIDE_DELAY*60% 后进入淡出（空闲零渲染）
+            self._auto_hide_timer_id = timer_manager.set_timer(
+                self._on_auto_hide_delay, int(self.AUTO_HIDE_DELAY * 600)
+            )
 
     def _stop_auto_hide_timer(self):
         if self._auto_hide_timer_id is not None:
@@ -183,20 +187,38 @@ class Scrollbar(Component):
             if window is not None and timer_manager is not None:
                 timer_manager.kill_timer(self._auto_hide_timer_id)
             self._auto_hide_timer_id = None
+        self._stop_fade_timer()
 
-    def _on_auto_hide_timer(self):
-        if self._mode != ScrollbarMode.AUTO or not self._auto_visible:
-            self._stop_auto_hide_timer()
-            return
+    def _stop_fade_timer(self):
+        if self._fade_timer_id is not None:
+            window = self.get_root_window()
+            timer_manager = getattr(window, "timer_manager", None)
+            if window is not None and timer_manager is not None:
+                timer_manager.kill_timer(self._fade_timer_id)
+            self._fade_timer_id = None
 
+    def _on_auto_hide_delay(self):
+        """延迟结束：启动淡出 interval（仅淡出期间 ~0.4s 运行）。"""
+        self._auto_hide_timer_id = None
+        window = self.get_root_window()
+        timer_manager = getattr(window, "timer_manager", None)
+        if window is not None and timer_manager is not None:
+            self._fade_timer_id = timer_manager.set_interval(self._on_fade_tick, 16)
+
+    def _on_fade_tick(self):
         elapsed = time.time() - self._last_scroll_time
+        if self._mode != ScrollbarMode.AUTO or not self._auto_visible:
+            self._stop_fade_timer()
+            return
         if elapsed > self.AUTO_HIDE_DELAY:
             self._auto_visible = False
             self._opacity = 0.0
-            self._stop_auto_hide_timer()
+            self._stop_fade_timer()
             self.request_repaint()
-        elif elapsed > self.AUTO_HIDE_DELAY * 0.6:
-            self._opacity = max(0.0, 1.0 - (elapsed - self.AUTO_HIDE_DELAY * 0.6) / (self.AUTO_HIDE_DELAY * 0.4))
+        else:
+            self._opacity = max(
+                0.0, 1.0 - (elapsed - self.AUTO_HIDE_DELAY * 0.6) / (self.AUTO_HIDE_DELAY * 0.4)
+            )
             self.request_repaint()
 
     def notify_scroll_active(self):
@@ -204,6 +226,8 @@ class Scrollbar(Component):
             self._auto_visible = True
             self._last_scroll_time = time.time()
             self._opacity = 1.0
+            # 重置倒计时：取消进行中的延迟/淡出，重新开始（滚动即恢复显示）
+            self._stop_auto_hide_timer()
             self._start_auto_hide_timer()
 
     def _check_auto_hide(self):

@@ -1,4 +1,20 @@
+from unittest.mock import MagicMock
+
 from tiny_gui.ui import BoxConstraints, Carousel, Text
+
+
+class _MockRoot:
+    _is_window = True
+
+    def __init__(self):
+        self.animation_manager = MagicMock()
+        self.timer_manager = MagicMock()
+        self.focus_manager = MagicMock()
+        self.wm = MagicMock()
+        self.hwnd = 12345
+
+    def __bool__(self):
+        return True
 
 
 class TestCarousel:
@@ -22,6 +38,33 @@ class TestCarousel:
     def test_interval(self):
         c = Carousel(interval=5000)
         assert c.interval == 5000
+
+    def test_autoplay_uses_timer_not_frame_loop(self):
+        root = _MockRoot()
+        items = [Text(text="1"), Text(text="2")]
+        c = Carousel(items=items, autoplay=True, interval=2000)
+        c.parent = root
+        c.mount()
+        root.timer_manager.set_interval.assert_called()
+        root.animation_manager.register.assert_not_called()
+
+    def test_autoplay_tick_advances(self):
+        items = [Text(text="1"), Text(text="2")]
+        c = Carousel(items=items, autoplay=True)
+        assert c.current_index == 0
+        c._on_autoplay_tick()
+        assert c.current_index == 1
+        c._on_autoplay_tick()
+        assert c.current_index == 0  # 循环
+
+    def test_unmount_kills_timer(self):
+        root = _MockRoot()
+        items = [Text(text="1"), Text(text="2")]
+        c = Carousel(items=items, autoplay=True)
+        c.parent = root
+        c.mount()
+        c.unmount()
+        root.timer_manager.kill_timer.assert_called()
 
     def test_no_arrows(self):
         c = Carousel(show_arrows=False)

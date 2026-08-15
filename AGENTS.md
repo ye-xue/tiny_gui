@@ -523,6 +523,25 @@ Tween (补间)
 - **重复定时器**：`timer_manager.set_interval(callback, interval_ms)`
 - **主线程调度**：通过 `set_scheduler()` 将回调调度到主线程执行，避免 UI 更新的线程安全问题
 
+**按时变化性质选择机制（严禁"定时任务借用动画帧循环"）：**
+
+| 变化性质 | 机制 | 空闲开销 |
+|:---|:---|:---|
+| 每帧值连续变化（透明度/位移/旋转等） | 动画系统帧循环（AnimationManager/Scheduler） | 动画期间 60fps（合理） |
+| 定时点触发（N 秒后隐藏/切换/闪烁） | `timer_manager`（set_timer / set_interval） | **零渲染** |
+| 事件驱动瞬时变化（hover/拖拽/滚动） | `request_repaint()` 单次 | 零渲染 |
+
+```python
+# ✅ 正确：定时任务用 timer_manager（空闲零渲染）
+window.timer_manager.set_interval(self._on_autoplay_tick, self._interval)
+
+# ❌ 错误：用动画帧循环实现定时任务
+# is_animation_active() 恒 True + on_animation_frame 里检查时间
+# → 帧循环持续 60fps 渲染，只为定时点变化，空闲也烧 CPU
+```
+
+> 已统一改造的先例：Carousel 自动轮播、Input 光标闪烁、Notification 自动关闭（原借用帧循环 → timer_manager）；Scrollbar 自动隐藏（50ms 轮询 → 延迟 timer + 淡出 interval）。
+
 #### 8.6 隐式动画组件（Implicit Animations）
 
 隐式动画是 Flutter 风格的核心动画模式：**属性变化时自动执行动画过渡，子组件对动画零感知**。
@@ -561,9 +580,10 @@ anim.update(opacity=0.8, rotation=0)
 1. **子组件零感知**：子组件不需要实现任何动画接口、不需要持有 `AnimationController`、不需要知道自己在被动画化。动画完全由父级 `AnimatedProps` 组件负责。
 2. **失效职责在子组件**：`AnimatedProps` 逐帧 `setattr` 子组件属性，不调用 `request_repaint`/`request_layout`——由子组件 property setter 自行失效（效果组件 `request_repaint`、布局组件 `request_layout`），符合组件自治原则。动画期间的持续重绘由 AnimationManager 帧循环驱动。
 3. **属性校验**：目标属性必须在子组件上存在（`hasattr`），目标值类型必须可插值，否则构造或 `update()` 时抛 `ValueError`（防拼写错误静默失败）。
-4. **快照不触发动画**：构造时 kwargs 直接赋给子组件（初始状态）；只有 `update()` 才启动动画。
-5. **响应式组合**：`AnimatedProps` 不处理响应式绑定；用户可在自己的 `create_effect` 中调用 `update()` 响应信号变化。
-6. **命中测试零改动**：子组件属性就是当前动画值（单状态语义），`find_component_at` 无需读取插值。
+4. **默认快照不触发动画**：构造时 kwargs 直接赋给子组件（初始状态）；只有 `update()` 才启动动画。
+5. **触发时机参数**（见 8.6.5）：`animate_on_mount` 挂载播放一次；`repeat`/`auto_reverse` 循环或往返（呼吸）；`keep_repeat_on_update` 控制 update 是否保留循环；`stop()` 停止推进。
+6. **响应式组合**：`AnimatedProps` 不处理响应式绑定（响应式属性由目标组件自身 setter 瞬时响应，无动画）；用户可在自己的 `create_effect` 中调用 `update()` 响应信号变化。
+7. **命中测试零改动**：子组件属性就是当前动画值（单状态语义），`find_component_at` 无需读取插值。
 
 ```python
 # ✅ 正确：子组件是普通组件，对动画一无所知
@@ -579,9 +599,16 @@ class MyAnimatedText(Text, Animatable):  # 不需要这样
 效果组件（`Opacity`/`Transform`/`ClipRect`/`Shadow`/`Border`/`Background`）保持纯静态，由 `AnimatedProps` 包裹驱动：
 
 ```python
-# 透明度呼吸：0.2 ↔ 1.0
+# 透明度：0.2 → 1.0（update 驱动）
 fade = AnimatedProps(opacity=0.2, duration=1.2, child=Opacity(opacity=0.2, child=box))
 fade.update(opacity=1.0)
+
+# 透明度呼吸：1.0 ↔ 0.2 无限往返（挂载即自动播放）
+breath = AnimatedProps(
+    opacity=0.2, duration=1.2, repeat=0, auto_reverse=True,
+    child=Opacity(opacity=1.0, child=box),
+)
+breath.stop()  # 停止呼吸，保留当前值
 
 # 旋转：0° → 360°（Transform 旋转枢轴为局部中心）
 spin = AnimatedProps(rotation=360, duration=2.0, child=Transform(rotation=0, child=box))
@@ -645,6 +672,35 @@ AnimatedProps.update(opacity=0.8)
 - listener 挂在 **controller** 上（每帧无条件通知），而非各 Animation（Animation 仅值变化时通知，完成帧可能因缓存值相同而静默）
 - 多属性共享单个 controller：任一属性 `update()` 会重启所有进行中的属性动画（与历史 AnimatedContainer 行为一致）
 - 帧循环驱动重绘，`_on_animation_changed` 无需调用 `request_repaint`
+
+##### 8.6.5 触发时机
+
+`AnimatedProps` 提供动画触发时机配置（均为构造参数）：
+
+| 参数 | 默认 | 说明 |
+|:---|:---|:---|
+| `animate_on_mount` | `False` | 挂载时从子组件初值动画到目标值（播放一次）。`False` 时构造 kwargs 直接快照 |
+| `repeat` | `None` | 到达目标后的循环次数：`None` 不循环 / `0` 无限循环 / `N` 重复 N 次。非 `None` 时**隐含挂载启动**（循环需要 begin = 子组件初值） |
+| `auto_reverse` | `False` | 循环时是否往返（`True` 呼吸效果 / `False` 从头重播）。仅配合 `repeat` 使用 |
+| `keep_repeat_on_update` | `True` | `update()` 重启动画时是否保留循环配置（`False` 则本次更新后不再循环） |
+
+```python
+# 挂载播放一次（fade-in）：构造时不快照，mount 时 0.0 → 1.0
+fade_in = AnimatedProps(opacity=0.0, duration=0.5, animate_on_mount=True, child=box)
+
+# 无限呼吸：挂载即播放，1.0 ↔ 0.2 往返（repeat 非 None 隐含挂载启动）
+breath = AnimatedProps(
+    opacity=0.2, duration=1.2, repeat=0, auto_reverse=True,
+    child=Opacity(opacity=1.0, child=box),
+)
+breath.stop()                # 停止推进，保留当前值
+breath.update(opacity=0.5)   # 默认保留循环配置 → 继续呼吸（幅度 0.2↔0.5 区间外会变化）
+```
+
+- **mount 播放语义**：构造时记录子组件初值（`begin`），`mount()` 时创建 `Tween(begin→target)` 并启动；`begin == target` 的属性跳过
+- **循环机制**：透传 `AnimationController.repeat(times, auto_reverse)`；`reset()`/`forward()` 不清循环标志，`update()` 重启后循环配置天然持久
+- **`keep_repeat_on_update=False`**：`update()` 时清除循环标志（`AnimationController` 无公开"取消循环"API，内部直接操作私有标志）
+- **循环停止**：`stop()` → `controller.stop()` → `is_animation_active()=False` → AnimationManager 自动清理帧循环
 
 ### 9. 事件处理
 

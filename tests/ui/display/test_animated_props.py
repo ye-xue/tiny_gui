@@ -377,3 +377,138 @@ class TestLayout:
         anim.layout(constraints)
         assert child.width == 150
         assert child.height == 150
+
+
+class TestAnimateOnMount:
+    def test_no_snapshot_and_records_begin(self):
+        child = _MockChild(opacity=1.0)
+        anim = AnimatedProps(opacity=0.2, animate_on_mount=True, child=child)
+        assert child.opacity == 1.0  # 保持初值，不快照
+        assert anim._targets == {"opacity": 0.2}
+        assert anim._mount_begins == {"opacity": 1.0}
+        assert anim._anim_map == {}
+        assert anim._controller.is_animation_active() is False
+
+    def test_mount_plays_from_begin_to_target(self):
+        child = _MockChild(opacity=1.0)
+        anim = AnimatedProps(opacity=0.2, duration=0.5, curve=Curves.linear, animate_on_mount=True, child=child)
+        anim.mount()
+        anim_obj = anim._anim_map["opacity"]
+        assert anim_obj._tween.begin == pytest.approx(1.0)
+        assert anim_obj._tween.end == pytest.approx(0.2)
+        assert anim._controller.is_animation_active() is True
+
+    def test_mount_frame_updates_child(self):
+        child = _MockChild(opacity=1.0)
+        anim = AnimatedProps(opacity=0.2, duration=0.5, curve=Curves.linear, animate_on_mount=True, child=child)
+        anim.mount()
+        anim._controller.on_animation_frame(AnimationFrame(timestamp=0, delta_time=0.25))
+        assert child.opacity == pytest.approx(0.6)
+
+    def test_mount_skips_equal_begin_end(self):
+        child = _MockChild(opacity=1.0)
+        anim = AnimatedProps(opacity=1.0, animate_on_mount=True, child=child)
+        anim.mount()
+        assert anim._anim_map == {}
+        assert anim._controller.is_animation_active() is False
+
+    def test_default_still_snapshots(self):
+        child = _MockChild(opacity=1.0)
+        anim = AnimatedProps(opacity=0.2, child=child)
+        assert child.opacity == 0.2
+        anim.mount()
+        assert anim._anim_map == {}
+
+    def test_multiple_properties_mount_animation(self):
+        child = _MockChild(opacity=1.0, padding=(0, 0, 0, 0))
+        anim = AnimatedProps(
+            opacity=0.2, padding=(4, 4, 4, 4), animate_on_mount=True, child=child
+        )
+        anim.mount()
+        assert set(anim._anim_map) == {"opacity", "padding"}
+
+    def test_update_before_mount_wins(self):
+        child = _MockChild(opacity=1.0)
+        anim = AnimatedProps(opacity=0.2, animate_on_mount=True, child=child)
+        anim.update(opacity=0.5)
+        anim.mount()
+        anim_obj = anim._anim_map["opacity"]
+        assert anim_obj._tween.end == pytest.approx(0.5)
+        assert anim_obj._tween.begin == pytest.approx(1.0)
+
+
+class TestRepeat:
+    def test_repeat_implies_mount(self):
+        child = _MockChild(opacity=1.0)
+        anim = AnimatedProps(opacity=0.2, repeat=0, auto_reverse=True, child=child)
+        assert child.opacity == 1.0  # 不快照（隐含挂载动画）
+        assert anim._animate_on_mount is True
+        assert anim._mount_begins == {"opacity": 1.0}
+        anim.mount()
+        assert anim._controller.is_animation_active() is True
+
+    def test_repeat_auto_reverse_oscillates(self):
+        child = _MockChild(opacity=1.0)
+        anim = AnimatedProps(
+            opacity=0.2, duration=0.5, curve=Curves.linear, repeat=0, auto_reverse=True, child=child
+        )
+        anim.mount()
+        # 第一遍：1.0 → 0.2
+        anim._controller.on_animation_frame(AnimationFrame(timestamp=0, delta_time=0.5))
+        assert child.opacity == pytest.approx(0.2)
+        assert anim._controller.is_animation_active() is True  # 仍在循环
+        # 往返第二遍：0.2 → 1.0
+        anim._controller.on_animation_frame(AnimationFrame(timestamp=0, delta_time=0.5))
+        assert child.opacity == pytest.approx(1.0)
+        assert anim._controller.is_animation_active() is True
+
+    def test_repeat_finite_stops(self):
+        child = _MockChild(opacity=1.0)
+        anim = AnimatedProps(
+            opacity=0.2, duration=0.5, curve=Curves.linear, repeat=1, auto_reverse=False, child=child
+        )
+        anim.mount()
+        # 第 1 遍
+        anim._controller.on_animation_frame(AnimationFrame(timestamp=0, delta_time=0.5))
+        assert anim._controller.is_animation_active() is True
+        # 重复 1 遍（共 2 遍）后停止
+        anim._controller.on_animation_frame(AnimationFrame(timestamp=0, delta_time=0.5))
+        assert anim._controller.is_animation_active() is False
+        assert anim._controller.is_completed is True
+
+    def test_update_keeps_repeat_by_default(self):
+        child = _MockChild(opacity=1.0)
+        anim = AnimatedProps(opacity=0.2, duration=0.5, repeat=0, auto_reverse=True, child=child)
+        anim.mount()
+        anim.update(opacity=0.8)
+        assert anim._controller._repeat_enabled is True
+        # 更新后仍循环：播完一遍继续 active
+        anim._controller.on_animation_frame(AnimationFrame(timestamp=0, delta_time=0.5))
+        assert anim._controller.is_animation_active() is True
+
+    def test_keep_repeat_on_update_false_clears_loop(self):
+        child = _MockChild(opacity=1.0)
+        anim = AnimatedProps(
+            opacity=0.2, duration=0.5, repeat=0, auto_reverse=True,
+            keep_repeat_on_update=False, child=child,
+        )
+        anim.mount()
+        anim.update(opacity=0.8)
+        assert anim._controller._repeat_enabled is False
+        anim._controller.on_animation_frame(AnimationFrame(timestamp=0, delta_time=0.5))
+        assert anim._controller.is_animation_active() is False
+
+    def test_stop_stops_animation(self):
+        child = _MockChild(opacity=1.0)
+        anim = AnimatedProps(opacity=0.2, duration=0.5, repeat=0, auto_reverse=True, child=child)
+        anim.mount()
+        anim.stop()
+        assert anim._controller.is_animation_active() is False
+        assert anim.is_animating is False
+
+    def test_is_animating_property(self):
+        child = _MockChild(opacity=1.0)
+        anim = AnimatedProps(opacity=0.2, child=child)
+        assert anim.is_animating is False
+        anim.update(opacity=0.5)
+        assert anim.is_animating is True
