@@ -2,7 +2,7 @@
 
 import pytest
 
-from tiny_gui import create_computed, create_reactive_list, create_signal
+from tiny_gui import create_computed, create_signal
 from tiny_gui.ui import Column, Text
 from tiny_gui.ui.control_flow import ForEach, Match, Show
 
@@ -174,8 +174,8 @@ def test_foreach_with_reactive():
 
 
 def test_foreach_with_reactive_list():
-    """测试 ForEach 组件使用 create_reactive_list（命令式增删改）"""
-    todos = create_reactive_list(
+    """测试 ForEach 组件使用 create_signal（响应式增删改）"""
+    todos, set_todos = create_signal(
         [{"id": 1, "text": "A", "done": False}, {"id": 2, "text": "B", "done": True}]
     )
 
@@ -187,21 +187,22 @@ def test_foreach_with_reactive_list():
     f.mount()
     assert len(f.children) == 2, "初始应有2个子组件"
 
-    # 命令式追加
-    todos.append({"id": 3, "text": "C", "done": False})
+    # 追加
+    set_todos(todos() + [{"id": 3, "text": "C", "done": False}])
     assert len(f.children) == 3, "append 后应有3个子组件"
     assert f.children[2].text == "○ C"
 
-    # 命令式单项更新（下标赋值）
-    todos[0] = {**todos[0], "done": True}
-    assert f.children[0].text == "✓ A", "下标赋值更新后该项应重新渲染"
+    # 单项更新
+    current = todos()
+    set_todos([{**current[0], "done": True}] + current[1:])
+    assert f.children[0].text == "✓ A", "更新后该项应重新渲染"
 
-    # 命令式移除
-    todos.remove({"id": 2, "text": "B", "done": True})
+    # 移除
+    set_todos([t for t in todos() if t["id"] != 2])
     assert len(f.children) == 2, "remove 后应有2个子组件"
 
-    # 命令式清空
-    todos.clear()
+    # 清空
+    set_todos([])
     assert len(f.children) == 0, "clear 后应无子组件"
 
 
@@ -423,9 +424,9 @@ def test_foreach_empty_state_with_show():
 
 
 def test_foreach_empty_state_with_reactive_list():
-    """配合 create_reactive_list 使用 Show 控制空状态"""
-    todos = create_reactive_list([{"id": 1, "text": "A", "done": False}])
-    is_empty = create_computed(lambda: len(todos) == 0)
+    """配合 create_signal 使用 Show 控制空状态"""
+    todos, set_todos = create_signal([{"id": 1, "text": "A", "done": False}])
+    is_empty = create_computed(lambda: len(todos()) == 0)
 
     f = ForEach(
         each=todos,
@@ -440,11 +441,11 @@ def test_foreach_empty_state_with_reactive_list():
     s.mount()
     assert len(s._current_children) == 0, "列表非空时不应显示占位"
 
-    todos.remove(todos[0])
+    set_todos([])
     assert len(s._current_children) == 1, "列表清空后应显示占位"
     assert s._current_children[0].text == "暂无任务"
 
-    todos.append({"id": 2, "text": "B", "done": False})
+    set_todos([{"id": 2, "text": "B", "done": False}])
     assert len(s._current_children) == 0, "添加数据后应隐藏占位"
 
 

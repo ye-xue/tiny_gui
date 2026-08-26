@@ -8,7 +8,7 @@ VirtualTable 虚拟滚动表格 VTable 风格完整演示
 演示内容：
 1. 基础特性 - 列类型系统(text/link/progress/checkbox/radio/sequence/image) + 冻结列 + 排序
 2. 列宽模式 - fixed/auto/min/max + 手动拖拽调整列宽
-3. 响应式数据源 API - create_reactive_list + list 接口（extend/insert/remove/下标赋值/切片替换/clear）
+3. 响应式数据源 API - create_signal + setter（set_table3_records/set_table4_records）
 4. 行键与选择 - row_key + get_select_records/get_select_keys/get_record_by_key
 5. 提示与空数据 - tooltip(超长省略提示) + empty_tip(空数据提示)
 6. 自定义渲染 - field_format + custom_style + custom_render
@@ -32,7 +32,7 @@ from tiny_gui import (
     Window,
     create_signal,
 )
-from tiny_gui.core import Color, create_reactive_list
+from tiny_gui.core import Color
 from tiny_gui.ui import Container, Divider, VirtualTable
 from tiny_gui.ui.display.virtual_table import TableColumn
 from tiny_gui.ui.enums import (
@@ -224,7 +224,7 @@ def create_demo_window():
         tooltip_enabled=True,
     )
 
-    # ===== 3. 响应式数据源 API 演示（create_reactive_list）=====
+    # ===== 3. 响应式数据源 API 演示（create_signal + setter）=====
     api_columns = [
         TableColumn(key="seq", title="序号", width=60, align=TableColumnAlign.CENTER, cell_type=TableCellType.SEQUENCE),
         TableColumn(key="id", title="ID", width=70, align=TableColumnAlign.CENTER),
@@ -233,8 +233,8 @@ def create_demo_window():
         TableColumn(key="city", title="城市", width=80),
     ]
 
-    # 响应式数据源：增删改用 list 接口（append/remove/下标赋值/切片替换/clear），表格自动刷新
-    table3_records = create_reactive_list(data[:20].copy())
+    # 响应式数据源：通过 setter 更新（setter 自动触发表格刷新）
+    table3_records, set_table3_records = create_signal(data[:20].copy())
 
     table3 = VirtualTable(
         columns=api_columns,
@@ -250,7 +250,7 @@ def create_demo_window():
     )
 
     # ===== 4. 空数据提示演示 =====
-    table4_records = create_reactive_list([])
+    table4_records, set_table4_records = create_signal([])
 
     table4 = VirtualTable(
         columns=[
@@ -547,7 +547,7 @@ def create_demo_window():
         records = table1.get_select_records()
         keys = table1.get_select_keys()
         if records:
-            set_api_info(f"get_select_records: {len(records)} 条, keys={keys[:3]}")
+            set_api_info(f"get_select_records: {len(records)} 条, keys={keys[:3]}{'...' if len(keys) > 3 else ''}")
         else:
             set_api_info("未选中任何记录")
 
@@ -592,8 +592,8 @@ def create_demo_window():
                 "description": "新追加的员工B",
             },
         ]
-        table3_records.extend(new_records)  # list 接口：extend 追加多条
-        set_api_info(f"extend: 追加 2 条, 当前共 {len(table3_records)} 条")
+        set_table3_records(table3_records() + new_records)  # setter 追加多条
+        set_api_info(f"extend: 追加 2 条, 当前共 {len(table3_records())} 条")
 
     def insert_record_demo():
         new_record = {
@@ -611,39 +611,41 @@ def create_demo_window():
             "avatar": "IN",
             "description": "插入到位置2的员工",
         }
-        table3_records.insert(2, new_record)  # list 接口：insert
-        set_api_info(f"insert(2, ...): 已插入, 当前共 {len(table3_records)} 条")
+        set_table3_records(table3_records()[:2] + [new_record] + table3_records()[2:])
+        set_api_info(f"insert(2, ...): 已插入, 当前共 {len(table3_records())} 条")
 
     def delete_records_demo():
-        # 删除前2条记录（list 接口：remove）
-        if len(table3_records) >= 2:
-            for record in list(table3_records[:2]):
-                table3_records.remove(record)
-            set_api_info(f"remove: 已删除 2 条, 剩余 {len(table3_records)} 条")
+        # 删除前2条记录
+        if len(table3_records()) >= 2:
+            first_two = table3_records()[:2]
+            set_table3_records([r for r in table3_records() if r not in first_two])
+            set_api_info(f"remove: 已删除 2 条, 剩余 {len(table3_records())} 条")
 
     def update_record_demo():
-        if table3_records:
-            # list 接口：下标赋值（整行替换，配合不可变更新模式）
-            table3_records[0] = {**table3_records[0], "name": "已更新", "age": 99}
-            set_api_info(f"records[0] = {{...}}: name={table3_records[0]['name']}, age={table3_records[0]['age']}")
+        if table3_records():
+            # 下标赋值（整行替换，配合不可变更新模式）
+            current = table3_records()
+            set_table3_records([{**current[0], "name": "已更新", "age": 99}] + current[1:])
+            updated = table3_records()
+            set_api_info(f"records[0] = {{...}}: name={updated[0]['name']}, age={updated[0]['age']}")
 
     def set_records_demo():
-        # 整表替换：切片赋值（保持响应式数据源，后续 list 操作仍生效）
+        # 整表替换
         new_data = [{"id": 2000 + i, "name": f"重置{i}", "age": 20 + i, "city": "杭州"} for i in range(5)]
-        table3_records[:] = new_data
+        set_table3_records(new_data)
         set_api_info(f"records[:] = [...]: 重置为 {len(new_data)} 条")
 
     def clear_demo():
-        table3_records.clear()  # list 接口：clear
+        set_table3_records([])  # clear
         set_api_info("clear(): 已清空所有数据")
 
     def add_to_empty_table():
-        if not table4_records:
+        if not table4_records():
             new_data = [{"id": 3000 + i, "name": f"数据{i + 1}"} for i in range(3)]
-            table4_records.extend(new_data)
+            set_table4_records(table4_records() + new_data)
             set_api_info(f"空表已添加 {len(new_data)} 条数据")
         else:
-            table4_records.clear()
+            set_table4_records([])
             set_api_info("已清空, 可再次添加")
 
     # ===== 构建界面 =====
@@ -720,10 +722,10 @@ def create_demo_window():
             Divider(),
             SizedBox(height=10),
             # ===== 3. 响应式数据源 API =====
-            Text(text="3  响应式数据源 API（list 接口）", font_size=18, bold=True),
+            Text(text="3  响应式数据源 API（setter 接口）", font_size=18, bold=True),
             SizedBox(height=8),
             Text(
-                text="extend 追加 / insert 插入 / remove 删除 / 下标赋值更新 / 切片替换 / clear 清空",
+                text="set_table3_records(setter) 追加/插入/删除/更新/替换/清空",
                 type="info",
                 font_size=12,
             ),
@@ -1003,8 +1005,7 @@ if __name__ == "__main__":
     print("     - 拖动标题分割线调整列宽")
     print()
     print("  3. 响应式数据源 API")
-    print("     - extend / insert / remove / 下标赋值")
-    print("     - 切片替换 / clear")
+    print("     - set_table3_records / set_table4_records setter")
     print("     - get_select_records / get_select_keys / get_record_by_key")
     print()
     print("  4. 空数据提示")

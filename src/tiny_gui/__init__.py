@@ -27,12 +27,10 @@
 
 from .core import (
     BackgroundTask,
-    ReactiveList,
     Router,
     TaskPriority,
     create_computed,
     create_effect,
-    create_reactive_list,
     create_signal,
     run_in_background,
 )
@@ -64,8 +62,6 @@ __all__ = [
     "create_signal",
     "create_computed",
     "create_effect",
-    "create_reactive_list",
-    "ReactiveList",
     # 后台任务
     "run_in_background",
     "BackgroundTask",

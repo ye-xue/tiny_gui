@@ -20,20 +20,20 @@ cleanup = create_effect(lambda: print(f"count={count()}"))
 cleanup()  # 停止监听
 ```
 
-### 响应式列表（命令式增删改）
+### 响应式列表
 
 ```python
-from tiny_gui.core import create_reactive_list
+from tiny_gui.core import create_signal
 
-todos = create_reactive_list([{"id": 1, "text": "学习", "done": False}])
+todos, set_todos = create_signal([{"id": 1, "text": "学习", "done": False}])
 
-# ✅ list 原生命令式接口，自动触发 UI 更新
-todos.append(...)                              # 追加
-todos.remove(item)                             # 移除
-todos[todos.index(item)] = {...}               # 单项更新（下标赋值）
-todos.pop() / todos.insert(i, x) / todos.clear() / todos.extend(...) / todos.sort(key=...)
+# ✅ 通过 setter 构造新列表触发更新
+set_todos(todos() + [{"id": 2, "text": "编码", "done": False}])           # 追加
+set_todos([t for t in todos() if t is not item])                          # 移除
+set_todos([t if t is not item else {**item, "done": True} for t in todos()])  # 单项更新
+set_todos([])                                                             # 清空
 
-# ✅ 可调用（返回当前列表快照），可直接作为 ForEach(each=todos) / 组件属性绑定
+# ✅ 直接作为 ForEach(each=todos) / 组件属性绑定
 ForEach(each=todos, builder=lambda item: Text(text=item["text"]))
 ```
 

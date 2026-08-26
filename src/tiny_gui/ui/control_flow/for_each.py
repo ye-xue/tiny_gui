@@ -29,12 +29,12 @@ class ForEach(Component):
     支持三种数据源：
     1. 普通列表：ForEach(each=["A", "B"], builder=lambda item: Text(text=item))
     2. 响应式信号：ForEach(each=items_signal, builder=lambda item: Text(text=item))
-    3. 响应式列表：ForEach(each=todos, builder=lambda item: Text(text=item["text"]))
-       （create_reactive_list 返回的命令式列表，增删改自动触发 UI 更新）
+    3. 响应式列表：ForEach(each=todos_signal, builder=lambda item: Text(text=item["text"]))
+       （create_signal 返回的 getter，setter 更新自动触发 UI 更新）
 
     each 是 property，传入响应式数据源时基类自动绑定。
 
-    空列表占位：使用 Show 组件控制（如 Show(when=lambda: len(todos) == 0, ...)），
+    空列表占位：使用 Show 组件控制（如 Show(when=lambda: len(todos()) == 0, ...)），
     ForEach 自身只负责列表渲染。
 
     使用示例：
@@ -44,10 +44,10 @@ class ForEach(Component):
             builder=lambda item: Text(text=item)
         )
 
-        # 响应式列表（推荐：命令式增删改）
-        todos = create_reactive_list([{"id": 1, "text": "学习", "done": False}])
+        # 响应式列表（推荐：create_signal + setter 更新）
+        todos, set_todos = create_signal([{"id": 1, "text": "学习", "done": False}])
         ForEach(
-            each=todos,  # 直接传入 create_reactive_list 的返回值
+            each=todos,  # 传入 create_signal 的 getter
             builder=lambda item, index: Text(text=f"{index + 1}. {item['text']}"),
             key=lambda item: item["id"],  # 可选，用于复用优化
         )
@@ -86,7 +86,7 @@ class ForEach(Component):
     ):
         """
         Args:
-            each: 要渲染的列表数据（列表、Signal/Computed getter 或 create_reactive_list 的返回值）
+            each: 要渲染的列表数据（列表、Signal/Computed getter）
             builder: 列表项渲染函数，接收单个项（以及可选的 index）并返回 Component
             key: key 生成函数，用于复用已存在的子组件
         """

@@ -45,9 +45,10 @@
 
 > ⚠️ **破坏性变更**：Match/Show 改为仅支持 builder 模式（延迟创建）；窗口事件分发与渲染坐标体系调整，依赖旧内部 API 的代码需适配。
 
-- **响应式列表**：新增 `create_reactive_list` 响应式数据源，ForEach 与 VirtualTable 统一对外接口
-  - ForEach 直接响应 list 的增删改操作（`append`/`remove`/下标赋值/`clear`，类似 Vue 的 v-for）
-  - VirtualTable 数据修改统一走响应式 list 接口，自动增量刷新；整表替换用 `records = new_list`
+- **响应式列表**：`create_reactive_list` 已移除，统一使用 `create_signal(list)` 管理列表状态
+  - ForEach 通过 Signal getter 响应数据变化，通过 setter 构造新列表触发更新
+  - VirtualTable 数据修改统一走 Signal setter，自动增量刷新；整表替换用 `set_todos(new_list)`
+  - 迁移：`todos.append(x)` → `set_todos(todos() + [x])`；`todos.remove(x)` → `set_todos([t for t in todos() if t is not x])`
 - **响应式系统重构**：批处理、所有者树、安全性
 - **Window 重构**：事件/平台/框架逻辑集中到 Window，重新设计事件分发、鼠标跟踪、点击合成与输入法路由；窗口句柄与渲染职责收敛
 - **渲染流程重构**：组件全面改为局部坐标 (0,0) 渲染，引入宽度/高度与懒加载绝对位置缓存，支持效果组件叠加

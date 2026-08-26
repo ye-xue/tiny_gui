@@ -58,11 +58,9 @@ from .logger import logger
 from .overlay import OverlayEntry, OverlayStack
 from .perf_stats import PerfStats
 from .reactive import (
-    ReactiveList,
     batch,
     create_computed,
     create_effect,
-    create_reactive_list,
     create_signal,
     get_reactive_type,
     is_reactive,
@@ -85,9 +83,6 @@ __all__ = [
     # 批量更新
     "batch",  # 批量更新上下文管理器
     "untrack",  # 读取时不建立依赖追踪
-    # ✅ 响应式列表
-    "ReactiveList",  # 响应式列表容器（list 兼容命令式 API）
-    "create_reactive_list",  # 创建响应式列表（增删改查自动触发 UI 更新）
     # ✅ 响应式判断工具
     "is_reactive",  # 判断是否是响应式 getter
     "get_reactive_type",  # 获取响应式类型 ('signal' 或 'computed')

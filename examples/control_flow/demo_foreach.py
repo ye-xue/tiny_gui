@@ -4,33 +4,32 @@ ForEach 列表渲染组件完整功能演示
 ForEach 组件类似 Vue 的 v-for，根据响应式列表动态渲染子组件。
 支持 key 函数用于优化，列表变化时自动更新 UI。
 
-推荐配合 create_reactive_list 使用（命令式 API，与 Python list 接口一致）：
-- todos.append(item)    追加
-- todos.remove(item)    移除
-- todos[i] = new_item   单项更新（下标赋值）
-- todos.pop() / todos.insert() / todos.clear() / todos.sort() ...
+推荐配合 create_signal 使用（命令式 API）：
+- set_fruits(fruits() + [item])    追加
+- set_fruits([x for x in fruits() if x != item])    移除
+- set_fruits([...])                整体更新（如单条修改后替换）
 
 builder 函数可直接读取 item 字段渲染（无需手动 create_computed）：
 修改 item 时返回新对象（如 {**t, "done": True}）即触发该项重渲染，
 引用未变的项复用子组件保留状态。
 
-空列表占位：使用 Show 组件控制（如 Show(when=lambda: len(todos) == 0, ...)）。
+空列表占位：使用 Show 组件控制（如 Show(when=lambda: len(fruits()) == 0, ...)）。
 
 演示内容：
   1. 基础列表渲染 - 响应式列表 + Show 空状态占位
-  2. Todo 列表 - create_reactive_list 命令式增删改 + index 序号
+  2. Todo 列表 - create_signal 命令式增删改 + index 序号
   3. 配合 create_computed 过滤
 """
 
-from tiny_gui.core import create_computed, create_reactive_list, create_signal
+from tiny_gui.core import create_computed, create_signal
 from tiny_gui.ui import Button, Column, ListView, Row, SizedBox, Text, Window
 from tiny_gui.ui.control_flow import ForEach, Show
 
 
 def create_demo_window():
-    fruits = create_reactive_list(["Apple", "Banana", "Cherry"])
+    fruits, set_fruits = create_signal(["Apple", "Banana", "Cherry"])
 
-    todos = create_reactive_list(
+    todos, set_todos = create_signal(
         [
             {"id": 1, "text": "学习 Tiny GUI", "done": False},
             {"id": 2, "text": "写文档", "done": True},
@@ -58,36 +57,40 @@ def create_demo_window():
         lambda: [item for item in items() if filters[filter_type()](item)]
     )
 
-    fruits_count = create_computed(lambda: f"共 {len(fruits)} 个水果")
-    fruits_empty = create_computed(lambda: len(fruits) == 0)
-    todos_count = create_computed(lambda: f"共 {len(todos)} 个任务，已完成 {sum(1 for t in todos if t['done'])} 个")
-    todos_empty = create_computed(lambda: len(todos) == 0)
+    fruits_count = create_computed(lambda: f"共 {len(fruits())} 个水果")
+    fruits_empty = create_computed(lambda: len(fruits()) == 0)
+    todos_count = create_computed(lambda: f"共 {len(todos())} 个任务，已完成 {sum(1 for t in todos() if t['done'])} 个")
+    todos_empty = create_computed(lambda: len(todos()) == 0)
     filtered_count = create_computed(
         lambda: f"显示 {len(filtered_items())} / {len(items())} 项 (过滤: {filter_type()})"
     )
 
     def add_fruit():
         fruit_pool = ["Durian", "Elderberry", "Fig", "Grape", "Honeydew"]
-        remaining = [f for f in fruit_pool if f not in fruits]
-        fruits.append(remaining[0] if remaining else f"Fruit {len(fruits) + 1}")
+        current = fruits()
+        remaining = [f for f in fruit_pool if f not in current]
+        set_fruits(current + [remaining[0] if remaining else f"Fruit {len(current) + 1}"])
 
     def remove_last_fruit():
-        if len(fruits) > 0:
-            fruits.pop()
+        current = fruits()
+        if len(current) > 0:
+            set_fruits(current[:-1])
 
     def add_todo():
-        new_id = max([t["id"] for t in todos], default=0) + 1
-        todos.append({"id": new_id, "text": f"新任务 {new_id}", "done": False})
+        current = todos()
+        new_id = max([t["id"] for t in current], default=0) + 1
+        set_todos(current + [{"id": new_id, "text": f"新任务 {new_id}", "done": False}])
 
     def toggle_todo(todo):
-        todos[todos.index(todo)] = {**todo, "done": not todo["done"]}
+        current = todos()
+        idx = current.index(todo)
+        set_todos([t if i != idx else {**t, "done": not t["done"]} for i, t in enumerate(current)])
 
     def remove_todo(todo):
-        todos.remove(todo)
+        set_todos([x for x in todos() if x != todo])
 
     def remove_completed():
-        for todo in [t for t in todos if t["done"]]:
-            todos.remove(todo)
+        set_todos([t for t in todos() if not t["done"]])
 
     def add_item():
         new_id = max([i["id"] for i in items()], default=0) + 1
@@ -101,7 +104,7 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="1  基础列表渲染 + 空状态占位", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="create_reactive_list 命令式增删，清空列表后 Show 显示占位", type="info", font_size=12),
+            Text(text="create_signal 命令式增删，清空列表后 Show 显示占位", type="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -125,7 +128,7 @@ def create_demo_window():
             Text(text="2  Todo 列表 - 命令式增删改", font_size=18, bold=True),
             SizedBox(height=10),
             Text(
-                text="todos.append() / todos.remove() / todos[i] = {...}，无需手动构造新列表",
+                text="set_todos(todos() + [item]) / set_todos([x for x in todos() if ...]) / 整体替换",
                 type="info",
                 font_size=12,
             ),
@@ -215,8 +218,8 @@ if __name__ == "__main__":
     print("=" * 70)
     print()
     print("演示内容：")
-    print("  1. 基础列表渲染 - create_reactive_list + Show 空状态占位")
-    print("  2. Todo 列表 - 命令式增删改（append/remove/下标赋值）+ index 序号")
+    print("  1. 基础列表渲染 - create_signal + Show 空状态占位")
+    print("  2. Todo 列表 - 命令式增删改（append/remove/整体替换）+ index 序号")
     print("  3. 配合 create_computed 过滤")
     print()
     print("提示：ForEach (v-for) 列表变化时自动更新 UI")

@@ -2,21 +2,16 @@
 
 从原 __init__.py 拆分而来。负责：
 - records/data 属性访问与 setter
-- 响应式数据源（create_reactive_list）增量同步
 - row_key 索引懒构建与失效
 - 显示行索引 → 数据行索引映射（筛选+排序）
 
-数据调整统一走响应式数据源（ReactiveList 的 list 兼容接口：
-append / remove / 下标赋值 / clear 等），表格不再提供 CRUD 方法。
+数据调整统一走响应式信号（create_signal），表格通过 bind() 自动订阅更新。
 
 参考 VTable 的 DataSource/CachedDataSource：数据层管理原始数据，
 排序/筛选通过索引映射实现，不修改原始数据顺序。
 """
 
-from typing import Any, Callable, Dict, List, Optional, Union
-
-from .....core.logger import logger
-from .....core.reactive import ReactiveList
+from typing import Any, Callable, Dict, List, Optional
 
 
 class VirtualTableDataMixin:
@@ -28,7 +23,7 @@ class VirtualTableDataMixin:
         return self._data
 
     @records.setter
-    def records(self, value: Union[List[Dict], ReactiveList]):
+    def records(self, value: List[Dict]):
         self._set_data(value)
 
     @property
@@ -37,7 +32,7 @@ class VirtualTableDataMixin:
         return self._data
 
     @data.setter
-    def data(self, value: Union[List[Dict], ReactiveList]):
+    def data(self, value: List[Dict]):
         self._set_data(value)
 
     @property
@@ -99,53 +94,19 @@ class VirtualTableDataMixin:
         self._invalidate_row_heights()
         self.request_layout()
 
-    # ===== 响应式数据源（create_reactive_list）=====
+    # ===== 数据访问 =====
 
-    def _handle_reactive_list_bind(self, prop_name: str, value: ReactiveList):
-        """组件层 ReactiveList 专用绑定 hook：records/data 走增量数据源"""
-        if prop_name in ("records", "data"):
-            self._set_data_source(value)
-
-    def _set_data_source(self, source: ReactiveList):
-        """设置响应式数据源：注册增量订阅 + 首次同步
-
-        数据调整统一通过 ReactiveList 的 list 兼容接口
-        （append / remove / 下标赋值 / clear 等），表格自动增量刷新。
-        """
-        self._unsubscribe_data_source()
-        self._data_source = source
-        self._row_builder = None
-        if source is not None:
-            self._data_source_cleanup = source.on_change(lambda _source: self._sync_from_source())
-        self._sync_from_source()
-
-    def _unsubscribe_data_source(self):
-        """注销数据源订阅（切换/卸载时调用）"""
-        if self._data_source_cleanup is not None:
-            self._data_source_cleanup()
-            self._data_source_cleanup = None
-        self._data_source = None
-
-    def _sync_from_source(self):
-        """数据源变更后的增量同步
-
-        - 引用级更新（无列表复制），不重置滚动位置
-        - 行数变化触发 relayout（滚动范围更新），否则仅 repaint
-        - 列宽缓存依赖签名 (row_count, id(list)) 自愈，无需手动失效
-        - 修剪已失效的选中状态
-        """
-        if self._data_source is None:
-            return
-
-        old_count = self._row_count
-        self._data = self._data_source()
+    def _set_data(self, value: List[Dict]):
+        """统一的数据设置入口（普通 list / 信号更新）"""
+        self._data = value or []
         self._row_count = len(self._data)
-        self._invalidate_key_index()
-        self._invalidate_sort()
-        self._apply_filter()  # 数据变化后重筛（修复筛选索引漂移）
+        self._row_builder = None
         self._prune_selected_state()
-
-        if self._row_count != old_count:
+        self._invalidate_sort()
+        self._invalidate_key_index()
+        self._apply_filter()
+        if self._row_count != getattr(self, '_prev_row_count', 0):
+            self._prev_row_count = self._row_count
             self.request_layout()
         else:
             self.request_repaint()
@@ -170,29 +131,6 @@ class VirtualTableDataMixin:
                 self._selected_cells = {
                     (key, col) for key, col in self._selected_cells if 0 <= key < len(self._data)
                 }
-
-    # ===== 数据访问 =====
-
-    def _set_data(self, value: Union[List[Dict], ReactiveList]):
-        """统一的数据设置入口（普通 list / 整表替换）"""
-        if self._data_source is not None:
-            logger.warning(
-                "records/data 赋普通 list 会切断响应式数据源订阅，此后数据源的 "
-                "append/insert/remove/下标赋值/clear 将不再同步到表格；"
-                "如需整表替换且保持响应式，请使用切片赋值：records[:] = new_list"
-            )
-        self._unsubscribe_data_source()
-        self._data = value or []
-        self._row_count = len(self._data)
-        self._row_builder = None
-        self._selected_keys.clear()
-        self._selected_cells.clear()
-        self._invalidate_sort()
-        self._invalidate_col_widths()  # 数据变化可能影响 AUTO/MAX 列宽估算
-        self._invalidate_key_index()
-        self._apply_filter()  # 数据变化后重筛（修复筛选索引漂移）
-        self.scroll_offset = 0
-        self.request_layout()
 
     def _get_row_key(self, data_index: int) -> Any:
         """获取指定数据索引对应的行 key"""

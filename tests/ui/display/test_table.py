@@ -157,12 +157,12 @@ class TestVirtualTable:
         t.scroll_to_cell(0, 2)
         # Should not raise
 
-    def test_data_setter_resets_scroll(self):
+    def test_data_setter_preserves_scroll(self):
         t = self._make_table()
         t.layout(BoxConstraints(0, 500, 0, 500))
         t.scroll_offset = 50
         t.records = [{"id": "1", "name": "新", "score": "100"}]
-        assert t.scroll_offset == 0
+        assert t.scroll_offset == 50
 
     def test_col_widths_fixed(self):
         t = self._make_table()
@@ -213,11 +213,11 @@ class TestVirtualTable:
         assert len(t.records) == 0
         assert t.row_count == 0
 
-    def test_reactive_list_constructor(self):
-        """构造器接受 create_reactive_list 作为数据源"""
-        from tiny_gui.core import create_reactive_list
+    def test_signal_constructor(self):
+        """构造器接受 create_signal 作为数据源"""
+        from tiny_gui.core import create_signal
 
-        source = create_reactive_list(
+        source, set_source = create_signal(
             [{"id": "1", "name": "张三", "score": "85"}, {"id": "2", "name": "李四", "score": "92"}]
         )
         t = VirtualTable(
@@ -231,26 +231,26 @@ class TestVirtualTable:
         assert len(t.records) == 2
         assert t.records[0]["name"] == "张三"
 
-    def test_reactive_list_append_syncs(self):
+    def test_signal_append_syncs(self):
         """数据源 append 后表格自动同步"""
-        from tiny_gui.core import create_reactive_list
+        from tiny_gui.core import create_signal
 
-        source = create_reactive_list(
+        source, set_source = create_signal(
             [{"id": "1", "name": "张三", "score": "85"}, {"id": "2", "name": "李四", "score": "92"}]
         )
         t = self._make_table()
         t.records = source
         assert len(t.records) == 2
 
-        source.append({"id": "4", "name": "赵六", "score": "88"})
+        set_source(source() + [{"id": "4", "name": "赵六", "score": "88"}])
         assert len(t.records) == 3, "append 后表格应自动同步"
         assert t.records[-1]["name"] == "赵六"
 
-    def test_reactive_list_remove_syncs(self):
+    def test_signal_remove_syncs(self):
         """数据源 remove 后表格自动同步"""
-        from tiny_gui.core import create_reactive_list
+        from tiny_gui.core import create_signal
 
-        source = create_reactive_list(
+        source, set_source = create_signal(
             [
                 {"id": "1", "name": "张三", "score": "85"},
                 {"id": "2", "name": "李四", "score": "92"},
@@ -261,75 +261,75 @@ class TestVirtualTable:
         t.records = source
         assert len(t.records) == 3
 
-        source.remove({"id": "2", "name": "李四", "score": "92"})
+        set_source([r for r in source() if r != {"id": "2", "name": "李四", "score": "92"}])
         assert len(t.records) == 2
         assert t.records[0]["id"] == "1"
 
-    def test_reactive_list_setitem_syncs(self):
+    def test_signal_setitem_syncs(self):
         """数据源下标赋值（整行替换）后表格自动同步"""
-        from tiny_gui.core import create_reactive_list
+        from tiny_gui.core import create_signal
 
-        source = create_reactive_list(
+        source, set_source = create_signal(
             [{"id": "1", "name": "张三", "score": "85"}, {"id": "2", "name": "李四", "score": "92"}]
         )
         t = self._make_table(row_key="id")
         t.records = source
 
-        source[1] = {**source[1], "name": "更新后"}
+        set_source(source()[:1] + [{**source()[1], "name": "更新后"}] + source()[2:])
         assert t.records[1]["name"] == "更新后"
 
-    def test_reactive_list_insert_syncs(self):
+    def test_signal_insert_syncs(self):
         """数据源 insert 后表格自动同步"""
-        from tiny_gui.core import create_reactive_list
+        from tiny_gui.core import create_signal
 
-        source = create_reactive_list(
+        source, set_source = create_signal(
             [{"id": "1", "name": "张三", "score": "85"}, {"id": "2", "name": "李四", "score": "92"}]
         )
         t = self._make_table()
         t.records = source
 
-        source.insert(1, {"id": "4", "name": "插入", "score": "50"})
+        set_source(source()[:1] + [{"id": "4", "name": "插入", "score": "50"}] + source()[1:])
         assert len(t.records) == 3
         assert t.records[1]["name"] == "插入"
 
-    def test_reactive_list_clear_syncs(self):
+    def test_signal_clear_syncs(self):
         """数据源 clear 后表格自动清空"""
-        from tiny_gui.core import create_reactive_list
+        from tiny_gui.core import create_signal
 
-        source = create_reactive_list(
+        source, set_source = create_signal(
             [{"id": "1", "name": "张三", "score": "85"}, {"id": "2", "name": "李四", "score": "92"}]
         )
         t = self._make_table()
         t.records = source
 
-        source.clear()
+        set_source([])
         assert len(t.records) == 0
         assert t.row_count == 0
 
-    def test_reactive_list_slice_replace_syncs(self):
+    def test_signal_slice_replace_syncs(self):
         """数据源切片赋值（整表替换）后表格自动同步，且订阅保持存活"""
-        from tiny_gui.core import create_reactive_list
+        from tiny_gui.core import create_signal
 
-        source = create_reactive_list(
+        source, set_source = create_signal(
             [{"id": "1", "name": "张三", "score": "85"}, {"id": "2", "name": "李四", "score": "92"}]
         )
         t = self._make_table(row_key="id")
         t.records = source
 
-        source[:] = [{"id": "9", "name": "新A", "score": "99"}, {"id": "10", "name": "新B", "score": "88"}]
+        set_source([{"id": "9", "name": "新A", "score": "99"}, {"id": "10", "name": "新B", "score": "88"}])
         assert len(t.records) == 2
         assert t.records[0]["name"] == "新A"
         assert t.records[1]["name"] == "新B"
 
-        source.append({"id": "11", "name": "追加", "score": "77"})
+        set_source(source() + [{"id": "11", "name": "追加", "score": "77"}])
         assert len(t.records) == 3, "切片替换后订阅应保持存活"
         assert t.records[-1]["name"] == "追加"
 
-    def test_reactive_list_scroll_preserved(self):
+    def test_signal_scroll_preserved(self):
         """数据源增量变更不应重置滚动位置"""
-        from tiny_gui.core import create_reactive_list
+        from tiny_gui.core import create_signal
 
-        source = create_reactive_list([{"id": str(i), "name": f"n{i}", "score": str(i)} for i in range(50)])
+        source, set_source = create_signal([{"id": str(i), "name": f"n{i}", "score": str(i)} for i in range(50)])
         t = VirtualTable(
             columns=[
                 TableColumn(key="id", title="ID", width=60),
@@ -340,17 +340,17 @@ class TestVirtualTable:
         t.layout(BoxConstraints(0, 500, 0, 500))
         t.scroll_offset = 200
 
-        source.append({"id": "99", "name": "新", "score": "99"})
+        set_source(source() + [{"id": "99", "name": "新", "score": "99"}])
         assert t.scroll_offset == 200, "增量 append 不应重置滚动"
 
-        source[0] = {"id": "0", "name": "改", "score": "0"}
+        set_source(source()[:0] + [{"id": "0", "name": "改", "score": "0"}] + source()[1:])
         assert t.scroll_offset == 200, "增量 update 不应重置滚动"
 
-    def test_reactive_list_runtime_switch_to_plain(self):
+    def test_signal_runtime_switch_to_plain(self):
         """运行时从数据源切换回普通 list 应注销订阅"""
-        from tiny_gui.core import create_reactive_list
+        from tiny_gui.core import create_signal
 
-        source = create_reactive_list(
+        source, set_source = create_signal(
             [{"id": "1", "name": "张三", "score": "85"}, {"id": "2", "name": "李四", "score": "92"}]
         )
         t = self._make_table()
@@ -360,14 +360,14 @@ class TestVirtualTable:
         t.records = [{"id": "9", "name": "新", "score": "100"}]
         assert len(t.records) == 1
 
-        source.append({"id": "4", "name": "赵六", "score": "88"})
+        set_source(source() + [{"id": "4", "name": "赵六", "score": "88"}])
         assert len(t.records) == 1, "切回普通 list 后不应再响应数据源变化"
 
-    def test_reactive_list_unmount_unsubscribes(self):
+    def test_signal_unmount_unsubscribes(self):
         """卸载后数据源变更不应再同步表格"""
-        from tiny_gui.core import create_reactive_list
+        from tiny_gui.core import create_signal
 
-        source = create_reactive_list(
+        source, set_source = create_signal(
             [{"id": "1", "name": "张三", "score": "85"}, {"id": "2", "name": "李四", "score": "92"}]
         )
         t = self._make_table()
@@ -376,14 +376,14 @@ class TestVirtualTable:
 
         before = t._row_count
         t.unmount()
-        source.append({"id": "4", "name": "赵六", "score": "88"})
+        set_source(source() + [{"id": "4", "name": "赵六", "score": "88"}])
         assert t._row_count == before, "卸载后不应再同步"
 
-    def test_reactive_list_prunes_selection(self):
+    def test_signal_prunes_selection(self):
         """数据源删除行后，选中状态应自动修剪"""
-        from tiny_gui.core import create_reactive_list
+        from tiny_gui.core import create_signal
 
-        source = create_reactive_list(
+        source, set_source = create_signal(
             [{"id": "1", "name": "张三", "score": "85"}, {"id": "2", "name": "李四", "score": "92"}]
         )
         t = self._make_table(row_key="id", select_mode=TableSelectMode.MULTI_ROW)
@@ -393,7 +393,7 @@ class TestVirtualTable:
         t.select_cell(1, 0)  # 选中 id='2'
         assert len(t.get_select_keys()) == 2
 
-        source.remove({"id": "1", "name": "张三", "score": "85"})
+        set_source([r for r in source() if r != {"id": "1", "name": "张三", "score": "85"}])
         keys = t.get_select_keys()
         assert "2" in keys
         assert "1" not in keys, "被删除行的选中状态应被修剪"
@@ -467,9 +467,9 @@ class TestVirtualTable:
 
     def test_delete_updates_selection(self):
         """数据源删除行后更新选中状态"""
-        from tiny_gui.core import create_reactive_list
+        from tiny_gui.core import create_signal
 
-        source = create_reactive_list(
+        source, set_source = create_signal(
             [
                 {"id": "1", "name": "张三", "score": "85"},
                 {"id": "2", "name": "李四", "score": "92"},
@@ -483,7 +483,7 @@ class TestVirtualTable:
         t.select_cell(1, 0)  # 选中 id='2'
         assert len(t.get_select_keys()) == 2
         # 数据源删除 id='1'
-        source.remove({"id": "1", "name": "张三", "score": "85"})
+        set_source([r for r in source() if r != {"id": "1", "name": "张三", "score": "85"}])
         # id='2' 应该仍然被选中
         keys = t.get_select_keys()
         assert "2" in keys
@@ -1314,18 +1314,18 @@ class TestVirtualTablePerformance:
         """批量删除 100 行应快速完成（数据源 remove + 同步）"""
         import time
 
-        from tiny_gui.core import create_reactive_list
+        from tiny_gui.core import create_signal
 
         cols = [TableColumn(key="id", title="ID", width=80)]
         records = [{"id": f"r{j}"} for j in range(10000)]
-        source = create_reactive_list(records)
+        source, set_source = create_signal(records)
         t = VirtualTable(columns=cols, records=source, row_key="id")
         t.layout(BoxConstraints.tight(400, 600))
-        # 批量删除 100 行（list 语义：逐个 remove）
+        # 批量删除 100 行（逐个 set_source 重建列表）
         keys_to_delete = {f"r{i}" for i in range(100)}
         start = time.perf_counter()
-        for record in [r for r in source if r["id"] in keys_to_delete]:
-            source.remove(record)
+        for record in [r for r in source() if r["id"] in keys_to_delete]:
+            set_source([r for r in source() if r is not record])
         elapsed = time.perf_counter() - start
         assert elapsed < 2.0, f"删除 100 行耗时 {elapsed:.2f}s 过长"
         assert t._get_total_row_count() == 9900

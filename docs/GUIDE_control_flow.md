@@ -24,8 +24,8 @@ Show(when=show_flag, builder=lambda: Text(text="内容"))
 
 **原因：**
 
-1. **内部管理响应式**：控制流组件通过 `_wrap_property_setter` 自动绑定 Signal/Computed/ReactiveList
-2. **参数直接接受响应式值**：`when`、`each` 直接传 Signal getter 或 `create_reactive_list` 返回值，组件属性走基类自动绑定管道
+1. **内部管理响应式**：控制流组件通过 `_wrap_property_setter` 自动绑定 Signal/Computed
+2. **参数直接接受响应式值**：`when`、`each` 直接传 Signal getter，组件属性走基类自动绑定管道
 3. **动态子组件管理**：组件自己负责添加/移除子组件，不依赖外部更新机制
 
 ---
@@ -36,7 +36,7 @@ Show(when=show_flag, builder=lambda: Text(text="内容"))
 
 ```python
 from tiny_gui.ui import Show, ForEach
-from tiny_gui.core import create_signal, create_reactive_list
+from tiny_gui.core import create_signal
 ```
 
 ### 基本用法
@@ -167,7 +167,7 @@ Switch(
 
 ```python
 ForEach(
-    each: List | Signal | ReactiveList,      # 列表数据源
+    each: List | Signal,                      # 列表数据源
     builder: Callable[[Any, int], Component], # 渲染函数：item → 组件（可选第二参数 index）
     key: Callable[[Any], Any] = None,          # 可选，key 生成函数，用于复用优化
 )
@@ -180,22 +180,21 @@ ForEach(
 | 数据源 | 说明 |
 |:---|:---|
 | 普通列表 | `each=["A", "B"]`，静态渲染 |
-| Signal/Computed getter | `each=items`（`create_signal` 返回的 getter），需手动构造新列表触发更新 |
-| **ReactiveList（推荐）** | `each=todos`（`create_reactive_list` 返回值），命令式增删改自动触发更新 |
+| **Signal getter（推荐）** | `each=todos`（`create_signal` 返回的 getter），通过 setter 构造新列表触发更新 |
 
 ### 示例
 
 ```python
 from tiny_gui.ui import ForEach, Text, Button
-from tiny_gui.core import create_reactive_list
+from tiny_gui.core import create_signal
 
-todos = create_reactive_list([
+todos, set_todos = create_signal([
     {"id": 1, "text": "学习", "done": False},
     {"id": 2, "text": "编码", "done": True},
 ])
 
 ForEach(
-    each=todos,  # 直接绑定响应式列表
+    each=todos,  # 直接绑定 Signal getter
     key=lambda item: item['id'],
     builder=lambda item, index: Text(
         text=f"{index + 1}. {'✓' if item['done'] else '○'} {item['text']}"
@@ -203,19 +202,20 @@ ForEach(
 )
 ```
 
-### 动态更新（命令式 API，与 Python list 一致）
+### 动态更新（通过 setter 构造新列表）
 
 ```python
 # 追加
-todos.append({"id": 3, "text": "测试", "done": False})
+set_todos(todos() + [{"id": 3, "text": "测试", "done": False}])
 
 # 移除
-todos.remove(todo)
+set_todos([t for t in todos() if t is not todo])
 
-# 单项更新（下标赋值）
-todos[todos.index(todo)] = {**todo, "done": True}
+# 单项更新
+set_todos([t if t is not todo else {**todo, "done": True} for t in todos()])
 
-# 其他 list 方法同样可用：insert / pop / clear / extend / sort / reverse
+# 清空
+set_todos([])
 # ForEach 会自动更新 UI
 ```
 
@@ -398,6 +398,6 @@ Tiny GUI 的控制流组件提供了声明式的条件渲染和列表渲染能�
 
 - **Show** - 条件渲染
 - **Match** - 多分支条件
-- **ForEach** - 列表渲染（配合 `create_reactive_list` 命令式增删改）
+- **ForEach** - 列表渲染（配合 `create_signal(list)` 通过 setter 构造新列表触发更新）
 
 它们通过响应式系统自动追踪数据变化，无需手动调用 setState 或重建组件树。直接使用这些组件，享受简洁优雅的 API！

@@ -84,7 +84,7 @@ class TestVirtualTable:
         table.layout(BoxConstraints(0, 400, 0, 400))
         assert table.scroll_offset <= table.max_scroll
 
-    def test_data_setter_resets_scroll(self):
+    def test_data_setter_preserves_scroll(self):
         columns = [TableColumn(key="name", title="姓名", width=120)]
         data = [{"name": f"用户{i}"} for i in range(100)]
 
@@ -93,7 +93,7 @@ class TestVirtualTable:
 
         table.scroll_offset = 500
         table.records = [{"name": f"新用户{i}"} for i in range(50)]
-        assert table.scroll_offset == 0
+        assert table.scroll_offset == 500
 
     def test_empty_data(self):
         columns = [TableColumn(key="name", title="姓名", width=120)]
@@ -228,8 +228,8 @@ class TestVirtualTableOptimizations:
         # row_builder 仅在渲染可见行时调用，不应调用 10000 次
         assert build_count < 10000
 
-    def test_data_change_resets_scroll(self):
-        """data 变化应重置滚动偏移。"""
+    def test_data_change_preserves_scroll(self):
+        """data 变化应保留滚动偏移。"""
         columns = [TableColumn(key="name", title="姓名", width=120)]
         data = [{"name": f"用户{i}"} for i in range(100)]
         table = VirtualTable(columns=columns, records=data, scrollbar_mode="never")
@@ -237,7 +237,7 @@ class TestVirtualTableOptimizations:
 
         table.scroll_offset = 500
         table.records = [{"name": f"新用户{i}"} for i in range(50)]
-        assert table.scroll_offset == 0
+        assert table.scroll_offset == 500
 
     def test_col_widths_calculation(self):
         """列宽应正确计算。"""

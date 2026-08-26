@@ -237,19 +237,9 @@ def _wrap_property_setter(cls, prop_name, prop_obj):
         return
 
     def wrapped_setter(self, value):
-        from ..core.reactive import ReactiveList, is_reactive
+        from ..core.reactive import is_reactive
 
         if is_reactive(value):
-            # 组件可声明 ReactiveList 专用绑定（如 VirtualTable 的增量数据同步），
-            # 优先级高于通用 bind() 的 effect 全量同步
-            if isinstance(value, ReactiveList):
-                handler = getattr(self, "_handle_reactive_list_bind", None)
-                if handler is not None:
-                    if (old := self._reactive_bindings.pop(prop_name, None)) is not None:
-                        old.cleanup()
-                    handler(prop_name, value)
-                    return
-
             # 清理旧绑定（如果存在）
             if (old := self._reactive_bindings.pop(prop_name, None)) is not None:
                 old.cleanup()
