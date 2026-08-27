@@ -9,7 +9,7 @@ from typing import List, Optional, Tuple, Union
 
 from ...core.animation import AnimationController, CurvedAnimation, EaseOutCurve
 from ...core.logger import logger
-from ...theme import DesignTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ..display.icons import CheckCircle, Close, CloseCircle, ExclamationCircle, InfoCircle
 from ..enums import MessagePosition, MessageType
@@ -330,19 +330,19 @@ class Message(_OverlayComponentBase):
         icon_fn = icons.get(msg_type, InfoCircle)
         text_type = type_mapping.get(msg_type, "info")
 
-        icon_size = DesignTokens.typography.FONT_SIZE_LG
+        icon_size = theme_manager.current_theme.font_size_xl
         type_colors = {
-            "success": DesignTokens.colors.success,
-            "warning": DesignTokens.colors.warning,
-            "danger": DesignTokens.colors.danger,
-            "info": DesignTokens.colors.info,
+            "success": theme_manager.current_theme.success,
+            "warning": theme_manager.current_theme.warning,
+            "danger": theme_manager.current_theme.error,
+            "info": theme_manager.current_theme.info,
         }
-        icon = icon_fn(size=icon_size, color=type_colors.get(text_type, DesignTokens.colors.text_regular))
+        icon = icon_fn(size=icon_size, color=type_colors.get(text_type, theme_manager.current_theme.text_secondary))
 
         parts = {
             "icon": icon,
             "content": Text(
-                text=msg["content"], font_size=DesignTokens.typography.FONT_SIZE_BASE, type=text_type, wrap=True
+                text=msg["content"], font_size=theme_manager.current_theme.font_size_base, type=text_type, wrap=True
             ),
         }
         parts["icon"].parent = self
@@ -350,7 +350,7 @@ class Message(_OverlayComponentBase):
 
         if msg.get("closable", False):
             btn = Close(
-                size=14, color=DesignTokens.colors.text_secondary, on_click=lambda m=msg: self._handle_close_click(m)
+                size=14, color=theme_manager.current_theme.text_tertiary, on_click=lambda m=msg: self._handle_close_click(m)
             )
             btn.parent = self
             parts["close"] = btn
@@ -406,9 +406,9 @@ class Message(_OverlayComponentBase):
         if not self.active_messages:
             return (0, 0)
 
-        pad = DesignTokens.spacing.SPACING_2
-        gap = DesignTokens.spacing.SPACING_1
-        top_offset = DesignTokens.spacing.SPACING_3
+        pad = 8
+        gap = 4
+        top_offset = 12
         max_message_width = min(constraints.max_width - 80, 600)
 
         current_y = top_offset
@@ -474,7 +474,7 @@ class Message(_OverlayComponentBase):
 
         from ...core import Rect
 
-        border_radius = DesignTokens.border_radius.RADIUS_MESSAGE
+        border_radius = theme_manager.current_theme.border_radius
 
         for msg in self.active_messages:
             if msg["timer_id"] is None:
@@ -482,10 +482,10 @@ class Message(_OverlayComponentBase):
             msg_type = msg["type"]
 
             color_map = {
-                MessageType.SUCCESS: DesignTokens.colors.success_bg,
-                MessageType.WARNING: DesignTokens.colors.warning_bg,
-                MessageType.ERROR: DesignTokens.colors.danger_bg,
-                MessageType.INFO: DesignTokens.colors.info_bg,
+                MessageType.SUCCESS: theme_manager.current_theme.success_bg,
+                MessageType.WARNING: theme_manager.current_theme.warning_bg,
+                MessageType.ERROR: theme_manager.current_theme.error_bg,
+                MessageType.INFO: theme_manager.current_theme.info_bg,
             }
 
             bg_color = color_map.get(msg_type, color_map[MessageType.INFO])

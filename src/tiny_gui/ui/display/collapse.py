@@ -11,7 +11,7 @@ from ...core.animation import AnimationController, CurvedAnimation, EaseOutCurve
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
-from ...theme import DesignTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from .icons import Down, Right
 
@@ -262,16 +262,16 @@ class Collapse(Component):
 
         is_hovered = index == self._hovered_index
 
-        # ✅ DesignTokens.colors.X 现在直接返回 Color 实例，无需 to_rgb/from_tuple 往返
+        # ✅ theme_manager.current_theme.X 现在直接返回 Color 实例，无需 to_rgb/from_tuple 往返
         if item.disabled:
-            bg_color = DesignTokens.colors.bg_disabled
-            text_color = DesignTokens.colors.text_disabled
+            bg_color = theme_manager.current_theme.fill_quaternary
+            text_color = theme_manager.current_theme.text_disabled
         elif is_hovered:
-            bg_color = DesignTokens.colors.bg_page
-            text_color = DesignTokens.colors.text_primary
+            bg_color = theme_manager.current_theme.bg_layout
+            text_color = theme_manager.current_theme.text
         else:
-            bg_color = DesignTokens.colors.bg_white
-            text_color = DesignTokens.colors.text_primary
+            bg_color = theme_manager.current_theme.bg_container
+            text_color = theme_manager.current_theme.text
 
         context.draw_rectangle(
             header_rect,
@@ -279,12 +279,12 @@ class Collapse(Component):
             border_color=None,
         )
 
-        font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=600)
+        font = Font(size=theme_manager.current_theme.font_size_base, weight=600)
         text_rect = Rect(
             16,
-            header_y + (header_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+            header_y + (header_h - theme_manager.current_theme.font_size_base) / 2,
             self.width - 40,
-            DesignTokens.typography.FONT_SIZE_BASE,
+            theme_manager.current_theme.font_size_base,
         )
         context.draw_text(item.title, text_rect, font, text_color)
 
@@ -292,9 +292,9 @@ class Collapse(Component):
         arrow_x = self.width - 20
         arrow_y = y_offset + (header_h - arrow_s) / 2
         if item.expanded:
-            icon = Down(size=arrow_s, color=DesignTokens.colors.text_secondary)
+            icon = Down(size=arrow_s, color=theme_manager.current_theme.text_tertiary)
         else:
-            icon = Right(size=arrow_s, color=DesignTokens.colors.text_secondary)
+            icon = Right(size=arrow_s, color=theme_manager.current_theme.text_tertiary)
         icon.parent = self
         icon.layout(BoxConstraints.tight(arrow_s, arrow_s))
         icon.set_bounds_internal(arrow_x, arrow_y, arrow_s, arrow_s)
@@ -306,7 +306,7 @@ class Collapse(Component):
             header_y + header_h,
             self.width,
             header_y + header_h,
-            DesignTokens.colors.border_lighter,
+            theme_manager.current_theme.border_secondary,
             1,
         )
 

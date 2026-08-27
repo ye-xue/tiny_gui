@@ -17,7 +17,7 @@ from typing import Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...platform.rendering import IGraphicsContext
-from ...theme import DesignTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ..enums import DividerDirection
 
@@ -103,8 +103,8 @@ class Divider(Component):
         if self._margin_vertical is not None:
             return self._margin_vertical
         if self.text:
-            return DesignTokens.spacing.SPACING_2  # 8px - 有文字
-        return DesignTokens.spacing.SPACING_3  # 12px - 无文字
+            return 8  # 8px - 有文字
+        return 12  # 12px - 无文字
 
     @margin_vertical.setter
     def margin_vertical(self, value: int):
@@ -117,7 +117,7 @@ class Divider(Component):
         if self._margin_horizontal is not None:
             return self._margin_horizontal
         if self.text:
-            return DesignTokens.spacing.SPACING_1  # 4px - 有文字时需要给文字留空间
+            return 4  # 4px - 有文字时需要给文字留空间
         return 0  # 无文字时不加margin，由Row的spacing控制间距
 
     @margin_horizontal.setter
@@ -130,7 +130,7 @@ class Divider(Component):
         """文字与线条之间的间距（类似 Ant Design 的 padding: 0 1em）"""
         if self._text_padding is not None:
             return self._text_padding
-        return DesignTokens.spacing.SPACING_1  # 4px
+        return 4  # 4px
 
     @text_padding.setter
     def text_padding(self, value: int):
@@ -154,7 +154,7 @@ class Divider(Component):
             if not self.text:
                 content_height = self.line_width
             else:
-                font_height = DesignTokens.typography.FONT_SIZE_XS
+                font_height = theme_manager.current_theme.font_size_xs
                 content_height = self.text_padding * 2 + font_height
             height = margin * 2 + content_height
             return (200.0, float(height))
@@ -165,7 +165,7 @@ class Divider(Component):
                 content_width = self.line_width
                 min_height = 0  # 无文字时高度完全由父容器决定
             else:
-                font_size = DesignTokens.typography.FONT_SIZE_XS
+                font_size = theme_manager.current_theme.font_size_xs
                 content_width = self.text_padding * 2 + font_size
                 # 有文字时计算最小高度：上下padding + 文字竖排高度
                 char_height = font_size  # 近似字符高度
@@ -194,7 +194,7 @@ class Divider(Component):
 
     def render(self, context: IGraphicsContext):
         """渲染分割线"""
-        line_color = self.custom_line_color if self.custom_line_color is not None else DesignTokens.colors.border_base
+        line_color = self.custom_line_color if self.custom_line_color is not None else theme_manager.current_theme.border
 
         if self._direction == DividerDirection.HORIZONTAL:
             self._render_horizontal(context, line_color)
@@ -233,7 +233,7 @@ class Divider(Component):
                 context.draw_rectangle(rect, fill_color=line_color)
         else:
             # 有文字：文字居中，两侧画线
-            font = Font(size=DesignTokens.typography.FONT_SIZE_XS, weight=400)
+            font = Font(size=theme_manager.current_theme.font_size_xs, weight=400)
             text_width, text_height = context.measure_text(str(self.text), font)
 
             text_gap = self.text_padding
@@ -259,7 +259,7 @@ class Divider(Component):
                     context.draw_rectangle(rect, fill_color=line_color)
 
             # 绘制文字
-            text_color = DesignTokens.colors.text_regular
+            text_color = theme_manager.current_theme.text_secondary
 
             text_x = int(left_width + text_gap)
             text_y = int(center_y - text_height // 2)
@@ -315,7 +315,7 @@ class Divider(Component):
                 context.draw_rectangle(rect, fill_color=line_color)
         else:
             # 有文字：文字竖直排列居中，上下画线
-            font = Font(size=DesignTokens.typography.FONT_SIZE_XS, weight=400)
+            font = Font(size=theme_manager.current_theme.font_size_xs, weight=400)
             char_width, char_height = context.measure_text("字", font)
 
             text_gap = self.text_padding
@@ -341,7 +341,7 @@ class Divider(Component):
                     context.draw_rectangle(rect, fill_color=line_color)
 
             # 绘制竖直排列的文字
-            text_color = DesignTokens.colors.text_regular
+            text_color = theme_manager.current_theme.text_secondary
 
             text_start_y = int(top_height + text_gap)
             for i, ch in enumerate(self.text):

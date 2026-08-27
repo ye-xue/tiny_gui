@@ -1,4 +1,4 @@
-from tiny_gui.theme import DesignTokens
+from tiny_gui.theme import theme_manager
 from tiny_gui.ui import BoxConstraints, Divider, Row, Text
 from tiny_gui.ui.enums import DividerDirection
 
@@ -65,7 +65,7 @@ class TestDividerPreferredSize:
         d = Divider(text="分割")
         pw, ph = d.get_preferred_size()
         margin = d.margin_vertical  # 8px (有文字)
-        font_height = DesignTokens.typography.FONT_SIZE_XS  # 12px
+        font_height = theme_manager.current_theme.font_size_xs  # 12px
         text_padding = d.text_padding  # 4px
         assert ph == margin * 2 + text_padding * 2 + font_height
 
@@ -94,7 +94,7 @@ class TestDividerPreferredSize:
         d = Divider(direction=DividerDirection.VERTICAL, text="分割")
         pw, ph = d.get_preferred_size()
         margin = d.margin_horizontal  # 4px (有文字)
-        font_size = DesignTokens.typography.FONT_SIZE_XS  # 12px
+        font_size = theme_manager.current_theme.font_size_xs  # 12px
         text_padding = d.text_padding  # 4px
         assert pw == margin * 2 + text_padding * 2 + font_size
 
@@ -103,7 +103,7 @@ class TestDividerPreferredSize:
         d = Divider(direction=DividerDirection.VERTICAL, text="分割")
         pw, ph = d.get_preferred_size()
         text_padding = d.text_padding  # 4px
-        char_height = DesignTokens.typography.FONT_SIZE_XS  # 12px
+        char_height = theme_manager.current_theme.font_size_xs  # 12px
         assert ph == text_padding * 2 + len("分割") * char_height
 
 

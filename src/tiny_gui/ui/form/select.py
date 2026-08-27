@@ -9,8 +9,7 @@ from ...core import Color
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
-from ...theme import DesignTokens
-from ...theme.tokens import ColorTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ..display import Text
 from ..display.icons import Down, Up
@@ -147,13 +146,13 @@ class _SelectOverlay(Component):
 
                 if opt.disabled:
                     text_type = "info"
-                    bg_color = ColorTokens.FILL_LIGHTER
+                    bg_color = theme_manager.current_theme.fill_quaternary
                 elif is_selected:
                     text_type = "primary"
-                    bg_color = ColorTokens.BLUE_50
+                    bg_color = theme_manager.current_theme.primary_bg
                 elif is_hovered:
                     text_type = "primary"
-                    bg_color = ColorTokens.FILL_BASE
+                    bg_color = theme_manager.current_theme.fill
                 else:
                     text_type = "default"
                     bg_color = None
@@ -203,12 +202,12 @@ class _SelectOverlay(Component):
             ),
             width=int(dropdown_w),
             height=int(dropdown_h),
-            color=DesignTokens.colors.bg_white,
-            border_color=DesignTokens.colors.border_lighter
+            color=theme_manager.current_theme.bg_container,
+            border_color=theme_manager.current_theme.border_secondary
             if not self._select.enabled
-            else DesignTokens.colors.border_base,
+            else theme_manager.current_theme.border,
             border_width=1,
-            border_radius=DesignTokens.border_radius.RADIUS_SM,
+            border_radius=theme_manager.current_theme.border_radius_sm,
             alignment="top_left",
         )
         self._children.append(self._dropdown_panel)
@@ -350,8 +349,8 @@ class Select(Component):
                on_change=lambda v: print(f"选中: {v}"))
     """
 
-    DEFAULT_HEIGHT = DesignTokens.size.HEIGHT_DEFAULT
-    DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_BASE
+    DEFAULT_HEIGHT = theme_manager.current_theme.height_default
+    DEFAULT_FONT_SIZE = theme_manager.current_theme.font_size_base
     DEFAULT_ITEM_HEIGHT = 30
     DEFAULT_MAX_VISIBLE_ITEMS = 6
     GAP = 4
@@ -412,7 +411,7 @@ class Select(Component):
         placeholder: str = "请选择",
         on_change: Optional[Callable[[Any], None]] = None,
         enabled: bool = True,
-        color: Color = DesignTokens.colors.primary,
+        color: Color = theme_manager.current_theme.primary,
         filterable: bool = False,
         font_size: int = DEFAULT_FONT_SIZE,
         item_height: int = DEFAULT_ITEM_HEIGHT,
@@ -570,7 +569,7 @@ class Select(Component):
         self._overlay._rebuild()
 
     def _rebuild_trigger(self):
-        arrow_color = DesignTokens.colors.text_disabled if not self.enabled else DesignTokens.colors.text_secondary
+        arrow_color = theme_manager.current_theme.text_disabled if not self.enabled else theme_manager.current_theme.text_tertiary
         arrow = Up(size=12, color=arrow_color) if self._dropdown_open else Down(size=12, color=arrow_color)
 
         display_text = self._selected_label or self._placeholder
@@ -578,7 +577,7 @@ class Select(Component):
         # 禁用时区分 placeholder 和选中值的颜色
         text_color = None
         if not self.enabled and not self._selected_label:
-            text_color = DesignTokens.colors.text_placeholder_disabled
+            text_color = theme_manager.current_theme.text_placeholder
 
         self._trigger_text = Text(
             text=display_text,
@@ -601,10 +600,10 @@ class Select(Component):
         self._trigger = Container(
             child=Row(children=trigger_children, spacing=0, padding=0),
             height=self.DEFAULT_HEIGHT,
-            color=DesignTokens.colors.bg_disabled if not self.enabled else DesignTokens.colors.bg_white,
-            border_radius=DesignTokens.border_radius.RADIUS_SM,
+            color=theme_manager.current_theme.fill_quaternary if not self.enabled else theme_manager.current_theme.bg_container,
+            border_radius=theme_manager.current_theme.border_radius_sm,
             border_width=1,
-            border_color=DesignTokens.colors.border_disabled if not self.enabled else DesignTokens.colors.border_base,
+            border_color=theme_manager.current_theme.border_disabled if not self.enabled else theme_manager.current_theme.border,
         )
         self._children.append(self._trigger)
         self._trigger.parent = self

@@ -9,7 +9,7 @@ from ...core.events import EventType
 from ...core.logger import logger
 from ...core.text_utils import estimate_text_width, get_cluster_boundaries, snap_to_cluster_boundary
 from ...platform.rendering import IGraphicsContext
-from ...theme import DesignTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ..enums import ComponentType
 
@@ -17,7 +17,7 @@ from ..enums import ComponentType
 class Text(Component):
     """文本组件 - 支持选择复制"""
 
-    DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_BASE
+    DEFAULT_FONT_SIZE = theme_manager.current_theme.font_size_base
 
     @property
     def text(self):
@@ -106,14 +106,14 @@ class Text(Component):
         if self._color is not None:
             return self._color
         color_map = {
-            ComponentType.DEFAULT: DesignTokens.colors.text_regular,
-            ComponentType.PRIMARY: DesignTokens.colors.primary,
-            ComponentType.SUCCESS: DesignTokens.colors.success,
-            ComponentType.WARNING: DesignTokens.colors.warning,
-            ComponentType.DANGER: DesignTokens.colors.danger,
-            ComponentType.INFO: DesignTokens.colors.info,
+            ComponentType.DEFAULT: theme_manager.current_theme.text_secondary,
+            ComponentType.PRIMARY: theme_manager.current_theme.primary,
+            ComponentType.SUCCESS: theme_manager.current_theme.success,
+            ComponentType.WARNING: theme_manager.current_theme.warning,
+            ComponentType.DANGER: theme_manager.current_theme.error,
+            ComponentType.INFO: theme_manager.current_theme.info,
         }
-        return color_map.get(self.type, DesignTokens.colors.text_regular)
+        return color_map.get(self.type, theme_manager.current_theme.text_secondary)
 
     def __init__(
         self,
@@ -882,7 +882,7 @@ class Text(Component):
             end = max(self.selection_start, self.selection_end)
 
             # ✅ 使用主题配置的选择背景色（带 alpha）
-            sel_color = DesignTokens.colors.selection_bg.with_alpha(DesignTokens.colors.selection_bg_alpha)
+            sel_color = theme_manager.current_theme.primary.with_alpha(80)
 
             # ✅ 按行计算选择区域，每行绘制一个统一矩形
             current_y = padding_y

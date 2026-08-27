@@ -10,7 +10,7 @@ from ...core.events import EventType
 from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
-from ...theme import DesignTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 
 
@@ -33,7 +33,7 @@ class Switch(Component):
     DEFAULT_WIDTH = 44
     DEFAULT_HEIGHT = 22
     DEFAULT_THUMB_SIZE = 18
-    DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_BASE
+    DEFAULT_FONT_SIZE = theme_manager.current_theme.font_size_base
 
     @property
     def value(self) -> bool:
@@ -61,8 +61,8 @@ class Switch(Component):
         inactive_text: str = "",
         on_change: Optional[Callable[[bool], None]] = None,
         enabled: bool = True,
-        active_color: Color = DesignTokens.colors.primary,
-        inactive_color: Color = DesignTokens.colors.border_base,
+        active_color: Color = theme_manager.current_theme.primary,
+        inactive_color: Color = theme_manager.current_theme.border,
         thumb_size: int = DEFAULT_THUMB_SIZE,
         font_size: int = DEFAULT_FONT_SIZE,
         **kwargs,
@@ -216,7 +216,7 @@ class Switch(Component):
         w = sw
         if self._label:
             label_width = self._estimate_text_width(self._label, self._font_size or self.DEFAULT_FONT_SIZE) + 8
-            w += DesignTokens.spacing.SPACING_2 + label_width
+            w += 8 + label_width
 
         return (w, float(h))
 
@@ -233,15 +233,15 @@ class Switch(Component):
         # 局部坐标：track 起始 y 居中
         track_y = (self.height - sh) / 2
 
-        # ✅ DesignTokens.colors.X 已是 Color 实例；self._active_color / self._inactive_color 已归一化
-        white = DesignTokens.colors.white
+        # ✅ theme_manager.current_theme.X 已是 Color 实例；self._active_color / self._inactive_color 已归一化
+        white = theme_manager.current_theme.white
         if not self.enabled:
             if self._value:
                 # 半透明 primary（×0.5）
-                p = DesignTokens.colors.primary
+                p = theme_manager.current_theme.primary
                 track_color = Color(p.r // 2, p.g // 2, p.b // 2)
             else:
-                track_color = DesignTokens.colors.border_disabled
+                track_color = theme_manager.current_theme.border_disabled
             thumb_fill = white
         elif self._value:
             if self._hovered:
@@ -257,7 +257,7 @@ class Switch(Component):
             thumb_fill = white
         else:
             if self._hovered:
-                track_color = DesignTokens.colors.border_base
+                track_color = theme_manager.current_theme.border
             else:
                 track_color = self._inactive_color
             thumb_fill = white
@@ -309,13 +309,13 @@ class Switch(Component):
 
         if self._label:
             # 局部坐标：label 起始 x = sw + spacing
-            label_x = sw + DesignTokens.spacing.SPACING_2
+            label_x = sw + 8
             font = Font(size=self._font_size or self.DEFAULT_FONT_SIZE, weight=400)
 
             if not self.enabled:
-                text_color = DesignTokens.colors.text_disabled
+                text_color = theme_manager.current_theme.text_disabled
             else:
-                text_color = DesignTokens.colors.text_regular
+                text_color = theme_manager.current_theme.text_secondary
 
             tw, th = (
                 context.measure_text(self._label, font)
@@ -326,7 +326,7 @@ class Switch(Component):
                 )
             )
             label_y = (self.height - th) / 2
-            label_rect = Rect(label_x, label_y, self.width - sw - DesignTokens.spacing.SPACING_2, th)
+            label_rect = Rect(label_x, label_y, self.width - sw - 8, th)
             context.draw_text(self._label, label_rect, font, text_color)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:

@@ -9,23 +9,22 @@ from typing import Any, Dict, List, Optional, Tuple, Union, cast
 from ...core import Color, Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
-from ...theme import DesignTokens
-from ...theme.tokens import ColorTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ..enums import ChartType
 from ..feedback.tooltip import Tooltip
 
 DEFAULT_COLORS: List[Color] = [
-    DesignTokens.colors.primary,  # #409EFF - 品牌蓝
-    DesignTokens.colors.success,  # #67C23A - 成功绿
-    DesignTokens.colors.warning,  # #E6A23C - 警告橙
-    DesignTokens.colors.danger,  # #F56C6C - 危险红
-    DesignTokens.colors.info,  # #909399 - 信息灰
-    ColorTokens.CHART_PURPLE,
-    ColorTokens.CHART_TEAL,
-    ColorTokens.CHART_RED,
-    ColorTokens.CHART_BLUE,
-    ColorTokens.CHART_GREEN,
+    theme_manager.current_theme.primary,  # #409EFF - 品牌蓝
+    theme_manager.current_theme.success,  # #67C23A - 成功绿
+    theme_manager.current_theme.warning,  # #E6A23C - 警告橙
+    theme_manager.current_theme.error,  # #F56C6C - 危险红
+    theme_manager.current_theme.info,  # #909399 - 信息灰
+    Color.from_hex("#9B59B6"),
+    Color.from_hex("#1ABC9C"),
+    Color.from_hex("#E74C3C"),
+    Color.from_hex("#3498DB"),
+    Color.from_hex("#2ECC71"),
 ]
 
 CHART_LINE = ChartType.LINE
@@ -295,7 +294,7 @@ class Chart(Component):
         line_width: float = 2.0,
         bar_radius: float = 2.0,
         inner_radius_ratio: float = 0.5,
-        grid_color: Color = ColorTokens.BORDER_LIGHTER,
+        grid_color: Color = theme_manager.current_theme.border_secondary,
         reference_lines: Optional[List[Dict[str, Any]]] = None,
         tooltip: bool = True,
         legend: bool = True,
@@ -755,8 +754,8 @@ class Chart(Component):
             total_w += w
         start_x = (self.width - total_w) / 2
         y = self.height - self._legend_offset() + 4
-        # ✅ DesignTokens.colors.X 已是 Color 实例，直接使用
-        text_color = DesignTokens.colors.text_secondary
+        # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
+        text_color = theme_manager.current_theme.text_secondary
         x = start_x
         for i, (label, color) in enumerate(items):
             # ✅ color 已是 Color 实例（来自 _get_series_color / _get_slice_color）
@@ -769,8 +768,8 @@ class Chart(Component):
 
     def _render_subtitle(self, context):
         font = Font(size=11, weight=400)
-        # ✅ DesignTokens.colors.X 已是 Color 实例，直接使用
-        text_color = DesignTokens.colors.text_secondary
+        # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
+        text_color = theme_manager.current_theme.text_secondary
         tw, th = (
             context.measure_text(self._subtitle, font)
             if hasattr(context, "measure_text")
@@ -783,8 +782,8 @@ class Chart(Component):
 
     def _render_title(self, context):
         font = Font(size=14, weight=700)
-        # ✅ DesignTokens.colors.X 已是 Color 实例，直接使用
-        text_color = DesignTokens.colors.text_primary
+        # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
+        text_color = theme_manager.current_theme.text
         tw, th = (
             context.measure_text(self._title, font) if hasattr(context, "measure_text") else (len(self._title) * 9, 14)
         )
@@ -857,8 +856,8 @@ class Chart(Component):
                         )
             if self._show_values:
                 val_font = Font(size=9, weight=400)
-                # ✅ DesignTokens.colors.X 已是 Color 实例
-                axis_text_color = DesignTokens.colors.text_secondary
+                # ✅ theme_manager.current_theme.X 已是 Color 实例
+                axis_text_color = theme_manager.current_theme.text_secondary
                 for pi, (px, py) in enumerate(points):
                     val = series[pi]
                     val_text = f"{val:.0f}" if val == int(val) else f"{val:.1f}"
@@ -872,7 +871,7 @@ class Chart(Component):
                     )
             if self._show_dots:
                 dot_r = max(2, self._line_width + 1)
-                bg_color = DesignTokens.colors.bg_white
+                bg_color = theme_manager.current_theme.bg_container
                 for pi, (px, py) in enumerate(points):
                     pt_color = self._get_point_color(si, pi) or line_color
                     is_hovered = self._hover_point == (si, pi)
@@ -888,12 +887,12 @@ class Chart(Component):
     def _render_reference_line(self, context, ref, plot_x, plot_y, plot_w, plot_h, min_val, val_range):
         ref_val = ref.get("value", 0)
         ref_label = ref.get("label", "")
-        ref_color = ref.get("color", ColorTokens.RED_500)
+        ref_color = ref.get("color", theme_manager.current_theme.error)
         ref_style = ref.get("style", "dashed")
         ref_width = ref.get("width", 1.5)
         ratio = (ref_val - min_val) / val_range
         y_pos = plot_y + plot_h - ratio * plot_h
-        # ref_color 应为 Color 实例（默认 ColorTokens.RED_500）
+        # ref_color 应为 Color 实例（默认 theme_manager.current_theme.error）
         ref_line_color = ref_color
         if ref_style == "dashed":
             x = plot_x
@@ -1102,8 +1101,8 @@ class Chart(Component):
                     self._render_bar_value(context, val, bar_rect, False)
 
     def _render_bar_value(self, context, val, bar_rect, horizontal):
-        # ✅ DesignTokens.colors.X 已是 Color 实例，直接使用
-        axis_text_color = DesignTokens.colors.text_secondary
+        # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
+        axis_text_color = theme_manager.current_theme.text_secondary
         val_text = f"{val:.0f}" if val == int(val) else f"{val:.1f}"
         val_font = Font(size=9, weight=400)
         tw, th = (
@@ -1173,7 +1172,7 @@ class Chart(Component):
                         else (len(label_text) * 7, 10)
                     )
                     brightness = slice_color.r * 0.299 + slice_color.g * 0.587 + slice_color.b * 0.114
-                    text_color = DesignTokens.colors.white if brightness < 150 else ColorTokens.TEXT_PRIMARY
+                    text_color = theme_manager.current_theme.white if brightness < 150 else theme_manager.current_theme.text
                     context.draw_text(label_text, Rect(lx - tw / 2, ly - th / 2, tw, th), label_font, text_color)
             if self._show_values:
                 val_text = f"{val:.0f}" if val == int(val) else f"{val:.1f}"
@@ -1187,13 +1186,13 @@ class Chart(Component):
                 vx = draw_cx + radius * 0.85 * math.cos(val_mid_rad)
                 vy = draw_cy + radius * 0.85 * math.sin(val_mid_rad)
                 brightness = slice_color.r * 0.299 + slice_color.g * 0.587 + slice_color.b * 0.114
-                val_text_color = DesignTokens.colors.white if brightness < 150 else ColorTokens.TEXT_PRIMARY
+                val_text_color = theme_manager.current_theme.white if brightness < 150 else theme_manager.current_theme.text
                 context.draw_text(val_text, Rect(vx - tw / 2, vy - th / 2, tw, th), val_font, val_text_color)
             start_angle += sweep
         if is_doughnut:
             inner_r = radius * self._inner_radius_ratio
-            # ✅ DesignTokens.colors.bg_white 已是 Color 实例
-            context.draw_ellipse(Rect(cx - inner_r, cy - inner_r, inner_r * 2, inner_r * 2), DesignTokens.colors.bg_white)
+            # ✅ theme_manager.current_theme.bg_container 已是 Color 实例
+            context.draw_ellipse(Rect(cx - inner_r, cy - inner_r, inner_r * 2, inner_r * 2), theme_manager.current_theme.bg_container)
 
     # ==================== 雷达图 ====================
 
@@ -1217,9 +1216,9 @@ class Chart(Component):
         radius = min(plot_w, plot_h) / 2 - 30
         if radius <= 0:
             return
-        # ✅ self._grid_color / DesignTokens.colors.X 已是 Color 实例
+        # ✅ self._grid_color / theme_manager.current_theme.X 已是 Color 实例
         grid_color = self._grid_color
-        axis_text_color = DesignTokens.colors.text_secondary
+        axis_text_color = theme_manager.current_theme.text_secondary
         # 同心多边形网格
         num_rings = 5
         for ring in range(1, num_rings + 1):
@@ -1272,7 +1271,7 @@ class Chart(Component):
                 context.draw_path(path, fill_color=fill_color, border_color=line_color, border_width=self._line_width)
             if self._show_dots:
                 dot_r = max(2, self._line_width + 1)
-                bg_color = DesignTokens.colors.bg_white
+                bg_color = theme_manager.current_theme.bg_container
                 for pi, (px, py) in enumerate(points):
                     pt_color = self._get_point_color(si, pi) or line_color
                     is_hovered = self._hover_point == (si, pi)
@@ -1284,8 +1283,8 @@ class Chart(Component):
                     )
             if self._show_values:
                 val_font = Font(size=9, weight=400)
-                # ✅ DesignTokens.colors.X 已是 Color 实例
-                axis_text_color = DesignTokens.colors.text_secondary
+                # ✅ theme_manager.current_theme.X 已是 Color 实例
+                axis_text_color = theme_manager.current_theme.text_secondary
                 for j in range(min(num_axes, len(series))):
                     px, py = self._cached_radar_points.get((si, j), (0, 0))
                     val = series[j]
@@ -1357,7 +1356,7 @@ class Chart(Component):
                     else (len(self._labels[i]) * 7, 10)
                 )
                 brightness = slice_base_color.r * 0.299 + slice_base_color.g * 0.587 + slice_base_color.b * 0.114
-                text_color = DesignTokens.colors.white if brightness < 150 else ColorTokens.TEXT_PRIMARY
+                text_color = theme_manager.current_theme.white if brightness < 150 else theme_manager.current_theme.text
                 context.draw_text(self._labels[i], Rect(lx - tw / 2, ly - th / 2, tw, th), label_font, text_color)
             if self._show_values:
                 val_text = f"{val:.0f}" if val == int(val) else f"{val:.1f}"
@@ -1371,7 +1370,7 @@ class Chart(Component):
                 vx = draw_cx + r * 0.8 * math.cos(mid_rad)
                 vy = draw_cy + r * 0.8 * math.sin(mid_rad)
                 brightness = slice_base_color.r * 0.299 + slice_base_color.g * 0.587 + slice_base_color.b * 0.114
-                val_text_color = DesignTokens.colors.white if brightness < 150 else ColorTokens.TEXT_PRIMARY
+                val_text_color = theme_manager.current_theme.white if brightness < 150 else theme_manager.current_theme.text
                 context.draw_text(val_text, Rect(vx - tw / 2, vy - th / 2, tw, th), val_font, val_text_color)
             start_angle += sweep
 
@@ -1432,8 +1431,8 @@ class Chart(Component):
                 context.draw_ellipse(Rect(px - dot_r, py - dot_r, dot_r * 2, dot_r * 2), pt_color)
                 if self._show_values:
                     val_font = Font(size=9, weight=400)
-                    # ✅ DesignTokens.colors.X 已是 Color 实例
-                    axis_text_color = DesignTokens.colors.text_secondary
+                    # ✅ theme_manager.current_theme.X 已是 Color 实例
+                    axis_text_color = theme_manager.current_theme.text_secondary
                     val_text = f"({x_val}, {y_val})"
                     tw, th = (
                         context.measure_text(val_text, val_font)
@@ -1515,8 +1514,8 @@ class Chart(Component):
                     context.draw_ellipse(Rect(px - pixel_r, py - pixel_r, pixel_r * 2, pixel_r * 2), pt_color)
                 if self._show_values:
                     val_font = Font(size=9, weight=400)
-                    # ✅ DesignTokens.colors.X 已是 Color 实例
-                    axis_text_color = DesignTokens.colors.text_secondary
+                    # ✅ theme_manager.current_theme.X 已是 Color 实例
+                    axis_text_color = theme_manager.current_theme.text_secondary
                     val_text = f"({x_val}, {y_val})"
                     tw, th = (
                         context.measure_text(val_text, val_font)
@@ -1631,9 +1630,9 @@ class Chart(Component):
         return points
 
     def _draw_axes(self, context, plot_x, plot_y, plot_w, plot_h, min_val, max_val, ticks, num_points):
-        # ✅ self._grid_color / DesignTokens.colors.X 已是 Color 实例
+        # ✅ self._grid_color / theme_manager.current_theme.X 已是 Color 实例
         grid_color = self._grid_color
-        axis_text_color = DesignTokens.colors.text_secondary
+        axis_text_color = theme_manager.current_theme.text_secondary
         axis_font = Font(size=10, weight=400)
         val_range = max_val - min_val if max_val != min_val else 1
         for tick in ticks:
@@ -1656,9 +1655,9 @@ class Chart(Component):
             context.draw_text(label, Rect(x_pos - tw / 2, plot_y + plot_h + 5, tw, th), axis_font, axis_text_color)
 
     def _draw_axes_horizontal(self, context, plot_x, plot_y, plot_w, plot_h, min_val, max_val, ticks, num_groups):
-        # ✅ self._grid_color / DesignTokens.colors.X 已是 Color 实例
+        # ✅ self._grid_color / theme_manager.current_theme.X 已是 Color 实例
         grid_color = self._grid_color
-        axis_text_color = DesignTokens.colors.text_secondary
+        axis_text_color = theme_manager.current_theme.text_secondary
         axis_font = Font(size=10, weight=400)
         val_range = max_val - min_val if max_val != min_val else 1
         # X轴刻度（值轴）
@@ -1684,9 +1683,9 @@ class Chart(Component):
             context.draw_text(label, Rect(plot_x - tw - 5, y_pos - th / 2, tw, th), axis_font, axis_text_color)
 
     def _draw_xy_axes(self, context, plot_x, plot_y, plot_w, plot_h, x_min, x_max, y_min, y_max, x_ticks, y_ticks):
-        # ✅ self._grid_color / DesignTokens.colors.X 已是 Color 实例
+        # ✅ self._grid_color / theme_manager.current_theme.X 已是 Color 实例
         grid_color = self._grid_color
-        axis_text_color = DesignTokens.colors.text_secondary
+        axis_text_color = theme_manager.current_theme.text_secondary
         axis_font = Font(size=10, weight=400)
         x_range = x_max - x_min if x_max != x_min else 1
         y_range = y_max - y_min if y_max != y_min else 1

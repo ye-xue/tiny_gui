@@ -7,7 +7,7 @@ from typing import Callable, List, Optional, Tuple, Union
 
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
-from ...theme import DesignTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ..display.icons import CheckCircle, Close, CloseCircle, ExclamationCircle, InfoCircle, QuestionCircle
 from ..enums import ComponentType, DialogType, MainAxisAlignment, MainAxisSize
@@ -275,14 +275,14 @@ class Dialog(_OverlayComponentBase):
         icon_fn = self._TYPE_ICON_MAP.get(self._type)
         if icon_fn:
             color_type = self._TYPE_COLOR_MAP.get(self._type, "info")
-            icon_color = getattr(DesignTokens.colors, color_type, DesignTokens.colors.text_regular)
-            header_children.append(icon_fn(size=DesignTokens.typography.FONT_SIZE_LG, color=icon_color))
-            header_children.append(SizedBox(width=DesignTokens.spacing.SPACING_2))
+            icon_color = getattr(theme_manager.current_theme, color_type, theme_manager.current_theme.text_secondary)
+            header_children.append(icon_fn(size=theme_manager.current_theme.font_size_xl, color=icon_color))
+            header_children.append(SizedBox(width=8))
 
         header_children.append(
             Text(
                 text=self._title or "提示",
-                font_size=DesignTokens.typography.FONT_SIZE_MD,
+                font_size=theme_manager.current_theme.font_size_lg,
                 bold=True,
             )
         )
@@ -290,7 +290,7 @@ class Dialog(_OverlayComponentBase):
         header = Row(children=header_children, spacing=0)
 
         if self._show_close_button:
-            close_btn = Close(size=14, color=DesignTokens.colors.text_secondary, on_click=self._handle_close)
+            close_btn = Close(size=14, color=theme_manager.current_theme.text_tertiary, on_click=self._handle_close)
             header = Row(
                 children=[header, close_btn],
                 main_axis_align=MainAxisAlignment.SPACE_BETWEEN,
@@ -299,20 +299,20 @@ class Dialog(_OverlayComponentBase):
 
         children.append(header)
 
-        children.append(SizedBox(height=DesignTokens.spacing.SPACING_3))
+        children.append(SizedBox(height=12))
 
         if self._custom_child:
             children.append(self._custom_child)
         elif self._content:
             content_text = Text(
                 text=self._content,
-                font_size=DesignTokens.typography.FONT_SIZE_BASE,
+                font_size=theme_manager.current_theme.font_size_base,
                 type=ComponentType.DEFAULT,
                 wrap=True,
             )
             children.append(content_text)
 
-        children.append(SizedBox(height=DesignTokens.spacing.SPACING_4))
+        children.append(SizedBox(height=16))
 
         footer_children: List[Component] = []
 
@@ -323,7 +323,7 @@ class Dialog(_OverlayComponentBase):
                     on_click=self._handle_cancel,
                 )
             )
-            footer_children.append(SizedBox(width=DesignTokens.spacing.SPACING_2))
+            footer_children.append(SizedBox(width=8))
 
         btn_type = ComponentType.PRIMARY
         if self._type == DialogType.SUCCESS:
@@ -351,22 +351,16 @@ class Dialog(_OverlayComponentBase):
         self._dialog_body = Column(
             children=children,
             spacing=0,
-            padding=DesignTokens.spacing.SPACING_5,
+            padding=20,
             main_axis_size=MainAxisSize.MIN,
-        )
-
-        border_radius = (
-            DesignTokens.border_radius.RADIUS_DIALOG
-            if hasattr(DesignTokens.border_radius, "RADIUS_DIALOG")
-            else DesignTokens.border_radius.RADIUS_MESSAGE
         )
 
         self._dialog_container = Container(
             child=self._dialog_body,
             width=self._dialog_width,
-            color=DesignTokens.colors.bg_white,
-            border_radius=border_radius,
-            border_color=DesignTokens.colors.border_lighter,
+            color=theme_manager.current_theme.bg_container,
+            border_radius=theme_manager.current_theme.border_radius,
+            border_color=theme_manager.current_theme.border_secondary,
             border_width=1,
         )
 

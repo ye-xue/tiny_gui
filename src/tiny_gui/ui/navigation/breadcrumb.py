@@ -6,7 +6,7 @@ Breadcrumb 面包屑导航组件
 from dataclasses import dataclass
 from typing import Callable, List, Optional, Tuple
 
-from ...theme import DesignTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ..display import Text
 from ..layouts import Container, Row
@@ -47,7 +47,7 @@ class Breadcrumb(Component):
 
     """
 
-    DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_BASE
+    DEFAULT_FONT_SIZE = theme_manager.current_theme.font_size_base
 
     @property
     def items(self) -> List["BreadcrumbItem"]:

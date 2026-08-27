@@ -7,7 +7,7 @@ from typing import Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...platform.rendering import IGraphicsContext
-from ...theme import DesignTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 
 
@@ -29,9 +29,9 @@ class Avatar(Component):
     """
 
     DEFAULT_SIZE = 36
-    DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_BASE
-    DEFAULT_COLOR = DesignTokens.colors.primary
-    DEFAULT_TEXT_COLOR = DesignTokens.colors.white
+    DEFAULT_FONT_SIZE = theme_manager.current_theme.font_size_base
+    DEFAULT_COLOR = theme_manager.current_theme.primary
+    DEFAULT_TEXT_COLOR = theme_manager.current_theme.white
 
     @property
     def text(self) -> str:
@@ -165,7 +165,7 @@ class Avatar(Component):
 
     def render(self, context: IGraphicsContext):
         s = min(self.width, self.height)
-        radius = s / 2 if self._circle else DesignTokens.border_radius.RADIUS_SM
+        radius = s / 2 if self._circle else theme_manager.current_theme.border_radius_sm
 
         if self._src:
             if self._circle:

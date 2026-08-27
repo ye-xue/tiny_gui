@@ -7,7 +7,7 @@ from typing import List, Optional, Tuple
 
 from ...core import Rect
 from ...platform.rendering import IGraphicsContext
-from ...theme import DesignTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ..layouts import Column, Container
 from .divider import Divider
@@ -106,9 +106,9 @@ class Card(Component):
         sub_header: str = "",
         child: Optional[Component] = None,
         shadow: bool = True,
-        padding: int = DesignTokens.spacing.SPACING_4,
-        header_padding: int = DesignTokens.spacing.SPACING_4,
-        border_radius: int = DesignTokens.border_radius.RADIUS_MD,
+        padding: int = 16,
+        header_padding: int = 16,
+        border_radius: int = theme_manager.current_theme.border_radius,
         **kwargs,
     ):
         """
@@ -145,7 +145,7 @@ class Card(Component):
             if self._header:
                 header_text = Text(
                     text=self._header,
-                    font_size=DesignTokens.typography.FONT_SIZE_MD,
+                    font_size=theme_manager.current_theme.font_size_lg,
                     bold=True,
                     type="primary",
                 )
@@ -153,7 +153,7 @@ class Card(Component):
             if self._sub_header:
                 sub_text = Text(
                     text=self._sub_header,
-                    font_size=DesignTokens.typography.FONT_SIZE_SM,
+                    font_size=theme_manager.current_theme.font_size_sm,
                     type="default",
                 )
                 header_texts.append(sub_text)
@@ -180,9 +180,9 @@ class Card(Component):
             self._children.remove(self._root)
         self._root = Container(
             child=Column(children=column_children, spacing=0, padding=0),
-            color=DesignTokens.colors.bg_white,
+            color=theme_manager.current_theme.bg_container,
             border_radius=self._border_radius,
-            border_color=DesignTokens.colors.border_lighter,
+            border_color=theme_manager.current_theme.border_secondary,
             border_width=1,
         )
         self._children.append(self._root)
@@ -196,9 +196,9 @@ class Card(Component):
     def _get_header_height(self) -> float:
         if not self._header and not self._sub_header:
             return 0
-        h = DesignTokens.typography.FONT_SIZE_MD + self._header_padding * 2
+        h = theme_manager.current_theme.font_size_lg + self._header_padding * 2
         if self._sub_header:
-            h += DesignTokens.typography.FONT_SIZE_SM + 4
+            h += theme_manager.current_theme.font_size_sm + 4
         return h
 
     def get_preferred_size(self) -> Tuple[float, float]:
@@ -221,7 +221,7 @@ class Card(Component):
             return
 
         if self._shadow:
-            shadow_color = DesignTokens.colors.black.with_alpha(20)
+            shadow_color = theme_manager.current_theme.black.with_alpha(20)
             # 局部坐标：阴影偏移 (2, 2)
             shadow_rect = Rect(2, 2, self.width, self.height)
             context.draw_rectangle(

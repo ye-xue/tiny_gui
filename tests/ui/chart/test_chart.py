@@ -413,7 +413,9 @@ class TestInnerRadiusRatio:
 
 class TestGridColor:
     def test_default(self):
-        assert Chart().grid_color == Color.from_hex("#EBEEF5")
+        from tiny_gui.theme import theme_manager
+
+        assert Chart().grid_color == theme_manager.current_theme.border_secondary
 
     def test_custom(self):
         assert Chart(grid_color=Color.from_hex("#FF0000")).grid_color == Color.from_hex("#FF0000")

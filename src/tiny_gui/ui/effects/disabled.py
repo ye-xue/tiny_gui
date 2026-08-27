@@ -21,7 +21,7 @@ from typing import List, Optional
 from ...core import Color, Rect
 from ...core.events import EventType
 from ...platform.window import CursorType
-from ...theme import DesignTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 
 
@@ -49,7 +49,7 @@ class Disabled(Component):
         disabled: bool = True,
         child: Optional[Component] = None,
         children: Optional[List[Component]] = None,
-        mask_color: Color = DesignTokens.colors.bg_disabled,
+        mask_color: Color = theme_manager.current_theme.fill_quaternary,
         mask_opacity: float = 0.05,
         key=None,
     ):
@@ -64,7 +64,7 @@ class Disabled(Component):
         """
         # setter 依赖的前置字段：disabled/mask_color/mask_opacity setter 有 `if self._xxx == value` 判断，需前置初始化默认值
         self._disabled = True
-        self._mask_color = DesignTokens.colors.bg_disabled
+        self._mask_color = theme_manager.current_theme.fill_quaternary
         self._mask_opacity = 0.05
 
         super().__init__(key=key)

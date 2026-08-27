@@ -7,7 +7,7 @@ from typing import Optional, Tuple
 
 from ...core import Color, Font, Rect
 from ...platform.rendering import IGraphicsContext
-from ...theme import DesignTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 
 
@@ -30,9 +30,9 @@ class Progress(Component):
 
     DEFAULT_BAR_HEIGHT = 10
     DEFAULT_CIRCLE_SIZE = 80
-    DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_BASE
-    DEFAULT_COLOR = DesignTokens.colors.primary
-    DEFAULT_TRACK_COLOR = DesignTokens.colors.bg_page
+    DEFAULT_FONT_SIZE = theme_manager.current_theme.font_size_base
+    DEFAULT_COLOR = theme_manager.current_theme.primary
+    DEFAULT_TRACK_COLOR = theme_manager.current_theme.bg_layout
 
     @property
     def value(self) -> float:
@@ -312,14 +312,14 @@ class Progress(Component):
         if self._show_text and not self._indeterminate:
             pct_text = f"{self.percentage:.0f}%"
             font = Font(size=self.effective_font_size, weight=400)
-            text_color = DesignTokens.colors.text_regular
+            text_color = theme_manager.current_theme.text_secondary
 
             tw, th = (
                 context.measure_text(pct_text, font)
                 if hasattr(context, "measure_text")
                 else (len(pct_text) * 8, self.effective_font_size)
             )
-            text_x = self.width + DesignTokens.spacing.SPACING_2
+            text_x = self.width + 8
             text_y = (self.height - th) / 2
             text_rect = Rect(text_x, text_y, tw, th)
             context.draw_text(pct_text, text_rect, font, text_color)
@@ -355,7 +355,7 @@ class Progress(Component):
         if self._show_text and not self._indeterminate:
             pct_text = f"{self.percentage:.0f}%"
             font = Font(size=max(10, size // 5), weight=700)
-            text_color = DesignTokens.colors.text_regular
+            text_color = theme_manager.current_theme.text_secondary
 
             tw, th = (
                 context.measure_text(pct_text, font)

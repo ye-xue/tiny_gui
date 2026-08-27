@@ -9,8 +9,7 @@ from ...core import Color, Font, Rect
 from ...core.events import EventType
 from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
-from ...theme import DesignTokens
-from ...theme.tokens import ColorTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ..enums import ComponentType
 from .icon import Icon
@@ -34,7 +33,7 @@ class Tag(Component):
     """
 
     DEFAULT_HEIGHT = 28
-    DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_BASE
+    DEFAULT_FONT_SIZE = theme_manager.current_theme.font_size_base
     DEFAULT_PADDING_X = 8
     DEFAULT_CLOSE_SIZE = 14
 
@@ -42,67 +41,67 @@ class Tag(Component):
 
     _TYPE_COLOR_MAP = {
         ComponentType.DEFAULT: {
-            "bg": DesignTokens.colors.bg_white,
-            "border": DesignTokens.colors.border_base,
-            "text": DesignTokens.colors.text_regular,
+            "bg": theme_manager.current_theme.bg_container,
+            "border": theme_manager.current_theme.border,
+            "text": theme_manager.current_theme.text_secondary,
         },
         ComponentType.PRIMARY: {
-            "bg": ColorTokens.BLUE_50,
-            "border": DesignTokens.colors.primary,
-            "text": DesignTokens.colors.primary,
+            "bg": theme_manager.current_theme.primary_bg,
+            "border": theme_manager.current_theme.primary,
+            "text": theme_manager.current_theme.primary,
         },
         ComponentType.SUCCESS: {
-            "bg": DesignTokens.colors.success_bg,
-            "border": DesignTokens.colors.success,
-            "text": DesignTokens.colors.success,
+            "bg": theme_manager.current_theme.success_bg,
+            "border": theme_manager.current_theme.success,
+            "text": theme_manager.current_theme.success,
         },
         ComponentType.WARNING: {
-            "bg": DesignTokens.colors.warning_bg,
-            "border": DesignTokens.colors.warning,
-            "text": DesignTokens.colors.warning,
+            "bg": theme_manager.current_theme.warning_bg,
+            "border": theme_manager.current_theme.warning,
+            "text": theme_manager.current_theme.warning,
         },
         ComponentType.DANGER: {
-            "bg": DesignTokens.colors.danger_bg,
-            "border": DesignTokens.colors.danger,
-            "text": DesignTokens.colors.danger,
+            "bg": theme_manager.current_theme.error_bg,
+            "border": theme_manager.current_theme.error,
+            "text": theme_manager.current_theme.error,
         },
         ComponentType.INFO: {
-            "bg": DesignTokens.colors.info_bg,
-            "border": DesignTokens.colors.info,
-            "text": DesignTokens.colors.info,
+            "bg": theme_manager.current_theme.info_bg,
+            "border": theme_manager.current_theme.info,
+            "text": theme_manager.current_theme.info,
         },
     }
 
     _TYPE_LIGHT_COLOR_MAP = {
         ComponentType.DEFAULT: {
-            "bg": DesignTokens.colors.bg_white,
-            "border": DesignTokens.colors.border_base,
-            "text": DesignTokens.colors.text_regular,
+            "bg": theme_manager.current_theme.bg_container,
+            "border": theme_manager.current_theme.border,
+            "text": theme_manager.current_theme.text_secondary,
         },
         ComponentType.PRIMARY: {
-            "bg": ColorTokens.BLUE_50,
-            "border": DesignTokens.colors.primary,
-            "text": DesignTokens.colors.primary,
+            "bg": theme_manager.current_theme.primary_bg,
+            "border": theme_manager.current_theme.primary,
+            "text": theme_manager.current_theme.primary,
         },
         ComponentType.SUCCESS: {
-            "bg": DesignTokens.colors.success_bg,
-            "border": DesignTokens.colors.success,
-            "text": DesignTokens.colors.success,
+            "bg": theme_manager.current_theme.success_bg,
+            "border": theme_manager.current_theme.success,
+            "text": theme_manager.current_theme.success,
         },
         ComponentType.WARNING: {
-            "bg": DesignTokens.colors.warning_bg,
-            "border": DesignTokens.colors.warning,
-            "text": DesignTokens.colors.warning,
+            "bg": theme_manager.current_theme.warning_bg,
+            "border": theme_manager.current_theme.warning,
+            "text": theme_manager.current_theme.warning,
         },
         ComponentType.DANGER: {
-            "bg": DesignTokens.colors.danger_bg,
-            "border": DesignTokens.colors.danger,
-            "text": DesignTokens.colors.danger,
+            "bg": theme_manager.current_theme.error_bg,
+            "border": theme_manager.current_theme.error,
+            "text": theme_manager.current_theme.error,
         },
         ComponentType.INFO: {
-            "bg": DesignTokens.colors.info_bg,
-            "border": DesignTokens.colors.info,
-            "text": DesignTokens.colors.info,
+            "bg": theme_manager.current_theme.info_bg,
+            "border": theme_manager.current_theme.info,
+            "text": theme_manager.current_theme.info,
         },
     }
 
@@ -133,7 +132,7 @@ class Tag(Component):
         self._closable = value
         if value:
             if not self._close_icon:
-                self._close_icon = Close(size=self._close_size, color=DesignTokens.colors.text_secondary)
+                self._close_icon = Close(size=self._close_size, color=theme_manager.current_theme.text_tertiary)
                 self._close_icon.parent = self
                 self._children.append(self._close_icon)
         else:

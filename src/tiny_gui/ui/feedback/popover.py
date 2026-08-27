@@ -9,7 +9,7 @@ from typing import Callable, Optional, Tuple, Union
 from ...core import Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
-from ...theme import DesignTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ..enums import PopoverPosition, TriggerMode
 
@@ -179,8 +179,8 @@ class Popover(Component):
             self.request_repaint()
 
     def _get_popover_size(self) -> Tuple[float, float]:
-        content_font = DesignTokens.typography.FONT_SIZE_BASE
-        title_font = DesignTokens.typography.FONT_SIZE_MD
+        content_font = theme_manager.current_theme.font_size_base
+        title_font = theme_manager.current_theme.font_size_lg
         padding = 12
 
         title_h = title_font + 8 if self._title else 0
@@ -269,16 +269,16 @@ class Popover(Component):
             py = max(margin, min(py, max_y))
 
         # ✅ DesignTokens.colors.X 已是 Color 实例，直接使用
-        bg_color = DesignTokens.colors.bg_white
-        border_color = DesignTokens.colors.border_lighter
-        text_color = DesignTokens.colors.text_regular
-        title_color_tok = DesignTokens.colors.text_primary
-        divider_color = DesignTokens.colors.border_lighter
+        bg_color = theme_manager.current_theme.bg_container
+        border_color = theme_manager.current_theme.border_secondary
+        text_color = theme_manager.current_theme.text_secondary
+        title_color_tok = theme_manager.current_theme.text
+        divider_color = theme_manager.current_theme.border_secondary
 
         arrow_size = 6
         child_cx = abs_x + self.width / 2
         child_cy = abs_y + self.height / 2
-        radius = DesignTokens.border_radius.RADIUS_MD
+        radius = theme_manager.current_theme.border_radius
 
         path = context.create_path()
 
@@ -351,14 +351,14 @@ class Popover(Component):
         path.dispose()
 
         padding = 12
-        content_font_size = DesignTokens.typography.FONT_SIZE_BASE
+        content_font_size = theme_manager.current_theme.font_size_base
         y_cursor = py + padding
 
         if self._title:
-            title_font = Font(size=DesignTokens.typography.FONT_SIZE_MD, weight=700)
-            title_rect = Rect(px + padding, y_cursor, pw - padding * 2, DesignTokens.typography.FONT_SIZE_MD)
+            title_font = Font(size=theme_manager.current_theme.font_size_lg, weight=700)
+            title_rect = Rect(px + padding, y_cursor, pw - padding * 2, theme_manager.current_theme.font_size_lg)
             context.draw_text(self._title, title_rect, title_font, title_color_tok)
-            y_cursor += DesignTokens.typography.FONT_SIZE_MD + 8
+            y_cursor += theme_manager.current_theme.font_size_lg + 8
 
             context.draw_line(
                 px + padding, y_cursor - 4, px + pw - padding, y_cursor - 4, divider_color, 1

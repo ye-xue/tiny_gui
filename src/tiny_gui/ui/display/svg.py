@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Optional, Tuple, cast
 
 from ...core import Color, Rect
 from ...platform.rendering import IGraphicsContext
-from ...theme import DesignTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 
 
@@ -44,7 +44,7 @@ class Svg(Component):
 
     _preparsed_cache: Optional[List[List[Tuple[Any, ...]]]]
 
-    def __init__(self, svg: str = "", color: Color = DesignTokens.colors.text_regular, **kwargs):
+    def __init__(self, svg: str = "", color: Color = theme_manager.current_theme.text_secondary, **kwargs):
         """
         Args:
             svg: SVG 内容字符串

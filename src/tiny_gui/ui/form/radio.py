@@ -9,7 +9,7 @@ from ...core import Color, Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
-from ...theme import DesignTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ..enums import CrossAxisAlignment, MainAxisAlignment, MainAxisSize
 from ..layouts.column import Column
@@ -125,7 +125,7 @@ class Radio(Component):
     """
 
     DEFAULT_DOT_SIZE = 16
-    DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_BASE
+    DEFAULT_FONT_SIZE = theme_manager.current_theme.font_size_base
 
     @property
     def value(self) -> str:
@@ -219,7 +219,7 @@ class Radio(Component):
             return self._color
         if isinstance(self.parent, RadioGroup) and self.parent._group_color is not None:
             return self.parent._group_color
-        return DesignTokens.colors.primary
+        return theme_manager.current_theme.primary
 
     @property
     def font_size(self) -> Optional[int]:
@@ -290,7 +290,7 @@ class Radio(Component):
             chinese_chars = sum(1 for c in self._label if "\u4e00" <= c <= "\u9fff")
             other_chars = char_count - chinese_chars
             label_width = chinese_chars * fs + other_chars * (fs * 0.6) + 8
-            w += DesignTokens.spacing.SPACING_2 + label_width
+            w += 8 + label_width
 
         return (float(w), float(h))
 
@@ -310,18 +310,18 @@ class Radio(Component):
         cx = dot / 2
         cy = dot_y + dot / 2
 
-        # ✅ DesignTokens.colors.X 已是 Color 实例；effective_color 已归一化为 Color
+        # ✅ theme_manager.current_theme.X 已是 Color 实例；effective_color 已归一化为 Color
         if not self.enabled:
-            border_color = DesignTokens.colors.border_disabled
-            fill_color = DesignTokens.colors.bg_disabled
-            inner_color = DesignTokens.colors.text_disabled
+            border_color = theme_manager.current_theme.border_disabled
+            fill_color = theme_manager.current_theme.fill_quaternary
+            inner_color = theme_manager.current_theme.text_disabled
         elif self._checked:
             border_color = color
-            fill_color = DesignTokens.colors.bg_white
+            fill_color = theme_manager.current_theme.bg_container
             inner_color = color
         else:
-            border_color = color if self._hovered else DesignTokens.colors.border_base
-            fill_color = DesignTokens.colors.bg_white
+            border_color = color if self._hovered else theme_manager.current_theme.border
+            fill_color = theme_manager.current_theme.bg_container
             inner_color = color
 
         # 局部坐标：外框原点为 (0, dot_y)
@@ -346,7 +346,7 @@ class Radio(Component):
 
         if self._label:
             # 局部坐标：label 起始 x = dot + spacing
-            label_x = dot + DesignTokens.spacing.SPACING_2
+            label_x = dot + 8
             font = Font(size=fs, weight=400)
 
             text_width: float
@@ -354,15 +354,15 @@ class Radio(Component):
             if hasattr(context, "measure_text"):
                 text_width, text_height = context.measure_text(self._label, font)
             else:
-                text_width = self.width - dot - DesignTokens.spacing.SPACING_2
+                text_width = self.width - dot - 8
                 text_height = float(fs)
 
             label_y = (self.height - text_height) / 2
 
             if not self.enabled:
-                text_color = DesignTokens.colors.text_disabled
+                text_color = theme_manager.current_theme.text_disabled
             else:
-                text_color = DesignTokens.colors.text_regular
+                text_color = theme_manager.current_theme.text_secondary
 
             label_rect = Rect(label_x, label_y, text_width, text_height)
             context.draw_text(self._label, label_rect, font, text_color)

@@ -18,7 +18,7 @@ from ..core.logger import logger
 from ..core.scheduler import SchedulerBinding
 from ..platform import CursorType, PlatformRenderer, PlatformWindow, TaskbarProgressState, get_system
 from ..platform.system import ActivationReason, TrayMenuItem
-from ..theme import DesignTokens
+from ..theme import theme_manager
 from .core import BoxConstraints, Component
 
 if TYPE_CHECKING:
@@ -189,7 +189,7 @@ class Window(Component):
         self._enable_perf_stats = False
 
         # ✅ 背景色缓存：避免每帧重复构造。
-        # DesignTokens.colors.bg_white 在主题切换时返回新 Color 实例，按 Color 相等性比对失效。
+        # theme_manager.current_theme.bg_container 在主题切换时返回新 Color 实例，按 Color 相等性比对失效。
         self._cached_bg_color_source: Optional[Color] = None
         self._cached_bg_color: Optional[Color] = None
 
@@ -1786,8 +1786,8 @@ class Window(Component):
 
     def _get_bg_color(self) -> Color:
         """获取背景色 Color 对象（按 Color 相等性缓存，主题切换时自动失效）"""
-        # ✅ DesignTokens.colors.bg_white 已是 Color 实例，无需 Color.from_hex 转换
-        bg_color = DesignTokens.colors.bg_white
+        # ✅ theme_manager.current_theme.bg_container 已是 Color 实例，无需 Color.from_hex 转换
+        bg_color = theme_manager.current_theme.bg_container
         if self._cached_bg_color_source != bg_color:
             self._cached_bg_color_source = bg_color
             self._cached_bg_color = bg_color

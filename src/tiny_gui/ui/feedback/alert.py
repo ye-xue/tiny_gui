@@ -6,8 +6,7 @@ Alert 警告横幅组件
 from typing import Callable, List, Optional, Tuple, Union, cast
 
 from ...core import Color
-from ...theme import DesignTokens
-from ...theme.tokens import ColorTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ..display import Text
 from ..display.icons import CheckCircle, Close, CloseCircle, ExclamationCircle, InfoCircle
@@ -45,33 +44,33 @@ class Alert(Component):
 
     _TYPE_COLOR_MAP = {
         ComponentType.SUCCESS: {
-            "bg": DesignTokens.colors.success_bg,
-            "border": ColorTokens.SUCCESS_BORDER,
-            "title": DesignTokens.colors.success,
+            "bg": theme_manager.current_theme.success_bg,
+            "border": theme_manager.current_theme.success_border,
+            "title": theme_manager.current_theme.success,
             "icon": CheckCircle,
         },
         ComponentType.WARNING: {
-            "bg": DesignTokens.colors.warning_bg,
-            "border": ColorTokens.WARNING_BORDER,
-            "title": DesignTokens.colors.warning,
+            "bg": theme_manager.current_theme.warning_bg,
+            "border": theme_manager.current_theme.warning_border,
+            "title": theme_manager.current_theme.warning,
             "icon": ExclamationCircle,
         },
         ComponentType.DANGER: {
-            "bg": DesignTokens.colors.danger_bg,
-            "border": ColorTokens.DANGER_BORDER,
-            "title": DesignTokens.colors.danger,
+            "bg": theme_manager.current_theme.error_bg,
+            "border": theme_manager.current_theme.error_border,
+            "title": theme_manager.current_theme.error,
             "icon": CloseCircle,
         },
         ComponentType.INFO: {
-            "bg": DesignTokens.colors.info_bg,
-            "border": ColorTokens.INFO_BORDER,
-            "title": DesignTokens.colors.info,
+            "bg": theme_manager.current_theme.info_bg,
+            "border": theme_manager.current_theme.info_border,
+            "title": theme_manager.current_theme.info,
             "icon": InfoCircle,
         },
         ComponentType.DEFAULT: {
-            "bg": DesignTokens.colors.info_bg,
-            "border": ColorTokens.INFO_BORDER,
-            "title": DesignTokens.colors.info,
+            "bg": theme_manager.current_theme.info_bg,
+            "border": theme_manager.current_theme.info_border,
+            "title": theme_manager.current_theme.info,
             "icon": InfoCircle,
         },
     }
@@ -213,7 +212,7 @@ class Alert(Component):
 
         if self._show_icon:
             icon_fn = colors["icon"]
-            icon_size = DesignTokens.typography.FONT_SIZE_BASE
+            icon_size = theme_manager.current_theme.font_size_base
             icon = icon_fn(size=icon_size, color=colors["title"])
             row_children.append(icon)
             row_children.append(SizedBox(width=12))
@@ -222,14 +221,14 @@ class Alert(Component):
         if self._title:
             title_text = Text(
                 text=self._title,
-                font_size=DesignTokens.typography.FONT_SIZE_BASE,
+                font_size=theme_manager.current_theme.font_size_base,
                 bold=True,
             )
             column_children.append(title_text)
         if self._message:
             msg_text = Text(
                 text=self._message,
-                font_size=DesignTokens.typography.FONT_SIZE_SM,
+                font_size=theme_manager.current_theme.font_size_sm,
                 type="default",
             )
             column_children.append(msg_text)
@@ -242,7 +241,7 @@ class Alert(Component):
         row_children.append(Expanded(child=content_column))
 
         if self._closable:
-            close_btn = Close(size=14, color=DesignTokens.colors.text_secondary, on_click=self._handle_close)
+            close_btn = Close(size=14, color=theme_manager.current_theme.text_tertiary, on_click=self._handle_close)
             row_children.append(SizedBox(width=8))
             row_children.append(close_btn)
 
@@ -260,7 +259,7 @@ class Alert(Component):
             color=colors["bg"],
             border_color=colors["border"],
             border_width=1,
-            border_radius=DesignTokens.border_radius.RADIUS_SM,
+            border_radius=theme_manager.current_theme.border_radius_sm,
         )
         self._children.append(self._root)
         self._root.parent = self
@@ -271,9 +270,9 @@ class Alert(Component):
     def get_preferred_size(self) -> Tuple[float, float]:
         h = 12
         if self._title:
-            h += DesignTokens.typography.FONT_SIZE_BASE + 4
+            h += theme_manager.current_theme.font_size_base + 4
         if self._message:
-            h += DesignTokens.typography.FONT_SIZE_SM + 4
+            h += theme_manager.current_theme.font_size_sm + 4
         h += 12
         return (400, float(max(h, 36)))
 

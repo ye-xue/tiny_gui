@@ -163,9 +163,106 @@ class Color:
         """返回 '#RRGGBB' 十六进制字符串（忽略 alpha）。"""
         return f"#{self.r:02x}{self.g:02x}{self.b:02x}"
 
-    def with_alpha(self, a: int) -> "Color":
-        """返回一个修改了 alpha 的新 Color（不可变风格）。"""
+    def with_alpha(self, a: Union[int, float]) -> "Color":
+        """返回一个修改了 alpha 的新 Color（不可变风格）。
+
+        Args:
+            a: 透明度。int (0-255) 或 float (0.0-1.0)。
+        """
+        if isinstance(a, float):
+            a = int(round(a * 255))
         return Color(self.r, self.g, self.b, a)
+
+    def mix(self, other: "Color", weight: float = 0.5) -> "Color":
+        """两色混合。
+
+        Args:
+            other: 目标颜色。
+            weight: other 的比例 (0.0-1.0)。0.0 = 全 self，1.0 = 全 other。
+
+        Returns:
+            混合后的新 Color。
+        """
+        r = int(round(self.r * (1 - weight) + other.r * weight))
+        g = int(round(self.g * (1 - weight) + other.g * weight))
+        b = int(round(self.b * (1 - weight) + other.b * weight))
+        a = int(round(self.a * (1 - weight) + other.a * weight))
+        return Color(
+            max(0, min(255, r)),
+            max(0, min(255, g)),
+            max(0, min(255, b)),
+            max(0, min(255, a)),
+        )
+
+    def to_hsv(self) -> "Tuple[float, float, float]":
+        """转换为 HSV 色彩空间。
+
+        Returns:
+            (hue, saturation, value) — hue: 0-360, saturation: 0-1, value: 0-1
+        """
+        r, g, b = self.r / 255.0, self.g / 255.0, self.b / 255.0
+        max_c = max(r, g, b)
+        min_c = min(r, g, b)
+        diff = max_c - min_c
+
+        # Hue
+        if diff == 0:
+            h = 0.0
+        elif max_c == r:
+            h = (60 * ((g - b) / diff) + 360) % 360
+        elif max_c == g:
+            h = (60 * ((b - r) / diff) + 120) % 360
+        else:
+            h = (60 * ((r - g) / diff) + 240) % 360
+
+        # Saturation
+        s = 0.0 if max_c == 0 else diff / max_c
+
+        # Value
+        v = max_c
+
+        return (h, s, v)
+
+    @classmethod
+    def from_hsv(cls, h: float, s: float, v: float, a: int = 255) -> "Color":
+        """从 HSV 色彩空间创建颜色。
+
+        Args:
+            h: 色相 (0-360)
+            s: 饱和度 (0-1)
+            v: 明度 (0-1)
+            a: 透明度 (0-255)
+
+        Returns:
+            Color 实例
+        """
+        h = h % 360
+        s = max(0.0, min(1.0, s))
+        v = max(0.0, min(1.0, v))
+
+        c = v * s
+        x = c * (1 - abs((h / 60) % 2 - 1))
+        m = v - c
+
+        if h < 60:
+            r1, g1, b1 = c, x, 0.0
+        elif h < 120:
+            r1, g1, b1 = x, c, 0.0
+        elif h < 180:
+            r1, g1, b1 = 0.0, c, x
+        elif h < 240:
+            r1, g1, b1 = 0.0, x, c
+        elif h < 300:
+            r1, g1, b1 = x, 0.0, c
+        else:
+            r1, g1, b1 = c, 0.0, x
+
+        return cls(
+            max(0, min(255, int(round((r1 + m) * 255)))),
+            max(0, min(255, int(round((g1 + m) * 255)))),
+            max(0, min(255, int(round((b1 + m) * 255)))),
+            a,
+        )
 
     def lighten(self, factor: float) -> "Color":
         """返回变亮版本（factor > 1）。各通道乘以 factor，clamp 到 255。"""

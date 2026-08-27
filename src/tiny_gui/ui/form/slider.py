@@ -10,7 +10,7 @@ from ...core import Color, Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
-from ...theme import DesignTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ..enums import SliderStyle
 
@@ -34,7 +34,7 @@ class Slider(Component):
     DEFAULT_HEIGHT = 28
     DEFAULT_TRACK_HEIGHT = 6
     DEFAULT_THUMB_SIZE = 18
-    DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_BASE
+    DEFAULT_FONT_SIZE = theme_manager.current_theme.font_size_base
 
     @property
     def value(self) -> float:
@@ -85,7 +85,7 @@ class Slider(Component):
         show_value: bool = False,
         style: Union[SliderStyle, str] = SliderStyle.DEFAULT,
         enabled: bool = True,
-        color: Color = DesignTokens.colors.primary,
+        color: Color = theme_manager.current_theme.primary,
         track_height: int = DEFAULT_TRACK_HEIGHT,
         thumb_size: int = DEFAULT_THUMB_SIZE,
         font_size: int = DEFAULT_FONT_SIZE,
@@ -307,14 +307,14 @@ class Slider(Component):
         track_height = self._track_height or self.DEFAULT_TRACK_HEIGHT
         font_size = self._font_size or self.DEFAULT_FONT_SIZE
 
-        # ✅ DesignTokens.colors.X 已是 Color 实例；self._color 已归一化为 Color
-        white = DesignTokens.colors.white
+        # ✅ theme_manager.current_theme.X 已是 Color 实例；self._color 已归一化为 Color
+        white = theme_manager.current_theme.white
         if not self.enabled:
-            track_bg_color = DesignTokens.colors.border_disabled
-            track_fill_color = DesignTokens.colors.border_disabled
-            thumb_fill = DesignTokens.colors.text_disabled
+            track_bg_color = theme_manager.current_theme.border_disabled
+            track_fill_color = theme_manager.current_theme.border_disabled
+            thumb_fill = theme_manager.current_theme.text_disabled
         else:
-            track_bg_color = DesignTokens.colors.bg_page
+            track_bg_color = theme_manager.current_theme.bg_layout
             track_fill_color = self._color
             if self._hovered or self._dragging:
                 thumb_fill = self._color
@@ -374,10 +374,10 @@ class Slider(Component):
         if self._show_value:
             val_text = f"{self._value:.0f}" if self._step >= 1 else f"{self._value:.1f}"
             font = Font(size=font_size, weight=400)
-            text_color = DesignTokens.colors.text_regular
+            text_color = theme_manager.current_theme.text_secondary
 
             # 局部坐标：值文本 x = width + spacing，y 居中
-            val_x = self.width + DesignTokens.spacing.SPACING_2
+            val_x = self.width + 8
             val_y = (self.height - font_size) / 2
             val_rect = Rect(val_x, val_y, 40, font_size)
             context.draw_text(val_text, val_rect, font, text_color)

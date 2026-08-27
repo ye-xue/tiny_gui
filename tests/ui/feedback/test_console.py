@@ -14,7 +14,7 @@ def test_console_line_defaults():
     assert line.type is None
     assert line.color is None
     assert line.bold is False
-    assert line.font_size == 13  # FONT_SIZE_SM
+    assert line.font_size == 12  # font_size_sm (14-2)
 
 
 def test_console_line_custom():
@@ -47,7 +47,7 @@ def test_console_line_effective_color_from_type():
 def test_console_line_effective_font():
     font = ConsoleLine(text="test").effective_font
     assert font is not None
-    assert font.size == 13  # FONT_SIZE_SM
+    assert font.size == 12  # font_size_sm (14-2)
     assert font.weight == 400
 
 

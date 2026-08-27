@@ -10,8 +10,7 @@
 
 
 from tiny_gui.core import Color
-from tiny_gui.theme import DesignTokens
-from tiny_gui.theme.tokens import ColorTokens
+from tiny_gui.theme import theme_manager
 from tiny_gui.ui import Container
 from tiny_gui.ui.enums import ComponentType
 from tiny_gui.ui.feedback import Alert
@@ -49,7 +48,7 @@ class TestAlertColor:
 
     def test_effective_color_falls_back_to_type_default(self):
         a = Alert(title="test", type=ComponentType.SUCCESS)
-        expected = DesignTokens.colors.success
+        expected = theme_manager.current_theme.success
         assert a.effective_color == expected
 
     def test_effective_color_falls_back_to_default_type(self):
@@ -247,7 +246,7 @@ class TestFormComponentColorParams:
 
     def test_checkbox_default_color(self):
         cb = Checkbox(label="test")
-        assert cb.color == DesignTokens.colors.primary
+        assert cb.color == theme_manager.current_theme.primary
         assert isinstance(cb.color, Color)
 
     def test_checkbox_custom_color(self):
@@ -278,12 +277,12 @@ class TestFormComponentColorParams:
 
     def test_radio_effective_color_falls_back(self):
         r = Radio(label="test", value="a")
-        assert r.effective_color == DesignTokens.colors.primary
+        assert r.effective_color == theme_manager.current_theme.primary
 
     def test_rate_default_colors(self):
         r = Rate()
-        assert r.color == DesignTokens.colors.rate
-        assert r.void_color == DesignTokens.colors.border_lighter
+        assert r.color == Color.from_hex("#F7BA2A")
+        assert r.void_color == theme_manager.current_theme.border_secondary
         assert isinstance(r.color, Color)
 
     def test_rate_custom_colors(self):
@@ -295,7 +294,7 @@ class TestFormComponentColorParams:
 
     def test_slider_default_color(self):
         s = Slider()
-        assert s.color == DesignTokens.colors.primary
+        assert s.color == theme_manager.current_theme.primary
         assert isinstance(s.color, Color)
 
     def test_slider_custom_color(self):
@@ -305,8 +304,8 @@ class TestFormComponentColorParams:
 
     def test_switch_default_colors(self):
         s = Switch()
-        assert s.active_color == DesignTokens.colors.primary
-        assert s.inactive_color == DesignTokens.colors.border_base
+        assert s.active_color == theme_manager.current_theme.primary
+        assert s.inactive_color == theme_manager.current_theme.border
         assert isinstance(s.active_color, Color)
 
     def test_switch_custom_colors(self):
@@ -328,7 +327,7 @@ class TestFeedbackComponentColorParams:
 
         s = Spinner()
         # Spinner 在构造时将 None 转为主题色
-        assert s.color == DesignTokens.colors.primary
+        assert s.color == theme_manager.current_theme.primary
         assert isinstance(s.color, Color)
 
     def test_spinner_custom_color(self):
@@ -343,13 +342,13 @@ class TestFeedbackComponentColorParams:
 
         s = Spinner(color=Color.from_hex("#FF0000"))
         s.color = None
-        assert s.color == DesignTokens.colors.primary
+        assert s.color == theme_manager.current_theme.primary
 
     def test_modal_default_mask_color(self):
         from tiny_gui.ui.feedback import Modal
 
         m = Modal(child=None)
-        assert m.mask_color == ColorTokens.BLACK
+        assert m.mask_color == theme_manager.current_theme.black
         assert isinstance(m.mask_color, Color)
 
     def test_modal_custom_mask_color(self):
@@ -386,8 +385,8 @@ class TestFeedbackComponentColorParams:
         from tiny_gui.ui.feedback import Fullscreen
 
         f = Fullscreen(child=None)
-        # None 时回退到 DesignTokens.colors.bg_page
-        assert f.background_color == DesignTokens.colors.bg_page
+        # None 时回退到 theme_manager.current_theme.bg_layout
+        assert f.background_color == theme_manager.current_theme.bg_layout
         assert isinstance(f.background_color, Color)
 
     def test_fullscreen_background_color_setter_falls_back(self):
@@ -395,4 +394,4 @@ class TestFeedbackComponentColorParams:
 
         f = Fullscreen(child=None, background_color=Color.from_hex("#FF0000"))
         f.background_color = None
-        assert f.background_color == DesignTokens.colors.bg_page
+        assert f.background_color == theme_manager.current_theme.bg_layout

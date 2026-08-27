@@ -12,7 +12,7 @@ from typing import Optional
 
 from ...core import Color, Rect
 from ...platform.rendering import IGraphicsContext
-from ...theme import DesignTokens
+from ...theme import theme_manager
 from ..core import Component
 from ._base import _SingleChildEffectBase
 
@@ -53,13 +53,13 @@ class Shadow(_SingleChildEffectBase):
             blur_radius: 阴影模糊半径（支持 Signal/Computed getter）
         """
         # property setter 依赖的前置字段
-        self._shadow_color = DesignTokens.colors.black.with_alpha(60)
+        self._shadow_color = theme_manager.current_theme.black.with_alpha(60)
         self._shadow_offset_x = 0.0
         self._shadow_offset_y = 0.0
         self._blur_radius = 4.0
 
         super().__init__(child=child, **kwargs)
-        self.shadow_color = color if color is not None else DesignTokens.colors.black.with_alpha(60)
+        self.shadow_color = color if color is not None else theme_manager.current_theme.black.with_alpha(60)
         self.shadow_offset_x = offset_x
         self.shadow_offset_y = offset_y
         self.blur_radius = blur_radius

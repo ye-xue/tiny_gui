@@ -8,7 +8,7 @@ from typing import Callable, List, Optional, Tuple
 
 from ...core import Color, Rect
 from ...platform.rendering import IGraphicsContext
-from ...theme import DesignTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ..display import Text
 
@@ -79,19 +79,19 @@ class _TabTitle(Component):
         indicator_height = self._tabs_ref._indicator_height or Tabs.DEFAULT_INDICATOR_HEIGHT
         content_height = tab_height - indicator_height
 
-        # ✅ DesignTokens.colors.X 已是 Color 实例，直接使用
+        # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
         context.draw_rectangle(
             Rect(0, 0, self.width, tab_height),
-            fill_color=DesignTokens.colors.bg_white,
+            fill_color=theme_manager.current_theme.bg_container,
         )
 
         # 渲染文字（居中）
         if self._disabled:
-            color = DesignTokens.colors.text_disabled
+            color = theme_manager.current_theme.text_disabled
         elif self._is_active:
-            color = DesignTokens.colors.primary
+            color = theme_manager.current_theme.primary
         else:
-            color = DesignTokens.colors.text_primary
+            color = theme_manager.current_theme.text
 
         text_w, text_h = self.get_preferred_size()
         text_x = (self.width - text_w) / 2
@@ -119,7 +119,7 @@ class Tabs(Component):
     """
 
     DEFAULT_TAB_HEIGHT = 40
-    DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_BASE
+    DEFAULT_FONT_SIZE = theme_manager.current_theme.font_size_base
     DEFAULT_INDICATOR_HEIGHT = 3
 
     _active_index: int
@@ -192,7 +192,7 @@ class Tabs(Component):
         items: Optional[List[TabItem]] = None,
         active_index: int = 0,
         on_change: Optional[Callable[[int], None]] = None,
-        color: Color = DesignTokens.colors.primary,
+        color: Color = theme_manager.current_theme.primary,
         tab_height: int = DEFAULT_TAB_HEIGHT,
         font_size: int = DEFAULT_FONT_SIZE,
         indicator_height: int = DEFAULT_INDICATOR_HEIGHT,
@@ -323,7 +323,7 @@ class Tabs(Component):
         for title in self._tab_titles:
             title.paint(context)
 
-        # 渲染底部横线（DesignTokens.colors.border_lighter 已是 Color 实例）
+        # 渲染底部横线（theme_manager.current_theme.border_secondary 已是 Color 实例）
         tab_height = self._tab_height or self.DEFAULT_TAB_HEIGHT
         indicator_height = self._indicator_height or self.DEFAULT_INDICATOR_HEIGHT
         context.draw_line(
@@ -331,7 +331,7 @@ class Tabs(Component):
             tab_height,
             self.width,
             tab_height,
-            DesignTokens.colors.border_lighter,
+            theme_manager.current_theme.border_secondary,
             1,
         )
 

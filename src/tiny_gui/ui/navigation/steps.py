@@ -10,7 +10,7 @@ from ...core import Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
-from ...theme import DesignTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ..enums import StepsDirection
 
@@ -202,15 +202,15 @@ class Steps(Component):
             return
         step_w = self.width / n
         circle_r = 14
-        font_num = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=700)
-        font_title = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=600)
-        font_desc = Font(size=DesignTokens.typography.FONT_SIZE_XS, weight=400)
+        font_num = Font(size=theme_manager.current_theme.font_size_sm, weight=700)
+        font_title = Font(size=theme_manager.current_theme.font_size_sm, weight=600)
+        font_desc = Font(size=theme_manager.current_theme.font_size_xs, weight=400)
 
-        # ✅ DesignTokens.colors.X 已是 Color 实例，直接使用
-        primary_color = DesignTokens.colors.primary
-        wait_color = DesignTokens.colors.text_secondary
-        white_color = DesignTokens.colors.white
-        border_color = DesignTokens.colors.border_lighter
+        # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
+        primary_color = theme_manager.current_theme.primary
+        wait_color = theme_manager.current_theme.text_tertiary
+        white_color = theme_manager.current_theme.white
+        border_color = theme_manager.current_theme.border_secondary
 
         for i, item in enumerate(self._items):
             status = self._get_step_status(i)
@@ -237,7 +237,7 @@ class Steps(Component):
             else:
                 num_text = str(i + 1)
                 num_rect = Rect(
-                    cx - 4, cy - DesignTokens.typography.FONT_SIZE_SM / 2, 8, DesignTokens.typography.FONT_SIZE_SM
+                    cx - 4, cy - theme_manager.current_theme.font_size_sm / 2, 8, theme_manager.current_theme.font_size_sm
                 )
                 context.draw_text(num_text, num_rect, font_num, num_color)
 
@@ -264,15 +264,15 @@ class Steps(Component):
             return
         step_h = 80
         circle_r = 14
-        font_num = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=700)
-        font_title = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=600)
-        font_desc = Font(size=DesignTokens.typography.FONT_SIZE_XS, weight=400)
+        font_num = Font(size=theme_manager.current_theme.font_size_sm, weight=700)
+        font_title = Font(size=theme_manager.current_theme.font_size_sm, weight=600)
+        font_desc = Font(size=theme_manager.current_theme.font_size_xs, weight=400)
 
-        # ✅ DesignTokens.colors.X 已是 Color 实例，直接使用
-        primary_color = DesignTokens.colors.primary
-        wait_color = DesignTokens.colors.text_secondary
-        white_color = DesignTokens.colors.white
-        border_color = DesignTokens.colors.border_lighter
+        # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
+        primary_color = theme_manager.current_theme.primary
+        wait_color = theme_manager.current_theme.text_tertiary
+        white_color = theme_manager.current_theme.white
+        border_color = theme_manager.current_theme.border_secondary
 
         for i, item in enumerate(self._items):
             status = self._get_step_status(i)
@@ -299,7 +299,7 @@ class Steps(Component):
             else:
                 num_text = str(i + 1)
                 num_rect = Rect(
-                    cx - 4, cy - DesignTokens.typography.FONT_SIZE_SM / 2, 8, DesignTokens.typography.FONT_SIZE_SM
+                    cx - 4, cy - theme_manager.current_theme.font_size_sm / 2, 8, theme_manager.current_theme.font_size_sm
                 )
                 context.draw_text(num_text, num_rect, font_num, num_color)
 

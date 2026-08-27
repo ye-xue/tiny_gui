@@ -17,7 +17,7 @@ from ...core import Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
-from ...theme import DesignTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ..display.icons import CheckCircle, CloseCircle, ExclamationCircle, InfoCircle
 from ..enums import MessageType, NotificationPosition
@@ -76,10 +76,10 @@ class Notification(_OverlayComponentBase):
     _overlay_layer_name = "notification"
 
     _TYPE_COLOR_MAP = {
-        MessageType.SUCCESS: DesignTokens.colors.success,
-        MessageType.WARNING: DesignTokens.colors.warning,
-        MessageType.ERROR: DesignTokens.colors.danger,
-        MessageType.INFO: DesignTokens.colors.primary,
+        MessageType.SUCCESS: theme_manager.current_theme.success,
+        MessageType.WARNING: theme_manager.current_theme.warning,
+        MessageType.ERROR: theme_manager.current_theme.error,
+        MessageType.INFO: theme_manager.current_theme.primary,
     }
 
     _TYPE_ICON_MAP = {
@@ -270,24 +270,23 @@ class Notification(_OverlayComponentBase):
         item_y = y_offset
 
         # Element Plus: shadow 0 2px 4px rgba(0,0,0,0.12)
-        shadow_color = DesignTokens.colors.black.with_alpha(31)
+        shadow_color = theme_manager.current_theme.black.with_alpha(31)
         shadow_rect = Rect(1, item_y + 2, self.width, item_h)
-        context.draw_rectangle(shadow_rect, fill_color=shadow_color, radius=DesignTokens.border_radius.RADIUS_MD)
+        context.draw_rectangle(shadow_rect, fill_color=shadow_color, radius=theme_manager.current_theme.border_radius)
 
         # Element Plus: bg-overlay, border-lighter, radius 8px
-        # ✅ DesignTokens.colors.X 已是 Color 实例，直接使用
         item_rect = Rect(0, item_y, self.width, item_h)
         context.draw_rectangle(
             item_rect,
-            fill_color=DesignTokens.colors.bg_white,
-            border_color=DesignTokens.colors.border_lighter,
+            fill_color=theme_manager.current_theme.bg_container,
+            border_color=theme_manager.current_theme.border_secondary,
             border_width=1,
-            radius=DesignTokens.border_radius.RADIUS_MD,
+            radius=theme_manager.current_theme.border_radius,
         )
 
         # Element Plus: type icon on the left
         msg_type = self.convert_enum(item.type, MessageType)
-        color_hex = self._TYPE_COLOR_MAP.get(msg_type, DesignTokens.colors.primary)
+        color_hex = self._TYPE_COLOR_MAP.get(msg_type, theme_manager.current_theme.primary)
         icon_class = self._TYPE_ICON_MAP.get(msg_type, InfoCircle)
         icon_size = self._ICON_SIZE
         icon_x = self._PADDING_LEFT
@@ -305,25 +304,25 @@ class Notification(_OverlayComponentBase):
         group_w = self.width - group_x - group_right
 
         # Title: font-weight bold, font-size 16px, color text-primary
-        font_title = Font(size=DesignTokens.typography.FONT_SIZE_MD, weight=700)
+        font_title = Font(size=theme_manager.current_theme.font_size_lg, weight=700)
         title_rect = Rect(group_x, item_y + self._PADDING_TOP, group_w, self._ICON_SIZE)
-        context.draw_text(item.title, title_rect, font_title, DesignTokens.colors.text_primary)
+        context.draw_text(item.title, title_rect, font_title, theme_manager.current_theme.text)
 
         # Content: font-size 14px, color text-regular, margin-top 6px
         if item.message:
-            font_msg = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=400)
+            font_msg = Font(size=theme_manager.current_theme.font_size_base, weight=400)
             msg_y = item_y + self._PADDING_TOP + self._ICON_SIZE + 6
             msg_rect = Rect(group_x, msg_y, group_w, 24)
-            context.draw_text(item.message, msg_rect, font_msg, DesignTokens.colors.text_regular)
+            context.draw_text(item.message, msg_rect, font_msg, theme_manager.current_theme.text_secondary)
 
         # Element Plus: close button at top: 18px, right: 15px
         close_cx = self.width - 15
         close_cy = item_y + 18
         # Element Plus: close color = text-placeholder, hover = text-secondary
         if close_hovered:
-            close_color = DesignTokens.colors.text_secondary
+            close_color = theme_manager.current_theme.text_tertiary
         else:
-            close_color = DesignTokens.colors.text_placeholder
+            close_color = theme_manager.current_theme.text_placeholder
         s = 5
         context.draw_line(close_cx - s, close_cy - s, close_cx + s, close_cy + s, close_color, 1.5)
         context.draw_line(close_cx + s, close_cy - s, close_cx - s, close_cy + s, close_color, 1.5)

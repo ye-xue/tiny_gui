@@ -11,7 +11,7 @@ from ...core import Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
-from ...theme import DesignTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 
 
@@ -113,7 +113,7 @@ class DatePicker(Component):
         self._placeholder = value
         self.request_repaint()
 
-    INPUT_H = DesignTokens.size.HEIGHT_DEFAULT
+    INPUT_H = theme_manager.current_theme.height_default
     PANEL_H = 32 + 24 + 28 * 6 + 8
     GAP = 4
 
@@ -278,7 +278,7 @@ class DatePicker(Component):
         self.request_repaint()
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        return (240, DesignTokens.size.HEIGHT_DEFAULT)
+        return (240, theme_manager.current_theme.height_default)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         pref_w, pref_h = self.get_preferred_size()
@@ -291,9 +291,9 @@ class DatePicker(Component):
 
     def _render_input(self, context: IGraphicsContext):
         input_h = self.INPUT_H
-        # ✅ DesignTokens.colors.X 已是 Color 实例，直接使用
-        bg_color = DesignTokens.colors.bg_disabled if not self.enabled else DesignTokens.colors.bg_white
-        border_color = DesignTokens.colors.border_disabled
+        # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
+        bg_color = theme_manager.current_theme.fill_quaternary if not self.enabled else theme_manager.current_theme.bg_container
+        border_color = theme_manager.current_theme.border_disabled
 
         input_rect = Rect(0, 0, self.width, input_h)
         context.draw_rectangle(
@@ -301,26 +301,26 @@ class DatePicker(Component):
             fill_color=bg_color,
             border_color=border_color,
             border_width=1,
-            radius=DesignTokens.border_radius.RADIUS_SM,
+            radius=theme_manager.current_theme.border_radius_sm,
         )
 
-        font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=400)
+        font = Font(size=theme_manager.current_theme.font_size_base, weight=400)
         if self._selected_date:
             text = self._selected_date.strftime("%Y-%m-%d")
-            text_color = DesignTokens.colors.text_disabled if not self.enabled else DesignTokens.colors.text_primary
+            text_color = theme_manager.current_theme.text_disabled if not self.enabled else theme_manager.current_theme.text
         else:
             text = self._placeholder
             text_color = (
-                DesignTokens.colors.text_placeholder_disabled
+                theme_manager.current_theme.text_placeholder
                 if not self.enabled
-                else DesignTokens.colors.text_secondary
+                else theme_manager.current_theme.text_tertiary
             )
 
         text_rect = Rect(
             10,
-            (input_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+            (input_h - theme_manager.current_theme.font_size_base) / 2,
             self.width - 30,
-            DesignTokens.typography.FONT_SIZE_BASE,
+            theme_manager.current_theme.font_size_base,
         )
         context.draw_text(text, text_rect, font, text_color)
 
@@ -329,8 +329,8 @@ class DatePicker(Component):
         abs_x, abs_y = self.get_absolute_position()
         panel_y = abs_y + self._get_panel_offset()
         panel_h = self.PANEL_H
-        bg_color = DesignTokens.colors.bg_white
-        border_color = DesignTokens.colors.border_lighter
+        bg_color = theme_manager.current_theme.bg_container
+        border_color = theme_manager.current_theme.border_secondary
 
         context.save()
         context.translate(abs_x, panel_y)
@@ -341,7 +341,7 @@ class DatePicker(Component):
             fill_color=bg_color,
             border_color=border_color,
             border_width=1,
-            radius=DesignTokens.border_radius.RADIUS_SM,
+            radius=theme_manager.current_theme.border_radius_sm,
         )
 
         self._render_header(context, 0, 0)
@@ -350,13 +350,13 @@ class DatePicker(Component):
         context.restore()
 
     def _render_header(self, context: IGraphicsContext, x: float, y: float):
-        font = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=600)
-        text_color = DesignTokens.colors.text_primary
-        arrow_color = DesignTokens.colors.text_regular
+        font = Font(size=theme_manager.current_theme.font_size_lg, weight=600)
+        text_color = theme_manager.current_theme.text
+        arrow_color = theme_manager.current_theme.text_secondary
 
         title = f"{self._view_year}年{self._view_month:02d}月"
         title_rect = Rect(
-            x + (self.width - len(title) * 7) / 2, y + 6, len(title) * 7, DesignTokens.typography.FONT_SIZE_SM
+            x + (self.width - len(title) * 7) / 2, y + 6, len(title) * 7, theme_manager.current_theme.font_size_lg
         )
         context.draw_text(title, title_rect, font, text_color)
 
@@ -390,25 +390,25 @@ class DatePicker(Component):
         context.draw_line(cx, nav_y, cx - s, nav_y + s, arrow_color, 1.5)
 
     def _render_weekdays(self, context: IGraphicsContext, x: float, y: float):
-        font = Font(size=DesignTokens.typography.FONT_SIZE_XS, weight=400)
-        text_color = DesignTokens.colors.text_secondary
+        font = Font(size=theme_manager.current_theme.font_size_xs, weight=400)
+        text_color = theme_manager.current_theme.text_tertiary
         weekdays = ["日", "一", "二", "三", "四", "五", "六"]
         col_w = self.width / 7
 
         for i, day in enumerate(weekdays):
-            cell_rect = Rect(x + i * col_w + (col_w - 7) / 2, y + 4, 14, DesignTokens.typography.FONT_SIZE_XS)
+            cell_rect = Rect(x + i * col_w + (col_w - 7) / 2, y + 4, 14, theme_manager.current_theme.font_size_xs)
             context.draw_text(day, cell_rect, font, text_color)
 
     def _render_days(self, context: IGraphicsContext, x: float, y: float):
         weeks = self._get_month_days()
         col_w = self.width / 7
         day_h = 28
-        font = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=400)
-        active_font = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=700)
+        font = Font(size=theme_manager.current_theme.font_size_lg, weight=400)
+        active_font = Font(size=theme_manager.current_theme.font_size_lg, weight=700)
 
-        primary_color = DesignTokens.colors.primary
-        text_color = DesignTokens.colors.text_primary
-        hover_color = DesignTokens.colors.primary.with_alpha(40)
+        primary_color = theme_manager.current_theme.primary
+        text_color = theme_manager.current_theme.text
+        hover_color = theme_manager.current_theme.primary.with_alpha(40)
 
         for row_i, week in enumerate(weeks):
             for col_i, day in enumerate(week):
@@ -439,7 +439,7 @@ class DatePicker(Component):
                     day_text = str(day)
                     tw, th = context.measure_text(day_text, active_font)
                     day_rect = Rect(cell_cx - tw / 2, cell_cy - th / 2, tw, th)
-                    context.draw_text(day_text, day_rect, active_font, DesignTokens.colors.white)
+                    context.draw_text(day_text, day_rect, active_font, theme_manager.current_theme.white)
                 elif is_today:
                     today_rect = Rect(cell_cx - 12, cell_cy - 12, 24, 24)
                     context.draw_ellipse(

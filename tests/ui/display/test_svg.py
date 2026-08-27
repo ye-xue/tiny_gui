@@ -1,7 +1,7 @@
 """测试 Svg SVG 渲染组件"""
 
 from tiny_gui.core import Color
-from tiny_gui.theme import DesignTokens
+from tiny_gui.theme import theme_manager
 from tiny_gui.ui.display.svg import Svg
 
 
@@ -694,7 +694,7 @@ class TestSvgColorProperty:
 
     def test_default_color(self):
         w = Svg(svg=_svg("M12 2z"))
-        assert w.color == DesignTokens.colors.text_regular
+        assert w.color == theme_manager.current_theme.text_secondary
 
     def test_custom_color(self):
         w = Svg(svg=_svg("M12 2z"), color=Color.from_hex("#ff0000"))

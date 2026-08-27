@@ -10,7 +10,7 @@ from ...core.events import EventType
 from ...core.logger import logger
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
-from ...theme import DesignTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from .svg import Svg
 
@@ -47,7 +47,7 @@ class Icon(Component):
         text: str = "",
         svg: str = "",
         size: float = 16,
-        color: Color = DesignTokens.colors.text_regular,
+        color: Color = theme_manager.current_theme.text_secondary,
         **kwargs,
     ):
         """

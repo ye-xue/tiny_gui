@@ -10,7 +10,7 @@ from ...core import Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
-from ...theme import DesignTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ..display.icons import Left, Right
 
@@ -364,10 +364,10 @@ class Transfer(Component):
         panel_w_size = (self.width - 44) / 2
         panel_list_h = self.height - header_h
 
-        # ✅ DesignTokens.colors.X 已是 Color 实例，直接使用
-        bg_color = DesignTokens.colors.bg_page if not self.enabled else DesignTokens.colors.bg_white
-        border_color = DesignTokens.colors.border_lighter
-        header_bg_color = DesignTokens.colors.bg_page
+        # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
+        bg_color = theme_manager.current_theme.bg_layout if not self.enabled else theme_manager.current_theme.bg_container
+        border_color = theme_manager.current_theme.border_secondary
+        header_bg_color = theme_manager.current_theme.bg_layout
 
         panel_rect = Rect(px, 0, panel_w_size, self.height)
         context.draw_rectangle(
@@ -375,7 +375,7 @@ class Transfer(Component):
             fill_color=bg_color,
             border_color=border_color,
             border_width=1,
-            radius=DesignTokens.border_radius.RADIUS_SM,
+            radius=theme_manager.current_theme.border_radius_sm,
         )
 
         header_rect = Rect(px, 0, panel_w_size, header_h)
@@ -386,10 +386,10 @@ class Transfer(Component):
             radius=0,
         )
 
-        font_header = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=600)
-        title_color = DesignTokens.colors.text_primary
+        font_header = Font(size=theme_manager.current_theme.font_size_lg, weight=600)
+        title_color = theme_manager.current_theme.text
         header_text = f"{title} ({len(checked)}/{len(items)})"
-        title_rect = Rect(px + 12, 8, panel_w_size - 24, DesignTokens.typography.FONT_SIZE_SM)
+        title_rect = Rect(px + 12, 8, panel_w_size - 24, theme_manager.current_theme.font_size_lg)
         context.draw_text(header_text, title_rect, font_header, title_color)
 
         context.save_clip()
@@ -404,10 +404,10 @@ class Transfer(Component):
         first_visible = max(0, first_visible)
         last_visible = min(len(items), last_visible)
 
-        font_item = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=400)
-        primary_color = DesignTokens.colors.primary
-        text_color = DesignTokens.colors.text_regular
-        disabled_color = DesignTokens.colors.text_secondary
+        font_item = Font(size=theme_manager.current_theme.font_size_lg, weight=400)
+        primary_color = theme_manager.current_theme.primary
+        text_color = theme_manager.current_theme.text_secondary
+        disabled_color = theme_manager.current_theme.text_tertiary
         sel_bg_color = primary_color.with_alpha(15)
 
         for i in range(first_visible, last_visible):
@@ -428,7 +428,7 @@ class Transfer(Component):
                 s = 3
                 cx = check_x + check_size / 2
                 cy = check_y + check_size / 2
-                check_color = DesignTokens.colors.white
+                check_color = theme_manager.current_theme.white
                 context.draw_line(cx - s, cy, cx - 1, cy + s, check_color, 1.5)
                 context.draw_line(cx - 1, cy + s, cx + s, cy - s, check_color, 1.5)
             else:
@@ -444,9 +444,9 @@ class Transfer(Component):
             item_color = disabled_color if item.disabled else text_color
             label_rect = Rect(
                 px + 30,
-                item_y + (item_h - DesignTokens.typography.FONT_SIZE_SM) / 2,
+                item_y + (item_h - theme_manager.current_theme.font_size_lg) / 2,
                 panel_w_size - 42,
-                DesignTokens.typography.FONT_SIZE_SM,
+                theme_manager.current_theme.font_size_lg,
             )
             context.draw_text(item.label, label_rect, font_item, item_color)
 
@@ -483,12 +483,12 @@ class Transfer(Component):
         thumb_ratio = scroll_offset / max_scroll if max_scroll > 0 else 0
         thumb_y = sb_y + (sb_h - thumb_h) * thumb_ratio
 
-        # ✅ DesignTokens.colors.X 已是 Color 实例，用 with_alpha 生成半透明色
-        track_color = DesignTokens.colors.border_lighter.with_alpha(40)
+        # ✅ theme_manager.current_theme.X 已是 Color 实例，用 with_alpha 生成半透明色
+        track_color = theme_manager.current_theme.border_secondary.with_alpha(40)
         track_rect = Rect(sb_x + (scrollbar_w - 2) / 2, sb_y, 2, sb_h)
         context.draw_rectangle(track_rect, fill_color=track_color, radius=1)
 
-        thumb_color = DesignTokens.colors.text_secondary.with_alpha(120)
+        thumb_color = theme_manager.current_theme.text_tertiary.with_alpha(120)
         thumb_rect = Rect(sb_x, thumb_y, scrollbar_w, thumb_h)
         context.draw_rectangle(thumb_rect, fill_color=thumb_color, radius=3)
 
@@ -496,9 +496,9 @@ class Transfer(Component):
         btn_w = 28
         btn_h = 28
 
-        # ✅ DesignTokens.colors.X 已是 Color 实例，直接使用
-        primary_color = DesignTokens.colors.primary
-        disabled_bg_color = DesignTokens.colors.bg_page
+        # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
+        primary_color = theme_manager.current_theme.primary
+        disabled_bg_color = theme_manager.current_theme.bg_layout
 
         has_left = len(self._left_checked) > 0 and self.enabled
         has_right = len(self._right_checked) > 0 and self.enabled
@@ -516,10 +516,10 @@ class Transfer(Component):
 
             if active:
                 bg_color = primary_color
-                icon_color = DesignTokens.colors.bg_white
+                icon_color = theme_manager.current_theme.bg_container
             else:
                 bg_color = disabled_bg_color
-                icon_color = DesignTokens.colors.text_secondary
+                icon_color = theme_manager.current_theme.text_tertiary
 
             btn_rect = Rect(bx, by, btn_w, btn_h)
             context.draw_rectangle(

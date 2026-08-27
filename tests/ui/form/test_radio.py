@@ -98,9 +98,9 @@ class TestRadio:
 
     def test_effective_color_default(self):
         r = Radio()
-        from tiny_gui.theme import DesignTokens
+        from tiny_gui.theme import theme_manager
 
-        assert r.effective_color == DesignTokens.colors.primary
+        assert r.effective_color == theme_manager.current_theme.primary
 
     def test_effective_font_size_cascade_from_group(self):
         rg = RadioGroup(
@@ -123,16 +123,16 @@ class TestRadio:
         assert child.effective_dot_size == 24
 
     def test_effective_color_cascade_from_group(self):
-        from tiny_gui.theme import DesignTokens
+        from tiny_gui.theme import theme_manager
 
         rg = RadioGroup(
-            color=DesignTokens.colors.success,
+            color=theme_manager.current_theme.success,
             children=[
                 Radio(label="A", value="a"),
             ],
         )
         child = rg.children[0]
-        assert child.effective_color == DesignTokens.colors.success
+        assert child.effective_color == theme_manager.current_theme.success
 
     def test_child_override_beats_group_cascade(self):
         rg = RadioGroup(

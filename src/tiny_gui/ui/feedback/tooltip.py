@@ -10,7 +10,7 @@ from ...core import Color, Font, Rect
 from ...core.events import EventType
 from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
-from ...theme import DesignTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ..enums import TooltipPosition
 
@@ -54,7 +54,7 @@ class Tooltip(Component):
 
     """
 
-    DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_SM
+    DEFAULT_FONT_SIZE = theme_manager.current_theme.font_size_sm
     # 参考 Element Plus：padding 5px 11px（垂直/水平分离）
     DEFAULT_PADDING_V = 5
     DEFAULT_PADDING_H = 11
@@ -212,13 +212,13 @@ class Tooltip(Component):
     def effective_color(self) -> Color:
         if self._bg_color is not None:
             return self._bg_color
-        return DesignTokens.colors.text_primary
+        return theme_manager.current_theme.text
 
     @property
     def effective_text_color(self) -> Color:
         if self._text_color is not None:
             return self._text_color
-        return DesignTokens.colors.white
+        return theme_manager.current_theme.white
 
     def show(self, x: Optional[float] = None, y: Optional[float] = None):
         """手动显示 Tooltip（重复调用时更新位置，不重复注册）

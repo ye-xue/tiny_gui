@@ -9,7 +9,7 @@ from ...core import Color, Rect
 from ...core.animation import Animatable, AnimationFrame
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
-from ...theme import DesignTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ._loading_base import _LoadingHitTestMixin
 
@@ -44,7 +44,7 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
 
     """
 
-    DEFAULT_SIZE = DesignTokens.size.AVATAR_SIZE_NORMAL
+    DEFAULT_SIZE = theme_manager.current_theme.height_small if hasattr(theme_manager.current_theme, 'height_small') else 24
 
     def __init__(
         self,
@@ -67,7 +67,7 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
         """
         super().__init__(key=key)
 
-        self.color = color if color is not None else DesignTokens.colors.primary  # setter 自动处理 None → primary
+        self.color = color if color is not None else theme_manager.current_theme.primary  # setter 自动处理 None → primary
         self.line_width = line_width
         self.size = size if size is not None else self.DEFAULT_SIZE  # setter 不处理 None，传参处理
 
@@ -93,7 +93,7 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
 
     @color.setter
     def color(self, value: Optional[Color]):
-        self._color = value if value is not None else DesignTokens.colors.primary
+        self._color = value if value is not None else theme_manager.current_theme.primary
         self.request_repaint()
 
     @property
@@ -232,7 +232,7 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
 
         if self._loading and self._child:
             overlay_rect = Rect(0, 0, self.width, self.height)
-            overlay_color = DesignTokens.colors.white.with_alpha(int(255 * self._overlay_opacity))
+            overlay_color = theme_manager.current_theme.white.with_alpha(int(255 * self._overlay_opacity))
             context.draw_rectangle(overlay_rect, overlay_color)
 
             center_x = self.width / 2

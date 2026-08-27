@@ -10,7 +10,7 @@ from ...core import Color, Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
-from ...theme import DesignTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 
 
@@ -78,8 +78,8 @@ class Rate(Component):
         allow_half: bool = False,
         readonly: bool = False,
         enabled: bool = True,
-        color: Color = DesignTokens.colors.rate,
-        void_color: Color = DesignTokens.colors.border_lighter,
+        color: Color = Color.from_hex("#F7BA2A"),
+        void_color: Color = theme_manager.current_theme.border_secondary,
         icon: str = "★",
         on_change: Optional[Callable[[float], None]] = None,
         star_size: int = DEFAULT_STAR_SIZE,
@@ -252,8 +252,8 @@ class Rate(Component):
             active_color = self._color
             void_color = self._void_color
         else:
-            active_color = DesignTokens.colors.text_disabled
-            void_color = DesignTokens.colors.border_lighter
+            active_color = theme_manager.current_theme.text_disabled
+            void_color = theme_manager.current_theme.border_secondary
 
         font = Font(size=star_size, weight=400)
 

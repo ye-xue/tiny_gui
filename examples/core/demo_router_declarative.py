@@ -14,7 +14,7 @@
 """
 
 from tiny_gui.core import Router, RouteRecord
-from tiny_gui.theme import DesignTokens
+from tiny_gui.theme import theme_manager
 from tiny_gui.ui import (
     Button,
     Column,
@@ -435,7 +435,7 @@ class NotFoundPage(Column):
     def __init__(self, path="", **kwargs):
         super().__init__(
             children=[
-                Text(text="404 - 页面未找到", font_size=28, bold=True, color=DesignTokens.colors.danger),
+                Text(text="404 - 页面未找到", font_size=28, bold=True, color=theme_manager.current_theme.error),
                 SizedBox(height=20),
                 Text(text=f"请求路径: {path}", font_size=16),
                 SizedBox(height=20),

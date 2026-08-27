@@ -395,7 +395,8 @@ def layout(self, constraints):
 
 ### 6. 主题与设计令牌
 
-- **统一调色板**：所有颜色、间距、圆角必须通过 `DesignTokens` 获取，禁止在组件中硬编码十六进制颜色值。
+- **Theme 系统**：基于 Ant Design 5.x 设计，`Theme` 持有所有属性（扁平），从 `SeedTokens` 自动生成。组件通过 `theme_manager.current_theme` 获取当前主题属性。
+- **统一调色板**：所有颜色、间距、圆角必须通过 `theme_manager.current_theme` 获取，禁止在组件中硬编码十六进制颜色值。
 - **动态切换**：框架支持运行时切换主题（Light/Dark），组件应通过监听主题变更或引用 Token 自动适配。
 
 ### 7. 平台无关性目标
@@ -1306,14 +1307,14 @@ Notification(position=NotificationPosition.TOP_RIGHT)  # 枚举
 
 ### 16. `DesignTokens.hex_to_rgb` 工具方法
 
-颜色转换统一使用 `DesignTokens.hex_to_rgb()`，禁止在组件中重复定义 `_hex_to_rgb`：
+颜色转换统一使用 `Color.from_hex()` / `Color.to_rgb()`，禁止在组件中重复定义 `_hex_to_rgb`：
 
 ```python
-# ✅ 正确：使用 DesignTokens 工具方法
-rgb = DesignTokens.hex_to_rgb('#409EFF')
+# ✅ 正确：使用 Color 工具方法
+rgb = Color.from_hex('#409EFF').to_rgb()
 
 # ✅ 正确：非 # 开头的颜色名使用 ColorAccessor
-rgb = DesignTokens.colors.to_rgb('primary')
+rgb = theme_manager.current_theme.primary.to_rgb()
 
 # ❌ 错误：在组件中重复定义 _hex_to_rgb
 @staticmethod
@@ -1391,14 +1392,14 @@ def effective_color(self) -> str:
     if self._color is not None:
         return self._color
     color_map = {
-        ComponentType.DEFAULT: DesignTokens.colors.text_regular,
-        ComponentType.PRIMARY: DesignTokens.colors.primary,
-        ComponentType.SUCCESS: DesignTokens.colors.success,
-        ComponentType.WARNING: DesignTokens.colors.warning,
-        ComponentType.DANGER: DesignTokens.colors.danger,
-        ComponentType.INFO: DesignTokens.colors.info,
+        ComponentType.DEFAULT: theme_manager.current_theme.text_secondary,
+        ComponentType.PRIMARY: theme_manager.current_theme.primary,
+        ComponentType.SUCCESS: theme_manager.current_theme.success,
+        ComponentType.WARNING: theme_manager.current_theme.warning,
+        ComponentType.DANGER: theme_manager.current_theme.error,
+        ComponentType.INFO: theme_manager.current_theme.info,
     }
-    return color_map.get(self._type, DesignTokens.colors.text_regular)
+    return color_map.get(self._type, theme_manager.current_theme.text_secondary)
 ```
 
 **4. 渲染和布局代码只使用 effective_xxx**
@@ -1413,7 +1414,7 @@ def render(self, context):
 
 # ❌ 错误：render/layout 中直接访问枚举映射或私有字段
 def render(self, context):
-    color_map = {ComponentType.PRIMARY: DesignTokens.colors.primary, ...}
+    color_map = {ComponentType.PRIMARY: theme_manager.current_theme.primary, ...}
     color_hex = color_map.get(self.type, ...)  # 忽略了 self._color
     h = self._SIZE_CONFIG[self.size]['height']  # 忽略了 self._height
 ```
@@ -1709,14 +1710,14 @@ from ..platform.rendering import IGraphicsContext, Rect, Color, Font
 | 平台无关性 | 无平台特定导入；通过抽象接口访问平台功能；用 `request_repaint()` | §7 |
 | 职责分离 | 组件计算对齐和位置，渲染器只负责绘制 | §1 |
 | 逻辑像素 | 所有坐标/尺寸使用浮点数，不在组件中做 DPI 转换 | §2 |
-| 设计令牌 | 颜色/字体/间距通过 `DesignTokens` 获取，无硬编码值 | §6 |
+| 设计令牌 | 颜色/字体/间距通过 `theme_manager.current_theme` 获取，无硬编码值 | §6 |
 | 组件自治 | 组件自管理定时器和事件，Window 不依赖组件具体实现 | §3 |
 | 鼠标坐标 | 用 `get_absolute_position()` 计算本地坐标；**禁止修改 `event.mouse`** | §9 |
 | Enum 枚举 | 参数用 `Union[Enum, str]`，内部用 `convert_enum()` 转换，比较用枚举 | §15 + Enum 规范章 |
 | 参数三层分类 | `super().__init__(**kwargs)` 不传业务参数；`enabled` 用基类属性；样式默认 `None` | §10 |
 | 属性赋值 | 只对有 property 的属性赋值；有依赖/条件判断/内建同名的参数直接赋值私有字段 | §11 |
 | Property 定义 | 每个构造器参数有对应 property；setter 调用 `request_repaint()`/`request_layout()` | §12 |
-| 颜色转换 | 用 `DesignTokens.hex_to_rgb()` / `colors.to_rgb()`，禁止重复定义 `_hex_to_rgb` | §16 |
+| 颜色转换 | 用 `Color.from_hex()` / `Color.to_rgb()`，禁止重复定义 `_hex_to_rgb` | §16 |
 | 子组件布局 | `layout()` 中必须用 `child.set_bounds_internal(x, y, w, h)`，禁止只设 `offset_x`/`offset_y` | §19 |
 | effective_xxx | 枚举+具体值双通道属性用 `effective_xxx` 统一出口；具体值优先；render/layout 只读 effective_xxx | §17 |
 | 数据节点类 | `children` 默认 `None`，不是 `[]` | §14 |
@@ -1732,12 +1733,12 @@ from ..platform.rendering import IGraphicsContext, Rect, Color, Font
 | 陷阱 | 关键词 | 详见 |
 |:-----|:-------|:-----|
 | 坐标系不匹配 | `self.offset_x/offset_y` 是相对坐标，`event.mouse.x/y` 是窗口坐标，必须用 `get_absolute_position()` | §9 |
-| 硬编码颜色 | 禁止 `Color.from_rgb(64, 158, 255)`，用 `DesignTokens` | §6、§16 |
+| 硬编码颜色 | 禁止 `Color.from_rgb(64, 158, 255)`，用 `theme_manager.current_theme` | §6、§16 |
 | 平台相关代码 | 禁止 `import ctypes` 直接调用系统 API，用 `request_repaint()` | §7 |
 | 对无 property 属性赋值 | 直接赋值创建实例属性而非触发 setter → 后续 property 访问失败 | §11 |
 | 内建同名参数赋值 | `max`/`min`/`type` 覆盖 Python 内建函数 → `NameError` | §11 |
 | 初始化阶段 request_repaint | `_root_window` 未初始化时调用 → `AttributeError` | §13 |
-| 重复定义 _hex_to_rgb | 使用 `DesignTokens.hex_to_rgb()`，禁止组件内重复定义 | §16 |
+| 重复定义 _hex_to_rgb | 使用 `Color.from_hex()` / `Color.to_rgb()`，禁止组件内重复定义 | §16 |
 | render 中直接访问枚举映射 | 应使用 `effective_xxx` 统一出口，具体值优先于枚举派生值 | §17 |
 | 具体值 property 与基类冲突 | `height`/`width` 与基类 `Component` 属性冲突，应使用 `effective_height`/`effective_width` | §17 |
 | render 中用 self.offset_x/offset_y 累加定位子组件 | render 不应计算坐标或平移，统一用局部坐标 (0,0) 绘制，定位由 `paint()` 的 translate(offset) 完成，容器组件直接调用 `child.paint()` | §18 |
@@ -1748,7 +1749,7 @@ from ..platform.rendering import IGraphicsContext, Rect, Color, Font
 ## Enum 使用规范
 
 所有 UI 组件的枚举统一存放在 `tiny_gui.ui.enums`，通过 `tiny_gui.ui` 对外 re-export。
-枚举与设计令牌（`DesignTokens`）分离，互不依赖。
+枚举与设计令牌（`theme_manager`）分离，互不依赖。
 
 ### 统一导入路径
 
@@ -1850,19 +1851,19 @@ if type == 'primary':  # 容易拼写错误
 ```python
 _SIZE_CONFIG = {
     ComponentSize.SMALL: {
-        'height': DesignTokens.size.HEIGHT_SMALL,
-        'font_size': DesignTokens.typography.FONT_SIZE_SM,
-        'padding_x': DesignTokens.spacing.SPACING_2
+        'height': theme_manager.current_theme.height_small,
+        'font_size': theme_manager.current_theme.font_size_sm,
+        'padding_x': 8
     },
     ComponentSize.DEFAULT: {
-        'height': DesignTokens.size.HEIGHT_DEFAULT,
-        'font_size': DesignTokens.typography.FONT_SIZE_BASE,
-        'padding_x': DesignTokens.spacing.SPACING_3
+        'height': theme_manager.current_theme.height_default,
+        'font_size': theme_manager.current_theme.font_size_base,
+        'padding_x': 12
     },
     ComponentSize.LARGE: {
-        'height': DesignTokens.size.HEIGHT_LARGE,
-        'font_size': DesignTokens.typography.FONT_SIZE_MD,
-        'padding_x': DesignTokens.spacing.SPACING_4
+        'height': theme_manager.current_theme.height_large,
+        'font_size': theme_manager.current_theme.font_size_lg,
+        'padding_x': 16
     }
 }
 ```
@@ -1871,7 +1872,7 @@ _SIZE_CONFIG = {
 
 | ComponentSize | height | font_size | padding_x |
 |:---|:---|:---|:---|
-| `SMALL` | 24px | 13px | 8px |
+| `SMALL` | 24px | 12px | 8px |
 | `DEFAULT` | 32px | 14px | 12px |
 | `LARGE` | 40px | 16px | 16px |
 

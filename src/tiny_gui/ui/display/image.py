@@ -7,7 +7,7 @@ from typing import Optional, Tuple, Union
 
 from ...core import Color, Rect
 from ...platform.rendering import IGraphicsContext
-from ...theme import DesignTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ..enums import ImageFit
 
@@ -92,7 +92,7 @@ class Image(Component):
         fit: Union[ImageFit, str] = ImageFit.CONTAIN,
         opacity: float = 1.0,
         radius: float = 0,
-        placeholder_color: Color = DesignTokens.colors.bg_page,
+        placeholder_color: Color = theme_manager.current_theme.bg_layout,
         **kwargs,
     ):
         """
@@ -186,7 +186,7 @@ class Image(Component):
         context.draw_rectangle(
             rect,
             fill_color=self._placeholder_color,
-            border_color=DesignTokens.colors.border_lighter,
+            border_color=theme_manager.current_theme.border_secondary,
             border_width=1,
             radius=self._radius,
         )

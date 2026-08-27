@@ -22,7 +22,7 @@ MediaQuery 上下文感知机制（Flutter MediaQuery）
 from typing import Callable, Optional, Tuple
 
 from ..platform.rendering import IGraphicsContext
-from ..theme.tokens import BreakpointTokens
+from ..theme import theme_manager
 from .core import BoxConstraints, Component
 
 
@@ -79,33 +79,33 @@ class MediaQueryData:
     @property
     def is_mobile(self) -> bool:
         """是否为移动端尺寸（< 768px）"""
-        return self._width < BreakpointTokens.BREAKPOINT_SM
+        return self._width < theme_manager.current_theme.breakpoint_sm
 
     @property
     def is_tablet(self) -> bool:
         """是否为平板尺寸（768px ~ 992px）"""
-        return BreakpointTokens.BREAKPOINT_SM <= self._width < BreakpointTokens.BREAKPOINT_MD
+        return theme_manager.current_theme.breakpoint_sm <= self._width < theme_manager.current_theme.breakpoint_md
 
     @property
     def is_desktop(self) -> bool:
         """是否为桌面尺寸（>= 992px）"""
-        return self._width >= BreakpointTokens.BREAKPOINT_MD
+        return self._width >= theme_manager.current_theme.breakpoint_md
 
     @property
     def is_large_desktop(self) -> bool:
         """是否为大桌面尺寸（>= 1200px）"""
-        return self._width >= BreakpointTokens.BREAKPOINT_LG
+        return self._width >= theme_manager.current_theme.breakpoint_lg
 
     @staticmethod
     def _calc_breakpoint(width: int) -> str:
         """根据宽度计算断点名称"""
-        if width >= BreakpointTokens.BREAKPOINT_XL:
+        if width >= theme_manager.current_theme.breakpoint_xl:
             return "xl"
-        elif width >= BreakpointTokens.BREAKPOINT_LG:
+        elif width >= theme_manager.current_theme.breakpoint_lg:
             return "lg"
-        elif width >= BreakpointTokens.BREAKPOINT_MD:
+        elif width >= theme_manager.current_theme.breakpoint_md:
             return "md"
-        elif width >= BreakpointTokens.BREAKPOINT_SM:
+        elif width >= theme_manager.current_theme.breakpoint_sm:
             return "sm"
         else:
             return "xs"

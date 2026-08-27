@@ -11,7 +11,7 @@ from ...core.events import EventType
 from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
-from ...theme import DesignTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ..display.icons import Left, Right
 
@@ -34,7 +34,7 @@ class Pagination(Component):
 
     DEFAULT_BTN_SIZE = 28
     DEFAULT_GAP = 4
-    DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_SM
+    DEFAULT_FONT_SIZE = theme_manager.current_theme.font_size_sm
 
     @property
     def current(self) -> int:
@@ -282,8 +282,8 @@ class Pagination(Component):
 
     def _render_total(self, context: IGraphicsContext):
         font = Font(size=self._font_size, weight=400)
-        # ✅ DesignTokens.colors.X 已是 Color 实例，直接使用
-        text_color = DesignTokens.colors.text_regular
+        # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
+        text_color = theme_manager.current_theme.text_secondary
         text = f"共 {self._total} 条"
         tw = self._measure_text_width(text, self._font_size)
         text_rect = Rect(0, 4, tw, self._font_size)
@@ -320,13 +320,13 @@ class Pagination(Component):
         font = Font(size=self._font_size, weight=400)
         active_font = Font(size=self._font_size, weight=700)
 
-        # ✅ DesignTokens.colors.X 已是 Color 实例，渲染层直接使用
-        primary_color = DesignTokens.colors.primary
-        white_color = DesignTokens.colors.white
+        # ✅ theme_manager.current_theme.X 已是 Color 实例，渲染层直接使用
+        primary_color = theme_manager.current_theme.primary
+        white_color = theme_manager.current_theme.white
         transparent = Color(0, 0, 0, 0)
-        border_default = DesignTokens.colors.border_lighter
-        text_primary_tok = DesignTokens.colors.text_primary
-        text_secondary_tok = DesignTokens.colors.text_secondary
+        border_default = theme_manager.current_theme.border_secondary
+        text_primary_tok = theme_manager.current_theme.text
+        text_secondary_tok = theme_manager.current_theme.text_tertiary
 
         for i, (key, rx, ry, rw, rh) in enumerate(rects):
             rx_abs = offset_x + rx
@@ -380,12 +380,12 @@ class Pagination(Component):
                 arrow_x = offset_x + rx + (rw - arrow_s) / 2
                 arrow_y = ry + (rh - arrow_s) / 2
                 icon_color = (
-                    DesignTokens.colors.bg_white
+                    theme_manager.current_theme.bg_container
                     if is_active
                     else (
-                        DesignTokens.colors.primary
+                        theme_manager.current_theme.primary
                         if is_hovered and not is_disabled
-                        else (DesignTokens.colors.text_secondary if is_disabled else DesignTokens.colors.text_primary)
+                        else (theme_manager.current_theme.text_tertiary if is_disabled else theme_manager.current_theme.text)
                     )
                 )
                 if key == "prev":

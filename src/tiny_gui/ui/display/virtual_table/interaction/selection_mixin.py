@@ -4,7 +4,7 @@ from typing import Callable, Dict, List, Optional, Tuple, Union
 
 from .....core import Rect
 from .....platform.rendering import IGraphicsContext
-from .....theme import DesignTokens
+from .....theme import theme_manager
 from ....enums import TableSelectMode
 from ..column import TableColumn
 
@@ -206,9 +206,9 @@ class VirtualTableSelectionMixin:
         box_x = cx + (col_width - box_size) / 2
         box_y = header_y + (row_height - box_size) / 2
 
-        border_color = DesignTokens.colors.border_lighter
-        primary_color = DesignTokens.colors.primary
-        white_color = DesignTokens.colors.bg_white
+        border_color = theme_manager.current_theme.border_secondary
+        primary_color = theme_manager.current_theme.primary
+        white_color = theme_manager.current_theme.bg_container
 
         if checked_count == total and total > 0:
             # 全选：填充 + 勾选

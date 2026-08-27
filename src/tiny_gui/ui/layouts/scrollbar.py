@@ -8,7 +8,7 @@ from typing import Callable, Optional, Union
 
 from ...core import Color, Rect
 from ...platform.rendering import IGraphicsContext
-from ...theme import DesignTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ..enums import ScrollbarMode, ScrollDirection
 
@@ -291,16 +291,16 @@ class Scrollbar(Component):
             self.thumb_rect = Rect(thumb_x, thumb_y, thumb_width, self.fixed_size)
 
     def _get_thumb_color(self) -> Color:
-        info_color = DesignTokens.colors.info
+        info_color = theme_manager.current_theme.info
         if self.is_dragging:
-            return DesignTokens.colors.get_darker_color(info_color)
+            return info_color.with_alpha(200)
         elif self.hovered:
-            return DesignTokens.colors.get_lighter_color(info_color)
+            return info_color.with_alpha(80)
         else:
             return info_color
 
     def _get_track_color(self) -> Color:
-        return DesignTokens.colors.info_bg
+        return theme_manager.current_theme.info_bg
 
     def render(self, context: IGraphicsContext):
         self._check_auto_hide()
@@ -336,7 +336,7 @@ class Scrollbar(Component):
         thumb_color = self._get_thumb_color()
         if opacity < 1.0:
             # opacity 减小时向背景色混合，模拟淡出效果
-            bg = DesignTokens.colors.bg_white
+            bg = theme_manager.current_theme.bg_container
             thumb_color = Color(
                 int(thumb_color.r * opacity + bg.r * (1 - opacity)),
                 int(thumb_color.g * opacity + bg.g * (1 - opacity)),

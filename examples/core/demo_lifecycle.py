@@ -7,7 +7,7 @@
 """
 
 from tiny_gui.core import create_computed, create_signal, run_in_background
-from tiny_gui.theme import DesignTokens
+from tiny_gui.theme import theme_manager
 from tiny_gui.ui import Button, Column, Row, Show, SizedBox, Text, Window
 
 
@@ -147,13 +147,13 @@ class EffectCounterComponent(Column):
         return (self.width, self.height)
 
     def render(self, context):
-        from tiny_gui.core import Color, Rect
+        from tiny_gui.core import Rect
 
         # 局部坐标模型：translate 到自身相对父级的位置，所有绘制基于局部 (0,0)
         context.save()
         context.translate(self.offset_x, self.offset_y)
-        bg_color = Color.from_hex(DesignTokens.colors.bg_page)
-        border_color = Color.from_hex(DesignTokens.colors.border_base)
+        bg_color = theme_manager.current_theme.bg_layout
+        border_color = theme_manager.current_theme.border
         rect = Rect(0, 0, self.width, self.height)
         context.draw_rectangle(rect, fill_color=bg_color, border_color=border_color, border_width=1)
 

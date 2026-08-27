@@ -9,7 +9,7 @@ from ...core import Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
-from ...theme import DesignTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from .icons import Left, Right
 
@@ -133,8 +133,8 @@ class Carousel(Component):
         self._hovered_indicator = -1
         self._autoplay = False
         self._autoplay_timer_id: Optional[int] = None
-        self._arrow_left = Left(size=24, color=DesignTokens.colors.white)
-        self._arrow_right = Right(size=24, color=DesignTokens.colors.white)
+        self._arrow_left = Left(size=24, color=theme_manager.current_theme.white)
+        self._arrow_right = Right(size=24, color=theme_manager.current_theme.white)
 
         self.items = items or []
         self._children.append(self._arrow_left)
@@ -306,10 +306,10 @@ class Carousel(Component):
 
     def _render_arrows(self, context: IGraphicsContext):
         left_color = (
-            DesignTokens.colors.white if self._hovered_arrow == "left" else DesignTokens.colors.text_placeholder
+            theme_manager.current_theme.white if self._hovered_arrow == "left" else theme_manager.current_theme.text_placeholder
         )
         right_color = (
-            DesignTokens.colors.white if self._hovered_arrow == "right" else DesignTokens.colors.text_placeholder
+            theme_manager.current_theme.white if self._hovered_arrow == "right" else theme_manager.current_theme.text_placeholder
         )
         self._arrow_left.color = left_color
         self._arrow_right.color = right_color
@@ -331,11 +331,11 @@ class Carousel(Component):
             is_hovered = i == self._hovered_indicator
 
             if is_active:
-                dot_color = DesignTokens.colors.white
+                dot_color = theme_manager.current_theme.white
                 dot_size = dot_size_active
             else:
                 alpha = 200 if is_hovered else 120
-                dot_color = DesignTokens.colors.white.with_alpha(alpha)
+                dot_color = theme_manager.current_theme.white.with_alpha(alpha)
                 dot_size = dot_size_inactive
 
             cx = start_x + i * (dot_size_active + gap) + dot_size_active / 2

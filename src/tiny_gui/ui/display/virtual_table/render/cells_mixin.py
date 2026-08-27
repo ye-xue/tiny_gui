@@ -5,7 +5,7 @@ from typing import Any, Dict
 from .....core import Color, Font, Rect
 from .....core.logger import logger
 from .....platform.rendering import IGraphicsContext
-from .....theme import DesignTokens
+from .....theme import theme_manager
 from ....core import BoxConstraints
 from ....enums import TableCellType, TableColumnAlign
 from ..column import TableColumn
@@ -51,7 +51,7 @@ class VirtualTableCellsMixin:
             except Exception as e:
                 logger.warning(f"custom_render 失败 (row={row_idx}, col={col.key}): {e}", exc_info=True)
                 # 降级显示占位
-                error_color = DesignTokens.colors.danger
+                error_color = theme_manager.current_theme.error
                 context.draw_text("[渲染错误]", Rect(cx + 8, row_y, col_width - 16, cell_height), font, error_color)
                 return
 
@@ -120,8 +120,8 @@ class VirtualTableCellsMixin:
             return
 
         ratio = max(0, min(1, (value - min_val) / (max_val - min_val)))
-        bar_color = Color.from_hex(cfg.get("color", DesignTokens.colors.success))
-        bg_color = Color.from_hex(cfg.get("bg_color", DesignTokens.colors.border_light))
+        bar_color = Color.from_hex(cfg.get("color", theme_manager.current_theme.success))
+        bg_color = Color.from_hex(cfg.get("bg_color", theme_manager.current_theme.border_secondary))
 
         padding = 4
         bar_area = Rect(cx + padding, row_y + padding, col_width - padding * 2, cell_height - padding * 2)
@@ -149,8 +149,8 @@ class VirtualTableCellsMixin:
             return
 
         ratio = max(0, min(1, (value - min_val) / (max_val - min_val)))
-        min_color = Color.from_hex(cfg.get("min_color", DesignTokens.colors.danger))
-        max_color = Color.from_hex(cfg.get("max_color", DesignTokens.colors.success))
+        min_color = Color.from_hex(cfg.get("min_color", theme_manager.current_theme.error))
+        max_color = Color.from_hex(cfg.get("max_color", theme_manager.current_theme.success))
 
         # 线性插值
         r = int(min_color.r + (max_color.r - min_color.r) * ratio)
@@ -188,8 +188,8 @@ class VirtualTableCellsMixin:
                 break
 
         # 绘制图标（在单元格左侧）
-        font = Font(size=DesignTokens.typography.FONT_SIZE_BASE)
-        icon_color = DesignTokens.colors.text_regular
+        font = Font(size=theme_manager.current_theme.font_size_base)
+        icon_color = theme_manager.current_theme.text_secondary
         if matched_color_idx < len(colors):
             # 用户配置项（str / tuple / Color）
             icon_color = Color.from_hex(colors[matched_color_idx])
@@ -197,9 +197,9 @@ class VirtualTableCellsMixin:
         padding = 8
         icon_rect = Rect(
             cx + padding,
-            row_y + (cell_height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+            row_y + (cell_height - theme_manager.current_theme.font_size_base) / 2,
             20,
-            DesignTokens.typography.FONT_SIZE_BASE,
+            theme_manager.current_theme.font_size_base,
         )
         context.draw_text(matched_icon, icon_rect, font, icon_color)
 
@@ -218,14 +218,14 @@ class VirtualTableCellsMixin:
         self, context: IGraphicsContext, text: str, cx: float, row_y: float, col_width: float, row_height: float
     ):
         """渲染 custom_render 返回的字符串"""
-        font = Font(size=DesignTokens.typography.FONT_SIZE_BASE)
-        text_color = DesignTokens.colors.text_regular
+        font = Font(size=theme_manager.current_theme.font_size_base)
+        text_color = theme_manager.current_theme.text_secondary
         padding = 12
         text_rect = Rect(
             cx + padding,
-            row_y + (row_height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+            row_y + (row_height - theme_manager.current_theme.font_size_base) / 2,
             max(1, col_width - padding * 2),
-            DesignTokens.typography.FONT_SIZE_BASE,
+            theme_manager.current_theme.font_size_base,
         )
         context.draw_text(text, text_rect, font, text_color)
 
@@ -246,12 +246,12 @@ class VirtualTableCellsMixin:
             context.draw_rectangle(Rect(cx, row_y, col_width, row_height), fill_color=bg)
 
         # 文本
-        text_color = DesignTokens.colors.text_regular
+        text_color = theme_manager.current_theme.text_secondary
         if color:
             # 用户配置项（str / tuple / Color）
             text_color = Color.from_hex(color)
 
-        font = Font(size=DesignTokens.typography.FONT_SIZE_BASE)
+        font = Font(size=theme_manager.current_theme.font_size_base)
         content_w = col_width - padding * 2
         est_w = self._measure_text_precise(text, font)
         if align == "center":
@@ -262,9 +262,9 @@ class VirtualTableCellsMixin:
             offset = 0
         text_rect = Rect(
             cx + padding + offset,
-            row_y + (row_height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+            row_y + (row_height - theme_manager.current_theme.font_size_base) / 2,
             max(1, content_w),
-            DesignTokens.typography.FONT_SIZE_BASE,
+            theme_manager.current_theme.font_size_base,
         )
         context.draw_text(text, text_rect, font, text_color)
 
@@ -340,9 +340,9 @@ class VirtualTableCellsMixin:
 
         cell_rect = Rect(
             text_x,
-            row_y + (cell_height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+            row_y + (cell_height - theme_manager.current_theme.font_size_base) / 2,
             clip_w,
-            DesignTokens.typography.FONT_SIZE_BASE,
+            theme_manager.current_theme.font_size_base,
         )
         # 性能优化：文本完全在内容区时跳过 clip（避免每单元格 PushAxisAlignedClip/Pop）
         # 仅在文本宽度可能溢出时才设置裁剪：有截断或对齐方式不为 LEFT 时文本起点可能超出右边界
@@ -374,7 +374,7 @@ class VirtualTableCellsMixin:
         if col.cell_format:
             display_value = col.cell_format(cell_value)
 
-        link_color = DesignTokens.colors.primary
+        link_color = theme_manager.current_theme.primary
 
         padding = 12
         content_w = col_width - padding * 2
@@ -393,14 +393,14 @@ class VirtualTableCellsMixin:
 
         cell_rect = Rect(
             text_x,
-            row_y + (cell_height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+            row_y + (cell_height - theme_manager.current_theme.font_size_base) / 2,
             clip_w,
-            DesignTokens.typography.FONT_SIZE_BASE,
+            theme_manager.current_theme.font_size_base,
         )
         context.draw_text(display_value, cell_rect, font, link_color)
 
         # 下划线
-        underline_y = row_y + (cell_height + DesignTokens.typography.FONT_SIZE_BASE) / 2 + 1
+        underline_y = row_y + (cell_height + theme_manager.current_theme.font_size_base) / 2 + 1
         context.draw_line(text_x, underline_y, text_x + min(est_text_w, clip_w), underline_y, link_color, 1)
 
     def _render_progress_cell(
@@ -433,20 +433,20 @@ class VirtualTableCellsMixin:
         bar_width = col_width - padding * 2
 
         # 背景条
-        bg_color = DesignTokens.colors.bg_page
+        bg_color = theme_manager.current_theme.bg_layout
         bg_rect = Rect(cx + padding, bar_y, bar_width, bar_height)
         context.draw_rectangle(bg_rect, fill_color=bg_color, radius=4)
 
         # 进度条
         if progress > 0:
-            primary_color = DesignTokens.colors.primary
+            primary_color = theme_manager.current_theme.primary
             fill_width = max(4, bar_width * progress)
             fill_rect = Rect(cx + padding, bar_y, fill_width, bar_height)
             context.draw_rectangle(fill_rect, fill_color=primary_color, radius=4)
 
         # 百分比文本（绘制在进度条上方，垂直居中）
         font = Font(size=font_size, weight=400)
-        text_color = DesignTokens.colors.text_regular
+        text_color = theme_manager.current_theme.text_secondary
         pct_text = f"{progress * 100:.0f}%"
         text_rect = Rect(cx + padding, bar_y + (bar_height - font_size) / 2, bar_width, font_size)
         context.draw_text(pct_text, text_rect, font, text_color)
@@ -469,13 +469,13 @@ class VirtualTableCellsMixin:
         box_x = cx + (col_width - box_size) / 2
         box_y = row_y + (cell_height - box_size) / 2
 
-        border_color = DesignTokens.colors.border_lighter
+        border_color = theme_manager.current_theme.border_secondaryer
 
         if checked:
-            primary_color = DesignTokens.colors.primary
+            primary_color = theme_manager.current_theme.primary
             context.draw_rectangle(Rect(box_x, box_y, box_size, box_size), fill_color=primary_color, radius=3)
             # 勾选标记（白色：主色背景上的勾选标记）
-            white_color = DesignTokens.colors.bg_white
+            white_color = theme_manager.current_theme.bg_container
             s = 3
             mid_x = box_x + box_size / 2
             mid_y = box_y + box_size / 2
@@ -508,7 +508,7 @@ class VirtualTableCellsMixin:
         x = cx + (col_width - size) / 2
         y = row_y + (cell_height - size) / 2
 
-        border_color = DesignTokens.colors.border_lighter
+        border_color = theme_manager.current_theme.border_secondaryer
 
         # 外圆
         context.draw_rectangle(
@@ -516,7 +516,7 @@ class VirtualTableCellsMixin:
         )
 
         if checked:
-            primary_color = DesignTokens.colors.primary
+            primary_color = theme_manager.current_theme.primary
             inner_size = size - 6
             context.draw_rectangle(
                 Rect(x + 3, y + 3, inner_size, inner_size),
@@ -554,9 +554,9 @@ class VirtualTableCellsMixin:
         text_x = cx + padding + text_offset
         cell_rect = Rect(
             text_x,
-            row_y + (cell_height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+            row_y + (cell_height - theme_manager.current_theme.font_size_base) / 2,
             max(1, content_w),
-            DesignTokens.typography.FONT_SIZE_BASE,
+            theme_manager.current_theme.font_size_base,
         )
         context.draw_text(display_value, cell_rect, font, text_color)
 
@@ -579,8 +579,8 @@ class VirtualTableCellsMixin:
         img_x = cx + (col_width - img_size) / 2
         img_y = row_y + (cell_height - img_size) / 2
 
-        bg_color = DesignTokens.colors.bg_page
-        border_color = DesignTokens.colors.border_lighter
+        bg_color = theme_manager.current_theme.bg_layout
+        border_color = theme_manager.current_theme.border_secondaryer
 
         # 绘制占位背景
         context.draw_rectangle(
@@ -595,6 +595,6 @@ class VirtualTableCellsMixin:
         if cell_value:
             display = str(cell_value)[:2]
             font = Font(size=10, weight=400)
-            text_color = DesignTokens.colors.text_secondary
+            text_color = theme_manager.current_theme.text_tertiary
             text_rect = Rect(img_x, img_y + (img_size - 10) / 2, img_size, 10)
             context.draw_text(display, text_rect, font, text_color)

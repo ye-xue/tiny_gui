@@ -1,5 +1,5 @@
 from tiny_gui.core import Color
-from tiny_gui.theme import DesignTokens
+from tiny_gui.theme import theme_manager
 from tiny_gui.ui import BoxConstraints, Button
 from tiny_gui.ui.enums import ComponentType
 
@@ -60,7 +60,7 @@ def test_button_text_setter():
 def test_button_preferred_height_default():
     btn = Button()
     h = btn.get_preferred_size()[1]
-    assert h == DesignTokens.size.HEIGHT_DEFAULT
+    assert h == theme_manager.current_theme.height_default
 
 
 def test_button_height_with_sized_box():
@@ -129,10 +129,10 @@ def test_button_color_override():
     """color 参数覆盖 type 派生色"""
     btn_default = Button(text="x")
     assert btn_default.color is None
-    assert btn_default.effective_color == DesignTokens.colors.bg_white
+    assert btn_default.effective_color == theme_manager.current_theme.bg_container
 
     btn_primary = Button(text="x", type=ComponentType.PRIMARY)
-    assert btn_primary.effective_color == DesignTokens.colors.primary
+    assert btn_primary.effective_color == theme_manager.current_theme.primary
 
     btn_override = Button(text="x", type=ComponentType.PRIMARY, color=Color.from_hex("#123456"))
     assert btn_override.color == Color.from_hex("#123456")

@@ -8,7 +8,7 @@ from typing import Callable, Optional, Tuple
 from ...core import Color, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
-from ...theme import DesignTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ._overlay_base import _OverlayComponentBase
 
@@ -68,7 +68,7 @@ class Fullscreen(_OverlayComponentBase):
         self._child = child
         self._close_on_esc = close_on_esc
         self._background_color = (
-            background_color if background_color is not None else DesignTokens.colors.bg_page
+            background_color if background_color is not None else theme_manager.current_theme.bg_layout
         )
         self._on_enter = on_enter
         self._on_exit = on_exit
@@ -107,7 +107,7 @@ class Fullscreen(_OverlayComponentBase):
 
     @background_color.setter
     def background_color(self, value: Optional[Color]):
-        self._background_color = value if value is not None else DesignTokens.colors.bg_page
+        self._background_color = value if value is not None else theme_manager.current_theme.bg_layout
         self.request_repaint()
 
     @property

@@ -9,7 +9,7 @@ from ...core import Color, Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
-from ...theme import DesignTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ..display.icons import Down, Right
 from ..enums import MenuMode
@@ -497,20 +497,19 @@ class Menu(Component):
             self._render_vertical(context)
 
     def _render_horizontal(self, context: IGraphicsContext):
-        # ✅ DesignTokens.colors.X 已是 Color 实例，渲染层直接使用
-        bg_color = DesignTokens.colors.bg_white
-        primary_color = DesignTokens.colors.primary
-        sel_alpha = DesignTokens.colors.selection_bg_alpha
-        active_bg = DesignTokens.colors.selection_bg.with_alpha(sel_alpha)
-        hover_bg = DesignTokens.colors.info_bg
-        item_radius = DesignTokens.border_radius.RADIUS_SM
+        # ✅ theme_manager.current_theme.X 已是 Color 实例，渲染层直接使用
+        bg_color = theme_manager.current_theme.bg_container
+        primary_color = theme_manager.current_theme.primary
+        active_bg = primary_color.with_alpha(30)
+        hover_bg = theme_manager.current_theme.info_bg
+        item_radius = theme_manager.current_theme.border_radius_sm
 
         bg_rect = Rect(0, 0, self.width, self.height)
         context.draw_rectangle(bg_rect, fill_color=bg_color)
 
         item_w = self.width / max(len(self._items), 1)
-        font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=400)
-        active_font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=500)
+        font = Font(size=theme_manager.current_theme.font_size_base, weight=400)
+        active_font = Font(size=theme_manager.current_theme.font_size_base, weight=500)
 
         for i, item in enumerate(self._items):
             ix = i * item_w
@@ -532,17 +531,17 @@ class Menu(Component):
 
             # Element Plus: disabled uses opacity 0.25
             if item.disabled:
-                color_obj = DesignTokens.colors.text_primary.with_alpha(64)
+                color_obj = theme_manager.current_theme.text.with_alpha(64)
             elif is_active:
                 color_obj = primary_color
             elif is_hovered:
                 # Element Plus: hover text color = primary
                 color_obj = primary_color
             else:
-                color_obj = DesignTokens.colors.text_regular
+                color_obj = theme_manager.current_theme.text_secondary
 
             if item.icon:
-                icon_w = DesignTokens.typography.FONT_SIZE_BASE + 4
+                icon_w = theme_manager.current_theme.font_size_base + 4
                 label_w = len(item.label) * 7
                 total_w = icon_w + label_w + 4
                 start_x = ix + (item_w - total_w) / 2
@@ -550,9 +549,9 @@ class Menu(Component):
                     context,
                     item.icon,
                     start_x,
-                    iy + (self.height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+                    iy + (self.height - theme_manager.current_theme.font_size_base) / 2,
                     icon_w,
-                    DesignTokens.typography.FONT_SIZE_BASE,
+                    theme_manager.current_theme.font_size_base,
                     active_font if is_active else font,
                     color_obj,
                 )
@@ -562,27 +561,26 @@ class Menu(Component):
 
             text_rect = Rect(
                 text_x,
-                iy + (self.height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+                iy + (self.height - theme_manager.current_theme.font_size_base) / 2,
                 item_w - 8,
-                DesignTokens.typography.FONT_SIZE_BASE,
+                theme_manager.current_theme.font_size_base,
             )
             context.draw_text(item.label, text_rect, active_font if is_active else font, color_obj)
 
     def _render_vertical(self, context: IGraphicsContext):
-        # ✅ DesignTokens.colors.X 已是 Color 实例，渲染层直接使用
-        bg_color = DesignTokens.colors.bg_white
-        primary_color = DesignTokens.colors.primary
-        sel_alpha = DesignTokens.colors.selection_bg_alpha
-        active_bg = DesignTokens.colors.selection_bg.with_alpha(sel_alpha)
-        hover_bg = DesignTokens.colors.info_bg
-        item_radius = DesignTokens.border_radius.RADIUS_SM
+        # ✅ theme_manager.current_theme.X 已是 Color 实例，渲染层直接使用
+        bg_color = theme_manager.current_theme.bg_container
+        primary_color = theme_manager.current_theme.primary
+        active_bg = primary_color.with_alpha(30)
+        hover_bg = theme_manager.current_theme.info_bg
+        item_radius = theme_manager.current_theme.border_radius_sm
 
         bg_rect = Rect(0, 0, self.width, self.height)
         context.draw_rectangle(bg_rect, fill_color=bg_color)
 
         visible = self._flatten_visible_items()
-        font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=400)
-        active_font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=500)
+        font = Font(size=theme_manager.current_theme.font_size_base, weight=400)
+        active_font = Font(size=theme_manager.current_theme.font_size_base, weight=500)
 
         y_offset = 0.0
         for i, (item, depth) in enumerate(visible):
@@ -604,13 +602,13 @@ class Menu(Component):
 
             # Element Plus: disabled uses opacity 0.25
             if item.disabled:
-                color_obj = DesignTokens.colors.text_primary.with_alpha(64)
+                color_obj = theme_manager.current_theme.text.with_alpha(64)
             elif is_active:
                 color_obj = primary_color
             elif is_ancestor_active:
                 color_obj = primary_color
             else:
-                color_obj = DesignTokens.colors.text_regular
+                color_obj = theme_manager.current_theme.text_secondary
 
             # Element Plus: base-level-padding=20, level-padding=20
             indent: float = depth * 20 + 20
@@ -627,18 +625,18 @@ class Menu(Component):
                     context,
                     item.icon,
                     indent - 8,
-                    iy + (item_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+                    iy + (item_h - theme_manager.current_theme.font_size_base) / 2,
                     16,
-                    DesignTokens.typography.FONT_SIZE_BASE,
+                    theme_manager.current_theme.font_size_base,
                     use_font,
                     color_obj,
                 )
             elif self._collapsed:
                 label_rect = Rect(
                     indent - 4,
-                    iy + (item_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+                    iy + (item_h - theme_manager.current_theme.font_size_base) / 2,
                     8,
-                    DesignTokens.typography.FONT_SIZE_BASE,
+                    theme_manager.current_theme.font_size_base,
                 )
                 context.draw_text(item.label[0], label_rect, use_font, color_obj)
             else:
@@ -648,20 +646,20 @@ class Menu(Component):
                         context,
                         item.icon,
                         label_x,
-                        iy + (item_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
-                        DesignTokens.typography.FONT_SIZE_BASE + 4,
-                        DesignTokens.typography.FONT_SIZE_BASE,
+                        iy + (item_h - theme_manager.current_theme.font_size_base) / 2,
+                        theme_manager.current_theme.font_size_base + 4,
+                        theme_manager.current_theme.font_size_base,
                         use_font,
                         color_obj,
                     )
-                    label_x += DesignTokens.typography.FONT_SIZE_BASE + 8
+                    label_x += theme_manager.current_theme.font_size_base + 8
                 elif depth > 0:
-                    label_x += DesignTokens.typography.FONT_SIZE_BASE + 8
+                    label_x += theme_manager.current_theme.font_size_base + 8
                 label_rect = Rect(
                     label_x,
-                    iy + (item_h - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+                    iy + (item_h - theme_manager.current_theme.font_size_base) / 2,
                     self.width - label_x - 20,
-                    DesignTokens.typography.FONT_SIZE_BASE,
+                    theme_manager.current_theme.font_size_base,
                 )
                 context.draw_text(item.label, label_rect, use_font, color_obj)
 
@@ -670,9 +668,9 @@ class Menu(Component):
                     arrow_x = self.width - 20
                     arrow_y = y_offset + (item_h - arrow_s) / 2
                     if item.expanded:
-                        icon = Down(size=arrow_s, color=DesignTokens.colors.text_secondary)
+                        icon = Down(size=arrow_s, color=theme_manager.current_theme.text_tertiary)
                     else:
-                        icon = Right(size=arrow_s, color=DesignTokens.colors.text_secondary)
+                        icon = Right(size=arrow_s, color=theme_manager.current_theme.text_tertiary)
                     icon.parent = self
                     icon.layout(BoxConstraints.tight(arrow_s, arrow_s))
                     icon.set_bounds_internal(arrow_x, arrow_y, arrow_s, arrow_s)

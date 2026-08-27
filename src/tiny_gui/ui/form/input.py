@@ -5,7 +5,7 @@ Input 输入框组件
 
 from typing import Callable, Optional, Tuple, Union
 
-from ...core import Font, Rect
+from ...core import Color, Font, Rect
 from ...core.events import EventType, ImePurpose
 from ...core.logger import logger
 from ...core.text_utils import (
@@ -16,8 +16,7 @@ from ...core.text_utils import (
 )
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
-from ...theme import DesignTokens
-from ...theme.tokens import ColorTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ..enums import InputType
 
@@ -25,10 +24,10 @@ from ..enums import InputType
 class Input(Component):
     """输入框组件 - 支持多种类型(text/password/textarea)，支持中文输入法，支持主题参数自定义"""
 
-    DEFAULT_HEIGHT = DesignTokens.size.HEIGHT_DEFAULT
-    DEFAULT_PADDING_X = DesignTokens.spacing.SPACING_3
-    DEFAULT_PADDING_Y = DesignTokens.spacing.SPACING_2
-    DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_BASE
+    DEFAULT_HEIGHT = theme_manager.current_theme.height_default
+    DEFAULT_PADDING_X = 12
+    DEFAULT_PADDING_Y = 8
+    DEFAULT_FONT_SIZE = theme_manager.current_theme.font_size_base
     # 光标闪烁周期（毫秒，timer 驱动）
     _BLINK_INTERVAL_MS = 350
     _blink_timer_id: Optional[int]
@@ -64,7 +63,7 @@ class Input(Component):
     def border_radius(self) -> int:
         if self._border_radius is not None:
             return int(self._border_radius)
-        return DesignTokens.border_radius.RADIUS_SM
+        return theme_manager.current_theme.border_radius_sm
 
     @border_radius.setter
     def border_radius(self, value: Optional[int]):
@@ -292,7 +291,7 @@ class Input(Component):
         self.padding_x = padding_x
         self.padding_y = padding_y
         self.font_size = font_size
-        self.border_radius = border_radius if border_radius is not None else DesignTokens.border_radius.RADIUS_SM
+        self.border_radius = border_radius if border_radius is not None else theme_manager.current_theme.border_radius_sm
         self.show_password = show_password
 
         self.cursor_pos = len(str(self.text))
@@ -1783,27 +1782,27 @@ class Input(Component):
             self._auto_scroll_to_cursor = False
         self.scroll_offset_y = max(0, min(self.scroll_offset_y, max_scroll_y))
 
-        # ✅ DesignTokens.colors.X 已是 Color 实例；text_color_map 仅用于按名称查找
+        # ✅ theme_manager.current_theme.X 已是 Color 实例；text_color_map 仅用于按名称查找
         text_color_map = {
-            "text_primary": DesignTokens.colors.text_primary,
-            "text_regular": DesignTokens.colors.text_regular,
-            "text_secondary": DesignTokens.colors.text_secondary,
-            "text_disabled": DesignTokens.colors.text_disabled,
+            "text_primary": theme_manager.current_theme.text,
+            "text_regular": theme_manager.current_theme.text_secondary,
+            "text_secondary": theme_manager.current_theme.text_tertiary,
+            "text_disabled": theme_manager.current_theme.text_disabled,
         }
-        text_color = text_color_map.get(text_color_name, DesignTokens.colors.text_primary)
+        text_color = text_color_map.get(text_color_name, theme_manager.current_theme.text)
 
         sel_color = None
         sel_start = sel_end = -1
         if self.has_selection() and self.focused:
             sel_start = min(self.selection_start, self.selection_end)
             sel_end = max(self.selection_start, self.selection_end)
-            sel_color = DesignTokens.colors.primary
+            sel_color = theme_manager.current_theme.primary
 
         if not full_text and self.placeholder:
             placeholder_color = (
-                DesignTokens.colors.text_placeholder_disabled
+                theme_manager.current_theme.text_placeholder
                 if not self.enabled
-                else DesignTokens.colors.text_secondary
+                else theme_manager.current_theme.text_tertiary
             )
             if "\n" in self.placeholder:
                 placeholder_wrapped = self._get_wrapped_lines(self.placeholder, visible_width, font, context)
@@ -1880,7 +1879,7 @@ class Input(Component):
             cursor_x = max(clip_left, min(cursor_x, clip_right - 2))
 
             cursor_rect = Rect(cursor_x, cursor_y, 2, line_height)
-            cursor_color = DesignTokens.colors.primary
+            cursor_color = theme_manager.current_theme.primary
             context.draw_rectangle(cursor_rect, fill_color=cursor_color)
 
     def _render_scrollbar(self, context):
@@ -1906,13 +1905,13 @@ class Input(Component):
             self._set_ime_window_position()
 
         if self.readonly or not self.enabled:
-            # ✅ DesignTokens.colors.X 已是 Color 实例，直接使用
-            bg_color = DesignTokens.colors.bg_disabled
-            border_color = DesignTokens.colors.border_disabled
+            # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
+            bg_color = theme_manager.current_theme.fill_quaternary
+            border_color = theme_manager.current_theme.border_disabled
             text_color_name = "text_disabled"
         else:
-            bg_color = DesignTokens.colors.bg_white
-            border_color = DesignTokens.colors.primary if self.focused else DesignTokens.colors.border_base
+            bg_color = theme_manager.current_theme.bg_container
+            border_color = theme_manager.current_theme.primary if self.focused else theme_manager.current_theme.border
             text_color_name = "text_primary"
 
         rect = Rect(0, 0, self.width, self.height)
@@ -1956,11 +1955,11 @@ class Input(Component):
 
         if not text_str and not self._ime_composition_text:
             if self.placeholder:
-                # ✅ DesignTokens.colors.X 已是 Color 实例，直接使用
+                # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
                 placeholder_color = (
-                    DesignTokens.colors.text_placeholder_disabled
+                    theme_manager.current_theme.text_placeholder
                     if not self.enabled
-                    else DesignTokens.colors.text_secondary
+                    else theme_manager.current_theme.text_tertiary
                 )
 
                 visible_width = max(0, self.width - self.effective_padding_x * 2)
@@ -2044,18 +2043,18 @@ class Input(Component):
 
                 if visible_sel_width > 0:
                     sel_rect = Rect(visible_sel_x, sel_y, visible_sel_width, text_height)
-                    # ✅ DesignTokens.colors.primary 已是 Color 实例
-                    sel_color = DesignTokens.colors.primary
+                    # ✅ theme_manager.current_theme.primary 已是 Color 实例
+                    sel_color = theme_manager.current_theme.primary
                     context.draw_rectangle(sel_rect, fill_color=sel_color)
 
-            # ✅ text_color_map 仅用于按名称查找；DesignTokens.colors.X 已是 Color 实例
+            # ✅ text_color_map 仅用于按名称查找；theme_manager.current_theme.X 已是 Color 实例
             text_color_map = {
-                "text_primary": DesignTokens.colors.text_primary,
-                "text_regular": DesignTokens.colors.text_regular,
-                "text_secondary": DesignTokens.colors.text_secondary,
-                "text_disabled": DesignTokens.colors.text_disabled,
+                "text_primary": theme_manager.current_theme.text,
+                "text_regular": theme_manager.current_theme.text_secondary,
+                "text_secondary": theme_manager.current_theme.text_tertiary,
+                "text_disabled": theme_manager.current_theme.text_disabled,
             }
-            text_color = text_color_map.get(text_color_name, DesignTokens.colors.text_primary)
+            text_color = text_color_map.get(text_color_name, theme_manager.current_theme.text)
 
             text_rect = Rect(self.effective_padding_x, vertical_offset, visible_width, text_height)
 
@@ -2083,8 +2082,8 @@ class Input(Component):
                 cursor_width = 2
                 cursor_rect = Rect(cursor_x, cursor_y, cursor_width, text_height)
 
-                # ✅ DesignTokens.colors.primary 已是 Color 实例
-                cursor_color = DesignTokens.colors.primary
+                # ✅ theme_manager.current_theme.primary 已是 Color 实例
+                cursor_color = theme_manager.current_theme.primary
                 context.draw_rectangle(cursor_rect, fill_color=cursor_color)
             except Exception as e:
                 logger.exception("Input 光标渲染失败: %s", e)
@@ -2104,12 +2103,12 @@ class Input(Component):
         btn_y = (self.height - btn_size) // 2
 
         if self._clear_btn_hovered:
-            # ✅ DesignTokens.colors.X 已是 Color 实例，用 with_alpha 生成悬停色
-            hover_color = DesignTokens.colors.text_secondary.with_alpha(40)
+            # ✅ theme_manager.current_theme.X 已是 Color 实例，用 with_alpha 生成悬停色
+            hover_color = theme_manager.current_theme.text_tertiary.with_alpha(40)
             hover_rect = Rect(btn_x - 2, btn_y - 2, btn_size + 4, btn_size + 4)
             context.draw_rectangle(hover_rect, fill_color=hover_color, radius=btn_size // 2 + 2)
 
-        icon_color = DesignTokens.colors.text_secondary
+        icon_color = theme_manager.current_theme.text_tertiary
         cx = btn_x + btn_size // 2
         cy = btn_y + btn_size // 2
         half = btn_size // 2 - 2
@@ -2126,13 +2125,13 @@ class Input(Component):
         btn_y = (self.height - btn_size) // 2
 
         if self._toggle_btn_hovered:
-            # ✅ DesignTokens.colors.X 已是 Color 实例，用 with_alpha 生成悬停色
-            hover_color = DesignTokens.colors.text_secondary.with_alpha(40)
+            # ✅ theme_manager.current_theme.X 已是 Color 实例，用 with_alpha 生成悬停色
+            hover_color = theme_manager.current_theme.text_tertiary.with_alpha(40)
             hover_rect = Rect(btn_x - 2, btn_y - 2, btn_size + 4, btn_size + 4)
             context.draw_rectangle(hover_rect, fill_color=hover_color, radius=btn_size // 2 + 2)
 
         icon_color = (
-            DesignTokens.colors.primary if self._show_password else DesignTokens.colors.text_secondary
+            theme_manager.current_theme.primary if self._show_password else theme_manager.current_theme.text_tertiary
         )
         cx = btn_x + btn_size // 2
         cy = btn_y + btn_size // 2
@@ -2171,7 +2170,7 @@ class Input(Component):
         sz = self.RESIZE_HANDLE_SIZE
         rx = self.width - sz
         ry = self.height - sz
-        handle_color = ColorTokens.RESIZE_HANDLE_HOVERED if self._resize_handle_hovered else ColorTokens.RESIZE_HANDLE
+        handle_color = Color.from_rgba(60, 60, 60, 220) if self._resize_handle_hovered else Color.from_rgba(100, 100, 100, 180)
         margin = 2
         sz -= margin * 2
         x0 = rx + margin

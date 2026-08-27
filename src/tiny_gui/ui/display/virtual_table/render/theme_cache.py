@@ -62,9 +62,9 @@ class ThemeCacheMixin:
     def _get_body_font(self) -> Font:
         """获取正文字体（缓存实例，主题变更时通过 _invalidate_theme_cache 刷新）"""
         if self._body_font_cache is None:
-            from .....theme import DesignTokens
+            from .....theme import theme_manager
 
-            self._body_font_cache = Font(size=DesignTokens.typography.FONT_SIZE_BASE)
+            self._body_font_cache = Font(size=theme_manager.current_theme.font_size_base)
         return self._body_font_cache
 
     # ===== 精确文本测量 =====

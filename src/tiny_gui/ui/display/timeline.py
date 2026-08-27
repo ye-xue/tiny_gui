@@ -7,7 +7,7 @@ from typing import List, Optional, Tuple, Union
 
 from ...core import Font, Rect
 from ...platform.rendering import IGraphicsContext
-from ...theme import DesignTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ..enums import ComponentType
 
@@ -61,12 +61,12 @@ class Timeline(Component):
     """
 
     _TYPE_COLOR_MAP = {
-        ComponentType.PRIMARY: DesignTokens.colors.primary,
-        ComponentType.SUCCESS: DesignTokens.colors.success,
-        ComponentType.WARNING: DesignTokens.colors.warning,
-        ComponentType.DANGER: DesignTokens.colors.danger,
-        ComponentType.INFO: DesignTokens.colors.info,
-        ComponentType.DEFAULT: DesignTokens.colors.text_secondary,
+        ComponentType.PRIMARY: theme_manager.current_theme.primary,
+        ComponentType.SUCCESS: theme_manager.current_theme.success,
+        ComponentType.WARNING: theme_manager.current_theme.warning,
+        ComponentType.DANGER: theme_manager.current_theme.error,
+        ComponentType.INFO: theme_manager.current_theme.info,
+        ComponentType.DEFAULT: theme_manager.current_theme.text_tertiary,
     }
 
     def __init__(self, items: Optional[List[TimelineItem]] = None, show_timestamp: bool = True, **kwargs):
@@ -99,11 +99,11 @@ class Timeline(Component):
         self.request_layout()
 
     def _get_item_height(self, item: TimelineItem) -> float:
-        h = DesignTokens.typography.FONT_SIZE_BASE + 8
+        h = theme_manager.current_theme.font_size_base + 8
         if item.content:
-            h += DesignTokens.typography.FONT_SIZE_SM + 4
+            h += theme_manager.current_theme.font_size_sm + 4
         if self._show_timestamp and item.timestamp:
-            h += DesignTokens.typography.FONT_SIZE_XS + 4
+            h += theme_manager.current_theme.font_size_xs + 4
         return max(h, 50)
 
     def get_preferred_size(self) -> Tuple[float, float]:
@@ -127,20 +127,20 @@ class Timeline(Component):
         line_x = left_margin
         y = 0
 
-        font_title = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=600)
-        font_content = Font(size=DesignTokens.typography.FONT_SIZE_SM, weight=400)
-        font_time = Font(size=DesignTokens.typography.FONT_SIZE_XS, weight=400)
+        font_title = Font(size=theme_manager.current_theme.font_size_base, weight=600)
+        font_content = Font(size=theme_manager.current_theme.font_size_sm, weight=400)
+        font_time = Font(size=theme_manager.current_theme.font_size_xs, weight=400)
 
-        # ✅ DesignTokens.colors.X 现在直接返回 Color 实例，无需 to_rgb/from_tuple 往返
-        border_color = DesignTokens.colors.border_lighter
-        title_color = DesignTokens.colors.text_primary
-        content_color = DesignTokens.colors.text_regular
-        time_color = DesignTokens.colors.text_secondary
+        # ✅ theme_manager.current_theme.X 现在直接返回 Color 实例，无需 to_rgb/from_tuple 往返
+        border_color = theme_manager.current_theme.border_secondary
+        title_color = theme_manager.current_theme.text
+        content_color = theme_manager.current_theme.text_secondary
+        time_color = theme_manager.current_theme.text_tertiary
 
         for i, item in enumerate(self._items):
             item_type = self.convert_enum(item.type, ComponentType)
             # _TYPE_COLOR_MAP 的值已经是 Color 实例
-            dot_color = self._TYPE_COLOR_MAP.get(item_type, DesignTokens.colors.primary)
+            dot_color = self._TYPE_COLOR_MAP.get(item_type, theme_manager.current_theme.primary)
 
             dot_rect = Rect(line_x - dot_r, y + 2, dot_r * 2, dot_r * 2)
             context.draw_ellipse(dot_rect, fill_color=dot_color)
@@ -152,19 +152,19 @@ class Timeline(Component):
             content_x = line_x + dot_r + 12
             content_w = self.width - left_margin - dot_r - 12
 
-            title_rect = Rect(content_x, y, content_w, DesignTokens.typography.FONT_SIZE_BASE)
+            title_rect = Rect(content_x, y, content_w, theme_manager.current_theme.font_size_base)
             context.draw_text(item.title, title_rect, font_title, title_color)
-            y += DesignTokens.typography.FONT_SIZE_BASE + 4
+            y += theme_manager.current_theme.font_size_base + 4
 
             if item.content:
-                content_rect = Rect(content_x, y, content_w, DesignTokens.typography.FONT_SIZE_SM)
+                content_rect = Rect(content_x, y, content_w, theme_manager.current_theme.font_size_sm)
                 context.draw_text(item.content, content_rect, font_content, content_color)
-                y += DesignTokens.typography.FONT_SIZE_SM + 4
+                y += theme_manager.current_theme.font_size_sm + 4
 
             if self._show_timestamp and item.timestamp:
-                time_rect = Rect(content_x, y, content_w, DesignTokens.typography.FONT_SIZE_XS)
+                time_rect = Rect(content_x, y, content_w, theme_manager.current_theme.font_size_xs)
                 context.draw_text(item.timestamp, time_rect, font_time, time_color)
-                y += DesignTokens.typography.FONT_SIZE_XS + 4
+                y += theme_manager.current_theme.font_size_xs + 4
 
             y += 8
 

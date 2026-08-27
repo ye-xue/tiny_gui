@@ -1,39 +1,32 @@
 """
 主题系统
-管理UI样式和主题配置
 
-架构说明：
-- tokens.py: 设计令牌系统（Design Tokens）
-  - DesignTokens: 统一的设计令牌访问接口
-  - ColorAccessor: 颜色访问器（支持主题切换）
-  - TypographyAccessor, SpacingAccessor等: 静态令牌访问器
+基于 Ant Design 5.x 设计，Theme 持有所有属性（扁平），
+从 SeedTokens 自动生成。DesignTokens 完全移除。
 
-- manager.py: 主题管理器
-  - Theme: 主题类
-  - ThemeManager: 主题管理器
-  - 支持浅色/深色/自定义主题
+架构：
+    SeedTokens (dataclass，用户配置入口)
+        │
+        ▼  generate_palette() + generate_neutral_palette()
+        │
+    Theme (扁平属性，~80+ token，从 seeds 自动生成)
+        │
+        ▼  theme_manager.current_theme
+        │
+    Components (直接读 theme.xxx)
 """
 
-from .manager import (
-    Theme,
-    ThemeManager,
-    get_current_theme,
-    get_theme_manager,
-    set_theme,
-    theme_manager,
-    toggle_dark_mode,
-)
-from .tokens import DesignTokens
+from .manager import ThemeManager, theme_manager
+from .palette import alpha, generate_neutral_palette, generate_palette, mix
+from .theme import SeedTokens, Theme
 
 __all__ = [
-    # 设计令牌（统一访问接口）
-    "DesignTokens",
-    # 主题管理
     "Theme",
+    "SeedTokens",
     "ThemeManager",
     "theme_manager",
-    "get_theme_manager",
-    "get_current_theme",
-    "set_theme",
-    "toggle_dark_mode",
+    "generate_palette",
+    "generate_neutral_palette",
+    "alpha",
+    "mix",
 ]

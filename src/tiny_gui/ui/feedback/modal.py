@@ -10,7 +10,7 @@ from ...core import Color, Rect
 from ...core.animation import AnimationController, CurvedAnimation, EaseOutCurve, Tween
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
-from ...theme.tokens import ColorTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ._overlay_base import _OverlayComponentBase
 
@@ -49,7 +49,7 @@ class Modal(_OverlayComponentBase):
         self,
         child: Optional[Component] = None,
         close_on_click: bool = False,
-        mask_color: Color = ColorTokens.BLACK,
+        mask_color: Color = theme_manager.current_theme.black,
         mask_opacity: Optional[float] = None,
         on_close: Optional[Callable] = None,
         on_open: Optional[Callable] = None,
@@ -186,7 +186,7 @@ class Modal(_OverlayComponentBase):
 
     @mask_color.setter
     def mask_color(self, value: Optional[Color]):
-        self._mask_color = value if value is not None else Color.from_hex(ColorTokens.BLACK)
+        self._mask_color = value if value is not None else theme_manager.current_theme.black
         self.request_repaint()
 
     def _handle_mouse_down(self, event):

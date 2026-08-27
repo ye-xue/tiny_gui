@@ -9,7 +9,7 @@ from ...core import Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
-from ...theme import DesignTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ..enums import ScrollbarMode
 from .icons import Down, Right
@@ -220,13 +220,13 @@ class Tree(Component):
 
     def render(self, context: IGraphicsContext):
         visible = self._flatten_visible_nodes()
-        font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=400)
+        font = Font(size=theme_manager.current_theme.font_size_base, weight=400)
 
-        # ✅ DesignTokens.colors.X 现在直接返回 Color 实例，无需 to_rgb/from_tuple 往返
-        primary_color = DesignTokens.colors.primary
-        text_color = DesignTokens.colors.text_primary
-        text_secondary_color = DesignTokens.colors.text_disabled
-        hover_bg_color = DesignTokens.colors.bg_page
+        # ✅ theme_manager.current_theme.X 现在直接返回 Color 实例，无需 to_rgb/from_tuple 往返
+        primary_color = theme_manager.current_theme.primary
+        text_color = theme_manager.current_theme.text
+        text_secondary_color = theme_manager.current_theme.text_disabled
+        hover_bg_color = theme_manager.current_theme.bg_layout
         # 选中态：primary + alpha=20
         selected_bg_color = primary_color.with_alpha(20)
 
@@ -256,9 +256,9 @@ class Tree(Component):
                 arrow_x = depth * self._indent + 4
                 arrow_y = i * self._row_height - self.scroll_offset + (self._row_height - arrow_s) / 2
                 if node.expanded:
-                    icon = Down(size=arrow_s, color=DesignTokens.colors.text_secondary)
+                    icon = Down(size=arrow_s, color=theme_manager.current_theme.text_tertiary)
                 else:
-                    icon = Right(size=arrow_s, color=DesignTokens.colors.text_secondary)
+                    icon = Right(size=arrow_s, color=theme_manager.current_theme.text_tertiary)
                 icon.parent = self
                 icon.layout(BoxConstraints.tight(arrow_s, arrow_s))
                 icon.set_bounds_internal(arrow_x, arrow_y, arrow_s, arrow_s)

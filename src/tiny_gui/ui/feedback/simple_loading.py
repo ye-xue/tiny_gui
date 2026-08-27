@@ -8,7 +8,7 @@ from typing import Optional, Tuple
 from ...core import Color, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
-from ...theme import DesignTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ._loading_base import _LoadingHitTestMixin
 
@@ -38,7 +38,7 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
 
     def __init__(
         self,
-        color: Color = DesignTokens.colors.primary,
+        color: Color = theme_manager.current_theme.primary,
         size: Optional[int] = None,
         child: Optional[Component] = None,
         loading: bool = False,
@@ -196,7 +196,7 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
 
         if self._loading and self._child:
             overlay_rect = Rect(0, 0, self.width, self.height)
-            overlay_color = DesignTokens.colors.white.with_alpha(int(255 * self._overlay_opacity))
+            overlay_color = theme_manager.current_theme.white.with_alpha(int(255 * self._overlay_opacity))
             context.draw_rectangle(overlay_rect, overlay_color)
 
             display_size = self._size * self._scale
@@ -241,7 +241,7 @@ class DotLoading(_LoadingHitTestMixin, Component):
 
     def __init__(
         self,
-        color: Color = DesignTokens.colors.primary,
+        color: Color = theme_manager.current_theme.primary,
         dot_count: int = 3,
         size: Optional[int] = None,
         child: Optional[Component] = None,
@@ -431,7 +431,7 @@ class DotLoading(_LoadingHitTestMixin, Component):
 
         if self._loading and self._child:
             overlay_rect = Rect(0, 0, self.width, self.height)
-            overlay_color = DesignTokens.colors.white.with_alpha(int(255 * self._overlay_opacity))
+            overlay_color = theme_manager.current_theme.white.with_alpha(int(255 * self._overlay_opacity))
             context.draw_rectangle(overlay_rect, overlay_color)
 
             area_w = self._size

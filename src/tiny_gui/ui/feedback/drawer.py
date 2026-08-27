@@ -9,7 +9,7 @@ from ...core import Font, Rect
 from ...core.animation import AnimationController, CurvedAnimation, EaseOutCurve, Tween
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
-from ...theme import DesignTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ..enums import DrawerDirection
 from ._overlay_base import _OverlayComponentBase
@@ -288,7 +288,7 @@ class Drawer(_OverlayComponentBase):
         if self._show_mask:
             mask_rect = Rect(0, 0, self.width, self.height)
             context.draw_rectangle(
-                mask_rect, fill_color=DesignTokens.colors.black.with_alpha(int(80 * progress))
+                mask_rect, fill_color=theme_manager.current_theme.black.with_alpha(int(80 * progress))
             )
 
         if self._direction == DrawerDirection.RIGHT:
@@ -315,21 +315,20 @@ class Drawer(_OverlayComponentBase):
         dx += anim_dx
         dy += anim_dy
 
-        # ✅ DesignTokens.colors.X 现在直接返回 Color 实例，无需 to_rgb/from_tuple 往返
         drawer_rect = Rect(dx, dy, dw, dh)
         context.draw_rectangle(
             drawer_rect,
-            fill_color=DesignTokens.colors.bg_white,
+            fill_color=theme_manager.current_theme.bg_container,
             border_color=None,
             radius=0,
         )
 
         if self._title:
-            font = Font(size=DesignTokens.typography.FONT_SIZE_MD, weight=700)
-            title_rect = Rect(dx + 16, dy + 14, dw - 32, DesignTokens.typography.FONT_SIZE_MD)
-            context.draw_text(self._title, title_rect, font, DesignTokens.colors.text_primary)
+            font = Font(size=theme_manager.current_theme.font_size_lg, weight=700)
+            title_rect = Rect(dx + 16, dy + 14, dw - 32, theme_manager.current_theme.font_size_lg)
+            context.draw_text(self._title, title_rect, font, theme_manager.current_theme.text)
 
-            context.draw_line(dx, dy + 44, dx + dw, dy + 44, DesignTokens.colors.border_lighter, 1)
+            context.draw_line(dx, dy + 44, dx + dw, dy + 44, theme_manager.current_theme.border_secondary, 1)
 
         if self._child:
             if anim_dx != 0 or anim_dy != 0:

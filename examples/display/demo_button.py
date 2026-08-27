@@ -8,7 +8,7 @@ Button 组件完整功能演示
 
 # 添加src目录到路径
 
-from tiny_gui.theme import DesignTokens
+from tiny_gui.theme import theme_manager
 from tiny_gui.ui import Button, Column, ListView, Row, SizedBox, Text, Window
 
 
@@ -63,27 +63,27 @@ def create_demo_window():
             Row(
                 children=[
                     SizedBox(
-                        height=DesignTokens.size.HEIGHT_SMALL,
+                        height=theme_manager.current_theme.height_small,
                         child=Button(
                             text="Small",
                             type="primary",
-                            font_size=DesignTokens.typography.FONT_SIZE_SM,
-                            padding_x=DesignTokens.spacing.SPACING_2,
+                            font_size=theme_manager.current_theme.font_size_sm,
+                            padding_x=8,
                         ),
                     ),
                     SizedBox(width=10),
                     SizedBox(
-                        height=DesignTokens.size.HEIGHT_DEFAULT,
+                        height=theme_manager.current_theme.height_default,
                         child=Button(text="Default", type="primary"),
                     ),
                     SizedBox(width=10),
                     SizedBox(
-                        height=DesignTokens.size.HEIGHT_LARGE,
+                        height=theme_manager.current_theme.height_large,
                         child=Button(
                             text="Large",
                             type="primary",
-                            font_size=DesignTokens.typography.FONT_SIZE_LG,
-                            padding_x=DesignTokens.spacing.SPACING_4,
+                            font_size=theme_manager.current_theme.font_size_lg,
+                            padding_x=16,
                         ),
                     ),
                 ]
@@ -94,90 +94,90 @@ def create_demo_window():
             Row(
                 children=[
                     SizedBox(
-                        height=DesignTokens.size.HEIGHT_SMALL,
+                        height=theme_manager.current_theme.height_small,
                         child=Button(
                             text="S",
                             type="default",
-                            font_size=DesignTokens.typography.FONT_SIZE_SM,
-                            padding_x=DesignTokens.spacing.SPACING_2,
+                            font_size=theme_manager.current_theme.font_size_sm,
+                            padding_x=8,
                         ),
                     ),
                     SizedBox(width=5),
                     SizedBox(
-                        height=DesignTokens.size.HEIGHT_SMALL,
+                        height=theme_manager.current_theme.height_small,
                         child=Button(
                             text="S",
                             type="primary",
-                            font_size=DesignTokens.typography.FONT_SIZE_SM,
-                            padding_x=DesignTokens.spacing.SPACING_2,
+                            font_size=theme_manager.current_theme.font_size_sm,
+                            padding_x=8,
                         ),
                     ),
                     SizedBox(width=5),
                     SizedBox(
-                        height=DesignTokens.size.HEIGHT_SMALL,
+                        height=theme_manager.current_theme.height_small,
                         child=Button(
                             text="S",
                             type="success",
-                            font_size=DesignTokens.typography.FONT_SIZE_SM,
-                            padding_x=DesignTokens.spacing.SPACING_2,
+                            font_size=theme_manager.current_theme.font_size_sm,
+                            padding_x=8,
                         ),
                     ),
                     SizedBox(width=5),
                     SizedBox(
-                        height=DesignTokens.size.HEIGHT_SMALL,
+                        height=theme_manager.current_theme.height_small,
                         child=Button(
                             text="S",
                             type="danger",
-                            font_size=DesignTokens.typography.FONT_SIZE_SM,
-                            padding_x=DesignTokens.spacing.SPACING_2,
+                            font_size=theme_manager.current_theme.font_size_sm,
+                            padding_x=8,
                         ),
                     ),
                     SizedBox(width=15),
-                    SizedBox(height=DesignTokens.size.HEIGHT_DEFAULT, child=Button(text="M", type="default")),
+                    SizedBox(height=theme_manager.current_theme.height_default, child=Button(text="M", type="default")),
                     SizedBox(width=5),
-                    SizedBox(height=DesignTokens.size.HEIGHT_DEFAULT, child=Button(text="M", type="primary")),
+                    SizedBox(height=theme_manager.current_theme.height_default, child=Button(text="M", type="primary")),
                     SizedBox(width=5),
-                    SizedBox(height=DesignTokens.size.HEIGHT_DEFAULT, child=Button(text="M", type="success")),
+                    SizedBox(height=theme_manager.current_theme.height_default, child=Button(text="M", type="success")),
                     SizedBox(width=5),
-                    SizedBox(height=DesignTokens.size.HEIGHT_DEFAULT, child=Button(text="M", type="danger")),
+                    SizedBox(height=theme_manager.current_theme.height_default, child=Button(text="M", type="danger")),
                     SizedBox(width=15),
                     SizedBox(
-                        height=DesignTokens.size.HEIGHT_LARGE,
+                        height=theme_manager.current_theme.height_large,
                         child=Button(
                             text="L",
                             type="default",
-                            font_size=DesignTokens.typography.FONT_SIZE_LG,
-                            padding_x=DesignTokens.spacing.SPACING_4,
+                            font_size=theme_manager.current_theme.font_size_lg,
+                            padding_x=16,
                         ),
                     ),
                     SizedBox(width=5),
                     SizedBox(
-                        height=DesignTokens.size.HEIGHT_LARGE,
+                        height=theme_manager.current_theme.height_large,
                         child=Button(
                             text="L",
                             type="primary",
-                            font_size=DesignTokens.typography.FONT_SIZE_LG,
-                            padding_x=DesignTokens.spacing.SPACING_4,
+                            font_size=theme_manager.current_theme.font_size_lg,
+                            padding_x=16,
                         ),
                     ),
                     SizedBox(width=5),
                     SizedBox(
-                        height=DesignTokens.size.HEIGHT_LARGE,
+                        height=theme_manager.current_theme.height_large,
                         child=Button(
                             text="L",
                             type="success",
-                            font_size=DesignTokens.typography.FONT_SIZE_LG,
-                            padding_x=DesignTokens.spacing.SPACING_4,
+                            font_size=theme_manager.current_theme.font_size_lg,
+                            padding_x=16,
                         ),
                     ),
                     SizedBox(width=5),
                     SizedBox(
-                        height=DesignTokens.size.HEIGHT_LARGE,
+                        height=theme_manager.current_theme.height_large,
                         child=Button(
                             text="L",
                             type="danger",
-                            font_size=DesignTokens.typography.FONT_SIZE_LG,
-                            padding_x=DesignTokens.spacing.SPACING_4,
+                            font_size=theme_manager.current_theme.font_size_lg,
+                            padding_x=16,
                         ),
                     ),
                 ]
@@ -190,8 +190,8 @@ def create_demo_window():
                     Button(
                         text="小字",
                         type="primary",
-                        font_size=DesignTokens.typography.FONT_SIZE_SM,
-                        padding_x=DesignTokens.spacing.SPACING_2,
+                        font_size=theme_manager.current_theme.font_size_sm,
+                        padding_x=8,
                     ),
                     SizedBox(width=10),
                     Button(text="默认字", type="primary"),
@@ -199,8 +199,8 @@ def create_demo_window():
                     Button(
                         text="大字",
                         type="primary",
-                        font_size=DesignTokens.typography.FONT_SIZE_LG,
-                        padding_x=DesignTokens.spacing.SPACING_4,
+                        font_size=theme_manager.current_theme.font_size_lg,
+                        padding_x=16,
                     ),
                 ]
             ),
@@ -297,24 +297,24 @@ def create_demo_window():
                     Button(text="文本+圆形", type="primary", only_text=True, round=True),
                     SizedBox(width=10),
                     SizedBox(
-                        height=DesignTokens.size.HEIGHT_SMALL,
+                        height=theme_manager.current_theme.height_small,
                         child=Button(
                             text="小尺寸+朴素",
                             type="success",
                             plain=True,
-                            font_size=DesignTokens.typography.FONT_SIZE_SM,
-                            padding_x=DesignTokens.spacing.SPACING_2,
+                            font_size=theme_manager.current_theme.font_size_sm,
+                            padding_x=8,
                         ),
                     ),
                     SizedBox(width=10),
                     SizedBox(
-                        height=DesignTokens.size.HEIGHT_LARGE,
+                        height=theme_manager.current_theme.height_large,
                         child=Button(
                             text="大尺寸+圆形",
                             type="danger",
                             round=True,
-                            font_size=DesignTokens.typography.FONT_SIZE_LG,
-                            padding_x=DesignTokens.spacing.SPACING_4,
+                            font_size=theme_manager.current_theme.font_size_lg,
+                            padding_x=16,
                         ),
                     ),
                 ]

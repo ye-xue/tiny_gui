@@ -7,7 +7,7 @@ from typing import Optional, Tuple
 
 from ...core import Color, Font, Rect
 from ...platform.rendering import IGraphicsContext
-from ...theme import DesignTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 
 
@@ -28,7 +28,7 @@ class Badge(Component):
         Badge(value=100, max=99, child=Text(text="邮件"))
     """
 
-    DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_SM
+    DEFAULT_FONT_SIZE = theme_manager.current_theme.font_size_sm
 
     @property
     def value(self) -> int:
@@ -73,7 +73,7 @@ class Badge(Component):
         dot: bool = False,
         hidden: bool = False,
         child: Optional[Component] = None,
-        color: Color = DesignTokens.colors.danger,
+        color: Color = theme_manager.current_theme.error,
         font_size: int = DEFAULT_FONT_SIZE,
         **kwargs,
     ):
@@ -121,7 +121,7 @@ class Badge(Component):
 
     @property
     def effective_color(self) -> Color:
-        return self._color if self._color is not None else DesignTokens.colors.danger
+        return self._color if self._color is not None else theme_manager.current_theme.error
 
     def _get_display_text(self) -> str:
         if self._dot:
@@ -195,7 +195,7 @@ class Badge(Component):
                 border_color=None,
             )
 
-            text_color = DesignTokens.colors.white
+            text_color = theme_manager.current_theme.white
             text_rect = Rect(cx + (badge_w - tw) / 2, cy + (badge_h - th) / 2, tw, th)
             context.draw_text(text, text_rect, font, text_color)
 

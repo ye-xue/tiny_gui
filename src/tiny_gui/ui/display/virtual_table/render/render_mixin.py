@@ -5,7 +5,7 @@ from typing import Dict, List, Optional, Tuple, Union
 from .....core import Color, Font, Rect
 from .....core.logger import logger
 from .....platform.rendering import IGraphicsContext
-from .....theme import DesignTokens
+from .....theme import theme_manager
 from ....core import BoxConstraints
 from ....enums import (
     TableCellType,
@@ -293,7 +293,7 @@ class VirtualTableRenderMixin:
         return width
 
     # ===== P0 性能优化：主题色缓存 + 精确文本测量 =====
-    # 主题色访问已切到 DesignTokens.colors.X（直接返回缓存 Color 实例），
+    # 主题色访问已切到 theme_manager.current_theme.X（直接返回缓存 Color 实例），
     # 仅用户配置中提供的字符串/元组颜色仍走 _theme_color / Color.from_hex。
     # 以下方法实现已抽到 render/theme_cache.py 的 ThemeCacheMixin 中：
     #   _theme_color / _theme_rgb / _theme_color_alpha
@@ -801,8 +801,8 @@ class VirtualTableRenderMixin:
         menu_height = self._MENU_ITEM_HEIGHT * len(items)
 
         # 菜单背景
-        bg_color = DesignTokens.colors.bg_white
-        border_color = DesignTokens.colors.border_lighter
+        bg_color = theme_manager.current_theme.bg_container
+        border_color = theme_manager.current_theme.border_secondary
         context.draw_rectangle(
             Rect(menu_x, menu_y, menu_width, menu_height),
             fill_color=bg_color,
@@ -813,13 +813,13 @@ class VirtualTableRenderMixin:
 
         # 菜单项
         font = Font(size=12)
-        text_color = DesignTokens.colors.text_regular
+        text_color = theme_manager.current_theme.text_secondary
         hovered = self._context_menu.get("hovered_idx", -1)
         for i, (label, _action) in enumerate(items):
             item_y = menu_y + i * self._MENU_ITEM_HEIGHT
             # 悬停高亮
             if i == hovered:
-                hover_color = DesignTokens.colors.primary.with_alpha(20)
+                hover_color = theme_manager.current_theme.primary.with_alpha(20)
                 context.draw_rectangle(
                     Rect(menu_x, item_y, menu_width, self._MENU_ITEM_HEIGHT),
                     fill_color=hover_color,
@@ -1077,9 +1077,9 @@ class VirtualTableRenderMixin:
         )
         self._render_summary_background(context, summary_y)
 
-        font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=700)
-        text_color = DesignTokens.colors.text_primary
-        border_color = DesignTokens.colors.border_lighter
+        font = Font(size=theme_manager.current_theme.font_size_base, weight=700)
+        text_color = theme_manager.current_theme.text
+        border_color = theme_manager.current_theme.border_secondary
         cells_config = self._summary_config.get("cells", {})
         auto_sum = self._summary_config.get("auto_sum", False)
 
@@ -1112,10 +1112,10 @@ class VirtualTableRenderMixin:
     def _render_summary_background(self, context: IGraphicsContext, summary_y: float):
         """绘制汇总行背景和顶部边框"""
         summary_rect = Rect(0, summary_y, self.width, self._summary_height)
-        bg_color = DesignTokens.colors.bg_page
+        bg_color = theme_manager.current_theme.bg_layout
         context.draw_rectangle(summary_rect, fill_color=bg_color)
 
-        border_color = DesignTokens.colors.border_lighter
+        border_color = theme_manager.current_theme.border_secondary
         context.draw_line(0, summary_y, self.width, summary_y, border_color, 1)
 
     def _get_summary_cell_text(self, col: TableColumn, cell_config: Dict, auto_sum: bool) -> str:
@@ -1159,9 +1159,9 @@ class VirtualTableRenderMixin:
         text_x = cx + padding + text_offset
         cell_rect = Rect(
             text_x,
-            summary_y + (self._summary_height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+            summary_y + (self._summary_height - theme_manager.current_theme.font_size_base) / 2,
             max(1, content_w),
-            DesignTokens.typography.FONT_SIZE_BASE,
+            theme_manager.current_theme.font_size_base,
         )
 
         actual_text_color = text_color
@@ -1191,7 +1191,7 @@ class VirtualTableRenderMixin:
         row_y = self._header_height + self._get_row_y_position(row_idx) - self.scroll_offset
         row_h = self._get_row_height_at(row_idx)
 
-        primary_color = DesignTokens.colors.primary
+        primary_color = theme_manager.current_theme.primary
         focus_color = primary_color.with_alpha(180)
         context.draw_rectangle(
             Rect(cx, row_y, col_widths[col_idx], row_h),
@@ -1255,7 +1255,7 @@ class VirtualTableRenderMixin:
         context.restore_clip()
 
         # 冻结列右侧分割线
-        border_color = DesignTokens.colors.border_lighter
+        border_color = theme_manager.current_theme.border_secondary
         context.draw_line(frozen_width, 0, frozen_width, self.height, border_color, 2)
 
     def _calc_header_levels(self, groups: List[Dict]) -> int:
@@ -1285,16 +1285,16 @@ class VirtualTableRenderMixin:
         - 上层：分组标题
         - 下层：各列标题
         """
-        header_bg_color = DesignTokens.colors.bg_page
+        header_bg_color = theme_manager.current_theme.bg_layout
         # 表头背景宽度需覆盖所有列（水平滚动时背景应填充所有列区域）
         total_cols_width = sum(col_widths)
         header_bg_width = max(self.width, total_cols_width)
         header_rect = Rect(offset_x, 0, header_bg_width, self._header_height)
         context.draw_rectangle(header_rect, fill_color=header_bg_color)
 
-        font = Font(size=DesignTokens.typography.FONT_SIZE_BASE, weight=700)
-        text_color = DesignTokens.colors.text_primary
-        border_color = DesignTokens.colors.border_lighter
+        font = Font(size=theme_manager.current_theme.font_size_base, weight=700)
+        text_color = theme_manager.current_theme.text
+        border_color = theme_manager.current_theme.border_secondary
 
         if end_col is None:
             end_col = len(self._columns)
@@ -1330,9 +1330,9 @@ class VirtualTableRenderMixin:
                 # 绘制分组标题（居中）
                 cell_rect = Rect(
                     cx + 12,
-                    group_row_y + (level_height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+                    group_row_y + (level_height - theme_manager.current_theme.font_size_base) / 2,
                     span_width - 24,
-                    DesignTokens.typography.FONT_SIZE_BASE,
+                    theme_manager.current_theme.font_size_base,
                 )
                 context.draw_text(title, cell_rect, font, text_color)
                 # 分组底部边框
@@ -1450,12 +1450,12 @@ class VirtualTableRenderMixin:
         """渲染单个列标题"""
         # 拖拽中的列高亮提示
         if self._dragging_col_idx == col_idx:
-            hl_color = DesignTokens.colors.primary.with_alpha(18)
+            hl_color = theme_manager.current_theme.primary.with_alpha(18)
             context.draw_rectangle(Rect(cx, header_y, col_width, row_height), fill_color=hl_color)
             context.draw_rectangle(
                 Rect(cx, header_y, col_width, row_height),
                 fill_color=None,
-                border_color=DesignTokens.colors.primary,
+                border_color=theme_manager.current_theme.primary,
                 border_width=1,
                 radius=2,
             )
@@ -1467,9 +1467,9 @@ class VirtualTableRenderMixin:
         title_text = self._get_title_text(col, col_width)
         cell_rect = Rect(
             cx + 12,
-            header_y + (row_height - DesignTokens.typography.FONT_SIZE_BASE) / 2,
+            header_y + (row_height - theme_manager.current_theme.font_size_base) / 2,
             col_width - self._ELLIPSIS_PADDING,
-            DesignTokens.typography.FONT_SIZE_BASE,
+            theme_manager.current_theme.font_size_base,
         )
         context.draw_text(title_text, cell_rect, font, text_color)
 
@@ -1502,8 +1502,8 @@ class VirtualTableRenderMixin:
         # 三角形颜色
         is_sorted = sort_info is not None
         order = sort_info[1] if is_sorted else ""
-        primary = DesignTokens.colors.primary
-        disabled = DesignTokens.colors.text_disabled
+        primary = theme_manager.current_theme.primary
+        disabled = theme_manager.current_theme.text_disabled
         up_color = primary if is_sorted and order == "asc" else disabled
         down_color = primary if is_sorted and order == "desc" else disabled
 
@@ -1549,7 +1549,7 @@ class VirtualTableRenderMixin:
     ):
         """渲染数据行（P0 优化：缓存 Font/Color，避免每帧重复创建）"""
         font = self._get_body_font()
-        text_color = DesignTokens.colors.text_regular
+        text_color = theme_manager.current_theme.text_secondary
 
         start_row, end_row = self._get_visible_row_range()
         total = self._get_total_row_count()
@@ -1562,7 +1562,7 @@ class VirtualTableRenderMixin:
         row_bg_width = max(self.width, total_content_w)
 
         # 预解析选中高亮色（循环外计算）
-        sel_color_alpha30 = DesignTokens.colors.primary.with_alpha(30)
+        sel_color_alpha30 = theme_manager.current_theme.primary.with_alpha(30)
 
         for row_idx in range(start_row, end_row + 1):
             if row_idx >= total:
@@ -1614,13 +1614,13 @@ class VirtualTableRenderMixin:
         key = self._get_row_key(data_idx)
 
         if row_idx == self._hovered_row:
-            hover_color = DesignTokens.colors.primary.with_alpha(15)
+            hover_color = theme_manager.current_theme.primary.with_alpha(15)
             context.draw_rectangle(row_rect, fill_color=hover_color)
         elif self._select_mode in (TableSelectMode.ROW, TableSelectMode.MULTI_ROW) and key in self._selected_keys:
-            sel_color = DesignTokens.colors.primary.with_alpha(20)
+            sel_color = theme_manager.current_theme.primary.with_alpha(20)
             context.draw_rectangle(row_rect, fill_color=sel_color)
         elif self._stripe and row_idx % 2 == 1:
-            stripe_color = DesignTokens.colors.bg_page
+            stripe_color = theme_manager.current_theme.bg_layout
             context.draw_rectangle(row_rect, fill_color=stripe_color)
 
     def _render_empty_tip(self, context: IGraphicsContext):
@@ -1642,7 +1642,7 @@ class VirtualTableRenderMixin:
         center_x = self.width / 2
         center_y = self.height / 2
 
-        text_color = DesignTokens.colors.text_secondary
+        text_color = theme_manager.current_theme.text_tertiary
 
         # 渲染图标和文本（整体垂直居中）
         if icon:
@@ -1650,17 +1650,17 @@ class VirtualTableRenderMixin:
             icon_font = Font(size=24)
             icon_rect = Rect(center_x - 12, center_y - 25, 24, 24)
             context.draw_text(icon, icon_rect, icon_font, text_color)
-            text_font = Font(size=DesignTokens.typography.FONT_SIZE_BASE)
+            text_font = Font(size=theme_manager.current_theme.font_size_base)
             text_rect = Rect(center_x - 100, center_y + 5, 200, 20)
             context.draw_text(text, text_rect, text_font, text_color)
         else:
-            text_font = Font(size=DesignTokens.typography.FONT_SIZE_BASE)
+            text_font = Font(size=theme_manager.current_theme.font_size_base)
             text_rect = Rect(center_x - 100, center_y - 10, 200, 20)
             context.draw_text(text, text_rect, text_font, text_color)
 
     def _render_borders(self, context: IGraphicsContext, col_widths: List[float]):
         """渲染边框"""
-        border_color = DesignTokens.colors.border_lighter
+        border_color = theme_manager.current_theme.border_secondary
 
         # 外边框
         context.draw_rectangle(

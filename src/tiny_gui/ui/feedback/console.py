@@ -16,7 +16,7 @@ from typing import Any, List, Optional, Tuple, Union
 from ...core import Color, Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
-from ...theme import DesignTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ..enums import ComponentType, ScrollbarMode, ScrollDirection
 
@@ -26,12 +26,12 @@ class ConsoleLine:
 
     # type → 主题色映射（type 派生时的回退源），值已为 Color 实例
     _TYPE_COLOR_MAP = {
-        ComponentType.DEFAULT: DesignTokens.colors.text_regular,
-        ComponentType.PRIMARY: DesignTokens.colors.primary,
-        ComponentType.SUCCESS: DesignTokens.colors.success,
-        ComponentType.WARNING: DesignTokens.colors.warning,
-        ComponentType.DANGER: DesignTokens.colors.danger,
-        ComponentType.INFO: DesignTokens.colors.info,
+        ComponentType.DEFAULT: theme_manager.current_theme.text_secondary,
+        ComponentType.PRIMARY: theme_manager.current_theme.primary,
+        ComponentType.SUCCESS: theme_manager.current_theme.success,
+        ComponentType.WARNING: theme_manager.current_theme.warning,
+        ComponentType.DANGER: theme_manager.current_theme.error,
+        ComponentType.INFO: theme_manager.current_theme.info,
     }
 
     def __init__(
@@ -40,7 +40,7 @@ class ConsoleLine:
         type: Optional[ComponentType] = None,
         color: Optional[Color] = None,
         bold: bool = False,
-        font_size: int = DesignTokens.typography.FONT_SIZE_SM,
+        font_size: int = theme_manager.current_theme.font_size_sm,
     ):
         self.text = text
         self.type = type
@@ -59,8 +59,8 @@ class ConsoleLine:
         if self.color is not None:
             return self.color
         if self.type is not None:
-            return self._TYPE_COLOR_MAP.get(self.type, DesignTokens.colors.text_regular)
-        return DesignTokens.colors.text_regular
+            return self._TYPE_COLOR_MAP.get(self.type, theme_manager.current_theme.text_secondary)
+        return theme_manager.current_theme.text_secondary
 
     # 向后兼容：保留 effective_color_hex 名称（部分测试/外部代码可能引用）
     @property
@@ -111,21 +111,21 @@ class Console(Component):
     """
 
     _SIZE_CONFIG = {
-        ComponentType.DEFAULT: DesignTokens.colors.text_regular,
-        ComponentType.PRIMARY: DesignTokens.colors.primary,
-        ComponentType.SUCCESS: DesignTokens.colors.success,
-        ComponentType.WARNING: DesignTokens.colors.warning,
-        ComponentType.DANGER: DesignTokens.colors.danger,
-        ComponentType.INFO: DesignTokens.colors.info,
+        ComponentType.DEFAULT: theme_manager.current_theme.text_secondary,
+        ComponentType.PRIMARY: theme_manager.current_theme.primary,
+        ComponentType.SUCCESS: theme_manager.current_theme.success,
+        ComponentType.WARNING: theme_manager.current_theme.warning,
+        ComponentType.DANGER: theme_manager.current_theme.error,
+        ComponentType.INFO: theme_manager.current_theme.info,
     }
 
     def __init__(
         self,
         max_lines: Optional[int] = None,
-        font_size: int = DesignTokens.typography.FONT_SIZE_SM,
+        font_size: int = theme_manager.current_theme.font_size_sm,
         selectable: bool = True,
         scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
-        bg_color: Color = DesignTokens.colors.bg_overlay,
+        bg_color: Color = theme_manager.current_theme.bg_elevated,
         border_radius: float = 0.0,
         key=None,
     ):
@@ -778,7 +778,7 @@ class Console(Component):
         if start >= len(flat_text) or end <= 0:
             return
 
-        sel_color = DesignTokens.colors.selection_bg.with_alpha(DesignTokens.colors.selection_bg_alpha)
+        sel_color = theme_manager.current_theme.primary.with_alpha(80)
 
         for wl in self._layout_lines:
             text = wl.segment_text

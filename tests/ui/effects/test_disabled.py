@@ -175,7 +175,7 @@ class TestDisabledOverlay:
 
     def test_mask_uses_bg_disabled_token(self):
         """遮罩颜色使用 bg_disabled 令牌"""
-        from tiny_gui.theme import DesignTokens
+        from tiny_gui.theme import theme_manager
 
-        bg_disabled = DesignTokens.colors.bg_disabled
+        bg_disabled = theme_manager.current_theme.fill_quaternary
         assert bg_disabled is not None

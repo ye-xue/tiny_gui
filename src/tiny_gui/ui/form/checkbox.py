@@ -9,7 +9,7 @@ from ...core import Color, Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
-from ...theme import DesignTokens
+from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ..enums import CheckState
 
@@ -32,7 +32,7 @@ class Checkbox(Component):
     """
 
     DEFAULT_BOX_SIZE = 16
-    DEFAULT_FONT_SIZE = DesignTokens.typography.FONT_SIZE_BASE
+    DEFAULT_FONT_SIZE = theme_manager.current_theme.font_size_base
 
     @property
     def checked(self) -> bool:
@@ -80,7 +80,7 @@ class Checkbox(Component):
         indeterminate: bool = False,
         on_change: Optional[Callable[[bool], None]] = None,
         enabled: bool = True,
-        color: Color = DesignTokens.colors.primary,
+        color: Color = theme_manager.current_theme.primary,
         box_size: int = DEFAULT_BOX_SIZE,
         font_size: int = DEFAULT_FONT_SIZE,
         **kwargs,
@@ -192,7 +192,7 @@ class Checkbox(Component):
             chinese_chars = sum(1 for c in self._label if "\u4e00" <= c <= "\u9fff")
             other_chars = char_count - chinese_chars
             label_width = chinese_chars * self._font_size + other_chars * (self._font_size * 0.6) + 8
-            w += DesignTokens.spacing.SPACING_2 + label_width
+            w += 8 + label_width
 
         return (float(w), float(h))
 
@@ -208,16 +208,14 @@ class Checkbox(Component):
         # 局部坐标：方框原点为 (0, box_y)
         box_rect = Rect(0, box_y, box, box)
 
-        border_radius = (
-            DesignTokens.border_radius.RADIUS_SMALL if hasattr(DesignTokens.border_radius, "RADIUS_SMALL") else 2
-        )
+        border_radius = 2
 
-        # ✅ DesignTokens.colors.X 已是 Color 实例；self._color 已归一化为 Color
-        white = DesignTokens.colors.white
+        # ✅ theme_manager.current_theme.X 已是 Color 实例；self._color 已归一化为 Color
+        white = theme_manager.current_theme.white
         if not self.enabled:
-            bg_color = DesignTokens.colors.bg_disabled
-            border_color = DesignTokens.colors.border_disabled
-            check_color = DesignTokens.colors.text_disabled
+            bg_color = theme_manager.current_theme.fill_quaternary
+            border_color = theme_manager.current_theme.border_disabled
+            check_color = theme_manager.current_theme.text_disabled
         elif self._check_state == CheckState.CHECKED:
             bg_color = self._color
             border_color = self._color
@@ -227,8 +225,8 @@ class Checkbox(Component):
             border_color = self._color
             check_color = white
         else:
-            border_color = self._color if self._hovered else DesignTokens.colors.border_base
-            bg_color = DesignTokens.colors.bg_white
+            border_color = self._color if self._hovered else theme_manager.current_theme.border
+            bg_color = theme_manager.current_theme.bg_container
             check_color = self._color
 
         context.draw_rectangle(
@@ -249,15 +247,15 @@ class Checkbox(Component):
             _, text_height = context.measure_text(self._label, font)
 
             # 局部坐标：label 起始 x = box + spacing，y 居中
-            label_x = box + DesignTokens.spacing.SPACING_2
+            label_x = box + 8
             label_y = (self.height - text_height) / 2
 
             if not self.enabled:
-                text_color = DesignTokens.colors.text_disabled
+                text_color = theme_manager.current_theme.text_disabled
             else:
-                text_color = DesignTokens.colors.text_regular
+                text_color = theme_manager.current_theme.text_secondary
 
-            label_rect = Rect(label_x, label_y, self.width - box - DesignTokens.spacing.SPACING_2, text_height)
+            label_rect = Rect(label_x, label_y, self.width - box - 8, text_height)
             context.draw_text(self._label, label_rect, font, text_color)
 
     def _draw_checkmark(self, context: IGraphicsContext, box_rect: Rect, color: Color):
