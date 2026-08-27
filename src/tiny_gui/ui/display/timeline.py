@@ -60,14 +60,17 @@ class Timeline(Component):
         ])
     """
 
-    _TYPE_COLOR_MAP = {
-        ComponentType.PRIMARY: theme_manager.current_theme.primary,
-        ComponentType.SUCCESS: theme_manager.current_theme.success,
-        ComponentType.WARNING: theme_manager.current_theme.warning,
-        ComponentType.DANGER: theme_manager.current_theme.error,
-        ComponentType.INFO: theme_manager.current_theme.info,
-        ComponentType.DEFAULT: theme_manager.current_theme.text_tertiary,
-    }
+    def _get_type_color(self, item_type: ComponentType):
+        """按类型从当前主题动态解析节点颜色（主题切换安全）。"""
+        color_map = {
+            ComponentType.PRIMARY: theme_manager.current_theme.primary,
+            ComponentType.SUCCESS: theme_manager.current_theme.success,
+            ComponentType.WARNING: theme_manager.current_theme.warning,
+            ComponentType.DANGER: theme_manager.current_theme.error,
+            ComponentType.INFO: theme_manager.current_theme.info,
+            ComponentType.DEFAULT: theme_manager.current_theme.primary,
+        }
+        return color_map.get(item_type, theme_manager.current_theme.primary)
 
     def __init__(self, items: Optional[List[TimelineItem]] = None, show_timestamp: bool = True, **kwargs):
         """
@@ -139,8 +142,8 @@ class Timeline(Component):
 
         for i, item in enumerate(self._items):
             item_type = self.convert_enum(item.type, ComponentType)
-            # _TYPE_COLOR_MAP 的值已经是 Color 实例
-            dot_color = self._TYPE_COLOR_MAP.get(item_type, theme_manager.current_theme.primary)
+            # 动态解析节点颜色（当前主题）
+            dot_color = self._get_type_color(item_type)
 
             dot_rect = Rect(line_x - dot_r, y + 2, dot_r * 2, dot_r * 2)
             context.draw_ellipse(dot_rect, fill_color=dot_color)

@@ -365,7 +365,8 @@ class Transfer(Component):
         panel_list_h = self.height - header_h
 
         # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
-        bg_color = theme_manager.current_theme.bg_layout if not self.enabled else theme_manager.current_theme.bg_container
+        # antd 语义：面板始终 colorBgContainer
+        bg_color = theme_manager.current_theme.bg_container
         border_color = theme_manager.current_theme.border_secondary
         header_bg_color = theme_manager.current_theme.bg_layout
 
@@ -406,9 +407,10 @@ class Transfer(Component):
 
         font_item = Font(size=theme_manager.current_theme.font_size_lg, weight=400)
         primary_color = theme_manager.current_theme.primary
-        text_color = theme_manager.current_theme.text_secondary
-        disabled_color = theme_manager.current_theme.text_tertiary
-        sel_bg_color = primary_color.with_alpha(15)
+        # antd 语义：item 文字 colorText，disabled colorTextDisabled，选中行 colorPrimaryBg
+        text_color = theme_manager.current_theme.text
+        disabled_color = theme_manager.current_theme.text_disabled
+        sel_bg_color = theme_manager.current_theme.primary_bg
 
         for i in range(first_visible, last_visible):
             item = items[i]
@@ -483,12 +485,12 @@ class Transfer(Component):
         thumb_ratio = scroll_offset / max_scroll if max_scroll > 0 else 0
         thumb_y = sb_y + (sb_h - thumb_h) * thumb_ratio
 
-        # ✅ theme_manager.current_theme.X 已是 Color 实例，用 with_alpha 生成半透明色
-        track_color = theme_manager.current_theme.border_secondary.with_alpha(40)
+        # ✅ antd 语义：滚动条 track/thumb 用 fill 系列
+        track_color = theme_manager.current_theme.fill_tertiary
         track_rect = Rect(sb_x + (scrollbar_w - 2) / 2, sb_y, 2, sb_h)
         context.draw_rectangle(track_rect, fill_color=track_color, radius=1)
 
-        thumb_color = theme_manager.current_theme.text_tertiary.with_alpha(120)
+        thumb_color = theme_manager.current_theme.fill
         thumb_rect = Rect(sb_x, thumb_y, scrollbar_w, thumb_h)
         context.draw_rectangle(thumb_rect, fill_color=thumb_color, radius=3)
 
@@ -498,7 +500,8 @@ class Transfer(Component):
 
         # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
         primary_color = theme_manager.current_theme.primary
-        disabled_bg_color = theme_manager.current_theme.bg_layout
+        # antd 语义：禁用按钮 bg = colorBgContainerDisabled 级（fill_quaternary），icon = colorTextDisabled
+        disabled_bg_color = theme_manager.current_theme.fill_quaternary
 
         has_left = len(self._left_checked) > 0 and self.enabled
         has_right = len(self._right_checked) > 0 and self.enabled
@@ -516,10 +519,10 @@ class Transfer(Component):
 
             if active:
                 bg_color = primary_color
-                icon_color = theme_manager.current_theme.bg_container
+                icon_color = theme_manager.current_theme.white
             else:
                 bg_color = disabled_bg_color
-                icon_color = theme_manager.current_theme.text_tertiary
+                icon_color = theme_manager.current_theme.text_disabled
 
             btn_rect = Rect(bx, by, btn_w, btn_h)
             context.draw_rectangle(

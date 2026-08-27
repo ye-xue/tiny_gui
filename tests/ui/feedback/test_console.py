@@ -1,6 +1,7 @@
 """测试 Console 组件"""
 
 from tiny_gui.core import Color
+from tiny_gui.theme import theme_manager
 from tiny_gui.ui import Component
 from tiny_gui.ui.enums import ComponentType
 from tiny_gui.ui.feedback.console import Console, ConsoleLine
@@ -14,7 +15,8 @@ def test_console_line_defaults():
     assert line.type is None
     assert line.color is None
     assert line.bold is False
-    assert line.font_size == 12  # font_size_sm (14-2)
+    # font_size 默认 None，渲染时从主题解析 font_size_sm
+    assert line.font_size is None
 
 
 def test_console_line_custom():
@@ -47,7 +49,7 @@ def test_console_line_effective_color_from_type():
 def test_console_line_effective_font():
     font = ConsoleLine(text="test").effective_font
     assert font is not None
-    assert font.size == 12  # font_size_sm (14-2)
+    assert font.size == theme_manager.current_theme.font_size_sm  # font_size_sm
     assert font.weight == 400
 
 

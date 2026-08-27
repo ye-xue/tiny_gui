@@ -469,13 +469,13 @@ class VirtualTableCellsMixin:
         box_x = cx + (col_width - box_size) / 2
         box_y = row_y + (cell_height - box_size) / 2
 
-        border_color = theme_manager.current_theme.border_secondaryer
+        border_color = theme_manager.current_theme.border_secondary
 
         if checked:
             primary_color = theme_manager.current_theme.primary
             context.draw_rectangle(Rect(box_x, box_y, box_size, box_size), fill_color=primary_color, radius=3)
             # 勾选标记（白色：主色背景上的勾选标记）
-            white_color = theme_manager.current_theme.bg_container
+            white_color = theme_manager.current_theme.white
             s = 3
             mid_x = box_x + box_size / 2
             mid_y = box_y + box_size / 2
@@ -508,7 +508,7 @@ class VirtualTableCellsMixin:
         x = cx + (col_width - size) / 2
         y = row_y + (cell_height - size) / 2
 
-        border_color = theme_manager.current_theme.border_secondaryer
+        border_color = theme_manager.current_theme.border_secondary
 
         # 外圆
         context.draw_rectangle(
@@ -580,7 +580,7 @@ class VirtualTableCellsMixin:
         img_y = row_y + (cell_height - img_size) / 2
 
         bg_color = theme_manager.current_theme.bg_layout
-        border_color = theme_manager.current_theme.border_secondaryer
+        border_color = theme_manager.current_theme.border_secondary
 
         # 绘制占位背景
         context.draw_rectangle(

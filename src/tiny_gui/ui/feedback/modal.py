@@ -49,7 +49,7 @@ class Modal(_OverlayComponentBase):
         self,
         child: Optional[Component] = None,
         close_on_click: bool = False,
-        mask_color: Color = theme_manager.current_theme.black,
+        mask_color: Optional[Color] = None,
         mask_opacity: Optional[float] = None,
         on_close: Optional[Callable] = None,
         on_open: Optional[Callable] = None,
@@ -60,7 +60,7 @@ class Modal(_OverlayComponentBase):
         Args:
             child: 子组件
             close_on_click: 点击遮罩是否关闭
-            mask_color: 遮罩颜色
+            mask_color: 遮罩颜色（None 时使用主题 bg_mask，antd colorBgMask）
             mask_opacity: 遮罩透明度，None 使用默认值 0.5
             on_close: 关闭回调
             on_open: 打开回调
@@ -73,6 +73,8 @@ class Modal(_OverlayComponentBase):
         self._on_close = on_close
         self._on_open = on_open
         self._on_click_mask = on_click_mask
+        # mask_color setter 有相等性守卫，需前置初始化
+        self._mask_color = None
 
         # 淡入淡出动画（单 controller，进度 0→1）
         self._anim_ctrl = AnimationController(duration=0.25)
@@ -181,13 +183,24 @@ class Modal(_OverlayComponentBase):
         self.request_repaint()
 
     @property
-    def mask_color(self) -> Color:
+    def mask_color(self) -> Optional[Color]:
         return self._mask_color
 
     @mask_color.setter
     def mask_color(self, value: Optional[Color]):
-        self._mask_color = value if value is not None else theme_manager.current_theme.black
+        if getattr(self, "_mask_color", None) == value:
+            return
+        self._mask_color = value
         self.request_repaint()
+
+    _mask_color: Optional[Color]
+
+    @property
+    def effective_mask_color(self) -> Color:
+        """最终生效的遮罩颜色（未指定时使用主题 bg_mask）。"""
+        if self._mask_color is not None:
+            return self._mask_color
+        return theme_manager.current_theme.bg_mask
 
     def _handle_mouse_down(self, event):
         if not self._close_on_click:
@@ -237,11 +250,14 @@ class Modal(_OverlayComponentBase):
         if progress <= 0:
             return
 
-        mask_alpha = int(self._mask_opacity * 255 * progress)
+        # ✅ effective_mask_color 已是 Color；未指定时使用 bg_mask 自带 alpha（0.45）
+        mask_color = self.effective_mask_color
+        if self._mask_color is not None:
+            mask_alpha = int(self._mask_opacity * 255 * progress)
+        else:
+            mask_alpha = int(mask_color.a * progress)
         mask_rect = Rect(0, 0, self.width, self.height)
-        # ✅ self._mask_color 已是 Color，用 with_alpha 生成带透明度的新 Color
-        mask_color = self._mask_color.with_alpha(mask_alpha)
-        context.draw_rectangle(mask_rect, fill_color=mask_color)
+        context.draw_rectangle(mask_rect, fill_color=mask_color.with_alpha(mask_alpha))
 
         if self._child and self._child in self._children:
             if progress < 1.0:

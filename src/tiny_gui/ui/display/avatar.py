@@ -29,9 +29,6 @@ class Avatar(Component):
     """
 
     DEFAULT_SIZE = 36
-    DEFAULT_FONT_SIZE = theme_manager.current_theme.font_size_base
-    DEFAULT_COLOR = theme_manager.current_theme.primary
-    DEFAULT_TEXT_COLOR = theme_manager.current_theme.white
 
     @property
     def text(self) -> str:
@@ -119,7 +116,7 @@ class Avatar(Component):
         """最终生效的背景色（用户值优先于默认主色）。"""
         if self._color is not None:
             return self._color
-        return self.DEFAULT_COLOR
+        return theme_manager.current_theme.primary
 
     @property
     def text_color(self) -> Optional[Color]:
@@ -135,7 +132,7 @@ class Avatar(Component):
         """最终生效的文字色（用户值优先于默认白色）。"""
         if self._text_color is not None:
             return self._text_color
-        return self.DEFAULT_TEXT_COLOR
+        return theme_manager.current_theme.white
 
     @property
     def font_size(self) -> Optional[int]:
@@ -151,7 +148,7 @@ class Avatar(Component):
         """最终生效的字体大小（用户值优先于默认值）。"""
         if self._font_size is not None:
             return self._font_size
-        return self.DEFAULT_FONT_SIZE
+        return theme_manager.current_theme.font_size_base
 
     def get_preferred_size(self) -> Tuple[float, float]:
         s = self.effective_avatar_size

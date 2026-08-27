@@ -1,6 +1,7 @@
 """测试 SimpleLoading 和 DotLoading 轻量加载指示器"""
 
 from tiny_gui.core import Color
+from tiny_gui.theme import theme_manager
 from tiny_gui.ui.feedback.simple_loading import DotLoading, SimpleLoading
 
 
@@ -8,7 +9,9 @@ class TestSimpleLoading:
     def test_default(self):
         sl = SimpleLoading()
         assert sl.DEFAULT_SIZE == 16
-        assert sl.color is not None
+        # color 默认 None，effective_color 从主题解析
+        assert sl.color is None
+        assert sl.effective_color == theme_manager.current_theme.primary
         assert sl._opacity == 1.0
         assert sl._animation_phase == 0.0
         assert sl._animation_speed == 1.5

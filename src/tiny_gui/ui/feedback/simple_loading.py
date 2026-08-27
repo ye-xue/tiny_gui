@@ -38,7 +38,7 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
 
     def __init__(
         self,
-        color: Color = theme_manager.current_theme.primary,
+        color: Optional[Color] = None,
         size: Optional[int] = None,
         child: Optional[Component] = None,
         loading: bool = False,
@@ -54,6 +54,8 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
             overlay_opacity: 加载遮罩透明度
         """
         super().__init__(key=key)
+        # color setter 有相等性守卫，需前置初始化
+        self._color = None
         self.color = color
         self._size = size if size is not None else self.DEFAULT_SIZE
 
@@ -76,13 +78,24 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
         self.loading = loading
 
     @property
-    def color(self) -> Color:
+    def color(self) -> Optional[Color]:
         return self._color
 
     @color.setter
-    def color(self, value: Color):
+    def color(self, value: Optional[Color]):
+        if getattr(self, "_color", None) == value:
+            return
         self._color = value
         self.request_repaint()
+
+    _color: Optional[Color]
+
+    @property
+    def effective_color(self) -> Color:
+        """最终生效的颜色（用户值优先于主题 primary）。"""
+        if self._color is not None:
+            return self._color
+        return theme_manager.current_theme.primary
 
     @property
     def child(self) -> Optional[Component]:
@@ -189,14 +202,14 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
             return
 
         # ✅ self.color 现在直接为 Color 实例
-        color = self._color
+        color = self.effective_color
 
         if self._child:
             self._child.paint(context)
 
         if self._loading and self._child:
             overlay_rect = Rect(0, 0, self.width, self.height)
-            overlay_color = theme_manager.current_theme.white.with_alpha(int(255 * self._overlay_opacity))
+            overlay_color = theme_manager.current_theme.bg_mask.with_alpha(int(255 * self._overlay_opacity))
             context.draw_rectangle(overlay_rect, overlay_color)
 
             display_size = self._size * self._scale
@@ -241,7 +254,7 @@ class DotLoading(_LoadingHitTestMixin, Component):
 
     def __init__(
         self,
-        color: Color = theme_manager.current_theme.primary,
+        color: Optional[Color] = None,
         dot_count: int = 3,
         size: Optional[int] = None,
         child: Optional[Component] = None,
@@ -259,6 +272,8 @@ class DotLoading(_LoadingHitTestMixin, Component):
             overlay_opacity: 加载遮罩透明度
         """
         super().__init__(key=key)
+        # color setter 有相等性守卫，需前置初始化
+        self._color = None
         self.color = color
         self.dot_count = dot_count
         self._size = size if size is not None else self.DEFAULT_SIZE
@@ -283,13 +298,24 @@ class DotLoading(_LoadingHitTestMixin, Component):
         self.loading = loading
 
     @property
-    def color(self) -> Color:
+    def color(self) -> Optional[Color]:
         return self._color
 
     @color.setter
-    def color(self, value: Color):
+    def color(self, value: Optional[Color]):
+        if getattr(self, "_color", None) == value:
+            return
         self._color = value
         self.request_repaint()
+
+    @property
+    def effective_color(self) -> Color:
+        """最终生效的颜色（用户值优先于主题 primary）。"""
+        if self._color is not None:
+            return self._color
+        return theme_manager.current_theme.primary
+
+    _color: Optional[Color]
 
     @property
     def child(self) -> Optional[Component]:
@@ -424,14 +450,14 @@ class DotLoading(_LoadingHitTestMixin, Component):
             return
 
         # ✅ self.color 现在直接为 Color 实例
-        color = self._color
+        color = self.effective_color
 
         if self._child:
             self._child.paint(context)
 
         if self._loading and self._child:
             overlay_rect = Rect(0, 0, self.width, self.height)
-            overlay_color = theme_manager.current_theme.white.with_alpha(int(255 * self._overlay_opacity))
+            overlay_color = theme_manager.current_theme.bg_mask.with_alpha(int(255 * self._overlay_opacity))
             context.draw_rectangle(overlay_rect, overlay_color)
 
             area_w = self._size

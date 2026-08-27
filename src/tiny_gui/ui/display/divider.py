@@ -194,7 +194,8 @@ class Divider(Component):
 
     def render(self, context: IGraphicsContext):
         """渲染分割线"""
-        line_color = self.custom_line_color if self.custom_line_color is not None else theme_manager.current_theme.border
+        # antd Divider 使用 colorSplit 级颜色，此处用更浅的 border_secondary 近似
+        line_color = self.custom_line_color if self.custom_line_color is not None else theme_manager.current_theme.border_secondary
 
         if self._direction == DividerDirection.HORIZONTAL:
             self._render_horizontal(context, line_color)
@@ -259,7 +260,7 @@ class Divider(Component):
                     context.draw_rectangle(rect, fill_color=line_color)
 
             # 绘制文字
-            text_color = theme_manager.current_theme.text_secondary
+            text_color = theme_manager.current_theme.text
 
             text_x = int(left_width + text_gap)
             text_y = int(center_y - text_height // 2)
@@ -341,7 +342,7 @@ class Divider(Component):
                     context.draw_rectangle(rect, fill_color=line_color)
 
             # 绘制竖直排列的文字
-            text_color = theme_manager.current_theme.text_secondary
+            text_color = theme_manager.current_theme.text
 
             text_start_y = int(top_height + text_gap)
             for i, ch in enumerate(self.text):

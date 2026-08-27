@@ -267,7 +267,8 @@ class Collapse(Component):
             bg_color = theme_manager.current_theme.fill_quaternary
             text_color = theme_manager.current_theme.text_disabled
         elif is_hovered:
-            bg_color = theme_manager.current_theme.bg_layout
+            # antd 悬停填充语义：colorFillTertiary
+            bg_color = theme_manager.current_theme.fill_tertiary
             text_color = theme_manager.current_theme.text
         else:
             bg_color = theme_manager.current_theme.bg_container

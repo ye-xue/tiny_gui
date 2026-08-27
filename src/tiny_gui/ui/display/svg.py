@@ -44,14 +44,16 @@ class Svg(Component):
 
     _preparsed_cache: Optional[List[List[Tuple[Any, ...]]]]
 
-    def __init__(self, svg: str = "", color: Color = theme_manager.current_theme.text_secondary, **kwargs):
+    def __init__(self, svg: str = "", color: Optional[Color] = None, **kwargs):
         """
         Args:
             svg: SVG 内容字符串
-            color: SVG 填充/描边颜色（当路径未指定样式时使用）
+            color: SVG 填充/描边颜色（当路径未指定样式时使用；None 时使用主题 text）
         """
         super().__init__(**kwargs)
 
+        # color setter 有相等性守卫，需前置初始化默认值
+        self._color = None
         self.svg = svg
         self.color = color
 
@@ -87,15 +89,24 @@ class Svg(Component):
         self.request_repaint()
 
     @property
-    def color(self) -> Color:
+    def color(self) -> Optional[Color]:
         return self._color
 
     @color.setter
-    def color(self, value: Color):
+    def color(self, value: Optional[Color]):
         new_color = value
         if getattr(self, "_color", None) != new_color:
             self._color = new_color
             self.request_repaint()
+
+    _color: Optional[Color]
+
+    @property
+    def effective_color(self) -> Color:
+        """最终生效的颜色（未指定时使用主题 text，对齐 antd colorText）。"""
+        if self._color is not None:
+            return self._color
+        return theme_manager.current_theme.text
 
     @property
     def paths(self) -> List[str]:
@@ -149,7 +160,7 @@ class Svg(Component):
         self._render_paths(context)
 
     def _cache_id(self) -> tuple:
-        return ("svg_bmp", self._svg, self.width, self.height, self._color)
+        return ("svg_bmp", self._svg, self.width, self.height, self.effective_color)
 
     def _resolve_color(self, color_str, default_color: Color) -> Optional[Color]:
         """解析颜色字符串为 Color 对象，None 表示使用默认色，'none' 表示不绘制
@@ -176,8 +187,8 @@ class Svg(Component):
         parsed_paths = self._preparse_paths()
         widget = self
 
-        # 默认颜色（self._color 已是 Color 实例，无需再做 Color.from_hex/to_rgb/from_tuple 往返）
-        default_color = self._color
+        # 默认颜色（effective_color 已是 Color 实例，主题切换自动跟随）
+        default_color = self.effective_color
 
         def _draw_to_cache(ctx: IGraphicsContext):
             widget._draw_all_paths(ctx, parsed_paths, default_color, offset_x=0, offset_y=0)

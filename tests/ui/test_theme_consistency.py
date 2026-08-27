@@ -1,0 +1,146 @@
+# -*- coding: utf-8 -*-
+"""主题一致性回归测试
+
+覆盖 Ant Design 化改造的关键修复：
+1. Window 注册 theme_manager 监听，set_theme 后强制重绘（主题切换响应）
+2. VirtualTable 单元格渲染不再崩溃（border_secondaryer 拼写修复）
+3. Dialog ERROR 图标颜色 = error（danger 映射修复）
+4. 组件默认色随主题切换动态解析（effective_xxx）
+"""
+
+from tiny_gui.core import Color
+from tiny_gui.theme import theme_manager
+from tiny_gui.ui import Button, Text, Window
+from tiny_gui.ui.display import Tag
+from tiny_gui.ui.enums import ComponentType
+from tiny_gui.ui.feedback import Dialog
+from tiny_gui.ui.feedback.dialog import DialogType
+from tiny_gui.ui.form import Checkbox, Rate, Slider, Switch
+
+
+class TestThemeSwitchReactivity:
+    """Window 注册主题监听：set_theme 后重绘 + 清缓存"""
+
+    def test_window_registers_listener(self):
+        win = Window(title="Test", width=400, height=300)
+        try:
+            assert win._on_theme_changed in theme_manager._listeners
+        finally:
+            theme_manager.remove_listener(win._on_theme_changed)
+
+    def test_window_theme_changed_clears_bg_cache_and_requests_repaint(self):
+        win = Window(title="Test", width=400, height=300)
+        try:
+            win._cached_bg_color_source = Color.from_hex("#FFFFFF")
+            win._cached_bg_color = Color.from_hex("#FFFFFF")
+            win.request_repaint = lambda: setattr(win, "_repaint_called", True)
+            win._on_theme_changed("dark")
+            assert win._cached_bg_color_source is None
+            assert win._cached_bg_color is None
+            assert win._needs_layout is True
+            assert getattr(win, "_repaint_called", False) is True
+        finally:
+            theme_manager.remove_listener(win._on_theme_changed)
+
+    def test_window_removes_listener_on_close(self):
+        win = Window(title="Test", width=400, height=300)
+        assert win._on_theme_changed in theme_manager._listeners
+        win._platform_window = object()  # close() 需要 platform_window 非 None
+        try:
+            win.close()
+        except Exception:
+            # close() 依赖平台资源，若中途失败仍验证监听移除
+            pass
+        assert win._on_theme_changed not in theme_manager._listeners
+
+
+class TestEffectiveColorDynamic:
+    """默认色随主题切换动态解析（不再冻结在 import 时）"""
+
+    def test_button_effective_color_follows_theme(self):
+        btn = Button(text="x", type=ComponentType.PRIMARY)
+        assert btn.effective_color == theme_manager.current_theme.primary
+
+    def test_text_default_color_is_text_token(self):
+        t = Text(text="hello")
+        assert t.effective_color == theme_manager.current_theme.text
+
+    def test_tag_preset_border_uses_border_token(self):
+        tag = Tag(text="x", type=ComponentType.PRIMARY)
+        colors = tag._get_colors()
+        assert colors["border"] == theme_manager.current_theme.primary_border
+        assert colors["bg"] == theme_manager.current_theme.primary_bg
+
+    def test_checkbox_effective_color_follows_theme(self):
+        cb = Checkbox(label="x")
+        assert cb.color is None
+        assert cb.effective_color == theme_manager.current_theme.primary
+
+    def test_rate_default_is_warning(self):
+        r = Rate()
+        assert r.effective_color == theme_manager.current_theme.warning
+        assert r.effective_void_color == theme_manager.current_theme.fill
+
+    def test_slider_effective_color_follows_theme(self):
+        s = Slider()
+        assert s.effective_color == theme_manager.current_theme.primary
+
+    def test_switch_inactive_default_is_fill_quaternary(self):
+        sw = Switch()
+        assert sw.effective_active_color == theme_manager.current_theme.primary
+        assert sw.effective_inactive_color == theme_manager.current_theme.fill_quaternary
+
+    def test_icon_default_color_is_text(self):
+        from tiny_gui.ui.display.icons import Home
+
+        icon = Home()
+        assert icon.effective_color == theme_manager.current_theme.text
+
+
+class TestDialogErrorIcon:
+    """回归：ERROR 对话框图标颜色 = error（原 danger 映射 getattr 静默回退）"""
+
+    def test_error_type_maps_to_error_token(self):
+        dlg = Dialog(title="t", content="c", type=DialogType.ERROR)
+        color_name = dlg._TYPE_COLOR_MAP[DialogType.ERROR]
+        assert color_name == "error"
+        assert getattr(theme_manager.current_theme, color_name) == theme_manager.current_theme.error
+        assert dlg._TYPE_COLOR_MAP[DialogType.SUCCESS] == "success"
+        assert dlg._TYPE_COLOR_MAP[DialogType.WARNING] == "warning"
+        assert dlg._TYPE_COLOR_MAP[DialogType.INFO] == "info"
+
+
+class TestVirtualTableCellRender:
+    """回归：cells_mixin border_secondaryer 拼写（渲染 checkbox/radio 单元格不再 AttributeError）"""
+
+    def test_checkbox_cell_render_no_crash(self, headless_runner):
+        from tiny_gui.ui import Window
+        from tiny_gui.ui.display.virtual_table import TableColumn, VirtualTable
+
+        win = Window(
+            width=400,
+            height=300,
+            child=VirtualTable(
+                columns=[TableColumn(key="check", title="勾选", cell_type="checkbox")],
+                records=[{"check": True}, {"check": False}],
+            ),
+        )
+        runner = headless_runner(win)
+        ctx = runner.pump_frame()
+        assert ctx is not None
+
+    def test_radio_cell_render_no_crash(self, headless_runner):
+        from tiny_gui.ui import Window
+        from tiny_gui.ui.display.virtual_table import TableColumn, VirtualTable
+
+        win = Window(
+            width=400,
+            height=300,
+            child=VirtualTable(
+                columns=[TableColumn(key="radio", title="单选", cell_type="radio")],
+                records=[{"radio": "a"}, {"radio": "b"}],
+            ),
+        )
+        runner = headless_runner(win)
+        ctx = runner.pump_frame()
+        assert ctx is not None

@@ -28,8 +28,6 @@ class Badge(Component):
         Badge(value=100, max=99, child=Text(text="邮件"))
     """
 
-    DEFAULT_FONT_SIZE = theme_manager.current_theme.font_size_sm
-
     @property
     def value(self) -> int:
         return self._value
@@ -73,8 +71,8 @@ class Badge(Component):
         dot: bool = False,
         hidden: bool = False,
         child: Optional[Component] = None,
-        color: Color = theme_manager.current_theme.error,
-        font_size: int = DEFAULT_FONT_SIZE,
+        color: Optional[Color] = None,
+        font_size: Optional[int] = None,
         **kwargs,
     ):
         """
@@ -84,11 +82,13 @@ class Badge(Component):
             dot: 是否显示为小红点模式
             hidden: 是否隐藏徽标
             child: 子组件
-            color: 徽标颜色，接受 Color / str / tuple
-            font_size: 字体大小
+            color: 徽标颜色，None 时使用主题 error（antd colorError）
+            font_size: 字体大小（None 时使用主题 font_size_sm）
         """
         super().__init__(**kwargs)
 
+        # color setter 有相等性守卫，需前置初始化默认值
+        self._color = None
         self.max = max
         self.color = color
         self.font_size = font_size
@@ -102,11 +102,13 @@ class Badge(Component):
             self._children.append(self._child)
 
     @property
-    def color(self) -> Color:
+    def color(self) -> Optional[Color]:
         return self._color
 
     @color.setter
-    def color(self, val: Color):
+    def color(self, val: Optional[Color]):
+        if self._color == val:
+            return
         self._color = val
         self.request_repaint()
 
@@ -122,6 +124,13 @@ class Badge(Component):
     @property
     def effective_color(self) -> Color:
         return self._color if self._color is not None else theme_manager.current_theme.error
+
+    @property
+    def effective_font_size(self) -> int:
+        """最终生效的字体大小（用户值优先于主题 font_size_sm）。"""
+        if self._font_size is not None:
+            return self._font_size
+        return theme_manager.current_theme.font_size_sm
 
     def _get_display_text(self) -> str:
         if self._dot:
@@ -174,7 +183,7 @@ class Badge(Component):
             )
         else:
             text = self._get_display_text()
-            font_size = self._font_size or self.DEFAULT_FONT_SIZE
+            font_size = self.effective_font_size
             font = Font(size=font_size, weight=700)
 
             tw, th = (

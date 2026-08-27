@@ -54,8 +54,7 @@ class Tooltip(Component):
 
     """
 
-    DEFAULT_FONT_SIZE = theme_manager.current_theme.font_size_sm
-    # 参考 Element Plus：padding 5px 11px（垂直/水平分离）
+    # padding：垂直 5px / 水平 11px（对齐 antd tooltip）
     DEFAULT_PADDING_V = 5
     DEFAULT_PADDING_H = 11
     # 兼容旧 API：DEFAULT_PADDING 作为水平 padding 的回退
@@ -101,7 +100,7 @@ class Tooltip(Component):
         delay: float = 0.3,
         color: Optional[Color] = None,
         text_color: Optional[Color] = None,
-        font_size: int = DEFAULT_FONT_SIZE,
+        font_size: Optional[int] = None,
         padding: Optional[int] = None,
         **kwargs,
     ):
@@ -212,13 +211,21 @@ class Tooltip(Component):
     def effective_color(self) -> Color:
         if self._bg_color is not None:
             return self._bg_color
-        return theme_manager.current_theme.text
+        # antd 语义：Tooltip 背景 = colorBgSpotlight
+        return theme_manager.current_theme.bg_spotlight
 
     @property
     def effective_text_color(self) -> Color:
         if self._text_color is not None:
             return self._text_color
         return theme_manager.current_theme.white
+
+    @property
+    def effective_font_size(self) -> int:
+        """最终生效的字体大小（用户值优先于主题 font_size_sm）。"""
+        if self._font_size is not None:
+            return self._font_size
+        return theme_manager.current_theme.font_size_sm
 
     def show(self, x: Optional[float] = None, y: Optional[float] = None):
         """手动显示 Tooltip（重复调用时更新位置，不重复注册）
@@ -363,8 +370,8 @@ class Tooltip(Component):
         """
         padding_h = self._tooltip_padding_h
         padding_v = self._tooltip_padding_v
-        font_size = self._font_size or self.DEFAULT_FONT_SIZE
-        # 行高参考 Element Plus：line-height 20px @ font-size 12px ≈ 1.67
+        font_size = self.effective_font_size
+        # 行高：font-size 12px → line-height 20px（≈1.67）
         line_height = max(font_size * 1.5, font_size + 6)
 
         # 视口允许的最大内容宽度（不含 padding）
@@ -480,7 +487,7 @@ class Tooltip(Component):
         text_color = self.effective_text_color
 
         arrow_size = 6
-        radius = 4
+        radius = theme_manager.current_theme.border_radius_sm
 
         path = context.create_path()
 
@@ -548,10 +555,10 @@ class Tooltip(Component):
         context.draw_path(path, fill_color=bg_color)
         path.dispose()
 
-        font = Font(size=self._font_size or self.DEFAULT_FONT_SIZE, weight=400)
+        font = Font(size=self.effective_font_size, weight=400)
         lines = self._tooltip_lines if self._tooltip_lines else [self._content]
         # 行高与 _measure_tooltip 保持一致
-        font_size = self._font_size or self.DEFAULT_FONT_SIZE
+        font_size = self.effective_font_size
         line_height = max(font_size * 1.5, font_size + 6)
         for i, line in enumerate(lines):
             text_rect = Rect(

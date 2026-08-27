@@ -44,7 +44,15 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
 
     """
 
-    DEFAULT_SIZE = theme_manager.current_theme.height_small if hasattr(theme_manager.current_theme, 'height_small') else 24
+    _size: Optional[int]
+    _color: Optional[Color]
+
+    @property
+    def effective_size(self) -> int:
+        """最终生效的加载图标尺寸（用户值优先于主题 height_small）。"""
+        if self._size is not None:
+            return self._size
+        return theme_manager.current_theme.height_small
 
     def __init__(
         self,
@@ -67,9 +75,12 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
         """
         super().__init__(key=key)
 
-        self.color = color if color is not None else theme_manager.current_theme.primary  # setter 自动处理 None → primary
+        # color/size setter 有相等性守卫，需前置初始化
+        self._color = None
+        self._size = None
+        self.color = color  # setter 自动处理 None → 主题 primary
         self.line_width = line_width
-        self.size = size if size is not None else self.DEFAULT_SIZE  # setter 不处理 None，传参处理
+        self.size = size  # setter 不处理 None，渲染时经 effective_size 解析
 
         self._child = child
         if child:
@@ -88,13 +99,22 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
         self.loading = loading
 
     @property
-    def color(self) -> Color:
+    def color(self) -> Optional[Color]:
         return self._color
 
     @color.setter
     def color(self, value: Optional[Color]):
-        self._color = value if value is not None else theme_manager.current_theme.primary
+        if self._color == value:
+            return
+        self._color = value
         self.request_repaint()
+
+    @property
+    def effective_color(self) -> Color:
+        """最终生效的颜色（None 时回退当前主题 primary，主题切换安全）。"""
+        if self._color is not None:
+            return self._color
+        return theme_manager.current_theme.primary
 
     @property
     def animation_frame(self) -> float:
@@ -134,11 +154,13 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
         self.request_repaint()
 
     @property
-    def size(self) -> int:
+    def size(self) -> Optional[int]:
         return self._size
 
     @size.setter
-    def size(self, value: int):
+    def size(self, value: Optional[int]):
+        if self._size == value:
+            return
         self._size = value
         self.request_repaint()
 
@@ -199,7 +221,7 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
         if self._child:
             child_w, child_h = self._child.get_preferred_size()
             return (float(child_w), float(child_h))
-        return (float(self._size), float(self._size))
+        return (float(self.effective_size), float(self.effective_size))
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         if self._child:
@@ -212,8 +234,8 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
 
             return size
         else:
-            final_width = max(constraints.min_width, min(self._size, constraints.max_width))
-            final_height = max(constraints.min_height, min(self._size, constraints.max_height))
+            final_width = max(constraints.min_width, min(self.effective_size, constraints.max_width))
+            final_height = max(constraints.min_height, min(self.effective_size, constraints.max_height))
 
             self.set_bounds_internal(self.offset_x, self.offset_y, final_width, final_height)
 
@@ -224,7 +246,7 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
         half = display_size / 2
         circle_rect = Rect(center_x - half, center_y - half, display_size, display_size)
         # ✅ self._color 已是 Color 实例，无需每帧 Color.from_hex 转换
-        context.draw_arc(circle_rect, self._animation_frame, 240, color=self._color, width=self._line_width)
+        context.draw_arc(circle_rect, self._animation_frame, 240, color=self.effective_color, width=self._line_width)
 
     def render(self, context: IGraphicsContext):
         if self._child:
@@ -232,12 +254,12 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
 
         if self._loading and self._child:
             overlay_rect = Rect(0, 0, self.width, self.height)
-            overlay_color = theme_manager.current_theme.white.with_alpha(int(255 * self._overlay_opacity))
+            overlay_color = theme_manager.current_theme.bg_mask.with_alpha(int(255 * self._overlay_opacity))
             context.draw_rectangle(overlay_rect, overlay_color)
 
             center_x = self.width / 2
             center_y = self.height / 2
-            self._render_spinner(context, center_x, center_y, self._size)
+            self._render_spinner(context, center_x, center_y, self.effective_size)
         elif not self._child:
             center_x = self.width / 2
             center_y = self.height / 2

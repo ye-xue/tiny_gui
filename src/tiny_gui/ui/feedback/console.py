@@ -24,15 +24,6 @@ from ..enums import ComponentType, ScrollbarMode, ScrollDirection
 class ConsoleLine:
     """控制台中的一行内容"""
 
-    # type → 主题色映射（type 派生时的回退源），值已为 Color 实例
-    _TYPE_COLOR_MAP = {
-        ComponentType.DEFAULT: theme_manager.current_theme.text_secondary,
-        ComponentType.PRIMARY: theme_manager.current_theme.primary,
-        ComponentType.SUCCESS: theme_manager.current_theme.success,
-        ComponentType.WARNING: theme_manager.current_theme.warning,
-        ComponentType.DANGER: theme_manager.current_theme.error,
-        ComponentType.INFO: theme_manager.current_theme.info,
-    }
 
     def __init__(
         self,
@@ -40,7 +31,7 @@ class ConsoleLine:
         type: Optional[ComponentType] = None,
         color: Optional[Color] = None,
         bold: bool = False,
-        font_size: int = theme_manager.current_theme.font_size_sm,
+        font_size: Optional[int] = None,
     ):
         self.text = text
         self.type = type
@@ -55,22 +46,42 @@ class ConsoleLine:
 
     @property
     def effective_color(self) -> Color:
-        """最终生效的颜色：用户 color 优先于 type 派生值，回退到 text_regular"""
+        """最终生效的颜色：用户 color 优先于 type 派生值，回退到 text"""
         if self.color is not None:
             return self.color
         if self.type is not None:
-            return self._TYPE_COLOR_MAP.get(self.type, theme_manager.current_theme.text_secondary)
-        return theme_manager.current_theme.text_secondary
+            return self._get_type_color(self.type)
+        return theme_manager.current_theme.text
 
-    # 向后兼容：保留 effective_color_hex 名称（部分测试/外部代码可能引用）
+    @staticmethod
+    def _get_type_color(t: ComponentType) -> Color:
+        """按类型从当前主题动态解析颜色（主题切换安全）。"""
+        color_map = {
+            ComponentType.DEFAULT: theme_manager.current_theme.text,
+            ComponentType.PRIMARY: theme_manager.current_theme.primary,
+            ComponentType.SUCCESS: theme_manager.current_theme.success,
+            ComponentType.WARNING: theme_manager.current_theme.warning,
+            ComponentType.DANGER: theme_manager.current_theme.error,
+            ComponentType.INFO: theme_manager.current_theme.info,
+        }
+        return color_map.get(t, theme_manager.current_theme.text)
+
+    # 向后兼容：保留 effective_color_hex 别名
     @property
     def effective_color_hex(self) -> Color:
         """已废弃别名，返回 Color 实例（不再是 hex 字符串）"""
         return self.effective_color
 
     @property
+    def effective_font_size(self) -> int:
+        """最终生效的字体大小（用户值优先于主题 font_size_sm）。"""
+        if self.font_size is not None:
+            return self.font_size
+        return theme_manager.current_theme.font_size_sm
+
+    @property
     def effective_font(self) -> Font:
-        fs = self.font_size
+        fs = self.effective_font_size
         return Font(size=fs, weight=700 if self.bold else 400)
 
 
@@ -110,22 +121,13 @@ class Console(Component):
 
     """
 
-    _SIZE_CONFIG = {
-        ComponentType.DEFAULT: theme_manager.current_theme.text_secondary,
-        ComponentType.PRIMARY: theme_manager.current_theme.primary,
-        ComponentType.SUCCESS: theme_manager.current_theme.success,
-        ComponentType.WARNING: theme_manager.current_theme.warning,
-        ComponentType.DANGER: theme_manager.current_theme.error,
-        ComponentType.INFO: theme_manager.current_theme.info,
-    }
-
     def __init__(
         self,
         max_lines: Optional[int] = None,
-        font_size: int = theme_manager.current_theme.font_size_sm,
+        font_size: Optional[int] = None,
         selectable: bool = True,
         scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
-        bg_color: Color = theme_manager.current_theme.bg_elevated,
+        bg_color: Optional[Color] = None,
         border_radius: float = 0.0,
         key=None,
     ):
@@ -220,13 +222,20 @@ class Console(Component):
         self._max_lines = value
 
     @property
-    def font_size(self) -> int:
+    def font_size(self) -> Optional[int]:
         return self._font_size
 
     @font_size.setter
-    def font_size(self, value: int):
+    def font_size(self, value: Optional[int]):
         self._font_size = value
         self.request_layout()
+
+    @property
+    def effective_font_size(self) -> int:
+        """最终生效的字体大小（用户值优先于主题 font_size_sm）。"""
+        if self._font_size is not None:
+            return self._font_size
+        return theme_manager.current_theme.font_size_sm
 
     @property
     def selectable(self) -> bool:
@@ -237,13 +246,22 @@ class Console(Component):
         self._selectable = value
 
     @property
-    def bg_color(self) -> Color:
+    def bg_color(self) -> Optional[Color]:
         return self._bg_color
 
     @bg_color.setter
-    def bg_color(self, value: Color):
+    def bg_color(self, value: Optional[Color]):
+        if getattr(self, "_bg_color", None) == value:
+            return
         self._bg_color = value
         self.request_repaint()
+
+    @property
+    def effective_bg_color(self) -> Color:
+        """最终生效的背景色（用户值优先于主题 bg_container）。"""
+        if self._bg_color is not None:
+            return self._bg_color
+        return theme_manager.current_theme.bg_container
 
     @property
     def border_radius(self) -> float:
@@ -278,7 +296,7 @@ class Console(Component):
             type=type,
             color=color,
             bold=bold,
-            font_size=font_size or self._font_size,
+            font_size=font_size or self.effective_font_size,
         )
         removed_count = 0
         self._lines.append(line)
@@ -742,7 +760,7 @@ class Console(Component):
             bg_rect = Rect(0, 0, viewport_w, viewport_h)
             context.draw_rectangle(
                 bg_rect,
-                fill_color=self.bg_color,
+                fill_color=self.effective_bg_color,
                 border_color=None,
                 radius=self.border_radius,
             )
@@ -778,7 +796,7 @@ class Console(Component):
         if start >= len(flat_text) or end <= 0:
             return
 
-        sel_color = theme_manager.current_theme.primary.with_alpha(80)
+        sel_color = theme_manager.current_theme.primary_bg
 
         for wl in self._layout_lines:
             text = wl.segment_text

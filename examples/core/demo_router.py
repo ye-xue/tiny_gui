@@ -80,9 +80,9 @@ class HomePage(Column):
         )
 
     def toggle_theme(self):
-        from tiny_gui.theme import toggle_dark_mode
+        from tiny_gui.theme import theme_manager
 
-        toggle_dark_mode()
+        theme_manager.toggle_dark_mode()
 
 
 class AboutPage(Column):
@@ -95,7 +95,7 @@ class AboutPage(Column):
                 SizedBox(height=20),
                 Text(text="Tiny GUI v0.2.0", font_size=18),
                 SizedBox(height=10),
-                Text(text="一个基于 Element Plus 风格的现代化 Python GUI 框架"),
+                Text(text="一个基于 Ant Design 风格与种子色主题的现代化 Python GUI 框架"),
                 SizedBox(height=30),
                 Text(text="特性：", font_size=16, bold=True),
                 SizedBox(height=10),

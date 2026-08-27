@@ -208,9 +208,10 @@ class Steps(Component):
 
         # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
         primary_color = theme_manager.current_theme.primary
-        wait_color = theme_manager.current_theme.text_tertiary
+        # antd 语义：wait 数字 colorTextQuaternary，wait 圆 colorFillContent
+        wait_color = theme_manager.current_theme.text_quaternary
         white_color = theme_manager.current_theme.white
-        border_color = theme_manager.current_theme.border_secondary
+        border_color = theme_manager.current_theme.fill
 
         for i, item in enumerate(self._items):
             status = self._get_step_status(i)
@@ -241,7 +242,8 @@ class Steps(Component):
                 )
                 context.draw_text(num_text, num_rect, font_num, num_color)
 
-            title_color = primary_color if status != "waiting" else wait_color
+            # antd 语义：标题各状态均为 colorText
+            title_color = theme_manager.current_theme.text
             title_w, title_h = context.measure_text(item.title, font_title)
             title_rect = Rect(cx - title_w / 2, cy + circle_r + 6, title_w, title_h)
             context.draw_text(item.title, title_rect, font_title, title_color)
@@ -249,7 +251,7 @@ class Steps(Component):
             if item.description:
                 desc_w, desc_h = context.measure_text(item.description, font_desc)
                 desc_rect = Rect(cx - desc_w / 2, cy + circle_r + 6 + title_h + 2, desc_w, desc_h)
-                context.draw_text(item.description, desc_rect, font_desc, wait_color)
+                context.draw_text(item.description, desc_rect, font_desc, theme_manager.current_theme.text_secondary)
 
             if i < n - 1:
                 line_y = cy
@@ -270,9 +272,10 @@ class Steps(Component):
 
         # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
         primary_color = theme_manager.current_theme.primary
-        wait_color = theme_manager.current_theme.text_tertiary
+        # antd 语义：wait 数字 colorTextQuaternary，wait 圆 colorFillContent
+        wait_color = theme_manager.current_theme.text_quaternary
         white_color = theme_manager.current_theme.white
-        border_color = theme_manager.current_theme.border_secondary
+        border_color = theme_manager.current_theme.fill
 
         for i, item in enumerate(self._items):
             status = self._get_step_status(i)
@@ -303,7 +306,8 @@ class Steps(Component):
                 )
                 context.draw_text(num_text, num_rect, font_num, num_color)
 
-            title_color = primary_color if status != "waiting" else wait_color
+            # antd 语义：标题各状态均为 colorText
+            title_color = theme_manager.current_theme.text
             title_w, title_h = context.measure_text(item.title, font_title)
             title_rect = Rect(cx + circle_r + 10, cy - title_h / 2 - 2, title_w, title_h)
             context.draw_text(item.title, title_rect, font_title, title_color)
@@ -311,7 +315,7 @@ class Steps(Component):
             if item.description:
                 desc_w, desc_h = context.measure_text(item.description, font_desc)
                 desc_rect = Rect(cx + circle_r + 10, cy + title_h / 2 + 2, desc_w, desc_h)
-                context.draw_text(item.description, desc_rect, font_desc, wait_color)
+                context.draw_text(item.description, desc_rect, font_desc, theme_manager.current_theme.text_secondary)
 
             if i < n - 1:
                 line_x = cx

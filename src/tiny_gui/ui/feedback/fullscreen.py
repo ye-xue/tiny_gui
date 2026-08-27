@@ -56,7 +56,7 @@ class Fullscreen(_OverlayComponentBase):
             child: 子组件
             active: 是否激活全屏（支持 Signal/Computed getter）
             close_on_esc: 是否支持 ESC 键退出全屏
-            background_color: 全屏背景色，None 时使用 DesignTokens.colors.bg_overlay
+            background_color: 全屏背景色，None 时使用主题 bg_layout
             on_enter: 进入全屏时的回调
             on_exit: 退出全屏时的回调
         """
@@ -67,9 +67,8 @@ class Fullscreen(_OverlayComponentBase):
 
         self._child = child
         self._close_on_esc = close_on_esc
-        self._background_color = (
-            background_color if background_color is not None else theme_manager.current_theme.bg_layout
-        )
+        # None 表示未指定，render 时从当前主题解析（主题切换安全）
+        self._background_color = background_color
         self._on_enter = on_enter
         self._on_exit = on_exit
 
@@ -102,13 +101,22 @@ class Fullscreen(_OverlayComponentBase):
         self.request_layout()
 
     @property
-    def background_color(self) -> Color:
+    def background_color(self) -> Optional[Color]:
         return self._background_color
 
     @background_color.setter
     def background_color(self, value: Optional[Color]):
-        self._background_color = value if value is not None else theme_manager.current_theme.bg_layout
+        if self._background_color == value:
+            return
+        self._background_color = value
         self.request_repaint()
+
+    @property
+    def effective_background_color(self) -> Color:
+        """最终生效的背景色（未指定时使用主题 bg_layout）。"""
+        if self._background_color is not None:
+            return self._background_color
+        return theme_manager.current_theme.bg_layout
 
     @property
     def visible(self) -> bool:
@@ -177,9 +185,9 @@ class Fullscreen(_OverlayComponentBase):
         if not self._active:
             return
 
-        # ✅ self._background_color 已是 Color 实例
+        # ✅ effective_background_color 已是 Color 实例（主题切换安全）
         bg_rect = Rect(0, 0, self.width, self.height)
-        context.draw_rectangle(bg_rect, fill_color=self._background_color)
+        context.draw_rectangle(bg_rect, fill_color=self.effective_background_color)
 
         if self._child and self._child in self._children:
             self._child.paint(context)

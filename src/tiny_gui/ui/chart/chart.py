@@ -185,15 +185,25 @@ class Chart(Component):
         self._inner_radius_ratio = val
         self.request_repaint()
 
+    _grid_color: Optional[Color]
+
     @property
-    def grid_color(self) -> Color:
+    def grid_color(self) -> Optional[Color]:
         return self._grid_color
 
     @grid_color.setter
-    def grid_color(self, val: Color):
-        # 仅接受 Color 实例
+    def grid_color(self, val: Optional[Color]):
+        if getattr(self, "_grid_color", None) == val:
+            return
         self._grid_color = val
         self.request_repaint()
+
+    @property
+    def effective_grid_color(self) -> Color:
+        """最终生效的网格色（用户值优先于主题 border_secondary）。"""
+        if self._grid_color is not None:
+            return self._grid_color
+        return theme_manager.current_theme.border_secondary
 
     @property
     def reference_lines(self) -> List[Dict[str, Any]]:
@@ -1217,7 +1227,7 @@ class Chart(Component):
         if radius <= 0:
             return
         # ✅ self._grid_color / theme_manager.current_theme.X 已是 Color 实例
-        grid_color = self._grid_color
+        grid_color = self.effective_grid_color
         axis_text_color = theme_manager.current_theme.text_secondary
         # 同心多边形网格
         num_rings = 5
@@ -1317,7 +1327,7 @@ class Chart(Component):
         if radius <= 0:
             return
         # ✅ self._grid_color 已是 Color 实例
-        grid_color = self._grid_color
+        grid_color = self.effective_grid_color
         # 同心圆网格
         for ring in range(1, 6):
             r = radius * ring / 5
@@ -1631,7 +1641,7 @@ class Chart(Component):
 
     def _draw_axes(self, context, plot_x, plot_y, plot_w, plot_h, min_val, max_val, ticks, num_points):
         # ✅ self._grid_color / theme_manager.current_theme.X 已是 Color 实例
-        grid_color = self._grid_color
+        grid_color = self.effective_grid_color
         axis_text_color = theme_manager.current_theme.text_secondary
         axis_font = Font(size=10, weight=400)
         val_range = max_val - min_val if max_val != min_val else 1
@@ -1656,7 +1666,7 @@ class Chart(Component):
 
     def _draw_axes_horizontal(self, context, plot_x, plot_y, plot_w, plot_h, min_val, max_val, ticks, num_groups):
         # ✅ self._grid_color / theme_manager.current_theme.X 已是 Color 实例
-        grid_color = self._grid_color
+        grid_color = self.effective_grid_color
         axis_text_color = theme_manager.current_theme.text_secondary
         axis_font = Font(size=10, weight=400)
         val_range = max_val - min_val if max_val != min_val else 1
@@ -1684,7 +1694,7 @@ class Chart(Component):
 
     def _draw_xy_axes(self, context, plot_x, plot_y, plot_w, plot_h, x_min, x_max, y_min, y_max, x_ticks, y_ticks):
         # ✅ self._grid_color / theme_manager.current_theme.X 已是 Color 实例
-        grid_color = self._grid_color
+        grid_color = self.effective_grid_color
         axis_text_color = theme_manager.current_theme.text_secondary
         axis_font = Font(size=10, weight=400)
         x_range = x_max - x_min if x_max != x_min else 1

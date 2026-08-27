@@ -33,7 +33,6 @@ class Switch(Component):
     DEFAULT_WIDTH = 44
     DEFAULT_HEIGHT = 22
     DEFAULT_THUMB_SIZE = 18
-    DEFAULT_FONT_SIZE = theme_manager.current_theme.font_size_base
 
     @property
     def value(self) -> bool:
@@ -61,10 +60,10 @@ class Switch(Component):
         inactive_text: str = "",
         on_change: Optional[Callable[[bool], None]] = None,
         enabled: bool = True,
-        active_color: Color = theme_manager.current_theme.primary,
-        inactive_color: Color = theme_manager.current_theme.border,
+        active_color: Optional[Color] = None,
+        inactive_color: Optional[Color] = None,
         thumb_size: int = DEFAULT_THUMB_SIZE,
-        font_size: int = DEFAULT_FONT_SIZE,
+        font_size: Optional[int] = None,
         **kwargs,
     ):
         """
@@ -75,10 +74,10 @@ class Switch(Component):
             inactive_text: 关闭时内部显示文字
             on_change: 状态变化回调，参数为当前是否开启
             enabled: 是否启用
-            active_color: 开启状态颜色
-            inactive_color: 关闭状态颜色
+            active_color: 开启状态颜色（None 时使用主题 primary）
+            inactive_color: 关闭状态颜色（None 时使用主题 fill_quaternary，antd colorFillQuaternary）
             thumb_size: 滑块尺寸
-            font_size: 标签字体大小
+            font_size: 标签字体大小（None 时使用主题 font_size_base）
         """
         super().__init__(**kwargs)
 
@@ -86,6 +85,9 @@ class Switch(Component):
         self._hovered = False
         self._pressed = False
         self._on_change = on_change
+        # active/inactive_color setter 有相等性守卫，需前置初始化
+        self._active_color = None
+        self._inactive_color = None
 
         # property 参数走 setter
         self.enabled = enabled
@@ -122,22 +124,50 @@ class Switch(Component):
         self.request_repaint()
 
     @property
-    def active_color(self) -> Color:
+    def active_color(self) -> Optional[Color]:
         return self._active_color
 
     @active_color.setter
-    def active_color(self, val: Color):
+    def active_color(self, val: Optional[Color]):
+        if getattr(self, "_active_color", None) == val:
+            return
         self._active_color = val
         self.request_repaint()
 
+    _active_color: Optional[Color]
+    _inactive_color: Optional[Color]
+
     @property
-    def inactive_color(self) -> Color:
+    def effective_active_color(self) -> Color:
+        """最终生效的开启色（用户值优先于主题 primary）。"""
+        if self._active_color is not None:
+            return self._active_color
+        return theme_manager.current_theme.primary
+
+    @property
+    def inactive_color(self) -> Optional[Color]:
         return self._inactive_color
 
     @inactive_color.setter
-    def inactive_color(self, val: Color):
+    def inactive_color(self, val: Optional[Color]):
+        if getattr(self, "_inactive_color", None) == val:
+            return
         self._inactive_color = val
         self.request_repaint()
+
+    @property
+    def effective_inactive_color(self) -> Color:
+        """最终生效的关闭色（用户值优先于主题 fill_quaternary）。"""
+        if self._inactive_color is not None:
+            return self._inactive_color
+        return theme_manager.current_theme.fill_quaternary
+
+    @property
+    def effective_font_size(self) -> int:
+        """最终生效的字体大小（用户值优先于主题 font_size_base）。"""
+        if self._font_size is not None:
+            return self._font_size
+        return theme_manager.current_theme.font_size_base
 
     @property
     def thumb_size(self) -> Optional[int]:
@@ -191,7 +221,7 @@ class Switch(Component):
         if not self._active_text and not self._inactive_text:
             return 0
 
-        inner_font_size = max(9, (self._font_size or self.DEFAULT_FONT_SIZE) - 4)
+        inner_font_size = max(9, (self.effective_font_size) - 4)
         max_text = max(self._active_text, self._inactive_text, key=len)
         text_w = self._estimate_text_width(max_text, inner_font_size)
 
@@ -211,11 +241,11 @@ class Switch(Component):
     def get_preferred_size(self) -> Tuple[float, float]:
         sw = self._get_effective_switch_width()
         sh = self.DEFAULT_HEIGHT
-        h = max(sh, (self._font_size or self.DEFAULT_FONT_SIZE) + 4)
+        h = max(sh, (self.effective_font_size) + 4)
 
         w = sw
         if self._label:
-            label_width = self._estimate_text_width(self._label, self._font_size or self.DEFAULT_FONT_SIZE) + 8
+            label_width = self._estimate_text_width(self._label, self.effective_font_size) + 8
             w += 8 + label_width
 
         return (w, float(h))
@@ -233,33 +263,38 @@ class Switch(Component):
         # 局部坐标：track 起始 y 居中
         track_y = (self.height - sh) / 2
 
-        # ✅ theme_manager.current_theme.X 已是 Color 实例；self._active_color / self._inactive_color 已归一化
-        white = theme_manager.current_theme.white
+        # ✅ theme_manager.current_theme.X 已是 Color 实例；effective_*_color 已归一化
+        theme = theme_manager.current_theme
+        white = theme.white
+        active_color = self.effective_active_color
         if not self.enabled:
             if self._value:
-                # 半透明 primary（×0.5）
-                p = theme_manager.current_theme.primary
-                track_color = Color(p.r // 2, p.g // 2, p.b // 2)
+                # antd 禁用开启态：主色降透明度
+                track_color = theme.primary.with_alpha(128)
             else:
-                track_color = theme_manager.current_theme.border_disabled
+                track_color = theme.fill_quaternary
             thumb_fill = white
         elif self._value:
             if self._hovered:
-                # hover 时 active_color ×1.1（cap 255）
-                ac = self._active_color
-                track_color = Color(
-                    min(255, int(ac.r * 1.1)),
-                    min(255, int(ac.g * 1.1)),
-                    min(255, int(ac.b * 1.1)),
+                # hover 使用 primary_hover 派生色（自定义颜色时混白提亮）
+                track_color = (
+                    theme.primary_hover
+                    if self._active_color is None
+                    else Color(
+                        min(255, int(active_color.r * 1.1)),
+                        min(255, int(active_color.g * 1.1)),
+                        min(255, int(active_color.b * 1.1)),
+                    )
                 )
             else:
-                track_color = self._active_color
+                track_color = active_color
             thumb_fill = white
         else:
             if self._hovered:
-                track_color = theme_manager.current_theme.border
+                # antd 悬停关闭态：colorFill
+                track_color = theme.fill
             else:
-                track_color = self._inactive_color
+                track_color = self.effective_inactive_color
             thumb_fill = white
 
         # 局部坐标：track 原点为 (0, track_y)
@@ -288,7 +323,7 @@ class Switch(Component):
 
         inner_text = self._active_text if self._value else self._inactive_text
         if inner_text:
-            inner_font_size = max(9, (self._font_size or self.DEFAULT_FONT_SIZE) - 4)
+            inner_font_size = max(9, self.effective_font_size - 4)
             font = Font(size=inner_font_size, weight=400)
             tw: float
             th: float
@@ -310,19 +345,20 @@ class Switch(Component):
         if self._label:
             # 局部坐标：label 起始 x = sw + spacing
             label_x = sw + 8
-            font = Font(size=self._font_size or self.DEFAULT_FONT_SIZE, weight=400)
+            font = Font(size=self.effective_font_size, weight=400)
 
             if not self.enabled:
                 text_color = theme_manager.current_theme.text_disabled
             else:
-                text_color = theme_manager.current_theme.text_secondary
+                # antd 语义：label 文字使用 colorText
+                text_color = theme_manager.current_theme.text
 
             tw, th = (
                 context.measure_text(self._label, font)
                 if hasattr(context, "measure_text")
                 else (
-                    len(self._label) * (self._font_size or self.DEFAULT_FONT_SIZE) * 0.6,
-                    float(self._font_size or self.DEFAULT_FONT_SIZE),
+                    len(self._label) * self.effective_font_size * 0.6,
+                    float(self.effective_font_size),
                 )
             )
             label_y = (self.height - th) / 2

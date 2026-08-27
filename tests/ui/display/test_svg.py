@@ -694,7 +694,9 @@ class TestSvgColorProperty:
 
     def test_default_color(self):
         w = Svg(svg=_svg("M12 2z"))
-        assert w.color == theme_manager.current_theme.text_secondary
+        # color 默认 None，effective_color 从主题解析（antd colorText）
+        assert w.color is None
+        assert w.effective_color == theme_manager.current_theme.text
 
     def test_custom_color(self):
         w = Svg(svg=_svg("M12 2z"), color=Color.from_hex("#ff0000"))

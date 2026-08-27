@@ -3,6 +3,7 @@
 from unittest.mock import MagicMock
 
 from tiny_gui.core.text_utils import get_cluster_boundaries, split_into_clusters
+from tiny_gui.theme import theme_manager
 from tiny_gui.ui import BoxConstraints
 from tiny_gui.ui.display.text import Text
 from tiny_gui.ui.enums import ComponentType
@@ -13,7 +14,8 @@ class TestText:
         t = Text()
         assert t.text == ""
         assert t.type == ComponentType.DEFAULT
-        assert t.font_size is not None
+        assert t.font_size is None
+        assert t.effective_font_size == theme_manager.current_theme.font_size_base
         assert t.bold is False
         assert t.selectable is True
         assert t.max_width is None
@@ -55,7 +57,9 @@ class TestText:
 
     def test_default_font_size(self):
         t = Text()
-        assert t.font_size == Text.DEFAULT_FONT_SIZE
+        # font_size 默认 None，effective_font_size 从主题解析（§17）
+        assert t.font_size is None
+        assert t.effective_font_size == theme_manager.current_theme.font_size_base
 
     def test_bold(self):
         t = Text(bold=True)

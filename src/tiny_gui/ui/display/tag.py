@@ -33,77 +33,51 @@ class Tag(Component):
     """
 
     DEFAULT_HEIGHT = 28
-    DEFAULT_FONT_SIZE = theme_manager.current_theme.font_size_base
     DEFAULT_PADDING_X = 8
     DEFAULT_CLOSE_SIZE = 14
 
     _close_icon: Optional[Icon]
 
-    _TYPE_COLOR_MAP = {
-        ComponentType.DEFAULT: {
-            "bg": theme_manager.current_theme.bg_container,
-            "border": theme_manager.current_theme.border,
-            "text": theme_manager.current_theme.text_secondary,
-        },
-        ComponentType.PRIMARY: {
-            "bg": theme_manager.current_theme.primary_bg,
-            "border": theme_manager.current_theme.primary,
-            "text": theme_manager.current_theme.primary,
-        },
-        ComponentType.SUCCESS: {
-            "bg": theme_manager.current_theme.success_bg,
-            "border": theme_manager.current_theme.success,
-            "text": theme_manager.current_theme.success,
-        },
-        ComponentType.WARNING: {
-            "bg": theme_manager.current_theme.warning_bg,
-            "border": theme_manager.current_theme.warning,
-            "text": theme_manager.current_theme.warning,
-        },
-        ComponentType.DANGER: {
-            "bg": theme_manager.current_theme.error_bg,
-            "border": theme_manager.current_theme.error,
-            "text": theme_manager.current_theme.error,
-        },
-        ComponentType.INFO: {
-            "bg": theme_manager.current_theme.info_bg,
-            "border": theme_manager.current_theme.info,
-            "text": theme_manager.current_theme.info,
-        },
-    }
+    def _get_colors(self) -> dict:
+        """按类型从当前主题动态解析配色（主题切换安全）。
 
-    _TYPE_LIGHT_COLOR_MAP = {
-        ComponentType.DEFAULT: {
-            "bg": theme_manager.current_theme.bg_container,
-            "border": theme_manager.current_theme.border,
-            "text": theme_manager.current_theme.text_secondary,
-        },
-        ComponentType.PRIMARY: {
-            "bg": theme_manager.current_theme.primary_bg,
-            "border": theme_manager.current_theme.primary,
-            "text": theme_manager.current_theme.primary,
-        },
-        ComponentType.SUCCESS: {
-            "bg": theme_manager.current_theme.success_bg,
-            "border": theme_manager.current_theme.success,
-            "text": theme_manager.current_theme.success,
-        },
-        ComponentType.WARNING: {
-            "bg": theme_manager.current_theme.warning_bg,
-            "border": theme_manager.current_theme.warning,
-            "text": theme_manager.current_theme.warning,
-        },
-        ComponentType.DANGER: {
-            "bg": theme_manager.current_theme.error_bg,
-            "border": theme_manager.current_theme.error,
-            "text": theme_manager.current_theme.error,
-        },
-        ComponentType.INFO: {
-            "bg": theme_manager.current_theme.info_bg,
-            "border": theme_manager.current_theme.info,
-            "text": theme_manager.current_theme.info,
-        },
-    }
+        antd 语义：预设标签 = colorXxxBg 背景 + colorXxxBorder 边框 + colorXxx 文字；
+        DEFAULT = colorFillAlter 背景 + colorSplit 边框 + colorText 文字。
+        """
+        theme = theme_manager.current_theme
+        color_map = {
+            ComponentType.DEFAULT: {
+                "bg": theme.fill_quaternary,
+                "border": theme.border_secondary,
+                "text": theme.text,
+            },
+            ComponentType.PRIMARY: {
+                "bg": theme.primary_bg,
+                "border": theme.primary_border,
+                "text": theme.primary,
+            },
+            ComponentType.SUCCESS: {
+                "bg": theme.success_bg,
+                "border": theme.success_border,
+                "text": theme.success,
+            },
+            ComponentType.WARNING: {
+                "bg": theme.warning_bg,
+                "border": theme.warning_border,
+                "text": theme.warning,
+            },
+            ComponentType.DANGER: {
+                "bg": theme.error_bg,
+                "border": theme.error_border,
+                "text": theme.error,
+            },
+            ComponentType.INFO: {
+                "bg": theme.info_bg,
+                "border": theme.info_border,
+                "text": theme.info,
+            },
+        }
+        return color_map.get(self._type, color_map[ComponentType.DEFAULT])
 
     @property
     def text(self) -> str:
@@ -132,7 +106,8 @@ class Tag(Component):
         self._closable = value
         if value:
             if not self._close_icon:
-                self._close_icon = Close(size=self._close_size, color=theme_manager.current_theme.text_tertiary)
+                # color=None：关闭图标颜色跟随主题（hover 时 render 中实时调整）
+                self._close_icon = Close(size=self._close_size, color=None)
                 self._close_icon.parent = self
                 self._children.append(self._close_icon)
         else:
@@ -251,10 +226,10 @@ class Tag(Component):
 
     @property
     def effective_font_size(self) -> int:
-        """最终生效的字体大小（用户值优先于默认值）。"""
+        """最终生效的字体大小（用户值优先于主题 font_size_base）。"""
         if self._font_size is not None:
             return int(self._font_size)
-        return self.DEFAULT_FONT_SIZE
+        return theme_manager.current_theme.font_size_base
 
     @property
     def effective_padding_x(self) -> int:
@@ -262,11 +237,6 @@ class Tag(Component):
         if self._padding_x is not None:
             return int(self._padding_x)
         return self.DEFAULT_PADDING_X
-
-    def _get_colors(self) -> dict:
-        if self._light:
-            return self._TYPE_LIGHT_COLOR_MAP.get(self._type, self._TYPE_LIGHT_COLOR_MAP[ComponentType.DEFAULT])
-        return self._TYPE_COLOR_MAP.get(self._type, self._TYPE_COLOR_MAP[ComponentType.DEFAULT])
 
     def _handle_close(self):
         if self._on_close is not None:

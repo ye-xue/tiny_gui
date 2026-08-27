@@ -119,7 +119,6 @@ class Tabs(Component):
     """
 
     DEFAULT_TAB_HEIGHT = 40
-    DEFAULT_FONT_SIZE = theme_manager.current_theme.font_size_base
     DEFAULT_INDICATOR_HEIGHT = 3
 
     _active_index: int
@@ -151,13 +150,29 @@ class Tabs(Component):
         self.request_layout()
 
     @property
-    def color(self) -> Color:
+    def color(self) -> Optional[Color]:
         return self._color
 
     @color.setter
-    def color(self, value: Color):
+    def color(self, value: Optional[Color]):
+        if getattr(self, "_color", None) == value:
+            return
         self._color = value
         self.request_layout()
+
+    @property
+    def effective_color(self) -> Color:
+        """最终生效的主色（用户值优先于主题 primary）。"""
+        if self._color is not None:
+            return self._color
+        return theme_manager.current_theme.primary
+
+    @property
+    def effective_font_size(self) -> int:
+        """最终生效的字体大小（用户值优先于主题 font_size_base）。"""
+        if self._font_size is not None:
+            return self._font_size
+        return theme_manager.current_theme.font_size_base
 
     @property
     def tab_height(self) -> Optional[int]:
@@ -192,9 +207,9 @@ class Tabs(Component):
         items: Optional[List[TabItem]] = None,
         active_index: int = 0,
         on_change: Optional[Callable[[int], None]] = None,
-        color: Color = theme_manager.current_theme.primary,
+        color: Optional[Color] = None,
         tab_height: int = DEFAULT_TAB_HEIGHT,
-        font_size: int = DEFAULT_FONT_SIZE,
+        font_size: Optional[int] = None,
         indicator_height: int = DEFAULT_INDICATOR_HEIGHT,
         **kwargs,
     ):
@@ -214,6 +229,8 @@ class Tabs(Component):
         # 纯内部状态（无 property）
         self._on_change = on_change
         self._active_index = 0
+        # color setter 有相等性守卫，需前置初始化
+        self._color = None
         self._items = items or []
         self._tab_titles: List[_TabTitle] = []
 
@@ -261,7 +278,7 @@ class Tabs(Component):
                 tabs_ref=self,
                 disabled=item.disabled,
                 is_active=is_active,
-                font_size=self._font_size or self.DEFAULT_FONT_SIZE,
+                font_size=self.effective_font_size,
             )
             self._tab_titles.append(title)
             self._children.append(title)
@@ -340,7 +357,7 @@ class Tabs(Component):
         indicator_y = tab_height - indicator_height
         context.draw_rectangle(
             Rect(indicator_x, indicator_y, tab_width, indicator_height),
-            fill_color=self._color,
+            fill_color=self.effective_color,
         )
 
         # 渲染内容区域

@@ -500,8 +500,8 @@ class Menu(Component):
         # ✅ theme_manager.current_theme.X 已是 Color 实例，渲染层直接使用
         bg_color = theme_manager.current_theme.bg_container
         primary_color = theme_manager.current_theme.primary
-        active_bg = primary_color.with_alpha(30)
-        hover_bg = theme_manager.current_theme.info_bg
+        active_bg = theme_manager.current_theme.primary_bg
+        hover_bg = theme_manager.current_theme.fill_tertiary
         item_radius = theme_manager.current_theme.border_radius_sm
 
         bg_rect = Rect(0, 0, self.width, self.height)
@@ -517,26 +517,25 @@ class Menu(Component):
             is_active = item.key == self._active_key
             is_hovered = item.key == self._hovered_key
 
-            # Element Plus: active item has rounded selection_bg background + 2px bottom border
+            # 激活项：primary_bg 圆角背景 + 2px 底部指示条
             if is_active:
                 active_rect = Rect(ix + 2, iy + 2, item_w - 4, self.height - 4)
                 context.draw_rectangle(active_rect, fill_color=active_bg, radius=item_radius)
                 indicator_rect = Rect(ix, iy + self.height - 2, item_w, 2)
                 context.draw_rectangle(indicator_rect, fill_color=primary_color)
 
-            # Element Plus: hover uses info_bg background with rounded corners
+            # hover：fill_tertiary 圆角背景
             if is_hovered and not is_active:
                 hover_rect = Rect(ix + 2, iy + 2, item_w - 4, self.height - 4)
                 context.draw_rectangle(hover_rect, fill_color=hover_bg, radius=item_radius)
 
-            # Element Plus: disabled uses opacity 0.25
+            # disabled：text_disabled
             if item.disabled:
-                color_obj = theme_manager.current_theme.text.with_alpha(64)
+                color_obj = theme_manager.current_theme.text_disabled
             elif is_active:
                 color_obj = primary_color
             elif is_hovered:
-                # Element Plus: hover text color = primary
-                color_obj = primary_color
+                color_obj = theme_manager.current_theme.text
             else:
                 color_obj = theme_manager.current_theme.text_secondary
 
@@ -571,8 +570,8 @@ class Menu(Component):
         # ✅ theme_manager.current_theme.X 已是 Color 实例，渲染层直接使用
         bg_color = theme_manager.current_theme.bg_container
         primary_color = theme_manager.current_theme.primary
-        active_bg = primary_color.with_alpha(30)
-        hover_bg = theme_manager.current_theme.info_bg
+        active_bg = theme_manager.current_theme.primary_bg
+        hover_bg = theme_manager.current_theme.fill_tertiary
         item_radius = theme_manager.current_theme.border_radius_sm
 
         bg_rect = Rect(0, 0, self.width, self.height)
@@ -590,27 +589,27 @@ class Menu(Component):
             is_ancestor_active = not is_active and self._is_ancestor_of_active(item)
             is_hovered = item.key == self._hovered_key
 
-            # Element Plus: active uses selection_bg with alpha + rounded corners
+            # 激活项：primary_bg 圆角背景 + rounded corners
             if is_active:
                 active_rect = Rect(4, iy + 2, self.width - 8, item_h - 4)
                 context.draw_rectangle(active_rect, fill_color=active_bg, radius=item_radius)
 
-            # Element Plus: hover uses info_bg + rounded corners
+            # hover：fill_tertiary 圆角背景
             if is_hovered and not is_active and not item.disabled:
                 hover_rect = Rect(4, iy + 2, self.width - 8, item_h - 4)
                 context.draw_rectangle(hover_rect, fill_color=hover_bg, radius=item_radius)
 
-            # Element Plus: disabled uses opacity 0.25
+            # disabled：text_disabled
             if item.disabled:
-                color_obj = theme_manager.current_theme.text.with_alpha(64)
+                color_obj = theme_manager.current_theme.text_disabled
             elif is_active:
                 color_obj = primary_color
             elif is_ancestor_active:
                 color_obj = primary_color
             else:
-                color_obj = theme_manager.current_theme.text_secondary
+                color_obj = theme_manager.current_theme.text
 
-            # Element Plus: base-level-padding=20, level-padding=20
+            # 缩进：base-level-padding=20, level-padding=20
             indent: float = depth * 20 + 20
             if self._collapsed:
                 indent = (self._collapsed_width - 16) / 2

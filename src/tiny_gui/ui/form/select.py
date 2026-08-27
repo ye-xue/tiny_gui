@@ -117,7 +117,7 @@ class _SelectOverlay(Component):
 
         visible_options = select._get_visible_options()
         option_widgets: List[Component] = []
-        font_size = select._font_size or Select.DEFAULT_FONT_SIZE
+        font_size = select._font_size or theme_manager.current_theme.font_size_base
         item_height = select._item_height or Select.DEFAULT_ITEM_HEIGHT
 
         if select._filterable and select._filter_text and len(visible_options) == 0:
@@ -145,14 +145,17 @@ class _SelectOverlay(Component):
                 is_hovered = i == select._hovered_index
 
                 if opt.disabled:
-                    text_type = "info"
-                    bg_color = theme_manager.current_theme.fill_quaternary
+                    # antd 语义：disabled 选项用 colorTextDisabled 文字
+                    text_type = "default"
+                    bg_color = None
                 elif is_selected:
-                    text_type = "primary"
+                    # antd 语义：选中项文字 colorText + colorPrimaryBg 背景
+                    text_type = "default"
                     bg_color = theme_manager.current_theme.primary_bg
                 elif is_hovered:
-                    text_type = "primary"
-                    bg_color = theme_manager.current_theme.fill
+                    # antd 语义：hover 用 colorFillTertiary
+                    text_type = "default"
+                    bg_color = theme_manager.current_theme.fill_tertiary
                 else:
                     text_type = "default"
                     bg_color = None
@@ -163,6 +166,7 @@ class _SelectOverlay(Component):
                     type=text_type,
                     bold=is_selected,
                     selectable=False,
+                    color=theme_manager.current_theme.text_disabled if opt.disabled else None,
                 )
                 opt_container = Container(
                     child=opt_text,
@@ -202,10 +206,9 @@ class _SelectOverlay(Component):
             ),
             width=int(dropdown_w),
             height=int(dropdown_h),
-            color=theme_manager.current_theme.bg_container,
-            border_color=theme_manager.current_theme.border_secondary
-            if not self._select.enabled
-            else theme_manager.current_theme.border,
+            # antd 语义：浮层用 colorBgElevated
+            color=theme_manager.current_theme.bg_elevated,
+            border_color=theme_manager.current_theme.border_secondary,
             border_width=1,
             border_radius=theme_manager.current_theme.border_radius_sm,
             alignment="top_left",
@@ -349,11 +352,21 @@ class Select(Component):
                on_change=lambda v: print(f"选中: {v}"))
     """
 
-    DEFAULT_HEIGHT = theme_manager.current_theme.height_default
-    DEFAULT_FONT_SIZE = theme_manager.current_theme.font_size_base
     DEFAULT_ITEM_HEIGHT = 30
     DEFAULT_MAX_VISIBLE_ITEMS = 6
     GAP = 4
+
+    @property
+    def effective_height(self) -> int:
+        """最终生效的触发框高度（对齐 antd controlHeight）。"""
+        return theme_manager.current_theme.height_default
+
+    @property
+    def effective_font_size(self) -> int:
+        """最终生效的字体大小（用户值优先于主题 font_size_base）。"""
+        if self._font_size is not None:
+            return self._font_size
+        return theme_manager.current_theme.font_size_base
 
     @property
     def value(self) -> Any:
@@ -411,9 +424,9 @@ class Select(Component):
         placeholder: str = "请选择",
         on_change: Optional[Callable[[Any], None]] = None,
         enabled: bool = True,
-        color: Color = theme_manager.current_theme.primary,
+        color: Optional[Color] = None,
         filterable: bool = False,
-        font_size: int = DEFAULT_FONT_SIZE,
+        font_size: Optional[int] = None,
         item_height: int = DEFAULT_ITEM_HEIGHT,
         **kwargs,
     ):
@@ -424,9 +437,9 @@ class Select(Component):
             placeholder: 占位提示文本
             on_change: 选中值变化回调，参数为选中值
             enabled: 是否启用
-            color: 主色
+            color: 主色（None 时使用主题 primary）
             filterable: 是否可搜索过滤
-            font_size: 字体大小
+            font_size: 字体大小（None 时使用主题 font_size_base）
             item_height: 选项行高
         """
         # setter 依赖的前置字段：value/options/placeholder/enabled setter 调用 _rebuild_trigger，依赖以下子组件引用与状态
@@ -448,6 +461,8 @@ class Select(Component):
         self._pressed = False
         self._hovered_index = -1
         self._on_change = on_change
+        # color setter 有相等性守卫，需前置初始化
+        self._color = None
 
         # property 参数走 setter（font_size/placeholder 需在 options/value 之前，_rebuild_trigger 依赖）
         self.font_size = font_size
@@ -509,13 +524,25 @@ class Select(Component):
         self.request_layout()
 
     @property
-    def color(self) -> Color:
+    def color(self) -> Optional[Color]:
         return self._color
 
     @color.setter
-    def color(self, val: Color):
+    def color(self, val: Optional[Color]):
+        if getattr(self, "_color", None) == val:
+            return
         self._color = val
         self.request_repaint()
+
+    _color: Optional[Color]
+    _font_size: Optional[int]
+
+    @property
+    def effective_color(self) -> Color:
+        """最终生效的主色（用户值优先于主题 primary）。"""
+        if self._color is not None:
+            return self._color
+        return theme_manager.current_theme.primary
 
     @property
     def filterable(self) -> bool:
@@ -556,9 +583,9 @@ class Select(Component):
         root = self.get_root_window()
         abs_x, abs_y = self.get_absolute_position()
         dropdown_h = self._get_dropdown_height()
-        if root and abs_y + self.DEFAULT_HEIGHT + self.GAP + dropdown_h > root.height:
+        if root and abs_y + self.effective_height + self.GAP + dropdown_h > root.height:
             return -dropdown_h - self.GAP
-        return self.DEFAULT_HEIGHT + self.GAP
+        return self.effective_height + self.GAP
 
     def _ensure_overlay(self):
         if not hasattr(self, "_overlay"):
@@ -569,19 +596,22 @@ class Select(Component):
         self._overlay._rebuild()
 
     def _rebuild_trigger(self):
-        arrow_color = theme_manager.current_theme.text_disabled if not self.enabled else theme_manager.current_theme.text_tertiary
+        # antd 语义：suffix 图标用 colorTextQuaternary
+        arrow_color = theme_manager.current_theme.text_quaternary
         arrow = Up(size=12, color=arrow_color) if self._dropdown_open else Down(size=12, color=arrow_color)
 
         display_text = self._selected_label or self._placeholder
-        text_type = "info" if not self.enabled else "default"
-        # 禁用时区分 placeholder 和选中值的颜色
+        text_type = "default"
+        # antd 语义：禁用时 colorTextDisabled；启用占位符时 colorTextPlaceholder
         text_color = None
-        if not self.enabled and not self._selected_label:
+        if not self.enabled:
+            text_color = theme_manager.current_theme.text_disabled
+        elif not self._selected_label:
             text_color = theme_manager.current_theme.text_placeholder
 
         self._trigger_text = Text(
             text=display_text,
-            font_size=self._font_size or self.DEFAULT_FONT_SIZE,
+            font_size=self.effective_font_size,
             type=text_type,
             selectable=False,
             color=text_color,
@@ -599,7 +629,7 @@ class Select(Component):
             self._children.remove(self._trigger)
         self._trigger = Container(
             child=Row(children=trigger_children, spacing=0, padding=0),
-            height=self.DEFAULT_HEIGHT,
+            height=self.effective_height,
             color=theme_manager.current_theme.fill_quaternary if not self.enabled else theme_manager.current_theme.bg_container,
             border_radius=theme_manager.current_theme.border_radius_sm,
             border_width=1,
@@ -642,10 +672,10 @@ class Select(Component):
         local_y = event.local_y
 
         if self._dropdown_open:
-            if 0 <= local_y < self.DEFAULT_HEIGHT:
+            if 0 <= local_y < self.effective_height:
                 self._close_dropdown()
         else:
-            if 0 <= local_y < self.DEFAULT_HEIGHT:
+            if 0 <= local_y < self.effective_height:
                 self._open_dropdown()
 
         self._pressed = True
@@ -742,7 +772,7 @@ class Select(Component):
         self._rebuild_trigger()
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        return (160, self.DEFAULT_HEIGHT)
+        return (160, self.effective_height)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         pref_w, pref_h = self.get_preferred_size()
@@ -750,9 +780,9 @@ class Select(Component):
         self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
 
         if self._trigger:
-            trigger_constraints = BoxConstraints.tight(self.width, self.DEFAULT_HEIGHT)
+            trigger_constraints = BoxConstraints.tight(self.width, self.effective_height)
             self._trigger.layout(trigger_constraints)
-            self._trigger.set_bounds_internal(0, 0, self.width, self.DEFAULT_HEIGHT)
+            self._trigger.set_bounds_internal(0, 0, self.width, self.effective_height)
 
         return (self.width, self.height)
 
@@ -768,7 +798,7 @@ class Select(Component):
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:
         abs_x, abs_y = self.get_absolute_position()
-        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.DEFAULT_HEIGHT
+        return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.effective_height
 
     def _on_blur_internal(self):
         if self._dropdown_open:

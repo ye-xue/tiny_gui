@@ -34,7 +34,6 @@ class Slider(Component):
     DEFAULT_HEIGHT = 28
     DEFAULT_TRACK_HEIGHT = 6
     DEFAULT_THUMB_SIZE = 18
-    DEFAULT_FONT_SIZE = theme_manager.current_theme.font_size_base
 
     @property
     def value(self) -> float:
@@ -85,10 +84,10 @@ class Slider(Component):
         show_value: bool = False,
         style: Union[SliderStyle, str] = SliderStyle.DEFAULT,
         enabled: bool = True,
-        color: Color = theme_manager.current_theme.primary,
+        color: Optional[Color] = None,
         track_height: int = DEFAULT_TRACK_HEIGHT,
         thumb_size: int = DEFAULT_THUMB_SIZE,
-        font_size: int = DEFAULT_FONT_SIZE,
+        font_size: Optional[int] = None,
         **kwargs,
     ):
         """
@@ -101,10 +100,10 @@ class Slider(Component):
             show_value: 是否显示当前值文字
             style: 滑块样式，可选 SliderStyle.DEFAULT 或对应字符串
             enabled: 是否启用
-            color: 主色
+            color: 主色（None 时使用主题 primary）
             track_height: 轨道高度
             thumb_size: 滑块尺寸
-            font_size: 值显示字体大小
+            font_size: 值显示字体大小（None 时使用主题 font_size_base）
         """
         # setter 依赖的前置字段：min_val/max_val/step/value setter 调用 _clamp_value，依赖这四个字段
         self._value = 0
@@ -118,6 +117,8 @@ class Slider(Component):
         self._dragging = False
         self._hovered = False
         self._on_change = on_change
+        # color setter 有相等性守卫，需前置初始化
+        self._color = None
 
         # property 参数走 setter
         self.enabled = enabled
@@ -163,13 +164,31 @@ class Slider(Component):
         self.request_layout()
 
     @property
-    def color(self) -> Color:
+    def color(self) -> Optional[Color]:
         return self._color
 
     @color.setter
-    def color(self, value: Color):
+    def color(self, value: Optional[Color]):
+        if getattr(self, "_color", None) == value:
+            return
         self._color = value
         self.request_repaint()
+
+    _color: Optional[Color]
+
+    @property
+    def effective_color(self) -> Color:
+        """最终生效的主色（用户值优先于主题 primary）。"""
+        if self._color is not None:
+            return self._color
+        return theme_manager.current_theme.primary
+
+    @property
+    def effective_font_size(self) -> int:
+        """最终生效的字体大小（用户值优先于主题 font_size_base）。"""
+        if self._font_size is not None:
+            return self._font_size
+        return theme_manager.current_theme.font_size_base
 
     @property
     def thumb_size(self) -> Optional[int]:
@@ -305,21 +324,25 @@ class Slider(Component):
         thumb_y = self.height / 2
         thumb = self._thumb_size or self.DEFAULT_THUMB_SIZE
         track_height = self._track_height or self.DEFAULT_TRACK_HEIGHT
-        font_size = self._font_size or self.DEFAULT_FONT_SIZE
+        font_size = self.effective_font_size
 
-        # ✅ theme_manager.current_theme.X 已是 Color 实例；self._color 已归一化为 Color
-        white = theme_manager.current_theme.white
+        # ✅ theme_manager.current_theme.X 已是 Color 实例；effective_color 已归一化为 Color
+        theme = theme_manager.current_theme
+        theme_color = self.effective_color
         if not self.enabled:
-            track_bg_color = theme_manager.current_theme.border_disabled
-            track_fill_color = theme_manager.current_theme.border_disabled
-            thumb_fill = theme_manager.current_theme.text_disabled
+            # antd 禁用态：轨道用 fill_tertiary，手柄用 fill
+            track_bg_color = theme.fill_tertiary
+            track_fill_color = theme.fill_tertiary
+            thumb_fill = theme.fill
         else:
-            track_bg_color = theme_manager.current_theme.bg_layout
-            track_fill_color = self._color
+            # antd 语义：rail = colorFillTertiary
+            track_bg_color = theme.fill_tertiary
+            track_fill_color = theme_color
             if self._hovered or self._dragging:
-                thumb_fill = self._color
+                thumb_fill = theme_color
             else:
-                thumb_fill = white
+                # antd 手柄填充 = colorBgContainer
+                thumb_fill = theme.bg_container
 
         track_radius = track_height / 2
 
@@ -359,7 +382,7 @@ class Slider(Component):
             context.draw_rectangle(
                 thumb_rect,
                 fill_color=thumb_fill,
-                border_color=self._color,
+                border_color=theme_color,
                 border_width=2,
                 radius=thumb_radius,
             )
@@ -374,7 +397,7 @@ class Slider(Component):
         if self._show_value:
             val_text = f"{self._value:.0f}" if self._step >= 1 else f"{self._value:.1f}"
             font = Font(size=font_size, weight=400)
-            text_color = theme_manager.current_theme.text_secondary
+            text_color = theme_manager.current_theme.text
 
             # 局部坐标：值文本 x = width + spacing，y 居中
             val_x = self.width + 8

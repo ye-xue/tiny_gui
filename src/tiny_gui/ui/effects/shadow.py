@@ -47,33 +47,42 @@ class Shadow(_SingleChildEffectBase):
         """
         Args:
             child: 子组件
-            color: 阴影颜色（None 时使用半透明黑色 Color(0, 0, 0, 60)；支持 Signal/Computed getter）
+            color: 阴影颜色（None 时使用主题 shadow_medium_color；支持 Signal/Computed getter）
             offset_x: 阴影水平偏移（支持 Signal/Computed getter）
             offset_y: 阴影垂直偏移（支持 Signal/Computed getter）
             blur_radius: 阴影模糊半径（支持 Signal/Computed getter）
         """
         # property setter 依赖的前置字段
-        self._shadow_color = theme_manager.current_theme.black.with_alpha(60)
+        self._shadow_color = None
         self._shadow_offset_x = 0.0
         self._shadow_offset_y = 0.0
         self._blur_radius = 4.0
 
         super().__init__(child=child, **kwargs)
-        self.shadow_color = color if color is not None else theme_manager.current_theme.black.with_alpha(60)
+        self.shadow_color = color
         self.shadow_offset_x = offset_x
         self.shadow_offset_y = offset_y
         self.blur_radius = blur_radius
 
     @property
-    def shadow_color(self) -> Color:
+    def shadow_color(self) -> Optional[Color]:
         return self._shadow_color
 
     @shadow_color.setter
-    def shadow_color(self, value: Color):
+    def shadow_color(self, value: Optional[Color]):
         if self._shadow_color == value:
             return
         self._shadow_color = value
         self.request_repaint()
+
+    _shadow_color: Optional[Color]
+
+    @property
+    def effective_shadow_color(self) -> Color:
+        """最终生效的阴影颜色（未指定时使用主题 shadow_medium_color）。"""
+        if self._shadow_color is not None:
+            return self._shadow_color
+        return theme_manager.current_theme.shadow_medium_color
 
     @property
     def shadow_offset_x(self) -> float:
@@ -115,7 +124,7 @@ class Shadow(_SingleChildEffectBase):
         shadow_rect = Rect(0, 0, self.width, self.height)
         ctx.draw_shadow(
             shadow_rect,
-            self.shadow_color,
+            self.effective_shadow_color,
             self.shadow_offset_x,
             self.shadow_offset_y,
             self.blur_radius,

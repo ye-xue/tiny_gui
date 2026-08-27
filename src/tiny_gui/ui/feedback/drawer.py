@@ -287,9 +287,9 @@ class Drawer(_OverlayComponentBase):
 
         if self._show_mask:
             mask_rect = Rect(0, 0, self.width, self.height)
-            context.draw_rectangle(
-                mask_rect, fill_color=theme_manager.current_theme.black.with_alpha(int(80 * progress))
-            )
+            # ✅ antd 语义：遮罩用 colorBgMask（自带 0.45 alpha）
+            mask_color = theme_manager.current_theme.bg_mask
+            context.draw_rectangle(mask_rect, fill_color=mask_color.with_alpha(int(mask_color.a * progress)))
 
         if self._direction == DrawerDirection.RIGHT:
             dx: float = self.width - self._panel_width

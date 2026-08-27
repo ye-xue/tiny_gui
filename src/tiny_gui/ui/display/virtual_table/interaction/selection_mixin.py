@@ -208,7 +208,7 @@ class VirtualTableSelectionMixin:
 
         border_color = theme_manager.current_theme.border_secondary
         primary_color = theme_manager.current_theme.primary
-        white_color = theme_manager.current_theme.bg_container
+        white_color = theme_manager.current_theme.white
 
         if checked_count == total and total > 0:
             # 全选：填充 + 勾选

@@ -338,6 +338,26 @@ class VirtualTable(
 
     def unmount(self):
         """卸载时清理资源"""
+        from ....theme import theme_manager
+
+        theme_manager.remove_listener(self._on_theme_changed)
         super().unmount()
+
+    def on_mount(self):
+        """挂载时注册主题切换监听（缓存失效 + 重布局重绘）"""
+        super().on_mount()
+        from ....theme import theme_manager
+
+        theme_manager.add_listener(self._on_theme_changed)
+
+    def _on_theme_changed(self, theme_name: str):
+        """主题切换：清空字体/列宽缓存并强制重布局重绘"""
+        self._invalidate_theme_cache()
+        self._invalidate_text_measure_cache()
+        self._col_content_width_cache.clear()
+        self._col_content_sig = None
+        self._col_widths_dirty = True
+        self.request_layout()
+        self.request_repaint()
 
     # ===== VTable 风格公开接口 =====

@@ -1,14 +1,16 @@
 """测试组件默认尺寸"""
 
+from tiny_gui.theme import theme_manager
 from tiny_gui.ui import Button
 
 
 def test_button_default_height():
     btn = Button(text="默认按钮")
-    assert btn.DEFAULT_HEIGHT == Button.DEFAULT_HEIGHT
+    # effective_xxx 从当前主题动态解析默认值（§17）
+    assert btn.effective_height == theme_manager.current_theme.height_default
     # font_size 默认 None（哨兵），通过 effective_font_size 取默认值（§17）
     assert btn.font_size is None
-    assert btn.effective_font_size == Button.DEFAULT_FONT_SIZE
+    assert btn.effective_font_size == theme_manager.current_theme.font_size_base
 
 
 def test_button_custom_font_size():

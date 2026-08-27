@@ -7,7 +7,7 @@ import calendar
 import datetime
 from typing import Callable, Optional, Tuple
 
-from ...core import Font, Rect
+from ...core import Color, Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
@@ -113,16 +113,20 @@ class DatePicker(Component):
         self._placeholder = value
         self.request_repaint()
 
-    INPUT_H = theme_manager.current_theme.height_default
     PANEL_H = 32 + 24 + 28 * 6 + 8
     GAP = 4
+
+    @property
+    def effective_input_h(self) -> int:
+        """最终生效的输入框高度（对齐 antd controlHeight）。"""
+        return theme_manager.current_theme.height_default
 
     def _get_panel_offset(self) -> float:
         root = self.get_root_window()
         abs_x, abs_y = self.get_absolute_position()
-        if root and abs_y + self.INPUT_H + self.GAP + self.PANEL_H > root.height:
+        if root and abs_y + self.effective_input_h + self.GAP + self.PANEL_H > root.height:
             return -self.PANEL_H - self.GAP
-        return self.INPUT_H + self.GAP
+        return self.effective_input_h + self.GAP
 
     def _get_month_days(self) -> list:
         cal = calendar.Calendar(firstweekday=6)
@@ -163,11 +167,11 @@ class DatePicker(Component):
         local_x, local_y = event.local_x, event.local_y
 
         if not self._panel_visible:
-            if 0 <= local_x < self.width and 0 <= local_y < self.INPUT_H:
+            if 0 <= local_x < self.width and 0 <= local_y < self.effective_input_h:
                 self._show_panel()
             return
 
-        if 0 <= local_x < self.width and 0 <= local_y < self.INPUT_H:
+        if 0 <= local_x < self.width and 0 <= local_y < self.effective_input_h:
             self._hide_panel()
             return
 
@@ -290,7 +294,7 @@ class DatePicker(Component):
         self._render_input(context)
 
     def _render_input(self, context: IGraphicsContext):
-        input_h = self.INPUT_H
+        input_h = self.effective_input_h
         # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
         bg_color = theme_manager.current_theme.fill_quaternary if not self.enabled else theme_manager.current_theme.bg_container
         border_color = theme_manager.current_theme.border_disabled
@@ -310,10 +314,11 @@ class DatePicker(Component):
             text_color = theme_manager.current_theme.text_disabled if not self.enabled else theme_manager.current_theme.text
         else:
             text = self._placeholder
+            # antd 语义：placeholder 用 colorTextPlaceholder，禁用时用 colorTextDisabled
             text_color = (
-                theme_manager.current_theme.text_placeholder
+                theme_manager.current_theme.text_disabled
                 if not self.enabled
-                else theme_manager.current_theme.text_tertiary
+                else theme_manager.current_theme.text_placeholder
             )
 
         text_rect = Rect(
@@ -329,7 +334,8 @@ class DatePicker(Component):
         abs_x, abs_y = self.get_absolute_position()
         panel_y = abs_y + self._get_panel_offset()
         panel_h = self.PANEL_H
-        bg_color = theme_manager.current_theme.bg_container
+        # antd 语义：浮层用 colorBgElevated
+        bg_color = theme_manager.current_theme.bg_elevated
         border_color = theme_manager.current_theme.border_secondary
 
         context.save()
@@ -408,7 +414,8 @@ class DatePicker(Component):
 
         primary_color = theme_manager.current_theme.primary
         text_color = theme_manager.current_theme.text
-        hover_color = theme_manager.current_theme.primary.with_alpha(40)
+        # antd 语义：hover 用 colorPrimaryBg，today 用描边
+        hover_color = theme_manager.current_theme.primary_bg
 
         for row_i, week in enumerate(weeks):
             for col_i, day in enumerate(week):
@@ -442,9 +449,8 @@ class DatePicker(Component):
                     context.draw_text(day_text, day_rect, active_font, theme_manager.current_theme.white)
                 elif is_today:
                     today_rect = Rect(cell_cx - 12, cell_cy - 12, 24, 24)
-                    context.draw_ellipse(
-                        today_rect, fill_color=primary_color.with_alpha(40), border_color=primary_color
-                    )
+                    # antd 语义：today 为描边态（colorPrimary 边框，透明填充）
+                    context.draw_ellipse(today_rect, fill_color=Color(0, 0, 0, 0), border_color=primary_color)
                     day_text = str(day)
                     tw, th = context.measure_text(day_text, active_font)
                     day_rect = Rect(cell_cx - tw / 2, cell_cy - th / 2, tw, th)
@@ -463,9 +469,9 @@ class DatePicker(Component):
         if self._panel_visible:
             panel_offset = self._get_panel_offset()
             if panel_offset < 0:
-                h = -panel_offset + self.INPUT_H
+                h = -panel_offset + self.effective_input_h
             else:
                 h = panel_offset + self.PANEL_H
         else:
-            h = self.INPUT_H
+            h = self.effective_input_h
         return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + h

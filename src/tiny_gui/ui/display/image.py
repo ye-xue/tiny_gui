@@ -76,13 +76,22 @@ class Image(Component):
         self.request_repaint()
 
     @property
-    def placeholder_color(self) -> Color:
+    def placeholder_color(self) -> Optional[Color]:
         return self._placeholder_color
 
     @placeholder_color.setter
-    def placeholder_color(self, value: Color):
+    def placeholder_color(self, value: Optional[Color]):
+        if getattr(self, "_placeholder_color", None) == value:
+            return
         self._placeholder_color = value
         self.request_repaint()
+
+    @property
+    def effective_placeholder_color(self) -> Color:
+        """最终生效的占位颜色（未指定时使用主题 bg_layout）。"""
+        if self._placeholder_color is not None:
+            return self._placeholder_color
+        return theme_manager.current_theme.bg_layout
 
     def __init__(
         self,
@@ -92,7 +101,7 @@ class Image(Component):
         fit: Union[ImageFit, str] = ImageFit.CONTAIN,
         opacity: float = 1.0,
         radius: float = 0,
-        placeholder_color: Color = theme_manager.current_theme.bg_layout,
+        placeholder_color: Optional[Color] = None,
         **kwargs,
     ):
         """
@@ -103,7 +112,7 @@ class Image(Component):
             fit: 填充模式，可选值为 ImageFit 枚举或字符串（fill/contain/cover/none）
             opacity: 透明度（0.0 ~ 1.0）
             radius: 圆角半径
-            placeholder_color: 无图片时的占位颜色
+            placeholder_color: 无图片时的占位颜色（None 时使用主题 bg_layout）
         """
         super().__init__(**kwargs)
 
@@ -185,7 +194,7 @@ class Image(Component):
         rect = Rect(0, 0, self.width, self.height)
         context.draw_rectangle(
             rect,
-            fill_color=self._placeholder_color,
+            fill_color=self.effective_placeholder_color,
             border_color=theme_manager.current_theme.border_secondary,
             border_width=1,
             radius=self._radius,

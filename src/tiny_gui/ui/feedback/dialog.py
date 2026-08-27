@@ -57,7 +57,7 @@ class Dialog(_OverlayComponentBase):
         DialogType.INFO: "info",
         DialogType.SUCCESS: "success",
         DialogType.WARNING: "warning",
-        DialogType.ERROR: "danger",
+        DialogType.ERROR: "error",
         DialogType.CONFIRM: "warning",
     }
 

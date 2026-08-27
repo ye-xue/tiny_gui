@@ -53,8 +53,8 @@ class TestAlertColor:
 
     def test_effective_color_falls_back_to_default_type(self):
         a = Alert(title="test", type=ComponentType.DEFAULT)
-        colors = Alert._TYPE_COLOR_MAP[ComponentType.DEFAULT]
-        assert a.effective_color == colors["title"]
+        # DEFAULT 类型回退到 info 色（antd 默认 Alert 语义）
+        assert a.effective_color == theme_manager.current_theme.info
 
     def test_effective_color_changes_with_type(self):
         a_success = Alert(title="t", type=ComponentType.SUCCESS)
@@ -68,7 +68,7 @@ class TestAlertColor:
         colors = a._get_colors()
         assert colors["title"] is custom
         # 背景仍为 SUCCESS 类型的 bg
-        assert colors["bg"] == Alert._TYPE_COLOR_MAP[ComponentType.SUCCESS]["bg"]
+        assert colors["bg"] == theme_manager.current_theme.success_bg
 
     def test_color_is_color_instance(self):
         """effective_color 应返回 Color 实例"""
@@ -246,8 +246,10 @@ class TestFormComponentColorParams:
 
     def test_checkbox_default_color(self):
         cb = Checkbox(label="test")
-        assert cb.color == theme_manager.current_theme.primary
-        assert isinstance(cb.color, Color)
+        # color 默认 None，effective_color 动态解析主题色
+        assert cb.color is None
+        assert cb.effective_color == theme_manager.current_theme.primary
+        assert isinstance(cb.effective_color, Color)
 
     def test_checkbox_custom_color(self):
         c = Color.from_hex("#FF0000")
@@ -281,9 +283,12 @@ class TestFormComponentColorParams:
 
     def test_rate_default_colors(self):
         r = Rate()
-        assert r.color == Color.from_hex("#F7BA2A")
-        assert r.void_color == theme_manager.current_theme.border_secondary
-        assert isinstance(r.color, Color)
+        # antd 语义：星星 colorWarning，void 用 fill
+        assert r.color is None
+        assert r.effective_color == theme_manager.current_theme.warning
+        assert r.void_color is None
+        assert r.effective_void_color == theme_manager.current_theme.fill
+        assert isinstance(r.effective_color, Color)
 
     def test_rate_custom_colors(self):
         active = Color.from_hex("#FF0000")
@@ -294,8 +299,9 @@ class TestFormComponentColorParams:
 
     def test_slider_default_color(self):
         s = Slider()
-        assert s.color == theme_manager.current_theme.primary
-        assert isinstance(s.color, Color)
+        assert s.color is None
+        assert s.effective_color == theme_manager.current_theme.primary
+        assert isinstance(s.effective_color, Color)
 
     def test_slider_custom_color(self):
         c = Color.from_hex("#FF0000")
@@ -304,9 +310,12 @@ class TestFormComponentColorParams:
 
     def test_switch_default_colors(self):
         s = Switch()
-        assert s.active_color == theme_manager.current_theme.primary
-        assert s.inactive_color == theme_manager.current_theme.border
-        assert isinstance(s.active_color, Color)
+        # antd 语义：active 默认 colorPrimary，inactive 默认 colorFillQuaternary
+        assert s.active_color is None
+        assert s.effective_active_color == theme_manager.current_theme.primary
+        assert s.inactive_color is None
+        assert s.effective_inactive_color == theme_manager.current_theme.fill_quaternary
+        assert isinstance(s.effective_active_color, Color)
 
     def test_switch_custom_colors(self):
         active = Color.from_hex("#FF0000")
@@ -326,9 +335,10 @@ class TestFeedbackComponentColorParams:
         from tiny_gui.ui.feedback import Spinner
 
         s = Spinner()
-        # Spinner 在构造时将 None 转为主题色
-        assert s.color == theme_manager.current_theme.primary
-        assert isinstance(s.color, Color)
+        # color 默认 None，effective_color 动态解析主题色（主题切换安全）
+        assert s.color is None
+        assert s.effective_color == theme_manager.current_theme.primary
+        assert isinstance(s.effective_color, Color)
 
     def test_spinner_custom_color(self):
         from tiny_gui.ui.feedback import Spinner
@@ -342,14 +352,17 @@ class TestFeedbackComponentColorParams:
 
         s = Spinner(color=Color.from_hex("#FF0000"))
         s.color = None
-        assert s.color == theme_manager.current_theme.primary
+        assert s.color is None
+        assert s.effective_color == theme_manager.current_theme.primary
 
     def test_modal_default_mask_color(self):
         from tiny_gui.ui.feedback import Modal
 
         m = Modal(child=None)
-        assert m.mask_color == theme_manager.current_theme.black
-        assert isinstance(m.mask_color, Color)
+        # antd 语义：默认遮罩 colorBgMask
+        assert m.mask_color is None
+        assert m.effective_mask_color == theme_manager.current_theme.bg_mask
+        assert isinstance(m.effective_mask_color, Color)
 
     def test_modal_custom_mask_color(self):
         from tiny_gui.ui.feedback import Modal
@@ -386,12 +399,14 @@ class TestFeedbackComponentColorParams:
 
         f = Fullscreen(child=None)
         # None 时回退到 theme_manager.current_theme.bg_layout
-        assert f.background_color == theme_manager.current_theme.bg_layout
-        assert isinstance(f.background_color, Color)
+        assert f.background_color is None
+        assert f.effective_background_color == theme_manager.current_theme.bg_layout
+        assert isinstance(f.effective_background_color, Color)
 
     def test_fullscreen_background_color_setter_falls_back(self):
         from tiny_gui.ui.feedback import Fullscreen
 
         f = Fullscreen(child=None, background_color=Color.from_hex("#FF0000"))
         f.background_color = None
-        assert f.background_color == theme_manager.current_theme.bg_layout
+        assert f.background_color is None
+        assert f.effective_background_color == theme_manager.current_theme.bg_layout

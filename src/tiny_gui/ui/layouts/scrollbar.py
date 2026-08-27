@@ -291,16 +291,14 @@ class Scrollbar(Component):
             self.thumb_rect = Rect(thumb_x, thumb_y, thumb_width, self.fixed_size)
 
     def _get_thumb_color(self) -> Color:
-        info_color = theme_manager.current_theme.info
-        if self.is_dragging:
-            return info_color.with_alpha(200)
-        elif self.hovered:
-            return info_color.with_alpha(80)
-        else:
-            return info_color
+        # antd 语义：滑块 colorFillSecondary，hover/拖拽加深为 colorFill
+        theme = theme_manager.current_theme
+        if self.is_dragging or self.hovered:
+            return theme.fill
+        return theme.fill_secondary
 
     def _get_track_color(self) -> Color:
-        return theme_manager.current_theme.info_bg
+        return theme_manager.current_theme.fill_tertiary
 
     def render(self, context: IGraphicsContext):
         self._check_auto_hide()
@@ -331,7 +329,9 @@ class Scrollbar(Component):
                 )
 
             track_rect = Rect(0, 0, self.width, self.height)
-            context.draw_rectangle(track_rect, fill_color=track_color, border_color=None, radius=6)
+            context.draw_rectangle(
+                track_rect, fill_color=track_color, border_color=None, radius=theme_manager.current_theme.border_radius_sm
+            )
 
         thumb_color = self._get_thumb_color()
         if opacity < 1.0:

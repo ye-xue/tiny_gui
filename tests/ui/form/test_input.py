@@ -37,8 +37,9 @@ class TestInput:
         assert inp.multiline is True
 
     def test_default_height(self):
+        from tiny_gui.theme import theme_manager
         inp = Input()
-        assert inp.effective_height == Input.DEFAULT_HEIGHT
+        assert inp.effective_height == theme_manager.current_theme.height_default
 
     def test_custom_font_size(self):
         inp = Input(font_size=20)

@@ -49,7 +49,7 @@ class Disabled(Component):
         disabled: bool = True,
         child: Optional[Component] = None,
         children: Optional[List[Component]] = None,
-        mask_color: Color = theme_manager.current_theme.fill_quaternary,
+        mask_color: Optional[Color] = None,
         mask_opacity: float = 0.05,
         key=None,
     ):
@@ -58,13 +58,13 @@ class Disabled(Component):
             disabled: 是否禁用（布尔值或 Signal/Computed getter）
             child: 单个子组件
             children: 多个子组件列表
-            mask_color: 遮罩颜色（十六进制颜色值）
+            mask_color: 遮罩颜色（None 时使用主题 fill_quaternary，主题切换自动跟随）
             mask_opacity: 遮罩透明度（0.0 ~ 1.0）
             key: 组件标识键
         """
         # setter 依赖的前置字段：disabled/mask_color/mask_opacity setter 有 `if self._xxx == value` 判断，需前置初始化默认值
         self._disabled = True
-        self._mask_color = theme_manager.current_theme.fill_quaternary
+        self._mask_color = None
         self._mask_opacity = 0.05
 
         super().__init__(key=key)
@@ -118,15 +118,24 @@ class Disabled(Component):
         self.request_repaint()
 
     @property
-    def mask_color(self) -> Color:
+    def mask_color(self) -> Optional[Color]:
         return self._mask_color
 
     @mask_color.setter
-    def mask_color(self, value: Color):
+    def mask_color(self, value: Optional[Color]):
         if self._mask_color == value:
             return
         self._mask_color = value
         self.request_repaint()
+
+    _mask_color: Optional[Color]
+
+    @property
+    def effective_mask_color(self) -> Color:
+        """最终生效的遮罩颜色（未指定时使用主题 fill_quaternary）。"""
+        if self._mask_color is not None:
+            return self._mask_color
+        return theme_manager.current_theme.fill_quaternary
 
     @property
     def mask_opacity(self) -> float:
@@ -237,8 +246,8 @@ class Disabled(Component):
         # 禁用时绘制半透明遮罩（局部坐标，原点即组件左上角）
         if self._disabled and self.width > 0 and self.height > 0:
             overlay_rect = Rect(0, 0, self.width, self.height)
-            # ✅ self._mask_color 已是 Color 实例，用 with_alpha 生成带透明度的遮罩
-            overlay_color = self._mask_color.with_alpha(int(self.mask_opacity * 255))
+            # ✅ effective_mask_color 已是 Color 实例，用 with_alpha 生成带透明度的遮罩
+            overlay_color = self.effective_mask_color.with_alpha(int(self.mask_opacity * 255))
             context.draw_rectangle(
                 overlay_rect,
                 fill_color=overlay_color,

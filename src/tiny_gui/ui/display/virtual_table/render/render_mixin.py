@@ -801,7 +801,7 @@ class VirtualTableRenderMixin:
         menu_height = self._MENU_ITEM_HEIGHT * len(items)
 
         # 菜单背景
-        bg_color = theme_manager.current_theme.bg_container
+        bg_color = theme_manager.current_theme.bg_elevated
         border_color = theme_manager.current_theme.border_secondary
         context.draw_rectangle(
             Rect(menu_x, menu_y, menu_width, menu_height),
@@ -813,13 +813,13 @@ class VirtualTableRenderMixin:
 
         # 菜单项
         font = Font(size=12)
-        text_color = theme_manager.current_theme.text_secondary
+        text_color = theme_manager.current_theme.text
         hovered = self._context_menu.get("hovered_idx", -1)
         for i, (label, _action) in enumerate(items):
             item_y = menu_y + i * self._MENU_ITEM_HEIGHT
             # 悬停高亮
             if i == hovered:
-                hover_color = theme_manager.current_theme.primary.with_alpha(20)
+                hover_color = theme_manager.current_theme.primary_bg
                 context.draw_rectangle(
                     Rect(menu_x, item_y, menu_width, self._MENU_ITEM_HEIGHT),
                     fill_color=hover_color,
@@ -1192,7 +1192,7 @@ class VirtualTableRenderMixin:
         row_h = self._get_row_height_at(row_idx)
 
         primary_color = theme_manager.current_theme.primary
-        focus_color = primary_color.with_alpha(180)
+        focus_color = primary_color
         context.draw_rectangle(
             Rect(cx, row_y, col_widths[col_idx], row_h),
             fill_color=None,
@@ -1285,7 +1285,7 @@ class VirtualTableRenderMixin:
         - 上层：分组标题
         - 下层：各列标题
         """
-        header_bg_color = theme_manager.current_theme.bg_layout
+        header_bg_color = theme_manager.current_theme.fill_tertiary
         # 表头背景宽度需覆盖所有列（水平滚动时背景应填充所有列区域）
         total_cols_width = sum(col_widths)
         header_bg_width = max(self.width, total_cols_width)
@@ -1450,7 +1450,7 @@ class VirtualTableRenderMixin:
         """渲染单个列标题"""
         # 拖拽中的列高亮提示
         if self._dragging_col_idx == col_idx:
-            hl_color = theme_manager.current_theme.primary.with_alpha(18)
+            hl_color = theme_manager.current_theme.primary_bg
             context.draw_rectangle(Rect(cx, header_y, col_width, row_height), fill_color=hl_color)
             context.draw_rectangle(
                 Rect(cx, header_y, col_width, row_height),
@@ -1562,7 +1562,7 @@ class VirtualTableRenderMixin:
         row_bg_width = max(self.width, total_content_w)
 
         # 预解析选中高亮色（循环外计算）
-        sel_color_alpha30 = theme_manager.current_theme.primary.with_alpha(30)
+        sel_color_alpha30 = theme_manager.current_theme.primary_bg
 
         for row_idx in range(start_row, end_row + 1):
             if row_idx >= total:
@@ -1614,13 +1614,13 @@ class VirtualTableRenderMixin:
         key = self._get_row_key(data_idx)
 
         if row_idx == self._hovered_row:
-            hover_color = theme_manager.current_theme.primary.with_alpha(15)
+            hover_color = theme_manager.current_theme.fill_tertiary
             context.draw_rectangle(row_rect, fill_color=hover_color)
         elif self._select_mode in (TableSelectMode.ROW, TableSelectMode.MULTI_ROW) and key in self._selected_keys:
-            sel_color = theme_manager.current_theme.primary.with_alpha(20)
+            sel_color = theme_manager.current_theme.primary_bg
             context.draw_rectangle(row_rect, fill_color=sel_color)
         elif self._stripe and row_idx % 2 == 1:
-            stripe_color = theme_manager.current_theme.bg_layout
+            stripe_color = theme_manager.current_theme.fill_tertiary
             context.draw_rectangle(row_rect, fill_color=stripe_color)
 
     def _render_empty_tip(self, context: IGraphicsContext):

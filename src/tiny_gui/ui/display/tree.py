@@ -225,10 +225,10 @@ class Tree(Component):
         # ✅ theme_manager.current_theme.X 现在直接返回 Color 实例，无需 to_rgb/from_tuple 往返
         primary_color = theme_manager.current_theme.primary
         text_color = theme_manager.current_theme.text
-        text_secondary_color = theme_manager.current_theme.text_disabled
-        hover_bg_color = theme_manager.current_theme.bg_layout
-        # 选中态：primary + alpha=20
-        selected_bg_color = primary_color.with_alpha(20)
+        disabled_color = theme_manager.current_theme.text_disabled
+        # antd Tree hover 用 fill 系列（colorFillTertiary），选中用 colorPrimaryBg
+        hover_bg_color = theme_manager.current_theme.fill_tertiary
+        selected_bg_color = theme_manager.current_theme.primary_bg
 
         context.save_clip()
         context.clip_rect(0, 0, self.width, self.height)
@@ -269,7 +269,7 @@ class Tree(Component):
                 text_x = indent_x + 20
 
             label_color = (
-                primary_color if node.selected else (text_secondary_color if node.disabled else text_color)
+                primary_color if node.selected else (disabled_color if node.disabled else text_color)
             )
             _, text_height = context.measure_text(node.label, font)
             text_y = row_y + (self._row_height - text_height) / 2

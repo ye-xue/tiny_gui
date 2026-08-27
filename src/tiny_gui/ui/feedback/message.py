@@ -337,12 +337,13 @@ class Message(_OverlayComponentBase):
             "danger": theme_manager.current_theme.error,
             "info": theme_manager.current_theme.info,
         }
-        icon = icon_fn(size=icon_size, color=type_colors.get(text_type, theme_manager.current_theme.text_secondary))
+        icon = icon_fn(size=icon_size, color=type_colors.get(text_type, theme_manager.current_theme.info))
 
         parts = {
             "icon": icon,
+            # antd 语义：内容文字 colorText，类型色只出现在图标
             "content": Text(
-                text=msg["content"], font_size=theme_manager.current_theme.font_size_base, type=text_type, wrap=True
+                text=msg["content"], font_size=theme_manager.current_theme.font_size_base, type="default", wrap=True
             ),
         }
         parts["icon"].parent = self
@@ -479,16 +480,10 @@ class Message(_OverlayComponentBase):
         for msg in self.active_messages:
             if msg["timer_id"] is None:
                 self._start_auto_close_timer(msg)
-            msg_type = msg["type"]
 
-            color_map = {
-                MessageType.SUCCESS: theme_manager.current_theme.success_bg,
-                MessageType.WARNING: theme_manager.current_theme.warning_bg,
-                MessageType.ERROR: theme_manager.current_theme.error_bg,
-                MessageType.INFO: theme_manager.current_theme.info_bg,
-            }
-
-            bg_color = color_map.get(msg_type, color_map[MessageType.INFO])
+            # antd 语义：Message 容器用 colorBgElevated + boxShadow，类型色只出现在图标
+            bg_color = theme_manager.current_theme.bg_elevated
+            shadow_color = theme_manager.current_theme.shadow_medium_color
 
             # 入场动画：淡入 + 从上方滑入（progress 0→1）
             progress = self._msg_anim_progress(msg)
@@ -502,7 +497,9 @@ class Message(_OverlayComponentBase):
                 context.save()
                 context.translate(0, slide_y)
                 context.set_opacity(progress)
-            # color_map 中已是 Color 实例，直接使用，避免每帧 Color.from_hex 解析
+            # ✅ bg_elevated 已是 Color 实例，直接使用，避免每帧 Color.from_hex 解析
+            shadow_rect = Rect(bg_rect.x, bg_rect.y + 4, bg_rect.width, bg_rect.height)
+            context.draw_rectangle(shadow_rect, fill_color=shadow_color, radius=border_radius)
             context.draw_rectangle(bg_rect, fill_color=bg_color, radius=border_radius)
 
             for comp in msg["_parts"].values():

@@ -18,7 +18,7 @@
   - [§13 反馈组件的 visible 代理模式](#13-反馈组件的-visible-代理模式)
   - [§14 数据节点类的 children 默认值规范](#14-数据节点类的-children-默认值规范)
   - [§15 convert_enum 字符串转换规则](#15-convert_enum-字符串转换规则)
-  - [§16 DesignTokens.hex_to_rgb 工具方法](#16-designtokenshex_to_rgb-工具方法)
+  - [§16 颜色转换工具方法](#16-颜色转换工具方法)
   - [§17 effective_xxx 属性优先级规范](#17-effective_xxx-属性优先级规范)
   - [§18 坐标计算与渲染分离原则](#18-坐标计算与渲染分离原则)
   - [§19 子组件布局完整性原则](#19-子组件布局完整性原则)
@@ -397,7 +397,10 @@ def layout(self, constraints):
 
 - **Theme 系统**：基于 Ant Design 5.x 设计，`Theme` 持有所有属性（扁平），从 `SeedTokens` 自动生成。组件通过 `theme_manager.current_theme` 获取当前主题属性。
 - **统一调色板**：所有颜色、间距、圆角必须通过 `theme_manager.current_theme` 获取，禁止在组件中硬编码十六进制颜色值。
-- **动态切换**：框架支持运行时切换主题（Light/Dark），组件应通过监听主题变更或引用 Token 自动适配。
+- **动态切换**：框架支持运行时切换主题（`theme_manager.set_theme()` / `toggle_dark_mode()`），`Window` 已注册主题监听（切换时自动整窗重布局 + 重绘）。**组件规范**：
+  - 颜色/尺寸**在 render/layout 时从 `theme_manager.current_theme` 动态读取**（如 `effective_xxx` 属性），禁止在类属性、模块级常量或 `__init__` 默认参数中缓存主题值（导入时冻结，切主题不更新）
+  - 类级 `_TYPE_COLOR_MAP`/`_SIZE_CONFIG` 类映射须改为每次访问动态构建（参照 `text.py` 的 `effective_color` 模式）
+  - 需要 `effective_xxx` 的默认参数一律 `Optional = None`，由 `effective_xxx` 在访问时解析
 
 ### 7. 平台无关性目标
 
@@ -1305,16 +1308,19 @@ Notification(position="top_right")   # snake_case
 Notification(position=NotificationPosition.TOP_RIGHT)  # 枚举
 ```
 
-### 16. `DesignTokens.hex_to_rgb` 工具方法
+### 16. 颜色转换工具方法
 
-颜色转换统一使用 `Color.from_hex()` / `Color.to_rgb()`，禁止在组件中重复定义 `_hex_to_rgb`：
+颜色转换统一使用 `Color.from_hex()` / `Color.to_rgb()`，禁止在组件中重复定义 `_hex_to_rgb`。主题 token（`theme_manager.current_theme.X`）**已是 `Color` 实例**，可直接使用，无需任何转换：
 
 ```python
-# ✅ 正确：使用 Color 工具方法
-rgb = Color.from_hex('#409EFF').to_rgb()
+# ✅ 正确：使用 Color 工具方法解析用户传入的颜色字符串
+rgb = Color.from_hex('#1677FF').to_rgb()
 
-# ✅ 正确：非 # 开头的颜色名使用 ColorAccessor
-rgb = theme_manager.current_theme.primary.to_rgb()
+# ✅ 正确：主题 token 直接就是 Color 实例，无需转换
+color = theme_manager.current_theme.primary  # 直接传给渲染层 / Color.mix / with_alpha
+
+# ❌ 错误：对主题 token 做 from_hex/to_rgb 往返（主题 token 已是 Color）
+hex_str = f"#{theme_manager.current_theme.primary.r:02x}..."
 
 # ❌ 错误：在组件中重复定义 _hex_to_rgb
 @staticmethod
@@ -1343,7 +1349,7 @@ def _hex_to_rgb(hex_color: str) -> tuple:
         ↓ 有则使用
 从 type/size 枚举派生的值（_SIZE_CONFIG / _TYPE_COLOR_MAP）
         ↓ 有则使用
-DesignTokens 默认值
+主题 token 默认值
 ```
 
 #### 规范定义

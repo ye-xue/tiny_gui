@@ -128,6 +128,7 @@ class Theme:
         self.text_tertiary = neutral["text_tertiary"]
         self.text_quaternary = neutral["text_quaternary"]
         self.text_placeholder = neutral["text_quaternary"]
+        # antd 的 colorTextPlaceholder 语义独立（默认值与 colorTextQuaternary 相同）
         self.text_disabled = neutral["text_quaternary"]
 
         self.fill = neutral["fill"]
@@ -167,10 +168,16 @@ class Theme:
         self.height_default = seeds.height_default
         self.height_large = seeds.height_large
 
-        # === 阴影（从 bg/text 基色派生）===
-        self.shadow_light = f"0 2px 4px {alpha(seeds.color_text_base, 0.12)}"
-        self.shadow_medium = f"0 4px 8px {alpha(seeds.color_text_base, 0.16)}"
-        self.shadow_heavy = f"0 8px 16px {alpha(seeds.color_text_base, 0.20)}"
+        # === 阴影（从 bg/text 基色派生，可直接被组件消费）===
+        self.shadow_light_color = alpha(seeds.color_text_base, 0.12)
+        self.shadow_medium_color = alpha(seeds.color_text_base, 0.16)
+        self.shadow_heavy_color = alpha(seeds.color_text_base, 0.20)
+        self.shadow_light_offset_y = 2
+        self.shadow_medium_offset_y = 4
+        self.shadow_heavy_offset_y = 8
+        self.shadow_light_blur = 4
+        self.shadow_medium_blur = 8
+        self.shadow_heavy_blur = 16
 
         # === 动画（静态，不随主题变化）===
         self.duration_fast = 100

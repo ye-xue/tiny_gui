@@ -87,13 +87,13 @@ def test_button_plain_default():
 
 
 def test_button_effective_xxx_defaults():
-    """样式参数默认 None，effective_xxx 返回默认值"""
+    """样式参数默认 None，effective_xxx 返回主题默认值"""
     btn = Button(text="x")
     assert btn.font_size is None
     assert btn.padding_x is None
-    assert btn.effective_font_size == Button.DEFAULT_FONT_SIZE
+    assert btn.effective_font_size == theme_manager.current_theme.font_size_base
     assert btn.effective_padding_x == Button.DEFAULT_PADDING_X
-    assert btn.effective_height == Button.DEFAULT_HEIGHT
+    assert btn.effective_height == theme_manager.current_theme.height_default
 
 
 def test_button_effective_xxx_override():

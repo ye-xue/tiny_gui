@@ -61,7 +61,8 @@ def test_spinner_preferred_size_without_child():
     spinner = Spinner()
 
     size = spinner.get_preferred_size()
-    assert size == (Spinner.DEFAULT_SIZE, Spinner.DEFAULT_SIZE)
+    expected = spinner.effective_size
+    assert size == (expected, expected)
 
 
 def test_spinner_hit_test_blocks_when_loading():

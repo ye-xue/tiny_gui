@@ -75,13 +75,6 @@ class Notification(_OverlayComponentBase):
     # 注册到 OverlayStack 的 notification 层级（由 _OverlayComponentBase 自动管理）
     _overlay_layer_name = "notification"
 
-    _TYPE_COLOR_MAP = {
-        MessageType.SUCCESS: theme_manager.current_theme.success,
-        MessageType.WARNING: theme_manager.current_theme.warning,
-        MessageType.ERROR: theme_manager.current_theme.error,
-        MessageType.INFO: theme_manager.current_theme.primary,
-    }
-
     _TYPE_ICON_MAP = {
         MessageType.SUCCESS: CheckCircle,
         MessageType.WARNING: ExclamationCircle,
@@ -89,7 +82,17 @@ class Notification(_OverlayComponentBase):
         MessageType.INFO: InfoCircle,
     }
 
-    # Element Plus notification variables
+    def _get_type_color(self, msg_type: MessageType):
+        """按类型从当前主题动态解析图标颜色（主题切换安全）。"""
+        color_map = {
+            MessageType.SUCCESS: theme_manager.current_theme.success,
+            MessageType.WARNING: theme_manager.current_theme.warning,
+            MessageType.ERROR: theme_manager.current_theme.error,
+            MessageType.INFO: theme_manager.current_theme.info,
+        }
+        return color_map.get(msg_type, theme_manager.current_theme.info)
+
+    # antd notification 布局常量
     _ICON_SIZE = 24
     _PADDING_TOP = 14
     _PADDING_RIGHT = 26
@@ -208,7 +211,7 @@ class Notification(_OverlayComponentBase):
         found = -1
         for i, item in enumerate(self._items):
             item_h = self._get_item_height(item)
-            # Element Plus: close button at top: 18px, right: 15px
+            # 关闭按钮位置：右上角: 18px, right: 15px
             close_cx = self.width - 15
             close_cy = y_offset + 18
             half = self._CLOSE_SIZE / 2
@@ -234,7 +237,7 @@ class Notification(_OverlayComponentBase):
             self._hovered_close = -1
 
     def _get_item_height(self, item: NotificationItem) -> float:
-        # Element Plus: padding 14px top/bottom, icon size 24px
+        # 内边距：上下 14px, icon size 24px
         # Title line height = icon size (24px)
         # Content margin-top 6px, line-height 24px
         h = self._PADDING_TOP + self._ICON_SIZE + self._PADDING_BOTTOM
@@ -269,24 +272,24 @@ class Notification(_OverlayComponentBase):
         item_h = self._get_item_height(item)
         item_y = y_offset
 
-        # Element Plus: shadow 0 2px 4px rgba(0,0,0,0.12)
-        shadow_color = theme_manager.current_theme.black.with_alpha(31)
+        # ✅ antd 语义：通知浮层 = colorBgElevated + boxShadow
+        shadow_color = theme_manager.current_theme.shadow_medium_color
         shadow_rect = Rect(1, item_y + 2, self.width, item_h)
         context.draw_rectangle(shadow_rect, fill_color=shadow_color, radius=theme_manager.current_theme.border_radius)
 
-        # Element Plus: bg-overlay, border-lighter, radius 8px
+        # 通知容器：bg_elevated + border_secondary
         item_rect = Rect(0, item_y, self.width, item_h)
         context.draw_rectangle(
             item_rect,
-            fill_color=theme_manager.current_theme.bg_container,
+            fill_color=theme_manager.current_theme.bg_elevated,
             border_color=theme_manager.current_theme.border_secondary,
             border_width=1,
             radius=theme_manager.current_theme.border_radius,
         )
 
-        # Element Plus: type icon on the left
+        # 类型图标（类型色只出现在图标上）
         msg_type = self.convert_enum(item.type, MessageType)
-        color_hex = self._TYPE_COLOR_MAP.get(msg_type, theme_manager.current_theme.primary)
+        color_hex = self._get_type_color(msg_type)
         icon_class = self._TYPE_ICON_MAP.get(msg_type, InfoCircle)
         icon_size = self._ICON_SIZE
         icon_x = self._PADDING_LEFT
@@ -298,27 +301,27 @@ class Notification(_OverlayComponentBase):
         icon.update_absolute_position()
         icon.paint(context)
 
-        # Element Plus: title and content group
+        # 标题与内容组
         group_x = self._PADDING_LEFT + icon_size + self._GROUP_MARGIN_LEFT
         group_right = self._PADDING_RIGHT + self._CLOSE_SIZE
         group_w = self.width - group_x - group_right
 
-        # Title: font-weight bold, font-size 16px, color text-primary
+        # 标题：加粗 16px colorText
         font_title = Font(size=theme_manager.current_theme.font_size_lg, weight=700)
         title_rect = Rect(group_x, item_y + self._PADDING_TOP, group_w, self._ICON_SIZE)
         context.draw_text(item.title, title_rect, font_title, theme_manager.current_theme.text)
 
-        # Content: font-size 14px, color text-regular, margin-top 6px
+        # 内容：14px colorTextSecondary
         if item.message:
             font_msg = Font(size=theme_manager.current_theme.font_size_base, weight=400)
             msg_y = item_y + self._PADDING_TOP + self._ICON_SIZE + 6
             msg_rect = Rect(group_x, msg_y, group_w, 24)
             context.draw_text(item.message, msg_rect, font_msg, theme_manager.current_theme.text_secondary)
 
-        # Element Plus: close button at top: 18px, right: 15px
+        # 关闭按钮位置：右上角: 18px, right: 15px
         close_cx = self.width - 15
         close_cy = item_y + 18
-        # Element Plus: close color = text-placeholder, hover = text-secondary
+        # 关闭按钮色：text_placeholder，hover text_tertiary
         if close_hovered:
             close_color = theme_manager.current_theme.text_tertiary
         else:

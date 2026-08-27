@@ -32,7 +32,6 @@ class Checkbox(Component):
     """
 
     DEFAULT_BOX_SIZE = 16
-    DEFAULT_FONT_SIZE = theme_manager.current_theme.font_size_base
 
     @property
     def checked(self) -> bool:
@@ -80,9 +79,9 @@ class Checkbox(Component):
         indeterminate: bool = False,
         on_change: Optional[Callable[[bool], None]] = None,
         enabled: bool = True,
-        color: Color = theme_manager.current_theme.primary,
+        color: Optional[Color] = None,
         box_size: int = DEFAULT_BOX_SIZE,
-        font_size: int = DEFAULT_FONT_SIZE,
+        font_size: Optional[int] = None,
         **kwargs,
     ):
         """
@@ -92,9 +91,9 @@ class Checkbox(Component):
             indeterminate: 是否半选状态
             on_change: 选中状态变化回调，参数为当前是否选中
             enabled: 是否启用
-            color: 主色
+            color: 主色（None 时使用主题 primary）
             box_size: 复选框方框尺寸
-            font_size: 标签字体大小
+            font_size: 标签字体大小（None 时使用主题 font_size_base）
         """
         super().__init__(**kwargs)
 
@@ -102,6 +101,8 @@ class Checkbox(Component):
         self._hovered = False
         self._pressed = False
         self._on_change = on_change
+        # color setter 有相等性守卫，需前置初始化
+        self._color = None
 
         # property 参数走 setter
         if indeterminate:
@@ -120,22 +121,40 @@ class Checkbox(Component):
         self.on(EventType.MOUSE_UP, self._handle_mouse_up)
 
     @property
-    def font_size(self) -> int:
+    def font_size(self) -> Optional[int]:
         return self._font_size
 
     @font_size.setter
-    def font_size(self, value: int):
+    def font_size(self, value: Optional[int]):
         self._font_size = value
         self.request_repaint()
 
     @property
-    def color(self) -> Color:
+    def effective_font_size(self) -> int:
+        """最终生效的字体大小（用户值优先于主题 font_size_base）。"""
+        if self._font_size is not None:
+            return self._font_size
+        return theme_manager.current_theme.font_size_base
+
+    @property
+    def color(self) -> Optional[Color]:
         return self._color
 
     @color.setter
-    def color(self, value: Color):
+    def color(self, value: Optional[Color]):
+        if getattr(self, "_color", None) == value:
+            return
         self._color = value
         self.request_repaint()
+
+    _color: Optional[Color]
+
+    @property
+    def effective_color(self) -> Color:
+        """最终生效的主色（用户值优先于主题 primary）。"""
+        if self._color is not None:
+            return self._color
+        return theme_manager.current_theme.primary
 
     @property
     def box_size(self) -> int:
@@ -184,14 +203,14 @@ class Checkbox(Component):
 
     def get_preferred_size(self) -> Tuple[float, float]:
         box = self._box_size
-        h: float = max(box, self._font_size + 4)
+        h: float = max(box, self.effective_font_size + 4)
 
         w: float = box
         if self._label:
             char_count = len(self._label)
             chinese_chars = sum(1 for c in self._label if "\u4e00" <= c <= "\u9fff")
             other_chars = char_count - chinese_chars
-            label_width = chinese_chars * self._font_size + other_chars * (self._font_size * 0.6) + 8
+            label_width = chinese_chars * self.effective_font_size + other_chars * (self.effective_font_size * 0.6) + 8
             w += 8 + label_width
 
         return (float(w), float(h))
@@ -208,26 +227,31 @@ class Checkbox(Component):
         # 局部坐标：方框原点为 (0, box_y)
         box_rect = Rect(0, box_y, box, box)
 
-        border_radius = 2
+        # antd 语义：复选框圆角使用 borderRadiusSM
+        border_radius = theme_manager.current_theme.border_radius_sm
 
-        # ✅ theme_manager.current_theme.X 已是 Color 实例；self._color 已归一化为 Color
-        white = theme_manager.current_theme.white
+        # ✅ theme_manager.current_theme.X 已是 Color 实例；self.effective_color 已归一化为 Color
+        theme = theme_manager.current_theme
+        white = theme.white
+        theme_color = self.effective_color
         if not self.enabled:
-            bg_color = theme_manager.current_theme.fill_quaternary
-            border_color = theme_manager.current_theme.border_disabled
-            check_color = theme_manager.current_theme.text_disabled
+            bg_color = theme.fill_quaternary
+            border_color = theme.border_disabled
+            check_color = theme.text_disabled
         elif self._check_state == CheckState.CHECKED:
-            bg_color = self._color
-            border_color = self._color
+            bg_color = theme_color
+            border_color = theme_color
             check_color = white
         elif self._check_state == CheckState.INDETERMINATE:
-            bg_color = self._color
-            border_color = self._color
+            bg_color = theme_color
+            border_color = theme_color
             check_color = white
         else:
-            border_color = self._color if self._hovered else theme_manager.current_theme.border
-            bg_color = theme_manager.current_theme.bg_container
-            check_color = self._color
+            # 悬停边框：未指定 color 时用 primary_hover（antd colorPrimaryHover）
+            hover_border = theme.primary_hover if self._color is None else theme_color
+            border_color = hover_border if self._hovered else theme.border
+            bg_color = theme.bg_container
+            check_color = theme_color
 
         context.draw_rectangle(
             box_rect,
@@ -243,7 +267,7 @@ class Checkbox(Component):
             self._draw_indeterminate(context, box_rect, check_color)
 
         if self._label:
-            font = Font(size=self._font_size, weight=400)
+            font = Font(size=self.effective_font_size, weight=400)
             _, text_height = context.measure_text(self._label, font)
 
             # 局部坐标：label 起始 x = box + spacing，y 居中
@@ -251,9 +275,10 @@ class Checkbox(Component):
             label_y = (self.height - text_height) / 2
 
             if not self.enabled:
-                text_color = theme_manager.current_theme.text_disabled
+                text_color = theme.text_disabled
             else:
-                text_color = theme_manager.current_theme.text_secondary
+                # antd 语义：label 文字使用 colorText
+                text_color = theme.text
 
             label_rect = Rect(label_x, label_y, self.width - box - 8, text_height)
             context.draw_text(self._label, label_rect, font, text_color)

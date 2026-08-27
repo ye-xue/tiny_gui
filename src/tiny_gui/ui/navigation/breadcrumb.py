@@ -47,8 +47,6 @@ class Breadcrumb(Component):
 
     """
 
-    DEFAULT_FONT_SIZE = theme_manager.current_theme.font_size_base
-
     @property
     def items(self) -> List["BreadcrumbItem"]:
         return self._items
@@ -103,14 +101,14 @@ class Breadcrumb(Component):
             if is_last or not item.path:
                 item_text = Text(
                     text=item.text,
-                    font_size=self.DEFAULT_FONT_SIZE,
+                    font_size=theme_manager.current_theme.font_size_base,
                     type="default",
                 )
                 row_children.append(item_text)
             else:
                 nav_text = Text(
                     text=item.text,
-                    font_size=self.DEFAULT_FONT_SIZE,
+                    font_size=theme_manager.current_theme.font_size_base,
                     type="primary",
                 )
                 clickable = Container(
@@ -122,8 +120,9 @@ class Breadcrumb(Component):
             if not is_last:
                 sep_text = Text(
                     text=f" {self._separator} ",
-                    font_size=self.DEFAULT_FONT_SIZE,
+                    font_size=theme_manager.current_theme.font_size_base,
                     type="default",
+                    color=theme_manager.current_theme.text_tertiary,
                 )
                 row_children.append(sep_text)
 
@@ -137,7 +136,7 @@ class Breadcrumb(Component):
             self.request_layout()
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        return (300, self.DEFAULT_FONT_SIZE + 4)
+        return (300, theme_manager.current_theme.font_size_base + 4)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         if not self._root:

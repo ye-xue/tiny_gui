@@ -42,38 +42,42 @@ class Alert(Component):
 
     """
 
-    _TYPE_COLOR_MAP = {
-        ComponentType.SUCCESS: {
-            "bg": theme_manager.current_theme.success_bg,
-            "border": theme_manager.current_theme.success_border,
-            "title": theme_manager.current_theme.success,
-            "icon": CheckCircle,
-        },
-        ComponentType.WARNING: {
-            "bg": theme_manager.current_theme.warning_bg,
-            "border": theme_manager.current_theme.warning_border,
-            "title": theme_manager.current_theme.warning,
-            "icon": ExclamationCircle,
-        },
-        ComponentType.DANGER: {
-            "bg": theme_manager.current_theme.error_bg,
-            "border": theme_manager.current_theme.error_border,
-            "title": theme_manager.current_theme.error,
-            "icon": CloseCircle,
-        },
-        ComponentType.INFO: {
-            "bg": theme_manager.current_theme.info_bg,
-            "border": theme_manager.current_theme.info_border,
-            "title": theme_manager.current_theme.info,
-            "icon": InfoCircle,
-        },
-        ComponentType.DEFAULT: {
-            "bg": theme_manager.current_theme.info_bg,
-            "border": theme_manager.current_theme.info_border,
-            "title": theme_manager.current_theme.info,
-            "icon": InfoCircle,
-        },
-    }
+    def _get_type_colors(self) -> dict:
+        """按类型从当前主题动态解析配色（主题切换安全）。"""
+        theme = theme_manager.current_theme
+        color_map = {
+            ComponentType.SUCCESS: {
+                "bg": theme.success_bg,
+                "border": theme.success_border,
+                "title": theme.success,
+                "icon": CheckCircle,
+            },
+            ComponentType.WARNING: {
+                "bg": theme.warning_bg,
+                "border": theme.warning_border,
+                "title": theme.warning,
+                "icon": ExclamationCircle,
+            },
+            ComponentType.DANGER: {
+                "bg": theme.error_bg,
+                "border": theme.error_border,
+                "title": theme.error,
+                "icon": CloseCircle,
+            },
+            ComponentType.INFO: {
+                "bg": theme.info_bg,
+                "border": theme.info_border,
+                "title": theme.info,
+                "icon": InfoCircle,
+            },
+            ComponentType.DEFAULT: {
+                "bg": theme.info_bg,
+                "border": theme.info_border,
+                "title": theme.info,
+                "icon": InfoCircle,
+            },
+        }
+        return color_map.get(self._type, color_map[ComponentType.INFO])
 
     @property
     def title(self) -> str:
@@ -186,18 +190,18 @@ class Alert(Component):
         self._rebuild()
 
     def _get_colors(self) -> dict:
-        colors = self._TYPE_COLOR_MAP.get(self._type, self._TYPE_COLOR_MAP[ComponentType.DEFAULT])
+        colors = self._get_type_colors()
         if self._color is not None:
             colors = dict(colors)
             colors["title"] = self._color
-            colors["icon"] = self._TYPE_COLOR_MAP.get(self._type, self._TYPE_COLOR_MAP[ComponentType.DEFAULT])["icon"]
+            colors["icon"] = self._get_type_colors()["icon"]
         return colors
 
     @property
     def effective_color(self) -> Color:
         if self._color is not None:
             return self._color
-        colors = self._TYPE_COLOR_MAP.get(self._type, self._TYPE_COLOR_MAP[ComponentType.DEFAULT])
+        colors = self._get_type_colors()
         return cast(Color, colors["title"])
 
     def _handle_close(self):

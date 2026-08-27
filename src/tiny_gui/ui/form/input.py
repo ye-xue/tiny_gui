@@ -5,7 +5,7 @@ Input 输入框组件
 
 from typing import Callable, Optional, Tuple, Union
 
-from ...core import Color, Font, Rect
+from ...core import Font, Rect
 from ...core.events import EventType, ImePurpose
 from ...core.logger import logger
 from ...core.text_utils import (
@@ -24,10 +24,8 @@ from ..enums import InputType
 class Input(Component):
     """输入框组件 - 支持多种类型(text/password/textarea)，支持中文输入法，支持主题参数自定义"""
 
-    DEFAULT_HEIGHT = theme_manager.current_theme.height_default
     DEFAULT_PADDING_X = 12
     DEFAULT_PADDING_Y = 8
-    DEFAULT_FONT_SIZE = theme_manager.current_theme.font_size_base
     # 光标闪烁周期（毫秒，timer 驱动）
     _BLINK_INTERVAL_MS = 350
     _blink_timer_id: Optional[int]
@@ -57,7 +55,9 @@ class Input(Component):
     def effective_height(self) -> int:
         if self._resize_height is not None:
             return self._resize_height
-        return self.DEFAULT_HEIGHT
+        return theme_manager.current_theme.height_default
+
+    _border_radius: Optional[int]
 
     @property
     def border_radius(self) -> int:
@@ -99,7 +99,7 @@ class Input(Component):
 
     @property
     def effective_font_size(self) -> int:
-        return self._font_size if self._font_size is not None else self.DEFAULT_FONT_SIZE
+        return self._font_size if self._font_size is not None else theme_manager.current_theme.font_size_base
 
     @property
     def effective_padding_x(self) -> int:
@@ -221,7 +221,7 @@ class Input(Component):
         self,
         text: str = "",
         placeholder: str = "",
-        font_size: int = DEFAULT_FONT_SIZE,
+        font_size: Optional[int] = None,
         max_length: int = 0,
         max_lines: int = 0,
         min_lines: int = 1,
@@ -291,7 +291,8 @@ class Input(Component):
         self.padding_x = padding_x
         self.padding_y = padding_y
         self.font_size = font_size
-        self.border_radius = border_radius if border_radius is not None else theme_manager.current_theme.border_radius_sm
+        # border_radius=None 时走 property 动态回退（主题切换安全）
+        self._border_radius = border_radius
         self.show_password = show_password
 
         self.cursor_pos = len(str(self.text))
@@ -484,7 +485,7 @@ class Input(Component):
         self.text = new_text
 
     def _calc_line_height(self) -> int:
-        return self._line_height if self._line_height > 0 else (self.effective_font_size or self.DEFAULT_FONT_SIZE) + 2
+        return self._line_height if self._line_height > 0 else self.effective_font_size + 2
 
     def _calc_display_lines(self) -> int:
         lines = self._get_text().split("\n") if self._get_text() else [""]
@@ -1782,11 +1783,11 @@ class Input(Component):
             self._auto_scroll_to_cursor = False
         self.scroll_offset_y = max(0, min(self.scroll_offset_y, max_scroll_y))
 
-        # ✅ theme_manager.current_theme.X 已是 Color 实例；text_color_map 仅用于按名称查找
+        # ✅ theme_manager.current_theme.X 已是 Color 实例；text_color_map 仅用于按名称查找（antd 命名）
         text_color_map = {
-            "text_primary": theme_manager.current_theme.text,
-            "text_regular": theme_manager.current_theme.text_secondary,
-            "text_secondary": theme_manager.current_theme.text_tertiary,
+            "text": theme_manager.current_theme.text,
+            "text_secondary": theme_manager.current_theme.text_secondary,
+            "text_tertiary": theme_manager.current_theme.text_tertiary,
             "text_disabled": theme_manager.current_theme.text_disabled,
         }
         text_color = text_color_map.get(text_color_name, theme_manager.current_theme.text)
@@ -1796,13 +1797,15 @@ class Input(Component):
         if self.has_selection() and self.focused:
             sel_start = min(self.selection_start, self.selection_end)
             sel_end = max(self.selection_start, self.selection_end)
-            sel_color = theme_manager.current_theme.primary
+            # antd 语义：选区背景用 colorPrimaryBg
+            sel_color = theme_manager.current_theme.primary_bg
 
         if not full_text and self.placeholder:
+            # antd 语义：placeholder 用 colorTextPlaceholder，禁用时用 colorTextDisabled
             placeholder_color = (
-                theme_manager.current_theme.text_placeholder
+                theme_manager.current_theme.text_disabled
                 if not self.enabled
-                else theme_manager.current_theme.text_tertiary
+                else theme_manager.current_theme.text_placeholder
             )
             if "\n" in self.placeholder:
                 placeholder_wrapped = self._get_wrapped_lines(self.placeholder, visible_width, font, context)
@@ -1912,7 +1915,7 @@ class Input(Component):
         else:
             bg_color = theme_manager.current_theme.bg_container
             border_color = theme_manager.current_theme.primary if self.focused else theme_manager.current_theme.border
-            text_color_name = "text_primary"
+            text_color_name = "text"
 
         rect = Rect(0, 0, self.width, self.height)
 
@@ -1955,11 +1958,11 @@ class Input(Component):
 
         if not text_str and not self._ime_composition_text:
             if self.placeholder:
-                # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
+                # ✅ antd 语义：placeholder 用 colorTextPlaceholder，禁用时用 colorTextDisabled
                 placeholder_color = (
-                    theme_manager.current_theme.text_placeholder
+                    theme_manager.current_theme.text_disabled
                     if not self.enabled
-                    else theme_manager.current_theme.text_tertiary
+                    else theme_manager.current_theme.text_placeholder
                 )
 
                 visible_width = max(0, self.width - self.effective_padding_x * 2)
@@ -2043,15 +2046,15 @@ class Input(Component):
 
                 if visible_sel_width > 0:
                     sel_rect = Rect(visible_sel_x, sel_y, visible_sel_width, text_height)
-                    # ✅ theme_manager.current_theme.primary 已是 Color 实例
-                    sel_color = theme_manager.current_theme.primary
+                    # ✅ antd 语义：选区背景用 colorPrimaryBg
+                    sel_color = theme_manager.current_theme.primary_bg
                     context.draw_rectangle(sel_rect, fill_color=sel_color)
 
-            # ✅ text_color_map 仅用于按名称查找；theme_manager.current_theme.X 已是 Color 实例
+            # ✅ text_color_map 仅用于按名称查找（antd 命名）；theme_manager.current_theme.X 已是 Color 实例
             text_color_map = {
-                "text_primary": theme_manager.current_theme.text,
-                "text_regular": theme_manager.current_theme.text_secondary,
-                "text_secondary": theme_manager.current_theme.text_tertiary,
+                "text": theme_manager.current_theme.text,
+                "text_secondary": theme_manager.current_theme.text_secondary,
+                "text_tertiary": theme_manager.current_theme.text_tertiary,
                 "text_disabled": theme_manager.current_theme.text_disabled,
             }
             text_color = text_color_map.get(text_color_name, theme_manager.current_theme.text)
@@ -2103,8 +2106,8 @@ class Input(Component):
         btn_y = (self.height - btn_size) // 2
 
         if self._clear_btn_hovered:
-            # ✅ theme_manager.current_theme.X 已是 Color 实例，用 with_alpha 生成悬停色
-            hover_color = theme_manager.current_theme.text_tertiary.with_alpha(40)
+            # ✅ antd 语义：悬停圆用 colorFillTertiary
+            hover_color = theme_manager.current_theme.fill_tertiary
             hover_rect = Rect(btn_x - 2, btn_y - 2, btn_size + 4, btn_size + 4)
             context.draw_rectangle(hover_rect, fill_color=hover_color, radius=btn_size // 2 + 2)
 
@@ -2125,8 +2128,8 @@ class Input(Component):
         btn_y = (self.height - btn_size) // 2
 
         if self._toggle_btn_hovered:
-            # ✅ theme_manager.current_theme.X 已是 Color 实例，用 with_alpha 生成悬停色
-            hover_color = theme_manager.current_theme.text_tertiary.with_alpha(40)
+            # ✅ antd 语义：悬停圆用 colorFillTertiary
+            hover_color = theme_manager.current_theme.fill_tertiary
             hover_rect = Rect(btn_x - 2, btn_y - 2, btn_size + 4, btn_size + 4)
             context.draw_rectangle(hover_rect, fill_color=hover_color, radius=btn_size // 2 + 2)
 
@@ -2170,7 +2173,9 @@ class Input(Component):
         sz = self.RESIZE_HANDLE_SIZE
         rx = self.width - sz
         ry = self.height - sz
-        handle_color = Color.from_rgba(60, 60, 60, 220) if self._resize_handle_hovered else Color.from_rgba(100, 100, 100, 180)
+        # ✅ 使用主题 fill 系列（antd 语义），替代硬编码 RGBA
+        base = theme_manager.current_theme.fill
+        handle_color = base.with_alpha(220) if self._resize_handle_hovered else base.with_alpha(180)
         margin = 2
         sz -= margin * 2
         x0 = rx + margin

@@ -268,17 +268,18 @@ class Popover(Component):
             px = max(margin, min(px, max_x))
             py = max(margin, min(py, max_y))
 
-        # ✅ DesignTokens.colors.X 已是 Color 实例，直接使用
-        bg_color = theme_manager.current_theme.bg_container
+        # ✅ antd 语义：Popover 浮层 = colorBgElevated + boxShadow + 圆角 borderRadiusLG
+        bg_color = theme_manager.current_theme.bg_elevated
         border_color = theme_manager.current_theme.border_secondary
-        text_color = theme_manager.current_theme.text_secondary
+        text_color = theme_manager.current_theme.text
         title_color_tok = theme_manager.current_theme.text
         divider_color = theme_manager.current_theme.border_secondary
+        shadow_color = theme_manager.current_theme.shadow_medium_color
 
         arrow_size = 6
         child_cx = abs_x + self.width / 2
         child_cy = abs_y + self.height / 2
-        radius = theme_manager.current_theme.border_radius
+        radius = theme_manager.current_theme.border_radius_lg
 
         path = context.create_path()
 
@@ -343,6 +344,10 @@ class Popover(Component):
             path.line_to(px, tip_y - arrow_size)
 
         path.close()
+
+        # 阴影底衬（boxShadow 语义）
+        shadow_rect = Rect(px + 1, py + 3, pw, ph)
+        context.draw_rectangle(shadow_rect, fill_color=shadow_color, radius=radius)
 
         context.draw_path(
             path, fill_color=bg_color, border_color=border_color, border_width=1.0

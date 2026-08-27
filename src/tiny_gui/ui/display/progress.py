@@ -30,9 +30,6 @@ class Progress(Component):
 
     DEFAULT_BAR_HEIGHT = 10
     DEFAULT_CIRCLE_SIZE = 80
-    DEFAULT_FONT_SIZE = theme_manager.current_theme.font_size_base
-    DEFAULT_COLOR = theme_manager.current_theme.primary
-    DEFAULT_TRACK_COLOR = theme_manager.current_theme.bg_layout
 
     @property
     def value(self) -> float:
@@ -66,7 +63,7 @@ class Progress(Component):
             circle: 是否为环形进度条
             show_text: 是否显示百分比文字
             color: 进度条颜色（None 时使用主题主色）
-            track_color: 轨道颜色（None 时使用 bg_page）
+            track_color: 轨道颜色（None 时使用主题 fill_secondary）
             stroke_width: 环形进度条的线条宽度（None 自动计算）
             bar_height: 线性进度条高度（None 时使用默认 10）
             circle_size: 环形进度条尺寸（None 时使用默认 80）
@@ -183,14 +180,14 @@ class Progress(Component):
         """最终生效的进度条颜色（用户值优先于默认主色）。"""
         if self._color is not None:
             return self._color
-        return self.DEFAULT_COLOR
+        return theme_manager.current_theme.primary
 
     @property
     def effective_track_color(self) -> Color:
-        """最终生效的轨道颜色（用户值优先于默认值）。"""
+        """最终生效的轨道颜色（用户值优先于默认值，antd 语义为 fill 系列）。"""
         if self._track_color is not None:
             return self._track_color
-        return self.DEFAULT_TRACK_COLOR
+        return theme_manager.current_theme.fill_secondary
 
     @property
     def effective_bar_height(self) -> int:
@@ -211,7 +208,7 @@ class Progress(Component):
         """最终生效的字体大小（用户值优先于默认值）。"""
         if self._font_size is not None:
             return self._font_size
-        return self.DEFAULT_FONT_SIZE
+        return theme_manager.current_theme.font_size_base
 
     @property
     def percentage(self) -> float:
@@ -312,7 +309,7 @@ class Progress(Component):
         if self._show_text and not self._indeterminate:
             pct_text = f"{self.percentage:.0f}%"
             font = Font(size=self.effective_font_size, weight=400)
-            text_color = theme_manager.current_theme.text_secondary
+            text_color = theme_manager.current_theme.text
 
             tw, th = (
                 context.measure_text(pct_text, font)
@@ -355,7 +352,7 @@ class Progress(Component):
         if self._show_text and not self._indeterminate:
             pct_text = f"{self.percentage:.0f}%"
             font = Font(size=max(10, size // 5), weight=700)
-            text_color = theme_manager.current_theme.text_secondary
+            text_color = theme_manager.current_theme.text
 
             tw, th = (
                 context.measure_text(pct_text, font)

@@ -89,8 +89,9 @@ class TestRadio:
         assert r.effective_font_size == 14
 
     def test_effective_font_size_default(self):
+        from tiny_gui.theme import theme_manager
         r = Radio()
-        assert r.effective_font_size == Radio.DEFAULT_FONT_SIZE
+        assert r.effective_font_size == theme_manager.current_theme.font_size_base
 
     def test_effective_dot_size_default(self):
         r = Radio()

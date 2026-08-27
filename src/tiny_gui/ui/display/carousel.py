@@ -305,11 +305,16 @@ class Carousel(Component):
             self._render_indicators(context)
 
     def _render_arrows(self, context: IGraphicsContext):
+        # antd 语义：箭头为白色（悬停不透明，常规半透明），叠加在图片上
         left_color = (
-            theme_manager.current_theme.white if self._hovered_arrow == "left" else theme_manager.current_theme.text_placeholder
+            theme_manager.current_theme.white
+            if self._hovered_arrow == "left"
+            else theme_manager.current_theme.white.with_alpha(160)
         )
         right_color = (
-            theme_manager.current_theme.white if self._hovered_arrow == "right" else theme_manager.current_theme.text_placeholder
+            theme_manager.current_theme.white
+            if self._hovered_arrow == "right"
+            else theme_manager.current_theme.white.with_alpha(160)
         )
         self._arrow_left.color = left_color
         self._arrow_right.color = right_color

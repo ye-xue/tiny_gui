@@ -193,6 +193,9 @@ class Window(Component):
         self._cached_bg_color_source: Optional[Color] = None
         self._cached_bg_color: Optional[Color] = None
 
+        # ✅ 主题切换监听：set_theme() 后强制整窗重布局 + 重绘
+        theme_manager.add_listener(self._on_theme_changed)
+
         # ✅ 自定义缩放因子（1.0 为默认大小）
         self._scale_factor = 1.0
 
@@ -1795,6 +1798,14 @@ class Window(Component):
             return bg_color
         return self._cached_bg_color
 
+    def _on_theme_changed(self, theme_name: str):
+        """主题切换回调：清空缓存并强制整窗重布局 + 重绘（对齐 antd ConfigProvider 行为）"""
+        self._cached_bg_color_source = None
+        self._cached_bg_color = None
+        self._needs_layout = True
+        self._force_remeasure = True
+        self.request_repaint()
+
     def _on_paint(self, hwnd):
         """
         绘制事件 - Flutter 风格帧调度 + 布局系统
@@ -2037,6 +2048,9 @@ class Window(Component):
         perf_stats = getattr(self, "perf_stats", None)
         if perf_stats is not None:
             perf_stats.reset()
+
+        # ✅ 移除主题切换监听
+        theme_manager.remove_listener(self._on_theme_changed)
 
         # 清理浮层栈
         if hasattr(self, "overlay_stack"):

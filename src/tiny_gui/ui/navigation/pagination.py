@@ -34,7 +34,6 @@ class Pagination(Component):
 
     DEFAULT_BTN_SIZE = 28
     DEFAULT_GAP = 4
-    DEFAULT_FONT_SIZE = theme_manager.current_theme.font_size_sm
 
     @property
     def current(self) -> int:
@@ -99,14 +98,25 @@ class Pagination(Component):
         self._gap = value
         self.request_layout()
 
+    _font_size: Optional[int]
+
     @property
-    def font_size(self) -> int:
+    def font_size(self) -> Optional[int]:
         return self._font_size
 
     @font_size.setter
-    def font_size(self, value: int):
+    def font_size(self, value: Optional[int]):
+        if self._font_size == value:
+            return
         self._font_size = value
         self.request_repaint()
+
+    @property
+    def effective_font_size(self) -> int:
+        """最终生效的字体大小（用户值优先于主题 font_size_sm）。"""
+        if self._font_size is not None:
+            return self._font_size
+        return theme_manager.current_theme.font_size_sm
 
     @property
     def _total_pages(self) -> int:
@@ -124,7 +134,7 @@ class Pagination(Component):
         pager_count: int = 7,
         btn_size: int = DEFAULT_BTN_SIZE,
         gap: int = DEFAULT_GAP,
-        font_size: int = DEFAULT_FONT_SIZE,
+        font_size: Optional[int] = None,
         **kwargs,
     ):
         """
@@ -142,6 +152,8 @@ class Pagination(Component):
         """
         self._hovered_pager = -1
         self._on_change = on_change
+        # font_size setter 有相等性守卫，需前置初始化
+        self._font_size = None
 
         super().__init__(**kwargs)
 
@@ -281,12 +293,12 @@ class Pagination(Component):
         self._render_pagers(context)
 
     def _render_total(self, context: IGraphicsContext):
-        font = Font(size=self._font_size, weight=400)
+        font = Font(size=self.effective_font_size, weight=400)
         # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
         text_color = theme_manager.current_theme.text_secondary
         text = f"共 {self._total} 条"
-        tw = self._measure_text_width(text, self._font_size)
-        text_rect = Rect(0, 4, tw, self._font_size)
+        tw = self._measure_text_width(text, self.effective_font_size)
+        text_rect = Rect(0, 4, tw, self.effective_font_size)
         context.draw_text(text, text_rect, font, text_color)
 
     def _measure_text(self, text: str, font_size: int, font_weight: int = 400) -> Tuple[float, float]:
@@ -311,14 +323,14 @@ class Pagination(Component):
         """获取总条数文本区域的宽度偏移"""
         if not self._show_total:
             return 0.0
-        return self._measure_text_width(f"共 {self._total} 条", self._font_size) + 16
+        return self._measure_text_width(f"共 {self._total} 条", self.effective_font_size) + 16
 
     def _render_pagers(self, context: IGraphicsContext):
         rects = self._get_pager_rects()
         offset_x = self._get_offset_x()
 
-        font = Font(size=self._font_size, weight=400)
-        active_font = Font(size=self._font_size, weight=700)
+        font = Font(size=self.effective_font_size, weight=400)
+        active_font = Font(size=self.effective_font_size, weight=700)
 
         # ✅ theme_manager.current_theme.X 已是 Color 实例，渲染层直接使用
         primary_color = theme_manager.current_theme.primary
@@ -326,7 +338,7 @@ class Pagination(Component):
         transparent = Color(0, 0, 0, 0)
         border_default = theme_manager.current_theme.border_secondary
         text_primary_tok = theme_manager.current_theme.text
-        text_secondary_tok = theme_manager.current_theme.text_tertiary
+        text_secondary_tok = theme_manager.current_theme.text_disabled
 
         for i, (key, rx, ry, rw, rh) in enumerate(rects):
             rx_abs = offset_x + rx
@@ -342,7 +354,8 @@ class Pagination(Component):
                 text_color = white_color
                 btn_font = active_font
             elif is_hovered and not is_disabled:
-                bg_color = primary_color.with_alpha(60)
+                # antd 语义：hover 用 fill 背景
+                bg_color = theme_manager.current_theme.fill
                 text_color = primary_color
                 btn_font = font
             elif is_disabled:
@@ -361,7 +374,8 @@ class Pagination(Component):
                 border_color = None
                 border_width = 1
             elif is_hovered and not is_disabled:
-                border_color = primary_color
+                # antd 语义：hover 边框 colorPrimaryBorder
+                border_color = theme_manager.current_theme.primary_border
                 border_width = 1
             else:
                 border_color = border_default
@@ -372,7 +386,7 @@ class Pagination(Component):
                 fill_color=bg_color,
                 border_color=border_color,
                 border_width=border_width,
-                radius=4,
+                radius=theme_manager.current_theme.border_radius_sm,
             )
 
             if key == "prev" or key == "next":
@@ -380,7 +394,7 @@ class Pagination(Component):
                 arrow_x = offset_x + rx + (rw - arrow_s) / 2
                 arrow_y = ry + (rh - arrow_s) / 2
                 icon_color = (
-                    theme_manager.current_theme.bg_container
+                    theme_manager.current_theme.white
                     if is_active
                     else (
                         theme_manager.current_theme.primary
@@ -403,7 +417,7 @@ class Pagination(Component):
                 else:
                     label = str(key)
 
-                tw, th = self._measure_text(label, self._font_size)
+                tw, th = self._measure_text(label, self.effective_font_size)
                 text_rect = Rect(rx_abs + (rw - tw) / 2, ry_abs + (rh - th) / 2, tw, th)
                 context.draw_text(label, text_rect, btn_font, text_color)
 

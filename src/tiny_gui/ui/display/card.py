@@ -91,14 +91,25 @@ class Card(Component):
         self._header_padding = value
         self._rebuild()
 
+    _border_radius: Optional[int]
+
     @property
-    def border_radius(self) -> int:
+    def border_radius(self) -> Optional[int]:
         return self._border_radius
 
     @border_radius.setter
-    def border_radius(self, value: int):
+    def border_radius(self, value: Optional[int]):
+        if self._border_radius == value:
+            return
         self._border_radius = value
         self._rebuild()
+
+    @property
+    def effective_border_radius(self) -> int:
+        """最终生效的圆角（用户值优先于主题 border_radius）。"""
+        if self._border_radius is not None:
+            return self._border_radius
+        return theme_manager.current_theme.border_radius
 
     def __init__(
         self,
@@ -108,7 +119,7 @@ class Card(Component):
         shadow: bool = True,
         padding: int = 16,
         header_padding: int = 16,
-        border_radius: int = theme_manager.current_theme.border_radius,
+        border_radius: Optional[int] = None,
         **kwargs,
     ):
         """
@@ -119,7 +130,7 @@ class Card(Component):
             shadow: 是否显示阴影
             padding: 内容区域内边距
             header_padding: 标题区域内边距
-            border_radius: 边框圆角半径
+            border_radius: 边框圆角半径（None 时使用主题 border_radius）
         """
         super().__init__(**kwargs)
 
@@ -181,7 +192,7 @@ class Card(Component):
         self._root = Container(
             child=Column(children=column_children, spacing=0, padding=0),
             color=theme_manager.current_theme.bg_container,
-            border_radius=self._border_radius,
+            border_radius=self.effective_border_radius,
             border_color=theme_manager.current_theme.border_secondary,
             border_width=1,
         )
@@ -221,17 +232,30 @@ class Card(Component):
             return
 
         if self._shadow:
-            shadow_color = theme_manager.current_theme.black.with_alpha(20)
+            # ✅ 阴影使用主题 shadow_light_color token（antd boxShadowTertiary 语义）
+            shadow_color = theme_manager.current_theme.shadow_light_color
             # 局部坐标：阴影偏移 (2, 2)
             shadow_rect = Rect(2, 2, self.width, self.height)
             context.draw_rectangle(
                 shadow_rect,
                 fill_color=shadow_color,
                 border_color=None,
-                radius=self._border_radius,
+                radius=self.effective_border_radius,
             )
 
         self._root.paint(context)
+
+    def on_mount(self):
+        """挂载时注册主题监听：主题切换时重建（烘焙色依赖构建时主题）。"""
+        super().on_mount()
+        theme_manager.add_listener(self._on_theme_changed)
+
+    def unmount(self):
+        theme_manager.remove_listener(self._on_theme_changed)
+        super().unmount()
+
+    def _on_theme_changed(self, theme_name: str):
+        self._rebuild()
 
     def find_component_at(self, x, y):
         if not self._root:

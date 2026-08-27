@@ -125,7 +125,6 @@ class Radio(Component):
     """
 
     DEFAULT_DOT_SIZE = 16
-    DEFAULT_FONT_SIZE = theme_manager.current_theme.font_size_base
 
     @property
     def value(self) -> str:
@@ -211,7 +210,7 @@ class Radio(Component):
             return self._font_size
         if isinstance(self.parent, RadioGroup) and self.parent._group_font_size is not None:
             return self.parent._group_font_size
-        return self.DEFAULT_FONT_SIZE
+        return theme_manager.current_theme.font_size_base
 
     @property
     def effective_color(self) -> Color:
@@ -311,17 +310,22 @@ class Radio(Component):
         cy = dot_y + dot / 2
 
         # ✅ theme_manager.current_theme.X 已是 Color 实例；effective_color 已归一化为 Color
+        theme = theme_manager.current_theme
         if not self.enabled:
-            border_color = theme_manager.current_theme.border_disabled
-            fill_color = theme_manager.current_theme.fill_quaternary
-            inner_color = theme_manager.current_theme.text_disabled
+            border_color = theme.border_disabled
+            fill_color = theme.fill_quaternary
+            inner_color = theme.text_disabled
         elif self._checked:
             border_color = color
-            fill_color = theme_manager.current_theme.bg_container
+            fill_color = theme.bg_container
             inner_color = color
         else:
-            border_color = color if self._hovered else theme_manager.current_theme.border
-            fill_color = theme_manager.current_theme.bg_container
+            # 悬停边框：未指定 color 时用 primary_hover（antd colorPrimaryHover）
+            hover_border = theme.primary_hover if self._color is None and not (
+                isinstance(self.parent, RadioGroup) and self.parent._group_color is not None
+            ) else color
+            border_color = hover_border if self._hovered else theme.border
+            fill_color = theme.bg_container
             inner_color = color
 
         # 局部坐标：外框原点为 (0, dot_y)
@@ -362,7 +366,8 @@ class Radio(Component):
             if not self.enabled:
                 text_color = theme_manager.current_theme.text_disabled
             else:
-                text_color = theme_manager.current_theme.text_secondary
+                # antd 语义：label 文字使用 colorText
+                text_color = theme_manager.current_theme.text
 
             label_rect = Rect(label_x, label_y, text_width, text_height)
             context.draw_text(self._label, label_rect, font, text_color)

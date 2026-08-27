@@ -4,10 +4,9 @@ Ant Design Outlined 图标库
 所有图标以标准 SVG 内容存储，通过 Icon(svg=...) 直接使用
 """
 
-from typing import Dict
+from typing import Dict, Optional
 
 from ...core import Color
-from ...theme import theme_manager
 from .icon import Icon
 
 _ICON_SVGS: Dict[str, str] = {
@@ -461,7 +460,7 @@ _ICON_SVGS: Dict[str, str] = {
 }
 
 
-def create_icon(name: str, size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def create_icon(name: str, size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """
     根据图标名称创建 Icon 组件实例
 
@@ -487,1967 +486,1967 @@ def create_icon(name: str, size: float = 16, color: Color = theme_manager.curren
     )
 
 
-def AccountBook(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def AccountBook(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: account-book"""
     return create_icon("account-book", size=size, color=color, **kwargs)
 
 
-def Aim(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Aim(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: aim"""
     return create_icon("aim", size=size, color=color, **kwargs)
 
 
-def Alert(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Alert(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: alert"""
     return create_icon("alert", size=size, color=color, **kwargs)
 
 
-def AlignCenter(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def AlignCenter(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: align-center"""
     return create_icon("align-center", size=size, color=color, **kwargs)
 
 
-def AlignLeft(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def AlignLeft(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: align-left"""
     return create_icon("align-left", size=size, color=color, **kwargs)
 
 
-def AlignRight(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def AlignRight(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: align-right"""
     return create_icon("align-right", size=size, color=color, **kwargs)
 
 
-def Apartment(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Apartment(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: apartment"""
     return create_icon("apartment", size=size, color=color, **kwargs)
 
 
-def Api(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Api(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: api"""
     return create_icon("api", size=size, color=color, **kwargs)
 
 
-def Appstore(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Appstore(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: appstore"""
     return create_icon("appstore", size=size, color=color, **kwargs)
 
 
-def AppstoreAdd(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def AppstoreAdd(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: appstore-add"""
     return create_icon("appstore-add", size=size, color=color, **kwargs)
 
 
-def AreaChart(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def AreaChart(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: area-chart"""
     return create_icon("area-chart", size=size, color=color, **kwargs)
 
 
-def ArrowDown(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def ArrowDown(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: arrow-down"""
     return create_icon("arrow-down", size=size, color=color, **kwargs)
 
 
-def ArrowLeft(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def ArrowLeft(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: arrow-left"""
     return create_icon("arrow-left", size=size, color=color, **kwargs)
 
 
-def ArrowRight(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def ArrowRight(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: arrow-right"""
     return create_icon("arrow-right", size=size, color=color, **kwargs)
 
 
-def ArrowUp(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def ArrowUp(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: arrow-up"""
     return create_icon("arrow-up", size=size, color=color, **kwargs)
 
 
-def ArrowsAlt(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def ArrowsAlt(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: arrows-alt"""
     return create_icon("arrows-alt", size=size, color=color, **kwargs)
 
 
-def Audio(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Audio(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: audio"""
     return create_icon("audio", size=size, color=color, **kwargs)
 
 
-def AudioMuted(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def AudioMuted(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: audio-muted"""
     return create_icon("audio-muted", size=size, color=color, **kwargs)
 
 
-def Audit(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Audit(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: audit"""
     return create_icon("audit", size=size, color=color, **kwargs)
 
 
-def Backward(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Backward(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: backward"""
     return create_icon("backward", size=size, color=color, **kwargs)
 
 
-def Bank(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Bank(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: bank"""
     return create_icon("bank", size=size, color=color, **kwargs)
 
 
-def BarChart(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def BarChart(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: bar-chart"""
     return create_icon("bar-chart", size=size, color=color, **kwargs)
 
 
-def Barcode(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Barcode(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: barcode"""
     return create_icon("barcode", size=size, color=color, **kwargs)
 
 
-def Bars(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Bars(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: bars"""
     return create_icon("bars", size=size, color=color, **kwargs)
 
 
-def Bell(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Bell(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: bell"""
     return create_icon("bell", size=size, color=color, **kwargs)
 
 
-def BgColors(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def BgColors(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: bg-colors"""
     return create_icon("bg-colors", size=size, color=color, **kwargs)
 
 
-def Block(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Block(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: block"""
     return create_icon("block", size=size, color=color, **kwargs)
 
 
-def Bold(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Bold(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: bold"""
     return create_icon("bold", size=size, color=color, **kwargs)
 
 
-def Book(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Book(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: book"""
     return create_icon("book", size=size, color=color, **kwargs)
 
 
-def Border(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Border(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: border"""
     return create_icon("border", size=size, color=color, **kwargs)
 
 
-def BorderBottom(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def BorderBottom(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: border-bottom"""
     return create_icon("border-bottom", size=size, color=color, **kwargs)
 
 
-def BorderHorizontal(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def BorderHorizontal(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: border-horizontal"""
     return create_icon("border-horizontal", size=size, color=color, **kwargs)
 
 
-def BorderInner(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def BorderInner(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: border-inner"""
     return create_icon("border-inner", size=size, color=color, **kwargs)
 
 
-def BorderLeft(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def BorderLeft(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: border-left"""
     return create_icon("border-left", size=size, color=color, **kwargs)
 
 
-def BorderOuter(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def BorderOuter(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: border-outer"""
     return create_icon("border-outer", size=size, color=color, **kwargs)
 
 
-def BorderRight(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def BorderRight(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: border-right"""
     return create_icon("border-right", size=size, color=color, **kwargs)
 
 
-def BorderTop(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def BorderTop(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: border-top"""
     return create_icon("border-top", size=size, color=color, **kwargs)
 
 
-def BorderVerticle(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def BorderVerticle(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: border-verticle"""
     return create_icon("border-verticle", size=size, color=color, **kwargs)
 
 
-def BorderlessTable(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def BorderlessTable(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: borderless-table"""
     return create_icon("borderless-table", size=size, color=color, **kwargs)
 
 
-def BoxPlot(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def BoxPlot(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: box-plot"""
     return create_icon("box-plot", size=size, color=color, **kwargs)
 
 
-def Branches(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Branches(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: branches"""
     return create_icon("branches", size=size, color=color, **kwargs)
 
 
-def Bug(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Bug(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: bug"""
     return create_icon("bug", size=size, color=color, **kwargs)
 
 
-def Build(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Build(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: build"""
     return create_icon("build", size=size, color=color, **kwargs)
 
 
-def Bulb(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Bulb(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: bulb"""
     return create_icon("bulb", size=size, color=color, **kwargs)
 
 
-def Calculator(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Calculator(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: calculator"""
     return create_icon("calculator", size=size, color=color, **kwargs)
 
 
-def Calendar(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Calendar(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: calendar"""
     return create_icon("calendar", size=size, color=color, **kwargs)
 
 
-def Camera(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Camera(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: camera"""
     return create_icon("camera", size=size, color=color, **kwargs)
 
 
-def Car(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Car(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: car"""
     return create_icon("car", size=size, color=color, **kwargs)
 
 
-def CaretDown(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def CaretDown(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: caret-down"""
     return create_icon("caret-down", size=size, color=color, **kwargs)
 
 
-def CaretLeft(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def CaretLeft(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: caret-left"""
     return create_icon("caret-left", size=size, color=color, **kwargs)
 
 
-def CaretRight(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def CaretRight(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: caret-right"""
     return create_icon("caret-right", size=size, color=color, **kwargs)
 
 
-def CaretUp(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def CaretUp(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: caret-up"""
     return create_icon("caret-up", size=size, color=color, **kwargs)
 
 
-def CarryOut(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def CarryOut(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: carry-out"""
     return create_icon("carry-out", size=size, color=color, **kwargs)
 
 
-def Check(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Check(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: check"""
     return create_icon("check", size=size, color=color, **kwargs)
 
 
-def CheckCircle(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def CheckCircle(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: check-circle"""
     return create_icon("check-circle", size=size, color=color, **kwargs)
 
 
-def CheckSquare(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def CheckSquare(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: check-square"""
     return create_icon("check-square", size=size, color=color, **kwargs)
 
 
-def Ci(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Ci(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: ci"""
     return create_icon("ci", size=size, color=color, **kwargs)
 
 
-def CiCircle(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def CiCircle(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: ci-circle"""
     return create_icon("ci-circle", size=size, color=color, **kwargs)
 
 
-def Clear(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Clear(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: clear"""
     return create_icon("clear", size=size, color=color, **kwargs)
 
 
-def ClockCircle(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def ClockCircle(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: clock-circle"""
     return create_icon("clock-circle", size=size, color=color, **kwargs)
 
 
-def Close(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Close(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: close"""
     return create_icon("close", size=size, color=color, **kwargs)
 
 
-def CloseCircle(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def CloseCircle(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: close-circle"""
     return create_icon("close-circle", size=size, color=color, **kwargs)
 
 
-def CloseSquare(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def CloseSquare(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: close-square"""
     return create_icon("close-square", size=size, color=color, **kwargs)
 
 
-def Cloud(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Cloud(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: cloud"""
     return create_icon("cloud", size=size, color=color, **kwargs)
 
 
-def CloudDownload(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def CloudDownload(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: cloud-download"""
     return create_icon("cloud-download", size=size, color=color, **kwargs)
 
 
-def CloudServer(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def CloudServer(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: cloud-server"""
     return create_icon("cloud-server", size=size, color=color, **kwargs)
 
 
-def CloudSync(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def CloudSync(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: cloud-sync"""
     return create_icon("cloud-sync", size=size, color=color, **kwargs)
 
 
-def CloudUpload(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def CloudUpload(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: cloud-upload"""
     return create_icon("cloud-upload", size=size, color=color, **kwargs)
 
 
-def Cluster(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Cluster(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: cluster"""
     return create_icon("cluster", size=size, color=color, **kwargs)
 
 
-def Code(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Code(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: code"""
     return create_icon("code", size=size, color=color, **kwargs)
 
 
-def Coffee(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Coffee(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: coffee"""
     return create_icon("coffee", size=size, color=color, **kwargs)
 
 
-def ColumnHeight(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def ColumnHeight(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: column-height"""
     return create_icon("column-height", size=size, color=color, **kwargs)
 
 
-def ColumnWidth(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def ColumnWidth(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: column-width"""
     return create_icon("column-width", size=size, color=color, **kwargs)
 
 
-def Comment(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Comment(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: comment"""
     return create_icon("comment", size=size, color=color, **kwargs)
 
 
-def Compass(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Compass(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: compass"""
     return create_icon("compass", size=size, color=color, **kwargs)
 
 
-def Compress(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Compress(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: compress"""
     return create_icon("compress", size=size, color=color, **kwargs)
 
 
-def ConsoleSql(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def ConsoleSql(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: console-sql"""
     return create_icon("console-sql", size=size, color=color, **kwargs)
 
 
-def Contacts(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Contacts(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: contacts"""
     return create_icon("contacts", size=size, color=color, **kwargs)
 
 
-def Container(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Container(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: container"""
     return create_icon("container", size=size, color=color, **kwargs)
 
 
-def Control(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Control(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: control"""
     return create_icon("control", size=size, color=color, **kwargs)
 
 
-def Copy(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Copy(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: copy"""
     return create_icon("copy", size=size, color=color, **kwargs)
 
 
-def Copyright(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Copyright(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: copyright"""
     return create_icon("copyright", size=size, color=color, **kwargs)
 
 
-def CopyrightCircle(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def CopyrightCircle(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: copyright-circle"""
     return create_icon("copyright-circle", size=size, color=color, **kwargs)
 
 
-def CreditCard(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def CreditCard(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: credit-card"""
     return create_icon("credit-card", size=size, color=color, **kwargs)
 
 
-def Crown(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Crown(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: crown"""
     return create_icon("crown", size=size, color=color, **kwargs)
 
 
-def CustomerService(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def CustomerService(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: customer-service"""
     return create_icon("customer-service", size=size, color=color, **kwargs)
 
 
-def Dash(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Dash(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: dash"""
     return create_icon("dash", size=size, color=color, **kwargs)
 
 
-def Dashboard(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Dashboard(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: dashboard"""
     return create_icon("dashboard", size=size, color=color, **kwargs)
 
 
-def Database(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Database(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: database"""
     return create_icon("database", size=size, color=color, **kwargs)
 
 
-def Delete(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Delete(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: delete"""
     return create_icon("delete", size=size, color=color, **kwargs)
 
 
-def DeleteColumn(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def DeleteColumn(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: delete-column"""
     return create_icon("delete-column", size=size, color=color, **kwargs)
 
 
-def DeleteRow(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def DeleteRow(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: delete-row"""
     return create_icon("delete-row", size=size, color=color, **kwargs)
 
 
-def DeliveredProcedure(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def DeliveredProcedure(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: delivered-procedure"""
     return create_icon("delivered-procedure", size=size, color=color, **kwargs)
 
 
-def DeploymentUnit(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def DeploymentUnit(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: deployment-unit"""
     return create_icon("deployment-unit", size=size, color=color, **kwargs)
 
 
-def Desktop(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Desktop(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: desktop"""
     return create_icon("desktop", size=size, color=color, **kwargs)
 
 
-def Diff(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Diff(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: diff"""
     return create_icon("diff", size=size, color=color, **kwargs)
 
 
-def Disconnect(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Disconnect(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: disconnect"""
     return create_icon("disconnect", size=size, color=color, **kwargs)
 
 
-def Discord(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Discord(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: discord"""
     return create_icon("discord", size=size, color=color, **kwargs)
 
 
-def Dislike(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Dislike(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: dislike"""
     return create_icon("dislike", size=size, color=color, **kwargs)
 
 
-def Docker(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Docker(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: docker"""
     return create_icon("docker", size=size, color=color, **kwargs)
 
 
-def Dollar(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Dollar(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: dollar"""
     return create_icon("dollar", size=size, color=color, **kwargs)
 
 
-def DollarCircle(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def DollarCircle(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: dollar-circle"""
     return create_icon("dollar-circle", size=size, color=color, **kwargs)
 
 
-def DotChart(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def DotChart(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: dot-chart"""
     return create_icon("dot-chart", size=size, color=color, **kwargs)
 
 
-def DotNet(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def DotNet(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: dot-net"""
     return create_icon("dot-net", size=size, color=color, **kwargs)
 
 
-def DoubleLeft(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def DoubleLeft(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: double-left"""
     return create_icon("double-left", size=size, color=color, **kwargs)
 
 
-def DoubleRight(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def DoubleRight(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: double-right"""
     return create_icon("double-right", size=size, color=color, **kwargs)
 
 
-def Down(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Down(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: down"""
     return create_icon("down", size=size, color=color, **kwargs)
 
 
-def DownCircle(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def DownCircle(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: down-circle"""
     return create_icon("down-circle", size=size, color=color, **kwargs)
 
 
-def DownSquare(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def DownSquare(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: down-square"""
     return create_icon("down-square", size=size, color=color, **kwargs)
 
 
-def Download(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Download(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: download"""
     return create_icon("download", size=size, color=color, **kwargs)
 
 
-def Drag(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Drag(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: drag"""
     return create_icon("drag", size=size, color=color, **kwargs)
 
 
-def Edit(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Edit(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: edit"""
     return create_icon("edit", size=size, color=color, **kwargs)
 
 
-def Ellipsis(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Ellipsis(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: ellipsis"""
     return create_icon("ellipsis", size=size, color=color, **kwargs)
 
 
-def Enter(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Enter(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: enter"""
     return create_icon("enter", size=size, color=color, **kwargs)
 
 
-def Environment(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Environment(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: environment"""
     return create_icon("environment", size=size, color=color, **kwargs)
 
 
-def Euro(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Euro(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: euro"""
     return create_icon("euro", size=size, color=color, **kwargs)
 
 
-def EuroCircle(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def EuroCircle(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: euro-circle"""
     return create_icon("euro-circle", size=size, color=color, **kwargs)
 
 
-def Exception(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Exception(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: exception"""
     return create_icon("exception", size=size, color=color, **kwargs)
 
 
-def Exclamation(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Exclamation(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: exclamation"""
     return create_icon("exclamation", size=size, color=color, **kwargs)
 
 
-def ExclamationCircle(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def ExclamationCircle(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: exclamation-circle"""
     return create_icon("exclamation-circle", size=size, color=color, **kwargs)
 
 
-def Expand(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Expand(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: expand"""
     return create_icon("expand", size=size, color=color, **kwargs)
 
 
-def ExpandAlt(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def ExpandAlt(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: expand-alt"""
     return create_icon("expand-alt", size=size, color=color, **kwargs)
 
 
-def Experiment(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Experiment(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: experiment"""
     return create_icon("experiment", size=size, color=color, **kwargs)
 
 
-def Export(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Export(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: export"""
     return create_icon("export", size=size, color=color, **kwargs)
 
 
-def Eye(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Eye(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: eye"""
     return create_icon("eye", size=size, color=color, **kwargs)
 
 
-def EyeInvisible(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def EyeInvisible(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: eye-invisible"""
     return create_icon("eye-invisible", size=size, color=color, **kwargs)
 
 
-def Fall(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Fall(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: fall"""
     return create_icon("fall", size=size, color=color, **kwargs)
 
 
-def FastBackward(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def FastBackward(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: fast-backward"""
     return create_icon("fast-backward", size=size, color=color, **kwargs)
 
 
-def FastForward(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def FastForward(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: fast-forward"""
     return create_icon("fast-forward", size=size, color=color, **kwargs)
 
 
-def FieldBinary(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def FieldBinary(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: field-binary"""
     return create_icon("field-binary", size=size, color=color, **kwargs)
 
 
-def FieldNumber(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def FieldNumber(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: field-number"""
     return create_icon("field-number", size=size, color=color, **kwargs)
 
 
-def FieldString(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def FieldString(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: field-string"""
     return create_icon("field-string", size=size, color=color, **kwargs)
 
 
-def FieldTime(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def FieldTime(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: field-time"""
     return create_icon("field-time", size=size, color=color, **kwargs)
 
 
-def File(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def File(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: file"""
     return create_icon("file", size=size, color=color, **kwargs)
 
 
-def FileAdd(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def FileAdd(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: file-add"""
     return create_icon("file-add", size=size, color=color, **kwargs)
 
 
-def FileDone(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def FileDone(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: file-done"""
     return create_icon("file-done", size=size, color=color, **kwargs)
 
 
-def FileExcel(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def FileExcel(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: file-excel"""
     return create_icon("file-excel", size=size, color=color, **kwargs)
 
 
-def FileExclamation(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def FileExclamation(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: file-exclamation"""
     return create_icon("file-exclamation", size=size, color=color, **kwargs)
 
 
-def FileGif(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def FileGif(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: file-gif"""
     return create_icon("file-gif", size=size, color=color, **kwargs)
 
 
-def FileImage(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def FileImage(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: file-image"""
     return create_icon("file-image", size=size, color=color, **kwargs)
 
 
-def FileJpg(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def FileJpg(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: file-jpg"""
     return create_icon("file-jpg", size=size, color=color, **kwargs)
 
 
-def FileMarkdown(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def FileMarkdown(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: file-markdown"""
     return create_icon("file-markdown", size=size, color=color, **kwargs)
 
 
-def FilePdf(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def FilePdf(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: file-pdf"""
     return create_icon("file-pdf", size=size, color=color, **kwargs)
 
 
-def FilePpt(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def FilePpt(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: file-ppt"""
     return create_icon("file-ppt", size=size, color=color, **kwargs)
 
 
-def FileProtect(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def FileProtect(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: file-protect"""
     return create_icon("file-protect", size=size, color=color, **kwargs)
 
 
-def FileSearch(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def FileSearch(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: file-search"""
     return create_icon("file-search", size=size, color=color, **kwargs)
 
 
-def FileSync(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def FileSync(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: file-sync"""
     return create_icon("file-sync", size=size, color=color, **kwargs)
 
 
-def FileText(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def FileText(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: file-text"""
     return create_icon("file-text", size=size, color=color, **kwargs)
 
 
-def FileUnknown(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def FileUnknown(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: file-unknown"""
     return create_icon("file-unknown", size=size, color=color, **kwargs)
 
 
-def FileWord(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def FileWord(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: file-word"""
     return create_icon("file-word", size=size, color=color, **kwargs)
 
 
-def FileZip(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def FileZip(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: file-zip"""
     return create_icon("file-zip", size=size, color=color, **kwargs)
 
 
-def Filter(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Filter(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: filter"""
     return create_icon("filter", size=size, color=color, **kwargs)
 
 
-def Fire(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Fire(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: fire"""
     return create_icon("fire", size=size, color=color, **kwargs)
 
 
-def Flag(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Flag(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: flag"""
     return create_icon("flag", size=size, color=color, **kwargs)
 
 
-def Folder(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Folder(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: folder"""
     return create_icon("folder", size=size, color=color, **kwargs)
 
 
-def FolderAdd(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def FolderAdd(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: folder-add"""
     return create_icon("folder-add", size=size, color=color, **kwargs)
 
 
-def FolderOpen(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def FolderOpen(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: folder-open"""
     return create_icon("folder-open", size=size, color=color, **kwargs)
 
 
-def FolderView(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def FolderView(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: folder-view"""
     return create_icon("folder-view", size=size, color=color, **kwargs)
 
 
-def FontColors(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def FontColors(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: font-colors"""
     return create_icon("font-colors", size=size, color=color, **kwargs)
 
 
-def FontSize(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def FontSize(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: font-size"""
     return create_icon("font-size", size=size, color=color, **kwargs)
 
 
-def Fork(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Fork(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: fork"""
     return create_icon("fork", size=size, color=color, **kwargs)
 
 
-def Form(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Form(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: form"""
     return create_icon("form", size=size, color=color, **kwargs)
 
 
-def FormatPainter(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def FormatPainter(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: format-painter"""
     return create_icon("format-painter", size=size, color=color, **kwargs)
 
 
-def Forward(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Forward(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: forward"""
     return create_icon("forward", size=size, color=color, **kwargs)
 
 
-def Frown(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Frown(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: frown"""
     return create_icon("frown", size=size, color=color, **kwargs)
 
 
-def Fullscreen(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Fullscreen(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: fullscreen"""
     return create_icon("fullscreen", size=size, color=color, **kwargs)
 
 
-def FullscreenExit(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def FullscreenExit(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: fullscreen-exit"""
     return create_icon("fullscreen-exit", size=size, color=color, **kwargs)
 
 
-def Function(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Function(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: function"""
     return create_icon("function", size=size, color=color, **kwargs)
 
 
-def Fund(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Fund(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: fund"""
     return create_icon("fund", size=size, color=color, **kwargs)
 
 
-def FundProjectionScreen(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def FundProjectionScreen(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: fund-projection-screen"""
     return create_icon("fund-projection-screen", size=size, color=color, **kwargs)
 
 
-def FundView(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def FundView(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: fund-view"""
     return create_icon("fund-view", size=size, color=color, **kwargs)
 
 
-def FunnelPlot(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def FunnelPlot(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: funnel-plot"""
     return create_icon("funnel-plot", size=size, color=color, **kwargs)
 
 
-def Gateway(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Gateway(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: gateway"""
     return create_icon("gateway", size=size, color=color, **kwargs)
 
 
-def Gif(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Gif(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: gif"""
     return create_icon("gif", size=size, color=color, **kwargs)
 
 
-def Gift(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Gift(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: gift"""
     return create_icon("gift", size=size, color=color, **kwargs)
 
 
-def Global(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Global(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: global"""
     return create_icon("global", size=size, color=color, **kwargs)
 
 
-def Gold(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Gold(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: gold"""
     return create_icon("gold", size=size, color=color, **kwargs)
 
 
-def Group(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Group(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: group"""
     return create_icon("group", size=size, color=color, **kwargs)
 
 
-def HarmonyOS(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def HarmonyOS(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: harmony-o-s"""
     return create_icon("harmony-o-s", size=size, color=color, **kwargs)
 
 
-def Hdd(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Hdd(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: hdd"""
     return create_icon("hdd", size=size, color=color, **kwargs)
 
 
-def Heart(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Heart(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: heart"""
     return create_icon("heart", size=size, color=color, **kwargs)
 
 
-def HeatMap(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def HeatMap(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: heat-map"""
     return create_icon("heat-map", size=size, color=color, **kwargs)
 
 
-def Highlight(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Highlight(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: highlight"""
     return create_icon("highlight", size=size, color=color, **kwargs)
 
 
-def History(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def History(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: history"""
     return create_icon("history", size=size, color=color, **kwargs)
 
 
-def Holder(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Holder(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: holder"""
     return create_icon("holder", size=size, color=color, **kwargs)
 
 
-def Home(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Home(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: home"""
     return create_icon("home", size=size, color=color, **kwargs)
 
 
-def Hourglass(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Hourglass(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: hourglass"""
     return create_icon("hourglass", size=size, color=color, **kwargs)
 
 
-def Idcard(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Idcard(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: idcard"""
     return create_icon("idcard", size=size, color=color, **kwargs)
 
 
-def Import(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Import(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: import"""
     return create_icon("import", size=size, color=color, **kwargs)
 
 
-def Inbox(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Inbox(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: inbox"""
     return create_icon("inbox", size=size, color=color, **kwargs)
 
 
-def Info(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Info(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: info"""
     return create_icon("info", size=size, color=color, **kwargs)
 
 
-def InfoCircle(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def InfoCircle(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: info-circle"""
     return create_icon("info-circle", size=size, color=color, **kwargs)
 
 
-def InsertRowAbove(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def InsertRowAbove(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: insert-row-above"""
     return create_icon("insert-row-above", size=size, color=color, **kwargs)
 
 
-def InsertRowBelow(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def InsertRowBelow(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: insert-row-below"""
     return create_icon("insert-row-below", size=size, color=color, **kwargs)
 
 
-def InsertRowLeft(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def InsertRowLeft(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: insert-row-left"""
     return create_icon("insert-row-left", size=size, color=color, **kwargs)
 
 
-def InsertRowRight(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def InsertRowRight(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: insert-row-right"""
     return create_icon("insert-row-right", size=size, color=color, **kwargs)
 
 
-def Insurance(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Insurance(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: insurance"""
     return create_icon("insurance", size=size, color=color, **kwargs)
 
 
-def Interaction(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Interaction(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: interaction"""
     return create_icon("interaction", size=size, color=color, **kwargs)
 
 
-def IssuesClose(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def IssuesClose(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: issues-close"""
     return create_icon("issues-close", size=size, color=color, **kwargs)
 
 
-def Italic(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Italic(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: italic"""
     return create_icon("italic", size=size, color=color, **kwargs)
 
 
-def Java(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Java(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: java"""
     return create_icon("java", size=size, color=color, **kwargs)
 
 
-def JavaScript(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def JavaScript(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: java-script"""
     return create_icon("java-script", size=size, color=color, **kwargs)
 
 
-def Key(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Key(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: key"""
     return create_icon("key", size=size, color=color, **kwargs)
 
 
-def Kubernetes(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Kubernetes(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: kubernetes"""
     return create_icon("kubernetes", size=size, color=color, **kwargs)
 
 
-def Laptop(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Laptop(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: laptop"""
     return create_icon("laptop", size=size, color=color, **kwargs)
 
 
-def Layout(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Layout(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: layout"""
     return create_icon("layout", size=size, color=color, **kwargs)
 
 
-def Left(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Left(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: left"""
     return create_icon("left", size=size, color=color, **kwargs)
 
 
-def LeftCircle(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def LeftCircle(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: left-circle"""
     return create_icon("left-circle", size=size, color=color, **kwargs)
 
 
-def LeftSquare(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def LeftSquare(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: left-square"""
     return create_icon("left-square", size=size, color=color, **kwargs)
 
 
-def Like(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Like(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: like"""
     return create_icon("like", size=size, color=color, **kwargs)
 
 
-def Line(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Line(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: line"""
     return create_icon("line", size=size, color=color, **kwargs)
 
 
-def LineChart(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def LineChart(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: line-chart"""
     return create_icon("line-chart", size=size, color=color, **kwargs)
 
 
-def LineHeight(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def LineHeight(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: line-height"""
     return create_icon("line-height", size=size, color=color, **kwargs)
 
 
-def Link(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Link(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: link"""
     return create_icon("link", size=size, color=color, **kwargs)
 
 
-def Linux(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Linux(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: linux"""
     return create_icon("linux", size=size, color=color, **kwargs)
 
 
-def Loading(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Loading(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: loading"""
     return create_icon("loading", size=size, color=color, **kwargs)
 
 
-def Loading3Quarters(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Loading3Quarters(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: loading-3-quarters"""
     return create_icon("loading-3-quarters", size=size, color=color, **kwargs)
 
 
-def Lock(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Lock(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: lock"""
     return create_icon("lock", size=size, color=color, **kwargs)
 
 
-def Login(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Login(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: login"""
     return create_icon("login", size=size, color=color, **kwargs)
 
 
-def Logout(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Logout(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: logout"""
     return create_icon("logout", size=size, color=color, **kwargs)
 
 
-def MacCommand(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def MacCommand(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: mac-command"""
     return create_icon("mac-command", size=size, color=color, **kwargs)
 
 
-def Mail(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Mail(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: mail"""
     return create_icon("mail", size=size, color=color, **kwargs)
 
 
-def Man(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Man(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: man"""
     return create_icon("man", size=size, color=color, **kwargs)
 
 
-def MedicineBox(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def MedicineBox(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: medicine-box"""
     return create_icon("medicine-box", size=size, color=color, **kwargs)
 
 
-def Meh(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Meh(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: meh"""
     return create_icon("meh", size=size, color=color, **kwargs)
 
 
-def Menu(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Menu(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: menu"""
     return create_icon("menu", size=size, color=color, **kwargs)
 
 
-def MenuFold(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def MenuFold(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: menu-fold"""
     return create_icon("menu-fold", size=size, color=color, **kwargs)
 
 
-def MenuUnfold(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def MenuUnfold(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: menu-unfold"""
     return create_icon("menu-unfold", size=size, color=color, **kwargs)
 
 
-def Merge(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Merge(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: merge"""
     return create_icon("merge", size=size, color=color, **kwargs)
 
 
-def MergeCells(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def MergeCells(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: merge-cells"""
     return create_icon("merge-cells", size=size, color=color, **kwargs)
 
 
-def Message(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Message(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: message"""
     return create_icon("message", size=size, color=color, **kwargs)
 
 
-def Minus(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Minus(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: minus"""
     return create_icon("minus", size=size, color=color, **kwargs)
 
 
-def MinusCircle(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def MinusCircle(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: minus-circle"""
     return create_icon("minus-circle", size=size, color=color, **kwargs)
 
 
-def MinusSquare(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def MinusSquare(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: minus-square"""
     return create_icon("minus-square", size=size, color=color, **kwargs)
 
 
-def Mobile(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Mobile(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: mobile"""
     return create_icon("mobile", size=size, color=color, **kwargs)
 
 
-def MoneyCollect(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def MoneyCollect(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: money-collect"""
     return create_icon("money-collect", size=size, color=color, **kwargs)
 
 
-def Monitor(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Monitor(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: monitor"""
     return create_icon("monitor", size=size, color=color, **kwargs)
 
 
-def Moon(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Moon(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: moon"""
     return create_icon("moon", size=size, color=color, **kwargs)
 
 
-def More(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def More(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: more"""
     return create_icon("more", size=size, color=color, **kwargs)
 
 
-def Muted(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Muted(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: muted"""
     return create_icon("muted", size=size, color=color, **kwargs)
 
 
-def NodeCollapse(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def NodeCollapse(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: node-collapse"""
     return create_icon("node-collapse", size=size, color=color, **kwargs)
 
 
-def NodeExpand(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def NodeExpand(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: node-expand"""
     return create_icon("node-expand", size=size, color=color, **kwargs)
 
 
-def NodeIndex(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def NodeIndex(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: node-index"""
     return create_icon("node-index", size=size, color=color, **kwargs)
 
 
-def Notification(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Notification(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: notification"""
     return create_icon("notification", size=size, color=color, **kwargs)
 
 
-def Number(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Number(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: number"""
     return create_icon("number", size=size, color=color, **kwargs)
 
 
-def OneToOne(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def OneToOne(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: one-to-one"""
     return create_icon("one-to-one", size=size, color=color, **kwargs)
 
 
-def OpenAI(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def OpenAI(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: open-a-i"""
     return create_icon("open-a-i", size=size, color=color, **kwargs)
 
 
-def OrderedList(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def OrderedList(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: ordered-list"""
     return create_icon("ordered-list", size=size, color=color, **kwargs)
 
 
-def PaperClip(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def PaperClip(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: paper-clip"""
     return create_icon("paper-clip", size=size, color=color, **kwargs)
 
 
-def Partition(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Partition(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: partition"""
     return create_icon("partition", size=size, color=color, **kwargs)
 
 
-def Pause(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Pause(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: pause"""
     return create_icon("pause", size=size, color=color, **kwargs)
 
 
-def PauseCircle(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def PauseCircle(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: pause-circle"""
     return create_icon("pause-circle", size=size, color=color, **kwargs)
 
 
-def PayCircle(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def PayCircle(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: pay-circle"""
     return create_icon("pay-circle", size=size, color=color, **kwargs)
 
 
-def Percentage(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Percentage(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: percentage"""
     return create_icon("percentage", size=size, color=color, **kwargs)
 
 
-def Phone(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Phone(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: phone"""
     return create_icon("phone", size=size, color=color, **kwargs)
 
 
-def PicCenter(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def PicCenter(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: pic-center"""
     return create_icon("pic-center", size=size, color=color, **kwargs)
 
 
-def PicLeft(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def PicLeft(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: pic-left"""
     return create_icon("pic-left", size=size, color=color, **kwargs)
 
 
-def PicRight(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def PicRight(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: pic-right"""
     return create_icon("pic-right", size=size, color=color, **kwargs)
 
 
-def Picture(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Picture(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: picture"""
     return create_icon("picture", size=size, color=color, **kwargs)
 
 
-def PieChart(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def PieChart(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: pie-chart"""
     return create_icon("pie-chart", size=size, color=color, **kwargs)
 
 
-def Pinterest(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Pinterest(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: pinterest"""
     return create_icon("pinterest", size=size, color=color, **kwargs)
 
 
-def PlayCircle(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def PlayCircle(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: play-circle"""
     return create_icon("play-circle", size=size, color=color, **kwargs)
 
 
-def PlaySquare(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def PlaySquare(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: play-square"""
     return create_icon("play-square", size=size, color=color, **kwargs)
 
 
-def Plus(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Plus(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: plus"""
     return create_icon("plus", size=size, color=color, **kwargs)
 
 
-def PlusCircle(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def PlusCircle(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: plus-circle"""
     return create_icon("plus-circle", size=size, color=color, **kwargs)
 
 
-def PlusSquare(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def PlusSquare(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: plus-square"""
     return create_icon("plus-square", size=size, color=color, **kwargs)
 
 
-def Pound(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Pound(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: pound"""
     return create_icon("pound", size=size, color=color, **kwargs)
 
 
-def PoundCircle(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def PoundCircle(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: pound-circle"""
     return create_icon("pound-circle", size=size, color=color, **kwargs)
 
 
-def Poweroff(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Poweroff(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: poweroff"""
     return create_icon("poweroff", size=size, color=color, **kwargs)
 
 
-def Printer(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Printer(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: printer"""
     return create_icon("printer", size=size, color=color, **kwargs)
 
 
-def Product(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Product(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: product"""
     return create_icon("product", size=size, color=color, **kwargs)
 
 
-def Profile(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Profile(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: profile"""
     return create_icon("profile", size=size, color=color, **kwargs)
 
 
-def Project(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Project(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: project"""
     return create_icon("project", size=size, color=color, **kwargs)
 
 
-def PropertySafety(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def PropertySafety(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: property-safety"""
     return create_icon("property-safety", size=size, color=color, **kwargs)
 
 
-def PullRequest(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def PullRequest(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: pull-request"""
     return create_icon("pull-request", size=size, color=color, **kwargs)
 
 
-def Pushpin(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Pushpin(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: pushpin"""
     return create_icon("pushpin", size=size, color=color, **kwargs)
 
 
-def Python(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Python(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: python"""
     return create_icon("python", size=size, color=color, **kwargs)
 
 
-def Qrcode(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Qrcode(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: qrcode"""
     return create_icon("qrcode", size=size, color=color, **kwargs)
 
 
-def Question(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Question(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: question"""
     return create_icon("question", size=size, color=color, **kwargs)
 
 
-def QuestionCircle(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def QuestionCircle(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: question-circle"""
     return create_icon("question-circle", size=size, color=color, **kwargs)
 
 
-def RadarChart(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def RadarChart(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: radar-chart"""
     return create_icon("radar-chart", size=size, color=color, **kwargs)
 
 
-def RadiusBottomleft(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def RadiusBottomleft(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: radius-bottomleft"""
     return create_icon("radius-bottomleft", size=size, color=color, **kwargs)
 
 
-def RadiusBottomright(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def RadiusBottomright(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: radius-bottomright"""
     return create_icon("radius-bottomright", size=size, color=color, **kwargs)
 
 
-def RadiusSetting(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def RadiusSetting(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: radius-setting"""
     return create_icon("radius-setting", size=size, color=color, **kwargs)
 
 
-def RadiusUpleft(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def RadiusUpleft(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: radius-upleft"""
     return create_icon("radius-upleft", size=size, color=color, **kwargs)
 
 
-def RadiusUpright(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def RadiusUpright(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: radius-upright"""
     return create_icon("radius-upright", size=size, color=color, **kwargs)
 
 
-def Read(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Read(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: read"""
     return create_icon("read", size=size, color=color, **kwargs)
 
 
-def Reconciliation(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Reconciliation(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: reconciliation"""
     return create_icon("reconciliation", size=size, color=color, **kwargs)
 
 
-def RedEnvelope(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def RedEnvelope(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: red-envelope"""
     return create_icon("red-envelope", size=size, color=color, **kwargs)
 
 
-def Redo(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Redo(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: redo"""
     return create_icon("redo", size=size, color=color, **kwargs)
 
 
-def Reload(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Reload(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: reload"""
     return create_icon("reload", size=size, color=color, **kwargs)
 
 
-def Rest(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Rest(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: rest"""
     return create_icon("rest", size=size, color=color, **kwargs)
 
 
-def Retweet(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Retweet(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: retweet"""
     return create_icon("retweet", size=size, color=color, **kwargs)
 
 
-def Right(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Right(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: right"""
     return create_icon("right", size=size, color=color, **kwargs)
 
 
-def RightCircle(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def RightCircle(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: right-circle"""
     return create_icon("right-circle", size=size, color=color, **kwargs)
 
 
-def RightSquare(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def RightSquare(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: right-square"""
     return create_icon("right-square", size=size, color=color, **kwargs)
 
 
-def Rise(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Rise(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: rise"""
     return create_icon("rise", size=size, color=color, **kwargs)
 
 
-def Robot(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Robot(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: robot"""
     return create_icon("robot", size=size, color=color, **kwargs)
 
 
-def Rocket(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Rocket(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: rocket"""
     return create_icon("rocket", size=size, color=color, **kwargs)
 
 
-def Rollback(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Rollback(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: rollback"""
     return create_icon("rollback", size=size, color=color, **kwargs)
 
 
-def RotateLeft(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def RotateLeft(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: rotate-left"""
     return create_icon("rotate-left", size=size, color=color, **kwargs)
 
 
-def RotateRight(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def RotateRight(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: rotate-right"""
     return create_icon("rotate-right", size=size, color=color, **kwargs)
 
 
-def Ruby(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Ruby(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: ruby"""
     return create_icon("ruby", size=size, color=color, **kwargs)
 
 
-def Safety(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Safety(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: safety"""
     return create_icon("safety", size=size, color=color, **kwargs)
 
 
-def SafetyCertificate(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def SafetyCertificate(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: safety-certificate"""
     return create_icon("safety-certificate", size=size, color=color, **kwargs)
 
 
-def Save(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Save(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: save"""
     return create_icon("save", size=size, color=color, **kwargs)
 
 
-def Scan(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Scan(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: scan"""
     return create_icon("scan", size=size, color=color, **kwargs)
 
 
-def Schedule(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Schedule(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: schedule"""
     return create_icon("schedule", size=size, color=color, **kwargs)
 
 
-def Scissor(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Scissor(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: scissor"""
     return create_icon("scissor", size=size, color=color, **kwargs)
 
 
-def Search(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Search(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: search"""
     return create_icon("search", size=size, color=color, **kwargs)
 
 
-def SecurityScan(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def SecurityScan(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: security-scan"""
     return create_icon("security-scan", size=size, color=color, **kwargs)
 
 
-def Select(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Select(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: select"""
     return create_icon("select", size=size, color=color, **kwargs)
 
 
-def Send(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Send(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: send"""
     return create_icon("send", size=size, color=color, **kwargs)
 
 
-def Setting(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Setting(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: setting"""
     return create_icon("setting", size=size, color=color, **kwargs)
 
 
-def Shake(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Shake(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: shake"""
     return create_icon("shake", size=size, color=color, **kwargs)
 
 
-def ShareAlt(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def ShareAlt(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: share-alt"""
     return create_icon("share-alt", size=size, color=color, **kwargs)
 
 
-def Shop(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Shop(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: shop"""
     return create_icon("shop", size=size, color=color, **kwargs)
 
 
-def Shopping(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Shopping(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: shopping"""
     return create_icon("shopping", size=size, color=color, **kwargs)
 
 
-def ShoppingCart(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def ShoppingCart(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: shopping-cart"""
     return create_icon("shopping-cart", size=size, color=color, **kwargs)
 
 
-def Shrink(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Shrink(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: shrink"""
     return create_icon("shrink", size=size, color=color, **kwargs)
 
 
-def Signature(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Signature(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: signature"""
     return create_icon("signature", size=size, color=color, **kwargs)
 
 
-def Sisternode(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Sisternode(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: sisternode"""
     return create_icon("sisternode", size=size, color=color, **kwargs)
 
 
-def Skin(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Skin(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: skin"""
     return create_icon("skin", size=size, color=color, **kwargs)
 
 
-def Sliders(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Sliders(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: sliders"""
     return create_icon("sliders", size=size, color=color, **kwargs)
 
 
-def SmallDash(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def SmallDash(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: small-dash"""
     return create_icon("small-dash", size=size, color=color, **kwargs)
 
 
-def Smile(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Smile(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: smile"""
     return create_icon("smile", size=size, color=color, **kwargs)
 
 
-def Snippets(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Snippets(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: snippets"""
     return create_icon("snippets", size=size, color=color, **kwargs)
 
 
-def Solution(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Solution(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: solution"""
     return create_icon("solution", size=size, color=color, **kwargs)
 
 
-def SortAscending(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def SortAscending(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: sort-ascending"""
     return create_icon("sort-ascending", size=size, color=color, **kwargs)
 
 
-def SortDescending(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def SortDescending(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: sort-descending"""
     return create_icon("sort-descending", size=size, color=color, **kwargs)
 
 
-def Sound(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Sound(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: sound"""
     return create_icon("sound", size=size, color=color, **kwargs)
 
 
-def SplitCells(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def SplitCells(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: split-cells"""
     return create_icon("split-cells", size=size, color=color, **kwargs)
 
 
-def Spotify(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Spotify(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: spotify"""
     return create_icon("spotify", size=size, color=color, **kwargs)
 
 
-def Star(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Star(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: star"""
     return create_icon("star", size=size, color=color, **kwargs)
 
 
-def StepBackward(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def StepBackward(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: step-backward"""
     return create_icon("step-backward", size=size, color=color, **kwargs)
 
 
-def StepForward(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def StepForward(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: step-forward"""
     return create_icon("step-forward", size=size, color=color, **kwargs)
 
 
-def Stock(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Stock(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: stock"""
     return create_icon("stock", size=size, color=color, **kwargs)
 
 
-def Stop(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Stop(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: stop"""
     return create_icon("stop", size=size, color=color, **kwargs)
 
 
-def Strikethrough(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Strikethrough(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: strikethrough"""
     return create_icon("strikethrough", size=size, color=color, **kwargs)
 
 
-def Subnode(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Subnode(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: subnode"""
     return create_icon("subnode", size=size, color=color, **kwargs)
 
 
-def Sun(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Sun(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: sun"""
     return create_icon("sun", size=size, color=color, **kwargs)
 
 
-def Swap(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Swap(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: swap"""
     return create_icon("swap", size=size, color=color, **kwargs)
 
 
-def SwapLeft(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def SwapLeft(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: swap-left"""
     return create_icon("swap-left", size=size, color=color, **kwargs)
 
 
-def SwapRight(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def SwapRight(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: swap-right"""
     return create_icon("swap-right", size=size, color=color, **kwargs)
 
 
-def Switcher(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Switcher(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: switcher"""
     return create_icon("switcher", size=size, color=color, **kwargs)
 
 
-def Sync(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Sync(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: sync"""
     return create_icon("sync", size=size, color=color, **kwargs)
 
 
-def Table(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Table(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: table"""
     return create_icon("table", size=size, color=color, **kwargs)
 
 
-def Tablet(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Tablet(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: tablet"""
     return create_icon("tablet", size=size, color=color, **kwargs)
 
 
-def Tag(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Tag(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: tag"""
     return create_icon("tag", size=size, color=color, **kwargs)
 
 
-def Tags(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Tags(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: tags"""
     return create_icon("tags", size=size, color=color, **kwargs)
 
 
-def Team(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Team(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: team"""
     return create_icon("team", size=size, color=color, **kwargs)
 
 
-def Thunderbolt(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Thunderbolt(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: thunderbolt"""
     return create_icon("thunderbolt", size=size, color=color, **kwargs)
 
 
-def TikTok(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def TikTok(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: tik-tok"""
     return create_icon("tik-tok", size=size, color=color, **kwargs)
 
 
-def ToTop(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def ToTop(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: to-top"""
     return create_icon("to-top", size=size, color=color, **kwargs)
 
 
-def Tool(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Tool(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: tool"""
     return create_icon("tool", size=size, color=color, **kwargs)
 
 
-def Trademark(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Trademark(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: trademark"""
     return create_icon("trademark", size=size, color=color, **kwargs)
 
 
-def TrademarkCircle(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def TrademarkCircle(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: trademark-circle"""
     return create_icon("trademark-circle", size=size, color=color, **kwargs)
 
 
-def Transaction(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Transaction(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: transaction"""
     return create_icon("transaction", size=size, color=color, **kwargs)
 
 
-def Translation(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Translation(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: translation"""
     return create_icon("translation", size=size, color=color, **kwargs)
 
 
-def Trophy(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Trophy(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: trophy"""
     return create_icon("trophy", size=size, color=color, **kwargs)
 
 
-def Truck(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Truck(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: truck"""
     return create_icon("truck", size=size, color=color, **kwargs)
 
 
-def Twitch(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Twitch(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: twitch"""
     return create_icon("twitch", size=size, color=color, **kwargs)
 
 
-def Underline(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Underline(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: underline"""
     return create_icon("underline", size=size, color=color, **kwargs)
 
 
-def Undo(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Undo(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: undo"""
     return create_icon("undo", size=size, color=color, **kwargs)
 
 
-def Ungroup(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Ungroup(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: ungroup"""
     return create_icon("ungroup", size=size, color=color, **kwargs)
 
 
-def Unlock(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Unlock(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: unlock"""
     return create_icon("unlock", size=size, color=color, **kwargs)
 
 
-def UnorderedList(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def UnorderedList(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: unordered-list"""
     return create_icon("unordered-list", size=size, color=color, **kwargs)
 
 
-def Up(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Up(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: up"""
     return create_icon("up", size=size, color=color, **kwargs)
 
 
-def UpCircle(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def UpCircle(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: up-circle"""
     return create_icon("up-circle", size=size, color=color, **kwargs)
 
 
-def UpSquare(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def UpSquare(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: up-square"""
     return create_icon("up-square", size=size, color=color, **kwargs)
 
 
-def Upload(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Upload(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: upload"""
     return create_icon("upload", size=size, color=color, **kwargs)
 
 
-def Usb(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Usb(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: usb"""
     return create_icon("usb", size=size, color=color, **kwargs)
 
 
-def User(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def User(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: user"""
     return create_icon("user", size=size, color=color, **kwargs)
 
 
-def UserAdd(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def UserAdd(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: user-add"""
     return create_icon("user-add", size=size, color=color, **kwargs)
 
 
-def UserDelete(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def UserDelete(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: user-delete"""
     return create_icon("user-delete", size=size, color=color, **kwargs)
 
 
-def UserSwitch(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def UserSwitch(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: user-switch"""
     return create_icon("user-switch", size=size, color=color, **kwargs)
 
 
-def UsergroupAdd(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def UsergroupAdd(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: usergroup-add"""
     return create_icon("usergroup-add", size=size, color=color, **kwargs)
 
 
-def UsergroupDelete(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def UsergroupDelete(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: usergroup-delete"""
     return create_icon("usergroup-delete", size=size, color=color, **kwargs)
 
 
-def Verified(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Verified(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: verified"""
     return create_icon("verified", size=size, color=color, **kwargs)
 
 
-def VerticalAlignBottom(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def VerticalAlignBottom(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: vertical-align-bottom"""
     return create_icon("vertical-align-bottom", size=size, color=color, **kwargs)
 
 
-def VerticalAlignMiddle(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def VerticalAlignMiddle(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: vertical-align-middle"""
     return create_icon("vertical-align-middle", size=size, color=color, **kwargs)
 
 
-def VerticalAlignTop(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def VerticalAlignTop(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: vertical-align-top"""
     return create_icon("vertical-align-top", size=size, color=color, **kwargs)
 
 
-def VerticalLeft(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def VerticalLeft(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: vertical-left"""
     return create_icon("vertical-left", size=size, color=color, **kwargs)
 
 
-def VerticalRight(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def VerticalRight(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: vertical-right"""
     return create_icon("vertical-right", size=size, color=color, **kwargs)
 
 
-def VideoCamera(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def VideoCamera(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: video-camera"""
     return create_icon("video-camera", size=size, color=color, **kwargs)
 
 
-def VideoCameraAdd(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def VideoCameraAdd(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: video-camera-add"""
     return create_icon("video-camera-add", size=size, color=color, **kwargs)
 
 
-def Wallet(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Wallet(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: wallet"""
     return create_icon("wallet", size=size, color=color, **kwargs)
 
 
-def Warning(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Warning(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: warning"""
     return create_icon("warning", size=size, color=color, **kwargs)
 
 
-def Wifi(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Wifi(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: wifi"""
     return create_icon("wifi", size=size, color=color, **kwargs)
 
 
-def Woman(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def Woman(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: woman"""
     return create_icon("woman", size=size, color=color, **kwargs)
 
 
-def X(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def X(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: x"""
     return create_icon("x", size=size, color=color, **kwargs)
 
 
-def ZoomIn(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def ZoomIn(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: zoom-in"""
     return create_icon("zoom-in", size=size, color=color, **kwargs)
 
 
-def ZoomOut(size: float = 16, color: Color = theme_manager.current_theme.text_secondary, **kwargs) -> Icon:
+def ZoomOut(size: float = 16, color: Optional[Color] = None, **kwargs) -> Icon:
     """Ant Design Outlined 图标: zoom-out"""
     return create_icon("zoom-out", size=size, color=color, **kwargs)
 

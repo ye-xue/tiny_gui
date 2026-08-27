@@ -78,8 +78,8 @@ class Rate(Component):
         allow_half: bool = False,
         readonly: bool = False,
         enabled: bool = True,
-        color: Color = Color.from_hex("#F7BA2A"),
-        void_color: Color = theme_manager.current_theme.border_secondary,
+        color: Optional[Color] = None,
+        void_color: Optional[Color] = None,
         icon: str = "★",
         on_change: Optional[Callable[[float], None]] = None,
         star_size: int = DEFAULT_STAR_SIZE,
@@ -93,8 +93,8 @@ class Rate(Component):
             allow_half: 是否允许半星
             readonly: 是否只读
             enabled: 是否启用
-            color: 星星颜色
-            void_color: 未选中星星颜色
+            color: 星星颜色（None 时使用主题 warning，antd colorWarning）
+            void_color: 未选中星星颜色（None 时使用主题 fill）
             icon: 星星图标字符
             on_change: 评分变化回调，参数为当前评分值
             star_size: 星星尺寸
@@ -104,6 +104,10 @@ class Rate(Component):
         self._on_change = on_change
 
         super().__init__(**kwargs)
+
+        # color/void_color setter 有相等性守卫，需前置初始化
+        self._color = None
+        self._void_color = None
 
         self.enabled = enabled
         self.max_count = max_count
@@ -132,13 +136,25 @@ class Rate(Component):
         self.request_layout()
 
     @property
-    def color(self) -> Color:
+    def color(self) -> Optional[Color]:
         return self._color
 
     @color.setter
-    def color(self, val: Color):
+    def color(self, val: Optional[Color]):
+        if getattr(self, "_color", None) == val:
+            return
         self._color = val
         self.request_repaint()
+
+    _color: Optional[Color]
+    _void_color: Optional[Color]
+
+    @property
+    def effective_color(self) -> Color:
+        """最终生效的星星颜色（用户值优先于主题 warning）。"""
+        if self._color is not None:
+            return self._color
+        return theme_manager.current_theme.warning
 
     @property
     def star_size(self) -> Optional[int]:
@@ -159,13 +175,22 @@ class Rate(Component):
         self.request_layout()
 
     @property
-    def void_color(self) -> Color:
+    def void_color(self) -> Optional[Color]:
         return self._void_color
 
     @void_color.setter
-    def void_color(self, value: Color):
+    def void_color(self, value: Optional[Color]):
+        if getattr(self, "_void_color", None) == value:
+            return
         self._void_color = value
         self.request_repaint()
+
+    @property
+    def effective_void_color(self) -> Color:
+        """最终生效的未选中星星颜色（用户值优先于主题 fill）。"""
+        if self._void_color is not None:
+            return self._void_color
+        return theme_manager.current_theme.fill
 
     @property
     def icon(self) -> str:
@@ -247,13 +272,14 @@ class Rate(Component):
         step_w = (self._star_size or self.DEFAULT_STAR_SIZE) + (self._gap or self.DEFAULT_GAP)
         star_size = self._star_size or self.DEFAULT_STAR_SIZE
 
-        # ✅ self._color / self._void_color 已是 Color 实例
+        # ✅ effective_color / effective_void_color 已是 Color 实例
         if self.enabled:
-            active_color = self._color
-            void_color = self._void_color
+            active_color = self.effective_color
+            void_color = self.effective_void_color
         else:
-            active_color = theme_manager.current_theme.text_disabled
-            void_color = theme_manager.current_theme.border_secondary
+            # antd 禁用态：星星统一用 fill 系列
+            active_color = theme_manager.current_theme.fill
+            void_color = theme_manager.current_theme.fill
 
         font = Font(size=star_size, weight=400)
 

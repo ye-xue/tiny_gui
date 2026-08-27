@@ -3,7 +3,7 @@ Icon 图标组件
 支持文本图标（emoji/unicode）和 SVG 图标（通过 Svg 子组件）
 """
 
-from typing import List, Optional, Tuple, cast
+from typing import List, Optional, Tuple
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
@@ -47,7 +47,7 @@ class Icon(Component):
         text: str = "",
         svg: str = "",
         size: float = 16,
-        color: Color = theme_manager.current_theme.text_secondary,
+        color: Optional[Color] = None,
         **kwargs,
     ):
         """
@@ -55,10 +55,12 @@ class Icon(Component):
             text: 文本图标内容（emoji/unicode 字符，与 svg 二选一）
             svg: SVG 内容字符串（快捷方式，自动创建 Svg 子组件）
             size: 图标大小
-            color: 图标颜色
+            color: 图标颜色（None 时使用主题 text，对齐 antd colorText）
         """
         # color/text setter 通过 _get_svg_widget 访问 self._svg_widget，必须前置初始化
         self._svg_widget: Optional[Svg] = None
+        # color setter 有相等性守卫，需前置初始化默认值
+        self._color = None
 
         super().__init__(**kwargs)
 
@@ -161,8 +163,8 @@ class Icon(Component):
             self.request_layout()
 
     @property
-    def color(self) -> Color:
-        return cast(Color, self._color)
+    def color(self) -> Optional[Color]:
+        return self._color
 
     @color.setter
     def color(self, value):
@@ -173,6 +175,15 @@ class Icon(Component):
             if w:
                 w.color = new_color
             self.request_repaint()
+
+    _color: Optional[Color]
+
+    @property
+    def effective_color(self) -> Color:
+        """最终生效的颜色（未指定时使用主题 text，对齐 antd colorText）。"""
+        if self._color is not None:
+            return self._color
+        return theme_manager.current_theme.text
 
     # ==================== SVG 委托属性 ====================
 
@@ -243,7 +254,7 @@ class Icon(Component):
 
     def render(self, context: IGraphicsContext):
         if self._text:
-            self._render_text_icon(context, self._color)
+            self._render_text_icon(context, self.effective_color)
         else:
             # 渲染 Svg 子组件
             for child in self._children:
@@ -275,8 +286,8 @@ class Icon(Component):
     def _cache_id(self) -> tuple:
         w = self._get_svg_widget()
         if w:
-            return ("bmp", hash(w.svg), self._icon_size, self._color)
-        return ("bmp", 0, self._icon_size, self._color)
+            return ("bmp", hash(w.svg), self._icon_size, self.effective_color)
+        return ("bmp", 0, self._icon_size, self.effective_color)
 
     @staticmethod
     def _tokenize(data: str) -> List[str]:
