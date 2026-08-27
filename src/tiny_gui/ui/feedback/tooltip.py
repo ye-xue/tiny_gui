@@ -61,7 +61,7 @@ class Tooltip(Component):
     DEFAULT_PADDING = DEFAULT_PADDING_H
     # 视口边距（防止 tooltip 紧贴窗口边缘）
     VIEWPORT_MARGIN = 8
-    # 最小 tooltip 宽度（参考 Element Plus min-width: 10px，加上 padding）
+    # 最小 tooltip 宽度（antd 语义：min-width 约 32px 内容区 + padding）
     MIN_WIDTH = 10
 
     _visible_tooltip: bool
@@ -352,7 +352,7 @@ class Tooltip(Component):
         return lines if lines else [""]
 
     def _get_viewport_max_width(self) -> float:
-        """获取视口允许的最大 tooltip 宽度（参考 Element Plus preventOverflow）"""
+        """获取视口允许的最大 tooltip 宽度（antd 语义：max-width 视口约束）"""
         root = self.get_root_window()
         if root and root.width > 0:
             # 视口宽度 - 两侧边距
@@ -361,7 +361,7 @@ class Tooltip(Component):
         return 400.0
 
     def _measure_tooltip(self):
-        """测量 tooltip 尺寸（参考 Element Plus：内容驱动宽度 + 视口约束换行）
+        """测量 tooltip 尺寸（antd 语义：内容驱动宽度 + 视口约束换行）
 
         策略：
         1. 先按内容自然宽度计算（不换行）

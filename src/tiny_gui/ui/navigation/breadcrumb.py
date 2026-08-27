@@ -109,7 +109,8 @@ class Breadcrumb(Component):
                 nav_text = Text(
                     text=item.text,
                     font_size=theme_manager.current_theme.font_size_base,
-                    type="primary",
+                    type="default",
+                    color=theme_manager.current_theme.text_secondary,
                 )
                 clickable = Container(
                     child=nav_text,
@@ -122,7 +123,7 @@ class Breadcrumb(Component):
                     text=f" {self._separator} ",
                     font_size=theme_manager.current_theme.font_size_base,
                     type="default",
-                    color=theme_manager.current_theme.text_tertiary,
+                    color=theme_manager.current_theme.text_placeholder,
                 )
                 row_children.append(sep_text)
 

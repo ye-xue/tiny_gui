@@ -18,8 +18,12 @@ from ..enums import ComponentType
 class Button(Component):
     """按钮组件 - Ant Design 风格（普通按钮）"""
 
-    DEFAULT_HEIGHT = theme_manager.current_theme.height_default
-    DEFAULT_PADDING_X = 12
+    @property
+    def effective_padding_x(self) -> int:
+        """最终生效的水平内边距（用户值优先于主题 control_padding_horizontal）。"""
+        if self._padding_x is not None:
+            return int(self._padding_x)
+        return theme_manager.current_theme.control_padding_horizontal
 
     @property
     def text(self) -> str:
@@ -47,13 +51,6 @@ class Button(Component):
     def padding_x(self, value: Optional[int]):
         self._padding_x = value
         self.request_layout()
-
-    @property
-    def effective_padding_x(self) -> int:
-        """最终生效的水平内边距（用户值优先于默认值）。"""
-        if self._padding_x is not None:
-            return int(self._padding_x)
-        return self.DEFAULT_PADDING_X
 
     @property
     def font_size(self) -> Optional[int]:
@@ -177,7 +174,7 @@ class Button(Component):
             only_text: 是否仅显示文本（无背景和边框）
             round: 是否圆角按钮
             plain: 是否为朴素按钮（浅色背景）
-            padding_x: 文字左右内边距（None 使用默认 SPACING_3）
+            padding_x: 文字左右内边距（None 使用默认 control_padding_horizontal）
             font_size: 字体大小（None 使用默认 FONT_SIZE_BASE）
             height: 按钮高度（None 使用默认 HEIGHT_DEFAULT，遵循 §17 effective_height）
             border_radius: 边框圆角半径（None 时使用主题 border_radius；round=True 时被覆盖为 height_default//2）

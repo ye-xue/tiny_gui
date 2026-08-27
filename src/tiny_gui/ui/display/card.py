@@ -158,7 +158,7 @@ class Card(Component):
                     text=self._header,
                     font_size=theme_manager.current_theme.font_size_lg,
                     bold=True,
-                    type="primary",
+                    type="default",
                 )
                 header_texts.append(header_text)
             if self._sub_header:

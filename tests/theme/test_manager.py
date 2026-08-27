@@ -69,7 +69,8 @@ class TestTheme:
         assert theme.border_radius == 6
         assert theme.border_radius_sm == 4
         assert theme.border_radius_xs == 2
-        assert theme.border_radius_lg == 10
+        assert theme.border_radius_lg == 8   # antd 5.x: lg = 8
+        assert theme.border_radius_xl == 16  # antd 5.x: xl = 16
         assert theme.border_radius_full == 9999
 
     def test_dark_theme_different(self):

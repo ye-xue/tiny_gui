@@ -808,11 +808,11 @@ class VirtualTableRenderMixin:
             fill_color=bg_color,
             border_color=border_color,
             border_width=1,
-            radius=4,
+            radius=theme_manager.current_theme.border_radius_sm,
         )
 
         # 菜单项
-        font = Font(size=12)
+        font = Font(size=theme_manager.current_theme.font_size_sm)
         text_color = theme_manager.current_theme.text
         hovered = self._context_menu.get("hovered_idx", -1)
         for i, (label, _action) in enumerate(items):
@@ -1285,7 +1285,7 @@ class VirtualTableRenderMixin:
         - 上层：分组标题
         - 下层：各列标题
         """
-        header_bg_color = theme_manager.current_theme.fill_tertiary
+        header_bg_color = theme_manager.current_theme.fill_secondary
         # 表头背景宽度需覆盖所有列（水平滚动时背景应填充所有列区域）
         total_cols_width = sum(col_widths)
         header_bg_width = max(self.width, total_cols_width)
@@ -1549,7 +1549,7 @@ class VirtualTableRenderMixin:
     ):
         """渲染数据行（P0 优化：缓存 Font/Color，避免每帧重复创建）"""
         font = self._get_body_font()
-        text_color = theme_manager.current_theme.text_secondary
+        text_color = theme_manager.current_theme.text
 
         start_row, end_row = self._get_visible_row_range()
         total = self._get_total_row_count()

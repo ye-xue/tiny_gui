@@ -28,9 +28,6 @@ class Progress(Component):
         progress = Progress(indeterminate=True)
     """
 
-    DEFAULT_BAR_HEIGHT = 10
-    DEFAULT_CIRCLE_SIZE = 80
-
     @property
     def value(self) -> float:
         return self._value
@@ -191,17 +188,17 @@ class Progress(Component):
 
     @property
     def effective_bar_height(self) -> int:
-        """最终生效的线性进度条高度（用户值优先于默认值）。"""
+        """最终生效的线性进度条高度（用户值优先于主题 progress_bar_height=8）。"""
         if self._bar_height is not None:
             return self._bar_height
-        return self.DEFAULT_BAR_HEIGHT
+        return theme_manager.current_theme.progress_bar_height
 
     @property
     def effective_circle_size(self) -> int:
-        """最终生效的环形进度条尺寸（用户值优先于默认值）。"""
+        """最终生效的环形进度条尺寸（用户值优先于主题 progress_circle_size=120）。"""
         if self._circle_size is not None:
             return self._circle_size
-        return self.DEFAULT_CIRCLE_SIZE
+        return theme_manager.current_theme.progress_circle_size
 
     @property
     def effective_font_size(self) -> int:

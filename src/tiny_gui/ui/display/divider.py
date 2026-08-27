@@ -154,7 +154,7 @@ class Divider(Component):
             if not self.text:
                 content_height = self.line_width
             else:
-                font_height = theme_manager.current_theme.font_size_xs
+                font_height = theme_manager.current_theme.font_size_base
                 content_height = self.text_padding * 2 + font_height
             height = margin * 2 + content_height
             return (200.0, float(height))
@@ -165,7 +165,7 @@ class Divider(Component):
                 content_width = self.line_width
                 min_height = 0  # 无文字时高度完全由父容器决定
             else:
-                font_size = theme_manager.current_theme.font_size_xs
+                font_size = theme_manager.current_theme.font_size_base
                 content_width = self.text_padding * 2 + font_size
                 # 有文字时计算最小高度：上下padding + 文字竖排高度
                 char_height = font_size  # 近似字符高度
@@ -194,8 +194,8 @@ class Divider(Component):
 
     def render(self, context: IGraphicsContext):
         """渲染分割线"""
-        # antd Divider 使用 colorSplit 级颜色，此处用更浅的 border_secondary 近似
-        line_color = self.custom_line_color if self.custom_line_color is not None else theme_manager.current_theme.border_secondary
+        # antd Divider 使用 colorSplit (即 border) 级颜色
+        line_color = self.custom_line_color if self.custom_line_color is not None else theme_manager.current_theme.border
 
         if self._direction == DividerDirection.HORIZONTAL:
             self._render_horizontal(context, line_color)
@@ -234,7 +234,7 @@ class Divider(Component):
                 context.draw_rectangle(rect, fill_color=line_color)
         else:
             # 有文字：文字居中，两侧画线
-            font = Font(size=theme_manager.current_theme.font_size_xs, weight=400)
+            font = Font(size=theme_manager.current_theme.font_size_base, weight=400)
             text_width, text_height = context.measure_text(str(self.text), font)
 
             text_gap = self.text_padding
@@ -316,7 +316,7 @@ class Divider(Component):
                 context.draw_rectangle(rect, fill_color=line_color)
         else:
             # 有文字：文字竖直排列居中，上下画线
-            font = Font(size=theme_manager.current_theme.font_size_xs, weight=400)
+            font = Font(size=theme_manager.current_theme.font_size_base, weight=400)
             char_width, char_height = context.measure_text("字", font)
 
             text_gap = self.text_padding

@@ -26,20 +26,20 @@ class Icon(Component):
     - SVG 渲染委托给 Svg 子组件
 
     用法：
-        # 文本图标
-        Icon(text="🏠", size=24, color="#333333")
+        # 文本图标（默认颜色使用主题 text，对齐 antd colorText）
+        Icon(text="🏠", size=24)
 
         # SVG 图标（快捷方式，自动创建 Svg 子组件）
-        Icon(svg='<svg viewBox="64 64 896 896"><path d="M946.5..."/></svg>', size=24, color="#333333")
+        Icon(svg='<svg viewBox="64 64 896 896"><path d="M946.5..."/></svg>', size=24)
 
         # SVG 图标（通过子组件，更灵活）
-        Icon(size=24, color="#333333", children=[
+        Icon(size=24, children=[
             Svg(svg='<svg viewBox="64 64 896 896"><path d="M946.5..."/></svg>')
         ])
 
         # 通过图标库按类名导入
         from tiny_gui.ui.display.icons import Home
-        icon = Home(size=24, color="#333333")
+        icon = Home(size=24)
     """
 
     def __init__(

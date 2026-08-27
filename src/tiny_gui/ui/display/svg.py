@@ -27,14 +27,14 @@ class Svg(Component):
     - 支持长方形 viewBox，首选尺寸为 viewBox 的宽高
 
     用法：
-        # 独立使用（首选尺寸 = viewBox 尺寸）
-        Svg(svg='<svg viewBox="64 64 896 896"><path d="M946.5..."/></svg>', color="#333333")
+        # 独立使用（首选尺寸 = viewBox 尺寸，默认颜色使用主题 text）
+        Svg(svg='<svg viewBox="64 64 896 896"><path d="M946.5..."/></svg>')
 
         # 使用 SizedBox 限制大小
         SizedBox(width=24, height=24, child=Svg(svg='...'))
 
-        # 作为 Icon 子组件
-        Icon(size=24, color="#333333", children=[
+        # 作为 Icon 子组件（默认颜色使用主题 text）
+        Icon(size=24, children=[
             Svg(svg='<svg viewBox="64 64 896 896"><path d="M946.5..."/></svg>')
         ])
     """

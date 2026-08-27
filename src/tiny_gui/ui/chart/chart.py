@@ -14,19 +14,6 @@ from ..core import BoxConstraints, Component
 from ..enums import ChartType
 from ..feedback.tooltip import Tooltip
 
-DEFAULT_COLORS: List[Color] = [
-    theme_manager.current_theme.primary,  # #409EFF - 品牌蓝
-    theme_manager.current_theme.success,  # #67C23A - 成功绿
-    theme_manager.current_theme.warning,  # #E6A23C - 警告橙
-    theme_manager.current_theme.error,  # #F56C6C - 危险红
-    theme_manager.current_theme.info,  # #909399 - 信息灰
-    Color.from_hex("#9B59B6"),
-    Color.from_hex("#1ABC9C"),
-    Color.from_hex("#E74C3C"),
-    Color.from_hex("#3498DB"),
-    Color.from_hex("#2ECC71"),
-]
-
 CHART_LINE = ChartType.LINE
 CHART_BAR = ChartType.BAR
 CHART_PIE = ChartType.PIE
@@ -92,7 +79,7 @@ class Chart(Component):
     @colors.setter
     def colors(self, val: Optional[List[Color]]):
         # 仅接受 Color 实例列表；None 使用默认配色
-        self._colors = list(DEFAULT_COLORS) if val is None else list(val)
+        self._colors = self._default_colors() if val is None else list(val)
         self.request_repaint()
 
     @property
@@ -304,7 +291,7 @@ class Chart(Component):
         line_width: float = 2.0,
         bar_radius: float = 2.0,
         inner_radius_ratio: float = 0.5,
-        grid_color: Color = theme_manager.current_theme.border_secondary,
+        grid_color: Optional[Color] = None,
         reference_lines: Optional[List[Dict[str, Any]]] = None,
         tooltip: bool = True,
         legend: bool = True,
@@ -351,7 +338,7 @@ class Chart(Component):
         self.datasets = datasets or []
         self.data = data
         self.labels = labels or []
-        self.colors = colors if colors is not None else DEFAULT_COLORS
+        self._colors = colors if colors is not None else self._default_colors()
         self.fill = fill
         self.smooth = smooth
         self.show_dots = show_dots
@@ -362,7 +349,7 @@ class Chart(Component):
         self.line_width = line_width
         self.bar_radius = bar_radius
         self.inner_radius_ratio = inner_radius_ratio
-        self.grid_color = grid_color
+        self._grid_color = grid_color
         self.reference_lines = reference_lines or []
         self.tooltip = tooltip
         self.legend = legend
@@ -394,6 +381,22 @@ class Chart(Component):
 
         self.on(EventType.MOUSE_MOVE, self._on_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._on_mouse_leave)
+
+    def _default_colors(self) -> List[Color]:
+        """从主题色板动态派生 10 个默认图表色（切主题自动更新）。"""
+        theme = theme_manager.current_theme
+        return [
+            theme.primary,      # 1
+            theme.success,      # 2
+            theme.warning,      # 3
+            theme.error,        # 4
+            theme.info,         # 5
+            theme.primary_palette[5],   # primary[5] = hover
+            theme.success_palette[5],   # success[5] = hover
+            theme.warning_palette[5],   # warning[5] = hover
+            theme.error_palette[5],     # error[5] = hover
+            theme.info_palette[5],      # info[5] = hover
+        ]
 
     # ==================== 数据处理 ====================
 

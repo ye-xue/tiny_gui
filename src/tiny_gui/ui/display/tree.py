@@ -50,13 +50,20 @@ class Tree(Component):
         self.request_layout()
 
     @property
-    def indent(self) -> float:
+    def indent(self) -> Optional[float]:
         return self._indent
 
     @indent.setter
-    def indent(self, value: float):
+    def indent(self, value: Optional[float]):
         self._indent = value
         self.request_layout()
+
+    @property
+    def effective_indent(self) -> float:
+        """最终生效的缩进（用户值优先于主题 tree_indent=24）。"""
+        if self._indent is not None:
+            return self._indent
+        return theme_manager.current_theme.tree_indent
 
     @property
     def scrollbar_mode(self) -> ScrollbarMode:
@@ -71,7 +78,7 @@ class Tree(Component):
     def __init__(
         self,
         nodes: Optional[List[TreeNode]] = None,
-        indent: float = 20,
+        indent: Optional[float] = None,
         on_select: Optional[Callable[[TreeNode], None]] = None,
         on_expand: Optional[Callable[[TreeNode], None]] = None,
         scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
@@ -89,7 +96,7 @@ class Tree(Component):
         self._content_size: float = 0
         self._on_select = on_select
         self._on_expand = on_expand
-        self._row_height = 28
+        self._row_height = theme_manager.current_theme.height_small
 
         # property 参数走 setter
         self.nodes = nodes or []
@@ -150,7 +157,7 @@ class Tree(Component):
             if node.disabled:
                 return
 
-            arrow_x = depth * self._indent
+            arrow_x = depth * self.effective_indent
             if node.children and arrow_x <= local_x < arrow_x + 20:
                 node.expanded = not node.expanded
                 if self._on_expand is not None:
@@ -249,11 +256,11 @@ class Tree(Component):
                 hov_rect = Rect(0, row_y, self.width, self._row_height)
                 context.draw_rectangle(hov_rect, fill_color=hover_bg_color)
 
-            indent_x = depth * self._indent
+            indent_x = depth * self.effective_indent
 
             if node.children:
                 arrow_s = 12
-                arrow_x = depth * self._indent + 4
+                arrow_x = depth * self.effective_indent + 4
                 arrow_y = i * self._row_height - self.scroll_offset + (self._row_height - arrow_s) / 2
                 if node.expanded:
                     icon = Down(size=arrow_s, color=theme_manager.current_theme.text_tertiary)

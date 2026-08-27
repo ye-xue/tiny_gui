@@ -358,10 +358,8 @@ class Dialog(_OverlayComponentBase):
         self._dialog_container = Container(
             child=self._dialog_body,
             width=self._dialog_width,
-            color=theme_manager.current_theme.bg_container,
+            color=theme_manager.current_theme.bg_elevated,
             border_radius=theme_manager.current_theme.border_radius,
-            border_color=theme_manager.current_theme.border_secondary,
-            border_width=1,
         )
 
         self._modal = Modal(

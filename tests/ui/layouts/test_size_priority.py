@@ -15,6 +15,7 @@
 5. 完整布局流程：get_preferred_size → layout → set_bounds_internal
 """
 
+from tiny_gui.theme import theme_manager
 from tiny_gui.ui import (
     BoxConstraints,
     Button,
@@ -133,7 +134,7 @@ class TestUserSpecifiedDimensions:
     def test_button_default_height(self):
         btn = Button(text="OK")
         pref_w, pref_h = btn.get_preferred_size()
-        assert pref_h == btn.DEFAULT_HEIGHT
+        assert pref_h == theme_manager.current_theme.height_default
 
     def test_button_custom_height_via_sizedbox(self):
         btn = SizedBox(height=60, child=Button(text="OK"))
@@ -158,7 +159,7 @@ class TestUserSpecifiedDimensions:
     def test_tag_default_height(self):
         tag = Tag(text="label")
         pref_w, pref_h = tag.get_preferred_size()
-        assert pref_h == Tag.DEFAULT_HEIGHT
+        assert pref_h == theme_manager.current_theme.tag_height
 
     def test_tag_custom_height_via_sizedbox(self):
         tag = SizedBox(height=40, child=Tag(text="label"))

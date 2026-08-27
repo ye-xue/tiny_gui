@@ -28,39 +28,12 @@ class Avatar(Component):
         Avatar(src="avatar.png")
     """
 
-    DEFAULT_SIZE = 36
-
-    @property
-    def text(self) -> str:
-        return self._text
-
-    @text.setter
-    def text(self, value: str):
-        self._text = value
-        self.request_repaint()
-
-    @property
-    def src(self):
-        return self._src
-
-    @src.setter
-    def src(self, value):
-        self._src = value
-        self.request_repaint()
-
-    @property
-    def size(self) -> int:
-        return self._size
-
-    @size.setter
-    def size(self, value: int):
-        self._size = value
-        self.request_layout()
-
     @property
     def effective_avatar_size(self) -> int:
-        """最终生效的头像尺寸。"""
-        return self._size
+        """最终生效的头像尺寸（用户值优先于主题 avatar_size=40）。"""
+        if self._size is not None:
+            return self._size
+        return theme_manager.current_theme.avatar_size
 
     def __init__(
         self,
@@ -69,7 +42,7 @@ class Avatar(Component):
         color: Optional[Color] = None,
         text_color: Optional[Color] = None,
         circle: bool = True,
-        size: int = DEFAULT_SIZE,
+        size: Optional[int] = None,
         font_size: Optional[int] = None,
         **kwargs,
     ):
@@ -135,6 +108,24 @@ class Avatar(Component):
         return theme_manager.current_theme.white
 
     @property
+    def src(self) -> Optional[Union[str, bytes]]:
+        return self._src
+
+    @src.setter
+    def src(self, value: Optional[Union[str, bytes]]):
+        self._src = value
+        self.request_repaint()
+
+    @property
+    def text(self) -> str:
+        return self._text
+
+    @text.setter
+    def text(self, value: str):
+        self._text = value
+        self.request_repaint()
+
+    @property
     def font_size(self) -> Optional[int]:
         return self._font_size
 
@@ -150,6 +141,15 @@ class Avatar(Component):
             return self._font_size
         return theme_manager.current_theme.font_size_base
 
+    @property
+    def size(self) -> Optional[int]:
+        return self._size
+
+    @size.setter
+    def size(self, value: Optional[int]):
+        self._size = value
+        self.request_layout()
+
     def get_preferred_size(self) -> Tuple[float, float]:
         s = self.effective_avatar_size
         return (s, s)
@@ -164,7 +164,7 @@ class Avatar(Component):
         s = min(self.width, self.height)
         radius = s / 2 if self._circle else theme_manager.current_theme.border_radius_sm
 
-        if self._src:
+        if self.src:
             if self._circle:
                 context.save_clip()
                 path = context.create_path()
@@ -177,11 +177,11 @@ class Avatar(Component):
                 path.close()
                 context.clip_path(path)
                 img_rect = Rect(0, 0, s, s)
-                context.draw_image(self._src, img_rect)
+                context.draw_image(self.src, img_rect)
                 context.restore_clip()
             else:
                 img_rect = Rect(0, 0, s, s)
-                context.draw_image(self._src, img_rect)
+                context.draw_image(self.src, img_rect)
         else:
             # 局部坐标：背景框原点为 (0, 0)
             avatar_rect = Rect(0, 0, s, s)
@@ -192,7 +192,7 @@ class Avatar(Component):
                 radius=radius,
             )
 
-            if self._text:
+            if self.text:
                 display_char = self._text[0] if self._text else ""
                 font_size = self.effective_font_size
                 font = Font(size=font_size, weight=700)

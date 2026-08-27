@@ -1,3 +1,4 @@
+from tiny_gui.theme import theme_manager
 from tiny_gui.ui import BoxConstraints, Progress
 
 
@@ -39,7 +40,7 @@ class TestProgress:
     def test_default_bar_height(self):
         p = Progress()
         assert p._bar_height is None
-        assert p.effective_bar_height == Progress.DEFAULT_BAR_HEIGHT
+        assert p.effective_bar_height == theme_manager.current_theme.progress_bar_height
 
     def test_custom_bar_height(self):
         p = Progress(bar_height=20)
@@ -49,7 +50,7 @@ class TestProgress:
     def test_default_circle_size(self):
         p = Progress(circle=True)
         assert p._circle_size is None
-        assert p.effective_circle_size == Progress.DEFAULT_CIRCLE_SIZE
+        assert p.effective_circle_size == theme_manager.current_theme.progress_circle_size
 
     def test_custom_circle_size(self):
         p = Progress(circle=True, circle_size=120)

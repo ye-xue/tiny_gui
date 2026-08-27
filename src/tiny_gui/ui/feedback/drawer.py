@@ -318,7 +318,7 @@ class Drawer(_OverlayComponentBase):
         drawer_rect = Rect(dx, dy, dw, dh)
         context.draw_rectangle(
             drawer_rect,
-            fill_color=theme_manager.current_theme.bg_container,
+            fill_color=theme_manager.current_theme.bg_elevated,
             border_color=None,
             radius=0,
         )

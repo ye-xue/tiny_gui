@@ -179,6 +179,67 @@ class Theme:
         self.shadow_medium_blur = 8
         self.shadow_heavy_blur = 16
 
+        # === 间距/内边距 token（对齐 Ant Design 5.x）===
+        self.padding_xs = 8
+        self.padding_sm = 12
+        self.padding_md = 16
+        self.padding_lg = 24
+
+        self.control_padding_horizontal = 12
+        self.control_padding_horizontal_sm = 8
+        self.control_padding_horizontal_lg = 16
+        self.control_padding_vertical = 4
+
+        self.margin_xs = 8
+        self.margin_sm = 12
+        self.margin_md = 16
+        self.margin_lg = 24
+
+        # === 组件尺寸 token（对齐 Ant Design 5.x 默认值）===
+        self.checkbox_size = 16
+        self.radio_size = 16
+        self.switch_width = 44
+        self.switch_height = 22
+        self.switch_thumb_size = 18
+        self.rate_star_size = 20
+        self.rate_gap = 8
+        self.slider_rail_size = 4
+        self.slider_handle_size = 10
+        self.badge_dot_size = 6
+        self.tag_height = 22
+        self.tag_close_size = 10
+        self.tree_indent = 24
+        self.progress_bar_height = 8
+        self.progress_circle_size = 120
+        self.avatar_size = 40
+        self.pagination_item_size = 32
+        self.option_height = 32
+        self.tabs_indicator_height = 2
+        self.transfer_header_height = 40
+        self.transfer_item_height = 32
+        self.menu_item_height = 40
+        self.modal_width = 520
+        self.drawer_width = 378
+        self.notification_width = 384
+        self.message_top = 8
+        self.tooltip_padding_v = 6
+        self.tooltip_padding_h = 8
+        self.popover_padding_v = 12
+        self.popover_padding_h = 16
+        self.alert_padding_v = 8
+        self.alert_padding_h = 12
+
+        # === 修正 radius 派生（对齐 antd：lg=8, xl=16）===
+        self.border_radius_lg = 8
+        self.border_radius_xl = 16
+
+        # === 色板缓存（供 Chart 动态派生默认色）===
+        self._primary_palette = primary
+        self._success_palette = success
+        self._warning_palette = warning
+        self._error_palette = error
+        self._info_palette = info
+
         # === 动画（静态，不随主题变化）===
         self.duration_fast = 100
         self.duration_base = 200
@@ -194,3 +255,25 @@ class Theme:
         self.breakpoint_md = 992
         self.breakpoint_lg = 1200
         self.breakpoint_xl = 1920
+
+    # === 色板属性（供 Chart 等动态派生默认色）===
+    @property
+    def primary_palette(self):
+        """Primary 色板（索引 1-10）"""
+        return self._primary_palette
+
+    @property
+    def success_palette(self):
+        return self._success_palette
+
+    @property
+    def warning_palette(self):
+        return self._warning_palette
+
+    @property
+    def error_palette(self):
+        return self._error_palette
+
+    @property
+    def info_palette(self):
+        return self._info_palette

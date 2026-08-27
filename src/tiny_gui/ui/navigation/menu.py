@@ -324,10 +324,10 @@ class Menu(Component):
         return result
 
     def _get_item_height(self) -> float:
-        return 56
+        return theme_manager.current_theme.menu_item_height
 
     def _get_sub_item_height(self) -> float:
-        return 50
+        return theme_manager.current_theme.menu_item_height
 
     def _get_total_height(self) -> float:
         if self._mode == MenuMode.HORIZONTAL:
@@ -535,9 +535,9 @@ class Menu(Component):
             elif is_active:
                 color_obj = primary_color
             elif is_hovered:
-                color_obj = theme_manager.current_theme.text
+                color_obj = primary_color  # antd: hover 文字 = colorPrimary
             else:
-                color_obj = theme_manager.current_theme.text_secondary
+                color_obj = theme_manager.current_theme.text  # antd: 未选中 = colorText
 
             if item.icon:
                 icon_w = theme_manager.current_theme.font_size_base + 4
@@ -606,8 +606,10 @@ class Menu(Component):
                 color_obj = primary_color
             elif is_ancestor_active:
                 color_obj = primary_color
+            elif is_hovered:
+                color_obj = primary_color  # antd: hover 文字 = colorPrimary
             else:
-                color_obj = theme_manager.current_theme.text
+                color_obj = theme_manager.current_theme.text  # antd: 未选中 = colorText
 
             # 缩进：base-level-padding=20, level-padding=20
             indent: float = depth * 20 + 20
@@ -667,9 +669,9 @@ class Menu(Component):
                     arrow_x = self.width - 20
                     arrow_y = y_offset + (item_h - arrow_s) / 2
                     if item.expanded:
-                        icon = Down(size=arrow_s, color=theme_manager.current_theme.text_tertiary)
+                        icon = Down(size=arrow_s, color=theme_manager.current_theme.text)
                     else:
-                        icon = Right(size=arrow_s, color=theme_manager.current_theme.text_tertiary)
+                        icon = Right(size=arrow_s, color=theme_manager.current_theme.text)
                     icon.parent = self
                     icon.layout(BoxConstraints.tight(arrow_s, arrow_s))
                     icon.set_bounds_internal(arrow_x, arrow_y, arrow_s, arrow_s)

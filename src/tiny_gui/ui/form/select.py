@@ -118,14 +118,15 @@ class _SelectOverlay(Component):
         visible_options = select._get_visible_options()
         option_widgets: List[Component] = []
         font_size = select._font_size or theme_manager.current_theme.font_size_base
-        item_height = select._item_height or Select.DEFAULT_ITEM_HEIGHT
+        item_height = select.effective_item_height
 
         if select._filterable and select._filter_text and len(visible_options) == 0:
             no_result = Container(
                 child=Text(
                     text="无匹配结果",
                     font_size=font_size,
-                    type="info",
+                    type="default",
+                    color=theme_manager.current_theme.text_secondary,
                     selectable=False,
                 ),
                 width=int(dropdown_w),
@@ -357,6 +358,13 @@ class Select(Component):
     GAP = 4
 
     @property
+    def effective_item_height(self) -> int:
+        """最终生效的选项高度（用户值优先于主题 option_height=height_default）。"""
+        if self._item_height is not None:
+            return self._item_height
+        return theme_manager.current_theme.option_height
+
+    @property
     def effective_height(self) -> int:
         """最终生效的触发框高度（对齐 antd controlHeight）。"""
         return theme_manager.current_theme.height_default
@@ -569,7 +577,7 @@ class Select(Component):
         if self._filter_input:
             _, pref_h = self._filter_input.get_preferred_size()
             return float(pref_h)
-        return float(self._item_height or self.DEFAULT_ITEM_HEIGHT)
+        return float(self.effective_item_height)
 
     def _get_dropdown_height(self) -> float:
         filter_h = self._get_filter_height()

@@ -92,7 +92,7 @@ def test_button_effective_xxx_defaults():
     assert btn.font_size is None
     assert btn.padding_x is None
     assert btn.effective_font_size == theme_manager.current_theme.font_size_base
-    assert btn.effective_padding_x == Button.DEFAULT_PADDING_X
+    assert btn.effective_padding_x == theme_manager.current_theme.control_padding_horizontal
     assert btn.effective_height == theme_manager.current_theme.height_default
 
 
@@ -111,13 +111,13 @@ def test_button_effective_height_override():
     assert btn.effective_height == 50
 
     btn_default = Button(text="x")
-    assert btn_default.effective_height == Button.DEFAULT_HEIGHT
+    assert btn_default.effective_height == theme_manager.current_theme.height_default
 
 
 def test_button_effective_border_radius_round():
     """§17: round=True 时 effective_border_radius 覆盖用户值；getter 无副作用"""
     btn_round = Button(text="x", round=True, border_radius=4)
-    assert btn_round.effective_border_radius == Button.DEFAULT_HEIGHT // 2
+    assert btn_round.effective_border_radius == theme_manager.current_theme.height_default // 2
     # getter 无副作用：读取 border_radius 不应改变存储值
     assert btn_round.border_radius == 4
 

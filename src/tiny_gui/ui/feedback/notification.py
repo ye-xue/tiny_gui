@@ -2,12 +2,11 @@
 Notification 通知提醒框组件
 在页面右上角显示通知消息
 
-Element Plus 设计风格：
+Ant Design 5.x 风格：
 - 左侧类型图标（success/warning/error/info）
 - 中间标题+内容区域
 - 右上角关闭按钮
 - 圆角卡片 + 轻阴影
-- 边框使用 border-lighter
 """
 
 import time
@@ -64,7 +63,7 @@ class Notification(_OverlayComponentBase):
     - 支持手动关闭
     - 支持堆叠显示
     - 支持四个角落定位
-    - Element Plus 设计风格：左侧图标 + 中间内容 + 右上关闭
+    - Ant Design 5.x 风格：左侧图标 + 中间内容 + 右上关闭
 
     用法：
         notif = Notification()

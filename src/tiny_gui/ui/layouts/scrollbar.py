@@ -321,11 +321,12 @@ class Scrollbar(Component):
         if self._should_show_track():
             track_color = self._get_track_color()
             if opacity < 1.0:
-                # opacity 减小时向白色混合，模拟淡出效果
+                # opacity 减小时向背景色混合，模拟淡出效果（修复暗色主题闪白）
+                bg = theme_manager.current_theme.bg_container
                 track_color = Color(
-                    int(track_color.r * opacity + 255 * (1 - opacity)),
-                    int(track_color.g * opacity + 255 * (1 - opacity)),
-                    int(track_color.b * opacity + 255 * (1 - opacity)),
+                    int(track_color.r * opacity + bg.r * (1 - opacity)),
+                    int(track_color.g * opacity + bg.g * (1 - opacity)),
+                    int(track_color.b * opacity + bg.b * (1 - opacity)),
                 )
 
             track_rect = Rect(0, 0, self.width, self.height)

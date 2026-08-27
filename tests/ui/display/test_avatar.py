@@ -1,3 +1,4 @@
+from tiny_gui.theme import theme_manager
 from tiny_gui.ui import Avatar, BoxConstraints, SizedBox
 
 
@@ -17,7 +18,8 @@ class TestAvatar:
 
     def test_default_size_value(self):
         a = Avatar(text="U")
-        assert a.size == Avatar.DEFAULT_SIZE
+        assert a.size is None  # size is None by default, effective_avatar_size uses theme token
+        assert a.effective_avatar_size == theme_manager.current_theme.avatar_size
 
     def test_circle(self):
         a = Avatar(text="U", circle=True)

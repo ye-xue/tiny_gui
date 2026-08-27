@@ -32,23 +32,34 @@ class Tag(Component):
         Tag(text="可关闭", closable=True, on_close=lambda: print("closed"))
     """
 
-    DEFAULT_HEIGHT = 28
-    DEFAULT_PADDING_X = 8
-    DEFAULT_CLOSE_SIZE = 14
-
     _close_icon: Optional[Icon]
 
     def _get_colors(self) -> dict:
         """按类型从当前主题动态解析配色（主题切换安全）。
 
         antd 语义：预设标签 = colorXxxBg 背景 + colorXxxBorder 边框 + colorXxx 文字；
-        DEFAULT = colorFillAlter 背景 + colorSplit 边框 + colorText 文字。
+        DEFAULT = colorFillAlter (fill_secondary) 背景 + colorSplit (border) 边框 + colorText 文字。
+        light 模式：浅色背景 + type 色文字 + type 色边框。
         """
         theme = theme_manager.current_theme
+        is_light = self._light
+        if is_light:
+            # light 模式：浅色背景 + type 色文字 + type 色边框
+            type_color_map = {
+                ComponentType.DEFAULT: (theme.fill_secondary, theme.border, theme.text),
+                ComponentType.PRIMARY: (theme.primary_bg, theme.primary_border, theme.primary),
+                ComponentType.SUCCESS: (theme.success_bg, theme.success_border, theme.success),
+                ComponentType.WARNING: (theme.warning_bg, theme.warning_border, theme.warning),
+                ComponentType.DANGER: (theme.error_bg, theme.error_border, theme.error),
+                ComponentType.INFO: (theme.info_bg, theme.info_border, theme.info),
+            }
+            bg_color, border_color, text_color = type_color_map.get(self._type, type_color_map[ComponentType.DEFAULT])
+            return {"bg": bg_color, "border": border_color, "text": text_color}
+
         color_map = {
             ComponentType.DEFAULT: {
-                "bg": theme.fill_quaternary,
-                "border": theme.border_secondary,
+                "bg": theme.fill_secondary,
+                "border": theme.border,
                 "text": theme.text,
             },
             ComponentType.PRIMARY: {
@@ -107,7 +118,7 @@ class Tag(Component):
         if value:
             if not self._close_icon:
                 # color=None：关闭图标颜色跟随主题（hover 时 render 中实时调整）
-                self._close_icon = Close(size=self._close_size, color=None)
+                self._close_icon = Close(size=self.effective_close_size, color=None)
                 self._close_icon.parent = self
                 self._children.append(self._close_icon)
         else:
@@ -126,7 +137,7 @@ class Tag(Component):
         light: bool = False,
         font_size: Optional[int] = None,
         padding_x: Optional[int] = None,
-        close_size: int = DEFAULT_CLOSE_SIZE,
+        close_size: Optional[int] = None,
         color: Optional[Color] = None,
         **kwargs,
     ):
@@ -144,6 +155,7 @@ class Tag(Component):
         """
         # closable setter 访问 self._close_icon，必须前置初始化
         self._close_icon = None
+        self._close_size = None
 
         super().__init__(**kwargs)
 
@@ -204,13 +216,11 @@ class Tag(Component):
         self.request_layout()
 
     @property
-    def close_size(self) -> int:
-        return self._close_size
-
-    @close_size.setter
-    def close_size(self, value: int):
-        self._close_size = value
-        self.request_layout()
+    def effective_close_size(self) -> int:
+        """最终生效的关闭按钮大小（用户值优先于主题 tag_close_size）。"""
+        if self._close_size is not None:
+            return int(self._close_size)
+        return theme_manager.current_theme.tag_close_size
 
     @property
     def effective_color(self) -> Color:
@@ -221,8 +231,10 @@ class Tag(Component):
 
     @property
     def effective_height(self) -> int:
-        """最终生效的标签高度（固定使用 DEFAULT_HEIGHT）。"""
-        return self.DEFAULT_HEIGHT
+        """最终生效的标签高度（用户值优先于主题 tag_height）。"""
+        if self.preferred_height is not None:
+            return int(self.preferred_height)
+        return theme_manager.current_theme.tag_height
 
     @property
     def effective_font_size(self) -> int:
@@ -233,10 +245,10 @@ class Tag(Component):
 
     @property
     def effective_padding_x(self) -> int:
-        """最终生效的水平内边距（用户值优先于默认值）。"""
+        """最终生效的水平内边距（用户值优先于主题 control_padding_horizontal）。"""
         if self._padding_x is not None:
             return int(self._padding_x)
-        return self.DEFAULT_PADDING_X
+        return theme_manager.current_theme.control_padding_horizontal
 
     def _handle_close(self):
         if self._on_close is not None:
@@ -284,7 +296,7 @@ class Tag(Component):
         text_width = estimate_text_width(self._text, font_size)
         w = text_width + padding_x * 2
         if self._closable:
-            w += self._close_size + 4
+            w += self.effective_close_size + 4
         return (w, self.effective_height)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
@@ -293,7 +305,7 @@ class Tag(Component):
         self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
 
         if self._closable:
-            close_s = self._close_size
+            close_s = self.effective_close_size
             close_x = self.width - self.effective_padding_x - close_s
             close_y = (self.height - close_s) // 2
             self._close_rect = (close_x, close_y, close_s, close_s)
@@ -318,7 +330,7 @@ class Tag(Component):
             fill_color=bg_color,
             border_color=border_color,
             border_width=1,
-            radius=0,
+            radius=theme_manager.current_theme.border_radius_sm,
         )
 
         font = Font(size=font_size, weight=400)
@@ -329,7 +341,7 @@ class Tag(Component):
             else (font_size * len(text_str), font_size)
         )
 
-        close_space = self._close_size + 4 if self._closable else 0
+        close_space = self.effective_close_size + 4 if self._closable else 0
         available_width = self.width - padding_x * 2 - close_space
         text_x = padding_x + (available_width - text_width) // 2
         text_y = (self.height - text_height) // 2
