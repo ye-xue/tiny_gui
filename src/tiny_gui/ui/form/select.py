@@ -150,9 +150,9 @@ class _SelectOverlay(Component):
                     text_type = "default"
                     bg_color = None
                 elif is_selected:
-                    # antd 语义：选中项文字 colorText + colorPrimaryBg 背景
+                    # EP 语义：选中项 colorText 文字 + primary_light9 背景
                     text_type = "default"
-                    bg_color = theme_manager.current_theme.primary_bg
+                    bg_color = theme_manager.current_theme.primary_light9
                 elif is_hovered:
                     # antd 语义：hover 用 colorFillTertiary
                     text_type = "default"

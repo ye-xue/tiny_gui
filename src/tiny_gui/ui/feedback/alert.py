@@ -43,36 +43,36 @@ class Alert(Component):
     """
 
     def _get_type_colors(self) -> dict:
-        """按类型从当前主题动态解析配色（主题切换安全）。"""
+        """按类型从当前主题动态解析配色（主题切换安全，对齐 EP：bg=X_light9 / border=X_light8 / title=X）。"""
         theme = theme_manager.current_theme
         color_map = {
             ComponentType.SUCCESS: {
-                "bg": theme.success_bg,
-                "border": theme.success_border,
+                "bg": theme.success_light9,
+                "border": theme.success_light8,
                 "title": theme.success,
                 "icon": CheckCircle,
             },
             ComponentType.WARNING: {
-                "bg": theme.warning_bg,
-                "border": theme.warning_border,
+                "bg": theme.warning_light9,
+                "border": theme.warning_light8,
                 "title": theme.warning,
                 "icon": ExclamationCircle,
             },
             ComponentType.DANGER: {
-                "bg": theme.error_bg,
-                "border": theme.error_border,
+                "bg": theme.error_light9,
+                "border": theme.error_light8,
                 "title": theme.error,
                 "icon": CloseCircle,
             },
             ComponentType.INFO: {
-                "bg": theme.info_bg,
-                "border": theme.info_border,
+                "bg": theme.info_light9,
+                "border": theme.info_light8,
                 "title": theme.info,
                 "icon": InfoCircle,
             },
             ComponentType.DEFAULT: {
-                "bg": theme.info_bg,
-                "border": theme.info_border,
+                "bg": theme.info_light9,
+                "border": theme.info_light8,
                 "title": theme.info,
                 "icon": InfoCircle,
             },

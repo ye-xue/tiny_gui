@@ -11,11 +11,11 @@ class TestSeedTokens:
         seeds = SeedTokens()
         assert seeds.name == "light"
         assert seeds.is_dark is False
-        assert seeds.color_primary == "#1677FF"
-        assert seeds.color_success == "#52C41A"
-        assert seeds.color_warning == "#FAAD14"
-        assert seeds.color_error == "#FF4D4F"
-        assert seeds.color_info == "#1677FF"
+        assert seeds.color_primary == "#409EFF"
+        assert seeds.color_success == "#67C23A"
+        assert seeds.color_warning == "#E6A23C"
+        assert seeds.color_error == "#F56C6C"
+        assert seeds.color_info == "#909399"
         assert seeds.color_bg_base == "#FFFFFF"
         assert seeds.color_text_base == "#000000"
         assert seeds.border_radius == 6
@@ -124,3 +124,69 @@ class TestThemeManager:
             assert dark_theme.bg_container != light_theme.bg_container
         finally:
             theme_manager.set_theme("light")
+
+
+class TestEPVariantTokens:
+    """EP 状态变体 token：X_lightN = 基色混入 N/10 白色，X_dark2 = 混入 20% 黑色"""
+
+    def test_mix_formula(self):
+        theme = Theme(SeedTokens())
+        assert theme.primary_light3 == theme.primary.mix(theme.white, 0.3)
+        assert theme.primary_light5 == theme.primary.mix(theme.white, 0.5)
+        assert theme.primary_light7 == theme.primary.mix(theme.white, 0.7)
+        assert theme.primary_light8 == theme.primary.mix(theme.white, 0.8)
+        assert theme.primary_light9 == theme.primary.mix(theme.white, 0.9)
+        assert theme.primary_dark2 == theme.primary.mix(theme.black, 0.2)
+
+    def test_all_semantic_series_have_variants(self):
+        theme = Theme(SeedTokens())
+        for prefix in ("primary", "success", "warning", "error", "info"):
+            for level in (3, 5, 7, 8, 9):
+                assert isinstance(getattr(theme, f"{prefix}_light{level}"), Color)
+            assert isinstance(getattr(theme, f"{prefix}_dark2"), Color)
+
+    def test_reference_values_match_element_plus(self):
+        """EP 种子默认值下复现 EP 官方色值：primary-light-3=#79bbff、light-9=#ecf5ff、dark-2=#337ecc"""
+        theme = Theme(SeedTokens())
+        assert theme.primary_light3 == Color.from_hex("#79BBFF")
+        assert theme.primary_light9 == Color.from_hex("#ECF5FF")
+        assert theme.primary_dark2 == Color.from_hex("#337ECC")
+
+    def test_dark_theme_mix_direction(self):
+        """暗色主题：light-N 向 bg_base 混合，dark-2 向白色混合（对齐 EP 暗色主题）"""
+        theme = Theme(SeedTokens(name="dark", is_dark=True, color_bg_base="#141414"))
+        bg = Color.from_hex("#141414")
+        assert theme.primary_light3 == theme.primary.mix(bg, 0.3)
+        assert theme.primary_dark2 == theme.primary.mix(theme.white, 0.2)
+
+
+class TestDefaultTypeTokens:
+    """default 类型专属系列（EP 默认按钮：中性色 + primary 着色状态）"""
+
+    def test_default_series(self):
+        theme = Theme(SeedTokens())
+        assert theme.default_color == theme.text_secondary
+        assert theme.default_bg == theme.bg_container
+        assert theme.default_border == theme.border
+        assert theme.default_hover_color == theme.primary
+        assert theme.default_hover_bg == theme.primary_light9
+        assert theme.default_hover_border == theme.primary_light7
+        assert theme.default_active_color == theme.primary
+        assert theme.default_active_bg == theme.primary_light9
+        assert theme.default_active_border == theme.primary
+        assert theme.default_disabled_color == theme.text_disabled
+        assert theme.default_disabled_bg == theme.bg_container
+        assert theme.default_disabled_border == theme.border_light
+
+    def test_border_light_is_lighter_than_border(self):
+        theme = Theme(SeedTokens())
+        assert theme.border_light == Color.from_hex("#FFFFFF").mix(
+            Color.from_hex("#000000"), 0.10
+        )
+        assert theme.border_light != theme.border
+
+    def test_default_tokens_overridable(self):
+        """overrides 可覆盖新增 token（机制基于 vars(self) 动态校验）"""
+        theme = Theme(SeedTokens(overrides={"default_hover_bg": "#FF0000", "primary_light9": "#00FF00"}))
+        assert theme.default_hover_bg == Color.from_hex("#FF0000")
+        assert theme.primary_light9 == Color.from_hex("#00FF00")

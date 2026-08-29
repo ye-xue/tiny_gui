@@ -109,18 +109,21 @@ class Text(Component):
 
     @property
     def effective_color(self) -> Color:
-        """获取实际生效的颜色：自定义颜色优先，否则根据 type 从主题获取"""
+        """获取实际生效的颜色：自定义颜色优先，否则根据 type 从主题获取。
+
+        DEFAULT 对齐 EP el-text 默认色（text-color-regular）。
+        """
         if self._color is not None:
             return self._color
         color_map = {
-            ComponentType.DEFAULT: theme_manager.current_theme.text,
+            ComponentType.DEFAULT: theme_manager.current_theme.default_color,
             ComponentType.PRIMARY: theme_manager.current_theme.primary,
             ComponentType.SUCCESS: theme_manager.current_theme.success,
             ComponentType.WARNING: theme_manager.current_theme.warning,
             ComponentType.DANGER: theme_manager.current_theme.error,
             ComponentType.INFO: theme_manager.current_theme.info,
         }
-        return color_map.get(self.type, theme_manager.current_theme.text)
+        return color_map.get(self.type, theme_manager.current_theme.default_color)
 
     def __init__(
         self,

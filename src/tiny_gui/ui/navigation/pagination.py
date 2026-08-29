@@ -334,7 +334,6 @@ class Pagination(Component):
 
         # ✅ theme_manager.current_theme.X 已是 Color 实例，渲染层直接使用
         primary_color = theme_manager.current_theme.primary
-        white_color = theme_manager.current_theme.white
         transparent = Color(0, 0, 0, 0)
         border_default = theme_manager.current_theme.border_secondary
         text_primary_tok = theme_manager.current_theme.text
@@ -350,12 +349,13 @@ class Pagination(Component):
             )
 
             if is_active:
-                bg_color = primary_color
-                text_color = white_color
+                # EP 语义：激活 = 文字主色 + 加粗，无实底
+                bg_color = transparent
+                text_color = primary_color
                 btn_font = active_font
             elif is_hovered and not is_disabled:
-                # antd 语义：hover 用 fill 背景
-                bg_color = theme_manager.current_theme.fill
+                # EP 语义：悬停 = 文字主色，无背景/边框变化
+                bg_color = transparent
                 text_color = primary_color
                 btn_font = font
             elif is_disabled:
@@ -369,17 +369,9 @@ class Pagination(Component):
 
             btn_rect = Rect(rx_abs, ry_abs, rw, rh)
 
-            # 边框颜色：active 优先（无边框），hover 用主色边框，其余用浅色边框
-            if is_active:
-                border_color = None
-                border_width = 1
-            elif is_hovered and not is_disabled:
-                # antd 语义：hover 边框 colorPrimaryBorder
-                border_color = theme_manager.current_theme.primary_border
-                border_width = 1
-            else:
-                border_color = border_default
-                border_width = 1
+            # 边框颜色：EP 悬停/激活不改变边框，统一浅色边框
+            border_color = border_default
+            border_width = 1
 
             context.draw_rectangle(
                 btn_rect,

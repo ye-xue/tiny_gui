@@ -3,13 +3,23 @@
 
 参考 Ant Design 5.x 设计，Theme 持有所有属性（扁平），
 从 SeedTokens 自动生成。DesignTokens 完全移除。
+
+状态变体 token（X_light3/5/7/8/9、X_dark2）与 default_* 系列对齐 Element Plus：
+- X_lightN = 基色混入 N/10 白色（暗色主题向 bg_base 混合），X_dark2 = 混入 20% 黑色（暗色主题向白色混合）
+- default_* 系列 = EP 默认按钮配色（中性底/边框/文字 + primary 着色的悬停/点击态）
+
+与 Element Plus 中性色的大致对应：
+text → text-color-primary；text_secondary → text-color-regular；
+text_tertiary → text-color-secondary；text_disabled → text-color-disabled；
+fill_tertiary ≈ fill-color-light；fill_secondary ≈ fill-color；
+border → border-color；border_light → border-color-light；bg_container → fill-color-blank。
 """
 
 from dataclasses import dataclass
 from typing import Any, Dict, Optional
 
 from ..core import Color
-from .palette import alpha, generate_neutral_palette, generate_palette
+from .palette import alpha, generate_neutral_palette, generate_palette, mix
 
 
 @dataclass
@@ -24,12 +34,12 @@ class SeedTokens:
     name: str = "light"
     is_dark: bool = False
 
-    # 颜色种子（5 个）
-    color_primary: str = "#1677FF"
-    color_success: str = "#52C41A"
-    color_warning: str = "#FAAD14"
-    color_error: str = "#FF4D4F"
-    color_info: str = "#1677FF"
+    # 颜色种子（5 个，默认值对齐 Element Plus 调色板）
+    color_primary: str = "#409EFF"
+    color_success: str = "#67C23A"
+    color_warning: str = "#E6A23C"
+    color_error: str = "#F56C6C"
+    color_info: str = "#909399"
 
     # 中性色种子
     color_bg_base: str = "#FFFFFF"
@@ -52,6 +62,54 @@ class SeedTokens:
 
 class Theme:
     """主题：从 seeds 自动生成所有派生 token，扁平属性。"""
+
+    # === EP 状态变体 token（_derive() 中循环生成；注解供 mypy 与 IDE）===
+    primary_light3: Color
+    primary_light5: Color
+    primary_light7: Color
+    primary_light8: Color
+    primary_light9: Color
+    primary_dark2: Color
+    success_light3: Color
+    success_light5: Color
+    success_light7: Color
+    success_light8: Color
+    success_light9: Color
+    success_dark2: Color
+    warning_light3: Color
+    warning_light5: Color
+    warning_light7: Color
+    warning_light8: Color
+    warning_light9: Color
+    warning_dark2: Color
+    error_light3: Color
+    error_light5: Color
+    error_light7: Color
+    error_light8: Color
+    error_light9: Color
+    error_dark2: Color
+    info_light3: Color
+    info_light5: Color
+    info_light7: Color
+    info_light8: Color
+    info_light9: Color
+    info_dark2: Color
+
+    # === default 类型专属系列 ===
+    default_color: Color
+    default_bg: Color
+    default_border: Color
+    default_hover_color: Color
+    default_hover_bg: Color
+    default_hover_border: Color
+    default_active_color: Color
+    default_active_bg: Color
+    default_active_border: Color
+    default_disabled_color: Color
+    default_disabled_bg: Color
+    default_disabled_border: Color
+
+    border_light: Color
 
     def __init__(self, seeds: SeedTokens):
         self.name = seeds.name
@@ -174,9 +232,46 @@ class Theme:
         self.border = neutral["border"]
         self.border_secondary = neutral["border_secondary"]
         self.border_disabled = neutral["border"]
+        # EP 的 border-color-light（约 #E4E7ED）：比 border 更浅一档
+        self.border_light = mix(seeds.color_bg_base, seeds.color_text_base, 0.10)
 
         self.white = Color.from_hex("#FFFFFF")
         self.black = Color.from_hex("#000000")
+
+        # === EP 状态变体 token（对齐 element-plus --el-color-X-light-3/5/7/8/9 / dark-2）===
+        # 亮色主题：light-N 向白色混合 N/10、dark-2 向黑色混合 20%；
+        # 暗色主题：light-N 向 bg_base 混合、dark-2 向白色混合（对齐 EP 暗色主题行为）。
+        if seeds.is_dark:
+            tint = Color.from_hex(seeds.color_bg_base)
+            shade = self.white
+        else:
+            tint = self.white
+            shade = self.black
+        for palette, prefix in (
+            (primary, "primary"),
+            (success, "success"),
+            (warning, "warning"),
+            (error, "error"),
+            (info, "info"),
+        ):
+            base = palette[6]
+            for level, weight in ((3, 0.3), (5, 0.5), (7, 0.7), (8, 0.8), (9, 0.9)):
+                setattr(self, f"{prefix}_light{level}", base.mix(tint, weight))
+            setattr(self, f"{prefix}_dark2", base.mix(shade, 0.2))
+
+        # === default 类型专属系列（对齐 EP 默认按钮：中性色 + primary 着色状态）===
+        self.default_color = self.text_secondary  # EP text-color-regular
+        self.default_bg = self.bg_container  # EP fill-color-blank
+        self.default_border = self.border  # EP border-color
+        self.default_hover_color = self.primary
+        self.default_hover_bg = self.primary_light9
+        self.default_hover_border = self.primary_light7
+        self.default_active_color = self.primary
+        self.default_active_bg = self.primary_light9
+        self.default_active_border = self.primary
+        self.default_disabled_color = self.text_disabled
+        self.default_disabled_bg = self.bg_container
+        self.default_disabled_border = self.border_light
 
         # === 非颜色 token ===
         self.border_radius = seeds.border_radius

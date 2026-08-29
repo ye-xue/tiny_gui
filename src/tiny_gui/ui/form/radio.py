@@ -320,8 +320,8 @@ class Radio(Component):
             fill_color = theme.bg_container
             inner_color = color
         else:
-            # 悬停边框：未指定 color 时用 primary_hover（antd colorPrimaryHover）
-            hover_border = theme.primary_hover if self._color is None and not (
+            # 悬停边框：未指定 color 时用 primary（EP input-border-color-hover = 主色）
+            hover_border = theme.primary if self._color is None and not (
                 isinstance(self.parent, RadioGroup) and self.parent._group_color is not None
             ) else color
             border_color = hover_border if self._hovered else theme.border

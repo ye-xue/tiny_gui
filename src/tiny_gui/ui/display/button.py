@@ -16,7 +16,16 @@ from ..enums import ComponentType
 
 
 class Button(Component):
-    """按钮组件 - Ant Design 风格（普通按钮）"""
+    """按钮组件 - Element Plus 风格状态色（类型 × 常规/悬停/点击/禁用）"""
+
+    # ComponentType → 主题 token 前缀（DEFAULT 走 default_* 系列，不在此表）
+    _TYPE_PREFIX = {
+        ComponentType.PRIMARY: "primary",
+        ComponentType.SUCCESS: "success",
+        ComponentType.WARNING: "warning",
+        ComponentType.DANGER: "error",
+        ComponentType.INFO: "info",
+    }
 
     @property
     def effective_padding_x(self) -> int:
@@ -208,10 +217,9 @@ class Button(Component):
         # 注册鼠标移出事件
         self.on(EventType.MOUSE_LEAVE, lambda e: self._handle_mouse_leave(e))
 
-        # 注册点击视觉反馈
-        if self.on_click:
-            self.on(EventType.MOUSE_DOWN, lambda e: self._handle_mouse_down(e))
-            self.on(EventType.MOUSE_UP, lambda e: self._handle_mouse_up(e))
+        # 注册按压视觉反馈（对齐 EP：所有按钮按压均有 :active 反馈，与是否绑定 on_click 无关）
+        self.on(EventType.MOUSE_DOWN, lambda e: self._handle_mouse_down(e))
+        self.on(EventType.MOUSE_UP, lambda e: self._handle_mouse_up(e))
 
     def _handle_mouse_enter(self, event):
         """处理鼠标移入事件"""
@@ -315,119 +323,116 @@ class Button(Component):
 
         return (self.width, self.height)
 
-    def _get_derived_colors(self, theme_color: Color) -> Tuple[Color, Color, Color, Color]:
-        """派生状态色 (hover_bg, active_bg, hover_text, active_text)。
+    def _get_variant_colors(self):
+        """返回类型色变体 (base, light3, light5, light8, light9, dark2)。
 
-        type 为语义色时使用主题派生 token（primary_hover 等，对齐 antd）；
-        自定义 color 时回退到混色（无对应派生 token）。
+        语义色类型读取主题 EP 状态 token（X_light3 等）；自定义 color 按 EP
+        比例现算（light-N 向白混 N/10，dark2 向黑混 20%）；DEFAULT 返回 None。
         """
         theme = theme_manager.current_theme
         if self._color is not None:
+            base = self._color
             return (
-                theme_color.mix(theme.white, 0.15),
-                theme_color.mix(theme.black, 0.2),
-                theme_color.mix(theme.black, 0.15),
-                theme_color.mix(theme.black, 0.3),
+                base,
+                base.mix(theme.white, 0.3),
+                base.mix(theme.white, 0.5),
+                base.mix(theme.white, 0.8),
+                base.mix(theme.white, 0.9),
+                base.mix(theme.black, 0.2),
             )
-        type_tokens = {
-            ComponentType.PRIMARY: (theme.primary_hover, theme.primary_active, theme.primary_text_hover, theme.primary_text_active),
-            ComponentType.SUCCESS: (theme.success_hover, theme.success_active, theme.success_text_hover, theme.success_text_active),
-            ComponentType.WARNING: (theme.warning_hover, theme.warning_active, theme.warning_text_hover, theme.warning_text_active),
-            ComponentType.DANGER: (theme.error_hover, theme.error_active, theme.error_text_hover, theme.error_text_active),
-            ComponentType.INFO: (theme.info_hover, theme.info_active, theme.info_text_hover, theme.info_text_active),
-        }
-        return type_tokens.get(self._type, (theme_color, theme_color, theme_color, theme_color))
+        prefix = self._TYPE_PREFIX.get(self._type)
+        if prefix is None:
+            return None
+        return (
+            getattr(theme, prefix),
+            getattr(theme, f"{prefix}_light3"),
+            getattr(theme, f"{prefix}_light5"),
+            getattr(theme, f"{prefix}_light8"),
+            getattr(theme, f"{prefix}_light9"),
+            getattr(theme, f"{prefix}_dark2"),
+        )
+
+    def _get_state_colors(self):
+        """按 EP 状态矩阵解析当前状态颜色 (bg, border, text)，bg/border 可为 None。
+
+        状态优先级：disabled > pressed(active) > hovered > normal。
+        only_text 为 EP is-text 语义：文字色恒为类型色，悬停/按下仅显示灰色底。
+        """
+        theme = theme_manager.current_theme
+        if not self.enabled:
+            state = "disabled"
+        elif self._pressed:
+            state = "active"
+        elif self._hovered:
+            state = "hover"
+        else:
+            state = "normal"
+
+        is_default = self._type == ComponentType.DEFAULT
+        variant = self._get_variant_colors()
+
+        if self.only_text:
+            if state == "disabled":
+                return (None, None, theme.text_disabled)
+            text = theme.default_color if is_default else variant[0]
+            if state == "active":
+                return (theme.fill_secondary, None, text)
+            if state == "hover":
+                return (theme.fill_tertiary, None, text)
+            return (None, None, text)
+
+        if self.plain:
+            if is_default:
+                # EP 无类型 plain：悬停白底 + 主色边框/文字，按下 light9 底
+                colors = {
+                    "normal": (theme.default_bg, theme.default_border, theme.default_color),
+                    "hover": (theme.default_bg, theme.primary, theme.primary),
+                    "active": (theme.default_active_bg, theme.default_active_border, theme.default_active_color),
+                    "disabled": (theme.default_disabled_bg, theme.default_disabled_border, theme.default_disabled_color),
+                }
+            else:
+                base, light3, light5, light8, light9, dark2 = variant
+                colors = {
+                    "normal": (light9, light5, base),
+                    "hover": (base, base, theme.white),
+                    "active": (dark2, dark2, theme.white),
+                    "disabled": (light9, light8, light5),
+                }
+            return colors[state]
+
+        if is_default:
+            colors = {
+                "normal": (theme.default_bg, theme.default_border, theme.default_color),
+                "hover": (theme.default_hover_bg, theme.default_hover_border, theme.default_hover_color),
+                "active": (theme.default_active_bg, theme.default_active_border, theme.default_active_color),
+                "disabled": (theme.default_disabled_bg, theme.default_disabled_border, theme.default_disabled_color),
+            }
+        else:
+            base, light3, light5, light8, light9, dark2 = variant
+            colors = {
+                "normal": (base, base, theme.white),
+                "hover": (light3, light3, theme.white),
+                "active": (dark2, dark2, theme.white),
+                "disabled": (light5, light5, theme.white),
+            }
+        return colors[state]
 
     def render(self, context: IGraphicsContext):
         """渲染按钮 - 全部使用逻辑像素，渲染层自动转换"""
-        # ✅ §17: 通过 effective_color 统一获取主题色（用户 color 优先于 type 派生）
-        # effective_color 现在直接返回 Color 实例，渲染层无需再做 Color.from_hex 转换
-        theme = theme_manager.current_theme
-        theme_color = self.effective_color
-        is_default = self.type == ComponentType.DEFAULT
-        hover_bg, active_bg, hover_text, active_text = self._get_derived_colors(theme_color)
-
-        # ✅ 纯文本按钮模式：无边框、无背景，default类型默认黑色文字，悬停时显示主色
-        if self.only_text:
-            if not self.enabled:
-                bg_color = None
-                text_color = theme.text_disabled
-                border_color = None
-            elif self._pressed:
-                # 按下状态：default类型使用主色，其他类型使用 active 派生文字色
-                text_color = theme.primary if is_default else active_text
-                bg_color = None
-                border_color = None
-            elif self._hovered:
-                # 悬停状态：antd 语义 default 悬停文字用 colorPrimary
-                text_color = theme.primary if is_default else hover_text
-                bg_color = None
-                border_color = None
-            else:
-                # 正常状态：default类型黑色文字，其他类型主题色
-                text_color = theme.text if is_default else theme_color
-                bg_color = None
-                border_color = None
-        # ✅ 朴素按钮模式：浅色背景，default类型默认黑色文字，悬停时显示主色
-        elif self.plain:
-            if not self.enabled:
-                bg_color = theme.fill_quaternary
-                text_color = theme.text_disabled
-                border_color = theme.border_disabled
-            elif self._pressed:
-                bg_color = active_bg
-                text_color = theme.primary if is_default else theme_color
-                border_color = theme_color if not is_default else theme.border
-            elif self._hovered:
-                bg_color = hover_bg
-                text_color = theme.primary if is_default else theme_color
-                border_color = theme_color if not is_default else theme.border
-            else:
-                # 正常状态：default类型黑色文字，其他类型主题色
-                # 混合白色和主题色，生成浅色背景（antd 对应 colorXxxBg 派生浅色）
-                bg_color = theme_color.mix(theme.white, 0.6)
-                text_color = theme.text if is_default else theme_color
-                border_color = theme_color if not is_default else theme.border
-        else:
-            # 普通按钮模式：有背景和边框
-            if not self.enabled:
-                bg_color = theme.fill_quaternary
-                text_color = theme.text_disabled
-                border_color = theme.border_disabled
-            elif self._pressed:
-                # 按下状态：使用 active 派生色
-                if is_default:
-                    bg_color = theme_color.mix(theme.black, 0.08)  # 稍微变暗
-                else:
-                    bg_color = active_bg
-                text_color = theme.white if not is_default else theme.text_secondary
-                border_color = theme_color if not is_default else theme.border
-            elif self._hovered:
-                # 悬停状态：使用 hover 派生色
-                if is_default:
-                    bg_color = theme_color.mix(theme.white, 0.04)  # 轻微变暗，产生浅灰色
-                else:
-                    bg_color = hover_bg
-                text_color = theme.white if not is_default else theme.text_secondary
-                border_color = theme_color if not is_default else theme.border
-            else:
-                # 正常状态
-                bg_color = theme_color
-                text_color = theme.white if not is_default else theme.text_secondary
-                border_color = theme_color if not is_default else theme.border
+        bg_color, border_color, text_color = self._get_state_colors()
 
         # 创建矩形（局部坐标：原点即组件左上角）
         rect = Rect(0, 0, self.width, self.height)
 
-        # ✅ 绘制按钮背景（仅当有背景色时）
+        # 绘制按钮背景（仅当有背景色时）
         if bg_color is not None:
-            # 纯文本按钮模式：不绘制边框
             if self.only_text:
+                # 纯文本按钮：悬停/按下显示灰色圆角底，无边框
                 context.draw_rectangle(
                     rect,
                     fill_color=bg_color,
-                    border_color=None,  # 无边框
-                    border_width=0,  # 边框宽度为0
+                    border_color=None,
+                    border_width=0,
                     radius=self.effective_border_radius,
                 )
             else:
@@ -439,7 +444,6 @@ class Button(Component):
                     border_width=1,
                     radius=self.effective_border_radius,  # ✅ §17: 使用 effective 统一出口
                 )
-        # else: 纯文本按钮在正常状态下不绘制背景和边框
 
         # 绘制文本
         text_str = str(self.text)

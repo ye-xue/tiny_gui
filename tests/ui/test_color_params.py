@@ -67,8 +67,8 @@ class TestAlertColor:
         a = Alert(title="t", type=ComponentType.SUCCESS, color=custom)
         colors = a._get_colors()
         assert colors["title"] is custom
-        # 背景仍为 SUCCESS 类型的 bg
-        assert colors["bg"] == theme_manager.current_theme.success_bg
+        # 背景仍为 SUCCESS 类型的 bg（EP 语义 = success_light9）
+        assert colors["bg"] == theme_manager.current_theme.success_light9
 
     def test_color_is_color_instance(self):
         """effective_color 应返回 Color 实例"""

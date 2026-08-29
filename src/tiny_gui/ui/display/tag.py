@@ -21,10 +21,14 @@ class Tag(Component):
     标签组件
 
     特性：
-    - 支持多种类型（default/primary/success/warning/danger/info）
-    - 支持关闭按钮
+    - 支持多种类型（default/primary/success/warning/danger/info），
+      DEFAULT 跟随 Element Plus：未指定类型的 tag 即主色调浅色样式
+    - 三种视觉效果（对齐 EP effect）：
+      默认 = light（bg=X_light9 / border=X_light8 / 文字=X）；
+      light=True = plain（白底 / border=X_light5 / 文字=X）；
+      dark=True = dark（实底 X / 白色文字）
+    - 支持关闭按钮（悬停/按下显示类型色圆底 + 白色图标）
     - 支持自定义颜色
-    - 默认样式类似朴素按钮（文字主题色，浅色背景，有边框）
 
     用法：
         Tag(text="标签")
@@ -32,63 +36,43 @@ class Tag(Component):
         Tag(text="可关闭", closable=True, on_close=lambda: print("closed"))
     """
 
+    # ComponentType → 主题 token 前缀（DEFAULT 跟随 EP：未指定类型的 tag 即主色调）
+    _TYPE_PREFIX = {
+        ComponentType.DEFAULT: "primary",
+        ComponentType.PRIMARY: "primary",
+        ComponentType.SUCCESS: "success",
+        ComponentType.WARNING: "warning",
+        ComponentType.DANGER: "error",
+        ComponentType.INFO: "info",
+    }
+
     _close_icon: Optional[Icon]
 
     def _get_colors(self) -> dict:
-        """按类型从当前主题动态解析配色（主题切换安全）。
+        """按效果（默认=light / light=True=plain / dark=True=dark）从当前主题动态解析配色。
 
-        antd 语义：预设标签 = colorXxxBg 背景 + colorXxxBorder 边框 + colorXxx 文字；
-        DEFAULT = colorFillAlter (fill_secondary) 背景 + colorSplit (border) 边框 + colorText 文字。
-        light 模式：浅色背景 + type 色文字 + type 色边框。
+        语义：bg / border / text 三色；主题切换安全（render 时实时解析）。
         """
         theme = theme_manager.current_theme
-        is_light = self._light
-        if is_light:
-            # light 模式：浅色背景 + type 色文字 + type 色边框
-            type_color_map = {
-                ComponentType.DEFAULT: (theme.fill_secondary, theme.border, theme.text),
-                ComponentType.PRIMARY: (theme.primary_bg, theme.primary_border, theme.primary),
-                ComponentType.SUCCESS: (theme.success_bg, theme.success_border, theme.success),
-                ComponentType.WARNING: (theme.warning_bg, theme.warning_border, theme.warning),
-                ComponentType.DANGER: (theme.error_bg, theme.error_border, theme.error),
-                ComponentType.INFO: (theme.info_bg, theme.info_border, theme.info),
-            }
-            bg_color, border_color, text_color = type_color_map.get(self._type, type_color_map[ComponentType.DEFAULT])
-            return {"bg": bg_color, "border": border_color, "text": text_color}
+        if self._color is not None:
+            c = self._color
+            if self._dark:
+                return {"bg": c, "border": c, "text": theme.white}
+            if self._light:
+                return {"bg": theme.bg_container, "border": c.mix(theme.white, 0.5), "text": c}
+            return {"bg": c.mix(theme.white, 0.9), "border": c.mix(theme.white, 0.8), "text": c}
 
-        color_map = {
-            ComponentType.DEFAULT: {
-                "bg": theme.fill_secondary,
-                "border": theme.border,
-                "text": theme.text,
-            },
-            ComponentType.PRIMARY: {
-                "bg": theme.primary_bg,
-                "border": theme.primary_border,
-                "text": theme.primary,
-            },
-            ComponentType.SUCCESS: {
-                "bg": theme.success_bg,
-                "border": theme.success_border,
-                "text": theme.success,
-            },
-            ComponentType.WARNING: {
-                "bg": theme.warning_bg,
-                "border": theme.warning_border,
-                "text": theme.warning,
-            },
-            ComponentType.DANGER: {
-                "bg": theme.error_bg,
-                "border": theme.error_border,
-                "text": theme.error,
-            },
-            ComponentType.INFO: {
-                "bg": theme.info_bg,
-                "border": theme.info_border,
-                "text": theme.info,
-            },
+        prefix = self._TYPE_PREFIX[self._type]
+        base = getattr(theme, prefix)
+        if self._dark:
+            return {"bg": base, "border": base, "text": theme.white}
+        if self._light:
+            return {"bg": theme.bg_container, "border": getattr(theme, f"{prefix}_light5"), "text": base}
+        return {
+            "bg": getattr(theme, f"{prefix}_light9"),
+            "border": getattr(theme, f"{prefix}_light8"),
+            "text": base,
         }
-        return color_map.get(self._type, color_map[ComponentType.DEFAULT])
 
     @property
     def text(self) -> str:
@@ -135,6 +119,7 @@ class Tag(Component):
         closable: bool = False,
         on_close: Optional[Callable] = None,
         light: bool = False,
+        dark: bool = False,
         font_size: Optional[int] = None,
         padding_x: Optional[int] = None,
         close_size: Optional[int] = None,
@@ -147,7 +132,8 @@ class Tag(Component):
             type: 标签类型，可选值为 ComponentType 枚举或字符串（default/primary/success/warning/danger/info）
             closable: 是否可关闭
             on_close: 关闭回调函数
-            light: 是否为浅色模式
+            light: 是否为 plain 效果（白底 + X_light5 边框，对齐 EP plain）
+            dark: 是否为实底效果（类型色底 + 白色文字，对齐 EP dark；优先于 light）
             font_size: 字体大小（None 使用默认值）
             padding_x: 文字左右内边距（None 使用默认值）
             close_size: 关闭按钮大小
@@ -171,6 +157,7 @@ class Tag(Component):
         self.type = self.convert_enum(type, ComponentType)
         self.closable = closable
         self.light = light
+        self.dark = dark
         self.font_size = font_size
         self.padding_x = padding_x
         self.color = color
@@ -186,6 +173,15 @@ class Tag(Component):
     @light.setter
     def light(self, value: bool):
         self._light = value
+        self.request_repaint()
+
+    @property
+    def dark(self) -> bool:
+        return self._dark
+
+    @dark.setter
+    def dark(self, value: bool):
+        self._dark = value
         self.request_repaint()
 
     @property
@@ -315,6 +311,15 @@ class Tag(Component):
 
         return (self.width, self.height)
 
+    def _get_close_hover_bg(self) -> Color:
+        """EP 关闭钮悬停圆底：light/plain 效果 = 类型色，dark 效果 = X_light3。"""
+        theme = theme_manager.current_theme
+        if self._dark:
+            if self._color is not None:
+                return self._color.mix(theme.white, 0.3)
+            return cast(Color, getattr(theme, f"{self._TYPE_PREFIX[self._type]}_light3"))
+        return self.effective_color
+
     def render(self, context: IGraphicsContext):
         colors = self._get_colors()
         bg_color = colors["bg"]
@@ -350,15 +355,28 @@ class Tag(Component):
 
         if self._closable:
             if self._close_icon:
-                if self._close_hovered:
-                    close_alpha = 0.75
+                theme = theme_manager.current_theme
+                if self._close_pressed:
+                    # EP 语义：按下 = 类型色圆底加深 + 白色图标
+                    close_bg = self._get_close_hover_bg().mix(theme.black, 0.2)
+                    icon_color = theme.white
+                elif self._close_hovered:
+                    # EP 语义：悬停 = 类型色圆底 + 白色图标
+                    close_bg = self._get_close_hover_bg()
+                    icon_color = theme.white
                 else:
-                    close_alpha = 0.55
-                # ✅ 直接基于 Color 通道构造悬停态颜色，避免 hex 中转
-                r = int(text_color.r + (255 - text_color.r) * (1 - close_alpha))
-                g = int(text_color.g + (255 - text_color.g) * (1 - close_alpha))
-                b = int(text_color.b + (255 - text_color.b) * (1 - close_alpha))
-                self._close_icon.color = Color(r, g, b)
+                    close_bg = None
+                    icon_color = text_color
+                if close_bg is not None:
+                    cx, cy, cw, ch = self._close_rect
+                    context.draw_rectangle(
+                        Rect(cx, cy, cw, ch),
+                        fill_color=close_bg,
+                        border_color=None,
+                        border_width=0,
+                        radius=int(cw) // 2,
+                    )
+                self._close_icon.color = icon_color
                 self._close_icon.paint(context)
 
     def hit_test(self, window_mouse_x: float, window_mouse_y: float) -> bool:

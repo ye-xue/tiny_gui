@@ -12,7 +12,7 @@ class TestSeedTokens:
         seeds = SeedTokens()
         assert seeds.name == "light"
         assert seeds.is_dark is False
-        assert seeds.color_primary == "#1677FF"
+        assert seeds.color_primary == "#409EFF"
         assert seeds.border_radius == 6
         assert seeds.font_size_base == 14
 

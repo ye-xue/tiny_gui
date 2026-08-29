@@ -247,8 +247,8 @@ class Checkbox(Component):
             border_color = theme_color
             check_color = white
         else:
-            # 悬停边框：未指定 color 时用 primary_hover（antd colorPrimaryHover）
-            hover_border = theme.primary_hover if self._color is None else theme_color
+            # 悬停边框：未指定 color 时用 primary（EP input-border-color-hover = 主色）
+            hover_border = theme.primary if self._color is None else theme_color
             border_color = hover_border if self._hovered else theme.border
             bg_color = theme.bg_container
             check_color = theme_color

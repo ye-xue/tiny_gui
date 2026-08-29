@@ -275,26 +275,12 @@ class Switch(Component):
                 track_color = theme.fill_quaternary
             thumb_fill = white
         elif self._value:
-            if self._hovered:
-                # hover 使用 primary_hover 派生色（自定义颜色时混白提亮）
-                track_color = (
-                    theme.primary_hover
-                    if self._active_color is None
-                    else Color(
-                        min(255, int(active_color.r * 1.1)),
-                        min(255, int(active_color.g * 1.1)),
-                        min(255, int(active_color.b * 1.1)),
-                    )
-                )
-            else:
-                track_color = active_color
+            # EP 语义：悬停不改变开启态颜色
+            track_color = active_color
             thumb_fill = white
         else:
-            if self._hovered:
-                # antd 悬停关闭态：colorFill
-                track_color = theme.fill
-            else:
-                track_color = self.effective_inactive_color
+            # EP 语义：悬停不改变关闭态颜色
+            track_color = self.effective_inactive_color
             thumb_fill = white
 
         # 局部坐标：track 原点为 (0, track_y)

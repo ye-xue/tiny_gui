@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import Callable, List, Optional, Tuple
 
 from ...core import Color, Rect
+from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from ..core import BoxConstraints, Component
@@ -42,6 +43,7 @@ class _TabTitle(Component):
         self._is_active = is_active
         self._font_size = font_size
         self._tab_width: float = 0
+        self._hovered = False
 
         # 注册点击回调
         super().__init__(on_click=self._handle_click, **kwargs)
@@ -49,6 +51,19 @@ class _TabTitle(Component):
         # 设置光标
         if not disabled:
             self.cursor = "hand"
+
+        # 悬停态跟踪（EP：悬停文字 = 主色）
+        self.on(EventType.MOUSE_ENTER, self._handle_mouse_enter)
+        self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
+
+    def _handle_mouse_enter(self, event):
+        if not self._disabled:
+            self._hovered = True
+            self.request_repaint()
+
+    def _handle_mouse_leave(self, event):
+        self._hovered = False
+        self.request_repaint()
 
     def _handle_click(self):
         if not self._disabled:
@@ -88,8 +103,9 @@ class _TabTitle(Component):
         # 渲染文字（居中）
         if self._disabled:
             color = theme_manager.current_theme.text_disabled
-        elif self._is_active:
-            color = theme_manager.current_theme.primary
+        elif self._is_active or self._hovered:
+            # EP 语义：悬停与激活同为 primary（跟随 Tabs 自定义主色）
+            color = self._tabs_ref.effective_color
         else:
             color = theme_manager.current_theme.text
 

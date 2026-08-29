@@ -61,15 +61,18 @@ class TestEffectiveColorDynamic:
         btn = Button(text="x", type=ComponentType.PRIMARY)
         assert btn.effective_color == theme_manager.current_theme.primary
 
-    def test_text_default_color_is_text_token(self):
+    def test_text_default_color_is_default_token(self):
         t = Text(text="hello")
-        assert t.effective_color == theme_manager.current_theme.text
+        # EP 语义：el-text 默认色 = text-color-regular（default_color）
+        assert t.effective_color == theme_manager.current_theme.default_color
 
-    def test_tag_preset_border_uses_border_token(self):
+    def test_tag_preset_uses_ep_light_tokens(self):
         tag = Tag(text="x", type=ComponentType.PRIMARY)
         colors = tag._get_colors()
-        assert colors["border"] == theme_manager.current_theme.primary_border
-        assert colors["bg"] == theme_manager.current_theme.primary_bg
+        # EP light 效果：bg = X_light9、border = X_light8、text = X
+        assert colors["border"] == theme_manager.current_theme.primary_light8
+        assert colors["bg"] == theme_manager.current_theme.primary_light9
+        assert colors["text"] == theme_manager.current_theme.primary
 
     def test_checkbox_effective_color_follows_theme(self):
         cb = Checkbox(label="x")

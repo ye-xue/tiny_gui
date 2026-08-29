@@ -395,13 +395,45 @@ def layout(self, constraints):
 
 ### 6. 主题与设计令牌
 
-- **Theme 系统**：基于 Ant Design 5.x 设计，`Theme` 持有所有属性（扁平），从 `SeedTokens` 自动生成。组件通过 `theme_manager.current_theme` 获取当前主题属性。
+- **Theme 系统**：基于 Ant Design 5.x 设计，`Theme` 持有所有属性（扁平），从 `SeedTokens` 自动生成。组件通过 `theme_manager.current_theme` 获取当前主题属性。**种子默认值与状态派生公式对齐 Element Plus**（primary `#409EFF` / success `#67C23A` / warning `#E6A23C` / error `#F56C6C` / info `#909399`）。
 - **自定义主题**：构造 `SeedTokens` → `Theme(seeds)` → `theme_manager.register(theme)`。种子表达不了的定制用 `overrides` 做 token 级最终覆盖（如 `SeedTokens(overrides={"font_size_sm": 13})`；key 必须是派生 token 名，未知 key 抛 `ValueError`，`"#RRGGBB"` 字符串自动转 `Color`）。主题管理器是纯命名注册表，切换一律 `set_theme(注册名)`，不做基于 `is_dark` 的智能切换（后续可添加其他类型的主题）。
 - **统一调色板**：所有颜色、间距、圆角必须通过 `theme_manager.current_theme` 获取，禁止在组件中硬编码十六进制颜色值。
 - **动态切换**：框架支持运行时切换主题（`theme_manager.set_theme(主题名)`，按注册名切换），`Window` 已注册主题监听（切换时自动整窗重布局 + 重绘）。**组件规范**：
   - 颜色/尺寸**在 render/layout 时从 `theme_manager.current_theme` 动态读取**（如 `effective_xxx` 属性），禁止在类属性、模块级常量或 `__init__` 默认参数中缓存主题值（导入时冻结，切主题不更新）
   - 类级 `_TYPE_COLOR_MAP`/`_SIZE_CONFIG` 类映射须改为每次访问动态构建（参照 `text.py` 的 `effective_color` 模式）
   - 需要 `effective_xxx` 的默认参数一律 `Optional = None`，由 `effective_xxx` 在访问时解析
+
+#### EP 状态变体 token 与组件状态色（对齐 Element Plus）
+
+**状态变体 token**（每个语义色 X ∈ primary/success/warning/error/info 各 6 个，`_derive()` 循环生成）：
+
+| token | 公式 | 典型用途（EP 变量） |
+|:---|:---|:---|
+| `X_light3` | 基色混入 30% 白 | 实底按钮悬停底/边框（`--el-color-X-light-3`） |
+| `X_light5` | 50% 白 | plain 边框、实底禁用底/边框 |
+| `X_light7` | 70% 白 | default 按钮悬停边框 |
+| `X_light8` | 80% 白 | plain 禁用边框、Alert 边框 |
+| `X_light9` | 90% 白 | plain 底、default 按钮悬停底、Alert/选中项底 |
+| `X_dark2` | 混入 20% 黑 | 实底/plain 点击（active）底/边框 |
+
+亮色主题向白色混合；暗色主题（`is_dark`）light-N 向 `color_bg_base` 混合、dark-2 向白色混合（对齐 EP 暗色主题行为）。
+
+**default 类型专属系列**（EP 默认按钮：中性底/边框/文字 + primary 着色的悬停/点击态）：`default_color`/`default_bg`/`default_border`、`default_hover_color/bg/border`、`default_active_color/bg/border`、`default_disabled_color/bg/border`。另有中性 token `border_light`（≈ EP border-color-light）。
+
+**组件状态矩阵**（已按 EP 对齐，新增/改组件必须遵循）：
+
+| 组件 | 常规 | 悬停 | 点击 | 禁用 |
+|:---|:---|:---|:---|:---|
+| Button 实底 DEFAULT | default_bg / default_border / default_color | default_hover_* | default_active_* | default_disabled_* |
+| Button 实底 类型X | X / X / white | X_light3 / X_light3 / white | X_dark2 / X_dark2 / white | X_light5 / X_light5 / white |
+| Button plain 类型X | X_light9 / X_light5 / X | X / X / white | X_dark2 / X_dark2 / white | X_light9 / X_light8 / X_light5 |
+| Button only_text | 无底 / 类型色 | 灰底 fill_tertiary / 文字不变 | 灰底 fill_secondary / 文字不变 | 无底 / text_disabled |
+| Tag（默认 light 效果） | bg=X_light9 / border=X_light8 / text=X（DEFAULT 跟随 EP = primary 系列） | 关闭钮：类型色圆底 + 白图标 | 按下 = 圆底加深 | — |
+| Tag light=True（EP plain） | bg_container / X_light5 / X | 同左 | 同左 | — |
+| Text | DEFAULT → `default_color`，类型 → 语义色 | — | — | — |
+| Checkbox/Radio | 未选中悬停边框 = `primary` | | | |
+
+按钮的状态色解析统一走 `Button._get_state_colors()`（返回 `(bg, border, text)`，bg/border 可为 None）；自定义 `color` 时按同一比例用 `Color.mix` 现算。
 
 ### 7. 平台无关性目标
 
