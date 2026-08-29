@@ -304,19 +304,19 @@ DesignTokens.size.HEIGHT_LARGE    # 40px
 ### 主题切换
 
 ```python
-from tiny_gui.theme import theme_manager, toggle_dark_mode
+from tiny_gui.theme import SeedTokens, Theme, theme_manager
 
-# 切换主题
+# 切换主题（按注册名切换，不做暗色智能切换）
 theme_manager.set_theme('light')    # 浅色主题
 theme_manager.set_theme('dark')     # 深色主题
-toggle_dark_mode()                   # 切换深色/浅色
 
-# 创建自定义主题
-custom_theme = theme_manager.create_custom_theme(
+# 创建并注册自定义主题（overrides 做 token 级最终覆盖）
+theme_manager.register(Theme(SeedTokens(
     name='my_theme',
-    base_theme='light',
-    overrides={'primary': '#FF5722'}
-)
+    color_primary='#FF5722',
+    overrides={'font_size_sm': 13},
+)))
+theme_manager.set_theme('my_theme')
 ```
 
 ### Overlay 浮层管理
@@ -834,9 +834,8 @@ font_size = DesignTokens.typography.FONT_SIZE_BASE
 spacing = DesignTokens.spacing.SPACING_2
 radius = DesignTokens.border_radius.RADIUS_MD
 
-# 主题管理
+# 主题管理（按注册名切换）
 theme_manager.set_theme('dark')
-toggle_dark_mode()
 ```
 
 ### 响应式 API

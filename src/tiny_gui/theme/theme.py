@@ -6,6 +6,7 @@
 """
 
 from dataclasses import dataclass
+from typing import Any, Dict, Optional
 
 from ..core import Color
 from .palette import alpha, generate_neutral_palette, generate_palette
@@ -13,7 +14,12 @@ from .palette import alpha, generate_neutral_palette, generate_palette
 
 @dataclass
 class SeedTokens:
-    """种子值：用户配置入口"""
+    """种子值：用户配置入口
+
+    overrides 为派生后的最终覆盖（可选）：key 为派生 token 名，
+    value 为普通值 / Color 实例 / "#RRGGBB" 十六进制字符串（自动转 Color）。
+    用于表达种子表达不了的定制，如 overrides={"font_size_sm": 13}。
+    """
 
     name: str = "light"
     is_dark: bool = False
@@ -40,6 +46,9 @@ class SeedTokens:
     height_default: int = 32
     height_large: int = 40
 
+    # 派生后的最终覆盖（key 为派生 token 名，未知 token 抛 ValueError）
+    overrides: Optional[Dict[str, Any]] = None
+
 
 class Theme:
     """主题：从 seeds 自动生成所有派生 token，扁平属性。"""
@@ -49,6 +58,26 @@ class Theme:
         self.is_dark = seeds.is_dark
         self._seeds = seeds
         self._derive()
+        self._apply_overrides(seeds.overrides)
+
+    def _apply_overrides(self, overrides: Optional[Dict[str, Any]]):
+        """在全部派生完成后应用 token 级覆盖，保证覆盖值最终生效。
+
+        key 必须是派生 token 名（防拼写错误静默失败）；
+        "#RRGGBB" 字符串自动转为 Color，其余值原样赋给 token。
+        """
+        if not overrides:
+            return
+        known_tokens = {k for k in vars(self) if not k.startswith("_")}
+        for key, value in overrides.items():
+            if key.startswith("_") or key not in known_tokens:
+                raise ValueError(
+                    f"Unknown theme token '{key}' in overrides. "
+                    f"Available tokens: {sorted(known_tokens)}"
+                )
+            if isinstance(value, str) and value.startswith("#"):
+                value = Color.from_hex(value)
+            setattr(self, key, value)
 
     def _derive(self):
         seeds = self._seeds

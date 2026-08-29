@@ -82,7 +82,9 @@ class HomePage(Column):
     def toggle_theme(self):
         from tiny_gui.theme import theme_manager
 
-        theme_manager.toggle_dark_mode()
+        theme_manager.set_theme(
+            "dark" if theme_manager.current_theme.name == "light" else "light"
+        )
 
 
 class AboutPage(Column):

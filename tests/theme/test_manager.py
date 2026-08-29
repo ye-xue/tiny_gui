@@ -95,6 +95,33 @@ class TestTheme:
         assert theme.breakpoint_md == 992
         assert theme.breakpoint_lg == 1200
 
+    def test_overrides_int_token(self):
+        theme = Theme(SeedTokens(overrides={"font_size_sm": 13}))
+        assert theme.font_size_sm == 13
+        assert theme.font_size_base == 14  # 未覆盖的 token 不受影响
+
+    def test_overrides_hex_string_converted_to_color(self):
+        theme = Theme(SeedTokens(overrides={"primary": "#FF0000"}))
+        assert isinstance(theme.primary, Color)
+        assert theme.primary == Color.from_hex("#FF0000")
+
+    def test_overrides_color_instance(self):
+        theme = Theme(SeedTokens(overrides={"bg_container": Color(10, 20, 30)}))
+        assert theme.bg_container == Color(10, 20, 30)
+
+    def test_overrides_applied_after_derive(self):
+        # border_radius_lg 在 _derive 中有二次修正（硬编码为 8），overrides 必须晚于它生效
+        theme = Theme(SeedTokens(overrides={"border_radius_lg": 12}))
+        assert theme.border_radius_lg == 12
+
+    def test_overrides_unknown_token_raises(self):
+        with pytest.raises(ValueError, match="priamry"):
+            Theme(SeedTokens(overrides={"priamry": "#FF0000"}))
+
+    def test_overrides_private_key_raises(self):
+        with pytest.raises(ValueError, match="_seeds"):
+            Theme(SeedTokens(overrides={"_seeds": None}))
+
 
 class TestThemeManager:
     def _make_manager(self):
@@ -125,14 +152,6 @@ class TestThemeManager:
         tm = self._make_manager()
         with pytest.raises(ValueError):
             tm.set_theme("nonexistent")
-
-    def test_toggle_dark_mode(self):
-        tm = self._make_manager()
-        assert tm.current_theme.is_dark is False
-        tm.toggle_dark_mode()
-        assert tm.current_theme.is_dark is True
-        tm.toggle_dark_mode()
-        assert tm.current_theme.is_dark is False
 
     def test_theme_change_listener(self):
         tm = self._make_manager()

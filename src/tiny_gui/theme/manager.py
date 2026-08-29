@@ -1,6 +1,6 @@
 """
 主题管理系统 - Theme Manager
-支持多主题切换、自定义主题和深色模式
+管理命名主题的注册与切换（set_theme 按注册名切换）
 
 参考 Ant Design 5.x 设计，Theme 持有所有属性（扁平），
 从 seeds 自动生成。DesignTokens 完全移除。
@@ -38,13 +38,6 @@ class ThemeManager:
             )
         self._current_theme = self._themes[name]
         self._notify(name)
-
-    def toggle_dark_mode(self):
-        """切换深色/浅色模式。"""
-        if self._current_theme is not None and self._current_theme.is_dark:
-            self.set_theme("light")
-        else:
-            self.set_theme("dark")
 
     @property
     def current_theme(self) -> Theme:

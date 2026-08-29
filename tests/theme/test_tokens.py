@@ -103,16 +103,6 @@ class TestThemeManager:
         with pytest.raises(ValueError, match="not registered"):
             theme_manager.set_theme("nonexistent")
 
-    def test_toggle_dark_mode(self):
-        original_name = theme_manager.current_theme.name
-        try:
-            theme_manager.toggle_dark_mode()
-            assert theme_manager.current_theme.is_dark is True
-            theme_manager.toggle_dark_mode()
-            assert theme_manager.current_theme.is_dark is False
-        finally:
-            theme_manager.set_theme(original_name)
-
     def test_listener_notified(self):
         calls = []
         theme_manager.add_listener(lambda name: calls.append(name))

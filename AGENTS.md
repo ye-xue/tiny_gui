@@ -396,8 +396,9 @@ def layout(self, constraints):
 ### 6. 主题与设计令牌
 
 - **Theme 系统**：基于 Ant Design 5.x 设计，`Theme` 持有所有属性（扁平），从 `SeedTokens` 自动生成。组件通过 `theme_manager.current_theme` 获取当前主题属性。
+- **自定义主题**：构造 `SeedTokens` → `Theme(seeds)` → `theme_manager.register(theme)`。种子表达不了的定制用 `overrides` 做 token 级最终覆盖（如 `SeedTokens(overrides={"font_size_sm": 13})`；key 必须是派生 token 名，未知 key 抛 `ValueError`，`"#RRGGBB"` 字符串自动转 `Color`）。主题管理器是纯命名注册表，切换一律 `set_theme(注册名)`，不做基于 `is_dark` 的智能切换（后续可添加其他类型的主题）。
 - **统一调色板**：所有颜色、间距、圆角必须通过 `theme_manager.current_theme` 获取，禁止在组件中硬编码十六进制颜色值。
-- **动态切换**：框架支持运行时切换主题（`theme_manager.set_theme()` / `toggle_dark_mode()`），`Window` 已注册主题监听（切换时自动整窗重布局 + 重绘）。**组件规范**：
+- **动态切换**：框架支持运行时切换主题（`theme_manager.set_theme(主题名)`，按注册名切换），`Window` 已注册主题监听（切换时自动整窗重布局 + 重绘）。**组件规范**：
   - 颜色/尺寸**在 render/layout 时从 `theme_manager.current_theme` 动态读取**（如 `effective_xxx` 属性），禁止在类属性、模块级常量或 `__init__` 默认参数中缓存主题值（导入时冻结，切主题不更新）
   - 类级 `_TYPE_COLOR_MAP`/`_SIZE_CONFIG` 类映射须改为每次访问动态构建（参照 `text.py` 的 `effective_color` 模式）
   - 需要 `effective_xxx` 的默认参数一律 `Optional = None`，由 `effective_xxx` 在访问时解析
