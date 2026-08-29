@@ -32,6 +32,7 @@ from .core import (
     create_computed,
     create_effect,
     create_signal,
+    on,
     run_in_background,
 )
 from .ui import (
@@ -62,6 +63,7 @@ __all__ = [
     "create_signal",
     "create_computed",
     "create_effect",
+    "on",
     # 后台任务
     "run_in_background",
     "BackgroundTask",

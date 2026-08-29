@@ -6,6 +6,7 @@
 - [create_signal - SolidJS 风格的响应式原语](#create_signal---solidjs-风格的响应式原语)
 - [create_computed - 自动计算派生状态](#create_computed---自动计算派生状态)
 - [create_effect - 副作用管理](#create_effect---副作用管理)
+- [on - 指定依赖的监听包装器](#on---指定依赖的监听包装器)
 - [最佳实践](#最佳实践)
 - [迁移指南](#迁移指南)
 
@@ -167,6 +168,95 @@ create_effect(lambda: save_to_localstorage(settings()))
 search_query, set_search_query = create_signal("")
 create_effect(lambda: fetch_results(search_query()) if search_query() else None)
 ```
+
+---
+
+## on - 指定依赖的监听包装器
+
+`on(deps, fn, defer=)` 返回一个包装函数，传给 `create_effect` / `create_computed` 使用，
+提供 **收窄依赖 + 新旧值 + 惰性触发** 的监听语义（对齐 SolidJS 的 `on`）。
+
+### 与 Vue 的对照
+
+| Vue 3 | tiny_gui |
+|-------|----------|
+| `watchEffect(fn)` | `create_effect(fn)` |
+| `watch(dep, cb)` | `create_effect(on(dep, cb, defer=True))` |
+| `watch([a, b], cb)` | `create_effect(on([a, b], cb, defer=True))` |
+| `onCleanup` | `fn` 返回清理函数 |
+
+### 基本用法
+
+```python
+from tiny_gui.core import create_signal, create_effect, on
+
+count, set_count = create_signal(0)
+
+# 即时：首轮执行一次（prev 为 None），之后每次变化触发
+create_effect(on(count, lambda v, prev, pv: print(f"{prev} -> {v}")))
+
+# defer 惰性（≈ Vue watch 默认行为）：首轮只记录初始值不回调，
+# 第二次触发时 prev_input 即创建时的初始值
+create_effect(
+    on(count, lambda v, prev, pv: print(f"{prev} -> {v}"), defer=True)
+)
+
+# 多源：任一变化触发，input / prev_input 为列表
+a, set_a = create_signal(1)
+b, set_b = create_signal(2)
+create_effect(on([a, b], lambda vals, prevs, pv: print(vals)))
+```
+
+### 三参数回调
+
+| 参数 | 含义 |
+|------|------|
+| `input` | 本次源值（多源为列表） |
+| `prev_input` | 上次源值（首轮为 `None`） |
+| `prev_value` | 上次 `fn` 的返回值（首轮为 `None`） |
+
+```python
+count, set_count = create_signal(1)
+
+def on_change(value, prev_input, prev_result):
+    print(f"{prev_input} -> {value}，上次返回 {prev_result}")
+    return value * 2  # 返回值成为下一次触发的 prev_value
+
+create_effect(on(count, on_change))
+```
+
+### 依赖收窄
+
+effect 的依赖被收窄为 `deps` 本身；`fn` 内部读取的其他响应式值**不会**建立依赖：
+
+```python
+count, set_count = create_signal(0)
+keyword, set_keyword = create_signal("初始")
+
+create_effect(on(count, lambda v, prev, pv: print(v, keyword())))
+
+set_keyword("更新")  # 不触发（依赖已收窄）
+set_count(1)        # 触发，且读到最新 keyword
+```
+
+### 在组件中使用
+
+```python
+class CounterComponent(Component):
+    def on_mount(self):
+        # 随组件 unmount 自动清理，无需手动保存清理函数
+        self.create_effect(on(self.count, self._on_count_changed, defer=True))
+
+    def _on_count_changed(self, value, prev_input, prev_value):
+        print(f"Count: {prev_input} -> {value}")
+        self.request_layout()
+```
+
+### 注意事项
+
+- `on` 不做等值过滤：每次触发都执行 `fn`（信号层 `set_value` 已做 `is`/`==` 短路，等值写入本身不会通知）
+- `fn` 返回可调用值时，按 `create_effect` 的约定成为 effect 清理函数（重跑前与停止时执行）
+- 命名区分：响应式 `on()` 是模块级函数（配合 effect 使用）；`Component.on()` 是事件注册方法，二者无关
 
 ---
 

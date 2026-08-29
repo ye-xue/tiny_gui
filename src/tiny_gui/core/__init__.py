@@ -64,6 +64,7 @@ from .reactive import (
     create_signal,
     get_reactive_type,
     is_reactive,
+    on,
     untrack,
 )
 from .router import RouteConfig, Router, RouteRecord
@@ -86,6 +87,7 @@ __all__ = [
     # ✅ 响应式判断工具
     "is_reactive",  # 判断是否是响应式 getter
     "get_reactive_type",  # 获取响应式类型 ('signal' 或 'computed')
+    "on",  # 指定依赖的监听包装器（配合 create_effect / create_computed 使用）
     # ✅ 数据绑定（桥接响应式数据与组件属性）
     "bind",  # 将 Signal/Computed 绑定到任意对象的属性
     # 路由系统

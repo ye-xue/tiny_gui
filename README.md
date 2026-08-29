@@ -61,9 +61,8 @@ pip install -e .
 > 示例按模块分类存放在 `examples/<模块>/` 子目录下。下表为常用示例索引,完整列表见 `examples/` 目录。
 
 ```bash
-# 响应式系统示例（推荐）⭐
-python examples/core/demo_reactive_core.py
-python examples/core/demo_reactive_binding.py
+# 响应式系统示例（推荐）⭐ 一个文件看懂全部响应式
+python examples/core/demo_reactive.py
 
 # 生命周期示例（推荐）
 python examples/core/demo_lifecycle.py
@@ -101,7 +100,7 @@ python examples/demo_complete.py
 
 | 目录 | 内容 | 代表示例 |
 |------|------|----------|
-| `examples/core/` | 响应式、生命周期、路由、动画、定时器、后台任务、快捷键 | `demo_reactive_core.py`, `demo_router.py`, `demo_lifecycle.py` |
+| `examples/core/` | 响应式、生命周期、路由、动画、定时器、后台任务、快捷键 | `demo_reactive.py`, `demo_router.py`, `demo_lifecycle.py` |
 | `examples/display/` | Button、Text、Tag、Badge、Avatar、Card、VirtualTable、Tree、Carousel、Svg 等 | `demo_button.py`, `demo_text.py`, `demo_svg.py` |
 | `examples/form/` | Input、Checkbox、Radio、Select、Slider、Switch、DatePicker、Rate、Transfer | `demo_input.py`, `demo_select.py` |
 | `examples/layouts/` | Column、Row、Stack、Container、Padding、SizedBox、GridView、ListView、Wrap 等 | `demo_column.py`, `demo_stack.py` |
@@ -539,8 +538,7 @@ window.run()
 **详细文档：**
 - [响应式系统完整指南](docs/GUIDE_reactive.md)
 - [响应式系统速查表](docs/CHEATSHEET_reactive.md)
-- [响应式核心示例](examples/core/demo_reactive_core.py) ⭐
-- [响应式绑定示例](examples/core/demo_reactive_binding.py)
+- [响应式系统完整示例](examples/core/demo_reactive.py) ⭐
 
 ---
 

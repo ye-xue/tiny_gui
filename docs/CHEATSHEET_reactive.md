@@ -20,6 +20,26 @@ cleanup = create_effect(lambda: print(f"count={count()}"))
 cleanup()  # 停止监听
 ```
 
+### on — 指定依赖的监听（watch 语义）
+
+```python
+from tiny_gui.core import create_effect, on
+
+count, set_count = create_signal(0)
+
+# 惰性监听（≈ Vue watch 默认）：首轮只记录，变化时触发
+create_effect(on(count, lambda v, prev, pv: print(prev, "->", v), defer=True))
+
+# 多源：任一变化触发，input / prev_input 为列表
+create_effect(on([a, b], lambda vals, prevs, pv: print(vals)))
+```
+
+| 参数 | 含义 |
+|------|------|
+| `input` | 本次源值（多源为列表） |
+| `prev_input` | 上次源值（首轮 `None`；defer 首跳后为创建时初始值） |
+| `prev_value` | 上次 `fn` 的返回值（首轮 `None`） |
+
 ### 响应式列表
 
 ```python
@@ -122,6 +142,7 @@ class CounterComponent(Column):
 | 独立可变状态 | `create_signal` |
 | 基于其他状态派生 | `create_computed`（有缓存） |
 | 同步外部系统/日志/埋点 | `create_effect` |
+| 监听特定源、需要新旧值/惰性触发 | `create_effect(on(dep, fn, defer=True))` |
 | 只是更新 UI | `computed` + getter 绑定（不要用 effect） |
 
 ### 命名规范

@@ -9,6 +9,7 @@ SolidJS 风格的响应式数据系统
 5. 依赖追踪 - 读取时自动建立依赖关系
 6. 批量更新 - batch 上下文管理器
 7. 反馈循环防护 - effect 执行期间的写入延迟到当前通知结束统一处理
+8. on - 指定依赖的监听包装器（收窄依赖 + 新旧值 + defer 惰性）
 
 设计原则：
 - 通过函数调用访问值（而非 .value 属性）
@@ -42,7 +43,21 @@ SolidJS 风格的响应式数据系统
 
 import threading
 from contextlib import contextmanager
-from typing import Any, Callable, Dict, Generic, Iterable, List, Optional, Set, Tuple, TypeVar, Union
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    Generic,
+    Iterable,
+    List,
+    Optional,
+    Sequence,
+    Set,
+    Tuple,
+    TypeVar,
+    Union,
+    cast,
+)
 
 from .logger import logger
 
@@ -715,6 +730,103 @@ def untrack(fn: Callable[[], T]) -> T:
         _current_owner = saved_owner
 
 
+# on() 包装器的哨兵：区分"尚未运行过"（prev 值未知）与"上次值恰为 None"
+_UNSET = object()
+
+
+def on(
+    deps: Union[Callable[[], T], Sequence[Callable[[], Any]]],
+    fn: Callable[[Any, Any, Any], Any],
+    *,
+    defer: bool = False,
+) -> Callable[[], Any]:
+    """
+    指定依赖的监听包装器 - SolidJS 风格
+
+    返回一个包装函数，传给 create_effect / create_computed 使用。
+
+    使用示例：
+        count, set_count = create_signal(0)
+
+        # 即时：首次执行一次，之后每次变化触发
+        cleanup = create_effect(
+            on(count, lambda v, prev, _: print(f"{prev} -> {v}"))
+        )
+
+        # defer 惰性（≈ Vue watch 默认行为）：首次只记录，变化时才触发
+        cleanup = create_effect(
+            on(count, lambda v, prev, _: print(f"{prev} -> {v}"), defer=True)
+        )
+
+        # 多源：任一变化触发，input / prev_input 为列表
+        create_effect(on([a, b], lambda vals, prevs, _: print(vals)))
+
+        # 组件内使用（随组件 unmount 自动清理）
+        # self.create_effect(on(count, self._on_count_changed, defer=True))
+
+    特性：
+    1. 依赖收窄 - effect 的依赖只有 deps；fn 在 untrack 中执行，
+       其内部读取不会建立依赖（与 SolidJS 的 on 行为一致）
+    2. 新旧值 - fn 以 (input, prev_input, prev_value) 三参数调用：
+       input 为本次源值（多源为列表），prev_input 为上次源值，
+       prev_value 为上次 fn 的返回值；首轮 prev_input / prev_value 为 None
+    3. defer - True 时首次执行只记录初始值不调用 fn，
+       第二次触发时 prev_input 即创建时的初始值
+    4. 不做等值过滤 - 每次触发都执行 fn，信号层 set_value 已做
+       is/== 短路，与 SolidJS 行为一致
+
+    注意：fn 返回可调用值时，会按 create_effect 的约定成为 effect
+    清理函数（重跑前与 dispose 时执行），同时该返回值也是下一次的 prev_value。
+
+    Args:
+        deps: 单个 getter 或 getter 列表/元组（signal/computed/任意无参函数）
+        fn: 回调函数，(input, prev_input, prev_value) -> 任意值
+        defer: 首次执行是否跳过 fn（只记录初始值）
+
+    Returns:
+        包装函数，传给 create_effect / create_computed 作为计算函数
+    """
+    if isinstance(deps, (list, tuple)):
+        single = False
+        dep_list: List[Callable[[], Any]] = list(deps)
+    else:
+        single = True
+        dep_list = [cast(Callable[[], Any], deps)]
+    for dep in dep_list:
+        if not callable(dep):
+            raise TypeError(f"on() 的 dep 必须是可调用 getter，收到 {type(dep).__name__}")
+    if not callable(fn):
+        raise TypeError(f"on() 的 fn 必须是可调用对象，收到 {type(fn).__name__}")
+
+    prev_input: Any = _UNSET
+    prev_value: Any = _UNSET
+
+    def wrapped() -> Any:
+        nonlocal prev_input, prev_value
+
+        # 在追踪上下文中读取 deps：effect 的依赖被收窄为 deps 本身
+        values = [dep() for dep in dep_list]
+        current = values[0] if single else values
+
+        # defer 首跳：只记录初始值，不调用 fn
+        if defer and prev_input is _UNSET:
+            prev_input = current
+            return None
+
+        result = untrack(
+            lambda: fn(
+                current,
+                None if prev_input is _UNSET else prev_input,
+                None if prev_value is _UNSET else prev_value,
+            )
+        )
+        prev_input = current
+        prev_value = result
+        return result
+
+    return wrapped
+
+
 def is_reactive(value: Any) -> bool:
     """
     判断一个值是否是响应式的（Signal 或 Computed getter）
@@ -770,6 +882,7 @@ __all__ = [
     "create_signal",
     "create_computed",
     "create_effect",
+    "on",
     "batch",
     "is_reactive",
     "get_reactive_type",
