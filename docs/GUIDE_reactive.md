@@ -56,34 +56,28 @@ print(count())  # IDE 知道这是 int 类型
 # 修改值
 set_count(10)
 
-# 使用 updater 函数
-set_count(lambda c: c + 1)
+# 使用 updater 函数（显式 .update，避免与可调用值歧义）
+set_count.update(lambda c: c + 1)
 ```
 
 ### 在组件中使用
 
 ```python
 from tiny_gui.ui import Component
-from tiny_gui.core import create_signal, create_effect
+from tiny_gui.core import create_signal
 
 class CounterComponent(Component):
     def __init__(self):
         super().__init__()
         self.count, self.set_count = create_signal(0)
-        
-        # 订阅信号变化，自动标记布局为脏
-        self._effect_cleanup = create_effect(lambda: self.update_display())
-    
-    def update_display(self):
+
+    def on_mount(self):
+        # 绑定到组件生命周期：unmount 时自动清理，无需手动保存清理函数
+        self.create_effect(self._on_count_change)
+
+    def _on_count_change(self):
         print(f"Count updated: {self.count()}")
-        self.mark_layout_dirty()
-        self._trigger_repaint()
-    
-    def cleanup(self):
-        # 清理由 create_effect 创建的副作用
-        if hasattr(self, '_effect_cleanup'):
-            self._effect_cleanup()
-        super().cleanup()
+        self.request_layout()  # 已包含 request_repaint()
 ```
 
 ---
@@ -241,15 +235,12 @@ create_effect(lambda: api_call(good_signal()))
 
 # ❌ 陷阱2: 忘记清理 effect 导致内存泄漏
 create_effect(lambda: do_something())
-# 需要在组件销毁时清理
+# 组件销毁时无人清理，全局信号会持续持有组件引用
 
-# ✅ 正确: 保存清理函数并在 cleanup 中调用
-self._effect_cleanup = create_effect(lambda: do_something())
-
-def cleanup(self):
-    if hasattr(self, '_effect_cleanup'):
-        self._effect_cleanup()
-    super().cleanup()
+# ✅ 正确: 组件内用 create_effect 创建（自动绑定组件生命周期，unmount 时清理）
+def on_mount(self):
+    self.create_effect(lambda: do_something())
+```
 ```
 
 ---

@@ -113,12 +113,10 @@ ListItem(
 
 ### 5. 响应式透明度
 ```python
-from tiny_gui.core.reactive import create_signal, create_effect
+from tiny_gui.core import create_signal
 
 opacity_sig = create_signal(1.0)
-button = Button(text="淡入淡出", opacity=opacity_sig.get())
-
-create_effect(lambda: setattr(button, 'opacity', opacity_sig.get()))
+button = Button(text="淡入淡出", opacity=opacity_sig)  # getter 直接赋给 property，自动订阅
 ```
 
 ---

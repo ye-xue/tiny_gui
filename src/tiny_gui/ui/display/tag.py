@@ -80,6 +80,8 @@ class Tag(Component):
 
     @text.setter
     def text(self, value: str):
+        if self._text == value:
+            return
         self._text = value
         self.request_layout()
 
@@ -89,7 +91,10 @@ class Tag(Component):
 
     @type.setter
     def type(self, value):
-        self._type = self.convert_enum(value, ComponentType)
+        converted = self.convert_enum(value, ComponentType)
+        if self._type == converted:
+            return
+        self._type = converted
         self.request_repaint()
 
     @property
@@ -98,6 +103,8 @@ class Tag(Component):
 
     @closable.setter
     def closable(self, value: bool):
+        if self._closable == value:
+            return
         self._closable = value
         if value:
             if not self._close_icon:
@@ -142,6 +149,15 @@ class Tag(Component):
         # closable setter 访问 self._close_icon，必须前置初始化
         self._close_icon = None
         self._close_size = None
+        # 各 setter 有相等性守卫（守卫会先读字段），必须前置初始化
+        self._closable = False
+        self._text = ""
+        self._type = ComponentType.DEFAULT
+        self._light = False
+        self._dark = False
+        self._font_size = None
+        self._padding_x = None
+        self._color = None
 
         super().__init__(**kwargs)
 
@@ -172,6 +188,8 @@ class Tag(Component):
 
     @light.setter
     def light(self, value: bool):
+        if self._light == value:
+            return
         self._light = value
         self.request_repaint()
 
@@ -181,6 +199,8 @@ class Tag(Component):
 
     @dark.setter
     def dark(self, value: bool):
+        if self._dark == value:
+            return
         self._dark = value
         self.request_repaint()
 
@@ -190,6 +210,8 @@ class Tag(Component):
 
     @color.setter
     def color(self, val: Optional[Color]):
+        if self._color == val:
+            return
         self._color = val
         self.request_repaint()
 
@@ -199,6 +221,8 @@ class Tag(Component):
 
     @font_size.setter
     def font_size(self, val: Optional[int]):
+        if self._font_size == val:
+            return
         self._font_size = val
         self.request_repaint()
 
@@ -208,6 +232,8 @@ class Tag(Component):
 
     @padding_x.setter
     def padding_x(self, value: Optional[int]):
+        if self._padding_x == value:
+            return
         self._padding_x = value
         self.request_layout()
 

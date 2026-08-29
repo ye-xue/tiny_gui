@@ -85,6 +85,8 @@ class Alert(Component):
 
     @title.setter
     def title(self, value: str):
+        if self._title == value:
+            return
         self._title = value
         self._rebuild()
 
@@ -94,6 +96,8 @@ class Alert(Component):
 
     @message.setter
     def message(self, value: str):
+        if self._message == value:
+            return
         self._message = value
         self._rebuild()
 
@@ -103,7 +107,10 @@ class Alert(Component):
 
     @type.setter
     def type(self, value):
-        self._type = self.convert_enum(value, ComponentType)
+        converted = self.convert_enum(value, ComponentType)
+        if self._type == converted:
+            return
+        self._type = converted
         self._rebuild()
 
     @property
@@ -120,6 +127,8 @@ class Alert(Component):
 
     @closable.setter
     def closable(self, value: bool):
+        if self._closable == value:
+            return
         self._closable = value
         self._rebuild()
 
@@ -129,6 +138,8 @@ class Alert(Component):
 
     @show_icon.setter
     def show_icon(self, value: bool):
+        if self._show_icon == value:
+            return
         self._show_icon = value
         self._rebuild()
 
@@ -138,6 +149,8 @@ class Alert(Component):
 
     @center.setter
     def center(self, value: bool):
+        if self._center == value:
+            return
         self._center = value
         self.request_layout()
 
@@ -147,6 +160,8 @@ class Alert(Component):
 
     @color.setter
     def color(self, value: Optional[Color]):
+        if self._color == value:
+            return
         self._color = value
         self.request_repaint()
 
@@ -309,8 +324,6 @@ class Alert(Component):
 
     @property
     def is_mounted(self) -> bool:
+        """只读转发基类挂载标志（不可写：公开 setter 会被响应式包装机制
+        意外当作可绑定属性，且挂载状态只应由生命周期系统管理）"""
         return getattr(self, "_is_mounted", False)
-
-    @is_mounted.setter
-    def is_mounted(self, value: bool):
-        self._is_mounted = value

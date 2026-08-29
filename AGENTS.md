@@ -128,7 +128,7 @@ __init_subclass__(cls)                        ← 类定义时自动调用
 **Demo 代码规范：**
 
 - Demo 中需要响应式更新的属性，使用 `create_signal()` 创建，将 getter 传给组件。
-- 需要响应信号变化的展示，使用 `Text(text=lambda: f"值: {signal()}")` 或 Computed。
+- 需要响应信号变化的展示，使用 `create_computed()` 派生后把 getter 传给组件（如 `Text(text=display)`）。普通 `lambda` 不是响应式值（`is_reactive` 为 False），会按静态值存储。
 - 不要在 demo 中将普通 `lambda` 作为组件的动态属性值。
 
 #### 严禁组件自行处理响应式订阅

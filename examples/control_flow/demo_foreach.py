@@ -13,7 +13,8 @@ builder 函数可直接读取 item 字段渲染（无需手动 create_computed�
 修改 item 时返回新对象（如 {**t, "done": True}）即触发该项重渲染，
 引用未变的项复用子组件保留状态。
 
-空列表占位：使用 Show 组件控制（如 Show(when=lambda: len(fruits()) == 0, ...)）。
+空列表占位：使用 Show 组件控制，条件用 create_computed 派生
+（如 empty = create_computed(lambda: len(fruits()) == 0); Show(when=empty, ...)）。
 
 演示内容：
   1. 基础列表渲染 - 响应式列表 + Show 空状态占位

@@ -223,7 +223,8 @@ class ReactiveBinding:
 
     Attributes:
         cleanup: 解绑时调用的清理函数（由 ``bind()`` 返回）。
-        getter: 响应式值的 getter 函数（Signal/Computed getter），用于重建绑定。
+        getter: 响应式值的 getter 函数（Signal/Computed getter），
+            仅保留用于检查与调试（如测试断言绑定存在），框架不会读取。
     """
 
     cleanup: Callable[[], None]
@@ -892,6 +893,11 @@ class Component:
         1. before_mount() - 挂载前（数据预加载、验证等）
         2. on_mount() - 挂载后（启动定时器、建立连接等）
         3. 递归挂载子组件
+
+        注意：mount 不会重建任何响应式绑定——属性绑定在构造时建立、
+        unmount 时销毁且不可恢复。需要"隐藏后重新显示"的场景应使用
+        Show / ForEach / Match 的 builder 模式（销毁重建新实例），
+        而非对同一实例反复 mount/unmount。
         """
         if not self._is_mounted:
             # 1. 调用挂载前钩子
@@ -918,7 +924,11 @@ class Component:
         3. 清理响应式订阅（始终执行）
         4. 停止动画/定时器（始终执行）
 
-        注意：这是组件销毁时的统一清理入口
+        注意：这是组件销毁时的统一清理入口。
+        对响应式绑定而言 unmount 是**终止操作**：属性绑定与生命周期
+        effect 被清空后不会在再次 mount 时重建。需要"隐藏后重新显示"
+        的场景应使用 Show / ForEach / Match 的 builder 模式重建新实例，
+        而非对同一实例反复 mount/unmount。
         """
         # 1. 如果已挂载，递归卸载子组件并调用钩子
         if self._is_mounted:
@@ -968,6 +978,10 @@ class Component:
         当组件销毁时，会自动清理由此方法创建的所有 effect。
         无需手动管理订阅列表，避免内存泄漏。
 
+        effect 以 detached 模式创建：不注册为外层 owner 树的 child，
+        因此不会被任何外层 effect 重跑时的级联清理误杀——生命周期
+        完全归组件自身（unmount 时统一清理）。
+
         Args:
             fn: 副作用函数，可以返回清理函数
 
@@ -982,7 +996,7 @@ class Component:
         """
         from ..core import create_effect
 
-        cleanup = create_effect(fn)
+        cleanup = create_effect(fn, detached=True)
         self._effect_cleanups.append(cleanup)
         return cleanup
 

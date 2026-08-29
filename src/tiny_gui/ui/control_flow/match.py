@@ -56,7 +56,12 @@ class Match(Component):
 
     @cases.setter
     def cases(self, value: Optional[List[MatchCase]]):
-        self._cases = value or []
+        normalized = value if value is not None else []
+        # 同值短路：重建订阅会销毁并重建子组件，代价高（cases 内含函数对象，
+        # 无法可靠深比较，用引用/空值判断）
+        if normalized is self._cases or (value is None and not self._cases):
+            return
+        self._cases = normalized
         if self._is_mounted:
             self._rebuild_subscription()
 
@@ -137,7 +142,10 @@ class Match(Component):
                     else:
                         self.request_layout()
 
-            self._cleanup_fn = create_effect(update_branch)
+            # detached=True：update_branch 重跑时不应级联销毁上一轮在 owner
+            # 上下文中构建的子组件订阅（builder 返回缓存实例且分支未变时，
+            # 子组件被保留，其绑定必须存活）。清理由 _cleanup_fn / unmount 负责。
+            self._cleanup_fn = create_effect(update_branch, detached=True)
             update_branch()
         else:
             matched = self._evaluate()

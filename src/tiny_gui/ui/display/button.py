@@ -40,6 +40,8 @@ class Button(Component):
 
     @text.setter
     def text(self, value: str):
+        if self._text == value:
+            return
         self._text = value
         self.request_layout()  # 文本变化需要重新布局（已包含重绘）
 
@@ -49,7 +51,10 @@ class Button(Component):
 
     @type.setter
     def type(self, value: ComponentType):
-        self._type = self.convert_enum(value, ComponentType)
+        converted = self.convert_enum(value, ComponentType)
+        if self._type == converted:
+            return
+        self._type = converted
         self.request_repaint()
 
     @property
@@ -58,6 +63,8 @@ class Button(Component):
 
     @padding_x.setter
     def padding_x(self, value: Optional[int]):
+        if self._padding_x == value:
+            return
         self._padding_x = value
         self.request_layout()
 
@@ -67,6 +74,8 @@ class Button(Component):
 
     @font_size.setter
     def font_size(self, value: Optional[int]):
+        if self._font_size == value:
+            return
         self._font_size = value
         self.request_layout()
 
@@ -91,6 +100,8 @@ class Button(Component):
 
     @color.setter
     def color(self, value: Optional[Color]):
+        if self._color == value:
+            return
         self._color = value
         self.request_repaint()
 
@@ -138,6 +149,8 @@ class Button(Component):
 
     @only_text.setter
     def only_text(self, value: bool):
+        if self._only_text == value:
+            return
         self._only_text = value
         self.request_repaint()
 
@@ -147,6 +160,8 @@ class Button(Component):
 
     @round.setter
     def round(self, value: bool):
+        if self._round == value:
+            return
         self._round = value
         self.request_repaint()
 
@@ -156,6 +171,8 @@ class Button(Component):
 
     @plain.setter
     def plain(self, value: bool):
+        if self._plain == value:
+            return
         self._plain = value
         self.request_repaint()
 
@@ -195,8 +212,16 @@ class Button(Component):
         # 纯内部状态（无 property）
         self._pressed = False
         self._hovered = False
-        # border_radius setter 有相等性守卫，需前置初始化
+        # 以下 setter 均有相等性守卫，需前置初始化（守卫会先读字段）
         self._border_radius = None
+        self._text = ""
+        self._type = ComponentType.DEFAULT
+        self._padding_x = None
+        self._font_size = None
+        self._color = None
+        self._only_text = False
+        self._round = False
+        self._plain = False
 
         # property 参数走 setter（init 阶段 request_repaint/request_layout 有 _is_mounted 守卫，是 no-op）
         self.text = text

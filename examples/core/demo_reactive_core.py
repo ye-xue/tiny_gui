@@ -33,7 +33,7 @@ def example_1_basic_signal():
     set_count(10)
     print(f"设置后: {count()}")
 
-    set_count(lambda c: c + 5)
+    set_count.update(lambda c: c + 5)
     print(f"增加5: {count()}")
 
     print("✅ 基础信号测试通过\n")

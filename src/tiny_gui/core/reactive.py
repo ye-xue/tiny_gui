@@ -4,7 +4,7 @@ SolidJS 风格的响应式数据系统
 核心特性：
 1. create_signal - 返回 (getter, setter) 元组，setter 附带 .update(updater) 方法
 2. create_computed - 自动追踪依赖的计算属性
-3. create_effect - 副作用管理，支持嵌套 owner 树
+3. create_effect - 副作用管理，支持嵌套 owner 树（detached 模式可脱离外层 owner，由调用方自行管理生命周期）
 4. 细粒度更新 - 每个订阅独立，无需虚拟 DOM
 5. 依赖追踪 - 读取时自动建立依赖关系
 6. 批量更新 - batch 上下文管理器
@@ -589,6 +589,11 @@ class EffectNode(Owner):
         global _current_owner
         assert threading.current_thread() is _main_thread, "reactive system is main-thread only"
 
+        if self._disposed:
+            # 已销毁的 effect 不得再执行：通知时遍历的是订阅者快照，排在后面的
+            # effect 可能已被先执行的 effect 级联清理，重跑会导致订阅复活
+            return
+
         # 重新执行前，清理上一轮创建的子 owners（SolidJS 行为：父 effect 重跑时
         # 子 effect 销毁重建，避免僵尸订阅与内存泄漏）
         self._dispose_children()
@@ -631,7 +636,7 @@ class EffectNode(Owner):
             source._add_owned(self)
 
 
-def create_effect(fn: Callable[[], None]) -> Callable[[], None]:
+def create_effect(fn: Callable[[], None], *, detached: bool = False) -> Callable[[], None]:
     """
     创建副作用 - SolidJS 风格
 
@@ -647,11 +652,28 @@ def create_effect(fn: Callable[[], None]) -> Callable[[], None]:
 
     Args:
         fn: 副作用函数，无参数。可以返回一个清理函数。
+        detached: 是否脱离外层 owner 树。默认 False 时遵循 SolidJS 嵌套语义：
+            在 effect/computed 执行期间创建的 effect 会注册为其 child，
+            外层重跑或 dispose 时级联清理。detached=True 时不注册为外层
+            owner 的 child——生命周期完全由返回的清理函数控制，不会被外层
+            effect 重跑时的 ``_dispose_children()`` 误杀。框架内部入口
+            （bind 的属性绑定、组件 on_mount 的生命周期 effect、控制流组件
+            的订阅）必须使用 detached=True：组件自有 effect 的所有权归
+            组件自身，而非瞬态响应式上下文。
 
     Returns:
         清理函数，调用后停止监听（并级联清理在此 effect 内创建的子 Effect/Computed）
     """
-    node = EffectNode(fn)
+    global _current_owner
+    if detached:
+        saved_owner = _current_owner
+        _current_owner = None
+        try:
+            node = EffectNode(fn)
+        finally:
+            _current_owner = saved_owner
+    else:
+        node = EffectNode(fn)
 
     def cleanup():
         # dispose：级联清理子 owners + 执行 cleanup_fn + 解除依赖

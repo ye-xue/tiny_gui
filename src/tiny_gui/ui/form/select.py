@@ -382,6 +382,8 @@ class Select(Component):
 
     @value.setter
     def value(self, val: Any):
+        if self._value == val:
+            return
         self._value = val
         self._selected_label = ""
         for opt in self._options:
@@ -407,6 +409,8 @@ class Select(Component):
 
     @placeholder.setter
     def placeholder(self, val: str):
+        if self._placeholder == val:
+            return
         self._placeholder = val
         self._rebuild_trigger()
 
@@ -420,6 +424,10 @@ class Select(Component):
 
     @options.setter
     def options(self, val):
+        # 输入引用短路：同一列表对象重复赋值不触发重建（列表项深比较不可靠）
+        if val is self._options_source:
+            return
+        self._options_source = val
         self._options = self._normalize_options(val) if val is not None else []
         self._rebuild_trigger()
         if self._dropdown_open:
@@ -461,6 +469,13 @@ class Select(Component):
         self._arrow_up = None
         self._trigger_text = None
         self._options = []
+        # 各 setter 有相等性/引用守卫（守卫会先读字段），需前置初始化
+        self._value = None
+        self._placeholder = ""
+        self._font_size = None
+        self._item_height = None
+        self._filterable = False
+        self._options_source = None
 
         super().__init__(**kwargs)
 
@@ -477,6 +492,7 @@ class Select(Component):
         self.placeholder = placeholder
         self.enabled = enabled
         self._options = self._normalize_options(options) if options is not None else []
+        self._options_source = options  # 与直接赋值保持引用同步（options setter 引用守卫）
         self.value = value
         self.color = color
         self.item_height = item_height
@@ -519,6 +535,8 @@ class Select(Component):
 
     @font_size.setter
     def font_size(self, val: Optional[int]):
+        if self._font_size == val:
+            return
         self._font_size = val
         self.request_layout()
 
@@ -528,6 +546,8 @@ class Select(Component):
 
     @item_height.setter
     def item_height(self, val: Optional[int]):
+        if self._item_height == val:
+            return
         self._item_height = val
         self.request_layout()
 
@@ -558,6 +578,8 @@ class Select(Component):
 
     @filterable.setter
     def filterable(self, value: bool):
+        if self._filterable == value:
+            return
         self._filterable = value
         self.request_repaint()
 

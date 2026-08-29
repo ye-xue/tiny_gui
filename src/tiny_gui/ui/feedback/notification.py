@@ -122,6 +122,11 @@ class Notification(_OverlayComponentBase):
         # 纯内部状态（无 property）
         self._hovered_close = -1
         self._items: List[NotificationItem] = []
+        # 各 setter 有相等性守卫（守卫会先读字段），需前置初始化
+        self._position = NotificationPosition.TOP_RIGHT
+        self._offset = 16
+        self._item_gap = 12
+        self._max_count = None
 
         # property 参数走 setter
         self.offset = offset
@@ -139,7 +144,10 @@ class Notification(_OverlayComponentBase):
 
     @position.setter
     def position(self, value):
-        self._position = self.convert_enum(value, NotificationPosition)
+        converted = self.convert_enum(value, NotificationPosition)
+        if self._position == converted:
+            return
+        self._position = converted
         self.request_layout()
 
     @property
@@ -148,6 +156,8 @@ class Notification(_OverlayComponentBase):
 
     @offset.setter
     def offset(self, value):
+        if self._offset == value:
+            return
         self._offset = value
         self.request_layout()
 
@@ -157,6 +167,8 @@ class Notification(_OverlayComponentBase):
 
     @item_gap.setter
     def item_gap(self, value):
+        if self._item_gap == value:
+            return
         self._item_gap = value
         self.request_layout()
 
@@ -166,6 +178,8 @@ class Notification(_OverlayComponentBase):
 
     @max_count.setter
     def max_count(self, value):
+        if self._max_count == value:
+            return
         self._max_count = value
         self.request_layout()
 

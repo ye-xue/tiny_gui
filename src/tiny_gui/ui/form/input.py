@@ -36,6 +36,8 @@ class Input(Component):
 
     @text.setter
     def text(self, value: str):
+        if self._text == value:
+            return
         self._text = value
         self._cached_content_height = 0
         self.request_layout()
@@ -46,7 +48,10 @@ class Input(Component):
 
     @input_type.setter
     def input_type(self, value: Union[InputType, str]):
-        self._input_type = self.convert_enum(value, InputType)
+        converted = self.convert_enum(value, InputType)
+        if self._input_type == converted:
+            return
+        self._input_type = converted
         self.password = self._input_type == InputType.PASSWORD
         self.multiline = self._input_type == InputType.TEXTAREA
         self.request_repaint()
@@ -67,6 +72,8 @@ class Input(Component):
 
     @border_radius.setter
     def border_radius(self, value: Optional[int]):
+        if self._border_radius == value:
+            return
         self._border_radius = value
         self.request_repaint()
 
@@ -76,6 +83,8 @@ class Input(Component):
 
     @padding_x.setter
     def padding_x(self, value: Optional[int]):
+        if self._padding_x == value:
+            return
         self._padding_x = value
         self.request_layout()
 
@@ -85,6 +94,8 @@ class Input(Component):
 
     @padding_y.setter
     def padding_y(self, value: Optional[int]):
+        if self._padding_y == value:
+            return
         self._padding_y = value
         self.request_layout()
 
@@ -94,6 +105,8 @@ class Input(Component):
 
     @font_size.setter
     def font_size(self, value: Optional[int]):
+        if self._font_size == value:
+            return
         self._font_size = value
         self.request_layout()
 
@@ -115,6 +128,8 @@ class Input(Component):
 
     @ime_allowed.setter
     def ime_allowed(self, value: bool):
+        if self._ime_allowed == value:
+            return
         self._ime_allowed = value
         self._apply_ime_settings()
 
@@ -124,6 +139,8 @@ class Input(Component):
 
     @ime_purpose.setter
     def ime_purpose(self, value: ImePurpose):
+        if self._ime_purpose == value:
+            return
         self._ime_purpose = value
         self._apply_ime_settings()
 
@@ -133,6 +150,8 @@ class Input(Component):
 
     @show_password.setter
     def show_password(self, value: bool):
+        if self._show_password == value:
+            return
         self._show_password = value
         self.request_repaint()
 
@@ -142,6 +161,8 @@ class Input(Component):
 
     @readonly.setter
     def readonly(self, value: bool):
+        if self._readonly == value:
+            return
         self._readonly = value
         self.request_repaint()
 
@@ -151,6 +172,8 @@ class Input(Component):
 
     @placeholder.setter
     def placeholder(self, value: str):
+        if self._placeholder == value:
+            return
         self._placeholder = value
         self._cached_content_height = 0
         self.request_layout()
@@ -161,7 +184,10 @@ class Input(Component):
 
     @max_length.setter
     def max_length(self, value: int):
+        if self._max_length == value:
+            return
         self._max_length = value
+        self.request_repaint()
 
     @property
     def max_lines(self) -> int:
@@ -169,6 +195,8 @@ class Input(Component):
 
     @max_lines.setter
     def max_lines(self, value: int):
+        if self._max_lines == value:
+            return
         self._max_lines = value
         self.request_layout()
 
@@ -178,6 +206,8 @@ class Input(Component):
 
     @min_lines.setter
     def min_lines(self, value: int):
+        if self._min_lines == value:
+            return
         self._min_lines = value
         self.request_layout()
 
@@ -187,6 +217,8 @@ class Input(Component):
 
     @resizable.setter
     def resizable(self, value: bool):
+        if self._resizable == value:
+            return
         self._resizable = value
         self.request_layout()
 
@@ -196,6 +228,8 @@ class Input(Component):
 
     @clearable.setter
     def clearable(self, value: bool):
+        if self._clearable == value:
+            return
         self._clearable = value
         self.request_repaint()
 
@@ -205,6 +239,8 @@ class Input(Component):
 
     @password_toggle.setter
     def password_toggle(self, value: bool):
+        if self._password_toggle == value:
+            return
         self._password_toggle = value
         self.request_repaint()
 
@@ -214,6 +250,8 @@ class Input(Component):
 
     @borderless.setter
     def borderless(self, value: bool):
+        if self._borderless == value:
+            return
         self._borderless = value
         self.request_repaint()
 
@@ -274,6 +312,25 @@ class Input(Component):
         # password/multiline 是 input_type setter 维护的派生标志，先给默认值
         self.password = False
         self.multiline = False
+        # 以下 setter 均有相等性守卫（守卫会先读字段），需前置初始化
+        self._max_length = 0
+        self._text = ""
+        self._input_type = InputType.TEXT
+        self._border_radius = None
+        self._padding_x = None
+        self._padding_y = None
+        self._font_size = None
+        self._ime_allowed = False
+        self._ime_purpose = ImePurpose.NORMAL
+        self._show_password = False
+        self._readonly = False
+        self._placeholder = ""
+        self._max_lines = 0
+        self._min_lines = 1
+        self._resizable = False
+        self._clearable = False
+        self._password_toggle = False
+        self._borderless = False
 
         # property 参数走 setter
         self.enabled = enabled

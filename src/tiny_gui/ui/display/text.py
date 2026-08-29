@@ -23,6 +23,8 @@ class Text(Component):
 
     @text.setter
     def text(self, value):
+        if self._text == value:
+            return
         self._text = value
         # ✅ 清除测量缓存和分行缓存，确保下次重新测量
         self._measured_size: Optional[Tuple[float, float]] = None
@@ -36,7 +38,10 @@ class Text(Component):
 
     @type.setter
     def type(self, value):
-        self._type = self.convert_enum(value, ComponentType)
+        converted = self.convert_enum(value, ComponentType)
+        if self._type == converted:
+            return
+        self._type = converted
         self.request_repaint()
 
     @property
@@ -45,6 +50,8 @@ class Text(Component):
 
     @font_size.setter
     def font_size(self, value):
+        if self._font_size == value:
+            return
         self._font_size = value
         self._measured_size = None
         self._lines = []
@@ -66,6 +73,8 @@ class Text(Component):
 
     @bold.setter
     def bold(self, value):
+        if self._bold == value:
+            return
         self._bold = value
         self.request_repaint()  # ← 只重绘，不需要重新布局
 
@@ -75,6 +84,8 @@ class Text(Component):
 
     @max_width.setter
     def max_width(self, value):
+        if self._max_width == value:
+            return
         self._max_width = value
         self.request_layout()  # ← 已包含 request_repaint()
 
@@ -84,6 +95,8 @@ class Text(Component):
 
     @wrap.setter
     def wrap(self, value):
+        if self._wrap == value:
+            return
         self._wrap = value
         self.request_layout()  # ← 已包含 request_repaint()
 
@@ -95,6 +108,7 @@ class Text(Component):
     def selectable(self, value):
         if self._selectable != value:
             self._selectable = value
+            self.request_repaint()
 
     _selectable: bool
 
@@ -104,6 +118,8 @@ class Text(Component):
 
     @color.setter
     def color(self, value: Optional[Color]):
+        if self._color == value:
+            return
         self._color = value
         self.request_repaint()
 
@@ -149,8 +165,15 @@ class Text(Component):
             color: 自定义文本颜色（None 表示根据 type 从主题获取）
             key: 组件标识
         """
-        # selectable setter 有 `if self._selectable != value` 判断，必须前置初始化
+        # 各 setter 有相等性守卫（守卫会先读字段），必须前置初始化
         self._selectable = True
+        self._color = None
+        self._text = ""
+        self._type = ComponentType.DEFAULT
+        self._font_size = None
+        self._bold = False
+        self._max_width = None
+        self._wrap = False
 
         super().__init__(key=key)
 

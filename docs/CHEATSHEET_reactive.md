@@ -39,12 +39,12 @@ ForEach(each=todos, builder=lambda item: Text(text=item["text"]))
 
 ### 访问与修改
 
-| 操作 | signal | computed | reactive_list | effect |
-|------|--------|----------|---------------|--------|
-| 读值 | `count()` | `double()` | `todos()` / `len(todos)` / `todos[i]` | — |
-| 写值 | `set_count(10)` / `set_count.update(...)` | 只读 | `todos.append(...)` / `todos[i] = x` | — |
-| 立即执行 | — | 懒（首次访问才计算） | — | 是（创建即执行一次） |
-| 清理 | — | 自动随依赖 | — | 调用返回的 `cleanup()` |
+| 操作 | signal | computed | effect |
+|------|--------|----------|--------|
+| 读值 | `count()` | `double()` | — |
+| 写值 | `set_count(10)` / `set_count.update(...)` | 只读 | — |
+| 立即执行 | — | 懒（首次访问才计算） | 是（创建即执行一次） |
+| 清理 | — | 自动随依赖 | 调用返回的 `cleanup()` |
 
 ---
 
@@ -53,14 +53,15 @@ ForEach(each=todos, builder=lambda item: Text(text=item["text"]))
 **核心原则：把 signal/computed 的 getter 直接赋给组件 property，框架自动创建订阅。** 组件内部零感知（AGENTS.md §4）。
 
 ```python
-from tiny_gui.core import create_signal
-from tiny_gui.ui import Text, Button, Column
+from tiny_gui.core import create_computed, create_signal
+from tiny_gui.ui import Button, Column, Text
 
 count, set_count = create_signal(0)
+label = create_computed(lambda: f"计数：{count()}")   # 派生展示用 computed
 
-# ✅ getter 作为属性值，自动订阅
+# ✅ getter（signal/computed）作为属性值，自动订阅
 layout = Column(children=[
-    Text(text=lambda: f"计数：{count()}"),   # count 变化时自动更新文字
+    Text(text=label),                                 # count 变化时自动更新文字
     Button(text="+1", on_click=lambda e: set_count(count() + 1)),
 ])
 ```
@@ -69,10 +70,9 @@ layout = Column(children=[
 |------|------|------|
 | 普通静态值 | `Text(text="标题")` | 无响应式 |
 | signal getter | `Text(text=count)` | count 变化自动重绘 |
-| lambda 包裹 | `Text(text=lambda: f"{count()}")` | 派生展示 |
-| computed | `Text(text=double)` | 派生状态 |
+| computed getter | `Text(text=double)` | 派生状态 |
 
-> Demo 中**需要响应式更新的属性**用 `create_signal()` 创建并把 getter 传给组件；**需要响应变化的展示**用 `Text(text=lambda: ...)` 或 `computed`。**不要**把普通 `lambda` 当动态属性值。
+> Demo 中**需要响应式更新的属性**用 `create_signal()` 创建并把 getter 传给组件；**需要响应变化的展示**用 `create_computed()` 派生后传 getter。**不要**把普通 `lambda` 当动态属性值——`is_reactive(普通 lambda)` 为 False，会按静态值存储（渲染出函数 repr）。
 
 ---
 
