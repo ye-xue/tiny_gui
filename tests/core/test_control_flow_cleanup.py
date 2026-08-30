@@ -149,3 +149,60 @@ def test_reactive_subscription_cleanup():
     old_value = text_comp.text
     set_text("新的文本")
     assert text_comp.text == old_value, "清理后组件不应再响应 Signal"
+
+
+# ============================================================
+# ForEach 重复 key 边界测试
+# （回归：重复 key 曾导致旧子组件双重卸载、后续更新产生永不卸载的孤儿）
+# ============================================================
+
+
+def test_foreach_duplicate_key_unmounts_exactly_once():
+    """重复 key：不同 item 同 key 时旧子组件只卸载一次；全部移除后无孤儿泄漏"""
+    items, set_items = create_signal([{"id": 1, "name": "A"}])
+
+    created = []
+
+    def render_item(item):
+        c = _TestComponent(name=item["name"])
+        created.append(c)
+        return c
+
+    f = ForEach(each=items, key=lambda item: item["id"], builder=render_item)
+    f.mount()
+    old = created[0]
+
+    # 两个不同 item 使用相同 key=1：不得对 old 双重卸载
+    set_items([{"id": 1, "name": "A1"}, {"id": 1, "name": "A2"}])
+    assert old.cleanup_count == 1, "旧子组件应恰好卸载一次"
+
+    # 全部移除：所有子组件（含重复 key 产生的）都必须被卸载
+    set_items([])
+    assert len(created) == 3
+    for c in created:
+        assert c.cleanup_count == 1, f"{c.name} 应恰好清理一次（无孤儿泄漏）"
+    assert len(f.children) == 0, "应无残留子组件"
+
+
+def test_foreach_same_item_twice_creates_two_children():
+    """同一 item 出现两次应渲染两个独立实例；移除一个时恰好卸载一个"""
+    item = {"id": 1, "name": "A"}
+    items, set_items = create_signal([item, item])
+
+    created = []
+
+    def render_item(x):
+        c = _TestComponent(name=x["name"])
+        created.append(c)
+        return c
+
+    f = ForEach(each=items, key=lambda x: x["id"], builder=render_item)
+    f.mount()
+    assert len(created) == 2, "同一 item 出现两次应创建两个独立实例"
+    assert created[0] is not created[1], "不应复用同一实例渲染两个槽位"
+    assert len(f.children) == 2
+
+    set_items([item])
+    counts = sorted(c.cleanup_count for c in created)
+    assert counts == [0, 1], "应恰好卸载其中一个实例"
+    assert len(f.children) == 1

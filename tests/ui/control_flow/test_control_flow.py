@@ -1,5 +1,7 @@
 """测试控制流组件支持普通值和响应式值"""
 
+import logging
+
 import pytest
 
 from tiny_gui import create_computed, create_signal
@@ -622,6 +624,106 @@ def test_match_builder_returning_none_means_no_match():
     assert len(m._current_children) == 0, "builder 返回 None 时应无子组件"
 
 
+# ============================================================
+# Match 分支重建语义测试
+# （回归：builder 双重执行、builder 内读信号导致无谓重建）
+# ============================================================
+
+
+def test_match_builder_called_once_on_mount():
+    """回归：create_effect 构造时已立即执行，不应再手动调用导致 builder 双重执行"""
+    calls = []
+
+    def build():
+        calls.append(1)
+        return Text(text="A")
+
+    m = Match(cases=[(True, build)])
+    m.mount()
+    assert len(m._current_children) == 1
+    assert len(calls) == 1, "builder 挂载时应只调用一次"
+
+
+def test_match_no_rebuild_on_builder_signal_read():
+    """回归：builder 内读取的信号不应触发分支重建（builder 在 untrack 中执行）
+
+    构造结果视为该分支的静态快照：count 变化不重建、text 不自动更新；
+    分支内容响应式更新应把 getter 传给子组件属性。
+    """
+    flag, set_flag = create_signal(True)
+    count, set_count = create_signal(0)
+
+    m = Match(cases=[(flag, lambda: Text(text=str(count())))])
+    m.mount()
+    child = m._current_children[0]
+    assert child.text == "0"
+
+    set_count(1)
+    assert m._current_children[0] is child, "builder 内读取的信号变化不应重建子组件"
+
+    set_flag(False)
+    assert len(m._current_children) == 0, "条件变化仍应正常销毁分支"
+
+    set_flag(True)
+    new_child = m._current_children[0]
+    assert new_child is not child, "分支切换回来应重建"
+    assert new_child.text == "1", "重建时重新执行 builder，反映当前值"
+
+
+def test_match_branch_unchanged_preserves_child_between_truthy_values():
+    """同一分支内条件值变化（两个 truthy 值之间切换）不应重建子组件"""
+    flag, set_flag = create_signal(1)
+
+    m = Match(cases=[(flag, lambda: Text(text="分支"))])
+    m.mount()
+    child = m._current_children[0]
+
+    set_flag(2)
+    assert m._current_children[0] is child, "命中分支未变时应保留同一实例"
+
+
+def test_match_rebuild_on_branch_switch_and_back():
+    """分支切换应重建子组件；切回原分支（命中分支索引变化）也应重建"""
+    status, set_status = create_signal("A")
+    is_a = create_computed(lambda: status() == "A")
+    is_b = create_computed(lambda: status() == "B")
+
+    m = Match(
+        cases=[
+            (is_a, lambda: Text(text="A分支")),
+            (is_b, lambda: Text(text="B分支")),
+        ]
+    )
+    m.mount()
+    first = m._current_children[0]
+    assert first.text == "A分支"
+
+    set_status("B")
+    second = m._current_children[0]
+    assert second is not first, "分支切换应重建子组件"
+    assert second.text == "B分支"
+
+    set_status("A")
+    third = m._current_children[0]
+    assert third is not second, "切回原分支应重建（命中分支索引变化）"
+    assert third.text == "A分支"
+
+
+def test_match_callable_condition_warns(caplog):
+    """cases 的 condition 误传普通 callable（如 setter）时应记录 warning"""
+    def not_a_getter():
+        return True
+
+    with caplog.at_level(logging.WARNING, logger="tiny_gui"):
+        m = Match(cases=[(not_a_getter, lambda: Text(text="x"))])
+        m.mount()
+
+    assert any("Match" in r.message and "callable" in r.message for r in caplog.records), (
+        "误传普通 callable 应产生告警"
+    )
+    assert len(m._current_children) == 1, "静态真值路径仍应正常工作"
+
+
 def test_match_reactive_builder_returning_none_means_no_match():
     """Match 响应式模式下 builder 返回 None 视为'无匹配'，不报错"""
     status, set_status = create_signal("A")
@@ -629,3 +731,100 @@ def test_match_reactive_builder_returning_none_means_no_match():
     m = Match(cases=[(is_a, lambda: None)])
     m.mount()
     assert len(m._current_children) == 0, "builder 返回 None 时应无子组件"
+
+
+# ============================================================
+# ForEach 判定边界测试（重复 key、不可哈希 key、同对象短路、缓存）
+# ============================================================
+
+
+def test_foreach_duplicate_key_warns_and_renders_all():
+    """重复 key 应记录 warning，且两项都按新增处理、全部渲染"""
+    f = ForEach(
+        each=[{"id": 1, "name": "A"}, {"id": 1, "name": "B"}],
+        key=lambda item: item["id"],
+        builder=lambda item: Text(text=item["name"]),
+    )
+    f.mount()
+    assert len(f.children) == 2, "重复 key 的两项都应渲染"
+
+
+def test_foreach_each_same_object_short_circuits(monkeypatch):
+    """each 重复赋值同一列表对象不应触发重建（绑定 effect 因其他依赖重跑时零开销）"""
+    items = ["A", "B"]
+    f = ForEach(each=items, builder=lambda item: Text(text=item))
+    f.mount()
+
+    rebuild_calls = []
+    monkeypatch.setattr(f, "_rebuild_children", lambda lst: rebuild_calls.append(list(lst)))
+
+    f.each = items
+    assert rebuild_calls == [], "同一列表对象重复赋值不应触发重建"
+
+    f.each = ["A", "B", "C"]
+    assert len(rebuild_calls) == 1, "新列表对象应触发重建"
+
+
+def test_foreach_unhashable_key_clear_error():
+    """key 函数返回不可哈希值时应抛出带指引的 TypeError，而非字典访问的晦涩报错"""
+    f = ForEach(
+        each=[{"id": {"bad": 1}}],
+        key=lambda item: item["id"],
+        builder=lambda item: Text(text="x"),
+    )
+    with pytest.raises(TypeError, match="不可哈希"):
+        f.mount()
+
+
+def test_foreach_accepts_index_cached(monkeypatch):
+    """builder 是否接收 index 的检测结果应缓存，builder 变化时才重新检测"""
+    import tiny_gui.ui.control_flow.for_each as fe_mod
+
+    calls = []
+    real_signature = fe_mod.inspect.signature
+
+    def spy(fn):
+        calls.append(1)
+        return real_signature(fn)
+
+    monkeypatch.setattr(fe_mod.inspect, "signature", spy)
+    items, set_items = create_signal(["A", "B"])
+    f = ForEach(each=items, builder=lambda item, index: Text(text=item))
+    f.mount()
+    count_after_mount = len(calls)
+    assert count_after_mount > 0
+
+    set_items(["A", "B", "C"])
+    assert len(calls) == count_after_mount, "rebuild 不应重复检测 builder 签名"
+
+    f.builder = lambda item: Text(text=item)
+    set_items(["A"])
+    assert len(calls) == count_after_mount + 1, "builder 变化后缓存应失效并重算一次"
+
+
+def test_foreach_each_callable_warns(caplog):
+    """each 误传普通 callable（如 setter）时应记录 warning"""
+    def fake_setter(value):
+        pass
+
+    with caplog.at_level(logging.WARNING, logger="tiny_gui"):
+        ForEach(each=fake_setter, builder=lambda item: Text(text="x"))
+
+    assert any("ForEach" in r.message and "callable" in r.message for r in caplog.records), (
+        "误传普通 callable 应产生告警"
+    )
+
+
+def test_show_when_callable_warns(caplog):
+    """when 误传普通 callable（如 setter）时应记录 warning"""
+    def fake_setter(value):
+        pass
+
+    with caplog.at_level(logging.WARNING, logger="tiny_gui"):
+        s = Show(when=fake_setter, builder=lambda: Text(text="x"))
+        s.mount()
+
+    assert any("Show" in r.message and "callable" in r.message for r in caplog.records), (
+        "误传普通 callable 应产生告警"
+    )
+    assert len(s._current_children) == 1, "callable 为 truthy，静态路径仍正常"

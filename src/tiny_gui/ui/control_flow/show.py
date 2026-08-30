@@ -5,6 +5,7 @@ Show 条件渲染组件
 
 from typing import Callable, List, Optional
 
+from ...core.logger import logger
 from ..core import Component
 
 
@@ -61,6 +62,16 @@ class Show(Component):
 
     @when.setter
     def when(self, value):
+        # 原始 setter 只接收纯值（响应式 getter 由包装 setter → bind 解包后到达）。
+        # 此处出现 callable 只能是误传（如把 setter 当 getter 传入）：truthy 恒真、
+        # 永不更新，明确告警。
+        if callable(value):
+            logger.warning(
+                "Show: when 传入了普通 callable（%s），将恒为真值且不随信号更新。"
+                "响应式条件请传 create_signal/create_computed 的 getter"
+                "（注意不要误传 setter）",
+                getattr(value, "__name__", None) or repr(value),
+            )
         if self._when == value:
             return
         self._when = value

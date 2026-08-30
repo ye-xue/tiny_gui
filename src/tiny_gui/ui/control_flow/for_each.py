@@ -4,24 +4,53 @@ ForEach 列表渲染组件
 """
 
 import inspect
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Callable, Dict, List, Optional
 
+from ...core.logger import logger
 from ..core import BoxConstraints, Component
 
 
-class ForEach(Component):
+class _DuplicateKey:
+    """重复 key 的命名空间包装：与任何用户 key 不可能相等/同哈希
+
+    同一轮 rebuild 中出现重复 key 时，第 2 次及之后的项改用此包装键，
+    使每个项拥有独立的 map 槽位——避免旧子组件被双重卸载、
+    以及后续更新时产生永不卸载的孤儿子组件（内存泄漏）。
     """
-    列表渲染组件 - 类似 Vue 的 v-for
+
+    __slots__ = ("original", "index")
+
+    def __init__(self, original, index: int):
+        self.original = original
+        self.index = index
+
+    def __hash__(self):
+        return hash(("__tiny_gui_foreach_duplicate__", self.original, self.index))
+
+    def __eq__(self, other):
+        return (
+            isinstance(other, _DuplicateKey)
+            and self.original == other.original
+            and self.index == other.index
+        )
+
+
+class ForEach(Component):
+    """列表渲染组件 - 类似 Vue 的 v-for
 
     根据列表数据动态渲染子组件。
     支持 key 函数用于复用已存在的子组件（类似 Vue 的 :key）。
 
-    复用策略（Vue 风格）：
+    复用策略（SolidJS For 语义）：
     - key 相同、item 引用未变且 index 未变（同一对象、位置不变）→ 复用子组件，保留状态
     - key 相同但 item 是新对象（数据已更新）→ 重新调用 builder 替换子组件
+      （注意：该行内部状态不保留。若需保留行内状态，请保持 item 引用稳定，
+      把会变化的字段做成 Signal getter 传给子组件属性实现细粒度更新）
     - builder 接收 index 时，列表移动导致 index 变化 → 重建该项，保证序号渲染正确
     - key 新增 → 创建子组件
     - key 移除 → 卸载子组件
+    - 重复 key → 第 2 次及之后的项按新增处理并记录 warning（每项独立槽位，
+      不复用、不误卸载，移除时正常清理）
 
     因此 builder 函数可直接读取 item 字段渲染（无需手动 create_computed），
     只要修改 item 时返回新对象即可触发该项重渲染（不可变更新模式）。
@@ -34,7 +63,10 @@ class ForEach(Component):
 
     each 是 property，传入响应式数据源时基类自动绑定。
 
-    空列表占位：使用 Show 组件控制（如 Show(when=lambda: len(todos()) == 0, ...)），
+    空列表占位：使用 Show 组件控制，条件须用 create_computed 派生
+    （普通 lambda 不是响应式值，传给 when 会按静态真值处理、永不更新）：
+        is_empty = create_computed(lambda: len(todos()) == 0)
+        Show(when=is_empty, builder=lambda: Text("暂无数据"))
     ForEach 自身只负责列表渲染。
 
     使用示例：
@@ -53,6 +85,10 @@ class ForEach(Component):
         )
     """
 
+    # 类级类型声明（property 定义先于 __init__ 赋值，mypy 需显式注解）
+    _each: List[Any]
+    _accepts_index_cache: Optional[bool]
+
     @property
     def each(self):
         return self._each
@@ -60,6 +96,16 @@ class ForEach(Component):
     @each.setter
     def each(self, value):
         items = value if value is not None else []
+        if callable(items):
+            logger.warning(
+                "ForEach: each 传入了普通 callable（%s），无响应式标记，将按静态值处理且"
+                "永不更新。响应式列表请传 create_signal/create_computed 的 getter"
+                "（注意不要误传 setter）",
+                getattr(items, "__name__", None) or repr(items),
+            )
+        # 同一列表对象重复赋值（如绑定 effect 因其他依赖重跑触发）无需重建
+        if items is self._each:
+            return
         self._each = items
         if self._is_mounted:
             self._rebuild_children(items)
@@ -71,6 +117,7 @@ class ForEach(Component):
     @builder.setter
     def builder(self, value):
         self._builder = value
+        self._accepts_index_cache = None
         if self._is_mounted:
             # 渲染函数已变化：销毁全部子组件后重建（复用逻辑会误判为"引用未变"）
             self._destroy_all_children()
@@ -96,6 +143,7 @@ class ForEach(Component):
         self._each = []
         self._builder = builder
         self._key_fn = key
+        self._accepts_index_cache = None
         self._item_map: Dict[Any, Component] = {}
         self._item_source_map: Dict[Any, Any] = {}
         self._item_index_map: Dict[Any, int] = {}
@@ -107,13 +155,32 @@ class ForEach(Component):
             self.each = each
 
     def _builder_accepts_index(self) -> bool:
-        """检测 builder 是否接收第二个参数 index"""
-        if not self._builder:
-            return False
+        """检测 builder 是否接收第二个参数 index（结果缓存，builder 变化时失效）"""
+        cached = self._accepts_index_cache
+        if cached is None:
+            if not self._builder:
+                cached = False
+            else:
+                try:
+                    cached = len(inspect.signature(self._builder).parameters) >= 2
+                except (TypeError, ValueError):
+                    cached = False
+            self._accepts_index_cache = cached
+        return cached
+
+    def _make_key(self, item) -> Any:
+        """生成 item 的复用键；key 函数返回不可哈希值时给出明确错误"""
+        if self._key_fn is None:
+            return id(item)
+        key = self._key_fn(item)
         try:
-            return len(inspect.signature(self._builder).parameters) >= 2
-        except (TypeError, ValueError):
-            return False
+            hash(key)
+        except TypeError:
+            raise TypeError(
+                f"ForEach 的 key 函数返回了不可哈希的值（{type(key).__name__}），"
+                f"无法用作复用键。请让 key 返回 str/int 等可哈希值（如 item['id']）"
+            ) from None
+        return key
 
     def _rebuild_children(self, items):
         """根据列表数据重建子组件，使用 key + 引用相等性 + index 决定复用或重渲染
@@ -123,6 +190,8 @@ class ForEach(Component):
         - builder 使用 index 且 index 变化（列表移动）→ 重建该项，保证序号正确
         - key 新增 → 创建子组件
         - key 移除 → 卸载子组件
+        - 同一轮出现重复 key → 第 2 次起改用 _DuplicateKey 命名空间键：
+          每项独立槽位，不复用、不误卸载旧子组件，移除时正常清理（记录 warning）
         """
         accepts_index = self._builder_accepts_index()
 
@@ -132,17 +201,32 @@ class ForEach(Component):
         new_children = []
 
         for index, item in enumerate(items):
-            item_key = self._key_fn(item) if self._key_fn is not None else id(item)
-            existing_child = self._item_map.get(item_key)
-            existing_source = self._item_source_map.get(item_key)
-            existing_index = self._item_index_map.get(item_key)
+            item_key = self._make_key(item)
+
+            # 重复 key 检测：本轮已消费同 key → 分配命名空间键，避免
+            # 误复用本轮已消费的项、避免对旧子组件双重卸载
+            if item_key in new_item_map:
+                logger.warning(
+                    "ForEach: 检测到重复 key（%r，index=%d），该项将按新增处理。"
+                    "请检查 key 函数是否对每个 item 返回唯一值",
+                    item_key,
+                    index,
+                )
+                item_key = _DuplicateKey(item_key, index)
+                existing_child = None
+                existing_source = None
+                existing_index = None
+            else:
+                existing_child = self._item_map.get(item_key)
+                existing_source = self._item_source_map.get(item_key)
+                existing_index = self._item_index_map.get(item_key)
 
             if (
                 existing_child is not None
                 and existing_source is item
                 and (not accepts_index or existing_index == index)
             ):
-                # 引用与位置均未变：复用子组件，保留状态（类似 Vue 复用同一 VNODE）
+                # 引用与位置均未变：复用子组件，保留状态（复用同一 VNODE）
                 child = existing_child
             else:
                 # 新增或数据更新：卸载旧子组件并重新渲染
