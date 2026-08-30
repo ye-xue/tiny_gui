@@ -5,7 +5,7 @@ Radio 单选按钮组件完整功能演示
 展示 RadioGroup 互斥选择、禁用、自定义颜色等效果
 """
 
-from tiny_gui.ui import Column, ListView, Radio, RadioGroup, SizedBox, Text, Window
+from tiny_gui.ui import Column, ComponentSize, ListView, Radio, RadioGroup, SizedBox, Text, Window
 
 
 def create_demo_window():
@@ -102,6 +102,33 @@ def create_demo_window():
                             Radio(label="子组件覆盖 font_size", value="ov", font_size=12),
                             SizedBox(height=5),
                             Radio(label="子组件覆盖 dot_size", value="ov2", dot_size=28),
+                        ],
+                    ),
+                    SizedBox(height=15),
+                    Text(text="size 三档（Radio 自身 size）：", font_size=13, bold=True),
+                    SizedBox(height=5),
+                    Column(
+                        children=[
+                            Radio(label="Small (size=small)", value="sz_s", size="small"),
+                            SizedBox(height=5),
+                            Radio(label="Default（默认档）", value="sz_d"),
+                            SizedBox(height=5),
+                            Radio(label="Large (size=large)", value="sz_l", size=ComponentSize.LARGE),
+                        ],
+                    ),
+                    SizedBox(height=15),
+                    Text(text="RadioGroup 组级 size 级联（子组件可覆盖）：", font_size=13, bold=True),
+                    SizedBox(height=5),
+                    RadioGroup(
+                        value="gs1",
+                        size="large",
+                        children=[
+                            Radio(label="组级 size=large 继承", value="gs1"),
+                            SizedBox(height=5),
+                            # 子组件 size 优先于组级（§17 档位链：自身 > 组）
+                            Radio(label="子组件覆盖为 small", value="gs2", size="small"),
+                            SizedBox(height=5),
+                            Radio(label="组级 large + dot_size 覆盖", value="gs3", dot_size=24),
                         ],
                     ),
                 ],

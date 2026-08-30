@@ -5,7 +5,7 @@ Pagination 分页器组件完整功能演示
 展示页码导航、上一页/下一页、每页条数等效果
 """
 
-from tiny_gui.ui import Column, ListView, Pagination, SizedBox, Text, Window
+from tiny_gui.ui import Column, ComponentSize, ListView, Pagination, SizedBox, Text, Window
 
 
 def create_demo_window():
@@ -39,23 +39,31 @@ def create_demo_window():
             SizedBox(height=15),
             Pagination(total=150, page_size=10, show_total=False),
             SizedBox(height=30),
-            Text(text="5  不同尺寸", font_size=18, bold=True),
+            Text(text="5  不同尺寸（size 参数）", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="使用 btn_size 和 font_size 参数调整尺寸", type="info", font_size=12),
+            Text(
+                text="size 三档尺寸由主题 token 驱动（pagination_item_size/font_size）；具体值优先于 size",
+                type="info",
+                font_size=12,
+            ),
             SizedBox(height=15),
             Column(
                 children=[
-                    Text(text="小尺寸 (Small)"),
+                    Text(text="Small (size=small)"),
                     SizedBox(height=8),
-                    Pagination(total=100, page_size=10, btn_size=24, font_size=12),
+                    Pagination(total=100, page_size=10, size="small"),
                     SizedBox(height=15),
-                    Text(text="默认尺寸 (Default)"),
+                    Text(text="Default（默认档）"),
                     SizedBox(height=8),
                     Pagination(total=100, page_size=10),
                     SizedBox(height=15),
-                    Text(text="大尺寸 (Large)"),
+                    Text(text="Large (size=large)"),
                     SizedBox(height=8),
-                    Pagination(total=100, page_size=10, btn_size=36, font_size=16),
+                    Pagination(total=100, page_size=10, size=ComponentSize.LARGE),
+                    SizedBox(height=15),
+                    Text(text="Large + btn_size=36（具体值覆盖）"),
+                    SizedBox(height=8),
+                    Pagination(total=100, page_size=10, size="large", btn_size=36),
                 ],
                 spacing=5,
             ),

@@ -4,7 +4,7 @@ Rate 评分组件
 """
 
 import builtins
-from typing import Callable, Optional, Tuple
+from typing import Callable, Dict, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
@@ -12,6 +12,7 @@ from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from ..core import BoxConstraints, Component
+from ..enums import ComponentSize
 
 
 class Rate(Component):
@@ -30,10 +31,47 @@ class Rate(Component):
         Rate(value=3.5, allow_half=True, max=10)
     """
 
-    DEFAULT_STAR_SIZE = 22
-    DEFAULT_GAP = 6
-
+    # 私有字段类型声明：property 在 __init__ 之前引用这些字段，需类级注解供 mypy 推断
     _value: float
+    _size: ComponentSize
+    _star_size: Optional[int]
+    _gap: Optional[int]
+
+    @property
+    def _SIZE_CONFIG(self) -> Dict[ComponentSize, Dict[str, int]]:
+        """size 三档 → 主题 token 映射（每次访问动态构建，遵循 §6 禁止导入时冻结）。"""
+        t = theme_manager.current_theme
+        return {
+            ComponentSize.SMALL: {"star_size": t.rate_star_size_small, "gap": t.rate_gap_small},
+            ComponentSize.DEFAULT: {"star_size": t.rate_star_size, "gap": t.rate_gap},
+            ComponentSize.LARGE: {"star_size": t.rate_star_size_large, "gap": t.rate_gap_large},
+        }
+
+    @property
+    def size(self) -> ComponentSize:
+        return self._size
+
+    @size.setter
+    def size(self, value: Union[ComponentSize, str]):
+        converted = self.convert_enum(value, ComponentSize)
+        if self._size == converted:
+            return
+        self._size = converted
+        self.request_layout()
+
+    @property
+    def effective_star_size(self) -> int:
+        """星星尺寸（用户值优先于 size 档位默认值）。"""
+        if self._star_size is not None:
+            return int(self._star_size)
+        return self._SIZE_CONFIG[self._size]["star_size"]
+
+    @property
+    def effective_gap(self) -> int:
+        """星星间距（用户值优先于 size 档位默认值）。"""
+        if self._gap is not None:
+            return int(self._gap)
+        return self._SIZE_CONFIG[self._size]["gap"]
 
     @property
     def value(self) -> float:
@@ -82,8 +120,9 @@ class Rate(Component):
         void_color: Optional[Color] = None,
         icon: str = "★",
         on_change: Optional[Callable[[float], None]] = None,
-        star_size: int = DEFAULT_STAR_SIZE,
-        gap: int = DEFAULT_GAP,
+        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
+        star_size: Optional[int] = None,
+        gap: Optional[int] = None,
         **kwargs,
     ):
         """
@@ -97,11 +136,14 @@ class Rate(Component):
             void_color: 未选中星星颜色（None 时使用主题 fill）
             icon: 星星图标字符
             on_change: 评分变化回调，参数为当前评分值
-            star_size: 星星尺寸
-            gap: 星星间距
+            size: 组件尺寸（ComponentSize 或字符串 small/default/large），决定星星尺寸/间距的默认值
+            star_size: 星星尺寸（None 使用 size 档位默认值）
+            gap: 星星间距（None 使用 size 档位默认值）
         """
         self._hovered_value: float = -1
         self._on_change = on_change
+        # size setter 有相等性守卫（守卫会先读字段），需前置初始化
+        self._size = ComponentSize.DEFAULT
 
         super().__init__(**kwargs)
 
@@ -115,6 +157,7 @@ class Rate(Component):
         self.readonly = readonly
         self.value = value
         self.color = color
+        self.size = self.convert_enum(size, ComponentSize)
         self.star_size = star_size
         self.gap = gap
         self.void_color = void_color
@@ -202,7 +245,7 @@ class Rate(Component):
         self.request_repaint()
 
     def _value_from_x(self, local_x: float) -> float:
-        step_w = (self._star_size or self.DEFAULT_STAR_SIZE) + (self._gap or self.DEFAULT_GAP)
+        step_w = self.effective_star_size + self.effective_gap
         for i in range(self._max):
             star_x = i * step_w
             if local_x < star_x + step_w:
@@ -255,9 +298,9 @@ class Rate(Component):
             self.request_repaint()
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        step_w = (self._star_size or self.DEFAULT_STAR_SIZE) + (self._gap or self.DEFAULT_GAP)
-        w = self._max * step_w - (self._gap or self.DEFAULT_GAP)
-        return (w, float(self._star_size or self.DEFAULT_STAR_SIZE))
+        step_w = self.effective_star_size + self.effective_gap
+        w = self._max * step_w - self.effective_gap
+        return (w, float(self.effective_star_size))
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         pref_w, pref_h = self.get_preferred_size()
@@ -269,8 +312,8 @@ class Rate(Component):
         active_val = (
             self._value if self._readonly else (self._hovered_value if self._hovered_value >= 0 else self._value)
         )
-        step_w = (self._star_size or self.DEFAULT_STAR_SIZE) + (self._gap or self.DEFAULT_GAP)
-        star_size = self._star_size or self.DEFAULT_STAR_SIZE
+        step_w = self.effective_star_size + self.effective_gap
+        star_size = self.effective_star_size
 
         # ✅ effective_color / effective_void_color 已是 Color 实例
         if self.enabled:

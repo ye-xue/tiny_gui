@@ -226,15 +226,15 @@ class Tooltip(Component):
     def effective_padding_h(self) -> int:
         """最终生效的水平内边距（用户值优先于主题 tooltip_padding_h）。"""
         if self._tooltip_padding_h is not None:
-            return self._tooltip_padding_h
-        return theme_manager.current_theme.tooltip_padding_h
+            return int(self._tooltip_padding_h)
+        return int(theme_manager.current_theme.tooltip_padding_h)
 
     @property
     def effective_padding_v(self) -> int:
         """最终生效的垂直内边距（用户值优先于主题 tooltip_padding_v）。"""
         if self._tooltip_padding_v is not None:
-            return self._tooltip_padding_v
-        return theme_manager.current_theme.tooltip_padding_v
+            return int(self._tooltip_padding_v)
+        return int(theme_manager.current_theme.tooltip_padding_v)
 
     def show(self, x: Optional[float] = None, y: Optional[float] = None):
         """手动显示 Tooltip（重复调用时更新位置，不重复注册）

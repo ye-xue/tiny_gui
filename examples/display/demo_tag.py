@@ -5,7 +5,7 @@ Tag 标签组件完整功能演示
 展示多种类型、尺寸、可关闭、自定义颜色等效果
 """
 
-from tiny_gui.ui import Column, ListView, Row, SizedBox, Tag, Text, Window
+from tiny_gui.ui import Column, ComponentSize, ListView, Row, SizedBox, Tag, Text, Window
 from tiny_gui.ui.enums import ComponentType
 
 
@@ -36,17 +36,24 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-            Text(text="2  不同尺寸", font_size=18, bold=True),
+            Text(text="2  不同尺寸（size 参数）", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="使用 font_size 参数调整文字大小", type="info", font_size=12),
+            Text(
+                text="size 三档尺寸由主题 token 驱动（tag_height/font_size/padding_x）；具体值优先于 size",
+                type="info",
+                font_size=12,
+            ),
             SizedBox(height=15),
             Row(
                 children=[
-                    Tag(text="Small", type=ComponentType.PRIMARY, font_size=12),
+                    Tag(text="Small", type=ComponentType.PRIMARY, size="small"),
                     SizedBox(width=10),
                     Tag(text="Default", type=ComponentType.PRIMARY),
                     SizedBox(width=10),
-                    Tag(text="Large", type=ComponentType.PRIMARY, font_size=16),
+                    Tag(text="Large", type=ComponentType.PRIMARY, size=ComponentSize.LARGE),
+                    SizedBox(width=10),
+                    # 具体值优先于 size 档位（§17）：档位 large 的字号 + 覆盖高度
+                    Tag(text="Large + height=32", type=ComponentType.PRIMARY, size="large", height=32),
                 ]
             ),
             SizedBox(height=30),

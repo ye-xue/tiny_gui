@@ -8,8 +8,7 @@ Button 组件完整功能演示
 
 # 添加src目录到路径
 
-from tiny_gui.theme import theme_manager
-from tiny_gui.ui import Button, Column, ListView, Row, SizedBox, Text, Window
+from tiny_gui.ui import Button, Column, ComponentSize, ListView, Row, SizedBox, Text, Window
 
 
 def create_demo_window():
@@ -45,164 +44,52 @@ def create_demo_window():
                 spacing=10,
             ),
             SizedBox(height=30),
-            # ========== 第二部分：按钮尺寸 ==========
-            Text(text="2️⃣  按钮尺寸（SizedBox + 内部参数）", font_size=18, bold=True),
+            # ========== 第二部分：按钮尺寸（size 参数） ==========
+            Text(text="2️⃣  按钮尺寸（size 参数）", font_size=18, bold=True),
             SizedBox(height=10),
             Text(
-                text="外部尺寸用 SizedBox 控制，内部用 font_size / padding_x / border_radius 控制",
+                text="size 三档尺寸由主题 token 驱动（height/font_size/padding_x）；具体值优先于 size",
                 type="info",
                 font_size=12,
             ),
             SizedBox(height=15),
-            Text(text="三种标准尺寸（基于设计令牌）：", font_size=14, bold=True),
+            Text(text="三种标准尺寸：", font_size=14, bold=True),
             SizedBox(height=5),
-            Text(text="Small: height=24, font_size=12, padding_x=8, border_radius=4", type="info", font_size=12),
-            Text(text="Default: height=32, font_size=14, padding_x=12, border_radius=4", type="info", font_size=12),
-            Text(text="Large: height=40, font_size=18, padding_x=16, border_radius=4", type="info", font_size=12),
+            Text(text="Small: height=24, font_size=12, padding_x=8", type="info", font_size=12),
+            Text(text="Default: height=32, font_size=14, padding_x=12", type="info", font_size=12),
+            Text(text="Large: height=40, font_size=16, padding_x=16", type="info", font_size=12),
             SizedBox(height=15),
             Row(
+                spacing=10,
                 children=[
-                    SizedBox(
-                        height=theme_manager.current_theme.height_small,
-                        child=Button(
-                            text="Small",
-                            type="primary",
-                            font_size=theme_manager.current_theme.font_size_sm,
-                            padding_x=8,
-                        ),
-                    ),
-                    SizedBox(width=10),
-                    SizedBox(
-                        height=theme_manager.current_theme.height_default,
-                        child=Button(text="Default", type="primary"),
-                    ),
-                    SizedBox(width=10),
-                    SizedBox(
-                        height=theme_manager.current_theme.height_large,
-                        child=Button(
-                            text="Large",
-                            type="primary",
-                            font_size=theme_manager.current_theme.font_size_lg,
-                            padding_x=16,
-                        ),
-                    ),
-                ]
+                    Button(text="Small", type="primary", size="small"),
+                    Button(text="Default", type="primary"),
+                    Button(text="Large", type="primary", size=ComponentSize.LARGE),
+                    # 具体值优先于 size 档位（§17）：档位 large 的字号/内边距 + 覆盖高度 48
+                    Button(text="Large + height=48", type="primary", size="large", height=48),
+                ],
             ),
             SizedBox(height=10),
-            Text(text="不同尺寸的对比：", font_size=14, bold=True),
+            Text(text="不同尺寸与类型的对比：", font_size=14, bold=True),
             SizedBox(height=5),
             Row(
+                spacing=5,
                 children=[
-                    SizedBox(
-                        height=theme_manager.current_theme.height_small,
-                        child=Button(
-                            text="S",
-                            type="default",
-                            font_size=theme_manager.current_theme.font_size_sm,
-                            padding_x=8,
-                        ),
-                    ),
-                    SizedBox(width=5),
-                    SizedBox(
-                        height=theme_manager.current_theme.height_small,
-                        child=Button(
-                            text="S",
-                            type="primary",
-                            font_size=theme_manager.current_theme.font_size_sm,
-                            padding_x=8,
-                        ),
-                    ),
-                    SizedBox(width=5),
-                    SizedBox(
-                        height=theme_manager.current_theme.height_small,
-                        child=Button(
-                            text="S",
-                            type="success",
-                            font_size=theme_manager.current_theme.font_size_sm,
-                            padding_x=8,
-                        ),
-                    ),
-                    SizedBox(width=5),
-                    SizedBox(
-                        height=theme_manager.current_theme.height_small,
-                        child=Button(
-                            text="S",
-                            type="danger",
-                            font_size=theme_manager.current_theme.font_size_sm,
-                            padding_x=8,
-                        ),
-                    ),
-                    SizedBox(width=15),
-                    SizedBox(height=theme_manager.current_theme.height_default, child=Button(text="M", type="default")),
-                    SizedBox(width=5),
-                    SizedBox(height=theme_manager.current_theme.height_default, child=Button(text="M", type="primary")),
-                    SizedBox(width=5),
-                    SizedBox(height=theme_manager.current_theme.height_default, child=Button(text="M", type="success")),
-                    SizedBox(width=5),
-                    SizedBox(height=theme_manager.current_theme.height_default, child=Button(text="M", type="danger")),
-                    SizedBox(width=15),
-                    SizedBox(
-                        height=theme_manager.current_theme.height_large,
-                        child=Button(
-                            text="L",
-                            type="default",
-                            font_size=theme_manager.current_theme.font_size_lg,
-                            padding_x=16,
-                        ),
-                    ),
-                    SizedBox(width=5),
-                    SizedBox(
-                        height=theme_manager.current_theme.height_large,
-                        child=Button(
-                            text="L",
-                            type="primary",
-                            font_size=theme_manager.current_theme.font_size_lg,
-                            padding_x=16,
-                        ),
-                    ),
-                    SizedBox(width=5),
-                    SizedBox(
-                        height=theme_manager.current_theme.height_large,
-                        child=Button(
-                            text="L",
-                            type="success",
-                            font_size=theme_manager.current_theme.font_size_lg,
-                            padding_x=16,
-                        ),
-                    ),
-                    SizedBox(width=5),
-                    SizedBox(
-                        height=theme_manager.current_theme.height_large,
-                        child=Button(
-                            text="L",
-                            type="danger",
-                            font_size=theme_manager.current_theme.font_size_lg,
-                            padding_x=16,
-                        ),
-                    ),
-                ]
-            ),
-            SizedBox(height=10),
-            Text(text="仅调整内部参数（不改变外部高度）：", font_size=14, bold=True),
-            SizedBox(height=5),
-            Row(
-                children=[
-                    Button(
-                        text="小字",
-                        type="primary",
-                        font_size=theme_manager.current_theme.font_size_sm,
-                        padding_x=8,
-                    ),
+                    Button(text="S", size="small"),
+                    Button(text="S", type="primary", size="small"),
+                    Button(text="S", type="success", size="small"),
+                    Button(text="S", type="danger", size="small"),
                     SizedBox(width=10),
-                    Button(text="默认字", type="primary"),
+                    Button(text="M"),
+                    Button(text="M", type="primary"),
+                    Button(text="M", type="success"),
+                    Button(text="M", type="danger"),
                     SizedBox(width=10),
-                    Button(
-                        text="大字",
-                        type="primary",
-                        font_size=theme_manager.current_theme.font_size_lg,
-                        padding_x=16,
-                    ),
-                ]
+                    Button(text="L", size="large"),
+                    Button(text="L", type="primary", size="large"),
+                    Button(text="L", type="success", size="large"),
+                    Button(text="L", type="danger", size="large"),
+                ],
             ),
             SizedBox(height=30),
             # ========== 第三部分：朴素按钮 ==========
@@ -296,26 +183,18 @@ def create_demo_window():
                     SizedBox(width=10),
                     Button(text="文本+圆形", type="primary", only_text=True, round=True),
                     SizedBox(width=10),
-                    SizedBox(
-                        height=theme_manager.current_theme.height_small,
-                        child=Button(
-                            text="小尺寸+朴素",
-                            type="success",
-                            plain=True,
-                            font_size=theme_manager.current_theme.font_size_sm,
-                            padding_x=8,
-                        ),
+                    Button(
+                        text="小尺寸+朴素",
+                        type="success",
+                        size="small",
+                        plain=True,
                     ),
                     SizedBox(width=10),
-                    SizedBox(
-                        height=theme_manager.current_theme.height_large,
-                        child=Button(
-                            text="大尺寸+圆形",
-                            type="danger",
-                            round=True,
-                            font_size=theme_manager.current_theme.font_size_lg,
-                            padding_x=16,
-                        ),
+                    Button(
+                        text="大尺寸+圆形",
+                        type="danger",
+                        size="large",
+                        round=True,
                     ),
                 ]
             ),

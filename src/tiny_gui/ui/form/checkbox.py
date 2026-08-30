@@ -3,7 +3,7 @@ Checkbox 复选框组件
 支持选中/未选中/半选状态，支持自定义标签
 """
 
-from typing import Callable, Optional, Tuple, Union
+from typing import Callable, Dict, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
@@ -11,7 +11,7 @@ from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from ..core import BoxConstraints, Component
-from ..enums import CheckState
+from ..enums import CheckState, ComponentSize
 
 
 class Checkbox(Component):
@@ -79,6 +79,7 @@ class Checkbox(Component):
         on_change: Optional[Callable[[bool], None]] = None,
         enabled: bool = True,
         color: Optional[Color] = None,
+        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
         box_size: Optional[int] = None,
         font_size: Optional[int] = None,
         **kwargs,
@@ -91,9 +92,13 @@ class Checkbox(Component):
             on_change: 选中状态变化回调，参数为当前是否选中
             enabled: 是否启用
             color: 主色（None 时使用主题 primary）
-            box_size: 复选框方框尺寸（None 时使用主题 checkbox_size）
-            font_size: 标签字体大小（None 时使用主题 font_size_base）
+            size: 组件尺寸（ComponentSize 或字符串 small/default/large），决定方框尺寸/字号的默认值
+            box_size: 复选框方框尺寸（None 使用 size 档位默认值）
+            font_size: 标签字体大小（None 使用 size 档位默认值）
         """
+        # size setter 有相等性守卫（守卫会先读字段），需前置初始化
+        self._size = ComponentSize.DEFAULT
+
         super().__init__(**kwargs)
 
         # 纯内部状态（无 property）
@@ -111,6 +116,7 @@ class Checkbox(Component):
         self.label = label
         self.enabled = enabled
         self.color = color
+        self.size = self.convert_enum(size, ComponentSize)
         self.box_size = box_size
         self.font_size = font_size
 
@@ -118,6 +124,28 @@ class Checkbox(Component):
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self.on(EventType.MOUSE_UP, self._handle_mouse_up)
+
+    @property
+    def size(self) -> ComponentSize:
+        return self._size
+
+    @size.setter
+    def size(self, value: Union[ComponentSize, str]):
+        converted = self.convert_enum(value, ComponentSize)
+        if self._size == converted:
+            return
+        self._size = converted
+        self.request_layout()
+
+    @property
+    def _SIZE_CONFIG(self) -> Dict[ComponentSize, Dict[str, int]]:
+        """size 三档 → 主题 token 映射（每次访问动态构建，遵循 §6 禁止导入时冻结）。"""
+        t = theme_manager.current_theme
+        return {
+            ComponentSize.SMALL: {"box_size": t.checkbox_size_small, "font_size": t.font_size_sm},
+            ComponentSize.DEFAULT: {"box_size": t.checkbox_size, "font_size": t.font_size_base},
+            ComponentSize.LARGE: {"box_size": t.checkbox_size_large, "font_size": t.font_size_lg},
+        }
 
     @property
     def font_size(self) -> Optional[int]:
@@ -130,10 +158,10 @@ class Checkbox(Component):
 
     @property
     def effective_font_size(self) -> int:
-        """最终生效的字体大小（用户值优先于主题 font_size_base）。"""
+        """最终生效的字体大小（用户值优先于 size 档位默认值）。"""
         if self._font_size is not None:
-            return self._font_size
-        return theme_manager.current_theme.font_size_base
+            return int(self._font_size)
+        return self._SIZE_CONFIG[self._size]["font_size"]
 
     @property
     def color(self) -> Optional[Color]:
@@ -147,6 +175,7 @@ class Checkbox(Component):
         self.request_repaint()
 
     _color: Optional[Color]
+    _size: ComponentSize
 
     @property
     def effective_color(self) -> Color:
@@ -166,10 +195,10 @@ class Checkbox(Component):
 
     @property
     def effective_box_size(self) -> int:
-        """最终生效的方框尺寸（用户值优先于主题 checkbox_size）。"""
+        """最终生效的方框尺寸（用户值优先于 size 档位默认值）。"""
         if self._box_size is not None:
-            return self._box_size
-        return theme_manager.current_theme.checkbox_size
+            return int(self._box_size)
+        return self._SIZE_CONFIG[self._size]["box_size"]
 
     def _handle_mouse_enter(self, event):
         if self.enabled:

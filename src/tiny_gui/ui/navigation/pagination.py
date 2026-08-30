@@ -4,7 +4,7 @@ Pagination 分页器组件
 """
 
 import math
-from typing import Callable, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
@@ -14,6 +14,7 @@ from ...platform.window import CursorType
 from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ..display.icons import Left, Right
+from ..enums import ComponentSize
 
 
 class Pagination(Component):
@@ -32,8 +33,43 @@ class Pagination(Component):
 
     """
 
-    DEFAULT_BTN_SIZE = 28
     DEFAULT_GAP = 4
+
+    # 私有字段类型声明：property 在 __init__ 之前引用这些字段，需类级注解供 mypy 推断
+    _size: ComponentSize
+    _btn_size: Optional[int]
+
+    @property
+    def _SIZE_CONFIG(self) -> Dict[ComponentSize, Dict[str, int]]:
+        """size 三档 → 主题 token 映射（每次访问动态构建，遵循 §6 禁止导入时冻结）。
+
+        DEFAULT 档字号 = font_size_sm（与历史默认视觉一致）。
+        """
+        t = theme_manager.current_theme
+        return {
+            ComponentSize.SMALL: {"btn_size": t.pagination_item_size_small, "font_size": t.font_size_xs},
+            ComponentSize.DEFAULT: {"btn_size": t.pagination_item_size, "font_size": t.font_size_sm},
+            ComponentSize.LARGE: {"btn_size": t.pagination_item_size_large, "font_size": t.font_size_base},
+        }
+
+    @property
+    def size(self) -> ComponentSize:
+        return self._size
+
+    @size.setter
+    def size(self, value: Union[ComponentSize, str]):
+        converted = self.convert_enum(value, ComponentSize)
+        if self._size == converted:
+            return
+        self._size = converted
+        self.request_layout()
+
+    @property
+    def effective_btn_size(self) -> int:
+        """页码按钮尺寸（用户值优先于 size 档位默认值）。"""
+        if self._btn_size is not None:
+            return int(self._btn_size)
+        return self._SIZE_CONFIG[self._size]["btn_size"]
 
     @property
     def current(self) -> int:
@@ -81,11 +117,11 @@ class Pagination(Component):
         self.request_layout()
 
     @property
-    def btn_size(self) -> int:
+    def btn_size(self) -> Optional[int]:
         return self._btn_size
 
     @btn_size.setter
-    def btn_size(self, value: int):
+    def btn_size(self, value: Optional[int]):
         self._btn_size = value
         self.request_layout()
 
@@ -113,10 +149,10 @@ class Pagination(Component):
 
     @property
     def effective_font_size(self) -> int:
-        """最终生效的字体大小（用户值优先于主题 font_size_sm）。"""
+        """最终生效的字体大小（用户值优先于 size 档位默认值）。"""
         if self._font_size is not None:
-            return self._font_size
-        return theme_manager.current_theme.font_size_sm
+            return int(self._font_size)
+        return self._SIZE_CONFIG[self._size]["font_size"]
 
     @property
     def _total_pages(self) -> int:
@@ -132,7 +168,8 @@ class Pagination(Component):
         on_change: Optional[Callable[[int], None]] = None,
         show_total: bool = True,
         pager_count: int = 7,
-        btn_size: int = DEFAULT_BTN_SIZE,
+        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
+        btn_size: Optional[int] = None,
         gap: int = DEFAULT_GAP,
         font_size: Optional[int] = None,
         **kwargs,
@@ -145,15 +182,17 @@ class Pagination(Component):
             on_change: 页码变化时的回调，接收当前页码
             show_total: 是否显示总条数文本
             pager_count: 显示的页码按钮数量（含省略号）
-            btn_size: 页码按钮尺寸
+            size: 组件尺寸（ComponentSize 或字符串 small/default/large），决定按钮尺寸/字号的默认值
+            btn_size: 页码按钮尺寸（None 使用 size 档位默认值）
             gap: 按钮之间的间距
             font_size: 字体大小
             **kwargs: 基类 Component 参数（如 key, id, on_click 等）
         """
         self._hovered_pager = -1
         self._on_change = on_change
-        # font_size setter 有相等性守卫，需前置初始化
+        # font_size/size setter 有相等性守卫，需前置初始化
         self._font_size = None
+        self._size = ComponentSize.DEFAULT
 
         super().__init__(**kwargs)
 
@@ -162,6 +201,7 @@ class Pagination(Component):
         self.current = max(1, min(current, self._total_pages))
         self.show_total = show_total
         self.pager_count = pager_count
+        self.size = self.convert_enum(size, ComponentSize)
         self.btn_size = btn_size
         self.gap = gap
         self.font_size = font_size
@@ -196,7 +236,7 @@ class Pagination(Component):
     def _get_pager_rects(self) -> List[Tuple]:
         """返回按钮的本地坐标矩形列表（相对于组件左上角）"""
         pagers = self._get_pagers()
-        btn_size = self._btn_size
+        btn_size = self.effective_btn_size
         gap = self._gap
         x = 0.0
         y = 0.0
@@ -221,7 +261,7 @@ class Pagination(Component):
         return rects
 
     def _get_total_width(self) -> float:
-        btn_size = self._btn_size
+        btn_size = self.effective_btn_size
         gap = self._gap
         pagers = self._get_pagers()
         total_text_w = self._get_offset_x()
@@ -279,7 +319,7 @@ class Pagination(Component):
                 break
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        return (self._get_total_width(), self._btn_size)
+        return (self._get_total_width(), self.effective_btn_size)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         pref_w, pref_h = self.get_preferred_size()

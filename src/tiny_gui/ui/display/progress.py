@@ -3,12 +3,13 @@ Progress 进度条组件
 操作进度反馈，支持线性和环形两种模式
 """
 
-from typing import Optional, Tuple
+from typing import Dict, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from ..core import BoxConstraints, Component
+from ..enums import ComponentSize
 
 
 class Progress(Component):
@@ -28,6 +29,40 @@ class Progress(Component):
         progress = Progress(indeterminate=True)
     """
 
+    # 私有字段类型声明：property 在 __init__ 之前引用这些字段，需类级注解供 mypy 推断
+    _size: ComponentSize
+
+    @property
+    def _SIZE_CONFIG(self) -> Dict[ComponentSize, Dict[str, int]]:
+        """size 三档 → 主题 token 映射（每次访问动态构建，遵循 §6 禁止导入时冻结）。"""
+        t = theme_manager.current_theme
+        return {
+            ComponentSize.SMALL: {
+                "bar_height": t.progress_bar_height_small,
+                "circle_size": t.progress_circle_size_small,
+            },
+            ComponentSize.DEFAULT: {
+                "bar_height": t.progress_bar_height,
+                "circle_size": t.progress_circle_size,
+            },
+            ComponentSize.LARGE: {
+                "bar_height": t.progress_bar_height_large,
+                "circle_size": t.progress_circle_size_large,
+            },
+        }
+
+    @property
+    def size(self) -> ComponentSize:
+        return self._size
+
+    @size.setter
+    def size(self, value: Union[ComponentSize, str]):
+        converted = self.convert_enum(value, ComponentSize)
+        if self._size == converted:
+            return
+        self._size = converted
+        self.request_layout()
+
     @property
     def value(self) -> float:
         return self._value
@@ -46,6 +81,7 @@ class Progress(Component):
         show_text: bool = False,
         color: Optional[Color] = None,
         track_color: Optional[Color] = None,
+        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
         stroke_width: Optional[int] = None,
         bar_height: Optional[int] = None,
         circle_size: Optional[int] = None,
@@ -62,10 +98,14 @@ class Progress(Component):
             color: 进度条颜色（None 时使用主题主色）
             track_color: 轨道颜色（None 时使用主题 fill_secondary）
             stroke_width: 环形进度条的线条宽度（None 自动计算）
-            bar_height: 线性进度条高度（None 时使用默认 10）
-            circle_size: 环形进度条尺寸（None 时使用默认 80）
-            font_size: 百分比文字字体大小（None 时使用默认值）
+            size: 组件尺寸（ComponentSize 或字符串 small/default/large），决定条高/环形尺寸的默认值
+            bar_height: 线性进度条高度（None 使用 size 档位默认值）
+            circle_size: 环形进度条尺寸（None 使用 size 档位默认值）
+            font_size: 百分比文字字体大小（None 使用 size 档位默认值）
         """
+        # size setter 有相等性守卫（守卫会先读字段），需前置初始化
+        self._size = ComponentSize.DEFAULT
+
         super().__init__(**kwargs)
 
         self.value = value
@@ -75,6 +115,7 @@ class Progress(Component):
         self.color = color
         self.max_value = max_value
         self.track_color = track_color
+        self.size = self.convert_enum(size, ComponentSize)
         self.stroke_width = stroke_width
         self.bar_height = bar_height
         self.circle_size = circle_size
@@ -152,7 +193,7 @@ class Progress(Component):
     @bar_height.setter
     def bar_height(self, val: Optional[int]):
         self._bar_height = val
-        self.request_repaint()
+        self.request_layout()
 
     @property
     def circle_size(self) -> Optional[int]:
@@ -161,7 +202,7 @@ class Progress(Component):
     @circle_size.setter
     def circle_size(self, val: Optional[int]):
         self._circle_size = val
-        self.request_repaint()
+        self.request_layout()
 
     @property
     def font_size(self) -> Optional[int]:
@@ -188,17 +229,17 @@ class Progress(Component):
 
     @property
     def effective_bar_height(self) -> int:
-        """最终生效的线性进度条高度（用户值优先于主题 progress_bar_height=8）。"""
+        """最终生效的线性进度条高度（用户值优先于 size 档位默认值）。"""
         if self._bar_height is not None:
-            return self._bar_height
-        return theme_manager.current_theme.progress_bar_height
+            return int(self._bar_height)
+        return self._SIZE_CONFIG[self._size]["bar_height"]
 
     @property
     def effective_circle_size(self) -> int:
-        """最终生效的环形进度条尺寸（用户值优先于主题 progress_circle_size=120）。"""
+        """最终生效的环形进度条尺寸（用户值优先于 size 档位默认值）。"""
         if self._circle_size is not None:
-            return self._circle_size
-        return theme_manager.current_theme.progress_circle_size
+            return int(self._circle_size)
+        return self._SIZE_CONFIG[self._size]["circle_size"]
 
     @property
     def effective_font_size(self) -> int:

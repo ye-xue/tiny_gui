@@ -6,7 +6,7 @@ Progress 进度条组件完整功能演示
 """
 
 from tiny_gui.core import Color
-from tiny_gui.ui import Column, ListView, Progress, Row, SizedBox, Text, Window
+from tiny_gui.ui import Column, ComponentSize, ListView, Progress, Row, SizedBox, Text, Window
 
 
 def create_demo_window():
@@ -55,20 +55,27 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-            Text(text="3  不同尺寸的进度条", font_size=18, bold=True),
+            Text(text="3  不同尺寸（size 参数）", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="通过 bar_height 控制粗细", type="info", font_size=12),
+            Text(
+                text="size 三档尺寸由主题 token 驱动（progress_bar_height/progress_circle_size）；具体值优先于 size",
+                type="info",
+                font_size=12,
+            ),
             SizedBox(height=15),
             Column(
                 children=[
-                    Text(text="小尺寸 (Small)", font_size=12),
-                    Progress(value=50, bar_height=6),
+                    Text(text="Small (size=small)", font_size=12),
+                    Progress(value=50, size="small"),
                     SizedBox(height=10),
-                    Text(text="默认尺寸 (Default)", font_size=12),
+                    Text(text="Default（默认档）", font_size=12),
                     Progress(value=50),
                     SizedBox(height=10),
-                    Text(text="大尺寸 (Large)", font_size=12),
-                    Progress(value=50, bar_height=14),
+                    Text(text="Large (size=large)", font_size=12),
+                    Progress(value=50, size=ComponentSize.LARGE),
+                    SizedBox(height=10),
+                    Text(text="Large + bar_height=14（具体值覆盖）", font_size=12),
+                    Progress(value=50, size="large", bar_height=14),
                 ],
                 spacing=5,
             ),
@@ -108,14 +115,15 @@ def create_demo_window():
             SizedBox(height=30),
             Text(text="6  环形进度条 - 不同尺寸和颜色", font_size=18, bold=True),
             SizedBox(height=10),
+            Text(text="size 三档联动环形尺寸；circle_size 具体值优先于 size", type="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
-                    Progress(value=60, circle=True, show_text=True, circle_size=60, color=Color.from_hex("#409EFF")),
+                    Progress(value=60, circle=True, show_text=True, size="small", color=Color.from_hex("#409EFF")),
                     SizedBox(width=20),
                     Progress(value=60, circle=True, show_text=True, color=Color.from_hex("#67C23A")),
                     SizedBox(width=20),
-                    Progress(value=60, circle=True, show_text=True, circle_size=100, color=Color.from_hex("#E6A23C")),
+                    Progress(value=60, circle=True, show_text=True, size="large", color=Color.from_hex("#E6A23C")),
                 ]
             ),
             SizedBox(height=30),

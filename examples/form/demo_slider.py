@@ -5,7 +5,7 @@ Slider 滑块组件完整功能演示
 展示基础滑块、范围、步长、禁用、自定义颜色等效果
 """
 
-from tiny_gui.ui import Column, ListView, SizedBox, Slider, Text, Window
+from tiny_gui.ui import Column, ComponentSize, ListView, SizedBox, Slider, Text, Window
 
 
 def create_demo_window():
@@ -75,20 +75,27 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-            Text(text="5  不同尺寸", font_size=18, bold=True),
+            Text(text="5  不同尺寸（size 参数）", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="使用 SizedBox 包裹实现不同尺寸", type="info", font_size=12),
+            Text(
+                text="size 三档尺寸由主题 token 驱动（slider_rail_size/slider_handle_size）；具体值优先于 size",
+                type="info",
+                font_size=12,
+            ),
             SizedBox(height=15),
             Column(
                 children=[
-                    Text(text="小尺寸 (Small)"),
-                    SizedBox(height=20, child=Slider(min_val=0, max_val=100, value=50)),
+                    Text(text="Small (size=small)"),
+                    Slider(min_val=0, max_val=100, value=50, size="small"),
                     SizedBox(height=15),
-                    Text(text="默认尺寸 (Default)"),
+                    Text(text="Default（默认档）"),
                     Slider(min_val=0, max_val=100, value=50),
                     SizedBox(height=15),
-                    Text(text="大尺寸 (Large)"),
-                    SizedBox(height=40, child=Slider(min_val=0, max_val=100, value=50)),
+                    Text(text="Large (size=large)"),
+                    Slider(min_val=0, max_val=100, value=50, size=ComponentSize.LARGE),
+                    SizedBox(height=15),
+                    Text(text="Large + track_height=8 / thumb_size=22（具体值覆盖）"),
+                    Slider(min_val=0, max_val=100, value=50, size="large", track_height=8, thumb_size=22),
                 ],
                 spacing=5,
             ),

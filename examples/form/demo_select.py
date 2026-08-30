@@ -5,7 +5,7 @@ Select 下拉选择组件完整功能演示
 展示基础选择、禁用选项、占位文本、不同尺寸等效果
 """
 
-from tiny_gui.ui import Column, ListView, Row, Select, SelectOption, SizedBox, Text, Window
+from tiny_gui.ui import Column, ComponentSize, ListView, Row, Select, SelectOption, SizedBox, Text, Window
 
 
 def create_demo_window():
@@ -51,9 +51,13 @@ def create_demo_window():
                 placeholder="请选择",
             ),
             SizedBox(height=30),
-            Text(text="4  不同尺寸", font_size=18, bold=True),
+            Text(text="4  不同尺寸（size 参数）", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="使用 SizedBox 包裹实现不同尺寸", type="info", font_size=12),
+            Text(
+                text="size 三档尺寸由主题 token 驱动（height/font_size/option_height）；具体值优先于 size",
+                type="info",
+                font_size=12,
+            ),
             SizedBox(height=15),
             Column(
                 children=[
@@ -61,12 +65,7 @@ def create_demo_window():
                         children=[
                             Text(text="Small:", font_size=12),
                             SizedBox(width=10),
-                            SizedBox(
-                                height=28,
-                                child=Select(
-                                    options=["小尺寸"],
-                                ),
-                            ),
+                            Select(options=["小尺寸"], size="small"),
                         ]
                     ),
                     SizedBox(height=10),
@@ -74,9 +73,7 @@ def create_demo_window():
                         children=[
                             Text(text="Default:"),
                             SizedBox(width=10),
-                            Select(
-                                options=["默认尺寸"],
-                            ),
+                            Select(options=["默认尺寸"]),
                         ]
                     ),
                     SizedBox(height=10),
@@ -84,12 +81,16 @@ def create_demo_window():
                         children=[
                             Text(text="Large:"),
                             SizedBox(width=10),
-                            SizedBox(
-                                height=44,
-                                child=Select(
-                                    options=["大尺寸"],
-                                ),
-                            ),
+                            Select(options=["大尺寸"], size=ComponentSize.LARGE),
+                        ]
+                    ),
+                    SizedBox(height=10),
+                    Row(
+                        children=[
+                            Text(text="覆盖:"),
+                            SizedBox(width=10),
+                            # 具体值优先于 size 档位（§17）：档位 large 的字号 + 覆盖高度 48
+                            Select(options=["Large + height=48"], size="large", height=48),
                         ]
                     ),
                 ],

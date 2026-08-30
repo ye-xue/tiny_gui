@@ -5,7 +5,7 @@ Checkbox 复选框组件完整功能演示
 展示选中/未选中、半选状态、禁用、自定义标签等效果
 """
 
-from tiny_gui.ui import Checkbox, Column, ListView, SizedBox, Text, Window
+from tiny_gui.ui import Checkbox, Column, ComponentSize, ListView, SizedBox, Text, Window
 
 
 def create_demo_window():
@@ -43,17 +43,24 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-            Text(text="3  不同尺寸", font_size=18, bold=True),
+            Text(text="3  不同尺寸（size 参数）", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="font_size 与 box_size 联动调整", type="info", font_size=12),
+            Text(
+                text="size 三档尺寸由主题 token 驱动（checkbox_size/font_size）；具体值优先于 size",
+                type="info",
+                font_size=12,
+            ),
             SizedBox(height=15),
             Column(
                 children=[
-                    Checkbox(label="小号 (Small)", checked=True, font_size=12, box_size=12),
+                    Checkbox(label="Small (size=small)", checked=True, size="small"),
                     SizedBox(height=8),
-                    Checkbox(label="默认 (Default)", checked=True, font_size=14, box_size=16),
+                    Checkbox(label="Default（默认档）", checked=True),
                     SizedBox(height=8),
-                    Checkbox(label="大号 (Large)", checked=True, font_size=18, box_size=22),
+                    Checkbox(label="Large (size=large)", checked=True, size=ComponentSize.LARGE),
+                    SizedBox(height=8),
+                    # 具体值优先于 size 档位（§17）：档位 small + 覆盖方框尺寸
+                    Checkbox(label="Small + box_size=18", checked=True, size="small", box_size=18),
                 ],
                 spacing=5,
             ),

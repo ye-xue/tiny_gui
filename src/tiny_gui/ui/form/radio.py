@@ -3,7 +3,7 @@ Radio 单选按钮组件
 支持单选组，同一组内只能选中一个
 """
 
-from typing import Callable, List, Optional, Tuple, Union
+from typing import Callable, Dict, List, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
@@ -11,7 +11,7 @@ from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from ..core import BoxConstraints, Component
-from ..enums import CrossAxisAlignment, MainAxisAlignment, MainAxisSize
+from ..enums import ComponentSize, CrossAxisAlignment, MainAxisAlignment, MainAxisSize
 from ..layouts.column import Column
 
 
@@ -33,13 +33,14 @@ class RadioGroup(Column):
         group.value = "b"
 
     支持向子 Radio 级联默认样式：
-        RadioGroup(dot_size=16, font_size=14, color="primary", children=[...])
+        RadioGroup(size="small", dot_size=16, font_size=14, color="primary", children=[...])
     """
 
     def __init__(
         self,
         value=None,
         on_change: Optional[Callable] = None,
+        size: Optional[Union[ComponentSize, str]] = None,
         dot_size: Optional[int] = None,
         font_size: Optional[int] = None,
         color: Optional[Color] = None,
@@ -53,6 +54,7 @@ class RadioGroup(Column):
     ):
         self._group_value = value
         self._on_change = on_change
+        self._group_size = self.convert_enum(size, ComponentSize) if size is not None else None
         self._group_dot_size = dot_size
         self._group_font_size = font_size
         self._group_color = color
@@ -66,6 +68,20 @@ class RadioGroup(Column):
             padding=padding,
             key=key,
         )
+
+    @property
+    def size(self) -> Optional[ComponentSize]:
+        """组级 size 档位（None 表示子 Radio 各自使用 DEFAULT 档）。"""
+        return self._group_size
+
+    @size.setter
+    def size(self, val: Optional[Union[ComponentSize, str]]):
+        converted = self.convert_enum(val, ComponentSize) if val is not None else None
+        if self._group_size == converted:
+            return
+        self._group_size = converted
+        # 子 Radio 的首选尺寸随档位变化，整组重新布局
+        self.request_layout()
 
     @property
     def value(self):
@@ -152,6 +168,12 @@ class Radio(Component):
         self._label = value
         self.request_layout()
 
+    # 私有字段类型声明：property 在 __init__ 之前引用这些字段，需类级注解供 mypy 推断
+    _size: Optional[ComponentSize]
+    _dot_size: Optional[int]
+    _font_size: Optional[int]
+    _color: Optional[Color]
+
     def __init__(
         self,
         label: str = "",
@@ -160,6 +182,7 @@ class Radio(Component):
         on_change: Optional[Callable[[bool], None]] = None,
         enabled: bool = True,
         color: Optional[Color] = None,
+        size: Optional[Union[ComponentSize, str]] = None,
         dot_size: Optional[int] = None,
         font_size: Optional[int] = None,
         **kwargs,
@@ -172,9 +195,13 @@ class Radio(Component):
             on_change: 选中状态变化回调（传入 True）
             enabled: 是否启用
             color: 主色（None 时从 RadioGroup 或默认值继承）
-            dot_size: 圆形指示器尺寸（None 时从 RadioGroup 或默认值继承）
-            font_size: 标签字体大小（None 时从 RadioGroup 或默认值继承）
+            size: 组件尺寸（ComponentSize 或字符串 small/default/large；None 时从 RadioGroup 继承或 DEFAULT 档）
+            dot_size: 圆形指示器尺寸（None 时按 size 档位取主题值；组级 dot_size 优先于档位）
+            font_size: 标签字体大小（None 时按 size 档位取主题值；组级 font_size 优先于档位）
         """
+        # size setter 有相等性守卫（守卫会先读字段），需前置初始化（None = 从组继承）
+        self._size = None
+
         super().__init__(enabled=enabled, **kwargs)
 
         # 纯内部状态（无 property）
@@ -184,6 +211,7 @@ class Radio(Component):
 
         # property 参数走 setter
         self.color = color
+        self.size = self.convert_enum(size, ComponentSize) if size is not None else None
         self.dot_size = dot_size
         self.font_size = font_size
         self.value = value or label
@@ -196,21 +224,53 @@ class Radio(Component):
         self.on(EventType.MOUSE_UP, self._handle_mouse_up)
 
     @property
+    def _SIZE_CONFIG(self) -> Dict[ComponentSize, Dict[str, int]]:
+        """size 三档 → 主题 token 映射（每次访问动态构建，遵循 §6 禁止导入时冻结）。"""
+        t = theme_manager.current_theme
+        return {
+            ComponentSize.SMALL: {"dot_size": t.radio_size_small, "font_size": t.font_size_sm},
+            ComponentSize.DEFAULT: {"dot_size": t.radio_size, "font_size": t.font_size_base},
+            ComponentSize.LARGE: {"dot_size": t.radio_size_large, "font_size": t.font_size_lg},
+        }
+
+    def _resolve_size(self) -> ComponentSize:
+        """解析生效的 size 档位：自身 size > RadioGroup 组级 size > DEFAULT。"""
+        if self._size is not None:
+            return self._size
+        if isinstance(self.parent, RadioGroup) and self.parent._group_size is not None:
+            return self.parent._group_size
+        return ComponentSize.DEFAULT
+
+    @property
+    def size(self) -> Optional[ComponentSize]:
+        """自身 size 档位（None 表示从 RadioGroup 继承）。"""
+        return self._size
+
+    @size.setter
+    def size(self, value: Optional[Union[ComponentSize, str]]):
+        converted = self.convert_enum(value, ComponentSize) if value is not None else None
+        if self._size == converted:
+            return
+        self._size = converted
+        self.request_layout()
+
+    @property
     def effective_dot_size(self) -> int:
-        """最终生效的圆点尺寸（用户值 > 组值 > 主题 radio_size）。"""
+        """最终生效的圆点尺寸（用户值 > 组值 > size 档位主题值）。"""
         if self._dot_size is not None:
-            return self._dot_size
+            return int(self._dot_size)
         if isinstance(self.parent, RadioGroup) and self.parent._group_dot_size is not None:
-            return self.parent._group_dot_size
-        return theme_manager.current_theme.radio_size
+            return int(self.parent._group_dot_size)
+        return self._SIZE_CONFIG[self._resolve_size()]["dot_size"]
 
     @property
     def effective_font_size(self) -> int:
+        """最终生效的字体大小（用户值 > 组值 > size 档位主题值）。"""
         if self._font_size is not None:
-            return self._font_size
+            return int(self._font_size)
         if isinstance(self.parent, RadioGroup) and self.parent._group_font_size is not None:
-            return self.parent._group_font_size
-        return theme_manager.current_theme.font_size_base
+            return int(self.parent._group_font_size)
+        return self._SIZE_CONFIG[self._resolve_size()]["font_size"]
 
     @property
     def effective_color(self) -> Color:

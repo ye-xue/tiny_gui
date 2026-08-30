@@ -5,7 +5,7 @@ Tabs 选项卡组件完整功能演示
 展示多个标签页切换、禁用标签、自定义大小等效果
 """
 
-from tiny_gui.ui import Column, ListView, SizedBox, TabItem, Tabs, Text, Window
+from tiny_gui.ui import Column, ComponentSize, ListView, SizedBox, TabItem, Tabs, Text, Window
 
 
 def create_demo_window():
@@ -70,13 +70,17 @@ def create_demo_window():
                 ],
             ),
             SizedBox(height=30),
-            Text(text="4  不同尺寸", font_size=18, bold=True),
+            Text(text="4  不同尺寸（size 参数）", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="使用 tab_height 和 font_size 参数调整尺寸", type="info", font_size=12),
+            Text(
+                text="size 三档尺寸由主题 token 驱动（tabs_tab_height/font_size）；具体值优先于 size",
+                type="info",
+                font_size=12,
+            ),
             SizedBox(height=15),
             Column(
                 children=[
-                    Text(text="小尺寸 (Small)"),
+                    Text(text="Small (size=small)"),
                     SizedBox(height=8),
                     Tabs(
                         items=[
@@ -84,11 +88,10 @@ def create_demo_window():
                             TabItem("标签 B", child=Text(text="内容 B")),
                             TabItem("标签 C", child=Text(text="内容 C")),
                         ],
-                        tab_height=32,
-                        font_size=12,
+                        size="small",
                     ),
                     SizedBox(height=15),
-                    Text(text="默认尺寸 (Default)"),
+                    Text(text="Default（默认档）"),
                     SizedBox(height=8),
                     Tabs(
                         items=[
@@ -98,7 +101,7 @@ def create_demo_window():
                         ],
                     ),
                     SizedBox(height=15),
-                    Text(text="大尺寸 (Large)"),
+                    Text(text="Large (size=large)"),
                     SizedBox(height=8),
                     Tabs(
                         items=[
@@ -106,8 +109,7 @@ def create_demo_window():
                             TabItem("标签 B", child=Text(text="内容 B")),
                             TabItem("标签 C", child=Text(text="内容 C")),
                         ],
-                        tab_height=48,
-                        font_size=16,
+                        size=ComponentSize.LARGE,
                     ),
                 ],
                 spacing=5,

@@ -4,7 +4,7 @@ Tabs 选项卡组件
 """
 
 from dataclasses import dataclass
-from typing import Callable, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple, Union
 
 from ...core import Color, Rect
 from ...core.events import EventType
@@ -12,6 +12,7 @@ from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ..display import Text
+from ..enums import ComponentSize
 
 
 @dataclass
@@ -134,7 +135,6 @@ class Tabs(Component):
 
     """
 
-    DEFAULT_INDICATOR_HEIGHT = 3
 
     _active_index: int
 
@@ -184,10 +184,10 @@ class Tabs(Component):
 
     @property
     def effective_font_size(self) -> int:
-        """最终生效的字体大小（用户值优先于主题 font_size_base）。"""
+        """最终生效的字体大小（用户值优先于 size 档位默认值）。"""
         if self._font_size is not None:
-            return self._font_size
-        return theme_manager.current_theme.font_size_base
+            return int(self._font_size)
+        return self._SIZE_CONFIG[self._size]["font_size"]
 
     @property
     def tab_height(self) -> Optional[int]:
@@ -217,19 +217,45 @@ class Tabs(Component):
         self._indicator_height = value
         self.request_layout()
 
+    _size: ComponentSize
+
+    @property
+    def _SIZE_CONFIG(self) -> Dict[ComponentSize, Dict[str, int]]:
+        """size 三档 → 主题 token 映射（每次访问动态构建，遵循 §6 禁止导入时冻结）。"""
+        t = theme_manager.current_theme
+        return {
+            ComponentSize.SMALL: {"tab_height": t.tabs_tab_height_small, "font_size": t.font_size_sm},
+            ComponentSize.DEFAULT: {"tab_height": t.tabs_tab_height, "font_size": t.font_size_base},
+            ComponentSize.LARGE: {"tab_height": t.tabs_tab_height_large, "font_size": t.font_size_lg},
+        }
+
+    @property
+    def size(self) -> ComponentSize:
+        return self._size
+
+    @size.setter
+    def size(self, value: Union[ComponentSize, str]):
+        converted = self.convert_enum(value, ComponentSize)
+        if self._size == converted:
+            return
+        self._size = converted
+        # tab 标题组件快照了字号，size 变化需重建
+        self._rebuild_tab_titles()
+        self.request_layout()
+
     @property
     def effective_tab_height(self) -> int:
-        """最终生效的选项卡高度（用户值优先于主题 height_large）。"""
+        """最终生效的选项卡高度（用户值优先于 size 档位默认值）。"""
         if self._tab_height is not None:
-            return self._tab_height
-        return theme_manager.current_theme.height_large
+            return int(self._tab_height)
+        return self._SIZE_CONFIG[self._size]["tab_height"]
 
     @property
     def effective_indicator_height(self) -> int:
-        """最终生效的指示条高度（用户值优先于组件默认值）。"""
+        """最终生效的指示条高度（用户值优先于主题 tabs_indicator_height）。"""
         if self._indicator_height is not None:
-            return self._indicator_height
-        return self.DEFAULT_INDICATOR_HEIGHT
+            return int(self._indicator_height)
+        return theme_manager.current_theme.tabs_indicator_height
 
     def __init__(
         self,
@@ -237,6 +263,7 @@ class Tabs(Component):
         active_index: int = 0,
         on_change: Optional[Callable[[int], None]] = None,
         color: Optional[Color] = None,
+        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
         tab_height: Optional[int] = None,
         font_size: Optional[int] = None,
         indicator_height: Optional[int] = None,
@@ -248,9 +275,10 @@ class Tabs(Component):
             active_index: 当前激活的选项卡索引
             on_change: 选项卡切换时的回调，接收当前索引
             color: 主题色（指示条颜色）
-            tab_height: 选项卡高度（None 时使用主题 height_large）
-            font_size: 标题字体大小（None 时使用主题 font_size_base）
-            indicator_height: 底部指示条高度
+            size: 组件尺寸（ComponentSize 或字符串 small/default/large），决定选项卡高度/字号的默认值
+            tab_height: 选项卡高度（None 使用 size 档位默认值）
+            font_size: 标题字体大小（None 使用 size 档位默认值）
+            indicator_height: 底部指示条高度（None 时使用主题 tabs_indicator_height）
             **kwargs: 基类 Component 参数（如 key, id, on_click 等）
         """
         super().__init__(**kwargs)
@@ -260,14 +288,18 @@ class Tabs(Component):
         self._active_index = 0
         # color setter 有相等性守卫，需前置初始化
         self._color = None
+        # size setter 有相等性守卫（守卫会先读字段），需前置初始化
+        self._size = ComponentSize.DEFAULT
         self._items = items or []
         self._tab_titles: List[_TabTitle] = []
 
-        # property 参数走 setter（color/tab_height/font_size/indicator_height 需在 _rebuild_tab_titles 之前赋值）
+        # property 参数走 setter（color/tab_height/font_size/indicator_height 需在 _rebuild_tab_titles 之前赋值；
+        # size setter 会触发 _rebuild_tab_titles，须在其后）
         self.color = color
         self.tab_height = tab_height
         self.font_size = font_size
         self.indicator_height = indicator_height
+        self.size = self.convert_enum(size, ComponentSize)
 
         self._rebuild_tab_titles()
         self.active_index = active_index

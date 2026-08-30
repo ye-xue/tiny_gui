@@ -2,7 +2,7 @@
 Button 组件 - 基于设计令牌系统
 """
 
-from typing import Callable, Optional, Tuple, Union
+from typing import Callable, Dict, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
@@ -12,7 +12,7 @@ from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from ..core import Component
-from ..enums import ComponentType
+from ..enums import ComponentSize, ComponentType
 
 
 class Button(Component):
@@ -30,6 +30,7 @@ class Button(Component):
     # 私有字段类型声明：property 在 __init__ 之前引用这些字段，需类级注解供 mypy 推断
     _text: str
     _type: ComponentType
+    _size: ComponentSize
     _padding_x: Optional[int]
     _font_size: Optional[int]
     _color: Optional[Color]
@@ -39,11 +40,33 @@ class Button(Component):
     _plain: bool
 
     @property
+    def _SIZE_CONFIG(self) -> Dict[ComponentSize, Dict[str, int]]:
+        """size 三档 → 主题 token 映射（每次访问动态构建，遵循 §6 禁止导入时冻结）。"""
+        t = theme_manager.current_theme
+        return {
+            ComponentSize.SMALL: {
+                "height": t.height_small,
+                "font_size": t.font_size_sm,
+                "padding_x": t.control_padding_horizontal_sm,
+            },
+            ComponentSize.DEFAULT: {
+                "height": t.height_default,
+                "font_size": t.font_size_base,
+                "padding_x": t.control_padding_horizontal,
+            },
+            ComponentSize.LARGE: {
+                "height": t.height_large,
+                "font_size": t.font_size_lg,
+                "padding_x": t.control_padding_horizontal_lg,
+            },
+        }
+
+    @property
     def effective_padding_x(self) -> int:
-        """最终生效的水平内边距（用户值优先于主题 control_padding_horizontal）。"""
+        """最终生效的水平内边距（用户值优先于 size 档位默认值）。"""
         if self._padding_x is not None:
             return int(self._padding_x)
-        return theme_manager.current_theme.control_padding_horizontal
+        return self._SIZE_CONFIG[self._size]["padding_x"]
 
     @property
     def text(self) -> str:
@@ -69,6 +92,18 @@ class Button(Component):
         self.request_repaint()
 
     @property
+    def size(self) -> ComponentSize:
+        return self._size
+
+    @size.setter
+    def size(self, value: Union[ComponentSize, str]):
+        converted = self.convert_enum(value, ComponentSize)
+        if self._size == converted:
+            return
+        self._size = converted
+        self.request_layout()
+
+    @property
     def padding_x(self) -> Optional[int]:
         return self._padding_x
 
@@ -92,17 +127,17 @@ class Button(Component):
 
     @property
     def effective_font_size(self) -> int:
-        """最终生效的字体大小（用户值优先于默认值）。"""
+        """最终生效的字体大小（用户值优先于 size 档位默认值）。"""
         if self._font_size is not None:
             return int(self._font_size)
-        return theme_manager.current_theme.font_size_base
+        return self._SIZE_CONFIG[self._size]["font_size"]
 
     @property
     def effective_height(self) -> int:
-        """最终生效的按钮高度（用户值优先于默认值，遵循 §17）。"""
+        """最终生效的按钮高度（用户值优先于 size 档位默认值，遵循 §17）。"""
         if self.preferred_height is not None:
             return int(self.preferred_height)
-        return theme_manager.current_theme.height_default
+        return self._SIZE_CONFIG[self._size]["height"]
 
     @property
     def color(self) -> Optional[Color]:
@@ -147,7 +182,7 @@ class Button(Component):
     def effective_border_radius(self) -> int:
         """最终生效的边框圆角（round 优先于用户设置的 border_radius，遵循 §17）。"""
         if self.round:
-            return theme_manager.current_theme.height_default // 2
+            return self.effective_height // 2
         if self._border_radius is not None:
             return self._border_radius
         return theme_manager.current_theme.border_radius
@@ -189,6 +224,7 @@ class Button(Component):
         self,
         text: str = "Button",
         type: Union[ComponentType, str] = ComponentType.DEFAULT,
+        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
         enabled: bool = True,
         only_text: bool = False,
         round: bool = False,
@@ -205,14 +241,16 @@ class Button(Component):
         Args:
             text: 按钮文本
             type: 按钮类型，可选值为 ComponentType 枚举或字符串（default/primary/success/warning/danger/info）
+            size: 组件尺寸（ComponentSize.SMALL/DEFAULT/LARGE 或字符串 small/default/large），
+                决定高度/字号/水平内边距的默认值（来自主题三档 token）
             enabled: 是否启用
             only_text: 是否仅显示文本（无背景和边框）
             round: 是否圆角按钮
             plain: 是否为朴素按钮（浅色背景）
-            padding_x: 文字左右内边距（None 使用默认 control_padding_horizontal）
-            font_size: 字体大小（None 使用默认 FONT_SIZE_BASE）
-            height: 按钮高度（None 使用默认 HEIGHT_DEFAULT，遵循 §17 effective_height）
-            border_radius: 边框圆角半径（None 时使用主题 border_radius；round=True 时被覆盖为 height_default//2）
+            padding_x: 文字左右内边距（None 使用 size 档位默认值）
+            font_size: 字体大小（None 使用 size 档位默认值）
+            height: 按钮高度（None 使用 size 档位默认值，遵循 §17 effective_height）
+            border_radius: 边框圆角半径（None 时使用主题 border_radius；round=True 时被覆盖为 effective_height//2）
             color: 主色覆盖（None 时按 type 派生）
             on_click: 点击回调函数
         """
@@ -225,6 +263,7 @@ class Button(Component):
         self._border_radius = None
         self._text = ""
         self._type = ComponentType.DEFAULT
+        self._size = ComponentSize.DEFAULT
         self._padding_x = None
         self._font_size = None
         self._color = None
@@ -235,6 +274,7 @@ class Button(Component):
         # property 参数走 setter（init 阶段 request_repaint/request_layout 有 _is_mounted 守卫，是 no-op）
         self.text = text
         self.type = self.convert_enum(type, ComponentType)
+        self.size = self.convert_enum(size, ComponentSize)
         self.enabled = enabled
         self.color = color
         # 使用基类 preferred_height 统一尺寸管理（替代与 Component.height 实例属性冲突的 _height）
@@ -309,7 +349,8 @@ class Button(Component):
 
         button_width = text_width + padding_x * 2
 
-        min_width = int(theme_manager.current_theme.height_default * 1.5)
+        # 最小宽度随 size 档位缩放（DEFAULT 档 = height_default * 1.5，与历史行为一致）
+        min_width = int(self.effective_height * 1.5)
         button_width = max(button_width, min_width)
 
         button_height = self.effective_height

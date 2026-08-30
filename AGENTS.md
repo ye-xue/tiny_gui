@@ -1885,35 +1885,75 @@ if type == 'primary':  # 容易拼写错误
 
 ### _SIZE_CONFIG 映射规范
 
-组件内部通过 `_SIZE_CONFIG` 字典将 `ComponentSize` 映射到具体尺寸值，**必须基于 DesignTokens**，禁止硬编码：
+组件内部通过 `_SIZE_CONFIG` 将 `ComponentSize` 三档映射到主题 token，**必须基于主题 token**，禁止硬编码。
+`_SIZE_CONFIG` 必须实现为**动态 property**（每次访问从 `theme_manager.current_theme` 取值，遵循 §6 禁止导入时冻结）：
 
 ```python
-_SIZE_CONFIG = {
-    ComponentSize.SMALL: {
-        'height': theme_manager.current_theme.height_small,
-        'font_size': theme_manager.current_theme.font_size_sm,
-        'padding_x': 8
-    },
-    ComponentSize.DEFAULT: {
-        'height': theme_manager.current_theme.height_default,
-        'font_size': theme_manager.current_theme.font_size_base,
-        'padding_x': 12
-    },
-    ComponentSize.LARGE: {
-        'height': theme_manager.current_theme.height_large,
-        'font_size': theme_manager.current_theme.font_size_lg,
-        'padding_x': 16
+@property
+def _SIZE_CONFIG(self) -> Dict[ComponentSize, Dict[str, int]]:
+    """size 三档 → 主题 token 映射（每次访问动态构建，遵循 §6 禁止导入时冻结）。"""
+    t = theme_manager.current_theme
+    return {
+        ComponentSize.SMALL: {
+            "height": t.height_small,
+            "font_size": t.font_size_sm,
+            "padding_x": t.control_padding_horizontal_sm,
+        },
+        ComponentSize.DEFAULT: {
+            "height": t.height_default,
+            "font_size": t.font_size_base,
+            "padding_x": t.control_padding_horizontal,
+        },
+        ComponentSize.LARGE: {
+            "height": t.height_large,
+            "font_size": t.font_size_lg,
+            "padding_x": t.control_padding_horizontal_lg,
+        },
     }
-}
 ```
 
-**当前映射值（以 DesignTokens 源码为准）：**
+**控件三档映射值（height / font_size / padding_x，以 theme.py 源码为准）：**
 
 | ComponentSize | height | font_size | padding_x |
 |:---|:---|:---|:---|
 | `SMALL` | 24px | 12px | 8px |
 | `DEFAULT` | 32px | 14px | 12px |
 | `LARGE` | 40px | 16px | 16px |
+
+#### size 三档主题 token 家族（命名规范：裸名 = DEFAULT 档，新增 `*_small` / `*_large`）
+
+| token 家族 | _small | 裸名(DEFAULT) | _large | 消费组件 |
+|:---|:---|:---|:---|:---|
+| `height_*`（控件高度） | 24 | 32 | 40 | Button, Input, Select |
+| `font_size_sm/base/lg` | 12 | 14 | 16 | Button, Input, Select, Tag, Text, Checkbox, Radio, Switch, Slider, Tabs |
+| `control_padding_horizontal*` | 8 | 12 | 16 | Button, Input, Tag |
+| `tag_height` | 20 | 22 | 28 | Tag |
+| `checkbox_size` | 14 | 16 | 20 | Checkbox |
+| `radio_size` | 14 | 16 | 20 | Radio（支持 RadioGroup 组级 size 继承） |
+| `switch_width / switch_height / switch_thumb_size` | 32/16/12 | 44/22/18 | 56/28/24 | Switch |
+| `avatar_size` | 24 | 40 | 56 | Avatar（`size: int` 为具体值，优先于档位） |
+| `pagination_item_size` | 24 | 32 | 40 | Pagination |
+| `option_height` | 24 | 32 | 40 | Select（下拉选项行高） |
+| `rate_star_size / rate_gap` | 16/4 | 20/8 | 24/12 | Rate |
+| `slider_rail_size / slider_handle_size` | 3/12 | 4/14 | 6/16 | Slider |
+| `progress_bar_height / progress_circle_size` | 6/80 | 8/120 | 12/160 | Progress |
+| `tabs_tab_height` | 32 | 40 | 48 | Tabs（指示条 `tabs_indicator_height=2` 不分档） |
+
+#### size 生效优先级与实现要点
+
+```
+具体值参数（默认 None，如 Button.height / Checkbox.box_size / Avatar.size=int）
+        ↓ 为 None 时
+size 档位（_SIZE_CONFIG[self._size]）
+        ↓ 档位映射
+主题 token（DEFAULT 档 = 裸名 token，与历史默认视觉一致）
+```
+
+- **构造器**：`self.size = self.convert_enum(size, ComponentSize)`（mypy 按属性 getter 类型检查赋值；setter 内部同样走 `convert_enum`，运行时传字符串依然有效）
+- **setter**：变化时 `request_layout()`（首选尺寸随档位变化）；若子组件快照了字号/尺寸（如 Select `_rebuild_trigger`、Tabs `_rebuild_tab_titles`），setter 需重建
+- **具体值参数与基类冲突时**用 `preferred_height` 通道（如 Select 的 `height` 构造参数 → `self.preferred_height`），**禁止**定义 `height` property（与 `Component.height` 布局结果冲突，见 §17）
+- **Radio 继承链**：自身 size > RadioGroup 组级 size（`RadioGroup(size=...)`）> DEFAULT 档；具体值（dot_size/font_size）仍优先于档位
+- 已接入 `size` 的组件：Button、Input、Select、Tag、Text、Checkbox、Radio/RadioGroup、Switch、Slider、Rate、Progress、Avatar、Tabs、Pagination
 
 ---
 

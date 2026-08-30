@@ -99,8 +99,8 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
     def effective_size(self) -> int:
         """最终生效的加载图标尺寸（用户值优先于主题 height_small）。"""
         if self._size is not None:
-            return self._size
-        return theme_manager.current_theme.height_small
+            return int(self._size)
+        return int(theme_manager.current_theme.height_small)
 
     @property
     def child(self) -> Optional[Component]:
@@ -321,8 +321,8 @@ class DotLoading(_LoadingHitTestMixin, Component):
     def effective_size(self) -> int:
         """最终生效的加载图标尺寸（用户值优先于主题 height_small）。"""
         if self._size is not None:
-            return self._size
-        return theme_manager.current_theme.height_small
+            return int(self._size)
+        return int(theme_manager.current_theme.height_small)
 
     _color: Optional[Color]
 
@@ -371,7 +371,7 @@ class DotLoading(_LoadingHitTestMixin, Component):
     @property
     def dot_size(self) -> int:
         """圆点尺寸（由 effective_size 与 dot_count 派生）。"""
-        return self.effective_size // (self._dot_count * 2)
+        return int(self.effective_size // (self._dot_count * 2))
 
     @property
     def dot_count(self):

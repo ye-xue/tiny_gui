@@ -6,7 +6,7 @@ Avatar 头像组件完整功能演示
 """
 
 from tiny_gui.core import Color
-from tiny_gui.ui import Avatar, Column, ListView, Row, SizedBox, Text, Window
+from tiny_gui.ui import Avatar, Column, ComponentSize, ListView, Row, SizedBox, Text, Window
 
 
 def create_demo_window():
@@ -80,7 +80,28 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=30),
-            Text(text="5  组合展示", font_size=18, bold=True),
+            Text(text="5  不同尺寸（size 参数）", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(
+                text="数值 size 为像素尺寸（具体值优先）；size 三档由主题 token 驱动（avatar_size 24/40/56）",
+                type="info",
+                font_size=12,
+            ),
+            SizedBox(height=15),
+            Row(
+                children=[
+                    Avatar(text="S", size="small"),
+                    SizedBox(width=15),
+                    Avatar(text="D"),
+                    SizedBox(width=15),
+                    Avatar(text="L", size=ComponentSize.LARGE),
+                    SizedBox(width=15),
+                    # 数值 size 即具体值，优先于档位
+                    Avatar(text="P", size=48, color=Color.from_hex("#E6A23C")),
+                ]
+            ),
+            SizedBox(height=30),
+            Text(text="6  组合展示", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="不同尺寸和样式的组合", type="info", font_size=12),
             SizedBox(height=15),

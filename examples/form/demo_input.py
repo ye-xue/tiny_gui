@@ -9,7 +9,7 @@ Input 输入框组件完整功能演示
 # 添加src目录到路径
 
 from tiny_gui.core import create_computed, create_signal
-from tiny_gui.ui import Button, Column, Divider, Input, ListView, Row, SizedBox, Text, Window
+from tiny_gui.ui import Button, Column, ComponentSize, Divider, Input, ListView, Row, SizedBox, Text, Window
 
 
 def create_demo_window():
@@ -191,17 +191,24 @@ def create_demo_window():
             ),
             SizedBox(height=30),
             # ========== 14. 不同尺寸的输入框 ==========
-            Text(text="14 不同尺寸的输入框", font_size=18, bold=True),
+            Text(text="14 不同尺寸的输入框（size 参数）", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="通过SizedBox包裹控制输入框高度", type="info", font_size=12),
+            Text(
+                text="size 三档尺寸由主题 token 驱动（height/font_size/padding_x）；具体值优先于 size",
+                type="info",
+                font_size=12,
+            ),
             SizedBox(height=15),
             Column(
                 children=[
-                    SizedBox(height=30, child=Input(placeholder="小尺寸输入框", font_size=12)),
+                    Input(placeholder="Small 尺寸输入框", size="small"),
                     SizedBox(height=10),
-                    SizedBox(height=40, child=Input(placeholder="中等尺寸输入框", font_size=14)),
+                    Input(placeholder="Default 尺寸输入框"),
                     SizedBox(height=10),
-                    SizedBox(height=50, child=Input(placeholder="大尺寸输入框", font_size=16)),
+                    Input(placeholder="Large 尺寸输入框", size=ComponentSize.LARGE),
+                    SizedBox(height=10),
+                    # 具体值优先于 size 档位（§17）：档位 large 的高度 + 覆盖字号
+                    Input(placeholder="Large + 自定义字号 18", size="large", font_size=18),
                 ]
             ),
             SizedBox(height=30),

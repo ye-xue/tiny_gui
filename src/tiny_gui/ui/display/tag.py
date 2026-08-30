@@ -3,7 +3,7 @@ Tag 标签组件
 用于标记和分类，支持关闭、自定义颜色
 """
 
-from typing import Callable, Optional, Tuple, Union, cast
+from typing import Callable, Dict, Optional, Tuple, Union, cast
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
@@ -11,7 +11,7 @@ from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from ..core import BoxConstraints, Component
-from ..enums import ComponentType
+from ..enums import ComponentSize, ComponentType
 from .icon import Icon
 from .icons import Close
 
@@ -49,6 +49,7 @@ class Tag(Component):
     # 私有字段类型声明：property 在 __init__ 之前引用这些字段，需类级注解供 mypy 推断
     _text: str
     _type: ComponentType
+    _size: ComponentSize
     _closable: bool
     _light: bool
     _dark: bool
@@ -57,6 +58,43 @@ class Tag(Component):
     _color: Optional[Color]
     _close_size: Optional[int]
     _close_icon: Optional[Icon]
+
+    @property
+    def _SIZE_CONFIG(self) -> Dict[ComponentSize, Dict[str, int]]:
+        """size 三档 → 主题 token 映射（每次访问动态构建，遵循 §6 禁止导入时冻结）。
+
+        DEFAULT 档字号 = font_size_base（与历史默认视觉一致）。
+        """
+        t = theme_manager.current_theme
+        return {
+            ComponentSize.SMALL: {
+                "height": t.tag_height_small,
+                "font_size": t.font_size_sm,
+                "padding_x": t.control_padding_horizontal_sm,
+            },
+            ComponentSize.DEFAULT: {
+                "height": t.tag_height,
+                "font_size": t.font_size_base,
+                "padding_x": t.control_padding_horizontal,
+            },
+            ComponentSize.LARGE: {
+                "height": t.tag_height_large,
+                "font_size": t.font_size_lg,
+                "padding_x": t.control_padding_horizontal_lg,
+            },
+        }
+
+    @property
+    def size(self) -> ComponentSize:
+        return self._size
+
+    @size.setter
+    def size(self, value: Union[ComponentSize, str]):
+        converted = self.convert_enum(value, ComponentSize)
+        if self._size == converted:
+            return
+        self._size = converted
+        self.request_layout()
 
     def _get_colors(self) -> dict:
         """按效果（默认=light / light=True=plain / dark=True=dark）从当前主题动态解析配色。
@@ -133,12 +171,14 @@ class Tag(Component):
         self,
         text: str = "",
         type: Union[ComponentType, str] = ComponentType.DEFAULT,
+        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
         closable: bool = False,
         on_close: Optional[Callable] = None,
         light: bool = False,
         dark: bool = False,
         font_size: Optional[int] = None,
         padding_x: Optional[int] = None,
+        height: Optional[int] = None,
         close_size: Optional[int] = None,
         color: Optional[Color] = None,
         **kwargs,
@@ -147,12 +187,15 @@ class Tag(Component):
         Args:
             text: 标签文本
             type: 标签类型，可选值为 ComponentType 枚举或字符串（default/primary/success/warning/danger/info）
+            size: 组件尺寸（ComponentSize 或字符串 small/default/large），
+                决定高度/字号/水平内边距的默认值（来自主题三档 token）
             closable: 是否可关闭
             on_close: 关闭回调函数
             light: 是否为 plain 效果（白底 + X_light5 边框，对齐 EP plain）
             dark: 是否为实底效果（类型色底 + 白色文字，对齐 EP dark；优先于 light）
-            font_size: 字体大小（None 使用默认值）
-            padding_x: 文字左右内边距（None 使用默认值）
+            font_size: 字体大小（None 使用 size 档位默认值）
+            padding_x: 文字左右内边距（None 使用 size 档位默认值）
+            height: 标签高度（None 使用 size 档位默认值，遵循 §17 effective_height）
             close_size: 关闭按钮大小
             color: 自定义文字颜色（None 使用 type 派生颜色）
         """
@@ -163,6 +206,7 @@ class Tag(Component):
         self._closable = False
         self._text = ""
         self._type = ComponentType.DEFAULT
+        self._size = ComponentSize.DEFAULT
         self._light = False
         self._dark = False
         self._font_size = None
@@ -181,11 +225,14 @@ class Tag(Component):
         self.close_size = close_size
         self.text = text
         self.type = self.convert_enum(type, ComponentType)
+        self.size = self.convert_enum(size, ComponentSize)
         self.closable = closable
         self.light = light
         self.dark = dark
         self.font_size = font_size
         self.padding_x = padding_x
+        # 使用基类 preferred_height 统一尺寸管理（替代与 Component.height 实例属性冲突的 _height）
+        self.preferred_height = height
         self.color = color
 
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
@@ -274,24 +321,24 @@ class Tag(Component):
 
     @property
     def effective_height(self) -> int:
-        """最终生效的标签高度（用户值优先于主题 tag_height）。"""
+        """最终生效的标签高度（用户值优先于 size 档位默认值）。"""
         if self.preferred_height is not None:
             return int(self.preferred_height)
-        return theme_manager.current_theme.tag_height
+        return self._SIZE_CONFIG[self._size]["height"]
 
     @property
     def effective_font_size(self) -> int:
-        """最终生效的字体大小（用户值优先于主题 font_size_base）。"""
+        """最终生效的字体大小（用户值优先于 size 档位默认值）。"""
         if self._font_size is not None:
             return int(self._font_size)
-        return theme_manager.current_theme.font_size_base
+        return self._SIZE_CONFIG[self._size]["font_size"]
 
     @property
     def effective_padding_x(self) -> int:
-        """最终生效的水平内边距（用户值优先于主题 control_padding_horizontal）。"""
+        """最终生效的水平内边距（用户值优先于 size 档位默认值）。"""
         if self._padding_x is not None:
             return int(self._padding_x)
-        return theme_manager.current_theme.control_padding_horizontal
+        return self._SIZE_CONFIG[self._size]["padding_x"]
 
     def _handle_close(self):
         if self._on_close is not None:

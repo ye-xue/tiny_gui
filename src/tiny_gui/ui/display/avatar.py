@@ -3,12 +3,13 @@ Avatar 头像组件
 用图标、图片或文字展示用户信息
 """
 
-from typing import Optional, Tuple, Union
+from typing import Dict, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from ..core import BoxConstraints, Component
+from ..enums import ComponentSize
 
 
 class Avatar(Component):
@@ -24,16 +25,31 @@ class Avatar(Component):
 
     用法：
         Avatar(text="张三")
-        Avatar(text="张三", size=48)
+        Avatar(text="张三", size=48)            # 数值像素尺寸（具体值优先）
+        Avatar(text="张三", size="large")       # size 档位（主题三档 token 驱动）
         Avatar(src="avatar.png")
     """
 
+    # 私有字段类型声明：property 在 __init__ 之前引用这些字段，需类级注解供 mypy 推断
+    _size: Optional[Union[int, ComponentSize]]
+
+    @property
+    def _SIZE_CONFIG(self) -> Dict[ComponentSize, int]:
+        """size 三档 → 主题 token 映射（每次访问动态构建，遵循 §6 禁止导入时冻结）。"""
+        t = theme_manager.current_theme
+        return {
+            ComponentSize.SMALL: t.avatar_size_small,
+            ComponentSize.DEFAULT: t.avatar_size,
+            ComponentSize.LARGE: t.avatar_size_large,
+        }
+
     @property
     def effective_avatar_size(self) -> int:
-        """最终生效的头像尺寸（用户值优先于主题 avatar_size=40）。"""
-        if self._size is not None:
-            return self._size
-        return theme_manager.current_theme.avatar_size
+        """最终生效的头像尺寸（数值优先；枚举/字符串按 size 档位取主题值）。"""
+        if isinstance(self._size, (int, float)):
+            return int(self._size)
+        tier = self._size if isinstance(self._size, ComponentSize) else ComponentSize.DEFAULT
+        return self._SIZE_CONFIG[tier]
 
     def __init__(
         self,
@@ -42,7 +58,7 @@ class Avatar(Component):
         color: Optional[Color] = None,
         text_color: Optional[Color] = None,
         circle: bool = True,
-        size: Optional[int] = None,
+        size: Optional[Union[int, ComponentSize, str]] = None,
         font_size: Optional[int] = None,
         **kwargs,
     ):
@@ -53,17 +69,21 @@ class Avatar(Component):
             color: 背景颜色（None 时使用主题主色），接受 Color / str / tuple
             text_color: 文字颜色（None 时使用白色），接受 Color / str / tuple
             circle: 是否为圆形
-            size: 头像尺寸
+            size: 头像尺寸——数值为像素尺寸（具体值优先）；ComponentSize 或字符串 small/default/large
+                走主题三档 token（avatar_size_small/40/large）；None 使用 DEFAULT 档
             font_size: 字体大小（None 时使用默认 FONT_SIZE_BASE）
         """
         super().__init__(**kwargs)
+
+        # size setter 有相等性守卫（守卫会先读字段），需前置初始化
+        self._size = None
 
         self.text = text
         self.src = src
         self.color = color
         self.text_color = text_color
         self.circle = circle
-        self.size = size
+        self.size = self.convert_enum(size, ComponentSize) if isinstance(size, str) else size
         self.font_size = font_size
 
     @property
@@ -142,12 +162,21 @@ class Avatar(Component):
         return theme_manager.current_theme.font_size_base
 
     @property
-    def size(self) -> Optional[int]:
+    def size(self) -> Optional[Union[int, ComponentSize]]:
+        """头像尺寸：int 像素值，或 ComponentSize 档位（None = DEFAULT 档）。"""
         return self._size
 
     @size.setter
-    def size(self, value: Optional[int]):
-        self._size = value
+    def size(self, value: Optional[Union[int, ComponentSize, str]]):
+        if value is None:
+            new_size: Optional[Union[int, ComponentSize]] = None
+        elif isinstance(value, (int, float)):
+            new_size = int(value)
+        else:
+            new_size = self.convert_enum(value, ComponentSize)
+        if self._size == new_size:
+            return
+        self._size = new_size
         self.request_layout()
 
     def get_preferred_size(self) -> Tuple[float, float]:

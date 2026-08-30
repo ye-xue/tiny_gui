@@ -3,7 +3,7 @@ Select 下拉选择组件（组合式架构）
 支持单选、搜索过滤、禁用状态
 """
 
-from typing import TYPE_CHECKING, Any, Callable, List, Optional, Tuple, Union
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple, Union
 
 from ...core import Color
 from ...core.events import EventType
@@ -13,6 +13,7 @@ from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ..display import Text
 from ..display.icons import Down, Up
+from ..enums import ComponentSize
 from ..layouts import Column, Container, Expanded, Row, SizedBox
 
 if TYPE_CHECKING:
@@ -365,6 +366,7 @@ class Select(Component):
     _value: Any
     _selected_label: str
     _placeholder: str
+    _size: ComponentSize
     _font_size: Optional[int]
     _item_height: Optional[int]
     _color: Optional[Color]
@@ -377,23 +379,60 @@ class Select(Component):
     _hovered_index: int
 
     @property
+    def _SIZE_CONFIG(self) -> Dict[ComponentSize, Dict[str, int]]:
+        """size 三档 → 主题 token 映射（每次访问动态构建，遵循 §6 禁止导入时冻结）。"""
+        t = theme_manager.current_theme
+        return {
+            ComponentSize.SMALL: {
+                "height": t.height_small,
+                "font_size": t.font_size_sm,
+                "item_height": t.option_height_small,
+            },
+            ComponentSize.DEFAULT: {
+                "height": t.height_default,
+                "font_size": t.font_size_base,
+                "item_height": t.option_height,
+            },
+            ComponentSize.LARGE: {
+                "height": t.height_large,
+                "font_size": t.font_size_lg,
+                "item_height": t.option_height_large,
+            },
+        }
+
+    @property
+    def size(self) -> ComponentSize:
+        return self._size
+
+    @size.setter
+    def size(self, value: Union[ComponentSize, str]):
+        converted = self.convert_enum(value, ComponentSize)
+        if self._size == converted:
+            return
+        self._size = converted
+        # 触发框 Text 的 font_size 是构建时快照，size 变化需重建
+        self._rebuild_trigger()
+
+    @property
     def effective_item_height(self) -> int:
-        """最终生效的选项高度（用户值优先于主题 option_height=height_default）。"""
+        """最终生效的选项高度（用户值优先于 size 档位默认值）。"""
         if self._item_height is not None:
-            return self._item_height
-        return theme_manager.current_theme.option_height
+            return int(self._item_height)
+        return self._SIZE_CONFIG[self._size]["item_height"]
 
     @property
     def effective_height(self) -> int:
-        """最终生效的触发框高度（对齐 antd controlHeight）。"""
-        return theme_manager.current_theme.height_default
+        """最终生效的触发框高度（用户值优先于 size 档位默认值，对齐 antd controlHeight）。"""
+        if self.preferred_height is not None:
+            return int(self.preferred_height)
+        return self._SIZE_CONFIG[self._size]["height"]
 
     @property
     def effective_font_size(self) -> int:
-        """最终生效的字体大小（用户值优先于主题 font_size_base）。"""
+        """最终生效的字体大小（用户值优先于 size 档位默认值）。"""
         if self._font_size is not None:
-            return self._font_size
-        return theme_manager.current_theme.font_size_base
+            return int(self._font_size)
+        return self._SIZE_CONFIG[self._size]["font_size"]
 
     @property
     def value(self) -> Any:
@@ -460,6 +499,8 @@ class Select(Component):
         on_change: Optional[Callable[[Any], None]] = None,
         enabled: bool = True,
         color: Optional[Color] = None,
+        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
+        height: Optional[int] = None,
         filterable: bool = False,
         font_size: Optional[int] = None,
         item_height: Optional[int] = None,
@@ -473,9 +514,12 @@ class Select(Component):
             on_change: 选中值变化回调，参数为选中值
             enabled: 是否启用
             color: 主色（None 时使用主题 primary）
+            size: 组件尺寸（ComponentSize 或字符串 small/default/large），
+                决定触发框高度/字号/选项行高的默认值
+            height: 触发框高度（None 使用 size 档位默认值，遵循 §17）
             filterable: 是否可搜索过滤
-            font_size: 字体大小（None 时使用主题 font_size_base）
-            item_height: 选项行高（None 时使用主题 option_height）
+            font_size: 字体大小（None 使用 size 档位默认值）
+            item_height: 选项行高（None 使用 size 档位默认值）
         """
         # setter 依赖的前置字段：value/options/placeholder/enabled setter 调用 _rebuild_trigger，依赖以下子组件引用与状态
         self._dropdown_open = False
@@ -491,6 +535,7 @@ class Select(Component):
         # 各 setter 有相等性/引用守卫（守卫会先读字段），需前置初始化
         self._value = None
         self._placeholder = ""
+        self._size = ComponentSize.DEFAULT
         self._font_size = None
         self._item_height = None
         self._filterable = False
@@ -514,6 +559,9 @@ class Select(Component):
         self._options_source = options  # 与直接赋值保持引用同步（options setter 引用守卫）
         self.value = value
         self.color = color
+        self.size = self.convert_enum(size, ComponentSize)
+        # 使用基类 preferred_height 统一尺寸管理（避免与 Component.height 实例属性冲突，§17）
+        self.preferred_height = height
         self.item_height = item_height
         self.filterable = filterable
 

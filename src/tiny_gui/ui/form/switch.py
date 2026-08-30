@@ -3,7 +3,7 @@ Switch 开关组件
 布尔值切换控件，比 Checkbox 更直观
 """
 
-from typing import Callable, Optional, Tuple
+from typing import Callable, Dict, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
@@ -12,6 +12,7 @@ from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from ..core import BoxConstraints, Component
+from ..enums import ComponentSize
 
 
 class Switch(Component):
@@ -30,9 +31,64 @@ class Switch(Component):
         switch = Switch(label="启用通知", active_text="开", inactive_text="关")
     """
 
-    DEFAULT_WIDTH = 44
-    DEFAULT_HEIGHT = 22
-    DEFAULT_THUMB_SIZE = 18
+    # 私有字段类型声明：property 在 __init__ 之前引用这些字段，需类级注解供 mypy 推断
+    _size: ComponentSize
+    _thumb_size: Optional[int]
+    _font_size: Optional[int]
+
+    @property
+    def _SIZE_CONFIG(self) -> Dict[ComponentSize, Dict[str, int]]:
+        """size 三档 → 主题 token 映射（每次访问动态构建，遵循 §6 禁止导入时冻结）。"""
+        t = theme_manager.current_theme
+        return {
+            ComponentSize.SMALL: {
+                "width": t.switch_width_small,
+                "height": t.switch_height_small,
+                "thumb_size": t.switch_thumb_size_small,
+                "font_size": t.font_size_sm,
+            },
+            ComponentSize.DEFAULT: {
+                "width": t.switch_width,
+                "height": t.switch_height,
+                "thumb_size": t.switch_thumb_size,
+                "font_size": t.font_size_base,
+            },
+            ComponentSize.LARGE: {
+                "width": t.switch_width_large,
+                "height": t.switch_height_large,
+                "thumb_size": t.switch_thumb_size_large,
+                "font_size": t.font_size_lg,
+            },
+        }
+
+    @property
+    def size(self) -> ComponentSize:
+        return self._size
+
+    @size.setter
+    def size(self, value: Union[ComponentSize, str]):
+        converted = self.convert_enum(value, ComponentSize)
+        if self._size == converted:
+            return
+        self._size = converted
+        self.request_layout()
+
+    @property
+    def effective_width(self) -> int:
+        """轨道宽度（size 档位；带内部文字时按内容加宽）。"""
+        return self._SIZE_CONFIG[self._size]["width"]
+
+    @property
+    def effective_height(self) -> int:
+        """轨道高度（size 档位）。"""
+        return self._SIZE_CONFIG[self._size]["height"]
+
+    @property
+    def effective_thumb_size(self) -> int:
+        """滑块尺寸（用户值优先于 size 档位默认值）。"""
+        if self._thumb_size is not None:
+            return int(self._thumb_size)
+        return self._SIZE_CONFIG[self._size]["thumb_size"]
 
     @property
     def value(self) -> bool:
@@ -62,7 +118,8 @@ class Switch(Component):
         enabled: bool = True,
         active_color: Optional[Color] = None,
         inactive_color: Optional[Color] = None,
-        thumb_size: int = DEFAULT_THUMB_SIZE,
+        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
+        thumb_size: Optional[int] = None,
         font_size: Optional[int] = None,
         **kwargs,
     ):
@@ -76,9 +133,14 @@ class Switch(Component):
             enabled: 是否启用
             active_color: 开启状态颜色（None 时使用主题 primary）
             inactive_color: 关闭状态颜色（None 时使用主题 fill_quaternary，antd colorFillQuaternary）
-            thumb_size: 滑块尺寸
-            font_size: 标签字体大小（None 时使用主题 font_size_base）
+            size: 组件尺寸（ComponentSize 或字符串 small/default/large），
+                决定轨道宽高/滑块尺寸/字号的默认值（来自主题三档 token）
+            thumb_size: 滑块尺寸（None 使用 size 档位默认值）
+            font_size: 标签字体大小（None 使用 size 档位默认值）
         """
+        # size setter 有相等性守卫（守卫会先读字段），需前置初始化
+        self._size = ComponentSize.DEFAULT
+
         super().__init__(**kwargs)
 
         # 纯内部状态（无 property）
@@ -97,6 +159,7 @@ class Switch(Component):
         self.inactive_text = inactive_text
         self.active_color = active_color
         self.inactive_color = inactive_color
+        self.size = self.convert_enum(size, ComponentSize)
         self.thumb_size = thumb_size
         self.font_size = font_size
 
@@ -164,10 +227,10 @@ class Switch(Component):
 
     @property
     def effective_font_size(self) -> int:
-        """最终生效的字体大小（用户值优先于主题 font_size_base）。"""
+        """最终生效的字体大小（用户值优先于 size 档位默认值）。"""
         if self._font_size is not None:
-            return self._font_size
-        return theme_manager.current_theme.font_size_base
+            return int(self._font_size)
+        return self._SIZE_CONFIG[self._size]["font_size"]
 
     @property
     def thumb_size(self) -> Optional[int]:
@@ -225,14 +288,14 @@ class Switch(Component):
         max_text = max(self._active_text, self._inactive_text, key=len)
         text_w = self._estimate_text_width(max_text, inner_font_size)
 
-        thumb = self._thumb_size or self.DEFAULT_THUMB_SIZE
-        sh = self.DEFAULT_HEIGHT
+        thumb = self.effective_thumb_size
+        sh = self.effective_height
         padding = (sh - thumb) / 2
         min_sw = padding * 2 + thumb + text_w + 8
         return min_sw
 
     def _get_effective_switch_width(self) -> float:
-        sw: float = self.DEFAULT_WIDTH
+        sw: float = self.effective_width
         inner_sw = self._calculate_inner_text_switch_width()
         if inner_sw > sw:
             sw = inner_sw
@@ -240,7 +303,7 @@ class Switch(Component):
 
     def get_preferred_size(self) -> Tuple[float, float]:
         sw = self._get_effective_switch_width()
-        sh = self.DEFAULT_HEIGHT
+        sh = self.effective_height
         h = max(sh, (self.effective_font_size) + 4)
 
         w = sw
@@ -258,8 +321,8 @@ class Switch(Component):
 
     def render(self, context: IGraphicsContext):
         sw = self._get_effective_switch_width()
-        sh = self.DEFAULT_HEIGHT
-        thumb = self._thumb_size or self.DEFAULT_THUMB_SIZE
+        sh = self.effective_height
+        thumb = self.effective_thumb_size
         # 局部坐标：track 起始 y 居中
         track_y = (self.height - sh) / 2
 

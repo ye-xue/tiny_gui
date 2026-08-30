@@ -39,7 +39,20 @@ class TestSlider:
 
     def test_default_height(self):
         s = Slider()
-        assert s._track_height == Slider.DEFAULT_TRACK_HEIGHT
+        # None = 使用 size 档位默认值（DEFAULT 档 = 主题 slider_rail_size）
+        assert s._track_height is None
+        assert s.effective_track_height == 4
+        assert s.effective_thumb_size == 14
+
+    def test_size_tiers(self):
+        assert Slider(size="small").get_preferred_size()[1] == 12 + 10
+        assert Slider().get_preferred_size()[1] == 14 + 10
+        assert Slider(size="large").get_preferred_size()[1] == 16 + 10
+
+    def test_concrete_overrides_size(self):
+        s = Slider(size="large", track_height=8, thumb_size=22)
+        assert s.effective_track_height == 8
+        assert s.effective_thumb_size == 22
 
     def test_layout(self):
         s = Slider()

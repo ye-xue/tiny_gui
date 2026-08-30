@@ -5,7 +5,7 @@ Text 组件完整功能演示
 展示所有文本类型、尺寸和交互效果
 """
 
-from tiny_gui.ui import Column, Divider, ListView, Row, SizedBox, Text, Window
+from tiny_gui.ui import Column, ComponentSize, Divider, ListView, Row, SizedBox, Text, Window
 from tiny_gui.ui.enums import ComponentType
 
 
@@ -45,15 +45,21 @@ def create_demo_window():
             # ========== 第二部分：文本尺寸 ==========
             Text(text="2️⃣  文本尺寸（size）", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="不同尺寸，使用font_size配置字体大小", type=ComponentType.INFO, font_size=12),
+            Text(
+                text="size 三档字号由主题 token 驱动（font_size_sm/base/lg）；具体值 font_size 优先于 size",
+                type=ComponentType.INFO,
+                font_size=12,
+            ),
             SizedBox(height=15),
             Column(
                 children=[
-                    Text(text="小号文本 (12px)", font_size=12),
+                    Text(text="Small 文本 (size=small)", size="small"),
                     SizedBox(height=8),
-                    Text(text="默认文本 (14px)", font_size=14),
+                    Text(text="Default 文本（默认档）"),
                     SizedBox(height=8),
-                    Text(text="大号文本 (16px)", font_size=16),
+                    Text(text="Large 文本 (size=large)", size=ComponentSize.LARGE),
+                    SizedBox(height=8),
+                    Text(text="Large + font_size=20（具体值覆盖）", size="large", font_size=20),
                 ],
                 spacing=5,
             ),

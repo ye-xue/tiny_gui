@@ -5,7 +5,7 @@ Switch 开关组件完整功能演示
 展示开关切换、标签、禁用、尺寸等效果
 """
 
-from tiny_gui.ui import Column, ListView, Row, SizedBox, Switch, Text, Window
+from tiny_gui.ui import Column, ComponentSize, ListView, Row, SizedBox, Switch, Text, Window
 
 
 def create_demo_window():
@@ -81,15 +81,19 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-            Text(text="5  不同尺寸", font_size=18, bold=True),
+            Text(text="5  不同尺寸（size 参数）", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="使用 SizedBox 包裹实现不同尺寸", type="info", font_size=12),
+            Text(
+                text="size 三档尺寸由主题 token 驱动（switch_width/height/thumb_size）；具体值优先于 size",
+                type="info",
+                font_size=12,
+            ),
             SizedBox(height=15),
             Column(
                 children=[
                     Row(
                         children=[
-                            SizedBox(width=40, height=20, child=Switch(value=True)),
+                            Switch(value=True, size="small"),
                             SizedBox(width=15),
                             Text(text="Small", font_size=12),
                         ]
@@ -105,9 +109,18 @@ def create_demo_window():
                     SizedBox(height=15),
                     Row(
                         children=[
-                            SizedBox(width=60, height=30, child=Switch(value=True)),
+                            Switch(value=True, size=ComponentSize.LARGE),
                             SizedBox(width=15),
                             Text(text="Large"),
+                        ]
+                    ),
+                    SizedBox(height=15),
+                    Row(
+                        children=[
+                            # 具体值优先于 size 档位（§17）：档位 large 的轨道 + 覆盖滑块
+                            Switch(value=True, size="large", thumb_size=20),
+                            SizedBox(width=15),
+                            Text(text="Large + thumb_size=20", font_size=12),
                         ]
                     ),
                 ],

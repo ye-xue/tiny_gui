@@ -5,7 +5,7 @@ Rate 评分组件完整功能演示
 展示基础评分、半星、只读、自定义数量等效果
 """
 
-from tiny_gui.ui import Column, ListView, Rate, SizedBox, Text, Window
+from tiny_gui.ui import Column, ComponentSize, ListView, Rate, SizedBox, Text, Window
 
 
 def create_demo_window():
@@ -81,20 +81,27 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-            Text(text="5  不同尺寸", font_size=18, bold=True),
+            Text(text="5  不同尺寸（size 参数）", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="使用 star_size 参数调整星星大小", type="info", font_size=12),
+            Text(
+                text="size 三档尺寸由主题 token 驱动（rate_star_size/rate_gap）；具体值优先于 size",
+                type="info",
+                font_size=12,
+            ),
             SizedBox(height=15),
             Column(
                 children=[
-                    Text(text="小尺寸 (Small)"),
-                    Rate(value=3, star_size=16),
+                    Text(text="Small (size=small)"),
+                    Rate(value=3, size="small"),
                     SizedBox(height=15),
-                    Text(text="默认尺寸 (Default)"),
+                    Text(text="Default（默认档）"),
                     Rate(value=3),
                     SizedBox(height=15),
-                    Text(text="大尺寸 (Large)"),
-                    Rate(value=3, star_size=32),
+                    Text(text="Large (size=large)"),
+                    Rate(value=3, size=ComponentSize.LARGE),
+                    SizedBox(height=15),
+                    Text(text="Large + star_size=32（具体值覆盖）"),
+                    Rate(value=3, size="large", star_size=32),
                 ],
                 spacing=5,
             ),

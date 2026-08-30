@@ -3,7 +3,7 @@ Input 输入框组件
 支持多种类型(text/password/textarea)，支持中文输入法，支持主题参数自定义
 """
 
-from typing import Callable, Optional, Tuple, Union
+from typing import Callable, Dict, Optional, Tuple, Union
 
 from ...core import Font, Rect
 from ...core.events import EventType, ImePurpose
@@ -18,7 +18,7 @@ from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
 from ..core import BoxConstraints, Component
-from ..enums import InputType
+from ..enums import ComponentSize, InputType
 
 
 class Input(Component):
@@ -31,6 +31,7 @@ class Input(Component):
     # 私有字段类型声明：property 在 __init__ 之前引用这些字段，需类级注解供 mypy 推断
     _text: str
     _input_type: InputType
+    _size: ComponentSize
     _padding_x: Optional[int]
     _padding_y: Optional[int]
     _font_size: Optional[int]
@@ -47,6 +48,40 @@ class Input(Component):
     _clearable: bool
     _password_toggle: bool
     _borderless: bool
+
+    @property
+    def _SIZE_CONFIG(self) -> Dict[ComponentSize, Dict[str, int]]:
+        """size 三档 → 主题 token 映射（每次访问动态构建，遵循 §6 禁止导入时冻结）。"""
+        t = theme_manager.current_theme
+        return {
+            ComponentSize.SMALL: {
+                "height": t.height_small,
+                "font_size": t.font_size_sm,
+                "padding_x": t.control_padding_horizontal_sm,
+            },
+            ComponentSize.DEFAULT: {
+                "height": t.height_default,
+                "font_size": t.font_size_base,
+                "padding_x": t.control_padding_horizontal,
+            },
+            ComponentSize.LARGE: {
+                "height": t.height_large,
+                "font_size": t.font_size_lg,
+                "padding_x": t.control_padding_horizontal_lg,
+            },
+        }
+
+    @property
+    def size(self) -> ComponentSize:
+        return self._size
+
+    @size.setter
+    def size(self, value: Union[ComponentSize, str]):
+        converted = self.convert_enum(value, ComponentSize)
+        if self._size == converted:
+            return
+        self._size = converted
+        self.request_layout()
 
     @property
     def text(self) -> str:
@@ -76,9 +111,10 @@ class Input(Component):
 
     @property
     def effective_height(self) -> int:
+        """最终高度：拖拽调整结果优先（textarea 运行时覆盖），否则按 size 档位取主题高度。"""
         if self._resize_height is not None:
             return self._resize_height
-        return theme_manager.current_theme.height_default
+        return self._SIZE_CONFIG[self._size]["height"]
 
     @property
     def border_radius(self) -> int:
@@ -128,12 +164,17 @@ class Input(Component):
 
     @property
     def effective_font_size(self) -> int:
-        return self._font_size if self._font_size is not None else theme_manager.current_theme.font_size_base
+        """最终字号（用户值优先于 size 档位默认值）。"""
+        if self._font_size is not None:
+            return int(self._font_size)
+        return self._SIZE_CONFIG[self._size]["font_size"]
 
     @property
     def effective_padding_x(self) -> int:
-        """最终生效的水平内边距（用户值优先于主题 control_padding_horizontal）。"""
-        return self._padding_x if self._padding_x is not None else theme_manager.current_theme.control_padding_horizontal
+        """最终生效的水平内边距（用户值优先于 size 档位默认值）。"""
+        if self._padding_x is not None:
+            return int(self._padding_x)
+        return self._SIZE_CONFIG[self._size]["padding_x"]
 
     @property
     def effective_padding_y(self) -> int:
@@ -276,6 +317,7 @@ class Input(Component):
     def __init__(
         self,
         text: str = "",
+        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
         placeholder: str = "",
         font_size: Optional[int] = None,
         max_length: int = 0,
@@ -299,15 +341,16 @@ class Input(Component):
         """
         Args:
             text: 输入框文本
+            size: 组件尺寸（ComponentSize 或字符串 small/default/large），决定高度/字号/水平内边距的默认值
             placeholder: 占位提示文本
-            font_size: 字体大小
+            font_size: 字体大小（None 使用 size 档位默认值）
             max_length: 最大字符长度（0 表示不限制）
             max_lines: 最大行数（多行模式，0 表示不限制）
             min_lines: 最小行数（多行模式）
             resizable: 是否允许拖拽调整高度（多行模式）
             on_change: 文本变化回调函数
             input_type: 输入类型，可选 InputType.TEXT / InputType.PASSWORD / InputType.TEXTAREA
-            padding_x: 水平内边距（None 时使用主题 control_padding_horizontal）
+            padding_x: 水平内边距（None 时使用 size 档位默认值）
             padding_y: 垂直内边距（None 时使用主题 control_padding_vertical）
             border_radius: 边框圆角（None 使用默认值）
             readonly: 是否只读
@@ -334,6 +377,7 @@ class Input(Component):
         self._max_length = 0
         self._text = ""
         self._input_type = InputType.TEXT
+        self._size = ComponentSize.DEFAULT
         self._border_radius = None
         self._padding_x = None
         self._padding_y = None
@@ -362,6 +406,7 @@ class Input(Component):
         self.password_toggle = password_toggle
         self.borderless = borderless
         self.text = text
+        self.size = self.convert_enum(size, ComponentSize)
         self.input_type = self.convert_enum(input_type, InputType)  # setter 会同步设置 password/multiline
         self.padding_x = padding_x
         self.padding_y = padding_y

@@ -2,7 +2,7 @@
 Text 组件
 """
 
-from typing import Optional, Tuple, Union
+from typing import Dict, List, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
@@ -11,7 +11,7 @@ from ...core.text_utils import estimate_text_width, get_cluster_boundaries, snap
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from ..core import BoxConstraints, Component
-from ..enums import ComponentType
+from ..enums import ComponentSize, ComponentType
 
 
 class Text(Component):
@@ -20,12 +20,41 @@ class Text(Component):
     # 私有字段类型声明：property 在 __init__ 之前引用这些字段，需类级注解供 mypy 推断
     _text: str
     _type: ComponentType
+    _size: ComponentSize
+    _measured_size: Optional[Tuple[float, float]]
+    _lines: List[str]
+    _line_prefix_sums: List[int]
     _bold: bool
     _max_width: Optional[int]
     _wrap: bool
     _color: Optional[Color]
     _font_size: Optional[int]
     _selectable: bool
+
+    @property
+    def _SIZE_CONFIG(self) -> Dict[ComponentSize, Dict[str, int]]:
+        """size 三档 → 主题 token 映射（每次访问动态构建，遵循 §6 禁止导入时冻结）。"""
+        t = theme_manager.current_theme
+        return {
+            ComponentSize.SMALL: {"font_size": t.font_size_sm},
+            ComponentSize.DEFAULT: {"font_size": t.font_size_base},
+            ComponentSize.LARGE: {"font_size": t.font_size_lg},
+        }
+
+    @property
+    def size(self) -> ComponentSize:
+        return self._size
+
+    @size.setter
+    def size(self, value: Union[ComponentSize, str]):
+        converted = self.convert_enum(value, ComponentSize)
+        if self._size == converted:
+            return
+        self._size = converted
+        self._measured_size = None
+        self._lines = []
+        self._line_prefix_sums = [0]
+        self.request_layout()
 
     @property
     def text(self):
@@ -37,7 +66,7 @@ class Text(Component):
             return
         self._text = value
         # ✅ 清除测量缓存和分行缓存，确保下次重新测量
-        self._measured_size: Optional[Tuple[float, float]] = None
+        self._measured_size = None
         self._lines = []
         self._line_prefix_sums = [0]
         self.request_layout()  # ← 已包含 request_repaint()
@@ -70,10 +99,10 @@ class Text(Component):
 
     @property
     def effective_font_size(self) -> int:
-        """最终生效的字体大小（用户值优先于主题 font_size_base）。"""
+        """最终生效的字体大小（用户值优先于 size 档位默认值）。"""
         if self._font_size is not None:
-            return self._font_size
-        return theme_manager.current_theme.font_size_base
+            return int(self._font_size)
+        return self._SIZE_CONFIG[self._size]["font_size"]
 
     @property
     def bold(self):
@@ -151,6 +180,7 @@ class Text(Component):
         self,
         text: str = "",
         type: Union[ComponentType, str] = ComponentType.DEFAULT,
+        size: Union[ComponentSize, str] = ComponentSize.DEFAULT,
         font_size: Optional[int] = None,
         bold: bool = False,
         max_width: Optional[int] = None,
@@ -163,7 +193,8 @@ class Text(Component):
         Args:
             text: 文本内容
             type: 文本类型，可选值为 ComponentType 枚举或字符串（default/primary/success/warning/danger/info）
-            font_size: 字体大小
+            size: 组件尺寸（ComponentSize 或字符串 small/default/large），决定默认字号
+            font_size: 字体大小（None 使用 size 档位默认值）
             bold: 是否加粗
             max_width: 最大宽度（None 表示不限制）
             wrap: 是否自动换行
@@ -176,6 +207,7 @@ class Text(Component):
         self._color = None
         self._text = ""
         self._type = ComponentType.DEFAULT
+        self._size = ComponentSize.DEFAULT
         self._font_size = None
         self._bold = False
         self._max_width = None
@@ -193,6 +225,7 @@ class Text(Component):
         self.color = color
         self.text = text
         self.type = type
+        self.size = self.convert_enum(size, ComponentSize)
         self.font_size = font_size
         self.bold = bold
         self.max_width = max_width
