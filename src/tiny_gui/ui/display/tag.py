@@ -46,6 +46,16 @@ class Tag(Component):
         ComponentType.INFO: "info",
     }
 
+    # 私有字段类型声明：property 在 __init__ 之前引用这些字段，需类级注解供 mypy 推断
+    _text: str
+    _type: ComponentType
+    _closable: bool
+    _light: bool
+    _dark: bool
+    _font_size: Optional[int]
+    _padding_x: Optional[int]
+    _color: Optional[Color]
+    _close_size: Optional[int]
     _close_icon: Optional[Icon]
 
     def _get_colors(self) -> dict:
@@ -235,6 +245,17 @@ class Tag(Component):
         if self._padding_x == value:
             return
         self._padding_x = value
+        self.request_layout()
+
+    @property
+    def close_size(self) -> Optional[int]:
+        return self._close_size
+
+    @close_size.setter
+    def close_size(self, value: Optional[int]):
+        if self._close_size == value:
+            return
+        self._close_size = value
         self.request_layout()
 
     @property

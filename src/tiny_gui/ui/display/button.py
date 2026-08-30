@@ -27,6 +27,17 @@ class Button(Component):
         ComponentType.INFO: "info",
     }
 
+    # 私有字段类型声明：property 在 __init__ 之前引用这些字段，需类级注解供 mypy 推断
+    _text: str
+    _type: ComponentType
+    _padding_x: Optional[int]
+    _font_size: Optional[int]
+    _color: Optional[Color]
+    _border_radius: Optional[int]
+    _only_text: bool
+    _round: bool
+    _plain: bool
+
     @property
     def effective_padding_x(self) -> int:
         """最终生效的水平内边距（用户值优先于主题 control_padding_horizontal）。"""
@@ -119,8 +130,6 @@ class Button(Component):
             ComponentType.INFO: theme_manager.current_theme.info,
         }
         return color_map.get(self._type, theme_manager.current_theme.primary)
-
-    _border_radius: Optional[int]
 
     @property
     def border_radius(self) -> Optional[int]:

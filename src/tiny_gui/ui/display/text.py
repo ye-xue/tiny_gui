@@ -17,6 +17,16 @@ from ..enums import ComponentType
 class Text(Component):
     """文本组件 - 支持选择复制"""
 
+    # 私有字段类型声明：property 在 __init__ 之前引用这些字段，需类级注解供 mypy 推断
+    _text: str
+    _type: ComponentType
+    _bold: bool
+    _max_width: Optional[int]
+    _wrap: bool
+    _color: Optional[Color]
+    _font_size: Optional[int]
+    _selectable: bool
+
     @property
     def text(self):
         return self._text
@@ -57,8 +67,6 @@ class Text(Component):
         self._lines = []
         self._line_prefix_sums = [0]
         self.request_layout()
-
-    _font_size: Optional[int]
 
     @property
     def effective_font_size(self) -> int:
@@ -109,8 +117,6 @@ class Text(Component):
         if self._selectable != value:
             self._selectable = value
             self.request_repaint()
-
-    _selectable: bool
 
     @property
     def color(self) -> Optional[Color]:

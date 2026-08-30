@@ -42,6 +42,15 @@ class Alert(Component):
 
     """
 
+    # 私有字段类型声明：property 在 __init__ 之前引用这些字段，需类级注解供 mypy 推断
+    _type: ComponentType
+    _title: str
+    _message: str
+    _closable: bool
+    _show_icon: bool
+    _center: bool
+    _color: Optional[Color]
+
     def _get_type_colors(self) -> dict:
         """按类型从当前主题动态解析配色（主题切换安全，对齐 EP：bg=X_light9 / border=X_light8 / title=X）。"""
         theme = theme_manager.current_theme

@@ -30,6 +30,26 @@ class Input(Component):
     _BLINK_INTERVAL_MS = 350
     _blink_timer_id: Optional[int]
 
+    # 私有字段类型声明：property 在 __init__ 之前引用这些字段，需类级注解供 mypy 推断
+    _text: str
+    _input_type: InputType
+    _padding_x: Optional[int]
+    _padding_y: Optional[int]
+    _font_size: Optional[int]
+    _border_radius: Optional[int]
+    _ime_allowed: bool
+    _ime_purpose: ImePurpose
+    _show_password: bool
+    _readonly: bool
+    _placeholder: str
+    _max_length: int
+    _max_lines: int
+    _min_lines: int
+    _resizable: bool
+    _clearable: bool
+    _password_toggle: bool
+    _borderless: bool
+
     @property
     def text(self) -> str:
         return self._text
@@ -61,8 +81,6 @@ class Input(Component):
         if self._resize_height is not None:
             return self._resize_height
         return theme_manager.current_theme.height_default
-
-    _border_radius: Optional[int]
 
     @property
     def border_radius(self) -> int:

@@ -3,7 +3,7 @@ Select 下拉选择组件（组合式架构）
 支持单选、搜索过滤、禁用状态
 """
 
-from typing import Any, Callable, List, Optional, Tuple, Union
+from typing import TYPE_CHECKING, Any, Callable, List, Optional, Tuple, Union
 
 from ...core import Color
 from ...core.events import EventType
@@ -14,6 +14,9 @@ from ..core import BoxConstraints, Component
 from ..display import Text
 from ..display.icons import Down, Up
 from ..layouts import Column, Container, Expanded, Row, SizedBox
+
+if TYPE_CHECKING:
+    from .input import Input
 
 
 class SelectOption:
@@ -357,6 +360,23 @@ class Select(Component):
     DEFAULT_MAX_VISIBLE_ITEMS = 6
     GAP = 4
 
+    # 私有字段类型声明：property 在 __init__ 之前引用这些字段，需类级注解供 mypy 推断
+    _options: List[SelectOption]
+    _options_source: Optional[List[Union[SelectOption, str, tuple]]]
+    _value: Any
+    _selected_label: str
+    _placeholder: str
+    _font_size: Optional[int]
+    _item_height: Optional[int]
+    _color: Optional[Color]
+    _filterable: bool
+    _filter_text: str
+    _filter_input: Optional["Input"]
+    _trigger: Optional[Container]
+    _trigger_text: Optional[Text]
+    _dropdown: Optional[Container]
+    _hovered_index: int
+
     @property
     def effective_item_height(self) -> int:
         """最终生效的选项高度（用户值优先于主题 option_height=height_default）。"""
@@ -561,9 +581,6 @@ class Select(Component):
             return
         self._color = val
         self.request_repaint()
-
-    _color: Optional[Color]
-    _font_size: Optional[int]
 
     @property
     def effective_color(self) -> Color:

@@ -220,7 +220,7 @@ class Notification(_OverlayComponentBase):
             return
         local_x, local_y = event.local_x, event.local_y
 
-        y_offset = 0
+        y_offset = 0.0
         found = -1
         for i, item in enumerate(self._items):
             item_h = self._get_item_height(item)
@@ -274,7 +274,7 @@ class Notification(_OverlayComponentBase):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        y_offset = 0
+        y_offset = 0.0
         for i, item in enumerate(self._items):
             if not item.visible:
                 continue
