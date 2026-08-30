@@ -66,6 +66,11 @@ class Tree(Component):
         return theme_manager.current_theme.tree_indent
 
     @property
+    def effective_row_height(self) -> float:
+        """最终生效的行高（render/layout 时动态读取主题 height_small，切主题自动更新）。"""
+        return theme_manager.current_theme.height_small
+
+    @property
     def scrollbar_mode(self) -> ScrollbarMode:
         return self._scrollbar_mode
 
@@ -96,7 +101,6 @@ class Tree(Component):
         self._content_size: float = 0
         self._on_select = on_select
         self._on_expand = on_expand
-        self._row_height = theme_manager.current_theme.height_small
 
         # property 参数走 setter
         self.nodes = nodes or []
@@ -129,7 +133,7 @@ class Tree(Component):
             return
         local_y = event.local_y
         visible = self._flatten_visible_nodes()
-        idx = int((local_y + self.scroll_offset) / self._row_height)
+        idx = int((local_y + self.scroll_offset) / self.effective_row_height)
         found = None
         if 0 <= idx < len(visible):
             node, _ = visible[idx]
@@ -151,7 +155,7 @@ class Tree(Component):
             return
         local_x, local_y = event.local_x, event.local_y
         visible = self._flatten_visible_nodes()
-        idx = int((local_y + self.scroll_offset) / self._row_height)
+        idx = int((local_y + self.scroll_offset) / self.effective_row_height)
         if 0 <= idx < len(visible):
             node, depth = visible[idx]
             if node.disabled:
@@ -199,7 +203,7 @@ class Tree(Component):
         self.request_repaint()
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        total_height = len(self._flatten_visible_nodes()) * self._row_height
+        total_height = len(self._flatten_visible_nodes()) * self.effective_row_height
         return (200, total_height)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
@@ -212,7 +216,7 @@ class Tree(Component):
         self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
         self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
 
-        total_height = len(self._flatten_visible_nodes()) * self._row_height
+        total_height = len(self._flatten_visible_nodes()) * self.effective_row_height
         self._content_size = total_height
         self.max_scroll = max(0.0, total_height - self.height)
         self.scroll_offset = max(0.0, min(self.scroll_offset, self.max_scroll))
@@ -241,19 +245,19 @@ class Tree(Component):
         context.clip_rect(0, 0, self.width, self.height)
 
         for i, (node, depth) in enumerate(visible):
-            row_y = i * self._row_height - self.scroll_offset
+            row_y = i * self.effective_row_height - self.scroll_offset
 
             # 跳过不可见行
-            if row_y + self._row_height < 0:
+            if row_y + self.effective_row_height < 0:
                 continue
             if row_y > self.height:
                 break
 
             if node.selected:
-                sel_rect = Rect(0, row_y, self.width, self._row_height)
+                sel_rect = Rect(0, row_y, self.width, self.effective_row_height)
                 context.draw_rectangle(sel_rect, fill_color=selected_bg_color)
             elif node == self._hovered_node:
-                hov_rect = Rect(0, row_y, self.width, self._row_height)
+                hov_rect = Rect(0, row_y, self.width, self.effective_row_height)
                 context.draw_rectangle(hov_rect, fill_color=hover_bg_color)
 
             indent_x = depth * self.effective_indent
@@ -261,7 +265,7 @@ class Tree(Component):
             if node.children:
                 arrow_s = 12
                 arrow_x = depth * self.effective_indent + 4
-                arrow_y = i * self._row_height - self.scroll_offset + (self._row_height - arrow_s) / 2
+                arrow_y = i * self.effective_row_height - self.scroll_offset + (self.effective_row_height - arrow_s) / 2
                 if node.expanded:
                     icon = Down(size=arrow_s, color=theme_manager.current_theme.text_tertiary)
                 else:
@@ -279,7 +283,7 @@ class Tree(Component):
                 primary_color if node.selected else (disabled_color if node.disabled else text_color)
             )
             _, text_height = context.measure_text(node.label, font)
-            text_y = row_y + (self._row_height - text_height) / 2
+            text_y = row_y + (self.effective_row_height - text_height) / 2
             label_rect = Rect(text_x, text_y, self.width - text_x, text_height)
             context.draw_text(node.label, label_rect, font, label_color)
 

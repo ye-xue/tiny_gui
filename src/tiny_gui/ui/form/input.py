@@ -24,8 +24,6 @@ from ..enums import InputType
 class Input(Component):
     """输入框组件 - 支持多种类型(text/password/textarea)，支持中文输入法，支持主题参数自定义"""
 
-    DEFAULT_PADDING_X = 12
-    DEFAULT_PADDING_Y = 8
     # 光标闪烁周期（毫秒，timer 驱动）
     _BLINK_INTERVAL_MS = 350
     _blink_timer_id: Optional[int]
@@ -134,11 +132,13 @@ class Input(Component):
 
     @property
     def effective_padding_x(self) -> int:
-        return self._padding_x if self._padding_x is not None else self.DEFAULT_PADDING_X
+        """最终生效的水平内边距（用户值优先于主题 control_padding_horizontal）。"""
+        return self._padding_x if self._padding_x is not None else theme_manager.current_theme.control_padding_horizontal
 
     @property
     def effective_padding_y(self) -> int:
-        return self._padding_y if self._padding_y is not None else self.DEFAULT_PADDING_Y
+        """最终生效的垂直内边距（用户值优先于主题 control_padding_vertical）。"""
+        return self._padding_y if self._padding_y is not None else theme_manager.current_theme.control_padding_vertical
 
     @property
     def ime_allowed(self) -> bool:
@@ -284,8 +284,8 @@ class Input(Component):
         resizable: bool = False,
         on_change: Optional[Callable] = None,
         input_type: Union[InputType, str] = InputType.TEXT,
-        padding_x: int = DEFAULT_PADDING_X,
-        padding_y: int = DEFAULT_PADDING_Y,
+        padding_x: Optional[int] = None,
+        padding_y: Optional[int] = None,
         border_radius: Optional[int] = None,
         readonly: bool = False,
         enabled: bool = True,
@@ -307,8 +307,8 @@ class Input(Component):
             resizable: 是否允许拖拽调整高度（多行模式）
             on_change: 文本变化回调函数
             input_type: 输入类型，可选 InputType.TEXT / InputType.PASSWORD / InputType.TEXTAREA
-            padding_x: 水平内边距
-            padding_y: 垂直内边距
+            padding_x: 水平内边距（None 时使用主题 control_padding_horizontal）
+            padding_y: 垂直内边距（None 时使用主题 control_padding_vertical）
             border_radius: 边框圆角（None 使用默认值）
             readonly: 是否只读
             enabled: 是否启用
@@ -574,7 +574,7 @@ class Input(Component):
         if self.multiline:
             line_height = self._calc_line_height()
             display_lines = self._calc_display_lines()
-            auto_height = display_lines * line_height + (self.effective_padding_y or self.DEFAULT_PADDING_Y) * 2
+            auto_height = display_lines * line_height + self.effective_padding_y * 2
             if self._resize_height is not None:
                 auto_height = max(auto_height, self._resize_height)
             return (width, auto_height)

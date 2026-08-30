@@ -124,7 +124,6 @@ class Radio(Component):
         Radio(label="独立选项", on_change=lambda v: print(v))
     """
 
-    DEFAULT_DOT_SIZE = 16
 
     @property
     def value(self) -> str:
@@ -198,11 +197,12 @@ class Radio(Component):
 
     @property
     def effective_dot_size(self) -> int:
+        """最终生效的圆点尺寸（用户值 > 组值 > 主题 radio_size）。"""
         if self._dot_size is not None:
             return self._dot_size
         if isinstance(self.parent, RadioGroup) and self.parent._group_dot_size is not None:
             return self.parent._group_dot_size
-        return self.DEFAULT_DOT_SIZE
+        return theme_manager.current_theme.radio_size
 
     @property
     def effective_font_size(self) -> int:

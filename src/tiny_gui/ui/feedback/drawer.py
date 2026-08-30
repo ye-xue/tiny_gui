@@ -42,7 +42,6 @@ class Drawer(_OverlayComponentBase):
     # Drawer 作为普通子组件渲染（不注册到 OverlayStack）
     _overlay_layer_name = None
 
-    DEFAULT_PANEL_SIZE = 300
 
     @property
     def visible(self) -> bool:
@@ -107,13 +106,13 @@ class Drawer(_OverlayComponentBase):
     @property
     def _panel_width(self) -> float:
         if self._direction in (DrawerDirection.LEFT, DrawerDirection.RIGHT):
-            return min(self.width, self.DEFAULT_PANEL_SIZE)
+            return min(self.width, theme_manager.current_theme.drawer_width)
         return self.width
 
     @property
     def _panel_height(self) -> float:
         if self._direction in (DrawerDirection.TOP, DrawerDirection.BOTTOM):
-            return min(self.height, self.DEFAULT_PANEL_SIZE)
+            return min(self.height, theme_manager.current_theme.drawer_width)
         return self.height
 
     @property

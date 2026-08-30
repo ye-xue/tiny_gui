@@ -71,7 +71,7 @@ class Dialog(_OverlayComponentBase):
         close_on_click_mask: bool = False,
         close_on_esc: bool = True,
         show_close_button: bool = True,
-        width: int = 420,
+        width: Optional[int] = None,
         on_confirm: Optional[Callable] = None,
         on_cancel: Optional[Callable] = None,
         on_close: Optional[Callable] = None,
@@ -89,7 +89,7 @@ class Dialog(_OverlayComponentBase):
             close_on_click_mask: 点击遮罩是否关闭
             close_on_esc: 是否支持 ESC 键关闭
             show_close_button: 是否显示关闭按钮
-            width: 对话框宽度
+            width: 对话框宽度，None 时使用主题 modal_width
             on_confirm: 确认按钮回调
             on_cancel: 取消按钮回调
             on_close: 关闭回调
@@ -225,17 +225,24 @@ class Dialog(_OverlayComponentBase):
         self.request_layout()
 
     @property
-    def dialog_width(self) -> int:
+    def dialog_width(self) -> Optional[int]:
         return self._dialog_width
 
     @dialog_width.setter
-    def dialog_width(self, value: int):
+    def dialog_width(self, value: Optional[int]):
         self._dialog_width = value
         was_visible = self.visible
         self._build_dialog_content()
         if was_visible and self._modal is not None:
             self._modal.show()
         self.request_layout()
+
+    @property
+    def effective_dialog_width(self) -> int:
+        """最终生效的对话框宽度（用户值优先于主题 modal_width）。"""
+        if self._dialog_width is not None:
+            return self._dialog_width
+        return theme_manager.current_theme.modal_width
 
     @property
     def confirm_text(self) -> str:
@@ -357,7 +364,7 @@ class Dialog(_OverlayComponentBase):
 
         self._dialog_container = Container(
             child=self._dialog_body,
-            width=self._dialog_width,
+            width=self.effective_dialog_width,
             color=theme_manager.current_theme.bg_elevated,
             border_radius=theme_manager.current_theme.border_radius,
         )
@@ -368,6 +375,22 @@ class Dialog(_OverlayComponentBase):
             on_close=self._handle_close,
             on_click_mask=self._handle_mask_click,
         )
+
+    def on_mount(self):
+        """挂载时注册主题监听：主题切换时重建内容（构建期烘焙的主题色/字号需要刷新）。"""
+        super().on_mount()
+        theme_manager.add_listener(self._on_theme_changed)
+
+    def on_unmount(self):
+        theme_manager.remove_listener(self._on_theme_changed)
+        super().on_unmount()
+
+    def _on_theme_changed(self, theme_name: str):
+        was_visible = self.visible
+        self._build_dialog_content()
+        if was_visible and self._modal is not None:
+            self._modal.show()
+        self.request_layout()
 
     def show(self):
         """显示对话框（代理到内部 Modal）。"""

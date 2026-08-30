@@ -34,8 +34,6 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
 
     """
 
-    DEFAULT_SIZE = 16
-
     def __init__(
         self,
         color: Optional[Color] = None,
@@ -48,7 +46,7 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
         """
         Args:
             color: 圆点颜色
-            size: 加载图标尺寸，None 使用默认值
+            size: 加载图标尺寸，None 使用主题 height_small
             child: 子组件
             loading: 是否处于加载状态
             overlay_opacity: 加载遮罩透明度
@@ -57,7 +55,7 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
         # color setter 有相等性守卫，需前置初始化
         self._color = None
         self.color = color
-        self._size = size if size is not None else self.DEFAULT_SIZE
+        self._size = size
 
         self._child = child
         if child:
@@ -98,6 +96,13 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
         return theme_manager.current_theme.primary
 
     @property
+    def effective_size(self) -> int:
+        """最终生效的加载图标尺寸（用户值优先于主题 height_small）。"""
+        if self._size is not None:
+            return self._size
+        return theme_manager.current_theme.height_small
+
+    @property
     def child(self) -> Optional[Component]:
         return self._child
 
@@ -131,11 +136,11 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
         self.request_repaint()
 
     @property
-    def size(self) -> int:
+    def size(self) -> Optional[int]:
         return self._size
 
     @size.setter
-    def size(self, value: int):
+    def size(self, value: Optional[int]):
         self._size = value
         self.request_repaint()
 
@@ -167,7 +172,7 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
         if self._child:
             child_w, child_h = self._child.get_preferred_size()
             return (float(child_w), float(child_h))
-        return (float(self._size), float(self._size))
+        return (float(self.effective_size), float(self.effective_size))
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         if self._child:
@@ -178,8 +183,8 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
             self.set_bounds_internal(self.offset_x, self.offset_y, self.width, self.height)
             return size
         else:
-            final_width = max(constraints.min_width, min(self._size, constraints.max_width))
-            final_height = max(constraints.min_height, min(self._size, constraints.max_height))
+            final_width = max(constraints.min_width, min(self.effective_size, constraints.max_width))
+            final_height = max(constraints.min_height, min(self.effective_size, constraints.max_height))
             self.set_bounds_internal(self.offset_x, self.offset_y, final_width, final_height)
             return (final_width, final_height)
 
@@ -212,7 +217,7 @@ class SimpleLoading(_LoadingHitTestMixin, Component):
             overlay_color = theme_manager.current_theme.bg_mask.with_alpha(int(255 * self._overlay_opacity))
             context.draw_rectangle(overlay_rect, overlay_color)
 
-            display_size = self._size * self._scale
+            display_size = self.effective_size * self._scale
             center_x = self.width / 2
             center_y = self.height / 2
             radius = display_size / 2
@@ -250,8 +255,6 @@ class DotLoading(_LoadingHitTestMixin, Component):
 
     """
 
-    DEFAULT_SIZE = 48
-
     def __init__(
         self,
         color: Optional[Color] = None,
@@ -266,7 +269,7 @@ class DotLoading(_LoadingHitTestMixin, Component):
         Args:
             color: 圆点颜色
             dot_count: 圆点数量
-            size: 加载图标尺寸，None 使用默认值
+            size: 加载图标尺寸，None 使用主题 height_small
             child: 子组件
             loading: 是否处于加载状态
             overlay_opacity: 加载遮罩透明度
@@ -276,8 +279,7 @@ class DotLoading(_LoadingHitTestMixin, Component):
         self._color = None
         self.color = color
         self.dot_count = dot_count
-        self._size = size if size is not None else self.DEFAULT_SIZE
-        self.dot_size = self._size // (dot_count * 2)
+        self._size = size
 
         self._child = child
         if child:
@@ -315,6 +317,13 @@ class DotLoading(_LoadingHitTestMixin, Component):
             return self._color
         return theme_manager.current_theme.primary
 
+    @property
+    def effective_size(self) -> int:
+        """最终生效的加载图标尺寸（用户值优先于主题 height_small）。"""
+        if self._size is not None:
+            return self._size
+        return theme_manager.current_theme.height_small
+
     _color: Optional[Color]
 
     @property
@@ -351,14 +360,18 @@ class DotLoading(_LoadingHitTestMixin, Component):
         self.request_repaint()
 
     @property
-    def size(self) -> int:
+    def size(self) -> Optional[int]:
         return self._size
 
     @size.setter
-    def size(self, value: int):
+    def size(self, value: Optional[int]):
         self._size = value
-        self.dot_size = self._size // (self.dot_count * 2)
         self.request_repaint()
+
+    @property
+    def dot_size(self) -> int:
+        """圆点尺寸（由 effective_size 与 dot_count 派生）。"""
+        return self.effective_size // (self._dot_count * 2)
 
     @property
     def dot_count(self):
@@ -397,7 +410,7 @@ class DotLoading(_LoadingHitTestMixin, Component):
         if self._child:
             child_w, child_h = self._child.get_preferred_size()
             return (float(child_w), float(child_h))
-        return (float(self._size), float(self.dot_size * 2))
+        return (float(self.effective_size), float(self.dot_size * 2))
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         if self._child:
@@ -408,7 +421,7 @@ class DotLoading(_LoadingHitTestMixin, Component):
             self.set_bounds_internal(self.offset_x, self.offset_y, self.width, self.height)
             return size
         else:
-            final_width = max(constraints.min_width, min(self._size, constraints.max_width))
+            final_width = max(constraints.min_width, min(self.effective_size, constraints.max_width))
             final_height = max(constraints.min_height, min(self.dot_size * 2, constraints.max_height))
             self.set_bounds_internal(self.offset_x, self.offset_y, final_width, final_height)
             return (final_width, final_height)
@@ -460,7 +473,7 @@ class DotLoading(_LoadingHitTestMixin, Component):
             overlay_color = theme_manager.current_theme.bg_mask.with_alpha(int(255 * self._overlay_opacity))
             context.draw_rectangle(overlay_rect, overlay_color)
 
-            area_w = self._size
+            area_w = self.effective_size
             area_h = self.dot_size * 2
             dots_x = (self.width - area_w) / 2
             dots_y = (self.height - area_h) / 2

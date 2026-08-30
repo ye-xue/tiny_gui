@@ -90,8 +90,8 @@ class _TabTitle(Component):
         if n == 0:
             return
 
-        tab_height = self._tabs_ref._tab_height or Tabs.DEFAULT_TAB_HEIGHT
-        indicator_height = self._tabs_ref._indicator_height or Tabs.DEFAULT_INDICATOR_HEIGHT
+        tab_height = self._tabs_ref.effective_tab_height
+        indicator_height = self._tabs_ref.effective_indicator_height
         content_height = tab_height - indicator_height
 
         # ✅ theme_manager.current_theme.X 已是 Color 实例，直接使用
@@ -134,7 +134,6 @@ class Tabs(Component):
 
     """
 
-    DEFAULT_TAB_HEIGHT = 40
     DEFAULT_INDICATOR_HEIGHT = 3
 
     _active_index: int
@@ -218,15 +217,29 @@ class Tabs(Component):
         self._indicator_height = value
         self.request_layout()
 
+    @property
+    def effective_tab_height(self) -> int:
+        """最终生效的选项卡高度（用户值优先于主题 height_large）。"""
+        if self._tab_height is not None:
+            return self._tab_height
+        return theme_manager.current_theme.height_large
+
+    @property
+    def effective_indicator_height(self) -> int:
+        """最终生效的指示条高度（用户值优先于组件默认值）。"""
+        if self._indicator_height is not None:
+            return self._indicator_height
+        return self.DEFAULT_INDICATOR_HEIGHT
+
     def __init__(
         self,
         items: Optional[List[TabItem]] = None,
         active_index: int = 0,
         on_change: Optional[Callable[[int], None]] = None,
         color: Optional[Color] = None,
-        tab_height: int = DEFAULT_TAB_HEIGHT,
+        tab_height: Optional[int] = None,
         font_size: Optional[int] = None,
-        indicator_height: int = DEFAULT_INDICATOR_HEIGHT,
+        indicator_height: Optional[int] = None,
         **kwargs,
     ):
         """
@@ -235,8 +248,8 @@ class Tabs(Component):
             active_index: 当前激活的选项卡索引
             on_change: 选项卡切换时的回调，接收当前索引
             color: 主题色（指示条颜色）
-            tab_height: 选项卡高度
-            font_size: 标题字体大小
+            tab_height: 选项卡高度（None 时使用主题 height_large）
+            font_size: 标题字体大小（None 时使用主题 font_size_base）
             indicator_height: 底部指示条高度
             **kwargs: 基类 Component 参数（如 key, id, on_click 等）
         """
@@ -263,6 +276,19 @@ class Tabs(Component):
             if item.child:
                 self.add_child(item.child)
         self._update_child_visibility()
+
+    def on_mount(self):
+        """挂载时注册主题监听：主题切换时重建 tab 标题（标题组件快照了主题字号）。"""
+        super().on_mount()
+        theme_manager.add_listener(self._on_theme_changed)
+
+    def on_unmount(self):
+        theme_manager.remove_listener(self._on_theme_changed)
+        super().on_unmount()
+
+    def _on_theme_changed(self, theme_name: str):
+        self._rebuild_tab_titles()
+        self.request_layout()
 
     def _on_tab_click(self, idx: int):
         if idx == self._active_index:
@@ -306,12 +332,12 @@ class Tabs(Component):
                 item.child.visible = i == self._active_index
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        return (300, (self._tab_height or self.DEFAULT_TAB_HEIGHT) + 100)
+        return (300, self.effective_tab_height + 100)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         self.width = constraints.max_width if constraints.max_width != float("inf") else max(constraints.min_width, 300)
 
-        tab_height = self._tab_height or self.DEFAULT_TAB_HEIGHT
+        tab_height = self.effective_tab_height
 
         # 布局内容区域
         content_height = 0.0
@@ -357,8 +383,8 @@ class Tabs(Component):
             title.paint(context)
 
         # 渲染底部横线（theme_manager.current_theme.border_secondary 已是 Color 实例）
-        tab_height = self._tab_height or self.DEFAULT_TAB_HEIGHT
-        indicator_height = self._indicator_height or self.DEFAULT_INDICATOR_HEIGHT
+        tab_height = self.effective_tab_height
+        indicator_height = self.effective_indicator_height
         context.draw_line(
             0,
             tab_height,
@@ -392,7 +418,7 @@ class Tabs(Component):
             return None
 
         # tab bar 区域：局部 y 在 tab bar 高度内
-        if 0 <= y < (self._tab_height or self.DEFAULT_TAB_HEIGHT):
+        if 0 <= y < self.effective_tab_height:
             n = len(self._items)
             if n > 0:
                 tab_width = self.width / n

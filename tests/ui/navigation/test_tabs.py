@@ -23,7 +23,8 @@ class TestTabs:
     def test_default(self):
         t = Tabs()
         assert t.active_index == 0
-        assert t._tab_height == Tabs.DEFAULT_TAB_HEIGHT
+        assert t._tab_height is None
+        assert t.effective_tab_height == 40
 
     def test_with_items(self):
         items = [

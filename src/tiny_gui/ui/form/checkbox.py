@@ -31,7 +31,6 @@ class Checkbox(Component):
         checkbox = Checkbox(indeterminate=True, label="半选状态")
     """
 
-    DEFAULT_BOX_SIZE = 16
 
     @property
     def checked(self) -> bool:
@@ -80,7 +79,7 @@ class Checkbox(Component):
         on_change: Optional[Callable[[bool], None]] = None,
         enabled: bool = True,
         color: Optional[Color] = None,
-        box_size: int = DEFAULT_BOX_SIZE,
+        box_size: Optional[int] = None,
         font_size: Optional[int] = None,
         **kwargs,
     ):
@@ -92,7 +91,7 @@ class Checkbox(Component):
             on_change: 选中状态变化回调，参数为当前是否选中
             enabled: 是否启用
             color: 主色（None 时使用主题 primary）
-            box_size: 复选框方框尺寸
+            box_size: 复选框方框尺寸（None 时使用主题 checkbox_size）
             font_size: 标签字体大小（None 时使用主题 font_size_base）
         """
         super().__init__(**kwargs)
@@ -157,13 +156,20 @@ class Checkbox(Component):
         return theme_manager.current_theme.primary
 
     @property
-    def box_size(self) -> int:
+    def box_size(self) -> Optional[int]:
         return self._box_size
 
     @box_size.setter
-    def box_size(self, value: int):
+    def box_size(self, value: Optional[int]):
         self._box_size = value
         self.request_layout()
+
+    @property
+    def effective_box_size(self) -> int:
+        """最终生效的方框尺寸（用户值优先于主题 checkbox_size）。"""
+        if self._box_size is not None:
+            return self._box_size
+        return theme_manager.current_theme.checkbox_size
 
     def _handle_mouse_enter(self, event):
         if self.enabled:
@@ -202,7 +208,7 @@ class Checkbox(Component):
             self._on_change(self.checked)
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        box = self._box_size
+        box = self.effective_box_size
         h: float = max(box, self.effective_font_size + 4)
 
         w: float = box
@@ -222,7 +228,7 @@ class Checkbox(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        box = self._box_size
+        box = self.effective_box_size
         box_y = (self.height - box) / 2
         # 局部坐标：方框原点为 (0, box_y)
         box_rect = Rect(0, box_y, box, box)

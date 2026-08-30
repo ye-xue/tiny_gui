@@ -1531,10 +1531,11 @@ class VirtualTableRenderMixin:
 
         # 多列排序序号
         if self._multiple_sort and is_sorted and len(self._sort_states) > 1:
-            num_font = Font(size=9, weight=700)
+            num_font_size = theme_manager.current_theme.font_size_xs
+            num_font = Font(size=num_font_size, weight=700)
             context.draw_text(
                 str(sort_info[0] + 1),
-                Rect(rect_x + rect_w + 2, rect_y + (rect_h - 9) / 2, 8, 9),
+                Rect(rect_x + rect_w + 2, rect_y + (rect_h - num_font_size) / 2, num_font_size - 2, num_font_size),
                 num_font,
                 primary,
             )

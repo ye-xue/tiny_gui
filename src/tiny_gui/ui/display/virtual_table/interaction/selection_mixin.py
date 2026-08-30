@@ -202,7 +202,7 @@ class VirtualTableSelectionMixin:
     ):
         """渲染表头全选复选框"""
         checked_count, total = self._get_checkbox_col_state(col)
-        box_size = self._CHECKBOX_SIZE
+        box_size = theme_manager.current_theme.checkbox_size
         box_x = cx + (col_width - box_size) / 2
         box_y = header_y + (row_height - box_size) / 2
 

@@ -409,7 +409,8 @@ class Message(_OverlayComponentBase):
 
         pad = 8
         gap = 4
-        top_offset = 12
+        # 顶部偏移走主题 message_top
+        top_offset = theme_manager.current_theme.message_top
         max_message_width = min(constraints.max_width - 80, 600)
 
         current_y = top_offset
@@ -498,7 +499,8 @@ class Message(_OverlayComponentBase):
                 context.translate(0, slide_y)
                 context.set_opacity(progress)
             # ✅ bg_elevated 已是 Color 实例，直接使用，避免每帧 Color.from_hex 解析
-            shadow_rect = Rect(bg_rect.x, bg_rect.y + 4, bg_rect.width, bg_rect.height)
+            shadow_offset_y = theme_manager.current_theme.shadow_medium_offset_y
+            shadow_rect = Rect(bg_rect.x, bg_rect.y + shadow_offset_y, bg_rect.width, bg_rect.height)
             context.draw_rectangle(shadow_rect, fill_color=shadow_color, radius=border_radius)
             context.draw_rectangle(bg_rect, fill_color=bg_color, radius=border_radius)
 

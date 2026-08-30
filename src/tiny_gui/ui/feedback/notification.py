@@ -97,7 +97,6 @@ class Notification(_OverlayComponentBase):
     _PADDING_RIGHT = 26
     _PADDING_BOTTOM = 14
     _PADDING_LEFT = 13
-    _ITEM_WIDTH = 330
     _CLOSE_SIZE = 16
     _GROUP_MARGIN_LEFT = 13
     _GROUP_MARGIN_RIGHT = 26
@@ -259,7 +258,8 @@ class Notification(_OverlayComponentBase):
         return h
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        w = self._ITEM_WIDTH
+        # 宽度走主题 notification_width（antd notification 默认宽 384）
+        w = theme_manager.current_theme.notification_width
         total_h = 0.0
         for i, item in enumerate(self._items):
             total_h += self._get_item_height(item)
@@ -287,7 +287,8 @@ class Notification(_OverlayComponentBase):
 
         # ✅ antd 语义：通知浮层 = colorBgElevated + boxShadow
         shadow_color = theme_manager.current_theme.shadow_medium_color
-        shadow_rect = Rect(1, item_y + 2, self.width, item_h)
+        shadow_offset_y = theme_manager.current_theme.shadow_medium_offset_y
+        shadow_rect = Rect(1, item_y + shadow_offset_y, self.width, item_h)
         context.draw_rectangle(shadow_rect, fill_color=shadow_color, radius=theme_manager.current_theme.border_radius)
 
         # 通知容器：bg_elevated + border_secondary

@@ -84,7 +84,7 @@ class _SelectOverlay(Component):
 
         visible_options = select._get_visible_options()
         max_visible = select.max_visible_items
-        item_height = select._item_height or Select.DEFAULT_ITEM_HEIGHT
+        item_height = select.effective_item_height
         idx = int(rel_y // item_height)
         if 0 <= idx < min(len(visible_options), max_visible):
             return visible_options[idx], idx
@@ -356,7 +356,6 @@ class Select(Component):
                on_change=lambda v: print(f"选中: {v}"))
     """
 
-    DEFAULT_ITEM_HEIGHT = 30
     DEFAULT_MAX_VISIBLE_ITEMS = 6
     GAP = 4
 
@@ -463,7 +462,7 @@ class Select(Component):
         color: Optional[Color] = None,
         filterable: bool = False,
         font_size: Optional[int] = None,
-        item_height: int = DEFAULT_ITEM_HEIGHT,
+        item_height: Optional[int] = None,
         **kwargs,
     ):
         """
@@ -476,7 +475,7 @@ class Select(Component):
             color: 主色（None 时使用主题 primary）
             filterable: 是否可搜索过滤
             font_size: 字体大小（None 时使用主题 font_size_base）
-            item_height: 选项行高
+            item_height: 选项行高（None 时使用主题 option_height）
         """
         # setter 依赖的前置字段：value/options/placeholder/enabled setter 调用 _rebuild_trigger，依赖以下子组件引用与状态
         self._dropdown_open = False
@@ -624,7 +623,7 @@ class Select(Component):
         visible = min(len(visible_options), self.max_visible_items)
         if self._filterable and self._filter_text and len(visible_options) == 0:
             visible = 1
-        return filter_h + visible * (self._item_height or self.DEFAULT_ITEM_HEIGHT)
+        return filter_h + visible * self.effective_item_height
 
     def _get_dropdown_offset(self) -> float:
         root = self.get_root_window()

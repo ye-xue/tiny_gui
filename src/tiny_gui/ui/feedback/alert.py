@@ -281,13 +281,14 @@ class Alert(Component):
 
         if self._root and self._root in self._children:
             self._children.remove(self._root)
+        theme = theme_manager.current_theme
         self._root = Container(
             child=content_row,
-            padding=12,
+            padding=(theme.alert_padding_h, theme.alert_padding_v, theme.alert_padding_h, theme.alert_padding_v),
             color=colors["bg"],
             border_color=colors["border"],
             border_width=1,
-            border_radius=theme_manager.current_theme.border_radius_sm,
+            border_radius=theme.border_radius_sm,
         )
         self._children.append(self._root)
         self._root.parent = self
@@ -296,13 +297,26 @@ class Alert(Component):
             self.request_layout()
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        h = 12
+        theme = theme_manager.current_theme
+        h = theme.alert_padding_v
         if self._title:
-            h += theme_manager.current_theme.font_size_base + 4
+            h += theme.font_size_base + 4
         if self._message:
-            h += theme_manager.current_theme.font_size_sm + 4
-        h += 12
+            h += theme.font_size_sm + 4
+        h += theme.alert_padding_v
         return (400, float(max(h, 36)))
+
+    def on_mount(self):
+        """挂载时注册主题监听：主题切换时重建（_rebuild 烘焙主题色/尺寸进子树）。"""
+        super().on_mount()
+        theme_manager.add_listener(self._on_theme_changed)
+
+    def on_unmount(self):
+        theme_manager.remove_listener(self._on_theme_changed)
+        super().on_unmount()
+
+    def _on_theme_changed(self, theme_name: str):
+        self._rebuild()
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         if not self._root:

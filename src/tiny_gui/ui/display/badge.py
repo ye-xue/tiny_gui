@@ -142,7 +142,8 @@ class Badge(Component):
     def get_preferred_size(self) -> Tuple[float, float]:
         if self._child:
             return self._child.get_preferred_size()
-        return (20, 20)
+        side = self.effective_font_size + 8
+        return (side, side)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         if self._child:
@@ -157,8 +158,9 @@ class Badge(Component):
             self.width = child_w
             self.height = child_h
         else:
-            self.width = 20
-            self.height = 20
+            side = self.effective_font_size + 8
+            self.width = side
+            self.height = side
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
@@ -172,7 +174,7 @@ class Badge(Component):
         badge_color = self.effective_color
 
         if self._dot:
-            dot_size = 8
+            dot_size = theme_manager.current_theme.badge_dot_size
             cx = self.width - dot_size / 2
             cy = dot_size / 2
             dot_rect = Rect(cx - dot_size / 2, cy - dot_size / 2, dot_size, dot_size)

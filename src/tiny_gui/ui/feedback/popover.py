@@ -181,13 +181,14 @@ class Popover(Component):
     def _get_popover_size(self) -> Tuple[float, float]:
         content_font = theme_manager.current_theme.font_size_base
         title_font = theme_manager.current_theme.font_size_lg
-        padding = 12
+        padding_h = theme_manager.current_theme.popover_padding_h
+        padding_v = theme_manager.current_theme.popover_padding_v
 
         title_h = title_font + 8 if self._title else 0
-        lines = self._wrap_text(self._content, self._popover_width - padding * 2, content_font)
+        lines = self._wrap_text(self._content, self._popover_width - padding_h * 2, content_font)
         content_h = len(lines) * (content_font + 4)
 
-        total_h = title_h + content_h + padding * 2
+        total_h = title_h + content_h + padding_v * 2
         if self._title:
             total_h += 4
         return (self._popover_width, total_h)
@@ -355,25 +356,28 @@ class Popover(Component):
 
         path.dispose()
 
-        padding = 12
+        padding_h = theme_manager.current_theme.popover_padding_h
+        padding_v = theme_manager.current_theme.popover_padding_v
         content_font_size = theme_manager.current_theme.font_size_base
-        y_cursor = py + padding
+        y_cursor = py + padding_v
 
         if self._title:
             title_font = Font(size=theme_manager.current_theme.font_size_lg, weight=700)
-            title_rect = Rect(px + padding, y_cursor, pw - padding * 2, theme_manager.current_theme.font_size_lg)
+            title_rect = Rect(
+                px + padding_h, y_cursor, pw - padding_h * 2, theme_manager.current_theme.font_size_lg
+            )
             context.draw_text(self._title, title_rect, title_font, title_color_tok)
             y_cursor += theme_manager.current_theme.font_size_lg + 8
 
             context.draw_line(
-                px + padding, y_cursor - 4, px + pw - padding, y_cursor - 4, divider_color, 1
+                px + padding_h, y_cursor - 4, px + pw - padding_h, y_cursor - 4, divider_color, 1
             )
 
         content_font = Font(size=content_font_size, weight=400)
-        lines = self._wrap_text(self._content, pw - padding * 2, content_font_size)
+        lines = self._wrap_text(self._content, pw - padding_h * 2, content_font_size)
         line_height = content_font_size + 4
         for line in lines:
-            line_rect = Rect(px + padding, y_cursor, pw - padding * 2, line_height)
+            line_rect = Rect(px + padding_h, y_cursor, pw - padding_h * 2, line_height)
             context.draw_text(line, line_rect, content_font, text_color)
             y_cursor += line_height
 

@@ -95,7 +95,8 @@ class TestRadio:
 
     def test_effective_dot_size_default(self):
         r = Radio()
-        assert r.effective_dot_size == Radio.DEFAULT_DOT_SIZE
+        from tiny_gui.theme import theme_manager
+        assert r.effective_dot_size == theme_manager.current_theme.radio_size
 
     def test_effective_color_default(self):
         r = Radio()

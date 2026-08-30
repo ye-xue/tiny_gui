@@ -54,11 +54,6 @@ class Tooltip(Component):
 
     """
 
-    # padding：垂直 5px / 水平 11px（对齐 antd tooltip）
-    DEFAULT_PADDING_V = 5
-    DEFAULT_PADDING_H = 11
-    # 兼容旧 API：DEFAULT_PADDING 作为水平 padding 的回退
-    DEFAULT_PADDING = DEFAULT_PADDING_H
     # 视口边距（防止 tooltip 紧贴窗口边缘）
     VIEWPORT_MARGIN = 8
     # 最小 tooltip 宽度（antd 语义：min-width 约 32px 内容区 + padding）
@@ -124,8 +119,8 @@ class Tooltip(Component):
         self.bg_color = color
         self.text_color = text_color
         self.font_size = font_size
-        # padding 兼容：None 时使用默认水平 padding 11px
-        self.padding = padding if padding is not None else self.DEFAULT_PADDING_H
+        # padding 兼容：None 时使用主题 tooltip_padding_h / tooltip_padding_v
+        self.padding = padding
 
         self._visible_tooltip = False
         self._hover_start_time: float = 0
@@ -182,9 +177,9 @@ class Tooltip(Component):
     @padding.setter
     def padding(self, value):
         # 兼容旧 API：padding 同时设置水平和垂直（若调用方传入单值）
-        # 新行为：仅设置水平 padding，垂直 padding 保持默认 5px
+        # 新行为：仅设置水平 padding，垂直 padding 回退主题 tooltip_padding_v
         self._tooltip_padding_h = value
-        self._tooltip_padding_v = self.DEFAULT_PADDING_V
+        self._tooltip_padding_v = None
         self.request_layout()
 
     @property
@@ -226,6 +221,20 @@ class Tooltip(Component):
         if self._font_size is not None:
             return self._font_size
         return theme_manager.current_theme.font_size_sm
+
+    @property
+    def effective_padding_h(self) -> int:
+        """最终生效的水平内边距（用户值优先于主题 tooltip_padding_h）。"""
+        if self._tooltip_padding_h is not None:
+            return self._tooltip_padding_h
+        return theme_manager.current_theme.tooltip_padding_h
+
+    @property
+    def effective_padding_v(self) -> int:
+        """最终生效的垂直内边距（用户值优先于主题 tooltip_padding_v）。"""
+        if self._tooltip_padding_v is not None:
+            return self._tooltip_padding_v
+        return theme_manager.current_theme.tooltip_padding_v
 
     def show(self, x: Optional[float] = None, y: Optional[float] = None):
         """手动显示 Tooltip（重复调用时更新位置，不重复注册）
@@ -368,8 +377,8 @@ class Tooltip(Component):
         2. 若自然宽度 + padding 超过视口上限，则按视口上限换行
         3. 宽度 = max(最长行宽度 + 水平padding*2, MIN_WIDTH)
         """
-        padding_h = self._tooltip_padding_h
-        padding_v = self._tooltip_padding_v
+        padding_h = self.effective_padding_h
+        padding_v = self.effective_padding_v
         font_size = self.effective_font_size
         # 行高：font-size 12px → line-height 20px（≈1.67）
         line_height = max(font_size * 1.5, font_size + 6)
@@ -562,9 +571,9 @@ class Tooltip(Component):
         line_height = max(font_size * 1.5, font_size + 6)
         for i, line in enumerate(lines):
             text_rect = Rect(
-                tx + self._tooltip_padding_h,
-                ty + self._tooltip_padding_v + i * line_height,
-                tw - self._tooltip_padding_h * 2,
+                tx + self.effective_padding_h,
+                ty + self.effective_padding_v + i * line_height,
+                tw - self.effective_padding_h * 2,
                 font_size,
             )
             context.draw_text(line, text_rect, font, text_color)

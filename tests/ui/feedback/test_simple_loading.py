@@ -8,7 +8,9 @@ from tiny_gui.ui.feedback.simple_loading import DotLoading, SimpleLoading
 class TestSimpleLoading:
     def test_default(self):
         sl = SimpleLoading()
-        assert sl.DEFAULT_SIZE == 16
+        # size 默认 None，effective_size 从主题 height_small 解析
+        assert sl.size is None
+        assert sl.effective_size == theme_manager.current_theme.height_small
         # color 默认 None，effective_color 从主题解析
         assert sl.color is None
         assert sl.effective_color == theme_manager.current_theme.primary
@@ -24,8 +26,8 @@ class TestSimpleLoading:
     def test_get_preferred_size(self):
         sl = SimpleLoading()
         w, h = sl.get_preferred_size()
-        assert w == SimpleLoading.DEFAULT_SIZE
-        assert h == SimpleLoading.DEFAULT_SIZE
+        assert w == theme_manager.current_theme.height_small
+        assert h == theme_manager.current_theme.height_small
 
     def test_stop_animation_when_not_active(self):
         sl = SimpleLoading()
@@ -68,7 +70,9 @@ class TestSimpleLoading:
 class TestDotLoading:
     def test_default(self):
         dl = DotLoading()
-        assert dl.DEFAULT_SIZE == 48
+        # size 默认 None，effective_size 从主题 height_small 解析
+        assert dl.size is None
+        assert dl.effective_size == theme_manager.current_theme.height_small
         assert dl.dot_count == 3
         assert dl.dot_size > 0
         assert dl._animation_active is False
@@ -85,7 +89,7 @@ class TestDotLoading:
     def test_get_preferred_size(self):
         dl = DotLoading(dot_count=3)
         w, h = dl.get_preferred_size()
-        assert w == DotLoading.DEFAULT_SIZE
+        assert w == theme_manager.current_theme.height_small
         assert h > 0
 
     def test_stop_animation(self):

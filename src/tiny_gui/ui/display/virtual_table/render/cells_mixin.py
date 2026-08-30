@@ -426,7 +426,7 @@ class VirtualTableCellsMixin:
             progress = 0.0
 
         padding = 12
-        font_size = 10
+        font_size = theme_manager.current_theme.font_size_xs
         # 进度条高度需完全包裹百分比文字（文字高 font_size + 上下内边距）
         bar_height = font_size + 6
         bar_y = row_y + (cell_height - bar_height) / 2
@@ -465,7 +465,7 @@ class VirtualTableCellsMixin:
         if cell_height is None:
             cell_height = self._row_height
         checked = bool(cell_value)
-        box_size = self._CHECKBOX_SIZE
+        box_size = theme_manager.current_theme.checkbox_size
         box_x = cx + (col_width - box_size) / 2
         box_y = row_y + (cell_height - box_size) / 2
 
@@ -504,7 +504,7 @@ class VirtualTableCellsMixin:
         if cell_height is None:
             cell_height = self._row_height
         checked = bool(cell_value)
-        size = 16
+        size = theme_manager.current_theme.radio_size
         x = cx + (col_width - size) / 2
         y = row_y + (cell_height - size) / 2
 
@@ -594,7 +594,10 @@ class VirtualTableCellsMixin:
         # 如果有值, 显示首字符作为占位
         if cell_value:
             display = str(cell_value)[:2]
-            font = Font(size=10, weight=400)
+            placeholder_font_size = theme_manager.current_theme.font_size_xs
+            font = Font(size=placeholder_font_size, weight=400)
             text_color = theme_manager.current_theme.text_tertiary
-            text_rect = Rect(img_x, img_y + (img_size - 10) / 2, img_size, 10)
+            text_rect = Rect(
+                img_x, img_y + (img_size - placeholder_font_size) / 2, img_size, placeholder_font_size
+            )
             context.draw_text(display, text_rect, font, text_color)

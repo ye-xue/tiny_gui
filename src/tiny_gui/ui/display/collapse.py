@@ -139,7 +139,7 @@ class Collapse(Component):
         super().on_unmount()
 
     def _get_header_height(self) -> float:
-        return 40
+        return theme_manager.current_theme.height_large
 
     def _handle_mouse_move(self, event):
         if not hasattr(event, "mouse") or not event.mouse:

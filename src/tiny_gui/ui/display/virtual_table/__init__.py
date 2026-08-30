@@ -111,7 +111,6 @@ class VirtualTable(
     # 省略号额外内边距（左右各 16px，右方留空间给排序指示器）
     _ELLIPSIS_PADDING = 32.0
     # ===== 布局常量（可被子类覆盖）=====
-    _CHECKBOX_SIZE = 16  # checkbox 边长
     _MENU_ITEM_HEIGHT = 28  # 右键菜单项高度
     _MENU_WIDTH = 160  # 右键菜单宽度
     _WHEEL_STEP = 40  # 滚轮步长
