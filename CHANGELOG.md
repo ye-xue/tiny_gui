@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **修复 Menu 悬停父项时级联子面板不显示**：浮层 overlay 组件未走 `mount()` 流程（`_is_mounted=False`），浮层内 hover 变化调用的 `self.request_repaint()` 被挂载守卫吞掉——级联面板数据已构建但窗口不重绘，视觉上"不出现"；现改为通过宿主 Menu 请求重绘（对齐 `_SelectOverlay` 先例），并补充走 `window.handle_event` 真实分发链路的端到端验证
+- **Menu 水平模式重构：子菜单改为悬停浮层弹出（行为变更）**：`MenuMode.HORIZONTAL` 按主流 GUI 菜单栏交互重做——顶级项按内容宽度横排（CJK 全角文字估算），悬停含子菜单的项通过 OverlayStack（`dropdown` 层）弹出下拉面板；交互模型：悬停父项展开/切换面板，浮层内悬停级联展开子面板，移出所有面板与菜单栏区域延迟收起（250ms 防间隙闪烁），悬停叶子顶级项/鼠标离开窗口/滚轮滚动立即收起，点击面板内叶子项选中并收起
+- **修复 Menu 浮层子菜单无法点击**：浮层组件此前未设置窗口尺寸（width/height=0），`contains_point` 恒 False 导致 `find_component_at` 返回 None，所有鼠标事件穿透到下层组件；现打开浮层时同步窗口尺寸
+- **修复 Menu 激活项文字"隐形"**：激活背景由 `primary_bg` 改为 `primary_light9`（primary 混 90% 白，对齐 EP/AGENTS.md 选中项底规范）——`primary_bg` 是 HSV 色板浅色端（中饱和蓝），与 `primary` 文字对比度不足，激活项文字几乎不可见
+- **Menu 新增 `show_icon` 参数**（默认 `True`）：控制是否显示菜单项图标，`False` 时不渲染图标且布局按纯文字计算——垂直/内联模式文字直接从缩进处开始（子项不再为对齐图标预留偏移），折叠状态回退为显示文字首字
 - **ListView 滚动条改为 overlay 模式（行为变更）**：滚动条不再占用布局空间，改为贴视口右缘/底部覆盖绘制在内容之上（对齐 Flutter/macOS/Qt Quick 的主流做法）
   - 垂直模式：子组件可用宽度不再减去滚动条厚度（`fixed_size`），ListView 总宽度不变
   - 水平模式：子组件可用高度不再减去滚动条厚度，`total_height` 不再 `+8`

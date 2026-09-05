@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 Menu 菜单组件完整功能演示
-展示垂直/水平/内联模式、多级嵌套、图标、Menu嵌套Menu等效果
+展示垂直/内联模式、多级嵌套、图标、隐藏图标(show_icon=False)、Menu嵌套Menu等效果
 """
 
 from tiny_gui.ui import Column, ListView, Menu, MenuItem, SizedBox, Text, Window
@@ -14,7 +14,7 @@ def create_demo_window():
         children=[
             Text(text="Menu 菜单组件完整演示", font_size=24, bold=True),
             SizedBox(height=5),
-            Text(text="展示垂直/水平/内联模式、多级嵌套、Menu嵌套Menu等效果", type="info", font_size=14),
+            Text(text="展示垂直/内联模式、多级嵌套、Menu嵌套Menu等效果", type="info", font_size=14),
             SizedBox(height=30),
             Text(text="1  垂直菜单", font_size=18, bold=True),
             SizedBox(height=10),
@@ -29,18 +29,42 @@ def create_demo_window():
                 mode=MenuMode.VERTICAL,
             ),
             SizedBox(height=30),
-            Text(text="2  水平菜单", font_size=18, bold=True),
+            Text(text="2  水平菜单（浮层子菜单）", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="mode=HORIZONTAL 显示水平菜单", type="info", font_size=12),
+            Text(
+                text="mode=HORIZONTAL 悬停含子菜单的顶级项弹出浮层，支持多级级联；移出浮层区域自动收起",
+                type="info",
+                font_size=12,
+            ),
             SizedBox(height=15),
             Menu(
                 items=[
                     MenuItem("home", "首页", icon="🏠"),
-                    MenuItem("products", "产品", icon="📦"),
+                    MenuItem(
+                        "products",
+                        "产品",
+                        icon="📦",
+                        children=[
+                            MenuItem("p-web", "Web 应用"),
+                            MenuItem(
+                                "p-mobile",
+                                "移动端",
+                                children=[
+                                    MenuItem("p-ios", "iOS"),
+                                    MenuItem("p-android", "Android"),
+                                ],
+                            ),
+                            MenuItem("p-desktop", "桌面端", disabled=True),
+                            MenuItem("p-all", "全部产品", divided=True),
+                        ],
+                    ),
                     MenuItem("about", "关于", icon="ℹ"),
-                    MenuItem("contact", "联系", icon="📧"),
                 ],
                 mode=MenuMode.HORIZONTAL,
+                on_select=lambda key: print(f"[on_select] 选中: {key}"),
+                on_open_change=lambda key, opened: print(
+                    f"[on_open_change] {key} -> {'打开' if opened else '关闭'}"
+                ),
             ),
             SizedBox(height=30),
             Text(text="3  Menu 嵌套 Menu（内联可折叠，推荐方式）", font_size=18, bold=True),
@@ -79,7 +103,7 @@ def create_demo_window():
                 ),
             ),
             SizedBox(height=30),
-            Text(text="4  带禁用项和分割线的菜单", font_size=18, bold=True),
+            Text(text="3  带禁用项和分割线的菜单", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="disabled 和 divided 控制禁用和分割线", type="info", font_size=12),
             SizedBox(height=15),
@@ -95,7 +119,7 @@ def create_demo_window():
                 mode=MenuMode.VERTICAL,
             ),
             SizedBox(height=30),
-            Text(text="5  Menu 嵌套 Menu（多层级深度）", font_size=18, bold=True),
+            Text(text="4  Menu 嵌套 Menu（多层级深度）", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="Menu 嵌套 Menu 支持任意层级深度", type="info", font_size=12),
             SizedBox(height=15),
@@ -147,7 +171,7 @@ def create_demo_window():
                 ),
             ),
             SizedBox(height=30),
-            Text(text="6  Menu 嵌套 Menu（带禁用和分割线）", font_size=18, bold=True),
+            Text(text="5  Menu 嵌套 Menu（带禁用和分割线）", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="使用 disabled 和 divided 参数控制", type="info", font_size=12),
             SizedBox(height=15),
@@ -168,7 +192,7 @@ def create_demo_window():
                 on_select=lambda key: print(f"[on_select] 选中: {key}"),
             ),
             SizedBox(height=30),
-            Text(text="7  兼容方式：items= 和 data=（向后兼容）", font_size=18, bold=True),
+            Text(text="6  兼容方式：items= 和 data=（向后兼容）", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="旧的 MenuItem 和 dict 方式仍然可用", type="info", font_size=12),
             SizedBox(height=15),
@@ -193,6 +217,33 @@ def create_demo_window():
                 on_select=lambda key: print(f"选中: {key}"),
             ),
             SizedBox(height=30),
+            Text(text="8  纯文字菜单（隐藏图标）", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="show_icon=False 不渲染图标，布局按纯文字计算，不为图标预留空间", type="info", font_size=12),
+            SizedBox(height=15),
+            Menu(
+                children=[
+                    Menu(
+                        label="首页",
+                        icon="🏠",
+                        key="plain_home",
+                    ),
+                    Menu(
+                        label="用户管理",
+                        icon="👤",
+                        key="plain_user",
+                        children=[
+                            Menu(label="用户列表", key="plain_user_list"),
+                            Menu(label="角色管理", key="plain_user_role"),
+                        ],
+                    ),
+                    Menu(label="系统设置", icon="⚙", key="plain_settings"),
+                ],
+                mode=MenuMode.INLINE,
+                show_icon=False,
+                on_select=lambda key: print(f"选中: {key}"),
+            ),
+            SizedBox(height=30),
         ],
         spacing=10,
     )
@@ -200,7 +251,7 @@ def create_demo_window():
     window = Window(
         title="Menu 菜单组件完整演示",
         width=800,
-        height=1150,
+        height=1400,
         children=[
             ListView(padding=20, child=content),
         ],
@@ -215,12 +266,13 @@ if __name__ == "__main__":
     print()
     print("演示内容：")
     print("  1. 垂直菜单")
-    print("  2. 水平菜单")
+    print("  2. 水平菜单（悬停弹出浮层子菜单，级联/移出收起/点击选中）")
     print("  3. Menu 嵌套 Menu（推荐方式）")
     print("  4. 带禁用项和分割线的菜单")
     print("  5. Menu 嵌套 Menu（多层级深度）")
     print("  6. Menu 嵌套 Menu（带禁用和分割线）")
     print("  7. 兼容方式：items= 和 data=（向后兼容）")
+    print("  8. 纯文字菜单（show_icon=False 隐藏图标）")
     print()
     print("=" * 70)
     print()

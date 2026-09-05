@@ -141,6 +141,7 @@ def test_notification_position_values():
 def test_menu_mode_values():
     assert MenuMode.VERTICAL.value == "vertical"
     assert MenuMode.HORIZONTAL.value == "horizontal"
+    assert MenuMode.INLINE.value == "inline"
 
 
 def test_trigger_mode_values():
