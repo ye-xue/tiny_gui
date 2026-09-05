@@ -216,3 +216,57 @@ window.run()
 2. dialog（modal 层级，opaque=True）
 3. notification（notification 层级）
 4. message（message 层级）- 最顶层
+
+## 命令式浮层（Naive UI useDialog 风格）
+
+除了"预先创建 + add_child + show()"的声明式用法，Dialog 和 Modal 还支持**命令式 API**：
+一行命令直接弹出，无需预先创建/挂载/持有组件，关闭后延迟自动销毁。
+
+### Dialog 命令类方法
+
+```python
+from tiny_gui.ui.feedback import Dialog
+
+# 一行命令弹出（自动解析当前窗口 → 创建 → 挂载 → 注册 Overlay 栈 → 显示）
+Dialog.info("提示", "这是一条信息")
+Dialog.success("成功", "操作已完成！")
+Dialog.warning("警告", "请注意风险！")
+Dialog.error("错误", "操作失败，请重试！")
+
+# 确认框（带确认/取消回调）
+Dialog.confirm(
+    "确认删除",
+    "确定要删除这条记录吗？",
+    on_confirm=lambda: print("已确认"),
+    on_cancel=lambda: print("已取消"),
+)
+
+# 自定义内容（等同 Naive UI 的 dialog.create）
+Dialog.create(child=MyFormPanel(), title="自定义对话框")
+
+# 多窗口/测试场景可显式指定窗口
+Dialog.info("提示", "内容", window=win)
+```
+
+### show_modal 裸模态
+
+无对话框外壳（标题栏/按钮）的纯模态遮罩，内容完全由 child 决定：
+
+```python
+from tiny_gui.ui.feedback import show_modal
+
+modal = show_modal(child=my_panel, close_on_click=True)
+# 关闭：点击遮罩（close_on_click=True）或 modal.hide()
+```
+
+### 生命周期与自动销毁
+
+1. 调用命令时自动完成：解析窗口（单窗口架构 O(1)）→ 创建实例 →
+   `add_child` + `mount()`（内部 Modal 注册到 Overlay 栈 modal 层，opaque）→ `show()`
+2. 所有关闭路径（确认/取消/ESC/遮罩点击/手动 hide）都会触发用户 `on_close` 回调
+3. 关闭后延迟 350ms（覆盖 Modal 0.25s 淡出动画）自动从窗口卸载销毁，
+   回调经 `timer_manager` → `event_loop` 投递主线程执行
+4. 延迟期间重新 `show()` 会取消销毁——实例在销毁前可复用；
+   销毁后响应式绑定不可恢复（见 `Component.unmount` 文档），请勿复用已销毁实例
+
+命令式 API 与声明式用法完全兼容，可按场景自由选择。

@@ -3,7 +3,7 @@ Dialog 对话框组件
 基于 Modal 的模态对话框，支持多种类型和自定义内容
 """
 
-from typing import Callable, List, Optional, Tuple, Union
+from typing import TYPE_CHECKING, Callable, List, Optional, Tuple, Union
 
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
@@ -11,8 +11,11 @@ from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ..display.icons import CheckCircle, Close, CloseCircle, ExclamationCircle, InfoCircle, QuestionCircle
 from ..enums import ComponentType, DialogType, MainAxisAlignment, MainAxisSize
-from ._overlay_base import _OverlayComponentBase
+from ._overlay_base import _OverlayComponentBase, resolve_command_window, schedule_overlay_destroy
 from .modal import Modal
+
+if TYPE_CHECKING:
+    from ..window import Window
 
 
 class Dialog(_OverlayComponentBase):
@@ -473,3 +476,133 @@ class Dialog(_OverlayComponentBase):
         if self._modal is None or not self._modal.is_open():
             return False
         return bool(self._modal.hit_test(window_mouse_x, window_mouse_y))
+
+    # ==================== 命令式 API（Naive UI useDialog 风格）====================
+    #
+    # 用法：
+    #     Dialog.info("提示", "内容")                        # 一行命令弹出
+    #     Dialog.confirm("确认", "确定吗？", on_confirm=fn)  # 确认框
+    #     Dialog.create(child=MyPanel(), title="自定义")     # 自定义内容
+    #
+    # 自动完成：解析窗口（单窗口架构 O(1)）→ 创建实例 → 挂载窗口树
+    # （触发内部 Modal 注册 Overlay 栈）→ 显示。关闭后延迟
+    # COMMAND_DESTROY_DELAY_MS 自动从窗口卸载销毁，无需预先创建/持有组件。
+
+    @classmethod
+    def info(cls, title: str = "", content: str = "", **kwargs) -> "Dialog":
+        """命令式显示 info 对话框。
+
+        Returns:
+            已显示的 Dialog 实例（关闭后自动销毁，勿复用）。
+        """
+        return cls._show_command(DialogType.INFO, title, content, **kwargs)
+
+    @classmethod
+    def success(cls, title: str = "", content: str = "", **kwargs) -> "Dialog":
+        """命令式显示 success 对话框。
+
+        Returns:
+            已显示的 Dialog 实例（关闭后自动销毁，勿复用）。
+        """
+        return cls._show_command(DialogType.SUCCESS, title, content, **kwargs)
+
+    @classmethod
+    def warning(cls, title: str = "", content: str = "", **kwargs) -> "Dialog":
+        """命令式显示 warning 对话框。
+
+        Returns:
+            已显示的 Dialog 实例（关闭后自动销毁，勿复用）。
+        """
+        return cls._show_command(DialogType.WARNING, title, content, **kwargs)
+
+    @classmethod
+    def error(cls, title: str = "", content: str = "", **kwargs) -> "Dialog":
+        """命令式显示 error 对话框。
+
+        Returns:
+            已显示的 Dialog 实例（关闭后自动销毁，勿复用）。
+        """
+        return cls._show_command(DialogType.ERROR, title, content, **kwargs)
+
+    @classmethod
+    def confirm(cls, title: str = "", content: str = "", **kwargs) -> "Dialog":
+        """命令式显示 confirm 确认框（确认/取消双按钮）。
+
+        Args:
+            title: 标题文字
+            content: 内容文字
+            **kwargs: 其余 Dialog 构造参数（on_confirm/on_cancel/on_close 等）
+
+        Returns:
+            已显示的 Dialog 实例（关闭后自动销毁，勿复用）。
+        """
+        return cls._show_command(DialogType.CONFIRM, title, content, **kwargs)
+
+    @classmethod
+    def create(cls, child: Optional[Component] = None, title: str = "", **kwargs) -> "Dialog":
+        """命令式显示自定义内容对话框（等同 Naive UI 的 dialog.create）。
+
+        Args:
+            child: 自定义内容组件，优先于 content
+            title: 标题文字
+            **kwargs: 其余 Dialog 构造参数（on_confirm/on_close/width 等）
+
+        Returns:
+            已显示的 Dialog 实例（关闭后自动销毁，勿复用）。
+        """
+        kwargs["child"] = child
+        return cls._show_command(DialogType.INFO, title, "", **kwargs)
+
+    @classmethod
+    def _show_command(
+        cls,
+        dialog_type: DialogType,
+        title: str,
+        content: str,
+        *,
+        window: Optional["Window"] = None,
+        **kwargs,
+    ) -> "Dialog":
+        """命令式创建并显示对话框（各命令类方法的内部实现）。
+
+        流程：解析目标窗口 → 包装 on_close（用户回调 + 延迟自动销毁）→
+        创建实例 → add_child + mount（触发内部 Modal 注册 Overlay 栈）→
+        show() 显示。
+
+        Args:
+            dialog_type: 对话框类型
+            title: 标题文字
+            content: 内容文字
+            window: 目标窗口，None 时自动解析当前窗口（单窗口架构）
+            **kwargs: 其余 Dialog 构造参数；on_close 会被包装以支持自动销毁
+
+        Returns:
+            已显示的 Dialog 实例。关闭后自动销毁，调用方不应复用；
+            需要编程控制时可保留引用调用 hide()/show()。
+
+        Raises:
+            RuntimeError: 解析不到目标窗口（未创建 Window 且未显式传入 window=）
+        """
+        win = resolve_command_window(window)
+        if win is None:
+            raise RuntimeError(
+                "命令式 Dialog 需要目标窗口：请先创建 Window"
+                "（单窗口架构自动解析），或通过 window=... 显式指定"
+            )
+        # mypy：闭包不继承 if 窄化，用新变量固定非 Optional 类型
+        target_win = win
+
+        user_on_close = kwargs.pop("on_close", None)
+
+        def _on_close():
+            if user_on_close is not None:
+                user_on_close()
+            schedule_overlay_destroy(target_win, dialog)
+
+        kwargs.setdefault("type", dialog_type)
+        dialog = cls(title=title, content=content, on_close=_on_close, **kwargs)
+
+        win.add_child(dialog)
+        dialog.mount()
+        dialog.show()
+        return dialog

@@ -112,6 +112,7 @@ from .feedback import (
     SimpleLoading,
     Spinner,
     Tooltip,
+    show_modal,
 )
 from .form import (
     Checkbox,
@@ -285,6 +286,7 @@ __all__ = [
     "SimpleLoading",
     "DotLoading",
     "Modal",
+    "show_modal",
     "Dialog",
     "Tooltip",
     "Popover",

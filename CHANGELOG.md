@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Dialog/Modal 新增命令式 API（Naive UI useDialog 风格）**：`Dialog.info/success/warning/error/confirm/create(...)` 类方法与 `show_modal(child=...)` 模块函数（`tiny_gui.ui.feedback` 及 `tiny_gui.ui` 导出），调用即自动完成"解析窗口（单窗口 O(1)）→ 创建实例 → `add_child` + `mount()`（内部 Modal 注册 Overlay 栈 modal 层）→ `show()`"，无需预先创建/挂载/持有组件；关闭后延迟 350ms（覆盖 Modal 0.25s 淡出动画）经 `timer_manager` → `event_loop` 投递主线程自动从窗口卸载销毁，销毁前重新 `show()` 会取消销毁；支持 `window=` 显式指定目标窗口、无窗口时抛 `RuntimeError`；新增 19 个测试（挂载注册/类型/回调/自动销毁/复用保护），`examples/feedback/demo_dialog.py` 扩展为声明式与命令式对照演示，文档见 `docs/GUIDE_overlay.md` 命令式浮层章节
 - **修复 Menu 悬停父项时级联子面板不显示**：浮层 overlay 组件未走 `mount()` 流程（`_is_mounted=False`），浮层内 hover 变化调用的 `self.request_repaint()` 被挂载守卫吞掉——级联面板数据已构建但窗口不重绘，视觉上"不出现"；现改为通过宿主 Menu 请求重绘（对齐 `_SelectOverlay` 先例），并补充走 `window.handle_event` 真实分发链路的端到端验证
 - **Menu 水平模式重构：子菜单改为悬停浮层弹出（行为变更）**：`MenuMode.HORIZONTAL` 按主流 GUI 菜单栏交互重做——顶级项按内容宽度横排（CJK 全角文字估算），悬停含子菜单的项通过 OverlayStack（`dropdown` 层）弹出下拉面板；交互模型：悬停父项展开/切换面板，浮层内悬停级联展开子面板，移出所有面板与菜单栏区域延迟收起（250ms 防间隙闪烁），悬停叶子顶级项/鼠标离开窗口/滚轮滚动立即收起，点击面板内叶子项选中并收起
 - **修复 Menu 浮层子菜单无法点击**：浮层组件此前未设置窗口尺寸（width/height=0），`contains_point` 恒 False 导致 `find_component_at` 返回 None，所有鼠标事件穿透到下层组件；现打开浮层时同步窗口尺寸

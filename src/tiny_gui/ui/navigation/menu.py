@@ -15,6 +15,7 @@ from ..core import BoxConstraints, Component
 from ..display.icons import Down, Right
 from ..enums import MenuMode
 
+
 class MenuItem:
     """菜单项（内部数据类）"""
 

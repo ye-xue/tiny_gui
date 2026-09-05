@@ -29,9 +29,65 @@
   Message 重写 show() 为"显示一条消息"）
 """
 
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from ..core import Component
+
+if TYPE_CHECKING:
+    from ..window import Window
+
+# 命令式浮层（Dialog.info 等 / show_modal）关闭后的延迟销毁间隔（毫秒）：
+# 需覆盖 Modal 0.25s 淡出动画 + 帧缓冲，避免卸载截断退出动画
+COMMAND_DESTROY_DELAY_MS = 350
+
+
+def resolve_command_window(window: Optional["Window"] = None) -> Optional["Window"]:
+    """解析命令式浮层的目标窗口。
+
+    Args:
+        window: 显式指定的窗口；None 时使用单窗口架构的全局当前窗口（O(1)）。
+
+    Returns:
+        Window 实例，找不到时返回 None（由调用方决定是否抛错）。
+    """
+    if window is not None:
+        return window
+    from ...core import get_current_window
+
+    return get_current_window()
+
+
+def destroy_component_from_window(component: Component) -> None:
+    """从所属窗口卸载并销毁命令式浮层组件（幂等）。
+
+    通过 ``Window.remove_child`` 走标准卸载流程：unmount 递归触发内部
+    Modal 的 on_unmount（自动从 OverlayStack 注销 + 注销动画）。
+
+    安全性：仅在组件处于"用户主动隐藏"状态（``_visible=False``，不含
+    淡出动画期间的 visible 代理 True）且 parent 为 Window 时执行；
+    延迟销毁期间被重新 show() 的组件（``_visible=True``）会被跳过。
+    """
+    if getattr(component, "_visible", False):
+        return
+    win = component.parent
+    if win is not None and getattr(win, "_is_window", False):
+        win.remove_child(component)
+
+
+def schedule_overlay_destroy(window: "Window", component: Component) -> None:
+    """延迟销毁命令式浮层组件：等淡出动画结束后从窗口卸载。
+
+    回调经 ``timer_manager`` → ``event_loop.post_event`` 投递主线程执行
+    （线程安全，见 OverlayStack 线程模型）。无 timer_manager 的环境
+    立即同步销毁。
+    """
+    timer_manager = getattr(window, "timer_manager", None)
+    if timer_manager is not None:
+        timer_manager.set_timer(
+            lambda: destroy_component_from_window(component), COMMAND_DESTROY_DELAY_MS
+        )
+    else:
+        destroy_component_from_window(component)
 
 
 class _OverlayComponentBase(Component):

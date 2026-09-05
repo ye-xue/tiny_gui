@@ -2,14 +2,48 @@
 # -*- coding: utf-8 -*-
 """
 Dialog 对话框组件完整功能演示
-展示多种类型、自定义内容、确认/取消等效果
+一、声明式用法：预先创建 + add_child + show()
+二、命令式 API：一行命令弹出（Naive UI useDialog 风格），关闭后自动销毁
+三、裸 Modal：show_modal 无外壳模态遮罩
 """
 
-from tiny_gui.ui import Button, Column, Dialog, ListView, Row, SizedBox, Text, Window
+from tiny_gui.theme import theme_manager
+from tiny_gui.ui import Button, Column, Container, Dialog, ListView, Row, SizedBox, Text, Window
 from tiny_gui.ui.enums import DialogType
+from tiny_gui.ui.feedback import show_modal
+
+
+def open_custom_modal():
+    """命令式裸 Modal 演示：打开无外壳的模态遮罩，内容完全自定义"""
+    holder = {}
+
+    def close_modal():
+        modal = holder.get("modal")
+        if modal is not None:
+            modal.hide()
+
+    panel = Container(
+        child=Column(
+            children=[
+                Text(text="show_modal 打开的裸模态", font_size=16, bold=True),
+                SizedBox(height=8),
+                Text(text="无对话框外壳，内容完全由 child 决定。", font_size=13),
+                Text(text="点击遮罩或下方按钮关闭。", font_size=13),
+                SizedBox(height=16),
+                Button(text="关闭", on_click=close_modal),
+            ],
+            spacing=6,
+            padding=24,
+        ),
+        width=380,
+        color=theme_manager.current_theme.bg_elevated,
+        border_radius=theme_manager.current_theme.border_radius,
+    )
+    holder["modal"] = show_modal(child=panel, close_on_click=True)
 
 
 def create_demo_window():
+    # ==================== 声明式对话框：预先创建，点击按钮时 show() ====================
     dialog_info = Dialog(title="提示", content="这是一条信息提示")
     dialog_success = Dialog(title="成功", content="操作已成功完成！", type=DialogType.SUCCESS)
     dialog_warning = Dialog(title="警告", content="请注意此项操作的风险！", type=DialogType.WARNING)
@@ -55,12 +89,16 @@ def create_demo_window():
         type=DialogType.INFO,
     )
 
+    # ==================== 命令式对话框：无需预先创建，调用即弹出 ====================
+
     content = Column(
         children=[
             Text(text="Dialog 对话框组件完整演示", font_size=24, bold=True),
             SizedBox(height=5),
-            Text(text="展示多种类型、自定义内容、确认/取消等效果", type="info", font_size=14),
+            Text(text="声明式用法与命令式 API 对照演示", type="info", font_size=14),
             SizedBox(height=30),
+            Text(text="一、声明式用法（预先创建 + show()）", font_size=20, bold=True),
+            SizedBox(height=10),
             Text(text="1  基础对话框类型", font_size=18, bold=True),
             SizedBox(height=10),
             Text(text="点击按钮显示不同种类的对话框", type="info", font_size=12),
@@ -116,7 +154,88 @@ def create_demo_window():
                 on_click=lambda: dialog_long_content.show(),
             ),
             SizedBox(height=30),
-            Text(text="💡 提示：点击按钮体验对话框效果", type="info", font_size=12),
+            Text(text="二、命令式 API（一行命令弹出，关闭后自动销毁）", font_size=20, bold=True),
+            SizedBox(height=10),
+            Text(text="6  类型命令", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="Dialog.info / success / warning / error 一行命令直接弹出", type="info", font_size=12),
+            SizedBox(height=15),
+            Row(
+                children=[
+                    Button(
+                        text="info",
+                        type="info",
+                        on_click=lambda: Dialog.info("提示", "这是一条命令式弹出的信息"),
+                    ),
+                    SizedBox(width=10),
+                    Button(
+                        text="success",
+                        type="success",
+                        on_click=lambda: Dialog.success("成功", "操作已成功完成！"),
+                    ),
+                    SizedBox(width=10),
+                    Button(
+                        text="warning",
+                        type="warning",
+                        on_click=lambda: Dialog.warning("警告", "请注意此项操作的风险！"),
+                    ),
+                    SizedBox(width=10),
+                    Button(
+                        text="error",
+                        type="danger",
+                        on_click=lambda: Dialog.error("错误", "操作执行失败，请重试！"),
+                    ),
+                ]
+            ),
+            SizedBox(height=30),
+            Text(text="7  确认框", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="Dialog.confirm 带确认/取消双按钮与回调", type="info", font_size=12),
+            SizedBox(height=15),
+            Button(
+                text="confirm 确认框",
+                type="primary",
+                on_click=lambda: Dialog.confirm(
+                    "确认删除",
+                    "确定要删除这条记录吗？此操作不可恢复！",
+                    on_confirm=lambda: print("已确认删除"),
+                    on_cancel=lambda: print("已取消"),
+                ),
+            ),
+            SizedBox(height=30),
+            Text(text="8  自定义内容 create", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="Dialog.create(child=...) 放入任意组件组合", type="info", font_size=12),
+            SizedBox(height=15),
+            Button(
+                text="Dialog.create 自定义内容",
+                type="primary",
+                plain=True,
+                on_click=lambda: Dialog.create(
+                    child=Column(
+                        children=[
+                            Text(text="这是 Dialog.create 的自定义内容区域", font_size=14),
+                            SizedBox(height=8),
+                            Text(text="可以放任意组件组合", type="info", font_size=12),
+                        ],
+                        spacing=6,
+                    ),
+                    title="自定义对话框",
+                    on_close=lambda: print("自定义对话框已关闭"),
+                ),
+            ),
+            SizedBox(height=30),
+            Text(text="9  裸 Modal（show_modal）", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="无对话框外壳的模态遮罩，内容完全自定义", type="info", font_size=12),
+            SizedBox(height=15),
+            Button(text="show_modal 打开裸模态", on_click=open_custom_modal),
+            SizedBox(height=30),
+            Text(
+                text="💡 声明式对话框需预先创建并挂载；命令式对话框关闭后延迟自动销毁，无需手动管理生命周期",
+                type="info",
+                font_size=12,
+            ),
             SizedBox(height=10),
         ],
         spacing=10,
@@ -125,11 +244,12 @@ def create_demo_window():
     window = Window(
         title="Dialog 对话框组件完整演示",
         width=800,
-        height=520,
+        height=640,
         children=[
             ListView(padding=20, child=content),
         ],
     )
+    # 声明式对话框必须先挂到窗口树，之后才能 show()
     window.add_child(dialog_info)
     window.add_child(dialog_success)
     window.add_child(dialog_warning)
@@ -147,12 +267,18 @@ if __name__ == "__main__":
     print("Dialog 对话框组件完整演示")
     print("=" * 70)
     print()
-    print("演示内容：")
+    print("一、声明式用法（预先创建 + show()）：")
     print("  1. 基础对话框类型 - info/success/warning/error")
     print("  2. 确认对话框")
     print("  3. 自定义按钮文字")
     print("  4. 点击遮罩关闭 - close_on_click_mask")
     print("  5. 长文本自动换行")
+    print()
+    print("二、命令式 API（Naive UI useDialog 风格，一行命令弹出）：")
+    print("  6. 类型命令 - Dialog.info/success/warning/error")
+    print("  7. 确认框 - Dialog.confirm（on_confirm/on_cancel 回调）")
+    print("  8. 自定义内容 - Dialog.create(child=...)")
+    print("  9. 裸模态 - show_modal(child=...)")
     print()
     print("=" * 70)
     print()

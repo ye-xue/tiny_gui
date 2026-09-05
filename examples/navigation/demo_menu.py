@@ -62,9 +62,7 @@ def create_demo_window():
                 ],
                 mode=MenuMode.HORIZONTAL,
                 on_select=lambda key: print(f"[on_select] 选中: {key}"),
-                on_open_change=lambda key, opened: print(
-                    f"[on_open_change] {key} -> {'打开' if opened else '关闭'}"
-                ),
+                on_open_change=lambda key, opened: print(f"[on_open_change] {key} -> {'打开' if opened else '关闭'}"),
             ),
             SizedBox(height=30),
             Text(text="3  Menu 嵌套 Menu（内联可折叠，推荐方式）", font_size=18, bold=True),
@@ -234,7 +232,14 @@ def create_demo_window():
                         key="plain_user",
                         children=[
                             Menu(label="用户列表", key="plain_user_list"),
-                            Menu(label="角色管理", key="plain_user_role"),
+                            Menu(
+                                label="角色管理",
+                                key="plain_user_role",
+                                children=[
+                                    Menu(label="角色列表", key="plain_user_role_list"),
+                                    Menu(label="角色编辑", key="plain_user_role_edit"),
+                                ],
+                            ),
                         ],
                     ),
                     Menu(label="系统设置", icon="⚙", key="plain_settings"),
