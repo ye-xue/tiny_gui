@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **ListView 滚动条改为 overlay 模式（行为变更）**：滚动条不再占用布局空间，改为贴视口右缘/底部覆盖绘制在内容之上（对齐 Flutter/macOS/Qt Quick 的主流做法）
+  - 垂直模式：子组件可用宽度不再减去滚动条厚度（`fixed_size`），ListView 总宽度不变
+  - 水平模式：子组件可用高度不再减去滚动条厚度，`total_height` 不再 `+8`
+  - 命中测试：无可滚动内容（`max_scroll == 0`）时滚动条不参与命中，避免右侧/底部死区遮挡内容；可滚动时滚动条区域优先命中（拖拽/点按轨道不变）
+  - 已知取舍：可滚动时内容最右/最下 8px 会被滚动条覆盖，需要避让时可自行给子组件留边距（同 Flutter `ListView` + `Scrollbar`）
+- **测试**：新增 6 个 overlay 回归用例（宽度/高度不预留、右缘/底部贴边、死区命中、可滚动命中），全量 4073 通过
+
 ## v0.6.2 - 帧调度修复与定时任务统一
 
 - **修复动画帧调度双通道自激循环（CPU 100% 卡顿）**：`Window._on_paint` 帧末的 `_pending_repaint` 不再在 `_frame_scheduled=True`（动画帧循环中）时立即 `invalidate_rect`——此前"16ms WM_TIMER + 帧末立即 invalidate"双通道使帧间隔坍缩为渲染耗时，无限动画（如 `repeat=0` 呼吸）时帧率失控导致 CPU 100%

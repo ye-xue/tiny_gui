@@ -341,7 +341,9 @@ def create_demo_window():
             Text(text="scroll_direction=HORIZONTAL 实现水平滚动列表", type="info", font_size=12),
             SizedBox(height=15),
             Container(
-                height=80,
+                # 滚动条为 overlay 模式：容器高度只需贴合内容（卡片 50 + 上下 padding 20 + 边框 2）
+                # 滚动条覆盖在底部 padding 区，不再额外占用布局高度
+                height=72,
                 color=Color.from_hex("#F0F0F0"),
                 border_radius=4,
                 border_color=Color.from_hex("#DCDFE6"),

@@ -259,11 +259,8 @@ class ListView(Component):
         max_child_width = 0.0
         visible_count = 0
 
-        scrollbar_width = 0
-        if self.scrollbar:
-            scrollbar_width = self.scrollbar.fixed_size
-
-        available_width = max(0, constraints.max_width - 2 * self._padding - scrollbar_width)
+        # 滚动条为 overlay 模式：不占布局空间，覆盖在内容之上
+        available_width = max(0, constraints.max_width - 2 * self._padding)
 
         for child in self._children:
             if child == self.scrollbar:
@@ -316,6 +313,8 @@ class ListView(Component):
             self.scroll_offset = max(0, min(self.scroll_offset, self.max_scroll))
 
         if self.scrollbar:
+            # 滚动条贴视口右缘内部，覆盖在内容上（overlay），不挤占子组件宽度
+            scrollbar_width = self.scrollbar.fixed_size
             self.scrollbar.update_scroll_state(self.scroll_offset, self.max_scroll, viewport_height, total_height)
             scrollbar_x = viewport_width - scrollbar_width
             self.scrollbar.set_bounds_internal(scrollbar_x, 0, scrollbar_width, viewport_height)
@@ -329,10 +328,6 @@ class ListView(Component):
         max_child_height = 0.0
         visible_count = 0
 
-        scrollbar_reserve_height = 0.0
-        if self.scrollbar:
-            scrollbar_reserve_height = self.scrollbar.fixed_size
-
         for child in self._children:
             if child == self.scrollbar:
                 continue
@@ -344,7 +339,7 @@ class ListView(Component):
                 min_width=0,
                 max_width=float("inf"),
                 min_height=0,
-                max_height=constraints.max_height - 2 * self._padding - scrollbar_reserve_height,
+                max_height=constraints.max_height - 2 * self._padding,
             )
 
             child_width, child_height = child.layout(child_constraints)
@@ -386,11 +381,10 @@ class ListView(Component):
             else:
                 viewport_height = int(max_child_height + 2 * self._padding)
 
+            # 滚动条贴视口底部，覆盖在内容上（overlay），不再增加整体高度
             scrollbar_height = self.scrollbar.fixed_size
             scrollbar_y = viewport_height - scrollbar_height
             self.scrollbar.set_bounds_internal(0, scrollbar_y, viewport_width, scrollbar_height)
-
-            total_height += scrollbar_height
 
         result = constraints.constrain(viewport_width, total_height)
         self.width, self.height = result
@@ -485,7 +479,8 @@ class ListView(Component):
         if not self.visible or not self.contains_point(x, y):
             return None
 
-        if self.scrollbar and self.scrollbar.visible:
+        # overlay：无可滚动内容时滚动条不渲染也不参与命中，避免死区遮挡内容
+        if self.scrollbar and self.scrollbar.visible and self.max_scroll > 0:
             child_x = x - self.scrollbar.offset_x
             child_y = y - self.scrollbar.offset_y
             result = self.scrollbar.find_component_at(child_x, child_y)

@@ -429,3 +429,63 @@ class TestListViewHiddenChildren:
         pw, ph = lv.get_preferred_size()
         assert pw == 100
         assert ph == 50 + 10 + 50
+
+
+# ==================== 滚动条 overlay：不占布局空间 ====================
+
+
+class TestScrollbarOverlay:
+    """滚动条 overlay 模式：覆盖在内容上，不挤占子组件空间
+
+    行为变更：此前垂直模式子组件可用宽度减去 fixed_size(8)、
+    水平模式子组件可用高度减去 fixed_size 且 total_height += 8。
+    现统一为 overlay——滚动条贴视口右缘/底部覆盖绘制，不参与空间分配。
+    """
+
+    def test_vertical_scrollbar_does_not_reserve_width(self):
+        child = _FixedChild(493, 50)
+        lv = ListView(children=[child], spacing=0, padding=0, scrollbar_mode="always")
+        lv.layout(BoxConstraints(0, 500, 0, 400))
+        assert child.width == 493
+
+    def test_vertical_scrollbar_overlays_right_edge(self):
+        child = _FixedChild(100, 800)
+        lv = ListView(children=[child], spacing=0, padding=0, scrollbar_mode="always")
+        lv.layout(BoxConstraints(0, 500, 0, 400))
+        assert lv.scrollbar.offset_x == 500 - 8
+        assert lv.scrollbar.offset_y == 0
+        assert lv.scrollbar.height == 400
+
+    def test_horizontal_scrollbar_does_not_reserve_height(self):
+        child = _FixedChild(100, 93)
+        lv = ListView(
+            children=[child], spacing=0, padding=0, scrollbar_mode="always", scroll_direction="horizontal"
+        )
+        lv.layout(BoxConstraints(0, 500, 0, 100))
+        assert child.height == 93
+        assert lv.scrollbar.offset_y == 100 - 8
+
+    def test_horizontal_total_height_not_increased(self):
+        child = _FixedChild(300, 50)
+        lv = ListView(
+            children=[child], spacing=0, padding=0, scrollbar_mode="always", scroll_direction="horizontal"
+        )
+        w, h = lv.layout(BoxConstraints(0, 500, 0, 100))
+        assert h == 50
+
+    def test_no_scroll_no_dead_strip(self):
+        """内容不溢出时滚动条不参与命中，避免右侧 8px 死区遮挡内容"""
+        child = _FixedChild(100, 50)
+        lv = ListView(children=[child], spacing=0, padding=0, scrollbar_mode="always")
+        lv.layout(BoxConstraints(0, 500, 0, 400))
+        assert lv.max_scroll == 0
+        result = lv.find_component_at(496, 10)
+        assert result is not lv.scrollbar
+        assert result is lv
+
+    def test_scrollable_strip_hits_scrollbar(self):
+        child = _FixedChild(100, 800)
+        lv = ListView(children=[child], spacing=0, padding=0, scrollbar_mode="always")
+        lv.layout(BoxConstraints(0, 500, 0, 400))
+        result = lv.find_component_at(496, 10)
+        assert result is lv.scrollbar
