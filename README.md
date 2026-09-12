@@ -1,7 +1,7 @@
 # Tiny GUI
 
 > 基于 Element Plus 风格的现代化 Python GUI 框架  
-> **版本：** 0.6.0 | **更新日期：** 2026-08-13
+> **版本：** 0.6.2
 
 > ⚠️ **平台支持：** 当前仅支持 **Windows 7+**（使用 Direct2D 硬件加速渲染）。平台抽象层（`ISystem` / `IWindow` / `IRenderer`）已就绪，但暂无 macOS / Linux 后端实现。详见 [平台支持现状](#-平台支持现状)。
 
@@ -107,6 +107,7 @@ python examples/demo_complete.py
 | `examples/feedback/` | Dialog、Message、Notification、Tooltip、Popover、Drawer、Modal、Loading、Alert | `demo_dialog.py`, `demo_message.py` |
 | `examples/navigation/` | Menu、Tabs、Breadcrumb、Steps、Pagination | `demo_menu.py`, `demo_tabs.py` |
 | `examples/control_flow/` | Show、Match、ForEach、Visible、Disabled | `demo_show.py`, `demo_foreach.py` |
+| `examples/effects/` | Opacity、Transform、ClipRect、Shadow、Border、Background、Disabled、Visible | `demo_effects.py`, `demo_visible.py` |
 | `examples/chart/` | Chart（折线/柱状/饼图等） | `demo_chart.py` |
 | `examples/platform/` | 渲染、光标、DPI、刷新率、系统托盘、窗口特性 | `demo_cursor.py`, `demo_system_tray.py` |
 
@@ -144,7 +145,7 @@ window.run()
 | `from tiny_gui import ...` | 精选 API：`create_signal` / `create_computed` / `create_effect`、`run_in_background` / `BackgroundTask` / `TaskPriority`、`Router`，以及常用组件（`Window` / `Component` / `Column` / `Row` / `Container` / `Stack` / `Center` / `Padding` / `SizedBox` / `Expanded` / `ListView` / `Text` / `Button` / `Input` / `Checkbox` / `Dialog` / `Message` / `Show` / `ForEach` / `RouterView`） | `from tiny_gui import create_signal` |
 | `from tiny_gui.ui import ...` | **完整组件库与枚举**（Tag、Badge、Slider、Select、Tabs、VirtualTable、Tree 等全部组件） | `from tiny_gui.ui import Select, ComponentSize` |
 | `from tiny_gui.core import ...` | 核心功能（事件、动画、Overlay、定时器、焦点管理等） | `from tiny_gui.core import Router, OverlayStack` |
-| `from tiny_gui.theme import ...` | 主题令牌与主题管理 | `from tiny_gui.theme import DesignTokens` |
+| `from tiny_gui.theme import ...` | 主题令牌与主题管理 | `from tiny_gui.theme import Theme, SeedTokens, theme_manager` |
 | `from tiny_gui.platform import ...` | 平台抽象接口（`ISystem` / `IWindow` / `IRenderer`） | `from tiny_gui.platform import ISystem` |
 
 > 💡 组件内部的定时器/动画资源统一通过所属窗口访问：`window.timer_manager.set_timer(...)`，顶层不提供全局单例。
@@ -274,31 +275,34 @@ window.run()
 
 ### 设计令牌系统
 
-Tiny GUI 采用完整的**设计令牌（Design Tokens）**体系，包含 8 大系统、100+ 设计变量。
+Tiny GUI 采用完整的**设计令牌（Design Tokens）**体系：`SeedTokens` 种子配置派生全部 token，
+`Theme` 扁平持有 100+ 变量，组件统一从 `theme_manager.current_theme` 动态读取。
 
 ```python
-from tiny_gui.theme import DesignTokens
+from tiny_gui.theme import theme_manager
 
-# 颜色系统（属性访问，有 IDE 提示）
-DesignTokens.colors.primary           # 主色
-DesignTokens.colors.success           # 成功色
-DesignTokens.colors.text_primary      # 主要文本
-DesignTokens.colors.bg_white          # 白色背景
+theme = theme_manager.current_theme
+
+# 颜色系统（token 均为 Color 实例，可直接用于渲染 / Color.mix / with_alpha）
+theme.primary           # 主色
+theme.success           # 成功色
+theme.text_secondary    # 常规文本
+theme.bg_container      # 容器背景
 
 # 字体系统
-DesignTokens.typography.FONT_SIZE_BASE   # 14px
-DesignTokens.typography.FONT_SIZE_LG     # 18px
+theme.font_size_base    # 14px
+theme.font_size_lg      # 16px
 
 # 间距系统（4px 网格）
-DesignTokens.spacing.SPACING_2    # 8px
-DesignTokens.spacing.SPACING_4    # 16px
+theme.padding_xs        # 8px
+theme.padding_sm        # 12px
 
 # 圆角系统
-DesignTokens.border_radius.RADIUS_SM   # 4px
-DesignTokens.border_radius.RADIUS_MD   # 8px
+theme.border_radius_sm  # 小圆角
+theme.border_radius     # 默认圆角
 
-# 尺寸系统
-DesignTokens.size.HEIGHT_LARGE    # 40px
+# 尺寸系统（控件高度三档）
+theme.height_large      # 40px
 ```
 
 ### 主题切换
@@ -532,9 +536,10 @@ window.run()
 
 #### 工作原理
 
-1. **自动识别**：组件初始化时检测哪些属性传入了 callable（Signal/Computed getter），排除事件处理器（`on_*`）
-2. **细粒度订阅**：为每个响应式属性创建独立的 effect，数据变化时只更新对应属性
-3. **自动重绘**：属性更新时自动调用 `request_repaint()`，布局相关属性更新时自动调用 `request_layout()`
+1. **自动识别**：组件构造器直接对 property 赋值，框架在类定义时通过 `_wrap_property_setter` 包装所有 setter；赋值时自动检测是否为响应式值（Signal/Computed getter）
+2. **细粒度订阅**：响应式值通过 `bind()` 创建独立订阅，数据变化时只更新对应属性；普通静态值直接走原始 setter
+3. **自动重绘**：setter 内自动调用 `request_repaint()`，布局相关属性更新时自动调用 `request_layout()`
+4. **运行时切换**：同一属性可在静态值与响应式值之间随时切换，旧绑定自动清理
 
 **详细文档：**
 - [响应式系统完整指南](docs/GUIDE_reactive.md)
@@ -825,15 +830,16 @@ BoxConstraints.expand()          # 无限扩展
 ### 主题 API
 
 ```python
-from tiny_gui.theme import DesignTokens, theme_manager
+from tiny_gui.theme import theme_manager
 
-# 获取设计令牌
-color = DesignTokens.colors.primary
-font_size = DesignTokens.typography.FONT_SIZE_BASE
-spacing = DesignTokens.spacing.SPACING_2
-radius = DesignTokens.border_radius.RADIUS_MD
+# 读取当前主题 token（Color / int / float）
+theme = theme_manager.current_theme
+color = theme.primary
+font_size = theme.font_size_base
+spacing = theme.padding_sm
+radius = theme.border_radius
 
-# 主题管理（按注册名切换）
+# 主题管理（按注册名切换，内置 light / dark）
 theme_manager.set_theme('dark')
 ```
 
@@ -930,16 +936,24 @@ tiny_gui/
 │   │   ├── timer_manager.py      # 定时器管理
 │   │   └── overlay.py            # 浮层栈管理
 │   ├── platform/          # 平台适配层
-│   │   ├── d2d_renderer.py     # Direct2D 渲染器
-│   │   └── windows_window_manager.py
+│   │   ├── rendering.py        # IGraphicsContext / IRenderer / Path 接口
+│   │   ├── system.py          # ISystem / IWindow 接口
+│   │   ├── windows/           # Windows 后端（Direct2D 渲染、消息循环、系统服务）
+│   │   └── headless/          # Headless 后端（测试用，无窗口）
 │   ├── theme/             # 主题系统
-│   │   ├── tokens.py      # 设计令牌
-│   │   └── manager.py     # 主题管理器
+│   │   ├── theme.py       # SeedTokens / Theme（扁平 token）
+│   │   ├── palette.py     # 色板派生（generate_palette / mix / alpha）
+│   │   └── manager.py     # 主题管理器（theme_manager）
 │   └── ui/                # UI 组件
+│       ├── core.py        # Component 基类 + BoxConstraints
 │       ├── display/       # 展示组件
 │       ├── form/          # 表单组件
 │       ├── layouts/       # 布局组件
 │       ├── feedback/      # 反馈组件
+│       ├── navigation/    # 导航组件
+│       ├── effects/       # 效果包装器（Opacity / Transform / ClipRect 等）
+│       ├── control_flow/  # 控制流（Show / Match / ForEach）
+│       ├── chart/         # 图表组件
 │       └── router_view.py # 路由视图组件
 ├── examples/              # 示例代码（按模块分类）
 │   ├── core/             # 响应式、生命周期、路由、动画、后台任务、快捷键
@@ -949,6 +963,7 @@ tiny_gui/
 │   ├── feedback/         # Dialog、Message、Notification、Tooltip、Drawer 等
 │   ├── navigation/       # Menu、Tabs、Breadcrumb、Steps、Pagination
 │   ├── control_flow/     # Show、Match、ForEach、Visible、Disabled
+│   ├── effects/          # Opacity、Transform、ClipRect、Shadow 等效果包装器
 │   ├── chart/            # Chart（折线/柱状/饼图等）
 │   ├── platform/         # 渲染、光标、DPI、系统托盘、窗口特性
 │   └── demo_complete.py  # 综合示例（多组件集成）

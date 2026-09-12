@@ -58,35 +58,6 @@ from .render.theme_cache import ThemeCacheMixin  # noqa: F401
 # ===== VirtualTable =====
 
 
-class _CellNode:
-    """单元格渲染节点（场景树叶子节点）[TODO: 增量渲染基础设施，尚未接入 render 路径]
-
-    预留用于缓存单元格的渲染产物，滚动时复用避免重复计算。
-    设计采用"内容签名 + 脏标记"策略：签名不变则复用，变更则重算。
-    """
-
-    __slots__ = (
-        "row_idx",
-        "col_idx",
-        "value_sig",
-        "x",
-        "y",
-        "width",
-        "height",
-        "dirty",
-    )
-
-    def __init__(self, row_idx: int, col_idx: int):
-        self.row_idx = row_idx
-        self.col_idx = col_idx
-        self.value_sig: Optional[str] = None  # 单元格内容签名（value + style）
-        self.x: float = 0.0
-        self.y: float = 0.0
-        self.width: float = 0.0
-        self.height: float = 0.0
-        self.dirty: bool = True  # 是否需要重新渲染
-
-
 class VirtualTable(
     ThemeCacheMixin,
     VirtualTableDataMixin,
@@ -216,13 +187,12 @@ class VirtualTable(
         self._col_content_sig = None  # 内容宽度缓存签名
         self._col_content_width_cache: Dict[str, float] = {}  # 列内容宽度缓存
 
-        # P0 性能优化：主题色预解析缓存 + 精确文本测量缓存 + 单元格节点池
+        # P0 性能优化：主题色预解析缓存 + 精确文本测量缓存
         self._theme_color_cache: Dict[str, Color] = {}  # hex -> Color 缓存
         self._theme_rgb_cache: Dict[str, Tuple[int, int, int]] = {}  # hex -> rgb tuple 缓存
         # 文本测量缓存：LRU 淘汰避免全量清空引起的缓存抖动
         self._text_measure_cache: "LruCache[Tuple[str, int], float]" = LruCache(max_size=2000)
         self._measure_context: Optional[IGraphicsContext] = None  # 测量用 context（render 阶段注入）
-        self._cell_nodes: Dict[Tuple[int, int], "_CellNode"] = {}  # 单元格节点池 (row, col) -> node
         self._last_visible_range: Tuple[int, int, int, int] = (
             -1,
             -1,

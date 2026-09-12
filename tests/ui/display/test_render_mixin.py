@@ -418,37 +418,6 @@ class TestColumnWidthsPersistence:
 
 
 # ============================================================================
-# _CellNode
-# ============================================================================
-
-
-class TestCellNode:
-    """_CellNode 单元格节点结构"""
-
-    def test_cell_node_initial_state(self):
-        """_CellNode 初始状态：dirty=True，坐标为零"""
-        from tiny_gui.ui.display.virtual_table import _CellNode
-
-        node = _CellNode(row_idx=5, col_idx=2)
-        assert node.row_idx == 5
-        assert node.col_idx == 2
-        assert node.value_sig is None
-        assert node.x == 0.0
-        assert node.y == 0.0
-        assert node.width == 0.0
-        assert node.height == 0.0
-        assert node.dirty is True
-
-    def test_cell_node_slots_restricts_attributes(self):
-        """_CellNode 使用 __slots__，不能添加任意属性"""
-        from tiny_gui.ui.display.virtual_table import _CellNode
-
-        node = _CellNode(0, 0)
-        with pytest.raises(AttributeError):
-            node.extra_attr = "value"
-
-
-# ============================================================================
 # _render_rows 行 y 坐标（回归：d6cd51a 局部坐标重构丢失 + _header_height）
 # ============================================================================
 

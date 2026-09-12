@@ -79,7 +79,7 @@
 
 - **Signal & Computed**：推荐使用 `Signal` 和 `Computed` 管理组件状态。
 - **自动订阅**：组件的 property setter 被 `_wrap_property_setter` 自动包装，赋值时自动检测响应式值并创建订阅，数据更新时自动触发 `request_layout()` 或 `request_repaint()`。
-- **Flutter 风格布局**：每帧从根组件开始单次遍历布局，无需脏标记系统。
+- **Flutter 风格布局**：约束驱动、按需布局。`request_layout()` 设置窗口 `_needs_layout` 脏标记，下一帧 `_on_paint` 仅在标记为 True 时从根组件开始单次遍历布局；`request_repaint()` 只标记重绘、跳过布局计算。
 
 #### 响应式属性传递规范
 
@@ -921,15 +921,15 @@ rel_x = event.mouse.x - self.offset_x
 
 分为两类：
 
-**2A. 样式覆盖参数**（`None` = 使用 DesignTokens 默认值）
+**2A. 样式覆盖参数**（`None` = 使用主题 token（`theme_manager.current_theme`）默认值）
 
 | 参数 | 适用组件 | 统一规范 |
 | :--- | :--- | :--- |
 | `type` | Button, Text, Tag, Steps | `Union[ComponentType, str]`，`self._type = self.convert_enum(type, ComponentType)` |
 | `size` | Button, Text, Tag, Avatar, Checkbox, Radio, Switch, Select, Slider, Rate, Progress, Tabs | `Union[ComponentSize, str]`，`self._size = self.convert_enum(size, ComponentSize)` |
-| `color` | Badge, Avatar, Checkbox, Radio, Select, Slider, Progress | 主色，`None` 时从 `type` 或 DesignTokens 推导 |
+| `color` | Badge, Avatar, Checkbox, Radio, Select, Slider, Progress | 主色，`None` 时从 `type` 或主题 token 推导 |
 | `font_size` | Button, Text, Input, Tag, Avatar, Checkbox, Radio | `None` 时从 `_SIZE_CONFIG` 取 |
-| `border_radius` | Button, Input, Card, Tag | `None` 时从 DesignTokens 取 |
+| `border_radius` | Button, Input, Card, Tag | `None` 时从主题 token 取 |
 | `height` | Button, Input, Select | `None` 时从 `_SIZE_CONFIG` 取 |
 
 **2B. 行为参数**（有明确的默认值）
@@ -1005,7 +1005,7 @@ class Button(Component):
 
 #### 样式参数默认值策略
 
-**`None` 表示"使用 DesignTokens / `_SIZE_CONFIG` 默认值"**，禁止硬编码默认值：
+**`None` 表示"使用主题 token（`theme_manager.current_theme`）/ `_SIZE_CONFIG` 默认值"**，禁止硬编码默认值：
 
 ```python
 # ✅ 正确：None 时从配置取默认值
@@ -1046,14 +1046,14 @@ self._enabled = enabled
 ✅ **推荐做法**：
 - 基类参数精简，只放框架需要读取的属性
 - 子类业务参数绝不传给基类
-- 样式参数默认值为 `None`，由 property 从 DesignTokens / `_SIZE_CONFIG` 取
+- 样式参数默认值为 `None`，由 property 从主题 token / `_SIZE_CONFIG` 取
 - 构造器参数按约定顺序排列
 - `padding` / `spacing` 由需要的组件自己管理，不放基类
 
 ❌ **避免做法**：
 - 不要把子类业务参数传给 `super().__init__()`
 - 不要在基类中添加只有部分组件使用的属性（如 `padding`、`spacing`）
-- 不要在 `_SIZE_CONFIG` 中硬编码数值，应使用 DesignTokens
+- 不要在 `_SIZE_CONFIG` 中硬编码数值，应使用主题 token（`theme_manager.current_theme`）
 - 不要在子类中重复定义 `enabled` / `visible`
 
 ---
@@ -1669,7 +1669,7 @@ core/graphics.py (Rect, Color, Font, DEFAULT_FALLBACK_FAMILIES)  ← 最底层�
     ↑
 core/animation.py, core/reactive.py, ...                         ← 核心层其他模块
     ↑
-theme/ (tokens, manager)                                          ← 主题层，从 core 导入值类型
+theme/ (theme.py, palette.py, manager.py)                         ← 主题层，从 core 导入值类型
     ↑
 platform/rendering.py (IGraphicsContext, IRenderer, Path)         ← 平台抽象层
     ↑
@@ -1677,6 +1677,8 @@ platform/windows/ (d2d_renderer.py, system.py, window.py, ...)    ← 平台实�
     ↑
 ui/ (所有组件)                                                    ← UI 层，从 core 导入值类型，从 platform 导入接口
 ```
+
+> `libs/` 为独立基础工具层（如 `lru_cache.py`），仅依赖 `core`（`core.logger`），供 `platform` / `ui` 使用，不参与上述主题/平台依赖链。
 
 #### 纯值类型 vs 平台抽象
 
@@ -2250,7 +2252,7 @@ uv run pytest
 |:---|:---|:---|
 | `ruff check src tests examples` | 0 错误 | 所有历史错误已清零，新增错误必须修复 |
 | `mypy src` | 0 错误 | core/theme 与全部 ui 模块已收敛；`tiny_gui.ui.display.virtual_table.*` 暂以 override 基线化（Mixin 宿主属性专项重构后再摘除），其余模块禁止新增错误 |
-| `pytest` | 全部通过 | 3984 个测试 |
+| `pytest` | 全部通过 | 4157 个测试 |
 
 **修复建议顺序**（当门禁失败时）：
 

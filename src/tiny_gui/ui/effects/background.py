@@ -4,7 +4,7 @@ Background 背景填充包装组件
 在子组件后方绘制背景矩形（支持圆角与可选描边），再渲染子组件。
 
 用法：
-    Background(color=DesignTokens.colors.bg_white, radius=4, child=box)
+    Background(color=theme_manager.current_theme.bg_container, radius=4, child=box)
 """
 
 
@@ -24,7 +24,7 @@ class Background(_SingleChildEffectBase):
     相比 Container，语义更纯粹：仅提供装饰层，不参与布局。
 
     用法：
-        Background(color=DesignTokens.colors.bg_white, radius=4, child=box)
+        Background(color=theme_manager.current_theme.bg_container, radius=4, child=box)
 
     Args:
         child: 子组件

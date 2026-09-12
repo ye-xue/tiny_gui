@@ -905,23 +905,27 @@ router.add_route('/:catchall', NotFoundPage)  # ← 必须在最后
 ### 5. `Container` 背景色参数名是 `color`
 
 ```python
+from tiny_gui.theme import theme_manager
+
 # ❌ 错误
-Container(bg_color=DesignTokens.colors.bg_page)
+Container(bg_color=theme_manager.current_theme.bg_layout)
 
 # ✅ 正确
-Container(color=DesignTokens.colors.bg_page)
+Container(color=theme_manager.current_theme.bg_layout)
 ```
 
-### 6. `DesignTokens` 没有 `surface` 属性
+### 6. 主题 token 没有 `surface` 属性
 
 ```python
-# ❌ 不存在
-DesignTokens.surface
+from tiny_gui.theme import theme_manager
 
-# ✅ 可用替代
-DesignTokens.colors.bg_page     # 页面背景 #F5F7FA
-DesignTokens.colors.bg_overlay  # 遮罩背景 #F2F3F5
-DesignTokens.colors.bg_white    # 白色背景 #FFFFFF
+# ❌ 不存在
+theme_manager.current_theme.surface
+
+# ✅ 可用替代（token 均为 Color 实例）
+theme_manager.current_theme.bg_layout     # 页面背景
+theme_manager.current_theme.bg_container  # 容器背景
+theme_manager.current_theme.bg_elevated   # 浮层背景
 ```
 
 ### 7. 推荐用 `get_router()` 代替注入

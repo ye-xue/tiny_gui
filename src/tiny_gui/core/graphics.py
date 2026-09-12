@@ -12,7 +12,8 @@
 
 历史：本模块从 platform/rendering.py 拆分而来，以消除核心层
 （如 core/animation.py 的 ColorTween）对 platform 层的反向依赖。
-platform/rendering.py 仍会 re-export 这些类型以保持向后兼容。
+platform/rendering.py 通过 TYPE_CHECKING 守卫引用这些类型（仅用于类型注解），
+运行时不再暴露值类型，杜绝从 platform 层导入值类型。
 """
 
 from functools import lru_cache
@@ -72,7 +73,7 @@ class Color:
     """颜色
 
     框架颜色 API 的唯一权威定义。承担所有颜色解析与转换职责：
-    DesignTokens 只定义颜色值（十六进制字符串），转换由本类统一处理。
+    主题 token（theme_manager.current_theme.X）已是 Color 实例，无需转换。
 
     支持的输入格式（from_hex）：
       - '#RGB'           （缩写，如 '#fff' → '#ffffff'）
@@ -329,7 +330,7 @@ def _parse_color_string(raw: str) -> "Color":
 def clear_color_cache() -> None:
     """清空 Color.from_hex 的字符串解析缓存。
 
-    主要供测试使用：测试中可能修改了 DesignTokens 的颜色值，
+    主要供测试使用：测试中可能修改了主题颜色值（如注册新主题），
     调用此函数可确保后续 from_hex 调用重新解析。
     """
     _parse_color_string.cache_clear()

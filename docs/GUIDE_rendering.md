@@ -168,10 +168,9 @@ def _on_paint(self, hwnd):
     context = self.renderer.begin_paint(hwnd)
     
     try:
-        # ✅ 清空背景（使用主题背景色）
-        from ..theme.tokens import DesignTokens
-        bg_color_rgb = DesignTokens.colors.to_rgb(self.background_color)
-        context.clear(Color.from_rgb(*bg_color_rgb))
+        # ✅ 清空背景（theme token 已是 Color 实例，无需 rgb 转换）
+        from ..theme import theme_manager
+        context.clear(theme_manager.current_theme.bg_container)
         
         # 【关键】布局+测量由 layout() 统一完成
         # 组件在 layout() 中通过 renderer.measure_text() 进行精确测量
@@ -348,21 +347,21 @@ def render(self, context: IGraphicsContext):
     """渲染文本（支持选择高亮和多行）- 绘制参数由渲染层自动缩放"""
     text_str = str(self.text)
     
-    # 根据 text_type 参数获取对应的颜色
+    # 根据 text_type 参数获取对应的颜色（theme token 已是 Color 实例）
+    from ...theme import theme_manager
+    t = theme_manager.current_theme
     color_map = {
-        ComponentType.DEFAULT: DesignTokens.colors.text_regular,
-        ComponentType.PRIMARY: DesignTokens.colors.primary,
-        ComponentType.SUCCESS: DesignTokens.colors.success,
-        ComponentType.WARNING: DesignTokens.colors.warning,
-        ComponentType.DANGER: DesignTokens.colors.danger,
-        ComponentType.INFO: DesignTokens.colors.info,
+        ComponentType.DEFAULT: t.text_secondary,
+        ComponentType.PRIMARY: t.primary,
+        ComponentType.SUCCESS: t.success,
+        ComponentType.WARNING: t.warning,
+        ComponentType.DANGER: t.error,
+        ComponentType.INFO: t.info,
     }
-    color_hex = color_map.get(self.type, DesignTokens.colors.text_regular)
+    color_obj = color_map.get(self.type, t.text_secondary)
     
     # ✅ 直接使用逻辑像素，渲染层自动缩放
     font = Font(size=self.font_size, weight=700 if self.bold else 400)
-    color_rgb = DesignTokens.colors.to_rgb(color_hex)
-    color_obj = Color.from_tuple(color_rgb)
     
     padding_x = 10
     padding_y = 4
@@ -403,7 +402,7 @@ def render(self, context: IGraphicsContext):
         for pos in char_positions:
             if start <= pos['index'] < end:
                 sel_rect = Rect(pos['x'], pos['y'], pos['width'], pos['height'])
-                sel_color = Color.from_tuple(DesignTokens.colors.to_rgb(DesignTokens.colors.primary))
+                sel_color = theme_manager.current_theme.primary
                 sel_color = Color(sel_color.r, sel_color.g, sel_color.b, 80)
                 context.draw_rectangle(sel_rect, fill_color=sel_color)
     

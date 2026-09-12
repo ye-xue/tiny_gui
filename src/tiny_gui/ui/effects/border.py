@@ -4,7 +4,7 @@ Border 描边包装组件
 先渲染子组件，再在其矩形边缘绘制描边（支持圆角）。
 
 用法：
-    Border(color=DesignTokens.colors.primary, width=1.5, radius=4, child=box)
+    Border(color=theme_manager.current_theme.primary, width=1.5, radius=4, child=box)
 """
 
 
@@ -23,11 +23,11 @@ class Border(_SingleChildEffectBase):
     在子组件内容之上绘制矩形描边。适用于需要给任意内容加边框的场景。
 
     用法：
-        Border(color=DesignTokens.colors.border_base, width=1, radius=4, child=box)
+        Border(color=theme_manager.current_theme.border, width=1, radius=4, child=box)
 
     Args:
         child: 子组件
-        color: 描边颜色（None 时使用 DesignTokens 语义色，调用方传入）
+        color: 描边颜色（None 时由调用方传入主题语义色）
         border_width: 描边宽度（逻辑像素）
         radius: 圆角半径（默认 0）
     """
