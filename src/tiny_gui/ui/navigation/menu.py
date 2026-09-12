@@ -179,7 +179,7 @@ class _MenuPopupOverlay(Component):
         super().__init__()
         self._menu = menu
         self._panels: List[_PopupPanel] = []
-        self._auto_close_timer_id = None
+        self._auto_close_timer_id: Optional[int] = None
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
@@ -1001,9 +1001,10 @@ class Menu(Component):
             width += _ARROW_SIZE + 8
         return max(width, 120.0)
 
-    def _ensure_popup_overlay(self):
+    def _ensure_popup_overlay(self) -> "_MenuPopupOverlay":
         if self._overlay is None:
             self._overlay = _MenuPopupOverlay(self)
+        return self._overlay
 
     def _open_popup(self, item: MenuItem):
         """打开顶级项的子菜单浮层（已打开时切换到该项）
@@ -1012,17 +1013,17 @@ class Menu(Component):
         """
         if not item.children:
             return
-        self._ensure_popup_overlay()
+        overlay = self._ensure_popup_overlay()
         self._popup_open = True
         # 浮层覆盖整个窗口：必须设置尺寸，否则 contains_point 恒 False，
         # find_component_at 返回 None，所有鼠标事件穿透到下层组件（点击失效）
         root = self.get_root_window()
         if root is not None:
-            self._overlay.width = root.width
-            self._overlay.height = root.height
-        self._overlay.build_root_panel(item)
+            overlay.width = root.width
+            overlay.height = root.height
+        overlay.build_root_panel(item)
         if root is not None:
-            root.overlay_stack.push(self._overlay, layer_name="dropdown")
+            root.overlay_stack.push(overlay, layer_name="dropdown")
         if self._on_open_change:
             self._on_open_change(item.key, True)
         self.request_repaint()

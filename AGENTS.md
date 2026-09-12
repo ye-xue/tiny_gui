@@ -1928,7 +1928,7 @@ def _SIZE_CONFIG(self) -> Dict[ComponentSize, Dict[str, int]]:
 | `font_size_sm/base/lg` | 12 | 14 | 16 | Button, Input, Select, Tag, Text, Checkbox, Radio, Switch, Slider, Tabs |
 | `control_padding_horizontal*` | 8 | 12 | 16 | Button, Input, Tag |
 | `tag_height` | 20 | 22 | 28 | Tag |
-| `checkbox_size` | 14 | 16 | 20 | Checkbox |
+| `checkbox_size` | 14 | 16 | 20 | Checkbox / CheckboxGroup |
 | `radio_size` | 14 | 16 | 20 | Radio（支持 RadioGroup 组级 size 继承） |
 | `switch_width / switch_height / switch_thumb_size` | 32/16/12 | 44/22/18 | 56/28/24 | Switch |
 | `avatar_size` | 24 | 40 | 56 | Avatar（`size: int` 为具体值，优先于档位） |
@@ -1953,7 +1953,8 @@ size 档位（_SIZE_CONFIG[self._size]）
 - **setter**：变化时 `request_layout()`（首选尺寸随档位变化）；若子组件快照了字号/尺寸（如 Select `_rebuild_trigger`、Tabs `_rebuild_tab_titles`），setter 需重建
 - **具体值参数与基类冲突时**用 `preferred_height` 通道（如 Select 的 `height` 构造参数 → `self.preferred_height`），**禁止**定义 `height` property（与 `Component.height` 布局结果冲突，见 §17）
 - **Radio 继承链**：自身 size > RadioGroup 组级 size（`RadioGroup(size=...)`）> DEFAULT 档；具体值（dot_size/font_size）仍优先于档位
-- 已接入 `size` 的组件：Button、Input、Select、Tag、Text、Checkbox、Radio/RadioGroup、Switch、Slider、Rate、Progress、Avatar、Tabs、Pagination
+- **Checkbox 继承链**：自身 size > CheckboxGroup 组级 size（`CheckboxGroup(size=...)`）> DEFAULT 档；具体值（box_size/font_size）仍优先于档位
+- 已接入 `size` 的组件：Button、Input、Select、Tag、Text、Checkbox/CheckboxGroup、Radio/RadioGroup、Switch、Slider、Rate、Progress、Avatar、Tabs、Pagination
 
 ---
 

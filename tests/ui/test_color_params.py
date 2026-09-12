@@ -14,7 +14,7 @@ from tiny_gui.theme import theme_manager
 from tiny_gui.ui import Container
 from tiny_gui.ui.enums import ComponentType
 from tiny_gui.ui.feedback import Alert
-from tiny_gui.ui.form import Checkbox, Radio, Rate, Slider, Switch
+from tiny_gui.ui.form import Checkbox, CheckboxGroup, Radio, Rate, Slider, Switch
 from tiny_gui.ui.layouts import LinearGradient
 
 # ==================== Alert 颜色参数 ====================
@@ -261,6 +261,28 @@ class TestFormComponentColorParams:
         c = Color.from_hex("#00FF00")
         cb.color = c
         assert cb.color is c
+
+    def test_checkbox_group_effective_color_cascade(self):
+        success = theme_manager.current_theme.success
+        group = CheckboxGroup(color=success, children=[Checkbox(label="A", value="a")])
+        child = group._value_children()[0]
+        assert child.effective_color == success
+
+    def test_checkbox_group_child_color_overrides_group(self):
+        custom = Color.from_hex("#123456")
+        group = CheckboxGroup(
+            color=theme_manager.current_theme.success,
+            children=[Checkbox(label="A", value="a", color=custom)],
+        )
+        child = group._value_children()[0]
+        assert child.effective_color is custom
+
+    def test_checkbox_group_color_setter(self):
+        group = CheckboxGroup()
+        assert group.color is None
+        custom = Color.from_hex("#00FF00")
+        group.color = custom
+        assert group.color is custom
 
     def test_radio_default_color_is_none(self):
         r = Radio(label="test", value="a")

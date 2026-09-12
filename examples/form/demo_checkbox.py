@@ -2,10 +2,10 @@
 # -*- coding: utf-8 -*-
 """
 Checkbox 复选框组件完整功能演示
-展示选中/未选中、半选状态、禁用、自定义标签等效果
+展示选中/未选中、半选状态、禁用、自定义标签、CheckboxGroup 组管理与全选联动等效果
 """
 
-from tiny_gui.ui import Checkbox, Column, ComponentSize, ListView, SizedBox, Text, Window
+from tiny_gui.ui import Checkbox, CheckboxGroup, Column, ComponentSize, ListView, SizedBox, Text, Window
 
 
 def create_demo_window():
@@ -13,7 +13,7 @@ def create_demo_window():
         children=[
             Text(text="Checkbox 复选框组件完整演示", font_size=24, bold=True),
             SizedBox(height=5),
-            Text(text="展示选中/未选中、半选状态、禁用、自定义标签等效果", type="info", font_size=14),
+            Text(text="展示选中/未选中、半选、禁用、CheckboxGroup 组管理与全选联动等效果", type="info", font_size=14),
             SizedBox(height=30),
             Text(text="1  基础复选框", font_size=18, bold=True),
             SizedBox(height=10),
@@ -65,33 +65,124 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
-            Text(text="4  实际应用场景", font_size=18, bold=True),
+            Text(text="4  CheckboxGroup 组管理", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="常见使用场景", type="info", font_size=12),
+            Text(
+                text="value 为选中值列表，on_change 返回列表；子 Checkbox 通过 value 标识选项",
+                type="info",
+                font_size=12,
+            ),
             SizedBox(height=15),
             Column(
                 children=[
-                    Text(text="选择兴趣爱好：", font_size=14, bold=True),
+                    Text(text="兴趣爱好（初始选中：阅读、运动）：", font_size=14, bold=True),
                     SizedBox(height=8),
-                    Checkbox(label="阅读", checked=True),
-                    SizedBox(height=5),
-                    Checkbox(label="音乐"),
-                    SizedBox(height=5),
-                    Checkbox(label="运动", checked=True),
-                    SizedBox(height=5),
-                    Checkbox(label="旅行"),
-                    SizedBox(height=5),
-                    Checkbox(label="摄影"),
+                    CheckboxGroup(
+                        value=["阅读", "运动"],
+                        children=[
+                            Checkbox(label="阅读", value="阅读"),
+                            SizedBox(height=5),
+                            Checkbox(label="音乐", value="音乐"),
+                            SizedBox(height=5),
+                            Checkbox(label="运动", value="运动"),
+                            SizedBox(height=5),
+                            Checkbox(label="旅行", value="旅行"),
+                        ],
+                    ),
                     SizedBox(height=15),
-                    Text(text="全选/反选：", font_size=14, bold=True),
+                    Text(text="组级样式级联（size=large，子项可覆盖）：", font_size=14, bold=True),
                     SizedBox(height=8),
-                    Checkbox(label="全选", indeterminate=True),
-                    SizedBox(height=5),
-                    Checkbox(label="选项 A", checked=True),
-                    SizedBox(height=5),
-                    Checkbox(label="选项 B", checked=True),
-                    SizedBox(height=5),
-                    Checkbox(label="选项 C"),
+                    CheckboxGroup(
+                        size="large",
+                        value=["b"],
+                        children=[
+                            Checkbox(label="继承组级 large", value="a"),
+                            SizedBox(height=5),
+                            # 子项 size 优先于组级（§17 档位链：自身 > 组）
+                            Checkbox(label="子项覆盖为 small", value="b", size="small"),
+                            SizedBox(height=5),
+                            Checkbox(label="组级 large + box_size 覆盖", value="c", box_size=24),
+                        ],
+                    ),
+                ],
+                spacing=5,
+            ),
+            SizedBox(height=30),
+            Text(text="5  全选/半选联动（show_select_all）", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(
+                text="组自动在首位插入托管全选项，同步选中/半选/未选三态；点击全选即全选或清空",
+                type="info",
+                font_size=12,
+            ),
+            SizedBox(height=15),
+            Column(
+                children=[
+                    Text(text="部分选中（全选项显示半选）：", font_size=14, bold=True),
+                    SizedBox(height=8),
+                    CheckboxGroup(
+                        value=["选项 A"],
+                        show_select_all=True,
+                        children=[
+                            Checkbox(label="选项 A", value="选项 A"),
+                            SizedBox(height=5),
+                            Checkbox(label="选项 B", value="选项 B"),
+                            SizedBox(height=5),
+                            Checkbox(label="选项 C", value="选项 C"),
+                        ],
+                    ),
+                    SizedBox(height=15),
+                    Text(text="全部选中（全选项显示勾选）：", font_size=14, bold=True),
+                    SizedBox(height=8),
+                    CheckboxGroup(
+                        value=["选项 A", "选项 B", "选项 C"],
+                        show_select_all=True,
+                        children=[
+                            Checkbox(label="选项 A", value="选项 A"),
+                            SizedBox(height=5),
+                            Checkbox(label="选项 B", value="选项 B"),
+                            SizedBox(height=5),
+                            Checkbox(label="选项 C", value="选项 C"),
+                        ],
+                    ),
+                    SizedBox(height=15),
+                    Text(text="全选 + 禁用子项：", font_size=14, bold=True),
+                    SizedBox(height=8),
+                    CheckboxGroup(
+                        show_select_all=True,
+                        select_all_label="全选（含禁用项）",
+                        children=[
+                            Checkbox(label="可用选项", value="可用选项"),
+                            SizedBox(height=5),
+                            Checkbox(label="禁用选项", value="禁用选项", enabled=False),
+                        ],
+                    ),
+                ],
+                spacing=5,
+            ),
+            SizedBox(height=30),
+            Text(text="6  实际应用场景", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="常见多选场景", type="info", font_size=12),
+            SizedBox(height=15),
+            Column(
+                children=[
+                    Text(text="选择权限：", font_size=14, bold=True),
+                    SizedBox(height=8),
+                    CheckboxGroup(
+                        value=["read"],
+                        show_select_all=True,
+                        select_all_label="全部权限",
+                        children=[
+                            Checkbox(label="查看权限", value="read"),
+                            SizedBox(height=5),
+                            Checkbox(label="编辑权限", value="write"),
+                            SizedBox(height=5),
+                            Checkbox(label="删除权限", value="delete"),
+                            SizedBox(height=5),
+                            Checkbox(label="管理权限", value="admin", enabled=False),
+                        ],
+                    ),
                 ],
                 spacing=5,
             ),
@@ -103,7 +194,7 @@ def create_demo_window():
     window = Window(
         title="Checkbox 复选框组件完整演示",
         width=800,
-        height=900,
+        height=1100,
         children=[
             ListView(padding=20, child=content),
         ],
@@ -120,7 +211,9 @@ if __name__ == "__main__":
     print("  1. 基础复选框 - 选中/未选中/半选")
     print("  2. 禁用状态")
     print("  3. 不同尺寸")
-    print("  4. 实际应用场景")
+    print("  4. CheckboxGroup 组管理 - 值列表 + 样式级联")
+    print("  5. 全选/半选联动 - show_select_all")
+    print("  6. 实际应用场景")
     print()
     print("=" * 70)
     print()

@@ -14,6 +14,14 @@ class TestCheckbox:
         c = Checkbox(label="同意")
         assert c.label == "同意"
 
+    def test_with_value(self):
+        c = Checkbox(label="选项", value="opt_a")
+        assert c.value == "opt_a"
+
+    def test_value_defaults_to_label(self):
+        c = Checkbox(label="选项A")
+        assert c.value == "选项A"
+
     def test_checked(self):
         c = Checkbox(checked=True)
         assert c.checked is True

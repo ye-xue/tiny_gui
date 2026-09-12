@@ -11,6 +11,7 @@ from tiny_gui.ui import (
     BoxConstraints,
     Button,
     Checkbox,
+    CheckboxGroup,
     ComponentSize,
     Input,
     Pagination,
@@ -174,6 +175,33 @@ class TestCheckboxSize:
     def test_concrete_overrides_size(self):
         c = Checkbox(size="large", box_size=24)
         assert c.effective_box_size == 24
+
+
+class TestCheckboxGroupSize:
+    def test_group_size_inherited(self):
+        group = CheckboxGroup(size="large", children=[Checkbox(label="a", value="a")])
+        child = group._value_children()[0]
+        assert child.effective_box_size == 20
+        assert child.effective_font_size == 16
+
+    def test_child_size_overrides_group(self):
+        group = CheckboxGroup(size="large", children=[Checkbox(label="a", value="a", size="small")])
+        child = group._value_children()[0]
+        assert child.effective_box_size == 14
+
+    def test_group_concrete_wins_over_tier(self):
+        group = CheckboxGroup(size="large", box_size=26, children=[Checkbox(label="a", value="a")])
+        child = group._value_children()[0]
+        assert child.effective_box_size == 26
+
+    def test_child_concrete_beats_group_concrete(self):
+        group = CheckboxGroup(box_size=26, children=[Checkbox(label="a", value="a", box_size=18)])
+        child = group._value_children()[0]
+        assert child.effective_box_size == 18
+
+    def test_select_all_inherits_group_size(self):
+        group = CheckboxGroup(size="large", show_select_all=True)
+        assert group.select_all_checkbox.effective_box_size == 20
 
 
 class TestRadioGroupSize:

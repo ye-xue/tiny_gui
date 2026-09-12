@@ -184,6 +184,7 @@ window.run()
 |------|------|------|
 | Input | 文本输入 | `Input(placeholder="请输入")` |
 | Checkbox | 复选框 | `Checkbox(label="选项", checked=True)` |
+| CheckboxGroup | 复选框组 | `CheckboxGroup(value=["a"], children=[...], show_select_all=True)` |
 | Radio | 单选框 | `Radio(label="选项", value="a")` |
 | Slider | 滑块 | `Slider(value=50, on_change=func)` |
 | Switch | 开关 | `Switch(checked=True)` |

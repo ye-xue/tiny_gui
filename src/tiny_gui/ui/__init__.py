@@ -116,6 +116,7 @@ from .feedback import (
 )
 from .form import (
     Checkbox,
+    CheckboxGroup,
     DatePicker,
     Input,
     Radio,
@@ -233,6 +234,7 @@ __all__ = [
     # 表单组件
     "Input",
     "Checkbox",
+    "CheckboxGroup",
     "Radio",
     "RadioGroup",
     "Switch",

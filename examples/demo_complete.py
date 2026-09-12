@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """
-综合演示：垂直菜单 + 路由 + 控制台
+综合演示：垂直菜单 + 路由 + 控制台 + 表单
 
 布局结构：
 ┌──────────────────────────────────────────┐
@@ -12,21 +12,30 @@
 
 每个菜单项对应一个路由，页面包含不同的组件内容。
 所有导航和操作变化实时输出到底部控制台。
+表单页面演示全部表单组件（Input / Select / Checkbox / Radio /
+Switch / Slider / Rate / DatePicker / Transfer）。
 """
 
 from tiny_gui.core import Color, Router
 from tiny_gui.ui import (
     Button,
     Card,
+    Checkbox,
+    CheckboxGroup,
     Column,
     Console,
     Container,
+    DatePicker,
     Divider,
     Expanded,
     Input,
+    ListView,
     Menu,
     Padding,
     Progress,
+    Radio,
+    RadioGroup,
+    Rate,
     RouterView,
     Row,
     Select,
@@ -39,6 +48,8 @@ from tiny_gui.ui import (
     Text,
     Timeline,
     TimelineItem,
+    Transfer,
+    TransferItem,
     VirtualTable,
     Window,
 )
@@ -161,6 +172,12 @@ class HomePage(Column):
                                                     text="⚙ 系统设置",
                                                     type="warning",
                                                     on_click=lambda: self._nav("/settings"),
+                                                ),
+                                                SizedBox(width=10),
+                                                Button(
+                                                    text="📝 表单组件",
+                                                    type="danger",
+                                                    on_click=lambda: self._nav("/form"),
                                                 ),
                                                 SizedBox(width=10),
                                                 Button(
@@ -778,6 +795,519 @@ class SettingsPage(Column):
             )
 
 
+class FormPage(Column):
+    """表单功能综合页面：演示全部表单组件。"""
+
+    def __init__(self, console=None, **kwargs):
+        self.console = console
+        self._form_data = {
+            "username": "",
+            "city": None,
+            "hobbies": [],
+            "gender": "male",
+            "notify": True,
+            "volume": 60,
+            "score": 3,
+            "birthday": "",
+            "permissions": ["read"],
+        }
+
+        self._username_input = Input(
+            placeholder="请输入用户名...",
+            clearable=True,
+            on_change=self._on_username,
+        )
+        self._city_select = Select(
+            options=["北京", "上海", "广州", "深圳", "杭州"],
+            placeholder="请选择城市",
+            on_change=self._on_city,
+        )
+        self._hobby_group = CheckboxGroup(
+            value=[],
+            show_select_all=True,
+            on_change=self._on_hobbies,
+            children=[
+                Checkbox(label="阅读", value="阅读"),
+                Checkbox(label="音乐", value="音乐"),
+                Checkbox(label="运动", value="运动"),
+                Checkbox(label="旅行", value="旅行"),
+            ],
+        )
+        self._gender_group = RadioGroup(
+            value="male",
+            children=[
+                Radio(label="男", value="male"),
+                SizedBox(height=8),
+                Radio(label="女", value="female"),
+            ],
+            on_change=self._on_gender,
+        )
+        self._notify_switch = Switch(
+            value=True,
+            label="启用通知",
+            on_change=self._on_notify,
+        )
+        self._volume_slider = Slider(
+            value=60,
+            min_val=0,
+            max_val=100,
+            step=5,
+            show_value=True,
+            on_change=self._on_volume,
+        )
+        self._score_rate = Rate(value=3, on_change=self._on_score)
+        self._birthday_picker = DatePicker(
+            placeholder="选择出生日期",
+            on_change=self._on_birthday,
+        )
+        self._permission_transfer = Transfer(
+            data=[
+                TransferItem("read", "查看权限"),
+                TransferItem("write", "编辑权限"),
+                TransferItem("delete", "删除权限"),
+                TransferItem("admin", "管理权限", disabled=True),
+                TransferItem("export", "导出权限"),
+            ],
+            value=["read"],
+            titles=("可选权限", "已选权限"),
+            on_change=self._on_permissions,
+        )
+
+        super().__init__(
+            children=[
+                Expanded(
+                    child=ListView(
+                        padding=24,
+                        child=Column(
+                            children=[
+                                Text(text="📝 表单组件", font_size=26, bold=True),
+                                SizedBox(height=8),
+                                Text(
+                                    text="涵盖输入框、下拉选择、复选框、单选框、开关、滑块、评分、日期选择、穿梭框等全部表单功能",
+                                    type="info",
+                                    font_size=14,
+                                ),
+                                SizedBox(height=20),
+                                Card(
+                                    child=Column(
+                                        children=[
+                                            Text(text="1️⃣ 文本输入 Input", font_size=16, bold=True),
+                                            SizedBox(height=14),
+                                            Row(
+                                                children=[
+                                                    SizedBox(
+                                                        width=80,
+                                                        child=Text(text="用户名", font_size=13, type="info"),
+                                                    ),
+                                                    SizedBox(width=280, child=self._username_input),
+                                                ],
+                                            ),
+                                            SizedBox(height=10),
+                                            Row(
+                                                children=[
+                                                    SizedBox(
+                                                        width=80,
+                                                        child=Text(text="密码", font_size=13, type="info"),
+                                                    ),
+                                                    SizedBox(
+                                                        width=280,
+                                                        child=Input(
+                                                            placeholder="请输入密码...",
+                                                            input_type="password",
+                                                            password_toggle=True,
+                                                            on_change=lambda t: self._log("密码输入", "*" * len(t)),
+                                                        ),
+                                                    ),
+                                                ],
+                                            ),
+                                            SizedBox(height=10),
+                                            Row(
+                                                children=[
+                                                    SizedBox(
+                                                        width=80,
+                                                        child=Text(text="备注", font_size=13, type="info"),
+                                                    ),
+                                                    SizedBox(
+                                                        width=280,
+                                                        child=Input(
+                                                            placeholder="请输入多行备注...",
+                                                            input_type="textarea",
+                                                            min_lines=2,
+                                                            max_lines=4,
+                                                            on_change=lambda t: self._log(
+                                                                "备注输入", f"{len(t)} 个字符"
+                                                            ),
+                                                        ),
+                                                    ),
+                                                ],
+                                            ),
+                                            SizedBox(height=10),
+                                            Row(
+                                                children=[
+                                                    SizedBox(
+                                                        width=80,
+                                                        child=Text(text="回车提交", font_size=13, type="info"),
+                                                    ),
+                                                    SizedBox(
+                                                        width=280,
+                                                        child=Input(
+                                                            placeholder="输入后按 Enter 提交...",
+                                                            on_submit=lambda t: self._log("回车提交", t),
+                                                        ),
+                                                    ),
+                                                ],
+                                            ),
+                                        ],
+                                        spacing=0,
+                                        padding=16,
+                                    ),
+                                ),
+                                SizedBox(height=16),
+                                Card(
+                                    child=Column(
+                                        children=[
+                                            Text(text="2️⃣ 下拉选择 Select", font_size=16, bold=True),
+                                            SizedBox(height=14),
+                                            Row(
+                                                children=[
+                                                    SizedBox(
+                                                        width=80,
+                                                        child=Text(text="城市", font_size=13, type="info"),
+                                                    ),
+                                                    SizedBox(width=280, child=self._city_select),
+                                                ],
+                                            ),
+                                            SizedBox(height=10),
+                                            Row(
+                                                children=[
+                                                    SizedBox(
+                                                        width=80,
+                                                        child=Text(text="可搜索", font_size=13, type="info"),
+                                                    ),
+                                                    SizedBox(
+                                                        width=280,
+                                                        child=Select(
+                                                            options=[
+                                                                "北京",
+                                                                "上海",
+                                                                "广州",
+                                                                "深圳",
+                                                                "杭州",
+                                                                "南京",
+                                                                "成都",
+                                                                "武汉",
+                                                            ],
+                                                            placeholder="输入关键字过滤城市...",
+                                                            filterable=True,
+                                                            on_change=lambda v: self._log("搜索选择", v),
+                                                        ),
+                                                    ),
+                                                ],
+                                            ),
+                                        ],
+                                        spacing=0,
+                                        padding=16,
+                                    ),
+                                ),
+                                SizedBox(height=16),
+                                Card(
+                                    child=Column(
+                                        children=[
+                                            Text(text="3️⃣ 复选框 Checkbox / CheckboxGroup", font_size=16, bold=True),
+                                            SizedBox(height=14),
+                                            Text(text="兴趣爱好（可多选，组自动管理全选/半选联动）", font_size=13, type="info"),
+                                            SizedBox(height=8),
+                                            self._hobby_group,
+                                            SizedBox(height=12),
+                                            Row(
+                                                children=[
+                                                    Checkbox(label="禁用选项", checked=True, enabled=False),
+                                                ],
+                                            ),
+                                        ],
+                                        spacing=0,
+                                        padding=16,
+                                    ),
+                                ),
+                                SizedBox(height=16),
+                                Card(
+                                    child=Column(
+                                        children=[
+                                            Text(text="4️⃣ 单选框 Radio", font_size=16, bold=True),
+                                            SizedBox(height=14),
+                                            Text(text="性别", font_size=13, type="info"),
+                                            SizedBox(height=8),
+                                            self._gender_group,
+                                            SizedBox(height=12),
+                                            Text(text="支付方式", font_size=13, type="info"),
+                                            SizedBox(height=8),
+                                            RadioGroup(
+                                                value="wxpay",
+                                                children=[
+                                                    Radio(label="微信支付", value="wxpay"),
+                                                    SizedBox(height=8),
+                                                    Radio(label="支付宝", value="alipay"),
+                                                    SizedBox(height=8),
+                                                    Radio(label="银行卡", value="card", enabled=False),
+                                                ],
+                                                on_change=lambda v: self._log("支付方式", v),
+                                            ),
+                                        ],
+                                        spacing=0,
+                                        padding=16,
+                                    ),
+                                ),
+                                SizedBox(height=16),
+                                Card(
+                                    child=Column(
+                                        children=[
+                                            Text(text="5️⃣ 开关 Switch", font_size=16, bold=True),
+                                            SizedBox(height=14),
+                                            Row(
+                                                children=[
+                                                    self._notify_switch,
+                                                    SizedBox(width=24),
+                                                    Switch(
+                                                        value=False,
+                                                        label="声音提醒",
+                                                        active_text="开",
+                                                        inactive_text="关",
+                                                        on_change=lambda v: self._log(
+                                                            "声音提醒", "开启" if v else "关闭"
+                                                        ),
+                                                    ),
+                                                    SizedBox(width=24),
+                                                    Switch(value=True, label="禁用开关", enabled=False),
+                                                ],
+                                            ),
+                                        ],
+                                        spacing=0,
+                                        padding=16,
+                                    ),
+                                ),
+                                SizedBox(height=16),
+                                Card(
+                                    child=Column(
+                                        children=[
+                                            Text(text="6️⃣ 滑块 Slider", font_size=16, bold=True),
+                                            SizedBox(height=14),
+                                            Text(text="音量（0-100，步长 5）", font_size=13, type="info"),
+                                            SizedBox(height=6),
+                                            self._volume_slider,
+                                            SizedBox(height=12),
+                                            Text(text="评分系数（0-5，步长 0.5）", font_size=13, type="info"),
+                                            SizedBox(height=6),
+                                            Slider(
+                                                value=3,
+                                                min_val=0,
+                                                max_val=5,
+                                                step=0.5,
+                                                show_value=True,
+                                                on_change=lambda v: self._log("评分系数", v),
+                                            ),
+                                        ],
+                                        spacing=0,
+                                        padding=16,
+                                    ),
+                                ),
+                                SizedBox(height=16),
+                                Card(
+                                    child=Column(
+                                        children=[
+                                            Text(text="7️⃣ 评分 Rate", font_size=16, bold=True),
+                                            SizedBox(height=14),
+                                            Row(
+                                                children=[
+                                                    Text(text="服务评分", font_size=13, type="info"),
+                                                    SizedBox(width=12),
+                                                    self._score_rate,
+                                                ],
+                                            ),
+                                            SizedBox(height=10),
+                                            Row(
+                                                children=[
+                                                    Text(text="半星评分", font_size=13, type="info"),
+                                                    SizedBox(width=12),
+                                                    Rate(
+                                                        value=2.5,
+                                                        allow_half=True,
+                                                        on_change=lambda v: self._log("半星评分", f"{v} 星"),
+                                                    ),
+                                                ],
+                                            ),
+                                            SizedBox(height=10),
+                                            Row(
+                                                children=[
+                                                    Text(text="只读评分", font_size=13, type="info"),
+                                                    SizedBox(width=12),
+                                                    Rate(value=4, readonly=True),
+                                                    SizedBox(width=24),
+                                                    Text(text="满分 10 星", font_size=13, type="info"),
+                                                    SizedBox(width=12),
+                                                    Rate(value=7, max_count=10, on_change=lambda v: self._log("十分制", v)),
+                                                ],
+                                            ),
+                                        ],
+                                        spacing=0,
+                                        padding=16,
+                                    ),
+                                ),
+                                SizedBox(height=16),
+                                Card(
+                                    child=Column(
+                                        children=[
+                                            Text(text="8️⃣ 日期选择 DatePicker", font_size=16, bold=True),
+                                            SizedBox(height=14),
+                                            Row(
+                                                children=[
+                                                    SizedBox(
+                                                        width=80,
+                                                        child=Text(text="出生日期", font_size=13, type="info"),
+                                                    ),
+                                                    SizedBox(width=200, child=self._birthday_picker),
+                                                    SizedBox(width=24),
+                                                    DatePicker(placeholder="禁用日期选择", enabled=False),
+                                                ],
+                                            ),
+                                        ],
+                                        spacing=0,
+                                        padding=16,
+                                    ),
+                                ),
+                                SizedBox(height=16),
+                                Card(
+                                    child=Column(
+                                        children=[
+                                            Text(text="9️⃣ 穿梭框 Transfer", font_size=16, bold=True),
+                                            SizedBox(height=14),
+                                            self._permission_transfer,
+                                        ],
+                                        spacing=0,
+                                        padding=16,
+                                    ),
+                                ),
+                                SizedBox(height=16),
+                                Row(
+                                    children=[
+                                        Button(text="💾 保存表单", type="primary", on_click=self._save_form),
+                                        SizedBox(width=10),
+                                        Button(text="🔄 重置表单", type="warning", on_click=self._reset_form),
+                                        SizedBox(width=10),
+                                        Button(text="← 返回首页", type="default", on_click=lambda: self._nav("/")),
+                                    ],
+                                ),
+                            ],
+                            spacing=0,
+                        ),
+                    ),
+                ),
+            ],
+            spacing=0,
+        )
+
+    def _nav(self, path):
+        if self.console:
+            self.console.write(
+                text=f"[{_timestamp()}] 🧭 从表单页面导航到 {path}",
+                type=ComponentType.INFO,
+            )
+        router = self.get_router()
+        if router:
+            router.push(path)
+
+    def _log(self, label, value):
+        if self.console:
+            self.console.write(
+                text=f"[{_timestamp()}] 📝 {label}: {value}",
+                type=ComponentType.INFO,
+            )
+
+    def _on_username(self, text):
+        self._form_data["username"] = text
+        self._log("用户名", text or "(空)")
+
+    def _on_city(self, value):
+        self._form_data["city"] = value
+        self._log("城市", value)
+
+    def _on_gender(self, value):
+        self._form_data["gender"] = value
+        self._log("性别", value)
+
+    def _on_notify(self, value):
+        self._form_data["notify"] = value
+        self._log("启用通知", "开启" if value else "关闭")
+
+    def _on_volume(self, value):
+        self._form_data["volume"] = value
+        self._log("音量", value)
+
+    def _on_score(self, value):
+        self._form_data["score"] = value
+        self._log("服务评分", f"{value} 星")
+
+    def _on_birthday(self, value):
+        self._form_data["birthday"] = value
+        self._log("出生日期", value)
+
+    def _on_permissions(self, value):
+        self._form_data["permissions"] = value
+        self._log("权限变更", "、".join(value) or "(无)")
+
+    def _on_hobbies(self, values):
+        self._form_data["hobbies"] = list(values)
+        self._log("爱好选择", "、".join(values) or "(无)")
+
+    def _save_form(self):
+        if self.console:
+            data = self._form_data
+            self.console.write(
+                text=f"[{_timestamp()}] ✅ 表单保存成功",
+                type=ComponentType.SUCCESS,
+                bold=True,
+            )
+            self.console.write(
+                text=f"    用户名:{data['username'] or '(空)'} 城市:{data['city'] or '(未选)'} "
+                f"爱好:{'、'.join(data['hobbies']) or '(无)'} 性别:{data['gender']}",
+                type=ComponentType.INFO,
+            )
+            self.console.write(
+                text=f"    通知:{'开' if data['notify'] else '关'} 音量:{data['volume']} "
+                f"评分:{data['score']} 生日:{data['birthday'] or '(未选)'} "
+                f"权限:{'、'.join(data['permissions']) or '(无)'}",
+                type=ComponentType.INFO,
+            )
+
+    def _reset_form(self):
+        self._form_data = {
+            "username": "",
+            "city": None,
+            "hobbies": [],
+            "gender": "male",
+            "notify": True,
+            "volume": 60,
+            "score": 3,
+            "birthday": "",
+            "permissions": ["read"],
+        }
+        self._username_input.text = ""
+        self._city_select.value = None
+        self._hobby_group.value = []
+        self._gender_group.value = "male"
+        self._notify_switch.value = True
+        self._volume_slider.value = 60
+        self._score_rate.value = 3
+        self._birthday_picker.value = ""
+        self._permission_transfer.value = ["read"]
+        self.request_layout()
+        if self.console:
+            self.console.write(
+                text=f"[{_timestamp()}] 🔄 表单已重置为默认值",
+                type=ComponentType.WARNING,
+                bold=True,
+            )
+
+
 class AboutPage(Column):
     def __init__(self, console=None, **kwargs):
         self.console = console
@@ -934,6 +1464,7 @@ def create_app():
     router.add_route("/dashboard", lambda: DashboardPage(console=console), name="dashboard")
     router.add_route("/users", lambda: UsersPage(console=console), name="users")
     router.add_route("/settings", lambda: SettingsPage(console=console), name="settings")
+    router.add_route("/form", lambda: FormPage(console=console), name="form")
     router.add_route("/about", lambda: AboutPage(console=console), name="about")
 
     router_view = RouterView()
@@ -955,6 +1486,7 @@ def create_app():
             Menu(label="📊  仪表盘", key="/dashboard"),
             Menu(label="👥  用户管理", key="/users"),
             Menu(label="⚙  系统设置", key="/settings"),
+            Menu(label="📝  表单组件", key="/form"),
             Menu(label="ℹ  关于", key="/about"),
         ],
         mode=MenuMode.VERTICAL,
@@ -1035,6 +1567,10 @@ def create_app():
         type=ComponentType.INFO,
     )
     console.write(
+        text="  表单页面演示 Input / Select / Checkbox / Radio / Switch / Slider / Rate / DatePicker / Transfer",
+        type=ComponentType.INFO,
+    )
+    console.write(
         text="━" * 50,
         type=ComponentType.INFO,
     )
@@ -1061,7 +1597,9 @@ if __name__ == "__main__":
     print("  5. 仪表盘 — 数据概览、进度条、标签")
     print("  6. 用户管理 — 表格 + 增删操作")
     print("  7. 系统设置 — Switch、Select、Slider、Input")
-    print("  8. 关于 — 版本信息、时间线、技术标签")
+    print("  8. 表单组件 — 全部表单组件综合演示（Input/Select/Checkbox/Radio/")
+    print("     Switch/Slider/Rate/DatePicker/Transfer + 保存/重置）")
+    print("  9. 关于 — 版本信息、时间线、技术标签")
     print()
     print("=" * 70)
     print()

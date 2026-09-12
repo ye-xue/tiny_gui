@@ -3,7 +3,7 @@
 包含所有用于数据输入的表单组件
 """
 
-from .checkbox import Checkbox
+from .checkbox import Checkbox, CheckboxGroup
 from .datepicker import DatePicker
 from .input import Input
 from .radio import Radio, RadioGroup
@@ -16,6 +16,7 @@ from .transfer import Transfer, TransferItem
 __all__ = [
     "Input",
     "Checkbox",
+    "CheckboxGroup",
     "Radio",
     "RadioGroup",
     "Switch",

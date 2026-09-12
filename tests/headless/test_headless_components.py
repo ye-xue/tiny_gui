@@ -5,6 +5,7 @@
 - ``Text``：文本渲染、文本变更、多行渲染
 - ``Input``：占位符渲染、字符输入、``on_change`` 回调、密码掩码
 - ``Checkbox``：点击切换、``on_change`` 回调、半选态、禁用态、标签渲染
+- ``CheckboxGroup``：子项渲染、点击同步值列表、全选联动
 - ``Switch``：点击切换、``on_change`` 回调、标签渲染、禁用态
 - ``Column`` / ``Row``：多子组件组合渲染
 - ``Container``：背景色与子组件组合
@@ -18,6 +19,7 @@
 from tiny_gui.ui import (
     Button,
     Checkbox,
+    CheckboxGroup,
     Column,
     Container,
     Input,
@@ -298,6 +300,54 @@ class TestCheckboxInteraction:
         runner.pump_frame()
         runner.click(8, 9)
         assert cb.checked is False
+
+
+class TestCheckboxGroupInteraction:
+    def test_group_renders_children_and_select_all(self, headless_runner):
+        group = CheckboxGroup(
+            value=["a"],
+            show_select_all=True,
+            children=[
+                Checkbox(label="Alpha", value="a"),
+                Checkbox(label="Beta", value="b"),
+            ],
+        )
+        win = Window(title="T", width=400, height=300, child=group)
+        runner = headless_runner(win)
+        ctx = runner.pump_frame()
+        texts = ctx.texts()
+        assert "Alpha" in texts
+        assert "Beta" in texts
+        assert "全选" in texts
+
+    def test_click_child_updates_group_value(self, headless_runner):
+        group = CheckboxGroup(
+            children=[
+                Checkbox(label="Alpha", value="a"),
+                Checkbox(label="Beta", value="b"),
+            ]
+        )
+        win = Window(title="T", width=400, height=300, child=group)
+        runner = headless_runner(win)
+        runner.pump_frame()
+        child = group._value_children()[1]
+        runner.click(child.x + 8, child.y + child.height / 2)
+        assert group.value == ["b"]
+
+    def test_click_select_all_checks_all(self, headless_runner):
+        group = CheckboxGroup(
+            show_select_all=True,
+            children=[
+                Checkbox(label="Alpha", value="a"),
+                Checkbox(label="Beta", value="b"),
+            ],
+        )
+        win = Window(title="T", width=400, height=300, child=group)
+        runner = headless_runner(win)
+        runner.pump_frame()
+        select_all = group.select_all_checkbox
+        runner.click(select_all.x + 8, select_all.y + select_all.height / 2)
+        assert group.value == ["a", "b"]
 
 
 # ==================== Switch ====================
