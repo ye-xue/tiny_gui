@@ -457,6 +457,66 @@ def test_unmount_recurses_children():
     assert child._is_mounted is False
 
 
+class _MountTracker(Component):
+    """记录生命周期钩子调用（挂载传播测试用）"""
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.lifecycle = []
+
+    def before_mount(self):
+        self.lifecycle.append("before_mount")
+
+    def on_mount(self):
+        self.lifecycle.append("on_mount")
+
+    def on_unmount(self):
+        self.lifecycle.append("on_unmount")
+
+
+def test_add_child_before_parent_mount_not_mounted():
+    parent = SimpleComponent()
+    child = _MountTracker()
+    parent.add_child(child)
+    assert child._is_mounted is False
+
+    parent.mount()
+    assert child._is_mounted is True
+    assert child.lifecycle == ["before_mount", "on_mount"]
+
+
+def test_add_child_to_mounted_parent_auto_mounts():
+    """挂载传播：父已挂载时新增子组件立即挂载（与 remove_child 自动卸载对称）"""
+    parent = SimpleComponent()
+    parent.mount()
+    child = _MountTracker()
+    parent.add_child(child)
+    assert child._is_mounted is True
+    assert child.lifecycle == ["before_mount", "on_mount"]
+
+
+def test_insert_child_to_mounted_parent_auto_mounts():
+    parent = SimpleComponent()
+    parent.mount()
+    child = _MountTracker()
+    parent.insert_child(0, child)
+    assert child._is_mounted is True
+
+
+def test_replace_child_on_mounted_parent_swaps_mount_state():
+    parent = SimpleComponent()
+    old = _MountTracker()
+    parent.add_child(old)
+    parent.mount()
+
+    new = _MountTracker()
+    parent.replace_child(old, new)
+    assert old._is_mounted is False
+    assert old.lifecycle[-1] == "on_unmount"
+    assert new._is_mounted is True
+    assert new.lifecycle == ["before_mount", "on_mount"]
+
+
 # ==================== convert_enum ====================
 
 

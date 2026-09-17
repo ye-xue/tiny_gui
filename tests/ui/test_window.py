@@ -1,6 +1,6 @@
 """测试 Window 类"""
 
-from tiny_gui.ui import Text, Window
+from tiny_gui.ui import Component, Text, Window
 
 
 def test_window_default_construction():
@@ -83,3 +83,42 @@ class TestWindowStateForwarding:
         win.minimize()
         win.restore()
         assert win.is_maximized() is False
+
+
+class _OverlayTracker(Component):
+    """记录生命周期钩子（浮层栈清理测试用）"""
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.lifecycle = []
+
+    def on_mount(self):
+        self.lifecycle.append("on_mount")
+
+    def on_unmount(self):
+        self.lifecycle.append("on_unmount")
+
+
+class TestOverlayLifecycleCleanup:
+    """浮层栈组件不在 _children 树中：窗口卸载时必须统一清理"""
+
+    def test_push_mounts_component(self, headless_runner):
+        win = Window(title="T", width=400, height=300)
+        headless_runner(win)
+        tracker = _OverlayTracker()
+        win.overlay_stack.push(tracker, layer_name="dropdown")
+        assert tracker._is_mounted is True
+        assert tracker.lifecycle == ["on_mount"]
+
+    def test_window_unmount_unmounts_overlay_entries(self, headless_runner):
+        win = Window(title="T", width=400, height=300)
+        runner = headless_runner(win)
+        tracker = _OverlayTracker()
+        win.overlay_stack.push(tracker, layer_name="dropdown")
+
+        win.unmount()
+        assert tracker._is_mounted is False
+        assert tracker.lifecycle == ["on_mount", "on_unmount"]
+
+        # runner teardown 再次 unmount 不应报错（幂等）
+        runner.teardown()

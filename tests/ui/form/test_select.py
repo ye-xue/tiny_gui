@@ -207,6 +207,157 @@ class TestSelectScroll:
         assert filtered.max_scroll == 0
 
 
+class TestSelectFilterInput:
+    """filterable：过滤框点击/输入/键盘导航/tooltip 锚点（回归坐标映射错误）"""
+
+    @staticmethod
+    def _open_select(headless_runner, options=None, filterable=True):
+        options = options if options is not None else ["apple", "banana", "cherry"]
+        select = Select(options=options, filterable=filterable)
+        window = Window(title="T", width=400, height=300, children=[select])
+        runner = headless_runner(window)
+        runner.pump_frame()
+        select._open_dropdown()
+        runner.pump_frame()
+        return select, window, runner
+
+    def test_open_focuses_filter_input(self, headless_runner):
+        select, window, _ = self._open_select(headless_runner)
+        assert select.dropdown_open is True
+        assert window.focus_manager.get_focused() is select._filter_input
+
+    def test_filter_panel_subtree_mounted_for_repaint(self, headless_runner):
+        """浮层子树须显式 mount：否则内部 request_repaint 被挂载守卫吞掉"""
+        select, _, runner = self._open_select(headless_runner)
+        assert select._filter_input._is_mounted is True
+        assert select._overlay._dropdown_panel._is_mounted is True
+        assert select._overlay._options_list._is_mounted is True
+
+        # 关闭后重新打开：新面板/新 ListView 同样已挂载
+        select._close_dropdown()
+        select._open_dropdown()
+        runner.pump_frame()
+        assert select._filter_input._is_mounted is True
+        assert select._overlay._dropdown_panel._is_mounted is True
+        assert select._overlay._options_list._is_mounted is True
+
+    def test_lazy_tooltip_child_auto_mounted(self, headless_runner):
+        """运行期 add_child 的子组件随父挂载状态自动挂载（挂载传播）"""
+        select, _, _ = self._open_select(headless_runner)
+        assert select._option_tooltip is None
+        select._ensure_tooltip()
+        assert select._option_tooltip._is_mounted is True
+
+    @staticmethod
+    def _invalidate_count(runner):
+        return sum(1 for c in runner.headless_window.calls if c["method"] == "invalidate_rect")
+
+    def test_blink_tick_requests_window_repaint(self, headless_runner):
+        """光标闪烁 tick 须触发窗口重绘（此前被挂载守卫吞掉，只在鼠标移动时闪）"""
+        select, _, runner = self._open_select(headless_runner)
+        before = self._invalidate_count(runner)
+        select._filter_input._on_blink_tick()
+        assert self._invalidate_count(runner) > before
+
+    def test_typing_requests_window_repaint(self, headless_runner):
+        """输入字符须实时触发窗口重绘（此前需鼠标移动才刷新显示）"""
+        select, _, runner = self._open_select(headless_runner)
+        before = self._invalidate_count(runner)
+        runner.type_text("a")
+        assert self._invalidate_count(runner) > before
+        assert select._filter_input.text == "a"
+
+    def test_open_keeps_focus_on_select_when_not_filterable(self, headless_runner):
+        select, window, _ = self._open_select(headless_runner, filterable=False)
+        assert select.dropdown_open is True
+        assert window.focus_manager.get_focused() is select
+
+    def test_click_filter_input_keeps_dropdown_open(self, headless_runner):
+        """点击过滤框不得被误判为点击第 0 项（此前会选中并关闭面板）"""
+        select, window, runner = self._open_select(headless_runner)
+        inp = select._filter_input
+        runner.click(int(inp.x) + 5, int(inp.y) + 5)
+        assert select.dropdown_open is True
+        assert select.value is None
+        assert window.focus_manager.get_focused() is inp
+
+    def test_reopen_after_selection_relayouts_filter_box(self, headless_runner):
+        """二次打开：过滤框可见性须在重建前恢复，否则选项列表占位到面板顶部"""
+        select, window, runner = self._open_select(headless_runner)
+        runner.type_text("an")
+        runner.dispatch_key(EventType.KEY_DOWN, 40)
+        runner.dispatch_key(EventType.KEY_DOWN, 13)  # Enter 选中 banana 并关闭
+
+        select._open_dropdown()
+        runner.pump_frame()
+        inp = select._filter_input
+        overlay = select._overlay
+        panel = overlay._dropdown_panel
+        _, lv_y = overlay._options_list.get_absolute_position()
+        assert lv_y == panel.y + select._get_filter_height()
+        assert inp.get_absolute_position()[1] == panel.y
+
+        runner.click(int(inp.x) + 5, int(inp.y) + 5)
+        assert select.dropdown_open is True
+        assert window.focus_manager.get_focused() is inp
+
+        runner.type_text("ch")
+        assert [o.label for o in select._get_visible_options()] == ["cherry"]
+
+    def test_typing_filters_options(self, headless_runner):
+        select, _, runner = self._open_select(headless_runner)
+        runner.type_text("an")
+        assert select._filter_text == "an"
+        assert [o.label for o in select._get_visible_options()] == ["banana"]
+        assert [o.label for o in select._overlay._option_values] == ["banana"]
+        assert select.dropdown_open is True
+
+    def test_keyboard_nav_while_filter_input_focused(self, headless_runner):
+        select, _, runner = self._open_select(headless_runner)
+
+        runner.dispatch_key(EventType.KEY_DOWN, 40)  # ArrowDown
+        assert select._hovered_index == 0
+        runner.dispatch_key(EventType.KEY_DOWN, 40)
+        assert select._hovered_index == 1
+        runner.dispatch_key(EventType.KEY_DOWN, 13)  # Enter
+        assert select.value == "banana"
+        assert select.dropdown_open is False
+
+        select._open_dropdown()
+        runner.pump_frame()
+        runner.dispatch_key(EventType.KEY_DOWN, 27)  # Escape
+        assert select.dropdown_open is False
+
+    def test_hover_filter_input_clears_option_hover(self, headless_runner):
+        select, _, runner = self._open_select(headless_runner)
+        overlay = select._overlay
+        list_view = overlay._options_list
+        item_height = select.effective_item_height
+        lv_x, lv_y = list_view.get_absolute_position()
+
+        runner.dispatch_mouse(EventType.MOUSE_MOVE, int(lv_x + 5), int(lv_y + item_height // 2))
+        assert select._hovered_index == 0
+
+        inp = select._filter_input
+        runner.dispatch_mouse(EventType.MOUSE_MOVE, int(inp.x) + 5, int(inp.y) + 5)
+        assert select._hovered_index == -1
+
+    def test_option_tooltip_anchored_at_row_top(self, headless_runner):
+        long_label = "long-label-" + "x" * 60
+        select, _, runner = self._open_select(headless_runner, options=[(long_label, "long"), "short"])
+        overlay = select._overlay
+        list_view = overlay._options_list
+        item_height = select.effective_item_height
+        lv_x, lv_y = list_view.get_absolute_position()
+
+        runner.dispatch_mouse(EventType.MOUSE_MOVE, int(lv_x + 5), int(lv_y + item_height // 2))
+        tooltip = select._option_tooltip
+        assert tooltip is not None
+        assert tooltip._visible_tooltip is True
+        # 锚点应为选项行顶部（此前少算了过滤框高度）
+        assert tooltip._arrow_target_y == lv_y
+
+
 class TestSelectLongText:
     """长选项文本：单行截断 + hover tooltip（对齐 antd 默认行为）"""
 

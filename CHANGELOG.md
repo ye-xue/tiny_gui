@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **浮层生命周期契约：入栈即挂载 + 挂载传播，消除"浮层内组件不请求重绘"类 bug**：
+  - `OverlayStack.insert()` / `push()` / `insert_above()` / `insert_below()` 对入栈组件幂等 `mount()`——浮层不在 Window 组件树中，此前 `_is_mounted=False` 导致浮层内组件的 `request_repaint()` / `request_layout()` 被守卫吞掉（Select 过滤框光标只有鼠标移动才闪、输入内容不实时刷新）；`pop()` / `remove()` 保持只出栈不卸载（浮层实例跨开关复用，`unmount` 为终态）
+  - `Component.add_child()` / `insert_child()` / `replace_child()` 在父组件已挂载时自动挂载新子组件（与 `remove_child` 自动卸载对称），覆盖浮层内重建子树与运行期懒加载子组件（Select 选项面板/惰性 tooltip、Tabs 切页、SVG 懒加载等）
+  - `Window.unmount()` / `Window._on_destroy()` 统一卸载栈内仍挂载的浮层组件，闭合生命周期
+  - 清理 workaround：删除 `_SelectOverlay._rebuild()` 的显式 `panel.mount()`，改用 `add_child` 挂载传播；`Menu` / `Select` 的"宿主 request_repaint 桥接"保留（届时冗余但无害）
+  - 新增 14 个测试（OverlayStack 生命周期契约、挂载传播、窗口卸载清理、Select 惰性 tooltip/浮层重绘回归），文档见 `docs/GUIDE_overlay.md` 浮层生命周期章节
 - **新增 `CheckboxGroup` 复选框组（对齐 `RadioGroup`）**：`value` 为选中值列表、`on_change` 返回列表、直接子 Checkbox 通过 `value` 标识选项并自动双向同步；支持组级样式级联（`size`/`box_size`/`font_size`/`color`，优先级：子自身 > 组 > size 档位）；`show_select_all=True` 时自动在首位插入托管"全选"复选框，自动同步选中/半选/未选三态并支持点击全选或清空，另暴露 `check_all`/`indeterminate`/`select_all_checkbox` 供手动控制；`Checkbox` 新增 `value` 参数（默认取 label），`size` 改为可空（None = 从组继承）；`examples/form/demo_checkbox.py` 新增组管理与全选联动演示，`examples/demo_complete.py` 表单页改用 CheckboxGroup；新增 44 个测试
 - **修复 Menu mypy 基线错误**：`_auto_close_timer_id` 补 `Optional[int]` 注解（消除 unreachable）、`_ensure_popup_overlay()` 返回实例（消除 Optional 属性访问）
 - **Dialog/Modal 新增命令式 API（Naive UI useDialog 风格）**：`Dialog.info/success/warning/error/confirm/create(...)` 类方法与 `show_modal(child=...)` 模块函数（`tiny_gui.ui.feedback` 及 `tiny_gui.ui` 导出），调用即自动完成"解析窗口（单窗口 O(1)）→ 创建实例 → `add_child` + `mount()`（内部 Modal 注册 Overlay 栈 modal 层）→ `show()`"，无需预先创建/挂载/持有组件；关闭后延迟 350ms（覆盖 Modal 0.25s 淡出动画）经 `timer_manager` → `event_loop` 投递主线程自动从窗口卸载销毁，销毁前重新 `show()` 会取消销毁；支持 `window=` 显式指定目标窗口、无窗口时抛 `RuntimeError`；新增 19 个测试（挂载注册/类型/回调/自动销毁/复用保护），`examples/feedback/demo_dialog.py` 扩展为声明式与命令式对照演示，文档见 `docs/GUIDE_overlay.md` 命令式浮层章节

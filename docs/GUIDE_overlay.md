@@ -77,7 +77,43 @@ entry = OverlayEntry(component=custom_component, layer_name='modal')
 overlay_stack.insert(entry)
 ```
 
-### 3. 动态调整层级
+### 3. 浮层生命周期
+
+浮层组件不在 Window 的 `_children` 组件树中，OverlayStack 采用以下生命周期契约：
+
+- **入栈即挂载**：`push()` / `insert()` 会对浮层组件做幂等 `mount()`。
+  未挂载组件的 `request_repaint()` / `request_layout()` 会被挂载守卫吞掉，
+  浮层内容不会刷新（典型症状：浮层内 Input 光标不闪烁、输入不实时显示），
+  入栈挂载保证浮层内部组件的重绘请求正常生效。
+- **出栈不卸载**：`pop()` / `remove()` 只出栈，不调用 `unmount()`。
+  浮层实例通常跨开关复用（Select 下拉、Menu 子菜单、Tooltip 等），
+  而 `unmount()` 会终止响应式绑定（不可恢复，见 `Component.unmount` 文档）。
+  浮层内组件的定时器应由组件自身在隐藏时停止（如 Input 失焦停光标闪烁）。
+- **动态子组件自动挂载**：给已挂载组件 `add_child()` 的新子组件会自动挂载，
+  因此浮层内重建子树（如 Select 过滤后的选项面板）无需手动 `mount()`。
+- **窗口销毁统一卸载**：`Window.unmount()` / `Window._on_destroy()` 会卸载
+  栈内仍挂载的浮层组件，闭合生命周期（浮层组件的 `on_unmount` 会被调用）。
+
+**销毁权归属（出栈 ≠ 销毁）：** `pop()` / `remove()` 只管理层叠与命中，
+不拥有组件销毁权。需要销毁时的标准路径：
+
+- **Window 树中的浮层**（Modal/Dialog/Message 等）：`window.remove_child(comp)`
+  自动触发 `unmount()`；命令式浮层由 `schedule_overlay_destroy()` 延迟销毁
+  （见 `ui/feedback/_overlay_base.py`）
+- **直推 OverlayStack 的浮层**：宿主显式 `pop()` 后调用 `component.unmount()`，
+  且仅当组件实例确认不再复用时才可执行（`unmount` 为终态，绑定不可恢复）
+
+因此 OverlayStack **不提供** `pop(..., unmount=True)` 之类的隐式卸载参数：
+
+- `mount()` 幂等无害，`unmount()` 是终态破坏操作，二者不对称，布尔开关会
+  掩盖误用风险（复用实例被卸载后静默失效）
+- Modal 等组件同时注册在栈与 Window 组件树中，卸载必须走树
+  （`Window.remove_child`），否则会留下"树中仍存在但已卸载"的不一致状态
+
+> 约定：隐藏浮层应使用 `pop()` + 组件自身的显示状态，不要对同一实例反复
+> `mount()` / `unmount()`；只有组件真正销毁时才调用 `unmount()`。
+
+### 4. 动态调整层级
 
 ```python
 # 将组件移到栈顶（最上层）
@@ -93,7 +129,7 @@ overlay_stack.reorder(component, new_index=0)
 overlay_stack.pop(component)
 ```
 
-### 4. 事件命中测试
+### 5. 事件命中测试
 
 Overlay 栈提供从顶层到底层的事件命中测试，遇到 `opaque=True` 的浮层停止穿透：
 

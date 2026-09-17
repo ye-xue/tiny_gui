@@ -25,6 +25,26 @@ class _FakeComponent:
         return f"Fake({self.name})"
 
 
+class _MountableFake(_FakeComponent):
+    """带 mount/unmount 记录的假组件（生命周期契约测试用）"""
+
+    def __init__(self, name: str, visible: bool = True):
+        super().__init__(name, visible)
+        self._is_mounted = False
+        self.mount_calls = 0
+        self.unmount_calls = 0
+
+    def mount(self):
+        if not self._is_mounted:
+            self.mount_calls += 1
+            self._is_mounted = True
+
+    def unmount(self):
+        if self._is_mounted:
+            self.unmount_calls += 1
+            self._is_mounted = False
+
+
 # ==================== OverlayEntry ====================
 
 
@@ -185,6 +205,70 @@ class TestOverlayStack:
         stack.insert(c)
         stack.insert_below(b, above_entry=c)
         assert stack.get_render_list() == [a.component, b.component, c.component]
+
+
+class TestOverlayLifecycle:
+    """入栈即挂载 / 出栈不卸载：浮层实例跨开关复用安全，窗口销毁时统一卸载"""
+
+    def test_insert_mounts_component(self):
+        stack = OverlayStack()
+        comp = _MountableFake("a")
+        stack.insert(OverlayEntry(component=comp))
+        assert comp._is_mounted is True
+        assert comp.mount_calls == 1
+
+    def test_push_mounts_component(self):
+        stack = OverlayStack()
+        comp = _MountableFake("a")
+        stack.push(comp, layer_name="dropdown")
+        assert comp._is_mounted is True
+
+    def test_insert_above_below_mount_component(self):
+        stack = OverlayStack()
+        a = OverlayEntry(component=_MountableFake("a"))
+        c = OverlayEntry(component=_MountableFake("c"))
+        b = _MountableFake("b")
+        stack.insert(a)
+        stack.insert(c)
+        stack.insert_above(OverlayEntry(component=b), below_entry=a)
+        assert b._is_mounted is True
+
+        d = _MountableFake("d")
+        stack.insert_below(OverlayEntry(component=d), above_entry=c)
+        assert d._is_mounted is True
+
+    def test_pop_does_not_unmount(self):
+        stack = OverlayStack()
+        comp = _MountableFake("a")
+        stack.push(comp, layer_name="dropdown")
+        stack.pop(comp)
+        assert comp._is_mounted is True
+        assert comp.unmount_calls == 0
+
+    def test_remove_does_not_unmount(self):
+        stack = OverlayStack()
+        comp = _MountableFake("a")
+        entry = OverlayEntry(component=comp)
+        stack.insert(entry)
+        stack.remove(entry)
+        assert comp._is_mounted is True
+        assert comp.unmount_calls == 0
+
+    def test_clear_does_not_unmount(self):
+        stack = OverlayStack()
+        comp = _MountableFake("a")
+        stack.push(comp)
+        stack.clear()
+        assert comp._is_mounted is True
+
+    def test_repush_after_pop_reuses_instance(self):
+        stack = OverlayStack()
+        comp = _MountableFake("a")
+        stack.push(comp)
+        stack.pop(comp)
+        stack.push(comp)
+        assert stack.entry_count == 1
+        assert comp.mount_calls == 1  # mount 幂等：复用实例不重复挂载
 
 
 # ==================== Opaque 拦截 ====================

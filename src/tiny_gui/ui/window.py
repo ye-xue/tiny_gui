@@ -567,6 +567,24 @@ class Window(Component):
         self.overlay_stack.pop(old_child)
         super().replace_child(old_child, new_child)
 
+    def _unmount_overlay_entries(self):
+        """卸载浮层栈内仍挂载的组件（浮层不在 _children 树中，需单独清理）。
+
+        幂等：已卸载的组件由 _is_mounted 守卫跳过。pop 只出栈不卸载，
+        因此窗口销毁/卸载时必须在此统一闭合浮层生命周期。
+        """
+        if not hasattr(self, "overlay_stack"):
+            return
+        for entry in self.overlay_stack.entries:
+            component = entry.component
+            if getattr(component, "_is_mounted", False) and hasattr(component, "unmount"):
+                component.unmount()
+
+    def unmount(self):
+        """窗口卸载：先卸载浮层栈组件，再走标准组件树卸载。"""
+        self._unmount_overlay_entries()
+        super().unmount()
+
     def find_component_at(self, x: float, y: float) -> Optional["Component"]:
         """
         查找包含指定坐标的子组件（Flutter Overlay 风格，顶层优先 + opaque 拦截）
@@ -2107,6 +2125,9 @@ class Window(Component):
         # 清理双缓冲资源
         if self._renderer is not None and self.hwnd:
             self._renderer.cleanup(self.hwnd)
+
+        # ✅ 卸载浮层栈组件（浮层不在 _children 树中）
+        self._unmount_overlay_entries()
 
         # ✅ 调用组件的unmount方法（会自动触发生命周期和清理资源）
         for child in self._children:

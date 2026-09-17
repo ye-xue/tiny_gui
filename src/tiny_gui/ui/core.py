@@ -1296,8 +1296,16 @@ class Component:
         return self.x <= window_mouse_x < self.x + self.width and self.y <= window_mouse_y < self.y + self.height
 
     def add_child(self, child: "Component"):
+        """添加子组件。
+
+        挂载传播：父组件已挂载时子组件立即挂载（与 remove_child 的自动
+        unmount 对称），保证运行期动态新增子树（浮层重建、懒加载组件等）
+        的 request_repaint/request_layout 不被 _is_mounted 守卫吞掉。
+        """
         child.parent = self
         self._children.append(child)
+        if self._is_mounted and hasattr(child, "mount"):
+            child.mount()
 
     def remove_child(self, child: "Component"):
         if child in self._children:
@@ -1322,14 +1330,14 @@ class Component:
 
     def insert_child(self, index: int, child: "Component"):
         """
-        在指定位置插入子组件
+        在指定位置插入子组件（支持负数索引）
 
-        Args:
-            index: 插入位置索引（支持负数索引）
-            child: 要插入的子组件
+        挂载传播：父组件已挂载时子组件立即挂载（同 add_child）。
         """
         child.parent = self
         self._children.insert(index, child)
+        if self._is_mounted and hasattr(child, "mount"):
+            child.mount()
 
     def remove_child_at(self, index: int) -> "Component":
         """
@@ -1352,9 +1360,8 @@ class Component:
         """
         替换子组件：用 new_child 替换 old_child
 
-        Args:
-            old_child: 要被替换的旧子组件
-            new_child: 要替换上去的新子组件
+        旧组件若已挂载则卸载（unmount 为终态，勿复用）；父组件已挂载时
+        新组件立即挂载（挂载传播，同 add_child）。
         """
         index = self._children.index(old_child)
         if hasattr(old_child, "unmount") and getattr(old_child, "_is_mounted", False):
@@ -1363,6 +1370,8 @@ class Component:
 
         new_child.parent = self
         self._children[index] = new_child
+        if self._is_mounted and hasattr(new_child, "mount"):
+            new_child.mount()
 
     def swap_children(self, i: int, j: int):
         """

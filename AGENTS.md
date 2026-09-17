@@ -1279,6 +1279,15 @@ class Modal(_OverlayComponentBase):
 - **`_on_show`/`_on_hide` 钩子**替代在 `show()`/`hide()` 中直接调用回调，保持基类方法的一致性
 - **property 赋值必须在 `super().__init__()` 之后**：`_wrap_property_setter` 包装后的 setter 需要 `_reactive_bindings` 已初始化
 
+#### 浮层生命周期契约（OverlayStack）
+
+所有浮层（含不继承本基类、直接 push 到 OverlayStack 的自定义浮层，如 `_SelectOverlay` / `_MenuPopupOverlay`）遵循统一契约：
+
+- **入栈即挂载**：`OverlayStack.insert()` / `push()` 对入栈组件幂等 `mount()`。浮层不在 Window 组件树中，不挂载则内部组件的 `request_repaint()` / `request_layout()` 会被 `_is_mounted` 守卫吞掉（典型症状：浮层内 Input 光标只在鼠标移动时闪、输入内容不实时刷新）
+- **出栈不卸载**：`pop()` / `remove()` 只出栈，不 `unmount()`。浮层实例跨开关复用（Select 下拉、Menu 子菜单、Tooltip 等），而 `unmount()` 会终止响应式绑定（不可恢复）；浮层内组件的定时器应自行在隐藏时停止（如 Input 失焦停光标闪烁）。销毁权归宿主/树（`Window.remove_child` 自动卸载 / `schedule_overlay_destroy` 命令式路径），栈不提供 `pop(unmount=...)` 隐式卸载参数——`mount` 幂等无害而 `unmount` 是终态破坏操作，且 Modal 等组件同时注册在栈与组件树中，卸载必须走树
+- **动态子组件自动挂载**：`Component.add_child()` / `insert_child()` / `replace_child()` 在父组件已挂载时自动挂载新子组件（与 `remove_child` 自动卸载对称），浮层内重建子树（选项面板等）与运行期懒加载子组件无需手动 `mount()`
+- **窗口销毁统一卸载**：`Window.unmount()` / `_on_destroy()` 卸载栈内仍挂载的浮层组件，闭合生命周期
+
 #### 单窗口架构：get_root_window O(1) 查找
 
 单窗口架构下，`Window.__init__` 通过 `set_current_window(self)` 注册全局引用。`Component.get_root_window()` 优先返回 `_current_window`（O(1)），回退到父链遍历（兼容多窗口或测试场景）。
@@ -2252,7 +2261,7 @@ uv run pytest
 |:---|:---|:---|
 | `ruff check src tests examples` | 0 错误 | 所有历史错误已清零，新增错误必须修复 |
 | `mypy src` | 0 错误 | core/theme 与全部 ui 模块已收敛；`tiny_gui.ui.display.virtual_table.*` 暂以 override 基线化（Mixin 宿主属性专项重构后再摘除），其余模块禁止新增错误 |
-| `pytest` | 全部通过 | 4157 个测试 |
+| `pytest` | 全部通过 | 4200 个测试 |
 
 **修复建议顺序**（当门禁失败时）：
 

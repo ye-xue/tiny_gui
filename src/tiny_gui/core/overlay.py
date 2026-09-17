@@ -100,6 +100,23 @@ class OverlayStack:
     2. 事件命中从顶层开始，遇到 opaque=True 的 entry 停止穿透
     3. insert 默认追加到栈顶（最上层），也可指定位置
 
+    生命周期契约（重要）：
+    - 入栈即挂载：insert / push 会对 entry.component 做幂等 ``mount()``。
+      浮层组件不在 Window 的 ``_children`` 树中，不挂载则其内部组件的
+      ``request_repaint``/``request_layout`` 会被 ``_is_mounted`` 守卫吞掉，
+      导致窗口不重绘（如浮层内的 Input 光标闪烁/输入）。
+    - 出栈不卸载：pop / remove 只把组件移出栈，不调用 ``unmount()``。
+      浮层实例通常跨开关复用（Select 下拉、Menu 子菜单、Tooltip 等），
+      而 ``unmount()`` 会终止响应式绑定（不可恢复），只能在组件销毁时调用。
+      浮层内组件的定时器应由组件自身在隐藏时停止（如 Input 失焦停光标闪烁），
+      窗口销毁时由 Window 统一卸载栈内组件。
+    - 销毁权归宿主/树：出栈 ≠ 销毁。需要销毁时由宿主显式
+      ``pop(); component.unmount()``；Window 树中的浮层（Modal 等）走
+      ``Window.remove_child``（自动卸载），命令式浮层走
+      ``schedule_overlay_destroy``。栈不提供 ``pop(unmount=...)`` 隐式卸载
+      选项：``mount`` 幂等无害而 ``unmount`` 是终态破坏操作，且 Modal 等
+      组件同时注册在栈与组件树中，卸载必须走树以避免状态不一致。
+
     线程安全：
         Not thread-safe, main-thread only. 本类全程无锁，假设只在主线程访问。
         后台线程若需操作浮层，应通过 EventLoop.post_event 将操作投递到主线程执行
@@ -115,6 +132,13 @@ class OverlayStack:
         """结构变更后调用，使外部缓存的派生数据（如 render_list 集合）失效"""
         self._version += 1
 
+    @staticmethod
+    def _attach(component):
+        """入栈挂载：幂等调用 component.mount()（无 mount 的组件跳过）。"""
+        mount = getattr(component, "mount", None)
+        if callable(mount):
+            mount()
+
     @property
     def version(self) -> int:
         """当前结构版本号（任何插入/移除/重排都会让它变化）"""
@@ -122,7 +146,7 @@ class OverlayStack:
 
     def insert(self, entry: OverlayEntry, index: Optional[int] = None):
         """
-        插入浮层条目到栈中
+        插入浮层条目到栈中（入栈即挂载，见类文档"生命周期契约"）
 
         Args:
             entry: 要插入的 OverlayEntry
@@ -142,20 +166,23 @@ class OverlayStack:
 
         entry._stack = self
         self._bump_version()
+        self._attach(entry.component)
 
     def insert_above(self, entry: OverlayEntry, below_entry: OverlayEntry):
-        """将 entry 插入到 below_entry 的上方"""
+        """将 entry 插入到 below_entry 的上方（入栈即挂载）"""
         idx = self._entries.index(below_entry)
         self._entries.insert(idx + 1, entry)
         entry._stack = self
         self._bump_version()
+        self._attach(entry.component)
 
     def insert_below(self, entry: OverlayEntry, above_entry: OverlayEntry):
-        """将 entry 插入到 above_entry 的下方"""
+        """将 entry 插入到 above_entry 的下方（入栈即挂载）"""
         idx = self._entries.index(above_entry)
         self._entries.insert(idx, entry)
         entry._stack = self
         self._bump_version()
+        self._attach(entry.component)
 
     def remove(self, entry: OverlayEntry):
         """
@@ -313,7 +340,7 @@ class OverlayStack:
         index: Optional[int] = None,
     ):
         """
-        将组件推入浮层栈（便捷方法）
+        将组件推入浮层栈（便捷方法，入栈即挂载）
 
         如果组件已在栈中，先移除旧 entry 再插入新 entry。
 
@@ -338,8 +365,7 @@ class OverlayStack:
         """
         从浮层栈中移除组件（便捷方法，不存在时不报错）
 
-        Args:
-            component: 要移除的组件
+        只出栈不卸载（见类文档"生命周期契约"）：浮层实例通常跨开关复用。
         """
         entry = self.get_entry(component)
         if entry is not None:
