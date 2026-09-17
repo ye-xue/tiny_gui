@@ -4,7 +4,7 @@ from unittest.mock import MagicMock
 
 from tiny_gui.core.text_utils import get_cluster_boundaries, split_into_clusters
 from tiny_gui.theme import theme_manager
-from tiny_gui.ui import BoxConstraints
+from tiny_gui.ui import BoxConstraints, SizedBox, Window
 from tiny_gui.ui.display.text import Text
 from tiny_gui.ui.enums import ComponentType
 
@@ -422,3 +422,45 @@ class TestCursorPosWithEmoji:
         up.current_target = t
         t._handle_mouse_up(up)
         assert not t._is_dragging
+
+
+class TestTextEllipsis:
+    """单行省略号截断（ellipsis=True，供 Select 长选项等场景使用）"""
+
+    LONG_TEXT = "这是一段非常非常长的文本内容需要被截断显示"
+
+    @staticmethod
+    def _layout_text(headless_runner, text, width, **kwargs):
+        t = Text(text=text, **kwargs)
+        window = Window(title="T", width=400, height=200, child=SizedBox(width=width, height=40, child=t))
+        runner = headless_runner(window)
+        runner.pump_frame()
+        return t
+
+    def test_long_text_truncated(self, headless_runner):
+        t = self._layout_text(headless_runner, self.LONG_TEXT, 100, ellipsis=True)
+        assert t.is_truncated is True
+        assert t._lines[0].endswith("…")
+        assert t.width <= 100
+
+    def test_short_text_not_truncated(self, headless_runner):
+        t = self._layout_text(headless_runner, "短文本", 100, ellipsis=True)
+        assert t.is_truncated is False
+        assert t._lines[0] == "短文本"
+
+    def test_default_off(self, headless_runner):
+        t = self._layout_text(headless_runner, self.LONG_TEXT, 100)
+        assert t.is_truncated is False
+        assert t._lines[0] == self.LONG_TEXT
+
+    def test_wrap_takes_precedence(self, headless_runner):
+        t = self._layout_text(headless_runner, self.LONG_TEXT, 60, ellipsis=True, wrap=True)
+        assert t.is_truncated is False
+        assert len(t._lines) > 1
+
+    def test_ellipsis_setter_resets_state(self, headless_runner):
+        t = self._layout_text(headless_runner, self.LONG_TEXT, 100, ellipsis=True)
+        assert t.is_truncated is True
+        t.ellipsis = False
+        assert t.ellipsis is False
+        assert t._measured_size is None

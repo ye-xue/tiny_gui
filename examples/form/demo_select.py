@@ -178,6 +178,43 @@ def create_demo_window():
                 spacing=5,
             ),
             SizedBox(height=30),
+            Text(text="8  长列表滚动选择", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(
+                text="选项超过 max_visible_items（默认 6）时面板固定高度，滚动条 + 滚轮 + 键盘上下键可选全部选项",
+                type="info",
+                font_size=12,
+            ),
+            SizedBox(height=15),
+            Select(
+                options=[f"城市 {i:02d}" for i in range(1, 21)],
+                placeholder="滚动查看 20 个城市",
+            ),
+            SizedBox(height=15),
+            Select(
+                options=[f"选项 {i}" for i in range(1, 31)],
+                placeholder="max_visible_items=4 的紧凑视口（30 项）",
+                max_visible_items=4,
+            ),
+            SizedBox(height=30),
+            Text(text="9  长文本选项（省略号 + 悬停提示）", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(
+                text="选项/选中值超出宽度时单行截断显示「…」，鼠标悬停显示完整文本（对齐 antd 默认行为）",
+                type="info",
+                font_size=12,
+            ),
+            SizedBox(height=15),
+            Select(
+                options=[
+                    "中华人民共和国北京市海淀区中关村大街一号院",
+                    "上海市浦东新区世纪大道某某某某号大厦",
+                    "广东省深圳市南山区科技园某某路某某号",
+                    "短选项",
+                ],
+                placeholder="悬停查看完整文本",
+            ),
+            SizedBox(height=30),
         ],
         spacing=10,
     )
@@ -206,6 +243,8 @@ if __name__ == "__main__":
     print("  5. 实际应用场景")
     print("  6. 可搜索过滤（filterable）")
     print("  7. 禁用状态 - enabled=False 整体禁用")
+    print("  8. 长列表滚动选择 - 滚动条 / 滚轮 / 键盘上下键")
+    print("  9. 长文本选项 - 省略号截断 + 悬停显示完整文本")
     print()
     print("=" * 70)
     print()

@@ -27,6 +27,8 @@ class Text(Component):
     _bold: bool
     _max_width: Optional[int]
     _wrap: bool
+    _ellipsis: bool
+    _is_truncated: bool
     _color: Optional[Color]
     _font_size: Optional[int]
     _selectable: bool
@@ -138,6 +140,30 @@ class Text(Component):
         self.request_layout()  # ← 已包含 request_repaint()
 
     @property
+    def ellipsis(self) -> bool:
+        """单行省略号模式（CSS text-overflow: ellipsis）。
+
+        True 且约束宽度有限时，超出宽度的行在布局阶段截断并追加 "…"
+        （逐行处理，wrap=True 时不生效）。
+        """
+        return self._ellipsis
+
+    @ellipsis.setter
+    def ellipsis(self, value: bool):
+        if self._ellipsis == value:
+            return
+        self._ellipsis = value
+        self._measured_size = None
+        self._lines = []
+        self._line_prefix_sums = [0]
+        self.request_layout()
+
+    @property
+    def is_truncated(self) -> bool:
+        """最近一次布局是否发生了省略号截断（供 tooltip 提示判断）。"""
+        return self._is_truncated
+
+    @property
     def selectable(self):
         return self._selectable
 
@@ -185,6 +211,7 @@ class Text(Component):
         bold: bool = False,
         max_width: Optional[int] = None,
         wrap: bool = False,
+        ellipsis: bool = False,
         selectable: bool = True,
         color: Optional[Color] = None,
         key=None,
@@ -198,6 +225,7 @@ class Text(Component):
             bold: 是否加粗
             max_width: 最大宽度（None 表示不限制）
             wrap: 是否自动换行
+            ellipsis: 是否单行省略号截断（约束宽度有限时超出部分显示 "…"，wrap=True 时不生效）
             selectable: 是否可选择复制
             color: 自定义文本颜色（None 表示根据 type 从主题获取）
             key: 组件标识
@@ -212,6 +240,7 @@ class Text(Component):
         self._bold = False
         self._max_width = None
         self._wrap = False
+        self._ellipsis = False
 
         super().__init__(key=key)
 
@@ -219,6 +248,7 @@ class Text(Component):
         self._measured_size = None
         self._lines = []
         self._line_prefix_sums = [0]
+        self._is_truncated = False
 
         # property 参数走 setter
         self.selectable = selectable
@@ -230,6 +260,7 @@ class Text(Component):
         self.bold = bold
         self.max_width = max_width
         self.wrap = wrap
+        self.ellipsis = ellipsis
 
         # 选择相关
         self.selection_start = -1
@@ -269,6 +300,7 @@ class Text(Component):
             self.effective_font_size,
             self._bold,
             self._wrap,
+            self._ellipsis,
             self._max_width,
             constraints.min_width,
             constraints.max_width,
@@ -279,6 +311,7 @@ class Text(Component):
             self.width, self.height = self._measured_size
             return self._measured_size
 
+        self._is_truncated = False
         text_str = str(self.text)
         padding_x = 0
         padding_y = 0
@@ -316,6 +349,15 @@ class Text(Component):
                         )
                     else:
                         self._lines = text_str.split("\n")
+                        if self.ellipsis and max_content_width != float("inf"):
+                            font = self._get_font()
+                            for i, line in enumerate(self._lines):
+                                if not line:
+                                    continue
+                                truncated_line = self._truncate_line(renderer, line, max_content_width, font)
+                                if truncated_line != line:
+                                    self._lines[i] = truncated_line
+                                    self._is_truncated = True
                         self._update_line_prefix_sums()
                         max_line_width = 0.0
                         total_height = 0.0
@@ -380,6 +422,33 @@ class Text(Component):
     def _get_font(self) -> Font:
         """获取 Font 对象"""
         return Font(size=self.effective_font_size, weight=700 if self.bold else 400)
+
+    @staticmethod
+    def _truncate_line(renderer, line: str, max_width: float, font: Font) -> str:
+        """单行截断到最大宽度，超出追加 "…"（二分查找最长可容纳前缀）。
+
+        参考 VirtualTable._truncate_to_width 的实现策略，使用二分查找
+        将测量次数控制在 O(log N)。
+        """
+        if float(renderer.measure_text(line, font)[0]) <= max_width:
+            return line
+
+        ellipsis = "…"
+        ellipsis_width = float(renderer.measure_text(ellipsis, font)[0])
+        avail = max_width - ellipsis_width
+        if avail <= 0:
+            return ellipsis
+
+        lo, hi = 0, len(line)
+        while lo < hi:
+            mid = (lo + hi + 1) // 2
+            if float(renderer.measure_text(line[:mid], font)[0]) <= avail:
+                lo = mid
+            else:
+                hi = mid - 1
+        if lo == 0:
+            return ellipsis
+        return line[:lo] + ellipsis
 
     def _wrap_text_with_renderer(self, renderer, text_str: str, max_width: float) -> list:
         """
