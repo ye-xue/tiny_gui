@@ -1,3 +1,4 @@
+from tiny_gui import create_signal
 from tiny_gui.core.events import EventType
 from tiny_gui.ui import BoxConstraints, Select, Window
 from tiny_gui.ui.form.select import SelectOption
@@ -446,3 +447,55 @@ class TestSelectLongText:
 
         select._handle_mouse_enter(None)
         assert select._option_tooltip is None or select._option_tooltip._visible_tooltip is False
+
+
+class TestSelectReactiveOptions:
+    """options 响应式绑定：构造器走 setter 自动绑定（§4/§11）+ 选中 label 重算"""
+
+    def test_constructor_reactive_options_binds(self):
+        options, set_options = create_signal(["a", "b"])
+        s = Select(options=options)
+        assert "options" in s._reactive_bindings
+        assert [opt.label for opt in s.options] == ["a", "b"]
+
+        set_options(["c", "d"])
+        assert [opt.label for opt in s.options] == ["c", "d"]
+
+    def test_constructor_reactive_options_resolves_value_label(self):
+        options, _ = create_signal([("A", "a"), ("B", "b")])
+        s = Select(options=options, value="b")
+        assert s.value == "b"
+        assert s._selected_label == "B"
+        assert s._trigger_text.text == "B"
+
+    def test_reactive_options_update_refreshes_selected_label(self):
+        options, set_options = create_signal([SelectOption("旧名", "a"), SelectOption("B", "b")])
+        s = Select(options=options, value="a")
+        assert s._selected_label == "旧名"
+
+        set_options([SelectOption("新名", "a"), SelectOption("B", "b")])
+        assert s.value == "a"
+        assert s._selected_label == "新名"
+        assert s._trigger_text.text == "新名"
+
+    def test_reactive_options_update_clears_missing_label(self):
+        options, set_options = create_signal([SelectOption("A", "a")])
+        s = Select(options=options, value="a")
+        set_options([SelectOption("B", "b")])
+        assert s._selected_label == ""
+        assert s._trigger_text.text == s.placeholder
+
+    def test_options_reactive_to_static_clears_binding(self):
+        options, _ = create_signal(["a"])
+        s = Select(options=options)
+        assert "options" in s._reactive_bindings
+
+        s.options = ["x", "y"]
+        assert "options" not in s._reactive_bindings
+        assert [opt.label for opt in s.options] == ["x", "y"]
+
+    def test_static_options_reassignment_refreshes_selected_label(self):
+        s = Select(options=[SelectOption("旧名", "a")], value="a")
+        s.options = [SelectOption("新名", "a")]
+        assert s._selected_label == "新名"
+        assert s._trigger_text.text == "新名"

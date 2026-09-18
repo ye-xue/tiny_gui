@@ -564,12 +564,16 @@ class Select(Component):
         if self._value == val:
             return
         self._value = val
+        self._resolve_selected_label()
+        self._rebuild_trigger()
+
+    def _resolve_selected_label(self):
+        """按当前 _value 在 _options 中重查选中项 label（value/options 变化后调用）。"""
         self._selected_label = ""
         for opt in self._options:
-            if opt.value == val:
+            if opt.value == self._value:
                 self._selected_label = opt.label
                 break
-        self._rebuild_trigger()
 
     @property
     def enabled(self) -> bool:
@@ -602,12 +606,13 @@ class Select(Component):
         return self._options
 
     @options.setter
-    def options(self, val):
+    def options(self, val: Optional[List[Union[SelectOption, str, tuple]]]):
         # 输入引用短路：同一列表对象重复赋值不触发重建（列表项深比较不可靠）
         if val is self._options_source:
             return
         self._options_source = val
         self._options = self._normalize_options(val) if val is not None else []
+        self._resolve_selected_label()
         self._rebuild_trigger()
         if self._dropdown_open:
             self._rebuild_overlay()
@@ -680,8 +685,7 @@ class Select(Component):
         self.font_size = font_size
         self.placeholder = placeholder
         self.enabled = enabled
-        self._options = self._normalize_options(options) if options is not None else []
-        self._options_source = options  # 与直接赋值保持引用同步（options setter 引用守卫）
+        self.options = options  # type: ignore[assignment]
         self.value = value
         self.color = color
         self.size = self.convert_enum(size, ComponentSize)
