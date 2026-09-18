@@ -1093,6 +1093,7 @@ class Select(Component):
         return abs_x <= window_mouse_x < abs_x + self.width and abs_y <= window_mouse_y < abs_y + self.effective_height
 
     def _on_blur_internal(self):
+        """失去焦点时的内部状态处理（用户 on_blur 回调由基类事件注册分发）"""
         if self._dropdown_open:
             root = self.get_root_window()
             if root:
@@ -1101,5 +1102,3 @@ class Select(Component):
                     return
             self._close_dropdown()
             self.request_repaint()
-        if self.on_blur:
-            self.on_blur()

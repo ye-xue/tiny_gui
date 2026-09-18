@@ -229,6 +229,99 @@ class TestInputInteraction:
         assert inp.text == ""
 
 
+class TestInputLifecycle:
+    """回归：焦点注册移入 on_mount；卸载时停止光标闪烁定时器"""
+
+    def test_focus_registration_follows_mount(self, headless_runner):
+        inp = Input()
+        win = Window(title="T", width=400, height=300, child=inp)
+        fm = win.focus_manager
+        assert inp not in fm._focusable_components
+
+        runner = headless_runner(win)
+        assert inp in fm._focusable_components
+
+        runner.teardown()
+        assert inp not in fm._focusable_components
+
+    def test_unmount_stops_blink_timer(self, headless_runner):
+        inp = Input()
+        win = Window(title="T", width=400, height=300, child=inp)
+        runner = headless_runner(win)
+        runner.pump_frame()
+
+        runner.click(50, 16)
+        assert inp.focused is True
+        assert inp._blink_timer_id is not None
+
+        win.remove_child(inp)
+        assert inp._blink_timer_id is None
+        assert inp.focused is False
+
+
+class TestInputWordLimitRendering:
+    def test_counter_rendered(self, headless_runner):
+        inp = Input(text="ab", max_length=10, show_word_limit=True)
+        win = Window(title="T", width=400, height=300, child=inp)
+        runner = headless_runner(win)
+        ctx = runner.pump_frame()
+        assert "2/10" in ctx.texts()
+
+
+class TestInputWordLimitAlignment:
+    """回归：字数统计恒为最右，右边缘对齐内边距"""
+
+    @staticmethod
+    def _find_counter_call(ctx, text):
+        return ctx.find(lambda c: c["method"] == "draw_text" and c["text"] == text)
+
+    def test_single_line_counter_right_aligned(self, headless_runner):
+        inp = Input(text="ab", max_length=10, show_word_limit=True, clearable=True)
+        win = Window(title="T", width=400, height=300, child=inp)
+        runner = headless_runner(win)
+        ctx = runner.pump_frame()
+
+        call = self._find_counter_call(ctx, "2/10")
+        assert call is not None
+        rect = call["rect"]
+        # 计数右边缘 == 内边距边界
+        assert abs(rect.x + rect.width - (inp.width - inp.effective_padding_x)) < 0.01
+        # 清除按钮在计数左侧（标准顺序）
+        clear_rect = inp._clear_btn_rect()
+        assert clear_rect is not None
+        assert clear_rect[0] + clear_rect[2] <= rect.x
+
+    def test_textarea_counter_bottom_right(self, headless_runner):
+        inp = Input(text="a\nb", input_type=InputType.TEXTAREA, max_length=10, show_word_limit=True)
+        win = Window(title="T", width=400, height=300, child=inp)
+        runner = headless_runner(win)
+        ctx = runner.pump_frame()
+
+        call = self._find_counter_call(ctx, "3/10")
+        assert call is not None
+        rect = call["rect"]
+        assert abs(rect.x + rect.width - (inp.width - inp.effective_padding_x)) < 0.01
+        assert abs(rect.y + rect.height - (inp.height - inp.effective_padding_y)) < 0.01
+
+
+class TestInputClearButtonFocus:
+    def test_clear_button_keeps_focus_and_clears(self, headless_runner):
+        inp = Input(text="abc", clearable=True)
+        win = Window(title="T", width=400, height=300, child=inp)
+        runner = headless_runner(win)
+        runner.pump_frame()
+
+        clear_rect = inp._clear_btn_rect()
+        assert clear_rect is not None
+        btn_x = clear_rect[0] + clear_rect[2] / 2
+        btn_y = clear_rect[1] + clear_rect[2] / 2
+
+        runner.click(int(btn_x), int(btn_y))
+        assert inp.text == ""
+        assert win.focus_manager.get_focused() is inp
+        assert inp.focused is True
+
+
 # ==================== Checkbox ====================
 
 

@@ -168,7 +168,6 @@ class TestInputTextareaScrollbar:
     1. 滚轮步进必须归一化（±120/格 → 2 行字高/格），否则一步滚到顶/底
     2. 点击滑块必须按实际渲染位置判定，滚动后滑块不在轨道顶部
     """
-
     @staticmethod
     def _make_textarea(text, height=100, font_size=14, padding_y=5):
         from tiny_gui.ui.layouts.scrollbar import Scrollbar
@@ -243,3 +242,529 @@ class TestInputTextareaScrollbar:
         inp._handle_scrollbar_click(770, inp._padding_y + 60)
         assert inp._is_scrollbar_dragging is False
         assert inp.scroll_offset_y > 0
+
+
+class TestInputPasswordMask:
+    """回归：密码掩码（单行/多行）
+
+    多行掩码必须保留换行结构，否则文本塌缩成一行。
+    """
+
+    def test_textarea_password_mask_preserves_newlines(self):
+        inp = Input(text="ab\ncd", input_type=InputType.TEXTAREA)
+        inp.password = True
+        inp._show_password = False
+        assert inp._get_display_text() == "••\n••"
+
+    def test_textarea_password_mask_keeps_length(self):
+        inp = Input(text="hello\nworld", input_type=InputType.TEXTAREA)
+        inp.password = True
+        inp._show_password = False
+        assert len(inp._get_display_text()) == len(inp.text)
+
+    def test_show_password_unmasks_textarea(self):
+        inp = Input(text="ab\ncd", input_type=InputType.TEXTAREA)
+        inp.password = True
+        inp._show_password = True
+        assert inp._get_display_text() == "ab\ncd"
+
+
+class TestInputFocusCallbacks:
+    """回归：用户 on_focus/on_blur 回调只触发一次
+
+    基类 `_auto_register_convenience_callbacks` 已注册回调，
+    `set_focus` 不允许再手动调用内部处理器造成重复触发。
+    """
+
+    class _FakeRoot:
+        _is_window = True
+
+        def __init__(self):
+            from tiny_gui.core.focus_manager import FocusManager
+
+            self.focus_manager = FocusManager(window=None)
+
+    @staticmethod
+    def _attach(inp, root):
+        inp.parent = root
+        root._children = [inp]
+        inp.get_root_window = lambda: root
+
+    def test_on_focus_and_blur_called_once(self):
+        root = self._FakeRoot()
+        calls = []
+        inp = Input(on_focus=lambda: calls.append("focus"), on_blur=lambda: calls.append("blur"))
+        self._attach(inp, root)
+
+        inp.set_focus(True)
+        assert calls == ["focus"]
+        assert inp.focused is True
+
+        inp.set_focus(True)  # 已聚焦：不应重复触发
+        assert calls == ["focus"]
+
+        inp.set_focus(False)
+        assert calls == ["focus", "blur"]
+        assert inp.focused is False
+
+        inp.set_focus(False)  # 已失焦：不应重复触发
+        assert calls == ["focus", "blur"]
+
+    def test_focus_event_dispatch_calls_once(self):
+        """FocusManager 直接派发 FOCUS_IN 时也只触发一次。"""
+        root = self._FakeRoot()
+        calls = []
+        inp = Input(on_focus=lambda: calls.append("focus"))
+        self._attach(inp, root)
+
+        root.focus_manager.request_focus(inp)
+        assert calls == ["focus"]
+        assert inp.focused is True
+
+
+class TestInputHoverButtons:
+    """回归：hover 在 clear / password_toggle 之间切换时逐按钮翻转"""
+
+    @staticmethod
+    def _hover(inp, x, y):
+        from types import SimpleNamespace
+
+        inp._handle_mouse_move(SimpleNamespace(mouse=SimpleNamespace(x=x, y=y), local_x=x, local_y=y))
+
+    def _make(self):
+        inp = Input(text="secret", input_type=InputType.PASSWORD, clearable=True, password_toggle=True)
+        inp.width = 200
+        inp.height = 32
+        return inp
+
+    def test_hover_moves_between_clear_and_toggle(self):
+        inp = self._make()
+        clear_rect = inp._clear_btn_rect()
+        toggle_rect = inp._toggle_btn_rect()
+        assert clear_rect is not None and toggle_rect is not None
+        cy = inp.height / 2
+        clear_x = clear_rect[0] + clear_rect[2] / 2
+        toggle_x = toggle_rect[0] + toggle_rect[2] / 2
+
+        self._hover(inp, clear_x, cy)
+        assert inp._clear_btn_hovered is True
+        assert inp._toggle_btn_hovered is False
+
+        self._hover(inp, toggle_x, cy)
+        assert inp._clear_btn_hovered is False
+        assert inp._toggle_btn_hovered is True
+
+        self._hover(inp, 100, cy)
+        assert inp._clear_btn_hovered is False
+        assert inp._toggle_btn_hovered is False
+
+
+class TestInputTextClamp:
+    """回归：程序化缩短 text 时光标/选区不越界"""
+
+    def test_programmatic_shrink_clamps_cursor_and_selection(self):
+        inp = Input(text="hello world")
+        inp.cursor_pos = 11
+        inp.selection_start = 0
+        inp.selection_end = 11
+        inp.text = "hi"
+        assert inp.cursor_pos == 2
+        assert inp.selection_start == -1
+        assert inp.selection_end == -1
+
+    def test_programmatic_shrink_resets_partial_selection(self):
+        inp = Input(text="hello world")
+        inp.cursor_pos = 3
+        inp.selection_start = 0
+        inp.selection_end = 5
+        inp.text = "hi"
+        assert inp.cursor_pos == 2
+        # 选区任一端越界 → 整体重置，避免残留半截选区
+        assert inp.selection_start == -1
+        assert inp.selection_end == -1
+
+    def test_reactive_text_shrink_clamps(self):
+        from tiny_gui.core import create_signal
+
+        text_signal, set_text = create_signal("hello")
+        inp = Input(text=text_signal)
+        inp.cursor_pos = 5
+        set_text("hi")
+        assert inp.text == "hi"
+        assert inp.cursor_pos == 2
+
+
+class TestInputImeParams:
+    """回归：ime_allowed / ime_purpose 构造参数不被内部默认值覆盖"""
+
+    def test_ime_allowed_false_kept(self):
+        inp = Input(ime_allowed=False)
+        assert inp.ime_allowed is False
+
+    def test_ime_purpose_kept(self):
+        from tiny_gui.core.events import ImePurpose
+
+        inp = Input(ime_purpose=ImePurpose.PASSWORD)
+        assert inp.ime_purpose == ImePurpose.PASSWORD
+
+
+class TestInputHeightOverride:
+    """回归：height 构造参数走 preferred_height 通道，具体值优先于 size 档位"""
+
+    def test_explicit_height(self):
+        inp = Input(height=48)
+        assert inp.effective_height == 48
+
+    def test_explicit_height_beats_size(self):
+        inp = Input(size="large", height=50)
+        assert inp.effective_height == 50
+
+    def test_layout_clamps_height_to_constraints(self):
+        inp = Input(height=48)
+        w, h = inp.layout(BoxConstraints(0, 500, 0, 30))
+        assert h == 30
+
+    def test_textarea_respects_max_height_constraint(self):
+        inp = Input(text="a\nb\nc\nd", input_type="textarea", resizable=True, min_lines=4)
+        _, h = inp.layout(BoxConstraints(0, 500, 0, 50))
+        assert h <= 50
+
+    def test_textarea_explicit_height_is_floor(self):
+        inp = Input(text="a", input_type="textarea", height=100)
+        _, h = inp.layout(BoxConstraints(0, 500, 0, 500))
+        assert h == 100
+
+
+class TestInputScrollbarLayout:
+    """回归：滚动条子组件在 layout 阶段完成定位（render 不再 set_bounds）"""
+
+    def test_scrollbar_bounds_set_in_layout(self):
+        inp = Input(text="a\nb\nc", input_type="textarea")
+        inp.width = 200
+        inp.height = 100
+        inp.layout(BoxConstraints(0, 200, 0, 100))
+        sb = inp._scrollbar
+        assert sb is not None
+        margin = inp.effective_padding_y
+        assert sb.offset_x == 200 - sb.fixed_size - 3
+        assert sb.offset_y == margin
+        assert sb.width == sb.fixed_size
+        assert sb.height == inp.height - margin * 2
+
+    def test_hit_scrollbar_matches_layout_bounds(self):
+        inp = Input(text="a\nb\nc", input_type="textarea")
+        inp.width = 200
+        inp.height = 100
+        inp.layout(BoxConstraints(0, 200, 0, 100))
+        sb = inp._scrollbar
+        cx = sb.offset_x + sb.fixed_size / 2
+        cy = sb.offset_y + sb.height / 2
+        assert inp._hit_scrollbar(cx, cy) is True
+
+
+class TestInputUndoRedo:
+    """回归：Ctrl+Z / Ctrl+Y 撤销重做"""
+
+    def test_undo_redo_insertions(self):
+        inp = Input()
+        inp._insert_text("a")
+        inp._insert_text("b")
+        inp._insert_text("c")
+        assert inp.text == "abc"
+
+        inp._undo()
+        assert inp.text == "ab"
+        inp._redo()
+        assert inp.text == "abc"
+
+    def test_undo_backspace(self):
+        inp = Input(text="hello")
+        inp.cursor_pos = 5
+        inp._handle_backspace()
+        assert inp.text == "hell"
+        inp._undo()
+        assert inp.text == "hello"
+        assert inp.cursor_pos == 5
+
+    def test_undo_clear(self):
+        inp = Input(text="hello")
+        inp._clear_text()
+        assert inp.text == ""
+        inp._undo()
+        assert inp.text == "hello"
+
+    def test_new_edit_clears_redo_stack(self):
+        inp = Input()
+        inp._insert_text("a")
+        inp._insert_text("b")
+        inp._undo()
+        assert inp.text == "a"
+        inp._insert_text("c")
+        assert inp.text == "ac"
+        inp._redo()  # redo 栈已清空
+        assert inp.text == "ac"
+
+    def test_undo_empty_stack_is_noop(self):
+        inp = Input(text="hello")
+        inp._undo()
+        assert inp.text == "hello"
+
+    def test_ctrl_z_and_ctrl_y_key_binding(self):
+        from types import SimpleNamespace
+
+        inp = Input()
+        inp.focused = True
+        inp._insert_text("a")
+        inp._insert_text("b")
+
+        inp._handle_key_down(SimpleNamespace(key=SimpleNamespace(key_name="Z", shift=False, ctrl=True)))
+        assert inp.text == "a"
+
+        inp._handle_key_down(SimpleNamespace(key=SimpleNamespace(key_name="Y", shift=False, ctrl=True)))
+        assert inp.text == "ab"
+
+        # Ctrl+Shift+Z 也是重做（redo 栈空时为 no-op）
+        inp._handle_key_down(SimpleNamespace(key=SimpleNamespace(key_name="Z", shift=True, ctrl=True)))
+        assert inp.text == "ab"
+
+
+class TestInputWordAndLineNavigation:
+    """回归：按词移动、Shift 扩展选区、textarea Home/End 行语义"""
+
+    def test_ctrl_left_right_word_move(self):
+        inp = Input(text="foo bar baz")
+        inp.cursor_pos = len(inp.text)
+        inp._move_cursor_left(word=True)
+        assert inp.cursor_pos == 8
+        inp._move_cursor_left(word=True)
+        assert inp.cursor_pos == 4
+        inp._move_cursor_right(word=True)
+        assert inp.cursor_pos == 8
+
+    def test_ctrl_shift_word_selection(self):
+        inp = Input(text="foo bar")
+        inp.cursor_pos = 7
+        inp._move_cursor_left(shift=True, word=True)
+        assert inp.selection_start == 7
+        assert inp.selection_end == 4
+        assert inp.cursor_pos == 4
+
+    def test_shift_up_down_extends_selection(self):
+        inp = Input(text="ab\ncd", input_type=InputType.TEXTAREA)
+        inp.cursor_pos = 4
+        inp._move_cursor_up(shift=True)
+        assert inp.cursor_pos == 1
+        assert inp.selection_start == 4
+        assert inp.selection_end == 1
+
+        inp._move_cursor_down(shift=True)
+        assert inp.cursor_pos == 4
+        assert inp.selection_start == 4
+        assert inp.selection_end == 4
+
+    def test_textarea_home_end_are_line_scoped(self):
+        inp = Input(text="ab\ncd", input_type=InputType.TEXTAREA)
+        inp.cursor_pos = 4
+        inp._move_cursor_home()
+        assert inp.cursor_pos == 3
+        inp._move_cursor_end()
+        assert inp.cursor_pos == 5
+
+    def test_textarea_ctrl_home_end_are_document_scoped(self):
+        inp = Input(text="ab\ncd", input_type=InputType.TEXTAREA)
+        inp.cursor_pos = 4
+        inp._move_cursor_home(ctrl=True)
+        assert inp.cursor_pos == 0
+        inp._move_cursor_end(ctrl=True)
+        assert inp.cursor_pos == len(inp.text)
+
+    def test_single_line_home_end_are_document_scoped(self):
+        inp = Input(text="hello")
+        inp.cursor_pos = 3
+        inp._move_cursor_home()
+        assert inp.cursor_pos == 0
+        inp._move_cursor_end()
+        assert inp.cursor_pos == 5
+
+
+class TestInputWordLimit:
+    """回归：show_word_limit 字数统计"""
+
+    def test_word_limit_text(self):
+        inp = Input(text="ab", max_length=10, show_word_limit=True)
+        assert inp._word_limit_text() == "2/10"
+
+    def test_word_limit_disabled_or_unlimited(self):
+        assert Input(text="ab", max_length=10)._word_limit_text() == ""
+        assert Input(text="ab", show_word_limit=True)._word_limit_text() == ""
+
+    def test_word_limit_reserves_text_width(self):
+        inp = Input(text="ab", max_length=10, show_word_limit=True)
+        inp.width = 200
+        inp.height = 32
+        inp.layout(BoxConstraints(0, 200, 0, 32))
+        assert inp._text_right() < inp.width - inp.effective_padding_x
+
+
+class TestInputRightSlotOrder:
+    """回归：右侧元素标准排列（对齐 EP）：clear → suffix → toggle → count，count 恒最右"""
+
+    @staticmethod
+    def _make_full():
+        from tiny_gui.ui import Text
+
+        inp = Input(
+            text="secret",
+            input_type=InputType.PASSWORD,
+            clearable=True,
+            password_toggle=True,
+            max_length=20,
+            show_word_limit=True,
+            suffix=Text("kg"),
+        )
+        inp.width = 320
+        inp.height = 32
+        inp.layout(BoxConstraints(0, 320, 0, 32))
+        return inp
+
+    def test_standard_order(self):
+        inp = self._make_full()
+        kinds = [kind for kind, _x, _w in inp._right_slots()]
+        assert kinds == ["clear", "suffix", "toggle", "count"]
+
+    def test_gaps_and_right_alignment(self):
+        inp = self._make_full()
+        by_kind = {kind: (x, w) for kind, x, w in inp._right_slots()}
+        clear_x, clear_w = by_kind["clear"]
+        suffix_x, suffix_w = by_kind["suffix"]
+        toggle_x, toggle_w = by_kind["toggle"]
+        count_x, count_w = by_kind["count"]
+
+        assert abs(suffix_x - (clear_x + clear_w + inp._CONTROL_GAP)) < 1e-6
+        assert abs(toggle_x - (suffix_x + suffix_w + inp._CONTROL_GAP)) < 1e-6
+        assert abs(count_x - (toggle_x + toggle_w + inp._CONTROL_GAP)) < 1e-6
+        # 计数右边缘对齐内边距（最右）
+        assert abs((count_x + count_w) - (inp.width - inp.effective_padding_x)) < 1e-6
+
+    def test_clear_slot_reserved_when_empty(self):
+        inp = Input(clearable=True)
+        inp.width = 200
+        inp.height = 32
+        inp.layout(BoxConstraints(0, 200, 0, 32))
+
+        # 槽位始终预留，但按钮不可见
+        kinds = [kind for kind, _x, _w in inp._right_slots()]
+        assert "clear" in kinds
+        assert inp._clear_btn_rect() is None
+
+        # 输入首个字符时文本边界不跳动
+        right_before = inp._text_right()
+        inp.text = "a"
+        assert inp._text_right() == right_before
+
+    def test_toggle_is_right_of_clear(self):
+        inp = Input(text="secret", input_type=InputType.PASSWORD, clearable=True, password_toggle=True)
+        inp.width = 200
+        inp.height = 32
+        clear_rect = inp._clear_btn_rect()
+        toggle_rect = inp._toggle_btn_rect()
+        assert clear_rect is not None and toggle_rect is not None
+        assert clear_rect[0] + clear_rect[2] <= toggle_rect[0]
+
+
+class TestInputOnClear:
+    """回归：on_clear 回调"""
+
+    def test_on_clear_fired(self):
+        calls = []
+        inp = Input(text="hello", on_clear=lambda: calls.append(True))
+        inp._clear_text()
+        assert inp.text == ""
+        assert calls == [True]
+
+    def test_on_clear_not_fired_when_empty(self):
+        calls = []
+        inp = Input(text="", on_clear=lambda: calls.append(True))
+        inp._clear_text()
+        assert calls == []
+
+
+class TestInputAutosize:
+    """回归：autosize 高度随内容自适应（受 min_lines/max_lines 约束）"""
+
+    @staticmethod
+    def _layout_height(**kwargs):
+        inp = Input(input_type=InputType.TEXTAREA, **kwargs)
+        _, h = inp.layout(BoxConstraints(0, 500, 0, 500))
+        return h
+
+    def test_autosize_grows_with_lines(self):
+        inp = Input(input_type=InputType.TEXTAREA, autosize=True, text="a")
+        _, h1 = inp.layout(BoxConstraints(0, 500, 0, 500))
+        line_h = inp._calc_line_height()
+
+        inp.text = "a\nb\nc"
+        _, h3 = inp.layout(BoxConstraints(0, 500, 0, 500))
+        assert h3 == h1 + 2 * line_h
+
+    def test_autosize_respects_min_and_max_lines(self):
+        h_min = self._layout_height(text="a", autosize=True, min_lines=3)
+        assert h_min == self._layout_height(text="a\nb\nc", autosize=True)
+        h_max = self._layout_height(text="a\nb\nc\nd", autosize=True, max_lines=2)
+        assert h_max == self._layout_height(text="a\nb", autosize=True)
+
+    def test_autosize_ignores_explicit_height(self):
+        h_auto = self._layout_height(text="a", autosize=True)
+        h_fixed = self._layout_height(text="a", height=100)
+        assert h_auto < h_fixed
+
+
+class TestInputPrefixSuffix:
+    """回归：prefix/suffix 布局与命中测试"""
+
+    def _make(self):
+        from tiny_gui.ui import Text
+
+        prefix = Text("$")
+        suffix = Text("kg")
+        inp = Input(text="x", prefix=prefix, suffix=suffix)
+        inp.width = 240
+        inp.height = 32
+        inp.layout(BoxConstraints(0, 240, 0, 32))
+        return inp, prefix, suffix
+
+    def test_prefix_suffix_are_children_and_positioned(self):
+        inp, prefix, suffix = self._make()
+        assert prefix in inp.children
+        assert suffix in inp.children
+        assert prefix.offset_x == inp.effective_padding_x
+        assert suffix.offset_x > prefix.offset_x
+        # 文本原点在 prefix 之后
+        assert inp._text_left() > inp.effective_padding_x
+
+    def test_prefix_suffix_hit_testing(self):
+        inp, prefix, suffix = self._make()
+        assert inp.find_component_at(prefix.offset_x + 1, prefix.offset_y + 1) is prefix
+        assert inp.find_component_at(suffix.offset_x + 1, suffix.offset_y + 1) is suffix
+
+    def test_suffix_avoids_right_buttons(self):
+        from tiny_gui.ui import Text
+
+        inp = Input(text="secret", input_type=InputType.PASSWORD, password_toggle=True, suffix=Text("kg"))
+        inp.width = 240
+        inp.height = 32
+        inp.layout(BoxConstraints(0, 240, 0, 32))
+        toggle_rect = inp._toggle_btn_rect()
+        assert toggle_rect is not None
+        assert inp.suffix.offset_x + inp.suffix.width <= toggle_rect[0]
+
+    def test_replacing_prefix_unregisters_old_child(self):
+        from tiny_gui.ui import Text
+
+        old = Text("$")
+        inp = Input(text="x", prefix=old)
+        new = Text("€")
+        inp.prefix = new
+        assert old not in inp.children
+        assert new in inp.children
+        assert inp.prefix is new

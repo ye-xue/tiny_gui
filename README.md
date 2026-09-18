@@ -183,7 +183,7 @@ window.run()
 
 | 组件 | 用途 | 示例 |
 |------|------|------|
-| Input | 文本输入 | `Input(placeholder="请输入")` |
+| Input | 文本输入（密码/多行/清除/字数/前缀后缀/撤销重做） | `Input(placeholder="请输入", clearable=True, max_length=20, show_word_limit=True)` |
 | Checkbox | 复选框 | `Checkbox(label="选项", checked=True)` |
 | CheckboxGroup | 复选框组 | `CheckboxGroup(value=["a"], children=[...], show_select_all=True)` |
 | Radio | 单选框 | `Radio(label="选项", value="a")` |

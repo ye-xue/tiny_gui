@@ -1255,6 +1255,8 @@ class Window(Component):
                 # 避免残留记录导致后续在组件上释放时误判为 CLICK
                 if event.type == EventType.MOUSE_DOWN:
                     self._mouse_down_targets[mouse_data.button] = None
+                    # 点击空白区域清除组件焦点（与 Web / Element Plus 行为一致）
+                    self.focus_manager.clear_focus()
 
         # 处理窗口级别的事件
         if event.type == EventType.WINDOW_CLOSE:

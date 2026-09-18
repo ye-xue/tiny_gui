@@ -285,6 +285,56 @@ def create_demo_window():
                 input_type="textarea",
             ),
             SizedBox(height=30),
+            # ========== 18. 编辑增强：撤销重做 / 按词移动 ==========
+            Text(text="18 编辑增强（撤销重做 / 按词移动）", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(
+                text="Ctrl+Z 撤销、Ctrl+Y 重做；Ctrl+←/→ 按词移动，Ctrl+Shift+←/→ 按词选择；Home/End 行首行尾",
+                type="info",
+                font_size=12,
+            ),
+            SizedBox(height=15),
+            Input(text="尝试输入后用 Ctrl+Z 撤销", on_change=lambda t: print(f"编辑: {t}")),
+            SizedBox(height=30),
+            # ========== 19. 字数统计 + 清空回调 ==========
+            Text(text="19 字数统计 + 清空回调 (show_word_limit / on_clear)", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="右侧显示当前字数/上限；点击清除按钮触发 on_clear", type="info", font_size=12),
+            SizedBox(height=15),
+            Input(
+                placeholder="最多输入 20 个字符...",
+                max_length=20,
+                show_word_limit=True,
+                clearable=True,
+                on_clear=lambda: print("已清空输入框"),
+            ),
+            SizedBox(height=30),
+            # ========== 20. 自动高度多行输入 ==========
+            Text(text="20 自动高度 (autosize)", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="textarea 高度随内容自动增长，受 min_lines/max_lines 约束", type="info", font_size=12),
+            SizedBox(height=15),
+            Input(
+                placeholder="输入多行内容，高度会自动增长...",
+                input_type="textarea",
+                autosize=True,
+                min_lines=2,
+                max_lines=6,
+            ),
+            SizedBox(height=30),
+            # ========== 21. 前缀 / 后缀组件 ==========
+            Text(text="21 前缀 / 后缀组件 (prefix / suffix)", font_size=18, bold=True),
+            SizedBox(height=10),
+            Text(text="prefix/suffix 可放置任意组件，可参与命中测试", type="info", font_size=12),
+            SizedBox(height=15),
+            Column(
+                children=[
+                    Input(text="100", prefix=Text("¥"), suffix=Text("元")),
+                    SizedBox(height=10),
+                    Input(placeholder="网站域名", prefix=Text("https://"), suffix=Text(".com")),
+                ]
+            ),
+            SizedBox(height=30),
             Divider(),
             SizedBox(height=10),
             Text(text="提示：尝试在不同输入框中输入文本，体验各种交互效果", type="info", font_size=12),

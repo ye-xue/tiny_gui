@@ -468,3 +468,36 @@ class TestHeadlessWindowFixture:
         win.add_child(Text("from fixture"))
         ctx = runner.pump_frame()
         assert "from fixture" in ctx.texts()
+
+
+# ==================== 空白点击失焦 ====================
+
+
+class TestBlankClickBlur:
+    """回归：点击窗口空白区域应清除组件焦点（与 Web / Element Plus 一致）"""
+
+    def test_blank_click_clears_input_focus(self, headless_runner):
+        inp = Input()
+        win = Window(title="T", width=400, height=300, child=inp)
+        runner = headless_runner(win)
+        runner.pump_frame()
+
+        runner.click(50, 16)
+        assert win.focus_manager.get_focused() is inp
+        assert inp.focused is True
+
+        # Input 为 200x32，点击窗口右下角空白区域
+        runner.click(380, 280)
+        assert win.focus_manager.get_focused() is None
+        assert inp.focused is False
+
+    def test_click_input_keeps_focus(self, headless_runner):
+        inp = Input()
+        win = Window(title="T", width=400, height=300, child=inp)
+        runner = headless_runner(win)
+        runner.pump_frame()
+
+        runner.click(50, 16)
+        runner.click(80, 16)
+        assert win.focus_manager.get_focused() is inp
+        assert inp.focused is True
