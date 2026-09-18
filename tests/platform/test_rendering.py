@@ -209,6 +209,110 @@ def test_color_not_equals_non_color():
     assert Color(0, 0, 0).__eq__("not_a_color") is NotImplemented
 
 
+# ==================== Color 单参数初始化 ====================
+
+
+def test_color_init_from_hex_string():
+    c = Color("#409EFF")
+    assert (c.r, c.g, c.b, c.a) == (64, 158, 255, 255)
+
+
+def test_color_init_from_short_hex_string():
+    c = Color("#fff")
+    assert (c.r, c.g, c.b, c.a) == (255, 255, 255, 255)
+
+
+def test_color_init_from_hex_string_with_alpha():
+    c = Color("#409EFF80")
+    assert (c.r, c.g, c.b) == (64, 158, 255)
+    assert c.a == 128
+
+
+def test_color_init_from_hex_string_without_prefix():
+    c = Color("409EFF")
+    assert (c.r, c.g, c.b) == (64, 158, 255)
+
+
+def test_color_init_from_rgb_string():
+    c = Color("rgb(64, 158, 255)")
+    assert (c.r, c.g, c.b, c.a) == (64, 158, 255, 255)
+
+
+def test_color_init_from_rgba_string():
+    c = Color("rgba(64, 158, 255, 0.5)")
+    assert (c.r, c.g, c.b) == (64, 158, 255)
+    assert c.a == 128
+
+
+def test_color_init_from_tuple():
+    c = Color((64, 158, 255))
+    assert (c.r, c.g, c.b, c.a) == (64, 158, 255, 255)
+
+
+def test_color_init_from_list_with_alpha():
+    c = Color([64, 158, 255, 100])
+    assert (c.r, c.g, c.b, c.a) == (64, 158, 255, 100)
+
+
+def test_color_init_from_color_copies():
+    original = Color(1, 2, 3, 4)
+    copied = Color(original)
+    assert copied == original
+    assert copied is not original
+
+
+def test_color_init_string_matches_from_hex():
+    assert Color("#409EFF") == Color.from_hex("#409EFF")
+
+
+def test_color_init_keyword_numeric():
+    c = Color(r=64, g=158, b=255, a=100)
+    assert (c.r, c.g, c.b, c.a) == (64, 158, 255, 100)
+
+
+def test_color_init_rejects_no_args():
+    import pytest
+
+    with pytest.raises(ValueError):
+        Color()
+
+
+def test_color_init_rejects_single_int():
+    """单个 int 有歧义（无法区分 r/g/b），应抛 ValueError"""
+    import pytest
+
+    with pytest.raises(ValueError):
+        Color(123)
+
+
+def test_color_init_rejects_partial_numeric():
+    import pytest
+
+    with pytest.raises(ValueError):
+        Color(123, 45)
+
+
+def test_color_init_rejects_bad_tuple_length():
+    import pytest
+
+    with pytest.raises(ValueError):
+        Color((1, 2, 3, 4, 5))
+
+
+def test_color_init_rejects_unsupported_text():
+    import pytest
+
+    with pytest.raises(ValueError):
+        Color("not-a-color")
+
+
+def test_color_toplevel_export():
+    """Color 从 tiny_gui 顶层导出，且与 core.Color 为同一类"""
+    from tiny_gui import Color as TopLevelColor
+
+    assert TopLevelColor is Color
+
+
 # ==================== Font ====================
 
 

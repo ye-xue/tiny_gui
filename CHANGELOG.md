@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **`Color` 支持单参数文本初始化 + 顶层导出**：`Color("#409EFF")` / `Color("rgb(64,158,255)")` / `Color("rgba(64,158,255,0.5)")` / `Color("#RGB"|"#RRGGBB"|"#RRGGBBAA")` 直接构造（等价 `Color.from_hex`），同时兼容 3/4 元组/列表与 `Color` 实例复制；数值形式 `Color(r, g, b[, a])` 保持不变，单个 int（有歧义）抛 `ValueError`；`Color` 加入 `tiny_gui` 顶层导出（`from tiny_gui import Color`）；新增 17 个测试
 - **浮层生命周期契约：入栈即挂载 + 挂载传播，消除"浮层内组件不请求重绘"类 bug**：
   - `OverlayStack.insert()` / `push()` / `insert_above()` / `insert_below()` 对入栈组件幂等 `mount()`——浮层不在 Window 组件树中，此前 `_is_mounted=False` 导致浮层内组件的 `request_repaint()` / `request_layout()` 被守卫吞掉（Select 过滤框光标只有鼠标移动才闪、输入内容不实时刷新）；`pop()` / `remove()` 保持只出栈不卸载（浮层实例跨开关复用，`unmount` 为终态）
   - `Component.add_child()` / `insert_child()` / `replace_child()` 在父组件已挂载时自动挂载新子组件（与 `remove_child` 自动卸载对称），覆盖浮层内重建子树与运行期懒加载子组件（Select 选项面板/惰性 tooltip、Tabs 切页、SVG 懒加载等）

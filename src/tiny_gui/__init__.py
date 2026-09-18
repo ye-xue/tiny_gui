@@ -27,6 +27,7 @@
 
 from .core import (
     BackgroundTask,
+    Color,
     Router,
     TaskPriority,
     create_computed,
@@ -75,6 +76,8 @@ __all__ = [
     "theme_manager",
     "Theme",
     "SeedTokens",
+    # 图形基础类型
+    "Color",
     # 核心组件
     "Window",
     "Component",

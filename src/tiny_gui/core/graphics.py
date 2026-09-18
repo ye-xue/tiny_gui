@@ -17,7 +17,7 @@ platform/rendering.py 通过 TYPE_CHECKING 守卫引用这些类型（仅用于�
 """
 
 from functools import lru_cache
-from typing import Any, List, Tuple, Union, final
+from typing import Any, List, Optional, Tuple, Union, final
 
 # ==================== Color 字符串解析缓存 ====================
 # 缓存颜色字符串 → Color 的映射，避免每帧重复解析相同的主题色。
@@ -75,24 +75,45 @@ class Color:
     框架颜色 API 的唯一权威定义。承担所有颜色解析与转换职责：
     主题 token（theme_manager.current_theme.X）已是 Color 实例，无需转换。
 
-    支持的输入格式（from_hex）：
-      - '#RGB'           （缩写，如 '#fff' → '#ffffff'）
-      - '#RRGGBB'        （标准十六进制，如 '#409EFF'）
-      - '#RRGGBBAA'      （含 alpha，如 '#409EFF80'）
-      - 'rgb(r,g,b)'     （CSS rgb 函数）
-      - 'rgba(r,g,b,a)'  （CSS rgba 函数，a 为 0-255）
-      - 任意 'rgb'/'rgba' 元组
+    支持的构造方式：
+      - 数值：Color(r, g, b) / Color(r, g, b, a) / Color(r=..., g=..., b=..., a=...)
+      - 文本（单参数，等价于 Color.from_hex）：
+          '#RGB'           （缩写，如 '#fff' → '#ffffff'）
+          '#RRGGBB'        （标准十六进制，如 '#409EFF'）
+          '#RRGGBBAA'      （含 alpha，如 '#409EFF80'）
+          'rgb(r,g,b)'     （CSS rgb 函数）
+          'rgba(r,g,b,a)'  （CSS rgba 函数，a 为 0-255 或 0.0-1.0）
+      - 元组/列表（单参数）：Color((r, g, b)) / Color((r, g, b, a))
+      - Color 实例（单参数）：Color(other) 复制各通道
     """
 
     __final__ = True
 
     __slots__ = ("r", "g", "b", "a", "_rgb")
 
-    def __init__(self, r: int, g: int, b: int, a: int = 255):
-        self.r = r  # 0-255
-        self.g = g  # 0-255
-        self.b = b  # 0-255
-        self.a = a  # 透明度 0-255
+    r: Union[int, float]
+    g: Union[int, float]
+    b: Union[int, float]
+    a: Union[int, float]
+
+    def __init__(
+        self,
+        r: Union[int, float, str, Tuple[Any, ...], List[Any], "Color", None] = None,
+        g: Optional[Union[int, float]] = None,
+        b: Optional[Union[int, float]] = None,
+        a: Union[int, float] = 255,
+    ):
+        if g is None and b is None:
+            # 单参数形式：文本 / 元组 / Color 实例
+            parsed = _coerce_color(r)
+            self.r, self.g, self.b, self.a = parsed.r, parsed.g, parsed.b, parsed.a
+        elif isinstance(r, (int, float)) and g is not None and b is not None:
+            self.r = r  # 0-255
+            self.g = g  # 0-255
+            self.b = b  # 0-255
+            self.a = a  # 透明度 0-255
+        else:
+            raise ValueError(f"Unsupported color arguments: {r!r}, {g!r}, {b!r}")
         self._rgb: "Tuple[int, int, int] | None" = None
 
     def __eq__(self, other):
@@ -119,26 +140,17 @@ class Color:
         """从字符串解析颜色。
 
         支持 '#RGB'/'#RRGGBB'/'#RRGGBBAA' 十六进制，以及 'rgb()'/'rgba()' CSS 函数。
-        也接受 Color（原样返回）和 3/4 元组。
+        也接受 Color（原样返回）和 3/4 元组。等价于单参数构造 Color(hex)。
 
         字符串输入的结果会被缓存：相同 hex 字符串返回同一个 Color 实例，
         避免每帧重复解析相同的主题色。Color 是不可变值对象，缓存共享安全。
         """
         if isinstance(hex, Color):
             return hex
-        if isinstance(hex, (tuple, list)):
-            if len(hex) == 3:
-                return cls(int(hex[0]), int(hex[1]), int(hex[2]), 255)
-            if len(hex) == 4:
-                return cls(int(hex[0]), int(hex[1]), int(hex[2]), int(hex[3]))
-            raise ValueError(f"Unsupported color tuple length: {hex}")
-        # 仅字符串才是合法的颜色文本格式；拒绝 int/float 等非字符串输入，
-        # 避免把任意数字静默转成颜色（掩盖调用方错误）。
-        if not isinstance(hex, str):
-            raise ValueError(f"Unsupported color format: {hex!r}")
-
-        # 字符串解析走 LRU 缓存（_parse_color_string）
-        return _parse_color_string(hex)
+        if isinstance(hex, (str, tuple, list)):
+            return _coerce_color(hex)
+        # 拒绝 int/float 等非字符串输入，避免把任意数字静默转成颜色（掩盖调用方错误）。
+        raise ValueError(f"Unsupported color format: {hex!r}")
 
     @classmethod
     def from_tuple(cls, rgb: Tuple[int, int, int]) -> "Color":
@@ -148,7 +160,7 @@ class Color:
         """返回 RGB 元组（不含 alpha）。结果缓存在实例上。"""
         rgb = self._rgb
         if rgb is None:
-            rgb = (self.r, self.g, self.b)
+            rgb = (int(self.r), int(self.g), int(self.b))
             self._rgb = rgb
         return rgb
 
@@ -156,7 +168,7 @@ class Color:
         """返回 RGB 元组（不含 alpha）。与 to_tuple 等价，语义更清晰。结果缓存在实例上。"""
         rgb = self._rgb
         if rgb is None:
-            rgb = (self.r, self.g, self.b)
+            rgb = (int(self.r), int(self.g), int(self.b))
             self._rgb = rgb
         return rgb
 
@@ -225,7 +237,7 @@ class Color:
         return (h, s, v)
 
     @classmethod
-    def from_hsv(cls, h: float, s: float, v: float, a: int = 255) -> "Color":
+    def from_hsv(cls, h: float, s: float, v: float, a: Union[int, float] = 255) -> "Color":
         """从 HSV 色彩空间创建颜色。
 
         Args:
@@ -284,12 +296,33 @@ class Color:
         )
 
 
+def _coerce_color(value: Union[int, float, str, "Color", Tuple[Any, ...], List[Any], None]) -> "Color":
+    """将单参数颜色输入归一化为 Color 实例。
+
+    支持 Color 实例（原样返回）、3/4 元组或列表、颜色文本
+    （'#RGB'/'#RRGGBB'/'#RRGGBBAA'/'rgb()'/'rgba()'，解析结果走 LRU 缓存）。
+    其他输入（含单个 int/float）抛 ValueError，避免把任意数字静默转成颜色。
+    """
+    if isinstance(value, Color):
+        return value
+    if isinstance(value, (tuple, list)):
+        if len(value) == 3:
+            return Color(int(value[0]), int(value[1]), int(value[2]), 255)
+        if len(value) == 4:
+            return Color(int(value[0]), int(value[1]), int(value[2]), int(value[3]))
+        raise ValueError(f"Unsupported color tuple length: {value}")
+    if isinstance(value, str):
+        return _parse_color_string(value)
+    raise ValueError(f"Unsupported color format: {value!r}")
+
+
 @lru_cache(maxsize=512)
 def _parse_color_string(raw: str) -> "Color":
     """解析颜色字符串为 Color（LRU 缓存，最多 512 项）。
 
     支持 '#RGB'/'#RRGGBB'/'#RRGGBBAA' 十六进制，以及 'rgb()'/'rgba()' CSS 函数。
-    由 Color.from_hex 在剔除 Color/元组/非字符串输入后调用，因此这里只处理字符串。
+    由 Color 单参数构造 / Color.from_hex 在剔除 Color/元组/非字符串输入后调用，
+    因此这里只处理字符串。
     """
     s = raw.strip()
     low = s.lower()
