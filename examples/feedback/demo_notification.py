@@ -42,7 +42,7 @@ def create_demo_window():
                     SizedBox(width=10),
                     Button(
                         text="错误",
-                        type="danger",
+                        type="error",
                         on_click=lambda: notif.add_item(
                             NotificationItem("错误通知", "操作执行失败，请重试", type=MessageType.ERROR)
                         ),

@@ -338,7 +338,7 @@ def create_demo_window():
                                 border_radius=4,
                                 border_color=Color.from_hex("#FDE2E2"),
                                 border_width=1,
-                                child=Text(text="flex=3 (3/6)", font_size=11, type="danger"),
+                                child=Text(text="flex=3 (3/6)", font_size=11, type="error"),
                             ),
                         ),
                         SizedBox(width=8),
@@ -438,7 +438,7 @@ def create_demo_window():
                             border_radius=4,
                             border_color=Color.from_hex("#FDE2E2"),
                             border_width=1,
-                            child=Text(text="固定120", font_size=11, type="danger"),
+                            child=Text(text="固定120", font_size=11, type="error"),
                         ),
                         SizedBox(width=8),
                         Container(

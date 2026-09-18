@@ -21,7 +21,7 @@ class Tag(Component):
     标签组件
 
     特性：
-    - 支持多种类型（default/primary/success/warning/danger/info），
+    - 支持多种类型（default/primary/success/warning/error/info），
       DEFAULT 跟随 Element Plus：未指定类型的 tag 即主色调浅色样式
     - 三种视觉效果（对齐 EP effect）：
       默认 = light（bg=X_light9 / border=X_light8 / 文字=X）；
@@ -42,7 +42,7 @@ class Tag(Component):
         ComponentType.PRIMARY: "primary",
         ComponentType.SUCCESS: "success",
         ComponentType.WARNING: "warning",
-        ComponentType.DANGER: "error",
+        ComponentType.ERROR: "error",
         ComponentType.INFO: "info",
     }
 
@@ -186,7 +186,7 @@ class Tag(Component):
         """
         Args:
             text: 标签文本
-            type: 标签类型，可选值为 ComponentType 枚举或字符串（default/primary/success/warning/danger/info）
+            type: 标签类型，可选值为 ComponentType 枚举或字符串（default/primary/success/warning/error/info）
             size: 组件尺寸（ComponentSize 或字符串 small/default/large），
                 决定高度/字号/水平内边距的默认值（来自主题三档 token）
             closable: 是否可关闭

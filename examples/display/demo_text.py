@@ -35,7 +35,7 @@ def create_demo_window():
                     SizedBox(height=8),
                     Text(text="Warning - 警告提示文本", type=ComponentType.WARNING),
                     SizedBox(height=8),
-                    Text(text="Danger - 危险错误文本", type=ComponentType.DANGER),
+                    Text(text="Error - 危险错误文本", type=ComponentType.ERROR),
                     SizedBox(height=8),
                     Text(text="Info - 信息说明文本", type=ComponentType.INFO),
                 ],
@@ -77,7 +77,7 @@ def create_demo_window():
                     SizedBox(height=8),
                     Text(text="主要粗体文本", type=ComponentType.PRIMARY, bold=True),
                     SizedBox(height=8),
-                    Text(text="危险粗体文本", type=ComponentType.DANGER, bold=True),
+                    Text(text="危险粗体文本", type=ComponentType.ERROR, bold=True),
                 ],
                 spacing=5,
             ),
@@ -95,7 +95,7 @@ def create_demo_window():
                     SizedBox(height=8),
                     Text(text="大号警告文本", type=ComponentType.WARNING, font_size=16, bold=True),
                     SizedBox(height=8),
-                    Text(text="小号危险文本", type=ComponentType.DANGER, font_size=12, bold=True),
+                    Text(text="小号危险文本", type=ComponentType.ERROR, font_size=12, bold=True),
                 ],
                 spacing=5,
             ),
@@ -133,8 +133,8 @@ def create_demo_window():
                     SizedBox(height=8),
                     Row(
                         children=[
-                            Text(text="● ", type=ComponentType.DANGER, bold=True),
-                            Text(text="服务连接失败", type=ComponentType.DANGER),
+                            Text(text="● ", type=ComponentType.ERROR, bold=True),
+                            Text(text="服务连接失败", type=ComponentType.ERROR),
                         ]
                     ),
                     SizedBox(height=15),
@@ -252,7 +252,7 @@ def create_demo_window():
                 children=[
                     Text(text="可选择文本", selectable=True, type=ComponentType.SUCCESS),
                     SizedBox(width=30),
-                    Text(text="不可选择文本", selectable=False, type=ComponentType.DANGER),
+                    Text(text="不可选择文本", selectable=False, type=ComponentType.ERROR),
                 ]
             ),
             SizedBox(height=30),
@@ -262,7 +262,7 @@ def create_demo_window():
             Text(text="💡 完整功能说明:", type=ComponentType.INFO, bold=True, font_size=12),
             SizedBox(height=8),
             Text(
-                text="• 类型：6种预设颜色（default/primary/success/warning/danger/info）",
+                text="• 类型：6种预设颜色（default/primary/success/warning/error/info）",
                 type=ComponentType.DEFAULT,
                 font_size=12,
             ),
@@ -298,7 +298,7 @@ if __name__ == "__main__":
     print("=" * 60)
     print()
     print("功能特性：")
-    print("  * 6种文本类型（default, primary, success, warning, danger, info）")
+    print("  * 6种文本类型（default, primary, success, warning, error, info）")
     print("  * 3种文本尺寸（small, default, large）")
     print("  * 粗体/常规文本切换")
     print("  * 自定义字体大小（font_size参数）")

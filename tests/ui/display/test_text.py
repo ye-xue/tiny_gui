@@ -41,8 +41,8 @@ class TestText:
 
     def test_type_setter(self):
         t = Text()
-        t.type = "danger"
-        assert t.type == ComponentType.DANGER
+        t.type = "error"
+        assert t.type == ComponentType.ERROR
         t.type = ComponentType.INFO
         assert t.type == ComponentType.INFO
 

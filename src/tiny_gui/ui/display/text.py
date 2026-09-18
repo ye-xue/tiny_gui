@@ -197,7 +197,7 @@ class Text(Component):
             ComponentType.PRIMARY: theme_manager.current_theme.primary,
             ComponentType.SUCCESS: theme_manager.current_theme.success,
             ComponentType.WARNING: theme_manager.current_theme.warning,
-            ComponentType.DANGER: theme_manager.current_theme.error,
+            ComponentType.ERROR: theme_manager.current_theme.error,
             ComponentType.INFO: theme_manager.current_theme.info,
         }
         return color_map.get(self.type, theme_manager.current_theme.default_color)
@@ -219,7 +219,7 @@ class Text(Component):
         """
         Args:
             text: 文本内容
-            type: 文本类型，可选值为 ComponentType 枚举或字符串（default/primary/success/warning/danger/info）
+            type: 文本类型，可选值为 ComponentType 枚举或字符串（default/primary/success/warning/error/info）
             size: 组件尺寸（ComponentSize 或字符串 small/default/large），决定默认字号
             font_size: 字体大小（None 使用 size 档位默认值）
             bold: 是否加粗

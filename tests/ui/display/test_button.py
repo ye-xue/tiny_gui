@@ -17,7 +17,7 @@ def test_button_with_enum():
         Button(text="主要", type=ComponentType.PRIMARY),
         Button(text="成功", type=ComponentType.SUCCESS),
         Button(text="警告", type=ComponentType.WARNING),
-        Button(text="危险", type=ComponentType.DANGER),
+        Button(text="危险", type=ComponentType.ERROR),
         Button(text="信息", type=ComponentType.INFO),
     ]
     expected = [
@@ -25,7 +25,7 @@ def test_button_with_enum():
         ComponentType.PRIMARY,
         ComponentType.SUCCESS,
         ComponentType.WARNING,
-        ComponentType.DANGER,
+        ComponentType.ERROR,
         ComponentType.INFO,
     ]
     for btn, exp in zip(buttons, expected):
@@ -40,13 +40,13 @@ def test_button_with_string():
 def test_button_type_setter():
     btn = Button(text="按钮", type=ComponentType.DEFAULT)
     assert btn.type == ComponentType.DEFAULT
-    btn.type = ComponentType.DANGER
-    assert btn.type == ComponentType.DANGER
+    btn.type = ComponentType.ERROR
+    assert btn.type == ComponentType.ERROR
 
 
 def test_button_internal_storage():
-    btn = Button(text="Enum类型", type=ComponentType.DANGER)
-    assert btn.type == ComponentType.DANGER
+    btn = Button(text="Enum类型", type=ComponentType.ERROR)
+    assert btn.type == ComponentType.ERROR
     assert isinstance(btn.type, ComponentType)
 
 
@@ -231,7 +231,7 @@ def test_button_state_colors_custom_color_uses_ep_ratios():
 
 def test_button_state_colors_all_semantic_types():
     """全部语义类型都有独立的 hover/active 变体"""
-    for ctype in (ComponentType.PRIMARY, ComponentType.SUCCESS, ComponentType.WARNING, ComponentType.DANGER, ComponentType.INFO):
+    for ctype in (ComponentType.PRIMARY, ComponentType.SUCCESS, ComponentType.WARNING, ComponentType.ERROR, ComponentType.INFO):
         btn = Button(text="x", type=ctype)
         btn._hovered = True
         bg, _, _ = btn._get_state_colors()

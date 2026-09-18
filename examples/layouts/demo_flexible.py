@@ -278,7 +278,7 @@ def create_demo_window():
                     children=[
                         Button(text="全选"),
                         SizedBox(width=10),
-                        Button(text="删除", type="danger"),
+                        Button(text="删除", type="error"),
                         Spacer(),
                         Button(text="确定", type="primary"),
                         SizedBox(width=10),

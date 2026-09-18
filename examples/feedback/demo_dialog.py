@@ -111,7 +111,7 @@ def create_demo_window():
                     SizedBox(width=10),
                     Button(text="警告", type="warning", on_click=lambda: dialog_warning.show()),
                     SizedBox(width=10),
-                    Button(text="错误", type="danger", on_click=lambda: dialog_error.show()),
+                    Button(text="错误", type="error", on_click=lambda: dialog_error.show()),
                 ]
             ),
             SizedBox(height=30),
@@ -182,7 +182,7 @@ def create_demo_window():
                     SizedBox(width=10),
                     Button(
                         text="error",
-                        type="danger",
+                        type="error",
                         on_click=lambda: Dialog.error("错误", "操作执行失败，请重试！"),
                     ),
                 ]

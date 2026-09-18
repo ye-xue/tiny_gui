@@ -128,7 +128,7 @@ def create_demo_window():
                             SizedBox(width=15),
                             Tooltip(content="系统设置", child=Button(text="设置", type="primary", only_text=True)),
                             SizedBox(width=15),
-                            Tooltip(content="退出登录", child=Button(text="退出", type="danger", only_text=True)),
+                            Tooltip(content="退出登录", child=Button(text="退出", type="error", only_text=True)),
                         ]
                     ),
                     SizedBox(height=15),

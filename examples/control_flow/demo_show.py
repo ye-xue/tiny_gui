@@ -93,7 +93,7 @@ def create_demo_window():
             ),
             Show(
                 when=count_gte5,
-                builder=lambda: Text(text="计数已达到 5 以上！", type="danger", font_size=16),
+                builder=lambda: Text(text="计数已达到 5 以上！", type="error", font_size=16),
             ),
             Show(
                 when=count_eq0,
@@ -172,7 +172,7 @@ def create_demo_window():
             ),
             Show(
                 when=not_toggle,
-                builder=lambda: Text(text="内容 B - 这是第二段内容", type="danger", font_size=18, bold=True),
+                builder=lambda: Text(text="内容 B - 这是第二段内容", type="error", font_size=18, bold=True),
             ),
         ],
         spacing=10,

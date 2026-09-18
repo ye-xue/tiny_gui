@@ -35,7 +35,7 @@ def test_component_type_values():
     assert ComponentType.PRIMARY.value == "primary"
     assert ComponentType.SUCCESS.value == "success"
     assert ComponentType.WARNING.value == "warning"
-    assert ComponentType.DANGER.value == "danger"
+    assert ComponentType.ERROR.value == "error"
     assert ComponentType.INFO.value == "info"
 
 

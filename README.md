@@ -374,11 +374,11 @@ message.error("发生错误！")       # y=188
 from tiny_gui.ui import Button, ComponentType
 
 Button(text="确认", type=ComponentType.PRIMARY)
-Button(text="删除", type=ComponentType.DANGER)
+Button(text="删除", type=ComponentType.ERROR)
 Button(text="取消", type=ComponentType.DEFAULT)
 ```
 
-**可用值：** `DEFAULT` | `PRIMARY` | `SUCCESS` | `WARNING` | `DANGER` | `INFO`
+**可用值：** `DEFAULT` | `PRIMARY` | `SUCCESS` | `WARNING` | `ERROR` | `INFO`
 
 ### 组件尺寸枚举 (ComponentSize) ⭐
 

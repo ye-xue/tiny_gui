@@ -316,7 +316,7 @@ def create_demo_window():
                             ),
                             Button(
                                 text="取消",
-                                type=ComponentType.DANGER,
+                                type=ComponentType.ERROR,
                                 on_click=on_cancel,
                             ),
                         ],
@@ -363,7 +363,7 @@ def create_demo_window():
                     Spinner(
                         child=Button(
                             text="失败任务",
-                            type=ComponentType.DANGER,
+                            type=ComponentType.ERROR,
                             on_click=on_fail,
                         ),
                         loading=loading3,

@@ -55,8 +55,8 @@ class TestTag:
 
     def test_type_setter(self):
         t = Tag(text="标签", type="default")
-        t.type = ComponentType.DANGER
-        assert t.type == ComponentType.DANGER
+        t.type = ComponentType.ERROR
+        assert t.type == ComponentType.ERROR
 
     def test_all_types(self):
         for ct in ComponentType:

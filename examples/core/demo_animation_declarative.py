@@ -393,7 +393,7 @@ def main():
     )
     btn_transition = Button(
         text="显示 / 隐藏",
-        type="danger",
+        type="error",
         height=24,
         font_size=12,
         padding_x=8,
@@ -409,7 +409,7 @@ def main():
     )
     btn_stop = Button(
         text="停止呼吸",
-        type="danger",
+        type="error",
         height=24,
         font_size=12,
         padding_x=8,

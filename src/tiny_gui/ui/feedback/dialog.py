@@ -341,7 +341,7 @@ class Dialog(_OverlayComponentBase):
         elif self._type == DialogType.WARNING:
             btn_type = ComponentType.WARNING
         elif self._type == DialogType.ERROR:
-            btn_type = ComponentType.DANGER
+            btn_type = ComponentType.ERROR
 
         footer_children.append(
             Button(

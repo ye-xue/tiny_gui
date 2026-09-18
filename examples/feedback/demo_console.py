@@ -65,7 +65,7 @@ def create_demo_window():
         console.write(text="[WARNING] 磁盘空间不足，请及时清理", type=ComponentType.WARNING)
 
     def write_error_log():
-        console.write(text="[ERROR] 连接失败：ConnectionRefusedError: [Errno 61]", type=ComponentType.DANGER, bold=True)
+        console.write(text="[ERROR] 连接失败：ConnectionRefusedError: [Errno 61]", type=ComponentType.ERROR, bold=True)
 
     def write_info_log():
         console.write(text="[INFO] 服务已启动，监听端口 8080", type=ComponentType.INFO)
@@ -105,7 +105,7 @@ def create_demo_window():
                     SizedBox(width=8),
                     Button(text="停止自动写入", type="warning", on_click=lambda: stop_auto_write()),
                     SizedBox(width=20),
-                    Button(text="清空", type="danger", on_click=lambda: clear_console()),
+                    Button(text="清空", type="error", on_click=lambda: clear_console()),
                     SizedBox(width=8),
                     Button(text="滚到底部", type="info", on_click=lambda: scroll_to_end()),
                 ]
@@ -121,7 +121,7 @@ def create_demo_window():
                     SizedBox(width=6),
                     Button(text="WARNING", type="warning", on_click=lambda: write_warning_log()),
                     SizedBox(width=6),
-                    Button(text="ERROR", type="danger", on_click=lambda: write_error_log()),
+                    Button(text="ERROR", type="error", on_click=lambda: write_error_log()),
                     SizedBox(width=6),
                     Button(text="INFO", type="info", on_click=lambda: write_info_log()),
                     SizedBox(width=6),

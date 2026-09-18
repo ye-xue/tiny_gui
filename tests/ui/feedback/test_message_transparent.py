@@ -40,7 +40,7 @@ def test_message_transparent_container():
                             SizedBox(width=15),
                             Button(text="警告消息", on_click=lambda: message.warning("操作警告！"), type="warning"),
                             SizedBox(width=15),
-                            Button(text="错误消息", on_click=lambda: message.error("操作失败！"), type="danger"),
+                            Button(text="错误消息", on_click=lambda: message.error("操作失败！"), type="error"),
                             SizedBox(width=15),
                             Button(text="信息消息", on_click=lambda: message.info("操作信息！"), type="primary"),
                         ]

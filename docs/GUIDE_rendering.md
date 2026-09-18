@@ -355,7 +355,7 @@ def render(self, context: IGraphicsContext):
         ComponentType.PRIMARY: t.primary,
         ComponentType.SUCCESS: t.success,
         ComponentType.WARNING: t.warning,
-        ComponentType.DANGER: t.error,
+        ComponentType.ERROR: t.error,
         ComponentType.INFO: t.info,
     }
     color_obj = color_map.get(self.type, t.text_secondary)

@@ -4,7 +4,7 @@
 覆盖 Ant Design 化改造的关键修复：
 1. Window 注册 theme_manager 监听，set_theme 后强制重绘（主题切换响应）
 2. VirtualTable 单元格渲染不再崩溃（border_secondaryer 拼写修复）
-3. Dialog ERROR 图标颜色 = error（danger 映射修复）
+3. Dialog ERROR 图标颜色 = error（类型 token 映射修复）
 4. 组件默认色随主题切换动态解析（effective_xxx）
 """
 
@@ -101,7 +101,7 @@ class TestEffectiveColorDynamic:
 
 
 class TestDialogErrorIcon:
-    """回归：ERROR 对话框图标颜色 = error（原 danger 映射 getattr 静默回退）"""
+    """回归：ERROR 对话框图标颜色 = error（原 getattr 映射静默回退）"""
 
     def test_error_type_maps_to_error_token(self):
         dlg = Dialog(title="t", content="c", type=DialogType.ERROR)

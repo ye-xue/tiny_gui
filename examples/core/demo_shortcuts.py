@@ -66,10 +66,10 @@ def create_demo_window():
         _log("[Ctrl+Y] 重做操作", ComponentType.WARNING)
 
     def on_escape():
-        _log("[Escape] 取消/关闭", ComponentType.DANGER)
+        _log("[Escape] 取消/关闭", ComponentType.ERROR)
 
     def on_delete():
-        _log("[Delete] 删除选中", ComponentType.DANGER)
+        _log("[Delete] 删除选中", ComponentType.ERROR)
 
     def on_copy():
         _log("[Ctrl+C] 复制", ComponentType.SUCCESS)

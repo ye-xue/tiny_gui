@@ -61,7 +61,7 @@ class ConsoleLine:
             ComponentType.PRIMARY: theme_manager.current_theme.primary,
             ComponentType.SUCCESS: theme_manager.current_theme.success,
             ComponentType.WARNING: theme_manager.current_theme.warning,
-            ComponentType.DANGER: theme_manager.current_theme.error,
+            ComponentType.ERROR: theme_manager.current_theme.error,
             ComponentType.INFO: theme_manager.current_theme.info,
         }
         return color_map.get(t, theme_manager.current_theme.text)
@@ -323,9 +323,9 @@ class Console(Component):
         """快捷写入 WARNING 类型文字"""
         self.write(text=text, type=ComponentType.WARNING, bold=bold, font_size=font_size)
 
-    def danger(self, text: str = "", bold: bool = False, font_size: Optional[int] = None):
-        """快捷写入 DANGER 类型文字"""
-        self.write(text=text, type=ComponentType.DANGER, bold=bold, font_size=font_size)
+    def error(self, text: str = "", bold: bool = False, font_size: Optional[int] = None):
+        """快捷写入 ERROR 类型文字"""
+        self.write(text=text, type=ComponentType.ERROR, bold=bold, font_size=font_size)
 
     def info(self, text: str = "", bold: bool = False, font_size: Optional[int] = None):
         """快捷写入 INFO 类型文字"""

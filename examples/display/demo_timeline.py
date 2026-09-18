@@ -38,7 +38,7 @@ def create_demo_window():
                     TimelineItem("订单已创建", "您的订单已成功提交", "2024-03-01 10:00", type=ComponentType.PRIMARY),
                     TimelineItem("订单已确认", "商家已确认订单", "2024-03-01 11:30", type=ComponentType.SUCCESS),
                     TimelineItem("配送中", "订单正在配送途中", "2024-03-01 14:00", type=ComponentType.WARNING),
-                    TimelineItem("已签收", "订单已被签收", "2024-03-01 16:30", type=ComponentType.DANGER),
+                    TimelineItem("已签收", "订单已被签收", "2024-03-01 16:30", type=ComponentType.ERROR),
                 ],
             ),
             SizedBox(height=30),
@@ -63,7 +63,7 @@ def create_demo_window():
                 items=[
                     TimelineItem("注册账号", "成功注册新用户", type=ComponentType.SUCCESS),
                     TimelineItem("实名认证", "等待用户提交资料", type=ComponentType.WARNING),
-                    TimelineItem("审核不通过", "资料不符合要求", type=ComponentType.DANGER),
+                    TimelineItem("审核不通过", "资料不符合要求", type=ComponentType.ERROR),
                     TimelineItem("重新提交", "已重新提交审核", type=ComponentType.INFO),
                     TimelineItem("认证通过", "实名认证已完成", type=ComponentType.SUCCESS),
                 ],

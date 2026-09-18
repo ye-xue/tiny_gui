@@ -27,7 +27,7 @@ class TimelineItem:
             title: 标题
             content: 内容描述
             timestamp: 时间戳文本
-            type: 节点颜色类型，可选值为 ComponentType 枚举或字符串（primary/success/warning/danger/info/default）
+            type: 节点颜色类型，可选值为 ComponentType 枚举或字符串（primary/success/warning/error/info/default）
         """
         self.title = title
         self.content = content
@@ -56,7 +56,7 @@ class Timeline(Component):
         Timeline(items=[
             TimelineItem("创建项目", "初始化项目结构", "2024-01-01"),
             TimelineItem("开发功能", "完成核心模块", "2024-01-15", type=ComponentType.SUCCESS),
-            TimelineItem("发布上线", "v1.0 正式发布", "2024-02-01", type=ComponentType.DANGER),
+            TimelineItem("发布上线", "v1.0 正式发布", "2024-02-01", type=ComponentType.ERROR),
         ])
     """
 
@@ -66,7 +66,7 @@ class Timeline(Component):
             ComponentType.PRIMARY: theme_manager.current_theme.primary,
             ComponentType.SUCCESS: theme_manager.current_theme.success,
             ComponentType.WARNING: theme_manager.current_theme.warning,
-            ComponentType.DANGER: theme_manager.current_theme.error,
+            ComponentType.ERROR: theme_manager.current_theme.error,
             ComponentType.INFO: theme_manager.current_theme.info,
             ComponentType.DEFAULT: theme_manager.current_theme.primary,
         }

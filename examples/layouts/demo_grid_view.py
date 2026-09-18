@@ -414,7 +414,7 @@ def create_demo_window():
                             border_radius=4,
                             border_color=Color.from_hex("#FDE2E2"),
                             border_width=1,
-                            child=Text(text="h=50", font_size=11, type="danger"),
+                            child=Text(text="h=50", font_size=11, type="error"),
                         ),
                         Container(
                             height=35,

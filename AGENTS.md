@@ -1444,7 +1444,7 @@ def effective_color(self) -> str:
         ComponentType.PRIMARY: theme_manager.current_theme.primary,
         ComponentType.SUCCESS: theme_manager.current_theme.success,
         ComponentType.WARNING: theme_manager.current_theme.warning,
-        ComponentType.DANGER: theme_manager.current_theme.error,
+        ComponentType.ERROR: theme_manager.current_theme.error,
         ComponentType.INFO: theme_manager.current_theme.info,
     }
     return color_map.get(self._type, theme_manager.current_theme.text_secondary)
@@ -1822,7 +1822,7 @@ from tiny_gui.ui import ComponentType, ComponentSize
 
 | 类别 | 枚举 | 取值 | 适用组件 |
 |:---|:---|:---|:---|
-| 组件类型 | `ComponentType` | `DEFAULT`, `PRIMARY`, `SUCCESS`, `WARNING`, `DANGER`, `INFO` | Button, Text 等 |
+| 组件类型 | `ComponentType` | `DEFAULT`, `PRIMARY`, `SUCCESS`, `WARNING`, `ERROR`, `INFO` | Button, Text 等 |
 | 组件尺寸 | `ComponentSize` | `SMALL`, `DEFAULT`, `LARGE` | Button, Input, Text 等 |
 | 分割线方向 | `DividerDirection` | `HORIZONTAL`, `VERTICAL` | Divider |
 | 消息类型 | `MessageType` | `SUCCESS`, `WARNING`, `ERROR`, `INFO` | Message |
@@ -1891,7 +1891,7 @@ if type == 'primary':  # 容易拼写错误
 2. **IDE 自动补全**：输入 `ComponentType.` 后自动提示所有可用选项
 3. **防止拼写错误**：不需要记忆字符串，减少人为错误
 4. **重构友好**：修改枚举名称会同步更新所有引用
-5. **代码可读性**：`ComponentType.DANGER` 比 `'danger'` 更有语义
+5. **代码可读性**：`ComponentType.ERROR` 比 `'error'` 更有语义
 6. **内部存储一致**：组件内部也存储 Enum，方便比较和判断
 
 ### _SIZE_CONFIG 映射规范

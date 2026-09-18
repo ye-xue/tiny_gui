@@ -471,7 +471,7 @@ class NotFoundPage(Column):
 
         super().__init__(
             children=[
-                Text(text="❌ 404 - 页面未找到", font_size=28, bold=True, type="danger"),
+                Text(text="❌ 404 - 页面未找到", font_size=28, bold=True, type="error"),
                 SizedBox(height=20),
                 Text(text=f"请求的路径: {path}", font_size=16),
                 SizedBox(height=30),

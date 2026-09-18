@@ -31,7 +31,7 @@ class Alert(Component):
             └── Close 按钮 (closable 时)
 
     特性：
-    - 支持四种类型（success/warning/danger/default）
+    - 支持四种类型（success/warning/error/default）
     - 支持标题和描述
     - 支持关闭按钮
     - 支持居中显示
@@ -67,7 +67,7 @@ class Alert(Component):
                 "title": theme.warning,
                 "icon": ExclamationCircle,
             },
-            ComponentType.DANGER: {
+            ComponentType.ERROR: {
                 "bg": theme.error_light9,
                 "border": theme.error_light8,
                 "title": theme.error,
@@ -190,7 +190,7 @@ class Alert(Component):
         Args:
             title: 标题文字
             message: 描述信息
-            type: 类型，可选值 DEFAULT/SUCCESS/WARNING/DANGER/INFO
+            type: 类型，可选值 DEFAULT/SUCCESS/WARNING/ERROR/INFO
             closable: 是否显示关闭按钮
             show_icon: 是否显示图标
             center: 是否居中显示

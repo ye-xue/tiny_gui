@@ -30,7 +30,7 @@ def create_demo_window():
                     SizedBox(width=10),
                     Tag(text="Warning", type=ComponentType.WARNING),
                     SizedBox(width=10),
-                    Tag(text="Danger", type=ComponentType.DANGER),
+                    Tag(text="Error", type=ComponentType.ERROR),
                     SizedBox(width=10),
                     Tag(text="Info", type=ComponentType.INFO),
                 ]
@@ -69,7 +69,7 @@ def create_demo_window():
                     SizedBox(width=10),
                     Tag(text="可关闭", type=ComponentType.WARNING, closable=True),
                     SizedBox(width=10),
-                    Tag(text="可关闭", type=ComponentType.DANGER, closable=True),
+                    Tag(text="可关闭", type=ComponentType.ERROR, closable=True),
                 ]
             ),
             SizedBox(height=30),
@@ -103,7 +103,7 @@ def create_demo_window():
                             SizedBox(width=6),
                             Tag(text="待审核", type=ComponentType.WARNING),
                             SizedBox(width=6),
-                            Tag(text="已拒绝", type=ComponentType.DANGER),
+                            Tag(text="已拒绝", type=ComponentType.ERROR),
                         ]
                     ),
                 ],

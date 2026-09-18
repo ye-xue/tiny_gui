@@ -26,7 +26,7 @@ def create_demo_window():
                     SizedBox(height=10),
                     Alert(title="警告提示", message="请注意此项操作的风险", type=ComponentType.WARNING),
                     SizedBox(height=10),
-                    Alert(title="错误提示", message="操作执行失败，请重试", type=ComponentType.DANGER),
+                    Alert(title="错误提示", message="操作执行失败，请重试", type=ComponentType.ERROR),
                     SizedBox(height=10),
                     Alert(title="信息提示", message="这是一条信息说明", type=ComponentType.INFO),
                 ],
@@ -48,7 +48,7 @@ def create_demo_window():
                     ),
                     SizedBox(height=10),
                     Alert(
-                        title="可关闭的错误提示", message="点击右侧 × 关闭", type=ComponentType.DANGER, closable=True
+                        title="可关闭的错误提示", message="点击右侧 × 关闭", type=ComponentType.ERROR, closable=True
                     ),
                 ],
                 spacing=5,
@@ -64,7 +64,7 @@ def create_demo_window():
                     SizedBox(height=10),
                     Alert(title="仅标题 - 警告", type=ComponentType.WARNING),
                     SizedBox(height=10),
-                    Alert(title="仅标题 - 危险", type=ComponentType.DANGER),
+                    Alert(title="仅标题 - 危险", type=ComponentType.ERROR),
                     SizedBox(height=10),
                     Alert(title="仅标题 - 信息", type=ComponentType.INFO),
                 ],

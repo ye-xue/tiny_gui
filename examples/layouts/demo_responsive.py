@@ -304,7 +304,7 @@ def create_demo_window():
                         border_radius=4,
                         border_color=Color.from_hex("#FDE2E2"),
                         border_width=1,
-                        child=Text(text="拖拽窗口 → 自动更新", font_size=13, type="danger"),
+                        child=Text(text="拖拽窗口 → 自动更新", font_size=13, type="error"),
                     ),
                 ],
             ),

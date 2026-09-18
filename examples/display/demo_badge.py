@@ -38,7 +38,7 @@ def create_demo_window():
                 children=[
                     Badge(value=100, max=99, child=Button(text="邮件", type="primary", plain=True)),
                     SizedBox(width=30),
-                    Badge(value=200, max=99, child=Button(text="待办", type="danger", plain=True)),
+                    Badge(value=200, max=99, child=Button(text="待办", type="error", plain=True)),
                 ]
             ),
             SizedBox(height=30),

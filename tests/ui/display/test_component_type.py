@@ -7,13 +7,13 @@ def test_component_type_values():
     assert ComponentType.PRIMARY.value == "primary"
     assert ComponentType.SUCCESS.value == "success"
     assert ComponentType.WARNING.value == "warning"
-    assert ComponentType.DANGER.value == "danger"
+    assert ComponentType.ERROR.value == "error"
     assert ComponentType.INFO.value == "info"
 
 
 def test_component_type_comparison():
-    assert ComponentType.DANGER == ComponentType.DANGER
-    assert ComponentType.DANGER != ComponentType.SUCCESS
+    assert ComponentType.ERROR == ComponentType.ERROR
+    assert ComponentType.ERROR != ComponentType.SUCCESS
     assert ComponentType.PRIMARY != ComponentType.DEFAULT
 
 
@@ -26,5 +26,5 @@ def test_component_type_iteration():
 
 def test_component_type_name():
     assert ComponentType.PRIMARY.name == "PRIMARY"
-    assert ComponentType.DANGER.name == "DANGER"
+    assert ComponentType.ERROR.name == "ERROR"
     assert ComponentType.DEFAULT.name == "DEFAULT"

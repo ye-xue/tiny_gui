@@ -82,7 +82,7 @@ def test_console_write_multiple():
 
 def test_console_write_with_type():
     c = Console()
-    c.write("error", type="danger")
+    c.write("error", type="error")
     assert len(c.lines) == 1
 
 

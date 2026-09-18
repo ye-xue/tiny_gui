@@ -322,7 +322,7 @@ class Message(_OverlayComponentBase):
         type_mapping = {
             MessageType.SUCCESS: "success",
             MessageType.WARNING: "warning",
-            MessageType.ERROR: "danger",
+            MessageType.ERROR: "error",
             MessageType.INFO: "info",
         }
 
@@ -334,7 +334,7 @@ class Message(_OverlayComponentBase):
         type_colors = {
             "success": theme_manager.current_theme.success,
             "warning": theme_manager.current_theme.warning,
-            "danger": theme_manager.current_theme.error,
+            "error": theme_manager.current_theme.error,
             "info": theme_manager.current_theme.info,
         }
         icon = icon_fn(size=icon_size, color=type_colors.get(text_type, theme_manager.current_theme.info))

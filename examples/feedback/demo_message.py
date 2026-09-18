@@ -49,7 +49,7 @@ def create_demo_window():
                     ),
                     SizedBox(width=10),
                     Button(
-                        text="错误消息", type="danger", on_click=lambda: msg.show("操作失败！", type=MessageType.ERROR)
+                        text="错误消息", type="error", on_click=lambda: msg.show("操作失败！", type=MessageType.ERROR)
                     ),
                     SizedBox(width=10),
                     Button(
@@ -68,7 +68,7 @@ def create_demo_window():
                     SizedBox(width=10),
                     Button(text="warning()", type="warning", on_click=lambda: msg.warning("警告快捷方法！")),
                     SizedBox(width=10),
-                    Button(text="error()", type="danger", on_click=lambda: msg.error("错误快捷方法！")),
+                    Button(text="error()", type="error", on_click=lambda: msg.error("错误快捷方法！")),
                     SizedBox(width=10),
                     Button(text="info()", type="info", on_click=lambda: msg.info("信息快捷方法！")),
                 ]
@@ -137,7 +137,7 @@ def create_demo_window():
                     SizedBox(width=10),
                     Button(
                         text="8秒 + 关闭",
-                        type="danger",
+                        type="error",
                         on_click=lambda: msg.error("8秒后消失，也可手动关闭", duration=8000, closable=True),
                     ),
                 ]

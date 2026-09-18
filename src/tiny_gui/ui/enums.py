@@ -24,7 +24,7 @@ class ComponentType(Enum):
     PRIMARY = "primary"
     SUCCESS = "success"
     WARNING = "warning"
-    DANGER = "danger"
+    ERROR = "error"
     INFO = "info"
 
 

@@ -532,7 +532,7 @@ class NotFoundPage(Column):
     def __init__(self, **kwargs):
         super().__init__(
             children=[
-                Text(text="404 - 页面未找到", font_size=24, type="danger"),
+                Text(text="404 - 页面未找到", font_size=24, type="error"),
                 Button(text="返回首页", on_click=lambda: router.push('/home'))
             ],
             spacing=20,

@@ -159,7 +159,7 @@ def create_demo_window():
                         SizedBox(width=5),
                         Button(
                             text="删除",
-                            type="danger",
+                            type="error",
                             on_click=lambda: remove_todo(item),
                         ),
                     ]

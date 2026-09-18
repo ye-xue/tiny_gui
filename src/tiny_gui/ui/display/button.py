@@ -23,7 +23,7 @@ class Button(Component):
         ComponentType.PRIMARY: "primary",
         ComponentType.SUCCESS: "success",
         ComponentType.WARNING: "warning",
-        ComponentType.DANGER: "error",
+        ComponentType.ERROR: "error",
         ComponentType.INFO: "info",
     }
 
@@ -161,7 +161,7 @@ class Button(Component):
             ComponentType.PRIMARY: theme_manager.current_theme.primary,
             ComponentType.SUCCESS: theme_manager.current_theme.success,
             ComponentType.WARNING: theme_manager.current_theme.warning,
-            ComponentType.DANGER: theme_manager.current_theme.error,
+            ComponentType.ERROR: theme_manager.current_theme.error,
             ComponentType.INFO: theme_manager.current_theme.info,
         }
         return color_map.get(self._type, theme_manager.current_theme.primary)
@@ -240,7 +240,7 @@ class Button(Component):
         """
         Args:
             text: 按钮文本
-            type: 按钮类型，可选值为 ComponentType 枚举或字符串（default/primary/success/warning/danger/info）
+            type: 按钮类型，可选值为 ComponentType 枚举或字符串（default/primary/success/warning/error/info）
             size: 组件尺寸（ComponentSize.SMALL/DEFAULT/LARGE 或字符串 small/default/large），
                 决定高度/字号/水平内边距的默认值（来自主题三档 token）
             enabled: 是否启用

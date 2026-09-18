@@ -207,7 +207,7 @@ def create_demo_window():
             SizedBox(height=5),
             Text(text="需要保留组件状态 → Visible", type="warning", font_size=14),
             SizedBox(height=5),
-            Text(text="需要完全销毁资源 → Show", type="danger", font_size=14),
+            Text(text="需要完全销毁资源 → Show", type="error", font_size=14),
         ],
         spacing=10,
     )

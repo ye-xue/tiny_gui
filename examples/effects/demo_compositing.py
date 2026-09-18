@@ -156,7 +156,7 @@ def create_demo_window():
                             SizedBox(height=4),
                             Text(text="第 5 行 - 可能被裁剪", type="warning", font_size=14),
                             SizedBox(height=4),
-                            Text(text="第 6 行 - 通常被裁剪", type="danger", font_size=14),
+                            Text(text="第 6 行 - 通常被裁剪", type="error", font_size=14),
                         ],
                     ),
                 ),

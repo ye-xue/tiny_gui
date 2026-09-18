@@ -102,7 +102,7 @@ def create_demo_window():
                         title="操作确认",
                         content="确定要执行此操作吗？",
                         position=PopoverPosition.TOP,
-                        child=Button(text="删除", type="danger", only_text=True),
+                        child=Button(text="删除", type="error", only_text=True),
                     ),
                 ]
             ),

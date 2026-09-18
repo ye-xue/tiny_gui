@@ -58,7 +58,7 @@ from tiny_gui.ui.enums import ComponentType, MenuMode, ScrollbarMode
 _SUCCESS_COLOR = Color.from_hex("#67C23A")
 _PRIMARY_COLOR = Color.from_hex("#409EFF")
 _WARNING_COLOR = Color.from_hex("#E6A23C")
-_DANGER_COLOR = "#F56C6C"
+_ERROR_COLOR = "#F56C6C"
 _INFO_COLOR = "#909399"
 
 
@@ -176,7 +176,7 @@ class HomePage(Column):
                                                 SizedBox(width=10),
                                                 Button(
                                                     text="📝 表单组件",
-                                                    type="danger",
+                                                    type="error",
                                                     on_click=lambda: self._nav("/form"),
                                                 ),
                                                 SizedBox(width=10),
@@ -363,7 +363,7 @@ class DashboardPage(Column):
                                                 SizedBox(width=8),
                                                 Tag(text="Win32", type="warning"),
                                                 SizedBox(width=8),
-                                                Tag(text="无依赖", type="danger"),
+                                                Tag(text="无依赖", type="error"),
                                                 SizedBox(width=8),
                                                 Tag(text="Flutter 风格", type="info"),
                                             ],
@@ -452,7 +452,7 @@ class UsersPage(Column):
                                 SizedBox(width=8),
                                 Button(
                                     text="🗑 删除最后一个",
-                                    type="danger",
+                                    type="error",
                                     on_click=self._remove_last,
                                 ),
                                 SizedBox(width=8),
@@ -542,7 +542,7 @@ class UsersPage(Column):
         if self.console:
             self.console.write(
                 text=f"[{_timestamp()}] 🗑 删除用户: {removed['name']} (ID: {removed['id']})",
-                type=ComponentType.DANGER,
+                type=ComponentType.ERROR,
                 bold=True,
             )
 
@@ -1393,7 +1393,7 @@ class AboutPage(Column):
                                                 SizedBox(width=8),
                                                 Tag(text="Windows 原生", type="warning"),
                                                 SizedBox(width=8),
-                                                Tag(text="响应式数据", type="danger"),
+                                                Tag(text="响应式数据", type="error"),
                                             ],
                                         ),
                                         SizedBox(height=8),
