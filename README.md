@@ -142,7 +142,7 @@ window.run()
 
 | 入口 | 内容 | 示例 |
 |------|------|------|
-| `from tiny_gui import ...` | 精选 API：`create_signal` / `create_computed` / `create_effect`、`run_in_background` / `BackgroundTask` / `TaskPriority`、`Router`，以及常用组件（`Window` / `Component` / `Column` / `Row` / `Container` / `Stack` / `Center` / `Padding` / `SizedBox` / `Expanded` / `ListView` / `Text` / `Button` / `Input` / `Checkbox` / `Dialog` / `Message` / `Show` / `ForEach` / `RouterView`） | `from tiny_gui import create_signal` |
+| `from tiny_gui import ...` | 精选 API：`create_signal` / `create_computed` / `create_effect`、`run_in_background` / `BackgroundTask` / `TaskPriority`、`Router`、`theme_manager` / `Theme` / `SeedTokens`，以及常用组件（`Window` / `Component` / `Column` / `Row` / `Container` / `Stack` / `Center` / `Padding` / `SizedBox` / `Expanded` / `ListView` / `Text` / `Button` / `Input` / `Checkbox` / `Dialog` / `Message` / `Show` / `ForEach` / `RouterView`） | `from tiny_gui import create_signal, theme_manager` |
 | `from tiny_gui.ui import ...` | **完整组件库与枚举**（Tag、Badge、Slider、Select、Tabs、VirtualTable、Tree 等全部组件） | `from tiny_gui.ui import Select, ComponentSize` |
 | `from tiny_gui.core import ...` | 核心功能（事件、动画、Overlay、定时器、焦点管理等） | `from tiny_gui.core import Router, OverlayStack` |
 | `from tiny_gui.theme import ...` | 主题令牌与主题管理 | `from tiny_gui.theme import Theme, SeedTokens, theme_manager` |
@@ -830,7 +830,7 @@ BoxConstraints.expand()          # 无限扩展
 ### 主题 API
 
 ```python
-from tiny_gui.theme import theme_manager
+from tiny_gui import theme_manager, Theme, SeedTokens
 
 # 读取当前主题 token（Color / int / float）
 theme = theme_manager.current_theme

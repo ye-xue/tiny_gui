@@ -35,6 +35,7 @@ from .core import (
     on,
     run_in_background,
 )
+from .theme import SeedTokens, Theme, theme_manager
 from .ui import (
     Button,
     Center,
@@ -70,6 +71,10 @@ __all__ = [
     "TaskPriority",
     # 路由系统
     "Router",
+    # 主题系统
+    "theme_manager",
+    "Theme",
+    "SeedTokens",
     # 核心组件
     "Window",
     "Component",
