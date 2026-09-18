@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **新增 `TimePicker` / `DateTimePicker` 时间与日期时间选择器**：
+  - `TimePicker`：可滚动时间列（时/分/秒/AM-PM），`format` 决定显示格式与面板列（`HH:mm:ss` / `HH:mm` / `hh:mm A`，兼容 strftime 原生格式），`hour_step` / `minute_step` / `second_step` 自定义候选步长；点击选项即时提交并触发 `on_change`，面板外点击 / Esc / 失焦关闭
+  - `DateTimePicker`：日历 + 时间列组合面板，选日期 / 选时间均即时提交；`format` 同时控制显示与时间列组成
+  - 共享内部组件：`_BasePicker`（触发器 / 浮层面板 / size 档位 / 统一的 format-value 解析管线）、`_TimePanel`（时间列）、`_CalendarPanel`（月历）
+  - 主题新增 `time_column_width(_small/_large)` 三档 token
+- **`DatePicker` 重构为复用 `CalendarPanel` + `_BasePicker`（行为不变）**：删除手绘面板与三份重复的面板几何 / 命中坐标计算（477 → 129 行）；新增 `format`（默认 `YYYY-MM-DD`）、`size` 三档、`height` / `font_size` 覆盖；保留 `effective_input_h` 与"选中即关闭、浏览年月跨开关保持"行为
+- **选择器值管线收敛（纯内部）**：`DatePicker` / `TimePicker` / `DateTimePicker` 的 `placeholder` / `format` / `value` 统一下沉到 `_BasePicker`（子类只实现值类型钩子），消除三处近似重复，公共 API 与行为不变
+- **测试与示例**：新增三个选择器共 80+ 用例（含面板绘制回归、点击提交、外点 / Esc 关闭、滚轮滚动重布局、响应式 value 绑定、format 热切换）；新增 `examples/form/demo_timepicker.py` / `demo_datetimepicker.py`；README 组件表与 `demo_complete.py` 同步；全量 4348 通过
+
 - **BREAKING：`ComponentType.DANGER` 统一为 `ComponentType.ERROR`**：枚举值 `"danger"` → `"error"`，与主题 token（`error_*`）、`MessageType.ERROR`、`DialogType.ERROR` 统一词表；`Console.danger()` 同步改名 `Console.error()`；不保留 `"danger"` 字符串兼容（传入旧值抛 `ValueError`）；同步更新 src / tests / examples / docs
 
 - **`Color` 支持单参数文本初始化 + 顶层导出**：`Color("#409EFF")` / `Color("rgb(64,158,255)")` / `Color("rgba(64,158,255,0.5)")` / `Color("#RGB"|"#RRGGBB"|"#RRGGBBAA")` 直接构造（等价 `Color.from_hex`），同时兼容 3/4 元组/列表与 `Color` 实例复制；数值形式 `Color(r, g, b[, a])` 保持不变，单个 int（有歧义）抛 `ValueError`；`Color` 加入 `tiny_gui` 顶层导出（`from tiny_gui import Color`）；新增 17 个测试

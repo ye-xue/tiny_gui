@@ -370,6 +370,9 @@ class Theme:
         self.option_height = 32
         self.option_height_small = 24
         self.option_height_large = 40
+        self.time_column_width = 56
+        self.time_column_width_small = 48
+        self.time_column_width_large = 64
         self.tabs_tab_height = 40
         self.tabs_tab_height_small = 32
         self.tabs_tab_height_large = 48

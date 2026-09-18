@@ -102,7 +102,7 @@ python examples/demo_complete.py
 |------|------|----------|
 | `examples/core/` | 响应式、生命周期、路由、动画、定时器、后台任务、快捷键 | `demo_reactive.py`, `demo_router.py`, `demo_lifecycle.py` |
 | `examples/display/` | Button、Text、Tag、Badge、Avatar、Card、VirtualTable、Tree、Carousel、Svg 等 | `demo_button.py`, `demo_text.py`, `demo_svg.py` |
-| `examples/form/` | Input、Checkbox、Radio、Select、Slider、Switch、DatePicker、Rate、Transfer | `demo_input.py`, `demo_select.py` |
+| `examples/form/` | Input、Checkbox、Radio、Select、Slider、Switch、DatePicker、DateTimePicker、TimePicker、Rate、Transfer | `demo_input.py`, `demo_select.py` |
 | `examples/layouts/` | Column、Row、Stack、Container、Padding、SizedBox、GridView、ListView、Wrap 等 | `demo_column.py`, `demo_stack.py` |
 | `examples/feedback/` | Dialog、Message、Notification、Tooltip、Popover、Drawer、Modal、Loading、Alert | `demo_dialog.py`, `demo_message.py` |
 | `examples/navigation/` | Menu、Tabs、Breadcrumb、Steps、Pagination | `demo_menu.py`, `demo_tabs.py` |
@@ -192,6 +192,8 @@ window.run()
 | Select | 下拉选择 | `Select(options=["苹果", "香蕉"], on_change=func)` |
 | Rate | 评分 | `Rate(value=3, max_count=5)` |
 | DatePicker | 日期选择 | `DatePicker(value="2024-06-15", on_change=func)` |
+| TimePicker | 时间选择 | `TimePicker(value="13:45:30", format="HH:mm:ss", on_change=func)` |
+| DateTimePicker | 日期时间选择 | `DateTimePicker(value="2024-06-15 13:45:30", on_change=func)` |
 | Transfer | 穿梭框 | `Transfer(data=[TransferItem(key="1", label="项")])` |
 
 ### 布局组件 (layouts/)
