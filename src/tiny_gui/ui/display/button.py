@@ -38,6 +38,7 @@ class Button(Component):
     _only_text: bool
     _round: bool
     _plain: bool
+    _text_size: Optional[Tuple[int, int]]
 
     @property
     def _SIZE_CONFIG(self) -> Dict[ComponentSize, Dict[str, int]]:
@@ -77,6 +78,7 @@ class Button(Component):
         if self._text == value:
             return
         self._text = value
+        self._text_size = None
         self.request_layout()  # 文本变化需要重新布局（已包含重绘）
 
     @property
@@ -101,6 +103,7 @@ class Button(Component):
         if self._size == converted:
             return
         self._size = converted
+        self._text_size = None
         self.request_layout()
 
     @property
@@ -123,6 +126,7 @@ class Button(Component):
         if self._font_size == value:
             return
         self._font_size = value
+        self._text_size = None
         self.request_layout()
 
     @property
@@ -259,6 +263,7 @@ class Button(Component):
         # 纯内部状态（无 property）
         self._pressed = False
         self._hovered = False
+        self._text_size = None  # 布局阶段缓存的文本尺寸（render 只读）
         # 以下 setter 均有相等性守卫，需前置初始化（守卫会先读字段）
         self._border_radius = None
         self._text = ""
@@ -339,13 +344,15 @@ class Button(Component):
 
     def get_preferred_size(self) -> Tuple[int, int]:
         text_width = self._measure_text_width()
+        return self._preferred_from_text_width(text_width)
+
+    def _preferred_from_text_width(self, text_width: int) -> Tuple[int, int]:
+        """由文本宽度推导按钮首选尺寸（get_preferred_size 与 layout 共用）"""
         font_size = self.effective_font_size
         padding_x = self.effective_padding_x
 
         if self.only_text:
-            button_width = text_width
-            button_height = font_size + 4
-            return (button_width, button_height)
+            return (text_width, font_size + 4)
 
         button_width = text_width + padding_x * 2
 
@@ -353,27 +360,29 @@ class Button(Component):
         min_width = int(self.effective_height * 1.5)
         button_width = max(button_width, min_width)
 
-        button_height = self.effective_height
+        return (button_width, self.effective_height)
 
-        return (button_width, button_height)
-
-    def _measure_text_width(self) -> int:
-        """使用平台渲染器直接测量文本宽度，失败时回退到估算"""
+    def _measure_text_size(self) -> Tuple[int, int]:
+        """测量文本 (宽, 高)：有渲染上下文时精确测量，否则估算（不抛异常）"""
         text_str = str(self.text)
-        if not text_str:
-            return 0
-
         font_size = self.effective_font_size
+        if not text_str:
+            return (0, font_size)
+
         with self.measure_context() as mctx:
             if mctx:
                 try:
                     font = Font(size=font_size, weight=400)
-                    measured_width, _ = mctx.measure_text(text_str, font)
-                    return int(measured_width)
+                    measured_width, measured_height = mctx.measure_text(text_str, font)
+                    return (int(measured_width), int(measured_height))
                 except Exception:
                     logger.warning("Button 文本测量失败，回退到估算", exc_info=True)
 
-        return int(estimate_text_width(text_str, font_size))
+        return (int(estimate_text_width(text_str, font_size)), font_size)
+
+    def _measure_text_width(self) -> int:
+        """使用平台渲染器直接测量文本宽度，失败时回退到估算"""
+        return self._measure_text_size()[0]
 
     def layout(self, constraints) -> Tuple[int, int]:
         """
@@ -385,8 +394,11 @@ class Button(Component):
         Returns:
             (width, height) - 按钮的实际尺寸
         """
+        # 布局阶段测量文本并缓存（render 只读缓存，不再逐帧平台测量）
+        self._text_size = self._measure_text_size()
+
         # 获取首选大小（基于内容和最小宽度）
-        pref_width, pref_height = self.get_preferred_size()
+        pref_width, pref_height = self._preferred_from_text_width(self._text_size[0])
 
         # ✅ 关键修复：按钮宽度取首选宽度和约束最小宽度的最大值
         # 但不超过约束最大宽度
@@ -520,16 +532,15 @@ class Button(Component):
                     radius=self.effective_border_radius,  # ✅ §17: 使用 effective 统一出口
                 )
 
-        # 绘制文本
+        # 绘制文本（尺寸来自布局缓存；未经过布局时用估算，render 不做平台测量）
         text_str = str(self.text)
         font_size = self.effective_font_size
         font = Font(size=font_size, weight=400)
 
-        text_width, text_height = (
-            context.measure_text(text_str, font)
-            if hasattr(context, "measure_text")
-            else (font_size * len(text_str), font_size)
-        )
+        if self._text_size is not None:
+            text_width, text_height = self._text_size
+        else:
+            text_width, text_height = int(estimate_text_width(text_str, font_size)), font_size
 
         # ✅ 绘制文本（居中，局部坐标）
         text_x = (self.width - text_width) // 2

@@ -7,7 +7,7 @@
   - [§1 分层架构与职责分离](#1-分层架构与职责分离)  - [§2 逻辑像素与 DPI 缩放](#2-逻辑像素与-dpi-缩放)
   - [§3 组件自治与生命周期](#3-组件自治与生命周期)
   - [§4 响应式数据驱动](#4-响应式数据驱动)
-  - [§5 Flutter 风格两阶段约束驱动布局](#5-flutter-风格两阶段约束驱动布局)
+  - [§5 Flutter 风格单次约束驱动布局](#5-flutter-风格单次约束驱动布局)
   - [§6 主题与设计令牌](#6-主题与设计令牌)
   - [§7 平台无关性目标](#7-平台无关性目标)
   - [§8 帧调度与动画系统](#8-帧调度与动画系统)
@@ -73,6 +73,7 @@
 
 - **自包含渲染**：组件的 `render` 方法应独立完成绘制，不依赖外部上下文的状态。
 - **生命周期钩子**：提供 `before_mount`, `on_mount`, `on_unmount` 等标准钩子，用于资源初始化与清理。
+- **绑定可重建（P2-1 定调）**：`unmount()` 只清理订阅、保留属性绑定的 getter；再次 `mount()` 时按保留的 getter 自动重建订阅。同一实例可安全"移除→重新加入"组件树并继续响应数据变化（无"可见但永不更新"的僵尸状态）。生命周期 effect（`create_effect`）仍为销毁语义，由组件在 `on_mount` 中按需重新创建。
 - **三阶段事件流**：事件遵循 Web DOM 标准，与 `addEventListener` 行为一致。`on()` 注册的回调在目标阶段和冒泡阶段都会触发；`on(capture=True)` 注册的回调只在捕获阶段触发。任何阶段可通过 `event.stop_propagation()` 停止传播。
 
 ### 4. 响应式数据驱动
@@ -216,7 +217,7 @@ class CounterComponent(Column):
 
 控制流组件的直接子组件列表随响应式条件变化而**增删重建**，这是框架级的行为，不属于普通组件的属性绑定范畴。这些组件的响应式子组件重建使用 `create_effect` 是正确的。它们也使用 `self._is_reactive` 标记自身状态，这是合理的框架内部实现。
 
-### 5. Flutter 风格两阶段约束驱动布局
+### 5. Flutter 风格单次约束驱动布局
 
 采用 **纯 Flutter 风格的约束驱动布局系统**，遵循黄金规则：
 
@@ -229,47 +230,48 @@ class CounterComponent(Column):
 2. **约束向下传递**：父组件为子组件创建约束并调用其 `layout()` 方法
 3. **尺寸向上传递**：子组件返回自己的实际尺寸给父组件
 4. **父组件决定位置**：父组件在布局完成后通过 `set_bounds_internal()` 设置子组件位置
+5. **单次布局**：每个子组件每帧只 `layout()` 一次，父组件不使用子组件的返回值做事后尺寸覆盖
+6. **约束闭合**：`layout()` 返回值必须落在父约束内（出口统一 `constraints.constrain(w, h)`）
 
-#### 两阶段布局（Row / Column）
+#### 单次布局（Row / Column）
 
-Flex 容器（Row、Column）采用与 Flutter `RenderFlex.performLayout()` 相同的两阶段策略：
+Flex 容器（Row、Column）采用与 Flutter `RenderFlex.performLayout()` 相同的单次策略：
 
 ```
 ┌─ Phase 1: 测量（Measure）────────────────────────────┐
-│  对所有非 flexible 子组件：                             │
+│  对所有非 flex 子组件：                                 │
 │    child.layout(loose_cross_axis_constraints)          │
-│      → max_height/width 可能是 inf（交叉轴尚未确定）     │
-│      → 子组件返回自身首选尺寸                             │
+│      → 交叉轴约束第一遍即为最终约束：                     │
+│        STRETCH：cross_min == cross_max（tight）         │
+│        其他对齐：cross_min = 0（loose）                 │
+│      → 子组件返回的尺寸即最终尺寸                         │
 │                                                        │
-│  max_child_height = max(所有子组件高度)                  │
+│  max_child_cross = max(所有子组件交叉轴尺寸)             │
 ├───────────────────────────────────────────────────────┤
-│  Phase 2: 再布局（Re-layout with tight cross-axis）    │
-│  对所有非 flexible 子组件：                             │
-│    child.layout(max_height = max_child_height)          │
-│      → 交叉轴约束 now tight（已知 max_child_height）     │
-│      → Divider/VerticalDivider 可以填满交叉轴 ✅          │
-│      → 返回的尺寸作为最终尺寸                             │
+│  Phase 2: 布局 flex 子组件（单次）                      │
+│  按 flex 比例分配剩余主轴空间，每个子组件 layout 一次      │
 ├───────────────────────────────────────────────────────┤
 │  Phase 3: 定位（Position）                             │
-│  对所有子组件：                                         │
-│    根据 cross_axis_align 计算交叉轴位置                  │
-│    child.set_bounds_internal(x, y, w, h)               │
-│      → 设置最终位置和尺寸                                │
+│  根据 cross_axis_align 计算交叉轴位置                   │
+│  child.set_bounds_internal(x, y, w, h)                 │
+│    → 位置 = 父组件决定；尺寸 = layout() 返回值            │
 └───────────────────────────────────────────────────────┘
 ```
 
 **关键规则：**
-- Phase 2 **跳过 Flexible 子组件**——它们的尺寸已在 Phase 1 中按 flex 比例精确分配
+- 每个子组件每帧只 `layout()` 一次，深层嵌套成本 O(depth) 而非 O(2^depth)
+- STRETCH 在 Phase 1 直接传 tight 交叉轴约束，**不做任何事后 bounds 覆盖**（`set_bounds_internal` 的尺寸恒等于 `layout()` 返回值）
+- 交叉轴无限（`max == inf`）时 STRETCH 退化为 loose（无法 tight）
 - 组件在 `layout()` 中根据 `constraints.max_height` 决定交叉轴尺寸，不依赖父容器状态
-- `set_bounds_internal()` 只用于设置位置和尺寸，**子组件不应重写它来修改父组件给定的值**
+- 需要"撑满兄弟组件高度"的组件（如 `Divider`）必须自行处理约束：有限交叉轴时填满可用空间，无限约束时使用自身首选尺寸，**不得依赖父容器二次布局**
 
 #### 组件布局行为分类
 
 | 分类 | 典型组件 | 布局策略 |
 |:---|:---|:---|
-| **Flex 容器** | Row, Column | 两阶段：测量 → tight re-layout → 定位 |
+| **Flex 容器** | Row, Column | 单次：测量 → flex 分配 → 定位 |
 | **约束传递** | Container, Padding | 减少约束 → 布局子组件 → 加回 margin/padding |
-| **叠加布局** | Stack | 统一约束 → 先布局非 Positioned → 再布局 Positioned |
+| **叠加布局** | Stack | 统一约束 → 先布局非 Positioned → 再布局 Positioned；LOOSE 尺寸取子组件最大值，EXPAND 填满约束 |
 | **流式布局** | Wrap | 单阶段：测量子组件 → 分行 → 定位 |
 | **网格布局** | GridView | 单阶段：tight 列宽 → 测量子组件 → 定位 |
 | **滚动容器** | ListView | 虚拟/普通：按主轴排列，交叉轴宽度固定 |
@@ -283,6 +285,7 @@ class BoxConstraints:
     loose(w, h)     # min==0, max==N，子组件最大不超过 N
     expand()        # min==0, max==inf，子组件可以任意大
     constrain(w, h) # 将尺寸 clamp 到约束范围内
+    enforce(other)  # 将自身 min/max 各自 clamp 到 another 约束范围（交集）
 ```
 
 #### 布局调用链
@@ -291,9 +294,8 @@ class BoxConstraints:
 Window._on_paint()
   → window.layout(BoxConstraints.tight(window_w, window_h))
     → child.layout(child_constraints)
-      → Row.layout()                      ← Phase 1: 测量
-      → child.layout(tight_cross_axis)    ← Phase 2: tight re-layout
-      → child.set_bounds_internal(x,y,w,h) ← Phase 3: 定位
+      → Row.layout()                        ← Phase 1/2: 每个子组件 layout 一次
+      → child.set_bounds_internal(x,y,w,h)  ← Phase 3: 定位（尺寸 = layout 返回值）
     → update_absolute_position()
     → render()
 ```
@@ -375,13 +377,15 @@ def layout(self, constraints):
     return (self.width, self.height)
 ```
 
-这与 Flutter 的 `SizedBox` → `BoxConstraints.tight` → `child.layout(tight_constraints)` 机制一致：用户设定的尺寸转化为约束，由布局系统统一处理。
+这与 Flutter 的 `SizedBox` → `BoxConstraints.tightFor(...)` → `additional.enforce(parentConstraints)` → `child.layout(...)` 机制一致：用户设定的尺寸转化为约束并与父约束取交集，由布局系统统一处理。
 
 #### 开发规范
 
 ✅ **必须**：
 - 直接在 `layout()` 中根据约束和内容计算尺寸，设置 `self.width` 和 `self.height`
-- Flex 容器必须执行 Phase 2 re-layout（跳过 Flexible 子组件）
+- 所有 layout 出口统一 `self.width, self.height = constraints.constrain(w, h)`（约束闭合）
+- Flex 容器必须单次布局：STRETCH 时第一遍即传 tight 交叉轴约束，子组件尺寸 = `layout()` 返回值
+- SizedBox 等固定尺寸组件的子约束用 `additional.enforce(constraints)` 与父约束取交集
 - 使用 `set_bounds_internal()` 设置子组件位置和尺寸
 - 子组件不得重写 `set_bounds_internal()` 来修改父组件给定的尺寸
 - 用户设定的 `width`/`height` 通过 `effective_xxx` 属性在 `get_preferred_size()` 中返回
@@ -391,6 +395,7 @@ def layout(self, constraints):
 - 在 `render()` 中计算尺寸
 - 忽略父组件传递的约束
 - 在 `layout()` 中手动遍历父组件链
+- 对同一子组件每帧调用 `layout()` 超过一次（二次 re-layout 会击穿测量缓存并导致尺寸不一致）
 - 在 `set_bounds_internal()` 中修改父组件传入的 `width/height`（子组件应通过 `get_preferred_size()` → `layout()` 表达尺寸需求）
 
 ### 6. 主题与设计令牌
@@ -879,7 +884,9 @@ rel_x = event.mouse.x - self.offset_x
 #### 9.7 相关文件
 
 - `src/tiny_gui/ui/core.py` — Component 基类，`on()` API 定义
-- `src/tiny_gui/ui/window.py` — Window 事件分发，`_dispatch_capturing` / `_dispatch_bubbling` 实现
+- `src/tiny_gui/ui/event_dispatcher.py` — 三阶段事件流与悬停追踪（`EventDispatcher`，P2-4 抽取）
+- `src/tiny_gui/ui/click_synthesizer.py` — CLICK/DOUBLE_CLICK/TRIPLE_CLICK 合成（`ClickSynthesizer`，P2-4 抽取）
+- `src/tiny_gui/ui/window.py` — Window 持有分发器/合成器并提供兼容委托入口
 - `src/tiny_gui/platform/events.py` — Event 基类，`stop_propagation` / `prevent_default` 定义
 - `docs/GUIDE_event.md` — 事件处理完整教程
 
@@ -1284,13 +1291,13 @@ class Modal(_OverlayComponentBase):
 所有浮层（含不继承本基类、直接 push 到 OverlayStack 的自定义浮层，如 `_SelectOverlay` / `_MenuPopupOverlay`）遵循统一契约：
 
 - **入栈即挂载**：`OverlayStack.insert()` / `push()` 对入栈组件幂等 `mount()`。浮层不在 Window 组件树中，不挂载则内部组件的 `request_repaint()` / `request_layout()` 会被 `_is_mounted` 守卫吞掉（典型症状：浮层内 Input 光标只在鼠标移动时闪、输入内容不实时刷新）
-- **出栈不卸载**：`pop()` / `remove()` 只出栈，不 `unmount()`。浮层实例跨开关复用（Select 下拉、Menu 子菜单、Tooltip 等），而 `unmount()` 会终止响应式绑定（不可恢复）；浮层内组件的定时器应自行在隐藏时停止（如 Input 失焦停光标闪烁）。销毁权归宿主/树（`Window.remove_child` 自动卸载 / `schedule_overlay_destroy` 命令式路径），栈不提供 `pop(unmount=...)` 隐式卸载参数——`mount` 幂等无害而 `unmount` 是终态破坏操作，且 Modal 等组件同时注册在栈与组件树中，卸载必须走树
+- **出栈不卸载**：`pop()` / `remove()` 只出栈，不 `unmount()`。浮层实例跨开关复用（Select 下拉、Menu 子菜单、Tooltip 等），避免卸载重建的生命周期抖动；浮层内组件的定时器应自行在隐藏时停止（如 Input 失焦停光标闪烁）。销毁权归宿主/树（`Window.remove_child` 自动卸载 / `schedule_overlay_destroy` 命令式路径），栈不提供 `pop(unmount=...)` 隐式卸载参数——且 Modal 等组件同时注册在栈与组件树中，卸载必须走树
 - **动态子组件自动挂载**：`Component.add_child()` / `insert_child()` / `replace_child()` 在父组件已挂载时自动挂载新子组件（与 `remove_child` 自动卸载对称），浮层内重建子树（选项面板等）与运行期懒加载子组件无需手动 `mount()`
 - **窗口销毁统一卸载**：`Window.unmount()` / `_on_destroy()` 卸载栈内仍挂载的浮层组件，闭合生命周期
 
-#### 单窗口架构：get_root_window O(1) 查找
+#### 单窗口架构：get_root_window O(1) 查找（P2-3 定调方案 A）
 
-单窗口架构下，`Window.__init__` 通过 `set_current_window(self)` 注册全局引用。`Component.get_root_window()` 优先返回 `_current_window`（O(1)），回退到父链遍历（兼容多窗口或测试场景）。
+**框架当前只支持单窗口**：`Window.__init__` 通过 `set_current_window(self)` 注册进程级全局引用。`Component.get_root_window()` 优先返回 `_current_window`（O(1)），回退到父链遍历（测试/嵌入式场景）。进程级 `WindowsWindowManager`、隐藏唤醒窗口、模块级 Direct2D 共享工厂均按单窗口设计；多窗口需引入 `WindowContext` 隔离全局状态（未实现，见 TODO.md P2-3 方案 B）。
 
 ```python
 # ui/core.py
@@ -1308,6 +1315,8 @@ def set_current_window(window):
 #### 响应式状态统一管理
 
 组件的响应式属性绑定统一存储在 `_reactive_bindings: Dict[str, ReactiveBinding]` 中（取代原先的 `_reactive_binding_map` + `_reactive_subscriptions` + `_reactive_getter_map` 三个数据结构）。`ReactiveBinding` 是 dataclass，包含 `cleanup` 和 `getter` 两个字段。`create_effect` 创建的副作用清理函数存储在 `_effect_cleanups` 列表中。
+
+`unmount()` 时属性绑定的订阅被清理，getter 保留到 `_detached_bindings: Dict[str, Callable]`；再次 `mount()` 时按保留的 getter 逐个重建订阅（绑定可重建语义，见 §3）。运行时将属性切换为静态值时，对应 `_detached_bindings` 条目同步移除。
 
 #### 组件首选尺寸：preferred_width / preferred_height
 

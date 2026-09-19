@@ -47,12 +47,11 @@ def test_window_with_reactive_components():
         assert len(text_comp._reactive_subscriptions) > 0, "应有响应式订阅"
 
 
-def test_remount_does_not_restore_bindings():
-    """【行为锁定】unmount 清空绑定后，重新 mount 不重建响应式绑定
+def test_remount_restores_bindings():
+    """【行为锁定】unmount 保留 getter，重新 mount 自动重建响应式绑定（绑定可重建语义）
 
-    unmount 对响应式绑定是终止操作（见 Component.unmount docstring）。
-    "隐藏后重新显示"应使用 Show / ForEach / Match 的 builder 模式
-    重建新实例，而非对同一实例反复 mount/unmount。
+    unmount 只清理订阅、保留属性绑定的 getter；再次 mount 时按保留的 getter
+    重建订阅并同步最新值，同一实例可安全"移除→重新加入"组件树。
     """
     count, set_count = create_signal(0)
     comp = Text(text=count)
@@ -60,12 +59,11 @@ def test_remount_does_not_restore_bindings():
     assert comp.text == 0
 
     comp.unmount()
-    comp.mount()
-
     set_count(1)
-    assert comp.text == 0, "unmount 清空的绑定不会在 remount 时重建（终止语义）"
+    assert comp.text == 0, "unmount 后订阅已清理，不再更新"
 
-    # 但重新赋值属性会建立全新绑定（包装 setter 仍然生效）
-    comp.text = count
+    comp.mount()
+    assert comp.text == 1, "remount 后按保留的 getter 重建订阅并同步最新值"
+
     set_count(2)
-    assert comp.text == 2, "remount 后重新赋值可建立新绑定"
+    assert comp.text == 2, "remount 后继续响应数据变化"

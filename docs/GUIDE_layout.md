@@ -2,7 +2,7 @@
 
 ## 概述
 
-Tiny GUI 采用 **Flutter 风格的两阶段约束驱动布局系统**。核心原则：
+Tiny GUI 采用 **Flutter 风格的单次约束驱动布局系统**。核心原则：
 
 1. **Constraints go down** — 父组件向下传递约束
 2. **Sizes go up** — 子组件向上返回尺寸
@@ -43,89 +43,90 @@ Window._on_paint()
 
 ---
 
-## 两阶段布局流程（Flex 容器：Row / Column）
+## 单次布局流程（Flex 容器：Row / Column）
 
-Flutter 的 `RenderFlex.performLayout()` 使用多阶段布局。Tiny GUI 的 Row 和 Column 采用相同的策略：
+Flutter 的 `RenderFlex.performLayout()` 中每个子组件只 layout 一次。Tiny GUI 的 Row 和 Column 采用相同的单次策略：
 
 ### 整体流程图
 
 ```
 ┌─ Phase 1: 测量（Measure）────────────────────────────┐
-│  对所有非 flexible 子组件：                             │
-│    child.layout(loose_cross_axis_constraints)          │
-│      → max_height 可能是 inf（交叉轴尚未确定）            │
-│      → 子组件返回自身首选尺寸                             │
+│  对所有非 flex 子组件：                                 │
+│    child.layout(cross_axis_constraints)                │
+│      → 交叉轴约束第一遍即为最终约束：                     │
+│        STRETCH：cross_min == cross_max（tight）         │
+│        其他对齐：cross_min = 0（loose）                 │
+│      → 子组件返回的尺寸即最终尺寸                         │
 │                                                        │
-│  max_child_height = max(所有子组件高度)                  │
-│  final_height = max_child_height + 2 * padding         │
+│  max_child_cross = max(所有子组件交叉轴尺寸)             │
+│  final_cross = max_child_cross + 2 * padding           │
 ├───────────────────────────────────────────────────────┤
-│  Phase 2: 再布局（Re-layout with tight cross-axis）    │
-│  对所有非 flexible 子组件：                             │
-│    child.layout(max_height = max_child_height)          │
-│      → 交叉轴约束 now tight（已知 max_child_height）     │
-│      → Divider 等组件可以填满交叉轴 ✅                    │
-│      → 返回的尺寸作为最终尺寸                             │
+│  Phase 2: 布局 flex 子组件（单次）                      │
+│  按 flex 比例分配剩余主轴空间，每个子组件 layout 一次      │
 ├───────────────────────────────────────────────────────┤
 │  Phase 3: 定位（Position）                             │
 │  对所有子组件：                                         │
-│    根据 cross_axis_align 计算交叉轴 y                    │
+│    根据 cross_axis_align 计算交叉轴位置                  │
 │    child.set_bounds_internal(x, y, w, h)               │
-│      → 设置最终位置和尺寸                                │
+│      → 尺寸 = layout() 返回值（不做任何覆盖）             │
 └───────────────────────────────────────────────────────┘
 ```
 
 ### Phase 1 详解：测量
 
-以 **Row** 为例，Phase 1 对所有非 flexible 子组件调用 `layout()`：
+以 **Row** 为例，Phase 1 对所有非 flex 子组件调用 `layout()` 一次：
 
 ```python
 # Row.layout() 中 Phase 1
-available_height = constraints.max_height - 2 * self.padding
-# available_height 可能是 inf（因为 Row 的父容器可能高度无限）
+available_cross = constraints.max_height - 2 * self.padding
+# available_cross 可能是 inf（因为 Row 的父容器可能高度无限）
+
+# STRETCH 时交叉轴 tight，其他对齐时 loose
+if cross_align == CrossAxisAlignment.STRETCH and available_cross != float('inf'):
+    cross_min = cross_max = available_cross
+else:
+    cross_min, cross_max = 0, available_cross
 
 for i in non_flex_indices:
     child = self._children[i]
     child_constraints = BoxConstraints(
         min_width=0,
-        max_width=float('inf'),      # 主轴方向宽松
-        min_height=0,
-        max_height=available_height   # 交叉轴：可能为 inf
+        max_width=float('inf'),   # 主轴方向宽松
+        min_height=cross_min,
+        max_height=cross_max,     # 交叉轴：第一遍即最终约束
     )
     child_w, child_h = child.layout(child_constraints)
-    child_sizes[i] = (child_w, child_h)
-    max_child_height = max(max_child_height, child_h)
+    child_sizes[i] = (child_w, child_h)  # 即最终尺寸
+    max_child_cross = max(max_child_cross, child_h)
 ```
 
-此时 `max_height` 可能是 `inf`，所以 **Divider** 等需要在交叉轴填满的组件无法在此阶段确定高度。它们会返回首选/最小尺寸。
+- **STRETCH**：交叉轴直接传 tight 约束（`min == max`），子组件第一遍就返回拉伸后的尺寸，无需事后覆盖 bounds
+- **其他对齐**：交叉轴 loose（`min = 0`），子组件保持自然尺寸
+- 交叉轴无限（`max == inf`）时 STRETCH 退化为 loose——无法构造 tight 的无限约束
+- 需要"撑满可用交叉轴"的组件（如 `Divider`）**自行在 `layout()` 中处理约束**：有限交叉轴时填满可用空间，无限约束时使用自身首选尺寸
 
-### Phase 2 详解：再布局
+### Phase 2 详解：flex 子组件分配
 
-确定了 `max_child_height` 后，用 **tight 交叉轴约束** 对所有非 flexible 子组件重新 layout：
+剩余主轴空间按 flex 比例分配，每个 flex 子组件只 layout 一次：
 
 ```python
 # Row.layout() 中 Phase 2
-tight_height = max_child_height
-
-for i in range(len(self._children)):
-    if child_sizes[i] is not None and not self._is_flexible(self._children[i]):
-        child = self._children[i]
-        child_constraints = BoxConstraints(
-            min_width=0,
-            max_width=float('inf'),   # 主轴仍然宽松
-            min_height=0,
-            max_height=tight_height    # 交叉轴 now tight！
-        )
-        child_w, child_h = child.layout(child_constraints)
-        child_sizes[i] = (child_w, child_h)  # 更新为最终尺寸
+remaining = max(0, main_max - total_non_flex_main_with_spacing)
+for idx, fc in enumerate(flex_children):
+    alloc_main = int(remaining * fc.flex / total_flex)
+    child_constraints = BoxConstraints(
+        min_width=alloc_main if fc.fit == FlexFit.FILL else 0,  # FILL：主轴 tight
+        max_width=alloc_main,
+        min_height=cross_min,
+        max_height=cross_max,
+    )
+    child_w, child_h = fc.layout(child_constraints)
+    child_sizes[flex_indices[idx]] = (child_w, child_h)
 ```
-
-**为什么跳过 flexible 子组件？**
-
-Flexible 子组件的尺寸在 Phase 1 中已经被精确分配（按 flex 比例），不需要重新测量。跳过它们避免覆盖已计算好的尺寸。
 
 ### Phase 3 详解：定位
 
-根据 `cross_axis_align` 计算每个子组件在交叉轴上的 y 坐标，调用 `set_bounds_internal`：
+根据 `cross_axis_align` 计算每个子组件在交叉轴上的坐标，调用 `set_bounds_internal`：
 
 ```python
 # Row.layout() 中 Phase 3
@@ -133,15 +134,13 @@ for i, child in enumerate(self._children):
     child_w, child_h = child_sizes[i]
 
     if cross_align == CrossAxisAlignment.CENTER:
-        child_y = self.padding + (max_child_height - child_h) // 2
+        child_y = self.padding + (avail_cross - child_h) // 2
     elif cross_align == CrossAxisAlignment.END:
-        child_y = self.padding + (max_child_height - child_h)
-    elif cross_align == CrossAxisAlignment.STRETCH:
-        child_y = self.padding
-        child_h = max_child_height                      # 强制拉伸到交叉轴高度
-    else:
+        child_y = self.padding + (avail_cross - child_h)
+    else:  # START / STRETCH
         child_y = self.padding
 
+    # 尺寸 = layout() 返回值，不做任何覆盖
     child.set_bounds_internal(current_x, child_y, child_w, child_h)
 ```
 
@@ -153,10 +152,10 @@ Column 的流程与 Row 完全对称，只是主轴和交叉轴互换：
 |---|---|---|
 | 主轴 | 水平（宽度） | 垂直（高度） |
 | 交叉轴 | 垂直（高度） | 水平（宽度） |
-| Phase 1 max | `available_height`（可能 inf） | `available_width`（可能 inf） |
-| Phase 2 tight | `max_height = max_child_height` | `max_width = max_child_width` |
+| Phase 1 cross | `available_height`（可能 inf） | `available_width`（可能 inf） |
 | Phase 3 cross | 计算 y 坐标 | 计算 x 坐标 |
-| STRETCH | `child_h = max_child_height` | `child_w = max_child_width` |
+| STRETCH | Phase 1 交叉轴 tight（`min == max == available_height`） | Phase 1 交叉轴 tight（`min == max == available_width`） |
+| 单次布局 | 每子组件 `layout()` 一次 | 每子组件 `layout()` 一次 |
 
 ---
 
@@ -179,27 +178,22 @@ self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
 
 ```python
 if constraints.max_height != float('inf'):
-    self.height = max(pref_h, constraints.max_height)  # 撑满父容器交叉轴
+    height = max(pref_h, constraints.max_height)  # 撑满父容器交叉轴
 elif pref_h > 0:
-    self.height = pref_h                                # 有文字时的最小高度
+    height = pref_h                                # 有文字时的最小高度
 else:
-    self.height = 1                                     # 无文字的占位高度
+    height = 1                                     # 无文字的占位高度
+self.width, self.height = constraints.constrain(width, height)  # 约束闭合
 ```
 
-| 场景 | Phase 1 约束 | 返回高度 | Phase 2 约束 | 最终高度 |
-|---|---|---|---|---|
-| Row 中的垂直 Divider | `max_height = inf` | 1 | `max_height = max_child_height` | 撑满 Row |
-| 有文字的垂直 Divider | `max_height = inf` | 文字最小高度 | `max_height = max_child_height` | 撑满 Row |
-| 有 tight 约束的外层 | `max_height = 500` | 500 | 不需要 re-layout | 500 |
+| 场景 | 交叉轴约束 | 返回高度 | 说明 |
+|---|---|---|---|
+| Row 中的垂直 Divider（有限高度） | `max_height = 500` | 500 | 自行撑满可用交叉轴 |
+| Row 中的垂直 Divider（无限高度） | `max_height = inf` | 1（无文字）/ 文字最小高度 | 使用自身首选占位尺寸 |
+| 有文字且有限高度 | `max_height = 200` | 200（不低于文字最小高度） | clamp 到约束范围 |
 
-`set_bounds_internal` 水平分割线只覆盖高度字段保持自身高度：
-
-```python
-def set_bounds_internal(self, x, y, width, height):
-    if self._direction == DividerDirection.HORIZONTAL:
-        height = self.height  # 保持 layout() 计算的高度
-    super().set_bounds_internal(x, y, width, height)
-```
+Divider 不重写 `set_bounds_internal`，也不依赖父容器二次布局——父容器的
+`set_bounds_internal(x, y, w, h)` 传入的尺寸恒等于 `layout()` 返回值。
 
 ---
 
@@ -207,11 +201,13 @@ def set_bounds_internal(self, x, y, width, height):
 
 | 维度 | Flutter | Tiny GUI |
 |---|---|---|
-| 布局阶段 | 多阶段（measure → layout → position） | 两阶段（Phase 1 测量 → Phase 2 tight re-layout → Phase 3 定位） |
-| Phase 1 约束 | 子组件收到宽松交叉轴约束 | 相同 |
-| Phase 2 再布局 | Flutter 内部由 RenderObject 协议处理 | 显式 re-layout，传入 tight 交叉轴 |
-| VerticalDivider 高度 | `SizedBox` 自动填满父容器约束 | `layout()` 中根据 `constraints.max_height` 决定 |
-| Flexible | 通过 `RenderFlex` 的 flex 分配机制 | 跳过 re-layout，保持 Phase 1 分配的尺寸 |
+| 布局阶段 | 单次布局（constraints → layout → position） | 单次（Phase 1 测量 → Phase 2 flex 分配 → Phase 3 定位） |
+| Phase 1 约束 | 子组件收到交叉轴 loose / STRETCH 时 tight 约束 | 相同 |
+| 二次 re-layout | 不存在（RenderFlex 单次布局） | 不存在（每子组件每帧 layout 一次） |
+| VerticalDivider 高度 | `IntrinsicHeight` / 显式 `SizedBox` 约束 | `layout()` 中根据 `constraints.max_height` 自行决定 |
+| Flexible | 通过 `RenderFlex` 的 flex 分配机制 | 同样的按比例分配，每个子组件 layout 一次 |
+| SizedBox 固定尺寸 | `tightFor(...).enforce(parent)` | 相同（`manual.enforce(constraints)`） |
+| 约束闭合 | `constraints.constrain(size)` | 相同（所有 layout 出口统一 constrain） |
 
 ---
 
@@ -233,7 +229,7 @@ def layout(self, constraints):
 
 ### ListView（虚拟滚动）
 
-ListView 是特殊的滚动容器，不支持 STRETCH 交叉轴对齐，不参与 Phase 2 re-layout。子组件按自身尺寸排列，超出视口的部分通过 `scroll_offset` 偏移渲染。
+ListView 是特殊的滚动容器，不支持 STRETCH 交叉轴对齐。子组件按自身尺寸排列，超出视口的部分通过 `scroll_offset` 偏移渲染。
 
 ### Stack
 
@@ -241,7 +237,7 @@ ListView 是特殊的滚动容器，不支持 STRETCH 交叉轴对齐，不参�
 
 ### Wrap
 
-`Wrap` 对子组件进行流式布局，当一行放不下时自动换行。不支持 Flexible 子组件和 Phase 2 re-layout。
+`Wrap` 对子组件进行流式布局，当一行放不下时自动换行。不支持 Flexible 子组件。
 
 ---
 
@@ -253,9 +249,8 @@ ListView 是特殊的滚动容器，不支持 STRETCH 交叉轴对齐，不参�
     → Window 收到 WM_PAINT
       → _on_paint()
         → window.layout(tight_constraints)   ← 根组件开始递归布局
-          → Row/Column.layout()              ← Phase 1: 测量
-          → Row/Column.layout()              ← Phase 2: tight re-layout
-          → child.set_bounds_internal()      ← Phase 3: 定位
+          → Row/Column.layout()              ← Phase 1/2: 每子组件 layout 一次
+          → child.set_bounds_internal()      ← Phase 3: 定位（尺寸 = layout 返回值）
         → update_absolute_position()         ← 更新绝对坐标缓存
         → render()                           ← 渲染
 ```

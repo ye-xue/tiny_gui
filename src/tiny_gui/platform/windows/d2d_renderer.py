@@ -2740,12 +2740,12 @@ class D2DRenderer(IRenderer):
             user32.EndPaint(window_handle, byref(ps))
 
     def invalidate(self, window_handle, rect: Optional[Rect] = None):
+        """异步请求重绘（仅 InvalidateRect，不调用 UpdateWindow 绕过帧调度）"""
         if rect:
             win_rect = wintypes.RECT(int(rect.left), int(rect.top), int(rect.right), int(rect.bottom))
             user32.InvalidateRect(window_handle, byref(win_rect), False)
         else:
             user32.InvalidateRect(window_handle, None, False)
-        user32.UpdateWindow(window_handle)
 
     def get_client_rect(self, window_handle) -> Rect:
         win_rect = wintypes.RECT()

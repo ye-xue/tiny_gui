@@ -106,27 +106,29 @@ class TestStackLayout:
         assert w == 0
         assert h == 0
 
-    def test_single_child_loose(self):
+    def test_single_child_loose_hugs_content(self):
         child = _FixedChild(100, 80)
         s = Stack(children=[child], fit=StackFit.LOOSE)
         w, h = s.layout(BoxConstraints(0, 500, 0, 500))
-        assert w == 500
-        assert h == 500
+        assert w == 100
+        assert h == 80
 
-    def test_multiple_children_loose(self):
+    def test_multiple_children_loose_hugs_largest(self):
         c1 = _FixedChild(100, 80)
         c2 = _FixedChild(60, 40)
         s = Stack(children=[c1, c2], fit=StackFit.LOOSE)
         w, h = s.layout(BoxConstraints(0, 500, 0, 500))
-        assert w == 500
-        assert h == 500
+        assert w == 100
+        assert h == 80
 
     def test_expand_to_constraints(self):
         child = _FixedChild(100, 80)
-        s = Stack(children=[child])
+        s = Stack(children=[child], fit=StackFit.EXPAND)
         w, h = s.layout(BoxConstraints(0, 300, 0, 200))
         assert w == 300
         assert h == 200
+        assert child.width == 300
+        assert child.height == 200
 
     def test_tight_constraints(self):
         child = _FixedChild(100, 80)
@@ -308,11 +310,11 @@ class TestPositionedLayout:
         p1 = Positioned(child=c1, top=20, left=20)
         c2 = _FixedChild(100, 50)
         s = Stack(children=[c2, p1], alignment=StackAlignment.CENTER)
-        s.layout(BoxConstraints(0, 300, 0, 200))
+        w, h = s.layout(BoxConstraints(0, 300, 0, 200))
         assert p1.offset_x == 20
         assert p1.offset_y == 20
-        assert c2.offset_x == (300 - 100) // 2
-        assert c2.offset_y == (200 - 50) // 2
+        assert c2.offset_x == (w - 100) // 2
+        assert c2.offset_y == (h - 50) // 2
 
 
 # ==================== Stack Positioned 重定位后深层子组件位置同步 ====================

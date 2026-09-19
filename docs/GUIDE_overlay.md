@@ -280,7 +280,7 @@ Dialog.confirm(
 # 自定义内容（等同 Naive UI 的 dialog.create）
 Dialog.create(child=MyFormPanel(), title="自定义对话框")
 
-# 多窗口/测试场景可显式指定窗口
+# 测试/嵌入式场景可显式指定目标窗口（框架当前为单窗口架构）
 Dialog.info("提示", "内容", window=win)
 ```
 

@@ -4,8 +4,9 @@
 **不**调用 ``Window.run()``（避免创建真实 OS 窗口与进入阻塞消息循环）。
 
 设计要点：
-- **镜像 ``Window.run()`` 第 380-419 行**：手动创建 ``HeadlessWindow`` 并赋给
-  ``window._platform_window`` / ``window.hwnd``，注册根组件，调用 ``window.mount()``。
+- **公开接入点**：通过 ``Window.attach_platform(headless_window, renderer)`` 绑定平台窗口
+  （注册根组件 + 注册事件 + mount），不注入任何私有属性；teardown 经
+  ``Window.detach_platform()`` 恢复原绑定。
 - **跳过消息循环**：不调用 ``event_loop.run()``，改为暴露 ``pump_frame()`` 让测试主动驱动一帧。
 - **事件分发**：``dispatch_mouse`` / ``dispatch_key`` / ``click`` / ``type_text`` 构造事件并调用
   ``window.handle_event``，绕过平台消息转换层。
@@ -36,7 +37,7 @@ class HeadlessRunner:
         runner = HeadlessRunner(win)
         ctx = runner.setup()  # 注入 HeadlessWindow + mount()
 
-        runner.pump_frame()  # 驱动一次 _on_paint（layout + render）
+        runner.pump_frame()  # 驱动一次帧绘制（layout + render）
         assert "Hello" in ctx.texts()
 
         runner.click(50, 30)  # 在 (50, 30) 模拟鼠标点击
@@ -67,9 +68,6 @@ class HeadlessRunner:
 
         self._headless_window: Optional[HeadlessWindow] = None
         self._headless_renderer: Optional[HeadlessRenderer] = None
-        self._original_renderer = None  # 备份原 renderer，便于 teardown 恢复
-        self._original_platform_window = None
-        self._original_hwnd = None
         self._setup_done = False
 
         if auto_setup:
@@ -80,7 +78,8 @@ class HeadlessRunner:
     def setup(self) -> "HeadlessRenderer":
         """注入 HeadlessWindow + HeadlessRenderer 并 mount 组件树。
 
-        镜像 ``Window.run()`` 第 380-419 行，但跳过消息循环启动。
+        通过 ``Window.attach_platform`` 公开接入点完成（注册根组件 + 注册事件 +
+        mount），不注入任何私有属性；``teardown`` 经 ``detach_platform`` 恢复原绑定。
         """
         if self._setup_done:
             return self._headless_renderer
@@ -89,17 +88,16 @@ class HeadlessRunner:
         target_w = self._configured_width if self._configured_width is not None else int(win.width)
         target_h = self._configured_height if self._configured_height is not None else int(win.height)
 
-        # 1. 若 renderer 不是 HeadlessRenderer，替换之（绕过 PlatformRenderer/Direct2D）
-        if not isinstance(win._renderer, HeadlessRenderer):
-            self._original_renderer = win._renderer
+        # 1. 准备 HeadlessRenderer（非 Headless 渲染器时替换，经 attach_platform 注入）
+        current_renderer = win.renderer
+        if isinstance(current_renderer, HeadlessRenderer):
+            self._headless_renderer = current_renderer
+            # 同步尺寸
+            self._headless_renderer.resize(target_w, target_h)
+        else:
             self._headless_renderer = HeadlessRenderer(
                 width=target_w, height=target_h, dpi_scale=self._dpi_scale, refresh_rate=self._refresh_rate
             )
-            win._renderer = self._headless_renderer
-        else:
-            self._headless_renderer = win._renderer
-            # 同步尺寸
-            self._headless_renderer.resize(target_w, target_h)
 
         # 2. 创建 HeadlessWindow 并注入回调
         headless_window = HeadlessWindow(
@@ -127,14 +125,9 @@ class HeadlessRunner:
 
         headless_window._on_resized = _on_resized
 
-        # 3. 备份原 _platform_window / hwnd 并注入 headless
-        self._original_platform_window = win._platform_window
-        self._original_hwnd = win.hwnd
-        win._platform_window = headless_window
-        win.hwnd = headless_window.handle
         self._headless_window = headless_window
 
-        # 3.5 应用配置的尺寸到 Window（如果指定了 width/height 覆盖）
+        # 3. 应用配置的尺寸到 Window（如果指定了 width/height 覆盖）
         # HeadlessWindow 已以 target_w/target_h 创建，此处同步 Window 的逻辑尺寸，
         # 使后续 mount() / layout() 使用正确的客户区尺寸。
         # 使用 _skip_window_resize 跳过 setter 内部的 set_size 回调，避免递归：
@@ -149,36 +142,20 @@ class HeadlessRunner:
             finally:
                 win._skip_window_resize = False
 
-        # 4. 注册根组件（与 Window.run() 第 413 行一致）
-        headless_window.register_root_component(win)
-
-        # 5. 递归注册组件事件处理器（与 Window.run() 第 416 行一致）
-        win._register_all_events(headless_window)
-
-        # 6. mount 组件树（触发 before_mount/on_mount，与 Window.run() 第 419 行一致）
-        win.mount()
+        # 4. 公开接入点：绑定平台窗口 + 注册根组件/事件 + mount 组件树
+        win.attach_platform(headless_window, self._headless_renderer)
 
         self._setup_done = True
         return self._headless_renderer
 
     def teardown(self) -> None:
-        """清理：unmount 组件树，恢复原 renderer/platform_window。"""
+        """清理：经 ``detach_platform`` 卸载组件树并恢复 attach 前的平台绑定。"""
         if not self._setup_done:
             return
-
-        win = self.window
-        # unmount 组件树（触发 on_unmount + 清理响应式订阅）
         try:
-            win.unmount()
+            self.window.detach_platform()
         except Exception:
             pass
-
-        # 恢复 backup
-        if self._original_renderer is not None:
-            win._renderer = self._original_renderer
-        win._platform_window = self._original_platform_window
-        win.hwnd = self._original_hwnd
-
         self._setup_done = False
 
     # ==================== 上下文管理器协议 ====================
@@ -195,7 +172,7 @@ class HeadlessRunner:
     # ==================== 帧驱动 ====================
 
     def pump_frame(self, reset: bool = True):
-        """驱动一次 ``Window._on_paint``：TRANSIENT(动画) + PERSISTENT(布局+绘制)。
+        """驱动一次帧绘制（IRootHost.on_paint_requested）：TRANSIENT(动画) + PERSISTENT(布局+绘制)。
 
         Args:
             reset: 是否在绘制前清空共享 context 的记录。默认 True，使每次断言从干净状态开始。
@@ -208,7 +185,7 @@ class HeadlessRunner:
             raise RuntimeError("HeadlessRunner.setup() must be called before pump_frame()")
         if reset and self._headless_renderer is not None:
             self._headless_renderer.paint_context.reset()
-        self.window._on_paint(self.window.hwnd)
+        self.window.on_paint_requested(self.window.hwnd)
         return self._headless_renderer.paint_context
 
     # ==================== 事件分发 ====================

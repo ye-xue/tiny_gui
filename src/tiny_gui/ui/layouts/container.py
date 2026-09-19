@@ -289,8 +289,8 @@ class Container(Component):
         # 计算实际内容区域尺寸
         if self._alignment is not None:
             # 有 alignment：内容区域取子组件和容器的较大值
-            actual_content_width = max(child_width, content_width if self.preferred_width else child_width)
-            actual_content_height = max(child_height, content_height if self.preferred_height else child_height)
+            actual_content_width = max(child_width, content_width if self.preferred_width is not None else child_width)
+            actual_content_height = max(child_height, content_height if self.preferred_height is not None else child_height)
         else:
             # 无 alignment：子组件填满内容区域，内容区域尺寸即为容器内容尺寸
             if self.preferred_width is not None:

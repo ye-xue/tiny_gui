@@ -24,6 +24,8 @@ class Text(Component):
     _measured_size: Optional[Tuple[float, float]]
     _lines: List[str]
     _line_prefix_sums: List[int]
+    _line_heights: List[float]
+    _selection_rects: Optional[List[Tuple[float, float, float, float]]]
     _bold: bool
     _max_width: Optional[int]
     _wrap: bool
@@ -173,6 +175,30 @@ class Text(Component):
             self._selectable = value
             self.request_repaint()
 
+    def _invalidate_selection_geometry(self):
+        """选择变更：失效几何缓存并在条件允许时立即重建（render 只读缓存）"""
+        self._selection_rects = None
+        if getattr(self, "_lines", None) and getattr(self, "_selection_end", None) is not None:
+            self._ensure_selection_rects()
+
+    @property
+    def selection_start(self) -> int:
+        return self._selection_start
+
+    @selection_start.setter
+    def selection_start(self, value: int):
+        self._selection_start = value
+        self._invalidate_selection_geometry()
+
+    @property
+    def selection_end(self) -> int:
+        return self._selection_end
+
+    @selection_end.setter
+    def selection_end(self, value: int):
+        self._selection_end = value
+        self._invalidate_selection_geometry()
+
     @property
     def color(self) -> Optional[Color]:
         return self._color
@@ -248,6 +274,8 @@ class Text(Component):
         self._measured_size = None
         self._lines = []
         self._line_prefix_sums = [0]
+        self._line_heights = []  # 布局阶段缓存的行高（render 只读缓存）
+        self._selection_rects = None  # 选择高亮矩形缓存（选择/布局变更时失效）
         self._is_truncated = False
 
         # property 参数走 setter
@@ -331,22 +359,20 @@ class Text(Component):
                         self._lines = self._wrap_text_with_renderer(renderer, text_str, max_content_width)
                         self._update_line_prefix_sums()
 
-                        # 测量每一行的宽度，取最大值
+                        # 测量每一行：宽度取最大值，高度逐行缓存（render 只读缓存）
+                        font = self._get_font()
                         max_line_width = 0.0
+                        line_heights: List[float] = []
                         for line in self._lines:
                             if line:
-                                line_width, line_height = renderer.measure_text(line, self._get_font())
+                                line_width, line_height = renderer.measure_text(line, font)
                                 max_line_width = max(max_line_width, float(line_width))
+                                line_heights.append(float(line_height))
+                            else:
+                                line_heights.append(float(self.effective_font_size + 8))
 
                         measured_width = max_line_width + padding_x * 2
-                        # 计算总高度：所有行的高度之和
-                        measured_height = (
-                            sum(
-                                float(renderer.measure_text(line, self._get_font())[1]) if line else self.effective_font_size + 8
-                                for line in self._lines
-                            )
-                            + padding_y * 2
-                        )
+                        measured_height = sum(line_heights) + padding_y * 2
                     else:
                         self._lines = text_str.split("\n")
                         if self.ellipsis and max_content_width != float("inf"):
@@ -359,17 +385,20 @@ class Text(Component):
                                     self._lines[i] = truncated_line
                                     self._is_truncated = True
                         self._update_line_prefix_sums()
+                        font = self._get_font()
                         max_line_width = 0.0
-                        total_height = 0.0
+                        line_heights = []
                         for line in self._lines:
                             if line:
-                                lw, lh = renderer.measure_text(line, self._get_font())
+                                lw, lh = renderer.measure_text(line, font)
                                 max_line_width = max(max_line_width, float(lw))
-                                total_height += float(lh)
+                                line_heights.append(float(lh))
                             else:
-                                total_height += self.effective_font_size + 8
+                                line_heights.append(float(self.effective_font_size + 8))
                         measured_width = max_line_width + padding_x * 2
-                        measured_height = total_height + padding_y * 2
+                        measured_height = sum(line_heights) + padding_y * 2
+
+                    self._line_heights = line_heights
 
                 except Exception as e:
                     # 如果测量失败，使用估算值作为回退
@@ -377,32 +406,87 @@ class Text(Component):
                     measured_width, measured_height = self._get_estimated_size()
                     self._lines = text_str.split("\n")
                     self._update_line_prefix_sums()
+                    self._line_heights = [float(self.effective_font_size + 8)] * len(self._lines)
             else:
                 # 没有窗口或渲染器，使用估算值
                 measured_width, measured_height = self._get_estimated_size()
                 self._lines = text_str.split("\n")
                 self._update_line_prefix_sums()
+                self._line_heights = [float(self.effective_font_size + 8)] * len(self._lines)
 
-        # 根据约束调整尺寸
-        final_width = (
-            min(measured_width, constraints.max_width) if constraints.max_width != float("inf") else measured_width
-        )
-        final_height = measured_height
-
-        # 确保不超过约束
-        if constraints.min_width != float("inf"):
-            final_width = max(final_width, constraints.min_width)
-        if constraints.max_width != float("inf"):
-            final_width = min(final_width, constraints.max_width)
+        # 根据约束调整尺寸（layout 返回值必须落在父约束内）
+        final_width, final_height = constraints.constrain(measured_width, measured_height)
 
         self.width = final_width
         self.height = final_height
+
+        # 行内容变化：选择几何缓存失效；若已有选择，基于新行高重建（render 不测量）
+        self._selection_rects = None
+        if self.has_selection():
+            self._ensure_selection_rects(renderer=None)
 
         # 缓存布局结果
         self._measured_size = (self.width, self.height)
         self._layout_cache_key = cache_key
 
         return (self.width, self.height)
+
+    def _line_height_at(self, index: int) -> float:
+        """获取指定行的缓存行高（缺省回退到估算行高）"""
+        if 0 <= index < len(self._line_heights):
+            return self._line_heights[index]
+        return float(self.effective_font_size + 8)
+
+    def _ensure_selection_rects(self, renderer=None) -> List[Tuple[float, float, float, float]]:
+        """构建/读取选择高亮矩形缓存（x, y, width, height）
+
+        几何在布局完成/选择变更后构建一次，render 只读取缓存、不再调用测量。
+        """
+        if self._selection_rects is not None:
+            return self._selection_rects
+
+        if not self._selectable or not self.has_selection() or not self._lines:
+            self._selection_rects = []
+            return self._selection_rects
+
+        start = min(self.selection_start, self.selection_end)
+        end = max(self.selection_start, self.selection_end)
+        font = self._get_font()
+
+        own_context = False
+        if renderer is None:
+            ctx = self.measure_context()
+            renderer = ctx.__enter__()
+            own_context = True
+
+        rects: List[Tuple[float, float, float, float]] = []
+        try:
+            char_index = 0
+            current_y = 0.0
+            for line_idx, line in enumerate(self._lines):
+                line_height = self._line_height_at(line_idx)
+                line_start_idx = char_index
+                line_end_idx = char_index + len(line)
+                if line and start < line_end_idx and end > line_start_idx:
+                    sel_start_in_line = max(0, start - line_start_idx)
+                    sel_end_in_line = min(len(line), end - line_start_idx)
+                    prefix_start = line[:sel_start_in_line]
+                    prefix_end = line[:sel_end_in_line]
+                    if renderer is not None:
+                        sel_start_x = float(renderer.measure_text(prefix_start, font)[0]) if prefix_start else 0.0
+                        sel_end_x = float(renderer.measure_text(prefix_end, font)[0]) if prefix_end else 0.0
+                    else:
+                        sel_start_x = estimate_text_width(prefix_start, self.effective_font_size) if prefix_start else 0.0
+                        sel_end_x = estimate_text_width(prefix_end, self.effective_font_size) if prefix_end else 0.0
+                    rects.append((sel_start_x, current_y, sel_end_x - sel_start_x, line_height))
+                char_index = line_end_idx
+                current_y += line_height
+        finally:
+            if own_context:
+                ctx.__exit__(None, None, None)
+
+        self._selection_rects = rects
+        return rects
 
     def _get_estimated_size(self) -> Tuple[float, float]:
         """
@@ -1017,64 +1101,19 @@ class Text(Component):
         padding_x = 0
         padding_y = 0
 
-        # ✅ 绘制选择背景：按行合并为统一的矩形，避免重叠
+        # ✅ 绘制选择背景：几何来自布局/选择变更时构建的缓存（render 不测量）
         if self.has_selection() and self.selectable:
-            start = min(self.selection_start, self.selection_end)
-            end = max(self.selection_start, self.selection_end)
-
-            # ✅ 使用主题配置的选择背景色（带 alpha）
             sel_color = theme_manager.current_theme.primary_bg
+            for sel_x, sel_y, sel_w, sel_h in self._ensure_selection_rects(renderer=None):
+                context.draw_rectangle(Rect(padding_x + sel_x, sel_y, sel_w, sel_h), fill_color=sel_color)
 
-            # ✅ 按行计算选择区域，每行绘制一个统一矩形
-            current_y = padding_y
-            char_index = 0
-
-            for line_idx, line in enumerate(self._lines):
-                line_height = 0
-                if line:  # 非空行
-                    _, line_height = context.measure_text(line, font)
-                else:  # 空行
-                    line_height = self.effective_font_size + 8
-
-                # 计算当前行的字符范围
-                line_start_idx = char_index
-                line_end_idx = char_index + len(line)
-
-                # 检查当前行是否有选中的字符
-                if start < line_end_idx and end > line_start_idx:
-                    # 计算选中部分在当前行的起始和结束位置
-                    sel_start_in_line = max(0, start - line_start_idx)
-                    sel_end_in_line = min(len(line), end - line_start_idx)
-
-                    # ✅ 使用前缀文本测量确保与渲染对齐
-                    # 直接测量前缀文本，确保与 draw_text 使用相同的测量方法
-                    prefix_start = line[:sel_start_in_line]
-                    prefix_end = line[:sel_end_in_line]
-
-                    sel_start_x = context.measure_text(prefix_start, font)[0] if prefix_start else 0
-                    sel_end_x = context.measure_text(prefix_end, font)[0] if prefix_end else 0
-                    sel_width = sel_end_x - sel_start_x
-
-                    # 绘制统一的选择背景矩形（局部坐标：原点即组件左上角）
-                    sel_rect = Rect(padding_x + sel_start_x, current_y, sel_width, line_height)
-
-                    context.draw_rectangle(sel_rect, fill_color=sel_color)
-
-                char_index += len(line)
-                current_y += line_height
-
-        # ✅ 渲染多行文本 - 使用整行绘制保证字距调整
-        current_y = padding_y
+        # ✅ 渲染多行文本 - 使用整行绘制保证字距调整；行高来自布局缓存
+        current_y = float(padding_y)
         for line_idx, line in enumerate(self._lines):
+            line_height = self._line_height_at(line_idx)
             if line:  # 非空行才绘制文本
-                # 先测量行高，确保 rect 高度正确（D2D 渲染器会居中文本）
-                _, line_height = context.measure_text(line, font)
-
                 # 局部坐标：原点即组件左上角
                 line_rect = Rect(padding_x, current_y, self.width - padding_x * 2, line_height)
-
                 context.draw_text(line, line_rect, font, color_obj)
-            else:  # 空行，使用默认行高
-                line_height = self.effective_font_size + 8
 
             current_y += line_height

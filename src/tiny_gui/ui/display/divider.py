@@ -1,9 +1,9 @@
 """
-Divider 组件 - 两阶段约束驱动布局（Flutter 风格）
+Divider 组件 - 约束驱动布局（Flutter 风格）
 
 交叉轴尺寸策略：
-- 父容器（Row/Column）测量所有子组件后，用 tight 交叉轴约束 re-layout
-- Divider 在 layout() 中直接根据约束填充交叉轴，无需 set_bounds_internal 覆盖
+- Divider 自行根据 layout 约束决定尺寸，不依赖父容器二次 re-layout
+- 有限交叉轴约束：垂直分割线撑满可用高度；无限约束：使用首选占位尺寸
 
 间距策略（参考 Ant Design）：
 - 水平无文字：margin_vertical 较大（12px），内容仅 line_width
@@ -16,6 +16,8 @@ Divider 组件 - 两阶段约束驱动布局（Flutter 风格）
 from typing import Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
+from ...core.logger import logger
+from ...core.text_utils import estimate_text_width
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from ..core import BoxConstraints, Component
@@ -58,6 +60,8 @@ class Divider(Component):
         self._margin_horizontal = margin_horizontal
         self._text_padding = text_padding
         self._custom_line_color = line_color
+        # 布局阶段缓存的文字测量结果（render 只读缓存，不逐帧测量平台）
+        self._text_metrics: Optional[Tuple[float, float]] = None
 
     @property
     def text(self) -> str:
@@ -66,6 +70,7 @@ class Divider(Component):
     @text.setter
     def text(self, value: str):
         self._text = value
+        self._text_metrics = None
         self.request_layout()
 
     @property
@@ -84,6 +89,7 @@ class Divider(Component):
     @direction.setter
     def direction(self, value: Union[DividerDirection, str]):
         self._direction = self.convert_enum(value, DividerDirection)
+        self._text_metrics = None
         self.request_layout()
 
     @property
@@ -173,23 +179,51 @@ class Divider(Component):
             width = margin * 2 + content_width
             return (float(width), float(min_height))
 
+    def _measure_text_metrics(self):
+        """布局阶段测量文字并缓存；render 只读缓存（无渲染上下文时估算）"""
+        font_size = theme_manager.current_theme.font_size_base
+        if not self.text:
+            self._text_metrics = None
+            return
+
+        with self.measure_context() as renderer:
+            if renderer:
+                try:
+                    font = Font(size=font_size, weight=400)
+                    if self._direction == DividerDirection.HORIZONTAL:
+                        mw, mh = renderer.measure_text(str(self.text), font)
+                    else:
+                        mw, mh = renderer.measure_text("字", font)
+                    self._text_metrics = (float(mw), float(mh))
+                    return
+                except Exception:
+                    logger.warning("Divider 文字测量失败，回退到估算", exc_info=True)
+
+        if self._direction == DividerDirection.HORIZONTAL:
+            self._text_metrics = (float(estimate_text_width(str(self.text), font_size)), float(font_size))
+        else:
+            self._text_metrics = (float(font_size), float(font_size))
+
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        self._measure_text_metrics()
         pref_w, pref_h = self.get_preferred_size()
         if self._direction == DividerDirection.HORIZONTAL:
             # 水平分割线：高度用首选值，宽度撑满父容器
-            self.width = constraints.max_width if constraints.max_width != float("inf") else pref_w
-            self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
+            width = constraints.max_width if constraints.max_width != float("inf") else pref_w
+            height = pref_h
         else:
-            # 垂直分割线：宽度用首选值
-            self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
+            # 垂直分割线：宽度用首选值，高度撑满父容器（有限约束时）
+            width = pref_w
             if constraints.max_height != float("inf"):
-                # 有有限高度约束：撑满父容器（但不低于文字所需最小高度）
-                self.height = max(pref_h, constraints.max_height)
+                # 有有限高度约束：撑满父容器（但不低于文字所需最小高度，不超最大约束）
+                height = max(pref_h, constraints.max_height)
             elif pref_h > 0:
                 # 无限高度约束但有文字：使用文字所需最小高度
-                self.height = pref_h
+                height = pref_h
             else:
-                self.height = 1
+                height = 1
+        # 出口统一 clamp 到约束范围（layout 返回值必须落在父约束内）
+        self.width, self.height = constraints.constrain(width, height)
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
@@ -233,9 +267,13 @@ class Divider(Component):
                 rect = Rect(0, int(center_y - self.line_width // 2), int(self.width), self.line_width)
                 context.draw_rectangle(rect, fill_color=line_color)
         else:
-            # 有文字：文字居中，两侧画线
+            # 有文字：文字居中，两侧画线（尺寸来自布局缓存，render 不测量）
             font = Font(size=theme_manager.current_theme.font_size_base, weight=400)
-            text_width, text_height = context.measure_text(str(self.text), font)
+            if self._text_metrics is not None:
+                text_width, text_height = self._text_metrics
+            else:
+                text_width = float(estimate_text_width(str(self.text), theme_manager.current_theme.font_size_base))
+                text_height = float(theme_manager.current_theme.font_size_base)
 
             text_gap = self.text_padding
             total_text_width = text_width + text_gap * 2
@@ -315,9 +353,13 @@ class Divider(Component):
                 rect = Rect(int(center_x - self.line_width // 2), 0, self.line_width, int(self.height))
                 context.draw_rectangle(rect, fill_color=line_color)
         else:
-            # 有文字：文字竖直排列居中，上下画线
+            # 有文字：文字竖直排列居中，上下画线（尺寸来自布局缓存，render 不测量）
             font = Font(size=theme_manager.current_theme.font_size_base, weight=400)
-            char_width, char_height = context.measure_text("字", font)
+            if self._text_metrics is not None:
+                char_width, char_height = self._text_metrics
+            else:
+                char_width = float(theme_manager.current_theme.font_size_base)
+                char_height = float(theme_manager.current_theme.font_size_base)
 
             text_gap = self.text_padding
             total_text_height = len(self.text) * char_height + text_gap * 2

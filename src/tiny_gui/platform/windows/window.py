@@ -28,7 +28,7 @@ from ctypes import (
     windll,
     wintypes,
 )
-from typing import Any, Callable, List, Optional
+from typing import Any, Callable, List, Optional, Tuple
 
 from ...core import Rect
 from ...core.events import (
@@ -50,6 +50,15 @@ from ...core.events import (
 )
 from ...core.logger import logger
 from ..window import CursorType, IWindow, MonitorInfo, TaskbarProgressState, WindowState
+from .coordinates import (
+    decode_point,
+    decode_size,
+    is_negative_one_point,
+    physical_to_logical,
+    unsigned_high_word,
+    unsigned_low_word,
+    wheel_delta,
+)
 from .window_manager import (
     CW_USEDEFAULT,
     FLASHW_ALL,
@@ -119,6 +128,17 @@ def _get_window_manager() -> WindowsWindowManager:
     return _window_manager_instance
 
 
+def shutdown_window_manager():
+    """进程退出时清理 WindowsWindowManager 单例（COM Release / CoUninitialize）
+
+    由 ``platform.shutdown_system()`` 调用；重复调用安全。
+    """
+    global _window_manager_instance
+    if _window_manager_instance is not None:
+        _window_manager_instance.cleanup()
+        _window_manager_instance = None
+
+
 class WindowsWindow(IWindow):
     """Windows 平台窗口实现
 
@@ -165,6 +185,13 @@ class WindowsWindow(IWindow):
         self._ime_caret_created = False
         self._ime_allowed = True
         self._ime_purpose = ImePurpose.NORMAL
+        # 本窗口持有的原生资源（替换/销毁时释放，避免句柄泄漏）
+        self._owned_icon = None  # HICON（仅限本窗口创建/加载的图标）
+        # 本窗口专属隐藏唤醒窗口（每实例唯一类名，销毁时释放并注销类）
+        self._wake_hwnd = None
+        self._wake_class_name = None
+        # 帧调度守卫：已有动画帧定时器在途时重复 schedule_repaint 为 no-op
+        self._frame_timer_active = False
         self._scale_factor = 1.0
         self._title_bar_visible = True
         self._drag_regions = None  # List[Rect]（逻辑像素，客户区坐标）
@@ -220,17 +247,44 @@ class WindowsWindow(IWindow):
     # === 窗口生命周期 ===
 
     def show(self):
-        """显示窗口"""
+        """显示窗口（异步重绘，不绕过帧调度）"""
         user32.ShowWindow(self._hwnd, SW_SHOW)
-        user32.UpdateWindow(self._hwnd)
 
     def hide(self):
         """隐藏窗口"""
         user32.ShowWindow(self._hwnd, 0)  # SW_HIDE
 
     def destroy(self):
-        """销毁窗口"""
+        """销毁窗口并释放窗口级原生资源（幂等）"""
+        self._destroy_wake_window()
+        self._release_window_resources()
         user32.DestroyWindow(self._hwnd)
+
+    def _release_window_resources(self):
+        """释放本窗口持有的原生资源：IME caret、自有 HICON（幂等）"""
+        # IME caret：部分 IME 依赖其定位组合窗口；窗口销毁时必须释放
+        if self._ime_caret_created:
+            try:
+                user32.DestroyCaret()
+            except Exception:
+                logger.debug("DestroyCaret failed", exc_info=True)
+            self._ime_caret_created = False
+        # 本窗口创建/加载的 HICON（外部传入的句柄不释放）
+        if self._owned_icon:
+            try:
+                user32.DestroyIcon(self._owned_icon)
+            except Exception:
+                logger.debug("DestroyIcon failed", exc_info=True)
+            self._owned_icon = None
+
+    def _track_owned_icon(self, h_icon):
+        """记录自有图标句柄；替换时释放上一个，避免 HICON 持续增长"""
+        if self._owned_icon and self._owned_icon != h_icon:
+            try:
+                user32.DestroyIcon(self._owned_icon)
+            except Exception:
+                logger.debug("DestroyIcon failed", exc_info=True)
+        self._owned_icon = h_icon or None
 
     def register_root_component(self, component: Any):
         """
@@ -388,9 +442,11 @@ class WindowsWindow(IWindow):
             user32.InvalidateRect(self._hwnd, None, False)
 
     def update(self):
-        """强制立即更新窗口（发送 WM_PAINT 并等待完成）
+        """强制立即更新窗口（同步发送 WM_PAINT 并等待完成）
 
-        用于在布局变化后立即刷新，确保后续输入事件能命中正确的组件边界。
+        ⚠️ 内部调试/测试用途：绕过帧调度，直接同步绘制。
+        常规帧请求请使用 ``schedule_repaint()``（动画）或
+        ``invalidate_rect()``（事件驱动重绘）。
         """
         user32.UpdateWindow(self._hwnd)
 
@@ -405,12 +461,17 @@ class WindowsWindow(IWindow):
         本实现用SetTimer模拟VSync：
         - 根据显示器实际刷新率计算帧间隔
         - WM_TIMER是最低优先级消息，用户事件优先处理
-        - One-shot设计：触发后KillTimer，在_on_paint中按需重新调度
+        - One-shot设计：触发后KillTimer，由 UI 根组件按需重新调度
+        - `_frame_timer_active` 防重复：已有帧定时器在途时直接返回，
+          避免同 ID SetTimer 重置倒计时导致帧率不可控
         """
+        if self._frame_timer_active:
+            return
         ANIMATION_TIMER_ID = 1
         refresh_rate = self.get_monitor_refresh_rate()
         frame_interval_ms = max(1000 // refresh_rate, 1)
-        user32.SetTimer(self._hwnd, ANIMATION_TIMER_ID, frame_interval_ms, None)
+        if user32.SetTimer(self._hwnd, ANIMATION_TIMER_ID, frame_interval_ms, None):
+            self._frame_timer_active = True
 
     def stop_animation_timer(self):
         """停止动画定时器（动画结束时调用，类似Flutter取消scheduleFrame）
@@ -419,7 +480,10 @@ class WindowsWindow(IWindow):
         避免不必要的定时器消息占用资源。
         """
         ANIMATION_TIMER_ID = 1
+        if not self._frame_timer_active:
+            return
         user32.KillTimer(self._hwnd, ANIMATION_TIMER_ID)
+        self._frame_timer_active = False
 
     # === DPI/缩放 ===
 
@@ -461,6 +525,29 @@ class WindowsWindow(IWindow):
             总缩放比例
         """
         return self.get_dpi_scale() * self._scale_factor
+
+    # ---- 消息坐标解码（统一 GET_X/Y_LPARAM 有符号语义）----
+
+    def _client_point_from_lparam(self, lparam: int) -> Tuple[int, int]:
+        """lparam 客户区坐标（物理像素）→ 逻辑像素
+
+        lparam 低/高 16 位为有符号客户区坐标：
+        - 拖拽出窗口时 x/y 为负（如 -5）
+        - 无符号解码会把 -5 变成 65531（历史 bug）
+        """
+        x, y = decode_point(lparam)
+        return physical_to_logical(x, y, self.get_total_scale())
+
+    def _screen_point_from_lparam(self, lparam: int) -> Tuple[int, int]:
+        """lparam 屏幕坐标（物理像素）→ 客户区逻辑像素
+
+        lparam 低/高 16 位为有符号屏幕坐标（多屏负坐标），
+        先 ScreenToClient 转换为客户区物理像素，再换算为逻辑像素。
+        """
+        x, y = decode_point(lparam)
+        pt = wintypes.POINT(x, y)
+        user32.ScreenToClient(self._hwnd, byref(pt))
+        return physical_to_logical(pt.x, pt.y, self.get_total_scale())
 
     def set_scale_factor(self, scale: float):
         """设置自定义缩放因子
@@ -621,7 +708,11 @@ class WindowsWindow(IWindow):
             pass
 
     def _create_ime_caret(self, x: int, y: int, h: int):
-        """创建不可见 caret，参考 Qt 实现：部分中文输入法依赖 caret 定位窗口"""
+        """创建不可见 caret，参考 Qt 实现：部分中文输入法依赖 caret 定位窗口
+
+        caret 由窗口持有，销毁窗口时通过 ``_release_window_resources`` 调用
+        ``DestroyCaret`` 释放（系统同时回收 caret 位图），避免 GDI 资源泄漏。
+        """
         try:
             if not self._ime_caret_created:
                 bmp_data = ctypes.c_uint32(0)
@@ -630,6 +721,9 @@ class WindowsWindow(IWindow):
                     created = windll.user32.CreateCaret(self._hwnd, transparent_bmp, 0, 0)
                     if created:
                         self._ime_caret_created = True
+                    else:
+                        # CreateCaret 失败：位图未被 caret 接管，必须自行删除
+                        windll.gdi32.DeleteObject(transparent_bmp)
             windll.user32.SetCaretPos(x, y + h)
             windll.user32.ShowCaret(self._hwnd)
         except Exception:
@@ -788,10 +882,10 @@ class WindowsWindow(IWindow):
             0x0040,  # SWP_SHOWWINDOW
         )
 
-        # 第3步：显示并更新窗口
-        logger.debug("Fullscreen step 3: Showing and updating window")
+        # 第3步：显示窗口（异步重绘，不绕过帧调度）
+        logger.debug("Fullscreen step 3: Showing and invalidating window")
         user32.ShowWindow(self._hwnd, 3)  # SW_MAXIMIZE
-        user32.UpdateWindow(self._hwnd)
+        user32.InvalidateRect(self._hwnd, None, False)
 
         logger.debug("Fullscreen activated successfully")
 
@@ -869,14 +963,9 @@ class WindowsWindow(IWindow):
                 actual_height,
             )
 
-            # 第5步：更新窗口
-            logger.debug("Exit fullscreen step 5: Updating window")
-            user32.UpdateWindow(self._hwnd)
-
-            # 强制重绘
-            logger.debug("Exit fullscreen: Forcing redraw")
-            user32.InvalidateRect(self._hwnd, None, 1)
-            user32.RedrawWindow(self._hwnd, None, None, 0x0400 | 0x0100 | 0x0001)
+            # 第5步：异步请求重绘（不绕过帧调度）
+            logger.debug("Exit fullscreen step 5: Invalidating window")
+            user32.InvalidateRect(self._hwnd, None, False)
 
             logger.debug("Exit fullscreen success")
         except Exception as e:
@@ -1072,18 +1161,14 @@ class WindowsWindow(IWindow):
     # === 关闭/约束/焦点 ===
 
     def set_close_handler(self, handler: Callable[[], bool]):
-        """设置窗口关闭处理器
+        """设置窗口关闭处理器（IWindow 契约存储；由 UI 层在 WINDOW_CLOSE 时调用）
+
+        WM_CLOSE 仍转换为 WINDOW_CLOSE 事件；UI 层 Window.handle_event 在关闭前
+        同步调用该 handler，返回 False 则阻止关闭。真实窗口与 headless 路径
+        共用同一判定，避免平台层与 UI 层重复调用。
 
         Args:
             handler: 关闭处理函数，返回 True 允许关闭，False 阻止关闭
-
-        Example:
-            def on_close():
-                if has_unsaved_changes():
-                    return show_confirm_dialog("确定要关闭吗？")
-                return True
-
-            window.set_close_handler(on_close)
         """
         self._close_handler = handler
         logger.debug("Close handler registered for window %s", self._hwnd)
@@ -1206,6 +1291,7 @@ class WindowsWindow(IWindow):
             logger.error("Failed to load icon: %s", error_code)
             return False
 
+        self._track_owned_icon(h_icon)
         user32.SendMessageW(self._hwnd, 0x0080, 1, h_icon)  # ICON_BIG
         user32.SendMessageW(self._hwnd, 0x0080, 0, h_icon)  # ICON_SMALL
 
@@ -1221,6 +1307,7 @@ class WindowsWindow(IWindow):
             logger.error("Failed to create icon from pixel data")
             return False
 
+        self._track_owned_icon(h_icon)
         user32.SendMessageW(self._hwnd, 0x0080, 1, h_icon)  # ICON_BIG
         user32.SendMessageW(self._hwnd, 0x0080, 0, h_icon)  # ICON_SMALL
         return True
@@ -1230,6 +1317,8 @@ class WindowsWindow(IWindow):
         if not handle:
             return False
 
+        # 外部传入的句柄由调用方持有，本窗口不接管所有权（仅释放之前自有的图标）
+        self._track_owned_icon(None)
         user32.SendMessageW(self._hwnd, 0x0080, 1, handle)  # ICON_BIG
         user32.SendMessageW(self._hwnd, 0x0080, 0, handle)  # ICON_SMALL
         return True
@@ -1528,40 +1617,8 @@ class WindowsWindow(IWindow):
                    - drain_func: 非阻塞排空函数，使用 PeekMessageW 批量获取消息
         """
 
-        # ✅ 创建一个隐藏的窗口用于接收唤醒消息
-        # 当需要唤醒时，向这个窗口发送一个自定义消息
-        wake_hwnd = None
+        # ✅ 本窗口专属隐藏唤醒窗口（每实例唯一类名；销毁时释放并注销）
         WM_WAKEUP = 0x0400 + 100  # 自定义唤醒消息
-
-        def create_wake_window():
-            """创建一个隐藏的窗口用于接收唤醒消息"""
-            nonlocal wake_hwnd
-
-            # 注册窗口类
-            wc = WNDCLASSEXW()
-            wc.cbSize = ctypes.sizeof(WNDCLASSEXW)
-            wc.style = 0
-            wc.lpfnWndProc = cast(user32.DefWindowProcW, c_void_p).value
-            wc.cbClsExtra = 0
-            wc.cbWndExtra = 0
-            wc.hInstance = windll.kernel32.GetModuleHandleW(None)
-            wc.hIcon = None
-            wc.hCursor = None
-            wc.hbrBackground = None
-            wc.lpszMenuName = None
-            wc.lpszClassName = "TinyGUIWakeWindow"
-            wc.hIconSm = None
-
-            atom = user32.RegisterClassExW(ctypes.byref(wc))
-            if not atom:
-                return None
-
-            # 创建隐藏窗口
-            wake_hwnd = user32.CreateWindowExW(
-                0, "TinyGUIWakeWindow", None, 0, 0, 0, 0, 0, None, None, ctypes.c_void_p(wc.hInstance), None
-            )
-
-            return wake_hwnd
 
         def wake_func():
             """
@@ -1569,9 +1626,9 @@ class WindowsWindow(IWindow):
 
             通过向隐藏窗口发送消息来唤醒阻塞的 GetMessageW
             """
-            if wake_hwnd:
+            if self._wake_hwnd:
                 # 发送唤醒消息（PostMessage 是异步的，不会阻塞）
-                user32.PostMessageW(wake_hwnd, WM_WAKEUP, 0, 0)
+                user32.PostMessageW(self._wake_hwnd, WM_WAKEUP, 0, 0)
 
         def message_pump() -> bool:
             """
@@ -1586,8 +1643,8 @@ class WindowsWindow(IWindow):
             ✅ 依赖唤醒机制：通过 wake_func 唤醒阻塞的 GetMessageW
             """
             # 首次调用时创建唤醒窗口
-            if wake_hwnd is None:
-                create_wake_window()
+            if self._wake_hwnd is None:
+                self._create_wake_window()
 
             msg = wintypes.MSG()
 
@@ -1596,9 +1653,12 @@ class WindowsWindow(IWindow):
             result = user32.GetMessageW(byref(msg), None, 0, 0)
 
             if result == 0:  # WM_QUIT
+                self._destroy_wake_window()
                 return False
 
             if result == -1:  # Error
+                logger.error("GetMessageW failed: %s", kernel32.GetLastError())
+                self._destroy_wake_window()
                 return False
 
             # 忽略唤醒消息（不需要处理）
@@ -1634,8 +1694,8 @@ class WindowsWindow(IWindow):
             Returns:
                 是否处理了任何消息
             """
-            if wake_hwnd is None:
-                create_wake_window()
+            if self._wake_hwnd is None:
+                self._create_wake_window()
 
             msg = wintypes.MSG()
             processed = 0
@@ -1650,6 +1710,60 @@ class WindowsWindow(IWindow):
             return processed > 0
 
         return message_pump, wake_func, drain_func
+
+    def _create_wake_window(self):
+        """创建本窗口专属的隐藏唤醒窗口（每实例唯一类名，幂等）
+
+        历史缺陷：类名进程级固定（"TinyGUIWakeWindow"），第二次 run()/多窗口时
+        RegisterClassExW 失败被静默忽略 → wake_func 永久 no-op，定时器回调停摆。
+        现在类名含实例 id，注册/建窗失败记录 error，并在窗口销毁时释放 + 注销类。
+        """
+        if self._wake_hwnd:
+            return self._wake_hwnd
+
+        class_name = f"TinyGUIWakeWindow_{id(self)}"
+
+        wc = WNDCLASSEXW()
+        wc.cbSize = ctypes.sizeof(WNDCLASSEXW)
+        wc.style = 0
+        wc.lpfnWndProc = cast(user32.DefWindowProcW, c_void_p).value
+        wc.cbClsExtra = 0
+        wc.cbWndExtra = 0
+        wc.hInstance = kernel32.GetModuleHandleW(None)
+        wc.hIcon = None
+        wc.hCursor = None
+        wc.hbrBackground = None
+        wc.lpszMenuName = None
+        wc.lpszClassName = class_name
+        wc.hIconSm = None
+
+        atom = user32.RegisterClassExW(ctypes.byref(wc))
+        if not atom:
+            logger.error(
+                "RegisterClassExW failed for wake window class %s (err=%s)", class_name, kernel32.GetLastError()
+            )
+            return None
+
+        wake_hwnd = user32.CreateWindowExW(
+            0, class_name, None, 0, 0, 0, 0, 0, None, None, ctypes.c_void_p(wc.hInstance), None
+        )
+        if not wake_hwnd:
+            logger.error("CreateWindowExW failed for wake window (err=%s)", kernel32.GetLastError())
+            user32.UnregisterClassW(class_name, wc.hInstance)
+            return None
+
+        self._wake_hwnd = wake_hwnd
+        self._wake_class_name = class_name
+        return wake_hwnd
+
+    def _destroy_wake_window(self):
+        """销毁唤醒窗口并注销其窗口类（幂等）"""
+        if self._wake_hwnd:
+            user32.DestroyWindow(self._wake_hwnd)
+            self._wake_hwnd = None
+        if self._wake_class_name:
+            user32.UnregisterClassW(self._wake_class_name, kernel32.GetModuleHandleW(None))
+            self._wake_class_name = None
 
     def post_quit_message(self, code: int = 0):
         """发送退出消息"""
@@ -1721,11 +1835,11 @@ class WindowsWindow(IWindow):
         """
         # ✅ WM_PAINT = 0x000F - 必须在 window_proc 中立即处理
         # 因为 WM_PAINT 必须调用 EndPaint 来验证区域，否则 Windows 会不断生成新的 WM_PAINT
+        # 只通过 IRootHost 窄接口驱动 UI，不访问 UI 私有状态
         if msg == 0x000F:
-            # 找到根组件并调用其 _on_paint 方法
             root = self._root_component
-            if root and hasattr(root, "_on_paint"):
-                root._on_paint(self._hwnd)
+            if root and hasattr(root, "on_paint_requested"):
+                root.on_paint_requested(self._hwnd)
             else:
                 # 如果没有找到根组件，使用默认处理（调用 DefWindowProc）
                 # 这会调用 EndPaint 来验证区域
@@ -1738,20 +1852,21 @@ class WindowsWindow(IWindow):
         # 由 schedule_repaint 通过 SetTimer 启动，基于显示器刷新率
         # WM_TIMER是最低优先级消息，只有用户事件处理完后才触发
         # 这确保了"先处理输入，再渲染"的Flutter风格行为
-        # One-shot设计：触发后立即KillTimer，在_on_paint中按需重新调度
+        # One-shot设计：触发后立即KillTimer，由 UI 根组件按需重新调度
         ANIMATION_TIMER_ID = 1
         if msg == 0x0113:
             if wparam == ANIMATION_TIMER_ID:
                 user32.KillTimer(self._hwnd, ANIMATION_TIMER_ID)
+                self._frame_timer_active = False
                 root = self._root_component
-                if root and hasattr(root, "_on_paint"):
-                    if hasattr(root, "_frame_scheduled"):
-                        root._frame_scheduled = False
+                if root and hasattr(root, "on_animation_timer"):
+                    root.on_animation_timer()
+                else:
                     user32.InvalidateRect(self._hwnd, None, False)
             else:
                 root = self._root_component
-                if root and hasattr(root, "_on_timer"):
-                    root._on_timer(wparam)
+                if root and hasattr(root, "on_timer"):
+                    root.on_timer(wparam)
             return 0
 
         # === WM_MOUSELEAVE = 0x02A3 - 鼠标离开客户区 ===
@@ -1759,9 +1874,8 @@ class WindowsWindow(IWindow):
         elif msg == 0x02A3:
             self._tracking_mouse_leave = False
             root = self._root_component
-            if root and hasattr(root, "handle_mouse_leave"):
-                if hasattr(root, "event_loop"):
-                    root.event_loop.post_event(lambda r=root: r.handle_mouse_leave())
+            if root and hasattr(root, "on_pointer_leave"):
+                root.on_pointer_leave()
             return 0
 
         # === WM_CAPTURECHANGED = 0x0215 - 鼠标捕获转移 ===
@@ -1770,9 +1884,8 @@ class WindowsWindow(IWindow):
         elif msg == 0x0215:
             if lparam != self._hwnd:
                 root = self._root_component
-                if root and hasattr(root, "handle_capture_lost"):
-                    if hasattr(root, "event_loop"):
-                        root.event_loop.post_event(lambda r=root: r.handle_capture_lost())
+                if root and hasattr(root, "on_capture_lost"):
+                    root.on_capture_lost()
             return None  # 继续默认处理
 
         # WM_ERASEBKGND = 0x0014 - 背景擦除消息
@@ -1784,7 +1897,7 @@ class WindowsWindow(IWindow):
         # lParam: LOWORD = hit-test code, HIWORD = 鼠标消息标识符
         # 参考 MSDN 标准做法: https://learn.microsoft.com/en-us/windows/win32/learnwin32/setting-the-cursor-image
         elif msg == 0x0020:
-            hit_test_code = lparam & 0xFFFF  # LOWORD = hit-test code
+            hit_test_code = unsigned_low_word(lparam)  # LOWORD = hit-test code
 
             # ✅ 非客户区（标题栏、边框等）：交给 DefWindowProc 处理
             # HTCLIENT = 1，客户区由我们自行处理
@@ -1881,19 +1994,8 @@ class WindowsWindow(IWindow):
             # 仅当窗口设置了拖拽区域时拦截
             regions = self._drag_regions
             if regions:
-                # lparam 为屏幕坐标，转客户区坐标
-                screen_x = lparam & 0xFFFF
-                screen_y = (lparam >> 16) & 0xFFFF
-                # 处理符号扩展（多屏负坐标）
-                if screen_x > 32767:
-                    screen_x -= 65536
-                if screen_y > 32767:
-                    screen_y -= 65536
-                pt = wintypes.POINT(screen_x, screen_y)
-                user32.ScreenToClient(self._hwnd, byref(pt))
-                total_scale = self.get_total_scale()
-                lx = round(pt.x / total_scale)
-                ly = round(pt.y / total_scale)
+                # lparam 为屏幕坐标（有符号），统一解码 → 客户区逻辑像素
+                lx, ly = self._screen_point_from_lparam(lparam)
                 for r in regions:
                     if r.x <= lx < r.right and r.y <= ly < r.bottom:
                         return HTCAPTION  # 命中可拖拽区域
@@ -1904,8 +2006,8 @@ class WindowsWindow(IWindow):
         # === WM_DPICHANGED - DPI 变化（应用系统建议的新矩形）===
         elif msg == WM_DPICHANGED:
             # wparam 低字 = 新 x DPI，高字 = 新 y DPI
-            new_dpi_x = wparam & 0xFFFF
-            new_dpi_y = (wparam >> 16) & 0xFFFF
+            new_dpi_x = unsigned_low_word(wparam)
+            new_dpi_y = unsigned_high_word(wparam)
             new_dpi = new_dpi_x if new_dpi_x else new_dpi_y
             old_dpi = self._current_dpi or 96
             # lparam 指向建议的新窗口矩形（物理像素）
@@ -2001,11 +2103,7 @@ class WindowsWindow(IWindow):
 
         # WM_LBUTTONDOWN = 0x0201
         if msg == 0x0201:
-            x_physical = lparam & 0xFFFF
-            y_physical = (lparam >> 16) & 0xFFFF
-            # ✅ 将物理像素转换为逻辑像素（使用总缩放比例）
-            x = round(x_physical / total_scale)
-            y = round(y_physical / total_scale)
+            x, y = self._client_point_from_lparam(lparam)
             # 检测 Shift 和 Ctrl 键状态
             shift_pressed = (windll.user32.GetKeyState(0x10) & 0x8000) != 0  # VK_SHIFT
             ctrl_pressed = (windll.user32.GetKeyState(0x11) & 0x8000) != 0  # VK_CONTROL
@@ -2017,11 +2115,7 @@ class WindowsWindow(IWindow):
 
         # WM_LBUTTONUP = 0x0202
         elif msg == 0x0202:
-            x_physical = lparam & 0xFFFF
-            y_physical = (lparam >> 16) & 0xFFFF
-            # ✅ 将物理像素转换为逻辑像素（使用总缩放比例）
-            x = round(x_physical / total_scale)
-            y = round(y_physical / total_scale)
+            x, y = self._client_point_from_lparam(lparam)
             shift_pressed = (windll.user32.GetKeyState(0x10) & 0x8000) != 0
             ctrl_pressed = (windll.user32.GetKeyState(0x11) & 0x8000) != 0
             return MouseInputEvent(
@@ -2034,10 +2128,7 @@ class WindowsWindow(IWindow):
         # ✅ 双击由框架层合成，此处将 DBLCLK 当作第二次 MOUSE_DOWN 处理
         # Windows 双击消息序列：DOWN → UP → DBLCLK → UP
         elif msg == 0x0203:
-            x_physical = lparam & 0xFFFF
-            y_physical = (lparam >> 16) & 0xFFFF
-            x = round(x_physical / total_scale)
-            y = round(y_physical / total_scale)
+            x, y = self._client_point_from_lparam(lparam)
             shift_pressed = (windll.user32.GetKeyState(0x10) & 0x8000) != 0
             ctrl_pressed = (windll.user32.GetKeyState(0x11) & 0x8000) != 0
             return MouseInputEvent(
@@ -2048,11 +2139,7 @@ class WindowsWindow(IWindow):
 
         # WM_RBUTTONDOWN = 0x0204 - 鼠标右键按下
         elif msg == 0x0204:
-            x_physical = lparam & 0xFFFF
-            y_physical = (lparam >> 16) & 0xFFFF
-            # ✅ 将物理像素转换为逻辑像素（使用总缩放比例）
-            x = round(x_physical / total_scale)
-            y = round(y_physical / total_scale)
+            x, y = self._client_point_from_lparam(lparam)
             shift_pressed = (windll.user32.GetKeyState(0x10) & 0x8000) != 0
             ctrl_pressed = (windll.user32.GetKeyState(0x11) & 0x8000) != 0
             return MouseInputEvent(
@@ -2063,10 +2150,7 @@ class WindowsWindow(IWindow):
 
         # WM_RBUTTONUP = 0x0205 - 鼠标右键释放
         elif msg == 0x0205:
-            x_physical = lparam & 0xFFFF
-            y_physical = (lparam >> 16) & 0xFFFF
-            x = round(x_physical / total_scale)
-            y = round(y_physical / total_scale)
+            x, y = self._client_point_from_lparam(lparam)
             shift_pressed = (windll.user32.GetKeyState(0x10) & 0x8000) != 0
             ctrl_pressed = (windll.user32.GetKeyState(0x11) & 0x8000) != 0
             return MouseInputEvent(
@@ -2077,28 +2161,20 @@ class WindowsWindow(IWindow):
 
         # WM_CONTEXTMENU = 0x007B - 上下文菜单（右键菜单键或Shift+F10）
         elif msg == 0x007B:
-            x_screen = lparam & 0xFFFF
-            y_screen = (lparam >> 16) & 0xFFFF
-            if x_screen == -1 and y_screen == -1:
-                pass
+            # 键盘唤出：坐标为 (-1, -1)（有符号解码后才可能命中），使用当前光标位置
+            if is_negative_one_point(decode_point(lparam)):
+                cursor = wintypes.POINT()
+                user32.GetCursorPos(byref(cursor))
+                pt = cursor
+                user32.ScreenToClient(self._hwnd, byref(pt))
+                x, y = physical_to_logical(pt.x, pt.y, total_scale)
             else:
-
-                class _POINT(ctypes.Structure):
-                    _fields_ = [("x", ctypes.c_long), ("y", ctypes.c_long)]
-
-                pt = _POINT(x_screen, y_screen)
-                windll.user32.ScreenToClient(self._hwnd, ctypes.byref(pt))
-                x = round(pt.x / total_scale)
-                y = round(pt.y / total_scale)
-                return MouseInputEvent(EventType.CONTEXT_MENU, MouseEvent(x=x, y=y, button="right"), source=self._hwnd)
+                x, y = self._screen_point_from_lparam(lparam)
+            return MouseInputEvent(EventType.CONTEXT_MENU, MouseEvent(x=x, y=y, button="right"), source=self._hwnd)
 
         # WM_MOUSEMOVE = 0x0200
         elif msg == 0x0200:
-            x_physical = lparam & 0xFFFF
-            y_physical = (lparam >> 16) & 0xFFFF
-            # ✅ 将物理像素转换为逻辑像素（使用总缩放比例）
-            x = round(x_physical / total_scale)
-            y = round(y_physical / total_scale)
+            x, y = self._client_point_from_lparam(lparam)
             # ✅ 武装 WM_MOUSELEAVE 追踪：鼠标移出客户区时通知 UI 清理悬停状态
             self._arm_mouse_leave_tracking()
             return MouseInputEvent(EventType.MOUSE_MOVE, MouseEvent(x=x, y=y), source=self._hwnd)
@@ -2176,11 +2252,10 @@ class WindowsWindow(IWindow):
         # wparam: SIZE_RESTORED=0, SIZE_MINIMIZED=1, SIZE_MAXIMIZED=2, SIZE_MAXSHOW=4, SIZE_MAXHIDE=6
         # ✅ 修复：物理像素 → 逻辑像素（与鼠标事件坐标保持一致）
         elif msg == 0x0005:
-            width_physical = lparam & 0xFFFF
-            height_physical = (lparam >> 16) & 0xFFFF
+            width_physical, height_physical = decode_size(lparam)
             width = round(width_physical / total_scale)
             height = round(height_physical / total_scale)
-            size_type = wparam & 0xFFFF
+            size_type = unsigned_low_word(wparam)
             if size_type == 1:
                 return WindowInputEvent(
                     EventType.WINDOW_MINIMIZE, WindowEvent(width=width, height=height), source=self._hwnd
@@ -2200,8 +2275,8 @@ class WindowsWindow(IWindow):
         # WM_MOVE = 0x0003
         # ✅ 修复：物理像素 → 逻辑像素 + 跨屏检测
         elif msg == 0x0003:
-            x_physical = lparam & 0xFFFF
-            y_physical = (lparam >> 16) & 0xFFFF
+            # 屏幕坐标可能为负（多屏左侧/上方监视器）：必须按有符号 16 位解码
+            x_physical, y_physical = decode_point(lparam)
             x = round(x_physical / total_scale)
             y = round(y_physical / total_scale)
             self._check_monitor_changed()
@@ -2209,28 +2284,10 @@ class WindowsWindow(IWindow):
 
         # WM_MOUSEWHEEL = 0x020A - 鼠标滚轮
         elif msg == 0x020A:
-            # wparam 的高位字是 delta 值（120 的倍数）
-            # wparam 的低位字是按键状态
-            # lparam 包含鼠标坐标（屏幕坐标）
-            delta = (wparam >> 16) & 0xFFFF
-            # 转换为有符号数
-            if delta > 32767:
-                delta -= 65536
-
-            # 获取鼠标位置（屏幕坐标）
-            screen_x = lparam & 0xFFFF
-            screen_y = (lparam >> 16) & 0xFFFF
-
-            # 转换为窗口客户区坐标
-            from ctypes.wintypes import POINT
-
-            pt = POINT(screen_x, screen_y)
-            windll.user32.ScreenToClient(self._hwnd, byref(pt))
-
-            # ✅ 将物理像素转换为逻辑像素（使用总缩放比例）
-            total_scale = self.get_total_scale()
-            logical_x = round(pt.x / total_scale)
-            logical_y = round(pt.y / total_scale)
+            # wparam 的高位字是 delta 值（120 的倍数，有符号）
+            # wparam 的低位字是按键状态；lparam 为鼠标屏幕坐标（可为负）
+            delta = wheel_delta(wparam)
+            logical_x, logical_y = self._screen_point_from_lparam(lparam)
 
             # 获取修饰键状态
             ctrl_pressed = (windll.user32.GetKeyState(0x11) & 0x8000) != 0
@@ -2244,28 +2301,10 @@ class WindowsWindow(IWindow):
 
         # ✅ WM_MOUSEHWHEEL = 0x020E - 水平鼠标滚轮
         elif msg == 0x020E:
-            # wparam 的高位字是 delta 值（120 的倍数）
-            # wparam 的低位字是按键状态
-            # lparam 包含鼠标坐标（屏幕坐标）
-            delta = (wparam >> 16) & 0xFFFF
-            # 转换为有符号数
-            if delta > 32767:
-                delta -= 65536
-
-            # 获取鼠标位置（屏幕坐标）
-            screen_x = lparam & 0xFFFF
-            screen_y = (lparam >> 16) & 0xFFFF
-
-            # 转换为窗口客户区坐标
-            from ctypes.wintypes import POINT
-
-            pt = POINT(screen_x, screen_y)
-            windll.user32.ScreenToClient(self._hwnd, byref(pt))
-
-            # ✅ 将物理像素转换为逻辑像素（使用总缩放比例）
-            total_scale = self.get_total_scale()
-            logical_x = round(pt.x / total_scale)
-            logical_y = round(pt.y / total_scale)
+            # wparam 的高位字是 delta 值（120 的倍数，有符号）
+            # wparam 的低位字是按键状态；lparam 为鼠标屏幕坐标（可为负）
+            delta = wheel_delta(wparam)
+            logical_x, logical_y = self._screen_point_from_lparam(lparam)
 
             # 获取修饰键状态
             ctrl_pressed = (windll.user32.GetKeyState(0x11) & 0x8000) != 0
@@ -2367,7 +2406,7 @@ class WindowsWindow(IWindow):
         # === WM_ACTIVATE - 窗口激活/失活 ===
         elif msg == WM_ACTIVATE:
             # 低字: WA_INACTIVE=0 / WA_ACTIVE=1 / WA_CLICKACTIVE=2
-            activate_state = wparam & 0xFFFF
+            activate_state = unsigned_low_word(wparam)
             if activate_state == 0:
                 return WindowInputEvent(EventType.WINDOW_BLUR, WindowEvent(), source=self._hwnd)
             else:
@@ -2375,6 +2414,10 @@ class WindowsWindow(IWindow):
 
         # === WM_DESTROY - 窗口销毁 ===
         elif msg == WM_DESTROY:
+            # 释放窗口级原生资源（唤醒窗口/caret/HICON，幂等）
+            self._destroy_wake_window()
+            self._release_window_resources()
+            self._frame_timer_active = False
             # 清理本窗口的状态标量并取消路由注册
             self._drag_regions = None
             self._file_drop_enabled = False

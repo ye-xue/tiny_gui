@@ -182,21 +182,33 @@ class _FlexContainer(Component):
         child_sizes: List[Optional[Tuple[float, float]]] = [None] * len(children)
 
         # 交叉轴可用空间（减去 padding）
-        available_cross = cross_max - 2 * self.padding
-        if available_cross < 0:
+        if cross_max == INF:
             available_cross = INF
+        else:
+            available_cross = max(0, cross_max - 2 * self.padding)
+
+        # 交叉轴约束（Flutter RenderFlex.performLayout 做法）：
+        # - STRETCH：交叉轴直接 tight 到可用空间，子组件第一遍即按最终尺寸布局
+        # - 其他对齐：交叉轴 loose，子组件保持自然尺寸
+        # 每个子组件每帧只 layout 一次，无二次 re-layout
+        if self._cross_axis_align == CrossAxisAlignment.STRETCH and available_cross != INF:
+            child_cross_min = available_cross
+            child_cross_max = available_cross
+        else:
+            child_cross_min = 0
+            child_cross_max = available_cross
 
         max_child_cross = 0
         non_flex_main = 0
 
-        # ---- Phase 1: 布局非 flex 子组件 ----
+        # ---- Phase 1: 布局非 flex 子组件（单次，尺寸即最终尺寸） ----
         for i in non_flex_indices:
             child = children[i]
             child_constraints = self._make_constraints(
                 main_min=0,
                 main_max=INF,
-                cross_min=0,
-                cross_max=available_cross,
+                cross_min=child_cross_min,
+                cross_max=child_cross_max,
             )
             w, h = child.layout(child_constraints)
             child_main, child_cross = self._to_main_cross(w, h)
@@ -208,31 +220,22 @@ class _FlexContainer(Component):
             non_flex_main += child_main
             max_child_cross = max(max_child_cross, child_cross)
 
-        # ---- Phase 2: 布局 flex 子组件 ----
+        # ---- Phase 2: 布局 flex 子组件（单次，尺寸即最终尺寸） ----
         total_gaps = len(children) - 1
         total_main_with_spacing = non_flex_main + self.spacing * total_gaps + 2 * self.padding
-
-        # STRETCH 时，flex 子组件的交叉轴也应收紧（填满可用空间）
-        stretch_cross_min = (
-            available_cross if self._cross_axis_align == CrossAxisAlignment.STRETCH and available_cross != INF else 0
-        )
 
         if has_flex and main_max != INF:
             # 有约束：按比例分配剩余空间
             remaining = max(0, main_max - total_main_with_spacing)
             total_flex = sum(int(getattr(c, "flex", 1)) for c in flex_children)
-            allocated = []
-            for fc in flex_children:
-                alloc = int(remaining * int(getattr(fc, "flex", 1)) / total_flex) if total_flex > 0 else 0
-                allocated.append(alloc)
-
             for idx, fc in enumerate(flex_children):
-                alloc_main = allocated[idx]
+                flex_value = int(getattr(fc, "flex", 1))
+                alloc_main = int(remaining * flex_value / total_flex) if total_flex > 0 else 0
                 child_constraints = self._make_constraints(
                     main_min=alloc_main if getattr(fc, "fit", None) == FlexFit.FILL else 0,
                     main_max=alloc_main,
-                    cross_min=stretch_cross_min,
-                    cross_max=available_cross,
+                    cross_min=child_cross_min,
+                    cross_max=child_cross_max,
                 )
                 w, h = fc.layout(child_constraints)
                 child_main, child_cross = self._to_main_cross(w, h)
@@ -254,8 +257,8 @@ class _FlexContainer(Component):
                 child_constraints = self._make_constraints(
                     main_min=0,
                     main_max=INF,
-                    cross_min=stretch_cross_min,
-                    cross_max=available_cross,
+                    cross_min=child_cross_min,
+                    cross_max=child_cross_max,
                 )
                 w, h = child.layout(child_constraints)
                 child_main, child_cross = self._to_main_cross(w, h)
@@ -281,33 +284,7 @@ class _FlexContainer(Component):
 
         final_cross = max_child_cross + 2 * self.padding
 
-        # ---- Phase 2: 重布局非 flex 子组件（已知交叉轴最大值后收紧约束） ----
-        # 所有非 flex 子组件在已知交叉轴最大值后重新布局，这使得
-        # Divider/VerticalDivider 等组件可以填满交叉轴（Flutter 两阶段布局策略）。
-        # - STRETCH 对齐：收紧约束（cross_min = tight_cross），子组件强制填满交叉轴
-        # - 其他对齐：仅限制最大交叉轴（cross_min = 0），子组件可保持自然尺寸
-        tight_cross = max_child_cross
-        need_phase2 = tight_cross < available_cross
-        if need_phase2:
-            for i in range(len(children)):
-                if child_sizes[i] is not None and not self._is_flexible(children[i]):
-                    child = children[i]
-                    cross_min = tight_cross if self._cross_axis_align == CrossAxisAlignment.STRETCH else 0
-                    child_constraints = self._make_constraints(
-                        main_min=0,
-                        main_max=INF,
-                        cross_min=cross_min,
-                        cross_max=tight_cross,
-                    )
-                    w, h = child.layout(child_constraints)
-                    child_main, child_cross = self._to_main_cross(w, h)
-                    prev_size = child_sizes[i]
-                    prev_main = prev_size[0] if prev_size is not None else 0
-                    child_main = _safe_int(child_main, prev_main)
-                    child_cross = _safe_int(child_cross, tight_cross)
-                    child_sizes[i] = (child_main, child_cross)
-
-        # ---- Phase 4: 计算位置 ----
+        # ---- Phase 3: 计算位置 ----
         all_mains = [s[0] for s in child_sizes if s is not None]
         total_all_main = sum(all_mains)
 
@@ -357,15 +334,12 @@ class _FlexContainer(Component):
                 continue
             child_main, child_cross = child_size
 
-            # 交叉轴位置与尺寸（基于实际可用空间，而非 max_child_cross）
+            # 交叉轴位置（子组件尺寸 = layout() 返回值，不做任何覆盖）
             if cross_align == CrossAxisAlignment.CENTER:
                 child_cross_pos = self.padding + (avail_cross - child_cross) // 2
             elif cross_align == CrossAxisAlignment.END:
                 child_cross_pos = self.padding + (avail_cross - child_cross)
-            elif cross_align == CrossAxisAlignment.STRETCH:
-                child_cross_pos = self.padding
-                child_cross = cross_max - 2 * self.padding if cross_max != INF else avail_cross
-            else:  # START
+            else:  # START / STRETCH
                 child_cross_pos = self.padding
 
             self._set_child_bounds(child, current_main, child_cross_pos, child_main, child_cross)

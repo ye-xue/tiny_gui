@@ -247,6 +247,8 @@ class Scrollbar(Component):
             width = constraints.max_width if constraints.max_width != float("inf") else 100
             height = min(self.fixed_size, constraints.max_height)
 
+        # layout 返回值必须落在父约束内（clamp 到 min/max）
+        width, height = constraints.constrain(width, height)
         self.width = int(width)
         self.height = int(height)
 

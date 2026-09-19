@@ -6,7 +6,7 @@ UI组件核心
 from contextlib import contextmanager
 from dataclasses import dataclass
 from enum import Enum
-from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence, Set, Tuple, Type, TypeVar, Union, cast
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence, Tuple, Type, TypeVar, Union, cast
 
 from ..core.current_window import get_current_window
 from ..core.events import Event, EventType
@@ -135,9 +135,9 @@ class BoxConstraints:
         )
 
     def enforce(self, constraints: "BoxConstraints") -> "BoxConstraints":
-        """用另一个约束对当前约束取交集
+        """用另一个约束对当前约束取交集（Flutter BoxConstraints.enforce）
 
-        先将当前约束限制在给定约束范围内，再应用给定约束的 min。
+        将当前约束的 min/max 各自 clamp 到给定约束范围内。
 
         Args:
             constraints: 要强制执行的约束
@@ -145,11 +145,15 @@ class BoxConstraints:
         Returns:
             新的 BoxConstraints
         """
+
+        def _clamp(value: float, low: float, high: float) -> float:
+            return max(low, min(value, high))
+
         return BoxConstraints(
-            min_width=constraints.min_width,
-            max_width=max(constraints.min_width, min(self.max_width, constraints.max_width)),
-            min_height=constraints.min_height,
-            max_height=max(constraints.min_height, min(self.max_height, constraints.max_height)),
+            min_width=_clamp(self.min_width, constraints.min_width, constraints.max_width),
+            max_width=_clamp(self.max_width, constraints.min_width, constraints.max_width),
+            min_height=_clamp(self.min_height, constraints.min_height, constraints.max_height),
+            max_height=_clamp(self.max_height, constraints.min_height, constraints.max_height),
         )
 
     def deflate(self, left: float = 0, top: float = 0, right: float = 0, bottom: float = 0) -> "BoxConstraints":
@@ -180,10 +184,11 @@ class BoxConstraints:
 
 class Key:
     """
-    组件标识键，用于在组件列表中区分同类型的不同实例
+    组件标识键（用户侧标识元数据）
 
-    类似 Flutter 的 Key 系统，当列表中存在多个相同类型的组件时，
-    通过 Key 帮助框架识别哪个组件应该被复用、更新或重建。
+    与 Flutter Key 的语义不同：当前框架的列表复用/重建由 ForEach 自身的
+    `key=` 函数驱动，`Component.key` 不参与组件 diff。本类用于为组件提供
+    稳定的用户侧标识（如测试定位、业务侧查找），通过 ``Component.key`` 读写。
 
     用法:
         Key('item_1')
@@ -223,8 +228,9 @@ class ReactiveBinding:
 
     Attributes:
         cleanup: 解绑时调用的清理函数（由 ``bind()`` 返回）。
-        getter: 响应式值的 getter 函数（Signal/Computed getter），
-            仅保留用于检查与调试（如测试断言绑定存在），框架不会读取。
+        getter: 响应式值的 getter 函数（Signal/Computed getter）。
+            unmount 时保留到 ``_detached_bindings``，再次 mount 时据此重建订阅
+            （绑定可重建语义）。
     """
 
     cleanup: Callable[[], None]
@@ -244,6 +250,8 @@ def _wrap_property_setter(cls, prop_name, prop_obj):
             # 清理旧绑定（如果存在）
             if (old := self._reactive_bindings.pop(prop_name, None)) is not None:
                 old.cleanup()
+            # 运行时切换为新的响应式值：丢弃卸载时保留的旧 getter
+            self._detached_bindings.pop(prop_name, None)
 
             from ..core.binding import bind
 
@@ -253,6 +261,7 @@ def _wrap_property_setter(cls, prop_name, prop_obj):
             # 非响应式值：清理可能存在的旧绑定后直接赋值
             if (old := self._reactive_bindings.pop(prop_name, None)) is not None:
                 old.cleanup()
+            self._detached_bindings.pop(prop_name, None)
 
             original_fset(self, value)
 
@@ -268,14 +277,11 @@ class Component:
     组件基类 - Flutter 风格布局系统
     """
 
-    _reactive_props: Set[str] = set()
     # 显式标记：Window 子类重写为 True，用于替代 hasattr(x, 'focus_manager') 判别
     _is_window = False
 
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)
-
-        reactive_props = set()
 
         for name in dir(cls):
             if name.startswith("_"):
@@ -283,13 +289,7 @@ class Component:
 
             attr = getattr(cls, name, None)
             if isinstance(attr, property) and attr.fset is not None:
-                reactive_props.add(name)
                 _wrap_property_setter(cls, name, attr)
-
-        if hasattr(cls, "_reactive_props") and cls._reactive_props:
-            reactive_props.update(cls._reactive_props)
-
-        cls._reactive_props = reactive_props
 
     @classmethod
     def _wrap_own_properties(cls):
@@ -322,6 +322,8 @@ class Component:
         """
         # 响应式属性绑定：{prop_name: ReactiveBinding(cleanup, getter)}
         self._reactive_bindings: Dict[str, ReactiveBinding] = {}
+        # 卸载后保留的绑定 getter（{prop_name: getter}），再次 mount 时重建订阅
+        self._detached_bindings: Dict[str, Callable] = {}
         # 生命周期副作用清理函数列表（由 create_effect 创建，非属性绑定）
         self._effect_cleanups: list = []
 
@@ -891,13 +893,13 @@ class Component:
 
         生命周期顺序：
         1. before_mount() - 挂载前（数据预加载、验证等）
-        2. on_mount() - 挂载后（启动定时器、建立连接等）
-        3. 递归挂载子组件
+        2. 重建响应式属性绑定（unmount 时保留了 getter，见下）
+        3. on_mount() - 挂载后（启动定时器、建立连接等）
+        4. 递归挂载子组件
 
-        注意：mount 不会重建任何响应式绑定——属性绑定在构造时建立、
-        unmount 时销毁且不可恢复。需要"隐藏后重新显示"的场景应使用
-        Show / ForEach / Match 的 builder 模式（销毁重建新实例），
-        而非对同一实例反复 mount/unmount。
+        绑定语义（绑定可重建）：属性绑定在构造时建立；unmount 时仅清理订阅
+        （保留 getter）；再次 mount 时自动按保留的 getter 重建订阅。因此同一
+        实例可以安全地"移除→重新加入"组件树并继续响应数据变化。
         """
         if not self._is_mounted:
             # 1. 调用挂载前钩子
@@ -906,10 +908,20 @@ class Component:
             # 2. 标记为已挂载
             self._is_mounted = True
 
-            # 3. 调用挂载后钩子
+            # 3. 重建卸载时保留的属性绑定（绑定可重建语义）
+            if self._detached_bindings:
+                from ..core.binding import bind
+
+                detached = self._detached_bindings
+                self._detached_bindings = {}
+                for prop_name, getter in detached.items():
+                    cleanup = bind(self, **{prop_name: getter})
+                    self._reactive_bindings[prop_name] = ReactiveBinding(cleanup=cleanup, getter=getter)
+
+            # 4. 调用挂载后钩子
             self.on_mount()
 
-            # 4. 递归挂载子组件
+            # 5. 递归挂载子组件
             for child in self.all_children:
                 if hasattr(child, "mount"):
                     child.mount()
@@ -921,14 +933,13 @@ class Component:
         这个方法会：
         1. 递归卸载子组件（如果已挂载）
         2. 调用 on_unmount() 钩子（如果已挂载）
-        3. 清理响应式订阅（始终执行）
+        3. 清理响应式订阅（始终执行；属性绑定的 getter 保留，供再次 mount 重建）
         4. 停止动画/定时器（始终执行）
 
-        注意：这是组件销毁时的统一清理入口。
-        对响应式绑定而言 unmount 是**终止操作**：属性绑定与生命周期
-        effect 被清空后不会在再次 mount 时重建。需要"隐藏后重新显示"
-        的场景应使用 Show / ForEach / Match 的 builder 模式重建新实例，
-        而非对同一实例反复 mount/unmount。
+        绑定语义（绑定可重建）：unmount 仅清理订阅，不丢弃属性绑定的 getter；
+        再次 mount 时自动重建订阅，组件从"可见但永不更新"的僵尸状态中恢复。
+        生命周期 effect（``create_effect``）仍是销毁语义，由组件在 on_mount
+        中按需重新创建。
         """
         # 1. 如果已挂载，递归卸载子组件并调用钩子
         if self._is_mounted:
@@ -949,12 +960,14 @@ class Component:
                 fm.unregister(self)
 
         # 2. 清理响应式订阅（始终执行，无论是否挂载）
-        # 属性绑定清理
-        for binding in self._reactive_bindings.values():
+        # 属性绑定：清理订阅但保留 getter，供再次 mount 时重建（绑定可重建语义）
+        self._detached_bindings = {}
+        for prop_name, binding in self._reactive_bindings.items():
             try:
                 binding.cleanup()
             except Exception as e:
                 logger.warning("Error cleaning up reactive binding: %s", e)
+            self._detached_bindings[prop_name] = binding.getter
         self._reactive_bindings.clear()
         # 生命周期副作用清理
         for cleanup in self._effect_cleanups:

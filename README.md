@@ -1025,6 +1025,10 @@ Tiny GUI 的平台层通过抽象接口解耦，但**当前仅有 Windows 后端
 | **macOS** | ❌ 未实现 | — | 抽象层 `IRenderer` / `ISystem` / `IWindow` 已就绪，待实现 Core Graphics 后端 |
 | **Linux** | ❌ 未实现 | — | 抽象层已就绪，待实现 Cairo / X11 后端 |
 
+### 单窗口限制（P2-3 定调方案 A）
+
+框架**当前只支持单窗口应用**：进程级当前窗口引用、`WindowsWindowManager`、隐藏唤醒窗口、Direct2D 共享工厂均按单窗口设计。一个进程同时创建多个 `Window` 实例不受支持；需要多窗口时需引入 `WindowContext` 隔离全局状态（未实现，见 [TODO.md](TODO.md) P2-3 方案 B）。
+
 ### 抽象层设计
 
 平台无关代码位于 `core/`、`theme/`、`ui/`，通过以下接口与平台层交互：

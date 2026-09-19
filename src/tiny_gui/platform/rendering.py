@@ -679,7 +679,10 @@ class IRenderer(ABC):
 
     @abstractmethod
     def invalidate(self, window_handle, rect: Optional[Rect] = None):
-        """使区域无效，触发重绘
+        """使区域无效，触发**异步**重绘
+
+        实现方不得同步绘制（如调用 UpdateWindow），帧调度统一由
+        SetTimer→WM_TIMER→WM_PAINT 链路负责。
 
         Args:
             window_handle: 窗口句柄

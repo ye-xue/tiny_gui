@@ -13,6 +13,7 @@ Windows 平台窗口管理器（内部助手）
 argtypes 设置，供 WindowsWindow 导入使用。
 """
 
+import atexit
 import ctypes
 import os
 import queue
@@ -464,13 +465,17 @@ class WindowsWindowManager:
         self._setup_dpi_awareness()
 
         # 初始化 COM（任务栏进度与跳转列表需要 COM 支持）
-        # 忽略已初始化的返回值，沿用现有初始化即可
+        # S_OK=0 / S_FALSE=1（已初始化，仍需配对 CoUninitialize）
+        self._com_initialized = False
         try:
-            ole32.CoInitializeEx(None, COINIT_APARTMENTTHREADED)
+            hr = ole32.CoInitializeEx(None, COINIT_APARTMENTTHREADED)
+            self._com_initialized = hr in (0, 1)
         except OSError as e:
             logger.warning("CoInitializeEx failed: %s", e)
 
         self._taskbar_list = None  # 缓存 ITaskbarList3 COM 实例指针
+        # 进程退出兜底清理（shutdown_system 亦会显式调用 cleanup）
+        atexit.register(self.cleanup)
 
         self._window_procs = {}  # 存储每个窗口类的 WNDPROC 引用，防止 GC
         self._class_names = set()  # 已注册的窗口类名
@@ -621,6 +626,21 @@ class WindowsWindowManager:
 
         self._taskbar_list = ptr
         return ptr
+
+    def cleanup(self):
+        """进程退出清理（幂等）：Release 任务栏 COM 实例 + CoUninitialize
+
+        由 ``shutdown_system()`` 与 ``atexit`` 兜底调用；重复调用安全。
+        """
+        if self._taskbar_list is not None:
+            self._release_com(self._taskbar_list)
+            self._taskbar_list = None
+        if self._com_initialized:
+            try:
+                ole32.CoUninitialize()
+            except Exception:
+                logger.debug("CoUninitialize failed", exc_info=True)
+            self._com_initialized = False
 
     # ==================== WndProc 路由 ====================
 

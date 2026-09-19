@@ -4,9 +4,11 @@ GridView 网格布局组件（Flutter GridView）
 
 from typing import List, Optional, Tuple, Union
 
+from ...core.events import EventType, MouseInputEvent
 from ...platform.rendering import IGraphicsContext
 from ..core import BoxConstraints, Component
-from ..enums import CrossAxisAlignment, MainAxisAlignment
+from ..enums import CrossAxisAlignment, MainAxisAlignment, ScrollbarMode, ScrollPhysics
+from ._virtual_scroll_container import fixed_extent_content_size, fixed_extent_visible_range
 
 _GRID_MAIN_ALIGNMENTS = {
     MainAxisAlignment.START,
@@ -37,6 +39,11 @@ class GridView(Component):
         run_spacing: int = 10,
         main_axis_align: Union[MainAxisAlignment, str] = MainAxisAlignment.START,
         cross_axis_align: Union[CrossAxisAlignment, str] = CrossAxisAlignment.START,
+        item_extent: Optional[int] = None,
+        scrollbar_mode: Union[ScrollbarMode, str] = ScrollbarMode.THUMB_ONLY,
+        physics: Union[ScrollPhysics, str] = ScrollPhysics.CLAMPING,
+        overscan_count: int = 2,
+        shrink_wrap: bool = False,
         child: Optional[Component] = None,
         key=None,
     ):
@@ -50,9 +57,17 @@ class GridView(Component):
             run_spacing: 交叉轴方向行间距
             main_axis_align: 主轴对齐方式
             cross_axis_align: 交叉轴对齐方式
+            item_extent: 固定行高（设置后启用垂直滚动 + 行虚拟化；None = 全量布局、不滚动）
+            scrollbar_mode: 滚动条模式（仅虚拟滚动模式生效）
+            physics: 滚动摩擦策略（仅虚拟滚动模式生效）
+            overscan_count: 视口上下各预布局的缓冲行数
+            shrink_wrap: 是否收缩为内容高度（True 时禁用滚动）
             child: 单个子组件
             key: 组件的可选标识 key
         """
+        # scrollbar_mode setter 访问 self.scrollbar，必须前置初始化
+        self.scrollbar = None
+
         super().__init__(key=key)
         self.columns = columns
         self.max_cross_axis_extent = max_cross_axis_extent
@@ -61,11 +76,34 @@ class GridView(Component):
         self.main_axis_align = self.convert_enum(main_axis_align, MainAxisAlignment)
         self.cross_axis_align = self.convert_enum(cross_axis_align, CrossAxisAlignment)
 
+        # 滚动 / 虚拟化状态
+        self.scroll_offset: float = 0
+        self.max_scroll: float = 0
+        self._content_size: float = 0
+        self._virtual_laid_out: set = set()
+        self._virtual_ready = False
+        self.item_extent = item_extent
+        self.scrollbar_mode = self.convert_enum(scrollbar_mode, ScrollbarMode)
+        self.physics = self.convert_enum(physics, ScrollPhysics)
+        self.overscan_count = overscan_count
+        self.shrink_wrap = shrink_wrap
+
+        if self._item_extent is not None and self._scrollbar_mode != ScrollbarMode.NEVER:
+            from .scrollbar import Scrollbar
+
+            self.scrollbar = Scrollbar(
+                orientation="vertical", mode=self._scrollbar_mode, on_scroll=self._on_scrollbar_scroll
+            )
+            self.add_child(self.scrollbar)
+
         if children:
             for c in children:
                 self.add_child(c)
         if child is not None:
             self.add_child(child)
+
+        if self._item_extent is not None:
+            self.on(EventType.MOUSE_WHEEL, self._handle_mouse_wheel_event)
 
     @property
     def columns(self) -> int:
@@ -127,6 +165,62 @@ class GridView(Component):
         self._run_spacing = value
         self.request_layout()
 
+    @property
+    def item_extent(self) -> Optional[int]:
+        """固定行高（None = 全量布局、不滚动）"""
+        return self._item_extent
+
+    @item_extent.setter
+    def item_extent(self, value: Optional[int]):
+        if value is not None and value <= 0:
+            raise ValueError("item_extent must be a positive int or None")
+        self._item_extent = value
+        self._virtual_laid_out.clear()
+        self._virtual_ready = False
+        self.request_layout()
+
+    @property
+    def scrollbar_mode(self) -> ScrollbarMode:
+        return self._scrollbar_mode
+
+    @scrollbar_mode.setter
+    def scrollbar_mode(self, value: Union[ScrollbarMode, str]):
+        self._scrollbar_mode = self.convert_enum(value, ScrollbarMode)
+        if self.scrollbar:
+            self.scrollbar.mode = self._scrollbar_mode
+
+    @property
+    def physics(self) -> ScrollPhysics:
+        return self._physics
+
+    @physics.setter
+    def physics(self, value: Union[ScrollPhysics, str]):
+        self._physics = self.convert_enum(value, ScrollPhysics)
+
+    @property
+    def overscan_count(self) -> int:
+        return self._overscan_count
+
+    @overscan_count.setter
+    def overscan_count(self, value: int):
+        self._overscan_count = max(0, int(value))
+        self._virtual_laid_out.clear()
+        self._virtual_ready = False
+        self.request_layout()
+
+    @property
+    def shrink_wrap(self) -> bool:
+        return self._shrink_wrap
+
+    @shrink_wrap.setter
+    def shrink_wrap(self, value: bool):
+        self._shrink_wrap = value
+        self.request_layout()
+
+    def _items(self) -> List[Component]:
+        """可见的非滚动条子项（虚拟化索引基于此列表）"""
+        return [c for c in self._children if c is not self.scrollbar and c.visible]
+
     def _calc_columns(self, available_width: float) -> int:
         """根据可用宽度计算列数
 
@@ -161,6 +255,9 @@ class GridView(Component):
         return (total_w, total_h)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        if self._item_extent is not None:
+            return self._layout_virtual_grid(constraints)
+
         # 忽略隐藏的子组件：隐藏项移出网格流，后续项紧凑重排
         children = [c for c in self._children if c.visible]
         if not children:
@@ -234,6 +331,205 @@ class GridView(Component):
 
         return (self.width, self.height)
 
+    # ---- 固定行高虚拟滚动 ----
+
+    def _layout_virtual_item(self, child: Component, cell_width: float, extent: int) -> Tuple[float, float]:
+        child_constraints = BoxConstraints(
+            min_width=0, max_width=cell_width, min_height=extent, max_height=extent
+        )
+        child_w, child_h = child.layout(child_constraints)
+        if child_w == float("inf"):
+            child_w = cell_width
+        if child_h == float("inf"):
+            child_h = float(extent)
+        self._virtual_laid_out.add(id(child))
+        return (child_w, child_h)
+
+    def _virtual_row_metrics(self, available_width: float, item_count: int):
+        """计算虚拟网格的列数 / 单元格宽度 / 行数 / 内容高度"""
+        assert self._item_extent is not None
+        columns = self._calc_columns(available_width)
+        total_spacing_w = self.spacing * (columns - 1) if columns > 1 else 0
+        cell_width = max(0.0, (available_width - total_spacing_w) / columns)
+        rows = (item_count + columns - 1) // columns
+        content_height = fixed_extent_content_size(rows, self._item_extent, self.run_spacing, 0) if rows else 0.0
+        return columns, cell_width, rows, content_height
+
+    def _virtual_cell_x(self, col: int, cell_width: float, child_width: float) -> float:
+        cell_start_x = col * (cell_width + self.spacing)
+        if self._main_axis_align == MainAxisAlignment.CENTER:
+            return cell_start_x + (cell_width - child_width) // 2
+        elif self._main_axis_align == MainAxisAlignment.END:
+            return cell_start_x + (cell_width - child_width)
+        return cell_start_x
+
+    def _layout_virtual_grid(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        extent = self._item_extent
+        assert extent is not None
+        items = self._items()
+        n = len(items)
+        self._virtual_laid_out.clear()
+        self._virtual_ready = False
+
+        available_width = constraints.max_width
+        if available_width == float("inf"):
+            available_width = self.width if self.width > 0 else 0.0
+            if available_width <= 0 and n:
+                max_pref = 0.0
+                for c in items[: max(self._columns * 2, 1)]:
+                    pref_w, _ = c.get_preferred_size()
+                    max_pref = max(max_pref, float(pref_w))
+                available_width = max_pref * self._columns + self.spacing * max(0, self._columns - 1)
+
+        columns, cell_width, rows, content_height = self._virtual_row_metrics(available_width, n)
+        self._content_size = content_height
+
+        if constraints.max_height != float("inf") and not self._shrink_wrap:
+            viewport_height = int(constraints.max_height)
+            self.max_scroll = max(0.0, content_height - viewport_height)
+            if self._physics == ScrollPhysics.CLAMPING:
+                self.scroll_offset = max(0, min(self.scroll_offset, self.max_scroll))
+        else:
+            viewport_height = int(content_height)
+            self.max_scroll = 0.0
+            self.scroll_offset = 0.0
+
+        start_row, end_row = fixed_extent_visible_range(
+            self.scroll_offset, viewport_height, extent, self.run_spacing, 0, rows, self._overscan_count
+        )
+        stride = extent + self.run_spacing
+
+        for row in range(rows):
+            row_y = row * stride - self.scroll_offset
+            for col in range(columns):
+                idx = row * columns + col
+                if idx >= n:
+                    break
+                child = items[idx]
+                if start_row <= row < end_row:
+                    child_w, child_h = self._layout_virtual_item(child, cell_width, extent)
+                    child_x = self._virtual_cell_x(col, cell_width, child_w)
+                    child.set_bounds_internal(int(child_x), int(row_y), int(child_w), int(child_h))
+                else:
+                    # 视口外：仅平移主轴 offset（不布局），避免 stale 位置参与渲染/命中
+                    child.offset_y = row_y
+
+        viewport_width = constraints.max_width if constraints.max_width != float("inf") else available_width
+
+        if self.scrollbar:
+            scrollbar_width = self.scrollbar.fixed_size
+            self.scrollbar.update_scroll_state(
+                int(self.scroll_offset), int(self.max_scroll), viewport_height, int(content_height)
+            )
+            self.scrollbar.set_bounds_internal(int(viewport_width) - scrollbar_width, 0, scrollbar_width, viewport_height)
+
+        self._virtual_ready = True
+        result = constraints.constrain(viewport_width, viewport_height)
+        self.width, self.height = result
+        return result
+
+    def _sync_virtual_viewport(self) -> bool:
+        """滚动后同步虚拟视口：平移行 offset + 懒布局进入视口的行（不触发整树 layout）"""
+        if self._item_extent is None or not self._virtual_ready or self._shrink_wrap:
+            return False
+
+        extent = self._item_extent
+        items = self._items()
+        n = len(items)
+        columns, cell_width, rows, _ = self._virtual_row_metrics(self.width, n)
+
+        start_row, end_row = fixed_extent_visible_range(
+            self.scroll_offset, self.height, extent, self.run_spacing, 0, rows, self._overscan_count
+        )
+        stride = extent + self.run_spacing
+
+        for row in range(rows):
+            row_y = row * stride - self.scroll_offset
+            for col in range(columns):
+                idx = row * columns + col
+                if idx >= n:
+                    break
+                child = items[idx]
+                if start_row <= row < end_row:
+                    if id(child) not in self._virtual_laid_out:
+                        child_w, child_h = self._layout_virtual_item(child, cell_width, extent)
+                    else:
+                        child_w, child_h = child.width, child.height
+                    child_x = self._virtual_cell_x(col, cell_width, child_w)
+                    child.set_bounds_internal(int(child_x), int(row_y), int(child_w), int(child_h))
+                else:
+                    child.offset_y = row_y
+
+        if self.scrollbar:
+            self.scrollbar.update_scroll_state(
+                int(self.scroll_offset), int(self.max_scroll), int(self.height), int(self._content_size)
+            )
+            self.scrollbar.notify_scroll_active()
+
+        self.request_repaint()
+        return True
+
+    def _handle_mouse_wheel(self, event) -> bool:
+        if self._item_extent is None or not self._virtual_ready:
+            return False
+        delta = event.mouse.wheel_delta if hasattr(event.mouse, "wheel_delta") else 0
+        if delta == 0:
+            return False
+
+        self.scroll_offset -= int(delta / 120 * 40)
+        if self._physics == ScrollPhysics.CLAMPING:
+            self.scroll_offset = max(0, min(self.scroll_offset, self.max_scroll))
+
+        self._sync_virtual_viewport()
+        event.stop_propagation()
+        return True
+
+    def _handle_mouse_wheel_event(self, event):
+        if not isinstance(event, MouseInputEvent):
+            return
+        if self.hit_test(event.mouse.x, event.mouse.y):
+            self._handle_mouse_wheel(event)
+
+    def _on_scrollbar_scroll(self, offset: int):
+        self.scroll_offset = offset
+        if self.scrollbar:
+            self.scrollbar.notify_scroll_active()
+        if not self._sync_virtual_viewport():
+            self.request_layout()
+            self.request_repaint()
+
     def render(self, context: IGraphicsContext):
+        context.save_clip()
+        context.clip_rect(0, 0, self.width, self.height)
+
         for child in self._children:
+            if child is self.scrollbar:
+                continue
+            if not child.visible:
+                continue
+            if child.offset_y + child.height < 0 or child.offset_y > self.height:
+                continue
             child.paint(context)
+
+        context.restore_clip()
+
+        if self.scrollbar and self.scrollbar.visible:
+            self.scrollbar.paint(context)
+
+    def find_component_at(self, x: float, y: float):
+        if not self.visible or not self.contains_point(x, y):
+            return None
+
+        if self.scrollbar and self.scrollbar.visible and self.max_scroll > 0:
+            result = self.scrollbar.find_component_at(x - self.scrollbar.offset_x, y - self.scrollbar.offset_y)
+            if result:
+                return result
+
+        for child in reversed(self._children):
+            if child is self.scrollbar or not child.visible:
+                continue
+            result = child.find_component_at(x - child.offset_x, y - child.offset_y)
+            if result:
+                return result
+
+        return self

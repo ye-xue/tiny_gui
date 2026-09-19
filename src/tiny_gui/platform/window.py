@@ -99,6 +99,47 @@ class WindowState:
     flags: int = 0             # 平台特定标志位（Win32 WINDOWPLACEMENT.flags）
 
 
+class IRootHost(ABC):
+    """UI 根组件（Window）暴露给平台层的窄接口
+
+    平台层只通过这些方法驱动 UI，不触碰任何 UI 私有状态
+    （如 ``_frame_scheduled`` / ``_on_paint`` / ``_on_timer``）：
+
+    - 绘制请求（WM_PAINT）：``on_paint_requested``
+    - 动画帧定时器（模拟 VSync）：``on_animation_timer``
+    - 通用定时器：``on_timer``
+    - 鼠标离开客户区（WM_MOUSELEAVE）：``on_pointer_leave``
+    - 鼠标捕获被系统夺走（WM_CAPTURECHANGED）：``on_capture_lost``
+
+    由 ``ui.window.Window`` 实现；headless 及其他后端通过同一接口接入。
+    """
+
+    @abstractmethod
+    def on_paint_requested(self, hwnd: Any) -> None:
+        """请求立即绘制（平台绘制消息的同步路径）"""
+        pass
+
+    @abstractmethod
+    def on_animation_timer(self) -> None:
+        """动画帧定时器到达（模拟 VSync）：重置帧调度标志并请求重绘"""
+        pass
+
+    @abstractmethod
+    def on_timer(self, timer_id: int) -> None:
+        """通用定时器到达（转发给组件树）"""
+        pass
+
+    @abstractmethod
+    def on_pointer_leave(self) -> None:
+        """鼠标离开窗口客户区（WM_MOUSELEAVE）"""
+        pass
+
+    @abstractmethod
+    def on_capture_lost(self) -> None:
+        """鼠标捕获被系统夺走（WM_CAPTURECHANGED）"""
+        pass
+
+
 class IWindow(ABC):
     """每窗口的平台抽象接口
 
@@ -252,7 +293,7 @@ class IWindow(ABC):
         本实现用SetTimer模拟VSync：
         - 根据显示器实际刷新率计算帧间隔
         - WM_TIMER是最低优先级消息，用户事件优先处理
-        - One-shot设计：触发后KillTimer，在_on_paint中按需重新调度
+        - One-shot设计：触发后KillTimer，由 UI 根组件按需重新调度
         """
         pass
 

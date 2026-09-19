@@ -57,6 +57,27 @@ class _FlexFill(Flexible):
         super().__init__(child=_FixedChild(child_w, child_h), flex=flex, fit=FlexFit.FILL)
 
 
+class _CountingChild(Component):
+    """记录 layout 调用次数的固定尺寸子组件"""
+
+    def __init__(self, width=50, height=30):
+        super().__init__()
+        self._pref_w = width
+        self._pref_h = height
+        self.layout_calls = 0
+
+    def get_preferred_size(self):
+        return (self._pref_w, self._pref_h)
+
+    def layout(self, constraints):
+        self.layout_calls += 1
+        w = max(constraints.min_width, min(self._pref_w, constraints.max_width))
+        h = max(constraints.min_height, min(self._pref_h, constraints.max_height))
+        self.width = w
+        self.height = h
+        return (w, h)
+
+
 class TestRowBasic:
     """测试 Row 基本属性和默认行为"""
 
@@ -374,8 +395,8 @@ class TestRowCrossAxisAlignment:
         assert child.offset_y == 10
         assert child.height == 100 - 20
 
-    def test_phase2_relayout_with_infinite_cross(self):
-        """Phase 2 重布局：无限交叉轴约束下，Divider 仍撑满 Row 内容区"""
+    def test_vertical_divider_fills_bounded_row_cross(self):
+        """单次布局：垂直 Divider 在有限交叉轴约束下自行撑满 Row 内容区"""
         row = Row(
             children=[
                 Text(text="左"),
@@ -385,11 +406,19 @@ class TestRowCrossAxisAlignment:
             spacing=4,
             padding=0,
         )
-        row.layout(BoxConstraints(0, 500, 0, float("inf")))
+        w, h = row.layout(BoxConstraints(0, 500, 0, 100))
 
         divider = row._children[1]
-        text = row._children[0]
-        assert divider.height == text.height
+        assert divider.height == 100
+        assert h == 100
+
+    def test_vertical_divider_unbounded_uses_own_height(self):
+        """无限交叉轴下垂直 Divider 使用自身占位高度（不再依赖二次布局兜底）"""
+        row = Row(children=[Divider(direction=DividerDirection.VERTICAL)], padding=0)
+        row.layout(BoxConstraints(0, 500, 0, float("inf")))
+
+        divider = row._children[0]
+        assert divider.height == 1
 
 
 class TestRowMainAxisSize:
@@ -779,3 +808,51 @@ class TestRowHiddenChildren:
         row = Row(children=[c1, f1, hidden_flex], spacing=0, padding=0, main_axis_size=MainAxisSize.MAX)
         row.layout(BoxConstraints(0, 300, 0, 100))
         assert f1.width == 300 - 30  # 剩余空间只分配给可见的 flex 子组件
+
+
+class TestRowSinglePassLayout:
+    """P0-1: Flutter 单次布局——每个子组件每帧只 layout 一次，无二次 re-layout"""
+
+    def test_non_flex_children_layout_once(self):
+        c1 = _CountingChild(30, 20)
+        c2 = _CountingChild(40, 50)
+        row = Row(children=[c1, c2], spacing=4, padding=4)
+        row.layout(BoxConstraints(0, 300, 0, 100))
+        assert c1.layout_calls == 1
+        assert c2.layout_calls == 1
+
+    def test_flex_children_layout_once(self):
+        f1 = Flexible(child=_CountingChild(30, 20), flex=1, fit=FlexFit.FILL)
+        c1 = _CountingChild(30, 20)
+        row = Row(children=[c1, f1], spacing=4, padding=4)
+        row.layout(BoxConstraints(0, 300, 0, 100))
+        assert c1.layout_calls == 1
+        assert f1.children[0].layout_calls == 1
+
+    def test_stretch_layout_once_and_fills_cross(self):
+        c1 = _CountingChild(30, 20)
+        c2 = _CountingChild(40, 30)
+        row = Row(children=[c1, c2], cross_axis_align=CrossAxisAlignment.STRETCH)
+        w, h = row.layout(BoxConstraints(0, 500, 0, 100))
+        assert c1.layout_calls == 1
+        assert c2.layout_calls == 1
+        assert c1.height == 100
+        assert c2.height == 100
+        assert h == 100
+
+    def test_stretch_with_flex_child_fills_cross(self):
+        f1 = Flexible(child=_CountingChild(30, 20), flex=1, fit=FlexFit.FILL)
+        row = Row(children=[f1], cross_axis_align=CrossAxisAlignment.STRETCH)
+        w, h = row.layout(BoxConstraints(0, 500, 0, 100))
+        assert f1.children[0].layout_calls == 1
+        assert f1.children[0].height == 100
+        assert h == 100
+
+    def test_deep_nesting_linear_layout_calls(self):
+        """深层嵌套成本线性：每层只调用一次子组件 layout"""
+        child = _CountingChild(10, 10)
+        node = child
+        for _ in range(6):
+            node = Column(children=[node], padding=1)
+        node.layout(BoxConstraints(0, 200, 0, 200))
+        assert child.layout_calls == 1

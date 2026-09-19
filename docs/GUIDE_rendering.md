@@ -43,7 +43,7 @@ create_effect 回调执行
 
 **关键代码位置：**
 - `src/tiny_gui/core/reactive.py` - SignalNode.set_value() 和 EffectNode.execute()
-- `src/tiny_gui/ui/core.py` - Component._auto_subscribe_reactive_props()
+- `src/tiny_gui/ui/core.py` - `_wrap_property_setter`（属性 setter 自动包装与响应式绑定）
 
 ---
 
@@ -331,8 +331,6 @@ def _render_component(self, component: Component, context: IGraphicsContext):
         
         # 递归渲染子组件
         for child in getattr(component, 'children', []):
-            self._render_component(child, context)
-        for child in getattr(component, 'children_list', []):
             self._render_component(child, context)
     
     finally:

@@ -61,24 +61,14 @@ class SizedBox(Component):
 
         child = self._children[0]
 
-        if self.preferred_width is not None and self.preferred_height is not None:
-            child_constraints = BoxConstraints.tight(self.preferred_width, self.preferred_height)
-        elif self.preferred_width is not None:
-            child_constraints = BoxConstraints(
-                min_width=self.preferred_width,
-                max_width=self.preferred_width,
-                min_height=constraints.min_height,
-                max_height=constraints.max_height,
-            )
-        elif self.preferred_height is not None:
-            child_constraints = BoxConstraints(
-                min_width=constraints.min_width,
-                max_width=constraints.max_width,
-                min_height=self.preferred_height,
-                max_height=self.preferred_height,
-            )
-        else:
-            child_constraints = constraints
+        # 固定尺寸通道构造附加约束，再与父约束取交集（Flutter SizedBox._additionalConstraints.enforce）
+        manual = BoxConstraints(
+            min_width=self.preferred_width if self.preferred_width is not None else 0,
+            max_width=self.preferred_width if self.preferred_width is not None else float("inf"),
+            min_height=self.preferred_height if self.preferred_height is not None else 0,
+            max_height=self.preferred_height if self.preferred_height is not None else float("inf"),
+        )
+        child_constraints = manual.enforce(constraints)
 
         child_width, child_height = child.layout(child_constraints)
 

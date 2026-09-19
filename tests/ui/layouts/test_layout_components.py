@@ -472,24 +472,24 @@ class TestStack:
         assert w == 0
         assert h == 0
 
-    def test_single_child(self):
+    def test_single_child_hugs_content(self):
         child = _FixedChild(100, 80)
         s = Stack(children=[child])
         w, h = s.layout(BoxConstraints(0, 500, 0, 500))
-        assert w == 500
-        assert h == 500
+        assert w == 100
+        assert h == 80
 
-    def test_multiple_children(self):
+    def test_multiple_children_hugs_largest(self):
         c1 = _FixedChild(100, 80)
         c2 = _FixedChild(60, 40)
         s = Stack(children=[c1, c2])
         w, h = s.layout(BoxConstraints(0, 500, 0, 500))
-        assert w == 500
-        assert h == 500
+        assert w == 100
+        assert h == 80
 
-    def test_expands_to_constraints(self):
+    def test_expands_to_constraints_with_expand_fit(self):
         child = _FixedChild(100, 80)
-        s = Stack(children=[child])
+        s = Stack(children=[child], fit=StackFit.EXPAND)
         w, h = s.layout(BoxConstraints(0, 300, 0, 200))
         assert w == 300
         assert h == 200

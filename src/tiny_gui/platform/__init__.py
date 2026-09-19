@@ -15,13 +15,16 @@
     - system.py（WindowsSystem）、window.py（WindowsWindow）、
       window_manager.py（WindowsWindowManager）、d2d_renderer.py、font_fallback.py
 
-Windows 后端（单窗口设计）：
+Windows 后端（单窗口设计，P2-3 定调方案 A）：
 - WindowsWindow 实现 IWindow：构造即建窗，直接调用 Win32 API，持有全部每窗口
   状态（标量属性）。UI 层通过 PlatformWindow 别名使用。
 - WindowsWindowManager 为内部助手：窗口类注册、WndProc 路由（hwnd→WindowsWindow）、
   共享 COM 资源、进程级显示器/光标方法。不对外暴露。
 - WindowsSystem 实现 ISystem：聚合系统服务子模块 + 委托 WindowsWindowManager 的
   进程级窗口无关方法。
+- **当前仅支持单窗口**：全局当前窗口引用（``core.current_window``）、进程级
+  WindowsWindowManager/隐藏唤醒窗口、模块级 Direct2D 共享工厂均按单窗口设计；
+  多窗口需要引入 ``WindowContext`` 隔离这些全局状态（未实现，见 TODO.md P2-3 方案 B）。
 
 UI 层仅依赖 PlatformWindow / PlatformSystem / PlatformRenderer 三个别名。
 渲染后端使用 Direct2D（硬件加速，高性能）。
@@ -68,7 +71,7 @@ from .system import (
     SystemThemeInfo,
     TrayMenuItem,
 )
-from .window import CursorType, IWindow, MonitorInfo, TaskbarProgressState, WindowState
+from .window import CursorType, IRootHost, IWindow, MonitorInfo, TaskbarProgressState, WindowState
 
 
 class _LazyRenderer:
@@ -135,6 +138,14 @@ def shutdown_system():
         _system_instance = None
         logger.info("Global system instance shutdown")
 
+    # 窗口管理器共享资源（任务栏 COM / CoUninitialize）在应用退出时释放一次
+    try:
+        from .windows.window import shutdown_window_manager
+
+        shutdown_window_manager()
+    except Exception:
+        logger.debug("Window manager shutdown failed", exc_info=True)
+
 
 # ==================== 向后兼容别名 ====================
 # get_platform / shutdown_platform 保留为 get_system / shutdown_system 的别名，
@@ -157,6 +168,7 @@ def shutdown_platform():
 
 __all__ = [
     "IWindow",
+    "IRootHost",
     "ISystem",
     "ISystemTray",
     "IClipboard",

@@ -11,13 +11,50 @@ _VirtualScrollContainer 虚拟滚动容器基类
 - find_component_at 中 scrollbar 优先检查
 """
 
-from typing import Union
+from typing import Tuple, Union
 
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ..core import Component
 from ..enums import ScrollbarMode, ScrollPhysics
 from .scrollbar import Scrollbar
+
+
+def fixed_extent_content_size(count: int, item_extent: int, spacing: int, padding: int) -> float:
+    """固定主轴尺寸虚拟列表的内容总长（含 padding 与 spacing）"""
+    if count <= 0:
+        return 2.0 * padding
+    return 2.0 * padding + count * item_extent + max(0, count - 1) * spacing
+
+
+def fixed_extent_visible_range(
+    scroll_offset: float,
+    viewport_size: float,
+    item_extent: int,
+    spacing: int,
+    padding: int,
+    count: int,
+    overscan: int = 0,
+) -> Tuple[int, int]:
+    """固定主轴尺寸的可见项区间 [start, end)（含 overscan 缓冲）
+
+    约定：第 i 项的主轴位置 = padding + i * (item_extent + spacing) - scroll_offset。
+    """
+    if count <= 0 or item_extent <= 0:
+        return (0, 0)
+
+    stride = item_extent + spacing
+    first = int((scroll_offset - padding) // stride) if stride > 0 else 0
+    first = max(0, min(first, count - 1))
+
+    if viewport_size <= 0:
+        visible_count = 1
+    else:
+        visible_count = int(viewport_size // stride) + 2
+
+    start = max(0, first - overscan)
+    end = min(count, first + visible_count + overscan)
+    return (start, end)
 
 
 class _VirtualScrollContainer(Component):

@@ -13,13 +13,15 @@ import time
 from typing import TYPE_CHECKING, Any, Callable, List, Optional, Tuple
 
 from ..core import Color, EventLoop, FocusManager, OverlayStack, Rect, TimerManager, set_current_window
-from ..core.events import Event, EventType, ImePurpose
+from ..core.events import EventType, ImePurpose
 from ..core.logger import logger
 from ..core.scheduler import SchedulerBinding
-from ..platform import CursorType, PlatformRenderer, PlatformWindow, TaskbarProgressState, get_system
+from ..platform import CursorType, IRootHost, PlatformRenderer, PlatformWindow, TaskbarProgressState, get_system
 from ..platform.system import ActivationReason, TrayMenuItem
 from ..theme import theme_manager
+from .click_synthesizer import ClickSynthesizer
 from .core import BoxConstraints, Component
+from .event_dispatcher import EventDispatcher
 
 if TYPE_CHECKING:
     from ..core.animation import AnimationManager
@@ -28,12 +30,11 @@ if TYPE_CHECKING:
     from .media_query import MediaQueryData
 
 
-class Window(Component):
+class Window(Component, IRootHost):
     """
     窗口组件
     """
 
-    _reactive_props = {"title", "width", "height", "icon_path"}
     # 显式标记：Window 为 True，用于替代 hasattr(x, 'focus_manager') 判别
     _is_window = True
 
@@ -139,7 +140,8 @@ class Window(Component):
             而非退出程序。``bind_tray()`` 应在 ``run()`` 之前调用。
         """
         self.hwnd = None
-        self._platform_window = None  # 由 run() 创建，对应 self.hwnd 的每窗口抽象
+        self._platform_window: Optional[Any] = None  # 由 run() 创建，对应 self.hwnd 的每窗口抽象
+        self._platform_binding: Optional[tuple] = None  # attach_platform 前的绑定备份（headless 接入）
         self._children = []
         self.class_name = f"CustomGUI_Window_{id(self)}"
         self._width = 0
@@ -217,16 +219,9 @@ class Window(Component):
         self._pending_repaint = False
         self._pending_needs_layout = False
 
-        # ✅ 点击合成状态（用于生成 CLICK/DOUBLE_CLICK/TRIPLE_CLICK 事件）
-        self._click_count = 0
-        self._last_click_time = 0.0
-        self._last_click_pos = (0, 0)
-        self._last_click_button = None
-        self._last_click_target = None
-        # MOUSE_DOWN 目标记录（按按键区分），CLICK 合成时校验 down/up 目标一致性
-        self._mouse_down_targets: dict = {}
-        self._CLICK_INTERVAL = 0.5  # 双击/三击判定间隔（秒）
-        self._CLICK_DISTANCE = 5  # 同一位置判定距离（逻辑像素）
+        # ✅ 事件分发与点击合成（P2-4 拆分：独立模块，Window 仅持有实例并保留委托）
+        self._dispatcher = EventDispatcher(self)
+        self._click_synthesizer = ClickSynthesizer(dispatch=self._dispatch_event, source=lambda: self.hwnd)
 
         # ✅ 托盘功能（通过 bind_tray() 绑定后启用）
         self._tray_bound = False  # 是否已绑定托盘（绑定后关闭窗口隐藏到托盘）
@@ -236,6 +231,13 @@ class Window(Component):
 
         # ✅ 标题栏控制
         self._title_bar = title_bar  # 标题栏是否可见
+
+        # ✅ 关闭处理器（返回 False 阻止关闭；由 handle_event 的 WINDOW_CLOSE 分支调用）
+        self._close_handler: Optional[Callable[[], bool]] = None
+
+        # ✅ 销毁状态（close() 为唯一销毁入口；_closed/_destroyed 保证幂等）
+        self._closed = False
+        self._destroyed = False
 
         # ✅ resize 回调（用户可通过 Window(on_resize=fn) 设置）
         self.on_resize: Optional[Callable] = on_resize
@@ -359,17 +361,7 @@ class Window(Component):
             self._platform_window.set_scale_factor(value)
 
             # 3. 递归清除所有子组件的测量缓存
-            def clear_cache(comp):
-                if hasattr(comp, "_measured_size"):
-                    comp._measured_size = None
-                if hasattr(comp, "_lines"):
-                    comp._lines = []
-                for child in getattr(comp, "children", []):
-                    clear_cache(child)
-                for child in getattr(comp, "children_list", []):
-                    clear_cache(child)
-
-            clear_cache(self)
+            self._clear_measure_caches()
 
             # 4. 【核心修复】立即更新窗口的逻辑尺寸
             # 获取当前的物理尺寸
@@ -413,22 +405,15 @@ class Window(Component):
             self.perf_stats = PerfStats()
 
         # ✅ 创建平台窗口（构造即建窗，使用逻辑像素大小，平台层负责 DPI 转换）
-        self._platform_window = PlatformWindow(
+        platform_window = PlatformWindow(
             self.title,
             int(self.width),  # 逻辑像素
             int(self.height),  # 逻辑像素
             icon_path=self.icon_path,  # 传递图标路径
         )
-        self.hwnd = self._platform_window.handle
 
-        # 注册根组件
-        self._platform_window.register_root_component(self)
-
-        # ✅ 注册所有子组件事件处理器
-        self._register_all_events(self._platform_window)
-
-        # ✅ 触发组件挂载生命周期
-        self.mount()
+        # ✅ 公开接入点：绑定平台窗口 + 注册根组件/事件 + 挂载组件树
+        self.attach_platform(platform_window)
 
         # ✅ 注意：不需要在这里调用_ensure_running()
         # register 会在窗口准备好后自动启动动画
@@ -437,11 +422,11 @@ class Window(Component):
         if not self.icon_path:
             if Window._default_icon_data is None:
                 Window._default_icon_data = Window._generate_default_icon(Window._default_icon_size)
-            self._platform_window.set_icon(Window._default_icon_data, Window._default_icon_size, Window._default_icon_size)
+            platform_window.set_icon(Window._default_icon_data, Window._default_icon_size, Window._default_icon_size)
 
         # ✅ 标题栏控制：如果构造时指定 title_bar=False，隐藏标题栏
         if not self._title_bar:
-            self._platform_window.set_title_bar_visible(False)
+            platform_window.set_title_bar_visible(False)
 
         # ✅ 托盘模式：若已 bind_tray，同步对话框宿主窗口（tray 本身已在 bind_tray 中配置并 show）
         if self._tray_bound and self._system and self.hwnd:
@@ -458,18 +443,24 @@ class Window(Component):
             # 窗口已创建但未 show_window，保持隐藏状态
         else:
             # 显示窗口
-            self._platform_window.show()
+            platform_window.show()
 
         # ✅ 新架构：设置平台消息泵和唤醒函数，启动本窗口的事件循环
-        platform_window = self._platform_window
-        if platform_window is None:
-            raise RuntimeError("Platform window was not created")
         message_pump, wake_func, drain_func = platform_window.create_message_pump()
         self.event_loop.set_platform_message_pump(message_pump, wake_func, drain_func)
-        self.event_loop.run()
+        try:
+            self.event_loop.run()
+        finally:
+            # ✅ 事件循环退出即应用退出：收敛到唯一销毁入口 close()
+            if not self._closed:
+                self.close()
+            # ✅ 进程级渲染资源（Direct2D 共享工厂/全局缓存）在应用退出时释放一次
+            if self._renderer is not None:
+                self._renderer.shutdown()
+            # ✅ 进程级 system 单例（托盘/热键/COM）在应用退出时统一清理
+            from ..platform import shutdown_system
 
-        # 清理
-        self.unmount()
+            shutdown_system()
 
     def resize(self, width: int, height: int):
         """
@@ -765,16 +756,21 @@ class Window(Component):
 
     def on_close(self, handler: Callable[[], bool]):
         """
-        设置窗口关闭处理器
+        设置窗口关闭处理器（返回 False 阻止关闭）
+
+        处理器由 ``handle_event`` 的 WINDOW_CLOSE 分支同步调用，
+        真实窗口与 headless 路径行为一致；平台层同步保留 handler 以兼容 IWindow 契约。
 
         Args:
             handler: 关闭处理函数，返回 True 允许关闭，False 阻止关闭
         """
+        self._close_handler = handler
         if self._platform_window is not None:
             self._platform_window.set_close_handler(handler)
 
     def remove_close_handler(self):
         """移除窗口关闭处理器（恢复默认关闭行为）"""
+        self._close_handler = None
         if self._platform_window is not None:
             self._platform_window.remove_close_handler()
 
@@ -1000,7 +996,12 @@ class Window(Component):
             self._platform_window.invalidate_rect(rect)
 
     def update(self):
-        """立即更新窗口（同步发送 WM_PAINT，绕过异步队列）"""
+        """立即更新窗口（同步发送 WM_PAINT，绕过帧调度）
+
+        ⚠️ 内部调试/测试用途。常规帧请求：
+        - 事件驱动重绘：``invalidate()``
+        - 动画帧：由帧调度器（``schedule_repaint``）驱动
+        """
         if self._platform_window is not None:
             self._platform_window.update()
 
@@ -1070,125 +1071,12 @@ class Window(Component):
             self._platform_window.set_ime_cursor_area(x, y, width, height)
 
     def _dispatch_event(self, event, target, bubble: bool = True):
+        """统一的事件分发入口（委托 EventDispatcher，保留兼容签名）
+
+        完整三阶段事件流：捕获（Window→目标）→ 目标 → 冒泡（目标→Window）。
+        `bubble=False` 用于合成的 MOUSE_ENTER/LEAVE（DOM 语义不冒泡）。
         """
-        统一的事件分发方法，执行完整的三阶段事件流
-
-        1. 捕获阶段：从 Window 向下传播到目标组件
-        2. 目标阶段：触发目标组件的回调
-        3. 冒泡阶段：从目标组件向上传播回 Window
-
-        Args:
-            event: 事件对象
-            target: 目标组件
-            bubble: 是否执行冒泡阶段。合成的 MOUSE_ENTER/LEAVE 传 False
-                （DOM mouseenter/mouseleave 不冒泡，避免子组件切换时
-                祖先收到 LEAVE/ENTER 回声导致悬停抖动）
-        """
-        self._dispatch_capturing(event, target)
-
-        if not event.is_stopped:
-            event.event_phase = Event.AT_TARGET
-            event.current_target = target
-            callbacks = target._event_callbacks.get(event.type)
-            if callbacks:
-                for cb in list(callbacks):
-                    try:
-                        cb(event)
-                    except Exception as e:
-                        logger.error("Error in target handler for %s: %s", type(target).__name__, e)
-
-        if bubble and not event.is_stopped:
-            self._dispatch_bubbling(event, target)
-
-    def _dispatch_capturing(self, event, target):
-        """
-        捕获阶段：从 Window 向下传播到目标组件
-
-        事件沿组件树从外向内传播，祖先组件可以在事件到达目标之前拦截。
-        调用 event.stop_propagation() 可阻止事件继续向下传播。
-
-        与 Web 行为一致：只调用 capture=True 注册的回调（_capture_callbacks）。
-
-        Args:
-            event: 事件对象
-            target: 目标组件
-        """
-        path = []
-        current = target
-        while current and current != self:
-            path.append(current)
-            current = current.parent
-
-        path.reverse()
-
-        event.event_phase = Event.CAPTURING_PHASE
-        for component in path:
-            if event.is_stopped:
-                break
-
-            event.current_target = component
-
-            callbacks = component._capture_callbacks.get(event.type)
-            if callbacks:
-                for cb in list(callbacks):
-                    try:
-                        cb(event)
-                    except Exception as e:
-                        logger.error("Error in capture handler for %s: %s", type(component).__name__, e)
-
-    def _dispatch_bubbling(self, event, target):
-        """
-        冒泡阶段：从目标组件向上传播回 Window
-
-        事件沿组件树从内向外传播，祖先组件可以在事件被目标处理之后收到通知。
-        调用 event.stop_propagation() 可阻止事件继续向上冒泡。
-
-        与 Web addEventListener 行为一致：调用 on() 注册的回调（_event_callbacks），
-        这些回调在目标阶段和冒泡阶段都会被触发。
-
-        Args:
-            event: 事件对象
-            target: 目标组件
-        """
-        event.event_phase = Event.BUBBLING_PHASE
-        current = target.parent
-        while current and current != self:
-            if event.is_stopped:
-                break
-
-            event.current_target = current
-
-            callbacks = current._event_callbacks.get(event.type)
-            if callbacks:
-                for cb in list(callbacks):
-                    try:
-                        cb(event)
-                    except Exception as e:
-                        logger.error("Error in bubble handler for %s: %s", type(current).__name__, e)
-
-            current = current.parent
-
-    def _dispatch_key_event_to_tree(self, event):
-        def _dispatch_recursive(component):
-            callbacks = getattr(component, "_event_callbacks", {}).get(EventType.KEY_DOWN)
-            if callbacks:
-                for cb in list(callbacks):
-                    try:
-                        cb(event)
-                    except Exception as e:
-                        logger.error("Error in key handler for %s: %s", type(component).__name__, e)
-                if getattr(event, "is_stopped", False):
-                    return True
-
-            for child in getattr(component, "_children", []):
-                if _dispatch_recursive(child):
-                    return True
-
-            return False
-
-        for child in self._children:
-            if _dispatch_recursive(child):
-                break
+        self._dispatcher.dispatch(event, target, bubble)
 
     def handle_event(self, event):
         """
@@ -1205,7 +1093,7 @@ class Window(Component):
         # ✅ 性能统计：记录事件处理开始时间
         event_start = time.perf_counter()
 
-        from ..core.events import EventType, MouseInputEvent
+        from ..core.events import MouseInputEvent
 
         # ✅ 对于鼠标事件，先查找目标组件
         if isinstance(event, MouseInputEvent):
@@ -1222,7 +1110,7 @@ class Window(Component):
                     hover_target = self.find_component_at(mouse_data.x, mouse_data.y)
 
                     # 处理鼠标追踪，触发 MOUSE_ENTER/LEAVE 事件
-                    self.handle_mouse_tracking(event, hover_target)
+                    self._dispatcher.handle_pointer_motion(event, hover_target)
 
                     # 如果有组件捕获了鼠标，MOUSE_MOVE 也发给捕获者
                     if mouse_capture:
@@ -1242,7 +1130,7 @@ class Window(Component):
 
                     # ✅ 记录按下目标（按按键区分），供 CLICK 合成校验 down/up 目标一致性
                     if event.type == EventType.MOUSE_DOWN:
-                        self._mouse_down_targets[mouse_data.button] = target
+                        self._click_synthesizer.record_down(mouse_data.button, target)
 
                     self._dispatch_event(event, target)
 
@@ -1254,7 +1142,7 @@ class Window(Component):
                 # ✅ 按下发生在空白区域/窗口自身：清除该按键的按下目标，
                 # 避免残留记录导致后续在组件上释放时误判为 CLICK
                 if event.type == EventType.MOUSE_DOWN:
-                    self._mouse_down_targets[mouse_data.button] = None
+                    self._click_synthesizer.clear_down(mouse_data.button)
                     # 点击空白区域清除组件焦点（与 Web / Element Plus 行为一致）
                     self.focus_manager.clear_focus()
 
@@ -1263,6 +1151,10 @@ class Window(Component):
             # ✅ 托盘模式：隐藏到托盘而不是关闭
             if self._tray_bound:
                 self.hide_to_tray()
+                event.stop_propagation()
+                return
+            # ✅ 关闭处理器：返回 False 阻止关闭（真实 WM_CLOSE 与 headless 同步路径一致）
+            if self._close_handler is not None and not self._close_handler():
                 event.stop_propagation()
                 return
             # 正常关闭
@@ -1348,20 +1240,13 @@ class Window(Component):
             event.stop_propagation()
             return
 
-        elif event.type == EventType.PAINT:
-            # 处理绘制事件
-            if self._platform_window is not None and hasattr(self, "_on_paint"):
-                self._on_paint(self.hwnd)
-            event.stop_propagation()
-            return
-
         elif event.type == EventType.KEY_DOWN:
             focused = self.focus_manager.get_focused()
             if focused:
                 event.target = focused
                 self._dispatch_event(event, focused)
             else:
-                self._dispatch_key_event_to_tree(event)
+                self._dispatcher.dispatch_key_to_tree(event)
             event.stop_propagation()
             return
 
@@ -1423,7 +1308,7 @@ class Window(Component):
             event.target = focused
             self._dispatch_event(event, focused)
         else:
-            self._dispatch_key_event_to_tree(event)
+            self._dispatcher.dispatch_key_to_tree(event)
         return getattr(event, "is_stopped", False)
 
     def handle_char_input(self, char_code: int) -> bool:
@@ -1486,212 +1371,13 @@ class Window(Component):
             # 触发重绘
             focused_component.request_repaint()
 
-    def handle_timer_event(self, timer_id: int):
-        """
-        处理定时器事件（由平台层调用）
-
-        Args:
-            timer_id: 定时器 ID
-
-        Returns:
-            bool: 如果事件被处理返回 True，否则返回 False
-        """
-
-        # ✅ 递归分发定时器事件到所有子组件
-        def dispatch_to_component(component):
-            # 如果组件有 on_timer 方法，调用它
-            if hasattr(component, "on_timer") and callable(getattr(component, "on_timer")):
-                try:
-                    component.on_timer(timer_id)
-                except Exception as e:
-                    logger.error("Timer callback error in %s: %s", type(component).__name__, e)
-
-            # 递归处理子组件
-            for child in getattr(component, "children", []):
-                dispatch_to_component(child)
-
-            # 处理 children_list（用于 ListView 等）
-            for child in getattr(component, "children_list", []):
-                dispatch_to_component(child)
-
-        dispatch_to_component(self)
-        return True
-
     def _synthesize_click_event(self, mouse_data, target):
-        """
-        合成点击事件 - 在 MOUSE_UP 后判断是否生成 CLICK/DOUBLE_CLICK/TRIPLE_CLICK
-
-        逻辑（遵循 Web/Flutter 惯例）：
-        1. 仅当 MOUSE_DOWN 与 MOUSE_UP 命中同一目标时才合成 CLICK
-           （在 A 上按下、拖到 B 上释放 → 不产生点击；空白处按下 → 不产生点击）
-        2. 同一按钮、同一目标、同一位置（5px内）、间隔 < 500ms → 累加点击计数
-        3. 计数到达 2 时额外触发 MOUSE_DOUBLE_CLICK
-        4. 计数到达 3+ 时额外触发 MOUSE_TRIPLE_CLICK 并重置
-        """
-        from ..core.events import MouseEvent, MouseInputEvent
-
-        # ✅ 按下/释放目标一致性校验（Web 语义：click 只在同一目标上产生）
-        down_target = self._mouse_down_targets.get(mouse_data.button)
-        if down_target is None or down_target is not target:
-            # 拖拽/跨组件释放不产生点击；保持点击计数不跨目标累积
-            self._click_count = 0
-            self._last_click_target = None
-            return
-
-        now = time.time()
-        pos = (mouse_data.x, mouse_data.y)
-        button = mouse_data.button
-
-        is_same_click = (
-            button == self._last_click_button
-            and target == self._last_click_target
-            and now - self._last_click_time < self._CLICK_INTERVAL
-            and abs(pos[0] - self._last_click_pos[0]) <= self._CLICK_DISTANCE
-            and abs(pos[1] - self._last_click_pos[1]) <= self._CLICK_DISTANCE
-        )
-
-        if is_same_click:
-            self._click_count += 1
-        else:
-            self._click_count = 1
-
-        self._last_click_time = now
-        self._last_click_pos = pos
-        self._last_click_button = button
-        self._last_click_target = target
-
-        # 1. MOUSE_CLICK 总是触发（Web/Flutter 惯例）
-        click_data = MouseEvent(
-            x=mouse_data.x, y=mouse_data.y, button=button, click_count=1, shift=mouse_data.shift, ctrl=mouse_data.ctrl
-        )
-        click_event = MouseInputEvent(EventType.MOUSE_CLICK, click_data, source=self.hwnd)
-        click_event.target = target
-        self._dispatch_event(click_event, target)
-
-        # 2. 计数到达 2 时额外触发 DOUBLE_CLICK
-        if self._click_count == 2:
-            dbl_data = MouseEvent(
-                x=mouse_data.x,
-                y=mouse_data.y,
-                button=button,
-                click_count=2,
-                shift=mouse_data.shift,
-                ctrl=mouse_data.ctrl,
-            )
-            dbl_event = MouseInputEvent(EventType.MOUSE_DOUBLE_CLICK, dbl_data, source=self.hwnd)
-            dbl_event.target = target
-            self._dispatch_event(dbl_event, target)
-        # 3. 计数到达 3+ 时额外触发 TRIPLE_CLICK 并重置计数
-        elif self._click_count >= 3:
-            tri_data = MouseEvent(
-                x=mouse_data.x,
-                y=mouse_data.y,
-                button=button,
-                click_count=3,
-                shift=mouse_data.shift,
-                ctrl=mouse_data.ctrl,
-            )
-            tri_event = MouseInputEvent(EventType.MOUSE_TRIPLE_CLICK, tri_data, source=self.hwnd)
-            tri_event.target = target
-            self._dispatch_event(tri_event, target)
-            self._click_count = 0
+        """合成点击事件（委托 ClickSynthesizer；详见模块 docstring）"""
+        self._click_synthesizer.synthesize(mouse_data, target)
 
     def handle_mouse_tracking(self, event, current_component):
-        """
-        处理鼠标移入/移出追踪（由平台层/事件分发调用）
-
-        MOUSE_ENTER / MOUSE_LEAVE 事件遵循 DOM 语义，沿公共祖先链分发：
-        - 鼠标从 A 移到 B：对"旧路径中公共祖先之外的组件"（叶子优先）派发 LEAVE，
-          对"新路径中公共祖先之外的组件"（根优先）派发 ENTER。
-        - 因此父容器在子组件之间移动时不会产生 LEAVE/ENTER 抖动，
-          只在真正进出其边界时收到事件。
-        - current_component 为 None（鼠标移出窗口或悬停于空白区域）时，
-          对旧路径全部组件派发 LEAVE。
-
-        每个组件收到独立的 ENTER/LEAVE 事件（仅捕获 + 目标阶段，不冒泡，
-        对齐 DOM mouseenter/mouseleave），某处调用 stop_propagation() 不影响
-        其他组件的派发。
-
-        Args:
-            event: 鼠标事件对象
-            current_component: 当前鼠标下的组件（None = 不在任何组件上/窗口外）
-
-        Returns:
-            bool: 如果事件被处理返回 True，否则返回 False
-        """
-        from ..core.events import EventType, MouseEvent
-
-        if not hasattr(self, "_mouse_tracking"):
-            self._mouse_tracking = {"last_component": None, "initialized": False}
-
-        tracking = self._mouse_tracking
-
-        if not tracking["initialized"]:
-            # 首次追踪视为"从窗口外进入"：让已悬停的组件也能收到 ENTER
-            tracking["initialized"] = True
-            tracking["last_component"] = None
-
-        # Window 自身（空白区域）视为"不在任何组件上"
-        if current_component is self:
-            current_component = None
-
-        last_component = tracking["last_component"]
-
-        if current_component is last_component:
-            return True
-
-        mouse_data = MouseEvent(x=event.mouse.x, y=event.mouse.y)
-
-        if current_component is None:
-            # 鼠标离开窗口/进入空白区域：沿旧路径逐层派发 LEAVE（叶子优先）
-            for comp in reversed(self._mouse_ancestor_path(last_component)):
-                self._dispatch_mouse_enter_leave(EventType.MOUSE_LEAVE, comp, mouse_data)
-        else:
-            old_path = self._mouse_ancestor_path(last_component)
-            new_path = self._mouse_ancestor_path(current_component)
-
-            # 计算公共祖先前缀长度
-            common_len = 0
-            for a, b in zip(old_path, new_path):
-                if a is b:
-                    common_len += 1
-                else:
-                    break
-
-            # LEAVE：旧路径公共祖先之外的组件，叶子优先（自内向外）
-            for comp in reversed(old_path[common_len:]):
-                self._dispatch_mouse_enter_leave(EventType.MOUSE_LEAVE, comp, mouse_data)
-            # ENTER：新路径公共祖先之外的组件，根优先（自外向内）
-            for comp in new_path[common_len:]:
-                self._dispatch_mouse_enter_leave(EventType.MOUSE_ENTER, comp, mouse_data)
-
-        tracking["last_component"] = current_component
-        return True
-
-    def _mouse_ancestor_path(self, component) -> List["Component"]:
-        """返回从窗口根到 component 的祖先路径（不含 Window 自身，根优先）"""
-        path = []
-        current = component
-        while current is not None and current is not self:
-            path.append(current)
-            current = current.parent
-        path.reverse()
-        return path
-
-    def _dispatch_mouse_enter_leave(self, event_type, component, mouse_data):
-        """为单个组件派发独立的 MOUSE_ENTER / MOUSE_LEAVE 事件
-
-        仅执行捕获 + 目标阶段（bubble=False）：合成悬停事件不冒泡，
-        避免子组件切换时祖先收到 LEAVE/ENTER 回声导致悬停抖动
-        （对齐 DOM mouseenter/mouseleave 语义）。
-        """
-        from ..core.events import MouseInputEvent
-
-        if component is None:
-            return
-        evt = MouseInputEvent(event_type, mouse_data, source=None)
-        evt.target = component
-        self._dispatch_event(evt, component, bubble=False)
+        """处理鼠标移入/移出追踪（委托 EventDispatcher，保留兼容入口）"""
+        self._dispatcher.handle_pointer_motion(event, current_component)
 
     def _on_mouse_capture_changed(self, captured: bool):
         """
@@ -1726,19 +1412,78 @@ class Window(Component):
         对当前悬停路径上的全部组件派发 MOUSE_LEAVE（叶子优先），
         并重置追踪状态，使鼠标重新进入时能正常触发 ENTER。
         """
-        from ..core.events import EventType, MouseEvent, MouseInputEvent
+        from ..core.events import MouseEvent, MouseInputEvent
 
-        if not hasattr(self, "_mouse_tracking") or not self._mouse_tracking["initialized"]:
+        if not self._dispatcher.tracking_initialized:
             return
-        tracking = self._mouse_tracking
-        last_component = tracking["last_component"]
-        tracking["last_component"] = None
+        last_component = self._dispatcher.take_last_component()
         if last_component is None:
             return
-        for comp in reversed(self._mouse_ancestor_path(last_component)):
+        for comp in reversed(self._dispatcher.ancestor_path(last_component)):
             evt = MouseInputEvent(EventType.MOUSE_LEAVE, MouseEvent(x=-1, y=-1), source=None)
             evt.target = comp
             self._dispatch_event(evt, comp, bubble=False)
+
+    # ==================== IRootHost 窄接口（平台层调用，不暴露私有状态） ====================
+
+    def on_paint_requested(self, hwnd):
+        """平台请求立即绘制（WM_PAINT 等同步路径）"""
+        self._on_paint(hwnd)
+
+    def on_animation_timer(self) -> None:
+        """动画帧定时器到达（模拟 VSync）：重置帧调度标志并请求重绘"""
+        self._frame_scheduled = False
+        if self._platform_window is not None:
+            self._platform_window.invalidate_rect()
+
+    def on_timer(self, timer_id: int) -> None:
+        """通用定时器到达：转发给组件树"""
+        self._on_timer(timer_id)
+
+    def on_pointer_leave(self) -> None:
+        """鼠标离开窗口客户区（WM_MOUSELEAVE）：投递到事件循环"""
+        self.event_loop.post_event(self.handle_mouse_leave)
+
+    def on_capture_lost(self) -> None:
+        """鼠标捕获被系统夺走（WM_CAPTURECHANGED）：投递到事件循环"""
+        self.event_loop.post_event(self.handle_capture_lost)
+
+    # ==================== 平台绑定（headless / 嵌入式宿主公开接入点） ====================
+
+    def attach_platform(self, platform_window, renderer=None):
+        """附加平台窗口：注册根组件、注册事件、挂载组件树
+
+        供 headless 测试与嵌入式宿主使用的公开接入点，避免私有属性注入。
+        ``run()`` 内部也通过此方法绑定平台窗口。
+
+        Args:
+            platform_window: IWindow 实现实例
+            renderer: 可选渲染器；None 表示保留当前渲染器
+
+        Returns:
+            之前的 (platform_window, hwnd, renderer) 绑定，``detach_platform`` 会恢复它
+        """
+        previous = (self._platform_window, self.hwnd, self._renderer)
+        self._platform_window = platform_window
+        self.hwnd = platform_window.handle
+        if renderer is not None:
+            self._renderer = renderer
+        platform_window.register_root_component(self)
+        self._register_all_events(platform_window)
+        self.mount()
+        self._platform_binding = previous
+        return previous
+
+    def detach_platform(self):
+        """卸载组件树并恢复 ``attach_platform`` 之前的平台绑定"""
+        self.unmount()
+        previous = self._platform_binding
+        self._platform_binding = None
+        if previous is not None:
+            self._platform_window, self.hwnd, self._renderer = previous
+        else:
+            self._platform_window = None
+            self.hwnd = None
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
         """
@@ -1826,6 +1571,31 @@ class Window(Component):
         self._force_remeasure = True
         self.request_repaint()
 
+    def _clear_measure_caches(self):
+        """递归清理组件文本测量缓存（DPI/主题/缩放变化时由 _force_remeasure 触发）"""
+
+        def clear(comp):
+            if hasattr(comp, "_measured_size"):
+                comp._measured_size = None
+            if hasattr(comp, "_layout_cache_key"):
+                comp._layout_cache_key = None
+            if hasattr(comp, "_lines"):
+                comp._lines = []
+            if hasattr(comp, "_line_prefix_sums"):
+                comp._line_prefix_sums = [0]
+            if hasattr(comp, "_line_heights"):
+                comp._line_heights = []
+            if hasattr(comp, "_selection_rects"):
+                comp._selection_rects = None
+            if hasattr(comp, "_text_size"):
+                comp._text_size = None
+            if hasattr(comp, "_text_metrics"):
+                comp._text_metrics = None
+            for child in getattr(comp, "all_children", []):
+                clear(child)
+
+        clear(self)
+
     def _on_paint(self, hwnd):
         """
         绘制事件 - Flutter 风格帧调度 + 布局系统
@@ -1870,6 +1640,11 @@ class Window(Component):
 
             # ── PERSISTENT 阶段：布局 + 绘制 ──────────────────
             self.scheduler.set_persistent_phase()
+
+            # ✅ DPI/主题/缩放变化：清理文本测量缓存（下一帧布局基于新尺寸重测）
+            if self._force_remeasure:
+                self._force_remeasure = False
+                self._clear_measure_caches()
 
             if enable_perf:
                 t0 = time.perf_counter()
@@ -2023,8 +1798,6 @@ class Window(Component):
             # 递归处理子组件
             for c in getattr(comp, "children", []):
                 notify_components(c)
-            for c in getattr(comp, "children_list", []):
-                notify_components(c)
 
         for child in self._children:
             if child.visible:
@@ -2032,16 +1805,23 @@ class Window(Component):
 
     def close(self):
         """
-        关闭窗口并清理所有相关资源
+        关闭窗口并清理所有相关资源（幂等，唯一销毁入口）
 
         此方法会执行以下操作：
         1. 触发组件卸载生命周期
-        2. 清理动画、焦点等管理器
-        3. 销毁窗口句柄
-        4. 退出事件循环
+        2. 清理动画、焦点、定时器、浮层等管理器
+        3. 释放窗口级渲染资源（``renderer.cleanup(hwnd)``）
+        4. 销毁窗口句柄并退出事件循环
+
+        进程级资源（Direct2D 共享工厂、全局 system 单例）不在此处释放，
+        由 ``run()`` 退出路径统一负责（单窗口应用只释放一次）。
+        重复调用是安全的 no-op。
         """
-        if self._platform_window is None:
+        if self._closed:
             return
+        self._closed = True
+
+        platform_window = self._platform_window
 
         # ✅ 隐藏托盘图标（单例生命周期由 platform 模块管理，不在此销毁）
         if self._tray_bound and self._system:
@@ -2049,7 +1829,7 @@ class Window(Component):
             self._tray_bound = False
             self._system = None
 
-        # ✅ 触发组件卸载生命周期
+        # ✅ 触发组件卸载生命周期（递归卸载子组件 + 浮层，幂等）
         self.unmount()
 
         # ✅ 清理动画管理器
@@ -2076,30 +1856,22 @@ class Window(Component):
         if hasattr(self, "overlay_stack"):
             self.overlay_stack.clear()
 
-        # ✅ 清理双缓冲资源
+        # ✅ 释放窗口级渲染资源（渲染器实例与进程级工厂由 run() 退出时释放）
         if self._renderer is not None and self.hwnd:
             self._renderer.cleanup(self.hwnd)
 
-        # ✅ 调用子组件的unmount方法
-        for child in self._children:
-            if hasattr(child, "unmount"):
-                child.unmount()
-
-        # ✅ 关闭渲染器，释放全局资源
-        if self._renderer is not None:
-            self._renderer.shutdown()
-
         # ✅ 销毁窗口
-        try:
-            self._platform_window.destroy()
-        except Exception as e:
-            logger.error("[WINDOW CLOSE] Error destroying window: %s", e)
+        if platform_window is not None:
+            try:
+                platform_window.destroy()
+            except Exception as e:
+                logger.error("[WINDOW CLOSE] Error destroying window: %s", e)
 
-        # ✅ 发送退出消息（必须在销毁窗口后，确保消息泵能收到）
-        try:
-            self._platform_window.post_quit_message(0)
-        except Exception as e:
-            logger.error("[WINDOW CLOSE] Error posting quit message: %s", e)
+            # ✅ 发送退出消息（必须在销毁窗口后，确保消息泵能收到）
+            try:
+                platform_window.post_quit_message(0)
+            except Exception as e:
+                logger.error("[WINDOW CLOSE] Error posting quit message: %s", e)
 
         # ✅ 停止事件循环（在发送WM_QUIT之后）
         event_loop = getattr(self, "event_loop", None)
@@ -2109,9 +1881,19 @@ class Window(Component):
         # ✅ 重置窗口状态
         self.hwnd = None
         self._platform_window = None
+        self._platform_binding = None
 
     def _on_destroy(self):
-        """销毁事件"""
+        """平台销毁事件处理（幂等）
+
+        唯一销毁入口是 ``close()``。本方法由 WINDOW_DESTROY 事件触发，可能在
+        ``close()`` 之后异步到达，因此必须幂等，且不重复释放进程级资源
+        （Direct2D 工厂 / 全局 system 单例由 ``run()`` 退出路径负责）。
+        """
+        if self._destroyed:
+            return
+        self._destroyed = True
+
         # ✅ 打印性能报告（如果启用了性能统计）
         perf_stats = getattr(self, "perf_stats", None)
         if perf_stats is not None:
@@ -2124,32 +1906,19 @@ class Window(Component):
         # ✅ 清理焦点管理器
         self.focus_manager.cleanup()
 
-        # 清理双缓冲资源
+        # ✅ 释放窗口级渲染资源（cleanup 内部 pop，重复调用为 no-op）
         if self._renderer is not None and self.hwnd:
             self._renderer.cleanup(self.hwnd)
 
-        # ✅ 卸载浮层栈组件（浮层不在 _children 树中）
-        self._unmount_overlay_entries()
+        # ✅ 卸载组件树与浮层（幂等；close() 已卸载时为空操作）
+        self.unmount()
 
-        # ✅ 调用组件的unmount方法（会自动触发生命周期和清理资源）
-        for child in self._children:
-            if hasattr(child, "unmount"):
-                child.unmount()
-
-        # ✅ 关闭渲染器，释放全局资源（通过统一接口）
-        if self._renderer is not None:
-            self._renderer.shutdown()
-
-        # ✅ 清理全局 system 单例（单窗口：直接 shutdown,无需 unregister）
-        if self._system:
-            from ..platform import shutdown_system
-
-            self._system = None
-            shutdown_system()
-
-        # ✅ 守卫：close 流程可能已将 _platform_window 置 None（DESTROY 事件异步处理）
-        if self._platform_window is not None:
-            self._platform_window.post_quit_message(0)
+        # ✅ 非 close() 路径（平台直接销毁）：通知事件循环退出
+        if not self._closed and self._platform_window is not None:
+            try:
+                self._platform_window.post_quit_message(0)
+            except Exception as e:
+                logger.error("[WINDOW DESTROY] Error posting quit message: %s", e)
 
     # ==================== 托盘功能 ====================
 
