@@ -34,8 +34,9 @@
 
 注意：本子包是测试专用工具，**不**在生产代码中导入。它作为 ``platform/`` 的兄弟子包
 存在以遵循"一个平台后端一个文件夹"的约定，并通过 ``from tiny_gui.platform.headless import ...``
-显式导入，不会影响 ``tiny_gui.platform`` 顶层别名（``PlatformWindow`` / ``PlatformRenderer``
-保持 Windows 行为不变）。
+显式导入。当 ``TINY_GUI_BACKEND=headless`` 时，``tiny_gui.platform`` 顶层别名
+（``PlatformWindow`` / ``PlatformRenderer`` / ``PlatformSystem``）指向本子包的桩实现；
+默认 win32 后端下这些别名保持 Windows 行为不变。
 """
 
 from .context import HeadlessGraphicsContext, HeadlessPath
@@ -52,7 +53,17 @@ from .system import (
 )
 from .window import HeadlessWindow
 
+
+def shutdown_platform_resources() -> None:
+    """Headless 后端进程级资源清理钩子（与 Windows 后端同形，no-op）。
+
+    Headless 不持有原生资源，保留该钩子是为了让 ``tiny_gui.platform`` 的
+    后端描述表（``BackendSpec.shutdown_platform_resources``）对两套后端统一。
+    """
+
+
 __all__ = [
+    "shutdown_platform_resources",
     "HeadlessGraphicsContext",
     "HeadlessPath",
     "HeadlessRenderer",

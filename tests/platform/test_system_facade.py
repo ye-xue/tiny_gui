@@ -139,7 +139,13 @@ class TestSubInterfaceAbstractMethods:
 
     def test_isystem_theme_abstract_methods(self):
         abs_methods = _abstract_method_names(ISystemTheme)
-        expected = {"get_theme_info", "is_dark_mode", "get_accent_color", "set_theme_change_callback"}
+        expected = {
+            "get_theme_info",
+            "is_dark_mode",
+            "get_accent_color",
+            "set_theme_change_callback",
+            "refresh_from_system",
+        }
         assert expected.issubset(abs_methods), f"missing: {expected - abs_methods}"
 
 

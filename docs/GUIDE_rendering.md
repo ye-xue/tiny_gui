@@ -591,21 +591,20 @@ def request_repaint(self):
 
 ### Q5: 如何获取屏幕刷新率用于动画优化？
 
-**解决：** 使用 `get_refresh_rate()` 方法
+**解决：** 使用窗口/系统的刷新率查询接口
 
 ```python
-from tiny_gui.platform import PlatformWindowManager
+from tiny_gui.ui import Window
+from tiny_gui.platform import get_system
 
-# 创建窗口管理器
-wm = PlatformWindowManager()
-
-# 获取主显示器刷新率
-refresh_rate = wm.get_refresh_rate()
+# 窗口所在显示器的刷新率（IWindow.get_refresh_rate）
+win = Window(title="Test", width=800, height=600)
+refresh_rate = win.get_refresh_rate()
 print(f"刷新率: {refresh_rate} Hz")  # 例如: 60 Hz
 
-# 或者获取特定窗口所在显示器的刷新率
-hwnd = wm.create_window("Test", 800, 600)
-refresh_rate = wm.get_refresh_rate(hwnd)
+# 多显示器场景：进程级枚举显示器（ISystem.get_monitors，含 refresh_rate 字段）
+for monitor in get_system().get_monitors():
+    print(monitor.name, monitor.refresh_rate)
 
 # 根据刷新率计算动画帧间隔
 frame_interval_ms = 1000 / refresh_rate  # 例如: 16.67 ms (60Hz)

@@ -25,6 +25,7 @@
 - 功能/内部 API: from tiny_gui.core import ...
 """
 
+from .backends import BackendSpec, get_registered_backends, register_backend
 from .core import (
     BackgroundTask,
     Color,
@@ -78,6 +79,10 @@ __all__ = [
     "SeedTokens",
     # 图形基础类型
     "Color",
+    # 平台后端注册（插件/自定义后端）
+    "BackendSpec",
+    "register_backend",
+    "get_registered_backends",
     # 核心组件
     "Window",
     "Component",

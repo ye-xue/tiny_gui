@@ -1877,8 +1877,8 @@ class WindowsSystemTheme(ISystemTheme):
 
     - 暗黑模式：读取注册表 HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize\\AppsUseLightTheme
     - 强调色：DwmGetColorizationColor()（返回 0xAARRGGBB）
-    - 变化监听：通过主窗口 WM_SETTINGCHANGE 转发到 _on_setting_change
-               （ISystemTheme 不创建自己的窗口，借用主窗口转发）
+    - 变化监听：主窗口收到 WM_SETTINGCHANGE 后经 ISystemTheme.refresh_from_system
+               公共接口通知本类重新读取（ISystemTheme 不创建自己的窗口，借用主窗口转发）
     """
 
     def __init__(self):
@@ -1993,29 +1993,24 @@ class WindowsSystemTheme(ISystemTheme):
         """
         self._callback = callback
 
-    def _on_setting_change(self, wparam, lparam):
-        """由 WindowsWindow 在收到 WM_SETTINGCHANGE 时转发
+    def refresh_from_system(self) -> None:
+        """重新读取系统主题并与缓存对比，变化时调用回调（ISystemTheme 契约）
 
-        检查 lparam 指向的区域名，若为 "ImmersiveColorSet"（主题变化），
-        重新查询主题并与缓存对比，变化时调用回调。
+        由 WindowsWindow 在收到 WM_SETTINGCHANGE（区域 "ImmersiveColorSet"）
+        时经公共接口调用；也可由调用方主动触发。
         """
         try:
-            if not lparam:
-                return
-            # lparam 指向 wide string（区域名）
-            region = ctypes.c_wchar_p(lparam).value
-            if region == "ImmersiveColorSet":
-                new_theme = self.get_theme_info()
-                old = self._cached_theme
-                self._cached_theme = new_theme
-                if self._callback and (
-                    old is None
-                    or old.is_dark_mode != new_theme.is_dark_mode
-                    or old.accent_color != new_theme.accent_color
-                ):
-                    self._callback(SystemThemeEvent.DARK_MODE_CHANGED, new_theme)
+            new_theme = self.get_theme_info()
+            old = self._cached_theme
+            self._cached_theme = new_theme
+            if self._callback and (
+                old is None
+                or old.is_dark_mode != new_theme.is_dark_mode
+                or old.accent_color != new_theme.accent_color
+            ):
+                self._callback(SystemThemeEvent.DARK_MODE_CHANGED, new_theme)
         except Exception:
-            logger.debug("Theme setting change parse failed", exc_info=True)
+            logger.debug("Theme refresh failed", exc_info=True)
 
 
 # ==================== 系统服务门面 ====================

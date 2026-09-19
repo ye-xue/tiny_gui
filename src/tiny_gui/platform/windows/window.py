@@ -2032,17 +2032,16 @@ class WindowsWindow(IWindow):
             self._post_window_event(event)
             return 0  # 已处理（应用了建议矩形）
 
-        # === WM_SETTINGCHANGE - 系统设置变化（转发到 WindowsSystemTheme）===
+        # === WM_SETTINGCHANGE - 系统设置变化（经 ISystemTheme 公共接口转发）===
         elif msg == WM_SETTINGCHANGE:
-            # 延迟导入避免循环引用
-            # 注意：_on_setting_change 是 WindowsSystemTheme 的平台特定方法，
-            # 不在 ISystemTheme 抽象层定义（抽象层不持有平台消息概念）
+            # 区域过滤是 Windows 平台实现细节：仅 "ImmersiveColorSet"（主题变化）
+            # 需要通知主题子系统；抽象层只暴露 refresh_from_system() 公共入口。
             try:
-                from .. import get_system
+                region = ctypes.c_wchar_p(lparam).value if lparam else None
+                if region == "ImmersiveColorSet":
+                    from .. import get_system
 
-                system = get_system()
-                theme = system.theme
-                theme._on_setting_change(wparam, lparam)
+                    get_system().theme.refresh_from_system()
             except Exception:
                 logger.debug("WM_SETTINGCHANGE forward failed", exc_info=True)
             return None  # 继续让默认处理

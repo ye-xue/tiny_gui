@@ -1044,6 +1044,8 @@ from tiny_gui.platform import get_platform_backend
 print(get_platform_backend())  # "windows" 或 "headless"
 ```
 
+后端注册表位于 `tiny_gui.backends`（`BackendSpec` + `register_backend()`，公开 API）。外部插件后端在独立模块中调用 `register_backend()` 注册，应用入口用 `TINY_GUI_BACKEND_PLUGIN=<模块路径>` 先加载插件、再以 `TINY_GUI_BACKEND=<后端名>` 选择（环境变量须在 `import tiny_gui` 前设置）。
+
 Headless 后端下 `Window` 可正常构造，推荐用 `HeadlessRunner` 手动驱动帧与事件（见 `tests/conftest.py` 的 fixtures）。
 
 ### 单窗口限制（P2-3 定调方案 A）
@@ -1058,7 +1060,7 @@ Headless 后端下 `Window` 可正常构造，推荐用 `HeadlessRunner` 手动�
 - [`ISystem`](src/tiny_gui/platform/system.py) - 进程级系统服务抽象（托盘/剪贴板/对话框/自启动/热键/主题）
 - [`IWindow`](src/tiny_gui/platform/window.py) - 每窗口抽象（创建/事件循环/输入）
 
-新增平台后端只需实现这三个接口并注册，无需改动 `ui/` 层组件代码。非 Windows 平台默认在导入时抛出 `NotImplementedError`（可用 `TINY_GUI_BACKEND=headless` 切换到 Headless 后端）。
+新增平台后端只需实现这三个接口并注册（`tiny_gui.backends.register_backend()`），无需改动 `ui/` 层组件代码。非 Windows 平台默认在导入时抛出 `NotImplementedError`（可用 `TINY_GUI_BACKEND=headless` 切换到 Headless 后端）。
 
 ### 扩展路线
 
@@ -1067,7 +1069,8 @@ Headless 后端下 `Window` 可正常构造，推荐用 `HeadlessRunner` 手动�
 1. 实现 `IRenderer` 子类（对应平台的 2D 绘图 API）
 2. 实现 `ISystem` 子类（对应平台的系统服务：托盘/剪贴板/对话框/自启动/热键/主题）
 3. 实现 `IWindow` 子类（对应平台的每窗口方法）
-4. 在 `platform/__init__.py` 的平台分发逻辑中注册新后端，并接入 `tests/platform/conformance/` 一致性矩阵
+4. 构造 `BackendSpec` 并调用 `tiny_gui.backends.register_backend()` 注册（内置后端见 `tiny_gui/backends.py`；外部插件可用 `TINY_GUI_BACKEND_PLUGIN` 加载）
+5. 接入 `tests/platform/conformance/` 一致性矩阵（`IGraphicsContext` / `IRenderer` / `ISystem` / `IWindow` 双后端契约断言）
 
 ---
 

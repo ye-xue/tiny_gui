@@ -53,12 +53,12 @@
 
 | 层级 | 职责 | 示例模块 |
 | :--- | :--- | :--- |
-| **平台层 (Platform)** | **翻译与转发**。负责调用操作系统 API，将底层消息转换为框架统一的 `Event` 对象，并分发给对应的 `Window`。**严禁包含任何 UI 业务逻辑。** | `windows_window_manager.py`, `rendering.py` |
+| **平台层 (Platform)** | **翻译与转发**。负责调用操作系统 API，将底层消息转换为框架统一的 `Event` 对象，并分发给对应的 `Window`。**严禁包含任何 UI 业务逻辑。** | `window_manager.py`, `rendering.py` |
 | **窗口层 (Window)** | **调度与管理**。作为根组件，管理其内部的生命周期、渲染循环、焦点状态 (`FocusManager`) 和浮层栈 (`OverlayStack`)。它是 UI 逻辑的入口。 | `window.py` |
 | **组件层 (Component)** | **自治与表现**。每个组件负责自身的布局计算、事件响应和视觉渲染。组件应尽可能保持无状态或状态内聚。 | `input.py`, `button.py`, `core.py` |
 
 **关键规则：**
-- **平台层不感知焦点**：`PlatformWindowManager` 不知道谁是焦点，它只负责把键盘事件扔给 `Window`。
+- **平台层不感知焦点**：平台层（各后端的内部窗口管理器）不知道谁是焦点，它只负责把键盘事件扔给 `Window`。
 - **窗口层统一管理**：`Window` 拥有独立的 `FocusManager` 实例，负责决定谁该接收键盘输入。
 
 ### 2. 逻辑像素与 DPI 缩放
@@ -443,10 +443,10 @@ def layout(self, constraints):
 ### 7. 平台无关性目标
 
 虽然目前主要实现为 Windows 平台，但架构设计需为跨平台预留空间：
-- **抽象接口**：平台功能必须通过 `ISystem`（系统服务）/`IWindow`（每窗口）/`WindowManager`（进程级窗口方法）/`IGraphicsContext`（渲染）等接口定义。
+- **抽象接口**：平台功能必须通过 `ISystem`（系统服务）/`IWindow`（每窗口）/`IRenderer`（渲染）/`IGraphicsContext`（绘制上下文）等接口定义。`WindowManager` 不是公开抽象接口，而是各后端内部的助手（如 `WindowsWindowManager`：窗口类注册/WndProc 路由/共享 COM/进程级显示器方法）。
 - **逻辑下沉**：复杂的 UI 交互逻辑（如输入法处理、拖拽选择）应尽量在组件层或窗口层实现，而非绑定在特定平台的消息处理中。
 
-> **现状说明**：生产后端当前仅 Windows（Direct2D）可用。非 Windows 平台默认在 `platform/__init__.py` 导入时抛出 `NotImplementedError`；设置 `TINY_GUI_BACKEND=headless` 可显式选择 Headless 后端（纯 Python 桩，测试/CI 用，三个别名指向 `platform/headless/` 实现），`get_platform_backend()` 可查询当前后端。新增平台后端需实现 `ISystem`/`IWindow`/`IRenderer` 并在平台分发逻辑中注册，同时接入 `tests/platform/conformance/` 双后端一致性矩阵（同一组接口契约断言参数化跑 headless 与新后端）。
+> **现状说明**：生产后端当前仅 Windows（Direct2D）可用。非 Windows 平台默认在 `platform/__init__.py` 导入时抛出 `NotImplementedError`；设置 `TINY_GUI_BACKEND=headless` 可显式选择 Headless 后端（纯 Python 桩，测试/CI 用，三个别名指向 `platform/headless/` 实现），`get_platform_backend()` 可查询当前后端。后端通过 `tiny_gui.backends.register_backend()` 注册（`BackendSpec` 描述 window/system/renderer/进程清理钩子），内置 `windows`/`headless`；外部插件后端用 `TINY_GUI_BACKEND_PLUGIN=<模块路径>` 先加载插件再以 `TINY_GUI_BACKEND=<名>` 选择。新增后端需实现 `ISystem`/`IWindow`/`IRenderer` 并在注册表登记，同时接入 `tests/platform/conformance/` 双后端一致性矩阵（同一组接口契约断言参数化跑 headless 与新后端；矩阵已覆盖 `IGraphicsContext`/`IRenderer`/`ISystem`/`IWindow`）。
 
 ### 8. 帧调度与动画系统
 

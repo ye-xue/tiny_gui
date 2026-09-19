@@ -268,9 +268,9 @@ class HeadlessHotkeys(IHotkeys):
         return True
 
     def unregister(self, hotkey_id: int) -> bool:
-        self._hotkeys.pop(hotkey_id, None)
+        existed = self._hotkeys.pop(hotkey_id, None) is not None
         self.calls.append({"method": "unregister", "id": hotkey_id})
-        return True
+        return existed
 
     def unregister_all(self):
         self._hotkeys.clear()
@@ -309,6 +309,14 @@ class HeadlessTheme(ISystemTheme):
     def set_theme_change_callback(self, callback: Optional[Callable[[SystemThemeEvent, SystemThemeInfo], None]]):
         self._callback = callback
         self.calls.append({"method": "set_theme_change_callback"})
+
+    def refresh_from_system(self) -> None:
+        """ISystemTheme 契约：无外部系统可重读，仅记录调用（测试可断言）。
+
+        主题变化在桩实现中由测试辅助 ``set_dark_mode()`` / ``set_accent_color()``
+        主动触发回调，本方法保留抽象契约完整性。
+        """
+        self.calls.append({"method": "refresh_from_system"})
 
     # === 测试辅助：可主动改变主题并通知回调 ===
 

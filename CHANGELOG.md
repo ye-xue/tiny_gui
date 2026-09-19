@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **System 抽象能力补齐（后端注册表 + 抽象泄漏修复 + 一致性矩阵扩展）**：
+  - **BREAKING：新增公开后端注册表 `tiny_gui.backends`**（`BackendSpec` + `register_backend()`）：后端不再硬编码在 `platform/__init__.py`，内置 `windows` / `headless` 经注册表登记（builder 延迟导入实现）；外部插件后端用 `TINY_GUI_BACKEND_PLUGIN=<模块路径>` 先加载注册、再以 `TINY_GUI_BACKEND=<名>` 选择
+  - **BREAKING：`ISystemTheme` 新增抽象方法 `refresh_from_system()`**：平台层收到原生主题变化信号后经公共接口通知主题子系统重读（WindowsWindow 不再调用私有 `_on_setting_change`，`ImmersiveColorSet` 区域过滤留在平台实现），Headless 同步实现
+  - **BREAKING：移除 `PlatformWindowManager` 死别名**（零消费者；`WindowManager` 是各后端内部助手，非公开抽象接口）
+  - **修复 `shutdown_system()` 硬导入 `windows.window`**：进程级资源清理改由 `BackendSpec.shutdown_platform_resources` 钩子分发（headless 为 no-op），平台包不再感知具体后端
+  - **修复 `_LazyRenderer` 通用模块持有 Windows 专属实现**：迁移为 `platform/windows/renderer_factory.WindowsRendererFactory`
+  - **修复 `HeadlessHotkeys.unregister` 未注册 ID 返回 True**（违反 `IHotkeys` 契约"未注册返回 False"，与 Windows 实现对齐）
+  - **测试**：一致性矩阵扩展 `ISystem` / `IWindow` 双后端契约（`tests/platform/conformance/test_system_contract.py` / `test_window_contract.py`，Windows 真窗口行为测试经 `TINY_GUI_REAL_WINDOW_TESTS=1` opt-in）、新增后端注册表 / 插件子进程探针 / `refresh_from_system` 测试
+  - **文档**：AGENTS §7、README「平台支持现状」、`docs/RENDERING_QUICK_REFERENCE.md`、`docs/GUIDE_rendering.md`（失效的 `PlatformWindowManager` 示例改为 `Window.get_refresh_rate()` / `ISystem.get_monitors()`）同步修正
+
 - **渲染抽象能力补齐（契约修复 + 图像能力 + 后端可插拔）**：
   - **BREAKING：`IRenderer.create_context` 移除**（零消费方；D2D 无法脱离窗口提供真实上下文，独立上下文统一走 `create_measure_context`）
   - **BREAKING：`Path` 改为 ABC**；`draw_path` / `clip_path` 对异构后端的 Path 抛 `TypeError`（此前静默 no-op），`HeadlessGraphicsContext` 同步校验

@@ -9,17 +9,21 @@ Windows 平台实现层（内部，不对外暴露；UI 层通过 platform 包�
 - window_manager.py：WindowsWindowManager（内部助手：窗口类注册、WndProc 路由、
   共享 COM 资源、进程级显示器/光标方法）
 - d2d_renderer.py：D2DRenderer（Direct2D 渲染器）
+- renderer_factory.py：WindowsRendererFactory（PlatformRenderer 延迟加载工厂）
 - font_fallback.py：Windows 字体回退（DirectWrite 系统字体集）
 
 抽象接口定义在父包 tiny_gui.platform 中（ISystem / IWindow / IRenderer）。
 """
 
+from .renderer_factory import WindowsRendererFactory
 from .system import WindowsSystem
-from .window import WindowsWindow
+from .window import WindowsWindow, shutdown_window_manager
 from .window_manager import WindowsWindowManager
 
 __all__ = [
     "WindowsSystem",
     "WindowsWindow",
     "WindowsWindowManager",
+    "WindowsRendererFactory",
+    "shutdown_window_manager",
 ]

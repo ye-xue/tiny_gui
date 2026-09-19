@@ -487,9 +487,9 @@ class ISystemTheme(ABC):
     """系统主题抽象接口
 
     提供系统暗黑模式、强调色查询，以及变化通知。
-    变化通知的接收机制是平台特定的（Windows 通过主窗口接收 WM_SETTINGCHANGE
-    转发到 WindowsSystemTheme._on_setting_change；Linux/macOS 平台实现自行订阅
-    DBus/NSUserDefaults 通知），抽象层不定义平台特定的消息接收方法。
+    变化通知的接收机制是平台特定的（Windows 由主窗口收到 WM_SETTINGCHANGE 后
+    调用 refresh_from_system；Linux/macOS 平台实现自行订阅 DBus/NSUserDefaults
+    通知并调用 refresh_from_system），抽象层不定义平台特定的消息接收方法。
 
     无窗口场景下，调用方可定期调用 get_theme_info 主动轮询。
     """
@@ -533,6 +533,16 @@ class ISystemTheme(ABC):
         """
         pass
 
+    @abstractmethod
+    def refresh_from_system(self) -> None:
+        """提示子系统"系统设置可能已变化"，实现重新读取并与缓存比对
+
+        平台层收到原生主题变化信号（Windows: WM_SETTINGCHANGE）后经抽象接口
+        调用本方法，调用方无需感知平台消息。实现应在主题确实变化时触发
+        set_theme_change_callback 注册的回调，无变化时静默。
+        """
+        pass
+
 
 # ==================== 系统服务门面 ====================
 
@@ -541,8 +551,9 @@ class ISystem(ABC):
     """系统服务门面（进程单例）
 
     作为平台层的统一入口，组合系统服务子模块（tray/clipboard/dialogs/
-    autostart/hotkeys/theme）。进程级窗口方法（消息循环/显示器/光标等）
-    由 Window 通过自身持有的 WindowManager 直接调用,不经 system 委托。
+    autostart/hotkeys/theme）。进程级窗口无关方法（显示器枚举/全局光标/
+    全局鼠标）直接由本接口提供（Windows 实现委托内部 WindowsWindowManager）；
+    窗口相关的进程级方法（消息循环/退出消息）见 IWindow。
 
     典型用法：
         system = get_system()

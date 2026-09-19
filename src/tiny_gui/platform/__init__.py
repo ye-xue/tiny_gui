@@ -13,7 +13,8 @@
     - system.py / window.py / rendering.py
 - windows/ 子包：Windows 平台的具体实现（内部，不对外暴露）
     - system.py（WindowsSystem）、window.py（WindowsWindow）、
-      window_manager.py（WindowsWindowManager）、d2d_renderer.py、font_fallback.py
+      window_manager.py（WindowsWindowManager）、renderer_factory.py（PlatformRenderer 工厂）、
+      d2d_renderer.py、font_fallback.py
 
 Windows 后端（单窗口设计，P2-3 定调方案 A）：
 - WindowsWindow 实现 IWindow：构造即建窗，直接调用 Win32 API，持有全部每窗口
@@ -29,20 +30,27 @@ Windows 后端（单窗口设计，P2-3 定调方案 A）：
 UI 层仅依赖 PlatformWindow / PlatformSystem / PlatformRenderer 三个别名。
 渲染后端使用 Direct2D（硬件加速，高性能）。
 
-后端选择（P2 可插拔）：
+后端选择（P2 可插拔，注册表实现见 ``tiny_gui/backends.py``）：
 - 默认：win32 使用 Windows 后端；非 win32 抛出 NotImplementedError。
 - 显式选择：设置环境变量 ``TINY_GUI_BACKEND=headless``（须在 import tiny_gui 前设置），
   三个别名指向 Headless 桩实现，可在无图形环境下驱动完整框架生命周期
   （测试/CI 用；搭配 ``HeadlessRunner`` 手动驱动帧与事件）。
+- 外部插件后端：``TINY_GUI_BACKEND_PLUGIN=<模块路径>`` 先加载插件（其导入时调用
+  ``register_backend()``），再由 ``TINY_GUI_BACKEND=<后端名>`` 选择。
 - 可通过 ``get_platform_backend()`` 查询当前后端名。
 
 事件处理通过组件的 handle_event() 方法直接实现冒泡机制，无需全局事件管理器。
 Windows 消息由 WindowsWindow 转换为事件对象并投递到窗口事件循环。
 """
 
-import os
-import sys
-
+from ..backends import (
+    BackendSpec,
+    get_backend_spec,
+    get_registered_backends,
+    load_backend_plugin,
+    register_backend,
+    select_backend,
+)
 from ..core.events import (
     CustomEvent,
     DpiChangedEvent,
@@ -81,68 +89,24 @@ from .system import (
 )
 from .window import CursorType, IRootHost, IWindow, MonitorInfo, TaskbarProgressState, WindowState
 
+# 外部后端插件（可选）：TINY_GUI_BACKEND_PLUGIN 指定的模块在选后端前导入，
+# 其模块级 register_backend() 调用随导入生效。
+_plugin_module = load_backend_plugin()
+if _plugin_module:
+    logger.info("Backend plugin loaded: %s", _plugin_module)
 
-class _LazyRenderer:
-    """延迟加载的渲染器代理
+_platform_backend = select_backend()
+_backend_spec = get_backend_spec(_platform_backend)
 
-    在首次实例化时才加载 Direct2D 渲染器并检查可用性，
-    允许用户在 import 后、创建 Window 前进行配置。
-    """
-
-    def __new__(cls, *args, **kwargs):
-        from .windows.d2d_renderer import DIRECT2D_AVAILABLE, D2DRenderer
-
-        if not DIRECT2D_AVAILABLE:
-            raise RuntimeError(
-                "Direct2D is not available on this system. tiny_gui requires Direct2D (Windows 7+ with Platform Update)."
-            )
-        return D2DRenderer(*args, **kwargs)
-
-
-if sys.platform == "win32":
-    from .windows import WindowsSystem, WindowsWindow, WindowsWindowManager
-
-
-def _select_backend() -> str:
-    """解析后端选择：环境变量 TINY_GUI_BACKEND 优先，默认按平台。"""
-    requested = os.environ.get("TINY_GUI_BACKEND", "").strip().lower()
-    if requested:
-        if requested not in ("windows", "headless"):
-            raise ValueError(f"Unknown TINY_GUI_BACKEND: {requested!r} (expected 'windows' or 'headless')")
-        if requested == "windows" and sys.platform != "win32":
-            raise NotImplementedError("TINY_GUI_BACKEND=windows requires Windows (win32)")
-        return requested
-    if sys.platform == "win32":
-        return "windows"
-    raise NotImplementedError(
-        f"Platform {sys.platform} is not supported yet. "
-        "Set TINY_GUI_BACKEND=headless for the headless test backend, "
-        "or implement ISystem/IWindow/IRenderer for this platform."
-    )
-
-
-_platform_backend = _select_backend()
+# 三个平台别名由后端描述表统一提供（UI 层仅依赖这三个别名）。
+PlatformWindow = _backend_spec.window
+PlatformSystem = _backend_spec.system
+PlatformRenderer = _backend_spec.renderer
 
 
 def get_platform_backend() -> str:
-    """返回当前平台后端名（'windows' 或 'headless'）。"""
+    """返回当前平台后端名（'windows' 或 'headless'，外部插件为注册名）。"""
     return _platform_backend
-
-
-if _platform_backend == "windows":
-    PlatformWindowManager = WindowsWindowManager
-    PlatformWindow = WindowsWindow
-    PlatformSystem = WindowsSystem
-    PlatformRenderer = _LazyRenderer
-else:
-    # Headless 后端（测试/CI 用）：三个别名指向纯 Python 桩实现。
-    # 仅按需导入，不触碰任何 Windows 模块，可在 Linux/macOS 运行。
-    from .headless import HeadlessRenderer, HeadlessSystem, HeadlessWindow
-
-    PlatformWindowManager = None
-    PlatformWindow = HeadlessWindow
-    PlatformSystem = HeadlessSystem
-    PlatformRenderer = HeadlessRenderer
 
 
 # ==================== System 全局单例工厂 ====================
@@ -181,13 +145,9 @@ def shutdown_system():
         _system_instance = None
         logger.info("Global system instance shutdown")
 
-    # 窗口管理器共享资源（任务栏 COM / CoUninitialize）在应用退出时释放一次
-    try:
-        from .windows.window import shutdown_window_manager
-
-        shutdown_window_manager()
-    except Exception:
-        logger.debug("Window manager shutdown failed", exc_info=True)
+    # 后端进程级共享资源（如 Windows 任务栏 COM / 隐藏唤醒窗口）在应用退出时释放一次。
+    # 通过后端描述表钩子分发，平台包不再感知具体后端实现。
+    _backend_spec.shutdown_platform_resources()
 
 
 # ==================== 向后兼容别名 ====================
@@ -247,11 +207,13 @@ __all__ = [
     "DpiChangedInputEvent",
     "MonitorChangedEvent",
     "MonitorChangedInputEvent",
-    "PlatformWindowManager",
+    "BackendSpec",
     "PlatformWindow",
     "PlatformSystem",
     "PlatformRenderer",
     "get_platform_backend",
+    "get_registered_backends",
+    "register_backend",
     "get_system",
     "shutdown_system",
     "get_platform",

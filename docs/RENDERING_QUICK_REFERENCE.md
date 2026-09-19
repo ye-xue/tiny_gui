@@ -185,7 +185,7 @@ context.draw_rectangle(Rect(100, 100, 200, 120), fill_color=theme_manager.curren
 - [布局指南](GUIDE_layout.md) — Flutter 风格约束布局
 - [动画指南](GUIDE_animation.md) — 帧调度与隐式动画
 - [README · 平台支持现状](../README.md#-平台支持现状) — 后端选择与扩展流程
-- [一致性矩阵](../tests/platform/conformance/) — 双后端接口契约测试
+- [一致性矩阵](../tests/platform/conformance/) — 双后端接口契约测试（`IGraphicsContext` / `IRenderer` / `ISystem` / `IWindow`）
 - 接口源码：[`IRenderer` / `IGraphicsContext` / `Path`](../src/tiny_gui/platform/rendering.py)
 
 ---

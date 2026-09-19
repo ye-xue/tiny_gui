@@ -53,3 +53,27 @@ def context(backend, renderer):
     from tiny_gui.platform.windows.d2d_renderer import D2DGraphicsContext
 
     return D2DGraphicsContext(None)
+
+
+@pytest.fixture(params=["headless", "windows"])
+def system_backend(request):
+    """系统服务后端参数化：headless 全平台，windows 仅 win32。"""
+    if request.param == "windows" and sys.platform != "win32":
+        pytest.skip("Windows 系统服务后端仅在 win32 参与一致性矩阵")
+    return request.param
+
+
+@pytest.fixture
+def system(system_backend):
+    """ISystem 一致性矩阵 fixture（构造 WindowsSystem 无需 D2D）。"""
+    if system_backend == "headless":
+        from tiny_gui.platform.headless import HeadlessSystem
+
+        yield HeadlessSystem()
+        return
+
+    from tiny_gui.platform.windows.system import WindowsSystem
+
+    s = WindowsSystem()
+    yield s
+    s.cleanup()
