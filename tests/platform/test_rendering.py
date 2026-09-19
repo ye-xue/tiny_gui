@@ -378,3 +378,47 @@ def test_color_is_final():
 def test_font_is_final():
     """Font 标记为 @final"""
     assert getattr(Font, "__final__", False) is True
+
+
+# ==================== IRenderer / Path 契约 ====================
+
+
+def test_irenderer_has_no_create_context():
+    """create_context 已从接口移除：D2D 无法脱离窗口提供真实上下文，
+    独立上下文统一走 create_measure_context。"""
+    from tiny_gui.platform.rendering import IRenderer
+
+    assert not hasattr(IRenderer, "create_context")
+
+
+def test_path_is_abstract():
+    """Path 已改为 ABC，不能直接实例化。"""
+    import pytest
+
+    from tiny_gui.platform.rendering import Path
+
+    with pytest.raises(TypeError):
+        Path()
+
+
+def test_path_declares_full_abstract_surface():
+    from tiny_gui.platform.rendering import Path
+
+    assert Path.__abstractmethods__ == {
+        "move_to",
+        "line_to",
+        "arc_to",
+        "bezier_to",
+        "add_rect",
+        "add_ellipse",
+        "add_polygon",
+        "close",
+        "dispose",
+    }
+
+
+def test_measure_text_declared_float_contract():
+    """IGraphicsContext.measure_text 的返回契约必须是浮点二元组。"""
+    # rendering.py 使用 `from __future__ import annotations`，注解以字符串保存；
+    # 且 Font 仅在 TYPE_CHECKING 下导入，故直接断言注解文本（不可用 get_type_hints）。
+    assert IGraphicsContext.measure_text.__annotations__["return"] == "Tuple[float, float]"

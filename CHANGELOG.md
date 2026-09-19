@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **渲染抽象能力补齐（契约修复 + 图像能力 + 后端可插拔）**：
+  - **BREAKING：`IRenderer.create_context` 移除**（零消费方；D2D 无法脱离窗口提供真实上下文，独立上下文统一走 `create_measure_context`）
+  - **BREAKING：`Path` 改为 ABC**；`draw_path` / `clip_path` 对异构后端的 Path 抛 `TypeError`（此前静默 no-op），`HeadlessGraphicsContext` 同步校验
+  - **BREAKING：`IGraphicsContext.measure_text` 返回契约统一为 `(float, float)`**（原 `(int, int)` 标注与实现不符），Headless 同步返回 float
+  - **`Font.underline` / `Font.strikeout` 真正生效**：D2D 通过 `IDWriteTextLayout::SetUnderline/SetStrikethrough` 落到 layout 并参与 layout 缓存 key；此前字段存在但渲染忽略
+  - **图像能力补齐**：`draw_image` 由"仅未压缩 BMP + 每帧逐像素 Python 解析"升级为 **WIC 解码 PNG / JPEG / BMP / GIF / TIFF**（预乘 BGRA，系统组件、无第三方依赖）+ 渲染器级位图缓存（路径按 `(abspath, mtime, size)`、bytes 按内容指纹 + 身份记忆），RT 重建 / DPI / `cleanup` / `shutdown` 统一失效；WIC 不可用时回退内置 BMP 解析
+  - **新增 `IRenderer.measure_image(image_data)`**（抽象方法）：布局阶段读取图像自然尺寸（D2D 走 WIC 仅读头并缓存；Headless 纯 Python 解析 PNG/JPEG/BMP/GIF 文件头）；`Image` 组件接入自然尺寸——无显式尺寸时使用自然尺寸并在约束内 clamp，显式 `width`/`height` 优先且保持宽高比，删除死字段 `_loaded`
+  - **后端可插拔**：新增 `TINY_GUI_BACKEND` 环境变量（`windows` / `headless`）与 `get_platform_backend()`；Headless 成为可选运行后端（`Window` 可直接构造，配合 `HeadlessRunner` 驱动帧与事件），非 Windows 平台不再只有 `NotImplementedError` 一条路
+  - **修复 D2D 主绘制路径未复用共享 TextLayout 缓存**（每帧重建文本 layout）的问题，同时补齐该路径缺失的 `text_layouts_cache`
+  - **测试**：新增跨后端一致性矩阵 `tests/platform/conformance/`（同一组接口契约参数化跑 headless + D2D）、图像格式 / WIC / 缓存 key 测试、后端选择子进程测试、装饰线测试；全量 4594 通过
+  - **文档**：重写 `docs/RENDERING_QUICK_REFERENCE.md`（能力矩阵 + 已知限制 + 后端选择），校准 `docs/GUIDE_rendering.md` 失效 API（`mark_layout_dirty` → `request_layout`）与调试/扩展方向，README「平台支持现状」补后端选择说明
+
 - **新增 `TimePicker` / `DateTimePicker` 时间与日期时间选择器**：
   - `TimePicker`：可滚动时间列（时/分/秒/AM-PM），`format` 决定显示格式与面板列（`HH:mm:ss` / `HH:mm` / `hh:mm A`，兼容 strftime 原生格式），`hour_step` / `minute_step` / `second_step` 自定义候选步长；点击选项即时提交并触发 `on_change`，面板外点击 / Esc / 失焦关闭
   - `DateTimePicker`：日历 + 时间列组合面板，选日期 / 选时间均即时提交；`format` 同时控制显示与时间列组成

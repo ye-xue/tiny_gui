@@ -18,10 +18,13 @@ COM 调用说明：
 """
 
 import ctypes
+import hashlib
 import math
+import os
 import struct
 import sys
 import time
+from collections import OrderedDict
 from ctypes import (
     CFUNCTYPE,
     POINTER,
@@ -29,6 +32,7 @@ from ctypes import (
     Structure,
     byref,
     c_bool,
+    c_double,
     c_float,
     c_int,
     c_long,
@@ -70,7 +74,7 @@ _measure_cache = LruCache(max_size=_MEASURE_CACHE_MAX)
 
 def _make_measure_key(text: str, font: Font) -> tuple:
     """生成文本测量缓存 key"""
-    return (text, font.family, font.size, font.weight, font.italic)
+    return (text, font.family, font.size, font.weight, font.italic, font.underline, font.strikeout)
 
 
 # ==================== Windows DLL加载 ====================
@@ -126,6 +130,12 @@ class GUID(Structure):
 
 IID_ID2D1Factory = GUID.from_string("{06152247-6f50-465a-9245-118bfd3b6007}")
 IID_IDWriteFactory = GUID.from_string("{b859ee5a-d838-4b5b-a2e8-1adc7d93db48}")
+
+# WIC（Windows Imaging Component）：用于 PNG/JPEG/BMP/GIF/TIFF 等图像解码
+CLSID_WICImagingFactory = GUID.from_string("{CACAF262-9370-4615-A13B-9F5539DA4C0A}")
+IID_IWICImagingFactory = GUID.from_string("{EC5EC8A9-C395-4314-9C77-54D7A935FF70}")
+# 预乘 alpha 的 32bpp BGRA（与 D2D1_ALPHA_MODE_PREMULTIPLIED 位图属性匹配）
+GUID_WICPixelFormat32bppPBGRA = GUID.from_string("{6FDDC324-4E03-4BFE-B185-3D77768DC910}")
 
 if D2D1_AVAILABLE:
     d2d1.D2D1CreateFactory.argtypes = [c_uint, POINTER(GUID), c_void_p, POINTER(c_void_p)]
@@ -417,6 +427,15 @@ class DWRITE_TEXT_METRICS(Structure):
         ("layoutHeight", c_float),
         ("maxBidiReorderingDepth", c_uint),
         ("lineCount", c_uint),
+    ]
+
+
+class DWRITE_TEXT_RANGE(Structure):
+    """DWrite 文本区间（用于 SetUnderline / SetStrikethrough 等区间属性）"""
+
+    _fields_ = [
+        ("startPosition", c_uint),
+        ("length", c_uint),
     ]
 
 
@@ -712,6 +731,53 @@ class VTable:
         GetMetrics = 60
         GetOverhangMetrics = 61
         GetClusterMetrics = 62
+
+    class IWICImagingFactory:
+        CreateDecoderFromFilename = 3
+        CreateDecoderFromStream = 4
+        CreateDecoderFromFileHandle = 5
+        CreateComponentInfo = 6
+        CreateDecoder = 7
+        CreateEncoder = 8
+        CreatePalette = 9
+        CreateFormatConverter = 10
+        CreateBitmapScaler = 11
+        CreateBitmapClipper = 12
+        CreateBitmapFlipRotator = 13
+        CreateStream = 14
+
+    class IWICBitmapDecoder:
+        # 注意：IDL 中 QueryCapability/Initialize 位于 GetContainerFormat 之前
+        QueryCapability = 3
+        Initialize = 4
+        GetContainerFormat = 5
+        GetDecoderInfo = 6
+        CopyPalette = 7
+        GetMetadataQueryReader = 8
+        GetPreview = 9
+        GetColorContexts = 10
+        GetThumbnail = 11
+        GetFrameCount = 12
+        GetFrame = 13
+
+    class IWICBitmapSource:
+        GetSize = 3
+        GetPixelFormat = 4
+        GetResolution = 5
+        CopyPalette = 6
+        CopyPixels = 7
+
+    class IWICFormatConverter:
+        # 继承 IWICBitmapSource（vtable 3~7 同上）
+        Initialize = 8
+        CanConvert = 9
+
+    class IWICStream:
+        # IWICStream 继承 IStream（IUnknown 3 + IStream 11 个方法）
+        InitializeFromIStream = 14
+        InitializeFromFilename = 15
+        InitializeFromMemory = 16
+        InitializeFromIStreamRegion = 17
 
 
 # ==================== COM 方法调用封装 ====================
@@ -1163,6 +1229,155 @@ def dw_text_layout_get_metrics(layout, /):
     return metrics
 
 
+def dw_text_layout_set_underline(layout, enabled: bool, start: int, length: int, /):
+    text_range = DWRITE_TEXT_RANGE(start, length)
+    hr = _call_com(
+        layout,
+        VTable.IDWriteTextLayout.SetUnderline,
+        [c_void_p, c_int, DWRITE_TEXT_RANGE],
+        c_int(1 if enabled else 0),
+        text_range,
+    )
+    return hr
+
+
+def dw_text_layout_set_strikethrough(layout, enabled: bool, start: int, length: int, /):
+    text_range = DWRITE_TEXT_RANGE(start, length)
+    hr = _call_com(
+        layout,
+        VTable.IDWriteTextLayout.SetStrikethrough,
+        [c_void_p, c_int, DWRITE_TEXT_RANGE],
+        c_int(1 if enabled else 0),
+        text_range,
+    )
+    return hr
+
+
+# ==================== WIC（Windows Imaging Component）绑定 ====================
+# 用于解码 PNG / JPEG / BMP / GIF / TIFF 等格式（Direct2D 本身不提供解码器）。
+# WIC 为 Windows 7+ 系统组件（windowscodecs.dll），无需第三方依赖。
+
+_WIC_GENERIC_READ = 0x80000000
+_WIC_DECODE_METADATA_CACHE_ON_LOAD = 1
+_WIC_BITMAP_DITHER_TYPE_NONE = 0
+_WIC_BITMAP_PALETTE_TYPE_CUSTOM = 0
+
+
+def _wic_create_decoder_from_filename(factory, path: str, /):
+    decoder = c_void_p()
+    hr = _call_com(
+        factory,
+        VTable.IWICImagingFactory.CreateDecoderFromFilename,
+        [c_void_p, c_void_p, c_void_p, c_uint, c_uint, POINTER(c_void_p)],
+        create_unicode_buffer(path),
+        None,
+        _WIC_GENERIC_READ,
+        _WIC_DECODE_METADATA_CACHE_ON_LOAD,
+        byref(decoder),
+    )
+    return hr, decoder
+
+
+def _wic_create_decoder_from_stream(factory, stream, /):
+    decoder = c_void_p()
+    hr = _call_com(
+        factory,
+        VTable.IWICImagingFactory.CreateDecoderFromStream,
+        [c_void_p, c_void_p, c_void_p, c_uint, POINTER(c_void_p)],
+        stream,
+        None,
+        _WIC_DECODE_METADATA_CACHE_ON_LOAD,
+        byref(decoder),
+    )
+    return hr, decoder
+
+
+def _wic_decoder_get_frame(decoder, index: int = 0, /):
+    frame = c_void_p()
+    hr = _call_com(
+        decoder,
+        VTable.IWICBitmapDecoder.GetFrame,
+        [c_void_p, c_uint, POINTER(c_void_p)],
+        index,
+        byref(frame),
+    )
+    return hr, frame
+
+
+def _wic_source_get_size(source, /):
+    width = c_uint()
+    height = c_uint()
+    hr = _call_com(
+        source,
+        VTable.IWICBitmapSource.GetSize,
+        [c_void_p, POINTER(c_uint), POINTER(c_uint)],
+        byref(width),
+        byref(height),
+    )
+    return hr, width.value, height.value
+
+
+def _wic_source_copy_pixels(source, buffer, stride: int, buffer_size: int, /):
+    hr = _call_com(
+        source,
+        VTable.IWICBitmapSource.CopyPixels,
+        [c_void_p, c_void_p, c_uint, c_uint, c_void_p],
+        None,
+        stride,
+        buffer_size,
+        buffer,
+    )
+    return hr
+
+
+def _wic_factory_create_format_converter(factory, /):
+    converter = c_void_p()
+    hr = _call_com(
+        factory,
+        VTable.IWICImagingFactory.CreateFormatConverter,
+        [c_void_p, POINTER(c_void_p)],
+        byref(converter),
+    )
+    return hr, converter
+
+
+def _wic_factory_create_stream(factory, /):
+    stream = c_void_p()
+    hr = _call_com(
+        factory,
+        VTable.IWICImagingFactory.CreateStream,
+        [c_void_p, POINTER(c_void_p)],
+        byref(stream),
+    )
+    return hr, stream
+
+
+def _wic_stream_initialize_from_memory(stream, buffer, size: int, /):
+    hr = _call_com(
+        stream,
+        VTable.IWICStream.InitializeFromMemory,
+        [c_void_p, c_void_p, c_uint],
+        buffer,
+        size,
+    )
+    return hr
+
+
+def _wic_converter_initialize(converter, source, pixel_format, /):
+    hr = _call_com(
+        converter,
+        VTable.IWICFormatConverter.Initialize,
+        [c_void_p, c_void_p, c_void_p, c_uint, c_void_p, c_double, c_uint],
+        source,
+        byref(pixel_format),
+        _WIC_BITMAP_DITHER_TYPE_NONE,
+        None,
+        c_double(0.0),
+        _WIC_BITMAP_PALETTE_TYPE_CUSTOM,
+    )
+    return hr
+
+
 def dw_text_layout_get_line_metrics(layout, max_line_count=256, /):
     actual_count = c_uint()
     line_metrics = (DWRITE_LINE_METRICS * max_line_count)()
@@ -1554,6 +1769,228 @@ def _parse_bmp_to_bgra(bmp_bytes):
     return width, height, bytes(bgra)
 
 
+# ==================== 图像解码与缓存 key ====================
+
+_wic_factory = None
+_wic_failed = False
+
+
+def _get_wic_factory():
+    """懒创建 WIC 成像工厂（进程级单例）。初始化失败后不再重试。"""
+    global _wic_factory, _wic_failed
+    if _wic_factory is not None or _wic_failed:
+        return _wic_factory
+    try:
+        ole32 = windll.ole32
+        ole32.CoCreateInstance.argtypes = [c_void_p, c_void_p, c_uint, c_void_p, POINTER(c_void_p)]
+        ole32.CoCreateInstance.restype = c_long
+        ole32.CoInitializeEx.argtypes = [c_void_p, c_uint]
+        ole32.CoInitializeEx.restype = c_long
+
+        factory = c_void_p()
+        hr = ole32.CoCreateInstance(
+            byref(CLSID_WICImagingFactory), None, 1, byref(IID_IWICImagingFactory), byref(factory)
+        )
+        if hr != 0:
+            # 当前线程未初始化 COM 时补充初始化并重试一次
+            if ole32.CoInitializeEx(None, 0x2) >= 0:  # COINIT_APARTMENTTHREADED
+                hr = ole32.CoCreateInstance(
+                    byref(CLSID_WICImagingFactory), None, 1, byref(IID_IWICImagingFactory), byref(factory)
+                )
+        if hr != 0 or not factory:
+            _wic_failed = True
+            logger.warning("[D2D] WIC imaging factory unavailable: 0x%08X", hr & 0xFFFFFFFF)
+            return None
+        _wic_factory = factory
+        return _wic_factory
+    except Exception as e:
+        _wic_failed = True
+        logger.debug("[D2D] WIC init failed: %s", e)
+        return None
+
+
+def _wic_open_frame(image_data):
+    """打开 WIC 解码器并取出第 0 帧。
+
+    Returns:
+        (factory, frame, keepalive) —— keepalive 为 bytes 输入时保持存活的缓冲区；
+        失败返回 (None, None, None)。
+        调用方必须在用完后 com_release(frame)。
+
+    Note:
+        decoder/stream 在返回前已释放：frame 持有必要的解码状态引用。
+    """
+    factory = _get_wic_factory()
+    if factory is None:
+        return None, None, None
+
+    decoder = None
+    stream = None
+    keepalive = None
+    frame = None
+    try:
+        if isinstance(image_data, str):
+            hr, decoder = _wic_create_decoder_from_filename(factory, image_data)
+        elif isinstance(image_data, bytes) and image_data:
+            hr, stream = _wic_factory_create_stream(factory)
+            if hr != 0 or not stream:
+                return None, None, None
+            keepalive = (c_ubyte * len(image_data)).from_buffer_copy(image_data)
+            hr = _wic_stream_initialize_from_memory(stream, keepalive, len(image_data))
+            if hr != 0:
+                return None, None, None
+            hr, decoder = _wic_create_decoder_from_stream(factory, stream)
+        else:
+            return None, None, None
+
+        if hr != 0 or not decoder:
+            return None, None, None
+        hr, frame = _wic_decoder_get_frame(decoder)
+        if hr != 0 or not frame:
+            return None, None, None
+        return factory, frame, keepalive
+    except Exception as e:
+        logger.debug("[D2D] WIC open frame failed: %s", e)
+        if frame:
+            com_release(frame)
+        return None, None, None
+    finally:
+        if decoder:
+            com_release(decoder)
+        if stream:
+            com_release(stream)
+
+
+def _wic_read_image_size(image_data):
+    """通过 WIC 读取图像自然尺寸；失败返回 None。"""
+    factory, frame, _keepalive = _wic_open_frame(image_data)
+    if frame is None:
+        return None
+    try:
+        hr, width, height = _wic_source_get_size(frame)
+        if hr != 0 or width <= 0 or height <= 0:
+            return None
+        return (float(width), float(height))
+    except Exception as e:
+        logger.debug("[D2D] WIC read size failed: %s", e)
+        return None
+    finally:
+        com_release(frame)
+
+
+def _wic_decode_image(image_data):
+    """通过 WIC 解码为预乘 BGRA；失败返回 None。
+
+    Returns:
+        (width, height, bgra_bytes) 或 None
+    """
+    factory, frame, _keepalive = _wic_open_frame(image_data)
+    if frame is None:
+        return None
+    converter = None
+    try:
+        hr, converter = _wic_factory_create_format_converter(factory)
+        if hr != 0 or not converter:
+            return None
+        hr = _wic_converter_initialize(converter, frame, GUID_WICPixelFormat32bppPBGRA)
+        if hr != 0:
+            return None
+        hr, width, height = _wic_source_get_size(converter)
+        if hr != 0 or width <= 0 or height <= 0:
+            return None
+        stride = width * 4
+        buffer_size = stride * height
+        pixel_buffer = (c_ubyte * buffer_size)()
+        hr = _wic_source_copy_pixels(converter, pixel_buffer, stride, buffer_size)
+        if hr != 0:
+            return None
+        return (width, height, bytes(pixel_buffer))
+    except Exception as e:
+        logger.debug("[D2D] WIC decode failed: %s", e)
+        return None
+    finally:
+        if converter:
+            com_release(converter)
+        com_release(frame)
+
+
+def _parse_bmp_size(bmp_bytes):
+    """从 BMP 文件头读取宽高；失败返回 (0, 0)。"""
+    if len(bmp_bytes) < 26 or bmp_bytes[0:2] != b"BM":
+        return 0, 0
+    width = struct.unpack_from("<i", bmp_bytes, 18)[0]
+    height = abs(struct.unpack_from("<i", bmp_bytes, 22)[0])
+    return width, height
+
+
+def _decode_image(image_data):
+    """解码图像为预乘 BGRA（WIC 优先，BMP 纯 Python 回退）。
+
+    Returns:
+        (width, height, bgra_bytes)；失败返回 (0, 0, b"")
+    """
+    result = _wic_decode_image(image_data)
+    if result is not None:
+        return result
+    bmp_bytes = _load_image_bytes(image_data)
+    if bmp_bytes is None:
+        return 0, 0, b""
+    return _parse_bmp_to_bgra(bmp_bytes)
+
+
+def _read_image_size(image_data):
+    """读取图像自然尺寸（WIC 优先，BMP 头回退）。
+
+    Returns:
+        (width, height)（浮点数）；失败返回 (0.0, 0.0)
+    """
+    size = _wic_read_image_size(image_data)
+    if size is not None:
+        return size
+    bmp_bytes = _load_image_bytes(image_data)
+    if bmp_bytes is None:
+        return (0.0, 0.0)
+    width, height = _parse_bmp_size(bmp_bytes)
+    if width <= 0 or height <= 0:
+        return (0.0, 0.0)
+    return (float(width), float(height))
+
+
+class _ImageKeyCache:
+    """图像缓存 key 生成器（路径按 mtime、bytes 按内容指纹）。
+
+    - 路径输入：``(abspath, mtime_ns, size)``，文件修改后自动失效
+    - bytes 输入：首次遇到对象时计算 blake2b 指纹并缓存；
+      映射持有 bytes 强引用（最多 16 个），杜绝 ``id()`` 复用导致的误判，
+      也避免大字节流每帧重复哈希
+    """
+
+    def __init__(self, max_entries: int = 16):
+        self._entries: "OrderedDict[int, tuple]" = OrderedDict()
+        self._max_entries = max(1, max_entries)
+
+    def key_for(self, image_data):
+        if isinstance(image_data, str):
+            try:
+                st = os.stat(image_data)
+            except OSError:
+                return None
+            return ("path", os.path.abspath(image_data), st.st_mtime_ns, st.st_size)
+        if isinstance(image_data, bytes) and image_data:
+            obj_id = id(image_data)
+            entry = self._entries.get(obj_id)
+            if entry is not None and entry[0] is image_data:
+                self._entries.move_to_end(obj_id)
+                return entry[1]
+            key = ("bytes", hashlib.blake2b(image_data, digest_size=16).digest())
+            self._entries[obj_id] = (image_data, key)
+            self._entries.move_to_end(obj_id)
+            while len(self._entries) > self._max_entries:
+                self._entries.popitem(last=False)
+            return key
+        return None
+
+
 class D2DGraphicsContext(IGraphicsContext):
     """Direct2D 图形上下文实现"""
 
@@ -1570,6 +2007,8 @@ class D2DGraphicsContext(IGraphicsContext):
         strokes_cache: dict = None,
         text_formats_cache: dict = None,
         text_layouts_cache: "Optional[LruCache]" = None,
+        image_cache: dict = None,
+        image_key_cache: "_ImageKeyCache" = None,
     ):
         self.render_target = render_target
         self.dpi_scale = dpi_scale
@@ -1602,6 +2041,11 @@ class D2DGraphicsContext(IGraphicsContext):
         self._owns_text_format_cache = text_formats_cache is None
         self._owns_text_layout_cache = text_layouts_cache is None
         self._bitmap_cache = bitmap_cache if bitmap_cache is not None else {}
+        # 图像位图缓存（key -> (w, h, bitmap)）：bitmap 绑定到当前 RT 的资源域，
+        # RT 重建时必须由渲染器统一清空；未传入（临时上下文）时使用独立空缓存。
+        # image_key_cache 负责生成稳定 key（bytes 按内容指纹，避免每帧重复哈希）。
+        self._image_cache = image_cache if image_cache is not None else {}
+        self._image_key_cache = image_key_cache
 
         if self.render_target:
             d2d_rt_set_antialias_mode(self.render_target, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE)
@@ -1788,6 +2232,8 @@ class D2DGraphicsContext(IGraphicsContext):
                 scaled_font.size,
                 scaled_font.weight,
                 scaled_font.italic,
+                font.underline,
+                font.strikeout,
                 max_w_int,
                 max_h_int,
             )
@@ -1800,6 +2246,12 @@ class D2DGraphicsContext(IGraphicsContext):
                 )
                 if hr != 0:
                     continue
+                if font.underline or font.strikeout:
+                    full_range = _utf16_len(seg_text)
+                    if font.underline:
+                        dw_text_layout_set_underline(new_layout, True, 0, full_range)
+                    if font.strikeout:
+                        dw_text_layout_set_strikethrough(new_layout, True, 0, full_range)
                 self._cached_text_layouts.set(cache_key, new_layout)
                 text_layout = new_layout
 
@@ -1836,7 +2288,7 @@ class D2DGraphicsContext(IGraphicsContext):
     def measure_text(self, text: str, font: Font) -> Tuple[float, float]:
         """测量文本尺寸（支持字体回退，带全局缓存）"""
         if not text or not _dwrite_factory:
-            return (0, 0)
+            return (0.0, 0.0)
 
         # 查询全局缓存
         key = _make_measure_key(text, font)
@@ -1860,7 +2312,7 @@ class D2DGraphicsContext(IGraphicsContext):
             return result
         except Exception as e:
             logger.debug("[D2D] measure_text error: %s", e)
-            return (0, 0)
+            return (0.0, 0.0)
 
     def measure_text_cumulative(self, text: str, font: Font) -> list:
         """测量文本每个位置的累积宽度（支持字体回退，带全局缓存）
@@ -2088,30 +2540,38 @@ class D2DGraphicsContext(IGraphicsContext):
             path._disposed = True
 
     def draw_image(self, image_data, rect: Rect, opacity: float = 1.0):
+        """绘制图像（WIC 解码 PNG/JPEG/BMP/GIF/TIFF 等，带位图缓存）
+
+        解码与 D2D 位图创建每个缓存条目只做一次；后续帧命中缓存直接 DrawBitmap。
+        bytes 输入的内容指纹由渲染器级 image_key_cache 缓存（避免每帧重复哈希）。
+        """
         if not self.render_target:
             return
         try:
-            bmp_bytes = _load_image_bytes(image_data)
-            if bmp_bytes is None:
-                return
-            w, h, bgra_pixels = _parse_bmp_to_bgra(bmp_bytes)
-            if w <= 0 or h <= 0:
-                return
+            cache_key = self._image_key_cache.key_for(image_data) if self._image_key_cache is not None else None
+            entry = self._image_cache.get(cache_key) if cache_key is not None else None
 
-            pitch = w * 4
-            pixel_arr = (c_ubyte * len(bgra_pixels))(*bgra_pixels)
-            pixel_format = D2D1_PIXEL_FORMAT(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED)
-            props = D2D1_BITMAP_PROPERTIES(pixel_format, 96.0, 96.0)
+            if entry is None:
+                w, h, bgra_pixels = _decode_image(image_data)
+                if w <= 0 or h <= 0 or not bgra_pixels:
+                    return
 
-            hr, bitmap = d2d_rt_create_bitmap(self.render_target, w, h, pixel_arr, pitch, props)
-            if hr != 0 or not bitmap:
-                return
-            try:
-                dst = self._to_d2d_rect(rect)
-                src = D2D1_RECT_F(0, 0, c_float(w), c_float(h))
-                d2d_rt_draw_bitmap(self.render_target, bitmap, dst, opacity, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, src)
-            finally:
-                com_release(bitmap)
+                pitch = w * 4
+                pixel_arr = (c_ubyte * len(bgra_pixels))(*bgra_pixels)
+                pixel_format = D2D1_PIXEL_FORMAT(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED)
+                props = D2D1_BITMAP_PROPERTIES(pixel_format, 96.0, 96.0)
+
+                hr, bitmap = d2d_rt_create_bitmap(self.render_target, w, h, pixel_arr, pitch, props)
+                if hr != 0 or not bitmap:
+                    return
+                entry = (w, h, bitmap)
+                if cache_key is not None:
+                    self._image_cache[cache_key] = entry
+
+            w, h, bitmap = entry
+            dst = self._to_d2d_rect(rect)
+            src = D2D1_RECT_F(0, 0, c_float(w), c_float(h))
+            d2d_rt_draw_bitmap(self.render_target, bitmap, dst, opacity, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, src)
         except Exception:
             pass
 
@@ -2363,7 +2823,11 @@ class D2DGraphicsContext(IGraphicsContext):
         linecap: Literal["round", "flat", "square"] = "round",
         linejoin: Literal["round", "miter", "bevel"] = "round",
     ):
-        if not isinstance(path, D2DPath) or not self.render_target:
+        if not isinstance(path, D2DPath):
+            raise TypeError(
+                f"draw_path expects a Path created by this backend's create_path(), got {type(path).__name__}"
+            )
+        if not self.render_target:
             return
 
         if path._sink:
@@ -2384,7 +2848,11 @@ class D2DGraphicsContext(IGraphicsContext):
             logger.debug("[D2D] draw_path error: %s", e)
 
     def clip_path(self, path: "Path"):
-        if not isinstance(path, D2DPath) or not self.render_target:
+        if not isinstance(path, D2DPath):
+            raise TypeError(
+                f"clip_path expects a Path created by this backend's create_path(), got {type(path).__name__}"
+            )
+        if not self.render_target:
             return
         if path._sink:
             path._finalize()
@@ -2510,6 +2978,14 @@ class D2DRenderer(IRenderer):
         self._paint_structs = {}
         self._bitmap_cache = {}
 
+        # 图像位图缓存（cache_key -> (w, h, bitmap)）：位图绑定到当前 RT 的资源域，
+        # RT 重建时必须与位图缓存一同清空（见 _clear_bitmap_cache）。
+        self._image_bitmap_cache: dict = {}
+        # 图像 key 生成器：路径按 (abspath, mtime) 失效，bytes 按内容指纹（持有强引用防 id 复用）
+        self._image_key_cache = _ImageKeyCache()
+        # 图像尺寸缓存（布局阶段 measure_image 使用，与 RT 无关，可跨 RT 复用）
+        self._image_size_cache: LruCache = LruCache(max_size=256)
+
         # COM 资源缓存（跨帧复用，避免每帧重建）：
         # - _per_hwnd_brushes: 按窗口存储 brush（绑定到该窗口的 RT），
         #   RT 重建（尺寸变化/BindDC 失败/EndDraw 失败）时必须清空
@@ -2541,9 +3017,10 @@ class D2DRenderer(IRenderer):
         for bmp in self._bitmap_cache.values():
             com_release(bmp)
         self._bitmap_cache.clear()
-
-    def create_context(self) -> IGraphicsContext:
-        raise NotImplementedError("Use begin_paint() instead")
+        # 图像位图同样绑定到旧 RT 的资源域，必须一并释放
+        for _w, _h, bmp in self._image_bitmap_cache.values():
+            com_release(bmp)
+        self._image_bitmap_cache.clear()
 
     def _release_brushes_for_hwnd(self, window_handle):
         """释放指定窗口的 brush 缓存（绑定到该窗口的 RT，RT 重建时必须调用）"""
@@ -2606,6 +3083,7 @@ class D2DRenderer(IRenderer):
                 None, 1.0, window_handle, 0, 0, bitmap_cache=self._bitmap_cache,
                 strokes_cache=self._shared_strokes, text_formats_cache=self._shared_text_formats,
                 text_layouts_cache=self._shared_text_layouts,
+                image_cache=self._image_bitmap_cache, image_key_cache=self._image_key_cache,
             )
 
         system_dpi_scale = self._get_system_dpi_scale(window_handle)
@@ -2637,6 +3115,7 @@ class D2DRenderer(IRenderer):
                     None, final_scale, window_handle, width, height, bitmap_cache=self._bitmap_cache,
                     strokes_cache=self._shared_strokes, text_formats_cache=self._shared_text_formats,
                 text_layouts_cache=self._shared_text_layouts,
+                image_cache=self._image_bitmap_cache, image_key_cache=self._image_key_cache,
                 )
 
         rt = self._render_targets[window_handle]
@@ -2677,6 +3156,7 @@ class D2DRenderer(IRenderer):
                         None, final_scale, window_handle, width, height, bitmap_cache=self._bitmap_cache,
                         strokes_cache=self._shared_strokes, text_formats_cache=self._shared_text_formats,
                 text_layouts_cache=self._shared_text_layouts,
+                image_cache=self._image_bitmap_cache, image_key_cache=self._image_key_cache,
                     )
                 # 切换成功，记录新的渲染类型
                 self._rt_software[window_handle] = next_sw
@@ -2692,6 +3172,7 @@ class D2DRenderer(IRenderer):
                     None, final_scale, window_handle, width, height, bitmap_cache=self._bitmap_cache,
                     strokes_cache=self._shared_strokes, text_formats_cache=self._shared_text_formats,
                 text_layouts_cache=self._shared_text_layouts,
+                image_cache=self._image_bitmap_cache, image_key_cache=self._image_key_cache,
                 )
 
         d2d_rt_begin_draw(rt)  # void, 不检查返回值；错误由 EndDraw 报告
@@ -2700,6 +3181,8 @@ class D2DRenderer(IRenderer):
             rt, final_scale, window_handle, width, height, custom_scale=custom_scale,
             bitmap_cache=self._bitmap_cache, brushes_cache=self._get_brushes_for_hwnd(window_handle),
             strokes_cache=self._shared_strokes, text_formats_cache=self._shared_text_formats,
+            text_layouts_cache=self._shared_text_layouts,
+            image_cache=self._image_bitmap_cache, image_key_cache=self._image_key_cache,
         )
 
     def end_paint(self, window_handle, context: IGraphicsContext):
@@ -2786,11 +3269,14 @@ class D2DRenderer(IRenderer):
                 brushes_cache=self._get_brushes_for_hwnd(window_handle),
                 strokes_cache=self._shared_strokes, text_formats_cache=self._shared_text_formats,
                 text_layouts_cache=self._shared_text_layouts,
+                image_cache=self._image_bitmap_cache, image_key_cache=self._image_key_cache,
             )
         # 无 RT 的 measure context 仍可复用工厂级 stroke/text_format 缓存
         return D2DGraphicsContext(
             None, 1.0, window_handle, 0, 0, bitmap_cache=self._bitmap_cache,
             strokes_cache=self._shared_strokes, text_formats_cache=self._shared_text_formats,
+            text_layouts_cache=self._shared_text_layouts,
+            image_cache=self._image_bitmap_cache, image_key_cache=self._image_key_cache,
         )
 
     def release_measure_context(self, window_handle, context: IGraphicsContext):
@@ -2824,7 +3310,7 @@ class D2DRenderer(IRenderer):
     def measure_text(self, text: str, font: Font) -> Tuple[float, float]:
         """测量文本尺寸（精确测量，支持字体回退，带全局缓存）"""
         if not text or not _dwrite_factory:
-            return (0, 0)
+            return (0.0, 0.0)
 
         # 查询全局缓存
         key = _make_measure_key(text, font)
@@ -2903,4 +3389,17 @@ class D2DRenderer(IRenderer):
             return result
         except Exception as e:
             logger.debug("[D2D] measure_text error: %s", e)
-            return (0, 0)
+            return (0.0, 0.0)
+
+    def measure_image(self, image_data) -> Tuple[float, float]:
+        """测量图像自然尺寸（WIC 优先，BMP 头回退；结果按 key 缓存，与 RT 无关）"""
+        cache_key = self._image_key_cache.key_for(image_data)
+        if cache_key is not None:
+            cached = self._image_size_cache.get(cache_key)
+            if cached is not None:
+                return cached
+
+        result = _read_image_size(image_data)
+        if cache_key is not None and result[0] > 0 and result[1] > 0:
+            self._image_size_cache.set(cache_key, result)
+        return result

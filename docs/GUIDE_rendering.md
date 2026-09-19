@@ -54,12 +54,12 @@ create_effect 回调执行
 ```python
 @text.setter
 def text(self, value):
-    self._text = value
-    # ✅ 清除测量缓存和分行缓存，确保下次重新测量
-    self._measured_size = None
-    self._lines = []
-    self.mark_layout_dirty()
-    # self._trigger_repaint()  # 已注释，由 mark_layout_dirty 间接触发
+    if self._text != value:
+        self._text = value
+        # ✅ 清除测量缓存和分行缓存，确保下次重新测量
+        self._measured_size = None
+        self._lines = []
+        self.request_layout()   # 布局属性变化 → 标记重新布局
 ```
 
 **为什么要清除缓存？**
@@ -67,60 +67,38 @@ def text(self, value):
 - `_lines`：缓存的分行结果，text 变化后必须重新分行
 - 如果不清除，render 时会使用旧缓存，导致界面不更新
 
-#### 2.2 标记布局为脏
+#### 2.2 请求布局 / 请求重绘
+
+框架提供两个失效入口（对齐 Flutter 的 `markNeedsLayout` / `markNeedsPaint`）：
 
 ```python
-def mark_layout_dirty(self):
-    """标记布局为脏（需要重新计算）- 延迟到下一帧批量处理"""
-    if not self._layout_dirty:
-        self._layout_dirty = True
-        # 添加到全局脏组件集合
-        Component._dirty_components.add(self)
-        
-        # 递归标记所有父组件
-        if self.parent:
-            self.parent.mark_layout_dirty()
+class Component:
+    def request_layout(self):
+        """布局属性变化：标记窗口 _needs_layout，同时请求重绘。"""
+        if not getattr(self, "_is_mounted", False):
+            return
+        if (window := self.get_root_window()) and getattr(window, "hwnd", None):
+            window._needs_layout = True
+            window.invalidate()
+
+    def request_repaint(self):
+        """视觉状态变化（颜色、hover 等）：仅请求重绘，跳过布局计算。"""
+        if not getattr(self, "_is_mounted", False):
+            return
+        if (window := self.get_root_window()) and getattr(window, "hwnd", None):
+            window.invalidate()
 ```
 
 **关键点：**
-- 只添加一次到 `_dirty_components`（通过 `if not self._layout_dirty` 判断）
-- 递归标记父组件，确保父容器也能重新布局
-- **不立即重绘**，只是标记状态
+- **未挂载组件为 no-op**：`_is_mounted` 守卫使 `__init__` 阶段调用天然安全
+- **窗口级布尔标记**：`_needs_layout` 是一个布尔值，下一帧 `_on_paint` 检查标记后从根组件单次遍历布局（无脏集合遍历）
+- **绘制中调用被推迟**：若在 `_on_paint` 期间（`_painting=True`）调用，标记 `_pending_repaint` / `_pending_needs_layout`，帧末统一消费，避免 WM_PAINT 紧循环
+- **不立即重绘**：`request_*` 只通过 `Window.invalidate()` → `IRenderer.invalidate()` 异步请求，帧调度统一由 SetTimer→WM_TIMER→WM_PAINT 链路负责
 
-#### 2.3 触发重绘调度（可选）
+#### 2.3 帧内合并
 
-```python
-def _trigger_repaint(self):
-    """触发窗口重绘 - 使用渲染器抽象接口
-    
-    ✅ 优化：不立即重绘，而是标记窗口为脏，在下一帧统一处理
-    这样可以避免一帧内多次重绘，提高性能
-    """
-    window = self.get_root_window()
-    if window and hasattr(window, 'wm') and window.hwnd:
-        hwnd = window.hwnd
-        
-        # ✅ 如果这个窗口已经调度了重绘，直接返回（避免重复调用）
-        if hwnd in Component._repaint_scheduled:
-            return
-        
-        # 将窗口添加到脏窗口集合
-        Component._dirty_windows.add(window)
-        Component._repaint_scheduled.add(hwnd)
-        
-        # ✅ 调度布局更新（如果还没有调度）
-        if not Component._layout_update_scheduled:
-            Component._layout_update_scheduled = True
-        
-        # 请求 Windows 发送 WM_PAINT 消息
-        # Windows 会自动合并多个 invalidate_rect 调用，在消息队列空闲时处理
-        window.wm.invalidate_rect(hwnd)
-```
-
-**防重复调度机制：**
-- `_repaint_scheduled` 集合记录已调度的窗口
-- 同一窗口在一帧内只会调用一次 `invalidate_rect`
-- 即使 100 个组件同时更新，也只触发一次 WM_PAINT
+- 同一帧内任意多个组件调用 `request_repaint()`，最终只触发一次 WM_PAINT（Windows 自动合并无效区域）
+- `request_layout()` 同时置位 `_needs_layout`，下一帧布局阶段从根组件单次遍历（Flutter 风格约束驱动布局）
 
 ---
 
@@ -161,8 +139,7 @@ def _on_paint(self, hwnd):
     if self.width != client_rect.width or self.height != client_rect.height:
         self.width = client_rect.width
         self.height = client_rect.height
-        for child in self.children:
-            child.mark_layout_dirty()
+        self._needs_layout = True
     
     # 使用平台渲染器开始绘制
     context = self.renderer.begin_paint(hwnd)
@@ -573,10 +550,11 @@ _layout_update_scheduled = False  # 重置标记
 ```python
 @text.setter
 def text(self, value):
-    self._text = value
-    self._measured_size = None  # ← 清除尺寸缓存
-    self._lines = []            # ← 清除分行缓存
-    self.mark_layout_dirty()
+    if self._text != value:
+        self._text = value
+        self._measured_size = None  # ← 清除尺寸缓存
+        self._lines = []            # ← 清除分行缓存
+        self.request_layout()
 ```
 
 ### Q2: layout 中如何进行文本精确测量？
@@ -587,15 +565,22 @@ def text(self, value):
 
 ### Q3: 如何避免一帧内多次重绘？
 
-**解决：** 使用 `_repaint_scheduled` 防重复
+**解决：** 失效请求只做标记，帧调度统一由 Window 负责
 ```python
-def _trigger_repaint(self):
-    hwnd = window.hwnd
-    if hwnd in Component._repaint_scheduled:
-        return  # ← 已调度，跳过
-    Component._repaint_scheduled.add(hwnd)
-    window.wm.invalidate_rect(hwnd)
+# Component.request_repaint()（简化）
+def request_repaint(self):
+    if not getattr(self, "_is_mounted", False):
+        return
+    if (window := self.get_root_window()) and getattr(window, "hwnd", None):
+        if getattr(window, "_painting", False):
+            window._pending_repaint = True   # 绘制中：帧末统一处理
+            return
+        window.invalidate()                  # 异步请求，Windows 合并无效区域
 ```
+
+- 任意多次 `request_repaint()` 最终只产生一次 WM_PAINT
+- 每帧的重绘调度由 `Window` 的 `_frame_scheduled` 守卫防重复（VSync 驱动模型）
+- 绘制周期内的调用记入 `_pending_repaint`，由 `_on_paint` 帧末消费，避免 WM_PAINT 紧循环
 
 ### Q4: 布局和渲染的顺序重要吗？
 
@@ -696,26 +681,28 @@ loading = Loading(
 
 ### 1. 追踪属性更新
 
-在 setter 中添加日志：
+在 setter 中添加日志（统一使用 `core.logger`，禁止 `print`）：
 ```python
+from ...core.logger import logger
+
 @text.setter
 def text(self, value):
-    print(f"[Text.text.setter] {self._text} -> {value}")
-    self._text = value
-    self._measured_size = None
-    self._lines = []
-    self.mark_layout_dirty()
+    if self._text != value:
+        logger.debug("[Text.text] %r -> %r", self._text, value)
+        self._text = value
+        self._measured_size = None
+        self._lines = []
+        self.request_layout()
 ```
 
 ### 2. 监控布局更新
 
-在 flush_layout_updates 中添加日志：
+在 `Window._on_paint` 的布局阶段加日志（见 `ui/window.py` 的 perf 统计分支）：
 ```python
-@classmethod
-def flush_layout_updates(cls):
-    if cls._dirty_components:
-        print(f"[LAYOUT] 更新 {len(cls._dirty_components)} 个脏组件")
-    # ...
+if self._needs_layout:
+    logger.debug("[LAYOUT] relayout from root")
+    self.layout(BoxConstraints.tight(self.width, self.height))
+    self._needs_layout = False
 ```
 
 ### 3. 检查渲染调用
@@ -723,35 +710,36 @@ def flush_layout_updates(cls):
 在 render 方法中添加日志：
 ```python
 def render(self, context: IGraphicsContext):
-    print(f"[RENDER] {type(self).__name__} at ({self.x}, {self.y})")
+    logger.debug("[RENDER] %s at (%.1f, %.1f)", type(self).__name__, self.offset_x, self.offset_y)
     # ...
 ```
 
+> **提示**：临时排查可使用 `TINY_GUI_BACKEND=headless` + `HeadlessRunner.pump_frame()`，
+> 直接断言 `ctx.texts()` / `ctx.rects()` / `ctx.method_count(...)`，无需启动真实窗口。
+
 ---
 
-## 未来优化方向
+## 现状与扩展方向
 
-### 1. 增量渲染
-- 只重绘发生变化的区域（invalidation rect）
-- 使用脏矩形算法优化 BitBlt
+### 已实现
 
-### 2. 虚拟列表
-- 只渲染可见区域的组件
-- 适用于长列表场景
+- ✅ **Direct2D 硬件加速渲染**（Windows 7+，DC Render Target + GDI 互操作）
+- ✅ **Headless 测试后端**（`TINY_GUI_BACKEND=headless`，同接口契约参数化测试）
+- ✅ **局部重绘**（`IRenderer.invalidate(rect)`，异步帧调度合并无效区域）
+- ✅ **虚拟列表**（ListView / GridView `item_extent` 虚拟化，P1-1）
+- ✅ **动画系统**（VSync 驱动帧调度 + 隐式动画 `AnimatedProps`，见 `GUIDE_animation.md`）
+- ✅ **刷新率自适应**（`get_refresh_rate()`，60/120/144Hz）
+- ✅ **图像多格式解码**（WIC：PNG/JPEG/BMP/GIF/TIFF）与图像缓存
+- ✅ **文本装饰线**（`Font.underline` / `Font.strikeout`）
 
-### 3. WebGPU 后端
-- 替代 GDI，使用硬件加速
-- 支持更复杂的图形效果
+### 待扩展
 
-### 4. 动画系统
-- 基于帧的动画插值
-- 刷新率自适应流畅动画（60/120/144Hz）
+- ❌ **macOS / Linux 后端**（实现 `ISystem` / `IWindow` / `IRenderer` 并接入一致性矩阵）
+- ❌ **混合模式 / 真高斯模糊**（当前阴影、发光、毛玻璃为径向渐近似）
+- ❌ **离屏渲染 / 像素读回**（截图、导出等场景）
+- ❌ **图像源矩形 / 九宫格**（`draw_image` 目前只能整图缩放）
 
-### 5. 刷新率自适应
-- ✅ 已实现 `get_refresh_rate()` 方法
-- 根据显示器刷新率调整动画帧率
-- 支持多显示器不同刷新率
-- ✅ Loading 组件已集成刷新率自适应功能
+> 渲染接口的完整能力矩阵与已知限制见 [RENDERING_QUICK_REFERENCE.md](RENDERING_QUICK_REFERENCE.md)。
 
 ---
 
@@ -760,19 +748,19 @@ def render(self, context: IGraphicsContext):
 Tiny GUI 的渲染流程遵循现代 UI 框架的最佳实践：
 
 1. **响应式驱动**：create_signal → create_effect → 属性更新
-2. **批量化处理**：脏标记集合 + 防重复调度
-3. **帧同步**：WM_PAINT 作为帧边界
-4. **测量-布局-渲染**：严格的三阶段流程
+2. **失效合并**：窗口级脏标记 + 帧调度防重复
+3. **帧同步**：WM_TIMER（VSync）→ WM_PAINT 作为帧边界
+4. **测量-布局-渲染**：严格的三阶段流程（Flutter 风格单次约束布局）
 5. **双缓冲**：消除闪烁，保证原子更新
 
 这种架构确保了：
 - ✅ **高性能**：避免不必要的计算和绘制
 - ✅ **一致性**：所有更新在同一帧内完成
 - ✅ **可维护性**：清晰的职责分离
-- ✅ **可扩展性**：易于添加新组件和优化策略
+- ✅ **可扩展性**：抽象接口 + 一致性矩阵，易于添加新后端与组件
 
 ---
 
-**文档版本：** v1.0  
-**最后更新：** 2026-04-28  
+**文档版本：** v2.0  
+**最后更新：** 2026-09-19  
 **作者：** Tiny GUI Team

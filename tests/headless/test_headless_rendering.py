@@ -315,6 +315,15 @@ class TestMeasureText:
         r2 = ctx.measure_text("Hello世界", font)
         assert r1 == r2
 
+    def test_measure_text_returns_float_contract(self):
+        """返回浮点数，与 IGraphicsContext.measure_text 的类型约定一致。"""
+        ctx = HeadlessGraphicsContext()
+        font = Font(size=14)
+        w, h = ctx.measure_text("abc", font)
+        assert isinstance(w, float)
+        assert isinstance(h, float)
+        assert all(isinstance(v, float) for v in ctx.measure_text_cumulative("abc", font))
+
 
 # ==================== 查询辅助 ====================
 

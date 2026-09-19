@@ -11,11 +11,71 @@
 - ``get_client_rect`` 返回配置的逻辑像素矩形，与 ``HeadlessWindow`` 的尺寸保持一致。
 """
 
-from typing import Optional
+from typing import Optional, Tuple
 
 from ...core.graphics import Rect
 from ..rendering import IGraphicsContext, IRenderer
 from .context import HeadlessGraphicsContext
+
+
+def _parse_image_size(image_data) -> Tuple[float, float]:
+    """从图像文件头解析自然尺寸（PNG / JPEG / BMP / GIF）。
+
+    纯 Python 实现，跨平台确定性，不依赖系统解码器。
+    无法识别时返回 ``(0.0, 0.0)``。
+    """
+    if isinstance(image_data, str):
+        try:
+            with open(image_data, "rb") as f:
+                data = f.read(65536)
+        except OSError:
+            return (0.0, 0.0)
+    elif isinstance(image_data, bytes) and image_data:
+        data = image_data
+    else:
+        return (0.0, 0.0)
+
+    # PNG：签名 + IHDR 宽高（大端）
+    if len(data) >= 24 and data.startswith(b"\x89PNG\r\n\x1a\n") and data[12:16] == b"IHDR":
+        width = int.from_bytes(data[16:20], "big")
+        height = int.from_bytes(data[20:24], "big")
+        return (float(width), float(height))
+
+    # BMP：BITMAPINFOHEADER 宽高（小端，高可为负表示 top-down）
+    if len(data) >= 26 and data.startswith(b"BM"):
+        width = int.from_bytes(data[18:22], "little", signed=True)
+        height = abs(int.from_bytes(data[22:26], "little", signed=True))
+        return (float(width), float(height))
+
+    # GIF：逻辑屏幕宽高（小端）
+    if len(data) >= 10 and data[:6] in (b"GIF87a", b"GIF89a"):
+        width = int.from_bytes(data[6:8], "little")
+        height = int.from_bytes(data[8:10], "little")
+        return (float(width), float(height))
+
+    # JPEG：扫描 SOF 标记（含所有常见 SOF0~SOF15，排除 DHT/JPG 等）
+    if len(data) >= 4 and data.startswith(b"\xff\xd8"):
+        index = 2
+        length = len(data)
+        sof_markers = {0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF}
+        while index + 9 < length:
+            if data[index] != 0xFF:
+                index += 1
+                continue
+            marker = data[index + 1]
+            if marker in (0xD8, 0x01) or 0xD0 <= marker <= 0xD7:
+                index += 2
+                continue
+            segment_length = int.from_bytes(data[index + 2 : index + 4], "big")
+            if marker in sof_markers:
+                height = int.from_bytes(data[index + 5 : index + 7], "big")
+                width = int.from_bytes(data[index + 7 : index + 9], "big")
+                return (float(width), float(height))
+            if segment_length <= 0:
+                break
+            index += 2 + segment_length
+
+    return (0.0, 0.0)
 
 
 class HeadlessRenderer(IRenderer):
@@ -59,10 +119,6 @@ class HeadlessRenderer(IRenderer):
         return self._paint_context
 
     # ==================== IRenderer 抽象方法实现 ====================
-
-    def create_context(self, *args, **kwargs) -> HeadlessGraphicsContext:
-        """创建独立图形上下文（不与 begin_paint 共享记录）。"""
-        return HeadlessGraphicsContext()
 
     def begin_paint(self, window_handle) -> HeadlessGraphicsContext:
         """开始绘制，返回共享绘制 context。
@@ -108,6 +164,13 @@ class HeadlessRenderer(IRenderer):
     def measure_text(self, text: str, font) -> tuple:
         """测量文本尺寸（委托给内部测量 context）。"""
         return self._measure_context.measure_text(text, font)
+
+    def measure_image(self, image_data) -> tuple:
+        """解析图像头部获得自然尺寸（确定性，不依赖系统解码器）。
+
+        支持 PNG / JPEG / BMP / GIF 文件头解析，其余格式返回 (0.0, 0.0)。
+        """
+        return _parse_image_size(image_data)
 
     def create_measure_context(self, window_handle) -> HeadlessGraphicsContext:
         """创建测量专用 context（独立记录，避免污染绘制）。"""

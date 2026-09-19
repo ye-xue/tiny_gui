@@ -40,6 +40,7 @@ class HeadlessWindow(IWindow):
         title: str,
         width: int,
         height: int,
+        icon_path: Optional[str] = None,
         dpi_scale: float = 1.0,
         refresh_rate: int = 60,
     ):
@@ -47,6 +48,7 @@ class HeadlessWindow(IWindow):
         self._hwnd: int = HeadlessWindow._next_handle
         HeadlessWindow._next_handle += 1
         self._root_component: Any = None
+        self._icon_path: Optional[str] = icon_path
 
         # === 状态字段（对标 WindowsWindow 的标量属性）===
         self._title: str = title

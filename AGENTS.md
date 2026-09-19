@@ -446,7 +446,7 @@ def layout(self, constraints):
 - **抽象接口**：平台功能必须通过 `ISystem`（系统服务）/`IWindow`（每窗口）/`WindowManager`（进程级窗口方法）/`IGraphicsContext`（渲染）等接口定义。
 - **逻辑下沉**：复杂的 UI 交互逻辑（如输入法处理、拖拽选择）应尽量在组件层或窗口层实现，而非绑定在特定平台的消息处理中。
 
-> **现状说明**：当前仅 Windows（Direct2D）后端可用。非 Windows 平台在 `platform/__init__.py` 导入时即抛出 `NotImplementedError`，避免运行时才暴露不兼容。新增平台后端需实现 `ISystem`/`IWindow`/`IRenderer` 并在平台分发逻辑中注册。
+> **现状说明**：生产后端当前仅 Windows（Direct2D）可用。非 Windows 平台默认在 `platform/__init__.py` 导入时抛出 `NotImplementedError`；设置 `TINY_GUI_BACKEND=headless` 可显式选择 Headless 后端（纯 Python 桩，测试/CI 用，三个别名指向 `platform/headless/` 实现），`get_platform_backend()` 可查询当前后端。新增平台后端需实现 `ISystem`/`IWindow`/`IRenderer` 并在平台分发逻辑中注册，同时接入 `tests/platform/conformance/` 双后端一致性矩阵（同一组接口契约断言参数化跑 headless 与新后端）。
 
 ### 8. 帧调度与动画系统
 

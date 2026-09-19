@@ -160,8 +160,8 @@ class TestAbstractMethodsCovered:
         assert not HeadlessTheme.__abstractmethods__
 
     def test_path_no_abstract_left(self):
-        # Path 不是 ABC，但即便如此也不应有未实现的方法（已是具体类）
-        # 这里仅校验 HeadlessPath 可用
+        # Path 已是 ABC，HeadlessPath 必须覆盖全部抽象方法
+        assert not HeadlessPath.__abstractmethods__
         p = HeadlessPath()
         for method in ("move_to", "line_to", "arc_to", "bezier_to", "add_rect",
                         "add_ellipse", "add_polygon", "close", "dispose"):

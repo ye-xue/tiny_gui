@@ -82,7 +82,7 @@ class IGraphicsContext(ABC):
         pass
 
     @abstractmethod
-    def measure_text(self, text: str, font: Font) -> Tuple[int, int]:
+    def measure_text(self, text: str, font: Font) -> Tuple[float, float]:
         """测量文本尺寸
 
         Args:
@@ -90,7 +90,7 @@ class IGraphicsContext(ABC):
             font: 字体样式
 
         Returns:
-            (width, height) 文本宽度和高度（逻辑像素）
+            (width, height) 文本宽度和高度（逻辑像素，浮点数）
         """
         pass
 
@@ -540,20 +540,23 @@ class IGraphicsContext(ABC):
         pass
 
 
-class Path:
-    """路径对象抽象类
+class Path(ABC):
+    """路径对象抽象接口
 
     用于构建复杂的矢量图形路径，支持：
     - 直线、曲线、弧线
     - 矩形、椭圆、多边形
     - 贝塞尔曲线
-    - 路径组合（添加、减去、交集等）
+
+    平台后端必须提供完整实现（如 D2DPath / HeadlessPath）；
+    本接口不可直接实例化。
     """
 
     def __init__(self):
         """初始化路径"""
         pass
 
+    @abstractmethod
     def move_to(self, x: float, y: float):
         """移动当前点到指定位置（不绘制）
 
@@ -562,6 +565,7 @@ class Path:
         """
         pass
 
+    @abstractmethod
     def line_to(self, x: float, y: float):
         """从当前点绘制直线到指定位置
 
@@ -570,6 +574,7 @@ class Path:
         """
         pass
 
+    @abstractmethod
     def arc_to(self, rect: Rect, start_angle: float, sweep_angle: float):
         """绘制弧线
 
@@ -580,6 +585,7 @@ class Path:
         """
         pass
 
+    @abstractmethod
     def bezier_to(
         self, control1_x: float, control1_y: float, control2_x: float, control2_y: float, end_x: float, end_y: float
     ):
@@ -592,6 +598,7 @@ class Path:
         """
         pass
 
+    @abstractmethod
     def add_rect(self, rect: Rect, radius: float = 0.0):
         """添加矩形到路径
 
@@ -601,6 +608,7 @@ class Path:
         """
         pass
 
+    @abstractmethod
     def add_ellipse(self, rect: Rect):
         """添加椭圆到路径
 
@@ -609,6 +617,7 @@ class Path:
         """
         pass
 
+    @abstractmethod
     def add_polygon(self, points: list):
         """添加多边形到路径
 
@@ -617,10 +626,12 @@ class Path:
         """
         pass
 
+    @abstractmethod
     def close(self):
         """闭合路径（连接当前点到起点）"""
         pass
 
+    @abstractmethod
     def dispose(self):
         """释放路径资源"""
         pass
@@ -632,22 +643,6 @@ class IRenderer(ABC):
     负责管理图形上下文和绘制流程。
     支持双缓冲、DPI缩放等高级特性。
     """
-
-    @abstractmethod
-    def create_context(self, *args, **kwargs) -> IGraphicsContext:
-        """创建图形上下文
-
-        Args:
-            *args, **kwargs: 平台特定的参数
-
-        Returns:
-            图形上下文对象
-
-        Note:
-            Windows实现需要HDC，因此此方法可能抛出NotImplementedError
-            建议使用 begin_paint() 代替
-        """
-        pass
 
     @abstractmethod
     def begin_paint(self, window_handle) -> IGraphicsContext:
@@ -774,6 +769,24 @@ class IRenderer(ABC):
             - 可以在布局阶段安全调用，不会干扰正常的绘制流程
             - 实现层可以使用离屏 Graphics、缓存或其他优化策略
             - 组件不需要关心具体实现细节
+        """
+        pass
+
+    @abstractmethod
+    def measure_image(self, image_data) -> Tuple[float, float]:
+        """测量图像自然尺寸（布局阶段安全调用）
+
+        Args:
+            image_data: 图像数据（文件路径字符串或字节流）
+
+        Returns:
+            (width, height) 图像自然尺寸（逻辑像素，浮点数）；
+            无法解码或不支持的数据返回 (0.0, 0.0)
+
+        Note:
+            - 由 Image 等组件在 layout 阶段调用以获取固有尺寸
+            - 实现层应仅读取图像头/尺寸信息，避免完整解码
+            - 实现层应对相同输入做缓存（同一图像每帧调用开销为 O(1)）
         """
         pass
 

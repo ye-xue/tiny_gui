@@ -1,383 +1,194 @@
-# 渲染系统功能快速参考
+# 渲染系统能力速查
 
-> **最后更新：** 2026-05-04 | **平台：** Windows Direct2D
+> **最后更新：** 2026-09-19 | **后端：** Windows Direct2D（生产） + Headless（测试/CI）
+> 本文反映代码实际能力，接口权威定义见 [`platform/rendering.py`](../src/tiny_gui/platform/rendering.py)。
 
-## 📋 功能清单速查
+## 目录
 
-### ✅ 已完整实现 (23项)
-
-#### 基础绘图 (6/6)
-- ✅ `draw_rectangle()` - 矩形（支持圆角、填充、边框）
-- ✅ `draw_ellipse()` - 椭圆/圆形
-- ✅ `draw_line()` - 直线
-- ✅ `draw_arc()` - 弧线
-- ✅ `draw_polygon()` - 多边形
-- ✅ `draw_bezier()` - 贝塞尔曲线
-
-#### 文本渲染 (5/5)
-- ✅ `draw_text()` - 文本绘制
-- ✅ `measure_text()` - 文本测量
-- ✅ `measure_text_cumulative()` - 累积宽度测量
-- ✅ UTF-16 兼容（Emoji 支持）
-- ✅ 字体样式（family, size, weight, italic, underline, strikeout）
-
-#### 图像与渐变 (5/5)
-- ✅ `draw_image()` - 图像绘制（文件路径 + 字节流）
-- ✅ `draw_gradient_rect()` - 线性渐变矩形
-- ✅ `draw_radial_gradient()` - 径向渐变 ✅ NEW
-- ✅ 图像透明度（ColorMatrix）
-- ✅ 字节流图像加载
-
-#### 坐标变换 (5/5)
-- ✅ `rotate()` - 旋转
-- ✅ `translate()` - 平移
-- ✅ `scale()` - 缩放
-- ✅ `save()` / `restore()` - 状态保存/恢复
-- ✅ 矩阵组合
-
-#### 裁剪系统 (4/5)
-- ✅ `clip_rect()` - 矩形裁剪
-- ✅ `save_clip()` / `restore_clip()` - 裁剪栈
-- ❌ 任意形状裁剪
-
-#### 透明度与混合 (4/5)
-- ✅ Color alpha 通道
-- ✅ `set_opacity()` - 全局透明度（改进）
-- ✅ 图像透明度（ColorMatrix）
-- ❌ 混合模式
-
-#### 高级效果 (3/5) ✅ NEW
-- ✅ `draw_shadow()` - 阴影效果
-- ✅ `draw_blurred_rect()` - 模糊效果
-- ✅ `draw_glow_effect()` - 发光效果
-- ❌ 混合模式
-- ❌ 真正的髙斯模糊
-
-#### 性能优化 (5/5)
-- ✅ 双缓冲
-- ✅ 对象缓存（画笔、画刷、字体）
-- ✅ 局部重绘
-- ✅ DPI 缩放
-- ✅ 抗锯齿
-
-#### 生命周期管理 (4/4)
-- ✅ `begin_paint()` / `end_paint()`
-- ✅ `dispose()` - 资源清理
-- ✅ 渲染器初始化与关闭
-- ✅ 窗口独立上下文
+- [后端与抽象](#后端与抽象)
+- [接口能力矩阵](#接口能力矩阵)
+- [已知限制](#已知限制)
+- [常用示例](#常用示例)
+- [相关文档](#相关文档)
 
 ---
 
-## 🎯 常用场景覆盖
+## 后端与抽象
 
-### 场景 1：传统桌面应用 UI
-**覆盖率：95%** ✅
+| 项 | 说明 |
+|:---|:---|
+| `IRenderer` | 渲染器（生命周期 / 文本与图像测量 / DPI 缩放 / 性能统计） |
+| `IGraphicsContext` | 绘制上下文（图形 / 文本 / 图像 / 渐变 / 变换 / 裁剪 / 效果 / 位图缓存） |
+| `Path` | 路径构建接口（ABC；仅接受本后端 `create_path()` 产出的实例，异构 Path 抛 `TypeError`） |
 
-需要的功能：
-- ✅ 矩形、圆角矩形（按钮、卡片）
-- ✅ 文本渲染（标签、输入框）
-- ✅ 直线、分隔线
-- ✅ 椭圆（头像、图标背景）
-- ✅ 渐变（按钮背景）
-- ✅ 裁剪（头像圆形裁剪）
-
-**结论：** 完全满足
-
----
-
-### 场景 2：数据可视化/图表
-**覆盖率：90%** ✅
-
-需要的功能：
-- ✅ 直线（坐标轴、网格线）
-- ✅ 弧线（饼图）
-- ✅ 多边形（柱状图、面积图）
-- ✅ 文本（标签、数值）
-- ✅ 渐变（热力图）
-- ⚠️ 图像（图例图标 - 需文件路径）
-
-**结论：** 基本满足，图像加载有限制
+- **Windows / Direct2D**：默认后端，硬件加速，支持全部接口。
+- **Headless**：`TINY_GUI_BACKEND=headless` 显式启用（测试/CI 用）。所有绘制调用被记录（可断言），
+  文本测量为确定性公式（不依赖系统字体），图像仅解析文件头尺寸；不产生像素输出。
+  搭配 `HeadlessRunner` 驱动帧与事件。
+- **一致性矩阵**：`tests/platform/conformance/` 将同一组接口契约断言参数化跑两套后端
+  （D2D 仅在 win32 且 `DIRECT2D_AVAILABLE` 时参与）。
+- **后端选择与扩展流程**：见 [README 平台支持现状](../README.md#-平台支持现状)。
 
 ---
 
-### 场景 3：自定义控件
-**覆盖率：85%** ✅
+## 接口能力矩阵
 
-需要的功能：
-- ✅ 所有基础形状
-- ✅ 文本渲染
-- ✅ 坐标变换（旋转箭头等）
-- ✅ 渐变（进度条、滑块）
-- ⚠️ 阴影（缺失，可用半透明模拟）
+### 基础图形
 
-**结论：** 大部分满足，缺少阴影效果
+| 方法 | 能力 | D2D | Headless | 典型消费组件 |
+|:---|:---|:---:|:---:|:---|
+| `clear(color)` | 清空背景 | ✅ | 记录 | Window |
+| `draw_rectangle(rect, fill, border, width, radius, dash)` | 直角/圆角矩形、填充、边框、虚线 | ✅ | 记录 | Button、Card、Input、Tag、Timeline… |
+| `draw_ellipse(rect, fill, border)` | 椭圆/圆 | ✅ | 记录 | Badge、Avatar、Steps、Chart |
+| `draw_arc(rect, start, sweep, color, width)` | 弧线（角度制） | ✅ | 记录 | Spinner、Progress |
+| `draw_line(x1, y1, x2, y2, color, width)` | 直线 | ✅ | 记录 | Divider、Checkbox、Tabs、Chart |
+| `draw_polygon(points, fill, border, width)` | 多边形 | ✅ | 记录 | Input 密码眼睛图标等 |
+| `draw_bezier(start, c1, c2, end, color, width)` | 三次贝塞尔 | ✅ | 记录 | 自定义图形 |
+
+### 文本
+
+| 方法 / 能力 | 说明 | D2D | Headless |
+|:---|:---|:---:|:---:|
+| `draw_text(text, rect, font, color)` | 文本绘制；组件负责精确位置，渲染器只画到给定 rect | ✅ | 记录 |
+| `measure_text(text, font)` | 返回 `(float, float)`（逻辑像素） | ✅ | ✅ 确定性公式 |
+| `measure_text_cumulative(text, font)` | 每个字符位置的累积宽度列表 | ✅ | ✅ |
+| 字体回退链 | `Font(fallback_families=(...))`，按字形可用性分段渲染/测量 | ✅ | —（不涉及字形） |
+| UTF-16 / Emoji | `len()` 由渲染层按 UTF-16 代码单元换算（含 emoji 序列） | ✅ | — |
+| `Font.underline` / `Font.strikeout` | 装饰线随 layout 生效，参与 layout 缓存 key | ✅ | 记录 `Font` 字段 |
+| `Font.weight` / `Font.italic` | 字重 / 斜体 | ✅ | 记录 |
+
+### 图像
+
+| 方法 / 能力 | 说明 | D2D | Headless |
+|:---|:---|:---:|:---:|
+| `draw_image(image_data, rect, opacity)` | `image_data` 支持文件路径 `str` 或字节流 `bytes` | ✅ | 记录 |
+| 解码格式 | **PNG / JPEG / BMP / GIF（首帧）/ TIFF**（Windows 7+ 系统组件 WIC，无第三方依赖） | ✅ | 仅记录 |
+| 像素格式 | 统一解码为预乘 BGRA，匹配 `D2D1_ALPHA_MODE_PREMULTIPLIED` | ✅ | — |
+| 图像缓存 | 路径按 `(abspath, mtime, size)`、bytes 按内容指纹（blake2b，身份记忆防重复哈希） | ✅ | — |
+| 位图缓存失效 | RT 重建 / DPI 变化 / `cleanup` / `shutdown` 时统一释放 | ✅ | — |
+| `IRenderer.measure_image(image_data)` | 图像自然尺寸（布局阶段安全调用，仅读头/尺寸，结果缓存） | ✅ WIC | ✅ 纯 Python 头解析 |
+| `Image` 组件自然尺寸 | 无显式尺寸时使用自然尺寸（约束内 clamp）；显式 `width`/`height` 优先且保持宽高比 | ✅ | ✅ |
+
+### 渐变
+
+| 方法 | 能力 | D2D | Headless |
+|:---|:---|:---:|:---:|
+| `draw_gradient_rect(rect, start_color, end_color, horizontal, radius)` | 双色线性渐变 + 圆角 | ✅ | 记录 |
+| `draw_gradient_rect(..., colors=[...], angle=45)` | 多色等距 stop / 任意角度 | ✅ | 记录 |
+| `draw_radial_gradient(rect, center, outer, cx_ratio, cy_ratio)` | 径向渐变（支持偏心） | ✅ | 记录 |
+
+### 状态与变换
+
+| 方法 | 说明 | D2D | Headless |
+|:---|:---|:---:|:---:|
+| `save()` / `restore()` | 绘制状态（含变换、透明度）栈 | ✅ | 记录 + 栈深度断言 |
+| `rotate(angle, cx, cy)` | 旋转（度，y 向下顺时针） | ✅ | 记录 |
+| `translate(dx, dy)` / `scale(sx, sy)` | 平移 / 缩放 | ✅ | 记录 |
+| `set_transform(a, b, c, d, e, f)` | 直接设置 2D 仿射矩阵（SVG/D2D 3x2） | ✅ | 记录 |
+| `set_opacity(opacity)` | 全局透明度（应配合 save/restore） | ✅ | 记录 |
+
+### 裁剪
+
+| 方法 | 说明 | D2D | Headless |
+|:---|:---|:---:|:---:|
+| `save_clip()` / `restore_clip()` | 裁剪栈 | ✅ | 记录 |
+| `clip_rect(x, y, w, h)` | 矩形裁剪 | ✅ | 记录 |
+| `clip_path(path)` | **任意形状裁剪**（基于路径 layer） | ✅ | 记录 |
+
+### 效果与缓存
+
+| 方法 | 说明 | D2D | Headless |
+|:---|:---|:---:|:---:|
+| `draw_shadow(rect, color, ox, oy, blur)` | 阴影（径向渐变近似，非真高斯） | ✅ | 记录 |
+| `draw_blurred_rect(rect, blur, color)` | 毛玻璃近似（内部转 `draw_shadow`） | ✅ | 记录 |
+| `draw_glow_effect(cx, cy, radius, color, intensity)` | 发光（径向渐变实现） | ✅ | 记录 |
+| `create_bitmap_cache(id, w, h, draw_fn)` | 离屏位图缓存（避免重复路径构建/光栅化） | ✅ | ❌ 返回 `False`，组件自动回退直接渲染 |
+| `draw_bitmap_cache(id, rect, opacity)` | 绘制缓存位图 | ✅ | ❌ 返回 `False` |
+| `invalidate_bitmap_cache(id?)` | 显式失效位图缓存（`None` = 全部） | ✅ | no-op |
 
 ---
 
-### 场景 4：动画和特效
-**覆盖率：60%** ⚠️
+## 已知限制
 
-需要的功能：
-- ✅ 坐标变换（旋转、缩放动画）
-- ✅ 透明度（淡入淡出）
-- ❌ 模糊效果
-- ❌ 发光效果
-- ❌ 复杂混合模式
-
-**结论：** 基础动画可行，高级特效受限
-
----
-
-### 场景 5：游戏界面
-**覆盖率：50%** ⚠️
-
-需要的功能：
-- ✅ 基础绘图
-- ✅ 图像绘制
-- ❌ 高性能 Sprite 批处理
-- ❌ 粒子效果
-- ❌ 实时光影
-
-**结论：** 不适合游戏开发
+| 限制 | 说明 |
+|:---|:---|
+| 无混合模式 | 仅支持 alpha 混合；无 multiply/screen 等 blend mode |
+| 模糊为近似 | `draw_blurred_rect` / `draw_shadow` / `draw_glow_effect` 用径向渐变近似，非真高斯模糊 |
+| 无离屏/读回 API | 无截图、像素读回、任意离屏渲染目标（`create_bitmap_cache` 仅服务组件内部缓存） |
+| `draw_image` 无源矩形 | 不支持 src rect / 九宫格 / 采样质量控制；缩放由目标矩形决定（线性插值） |
+| 无富文本 runs | `draw_text` 单次调用单字体；混排由字体回退分段或组件自行拆分处理 |
+| 换行在组件层 | 渲染层不自动换行（`WORD_WRAPPING_NO_WRAP`），Text 组件自行分行 |
+| dash 仅限矩形 | `draw_rectangle(dash=True)`；`draw_line` / `draw_path` 无虚线参数 |
+| 单圆角半径 | 矩形每角使用同一 `radius`，不支持四角独立圆角 |
+| Headless 变换不参与记录坐标 | transform/clip/opacity 仅记录调用，不改变后续记录的绘制坐标（断言渲染参数足够，但无法断言变换后坐标） |
 
 ---
 
-## 🔧 API 使用示例
+## 常用示例
 
 ### 绘制圆角按钮
+
 ```python
 context.draw_rectangle(
-    rect=Rect(x=10, y=10, width=100, height=40),
-    fill_color=Color.from_rgb(0, 120, 215),
-    border_color=Color.from_rgb(0, 90, 180),
+    rect=Rect(10, 10, 100, 40),
+    fill_color=theme_manager.current_theme.primary,
+    border_color=theme_manager.current_theme.primary,
     border_width=1.0,
-    radius=5.0
+    radius=6.0,
 )
 ```
 
-### 绘制渐变背景
+### 绘制文本（含装饰线）
+
 ```python
-context.draw_gradient_rect(
-    rect=Rect(x=0, y=0, width=800, height=600),
-    start_color=Color.from_rgb(240, 240, 240),
-    end_color=Color.from_rgb(200, 200, 200),
-    horizontal=False
-)
+font = Font(family="Microsoft YaHei", size=14, weight=700, underline=True)
+context.draw_text("Hello World 💡", Rect(10, 10, 200, 30), font, color)
 ```
 
-### 绘制多色渐变 / 任意角度渐变
+### 绘制多格式图像
+
 ```python
-# 多色渐变：colors 各 stop 等距分布（中间颜色不再被丢弃）
-context.draw_gradient_rect(
-    rect=Rect(x=0, y=0, width=120, height=80),
-    colors=[Color.from_rgb(245, 108, 108), Color.from_rgb(230, 162, 60), Color.from_rgb(103, 194, 58)]
-)
-
-# 任意角度渐变：angle 度数（0=水平向右，90=垂直向下），优先于 horizontal
-context.draw_gradient_rect(
-    rect=Rect(x=0, y=0, width=120, height=80),
-    colors=[Color.from_rgb(64, 158, 255), Color.from_rgb(245, 108, 108)],
-    angle=45.0
-)
+context.draw_image("photo.png", Rect(100, 100, 200, 150), opacity=0.6)   # 路径（PNG/JPEG/BMP/GIF/TIFF）
+context.draw_image(png_bytes, Rect(100, 300, 200, 150))                  # 字节流
 ```
 
-### 绘制旋转图标
+### 测量图像自然尺寸（布局阶段）
+
 ```python
-context.save()
-context.rotate(45, center_x=50, center_y=50)
-context.draw_polygon(
-    points=[(40, 40), (60, 40), (50, 60)],
-    fill_color=Color.from_rgb(255, 0, 0)
-)
-context.restore()
+width, height = self.renderer.measure_image(self._src)   # 返回 (0.0, 0.0) 表示无法识别
 ```
 
-### 绘制文本
+### 任意形状裁剪
+
 ```python
-context.draw_text(
-    text="Hello World 💡",
-    rect=Rect(x=10, y=10, width=200, height=30),
-    font=Font(family="Microsoft YaHei", size=14, weight=700),
-    color=Color.from_rgb(50, 50, 50)
-)
+context.save_clip()
+path = context.create_path()
+path.add_ellipse(Rect(0, 0, 80, 80))
+context.clip_path(path)
+child.paint(context)
+context.restore_clip()
+path.dispose()
 ```
 
-### 绘制饼图扇区
+### 阴影 + 卡片
+
 ```python
-import math
-
-# 计算扇区角度
-start_angle = 0
-sweep_angle = 90  # 25% 的饼图
-
-context.draw_arc(
-    rect=Rect(x=100, y=100, width=100, height=100),
-    start_angle=start_angle,
-    sweep_angle=sweep_angle,
-    color=Color.from_rgb(255, 100, 100),
-    width=2.0
-)
+context.draw_shadow(Rect(100, 100, 200, 120), Color(r=0, g=0, b=0, a=60), offset_x=3, offset_y=3, blur_radius=5)
+context.draw_rectangle(Rect(100, 100, 200, 120), fill_color=theme_manager.current_theme.bg_container, radius=6.0)
 ```
-
-### 绘制径向渐变（光晕效果）
-```python
-# 中心发光效果
-context.draw_radial_gradient(
-    rect=Rect(x=100, y=100, width=200, height=200),
-    center_color=Color(r=255, g=255, b=200, a=100),  # 中心亮色
-    outer_color=Color(r=255, g=255, b=255, a=0),     # 边缘透明
-    center_x_ratio=0.5,
-    center_y_ratio=0.5
-)
-```
-
-### 绘制偏心径向渐变（光源效果）
-```python
-# 模拟左上角光源
-context.draw_radial_gradient(
-    rect=Rect(x=100, y=100, width=200, height=200),
-    center_color=Color.from_rgb(255, 255, 220),
-    outer_color=Color.from_rgb(200, 200, 240),
-    center_x_ratio=0.3,  # 偏左
-    center_y_ratio=0.3   # 偏上
-)
-```
-
-### 绘制半透明图像
-```python
-# 从文件加载并设置透明度
-context.draw_image(
-    image_data="photo.png",
-    rect=Rect(x=100, y=100, width=200, height=150),
-    opacity=0.6  # 60% 不透明度
-)
-
-# 从字节流加载
-image_bytes = open("dynamic_image.png", "rb").read()
-context.draw_image(
-    image_data=image_bytes,
-    rect=Rect(x=100, y=300, width=200, height=150),
-    opacity=1.0
-)
-```
-
-### 绘制阴影效果
-```python
-# 在绘制卡片之前先绘制阴影
-context.draw_shadow(
-    rect=Rect(x=100, y=100, width=200, height=120),
-    shadow_color=Color(r=0, g=0, b=0, a=60),
-    offset_x=3.0,
-    offset_y=3.0,
-    blur_radius=5.0
-)
-
-# 然后绘制卡片
-context.draw_rectangle(
-    rect=Rect(x=100, y=100, width=200, height=120),
-    fill_color=Color.from_rgb(255, 255, 255),
-    radius=6.0
-)
-```
-
-### 绘制模糊矩形
-```python
-# 毛玻璃效果
-context.draw_blurred_rect(
-    rect=Rect(x=100, y=100, width=200, height=100),
-    blur_radius=8.0,
-    color=Color(r=255, g=255, b=255, a=100)
-)
-```
-
-### 绘制发光效果
-```python
-# 按钮悬停光晕
-context.draw_glow_effect(
-    center_x=150,
-    center_y=150,
-    radius=50,
-    glow_color=Color(r=0, g=120, b=215, a=100),
-    intensity=0.6
-)
-```
----
-
-## 📊 性能提示
-
-### ✅ 良好实践
-
-1. **使用对象缓存**
-   ```python
-   # Direct2D 渲染器已自动缓存画笔、画刷、字体
-   # 无需手动管理
-   ```
-
-2. **局部重绘**
-   ```python
-   # 只重绘变化的区域
-   renderer.invalidate(hwnd, Rect(x=10, y=10, width=100, height=50))
-   ```
-
-3. **合理使用 save/restore**
-   ```python
-   context.save()
-   context.rotate(45)
-   # 绘制内容
-   context.restore()  # 及时恢复
-   ```
-
-### ❌ 避免的做法
-
-1. **频繁创建临时对象**
-   ```python
-   # 避免在每帧中创建大量临时颜色、字体对象
-   # 尽量复用
-   ```
-
-2. **过度使用变换**
-   ```python
-   # 避免嵌套多层变换
-   # 尽量扁平化变换操作
-   ```
-
-3. **不必要的全局重绘**
-   ```python
-   # 避免每次都 invalidate 整个窗口
-   # 使用局部重绘
-   ```
 
 ---
 
-## 🚀 未来扩展方向
+## 相关文档
 
-### 短期（1-2个月）
-- [x] 完善图像透明度 ✅ DONE
-- [x] 实现字节流图像加载 ✅ DONE
-- [x] 添加径向渐变 ✅ DONE
-- [x] 添加模糊、发光、阴影效果 ✅ DONE
-- [ ] 优化图像缓存
-- [ ] 优化模糊性能
-
-### 中期（3-6个月）
-- [ ] 任意形状裁剪
-- [ ] 简单模糊效果
-- [ ] 混合模式
-
-### 长期（6-12个月）
-- [ ] macOS 后端
-- [ ] Linux 后端
+- [渲染流程指南](GUIDE_rendering.md) — 帧同步渲染管线（响应式 → 布局 → 绘制 → 双缓冲）
+- [布局指南](GUIDE_layout.md) — Flutter 风格约束布局
+- [动画指南](GUIDE_animation.md) — 帧调度与隐式动画
+- [README · 平台支持现状](../README.md#-平台支持现状) — 后端选择与扩展流程
+- [一致性矩阵](../tests/platform/conformance/) — 双后端接口契约测试
+- 接口源码：[`IRenderer` / `IGraphicsContext` / `Path`](../src/tiny_gui/platform/rendering.py)
 
 ---
 
-## 📚 相关文档
-
-- [渲染系统架构](../README.md#渲染系统)
-- [高级渲染功能指南](GUIDE_advanced_rendering.md)
-- [Emoji 文本渲染问题](GUIDE_windows_gdi_emoji.md)
-- [功能完整性分析](RENDERING_FEATURES_ANALYSIS.md)
-
----
-
-**最后更新：** 2026-05-04  
+**最后更新：** 2026-09-19
 **维护者：** tiny_gui Team

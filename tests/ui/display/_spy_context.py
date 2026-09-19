@@ -51,23 +51,23 @@ class SpyContext:
         self._record("draw_polygon", points=points, fill=fill_color, border=border_color, border_width=border_width)
 
     # ===== 测量方法（返回固定值，避免依赖平台字体） =====
-    def measure_text(self, text: str, font) -> Tuple[int, int]:
+    def measure_text(self, text: str, font) -> Tuple[float, float]:
         # 简单估算：CJK 字符 2 倍宽，ASCII 字符 1 倍宽
         if not text:
-            return (0, font.size if hasattr(font, "size") else 14)
+            return (0.0, float(font.size if hasattr(font, "size") else 14))
         w = 0
         for ch in str(text):
             w += 2 if ord(ch) > 127 else 1
         h = font.size if hasattr(font, "size") else 14
-        return (w * (h // 2), h)
+        return (float(w * (h // 2)), float(h))
 
     def measure_text_cumulative(self, text: str, font) -> list:
         if not text:
-            return [0]
-        result = [0]
+            return [0.0]
+        result = [0.0]
         for ch in str(text):
             w = 2 if ord(ch) > 127 else 1
-            result.append(result[-1] + w * (font.size // 2 if hasattr(font, "size") else 7))
+            result.append(result[-1] + float(w * (font.size // 2 if hasattr(font, "size") else 7)))
         return result
 
     # ===== 状态保存/恢复 =====

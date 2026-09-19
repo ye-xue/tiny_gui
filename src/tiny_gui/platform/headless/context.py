@@ -129,30 +129,32 @@ class HeadlessGraphicsContext(IGraphicsContext):
     def draw_text(self, text: str, rect, font, color):
         self._record("draw_text", text=str(text), rect=rect, font=font, color=color)
 
-    def measure_text(self, text: str, font) -> Tuple[int, int]:
+    def measure_text(self, text: str, font) -> Tuple[float, float]:
         """确定性文本测量（不依赖系统字体）。
 
         公式与 ``tests/ui/display/_spy_context.py`` 保持一致：
         - CJK 字符（ord > 127）2 倍宽，ASCII 1 倍宽
         - 字符宽度 = (font.size // 2)
         - 文本高度 = font.size
+
+        返回浮点数，与 ``IGraphicsContext.measure_text`` 的类型约定一致。
         """
         size = font.size if hasattr(font, "size") else 14
         if not text:
-            return (0, size)
+            return (0.0, float(size))
         unit = max(size // 2, 1)
         w = sum(2 if ord(ch) > 127 else 1 for ch in str(text))
-        return (w * unit, size)
+        return (float(w * unit), float(size))
 
     def measure_text_cumulative(self, text: str, font) -> list:
         size = font.size if hasattr(font, "size") else 14
         if not text:
-            return [0]
+            return [0.0]
         unit = max(size // 2, 1)
-        result = [0]
+        result = [0.0]
         for ch in str(text):
             w = 2 if ord(ch) > 127 else 1
-            result.append(result[-1] + w * unit)
+            result.append(result[-1] + float(w * unit))
         return result
 
     def draw_ellipse(self, rect, fill_color, border_color=None):
@@ -320,6 +322,8 @@ class HeadlessGraphicsContext(IGraphicsContext):
         linecap="round",
         linejoin="round",
     ):
+        if not isinstance(path, HeadlessPath):
+            raise TypeError(f"draw_path expects a Path created by this backend's create_path(), got {type(path).__name__}")
         self._record(
             "draw_path",
             path=path,
@@ -331,6 +335,8 @@ class HeadlessGraphicsContext(IGraphicsContext):
         )
 
     def clip_path(self, path):
+        if not isinstance(path, HeadlessPath):
+            raise TypeError(f"clip_path expects a Path created by this backend's create_path(), got {type(path).__name__}")
         self._record("clip_path", path=path)
 
     def dispose(self):

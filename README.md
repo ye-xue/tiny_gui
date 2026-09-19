@@ -1017,13 +1017,34 @@ docs/
 
 ## 🪟 平台支持现状
 
-Tiny GUI 的平台层通过抽象接口解耦，但**当前仅有 Windows 后端实现**。下表如实反映各平台的支持情况，避免误导跨平台用户：
+Tiny GUI 的平台层通过抽象接口解耦。生产后端当前仅有 Windows；同时提供**完整的 Headless 后端**（纯 Python 桩，测试/CI 可运行，不产生像素输出）：
 
 | 平台 | 状态 | 渲染后端 | 说明 |
 |------|------|----------|------|
 | **Windows 7+** | ✅ 完整支持 | Direct2D（硬件加速） | 主开发与测试平台，所有功能可用 |
+| **Headless（任意平台）** | ✅ 测试/CI 后端 | 纯 Python 桩（记录绘制调用） | `TINY_GUI_BACKEND=headless` 显式启用，配合 `HeadlessRunner` 驱动帧与事件 |
 | **macOS** | ❌ 未实现 | — | 抽象层 `IRenderer` / `ISystem` / `IWindow` 已就绪，待实现 Core Graphics 后端 |
 | **Linux** | ❌ 未实现 | — | 抽象层已就绪，待实现 Cairo / X11 后端 |
+
+### 后端选择
+
+后端别名（`PlatformWindow` / `PlatformSystem` / `PlatformRenderer`）在 `tiny_gui.platform` 导入时确定：
+
+```bash
+# 默认：Windows 用 Direct2D；非 Windows 平台导入即抛 NotImplementedError
+python app.py
+
+# Headless：测试/CI 环境驱动完整框架生命周期（无窗口、无像素输出）
+TINY_GUI_BACKEND=headless python -m pytest
+```
+
+```python
+from tiny_gui.platform import get_platform_backend
+
+print(get_platform_backend())  # "windows" 或 "headless"
+```
+
+Headless 后端下 `Window` 可正常构造，推荐用 `HeadlessRunner` 手动驱动帧与事件（见 `tests/conftest.py` 的 fixtures）。
 
 ### 单窗口限制（P2-3 定调方案 A）
 
@@ -1037,7 +1058,7 @@ Tiny GUI 的平台层通过抽象接口解耦，但**当前仅有 Windows 后端
 - [`ISystem`](src/tiny_gui/platform/system.py) - 进程级系统服务抽象（托盘/剪贴板/对话框/自启动/热键/主题）
 - [`IWindow`](src/tiny_gui/platform/window.py) - 每窗口抽象（创建/事件循环/输入）
 
-新增平台后端只需实现这三个接口并注册，无需改动 `ui/` 层组件代码。非 Windows 平台在导入时将抛出 `NotImplementedError`（见 [platform/__init__.py](src/tiny_gui/platform/__init__.py)）。
+新增平台后端只需实现这三个接口并注册，无需改动 `ui/` 层组件代码。非 Windows 平台默认在导入时抛出 `NotImplementedError`（可用 `TINY_GUI_BACKEND=headless` 切换到 Headless 后端）。
 
 ### 扩展路线
 
@@ -1046,7 +1067,7 @@ Tiny GUI 的平台层通过抽象接口解耦，但**当前仅有 Windows 后端
 1. 实现 `IRenderer` 子类（对应平台的 2D 绘图 API）
 2. 实现 `ISystem` 子类（对应平台的系统服务：托盘/剪贴板/对话框/自启动/热键/主题）
 3. 实现 `IWindow` 子类（对应平台的每窗口方法）
-4. 在 `platform/__init__.py` 的平台分发逻辑中注册新后端
+4. 在 `platform/__init__.py` 的平台分发逻辑中注册新后端，并接入 `tests/platform/conformance/` 一致性矩阵
 
 ---
 

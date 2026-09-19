@@ -43,9 +43,9 @@ class Image(Component):
     @src.setter
     def src(self, value):
         self._src = value
-        self._loaded = False
-        self._natural_width = 0
-        self._natural_height = 0
+        self._natural_width = 0.0
+        self._natural_height = 0.0
+        self._natural_src = None
         self.request_layout()
 
     @property
@@ -121,65 +121,53 @@ class Image(Component):
         self.opacity = opacity
         self.radius = radius
         self.placeholder_color = placeholder_color
-        self._loaded = False
-        self._natural_width = 0
-        self._natural_height = 0
 
         if width is not None:
-            self.width = width
+            self.preferred_width = width
         if height is not None:
-            self.height = height
+            self.preferred_height = height
+
+    def _ensure_natural_size(self):
+        """从渲染器测量并缓存图像自然尺寸（src 变化时失效）。
+
+        无窗口/渲染器不可用时保持 0，走显式尺寸/占位路径。
+        """
+        if self._src is None or self._natural_src == self._src:
+            return
+        renderer = self.renderer
+        if renderer is None:
+            return
+        try:
+            measured = renderer.measure_image(self._src)
+        except Exception:
+            return
+        if measured and measured[0] > 0 and measured[1] > 0:
+            self._natural_width, self._natural_height = measured
+        self._natural_src = self._src
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        if self._natural_width > 0 and self._natural_height > 0:
-            return (self._natural_width, self._natural_height)
-        if self.width > 0 and self.height > 0:
-            return (self.width, self.height)
-        return (100, 100)
-
-    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        self._ensure_natural_size()
+        pref_w = self.preferred_width
+        pref_h = self.preferred_height
+        if pref_w is not None and pref_h is not None:
+            return (pref_w, pref_h)
         if self._natural_width > 0 and self._natural_height > 0:
             ratio = self._natural_width / self._natural_height
+            if pref_w is not None:
+                return (pref_w, pref_w / ratio)
+            if pref_h is not None:
+                return (pref_h * ratio, pref_h)
+            return (self._natural_width, self._natural_height)
+        if pref_w is not None:
+            return (pref_w, 100.0)
+        if pref_h is not None:
+            return (100.0, pref_h)
+        return (100.0, 100.0)
 
-            if constraints.max_width != float("inf") and constraints.max_height != float("inf"):
-                if self._fit == ImageFit.CONTAIN:
-                    w = constraints.max_width
-                    h = w / ratio
-                    if h > constraints.max_height:
-                        h = constraints.max_height
-                        w = h * ratio
-                    self.width = w
-                    self.height = h
-                elif self._fit == ImageFit.COVER:
-                    w = constraints.max_width
-                    h = w / ratio
-                    if h < constraints.max_height:
-                        h = constraints.max_height
-                        w = h * ratio
-                    self.width = constraints.max_width
-                    self.height = constraints.max_height
-                else:
-                    self.width = constraints.max_width
-                    self.height = constraints.max_height
-            elif constraints.max_width != float("inf"):
-                self.width = constraints.max_width
-                self.height = self.width / ratio
-            elif constraints.max_height != float("inf"):
-                self.height = constraints.max_height
-                self.width = self.height * ratio
-            else:
-                self.width = self._natural_width
-                self.height = self._natural_height
-        else:
-            pref_w, pref_h = self.get_preferred_size()
-            self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
-            self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
-
-        if constraints.min_width > self.width:
-            self.width = constraints.min_width
-        if constraints.min_height > self.height:
-            self.height = constraints.min_height
-
+    def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
+        pref_w, pref_h = self.get_preferred_size()
+        self.width = max(constraints.min_width, min(pref_w, constraints.max_width))
+        self.height = max(constraints.min_height, min(pref_h, constraints.max_height))
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
