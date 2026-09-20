@@ -37,7 +37,7 @@ classifiers = [
 dependencies = []
 
 [tool.pytest.ini_options]
-norecursedirs = ["examples", "docs"]
+norecursedirs = ["examples", "docs", "benchmarks"]
 
 [tool.mypy]
 # 固化 §20 导入规范与类型安全

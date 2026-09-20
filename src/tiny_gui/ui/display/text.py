@@ -2,7 +2,7 @@
 Text 组件
 """
 
-from typing import Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 from ...core import Color, Font, Rect
 from ...core.events import EventType
@@ -12,6 +12,47 @@ from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, ComponentType
+
+# 主题派生值的按主题实例缓存（§6 合规：每次访问仍读取 theme_manager.current_theme，
+# 主题切换 → 新主题实例 → identity 检查失败 → 自动重建；仅消除同一主题下的重复构建）。
+_theme_derived_cache: Dict[str, Any] = {"theme": None, "size_config": None, "color_map": None}
+
+
+def _rebuild_theme_derived(theme: Any) -> None:
+    _theme_derived_cache["theme"] = theme
+    _theme_derived_cache["size_config"] = {
+        ComponentSize.SMALL: {
+            "font_size": theme.font_size_sm,
+        },
+        ComponentSize.DEFAULT: {
+            "font_size": theme.font_size_base,
+        },
+        ComponentSize.LARGE: {
+            "font_size": theme.font_size_lg,
+        },
+    }
+    _theme_derived_cache["color_map"] = {
+        ComponentType.DEFAULT: theme.default_color,
+        ComponentType.PRIMARY: theme.primary,
+        ComponentType.SUCCESS: theme.success,
+        ComponentType.WARNING: theme.warning,
+        ComponentType.ERROR: theme.error,
+        ComponentType.INFO: theme.info,
+    }
+
+
+def _get_size_config() -> Dict[ComponentSize, Dict[str, int]]:
+    theme = theme_manager.current_theme
+    if _theme_derived_cache["theme"] is not theme:
+        _rebuild_theme_derived(theme)
+    return _theme_derived_cache["size_config"]  # type: ignore[no-any-return]
+
+
+def _get_color_map() -> Dict[ComponentType, Color]:
+    theme = theme_manager.current_theme
+    if _theme_derived_cache["theme"] is not theme:
+        _rebuild_theme_derived(theme)
+    return _theme_derived_cache["color_map"]  # type: ignore[no-any-return]
 
 
 class Text(Component):
@@ -37,13 +78,12 @@ class Text(Component):
 
     @property
     def _SIZE_CONFIG(self) -> Dict[ComponentSize, Dict[str, int]]:
-        """size 三档 → 主题 token 映射（每次访问动态构建，遵循 §6 禁止导入时冻结）。"""
-        t = theme_manager.current_theme
-        return {
-            ComponentSize.SMALL: {"font_size": t.font_size_sm},
-            ComponentSize.DEFAULT: {"font_size": t.font_size_base},
-            ComponentSize.LARGE: {"font_size": t.font_size_lg},
-        }
+        """size 三档 → 主题 token 映射（按主题实例缓存，主题切换自动重建）。
+
+        每次访问读取 theme_manager.current_theme（动态）；仅在同一主题实例下复用结果，
+        避免 render/layout 热路径上重复构建映射（§6：禁止导入时冻结）。
+        """
+        return _get_size_config()
 
     @property
     def size(self) -> ComponentSize:
@@ -215,18 +255,11 @@ class Text(Component):
         """获取实际生效的颜色：自定义颜色优先，否则根据 type 从主题获取。
 
         DEFAULT 对齐 EP el-text 默认色（text-color-regular）。
+        颜色映射按主题实例缓存（见 `_get_color_map`），热路径零重复构建。
         """
         if self._color is not None:
             return self._color
-        color_map = {
-            ComponentType.DEFAULT: theme_manager.current_theme.default_color,
-            ComponentType.PRIMARY: theme_manager.current_theme.primary,
-            ComponentType.SUCCESS: theme_manager.current_theme.success,
-            ComponentType.WARNING: theme_manager.current_theme.warning,
-            ComponentType.ERROR: theme_manager.current_theme.error,
-            ComponentType.INFO: theme_manager.current_theme.info,
-        }
-        return color_map.get(self.type, theme_manager.current_theme.default_color)
+        return _get_color_map().get(self.type, theme_manager.current_theme.default_color)
 
     def __init__(
         self,

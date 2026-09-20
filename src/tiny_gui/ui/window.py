@@ -190,6 +190,10 @@ class Window(Component, IRootHost):
         # ✅ 性能统计（延迟创建，仅在 enable_perf_stats=True 时初始化）
         self._enable_perf_stats = False
 
+        # ✅ 视口剔除：绘制期间由 _on_paint 写入窗口可见区（逻辑像素），
+        # 组件 paint 中据此跳过完全在窗口外的子树（None = 不剔除）
+        self._paint_clip_size: Optional[tuple] = None
+
         # ✅ 背景色缓存：避免每帧重复构造。
         # theme_manager.current_theme.bg_container 在主题切换时返回新 Color 实例，按 Color 相等性比对失效。
         self._cached_bg_color_source: Optional[Color] = None
@@ -387,22 +391,37 @@ class Window(Component, IRootHost):
             # 6. 触发重绘
             self.request_repaint()
 
+    def enable_perf_stats(self, enabled: bool = True) -> None:
+        """启用/禁用帧性能统计（不经过 ``run()`` 的场景使用，如无头基准/嵌入式渲染）。
+
+        Args:
+            enabled: True 启用并（首次）创建 ``self.perf_stats``；False 禁用并释放统计实例。
+
+        ``run(enable_perf_stats=True)`` 内部委托本方法。
+        """
+        self._enable_perf_stats = enabled
+        if enabled:
+            if getattr(self, "perf_stats", None) is None:
+                from ..core.perf_stats import PerfStats
+
+                self.perf_stats = PerfStats()
+        else:
+            self.perf_stats = None
+
     def run(self, enable_perf_stats: bool = False):
         """
         运行窗口应用
 
         Args:
-            enable_perf_stats: 是否启用性能统计输出（默认False）
+            enable_perf_stats: 是否启用性能统计输出（默认False）。
+                仅传入 True 时启用；已在外部通过 ``enable_perf_stats()`` 启用时保持启用。
         """
         # ✅ 每个窗口有自己独立的事件循环和定时器管理器
         # （EventLoop / TimerManager 已在 __init__ 中创建，此处仅启动）
 
-        # ✅ 保存性能统计开关，仅在启用时创建统计实例
-        self._enable_perf_stats = enable_perf_stats
+        # ✅ 性能统计：仅在启用时创建统计实例（不主动关闭外部已启用的统计）
         if enable_perf_stats:
-            from ..core.perf_stats import PerfStats
-
-            self.perf_stats = PerfStats()
+            self.enable_perf_stats(True)
 
         # ✅ 创建平台窗口（构造即建窗，使用逻辑像素大小，平台层负责 DPI 转换）
         platform_window = PlatformWindow(
@@ -1707,6 +1726,8 @@ class Window(Component, IRootHost):
 
                 if enable_perf:
                     t0 = time.perf_counter()
+                # 视口剔除：声明窗口可见区（逻辑像素），paint 中跳过完全在区外的组件
+                self._paint_clip_size = (self.width, self.height)
                 # Flutter Overlay 风格：渲染顺序 = 普通子组件 + OverlayStack 栈顺序
                 overlay_components = set(self.overlay_stack.get_render_list())
                 unregistered_children = [
@@ -1773,6 +1794,7 @@ class Window(Component, IRootHost):
             self.scheduler.handle_end_frame()
         finally:
             self._painting = False
+            self._paint_clip_size = None
             if self._pending_needs_layout:
                 self._needs_layout = True
                 self._pending_needs_layout = False

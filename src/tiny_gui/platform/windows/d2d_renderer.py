@@ -2022,6 +2022,16 @@ class D2DGraphicsContext(IGraphicsContext):
         self._state_stack = []
         self._clip_stack = []
 
+        # 变换镜像：Python 侧维护 RT 当前 2D 变换 (m11, m12, m21, m22, m31, m32)，
+        # 避免 save/translate/restore 每次都走 COM GetTransform/SetTransform
+        # （每个组件绘制原为 5 次 COM 调用，镜像后通常 ≤2 次，且相同变换直接跳过）。
+        # 安全性：仅本类方法（save/restore/translate/rotate/scale/set_transform）会
+        # 修改 RT 变换；创建时读取一次实际值，保证与 RT 状态一致。
+        self._cur_transform: Tuple[float, float, float, float, float, float] = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+        if self.render_target:
+            m0 = d2d_rt_get_transform(self.render_target)
+            self._cur_transform = (m0._11, m0._12, m0._21, m0._22, m0._31, m0._32)
+
         # 缓存生命周期由 D2DRenderer 统一管理，避免每帧 dispose 重建 COM 资源：
         # - brushes: 绑定到具体 RT，按窗口存储；RT 重建时清空，cleanup(hwnd) 时释放
         # - strokes / text_formats / text_layouts: 工厂级对象
@@ -2448,20 +2458,25 @@ class D2DGraphicsContext(IGraphicsContext):
             self.render_target, D2D1_POINT_2F(x1 * s, y1 * s), D2D1_POINT_2F(x2 * s, y2 * s), brush, width * s, stroke
         )
 
+    def _apply_transform(self, transform: Tuple[float, float, float, float, float, float]) -> None:
+        """应用变换到 RT（与镜像相同则跳过 COM 调用）。"""
+        if not self.render_target or transform == self._cur_transform:
+            return
+        self._cur_transform = transform
+        d2d_rt_set_transform(
+            self.render_target, D2D1_MATRIX_3X2_F(transform[0], transform[1], transform[2], transform[3], transform[4], transform[5])
+        )
+
     def save(self):
-        state = {
-            "opacity": self._global_opacity,
-            "transform": d2d_rt_get_transform(self.render_target) if self.render_target else None,
-        }
-        self._state_stack.append(state)
+        # 纯 Python 状态入栈（不访问 COM）：变换由 _cur_transform 镜像维护
+        self._state_stack.append((self._global_opacity, self._cur_transform))
 
     def restore(self):
         if not self._state_stack:
             return
-        state = self._state_stack.pop()
-        self._global_opacity = state["opacity"]
-        if self.render_target and state["transform"]:
-            d2d_rt_set_transform(self.render_target, state["transform"])
+        opacity, transform = self._state_stack.pop()
+        self._global_opacity = opacity
+        self._apply_transform(transform)
 
     def save_clip(self):
         self.save()
@@ -2717,16 +2732,17 @@ class D2DGraphicsContext(IGraphicsContext):
         cy = center_y * s
         tx = cx * (1 - cos_a) + cy * sin_a
         ty = cy * (1 - cos_a) - cx * sin_a
-        m = d2d_rt_get_transform(self.render_target)
-        matrix = D2D1_MATRIX_3X2_F(
-            m._11 * cos_a + m._21 * sin_a,
-            m._12 * cos_a + m._22 * sin_a,
-            -m._11 * sin_a + m._21 * cos_a,
-            -m._12 * sin_a + m._22 * cos_a,
-            m._11 * tx + m._21 * ty + m._31,
-            m._12 * tx + m._22 * ty + m._32,
+        m11, m12, m21, m22, m31, m32 = self._cur_transform
+        self._apply_transform(
+            (
+                m11 * cos_a + m21 * sin_a,
+                m12 * cos_a + m22 * sin_a,
+                -m11 * sin_a + m21 * cos_a,
+                -m12 * sin_a + m22 * cos_a,
+                m11 * tx + m21 * ty + m31,
+                m12 * tx + m22 * ty + m32,
+            )
         )
-        d2d_rt_set_transform(self.render_target, matrix)
 
     def translate(self, dx: float, dy: float):
         if not self.render_target:
@@ -2734,30 +2750,14 @@ class D2DGraphicsContext(IGraphicsContext):
         s = self._scale
         sx = dx * s
         sy = dy * s
-        m = d2d_rt_get_transform(self.render_target)
-        matrix = D2D1_MATRIX_3X2_F(
-            m._11,
-            m._12,
-            m._21,
-            m._22,
-            m._11 * sx + m._21 * sy + m._31,
-            m._12 * sx + m._22 * sy + m._32,
-        )
-        d2d_rt_set_transform(self.render_target, matrix)
+        m11, m12, m21, m22, m31, m32 = self._cur_transform
+        self._apply_transform((m11, m12, m21, m22, m11 * sx + m21 * sy + m31, m12 * sx + m22 * sy + m32))
 
     def scale(self, sx: float, sy: float):
         if not self.render_target:
             return
-        m = d2d_rt_get_transform(self.render_target)
-        matrix = D2D1_MATRIX_3X2_F(
-            m._11 * sx,
-            m._12 * sx,
-            m._21 * sy,
-            m._22 * sy,
-            m._31,
-            m._32,
-        )
-        d2d_rt_set_transform(self.render_target, matrix)
+        m11, m12, m21, m22, m31, m32 = self._cur_transform
+        self._apply_transform((m11 * sx, m12 * sx, m21 * sy, m22 * sy, m31, m32))
 
     def set_transform(self, a: float, b: float, c: float, d: float, e: float, f: float):
         """直接设置 2D 仿射变换矩阵（与当前变换左乘组合）
@@ -2776,16 +2776,17 @@ class D2DGraphicsContext(IGraphicsContext):
         if not self.render_target:
             return
         s = self._scale
-        m = d2d_rt_get_transform(self.render_target)
-        matrix = D2D1_MATRIX_3X2_F(
-            m._11 * a + m._21 * b,
-            m._12 * a + m._22 * b,
-            m._11 * c + m._21 * d,
-            m._12 * c + m._22 * d,
-            m._11 * (e * s) + m._21 * (f * s) + m._31,
-            m._12 * (e * s) + m._22 * (f * s) + m._32,
+        m11, m12, m21, m22, m31, m32 = self._cur_transform
+        self._apply_transform(
+            (
+                m11 * a + m21 * b,
+                m12 * a + m22 * b,
+                m11 * c + m21 * d,
+                m12 * c + m22 * d,
+                m11 * (e * s) + m21 * (f * s) + m31,
+                m12 * (e * s) + m22 * (f * s) + m32,
+            )
         )
-        d2d_rt_set_transform(self.render_target, matrix)
 
     def draw_blurred_rect(self, rect: Rect, blur_radius: float, color: Color):
         self.draw_shadow(rect, color, 0, 0, blur_radius)

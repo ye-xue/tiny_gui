@@ -1782,6 +1782,7 @@ from ..platform.rendering import IGraphicsContext, Rect, Color, Font
 | 数据节点类 | `children` 默认 `None`，不是 `[]` | §14 |
 | 反馈组件 visible | 重写 `visible` property 代理内部状态；setter 中 `hasattr` + `_root_window` 检查 | §13 |
 | 导入源 | 值类型（`Rect`/`Color`/`Font`）必须从 `core` 导入；平台接口（`IGraphicsContext`）从 `platform.rendering` 导入；从 `platform.rendering` 导入值类型会 `ImportError` | §20 |
+| 视口剔除 | 布局矩形外绘制的组件（角标/阴影/光晕等）必须重写 `paint_bounds()` 声明溢出；对子树施加绘制期变换的组件置 `_allows_subtree_culling = False` | §18 |
 
 ---
 
@@ -2029,17 +2030,41 @@ update_absolute_position()                 ← 按需递归计算绝对坐标（
 
 #### paint() 框架入口
 
-基类 `Component.paint()` 是框架统一的绘制入口：负责可见性检查、定位平移与状态保存。组件**不覆写 paint()**，而是覆写 `render()` 实现局部坐标下的绘制内容：
+基类 `Component.paint()` 是框架统一的绘制入口：负责可见性检查、视口剔除、定位平移与状态保存。组件**不覆写 paint()**，而是覆写 `render()` 实现局部坐标下的绘制内容：
 
 ```python
 def paint(self, context: IGraphicsContext):
     """框架级绘制入口：负责组件定位，render 只绘制局部坐标。"""
     if not self.visible:
         return
+    if self._is_outside_viewport():   # 视口剔除（见下节）
+        return
     context.save()
     context.translate(self.offset_x, self.offset_y)
     self.render(context)
     context.restore()
+```
+
+#### 视口剔除与 paint_bounds 契约
+
+Window 每帧绘制前把可见区（逻辑像素）写入 `_paint_clip_size`，`paint()` 据此跳过**完全在窗口外**的**叶子组件**（渲染目标本就裁剪不可见内容，跳过的是纯开销；64px 保守余量兼容小幅溢出）。规则：
+
+| 规则 | 说明 |
+|:---|:---|
+| **只有叶子被剔除** | 容器始终递归（`_children` / `virtual_children` 非空不剔除），子组件可能在父容器边界之外绘制（Badge 角标、Stack 定位等），由子节点各自判断 |
+| **`paint_bounds()` 声明溢出** | 默认返回布局矩形 `(0, 0, width, height)`；在布局矩形外绘制的组件必须重写并返回保守边界（`Shadow` = 布局矩形 ∪ 阴影矩形；`Transform` = 平移精确 / 旋转缩放取外接圆；`Badge` = 布局矩形 ∪ 角标矩形） |
+| **绘制期变换禁用子树剔除** | 对子树施加绘制期变换的组件（`Transform` / `SlideTransition` / `ScaleTransition`）置 `_allows_subtree_culling = False`：子组件布局坐标不再代表实际绘制位置 |
+| **不影响命中测试** | 剔除只跳过绘制；`find_component_at` / `contains_point` 语义不变 |
+
+```python
+# ✅ 正确：组件在布局矩形外绘制（如角标、阴影、光晕）时重写 paint_bounds
+def paint_bounds(self) -> Tuple[float, float, float, float]:
+    """布局矩形 ∪ 溢出区域（局部坐标 x, y, w, h）。"""
+    return (0.0, -4.0, self.width + 8.0, self.height + 4.0)
+
+# ❌ 错误：在布局矩形外绘制但不重写 paint_bounds → 贴近窗口边缘时被误剔除
+def render(self, context):
+    context.draw_ellipse(Rect(self.width, -6, 12, 12), fill_color=red)
 ```
 
 #### 叶子组件 render 规范

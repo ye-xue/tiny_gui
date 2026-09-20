@@ -11,7 +11,7 @@ Transform 静态变换包装器
 """
 
 import math
-from typing import Optional
+from typing import Optional, Tuple
 
 from ...platform.rendering import IGraphicsContext
 from ..core import BoxConstraints, Component
@@ -29,6 +29,9 @@ class Transform(Component):
         Transform(rotation=45, child=icon)
         Transform(scale_x=1.5, scale_y=1.5, child=image)
     """
+
+    # 子树绘制期应用变换：子组件布局坐标不代表实际绘制位置，禁用子树视口剔除
+    _allows_subtree_culling = False
 
     def __init__(
         self,
@@ -140,6 +143,14 @@ class Transform(Component):
             child_w, child_h = self._child.layout(child_constraints)
             self._child.set_bounds_internal(0, 0, child_w, child_h)
         return (self.width, self.height)
+
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界：纯平移时为精确矩形；含旋转/缩放时返回保守外接圆包围盒。"""
+        w, h = self.width, self.height
+        if self.rotation == 0 and self.scale_x == 1.0 and self.scale_y == 1.0:
+            return (self.dx, self.dy, w, h)
+        r = math.hypot(w * abs(self.scale_x) / 2, h * abs(self.scale_y) / 2)
+        return (w / 2 + self.dx - r, h / 2 + self.dy - r, 2 * r, 2 * r)
 
     def render(self, ctx: IGraphicsContext):
         if not self._child:

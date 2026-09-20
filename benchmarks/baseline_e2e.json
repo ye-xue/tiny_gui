@@ -1,0 +1,348 @@
+{
+  "tier": 2,
+  "backend": "windows",
+  "env": {
+    "backend": "windows",
+    "python": "3.8.10",
+    "implementation": "CPython",
+    "platform": "Windows-10-10.0.19045-SP0",
+    "processor": "Intel64 Family 6 Model 158 Stepping 12, GenuineIntel",
+    "machine": "AMD64",
+    "timestamp": "2026-09-20T14:43:08"
+  },
+  "config": {
+    "width": 1280,
+    "height": 800,
+    "duration_s": 10.0,
+    "warmup_s": 1.0
+  },
+  "scenarios": [
+    {
+      "name": "e2e_flat_1000",
+      "description": "端到端：1000 个 Text + 常驻动画，50ms 一次重布局",
+      "warmup_s": 1.0,
+      "duration_s": 10.0,
+      "perf_render": {
+        "frames": 523,
+        "avg_frame_time": 7.533012810707456,
+        "min_frame_time": 5.3685000000012195,
+        "max_frame_time": 13.189600000000468,
+        "p50_frame_time": 5.955000000000155,
+        "p95_frame_time": 11.562459999999986,
+        "p99_frame_time": 11.726657999999688,
+        "fps": 132.7490109373763,
+        "stages": {
+          "get_window_size": {
+            "avg": 0.013513766730413225,
+            "min": 0.008999999999925734,
+            "max": 0.019899999999850593,
+            "total": 7.067700000006116
+          },
+          "begin_paint": {
+            "avg": 1.6244954110898855,
+            "min": 1.2228000000003014,
+            "max": 3.811300000000628,
+            "total": 849.6111000000101
+          },
+          "clear_background": {
+            "avg": 0.014993499044021006,
+            "min": 0.011799999999784205,
+            "max": 0.025899999999801082,
+            "total": 7.841600000022986
+          },
+          "layout": {
+            "avg": 1.4375214149139484,
+            "min": 0.0,
+            "max": 5.5112000000008265,
+            "total": 751.823699999995
+          },
+          "render_components": {
+            "avg": 3.626626003824056,
+            "min": 3.4596999999998435,
+            "max": 4.480799999999618,
+            "total": 1896.7253999999814
+          },
+          "render_count": {
+            "avg": 1.0,
+            "min": 1,
+            "max": 1,
+            "total": 523.0
+          },
+          "end_paint": {
+            "avg": 0.4711384321223323,
+            "min": 0.28380000000005623,
+            "max": 0.821900000000042,
+            "total": 246.4053999999798
+          },
+          "total": {
+            "avg": 7.533012810707456,
+            "min": 5.3685000000012195,
+            "max": 13.189600000000468,
+            "total": 3939.7656999999995
+          }
+        }
+      },
+      "perf_layout": {
+        "layout_count": 159,
+        "avg_layout_time": 4.728450943396195,
+        "min_layout_time": 4.595399999999916,
+        "max_layout_time": 5.5112000000008265,
+        "p50_layout_time": 4.7106999999995125,
+        "p95_layout_time": 4.846650000000086,
+        "p99_layout_time": 5.070090000000122,
+        "total_layout_time": 751.823699999995,
+        "components_layouted": 0
+      },
+      "perf_event": {
+        "event_count": 48,
+        "avg_event_time": 0.016329166666680568,
+        "total_event_time": 0.7838000000006673,
+        "by_type": {
+          "EventType.KEY_UP": {
+            "count": 1,
+            "avg_time": 0.01370000000022742,
+            "total_time": 0.01370000000022742
+          },
+          "EventType.MOUSE_MOVE": {
+            "count": 47,
+            "avg_time": 0.016385106382988082,
+            "total_time": 0.7701000000004399
+          }
+        }
+      },
+      "perf_animation": {
+        "animation_frames": 523,
+        "avg_update_time": 0.03195391969407903,
+        "total_animation_time": 16.711900000003332,
+        "current_active": 1
+      }
+    },
+    {
+      "name": "e2e_list_10000_scroll",
+      "description": "端到端：10000 项虚拟列表，16ms 滚轮滚动",
+      "warmup_s": 1.0,
+      "duration_s": 10.0,
+      "perf_render": {
+        "frames": 259,
+        "avg_frame_time": 8.222622779922794,
+        "min_frame_time": 7.528399999999991,
+        "max_frame_time": 12.071499999999347,
+        "p50_frame_time": 8.167399999999603,
+        "p95_frame_time": 8.693100000000342,
+        "p99_frame_time": 9.490276000000183,
+        "fps": 121.61569693330739,
+        "stages": {
+          "get_window_size": {
+            "avg": 0.01415482625484771,
+            "min": 0.012299999999854094,
+            "max": 0.04410000000021341,
+            "total": 3.6661000000055566
+          },
+          "begin_paint": {
+            "avg": 1.8136702702702683,
+            "min": 1.3391000000009257,
+            "max": 5.479799999999813,
+            "total": 469.74059999999946
+          },
+          "clear_background": {
+            "avg": 0.015695752895767006,
+            "min": 0.013299999999105694,
+            "max": 0.040400000000051506,
+            "total": 4.065200000003655
+          },
+          "layout": {
+            "avg": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "total": 0.0
+          },
+          "render_components": {
+            "avg": 5.5712250965251435,
+            "min": 5.18260000000037,
+            "max": 7.317500000000976,
+            "total": 1442.947300000012
+          },
+          "render_count": {
+            "avg": 1.0,
+            "min": 1,
+            "max": 1,
+            "total": 259.0
+          },
+          "end_paint": {
+            "avg": 0.791700386100412,
+            "min": 0.6035000000004231,
+            "max": 2.593900000000815,
+            "total": 205.05040000000673
+          },
+          "total": {
+            "avg": 8.222622779922794,
+            "min": 7.528399999999991,
+            "max": 12.071499999999347,
+            "total": 2129.659300000004
+          }
+        }
+      },
+      "perf_layout": {},
+      "perf_event": {},
+      "perf_animation": {}
+    },
+    {
+      "name": "e2e_anim_100",
+      "description": "端到端：100 个 AnimatedProps 无限往返",
+      "warmup_s": 1.0,
+      "duration_s": 10.0,
+      "perf_render": {
+        "frames": 393,
+        "avg_frame_time": 6.236533842239156,
+        "min_frame_time": 5.720700000001244,
+        "max_frame_time": 10.57280000000027,
+        "p50_frame_time": 6.175900000000123,
+        "p95_frame_time": 6.6099799999992825,
+        "p99_frame_time": 7.985195999999461,
+        "fps": 160.34547800047878,
+        "stages": {
+          "get_window_size": {
+            "avg": 0.01590050890579903,
+            "min": 0.011899999998732369,
+            "max": 0.03680000000017003,
+            "total": 6.2488999999790185
+          },
+          "begin_paint": {
+            "avg": 1.622793893129811,
+            "min": 1.2597999999997,
+            "max": 5.366800000000893,
+            "total": 637.7580000000157
+          },
+          "clear_background": {
+            "avg": 0.014954707379111764,
+            "min": 0.011200000000322063,
+            "max": 0.039699999999420754,
+            "total": 5.877199999990923
+          },
+          "layout": {
+            "avg": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "total": 0.0
+          },
+          "render_components": {
+            "avg": 3.2850208651399617,
+            "min": 3.173700000000501,
+            "max": 4.474000000000089,
+            "total": 1291.0132000000049
+          },
+          "render_count": {
+            "avg": 1.0,
+            "min": 1,
+            "max": 1,
+            "total": 393.0
+          },
+          "end_paint": {
+            "avg": 0.46875241730280226,
+            "min": 0.27099999999968816,
+            "max": 3.9858999999999867,
+            "total": 184.2197000000013
+          },
+          "total": {
+            "avg": 6.236533842239156,
+            "min": 5.720700000001244,
+            "max": 10.57280000000027,
+            "total": 2450.9577999999883
+          }
+        }
+      },
+      "perf_layout": {},
+      "perf_event": {},
+      "perf_animation": {
+        "animation_frames": 393,
+        "avg_update_time": 0.7599882951653893,
+        "total_animation_time": 298.67539999999804,
+        "current_active": 100
+      }
+    },
+    {
+      "name": "e2e_mixed",
+      "description": "端到端混合：20 动画 + 10000 项列表滚动 + 500 文本重布局",
+      "warmup_s": 1.0,
+      "duration_s": 10.0,
+      "perf_render": {
+        "frames": 435,
+        "avg_frame_time": 17.19013701149424,
+        "min_frame_time": 9.60390000000011,
+        "max_frame_time": 37.887599999999466,
+        "p50_frame_time": 10.58799999999982,
+        "p95_frame_time": 31.159319999999894,
+        "p99_frame_time": 33.969771999999544,
+        "fps": 58.172892940373124,
+        "stages": {
+          "get_window_size": {
+            "avg": 0.013226896551710549,
+            "min": 0.010199999999738196,
+            "max": 0.02579999999952065,
+            "total": 5.7536999999940885
+          },
+          "begin_paint": {
+            "avg": 1.5680579310345197,
+            "min": 1.1479000000012007,
+            "max": 7.275199999999593,
+            "total": 682.1052000000161
+          },
+          "clear_background": {
+            "avg": 0.01422758620691748,
+            "min": 0.010800000000088517,
+            "max": 0.028300000000314185,
+            "total": 6.189000000009104
+          },
+          "layout": {
+            "avg": 2.929643448275857,
+            "min": 0.0,
+            "max": 14.051699999999556,
+            "total": 1274.3948999999977
+          },
+          "render_components": {
+            "avg": 8.1532422988506,
+            "min": 7.488499999999121,
+            "max": 12.555400000000105,
+            "total": 3546.6604000000107
+          },
+          "render_count": {
+            "avg": 1.0,
+            "min": 1,
+            "max": 1,
+            "total": 435.0
+          },
+          "end_paint": {
+            "avg": 0.5765245977011617,
+            "min": 0.34069999999974954,
+            "max": 28.22649999999971,
+            "total": 250.78820000000536
+          },
+          "total": {
+            "avg": 17.19013701149424,
+            "min": 9.60390000000011,
+            "max": 37.887599999999466,
+            "total": 7477.709599999994
+          }
+        }
+      },
+      "perf_layout": {
+        "layout_count": 144,
+        "avg_layout_time": 8.849964583333318,
+        "min_layout_time": 8.099599999999985,
+        "max_layout_time": 14.051699999999556,
+        "p50_layout_time": 8.671300000000493,
+        "p95_layout_time": 9.811314999998899,
+        "p99_layout_time": 12.202040999999836,
+        "total_layout_time": 1274.3948999999977,
+        "components_layouted": 0
+      },
+      "perf_event": {},
+      "perf_animation": {
+        "animation_frames": 435,
+        "avg_update_time": 0.17924643678160723,
+        "total_animation_time": 77.97219999999915,
+        "current_active": 20
+      }
+    }
+  ]
+}

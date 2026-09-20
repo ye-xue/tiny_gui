@@ -149,6 +149,9 @@ class ScaleTransition(Component):
     子组件出现时从 0 缩放到 1，消失时反向。
     """
 
+    # 缩放可能把子组件绘制到布局矩形之外，禁用子树视口剔除
+    _allows_subtree_culling = False
+
     @property
     def visible(self) -> bool:
         if self._visible:
@@ -274,6 +277,9 @@ class SlideTransition(Component):
 
     子组件从指定方向滑入/滑出。
     """
+
+    # 滑动平移子组件，布局坐标不代表实际绘制位置，禁用子树视口剔除
+    _allows_subtree_culling = False
 
     @property
     def visible(self) -> bool:

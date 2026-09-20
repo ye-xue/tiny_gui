@@ -8,7 +8,7 @@ Shadow 阴影包装组件
 """
 
 
-from typing import Optional
+from typing import Optional, Tuple
 
 from ...core import Color, Rect
 from ...platform.rendering import IGraphicsContext
@@ -116,6 +116,17 @@ class Shadow(_SingleChildEffectBase):
             return
         self._blur_radius = value
         self.request_repaint()
+
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界：布局矩形 ∪ 阴影矩形（offset ± blur），供视口剔除使用。"""
+        blur = max(0.0, self.blur_radius)
+        ox = self.shadow_offset_x
+        oy = self.shadow_offset_y
+        x0 = min(0.0, ox - blur)
+        y0 = min(0.0, oy - blur)
+        x1 = max(self.width, ox + self.width + blur)
+        y1 = max(self.height, oy + self.height + blur)
+        return (x0, y0, x1 - x0, y1 - y0)
 
     def render(self, ctx: IGraphicsContext):
         if not self._child:

@@ -163,6 +163,26 @@ class Badge(Component):
             self.height = side
         return (self.width, self.height)
 
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界：布局矩形 ∪ 数字角标矩形（角标从右上角溢出布局矩形）。
+
+        角标宽高由文本测量决定；此处用 `字符数 × 字号` 作为保守上界，避免
+        在 render 之外调用 context.measure_text（视口剔除必须零渲染上下文依赖）。
+        """
+        if self._hidden or self._dot or self._value <= 0:
+            return super().paint_bounds()
+        text = self._get_display_text()
+        font_size = self.effective_font_size
+        badge_h = float(font_size + 4)
+        badge_w = float(max(len(text) * font_size + 8, badge_h))
+        # 角标矩形：cx = w - badge_w/2 → [w - badge_w/2, w + badge_w/2]
+        #           cy = -badge_h/2 + 2 → [-badge_h/2 + 2, badge_h/2 + 2]
+        x0 = min(0.0, self.width - badge_w / 2)
+        y0 = min(0.0, -badge_h / 2 + 2)
+        x1 = max(float(self.width), self.width + badge_w / 2)
+        y1 = max(float(self.height), badge_h / 2 + 2)
+        return (x0, y0, x1 - x0, y1 - y0)
+
     def render(self, context: IGraphicsContext):
         if self._child:
             self._child.paint(context)

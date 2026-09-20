@@ -277,6 +277,15 @@ class Component:
     组件基类 - Flutter 风格布局系统
     """
 
+    #: 视口剔除的保守余量（逻辑像素）：兼容部分组件在自身布局矩形外的小幅溢出绘制
+    #: （如 Slider/Progress 紧贴边界的附属文本）。完全落在余量之外的叶子才会被剔除。
+    _VIEWPORT_CULL_MARGIN = 64.0
+
+    #: 是否允许其子树参与视口剔除。对子树施加绘制期变换的效果组件
+    #: （如 Transform / SlideTransition / ScaleTransition）置为 False：
+    #: 子组件的布局坐标不再代表实际绘制位置，剔除会误伤。
+    _allows_subtree_culling = True
+
     # 显式标记：Window 子类重写为 True，用于替代 hasattr(x, 'focus_manager') 判别
     _is_window = False
 
@@ -756,14 +765,62 @@ class Component:
         """
         pass
 
+    def paint_bounds(self) -> Tuple[float, float, float, float]:
+        """绘制边界（局部坐标 x, y, width, height），默认即布局尺寸。
+
+        视口剔除（``paint`` 中的窗口可见区检查）使用该边界判断组件是否需要绘制。
+        会在自身布局矩形之外绘制的效果组件（如 Shadow / Transform）**必须**重写
+        本方法并返回包含溢出部分的保守边界，避免被误剔除。
+        """
+        return (0.0, 0.0, self.width, self.height)
+
+    def _is_outside_viewport(self) -> bool:
+        """组件（含绘制边界）完全在窗口可见区外时返回 True（视口剔除）。
+
+        可见区由 Window 在每帧绘制前写入 ``_paint_clip_size``；未设置（如组件
+        在窗口外独立使用、无头断言）时不做剔除。命中测试不受影响（仅跳过绘制）。
+
+        仅对**无子组件**的叶子节点剔除：子组件可能在父容器布局矩形之外绘制
+        （Badge 角标溢出、Stack 定位等），父容器必须先递归到子节点，由子节点
+        自己的 ``paint_bounds`` 决定是否可见。祖先若对子树施加绘制期变换
+        （``_allows_subtree_culling=False``，如 Transform），则不剔除其子树。
+        """
+        if self._children or self.virtual_children:
+            return False
+        window = self.get_root_window()
+        if window is None or window is self:
+            return False
+        clip = getattr(window, "_paint_clip_size", None)
+        if not isinstance(clip, tuple):
+            return False
+        clip_w, clip_h = clip
+        x, y = self.get_absolute_position()
+        bx, by, bw, bh = self.paint_bounds()
+        m = self._VIEWPORT_CULL_MARGIN
+        outside = x + bx + bw <= -m or y + by + bh <= -m or x + bx >= clip_w + m or y + by >= clip_h + m
+        if not outside:
+            return False
+        # 祖先带绘制期变换时，布局坐标不代表实际绘制位置（如 Transform 平移进视口）
+        parent = self.parent
+        while parent is not None:
+            if not parent._allows_subtree_culling:
+                return False
+            parent = parent.parent
+        return True
+
     def paint(self, context: IGraphicsContext):
         """框架级绘制入口：负责组件定位，render 只绘制局部坐标。
 
         渲染的唯一入口：save → translate(offset_x, offset_y) → render → restore。
         Window 与所有容器通过 child.paint() 递归绘制；可见性检查统一收敛于此。
+        完全位于窗口可见区外的叶子组件在此被剔除（渲染目标本就裁剪不可见内容，
+        跳过的是纯开销）；容器继续递归，由子节点各自的 ``paint_bounds`` 决定可见性，
+        效果组件通过 ``paint_bounds`` 声明溢出（如 Shadow / Transform / Badge）。
         效果组件如需叠加变换，在 render 内完成即可（paint 的 restore 会兜底清除）。
         """
         if not self.visible:
+            return
+        if self._is_outside_viewport():
             return
         context.save()
         context.translate(self.offset_x, self.offset_y)

@@ -40,6 +40,9 @@ ENV/
 htmlcov/
 .tox/
 
+# Benchmarks
+benchmarks/results/
+
 # Documentation
 docs/_build/
 

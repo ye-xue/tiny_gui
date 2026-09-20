@@ -2,16 +2,28 @@
 性能统计工具 - 收集和分析各阶段的性能数据
 """
 
-from collections import defaultdict
-from typing import Any, DefaultDict, Dict, Optional
+import math
+from collections import defaultdict, deque
+from typing import Any, DefaultDict, Deque, Dict, Optional, Sequence
 
 from .logger import logger
 
 
 class PerfStats:
-    """性能统计数据收集器"""
+    """性能统计数据收集器
 
-    def __init__(self, print_interval: int = 20):
+    除 avg/min/max 外，还维护固定容量环形缓冲用于分位数（P50/P95/P99）计算，
+    便于评估帧时间抖动（avg 无法反映卡顿尖峰）。
+    """
+
+    #: 分位数样本缓冲默认容量：容量满后丢弃最旧样本（分位数反映最近窗口）
+    DEFAULT_PERCENTILE_BUFFER_SIZE = 4096
+
+    def __init__(self, print_interval: int = 20, percentile_buffer_size: int = DEFAULT_PERCENTILE_BUFFER_SIZE):
+        # 分位数样本（环形缓冲，内存有界）
+        self._frame_samples: Deque[float] = deque(maxlen=percentile_buffer_size)
+        self._layout_samples: Deque[float] = deque(maxlen=percentile_buffer_size)
+
         # 渲染统计
         self.render_stats: Dict[str, Any] = {
             "frame_count": 0,
@@ -50,11 +62,26 @@ class PerfStats:
     def record_render_frame(
         self, frame_time: float, stages: Dict[str, float], component_times: Optional[Dict[str, Dict]] = None
     ):
-        """记录一帧渲染数据"""
+        """记录一帧渲染数据
+
+        ``stages["layout"]`` 大于 0 时同时采样布局耗时（仅实际发生布局的帧，
+        重绘帧的 0 值不参与布局分位数，避免稀释"布局发生时的成本"）。
+        """
         self.render_stats["frame_count"] += 1
         self.render_stats["total_time"] += frame_time
         self.render_stats["min_time"] = min(self.render_stats["min_time"], frame_time)
         self.render_stats["max_time"] = max(self.render_stats["max_time"], frame_time)
+        self._frame_samples.append(frame_time)
+
+        layout_time = stages.get("layout")
+        if layout_time is not None and layout_time > 0:
+            # 统一汇入布局统计：窗口路径只经 record_render_frame 上报布局 stage
+            # （record_layout 为显式入口，二者应二选一，避免重复计数）
+            self.layout_stats["layout_count"] += 1
+            self.layout_stats["total_time"] += layout_time
+            self.layout_stats["min_time"] = min(self.layout_stats["min_time"], layout_time)
+            self.layout_stats["max_time"] = max(self.layout_stats["max_time"], layout_time)
+            self._layout_samples.append(layout_time)
 
         for stage_name, stage_time in stages.items():
             stage = self.render_stats["stages"][stage_name]
@@ -76,6 +103,29 @@ class PerfStats:
         self.layout_stats["min_time"] = min(self.layout_stats["min_time"], layout_time)
         self.layout_stats["max_time"] = max(self.layout_stats["max_time"], layout_time)
         self.layout_stats["components_layouted"] += component_count
+        self._layout_samples.append(layout_time)
+
+    @staticmethod
+    def _percentile(samples: Sequence[float], q: float) -> float:
+        """线性插值分位数（与 numpy.percentile 默认 'linear' 方法一致）。
+
+        Args:
+            samples: 样本序列（空序列返回 0.0）
+            q: 分位点，0.0 ~ 1.0（如 0.95 表示 P95）
+        """
+        if not samples:
+            return 0.0
+        ordered = sorted(samples)
+        n = len(ordered)
+        if n == 1:
+            return ordered[0]
+        rank = (n - 1) * q
+        lo = math.floor(rank)
+        hi = math.ceil(rank)
+        if lo == hi:
+            return ordered[lo]
+        frac = rank - lo
+        return ordered[lo] * (1.0 - frac) + ordered[hi] * frac
 
     def record_event(self, event_type: str, handle_time: float):
         """记录事件处理数据"""
@@ -139,6 +189,9 @@ class PerfStats:
             "avg_frame_time": avg_time,
             "min_frame_time": self.render_stats["min_time"],
             "max_frame_time": self.render_stats["max_time"],
+            "p50_frame_time": self._percentile(self._frame_samples, 0.50),
+            "p95_frame_time": self._percentile(self._frame_samples, 0.95),
+            "p99_frame_time": self._percentile(self._frame_samples, 0.99),
             "fps": fps,
             "stages": {
                 name: {
@@ -163,6 +216,9 @@ class PerfStats:
             "avg_layout_time": avg_time,
             "min_layout_time": self.layout_stats["min_time"],
             "max_layout_time": self.layout_stats["max_time"],
+            "p50_layout_time": self._percentile(self._layout_samples, 0.50),
+            "p95_layout_time": self._percentile(self._layout_samples, 0.95),
+            "p99_layout_time": self._percentile(self._layout_samples, 0.99),
             "total_layout_time": self.layout_stats["total_time"],
             "components_layouted": self.layout_stats["components_layouted"],
         }
@@ -212,6 +268,9 @@ class PerfStats:
             logger.debug("Render Performance:")
             logger.debug("  frames:        %8d", render_summary["frames"])
             logger.debug("  avg frame:     %7.2fms", render_summary["avg_frame_time"])
+            logger.debug("  p50 frame:     %7.2fms", render_summary["p50_frame_time"])
+            logger.debug("  p95 frame:     %7.2fms", render_summary["p95_frame_time"])
+            logger.debug("  p99 frame:     %7.2fms", render_summary["p99_frame_time"])
             logger.debug("  min frame:     %7.2fms", render_summary["min_frame_time"])
             logger.debug("  max frame:     %7.2fms", render_summary["max_frame_time"])
             logger.debug("  avg FPS:       %7.1f", render_summary["fps"])
@@ -246,6 +305,7 @@ class PerfStats:
             logger.debug("Layout Performance:")
             logger.debug("  layout count:  %8d", layout_summary["layout_count"])
             logger.debug("  avg layout:    %7.2fms", layout_summary["avg_layout_time"])
+            logger.debug("  p95 layout:    %7.2fms", layout_summary["p95_layout_time"])
             logger.debug("  min layout:    %7.2fms", layout_summary["min_layout_time"])
             logger.debug("  max layout:    %7.2fms", layout_summary["max_layout_time"])
             logger.debug("  total layout:  %7.2fms", layout_summary["total_layout_time"])
@@ -284,6 +344,8 @@ class PerfStats:
     def reset(self):
         """重置所有统计数据"""
         self._component_stats.clear()
+        self._frame_samples.clear()
+        self._layout_samples.clear()
         self._frame_count = 0
         self.render_stats["stages"].clear()
         self.event_stats["by_type"].clear()

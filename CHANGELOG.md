@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **渲染性能优化（视口剔除 + 字体分段缓存 + COM 变换镜像 + 主题派生值缓存）**：
+  - **视口剔除（`paint_bounds` 契约）**：`Component.paint()` 跳过完全位于窗口可见区外的**叶子组件**（`Window._paint_clip_size` 声明可见区，64px 保守余量）；容器始终递归，子组件溢出场景由子节点各自判断；`Shadow`（阴影矩形）/ `Transform`（旋转缩放取外接圆）/ `Badge`（角标矩形）重写 `paint_bounds()`，绘制期变换组件（`Transform` / `SlideTransition` / `ScaleTransition`）置 `_allows_subtree_culling = False`；命中测试语义不变。新增 12 个测试（`tests/ui/test_paint_culling.py`）
+  - **修复字体回退分段缓存 LRU 抖动**：`_split_text_by_font` 缓存容量 512 → 8192——单帧文本数超过容量时每帧轮转导致 100% 未命中（重复字形簇分割 + GDI 字形探测）
+  - **D2D 变换镜像**：`D2DGraphicsContext` 在 Python 侧维护当前变换，`save/translate/restore` 从每组件 5 次 COM `GetTransform`/`SetTransform` 降至 ≤2 次且相同变换跳过
+  - **Text 主题派生值按主题实例缓存**：`effective_color` / `_SIZE_CONFIG` 不再每次访问重建字典映射（identity 检查主题实例，主题切换自动失效，§6 动态语义不变）
+  - **性能统计增强**：`PerfStats` 新增 P50/P95/P99 分位数（帧时间 + 布局时间，有界环形缓冲）；`Window.enable_perf_stats()` 公开方法（无头/嵌入式不经过 `run()` 也能启用）；新增 18 个测试
+  - **新增 `benchmarks/` 性能基线工具**（Tier 1 无头 + Tier 2 真实窗口 + `compare` 回归对比，含基线 JSON 与 C 下沉触发条件文档）
+  - **实测效果**（本机基线，Windows / CPython 3.8 32-bit）：无头 `S1_flat_1000` wall P95 19.79ms → 2.99ms（绘制调用 4004 → 252/帧）、`S10_text_cold_500` 5.61ms → 1.46ms；真实 Direct2D `e2e_flat_1000` avg 85.34ms → 7.53ms、`e2e_anim_100` 12.73ms → 6.24ms、`e2e_mixed` 54.72ms → 17.19ms
+  - **文档**：AGENTS §18 补充「视口剔除与 paint_bounds 契约」；`benchmarks/README.md` 记录指标定义、基线与 C 下沉触发条件
+
 - **System 抽象能力补齐（后端注册表 + 抽象泄漏修复 + 一致性矩阵扩展）**：
   - **BREAKING：新增公开后端注册表 `tiny_gui.backends`**（`BackendSpec` + `register_backend()`）：后端不再硬编码在 `platform/__init__.py`，内置 `windows` / `headless` 经注册表登记（builder 延迟导入实现）；外部插件后端用 `TINY_GUI_BACKEND_PLUGIN=<模块路径>` 先加载注册、再以 `TINY_GUI_BACKEND=<名>` 选择
   - **BREAKING：`ISystemTheme` 新增抽象方法 `refresh_from_system()`**：平台层收到原生主题变化信号后经公共接口通知主题子系统重读（WindowsWindow 不再调用私有 `_on_setting_change`，`ImmersiveColorSet` 区域过滤留在平台实现），Headless 同步实现

@@ -25,7 +25,10 @@ _fallback_hfont_cache = {}
 _screen_dc_for_glyph = None
 
 # _split_text_by_font() 使用 @lru_cache 提供完整结果缓存
-# 对静态文本（按钮标签、tab 标题等）一次 fallback，后续 O(1) 命中
+# 对静态文本（按钮标签、tab 标题等）一次 fallback，后续 O(1) 命中。
+# ⚠ 容量必须大于"单帧同时绘制的不同文本数"：容量过小会导致每帧轮转整个
+# 文本集合时 100% 未命中（LRU 抖动）。8192 可覆盖大页面/长列表的可见文本。
+_SPLIT_TEXT_CACHE_SIZE = 8192
 
 
 def _get_screen_dc():
@@ -91,7 +94,7 @@ def _get_fallback_chain(font: Font) -> tuple:
     return DEFAULT_FALLBACK_FAMILIES
 
 
-@lru_cache(maxsize=512)
+@lru_cache(maxsize=_SPLIT_TEXT_CACHE_SIZE)
 def _split_text_by_font(text: str, font: Font) -> tuple:
     if not text:
         return ()
