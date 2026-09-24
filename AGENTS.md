@@ -1079,193 +1079,177 @@ self._enabled = enabled
 
 ### 11. 属性赋值规范
 
-组件的 property setter 被 `_wrap_property_setter` 自动包装，赋值时会自动检测响应式值并创建绑定。因此组件构造器中直接对 property 赋值即可，无需调用额外方法。但仍需注意赋值顺序和特殊场景。
+组件的属性分为两类：**声明式属性**（`reactive_attr`，首选）与**手写 property**（含额外逻辑时保留）。两类属性都由框架统一处理响应式绑定，构造器中直接赋值即可。
 
-#### 工作原理
+#### 声明式属性（首选）
 
-`__init_subclass__` 在类定义时自动包装所有带 setter 的 property：
-
-- **响应式值（Signal/Memo getter）** → 包装 setter 自动创建订阅，同步初始值
-- **非响应式值** → 包装 setter 直接调用原始 setter
-- **运行时切换** → 旧绑定自动清理，新绑定自动创建
-
-#### 使用规则
-
-**1. 只对有 property 的属性进行赋值**
-
-赋值会触发 property setter。如果子类没有定义对应的 property，赋值会直接创建实例属性（如 `self.size` 而非 `self._size`），导致后续 property 访问失败。
+`ui/attributes.py` 的 `reactive_attr` 把「相等守卫 / 枚举转换 / 失效通知 / 响应式绑定」移进 descriptor。构造器在 `super().__init__()` 之后直接赋值，**无需任何前置字段初始化**：
 
 ```python
-# ✅ 正确：Rate 有 size property，可以直接赋值
-self.size = size
+from ..attributes import reactive_attr
 
-# ❌ 错误：Rate 没有 max property（max 与内建冲突），直接赋值会创建 self.max 而非 self._max
-self.max = max_count
+class Tag(Component):
+    text = reactive_attr(default="", invalidates="layout")
+    type = reactive_attr(default=ComponentType.DEFAULT, invalidates="repaint", enum=ComponentType)
+    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+
+    def __init__(self, text="", type=ComponentType.DEFAULT, color=None, **kwargs):
+        super().__init__(**kwargs)
+        self.text = text
+        self.type = self.convert_enum(type, ComponentType)  # mypy 友好；descriptor 内部幂等转换
+        self.color = color
 ```
 
-**2. 有依赖关系的属性需注意赋值顺序**
+- **惰性存储**：未赋值时读取返回 `default`，因此不存在"setter 依赖字段未初始化"问题。
+- **响应式绑定**：赋响应式 getter（Signal/Memo）时自动建立订阅（unmount 清理、mount 重建、运行时切换静态值自动解绑），与手写 property 包装 setter 同一套语义。
+- **运行时切换**：静态值 ⇄ 响应式 getter 可自由切换。
 
-当属性 setter 依赖其他属性时（如 `value` setter 依赖 `_max`），必须确保依赖属性先初始化：
+#### 手写 property（含额外逻辑时保留）
+
+以下场景保留手写 property（`reactive_attr` 不追求 100% 覆盖）：
+
+| 场景 | 示例 |
+|:---|:---|
+| setter 含缓存清理 | `Text.text`（清分行/测量缓存） |
+| setter 含子组件重建 / 条件构造 | `Tag.closable`、`Select.value`（`_rebuild_trigger`） |
+| setter 含钳制 / 校验 | `Progress.value`（0~100 钳制） |
+| setter 含回调 / 多字段联动 | `Carousel.interval`（重启定时器） |
+| getter 为计算默认值（`effective_xxx` 层，见 §17） | `Button.effective_font_size`、`Divider.line_width` |
+| 只读派生 / 代理属性 | `Text.is_truncated`、`Dialog.visible`（代理 `_modal`） |
+
+#### 手写 property 的依赖字段初始化位置
+
+手写 property 的 setter 若在相等守卫中读取私有字段（`if self._x == value`），该字段必须在**第一次 setter 调用之前**初始化：
+
+- **禁止 `super().__init__()` 之前初始化**；统一放在 `super().__init__()` 之后、相关 setter 调用之前，并注释说明哪个 setter 依赖它。
+- **唯一例外**：基类 `Component.__init__` 的 kwargs 循环会在 `super().__init__()` 期间调用同名 property setter（如 `Window` 的 `title/width/height`、`Dialog` 的 `visible`，以及 picker 的虚拟钩子读取字段），此时必须前置初始化，并注释说明原因。
 
 ```python
-# ✅ 正确：先初始化 _max，再设置 _value
+def __init__(self, bar="", **kwargs):
+    super().__init__(**kwargs)
+
+    # bar setter 有相等性守卫（守卫会先读字段），super 后、setter 前初始化
+    self._bar = ""
+    self.bar = bar
+```
+
+#### 赋值顺序与合法例外
+
+**1. 有依赖关系的属性按依赖顺序赋值**（先初始化被依赖字段，再赋依赖它的属性）
+
+```python
+import builtins
 self._max = builtins.max(1, max_count)
 self._value = builtins.max(0, min(value, self._max))
 self.size = size
-
-# ❌ 错误：value setter 依赖 self._max，但 max 可能还没设置
-self.value = value
-self.max = max_count
-self.size = size
 ```
 
-**3. setter 中有条件判断的属性直接赋值私有字段**
-
-当 property setter 有条件判断（如 `Tabs.active_index` 检查 `0 <= idx < len(self._items)`），在初始化阶段条件可能不满足，导致属性未被设置：
+**2. setter 有条件判断且 init 阶段条件不满足时，直接赋值私有字段**
 
 ```python
-# ✅ 正确：直接赋值 _active_index
+# ✅ items 为空时 active_index setter 会拒绝，直接写私有字段
 self._active_index = active_index
 self.size = size
-
-# ❌ 错误：items 为空时，active_index=0 会被 setter 拒绝（0 < 0 为 False）
-self.active_index = active_index
-self.size = size
 ```
 
-**4. 与 Python 内建同名的参数直接赋值私有字段**
-
-`max`、`min`、`type`、`id` 等参数名如果作为 property 名会覆盖 Python 内建函数，应使用私有字段存储：
+**3. 与 Python 内建同名的参数**（`max`/`min` 等）不作为 property 名，用私有字段存储：
 
 ```python
-# ✅ 正确：直接赋值私有字段，使用 builtins.max 避免歧义
 import builtins
-self._max = builtins.max(1, max_count)
-
-# ❌ 错误：property 名 max 覆盖内建函数
-self.max = max(1, max_count)
+self._max = builtins.max(1, max_count)   # ✅
+# self.max = max(1, max_count)           # ❌ property 名遮蔽内建函数
 ```
 
-#### 完整示例
+**4. 与基类实例属性冲突**：`width`/`height` 是基类布局结果实例属性；用户可配置尺寸走 `preferred_width`/`preferred_height` 或 `effective_xxx` 出口（见 §17），不定义同名 property。
 
-```python
-class Rate(Component):
-    def __init__(self, value=0, max_count=5, allow_half=False,
-                 readonly=False, size=ComponentSize.DEFAULT, **kwargs):
-        # 私有状态（不需要 property）
-        self._hovered_value = -1
-        self._color = '#f7ba2a'
+**5. 非 property 内部状态直接赋私有字段**：如 `self._pressed = False`、`self._hovered = False`、`self._drag_start_pos = 0`。
 
-        super().__init__(**kwargs)
-
-        # 有依赖关系 & 与内建同名 → 直接赋值私有字段
-        import builtins
-        self._max = builtins.max(1, max_count)
-        self._allow_half = allow_half
-        self._readonly = readonly
-        self._value = builtins.max(0, min(value, self._max))
-
-        # 有 property → 直接赋值（包装 setter 自动处理响应式绑定）
-        self.size = size
-```
-
-#### 构造器三阶段模板（统一赋值风格）
-
-所有组件的 `__init__` 必须遵循三阶段模板，消除"直接赋私有字段 vs 走 setter"混用、super 前后赋值时机不一致等问题。
-
-```python
-class Foo(Component):
-    def __init__(self, prop_a=..., prop_b=..., internal_x=..., **kwargs):
-        # ── 阶段 1：setter 依赖的前置字段（仅限无 property 的内部状态）
-        # 必须注释说明"哪个 setter 依赖它"
-        self._internal_dep = internal_x  # prop_a setter 访问 self._internal_dep
-
-        # ── 阶段 2：基类初始化（注册 _reactive_bindings 等基础设施）
-        super().__init__(**kwargs)
-
-        # ── 阶段 3：property 参数走 setter + 非 property 内部状态直接赋私有字段
-        self.prop_a = prop_a          # ✅ 走 setter
-        self.prop_b = prop_b          # ✅ 走 setter
-        self._pressed = False         # ✅ 非 property 内部状态
-        self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
-```
-
-**规则**：
-
-1. **property 参数一律走 setter**（`self.xxx = xxx`），禁止直接赋 `self._xxx`
-   - 例外见下文"允许直接赋私有字段的场景"
-2. **非 property 内部状态直接赋私有字段**（`self._pressed = False`、`self._hovered = False`）
-3. **super 前只允许赋"setter 依赖的前置字段"**，必须用注释说明依赖关系（如 Dialog 的 `self._modal = None`，因为 `visible` getter 访问 `self._modal`）
-4. **super 后统一赋值**：property 参数走 setter，内部状态直接赋私有字段，二者可混排但建议 property 在前
-5. **赋值顺序遵循依赖关系**：如 Dialog 必须先 `_type` 后 `title`（`title` setter 调用 `_build_dialog_content` 依赖 `_type`）
-
-**允许直接赋私有字段的场景**（违反规则 1 的合法例外）：
-
-- **setter 有条件判断且 init 阶段条件不满足**：如 `Tabs.active_index` 检查 `0 <= idx < len(self._items)`，items 为空时 setter 拒绝
-- **与 Python 内建同名**：`max`/`min`/`type`/`id` 等不应作为 property 名
-- **与基类实例属性冲突**：如 `Button.height` 与 `Component.height`（布局结果实例属性）冲突，应改用基类提供的 `preferred_width`/`preferred_height`，无对应 property 时才直接赋私有字段并注释冲突原因
-- **纯内部状态无 property**：如 `_pressed`/`_hovered`/`_drag_start_pos`
-
-**禁止的做法**：
-
-```python
-# ❌ property 参数直接赋私有字段（无合法理由）
-self._color = color        # 应改为 self.color = color
-self._text = text          # 应改为 self.text = text
-
-# ❌ super 前赋值无合法理由（非 setter 依赖）
-self._pressed = False      # 应移到 super 之后
-super().__init__(**kwargs)
-
-# ❌ 同一构造器内混用两种风格且无注释说明
-self.text = text           # 走 setter
-self._color = color        # 直接赋私有字段（应统一为 self.color = color）
-```
+**6. 控制流组件例外**：`Switch` / `Match` / `Show` / `For` / `Index` / `Dynamic` / `Suspense` / `ErrorBoundary` 的直接子组件列表随响应式条件增删重建，属于框架级行为；其 `create_effect` / `_is_reactive` 用法不受本规范约束（见 §4 例外说明）。
 
 ### 12. Property 定义规范
 
-组件必须为所有 `__init__` 参数提供对应的 property getter/setter，确保外部可以通过 `obj.prop` 访问。
+组件必须为所有 `__init__` 参数提供对应的**声明式属性**或**手写 property**，确保外部可以通过 `obj.prop` 访问。
 
-#### 规则
+#### 首选：reactive_attr 声明
 
-1. **每个构造器参数必须有对应的 property**（除了 `**kwargs` 中的基类参数）
-2. **property setter 应调用 `request_repaint()` 或 `request_layout()`** 触发更新
-3. **枚举类型 property 使用 `convert_enum` 统一转换**
+setter 只需「相等守卫 + 存储 + 单一失效调用」的属性，一律用 `reactive_attr` 声明：
 
 ```python
-@property
-def size(self) -> ComponentSize:
-    return self._size
+from ..attributes import reactive_attr
 
-@size.setter
-def size(self, val):
-    self._size = self.convert_enum(val, ComponentSize)
+class Button(Component):
+    type = reactive_attr(default=ComponentType.DEFAULT, invalidates="repaint", enum=ComponentType)
+    padding_x: Optional[int] = reactive_attr(default=None, invalidates="layout")
+    only_text = reactive_attr(default=False, invalidates="repaint")
+```
+
+| 参数 | 说明 |
+|:---|:---|
+| `default` | 未赋值时的默认值（惰性存储，读取时返回） |
+| `invalidates` | `"layout"` / `"repaint"` / `None`（见下表） |
+| `enum` | 可选枚举类型；赋值时经 `instance.convert_enum(value, enum)` 转换 |
+
+**invalidates 判定**：
+
+| 属性影响 | invalidates |
+|:---|:---|
+| 尺寸 / 文本 / 内边距 / 换行 / 行列数 / 对齐 / 布局参与项 | `"layout"` |
+| 颜色 / 边框 / 透明度 / 纯视觉状态 | `"repaint"` |
+| 与渲染无关的纯状态（行为开关） | `None` |
+
+**类型注解**（mypy 0 错误基线所需）：
+
+```python
+color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")  # Optional 具体值必须注解
+radius: float = reactive_attr(default=0, invalidates="repaint")             # int 默认值赋 float 需注解
+```
+
+**枚举参数**：构造器赋值保留 `self.convert_enum(value, XxxEnum)`（descriptor 运行时幂等转换；显式转换让 mypy 与字符串传参都成立）。
+
+#### 手写 property 规范
+
+见 §11 保留场景表。手写 property 必须满足：
+
+1. **setter 做相等守卫**（避免不必要的失效 / 重建）
+2. **setter 调用 `request_repaint()` 或 `request_layout()`** 触发更新
+3. **枚举类型使用 `convert_enum` 统一转换**
+4. **缓存清理在 setter 中完成**，而非单独的钩子方法
+
+```python
+@text.setter
+def text(self, value: str):
+    if self._text == value:
+        return
+    self._text = value
+    self._measured_size = None      # 缓存清理
     self.request_layout()
 ```
 
-4. **样式覆盖 property 使用 `None` 表示"使用默认值"**
+#### 计算默认值：effective_xxx 出口
+
+用户显式值与 `type`/`size` 枚举派生值并存时，getter 实现为 `effective_xxx` 只读 property，render/layout 只读 `effective_xxx`（优先级链见 §17）：
 
 ```python
 @property
-def font_size(self) -> int:
+def effective_font_size(self) -> int:
     if self._font_size is not None:
-        return self._font_size
-    return self._SIZE_CONFIG[self._size]['font_size']
+        return int(self._font_size)
+    return self._SIZE_CONFIG[self._size]["font_size"]
 ```
 
-#### reactive_attr 迁移 checklist（M5-2）
+> `_SIZE_CONFIG` 必须实现为动态 property（每次访问从 `theme_manager.current_theme` 取值，见 §6）。
 
-机械样板属性改用 `ui/attributes.py` 的 `reactive_attr`，按以下步骤迁移：
+#### 新增属性决策树
 
-1. **判断可迁移性**：setter 只有「相等守卫 + 存储 + `request_layout`/`request_repaint`」→ 可迁移；含额外逻辑（如条件构造子组件）→ 保留手写 property（`Tag.closable` 先例）。
-2. **枚举参数**：`reactive_attr(default=..., enum=XxxEnum)`；构造器赋值用 `self.convert_enum(value, XxxEnum)`（descriptor 运行时仍会自动转换，双重保险幂等）。
-3. **Optional 具体值**：类属性注解显式给出类型，`name: Optional[T] = reactive_attr(default=None, ...)`。
-4. **删除私有字段**：对应 `_xxx` 私有字段、类级 `_xxx: T` 注解与 super 前置初始化一并删除；仅保留手写 property 的 setter 依赖字段（必须加注释说明）。
-5. **引用替换**：全文件把 `self._xxx` 引用替换为 `self.xxx`。
-6. **invalidates 判定**：影响尺寸/文本/内边距 → `"layout"`；仅视觉（颜色/边框/透明度）→ `"repaint"`；与渲染无关的纯状态 → `None`。
-7. **回归验证**：`uv run ruff check src tests examples` → `uv run mypy src` → `uv run pytest tests/`；公开 API（属性名/类型/默认值）保持完全一致，现有测试即回归基线。
+```
+setter 需要做什么？
+├─ 只有「相等守卫 + 存储 + request_layout/request_repaint」
+│    → reactive_attr（枚举带 enum=；Optional/float 显式注解）
+└─ 含额外逻辑（缓存清理 / 子组件重建 / 钳制 / 回调 / 计算默认值 / 代理）
+     → 手写 property（守卫 + 存储 + 失效；依赖字段 super 后初始化并注释）
+```
 
-> 结束态：grep 无「super 前置字段初始化」模式的存量 widget。
+> 存量 widget 已按本规范全量迁移（M5-2 结束态：无「super 前置字段初始化」模式；`virtual_table` mixins 待专项重构）。
 
 ### 13. 浮层组件基类 _OverlayComponentBase
 
@@ -1905,13 +1889,13 @@ controls.refetch() / controls.mutate(v)
 | 鼠标坐标 | 用 `get_absolute_position()` 计算本地坐标；**禁止修改 `event.mouse`** | §9 |
 | Enum 枚举 | 参数用 `Union[Enum, str]`，内部用 `convert_enum()` 转换，比较用枚举 | §15 + Enum 规范章 |
 | 参数三层分类 | `super().__init__(**kwargs)` 不传业务参数；`enabled` 用基类属性；样式默认 `None` | §10 |
-| 属性赋值 | 只对有 property 的属性赋值；有依赖/条件判断/内建同名的参数直接赋值私有字段 | §11 |
-| Property 定义 | 每个构造器参数有对应 property；setter 调用 `request_repaint()`/`request_layout()` | §12 |
+| 属性赋值 | 声明式属性直接赋值；手写 property 的依赖字段 super 后初始化（禁 super 前置）；有依赖/条件判断/内建同名的参数直接赋值私有字段 | §11 |
+| Property 定义 | 机械样板属性用 `reactive_attr`（枚举带 `enum=`、Optional/float 显式注解）；含额外逻辑保留手写 property | §12 |
 | 颜色转换 | 用 `Color.from_hex()` / `Color.to_rgb()`，禁止重复定义 `_hex_to_rgb` | §16 |
 | 子组件布局 | `layout()` 中必须用 `child.set_bounds_internal(x, y, w, h)`，禁止只设 `offset_x`/`offset_y` | §19 |
 | effective_xxx | 枚举+具体值双通道属性用 `effective_xxx` 统一出口；具体值优先；render/layout 只读 effective_xxx | §17 |
 | 数据节点类 | `children` 默认 `None`，不是 `[]` | §14 |
-| 反馈组件 visible | 重写 `visible` property 代理内部状态；setter 中 `hasattr` + `_root_window` 检查 | §13 |
+| 反馈组件 visible | 重写 `visible` property 代理内部状态；`request_layout` 已有 `_is_mounted` 守卫，无需 `hasattr` 检查 | §13 |
 | 导入源 | 值类型（`Rect`/`Color`/`Font`）必须从 `core` 导入；平台接口（`IGraphicsContext`）从 `platform.rendering` 导入；从 `platform.rendering` 导入值类型会 `ImportError` | §20 |
 | 视口剔除 | 布局矩形外绘制的组件（角标/阴影/光晕等）必须重写 `paint_bounds()` 声明溢出；对子树施加绘制期变换的组件置 `_allows_subtree_culling = False` | §18 |
 
@@ -1926,8 +1910,9 @@ controls.refetch() / controls.mutate(v)
 | 坐标系不匹配 | `self.offset_x/offset_y` 是相对坐标，`event.mouse.x/y` 是窗口坐标，必须用 `get_absolute_position()` | §9 |
 | 硬编码颜色 | 禁止 `Color.from_rgb(64, 158, 255)`，用 `theme_manager.current_theme` | §6、§16 |
 | 平台相关代码 | 禁止 `import ctypes` 直接调用系统 API，用 `request_repaint()` | §7 |
-| 对无 property 属性赋值 | 直接赋值创建实例属性而非触发 setter → 后续 property 访问失败 | §11 |
+| 对无 property/descriptor 属性赋值 | 直接赋值创建实例属性而非触发 setter → 后续 property 访问失败 | §11 |
 | 内建同名参数赋值 | `max`/`min`/`type` 覆盖 Python 内建函数 → `NameError` | §11 |
+| super 前置字段初始化 | 手写 property 的依赖字段应在 super 后、setter 前初始化；唯一例外是基类 kwargs 循环触发 setter（必须注释说明） | §11 |
 | 初始化阶段 request_repaint | `_root_window` 未初始化时调用 → `AttributeError` | §13 |
 | 重复定义 _hex_to_rgb | 使用 `Color.from_hex()` / `Color.to_rgb()`，禁止组件内重复定义 | §16 |
 | render 中直接访问枚举映射 | 应使用 `effective_xxx` 统一出口，具体值优先于枚举派生值 | §17 |

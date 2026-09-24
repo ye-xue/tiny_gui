@@ -168,6 +168,23 @@ def test_property_wrapping_skips_descriptor():
     assert getattr(label_prop.fset, "_is_reactive_wrapped", False), "property 应被包装"
 
 
+def test_kwargs_assignment_via_base_init():
+    """声明式属性可通过构造 kwargs 传入（与迁移前 property 行为一致）"""
+
+    class KwargsProbe(Component):
+        text = reactive_attr(default="", invalidates="layout")
+        type = reactive_attr(default=ComponentType.DEFAULT, invalidates="repaint", enum=ComponentType)
+        count = reactive_attr(default=0, invalidates=None)
+
+    p = KwargsProbe(text="hi", type="success", count=3)
+    assert p.text == "hi"
+    assert p.type is ComponentType.SUCCESS
+    assert p.count == 3
+
+    with pytest.raises(ValueError, match="未知属性"):
+        KwargsProbe(bogus=1)
+
+
 def test_optional_semantics():
     """Optional 属性：default=None 未赋值读取 None；显式 None 与后续值切换正常"""
     p = Probe()

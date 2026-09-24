@@ -378,6 +378,11 @@ class Component:
                 if isinstance(prop, property) and prop.fset is not None:
                     setattr(self, prop_name, value)
                     continue
+                # 声明式属性（ui/attributes.py 的 ReactiveAttr descriptor）同样接受
+                # kwargs 赋值（与迁移前 property 行为一致；鸭子类型协议见 core/binding.py）
+                if getattr(prop, "_raw_setter", None) is not None:
+                    setattr(self, prop_name, value)
+                    continue
             raise ValueError(f"未知属性 {prop_name}")
 
         # ===== 常用事件回调 =====

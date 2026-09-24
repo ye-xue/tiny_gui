@@ -94,12 +94,12 @@ class ImplicitAnimDemo(Column):
         self._anim_container = AnimatedProps(
             preferred_width=100,
             preferred_height=40,
-            bg_color=Color(64, 158, 255),
+            color=Color(64, 158, 255),
             duration=0.5,
             child=Container(
                 width=100,
                 height=40,
-                bg_color=Color(64, 158, 255),
+                color=Color(64, 158, 255),
                 alignment="center",
                 child=Text("Container", font_size=10, bold=True),
             ),
@@ -109,7 +109,7 @@ class ImplicitAnimDemo(Column):
             duration=0.5,
             child=Align(
                 alignment=Alignment(-1.0, -1.0),
-                child=Container(width=60, height=30, bg_color=Color(64, 158, 255)),
+                child=Container(width=60, height=30, color=Color(64, 158, 255)),
             ),
         )
         self._anim_padding = AnimatedProps(
@@ -117,7 +117,7 @@ class ImplicitAnimDemo(Column):
             duration=0.5,
             child=Padding(
                 padding=(5, 5, 5, 5),
-                child=Container(width=120, height=30, bg_color=Color(103, 194, 58)),
+                child=Container(width=120, height=30, color=Color(103, 194, 58)),
             ),
         )
         self._anim_rotation = AnimatedProps(
@@ -125,7 +125,7 @@ class ImplicitAnimDemo(Column):
             duration=0.5,
             child=Transform(
                 rotation=0,
-                child=Container(width=40, height=40, bg_color=Color(230, 162, 60)),
+                child=Container(width=40, height=40, color=Color(230, 162, 60)),
             ),
         )
         self._children = [
@@ -158,13 +158,13 @@ class ImplicitAnimDemo(Column):
             self._anim_container.update(
                 preferred_width=200,
                 preferred_height=60,
-                bg_color=Color(230, 162, 60),
+                color=Color(230, 162, 60),
             )
         else:
             self._anim_container.update(
                 preferred_width=100,
                 preferred_height=40,
-                bg_color=Color(64, 158, 255),
+                color=Color(64, 158, 255),
             )
 
         align_target = self._anim_align.targets["alignment"]
