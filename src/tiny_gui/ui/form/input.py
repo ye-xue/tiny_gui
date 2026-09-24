@@ -17,6 +17,7 @@ from ...core.text_utils import (
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentSize, InputType
 
@@ -34,28 +35,30 @@ class Input(Component):
     _CONTROL_GAP = 4
     _blink_timer_id: Optional[int]
 
-    # 私有字段类型声明：property 在 __init__ 之前引用这些字段，需类级注解供 mypy 推断
+    # ── 声明式属性（reactive_attr）：相等守卫/枚举转换/失效通知由 descriptor 承担 ──
+    size = reactive_attr(default=ComponentSize.DEFAULT, invalidates="layout", enum=ComponentSize)
+    show_password = reactive_attr(default=False, invalidates="repaint")
+    readonly = reactive_attr(default=False, invalidates="repaint")
+    max_length = reactive_attr(default=0, invalidates="repaint")
+    max_lines = reactive_attr(default=0, invalidates="layout")
+    min_lines = reactive_attr(default=1, invalidates="layout")
+    resizable = reactive_attr(default=False, invalidates="layout")
+    clearable = reactive_attr(default=False, invalidates="repaint")
+    password_toggle = reactive_attr(default=False, invalidates="repaint")
+    borderless = reactive_attr(default=False, invalidates="repaint")
+    show_word_limit = reactive_attr(default=False, invalidates="layout")
+    autosize = reactive_attr(default=False, invalidates="layout")
+
+    # 手写 property 依赖的私有字段类型声明（类级注解供 mypy 推断）
     _text: str
     _input_type: InputType
-    _size: ComponentSize
     _padding_x: Optional[int]
     _padding_y: Optional[int]
     _font_size: Optional[int]
     _border_radius: Optional[int]
     _ime_allowed: bool
     _ime_purpose: ImePurpose
-    _show_password: bool
-    _readonly: bool
     _placeholder: str
-    _max_length: int
-    _max_lines: int
-    _min_lines: int
-    _resizable: bool
-    _clearable: bool
-    _password_toggle: bool
-    _borderless: bool
-    _show_word_limit: bool
-    _autosize: bool
     _prefix: Optional[Component]
     _suffix: Optional[Component]
 
@@ -85,18 +88,6 @@ class Input(Component):
                 "padding_x": t.control_padding_horizontal_lg,
             },
         }
-
-    @property
-    def size(self) -> ComponentSize:
-        return self._size
-
-    @size.setter
-    def size(self, value: Union[ComponentSize, str]):
-        converted = self.convert_enum(value, ComponentSize)
-        if self._size == converted:
-            return
-        self._size = converted
-        self.request_layout()
 
     @property
     def text(self) -> str:
@@ -139,7 +130,7 @@ class Input(Component):
             return self._resize_height
         if self.preferred_height is not None:
             return int(self.preferred_height)
-        return self._SIZE_CONFIG[self._size]["height"]
+        return self._SIZE_CONFIG[self.size]["height"]
 
     @property
     def border_radius(self) -> int:
@@ -192,14 +183,14 @@ class Input(Component):
         """最终字号（用户值优先于 size 档位默认值）。"""
         if self._font_size is not None:
             return int(self._font_size)
-        return self._SIZE_CONFIG[self._size]["font_size"]
+        return self._SIZE_CONFIG[self.size]["font_size"]
 
     @property
     def effective_padding_x(self) -> int:
         """最终生效的水平内边距（用户值优先于 size 档位默认值）。"""
         if self._padding_x is not None:
             return int(self._padding_x)
-        return self._SIZE_CONFIG[self._size]["padding_x"]
+        return self._SIZE_CONFIG[self.size]["padding_x"]
 
     @property
     def effective_padding_y(self) -> int:
@@ -229,28 +220,6 @@ class Input(Component):
         self._apply_ime_settings()
 
     @property
-    def show_password(self) -> bool:
-        return self._show_password
-
-    @show_password.setter
-    def show_password(self, value: bool):
-        if self._show_password == value:
-            return
-        self._show_password = value
-        self.request_repaint()
-
-    @property
-    def readonly(self) -> bool:
-        return self._readonly
-
-    @readonly.setter
-    def readonly(self, value: bool):
-        if self._readonly == value:
-            return
-        self._readonly = value
-        self.request_repaint()
-
-    @property
     def placeholder(self) -> str:
         return self._placeholder
 
@@ -260,105 +229,6 @@ class Input(Component):
             return
         self._placeholder = value
         self._cached_content_height = 0
-        self.request_layout()
-
-    @property
-    def max_length(self) -> int:
-        return self._max_length
-
-    @max_length.setter
-    def max_length(self, value: int):
-        if self._max_length == value:
-            return
-        self._max_length = value
-        self.request_repaint()
-
-    @property
-    def max_lines(self) -> int:
-        return self._max_lines
-
-    @max_lines.setter
-    def max_lines(self, value: int):
-        if self._max_lines == value:
-            return
-        self._max_lines = value
-        self.request_layout()
-
-    @property
-    def min_lines(self) -> int:
-        return self._min_lines
-
-    @min_lines.setter
-    def min_lines(self, value: int):
-        if self._min_lines == value:
-            return
-        self._min_lines = value
-        self.request_layout()
-
-    @property
-    def resizable(self) -> bool:
-        return self._resizable
-
-    @resizable.setter
-    def resizable(self, value: bool):
-        if self._resizable == value:
-            return
-        self._resizable = value
-        self.request_layout()
-
-    @property
-    def clearable(self) -> bool:
-        return self._clearable
-
-    @clearable.setter
-    def clearable(self, value: bool):
-        if self._clearable == value:
-            return
-        self._clearable = value
-        self.request_repaint()
-
-    @property
-    def password_toggle(self) -> bool:
-        return self._password_toggle
-
-    @password_toggle.setter
-    def password_toggle(self, value: bool):
-        if self._password_toggle == value:
-            return
-        self._password_toggle = value
-        self.request_repaint()
-
-    @property
-    def borderless(self) -> bool:
-        return self._borderless
-
-    @borderless.setter
-    def borderless(self, value: bool):
-        if self._borderless == value:
-            return
-        self._borderless = value
-        self.request_repaint()
-
-    @property
-    def show_word_limit(self) -> bool:
-        return self._show_word_limit
-
-    @show_word_limit.setter
-    def show_word_limit(self, value: bool):
-        if self._show_word_limit == value:
-            return
-        self._show_word_limit = value
-        self.request_layout()
-
-    @property
-    def autosize(self) -> bool:
-        return self._autosize
-
-    @autosize.setter
-    def autosize(self, value: bool):
-        if self._autosize == value:
-            return
-        self._autosize = value
         self.request_layout()
 
     @property
@@ -469,28 +339,17 @@ class Input(Component):
         # password/multiline 是 input_type setter 维护的派生标志，先给默认值
         self.password = False
         self.multiline = False
-        # 以下 setter 均有相等性守卫（守卫会先读字段），需前置初始化
-        self._max_length = 0
+        # 手写 property 依赖字段（super 后、第一次 setter 赋值前初始化）：
+        # 各 setter 有相等性守卫（守卫会先读字段）
         self._text = ""
         self._input_type = InputType.TEXT
-        self._size = ComponentSize.DEFAULT
         self._border_radius = None
         self._padding_x = None
         self._padding_y = None
         self._font_size = None
         self._ime_allowed = False
         self._ime_purpose = ImePurpose.NORMAL
-        self._show_password = False
-        self._readonly = False
         self._placeholder = ""
-        self._max_lines = 0
-        self._min_lines = 1
-        self._resizable = False
-        self._clearable = False
-        self._password_toggle = False
-        self._borderless = False
-        self._show_word_limit = False
-        self._autosize = False
         self._prefix = None
         self._suffix = None
 
@@ -576,7 +435,7 @@ class Input(Component):
         self.suffix = suffix
 
         if self.password_toggle and self.password and not show_password:
-            self._show_password = False
+            self.show_password = False
         self._clear_btn_hovered = False
         self._toggle_btn_hovered = False
         self._resize_handle_hovered = False
@@ -719,7 +578,7 @@ class Input(Component):
         """获取显示文本（密码模式下按行返回掩码，保持换行结构与原文 1:1）"""
         actual_text = self._get_text()
 
-        if self.password and not self._show_password:
+        if self.password and not self.show_password:
             return "\n".join("•" * len(line) for line in actual_text.split("\n"))
 
         return actual_text
@@ -803,7 +662,7 @@ class Input(Component):
                         window = self.get_root_window()
                         if window:
                             window.focus_manager.request_focus(self)
-                        self._show_password = not self._show_password
+                        self.show_password = not self.show_password
                         self.request_repaint()
                         event.stop_propagation()
                         return
@@ -2399,7 +2258,7 @@ class Input(Component):
             rect,
             fill_color=bg_color,
             border_color=border_color,
-            border_width=0 if self._borderless else 1,
+            border_width=0 if self.borderless else 1,
             radius=self.border_radius,
         )
 
@@ -2469,12 +2328,12 @@ class Input(Component):
             if self._ime_composing and self._ime_composition_text:
                 display_before = (
                     "•" * len(full_text[: self.cursor_pos])
-                    if self.password and not self._show_password
+                    if self.password and not self.show_password
                     else full_text[: self.cursor_pos]
                 )
                 display_after = (
                     "•" * len(full_text[self.cursor_pos :])
-                    if self.password and not self._show_password
+                    if self.password and not self.show_password
                     else full_text[self.cursor_pos :]
                 )
                 full_text = display_before + self._ime_composition_text + display_after
@@ -2644,13 +2503,13 @@ class Input(Component):
             context.draw_rectangle(hover_rect, fill_color=hover_color, radius=btn_size // 2 + 2)
 
         icon_color = (
-            theme_manager.current_theme.primary if self._show_password else theme_manager.current_theme.text_tertiary
+            theme_manager.current_theme.primary if self.show_password else theme_manager.current_theme.text_tertiary
         )
         cx = btn_x + btn_size // 2
         cy = btn_y + btn_size // 2
         eye_r = btn_size // 2 - 3
 
-        if self._show_password:
+        if self.show_password:
             eye_points = [
                 (cx - eye_r, cy),
                 (cx - eye_r // 2, cy - eye_r // 2),

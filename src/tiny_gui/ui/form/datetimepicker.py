@@ -69,12 +69,11 @@ class DateTimePicker(_TimePickerBase):
             minute_step: 分钟列步长（默认 1）
             second_step: 秒列步长（默认 1）
         """
-        # setter 依赖的前置字段（_build_trigger → _get_display_text / _has_value）
+        # 例外：_selected/_draft/_view_year/_view_month 在 super() 期间由基类 _build_trigger → _state_value
+        # 与 value setter → _set_parsed/_clear_state 读写（虚拟钩子在基类初始化中被调用），必须前置初始化
         today = dt_date.today()
         self._selected = None
         self._draft = None
-        self._calendar_panel = None
-        self._time_panel = None
         self._view_year = today.year
         self._view_month = today.month
 
@@ -92,6 +91,10 @@ class DateTimePicker(_TimePickerBase):
             second_step=second_step,
             **kwargs,
         )
+
+        # 面板引用（纯内部状态）
+        self._calendar_panel = None
+        self._time_panel = None
 
     # ==================== 值处理钩子 ====================
 

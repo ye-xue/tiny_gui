@@ -10,6 +10,7 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..display import Text
 from ..display.icons import Down, Up
@@ -136,10 +137,10 @@ class _SelectOverlay(Component):
         self._option_rows = []
         self._option_texts = []
         self._option_values = []
-        font_size = select._font_size or theme_manager.current_theme.font_size_base
+        font_size = select.font_size or theme_manager.current_theme.font_size_base
         item_height = select.effective_item_height
 
-        if select._filterable and select._filter_text and len(visible_options) == 0:
+        if select.filterable and select._filter_text and len(visible_options) == 0:
             no_result = Container(
                 child=Text(
                     text="无匹配结果",
@@ -199,7 +200,7 @@ class _SelectOverlay(Component):
         options_area = SizedBox(width=int(dropdown_w), height=options_viewport_h, child=list_view)
 
         dropdown_children: List[Component] = []
-        if select._filterable and select._filter_input:
+        if select.filterable and select._filter_input:
             dropdown_children.append(select._filter_input)
         dropdown_children.append(options_area)
 
@@ -436,7 +437,7 @@ class _SelectOverlay(Component):
                 return
 
             select = self._select
-            if select._filterable and select._filter_input:
+            if select.filterable and select._filter_input:
                 from .input import Input
 
                 if not isinstance(target, Input):
@@ -479,18 +480,20 @@ class Select(Component):
     DEFAULT_MAX_VISIBLE_ITEMS = 6
     GAP = 4
 
-    # 私有字段类型声明：property 在 __init__ 之前引用这些字段，需类级注解供 mypy 推断
+    # ── 声明式属性（reactive_attr）：相等守卫/失效通知由 descriptor 承担 ──
+    font_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
+    item_height: Optional[int] = reactive_attr(default=None, invalidates="layout")
+    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    filterable = reactive_attr(default=False, invalidates="repaint")
+
+    # 手写 property 依赖的私有字段类型声明（类级注解供 mypy 推断）
     _options: List[SelectOption]
     _options_source: Optional[List[Union[SelectOption, str, tuple]]]
     _value: Any
     _selected_label: str
     _placeholder: str
     _size: ComponentSize
-    _font_size: Optional[int]
-    _item_height: Optional[int]
     _max_visible_items: int
-    _color: Optional[Color]
-    _filterable: bool
     _filter_text: str
     _filter_input: Optional["Input"]
     _trigger: Optional[Container]
@@ -537,8 +540,8 @@ class Select(Component):
     @property
     def effective_item_height(self) -> int:
         """最终生效的选项高度（用户值优先于 size 档位默认值）。"""
-        if self._item_height is not None:
-            return int(self._item_height)
+        if self.item_height is not None:
+            return int(self.item_height)
         return self._SIZE_CONFIG[self._size]["item_height"]
 
     @property
@@ -551,8 +554,8 @@ class Select(Component):
     @property
     def effective_font_size(self) -> int:
         """最终生效的字体大小（用户值优先于 size 档位默认值）。"""
-        if self._font_size is not None:
-            return int(self._font_size)
+        if self.font_size is not None:
+            return int(self.font_size)
         return self._SIZE_CONFIG[self._size]["font_size"]
 
     @property
@@ -649,7 +652,10 @@ class Select(Component):
             item_height: 选项行高（None 使用 size 档位默认值）
             max_visible_items: 下拉视口最多显示的选项数（超出部分滚动查看，默认 6）
         """
-        # setter 依赖的前置字段：value/options/placeholder/enabled setter 调用 _rebuild_trigger，依赖以下子组件引用与状态
+        super().__init__(**kwargs)
+
+        # 手写 property 依赖字段（super 后、第一次 setter 赋值前初始化）：
+        # value/options/placeholder/enabled setter 调用 _rebuild_trigger，依赖以下子组件引用与状态
         self._dropdown_open = False
         self._selected_label = ""
         self._filter_text = ""
@@ -661,25 +667,18 @@ class Select(Component):
         self._arrow_up = None
         self._trigger_text = None
         self._options = []
-        # 各 setter 有相等性/引用守卫（守卫会先读字段），需前置初始化
+        # 各 setter 有相等性/引用守卫（守卫会先读字段）
         self._value = None
         self._placeholder = ""
         self._size = ComponentSize.DEFAULT
-        self._font_size = None
-        self._item_height = None
         self._max_visible_items = self.DEFAULT_MAX_VISIBLE_ITEMS
-        self._filterable = False
         self._options_source = None
-
-        super().__init__(**kwargs)
 
         # 纯内部状态（无 property）
         self._hovered = False
         self._pressed = False
         self._hovered_index = -1
         self._on_change = on_change
-        # color setter 有相等性守卫，需前置初始化
-        self._color = None
 
         # property 参数走 setter（font_size/placeholder 需在 options/value 之前，_rebuild_trigger 依赖）
         self.font_size = font_size
@@ -695,7 +694,7 @@ class Select(Component):
         self.max_visible_items = max_visible_items
         self.filterable = filterable
 
-        if self._filterable:
+        if self.filterable:
             from .input import Input
 
             self._filter_input = Input(
@@ -729,55 +728,11 @@ class Select(Component):
         return result
 
     @property
-    def font_size(self) -> Optional[int]:
-        return self._font_size
-
-    @font_size.setter
-    def font_size(self, val: Optional[int]):
-        if self._font_size == val:
-            return
-        self._font_size = val
-        self.request_layout()
-
-    @property
-    def item_height(self) -> Optional[int]:
-        return self._item_height
-
-    @item_height.setter
-    def item_height(self, val: Optional[int]):
-        if self._item_height == val:
-            return
-        self._item_height = val
-        self.request_layout()
-
-    @property
-    def color(self) -> Optional[Color]:
-        return self._color
-
-    @color.setter
-    def color(self, val: Optional[Color]):
-        if getattr(self, "_color", None) == val:
-            return
-        self._color = val
-        self.request_repaint()
-
-    @property
     def effective_color(self) -> Color:
         """最终生效的主色（用户值优先于主题 primary）。"""
-        if self._color is not None:
-            return self._color
+        if self.color is not None:
+            return self.color
         return theme_manager.current_theme.primary
-
-    @property
-    def filterable(self) -> bool:
-        return self._filterable
-
-    @filterable.setter
-    def filterable(self, value: bool):
-        if self._filterable == value:
-            return
-        self._filterable = value
-        self.request_repaint()
 
     @property
     def max_visible_items(self) -> int:
@@ -794,13 +749,13 @@ class Select(Component):
             self._rebuild_overlay()
 
     def _get_visible_options(self) -> List[SelectOption]:
-        if self._filterable and self._filter_text:
+        if self.filterable and self._filter_text:
             ft = self._filter_text.lower()
             return [opt for opt in self._options if ft in opt.label.lower()]
         return self._options
 
     def _get_filter_height(self) -> float:
-        if not self._filterable:
+        if not self.filterable:
             return 0.0
         if self._filter_input:
             _, pref_h = self._filter_input.get_preferred_size()
@@ -811,7 +766,7 @@ class Select(Component):
         filter_h = self._get_filter_height()
         visible_options = self._get_visible_options()
         visible = min(len(visible_options), self.max_visible_items)
-        if self._filterable and self._filter_text and len(visible_options) == 0:
+        if self.filterable and self._filter_text and len(visible_options) == 0:
             visible = 1
         return filter_h + visible * self.effective_item_height
 
@@ -908,7 +863,7 @@ class Select(Component):
             self._ensure_overlay()
             self._overlay._scroll_offset = 0.0
             self._rebuild_overlay()
-            if self._filterable and self._filter_input:
+            if self.filterable and self._filter_input:
                 self._filter_input.set_focus(True)
 
     def _handle_mouse_enter(self, event):
@@ -965,7 +920,7 @@ class Select(Component):
             if not self._dropdown_open:
                 self._open_dropdown()
         elif key == "Backspace":
-            if self._dropdown_open and self._filterable and self._filter_input:
+            if self._dropdown_open and self.filterable and self._filter_input:
                 self._filter_input._handle_backspace()
 
     def _handle_key_down_nav(self, event):
@@ -1024,7 +979,7 @@ class Select(Component):
         self._overlay._scroll_offset = 0.0
 
         root = self.get_root_window()
-        if self._filterable and self._filter_input:
+        if self.filterable and self._filter_input:
             # 必须在重建前恢复可见：Flex 布局会跳过不可见子组件，
             # 否则选项列表占据过滤框位置（二次打开时布局错位）
             self._filter_input.text = ""
@@ -1044,7 +999,7 @@ class Select(Component):
 
         if root is not None:
             # filterable：打开即可输入过滤（antd 行为）；否则焦点留在 Select 以支持键盘导航
-            if self._filterable and self._filter_input:
+            if self.filterable and self._filter_input:
                 root.focus_manager.request_focus(self._filter_input)
             else:
                 root.focus_manager.request_focus(self)
