@@ -78,7 +78,7 @@
 
 ### 4. 响应式数据驱动
 
-- **Signal & Computed**：推荐使用 `Signal` 和 `Computed` 管理组件状态。
+- **Signal & Memo**：推荐使用 `Signal` 和 `Memo` 管理组件状态。
 - **自动订阅**：组件的 property setter 被 `_wrap_property_setter` 自动包装，赋值时自动检测响应式值并创建订阅，数据更新时自动触发 `request_layout()` 或 `request_repaint()`。
 - **Flutter 风格布局**：约束驱动、按需布局。`request_layout()` 设置窗口 `_needs_layout` 脏标记，下一帧 `_on_paint` 仅在标记为 True 时从根组件开始单次遍历布局；`request_repaint()` 只标记重绘、跳过布局计算。
 
@@ -86,11 +86,11 @@
 
 **核心原则：组件不自行解析 callable，所有响应式绑定由 `_wrap_property_setter` 自动处理。**
 
-框架通过 `__init_subclass__` 元类机制，在组件类定义时自动包装所有带 setter 的 property。包装后的 setter 在赋值时自动检测值是否为响应式（Signal/Computed getter），如果是则创建订阅，否则直接调用原始 setter。
+框架通过 `__init_subclass__` 元类机制，在组件类定义时自动包装所有带 setter 的 property。包装后的 setter 在赋值时自动检测值是否为响应式（Signal/Memo getter），如果是则创建订阅，否则直接调用原始 setter。
 
 - 组件构造器中直接对 property 赋值即可（如 `self.text = text`），无需调用额外方法。
 - 组件内部实现（如 `_get_text()`、`render()`）**不得**自行判断 `callable()` 并调用，这会导致双重解析和不可预期的行为。
-- 组件属性只接收两种值：**普通静态值**（如 `str`、`int`）或**响应式对象**（Signal/Computed getter）。不接受普通 `lambda` 作为动态值。
+- 组件属性只接收两种值：**普通静态值**（如 `str`、`int`）或**响应式对象**（Signal/Memo getter）。不接受普通 `lambda` 作为动态值。
 - 包装后的 setter 自动区分：响应式值创建订阅并同步初始值，非响应式值直接调用原始 setter。
 
 ```python
@@ -129,7 +129,7 @@ __init_subclass__(cls)                        ← 类定义时自动调用
 **Demo 代码规范：**
 
 - Demo 中需要响应式更新的属性，使用 `create_signal()` 创建，将 getter 传给组件。
-- 需要响应信号变化的展示，使用 `create_computed()` 派生后把 getter 传给组件（如 `Text(text=display)`）。普通 `lambda` 不是响应式值（`is_reactive` 为 False），会按静态值存储。
+- 需要响应信号变化的展示，使用 `create_memo()` 派生后把 getter 传给组件（如 `Text(text=display)`）。普通 `lambda` 不是响应式值（`is_reactive` 为 False），会按静态值存储。
 - 不要在 demo 中将普通 `lambda` 作为组件的动态属性值。
 
 #### 严禁组件自行处理响应式订阅
@@ -213,7 +213,7 @@ class CounterComponent(Column):
         self.create_effect(lambda: self._on_count_change())
 ```
 
-**例外：控制流组件（Match / Show / ForEach）**
+**例外：控制流组件（Switch / Match / Show / For）**
 
 控制流组件的直接子组件列表随响应式条件变化而**增删重建**，这是框架级的行为，不属于普通组件的属性绑定范畴。这些组件的响应式子组件重建使用 `create_effect` 是正确的。它们也使用 `self._is_reactive` 标记自身状态，这是合理的框架内部实现。
 
@@ -1073,7 +1073,7 @@ self._enabled = enabled
 
 `__init_subclass__` 在类定义时自动包装所有带 setter 的 property：
 
-- **响应式值（Signal/Computed getter）** → 包装 setter 自动创建订阅，同步初始值
+- **响应式值（Signal/Memo getter）** → 包装 setter 自动创建订阅，同步初始值
 - **非响应式值** → 包装 setter 直接调用原始 setter
 - **运行时切换** → 旧绑定自动清理，新绑定自动创建
 
@@ -2234,7 +2234,7 @@ def render(self, context):
 - 布局组件：Column, Row, ListView, Wrap, Stack, GridView, Align, Padding, Center, SizedBox, Flexible, Scrollbar
 - 显示组件：Card, Badge, Collapse, Carousel, Tree, Table, Timeline
 - 反馈组件：Tooltip, Popover, Alert, Loading, Notification, Drawer, Console
-- 控制流组件：Match, Show, ForEach
+- 控制流组件：Switch, Match, Show, For
 - 导航组件：Tabs, Menu, Breadcrumb, Pagination, Steps
 - 动画组件：AnimatedProps, AnimatedBuilder, FadeTransition, ScaleTransition, SlideTransition
 - 效果组件（包装器）：Opacity, Transform, ClipRect, ClipPath, Shadow, Border, Background, Visible, Disabled

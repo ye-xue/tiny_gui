@@ -6,7 +6,7 @@
 2. 响应式系统与生命周期的自动集成（create_effect 自动清理）
 """
 
-from tiny_gui.core import create_computed, create_signal, run_in_background
+from tiny_gui.core import create_memo, create_signal, run_in_background
 from tiny_gui.theme import theme_manager
 from tiny_gui.ui import Button, Column, Row, Show, SizedBox, Text, Window
 
@@ -215,14 +215,14 @@ def main():
                     Column(
                         children=[
                             Text(
-                                text=create_computed(lambda: "Timer组件已挂载" if show_timer() else "Timer组件未挂载"),
+                                text=create_memo(lambda: "Timer组件已挂载" if show_timer() else "Timer组件未挂载"),
                                 font_size=14,
                                 type="success",
                             ),
                             Show(when=show_timer, builder=lambda: TimerComponent(font_size=14, type="primary")),
                             SizedBox(height=10),
                             Text(
-                                text=create_computed(
+                                text=create_memo(
                                     lambda: "Connection组件已挂载" if show_connection() else "Connection组件未挂载"
                                 ),
                                 font_size=14,
@@ -231,7 +231,7 @@ def main():
                             Show(when=show_connection, builder=lambda: ConnectionComponent(font_size=14)),
                             SizedBox(height=10),
                             Text(
-                                text=create_computed(
+                                text=create_memo(
                                     lambda: "Effect组件已挂载" if show_effect() else "Effect组件未挂载"
                                 ),
                                 font_size=14,

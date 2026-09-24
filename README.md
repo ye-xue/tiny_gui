@@ -13,7 +13,7 @@
 - ⚡ **SolidJS 风格响应式** - 函数式 API，细粒度更新，自动依赖追踪
 - 🔧 **响应式组件** - 直接传入 Signal getter，自动订阅和更新
 - 🌱 **生命周期管理** - before_mount/on_mount/on_unmount，资源自动清理
-- 🚀 **声明式开发** - ForEach、Show、Switch 等控制流组件
+- 🚀 **声明式开发** - For、Show、Switch 等控制流组件
 - 🎭 **主题切换** - 浅色/深色/自定义主题动态切换
 - 🔌 **零耦合架构** - Window 不依赖具体组件，易于扩展
 - 🖱️ **统一坐标系统** - WindowManager 自动转换鼠标坐标
@@ -80,9 +80,9 @@ python examples/display/demo_text.py
 # 输入框组件演示（支持验证、错误提示）
 python examples/form/demo_input.py
 
-# 控制流组件演示（Show/Match/ForEach/Visible/Disabled）
+# 控制流组件演示（Show/Switch+Match/For/Visible/Disabled）
 python examples/control_flow/demo_show.py
-python examples/control_flow/demo_foreach.py
+python examples/control_flow/demo_for.py
 python examples/control_flow/demo_match.py
 
 # 后台任务演示（run_in_background）⭐
@@ -106,7 +106,7 @@ python examples/demo_complete.py
 | `examples/layouts/` | Column、Row、Stack、Container、Padding、SizedBox、GridView、ListView、Wrap 等 | `demo_column.py`, `demo_stack.py` |
 | `examples/feedback/` | Dialog、Message、Notification、Tooltip、Popover、Drawer、Modal、Loading、Alert | `demo_dialog.py`, `demo_message.py` |
 | `examples/navigation/` | Menu、Tabs、Breadcrumb、Steps、Pagination | `demo_menu.py`, `demo_tabs.py` |
-| `examples/control_flow/` | Show、Match、ForEach、Visible、Disabled | `demo_show.py`, `demo_foreach.py` |
+| `examples/control_flow/` | Show、Switch+Match、For、Visible、Disabled | `demo_show.py`, `demo_for.py`, `demo_match.py` |
 | `examples/effects/` | Opacity、Transform、ClipRect、Shadow、Border、Background、Disabled、Visible | `demo_effects.py`, `demo_visible.py` |
 | `examples/chart/` | Chart（折线/柱状/饼图等） | `demo_chart.py` |
 | `examples/platform/` | 渲染、光标、DPI、刷新率、系统托盘、窗口特性 | `demo_cursor.py`, `demo_system_tray.py` |
@@ -142,7 +142,7 @@ window.run()
 
 | 入口 | 内容 | 示例 |
 |------|------|------|
-| `from tiny_gui import ...` | 精选 API：`create_signal` / `create_computed` / `create_effect`、`run_in_background` / `BackgroundTask` / `TaskPriority`、`Router`、`theme_manager` / `Theme` / `SeedTokens`，以及常用组件（`Window` / `Component` / `Column` / `Row` / `Container` / `Stack` / `Center` / `Padding` / `SizedBox` / `Expanded` / `ListView` / `Text` / `Button` / `Input` / `Checkbox` / `Dialog` / `Message` / `Show` / `ForEach` / `RouterView`） | `from tiny_gui import create_signal, theme_manager` |
+| `from tiny_gui import ...` | 精选 API：`create_signal` / `create_memo` / `create_effect`、`run_in_background` / `BackgroundTask` / `TaskPriority`、`Router`、`theme_manager` / `Theme` / `SeedTokens`，以及常用组件（`Window` / `Component` / `Column` / `Row` / `Container` / `Stack` / `Center` / `Padding` / `SizedBox` / `Expanded` / `ListView` / `Text` / `Button` / `Input` / `Checkbox` / `Dialog` / `Message` / `Show` / `For` / `RouterView`） | `from tiny_gui import create_signal, theme_manager` |
 | `from tiny_gui.ui import ...` | **完整组件库与枚举**（Tag、Badge、Slider、Select、Tabs、VirtualTable、Tree 等全部组件） | `from tiny_gui.ui import Select, ComponentSize` |
 | `from tiny_gui.core import ...` | 核心功能（事件、动画、Overlay、定时器、焦点管理等） | `from tiny_gui.core import Router, OverlayStack` |
 | `from tiny_gui.theme import ...` | 主题令牌与主题管理 | `from tiny_gui.theme import Theme, SeedTokens, theme_manager` |
@@ -177,7 +177,7 @@ window.run()
 
 > 💡 表格数据调整统一走响应式数据源（`create_signal(list)` 的 setter）：
 > `set_todos(todos() + [x])` 构造新列表后 `set_todos(...)` 触发更新；
-> 整表替换用 `set_todos(new_list)` 或 `table.records = new_list`。与 ForEach 数据源完全一致。
+> 整表替换用 `set_todos(new_list)` 或 `table.records = new_list`。与 For 数据源完全一致。
 
 ### 表单组件 (form/)
 
@@ -265,11 +265,12 @@ window.run()
 
 | 组件 | 用途 | 示例 |
 |------|------|------|
-| ForEach | 循环渲染 | `ForEach(each=todos, builder=lambda item: Text(text=item))` |
-| Show | 条件渲染 | `Show(when=flag, builder=lambda: Text(text="内容"))` |
-| Match | 多分支 | `Match(cases=[(cond, builder), ...])` |
+| For | 循环渲染 | `For(each=todos, builder=lambda item: Text(text=item))` |
+| Show | 条件渲染（支持 fallback / keyed） | `Show(when=flag, builder=lambda: Text(text="内容"), fallback=lambda: Text(text="占位"))` |
+| Switch + Match | 多分支 | `Switch(cases=[Match(when=cond, builder=lambda: Text(text="A")), Match(when=None, builder=lambda: Text(text="else"))])` |
 
-> 💡 配合 `create_signal(list)` 使用：`set_todos(todos() + [item])` 构造新列表触发更新。ForEach 自动响应信号变化。
+> 💡 配合 `create_signal(list)` 使用：`set_todos(todos() + [item])` 构造新列表触发更新。For 自动响应信号变化。
+> Switch 与 Match 从 `tiny_gui.ui.control_flow` 导入（`tiny_gui.ui` 顶层的 `Switch` 是表单开关）。
 
 ---
 
@@ -425,21 +426,21 @@ set_name("Bob")
 set_count(lambda c: c + 5)  # count() => 15
 ```
 
-#### create_computed - 计算属性
+#### create_memo - 计算属性
 
 ```python
-from tiny_gui import create_signal, create_computed
+from tiny_gui import create_signal, create_memo
 
 count, set_count = create_signal(5)
 
 # ✅ 自动追踪依赖
-double = create_computed(lambda: count() * 2)
-message = create_computed(lambda: f"Count is {count()}")
+double = create_memo(lambda: count() * 2)
+message = create_memo(lambda: f"Count is {count()}")
 
 print(double())    # 10
 print(message())   # "Count is 5"
 
-# 修改源信号，computed 自动更新
+# 修改源信号，memo 自动更新
 set_count(7)
 print(double())    # 14
 print(message())   # "Count is 7"
@@ -468,7 +469,7 @@ set_count(3)  # 不会输出
 #### create_signal - 响应式列表
 
 ```python
-from tiny_gui import create_signal, ForEach
+from tiny_gui import create_signal, For
 from tiny_gui.ui import Text
 
 todos, set_todos = create_signal([
@@ -481,20 +482,20 @@ set_todos([t for t in todos() if t is not todo])                   # 移除
 set_todos([t if t is not todo else {**todo, "done": True} for t in todos()])  # 单项更新
 set_todos([])                                                      # 清空
 
-# ✅ 直接绑定 ForEach
-ForEach(each=todos, builder=lambda item: Text(text=item["text"]))
+# ✅ 直接绑定 For
+For(each=todos, builder=lambda item: Text(text=item["text"]))
 ```
 
 #### 链式计算属性
 
 ```python
-from tiny_gui import create_signal, create_computed
+from tiny_gui import create_signal, create_memo
 
 count, set_count = create_signal(2)
 
-# ✅ 链式 computed，自动追踪多层依赖
-double = create_computed(lambda: count() * 2)
-quadruple = create_computed(lambda: double() * 2)
+# ✅ 链式 memo，自动追踪多层依赖
+double = create_memo(lambda: count() * 2)
+quadruple = create_memo(lambda: double() * 2)
 
 print(quadruple())  # 8
 
@@ -538,7 +539,7 @@ window.run()
 
 #### 工作原理
 
-1. **自动识别**：组件构造器直接对 property 赋值，框架在类定义时通过 `_wrap_property_setter` 包装所有 setter；赋值时自动检测是否为响应式值（Signal/Computed getter）
+1. **自动识别**：组件构造器直接对 property 赋值，框架在类定义时通过 `_wrap_property_setter` 包装所有 setter；赋值时自动检测是否为响应式值（Signal/Memo getter）
 2. **细粒度订阅**：响应式值通过 `bind()` 创建独立订阅，数据变化时只更新对应属性；普通静态值直接走原始 setter
 3. **自动重绘**：setter 内自动调用 `request_repaint()`，布局相关属性更新时自动调用 `request_layout()`
 4. **运行时切换**：同一属性可在静态值与响应式值之间随时切换，旧绑定自动清理
@@ -848,7 +849,7 @@ theme_manager.set_theme('dark')
 ### 响应式 API
 
 ```python
-from tiny_gui import create_signal, create_computed, create_effect
+from tiny_gui import create_signal, create_memo, create_effect
 
 # 创建信号（返回 getter, setter）
 count, set_count = create_signal(0)
@@ -861,7 +862,7 @@ set_count(10)
 set_count(lambda c: c + 5)  # updater 函数
 
 # 计算属性（自动追踪依赖）
-double = create_computed(lambda: count() * 2)
+double = create_memo(lambda: count() * 2)
 
 # 副作用（自动追踪依赖）
 cleanup = create_effect(lambda: print(count()))
@@ -954,7 +955,7 @@ tiny_gui/
 │       ├── feedback/      # 反馈组件
 │       ├── navigation/    # 导航组件
 │       ├── effects/       # 效果包装器（Opacity / Transform / ClipRect 等）
-│       ├── control_flow/  # 控制流（Show / Match / ForEach）
+│       ├── control_flow/  # 控制流（Show / Match / For）
 │       ├── chart/         # 图表组件
 │       └── router_view.py # 路由视图组件
 ├── examples/              # 示例代码（按模块分类）
@@ -964,7 +965,7 @@ tiny_gui/
 │   ├── layouts/          # Column、Row、Stack、Container、GridView、ListView 等
 │   ├── feedback/         # Dialog、Message、Notification、Tooltip、Drawer 等
 │   ├── navigation/       # Menu、Tabs、Breadcrumb、Steps、Pagination
-│   ├── control_flow/     # Show、Match、ForEach、Visible、Disabled
+│   ├── control_flow/     # Show、Match、For、Visible、Disabled
 │   ├── effects/          # Opacity、Transform、ClipRect、Shadow 等效果包装器
 │   ├── chart/            # Chart（折线/柱状/饼图等）
 │   ├── platform/         # 渲染、光标、DPI、系统托盘、窗口特性

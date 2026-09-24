@@ -47,10 +47,10 @@ class Shadow(_SingleChildEffectBase):
         """
         Args:
             child: 子组件
-            color: 阴影颜色（None 时使用主题 shadow_medium_color；支持 Signal/Computed getter）
-            offset_x: 阴影水平偏移（支持 Signal/Computed getter）
-            offset_y: 阴影垂直偏移（支持 Signal/Computed getter）
-            blur_radius: 阴影模糊半径（支持 Signal/Computed getter）
+            color: 阴影颜色（None 时使用主题 shadow_medium_color；支持 Signal/Memo getter）
+            offset_x: 阴影水平偏移（支持 Signal/Memo getter）
+            offset_y: 阴影垂直偏移（支持 Signal/Memo getter）
+            blur_radius: 阴影模糊半径（支持 Signal/Memo getter）
         """
         # property setter 依赖的前置字段
         self._shadow_color = None

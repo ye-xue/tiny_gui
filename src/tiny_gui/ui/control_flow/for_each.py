@@ -1,5 +1,5 @@
 """
-ForEach 列表渲染组件
+For 列表渲染组件
 类似 Vue 的 v-for
 """
 
@@ -25,7 +25,7 @@ class _DuplicateKey:
         self.index = index
 
     def __hash__(self):
-        return hash(("__tiny_gui_foreach_duplicate__", self.original, self.index))
+        return hash(("__tiny_gui_for_duplicate__", self.original, self.index))
 
     def __eq__(self, other):
         return (
@@ -35,7 +35,7 @@ class _DuplicateKey:
         )
 
 
-class ForEach(Component):
+class For(Component):
     """列表渲染组件 - 类似 Vue 的 v-for
 
     根据列表数据动态渲染子组件。
@@ -52,33 +52,33 @@ class ForEach(Component):
     - 重复 key → 第 2 次及之后的项按新增处理并记录 warning（每项独立槽位，
       不复用、不误卸载，移除时正常清理）
 
-    因此 builder 函数可直接读取 item 字段渲染（无需手动 create_computed），
+    因此 builder 函数可直接读取 item 字段渲染（无需手动 create_memo），
     只要修改 item 时返回新对象即可触发该项重渲染（不可变更新模式）。
 
     支持三种数据源：
-    1. 普通列表：ForEach(each=["A", "B"], builder=lambda item: Text(text=item))
-    2. 响应式信号：ForEach(each=items_signal, builder=lambda item: Text(text=item))
-    3. 响应式列表：ForEach(each=todos_signal, builder=lambda item: Text(text=item["text"]))
+    1. 普通列表：For(each=["A", "B"], builder=lambda item: Text(text=item))
+    2. 响应式信号：For(each=items_signal, builder=lambda item: Text(text=item))
+    3. 响应式列表：For(each=todos_signal, builder=lambda item: Text(text=item["text"]))
        （create_signal 返回的 getter，setter 更新自动触发 UI 更新）
 
     each 是 property，传入响应式数据源时基类自动绑定。
 
-    空列表占位：使用 Show 组件控制，条件须用 create_computed 派生
+    空列表占位：使用 Show 组件控制，条件须用 create_memo 派生
     （普通 lambda 不是响应式值，传给 when 会按静态真值处理、永不更新）：
-        is_empty = create_computed(lambda: len(todos()) == 0)
+        is_empty = create_memo(lambda: len(todos()) == 0)
         Show(when=is_empty, builder=lambda: Text("暂无数据"))
-    ForEach 自身只负责列表渲染。
+    For 自身只负责列表渲染。
 
     使用示例：
         # 普通列表
-        ForEach(
+        For(
             each=["Apple", "Banana"],
             builder=lambda item: Text(text=item)
         )
 
         # 响应式列表（推荐：create_signal + setter 更新）
         todos, set_todos = create_signal([{"id": 1, "text": "学习", "done": False}])
-        ForEach(
+        For(
             each=todos,  # 传入 create_signal 的 getter
             builder=lambda item, index: Text(text=f"{index + 1}. {item['text']}"),
             key=lambda item: item["id"],  # 可选，用于复用优化
@@ -98,8 +98,8 @@ class ForEach(Component):
         items = value if value is not None else []
         if callable(items):
             logger.warning(
-                "ForEach: each 传入了普通 callable（%s），无响应式标记，将按静态值处理且"
-                "永不更新。响应式列表请传 create_signal/create_computed 的 getter"
+                "For: each 传入了普通 callable（%s），无响应式标记，将按静态值处理且"
+                "永不更新。响应式列表请传 create_signal/create_memo 的 getter"
                 "（注意不要误传 setter）",
                 getattr(items, "__name__", None) or repr(items),
             )
@@ -133,7 +133,7 @@ class ForEach(Component):
     ):
         """
         Args:
-            each: 要渲染的列表数据（列表、Signal/Computed getter）
+            each: 要渲染的列表数据（列表、Signal/Memo getter）
             builder: 列表项渲染函数，接收单个项（以及可选的 index）并返回 Component
             key: key 生成函数，用于复用已存在的子组件
         """
@@ -155,7 +155,11 @@ class ForEach(Component):
             self.each = each
 
     def _builder_accepts_index(self) -> bool:
-        """检测 builder 是否接收第二个参数 index（结果缓存，builder 变化时失效）"""
+        """检测 builder 是否接收第二个参数 index（结果缓存，builder 变化时失效）
+
+        按 ``inspect.signature`` 参数个数探测 arity：≥2 时按 ``(item, index)``
+        调用，否则按 ``(item)`` 调用。探测失败时按单参处理并记录 warning。
+        """
         cached = self._accepts_index_cache
         if cached is None:
             if not self._builder:
@@ -164,6 +168,11 @@ class ForEach(Component):
                 try:
                     cached = len(inspect.signature(self._builder).parameters) >= 2
                 except (TypeError, ValueError):
+                    logger.warning(
+                        "For: 无法探测 builder 的签名（%s），将按单参 (item) 调用。"
+                        "如需 index，请使用显式签名的函数/lambda",
+                        getattr(self._builder, "__name__", None) or repr(self._builder),
+                    )
                     cached = False
             self._accepts_index_cache = cached
         return cached
@@ -177,7 +186,7 @@ class ForEach(Component):
             hash(key)
         except TypeError:
             raise TypeError(
-                f"ForEach 的 key 函数返回了不可哈希的值（{type(key).__name__}），"
+                f"For 的 key 函数返回了不可哈希的值（{type(key).__name__}），"
                 f"无法用作复用键。请让 key 返回 str/int 等可哈希值（如 item['id']）"
             ) from None
         return key
@@ -207,7 +216,7 @@ class ForEach(Component):
             # 误复用本轮已消费的项、避免对旧子组件双重卸载
             if item_key in new_item_map:
                 logger.warning(
-                    "ForEach: 检测到重复 key（%r，index=%d），该项将按新增处理。"
+                    "For: 检测到重复 key（%r，index=%d），该项将按新增处理。"
                     "请检查 key 函数是否对每个 item 返回唯一值",
                     item_key,
                     index,

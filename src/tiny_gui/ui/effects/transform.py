@@ -46,11 +46,11 @@ class Transform(Component):
         """
         Args:
             child: 子组件
-            dx: X 轴偏移量（支持 Signal/Computed getter）
-            dy: Y 轴偏移量（支持 Signal/Computed getter）
-            rotation: 旋转角度（度，支持 Signal/Computed getter）
-            scale_x: X 轴缩放比例（支持 Signal/Computed getter）
-            scale_y: Y 轴缩放比例（支持 Signal/Computed getter）
+            dx: X 轴偏移量（支持 Signal/Memo getter）
+            dy: Y 轴偏移量（支持 Signal/Memo getter）
+            rotation: 旋转角度（度，支持 Signal/Memo getter）
+            scale_x: X 轴缩放比例（支持 Signal/Memo getter）
+            scale_y: Y 轴缩放比例（支持 Signal/Memo getter）
         """
         # property setter 依赖的前置字段
         self._dx = 0.0

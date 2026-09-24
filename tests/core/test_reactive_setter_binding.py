@@ -4,7 +4,7 @@
 支持运行时动态切换绑定。
 """
 
-from tiny_gui import create_computed, create_signal
+from tiny_gui import create_memo, create_signal
 from tiny_gui.core import Color
 from tiny_gui.ui.display.button import Button
 from tiny_gui.ui.display.progress import Progress
@@ -80,10 +80,10 @@ class TestAutoSetterBinding:
         set_bold(True)
         assert text_comp.bold is True
 
-    def test_computed_binding(self):
-        """Computed getter 也能自动绑定"""
+    def test_memo_binding(self):
+        """Memo getter 也能自动绑定"""
         count, set_count = create_signal(5)
-        double = create_computed(lambda: count() * 2)
+        double = create_memo(lambda: count() * 2)
 
         text_comp = Text(text=double)
         assert text_comp.text == 10

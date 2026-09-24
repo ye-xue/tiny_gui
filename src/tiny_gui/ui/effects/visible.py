@@ -34,7 +34,7 @@ class Visible(Component):
     ):
         """
         Args:
-            when: 可见性条件（布尔值或 Signal/Computed getter）
+            when: 可见性条件（布尔值或 Signal/Memo getter）
             child: 单个子组件
             children: 多个子组件列表
             key: 组件标识键

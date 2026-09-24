@@ -41,7 +41,7 @@ def bind(component: Any, **kwargs) -> Callable[[], None]:
             return update
 
         # detached=True：绑定 effect 不注册为外层 owner 的 child。否则外层
-        # effect（如 ForEach 的 each 绑定）重跑时的级联清理会销毁被复用
+        # effect（如 For 的 each 绑定）重跑时的级联清理会销毁被复用
         # 子组件的订阅，产生"可见但永不更新"的僵尸组件。
         # 初始值同步由 effect 首次执行完成（创建即执行一次），不做额外
         # 预赋值——避免副作用 setter 被连续执行两遍，也避免在 bind 发生于

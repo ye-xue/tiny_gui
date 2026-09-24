@@ -3,7 +3,7 @@ SolidJS 风格的响应式数据系统
 
 核心特性：
 1. create_signal - 返回 (getter, setter) 元组，setter 附带 .update(updater) 方法
-2. create_computed - 自动追踪依赖的计算属性
+2. create_memo - 自动追踪依赖的计算属性
 3. create_effect - 副作用管理，支持嵌套 owner 树（detached 模式可脱离外层 owner，由调用方自行管理生命周期）
 4. 细粒度更新 - 每个订阅独立，无需虚拟 DOM
 5. 依赖追踪 - 读取时自动建立依赖关系
@@ -22,7 +22,7 @@ SolidJS 风格的响应式数据系统
     # 创建信号
     count, set_count = create_signal(0)
 
-    # 读取值（在 Computed/Effect 中会自动追踪）
+    # 读取值（在 Memo/Effect 中会自动追踪）
     print(count())  # 0
 
     # 设置值（直接赋值，可调用值也能正常存入）
@@ -34,7 +34,7 @@ SolidJS 风格的响应式数据系统
     print(count())  # 11
 
     # 计算属性（自动追踪 count）
-    double = create_computed(lambda: count() * 2)
+    double = create_memo(lambda: count() * 2)
     print(double())  # 22
 
     # 副作用（自动追踪依赖）
@@ -113,7 +113,7 @@ def batch():
 
 
 def _collect_effects(owners: Iterable["Owner"], visited: Optional[Set["Owner"]] = None) -> List["EffectNode"]:
-    """递归收集所有受影响的 EffectNode（包括通过 ComputedNode 间接依赖的）"""
+    """递归收集所有受影响的 EffectNode（包括通过 MemoNode 间接依赖的）"""
     if visited is None:
         visited = set()
     effects: List["EffectNode"] = []
@@ -123,7 +123,7 @@ def _collect_effects(owners: Iterable["Owner"], visited: Optional[Set["Owner"]] 
         visited.add(owner)
         if isinstance(owner, EffectNode):
             effects.append(owner)
-        elif isinstance(owner, ComputedNode):
+        elif isinstance(owner, MemoNode):
             effects.extend(_collect_effects(owner._owned.keys(), visited))
     return effects
 
@@ -175,12 +175,12 @@ def _drain_pending() -> None:
                 for owner in signal._owned:
                     all_owners[owner] = None
 
-            # 先标记所有 ComputedNode 为脏（递归传播）
+            # 先标记所有 MemoNode 为脏（递归传播）
             for owner in all_owners:
-                if isinstance(owner, ComputedNode):
+                if isinstance(owner, MemoNode):
                     owner.mark_dirty()
 
-            # 递归收集所有受影响的 EffectNode（包括通过 ComputedNode 间接依赖的）
+            # 递归收集所有受影响的 EffectNode（包括通过 MemoNode 间接依赖的）
             effects = _collect_effects(set(all_owners.keys()))
 
             for effect in effects:
@@ -198,10 +198,10 @@ class Owner:
     """
     所有者上下文 - 用于追踪依赖关系与生命周期
 
-    SolidJS 风格：每个 Computed/Effect 都是一个 Owner
+    SolidJS 风格：每个 Memo/Effect 都是一个 Owner
     当读取 Signal 时，会自动将当前 Owner 添加到 Signal 的订阅者列表
 
-    Owner 树：在自身执行上下文中创建的子 Effect/Computed 会注册为 child，
+    Owner 树：在自身执行上下文中创建的子 Effect/Memo 会注册为 child，
     父级重新执行或 dispose 时级联清理子级，避免僵尸订阅与内存泄漏。
 
     注意：响应式系统依赖全局状态（_current_owner 等），仅限主线程使用，
@@ -209,18 +209,18 @@ class Owner:
     """
 
     def __init__(self):
-        self._sources: Set[Union["SignalNode", "ComputedNode"]] = set()  # 我依赖的 signals/computed
+        self._sources: Set[Union["SignalNode", "MemoNode"]] = set()  # 我依赖的 signals/memo
         self._owned: Dict["Owner", None] = {}  # 依赖我的 owners（插入序，保证执行顺序稳定）
         self._children: List["Owner"] = []  # 在自身上下文中创建的子 owners
         self._parent: Optional["Owner"] = None
         self._disposed = False
 
-    def add_source(self, source: "Union[SignalNode, ComputedNode]"):
+    def add_source(self, source: "Union[SignalNode, MemoNode]"):
         """添加依赖源"""
         self._sources.add(source)
         source._add_owned(self)
 
-    def remove_source(self, source: "Union[SignalNode, ComputedNode]"):
+    def remove_source(self, source: "Union[SignalNode, MemoNode]"):
         """移除依赖源"""
         self._sources.discard(source)
         source._remove_owned(self)
@@ -240,7 +240,7 @@ class Owner:
         self._owned.pop(owner, None)
 
     def add_child(self, child: "Owner"):
-        """注册子 owner（在自身执行上下文中创建的 Effect/Computed）
+        """注册子 owner（在自身执行上下文中创建的 Effect/Memo）
 
         子 owner 的生命周期绑定到父级：父级重新执行前会先 dispose 旧子级，
         父级自身 dispose 时级联清理所有子级。
@@ -251,7 +251,7 @@ class Owner:
     def dispose(self):
         """销毁此 owner：级联清理子 owners、执行子类清理钩子、解除依赖。
 
-        幂等：重复调用安全。由 create_effect/create_computed 返回的 cleanup 触发，
+        幂等：重复调用安全。由 create_effect/create_memo 返回的 cleanup 触发，
         或被父 owner 级联调用。
         """
         if self._disposed:
@@ -340,28 +340,28 @@ class SignalNode(Generic[T]):
         # 插入序拷贝，避免迭代期间被修改
         all_owners = list(self._owned.keys())
 
-        # 快速路径：如果所有订阅者都是 EffectNode（无 ComputedNode 中间层），
+        # 快速路径：如果所有订阅者都是 EffectNode（无 MemoNode 中间层），
         # 直接执行，跳过 _collect_effects 的递归收集 + set 分配。
         # 这覆盖了动画等高频场景（signal → effect 直接订阅）。
-        has_computed = False
+        has_memo = False
         for owner in all_owners:
-            if isinstance(owner, ComputedNode):
-                has_computed = True
+            if isinstance(owner, MemoNode):
+                has_memo = True
                 break
 
         prev_notifying = _notifying
         _notifying = True
         try:
-            if not has_computed:
+            if not has_memo:
                 # 快速路径
                 for effect in all_owners:
                     if isinstance(effect, EffectNode):
                         _safe_execute(effect)
             else:
-                # 慢速路径：有 ComputedNode 中间层，需要递归收集
-                # 第一阶段：标记所有 ComputedNode 为脏（递归传播）
+                # 慢速路径：有 MemoNode 中间层，需要递归收集
+                # 第一阶段：标记所有 MemoNode 为脏（递归传播）
                 for owner in all_owners:
-                    if isinstance(owner, ComputedNode):
+                    if isinstance(owner, MemoNode):
                         owner.mark_dirty()
                 # 第二阶段：递归收集并执行所有受影响的 EffectNode
                 effects = _collect_effects(set(all_owners))
@@ -376,7 +376,7 @@ def create_signal(initial_value: T) -> Tuple[Callable[[], T], Callable[[T], None
     创建信号 - SolidJS 风格
 
     返回 (getter, setter) 元组：
-    - getter: 无参函数，返回值。在 Computed/Effect 中调用时自动追踪依赖
+    - getter: 无参函数，返回值。在 Memo/Effect 中调用时自动追踪依赖
     - setter: 单参函数，设置新值并触发更新。附带 .update(updater) 方法用于
       基于旧值更新。setter 直接接受任意值（包括可调用值），不再用 callable()
       推断——避免存储回调/函数对象时被误当作 updater 调用。
@@ -395,8 +395,8 @@ def create_signal(initial_value: T) -> Tuple[Callable[[], T], Callable[[T], None
         set_count.update(lambda c: c + 1)
         print(count())  # 11
 
-        # 在 Computed 中使用（自动追踪）
-        double = create_computed(lambda: count() * 2)
+        # 在 Memo 中使用（自动追踪）
+        double = create_memo(lambda: count() * 2)
 
     Args:
         initial_value: 初始值
@@ -433,7 +433,7 @@ def create_signal(initial_value: T) -> Tuple[Callable[[], T], Callable[[T], None
     return getter, setter
 
 
-class ComputedNode(Owner, Generic[T]):
+class MemoNode(Owner, Generic[T]):
     """
     计算属性节点 - SolidJS 风格
 
@@ -441,12 +441,12 @@ class ComputedNode(Owner, Generic[T]):
     1. 懒加载 - 只在首次访问或依赖变化时计算
     2. 自动依赖追踪 - 读取信号时自动建立依赖
     3. 缓存结果 - 避免重复计算
-    4. 细粒度更新 - 只通知依赖此 computed 的 effects
-    5. Owner 树 - 计算过程中创建的子 Effect/Computed 绑定到本节点生命周期
+    4. 细粒度更新 - 只通知依赖此 memo 的 effects
+    5. Owner 树 - 计算过程中创建的子 Effect/Memo 绑定到本节点生命周期
 
     使用示例：
         count, _ = create_signal(0)
-        double = create_computed(lambda: count() * 2)
+        double = create_memo(lambda: count() * 2)
 
         count_setter(5)
         print(double())  # 10，自动重新计算
@@ -477,7 +477,7 @@ class ComputedNode(Owner, Generic[T]):
         assert threading.current_thread() is _main_thread, "reactive system is main-thread only"
         if self._computing:
             raise RuntimeError(
-                "检测到循环依赖：Computed 在计算过程中再次访问自身。请检查 computed 之间是否存在循环引用。"
+                "检测到循环依赖：Memo 在计算过程中再次访问自身。请检查 memo 之间是否存在循环引用。"
             )
 
         global _current_owner
@@ -508,11 +508,11 @@ class ComputedNode(Owner, Generic[T]):
 
         self._dirty = False
 
-        # 从旧依赖中移除此 computed
+        # 从旧依赖中移除此 memo
         for source in old_sources - self._sources:
             source._remove_owned(self)
 
-        # 向新依赖注册此 computed
+        # 向新依赖注册此 memo
         for source in self._sources:
             source._add_owned(self)
 
@@ -521,14 +521,14 @@ class ComputedNode(Owner, Generic[T]):
         assert threading.current_thread() is _main_thread, "reactive system is main-thread only"
         if not self._dirty:
             self._dirty = True
-            # 递归标记所有依赖此 ComputedNode 的 ComputedNode 为脏
+            # 递归标记所有依赖此 MemoNode 的 MemoNode 为脏
             all_owners = list(self._owned.keys())
             for owner in all_owners:
-                if isinstance(owner, ComputedNode):
+                if isinstance(owner, MemoNode):
                     owner.mark_dirty()
 
 
-def create_computed(compute_fn: Callable[[], T]) -> Callable[[], T]:
+def create_memo(compute_fn: Callable[[], T]) -> Callable[[], T]:
     """
     创建计算属性 - SolidJS 风格
 
@@ -536,7 +536,7 @@ def create_computed(compute_fn: Callable[[], T]) -> Callable[[], T]:
 
     使用示例：
         count, set_count = create_signal(0)
-        double = create_computed(lambda: count() * 2)
+        double = create_memo(lambda: count() * 2)
 
         print(double())  # 0
         set_count(5)
@@ -548,14 +548,14 @@ def create_computed(compute_fn: Callable[[], T]) -> Callable[[], T]:
     Returns:
         getter 函数，无参数，返回计算结果
     """
-    node = ComputedNode(compute_fn)
+    node = MemoNode(compute_fn)
 
     def getter() -> T:
         return node.get_value()
 
-    # ✅ 添加标识，方便识别这是 Computed getter
+    # ✅ 添加标识，方便识别这是 Memo getter
     getter._is_reactive_getter = True  # type: ignore
-    getter._reactive_type = "computed"  # type: ignore
+    getter._reactive_type = "memo"  # type: ignore
 
     return getter
 
@@ -568,7 +568,7 @@ class EffectNode(Owner):
     1. 自动追踪依赖的信号
     2. 依赖变化时重新执行
     3. 返回清理函数
-    4. Owner 树 - effect 执行过程中创建的子 Effect/Computed 绑定到本节点生命周期，
+    4. Owner 树 - effect 执行过程中创建的子 Effect/Memo 绑定到本节点生命周期，
        重新执行或 dispose 时级联清理
 
     使用示例：
@@ -668,7 +668,7 @@ def create_effect(fn: Callable[[], None], *, detached: bool = False) -> Callable
     Args:
         fn: 副作用函数，无参数。可以返回一个清理函数。
         detached: 是否脱离外层 owner 树。默认 False 时遵循 SolidJS 嵌套语义：
-            在 effect/computed 执行期间创建的 effect 会注册为其 child，
+            在 effect/memo 执行期间创建的 effect 会注册为其 child，
             外层重跑或 dispose 时级联清理。detached=True 时不注册为外层
             owner 的 child——生命周期完全由返回的清理函数控制，不会被外层
             effect 重跑时的 ``_dispose_children()`` 误杀。框架内部入口
@@ -677,7 +677,7 @@ def create_effect(fn: Callable[[], None], *, detached: bool = False) -> Callable
             组件自身，而非瞬态响应式上下文。
 
     Returns:
-        清理函数，调用后停止监听（并级联清理在此 effect 内创建的子 Effect/Computed）
+        清理函数，调用后停止监听（并级联清理在此 effect 内创建的子 Effect/Memo）
     """
     global _current_owner
     if detached:
@@ -699,9 +699,9 @@ def create_effect(fn: Callable[[], None], *, detached: bool = False) -> Callable
 
 def untrack(fn: Callable[[], T]) -> T:
     """
-    在读取 Signal/Computed 时不建立依赖追踪
+    在读取 Signal/Memo 时不建立依赖追踪
 
-    用于在 effect 或 computed 中读取响应式值但不建立依赖关系。
+    用于在 effect 或 memo 中读取响应式值但不建立依赖关系。
 
     使用示例：
         count, set_count = create_signal(0)
@@ -743,7 +743,7 @@ def on(
     """
     指定依赖的监听包装器 - SolidJS 风格
 
-    返回一个包装函数，传给 create_effect / create_computed 使用。
+    返回一个包装函数，传给 create_effect / create_memo 使用。
 
     使用示例：
         count, set_count = create_signal(0)
@@ -779,12 +779,12 @@ def on(
     清理函数（重跑前与 dispose 时执行），同时该返回值也是下一次的 prev_value。
 
     Args:
-        deps: 单个 getter 或 getter 列表/元组（signal/computed/任意无参函数）
+        deps: 单个 getter 或 getter 列表/元组（signal/memo/任意无参函数）
         fn: 回调函数，(input, prev_input, prev_value) -> 任意值
         defer: 首次执行是否跳过 fn（只记录初始值）
 
     Returns:
-        包装函数，传给 create_effect / create_computed 作为计算函数
+        包装函数，传给 create_effect / create_memo 作为计算函数
     """
     if isinstance(deps, (list, tuple)):
         single = False
@@ -829,7 +829,7 @@ def on(
 
 def is_reactive(value: Any) -> bool:
     """
-    判断一个值是否是响应式的（Signal 或 Computed getter）
+    判断一个值是否是响应式的（Signal 或 Memo getter）
 
     Args:
         value: 要检查的值
@@ -839,7 +839,7 @@ def is_reactive(value: Any) -> bool:
 
     使用示例：
         count, _ = create_signal(0)
-        double = create_computed(lambda: count() * 2)
+        double = create_memo(lambda: count() * 2)
 
         is_reactive(count)   # True
         is_reactive(double)  # True
@@ -862,14 +862,14 @@ def get_reactive_type(value: Any) -> Optional[str]:
         value: 要检查的值
 
     Returns:
-        'signal' 或 'computed'，如果不是响应式则返回 None
+        'signal' 或 'memo'，如果不是响应式则返回 None
 
     使用示例：
         count, _ = create_signal(0)
-        double = create_computed(lambda: count() * 2)
+        double = create_memo(lambda: count() * 2)
 
         get_reactive_type(count)   # 'signal'
-        get_reactive_type(double)  # 'computed'
+        get_reactive_type(double)  # 'memo'
         get_reactive_type("hello") # None
     """
     if not is_reactive(value):
@@ -880,7 +880,7 @@ def get_reactive_type(value: Any) -> Optional[str]:
 
 __all__ = [
     "create_signal",
-    "create_computed",
+    "create_memo",
     "create_effect",
     "on",
     "batch",

@@ -1,8 +1,8 @@
 """测试增强的响应式系统
-验证 create_signal, create_computed, create_effect 等功能
+验证 create_signal, create_memo, create_effect 等功能
 """
 
-from tiny_gui.core import create_computed, create_effect, create_signal
+from tiny_gui.core import create_effect, create_memo, create_signal
 
 
 def test_signal_basic():
@@ -39,10 +39,10 @@ def test_signal_type_safety():
     assert i == []
 
 
-def test_computed_basic():
-    """测试 create_computed 基本功能"""
+def test_memo_basic():
+    """测试 create_memo 基本功能"""
     count, set_count = create_signal(0)
-    double_count = create_computed(lambda: count() * 2)
+    double_count = create_memo(lambda: count() * 2)
 
     assert double_count() == 0
 
@@ -53,11 +53,11 @@ def test_computed_basic():
     assert double_count() == 14
 
 
-def test_computed_multiple_dependencies():
-    """测试Computed多依赖"""
+def test_memo_multiple_dependencies():
+    """测试Memo多依赖"""
     a, set_a = create_signal(2)
     b, set_b = create_signal(3)
-    sum_ab = create_computed(lambda: a() + b())
+    sum_ab = create_memo(lambda: a() + b())
 
     assert sum_ab() == 5
 
@@ -68,11 +68,11 @@ def test_computed_multiple_dependencies():
     assert sum_ab() == 30
 
 
-def test_computed_chained():
-    """测试Computed链式依赖"""
+def test_memo_chained():
+    """测试Memo链式依赖"""
     count, set_count = create_signal(1)
-    double = create_computed(lambda: count() * 2)
-    quadruple = create_computed(lambda: double() * 2)
+    double = create_memo(lambda: count() * 2)
+    quadruple = create_memo(lambda: double() * 2)
 
     assert quadruple() == 4
 
@@ -125,11 +125,11 @@ def test_state_manager_batch():
     cleanup_effect()
 
 
-def test_state_manager_computed():
-    """测试Computed组合"""
+def test_state_manager_memo():
+    """测试Memo组合"""
     first_name, set_first = create_signal("John")
     last_name, set_last = create_signal("Doe")
-    full_name = create_computed(lambda: f"{first_name()} {last_name()}")
+    full_name = create_memo(lambda: f"{first_name()} {last_name()}")
 
     assert full_name() == "John Doe"
 

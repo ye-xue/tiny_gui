@@ -45,7 +45,8 @@
 
 > 机械性最强的里程碑，先行完成避免 M1-M4 期间新旧名混用。
 
-### [ ] M0-1 `create_computed` → `create_memo` 全库改名
+### [x] M0-1 `create_computed` → `create_memo` 全库改名
+> 完成：`create_memo`/`MemoNode` 全库改名（src/tests/examples/docs/AGENTS.md/README.md）；`_reactive_type` 同步为 `"memo"`；`get_reactive_type` 文档/测试更新。验收 grep（`create_computed|ComputedNode`）清零，全量测试绿。
 
 - **目标**：核心函数与内部类直接改名对齐 Solid `createMemo`，全库引用同步更新。
 - **位置**：`src/tiny_gui/core/reactive.py`（`create_computed` → `create_memo`、
@@ -59,7 +60,8 @@
   - `grep -r "create_computed\|ComputedNode" src tests examples docs AGENTS.md` 清零。
   - 全量测试绿（行为断言不变，仅 API 名替换）。
 
-### [ ] M0-2 `ForEach` → `For` 改名 + builder 标准签名
+### [x] M0-2 `ForEach` → `For` 改名 + builder 标准签名
+> 完成：类改名 `For`（文件保持 `ui/control_flow/for_each.py`），demo 重命名 `demo_foreach.py` → `demo_for.py`；arity 探测（`inspect.signature`）沿用并补「探测失败 warning」；新增双签名测试（单参/双参/index 渲染与移动重建/探测失败告警）。验收 grep（`ForEach`）清零，全量测试绿。
 
 - **目标**：类名对齐 Solid `For`；builder 支持 `(item)` 或 `(item, index)` 两种签名
   （arity 探测，见设计点表）。
@@ -76,7 +78,8 @@
     重命名为 `demo_for.py` 一并处理）。
   - 新增双签名测试：单参/双参/带 index 的序号渲染正确性。
 
-### [ ] M0-3 `Match(cases=...)` → `Switch` + `Match` 重构（删除旧形态）
+### [x] M0-3 `Match(cases=...)` → `Switch` + `Match` 重构（删除旧形态）
+> 完成：`Match` 降级为 dataclass 描述符（`when`/`builder`），新增 `Switch` 组件（吸收旧 cases 语义：分支重建、untrack builder、None=else、builder 返回 None 继续尝试后续分支，另加 `fallback` 兜底）；旧单组件 Match 删除。因 `tiny_gui.ui.Switch` 为表单开关占用，控制流 Switch/Match 从 `tiny_gui.ui.control_flow` 导出（ui 顶层不 re-export）。新增 `tests/ui/control_flow/test_switch.py`，`Match(cases` grep 清零，全量测试绿。
 
 - **目标**：形态对齐 Solid：
   ```python
@@ -103,7 +106,8 @@
   - 新增 `tests/ui/control_flow/test_switch.py`：响应式切换/fallback/untrack 语义/
     嵌套 Switch。
 
-### [ ] M0-4 `Show` 补 `fallback` / `keyed`
+### [x] M0-4 `Show` 补 `fallback` / `keyed`
+> 完成：Show 新增 `fallback`（假值时占位 builder，互斥切换、销毁清理）与 `keyed`（builder 接收 when 当前值；值变化即重建；按 `inspect.signature` 探测 arity，无参 builder 仍无参调用，对齐 Solid `child.length > 0`）；`builder`/`fallback`/`keyed` 补齐 property setter。新增 `tests/ui/control_flow/test_show_fallback_keyed.py`，全量测试绿。
 
 - **目标**：对齐 Solid Show 标配：
   ```python
@@ -121,7 +125,8 @@
     keyed 传值、非 keyed 回归。
   - 质量门禁全绿。
 
-### [ ] M0-5 M0 全库引用清理与回归
+### [x] M0-5 M0 全库引用清理与回归
+> 完成：`create_computed|ComputedNode`、`ForEach`、`Match(cases`、`demo_foreach` 全库 grep 清零；`uv run ruff check` / `uv run mypy src`（0 错误）/ `uv run pytest`（4709 passed, 2 skipped）全绿；83/83 个 demo 在 headless 后端冒烟通过（超时=进入事件循环视为成功）。
 
 - **目标**：确认 M0-1~M0-4 的改名/重构无遗漏引用；文档与 AGENTS.md 中所有旧名清零。
 - **验收标准**：

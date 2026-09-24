@@ -55,7 +55,7 @@ class Disabled(Component):
     ):
         """
         Args:
-            disabled: 是否禁用（布尔值或 Signal/Computed getter）
+            disabled: 是否禁用（布尔值或 Signal/Memo getter）
             child: 单个子组件
             children: 多个子组件列表
             mask_color: 遮罩颜色（None 时使用主题 fill_quaternary，主题切换自动跟随）

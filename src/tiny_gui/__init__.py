@@ -11,7 +11,7 @@
 │   ├── display/   - 展示组件 (Button, Text, Table等)
 │   ├── feedback/  - 反馈组件 (Dialog, Message, Tooltip等)
 │   ├── navigation/- 导航组件 (Menu, Tabs, Breadcrumb等)
-│   └── control_flow/ - 控制流 (Show, Match, ForEach)
+│   └── control_flow/ - 控制流 (Show, Switch, Match, For)
 ├── theme/         - 主题系统
 └── platform/      - 平台抽象层
 
@@ -31,8 +31,8 @@ from .core import (
     Color,
     Router,
     TaskPriority,
-    create_computed,
     create_effect,
+    create_memo,
     create_signal,
     on,
     run_in_background,
@@ -47,7 +47,7 @@ from .ui import (
     Container,
     Dialog,
     Expanded,
-    ForEach,
+    For,
     Input,
     ListView,
     Message,
@@ -64,7 +64,7 @@ from .ui import (
 __all__ = [
     # 响应式系统
     "create_signal",
-    "create_computed",
+    "create_memo",
     "create_effect",
     "on",
     # 后台任务
@@ -107,7 +107,7 @@ __all__ = [
     "Message",
     # 控制流组件
     "Show",
-    "ForEach",
+    "For",
     # 路由视图
     "RouterView",
 ]

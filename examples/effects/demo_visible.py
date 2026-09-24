@@ -13,7 +13,7 @@ Visible 组件类似 Vue 的 v-show，通过 visible 属性控制子组件的显
   6. Show vs Visible 选择指南
 """
 
-from tiny_gui.core import create_computed, create_signal
+from tiny_gui.core import create_memo, create_signal
 from tiny_gui.ui import Button, Column, ListView, Row, SizedBox, Text, Window
 from tiny_gui.ui.control_flow import Show
 from tiny_gui.ui.effects import Visible
@@ -30,25 +30,25 @@ def create_demo_window():
 
     # 运行时切换演示：静态值与响应式值之间切换
     runtime_flag, set_runtime_flag = create_signal(True)
-    runtime_text = create_computed(lambda: "运行时响应式内容" if runtime_flag() else "已隐藏")
+    runtime_text = create_memo(lambda: "运行时响应式内容" if runtime_flag() else "已隐藏")
     use_reactive, set_use_reactive = create_signal(False)
-    runtime_when_display = create_computed(
+    runtime_when_display = create_memo(
         lambda: "when = runtime_flag (响应式)" if use_reactive() else "when = True (静态)"
     )
 
-    btn_visible_flag = create_computed(lambda: "隐藏内容" if visible_flag() else "显示内容")
-    status_text = create_computed(lambda: f"状态: {'可见' if visible_flag() else '隐藏'}")
-    status_type = create_computed(lambda: "success" if visible_flag() else "info")
+    btn_visible_flag = create_memo(lambda: "隐藏内容" if visible_flag() else "显示内容")
+    status_text = create_memo(lambda: f"状态: {'可见' if visible_flag() else '隐藏'}")
+    status_type = create_memo(lambda: "success" if visible_flag() else "info")
 
-    btn_show_flag = create_computed(lambda: "隐藏 Visible" if show_flag() else "显示 Visible")
-    btn_counter = create_computed(lambda: "隐藏 Show" if counter() > 0 else "显示 Show")
-    counter_gt0 = create_computed(lambda: counter() > 0)
+    btn_show_flag = create_memo(lambda: "隐藏 Visible" if show_flag() else "显示 Visible")
+    btn_counter = create_memo(lambda: "隐藏 Show" if counter() > 0 else "显示 Show")
+    counter_gt0 = create_memo(lambda: counter() > 0)
 
-    visible_counter_text = create_computed(lambda: f"Visible 计数器: {visible_counter()} (隐藏后恢复仍保留)")
-    show_counter_text = create_computed(lambda: f"Show 计数器: {show_counter()} (隐藏后重建会重置)")
+    visible_counter_text = create_memo(lambda: f"Visible 计数器: {visible_counter()} (隐藏后恢复仍保留)")
+    show_counter_text = create_memo(lambda: f"Show 计数器: {show_counter()} (隐藏后重建会重置)")
 
-    btn_panel = create_computed(lambda: "隐藏面板" if panel_visible() else "显示面板")
-    btn_toggle_reactive = create_computed(lambda: "切换为静态值" if use_reactive() else "切换为响应式值")
+    btn_panel = create_memo(lambda: "隐藏面板" if panel_visible() else "显示面板")
+    btn_toggle_reactive = create_memo(lambda: "切换为静态值" if use_reactive() else "切换为响应式值")
 
     # 运行时切换演示用的 Visible 组件，需在按钮回调中引用
     runtime_visible = Visible(

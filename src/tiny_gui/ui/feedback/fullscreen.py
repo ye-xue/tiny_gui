@@ -54,7 +54,7 @@ class Fullscreen(_OverlayComponentBase):
         """
         Args:
             child: 子组件
-            active: 是否激活全屏（支持 Signal/Computed getter）
+            active: 是否激活全屏（支持 Signal/Memo getter）
             close_on_esc: 是否支持 ESC 键退出全屏
             background_color: 全屏背景色，None 时使用主题 bg_layout
             on_enter: 进入全屏时的回调

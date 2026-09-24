@@ -4,7 +4,7 @@
 
 - [快速开始](#快速开始)
 - [create_signal - SolidJS 风格的响应式原语](#create_signal---solidjs-风格的响应式原语)
-- [create_computed - 自动计算派生状态](#create_computed---自动计算派生状态)
+- [create_memo - 自动计算派生状态](#create_memo---自动计算派生状态)
 - [create_effect - 副作用管理](#create_effect---副作用管理)
 - [on - 指定依赖的监听包装器](#on---指定依赖的监听包装器)
 - [最佳实践](#最佳实践)
@@ -19,17 +19,17 @@
 新的响应式系统已经集成到框架中，直接使用即可：
 
 ```python
-from tiny_gui.core import create_signal, create_computed, create_effect
+from tiny_gui.core import create_signal, create_memo, create_effect
 ```
 
 ### 基础示例
 
 ```python
-from tiny_gui.core import create_signal, create_computed
+from tiny_gui.core import create_signal, create_memo
 
 # 创建响应式状态
 count, set_count = create_signal(0)
-double_count = create_computed(lambda: count() * 2)
+double_count = create_memo(lambda: count() * 2)
 
 # 修改值，自动通知
 set_count(10)
@@ -83,19 +83,19 @@ class CounterComponent(Component):
 
 ---
 
-## create_computed - 自动计算派生状态
+## create_memo - 自动计算派生状态
 
 ### 基本用法
 
 ```python
-from tiny_gui.core import create_signal, create_computed
+from tiny_gui.core import create_signal, create_memo
 
 # 基础信号
 first_name, set_first_name = create_signal("John")
 last_name, set_last_name = create_signal("Doe")
 
 # 计算属性 - 自动追踪依赖
-full_name = create_computed(lambda: f"{first_name()} {last_name()}")
+full_name = create_memo(lambda: f"{first_name()} {last_name()}")
 
 print(full_name())  # "John Doe"
 
@@ -108,8 +108,8 @@ print(full_name())  # "Jane Doe"（自动更新）
 
 ```python
 count, set_count = create_signal(1)
-double = create_computed(lambda: count() * 2)
-quadruple = create_computed(lambda: double() * 2)
+double = create_memo(lambda: count() * 2)
+quadruple = create_memo(lambda: double() * 2)
 
 print(quadruple())  # 4
 
@@ -120,10 +120,10 @@ print(quadruple())  # 12（自动更新）
 
 ### 性能优化
 
-create_computed 具有**懒加载**和**缓存**特性：
+create_memo 具有**懒加载**和**缓存**特性：
 
 ```python
-expensive_computation = create_computed(lambda: heavy_calculation())
+expensive_computation = create_memo(lambda: heavy_calculation())
 
 # 只在首次访问或依赖变化时计算
 print(expensive_computation())  # 执行计算
@@ -173,7 +173,7 @@ create_effect(lambda: fetch_results(search_query()) if search_query() else None)
 
 ## on - 指定依赖的监听包装器
 
-`on(deps, fn, defer=)` 返回一个包装函数，传给 `create_effect` / `create_computed` 使用，
+`on(deps, fn, defer=)` 返回一个包装函数，传给 `create_effect` / `create_memo` 使用，
 提供 **收窄依赖 + 新旧值 + 惰性触发** 的监听语义（对齐 SolidJS 的 `on`）。
 
 ### 与 Vue 的对照
@@ -274,14 +274,14 @@ class CounterComponent(Component):
 - 只在局部使用的临时变量
 - 不需要响应式的配置项
 
-### 2. 何时使用 create_computed？
+### 2. 何时使用 create_memo？
 
-✅ **应该使用 create_computed：**
+✅ **应该使用 create_memo：**
 - 基于其他信号计算的派生状态
 - 计算成本较高的值（有缓存）
 - 需要自动同步的关联数据
 
-❌ **不应该使用 create_computed：**
+❌ **不应该使用 create_memo：**
 - 简单的属性访问（直接用 signal）
 - 有副作用的操作（用 create_effect）
 
@@ -293,8 +293,8 @@ class CounterComponent(Component):
 - 需要触发非UI的副作用
 
 ❌ **不应该使用 create_effect：**
-- 只是更新UI（用 computed + 订阅）
-- 纯计算逻辑（用 computed）
+- 只是更新UI（用 memo + 订阅）
+- 纯计算逻辑（用 memo）
 
 ### 4. 命名规范
 
@@ -304,20 +304,20 @@ user_name, set_user_name = create_signal("")
 is_loading, set_loading = create_signal(False)
 user_list, set_user_list = create_signal([])
 
-full_name = create_computed(lambda: f"{first_name()} {last_name()}")
-is_valid = create_computed(lambda: len(user_name()) > 0)
+full_name = create_memo(lambda: f"{first_name()} {last_name()}")
+is_valid = create_memo(lambda: len(user_name()) > 0)
 
 # ❌ 不好的命名
 data, set_data = create_signal("")  # 不明确
 flag, set_flag = create_signal(False)  # 不明确
-result = create_computed(...)  # 不明确
+result = create_memo(...)  # 不明确
 ```
 
 ### 5. 避免常见陷阱
 
 ```python
-# ❌ 陷阱1: 在 computed 中产生副作用
-bad_computed = create_computed(lambda: api_call())  # 不要这样做！
+# ❌ 陷阱1: 在 memo 中产生副作用
+bad_memo = create_memo(lambda: api_call())  # 不要这样做！
 
 # ✅ 正确: 用 effect 处理副作用
 good_signal, set_good_signal = create_signal("")
@@ -375,7 +375,7 @@ cleanup()
    from tiny_gui.core import Signal
    
    # 新
-   from tiny_gui.core import create_signal, create_computed, create_effect
+   from tiny_gui.core import create_signal, create_memo, create_effect
    ```
 
 2. **改用函数式 API**
@@ -402,7 +402,7 @@ cleanup()
    cleanup()
    ```
 
-4. **引入 create_computed**
+4. **引入 create_memo**
    ```python
    # 旧
    count = Signal[int](0)
@@ -415,7 +415,7 @@ cleanup()
    
    # 新
    count, set_count = create_signal(0)
-   double = create_computed(lambda: count() * 2)  # 自动同步
+   double = create_memo(lambda: count() * 2)  # 自动同步
    ```
 
 ### 向后兼容
@@ -430,7 +430,7 @@ cleanup()
 
 ```python
 from tiny_gui.core import create_signal
-from tiny_gui.ui import ForEach, Text
+from tiny_gui.ui import For, Text
 
 todos, set_todos = create_signal([{"id": 1, "text": "学习", "done": False}])
 
@@ -440,12 +440,12 @@ set_todos([t for t in todos() if t is not todo])                   # 移除
 set_todos([t if t is not todo else {**todo, "done": True} for t in todos()])  # 单项更新
 set_todos([])                                                      # 清空
 
-# ✅ 读取在 Computed/Effect 中自动追踪依赖
-active_count = create_computed(lambda: sum(1 for t in todos() if t["done"]))
+# ✅ 读取在 Memo/Effect 中自动追踪依赖
+active_count = create_memo(lambda: sum(1 for t in todos() if t["done"]))
 print(len(todos()), todos()[0])
 
-# ✅ 直接绑定 ForEach
-ForEach(each=todos, builder=lambda item: Text(text=item["text"]))
+# ✅ 直接绑定 For
+For(each=todos, builder=lambda item: Text(text=item["text"]))
 ```
 
 ---
@@ -455,7 +455,7 @@ ForEach(each=todos, builder=lambda item: Text(text=item["text"]))
 ### 待办事项应用
 
 ```python
-from tiny_gui.core import create_signal, create_computed, create_effect
+from tiny_gui.core import create_signal, create_memo, create_effect
 from tiny_gui.ui import Window, Column, Row, Button, Text
 
 class TodoItem:
@@ -468,11 +468,11 @@ todos, set_todos = create_signal([])
 filter_type, set_filter_type = create_signal("all")  # all, active, completed
 
 # 计算属性
-active_count = create_computed(
+active_count = create_memo(
     lambda: sum(1 for t in todos() if not t.completed())
 )
 
-filtered_todos = create_computed(lambda: _get_filtered())
+filtered_todos = create_memo(lambda: _get_filtered())
 
 def _get_filtered():
     if filter_type() == "active":
@@ -510,14 +510,14 @@ print(f"Filtered: {len(filtered_todos())}")
 A: `create_signal` 是 SolidJS 风格的函数式 API，主要改进：
 - 返回 (getter, setter) 元组，更符合函数式编程风格
 - 通过函数调用访问值，自动追踪依赖
-- 与 create_computed/create_effect 集成更好
+- 与 create_memo/create_effect 集成更好
 - 更清晰的依赖关系
 
-### Q: create_computed 什么时候重新计算？
+### Q: create_memo 什么时候重新计算？
 
-A: create_computed 采用**懒加载**策略：
+A: create_memo 采用**懒加载**策略：
 1. 首次访问时计算
-2. 依赖的信号/computed 变化时标记为脏
+2. 依赖的信号/memo 变化时标记为脏
 3. 下次访问时如果为脏则重新计算
 
 这样可以避免不必要的计算。
@@ -531,21 +531,21 @@ A: 可以使用以下方法：
 count, set_count = create_signal(0)
 create_effect(lambda: print(f"[DEBUG] count = {count()}"))
 
-# 2. 检查 computed 是否被标记为脏
-computed_node = create_computed(lambda: count() * 2)
-# 注意：computed 节点内部状态不直接暴露
+# 2. 检查 memo 是否被标记为脏
+memo_node = create_memo(lambda: count() * 2)
+# 注意：memo 节点内部状态不直接暴露
 ```
 
 ### Q: 性能如何？
 
 A: 新的响应式系统经过优化：
-- create_computed 有缓存，避免重复计算
+- create_memo 有缓存，避免重复计算
 - 依赖追踪精确，只更新必要的部分
 - 细粒度更新，减少不必要的重绘
 
 对于大多数应用，性能完全足够。如果遇到性能问题，可以考虑：
 1. 合理拆分状态
-2. 避免在 computed 中执行昂贵操作
+2. 避免在 memo 中执行昂贵操作
 3. 使用 create_effect 时注意清理
 
 ---
@@ -555,7 +555,7 @@ A: 新的响应式系统经过优化：
 新的响应式系统提供了：
 
 ✅ **SolidJS 风格** - 函数式 API  
-✅ **自动计算** - create_computed 派生状态  
+✅ **自动计算** - create_memo 派生状态  
 ✅ **副作用管理** - create_effect 自动追踪  
 ✅ **性能优化** - 懒加载 + 依赖追踪  
 ✅ **清晰语义** - getter/setter 分离  

@@ -1,7 +1,7 @@
 """
-ForEach 列表渲染组件完整功能演示
+For 列表渲染组件完整功能演示
 
-ForEach 组件类似 Vue 的 v-for，根据响应式列表动态渲染子组件。
+For 组件类似 Vue 的 v-for，根据响应式列表动态渲染子组件。
 支持 key 函数用于优化，列表变化时自动更新 UI。
 
 推荐配合 create_signal 使用（命令式 API）：
@@ -9,22 +9,22 @@ ForEach 组件类似 Vue 的 v-for，根据响应式列表动态渲染子组件�
 - set_fruits([x for x in fruits() if x != item])    移除
 - set_fruits([...])                整体更新（如单条修改后替换）
 
-builder 函数可直接读取 item 字段渲染（无需手动 create_computed）：
+builder 函数可直接读取 item 字段渲染（无需手动 create_memo）：
 修改 item 时返回新对象（如 {**t, "done": True}）即触发该项重渲染，
 引用未变的项复用子组件保留状态。
 
-空列表占位：使用 Show 组件控制，条件用 create_computed 派生
-（如 empty = create_computed(lambda: len(fruits()) == 0); Show(when=empty, ...)）。
+空列表占位：使用 Show 组件控制，条件用 create_memo 派生
+（如 empty = create_memo(lambda: len(fruits()) == 0); Show(when=empty, ...)）。
 
 演示内容：
   1. 基础列表渲染 - 响应式列表 + Show 空状态占位
   2. Todo 列表 - create_signal 命令式增删改 + index 序号
-  3. 配合 create_computed 过滤
+  3. 配合 create_memo 过滤
 """
 
-from tiny_gui.core import create_computed, create_signal
+from tiny_gui.core import create_memo, create_signal
 from tiny_gui.ui import Button, Column, ListView, Row, SizedBox, Text, Window
-from tiny_gui.ui.control_flow import ForEach, Show
+from tiny_gui.ui.control_flow import For, Show
 
 
 def create_demo_window():
@@ -54,15 +54,15 @@ def create_demo_window():
         "completed": lambda item: item["done"],
     }
 
-    filtered_items = create_computed(
+    filtered_items = create_memo(
         lambda: [item for item in items() if filters[filter_type()](item)]
     )
 
-    fruits_count = create_computed(lambda: f"共 {len(fruits())} 个水果")
-    fruits_empty = create_computed(lambda: len(fruits()) == 0)
-    todos_count = create_computed(lambda: f"共 {len(todos())} 个任务，已完成 {sum(1 for t in todos() if t['done'])} 个")
-    todos_empty = create_computed(lambda: len(todos()) == 0)
-    filtered_count = create_computed(
+    fruits_count = create_memo(lambda: f"共 {len(fruits())} 个水果")
+    fruits_empty = create_memo(lambda: len(fruits()) == 0)
+    todos_count = create_memo(lambda: f"共 {len(todos())} 个任务，已完成 {sum(1 for t in todos() if t['done'])} 个")
+    todos_empty = create_memo(lambda: len(todos()) == 0)
+    filtered_count = create_memo(
         lambda: f"显示 {len(filtered_items())} / {len(items())} 项 (过滤: {filter_type()})"
     )
 
@@ -99,7 +99,7 @@ def create_demo_window():
 
     content = Column(
         children=[
-            Text(text="ForEach 列表渲染组件完整演示", font_size=24, bold=True),
+            Text(text="For 列表渲染组件完整演示", font_size=24, bold=True),
             SizedBox(height=5),
             Text(text="类似 Vue 的 v-for，根据列表动态渲染子组件", type="info", font_size=14),
             SizedBox(height=30),
@@ -115,7 +115,7 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=10),
-            ForEach(
+            For(
                 each=fruits,
                 builder=lambda item, index: Text(text=f"{index + 1}. {item}", font_size=16),
             ),
@@ -142,7 +142,7 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=10),
-            ForEach(
+            For(
                 each=todos,
                 key=lambda item: item["id"],
                 builder=lambda item, index: Row(
@@ -172,9 +172,9 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text=todos_count, font_size=14, type="info"),
             SizedBox(height=30),
-            Text(text="3  配合 create_computed 过滤", font_size=18, bold=True),
+            Text(text="3  配合 create_memo 过滤", font_size=18, bold=True),
             SizedBox(height=10),
-            Text(text="使用 Computed 派生过滤列表，ForEach 自动响应变化", type="info", font_size=12),
+            Text(text="使用 Memo 派生过滤列表，For 自动响应变化", type="info", font_size=12),
             SizedBox(height=15),
             Row(
                 children=[
@@ -188,7 +188,7 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=10),
-            ForEach(
+            For(
                 each=filtered_items,
                 key=lambda item: item["id"],
                 builder=lambda item: Text(
@@ -203,7 +203,7 @@ def create_demo_window():
     )
 
     window = Window(
-        title="ForEach 列表渲染组件演示",
+        title="For 列表渲染组件演示",
         width=800,
         height=900,
         children=[
@@ -215,16 +215,16 @@ def create_demo_window():
 
 if __name__ == "__main__":
     print("=" * 70)
-    print("ForEach 列表渲染组件完整演示")
+    print("For 列表渲染组件完整演示")
     print("=" * 70)
     print()
     print("演示内容：")
     print("  1. 基础列表渲染 - create_signal + Show 空状态占位")
     print("  2. Todo 列表 - 命令式增删改（append/remove/整体替换）+ index 序号")
-    print("  3. 配合 create_computed 过滤")
+    print("  3. 配合 create_memo 过滤")
     print()
-    print("提示：ForEach (v-for) 列表变化时自动更新 UI")
-    print("      key 函数帮助 ForEach 识别列表项，优化更新")
+    print("提示：For (v-for) 列表变化时自动更新 UI")
+    print("      key 函数帮助 For 识别列表项，优化更新")
     print("=" * 70)
     print()
 

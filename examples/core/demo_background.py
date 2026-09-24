@@ -19,7 +19,7 @@ import math
 import random
 import time
 
-from tiny_gui import BackgroundTask, create_computed, create_signal, run_in_background
+from tiny_gui import BackgroundTask, create_memo, create_signal, run_in_background
 from tiny_gui.core import Color
 from tiny_gui.ui import (
     Button,
@@ -57,7 +57,7 @@ def create_demo_window():
             on_error=lambda e: (set_status1("失败"), set_result1(str(e))),
         )
 
-    loading1 = create_computed(lambda: status1() == "加载中...")
+    loading1 = create_memo(lambda: status1() == "加载中...")
 
     # ==================== 示例 2：取消任务 ====================
     status2, set_status2 = create_signal("就绪")
@@ -103,7 +103,7 @@ def create_demo_window():
             _task_holder[0].cancel()
             set_status2("正在取消...")
 
-    loading2 = create_computed(lambda: status2() == "处理中...")
+    loading2 = create_memo(lambda: status2() == "处理中...")
 
     # ==================== 示例 3：错误处理 ====================
     status3, set_status3 = create_signal("就绪")
@@ -143,7 +143,7 @@ def create_demo_window():
             on_error=lambda e: (set_status3("失败"), set_error3(f"错误: {e}")),
         )
 
-    loading3 = create_computed(lambda: status3() == "执行中...")
+    loading3 = create_memo(lambda: status3() == "执行中...")
 
     # ==================== 示例 4：任务状态查询 ====================
     status4, set_status4 = create_signal("等待操作...")
@@ -179,7 +179,7 @@ def create_demo_window():
         else:
             set_status4(f"状态: {cn_state} | 是否完成: {task.is_done}")
 
-    loading4 = create_computed(lambda: is_running4())
+    loading4 = create_memo(lambda: is_running4())
 
     # ==================== 示例 5：CPU 密集型任务与 UI 响应性 ====================
     status5, set_status5 = create_signal("就绪")
@@ -235,7 +235,7 @@ def create_demo_window():
 
         update_cpu_progress()
 
-    loading5 = create_computed(lambda: status5() == "计算中...")
+    loading5 = create_memo(lambda: status5() == "计算中...")
 
     # ==================== 构建 UI ====================
     content = Column(
@@ -294,7 +294,7 @@ def create_demo_window():
                     Row(
                         children=[
                             Text(text="进度：", font_size=13),
-                            Text(text=create_computed(lambda: f"{progress2():.0f}%"), font_size=13, bold=True),
+                            Text(text=create_memo(lambda: f"{progress2():.0f}%"), font_size=13, bold=True),
                         ],
                         spacing=4,
                         cross_axis_align="center",
@@ -435,7 +435,7 @@ def create_demo_window():
                                 children=[
                                     Text(text="进度：", font_size=13),
                                     Text(
-                                        text=create_computed(lambda: f"{cpu_progress():.0f}%"), font_size=13, bold=True
+                                        text=create_memo(lambda: f"{cpu_progress():.0f}%"), font_size=13, bold=True
                                     ),
                                 ],
                                 spacing=4,

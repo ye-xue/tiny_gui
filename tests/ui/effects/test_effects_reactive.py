@@ -1,14 +1,14 @@
 """效果组件参数的响应式绑定测试
 
 验证效果器参数（Transform 变换、Shadow/Border/Background 装饰参数、
-Opacity/Disabled 等）支持 Signal / Computed getter 参数化响应：
+Opacity/Disabled 等）支持 Signal / Memo getter 参数化响应：
 - 构造时传 signal：set 后属性自动更新
 - 运行时赋值 signal：同样建立绑定
 - 重新赋值静态值：解除旧绑定
 - 渲染读取最新值
 """
 
-from tiny_gui.core import Color, create_computed, create_signal
+from tiny_gui.core import Color, create_memo, create_signal
 from tiny_gui.ui.core import BoxConstraints, Component
 from tiny_gui.ui.effects import Background, Border, Disabled, Opacity, Shadow, Transform
 
@@ -82,9 +82,9 @@ class TestTransformReactive:
         set_dy(8.0)
         assert tr.dy == 8.0
 
-    def test_computed_getter_binds(self):
+    def test_memo_getter_binds(self):
         base, set_base = create_signal(10.0)
-        offset = create_computed(lambda: base() * 2)
+        offset = create_memo(lambda: base() * 2)
         tr = Transform(dx=offset, child=_MockChild())
         assert tr.dx == 20.0
         set_base(15.0)

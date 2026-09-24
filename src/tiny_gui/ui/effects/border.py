@@ -43,9 +43,9 @@ class Border(_SingleChildEffectBase):
         """
         Args:
             child: 子组件
-            color: 描边颜色（支持 Signal/Computed getter）
-            border_width: 描边宽度（默认 1.0；支持 Signal/Computed getter）
-            radius: 圆角半径（默认 0；支持 Signal/Computed getter）
+            color: 描边颜色（支持 Signal/Memo getter）
+            border_width: 描边宽度（默认 1.0；支持 Signal/Memo getter）
+            radius: 圆角半径（默认 0；支持 Signal/Memo getter）
         """
         # property setter 依赖的前置字段
         self._border_color = None

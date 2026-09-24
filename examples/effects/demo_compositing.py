@@ -10,7 +10,7 @@ Opacity / Transform / ClipRect 静态效果包装器演示
   3. ClipRect 裁剪 - 将超出边界的内容裁剪到容器内
 """
 
-from tiny_gui.core import Color, Font, Rect, create_computed, create_signal
+from tiny_gui.core import Color, Font, Rect, create_memo, create_signal
 from tiny_gui.ui import Button, Column, ListView, Row, SizedBox, Text, Window
 from tiny_gui.ui.effects import ClipRect, Opacity, Transform
 
@@ -51,7 +51,7 @@ class _ColorBox(Column):
 def create_demo_window():
     # ── Opacity 动态调整状态 ──
     opacity_level, set_opacity_level = create_signal(0.5)
-    opacity_label = create_computed(lambda: f"当前透明度: {opacity_level():.2f}")
+    opacity_label = create_memo(lambda: f"当前透明度: {opacity_level():.2f}")
     opacity_box = Opacity(opacity=0.5, child=_ColorBox("#409eff", "Opacity"))
 
     def adjust_opacity(delta):
@@ -61,7 +61,7 @@ def create_demo_window():
 
     # ── Transform 旋转状态 ──
     rotation, set_rotation = create_signal(0)
-    rotation_label = create_computed(lambda: f"旋转角度: {rotation():.0f}°")
+    rotation_label = create_memo(lambda: f"旋转角度: {rotation():.0f}°")
     transform_box = Transform(rotation=0, child=_ColorBox("#67c23a", "Transform"))
 
     def spin(delta):

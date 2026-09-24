@@ -186,7 +186,7 @@ class Key:
     """
     组件标识键（用户侧标识元数据）
 
-    与 Flutter Key 的语义不同：当前框架的列表复用/重建由 ForEach 自身的
+    与 Flutter Key 的语义不同：当前框架的列表复用/重建由 For 自身的
     `key=` 函数驱动，`Component.key` 不参与组件 diff。本类用于为组件提供
     稳定的用户侧标识（如测试定位、业务侧查找），通过 ``Component.key`` 读写。
 
@@ -228,7 +228,7 @@ class ReactiveBinding:
 
     Attributes:
         cleanup: 解绑时调用的清理函数（由 ``bind()`` 返回）。
-        getter: 响应式值的 getter 函数（Signal/Computed getter）。
+        getter: 响应式值的 getter 函数（Signal/Memo getter）。
             unmount 时保留到 ``_detached_bindings``，再次 mount 时据此重建订阅
             （绑定可重建语义）。
     """

@@ -1,8 +1,9 @@
 """
-Match 多分支条件渲染组件完整功能演示
+Switch / Match 多分支条件渲染组件完整功能演示
 
-Match 组件类似 Vue 的 v-if/v-elif/v-else，根据多个条件选择一个分支显示。
-支持响应式 Signal/Computed getter 作为条件，也支持普通布尔值。
+Switch 组件配合 Match 描述符，类似 Vue 的 v-if/v-elif/v-else，
+根据多个条件选择一个分支显示。支持响应式 Signal/Memo getter 作为条件，
+也支持普通布尔值；全部未命中时可使用 fallback 兜底。
 
 演示内容：
   1. 模拟加载状态 - loading/success/error
@@ -14,9 +15,9 @@ Match 组件类似 Vue 的 v-if/v-elif/v-else，根据多个条件选择一个�
 import random
 import time
 
-from tiny_gui.core import create_computed, create_signal, run_in_background
+from tiny_gui.core import create_memo, create_signal, run_in_background
 from tiny_gui.ui import Button, Column, ListView, Row, SizedBox, Text, Window
-from tiny_gui.ui.control_flow import Match
+from tiny_gui.ui.control_flow import Match, Switch
 
 
 def create_demo_window():
@@ -24,24 +25,24 @@ def create_demo_window():
     theme, set_theme = create_signal("light")
     score, set_score = create_signal(0)
 
-    is_loading = create_computed(lambda: status() == "loading")
-    is_success = create_computed(lambda: status() == "success")
-    is_error = create_computed(lambda: status() == "error")
+    is_loading = create_memo(lambda: status() == "loading")
+    is_success = create_memo(lambda: status() == "success")
+    is_error = create_memo(lambda: status() == "error")
 
-    is_light = create_computed(lambda: theme() == "light")
-    is_dark = create_computed(lambda: theme() == "dark")
-    is_auto = create_computed(lambda: theme() == "auto")
+    is_light = create_memo(lambda: theme() == "light")
+    is_dark = create_memo(lambda: theme() == "dark")
+    is_auto = create_memo(lambda: theme() == "auto")
 
-    is_low = create_computed(lambda: score() < 60)
-    is_pass = create_computed(lambda: 60 <= score() < 80)
-    is_good = create_computed(lambda: 80 <= score() < 90)
-    is_excellent = create_computed(lambda: score() >= 90)
+    is_low = create_memo(lambda: score() < 60)
+    is_pass = create_memo(lambda: 60 <= score() < 80)
+    is_good = create_memo(lambda: 80 <= score() < 90)
+    is_excellent = create_memo(lambda: score() >= 90)
 
-    status_text = create_computed(lambda: f"当前状态: {status()}")
-    theme_text = create_computed(lambda: f"当前主题: {theme()}")
-    score_text = create_computed(lambda: f"分数: {score()}")
-    is_perfect = create_computed(lambda: score() == 100)
-    is_zero = create_computed(lambda: score() == 0)
+    status_text = create_memo(lambda: f"当前状态: {status()}")
+    theme_text = create_memo(lambda: f"当前主题: {theme()}")
+    score_text = create_memo(lambda: f"分数: {score()}")
+    is_perfect = create_memo(lambda: score() == 100)
+    is_zero = create_memo(lambda: score() == 0)
 
     def simulate_loading():
         set_status("loading")
@@ -57,7 +58,7 @@ def create_demo_window():
 
     content = Column(
         children=[
-            Text(text="Match 多分支条件渲染组件完整演示", font_size=24, bold=True),
+            Text(text="Switch / Match 多分支条件渲染组件完整演示", font_size=24, bold=True),
             SizedBox(height=5),
             Text(text="类似 Vue 的 v-if/v-elif/v-else，多条件分支选择", type="info", font_size=14),
             SizedBox(height=30),
@@ -75,12 +76,13 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=10),
-            Match(
+            Switch(
                 cases=[
-                    (is_loading, lambda: Text(text="加载中，请稍候...", type="info", font_size=18)),
-                    (is_success, lambda: Text(text="加载成功！", type="success", font_size=18)),
-                    (is_error, lambda: Text(text="加载失败，请重试", type="error", font_size=18)),
-                ]
+                    Match(when=is_loading, builder=lambda: Text(text="加载中，请稍候...", type="info", font_size=18)),
+                    Match(when=is_success, builder=lambda: Text(text="加载成功！", type="success", font_size=18)),
+                    Match(when=is_error, builder=lambda: Text(text="加载失败，请重试", type="error", font_size=18)),
+                ],
+                fallback=lambda: Text(text="未知状态", type="info", font_size=18),
             ),
             SizedBox(height=10),
             Text(text=status_text, font_size=14, type="info"),
@@ -99,11 +101,11 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=10),
-            Match(
+            Switch(
                 cases=[
-                    (is_light, lambda: Text(text="浅色模式 - 适合明亮环境", type="info", font_size=16)),
-                    (is_dark, lambda: Text(text="深色模式 - 适合暗光环境", type="success", font_size=16)),
-                    (is_auto, lambda: Text(text="自动模式 - 跟随系统设置", type="warning", font_size=16)),
+                    Match(when=is_light, builder=lambda: Text(text="浅色模式 - 适合明亮环境", type="info", font_size=16)),
+                    Match(when=is_dark, builder=lambda: Text(text="深色模式 - 适合暗光环境", type="success", font_size=16)),
+                    Match(when=is_auto, builder=lambda: Text(text="自动模式 - 跟随系统设置", type="warning", font_size=16)),
                 ]
             ),
             SizedBox(height=10),
@@ -125,13 +127,13 @@ def create_demo_window():
                 ]
             ),
             SizedBox(height=10),
-            Match(
+            Switch(
                 cases=[
-                    (is_excellent, lambda: Text(text="优秀 (>=90)", type="success", font_size=18, bold=True)),
-                    (is_good, lambda: Text(text="良好 (80-89)", type="primary", font_size=18, bold=True)),
-                    (is_pass, lambda: Text(text="及格 (60-79)", type="warning", font_size=18, bold=True)),
-                    (is_low, lambda: Text(text="不及格 (<60)", type="error", font_size=18, bold=True)),
-                    (None, lambda: Text(text="未知等级", type="info", font_size=18)),
+                    Match(when=is_excellent, builder=lambda: Text(text="优秀 (>=90)", type="success", font_size=18, bold=True)),
+                    Match(when=is_good, builder=lambda: Text(text="良好 (80-89)", type="primary", font_size=18, bold=True)),
+                    Match(when=is_pass, builder=lambda: Text(text="及格 (60-79)", type="warning", font_size=18, bold=True)),
+                    Match(when=is_low, builder=lambda: Text(text="不及格 (<60)", type="error", font_size=18, bold=True)),
+                    Match(when=None, builder=lambda: Text(text="未知等级", type="info", font_size=18)),
                 ]
             ),
             SizedBox(height=30),
@@ -139,11 +141,11 @@ def create_demo_window():
             SizedBox(height=10),
             Text(text="使用 None 作为条件表示 else 分支，当其他条件都不满足时显示", type="info", font_size=12),
             SizedBox(height=15),
-            Match(
+            Switch(
                 cases=[
-                    (is_perfect, lambda: Text(text="满分！太厉害了！", type="success", font_size=18, bold=True)),
-                    (is_zero, lambda: Text(text="零分...需要努力！", type="error", font_size=18, bold=True)),
-                    (None, lambda: Text(text="既不是满分也不是零分", type="info", font_size=16)),
+                    Match(when=is_perfect, builder=lambda: Text(text="满分！太厉害了！", type="success", font_size=18, bold=True)),
+                    Match(when=is_zero, builder=lambda: Text(text="零分...需要努力！", type="error", font_size=18, bold=True)),
+                    Match(when=None, builder=lambda: Text(text="既不是满分也不是零分", type="info", font_size=16)),
                 ]
             ),
         ],
@@ -151,7 +153,7 @@ def create_demo_window():
     )
 
     window = Window(
-        title="Match 多分支条件渲染组件演示",
+        title="Switch / Match 多分支条件渲染组件演示",
         width=800,
         height=900,
         children=[
@@ -165,7 +167,7 @@ def create_demo_window():
 
 if __name__ == "__main__":
     print("=" * 70)
-    print("Match 多分支条件渲染组件完整演示")
+    print("Switch / Match 多分支条件渲染组件完整演示")
     print("=" * 70)
     print()
     print("演示内容：")
@@ -174,7 +176,7 @@ if __name__ == "__main__":
     print("  3. 成绩等级 - 四个分支 + else")
     print("  4. else 默认分支 - None 条件")
     print()
-    print("提示：Match (v-if/v-elif/v-else) 只显示匹配的第一个分支")
+    print("提示：Switch (v-if/v-elif/v-else) 只显示匹配的第一个分支")
     print("=" * 70)
     print()
 

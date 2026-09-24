@@ -15,7 +15,7 @@ ClipPath / Shadow / Border / Background 绘制型效果器完整演示
   5. 组合：Background + Border + Shadow 构建卡片
 """
 
-from tiny_gui.core import Color, Rect, create_computed, create_signal
+from tiny_gui.core import Color, Rect, create_memo, create_signal
 from tiny_gui.ui import Button, Column, ListView, Row, SizedBox, Text, Window
 from tiny_gui.ui.control_flow import Show
 from tiny_gui.ui.effects import Background, Border, ClipPath, Shadow
@@ -26,8 +26,8 @@ def create_demo_window():
     shadow_on, set_shadow_on = create_signal(True)
     clip_circle, set_clip_circle = create_signal(False)
 
-    btn_shadow = create_computed(lambda: "关闭阴影" if shadow_on() else "开启阴影")
-    btn_clip = create_computed(lambda: "切换为椭圆" if not clip_circle() else "切换为圆角矩形")
+    btn_shadow = create_memo(lambda: "关闭阴影" if shadow_on() else "开启阴影")
+    btn_clip = create_memo(lambda: "切换为椭圆" if not clip_circle() else "切换为圆角矩形")
 
     def toggle_shadow():
         set_shadow_on(not shadow_on())
@@ -115,7 +115,7 @@ def create_demo_window():
                 ),
             ),
             Show(
-                when=create_computed(lambda: not shadow_on()),
+                when=create_memo(lambda: not shadow_on()),
                 builder=lambda: Text(text="阴影已关闭（原内容仍显示）", font_size=16),
             ),
             SizedBox(height=30),

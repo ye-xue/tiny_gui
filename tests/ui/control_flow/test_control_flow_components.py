@@ -1,6 +1,7 @@
 from unittest.mock import MagicMock
 
-from tiny_gui.ui import BoxConstraints, Column, ForEach, MainAxisSize, Match, Show, Text, Visible
+from tiny_gui.ui import BoxConstraints, Column, For, MainAxisSize, Show, Text, Visible
+from tiny_gui.ui.control_flow import Match, Switch
 
 
 class TestShow:
@@ -98,60 +99,71 @@ class TestVisible:
         assert h >= 0
 
 
-class TestMatch:
+class TestSwitch:
     def test_default(self):
-        m = Match()
-        assert m.virtual_children == [] or m.virtual_children is not None
+        s = Switch()
+        assert s.virtual_children == [] or s.virtual_children is not None
 
     def test_first_matching_case(self):
-        m = Match(
+        s = Switch(
             cases=[
-                (False, lambda: Text(text="条件1")),
-                (True, lambda: Text(text="条件2")),
-                (True, lambda: Text(text="条件3")),
+                Match(when=False, builder=lambda: Text(text="条件1")),
+                Match(when=True, builder=lambda: Text(text="条件2")),
+                Match(when=True, builder=lambda: Text(text="条件3")),
             ]
         )
-        m.mount()
-        assert len(m.virtual_children) > 0
+        s.mount()
+        assert len(s.virtual_children) > 0
+        assert s.virtual_children[0].text == "条件2"
 
     def test_else_case(self):
-        m = Match(
+        s = Switch(
             cases=[
-                (False, lambda: Text(text="条件1")),
-                (None, lambda: Text(text="默认")),
+                Match(when=False, builder=lambda: Text(text="条件1")),
+                Match(when=None, builder=lambda: Text(text="默认")),
             ]
         )
-        m.mount()
-        assert len(m.virtual_children) > 0
+        s.mount()
+        assert len(s.virtual_children) > 0
+        assert s.virtual_children[0].text == "默认"
 
     def test_no_match(self):
-        m = Match(
+        s = Switch(
             cases=[
-                (False, lambda: Text(text="条件1")),
-                (False, lambda: Text(text="条件2")),
+                Match(when=False, builder=lambda: Text(text="条件1")),
+                Match(when=False, builder=lambda: Text(text="条件2")),
             ]
         )
-        m.mount()
-        assert len(m.virtual_children) == 0
+        s.mount()
+        assert len(s.virtual_children) == 0
+
+    def test_fallback_when_no_match(self):
+        s = Switch(
+            cases=[Match(when=False, builder=lambda: Text(text="条件1"))],
+            fallback=lambda: Text(text="兜底"),
+        )
+        s.mount()
+        assert len(s.virtual_children) == 1
+        assert s.virtual_children[0].text == "兜底"
 
 
-class TestForEach:
+class TestFor:
     def test_default(self):
-        f = ForEach()
+        f = For()
         assert f.virtual_children is not None
 
     def test_with_list(self):
-        f = ForEach(each=["A", "B", "C"], builder=lambda item: Text(text=item))
+        f = For(each=["A", "B", "C"], builder=lambda item: Text(text=item))
         f.mount()
         assert len(f.virtual_children) == 3
 
     def test_empty_list(self):
-        f = ForEach(each=[], builder=lambda item: Text(text=item))
+        f = For(each=[], builder=lambda item: Text(text=item))
         f.mount()
         assert len(f.virtual_children) == 0
 
     def test_layout(self):
-        f = ForEach(each=["A", "B"], builder=lambda item: Text(text=item))
+        f = For(each=["A", "B"], builder=lambda item: Text(text=item))
         f.mount()
         constraints = BoxConstraints(0, 500, 0, 500)
         w, h = f.layout(constraints)
@@ -187,21 +199,21 @@ class TestRenderLocalCoordinates:
         assert self._has_translate(ctx, 30.0, 40.0), "Show.paint 必须 translate(offset_x, offset_y)"
 
     def test_for_each_translates_offset(self):
-        f = ForEach(each=["A", "B"], builder=lambda item: Text(text=item))
+        f = For(each=["A", "B"], builder=lambda item: Text(text=item))
         f.mount()
         f.offset_x = 30.0
         f.offset_y = 40.0
         f.layout(BoxConstraints(0, 500, 0, 500))
         ctx = self._make_ctx()
         f.paint(ctx)
-        assert self._has_translate(ctx, 30.0, 40.0), "ForEach.paint 必须 translate(offset_x, offset_y)"
+        assert self._has_translate(ctx, 30.0, 40.0), "For.paint 必须 translate(offset_x, offset_y)"
 
-    def test_match_translates_offset(self):
-        m = Match(cases=[(True, lambda: Text(text="分支"))])
-        m.mount()
-        m.offset_x = 30.0
-        m.offset_y = 40.0
-        m.layout(BoxConstraints(0, 500, 0, 500))
+    def test_switch_translates_offset(self):
+        s = Switch(cases=[Match(when=True, builder=lambda: Text(text="分支"))])
+        s.mount()
+        s.offset_x = 30.0
+        s.offset_y = 40.0
+        s.layout(BoxConstraints(0, 500, 0, 500))
         ctx = self._make_ctx()
-        m.paint(ctx)
-        assert self._has_translate(ctx, 30.0, 40.0), "Match.paint 必须 translate(offset_x, offset_y)"
+        s.paint(ctx)
+        assert self._has_translate(ctx, 30.0, 40.0), "Switch.paint 必须 translate(offset_x, offset_y)"

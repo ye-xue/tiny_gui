@@ -1,6 +1,6 @@
 """测试组件自动响应式订阅功能"""
 
-from tiny_gui import create_computed, create_signal
+from tiny_gui import create_memo, create_signal
 from tiny_gui.ui.display.text import Text
 
 
@@ -60,11 +60,11 @@ def test_component_cleanup():
     assert text_comp.text == old_value, "清理后组件不应再响应 Signal 变化"
 
 
-def test_computed_subscription():
-    """测试组件订阅 Computed"""
+def test_memo_subscription():
+    """测试组件订阅 Memo"""
     first_name, set_first = create_signal("张")
     last_name, set_last = create_signal("三")
-    full_name = create_computed(lambda: f"{first_name()} {last_name()}")
+    full_name = create_memo(lambda: f"{first_name()} {last_name()}")
 
     text_comp = Text(text=full_name)
     assert text_comp.text == "张 三"

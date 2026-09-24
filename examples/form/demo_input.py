@@ -8,7 +8,7 @@ Input 输入框组件完整功能演示
 
 # 添加src目录到路径
 
-from tiny_gui.core import create_computed, create_signal
+from tiny_gui.core import create_memo, create_signal
 from tiny_gui.ui import Button, Column, ComponentSize, Divider, Input, ListView, Row, SizedBox, Text, Window
 
 
@@ -21,11 +21,11 @@ def create_demo_window():
     submit_text, set_submit_text = create_signal("")
     clearable_text, set_clearable_text = create_signal("ddd")
 
-    reactive_display = create_computed(lambda: f"当前值: {reactive_text()}")
-    password_display = create_computed(lambda: f"密码长度: {len(password_text())}")
-    textarea_display = create_computed(lambda: f"字符数: {len(textarea_text())}")
+    reactive_display = create_memo(lambda: f"当前值: {reactive_text()}")
+    password_display = create_memo(lambda: f"密码长度: {len(password_text())}")
+    textarea_display = create_memo(lambda: f"字符数: {len(textarea_text())}")
     submit_display, set_submit_display = create_signal("")
-    clearable_display = create_computed(lambda: f"当前值: {clearable_text()}")
+    clearable_display = create_memo(lambda: f"当前值: {clearable_text()}")
 
     content = Column(
         children=[

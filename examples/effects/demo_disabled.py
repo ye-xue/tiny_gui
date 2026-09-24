@@ -12,14 +12,14 @@ Disabled 组件将子组件包裹在禁用状态中：
   3. 包裹不同类型的组件
 """
 
-from tiny_gui.core import create_computed, create_signal
+from tiny_gui.core import create_memo, create_signal
 from tiny_gui.ui import Button, Column, Input, ListView, Row, SizedBox, Text, Window
 from tiny_gui.ui.effects import Disabled
 
 
 def create_demo_window():
     is_disabled, set_disabled = create_signal(True)
-    btn_text = create_computed(lambda: "启用组件" if is_disabled() else "禁用组件")
+    btn_text = create_memo(lambda: "启用组件" if is_disabled() else "禁用组件")
 
     content = Column(
         children=[

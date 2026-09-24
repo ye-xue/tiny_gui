@@ -59,8 +59,8 @@ from .overlay import OverlayEntry, OverlayStack
 from .perf_stats import PerfStats
 from .reactive import (
     batch,
-    create_computed,
     create_effect,
+    create_memo,
     create_signal,
     get_reactive_type,
     is_reactive,
@@ -79,17 +79,17 @@ __all__ = [
     "DEFAULT_FALLBACK_FAMILIES",  # 默认字体回退链
     # SolidJS 风格响应式系统
     "create_signal",  # 创建信号，返回 (getter, setter)
-    "create_computed",  # 创建计算属性，返回 getter
+    "create_memo",  # 创建计算属性，返回 getter
     "create_effect",  # 创建副作用，返回 cleanup 函数
     # 批量更新
     "batch",  # 批量更新上下文管理器
     "untrack",  # 读取时不建立依赖追踪
     # ✅ 响应式判断工具
     "is_reactive",  # 判断是否是响应式 getter
-    "get_reactive_type",  # 获取响应式类型 ('signal' 或 'computed')
-    "on",  # 指定依赖的监听包装器（配合 create_effect / create_computed 使用）
+    "get_reactive_type",  # 获取响应式类型 ('signal' 或 'memo')
+    "on",  # 指定依赖的监听包装器（配合 create_effect / create_memo 使用）
     # ✅ 数据绑定（桥接响应式数据与组件属性）
-    "bind",  # 将 Signal/Computed 绑定到任意对象的属性
+    "bind",  # 将 Signal/Memo 绑定到任意对象的属性
     # 路由系统
     "Router",
     "RouteConfig",

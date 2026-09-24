@@ -1,11 +1,11 @@
 """
 响应式系统完整演示 —— 一个文件看懂 tiny_gui 响应式（SolidJS 风格）
 
-Part 1  基础原语   create_signal / create_computed / create_effect
+Part 1  基础原语   create_signal / create_memo / create_effect
 Part 2  组件绑定   getter 传入组件自动订阅 / bind() 显式绑定 / unmount 自动清理
 Part 3  on() 监听  收窄依赖 + 新旧值 + defer 惰性（≈ Vue watch）
 Part 4  工具函数   batch / untrack / is_reactive / get_reactive_type
-Part 5  窗口实战   计数器：signal → computed → UI 一条链
+Part 5  窗口实战   计数器：signal → memo → UI 一条链
 
 运行：
     python examples/core/demo_reactive.py             # 控制台演示 + GUI 窗口
@@ -17,8 +17,8 @@ import sys
 from tiny_gui.core import (
     batch,
     bind,
-    create_computed,
     create_effect,
+    create_memo,
     create_signal,
     get_reactive_type,
     is_reactive,
@@ -53,15 +53,15 @@ def example_1_signal():
     print("✅ signal 演示完成\n")
 
 
-def example_2_computed():
+def example_2_memo():
     print("=" * 60)
-    print("示例 2: create_computed —— 派生状态（懒加载 + 缓存）")
+    print("示例 2: create_memo —— 派生状态（懒加载 + 缓存）")
     print("=" * 60)
 
     count, set_count = create_signal(2)
 
-    double = create_computed(lambda: count() * 2)
-    quadruple = create_computed(lambda: double() * 2)  # 链式依赖自动追踪
+    double = create_memo(lambda: count() * 2)
+    quadruple = create_memo(lambda: double() * 2)  # 链式依赖自动追踪
 
     print(f"  count={count()}, double={double()}, quadruple={quadruple()}")
 
@@ -69,7 +69,7 @@ def example_2_computed():
     print(f"  set_count(3) 后: double={double()}, quadruple={quadruple()}")
 
     print(f"  再次读取 quadruple（使用缓存，不重算）: {quadruple()}")
-    print("✅ computed 演示完成\n")
+    print("✅ memo 演示完成\n")
 
 
 def example_3_multi_and_conditional():
@@ -79,10 +79,10 @@ def example_3_multi_and_conditional():
 
     first, set_first = create_signal("John")
     last, set_last = create_signal("Doe")
-    full_name = create_computed(lambda: f"{first()} {last()}")  # 追踪两个信号
+    full_name = create_memo(lambda: f"{first()} {last()}")  # 追踪两个信号
 
     count, set_count = create_signal(5)
-    parity = create_computed(lambda: "even" if count() % 2 == 0 else "odd")
+    parity = create_memo(lambda: "even" if count() % 2 == 0 else "odd")
 
     print(f"  {full_name()}，{count()} is {parity()}")
 
@@ -141,9 +141,9 @@ def example_5_auto_bind():
 
     name, set_name = create_signal("王小明")
     level, set_level = create_signal(3)
-    level_display = create_computed(lambda: f"等级: {'⭐' * level()}")
+    level_display = create_memo(lambda: f"等级: {'⭐' * level()}")
 
-    # signal / computed 的 getter 直接赋给组件属性，框架自动创建订阅
+    # signal / memo 的 getter 直接赋给组件属性，框架自动创建订阅
     name_label = Text(text=name, font_size=20, bold=True)
     level_label = Text(text=level_display, font_size=14)
     static_label = Text(text="我是静态文本", font_size=14)  # 静态值不订阅
@@ -359,10 +359,10 @@ def example_13_is_reactive():
     print("=" * 60)
 
     count, set_count = create_signal(0)
-    double = create_computed(lambda: count() * 2)
+    double = create_memo(lambda: count() * 2)
 
     print(f"  count (Signal):       is_reactive={is_reactive(count)}, type={get_reactive_type(count)}")
-    print(f"  double (Computed):    is_reactive={is_reactive(double)}, type={get_reactive_type(double)}")
+    print(f"  double (Memo):    is_reactive={is_reactive(double)}, type={get_reactive_type(double)}")
     print(f"  'Hello' (字符串):     is_reactive={is_reactive('Hello')}")
     print(f"  lambda: 1 (普通函数): is_reactive={is_reactive(lambda: 1)}")
     print()
@@ -377,11 +377,11 @@ def example_13_is_reactive():
 
 def demo_window():
     print("=" * 60)
-    print("Part 5: 窗口实战 —— 计数器（signal → computed → UI 一条链）")
+    print("Part 5: 窗口实战 —— 计数器（signal → memo → UI 一条链）")
     print("=" * 60)
 
     count, set_count = create_signal(0)
-    double = create_computed(lambda: count() * 2)
+    double = create_memo(lambda: count() * 2)
 
     window = Window(
         title="响应式演示 - 计数器",
@@ -394,7 +394,7 @@ def demo_window():
                 children=[
                     Text(text="计数器示例", font_size=22, bold=True),
                     Text(text=count, font_size=32),  # signal 绑定：点击自动更新
-                    Text(text=double, type="info", font_size=16),  # computed 派生
+                    Text(text=double, type="info", font_size=16),  # memo 派生
                     Button(
                         text="+1",
                         type="primary",
@@ -420,9 +420,9 @@ def main(run_window: bool = True):
     print("=" * 60)
     print()
 
-    print(">>> Part 1: 基础原语（create_signal / create_computed / create_effect）\n")
+    print(">>> Part 1: 基础原语（create_signal / create_memo / create_effect）\n")
     example_1_signal()
-    example_2_computed()
+    example_2_memo()
     example_3_multi_and_conditional()
     example_4_effect()
 
@@ -449,7 +449,7 @@ def main(run_window: bool = True):
     print("  1. create_signal 返回 (getter, setter)，用 count() 读、set_count(x) 写")
     print("  2. getter 直接传给组件属性即可自动订阅，unmount 自动清理")
     print("  3. create_effect(fn) ≈ Vue watchEffect；create_effect(on(dep, fn, defer=True)) ≈ Vue watch")
-    print("  4. 派生数据用 create_computed（有缓存），不要用 effect 手动同步")
+    print("  4. 派生数据用 create_memo（有缓存），不要用 effect 手动同步")
     print("  5. 组件内用 self.create_effect(...) / self.create_effect(on(...))，随 unmount 清理")
 
     if run_window:

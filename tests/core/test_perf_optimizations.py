@@ -12,7 +12,7 @@ import pytest
 
 from tiny_gui.core.graphics import Color, _parse_color_string, clear_color_cache
 from tiny_gui.core.overlay import OverlayEntry, OverlayStack
-from tiny_gui.core.reactive import create_computed, create_effect, create_signal
+from tiny_gui.core.reactive import create_effect, create_memo, create_signal
 
 # ==================== Color 全局 hex 缓存 ====================
 
@@ -199,7 +199,7 @@ class TestOverlayVersionCache:
 
 
 class TestReactiveEffectFastPath:
-    """signal → effect 直接订阅应走快速路径（无 ComputedNode 中间层）
+    """signal → effect 直接订阅应走快速路径（无 MemoNode 中间层）
 
     快速路径优化：当所有订阅者都是 EffectNode 时，直接执行，
     跳过 _collect_effects 的递归收集 + set 分配。
@@ -228,10 +228,10 @@ class TestReactiveEffectFastPath:
         assert calls_a[-1] == 20
         assert calls_b[-1] == 20
 
-    def test_signal_with_computed_uses_slow_path(self):
-        """有 ComputedNode 中间层时走慢速路径，但结果应正确"""
+    def test_signal_with_memo_uses_slow_path(self):
+        """有 MemoNode 中间层时走慢速路径，但结果应正确"""
         base, set_base = create_signal(10)
-        doubled = create_computed(lambda: base() * 2)
+        doubled = create_memo(lambda: base() * 2)
         results = []
         create_effect(lambda: results.append(doubled()))
 

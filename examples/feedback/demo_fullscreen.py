@@ -5,7 +5,7 @@ Fullscreen 全屏组件完整功能演示
 展示基础用法、响应式绑定、回调等效果
 """
 
-from tiny_gui import create_computed, create_signal
+from tiny_gui import create_memo, create_signal
 from tiny_gui.ui import Button, Column, ListView, Row, SizedBox, Text, Window
 from tiny_gui.ui.feedback.fullscreen import Fullscreen
 
@@ -27,7 +27,7 @@ def create_demo_window():
 
     # ---- 2. 响应式绑定 ----
     active, set_active = create_signal(False)
-    active_text = create_computed(lambda: f"全屏状态: {'激活' if active() else '未激活'}")
+    active_text = create_memo(lambda: f"全屏状态: {'激活' if active() else '未激活'}")
     reactive_fs = Fullscreen(
         child=Column(
             children=[

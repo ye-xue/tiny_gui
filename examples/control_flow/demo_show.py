@@ -12,7 +12,7 @@ Show 组件类似 Vue 的 v-if，根据条件动态显示/隐藏子组件。
   5. 动态内容切换
 """
 
-from tiny_gui.core import create_computed, create_signal
+from tiny_gui.core import create_memo, create_signal
 from tiny_gui.ui import Button, Column, ListView, Row, SizedBox, Text, Window
 from tiny_gui.ui.control_flow import Show
 
@@ -25,19 +25,19 @@ def create_demo_window():
     inner_flag, set_inner_flag = create_signal(True)
     toggle_text, set_toggle_text = create_signal(True)
 
-    status_text = create_computed(lambda: f"状态: {'显示' if show_flag() else '隐藏'}")
-    status_type = create_computed(lambda: "success" if show_flag() else "info")
-    count_text = create_computed(lambda: f"计数: {count()}")
-    count_gt0_text = create_computed(lambda: f"计数大于 0，当前值: {count()}")
-    count_gte5 = create_computed(lambda: count() >= 5)
-    count_gt0 = create_computed(lambda: count() > 0)
-    count_eq0 = create_computed(lambda: count() == 0)
-    not_toggle = create_computed(lambda: not toggle_text())
+    status_text = create_memo(lambda: f"状态: {'显示' if show_flag() else '隐藏'}")
+    status_type = create_memo(lambda: "success" if show_flag() else "info")
+    count_text = create_memo(lambda: f"计数: {count()}")
+    count_gt0_text = create_memo(lambda: f"计数大于 0，当前值: {count()}")
+    count_gte5 = create_memo(lambda: count() >= 5)
+    count_gt0 = create_memo(lambda: count() > 0)
+    count_eq0 = create_memo(lambda: count() == 0)
+    not_toggle = create_memo(lambda: not toggle_text())
 
-    btn_show_flag = create_computed(lambda: "隐藏详情" if show_flag() else "显示详情")
-    btn_show_details = create_computed(lambda: "隐藏" if show_details() else "显示详细信息")
-    btn_show_nested = create_computed(lambda: "隐藏外层" if show_nested() else "显示外层")
-    btn_inner_flag = create_computed(lambda: "隐藏内层" if inner_flag() else "显示内层")
+    btn_show_flag = create_memo(lambda: "隐藏详情" if show_flag() else "显示详情")
+    btn_show_details = create_memo(lambda: "隐藏" if show_details() else "显示详细信息")
+    btn_show_nested = create_memo(lambda: "隐藏外层" if show_nested() else "显示外层")
+    btn_inner_flag = create_memo(lambda: "隐藏内层" if inner_flag() else "显示内层")
 
     content = Column(
         children=[

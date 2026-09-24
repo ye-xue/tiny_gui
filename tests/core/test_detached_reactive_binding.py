@@ -1,7 +1,7 @@
 """回归测试：组件自有 effect 的 detached 所有权模型
 
 背景（P0 缺陷）：bind()/Component.create_effect 创建的 effect 会注册为
-"当前执行中 effect" 的 child（SolidJS 嵌套语义）。ForEach/Match 等控制流
+"当前执行中 effect" 的 child（SolidJS 嵌套语义）。For/Switch 等控制流
 组件重跑时 ``_dispose_children()`` 会把上一轮在 owner 上下文中构建、但本轮
 被**复用**的子组件订阅级联销毁，产生"可见但永不更新"的僵尸组件。
 
@@ -10,18 +10,18 @@
 用户级嵌套 ``create_effect`` 仍保持级联语义（见最后一个测试）。
 """
 
-from tiny_gui import Component, create_computed, create_effect, create_signal
-from tiny_gui.ui.control_flow import ForEach, Match
+from tiny_gui import Component, create_effect, create_memo, create_signal
+from tiny_gui.ui.control_flow import For, Match, Switch
 from tiny_gui.ui.display.text import Text
 
 
-def test_foreach_reused_child_binding_survives_second_update():
+def test_for_reused_child_binding_survives_second_update():
     """第二次列表更新后，被复用子组件的响应式绑定必须仍然有效"""
     items, set_items = create_signal([{"id": 1, "text": "A"}, {"id": 2, "text": "B"}])
     counter, set_counter = create_signal(0)
-    label = create_computed(lambda: f"n={counter()}")
+    label = create_memo(lambda: f"n={counter()}")
 
-    f = ForEach(each=items, key=lambda item: item["id"], builder=lambda item: Text(text=label))
+    f = For(each=items, key=lambda item: item["id"], builder=lambda item: Text(text=label))
     f.mount()
 
     # 第一次更新：id=1 换新对象 → 旧子组件卸载、新子组件在 each 绑定
@@ -38,13 +38,13 @@ def test_foreach_reused_child_binding_survives_second_update():
     assert rebuilt.text == "n=1", "复用子组件的响应式绑定不得被级联销毁"
 
 
-def test_foreach_replaced_child_subscription_cleaned():
+def test_for_replaced_child_subscription_cleaned():
     """被替换的旧子组件订阅必须被清理（不再响应信号）"""
     items, set_items = create_signal([{"id": 1, "text": "A"}])
     counter, set_counter = create_signal(0)
-    label = create_computed(lambda: f"n={counter()}")
+    label = create_memo(lambda: f"n={counter()}")
 
-    f = ForEach(each=items, key=lambda item: item["id"], builder=lambda item: Text(text=label))
+    f = For(each=items, key=lambda item: item["id"], builder=lambda item: Text(text=label))
     f.mount()
     old = f._item_map[1]
 
@@ -55,7 +55,7 @@ def test_foreach_replaced_child_subscription_cleaned():
     assert old.text == "n=0", "被替换子组件已卸载，订阅应已清理"
 
 
-def test_foreach_reused_child_on_mount_effect_survives():
+def test_for_reused_child_on_mount_effect_survives():
     """复用子组件 on_mount 中创建的生命周期 effect 不得被级联销毁"""
     counter, set_counter = create_signal(0)
     items, set_items = create_signal([{"id": 1, "text": "A"}])
@@ -68,7 +68,7 @@ def test_foreach_reused_child_on_mount_effect_survives():
         def on_mount(self):
             self.create_effect(lambda: self.seen.append(counter()))
 
-    f = ForEach(each=items, key=lambda item: item["id"], builder=lambda item: Probe(text=item["text"]))
+    f = For(each=items, key=lambda item: item["id"], builder=lambda item: Probe(text=item["text"]))
     f.mount()
     probe = f._item_map[1]
     assert probe.seen == [0]
@@ -87,8 +87,8 @@ def test_foreach_reused_child_on_mount_effect_survives():
     assert probe.seen == [0], "已卸载子组件的 effect 应已清理"
 
 
-def test_match_memoized_builder_binding_survives_rerun():
-    """Match 分支未变（builder 返回缓存实例）时，保留子组件的订阅必须存活
+def test_switch_memoized_builder_binding_survives_rerun():
+    """Switch 分支未变（builder 返回缓存实例）时，保留子组件的订阅必须存活
 
     builder 首次调用发生在 update_branch effect 的执行上下文中
     （memo 惰性构造），修复前其实例的属性订阅会注册为该 effect 的 child，
@@ -96,7 +96,7 @@ def test_match_memoized_builder_binding_survives_rerun():
     """
     flag, set_flag = create_signal(1)
     counter, set_counter = create_signal(0)
-    label = create_computed(lambda: f"n={counter()}")
+    label = create_memo(lambda: f"n={counter()}")
 
     memo = {}
 
@@ -105,12 +105,12 @@ def test_match_memoized_builder_binding_survives_rerun():
             memo["w"] = Text(text=label)
         return memo["w"]
 
-    m = Match(cases=[(flag, build)])
-    m.mount()
-    child = m._current_children[0]
+    s = Switch(cases=[Match(when=flag, builder=build)])
+    s.mount()
+    child = s._current_children[0]
 
     set_flag(2)  # 仍为 truthy：update_branch 重跑但实例保留
-    assert m._current_children[0] is child, "分支未变时应保留同一实例"
+    assert s._current_children[0] is child, "分支未变时应保留同一实例"
 
     set_counter(1)
     assert child.text == "n=1", "分支未变时保留的子组件，其订阅不得被级联销毁"

@@ -5,7 +5,7 @@
 展示 Spinner、SimpleLoading、DotLoading 的独立使用、包裹子组件、不同尺寸等效果
 """
 
-from tiny_gui import create_computed, create_signal
+from tiny_gui import create_memo, create_signal
 from tiny_gui.core import Color
 from tiny_gui.ui import (
     Button,
@@ -185,7 +185,7 @@ def create_demo_window():
                             Text(text="当前状态：", font_size=12),
                             SizedBox(height=4),
                             Text(
-                                text=create_computed(lambda: f"{' 加载中' if loading_signal() else ' 正常'}"),
+                                text=create_memo(lambda: f"{' 加载中' if loading_signal() else ' 正常'}"),
                                 font_size=12,
                                 bold=True,
                             ),

@@ -25,7 +25,7 @@ def test_no_dead_state_names_in_src():
 
 
 def test_component_key_is_documented_metadata():
-    """key 作为用户侧标识元数据保留（由 ForEach 自身的 key= 驱动复用）"""
+    """key 作为用户侧标识元数据保留（由 For 自身的 key= 驱动复用）"""
     from tiny_gui.ui import Component
 
     comp = Component(key="my_key")

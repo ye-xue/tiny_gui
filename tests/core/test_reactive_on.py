@@ -4,8 +4,8 @@ import pytest
 
 from tiny_gui import (
     Component,
-    create_computed,
     create_effect,
+    create_memo,
     create_signal,
     on,
 )
@@ -161,10 +161,10 @@ def test_on_equal_value_no_trigger():
     assert list_calls == [[1, 2]]
 
 
-def test_on_computed_source():
-    """computed 作为依赖源"""
+def test_on_memo_source():
+    """memo 作为依赖源"""
     count, set_count = create_signal(2)
-    double = create_computed(lambda: count() * 2)
+    double = create_memo(lambda: count() * 2)
     calls = []
 
     create_effect(on(double, lambda v, prev, pv: calls.append((v, prev))))
@@ -225,12 +225,12 @@ def test_on_type_errors():
         on(count, "not callable")  # type: ignore[arg-type]
 
 
-def test_on_with_create_computed():
-    """on 也可用于 create_computed"""
+def test_on_with_create_memo():
+    """on 也可用于 create_memo"""
     count, set_count = create_signal(1)
     calls = []
 
-    derived = create_computed(
+    derived = create_memo(
         on(count, lambda v, prev, pv: calls.append((v, prev, pv)) or v * 10)
     )
     assert derived() == 10

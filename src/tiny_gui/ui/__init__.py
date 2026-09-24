@@ -9,7 +9,9 @@ UI组件系统
 - display/: 展示组件（按钮、文本、进度条、图片、标签、头像、卡片、表格等）
 - navigation/: 导航组件（菜单、面包屑、选项卡、步骤条、分页器等）
 - feedback/: 反馈组件（消息提示、对话框、模态遮罩、文字提示、气泡卡片、抽屉、通知、警告等）
-- control_flow/: 控制流组件（Show, Match, ForEach, Visible）
+- control_flow/: 控制流组件（Show, Switch, Match, For, Visible）
+  注意：控制流的 Switch/Match 与表单开关 Switch 重名，控制流版本从
+  tiny_gui.ui.control_flow 子包导入（ui 顶层的 Switch 是表单开关）
 - chart/: 图表组件（折线图、柱状图、饼图）
 - window.py: 窗口组件
 """
@@ -26,7 +28,10 @@ from .chart import (
     Chart,
     ChartType,
 )
-from .control_flow import ForEach, Match, Show
+from .control_flow import For, Show
+
+# 控制流 Switch/Match 不在此 re-export：Switch 与表单开关（form.Switch）重名；
+# 控制流版本从 tiny_gui.ui.control_flow 导入（或使用 tiny_gui.solid 门面）
 from .core import BoxConstraints, Component, Key
 from .display import (
     AnimatedBuilder,
@@ -305,10 +310,9 @@ __all__ = [
     "Fullscreen",
     # 路由组件
     "RouterView",
-    # 控制流组件
+    # 控制流组件（Switch/Match 见 tiny_gui.ui.control_flow：与表单开关重名）
     "Show",
-    "Match",
-    "ForEach",
+    "For",
     # 效果组件（包装器：不改变子组件树，仅修改渲染/行为）
     "Opacity",
     "Transform",

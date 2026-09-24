@@ -5,7 +5,7 @@
 
 import threading
 
-from tiny_gui import create_computed, create_effect, create_signal
+from tiny_gui import create_effect, create_memo, create_signal
 from tiny_gui.core import is_reactive
 from tiny_gui.core.reactive import batch, untrack
 
@@ -63,11 +63,11 @@ def test_batch_nested():
     assert values == [0, 3], f"嵌套 batch 预期 [0, 3]，实际 {values}"
 
 
-def test_batch_computed():
-    """batch 中修改 signal，computed 只在求出最终值时才计算"""
+def test_batch_memo():
+    """batch 中修改 signal，memo 只在求出最终值时才计算"""
     a, set_a = create_signal(1)
     b, set_b = create_signal(2)
-    c = create_computed(lambda: a() + b())
+    c = create_memo(lambda: a() + b())
 
     results = []
     create_effect(lambda: results.append(c()))
@@ -149,10 +149,10 @@ def test_untrack_mixed():
     assert len(untracked) == 1
 
 
-def test_untrack_computed():
-    """untrack 读取 computed 时不建立依赖"""
+def test_untrack_memo():
+    """untrack 读取 memo 时不建立依赖"""
     a, set_a = create_signal(0)
-    double = create_computed(lambda: a() * 2)
+    double = create_memo(lambda: a() * 2)
 
     values = []
     create_effect(lambda: values.append((a(), untrack(double))))
@@ -186,7 +186,7 @@ def test_cycle_detection_simple():
     a, set_a = create_signal(1)
 
     try:
-        c = create_computed(lambda: a() + c())
+        c = create_memo(lambda: a() + c())
         c()
         assert False, "应抛出 RuntimeError"
     except RuntimeError:
@@ -198,8 +198,8 @@ def test_cycle_detection_indirect():
     x, set_x = create_signal(1)
 
     try:
-        y = create_computed(lambda: x() + z())
-        z = create_computed(lambda: x() + y())
+        y = create_memo(lambda: x() + z())
+        z = create_memo(lambda: x() + y())
         y()
         assert False, "应抛出 RuntimeError"
     except RuntimeError:
@@ -209,8 +209,8 @@ def test_cycle_detection_indirect():
 def test_cycle_no_false_positive():
     """正常的链式依赖不应触发循环检测"""
     a, set_a = create_signal(2)
-    b = create_computed(lambda: a() * 3)
-    c = create_computed(lambda: b() + 1)
+    b = create_memo(lambda: a() * 3)
+    c = create_memo(lambda: b() + 1)
 
     assert c() == 7
 
@@ -223,12 +223,12 @@ def test_cycle_no_false_positive():
 # ============================================================
 
 
-def test_computed_exception_rollback():
-    """computed 计算抛异常时，旧依赖保持不变"""
+def test_memo_exception_rollback():
+    """memo 计算抛异常时，旧依赖保持不变"""
     a, set_a = create_signal(1)
     error_flag, set_error = create_signal(False)
 
-    c = create_computed(lambda: a() // 0 if error_flag() else a() * 2)
+    c = create_memo(lambda: a() // 0 if error_flag() else a() * 2)
 
     assert c() == 2
 
@@ -310,8 +310,8 @@ def test_complex_scenario():
     quantity, set_quantity = create_signal(2)
     discount, set_discount = create_signal(0.1)
 
-    subtotal = create_computed(lambda: price() * quantity())
-    total = create_computed(lambda: subtotal() * (1 - discount()))
+    subtotal = create_memo(lambda: price() * quantity())
+    total = create_memo(lambda: subtotal() * (1 - discount()))
 
     values = []
     create_effect(lambda: values.append(total()))

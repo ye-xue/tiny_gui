@@ -278,7 +278,7 @@ def create_demo_window():
                 text="• 选择：selectable=True启用选择（默认），左键拖拽选择", type=ComponentType.DEFAULT, font_size=12
             ),
             Text(text="• 复制：右键点击 或 Ctrl+C 复制选中文本到剪贴板", type=ComponentType.DEFAULT, font_size=12),
-            Text(text="• 响应式：支持Signal和Computed数据绑定", type=ComponentType.DEFAULT, font_size=12),
+            Text(text="• 响应式：支持Signal和Memo数据绑定", type=ComponentType.DEFAULT, font_size=12),
             SizedBox(height=15),
         ],
         spacing=10,
@@ -307,7 +307,7 @@ if __name__ == "__main__":
     print("  * 空行支持（连续\\n）")
     print("  * 文本选择与复制功能")
     print("  * 禁用选择（selectable=False）")
-    print("  * 响应式文本支持（Signal/Computed）")
+    print("  * 响应式文本支持（Signal/Memo）")
     print("  * 基于设计令牌的统一风格")
     print()
     print("使用说明：")
