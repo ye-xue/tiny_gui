@@ -10,6 +10,7 @@ from typing import List, Optional, Tuple, Union
 from ...core.animation import AnimationController, CurvedAnimation, EaseOutCurve
 from ...core.logger import logger
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..display.icons import CheckCircle, Close, CloseCircle, ExclamationCircle, InfoCircle
 from ..enums import MessagePosition, MessageType
@@ -82,66 +83,30 @@ class Message(_OverlayComponentBase):
         self.closable = closable
         self.position = self.convert_enum(position, MessagePosition)
 
-    @property
-    def position(self) -> MessagePosition:
-        return self._position
+    # ── 声明式属性（reactive_attr）──
+    position = reactive_attr(default=MessagePosition.TOP, invalidates="layout", enum=MessagePosition)
+    duration = reactive_attr(default=3000, invalidates=None)
+    max_count = reactive_attr(default=5, invalidates=None)
+    message_spacing = reactive_attr(default=10, invalidates="layout")
+    default_closable = reactive_attr(default=False, invalidates="repaint")
 
-    @position.setter
-    def position(self, value: Union[MessagePosition, str]):
-        self._position = self.convert_enum(value, MessagePosition)
-        self.request_layout()
-
-    @property
-    def duration(self):
-        return self._duration
-
-    @duration.setter
-    def duration(self, value):
-        self._duration = value
-
-    @property
-    def max_count(self):
-        return self._max_count
-
-    @max_count.setter
-    def max_count(self, value):
-        self._max_count = value
-
-    @property
-    def message_spacing(self):
-        return self._message_spacing
-
-    @message_spacing.setter
-    def message_spacing(self, value):
-        self._message_spacing = value
-        self.request_layout()
+    # spacing/closable 保留手写 property：与 message_spacing/default_closable 共享存储的别名
 
     @property
     def spacing(self):
-        return self._message_spacing
+        return self.message_spacing
 
     @spacing.setter
     def spacing(self, value):
-        self._message_spacing = value
-        self.request_layout()
-
-    @property
-    def default_closable(self):
-        return self._default_closable
-
-    @default_closable.setter
-    def default_closable(self, value):
-        self._default_closable = value
-        self.request_repaint()
+        self.message_spacing = value
 
     @property
     def closable(self):
-        return self._default_closable
+        return self.default_closable
 
     @closable.setter
     def closable(self, value):
-        self._default_closable = value
-        self.request_repaint()
+        self.default_closable = value
 
     # Message 重写 show() 为"显示一条消息"（签名与基类不同，属 §13 文档允许的语义重定义）
     def show(  # type: ignore[override]

@@ -10,6 +10,7 @@ from ...core.animation import Animatable, AnimationFrame
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ._loading_base import _LoadingHitTestMixin
 
@@ -44,14 +45,18 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
 
     """
 
-    _size: Optional[int]
-    _color: Optional[Color]
+    # ── 声明式属性（reactive_attr）──
+    color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    line_width = reactive_attr(default=2, invalidates="repaint")
+    size: Optional[int] = reactive_attr(default=None, invalidates="repaint")
+
+    # loading/overlay_opacity 保留手写 property：setter 含动画副作用 / 值钳制
 
     @property
     def effective_size(self) -> int:
         """最终生效的加载图标尺寸（用户值优先于主题 height_small）。"""
-        if self._size is not None:
-            return self._size
+        if self.size is not None:
+            return self.size
         return theme_manager.current_theme.height_small
 
     def __init__(
@@ -75,9 +80,6 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
         """
         super().__init__(key=key)
 
-        # color/size setter 有相等性守卫，需前置初始化
-        self._color = None
-        self._size = None
         self.color = color  # setter 自动处理 None → 主题 primary
         self.line_width = line_width
         self.size = size  # setter 不处理 None，渲染时经 effective_size 解析
@@ -99,21 +101,10 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
         self.loading = loading
 
     @property
-    def color(self) -> Optional[Color]:
-        return self._color
-
-    @color.setter
-    def color(self, value: Optional[Color]):
-        if self._color == value:
-            return
-        self._color = value
-        self.request_repaint()
-
-    @property
     def effective_color(self) -> Color:
         """最终生效的颜色（None 时回退当前主题 primary，主题切换安全）。"""
-        if self._color is not None:
-            return self._color
+        if self.color is not None:
+            return self.color
         return theme_manager.current_theme.primary
 
     @property
@@ -142,26 +133,6 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
     @overlay_opacity.setter
     def overlay_opacity(self, value: float):
         self._overlay_opacity = max(0, min(1.0, value))
-        self.request_repaint()
-
-    @property
-    def line_width(self) -> int:
-        return self._line_width
-
-    @line_width.setter
-    def line_width(self, value: int):
-        self._line_width = value
-        self.request_repaint()
-
-    @property
-    def size(self) -> Optional[int]:
-        return self._size
-
-    @size.setter
-    def size(self, value: Optional[int]):
-        if self._size == value:
-            return
-        self._size = value
         self.request_repaint()
 
     @property
@@ -245,8 +216,8 @@ class Spinner(_LoadingHitTestMixin, Component, Animatable):
         """绘制旋转弧线（几何体由 D2D 层缓存，start_angle 由平台旋转处理）"""
         half = display_size / 2
         circle_rect = Rect(center_x - half, center_y - half, display_size, display_size)
-        # ✅ self._color 已是 Color 实例，无需每帧 Color.from_hex 转换
-        context.draw_arc(circle_rect, self._animation_frame, 240, color=self.effective_color, width=self._line_width)
+        # ✅ self.color 已是 Color 实例，无需每帧 Color.from_hex 转换
+        context.draw_arc(circle_rect, self._animation_frame, 240, color=self.effective_color, width=self.line_width)
 
     def render(self, context: IGraphicsContext):
         if self._child:

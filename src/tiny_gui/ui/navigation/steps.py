@@ -11,6 +11,7 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import StepsDirection
 
@@ -46,6 +47,11 @@ class Steps(Component):
 
     """
 
+    # ── 声明式属性（reactive_attr）──
+    direction = reactive_attr(default=StepsDirection.HORIZONTAL, invalidates="layout", enum=StepsDirection)
+
+    # items/current 保留手写 property：setter 含列表归一化 / 值钳制
+
     @property
     def items(self) -> List["StepItem"]:
         return self._items
@@ -67,15 +73,6 @@ class Steps(Component):
             self._current = max(0, value)
         self.request_repaint()
 
-    @property
-    def direction(self) -> StepsDirection:
-        return self._direction
-
-    @direction.setter
-    def direction(self, value):
-        self._direction = self.convert_enum(value, StepsDirection)
-        self.request_layout()
-
     def __init__(
         self,
         items: Optional[List[StepItem]] = None,
@@ -92,11 +89,12 @@ class Steps(Component):
             on_change: 步骤变化时的回调，接收当前索引
             **kwargs: 基类 Component 参数（如 key, id, on_click 等）
         """
+        super().__init__(**kwargs)
+
+        # 纯内部状态（无 property）
         self._hovered_step = -1
         self._items = items or []
         self._on_change = on_change
-
-        super().__init__(**kwargs)
 
         self.current = current
         self.direction = self.convert_enum(direction, StepsDirection)
@@ -117,10 +115,10 @@ class Steps(Component):
         if not hasattr(event, "mouse") or not event.mouse:
             return
         local_x, local_y = event.local_x, event.local_y
-        step_w = self.width / max(len(self._items), 1) if self._direction == StepsDirection.HORIZONTAL else self.width
-        step_h = 80 if self._direction == StepsDirection.VERTICAL else self.height
+        step_w = self.width / max(len(self._items), 1) if self.direction == StepsDirection.HORIZONTAL else self.width
+        step_h = 80 if self.direction == StepsDirection.VERTICAL else self.height
         found = -1
-        if self._direction == StepsDirection.HORIZONTAL:
+        if self.direction == StepsDirection.HORIZONTAL:
             idx = int(local_x / step_w)
             if 0 <= idx < len(self._items):
                 found = idx
@@ -143,7 +141,7 @@ class Steps(Component):
         if not hasattr(event, "mouse") or not event.mouse:
             return
         local_x, local_y = event.local_x, event.local_y
-        if self._direction == StepsDirection.HORIZONTAL:
+        if self.direction == StepsDirection.HORIZONTAL:
             step_w = self.width / max(len(self._items), 1)
             idx = int(local_x / step_w)
         else:
@@ -179,7 +177,7 @@ class Steps(Component):
             self._on_change(0)
 
     def get_preferred_size(self) -> Tuple[float, float]:
-        if self._direction == StepsDirection.HORIZONTAL:
+        if self.direction == StepsDirection.HORIZONTAL:
             return (len(self._items) * 160, 60)
         else:
             return (200, len(self._items) * 80)
@@ -191,7 +189,7 @@ class Steps(Component):
         return (self.width, self.height)
 
     def render(self, context: IGraphicsContext):
-        if self._direction == StepsDirection.HORIZONTAL:
+        if self.direction == StepsDirection.HORIZONTAL:
             self._render_horizontal(context)
         else:
             self._render_vertical(context)

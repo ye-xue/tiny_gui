@@ -17,6 +17,7 @@ from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...platform.window import CursorType
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..display.icons import CheckCircle, CloseCircle, ExclamationCircle, InfoCircle
 from ..enums import MessageType, NotificationPosition
@@ -74,6 +75,14 @@ class Notification(_OverlayComponentBase):
     # 注册到 OverlayStack 的 notification 层级（由 _OverlayComponentBase 自动管理）
     _overlay_layer_name = "notification"
 
+    # ── 声明式属性（reactive_attr）──
+    position = reactive_attr(
+        default=NotificationPosition.TOP_RIGHT, invalidates="layout", enum=NotificationPosition
+    )
+    offset: float = reactive_attr(default=16, invalidates="layout")
+    item_gap: float = reactive_attr(default=12, invalidates="layout")
+    max_count: Optional[int] = reactive_attr(default=None, invalidates="layout")
+
     _TYPE_ICON_MAP = {
         MessageType.SUCCESS: CheckCircle,
         MessageType.WARNING: ExclamationCircle,
@@ -121,11 +130,6 @@ class Notification(_OverlayComponentBase):
         # 纯内部状态（无 property）
         self._hovered_close = -1
         self._items: List[NotificationItem] = []
-        # 各 setter 有相等性守卫（守卫会先读字段），需前置初始化
-        self._position = NotificationPosition.TOP_RIGHT
-        self._offset = 16
-        self._item_gap = 12
-        self._max_count = None
 
         # property 参数走 setter
         self.offset = offset
@@ -136,51 +140,6 @@ class Notification(_OverlayComponentBase):
         self.on(EventType.MOUSE_MOVE, self._handle_mouse_move)
         self.on(EventType.MOUSE_LEAVE, self._handle_mouse_leave)
         self.on(EventType.MOUSE_DOWN, self._handle_mouse_down)
-
-    @property
-    def position(self) -> NotificationPosition:
-        return self._position
-
-    @position.setter
-    def position(self, value):
-        converted = self.convert_enum(value, NotificationPosition)
-        if self._position == converted:
-            return
-        self._position = converted
-        self.request_layout()
-
-    @property
-    def offset(self):
-        return self._offset
-
-    @offset.setter
-    def offset(self, value):
-        if self._offset == value:
-            return
-        self._offset = value
-        self.request_layout()
-
-    @property
-    def item_gap(self):
-        return self._item_gap
-
-    @item_gap.setter
-    def item_gap(self, value):
-        if self._item_gap == value:
-            return
-        self._item_gap = value
-        self.request_layout()
-
-    @property
-    def max_count(self):
-        return self._max_count
-
-    @max_count.setter
-    def max_count(self, value):
-        if self._max_count == value:
-            return
-        self._max_count = value
-        self.request_layout()
 
     def add_item(self, item: NotificationItem):
         self._items.append(item)
@@ -230,7 +189,7 @@ class Notification(_OverlayComponentBase):
             if close_cx - half <= local_x <= close_cx + half and close_cy - half <= local_y <= close_cy + half:
                 found = i
                 break
-            y_offset += item_h + self._item_gap
+            y_offset += item_h + self.item_gap
 
         if found != self._hovered_close:
             self._hovered_close = found
@@ -264,7 +223,7 @@ class Notification(_OverlayComponentBase):
         for i, item in enumerate(self._items):
             total_h += self._get_item_height(item)
             if i < len(self._items) - 1:
-                total_h += self._item_gap
+                total_h += self.item_gap
         return (w, total_h)
 
     def layout(self, constraints: BoxConstraints) -> Tuple[float, float]:
@@ -279,7 +238,7 @@ class Notification(_OverlayComponentBase):
             if not item.visible:
                 continue
             self._render_item(context, item, y_offset, i == self._hovered_close)
-            y_offset += self._get_item_height(item) + self._item_gap
+            y_offset += self._get_item_height(item) + self.item_gap
 
     def _render_item(self, context: IGraphicsContext, item: NotificationItem, y_offset: float, close_hovered: bool):
         item_h = self._get_item_height(item)

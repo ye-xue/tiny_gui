@@ -17,6 +17,7 @@ from ...core import Color, Font, Rect
 from ...core.events import EventType
 from ...platform.rendering import IGraphicsContext
 from ...theme import theme_manager
+from ..attributes import reactive_attr
 from ..core import BoxConstraints, Component
 from ..enums import ComponentType, ScrollbarMode, ScrollDirection
 
@@ -121,6 +122,15 @@ class Console(Component):
 
     """
 
+    # ── 声明式属性（reactive_attr）──
+    max_lines: Optional[int] = reactive_attr(default=None, invalidates=None)
+    font_size: Optional[int] = reactive_attr(default=None, invalidates="layout")
+    selectable = reactive_attr(default=True, invalidates=None)
+    bg_color: Optional[Color] = reactive_attr(default=None, invalidates="repaint")
+    border_radius = reactive_attr(default=0.0, invalidates="repaint")
+
+    # scrollbar_mode 保留手写 property：setter 同步内部 scrollbar.mode
+
     def __init__(
         self,
         max_lines: Optional[int] = None,
@@ -214,63 +224,18 @@ class Console(Component):
             self.scrollbar.mode = self._scrollbar_mode
 
     @property
-    def max_lines(self) -> Optional[int]:
-        return self._max_lines
-
-    @max_lines.setter
-    def max_lines(self, value: Optional[int]):
-        self._max_lines = value
-
-    @property
-    def font_size(self) -> Optional[int]:
-        return self._font_size
-
-    @font_size.setter
-    def font_size(self, value: Optional[int]):
-        self._font_size = value
-        self.request_layout()
-
-    @property
     def effective_font_size(self) -> int:
         """最终生效的字体大小（用户值优先于主题 font_size_sm）。"""
-        if self._font_size is not None:
-            return self._font_size
+        if self.font_size is not None:
+            return self.font_size
         return theme_manager.current_theme.font_size_sm
-
-    @property
-    def selectable(self) -> bool:
-        return self._selectable
-
-    @selectable.setter
-    def selectable(self, value: bool):
-        self._selectable = value
-
-    @property
-    def bg_color(self) -> Optional[Color]:
-        return self._bg_color
-
-    @bg_color.setter
-    def bg_color(self, value: Optional[Color]):
-        if getattr(self, "_bg_color", None) == value:
-            return
-        self._bg_color = value
-        self.request_repaint()
 
     @property
     def effective_bg_color(self) -> Color:
         """最终生效的背景色（用户值优先于主题 bg_container）。"""
-        if self._bg_color is not None:
-            return self._bg_color
+        if self.bg_color is not None:
+            return self.bg_color
         return theme_manager.current_theme.bg_container
-
-    @property
-    def border_radius(self) -> float:
-        return self._border_radius
-
-    @border_radius.setter
-    def border_radius(self, value: float):
-        self._border_radius = value
-        self.request_repaint()
 
     def write(
         self,
@@ -300,8 +265,8 @@ class Console(Component):
         )
         removed_count = 0
         self._lines.append(line)
-        if self._max_lines and len(self._lines) > self._max_lines:
-            removed_count = len(self._lines) - self._max_lines
+        if self.max_lines and len(self._lines) > self.max_lines:
+            removed_count = len(self._lines) - self.max_lines
             self._lines = self._lines[removed_count:]
         if removed_count > 0:
             self._selection_clear()
@@ -339,8 +304,8 @@ class Console(Component):
         """
         removed_count = 0
         self._lines.extend(lines)
-        if self._max_lines and len(self._lines) > self._max_lines:
-            removed_count = len(self._lines) - self._max_lines
+        if self.max_lines and len(self._lines) > self.max_lines:
+            removed_count = len(self._lines) - self.max_lines
             self._lines = self._lines[removed_count:]
         if removed_count > 0:
             self._selection_clear()

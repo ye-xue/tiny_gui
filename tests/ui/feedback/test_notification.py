@@ -30,7 +30,7 @@ class TestNotification:
 
     def test_max_count(self):
         n = Notification(max_count=5)
-        assert n._max_count == 5
+        assert n.max_count == 5
 
     def test_layout(self):
         n = Notification()
