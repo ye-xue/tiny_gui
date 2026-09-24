@@ -185,6 +185,19 @@ def test_kwargs_assignment_via_base_init():
         KwargsProbe(bogus=1)
 
 
+def test_enum_descriptor_reactive_getter():
+    """enum descriptor 接受响应式 getter：构造器 convert_enum 预转换不破坏绑定"""
+    src, set_src = create_signal("primary")
+
+    class EnumProbe(Component):
+        type = reactive_attr(default=ComponentType.DEFAULT, invalidates="repaint", enum=ComponentType)
+
+    p = EnumProbe(type=Component.convert_enum(src, ComponentType))
+    assert p.type is ComponentType.PRIMARY
+    set_src("success")
+    assert p.type is ComponentType.SUCCESS
+
+
 def test_optional_semantics():
     """Optional 属性：default=None 未赋值读取 None；显式 None 与后续值切换正常"""
     p = Probe()

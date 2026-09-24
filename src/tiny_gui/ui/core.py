@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence,
 from ..core.current_window import get_current_window
 from ..core.events import Event, EventType
 from ..core.logger import logger
-from ..core.reactive import Owner, create_owner, owner_scope
+from ..core.reactive import Owner, create_owner, is_reactive, owner_scope
 from ..platform.rendering import IGraphicsContext
 from ..platform.window import CursorType
 
@@ -930,7 +930,14 @@ class Component:
 
             # Enum 直接返回
             text_type = Component.convert_enum(ComponentType.PRIMARY, ComponentType)
+
+        响应式 getter（Signal/Memo）原样返回：构造器中的
+        ``self.type = self.convert_enum(type, ComponentType)`` 模式对静态值与
+        响应式 getter 均成立——getter 交由属性绑定管道（descriptor / 包装 setter）
+        求值后，再以解析出的值重新进入转换。
         """
+        if is_reactive(value):
+            return cast(E, value)
         if isinstance(value, enum_class):
             return value
         if isinstance(value, str):

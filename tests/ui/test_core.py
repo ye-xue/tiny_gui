@@ -551,6 +551,14 @@ def test_convert_enum_invalid_raises():
         Component.convert_enum("invalid_value", ComponentType)
 
 
+def test_convert_enum_reactive_getter_passthrough():
+    """响应式 getter 原样返回（由属性绑定管道求值后再转换）"""
+    from tiny_gui import create_signal
+
+    getter, _ = create_signal(ComponentType.PRIMARY)
+    assert Component.convert_enum(getter, ComponentType) is getter
+
+
 # ==================== virtual_children / all_children ====================
 
 
